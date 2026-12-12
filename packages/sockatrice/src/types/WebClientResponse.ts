@@ -116,6 +116,8 @@ export interface ISessionResponse {
   resetPassword(): void;
   resetPasswordSuccess(): void;
   resetPasswordFailed(): void;
+  activationResent(): void;
+  activationResendFailed(responseCode?: number): void;
   accountPasswordChange(): void;
   accountEditChanged(realName?: string, email?: string, country?: string): void;
   accountImageChanged(avatarBmp: Uint8Array): void;

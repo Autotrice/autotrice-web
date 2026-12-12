@@ -15,6 +15,7 @@ export function createMockWebClient() {
         resetPasswordRequest: vi.fn(),
         resetPasswordChallenge: vi.fn(),
         resetPassword: vi.fn(),
+        resendActivation: vi.fn(),
         testConnection: vi.fn(),
       },
       session: {

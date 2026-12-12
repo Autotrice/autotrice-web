@@ -15,7 +15,12 @@ import type { LoginFormValues } from './forms/LoginForm/LoginForm';
 import type { RegisterFormValues } from './forms/RegisterForm/RegisterForm';
 import type { RequestPasswordResetFormValues } from './forms/RequestPasswordResetForm/RequestPasswordResetForm';
 import type { ResetPasswordFormValues } from './forms/ResetPasswordForm/ResetPasswordForm';
-import { activationAttempt, useActivationAttempt } from './activationAttempt';
+import {
+  activationAttempt,
+  useActivationAttempt,
+  type ActivationResendOutcome,
+  type ActivationResendState,
+} from './activationAttempt';
 import { loginAttempt, useLoginAttemptFailed } from './loginAttempt';
 import { useAutoLogin } from './useAutoLogin';
 import { describeUsernameRules } from './usernameRules';
@@ -48,6 +53,9 @@ export interface Login {
   showDescription: () => boolean;
   handleRegistrationDialogSubmit: (form: RegisterFormValues) => void;
   handleAccountActivationDialogSubmit: (args: { token: string }) => void;
+  /** Asks the server for the activation e-mail again, for the account the dialog is activating. */
+  handleResendActivation: () => void;
+  activationResend: ActivationResendState;
   handleRequestPasswordResetDialogSubmit: (form: RequestPasswordResetFormValues) => void;
   handleResetPasswordDialogSubmit: (form: ResetPasswordFormValues) => void;
   skipTokenRequest: (userName: string) => void;
@@ -74,6 +82,19 @@ const LOGIN_FAILURE_MESSAGE_KEYS: Partial<Record<number, string>> = {
   [Response_ResponseCode.RespAccountDisabled]: 'Login.status.accountDisabled',
   [Response_ResponseCode.RespTooManyRequests]: 'Login.status.tooManyAttempts',
 };
+
+/** The outcome of a refused resend: rate limited, not offered by this server, or anything else. */
+export function resendFailureOutcome(responseCode?: number): ActivationResendOutcome {
+  switch (responseCode) {
+    case Response_ResponseCode.RespTooManyRequests:
+      return 'tooMany';
+    case Response_ResponseCode.RespFunctionNotAllowed:
+    case Response_ResponseCode.RespInvalidCommand:
+      return 'unsupported';
+    default:
+      return 'failed';
+  }
+}
 
 export function useLogin(): Login {
   const rawDescription = useAppSelector((s) => server.Selectors.getDescription(s));
@@ -271,6 +292,27 @@ export function useLogin(): Login {
     });
   };
 
+  const handleResendActivation = () => {
+    const { pending, resend } = activationAttempt.get();
+    if (!pending || resend.status === 'sending' || Date.now() < resend.cooldownUntil) {
+      return;
+    }
+    activationAttempt.resendStarted();
+    webClient.request.authentication.resendActivation({
+      host: pending.host,
+      port: pending.port,
+      userNameOrEmail: pending.userName,
+    });
+  };
+
+  useReduxEffect(() => {
+    activationAttempt.resendSucceeded();
+  }, server.Types.ACTIVATION_RESENT, []);
+
+  useReduxEffect<{ responseCode?: number }>(({ payload }) => {
+    activationAttempt.resendFailed(resendFailureOutcome(payload?.responseCode));
+  }, server.Types.ACTIVATION_RESEND_FAILED, []);
+
   const handleRequestPasswordResetDialogSubmit = (form: RequestPasswordResetFormValues) => {
     const { userName, email, selectedHost } = form;
     const { host, port } = getHostPort(selectedHost);
@@ -318,6 +360,8 @@ export function useLogin(): Login {
     showDescription,
     handleRegistrationDialogSubmit,
     handleAccountActivationDialogSubmit,
+    handleResendActivation,
+    activationResend: activation.resend,
     handleRequestPasswordResetDialogSubmit,
     handleResetPasswordDialogSubmit,
     skipTokenRequest,

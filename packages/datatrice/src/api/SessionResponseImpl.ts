@@ -182,6 +182,14 @@ export class SessionResponseImpl implements WebsocketTypes.ISessionResponse {
     this.store.dispatch(ServerActions.resetPasswordFailed());
   }
 
+  activationResent(): void {
+    this.store.dispatch(ServerActions.activationResent());
+  }
+
+  activationResendFailed(responseCode?: number): void {
+    this.store.dispatch(ServerActions.activationResendFailed({ responseCode }));
+  }
+
   accountPasswordChange(): void {
     this.store.dispatch(ServerActions.accountPasswordChange());
   }

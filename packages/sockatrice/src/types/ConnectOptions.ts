@@ -8,6 +8,7 @@ export enum WebSocketConnectReason {
   PASSWORD_RESET_CHALLENGE,
   PASSWORD_RESET,
   TEST_CONNECTION,
+  RESEND_ACTIVATION,
 }
 
 interface ConnectTransport extends ConnectTarget {
@@ -58,6 +59,12 @@ export interface PasswordResetConnectOptions extends ConnectTransport {
   newPassword: string;
 }
 
+export interface ResendActivationConnectOptions extends ConnectTransport {
+  reason: WebSocketConnectReason.RESEND_ACTIVATION;
+  /** A user name or an e-mail address; the server answers the same either way. */
+  userNameOrEmail: string;
+}
+
 /**
  * Test connection has no proto command -- it just opens and closes a socket to
  * verify reachability.
@@ -73,4 +80,5 @@ export type WebSocketConnectOptions =
   | PasswordResetRequestConnectOptions
   | PasswordResetChallengeConnectOptions
   | PasswordResetConnectOptions
+  | ResendActivationConnectOptions
   | TestConnectionOptions;

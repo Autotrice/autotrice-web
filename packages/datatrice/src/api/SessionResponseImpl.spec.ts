@@ -386,6 +386,18 @@ describe('SessionResponseImpl forwards', () => {
     expect(dispatch).toHaveBeenCalledWith(ServerActions.resetPasswordFailed());
   });
 
+  it('activationResent', () => {
+    const { impl, dispatch } = setup();
+    impl.activationResent();
+    expect(dispatch).toHaveBeenCalledWith(ServerActions.activationResent());
+  });
+
+  it('activationResendFailed carries the response code', () => {
+    const { impl, dispatch } = setup();
+    impl.activationResendFailed(25);
+    expect(dispatch).toHaveBeenCalledWith(ServerActions.activationResendFailed({ responseCode: 25 }));
+  });
+
   it('accountPasswordChange', () => {
     const { impl, dispatch } = setup();
     impl.accountPasswordChange();

@@ -22,6 +22,7 @@ export * from './deckUpload';
 export * from './disconnect';
 export * from './forgotPasswordChallenge';
 export * from './forgotPasswordRequest';
+export * from './resendActivation';
 export * from './forgotPasswordReset';
 export * from './getGamesOfUser';
 export * from './getUserInfo';

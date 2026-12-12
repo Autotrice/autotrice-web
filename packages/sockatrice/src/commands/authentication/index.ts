@@ -5,4 +5,5 @@ export * from './activateAccount';
 export * from './resetPasswordRequest';
 export * from './resetPasswordChallenge';
 export * from './resetPassword';
+export * from './resendActivation';
 export * from './disconnect';

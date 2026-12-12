@@ -11,6 +11,7 @@ import { register } from './register';
 import { resetPassword } from './resetPassword';
 import { resetPasswordChallenge } from './resetPasswordChallenge';
 import { resetPasswordRequest } from './resetPasswordRequest';
+import { resendActivation } from './resendActivation';
 import { testConnection } from './testConnection';
 
 const HOST = 'h';
@@ -26,6 +27,7 @@ describe.each([
   ['register', register, WebSocketConnectReason.REGISTER, { userName: 'alice', password: 'p', email: 'e', country: 'us', realName: 'A' }],
   ['activateAccount', activateAccount, WebSocketConnectReason.ACTIVATE_ACCOUNT, { userName: 'alice', token: 't' }],
   ['resetPasswordRequest', resetPasswordRequest, WebSocketConnectReason.PASSWORD_RESET_REQUEST, { userName: 'alice' }],
+  ['resendActivation', resendActivation, WebSocketConnectReason.RESEND_ACTIVATION, { userNameOrEmail: 'alice' }],
   ['resetPasswordChallenge', resetPasswordChallenge, WebSocketConnectReason.PASSWORD_RESET_CHALLENGE, { userName: 'alice', email: 'e' }],
   ['resetPassword', resetPassword, WebSocketConnectReason.PASSWORD_RESET, { userName: 'alice', token: 't', newPassword: 'p' }],
 ] as const)('%s', (_name, method, reason, extras) => {

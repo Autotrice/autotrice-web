@@ -2,6 +2,15 @@
   "AccountActivationDialog": {
     "title": "Account Activation",
     "subtitle1": "Your account has not been activated yet.",
-    "subtitle2": "You need to provide the activation token received in the activation email."
+    "subtitle2": "You need to provide the activation token received in the activation email.",
+    "resend": {
+      "button": "Send the activation e-mail again",
+      "sending": "Sending…",
+      "wait": "Send again in {seconds}s",
+      "sent": "If this account still needs activating, a new e-mail is on its way. Only the newest code works.",
+      "tooMany": "Too many requests from this connection. Please try again later.",
+      "unsupported": "This server can't send the activation e-mail again. Ask a moderator to activate your account.",
+      "failed": "Couldn't ask the server for a new e-mail. Please try again."
+    }
   }
 }
