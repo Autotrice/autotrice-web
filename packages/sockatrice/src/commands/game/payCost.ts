@@ -54,8 +54,15 @@ export interface PayCostPlan {
   life: number;
   shortfall: number;
   reasons: string[];
-  /** Advisory problems in words; the server never refuses a payment the caster picked. */
+  /** Advisory problems in words. */
   issues: string[];
+  /**
+   * Why restricted mana is in the way, one line per lot. Set on a refused chosen payment (nothing changed); empty
+   * when there is no restriction problem. The caster can resend the same payment with `force`.
+   */
+  restrictionRefusals?: string[];
+  /** Floating mana left out of `pool` because its restriction forbids this payment. */
+  restrictedPool?: ManaAmounts;
   sources: PayCostSource[];
   needsTap: boolean;
   adjustments: PayCostAdjustment[];
@@ -98,6 +105,8 @@ export interface PayCostParams {
   altCost?: boolean;
   /** The X to pay when the cost has X. Absent with an X cost: the server cannot price it (reason `cost:X`). */
   x?: number;
+  /** Pay even though restricted mana may not pay for this. Only a deliberate override sets it; read with `payment`. */
+  force?: boolean;
 }
 
 function amounts(pool: { w?: number; u?: number; b?: number; r?: number; g?: number; c?: number } | undefined): ManaAmounts {
@@ -130,6 +139,8 @@ export function toPayCostPlan(resp: Response_PayCost): PayCostPlan {
     shortfall: resp.shortfall ?? 0,
     reasons: [...resp.reasons],
     issues: [...resp.issues],
+    restrictionRefusals: [...resp.restrictionRefusals],
+    restrictedPool: amounts(resp.restrictedPool),
     sources: resp.sources.map((s) => ({
       cardId: s.cardId ?? -1,
       cardName: s.cardName ?? '',
@@ -162,12 +173,14 @@ export function payCost(
   params: PayCostParams,
   onResult: (result: PayCostResult) => void,
 ): void {
-  const { payment, sources, ...rest } = params;
+  const { payment, sources, force, ...rest } = params;
   WebClient.instance.protobuf.sendGameCommand(
     gameId,
     Command_PayCost_ext,
     create(Command_PayCostSchema, {
       ...rest,
+      understandsRestrictionRefusal: true,
+      ...(force ? { force: true } : {}),
       ...(payment ? { payment: amounts(payment) } : {}),
       sources: (sources ?? []).map((s) => ({
         cardId: s.cardId,

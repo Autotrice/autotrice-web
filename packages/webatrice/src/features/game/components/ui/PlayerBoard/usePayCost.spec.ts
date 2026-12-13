@@ -155,4 +155,20 @@ describe('usePayCost alternative cost', () => {
     act(() => hook.result.current.confirm(PLAN.spend, 0));
     expect(payCost).toHaveBeenLastCalledWith({ cardId: 7, payment: PLAN.spend }, expect.any(Function));
   });
+
+  it('confirm with force passes force through, and sends none otherwise', () => {
+    const { payCost, hook } = setup({ status: 'plan', plan: PLAN });
+    act(() => hook.result.current.offer(7, 'Swords'));
+    act(() => hook.result.current.confirm(PLAN.spend, 0, true));
+    expect(payCost).toHaveBeenLastCalledWith({ cardId: 7, payment: PLAN.spend, force: true }, expect.any(Function));
+  });
+
+  it('a refused payment keeps the dialog open with the reasons', () => {
+    const { payCost, hook } = setup({ status: 'plan', plan: PLAN });
+    act(() => hook.result.current.offer(7, 'Swords'));
+    const refused = { ...PLAN, restrictionRefusals: ['2 G only for creatures'], restrictedPool: { ...NONE, g: 2 } };
+    payCost.mockImplementation((_p, onResult) => onResult({ status: 'plan', plan: refused }));
+    act(() => hook.result.current.confirm(PLAN.spend, 0));
+    expect(hook.result.current.active?.plan).toEqual(refused);
+  });
 });

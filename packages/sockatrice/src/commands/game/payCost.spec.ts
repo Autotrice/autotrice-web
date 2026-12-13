@@ -56,6 +56,31 @@ describe('payCost', () => {
     expect(results[0]).toEqual({ status: 'plan', plan: expect.objectContaining({ altCostPaid: true }) });
   });
 
+  it('always says it understands a restriction refusal, and sends force only when asked', () => {
+    payCost(gameId, { cardId: 7, payment: { g: 2 } }, () => {});
+    expect(send.mock.calls[0][2]).toEqual(expect.objectContaining({ understandsRestrictionRefusal: true }));
+    expect(send.mock.calls[0][2].force).toBeFalsy();
+    payCost(gameId, { cardId: 7, payment: { g: 2 }, force: true }, () => {});
+    expect(send.mock.calls[1][2]).toEqual(expect.objectContaining({ force: true, understandsRestrictionRefusal: true }));
+  });
+
+  it('reads restriction refusals and the restricted pool', () => {
+    const results = payAndCapture({ cardId: 7, payment: { g: 2 } });
+    getLastSendOpts().onSuccess(create(Response_PayCostSchema, {
+      paid: false,
+      restrictionRefusals: ['2 G from Ancient Ziggurat pay only for creature spells'],
+      restrictedPool: { g: 2 },
+    }));
+    expect(results[0]).toEqual({
+      status: 'plan',
+      plan: expect.objectContaining({
+        paid: false,
+        restrictionRefusals: ['2 G from Ancient Ziggurat pay only for creature spells'],
+        restrictedPool: { w: 0, u: 0, b: 0, r: 0, g: 2, c: 0 },
+      }),
+    });
+  });
+
   it('sends preview, payment, life and sources', () => {
     payCost(gameId, {
       cardId: 7,

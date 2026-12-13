@@ -64,7 +64,8 @@ export interface PayCostDialogProps {
   x?: number | null;
   /** The caster chose an X: the owner re-asks the server for a plan priced at it. */
   onXChange?: (x: number) => void;
-  onConfirm: (payment: ManaAmounts, life: number) => void;
+  /** `force` is passed (as true) only by the override of a restriction refusal. */
+  onConfirm: (payment: ManaAmounts, life: number, force?: boolean) => void;
   onCancel: () => void;
 }
 
@@ -96,9 +97,17 @@ export default function PayCostDialog({
     setSpend(plan?.spend ?? NO_MANA);
   }, [plan]);
 
+  const refusals = plan?.restrictionRefusals ?? [];
+  const restrictedPool = plan?.restrictedPool ?? NO_MANA;
+  // The chosen spend needs mana the server will not spend unforced: show why, and replace the confirm by the override.
+  const overriding = !error && refusals.length > 0 && !!plan && MANA_KEYS.some((k) => spend[k] > plan.pool[k]);
+
   useEffect(() => {
-    confirmRef.current?.focus();
-  }, [plan]);
+    // Never focus the override: a stray Enter must not send it.
+    if (!overriding) {
+      confirmRef.current?.focus();
+    }
+  }, [plan, overriding]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -113,7 +122,7 @@ export default function PayCostDialog({
   }, [onCancel]);
 
   const adjust = (key: ManaKey, delta: number) => {
-    setSpend((prev) => ({ ...prev, [key]: Math.max(0, Math.min(plan?.pool[key] ?? 0, prev[key] + delta)) }));
+    setSpend((prev) => ({ ...prev, [key]: Math.max(0, Math.min((plan?.pool[key] ?? 0) + restrictedPool[key], prev[key] + delta)) }));
   };
 
   const choice: KickerChoice = kickerChoice ?? { kicks: 0, buyback: false };
@@ -289,7 +298,7 @@ export default function PayCostDialog({
                       <button
                         type="button"
                         aria-label={t('PayCostDialog.increase', { color: key.toUpperCase() })}
-                        disabled={spend[key] >= shown.pool[key]}
+                        disabled={spend[key] >= shown.pool[key] + restrictedPool[key]}
                         onClick={() => adjust(key, 1)}
                         className={`rounded px-1 ${GAME_FOCUS_RING} disabled:opacity-40`}
                       >
@@ -301,6 +310,11 @@ export default function PayCostDialog({
               </div>
               {shown.life > 0 && (
                 <p className="text-xs text-text-secondary">{t('PayCostDialog.life', { amount: shown.life })}</p>
+              )}
+              {overriding && (
+                <ul data-testid="pay-cost-restrictions" className="list-disc pl-4 text-xs text-text-secondary">
+                  {refusals.map((line) => <li key={line}>{line}</li>)}
+                </ul>
               )}
               {shown.issues.length > 0 && (
                 <ul className="list-disc pl-4 text-xs text-text-muted">
@@ -321,10 +335,10 @@ export default function PayCostDialog({
               ref={confirmRef}
               type="button"
               disabled={(total(spend) === 0 && shown.life === 0) || (hasX && x === null)}
-              onClick={() => onConfirm(spend, shown.life)}
+              onClick={() => (overriding ? onConfirm(spend, shown.life, true) : onConfirm(spend, shown.life))}
               className={`${buttonClass} disabled:opacity-40`}
             >
-              {confirmLabel}
+              {overriding ? t('PayCostDialog.overrideRestriction') : confirmLabel}
             </button>
           )}
         </div>
