@@ -1,4 +1,13 @@
-import { getArtPacks, type ArtPackIndex } from '@app/services';
+import { useContext, useEffect, useMemo, useSyncExternalStore } from 'react';
+
+import { WebClientContext } from '@cockatrice/datatrice/react';
+import {
+  getArtPacks,
+  proxyArtSnapshot,
+  setProxyArtFetcher,
+  subscribeProxyArt,
+  type ArtPackIndex,
+} from '@app/services';
 
 import { createSharedStore, useSharedStore } from './useSharedStore';
 
@@ -10,7 +19,33 @@ export function preloadArtPacks(): void {
   artPackStore.whenReady().catch(() => undefined);
 }
 
-/** The loaded packs, or undefined while they load; a component re-renders when they arrive. */
+const NO_PRINTINGS: ArtPackIndex['printingsByName'] = new Map();
+
+/** The packs' images plus the players' proxy art fetched so far, as one id → URL index. */
+export function withProxyArt(
+  packs: ArtPackIndex | undefined,
+  proxies: ReadonlyMap<string, string>,
+): ArtPackIndex | undefined {
+  if (proxies.size === 0) {
+    return packs;
+  }
+  const merged = new Map<string, string>(packs ?? []);
+  proxies.forEach((url, id) => merged.set(id, url));
+  return Object.assign(merged, { printingsByName: packs?.printingsByName ?? NO_PRINTINGS });
+}
+
+/**
+ * The loaded packs (undefined while they load) with proxy art merged in; a component re-renders when either arrives.
+ * PROXY-ART: also lets the store fetch uploads through the signed-in session.
+ */
 export function useArtPacks(): ArtPackIndex | undefined {
-  return useSharedStore(artPackStore).value;
+  const packs = useSharedStore(artPackStore).value;
+  const proxies = useSyncExternalStore(subscribeProxyArt, proxyArtSnapshot, proxyArtSnapshot);
+  const client = useContext(WebClientContext);
+  useEffect(() => {
+    if (client) {
+      setProxyArtFetcher((id) => client.request.session.getProxyArt(id));
+    }
+  }, [client]);
+  return useMemo(() => withProxyArt(packs, proxies), [packs, proxies]);
 }
