@@ -159,7 +159,7 @@ export interface ManaCastGateController {
   castFree: (face?: CastableFaceCost) => void;
   playLand: (face: CastableFaceCost) => void;
   cancel: () => void;
-  confirmServerPayCost: (payment: GameCommands.PayCostPlan['pool'], life: number) => void;
+  confirmServerPayCost: (payment: GameCommands.PayCostPlan['pool'], life: number, force?: boolean) => void;
   chooseServerKicker: (choice: KickerChoice) => void;
   chooseServerPayCostX: (x: number) => void;
   dismissServerPayCost: () => void;
@@ -375,6 +375,22 @@ export function useManaCastGateController({
                 return;
               }
               if (result.status === 'plan' && result.plan.paid) {
+                return;
+              }
+              // The server refused because restricted mana may not pay for this: nothing changed, so deduct
+              // nothing here. The dialog shows why and offers the override (which resends with force).
+              if (result.status === 'plan' && (result.plan.restrictionRefusals?.length ?? 0) > 0) {
+                setServerPayCost({
+                  playerId,
+                  cardId: stackCardId,
+                  cardName,
+                  plan: result.plan,
+                  error: null,
+                  kickerOptions: null,
+                  kickerChoice: NO_KICKER_CHOICE,
+                  hasX: planHasX(result.plan),
+                  x: null,
+                });
                 return;
               }
               // When the player explicitly chose a payment in CastManaDialog (including a reduced
@@ -698,7 +714,7 @@ export function useManaCastGateController({
   );
 
   const confirmServerPayCost = useCallback(
-    (payment: GameCommands.PayCostPlan['pool'], life: number) => {
+    (payment: GameCommands.PayCostPlan['pool'], life: number, force = false) => {
       if (!manaCommands || !serverPayCost) {
         return;
       }
@@ -709,6 +725,7 @@ export function useManaCastGateController({
         {
           cardId,
           payment,
+          ...(force ? { force: true } : {}),
           ...(life > 0 ? { life } : {}),
           ...kickerParams(kickerChoice),
           ...(sendX ? { x } : {}),

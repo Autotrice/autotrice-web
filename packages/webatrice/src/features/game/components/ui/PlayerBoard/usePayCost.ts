@@ -138,7 +138,7 @@ export function usePayCost(commands: PayCostCommands | undefined) {
   );
 
   const confirm = useCallback(
-    (payment: GameCommands.PayCostPlan['pool'], life: number) => {
+    (payment: GameCommands.PayCostPlan['pool'], life: number, force = false) => {
       if (!commands || !active) {
         return;
       }
@@ -147,6 +147,7 @@ export function usePayCost(commands: PayCostCommands | undefined) {
         {
           cardId,
           payment,
+          ...(force ? { force: true } : {}),
           ...(life > 0 ? { life } : {}),
           ...kickerParams(kickerChoice),
           ...(hasX && x !== null ? { x } : {}),

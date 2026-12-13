@@ -4246,6 +4246,7 @@
     "increase": "More {color}",
     "decrease": "Less {color}",
     "confirm": "Pay",
+    "overrideRestriction": "Pay anyway (ignores the restriction)",
     "confirmAnyway": "Pay anyway",
     "cancel": "Not now",
     "kick": "Kick it (pay the kicker cost)",
