@@ -219,4 +219,79 @@ describe('PayCostDialog alternative cost', () => {
     expect(screen.getByTestId('pay-cost-alt-paid')).toHaveTextContent('PayCostDialog.altCostPaid');
     expect(screen.getByTestId('pay-cost-alt-refused')).toBeInTheDocument();
   });
+
+  describe('restriction refusal', () => {
+    const refused = (extra: Partial<GameCommands.PayCostPlan> = {}) => plan({
+      status: 'needsChoice',
+      pool: { ...NONE, g: 1 },
+      spend: { ...NONE, g: 3 },
+      restrictedPool: { ...NONE, g: 2 },
+      restrictionRefusals: ['2 G from Ancient Ziggurat pay only for creature spells'],
+      ...extra,
+    });
+
+    it('shows every reason and the override instead of the plain confirm', () => {
+      render(
+        <PayCostDialog
+          cardName="Swords"
+          plan={refused({ restrictionRefusals: ['2 G from Ziggurat: creature spells only', '1 R from Cavern: Dragons only'] })}
+          onConfirm={vi.fn()}
+          onCancel={vi.fn()}
+        />,
+      );
+      expect(screen.getByText('2 G from Ziggurat: creature spells only')).toBeInTheDocument();
+      expect(screen.getByText('1 R from Cavern: Dragons only')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'PayCostDialog.overrideRestriction' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'PayCostDialog.confirm' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'PayCostDialog.confirmAnyway' })).not.toBeInTheDocument();
+    });
+
+    it('does not focus the override on open, so a stray Enter cannot send it', () => {
+      render(<PayCostDialog cardName="Swords" plan={refused()} onConfirm={vi.fn()} onCancel={vi.fn()} />);
+      expect(screen.getByRole('button', { name: 'PayCostDialog.overrideRestriction' })).not.toHaveFocus();
+    });
+
+    it('a deliberate click on the override confirms with force', () => {
+      const onConfirm = vi.fn();
+      render(<PayCostDialog cardName="Swords" plan={refused()} onConfirm={onConfirm} onCancel={vi.fn()} />);
+      fireEvent.click(screen.getByRole('button', { name: 'PayCostDialog.overrideRestriction' }));
+      expect(onConfirm).toHaveBeenCalledWith({ ...NONE, g: 3 }, 0, true);
+    });
+
+    it('cancel sends nothing', () => {
+      const onConfirm = vi.fn();
+      const onCancel = vi.fn();
+      render(<PayCostDialog cardName="Swords" plan={refused()} onConfirm={onConfirm} onCancel={onCancel} />);
+      fireEvent.click(screen.getByRole('button', { name: 'PayCostDialog.cancel' }));
+      expect(onCancel).toHaveBeenCalled();
+      expect(onConfirm).not.toHaveBeenCalled();
+    });
+
+    it('lets "+" go up to pool plus restricted pool, no further', () => {
+      render(<PayCostDialog cardName="Swords" plan={refused({ spend: { ...NONE, g: 1 } })} onConfirm={vi.fn()} onCancel={vi.fn()} />);
+      const more = () => screen.getAllByRole('button', { name: 'PayCostDialog.increase' })[4];
+      fireEvent.click(more());
+      fireEvent.click(more());
+      expect(screen.getByLabelText('PayCostDialog.spend G')).toHaveTextContent('3');
+      expect(more()).toBeDisabled();
+    });
+
+    it('goes back to the plain confirm when the spend is lowered to the pool', () => {
+      const onConfirm = vi.fn();
+      render(<PayCostDialog cardName="Swords" plan={refused()} onConfirm={onConfirm} onCancel={vi.fn()} />);
+      fireEvent.click(screen.getAllByRole('button', { name: 'PayCostDialog.decrease' })[4]);
+      fireEvent.click(screen.getAllByRole('button', { name: 'PayCostDialog.decrease' })[4]);
+      expect(screen.queryByRole('button', { name: 'PayCostDialog.overrideRestriction' })).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'PayCostDialog.confirmAnyway' }));
+      expect(onConfirm).toHaveBeenCalledWith({ ...NONE, g: 1 }, 0);
+    });
+
+    it('without refusals behaves as before', () => {
+      const onConfirm = vi.fn();
+      render(<PayCostDialog cardName="Swords" plan={plan()} onConfirm={onConfirm} onCancel={vi.fn()} />);
+      expect(screen.getByRole('button', { name: 'PayCostDialog.confirm' })).toHaveFocus();
+      fireEvent.click(screen.getByRole('button', { name: 'PayCostDialog.confirm' }));
+      expect(onConfirm).toHaveBeenCalledWith({ ...NONE, w: 1, g: 2 }, 0);
+    });
+  });
 });

@@ -337,6 +337,62 @@ describe('ManaCastGateContext', () => {
     expect(incCounter).not.toHaveBeenCalled();
   });
 
+  describe('restricted mana refusal on a chosen payment', () => {
+    const refusal = () => makePayCostPlan({
+      status: 'needsChoice',
+      paid: false,
+      cost: '2 G',
+      baseCost: '2 G',
+      pool: { w: 0, u: 0, b: 0, r: 0, g: 1, c: 0 },
+      spend: { w: 0, u: 0, b: 0, r: 0, g: 3, c: 0 },
+      restrictedPool: { w: 0, u: 0, b: 0, r: 0, g: 2, c: 0 },
+      restrictionRefusals: ['2 G from Ancient Ziggurat pay only for creature spells', '1 G from Cavern only for Dragons'],
+    });
+
+    function castRefused() {
+      const ctx = setup({
+        mana: { g: 3, w: 1, u: 1 },
+        payCostImpl: (_gameId, params, onResult) => {
+          onResult({ status: 'plan', plan: params.force ? { ...refusal(), paid: true } : refusal() });
+        },
+      });
+      const commit = ctx.commitToStack(12, 212, 'Cultivate');
+      act(() => ctx.gate().gateMove(move({ cardsToMove: { card: [{ cardId: 12 }] } }), commit));
+      fireEvent.click(screen.getByRole('button', { name: 'CastManaDialog.payAndCast' }));
+      return ctx;
+    }
+
+    it('opens PayCostDialog with every reason and deducts nothing itself', () => {
+      const { incCounter } = castRefused();
+      expect(screen.getByText('2 G from Ancient Ziggurat pay only for creature spells')).toBeInTheDocument();
+      expect(screen.getByText('1 G from Cavern only for Dragons')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'PayCostDialog.overrideRestriction' })).not.toHaveFocus();
+      expect(incCounter).not.toHaveBeenCalled();
+    });
+
+    it('cancel changes nothing', () => {
+      const { incCounter, payCost } = castRefused();
+      const calls = payCost.mock.calls.length;
+      fireEvent.click(screen.getByRole('button', { name: 'PayCostDialog.cancel' }));
+      expect(screen.queryByTestId('pay-cost-cost')).not.toBeInTheDocument();
+      expect(incCounter).not.toHaveBeenCalled();
+      expect(payCost.mock.calls.length).toBe(calls);
+    });
+
+    it('a click on the override resends the chosen payment with force', () => {
+      const { incCounter, payCost } = castRefused();
+      expect(payCost.mock.calls.every(([, params]) => !params.force)).toBe(true);
+      fireEvent.click(screen.getByRole('button', { name: 'PayCostDialog.overrideRestriction' }));
+      expect(payCost).toHaveBeenLastCalledWith(
+        1,
+        { cardId: 212, payment: { w: 0, u: 0, b: 0, r: 0, g: 3, c: 0 }, force: true },
+        expect.any(Function),
+      );
+      expect(incCounter).not.toHaveBeenCalled();
+      expect(screen.queryByTestId('pay-cost-cost')).not.toBeInTheDocument();
+    });
+  });
+
   it('updates live when mana counters increase while CastManaDialog is open', () => {
     const { gate, store, payCost, commitToStack } = setup({ mana: { g: 1 } });
     const commit = commitToStack(12, 211, 'Cultivate');
