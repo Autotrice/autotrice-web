@@ -27,6 +27,7 @@ export async function serverIdentification(info: Event_ServerIdentification): Pr
   const supportsCardEffectAutomation = isFieldSet(info, Event_ServerIdentificationSchema.field.supportsCardEffectAutomation)
     ? info.supportsCardEffectAutomation
     : undefined;
+  const supportsProxyArt = info.supportsProxyArt ?? false;
   const response = WebClient.instance.response;
 
   if (protocolVersion !== WebClient.instance.protocolVersion) {
@@ -130,5 +131,5 @@ export async function serverIdentification(info: Event_ServerIdentification): Pr
     }
   }
 
-  response.session.updateInfo(serverName, serverVersion, serverSupportsPasswordHash, supportsCardEffectAutomation);
+  response.session.updateInfo(serverName, serverVersion, serverSupportsPasswordHash, supportsCardEffectAutomation, supportsProxyArt);
 }

@@ -143,6 +143,8 @@ export interface ServerStateInfo {
   supportsPasswordHash?: boolean;
   // Undefined until reported, and for servers that predate the capability field.
   supportsCardEffectAutomation?: boolean;
+  /** The server stores player-uploaded proxy art (DanFLewis/webatrice#277). */
+  supportsProxyArt?: boolean;
 }
 
 export interface ServerStateLogs {

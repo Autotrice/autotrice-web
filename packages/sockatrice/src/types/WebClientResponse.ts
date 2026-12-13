@@ -93,7 +93,13 @@ export interface ISessionResponse {
   updateIgnoreList(ignoreList: ServerInfo_User[]): void;
   addToIgnoreList(user: ServerInfo_User): void;
   removeFromIgnoreList(userName: string): void;
-  updateInfo(name: string, version: string, supportsPasswordHash?: boolean, supportsCardEffectAutomation?: boolean): void;
+  updateInfo(
+    name: string,
+    version: string,
+    supportsPasswordHash?: boolean,
+    supportsCardEffectAutomation?: boolean,
+    supportsProxyArt?: boolean,
+  ): void;
   updateStatus(state: StatusEnum, description: string): void;
   updateConnectionHealth?(missedPongs: number, silentForMs: number): void;
   updateLatencyStats?(stats: LatencyStats, samplesMs: number[]): void;

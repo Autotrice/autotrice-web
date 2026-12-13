@@ -1,4 +1,4 @@
-import { Bug, Download, Flag, Inbox, Keyboard, ScrollText, UserCircle2, type LucideIcon } from 'lucide-react';
+import { Bug, Download, Flag, ImageUp, Inbox, Keyboard, ScrollText, UserCircle2, type LucideIcon } from 'lucide-react';
 
 import { ServerCapability } from '@cockatrice/datatrice';
 import { ServerInfo_User_UserLevelFlag as Level } from '@cockatrice/sockatrice/generated';
@@ -23,10 +23,13 @@ interface UserMenuEntryBase {
   section: UserMenuSection;
   icon: LucideIcon;
   visibleTo?: UserLevelPredicate;
-  requires?: ServerCapability;
+  requires?: MenuRequirement;
 }
 
-export type CapabilityCheck = (capability: ServerCapability) => boolean;
+/** Proxy art is advertised by the server's identification, not by its version. */
+export const PROXY_ART_REQUIREMENT = 'proxyArt';
+export type MenuRequirement = ServerCapability | typeof PROXY_ART_REQUIREMENT;
+export type CapabilityCheck = (capability: MenuRequirement) => boolean;
 
 export interface UserMenuRouteEntry extends UserMenuEntryBase {
   route: RouteEnum;
@@ -46,6 +49,13 @@ export const USER_MENU_ENTRIES: readonly UserMenuEntry[] = [
   { label: 'UserMenu.account', section: 'account', icon: UserCircle2, route: RouteEnum.ACCOUNT },
   { label: 'UserMenu.shortcuts', section: 'account', icon: Keyboard, route: RouteEnum.SHORTCUTS },
   { label: 'UserMenu.myReports', section: 'account', icon: Flag, route: RouteEnum.MY_REPORTS, requires: REPORTS },
+  {
+    label: 'UserMenu.myProxyArt',
+    section: 'account',
+    icon: ImageUp,
+    route: RouteEnum.PROXY_ART,
+    requires: PROXY_ART_REQUIREMENT,
+  },
   { label: 'UserMenu.deckSubmissions', section: 'tools', icon: Inbox, route: RouteEnum.DECK_SUBMISSIONS },
   { label: 'UserMenu.reportSubmissions', section: 'tools', icon: Bug, route: RouteEnum.REPORT_SUBMISSIONS },
   { label: 'UserMenu.importCards', section: 'tools', icon: Download, dialog: UserMenuDialog.CardImport },

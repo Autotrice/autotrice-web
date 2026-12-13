@@ -38,6 +38,7 @@ export const Selectors = {
   getVersion: ({ server }: State) => server.info.version,
   getSupportsPasswordHash: ({ server }: State) => server.info.supportsPasswordHash,
   getSupportsCardEffectAutomation: ({ server }: State) => server.info.supportsCardEffectAutomation,
+  getSupportsProxyArt: ({ server }: State) => server.info.supportsProxyArt === true,
   getDescription: ({ server }: State) => server.status.description,
   getState: ({ server }: State) => server.status.state,
   getConnectionAttemptMade: ({ server }: State) => server.status.connectionAttemptMade,

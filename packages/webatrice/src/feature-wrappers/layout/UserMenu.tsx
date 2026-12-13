@@ -11,7 +11,8 @@ import type { RouteEnum } from '@app/types';
 
 import type { StaffToolState } from '../staff/staffTools';
 import {
-  ACCOUNT_ROLE_KEYS, accountRole, STAFF_MENU_LABEL_KEYS, visibleUserMenuEntries, type CapabilityCheck, type UserMenuDialog,
+  ACCOUNT_ROLE_KEYS, accountRole, PROXY_ART_REQUIREMENT, STAFF_MENU_LABEL_KEYS, visibleUserMenuEntries,
+  type CapabilityCheck, type UserMenuDialog,
   type UserMenuEntry, type UserMenuSection,
 } from './userMenuEntries';
 
@@ -56,7 +57,9 @@ export default function UserMenu({
 }: UserMenuProps) {
   const { t } = useTranslation();
   const reports = useAppSelector((state) => server.Selectors.supports(state, ServerCapability.REPORTS));
-  const supports: CapabilityCheck = (capability) => capability === ServerCapability.REPORTS && reports;
+  const proxyArt = useAppSelector(server.Selectors.getSupportsProxyArt);
+  const supports: CapabilityCheck = (capability) =>
+    (capability === ServerCapability.REPORTS && reports) || (capability === PROXY_ART_REQUIREMENT && proxyArt);
   const [anchor, setAnchor] = useState<MenuAnchor | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const close = useCallback(() => setAnchor(null), []);

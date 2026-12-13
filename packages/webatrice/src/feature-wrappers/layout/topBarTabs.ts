@@ -105,6 +105,9 @@ export function detectTransientTab(pathname: string): Tab | null {
   if (matchPath({ path: RouteEnum.SHORTCUTS, end: true }, pathname)) {
     return { key: 'shortcuts', type: 'shortcuts', titleKey: 'UserMenu.shortcuts', route: pathname, closeable: true };
   }
+  if (matchPath({ path: RouteEnum.PROXY_ART, end: true }, pathname)) {
+    return { key: 'proxy-art', type: 'account', titleKey: 'UserMenu.myProxyArt', route: pathname, closeable: true };
+  }
   if (matchPath({ path: RouteEnum.ACCOUNT, end: true }, pathname)) {
     return { key: 'account', type: 'account', titleKey: 'UserMenu.account', route: pathname, closeable: true };
   }

@@ -3,7 +3,8 @@ import { RouteEnum } from '@app/types';
 
 import { STAFF_TOOLS } from '../staff/staffTools';
 import {
-  accountRole, isAdmin, isModerator, STAFF_MENU_LABEL_KEYS, USER_MENU_ENTRIES, UserMenuDialog, visibleUserMenuEntries,
+  accountRole, isAdmin, isModerator, PROXY_ART_REQUIREMENT, STAFF_MENU_LABEL_KEYS, USER_MENU_ENTRIES, UserMenuDialog,
+  visibleUserMenuEntries,
 } from './userMenuEntries';
 
 const routes = (userLevel: number) => visibleUserMenuEntries(userLevel).flatMap((entry) => entry.route ?? []);
@@ -13,8 +14,14 @@ const registered = Level.IsUser | Level.IsRegistered;
 describe('userMenuEntries', () => {
   it('offers Account, Shortcuts, My Reports and the two submission pages to every signed-in user, leaving Settings to the rail', () => {
     expect(routes(registered)).toEqual([
-      RouteEnum.ACCOUNT, RouteEnum.SHORTCUTS, RouteEnum.MY_REPORTS, RouteEnum.DECK_SUBMISSIONS, RouteEnum.REPORT_SUBMISSIONS,
+      RouteEnum.ACCOUNT, RouteEnum.SHORTCUTS, RouteEnum.MY_REPORTS, RouteEnum.PROXY_ART,
+      RouteEnum.DECK_SUBMISSIONS, RouteEnum.REPORT_SUBMISSIONS,
     ]);
+  });
+
+  it('offers My proxy art only when the server advertises it', () => {
+    const without = visibleUserMenuEntries(registered, (requirement) => requirement !== PROXY_ART_REQUIREMENT);
+    expect(without.map((entry) => entry.route)).not.toContain(RouteEnum.PROXY_ART);
   });
 
   it('keeps staff pages out of the entry table, since the staff tool table drives them', () => {
