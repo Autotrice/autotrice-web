@@ -4454,7 +4454,10 @@
     "failed": "The printings couldn't be loaded. Try again in a moment.",
     "none": "No other printings were found for this card.",
     "default": "Use the default art",
-    "useNamed": "Use {printing}"
+    "useNamed": "Use {printing}",
+    "uploads": "Your uploads",
+    "yourUpload": "Your upload",
+    "useUpload": "Use your uploaded art for {name}"
   },
   "CreateTokenDialog": {
     "title": "Create token",

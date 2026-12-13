@@ -1,5 +1,7 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 
+import { makeServerState } from '@cockatrice/datatrice/testing';
+
 import { createMockWebClient, renderWithProviders } from '../../../../__test-utils__';
 import ChangeArtDialog from './ChangeArtDialog';
 import { changeArtStore } from './changeArtStore';
@@ -74,5 +76,48 @@ describe('ChangeArtDialog', () => {
     renderWithProviders(<ChangeArtDialog />, { webClient });
     act(() => changeArtStore.open({ gameId: 3, zone: 'hand', cardId: 2, cardName: 'Sol Ring', providerId: '' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('ChangeArtDialog.failed');
+  });
+
+  describe('your uploads (proxy art)', () => {
+    const UPLOAD = 'proxy-0123456789abcdef0123456789abcdef';
+
+    function setupUploads(supportsProxyArt: boolean, providerId = 'scry-1') {
+      const webClient = createMockWebClient();
+      loadCardPrintings.mockResolvedValue({ canonicalName: 'Sol Ring', printings: PRINTINGS, packs: new Map() });
+      vi.mocked(webClient.request.session.listMyProxyArt).mockResolvedValue({
+        kind: 'ok',
+        limit: 500,
+        items: [
+          { id: UPLOAD, cardName: 'sol ring', createdMs: 1 },
+          { id: 'proxy-ffffffffffffffffffffffffffffffff', cardName: 'Arcane Signet', createdMs: 2 },
+        ],
+      });
+      renderWithProviders(<ChangeArtDialog />, {
+        webClient,
+        preloadedState: { server: makeServerState({ info: { message: null, name: 'S', version: '1', supportsProxyArt } }) },
+      });
+      act(() => changeArtStore.open({ gameId: 3, zone: 'table', cardId: 9, cardName: 'Sol Ring', providerId }));
+      return webClient;
+    }
+
+    it('offers the uploads named for this card first and sends the proxy id', async () => {
+      const webClient = setupUploads(true);
+      const tiles = await screen.findAllByRole('button', { name: /ChangeArtDialog.useUpload/ });
+      expect(tiles).toHaveLength(1);
+      fireEvent.click(tiles[0]);
+      expect(webClient.request.game.setCardPrinting).toHaveBeenCalledWith(3, { zone: 'table', cardId: 9, providerId: UPLOAD });
+    });
+
+    it('marks the upload the card already shows', async () => {
+      setupUploads(true, UPLOAD);
+      expect(await screen.findByRole('button', { name: /ChangeArtDialog.useUpload/ })).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    it('asks for nothing when the server has no proxy art', async () => {
+      const webClient = setupUploads(false);
+      await screen.findAllByRole('button', { name: /ChangeArtDialog.useNamed/ });
+      expect(webClient.request.session.listMyProxyArt).not.toHaveBeenCalled();
+      expect(screen.queryByRole('button', { name: /ChangeArtDialog.useUpload/ })).not.toBeInTheDocument();
+    });
   });
 });

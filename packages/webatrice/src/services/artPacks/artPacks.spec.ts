@@ -10,6 +10,7 @@ import {
   loadArtPacks,
   parseArtPack,
 } from './artPacks';
+import { resetProxyArtForTests, setProxyArtFetcher } from '../proxyArt';
 
 const SCRYFALL_ID = '83a0f2eb-2f6d-4aaa-b7a9-ea06d5de7eca';
 
@@ -127,6 +128,20 @@ describe('card image URLs', () => {
     expect(url).not.toContain('osrs-unknown');
     expect(url).toContain('Sol');
     expect(cardImageUrlById('osrs-unknown', ScryfallImageSize.Large, 'Sol Ring')).toBe(url);
+  });
+
+  it('draws a proxy upload by name until it arrives, asking for it, then from its fetched image', async () => {
+    const id = 'proxy-0123456789abcdef0123456789abcdef';
+    const fetcher = vi.fn(() => Promise.resolve({ kind: 'not-found' as const }));
+    resetProxyArtForTests();
+    setProxyArtFetcher(fetcher);
+    const url = cardImageUrlByIdOrExactName({ scryfallId: id, name: 'Sol Ring' }, ScryfallImageSize.Large, packs);
+    expect(url).toContain('Sol');
+    expect(fetcher).toHaveBeenCalledWith(id);
+    const withUpload = new Map([...packs, [id, 'blob:upload']]);
+    expect(cardImageUrlByIdOrExactName({ scryfallId: id, name: 'Sol Ring' }, ScryfallImageSize.Large, withUpload))
+      .toBe('blob:upload');
+    resetProxyArtForTests();
   });
 
   it('uses the name when there is no id, and before the packs have loaded', () => {

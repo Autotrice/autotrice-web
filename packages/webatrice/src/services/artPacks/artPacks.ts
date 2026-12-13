@@ -2,6 +2,7 @@ import { ScryfallImageSize } from '@cockatrice/datatrice';
 
 import type { PrintingSummary } from '../cards/catalog/types';
 import { getScryfallUrlByExactName, getScryfallUrlById, isScryfallId } from '../scryfall';
+import { isProxyArtId, requestProxyArt } from '../proxyArt';
 
 /**
  * ART-PACKS: custom card art the deployment serves to every player.
@@ -166,6 +167,10 @@ export function cardImageUrlByIdOrExactName(
     const packUrl = artPackUrl(id, packs);
     if (packUrl) {
       return packUrl;
+    }
+    if (isProxyArtId(id)) {
+      // A player's upload: fetched by id; the card draws by name until it arrives (useArtPacks then has it).
+      requestProxyArt(id);
     }
     if (isScryfallId(id) || !card.name) {
       return getScryfallUrlById(id, size);

@@ -1,5 +1,6 @@
 export * from './analytics';
 export * from './artPacks';
+export * from './proxyArt';
 export * from './avatars';
 export * from './cards';
 export * from './decks';
