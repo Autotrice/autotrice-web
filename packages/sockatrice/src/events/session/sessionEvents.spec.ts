@@ -11,6 +11,7 @@ vi.mock('../../commands/session', () => ({
   register: vi.fn(),
   activate: vi.fn(),
   forgotPasswordRequest: vi.fn(),
+  resendActivation: vi.fn(),
   forgotPasswordChallenge: vi.fn(),
   forgotPasswordReset: vi.fn(),
   requestPasswordSalt: vi.fn(),
@@ -468,6 +469,16 @@ describe('serverIdentification', () => {
     (consumePendingOptions as Mock).mockReturnValue(opts);
     serverIdentification(makeInfo());
     expect(SessionCmds.forgotPasswordRequest).toHaveBeenCalledWith(opts);
+  });
+
+  it('RESEND_ACTIVATION → calls resendActivation', () => {
+    const opts = {
+      host: 'h', port: '1', userNameOrEmail: 'alice',
+      reason: WebSocketConnectReason.RESEND_ACTIVATION as const,
+    };
+    (consumePendingOptions as Mock).mockReturnValue(opts);
+    serverIdentification(makeInfo());
+    expect(SessionCmds.resendActivation).toHaveBeenCalledWith(opts);
   });
 
   it('PASSWORD_RESET_CHALLENGE → calls forgotPasswordChallenge', () => {

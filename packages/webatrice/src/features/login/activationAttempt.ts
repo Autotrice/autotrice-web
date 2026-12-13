@@ -1,18 +1,35 @@
 import { useSyncExternalStore } from 'react';
 import type { WebsocketTypes } from '@cockatrice/sockatrice/types';
 
+/** Waiting time after each "send the e-mail again", matching the server's limit of a few an hour. */
+export const RESEND_COOLDOWN_MS = 60_000;
+
+/** How the last resend went; the dialog maps each outcome to the line under the button. */
+export type ActivationResendOutcome = 'sent' | 'tooMany' | 'unsupported' | 'failed';
+
+export interface ActivationResendState {
+  status: 'idle' | 'sending' | 'sent' | 'failed';
+  outcome: ActivationResendOutcome | null;
+  /** Epoch milliseconds before which the button stays disabled. */
+  cooldownUntil: number;
+}
+
 export interface ActivationAttemptState {
   dialogOpen: boolean;
   pending: WebsocketTypes.PendingActivationContext | null;
   password: string | undefined;
   error: string | null;
+  resend: ActivationResendState;
 }
+
+const RESEND_IDLE: ActivationResendState = { status: 'idle', outcome: null, cooldownUntil: 0 };
 
 const CLOSED: ActivationAttemptState = {
   dialogOpen: false,
   pending: null,
   password: undefined,
   error: null,
+  resend: RESEND_IDLE,
 };
 
 let state: ActivationAttemptState = CLOSED;
@@ -39,6 +56,8 @@ export const activationAttempt = {
       pending,
       password: password || undefined,
       error: null,
+      // A cooldown outlives the dialog reopening after the resend's own disconnect remounts <Login />.
+      resend: state.pending?.userName === pending.userName ? state.resend : RESEND_IDLE,
     });
   },
   close(): void {
@@ -51,6 +70,15 @@ export const activationAttempt = {
   },
   failed(message: string): void {
     set({ ...state, error: message });
+  },
+  resendStarted(now: number = Date.now()): void {
+    set({ ...state, resend: { status: 'sending', outcome: null, cooldownUntil: now + RESEND_COOLDOWN_MS } });
+  },
+  resendSucceeded(): void {
+    set({ ...state, resend: { ...state.resend, status: 'sent', outcome: 'sent' } });
+  },
+  resendFailed(outcome: ActivationResendOutcome): void {
+    set({ ...state, resend: { ...state.resend, status: 'failed', outcome } });
   },
   get(): ActivationAttemptState {
     return state;

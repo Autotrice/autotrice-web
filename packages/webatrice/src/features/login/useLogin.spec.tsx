@@ -27,7 +27,7 @@ import { useKnownHosts } from '../../feature-widgets/known-hosts/useKnownHosts';
 import { activationAttempt } from './activationAttempt';
 import { registrationAttempt } from './registrationAttempt';
 import { registrationRequiredHosts } from './registrationConfig';
-import { useLogin } from './useLogin';
+import { resendFailureOutcome, useLogin } from './useLogin';
 import { loginAttempt } from './loginAttempt';
 
 const reducer = combineReducers(rootReducerMap);
@@ -312,6 +312,56 @@ describe('useLogin', () => {
       expect(call.password).toBe('pw2');
     });
 
+    it('asks for the activation e-mail again for the pending account, once per cooldown', () => {
+      const { result, webClient } = registerThenAwaitActivation();
+      act(() => {
+        result.current.handleResendActivation();
+      });
+      expect(webClient.request.authentication.resendActivation).toHaveBeenCalledWith({
+        host: pending.host,
+        port: pending.port,
+        userNameOrEmail: pending.userName,
+      });
+      expect(result.current.activationResend.status).toBe('sending');
+
+      act(() => {
+        result.current.handleResendActivation();
+      });
+      expect(webClient.request.authentication.resendActivation).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows the sent and refused resend messages', () => {
+      const { result, store } = registerThenAwaitActivation();
+      act(() => {
+        result.current.handleResendActivation();
+      });
+      act(() => {
+        store.dispatch({ type: server.Types.ACTIVATION_RESENT });
+      });
+      expect(result.current.activationResend).toMatchObject({
+        status: 'sent',
+        outcome: 'sent',
+      });
+      act(() => {
+        store.dispatch({
+          type: server.Types.ACTIVATION_RESEND_FAILED,
+          payload: { responseCode: Response_ResponseCode.RespTooManyRequests },
+        });
+      });
+      expect(result.current.activationResend).toMatchObject({
+        status: 'failed',
+        outcome: 'tooMany',
+      });
+    });
+
+    it('does not resend without a pending activation', () => {
+      const { result, webClient } = setup(disconnectedState);
+      act(() => {
+        result.current.handleResendActivation();
+      });
+      expect(webClient.request.authentication.resendActivation).not.toHaveBeenCalled();
+    });
+
     it('drops the retained password and pending context when the activation dialog is cancelled', () => {
       const { result, webClient } = registerThenAwaitActivation();
 
@@ -563,5 +613,15 @@ describe('useLogin', () => {
 
     expect(result.current.description).not.toBe('Login.status.serverUnreachable');
     expect(result.current.showDescription()).toBe(false);
+  });
+});
+
+describe('resendFailureOutcome', () => {
+  it('names the rate limit, an unsupported server, and anything else', () => {
+    expect(resendFailureOutcome(Response_ResponseCode.RespTooManyRequests)).toBe('tooMany');
+    expect(resendFailureOutcome(Response_ResponseCode.RespFunctionNotAllowed)).toBe('unsupported');
+    expect(resendFailureOutcome(Response_ResponseCode.RespInvalidCommand)).toBe('unsupported');
+    expect(resendFailureOutcome(Response_ResponseCode.RespInternalError)).toBe('failed');
+    expect(resendFailureOutcome(undefined)).toBe('failed');
   });
 });

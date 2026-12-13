@@ -20,6 +20,8 @@ const SignalActions = {
   ),
   resetPassword: createAction('server/resetPassword'),
   resetPasswordFailed: createAction('server/resetPasswordFailed'),
+  activationResent: createAction('server/activationResent'),
+  activationResendFailed: createAction<{ responseCode?: number }>('server/activationResendFailed'),
   resetPasswordChallenge: createAction('server/resetPasswordChallenge'),
   resetPasswordSuccess: createAction('server/resetPasswordSuccess'),
   reloadConfig: createAction('server/reloadConfig'),

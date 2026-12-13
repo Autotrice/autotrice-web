@@ -42,6 +42,8 @@ export const Types = {
   ACCOUNT_ACTIVATION_FAILED: a.accountActivationFailed.type,
   RESET_PASSWORD_REQUESTED: a.resetPassword.type,
   RESET_PASSWORD_FAILED: a.resetPasswordFailed.type,
+  ACTIVATION_RESENT: a.activationResent.type,
+  ACTIVATION_RESEND_FAILED: a.activationResendFailed.type,
   RESET_PASSWORD_CHALLENGE: a.resetPasswordChallenge.type,
   RESET_PASSWORD_SUCCESS: a.resetPasswordSuccess.type,
   ADJUST_MOD: a.adjustMod.type,

@@ -33,6 +33,7 @@ import {
   Command_Activate_ext,
   Command_ForgotPasswordChallenge_ext,
   Command_ForgotPasswordRequest_ext,
+  Command_ResendActivation_ext,
   Command_ForgotPasswordReset_ext,
   Command_Login_ext,
   Command_Register_ext,
@@ -57,6 +58,7 @@ import { register } from './register';
 import { activate } from './activate';
 import { forgotPasswordChallenge } from './forgotPasswordChallenge';
 import { forgotPasswordRequest } from './forgotPasswordRequest';
+import { resendActivation } from './resendActivation';
 import { forgotPasswordReset } from './forgotPasswordReset';
 import { requestPasswordSalt } from './requestPasswordSalt';
 
@@ -690,5 +692,34 @@ describe('requestPasswordSalt', () => {
     invokeOnError(Response_ResponseCode.RespNotConnected, {}, CommandFailure.Disconnected);
     expect(SessionIndexMocks.updateStatus).not.toHaveBeenCalled();
     expect(onFailure).toHaveBeenCalledWith(CommandFailure.Disconnected);
+  });
+});
+
+describe('resendActivation', () => {
+  const opts = { ...baseTransport, userNameOrEmail: 'alice@example.com', reason: WebSocketConnectReason.RESEND_ACTIVATION as const };
+
+  it('sends Command_ResendActivation with the name or e-mail', () => {
+    resendActivation(opts);
+    expect(WebClient.instance.protobuf.sendSessionCommand).toHaveBeenCalledWith(
+      Command_ResendActivation_ext,
+      expect.objectContaining({ userNameOrEmail: 'alice@example.com' }),
+      expect.any(Object)
+    );
+  });
+
+  it('onSuccess reports activationResent and disconnects', () => {
+    resendActivation(opts);
+    invokeOnSuccess(undefined, { responseCode: 0 });
+    expect(WebClient.instance.response.session.activationResent).toHaveBeenCalled();
+    expect(SessionIndexMocks.disconnect).toHaveBeenCalled();
+  });
+
+  it('onError reports the response code and disconnects', () => {
+    resendActivation(opts);
+    invokeOnError(Response_ResponseCode.RespTooManyRequests);
+    expect(WebClient.instance.response.session.activationResendFailed).toHaveBeenCalledWith(
+      Response_ResponseCode.RespTooManyRequests
+    );
+    expect(SessionIndexMocks.disconnect).toHaveBeenCalled();
   });
 });

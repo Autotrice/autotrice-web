@@ -1,3 +1,12 @@
 .content {
   margin-bottom: 20px;
 }
+
+.AccountActivationDialog-resend {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin-top: 12px;
+  text-align: center;
+}

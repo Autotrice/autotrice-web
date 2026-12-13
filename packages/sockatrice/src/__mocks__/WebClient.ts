@@ -53,6 +53,8 @@ const session = {
   resetPassword: vi.fn(),
   resetPasswordSuccess: vi.fn(),
   resetPasswordFailed: vi.fn(),
+  activationResent: vi.fn(),
+  activationResendFailed: vi.fn(),
   accountPasswordChange: vi.fn(),
   accountEditChanged: vi.fn(),
   accountImageChanged: vi.fn(),

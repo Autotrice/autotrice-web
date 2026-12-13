@@ -98,6 +98,9 @@ export async function serverIdentification(info: Event_ServerIdentification): Pr
     case WebSocketConnectReason.PASSWORD_RESET_REQUEST:
       SessionCommands.forgotPasswordRequest(options);
       break;
+    case WebSocketConnectReason.RESEND_ACTIVATION:
+      SessionCommands.resendActivation(options);
+      break;
     case WebSocketConnectReason.PASSWORD_RESET_CHALLENGE:
       SessionCommands.forgotPasswordChallenge(options);
       break;

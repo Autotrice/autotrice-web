@@ -86,6 +86,8 @@ const Login = () => {
     showDescription,
     handleRegistrationDialogSubmit,
     handleAccountActivationDialogSubmit,
+    handleResendActivation,
+    activationResend,
     handleRequestPasswordResetDialogSubmit,
     handleResetPasswordDialogSubmit,
     skipTokenRequest,
@@ -283,6 +285,8 @@ const Login = () => {
           isOpen={dialogState.activationDialog}
           onSubmit={handleAccountActivationDialogSubmit}
           handleClose={closeActivateAccountDialog}
+          resend={activationResend}
+          onResend={handleResendActivation}
         />
       </div>
     </Layout>
