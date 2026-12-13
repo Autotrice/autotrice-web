@@ -21,6 +21,7 @@ export const lazyRoutes = {
   DeckSubmissions: lazyRoute(() => import('./features/submissions/DeckSubmissions')),
   ReportSubmissions: lazyRoute(() => import('./features/submissions/ReportSubmissions')),
   MyReports: lazyRoute(() => import('./features/reports/MyReports')),
+  ProxyArt: lazyRoute(() => import('./features/proxy-art/ProxyArt')),
   ReportQueue: lazyRoute(() => import('./features/reports/ReportQueue')),
   Room: lazyRoute(() => import('./features/rooms/Room')),
   Settings: lazyRoute(() => import('./features/settings/Settings')),

@@ -1,0 +1,33 @@
+{
+  "ProxyArt": {
+    "title": "My proxy art",
+    "subtitle": "Your own card images. PNG or JPEG, exactly {width}×{height} pixels, up to 2 MB.",
+    "refresh": "Refresh",
+    "file": "Image file",
+    "cardName": "Card name",
+    "preview": "Preview of the picked image",
+    "upload": "Upload",
+    "uploading": "Uploading…",
+    "listLabel": "Your uploads",
+    "listFailed": "Couldn't load your uploads.",
+    "count": "{count, plural, one {# upload} other {# uploads}} of {limit}",
+    "delete": "Delete the art for {name}",
+    "unsupported": "This server doesn't store proxy art.",
+    "refusal": {
+      "type": "Pick a PNG or JPEG image.",
+      "size": "That file is over 2 MB.",
+      "dimensions": "The image must be exactly {width}×{height} pixels.",
+      "unreadable": "This browser couldn't read that image."
+    },
+    "outcome": {
+      "ok": "Uploaded.",
+      "notAnImage": "The server couldn't read that as a PNG or JPEG.",
+      "wrongSize": "The server says the image isn't 745×1040 pixels.",
+      "tooLarge": "The server says the file is over 2 MB.",
+      "badCardName": "Enter a card name (up to 200 characters).",
+      "limitReached": "You've reached the limit of {limit} uploads. Delete one to add another.",
+      "failed": "The server couldn't store the image. Try again later.",
+      "unavailable": "Uploading isn't available right now. You may need to sign in with a registered account."
+    }
+  }
+}

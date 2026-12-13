@@ -40,6 +40,14 @@ describe('Initialisation', () => {
     expect(legacy.info.supportsCardEffectAutomation).toBeUndefined();
   });
 
+  it('updateInfo stores proxy art support, false when unreported', () => {
+    const state = makeServerState();
+    const on = serverReducer(state, Actions.updateInfo({ info: { name: 'S', version: '1', supportsProxyArt: true } }));
+    expect(on.info.supportsProxyArt).toBe(true);
+    const legacy = serverReducer(on, Actions.updateInfo({ info: { name: 'S', version: '1' } }));
+    expect(legacy.info.supportsProxyArt).toBe(false);
+  });
+
   it('returns initialState when called with undefined state', () => {
     const result = serverReducer(undefined, { type: '@@INIT' });
     expect(result.initialized).toBe(false);

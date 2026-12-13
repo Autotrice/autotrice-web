@@ -94,8 +94,16 @@ export class SessionResponseImpl implements WebsocketTypes.ISessionResponse {
     this.store.dispatch(ServerActions.removeFromIgnoreList({ userName }));
   }
 
-  updateInfo(name: string, version: string, supportsPasswordHash?: boolean, supportsCardEffectAutomation?: boolean): void {
-    this.store.dispatch(ServerActions.updateInfo({ info: { name, version, supportsPasswordHash, supportsCardEffectAutomation } }));
+  updateInfo(
+    name: string,
+    version: string,
+    supportsPasswordHash?: boolean,
+    supportsCardEffectAutomation?: boolean,
+    supportsProxyArt?: boolean,
+  ): void {
+    this.store.dispatch(
+      ServerActions.updateInfo({ info: { name, version, supportsPasswordHash, supportsCardEffectAutomation, supportsProxyArt } }),
+    );
   }
 
   updateStatus(state: WebsocketTypes.StatusEnum, description: string): void {

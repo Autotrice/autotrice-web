@@ -33,6 +33,7 @@ const {
   People: { Component: People },
   Replays: { Component: Replays },
   MyReports: { Component: MyReports },
+  ProxyArt: { Component: ProxyArt },
   DeckSubmissions: { Component: DeckSubmissions },
   ReportSubmissions: { Component: ReportSubmissions },
   ReportQueue: { Component: ReportQueue },
@@ -74,6 +75,7 @@ const AppShellRoutes = () => {
             <Route path={RouteEnum.SETTINGS} element={<Settings />} />
             <Route path={RouteEnum.SHORTCUTS} element={<Shortcuts />} />
             <Route path={RouteEnum.MY_REPORTS} element={<MyReports />} />
+            <Route path={RouteEnum.PROXY_ART} element={<ProxyArt />} />
             <Route path={RouteEnum.DECK_SUBMISSIONS} element={<DeckSubmissions />} />
             <Route path={RouteEnum.REPORT_SUBMISSIONS} element={<ReportSubmissions />} />
             <Route path={RouteEnum.REPORT_QUEUE} element={<StaffToolGuard tool="reports"><ReportQueue /></StaffToolGuard>} />

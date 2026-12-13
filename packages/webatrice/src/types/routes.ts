@@ -23,6 +23,7 @@ export enum RouteEnum {
   SETTINGS = '/settings',
   SHORTCUTS = '/shortcuts',
   MY_REPORTS = '/my-reports',
+  PROXY_ART = '/proxy-art',
   DECK_SUBMISSIONS = '/submissions/decks',
   REPORT_SUBMISSIONS = '/submissions/reports',
   REPORT_QUEUE = '/report-queue',

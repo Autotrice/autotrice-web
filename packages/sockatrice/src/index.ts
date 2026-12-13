@@ -19,6 +19,14 @@ export type {
 } from './commands/session/listSubmissions';
 export type { AckSubmissionsResult } from './commands/moderator/ackSubmissions';
 export type { FetchExternalDeckResult } from './commands/session/fetchExternalDeck';
+export type {
+  DeleteProxyArtResult,
+  GetProxyArtResult,
+  ListMyProxyArtResult,
+  ProxyArtItem,
+  UploadProxyArtResult,
+} from './commands/session/proxyArt';
+export { PROXY_ART_HEIGHT, PROXY_ART_MAX_BYTES, PROXY_ART_WIDTH } from './commands/session/proxyArt';
 export type { PrereleasePoolEntry, PrereleasePoolResult } from './commands/session/prereleasePool';
 export type { DeckCardSupport } from './commands/session/queryCardSupportBatch';
 export type { PrereleaseCommandResult } from './commands/room/prereleaseEvent';
