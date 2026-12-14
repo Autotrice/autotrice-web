@@ -2,7 +2,8 @@ import { type ComponentType } from 'react';
 import { act, fireEvent, screen, within } from '@testing-library/react';
 
 import { DEFAULT_PLAYMAT_SETTINGS, getPlaymatSettings, setPlaymatSettings, settingsStore } from '@app/hooks';
-import { renderWithProviders } from '../../../__test-utils__';
+import { ServerInfo_User_UserLevelFlag } from '@cockatrice/sockatrice/generated';
+import { connected31State, createMockWebClient, renderWithProviders } from '../../../__test-utils__';
 
 import { CardDTO, SettingDTO } from '@app/services';
 
@@ -269,5 +270,47 @@ describe('playmat controls', () => {
 
     fireEvent.change(left);
     expect(getPlaymatSettings().fallbackList[0].params).toEqual({ ...PARAMS, marginPctL: 0.2 });
+  });
+
+  it('adds an uploaded custom playmat from Upload image without CardDTO lookup', async () => {
+    const customId = 'playmat-0123456789abcdef0123456789abcdef';
+    const webClient = createMockWebClient();
+    vi.mocked(webClient.request.session.listMyPlaymatArt).mockResolvedValue({
+      kind: 'ok',
+      limit: 20,
+      items: [{ id: customId, name: 'Sunset', createdMs: 1700000000000 }],
+    });
+    const getCard = vi.spyOn(CardDTO, 'get').mockClear();
+
+    renderWithProviders(
+      <>
+        <span id="label">Collection</span>
+        <PlaymatCollection id="control" labelId="label" disabled={false} />
+      </>,
+      {
+        webClient: webClient as unknown as import('@cockatrice/sockatrice').WebClient,
+        preloadedState: {
+          server: {
+            ...connected31State.server!,
+            info: { ...connected31State.server!.info, supportsPlaymatArt: true },
+            user: {
+              ...connected31State.server!.user!,
+              userLevel: ServerInfo_User_UserLevelFlag.IsRegistered,
+            },
+          },
+        },
+      },
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'PlaymatSettings.collection.uploadArt' }));
+    expect(await screen.findByText('Sunset')).toBeInTheDocument();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'PlaymatUpload.use' }));
+    });
+
+    expect(getCard).not.toHaveBeenCalled();
+    expect(getPlaymatSettings().fallbackList).toEqual([{ cardName: 'Sunset', cardProviderId: customId, params: PARAMS }]);
+    expect(screen.getByRole('group', { name: 'PlaymatSettings.crop.title' })).toBeInTheDocument();
   });
 });

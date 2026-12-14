@@ -101,6 +101,7 @@ export interface ISessionResponse {
     supportsProxyArt?: boolean,
     supportsServerIcon?: boolean,
     serverIconHash?: string,
+    supportsPlaymatArt?: boolean,
   ): void;
   updateStatus(state: StatusEnum, description: string): void;
   updateConnectionHealth?(missedPongs: number, silentForMs: number): void;

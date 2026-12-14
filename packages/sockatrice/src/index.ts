@@ -27,6 +27,14 @@ export type {
   UploadProxyArtResult,
 } from './commands/session/proxyArt';
 export { PROXY_ART_HEIGHT, PROXY_ART_MAX_BYTES, PROXY_ART_WIDTH } from './commands/session/proxyArt';
+export type {
+  DeletePlaymatArtResult,
+  GetPlaymatArtResult,
+  ListMyPlaymatArtResult,
+  PlaymatArtItem,
+  UploadPlaymatArtResult,
+} from './commands/session/playmatArt';
+export { PLAYMAT_ART_MAX_BYTES, PLAYMAT_ART_MAX_HEIGHT, PLAYMAT_ART_MAX_WIDTH } from './commands/session/playmatArt';
 export type { GetServerIconResult } from './commands/session/serverIcon';
 export type { SetServerIconInput, SetServerIconResult } from './commands/admin/setServerIcon';
 export type { PrereleasePoolEntry, PrereleasePoolResult } from './commands/session/prereleasePool';

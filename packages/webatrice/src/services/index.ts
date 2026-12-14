@@ -2,6 +2,7 @@ export * from './analytics';
 export * from './appIcon';
 export * from './artPacks';
 export * from './proxyArt';
+export * from './playmatArt';
 export * from './avatars';
 export * from './cards';
 export * from './decks';

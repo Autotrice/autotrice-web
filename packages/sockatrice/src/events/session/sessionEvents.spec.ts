@@ -407,7 +407,9 @@ describe('serverIdentification', () => {
     serverIdentification(makeInfo());
     expect(SessionCmds.updateStatus).toHaveBeenCalledWith(StatusEnum.LOGGING_IN, 'Logging In...');
     expect(SessionCmds.login).toHaveBeenCalledWith(expect.objectContaining({ userName: 'alice' }), 'pw');
-    expect(WebClient.instance.response.session.updateInfo).toHaveBeenCalledWith('TestServer', '1.0', false, undefined, false, false, '');
+    expect(WebClient.instance.response.session.updateInfo).toHaveBeenCalledWith(
+      'TestServer', '1.0', false, undefined, false, false, '', false,
+    );
   });
 
   it('LOGIN → calls requestPasswordSalt when server supports it', () => {
@@ -525,7 +527,9 @@ describe('serverIdentification', () => {
     (consumePendingOptions as Mock).mockReturnValue(makeLoginOptions());
     serverIdentification(makeInfo());
     expect(WebClient.instance.serverSupportsPasswordHash).toBe(true);
-    expect(WebClient.instance.response.session.updateInfo).toHaveBeenCalledWith('TestServer', '1.0', true, undefined, false, false, '');
+    expect(WebClient.instance.response.session.updateInfo).toHaveBeenCalledWith(
+      'TestServer', '1.0', true, undefined, false, false, '', false,
+    );
   });
 
   describe('when the client cannot hash (no Web Crypto outside a secure context)', () => {
@@ -558,23 +562,46 @@ describe('serverIdentification', () => {
       (consumePendingOptions as Mock).mockReturnValue(makeLoginOptions());
       serverIdentification(makeInfo({ serverOptions: 1 }));
       expect(WebClient.instance.serverSupportsPasswordHash).toBe(true);
-      expect(WebClient.instance.response.session.updateInfo).toHaveBeenCalledWith('TestServer', '1.0', true, undefined, false, false, '');
+      expect(WebClient.instance.response.session.updateInfo).toHaveBeenCalledWith(
+        'TestServer', '1.0', true, undefined, false, false, '', false,
+      );
     });
   });
 
   it('reports the card-effect automation capability only when the server set the field', () => {
     (consumePendingOptions as Mock).mockReturnValue(makeLoginOptions());
     serverIdentification(makeInfo({ supportsCardEffectAutomation: false }));
-    expect(WebClient.instance.response.session.updateInfo).toHaveBeenLastCalledWith('TestServer', '1.0', false, false, false, false, '');
+    expect(WebClient.instance.response.session.updateInfo).toHaveBeenLastCalledWith(
+      'TestServer', '1.0', false, false, false, false, '', false,
+    );
     (consumePendingOptions as Mock).mockReturnValue(makeLoginOptions());
     serverIdentification(makeInfo({ supportsCardEffectAutomation: true }));
-    expect(WebClient.instance.response.session.updateInfo).toHaveBeenLastCalledWith('TestServer', '1.0', false, true, false, false, '');
+    expect(WebClient.instance.response.session.updateInfo).toHaveBeenLastCalledWith(
+      'TestServer', '1.0', false, true, false, false, '', false,
+    );
   });
 
   it('reports proxy art support when the server advertises it', () => {
     (consumePendingOptions as Mock).mockReturnValue(makeLoginOptions());
     serverIdentification(makeInfo({ supportsProxyArt: true }));
-    expect(WebClient.instance.response.session.updateInfo).toHaveBeenLastCalledWith('TestServer', '1.0', false, undefined, true, false, '');
+    expect(WebClient.instance.response.session.updateInfo).toHaveBeenLastCalledWith(
+      'TestServer', '1.0', false, undefined, true, false, '', false,
+    );
+  });
+
+  it('reports playmat art support when the server advertises it', () => {
+    (consumePendingOptions as Mock).mockReturnValue(makeLoginOptions());
+    serverIdentification(makeInfo({ supportsPlaymatArt: true }));
+    expect(WebClient.instance.response.session.updateInfo).toHaveBeenLastCalledWith(
+      'TestServer',
+      '1.0',
+      false,
+      undefined,
+      false,
+      false,
+      '',
+      true,
+    );
   });
 
   it('reports server icon capability and hash when advertised', () => {
@@ -588,6 +615,7 @@ describe('serverIdentification', () => {
       false,
       true,
       'abc123',
+      false,
     );
   });
 
@@ -604,7 +632,9 @@ describe('serverIdentification', () => {
   it('always calls updateInfo after successful routing', () => {
     (consumePendingOptions as Mock).mockReturnValue(makeLoginOptions());
     serverIdentification(makeInfo());
-    expect(WebClient.instance.response.session.updateInfo).toHaveBeenCalledWith('TestServer', '1.0', false, undefined, false, false, '');
+    expect(WebClient.instance.response.session.updateInfo).toHaveBeenCalledWith(
+      'TestServer', '1.0', false, undefined, false, false, '', false,
+    );
   });
 
   describe('LOGIN with password salt', () => {

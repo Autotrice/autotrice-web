@@ -151,6 +151,8 @@ export interface ServerStateInfo {
   serverIconHash?: string;
   /** Live or resolved server icon payload pushed via Event_ServerIcon, null when cleared. */
   serverIcon?: { hash: string; dataUrl: string } | null;
+  /** The server stores player-uploaded custom playmat art. */
+  supportsPlaymatArt?: boolean;
 }
 
 export interface ServerStateLogs {

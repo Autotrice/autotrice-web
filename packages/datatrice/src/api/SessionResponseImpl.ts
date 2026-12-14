@@ -111,10 +111,20 @@ export class SessionResponseImpl implements WebsocketTypes.ISessionResponse {
     supportsProxyArt?: boolean,
     supportsServerIcon?: boolean,
     serverIconHash?: string,
+    supportsPlaymatArt?: boolean,
   ): void {
     this.store.dispatch(
       ServerActions.updateInfo({
-        info: { name, version, supportsPasswordHash, supportsCardEffectAutomation, supportsProxyArt, supportsServerIcon, serverIconHash },
+        info: {
+          name,
+          version,
+          supportsPasswordHash,
+          supportsCardEffectAutomation,
+          supportsProxyArt,
+          supportsServerIcon,
+          serverIconHash,
+          supportsPlaymatArt,
+        },
       }),
     );
   }

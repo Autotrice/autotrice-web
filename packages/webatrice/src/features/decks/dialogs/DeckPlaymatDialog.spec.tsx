@@ -1,7 +1,9 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import { games } from '@cockatrice/datatrice';
+import { ServerInfo_User_UserLevelFlag } from '@cockatrice/sockatrice/generated';
 import { lookupCard } from '@app/services';
+import { connected31State, createMockWebClient, renderWithProviders } from '../../../__test-utils__';
 
 import { DeckPlaymatDialog } from './DeckPlaymatDialog';
 
@@ -128,4 +130,58 @@ it('keeps the default printing empty when the card pin is stale', async () => {
   expect(screen.getByRole('combobox', { name: 'DeckPlaymat.printing' })).toHaveValue('');
   fireEvent.click(screen.getByRole('button', { name: 'DeckPlaymat.ok' }));
   await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ cardName: 'Island', cardProviderId: '' })));
+});
+
+it('keeps and saves an existing uploaded custom playmat without looking up a card', async () => {
+  const customId = 'playmat-0123456789abcdef0123456789abcdef';
+  const customMat: games.Playmat = {
+    cardName: 'Sunset',
+    cardProviderId: customId,
+    params: games.DEFAULT_PLAYMAT_PARAMS,
+  };
+  vi.mocked(lookupCard).mockClear();
+  const onSave = vi.fn();
+  render(<DeckPlaymatDialog playmat={customMat} onClose={vi.fn()} onSave={onSave} />);
+  expect(screen.getByText('DeckPlaymat.customSelected')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'DeckPlaymat.ok' }));
+  await waitFor(() => expect(onSave).toHaveBeenCalledWith(customMat));
+  expect(lookupCard).not.toHaveBeenCalled();
+});
+
+it('picks an uploaded custom playmat from PlaymatUploadPanel inside Redux providers', async () => {
+  const customId = 'playmat-0123456789abcdef0123456789abcdef';
+  const webClient = createMockWebClient();
+  vi.mocked(webClient.request.session.listMyPlaymatArt).mockResolvedValue({
+    kind: 'ok',
+    limit: 20,
+    items: [{ id: customId, name: 'Sunset', createdMs: 1700000000000 }],
+  });
+  vi.mocked(lookupCard).mockClear();
+  const onSave = vi.fn();
+
+  renderWithProviders(<DeckPlaymatDialog playmat={null} onClose={vi.fn()} onSave={onSave} />, {
+    webClient: webClient as unknown as import('@cockatrice/sockatrice').WebClient,
+    preloadedState: {
+      server: {
+        ...connected31State.server!,
+        info: { ...connected31State.server!.info, supportsPlaymatArt: true },
+        user: {
+          ...connected31State.server!.user!,
+          userLevel: ServerInfo_User_UserLevelFlag.IsRegistered,
+        },
+      },
+    },
+  });
+
+  fireEvent.click(screen.getByRole('button', { name: 'DeckPlaymat.customUploadToggle' }));
+  expect(await screen.findByText('Sunset')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'PlaymatUpload.use' }));
+  fireEvent.click(screen.getByRole('button', { name: 'DeckPlaymat.ok' }));
+
+  await waitFor(() => expect(onSave).toHaveBeenCalledWith({
+    cardName: 'Sunset',
+    cardProviderId: customId,
+    params: games.DEFAULT_PLAYMAT_PARAMS,
+  }));
+  expect(lookupCard).not.toHaveBeenCalled();
 });

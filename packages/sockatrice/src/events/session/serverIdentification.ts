@@ -30,6 +30,7 @@ export async function serverIdentification(info: Event_ServerIdentification): Pr
   const supportsProxyArt = info.supportsProxyArt ?? false;
   const supportsServerIcon = info.supportsServerIcon ?? false;
   const serverIconHash = info.serverIconHash ?? '';
+  const supportsPlaymatArt = info.supportsPlaymatArt ?? false;
   const response = WebClient.instance.response;
 
   if (protocolVersion !== WebClient.instance.protocolVersion) {
@@ -141,5 +142,6 @@ export async function serverIdentification(info: Event_ServerIdentification): Pr
     supportsProxyArt,
     supportsServerIcon,
     serverIconHash,
+    supportsPlaymatArt,
   );
 }

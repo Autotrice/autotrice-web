@@ -1,12 +1,13 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
+import { ReactReduxContext } from 'react-redux';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 
 import { games } from '@cockatrice/datatrice';
-import { PlaymatCropEditor } from '@app/components';
-import { lookupCard, preferredPrinting, type PrintingSummary } from '@app/services';
+import { Button, PlaymatCropEditor, PlaymatUploadPanel } from '@app/components';
+import { isPlaymatArtId, lookupCard, preferredPrinting, type PrintingSummary } from '@app/services';
 import { PLAYMAT_NAME_MAX_LENGTH } from '@app/types';
 
 import { useQuickAddSuggestions } from '../hooks/useQuickAddSuggestions';
@@ -26,6 +27,8 @@ export function DeckPlaymatDialog({ playmat, onClose, onSave }: {
 }) {
   const { t } = useTranslation();
   const titleId = useId();
+  const redux = useContext(ReactReduxContext);
+  const [showUpload, setShowUpload] = useState(false);
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -47,17 +50,21 @@ export function DeckPlaymatDialog({ playmat, onClose, onSave }: {
       defaultValues: playmat ?? { cardName: '', cardProviderId: '', params: { ...games.DEFAULT_PLAYMAT_PARAMS } },
     });
   const draft = watch();
+  const isUploadedPlaymat = isPlaymatArtId(draft.cardProviderId);
   const cardInput = register('cardName', { onChange: (event) => {
     setValue('cardProviderId', event.target.value.trim() === playmat?.cardName ? playmat.cardProviderId : '');
   } });
   const suggestionsId = useId();
-  const { suggestions } = useQuickAddSuggestions(draft.cardName);
+  const { suggestions } = useQuickAddSuggestions(isUploadedPlaymat ? '' : draft.cardName);
   const [printings, setPrintings] = useState<PrintingSummary[]>([]);
   const [lookupError, setLookupError] = useState(false);
   useEffect(() => {
     let active = true;
     setPrintings([]);
     setLookupError(false);
+    if (isUploadedPlaymat) {
+      return;
+    }
     const name = draft.cardName.trim();
     if (!name) {
       return;
@@ -80,11 +87,15 @@ export function DeckPlaymatDialog({ playmat, onClose, onSave }: {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [draft.cardName, playmat?.cardName, getValues, setValue]);
+  }, [draft.cardName, isUploadedPlaymat, playmat?.cardName, getValues, setValue]);
 
   const submit = handleSubmit(async (value) => {
     if (!value.cardName && !value.cardProviderId) {
       onSave(playmat ? { ...playmat, params: value.params } : null);
+      return;
+    }
+    if (isPlaymatArtId(value.cardProviderId)) {
+      onSave(value);
       return;
     }
     if (value.cardName !== playmat?.cardName) {
@@ -124,32 +135,70 @@ export function DeckPlaymatDialog({ playmat, onClose, onSave }: {
       ].join(' ')}>
         <h2 id={titleId} className="text-lg font-semibold">{t('DeckPlaymat.title')}</h2>
         <fieldset disabled={isSubmitting} className="space-y-3">
-          <label className="block">
-            {t('DeckPlaymat.card')}
-            <input {...cardInput} list={suggestionsId}
-              className={inputClass} autoFocus maxLength={PLAYMAT_NAME_MAX_LENGTH} aria-invalid={!!errors.cardName} />
-          </label>
-          <datalist id={suggestionsId}>
-            {suggestions.map((card) => <option key={card.name} value={card.name} />)}
-          </datalist>
-          {errors.cardName && <p role="alert">{errors.cardName.message}</p>}
-          {lookupError && <p role="alert">{t('DeckPlaymat.lookupFailed')}</p>}
-          <label className="block">
-            {t('DeckPlaymat.printing')}
-            <Controller name="cardProviderId" control={control} render={({ field }) => (
-              <select {...field} className={inputClass}>
-                <option value="">{t('DeckPlaymat.defaultPrinting')}</option>
-                {draft.cardProviderId && !printings.some((printing) => printing.scryfallId === draft.cardProviderId) && (
-                  <option value={draft.cardProviderId}>{draft.cardProviderId}</option>
-                )}
-                {printings.filter((printing) => printing.scryfallId).map((printing) => (
-                  <option key={printing.scryfallId} value={printing.scryfallId}>
-                    {printing.set} {printing.collectorNumber}
-                  </option>
-                ))}
-              </select>
-            )} />
-          </label>
+          {isUploadedPlaymat ? (
+            <div className="flex items-center justify-between gap-2 rounded-ui border border-border-subtle bg-bg-elevated p-2 text-sm">
+              <span className="min-w-0 truncate">
+                {t('DeckPlaymat.customSelected', { name: draft.cardName || draft.cardProviderId })}
+              </span>
+              <Button
+                size="sm"
+                variant="quiet"
+                onClick={() => {
+                  setValue('cardName', '');
+                  setValue('cardProviderId', '');
+                }}
+              >
+                {t('DeckPlaymat.clearCustom')}
+              </Button>
+            </div>
+          ) : (
+            <>
+              <label className="block">
+                {t('DeckPlaymat.card')}
+                <input {...cardInput} list={suggestionsId}
+                  className={inputClass} autoFocus maxLength={PLAYMAT_NAME_MAX_LENGTH} aria-invalid={!!errors.cardName} />
+              </label>
+              <datalist id={suggestionsId}>
+                {suggestions.map((card) => <option key={card.name} value={card.name} />)}
+              </datalist>
+              {errors.cardName && <p role="alert">{errors.cardName.message}</p>}
+              {lookupError && <p role="alert">{t('DeckPlaymat.lookupFailed')}</p>}
+              <label className="block">
+                {t('DeckPlaymat.printing')}
+                <Controller name="cardProviderId" control={control} render={({ field }) => (
+                  <select {...field} className={inputClass}>
+                    <option value="">{t('DeckPlaymat.defaultPrinting')}</option>
+                    {draft.cardProviderId && !printings.some((printing) => printing.scryfallId === draft.cardProviderId) && (
+                      <option value={draft.cardProviderId}>{draft.cardProviderId}</option>
+                    )}
+                    {printings.filter((printing) => printing.scryfallId).map((printing) => (
+                      <option key={printing.scryfallId} value={printing.scryfallId}>
+                        {printing.set} {printing.collectorNumber}
+                      </option>
+                    ))}
+                  </select>
+                )} />
+              </label>
+            </>
+          )}
+          {redux?.store && (
+            <div className="space-y-2">
+              <Button size="sm" aria-expanded={showUpload} onClick={() => setShowUpload((open) => !open)}>
+                {t('DeckPlaymat.customUploadToggle')}
+              </Button>
+              {showUpload && (
+                <PlaymatUploadPanel
+                  selectedId={isUploadedPlaymat ? draft.cardProviderId : undefined}
+                  onSelect={({ id, name }) => {
+                    setValue('cardName', name);
+                    setValue('cardProviderId', id);
+                    setShowUpload(false);
+                  }}
+                  onCancel={() => setShowUpload(false)}
+                />
+              )}
+            </div>
+          )}
           <PlaymatCropEditor playmat={draft} onChange={(value) => {
             for (const { key } of params) {
               setValue(`params.${key}`, value[key]);

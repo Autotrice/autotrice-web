@@ -11,6 +11,7 @@ import {
   useAppIconSync,
   useApplyLanguagePreference,
   useDocumentLanguage,
+  usePlaymatArtFetcherSync,
   useSyncLocaleToStore,
 } from '@app/hooks';
 import { handleBeforeUnload, loadPersistedLastRoute } from '@app/services';
@@ -45,6 +46,7 @@ function AppShell() {
   useGuestGameUnloadRisk();
   useDeckSummaryInvalidation();
   usePlaymatSync();
+  usePlaymatArtFetcherSync();
   useSyncLocaleToStore();
   useAdminLockSession();
   useDocumentLanguage();

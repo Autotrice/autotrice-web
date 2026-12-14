@@ -1,8 +1,8 @@
 import { type ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ChevronLeft, ChevronRight, Crop, Plus, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Crop, ImagePlus, Plus, X } from 'lucide-react';
 
-import { Button, IconButton } from '@app/components';
+import { Button, IconButton, PlaymatUploadPanel } from '@app/components';
 import { PlaymatFallbackBehavior, PlaymatMode, PlaymatVisibility } from '@app/hooks';
 import { PLAYMAT_NAME_MAX_LENGTH } from '@app/types';
 import { cx } from '@app/utils';
@@ -69,8 +69,9 @@ export const PlaymatListModeSelect = playmatSelect('fallbackBehavior', [
 export function PlaymatCollection({ labelId, describedBy, disabled }: CustomControlProps) {
   const { t } = useTranslation();
   const {
-    list, editing, editingPlaymat, adding, committing, saveError, addButton, registerCropButton,
-    toggleAdd, cancelAdd, closeCrop, toggleCrop, move, remove, setCrop, add,
+    list, editing, editingPlaymat, adding, uploading, committing, saveError, addButton, uploadButton,
+    registerCropButton, toggleAdd, cancelAdd, toggleUpload, cancelUpload, closeCrop, toggleCrop,
+    move, remove, setCrop, add, addUploaded,
   } = usePlaymatCollection();
 
   return (
@@ -152,8 +153,26 @@ export function PlaymatCollection({ labelId, describedBy, disabled }: CustomCont
             {t('PlaymatSettings.collection.addArt')}
           </button>
         </li>
+        <li>
+          <button
+            ref={uploadButton}
+            type="button"
+            disabled={disabled || committing}
+            aria-expanded={uploading}
+            onClick={toggleUpload}
+            className={cx(
+              'flex flex-col items-center justify-center gap-1 rounded-ui border border-dashed border-border-strong',
+              'text-[12px] text-text-secondary hover:border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-45',
+              focusRing,
+            )}
+            style={TILE}
+          >
+            <ImagePlus size={16} aria-hidden />
+            {t('PlaymatSettings.collection.uploadArt')}
+          </button>
+        </li>
       </ol>
-      {list.length === 0 && !adding && (
+      {list.length === 0 && !adding && !uploading && (
         <p className="text-[12px] text-text-muted">{t('PlaymatSettings.collection.empty')}</p>
       )}
       {adding && (
@@ -165,6 +184,13 @@ export function PlaymatCollection({ labelId, describedBy, disabled }: CustomCont
           cancelDisabled={committing}
           onSubmit={add}
           onCancel={cancelAdd}
+        />
+      )}
+      {uploading && (
+        <PlaymatUploadPanel
+          disabled={disabled || committing}
+          onSelect={addUploaded}
+          onCancel={cancelUpload}
         />
       )}
       {editingPlaymat && editing !== null && (

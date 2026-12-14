@@ -28,6 +28,7 @@
       "done": "Done",
       "description": "Card art used as your playmat. The list mode decides which one each game uses.",
       "addArt": "Add card art",
+      "uploadArt": "Upload image",
       "moveEarlier": "Move {card} earlier",
       "moveLater": "Move {card} later",
       "editCrop": "Edit the crop of {card}",

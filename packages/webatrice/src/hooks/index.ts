@@ -43,6 +43,7 @@ export * from './useActionFeed';
 export * from './useArtPacks';
 export * from './useCardDataPreferences';
 export * from './useCardOverride';
+export * from './usePlaymatArt';
 export * from './usePlaymatSettings';
 export * from './useAnimationPreferences';
 export * from './useApplyCardPresentation';

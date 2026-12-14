@@ -51,6 +51,8 @@ export type { NotifyOptions, NotifyResult } from './Notifications';
 export { default as PlaymatImage } from './PlaymatImage/PlaymatImage';
 export { GameLinkButton, GameLinkJoinHost, renderGameLinks, requestGameLinkJoin } from './GameLink';
 export { default as PlaymatCropEditor } from './PlaymatCropEditor/PlaymatCropEditor';
+export { default as PlaymatUploadPanel } from './PlaymatUploadPanel/PlaymatUploadPanel';
+export type { PlaymatUploadPanelProps, PlaymatUploadSelection } from './PlaymatUploadPanel/PlaymatUploadPanel';
 
 export * from './ds';
 export * from './Foil';
