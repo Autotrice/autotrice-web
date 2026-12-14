@@ -483,6 +483,45 @@
       "hours": "{count}h ago"
     }
   },
+  "PlaymatUpload": {
+    "title": "Upload custom playmat",
+    "nameLabel": "Playmat name",
+    "namePlaceholder": "Enter a name for this playmat...",
+    "chooseFile": "Upload image file",
+    "urlLabel": "Image URL",
+    "urlPlaceholder": "https://example.com/playmat.jpg",
+    "loadUrl": "Load URL",
+    "previewAlt": "Staged playmat preview",
+    "uploadAndUse": "Upload & use",
+    "clearStaged": "Clear",
+    "libraryHeading": "Your uploaded playmats",
+    "loading": "Loading uploaded playmats...",
+    "listFailed": "Could not load your uploaded playmats.",
+    "empty": "You haven't uploaded any custom playmats yet.",
+    "use": "Use",
+    "deleteArt": "Delete {name}",
+    "unavailable": {
+      "signedOut": "Sign in to a server to upload or select custom playmats.",
+      "serverUnsupported": "This server does not support custom playmat uploads.",
+      "guest": "Custom playmat uploads require a registered account."
+    },
+    "error": {
+      "type": "Please choose a PNG, JPEG, or WebP image file.",
+      "size": "Image is too large even after resizing. Try a smaller image under 20 MB.",
+      "unreadable": "The selected image could not be decoded.",
+      "invalidUrl": "Enter a valid http:// or https:// image URL.",
+      "urlTooLong": "That image URL is too long.",
+      "fetchFailed": "Could not fetch that URL (the site may block cross-origin requests). Download it and upload the file instead.",
+      "nameRequired": "Enter a name for this playmat before uploading.",
+      "notAnImage": "The server rejected the image format. Try another PNG or JPEG.",
+      "tooLarge": "The uploaded image exceeds the server size limit (2 MB / 1920x1080).",
+      "badName": "Enter a valid playmat name without control characters.",
+      "limitReached": "You have reached the maximum of {limit} uploaded playmats.",
+      "failed": "The server could not store that playmat image.",
+      "unavailable": "Custom playmat uploads are not available on this connection.",
+      "deleteFailed": "Could not delete that uploaded playmat."
+    }
+  },
   "Toast": {
     "region": "Notifications"
   },
@@ -2975,7 +3014,10 @@
     "defaultPrinting": "Default printing",
     "remove": "Remove Playmat",
     "unknownCard": "Card not found.",
-    "lookupFailed": "Could not look up this card. Please try again."
+    "lookupFailed": "Could not look up this card. Please try again.",
+    "customUploadToggle": "Upload or choose custom playmat",
+    "customSelected": "Custom playmat: {name}",
+    "clearCustom": "Use card art instead"
   },
   "DeckStorageEditDialog": {
     "title": {
@@ -6010,6 +6052,7 @@
       "done": "Done",
       "description": "Card art used as your playmat. The list mode decides which one each game uses.",
       "addArt": "Add card art",
+      "uploadArt": "Upload image",
       "moveEarlier": "Move {card} earlier",
       "moveLater": "Move {card} later",
       "editCrop": "Edit the crop of {card}",

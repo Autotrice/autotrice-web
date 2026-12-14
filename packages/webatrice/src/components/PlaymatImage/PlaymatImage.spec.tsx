@@ -1,6 +1,6 @@
 import { fireEvent, render, waitFor } from '@testing-library/react';
 import { games } from '@cockatrice/datatrice';
-import { CardDTO } from '@app/services';
+import { CardDTO, resetPlaymatArtForTests, setPlaymatArtFetcher } from '@app/services';
 import { cardDataPreferencesStore } from '@app/hooks';
 import PlaymatImage from './PlaymatImage';
 
@@ -90,4 +90,28 @@ it('honours the announced printing when several variants share a set code', asyn
   await waitFor(() => expect(container.querySelector('img')).toHaveAttribute('src', ART_CROP_BY_NAME));
   fireEvent.error(container.querySelector('img')!);
   expect(container.querySelector('img')).toHaveAttribute('src', 'https://images.test/preferred.jpg');
+});
+
+it('fetches uploaded custom playmat art without CardDTO lookup and frames without rotation', async () => {
+  resetPlaymatArtForTests();
+  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:custom-mat'), revokeObjectURL: vi.fn() }));
+  const customId = 'playmat-0123456789abcdef0123456789abcdef';
+  const fetcher = vi.fn(async () => ({ kind: 'ok' as const, id: customId, jpeg: new Uint8Array([0xff, 0xd8]) }));
+  setPlaymatArtFetcher(fetcher);
+  const getCard = vi.spyOn(CardDTO, 'get');
+  const { container } = render(
+    <PlaymatImage
+      playmat={{ cardName: 'Custom Sunset', cardProviderId: customId, params: games.DEFAULT_PLAYMAT_PARAMS }}
+      area={{ width: 600, height: 300 }}
+    />,
+  );
+  await waitFor(() => expect(container.querySelector('img')).toHaveAttribute('src', 'blob:custom-mat'));
+  expect(fetcher).toHaveBeenCalledWith(customId);
+  expect(getCard).not.toHaveBeenCalled();
+  const img = container.querySelector('img')!;
+  Object.defineProperties(img, { naturalWidth: { value: 1920 }, naturalHeight: { value: 1080 } });
+  fireEvent.load(img);
+  expect(img.style.transform).toBe('');
+  vi.unstubAllGlobals();
+  resetPlaymatArtForTests();
 });

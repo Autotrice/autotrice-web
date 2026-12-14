@@ -1,11 +1,21 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { ScryfallImageSize, type games } from '@cockatrice/datatrice';
 import { useCardDataPreferences, useCardImageUrls, useImageCandidates } from '@app/hooks';
-import { CardDTO, printingsOf, sortBySetPreference, type CardImageSubject } from '@app/services';
+import {
+  CardDTO,
+  isPlaymatArtId,
+  playmatArtSnapshot,
+  printingsOf,
+  requestPlaymatArt,
+  sortBySetPreference,
+  subscribePlaymatArt,
+  type CardImageSubject,
+} from '@app/services';
 
 import { playmatArtCropUrls, playmatFullImageUrls, playmatImageSources } from './playmatImageUrls';
 
 const NO_PREFERENCES = new Map();
+const NOOP = () => {};
 
 export interface PlaymatImageState {
   src: string | null;
@@ -15,8 +25,14 @@ export interface PlaymatImageState {
 }
 
 export function usePlaymatImage({ cardName, cardProviderId }: games.Playmat): PlaymatImageState {
+  const customArt = isPlaymatArtId(cardProviderId);
+  const customUrls = useSyncExternalStore(subscribePlaymatArt, playmatArtSnapshot, playmatArtSnapshot);
   const [lookup, setLookup] = useState<{ name: string; card: CardDTO | undefined }>();
   useEffect(() => {
+    if (customArt) {
+      requestPlaymatArt(cardProviderId);
+      return;
+    }
     let active = true;
     void CardDTO.get(cardName).then(
       (card) => {
@@ -33,10 +49,10 @@ export function usePlaymatImage({ cardName, cardProviderId }: games.Playmat): Pl
     return () => {
       active = false;
     };
-  }, [cardName]);
+  }, [cardName, cardProviderId, customArt]);
   const card = lookup?.name === cardName ? lookup.card : undefined;
   const subject = useMemo<CardImageSubject | undefined>(() => {
-    if (lookup?.name !== cardName) {
+    if (customArt || lookup?.name !== cardName) {
       return undefined;
     }
     if (!card) {
@@ -47,7 +63,7 @@ export function usePlaymatImage({ cardName, cardProviderId }: games.Playmat): Pl
       ...printings.filter((printing) => printing.uuid === cardProviderId),
       ...printings.filter((printing) => printing.uuid !== cardProviderId),
     ] };
-  }, [lookup, card, cardName, cardProviderId]);
+  }, [customArt, lookup, card, cardName, cardProviderId]);
   const preferred = card && printingsOf(card).find((printing) => printing.uuid === cardProviderId);
   const preferences = useCardDataPreferences();
   const setPreferences = preferences.value?.setPreferences ?? NO_PREFERENCES;
@@ -60,6 +76,14 @@ export function usePlaymatImage({ cardName, cardProviderId }: games.Playmat): Pl
     );
   }, [candidates, card, cardName, cardProviderId, preferred, setPreferences]);
   const { src, onError } = useImageCandidates(sources.urls);
+  if (customArt) {
+    return {
+      src: customUrls.get(cardProviderId) ?? null,
+      onError: NOOP,
+      isArtCrop: true,
+      landscapeCard: false,
+    };
+  }
   return {
     src,
     onError,

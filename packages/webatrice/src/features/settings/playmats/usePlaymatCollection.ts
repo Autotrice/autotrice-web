@@ -8,6 +8,7 @@ import {
   usePlaymatSettingsState,
   type PlaymatSettings,
 } from '@app/hooks';
+import type { PlaymatUploadSelection } from '@app/components';
 import { CardDTO } from '@app/services';
 import { PLAYMAT_NAME_MAX_LENGTH } from '@app/types';
 
@@ -31,14 +32,16 @@ export function usePlaymatCollection() {
   const { settings, update, saveError, setSaveError } = usePlaymatSave();
   const [editing, setEditing] = useState<number | null>(null);
   const [adding, setAdding] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [committing, setCommitting] = useState(false);
   const list = settings.fallbackList;
   const editingPlaymat = editing !== null ? list[editing] : undefined;
   const operation = useRef(0);
   const committingRef = useRef(false);
   const addButton = useRef<HTMLButtonElement>(null);
+  const uploadButton = useRef<HTMLButtonElement>(null);
   const cropButtons = useRef(new Map<number, HTMLButtonElement>());
-  const pendingFocus = useRef<'add' | number | null>(null);
+  const pendingFocus = useRef<'add' | 'upload' | number | null>(null);
 
   useEffect(() => () => {
     operation.current += 1;
@@ -50,7 +53,12 @@ export function usePlaymatCollection() {
       return;
     }
     pendingFocus.current = null;
-    (target === 'add' ? addButton.current : cropButtons.current.get(target))?.focus();
+    const button = target === 'add'
+      ? addButton.current
+      : target === 'upload'
+        ? uploadButton.current
+        : cropButtons.current.get(target);
+    button?.focus();
   });
 
   const registerCropButton = useCallback((index: number, element: HTMLButtonElement | null) => {
@@ -69,7 +77,30 @@ export function usePlaymatCollection() {
     pendingFocus.current = 'add';
     setAdding(false);
   };
-  const toggleAdd = () => (adding ? cancelAdd() : setAdding(true));
+  const toggleAdd = () => {
+    if (adding) {
+      cancelAdd();
+    } else {
+      setUploading(false);
+      setAdding(true);
+    }
+  };
+  const cancelUpload = () => {
+    if (committingRef.current) {
+      return;
+    }
+    pendingFocus.current = 'upload';
+    setUploading(false);
+  };
+  const toggleUpload = () => {
+    if (uploading) {
+      cancelUpload();
+    } else {
+      operation.current += 1;
+      setAdding(false);
+      setUploading(true);
+    }
+  };
   const closeCrop = () => {
     pendingFocus.current = editing;
     setEditing(null);
@@ -89,13 +120,13 @@ export function usePlaymatCollection() {
     void setList(list.map((entry, i) => (i === editing ? { ...entry, params } : entry)));
   };
 
-  const commit = async (cardName: string): Promise<number | null> => {
+  const commit = async (cardName: string, cardProviderId = ''): Promise<number | null> => {
     const current = getPlaymatSettings().fallbackList;
     committingRef.current = true;
     setCommitting(true);
     try {
       await setPlaymatSettings({
-        fallbackList: [...current, { cardName, cardProviderId: '', params: games.DEFAULT_PLAYMAT_PARAMS }],
+        fallbackList: [...current, { cardName, cardProviderId, params: games.DEFAULT_PLAYMAT_PARAMS }],
       });
       return current.length;
     } catch {
@@ -135,22 +166,38 @@ export function usePlaymatCollection() {
     return { ok: true };
   };
 
+  const addUploaded = async ({ id, name }: PlaymatUploadSelection): Promise<void> => {
+    setSaveError(false);
+    const index = await commit(name, id);
+    if (index === null) {
+      return;
+    }
+    pendingFocus.current = index;
+    setUploading(false);
+    setEditing(index);
+  };
+
   return {
     list,
     editing,
     editingPlaymat,
     adding,
+    uploading,
     committing,
     saveError,
     addButton,
+    uploadButton,
     registerCropButton,
     toggleAdd,
     cancelAdd,
+    toggleUpload,
+    cancelUpload,
     closeCrop,
     toggleCrop,
     move,
     remove,
     setCrop,
     add,
+    addUploaded,
   };
 }

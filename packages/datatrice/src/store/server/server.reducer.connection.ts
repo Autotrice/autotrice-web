@@ -158,6 +158,7 @@ export const connectionReducers = {
       supportsProxyArt,
       supportsServerIcon,
       serverIconHash,
+      supportsPlaymatArt,
     } = action.payload.info;
     state.info.name = name;
     state.info.version = version;
@@ -166,13 +167,14 @@ export const connectionReducers = {
     state.info.supportsProxyArt = supportsProxyArt ?? false;
     state.info.supportsServerIcon = supportsServerIcon ?? false;
     state.info.serverIconHash = serverIconHash ?? '';
+    state.info.supportsPlaymatArt = supportsPlaymatArt ?? false;
     if (state.info.serverIcon && state.info.serverIcon.hash !== state.info.serverIconHash) {
       state.info.serverIcon = null;
     }
   }) as CaseReducer<ServerState, PayloadAction<{
   info: {
     name: string; version: string; supportsPasswordHash?: boolean; supportsCardEffectAutomation?: boolean;
-    supportsProxyArt?: boolean; supportsServerIcon?: boolean; serverIconHash?: string;
+    supportsProxyArt?: boolean; supportsServerIcon?: boolean; serverIconHash?: string; supportsPlaymatArt?: boolean;
   }
 }>>,
 

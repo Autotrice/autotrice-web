@@ -48,6 +48,14 @@ describe('Initialisation', () => {
     expect(legacy.info.supportsProxyArt).toBe(false);
   });
 
+  it('updateInfo stores playmat art support, false when unreported', () => {
+    const state = makeServerState();
+    const on = serverReducer(state, Actions.updateInfo({ info: { name: 'S', version: '1', supportsPlaymatArt: true } }));
+    expect(on.info.supportsPlaymatArt).toBe(true);
+    const legacy = serverReducer(on, Actions.updateInfo({ info: { name: 'S', version: '1' } }));
+    expect(legacy.info.supportsPlaymatArt).toBe(false);
+  });
+
   it('updateInfo and serverIcon manage server icon state and clear on hash change or clear', () => {
     const state = makeServerState();
     const withHash = serverReducer(

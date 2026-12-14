@@ -10,6 +10,9 @@
     "defaultPrinting": "Default printing",
     "remove": "Remove Playmat",
     "unknownCard": "Card not found.",
-    "lookupFailed": "Could not look up this card. Please try again."
+    "lookupFailed": "Could not look up this card. Please try again.",
+    "customUploadToggle": "Upload or choose custom playmat",
+    "customSelected": "Custom playmat: {name}",
+    "clearCustom": "Use card art instead"
   }
 }
