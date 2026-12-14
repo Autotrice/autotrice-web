@@ -226,6 +226,71 @@ describe('CombatBar', () => {
       expect(screen.getByTestId('combat-damage-confirm')).toBeDisabled();
     });
 
+    describe('dividing an attacker\'s damage (#1165)', () => {
+      const BLOCKED = {
+        attack: [{
+          attackerPlayerId: 1, attackerCardId: 3, defenderPlayerId: 2, defenderCardId: -1, blocked: true,
+          blocker: [{ playerId: 2, cardId: 10 }, { playerId: 2, cardId: 11 }],
+        }],
+        attackersConfirmed: true,
+        blockersConfirmed: true,
+      };
+      const DEFAULT_PLAN = {
+        step: 2, canDeal: true,
+        assignment: [
+          { sourcePlayerId: 1, sourceCardId: 3, targetPlayerId: 2, targetCardId: 10, amount: 2, lethal: true },
+          { sourcePlayerId: 1, sourceCardId: 3, targetPlayerId: 2, targetCardId: 11, amount: 3, lethal: true },
+          { sourcePlayerId: 2, sourceCardId: 10, targetPlayerId: 1, targetCardId: 3, amount: 1 },
+        ],
+      };
+      const preview = () => {
+        const { game } = renderBar({ phase: Phase.CombatDamage, combat: BLOCKED });
+        fireEvent.click(screen.getByTestId('combat-damage-preview'));
+        const handlers = vi.mocked(game.dealCombatDamage).mock.calls[0][2]!;
+        act(() => handlers.onPlan!(plan(DEFAULT_PLAN)));
+        return game;
+      };
+      const amount = (target: number) => screen.getByTestId(`combat-damage-amount-3-${target}`);
+
+      it('offers an amount per blocker, starting from the server\'s division', () => {
+        preview();
+        expect(screen.getByTestId('combat-damage-division-3')).toHaveTextContent('divide 5 damage');
+        expect(amount(10)).toHaveValue(2);
+        expect(amount(11)).toHaveValue(3);
+        expect(screen.getByTestId('combat-damage-update')).toBeDisabled();
+        expect(screen.getByTestId('combat-damage-confirm')).toBeEnabled();
+      });
+
+      it('sends the chosen division for a new preview and then deals it', () => {
+        const game = preview();
+        fireEvent.change(amount(10), { target: { value: '4' } });
+        fireEvent.change(amount(11), { target: { value: '1' } });
+        expect(screen.getByTestId('combat-damage-confirm')).toBeDisabled();
+        expect(screen.getByTestId('combat-damage-stale')).toBeInTheDocument();
+
+        fireEvent.click(screen.getByTestId('combat-damage-update'));
+        const [, params, handlers] = vi.mocked(game.dealCombatDamage).mock.calls[1];
+        expect(params.preview).toBe(true);
+        const sent = (params.assignments ?? []).map((a) => [a.sourceCardId, a.targetCardId, a.amount]);
+        expect(sent).toEqual([[10, 3, 1], [3, 10, 4], [3, 11, 1]]);
+
+        act(() => handlers!.onPlan!(plan({ step: 2, canDeal: true })));
+        expect(screen.getByTestId('combat-damage-confirm')).toBeEnabled();
+        fireEvent.click(screen.getByTestId('combat-damage-confirm'));
+        const [, dealt] = vi.mocked(game.dealCombatDamage).mock.calls[2];
+        expect(dealt.preview).toBe(false);
+        expect((dealt.assignments ?? []).map((a) => [a.sourceCardId, a.targetCardId, a.amount]))
+          .toEqual([[10, 3, 1], [3, 10, 4], [3, 11, 1]]);
+      });
+
+      it('will not update a division that does not add up', () => {
+        preview();
+        fireEvent.change(amount(10), { target: { value: '4' } });
+        expect(screen.getByTestId('combat-damage-division-problem-3')).toHaveTextContent('7 of 5 damage assigned');
+        expect(screen.getByTestId('combat-damage-update')).toBeDisabled();
+      });
+    });
+
     it('confirming sends the deal without preview and then offers undo', () => {
       const { game, store } = damageStep();
       fireEvent.click(screen.getByTestId('combat-damage-preview'));
