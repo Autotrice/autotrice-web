@@ -192,4 +192,94 @@ describe('CastManaDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'CastManaDialog.payReducedAndCast' }));
     expect(onPayAndCast).toHaveBeenCalledWith(pool({ W: 1, G: 1 }), 0);
   });
+
+  it('offers alternative cost (Overload) with repricing and submits altCost choice', () => {
+    const onPayAndCast = vi.fn();
+
+    render(
+      <CastManaDialog
+        cardName="Cyclonic Rift"
+        faces={[{ label: 'Cyclonic Rift', manaCost: '{1}{U}', isLand: false }]}
+        commanderTax={0}
+        pool={pool({ U: 1, G: 6 })}
+        kickerOptions={{ kicker: false, multikicker: false, buyback: false, altCost: true, altCostLabel: 'Alternative cost: 6 U' }}
+        kickerManaCosts={{ altCost: '6 U' }}
+        onPayAndCast={onPayAndCast}
+        onCastFree={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByTestId('cast-mana-alt-label')).toHaveTextContent('Alternative cost: 6 U');
+    fireEvent.click(screen.getByLabelText('PayCostDialog.altCost'));
+    expect(screen.getByRole('status')).toHaveTextContent('CastManaDialog.ready');
+
+    fireEvent.click(screen.getByRole('button', { name: 'CastManaDialog.payAndCast' }));
+    expect(onPayAndCast).toHaveBeenCalledWith(
+      pool({ U: 1, G: 6 }),
+      0,
+      undefined,
+      { kicks: 0, buyback: false, altCost: true },
+      false,
+    );
+  });
+
+  it('offers kicker/multikicker/buyback controls, reprices with kicker cost, and flags non-mana costs for server pay', () => {
+    const onPayAndCast = vi.fn();
+
+    const { rerender } = render(
+      <CastManaDialog
+        cardName="Maddening Cacophony"
+        faces={[{ label: 'Maddening Cacophony', manaCost: '{1}{U}', isLand: false }]}
+        commanderTax={0}
+        pool={pool({ U: 2, W: 4 })}
+        kickerOptions={{ kicker: true, multikicker: false, buyback: false }}
+        kickerManaCosts={{ kicker: '{3}{U}' }}
+        onPayAndCast={onPayAndCast}
+        onCastFree={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByLabelText('PayCostDialog.kick'));
+    expect(screen.getByRole('status')).toHaveTextContent('CastManaDialog.ready');
+    fireEvent.click(screen.getByRole('button', { name: 'CastManaDialog.payAndCast' }));
+    expect(onPayAndCast).toHaveBeenLastCalledWith(
+      pool({ U: 2, W: 4 }),
+      0,
+      undefined,
+      { kicks: 1, buyback: false },
+      false,
+    );
+
+    rerender(
+      <CastManaDialog
+        cardName="Force of Will"
+        faces={[{ label: 'Force of Will', manaCost: '{3}{U}{U}', isLand: false }]}
+        commanderTax={0}
+        pool={pool()}
+        kickerOptions={{
+          kicker: false,
+          multikicker: false,
+          buyback: false,
+          altCost: true,
+          altCostLabel: 'Pay 1 life and exile a blue card.',
+        }}
+        kickerManaCosts={{}}
+        onPayAndCast={onPayAndCast}
+        onCastFree={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByLabelText('PayCostDialog.altCost'));
+    fireEvent.click(screen.getByRole('button', { name: 'CastManaDialog.payAndCast' }));
+    expect(onPayAndCast).toHaveBeenLastCalledWith(
+      EMPTY_MANA_POOL,
+      0,
+      undefined,
+      { kicks: 0, buyback: false, altCost: true },
+      true,
+    );
+  });
 });

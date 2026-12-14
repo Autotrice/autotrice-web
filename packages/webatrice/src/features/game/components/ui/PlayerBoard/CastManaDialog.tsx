@@ -16,6 +16,13 @@ import {
   type ManaPool,
   type ManaPoolKey,
 } from './manaPayment';
+import {
+  NO_KICKER_CHOICE,
+  hasActiveKickerChoice,
+  type KickerChoice,
+  type KickerManaCosts,
+  type KickerOptions,
+} from './kickerOptions';
 
 function toPip(key: ManaPoolKey): ManaCostPip {
   return key === 'C' ? { kind: 'colorless' } : { kind: 'color', color: key };
@@ -37,8 +44,16 @@ export interface CastManaDialogProps {
   commanderTax: number;
   pool: ManaPool;
   availableLife?: number;
+  kickerOptions?: KickerOptions | null;
+  kickerManaCosts?: KickerManaCosts;
   /** @p face is the chosen face (its label) when the card has more than one. */
-  onPayAndCast: (spend: ManaPool, life: number, face?: CastableFaceCost) => void;
+  onPayAndCast: (
+    spend: ManaPool,
+    life: number,
+    face?: CastableFaceCost,
+    kickerChoice?: KickerChoice,
+    needsServerPay?: boolean,
+  ) => void;
   onCastFree: (face?: CastableFaceCost) => void;
   /** A land face was chosen: play it as the turn's land, with no cost. Falls back to onPayAndCast when absent. */
   onPlayLand?: (face: CastableFaceCost) => void;
@@ -58,6 +73,8 @@ export default function CastManaDialog({
   commanderTax,
   pool,
   availableLife,
+  kickerOptions,
+  kickerManaCosts,
   onPayAndCast,
   onCastFree,
   onPlayLand,
@@ -66,6 +83,7 @@ export default function CastManaDialog({
   const { t } = useTranslation();
   const { onDragHandlePointerDown, dragging } = useFloatingPromptDragHandle();
   const [faceIndex, setFaceIndex] = useState(0);
+  const [kickerChoice, setKickerChoice] = useState<KickerChoice>(NO_KICKER_CHOICE);
   const primaryRef = useRef<HTMLButtonElement | null>(null);
 
   const chosenFace: CastableFaceCost | undefined = faces.length > 1
@@ -77,12 +95,52 @@ export default function CastManaDialog({
     isLand: false,
   };
 
+  useEffect(() => {
+    setKickerChoice(NO_KICKER_CHOICE);
+  }, [cardName, faceIndex]);
+
+  const { effectiveManaCost, needsServerPay } = useMemo(() => {
+    if (activeFace.isLand) {
+      return { effectiveManaCost: '', needsServerPay: false };
+    }
+    if (kickerChoice.altCost) {
+      if (kickerManaCosts?.altCost != null) {
+        return { effectiveManaCost: kickerManaCosts.altCost, needsServerPay: false };
+      }
+      return { effectiveManaCost: '', needsServerPay: true };
+    }
+    const parts: string[] = [];
+    if (activeFace.manaCost) {
+      parts.push(activeFace.manaCost);
+    }
+    let serverPay = false;
+    if (kickerChoice.kicks > 0) {
+      if (kickerOptions?.multikicker && kickerManaCosts?.multikicker) {
+        for (let i = 0; i < kickerChoice.kicks; i++) {
+          parts.push(kickerManaCosts.multikicker);
+        }
+      } else if (kickerOptions?.kicker && kickerManaCosts?.kicker) {
+        parts.push(kickerManaCosts.kicker);
+      } else {
+        serverPay = true;
+      }
+    }
+    if (kickerChoice.buyback) {
+      if (kickerManaCosts?.buyback) {
+        parts.push(kickerManaCosts.buyback);
+      } else {
+        serverPay = true;
+      }
+    }
+    return { effectiveManaCost: parts.join(' '), needsServerPay: serverPay };
+  }, [activeFace.isLand, activeFace.manaCost, kickerChoice, kickerOptions, kickerManaCosts]);
+
   const effectiveTax = activeFace.isLand ? 0 : commanderTax;
   const plan = useMemo(
-    () => (activeFace.isLand
+    () => (activeFace.isLand || needsServerPay
       ? planManaPayment('', pool)
-      : planManaPayment(activeFace.manaCost, pool, { commanderTax: effectiveTax, life: availableLife })),
-    [activeFace.isLand, activeFace.manaCost, pool, effectiveTax, availableLife],
+      : planManaPayment(effectiveManaCost, pool, { commanderTax: effectiveTax, life: availableLife })),
+    [activeFace.isLand, needsServerPay, effectiveManaCost, pool, effectiveTax, availableLife],
   );
 
   const [spend, setSpend] = useState<ManaPool>(plan.spend);
@@ -104,7 +162,8 @@ export default function CastManaDialog({
     pool.C,
     faceIndex,
     activeFace.isLand,
-    activeFace.manaCost,
+    effectiveManaCost,
+    needsServerPay,
     effectiveTax,
   ]);
 
@@ -125,10 +184,10 @@ export default function CastManaDialog({
   }, [onCancel]);
 
   const validation = useMemo(
-    () => (activeFace.isLand
+    () => (activeFace.isLand || needsServerPay
       ? { complete: true, overpaid: 0, xValue: null, shortfall: 0 }
-      : validateManualPayment(activeFace.manaCost, pool, spend, life, effectiveTax)),
-    [activeFace.isLand, activeFace.manaCost, pool, spend, life, effectiveTax],
+      : validateManualPayment(effectiveManaCost, pool, spend, life, effectiveTax)),
+    [activeFace.isLand, needsServerPay, effectiveManaCost, pool, spend, life, effectiveTax],
   );
 
   const adjustSpend = (key: ManaPoolKey, delta: number) => {
@@ -148,6 +207,9 @@ export default function CastManaDialog({
   if (activeFace.isLand) {
     statusText = t('CastManaDialog.landFaceReady');
     statusTone = 'ready';
+  } else if (needsServerPay) {
+    statusText = t('CastManaDialog.needsChoice');
+    statusTone = 'info';
   } else if (validation.complete) {
     statusTone = 'ready';
     statusText = validation.xValue != null
@@ -180,7 +242,11 @@ export default function CastManaDialog({
   );
 
   const hasAnyPayment = totalSelected > 0 || life > 0;
-  const canSubmitPayment = activeFace.isLand || validation.complete || hasAnyPayment;
+  const canSubmitPayment = activeFace.isLand || needsServerPay || validation.complete || hasAnyPayment;
+  const showAltCost = !activeFace.isLand && Boolean(kickerOptions?.altCost);
+  const showKicker = !activeFace.isLand
+    && Boolean(kickerOptions && (kickerOptions.kicker || kickerOptions.multikicker || kickerOptions.buyback));
+  const setKicks = (kicks: number) => setKickerChoice((prev) => ({ ...prev, kicks: Math.max(0, kicks) }));
 
   return (
     <FloatingPromptItem
@@ -268,6 +334,72 @@ export default function CastManaDialog({
           >
             {statusText}
           </p>
+
+          {showAltCost && (
+            <div className="mt-2.5 flex flex-col gap-1 text-xs text-text-secondary">
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={kickerChoice.altCost ?? false}
+                  onChange={(e) => setKickerChoice((prev) => ({ ...prev, altCost: e.target.checked }))}
+                />
+                {t('PayCostDialog.altCost')}
+              </label>
+              {kickerOptions?.altCostLabel && (
+                <p data-testid="cast-mana-alt-label" className="text-xs text-text-muted">{kickerOptions.altCostLabel}</p>
+              )}
+            </div>
+          )}
+
+          {showKicker && kickerOptions && (
+            <div className="mt-2.5 flex flex-col gap-1.5 text-xs text-text-secondary">
+              {kickerOptions.kicker && (
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={kickerChoice.kicks > 0}
+                    onChange={(e) => setKicks(e.target.checked ? 1 : 0)}
+                  />
+                  {t('PayCostDialog.kick')}
+                </label>
+              )}
+              {kickerOptions.multikicker && (
+                <div className="flex items-center gap-2">
+                  <span>{t('PayCostDialog.multikick')}</span>
+                  <button
+                    type="button"
+                    aria-label={t('PayCostDialog.fewerKicks')}
+                    disabled={kickerChoice.kicks <= 0}
+                    onClick={() => setKicks(kickerChoice.kicks - 1)}
+                    className={`rounded px-1 ${GAME_FOCUS_RING} disabled:opacity-40`}
+                  >
+                    -
+                  </button>
+                  <span aria-label={t('PayCostDialog.kickCount')} className="min-w-[1ch] font-semibold tabular-nums">
+                    {kickerChoice.kicks}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label={t('PayCostDialog.moreKicks')}
+                    onClick={() => setKicks(kickerChoice.kicks + 1)}
+                    className={`rounded px-1 ${GAME_FOCUS_RING}`}
+                  >
+                    +
+                  </button>
+                </div>
+              )}
+              {kickerOptions.buyback && (
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={kickerChoice.buyback}
+                    onChange={(e) => setKickerChoice((prev) => ({ ...prev, buyback: e.target.checked }))}
+                  />
+                  {t('PayCostDialog.buyback')}
+                </label>
+              )}
+            </div>
+          )}
 
           {!activeFace.isLand && (
             <div className="mt-3 flex flex-col gap-2">
@@ -389,6 +521,8 @@ export default function CastManaDialog({
                 onPlayLand(activeFace);
               } else if (activeFace.isLand) {
                 onPayAndCast(EMPTY_MANA_POOL, 0, ...(chosenFace ? [chosenFace] : []));
+              } else if (hasActiveKickerChoice(kickerChoice)) {
+                onPayAndCast(spend, life, chosenFace, kickerChoice, needsServerPay);
               } else {
                 onPayAndCast(spend, life, ...(chosenFace ? [chosenFace] : []));
               }
