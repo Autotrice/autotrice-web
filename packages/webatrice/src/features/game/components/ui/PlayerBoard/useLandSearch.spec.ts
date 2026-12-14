@@ -1,6 +1,7 @@
-import { act, renderHook } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { ZoneName } from '@cockatrice/sockatrice';
-import { describe, expect, it, vi } from 'vitest';
+import type { CardSupport } from '@cockatrice/sockatrice';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type {
   BattlefieldCardViewModel,
@@ -8,8 +9,11 @@ import type {
   PlayerCounterCommands,
   PlayerZoneCommands,
 } from './playerBoard.types';
+import { configureClientRules, resetClientRules } from '../SeatCard/clientCardRules';
 import { useLandSearch, type UseLandSearchArgs } from './useLandSearch';
 import type { SeatCardMeta } from './useSeatCardMetadata';
+
+afterEach(() => resetClientRules());
 
 function makeCard(id: string, name: string, tapped = false): BattlefieldCardViewModel {
   return {
@@ -171,5 +175,119 @@ describe('useLandSearch', () => {
     act(() => result.current.confirmPlazaProtect('20', '22'));
     expect(cmds.zoneCommands.moveCards).toHaveBeenCalledWith(ZoneName.TABLE, [20], { zone: ZoneName.EXILE });
     expect(cmds.cardCommands.setAnnotation).toHaveBeenCalledWith(22, 'Hexproof & indestructible until EOT');
+  });
+
+  it('does not queue confirm_fetch on cold-cache tap when server reports automated or tap ability', async () => {
+    const flush = () => act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+
+    // Case 1: server reports status 'automated' on cold cache (clientRuleFor verdict is still pending).
+    const automatedSupport: CardSupport = {
+      status: 'automated', reasons: [], summary: '', faceNames: ['Flooded Strand'], abilities: [], altCosts: [],
+    };
+    const queryAutomated = vi.fn().mockResolvedValue(automatedSupport);
+    configureClientRules({ gameId: 7, automateCardEffects: true, query: () => new Promise(() => {}) });
+    const baseProps: UseLandSearchArgs = {
+      isSelf: true,
+      hydrated: true,
+      playerId: 1,
+      gameId: 7,
+      automateCardEffects: true,
+      canQueryCardSupport: true,
+      queryCardSupport: queryAutomated,
+      battlefieldCards: [makeCard('10', 'Flooded Strand', false)],
+      cardMetaByName,
+      ...makeCommands(),
+    };
+    const { result, rerender, unmount } = renderHook((props: UseLandSearchArgs) => useLandSearch(props), {
+      initialProps: baseProps,
+    });
+    rerender({ ...baseProps, battlefieldCards: [makeCard('10', 'Flooded Strand', true)] });
+    expect(result.current.activePrompt).toBeNull();
+    await waitFor(() => expect(queryAutomated).toHaveBeenCalledWith(7, { cardName: 'Flooded Strand' }));
+    await flush();
+    expect(result.current.activePrompt).toBeNull();
+    unmount();
+    resetClientRules();
+
+    // Case 2: server reports status 'partial' with an automated {T} ability (handled by useTapActivatedAbility).
+    const partialTapSupport: CardSupport = {
+      status: 'partial',
+      reasons: [],
+      summary: '',
+      faceNames: ['Flooded Strand'],
+      abilities: [{
+        index: 0,
+        text: 'Search your library for a Plains or Island card.',
+        cost: 'T PayLife<1> Sac<1/CARDNAME>',
+        isManaAbility: false,
+        isCycling: false,
+        automated: true,
+        reason: '',
+      }],
+      altCosts: [],
+    };
+    const queryPartialTap = vi.fn().mockResolvedValue(partialTapSupport);
+    const partialProps: UseLandSearchArgs = {
+      ...baseProps,
+      queryCardSupport: queryPartialTap,
+      battlefieldCards: [makeCard('11', 'Flooded Strand', false)],
+    };
+    const hook2 = renderHook((props: UseLandSearchArgs) => useLandSearch(props), {
+      initialProps: partialProps,
+    });
+    hook2.rerender({ ...partialProps, battlefieldCards: [makeCard('11', 'Flooded Strand', true)] });
+    await waitFor(() => expect(queryPartialTap).toHaveBeenCalledWith(7, { cardName: 'Flooded Strand' }));
+    await flush();
+    expect(hook2.result.current.activePrompt).toBeNull();
+    hook2.unmount();
+  });
+
+  it('queues confirm_fetch on cold-cache tap when server reports manual or returns null', async () => {
+    const manualSupport: CardSupport = {
+      status: 'manual',
+      reasons: [],
+      summary: '',
+      faceNames: ['Flooded Strand'],
+      abilities: [],
+      altCosts: [],
+    };
+    const queryManual = vi.fn().mockResolvedValue(manualSupport);
+    const manualProps: UseLandSearchArgs = {
+      isSelf: true,
+      hydrated: true,
+      playerId: 1,
+      gameId: 7,
+      automateCardEffects: true,
+      canQueryCardSupport: true,
+      queryCardSupport: queryManual,
+      battlefieldCards: [makeCard('12', 'Flooded Strand', false)],
+      cardMetaByName,
+      ...makeCommands(),
+    };
+    const hook1 = renderHook((props: UseLandSearchArgs) => useLandSearch(props), {
+      initialProps: manualProps,
+    });
+    hook1.rerender({ ...manualProps, battlefieldCards: [makeCard('12', 'Flooded Strand', true)] });
+    await waitFor(() => {
+      expect(hook1.result.current.activePrompt).toMatchObject({ kind: 'confirm_fetch', cardId: '12' });
+    });
+    hook1.unmount();
+
+    const queryNull = vi.fn().mockResolvedValue(null);
+    const nullProps: UseLandSearchArgs = {
+      ...manualProps,
+      queryCardSupport: queryNull,
+      battlefieldCards: [makeCard('13', 'Flooded Strand', false)],
+    };
+    const hook2 = renderHook((props: UseLandSearchArgs) => useLandSearch(props), {
+      initialProps: nullProps,
+    });
+    hook2.rerender({ ...nullProps, battlefieldCards: [makeCard('13', 'Flooded Strand', true)] });
+    await waitFor(() => {
+      expect(hook2.result.current.activePrompt).toMatchObject({ kind: 'confirm_fetch', cardId: '13' });
+    });
+    hook2.unmount();
   });
 });

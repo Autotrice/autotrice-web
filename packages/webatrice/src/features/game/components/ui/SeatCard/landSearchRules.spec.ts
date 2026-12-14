@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import type { SeatCardMeta } from '../PlayerBoard/useSeatCardMetadata';
+import { configureClientRules, recordCardSupport, resetClientRules } from './clientCardRules';
 import {
   describeLandSearchTarget,
   matchesLandSearch,
@@ -10,6 +11,8 @@ import {
   resolveLandUtilityKind,
   specForSagaLandSearch,
 } from './landSearchRules';
+
+afterEach(() => resetClientRules());
 
 describe('landSearchRules', () => {
   it('resolves all 3 Tom Bombadil fetchlands and generic Oracle fetchlands', () => {
@@ -116,5 +119,61 @@ describe('landSearchRules', () => {
       subtypes: ['Forest'],
       entersTapped: true,
     });
+  });
+
+  it('returns null with full oracle text when server verdict is supported or automation is off', () => {
+    const floodedStrandMeta: SeatCardMeta = {
+      typeLine: 'Land',
+      text: [
+        '{T}, Pay 1 life, Sacrifice Flooded Strand: Search your library for a Plains or Island card,',
+        'put it onto the battlefield, then shuffle.',
+      ].join(' '),
+    };
+    const customFetchMeta: SeatCardMeta = {
+      typeLine: 'Land',
+      text: [
+        '{T}, Pay 1 life, Sacrifice Custom Fetch: Search your library for an Island or Forest card,',
+        'put it onto the battlefield tapped, then shuffle.',
+      ].join(' '),
+    };
+    const cultivateMeta: SeatCardMeta = {
+      typeLine: 'Sorcery',
+      text: [
+        'Search your library for up to two basic land cards, reveal those cards,',
+        'put one onto the battlefield tapped and the other into your hand, then shuffle.',
+      ].join(' '),
+    };
+    const customRampMeta: SeatCardMeta = {
+      typeLine: 'Sorcery',
+      text: 'Search your library for a Forest card, put it onto the battlefield tapped, then shuffle.',
+    };
+
+    // Automation off suppresses both table and regex-fallback specs even with full oracle text.
+    configureClientRules({ gameId: 1, automateCardEffects: false, query: null });
+    expect(resolveFetchlandSpec('Flooded Strand', floodedStrandMeta)).toBeNull();
+    expect(resolveFetchlandSpec('Custom Fetch', customFetchMeta)).toBeNull();
+    expect(resolveLandRampSpellSpec('Cultivate', cultivateMeta)).toBeNull();
+    expect(resolveLandRampSpellSpec('Custom Ramp', customRampMeta)).toBeNull();
+
+    // Server verdict 'supported' suppresses both table and regex-fallback specs even with full oracle text.
+    configureClientRules({ gameId: 1, automateCardEffects: true, query: null });
+    recordCardSupport(1, 'Flooded Strand', true);
+    recordCardSupport(1, 'Custom Fetch', true);
+    recordCardSupport(1, 'Cultivate', true);
+    recordCardSupport(1, 'Custom Ramp', true);
+    expect(resolveFetchlandSpec('Flooded Strand', floodedStrandMeta)).toBeNull();
+    expect(resolveFetchlandSpec('Custom Fetch', customFetchMeta)).toBeNull();
+    expect(resolveLandRampSpellSpec('Cultivate', cultivateMeta)).toBeNull();
+    expect(resolveLandRampSpellSpec('Custom Ramp', customRampMeta)).toBeNull();
+
+    // Server verdict 'unsupported' keeps both table and regex-fallback specs active.
+    recordCardSupport(1, 'Flooded Strand', false);
+    recordCardSupport(1, 'Custom Fetch', false);
+    recordCardSupport(1, 'Cultivate', false);
+    recordCardSupport(1, 'Custom Ramp', false);
+    expect(resolveFetchlandSpec('Flooded Strand', floodedStrandMeta)).not.toBeNull();
+    expect(resolveFetchlandSpec('Custom Fetch', customFetchMeta)).not.toBeNull();
+    expect(resolveLandRampSpellSpec('Cultivate', cultivateMeta)).not.toBeNull();
+    expect(resolveLandRampSpellSpec('Custom Ramp', customRampMeta)).not.toBeNull();
   });
 });

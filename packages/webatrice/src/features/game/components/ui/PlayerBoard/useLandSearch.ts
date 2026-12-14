@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ZoneName } from '@cockatrice/sockatrice';
 
 import { tableRowToGridY } from '../../battlefield/Battlefield/cardPlacement';
+import type { QueryCardSupportFn } from '../GameBoardCell/useCardSupportCommands';
+import { isCardSupportedByServer } from '../SeatCard/clientCardRules';
 import { appendAnnotation } from '../SeatCard/sagaEffects';
 import {
   orderLibraryMovesDescending,
@@ -20,6 +22,7 @@ import type {
   PlayerZoneCommands,
 } from './playerBoard.types';
 import type { SeatCardMeta } from './useSeatCardMetadata';
+import { tapActivatedAbilities } from './useTapActivatedAbility';
 
 const LAND_VISUAL_ROW = tableRowToGridY(0);
 
@@ -33,6 +36,10 @@ export interface UseLandSearchArgs {
   isSelf: boolean;
   hydrated: boolean;
   playerId: number;
+  gameId?: number | null;
+  automateCardEffects?: boolean;
+  canQueryCardSupport?: boolean;
+  queryCardSupport?: QueryCardSupportFn | null;
   battlefieldCards: readonly BattlefieldCardViewModel[];
   stackCards?: readonly PlayerCardViewModel[];
   revealedLibraryCards?: readonly PlayerCardViewModel[];
@@ -51,6 +58,10 @@ export function useLandSearch({
   isSelf,
   hydrated,
   playerId,
+  gameId,
+  automateCardEffects,
+  canQueryCardSupport,
+  queryCardSupport,
   battlefieldCards,
   stackCards = EMPTY_LIST,
   revealedLibraryCards = EMPTY_LIST,
@@ -63,6 +74,14 @@ export function useLandSearch({
   onSay,
 }: UseLandSearchArgs) {
   const [promptQueue, setPromptQueue] = useState<LandSearchPrompt[]>([]);
+
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const initializedRef = useRef(false);
   const prevTappedRef = useRef<Map<string, boolean>>(new Map());
@@ -106,6 +125,7 @@ export function useLandSearch({
     }
 
     const additions: LandSearchPrompt[] = [];
+    const canCheckServer = Boolean(automateCardEffects && canQueryCardSupport && queryCardSupport && gameId != null);
 
     for (const c of currentOwn) {
       const wasTapped = prevTappedRef.current.get(c.id);
@@ -113,7 +133,31 @@ export function useLandSearch({
       if (wasTapped === false && c.tapped && !c.faceDown) {
         const spec = resolveFetchlandSpec(c.name, cardMetaByName.get(c.name));
         if (spec) {
-          additions.push({ kind: 'confirm_fetch', cardId: c.id, cardName: c.name, spec });
+          if (canCheckServer && queryCardSupport && gameId != null) {
+            const cardId = c.id;
+            const cardName = c.name;
+            void (async () => {
+              let support = await queryCardSupport(gameId, { cardName });
+              if (!mountedRef.current) {
+                return;
+              }
+              if (support && support.abilities.length === 0 && support.faceNames.length > 1) {
+                support = await queryCardSupport(gameId, { cardName, faceName: cardName });
+              }
+              if (!mountedRef.current) {
+                return;
+              }
+              if (support === null || (!isCardSupportedByServer(support) && tapActivatedAbilities(support.abilities).length === 0)) {
+                setPromptQueue((prev) => (
+                  prev.some((p) => p.kind === 'confirm_fetch' && p.cardId === cardId)
+                    ? prev
+                    : [...prev, { kind: 'confirm_fetch', cardId, cardName, spec }]
+                ));
+              }
+            })();
+          } else {
+            additions.push({ kind: 'confirm_fetch', cardId: c.id, cardName: c.name, spec });
+          }
         }
       }
     }
@@ -132,7 +176,18 @@ export function useLandSearch({
     if (additions.length > 0) {
       setPromptQueue((prev) => [...prev, ...additions]);
     }
-  }, [isSelf, hydrated, playerId, battlefieldCards, stackCards, cardMetaByName]);
+  }, [
+    isSelf,
+    hydrated,
+    playerId,
+    gameId,
+    automateCardEffects,
+    canQueryCardSupport,
+    queryCardSupport,
+    battlefieldCards,
+    stackCards,
+    cardMetaByName,
+  ]);
 
   const closeActivePrompt = useCallback(() => {
     setPromptQueue((prev) => prev.slice(1));

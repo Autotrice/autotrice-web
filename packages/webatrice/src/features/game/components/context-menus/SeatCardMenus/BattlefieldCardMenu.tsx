@@ -164,15 +164,17 @@ export default function BattlefieldCardMenu() {
     });
   }
   if (isSelf && card && !card.faceDown) {
-    const fetchSpec = resolveFetchlandSpec(card.name, cardMetaByName.get(card.name));
-    if (fetchSpec) {
-      abilityItems.push({
-        label: t('LandSearchBanner.menuCrackFetch', { target: describeLandSearchTarget(fetchSpec) }),
-        onClick: () => {
-          landSearch.crackFetchland(card);
-          closeSeatCardMenu();
-        },
-      });
+    if (activateEntries.length === 0) {
+      const fetchSpec = resolveFetchlandSpec(card.name, cardMetaByName.get(card.name));
+      if (fetchSpec) {
+        abilityItems.push({
+          label: t('LandSearchBanner.menuCrackFetch', { target: describeLandSearchTarget(fetchSpec) }),
+          onClick: () => {
+            landSearch.crackFetchland(card);
+            closeSeatCardMenu();
+          },
+        });
+      }
     }
     const utility = resolveLandUtilityKind(card.name);
     if (utility === 'plaza_of_heroes') {
