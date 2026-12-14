@@ -88,6 +88,35 @@ export function isRemovableStackItem(
   return Boolean(card.abilityToken || card.destroyOnZoneChange) || isStackTriggerOffer(card);
 }
 
+/** True when the cast face of a stack card is an Aura (server attaches it on resolve). */
+function isAuraStackCard(meta: SeatCardMeta | undefined, activeFace?: string): boolean {
+  if (!meta) {
+    return false;
+  }
+  if (activeFace && meta.faces?.length) {
+    const lower = activeFace.trim().toLowerCase();
+    const matched = meta.faces.find((face) => face.name.trim().toLowerCase() === lower);
+    if (matched) {
+      return /\bAura\b/i.test(matched.typeLine ?? '');
+    }
+  }
+  if (meta.faces?.length) {
+    return /\bAura\b/i.test(meta.faces[0].typeLine ?? meta.typeLine ?? '');
+  }
+  const frontTypeLine = (meta.typeLine ?? '').split('//')[0] ?? '';
+  return /\bAura\b/i.test(frontTypeLine);
+}
+
+function isServerResolvedStackCard(
+  card: StackSummaryItem['card'],
+  meta: SeatCardMeta | undefined,
+): boolean {
+  if (isStackTriggerOffer(card) || isServerAbilityToken(card) || isAuraStackCard(meta, card.activeFace)) {
+    return true;
+  }
+  return !(meta && (meta.tableRow != null || meta.typeLine) && resolveCardTableRow(meta) !== 3);
+}
+
 function SharedStackCard({
   item,
   index,
@@ -549,7 +578,6 @@ export default function SharedStackPanel() {
     // An activated ability carries its source's name, so the source's card data would call it a permanent; it is
     // never one: the server resolves it (webatrice #120), it is never played onto the battlefield.
     const isAbility = isTriggerOffer || isServerAbilityToken(item.card);
-    const knownPermanent = !isAbility && Boolean(meta && (meta.tableRow != null || meta.typeLine) && resolveCardTableRow(meta) !== 3);
     const judgeTargetId = isJudge && item.playerId !== localPlayerId ? item.playerId : undefined;
     if (item.playerId === localPlayerId && judgeTargetId == null && !isAbility) {
       const handled = tryResolveStackCard(
@@ -565,7 +593,7 @@ export default function SharedStackPanel() {
         return;
       }
     }
-    if (automateCardEffects && !knownPermanent && !item.card.faceDown && judgeTargetId == null) {
+    if (automateCardEffects && isServerResolvedStackCard(item.card, meta) && !item.card.faceDown && judgeTargetId == null) {
       stackCommands.resolveCard(item.cardId);
       return;
     }
@@ -641,12 +669,10 @@ export default function SharedStackPanel() {
   const activeTarget = selectedItem && canActFor(selectedItem.playerId) ? selectedItem : topItem;
   const canResolveTarget = canActInGame && canActFor(activeTarget.playerId);
   const activeMeta = metaByName.get(activeTarget.card.name);
-  const activeIsTriggerOffer = isStackTriggerOffer(activeTarget.card);
   const activeIsRemovable = isRemovableStackItem(activeTarget.card);
   const activeIsAutomatedSpell = automateCardEffects
-    && (activeIsTriggerOffer
-      || isServerAbilityToken(activeTarget.card)
-      || !(activeMeta && (activeMeta.tableRow != null || activeMeta.typeLine) && resolveCardTableRow(activeMeta) !== 3));
+    && !activeTarget.card.faceDown
+    && isServerResolvedStackCard(activeTarget.card, activeMeta);
   const ownerOf = (item: StackSummaryItem) =>
     item.playerName ?? t('GameLog.player.number', { id: item.playerId });
 
