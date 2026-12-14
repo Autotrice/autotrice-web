@@ -1,5 +1,5 @@
 import { useStore } from 'react-redux';
-import { games } from '@cockatrice/datatrice';
+import { Phase, games } from '@cockatrice/datatrice';
 import type { RequestId } from '@cockatrice/sockatrice/types';
 import type { RootState } from '@app/store';
 import { useReduxEffect, useRequestTracker } from '@app/hooks';
@@ -59,11 +59,19 @@ export function useNextPhaseAction(gameId: number | undefined): NextPhaseAction 
       }
       return;
     }
+    if (plan.then === 'drawOne') {
+      // #1152: draw only once the server says the game is in the draw step. An inserted extra upkeep (Obeka) keeps
+      // the game in upkeep, and drawing anyway took a card per extra upkeep.
+      handlePhaseClick(plan.advance.phase, (phaseNow) => {
+        if (phaseNow === Phase.Draw) {
+          handleDrawOne();
+        }
+      });
+      return;
+    }
     handlePhaseClick(plan.advance.phase);
     if (plan.then === 'untapAll') {
       handleUntapAll();
-    } else if (plan.then === 'drawOne') {
-      handleDrawOne();
     }
   };
 

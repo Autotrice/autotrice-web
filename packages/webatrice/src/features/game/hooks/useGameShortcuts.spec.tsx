@@ -287,6 +287,8 @@ describe('useGameShortcuts', () => {
 
   it('runs next phase with action: Upkeep sets Draw, then draws one', () => {
     const { webClient } = setup({ activePhase: 1 });
+    // The server accepts and stays on Draw (the draw waits for that answer).
+    vi.mocked(webClient.request.game.setActivePhase).mockImplementationOnce((_g, _p, options) => options?.onSuccess?.());
 
     fire('game.nextPhaseAction');
 

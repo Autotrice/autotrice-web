@@ -61,6 +61,8 @@ describe('GameMenu', () => {
 
   it('runs next phase with action: Upkeep sets Draw and draws a card', () => {
     const { webClient, item } = renderMenu({ activePhase: Phase.Upkeep });
+    // The server accepts and stays on Draw (the draw waits for that answer).
+    vi.mocked(webClient.request.game.setActivePhase).mockImplementationOnce((_g, _p, options) => options?.onSuccess?.());
 
     fireEvent.click(item('nextPhaseAction'));
 
