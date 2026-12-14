@@ -150,6 +150,78 @@ describe('SharedStackPanel', () => {
     });
   });
 
+  it('routes an Aura spell through server resolveCard on Resolve click and double-click in automated games', async () => {
+    vi.mocked(lookupCard).mockImplementation(async (name: string) =>
+      found(name, 'Enchantment — Aura'));
+    const aura = makeCard({ id: 75, name: 'Rancor' });
+    const { game } = renderStack({
+      localPlayerId: 1,
+      automateCardEffects: true,
+      seats: [{ playerId: 1, name: 'Alex', stack: [aura] }],
+    });
+    await waitFor(() => expect(lookupCard).toHaveBeenCalledWith('Rancor'));
+    await act(async () => {});
+
+    fireEvent.click(screen.getByTestId('stack-resolve'));
+    await waitFor(() => expect(game.resolveCard).toHaveBeenCalledTimes(1));
+    expect(game.resolveCard).toHaveBeenLastCalledWith(1, { cardId: aura.id });
+    expect(game.moveCard).not.toHaveBeenCalled();
+
+    fireEvent.doubleClick(cardEl(aura.id, 'stack'));
+    await waitFor(() => expect(game.resolveCard).toHaveBeenCalledTimes(2));
+    expect(game.moveCard).not.toHaveBeenCalled();
+  });
+
+  it('still moves an Aura manually onto the battlefield when automateCardEffects is off', async () => {
+    vi.mocked(lookupCard).mockImplementation(async (name: string) =>
+      found(name, 'Enchantment — Aura'));
+    const aura = makeCard({ id: 76, name: 'Rancor' });
+    const { game } = renderStack({
+      localPlayerId: 1,
+      automateCardEffects: false,
+      seats: [{ playerId: 1, name: 'Alex', stack: [aura] }],
+    });
+    await waitFor(() => expect(lookupCard).toHaveBeenCalledWith('Rancor'));
+    await act(async () => {});
+
+    fireEvent.click(screen.getByTestId('stack-resolve'));
+    await waitFor(() => expect(game.moveCard).toHaveBeenCalledTimes(1));
+    expect(game.resolveCard).not.toHaveBeenCalled();
+    expect(vi.mocked(game.moveCard).mock.calls[0][1]).toMatchObject({
+      startZone: ZoneName.STACK,
+      cardsToMove: { card: [{ cardId: aura.id }] },
+      targetZone: ZoneName.TABLE,
+    });
+  });
+
+  it('uses activeFace to route Creature front via moveCard and Aura back face via resolveCard', async () => {
+    vi.mocked(lookupCard).mockImplementation(async (name: string) =>
+      found(name, 'Creature — Human // Enchantment — Aura', {
+        faces: [
+          { name: 'Front Side', typeLine: 'Creature — Human', power: '2', toughness: '2' },
+          { name: 'Back Aura', typeLine: 'Enchantment — Aura' },
+        ],
+      }));
+    const frontCast = makeCard({ id: 81, name: 'Split DFC', activeFace: 'Front Side' });
+    const backAuraCast = makeCard({ id: 82, name: 'Split DFC', activeFace: 'Back Aura' });
+    const { game } = renderStack({
+      localPlayerId: 1,
+      automateCardEffects: true,
+      seats: [{ playerId: 1, name: 'Alex', stack: [frontCast, backAuraCast] }],
+    });
+    await waitFor(() => expect(lookupCard).toHaveBeenCalledWith('Split DFC'));
+    await act(async () => {});
+
+    fireEvent.click(screen.getByTestId('stack-resolve'));
+    await waitFor(() => expect(game.resolveCard).toHaveBeenCalledWith(1, { cardId: backAuraCast.id }));
+    expect(game.moveCard).not.toHaveBeenCalled();
+
+    fireEvent.click(cardEl(frontCast.id, 'stack'));
+    fireEvent.click(screen.getByTestId('stack-resolve'));
+    await waitFor(() => expect(game.moveCard).toHaveBeenCalledTimes(1));
+    expect(game.resolveCard).toHaveBeenCalledTimes(1);
+  });
+
   it('dispatches resolveCard for a server-offered trigger token even when its card name is a creature', async () => {
     vi.mocked(lookupCard).mockImplementation(async (name: string) =>
       found(name, 'Creature — Elemental', { power: '2', toughness: '2' }));
