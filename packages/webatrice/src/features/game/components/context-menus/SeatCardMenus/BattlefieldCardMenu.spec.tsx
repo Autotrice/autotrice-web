@@ -6,6 +6,7 @@ import { screen, waitFor } from '@testing-library/react';
 import { createMockWebClient, renderWithProviders } from '../../../../../__test-utils__';
 import GameBoardCell from '../../ui/GameBoardCell/GameBoardCell';
 import { GameReadOnlyProvider } from '../../ui/GameReadOnlyContext';
+import { resetClientRules } from '../../ui/SeatCard/clientCardRules';
 import {
   buildSeatGameState,
   chooseMenuPath,
@@ -176,6 +177,44 @@ describe('BattlefieldCardMenu generic Activate entries', () => {
     const labels = menuLabels(openMenus()[0]);
     expect(labels.some((l) => l.includes('Suspend 10'))).toBe(false);
     expect(labels.some((l) => l.includes('Ninjutsu'))).toBe(false);
+  });
+
+  it('omits duplicate Crack & Search entry when activateEntries already lists an automated ability', async () => {
+    const FETCHLAND = makeCard({ id: 50, name: 'Flooded Strand', x: 0, y: 2 });
+    const fetchSpec: SeatGameSpec = {
+      localPlayerId: 1,
+      automateCardEffects: true,
+      seats: [{ playerId: 1, table: [FETCHLAND] }],
+    };
+    const fetchAbility = {
+      index: 0,
+      text: 'Search your library for a Plains or Island card.',
+      cost: 'T PayLife<1> Sac<1/CARDNAME>',
+      isManaAbility: false,
+      isCycling: false,
+      automated: true,
+      reason: '',
+    };
+    renderSeatCell(fetchSpec, 1, {
+      gameDialogs: {
+        seatCardMenu: { kind: 'battlefield', playerId: 1, cardId: String(FETCHLAND.id), x: 10, y: 10 },
+      },
+      setupGame: (game) => {
+        vi.mocked(game.queryCardSupport).mockResolvedValue({
+          status: 'partial',
+          reasons: [],
+          summary: '',
+          faceNames: ['Flooded Strand'],
+          abilities: [fetchAbility],
+          altCosts: [],
+        } as never);
+      },
+    });
+    await waitFor(() =>
+      expect(menuLabels(openMenus()[0])).toContain('Activate: Search your library for a Plains or Island card.'),
+    );
+    expect(menuLabels(openMenus()[0])).not.toContain('Crack & Search (Plains / Island)');
+    resetClientRules();
   });
 });
 
