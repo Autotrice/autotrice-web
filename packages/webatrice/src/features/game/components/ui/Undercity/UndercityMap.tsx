@@ -243,7 +243,11 @@ export default function UndercityMap({
                   </span>
                 )}
               </div>
-              <p className="text-[10.5px] leading-snug text-text-secondary">{effectText}</p>
+              {/* #1166: only the room you are in and the rooms you can pick spell out their effect; the rest show
+                  their name (effect on hover), which keeps the equal-height rows short. */}
+              {(isCurrent || choice) && (
+                <p className="text-[10.5px] leading-snug text-text-secondary">{effectText}</p>
+              )}
             </>
           );
 
@@ -267,7 +271,12 @@ export default function UndercityMap({
           }
 
           return (
-            <div key={room.id} data-testid={`undercity-map-room-${room.id}`} className={cardClass}>
+            <div
+              key={room.id}
+              data-testid={`undercity-map-room-${room.id}`}
+              className={cardClass}
+              title={isCurrent ? undefined : effectText}
+            >
               {body}
             </div>
           );
