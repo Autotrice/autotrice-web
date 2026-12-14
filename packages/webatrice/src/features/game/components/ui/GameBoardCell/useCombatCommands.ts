@@ -1,7 +1,11 @@
 import { useMemo } from 'react';
 
 import { useWebClient } from '@cockatrice/datatrice/react';
-import { Command_ConfirmCombat_Step, type Response_CombatDamagePlan } from '@cockatrice/sockatrice/generated';
+import {
+  Command_ConfirmCombat_Step,
+  type CombatAssignment,
+  type Response_CombatDamagePlan,
+} from '@cockatrice/sockatrice/generated';
 
 export interface CombatCommands {
   declareAttacker(cardId: number, defenderPlayerId: number, defenderCardId: number, force: boolean): void;
@@ -11,9 +15,14 @@ export interface CombatCommands {
   removeBlocker(cardId: number): void;
   confirmBlockers(unconfirm: boolean, force: boolean): void;
   /** Asks the server what dealing damage would do; nothing changes. */
-  previewDamage(onPlan: (plan: Response_CombatDamagePlan) => void, onError: (responseCode: number) => void): void;
+  /** @p assignments: the division the player chose (the server applies them as sent); absent: the server's default. */
+  previewDamage(
+    onPlan: (plan: Response_CombatDamagePlan) => void,
+    onError: (responseCode: number) => void,
+    assignments?: CombatAssignment[],
+  ): void;
   /** Deals the damage the server plans (no preview). Players see the result through the normal events. */
-  dealDamage(onError: (responseCode: number) => void): void;
+  dealDamage(onError: (responseCode: number) => void, assignments?: CombatAssignment[]): void;
   /** Undoes the last resolved effect, which is the whole combat damage step when it was the last thing done. */
   undoDamage(): void;
 }
@@ -83,10 +92,15 @@ export function useCombatCommands(gameId: number | undefined): CombatCommands | 
           sendForceable(send, force);
         }
       },
-      previewDamage: (onPlan, onError) =>
-        sendPlain(() => game.dealCombatDamage(gameId, { preview: true }, { onPlan, onError })),
-      dealDamage: (onError) =>
-        sendPlain(() => game.dealCombatDamage(gameId, { preview: false }, { onError })),
+      previewDamage: (onPlan, onError, assignments) =>
+        sendPlain(() => game.dealCombatDamage(gameId, { preview: true, ...(assignments ? { assignments } : {}) }, {
+          onPlan,
+          onError,
+        })),
+      dealDamage: (onError, assignments) =>
+        sendPlain(() => game.dealCombatDamage(gameId, { preview: false, ...(assignments ? { assignments } : {}) }, {
+          onError,
+        })),
       undoDamage: () => sendPlain(() => game.undoResolve(gameId)),
     };
   }, [gameId, webClient]);

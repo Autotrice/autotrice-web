@@ -37,6 +37,16 @@
       "info": "{reason}",
       "manual": "Handle by hand: {reason}",
       "refused": "Not dealt automatically: {reason}"
+    },
+    "divide": {
+      "title": "{attacker}: divide {total} damage",
+      "trample": "{player} (trample)",
+      "faceDown": "face-down creature",
+      "amountLabel": "Damage from {attacker} to {target}",
+      "total": "{assigned} of {total} damage assigned; it must add up to {total}.",
+      "lethalFirst": "Every blocker needs lethal damage before any damage tramples over to the player.",
+      "update": "Update",
+      "updateFirst": "Press Update to see the totals for your division before confirming."
     }
   }
 }

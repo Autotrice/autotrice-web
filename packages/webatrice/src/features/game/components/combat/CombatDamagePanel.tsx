@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { games } from '@cockatrice/datatrice';
+import { ZoneName } from '@cockatrice/sockatrice';
 import {
   Response_CombatDamagePlan_Issue_Severity as Severity,
+  type CombatAssignment,
   type Response_CombatDamagePlan,
   type Response_CombatDamagePlan_PlayerTotal,
 } from '@cockatrice/sockatrice/generated';
@@ -13,6 +15,7 @@ import { cx } from '@app/utils';
 import { useCombat } from '../../hooks/useCombat';
 import { useGameId } from '../ui/GameIdContext';
 import { GAME_FOCUS_RING } from '../ui/focusRing';
+import { amountKey, assignmentsWith, divisibleAttackers, divisionProblem, type Division } from './damageDivision';
 
 const BUTTON_CLASS = cx(
   'flex h-7 items-center rounded-ui-sm bg-accent/15 px-2.5 text-[12px] font-medium text-text-primary',
@@ -51,13 +54,31 @@ export default function CombatDamagePanel() {
     gameId != null ? games.Selectors.getGame(state, gameId)?.players : undefined,
   );
   const [plan, setPlan] = useState<Response_CombatDamagePlan>();
+  // The server's default plan: what the divisions start from (#1165). `plan` is the latest preview.
+  const [basePlan, setBasePlan] = useState<Response_CombatDamagePlan>();
+  const [amounts, setAmounts] = useState<ReadonlyMap<string, number>>(new Map());
+  // The division the shown preview was made with; the deal sends the same one.
+  const [sent, setSent] = useState<CombatAssignment[]>();
+  const [edited, setEdited] = useState(false);
   const [failed, setFailed] = useState(false);
   const [dealt, setDealt] = useState(false);
+
+  const divisions = useMemo(() => (basePlan ? divisibleAttackers(basePlan, combat) : []), [basePlan, combat]);
+  const problems = divisions.map((d) => divisionProblem(d, amounts));
+  const anyProblem = problems.some((p) => p != null);
+
+  const clearPlan = () => {
+    setPlan(undefined);
+    setBasePlan(undefined);
+    setAmounts(new Map());
+    setSent(undefined);
+    setEdited(false);
+  };
 
   const damageStep = combat?.damageStep ?? 0;
   // A new step, or an undo done from elsewhere, makes the shown preview stale.
   useEffect(() => {
-    setPlan(undefined);
+    clearPlan();
     setFailed(false);
     if (damageStep === 0) {
       setDealt(false);
@@ -72,6 +93,82 @@ export default function CombatDamagePanel() {
     const name = players?.[playerId]?.properties.userInfo?.name;
     return name ?? `#${playerId}`;
   };
+  const cardName = (playerId: number, cardId: number) => {
+    const card = players?.[playerId]?.zones[ZoneName.TABLE]?.byId[cardId];
+    return card && !card.faceDown && card.name ? card.name : t('CombatDamage.divide.faceDown');
+  };
+  const setAmount = (key: string, value: number) => {
+    setAmounts((prev) => new Map(prev).set(key, Math.max(0, Math.floor(Number.isFinite(value) ? value : 0))));
+    setEdited(true);
+  };
+  const updatePreview = () => {
+    if (!basePlan || anyProblem) {
+      return;
+    }
+    const assignments = assignmentsWith(basePlan, divisions, amounts);
+    setFailed(false);
+    previewDamage(
+      (next) => {
+        setPlan(next);
+        setSent(assignments);
+        setEdited(false);
+      },
+      () => setFailed(true),
+      assignments,
+    );
+  };
+
+  const renderDivision = (division: Division, index: number) => {
+    const problem = problems[index];
+    const attacker = cardName(division.attackerPlayerId, division.attackerCardId);
+    return (
+      <li
+        key={`${division.attackerPlayerId}-${division.attackerCardId}`}
+        data-testid={`combat-damage-division-${division.attackerCardId}`}
+        className="flex flex-col gap-0.5"
+      >
+        <span>{t('CombatDamage.divide.title', { attacker, total: division.total })}</span>
+        <span className="flex flex-wrap items-center gap-2">
+          {division.targets.map((target) => {
+            const key = amountKey(division, target);
+            const label = target.cardId === -1
+              ? t('CombatDamage.divide.trample', { player: nameOf(target.playerId) })
+              : cardName(target.playerId, target.cardId);
+            return (
+              <label key={key} className="flex items-center gap-1">
+                <span>{label}</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={division.total}
+                  data-testid={`combat-damage-amount-${division.attackerCardId}-${target.cardId}`}
+                  aria-label={t('CombatDamage.divide.amountLabel', { attacker, target: label })}
+                  className={cx(
+                    'h-6 w-12 rounded-md border border-border-subtle bg-bg-sunken px-1 text-center',
+                    'text-text-primary tabular-nums',
+                    GAME_FOCUS_RING,
+                  )}
+                  value={amounts.get(key) ?? target.planned}
+                  onChange={(e) => setAmount(key, Number(e.target.value))}
+                />
+              </label>
+            );
+          })}
+        </span>
+        {problem?.kind === 'total' && (
+          <span className="text-amber-200" data-testid={`combat-damage-division-problem-${division.attackerCardId}`}>
+            {t('CombatDamage.divide.total', { assigned: problem.assigned, total: problem.total })}
+          </span>
+        )}
+        {problem?.kind === 'lethalFirst' && (
+          <span className="text-amber-200" data-testid={`combat-damage-division-problem-${division.attackerCardId}`}>
+            {t('CombatDamage.divide.lethalFirst')}
+          </span>
+        )}
+      </li>
+    );
+  };
+
   const showUndo = dealt && damageStep > 0;
   const mayDeal = damageStep < 2;
 
@@ -103,7 +200,13 @@ export default function CombatDamagePanel() {
             className={BUTTON_CLASS}
             onClick={() => {
               setFailed(false);
-              previewDamage(setPlan, () => setFailed(true));
+              previewDamage(
+                (first) => {
+                  setPlan(first);
+                  setBasePlan(first);
+                },
+                () => setFailed(true),
+              );
             }}
           >
             {t('CombatDamage.deal')}
@@ -115,24 +218,37 @@ export default function CombatDamagePanel() {
               type="button"
               data-testid="combat-damage-confirm"
               className={BUTTON_CLASS}
-              disabled={!plan.canDeal}
+              disabled={!plan.canDeal || edited}
+              title={edited ? t('CombatDamage.divide.updateFirst') : undefined}
               onClick={() => {
+                const assignments = sent;
                 setFailed(false);
-                setPlan(undefined);
+                clearPlan();
                 setDealt(true);
                 dealDamage(() => {
                   setDealt(false);
                   setFailed(true);
-                });
+                }, assignments);
               }}
             >
               {t('CombatDamage.confirm')}
             </button>
+            {divisions.length > 0 && (
+              <button
+                type="button"
+                data-testid="combat-damage-update"
+                className={BUTTON_CLASS}
+                disabled={!edited || anyProblem}
+                onClick={updatePreview}
+              >
+                {t('CombatDamage.divide.update')}
+              </button>
+            )}
             <button
               type="button"
               data-testid="combat-damage-cancel"
               className={BUTTON_CLASS}
-              onClick={() => setPlan(undefined)}
+              onClick={clearPlan}
             >
               {t('CombatDamage.cancel')}
             </button>
@@ -165,6 +281,16 @@ export default function CombatDamagePanel() {
           {!plan.canDeal && (
             <span data-testid="combat-damage-cannot-deal" className="text-amber-200">
               {t('CombatDamage.cannotDeal')}
+            </span>
+          )}
+          {divisions.length > 0 && (
+            <ul data-testid="combat-damage-divisions" className="flex flex-col gap-1">
+              {divisions.map(renderDivision)}
+            </ul>
+          )}
+          {edited && (
+            <span data-testid="combat-damage-stale" className="text-text-muted">
+              {t('CombatDamage.divide.updateFirst')}
             </span>
           )}
           {plan.total.length > 0 && <ul className="list-disc pl-4">{plan.total.map(renderTotal)}</ul>}
