@@ -4,12 +4,15 @@ import { useAppSelector } from '@app/store';
 import { usePreference } from '@app/hooks';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { AlertTriangle } from 'lucide-react';
+import { usePushToast } from '@app/components';
 import { useReportIssue } from '@app/dialogs';
 import type { TFunction } from 'i18next';
 
 import { useCombat } from '../../../hooks/useCombat';
 import { useGameId } from '../../ui/GameIdContext';
 import { useGameReadOnly } from '../../ui/GameReadOnlyContext';
+import { useActivateAbilityCommands } from '../../ui/GameBoardCell/useActivateAbilityCommands';
 import { COMMAND_ZONE } from '../../ui/GameBoardCell/useCommanderCommands';
 import type { BattlefieldCardOps } from '../../ui/PlayerBoard/useBattlefieldCardOps';
 import { usePlayerSeatContext } from '../../ui/PlayerBoard/PlayerSeatContext';
@@ -75,6 +78,8 @@ export default function BattlefieldCardMenu() {
   const { openBugReport } = useReportIssue();
   const gameId = useGameId();
   const readOnly = useGameReadOnly();
+  const pushToast = usePushToast();
+  const activateAbilityCommands = useActivateAbilityCommands(gameId);
   const automateCardEffects = useAppSelector((state) =>
     gameId != null ? games.Selectors.getGame(state, gameId)?.info.automateCardEffects ?? false : false,
   );
@@ -125,6 +130,39 @@ export default function BattlefieldCardMenu() {
   const relatedViewItems = card ? relatedViewItemsFor(card.name) : [];
   // Generic entries from the server's ability list; name-keyed entries below stay until DH-D5 removes them.
   const abilityItems: ContextMenuItem[] = [...activateEntries];
+  if (
+    isSelf
+    && automateCardEffects
+    && !readOnly
+    && card
+    && !card.faceDown
+    && card.prepared
+    && Number.isFinite(cardIdNum)
+    && activateAbilityCommands
+  ) {
+    const cardName = card.name;
+    abilityItems.unshift({
+      label: t('CardMenu.castPrepared'),
+      onClick: () => {
+        activateAbilityCommands.activateAbility(
+          { cardId: cardIdNum, abilityIndex: 0, castPrepared: true, payCost: true },
+          (result) => {
+            if (result.status === 'activated') {
+              return;
+            }
+            if (result.status === 'unsupported' || result.failure !== undefined) {
+              pushToast(t('CardMenu.activateFailed', { card: cardName }), {
+                severity: 'warning',
+                icon: AlertTriangle,
+                sessionScoped: true,
+              });
+            }
+          },
+        );
+        closeSeatCardMenu();
+      },
+    });
+  }
   if (isSelf && card && !card.faceDown) {
     const fetchSpec = resolveFetchlandSpec(card.name, cardMetaByName.get(card.name));
     if (fetchSpec) {

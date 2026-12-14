@@ -11,7 +11,7 @@ import { counterLetter } from './cardLabel';
 import { counterColorForId } from './counterColors';
 import { counterRender, normalizeCounterType } from './counterRegistry';
 import { CounterOverflow, CounterToken } from './CounterToken';
-import { AbilityChip, CopyOfChip, EotBuffPill, PhasedOutBadge, SummoningSickMarker, SuspectedBadge } from './CardBadges';
+import { AbilityChip, CopyOfChip, EotBuffPill, PhasedOutBadge, PreparedBadge, SummoningSickMarker, SuspectedBadge } from './CardBadges';
 import { CornerCounter } from './CornerCounter';
 import { setHoveredAbilitySource, type AbilitySourceRef } from '../abilitySourceHighlight';
 import { isLethalDamage } from './damage';
@@ -66,6 +66,8 @@ interface Props {
   summoningSick?: boolean;
   /** Server `suspected`: the permanent is suspected (menace, can't block); shows the "Suspected" badge. */
   suspected?: boolean;
+  /** Server `prepared`: the permanent is prepared (you may cast a copy of its prepare spell); shows the "Prepared" badge. */
+  prepared?: boolean;
   /** Phased out: shows the "Phased out" badge (the board dims the card). */
   phasedOut?: boolean;
   /** Server `ability_token`: this stack object is an ability, not a card or a copy; shown as an "Ability: X" chip. */
@@ -96,7 +98,8 @@ interface Props {
 
 function Card({
   name, scryfallId, pt, basePT, annotation, originalOwnerName, id, faceDown, foil,
-  counters, eotBuffs, copyOf, summoningSick, suspected, phasedOut, abilityToken, abilitySource, damage, imageUri, generated, landMana, saga,
+  counters, eotBuffs, copyOf, summoningSick, suspected, prepared, phasedOut,
+  abilityToken, abilitySource, damage, imageUri, generated, landMana, saga,
 }: Props) {
   const artPacks = useArtPacks();
   const sourcePlayerId = abilitySource?.playerId;
@@ -209,6 +212,7 @@ function Card({
         ...(phasedOut ? [t('SeatCard.phasedOutTitle')] : []),
         ...(summoningSick && !faceDown ? [t('SeatCard.summoningSickTitle')] : []),
         ...(suspected && !faceDown ? [t('SeatCard.suspectedTitle')] : []),
+        ...(prepared && !faceDown ? [t('SeatCard.preparedTitle')] : []),
         ...(abilityToken ? [t('SeatCard.abilityTitle', { name })] : []),
         ...(damage && damage > 0 ? [t('SeatCard.damageBadge', { count: damage })] : []),
       ].join('\n')}
@@ -357,11 +361,12 @@ function Card({
       )}
       {/* Summoning-sick marker: right edge, just under the name pill, over the art (#222). The top corners cover the
           name, the P/T pill owns the bottom-right, and counters stack down the left edge from the same height. */}
-      {((summoningSick && !copyOf) || suspected) && !faceDown && !abilityToken && (
+      {((summoningSick && !copyOf) || suspected || prepared) && !faceDown && !abilityToken && (
         <div
           className="absolute right-1 flex flex-col items-end gap-0.5 pointer-events-none"
           style={{ top: `min(calc(${CARD_INFO_FONT_SIZE} * 2.5 + 6px), 34%)` }}
         >
+          {prepared && <PreparedBadge />}
           {suspected && <SuspectedBadge />}
           {summoningSick && !copyOf && <SummoningSickMarker />}
         </div>

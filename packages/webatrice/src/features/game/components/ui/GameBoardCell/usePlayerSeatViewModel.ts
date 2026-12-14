@@ -227,6 +227,7 @@ export function projectBattlefieldCard(
     copyOf: card?.copyOf || undefined,
     summoningSick: card?.summoningSick && !card.hasHaste ? true : undefined,
     suspected: card?.suspected ? true : undefined,
+    prepared: card?.prepared ? true : undefined,
     freeX: card && card.freeX >= 0 && card.freeY >= 0 ? card.freeX : undefined,
     freeY: card && card.freeX >= 0 && card.freeY >= 0 ? card.freeY : undefined,
     ...(card?.destroyOnZoneChange ? { destroyOnZoneChange: true } : {}),
