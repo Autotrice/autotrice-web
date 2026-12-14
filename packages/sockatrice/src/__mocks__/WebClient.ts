@@ -40,6 +40,7 @@ const session = {
   userJoined: vi.fn(),
   userLeft: vi.fn(),
   serverMessage: vi.fn(),
+  serverIcon: vi.fn(),
   accountAwaitingActivation: vi.fn(),
   accountActivationSuccess: vi.fn(),
   accountActivationFailed: vi.fn(),

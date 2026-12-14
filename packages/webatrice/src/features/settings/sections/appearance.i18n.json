@@ -10,6 +10,7 @@
       "menus": "Menu settings",
       "cardPrintings": "Card printings",
       "zoneBackgrounds": "Zone backgrounds",
+      "appIcon": "App & card icon",
       "signIn": "Sign-in screen"
     },
     "themeName": {
@@ -116,6 +117,16 @@
     "signInCardArt": {
       "label": "Card art on the sign-in screen",
       "description": "Shows a card illustration from Scryfall behind the sign-in form. Turn it off to use a plain background and contact no other site before you sign in."
+    },
+    "appIcon": {
+      "label": "Custom browser & card icon",
+      "description": "Replaces the browser tab icon and unloaded card placeholder image for you locally.",
+      "reset": "Reset to server default",
+      "source": {
+        "user": "Using your custom icon",
+        "server": "Using the server default icon",
+        "builtin": "Using the built-in Cockatrice logo"
+      }
     }
   }
 }

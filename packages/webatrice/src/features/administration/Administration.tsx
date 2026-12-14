@@ -2,9 +2,9 @@ import { useMemo, type ReactNode } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
-import { Lock, LockOpen, MessageSquareText, Power, RefreshCw, ShieldCheck, Film } from 'lucide-react';
+import { Film, Image, Lock, LockOpen, MessageSquareText, Power, RefreshCw, ShieldCheck } from 'lucide-react';
 
-import { Button, TextInput } from '@app/components';
+import { Button, IconPicker, TextInput } from '@app/components';
 import { AlertDialog } from '@app/dialogs';
 import { sectionLabelClass, StaffConsole, StaffHeader, StaffToolGuard } from '@app/feature-wrappers/staff';
 import { cx } from '@app/utils';
@@ -114,6 +114,7 @@ const AdministrationContent = () => {
   const { t } = useTranslation();
   const admin = useAdministration();
   const serverDisabled = !admin.adminFunctionsEnabled;
+  const serverIconDisabled = serverDisabled || !admin.supportsServerIcon;
   const moderatorDisabled = !admin.moderatorFunctionsEnabled;
 
   return (
@@ -162,6 +163,45 @@ const AdministrationContent = () => {
                 {t('Administration.admin.shutdownServer')}
               </Button>
             </FunctionRow>
+            <li
+              className={cx(
+                'flex flex-col gap-3 border-b border-border-subtle px-5 py-3 last:border-b-0',
+                serverIconDisabled && 'opacity-60',
+              )}
+            >
+              <div className="flex items-center gap-4">
+                <span
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-ui bg-bg-elevated text-text-secondary"
+                  aria-hidden
+                >
+                  <Image size={15} />
+                </span>
+                <div className="flex min-w-[220px] flex-1 flex-col">
+                  <span id="administration-server-icon-label" className="text-[13px] font-semibold text-text-primary">
+                    {t('Administration.admin.serverIcon')}
+                  </span>
+                  <span className="text-[12px] text-text-muted">
+                    {admin.supportsServerIcon
+                      ? t('Administration.admin.serverIconHint')
+                      : t('Administration.admin.serverIconUnsupported')}
+                  </span>
+                </div>
+              </div>
+              <div className="pl-12">
+                <IconPicker
+                  labelId="administration-server-icon-label"
+                  previewSrc={admin.serverIconSrc}
+                  disabled={serverIconDisabled}
+                  busy={admin.serverIconBusy}
+                  canReset={Boolean(admin.serverIconSrc)}
+                  error={admin.serverIconError}
+                  resetLabel={t('Administration.admin.serverIconReset')}
+                  onPickFile={({ pngBytes }) => admin.setServerIconFromFile(pngBytes)}
+                  onApplyUrl={admin.setServerIconFromUrl}
+                  onReset={admin.resetServerIcon}
+                />
+              </div>
+            </li>
           </ul>
           {!admin.isAdmin && (
             <p className="border-t border-border-subtle px-5 py-2.5 text-[12px] text-text-muted">{t('Administration.admin.adminOnly')}</p>

@@ -1,4 +1,6 @@
 export * from './useAdminLock';
+export * from './useAppIcon';
+export * from './useAppIconSync';
 export * from './useBackendDeckList';
 export * from './useBackendDeckDownload';
 export * from './useGameDeckCommands';

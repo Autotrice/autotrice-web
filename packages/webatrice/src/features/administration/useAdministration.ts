@@ -3,9 +3,18 @@ import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { usePushToast } from '@app/components';
-import { useAdminLock, useCommandFailureMessage, useReduxEffect, useUserCapabilities } from '@app/hooks';
+import {
+  useAdminLock,
+  useAppIcon,
+  useCommandFailureMessage,
+  useReduxEffect,
+  useUserCapabilities,
+} from '@app/hooks';
+import { tryFetchUrlAsPngBytes } from '@app/services';
+import { useAppSelector } from '@app/store';
 import { server } from '@cockatrice/datatrice';
 import { useWebClient } from '@cockatrice/datatrice/react';
+import type { SetServerIconInput, SetServerIconResult } from '@cockatrice/sockatrice';
 import type { WebsocketTypes } from '@cockatrice/sockatrice/types';
 
 import { useModeratorFunctions } from './useModeratorFunctions';
@@ -24,6 +33,13 @@ export interface Administration {
   reloadConfig: () => void;
   grantReplayAccess: (replayId: number) => void;
   forceActivateUser: (userName: string) => void;
+  supportsServerIcon: boolean;
+  serverIconSrc: string;
+  serverIconBusy: boolean;
+  serverIconError: string | null;
+  setServerIconFromFile: (pngBytes: Uint8Array) => Promise<void>;
+  setServerIconFromUrl: (url: string) => Promise<void>;
+  resetServerIcon: () => Promise<void>;
   notice: AlertDialogNotice | null;
   dismissNotice: () => void;
 }
@@ -36,15 +52,27 @@ const ADMIN_FAILURE_KEYS: Partial<Record<WebsocketTypes.AdminCommandName, string
   reloadConfig: 'Administration.result.configReloadFailed',
 };
 
+const SERVER_ICON_ERROR_KEYS: Record<Exclude<SetServerIconResult['kind'], 'ok'>, string> = {
+  'not-an-image': 'Administration.result.serverIconError.notAnImage',
+  'too-large': 'Administration.result.serverIconError.tooLarge',
+  'bad-url': 'Administration.result.serverIconError.badUrl',
+  failed: 'Administration.result.serverIconError.failed',
+  unavailable: 'Administration.result.serverIconError.unavailable',
+};
+
 export function useAdministration(): Administration {
   const { t } = useTranslation();
   const webClient = useWebClient();
   const pushToast = usePushToast();
   const describeFailure = useCommandFailureMessage();
   const { isAdmin } = useUserCapabilities();
+  const supportsServerIcon = useAppSelector(server.Selectors.getSupportsServerIcon);
+  const { serverSrc: serverIconSrc } = useAppIcon();
   const [locked, setLocked] = useAdminLock();
   const [shutdownDialogOpen, setShutdownDialogOpen] = useState(false);
   const [notice, setNotice] = useState<AlertDialogNotice | null>(null);
+  const [serverIconBusy, setServerIconBusy] = useState(false);
+  const [serverIconError, setServerIconError] = useState<string | null>(null);
 
   const { grantReplayAccess, forceActivateUser } = useModeratorFunctions(setNotice);
 
@@ -70,6 +98,50 @@ export function useAdministration(): Administration {
     webClient.request.admin.shutdownServer(reason, minutes);
   }, [webClient]);
 
+  const sendServerIconUpdate = useCallback(
+    async (input: SetServerIconInput, isReset: boolean) => {
+      setServerIconBusy(true);
+      setServerIconError(null);
+      try {
+        const result = await webClient.request.admin.setServerIcon(input);
+        if (result.kind === 'ok') {
+          pushToast(t(isReset ? 'Administration.result.serverIconReset' : 'Administration.result.serverIconUpdated'));
+        } else {
+          setServerIconError(t(SERVER_ICON_ERROR_KEYS[result.kind]));
+        }
+      } finally {
+        setServerIconBusy(false);
+      }
+    },
+    [pushToast, t, webClient],
+  );
+
+  const setServerIconFromFile = useCallback(
+    (pngBytes: Uint8Array) => sendServerIconUpdate({ image: pngBytes }, false),
+    [sendServerIconUpdate],
+  );
+
+  const setServerIconFromUrl = useCallback(
+    async (url: string) => {
+      setServerIconBusy(true);
+      setServerIconError(null);
+      try {
+        const png = await tryFetchUrlAsPngBytes(url);
+        const result = await webClient.request.admin.setServerIcon(png ? { image: png } : { url });
+        if (result.kind === 'ok') {
+          pushToast(t('Administration.result.serverIconUpdated'));
+        } else {
+          setServerIconError(t(SERVER_ICON_ERROR_KEYS[result.kind]));
+        }
+      } finally {
+        setServerIconBusy(false);
+      }
+    },
+    [pushToast, t, webClient],
+  );
+
+  const resetServerIcon = useCallback(() => sendServerIconUpdate(null, true), [sendServerIconUpdate]);
+
   return {
     adminFunctionsEnabled: isAdmin && !locked,
     moderatorFunctionsEnabled: !locked,
@@ -84,6 +156,13 @@ export function useAdministration(): Administration {
     reloadConfig: () => webClient.request.admin.reloadConfig(),
     grantReplayAccess,
     forceActivateUser,
+    supportsServerIcon,
+    serverIconSrc,
+    serverIconBusy,
+    serverIconError,
+    setServerIconFromFile,
+    setServerIconFromUrl,
+    resetServerIcon,
     notice,
     dismissNotice: () => setNotice(null),
   };

@@ -27,6 +27,15 @@ import { Actions as GameActions } from '../store/games/game.actions';
 type LoginSuccess = WebsocketTypes.LoginSuccessContext;
 type PendingActivation = WebsocketTypes.PendingActivationContext;
 
+function pngBytesToDataUrl(bytes: Uint8Array): string {
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return `data:image/png;base64,${btoa(binary)}`;
+}
+
 export class SessionResponseImpl implements WebsocketTypes.ISessionResponse {
   constructor(private store: Store) {}
 
@@ -100,9 +109,13 @@ export class SessionResponseImpl implements WebsocketTypes.ISessionResponse {
     supportsPasswordHash?: boolean,
     supportsCardEffectAutomation?: boolean,
     supportsProxyArt?: boolean,
+    supportsServerIcon?: boolean,
+    serverIconHash?: string,
   ): void {
     this.store.dispatch(
-      ServerActions.updateInfo({ info: { name, version, supportsPasswordHash, supportsCardEffectAutomation, supportsProxyArt } }),
+      ServerActions.updateInfo({
+        info: { name, version, supportsPasswordHash, supportsCardEffectAutomation, supportsProxyArt, supportsServerIcon, serverIconHash },
+      }),
     );
   }
 
@@ -136,6 +149,11 @@ export class SessionResponseImpl implements WebsocketTypes.ISessionResponse {
 
   serverMessage(message: string): void {
     this.store.dispatch(ServerActions.serverMessage({ message }));
+  }
+
+  serverIcon({ hash, image, url }: { hash: string; image?: Uint8Array; url?: string }): void {
+    const dataUrl = image?.length ? pngBytesToDataUrl(image) : (url ?? '');
+    this.store.dispatch(ServerActions.serverIcon({ hash, dataUrl }));
   }
 
   accountAwaitingActivation(options: PendingActivation): void {

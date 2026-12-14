@@ -1,4 +1,5 @@
 export * from './analytics';
+export * from './appIcon';
 export * from './artPacks';
 export * from './proxyArt';
 export * from './avatars';

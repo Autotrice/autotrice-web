@@ -48,6 +48,30 @@ describe('Initialisation', () => {
     expect(legacy.info.supportsProxyArt).toBe(false);
   });
 
+  it('updateInfo and serverIcon manage server icon state and clear on hash change or clear', () => {
+    const state = makeServerState();
+    const withHash = serverReducer(
+      state,
+      Actions.updateInfo({ info: { name: 'S', version: '1', supportsServerIcon: true, serverIconHash: 'h1' } }),
+    );
+    expect(withHash.info.supportsServerIcon).toBe(true);
+    expect(withHash.info.serverIconHash).toBe('h1');
+
+    const withIcon = serverReducer(withHash, Actions.serverIcon({ hash: 'h2', dataUrl: 'data:image/png;base64,AA==' }));
+    expect(withIcon.info.serverIconHash).toBe('h2');
+    expect(withIcon.info.serverIcon).toEqual({ hash: 'h2', dataUrl: 'data:image/png;base64,AA==' });
+
+    const invalidated = serverReducer(
+      withIcon,
+      Actions.updateInfo({ info: { name: 'S', version: '1', supportsServerIcon: true, serverIconHash: 'h3' } }),
+    );
+    expect(invalidated.info.serverIcon).toBeNull();
+
+    const cleared = serverReducer(withIcon, Actions.serverIcon({ hash: '', dataUrl: '' }));
+    expect(cleared.info.serverIconHash).toBe('');
+    expect(cleared.info.serverIcon).toBeNull();
+  });
+
   it('returns initialState when called with undefined state', () => {
     const result = serverReducer(undefined, { type: '@@INIT' });
     expect(result.initialized).toBe(false);

@@ -143,17 +143,36 @@ export const connectionReducers = {
     state.info.message = action.payload.message;
   }) as CaseReducer<ServerState, PayloadAction<{ message: string }>>,
 
+  serverIcon: ((state, action) => {
+    const { hash, dataUrl } = action.payload;
+    state.info.serverIconHash = hash;
+    state.info.serverIcon = hash && dataUrl ? { hash, dataUrl } : null;
+  }) as CaseReducer<ServerState, PayloadAction<{ hash: string; dataUrl: string }>>,
+
   updateInfo: ((state, action) => {
-    const { name, version, supportsPasswordHash, supportsCardEffectAutomation, supportsProxyArt } = action.payload.info;
+    const {
+      name,
+      version,
+      supportsPasswordHash,
+      supportsCardEffectAutomation,
+      supportsProxyArt,
+      supportsServerIcon,
+      serverIconHash,
+    } = action.payload.info;
     state.info.name = name;
     state.info.version = version;
     state.info.supportsPasswordHash = supportsPasswordHash;
     state.info.supportsCardEffectAutomation = supportsCardEffectAutomation;
     state.info.supportsProxyArt = supportsProxyArt ?? false;
+    state.info.supportsServerIcon = supportsServerIcon ?? false;
+    state.info.serverIconHash = serverIconHash ?? '';
+    if (state.info.serverIcon && state.info.serverIcon.hash !== state.info.serverIconHash) {
+      state.info.serverIcon = null;
+    }
   }) as CaseReducer<ServerState, PayloadAction<{
   info: {
     name: string; version: string; supportsPasswordHash?: boolean; supportsCardEffectAutomation?: boolean;
-    supportsProxyArt?: boolean;
+    supportsProxyArt?: boolean; supportsServerIcon?: boolean; serverIconHash?: string;
   }
 }>>,
 

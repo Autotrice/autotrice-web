@@ -1,0 +1,19 @@
+{
+  "IconPicker": {
+    "previewTab": "Browser tab",
+    "previewCard": "Unloaded card",
+    "uploadButton": "Upload image",
+    "uploadInputLabel": "Upload icon image file",
+    "urlPlaceholder": "https://example.com/icon.png",
+    "urlLabel": "Icon image URL",
+    "applyUrl": "Use URL",
+    "resetDefault": "Reset to default",
+    "error": {
+      "type": "Choose a PNG, JPEG, WebP, or other image file.",
+      "size": "Image must be 5 MB or smaller (compressed to 512 KB PNG).",
+      "unreadable": "The selected file could not be decoded as an image.",
+      "invalidUrl": "Enter a valid http:// or https:// image URL.",
+      "urlTooLong": "Image URL must be 1024 characters or fewer."
+    }
+  }
+}

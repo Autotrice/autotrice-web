@@ -1,5 +1,6 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 
+import { useAppIcon } from '@app/hooks';
 import { Images } from '@app/images';
 
 interface CardImageProps {
@@ -33,7 +34,9 @@ interface CardImageProps {
  * caller already knows there's no image URL to try.
  */
 export default function CardImage({ src, name, className, style, draggable, onError, onLoad }: CardImageProps) {
+  const { src: appIconSrc } = useAppIcon();
   const [errored, setErrored] = useState(false);
+  const [fallbackErrored, setFallbackErrored] = useState(false);
 
   // Reset error state when the source changes so a fresh URL gets a
   // chance to load even after a previous URL failed for the same slot.
@@ -41,9 +44,14 @@ export default function CardImage({ src, name, className, style, draggable, onEr
     setErrored(false);
   }, [src]);
 
+  useEffect(() => {
+    setFallbackErrored(false);
+  }, [appIconSrc]);
+
   const showFallback = !src || errored;
 
   if (showFallback) {
+    const logoSrc = (!fallbackErrored && appIconSrc) ? appIconSrc : Images.Logo;
     return (
       <div
         className={[
@@ -57,9 +65,14 @@ export default function CardImage({ src, name, className, style, draggable, onEr
         title={name}
       >
         <img
-          src={Images.Logo}
+          src={logoSrc}
           alt=""
           draggable={false}
+          onError={() => {
+            if (!fallbackErrored && appIconSrc && logoSrc !== Images.Logo) {
+              setFallbackErrored(true);
+            }
+          }}
           // 55% keeps the logo dominant without touching the edges
           // even in the narrowest slot. `opacity-70` softens it so
           // the placeholder still reads as "missing art" rather than

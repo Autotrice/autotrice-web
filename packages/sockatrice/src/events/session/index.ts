@@ -12,6 +12,7 @@ import {
   Event_RemoveFromList_ext,
   Event_ReplayAdded_ext,
   Event_ServerCompleteList_ext,
+  Event_ServerIcon_ext,
   Event_ServerIdentification_ext,
   Event_ServerMessage_ext,
   Event_ServerShutdown_ext,
@@ -28,6 +29,7 @@ import { notifyUser } from './notifyUser';
 import { removeFromList } from './removeFromList';
 import { replayAdded } from './replayAdded';
 import { serverCompleteList } from './serverCompleteList';
+import { serverIcon } from './serverIcon';
 import { serverIdentification } from './serverIdentification';
 import { serverMessage } from './serverMessage';
 import { serverShutdown } from './serverShutdown';
@@ -54,6 +56,7 @@ export const SessionEvents: SessionExtensionRegistry = [
   makeSessionEntry(Event_RemoveFromList_ext, removeFromList),
   makeSessionEntry(Event_ReplayAdded_ext, replayAdded),
   makeSessionEntry(Event_ServerCompleteList_ext, serverCompleteList),
+  makeSessionEntry(Event_ServerIcon_ext, serverIcon),
   makeSessionEntry(Event_ServerIdentification_ext, serverIdentification),
   makeSessionEntry(Event_ServerMessage_ext, serverMessage),
   makeSessionEntry(Event_ServerShutdown_ext, serverShutdown),
