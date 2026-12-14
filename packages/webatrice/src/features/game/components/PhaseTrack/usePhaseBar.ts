@@ -13,7 +13,7 @@ export interface PhaseBar {
   canPassTurn: boolean;
   canReverseTurn: boolean;
   canAdvancePhase: boolean;
-  handlePhaseClick: (phase: Phase) => void;
+  handlePhaseClick: (phase: Phase, onAccepted?: (phaseNow: number | undefined) => void) => void;
   handlePass: () => void;
   handleUntapAll: () => void;
   handleDrawOne: () => void;
@@ -30,7 +30,11 @@ export function usePhaseBar(gameId: number | undefined): PhaseBar {
     gameId != null ? games.Selectors.getActivePhase(state, gameId) : undefined,
   );
 
-  const handlePhaseClick = (phase: Phase) => {
+  /**
+   * @param onAccepted runs once the server accepts the change, with the phase the server actually moved to: it may
+   * differ from @p phase when an extra step (Obeka's additional upkeeps) is inserted ahead of it.
+   */
+  const handlePhaseClick = (phase: Phase, onAccepted?: (phaseNow: number | undefined) => void) => {
     if (!canAdvancePhase || gameId == null) {
       return;
     }
@@ -43,6 +47,8 @@ export function usePhaseBar(gameId: number | undefined): PhaseBar {
     const previousPhase = games.Selectors.getActivePhase(store.getState(), gameId);
     dispatch(games.Actions.activePhaseSet({ gameId, phase }));
     webClient.request.game.setActivePhase(gameId, { phase }, {
+      // The server's Event_SetActivePhase comes before its response, so the store holds the phase it moved to.
+      onSuccess: onAccepted && (() => onAccepted(games.Selectors.getActivePhase(store.getState(), gameId))),
       onError: (code) => {
         console.warn(`setActivePhase rejected (${code}); rolling back to phase ${previousPhase}`);
         if (previousPhase != null) {

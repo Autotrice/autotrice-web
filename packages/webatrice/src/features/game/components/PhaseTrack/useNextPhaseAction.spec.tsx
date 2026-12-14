@@ -39,14 +39,46 @@ function setup({ activePhase = Phase.Upkeep as number, activePlayerId = 1, conce
 }
 
 describe('useNextPhaseAction', () => {
-  it('Upkeep: sets Draw, then draws one card', () => {
-    const { result, webClient, order } = setup({ activePhase: Phase.Upkeep });
+  /** Answers the next setActivePhase as the server would: its Event_SetActivePhase (@p serverPhase), then RespOk. */
+  function serverMovesTo(
+    webClient: ReturnType<typeof setup>['webClient'],
+    store: ReturnType<typeof setup>['store'],
+    serverPhase: number,
+  ) {
+    vi.mocked(webClient.request.game.setActivePhase).mockImplementationOnce((gameId, _params, options) => {
+      store.dispatch(games.Actions.activePhaseSet({ gameId, phase: serverPhase }));
+      options?.onSuccess?.();
+    });
+  }
+
+  it('Upkeep: sets Draw, then draws one card once the server is in the draw step', () => {
+    const { result, webClient, store, order } = setup({ activePhase: Phase.Upkeep });
+    serverMovesTo(webClient, store, Phase.Draw);
 
     act(() => result.current.run());
 
     expect(order()).toEqual(['setActivePhase', 'drawCards']);
     expect(webClient.request.game.setActivePhase).toHaveBeenCalledWith(1, { phase: Phase.Draw }, expect.anything());
     expect(webClient.request.game.drawCards).toHaveBeenCalledWith(1, { number: 1 });
+  });
+
+  it('Upkeep: no card is drawn when the server inserts another upkeep instead (#1152)', () => {
+    const { result, webClient, store } = setup({ activePhase: Phase.Upkeep });
+    serverMovesTo(webClient, store, Phase.Upkeep);
+
+    act(() => result.current.run());
+
+    expect(webClient.request.game.setActivePhase).toHaveBeenCalledWith(1, { phase: Phase.Draw }, expect.anything());
+    expect(webClient.request.game.drawCards).not.toHaveBeenCalled();
+    expect((store.getState() as { games: GamesState }).games.games[1].activePhase).toBe(Phase.Upkeep);
+  });
+
+  it('Upkeep: nothing is drawn before the server answers', () => {
+    const { result, webClient } = setup({ activePhase: Phase.Upkeep });
+
+    act(() => result.current.run());
+
+    expect(webClient.request.game.drawCards).not.toHaveBeenCalled();
   });
 
   it('End: passes the turn, then untaps the local table', () => {
