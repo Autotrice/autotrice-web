@@ -52,5 +52,6 @@ export * from './listSubmissions';
 export * from './updateStatus';
 export * from './fetchExternalDeck';
 export * from './proxyArt';
+export * from './serverIcon';
 export * from './prereleasePool';
 export * from './queryCardSupportBatch';

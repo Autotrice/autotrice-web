@@ -436,6 +436,23 @@
     "no": "No",
     "join": "Join"
   },
+  "IconPicker": {
+    "previewTab": "Browser tab",
+    "previewCard": "Unloaded card",
+    "uploadButton": "Upload image",
+    "uploadInputLabel": "Upload icon image file",
+    "urlPlaceholder": "https://example.com/icon.png",
+    "urlLabel": "Icon image URL",
+    "applyUrl": "Use URL",
+    "resetDefault": "Reset to default",
+    "error": {
+      "type": "Choose a PNG, JPEG, WebP, or other image file.",
+      "size": "Image must be 5 MB or smaller (compressed to 512 KB PNG).",
+      "unreadable": "The selected file could not be decoded as an image.",
+      "invalidUrl": "Enter a valid http:// or https:// image URL.",
+      "urlTooLong": "Image URL must be 1024 characters or fewer."
+    }
+  },
   "MentionCompleter": {
     "label": "Mention suggestions"
   },
@@ -2074,6 +2091,10 @@
       "updateServerMessageHint": "Re-read the server's welcome message and send it to everyone.",
       "reloadConfigHint": "Re-read the server's configuration file.",
       "shutdownServerHint": "Warn everyone and stop the server after a delay.",
+      "serverIcon": "Default server icon",
+      "serverIconHint": "Shown in the browser tab and for unloaded cards when a player hasn't set a custom icon.",
+      "serverIconUnsupported": "This server version does not support custom server icons.",
+      "serverIconReset": "Reset to built-in logo",
       "adminOnly": "Only administrators can use the server functions."
     },
     "moderator": {
@@ -2111,7 +2132,16 @@
       "configReloaded": "Configuration reloaded",
       "serverMessageFailed": "Could not update the server message.",
       "shutdownFailed": "Could not schedule the server shutdown.",
-      "configReloadFailed": "Could not reload the configuration."
+      "configReloadFailed": "Could not reload the configuration.",
+      "serverIconUpdated": "Server icon updated",
+      "serverIconReset": "Server icon reset to default",
+      "serverIconError": {
+        "notAnImage": "The server could not decode that file as a PNG or JPEG image.",
+        "tooLarge": "The icon is larger than the server allows (max 512 KB, 512×512).",
+        "badUrl": "Enter a valid http:// or https:// image URL.",
+        "failed": "Could not save the server icon.",
+        "unavailable": "This server rejected or does not support setting the server icon."
+      }
     },
     "validation": {
       "minutes": "Enter a whole number of minutes from 0 to {max}",
@@ -6013,6 +6043,7 @@
       "menus": "Menu settings",
       "cardPrintings": "Card printings",
       "zoneBackgrounds": "Zone backgrounds",
+      "appIcon": "App & card icon",
       "signIn": "Sign-in screen"
     },
     "themeName": {
@@ -6119,6 +6150,16 @@
     "signInCardArt": {
       "label": "Card art on the sign-in screen",
       "description": "Shows a card illustration from Scryfall behind the sign-in form. Turn it off to use a plain background and contact no other site before you sign in."
+    },
+    "appIcon": {
+      "label": "Custom browser & card icon",
+      "description": "Replaces the browser tab icon and unloaded card placeholder image for you locally.",
+      "reset": "Reset to server default",
+      "source": {
+        "user": "Using your custom icon",
+        "server": "Using the server default icon",
+        "builtin": "Using the built-in Cockatrice logo"
+      }
     }
   },
   "SettingsCardSources": {

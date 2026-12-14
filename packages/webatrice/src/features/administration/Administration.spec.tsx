@@ -2,6 +2,7 @@ import { act, fireEvent, screen, within } from '@testing-library/react';
 import { Route, Routes } from 'react-router-dom';
 
 import { setAdminLocked } from '@app/hooks';
+import { resetAppIconStoreForTests, setServerDefaultIcon, tryFetchUrlAsPngBytes } from '@app/services';
 import { server } from '@cockatrice/datatrice';
 import { Response_ResponseCode, ServerInfo_User_UserLevelFlag } from '@cockatrice/sockatrice/generated';
 import { WebsocketTypes } from '@cockatrice/sockatrice/types';
@@ -11,17 +12,21 @@ import Administration from './Administration';
 
 const { IsRegistered, IsModerator, IsAdmin } = ServerInfo_User_UserLevelFlag;
 
-function stateFor(userLevel: number) {
+function stateFor(userLevel: number, supportsServerIcon = true) {
   return {
     ...connectedState,
-    server: { ...(connectedState.server as any), user: makeUser({ name: 'staff', userLevel }) },
+    server: {
+      ...(connectedState.server as any),
+      info: { ...(connectedState.server as any).info, supportsServerIcon },
+      user: makeUser({ name: 'staff', userLevel }),
+    },
   };
 }
 
-function setup(userLevel = IsRegistered | IsModerator | IsAdmin) {
+function setup(userLevel = IsRegistered | IsModerator | IsAdmin, supportsServerIcon = true) {
   const webClient = createMockWebClient();
   const utils = renderWithProviders(<Administration />, {
-    preloadedState: stateFor(userLevel),
+    preloadedState: stateFor(userLevel, supportsServerIcon),
     route: '/administration',
     webClient,
   });
@@ -32,6 +37,7 @@ const button = (name: RegExp) => screen.getByRole('button', { name });
 
 beforeEach(() => {
   setAdminLocked(false);
+  resetAppIconStoreForTests();
 });
 
 describe('Administration permissions', () => {
@@ -122,6 +128,45 @@ describe('Administration server functions', () => {
 
     expect(webClient.request.admin.shutdownServer).not.toHaveBeenCalled();
     expect(within(dialog).getByText('Administration.validation.minutes')).toBeInTheDocument();
+  });
+
+  it('disables server icon controls when the server lacks support', () => {
+    setup(IsRegistered | IsModerator | IsAdmin, false);
+    expect(screen.getByText('Administration.admin.serverIconUnsupported')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'IconPicker.uploadButton' })).toBeDisabled();
+    expect(screen.getByRole('textbox', { name: 'IconPicker.urlLabel' })).toBeDisabled();
+  });
+
+  it('sends SetServerIcon for URL, handles rejections, and resets to default', async () => {
+    setServerDefaultIcon('https://server.example/current.png');
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('CORS'));
+    const { webClient } = setup();
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'IconPicker.urlLabel' }), {
+      target: { value: 'https://example.com/new-icon.png' },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'IconPicker.applyUrl' }));
+    });
+    expect(webClient.request.admin.setServerIcon).toHaveBeenCalledWith({ url: 'https://example.com/new-icon.png' });
+    expect(screen.getByText('Administration.result.serverIconUpdated')).toBeInTheDocument();
+
+    vi.mocked(webClient.request.admin.setServerIcon).mockResolvedValueOnce({ kind: 'too-large' });
+    fireEvent.change(screen.getByRole('textbox', { name: 'IconPicker.urlLabel' }), {
+      target: { value: 'https://example.com/big.png' },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'IconPicker.applyUrl' }));
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent('Administration.result.serverIconError.tooLarge');
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Administration.admin.serverIconReset' }));
+    });
+    expect(webClient.request.admin.setServerIcon).toHaveBeenCalledWith(null);
+    expect(screen.getByText('Administration.result.serverIconReset')).toBeInTheDocument();
+    fetchSpy.mockRestore();
+    expect(tryFetchUrlAsPngBytes).toBeDefined();
   });
 });
 

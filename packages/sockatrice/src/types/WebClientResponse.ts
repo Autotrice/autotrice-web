@@ -99,6 +99,8 @@ export interface ISessionResponse {
     supportsPasswordHash?: boolean,
     supportsCardEffectAutomation?: boolean,
     supportsProxyArt?: boolean,
+    supportsServerIcon?: boolean,
+    serverIconHash?: string,
   ): void;
   updateStatus(state: StatusEnum, description: string): void;
   updateConnectionHealth?(missedPongs: number, silentForMs: number): void;
@@ -108,6 +110,7 @@ export interface ISessionResponse {
   userJoined(user: ServerInfo_User): void;
   userLeft(userName: string): void;
   serverMessage(message: string): void;
+  serverIcon?(payload: { hash: string; image?: Uint8Array; url?: string }): void;
   accountAwaitingActivation(options: PendingActivationContext): void;
   accountActivationSuccess(): void;
   accountActivationFailed(failure?: CommandFailure): void;

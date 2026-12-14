@@ -145,6 +145,12 @@ export interface ServerStateInfo {
   supportsCardEffectAutomation?: boolean;
   /** The server stores player-uploaded proxy art (DanFLewis/webatrice#277). */
   supportsProxyArt?: boolean;
+  /** The server supports admin-configured default icon via GetServerIcon / SetServerIcon / Event_ServerIcon. */
+  supportsServerIcon?: boolean;
+  /** SHA-256 hex digest of the active server default icon, or empty string when using client built-in default. */
+  serverIconHash?: string;
+  /** Live or resolved server icon payload pushed via Event_ServerIcon, null when cleared. */
+  serverIcon?: { hash: string; dataUrl: string } | null;
 }
 
 export interface ServerStateLogs {

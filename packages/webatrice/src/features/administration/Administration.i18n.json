@@ -8,6 +8,10 @@
       "updateServerMessageHint": "Re-read the server's welcome message and send it to everyone.",
       "reloadConfigHint": "Re-read the server's configuration file.",
       "shutdownServerHint": "Warn everyone and stop the server after a delay.",
+      "serverIcon": "Default server icon",
+      "serverIconHint": "Shown in the browser tab and for unloaded cards when a player hasn't set a custom icon.",
+      "serverIconUnsupported": "This server version does not support custom server icons.",
+      "serverIconReset": "Reset to built-in logo",
       "adminOnly": "Only administrators can use the server functions."
     },
     "moderator": {
@@ -45,7 +49,16 @@
       "configReloaded": "Configuration reloaded",
       "serverMessageFailed": "Could not update the server message.",
       "shutdownFailed": "Could not schedule the server shutdown.",
-      "configReloadFailed": "Could not reload the configuration."
+      "configReloadFailed": "Could not reload the configuration.",
+      "serverIconUpdated": "Server icon updated",
+      "serverIconReset": "Server icon reset to default",
+      "serverIconError": {
+        "notAnImage": "The server could not decode that file as a PNG or JPEG image.",
+        "tooLarge": "The icon is larger than the server allows (max 512 KB, 512×512).",
+        "badUrl": "Enter a valid http:// or https:// image URL.",
+        "failed": "Could not save the server icon.",
+        "unavailable": "This server rejected or does not support setting the server icon."
+      }
     },
     "validation": {
       "minutes": "Enter a whole number of minutes from 0 to {max}",

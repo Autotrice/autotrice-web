@@ -51,6 +51,7 @@ export function createMockWebClient() {
         listMyProxyArt: vi.fn(() => Promise.resolve({ kind: 'ok', items: [], limit: 500 })),
         getProxyArt: vi.fn(() => Promise.resolve({ kind: 'not-found' })),
         deleteProxyArt: vi.fn(() => Promise.resolve({ kind: 'ok' })),
+        getServerIcon: vi.fn(() => Promise.resolve({ kind: 'ok', hash: '' })),
         deckShareList: vi.fn(),
         deckShareDownload: vi.fn(),
         deckShareListMine: vi.fn(),
@@ -157,6 +158,7 @@ export function createMockWebClient() {
         reloadConfig: vi.fn(),
         shutdownServer: vi.fn(),
         updateServerMessage: vi.fn(),
+        setServerIcon: vi.fn(() => Promise.resolve({ kind: 'ok', hash: '' })),
         resetUserPassword: vi.fn(),
       },
       developer: {

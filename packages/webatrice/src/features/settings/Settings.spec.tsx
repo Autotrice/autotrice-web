@@ -345,6 +345,7 @@ describe('Settings', () => {
     expect(groups).toEqual([
       'SettingsAppearance.group.theme',
       'PlaymatSettings.title',
+      'SettingsAppearance.group.appIcon',
       'SettingsAppearance.group.zoneBackgrounds',
       'SettingsAppearance.group.menus',
       'SettingsAppearance.group.cardPrintings',
