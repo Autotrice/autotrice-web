@@ -57,6 +57,8 @@ export interface CardAbility {
 export interface QueryCardSupportArgs {
   cardName: string;
   faceName?: string;
+  /** Card id in the asker's own hand; reads live board state (e.g. granted Cycling) and bypasses cache. */
+  cardId?: number;
 }
 
 const STATUS: Record<Response_CardSupport_SupportStatus, CardSupportStatus> = {
@@ -91,9 +93,10 @@ export function toCardSupport(resp: Response_CardSupport): CardSupport {
   };
 }
 
-// Verdicts depend only on the server's public card scripts, never on the board, so one answer per
-// (card, face) holds for the whole session. In-flight queries are shared so a hover storm sends one
-// command per card. Failures are not cached: the next hover asks again.
+// By-name verdicts depend only on the server's public card scripts, never on the board, so one
+// answer per (card, face) holds for the whole session. In-flight queries are shared so a hover
+// storm sends one command per card. Failures are not cached: the next hover asks again. Queries with
+// `cardId` read live board state (e.g. granted Cycling in hand) and bypass this cache completely.
 const cache = new Map<string, Promise<CardSupport | null>>();
 
 const keyOf = ({ cardName, faceName }: QueryCardSupportArgs) => `${cardName}\u0000${faceName ?? ''}`;
@@ -103,8 +106,11 @@ export function clearCardSupportCache(): void {
   cache.clear();
 }
 
-/** The cached verdict for a card, if a query for it already succeeded or is in flight. */
+/** The cached verdict for a by-name query, if one already succeeded or is in flight. */
 export function peekCardSupport(args: QueryCardSupportArgs): Promise<CardSupport | null> | undefined {
+  if (args.cardId !== undefined) {
+    return undefined;
+  }
   return cache.get(keyOf(args));
 }
 
@@ -114,10 +120,13 @@ export function peekCardSupport(args: QueryCardSupportArgs): Promise<CardSupport
  * connection); callers then show nothing and play stays manual as before.
  */
 export function queryCardSupport(gameId: number, args: QueryCardSupportArgs): Promise<CardSupport | null> {
+  const byNameOnly = args.cardId === undefined;
   const key = keyOf(args);
-  const cached = cache.get(key);
-  if (cached) {
-    return cached;
+  if (byNameOnly) {
+    const cached = cache.get(key);
+    if (cached) {
+      return cached;
+    }
   }
 
   // onError can fire synchronously (no open socket), before `pending` is cached.
@@ -129,6 +138,7 @@ export function queryCardSupport(gameId: number, args: QueryCardSupportArgs): Pr
       create(Command_QueryCardSupportSchema, {
         cardName: args.cardName,
         ...(args.faceName ? { faceName: args.faceName } : {}),
+        ...(args.cardId !== undefined ? { cardId: args.cardId } : {}),
       }),
       {
         responseExt: Response_CardSupport_ext,
@@ -136,7 +146,7 @@ export function queryCardSupport(gameId: number, args: QueryCardSupportArgs): Pr
         onError: () => {
           failed = true;
           // Only touch `pending` once it exists (async failure after caching).
-          if (cache.has(key) && cache.get(key) === pending) {
+          if (byNameOnly && cache.has(key) && cache.get(key) === pending) {
             cache.delete(key);
           }
           resolve(null);
@@ -144,7 +154,7 @@ export function queryCardSupport(gameId: number, args: QueryCardSupportArgs): Pr
       },
     );
   });
-  if (!failed) {
+  if (byNameOnly && !failed) {
     cache.set(key, pending);
   }
   return pending;

@@ -2,7 +2,9 @@ import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AlertTriangle } from 'lucide-react';
 
-import type { CardAbility } from '@cockatrice/sockatrice';
+import { ZoneName, type CardAbility } from '@cockatrice/sockatrice';
+import { games } from '@cockatrice/datatrice';
+import { useAppSelector } from '@app/store';
 import { usePushToast } from '@app/components';
 
 import { useActivateAbilityCommands } from '../../ui/GameBoardCell/useActivateAbilityCommands';
@@ -40,7 +42,24 @@ export function useCycleEntry({
   const cardId = target?.cardId;
   const name = target?.name ?? '';
   const validTarget = enabled && cardId != null && Number.isFinite(cardId) && name !== '';
-  const abilities = useCardSupportAbilities(gameId, validTarget, name);
+  const boardRevision = useAppSelector((state) => {
+    if (!validTarget || gameId == null) {
+      return '';
+    }
+    const players = games.Selectors.getPlayers(state, gameId);
+    if (!players) {
+      return '';
+    }
+    return Object.entries(players)
+      .sort(([a], [b]) => Number(a) - Number(b))
+      .map(([pid, player]) => {
+        const order = player.zones[ZoneName.TABLE]?.order;
+        return order && order.length > 0 ? `${pid}:${order.join(',')}` : '';
+      })
+      .filter(Boolean)
+      .join(';');
+  });
+  const abilities = useCardSupportAbilities(gameId, validTarget, name, validTarget ? cardId : undefined, boardRevision);
 
   const cycle = useCallback(
     (id: number, ability: CardAbility) => {

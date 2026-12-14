@@ -1,20 +1,30 @@
 import { useEffect, useState } from 'react';
 
-import type { CardAbility } from '@cockatrice/sockatrice';
+import type { CardAbility, QueryCardSupportArgs } from '@cockatrice/sockatrice';
 
 import { useCardSupportQuery } from '../../ui/GameBoardCell/useCardSupportCommands';
 
+interface ListedAbilities {
+  name: string;
+  cardId: number | undefined;
+  boardRevision: string | number | undefined;
+  abilities: CardAbility[];
+}
+
 /**
  * Fetches `Response_CardSupport.abilities` for a card (falling back to `faceName` for multi-face cards)
- * and keeps the list scoped to the queried `name`. Returns `null` while inactive or not yet resolved.
+ * and keeps the list scoped to the queried `name`, `cardId`, and `boardRevision`. Returns `null` while
+ * inactive or not yet resolved.
  */
 export function useCardSupportAbilities(
   gameId: number | undefined,
   enabled: boolean,
   name: string,
+  cardId?: number,
+  boardRevision?: string | number,
 ): readonly CardAbility[] | null {
   const queryCardSupport = useCardSupportQuery();
-  const [listed, setListed] = useState<{ key: string; abilities: CardAbility[] } | null>(null);
+  const [listed, setListed] = useState<ListedAbilities | null>(null);
 
   const active = enabled && !!queryCardSupport && gameId != null && name !== '';
 
@@ -23,22 +33,29 @@ export function useCardSupportAbilities(
       return;
     }
     let live = true;
+    const baseArgs: QueryCardSupportArgs = cardId !== undefined ? { cardName: name, cardId } : { cardName: name };
     void (async () => {
-      let support = await queryCardSupport(gameId, { cardName: name });
+      let support = await queryCardSupport(gameId, baseArgs);
       // A multi-face card needs the face; the zone entry name is the face showing.
       if (support && support.abilities.length === 0 && support.faceNames.length > 1) {
-        support = await queryCardSupport(gameId, { cardName: name, faceName: name });
+        support = await queryCardSupport(gameId, { ...baseArgs, faceName: name });
       }
       if (live) {
-        setListed({ key: name, abilities: support?.abilities ?? [] });
+        setListed({ name, cardId, boardRevision, abilities: support?.abilities ?? [] });
       }
     })();
     return () => {
       live = false;
     };
-  }, [active, queryCardSupport, gameId, name]);
+  }, [active, queryCardSupport, gameId, name, cardId, boardRevision]);
 
-  if (!active || !listed || listed.key !== name) {
+  if (
+    !active ||
+    !listed ||
+    listed.name !== name ||
+    listed.cardId !== cardId ||
+    listed.boardRevision !== boardRevision
+  ) {
     return null;
   }
   return listed.abilities;

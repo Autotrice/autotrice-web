@@ -1,9 +1,10 @@
 vi.mock('../../WebClient');
 
-import { create } from '@bufbuild/protobuf';
+import { create, isFieldSet } from '@bufbuild/protobuf';
 import { WebClient } from '../../WebClient';
 import {
   Command_QueryCardSupport_ext,
+  Command_QueryCardSupportSchema,
   Response_CardSupport_ext,
   Response_CardSupport_SupportStatus,
   Response_CardSupportSchema,
@@ -123,5 +124,42 @@ describe('queryCardSupport', () => {
     expect(peekCardSupport({ cardName: 'Some Card' })).toBeDefined();
     clearCardSupportCache();
     expect(peekCardSupport({ cardName: 'Some Card' })).toBeUndefined();
+  });
+
+  it('sends cardId including 0 and omits cardId when undefined', () => {
+    void queryCardSupport(5, { cardName: 'Some Card' });
+    const withoutId = send().mock.calls[0][2] as ReturnType<typeof create<typeof Command_QueryCardSupportSchema>>;
+    expect(isFieldSet(withoutId, Command_QueryCardSupportSchema.field.cardId)).toBe(false);
+
+    void queryCardSupport(5, { cardName: 'Some Card', cardId: 0 });
+    const withZero = send().mock.calls[1][2] as ReturnType<typeof create<typeof Command_QueryCardSupportSchema>>;
+    expect(isFieldSet(withZero, Command_QueryCardSupportSchema.field.cardId)).toBe(true);
+    expect(withZero.cardId).toBe(0);
+
+    void queryCardSupport(5, { cardName: 'Some Card', cardId: 42 });
+    const withId = send().mock.calls[2][2] as ReturnType<typeof create<typeof Command_QueryCardSupportSchema>>;
+    expect(isFieldSet(withId, Command_QueryCardSupportSchema.field.cardId)).toBe(true);
+    expect(withId.cardId).toBe(42);
+  });
+
+  it('bypasses cache for cardId queries and keeps by-name cache isolated', async () => {
+    const first = queryCardSupport(5, { cardName: 'Some Card', cardId: 10 });
+    const second = queryCardSupport(5, { cardName: 'Some Card', cardId: 10 });
+    expect(second).not.toBe(first);
+    expect(send()).toHaveBeenCalledTimes(2);
+    expect(peekCardSupport({ cardName: 'Some Card', cardId: 10 })).toBeUndefined();
+    expect(peekCardSupport({ cardName: 'Some Card' })).toBeUndefined();
+
+    lastOptions().onSuccess(resp(Response_CardSupport_SupportStatus.PARTIAL, [], 'granted'));
+    (send().mock.calls[0][3] as unknown as Options).onSuccess(
+      resp(Response_CardSupport_SupportStatus.AUTOMATED, [], 'granted first'),
+    );
+    await expect(first).resolves.toMatchObject({ status: 'automated', summary: 'granted first' });
+    await expect(second).resolves.toMatchObject({ status: 'partial', summary: 'granted' });
+
+    const byName = queryCardSupport(5, { cardName: 'Some Card' });
+    expect(send()).toHaveBeenCalledTimes(3);
+    lastOptions().onSuccess(resp(Response_CardSupport_SupportStatus.NO_SCRIPT, [], 'base'));
+    await expect(byName).resolves.toMatchObject({ status: 'no_script', summary: 'base' });
   });
 });
