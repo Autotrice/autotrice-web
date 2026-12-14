@@ -29,6 +29,7 @@ export interface ZoneCardCellProps {
   selected?: boolean;
   hidden?: boolean;
   onPointerDown?: (e: PointerEvent<HTMLElement>) => void;
+  onClick?: (e: MouseEvent<HTMLElement>) => void;
   onContextMenu?: (e: MouseEvent<HTMLElement>) => void;
   interaction?: HTMLAttributes<HTMLDivElement> & { ref?: (element: HTMLElement | null) => void };
   className?: string;
@@ -43,6 +44,7 @@ export function ZoneCardCell({
   selected,
   hidden,
   onPointerDown,
+  onClick,
   onContextMenu,
   interaction,
   className,
@@ -85,6 +87,7 @@ export function ZoneCardCell({
           onPointerDown(e);
         }
       })}
+      onClick={onClick}
       onContextMenu={onContextMenu && ((e) => {
         e.preventDefault();
         onContextMenu(e);

@@ -56,6 +56,21 @@ describe('ZoneRevealPanel', () => {
     expect(onCardPointerDown).toHaveBeenCalledWith(expect.anything(), CARDS[0]);
   });
 
+  it('forwards card clicks and empty-area presses and highlights selectedIds', () => {
+    const onCardClick = vi.fn();
+    const onClearSelection = vi.fn();
+    renderPanel({ selectedIds: new Set(['1']), onCardClick, onClearSelection });
+
+    expect(cells()[0].style.boxShadow).toBe('');
+    expect(cells()[1].style.boxShadow).not.toBe('');
+
+    fireEvent.click(cells()[0]);
+    expect(onCardClick).toHaveBeenCalledWith(expect.anything(), CARDS[0]);
+
+    fireEvent.pointerDown(cells()[0].closest('.overflow-auto')!, { button: 0 });
+    expect(onClearSelection).toHaveBeenCalledTimes(1);
+  });
+
   it('closes from the header and the footer', () => {
     const onClose = vi.fn();
     renderPanel({ onClose });

@@ -1,3 +1,5 @@
+import { type ReactNode } from 'react';
+import { DndContext, useSensor, useSensors } from '@dnd-kit/core';
 import { ZoneName } from '@cockatrice/sockatrice';
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import {
@@ -10,9 +12,11 @@ import {
 import type { ServerInfo_Card } from '@cockatrice/sockatrice/generated';
 import { ServerInfo_Zone_ZoneType } from '@cockatrice/sockatrice/generated';
 
-import { makeStoreState, makeUser, renderWithProviders } from '../../../../__test-utils__';
+import { createMockWebClient, makeStoreState, makeUser, renderWithProviders } from '../../../../__test-utils__';
 import { getSettings, settingsStore } from '../../../../hooks/useSettings';
 import { GameSelectionProvider } from '../../components/ui/GameSelectionContext';
+import { ActiveSeatDragProvider } from '../../components/ui/SeatDragContext';
+import { GamePointerSensor } from '../../hooks/gamePointerSensor';
 import type { ZoneViewTarget } from '../../hooks/dialogs/gameDialogs.types';
 import ZoneViewDialog from './ZoneViewDialog';
 
@@ -314,5 +318,143 @@ describe('ZoneViewDialog', () => {
 
     act(() => unmount());
     expect([...keys]).toEqual(['1-table-3']);
+  });
+
+  describe('ordered library view selection and move buttons', () => {
+    function renderTopView(
+      cards = [0, 1, 2].map((id) => makeCard({ id, name: `Card ${id}` })),
+      withDnd = false,
+    ) {
+      const webClient = createMockWebClient();
+      const moveCard = vi.mocked(webClient.request.game.moveCard);
+      function Wrapper({ children }: { children: ReactNode }) {
+        const sensors = useSensors(useSensor(GamePointerSensor, { activationDistance: 4 }));
+        return withDnd ? (
+          <DndContext sensors={sensors}>
+            <ActiveSeatDragProvider value={null}>{children}</ActiveSeatDragProvider>
+          </DndContext>
+        ) : (
+          <>{children}</>
+        );
+      }
+      function Harness() {
+        const view: ZoneViewTarget = { playerId: 1, zoneName: ZoneName.DECK, numberCards: cards.length, isReversed: false };
+        return (
+          <Wrapper>
+            <ZoneViewDialog view={view} handleClose={() => undefined} />
+          </Wrapper>
+        );
+      }
+      const utils = renderWithProviders(<Harness />, {
+        preloadedState: stateWith({ name: ZoneName.DECK, cardCount: 10, revealedCards: cards }),
+        cardVisualState: { canActFor: (id) => id === 1 },
+        webClient,
+      });
+      return {
+        ...utils,
+        moveCard,
+        view: () => panel(/^Top \d+ cards — Trajer/),
+      };
+    }
+
+    it('selects a clicked card, moves to bottom/top/graveyard, and clears selection afterward', () => {
+      const { moveCard, view } = renderTopView();
+      const v = view();
+      const cards = viewCards(v);
+
+      expect(within(v).getByRole('button', { name: 'To top' })).toBeDisabled();
+      expect(within(v).getByRole('button', { name: 'To bottom' })).toBeDisabled();
+      expect(within(v).getByRole('button', { name: 'To graveyard' })).toBeDisabled();
+
+      fireEvent.click(cards[1]);
+      expect(cards[1].style.boxShadow).not.toBe('');
+      expect(within(v).getByRole('button', { name: 'To top' })).toBeEnabled();
+      expect(within(v).getByRole('button', { name: 'To bottom' })).toBeEnabled();
+      expect(within(v).getByRole('button', { name: 'To graveyard' })).toBeEnabled();
+
+      fireEvent.click(within(v).getByRole('button', { name: 'To bottom' }));
+      expect(moveCard).toHaveBeenLastCalledWith(
+        1,
+        expect.objectContaining({
+          startPlayerId: 1,
+          startZone: ZoneName.DECK,
+          cardsToMove: { card: [{ cardId: 1 }] },
+          targetPlayerId: 1,
+          targetZone: ZoneName.DECK,
+          isReversed: true,
+        }),
+      );
+      expect(cards[1].style.boxShadow).toBe('');
+      expect(within(v).getByRole('button', { name: 'To top' })).toBeDisabled();
+
+      fireEvent.click(cards[2]);
+      fireEvent.click(within(v).getByRole('button', { name: 'To top' }));
+      expect(moveCard).toHaveBeenLastCalledWith(
+        1,
+        expect.objectContaining({
+          startZone: ZoneName.DECK,
+          cardsToMove: { card: [{ cardId: 2 }] },
+          targetZone: ZoneName.DECK,
+          x: 0,
+          isReversed: false,
+        }),
+      );
+
+      fireEvent.click(cards[0]);
+      fireEvent.click(within(v).getByRole('button', { name: 'To graveyard' }));
+      expect(moveCard).toHaveBeenLastCalledWith(
+        1,
+        expect.objectContaining({
+          startZone: ZoneName.DECK,
+          cardsToMove: { card: [{ cardId: 0 }] },
+          targetZone: ZoneName.GRAVE,
+        }),
+      );
+      expect(cards[0].style.boxShadow).toBe('');
+    });
+
+    it('supports Ctrl-click toggle, Shift-click range, empty-space clear, and ordered multi-card bottom move', () => {
+      const { moveCard, view } = renderTopView();
+      const v = view();
+      const cards = viewCards(v);
+
+      fireEvent.click(cards[0]);
+      fireEvent.click(cards[2], { shiftKey: true });
+      expect(cards.every((c) => c.style.boxShadow !== '')).toBe(true);
+
+      fireEvent.click(cards[1], { ctrlKey: true });
+      expect(cards[0].style.boxShadow).not.toBe('');
+      expect(cards[1].style.boxShadow).toBe('');
+      expect(cards[2].style.boxShadow).not.toBe('');
+
+      fireEvent.click(within(v).getByRole('button', { name: 'To bottom' }));
+      expect(moveCard).not.toHaveBeenCalled();
+      fireEvent.click(within(v).getByRole('button', { name: 'Move' }));
+      expect(moveCard).toHaveBeenCalledTimes(2);
+      expect(cards[0].style.boxShadow).toBe('');
+      expect(cards[2].style.boxShadow).toBe('');
+
+      fireEvent.click(cards[1]);
+      expect(cards[1].style.boxShadow).not.toBe('');
+      fireEvent.pointerDown(cards[1].closest('.overflow-auto')!, { button: 0 });
+      expect(cards[1].style.boxShadow).toBe('');
+    });
+
+    it('does not double-toggle Ctrl-click when ActiveSeatDragProvider handles pointerDown -> pointerUp -> click', () => {
+      const { view } = renderTopView(undefined, true);
+      const v = view();
+      const cards = viewCards(v);
+
+      fireEvent.pointerDown(cards[0], { button: 0, clientX: 10, clientY: 10 });
+      fireEvent.pointerUp(window, { button: 0, clientX: 10, clientY: 10 });
+      fireEvent.click(cards[0], { button: 0, clientX: 10, clientY: 10 });
+      expect(cards[0].style.boxShadow).not.toBe('');
+
+      fireEvent.pointerDown(cards[1], { button: 0, clientX: 50, clientY: 10, ctrlKey: true });
+      fireEvent.pointerUp(window, { button: 0, clientX: 50, clientY: 10, ctrlKey: true });
+      fireEvent.click(cards[1], { button: 0, clientX: 50, clientY: 10, ctrlKey: true });
+      expect(cards[0].style.boxShadow).not.toBe('');
+      expect(cards[1].style.boxShadow).not.toBe('');
+    });
   });
 });

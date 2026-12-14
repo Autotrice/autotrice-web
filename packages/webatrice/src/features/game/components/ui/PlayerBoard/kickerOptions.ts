@@ -84,6 +84,55 @@ export interface KickerChoice {
 
 export const NO_KICKER_CHOICE: KickerChoice = { kicks: 0, buyback: false };
 
+export interface KickerManaCosts {
+  kicker?: string;
+  multikicker?: string;
+  buyback?: string;
+  altCost?: string;
+}
+
+const PURE_MANA_TOKEN_RE = /^(?:\{[^}]+\}|\d+|[WUBRGCSXYZ]|(?:\d+|[WUBRGCP])\/[WUBRGCP])+$/i;
+
+/** Returns trimmed `raw` when it is purely mana tokens (no PayLife, Sacrifice, etc.), else null. */
+export function parsePureManaCost(raw: string | undefined): string | null {
+  const trimmed = (raw ?? '').trim();
+  if (!trimmed) {
+    return null;
+  }
+  const tokens = trimmed.split(/\s+/);
+  return tokens.every((tok) => PURE_MANA_TOKEN_RE.test(tok)) ? trimmed : null;
+}
+
+/** Extracts pure braced mana costs from Kicker / Multikicker / Buyback rules lines. */
+export function kickerManaCostsFromText(text: string | undefined): KickerManaCosts {
+  if (!text) {
+    return {};
+  }
+  const stripped = text.replace(/\([^)]*\)/g, '');
+  const kickerMatch = /(?:^|\n)\s*Kicker\s+((?:\{[^}]+\})+)\s*(?:\n|$)/i.exec(stripped);
+  const multikickerMatch = /(?:^|\n)\s*Multikicker\s+((?:\{[^}]+\})+)\s*(?:\n|$)/i.exec(stripped);
+  const buybackMatch = /(?:^|\n)\s*Buyback\s+((?:\{[^}]+\})+)\s*(?:\n|$)/i.exec(stripped);
+  return {
+    ...(kickerMatch ? { kicker: kickerMatch[1] } : {}),
+    ...(multikickerMatch ? { multikicker: multikickerMatch[1] } : {}),
+    ...(buybackMatch ? { buyback: buybackMatch[1] } : {}),
+  };
+}
+
+/** Returns the pure mana cost string when there is a single automated alternative cost with pure mana cost. */
+export function altCostManaFromAdvertised(altCosts: readonly CardAltCost[] | undefined): string | undefined {
+  const usable = (altCosts ?? []).filter((a) => a.automated);
+  if (usable.length !== 1) {
+    return undefined;
+  }
+  return parsePureManaCost(usable[0].cost) ?? undefined;
+}
+
+/** True when any alternative or additional cost option is active. */
+export function hasActiveKickerChoice(choice: KickerChoice | undefined): boolean {
+  return Boolean(choice && (choice.altCost || choice.kicks > 0 || choice.buyback));
+}
+
 /** The fields to send with a pay-cost command; empty when nothing was chosen so the default stays "not kicked". */
 export function kickerParams(choice: KickerChoice | undefined): { kicks?: number; buyback?: boolean; altCost?: boolean } {
   if (!choice) {

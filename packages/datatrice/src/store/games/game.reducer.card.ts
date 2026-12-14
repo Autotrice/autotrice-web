@@ -334,8 +334,19 @@ export const cardReducers = {
     const startId = zone.revealedIsReversed
       ? zone.cardCount - zone.revealedCards.length
       : 0;
-    // Clamp toIdx to [0, length] so drops past the last slot append.
     const toIdxRaw = toPosition - startId;
+    if (zone.revealedCards.length < zone.cardCount && (toIdxRaw < 0 || toIdxRaw >= zone.revealedCards.length)) {
+      const remaining = zone.revealedCards.filter((_, i) => i !== fromIdx);
+      if (remaining.length === 0) {
+        delete zone.revealedCards;
+        delete zone.revealedIsReversed;
+      } else {
+        const nextStartId = zone.revealedIsReversed ? zone.cardCount - remaining.length : 0;
+        zone.revealedCards = reindexRevealed(remaining, nextStartId);
+      }
+      return;
+    }
+    // Clamp toIdx to [0, length] so drops past the last slot append.
     const toIdx = Math.max(0, Math.min(toIdxRaw, zone.revealedCards.length - 1));
     const next = [...zone.revealedCards];
     const [moved] = next.splice(fromIdx, 1);

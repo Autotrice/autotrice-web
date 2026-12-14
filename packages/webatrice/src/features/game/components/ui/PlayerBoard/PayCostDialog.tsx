@@ -334,7 +334,7 @@ export default function PayCostDialog({
             <button
               ref={confirmRef}
               type="button"
-              disabled={(total(spend) === 0 && shown.life === 0) || (hasX && x === null)}
+              disabled={(total(spend) === 0 && shown.life === 0 && shown.status !== 'forced') || (hasX && x === null)}
               onClick={() => (overriding ? onConfirm(spend, shown.life, true) : onConfirm(spend, shown.life))}
               className={`${buttonClass} disabled:opacity-40`}
             >

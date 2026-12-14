@@ -293,5 +293,21 @@ describe('PayCostDialog alternative cost', () => {
       fireEvent.click(screen.getByRole('button', { name: 'PayCostDialog.confirm' }));
       expect(onConfirm).toHaveBeenCalledWith({ ...NONE, w: 1, g: 2 }, 0);
     });
+
+    it('allows confirming a forced 0-mana alternative cost', () => {
+      const onConfirm = vi.fn();
+      render(
+        <PayCostDialog
+          cardName="Fierce Guardianship"
+          plan={plan({ status: 'forced', cost: '0', baseCost: '2 U', altCostPaid: true, spend: NONE, life: 0 })}
+          onConfirm={onConfirm}
+          onCancel={vi.fn()}
+        />,
+      );
+      const btn = screen.getByRole('button', { name: 'PayCostDialog.confirm' });
+      expect(btn).toBeEnabled();
+      fireEvent.click(btn);
+      expect(onConfirm).toHaveBeenCalledWith(NONE, 0);
+    });
   });
 });

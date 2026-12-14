@@ -24,12 +24,16 @@ import {
 } from './PlayerBoard/manaPayment';
 import { useCardSupportQuery } from './GameBoardCell/useCardSupportCommands';
 import {
+  altCostManaFromAdvertised,
   fetchAdvertisedAltCosts,
+  hasActiveKickerChoice,
+  kickerManaCostsFromText,
   kickerOptionsFromText,
   kickerParams,
   withAdvertisedAltCost,
   NO_KICKER_CHOICE,
   type KickerChoice,
+  type KickerManaCosts,
   type KickerOptions,
 } from './PlayerBoard/kickerOptions';
 import { seatCardMetaFromLookup, type SeatCardMeta } from './PlayerBoard/useSeatCardMetadata';
@@ -133,6 +137,8 @@ interface PendingCast {
   faces: readonly CastableFaceCost[];
   commanderTax: number;
   faceDown?: boolean;
+  kickerOptions?: KickerOptions | null;
+  kickerManaCosts?: KickerManaCosts;
   commit: GateCommitFn;
 }
 
@@ -162,6 +168,7 @@ export interface ManaCastGateController {
   confirmServerPayCost: (payment: GameCommands.PayCostPlan['pool'], life: number, force?: boolean) => void;
   chooseServerKicker: (choice: KickerChoice) => void;
   chooseServerPayCostX: (x: number) => void;
+  refreshServerPayCost: () => void;
   dismissServerPayCost: () => void;
 }
 
@@ -275,8 +282,25 @@ export function useManaCastGateController({
       life: number;
       play?: FacePlay;
       faceDown?: boolean;
+      kickerOptions?: KickerOptions | null;
+      kickerChoice?: KickerChoice;
+      needsServerPay?: boolean;
     }) => {
-      const { playerId, cardId, cardName, targetZone, commit, mode, spend, life, play, faceDown } = args;
+      const {
+        playerId,
+        cardId,
+        cardName,
+        targetZone,
+        commit,
+        mode,
+        spend,
+        life,
+        play,
+        faceDown,
+        kickerOptions,
+        kickerChoice,
+        needsServerPay,
+      } = args;
       if (gameId == null || !manaCommands || targetZone !== ZoneName.STACK) {
         deductResources(playerId, spend, life);
         commit(undefined, play);
@@ -364,11 +388,39 @@ export function useManaCastGateController({
             return;
           }
 
+          if (needsServerPay && hasActiveKickerChoice(kickerChoice)) {
+            manaCommands.payCost(
+              { cardId: stackCardId, preview: true, ...kickerParams(kickerChoice) },
+              (result) => {
+                if (!mountedRef.current) {
+                  return;
+                }
+                setServerPayCost({
+                  playerId,
+                  cardId: stackCardId,
+                  cardName,
+                  plan: result.status === 'plan' ? result.plan : null,
+                  error: result.status === 'plan'
+                    ? null
+                    : result.status === 'unsupported'
+                      ? 'unsupportedCommand'
+                      : 'refused',
+                  kickerOptions: kickerOptions ?? null,
+                  kickerChoice: kickerChoice ?? NO_KICKER_CHOICE,
+                  hasX: result.status === 'plan' && planHasX(result.plan),
+                  x: null,
+                });
+              },
+            );
+            return;
+          }
+
           manaCommands.payCost(
             {
               cardId: stackCardId,
               payment: toWireMana(spend),
               ...(life > 0 ? { life } : {}),
+              ...kickerParams(kickerChoice),
             },
             (result) => {
               if (!mountedRef.current) {
@@ -379,17 +431,40 @@ export function useManaCastGateController({
               }
               // The server refused because restricted mana may not pay for this: nothing changed, so deduct
               // nothing here. The dialog shows why and offers the override (which resends with force).
-              if (result.status === 'plan' && (result.plan.restrictionRefusals?.length ?? 0) > 0) {
+              if (
+                result.status === 'plan'
+                && ((result.plan.restrictionRefusals?.length ?? 0) > 0 || hasActiveKickerChoice(kickerChoice))
+              ) {
                 setServerPayCost({
                   playerId,
                   cardId: stackCardId,
                   cardName,
                   plan: result.plan,
                   error: null,
-                  kickerOptions: null,
-                  kickerChoice: NO_KICKER_CHOICE,
+                  kickerOptions: kickerOptions ?? null,
+                  kickerChoice: kickerChoice ?? NO_KICKER_CHOICE,
                   hasX: planHasX(result.plan),
                   x: null,
+                });
+                return;
+              }
+              if (result.status === 'refused' && kickerChoice?.altCost) {
+                manaCommands.payCost({ cardId: stackCardId, preview: true }, (preview) => {
+                  if (!mountedRef.current) {
+                    return;
+                  }
+                  setServerPayCost({
+                    playerId,
+                    cardId: stackCardId,
+                    cardName,
+                    plan: preview.status === 'plan' ? preview.plan : null,
+                    error: null,
+                    kickerOptions: kickerOptions ?? null,
+                    kickerChoice: { ...kickerChoice, altCost: false },
+                    altCostRefused: true,
+                    hasX: preview.status === 'plan' && planHasX(preview.plan),
+                    x: null,
+                  });
                 });
                 return;
               }
@@ -491,12 +566,32 @@ export function useManaCastGateController({
         ? (snapshot.commanderTaxByCardLower.get(args.cardName.trim().toLowerCase()) ?? 0)
         : 0;
 
+      const textKickerOptions = !args.faceDown && args.targetZone === ZoneName.STACK
+        ? kickerOptionsFromText(meta?.text)
+        : null;
+      const textKickerManaCosts = !args.faceDown && args.targetZone === ZoneName.STACK
+        ? kickerManaCostsFromText(meta?.text)
+        : undefined;
+
       if (faces.length === 1) {
         const plan = planManaPayment(faces[0].manaCost, snapshot.pool, {
           commanderTax,
           life: snapshot.lifeCounter?.value,
         });
         if (plan.status === 'free') {
+          if (textKickerOptions != null && manaCommands != null) {
+            commitWithPayment({
+              playerId: args.startPlayerId,
+              cardId: args.cardId,
+              cardName: args.cardName,
+              targetZone: args.targetZone,
+              commit,
+              mode: 'auto',
+              spend: EMPTY_MANA_POOL,
+              life: 0,
+            });
+            return;
+          }
           commit();
           return;
         }
@@ -524,11 +619,53 @@ export function useManaCastGateController({
         cardName: args.cardName,
         faces,
         commanderTax,
+        kickerOptions: textKickerOptions,
+        kickerManaCosts: textKickerManaCosts,
         commit,
       });
     },
-    [gameId, store, commitWithPayment],
+    [gameId, manaCommands, store, commitWithPayment],
   );
+
+  const pendingCardId = pending?.cardId;
+  const pendingCardName = pending?.cardName;
+  const pendingTargetZone = pending?.targetZone;
+  const pendingFaceDown = pending?.faceDown;
+
+  useEffect(() => {
+    if (
+      pendingCardId == null
+      || pendingCardName == null
+      || pendingTargetZone !== ZoneName.STACK
+      || pendingFaceDown
+      || queryCardSupport == null
+      || gameId == null
+    ) {
+      return;
+    }
+    let cancelled = false;
+    void fetchAdvertisedAltCosts(queryCardSupport, gameId, pendingCardName).then((altCosts) => {
+      if (cancelled || !mountedRef.current || !altCosts.some((a) => a.automated)) {
+        return;
+      }
+      const altMana = altCostManaFromAdvertised(altCosts);
+      setPending((prev) => (
+        prev && prev.cardId === pendingCardId && prev.cardName === pendingCardName
+          ? {
+            ...prev,
+            kickerOptions: withAdvertisedAltCost(prev.kickerOptions ?? null, altCosts),
+            kickerManaCosts: {
+              ...prev.kickerManaCosts,
+              ...(altMana != null ? { altCost: altMana } : {}),
+            },
+          }
+          : prev
+      ));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [gameId, pendingCardId, pendingCardName, pendingTargetZone, pendingFaceDown, queryCardSupport]);
 
   const gateCardPlay = useCallback(
     (args: GateCardPlayArgs, commit: GateCommitFn) => {
@@ -634,7 +771,13 @@ export function useManaCastGateController({
   }, []);
 
   const confirmPayment = useCallback(
-    (spend: ManaPool, life: number, face?: CastableFaceCost) => {
+    (
+      spend: ManaPool,
+      life: number,
+      face?: CastableFaceCost,
+      kickerChoice?: KickerChoice,
+      needsServerPay?: boolean,
+    ) => {
       if (!pending) {
         return;
       }
@@ -649,6 +792,9 @@ export function useManaCastGateController({
         mode: 'chosen',
         spend,
         life,
+        kickerOptions: current.kickerOptions,
+        kickerChoice,
+        needsServerPay,
         ...(face && !current.faceDown ? { play: { activeFace: face.label, asLand: false } } : {}),
       });
     },
@@ -787,6 +933,23 @@ export function useManaCastGateController({
     [manaCommands, serverPayCost, afterServerPayCost],
   );
 
+  const refreshServerPayCost = useCallback(() => {
+    if (!manaCommands || !serverPayCost) {
+      return;
+    }
+    const { cardId, kickerChoice, hasX, x } = serverPayCost;
+    const sendX = hasX === true && x != null;
+    manaCommands.payCost({ cardId, preview: true, ...kickerParams(kickerChoice), ...(sendX ? { x } : {}) }, (result) => {
+      if (mountedRef.current && result.status === 'plan') {
+        setServerPayCost((prev) => (
+          prev && prev.cardId === cardId
+            ? { ...prev, plan: result.plan, error: null, hasX: prev.hasX === true || planHasX(result.plan) }
+            : prev
+        ));
+      }
+    });
+  }, [manaCommands, serverPayCost]);
+
   const dismissServerPayCost = useCallback(() => {
     setServerPayCost(null);
   }, []);
@@ -808,6 +971,7 @@ export function useManaCastGateController({
     confirmServerPayCost,
     chooseServerKicker,
     chooseServerPayCostX,
+    refreshServerPayCost,
     dismissServerPayCost,
   };
 }
@@ -831,6 +995,7 @@ export function ManaCastGateProvider({
     confirmServerPayCost,
     chooseServerKicker,
     chooseServerPayCostX,
+    refreshServerPayCost,
     dismissServerPayCost,
   } = controller;
 
@@ -838,6 +1003,11 @@ export function ManaCastGateProvider({
   const countersMap = useAppSelector((state) =>
     gameId != null && pending != null
       ? games.Selectors.getPlayer(state, gameId, pending.playerId)?.counters
+      : undefined,
+  );
+  const serverCountersMap = useAppSelector((state) =>
+    gameId != null && serverPayCost != null
+      ? games.Selectors.getPlayer(state, gameId, serverPayCost.playerId)?.counters
       : undefined,
   );
   const cardStillPresent = useAppSelector((state) =>
@@ -864,6 +1034,23 @@ export function ManaCastGateProvider({
   }, [serverPayCost, stackCardStillPresent, dismissServerPayCost]);
 
   const liveSnapshot = useMemo(() => readCounterSnapshot(countersMap), [countersMap]);
+  const serverSnapshot = useMemo(() => readCounterSnapshot(serverCountersMap), [serverCountersMap]);
+  const serverPoolKey = serverPayCost != null
+    ? `${serverSnapshot.pool.W},${serverSnapshot.pool.U},${serverSnapshot.pool.B},${serverSnapshot.pool.R},`
+      + `${serverSnapshot.pool.G},${serverSnapshot.pool.C},${serverSnapshot.lifeCounter?.value ?? ''}`
+    : null;
+  const lastServerPoolRef = useRef<{ cardId: number; key: string } | null>(null);
+  useEffect(() => {
+    if (serverPayCost == null || serverPoolKey == null) {
+      lastServerPoolRef.current = null;
+      return;
+    }
+    const prev = lastServerPoolRef.current;
+    lastServerPoolRef.current = { cardId: serverPayCost.cardId, key: serverPoolKey };
+    if (prev && prev.cardId === serverPayCost.cardId && prev.key !== serverPoolKey) {
+      refreshServerPayCost();
+    }
+  }, [serverPayCost, serverPoolKey, refreshServerPayCost]);
 
   return (
     <ManaCastGateContext.Provider value={gate}>
@@ -875,6 +1062,8 @@ export function ManaCastGateProvider({
           commanderTax={pending.commanderTax}
           pool={liveSnapshot.pool}
           availableLife={liveSnapshot.lifeCounter?.value}
+          kickerOptions={pending.kickerOptions}
+          kickerManaCosts={pending.kickerManaCosts}
           onPayAndCast={confirmPayment}
           onCastFree={castFree}
           onPlayLand={playLand}

@@ -1,4 +1,10 @@
-import { useState, type HTMLAttributes, PointerEvent as ReactPointerEvent, Ref } from 'react';
+import {
+  useState,
+  type HTMLAttributes,
+  MouseEvent as ReactMouseEvent,
+  PointerEvent as ReactPointerEvent,
+  Ref,
+} from 'react';
 import { createPortal } from 'react-dom';
 import { setRef } from '@mui/material/utils';
 import { X } from 'lucide-react';
@@ -30,6 +36,11 @@ export interface ZoneRevealPanelProps {
     e: ReactPointerEvent<HTMLElement>,
     card: HandCard,
   ) => void;
+  onCardClick?: (
+    e: ReactMouseEvent<HTMLElement>,
+    card: HandCard,
+  ) => void;
+  onClearSelection?: () => void;
   dropRef?: Ref<HTMLDivElement>;
   /** IDs of cards currently mid-drag from the dialog. Rendered at
    *  opacity 0 so the drag ghost is the only visible copy. */
@@ -68,6 +79,8 @@ export default function ZoneRevealPanel({
   cards,
   labels,
   onCardPointerDown,
+  onCardClick,
+  onClearSelection,
   dropRef,
   draggingCardIds,
   cardInteraction,
@@ -147,7 +160,14 @@ export default function ZoneRevealPanel({
         </div>
 
         {/* Cards row — wraps when the reveal is wider than the modal. */}
-        <div className="flex-1 min-h-0 overflow-auto p-4">
+        <div
+          className="flex-1 min-h-0 overflow-auto p-4"
+          onPointerDown={onClearSelection && ((e) => {
+            if (e.button === 0 && !(e.target as HTMLElement | null)?.closest('[data-card]')) {
+              onClearSelection();
+            }
+          })}
+        >
           {cards.length === 0 ? (
             <div className="text-sm text-text-muted italic">
               {t('ZoneView.status.noCards')}
@@ -174,8 +194,11 @@ export default function ZoneRevealPanel({
                       marked
                       hidden={draggingCardIds?.has(c.id)}
                       interaction={interaction}
-                      selected={interaction?.['aria-selected'] === true || interaction?.['aria-selected'] === 'true'}
+                      selected={Boolean(selectedIds?.has(c.id))
+                        || interaction?.['aria-selected'] === true
+                        || interaction?.['aria-selected'] === 'true'}
                       onPointerDown={onCardPointerDown && ((e) => onCardPointerDown(e, c))}
+                      onClick={onCardClick && ((e) => onCardClick(e, c))}
                       className="board-motion transition-opacity duration-100 ease-out"
                     />
                     {label != null && (

@@ -1,5 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fetchAdvertisedAltCosts, kickerOptionsFromText, kickerParams, withAdvertisedAltCost } from './kickerOptions';
+import {
+  altCostManaFromAdvertised,
+  fetchAdvertisedAltCosts,
+  hasActiveKickerChoice,
+  kickerManaCostsFromText,
+  kickerOptionsFromText,
+  kickerParams,
+  parsePureManaCost,
+  withAdvertisedAltCost,
+} from './kickerOptions';
 
 describe('kickerOptionsFromText', () => {
   it('reads kicker, multikicker and buyback lines', () => {
@@ -58,5 +67,32 @@ describe('alternative cost', () => {
   it('sends alt_cost only when chosen', () => {
     expect(kickerParams({ kicks: 0, buyback: false, altCost: false })).toEqual({});
     expect(kickerParams({ kicks: 0, buyback: false, altCost: true })).toEqual({ altCost: true });
+  });
+
+  it('extracts pure mana costs for kicker/multikicker/buyback and advertised alternative costs', () => {
+    expect(parsePureManaCost('6 U')).toBe('6 U');
+    expect(parsePureManaCost('0')).toBe('0');
+    expect(parsePureManaCost('PayLife<1> ExileFromHand<1/Card.Blue>')).toBeNull();
+    expect(parsePureManaCost('')).toBeNull();
+
+    expect(kickerManaCostsFromText('Kicker {3}{U} (You may pay an additional {3}{U}.)\nMill half.')).toEqual({
+      kicker: '{3}{U}',
+    });
+    expect(kickerManaCostsFromText('Multikicker {2}{G}\nBuyback {3}\nDo thing.')).toEqual({
+      multikicker: '{2}{G}',
+      buyback: '{3}',
+    });
+    expect(kickerManaCostsFromText('Kicker—Sacrifice a creature.\nDestroy target.')).toEqual({});
+    expect(kickerManaCostsFromText('Kicker {1}{R} and sacrifice a land\nDamage.')).toEqual({});
+
+    expect(altCostManaFromAdvertised([{ index: 0, text: 'Overload 6 U', cost: '6 U', automated: true, reason: '' }])).toBe('6 U');
+    expect(altCostManaFromAdvertised([{ index: 0, text: 'Free', cost: '0', automated: true, reason: '' }])).toBe('0');
+    expect(altCostManaFromAdvertised([{ index: 0, text: 'Force', cost: 'PayLife<1>', automated: true, reason: '' }])).toBeUndefined();
+
+    expect(hasActiveKickerChoice(undefined)).toBe(false);
+    expect(hasActiveKickerChoice({ kicks: 0, buyback: false })).toBe(false);
+    expect(hasActiveKickerChoice({ kicks: 0, buyback: false, altCost: true })).toBe(true);
+    expect(hasActiveKickerChoice({ kicks: 1, buyback: false })).toBe(true);
+    expect(hasActiveKickerChoice({ kicks: 0, buyback: true })).toBe(true);
   });
 });

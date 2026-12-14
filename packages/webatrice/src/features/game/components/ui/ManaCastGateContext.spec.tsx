@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { games } from '@cockatrice/datatrice';
 import { makeCard, makeCounter, makeZoneEntry } from '@cockatrice/datatrice/testing';
-import { ZoneName, type GameCommands } from '@cockatrice/sockatrice';
+import { ZoneName, type CardAltCost, type GameCommands } from '@cockatrice/sockatrice';
 import {
   Event_SetCounterSchema,
   ServerInfo_Zone_ZoneType,
@@ -34,6 +34,22 @@ const META = new Map<string, SeatCardMeta>([
   ['Sol Ring', { typeLine: 'Artifact', manaCost: '{1}' }],
   ['Hungering Puppetbeast', { typeLine: 'Creature — Horror', manaCost: '3RG' }],
   ['Exalted Angel', { typeLine: 'Creature — Angel', manaCost: '{4}{W}{W}', text: 'Flying\nMorph {2}{W}{W}' }],
+  ['Cyclonic Rift', {
+    typeLine: 'Instant',
+    manaCost: '{1}{U}',
+    text: 'Return target nonland permanent you don\'t control to its owner\'s hand.\nOverload {6}{U}',
+  }],
+  ['Maddening Cacophony', { typeLine: 'Sorcery', manaCost: '{1}{U}', text: 'Kicker {3}{U}\nEach opponent mills eight cards.' }],
+  ['Fierce Guardianship', {
+    typeLine: 'Instant',
+    manaCost: '{2}{U}',
+    text: 'If you control a commander, you may cast this spell without paying its mana cost.\nCounter target noncreature spell.',
+  }],
+  ['Force of Will', {
+    typeLine: 'Instant',
+    manaCost: '{3}{U}{U}',
+    text: 'You may pay 1 life and exile a blue card from your hand rather than pay this spell\'s mana cost.\nCounter target spell.',
+  }],
   // A modal DFC whose back face is a land (I-006).
   ['Test Monk', {
     typeLine: 'Creature — Human Monk // Land',
@@ -72,6 +88,7 @@ function setup({
   commandZoneCards = [] as Array<{ id: number; name: string }>,
   commanderTax = 0,
   payCostImpl,
+  altCostsByCard,
 }: {
   automateCardEffects?: boolean;
   mana?: Partial<Record<'w' | 'u' | 'b' | 'r' | 'g' | 'x', number>>;
@@ -82,6 +99,7 @@ function setup({
     params: GameCommands.PayCostParams,
     onResult: (result: GameCommands.PayCostResult) => void,
   ) => void;
+  altCostsByCard?: Record<string, CardAltCost[]>;
 } = {}) {
   const spec: SeatGameSpec = {
     localPlayerId: 1,
@@ -98,6 +116,10 @@ function setup({
           makeCard({ id: 14, name: 'Hungering Puppetbeast' }),
           makeCard({ id: 15, name: 'Test Monk' }),
           makeCard({ id: 16, name: 'Exalted Angel' }),
+          makeCard({ id: 17, name: 'Cyclonic Rift' }),
+          makeCard({ id: 18, name: 'Maddening Cacophony' }),
+          makeCard({ id: 19, name: 'Fierce Guardianship' }),
+          makeCard({ id: 22, name: 'Force of Will' }),
         ],
         stack: [makeCard({ id: 20, name: 'Cultivate' })],
         grave: [makeCard({ id: 21, name: 'Sol Ring' })],
@@ -134,6 +156,16 @@ function setup({
   payCostMock.mockImplementation(
     payCostImpl ?? ((_gameId, _params, onResult) => onResult({ status: 'plan', plan: makePayCostPlan({ paid: true }) })),
   );
+  if (altCostsByCard) {
+    vi.mocked(webClient.request.game.queryCardSupport).mockImplementation(async (_gameId, params) => ({
+      status: 'automated',
+      reasons: [],
+      summary: '',
+      abilities: [],
+      faceNames: [params.cardName],
+      altCosts: altCostsByCard[params.cardName] ?? [],
+    }));
+  }
 
   let exposedGate: ManaCastGate | null = null;
   function Probe() {
@@ -551,6 +583,171 @@ describe('ManaCastGateContext', () => {
 
       expect(commit).not.toHaveBeenCalled();
       expect(screen.getByTestId('cast-mana-cost')).toHaveTextContent('3');
+    });
+  });
+
+  describe('alternative cost and kicker in CastManaDialog and PayCostDialog', () => {
+    it('shows Cyclonic Rift Overload in CastManaDialog, reprices to 6 U, and sends altCost: true', async () => {
+      const { gate, payCost, commitToStack } = setup({
+        mana: { u: 1, w: 1, g: 5 },
+        altCostsByCard: {
+          'Cyclonic Rift': [{ index: 0, text: 'Alternative cost: 6 U', cost: '6 U', automated: true, reason: '' }],
+        },
+      });
+      const commit = commitToStack(17, 217, 'Cyclonic Rift');
+
+      act(() => gate().gateMove(move({ cardsToMove: { card: [{ cardId: 17 }] } }), commit));
+
+      expect(screen.getByTestId('cast-mana-dialog')).toBeInTheDocument();
+      const altToggle = await screen.findByLabelText('PayCostDialog.altCost');
+      expect(screen.getByTestId('cast-mana-alt-label')).toHaveTextContent('Alternative cost: 6 U');
+
+      fireEvent.click(altToggle);
+      expect(within(screen.getByTestId('cast-mana-dialog')).getByRole('status')).toHaveTextContent('CastManaDialog.ready');
+
+      fireEvent.click(screen.getByRole('button', { name: 'CastManaDialog.payAndCast' }));
+      expect(commit).toHaveBeenCalledOnce();
+      expect(payCost).toHaveBeenCalledWith(
+        1,
+        {
+          cardId: 217,
+          payment: { w: 1, u: 1, b: 0, r: 0, g: 5, c: 0 },
+          altCost: true,
+        },
+        expect.any(Function),
+      );
+    });
+
+    it('shows Maddening Cacophony Kicker in CastManaDialog, reprices to 4UU, and sends kicks: 1', () => {
+      const { gate, payCost, commitToStack } = setup({ mana: { u: 2, w: 4 } });
+      const commit = commitToStack(18, 218, 'Maddening Cacophony');
+
+      act(() => gate().gateMove(move({ cardsToMove: { card: [{ cardId: 18 }] } }), commit));
+
+      fireEvent.click(screen.getByLabelText('PayCostDialog.kick'));
+      expect(within(screen.getByTestId('cast-mana-dialog')).getByRole('status')).toHaveTextContent('CastManaDialog.ready');
+
+      fireEvent.click(screen.getByRole('button', { name: 'CastManaDialog.payAndCast' }));
+      expect(commit).toHaveBeenCalledOnce();
+      expect(payCost).toHaveBeenCalledWith(
+        1,
+        {
+          cardId: 218,
+          payment: { w: 4, u: 2, b: 0, r: 0, g: 0, c: 0 },
+          kicks: 1,
+        },
+        expect.any(Function),
+      );
+    });
+
+    it('handles free altCost in CastManaDialog and opens PayCostDialog with altCostRefused when server refuses', async () => {
+      const refusedCtx = setup({
+        mana: { u: 0 },
+        altCostsByCard: {
+          'Fierce Guardianship': [{ index: 0, text: '0 (if you control a commander)', cost: '0', automated: true, reason: '' }],
+        },
+        payCostImpl: (_gameId, params, onResult) => {
+          if (params.altCost) {
+            onResult({ status: 'refused' });
+            return;
+          }
+          onResult({
+            status: 'plan',
+            plan: makePayCostPlan({
+              status: 'insufficient',
+              paid: false,
+              cost: '2 U',
+              baseCost: '2 U',
+              shortfall: 3,
+              spend: { w: 0, u: 0, b: 0, r: 0, g: 0, c: 0 },
+            }),
+          });
+        },
+      });
+      const commit = refusedCtx.commitToStack(19, 219, 'Fierce Guardianship');
+
+      act(() => refusedCtx.gate().gateMove(move({ cardsToMove: { card: [{ cardId: 19 }] } }), commit));
+      fireEvent.click(await screen.findByLabelText('PayCostDialog.altCost'));
+      fireEvent.click(screen.getByRole('button', { name: 'CastManaDialog.payAndCast' }));
+
+      await waitFor(() => expect(screen.getByTestId('pay-cost-alt-refused')).toBeInTheDocument());
+      expect(screen.getByTestId('pay-cost-cost')).toHaveTextContent('2 U');
+    });
+
+    it('hands off non-mana alternative cost to PayCostDialog with altCost preview', async () => {
+      const { gate, payCost, commitToStack } = setup({
+        mana: { u: 0 },
+        altCostsByCard: {
+          'Force of Will': [{
+            index: 0,
+            text: 'Pay 1 life and exile a blue card.',
+            cost: 'PayLife<1> ExileFromHand<1/Card.Blue>',
+            automated: true,
+            reason: '',
+          }],
+        },
+        payCostImpl: (_gameId, _params, onResult) => {
+          onResult({
+            status: 'plan',
+            plan: makePayCostPlan({
+              status: 'needsChoice',
+              paid: false,
+              cost: 'Pay 1 life',
+              baseCost: '3 U U',
+              altCostPaid: true,
+              life: 1,
+              spend: { w: 0, u: 0, b: 0, r: 0, g: 0, c: 0 },
+            }),
+          });
+        },
+      });
+      const commit = commitToStack(22, 222, 'Force of Will');
+
+      act(() => gate().gateMove(move({ cardsToMove: { card: [{ cardId: 22 }] } }), commit));
+      fireEvent.click(await screen.findByLabelText('PayCostDialog.altCost'));
+      fireEvent.click(screen.getByRole('button', { name: 'CastManaDialog.payAndCast' }));
+
+      expect(payCost).toHaveBeenCalledWith(1, { cardId: 222, preview: true, altCost: true }, expect.any(Function));
+      expect(screen.getByTestId('pay-cost-alt-paid')).toBeInTheDocument();
+    });
+
+    it('refreshes PayCostDialog preview live when mana counters change on the board', async () => {
+      let currentG = 3;
+      const { gate, store, payCost, commitToStack } = setup({
+        mana: { g: 3 },
+        payCostImpl: (_gameId, _params, onResult) => {
+          onResult({
+            status: 'plan',
+            plan: makePayCostPlan({
+              status: currentG >= 4 ? 'forced' : 'needsChoice',
+              paid: false,
+              cost: '2 G',
+              baseCost: '2 G',
+              pool: { w: 0, u: 0, b: 0, r: 0, g: currentG, c: 0 },
+              spend: { w: 0, u: 0, b: 0, r: 0, g: 3, c: 0 },
+              shortfall: 0,
+            }),
+          });
+        },
+      });
+      const commit = commitToStack(12, 320, 'Cultivate');
+
+      act(() => gate().gateMove(move({ cardsToMove: { card: [{ cardId: 12 }] } }), commit));
+      await waitFor(() => expect(screen.getByTestId('pay-cost-cost')).toHaveTextContent('2 G'));
+      expect(within(screen.getByRole('dialog')).getByRole('status')).toHaveTextContent('PayCostDialog.needsChoice');
+
+      currentG = 4;
+      const callsBefore = payCost.mock.calls.length;
+      act(() => {
+        store.dispatch(games.Actions.counterSet({
+          gameId: 1,
+          playerId: 1,
+          data: create(Event_SetCounterSchema, { counterId: MANA_COUNTER_IDS.g, value: 4 }),
+        }));
+      });
+
+      await waitFor(() => expect(payCost.mock.calls.length).toBeGreaterThan(callsBefore));
+      expect(within(screen.getByRole('dialog')).getByRole('status')).toHaveTextContent('PayCostDialog.forced');
     });
   });
 });

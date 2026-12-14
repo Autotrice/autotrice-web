@@ -14,7 +14,12 @@ import { usePendingTargetContext } from '../../components/ui/PendingTargetContex
 import { useKeyboardMove } from '../../components/ui/KeyboardMoveContext';
 import { cardLabel } from '../../components/ui/SeatCard/cardLabel';
 import { useCardFocus } from '../../components/ui/SeatCard/useCardFocus';
-import { useActiveSeatDrag, useSeatDragSource, useSeatDropZone } from '../../components/ui/SeatDragContext';
+import {
+  SEAT_DRAG_THRESHOLD_PX,
+  useActiveSeatDrag,
+  useSeatDragSource,
+  useSeatDropZone,
+} from '../../components/ui/SeatDragContext';
 import type { ZoneViewTarget } from '../../hooks/dialogs/gameDialogs.types';
 import {
   SEAT_DROP_PRIORITY,
@@ -137,6 +142,68 @@ function ZoneViewDialog({ view, handleClose }: ZoneViewDialogProps) {
   const panelDropRef = useForkRef(panelRef, dropRef);
 
   const { selectedIds, setSelectedIds } = useZoneViewSelection(playerId, zoneName, cards);
+  const selectionAnchorRef = useRef<string | null>(null);
+  const suppressNextClickRef = useRef(false);
+  const dragPointerStartRef = useRef<{ x: number; y: number } | null>(null);
+
+  const selectOrderedCard = (
+    cardId: string,
+    modifiers: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean },
+  ) => {
+    if (modifiers.shiftKey && cards.length > 0) {
+      const ids = cards.map((c) => c.id);
+      const anchor = selectionAnchorRef.current ?? ids.find((id) => selectedIds.has(id)) ?? cardId;
+      const from = ids.indexOf(anchor);
+      const to = ids.indexOf(cardId);
+      if (to >= 0) {
+        const [lo, hi] = from < 0 ? [to, to] : [Math.min(from, to), Math.max(from, to)];
+        setSelectedIds(new Set(ids.slice(lo, hi + 1)));
+      }
+      return;
+    }
+    if (modifiers.ctrlKey || modifiers.metaKey) {
+      selectionAnchorRef.current = cardId;
+      const next = new Set(selectedIds);
+      if (next.has(cardId)) {
+        next.delete(cardId);
+      } else {
+        next.add(cardId);
+      }
+      setSelectedIds(next);
+      return;
+    }
+    selectionAnchorRef.current = cardId;
+    setSelectedIds(new Set([cardId]));
+  };
+
+  const onOrderedCardPointerDown = !readOnly && isLocal && seatZone != null
+    ? (e: React.PointerEvent<HTMLElement>, card: { id: string; name?: string }) => {
+      dragPointerStartRef.current = { x: e.clientX, y: e.clientY };
+      startDrag(e, [{ id: card.id, name: card.name }], (up) => {
+        suppressNextClickRef.current = true;
+        window.setTimeout(() => {
+          suppressNextClickRef.current = false;
+        }, 0);
+        selectOrderedCard(card.id, up);
+      });
+    }
+    : undefined;
+
+  const onOrderedCardClick = !readOnly && isLocal
+    ? (e: React.MouseEvent<HTMLElement>, card: { id: string }) => {
+      if (suppressNextClickRef.current) {
+        suppressNextClickRef.current = false;
+        dragPointerStartRef.current = null;
+        return;
+      }
+      const start = dragPointerStartRef.current;
+      dragPointerStartRef.current = null;
+      if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > SEAT_DRAG_THRESHOLD_PX) {
+        return;
+      }
+      selectOrderedCard(card.id, e);
+    }
+    : undefined;
 
   const requestKeyboardMove = useKeyboardMove();
   const onCardMove = !readOnly && isLocal && seatZone != null && requestKeyboardMove && canActFor(playerId)
@@ -164,10 +231,14 @@ function ZoneViewDialog({ view, handleClose }: ZoneViewDialogProps) {
             step.to === 'top' ? { zone: ZoneName.DECK, index: 0, reversed: false } : { zone: ZoneName.DECK, reversed: true },
           );
         }
+        setSelectedIds(new Set());
+        selectionAnchorRef.current = null;
         return;
       }
       const zone = { hand: ZoneName.HAND, graveyard: ZoneName.GRAVE, exile: ZoneName.EXILE }[move];
       zoneCommands.moveCards(ZoneName.DECK, ids, { zone, reversed: false });
+      setSelectedIds(new Set());
+      selectionAnchorRef.current = null;
     }
     : undefined;
 
@@ -222,7 +293,12 @@ function ZoneViewDialog({ view, handleClose }: ZoneViewDialogProps) {
           }
           return String(libraryPos);
         })}
-        onCardPointerDown={onCardPointerDown}
+        onCardPointerDown={onOrderedCardPointerDown}
+        onCardClick={onOrderedCardClick}
+        onClearSelection={!readOnly && isLocal ? () => {
+          setSelectedIds(new Set());
+          selectionAnchorRef.current = null;
+        } : undefined}
         dropRef={panelDropRef}
         draggingCardIds={draggingCardIds}
         cardInteraction={orderedCardProps}

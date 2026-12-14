@@ -2132,6 +2132,71 @@ describe('2I: Zone operations', () => {
     }))).toBe(state);
   });
 
+  it('ZONE_VIEW_CARD_REORDERED → removes card moved past top-N window and re-indexes remaining', () => {
+    const state = deckViewState([
+      makeCard({ id: 0, name: 'Forest' }),
+      makeCard({ id: 1, name: 'Island' }),
+      makeCard({ id: 2, name: 'Mountain' }),
+    ]);
+    state.games[1].players[1].zones['deck'].cardCount = 10;
+
+    const result = gamesReducer(state, Actions.zoneViewCardReordered({
+      gameId: 1, playerId: 1, zoneName: 'deck', fromPosition: 0, toPosition: 9,
+    }));
+
+    const revealed = result.games[1].players[1].zones['deck'].revealedCards!;
+    expect(revealed.map((c) => c.name)).toEqual(['Island', 'Mountain']);
+    expect(revealed.map((c) => c.id)).toEqual([0, 1]);
+  });
+
+  it('ZONE_VIEW_CARD_REORDERED → clears snapshot when sole card in top-N view moves to bottom', () => {
+    const state = deckViewState([makeCard({ id: 0, name: 'Forest' })]);
+    state.games[1].players[1].zones['deck'].cardCount = 10;
+
+    const result = gamesReducer(state, Actions.zoneViewCardReordered({
+      gameId: 1, playerId: 1, zoneName: 'deck', fromPosition: 0, toPosition: 9,
+    }));
+
+    expect(result.games[1].players[1].zones['deck'].revealedCards).toBeUndefined();
+    expect(result.games[1].players[1].zones['deck'].revealedIsReversed).toBeUndefined();
+  });
+
+  it('ZONE_VIEW_CARD_REORDERED → removes card moved above bottom-N window and re-indexes remaining', () => {
+    const state = deckViewState([
+      makeCard({ id: 7, name: 'Forest' }),
+      makeCard({ id: 8, name: 'Island' }),
+      makeCard({ id: 9, name: 'Mountain' }),
+    ]);
+    state.games[1].players[1].zones['deck'].cardCount = 10;
+    state.games[1].players[1].zones['deck'].revealedIsReversed = true;
+
+    const result = gamesReducer(state, Actions.zoneViewCardReordered({
+      gameId: 1, playerId: 1, zoneName: 'deck', fromPosition: 8, toPosition: 0,
+    }));
+
+    const revealed = result.games[1].players[1].zones['deck'].revealedCards!;
+    expect(revealed.map((c) => c.name)).toEqual(['Forest', 'Mountain']);
+    expect(revealed.map((c) => c.id)).toEqual([8, 9]);
+  });
+
+  it('ZONE_VIEW_CARD_REORDERED → reorders within bottom-N window when staying inside', () => {
+    const state = deckViewState([
+      makeCard({ id: 7, name: 'Forest' }),
+      makeCard({ id: 8, name: 'Island' }),
+      makeCard({ id: 9, name: 'Mountain' }),
+    ]);
+    state.games[1].players[1].zones['deck'].cardCount = 10;
+    state.games[1].players[1].zones['deck'].revealedIsReversed = true;
+
+    const result = gamesReducer(state, Actions.zoneViewCardReordered({
+      gameId: 1, playerId: 1, zoneName: 'deck', fromPosition: 9, toPosition: 7,
+    }));
+
+    const revealed = result.games[1].players[1].zones['deck'].revealedCards!;
+    expect(revealed.map((c) => c.name)).toEqual(['Mountain', 'Forest', 'Island']);
+    expect(revealed.map((c) => c.id)).toEqual([7, 8, 9]);
+  });
+
   it('ZONE_VIEW_CARD_REMOVED → no-op when the zone has no revealed snapshot', () => {
     const state = makeState({
       games: {
