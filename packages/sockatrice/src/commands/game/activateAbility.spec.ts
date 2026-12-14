@@ -48,6 +48,15 @@ describe('activateAbility', () => {
     expect(send.mock.calls[0][2].cycle).toBeFalsy();
   });
 
+  it('sends castPrepared without changing zone away from table', () => {
+    activateAbility(gameId, { cardId: 15, abilityIndex: 0, castPrepared: true, payCost: true }, () => {});
+    expect(send.mock.calls[0][2]).toEqual(
+      expect.objectContaining({ cardId: 15, abilityIndex: 0, castPrepared: true, payCost: true }),
+    );
+    expect(send.mock.calls[0][2].zone).toBe('table');
+    expect(send.mock.calls[0][2].cycle).toBeFalsy();
+  });
+
   it('reports activated on success', () => {
     const results = activateAndCapture({ cardId: 1, abilityIndex: 0 });
     getLastSendOpts().onSuccess({});

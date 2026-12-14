@@ -267,4 +267,17 @@ describe('usePlayerSeatViewModel', () => {
     expect(zones.battlefield.cards).toEqual([]);
   });
 
+  it('projects prepared onto BattlefieldCardViewModel only when set on the server card', () => {
+    const cards = renderModel(OWN, {
+      mutate: (state) => {
+        state.games.games[1].players[1].zones[ZoneName.TABLE].byId[10] = makeCard({
+          ...BOLT,
+          prepared: true,
+        });
+      },
+    }).model().zones.battlefield.cards;
+    expect(cards.find((c) => c.id === '10')?.prepared).toBe(true);
+    expect(cards.find((c) => c.id === '11')?.prepared).toBeUndefined();
+  });
+
 });

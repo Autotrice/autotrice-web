@@ -17,6 +17,8 @@ export interface ActivateAbilityParams {
   payCost?: boolean;
   /** Cycle the card in the sender's hand instead (sets zone "hand"; `abilityIndex` picks the is_cycling entry). */
   cycle?: boolean;
+  /** Cast a copy of the prepare spell of this prepared permanent on the battlefield (zone stays `"table"`). */
+  castPrepared?: boolean;
 }
 
 /**
@@ -48,6 +50,7 @@ export function activateAbility(
       cardId: params.cardId,
       abilityIndex: params.abilityIndex,
       ...(params.payCost ? { payCost: true } : {}),
+      ...(params.castPrepared ? { castPrepared: true } : {}),
       ...(params.cycle
         ? { zone: 'hand', cycle: true }
         : params.zone && params.zone !== 'table'

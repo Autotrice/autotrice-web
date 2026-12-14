@@ -3,7 +3,17 @@ import { ZoneName } from '@cockatrice/sockatrice';
 import { makeCard } from '@cockatrice/datatrice/testing';
 
 import { screen, waitFor } from '@testing-library/react';
-import { chooseMenuPath, menuLabels, openMenus, renderSeatCell, type SeatGameSpec } from '../../../__test-utils__/seatFixtures';
+import { createMockWebClient, renderWithProviders } from '../../../../../__test-utils__';
+import GameBoardCell from '../../ui/GameBoardCell/GameBoardCell';
+import { GameReadOnlyProvider } from '../../ui/GameReadOnlyContext';
+import {
+  buildSeatGameState,
+  chooseMenuPath,
+  menuLabels,
+  openMenus,
+  renderSeatCell,
+  type SeatGameSpec,
+} from '../../../__test-utils__/seatFixtures';
 
 vi.mock('../../../../../services/cards/catalog/lookup', async () =>
   (await import('../../../__test-utils__/unknownCardCatalog')).unknownCardCatalog());
@@ -210,5 +220,93 @@ describe('BattlefieldCardMenu Morph/Disguise Turn Face Up (pay cost)', () => {
     const labels = menuLabels(openMenus()[0]);
     expect(labels).toContain('Turn Over (face up)');
     expect(labels).not.toContain('Turn Face Up (pay cost)');
+  });
+});
+
+describe('BattlefieldCardMenu Cast prepared spell', () => {
+  const PREPARED_MAGE = makeCard({ id: 40, name: 'Prepared Mage', prepared: true, x: 0, y: 0 });
+  const OPP_PREPARED = makeCard({ id: 41, name: 'Opp Mage', prepared: true, x: 0, y: 0 });
+  const PREPARED_FACE_DOWN = makeCard({ id: 42, name: 'Hidden Mage', prepared: true, faceDown: true, x: 0, y: 0 });
+  const UNPREPARED_MAGE = makeCard({ id: 43, name: 'Plain Mage', x: 3, y: 0 });
+
+  const PREPARED_SPEC: SeatGameSpec = {
+    localPlayerId: 1,
+    automateCardEffects: true,
+    seats: [
+      { playerId: 1, table: [PREPARED_MAGE, PREPARED_FACE_DOWN, UNPREPARED_MAGE] },
+      { playerId: 2, table: [OPP_PREPARED] },
+    ],
+  };
+
+  function renderPrepared(
+    cardId: number,
+    { automate = true, playerId = 1 }: { automate?: boolean; playerId?: number } = {},
+  ) {
+    const closeSeatCardMenu = vi.fn();
+    const utils = renderSeatCell({ ...PREPARED_SPEC, automateCardEffects: automate }, playerId, {
+      gameDialogs: { seatCardMenu: { kind: 'battlefield', playerId, cardId: String(cardId), x: 10, y: 10 }, closeSeatCardMenu },
+    });
+    return { ...utils, closeSeatCardMenu };
+  }
+
+  it('shows Cast prepared spell for own face-up prepared permanent with automation on and sends castPrepared + payCost', () => {
+    const { game, closeSeatCardMenu } = renderPrepared(PREPARED_MAGE.id);
+    expect(menuLabels(openMenus()[0])).toContain('Cast prepared spell');
+
+    chooseMenuPath('Cast prepared spell');
+    expect(game.activateAbility).toHaveBeenCalledWith(
+      1,
+      { cardId: PREPARED_MAGE.id, abilityIndex: 0, castPrepared: true, payCost: true },
+      expect.any(Function),
+    );
+    expect(closeSeatCardMenu).toHaveBeenCalled();
+  });
+
+  it('shows a failure toast on unsupported or failure refusal, and stays quiet on plain refusal', async () => {
+    const { game } = renderPrepared(PREPARED_MAGE.id);
+    vi.mocked(game.activateAbility).mockImplementationOnce((_id, _params, onResult) => onResult({ status: 'unsupported' }));
+    chooseMenuPath('Cast prepared spell');
+    expect(await screen.findByText(/Prepared Mage: the server could not activate that ability/)).toBeTruthy();
+
+    vi.mocked(game.activateAbility).mockImplementationOnce((_id, _params, onResult) => onResult({ status: 'refused' }));
+    chooseMenuPath('Cast prepared spell');
+    expect(screen.queryAllByText(/Prepared Mage: the server could not activate that ability/)).toHaveLength(1);
+  });
+
+  it('hides Cast prepared spell when unprepared, face-down, automation off, or on an opponent card', () => {
+    const a = renderPrepared(UNPREPARED_MAGE.id);
+    expect(menuLabels(openMenus()[0])).not.toContain('Cast prepared spell');
+    a.unmount();
+
+    const b = renderPrepared(PREPARED_FACE_DOWN.id);
+    expect(menuLabels(openMenus()[0])).not.toContain('Cast prepared spell');
+    b.unmount();
+
+    const c = renderPrepared(PREPARED_MAGE.id, { automate: false });
+    expect(menuLabels(openMenus()[0])).not.toContain('Cast prepared spell');
+    c.unmount();
+
+    renderPrepared(OPP_PREPARED.id, { playerId: 2 });
+    expect(menuLabels(openMenus()[0])).not.toContain('Cast prepared spell');
+  });
+
+  it('hides Cast prepared spell in read-only mode', () => {
+    const webClient = createMockWebClient();
+    renderWithProviders(
+      <GameReadOnlyProvider value>
+        <GameBoardCell
+          cell={{ playerId: 1, isLocal: true, mirrored: false, canAct: true, showHand: true, row: 0, col: 0 }}
+          totalPlayers={2}
+        />
+      </GameReadOnlyProvider>,
+      {
+        preloadedState: buildSeatGameState(PREPARED_SPEC),
+        webClient,
+        gameDialogs: {
+          seatCardMenu: { kind: 'battlefield', playerId: 1, cardId: String(PREPARED_MAGE.id), x: 10, y: 10 },
+        },
+      },
+    );
+    expect(menuLabels(openMenus()[0])).not.toContain('Cast prepared spell');
   });
 });

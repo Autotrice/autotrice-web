@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import Card from './SeatCard';
-import { CopyOfChip, EotBuffPill, SuspectedBadge } from './CardBadges';
+import { CopyOfChip, EotBuffPill, PreparedBadge, SuspectedBadge } from './CardBadges';
 
 describe('CardBadges', () => {
   it('shows the end-of-turn buffs with the detail as hover title', () => {
@@ -68,5 +68,26 @@ describe('CardBadges', () => {
     const { container } = render(<Card name="Grizzly Bears" suspected summoningSick />);
     expect(container.querySelector('[data-suspected]')).toBeInTheDocument();
     expect(container.querySelector('[data-summoning-sick]')).toBeInTheDocument();
+  });
+
+  it('shows the prepared badge only for a prepared, face-up permanent', () => {
+    const badge = render(<PreparedBadge />);
+    const el = badge.container.querySelector('[data-prepared="true"]');
+    expect(el).toHaveAttribute('title', 'SeatCard.preparedTitle');
+    expect(el).toHaveAttribute('aria-label', 'SeatCard.preparedTitle');
+    expect(el).toHaveAttribute('role', 'img');
+    const prepared = render(<Card name="Grizzly Bears" prepared />);
+    expect(prepared.container.querySelector('[data-prepared="true"]')).toBeInTheDocument();
+    const down = render(<Card name="Grizzly Bears" prepared faceDown />);
+    expect(down.container.querySelector('[data-prepared="true"]')).toBeNull();
+    const plain = render(<Card name="Grizzly Bears" />);
+    expect(plain.container.querySelector('[data-prepared="true"]')).toBeNull();
+  });
+
+  it('keeps the prepared badge alongside suspected and summoning-sick markers', () => {
+    const { container } = render(<Card name="Grizzly Bears" prepared suspected summoningSick />);
+    expect(container.querySelector('[data-prepared="true"]')).toBeInTheDocument();
+    expect(container.querySelector('[data-suspected="true"]')).toBeInTheDocument();
+    expect(container.querySelector('[data-summoning-sick="true"]')).toBeInTheDocument();
   });
 });

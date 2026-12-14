@@ -103,6 +103,26 @@ export const SuspectedBadge = memo(function SuspectedBadge() {
   );
 });
 
+/** "Prepared" badge for a permanent the server reports as `prepared` (its prepare spell may be cast). Informational only. */
+export const PreparedBadge = memo(function PreparedBadge() {
+  const { t } = useTranslation();
+  return (
+    <span
+      data-prepared="true"
+      title={t('SeatCard.preparedTitle')}
+      aria-label={t('SeatCard.preparedTitle')}
+      role="img"
+      className={
+        'inline-block rounded border border-accent bg-over-art-backdrop px-1 py-[1px] '
+        + 'font-bold leading-none text-over-art-text shadow'
+      }
+      style={{ fontSize: 'calc(var(--card-width, 72px) * 0.13)' }}
+    >
+      {t('SeatCard.preparedBadge')}
+    </span>
+  );
+});
+
 /** Small "zz" marker for a creature that is summoning sick (server `summoning_sick`, no haste). Informational only. */
 export const SummoningSickMarker = memo(function SummoningSickMarker() {
   const { t } = useTranslation();

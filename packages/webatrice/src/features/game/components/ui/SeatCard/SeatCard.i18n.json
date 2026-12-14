@@ -21,6 +21,8 @@
     "phasedOut": "phased out",
     "suspectedBadge": "Suspected",
     "suspectedTitle": "Suspected: has menace and can't block",
+    "preparedBadge": "Prepared",
+    "preparedTitle": "Prepared: you may cast a copy of its prepare spell",
     "summoningSickBadge": "zz",
     "summoningSickTitle": "Summoning sick: cannot attack or use tap abilities yet",
     "abilityChip": "Ability: {name}",
