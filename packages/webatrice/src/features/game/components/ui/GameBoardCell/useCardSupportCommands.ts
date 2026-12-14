@@ -1,10 +1,10 @@
 import { useCallback, useContext } from 'react';
 import { WebClientContext } from '@cockatrice/datatrice/react';
-import type { CardSupport } from '@cockatrice/sockatrice';
+import type { CardSupport, QueryCardSupportArgs } from '@cockatrice/sockatrice';
 
 export type QueryCardSupportFn = (
   gameId: number,
-  params: { cardName: string; faceName?: string },
+  params: QueryCardSupportArgs,
 ) => Promise<CardSupport | null>;
 
 /** Optional command port for querying server card-effect automation support. Returns null outside a WebClientProvider. */
