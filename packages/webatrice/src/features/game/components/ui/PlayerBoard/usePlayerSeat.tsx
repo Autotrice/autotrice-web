@@ -56,6 +56,7 @@ import { deriveCommanderColorIdentity, type LandManaContext } from '../SeatCard/
 import { useClientRuleGate } from '../SeatCard/clientCardRules';
 import { supportsCardSupportQuery } from '../../CardPreviewPane/CardSupportBadge';
 import { useCardSupportQuery } from '../GameBoardCell/useCardSupportCommands';
+import { useServerManaSources } from './useServerManaSources';
 import { counterSpellKindForCard } from '../SeatCard/counterRules';
 import { reanimationSpellKindForCard } from '../SeatCard/enchantressRules';
 import { interactionSpellKindForCard } from '../SeatCard/interactionSpells';
@@ -236,6 +237,12 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     activateAbilityCommands,
     onActivateFailed: onTapAbilityFailed,
   });
+  const serverManaSourceNames = useServerManaSources(
+    gameId,
+    isSelf && automateCardEffects && !readOnly && canQueryCardSupport,
+    queryCardSupport,
+    landManaContext,
+  );
   const serverMana = useMemo<ServerManaCommands | null>(
     () => (isSelf && automateCardEffects && !readOnly && manaCommands
       ? { ...manaCommands, tapByHand: (cardIds) => cardCommands.setTapped(cardIds, true) }
@@ -260,6 +267,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     landManaContext,
     onSay,
     serverMana,
+    serverManaSourceNames,
   });
   const { showCardInfo } = useCardPreviewActions();
   const relatedViewItemsFor = (cardName: string): ContextMenuItem[] =>
