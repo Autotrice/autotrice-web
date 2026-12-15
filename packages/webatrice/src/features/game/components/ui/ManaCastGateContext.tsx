@@ -195,7 +195,10 @@ function isCastTargetZone(zoneName: string): boolean {
 }
 
 function findMovedStackCardId(
-  stackZone: { order: readonly number[]; byId: Record<number, { name?: string }> } | undefined,
+  stackZone: {
+    order: readonly number[];
+    byId: Record<number, { name?: string; destroyOnZoneChange?: boolean; abilityToken?: boolean }>;
+  } | undefined,
   existingIds: ReadonlySet<number>,
   sourceCardId: number,
   cardName: string,
@@ -203,14 +206,19 @@ function findMovedStackCardId(
   if (!stackZone) {
     return null;
   }
-  // Prefer the newest card on stack not present before the move (Servatrice assigns a fresh id on HAND -> STACK).
+  const isCastSpell = (
+    card: { name?: string; destroyOnZoneChange?: boolean; abilityToken?: boolean } | undefined,
+  ) => card?.name === cardName && !card.abilityToken && !card.destroyOnZoneChange;
+  // Prefer the newest non-token spell on stack not present before the move (Servatrice assigns a fresh id on
+  // HAND -> STACK, and a self SpellCast trigger such as Genesis Hydra places a same-named ability/trigger token
+  // above the spell on the stack in the same Command_MoveCard).
   for (let i = stackZone.order.length - 1; i >= 0; i--) {
     const id = stackZone.order[i];
-    if (!existingIds.has(id) && stackZone.byId[id]?.name === cardName) {
+    if (!existingIds.has(id) && isCastSpell(stackZone.byId[id])) {
       return id;
     }
   }
-  if (stackZone.byId[sourceCardId]?.name === cardName) {
+  if (isCastSpell(stackZone.byId[sourceCardId])) {
     return sourceCardId;
   }
   return null;
