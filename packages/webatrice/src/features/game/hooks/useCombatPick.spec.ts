@@ -1,11 +1,16 @@
 import { createElement, Fragment } from 'react';
 import { create } from '@bufbuild/protobuf';
-import { act, fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { games, Phase } from '@cockatrice/datatrice';
+import { makeCard } from '@cockatrice/datatrice/testing';
 import { ServerInfo_CombatSchema } from '@cockatrice/sockatrice/generated';
 
+import { lookupCardsCached } from '../../../services/cards/catalog/lookup';
 import { createMockWebClient, renderWithProviders } from '../../../__test-utils__';
 import { buildSeatGameState, type SeatGameSpec } from '../__test-utils__/seatFixtures';
+
+vi.mock('../../../services/cards/catalog/lookup', async () =>
+  (await import('../__test-utils__/unknownCardCatalog')).unknownCardCatalog());
 import DefenderChips from '../components/combat/DefenderChips';
 import { GameIdProvider } from '../components/ui/GameIdContext';
 import { GameSelectionProvider } from '../components/ui/GameSelectionContext';
@@ -197,5 +202,58 @@ describe('useCombatPick', () => {
     act(() => setTargetingMode(1, null));
     clickCard(1, 5);
     expect(declare).toHaveBeenCalledTimes(1);
+  });
+
+  it('re-arms to an opponent planeswalker when clicked while armed, and declares creatures against it', async () => {
+    const prevImpl = vi.mocked(lookupCardsCached).getMockImplementation();
+    vi.mocked(lookupCardsCached).mockResolvedValue(new Map([
+      ['Jace Beleren', { found: true, source: 'dexie', name: 'Jace Beleren', typeLine: 'Legendary Planeswalker — Jace', printings: [] }],
+    ]));
+    try {
+      const preloadedState = buildSeatGameState({
+        localPlayerId: 1,
+        seats: [
+          { playerId: 1, name: 'Alice', table: [makeCard({ id: 5, name: 'Grizzly Bears' })] },
+          { playerId: 2, name: 'Bob', table: [makeCard({ id: 9, name: 'Jace Beleren' })] },
+          { playerId: 3, name: 'Cy' },
+        ],
+      });
+      const game = preloadedState.games.games[1];
+      game.started = true;
+      game.info.automateCardEffects = true;
+      game.activePlayerId = 1;
+      game.activePhase = Phase.DeclareAttackers;
+
+      const webClient = createMockWebClient();
+      renderWithProviders(
+        createElement(GameIdProvider, { value: 1 },
+          createElement(GameSelectionProvider, {
+            selectedCardKeys: new Set<string>(),
+            setSelectedCardKeys: () => undefined,
+            children: createElement(Fragment, null, createElement(DefenderChips), card(1, 5), card(2, 9)),
+          })),
+        { preloadedState, webClient },
+      );
+
+      const walkerChip = await waitFor(() => screen.getByTestId('defender-chip-2-9'));
+      arm(3);
+      await waitFor(() => {
+        clickCard(2, 9);
+        expect(walkerChip).toHaveAttribute('aria-pressed', 'true');
+      });
+      expect(getArmedDefender(1)).toEqual({ playerId: 2, cardId: 9, owner: 1 });
+
+      clickCard(1, 5);
+      expect(vi.mocked(webClient.request.game.declareAttacker)).toHaveBeenCalledWith(1, {
+        cardId: 5,
+        defenderPlayerId: 2,
+        defenderCardId: 9,
+        force: false,
+      });
+    } finally {
+      if (prevImpl) {
+        vi.mocked(lookupCardsCached).mockImplementation(prevImpl);
+      }
+    }
   });
 });

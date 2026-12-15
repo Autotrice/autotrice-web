@@ -1,8 +1,9 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { games, Phase, type Enriched } from '@cockatrice/datatrice';
 import { ZoneName } from '@cockatrice/sockatrice';
 import type { ServerInfo_Combat, ServerInfo_Combat_Attack } from '@cockatrice/sockatrice/generated';
+import { lookupCardsCached, type LookupResult } from '@app/services';
 import { useAppDispatch, useAppSelector } from '@app/store';
 
 import {
@@ -18,6 +19,34 @@ import { useGameReadOnly } from '../components/ui/GameReadOnlyContext';
 export interface CombatOpponent {
   id: number;
   name: string;
+}
+
+export interface CombatAttackablePermanent {
+  playerId: number;
+  playerName: string;
+  cardId: number;
+  cardName: string;
+}
+
+const ATTACKABLE_PERMANENT_RE = /\b(?:Planeswalker|Battle)\b/i;
+
+function isAttackableTypeLine(
+  activeFace: string | undefined,
+  lookup: LookupResult | undefined,
+): boolean {
+  if (!lookup?.found) {
+    return false;
+  }
+  const faces = lookup.faces;
+  if (faces && faces.length > 0) {
+    const face = activeFace
+      ? faces.find((f) => f.name.trim().toLowerCase() === activeFace.trim().toLowerCase())
+      : faces[0];
+    if (face?.typeLine) {
+      return ATTACKABLE_PERMANENT_RE.test(face.typeLine);
+    }
+  }
+  return ATTACKABLE_PERMANENT_RE.test(lookup.typeLine ?? '');
 }
 
 /** An attack on the local player (or a permanent they control), with the attacker's display name. */
@@ -43,6 +72,10 @@ export interface CombatApi {
   blocksConfirmedCount: number;
   combat: ServerInfo_Combat | undefined;
   opponents: CombatOpponent[];
+  /** Face-up opponent planeswalkers and battles on the battlefield that may be attacked. */
+  attackablePermanents: CombatAttackablePermanent[];
+  /** True when (@p playerId, @p cardId) is an attackable opponent planeswalker or battle. */
+  isAttackablePermanent(playerId: number, cardId: number): boolean;
   /** Attacks the local player may block, in declaration order. */
   blockableAttacks: BlockableAttack[];
   attackOf(cardId: number): ServerInfo_Combat_Attack | undefined;
@@ -128,6 +161,73 @@ export function useCombat(options: UseCombatOptions = {}): CombatApi {
       .map((p) => ({ id: p.properties.playerId, name: p.properties.userInfo?.name ?? `#${p.properties.playerId}` }));
   }, [players, localPlayerId]);
 
+  const opponentCardNames = useMemo(() => {
+    if (!canDeclare || !players) {
+      return '';
+    }
+    const names = new Set<string>();
+    for (const opp of opponents) {
+      const table = players[opp.id]?.zones[ZoneName.TABLE];
+      if (!table) {
+        continue;
+      }
+      for (const id of table.order) {
+        const card = table.byId[id];
+        if (card && !card.faceDown && card.name) {
+          names.add(card.name);
+        }
+      }
+    }
+    return Array.from(names).sort().join('\n');
+  }, [canDeclare, players, opponents]);
+
+  const [opponentMeta, setOpponentMeta] = useState<Map<string, LookupResult>>(() => new Map());
+  useEffect(() => {
+    if (!canDeclare || !opponentCardNames) {
+      return;
+    }
+    let cancelled = false;
+    void lookupCardsCached(opponentCardNames.split('\n')).then(
+      (results) => {
+        if (!cancelled) {
+          setOpponentMeta(results);
+        }
+      },
+      () => undefined,
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [canDeclare, opponentCardNames]);
+
+  const attackablePermanents = useMemo<CombatAttackablePermanent[]>(() => {
+    if (!canDeclare || !players) {
+      return [];
+    }
+    const out: CombatAttackablePermanent[] = [];
+    for (const opp of opponents) {
+      const table = players[opp.id]?.zones[ZoneName.TABLE];
+      if (!table) {
+        continue;
+      }
+      for (const id of table.order) {
+        const card = table.byId[id];
+        if (!card || card.faceDown || !card.name) {
+          continue;
+        }
+        if (isAttackableTypeLine(card.activeFace, opponentMeta.get(card.name))) {
+          out.push({
+            playerId: opp.id,
+            playerName: opp.name,
+            cardId: card.id,
+            cardName: card.activeFace || card.name,
+          });
+        }
+      }
+    }
+    return out;
+  }, [canDeclare, players, opponents, opponentMeta]);
+
   const blockableAttacks = useMemo<BlockableAttack[]>(() => {
     if (!isDefending || !combat) {
       return [];
@@ -152,6 +252,9 @@ export function useCombat(options: UseCombatOptions = {}): CombatApi {
     blocksConfirmedCount,
     combat,
     opponents,
+    attackablePermanents,
+    isAttackablePermanent: (playerId, cardId) =>
+      attackablePermanents.some((p) => p.playerId === playerId && p.cardId === cardId),
     blockableAttacks,
     attackOf: (cardId) =>
       combat?.attack.find((a) => a.attackerPlayerId === localPlayerId && a.attackerCardId === cardId),
@@ -189,7 +292,7 @@ export function useCombat(options: UseCombatOptions = {}): CombatApi {
     },
   }), [
     enabled, canDeclare, isDefending, canBlock, blocksConfirmedByMe, defenderCount, blocksConfirmedCount,
-    combat, opponents, blockableAttacks, localPlayerId, commands,
+    combat, opponents, attackablePermanents, blockableAttacks, localPlayerId, commands,
     refusal, canForce, gameId, dispatch, canDealDamage,
   ]);
 }

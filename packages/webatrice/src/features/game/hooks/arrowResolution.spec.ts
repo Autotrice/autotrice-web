@@ -109,6 +109,24 @@ describe('attack plans', () => {
     expect(declare).toHaveBeenCalledWith(10, 2);
     expect(commandsFor).not.toHaveBeenCalled();
   });
+
+  it('an own battlefield card dropped on an attackable opponent planeswalker declares an attack with defenderCardId', () => {
+    const walker = card(2, ZoneName.TABLE, 25);
+    const attackableCard = (playerId: number, cardId: number) => playerId === 2 && cardId === 25;
+    expect(planArrow(TABLE_CARD, walker, 1, true, undefined, attackableCard)).toEqual({
+      kind: 'attack',
+      cardId: 10,
+      defenderPlayerId: 2,
+      defenderCardId: 25,
+    });
+    expect(planArrow(TABLE_CARD, card(2, ZoneName.TABLE, 26), 1, true, undefined, attackableCard).kind).toBe('arrow');
+
+    const declare = vi.fn();
+    const commandsFor = vi.fn();
+    sendArrowPlan(planArrow(TABLE_CARD, walker, 1, true, undefined, attackableCard), commandsFor, ArrowColor.RED, declare);
+    expect(declare).toHaveBeenCalledWith(10, 2, 25);
+    expect(commandsFor).not.toHaveBeenCalled();
+  });
 });
 
 describe('block plans', () => {

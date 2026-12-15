@@ -45,12 +45,18 @@ export function useGameArrowInteractions({
   const onDrop = useCallback((source: ArrowSource, target: ArrowTarget, color: ColorRGBA) => {
     if (targetCommandsFor) {
       const plan = planArrow(
-        source, target, localPlayerId, combat.canDeclare, combat.canBlock ? combat.isBlockableAttacker : undefined);
+        source,
+        target,
+        localPlayerId,
+        combat.canDeclare,
+        combat.canBlock ? combat.isBlockableAttacker : undefined,
+        combat.canDeclare ? combat.isAttackablePermanent : undefined,
+      );
       sendArrowPlan(
         plan,
         targetCommandsFor,
         color,
-        (cardId, defenderPlayerId) => combat.declare(cardId, defenderPlayerId),
+        (cardId, defenderPlayerId, defenderCardId) => combat.declare(cardId, defenderPlayerId, defenderCardId),
         (cardId, attackerPlayerId, attackerCardId) => combat.block(cardId, attackerPlayerId, attackerCardId),
       );
     }

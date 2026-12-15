@@ -14,7 +14,7 @@ export type ArrowPlan =
   | { kind: 'none' }
   | { kind: 'arrow'; source: ArrowSource; target: ArrowTarget }
   | { kind: 'playThenArrow'; source: ArrowSource; target: ArrowTarget }
-  | { kind: 'attack'; cardId: number; defenderPlayerId: number }
+  | { kind: 'attack'; cardId: number; defenderPlayerId: number; defenderCardId?: number }
   | { kind: 'block'; cardId: number; attackerPlayerId: number; attackerCardId: number }
   | { kind: 'attach'; sourcePlayerId: number; sourceCardIds: readonly number[]; target: { playerId: number; cardId: number } };
 
@@ -39,6 +39,7 @@ export function planArrow(
   localPlayerId: number | undefined,
   canAttack = false,
   canBlockAttacker?: (playerId: number, cardId: number) => boolean,
+  canAttackCard?: (playerId: number, cardId: number) => boolean,
 ): ArrowPlan {
   if (isSameCard(source, target)) {
     return { kind: 'none' };
@@ -62,6 +63,18 @@ export function planArrow(
     && target.playerId !== localPlayerId
   ) {
     return { kind: 'attack', cardId: source.cardId, defenderPlayerId: target.playerId };
+  }
+  if (
+    canAttack
+    && canAttackCard
+    && source.zone === ZoneName.TABLE
+    && source.playerId === localPlayerId
+    && target.kind === 'card'
+    && target.zone === ZoneName.TABLE
+    && target.playerId !== localPlayerId
+    && canAttackCard(target.playerId, target.cardId)
+  ) {
+    return { kind: 'attack', cardId: source.cardId, defenderPlayerId: target.playerId, defenderCardId: target.cardId };
   }
   const fromLocalHand = source.zone === ZoneName.HAND && source.playerId === localPlayerId;
   const toHand = target.kind === 'card' && target.zone === ZoneName.HAND;
@@ -97,12 +110,16 @@ export function sendArrowPlan(
   plan: ArrowPlan,
   commandsFor: (playerId: number) => PlayerTargetCommands,
   color: ColorRGBA = ArrowColor.RED,
-  declareAttack?: (cardId: number, defenderPlayerId: number) => void,
+  declareAttack?: (cardId: number, defenderPlayerId: number, defenderCardId?: number) => void,
   declareBlock?: (cardId: number, attackerPlayerId: number, attackerCardId: number) => void,
 ): void {
   switch (plan.kind) {
     case 'attack':
-      declareAttack?.(plan.cardId, plan.defenderPlayerId);
+      if (plan.defenderCardId != null) {
+        declareAttack?.(plan.cardId, plan.defenderPlayerId, plan.defenderCardId);
+      } else {
+        declareAttack?.(plan.cardId, plan.defenderPlayerId);
+      }
       return;
     case 'block':
       declareBlock?.(plan.cardId, plan.attackerPlayerId, plan.attackerCardId);
