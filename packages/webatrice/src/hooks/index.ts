@@ -36,6 +36,7 @@ export * from './useListboxCombobox';
 export * from './useCanOverrideGameRestrictions';
 export * from './useDialogFocus';
 export * from './useDocumentLanguage';
+export * from './useDocumentAdminFlag';
 export * from './useDocumentTitle';
 export * from './useWatchReplay';
 

@@ -10,6 +10,7 @@ import {
   useAdminLockSession,
   useAppIconSync,
   useApplyLanguagePreference,
+  useDocumentAdminFlag,
   useDocumentLanguage,
   usePlaymatArtFetcherSync,
   useSyncLocaleToStore,
@@ -50,6 +51,7 @@ function AppShell() {
   useSyncLocaleToStore();
   useAdminLockSession();
   useDocumentLanguage();
+  useDocumentAdminFlag();
   useApplyLanguagePreference();
   useAppIconSync();
   const liveServer = useLiveServerEndpoint();
