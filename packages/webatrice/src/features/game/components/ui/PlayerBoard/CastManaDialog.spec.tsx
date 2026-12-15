@@ -282,4 +282,68 @@ describe('CastManaDialog', () => {
       true,
     );
   });
+
+  it('renders serverPlan cost reduction, base cost, adjustments, and submits server-approved spend', () => {
+    const onPayAndCast = vi.fn();
+
+    render(
+      <CastManaDialog
+        cardName="Cultivate"
+        faces={[{ label: 'Cultivate', manaCost: '{2}{G}', isLand: false }]}
+        commanderTax={0}
+        pool={pool({ G: 1, U: 1 })}
+        serverPlan={{
+          status: 'forced',
+          paid: false,
+          cost: '1 G',
+          baseCost: '2 G',
+          commanderTax: 0,
+          pool: { w: 0, u: 1, b: 0, r: 0, g: 1, c: 0 },
+          spend: { w: 0, u: 1, b: 0, r: 0, g: 1, c: 0 },
+          life: 0,
+          shortfall: 0,
+          reasons: [],
+          issues: [],
+          sources: [],
+          needsTap: false,
+          adjustments: [{ cardId: 90, cardName: 'Emerald Medallion', raise: false }],
+        }}
+        onPayAndCast={onPayAndCast}
+        onCastFree={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('status')).toHaveTextContent('CastManaDialog.ready');
+    expect(screen.getByTestId('cast-mana-base-cost')).toBeInTheDocument();
+    expect(screen.getByTestId('cast-mana-adjustments')).toHaveTextContent('CastManaDialog.reducedBy');
+
+    fireEvent.click(screen.getByRole('button', { name: 'CastManaDialog.payAndCast' }));
+    expect(onPayAndCast).toHaveBeenCalledWith(pool({ G: 1, U: 1 }), 0);
+  });
+
+  it('accepts an X value for X spells, notifies preview listener, and passes x to onPayAndCast', () => {
+    const onPayAndCast = vi.fn();
+    const onServerXChange = vi.fn();
+
+    render(
+      <CastManaDialog
+        cardName="Goldvein Hydra"
+        faces={[{ label: 'Goldvein Hydra', manaCost: '{X}{G}', isLand: false }]}
+        commanderTax={0}
+        pool={pool({ G: 1, U: 4 })}
+        onServerXChange={onServerXChange}
+        onPayAndCast={onPayAndCast}
+        onCastFree={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText('CastManaDialog.xLabel'), { target: { value: '4' } });
+    expect(onServerXChange).toHaveBeenCalledWith(4);
+    expect(screen.getByRole('status')).toHaveTextContent('CastManaDialog.readyWithX');
+
+    fireEvent.click(screen.getByRole('button', { name: 'CastManaDialog.payAndCast' }));
+    expect(onPayAndCast).toHaveBeenCalledWith(pool({ G: 1, U: 4 }), 0, undefined, undefined, undefined, 4);
+  });
 });

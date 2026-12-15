@@ -85,6 +85,8 @@ describe('payCost', () => {
     payCost(gameId, {
       cardId: 7,
       preview: true,
+      zone: 'hand',
+      activeFace: 'Front',
       payment: { w: 1, c: 2 },
       life: 2,
       sources: [{ cardId: 3, choice: ['G'] }],
@@ -95,6 +97,8 @@ describe('payCost', () => {
       expect.objectContaining({
         cardId: 7,
         preview: true,
+        zone: 'hand',
+        activeFace: 'Front',
         life: 2,
         payment: expect.objectContaining({ w: 1, c: 2, u: 0 }),
         sources: [expect.objectContaining({ cardId: 3, abilityIndex: 0, choice: ['G'] })],
