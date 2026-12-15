@@ -23,6 +23,9 @@ Full rationale lives in [cockatrice-commander `docs/rules-design-approach.md`](h
 8. **Bounded output.** Fan-out actions are capped server-side (e.g. `TRIGGER_FLOOD_CAPPED`).
 9. **Forge scripts are read at runtime on the server.** Never copy GPL-3 Forge scripts into this repo.
 10. **Rules are generic, never per card.** Neither server nor client code branches on card names.
+11. **Large-board performance and safe caching.** Commander pods reach 150–800+ permanents/tokens: server
+    reads stay scoped (`BoardEvalScope`) and pre-filtered, client selectors stay memoized and O(N), and
+    caches never outlive mutations or shadow server-owned state.
 
 ## Webatrice-specific rules
 
@@ -73,3 +76,5 @@ Full rationale lives in [cockatrice-commander `docs/rules-design-approach.md`](h
 6. Do persistent controls sit in the docked tray without covering the battlefield, and are pickers non-modal and cancellable?
 7. Does any new code branch on a card name? If so, stop and put the general shape on the server instead.
 8. If the server now covers a legacy client card-name helper, did this PR remove the old client branch?
+9. Does it stay smooth on 150–800+ permanent Commander boards (memoized O(N) selectors, on-demand server
+   queries only, and no stale client-side caches of server-owned state)?

@@ -38,3 +38,13 @@ New UI strings need i18n keys (`npm run translate`, commit `i18n-default.json`).
 - One change = one PR from `main`; conventional-commit titles (`feat(game): …`, `fix(game): …`).
 - Server-owned state comes from the server snapshot; never keep a parallel client copy.
 - Desktop Cockatrice behaviour is the spec for non-rules features.
+
+## Performance & caching (large Commander boards)
+Commander games routinely reach 150–800+ permanents/tokens on the battlefield.
+- Keep Redux selectors and battlefield/zone layout computations memoized and O(N) — avoid per-card full-board
+  scans or fresh array/object allocations on unrelated store updates.
+- Fire server rules queries (`Command_QueryValidTargets`, `Command_QueryCardSupport`) strictly on demand
+  (aim, stack hover, cast), never passively or per rendered card.
+- Avoid stale-cache bugs: never cache a parallel client copy of server-owned rules state (P/T, keywords,
+  triggers, prompts, combat, stack order); derive from the Redux store so reconnects, undos, and manual
+  overrides always stay in sync. Any memoized selector must key on the exact slice/card fields it reads.
