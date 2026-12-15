@@ -16,6 +16,7 @@ import type { DeckActions, DeckStorageEditKind } from './components/list/DeckAct
 import { DeckGridToolbar } from './components/list/DeckGridToolbar';
 import { DeckListEmpty, DeckListError, DeckListLoading, DeckStorageError } from './components/list/DeckListStates';
 import { DeckStorageSidebar } from './components/list/DeckStorageSidebar';
+import { useDeckAutomationCounts } from './cardSupport/useDeckAutomationCounts';
 import { DeckListRow, DeckTile } from './components/list/DeckTile';
 import { parentDeckPath, type DeckFolderEntry } from './deckFolders';
 import type { DeckTileView } from './deckGrid';
@@ -77,6 +78,7 @@ function Decks() {
   );
   const list = useDeckList({ onDeckCreated: openDeckById, folderPath: requestedPath });
   const grid = useDeckGrid(list.decks, list.summaries);
+  const automation = useDeckAutomationCounts(list.documents);
   const files = useDeckFileDownloads();
   const [viewMode, setViewMode] = useDeckListViewMode();
 
@@ -331,7 +333,12 @@ function Decks() {
                 >
                   {grid.tiles.map((view) => (
                     <li key={view.deck.id} {...{ [DECK_LIST_ROW_ATTRIBUTE]: view.deck.id }}>
-                      <Item view={view} actions={deckActions(view)} onPrefetch={prefetchDeckEditor} />
+                      <Item
+                        view={view}
+                        actions={deckActions(view)}
+                        onPrefetch={prefetchDeckEditor}
+                        automation={automation.get(view.deck.id)}
+                      />
                     </li>
                   ))}
                 </ul>

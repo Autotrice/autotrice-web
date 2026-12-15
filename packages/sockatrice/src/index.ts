@@ -39,6 +39,7 @@ export type { GetServerIconResult } from './commands/session/serverIcon';
 export type { SetServerIconInput, SetServerIconResult } from './commands/admin/setServerIcon';
 export type { PrereleasePoolEntry, PrereleasePoolResult } from './commands/session/prereleasePool';
 export type { DeckCardSupport } from './commands/session/queryCardSupportBatch';
+export { CARD_SUPPORT_BATCH_LIMIT } from './commands/session/queryCardSupportBatch';
 export type { PrereleaseCommandResult } from './commands/room/prereleaseEvent';
 
 export { PROTOCOL_VERSION, SOCKATRICE_FEATURES } from './protocol';

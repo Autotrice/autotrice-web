@@ -1,9 +1,10 @@
 import { useTranslation } from 'react-i18next';
-import { Globe } from 'lucide-react';
+import { Bot, Globe } from 'lucide-react';
 
 import { ColorPips } from '@app/components';
 import { bracketToneClass, cx, toBcp47 } from '@app/utils';
 
+import { automationPercent, type DeckAutomationCount } from '../../cardSupport/deckAutomation';
 import { IDENTITY_COLOURS } from '../../deckGrid';
 import type { DeckVisibility } from '../../deckTree';
 
@@ -104,6 +105,32 @@ export function DeckVisibilityBadge({ visibility, kind, className }: {
       )}
     >
       <Globe size={11} aria-hidden /> {t(visibility === 'public' ? 'DeckSharing.public' : 'DeckSharing.inherited')}
+    </span>
+  );
+}
+
+/**
+ * The share of the deck's different cards the server plays for you (cockatrice-commander#1196), so a deck to test
+ * automation with can be picked from the list. Nothing until the server has answered.
+ */
+export function DeckAutomationBadge({ count, className }: { count: DeckAutomationCount | undefined; className?: string }) {
+  const { t } = useTranslation();
+  if (!count) {
+    return null;
+  }
+  const percent = automationPercent(count);
+  return (
+    <span
+      className={cx(
+        'inline-flex shrink-0 items-center gap-1 tabular-nums',
+        percent >= 90 ? 'text-success' : 'text-text-muted',
+        className,
+      )}
+      title={t('DeckCardSupport.summary', { ...count })}
+      data-testid="deck-automation-badge"
+    >
+      <Bot size={12} aria-hidden />
+      <span>{t('DeckTile.automated', { percent })}</span>
     </span>
   );
 }

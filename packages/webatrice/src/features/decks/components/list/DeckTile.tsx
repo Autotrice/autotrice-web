@@ -8,12 +8,22 @@ import type { DeckTileView } from '../../deckGrid';
 import { formatDisplayLabel } from '../../deckSummary';
 import { formatDeckAge } from '../../deckTree';
 import { DeckActionsMenu, type DeckActions } from './DeckActionsMenu';
-import { BracketBadge, DeckPriceBadge, DeckVisibilityBadge, IdentityPips, TagChip } from './DeckBadges';
+import type { DeckAutomationCount } from '../../cardSupport/deckAutomation';
+import {
+  BracketBadge,
+  DeckAutomationBadge,
+  DeckPriceBadge,
+  DeckVisibilityBadge,
+  IdentityPips,
+  TagChip,
+} from './DeckBadges';
 
 export interface DeckTileProps {
   view: DeckTileView;
   actions: DeckActions;
   onPrefetch?: () => void;
+  /** How far the server automates the deck's cards (cockatrice-commander#1196); absent until it has answered. */
+  automation?: DeckAutomationCount;
 }
 
 const AGE_KEYS = { unknown: 'Decks.list.age.unknown', justNow: 'Decks.list.age.justNow' } as const;
@@ -52,7 +62,7 @@ function DeckArt({ url, className }: { url: string | null; className?: string })
   );
 }
 
-export function DeckTile({ view, actions, onPrefetch }: DeckTileProps) {
+export function DeckTile({ view, actions, onPrefetch, automation }: DeckTileProps) {
   const { t } = useTranslation();
   const { deck, summary } = view;
   const [menuOpen, setMenuOpen] = useState(false);
@@ -109,6 +119,7 @@ export function DeckTile({ view, actions, onPrefetch }: DeckTileProps) {
             <li key={tag} className="min-w-0 max-w-full"><TagChip>{tag}</TagChip></li>
           ))}
         </ul>
+        <DeckAutomationBadge count={automation} className="text-[12px]" />
         <DeckPriceBadge price={summary && { usd: summary.usd, missing: summary.missing }} className="shrink-0 text-[12px]" />
         <DeckActionsMenu deck={deck} actions={actions} onOpenChange={setMenuOpen} />
       </div>
@@ -116,7 +127,7 @@ export function DeckTile({ view, actions, onPrefetch }: DeckTileProps) {
   );
 }
 
-export function DeckListRow({ view, actions, onPrefetch }: DeckTileProps) {
+export function DeckListRow({ view, actions, onPrefetch, automation }: DeckTileProps) {
   const { t } = useTranslation();
   const { deck, summary } = view;
   const formatLine = useFormatLine(view);
@@ -159,6 +170,7 @@ export function DeckListRow({ view, actions, onPrefetch }: DeckTileProps) {
           <li key={tag} className="min-w-0 max-w-full"><TagChip>{tag}</TagChip></li>
         ))}
       </ul>
+      <DeckAutomationBadge count={automation} className="w-14 justify-end text-[12px]" />
       <DeckPriceBadge price={summary && { usd: summary.usd, missing: summary.missing }} className="w-20 shrink-0 text-right text-[12px]" />
       <DeckActionsMenu deck={deck} actions={actions} />
     </article>

@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 
 import { server } from '@cockatrice/datatrice';
 import { useWebClient } from '@cockatrice/datatrice/react';
-import type { DeckCardSupport } from '@cockatrice/sockatrice';
+import { CARD_SUPPORT_BATCH_LIMIT, type DeckCardSupport } from '@cockatrice/sockatrice';
 import { useAppSelector } from '@app/store';
 
 /** Verdicts already fetched this session, by card name: the scripts don't change while connected. */
@@ -36,17 +36,23 @@ export function useDeckCardSupport(names: readonly string[], enabled = true): Re
     }
     let live = true;
     const timer = setTimeout(() => {
-      void webClient.request.session.queryCardSupportBatch(missing).then((result) => {
-        if (!live) {
-          return;
+      // The server answers at most CARD_SUPPORT_BATCH_LIMIT names a request (the Decks list asks for every deck's).
+      void (async () => {
+        for (let start = 0; start < missing.length && live; start += CARD_SUPPORT_BATCH_LIMIT) {
+          const result = await webClient.request.session.queryCardSupportBatch(
+            missing.slice(start, start + CARD_SUPPORT_BATCH_LIMIT),
+          );
+          if (!live) {
+            return;
+          }
+          if (!result) {
+            setUnavailable(true);
+            return;
+          }
+          result.forEach((support, name) => cache.set(name, support));
+          setVersion((v) => v + 1);
         }
-        if (!result) {
-          setUnavailable(true);
-          return;
-        }
-        result.forEach((support, name) => cache.set(name, support));
-        setVersion((v) => v + 1);
-      });
+      })();
     }, DEBOUNCE_MS);
     return () => {
       live = false;

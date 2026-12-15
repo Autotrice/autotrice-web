@@ -2945,7 +2945,8 @@
   "DeckTile": {
     "open": "Open {name}",
     "tags": "Tags",
-    "cards": "{count, plural, one {# card} other {# cards}}"
+    "cards": "{count, plural, one {# card} other {# cards}}",
+    "automated": "{percent}% auto"
   },
   "ImportMenu": {
     "import": "Import",
