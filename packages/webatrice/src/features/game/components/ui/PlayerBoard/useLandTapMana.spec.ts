@@ -643,6 +643,28 @@ describe('useLandTapMana', () => {
       expect(counterCommands.increment).not.toHaveBeenCalled();
     });
 
+    it('sends a card without client text to the server when the server says it makes mana (Treasure Token)', () => {
+      const server = makeServer();
+      const { result } = renderHook(() => useLandTapMana({
+        isSelf: true,
+        manaCounters: MANA_COUNTERS,
+        counterCommands: makeCounterCommands(),
+        landManaContext: {
+          cardMetaByName: new Map(cardMetaByName).set('Treasure Token', { typeLine: '' }).set('Soldier Token', { typeLine: '' }),
+          ownBattlefield: [],
+        },
+        serverMana: server,
+        serverManaSourceNames: new Set(['Treasure Token']),
+      }));
+      let claimed: readonly string[] = [];
+      act(() => {
+        claimed = result.current.onTapCards([makeCard('128', 'Treasure Token'), makeCard('129', 'Soldier Token')]);
+      });
+      expect(claimed).toEqual(['128']);
+      expect(server.tapForMana).toHaveBeenCalledTimes(1);
+      expect(server.tapForMana).toHaveBeenCalledWith(128, -1, undefined, expect.any(Function));
+    });
+
     it('skipping the sacrifice pick taps nothing by hand', () => {
       const server = makeServer();
       const { result } = renderHook(() => useLandTapMana({

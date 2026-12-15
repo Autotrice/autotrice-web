@@ -80,6 +80,8 @@ export interface UseLandTapManaArgs {
   onSay?: (message: string) => void;
   /** Present only for the local player in a game with automated card effects. */
   serverMana?: ServerManaCommands | null;
+  /** Cards the client has no text for that the server says make mana (Treasure Token; cockatrice-commander#1199). */
+  serverManaSourceNames?: ReadonlySet<string>;
 }
 
 export function useLandTapMana({
@@ -90,6 +92,7 @@ export function useLandTapMana({
   landManaContext,
   onSay,
   serverMana,
+  serverManaSourceNames,
 }: UseLandTapManaArgs) {
   const [queue, setQueue] = useState<ManaChoiceRequest[]>([]);
   const [lastServerMana, setLastServerMana] = useState<{ cardName: string } | null>(null);
@@ -328,7 +331,9 @@ export function useLandTapMana({
             // MANA-SAC: "Sacrifice a creature: Add ..." (with or without {T}): the server asks what to sacrifice.
             || hasSacrificeManaAbility(card, meta)
             // Treasure, Lotus Petal: the ability sacrifices the card itself (cockatrice-commander#1199).
-            || hasSelfSacrificeManaAbility(card, meta));
+            || hasSelfSacrificeManaAbility(card, meta)
+            // No text on the client, but the server's card support lists a mana ability.
+            || !!serverManaSourceNames?.has(card.name));
         (makesMana ? toServer : byHand).push(card);
       }
       tapByClient(byHand);
@@ -337,7 +342,7 @@ export function useLandTapMana({
       }
       return toServer.map((card) => card.id);
     },
-    [serverMana, isSelf, tapByClient, landManaContext, sendServerTap],
+    [serverMana, isSelf, tapByClient, landManaContext, sendServerTap, serverManaSourceNames],
   );
 
   const activeChoice = queue[0] ?? null;
