@@ -185,10 +185,14 @@ export default function CastManaDialog({
   }, [activeFace.isLand, activeFace.manaCost, kickerChoice, kickerOptions, kickerManaCosts]);
 
   const effectiveTax = activeFace.isLand ? 0 : commanderTax;
+  const serverPlanMatchesX = typedX == null
+    ? serverPlan?.xPaid == null
+    : serverPlan?.xPaid === typedX;
   const hasServerCost = Boolean(
     serverPlan
     && !activeFace.isLand
     && !needsServerPay
+    && serverPlanMatchesX
     && (serverPlan.status !== 'unsupported' || serverPlan.adjustments.length > 0 || serverPlan.xPaid != null),
   );
   const effectivePlanCost = useMemo(() => {
@@ -214,7 +218,7 @@ export default function CastManaDialog({
   const preferServerSpend = Boolean(
     serverSpend
     && serverPlan
-    && (serverPlan.status === 'forced' || serverPlan.status === 'needsChoice'),
+    && (serverPlan.status === 'forced' || (serverPlan.status === 'needsChoice' && totalMana(serverSpend) > 0)),
   );
   const initialSpend = preferServerSpend && serverSpend ? serverSpend : plan.spend;
   const initialLife = hasServerCost && serverPlan ? serverPlan.life : plan.life;
@@ -275,9 +279,9 @@ export default function CastManaDialog({
       || (serverPlan != null && (planHasX(serverPlan) || serverPlan.xPaid != null))
     );
   const resolvedX = !activeFace.isLand && !needsServerPay
-    ? (hasServerCost && serverPlan?.xPaid != null
-      ? serverPlan.xPaid
-      : (hasX && typedX != null && validation.complete ? typedX : validation.xValue))
+    ? (hasX && typedX != null
+      ? typedX
+      : (hasServerCost && serverPlan?.xPaid != null ? serverPlan.xPaid : validation.xValue))
     : null;
   const displayPips = hasServerCost && serverPlan
     ? parseManaCostPips(normalizeServerCost(serverPlan.cost))
@@ -428,7 +432,7 @@ export default function CastManaDialog({
                   </span>
                 )}
               </div>
-              {hasServerCost && serverPlan && serverPlan.adjustments.length > 0 && (
+              {!activeFace.isLand && !needsServerPay && serverPlan && serverPlan.adjustments.length > 0 && (
                 <div data-testid="cast-mana-adjustments" className="flex flex-wrap gap-1.5 text-[11px] text-accent-bright">
                   {serverPlan.adjustments.map((adj, idx) => (
                     <span key={`${adj.cardId}-${idx}`}>

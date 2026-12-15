@@ -346,4 +346,106 @@ describe('CastManaDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'CastManaDialog.payAndCast' }));
     expect(onPayAndCast).toHaveBeenCalledWith(pool({ G: 1, U: 4 }), 0, undefined, undefined, undefined, 4);
   });
+
+  it('falls back to client-planned spend when serverPlan status is needsChoice with all-zero spend', () => {
+    const onPayAndCast = vi.fn();
+
+    render(
+      <CastManaDialog
+        cardName="Fierce Guardianship"
+        faces={[{ label: 'Fierce Guardianship', manaCost: '{2}{U}', isLand: false }]}
+        commanderTax={0}
+        pool={pool({ U: 1, W: 1, G: 1 })}
+        serverPlan={{
+          status: 'needsChoice',
+          paid: false,
+          cost: '1 U',
+          baseCost: '2 U',
+          commanderTax: 0,
+          pool: { w: 1, u: 1, b: 0, r: 0, g: 1, c: 0 },
+          spend: { w: 0, u: 0, b: 0, r: 0, g: 0, c: 0 },
+          life: 0,
+          shortfall: 0,
+          reasons: [],
+          issues: [],
+          sources: [],
+          needsTap: false,
+          adjustments: [{ cardId: 90, cardName: 'Goblin Electromancer', raise: false }],
+        }}
+        onPayAndCast={onPayAndCast}
+        onCastFree={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('status')).toHaveTextContent('CastManaDialog.ready');
+    expect(screen.getByTestId('cast-mana-adjustments')).toHaveTextContent('CastManaDialog.reducedBy');
+
+    fireEvent.click(screen.getByRole('button', { name: 'CastManaDialog.payAndCast' }));
+    expect(onPayAndCast).toHaveBeenCalledOnce();
+    const [submittedSpend, submittedLife] = onPayAndCast.mock.calls[0] as [ManaPool, number];
+    expect(submittedLife).toBe(0);
+    expect(submittedSpend.U).toBe(1);
+    expect(submittedSpend.W + submittedSpend.U + submittedSpend.B + submittedSpend.R + submittedSpend.G + submittedSpend.C).toBe(2);
+  });
+
+  it('preserves typed X when submitting reduced payment with insufficient mana', () => {
+    const onPayAndCast = vi.fn();
+
+    render(
+      <CastManaDialog
+        cardName="Goldvein Hydra"
+        faces={[{ label: 'Goldvein Hydra', manaCost: '{X}{G}', isLand: false }]}
+        commanderTax={0}
+        pool={pool({ G: 1, U: 1 })}
+        onPayAndCast={onPayAndCast}
+        onCastFree={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText('CastManaDialog.xLabel'), { target: { value: '3' } });
+    fireEvent.click(screen.getByRole('button', { name: 'CastManaDialog.payReducedAndCast' }));
+    expect(onPayAndCast).toHaveBeenCalledWith(pool({ G: 1, U: 1 }), 0, undefined, undefined, undefined, 3);
+  });
+
+  it('ignores stale serverPlan xPaid when serverX has changed while keeping adjustments visible', () => {
+    const onPayAndCast = vi.fn();
+
+    render(
+      <CastManaDialog
+        cardName="Goldvein Hydra"
+        faces={[{ label: 'Goldvein Hydra', manaCost: '{X}{G}', isLand: false }]}
+        commanderTax={0}
+        pool={pool({ G: 1, U: 4 })}
+        serverX={4}
+        serverPlan={{
+          status: 'forced',
+          paid: false,
+          cost: '2 G',
+          baseCost: '2 G',
+          commanderTax: 0,
+          xPaid: 2,
+          pool: { w: 0, u: 4, b: 0, r: 0, g: 1, c: 0 },
+          spend: { w: 0, u: 2, b: 0, r: 0, g: 1, c: 0 },
+          life: 0,
+          shortfall: 0,
+          reasons: [],
+          issues: [],
+          sources: [],
+          needsTap: false,
+          adjustments: [{ cardId: 91, cardName: 'Gargos, Vicious Watcher', raise: false }],
+        }}
+        onPayAndCast={onPayAndCast}
+        onCastFree={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByTestId('cast-mana-adjustments')).toHaveTextContent('CastManaDialog.reducedBy');
+    expect(screen.getByRole('status')).toHaveTextContent('CastManaDialog.readyWithX');
+
+    fireEvent.click(screen.getByRole('button', { name: 'CastManaDialog.payAndCast' }));
+    expect(onPayAndCast).toHaveBeenCalledWith(pool({ G: 1, U: 4 }), 0, undefined, undefined, undefined, 4);
+  });
 });
