@@ -260,3 +260,51 @@ describe('useKnownHosts', () => {
     expect(result.current.value.selectedHost.lastSelected).toBe(true);
   });
 });
+
+describe('useKnownHosts with the server locked (DanFLewis/webatrice#356)', () => {
+  const OWN = { name: 'commander.example', host: 'commander.example/servatrice', port: '443', editable: false };
+
+  beforeEach(async () => {
+    vi.resetModules();
+    vi.doMock('./serverLock', () => ({
+      LOCKED_SERVER: OWN,
+      isLockedServer: (h: { host: string; port: string }) => h.host === OWN.host && String(h.port) === OWN.port,
+    }));
+    useKnownHostsModule = await import('./useKnownHosts');
+  });
+  afterEach(() => {
+    vi.doUnmock('./serverLock');
+  });
+
+  test('creates and selects the site\'s own server, offering nothing else', async () => {
+    stored = [{ id: 7, name: 'Rooster', host: 'server.cockatrice.us/servatrice', port: '4748', editable: false, lastSelected: true }];
+    nextId = 8;
+    const { result } = renderHook(() => useKnownHostsModule.useKnownHosts());
+    await waitFor(() => expect(result.current.status).toBe(LoadingState.READY));
+    expect(result.current.value?.hosts.map((h) => h.host)).toEqual([OWN.host]);
+    expect(result.current.value?.selectedHost.host).toBe(OWN.host);
+    expect(stored.find((h) => h.host === OWN.host)?.lastSelected).toBe(true);
+  });
+
+  test('reuses the stored entry (and its saved login) instead of adding another', async () => {
+    stored = [{ ...OWN, id: 3, userName: 'alice', remember: true }];
+    nextId = 4;
+    const { result } = renderHook(() => useKnownHostsModule.useKnownHosts());
+    await waitFor(() => expect(result.current.status).toBe(LoadingState.READY));
+    expect(result.current.value?.selectedHost.id).toBe(3);
+    expect(result.current.value?.selectedHost.userName).toBe('alice');
+    expect(stored).toHaveLength(1);
+  });
+
+  test('refuses to add another server and ignores removal', async () => {
+    const { result } = renderHook(() => useKnownHostsModule.useKnownHosts());
+    await waitFor(() => expect(result.current.status).toBe(LoadingState.READY));
+    await expect(result.current.add({ name: 'Other', host: 'other.example', port: '443', editable: true }))
+      .rejects.toThrow(/only connects to its own server/);
+    const ownId = result.current.value!.selectedHost.id!;
+    await act(async () => {
+      await result.current.remove(ownId);
+    });
+    expect(stored.some((h) => h.id === ownId)).toBe(true);
+  });
+});
