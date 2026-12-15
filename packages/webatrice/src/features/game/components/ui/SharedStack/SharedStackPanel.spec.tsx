@@ -636,4 +636,45 @@ describe('SharedStackPanel', () => {
       targetZone: ZoneName.TABLE,
     });
   });
+
+  it('shows an inline warning above Resolve when the server refuses a spell (e.g. over the token cap)', async () => {
+    const crescendo = makeCard({ id: 91, name: 'Grand Crescendo' });
+    vi.mocked(lookupCard).mockResolvedValue(found('Grand Crescendo', 'Instant'));
+    const { store } = renderStack({
+      localPlayerId: 1,
+      automateCardEffects: true,
+      seats: [{ playerId: 1, name: 'Alex', stack: [crescendo] }],
+    });
+    await act(async () => {});
+    expect(screen.queryByTestId('stack-resolve-refused')).not.toBeInTheDocument();
+
+    act(() => {
+      store.dispatch(games.Actions.gameLogNotice({
+        gameId: 1,
+        playerId: 1,
+        noticeType: Event_GameLogNotice_NoticeType.RESOLVE_REFUSED,
+        details: {
+          cardId: 91,
+          cardName: 'Grand Crescendo',
+          zoneName: '',
+          value: 0,
+          reason: 'this action would create 200 tokens, which exceeds the 100-token cap and must be resolved manually',
+        },
+      }));
+    });
+
+    const alert = screen.getByTestId('stack-resolve-refused');
+    expect(alert).toHaveAttribute('role', 'alert');
+    expect(alert).toHaveTextContent('exceeds the 100-token cap and must be resolved manually');
+
+    act(() => {
+      store.dispatch(games.Actions.gameLogNotice({
+        gameId: 1,
+        playerId: 1,
+        noticeType: Event_GameLogNotice_NoticeType.CARD_RESOLVED,
+        details: { cardId: 91, cardName: 'Grand Crescendo', zoneName: '', value: 0, reason: '' },
+      }));
+    });
+    expect(screen.queryByTestId('stack-resolve-refused')).not.toBeInTheDocument();
+  });
 });

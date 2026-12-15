@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { useForkRef } from '@mui/material/utils';
-import { Check, GripHorizontal, Layers, Sparkles, X } from 'lucide-react';
+import { AlertTriangle, Check, GripHorizontal, Layers, Sparkles, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { games } from '@cockatrice/datatrice';
@@ -673,6 +673,9 @@ export default function SharedStackPanel() {
   const activeIsAutomatedSpell = automateCardEffects
     && !activeTarget.card.faceDown
     && isServerResolvedStackCard(activeTarget.card, activeMeta);
+  const activeRefusal = automateCardEffects && activeTarget.playerId === localPlayerId
+    ? resolveRefusals?.[activeTarget.cardId]
+    : undefined;
   const ownerOf = (item: StackSummaryItem) =>
     item.playerName ?? t('GameLog.player.number', { id: item.playerId });
 
@@ -754,6 +757,19 @@ export default function SharedStackPanel() {
 
         {canActInGame && (
           <div className="shrink-0 border-t border-border-subtle px-2.5 py-2">
+            {canResolveTarget && activeRefusal?.reason && (
+              <div
+                role="alert"
+                data-testid="stack-resolve-refused"
+                className={cx(
+                  'mb-1.5 flex items-start gap-1.5 rounded-ui-sm border border-amber-500/45 bg-amber-500/12',
+                  'px-2 py-1.5 text-[11px] leading-snug text-amber-200',
+                )}
+              >
+                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" aria-hidden="true" />
+                <span>{activeRefusal.reason}</span>
+              </div>
+            )}
             {canResolveTarget && activeIsRemovable && (
               <button
                 type="button"
