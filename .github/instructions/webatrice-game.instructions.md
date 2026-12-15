@@ -10,7 +10,7 @@ This is the most parity-sensitive feature in the webclient — desktop and webcl
 
 ## Rules automation
 
-Before designing or changing any rules-automation UI or client resolver, read [docs/rules-design-approach.md](../../docs/rules-design-approach.md) (companion to the canonical server doc in [cockatrice-commander `docs/rules-design-approach.md`](https://github.com/DanFLewis/cockatrice-commander/blob/commander-rules/docs/rules-design-approach.md)). Key invariants: manual play always works, rules are generic (never branch on card names), games with automation off run no server or client automation, server snapshots own server-backed state, and target highlighting runs only on aim or stack hover.
+Before designing or changing any rules-automation UI or client resolver, read [docs/rules-design-approach.md](../../docs/rules-design-approach.md) (companion to the canonical server doc in [cockatrice-commander `docs/rules-design-approach.md`](https://github.com/DanFLewis/cockatrice-commander/blob/commander-rules/docs/rules-design-approach.md)). Key invariants: manual play always works, rules are generic (never branch on card names), games with automation off run no server or client automation, server snapshots own server-backed state, target highlighting runs only on aim or stack hover, and battlefield/selector code stays O(N) and memoized for 150–800+ permanent boards without caching stale client copies of server-owned state.
 
 ## Battlefield grid
 
