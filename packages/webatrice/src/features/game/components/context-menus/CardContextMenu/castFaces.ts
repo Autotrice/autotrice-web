@@ -22,6 +22,21 @@ export function shownFaceName(card: { name: string; activeFace?: string; faceDow
   return !card.faceDown && card.activeFace ? card.activeFace : card.name;
 }
 
+/** Printed P/T for @p activeFace when present in @p meta.faces (undefined for non-creature faces). */
+export function faceBasePT(
+  meta: { pt?: string; faces?: readonly LookupCardFace[] } | undefined,
+  activeFace?: string,
+): string | undefined {
+  if (activeFace && meta?.faces && meta.faces.length > 0) {
+    const lower = activeFace.toLowerCase();
+    const matched = meta.faces.find((f) => f.name.toLowerCase() === lower);
+    if (matched) {
+      return matched.power != null && matched.toughness != null ? `${matched.power}/${matched.toughness}` : undefined;
+    }
+  }
+  return meta?.pt;
+}
+
 /** Server rules capability bit 1: it honors Command_MoveCard active_face. */
 export function supportsActiveFace(rulesCapabilities: bigint | undefined): boolean {
   return ((rulesCapabilities ?? 0n) >> 1n) & 1n ? true : false;

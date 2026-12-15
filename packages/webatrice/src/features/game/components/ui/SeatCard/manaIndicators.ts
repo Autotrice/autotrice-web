@@ -41,10 +41,15 @@ export interface TapManaProduction {
 export interface LandBoardCard {
   id?: string;
   name: string;
+  activeFace?: string;
   annotation?: string;
   faceDown?: boolean;
   attachTargetCardId?: number;
   attachTargetPlayerId?: number;
+}
+
+function boardCardFaceName(card: LandBoardCard): string {
+  return !card.faceDown && card.activeFace ? card.activeFace : card.name;
 }
 
 export interface LandManaContext {
@@ -411,7 +416,7 @@ function detectGlobalModifiers(
     if (card.faceDown) {
       return;
     }
-    const lower = card.name.toLowerCase();
+    const lower = boardCardFaceName(card).toLowerCase();
     if (lower === 'blood moon' || lower === 'magus of the moon') {
       bloodMoon = true;
     } else if (lower === 'harbinger of the seas') {
@@ -449,7 +454,7 @@ function battlefieldHasBasicType(
   globals: GlobalBoardModifiers,
 ): boolean {
   const lowerSub = subtype.toLowerCase();
-  const hasAnyLand = battlefield.some((c) => !c.faceDown && isLandCard(c.name, metaMap.get(c.name)));
+  const hasAnyLand = battlefield.some((c) => !c.faceDown && isLandCard(boardCardFaceName(c), metaMap.get(c.name)));
   if (!hasAnyLand) {
     return false;
   }
@@ -541,7 +546,7 @@ function opponentLandColors(ctx: LandManaContext, depth: number): WubrgColor[] {
     if (oppCard.faceDown) {
       continue;
     }
-    const oppLower = oppCard.name.toLowerCase();
+    const oppLower = boardCardFaceName(oppCard).toLowerCase();
     if (oppLower === 'exotic orchard' || oppLower === 'reflecting pool') {
       continue;
     }
@@ -599,11 +604,11 @@ function ownPermanentColors(
 
   for (const perm of ownBattlefield) {
     if (!perm.faceDown) {
-      collectFrom(perm.name, metaMap.get(perm.name));
+      collectFrom(boardCardFaceName(perm), metaMap.get(perm.name));
     }
   }
   if (selfCard && !selfCard.faceDown) {
-    collectFrom(selfCard.name, selfMeta ?? metaMap.get(selfCard.name));
+    collectFrom(boardCardFaceName(selfCard), selfMeta ?? metaMap.get(selfCard.name));
   }
   return sortWubrg(colors);
 }
@@ -624,13 +629,13 @@ function countOwnPermanentsByType(
     if (selfCard?.id != null && perm.id === selfCard.id) {
       sawSelf = true;
     }
-    const face = getActiveFaceMeta(perm.name, metaMap.get(perm.name));
+    const face = getActiveFaceMeta(boardCardFaceName(perm), metaMap.get(perm.name));
     if (face && typeRegex.test(face.typeLine)) {
       count += 1;
     }
   }
   if (!sawSelf && selfCard && !selfCard.faceDown) {
-    const selfFace = getActiveFaceMeta(selfCard.name, selfMeta ?? metaMap.get(selfCard.name));
+    const selfFace = getActiveFaceMeta(boardCardFaceName(selfCard), selfMeta ?? metaMap.get(selfCard.name));
     if (selfFace && typeRegex.test(selfFace.typeLine)) {
       count += 1;
     }
@@ -734,7 +739,7 @@ function resolveLandManaInternal(
   if (card.faceDown) {
     return null;
   }
-  const face = getActiveFaceMeta(card.name, meta);
+  const face = getActiveFaceMeta(boardCardFaceName(card), meta);
   if (!face || !/\bLand\b/i.test(face.typeLine)) {
     return null;
   }
@@ -786,7 +791,7 @@ function resolveLandManaInternal(
   let handledDynamically = false;
 
   const text = face.text ?? '';
-  const lowerName = card.name.toLowerCase();
+  const lowerName = boardCardFaceName(card).toLowerCase();
 
   // 1. Commander color identity lands (Command Tower, Path of Ancestry, Opal Palace, etc.)
   if (/commander'?s color identity/i.test(text) || lowerName === 'command tower' || lowerName === 'path of ancestry') {
@@ -1050,7 +1055,7 @@ function resolveNonLandMana(
   if (card.faceDown) {
     return null;
   }
-  const face = getActiveFaceMeta(card.name, meta);
+  const face = getActiveFaceMeta(boardCardFaceName(card), meta);
   if (!face || /\bLand\b/i.test(face.typeLine)) {
     return null;
   }
@@ -1060,7 +1065,7 @@ function resolveNonLandMana(
   }
 
   const combined = effects.join('\n');
-  const lowerName = card.name.toLowerCase();
+  const lowerName = boardCardFaceName(card).toLowerCase();
 
   // 1. Bloom Tender / Faeburrow Elder — adds one mana of EACH color among permanents you control.
   if (
@@ -1187,7 +1192,7 @@ export function resolveLandMana(
     return null;
   }
   // Surface multi-mana amount for lands like Ancient Tomb ({T}: Add {C}{C}.) when not overridden.
-  const face = getActiveFaceMeta(card.name, meta);
+  const face = getActiveFaceMeta(boardCardFaceName(card), meta);
   if (face && res.colors.length === 1 && !res.dynamic) {
     const effects = extractFreeTapManaEffects(face.text);
     if (effects.length === 1) {
@@ -1224,12 +1229,13 @@ export function resolveTapManaProduction(
   meta: SeatCardMeta | undefined,
   ctx: LandManaContext,
 ): TapManaProduction | null {
-  if (isLandCard(card.name, meta)) {
+  const faceName = boardCardFaceName(card);
+  if (isLandCard(faceName, meta)) {
     const options = resolveLandTapOptions(card, meta, ctx);
     if (options.length === 0) {
       return null;
     }
-    const face = getActiveFaceMeta(card.name, meta);
+    const face = getActiveFaceMeta(faceName, meta);
     if (face) {
       const globals = detectGlobalModifiers(ctx.ownBattlefield, ctx.opponentBattlefield ?? []);
       const isNonbasic = !/\bBasic\b/i.test(face.typeLine);
@@ -1311,13 +1317,14 @@ export function resolveTapManaEntries(
   meta: SeatCardMeta | undefined,
   ctx: LandManaContext,
 ): TapManaEntry[] {
-  if (isLandCard(card.name, meta)) {
+  const faceName = boardCardFaceName(card);
+  if (isLandCard(faceName, meta)) {
     const baseOptions = resolveLandTapOptions(card, meta, ctx, true);
     if (baseOptions.length === 0) {
       return [];
     }
     let baseProd: TapManaProduction = { mode: 'choose', options: baseOptions, amount: 1 };
-    const face = getActiveFaceMeta(card.name, meta);
+    const face = getActiveFaceMeta(faceName, meta);
     if (face) {
       const globals = detectGlobalModifiers(ctx.ownBattlefield, ctx.opponentBattlefield ?? []);
       const isNonbasic = !/\bBasic\b/i.test(face.typeLine);
@@ -1335,13 +1342,13 @@ export function resolveTapManaEntries(
       }
     }
     return [
-      { sourceName: card.name, production: baseProd },
+      { sourceName: faceName, production: baseProd },
       ...resolveAttachedLandBonusMana(card, ctx),
     ];
   }
 
   const nonLand = resolveNonLandMana(card, meta, ctx)?.tap ?? null;
-  return nonLand ? [{ sourceName: card.name, production: nonLand }] : [];
+  return nonLand ? [{ sourceName: faceName, production: nonLand }] : [];
 }
 
 /**
@@ -1355,7 +1362,7 @@ export function resolveTapManaEntries(
  * (`Sacrifice a creature: Add {C}{C}.`, `{T}, Sacrifice a creature: Add {B}{B}.`). The server asks which.
  */
 export function hasSacrificeManaAbility(card: LandBoardCard, meta: SeatCardMeta | undefined): boolean {
-  const text = getActiveFaceMeta(card.name, meta)?.text;
+  const text = getActiveFaceMeta(boardCardFaceName(card), meta)?.text;
   if (!text) {
     return false;
   }
@@ -1376,7 +1383,7 @@ export function hasUnmodelledTapMana(
   meta: SeatCardMeta | undefined,
   ctx: LandManaContext,
 ): boolean {
-  const face = getActiveFaceMeta(card.name, meta);
+  const face = getActiveFaceMeta(boardCardFaceName(card), meta);
   const effects = extractFreeTapManaEffects(face?.text);
   if (effects.length === 0) {
     return false;
@@ -1448,7 +1455,7 @@ export function resolveLandTapOptions(
   // If the land can also tap for {C} (e.g. pain lands, Cavern of Souls, Opal Palace)
   // and isn't locked by Blood Moon / Harbinger / Spreading Seas, offer C as an option too.
   if (!options.includes('C')) {
-    const face = getActiveFaceMeta(card.name, meta);
+    const face = getActiveFaceMeta(boardCardFaceName(card), meta);
     if (face) {
       const globals = detectGlobalModifiers(ctx.ownBattlefield, ctx.opponentBattlefield ?? []);
       const isNonbasic = !/\bBasic\b/i.test(face.typeLine);

@@ -105,6 +105,8 @@ export interface BuildCardContextMenuArgs {
   /** "Add counter (X)" — increments the counter at slot `counterId` by
    *  1. Ports `PlayerActions::actAddCardCounter` (player_actions.cpp:1519). */
   onAddCardCounter: (counterId: number) => void;
+  /** Decrements an existing counter at slot `counterId` by 1. */
+  onRemoveCardCounter?: (counterId: number) => void;
   /** "Set counters (X)..." — opens a numeric modal to set the counter
    *  at slot `counterId` to an absolute value. Ports
    *  `actRequestSetCardCounterDialog` / `actSetCardCounter`. */
@@ -112,6 +114,8 @@ export interface BuildCardContextMenuArgs {
   /** "Add several counters" (cockatrice-commander#742): asks how many of the counter at slot `counterId` to add.
    *  `counterName` is its display name for the prompt. */
   onAddCardCounters: (counterId: number, counterName: string) => void;
+  /** Active counters on the anchor card, surfaced at the top of "Card counters" for quick remove/set. */
+  existingCounters?: readonly { id: number; value: number; counterType?: string }[];
   /** "Report issue" — opens the issue reporter prefilled with this card's name. */
   onReportIssue: () => void;
   /** Pre-built "Token: …" items appended to the bottom of the menu.
@@ -129,22 +133,58 @@ export interface BuildCardContextMenuArgs {
 export function buildCardContextMenu(args: BuildCardContextMenuArgs): ContextMenuItem[] {
   // Typed counters sit at the top of "Card counters" (cockatrice-commander#742); the add command still addresses a
   // counter by its canonical id. "Add several counters" asks how many of a type to add at once.
-  const typeName = (type: (typeof ADDABLE_COUNTER_TYPES)[number]) => {
-    const typeKey = COUNTER_LABEL_KEYS[normalizeCounterType(type) as keyof typeof COUNTER_LABEL_KEYS];
-    return counterDefinition(type) ? args.t(typeKey) : type;
+  const letters = ['A', 'B', 'C', 'D', 'E', 'F'] as const;
+  const counterLabel = (counterType: string | undefined, counterId?: number): string => {
+    if (counterType) {
+      const normalized = normalizeCounterType(counterType) as keyof typeof COUNTER_LABEL_KEYS;
+      const typeKey = COUNTER_LABEL_KEYS[normalized];
+      return typeKey && counterDefinition(counterType) ? args.t(typeKey) : counterType;
+    }
+    if (counterId != null && counterId >= 0 && counterId < letters.length) {
+      return letters[counterId];
+    }
+    return counterId != null ? `#${counterId}` : '';
   };
   const typeItems: ContextMenuItem[] = ADDABLE_COUNTER_TYPES.map((type) => ({
-    label: args.t('CardMenu.addCounterOfType', { type: typeName(type) }),
+    label: args.t('CardMenu.addCounterOfType', { type: counterLabel(type) }),
     counterType: type,
     onClick: () => args.onAddCardCounter(CANONICAL_COUNTER_IDS[type]),
   }));
   const severalItems: ContextMenuItem[] = ADDABLE_COUNTER_TYPES.map((type) => ({
-    label: args.t('CardMenu.addCountersOfType', { type: typeName(type) }),
+    label: args.t('CardMenu.addCountersOfType', { type: counterLabel(type) }),
     counterType: type,
-    onClick: () => args.onAddCardCounters(CANONICAL_COUNTER_IDS[type], typeName(type)),
+    onClick: () => args.onAddCardCounters(CANONICAL_COUNTER_IDS[type], counterLabel(type)),
   }));
+  const setTypedItems: ContextMenuItem[] = ADDABLE_COUNTER_TYPES.map((type) => ({
+    label: args.t('CardMenu.addCountersOfType', { type: counterLabel(type) }),
+    counterType: type,
+    onClick: () => args.onSetCardCounter(CANONICAL_COUNTER_IDS[type]),
+  }));
+  const existingCounterItems: ContextMenuItem[] = (args.existingCounters ?? [])
+    .filter((c) => c.value > 0)
+    .flatMap((c): ContextMenuItem[] => {
+      const label = counterLabel(c.counterType, c.id);
+      const badge = c.counterType
+        ? { counterType: c.counterType }
+        : c.id >= 0 && c.id < letters.length
+          ? { swatch: counterColorForId(c.id) }
+          : {};
+      return [
+        ...(args.onRemoveCardCounter
+          ? [{
+            label: args.t('CardMenu.removeCounterOfType', { type: label }),
+            ...badge,
+            onClick: () => args.onRemoveCardCounter?.(c.id),
+          }]
+          : []),
+        {
+          label: args.t('CardMenu.setCountersOfType', { type: label }),
+          ...badge,
+          onClick: () => args.onSetCardCounter(c.id),
+        },
+      ];
+    });
   const genericItems: ContextMenuItem[] = [];
-  const letters = ['A', 'B', 'C', 'D', 'E', 'F'] as const;
   // [Add, Set] shortcut actions per counter slot, read through
   // menuShortcut so rebinds update the menu chip immediately.
   // A/B/C ship Cockatrice defaults (Alt+. / Ctrl+. / Ctrl+>);
@@ -171,9 +211,11 @@ export function buildCardContextMenu(args: BuildCardContextMenuArgs): ContextMen
     });
   });
   const counterItems: ContextMenuItem[] = [
+    ...(existingCounterItems.length > 0 ? [...existingCounterItems, { divider: true } as ContextMenuItem] : []),
     ...typeItems,
     { divider: true },
     { label: args.t('CardMenu.addSeveralCounters'), submenu: severalItems },
+    { label: args.t('CardMenu.setTypedCounters'), submenu: setTypedItems },
     { label: args.t('CardMenu.genericCounters'), submenu: genericItems },
   ];
 

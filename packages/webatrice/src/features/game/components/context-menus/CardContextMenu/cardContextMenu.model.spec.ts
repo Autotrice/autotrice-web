@@ -163,6 +163,18 @@ describe('buildCardContextMenu', () => {
       '    time counters...',
       '    finality counters...',
       '    oil counters...',
+      '  Set typed counters',
+      '    +1/+1 counters...',
+      '    -1/-1 counters...',
+      '    loyalty counters...',
+      '    defense counters...',
+      '    lore counters...',
+      '    charge counters...',
+      '    shield counters...',
+      '    stun counters...',
+      '    time counters...',
+      '    finality counters...',
+      '    oil counters...',
       '  Generic counters (A–F)',
       ...['A', 'B', 'C', 'D', 'E', 'F'].flatMap((letter, i) => [
         ...(i > 0 ? ['    ---'] : []),
@@ -172,6 +184,35 @@ describe('buildCardContextMenu', () => {
       '---',
       'Report issue',
     ]);
+  });
+
+  it('surfaces active card counters with remove and set actions at the top of Card counters', () => {
+    const onRemoveCardCounter = vi.fn();
+    const onSetCardCounter = vi.fn();
+    const items = buildCardContextMenu(makeArgs({
+      existingCounters: [
+        { id: 102, counterType: 'loyalty', value: 3 },
+        { id: 0, value: 2 },
+        { id: 100, counterType: '+1/+1', value: 0 },
+      ],
+      onRemoveCardCounter,
+      onSetCardCounter,
+    }));
+    const lines = tree(items);
+    const start = lines.indexOf('Card counters') + 1;
+    expect(lines.slice(start, start + 6)).toEqual([
+      '  Remove loyalty counter',
+      '  Set loyalty counters...',
+      `  Remove A counter (${counterColorForId(0)})`,
+      `  Set A counters... (${counterColorForId(0)})`,
+      '  ---',
+      '  Add +1/+1 counter',
+    ]);
+    const countersMenu = items.find((i) => 'label' in i && i.label === 'Card counters') as { submenu: CardMenuItem[] };
+    find(countersMenu.submenu, 'Remove loyalty counter').onClick?.();
+    expect(onRemoveCardCounter).toHaveBeenCalledWith(102);
+    find(countersMenu.submenu, 'Set loyalty counters...').onClick?.();
+    expect(onSetCardCounter).toHaveBeenCalledWith(102);
   });
 
   it('enables Clear damage and offers Destroy only while damage is lethal', () => {
