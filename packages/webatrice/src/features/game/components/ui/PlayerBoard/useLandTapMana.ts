@@ -4,6 +4,7 @@ import { shownFaceName } from '../../context-menus/CardContextMenu/castFaces';
 import {
   resolveLandTapSideEffect,
   hasSacrificeManaAbility,
+  hasSelfSacrificeManaAbility,
   hasUnmodelledTapMana,
   resolveTapManaEntries,
   type LandManaContext,
@@ -325,7 +326,9 @@ export function useLandTapMana({
             // Production the client cannot model (e.g. "each color among ..."): the server decides it.
             || hasUnmodelledTapMana(card, meta, landManaContext)
             // MANA-SAC: "Sacrifice a creature: Add ..." (with or without {T}): the server asks what to sacrifice.
-            || hasSacrificeManaAbility(card, meta));
+            || hasSacrificeManaAbility(card, meta)
+            // Treasure, Lotus Petal: the ability sacrifices the card itself (cockatrice-commander#1199).
+            || hasSelfSacrificeManaAbility(card, meta));
         (makesMana ? toServer : byHand).push(card);
       }
       tapByClient(byHand);

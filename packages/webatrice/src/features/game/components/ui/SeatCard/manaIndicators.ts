@@ -1378,6 +1378,32 @@ export function hasSacrificeManaAbility(card: LandBoardCard, meta: SeatCardMeta 
   });
 }
 
+/**
+ * The card has a mana ability that sacrifices the card itself: Treasure (`{T}, Sacrifice this token: Add one mana of
+ * any color.`), Gold, Lotus Petal (cockatrice-commander#1199). The client's own
+ * tables skip every sacrifice cost, so without this a click only taps the card; the server pays the whole cost.
+ */
+export function hasSelfSacrificeManaAbility(card: LandBoardCard, meta: SeatCardMeta | undefined): boolean {
+  const faceName = boardCardFaceName(card);
+  const text = getActiveFaceMeta(faceName, meta)?.text;
+  if (!text) {
+    return false;
+  }
+  const self = new RegExp(
+    `^(\\{T\\},\\s*)?sacrifice (this (artifact|token|creature|land|enchantment|permanent)|CARDNAME|${escapeRegExp(faceName)})$`,
+    'i',
+  );
+  return stripReminderAndQuotedText(text).split('\n').some((rawLine) => {
+    const line = rawLine.trim();
+    const colon = line.indexOf(':');
+    return colon > 0 && /\bAdd\b/i.test(line.slice(colon + 1)) && self.test(line.slice(0, colon).trim());
+  });
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 export function hasUnmodelledTapMana(
   card: LandBoardCard,
   meta: SeatCardMeta | undefined,
