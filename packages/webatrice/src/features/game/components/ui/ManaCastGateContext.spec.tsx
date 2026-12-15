@@ -51,6 +51,7 @@ const META = new Map<string, SeatCardMeta>([
     text: 'You may pay 1 life and exile a blue card from your hand rather than pay this spell\'s mana cost.\nCounter target spell.',
   }],
   ['Goldvein Hydra', { typeLine: 'Creature — Hydra', manaCost: '{X}{G}' }],
+  ['Genesis Hydra', { typeLine: 'Creature — Plant Hydra', manaCost: '{X}{G}{G}' }],
   // A modal DFC whose back face is a land (I-006).
   ['Test Monk', {
     typeLine: 'Creature — Human Monk // Land',
@@ -122,6 +123,7 @@ function setup({
           makeCard({ id: 19, name: 'Fierce Guardianship' }),
           makeCard({ id: 22, name: 'Force of Will' }),
           makeCard({ id: 23, name: 'Goldvein Hydra' }),
+          makeCard({ id: 24, name: 'Genesis Hydra' }),
         ],
         stack: [makeCard({ id: 20, name: 'Cultivate' })],
         grave: [makeCard({ id: 21, name: 'Sol Ring' })],
@@ -928,6 +930,60 @@ describe('ManaCastGateContext', () => {
         expect(payment.u).toBe(1);
         expect((payment.w ?? 0) + (payment.u ?? 0) + (payment.b ?? 0) + (payment.r ?? 0) + (payment.g ?? 0) + (payment.c ?? 0)).toBe(2);
       });
+    });
+
+    it('targets the cast spell (not a same-named SpellCast trigger token above it) when sending Command_PayCost', async () => {
+      const { gate, payCost, store } = setup({ mana: { g: 2, u: 3 } });
+
+      const commitWithSelfTrigger = vi.fn((callbacks?: MoveCommitCallbacks) => {
+        store.dispatch(games.Actions.cardMovedBetweenZones({
+          gameId: 1,
+          fromPlayerId: 1,
+          fromZone: ZoneName.HAND,
+          fromCardId: 24,
+          toPlayerId: 1,
+          toZone: ZoneName.STACK,
+          card: makeCard({ id: 524, name: 'Genesis Hydra', destroyOnZoneChange: false }),
+        }));
+        // Servatrice fires Genesis Hydra's SpellCast trigger during Command_MoveCard, putting a
+        // same-named trigger offer token on top of the stack above the spell itself.
+        store.dispatch(games.Actions.tokenCreated({
+          gameId: 1,
+          playerId: 1,
+          data: {
+            zoneName: ZoneName.STACK,
+            cardId: 525,
+            cardName: 'Genesis Hydra',
+            x: -1,
+            y: 0,
+            faceDown: false,
+            color: '',
+            pt: '',
+            annotation: 'When you cast...',
+            destroyOnZoneChange: true,
+            cardProviderId: '',
+            abilityToken: true,
+            abilitySourceId: 524,
+            abilityIndex: -1,
+          } as never,
+        }));
+        callbacks?.onSuccess?.();
+      });
+
+      act(() => gate().gateMove(move({ cardsToMove: { card: [{ cardId: 24 }] } }), commitWithSelfTrigger));
+      fireEvent.change(screen.getByLabelText('CastManaDialog.xLabel'), { target: { value: '3' } });
+      fireEvent.click(screen.getByRole('button', { name: 'CastManaDialog.payAndCast' }));
+
+      await waitFor(() => expect(payCost).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({
+          cardId: 524,
+          x: 3,
+          payment: { w: 0, u: 3, b: 0, r: 0, g: 2, c: 0 },
+        }),
+        expect.any(Function),
+      ));
+      expect(payCost.mock.calls.filter(([, p]) => !p.preview && p.cardId === 525)).toHaveLength(0);
     });
   });
 });
