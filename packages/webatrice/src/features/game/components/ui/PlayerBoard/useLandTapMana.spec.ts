@@ -605,6 +605,44 @@ describe('useLandTapMana', () => {
       expect(result.current.activeManaChoice).toBeNull();
     });
 
+    it('sends a Treasure to the server instead of only tapping it (cockatrice-commander#1199)', () => {
+      const treasure: SeatCardMeta = {
+        typeLine: 'Token Artifact — Treasure',
+        text: '{T}, Sacrifice this artifact: Add one mana of any color.',
+      };
+      const server = makeServer();
+      const counterCommands = makeCounterCommands();
+      const { result } = renderHook(() => useLandTapMana({
+        isSelf: true,
+        manaCounters: MANA_COUNTERS,
+        counterCommands,
+        landManaContext: { cardMetaByName: new Map(cardMetaByName).set('Treasure', treasure), ownBattlefield: [] },
+        serverMana: server,
+      }));
+      let claimed: readonly string[] = [];
+      act(() => {
+        claimed = result.current.onTapCards([makeCard('128', 'Treasure')]);
+      });
+      expect(claimed).toEqual(['128']);
+      expect(server.tapForMana).toHaveBeenCalledWith(128, -1, undefined, expect.any(Function));
+      expect(server.tapByHand).not.toHaveBeenCalled();
+
+      const onResult = server.tapForMana.mock.calls[0][3] as Parameters<ServerManaCommands['tapForMana']>[3];
+      const option = (mana: string) => ({
+        abilityIndex: 0, mana, amount: 1, selfDamage: 0, lifeCost: 0, sacrificesSelf: true, triggerDamage: 0,
+      });
+      act(() => onResult({
+        status: 'needsChoice',
+        abilityIndex: 0,
+        options: ['W', 'U', 'B', 'R', 'G'],
+        amount: 1,
+        detailedOptions: ['W', 'U', 'B', 'R', 'G'].map(option),
+      }));
+      expect(result.current.activeManaChoice?.options).toEqual(['W', 'U', 'B', 'R', 'G']);
+      expect(result.current.activeManaChoice?.server).toBeDefined();
+      expect(counterCommands.increment).not.toHaveBeenCalled();
+    });
+
     it('skipping the sacrifice pick taps nothing by hand', () => {
       const server = makeServer();
       const { result } = renderHook(() => useLandTapMana({

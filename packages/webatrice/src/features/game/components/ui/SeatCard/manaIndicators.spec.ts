@@ -3,6 +3,7 @@ import type { SeatCardMeta } from '../PlayerBoard/useSeatCardMetadata';
 import {
   deriveCommanderColorIdentity,
   hasSacrificeManaAbility,
+  hasSelfSacrificeManaAbility,
   parseChosenColorAnnotation,
   parseManaCostPips,
   resolveBattlefieldMana,
@@ -686,5 +687,32 @@ describe('hasSacrificeManaAbility', () => {
       options: ['R'],
       amount: 1,
     });
+  });
+});
+
+describe('hasSelfSacrificeManaAbility (cockatrice-commander#1199)', () => {
+  const artifact = (text: string) => ({ typeLine: 'Artifact', text });
+
+  it('finds mana abilities that sacrifice the card itself, in old and new wording', () => {
+    expect(hasSelfSacrificeManaAbility(
+      { name: 'Treasure' },
+      artifact('{T}, Sacrifice this artifact: Add one mana of any color.'),
+    )).toBe(true);
+    expect(hasSelfSacrificeManaAbility(
+      { name: 'Treasure' },
+      artifact('{T}, Sacrifice this token: Add one mana of any color.'),
+    )).toBe(true);
+    expect(hasSelfSacrificeManaAbility(
+      { name: 'Lotus Petal' },
+      artifact('{T}, Sacrifice Lotus Petal: Add one mana of any color.'),
+    )).toBe(true);
+    expect(hasSelfSacrificeManaAbility({ name: 'Gold' }, artifact('Sacrifice this artifact: Add one mana of any color.'))).toBe(true);
+  });
+
+  it('ignores sacrificing other permanents, non-mana abilities and cards without text', () => {
+    expect(hasSelfSacrificeManaAbility({ name: 'Ashnod\'s Altar' }, artifact('Sacrifice a creature: Add {C}{C}.'))).toBe(false);
+    expect(hasSelfSacrificeManaAbility({ name: 'Food' }, artifact('{2}, {T}, Sacrifice this artifact: You gain 3 life.'))).toBe(false);
+    expect(hasSelfSacrificeManaAbility({ name: 'Clue' }, artifact('{2}, Sacrifice this artifact: Draw a card.'))).toBe(false);
+    expect(hasSelfSacrificeManaAbility({ name: 'Treasure' }, undefined)).toBe(false);
   });
 });
