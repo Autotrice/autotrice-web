@@ -12,7 +12,8 @@ const hostnameOf = (host: string): string => {
 };
 
 export function isLocalTargetHost(host: string): boolean {
-  const hostname = host.split('/')[0].toLowerCase();
+  // `localhost:4173/servatrice` is local too: the port is not part of the name.
+  const hostname = hostnameOf(host);
   return LOCAL_HOSTNAMES.has(hostname) || hostname.endsWith('.localhost');
 }
 

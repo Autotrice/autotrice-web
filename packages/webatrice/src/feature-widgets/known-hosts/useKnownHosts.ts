@@ -4,12 +4,34 @@ import { DefaultHosts } from '@app/utils';
 
 import { createSharedStore, Loadable, useSharedStore } from '@app/hooks';
 
+import { isLockedServer, LOCKED_SERVER } from './serverLock';
+
 export interface KnownHostsValue {
   hosts: HostDTO[];
   selectedHost: HostDTO;
 }
 
+/**
+ * A production build only knows the site's own server (#356): its stored entry (kept, so saved logins still work)
+ * is the whole list, created and selected on first load. Other stored servers stay in the database but are not
+ * offered.
+ */
+const loadLocked = async (locked: Host): Promise<HostDTO[]> => {
+  let own = (await HostDTO.getAll()).find((h) => isLockedServer(h, locked));
+  if (!own) {
+    own = await HostDTO.get((await HostDTO.add({ ...locked, lastSelected: true })) as number);
+  }
+  if (!own.lastSelected) {
+    own.lastSelected = true;
+    await own.save();
+  }
+  return [own];
+};
+
 const loadAll = async (): Promise<HostDTO[]> => {
+  if (LOCKED_SERVER) {
+    return loadLocked(LOCKED_SERVER);
+  }
   let hosts = await HostDTO.getAll();
   if (!hosts?.length) {
     await HostDTO.bulkAdd(DefaultHosts);
@@ -76,6 +98,9 @@ const select = async (id: number): Promise<void> => {
 
 const add = async (host: Host): Promise<HostDTO> => {
   const { hosts, selectedHost } = requireValue('add');
+  if (LOCKED_SERVER) {
+    throw new Error('useKnownHosts.add: this client only connects to its own server');
+  }
   const created = await HostDTO.get((await HostDTO.add(host)) as number);
   store.setValue({ hosts: [...hosts, created], selectedHost });
   return created;
@@ -98,6 +123,9 @@ export const updateKnownHost = async (id: number, patch: Partial<HostDTO>): Prom
 
 const remove = async (id: number): Promise<void> => {
   const { hosts, selectedHost } = requireValue('remove');
+  if (LOCKED_SERVER) {
+    return;
+  }
   await HostDTO.delete(id);
   const next = hosts.filter((h) => h.id !== id);
   let nextSelected = selectedHost;

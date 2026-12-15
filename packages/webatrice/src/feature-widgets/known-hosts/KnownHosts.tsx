@@ -21,6 +21,7 @@ import { getHostPort } from '@app/utils';
 import KnownHostDialog from './KnownHostDialog';
 import { TestConnection, useKnownHostsComponent } from './useKnownHostsComponent';
 import { publicServerOptions, refreshPublicServers, usePublicServers } from './usePublicServers';
+import { LOCKED_SERVER } from './serverLock';
 
 const SUMMARY_STATUS_KEYS: Record<TestConnection, string> = {
   [TestConnection.TESTING]: 'KnownHosts.summary.testing',
@@ -67,7 +68,13 @@ const KnownHosts = ({ onChange, error, touched, disabled, variant = 'field' }: K
     triggerRef.current?.focus();
   };
 
+  // A production build has one server (#356): no list to open, nothing to add.
+  const locked = LOCKED_SERVER != null;
+
   const toggle = () => {
+    if (locked) {
+      return;
+    }
     setActiveId(undefined);
     setOpen((o) => !o);
   };
@@ -220,7 +227,7 @@ const KnownHosts = ({ onChange, error, touched, disabled, variant = 'field' }: K
             />
           </button>
         )}
-        <button
+        {!locked && <button
           type="button"
           disabled={disabled}
           onClick={toggle}
@@ -236,7 +243,7 @@ const KnownHosts = ({ onChange, error, touched, disabled, variant = 'field' }: K
             size={14}
             className={['transition-transform', open ? 'rotate-180' : ''].join(' ')}
           />
-        </button>
+        </button>}
       </div>
     </div>
   );
@@ -273,17 +280,19 @@ const KnownHosts = ({ onChange, error, touched, disabled, variant = 'field' }: K
           {showError ? error : t('KnownHosts.summary.none')}
         </p>
       )}
-      <Button
-        ref={triggerRef}
-        size="sm"
-        variant="ghost"
-        disabled={disabled}
-        onClick={toggle}
-        aria-expanded={open}
-        aria-controls={open ? popupId : undefined}
-      >
-        {t('KnownHosts.change')}
-      </Button>
+      {!locked && (
+        <Button
+          ref={triggerRef}
+          size="sm"
+          variant="ghost"
+          disabled={disabled}
+          onClick={toggle}
+          aria-expanded={open}
+          aria-controls={open ? popupId : undefined}
+        >
+          {t('KnownHosts.change')}
+        </Button>
+      )}
     </div>
   );
 

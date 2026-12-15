@@ -15,6 +15,11 @@ describe('buildWebSocketUrl', () => {
     );
   });
 
+  it('uses ws:// for a local proxied host that carries a port (a locked production build on localhost)', () => {
+    expect(buildWebSocketUrl('localhost:4173/servatrice', '4173')).toBe('ws://localhost:4173/servatrice');
+    expect(buildWebSocketUrl('127.0.0.1:8080/servatrice', '8080')).toBe('ws://127.0.0.1:8080/servatrice');
+  });
+
   it('preserves multi-segment proxy paths', () => {
     expect(buildWebSocketUrl('example.com/foo/bar', '443')).toBe(
       'wss://example.com/foo/bar',
