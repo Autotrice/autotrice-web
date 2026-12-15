@@ -2,6 +2,9 @@
   "CastManaDialog": {
     "title": "Pay mana for {card}",
     "cost": "Cost",
+    "xLabel": "X",
+    "reducedBy": "Reduced by {name}",
+    "increasedBy": "Increased by {name}",
     "commanderTax": "+{amount} commander tax",
     "landFace": "Land",
     "landFaceReady": "Land face — no mana required.",

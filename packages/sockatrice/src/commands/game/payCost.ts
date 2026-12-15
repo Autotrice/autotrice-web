@@ -107,6 +107,10 @@ export interface PayCostParams {
   x?: number;
   /** Pay even though restricted mana may not pay for this. Only a deliberate override sets it; read with `payment`. */
   force?: boolean;
+  /** Preview only: source zone of the card when pricing before moving to stack (e.g. `hand`, `command`). */
+  zone?: string;
+  /** Active face name to price for split/adventure/MDFC cards during a zone preview. */
+  activeFace?: string;
 }
 
 function amounts(pool: { w?: number; u?: number; b?: number; r?: number; g?: number; c?: number } | undefined): ManaAmounts {
@@ -173,7 +177,7 @@ export function payCost(
   params: PayCostParams,
   onResult: (result: PayCostResult) => void,
 ): void {
-  const { payment, sources, force, ...rest } = params;
+  const { payment, sources, force, zone, activeFace, ...rest } = params;
   WebClient.instance.protobuf.sendGameCommand(
     gameId,
     Command_PayCost_ext,
@@ -181,6 +185,8 @@ export function payCost(
       ...rest,
       understandsRestrictionRefusal: true,
       ...(force ? { force: true } : {}),
+      ...(zone ? { zone } : {}),
+      ...(activeFace ? { activeFace } : {}),
       ...(payment ? { payment: amounts(payment) } : {}),
       sources: (sources ?? []).map((s) => ({
         cardId: s.cardId,

@@ -50,6 +50,7 @@ const META = new Map<string, SeatCardMeta>([
     manaCost: '{3}{U}{U}',
     text: 'You may pay 1 life and exile a blue card from your hand rather than pay this spell\'s mana cost.\nCounter target spell.',
   }],
+  ['Goldvein Hydra', { typeLine: 'Creature — Hydra', manaCost: '{X}{G}' }],
   // A modal DFC whose back face is a land (I-006).
   ['Test Monk', {
     typeLine: 'Creature — Human Monk // Land',
@@ -120,6 +121,7 @@ function setup({
           makeCard({ id: 18, name: 'Maddening Cacophony' }),
           makeCard({ id: 19, name: 'Fierce Guardianship' }),
           makeCard({ id: 22, name: 'Force of Will' }),
+          makeCard({ id: 23, name: 'Goldvein Hydra' }),
         ],
         stack: [makeCard({ id: 20, name: 'Cultivate' })],
         grave: [makeCard({ id: 21, name: 'Sol Ring' })],
@@ -341,7 +343,7 @@ describe('ManaCastGateContext', () => {
     fireEvent.click(screen.getByRole('button', { name: 'CastManaDialog.castFree' }));
     expect(commit).toHaveBeenCalledOnce();
     expect(incCounter).not.toHaveBeenCalled();
-    expect(payCost).not.toHaveBeenCalled();
+    expect(payCost.mock.calls.filter(([, p]) => !p.preview)).toHaveLength(0);
   });
 
   it('opens CastManaDialog for ambiguous generic mana and sends chosen payment via Command_PayCost', () => {
@@ -364,7 +366,7 @@ describe('ManaCastGateContext', () => {
       }),
       expect.any(Function),
     );
-    const sentPayment = payCost.mock.calls[0][1].payment!;
+    const sentPayment = payCost.mock.calls.filter(([, p]) => !p.preview)[0][1].payment!;
     expect((sentPayment.g ?? 0) + (sentPayment.w ?? 0) + (sentPayment.u ?? 0)).toBe(3);
     expect(incCounter).not.toHaveBeenCalled();
   });
@@ -552,7 +554,7 @@ describe('ManaCastGateContext', () => {
       fireEvent.click(screen.getByRole('button', { name: 'CastManaDialog.playLand' }));
 
       expect(commit).toHaveBeenCalledWith(undefined, { activeFace: 'Test Peak', asLand: true });
-      expect(payCost).not.toHaveBeenCalled();
+      expect(payCost.mock.calls.filter(([, p]) => !p.preview)).toHaveLength(0);
       expect(incCounter).not.toHaveBeenCalled();
     });
   });
@@ -748,6 +750,124 @@ describe('ManaCastGateContext', () => {
 
       await waitFor(() => expect(payCost.mock.calls.length).toBeGreaterThan(callsBefore));
       expect(within(screen.getByRole('dialog')).getByRole('status')).toHaveTextContent('PayCostDialog.forced');
+    });
+
+    it('forwards chosen X from CastManaDialog to Command_PayCost when casting an X spell', async () => {
+      const { gate, payCost, commitToStack } = setup({ mana: { g: 1, u: 3 } });
+      const commit = commitToStack(23, 223, 'Goldvein Hydra');
+
+      act(() => gate().gateMove(move({ cardsToMove: { card: [{ cardId: 23 }] } }), commit));
+      fireEvent.change(screen.getByLabelText('CastManaDialog.xLabel'), { target: { value: '3' } });
+      fireEvent.click(screen.getByRole('button', { name: 'CastManaDialog.payAndCast' }));
+
+      await waitFor(() => expect(payCost).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({
+          cardId: 223,
+          x: 3,
+          payment: { w: 0, u: 3, b: 0, r: 0, g: 1, c: 0 },
+        }),
+        expect.any(Function),
+      ));
+    });
+
+    it('displays live server cost reduction preview in CastManaDialog and submits the reduced payment', async () => {
+      const { gate, payCost, commitToStack } = setup({
+        mana: { u: 1, g: 1 },
+        payCostImpl: (_gameId, params, onResult) => {
+          if (params.preview) {
+            onResult({
+              status: 'plan',
+              plan: makePayCostPlan({
+                status: 'forced',
+                paid: false,
+                cost: '1 U',
+                baseCost: '2 U',
+                pool: { w: 0, u: 1, b: 0, r: 0, g: 1, c: 0 },
+                spend: { w: 0, u: 1, b: 0, r: 0, g: 1, c: 0 },
+                adjustments: [{ cardId: 90, cardName: 'Goblin Electromancer', raise: false }],
+              }),
+            });
+            return;
+          }
+          onResult({ status: 'plan', plan: makePayCostPlan({ paid: true }) });
+        },
+      });
+      const commit = commitToStack(19, 219, 'Fierce Guardianship');
+
+      act(() => gate().gateMove(move({ cardsToMove: { card: [{ cardId: 19 }] } }), commit));
+
+      await waitFor(() => expect(payCost).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({ cardId: 19, zone: 'hand', preview: true }),
+        expect.any(Function),
+      ));
+      await waitFor(() => expect(screen.getByTestId('cast-mana-base-cost')).toBeInTheDocument());
+      expect(screen.getByTestId('cast-mana-adjustments')).toHaveTextContent('CastManaDialog.reducedBy');
+
+      fireEvent.click(screen.getByRole('button', { name: 'CastManaDialog.payAndCast' }));
+      await waitFor(() => expect(payCost).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({
+          cardId: 219,
+          payment: { w: 0, u: 1, b: 0, r: 0, g: 1, c: 0 },
+        }),
+        expect.any(Function),
+      ));
+    });
+
+    it('re-queries server preview with x when X changes in CastManaDialog and submits reduced cost + x', async () => {
+      const { gate, payCost, commitToStack } = setup({
+        mana: { g: 1, u: 2 },
+        payCostImpl: (_gameId, params, onResult) => {
+          if (params.preview) {
+            const xVal = params.x ?? 0;
+            const totalGeneric = Math.max(0, xVal - 1);
+            onResult({
+              status: 'plan',
+              plan: makePayCostPlan({
+                status: totalGeneric <= 2 ? 'forced' : 'insufficient',
+                paid: false,
+                cost: totalGeneric > 0 ? `${totalGeneric} G` : 'G',
+                baseCost: xVal > 0 ? `${xVal} G` : 'X G',
+                xPaid: params.x,
+                pool: { w: 0, u: 2, b: 0, r: 0, g: 1, c: 0 },
+                spend: { w: 0, u: Math.min(2, totalGeneric), b: 0, r: 0, g: 1, c: 0 },
+                shortfall: Math.max(0, totalGeneric - 2),
+                adjustments: [{ cardId: 91, cardName: 'Gargos, Vicious Watcher', raise: false }],
+              }),
+            });
+            return;
+          }
+          onResult({ status: 'plan', plan: makePayCostPlan({ paid: true }) });
+        },
+      });
+      const commit = commitToStack(23, 323, 'Goldvein Hydra');
+
+      act(() => gate().gateMove(move({ cardsToMove: { card: [{ cardId: 23 }] } }), commit));
+      await waitFor(() => expect(screen.getByTestId('cast-mana-adjustments')).toHaveTextContent('CastManaDialog.reducedBy'));
+
+      fireEvent.change(screen.getByLabelText('CastManaDialog.xLabel'), { target: { value: '3' } });
+      await waitFor(() => expect(payCost).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({ cardId: 23, zone: 'hand', preview: true, x: 3 }),
+        expect.any(Function),
+      ));
+      await waitFor(() =>
+        expect(within(screen.getByTestId('cast-mana-dialog')).getByRole('status')).toHaveTextContent(
+          'CastManaDialog.readyWithX',
+        ));
+
+      fireEvent.click(screen.getByRole('button', { name: 'CastManaDialog.payAndCast' }));
+      await waitFor(() => expect(payCost).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({
+          cardId: 323,
+          x: 3,
+          payment: { w: 0, u: 2, b: 0, r: 0, g: 1, c: 0 },
+        }),
+        expect.any(Function),
+      ));
     });
   });
 });

@@ -10,7 +10,7 @@ import { useAppSelector, type RootState } from '@app/store';
 import { hasMorphOrDisguise } from '../context-menus/CardContextMenu/handCardMenu.actions';
 import { useManaCommands } from './GameBoardCell/useManaCommands';
 import { useIncrementCounterFor } from './GameBoardCell/usePlayerCounterCommands';
-import CastManaDialog from './PlayerBoard/CastManaDialog';
+import CastManaDialog, { type CastManaPreviewParams } from './PlayerBoard/CastManaDialog';
 import PayCostDialog, { type PayCostError } from './PlayerBoard/PayCostDialog';
 import { planHasX } from './PlayerBoard/usePayCost';
 import {
@@ -161,7 +161,14 @@ export interface ManaCastGateController {
   gate: ManaCastGate;
   pending: PendingCast | null;
   serverPayCost: ServerPayCostOffer | null;
-  confirmPayment: (spend: ManaPool, life: number, face?: CastableFaceCost) => void;
+  confirmPayment: (
+    spend: ManaPool,
+    life: number,
+    face?: CastableFaceCost,
+    kickerChoice?: KickerChoice,
+    needsServerPay?: boolean,
+    x?: number | null,
+  ) => void;
   castFree: (face?: CastableFaceCost) => void;
   playLand: (face: CastableFaceCost) => void;
   cancel: () => void;
@@ -170,6 +177,7 @@ export interface ManaCastGateController {
   chooseServerPayCostX: (x: number) => void;
   refreshServerPayCost: () => void;
   dismissServerPayCost: () => void;
+  manaCommands: ReturnType<typeof useManaCommands>;
 }
 
 const ManaCastGateContext = createContext<ManaCastGate | null>(null);
@@ -285,6 +293,7 @@ export function useManaCastGateController({
       kickerOptions?: KickerOptions | null;
       kickerChoice?: KickerChoice;
       needsServerPay?: boolean;
+      x?: number | null;
     }) => {
       const {
         playerId,
@@ -300,6 +309,7 @@ export function useManaCastGateController({
         kickerOptions,
         kickerChoice,
         needsServerPay,
+        x,
       } = args;
       if (gameId == null || !manaCommands || targetZone !== ZoneName.STACK) {
         deductResources(playerId, spend, life);
@@ -421,6 +431,7 @@ export function useManaCastGateController({
               payment: toWireMana(spend),
               ...(life > 0 ? { life } : {}),
               ...kickerParams(kickerChoice),
+              ...(x != null ? { x } : {}),
             },
             (result) => {
               if (!mountedRef.current) {
@@ -777,6 +788,7 @@ export function useManaCastGateController({
       face?: CastableFaceCost,
       kickerChoice?: KickerChoice,
       needsServerPay?: boolean,
+      x?: number | null,
     ) => {
       if (!pending) {
         return;
@@ -795,6 +807,7 @@ export function useManaCastGateController({
         kickerOptions: current.kickerOptions,
         kickerChoice,
         needsServerPay,
+        x,
         ...(face && !current.faceDown ? { play: { activeFace: face.label, asLand: false } } : {}),
       });
     },
@@ -973,6 +986,7 @@ export function useManaCastGateController({
     chooseServerPayCostX,
     refreshServerPayCost,
     dismissServerPayCost,
+    manaCommands,
   };
 }
 
@@ -997,7 +1011,27 @@ export function ManaCastGateProvider({
     chooseServerPayCostX,
     refreshServerPayCost,
     dismissServerPayCost,
+    manaCommands,
   } = controller;
+
+  const [previewState, setPreviewState] = useState<{
+    cardId: number;
+    activeFace?: string;
+    kickerChoice: KickerChoice;
+    x: number | null;
+  } | null>(null);
+  const [serverPreview, setServerPreview] = useState<{
+    cardId: number;
+    plan: GameCommands.PayCostPlan | null;
+  } | null>(null);
+  const previewSeqRef = useRef(0);
+  const previewMountedRef = useRef(true);
+  useEffect(() => {
+    previewMountedRef.current = true;
+    return () => {
+      previewMountedRef.current = false;
+    };
+  }, []);
 
   // Read live counters and verify the pending card is still in its source zone.
   const countersMap = useAppSelector((state) =>
@@ -1034,6 +1068,105 @@ export function ManaCastGateProvider({
   }, [serverPayCost, stackCardStillPresent, dismissServerPayCost]);
 
   const liveSnapshot = useMemo(() => readCounterSnapshot(countersMap), [countersMap]);
+  const livePoolKey = pending != null
+    ? `${liveSnapshot.pool.W},${liveSnapshot.pool.U},${liveSnapshot.pool.B},${liveSnapshot.pool.R},`
+      + `${liveSnapshot.pool.G},${liveSnapshot.pool.C},${liveSnapshot.lifeCounter?.value ?? ''}`
+    : null;
+  const pendingCardId = pending?.cardId;
+  const pendingStartZone = pending?.startZone;
+  const pendingTargetZone = pending?.targetZone;
+  const pendingFaceDown = pending?.faceDown ?? false;
+  const activePreviewState = previewState?.cardId === pendingCardId ? previewState : null;
+  const previewFace = activePreviewState?.activeFace ?? (pending && pending.faces.length > 1 && !pending.faces[0]?.isLand
+    ? pending.faces[0]?.label
+    : undefined);
+  const previewKicker = activePreviewState?.kickerChoice ?? NO_KICKER_CHOICE;
+  const previewX = activePreviewState?.x ?? null;
+
+  useEffect(() => {
+    if (
+      pendingCardId == null
+      || pendingStartZone == null
+      || !cardStillPresent
+      || pendingTargetZone !== ZoneName.STACK
+      || pendingFaceDown
+      || !manaCommands
+    ) {
+      setServerPreview(null);
+      return;
+    }
+    const seq = ++previewSeqRef.current;
+    const cardId = pendingCardId;
+    manaCommands.payCost(
+      {
+        cardId,
+        zone: pendingStartZone,
+        preview: true,
+        ...(previewFace ? { activeFace: previewFace } : {}),
+        ...kickerParams(previewKicker),
+        ...(previewX != null ? { x: previewX } : {}),
+      },
+      (result) => {
+        if (!previewMountedRef.current || previewSeqRef.current !== seq) {
+          return;
+        }
+        if (result.status === 'plan' && !result.plan.paid) {
+          setServerPreview({ cardId, plan: result.plan });
+        } else {
+          setServerPreview(null);
+        }
+      },
+    );
+  }, [
+    pendingCardId,
+    pendingStartZone,
+    pendingTargetZone,
+    pendingFaceDown,
+    cardStillPresent,
+    manaCommands,
+    previewFace,
+    previewKicker,
+    previewX,
+    livePoolKey,
+  ]);
+
+  const handlePreviewChange = useCallback(
+    (params: CastManaPreviewParams) => {
+      if (pending == null) {
+        return;
+      }
+      const nextCardId = pending.cardId;
+      setPreviewState((prev) => (
+        prev
+        && prev.cardId === nextCardId
+        && prev.activeFace === params.activeFace
+        && prev.kickerChoice.kicks === params.kickerChoice.kicks
+        && prev.kickerChoice.buyback === params.kickerChoice.buyback
+        && prev.kickerChoice.altCost === params.kickerChoice.altCost
+        && prev.x === params.x
+          ? prev
+          : { cardId: nextCardId, ...params }
+      ));
+    },
+    [pending],
+  );
+
+  const handleServerXChange = useCallback(
+    (x: number | null) => {
+      if (pending == null) {
+        return;
+      }
+      const nextCardId = pending.cardId;
+      setPreviewState((prev) => ({
+        cardId: nextCardId,
+        activeFace: prev?.cardId === nextCardId ? prev.activeFace : previewFace,
+        kickerChoice: prev?.cardId === nextCardId ? prev.kickerChoice : NO_KICKER_CHOICE,
+        x,
+      }));
+    },
+    [pending, previewFace],
+  );
+
   const serverSnapshot = useMemo(() => readCounterSnapshot(serverCountersMap), [serverCountersMap]);
   const serverPoolKey = serverPayCost != null
     ? `${serverSnapshot.pool.W},${serverSnapshot.pool.U},${serverSnapshot.pool.B},${serverSnapshot.pool.R},`
@@ -1057,6 +1190,7 @@ export function ManaCastGateProvider({
       {children}
       {pending && cardStillPresent && (
         <CastManaDialog
+          key={pending.cardId}
           cardName={pending.cardName}
           faces={pending.faces}
           commanderTax={pending.commanderTax}
@@ -1064,6 +1198,10 @@ export function ManaCastGateProvider({
           availableLife={liveSnapshot.lifeCounter?.value}
           kickerOptions={pending.kickerOptions}
           kickerManaCosts={pending.kickerManaCosts}
+          serverPlan={serverPreview?.cardId === pending.cardId ? serverPreview.plan : null}
+          serverX={previewX}
+          onServerXChange={handleServerXChange}
+          onPreviewChange={handlePreviewChange}
           onPayAndCast={confirmPayment}
           onCastFree={castFree}
           onPlayLand={playLand}
