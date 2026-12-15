@@ -222,14 +222,26 @@ export default function BattlefieldCardMenu() {
     const attack = combat.attackOf(cardIdNum);
     abilityItems.push({
       label: t('CombatBar.attack'),
-      submenu: combat.opponents.map((opponent) => ({
-        label: opponent.name,
-        checked: attack?.defenderPlayerId === opponent.id && attack.defenderCardId < 0,
-        onClick: () => {
-          combat.declare(cardIdNum, opponent.id);
-          closeSeatCardMenu();
+      submenu: combat.opponents.flatMap((opponent) => [
+        {
+          label: opponent.name,
+          checked: attack?.defenderPlayerId === opponent.id && attack.defenderCardId < 0,
+          onClick: () => {
+            combat.declare(cardIdNum, opponent.id);
+            closeSeatCardMenu();
+          },
         },
-      })),
+        ...combat.attackablePermanents
+          .filter((perm) => perm.playerId === opponent.id)
+          .map((perm) => ({
+            label: `${perm.cardName} (${opponent.name})`,
+            checked: attack?.defenderPlayerId === opponent.id && attack.defenderCardId === perm.cardId,
+            onClick: () => {
+              combat.declare(cardIdNum, opponent.id, perm.cardId);
+              closeSeatCardMenu();
+            },
+          })),
+      ]),
     });
     if (attack) {
       abilityItems.push({

@@ -179,6 +179,14 @@ export function useCombatPick({ listen = false }: { listen?: boolean } = {}): Co
       const el = e.target instanceof Element ? e.target : null;
       const card = arrowCardAt(el);
       if (card) {
+        if (current && card.zone === ZoneName.TABLE && api.isAttackablePermanent(card.playerId, card.cardId)) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (!declareSelected(card.playerId, card.cardId)) {
+            setArmedDefender(gameId, { playerId: card.playerId, cardId: card.cardId, owner: local });
+          }
+          return;
+        }
         if (card.zone !== ZoneName.TABLE || card.playerId !== local) {
           return;
         }
