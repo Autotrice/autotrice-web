@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import type { GameCommands } from '@cockatrice/sockatrice';
+import { shownFaceName } from '../../context-menus/CardContextMenu/castFaces';
 import {
   resolveLandTapSideEffect,
   hasSacrificeManaAbility,
@@ -108,7 +109,7 @@ export function useLandTapMana({
           continue;
         }
         const meta = landManaContext.cardMetaByName.get(card.name);
-        const sideEffect = bonusOnly ? null : resolveLandTapSideEffect(card.name, meta);
+        const sideEffect = bonusOnly ? null : resolveLandTapSideEffect(shownFaceName(card), meta);
         if (sideEffect?.lifeLossOn === 'any' && sideEffect.lifeLossAmount) {
           totalLifeLoss += sideEffect.lifeLossAmount;
         }

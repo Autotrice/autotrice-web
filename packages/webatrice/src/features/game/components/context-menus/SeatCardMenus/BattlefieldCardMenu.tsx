@@ -27,6 +27,7 @@ import { isLethalDamage } from '../../ui/SeatCard/damage';
 import { changeArtStore } from '../../../dialogs/ChangeArtDialog/changeArtStore';
 import { useActivateEntries } from './useActivateEntries';
 import { buildCardContextMenu, buildOpponentCardMenu } from '../CardContextMenu/cardContextMenu.model';
+import { faceBasePT } from '../CardContextMenu/castFaces';
 import { ContextMenuPopup, type ContextMenuItem } from '../ContextMenu/ContextMenu';
 import { buildRelatedActionItems } from '../CardContextMenu/relatedCardActions';
 
@@ -298,7 +299,12 @@ export default function BattlefieldCardMenu() {
       onClearDamage: run((o) => o.setDamage(0)),
       onDestroy: run((o) => o.move({ zone: ZoneName.GRAVE })),
       damage: card?.damage,
-      lethalDamage: card ? isLethalDamage(card.damage, card.pt || cardMetaByName.get(card.name)?.pt) : false,
+      lethalDamage: card
+        ? isLethalDamage(
+          card.damage,
+          card.pt || faceBasePT(cardMetaByName.get(card.name), !card.faceDown ? card.activeFace : undefined),
+        )
+        : false,
       onMoveToTop: run((o) => o.move({ zone: ZoneName.DECK })),
       onMoveToBottom: run((o) => o.move({ zone: ZoneName.DECK, reversed: true })),
       onMoveToXCardsFromTop: run((o) => o.promptMoveXFromTop()),
@@ -324,8 +330,10 @@ export default function BattlefieldCardMenu() {
       onSelectAll: selectAll,
       onSelectRow: run((o) => o.selectRow()),
       onAddCardCounter: (counterId) => run((o) => o.stepCounter(counterId, 1))(),
+      onRemoveCardCounter: (counterId) => run((o) => o.stepCounter(counterId, -1))(),
       onSetCardCounter: (counterId) => run((o) => o.promptCounter(counterId))(),
       onAddCardCounters: (counterId, counterName) => run((o) => o.promptAddCounters(counterId, counterName))(),
+      existingCounters: card?.counters,
       onReportIssue: reportIssue,
       tokenItems,
       relatedViewItems,

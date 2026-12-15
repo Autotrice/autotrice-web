@@ -623,5 +623,33 @@ describe('useLandTapMana', () => {
       act(() => result.current.dismissManaChoice());
       expect(server.tapByHand).not.toHaveBeenCalled();
     });
+
+    it('treats an MDFC with activeFace set to its land back face as mana-producing on the server', () => {
+      const pinnacleMonk: SeatCardMeta = {
+        typeLine: 'Creature — Djinn Monk // Land',
+        layout: 'modal_dfc',
+        faces: [
+          { name: 'Pinnacle Monk', typeLine: 'Creature — Djinn Monk', manaCost: '{3}{R}{R}', power: '2', toughness: '2', text: 'Prowess' },
+          { name: 'Mystic Peak', typeLine: 'Land', text: '{T}: Add {R}.' },
+        ],
+      };
+      const meta = new Map(cardMetaByName).set('Pinnacle Monk', pinnacleMonk);
+      const server = makeServer();
+      const counterCommands = makeCounterCommands();
+      const { result } = renderHook(() => useLandTapMana({
+        isSelf: true,
+        manaCounters: MANA_COUNTERS,
+        counterCommands,
+        landManaContext: { cardMetaByName: meta, ownBattlefield: [] },
+        serverMana: server,
+      }));
+
+      let claimed: readonly string[] = [];
+      act(() => {
+        claimed = result.current.onTapCards([makeCard('15', 'Pinnacle Monk', { activeFace: 'Mystic Peak' })]);
+      });
+      expect(claimed).toEqual(['15']);
+      expect(server.tapForMana).toHaveBeenCalledWith(15, -1, undefined, expect.any(Function));
+    });
   });
 });

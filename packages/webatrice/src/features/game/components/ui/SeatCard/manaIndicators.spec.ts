@@ -662,4 +662,29 @@ describe('hasSacrificeManaAbility', () => {
     expect(hasSacrificeManaAbility({ name: 'Forest' }, { typeLine: 'Basic Land — Forest', text: '{T}: Add {G}.' })).toBe(false);
     expect(hasSacrificeManaAbility({ name: 'X' }, { typeLine: 'Artifact', text: '{1}, Sacrifice an artifact: Add {C}.' })).toBe(false);
   });
+
+  it('resolves land mana from activeFace when an MDFC is played as its land back face', () => {
+    const pinnacleMonk: SeatCardMeta = {
+      typeLine: 'Creature — Djinn Monk // Land',
+      layout: 'modal_dfc',
+      faces: [
+        { name: 'Pinnacle Monk', typeLine: 'Creature — Djinn Monk', manaCost: '{3}{R}{R}', power: '2', toughness: '2', text: 'Prowess' },
+        {
+          name: 'Mystic Peak',
+          typeLine: 'Land',
+          text: 'As Mystic Peak enters, you may pay 3 life. If you don\'t, it enters tapped.\n{T}: Add {R}.',
+        },
+      ],
+    };
+    const ctx = makeCtx([['Pinnacle Monk', pinnacleMonk]]);
+    expect(resolveBattlefieldMana({ name: 'Pinnacle Monk' }, pinnacleMonk, ctx)).toBeNull();
+    expect(resolveBattlefieldMana({ name: 'Pinnacle Monk', activeFace: 'Mystic Peak' }, pinnacleMonk, ctx)).toEqual({
+      colors: ['R'],
+    });
+    expect(resolveTapManaProduction({ name: 'Pinnacle Monk', activeFace: 'Mystic Peak' }, pinnacleMonk, ctx)).toEqual({
+      mode: 'choose',
+      options: ['R'],
+      amount: 1,
+    });
+  });
 });

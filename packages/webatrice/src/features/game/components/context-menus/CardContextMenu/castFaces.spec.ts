@@ -1,4 +1,11 @@
-import { castableFaceNames, faceChoiceCardId, shownFaceName, supportsActiveFace, withActiveFace } from './castFaces';
+import {
+  castableFaceNames,
+  faceBasePT,
+  faceChoiceCardId,
+  shownFaceName,
+  supportsActiveFace,
+  withActiveFace,
+} from './castFaces';
 
 const faces = [{ name: 'Front' }, { name: 'Back' }];
 
@@ -20,6 +27,23 @@ describe('shownFaceName', () => {
     expect(shownFaceName({ name: 'Front', activeFace: 'Back' })).toBe('Back');
     expect(shownFaceName({ name: 'Front' })).toBe('Front');
     expect(shownFaceName({ name: 'Front', activeFace: 'Back', faceDown: true })).toBe('Front');
+  });
+});
+
+describe('faceBasePT', () => {
+  const mdfcMeta = {
+    pt: '2/2',
+    faces: [
+      { name: 'Pinnacle Monk', power: '2', toughness: '2' },
+      { name: 'Mystic Peak' },
+    ],
+  };
+
+  it('uses the named face P/T when present and returns undefined for a non-creature back face', () => {
+    expect(faceBasePT(mdfcMeta)).toBe('2/2');
+    expect(faceBasePT(mdfcMeta, 'Pinnacle Monk')).toBe('2/2');
+    expect(faceBasePT(mdfcMeta, 'Mystic Peak')).toBeUndefined();
+    expect(faceBasePT(mdfcMeta, 'Unknown')).toBe('2/2');
   });
 });
 

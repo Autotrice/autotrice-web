@@ -15,7 +15,7 @@ import { useSeatCardFocus } from '../../ui/PlayerBoard/useSeatCardFocus';
 import { cardLabel } from '../../ui/SeatCard/cardLabel';
 import { GAME_FOCUS_RING } from '../../ui/focusRing';
 import { CARD_CORNER_RADIUS, CARD_HEIGHT, CARD_WIDTH } from '../../ui/SeatCard/cardSize';
-import { shownFaceName } from '../../context-menus/CardContextMenu/castFaces';
+import { faceBasePT, shownFaceName } from '../../context-menus/CardContextMenu/castFaces';
 import Card from '../../ui/SeatCard/SeatCard';
 import { resolveBattlefieldMana } from '../../ui/SeatCard/manaIndicators';
 import { resolveSagaBadge } from '../../ui/SeatCard/sagaRules';
@@ -247,7 +247,8 @@ export default function Battlefield() {
     if (tok?.power != null && tok.toughness != null) {
       return `${tok.power}/${tok.toughness}`;
     }
-    return cardMetaByName.get(c.name)?.pt;
+    const meta = cardMetaByName.get(c.name);
+    return faceBasePT(meta, !c.faceDown ? c.activeFace : undefined);
   };
   const shownPT = (c: BattlefieldCardViewModel) => c.pt || (c.faceDown ? undefined : basePTFor(c));
   const isAttached = (c: BattlefieldCardViewModel) => c.attachTargetCardId != null && c.attachTargetCardId >= 0;
@@ -282,7 +283,7 @@ export default function Battlefield() {
     lines,
     ownerOf: (c) => c.ownerPlayerId ?? playerId,
     labelOf: (c) => cardLabel(t, {
-      name: c.name,
+      name: shownFaceName(c),
       id: c.id,
       faceDown: c.faceDown,
       tapped: c.tapped,
@@ -451,7 +452,7 @@ export default function Battlefield() {
                   ...c,
                   id: Number(c.id),
                   pt: c.faceDown ? c.pt : hintPT(c.pt, {
-                    creature: isCreatureCard({ name: c.name }, cardMetaByName.get(c.name)),
+                    creature: isCreatureCard({ name: shownFaceName(c), faceDown: c.faceDown }, cardMetaByName.get(c.name)),
                     pt: basePTFor(c),
                   }),
                   summoningSick: automateCardEffects && c.summoningSick,
@@ -612,7 +613,7 @@ export default function Battlefield() {
                     phasedOut={c.phasedOut}
 
                     landMana={resolveBattlefieldMana(c, cardMetaByName.get(c.name), landManaContext)}
-                    saga={resolveSagaBadge(c, cardMetaByName.get(c.name))}
+                    saga={resolveSagaBadge({ ...c, name: shownFaceName(c) }, cardMetaByName.get(c.name))}
                   />
                 </div>
               );
