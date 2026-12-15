@@ -869,5 +869,65 @@ describe('ManaCastGateContext', () => {
         expect.any(Function),
       ));
     });
+
+    it('opens CastManaDialog for an X spell even when pool matches fixed pips exactly and forwards x', async () => {
+      const { gate, payCost, commitToStack } = setup({ mana: { g: 1 } });
+      const commit = commitToStack(23, 423, 'Goldvein Hydra');
+
+      act(() => gate().gateMove(move({ cardsToMove: { card: [{ cardId: 23 }] } }), commit));
+
+      expect(screen.getByTestId('cast-mana-dialog')).toBeInTheDocument();
+      expect(payCost.mock.calls.filter(([, p]) => !p.preview)).toHaveLength(0);
+
+      fireEvent.click(screen.getByRole('button', { name: 'CastManaDialog.payAndCast' }));
+      await waitFor(() => expect(payCost).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({
+          cardId: 423,
+          x: 0,
+          payment: { w: 0, u: 0, b: 0, r: 0, g: 1, c: 0 },
+        }),
+        expect.any(Function),
+      ));
+    });
+
+    it('pre-fills a valid reduced spend when server preview returns needsChoice with zero spend', async () => {
+      const { gate, payCost, commitToStack } = setup({
+        mana: { w: 1, u: 1, g: 1, r: 1 },
+        payCostImpl: (_gameId, params, onResult) => {
+          if (params.preview) {
+            onResult({
+              status: 'plan',
+              plan: makePayCostPlan({
+                status: 'needsChoice',
+                paid: false,
+                cost: '1 U',
+                baseCost: '2 U',
+                pool: { w: 1, u: 1, b: 0, r: 1, g: 1, c: 0 },
+                spend: { w: 0, u: 0, b: 0, r: 0, g: 0, c: 0 },
+                adjustments: [{ cardId: 90, cardName: 'Goblin Electromancer', raise: false }],
+              }),
+            });
+            return;
+          }
+          onResult({ status: 'plan', plan: makePayCostPlan({ paid: true }) });
+        },
+      });
+      const commit = commitToStack(19, 419, 'Fierce Guardianship');
+
+      act(() => gate().gateMove(move({ cardsToMove: { card: [{ cardId: 19 }] } }), commit));
+
+      await waitFor(() => expect(screen.getByTestId('cast-mana-adjustments')).toHaveTextContent('CastManaDialog.reducedBy'));
+      expect(within(screen.getByTestId('cast-mana-dialog')).getByRole('status')).toHaveTextContent('CastManaDialog.ready');
+
+      fireEvent.click(screen.getByRole('button', { name: 'CastManaDialog.payAndCast' }));
+      await waitFor(() => {
+        const submitCall = payCost.mock.calls.find(([, p]) => !p.preview && p.cardId === 419);
+        expect(submitCall).toBeDefined();
+        const payment = submitCall![1].payment!;
+        expect(payment.u).toBe(1);
+        expect((payment.w ?? 0) + (payment.u ?? 0) + (payment.b ?? 0) + (payment.r ?? 0) + (payment.g ?? 0) + (payment.c ?? 0)).toBe(2);
+      });
+    });
   });
 });

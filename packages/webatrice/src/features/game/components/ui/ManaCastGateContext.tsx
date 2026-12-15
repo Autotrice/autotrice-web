@@ -589,8 +589,25 @@ export function useManaCastGateController({
           commanderTax,
           life: snapshot.lifeCounter?.value,
         });
-        if (plan.status === 'free') {
-          if (textKickerOptions != null && manaCommands != null) {
+        if (plan.xCount === 0) {
+          if (plan.status === 'free') {
+            if (textKickerOptions != null && manaCommands != null) {
+              commitWithPayment({
+                playerId: args.startPlayerId,
+                cardId: args.cardId,
+                cardName: args.cardName,
+                targetZone: args.targetZone,
+                commit,
+                mode: 'auto',
+                spend: EMPTY_MANA_POOL,
+                life: 0,
+              });
+              return;
+            }
+            commit();
+            return;
+          }
+          if (plan.status === 'auto') {
             commitWithPayment({
               playerId: args.startPlayerId,
               cardId: args.cardId,
@@ -598,26 +615,11 @@ export function useManaCastGateController({
               targetZone: args.targetZone,
               commit,
               mode: 'auto',
-              spend: EMPTY_MANA_POOL,
-              life: 0,
+              spend: plan.spend,
+              life: plan.life,
             });
             return;
           }
-          commit();
-          return;
-        }
-        if (plan.status === 'auto') {
-          commitWithPayment({
-            playerId: args.startPlayerId,
-            cardId: args.cardId,
-            cardName: args.cardName,
-            targetZone: args.targetZone,
-            commit,
-            mode: 'auto',
-            spend: plan.spend,
-            life: plan.life,
-          });
-          return;
         }
       }
 
