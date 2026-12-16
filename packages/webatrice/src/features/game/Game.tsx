@@ -186,14 +186,22 @@ export function GameBoard({ gameId: boardGameId, footer, onLeave }: GameBoardPro
   }, [dockDrawerOpen]);
 
   const toggleDockDrawer = useCallback(() => setDockDrawerOpen((prev) => !prev), []);
+  const openDock = useCallback(() => {
+    if (viewportInfo.isCompact) {
+      setDockDrawerOpen(true);
+    } else if (dock.collapsed) {
+      dock.setCollapsed(false);
+    }
+  }, [viewportInfo.isCompact, dock]);
   const viewportContext = useMemo<GameViewportContextValue>(
     () => ({
       ...viewportInfo,
       dockDrawerOpen,
       setDockDrawerOpen,
       toggleDockDrawer,
+      openDock,
     }),
-    [viewportInfo, dockDrawerOpen, toggleDockDrawer],
+    [viewportInfo, dockDrawerOpen, toggleDockDrawer, openDock],
   );
 
   const defaultMobileSeatId = useMemo(() => {

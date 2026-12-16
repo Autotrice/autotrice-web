@@ -129,8 +129,20 @@ export function useCardPreviewPane() {
     setOverrideStack((stack) => stack.slice(0, -1));
   }, []);
   useCardInfoRequest(useCallback(
-    (card: PreviewCard) => navigate({ name: card.name, scryfallId: card.scryfallId }),
-    [navigate],
+    (card: PreviewCard) => {
+      setHidden((was) => {
+        if (was) {
+          persistHidden(false);
+        }
+        return false;
+      });
+      if (hoveredKey && detailTargetKey(card) === hoveredKey) {
+        setOverrideStack([]);
+      } else {
+        navigate({ name: card.name, scryfallId: card.scryfallId, generated: card.generated });
+      }
+    },
+    [hoveredKey, navigate],
   ));
 
   const [detail, setDetail] = useState<ScryfallDetail | null>(null);

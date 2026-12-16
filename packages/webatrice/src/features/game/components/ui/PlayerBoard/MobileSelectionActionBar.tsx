@@ -15,8 +15,8 @@ import { usePlayerSeatContext } from './PlayerSeatContext';
  */
 export default function MobileSelectionActionBar() {
   const { t } = useTranslation();
-  const { isCompact, isCoarsePointer } = useGameViewportContext();
-  const { showCardInfo } = useCardPreviewActions();
+  const { isCompact, isCoarsePointer, setDockDrawerOpen, openDock } = useGameViewportContext();
+  const { setHoveredCard, showCardInfo } = useCardPreviewActions();
   const {
     battlefieldDisplayList,
     cardMetaByName,
@@ -65,10 +65,21 @@ export default function MobileSelectionActionBar() {
   };
 
   const inspectCard = () => {
-    showCardInfo({
+    const preview = {
       name: primary.name,
       scryfallId: primary.scryfallId || cardMetaByName.get(primary.name)?.scryfallId,
-    });
+      ...(primaryBf?.pt ? { pt: primaryBf.pt } : {}),
+      ...(primary.annotation ? { annotation: primary.annotation } : {}),
+      ...(primary.counters ? { counters: primary.counters } : {}),
+      ...(primary.foil ? { foil: primary.foil } : {}),
+    };
+    setHoveredCard(preview);
+    showCardInfo(preview);
+    if (openDock) {
+      openDock();
+    } else if (isCompact) {
+      setDockDrawerOpen(true);
+    }
   };
 
   const buttonClass = cx(
@@ -89,6 +100,7 @@ export default function MobileSelectionActionBar() {
       role="toolbar"
       aria-label={t('MobileSelectionActionBar.label')}
       data-testid="mobile-selection-bar"
+      onPointerDown={(e) => e.stopPropagation()}
       className={cx(
         'fixed inset-x-2 bottom-2 z-[310] flex items-center gap-1.5 overflow-x-auto',
         'rounded-xl border border-border-strong bg-bg-surface/95 px-2.5 py-1.5 shadow-glow backdrop-blur-md',
