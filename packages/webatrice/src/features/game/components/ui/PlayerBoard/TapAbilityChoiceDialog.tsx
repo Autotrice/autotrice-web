@@ -65,7 +65,7 @@ export default function TapAbilityChoiceDialog({
         role="dialog"
         aria-label={title}
         className={cx(
-          'pointer-events-auto flex max-h-[calc(100vh-6rem)] w-full flex-col max-w-md rounded-xl border border-accent/80',
+          'pointer-events-auto flex max-h-[calc(100dvh-6rem)] w-full flex-col max-w-md rounded-xl border border-accent/80',
           'bg-bg-surface/95 p-3.5 text-text-primary shadow-glow backdrop-blur-sm',
         )}
         onMouseDown={(e) => e.stopPropagation()}

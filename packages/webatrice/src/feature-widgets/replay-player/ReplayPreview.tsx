@@ -48,11 +48,14 @@ function ReplayPreview({ opened, onWatchFrom, useShortcuts = noReplayShortcuts }
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="replay-preview">
-      <div className="flex min-h-0 flex-1 gap-3">
+      <div className="flex min-h-0 flex-1 gap-3 max-md:flex-col">
         <div className="min-h-0 min-w-0 flex-1">
           <PreviewBoard model={model} turn={turn} />
         </div>
-        <div className="flex w-[260px] shrink-0 flex-col overflow-hidden rounded-ui border border-border-subtle bg-bg-sunken">
+        <div className={
+          'flex w-[260px] shrink-0 flex-col max-md:h-32 '
+          + 'max-md:w-full overflow-hidden rounded-ui border border-border-subtle bg-bg-sunken'
+        }>
           <span className="border-b border-border-subtle px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-text-muted">
             {t('ReplayPreview.logAt', { time: formatReplayTime(state.currentTime) })}
           </span>

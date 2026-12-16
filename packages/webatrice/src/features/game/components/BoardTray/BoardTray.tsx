@@ -11,9 +11,11 @@ import { GAME_FOCUS_RING } from '../ui/focusRing';
 export const TRAY_CARD_HEIGHT_VAR = '--tray-card-height';
 export const TRAY_CARD_WIDTH_VAR = '--tray-card-width';
 export const TRAY_CHROME_PX = 62;
+/** The hide-hand button and its gap stacked above the hand on the mobile tier. */
+export const TRAY_MOBILE_TOGGLE_PX = 32;
 
-export function trayCardSize(trayHeight: number): { height: number; width: number } {
-  const height = Math.max(0, trayHeight - TRAY_CHROME_PX);
+export function trayCardSize(trayHeight: number, extraChrome = 0): { height: number; width: number } {
+  const height = Math.max(0, trayHeight - TRAY_CHROME_PX - extraChrome);
   return { height, width: Math.round((height * 72) / 102) };
 }
 
@@ -100,7 +102,7 @@ export default function BoardTray({ hostRef, onMouseDown, children }: BoardTrayP
     }
     const root = document.documentElement;
     const apply = () => {
-      const { height, width } = trayCardSize(tray.offsetHeight);
+      const { height, width } = trayCardSize(tray.offsetHeight, isMobile ? TRAY_MOBILE_TOGGLE_PX : 0);
       root.style.setProperty(TRAY_CARD_HEIGHT_VAR, `${height}px`);
       root.style.setProperty(TRAY_CARD_WIDTH_VAR, `${width}px`);
     };
@@ -118,7 +120,7 @@ export default function BoardTray({ hostRef, onMouseDown, children }: BoardTrayP
       ro.disconnect();
       clear();
     };
-  }, []);
+  }, [isMobile]);
 
   return (
     <div

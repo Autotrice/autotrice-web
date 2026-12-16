@@ -130,4 +130,84 @@ describe('GamePointerSensor', () => {
     expect(activator.handler(press({ button: 0, isPrimary: false }), { activationDistance: 0 }, leaf)).toBe(false);
     expect(activator.handler(press({ button: 0, isPrimary: true }), { activationDistance: 0 }, leaf)).toBe(true);
   });
+
+  describe('touch', () => {
+    function startTouch(data: PointerGestureData | undefined, pan?: 'x' | 'y') {
+      const target = document.createElement('div');
+      if (pan) {
+        target.setAttribute('data-touch-pan', pan);
+      }
+      document.body.appendChild(target);
+      const event = pointer('pointerdown', 100, 100);
+      Object.defineProperty(event, 'target', { value: target });
+      Object.defineProperty(event, 'pointerType', { value: 'touch' });
+      const props = {
+        active: 'card',
+        activeNode: { data: { current: data } },
+        event,
+        options: { activationDistance: 0 },
+        onStart: vi.fn(),
+        onMove: vi.fn(),
+        onEnd: vi.fn(),
+        onCancel: vi.fn(),
+        onAbort: vi.fn(),
+        onPending: vi.fn(),
+      } as unknown as SensorProps<GamePointerSensorOptions>;
+      new GamePointerSensor(props);
+      return props as unknown as Record<string, ReturnType<typeof vi.fn>>;
+    }
+
+    it('needs more than ten pixels of finger travel to start a seat drag, however small the mouse box is', () => {
+      const props = startTouch({ activationDistance: 4 });
+      window.dispatchEvent(pointer('pointermove', 108, 108));
+      expect(props.onStart).not.toHaveBeenCalled();
+      window.dispatchEvent(pointer('pointermove', 100, 111));
+      expect(props.onStart).toHaveBeenCalledWith({ x: 100, y: 100 });
+      window.dispatchEvent(pointer('pointerup', 100, 111));
+    });
+
+    it('lets a swipe along the pan axis scroll: no drag starts and the browser cancels the press', () => {
+      const props = startTouch({ activationDistance: 4 }, 'x');
+      window.dispatchEvent(pointer('pointermove', 140, 104));
+      window.dispatchEvent(pointer('pointermove', 180, 106));
+      expect(props.onStart).not.toHaveBeenCalled();
+      window.dispatchEvent(pointer('pointercancel', 180, 106));
+      expect(props.onStart).not.toHaveBeenCalled();
+      expect(props.onCancel).toHaveBeenCalledTimes(1);
+      expect(props.onAbort).toHaveBeenCalledWith('card');
+    });
+
+    it('treats a perfectly diagonal move on a pan-x card as a scroll', () => {
+      const props = startTouch({ activationDistance: 4 }, 'x');
+      window.dispatchEvent(pointer('pointermove', 130, 130));
+      expect(props.onStart).not.toHaveBeenCalled();
+      window.dispatchEvent(pointer('pointerup', 130, 130));
+    });
+
+    it('starts a drag when the finger crosses the pan axis', () => {
+      const x = startTouch({ activationDistance: 4 }, 'x');
+      window.dispatchEvent(pointer('pointermove', 102, 80));
+      expect(x.onStart).toHaveBeenCalledTimes(1);
+      window.dispatchEvent(pointer('pointerup', 102, 80));
+
+      const y = startTouch({ activationDistance: 4 }, 'y');
+      window.dispatchEvent(pointer('pointermove', 70, 102));
+      expect(y.onStart).toHaveBeenCalledTimes(1);
+      window.dispatchEvent(pointer('pointerup', 70, 102));
+    });
+
+    it('keeps the mouse unaffected by the pan axis', () => {
+      const { props } = start({ activationDistance: 4 });
+      window.dispatchEvent(pointer('pointermove', 120, 101));
+      expect(props.onStart).toHaveBeenCalledTimes(1);
+      window.dispatchEvent(pointer('pointerup', 120, 101));
+    });
+
+    it('keeps the instant start of a structured drag for touch', () => {
+      const props = startTouch(undefined);
+      window.dispatchEvent(pointer('pointermove', 100, 101));
+      expect(props.onStart).toHaveBeenCalledTimes(1);
+      window.dispatchEvent(pointer('pointerup', 100, 101));
+    });
+  });
 });

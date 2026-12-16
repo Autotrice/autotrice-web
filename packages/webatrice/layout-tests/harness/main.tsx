@@ -33,6 +33,8 @@ const counters = query.get('counters') === '1';
 const combatParam = query.get('combat');
 const combatMode: CombatMode | undefined = combatParam === 'attack' || combatParam === 'block' ? combatParam : undefined;
 const sick = query.get('sick') === '1';
+const graveParam = query.get('grave');
+const handParam = query.get('hand');
 const chatPeers = ['mainman879', 'Bobby4261789', 'Jsiggy54', 'GolbogDoomslay'];
 
 Object.defineProperty(window, 'onbeforeunload', { configurable: true, get: () => null, set: () => undefined });
@@ -43,7 +45,11 @@ if (route === 'deck') {
   setCachedDraft('layout', { name: '', meta: { v: 1, updatedAt: '2026-10-11T00:00:00Z' }, cards: [], format: '' });
 }
 
-const built = buildLayoutGame({ players, spectator, commander: commander || rail != null, stack, rail, counters, sick });
+const built = buildLayoutGame({
+  players, spectator, commander: commander || rail != null, stack, rail, counters, sick,
+  grave: graveParam ? Number(graveParam) : undefined,
+  hand: handParam ? Number(handParam) : undefined,
+});
 const game = combatMode && !spectator ? applyCombatFixture(built, combatMode) : built;
 const self = makeUser({ name: spectator ? 'AzureJay' : 'Alex' });
 const seated = Object.values(game.players).map((p) => p.properties.userInfo!);

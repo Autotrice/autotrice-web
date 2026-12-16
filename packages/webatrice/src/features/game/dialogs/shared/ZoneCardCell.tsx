@@ -6,6 +6,7 @@ import Card from '../../components/ui/SeatCard/SeatCard';
 import { CARD_HEIGHT, CARD_WIDTH } from '../../components/ui/SeatCard/cardSize';
 import { useCardPreviewActions } from '../../components/ui/CardPreviewContext';
 import { SELECTED_RING } from '../../components/ui/seatColors/seatColors';
+import { TOUCH_PAN_Y } from '../../hooks/touchGesture';
 
 type HandCard = {
   id: string;
@@ -80,6 +81,7 @@ export function ZoneCardCell({
     <div
       {...(marked ? { 'data-card': '', 'data-card-id': card.id } : null)}
       {...(cardOwner ? { 'data-card-owner': cardOwner.playerId, 'data-card-zone': cardOwner.zone } : null)}
+      {...(onPointerDown ? TOUCH_PAN_Y : null)}
       className={[pile ? 'absolute left-0 hover:z-10 group' : className, interaction && `focus-visible:z-10 ${GAME_FOCUS_RING}`]
         .filter(Boolean).join(' ') || undefined}
       onPointerDown={onPointerDown && ((e) => {
@@ -101,7 +103,7 @@ export function ZoneCardCell({
         borderRadius: '7.5%',
         boxShadow: selected ? SELECTED_RING : undefined,
         opacity: hidden ? 0 : 1,
-        touchAction: onPointerDown ? 'none' : undefined,
+        touchAction: onPointerDown ? 'pan-y' : undefined,
         cursor: onPointerDown ? 'grab' : undefined,
         ...style,
       }}

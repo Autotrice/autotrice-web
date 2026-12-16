@@ -8,6 +8,7 @@ import { cx } from '@app/utils';
 import { ContextMenuPopup, type ContextMenuItem } from '../context-menus/ContextMenu/ContextMenu';
 import { usePlayerSeatContext } from '../ui/PlayerBoard/PlayerSeatContext';
 import { useSeatCardFocus } from '../ui/PlayerBoard/useSeatCardFocus';
+import { useGameViewportContext } from '../ui/GameViewportContext';
 import { useHorizontalWheelScroll } from '../../hooks/useHorizontalWheelScroll';
 import HandCardTile from '../ui/HandZone/HandCardTile';
 import { cardLabel } from '../ui/SeatCard/cardLabel';
@@ -83,6 +84,7 @@ function HeaderMenuButton({
 
 export default function HandTray() {
   const { t } = useTranslation();
+  const { isCompact } = useGameViewportContext();
   const {
     cardMetaByName,
     handDisplayList,
@@ -152,22 +154,28 @@ export default function HandTray() {
         data-tray-flex
       >
         <ZoneBackground zone="hand" />
-        <header className="flex h-6 shrink-0 items-center gap-2 px-1">
-          <span className="whitespace-nowrap text-[11px] font-semibold uppercase tracking-[0.08em] text-text-muted">
+        <header className={cx('flex h-6 shrink-0 items-center px-1', isCompact ? 'gap-1' : 'gap-2')}>
+          <span
+            className={cx(
+              'min-w-0 truncate whitespace-nowrap text-[11px] font-semibold uppercase text-text-muted',
+              isCompact ? 'tracking-[0.02em]' : 'tracking-[0.08em]',
+            )}
+          >
             {t('BoardTray.handHeading', { count: handSize })}
           </span>
-          <span className="ml-auto flex items-center gap-1">
+          <span className="ml-auto flex shrink-0 items-center gap-1">
             <HeaderMenuButton items={sortHandItems} menuLabel={t('HandMenu.sort')}>
               {t('BoardTray.sort')}
-              <ChevronDown size={12} aria-hidden />
+              {!isCompact && <ChevronDown size={12} aria-hidden />}
             </HeaderMenuButton>
             <HeaderMenuButton items={revealHandItems} menuLabel={t('HandMenu.reveal')}>
               {t('BoardTray.reveal')}
-              <ChevronDown size={12} aria-hidden />
+              {!isCompact && <ChevronDown size={12} aria-hidden />}
             </HeaderMenuButton>
             <HeaderMenuButton items={handMenuItems} label={handButtonLabel} menuLabel={t('HandZone.menu')}>
               <Hand size={13} aria-hidden />
-              <span className="tabular-nums">{handSize}</span>
+              {/* The heading already shows the count on compact screens. */}
+              {!isCompact && <span className="tabular-nums">{handSize}</span>}
             </HeaderMenuButton>
           </span>
         </header>

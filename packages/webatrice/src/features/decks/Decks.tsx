@@ -230,7 +230,7 @@ function Decks() {
   return (
     <Layout>
       <AuthGuard />
-      <div className="flex h-full min-h-0 bg-bg-base">
+      <div className="flex h-full min-h-0 bg-bg-base max-md:flex-col">
         <DeckStorageSidebar
           loading={list.loading}
           deckTotal={list.deckTotal}

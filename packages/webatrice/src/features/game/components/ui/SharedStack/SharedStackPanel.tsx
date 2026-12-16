@@ -30,6 +30,8 @@ import { useGameDialogsContext } from '../GameDialogsContext';
 import { useGameId } from '../GameIdContext';
 import { makeCardKey } from '../../../utils/CardRegistry/CardRegistryContext';
 import { useGameReadOnly } from '../GameReadOnlyContext';
+import { useGameViewportContext } from '../GameViewportContext';
+import { TOUCH_PAN_Y } from '../../../hooks/touchGesture';
 import { usePendingTargetContext } from '../PendingTargetContext';
 import { seatCardMetaFromLookup, type SeatCardMeta } from '../PlayerBoard/useSeatCardMetadata';
 import { CARD_CORNER_RADIUS } from '../SeatCard/cardSize';
@@ -175,6 +177,7 @@ function SharedStackCard({
       data-card
       data-zone="stack"
       data-card-id={item.cardId}
+      {...(canAct && !pickingTarget ? TOUCH_PAN_Y : null)}
       data-card-owner={item.playerId}
       data-card-zone={ZoneName.STACK}
       data-selected={isSelected || undefined}
@@ -255,7 +258,7 @@ function SharedStackCard({
         marginTop: index === 0 ? 0 : -OVERLAP_PX,
         borderRadius: CARD_CORNER_RADIUS,
         cursor: pickingTarget ? 'crosshair' : canAct ? 'grab' : 'pointer',
-        touchAction: canAct && !pickingTarget ? 'none' : undefined,
+        touchAction: canAct && !pickingTarget ? 'pan-y' : undefined,
         boxShadow: isSelected
           ? SELECTED_RING
           : isTop
@@ -371,6 +374,7 @@ export default function SharedStackPanel() {
   const { t } = useTranslation();
   const gameId = useGameId();
   const readOnly = useGameReadOnly();
+  const { isCompact } = useGameViewportContext();
   const stackCommands = useStackCommands();
   const { tryResolveStackCard } = useClientStackResolver();
   const canActFor = useCanActFor();
@@ -691,7 +695,9 @@ export default function SharedStackPanel() {
           ...(panelPos ? { left: panelPos.x, top: panelPos.y, right: 'auto' } : undefined),
         }}
         className={cx(
-          'absolute z-20 flex max-h-[calc(100%-24px-var(--action-rail-h,0px))] w-[172px] flex-col',
+          'absolute z-20 flex w-[172px] flex-col',
+          // On compact screens the panel leaves the player's own battlefield mostly visible.
+          isCompact ? 'max-h-[calc(50%-12px)]' : 'max-h-[calc(100%-24px-var(--action-rail-h,0px))]',
           !panelPos && 'top-3 right-3',
           'rounded-lg border border-accent/55 bg-bg-surface/95 shadow-2xl backdrop-blur-md',
           castPreview && 'ring-2 ring-accent',
@@ -701,6 +707,7 @@ export default function SharedStackPanel() {
         <div
           data-testid="shared-stack-handle"
           onPointerDown={onHeaderPointerDown}
+          style={{ touchAction: 'none' }}
           onDoubleClick={() => setPanelPos(null)}
           className={cx(
             'flex shrink-0 items-center justify-between gap-1.5 border-b border-border-subtle px-2.5 py-1.5 select-none',

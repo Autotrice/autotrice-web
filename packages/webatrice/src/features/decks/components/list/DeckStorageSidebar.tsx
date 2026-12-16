@@ -114,7 +114,10 @@ export function DeckStorageSidebar({
   const { t } = useTranslation();
   const sharing = onPublicDecks || onShareLinks || onOpenShareLink;
   return (
-    <aside className="flex min-h-0 w-[248px] shrink-0 flex-col gap-4 overflow-y-auto border-r border-border-subtle bg-bg-surface p-pad">
+    <aside className={
+      'flex min-h-0 w-[248px] shrink-0 flex-col gap-4 overflow-y-auto '
+      + 'border-r border-border-subtle bg-bg-surface p-pad max-md:max-h-[40%] max-md:w-full max-md:border-b max-md:border-r-0'
+    }>
       <div className="flex flex-col gap-0.5">
         <h1 className="font-display text-[20px] font-semibold text-text-primary">{t('Decks.list.title')}</h1>
         <span className="text-[12px] text-text-muted">

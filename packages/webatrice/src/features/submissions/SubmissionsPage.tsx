@@ -165,7 +165,7 @@ export default function SubmissionsPage({ page, kinds, columns = 'report' }: Sub
   const message = statusMessage(t, state);
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-bg-base" data-testid={`submissions-${page}`}>
+    <div className="relative flex h-full min-h-0 flex-col bg-bg-base" data-testid={`submissions-${page}`}>
       {!state.isConnected && (
         <header
           data-testid="submissions-public-nav"

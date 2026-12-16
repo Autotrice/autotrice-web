@@ -1,10 +1,12 @@
 import {
   COLLAPSED_PANE_WIDTH,
   DECK_LIST_MIN_WIDTH,
+  DECK_SINGLE_PANE_WIDTH,
   DEFAULT_DECK_EDITOR_LAYOUT,
   PANE_LIMITS,
   clampPaneWidth,
   defaultPaneWidth,
+  isSinglePane,
   parseLayoutPrefs,
   resolveDeckEditorLayout,
   serializeLayoutPrefs,
@@ -122,5 +124,24 @@ describe('layout updates', () => {
     const collapsed = withGroupsCollapsed(prefs({ collapsedGroups: ['Land'] }), ['Land', 'Creature'], true);
     expect(collapsed.collapsedGroups).toEqual(['Land', 'Creature']);
     expect(withGroupsCollapsed(collapsed, ['Land'], false).collapsedGroups).toEqual(['Creature']);
+  });
+
+  describe('single pane on a narrow editor', () => {
+    it('knows when the editor is too narrow for side by side panes', () => {
+      expect(isSinglePane(0)).toBe(false);
+      expect(isSinglePane(DECK_SINGLE_PANE_WIDTH - 1)).toBe(true);
+      expect(isSinglePane(DECK_SINGLE_PANE_WIDTH)).toBe(false);
+    });
+
+    it('gives an open dock the whole width and never docks the inspector', () => {
+      const layout = resolveDeckEditorLayout(prefs({ dockCollapsed: false }), 500);
+      expect(layout).toMatchObject({ dockWidth: 500, inspectorWidth: 500, inspectorDocked: false });
+      expect(layout.dockRange).toEqual({ min: 500, max: 500 });
+    });
+
+    it('leaves the usual rail width when the dock is collapsed', () => {
+      const layout = resolveDeckEditorLayout(prefs({ dockCollapsed: true }), 500);
+      expect(layout.dockWidth).toBe(COLLAPSED_PANE_WIDTH);
+    });
   });
 });

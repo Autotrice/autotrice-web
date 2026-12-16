@@ -21,6 +21,12 @@ body,
   height: 100%;
 }
 
+/* Pages scroll inside the shell; a swipe past the end must not pull-to-refresh the session away. */
+html,
+body {
+  overscroll-behavior: none;
+}
+
 body {
   margin: 0;
   /* Body reset. Owned here (not by MUI CssBaseline, which was removed)
