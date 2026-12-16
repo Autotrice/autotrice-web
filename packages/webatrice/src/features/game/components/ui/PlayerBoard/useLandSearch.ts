@@ -174,7 +174,7 @@ export function useLandSearch({
           const cardName = sc.name;
           void (async () => {
             const support = await queryCardSupport(gameId, { cardName });
-            if (!mountedRef.current) {
+            if (!mountedRef.current || !seenStackIdsRef.current.has(stackCardId)) {
               return;
             }
             if (support === null || !isCardSupportedByServer(support)) {

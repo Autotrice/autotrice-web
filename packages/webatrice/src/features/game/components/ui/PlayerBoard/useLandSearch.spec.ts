@@ -327,6 +327,23 @@ describe('useLandSearch', () => {
       expect(result.current.activePrompt).toBeNull();
     });
 
+    it('drops the popup when the spell leaves the stack while the query is pending', async () => {
+      let answer: (s: CardSupport) => void = () => {};
+      const query = vi.fn().mockReturnValue(new Promise<CardSupport>((r) => {
+        answer = r;
+      }));
+      const { result, rerender } = await castThreeVisits(query);
+      rerender({
+        isSelf: true, hydrated: true, playerId: 1, gameId: 7, automateCardEffects: true,
+        canQueryCardSupport: true, queryCardSupport: query, battlefieldCards: [], stackCards: [],
+        cardMetaByName: new Map<string, SeatCardMeta>([['Three Visits', { typeLine: 'Sorcery' }]]),
+        ...makeCommands(),
+      });
+      answer(support('manual'));
+      await flush();
+      expect(result.current.activePrompt).toBeNull();
+    });
+
     it('offers confirm_ramp when the server reports the spell manual', async () => {
       const { result } = await castThreeVisits(vi.fn().mockResolvedValue(support('manual')));
       expect(result.current.activePrompt).toMatchObject({ kind: 'confirm_ramp', stackCardId: '80' });
