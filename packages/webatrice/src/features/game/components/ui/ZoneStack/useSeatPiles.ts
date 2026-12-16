@@ -8,6 +8,8 @@ import type { PlayerCardViewModel } from '../PlayerBoard/playerBoard.types';
 import { usePlayerSeatContext } from '../PlayerBoard/PlayerSeatContext';
 import { useGameReadOnly } from '../GameReadOnlyContext';
 import { useGameDialogsContext } from '../GameDialogsContext';
+import { useGameId } from '../GameIdContext';
+import { useLocalPlayableIds } from '../../../utils/playPermissions';
 
 export type PileName = 'library' | 'graveyard' | 'exile';
 
@@ -17,6 +19,8 @@ export interface SeatPile {
   zoneLabel: string;
   label: string;
   count: number;
+  /** Cards in this pile the local player may play now (server play_state); 0 for the library. */
+  playableCount: number;
   topCard: { name: string; scryfallId: string } | null;
   pileProps: HTMLAttributes<HTMLDivElement>;
   onPointerDown: ((e: React.PointerEvent<HTMLDivElement>) => void) | undefined;
@@ -92,6 +96,11 @@ export function useSeatPiles(): Record<PileName, SeatPile> {
     playerId,
     startPileDrag,
   } = usePlayerSeatContext();
+  const gameId = useGameId();
+  const playableExile = useLocalPlayableIds(gameId, playerId, ZoneName.EXILE);
+  const playableGrave = useLocalPlayableIds(gameId, playerId, ZoneName.GRAVE);
+  const playableExileCount = exileDisplayList.filter((c) => playableExile.has(c.id)).length;
+  const playableGraveCount = graveDisplayList.filter((c) => playableGrave.has(c.id)).length;
   const graveyardTopIdx = graveDisplayList.length - 1 - (seatDrag?.zone === 'graveyard' ? 1 : 0);
   const exileTopIdx = exileDisplayList.length - 1 - (seatDrag?.zone === 'exile' ? 1 : 0);
   const graveyardTop = graveyardTopIdx >= 0 ? graveDisplayList[graveyardTopIdx] : null;
@@ -169,6 +178,7 @@ export function useSeatPiles(): Record<PileName, SeatPile> {
       zoneLabel: library.zone,
       label: library.label,
       count: displayedDeckCount,
+      playableCount: 0,
       topCard: deckTopCard ?? null,
       pileProps: library.pileProps,
       onPointerDown: canDrag && displayedDeckCount > 0
@@ -183,6 +193,7 @@ export function useSeatPiles(): Record<PileName, SeatPile> {
       zoneLabel: graveyard.zone,
       label: graveyard.label,
       count: displayedGraveyardCount,
+      playableCount: playableGraveCount,
       topCard: graveyardTop,
       pileProps: {
         ...graveyard.pileProps,
@@ -200,6 +211,7 @@ export function useSeatPiles(): Record<PileName, SeatPile> {
       zoneLabel: exile.zone,
       label: exile.label,
       count: displayedExileCount,
+      playableCount: playableExileCount,
       topCard: exileTop,
       pileProps: {
         ...exile.pileProps,

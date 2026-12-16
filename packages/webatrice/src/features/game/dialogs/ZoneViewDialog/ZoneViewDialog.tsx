@@ -9,6 +9,7 @@ import { useCanActFor } from '../../components/ui/CardVisualStateContext';
 import { useGameReadOnly } from '../../components/ui/GameReadOnlyContext';
 import { useGameDialogsContext } from '../../components/ui/GameDialogsContext';
 import { useGameId } from '../../components/ui/GameIdContext';
+import { useLocalPlayableIds } from '../../utils/playPermissions';
 import { useGameSelectionState } from '../../components/ui/GameSelectionContext';
 import { usePendingTargetContext } from '../../components/ui/PendingTargetContext';
 import { useKeyboardMove } from '../../components/ui/KeyboardMoveContext';
@@ -65,6 +66,7 @@ function ZoneViewDialog({ view, handleClose }: ZoneViewDialogProps) {
   const gameId = useGameId();
   const { playerId, zoneName } = view;
   const { cards, count, title, isLocal } = useZoneViewDialog(gameId, view);
+  const playableIds = useLocalPlayableIds(gameId, playerId, zoneName);
   const ordered = isOrderedView(view);
   const seatZone = useMemo<SeatZone | undefined>(
     () => SEAT_ZONE[zoneName] ?? (isBuiltinZone(zoneName) ? undefined : { kind: 'custom', name: zoneName }),
@@ -331,6 +333,7 @@ function ZoneViewDialog({ view, handleClose }: ZoneViewDialogProps) {
       selectedIds={selectedIds}
       onSelectedIdsChange={setSelectedIds}
       cardOwner={{ playerId, zone: zoneName }}
+      playableIds={playableIds}
     />
   );
 }

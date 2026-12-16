@@ -38,6 +38,8 @@ const LargeZoneBox = forwardRef<
     icon: typeof Heart;
     label: string;
     count: number;
+    /** Cards the local player may play from this pile now; shows a badge when above 0. */
+    playableCount?: number;
     /** Top card of the pile — its art fills the box so the zone visually
      *  represents what's on top of the physical pile. Null when empty. */
     topCard?: { name: string; scryfallId: string } | null;
@@ -58,6 +60,7 @@ const LargeZoneBox = forwardRef<
           icon: Icon,
           label,
           count,
+          playableCount = 0,
           topCard,
           onPointerDown,
           arrowAnchorPlayerId,
@@ -120,6 +123,16 @@ const LargeZoneBox = forwardRef<
                   {count}
                 </span>
               </div>
+              {playableCount > 0 && (
+                <span
+                  data-playable-count={playableCount}
+                  title={t('ZoneStack.playableTitle', { count: playableCount })}
+                  aria-label={t('ZoneStack.playableTitle', { count: playableCount })}
+                  className="absolute top-1 right-1 rounded-full bg-accent px-1.5 text-xs font-bold text-white pointer-events-none"
+                >
+                  {t('ZoneStack.playableBadge', { count: playableCount })}
+                </span>
+              )}
             </div>
           </div>
         );
@@ -302,6 +315,7 @@ function SeatPiles({ playerId, library, graveyard, exile }: { playerId: number }
             icon={Skull}
             label={graveyard.zoneLabel}
             count={graveyard.count}
+            playableCount={graveyard.playableCount}
             topCard={graveyard.topCard}
             arrowAnchorPlayerId={playerId}
             arrowAnchorZone={graveyard.arrowAnchorZone}
@@ -316,6 +330,7 @@ function SeatPiles({ playerId, library, graveyard, exile }: { playerId: number }
             icon={Sparkles}
             label={exile.zoneLabel}
             count={exile.count}
+            playableCount={exile.playableCount}
             topCard={exile.topCard}
             arrowAnchorPlayerId={playerId}
             arrowAnchorZone={exile.arrowAnchorZone}
