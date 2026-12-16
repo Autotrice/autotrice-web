@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useDialogFocus, usePreference } from '@app/hooks';
 import { cardViewRowsHeight, toggledCardViewHeight } from './cardViewHeight';
 import { MARQUEE_BORDER, MARQUEE_FILL } from '../../components/ui/seatColors/seatColors';
+import { onTouchTap } from '../../hooks/touchGesture';
 import { useMarquee } from '../../hooks/useMarquee';
 import { useCardCatalogMeta } from '../shared/useCardCatalogMeta';
 import { clampPanelSize, useFloatingPanelGeometry } from '../shared/useFloatingPanelGeometry';
@@ -236,6 +237,10 @@ export default function ZoneViewPanel({
       ) {
         return;
       }
+    }
+    if (e.pointerType === 'touch') {
+      onTouchTap(e, () => onSelectedIdsChange(new Set()));
+      return;
     }
     onSelectedIdsChange(new Set());
     begin(e, undefined);

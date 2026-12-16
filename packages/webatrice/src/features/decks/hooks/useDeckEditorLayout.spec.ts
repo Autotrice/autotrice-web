@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 
-import { DECK_LAYOUT_STORAGE_KEY, DECK_LIST_MIN_WIDTH, PANE_LIMITS } from '../deckEditorLayout';
+import { COLLAPSED_PANE_WIDTH, DECK_LAYOUT_STORAGE_KEY, DECK_LIST_MIN_WIDTH, PANE_LIMITS } from '../deckEditorLayout';
 import { useDeckEditorLayout } from './useDeckEditorLayout';
 
 function measured(width: number) {
@@ -95,5 +95,27 @@ describe('useDeckEditorLayout', () => {
     const { result } = renderLayout();
     act(() => result.current.setDensity('compact'));
     expect(result.current.prefs.density).toBe('compact');
+  });
+
+  describe('single pane on a narrow editor', () => {
+    it('starts on the deck list and opens the dock over it', () => {
+      const { result } = renderLayout(500);
+      expect(result.current.layout).toMatchObject({ dockWidth: COLLAPSED_PANE_WIDTH, inspectorDocked: false });
+      act(() => result.current.setPaneCollapsed('dock', false));
+      expect(result.current.layout).toMatchObject({ dockWidth: 500, inspectorWidth: 500, inspectorDocked: false });
+      act(() => result.current.setPaneCollapsed('dock', true));
+      expect(result.current.layout.dockWidth).toBe(COLLAPSED_PANE_WIDTH);
+    });
+
+    it('never rewrites the saved desktop layout while the dock is toggled', () => {
+      const { result } = renderLayout(1364);
+      act(() => result.current.setPaneWidth('dock', 340));
+      const saved = stored();
+      expect(saved.dockCollapsed).toBe(false);
+      act(() => result.current.containerRef(measured(500)));
+      act(() => result.current.setPaneCollapsed('dock', false));
+      act(() => result.current.setPaneCollapsed('dock', true));
+      expect(stored()).toEqual(saved);
+    });
   });
 });

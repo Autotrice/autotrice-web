@@ -8,6 +8,7 @@ import { useGameDialogActions } from '../ui/GameDialogActionsContext';
 import { useGameReadOnly } from '../ui/GameReadOnlyContext';
 import { useGameAffordances } from '../../hooks/useGameAffordances';
 import { useGameId } from '../ui/GameIdContext';
+import { useGameViewportContext } from '../ui/GameViewportContext';
 import { GAME_FOCUS_RING } from '../ui/focusRing';
 import { buildTrayActions, type TrayActionId } from './trayActionList';
 
@@ -24,6 +25,8 @@ export default function TrayActions() {
   const { t } = useTranslation();
   const gameId = useGameId();
   const readOnly = useGameReadOnly();
+  const { isCompact, isCoarsePointer } = useGameViewportContext();
+  const showKeyHints = !isCompact && !isCoarsePointer;
   const { canRoll } = useGameAffordances(gameId ?? undefined);
   const { onRequestRollDie } = useGameDialogActions();
   const {
@@ -66,10 +69,12 @@ export default function TrayActions() {
             )}
           >
             <span className="flex items-center gap-1.5">
-              <Icon size={14} className="text-text-secondary" aria-hidden />
-              {t(`BoardTray.action.${id}`)}
+              <Icon size={14} className={cx('text-text-secondary', !showKeyHints && 'shrink-0')} aria-hidden />
+              {showKeyHints
+                ? t(`BoardTray.action.${id}`)
+                : <span className="min-w-0 text-left text-[11px] leading-[1.1]">{t(`BoardTray.action.${id}`)}</span>}
             </span>
-            {keys.shortcut && <span className="font-mono text-[10px] text-text-muted">{keys.shortcut}</span>}
+            {showKeyHints && keys.shortcut && <span className="font-mono text-[10px] text-text-muted">{keys.shortcut}</span>}
           </button>
         );
       })}

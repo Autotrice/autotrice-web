@@ -256,6 +256,10 @@ export interface LayoutGameOptions {
   counters?: boolean;
   /** Every battlefield card carries the server's summoning_sick flag (it is tracked on all permanents). */
   sick?: boolean;
+  /** Give the local player this many graveyard cards (default: the five in the seat spec). */
+  grave?: number;
+  /** Give the local player this many hand cards (default: the seven in the seat spec). */
+  hand?: number;
 }
 
 const NAMED_SIX: [string, number][] = [
@@ -283,14 +287,24 @@ function addNamedCounters(players: Record<number, PlayerEntry>): void {
 }
 
 export function buildLayoutGame(
-  { players: n, spectator, commander = false, stack = false, rail, counters = false, sick = false }: LayoutGameOptions,
+  { players: n, spectator, commander = false, stack = false, rail, counters = false, sick = false, grave, hand }: LayoutGameOptions,
 ): GameEntry {
   nextCardId = 1000;
   const seated = SEATS.slice(0, n);
   const localId = spectator ? -1 : 1;
   const players: Record<number, PlayerEntry> = {};
   for (const s of seated) {
-    players[s.id] = buildPlayer(s, localId, commander, seated);
+    const spec = s.id === 1
+      ? {
+        ...s,
+        ...(grave != null && { grave: Array.from({ length: grave }, (_, i) => s.grave[i % s.grave.length]) }),
+        ...(hand != null && s.hand && {
+          hand: Array.from({ length: hand }, (_, i) => s.hand![i % s.hand!.length]),
+          handCount: hand,
+        }),
+      }
+      : s;
+    players[s.id] = buildPlayer(spec, localId, commander, seated);
   }
   if (counters) {
     addNamedCounters(players);

@@ -131,4 +131,55 @@ describe('useSeatMarquee', () => {
     expect(result.current.marquee).toBeNull();
     expect(clearAllSelection).not.toHaveBeenCalled();
   });
+
+  describe('touch', () => {
+    const touchPress = (
+      hook: ReturnType<typeof setup>,
+      target: Element,
+      x: number,
+      y: number,
+    ) => act(() => {
+      hook.result.current.onPointerDownBox({
+        button: 0,
+        target,
+        clientX: x,
+        clientY: y,
+        pointerId: 7,
+        pointerType: 'touch',
+      } as unknown as React.PointerEvent<HTMLDivElement>);
+    });
+
+    it('starts no marquee and clears the selection only when the finger lifts in place', () => {
+      const hook = setup();
+      touchPress(hook, hook.ownBoard, 205, 5);
+      expect(hook.result.current.marquee).toBeNull();
+      expect(hook.clearAllSelection).not.toHaveBeenCalled();
+      act(() => {
+        fireEvent.pointerUp(window, { pointerId: 7, clientX: 207, clientY: 6 });
+      });
+      expect(hook.clearAllSelection).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the selection when the finger swipes to scroll', () => {
+      const hook = setup();
+      touchPress(hook, hook.ownBoard, 205, 5);
+      act(() => {
+        fireEvent.pointerUp(window, { pointerId: 7, clientX: 205, clientY: 60 });
+      });
+      expect(hook.clearAllSelection).not.toHaveBeenCalled();
+    });
+
+    it('keeps the selection when the browser cancels the touch to scroll', () => {
+      const hook = setup();
+      touchPress(hook, hook.ownBoard, 205, 5);
+      act(() => {
+        fireEvent.pointerCancel(window, { pointerId: 7, clientX: 205, clientY: 5 });
+      });
+      expect(hook.clearAllSelection).not.toHaveBeenCalled();
+      act(() => {
+        fireEvent.pointerUp(window, { pointerId: 7, clientX: 205, clientY: 5 });
+      });
+      expect(hook.clearAllSelection).not.toHaveBeenCalled();
+    });
+  });
 });

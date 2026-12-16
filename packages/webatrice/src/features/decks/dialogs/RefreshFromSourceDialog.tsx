@@ -96,7 +96,7 @@ function RefreshForm({ onClose, deck, onApply }: Omit<RefreshFromSourceDialogPro
       <div
         className={[
           'relative w-full max-w-xl rounded-xl bg-bg-surface border border-border-subtle shadow-glow p-6',
-          'max-h-[calc(100vh-2rem)] flex flex-col',
+          'max-h-[calc(100dvh-2rem)] flex flex-col',
         ].join(' ')}
       >
         <button

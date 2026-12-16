@@ -30,6 +30,8 @@ export const PANE_LIMITS: Record<DeckPane, PaneRange> = {
 };
 export const DECK_LIST_MIN_WIDTH = 480;
 export const COLLAPSED_PANE_WIDTH = 44;
+/** Below this the dock and the list take turns filling the editor. */
+export const DECK_SINGLE_PANE_WIDTH = 560;
 export const PANE_KEY_STEP = 16;
 export const PANE_KEY_STEP_LARGE = 64;
 
@@ -93,7 +95,21 @@ function isCollapsed(prefs: DeckEditorLayoutPrefs, pane: DeckPane): boolean {
   return pane === 'dock' ? prefs.dockCollapsed : prefs.inspectorCollapsed;
 }
 
+export function isSinglePane(containerWidth: number): boolean {
+  return containerWidth > 0 && containerWidth < DECK_SINGLE_PANE_WIDTH;
+}
+
 export function resolveDeckEditorLayout(prefs: DeckEditorLayoutPrefs, containerWidth: number): ResolvedDeckEditorLayout {
+  if (isSinglePane(containerWidth) && !prefs.dockCollapsed) {
+    const full = { min: containerWidth, max: containerWidth };
+    return {
+      dockWidth: containerWidth,
+      inspectorWidth: containerWidth,
+      inspectorDocked: false,
+      dockRange: full,
+      inspectorRange: full,
+    };
+  }
   const room = Math.max(0, containerWidth - DECK_LIST_MIN_WIDTH);
   const dockWant = prefs.dockCollapsed ? COLLAPSED_PANE_WIDTH : wantedWidth(prefs, 'dock', containerWidth);
   const dockFloor = prefs.dockCollapsed ? COLLAPSED_PANE_WIDTH : PANE_LIMITS.dock.min;

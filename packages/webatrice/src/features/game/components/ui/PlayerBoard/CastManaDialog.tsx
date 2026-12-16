@@ -364,7 +364,7 @@ export default function CastManaDialog({
         data-testid="cast-mana-dialog"
         onMouseDown={(e) => e.stopPropagation()}
         className={cx(
-          'pointer-events-auto flex max-h-[calc(100vh-6rem)] w-[360px] max-w-full flex-col rounded-xl border border-border-subtle',
+          'pointer-events-auto flex max-h-[calc(100dvh-6rem)] w-[360px] max-w-full flex-col rounded-xl border border-border-subtle',
           'bg-bg-surface/95 p-4 text-text-primary shadow-glow backdrop-blur-md',
         )}
       >

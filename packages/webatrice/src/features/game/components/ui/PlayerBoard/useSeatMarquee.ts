@@ -1,5 +1,6 @@
 import type { RefObject } from 'react';
 
+import { onTouchTap } from '../../../hooks/touchGesture';
 import { useMarquee, type MarqueeRect } from '../../../hooks/useMarquee';
 import type { SeatSelection, SeatSelectionApi } from '../../../hooks/useSeatSelection';
 
@@ -230,6 +231,11 @@ export function useSeatMarquee({ playerId, handRef, stackRef, setSelection, clea
       if (onHScrollbar || onVScrollbar) {
         return;
       }
+    }
+    // A finger on empty board scrolls it, so only a tap clears the selection.
+    if (e.pointerType === 'touch') {
+      onTouchTap(e, clearAllSelection);
+      return;
     }
     // Both self and opponent boxes start their own local marquee —
     // each battlefield owns its own selection (Cockatrice parity).

@@ -1,6 +1,7 @@
 import type { HTMLAttributes, MouseEvent, PointerEvent } from 'react';
 import { ZoneName } from '@cockatrice/sockatrice';
 
+import { TOUCH_PAN_X } from '../../../hooks/touchGesture';
 import { CARD_CORNER_RADIUS } from '../SeatCard/cardSize';
 import { HandManaBar } from '../SeatCard/ManaIndicator';
 import type { LandManaIndicator, ManaCostPip } from '../SeatCard/manaIndicators';
@@ -44,6 +45,7 @@ export default function HandCardTile({
       className={`flex flex-col items-center gap-[2px] ${GAME_FOCUS_RING}`}
       data-card
       data-zone="hand"
+      {...TOUCH_PAN_X}
       data-card-id={card.id}
       data-selected={selected || undefined}
       data-card-owner={ownerId}
@@ -52,7 +54,7 @@ export default function HandCardTile({
       onContextMenu={onContextMenu}
       onDoubleClick={onDoubleClick}
       style={{
-        touchAction: 'none',
+        touchAction: 'pan-x',
         cursor: 'grab',
         opacity: dragging ? 0 : 1,
         borderRadius: CARD_CORNER_RADIUS,

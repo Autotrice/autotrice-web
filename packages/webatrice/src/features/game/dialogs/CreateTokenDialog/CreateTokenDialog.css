@@ -1,7 +1,7 @@
 .create-token-dialog__body {
   display: flex;
   gap: 24px;
-  min-width: 720px;
+  min-width: min(720px, 100%);
   min-height: 420px;
 }
 
@@ -40,4 +40,18 @@
   gap: 12px;
   flex: 1 1 auto;
   min-width: 320px;
+}
+
+@media (max-width: 767px) {
+  .create-token-dialog__body {
+    flex-direction: column;
+  }
+
+  .create-token-dialog__chooser {
+    width: 100%;
+  }
+
+  .create-token-dialog__form {
+    min-width: 0;
+  }
 }

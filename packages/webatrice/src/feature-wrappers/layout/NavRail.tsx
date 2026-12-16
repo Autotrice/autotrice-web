@@ -27,7 +27,7 @@ export default function NavRail() {
   return (
     <div
       className={[
-        'shrink-0 border-r border-border-subtle bg-bg-surface',
+        'min-h-0 shrink-0 overflow-y-auto overflow-x-hidden border-r border-border-subtle bg-bg-surface',
         hidden ? 'flex w-10 flex-col items-center pt-2' : 'grid w-[76px] grid-rows-[1fr_auto_1fr] justify-items-center pb-2 pt-2.5',
       ].join(' ')}
     >

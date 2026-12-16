@@ -2,3 +2,17 @@
   grid-template-columns: minmax(0, 1fr) 300px;
   grid-template-rows: minmax(0, 1fr) clamp(168px, 23vh, 240px);
 }
+
+/* Too narrow for side-by-side panes: stack games, chat, users and scroll the page. */
+@media (max-width: 767px) {
+  .room-view__grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(360px, 1fr) 320px 320px;
+    overflow-y: auto;
+  }
+
+  .room-view__grid > :nth-child(2) {
+    grid-row: auto;
+    order: 1;
+  }
+}

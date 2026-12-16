@@ -42,4 +42,15 @@ describe('useMarquee', () => {
     act(() => result.current.begin({ clientX: 0, clientY: 0 }, 'x'));
     expect(document.body.style.userSelect).toBe('');
   });
+
+  it('ends the band when the browser cancels the touch to scroll', () => {
+    const { result } = setup(undefined, { blockTextSelection: true });
+    act(() => result.current.begin({ clientX: 10, clientY: 10 }, 'x'));
+    expect(result.current.marquee).not.toBeNull();
+    act(() => {
+      fireEvent.pointerCancel(window);
+    });
+    expect(result.current.marquee).toBeNull();
+    expect(document.body.style.userSelect).toBe('');
+  });
 });

@@ -27,7 +27,9 @@ export default function TurnBar() {
   const readOnly = useGameReadOnly();
   const { activePlayerName, isLocalTurn, elapsedSeconds, stack, canPassTurn, handlePass } = useTurnBar(gameId ?? undefined);
   const { setHoveredCard, showCardInfo } = useCardPreviewActions();
-  const { isCompact, dockDrawerOpen, toggleDockDrawer } = useGameViewportContext();
+  const { isCompact, isMobile, isCoarsePointer, dockDrawerOpen, toggleDockDrawer } = useGameViewportContext();
+  // Touch and compact screens have no keyboard to hint at; aria-keyshortcuts still carries them.
+  const showKeyHints = !isCompact && !isCoarsePointer;
   const boardLayout = useBoardLayoutControls();
   const passKeys = useMenuShortcut()('game.endTurn');
   const nextPhaseKeys = useMenuShortcut()('game.nextPhaseAction');
@@ -104,122 +106,134 @@ export default function TurnBar() {
           {boardLayout.mode === 'focus' ? (
             <>
               <PanelBottom className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
-              <span>{t('TurnBar.layoutFocus')}</span>
+              <span className={isCompact ? 'sr-only' : undefined}>{t('TurnBar.layoutFocus')}</span>
             </>
           ) : (
             <>
               <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{t('TurnBar.layoutGrid')}</span>
+              <span className={isCompact ? 'sr-only' : undefined}>{t('TurnBar.layoutGrid')}</span>
             </>
           )}
         </button>
       )}
-      <div
-        className="ml-auto flex min-w-0 items-center gap-1.5 overflow-x-auto"
-        role="group"
-        aria-label={t('TurnBar.stack')}
-      >
-        <span
+      {!isCompact && (
+        <div
+          className="ml-auto flex min-w-0 items-center gap-1.5 overflow-x-auto"
+          role="group"
+          aria-label={t('TurnBar.stack')}
+        >
+          <span
+            className={cx(
+              'flex h-7 shrink-0 items-center gap-1.5 rounded-ui-sm border px-2 text-[11px] font-medium',
+              stack.length > 0
+                ? 'border-accent/55 bg-accent/15 text-text-primary'
+                : 'border-transparent text-text-muted',
+            )}
+          >
+            <Layers className={cx('h-3.5 w-3.5 shrink-0', stack.length > 0 && 'text-accent')} aria-hidden="true" />
+            <span className="text-[10.5px] font-semibold uppercase tracking-[0.08em]">
+              {t('TurnBar.stack')}
+            </span>
+            {stack.length === 0 ? (
+              <span className="text-[11px] font-normal text-text-muted">{t('TurnBar.stackEmpty')}</span>
+            ) : (
+              <span className="rounded-full bg-accent px-1.5 text-[10px] font-bold tabular-nums text-bg-base">
+                {stack.length}
+              </span>
+            )}
+          </span>
+          {stack.map((item, i) => {
+            const isTop = i === stack.length - 1;
+            return (
+              <button
+                key={item.key}
+                type="button"
+                onMouseEnter={() => setHoveredCard(item.card)}
+                onMouseLeave={() => setHoveredCard(null)}
+                onFocus={() => setHoveredCard(item.card)}
+                onClick={() => showCardInfo(item.card)}
+                title={t('TurnBar.stackItem', {
+                  card: item.card.name,
+                  name: item.playerName ?? t('GameLog.player.number', { id: item.playerId }),
+                })}
+                className={cx(
+                  'flex h-7 shrink-0 max-w-[180px] items-center gap-1.5 rounded-ui-sm border bg-bg-elevated px-2',
+                  'text-[11.5px] font-medium text-text-primary hover:border-accent board-motion transition-colors',
+                  isTop ? 'border-accent/55' : 'border-border-subtle',
+                  GAME_FOCUS_RING,
+                )}
+              >
+                <span className="max-w-[56px] shrink truncate text-[10.5px] text-text-muted">{item.playerName}</span>
+                <span className="truncate">{item.card.name}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {(!readOnly || isCompact) && (
+        <div
           className={cx(
-            'flex h-7 shrink-0 items-center gap-1.5 rounded-ui-sm border px-2 text-[11px] font-medium',
-            stack.length > 0
-              ? 'border-accent/55 bg-accent/15 text-text-primary'
-              : 'border-transparent text-text-muted',
+            'flex shrink-0 items-center gap-1.5',
+            // The bar scrolls sideways on compact screens; the two turn actions stay pinned in view.
+            isCompact && 'sticky right-0 z-10 ml-auto bg-bg-surface py-1 pl-2 shadow-[-8px_0_8px_-4px_rgb(0_0_0/0.35)]',
           )}
         >
-          <Layers className={cx('h-3.5 w-3.5 shrink-0', stack.length > 0 && 'text-accent')} aria-hidden="true" />
-          <span className="text-[10.5px] font-semibold uppercase tracking-[0.08em]">
-            {t('TurnBar.stack')}
-          </span>
-          {stack.length === 0 ? (
-            <span className="text-[11px] font-normal text-text-muted">{t('TurnBar.stackEmpty')}</span>
-          ) : (
-            <span className="rounded-full bg-accent px-1.5 text-[10px] font-bold tabular-nums text-bg-base">
-              {stack.length}
-            </span>
-          )}
-        </span>
-        {stack.map((item, i) => {
-          const isTop = i === stack.length - 1;
-          return (
+          {isCompact && (
             <button
-              key={item.key}
               type="button"
-              onMouseEnter={() => setHoveredCard(item.card)}
-              onMouseLeave={() => setHoveredCard(null)}
-              onFocus={() => setHoveredCard(item.card)}
-              onClick={() => showCardInfo(item.card)}
-              title={t('TurnBar.stackItem', {
-                card: item.card.name,
-                name: item.playerName ?? t('GameLog.player.number', { id: item.playerId }),
-              })}
+              data-testid="mobile-dock-toggle"
+              aria-expanded={dockDrawerOpen}
+              aria-label={t('TurnBar.toggleDock')}
+              title={t('TurnBar.toggleDock')}
+              onClick={toggleDockDrawer}
               className={cx(
-                'flex h-7 shrink-0 max-w-[180px] items-center gap-1.5 rounded-ui-sm border bg-bg-elevated px-2',
-                'text-[11.5px] font-medium text-text-primary hover:border-accent board-motion transition-colors',
-                isTop ? 'border-accent/55' : 'border-border-subtle',
+                'flex h-8 shrink-0 items-center gap-1 rounded-ui-sm border border-border-subtle bg-bg-elevated px-2',
+                'text-xs font-medium text-text-secondary hover:border-accent/60 hover:text-text-primary touch-manipulation',
+                dockDrawerOpen && 'border-accent bg-accent/15 text-accent-bright',
                 GAME_FOCUS_RING,
               )}
             >
-              <span className="max-w-[56px] shrink truncate text-[10.5px] text-text-muted">{item.playerName}</span>
-              <span className="truncate">{item.card.name}</span>
+              <PanelRightOpen className="h-4 w-4" aria-hidden="true" />
             </button>
-          );
-        })}
-      </div>
-      {isCompact && (
-        <button
-          type="button"
-          data-testid="mobile-dock-toggle"
-          aria-expanded={dockDrawerOpen}
-          aria-label={t('TurnBar.toggleDock')}
-          title={t('TurnBar.toggleDock')}
-          onClick={toggleDockDrawer}
-          className={cx(
-            'flex h-8 shrink-0 items-center gap-1 rounded-ui-sm border border-border-subtle bg-bg-elevated px-2',
-            'text-xs font-medium text-text-secondary hover:border-accent/60 hover:text-text-primary touch-manipulation',
-            dockDrawerOpen && 'border-accent bg-accent/15 text-accent-bright',
-            GAME_FOCUS_RING,
           )}
-        >
-          <PanelRightOpen className="h-4 w-4" aria-hidden="true" />
-        </button>
-      )}
-      {!readOnly && (
-        <div className="flex shrink-0 items-center gap-1.5">
-          <Button
-            size="sm"
-            variant="secondary"
-            data-testid="next-phase-button"
-            onClick={nextPhase.run}
-            disabled={!nextPhase.canRun}
-            title={
-              !nextPhase.canRun
-                ? t('TurnBar.nextPhaseDisabled')
-                : extraPhaseCount > 0
-                  ? t('TurnBar.nextPhaseExtraTitle', { count: extraPhaseCount })
-                  : t('TurnBar.nextPhaseTitle')
-            }
-            aria-keyshortcuts={nextPhaseKeys.keyShortcuts || undefined}
-            className="shrink-0 board-motion"
-          >
-            <StepForward className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>{t('TurnBar.nextPhase')}</span>
-            {nextPhaseKeys.shortcut && (
-              <span className="font-mono text-[10px] opacity-80">{nextPhaseKeys.shortcut}</span>
-            )}
-          </Button>
-          <Button
-            size="sm"
-            variant="primary"
-            onClick={handlePass}
-            disabled={!canPassTurn}
-            title={canPassTurn ? t('PhaseTrack.passTitle') : t('TurnBar.passDisabled')}
-            aria-keyshortcuts={passKeys.keyShortcuts || undefined}
-            className="shrink-0 board-motion"
-          >
-            {t('TurnBar.pass')}
-            {passKeys.shortcut && <span className="font-mono text-[10px] opacity-80">{passKeys.shortcut}</span>}
-          </Button>
+          {!readOnly && (
+            <>
+              <Button
+                size="sm"
+                variant="secondary"
+                data-testid="next-phase-button"
+                onClick={nextPhase.run}
+                disabled={!nextPhase.canRun}
+                title={
+                  !nextPhase.canRun
+                    ? t('TurnBar.nextPhaseDisabled')
+                    : extraPhaseCount > 0
+                      ? t('TurnBar.nextPhaseExtraTitle', { count: extraPhaseCount })
+                      : t('TurnBar.nextPhaseTitle')
+                }
+                aria-keyshortcuts={nextPhaseKeys.keyShortcuts || undefined}
+                className="shrink-0 board-motion"
+              >
+                <StepForward className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span className={isMobile ? 'sr-only' : undefined}>{t('TurnBar.nextPhase')}</span>
+                {showKeyHints && nextPhaseKeys.shortcut && (
+                  <span className="font-mono text-[10px] opacity-80">{nextPhaseKeys.shortcut}</span>
+                )}
+              </Button>
+              <Button
+                size="sm"
+                variant="primary"
+                onClick={handlePass}
+                disabled={!canPassTurn}
+                title={canPassTurn ? t('PhaseTrack.passTitle') : t('TurnBar.passDisabled')}
+                aria-keyshortcuts={passKeys.keyShortcuts || undefined}
+                className="shrink-0 board-motion"
+              >
+                {t('TurnBar.pass')}
+                {showKeyHints && passKeys.shortcut && <span className="font-mono text-[10px] opacity-80">{passKeys.shortcut}</span>}
+              </Button>
+            </>
+          )}
         </div>
       )}
     </div>

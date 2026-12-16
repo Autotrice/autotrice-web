@@ -41,7 +41,7 @@ export function PrintingPickerDialog({
       <div
         className={[
           'relative w-full max-w-5xl rounded-xl bg-bg-surface border',
-          'border-border-subtle shadow-glow p-6 max-h-[calc(100vh-2rem)] overflow-hidden flex flex-col',
+          'border-border-subtle shadow-glow p-6 max-h-[calc(100dvh-2rem)] overflow-hidden flex flex-col',
         ].join(' ')}
       >
         <button

@@ -6,6 +6,7 @@ import {
   clampPaneWidth,
   DECK_LAYOUT_STORAGE_KEY,
   DEFAULT_DECK_EDITOR_LAYOUT,
+  isSinglePane,
   paneRange,
   paneWidth,
   parseLayoutPrefs,
@@ -25,12 +26,19 @@ export function readDeckEditorLayout(): DeckEditorLayoutPrefs {
 }
 
 export function useDeckEditorLayout() {
-  const [prefs, setPrefs] = useState<DeckEditorLayoutPrefs>(readDeckEditorLayout);
+  const [savedPrefs, setPrefs] = useState<DeckEditorLayoutPrefs>(readDeckEditorLayout);
   const [containerRef, containerWidth] = useElementWidth<HTMLDivElement>();
+  // A phone starts on the list; opening the dock there must not change the saved desktop layout.
+  const [singlePaneDockOpen, setSinglePaneDockOpen] = useState(false);
+  const singlePane = isSinglePane(containerWidth);
+  const prefs = useMemo(
+    () => (singlePane ? withPaneCollapsed(savedPrefs, 'dock', !singlePaneDockOpen) : savedPrefs),
+    [singlePane, savedPrefs, singlePaneDockOpen],
+  );
 
   useEffect(() => {
-    writeLocalStorage(DECK_LAYOUT_STORAGE_KEY, serializeLayoutPrefs(prefs));
-  }, [prefs]);
+    writeLocalStorage(DECK_LAYOUT_STORAGE_KEY, serializeLayoutPrefs(savedPrefs));
+  }, [savedPrefs]);
 
   const layout = useMemo(() => resolveDeckEditorLayout(prefs, containerWidth), [prefs, containerWidth]);
 
@@ -53,8 +61,12 @@ export function useDeckEditorLayout() {
   }, []);
 
   const setPaneCollapsed = useCallback((pane: DeckPane, collapsed: boolean) => {
+    if (singlePane && pane === 'dock') {
+      setSinglePaneDockOpen(!collapsed);
+      return;
+    }
     setPrefs((current) => withPaneCollapsed(current, pane, collapsed));
-  }, []);
+  }, [singlePane]);
 
   const setDensity = useCallback((density: DeckRowDensity) => {
     setPrefs((current) => (current.density === density ? current : { ...current, density }));

@@ -57,7 +57,10 @@ function StaffNav() {
   return (
     <nav
       aria-label={t('Staff.nav')}
-      className="flex w-[216px] shrink-0 flex-col gap-0.5 overflow-y-auto border-r border-border-subtle bg-bg-surface p-3"
+      className={
+        'flex w-[216px] shrink-0 flex-col gap-0.5 overflow-y-auto border-r '
+        + 'border-border-subtle bg-bg-surface p-3 max-md:max-h-[30%] max-md:w-full max-md:border-b max-md:border-r-0'
+      }
     >
       <span className="px-2 pb-2 pt-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-text-muted">
         {t('Staff.nav')}
@@ -115,9 +118,9 @@ export default function StaffConsole({ children }: { children: ReactNode }) {
   return (
     <Layout>
       <AuthGuard />
-      <div className="flex h-full min-h-0 bg-bg-base">
+      <div className="flex h-full min-h-0 bg-bg-base max-md:flex-col">
         <StaffNav />
-        <div className="flex min-w-0 flex-1 flex-col">{children}</div>
+        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">{children}</div>
       </div>
     </Layout>
   );

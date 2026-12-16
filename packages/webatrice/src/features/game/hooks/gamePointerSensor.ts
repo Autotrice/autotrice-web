@@ -1,5 +1,7 @@
 import type { Activators, SensorInstance, SensorProps } from '@dnd-kit/core';
 
+import { TOUCH_SLOP_PX, touchPanAxisOf, type TouchPanAxis } from './touchGesture';
+
 export interface Coordinates {
   x: number;
   y: number;
@@ -42,6 +44,7 @@ export class GamePointerSensor implements SensorInstance {
   private activated = false;
   private readonly initial: Coordinates;
   private readonly distance: number;
+  private readonly panAxis: TouchPanAxis | null;
   private readonly window: Window;
 
   constructor(private readonly props: SensorProps<GamePointerSensorOptions>) {
@@ -49,7 +52,10 @@ export class GamePointerSensor implements SensorInstance {
     const event = props.event as PointerEvent;
     const data = gestureData(props);
     this.initial = coordinatesOf(event);
-    this.distance = data?.activationDistance ?? props.options.activationDistance;
+    const touch = event.pointerType === 'touch';
+    const distance = data?.activationDistance ?? props.options.activationDistance;
+    this.distance = touch && data?.activationDistance != null ? Math.max(distance, TOUCH_SLOP_PX) : distance;
+    this.panAxis = touch ? touchPanAxisOf(event.target) : null;
     this.autoScrollEnabled = data?.activationDistance == null;
     this.window = (event.target as Node | null)?.ownerDocument?.defaultView ?? window;
     this.window.addEventListener('pointermove', this.handleMove);
@@ -80,6 +86,10 @@ export class GamePointerSensor implements SensorInstance {
       const dx = Math.abs(coordinates.x - this.initial.x);
       const dy = Math.abs(coordinates.y - this.initial.y);
       if (dx <= this.distance && dy <= this.distance) {
+        return;
+      }
+      // Movement along the pan axis belongs to the browser's scroll, which ends this press with pointercancel.
+      if ((this.panAxis === 'x' && dx >= dy) || (this.panAxis === 'y' && dy >= dx)) {
         return;
       }
       this.activated = true;

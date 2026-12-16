@@ -48,11 +48,10 @@ const Player = () => {
        * card), private-chat panel on the right. The chat panel is
        * hidden when viewing your own profile (Cockatrice-parity;
        * user_context_menu.cpp:376 disables Private chat on self).
-       * `h-[calc(100vh-<topbar>)]` gives the chat a bounded height so
-       * its internal scroll region works — Layout mounts TopBar (~56px)
-       * above this row.
+       * `h-full` bounds the chat so its internal scroll region works;
+       * narrow screens stack the two and scroll the row itself.
        */}
-      <div className="player-view flex flex-row gap-4 items-stretch h-[calc(100vh-56px)]">
+      <div className="player-view flex h-full flex-row items-stretch gap-4 max-md:flex-col max-md:overflow-y-auto">
         <Paper className="player-view__card" elevation={2}>
           <Typography variant="h5" className="player-view__name">
             {t('Player.title')}
@@ -135,7 +134,7 @@ const Player = () => {
         </Paper>
 
         {!isSelf && name && (
-          <div className="flex-1 min-w-0 min-h-0">
+          <div className="flex-1 min-w-0 min-h-0 max-md:h-[420px] max-md:flex-none">
             <ReportChatScope getChatContext={getChatContext}>
               <PrivateChat
                 peerName={name}

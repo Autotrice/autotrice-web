@@ -18,7 +18,7 @@ const MyReportsContent = () => {
   const { reports, loadState, refresh, selectedId, selected, select, thread } = useMyReports();
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-bg-base" data-testid="my-reports">
+    <div className="relative flex h-full min-h-0 flex-col bg-bg-base" data-testid="my-reports">
       <StaffHeader
         title={t('Reports.mine.title')}
         subtitle={t('Reports.mine.subtitle')}

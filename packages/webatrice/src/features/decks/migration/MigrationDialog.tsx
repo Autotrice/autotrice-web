@@ -91,7 +91,7 @@ function MigrationDialogBody({ onClose, onPasteInstead, initialFiles }: Omit<Mig
     <DeckDialogFrame onClose={busy ? () => {} : onClose} titleId={titleId}>
       <div
         className={[
-          'relative flex max-h-[calc(100vh-2rem)] w-full max-w-3xl flex-col overflow-hidden',
+          'relative flex max-h-[calc(100dvh-2rem)] w-full max-w-3xl flex-col overflow-hidden',
           'rounded-ui-lg border border-border-subtle bg-bg-surface p-6 shadow-pop',
         ].join(' ')}
       >

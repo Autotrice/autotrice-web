@@ -38,7 +38,7 @@ export function ImportDeckDialog({ open, onClose, onImport, initialText }: Impor
       <div
         className={[
           'relative w-full max-w-2xl rounded-xl bg-bg-surface border',
-          'border-border-subtle shadow-glow p-6 max-h-[calc(100vh-2rem)] overflow-hidden flex flex-col',
+          'border-border-subtle shadow-glow p-6 max-h-[calc(100dvh-2rem)] overflow-hidden flex flex-col',
         ].join(' ')}
       >
         <button
