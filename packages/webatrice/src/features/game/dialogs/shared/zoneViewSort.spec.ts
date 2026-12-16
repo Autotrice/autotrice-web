@@ -6,6 +6,7 @@ import {
   placeholderMeta,
   type SortMode,
   type ZoneViewCardMetadata,
+  withPlayableGroup,
 } from './zoneViewSort';
 import { catalogT } from '../../__test-utils__/catalogT';
 import zoneView from './ZoneView.i18n.json';
@@ -137,5 +138,23 @@ describe('buildCardGroups', () => {
     ).map((g) => g.cards.map((c) => c.handCard.id)))
       .toEqual([['1']]);
     expect(buildCardGroups(cards, meta, { query: 'nothing', sortBy: 'none', groupBy: 'type' }, t)).toEqual([]);
+  });
+});
+
+describe('withPlayableGroup', () => {
+  const card = (id: string) => ({ handCard: { id, name: id, scryfallId: '' }, meta: placeholderMeta(id) });
+  const groups = [{ key: 'a', label: '', cards: [card('1'), card('2')] }, { key: 'b', label: 'B', cards: [card('3')] }];
+
+  it('moves playable cards into a leading group and drops emptied groups', () => {
+    const result = withPlayableGroup(groups, new Set(['3', '1']), 'Playable now');
+    expect(result.map((g) => [g.label, g.cards.map((c) => c.handCard.id)])).toEqual([
+      ['Playable now', ['1', '3']],
+      ['', ['2']],
+    ]);
+  });
+
+  it('returns the groups unchanged without a matching permission', () => {
+    expect(withPlayableGroup(groups, new Set(['9']), 'x')).toBe(groups);
+    expect(withPlayableGroup(groups, undefined, 'x')).toBe(groups);
   });
 });

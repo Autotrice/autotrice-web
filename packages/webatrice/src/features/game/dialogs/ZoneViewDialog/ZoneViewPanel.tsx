@@ -20,7 +20,7 @@ import { useCardFocus } from '../../components/ui/SeatCard/useCardFocus';
 
 const HEADER_BUTTON_CLASS =
   `p-1 rounded hover:bg-bg-elevated text-text-muted hover:text-text-primary board-motion transition-colors ${GAME_FOCUS_RING}`;
-import { buildCardGroups, type GroupMode, type SortMode } from '../shared/zoneViewSort';
+import { buildCardGroups, withPlayableGroup, type GroupMode, type SortMode } from '../shared/zoneViewSort';
 
 type HandCard = {
   id: string;
@@ -93,6 +93,8 @@ type Props = {
   selectedIds: ReadonlySet<string>;
   onSelectedIdsChange: (ids: Set<string>) => void;
   cardOwner?: { playerId: number; zone: string };
+  /** Ids of the cards the local player may play now (server play_state); shown as a leading group. */
+  playableIds?: ReadonlySet<string>;
 };
 
 export default function ZoneViewPanel({
@@ -110,6 +112,7 @@ export default function ZoneViewPanel({
   selectedIds,
   onSelectedIdsChange,
   cardOwner,
+  playableIds,
 }: Props) {
   const [query, setQuery] = useState('');
   const focusSearchBar = usePreference('focusCardViewSearchBar');
@@ -242,13 +245,17 @@ export default function ZoneViewPanel({
   const effectiveGroupBy: GroupMode = metadataLoaded ? groupBy : 'none';
   const effectiveSortBy: SortMode = metadataLoaded ? sortBy : 'none';
   const groups = useMemo(
-    () => buildCardGroups(
-      library,
-      metaByName,
-      { query: activeQuery, sortBy: effectiveSortBy, groupBy: effectiveGroupBy },
-      t,
+    () => withPlayableGroup(
+      buildCardGroups(
+        library,
+        metaByName,
+        { query: activeQuery, sortBy: effectiveSortBy, groupBy: effectiveGroupBy },
+        t,
+      ),
+      playableIds,
+      t('ZoneViewPanel.playable'),
     ),
-    [library, metaByName, activeQuery, effectiveSortBy, effectiveGroupBy, t],
+    [library, metaByName, activeQuery, effectiveSortBy, effectiveGroupBy, playableIds, t],
   );
 
   const totalShown = groups.reduce((n, g) => n + g.cards.length, 0);

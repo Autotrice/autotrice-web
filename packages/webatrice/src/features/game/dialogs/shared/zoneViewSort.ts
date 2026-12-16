@@ -276,3 +276,22 @@ export function buildCardGroups(
   enriched.sort((a, b) => compareCards(a.meta, b.meta, sortBy));
   return groupCards(enriched, groupBy, t);
 }
+
+/** Moves the cards whose id is in `playableIds` out of `groups` into one leading group labelled `label`. */
+export function withPlayableGroup<M extends ZoneViewCardMetadata>(
+  groups: CardGroup<M>[],
+  playableIds: ReadonlySet<string> | undefined,
+  label: string,
+): CardGroup<M>[] {
+  if (!playableIds?.size) {
+    return groups;
+  }
+  const playable = groups.flatMap((g) => g.cards.filter((c) => playableIds.has(c.handCard.id)));
+  if (!playable.length) {
+    return groups;
+  }
+  const rest = groups
+    .map((g) => ({ ...g, cards: g.cards.filter((c) => !playableIds.has(c.handCard.id)) }))
+    .filter((g) => g.cards.length > 0);
+  return [{ key: '__playable__', label, cards: playable }, ...rest];
+}

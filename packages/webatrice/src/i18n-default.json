@@ -4532,6 +4532,8 @@
     "library": "Library",
     "graveyard": "Graveyard",
     "exile": "Exile",
+    "playableBadge": "{count} playable",
+    "playableTitle": "{count, plural, one {# card} other {# cards}} you may play now",
     "pile": "{zone}, {count, plural, one {# card} other {# cards}}",
     "pileWithTop": "{zone}, {count, plural, one {# card} other {# cards}}, top: {top}",
     "hand": "Hand, {count, plural, one {# card} other {# cards}}",
@@ -4728,6 +4730,7 @@
     "close": "Close the card view",
     "search": "Search the cards",
     "shuffleOnClose": "shuffle when closing",
+    "playable": "Playable now",
     "noMatch": "No cards match the current filter."
   },
   "ZoneViewTitle": {

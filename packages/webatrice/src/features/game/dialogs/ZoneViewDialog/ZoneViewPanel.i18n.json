@@ -4,6 +4,7 @@
     "close": "Close the card view",
     "search": "Search the cards",
     "shuffleOnClose": "shuffle when closing",
+    "playable": "Playable now",
     "noMatch": "No cards match the current filter."
   }
 }
