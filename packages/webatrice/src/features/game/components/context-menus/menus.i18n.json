@@ -50,6 +50,7 @@
     "resolve": "Resolve",
     "payCost": "Pay cost...",
     "activateAbility": "Activate: {text}",
+    "activateAbilityUnpaid": "Activate without paying: {text}",
     "castPrepared": "Cast prepared spell",
     "handAbilityWithCost": "{name} ({cost})",
     "activateFailed": "{card}: the server could not activate that ability. Play it by hand.",

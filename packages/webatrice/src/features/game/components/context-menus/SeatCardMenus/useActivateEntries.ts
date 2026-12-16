@@ -6,6 +6,7 @@ import type { CardAbility } from '@cockatrice/sockatrice';
 import { usePushToast } from '@app/components';
 
 import { useActivateAbilityCommands } from '../../ui/GameBoardCell/useActivateAbilityCommands';
+import { abilityHasNonTapCost } from '../../ui/PlayerBoard/useTapActivatedAbility';
 import type { ContextMenuItem } from '../ContextMenu/ContextMenu';
 import { useCardSupportAbilities } from './useCardSupportAbilities';
 
@@ -15,6 +16,9 @@ export interface ActivateTarget {
   name: string;
   faceDown: boolean;
 }
+
+/** A cost that is only one loyalty token (`AddCounter<1/LOYALTY>`, `SubCounter<X/LOYALTY>`): the server always pays it. */
+const LOYALTY_ONLY_COST = /^(?:AddCounter|SubCounter)<[^<>]*\/LOYALTY>$/;
 
 const HAND_ONLY_ABILITY = /^(?:Suspend \d+\b|Ninjutsu\b)/i;
 
@@ -51,8 +55,8 @@ export function useActivateEntries({
   const abilities = useCardSupportAbilities(gameId, enabled, name);
 
   const activate = useCallback(
-    (cardId: number, ability: CardAbility) => {
-      commands?.activateAbility({ cardId, abilityIndex: ability.index }, (result) => {
+    (cardId: number, ability: CardAbility, payCost: boolean) => {
+      commands?.activateAbility({ cardId, abilityIndex: ability.index, ...(payCost ? { payCost: true } : {}) }, (result) => {
         if (result.status === 'activated') {
           return;
         }
@@ -75,9 +79,19 @@ export function useActivateEntries({
     if (!enabled || !target || !abilities) {
       return [];
     }
-    return activatableAbilities(abilities).map((ability) => ({
-      label: t('CardMenu.activateAbility', { text: ability.text || ability.cost || String(ability.index) }),
-      onClick: () => activate(target.cardId, ability),
-    }));
+    return activatableAbilities(abilities).flatMap((ability) => {
+      const text = ability.text || ability.cost || String(ability.index);
+      // A cost beyond tapping is charged by the server only when asked (payCost), as for hand and cycle entries.
+      if (!abilityHasNonTapCost(ability.cost) || LOYALTY_ONLY_COST.test(ability.cost.trim())) {
+        return [{ label: t('CardMenu.activateAbility', { text }), onClick: () => activate(target.cardId, ability, false) }];
+      }
+      return [
+        { label: t('CardMenu.activateAbility', { text }), onClick: () => activate(target.cardId, ability, true) },
+        {
+          label: t('CardMenu.activateAbilityUnpaid', { text }),
+          onClick: () => activate(target.cardId, ability, false),
+        },
+      ];
+    });
   }, [enabled, target, abilities, activate, t]);
 }
