@@ -169,7 +169,25 @@ export function useLandSearch({
       seenStackIdsRef.current.add(sc.id);
       const spec = resolveLandRampSpellSpec(sc.name, cardMetaByName.get(sc.name));
       if (spec) {
-        additions.push({ kind: 'confirm_ramp', stackCardId: sc.id, spec });
+        if (canCheckServer && queryCardSupport && gameId != null) {
+          const stackCardId = sc.id;
+          const cardName = sc.name;
+          void (async () => {
+            const support = await queryCardSupport(gameId, { cardName });
+            if (!mountedRef.current || !seenStackIdsRef.current.has(stackCardId)) {
+              return;
+            }
+            if (support === null || !isCardSupportedByServer(support)) {
+              setPromptQueue((prev) => (
+                prev.some((p) => p.kind === 'confirm_ramp' && p.stackCardId === stackCardId)
+                  ? prev
+                  : [...prev, { kind: 'confirm_ramp', stackCardId, spec }]
+              ));
+            }
+          })();
+        } else {
+          additions.push({ kind: 'confirm_ramp', stackCardId: sc.id, spec });
+        }
       }
     }
 
