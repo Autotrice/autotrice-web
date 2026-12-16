@@ -138,7 +138,13 @@ export function usePlayerCardCommands(playerId: number, isLocal: boolean): Playe
         });
       },
       createToken: async (request) => {
-        const tableRow = request.faceDown ? 2 : resolveCardTableRow(await readCardPlacement(request.name));
+        // A script token's own types say which row it belongs on; a name lookup could pick another token.
+        const scriptTypes = request.tokenScript && !request.faceDown ? request.types?.trim() : undefined;
+        const tableRow = request.faceDown
+          ? 2
+          : scriptTypes
+            ? resolveCardTableRow({ typeLine: scriptTypes })
+            : resolveCardTableRow(await readCardPlacement(request.name));
         const visualY = tableRowToGridY(tableRow);
         const isTransform = request.targetCardId != null && request.targetMode === 'transform_into';
         const zone = request.zone
@@ -158,6 +164,7 @@ export function usePlayerCardCommands(playerId: number, isLocal: boolean): Playe
           x: -1,
           y: visualY,
           ...(trimmedTypes && !request.faceDown ? { types: trimmedTypes } : {}),
+          ...(request.tokenScript && !request.faceDown ? { tokenScript: request.tokenScript } : {}),
           ...(isTransform
             ? {
               targetZone: request.targetZone ?? ZoneName.TABLE,

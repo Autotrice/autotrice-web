@@ -41,6 +41,7 @@ import {
 } from './battlefieldLayout';
 import { pxToFree } from './freeformLayout';
 import { useBattlefieldLayout } from './useBattlefieldLayout';
+import { cardMetaFor } from './tokenScriptMeta';
 import { useFreeformFlagSync, usePlayerFreeform } from './useFreeformFlag';
 import { useHighlightedAbilitySource } from '../../ui/abilitySourceHighlight';
 import {
@@ -247,7 +248,7 @@ export default function Battlefield() {
     if (tok?.power != null && tok.toughness != null) {
       return `${tok.power}/${tok.toughness}`;
     }
-    const meta = cardMetaByName.get(c.name);
+    const meta = cardMetaFor(c, cardMetaByName);
     return faceBasePT(meta, !c.faceDown ? c.activeFace : undefined);
   };
   const shownPT = (c: BattlefieldCardViewModel) => c.pt || (c.faceDown ? undefined : basePTFor(c));
@@ -273,7 +274,7 @@ export default function Battlefield() {
       return tokenArt.scryfallId ? { scryfallId: tokenArt.scryfallId } : { generated: true };
     }
     return {
-      scryfallId: c.scryfallId || cardMetaByName.get(c.name)?.scryfallId,
+      scryfallId: c.scryfallId || cardMetaFor(c, cardMetaByName)?.scryfallId,
       imageUri: resolveFaceImageUri(shownFaceName(c)),
     };
   };
@@ -452,7 +453,7 @@ export default function Battlefield() {
                   ...c,
                   id: Number(c.id),
                   pt: c.faceDown ? c.pt : hintPT(c.pt, {
-                    creature: isCreatureCard({ name: shownFaceName(c), faceDown: c.faceDown }, cardMetaByName.get(c.name)),
+                    creature: isCreatureCard({ name: shownFaceName(c), faceDown: c.faceDown }, cardMetaFor(c, cardMetaByName)),
                     pt: basePTFor(c),
                   }),
                   summoningSick: automateCardEffects && c.summoningSick,
@@ -612,8 +613,8 @@ export default function Battlefield() {
                     prepared={c.prepared}
                     phasedOut={c.phasedOut}
 
-                    landMana={resolveBattlefieldMana(c, cardMetaByName.get(c.name), landManaContext)}
-                    saga={resolveSagaBadge({ ...c, name: shownFaceName(c) }, cardMetaByName.get(c.name))}
+                    landMana={resolveBattlefieldMana(c, cardMetaFor(c, cardMetaByName), landManaContext)}
+                    saga={resolveSagaBadge({ ...c, name: shownFaceName(c) }, cardMetaFor(c, cardMetaByName))}
                   />
                 </div>
               );

@@ -1,9 +1,10 @@
 import { useMemo } from 'react';
-import { ZoneName } from '@cockatrice/sockatrice';
+import { ZoneName, type CardSupportToken } from '@cockatrice/sockatrice';
 import { usePreference } from '@app/hooks';
 import type { LookupResult } from '@app/services';
 
 import type { SeatSelection, SeatSelectionApi } from '../../../hooks/useSeatSelection';
+import { peekSupportTokens } from '../../context-menus/SeatCardMenus/useCardSupportTokens';
 import { createAllRelated } from '../../context-menus/CardContextMenu/relatedCardActions';
 import {
   cardIdsOf,
@@ -247,20 +248,30 @@ export function useBattlefieldCardOps({
           })),
         createRelatedTokens: () => {
           const meta = cardMetaByName.get(anchor.name);
-          const { requests, prompt: countPrompt, lastToken } = createAllRelated({
-            related: meta?.related ?? [],
-            tokenMeta: tokenMetaByName,
-            parentMeta: meta,
-            sourceCardId: anchorNumeric ? anchorId : undefined,
-            parentName: anchor.name,
-            annotate: annotateTokens,
-          });
-          requests.forEach((request) => cardCommands.createToken(request));
-          if (lastToken) {
-            setLastToken(lastToken);
-          }
-          if (countPrompt) {
-            openTokenCountPrompt({ request: countPrompt.request, initial: countPrompt.defaultCount });
+          const create = (supportTokens: readonly CardSupportToken[] | null) => {
+            const { requests, prompt: countPrompt, lastToken } = createAllRelated({
+              related: meta?.related ?? [],
+              tokenMeta: tokenMetaByName,
+              parentMeta: meta,
+              sourceCardId: anchorNumeric ? anchorId : undefined,
+              parentName: anchor.name,
+              annotate: annotateTokens,
+              supportTokens,
+            });
+            requests.forEach((request) => cardCommands.createToken(request));
+            if (lastToken) {
+              setLastToken(lastToken);
+            }
+            if (countPrompt) {
+              openTokenCountPrompt({ request: countPrompt.request, initial: countPrompt.defaultCount });
+            }
+          };
+          // The menu already asked the server which tokens this card makes; use that answer if there is one.
+          const known = anchor.faceDown ? undefined : peekSupportTokens(anchor.name);
+          if (known) {
+            void known.then(create);
+          } else {
+            create(null);
           }
         },
       };

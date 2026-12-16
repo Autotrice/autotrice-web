@@ -18,6 +18,7 @@ import { describeLandSearchTarget, resolveLandRampSpellSpec } from '../../ui/Sea
 import { counterSpellKindForCard } from '../../ui/SeatCard/counterRules';
 import { interactionSpellKindForCard } from '../../ui/SeatCard/interactionSpells';
 import { reanimationSpellKindForCard } from '../../ui/SeatCard/enchantressRules';
+import { useCardSupportTokens } from './useCardSupportTokens';
 import { buildRelatedTokenItems, buildTransformItems } from '../CardContextMenu/relatedCardActions';
 import { ContextMenuPopup, type ContextMenuItem } from '../ContextMenu/ContextMenu';
 
@@ -52,6 +53,8 @@ export default function StackCardMenu() {
   const manaCommands = useManaCommands(gameId);
   const payCost = usePayCost(automateCardEffects ? manaCommands : undefined);
   const queryCardSupport = useCardSupportQuery();
+  const stackCardName = stackCardMenu ? stackDisplayList.find((sc) => sc.id === stackCardMenu.cardId)?.name : undefined;
+  const supportTokens = useCardSupportTokens(stackCardName);
 
   return (
     <>
@@ -161,6 +164,7 @@ export default function StackCardMenu() {
                   tokenMetaByName,
                   cardCommands.createToken,
                   annotateTokens,
+                  supportTokens,
                 ),
                 ...buildTransformItems(
                   t,
@@ -430,6 +434,7 @@ export default function StackCardMenu() {
                 tokenMetaByName,
                 cardCommands.createToken,
                 annotateTokens,
+                supportTokens,
               ),
               ...buildTransformItems(
                 t,

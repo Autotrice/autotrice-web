@@ -1,4 +1,4 @@
-import { ZoneName } from '@cockatrice/sockatrice';
+import { ZoneName, type CardSupportToken } from '@cockatrice/sockatrice';
 import type { LookupResult, RelatedCardRef } from '@app/services';
 import { catalogT } from '../../../__test-utils__/catalogT';
 import menuText from '../menus.i18n.json';
@@ -497,5 +497,61 @@ describe('buildRelatedViewItems', () => {
   it('is empty unless at least one relation resolves', () => {
     expect(buildRelatedViewItems(t, [ref('Missing Card')], resolvable, vi.fn())).toEqual([]);
     expect(buildRelatedViewItems(t, [], resolvable, vi.fn())).toEqual([]);
+  });
+});
+
+describe('tokens the server lists for the source card', () => {
+  const plant = (over: Partial<CardSupportToken> = {}): CardSupportToken => ({
+    script: 'g_0_2_plant_defender', name: 'Plant Token', color: 'g', pt: '0/2', annotation: 'Defender',
+    types: 'Creature Plant Defender', ...over,
+  });
+  // The name lookup knows only the 0/1 Plant, which is the wrong token for Dowsing Dagger.
+  const tokenMeta = new Map([['Plant', lookup('Plant', { power: '0', toughness: '1', colors: ['G'], typeLine: 'Token Creature — Plant' })]]);
+  const related = [ref('Plant')];
+  const make = (supportTokens: readonly CardSupportToken[] | null | undefined) => {
+    const onCreate = vi.fn();
+    const items = buildRelatedTokenItems(t, related, tokenMeta, onCreate, false, supportTokens).map(row);
+    return { items, onCreate };
+  };
+
+  it('offers the 0/2 Plant by its script, with the rest of the description for an older server', () => {
+    const { items, onCreate } = make([plant()]);
+    expect(items.map((i) => i.label)).toEqual(['Token: 0/2 Plant']);
+    items[0].onClick?.();
+    expect(onCreate).toHaveBeenCalledTimes(1);
+    expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({
+      name: 'Plant Token', color: 'g', pt: '0/2', annotation: 'Defender', types: 'Creature Plant Defender',
+      tokenScript: 'g_0_2_plant_defender', providerId: '',
+    }));
+  });
+
+  it('keeps today\'s name-based items with no list, null or an empty list', () => {
+    for (const none of [undefined, null, []]) {
+      const { items, onCreate } = make(none);
+      expect(items.map((i) => i.label)).toEqual(['Token: 0/1 Plant']);
+      items[0].onClick?.();
+      expect(onCreate.mock.calls[0][0]).not.toHaveProperty('tokenScript');
+    }
+  });
+
+  it('keeps attach relations and takes the count from the matching relation', () => {
+    const onCreate = vi.fn();
+    const items = buildRelatedTokenItems(
+      t, [ref('Plant', { count: '2' }), ref('Wicked Role', { attach: 'attach' })], tokenMeta, onCreate, false, [plant()],
+    ).map(row);
+    expect(items.map((i) => i.label)).toEqual(['Token: 2x 0/2 Plant', 'Token: Wicked Role']);
+    items[0].onClick?.();
+    expect(onCreate).toHaveBeenCalledTimes(2);
+    expect(onCreate.mock.calls.every(([r]) => r.tokenScript === 'g_0_2_plant_defender')).toBe(true);
+  });
+
+  it('creates the listed tokens for "create all"', () => {
+    const source: RelatedCardSource = {
+      related, tokenMeta, parentMeta: undefined, sourceCardId: 3, parentName: 'Dowsing Dagger', supportTokens: [plant()],
+    };
+    const { requests } = createAllRelated(source);
+    expect(requests).toHaveLength(1);
+    expect(requests[0]).toMatchObject({ tokenScript: 'g_0_2_plant_defender', pt: '0/2' });
+    expect(createAllRelated({ ...source, supportTokens: null }).requests[0]).toMatchObject({ pt: '0/1' });
   });
 });

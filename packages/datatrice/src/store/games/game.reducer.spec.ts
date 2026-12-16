@@ -1240,8 +1240,8 @@ describe('2C: CARD_MOVED', () => {
 });
 
 describe('2D: Card mutations', () => {
-  function stateWithCardInZone(zoneName: string) {
-    const card = makeCard({ id: 5, name: 'Old', providerId: 'old', faceDown: false });
+  function stateWithCardInZone(zoneName: string, extra: Partial<ServerInfo_Card> = {}) {
+    const card = makeCard({ id: 5, name: 'Old', providerId: 'old', faceDown: false, ...extra });
     return {
       card,
       state: makeState({
@@ -1272,6 +1272,21 @@ describe('2D: Card mutations', () => {
     expect(card.faceDown).toBe(true);
     expect(card.name).toBe('Revealed');
     expect(card.providerId).toBe('new-prov');
+  });
+
+  it('CARD_FLIPPED face down → drops the token script and types; face up keeps them', () => {
+    const identity = { tokenScript: 'g_0_2_plant_defender', types: 'Creature Plant Defender' };
+    const { state } = stateWithCardInZone('table', identity);
+    const faceUp = dispatchThroughStore(state, Actions.cardFlipped({
+      gameId: 1, playerId: 1, data: { zoneName: 'table', cardId: 5, cardName: 'Old', faceDown: false, cardProviderId: '' },
+    }));
+    expect(cardsIn(faceUp, 1, 1, 'table')[0]).toMatchObject(identity);
+    const faceDown = dispatchThroughStore(state, Actions.cardFlipped({
+      gameId: 1, playerId: 1, data: { zoneName: 'table', cardId: 5, cardName: '', faceDown: true, cardProviderId: '' },
+    }));
+    const hidden = cardsIn(faceDown, 1, 1, 'table')[0];
+    expect(hidden.tokenScript || '').toBe('');
+    expect(hidden.types || '').toBe('');
   });
 
   it('CARD_DESTROYED → removes card from zone and decrements cardCount', () => {
