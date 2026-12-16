@@ -106,7 +106,9 @@ describe('BattlefieldCardMenu generic Activate entries', () => {
     const { game, closeSeatCardMenu } = renderActivate(ABILITIES);
     await waitFor(() => expect(menuLabels(openMenus()[0])).toContain('Activate: Draw a card.'));
     chooseMenuPath('Activate: Draw a card.');
-    expect(game.activateAbility).toHaveBeenCalledWith(1, { cardId: BOLT.id, abilityIndex: 1 }, expect.any(Function));
+    expect(game.activateAbility).toHaveBeenCalledWith(
+      1, { cardId: BOLT.id, abilityIndex: 1, payCost: true }, expect.any(Function),
+    );
     expect(closeSeatCardMenu).toHaveBeenCalled();
   });
 
