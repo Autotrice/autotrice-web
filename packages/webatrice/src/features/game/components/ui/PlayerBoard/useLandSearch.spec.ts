@@ -290,4 +290,46 @@ describe('useLandSearch', () => {
     });
     hook2.unmount();
   });
+
+  describe('land-ramp spell with server card support (#1221)', () => {
+    const flush = () => act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    const support = (status: CardSupport['status']): CardSupport => (
+      { status, reasons: [], summary: '', faceNames: ['Three Visits'], abilities: [], altCosts: [] }
+    );
+
+    async function castThreeVisits(query: NonNullable<UseLandSearchArgs['queryCardSupport']>) {
+      configureClientRules({ gameId: 7, automateCardEffects: true, query });
+      const baseProps: UseLandSearchArgs = {
+        isSelf: true,
+        hydrated: true,
+        playerId: 1,
+        gameId: 7,
+        automateCardEffects: true,
+        canQueryCardSupport: true,
+        queryCardSupport: query,
+        battlefieldCards: [],
+        stackCards: [],
+        cardMetaByName: new Map<string, SeatCardMeta>([['Three Visits', { typeLine: 'Sorcery' }]]),
+        ...makeCommands(),
+      };
+      const hook = renderHook((props: UseLandSearchArgs) => useLandSearch(props), { initialProps: baseProps });
+      hook.rerender({ ...baseProps, stackCards: [{ id: '80', name: 'Three Visits', scryfallId: '' }] });
+      await flush();
+      return hook;
+    }
+
+    it('shows no confirm_ramp popup when the server reports the spell automated', async () => {
+      const query = vi.fn().mockResolvedValue(support('automated'));
+      const { result } = await castThreeVisits(query);
+      expect(query).toHaveBeenCalledWith(7, { cardName: 'Three Visits' });
+      expect(result.current.activePrompt).toBeNull();
+    });
+
+    it('offers confirm_ramp when the server reports the spell manual', async () => {
+      const { result } = await castThreeVisits(vi.fn().mockResolvedValue(support('manual')));
+      expect(result.current.activePrompt).toMatchObject({ kind: 'confirm_ramp', stackCardId: '80' });
+    });
+  });
 });
