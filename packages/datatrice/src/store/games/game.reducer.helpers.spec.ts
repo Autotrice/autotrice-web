@@ -309,6 +309,28 @@ describe('buildTokenCard', () => {
   });
 });
 
+describe('buildTokenCard identity', () => {
+  const base = { zoneName: 'table', cardId: 61, cardName: 'Plant Token', pt: '0/2', color: 'g' };
+
+  it('carries the token script and types from the event', () => {
+    const token = buildTokenCard(create(Event_CreateTokenSchema, {
+      ...base, tokenScript: 'g_0_2_plant_defender', types: 'Creature Plant Defender',
+    }));
+    expect(token).toMatchObject({ tokenScript: 'g_0_2_plant_defender', types: 'Creature Plant Defender' });
+  });
+
+  it('leaves them unset for an older server, and for a face-down token', () => {
+    const plain = buildTokenCard(create(Event_CreateTokenSchema, base));
+    expect(plain.tokenScript || '').toBe('');
+    expect(plain.types || '').toBe('');
+    const hidden = buildTokenCard(create(Event_CreateTokenSchema, {
+      ...base, faceDown: true, tokenScript: 'g_0_2_plant_defender', types: 'Creature Plant Defender',
+    }));
+    expect(hidden.tokenScript || '').toBe('');
+    expect(hidden.types || '').toBe('');
+  });
+});
+
 describe('carryForwardResyncState', () => {
   const alice = create(ServerInfo_UserSchema, { name: 'Alice' });
   const opt = makeCard({ id: 100, name: 'Opt' });

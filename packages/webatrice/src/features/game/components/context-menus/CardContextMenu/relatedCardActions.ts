@@ -1,5 +1,5 @@
 
-import { ZoneName, type ZoneNameValue } from '@cockatrice/sockatrice';
+import { ZoneName, type CardSupportToken, type ZoneNameValue } from '@cockatrice/sockatrice';
 import type { MenuShortcut } from '@app/feature-widgets/shortcuts';
 import type { LookupCardFace, LookupResult, RelatedCardRef } from '@app/services';
 import type { TFunction } from 'i18next';
@@ -75,6 +75,77 @@ function relatedTokenAction(ref: RelatedCardRef, tok: LookupResult | undefined, 
   };
 }
 
+const TOKEN_WORD_RE = /\s*\bToken\b\s*$/i;
+const tokenKey = (name: string): string => name.replace(TOKEN_WORD_RE, '').trim().toLowerCase();
+
+/** A related ref the server's token list replaces; attach and non-token relations stay as they are. */
+const isTokenRef = (ref: RelatedCardRef): boolean => !isSet(ref.attach) && (!ref.component || ref.component === 'token');
+
+/** The related ref that stands for a token the server listed, if any. */
+const refForToken = (tok: CardSupportToken, related: readonly RelatedCardRef[]): RelatedCardRef | undefined =>
+  related.find((ref) => isTokenRef(ref) && tokenKey(ref.name) === tokenKey(tok.name));
+
+/**
+ * The refs the server's list doesn't cover: the ones that aren't tokens, and tokens it can't list
+ * (it reads only a script's TokenScript, so Investigate's Clue or an amass Army is missing from it).
+ */
+function refsNotListed(related: readonly RelatedCardRef[], supportTokens: readonly CardSupportToken[]): RelatedCardRef[] {
+  const listed = new Set(supportTokens.map((tok) => tokenKey(tok.name)));
+  return related.filter((ref) => !isTokenRef(ref) || !listed.has(tokenKey(ref.name)));
+}
+
+/**
+ * The action for a token the server listed: it creates exactly that token (`tokenScript`), sending the
+ * rest of its description too so an older server, which ignores the script, still makes the right thing.
+ * The matching related ref, if any, supplies the count and whether it persists.
+ */
+function scriptTokenAction(tok: CardSupportToken, related: readonly RelatedCardRef[]): RelatedTokenAction {
+  const ref = refForToken(tok, related);
+  const { variable, count } = ref ? relationCount(ref) : { variable: false, count: 1 };
+  const countPrefix = ref?.count === 'x'
+    ? 'X '
+    : ref?.count && /^\d+$/.test(ref.count) && Number(ref.count) > 1
+      ? `${ref.count}x `
+      : '';
+  const request: CreateTokenRequest = {
+    name: tok.name,
+    color: tok.color,
+    pt: tok.pt,
+    annotation: tok.annotation,
+    destroyOnZoneChange: !ref || !isSet(ref.persistent),
+    faceDown: false,
+    providerId: '',
+    tokenScript: tok.script,
+    ...(tok.types ? { types: tok.types } : {}),
+  };
+  const shown = tok.name.replace(TOKEN_WORD_RE, '').trim() || tok.name;
+  return {
+    label: (t) => t('CardMenu.token', { description: `${countPrefix}${tok.pt ? `${tok.pt} ` : ''}${shown}` }),
+    requests: Array.from({ length: variable ? 1 : count }, () => request),
+  };
+}
+
+/**
+ * The "Token:" actions for a card. With the server's token list: one per listed token plus the refs
+ * the list doesn't cover. Without one (older server, face with none, not loaded): one per
+ * related ref, exactly as before.
+ */
+function tokenActions(
+  related: readonly RelatedCardRef[],
+  tokenMeta: ReadonlyMap<string, LookupResult>,
+  annotate: boolean,
+  supportTokens: readonly CardSupportToken[] | null | undefined,
+): RelatedTokenAction[] {
+  const byName = (ref: RelatedCardRef) => relatedTokenAction(ref, resolveTokenMeta(tokenMeta, ref), annotate);
+  if (!supportTokens || supportTokens.length === 0) {
+    return related.map(byName);
+  }
+  return [
+    ...supportTokens.map((tok) => scriptTokenAction(tok, related)),
+    ...refsNotListed(related, supportTokens).map(byName),
+  ];
+}
+
 const actionItem = (t: TFunction, action: RelatedTokenAction, onCreateToken: CreateTokenHandler | undefined): ContextMenuItem => ({
   label: action.label(t),
   onClick: () => {
@@ -90,8 +161,9 @@ export function buildRelatedTokenItems(
   tokenMeta: ReadonlyMap<string, LookupResult>,
   onCreateToken: CreateTokenHandler | undefined,
   annotate = false,
+  supportTokens?: readonly CardSupportToken[] | null,
 ): ContextMenuItem[] {
-  return related.map((ref) => actionItem(t, relatedTokenAction(ref, resolveTokenMeta(tokenMeta, ref), annotate), onCreateToken));
+  return tokenActions(related, tokenMeta, annotate, supportTokens).map((action) => actionItem(t, action, onCreateToken));
 }
 
 export type CreateTokenHandler = (request: CreateTokenRequest) => void;
@@ -205,6 +277,8 @@ export interface RelatedCardSource {
   sourceCardId: number | undefined;
   parentName: string;
   annotate?: boolean;
+  /** Response_CardSupport.tokens for the source card; null, undefined or empty keeps the name-based items. */
+  supportTokens?: readonly CardSupportToken[] | null;
 }
 
 export function relationCount(ref: Pick<RelatedCardRef, 'count'>): { variable: boolean; count: number } {
@@ -255,6 +329,34 @@ export function createAllRelated(source: RelatedCardSource): CreateAllRelated {
   };
 
   const transform = transformAction(source.parentMeta, source.sourceCardId, source.parentName, annotate);
+  const listed = source.supportTokens && source.supportTokens.length > 0 ? source.supportTokens : undefined;
+  if (listed) {
+    // The same rules as below, with each listed token standing in for its related ref.
+    const scripted = listed.map((tok) => {
+      const ref = refForToken(tok, source.related);
+      return {
+        requests: scriptTokenAction(tok, source.related).requests,
+        ...(ref ? relationCount(ref) : { variable: false, count: 1 }),
+        excluded: !!ref && isSet(ref.exclude),
+      };
+    });
+    const rest = refsNotListed(source.related, listed);
+    const wanted = scripted.filter((tok) => !tok.excluded);
+    const wantedRefs = rest.filter((ref) => !isSet(ref.exclude) && !isSet(ref.attach));
+    if (wanted.length === 1 && wantedRefs.length === 0) {
+      const [{ requests, variable, count }] = wanted;
+      return variable
+        ? { requests: [], prompt: { request: requests[0], defaultCount: count }, lastToken: requests[0] }
+        : { requests, lastToken: requests[0] };
+    }
+    if (wanted.length === 0 && wantedRefs.length === 1) {
+      return runOne(wantedRefs[0]);
+    }
+    const allExcluded = wanted.length + wantedRefs.length === 0;
+    const made = (allExcluded ? scripted : wanted).filter((tok) => !tok.variable).flatMap((tok) => tok.requests);
+    const others = createEach(allExcluded ? rest : wantedRefs);
+    return { requests: [...made, ...others.requests], lastToken: made[0] ?? others.lastToken };
+  }
   if (source.related.length + (transform ? 1 : 0) === 1) {
     return transform ? { requests: transform.requests } : runOne(source.related[0]);
   }
@@ -273,7 +375,7 @@ export function buildRelatedActionItems(
   onCreateAll: () => void,
 ): ContextMenuItem[] {
   const items = [
-    ...buildRelatedTokenItems(t, source.related, source.tokenMeta, onCreateToken, source.annotate),
+    ...buildRelatedTokenItems(t, source.related, source.tokenMeta, onCreateToken, source.annotate, source.supportTokens),
     ...buildTransformItems(t, source.parentMeta, source.sourceCardId, source.parentName, onCreateToken, source.annotate),
   ];
   const shortcut = createAllShortcut.shortcut ? createAllShortcut : null;

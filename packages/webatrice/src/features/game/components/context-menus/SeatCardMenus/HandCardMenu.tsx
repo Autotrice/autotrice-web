@@ -10,6 +10,7 @@ import { EMPTY_CARD_KEYS } from '../../ui/GameSelectionContext';
 import { usePlayerSeatContext } from '../../ui/PlayerBoard/PlayerSeatContext';
 import { toRecipient } from '../../ui/PlayerBoard/revealRecipient';
 import { resolveHandOrZoneCardMenu } from '../CardContextMenu/handCardMenu.actions';
+import { useCardSupportTokens } from './useCardSupportTokens';
 import { buildRelatedTokenItems, buildTransformItems } from '../CardContextMenu/relatedCardActions';
 import { ContextMenuPopup, type ContextMenuItem } from '../ContextMenu/ContextMenu';
 import { changeArtStore } from '../../../dialogs/ChangeArtDialog/changeArtStore';
@@ -66,6 +67,7 @@ export default function HandCardMenu() {
     gameId != null ? games.Selectors.getGame(state, gameId)?.info.rulesCapabilities : undefined,
   );
   const handCard = handCardMenu ? handDisplayList.find((c) => c.id === handCardMenu.cardId) : undefined;
+  const supportTokens = useCardSupportTokens(handCard?.name);
   const handAbilityTarget = useMemo(
     () => (handCard ? { cardId: Number(handCard.id), name: handCard.name } : undefined),
     [handCard],
@@ -143,7 +145,14 @@ export default function HandCardMenu() {
       },
     )[0],
     tokenItems: (name) =>
-      buildRelatedTokenItems(t, cardMetaByName.get(name)?.related ?? [], tokenMetaByName, cardCommands.createToken, annotateTokens),
+      buildRelatedTokenItems(
+        t,
+        cardMetaByName.get(name)?.related ?? [],
+        tokenMetaByName,
+        cardCommands.createToken,
+        annotateTokens,
+        name === handCard?.name ? supportTokens : null,
+      ),
     close: closeSeatCardMenu,
   });
   if (!menu) {

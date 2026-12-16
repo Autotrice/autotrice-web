@@ -119,4 +119,33 @@ describe('usePlayerCardCommands', () => {
     });
     expect(vi.mocked(game.createToken).mock.calls.at(-1)?.[1]).not.toHaveProperty('types');
   });
+
+  it('sends the token script and files a script token by its own types', async () => {
+    const { commands, game } = renderCards();
+    await act(async () => {
+      await commands().createToken({
+        name: 'Plant Token',
+        color: 'g',
+        pt: '0/2',
+        types: 'Creature Plant Defender',
+        tokenScript: 'g_0_2_plant_defender',
+        annotation: 'Defender',
+        destroyOnZoneChange: true,
+        faceDown: false,
+      });
+    });
+    expect(game.createToken).toHaveBeenLastCalledWith(1, expect.objectContaining({
+      cardName: 'Plant Token',
+      pt: '0/2',
+      types: 'Creature Plant Defender',
+      tokenScript: 'g_0_2_plant_defender',
+    }));
+
+    await act(async () => {
+      await commands().createToken({
+        name: 'Morph', color: '', pt: '2/2', tokenScript: 'x', annotation: '', destroyOnZoneChange: true, faceDown: true,
+      });
+    });
+    expect(vi.mocked(game.createToken).mock.calls.at(-1)?.[1]).not.toHaveProperty('tokenScript');
+  });
 });

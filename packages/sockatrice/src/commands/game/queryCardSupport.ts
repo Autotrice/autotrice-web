@@ -26,6 +26,23 @@ export interface CardSupport {
    * Empty for a card without one, a multi-face card queried without a face, or an older server.
    */
   altCosts: CardAltCost[];
+  /**
+   * The tokens the card's scripts can make (Response_CardSupport.tokens), in the server's order. Empty for a
+   * card with none, one the server cannot tell, a multi-face card queried without a face, or an older server.
+   */
+  tokens?: CardSupportToken[];
+}
+
+/** One token a card's scripts can make. `script` is what Command_CreateToken `tokenScript` takes. */
+export interface CardSupportToken {
+  script: string;
+  name: string;
+  /** w/u/b/r/g letters, `m` for several, empty for colourless. */
+  color: string;
+  pt: string;
+  annotation: string;
+  /** The type line as one string, e.g. "Creature Plant Defender". */
+  types: string;
 }
 
 /** One alternative cost the server lists for a spell. */
@@ -90,6 +107,16 @@ export function toCardSupport(resp: Response_CardSupport): CardSupport {
       automated: a.automated ?? false,
       reason: a.reason ?? '',
     })),
+    tokens: (resp.tokens ?? [])
+      .filter((tok) => !!tok.script)
+      .map((tok) => ({
+        script: tok.script ?? '',
+        name: tok.name ?? '',
+        color: tok.color ?? '',
+        pt: tok.pt ?? '',
+        annotation: tok.annotation ?? '',
+        types: tok.types ?? '',
+      })),
   };
 }
 

@@ -363,7 +363,7 @@ export function cardAttachFields(data: Event_AttachCard): Pick<ServerInfo_Card, 
 export function buildTokenCard(data: Event_CreateToken): ServerInfo_Card {
   const {
     cardId, cardName, x, y, faceDown, color, pt, annotation, destroyOnZoneChange, cardProviderId,
-    abilityToken, abilitySourceId, abilityIndex,
+    abilityToken, abilitySourceId, abilityIndex, tokenScript, types,
   } = data;
   return create(ServerInfo_CardSchema, {
     id: cardId, name: cardName, x, y, faceDown,
@@ -371,6 +371,9 @@ export function buildTokenCard(data: Event_CreateToken): ServerInfo_Card {
     doesntUntap: false, damage: 0, counterList: [],
     attachPlayerId: -1, attachZone: '', attachCardId: -1, providerId: cardProviderId,
     ...(abilityToken ? { abilityToken, abilitySourceId, abilityIndex } : {}),
+    // The server never sets these for a face-down token; drop them here too so none is ever kept.
+    ...(!faceDown && tokenScript ? { tokenScript } : {}),
+    ...(!faceDown && types ? { types } : {}),
   });
 }
 

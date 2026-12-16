@@ -29,6 +29,7 @@ import { useActivateEntries } from './useActivateEntries';
 import { buildCardContextMenu, buildOpponentCardMenu } from '../CardContextMenu/cardContextMenu.model';
 import { faceBasePT } from '../CardContextMenu/castFaces';
 import { ContextMenuPopup, type ContextMenuItem } from '../ContextMenu/ContextMenu';
+import { useCardSupportTokens } from './useCardSupportTokens';
 import { buildRelatedActionItems } from '../CardContextMenu/relatedCardActions';
 
 function counterAbilityLabel(t: TFunction, id: CounterAbilityId): string {
@@ -90,6 +91,7 @@ export default function BattlefieldCardMenu() {
     () => (card ? { cardId: cardIdNum, name: card.name, faceDown: card.faceDown ?? false } : undefined),
     [card, cardIdNum],
   );
+  const supportTokens = useCardSupportTokens(card && !card.faceDown ? card.name : undefined);
   const activateEntries = useActivateEntries({
     gameId,
     enabled: isSelf && automateCardEffects && !readOnly && cardContextMenu != null,
@@ -122,6 +124,7 @@ export default function BattlefieldCardMenu() {
         sourceCardId: Number.isFinite(cardIdNum) ? cardIdNum : undefined,
         parentName: card.name,
         annotate: annotateTokens,
+        supportTokens,
       },
       cardCommands.createToken,
       menuShortcut('game.createRelatedTokens'),

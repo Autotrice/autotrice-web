@@ -48,6 +48,10 @@ export interface BattlefieldCardViewModel extends PlayerCardViewModel {
   doesntUntap?: boolean;
   phasedOut?: boolean;
   color?: string;
+  /** Server `token_script`: which token a script made (never set face down or by an older server). */
+  tokenScript?: string;
+  /** Server `types`: the type line of a script-made token, e.g. "Creature Plant Defender". */
+  types?: string;
   attachTargetPlayerId?: number;
   attachTargetCardId?: number;
   counters?: readonly { id: number; value: number; counterType?: string }[];
@@ -233,6 +237,8 @@ export interface CreateTokenRequest {
   color: string;
   pt: string;
   types?: string;
+  /** The server's token script id (Response_CardSupport.tokens); the server uses its own data for a known one. */
+  tokenScript?: string;
   annotation: string;
   destroyOnZoneChange: boolean;
   faceDown: boolean;

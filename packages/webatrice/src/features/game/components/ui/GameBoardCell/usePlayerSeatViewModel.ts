@@ -217,6 +217,7 @@ export function projectBattlefieldCard(
     doesntUntap: card?.doesntUntap ?? false,
     phasedOut: card?.phasedOut ?? false,
     color: card?.color || undefined,
+    ...(card?.tokenScript && !card.faceDown ? { tokenScript: card.tokenScript, ...(card.types ? { types: card.types } : {}) } : {}),
     ...(card?.activeFace && !card.faceDown ? { activeFace: card.activeFace } : {}),
     annotation: stripDuplicateOwnerAnnotation(card?.annotation || undefined, originalOwnerName),
     ...(originalOwnerName ? { originalOwnerName } : {}),
