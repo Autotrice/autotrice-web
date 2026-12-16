@@ -17,6 +17,9 @@ export interface ActivateTarget {
   faceDown: boolean;
 }
 
+/** A cost that is only one loyalty token (`AddCounter<1/LOYALTY>`, `SubCounter<X/LOYALTY>`): the server always pays it. */
+const LOYALTY_ONLY_COST = /^(?:AddCounter|SubCounter)<[^<>]*\/LOYALTY>$/;
+
 const HAND_ONLY_ABILITY = /^(?:Suspend \d+\b|Ninjutsu\b)/i;
 
 /** An ability the server can run as an ability token on the battlefield: not mana, cycling, or hand-only keywords. */
@@ -79,7 +82,7 @@ export function useActivateEntries({
     return activatableAbilities(abilities).flatMap((ability) => {
       const text = ability.text || ability.cost || String(ability.index);
       // A cost beyond tapping is charged by the server only when asked (payCost), as for hand and cycle entries.
-      if (!abilityHasNonTapCost(ability.cost)) {
+      if (!abilityHasNonTapCost(ability.cost) || LOYALTY_ONLY_COST.test(ability.cost.trim())) {
         return [{ label: t('CardMenu.activateAbility', { text }), onClick: () => activate(target.cardId, ability, false) }];
       }
       return [

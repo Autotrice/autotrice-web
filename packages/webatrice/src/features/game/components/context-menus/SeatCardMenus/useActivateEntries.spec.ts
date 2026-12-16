@@ -38,7 +38,7 @@ describe('useActivateEntries payCost', () => {
     expect(activateAbility.mock.calls[1][0]).toEqual({ cardId: 5, abilityIndex: 1 });
   });
 
-  it.each(['', 'T'])('offers a single entry without payCost for cost %j', (cost) => {
+  it.each(['', 'T', 'AddCounter<1/LOYALTY>', 'SubCounter<X/LOYALTY>'])('offers a single entry without payCost for cost %j', (cost) => {
     abilities = [ability(cost)];
     const items = entries();
     expect(items).toHaveLength(1);
