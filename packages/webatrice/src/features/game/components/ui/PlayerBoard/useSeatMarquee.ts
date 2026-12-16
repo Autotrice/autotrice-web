@@ -201,17 +201,18 @@ export function useSeatMarquee({ playerId, handRef, stackRef, setSelection, clea
     // Card wrappers, library, graveyard, exile and the command zone pile all
     // have their own pointerdown; let them handle it (they'll manage
     // selection state, or drag a commander out of the command zone).
-    // Also skip clicks that land inside a floating context menu —
-    // React events on portal-rendered menus bubble through the React
-    // tree back to this seat, and treating a menu-item click as
-    // "clicked empty background" would clear the marquee selection
-    // BEFORE the item's click handler fires, causing the item to
-    // rebuild against a stale (null) selection.
+    // Also skip clicks that land inside a floating context menu or the
+    // mobile selection bar — React events on portal-rendered UI bubble
+    // through the React tree back to this seat, and treating a button
+    // press as "clicked empty background" would clear the selection
+    // BEFORE the button's click handler fires, unmounting the bar or
+    // rebuilding the menu against a stale (null) selection.
     if (
       target?.closest('[data-card]') ||
       target?.closest('[data-drag-source]') ||
       target?.closest('[data-command-zone]') ||
-      target?.closest('[role="menu"]')
+      target?.closest('[role="menu"]') ||
+      target?.closest('[data-testid="mobile-selection-bar"]')
     ) {
       return;
     }

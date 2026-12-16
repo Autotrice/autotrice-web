@@ -37,14 +37,21 @@ function renderBar({
   const toggleTapped = vi.fn();
   const setSelection = vi.fn();
   const openSeatCardMenu = vi.fn();
+  const onParentPointerDown = vi.fn();
   const store = createCardPreviewStore();
+  const resolvedViewport: GameViewportContextValue = {
+    ...viewport,
+    setDockDrawerOpen: vi.fn(),
+    toggleDockDrawer: vi.fn(),
+    ...(viewport.openDock ? { openDock: viewport.openDock } : {}),
+  };
 
   const seat = {
     isSelf: true,
     menuOwnerId: 1,
     cardMetaByName: new Map(),
     handDisplayList: [{ id: '10', name: 'Sol Ring', scryfallId: 'abc' }],
-    battlefieldDisplayList: [{ id: '20', name: 'Forest', scryfallId: 'def', tapped }],
+    battlefieldDisplayList: [{ id: '20', name: 'Forest', scryfallId: 'def', tapped, pt: '2/2', annotation: 'Token' }],
     stackDisplayList: [],
     selection: { zone, ids: new Set([zone === 'hand' ? '10' : '20']) },
     setSelection,
@@ -55,15 +62,17 @@ function renderBar({
 
   render(
     <CardPreviewProvider store={store}>
-      <GameViewportProvider value={viewport}>
+      <GameViewportProvider value={resolvedViewport}>
         <PlayerSeatProvider value={seat}>
-          <MobileSelectionActionBar />
+          <div onPointerDown={onParentPointerDown}>
+            <MobileSelectionActionBar />
+          </div>
         </PlayerSeatProvider>
       </GameViewportProvider>
     </CardPreviewProvider>,
   );
 
-  return { play, toggleTapped, setSelection, openSeatCardMenu };
+  return { play, toggleTapped, setSelection, openSeatCardMenu, onParentPointerDown, store, viewport: resolvedViewport };
 }
 
 describe('MobileSelectionActionBar', () => {
@@ -89,5 +98,30 @@ describe('MobileSelectionActionBar', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'MobileSelectionActionBar.tap' }));
     expect(toggleTapped).toHaveBeenCalledOnce();
+  });
+
+  it('opens the dock drawer with the card preview on Inspect without deselecting the card (#381)', () => {
+    const { setSelection, onParentPointerDown, store, viewport } = renderBar({ zone: 'battlefield' });
+    const inspectBtn = screen.getByRole('button', { name: 'MobileSelectionActionBar.inspect' });
+
+    fireEvent.pointerDown(inspectBtn, { button: 0, pointerType: 'touch' });
+    fireEvent.click(inspectBtn);
+
+    expect(onParentPointerDown).not.toHaveBeenCalled();
+    expect(setSelection).not.toHaveBeenCalled();
+    expect(viewport.setDockDrawerOpen).toHaveBeenCalledWith(true);
+    expect(store.getPreviewCard()).toMatchObject({ name: 'Forest', scryfallId: 'def', pt: '2/2', annotation: 'Token' });
+    expect(store.getCardInfoRequest()?.card).toMatchObject({ name: 'Forest', scryfallId: 'def' });
+  });
+
+  it('calls openDock when available (including coarse-pointer desktop with collapsed dock)', () => {
+    const openDock = vi.fn();
+    renderBar({
+      zone: 'hand',
+      viewport: { ...DESKTOP_VIEWPORT, isCoarsePointer: true, openDock },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'MobileSelectionActionBar.inspect' }));
+    expect(openDock).toHaveBeenCalledOnce();
   });
 });

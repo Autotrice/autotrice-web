@@ -6,6 +6,8 @@ export interface GameViewportContextValue extends GameViewportInfo {
   dockDrawerOpen: boolean;
   setDockDrawerOpen: (open: boolean) => void;
   toggleDockDrawer: () => void;
+  /** Opens the dock (drawer on compact viewports, or uncollapses the sidebar on desktop). */
+  openDock?: () => void;
 }
 
 const DEFAULT_VALUE: GameViewportContextValue = {

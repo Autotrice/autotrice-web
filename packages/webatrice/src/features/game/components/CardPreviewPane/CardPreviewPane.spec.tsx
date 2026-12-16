@@ -140,4 +140,21 @@ describe('CardPreviewPane', () => {
     });
     expect(screen.getByText('Delver of Secrets')).toBeInTheDocument();
   });
+
+  it('un-hides the pane and shows the card when showCardInfo fires for a hidden pane (#381)', () => {
+    window.localStorage.setItem('webatrice.cardPreviewHidden', '1');
+    const store = createCardPreviewStore();
+    const card = { name: 'Sol Ring', scryfallId: ID };
+    store.setHoveredCard(card);
+    store.showCardInfo(card);
+
+    const { container } = render(
+      <CardPreviewProvider store={store}>
+        <CardPreviewPane />
+      </CardPreviewProvider>,
+    );
+
+    expect(container.querySelector('img[src*="scryfall"]')).not.toBeNull();
+    expect(screen.queryByTitle('CardPreviewPane.backTo')).not.toBeInTheDocument();
+  });
 });

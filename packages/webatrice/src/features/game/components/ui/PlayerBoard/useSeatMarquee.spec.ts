@@ -181,5 +181,21 @@ describe('useSeatMarquee', () => {
       });
       expect(hook.clearAllSelection).not.toHaveBeenCalled();
     });
+
+    it('keeps the selection when tapping a button in the mobile selection action bar (#381)', () => {
+      const hook = setup();
+      const bar = document.createElement('div');
+      bar.setAttribute('data-testid', 'mobile-selection-bar');
+      bar.innerHTML = '<button type="button"><span>Inspect</span></button>';
+      document.body.append(bar);
+      const label = bar.querySelector('span')!;
+
+      touchPress(hook, label, 20, 20);
+      act(() => {
+        fireEvent.pointerUp(window, { pointerId: 7, clientX: 20, clientY: 20 });
+      });
+      expect(hook.clearAllSelection).not.toHaveBeenCalled();
+      bar.remove();
+    });
   });
 });
