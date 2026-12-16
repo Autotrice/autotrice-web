@@ -81,13 +81,26 @@ const tokenKey = (name: string): string => name.replace(TOKEN_WORD_RE, '').trim(
 /** A related ref the server's token list replaces; attach and non-token relations stay as they are. */
 const isTokenRef = (ref: RelatedCardRef): boolean => !isSet(ref.attach) && (!ref.component || ref.component === 'token');
 
+/** The related ref that stands for a token the server listed, if any. */
+const refForToken = (tok: CardSupportToken, related: readonly RelatedCardRef[]): RelatedCardRef | undefined =>
+  related.find((ref) => isTokenRef(ref) && tokenKey(ref.name) === tokenKey(tok.name));
+
+/**
+ * The refs the server's list doesn't cover: the ones that aren't tokens, and tokens it can't list
+ * (it reads only a script's TokenScript, so Investigate's Clue or an amass Army is missing from it).
+ */
+function refsNotListed(related: readonly RelatedCardRef[], supportTokens: readonly CardSupportToken[]): RelatedCardRef[] {
+  const listed = new Set(supportTokens.map((tok) => tokenKey(tok.name)));
+  return related.filter((ref) => !isTokenRef(ref) || !listed.has(tokenKey(ref.name)));
+}
+
 /**
  * The action for a token the server listed: it creates exactly that token (`tokenScript`), sending the
  * rest of its description too so an older server, which ignores the script, still makes the right thing.
  * The matching related ref, if any, supplies the count and whether it persists.
  */
 function scriptTokenAction(tok: CardSupportToken, related: readonly RelatedCardRef[]): RelatedTokenAction {
-  const ref = related.find((r) => isTokenRef(r) && tokenKey(r.name) === tokenKey(tok.name));
+  const ref = refForToken(tok, related);
   const { variable, count } = ref ? relationCount(ref) : { variable: false, count: 1 };
   const countPrefix = ref?.count === 'x'
     ? 'X '
@@ -113,8 +126,8 @@ function scriptTokenAction(tok: CardSupportToken, related: readonly RelatedCardR
 }
 
 /**
- * The "Token:" actions for a card. With the server's token list: one per listed token plus the refs that
- * are not tokens (attach, combo, meld). Without one (older server, face with none, not loaded): one per
+ * The "Token:" actions for a card. With the server's token list: one per listed token plus the refs
+ * the list doesn't cover. Without one (older server, face with none, not loaded): one per
  * related ref, exactly as before.
  */
 function tokenActions(
@@ -129,7 +142,7 @@ function tokenActions(
   }
   return [
     ...supportTokens.map((tok) => scriptTokenAction(tok, related)),
-    ...related.filter((ref) => !isTokenRef(ref)).map(byName),
+    ...refsNotListed(related, supportTokens).map(byName),
   ];
 }
 
@@ -318,12 +331,31 @@ export function createAllRelated(source: RelatedCardSource): CreateAllRelated {
   const transform = transformAction(source.parentMeta, source.sourceCardId, source.parentName, annotate);
   const listed = source.supportTokens && source.supportTokens.length > 0 ? source.supportTokens : undefined;
   if (listed) {
-    const scripted = listed.flatMap((tok) => scriptTokenAction(tok, source.related).requests);
-    const kept = createAllRelated({ ...source, supportTokens: undefined, parentMeta: undefined, related: source.related.filter((ref) => !isTokenRef(ref)) });
-    if (scripted.length === 1 && !transform && kept.requests.length === 0 && !kept.prompt) {
-      return { requests: scripted, lastToken: scripted[0] };
+    // The same rules as below, with each listed token standing in for its related ref.
+    const scripted = listed.map((tok) => {
+      const ref = refForToken(tok, source.related);
+      return {
+        requests: scriptTokenAction(tok, source.related).requests,
+        ...(ref ? relationCount(ref) : { variable: false, count: 1 }),
+        excluded: !!ref && isSet(ref.exclude),
+      };
+    });
+    const rest = refsNotListed(source.related, listed);
+    const wanted = scripted.filter((tok) => !tok.excluded);
+    const wantedRefs = rest.filter((ref) => !isSet(ref.exclude) && !isSet(ref.attach));
+    if (wanted.length === 1 && wantedRefs.length === 0) {
+      const [{ requests, variable, count }] = wanted;
+      return variable
+        ? { requests: [], prompt: { request: requests[0], defaultCount: count }, lastToken: requests[0] }
+        : { requests, lastToken: requests[0] };
     }
-    return { requests: [...scripted, ...kept.requests], prompt: kept.prompt, lastToken: scripted[0] ?? kept.lastToken };
+    if (wanted.length === 0 && wantedRefs.length === 1) {
+      return runOne(wantedRefs[0]);
+    }
+    const allExcluded = wanted.length + wantedRefs.length === 0;
+    const made = (allExcluded ? scripted : wanted).filter((tok) => !tok.variable).flatMap((tok) => tok.requests);
+    const others = createEach(allExcluded ? rest : wantedRefs);
+    return { requests: [...made, ...others.requests], lastToken: made[0] ?? others.lastToken };
   }
   if (source.related.length + (transform ? 1 : 0) === 1) {
     return transform ? { requests: transform.requests } : runOne(source.related[0]);

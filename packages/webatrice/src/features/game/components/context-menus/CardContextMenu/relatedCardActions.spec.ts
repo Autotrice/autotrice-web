@@ -506,7 +506,9 @@ describe('tokens the server lists for the source card', () => {
     types: 'Creature Plant Defender', ...over,
   });
   // The name lookup knows only the 0/1 Plant, which is the wrong token for Dowsing Dagger.
-  const tokenMeta = new Map([['Plant', lookup('Plant', { power: '0', toughness: '1', colors: ['G'], typeLine: 'Token Creature — Plant' })]]);
+  const tokenMeta = new Map([
+    ['Plant', lookup('Plant', { power: '0', toughness: '1', colors: ['G'], typeLine: 'Token Creature — Plant' })],
+  ]);
   const related = [ref('Plant')];
   const make = (supportTokens: readonly CardSupportToken[] | null | undefined) => {
     const onCreate = vi.fn();
@@ -553,5 +555,24 @@ describe('tokens the server lists for the source card', () => {
     expect(requests).toHaveLength(1);
     expect(requests[0]).toMatchObject({ tokenScript: 'g_0_2_plant_defender', pt: '0/2' });
     expect(createAllRelated({ ...source, supportTokens: null }).requests[0]).toMatchObject({ pt: '0/1' });
+  });
+
+  it('keeps related tokens the server cannot list, such as a Clue from investigating', () => {
+    const refs = [ref('Plant'), ref('Clue')];
+    const items = buildRelatedTokenItems(t, refs, tokenMeta, vi.fn(), false, [plant()]).map(row);
+    expect(items.map((i) => i.label)).toEqual(['Token: 0/2 Plant', 'Token: Clue']);
+    const { requests } = createAllRelated({
+      related: refs, tokenMeta, parentMeta: undefined, sourceCardId: 3, parentName: 'Made Up', supportTokens: [plant()],
+    });
+    expect(requests.map((r) => r.tokenScript ?? r.name)).toEqual(['g_0_2_plant_defender', 'Clue']);
+  });
+
+  it('still asks how many for a single X token, and skips excluded ones', () => {
+    const source = { tokenMeta, parentMeta: undefined, sourceCardId: 3, parentName: 'Made Up', supportTokens: [plant()] };
+    const asked = createAllRelated({ ...source, related: [ref('Plant', { count: 'x=3' })] });
+    expect(asked.requests).toEqual([]);
+    expect(asked.prompt).toMatchObject({ defaultCount: 3, request: { tokenScript: 'g_0_2_plant_defender' } });
+    const skipped = createAllRelated({ ...source, related: [ref('Plant', { exclude: 'exclude' }), ref('Clue')] });
+    expect(skipped.requests.map((r) => r.name)).toEqual(['Clue']);
   });
 });
