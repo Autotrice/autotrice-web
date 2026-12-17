@@ -505,6 +505,19 @@ describe('Game commands — delegate to WebClient.instance.protobuf.sendGameComm
     );
   });
 
+  it('promptResponse sends a typed answer and reports a refusal', () => {
+    const onRefused = vi.fn();
+    promptResponse(gameId, { promptId: 4, text: 'Sol Ring' }, { onRefused });
+    expect(WebClient.instance.protobuf.sendGameCommand).toHaveBeenCalledWith(
+      gameId, Command_PromptResponse_ext, expect.objectContaining({ promptId: 4, text: 'Sol Ring' }), expect.any(Object)
+    );
+    const options = vi.mocked(WebClient.instance.protobuf.sendGameCommand).mock.calls.at(-1)![3] as {
+      onError: (code: number) => void;
+    };
+    options.onError(5);
+    expect(onRefused).toHaveBeenCalledWith(5);
+  });
+
   it('undoResolve sends Command_UndoResolve with empty object', () => {
     undoResolve(gameId);
     expect(WebClient.instance.protobuf.sendGameCommand).toHaveBeenCalledWith(gameId, Command_UndoResolve_ext, expect.any(Object));

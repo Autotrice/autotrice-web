@@ -32,6 +32,8 @@ export function useServerPrompt() {
     return {
       answer: (option: number[], amount?: number[]) =>
         webClient.request.game.promptResponse(gameId, { promptId, option, ...(amount ? { amount } : {}) }),
+      answerText: (text: string, result: { onAccepted?: () => void; onRefused?: (responseCode: number) => void }) =>
+        webClient.request.game.promptResponse(gameId, { promptId, text }, result),
       cancel: () => webClient.request.game.promptResponse(gameId, { promptId, cancel: true }),
     };
   }, [gameId, prompt, webClient]);

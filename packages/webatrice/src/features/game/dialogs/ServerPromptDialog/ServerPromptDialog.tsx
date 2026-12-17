@@ -10,6 +10,7 @@ import CardPickBody from './CardPickBody';
 import ConfirmBody from './ConfirmBody';
 import DivideBody from './DivideBody';
 import LibrarySearchBody, { isLibrarySearch } from './LibrarySearchBody';
+import NameCardBody from './NameCardBody';
 import OptionListBody from './OptionListBody';
 import OrderCardsBody from './OrderCardsBody';
 import PickAmountsBody from './PickAmountsBody';
@@ -63,9 +64,16 @@ function ServerPromptPanel({ timeReceived, canCancel }: { timeReceived: number; 
         ? <UnlessPayBody prompt={prompt} onAnswer={(option) => commands.answer(option)} />
         : <ConfirmBody prompt={prompt} onAnswer={(option) => commands.answer(option)} />;
       break;
+    case ServerInfo_Prompt_Kind.PICK_TEXT:
+      // No options: the answer is a typed card name. With options it keeps the list below.
+      if (prompt.options.length === 0) {
+        body = <NameCardBody onAnswer={commands.answerText} />;
+        break;
+      }
+      body = <OptionListBody prompt={prompt} onAnswer={(option) => commands.answer(option)} />;
+      break;
     case ServerInfo_Prompt_Kind.PICK_PLAYER:
     case ServerInfo_Prompt_Kind.PICK_MODE:
-    case ServerInfo_Prompt_Kind.PICK_TEXT:
       body = <OptionListBody prompt={prompt} onAnswer={(option) => commands.answer(option)} />;
       break;
     case ServerInfo_Prompt_Kind.PICK_CARDS:

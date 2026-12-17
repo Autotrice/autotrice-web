@@ -103,6 +103,17 @@ describe('ServerPromptDialog', () => {
     expect(game.promptResponse).toHaveBeenCalledWith(1, { promptId: 7, option: [1] });
   });
 
+  it('shows a text box for a PICK_TEXT prompt without options and keeps the list when it has options', () => {
+    renderPrompt({ kind: ServerInfo_Prompt_Kind.PICK_TEXT, text: 'Choose a nonland card name for Pithing Needle' });
+    expect(screen.getByTestId('server-prompt-name-input')).toBeInTheDocument();
+  });
+
+  it('lists the options of a PICK_TEXT prompt that has them', () => {
+    renderPrompt({ kind: ServerInfo_Prompt_Kind.PICK_TEXT, min: 1, max: 1, options: options('Sol Ring', 'Mana Crypt') });
+    expect(screen.queryByTestId('server-prompt-name-input')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Mana Crypt')).toBeInTheDocument();
+  });
+
   it('tells the responder to resolve by hand for kinds it cannot show', () => {
     renderPrompt({ kind: 99 as ServerInfo_Prompt_Kind, options: options('x') });
     expect(screen.getByTestId('server-prompt-unsupported')).toBeInTheDocument();
