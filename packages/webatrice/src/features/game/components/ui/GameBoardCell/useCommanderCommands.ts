@@ -61,7 +61,8 @@ export function useUndoResolveCommand(): (() => void) | undefined {
 }
 
 export interface SharedStackCommands {
-  resolveCard: (cardId: number) => void;
+  /** count: absent or 1 resolves one member of a grouped trigger offer, 0 resolves all, N resolves up to N. */
+  resolveCard: (cardId: number, count?: number) => void;
   moveCard: (params: MoveCardParams, judgeTargetId?: number) => void;
 }
 
@@ -73,7 +74,8 @@ export function useStackCommands(): SharedStackCommands | undefined {
       return undefined;
     }
     return {
-      resolveCard: (cardId) => webClient.request.game.resolveCard(gameId, { cardId }),
+      resolveCard: (cardId, count) =>
+        webClient.request.game.resolveCard(gameId, count == null ? { cardId } : { cardId, count }),
       moveCard: (params, judgeTargetId) => webClient.request.game.moveCard(gameId, params, judgeTargetId),
     };
   }, [gameId, webClient]);

@@ -1,7 +1,7 @@
 import { ZoneName } from '@cockatrice/sockatrice';
 import { makeCard } from '@cockatrice/datatrice/testing';
 
-import { summarizeStack } from './stackSummary';
+import { stackMemberCount, summarizeStack } from './stackSummary';
 
 function seat(
   playerId: number,
@@ -92,5 +92,21 @@ describe('summarizeStack', () => {
         card: expect.objectContaining({ name: 'Arcane Signet', annotation: 'Copied' }),
       }),
     ]);
+  });
+});
+
+describe('grouped trigger offers', () => {
+  it('carries offerCount and counts a group as its member count', () => {
+    const items = summarizeStack([
+      seat(1, 'Alice', [
+        makeCard({ id: 10, name: 'Treasure watcher', offerCount: 30 }),
+        makeCard({ id: 11, name: 'Bolt' }),
+        makeCard({ id: 12, name: 'Single', offerCount: 1 }),
+      ]),
+    ]);
+    expect(items[0].card.offerCount).toBe(30);
+    expect(items[1].card.offerCount).toBeUndefined();
+    expect(items[2].card.offerCount).toBeUndefined();
+    expect(stackMemberCount(items)).toBe(32);
   });
 });

@@ -20,7 +20,20 @@ export interface StackSummaryItem {
     activeFace?: string;
     abilityToken?: boolean;
     abilitySourceId?: number;
+    /** Members a grouped trigger offer stands for (server offer_count); absent for a single trigger or a spell. */
+    offerCount?: number;
   };
+}
+
+/** How many entries an item stands for: a grouped trigger offer counts as its member count. */
+export function stackItemWeight(item: Pick<StackSummaryItem, 'card'>): number {
+  const n = item.card.offerCount;
+  return n != null && n > 1 ? n : 1;
+}
+
+/** Stack size as a player counts it: each group member is one entry. */
+export function stackMemberCount(items: readonly Pick<StackSummaryItem, 'card'>[]): number {
+  return items.reduce((sum, i) => sum + stackItemWeight(i), 0);
 }
 
 interface StackSeat {
@@ -70,6 +83,7 @@ export function summarizeStack(
           ...(card?.faceDown ? { faceDown: true } : {}),
           ...(card?.destroyOnZoneChange ? { destroyOnZoneChange: true } : {}),
           ...(card?.activeFace && !card.faceDown ? { activeFace: card.activeFace } : {}),
+          ...(card?.offerCount != null && card.offerCount > 1 ? { offerCount: card.offerCount } : {}),
           ...(card?.abilityToken
             ? { abilityToken: true, ...(card.abilitySourceId != null ? { abilitySourceId: card.abilitySourceId } : {}) }
             : {}),

@@ -4464,6 +4464,14 @@
     "trigger": "Trigger",
     "targetChip": "→ {name}",
     "targetChipLabel": "Targets {name}",
+    "groupBadge": "x{count}",
+    "resolveOne": "Resolve one",
+    "resolveN": "Resolve {count}",
+    "resolveAll": "Resolve all ({count})",
+    "batchLabel": "Number of triggers to resolve",
+    "groupExpand": "Show {count} triggers",
+    "groupCollapse": "Hide triggers",
+    "groupDetail": "{count} identical triggers: {text}",
     "declineCard": "Decline {card}"
   },
   "StackTriggerList": {
