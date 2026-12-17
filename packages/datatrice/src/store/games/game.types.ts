@@ -49,6 +49,7 @@ export const Types = {
   GAME_SAY: a.gameSay.type,
   GAME_LOG_NOTICE: a.gameLogNotice.type,
   COMBAT_CHANGED: a.combatChanged.type,
+  EFFECTS_CHANGED: a.effectsChanged.type,
   PRERELEASE_PAIRINGS: a.prereleasePairings.type,
   PRERELEASE_STANDINGS: a.prereleaseStandings.type,
   MATCH_SCORE: a.matchScore.type,

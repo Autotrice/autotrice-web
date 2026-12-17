@@ -14,6 +14,7 @@ const EMPTY_OBJECT = {} as Record<string, never>;
 const EMPTY_COMMANDER_RETURNS: Enriched.CommanderReturnOffer[] = [];
 const EMPTY_SAGA_SACRIFICES: Enriched.SagaSacrificeOffer[] = [];
 const EMPTY_PLAYER_IDS: readonly number[] = [];
+const EMPTY_EFFECTS: readonly string[] = [];
 const EMPTY_STACK_ORDER: readonly Enriched.StackOrderRef[] = [];
 const EMPTY_LETHAL_ALERTS: readonly Enriched.LethalAlert[] = [];
 const EMPTY_PINGS: { [playerId: number]: number } = {};
@@ -294,6 +295,10 @@ export const Selectors = {
 
   getSkipTurnPlayers: ({ games }: State, gameId: number): readonly number[] =>
     games.games[gameId]?.skipTurnPlayers ?? EMPTY_PLAYER_IDS,
+
+  /** cockatrice-commander#1225: the lasting effects in force (emblems, until-end-of-turn effects), one line each. */
+  getEffects: ({ games }: State, gameId: number): readonly string[] =>
+    games.games[gameId]?.effects ?? EMPTY_EFFECTS,
 
   getTurnNumber: ({ games }: State, gameId: number): number | undefined => games.games[gameId]?.turnNumber || undefined,
 

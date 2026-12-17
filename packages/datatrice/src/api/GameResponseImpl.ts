@@ -202,6 +202,10 @@ export class GameResponseImpl implements WebsocketTypes.IGameResponse {
     }
   }
 
+  effectsChanged(gameId: number, effects: string[]): void {
+    this.store.dispatch(GameActions.effectsChanged({ gameId, effects }));
+  }
+
   combatChanged(gameId: number, combat: ServerInfo_Combat | undefined): void {
     this.store.dispatch(GameActions.combatChanged({ gameId, combat }));
   }

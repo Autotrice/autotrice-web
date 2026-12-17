@@ -157,6 +157,7 @@ const game = {
   zonePropertiesChanged: vi.fn(),
   gameLogNotice: vi.fn(),
   combatChanged: vi.fn(),
+  effectsChanged: vi.fn(),
   promptRequest: vi.fn(),
   promptClosed: vi.fn(),
   deckSelected: vi.fn(),

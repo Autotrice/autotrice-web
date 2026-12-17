@@ -9,6 +9,7 @@ import {
   Event_GameLogNoticeSchema,
   Event_GameStateChangedSchema,
   Event_CombatChangedSchema,
+  Event_EffectsChangedSchema,
   Event_PromptClosed_Reason,
   Event_PromptClosedSchema,
   Event_PromptRequestSchema,
@@ -19,6 +20,7 @@ import {
 import { WebClient } from '../../WebClient';
 import { gameLogNotice } from './gameLogNotice';
 import { combatChanged } from './combatChanged';
+import { effectsChanged } from './effectsChanged';
 import { gameStateChanged } from './gameStateChanged';
 import { promptClosed } from './promptClosed';
 import { promptRequest } from './promptRequest';
@@ -120,6 +122,14 @@ describe('combatChanged event', () => {
     const data = create(Event_CombatChangedSchema, { combat: { attackersConfirmed: true } });
     combatChanged(data, meta);
     expect(WebClient.instance.response.game.combatChanged).toHaveBeenCalledWith(5, data.combat);
+  });
+});
+
+describe('effectsChanged event', () => {
+  it('forwards the whole list of effect lines with the game id', () => {
+    const data = create(Event_EffectsChangedSchema, { effects: ['Emblem — A: one.', 'B: two.'] });
+    effectsChanged(data, meta);
+    expect(WebClient.instance.response.game.effectsChanged).toHaveBeenCalledWith(5, ['Emblem — A: one.', 'B: two.']);
   });
 });
 

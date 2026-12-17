@@ -3657,6 +3657,10 @@
     "return": "Return {card} to command zone",
     "dismiss": "Leave {card} where it is"
   },
+  "EffectsStatus": {
+    "label": "Lasting effects in force",
+    "count": "{count, plural, one {# effect} other {# effects}}"
+  },
   "GameNoticeHost": {
     "resolveRefused": "{card} wasn't resolved: {reason}",
     "resolveRefusedGeneric": "Spell wasn't resolved: {reason}",
