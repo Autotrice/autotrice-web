@@ -12,6 +12,15 @@ import { useGameViewportContext } from '../ui/GameViewportContext';
 import { GAME_FOCUS_RING } from '../ui/focusRing';
 import { buildTrayActions, type TrayActionId } from './trayActionList';
 
+const ACTION_KEYS = {
+  untapAll: 'BoardTray.action.untapAll',
+  draw: 'BoardTray.action.draw',
+  shuffle: 'BoardTray.action.shuffle',
+  drawN: 'BoardTray.action.drawN',
+  rollDie: 'BoardTray.action.rollDie',
+  createToken: 'BoardTray.action.createToken',
+} as const satisfies Record<TrayActionId, string>;
+
 const ICON: Record<TrayActionId, LucideIcon> = {
   untapAll: RotateCcw,
   draw: ArrowDownToLine,
@@ -71,8 +80,8 @@ export default function TrayActions() {
             <span className="flex items-center gap-1.5">
               <Icon size={14} className={cx('text-text-secondary', !showKeyHints && 'shrink-0')} aria-hidden />
               {showKeyHints
-                ? t(`BoardTray.action.${id}`)
-                : <span className="min-w-0 text-left text-[11px] leading-[1.1]">{t(`BoardTray.action.${id}`)}</span>}
+                ? t(ACTION_KEYS[id])
+                : <span className="min-w-0 text-left text-[11px] leading-[1.1]">{t(ACTION_KEYS[id])}</span>}
             </span>
             {showKeyHints && keys.shortcut && <span className="font-mono text-[10px] text-text-muted">{keys.shortcut}</span>}
           </button>
