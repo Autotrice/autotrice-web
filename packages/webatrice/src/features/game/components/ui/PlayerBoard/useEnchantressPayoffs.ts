@@ -23,7 +23,7 @@ import {
   manaValueOf,
 } from '../SeatCard/sagaEffects';
 import { loreCounterValue, resolveSagaInfo } from '../SeatCard/sagaRules';
-import { clientRuleFor, isClientRuleCard } from '../SeatCard/clientCardRules';
+import { areClientRulesActive, clientRuleFor, isClientRuleCard, isClientRuleConfirmed } from '../SeatCard/clientCardRules';
 import type {
   BattlefieldCardViewModel,
   PlayerCardCommands,
@@ -90,6 +90,8 @@ export interface UseEnchantressPayoffsArgs {
 
 const EMPTY_LIST: readonly PlayerCardViewModel[] = [];
 
+const isTomBombadil = (cardName: string): boolean => cardName.toLowerCase() === 'tom bombadil';
+
 export function useEnchantressPayoffs({
   isSelf,
   hydrated,
@@ -130,11 +132,15 @@ export function useEnchantressPayoffs({
     (c) => c.ownerPlayerId == null || c.ownerPlayerId === playerId,
   );
   const tomProtected = isTomBombadilProtected(ownCards, cardMetaByName);
+  const mayTagTom = isSelf && hydrated
+    && ownCards.some((c) => !c.faceDown && isTomBombadil(c.name) && isClientRuleConfirmed(c.name));
 
   // Sync Tom Bombadil's "Hexproof, indestructible" battlefield annotation whenever
-  // total lore counters among your Sagas crosses the 4-counter threshold.
+  // total lore counters among your Sagas crosses the 4-counter threshold. The tag is added only once
+  // the server is known not to automate Tom, but it is taken away either way: a tag from before the
+  // server automated him (or before a reload) has nothing else to remove it.
   useEffect(() => {
-    if (!isSelf || !hydrated) {
+    if (!isSelf || !hydrated || !areClientRulesActive()) {
       return;
     }
     const currentOwn = battlefieldCards.filter(
@@ -144,7 +150,7 @@ export function useEnchantressPayoffs({
     const protectedNow = isTomBombadilProtected(currentOwn, cardMetaByName);
 
     for (const c of currentOwn) {
-      if (c.faceDown || !isClientRuleCard(c.name, 'tom_bombadil_cascade', 'tom bombadil')) {
+      if (c.faceDown || !isTomBombadil(c.name)) {
         continue;
       }
       liveTomIds.add(c.id);
@@ -156,7 +162,7 @@ export function useEnchantressPayoffs({
       let desired: string | null = null;
       if (protectedNow) {
         const next = addTagToAnnotation(c.annotation, TOM_PROTECTED_TAG);
-        if (next !== currentAnnotation) {
+        if (mayTagTom && next !== currentAnnotation) {
           desired = next;
         }
       } else {
@@ -179,7 +185,7 @@ export function useEnchantressPayoffs({
         lastSentTomAnnotationRef.current.delete(id);
       }
     }
-  }, [isSelf, hydrated, playerId, battlefieldCards, cardMetaByName, cardCommands]);
+  }, [isSelf, hydrated, playerId, battlefieldCards, cardMetaByName, cardCommands, mayTagTom]);
 
   // Watch Enchantment ETBs, Saga final chapters, Narci sacrifices, Terra ETB,
   // reanimation spells on stack, and Resurgent Belief Suspend 2 upkeep ticks.
