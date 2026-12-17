@@ -4,7 +4,8 @@ import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useAppDispatch } from '@app/store';
-import { sortHandCards } from './sortHandCards';
+import { lookupCard } from '@app/services';
+import { metadataFromLookup, sortHandCards } from './sortHandCards';
 import { CardDTO } from '../../../../services/dexie/DexieDTOs/CardDTO';
 import type { GameDialogsActions, HandSortKey } from './gameDialogs.types';
 import type { GameDialogEnv } from './gameDialogEnv';
@@ -82,7 +83,10 @@ export function useHandDialogActions({
       void (async () => {
         const entries = await Promise.all(cards.map(async (card) => ({
           card,
-          metadata: key === 'name' ? undefined : await CardDTO.get(card.name).catch(() => undefined),
+          metadata: key === 'name'
+            ? undefined
+            : (await CardDTO.get(card.name).catch(() => undefined))
+              ?? metadataFromLookup(await lookupCard(card.name).catch(() => undefined)),
         })));
         dispatch(games.Actions.zoneOrderReplacedLocally({
           gameId,

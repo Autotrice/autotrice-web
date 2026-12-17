@@ -1,4 +1,4 @@
-import { sortHandCards, type HandSortCard } from './sortHandCards';
+import { metadataFromLookup, sortHandCards, type HandSortCard } from './sortHandCards';
 import type { HandSortKey } from './gameDialogs.types';
 
 function entry(id: number, name: string, properties?: Record<string, string>, providerId = ''): HandSortCard {
@@ -68,5 +68,36 @@ describe('sortHandCards desktop comparison', () => {
 
   it.each<HandSortKey>(['name', 'maintype', 'manacost'])('does not invent an ID tie-break for identical %s keys', (key) => {
     expect(sortHandCards([entry(9, 'Same', {}), entry(2, 'Same', {})], key)).toEqual([9, 2]);
+  });
+});
+
+// cockatrice-commander#1227: with no card database imported, the sort reads the card lookup (Scryfall) instead.
+describe('metadataFromLookup', () => {
+  const looked = (id: number, name: string, typeLine: string, cmc: number): HandSortCard => ({
+    card: { id, name, providerId: '' },
+    metadata: metadataFromLookup({ found: true, typeLine, cmc, colors: [] }),
+  });
+
+  it('groups a hand by main type from looked-up type lines', () => {
+    const hand = [
+      looked(1, 'Forest', 'Basic Land — Forest', 0),
+      looked(2, 'Sol Ring', 'Artifact', 1),
+      looked(3, 'Llanowar Elves', 'Creature — Elf Druid', 1),
+      looked(4, 'Command Tower', 'Land', 0),
+      looked(5, 'Arcane Signet', 'Artifact', 2),
+    ];
+    expect(sortHandCards(hand, 'maintype')).toEqual([2, 5, 3, 4, 1]);
+  });
+
+  it('reads the main type as the card database does', () => {
+    const typeOf = (typeLine: string) => metadataFromLookup({ found: true, typeLine })?.prop?.value.maintype?.value;
+    expect(typeOf('Artifact Creature — Golem')).toBe('Creature');
+    expect(typeOf('Legendary Artifact — Equipment')).toBe('Artifact');
+    expect(typeOf('Sorcery // Land')).toBe('Sorcery');
+  });
+
+  it('gives nothing for an unknown card', () => {
+    expect(metadataFromLookup(undefined)).toBeUndefined();
+    expect(metadataFromLookup({ found: false })).toBeUndefined();
   });
 });
