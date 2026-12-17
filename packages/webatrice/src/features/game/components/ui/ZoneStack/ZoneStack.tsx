@@ -128,7 +128,7 @@ const LargeZoneBox = forwardRef<
                   data-playable-count={playableCount}
                   title={t('ZoneStack.playableTitle', { count: playableCount })}
                   aria-label={t('ZoneStack.playableTitle', { count: playableCount })}
-                  className="absolute top-1 right-1 rounded-full bg-accent px-1.5 text-xs font-bold text-white pointer-events-none"
+                  className="absolute top-1 right-1 rounded-full bg-accent px-1.5 text-xs font-bold text-on-accent pointer-events-none"
                 >
                   {t('ZoneStack.playableBadge', { count: playableCount })}
                 </span>
