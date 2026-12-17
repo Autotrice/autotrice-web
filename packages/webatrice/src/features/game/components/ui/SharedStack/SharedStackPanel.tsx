@@ -21,7 +21,7 @@ import {
 import { useLocalIdentity } from '../../../hooks/useLocalIdentity';
 import { resolveCardTableRow } from '../../battlefield/Battlefield/cardPlacement';
 import { playCardMove } from '../../context-menus/CardContextMenu/handCardMenu.actions';
-import { summarizeStack, type StackSummaryItem } from '../../TurnBar/stackSummary';
+import { stackMemberCount, summarizeStack, type StackSummaryItem } from '../../TurnBar/stackSummary';
 import { useCardPreviewActions } from '../CardPreviewContext';
 import { isServerAbilityToken, useClientStackResolver } from '../ClientStackResolverContext';
 import { useCanActFor, useSetHoveredStackCardKey } from '../CardVisualStateContext';
@@ -43,6 +43,7 @@ import { GAME_FOCUS_RING } from '../focusRing';
 import { SELECTED_RING } from '../seatColors/seatColors';
 import { dragCastsToStack } from './castToStack';
 import StackTriggerList from './StackTriggerList';
+import { clampBatch, DEFAULT_BATCH, groupDescription, groupMemberCount, RESOLVE_ALL_COUNT } from './stackGroup';
 import { buildTriggerRows, type TriggerRow } from './stackTriggers';
 
 const NO_TARGETS: readonly string[] = [];
@@ -146,6 +147,7 @@ function SharedStackCard({
   // A trigger offer is not a card: it cannot be dragged to a zone (it would become a stray card object).
   // It resolves from the stack or is declined with the Decline button (webatrice #119).
   const isTriggerOffer = isStackTriggerOffer(item.card);
+  const groupCount = isTriggerOffer ? groupMemberCount(item.card) : 1;
   // The server annotation (e.g. "Chosen mode: ...") is public, so every player sees it on the stack item.
   const stackAnnotation = item.card.annotation?.trim() || undefined;
   const dragOptions = useMemo(
@@ -284,6 +286,11 @@ function SharedStackCard({
             )}
           >
             {'⚡ '}{t('SharedStack.trigger')}
+            {groupCount > 1 && (
+              <span data-testid="stack-group-badge" className="ml-1 tabular-nums">
+                {t('SharedStack.groupBadge', { count: groupCount })}
+              </span>
+            )}
           </span>
         )}
         {showTopBadge && (
@@ -400,6 +407,9 @@ export default function SharedStackPanel() {
   );
 
   const items = useMemo(() => summarizeStack(seated ?? [], stackOrder), [seated, stackOrder]);
+  const memberCount = useMemo(() => stackMemberCount(items), [items]);
+  const [batch, setBatch] = useState(DEFAULT_BATCH);
+  const [groupExpanded, setGroupExpanded] = useState(false);
   const playToStack = usePreference('playToStack');
   const castPreview = dragCastsToStack(activeSeatDrag, playToStack);
   const players = useAppSelector((state) =>
@@ -567,7 +577,7 @@ export default function SharedStackPanel() {
 
   const canActInGame = gameId != null && !readOnly && !isSpectator && started && !localConceded;
 
-  const resolveItem = useCallback(async (item: StackSummaryItem) => {
+  const resolveItem = useCallback(async (item: StackSummaryItem, count?: number) => {
     if (gameId == null || !stackCommands || !canActInGame || !canActFor(item.playerId)) {
       return;
     }
@@ -598,7 +608,7 @@ export default function SharedStackPanel() {
       }
     }
     if (automateCardEffects && isServerResolvedStackCard(item.card, meta) && !item.card.faceDown && judgeTargetId == null) {
-      stackCommands.resolveCard(item.cardId);
+      stackCommands.resolveCard(item.cardId, count);
       return;
     }
     const play = playCardMove(item.cardId, meta, { faceDown: Boolean(item.card.faceDown), fromStack: true });
@@ -673,6 +683,7 @@ export default function SharedStackPanel() {
   const activeTarget = selectedItem && canActFor(selectedItem.playerId) ? selectedItem : topItem;
   const canResolveTarget = canActInGame && canActFor(activeTarget.playerId);
   const activeMeta = metaByName.get(activeTarget.card.name);
+  const activeGroupCount = groupMemberCount(activeTarget.card);
   const activeIsRemovable = isRemovableStackItem(activeTarget.card);
   const activeIsAutomatedSpell = automateCardEffects
     && !activeTarget.card.faceDown
@@ -689,7 +700,7 @@ export default function SharedStackPanel() {
       <aside
         ref={panelRef}
         data-testid="shared-stack"
-        aria-label={t('SharedStack.label', { count: items.length })}
+        aria-label={t('SharedStack.label', { count: memberCount })}
         style={{
           ...STACK_CARD_SIZE_VARS,
           ...(panelPos ? { left: panelPos.x, top: panelPos.y, right: 'auto' } : undefined),
@@ -727,7 +738,7 @@ export default function SharedStackPanel() {
               'text-[10.5px] font-bold tabular-nums text-accent',
             )}
           >
-            {items.length}
+            {memberCount}
           </span>
         </div>
 
@@ -735,7 +746,7 @@ export default function SharedStackPanel() {
           ref={listDropRef}
           role="listbox"
           aria-orientation="vertical"
-          aria-label={t('SharedStack.label', { count: items.length })}
+          aria-label={t('SharedStack.label', { count: memberCount })}
           className="relative flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-3 py-2"
         >
           {items.map((item, i) => {
@@ -777,6 +788,71 @@ export default function SharedStackPanel() {
                 <span>{activeRefusal.reason}</span>
               </div>
             )}
+            {canResolveTarget && automateCardEffects && isStackTriggerOffer(activeTarget.card) && activeGroupCount > 1 && (
+              <div data-testid="stack-group-controls" className="mb-1.5 flex flex-col gap-1">
+                <button
+                  type="button"
+                  data-testid="stack-group-expand"
+                  aria-expanded={groupExpanded}
+                  onClick={() => setGroupExpanded((v) => !v)}
+                  className={cx(
+                    'flex h-6 w-full items-center justify-center rounded-ui-sm border border-border-subtle',
+                    'px-2 text-[11px] text-text-secondary hover:bg-bg-elevated board-motion transition-colors',
+                    GAME_FOCUS_RING,
+                  )}
+                >
+                  {groupExpanded ? t('SharedStack.groupCollapse') : t('SharedStack.groupExpand', { count: activeGroupCount })}
+                </button>
+                {groupExpanded && (
+                  <p data-testid="stack-group-detail" className="break-words text-[11px] text-text-muted">
+                    {t('SharedStack.groupDetail', {
+                      count: activeGroupCount,
+                      text: groupDescription(activeTarget.card.annotation),
+                    })}
+                  </p>
+                )}
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    data-testid="stack-group-resolve-n"
+                    onClick={() => {
+                      void resolveItem(activeTarget, clampBatch(batch, activeGroupCount));
+                    }}
+                    className={cx(
+                      'h-6 flex-1 rounded-ui-sm border border-border-subtle px-1 text-[11px] font-medium text-text-primary',
+                      'hover:bg-bg-elevated',
+                      GAME_FOCUS_RING,
+                    )}
+                  >
+                    {t('SharedStack.resolveN', { count: clampBatch(batch, activeGroupCount) })}
+                  </button>
+                  <input
+                    type="number"
+                    data-testid="stack-group-batch"
+                    min={1}
+                    max={activeGroupCount}
+                    value={batch}
+                    aria-label={t('SharedStack.batchLabel')}
+                    onChange={(e) => setBatch(Number(e.target.value))}
+                    className="h-6 w-12 rounded-ui-sm border border-border-subtle bg-bg-base px-1 text-[11px] text-text-primary"
+                  />
+                </div>
+                <button
+                  type="button"
+                  data-testid="stack-group-resolve-all"
+                  onClick={() => {
+                    void resolveItem(activeTarget, RESOLVE_ALL_COUNT);
+                  }}
+                  className={cx(
+                    'h-6 w-full rounded-ui-sm border border-accent/60 px-1 text-[11px] font-medium text-accent',
+                    'hover:bg-bg-elevated',
+                    GAME_FOCUS_RING,
+                  )}
+                >
+                  {t('SharedStack.resolveAll', { count: activeGroupCount })}
+                </button>
+              </div>
+            )}
             {canResolveTarget && activeIsRemovable && (
               <button
                 type="button"
@@ -813,9 +889,11 @@ export default function SharedStackPanel() {
                   ? <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   : <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
                 <span className="truncate">
-                  {items.length > 1
-                    ? t('SharedStack.resolveTitle', { card: activeTarget.card.name })
-                    : t('SharedStack.resolve')}
+                  {activeGroupCount > 1
+                    ? t('SharedStack.resolveOne')
+                    : items.length > 1
+                      ? t('SharedStack.resolveTitle', { card: activeTarget.card.name })
+                      : t('SharedStack.resolve')}
                 </span>
               </button>
             ) : (

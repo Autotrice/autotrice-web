@@ -266,6 +266,42 @@ describe('SharedStackPanel', () => {
     expect(game.moveCard).not.toHaveBeenCalled();
   });
 
+  it('shows an x30 badge on a grouped trigger offer and resolves one, N and all through count', async () => {
+    const group = makeCard({
+      id: 90,
+      name: 'Treasure watcher',
+      destroyOnZoneChange: true,
+      offerCount: 30,
+      annotation: 'Trigger: create a Treasure. x30',
+    });
+    const { game } = renderStack({
+      localPlayerId: 1,
+      automateCardEffects: true,
+      seats: [{ playerId: 1, name: 'Alex', stack: [group] }],
+    });
+    await act(async () => {});
+
+    expect(screen.getByTestId('stack-group-badge').textContent).toBe('x30');
+    expect(screen.getByTestId('shared-stack').getAttribute('aria-label')).toContain('30');
+
+    fireEvent.click(screen.getByTestId('stack-resolve'));
+    await waitFor(() => expect(game.resolveCard).toHaveBeenLastCalledWith(1, { cardId: 90 }));
+
+    fireEvent.click(screen.getByTestId('stack-group-resolve-n'));
+    await waitFor(() => expect(game.resolveCard).toHaveBeenLastCalledWith(1, { cardId: 90, count: 5 }));
+
+    fireEvent.change(screen.getByTestId('stack-group-batch'), { target: { value: '99' } });
+    fireEvent.click(screen.getByTestId('stack-group-resolve-n'));
+    await waitFor(() => expect(game.resolveCard).toHaveBeenLastCalledWith(1, { cardId: 90, count: 30 }));
+
+    fireEvent.click(screen.getByTestId('stack-group-resolve-all'));
+    await waitFor(() => expect(game.resolveCard).toHaveBeenLastCalledWith(1, { cardId: 90, count: 0 }));
+
+    expect(screen.queryByTestId('stack-group-detail')).toBeNull();
+    fireEvent.click(screen.getByTestId('stack-group-expand'));
+    expect(screen.getByTestId('stack-group-detail').textContent).toContain('create a Treasure.');
+  });
+
   it('declines a trigger offer with the Decline button and does not let it be dragged (#119)', async () => {
     vi.mocked(lookupCard).mockImplementation(async (name: string) =>
       found(name, 'Creature — Elemental', { power: '2', toughness: '2' }));
