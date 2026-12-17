@@ -4012,11 +4012,6 @@
       "count": 1
     },
     {
-      "file": "src/features/game/components/BoardTray/TrayActions.tsx",
-      "prefix": "BoardTray.action.",
-      "count": 1
-    },
-    {
       "file": "src/features/game/components/CardPreviewPane/CardPreviewPane.tsx",
       "prefix": "CardPreviewPane.",
       "count": 1
