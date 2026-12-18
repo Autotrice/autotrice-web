@@ -8,8 +8,25 @@ import { buildSeatGameState } from '../../__test-utils__/seatFixtures';
 import { GameIdProvider } from '../ui/GameIdContext';
 import { GameReadOnlyProvider } from '../ui/GameReadOnlyContext';
 import ActionRail from './ActionRail';
+import { DecisionDockItem, DecisionDockProvider } from './DecisionDock';
 
-function renderRail(opts: { prompt?: 'self' | 'other'; combat?: boolean; readOnly?: boolean; defending?: boolean } = {}) {
+interface RailOptions {
+  prompt?: 'self' | 'other';
+  combat?: boolean;
+  readOnly?: boolean;
+  defending?: boolean;
+  decisions?: Array<{ label: string; order?: number }>;
+}
+
+function DockDecision({ label, order }: { label: string; order?: number }) {
+  return (
+    <DecisionDockItem order={order}>
+      <div data-testid={`decision-${label}`}>{label}</div>
+    </DecisionDockItem>
+  );
+}
+
+function renderRail(opts: RailOptions = {}) {
   const preloadedState = buildSeatGameState({
     localPlayerId: 1,
     seats: [{ playerId: 1, name: 'Alice' }, { playerId: 2, name: 'Bob' }],
@@ -41,7 +58,12 @@ function renderRail(opts: { prompt?: 'self' | 'other'; combat?: boolean; readOnl
   }
   return renderWithProviders(
     <GameIdProvider value={1}>
-      <GameReadOnlyProvider value={opts.readOnly ?? false}><ActionRail /></GameReadOnlyProvider>
+      <GameReadOnlyProvider value={opts.readOnly ?? false}>
+        <DecisionDockProvider>
+          <ActionRail />
+          {opts.decisions?.map((decision) => <DockDecision key={decision.label} {...decision} />)}
+        </DecisionDockProvider>
+      </GameReadOnlyProvider>
     </GameIdProvider>,
     { preloadedState, webClient: createMockWebClient() },
   );
@@ -84,5 +106,34 @@ describe('ActionRail', () => {
   it('hides combat actions when read-only', () => {
     renderRail({ combat: true, readOnly: true });
     expect(screen.queryByTestId('combat-bar')).not.toBeInTheDocument();
+  });
+
+  it('shows only the highest-priority docked decision and counts the rest as waiting', () => {
+    renderRail({ decisions: [{ label: 'later', order: 20 }, { label: 'first', order: 0 }] });
+    expect(screen.getByTestId('decision-first')).toBeInTheDocument();
+    expect(screen.queryByTestId('decision-later')).not.toBeInTheDocument();
+    expect(screen.getByTestId('action-rail-waiting')).toHaveTextContent('ActionRail.moreWaiting');
+    expect(primary().children).toHaveLength(2);
+  });
+
+  it('shows a single docked decision without a waiting indicator', () => {
+    renderRail({ decisions: [{ label: 'only' }] });
+    expect(screen.getByTestId('decision-only')).toBeInTheDocument();
+    expect(screen.queryByTestId('action-rail-waiting')).not.toBeInTheDocument();
+  });
+
+  it('makes the server prompt the single primary decision and queues every docked decision behind it', () => {
+    renderRail({ prompt: 'self', decisions: [{ label: 'a' }, { label: 'b' }] });
+    expect(screen.getByTestId('action-rail-answering')).toBeInTheDocument();
+    expect(screen.queryByTestId('decision-a')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('decision-b')).not.toBeInTheDocument();
+    expect(screen.getByTestId('action-rail-waiting')).toHaveTextContent('ActionRail.moreWaiting');
+  });
+
+  it('hides interactive docked decisions and the queue count in read-only views', () => {
+    renderRail({ readOnly: true, decisions: [{ label: 'a' }, { label: 'b' }] });
+    expect(screen.queryByTestId('decision-a')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('decision-b')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('action-rail-waiting')).not.toBeInTheDocument();
   });
 });

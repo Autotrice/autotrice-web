@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import { games } from '@cockatrice/datatrice';
 import { ShortcutProvider } from '@app/feature-widgets/shortcuts';
 
@@ -29,6 +29,7 @@ describe('DigRevealDialog', () => {
   it('shows every revealed card, top first, and marks the one found', () => {
     renderDig(13);
     expect(screen.getByRole('heading', { name: 'DigRevealDialog.title' })).toBeInTheDocument();
+    expect(within(screen.getByTestId('decision-dock')).getByTestId('dig-reveal-outcome')).toBeInTheDocument();
     const cells = screen.getAllByTestId('dig-reveal-card');
     expect(cells.map((cell) => cell.textContent)).toEqual(['Forest', 'Grizzly Bears', 'DigRevealDialog.foundBadge']);
     expect(cells.map((cell) => cell.hasAttribute('data-found'))).toEqual([false, false, true]);

@@ -2,6 +2,7 @@
   "ActionRail": {
     "label": "Game actions",
     "answering": "Answer the prompt",
-    "answeringCard": "Answer the prompt for {card}"
+    "answeringCard": "Answer the prompt for {card}",
+    "moreWaiting": "{count} more waiting"
   }
 }

@@ -14,6 +14,7 @@ import UndoResolveBanner from '../TurnBar/UndoResolveBanner';
 import { setPromptMode } from '../../hooks/boardInteractionMode';
 import { useGameId } from '../ui/GameIdContext';
 import { useGameReadOnly } from '../ui/GameReadOnlyContext';
+import { DecisionDockHost, useDecisionDock } from './DecisionDock';
 
 /** The responder already has the floating prompt panel; this chip keeps the primary slot honest while it is open. */
 function PromptResponderChip() {
@@ -42,13 +43,17 @@ function PromptResponderChip() {
 
 /**
  * The docked strip between the board and the hand tray. The left slot shows at most ONE primary item
- * (server prompt, else combat controls); the right slot holds compact secondary pills (undo, commander
- * return, partial-resolve warning, reminders). It never overlays a battlefield card and has no height
- * while every item renders nothing. A read-only view (spectator or replay) shows no action buttons.
+ * (server prompt, else the first docked decision, else combat controls); the right slot holds compact
+ * secondary pills (undo, commander return, partial-resolve warning, reminders). Docked decisions queue
+ * behind the primary item with an "N more waiting" count. It never overlays a battlefield card and has
+ * no height while every item renders nothing. A read-only view (spectator or replay) shows no action
+ * buttons.
  */
 export default function ActionRail() {
   const { t } = useTranslation();
   const readOnly = useGameReadOnly();
+  const dock = useDecisionDock();
+  const dockCount = dock?.count ?? 0;
   const { prompt, canAnswer, commands } = useServerPrompt();
   const combatVisible = useCombatBarVisible();
   const { canBlock, blockableAttacks } = useCombat();
@@ -85,9 +90,13 @@ export default function ActionRail() {
     primary = blockPanelDue && combatVisible && !readOnly
       ? <>{promptItem}<CombatBar inline /></>
       : promptItem;
+  } else if (dockCount > 0) {
+    primary = <DecisionDockHost />;
   } else if (combatVisible && !readOnly) {
     primary = <CombatBar inline />;
   }
+  // The prompt owns the slot while it is open, so every docked decision waits behind it.
+  const waitingCount = readOnly ? 0 : hasPrompt ? dockCount : Math.max(0, dockCount - 1);
 
   return (
     <div
@@ -102,6 +111,17 @@ export default function ActionRail() {
     >
       <div data-testid="action-rail-primary" className="action-rail__slot flex min-w-0 flex-wrap items-start gap-2">
         {primary}
+        {waitingCount > 0 && (
+          <span
+            data-testid="action-rail-waiting"
+            className={cx(
+              'pointer-events-auto flex items-center rounded-ui-md border border-border-subtle bg-bg-surface/95',
+              'px-2.5 py-1.5 text-[12px] font-medium text-text-secondary shadow-lg tabular-nums',
+            )}
+          >
+            {t('ActionRail.moreWaiting', { count: waitingCount })}
+          </span>
+        )}
       </div>
       <div
         data-testid="action-rail-secondary"
