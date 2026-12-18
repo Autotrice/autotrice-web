@@ -19,6 +19,41 @@ vi.mock('@app/hooks', async (importOriginal) => {
 });
 
 describe('SeatCard', () => {
+  describe('finger tap zoom', () => {
+    const touch = { pointerType: 'touch', pointerId: 7, button: 0, clientX: 30, clientY: 40 };
+    const renderInStore = (props: Partial<Parameters<typeof Card>[0]> = {}) => {
+      const store = createCardPreviewStore();
+      const { container } = render(
+        <CardPreviewProvider store={store}>
+          <Card name="Grizzly Bears" pt="2/2" {...props} />
+        </CardPreviewProvider>,
+      );
+      return { store, card: container.querySelector<HTMLElement>('.seat-card')! };
+    };
+
+    it('asks for the hover zoom when a finger taps the card, with no hover from the browser', () => {
+      const { store, card } = renderInStore();
+      fireEvent.pointerDown(card, touch);
+      expect(store.getHoverZoom()).toBeNull();
+      fireEvent.pointerUp(window, { ...touch, clientX: 34, clientY: 43 });
+      expect(store.getHoverZoom()?.card).toMatchObject({ name: 'Grizzly Bears', pt: '2/2' });
+    });
+
+    it('ignores a finger that slides away, a mouse press, and a face-down card', () => {
+      const { store, card } = renderInStore();
+      fireEvent.pointerDown(card, touch);
+      fireEvent.pointerUp(window, { ...touch, clientY: 80 });
+      fireEvent.pointerDown(card, { ...touch, pointerType: 'mouse' });
+      fireEvent.pointerUp(window, { ...touch, pointerType: 'mouse' });
+      expect(store.getHoverZoom()).toBeNull();
+
+      const faceDown = renderInStore({ faceDown: true, id: '3' });
+      fireEvent.pointerDown(faceDown.card, touch);
+      fireEvent.pointerUp(window, touch);
+      expect(faceDown.store.getHoverZoom()).toBeNull();
+    });
+  });
+
   it('rerenders only card faces whose shallow props change', () => {
     const counters = [{ id: 0, value: 2 }];
     const Faces = ({ changedName, stableCounters }: { changedName: string; stableCounters: typeof counters }) => (
