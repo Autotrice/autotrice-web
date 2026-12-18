@@ -33,11 +33,11 @@ const ICON: Record<TrayActionId, LucideIcon> = {
   createToken: Plus,
 };
 
-export default function TrayActions() {
+export default function TrayActions({ extraMenuItems }: { extraMenuItems?: readonly ContextMenuItem[] } = {}) {
   const { t } = useTranslation();
   const gameId = useGameId();
   const readOnly = useGameReadOnly();
-  const { isCompact, isCoarsePointer } = useGameViewportContext();
+  const { isCompact, isMobile, isCoarsePointer } = useGameViewportContext();
   const showKeyHints = !isCompact && !isCoarsePointer;
   const { canRoll } = useGameAffordances(gameId ?? undefined);
   const { onRequestRollDie } = useGameDialogActions();
@@ -60,15 +60,18 @@ export default function TrayActions() {
     createToken: openCreateTokenDialog,
   };
   const actions = buildTrayActions({ canAct: !readOnly, canRoll, deckCount });
-  const menuItems: ContextMenuItem[] = actions.map(({ id, shortcut, disabled }) => {
-    const keys = menuShortcut(shortcut);
-    return {
-      label: t(ACTION_KEYS[id]),
-      onClick: run[id],
-      disabled,
-      shortcut: keys.shortcut,
-    };
-  });
+  const menuItems: ContextMenuItem[] = [
+    ...actions.map(({ id, shortcut, disabled }) => {
+      const keys = menuShortcut(shortcut);
+      return {
+        label: t(ACTION_KEYS[id]),
+        onClick: run[id],
+        disabled,
+        shortcut: keys.shortcut,
+      };
+    }),
+    ...(extraMenuItems?.length ? [{ divider: true } as const, ...extraMenuItems] : []),
+  ];
   const [anchor, setAnchor] = useState<MenuAnchor | null>(null);
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
 
@@ -77,7 +80,7 @@ export default function TrayActions() {
       <div
         className={cx(
           'shrink-0 grid-cols-2 gap-1',
-          isCompact ? 'hidden' : 'grid w-[clamp(176px,16vw,236px)]',
+          isMobile ? 'hidden' : 'grid w-[clamp(176px,16vw,236px)]',
         )}
         role="group"
         aria-label={t('BoardTray.actions')}
@@ -110,7 +113,7 @@ export default function TrayActions() {
           );
         })}
       </div>
-      {isCompact && (
+      {isMobile && (
         <>
           <button
             ref={menuButtonRef}

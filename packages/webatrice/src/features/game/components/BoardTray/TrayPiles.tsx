@@ -15,7 +15,7 @@ import { GAME_FOCUS_RING } from '../ui/focusRing';
 const ICON: Record<PileName, LucideIcon> = { library: Layers, graveyard: Skull, exile: Sparkles };
 
 const ROW_BASE_CLASS = cx(
-  'flex min-h-0 w-full items-center gap-2 rounded-ui-sm border border-border-subtle bg-bg-sunken px-2',
+  'flex min-h-0 items-center gap-2 rounded-ui-sm border border-border-subtle bg-bg-sunken px-2',
   'text-[12px] text-text-secondary hover:border-accent/60 board-motion transition-colors select-none',
   GAME_FOCUS_RING,
 );
@@ -24,12 +24,12 @@ function PileRow({
   pile,
   playerId,
   compactHeight,
-  compact,
+  mobile,
 }: {
   pile: SeatPile;
   playerId: number;
   compactHeight: boolean;
-  compact: boolean;
+  mobile: boolean;
 }) {
   const { setHoveredCard } = useCardPreviewActions();
   const Icon = ICON[pile.name];
@@ -47,11 +47,9 @@ function PileRow({
         title={pile.label}
         className={cx(
           ROW_BASE_CLASS,
-          compact
+          mobile
             ? 'h-8 w-auto shrink-0 px-1.5'
-            : compactHeight
-              ? 'h-[32px]'
-              : 'h-[40px]',
+            : cx('w-full', compactHeight ? 'h-[32px]' : 'h-[40px]'),
         )}
         style={{
           cursor: pile.onPointerDown ? 'grab' : pile.pileProps.onClick ? 'pointer' : undefined,
@@ -59,7 +57,7 @@ function PileRow({
         }}
       >
         <Icon size={13} className="text-text-muted" aria-hidden />
-        <span className={cx('flex-1 truncate text-left', compact && 'hidden')}>{pile.zoneLabel}</span>
+        <span className={cx('flex-1 truncate text-left', mobile && 'hidden')}>{pile.zoneLabel}</span>
         <span className="font-semibold tabular-nums text-text-primary">{pile.count}</span>
       </div>
       {pile.popup}
@@ -70,7 +68,7 @@ function PileRow({
 export default function TrayPiles() {
   const { t } = useTranslation();
   const readOnly = useGameReadOnly();
-  const { isCompact } = useGameViewportContext();
+  const { isMobile } = useGameViewportContext();
   const { playerId, seat, zones, menuShortcut } = usePlayerSeatContext();
   const { library, graveyard, exile } = useSeatPiles();
   const { onRequestViewSideboard } = useGameDialogActions();
@@ -84,14 +82,14 @@ export default function TrayPiles() {
       data-testid="tray-piles"
       className={cx(
         'flex shrink-0 gap-1',
-        isCompact
-          ? 'flex-row items-center overflow-x-auto'
+        isMobile
+          ? 'min-w-0 flex-1 flex-row items-center overflow-x-auto'
           : 'w-[clamp(104px,9vw,124px)] flex-col',
       )}
     >
-      <PileRow pile={library} playerId={playerId} compactHeight={compactHeight} compact={isCompact} />
-      <PileRow pile={graveyard} playerId={playerId} compactHeight={compactHeight} compact={isCompact} />
-      <PileRow pile={exile} playerId={playerId} compactHeight={compactHeight} compact={isCompact} />
+      <PileRow pile={library} playerId={playerId} compactHeight={compactHeight} mobile={isMobile} />
+      <PileRow pile={graveyard} playerId={playerId} compactHeight={compactHeight} mobile={isMobile} />
+      <PileRow pile={exile} playerId={playerId} compactHeight={compactHeight} mobile={isMobile} />
       <CommandZonePile compact />
       <button
         type="button"
@@ -102,12 +100,14 @@ export default function TrayPiles() {
         aria-keyshortcuts={sideboardKeys.keyShortcuts || undefined}
         className={cx(
           ROW_BASE_CLASS,
-          isCompact ? 'h-8 w-auto shrink-0 px-1.5' : compactHeight ? 'h-[32px]' : 'h-[40px]',
+          isMobile
+            ? 'h-8 w-auto shrink-0 px-1.5'
+            : cx('w-full', compactHeight ? 'h-[32px]' : 'h-[40px]'),
           'disabled:cursor-not-allowed disabled:opacity-45',
         )}
       >
         <Copy size={13} className="text-text-muted" aria-hidden />
-        <span className={cx('flex-1 truncate text-left', isCompact && 'hidden')}>
+        <span className={cx('flex-1 truncate text-left', isMobile && 'hidden')}>
           {t('BoardTray.sideboard')}
         </span>
         <span className="font-semibold tabular-nums text-text-primary">{sideboardCount}</span>

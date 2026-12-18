@@ -84,7 +84,7 @@ function HeaderMenuButton({
 
 export default function HandTray() {
   const { t } = useTranslation();
-  const { isCompact } = useGameViewportContext();
+  const { isCompact, isMobile } = useGameViewportContext();
   const {
     cardMetaByName,
     handDisplayList,
@@ -118,6 +118,11 @@ export default function HandTray() {
     }),
   });
   const handButtonLabel = t('HandZone.button', { count: handSize });
+  const handOverflowItems: ContextMenuItem[] = [
+    { label: t('HandMenu.sort'), submenu: [...sortHandItems] },
+    { label: t('HandMenu.reveal'), submenu: [...revealHandItems] },
+    { label: t('HandZone.menu'), submenu: [...handMenuItems] },
+  ];
 
   const renderCard = (c: PlayerCardViewModel) => {
     const meta = cardMetaByName.get(c.name);
@@ -148,7 +153,7 @@ export default function HandTray() {
 
   return (
     <div
-      className={cx('flex min-h-0 min-w-0 flex-1 gap-2', isCompact && 'flex-col gap-1')}
+      className={cx('flex min-h-0 min-w-0 flex-1 gap-2', isMobile && 'flex-col gap-1')}
       onPointerDown={onPointerDownBox}
     >
       <section
@@ -157,7 +162,7 @@ export default function HandTray() {
         data-tray-flex
       >
         <ZoneBackground zone="hand" />
-        <header className={cx('flex h-6 shrink-0 items-center px-1', isCompact ? 'gap-1' : 'gap-2')}>
+        <header className={cx('flex h-6 shrink-0 items-center px-1', isCompact ? 'gap-1' : 'gap-2', isMobile && 'hidden')}>
           <span
             className={cx(
               'min-w-0 truncate whitespace-nowrap text-[11px] font-semibold uppercase text-text-muted',
@@ -194,15 +199,17 @@ export default function HandTray() {
           tabIndex={-1}
           className={cx(
             'hand-zone flex min-h-0 flex-1 items-end overflow-x-auto overflow-y-hidden px-1 pb-1',
-            isCompact ? 'gap-1' : 'gap-1.5',
+            isMobile ? 'gap-1' : 'gap-1.5',
           )}
           style={{ '--hand-count': Math.max(1, handDisplayList.length) } as CSSProperties}
         >
           {handDisplayList.map(renderCard)}
         </div>
       </section>
-      <TrayPiles />
-      <TrayActions />
+      <div className="flex min-h-0 shrink-0 items-center gap-2">
+        <TrayPiles />
+        <TrayActions extraMenuItems={isMobile ? handOverflowItems : undefined} />
+      </div>
     </div>
   );
 }
