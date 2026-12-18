@@ -123,6 +123,7 @@ describe('v2: theme palette and language', () => {
         lifeCounterAnimations: false,
         battlefieldFlash: false,
         zoneChangeAnimation: false,
+        combatAnimation: false,
       });
     });
 
@@ -146,6 +147,16 @@ describe('v2: theme palette and language', () => {
         minPlayersForMultiColumnLayout: 4,
         battlefieldFlash: true,
       });
+    });
+  });
+
+  describe('v7: combat animations', () => {
+    it('keeps combat animations off for a user who had turned every animation off', () => {
+      expect(migrateSetting({
+        user: '*app', version: 6, animationsChosen: true, tapAnimation: false, arrowDrawAnimation: false,
+        lifeCounterAnimations: false, battlefieldFlash: false, zoneChangeAnimation: false,
+      }).combatAnimation).toBe(false);
+      expect(migrateSetting({ user: '*app', version: 6, animationsChosen: true, zoneChangeAnimation: true }).combatAnimation).toBe(true);
     });
   });
 

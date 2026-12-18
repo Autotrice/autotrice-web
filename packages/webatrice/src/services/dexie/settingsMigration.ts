@@ -40,6 +40,13 @@ const MIGRATIONS: Record<number, (row: SettingRow) => void> = {
       row.zoneChangeAnimation = false;
     }
   },
+  // Combat animations, likewise.
+  7: (row) => {
+    if (row.animationsChosen && !row.tapAnimation && !row.arrowDrawAnimation && !row.lifeCounterAnimations
+      && !row.battlefieldFlash && !row.zoneChangeAnimation) {
+      row.combatAnimation = false;
+    }
+  },
 };
 
 function legacyLanguageChoice(): string | undefined {
