@@ -451,7 +451,6 @@ describe('SeatCard hover preview', () => {
     expect(store.getPreviewCard()).toMatchObject({ unlockedDoors: ['Left Door', 'Right Door'] });
   });
 
-
   it('publishes nothing for a face-down card', () => {
     const store = createCardPreviewStore();
     const { container } = render(

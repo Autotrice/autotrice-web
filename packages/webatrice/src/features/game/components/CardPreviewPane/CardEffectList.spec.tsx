@@ -99,7 +99,6 @@ describe('CardEffectList', () => {
     expect(hidden.container).toBeEmptyDOMElement();
   });
 
-
   it('renders one effect on its own', () => {
     const { container } = render(<CardEffectList card={{ name: 'Bears', suspected: true }} />);
     expect(kinds(container)).toEqual(['suspected']);

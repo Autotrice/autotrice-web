@@ -317,7 +317,6 @@ describe('usePlayerSeatViewModel', () => {
     expect(cards.find((c) => c.id === '13')?.exerted).toBeUndefined();
   });
 
-
   it('projects the chosen type or colour, never face down or when empty', () => {
     const cards = renderModel(OWN, {
       mutate: (state) => {

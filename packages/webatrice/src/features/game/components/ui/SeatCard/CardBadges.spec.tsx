@@ -151,7 +151,6 @@ describe('CardBadges', () => {
     expect(down.container.querySelector('[data-unlocked-doors]')).toBeNull();
   });
 
-
   it('SeatCard shows the chosen pill only for a face-up card', () => {
     const shown = render(<Card name="Grizzly Bears" chosen="Elf, Red" />);
     expect(shown.container.querySelector('[data-chosen="Elf, Red"]')).toBeInTheDocument();
