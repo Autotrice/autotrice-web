@@ -106,6 +106,23 @@ describe('useLandTapMana', () => {
     expect(counterCommands.increment).toHaveBeenCalledTimes(1);
   });
 
+  it('adds basic mana when the card data has not loaded yet', () => {
+    const counterCommands = makeCounterCommands();
+    const { result } = renderHook(() => useLandTapMana({
+      isSelf: true,
+      manaCounters: MANA_COUNTERS,
+      counterCommands,
+      landManaContext: { cardMetaByName: new Map(), ownBattlefield: [] },
+    }));
+
+    act(() => {
+      result.current.onTapCards([makeCard('1', 'Forest'), makeCard('2', 'Swamp')]);
+    });
+
+    expect(counterCommands.increment).toHaveBeenCalledWith(5, 1);
+    expect(counterCommands.increment).toHaveBeenCalledWith(3, 1);
+  });
+
   it('does nothing for opponent seats', () => {
     const counterCommands = makeCounterCommands();
     const { result } = renderHook(() => useLandTapMana({
