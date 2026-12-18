@@ -22,6 +22,9 @@ const SPEC: SeatGameSpec = {
       makeCard({ id: 4, name: 'Bear', pt: '2/2' }),
       makeCard({ id: 5, name: 'Wurm', pt: '*/*' }),
       makeCard({ id: 6, name: 'Viper', pt: '1/1', counterList: [{ id: 120, counterType: 'Deathtouch', value: 1 }] }),
+      makeCard({ id: 8, name: 'Panther', pt: '3/3', grantedKeywords: ['Deathtouch'] }),
+      makeCard({ id: 9, name: 'Kite', pt: '1/1', grantedKeywords: ['Flying'] }),
+      makeCard({ id: 10, name: 'Hidden', pt: '2/2', faceDown: true, grantedKeywords: ['Deathtouch'] }),
     ] },
     { playerId: 3, name: 'Carol' },
   ],
@@ -57,6 +60,15 @@ describe('BlockPanel', () => {
     renderPanel([atk(6, 1), atk(3, 1)]);
     const rows = screen.getAllByTestId('block-row-pick');
     expect(rows[0]).toHaveTextContent('Viper · 1 powerdeathtouch');
+    expect(screen.getAllByTestId('block-row-deathtouch')).toHaveLength(1);
+  });
+
+  it('tags server-granted deathtouch, but not other granted keywords or a face-down card', () => {
+    renderPanel([atk(8, 1), atk(9, 1), atk(10, 1)]);
+    const rows = screen.getAllByTestId('block-row-pick');
+    expect(rows[0]).toHaveTextContent('deathtouch');
+    expect(rows[1]).not.toHaveTextContent('deathtouch');
+    expect(rows[2]).not.toHaveTextContent('deathtouch');
     expect(screen.getAllByTestId('block-row-deathtouch')).toHaveLength(1);
   });
 
