@@ -1817,6 +1817,12 @@
     "toggle": {
       "hide": "Hide the navigation rail",
       "show": "Show the navigation rail"
+    },
+    "drawer": {
+      "list": "Open in {place}",
+      "show": "{count, plural, one {Show # open tab in {place}} other {Show # open tabs in {place}}}",
+      "hide": "{count, plural, one {Hide # open tab in {place}} other {Hide # open tabs in {place}}}",
+      "unread": "Unread inside"
     }
   },
   "TopBar": {
@@ -1851,15 +1857,10 @@
       "phaseTrackPin": "Keep the phase track always visible"
     },
     "tabs": {
-      "label": "Open tabs",
       "close": "Close {title}",
       "spectating": "Spectating"
     },
     "group": {
-      "rooms": "Rooms",
-      "games": "Games",
-      "decks": "Decks",
-      "replays": "Replays",
       "pages": "Page"
     }
   },

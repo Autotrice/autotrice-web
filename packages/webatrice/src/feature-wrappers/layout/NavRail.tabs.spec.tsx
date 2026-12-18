@@ -40,7 +40,8 @@ function renderRail(route: InitialEntry = RouteEnum.SERVER, preloadedState = con
 }
 
 const play = () => screen.getByRole('link', { name: 'NavRail.place.play' });
-const strip = () => screen.getByRole('navigation', { name: 'TopBar.tabs.label' });
+const strip = () => screen.getByRole('navigation', { name: 'NavRail.label' });
+const railTabLinks = () => Array.from(document.querySelectorAll('[data-rail-tab]'));
 
 describe('Sidebar tabs: identity changes', () => {
   it('leaves private chats out of the strip and out of saved tabs', () => {
@@ -106,7 +107,7 @@ describe('Sidebar tabs: user menu', () => {
     fireEvent.click(close);
     expect(screen.queryByRole('link', { name: 'UserMenu.account' })).not.toBeInTheDocument();
     expect(strip()).toContainElement(document.activeElement as HTMLElement);
-    expect(document.activeElement).toHaveAttribute('href');
+    expect(document.activeElement).toHaveAttribute('data-rail-tab');
   });
   const moderatorState = {
     ...connectedState,
@@ -252,16 +253,17 @@ describe('Sidebar tabs: replays entry', () => {
     expect(getOpenedReplay(replayKey)).toBeUndefined();
   });
 
-  it('lists tabs as links in a labelled nav, with Close beside the link rather than inside it', () => {
+  it('lists tabs as links in the drawer under their place, with Close beside the link rather than inside it', () => {
     openReplay(buildReplay([sayContainer(0)]), 'final.cor', createMockWebClient());
     renderRail(RouteEnum.SERVER);
 
-    const nav = screen.getByRole('navigation', { name: 'TopBar.tabs.label' });
+    const nav = strip();
     const replayLink = screen.getByRole('link', { name: /final\.cor/ });
     expect(nav).toContainElement(replayLink);
     const close = within(replayLink.closest('li')!).getByRole('button', { name: 'TopBar.tabs.close' });
     expect(replayLink).not.toContainElement(close);
-    expect(screen.getByRole('list', { name: 'TopBar.group.replays' })).toContainElement(replayLink);
+    const replaysPlace = screen.getByRole('link', { name: 'NavRail.place.replays' }).closest('li')!;
+    expect(within(replaysPlace).getByRole('list', { name: 'NavRail.drawer.list' })).toContainElement(replayLink);
     expect(within(nav).queryByRole('link', { name: /TopBar\.tab\.lobby/ })).not.toBeInTheDocument();
   });
 });
@@ -532,7 +534,7 @@ describe('Sidebar tabs: sticky tabs', () => {
     close.focus();
     fireEvent.click(close);
 
-    expect(within(strip()).queryAllByRole('link')).toEqual([]);
+    expect(railTabLinks()).toEqual([]);
     expect(screen.getByRole('button', { name: 'NavRail.toggle.hide' })).toHaveFocus();
   });
 
@@ -603,7 +605,7 @@ describe('Sidebar tabs: sticky tabs', () => {
 
     expect(screen.getByTestId('location')).toHaveTextContent(RouteEnum.SERVER);
     expect(document.title).toMatch(/TopBar\.tab\.lobby · Webatrice$/);
-    const deckLinks = within(strip()).queryAllByRole('link').filter((link) => /^\/decks?$|^\/deck\//.test(link.getAttribute('href') ?? ''));
+    const deckLinks = railTabLinks().filter((link) => /^\/decks?$|^\/deck\//.test(link.getAttribute('href') ?? ''));
     expect(deckLinks).toEqual([]);
     expect(persisted().filter(({ key }) => key === 'decks' || key.startsWith('deck:'))).toEqual([]);
   });

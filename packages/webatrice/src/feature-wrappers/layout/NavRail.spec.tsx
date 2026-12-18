@@ -186,9 +186,8 @@ describe('NavRail', () => {
 
   it('holds the open tabs, the bug report, notifications and, last, the account menu, and hides them all', () => {
     renderRail('/room/1', connectedWithRoomsState);
-    const openTabs = () => screen.queryByRole('navigation', { name: 'TopBar.tabs.label' });
 
-    expect(within(openTabs()!).getByRole('link', { name: /Main Room/ })).toHaveAttribute('aria-current', 'page');
+    expect(within(places()).getByRole('link', { name: /Main Room/ })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('button', { name: 'TopBar.reportIssue' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'NotificationCentre.bell.label' })).toBeInTheDocument();
     const buttons = screen.getAllByRole('button');
@@ -196,10 +195,60 @@ describe('NavRail', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'NavRail.toggle.hide' }));
 
-    expect(openTabs()).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Main Room/ })).not.toBeInTheDocument();
     expect(screen.getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual(['NavRail.toggle.show']);
 
     fireEvent.click(screen.getByRole('button', { name: 'NavRail.toggle.show' }));
+  });
+
+  describe('tab drawers', () => {
+    const placeItem = (name: string) => screen.getByRole('link', { name }).closest('li')!;
+    const drawerToggle = (name: string) => within(placeItem(name)).getByRole('button', { name: /NavRail\.drawer\.(show|hide)/ });
+
+    it('puts rooms and games under Play and decks under Decks, each in an open drawer', () => {
+      renderRail('/deck/1', connectedWithRoomsState);
+
+      const play = placeItem('NavRail.place.play');
+      expect(within(play).getByRole('list', { name: 'NavRail.drawer.list' })).toContainElement(
+        screen.getByRole('link', { name: /Main Room/ }),
+      );
+      expect(within(placeItem('NavRail.place.decks')).getByRole('list', { name: 'NavRail.drawer.list' })).toContainElement(
+        screen.getByRole('link', { name: 'TopBar.tab.deck' }),
+      );
+      expect(drawerToggle('NavRail.place.play')).toHaveAttribute('aria-expanded', 'true');
+      expect(within(placeItem('NavRail.place.people')).queryByRole('button')).not.toBeInTheDocument();
+    });
+
+    it('closes a drawer to its tab count, remembers that, and opens it again', () => {
+      renderRail('/room/1', connectedWithRoomsState).unmount();
+      renderRail('/room/1', connectedWithRoomsState);
+
+      fireEvent.click(drawerToggle('NavRail.place.play'));
+
+      const toggle = drawerToggle('NavRail.place.play');
+      expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      expect(toggle).toHaveAccessibleName('NavRail.drawer.show');
+      expect(toggle).toHaveTextContent('1');
+      expect(screen.queryByRole('link', { name: /Main Room/ })).not.toBeInTheDocument();
+      expect(window.localStorage.getItem('webatrice.railDrawersClosed')).toBe('["play"]');
+
+      fireEvent.click(toggle);
+
+      expect(drawerToggle('NavRail.place.play')).toHaveAttribute('aria-expanded', 'true');
+      expect(screen.getByRole('link', { name: /Main Room/ })).toBeInTheDocument();
+      expect(window.localStorage.getItem('webatrice.railDrawersClosed')).toBe('[]');
+    });
+
+    it('marks a closed drawer that holds unread messages', () => {
+      unread.counts = { ...NOTHING_UNREAD, rooms: { 1: 3 } };
+      renderRail(RouteEnum.DECKS, connectedWithRoomsState);
+      expect(drawerToggle('NavRail.place.play')).not.toHaveTextContent('NavRail.drawer.unread');
+
+      fireEvent.click(drawerToggle('NavRail.place.play'));
+
+      expect(drawerToggle('NavRail.place.play')).toHaveTextContent('NavRail.drawer.unread');
+      fireEvent.click(drawerToggle('NavRail.place.play'));
+    });
   });
 
   it('announces the connection state', () => {

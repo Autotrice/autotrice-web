@@ -227,6 +227,38 @@ export function stripGroups(tabs: readonly Tab[]): StripGroup[] {
   return STRIP_GROUP_ORDER.filter((key) => byGroup.has(key)).map((key) => ({ key, tabs: byGroup.get(key)! }));
 }
 
+/** The rail places that hold open tabs in a drawer beneath them. */
+export type DrawerPlaceKey = 'play' | 'decks' | 'replays';
+
+const GROUP_DRAWER: Record<StripGroupKey, DrawerPlaceKey | null> = {
+  rooms: 'play',
+  games: 'play',
+  decks: 'decks',
+  replays: 'replays',
+  pages: null,
+};
+
+export interface RailTabs {
+  /** Open tabs by the place whose drawer holds them, in strip order. */
+  drawers: Partial<Record<DrawerPlaceKey, Tab[]>>;
+  /** Open pages with no place of their own (Account, Shortcuts…). */
+  pages: Tab[];
+}
+
+export function railTabs(groups: readonly StripGroup[]): RailTabs {
+  const drawers: Partial<Record<DrawerPlaceKey, Tab[]>> = {};
+  const pages: Tab[] = [];
+  for (const group of groups) {
+    const place = GROUP_DRAWER[group.key];
+    if (place) {
+      drawers[place] = [...(drawers[place] ?? []), ...group.tabs];
+    } else {
+      pages.push(...group.tabs);
+    }
+  }
+  return { drawers, pages };
+}
+
 export interface TabUnreadCounts {
   rooms: Readonly<Record<number, number>>;
   games: Readonly<Record<number, number>>;
