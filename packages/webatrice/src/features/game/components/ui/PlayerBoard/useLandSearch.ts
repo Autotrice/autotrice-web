@@ -4,18 +4,15 @@ import { ZoneName } from '@cockatrice/sockatrice';
 import { tableRowToGridY } from '../../battlefield/Battlefield/cardPlacement';
 import type { QueryCardSupportFn } from '../GameBoardCell/useCardSupportCommands';
 import { isCardSupportedByServer } from '../SeatCard/clientCardRules';
-import { appendAnnotation } from '../SeatCard/sagaEffects';
 import {
   orderLibraryMovesDescending,
   resolveFetchlandSpec,
   resolveLandRampSpellSpec,
   type LandSearchSpec,
-  type LandUtilityKind,
   type LibraryLandMove,
 } from '../SeatCard/landSearchRules';
 import type {
   BattlefieldCardViewModel,
-  PlayerCardCommands,
   PlayerCardViewModel,
   PlayerCounterCommands,
   PlayerCounterViewModel,
@@ -29,8 +26,7 @@ const LAND_VISUAL_ROW = tableRowToGridY(0);
 export type LandSearchPrompt =
   | { kind: 'confirm_fetch'; cardId: string; cardName: string; spec: LandSearchSpec }
   | { kind: 'confirm_ramp'; stackCardId: string; spec: LandSearchSpec }
-  | { kind: 'search_library'; spec: LandSearchSpec; stackCardId?: string }
-  | { kind: 'plaza_protect'; sourceCardId: string };
+  | { kind: 'search_library'; spec: LandSearchSpec; stackCardId?: string };
 
 export interface UseLandSearchArgs {
   isSelf: boolean;
@@ -47,8 +43,6 @@ export interface UseLandSearchArgs {
   cardMetaByName: ReadonlyMap<string, SeatCardMeta>;
   counterCommands: PlayerCounterCommands;
   zoneCommands: PlayerZoneCommands;
-  cardCommands: PlayerCardCommands;
-  openZoneView?: (view: { playerId: number; zoneName: string; numberCards?: number }) => void;
   onSay?: (message: string) => void;
 }
 
@@ -69,8 +63,6 @@ export function useLandSearch({
   cardMetaByName,
   counterCommands,
   zoneCommands,
-  cardCommands,
-  openZoneView,
   onSay,
 }: UseLandSearchArgs) {
   const [promptQueue, setPromptQueue] = useState<LandSearchPrompt[]>([]);
@@ -342,40 +334,6 @@ export function useLandSearch({
     closeActivePrompt();
   }, [promptQueue, zoneCommands, closeActivePrompt]);
 
-  const activateLandUtility = useCallback(
-    (card: BattlefieldCardViewModel, kind: LandUtilityKind) => {
-      if (kind === 'path_of_ancestry') {
-        openZoneView?.({ playerId, zoneName: ZoneName.DECK, numberCards: 1 });
-        onSay?.('Path of Ancestry: Scry 1.');
-        return;
-      }
-      if (kind === 'plaza_of_heroes') {
-        setPromptQueue((prev) => [...prev, { kind: 'plaza_protect', sourceCardId: card.id }]);
-      }
-    },
-    [playerId, openZoneView, onSay],
-  );
-
-  const confirmPlazaProtect = useCallback(
-    (plazaCardId: string, targetCreatureId: string) => {
-      const plazaNum = Number(plazaCardId);
-      const targetNum = Number(targetCreatureId);
-      const target = ownCards.find((c) => c.id === targetCreatureId);
-      if (Number.isFinite(plazaNum)) {
-        zoneCommands.moveCards(ZoneName.TABLE, [plazaNum], { zone: ZoneName.EXILE });
-      }
-      if (target && Number.isFinite(targetNum)) {
-        cardCommands.setAnnotation(
-          targetNum,
-          appendAnnotation(target.annotation, 'Hexproof & indestructible until EOT'),
-        );
-        onSay?.(`Plaza of Heroes: Exiled to give ${target.name} hexproof and indestructible until end of turn.`);
-      }
-      closeActivePrompt();
-    },
-    [ownCards, zoneCommands, cardCommands, onSay, closeActivePrompt],
-  );
-
   return {
     activePrompt: promptQueue[0] ?? null,
     ownCards,
@@ -386,7 +344,5 @@ export function useLandSearch({
     confirmLandSearch,
     failToFind,
     dismissPrompt,
-    activateLandUtility,
-    confirmPlazaProtect,
   };
 }

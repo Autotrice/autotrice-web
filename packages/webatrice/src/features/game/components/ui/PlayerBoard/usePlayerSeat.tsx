@@ -429,8 +429,6 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     cardMetaByName,
     counterCommands,
     zoneCommands,
-    cardCommands,
-    openZoneView,
     onSay,
   });
   const saga = useSagaOffers({

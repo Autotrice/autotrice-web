@@ -194,7 +194,6 @@ function PlayerBoard(props: PlayerSeatProps) {
           onStartRamp={landSearch.startRampFromStack}
           onConfirmSearch={landSearch.confirmLandSearch}
           onFailToFind={landSearch.failToFind}
-          onConfirmPlazaProtect={landSearch.confirmPlazaProtect}
           onDismiss={landSearch.dismissPrompt}
         />
 
