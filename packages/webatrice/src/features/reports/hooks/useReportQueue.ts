@@ -17,7 +17,7 @@ export const REPORT_QUEUE_REFRESH_MS = 300_000;
 
 export type QueueActionMessage =
   | 'assigning' | 'assignedDone' | 'assignFailed'
-  | 'resolving' | 'dismissing' | 'done' | 'actionFailed'
+  | 'resolving' | 'dismissing' | 'done' | 'reopened' | 'actionFailed'
   | 'loadingReplay' | 'noReplay' | 'replayOpened' | 'replayParseFailed'
   | 'noRoom' | 'joining';
 
@@ -28,6 +28,7 @@ export interface ResolvePrompt {
 export interface ReportQueueActions {
   canAssign: boolean;
   canResolve: boolean;
+  canReopen: boolean;
   canViewReplay: boolean;
   canJoinGame: boolean;
 }
@@ -55,6 +56,11 @@ export interface ReportQueue {
   resolvePrompt: ResolvePrompt | null;
   submitResolvePrompt: (note: string) => void;
   cancelResolvePrompt: () => void;
+  reopen: () => void;
+  promptReopen: () => void;
+  reopenPrompt: boolean;
+  submitReopenPrompt: (note: string) => void;
+  cancelReopenPrompt: () => void;
   viewReplay: () => void;
   joinGame: () => void;
   userInfoFailed: boolean;
@@ -66,11 +72,19 @@ const QUEUE_LIST_FAILURE = {
 };
 
 interface PendingMutation {
-  command: 'reportAssign' | 'reportResolve';
+  command: 'reportAssign' | 'reportResolve' | 'reportReopen';
   reportId: number;
 }
 
-const NO_ACTIONS: ReportQueueActions = { canAssign: false, canResolve: false, canViewReplay: false, canJoinGame: false };
+const MUTATION_DONE: Record<PendingMutation['command'], QueueActionMessage> = {
+  reportAssign: 'assignedDone',
+  reportResolve: 'done',
+  reportReopen: 'reopened',
+};
+
+const NO_ACTIONS: ReportQueueActions = {
+  canAssign: false, canResolve: false, canReopen: false, canViewReplay: false, canJoinGame: false,
+};
 
 export function useReportQueue(): ReportQueue {
   const webClient = useWebClient();
@@ -84,6 +98,7 @@ export function useReportQueue(): ReportQueue {
   const [actionMessage, setActionMessage] = useState<QueueActionMessage | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
   const [resolvePrompt, setResolvePrompt] = useState<ResolvePrompt | null>(null);
+  const [reopenPrompt, setReopenPrompt] = useState(false);
   const pendingReplayGameId = useRef<number | null>(null);
   const [userInfoFailedFor, setUserInfoFailedFor] = useState<string | null>(null);
   const [statsState, setStatsState] = useState<ReportListLoadState>('loading');
@@ -105,6 +120,7 @@ export function useReportQueue(): ReportQueue {
     setActionBusy(false);
     setActionMessage(null);
     setResolvePrompt(null);
+    setReopenPrompt(false);
   }, [actionRequest]);
 
   const reports = useMemo(
@@ -217,6 +233,7 @@ export function useReportQueue(): ReportQueue {
     return {
       canAssign: selected.status === ReportStatus.OPEN,
       canResolve: open,
+      canReopen: !open,
       canViewReplay: hasGame && selected.replayId > 0,
       canJoinGame: hasGame && selected.roomId > 0,
     };
@@ -233,13 +250,17 @@ export function useReportQueue(): ReportQueue {
 
   useReduxEffect((action: ReduxEffectAction<{ reportId: number; requestId?: RequestId }>) => {
     const pending = pendingMutation.current;
-    const command = action.type === server.Types.REPORT_ASSIGNED ? 'reportAssign' : 'reportResolve';
+    const command = action.type === server.Types.REPORT_ASSIGNED ? 'reportAssign'
+      : action.type === server.Types.REPORT_RESOLVED ? 'reportResolve'
+        : 'reportReopen';
     if (actionRequest.isCurrent(action.payload.requestId)
       && pending?.command === command && pending.reportId === action.payload.reportId) {
       pendingMutation.current = null;
-      finish(command === 'reportAssign' ? 'assignedDone' : 'done', true);
+      finish(MUTATION_DONE[command], true);
     }
-  }, [server.Types.REPORT_ASSIGNED, server.Types.REPORT_RESOLVED], [finish, actionRequest]);
+  }, [
+    server.Types.REPORT_ASSIGNED, server.Types.REPORT_RESOLVED, server.Actions.reportReopened.type,
+  ], [finish, actionRequest]);
 
   useReduxEffect((action: ReduxEffectAction<{
     command: WebsocketTypes.ModeratorCommandName; target: string; requestId?: RequestId;
@@ -261,6 +282,7 @@ export function useReportQueue(): ReportQueue {
         break;
       case 'reportAssign':
       case 'reportResolve':
+      case 'reportReopen':
         if (actionRequest.isCurrent(requestId) && pending?.command === command && String(pending.reportId) === target) {
           pendingMutation.current = null;
           finish(command === 'reportAssign' ? 'assignFailed' : 'actionFailed', false);
@@ -295,6 +317,16 @@ export function useReportQueue(): ReportQueue {
     setActionMessage(dismissed ? 'dismissing' : 'resolving');
     pendingMutation.current = { command: 'reportResolve', reportId: selected.reportId };
     webClient.request.moderator.reportResolve(selected.reportId, note || undefined, dismissed, actionRequest.begin());
+  }, [selected, webClient, actionRequest]);
+
+  const sendReopen = useCallback((note: string) => {
+    if (!selected) {
+      return;
+    }
+    setActionBusy(true);
+    setActionMessage(null);
+    pendingMutation.current = { command: 'reportReopen', reportId: selected.reportId };
+    webClient.request.moderator.reportReopen(selected.reportId, note || undefined, actionRequest.begin());
   }, [selected, webClient, actionRequest]);
 
   const viewReplay = useCallback(() => {
@@ -348,6 +380,16 @@ export function useReportQueue(): ReportQueue {
       }
     },
     cancelResolvePrompt: () => setResolvePrompt(null),
+    reopen: () => sendReopen(''),
+    promptReopen: () => setReopenPrompt(true),
+    reopenPrompt,
+    submitReopenPrompt: (note) => {
+      if (reopenPrompt) {
+        setReopenPrompt(false);
+        sendReopen(note.trim());
+      }
+    },
+    cancelReopenPrompt: () => setReopenPrompt(false),
     viewReplay,
     joinGame,
     userInfoFailed: userInfoFailedFor !== null && userInfoFailedFor === reportedUser,

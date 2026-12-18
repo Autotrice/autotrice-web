@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BarChart3, Film, Gavel, LogIn, RefreshCw, UserCheck } from 'lucide-react';
+import { BarChart3, Film, Gavel, LogIn, RefreshCw, RotateCcw, UserCheck } from 'lucide-react';
 
 import { rooms } from '@cockatrice/datatrice';
 import { Button, IconButton, TextInput } from '@app/components';
@@ -125,6 +125,15 @@ const ReportQueueContent = () => {
                   <Button
                     size="sm"
                     variant="quiet"
+                    icon={<RotateCcw size={13} aria-hidden />}
+                    disabled={!q.actions.canReopen}
+                    onClick={q.promptReopen}
+                  >
+                    {t('Reports.queue.reopen')}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="quiet"
                     className="ml-auto"
                     icon={<Film size={13} aria-hidden />}
                     disabled={!q.actions.canViewReplay}
@@ -176,6 +185,14 @@ const ReportQueueContent = () => {
         submitLabel={t('Reports.queue.ok')}
         onSubmit={q.submitResolvePrompt}
         onCancel={q.cancelResolvePrompt}
+      />
+      <PromptDialog
+        isOpen={q.reopenPrompt}
+        title={t('Reports.queue.reopenTitle')}
+        label={t('Reports.queue.reopenNoteLabel')}
+        submitLabel={t('Reports.queue.ok')}
+        onSubmit={q.submitReopenPrompt}
+        onCancel={q.cancelReopenPrompt}
       />
       <AlertDialog
         isOpen={joinError !== null}

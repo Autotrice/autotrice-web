@@ -320,6 +320,7 @@ export type ModeratorCommandName =
   | 'reportList'
   | 'reportAssign'
   | 'reportResolve'
+  | 'reportReopen'
   | 'reportUserInfo'
   | 'reportStats'
   | 'replayDownloadByGameId';
@@ -356,6 +357,7 @@ cardArtRules?(entries: Response_CardArtRuleEntry[]): void;
   reportList?(reports: ServerInfo_Report[], totalCount: number, requestId?: RequestId): void;
   reportAssigned?(reportId: number, requestId?: RequestId): void;
   reportResolved?(reportId: number, dismissed: boolean, requestId?: RequestId): void;
+  reportReopened?(reportId: number, requestId?: RequestId): void;
   reportUserInfo?(info: Response_ReportUserInfo, requestId?: RequestId): void;
   reportStats?(stats: Response_ReportStats, requestId?: RequestId): void;
   replayDownloadByGameIdPending?(gameId: number): void;

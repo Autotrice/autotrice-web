@@ -194,6 +194,7 @@ export function createMockWebClient() {
         reportList: vi.fn(),
         reportAssign: vi.fn(),
         reportResolve: vi.fn(),
+        reportReopen: vi.fn(),
         reportStats: vi.fn(),
         replayDownloadByGameId: vi.fn(),
       },
