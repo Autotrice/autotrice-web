@@ -1,3 +1,4 @@
+import { isFieldSet } from '@bufbuild/protobuf';
 import { CaseReducer, PayloadAction } from '@reduxjs/toolkit';
 import {
   Event_NotifyUser,
@@ -80,6 +81,19 @@ export const reportReducers = {
     const { reportId, dismissed } = action.payload;
     patchReport(state.reports, reportId, { status: dismissed ? ReportStatus.DISMISSED : ReportStatus.RESOLVED });
   }) as CaseReducer<ServerState, PayloadAction<{ reportId: number; dismissed: boolean; requestId?: string }>>,
+
+  reportReopened: ((state, action) => {
+    const { reportId } = action.payload;
+    const report = state.reports.byId[reportId] ?? state.reports.details[reportId];
+    if (!report) {
+      return;
+    }
+    const patch: Partial<ServerInfo_Report> = { status: ReportStatus.OPEN };
+    if (isFieldSet(report, ServerInfo_ReportSchema.field.resolutionNote)) {
+      patch.resolutionNote = '';
+    }
+    patchReport(state.reports, reportId, patch);
+  }) as CaseReducer<ServerState, PayloadAction<{ reportId: number; requestId?: string }>>,
 
   reportStats: ((state, action) => {
     state.reports.stats = action.payload.stats;

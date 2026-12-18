@@ -16,6 +16,7 @@ export * from './removeUserAvatar';
 export * from './replayDownloadByGameId';
 export * from './reportAssign';
 export * from './reportList';
+export * from './reportReopen';
 export * from './reportResolve';
 export * from './reportStats';
 export * from './reportUserInfo';

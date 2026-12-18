@@ -197,6 +197,7 @@ const moderator = {
   reportList: vi.fn(),
   reportAssigned: vi.fn(),
   reportResolved: vi.fn(),
+  reportReopened: vi.fn(),
   reportUserInfo: vi.fn(),
   reportStats: vi.fn(),
   replayDownloadByGameIdPending: vi.fn(),
