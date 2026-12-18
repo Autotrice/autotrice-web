@@ -2,10 +2,9 @@ import { useCallback, useState } from 'react';
 import { generatePath, useLocation, useNavigate } from 'react-router-dom';
 
 import { server } from '@cockatrice/datatrice';
-import { useWebClient } from '@cockatrice/datatrice/react';
 import { useReportIssue } from '@app/dialogs';
 import { useAppSelector } from '@app/store';
-import { usePhaseTrackPinnedSetting, usePreference, useSnapGridSetting, useUnreadCounts } from '@app/hooks';
+import { usePhaseTrackPinnedSetting, usePreference, useSignOut, useSnapGridSetting, useUnreadCounts } from '@app/hooks';
 import type { RouteEnum } from '@app/types';
 
 import { useStaffTools } from '../../staff/useStaffTools';
@@ -14,7 +13,6 @@ import type { UserMenuProps } from '../UserMenu';
 import { UserMenuDialog } from '../userMenuEntries';
 import { useOwnAvatarUrl } from './useOwnAvatarUrl';
 import { usePlayPath } from './usePlayPath';
-import { clearHomeSnapshot } from '../../../services/storage/homeSnapshot';
 
 export interface NavRailController {
   places: NavPlace[];
@@ -28,7 +26,7 @@ export interface NavRailController {
 export function useNavRailController(): NavRailController {
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const webClient = useWebClient();
+  const signOut = useSignOut();
   const user = useAppSelector(server.Selectors.getUser);
   const serverName = useAppSelector(server.Selectors.getName);
   const avatarUrl = useOwnAvatarUrl();
@@ -62,10 +60,7 @@ export function useNavRailController(): NavRailController {
       onTogglePhaseTrackPinned: () => setPhaseTrackPinned(!phaseTrackPinned),
       onNavigate: (route: RouteEnum) => navigate(generatePath(route)),
       onOpenDialog: (dialog: UserMenuDialog) => (dialog === UserMenuDialog.ReportBug ? openBugReport() : setOpenDialog(dialog)),
-      onSignOut: () => {
-        clearHomeSnapshot();
-        webClient.request.authentication.disconnect();
-      },
+      onSignOut: signOut,
     },
   };
 }

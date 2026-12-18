@@ -19,6 +19,7 @@ export * from './playSound';
 export * from './usePhaseTrackPinned';
 export * from './useReduxEffect';
 export * from './useSettings';
+export * from './useSignOut';
 export * from './useSharedStore';
 export * from './useUserAvatar';
 export * from './useSnapGridVisible';
