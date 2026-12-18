@@ -1,6 +1,7 @@
 {
   "EffectsStatus": {
     "label": "Lasting effects in force",
-    "count": "{count, plural, one {# effect} other {# effects}}"
+    "count": "{count, plural, one {# effect} other {# effects}}",
+    "lookup": "Look up {source}"
   }
 }
