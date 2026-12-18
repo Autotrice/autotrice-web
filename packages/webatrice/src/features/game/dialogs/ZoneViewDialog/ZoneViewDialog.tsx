@@ -2,11 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useForkRef } from '@mui/material/utils';
 import { ZoneName, isBuiltinZone } from '@cockatrice/sockatrice';
+import { useWebClient } from '@cockatrice/datatrice/react';
 
-import { usePreference } from '@app/hooks';
+import { usePreference, useSettings } from '@app/hooks';
 
 import { useCanActFor } from '../../components/ui/CardVisualStateContext';
 import { useGameReadOnly } from '../../components/ui/GameReadOnlyContext';
+import { useManaCastGate } from '../../components/ui/ManaCastGateContext';
 import { useGameDialogsContext } from '../../components/ui/GameDialogsContext';
 import { useGameId } from '../../components/ui/GameIdContext';
 import { useLocalPlayableIds } from '../../utils/playPermissions';
@@ -22,6 +24,7 @@ import {
   useSeatDropZone,
 } from '../../components/ui/SeatDragContext';
 import type { ZoneViewTarget } from '../../hooks/dialogs/gameDialogs.types';
+import { autoPlayCard } from '../../hooks/playCard';
 import {
   SEAT_DROP_PRIORITY,
   seatZoneName,
@@ -74,6 +77,12 @@ function ZoneViewDialog({ view, handleClose }: ZoneViewDialogProps) {
   );
 
   const closeEmptyCardView = usePreference('closeEmptyCardView');
+  const doubleClickToPlay = usePreference('doubleClickToPlay');
+  const playToStack = usePreference('playToStack');
+  const { value: settings } = useSettings();
+  const invertVerticalCoordinate = settings?.invertVerticalCoordinate ?? false;
+  const webClient = useWebClient();
+  const manaCastGate = useManaCastGate();
   const viewKey = `${view.numberCards ?? -1}:${view.isReversed ?? false}`;
   const shown = useRef({ viewKey, count: cards.length });
   useEffect(() => {
@@ -218,6 +227,42 @@ function ZoneViewDialog({ view, handleClose }: ZoneViewDialogProps) {
     }
     : undefined;
 
+  // Double-click to play, as desktop's CardItem::mouseDoubleClickEvent does when
+  // the preference is on. A library dump addresses cards by list index rather
+  // than card id, so it keeps its own move controls.
+  const onCardDoubleClick = !readOnly && isLocal && canActFor(playerId)
+    && doubleClickToPlay && zoneName !== ZoneName.DECK
+    ? (card: { id: string; name: string }) => {
+      if (gameId == null) {
+        return;
+      }
+      const cardId = Number(card.id);
+      if (!Number.isFinite(cardId)) {
+        return;
+      }
+      const run = () => {
+        void autoPlayCard({
+          webClient,
+          gameId,
+          sourcePlayerId: playerId,
+          sourceZone: zoneName,
+          card: { id: cardId, name: card.name },
+          faceDown: false,
+          isInverted: invertVerticalCoordinate,
+          playToStack,
+        });
+      };
+      if (manaCastGate) {
+        manaCastGate.gateCardPlay(
+          { startPlayerId: playerId, startZone: zoneName, cardId, cardName: card.name, faceDown: false },
+          run,
+        );
+      } else {
+        run();
+      }
+    }
+    : undefined;
+
   const zoneCommands = usePlayerZoneCommands(playerId);
   const onLibraryMove = ordered && zoneName === ZoneName.DECK && !readOnly && isLocal && canActFor(playerId) && zoneCommands
     ? (move: LibraryViewMove, picked: readonly { id: string }[]) => {
@@ -320,6 +365,7 @@ function ZoneViewDialog({ view, handleClose }: ZoneViewDialogProps) {
       onCardPointerDown={onCardPointerDown}
       onCardContextMenu={onCardContextMenu}
       onCardActivate={readOnly ? undefined : (_card, element) => pickArrowAt(element)}
+      onCardDoubleClick={onCardDoubleClick}
       onCardMove={onCardMove}
       onEscapeCancel={() => {
         if (!pending) {

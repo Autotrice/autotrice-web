@@ -1,6 +1,5 @@
 import { ZoneName, type ZoneNameValue } from '@cockatrice/sockatrice';
 import type { WebClient } from '@cockatrice/sockatrice';
-import { ServerInfo_Card } from '@cockatrice/sockatrice/generated';
 import {
   placementForCard,
   playedCardFields,
@@ -11,6 +10,12 @@ import { readCardPlacement } from '../components/battlefield/Battlefield/readCar
 import { applyInvertY } from '../components/battlefield/Battlefield/gridMath';
 
 const TABLEROW_LAND = 0;
+
+/** The card fields a play reads: the id the server addresses and the name to look up. */
+export interface PlayableCard {
+  id: number;
+  name: string;
+}
 
 export async function playCardViaTableRow({
   webClient,
@@ -26,7 +31,7 @@ export async function playCardViaTableRow({
   gameId: number;
   sourcePlayerId: number;
   sourceZone: string;
-  card: ServerInfo_Card;
+  card: PlayableCard;
   faceDown: boolean;
   isInverted: boolean;
   // Owner to run the play as when a judge plays a foreign card (Command_Judge);
@@ -83,7 +88,7 @@ export async function autoPlayCard(args: {
   gameId: number;
   sourcePlayerId: number;
   sourceZone: string;
-  card: ServerInfo_Card;
+  card: PlayableCard;
   faceDown: boolean;
   isInverted: boolean;
   judgeTargetId?: number;
