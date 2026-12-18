@@ -1,9 +1,19 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { Route, Routes } from 'react-router-dom';
 
+const hoisted = vi.hoisted(() => ({
+  prepareIconFromFile: vi.fn(),
+}));
+
+vi.mock('@app/services', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@app/services')>()),
+  prepareIconFromFile: hoisted.prepareIconFromFile,
+}));
+
 import { setAdminLocked } from '@app/hooks';
 import { resetAppIconStoreForTests, setServerDefaultIcon, tryFetchUrlAsPngBytes } from '@app/services';
 import { server } from '@cockatrice/datatrice';
+import type { SetServerIconResult } from '@cockatrice/sockatrice';
 import { Response_ResponseCode, ServerInfo_User_UserLevelFlag } from '@cockatrice/sockatrice/generated';
 import { WebsocketTypes } from '@cockatrice/sockatrice/types';
 
@@ -38,6 +48,12 @@ const button = (name: RegExp) => screen.getByRole('button', { name });
 beforeEach(() => {
   setAdminLocked(false);
   resetAppIconStoreForTests();
+  hoisted.prepareIconFromFile.mockReset();
+  hoisted.prepareIconFromFile.mockResolvedValue({
+    ok: true,
+    dataUrl: 'data:image/png;base64,iVBORw==',
+    pngBytes: new Uint8Array([0x89, 0x50, 0x4e, 0x47]),
+  });
 });
 
 describe('Administration permissions', () => {
@@ -54,6 +70,9 @@ describe('Administration permissions', () => {
     expect(button(/admin\.updateServerMessage/)).toBeDisabled();
     expect(button(/admin\.shutdownServer/)).toBeDisabled();
     expect(button(/admin\.reloadConfig/)).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'IconPicker.uploadButton' })).toBeDisabled();
+    expect(screen.getByRole('textbox', { name: 'IconPicker.urlLabel' })).toBeDisabled();
+    expect(screen.getByText('Administration.admin.adminOnly')).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: /moderator\.replayId/ })).toBeEnabled();
   });
 
@@ -77,6 +96,8 @@ describe('Administration lock', () => {
 
     fireEvent.click(button(/^Staff\.lock\.lock$/));
     expect(button(/admin\.updateServerMessage/)).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'IconPicker.uploadButton' })).toBeDisabled();
+    expect(screen.getByRole('textbox', { name: 'IconPicker.urlLabel' })).toBeDisabled();
     expect(screen.getByRole('textbox', { name: /moderator\.replayId/ })).toBeDisabled();
     expect(screen.getByText('Administration.lockedNotice')).toBeInTheDocument();
 
@@ -167,6 +188,106 @@ describe('Administration server functions', () => {
     expect(screen.getByText('Administration.result.serverIconReset')).toBeInTheDocument();
     fetchSpy.mockRestore();
     expect(tryFetchUrlAsPngBytes).toBeDefined();
+  });
+});
+
+describe('Administration server icon picker', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const stubFetch = () => vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('CORS'));
+
+  const submitUrl = async (url: string) => {
+    const input = screen.getByRole('textbox', { name: 'IconPicker.urlLabel' });
+    fireEvent.change(input, { target: { value: url } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'IconPicker.applyUrl' }));
+    });
+    return input;
+  };
+
+  const pickFile = async () => {
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('IconPicker.uploadInputLabel'), {
+        target: { files: [new File([new Uint8Array([1])], 'icon.png', { type: 'image/png' })] },
+      });
+    });
+  };
+
+  it('sends the prepared PNG bytes when a file is picked', async () => {
+    const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
+    hoisted.prepareIconFromFile.mockResolvedValue({ ok: true, dataUrl: 'data:image/png;base64,iVBORw==', pngBytes });
+    const { webClient } = setup();
+
+    await pickFile();
+
+    expect(hoisted.prepareIconFromFile).toHaveBeenCalledTimes(1);
+    expect(webClient.request.admin.setServerIcon).toHaveBeenCalledWith({ image: pngBytes });
+  });
+
+  it('sends the trimmed URL when the URL form is submitted', async () => {
+    stubFetch();
+    const { webClient } = setup();
+
+    await submitUrl('  https://example.com/new-icon.png  ');
+
+    expect(webClient.request.admin.setServerIcon).toHaveBeenCalledWith({ url: 'https://example.com/new-icon.png' });
+  });
+
+  it('resets the server icon to the default with null', async () => {
+    setServerDefaultIcon('https://server.example/current.png');
+    const { webClient } = setup();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Administration.admin.serverIconReset' }));
+    });
+
+    expect(webClient.request.admin.setServerIcon).toHaveBeenCalledWith(null);
+  });
+
+  it('disables the picker and its buttons while a request is in flight', async () => {
+    setServerDefaultIcon('https://server.example/current.png');
+    const { webClient } = setup();
+    let resolveSend: (result: SetServerIconResult) => void = () => {};
+    vi.mocked(webClient.request.admin.setServerIcon).mockReturnValueOnce(
+      new Promise<SetServerIconResult>((resolve) => {
+        resolveSend = resolve;
+      }),
+    );
+
+    await pickFile();
+
+    expect(screen.getByRole('button', { name: 'IconPicker.uploadButton' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Administration.admin.serverIconReset' })).toBeDisabled();
+    expect(screen.getByRole('textbox', { name: 'IconPicker.urlLabel' })).toBeDisabled();
+
+    await act(async () => {
+      resolveSend({ kind: 'ok', hash: 'h' });
+    });
+    expect(screen.getByRole('button', { name: 'IconPicker.uploadButton' })).toBeEnabled();
+  });
+
+  it('shows the unavailable error and keeps the URL so the admin can retry', async () => {
+    stubFetch();
+    const { webClient } = setup();
+    vi.mocked(webClient.request.admin.setServerIcon).mockResolvedValueOnce({ kind: 'unavailable' });
+
+    const input = await submitUrl('https://example.com/keep.png');
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Administration.result.serverIconError.unavailable');
+    expect(input).toHaveValue('https://example.com/keep.png');
+  });
+
+  it('reports a request that blows up instead of silently doing nothing', async () => {
+    stubFetch();
+    const { webClient } = setup();
+    vi.mocked(webClient.request.admin.setServerIcon).mockRejectedValueOnce(new Error('boom'));
+
+    const input = await submitUrl('https://example.com/keep.png');
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Administration.result.serverIconError.failed');
+    expect(input).toHaveValue('https://example.com/keep.png');
   });
 });
 
