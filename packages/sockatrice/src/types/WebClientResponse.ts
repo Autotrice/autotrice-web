@@ -247,6 +247,8 @@ export interface IGameResponse {
   activePlayerSet(gameId: number, activePlayerId: number, turnNumber?: number): void;
   activePhaseSet(gameId: number, phase: number): void;
   turnReversed(gameId: number, reversed: boolean, playerId?: number): void;
+  /** The pre-game seating order changed; `randomized` when the server shuffled it. */
+  playerOrderChanged?(gameId: number, playerNames: string[], randomized?: boolean): void;
   zoneDumped(gameId: number, playerId: number, data: Event_DumpZone): void;
   zonePropertiesChanged(gameId: number, playerId: number, data: Event_ChangeZoneProperties): void;
   gameLogNotice?(

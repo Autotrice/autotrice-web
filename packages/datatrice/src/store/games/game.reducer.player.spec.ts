@@ -126,3 +126,52 @@ describe('playerLeft → clears references to the departed seat', () => {
     expect(card.attachCardId).toBe(900);
   });
 });
+
+function makeNamedPlayer(id: number, name: string): Enriched.PlayerEntry {
+  return makePlayerEntry({ properties: makePlayerProperties({ playerId: id, userInfo: { name } }) });
+}
+
+function makeNamedState(seatOrder: number[] = [1, 2, 3]) {
+  return makeState({
+    games: {
+      1: makeGameEntry({
+        players: {
+          1: makeNamedPlayer(1, 'Alice'),
+          2: makeNamedPlayer(2, 'Bob'),
+          3: makeNamedPlayer(3, 'Carol'),
+        },
+        seatOrder,
+      }),
+    },
+  });
+}
+
+const playerOrderChanged = (playerNames: string[], randomized = false) =>
+  Actions.playerOrderChanged({ gameId: 1, playerNames, randomized });
+
+describe('playerOrderChanged → rebuilds seatOrder from the event names', () => {
+  it('reorders the seats to the order of the names', () => {
+    const result = gamesReducer(makeNamedState(), playerOrderChanged(['Carol', 'Alice', 'Bob']));
+    expect(result.games[1].seatOrder).toEqual([3, 1, 2]);
+  });
+
+  it('ignores an unknown name', () => {
+    const result = gamesReducer(makeNamedState(), playerOrderChanged(['Zed', 'Bob']));
+    expect(result.games[1].seatOrder).toEqual([2, 1, 3]);
+  });
+
+  it('keeps players the event did not mention at the end in their current order', () => {
+    const result = gamesReducer(makeNamedState(), playerOrderChanged(['Carol']));
+    expect(result.games[1].seatOrder).toEqual([3, 1, 2]);
+  });
+
+  it('ignores duplicate names instead of seating a player twice', () => {
+    const result = gamesReducer(makeNamedState(), playerOrderChanged(['Bob', 'Bob']));
+    expect(result.games[1].seatOrder).toEqual([2, 1, 3]);
+  });
+
+  it('leaves the order unchanged for an empty list', () => {
+    const result = gamesReducer(makeNamedState(), playerOrderChanged([]));
+    expect(result.games[1].seatOrder).toEqual([1, 2, 3]);
+  });
+});

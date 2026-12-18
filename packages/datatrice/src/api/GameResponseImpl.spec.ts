@@ -293,6 +293,14 @@ describe('GameResponseImpl', () => {
     expect(dispatch).toHaveBeenCalledWith(GameActions.turnReversed({ gameId: 7, reversed: true, playerId: 2 }));
   });
 
+  it('playerOrderChanged dispatches the playerOrderChanged action', () => {
+    const { impl, dispatch } = setup();
+    impl.playerOrderChanged(7, ['Bob', 'Alice'], true);
+    expect(dispatch).toHaveBeenCalledWith(
+      GameActions.playerOrderChanged({ gameId: 7, playerNames: ['Bob', 'Alice'], randomized: true }),
+    );
+  });
+
   it('zoneDumped dispatches the zoneDumped action', () => {
     const { impl, dispatch } = setup();
     const data = create(Event_DumpZoneSchema, { zoneName: 'deck' });

@@ -38,6 +38,7 @@ interface LobbySpec {
   ready?: boolean;
   sideboardLocked?: boolean;
   opponentReady?: boolean;
+  started?: boolean;
 }
 
 function lobbyState({
@@ -46,6 +47,7 @@ function lobbyState({
   ready = false,
   sideboardLocked = true,
   opponentReady = false,
+  started = false,
 }: LobbySpec = {}) {
   return makeStoreState({
     ...connectedWithRoomsState,
@@ -55,7 +57,7 @@ function lobbyState({
         1: makeGameEntry({
           hostId,
           localPlayerId: 1,
-          started: false,
+          started,
           players: {
             1: makePlayerEntry({
               deckList,
@@ -506,6 +508,34 @@ describe('GameLobby deck-pick request ownership', () => {
     expect(uploaded).not.toBe(first);
     act(() => store.dispatch(games.Actions.deckSelectFailed({ gameId: 1, responseCode: 3, requestId: uploaded })));
     expect(screen.getByRole('alert')).toHaveTextContent('GameLobby.deckSelectFailed');
+  });
+});
+
+describe('GameLobby — turn order', () => {
+  it('offers turn order to the host before the game starts', () => {
+    renderLobby({ hostId: 1 });
+    expect(button('GameLobby.turnOrder')).toBeInTheDocument();
+  });
+
+  it('hides turn order from a non-host non-judge', () => {
+    renderLobby({ hostId: 2 });
+    expect(screen.queryByRole('button', { name: 'GameLobby.turnOrder' })).not.toBeInTheDocument();
+  });
+
+  it('hides turn order once the game has started', () => {
+    renderLobby({ hostId: 1, started: true });
+    expect(screen.queryByRole('button', { name: 'GameLobby.turnOrder' })).not.toBeInTheDocument();
+  });
+
+  it('sends one setPlayerOrder when the dialog is saved', () => {
+    const { webClient } = renderLobby({ hostId: 1 });
+    fireEvent.click(button('GameLobby.turnOrder'));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'TurnOrderDialog.save' }));
+    expect(webClient.request.game.setPlayerOrder).toHaveBeenCalledExactlyOnceWith(1, {
+      playerNames: ['Alice', 'Bob'],
+      randomize: false,
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });
 
