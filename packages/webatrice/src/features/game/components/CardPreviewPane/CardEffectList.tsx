@@ -47,7 +47,8 @@ export const CardEffectList = memo(function CardEffectList({ card }: { card?: Pr
   const rows: { kind: string; icon: LucideIcon; label: string; value?: string }[] = [];
   const ptDelta = formatPtDelta(card.pt, card.basePT);
   if (ptDelta) {
-    rows.push({ kind: 'pt-delta', icon: Swords, label: t('CardPreviewPane.effectPt'), value: ptDelta });
+    // Current P/T with its change: the enlarged card image still prints the base value.
+    rows.push({ kind: 'pt-delta', icon: Swords, label: t('CardPreviewPane.effectPt'), value: `${card.pt} (${ptDelta})` });
   }
   if (card.eotBuffs?.trim()) {
     rows.push({ kind: 'eot-buffs', icon: Flame, label: t('CardPreviewPane.effectEotBuffs'), value: card.eotBuffs.trim() });

@@ -7,6 +7,7 @@ import { useArtPacks } from '@app/hooks';
 import { useHoverZoom } from '../CardPreviewContext';
 import { CARD_CORNER_RADIUS } from '../SeatCard/cardSize';
 import PreviewCardImage from '../PreviewCardImage/PreviewCardImage';
+import { CardStateOverlay } from './CardStatePanel';
 import { useFloatingPreviewLayout, useHoverZoomTarget } from './useFloatingPreview';
 
 export const HOVER_ZOOM_CHROME = { x: 0, y: 0, textWidth: 0 } as const;
@@ -32,6 +33,7 @@ export function HoverCardZoom() {
         className="block w-full"
         style={{ borderRadius: CARD_CORNER_RADIUS, imageRendering: '-webkit-optimize-contrast' }}
       />
+      <CardStateOverlay card={zoom.card} />
     </div>,
     document.body,
   );

@@ -53,10 +53,10 @@ describe('CardEffectList', () => {
     ['3/4', '2/4', '+1/+0'],
     ['1/2', '2/2', '-1/+0'],
     ['2/1', '2/2', '+0/-1'],
-  ])('shows %s against %s as the P/T delta %s', (pt, basePT, expected) => {
+  ])('shows %s against %s as the current P/T with its delta %s', (pt, basePT, expected) => {
     const { container } = render(<CardEffectList card={{ name: 'Bears', pt, basePT }} />);
     expect(kinds(container)).toEqual(['pt-delta']);
-    expect(row(container, 'pt-delta')).toHaveTextContent(expected);
+    expect(row(container, 'pt-delta')).toHaveTextContent(`${pt} (${expected})`);
   });
 
   it.each([
