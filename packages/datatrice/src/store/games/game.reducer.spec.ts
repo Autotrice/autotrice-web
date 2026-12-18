@@ -2947,6 +2947,102 @@ describe('2K: Log-only actions', () => {
     });
   });
 
+  describe('zone redirect, prevention and alternative-cast notices', () => {
+    interface NoticeDetails {
+      cardId?: number; cardName?: string; zoneName?: string; value?: number; reason?: string;
+    }
+    const notice = (noticeType: Event_GameLogNotice_NoticeType, details: NoticeDetails) => Actions.gameLogNotice({
+      gameId: 1,
+      playerId: 1,
+      noticeType,
+      details: { cardId: 0, cardName: '', zoneName: '', value: 0, reason: '', ...details },
+    });
+    const namedState = () => makeState({
+      games: { 1: makeGameEntry({
+        players: {
+          1: makePlayerEntry({ properties: makePlayerProperties({ playerId: 1, userInfo: { name: 'Alice' } }) }),
+        },
+      }) },
+    });
+    const actor = { id: 1, name: 'Alice' };
+    const descriptorFor = (noticeType: Event_GameLogNotice_NoticeType, details: NoticeDetails) => {
+      const result = gamesReducer(namedState(), notice(noticeType, details));
+      const msgs = result.games[1].messages;
+      expect(msgs).toHaveLength(1);
+      return msgs[0].descriptor;
+    };
+
+    it('ZONE_ALL_CAPPED → the number left for the players', () => {
+      expect(descriptorFor(Event_GameLogNotice_NoticeType.ZONE_ALL_CAPPED, { cardName: 'Wrath of God', value: 5 }))
+        .toEqual({ kind: 'zoneAllCapped', params: { actor, cardName: 'Wrath of God', count: 5 } });
+    });
+
+    it('GRAVEYARD_CARD_MOVED → card, destination zone and the graveyard owner', () => {
+      expect(descriptorFor(Event_GameLogNotice_NoticeType.GRAVEYARD_CARD_MOVED, {
+        cardName: 'Bolt', zoneName: 'hand', reason: 'Alice',
+      })).toEqual({
+        kind: 'graveyardCardMoved',
+        params: { actor, cardName: 'Bolt', zoneName: 'hand', reason: 'Alice' },
+      });
+    });
+
+    it('GRAVEYARD_REDIRECTED → the redirecting permanent, destination, count and card names', () => {
+      expect(descriptorFor(Event_GameLogNotice_NoticeType.GRAVEYARD_REDIRECTED, {
+        cardName: 'Rest in Peace', zoneName: 'rfg', value: 3, reason: 'Bolt, Bear, Opt',
+      })).toEqual({
+        kind: 'graveyardRedirected',
+        params: { actor, cardName: 'Rest in Peace', zoneName: 'rfg', count: 3, reason: 'Bolt, Bear, Opt' },
+      });
+    });
+
+    it('REGENERATED → the permanent and the damage removed', () => {
+      expect(descriptorFor(Event_GameLogNotice_NoticeType.REGENERATED, { cardName: 'Bear', value: 3 }))
+        .toEqual({ kind: 'regenerated', params: { actor, cardName: 'Bear', count: 3 } });
+    });
+
+    it('DAMAGE_PREVENTED → the shielded card, the amount and the shield source', () => {
+      expect(descriptorFor(Event_GameLogNotice_NoticeType.DAMAGE_PREVENTED, {
+        cardName: 'Bear', value: 2, reason: 'Shield of Duty',
+      })).toEqual({
+        kind: 'damagePrevented',
+        params: { actor, cardName: 'Bear', count: 2, reason: 'Shield of Duty' },
+      });
+    });
+
+    it('ALT_CAST_EXILED → the card and which alternative cast exiled it', () => {
+      expect(descriptorFor(Event_GameLogNotice_NoticeType.ALT_CAST_EXILED, {
+        cardName: 'Think Twice', zoneName: 'rfg', reason: 'flashback',
+      })).toEqual({
+        kind: 'altCastExiled',
+        params: { actor, cardName: 'Think Twice', reason: 'flashback' },
+      });
+    });
+
+    it('SPELL_LEFT_STACK → the spell and where it went', () => {
+      expect(descriptorFor(Event_GameLogNotice_NoticeType.SPELL_LEFT_STACK, {
+        cardName: 'Bolt', zoneName: 'hand',
+      })).toEqual({
+        kind: 'spellLeftStack',
+        params: { actor, cardName: 'Bolt', zoneName: 'hand' },
+      });
+    });
+
+    it.each([
+      Event_GameLogNotice_NoticeType.ZONE_ALL_CAPPED,
+      Event_GameLogNotice_NoticeType.GRAVEYARD_CARD_MOVED,
+      Event_GameLogNotice_NoticeType.GRAVEYARD_REDIRECTED,
+      Event_GameLogNotice_NoticeType.REGENERATED,
+      Event_GameLogNotice_NoticeType.DAMAGE_PREVENTED,
+      Event_GameLogNotice_NoticeType.ALT_CAST_EXILED,
+      Event_GameLogNotice_NoticeType.SPELL_LEFT_STACK,
+    ])('GAME_LOG_NOTICE %i with card_id -1 → no card name', (noticeType) => {
+      const descriptor = descriptorFor(noticeType, {
+        cardId: -1, cardName: 'Hidden', zoneName: 'hand', value: 2, reason: 'Shield',
+      });
+      expect((descriptor?.params as { cardName?: string }).cardName).toBe('');
+    });
+  });
+
   describe('commander return offers', () => {
     const zoneChange = (playerId: number, zoneName: string, cardId: number, value = 0) => Actions.gameLogNotice({
       gameId: 1, playerId, noticeType: Event_GameLogNotice_NoticeType.COMMANDER_ZONE_CHANGE,

@@ -494,6 +494,53 @@ function renderSbaUnattachedAura(params: LogParamsByKind['sbaUnattachedAura']): 
   return L`${actor}'s ${c(params.cardName)} is an Aura attached to nothing: ${params.reason}`;
 }
 
+function renderZoneAllCapped(params: LogParamsByKind['zoneAllCapped']): LegacyLogText | null {
+  return L`${c(params.cardName)} moved only the first 100 cards; ${n(params.count)} more were left where they are. Move them by hand.`;
+}
+
+function renderGraveyardCardMoved(params: LogParamsByKind['graveyardCardMoved']): LegacyLogText | null {
+  const player = params.reason || playerName(params.actor);
+  const zone = zoneLabelReveal(params.zoneName, true);
+  return L`${c(params.cardName)} left ${p(player)}'s graveyard for ${zone}.`;
+}
+
+function renderGraveyardRedirected(params: LogParamsByKind['graveyardRedirected']): LegacyLogText | null {
+  const zone = zoneLabelReveal(params.zoneName, false).replace(/^the /, '');
+  return params.count === 1
+    ? L`${c(params.cardName)} sent 1 card to ${zone} instead of the graveyard: ${params.reason}`
+    : L`${c(params.cardName)} sent ${n(params.count)} cards to ${zone} instead of the graveyard: ${params.reason}`;
+}
+
+function renderRegenerated(params: LogParamsByKind['regenerated']): LegacyLogText | null {
+  return L`${c(params.cardName)} used a regeneration shield: ${n(params.count)} damage removed.`;
+}
+
+function renderDamagePrevented(params: LogParamsByKind['damagePrevented']): LegacyLogText | null {
+  return params.cardName
+    ? L`${n(params.count)} damage to ${c(params.cardName)} was prevented by ${params.reason}.`
+    : L`${n(params.count)} damage was prevented by ${params.reason}.`;
+}
+
+function renderAltCastExiled(params: LogParamsByKind['altCastExiled']): LegacyLogText | null {
+  if (params.reason === 'flashback') {
+    return L`${c(params.cardName)} was exiled after its flashback cast.`;
+  }
+  if (params.reason === 'unearth') {
+    return L`${c(params.cardName)} was exiled at the beginning of the end step (unearth).`;
+  }
+  if (params.reason) {
+    return L`${c(params.cardName)} was exiled by its alternative cast (${params.reason}).`;
+  }
+  return L`${c(params.cardName)} was exiled by its alternative cast.`;
+}
+
+function renderSpellLeftStack(params: LogParamsByKind['spellLeftStack']): LegacyLogText | null {
+  if (!params.zoneName) {
+    return L`${c(params.cardName)} left the stack without resolving.`;
+  }
+  return L`${c(params.cardName)} left the stack for ${zoneLabelReveal(params.zoneName, true)} without resolving.`;
+}
+
 function renderUndoResolveFailed(params: LogParamsByKind['undoResolveFailed']): LegacyLogText | null {
   if (params.cardName) {
     return L`Couldn't undo ${c(params.cardName)}: ${params.reason}`;
@@ -877,6 +924,13 @@ export function renderLegacyLog(entry: LogDescriptor): LegacyLogText {
     case 'sbaLegendRule': return renderSbaLegendRule(entry.params)!;
     case 'sbaZeroToughness': return renderSbaZeroToughness(entry.params)!;
     case 'sbaUnattachedAura': return renderSbaUnattachedAura(entry.params)!;
+    case 'zoneAllCapped': return renderZoneAllCapped(entry.params)!;
+    case 'graveyardCardMoved': return renderGraveyardCardMoved(entry.params)!;
+    case 'graveyardRedirected': return renderGraveyardRedirected(entry.params)!;
+    case 'regenerated': return renderRegenerated(entry.params)!;
+    case 'damagePrevented': return renderDamagePrevented(entry.params)!;
+    case 'altCastExiled': return renderAltCastExiled(entry.params)!;
+    case 'spellLeftStack': return renderSpellLeftStack(entry.params)!;
     case 'undoResolveFailed': return renderUndoResolveFailed(entry.params)!;
     case 'monarchDraw': return renderMonarchDraw(entry.params)!;
     case 'triggerFloodCapped': return renderTriggerFloodCapped(entry.params)!;

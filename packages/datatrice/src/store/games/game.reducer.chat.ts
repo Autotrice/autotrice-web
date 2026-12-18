@@ -39,6 +39,13 @@ import {
   formatSbaLegendRule,
   formatSbaZeroToughness,
   formatSbaUnattachedAura,
+  formatZoneAllCapped,
+  formatGraveyardCardMoved,
+  formatGraveyardRedirected,
+  formatRegenerated,
+  formatDamagePrevented,
+  formatAltCastExiled,
+  formatSpellLeftStack,
   formatUndoResolveFailed,
   formatTriggerFloodCapped,
   formatEotBuffsCleared,
@@ -65,8 +72,8 @@ import {
 
 export const TRIGGER_OFFERED_NOTICE_TYPE = Event_GameLogNotice_NoticeType.TRIGGER_OFFERED;
 
-/** SBA overflow notices carry card_id -1: value is how many notices were left out, and there is no card. */
-function sbaCardName(details: { cardId: number; cardName: string } | undefined): string {
+/** A notice with card_id -1 has no card (an SBA overflow, or a card the player can't see): drop the name. */
+function noticeCardName(details: { cardId: number; cardName: string } | undefined): string {
   return details && details.cardId >= 0 ? details.cardName : '';
 }
 
@@ -245,21 +252,67 @@ export const chatReducers = {
         pushEventMessage(
           game, playerId,
           formatSbaLegendRule(
-            game, playerId, sbaCardName(details), details?.value ?? 0, details?.reason ?? ''),
+            game, playerId, noticeCardName(details), details?.value ?? 0, details?.reason ?? ''),
           time);
         break;
       case Event_GameLogNotice_NoticeType.SBA_ZERO_TOUGHNESS:
         pushEventMessage(
           game, playerId,
           formatSbaZeroToughness(
-            game, playerId, sbaCardName(details), details?.value ?? 0, details?.reason ?? ''),
+            game, playerId, noticeCardName(details), details?.value ?? 0, details?.reason ?? ''),
           time);
         break;
       case Event_GameLogNotice_NoticeType.SBA_UNATTACHED_AURA:
         pushEventMessage(
           game, playerId,
           formatSbaUnattachedAura(
-            game, playerId, sbaCardName(details), details?.value ?? 0, details?.reason ?? ''),
+            game, playerId, noticeCardName(details), details?.value ?? 0, details?.reason ?? ''),
+          time);
+        break;
+      case Event_GameLogNotice_NoticeType.ZONE_ALL_CAPPED:
+        pushEventMessage(
+          game, playerId,
+          formatZoneAllCapped(game, playerId, noticeCardName(details), details?.value ?? 0),
+          time);
+        break;
+      case Event_GameLogNotice_NoticeType.GRAVEYARD_CARD_MOVED:
+        pushEventMessage(
+          game, playerId,
+          formatGraveyardCardMoved(
+            game, playerId, noticeCardName(details), details?.zoneName ?? '', details?.reason ?? ''),
+          time);
+        break;
+      case Event_GameLogNotice_NoticeType.GRAVEYARD_REDIRECTED:
+        pushEventMessage(
+          game, playerId,
+          formatGraveyardRedirected(
+            game, playerId, noticeCardName(details), details?.zoneName ?? '', details?.value ?? 0,
+            details?.reason ?? ''),
+          time);
+        break;
+      case Event_GameLogNotice_NoticeType.REGENERATED:
+        pushEventMessage(
+          game, playerId,
+          formatRegenerated(game, playerId, noticeCardName(details), details?.value ?? 0),
+          time);
+        break;
+      case Event_GameLogNotice_NoticeType.DAMAGE_PREVENTED:
+        pushEventMessage(
+          game, playerId,
+          formatDamagePrevented(
+            game, playerId, noticeCardName(details), details?.value ?? 0, details?.reason ?? ''),
+          time);
+        break;
+      case Event_GameLogNotice_NoticeType.ALT_CAST_EXILED:
+        pushEventMessage(
+          game, playerId,
+          formatAltCastExiled(game, playerId, noticeCardName(details), details?.reason ?? ''),
+          time);
+        break;
+      case Event_GameLogNotice_NoticeType.SPELL_LEFT_STACK:
+        pushEventMessage(
+          game, playerId,
+          formatSpellLeftStack(game, playerId, noticeCardName(details), details?.zoneName ?? ''),
           time);
         break;
       case Event_GameLogNotice_NoticeType.UNDO_RESOLVE_FAILED:

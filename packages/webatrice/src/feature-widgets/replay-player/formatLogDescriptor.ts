@@ -329,6 +329,70 @@ function renderSbaUnattachedAura(params: LogParamsByKind['sbaUnattachedAura'], c
   });
 }
 
+function renderZoneAllCapped(params: LogParamsByKind['zoneAllCapped'], context: LogContext): FormattedLog | null {
+  const { line, c } = context;
+  return line('GameLog.zoneAllCapped.message', { card: c(params.cardName), count: n(params.count) });
+}
+
+function renderGraveyardCardMoved(
+  params: LogParamsByKind['graveyardCardMoved'],
+  context: LogContext,
+): FormattedLog | null {
+  const { playerName, line, c, zoneLabelReveal } = context;
+  const player = params.reason || playerName(params.actor);
+  return line('GameLog.graveyardCardMoved.message', {
+    card: c(params.cardName), player: p(player), zone: zoneLabelReveal(params.zoneName, true),
+  });
+}
+
+function renderGraveyardRedirected(
+  params: LogParamsByKind['graveyardRedirected'],
+  context: LogContext,
+): FormattedLog | null {
+  const { line, c, zoneLabelBare } = context;
+  const key = params.count === 1 ? 'one' : 'many';
+  return line(`GameLog.graveyardRedirected.${key}`, {
+    card: c(params.cardName),
+    count: n(params.count),
+    zone: zoneLabelBare(params.zoneName),
+    reason: params.reason,
+  });
+}
+
+function renderRegenerated(params: LogParamsByKind['regenerated'], context: LogContext): FormattedLog | null {
+  const { line, c } = context;
+  return line('GameLog.regenerated.message', { card: c(params.cardName), count: n(params.count) });
+}
+
+function renderDamagePrevented(params: LogParamsByKind['damagePrevented'], context: LogContext): FormattedLog | null {
+  const { line, c } = context;
+  const values = { card: c(params.cardName), count: n(params.count), reason: params.reason };
+  return params.cardName
+    ? line('GameLog.damagePrevented.message', values)
+    : line('GameLog.damagePrevented.generic', values);
+}
+
+function renderAltCastExiled(params: LogParamsByKind['altCastExiled'], context: LogContext): FormattedLog | null {
+  const { line, c } = context;
+  const card = c(params.cardName);
+  if (params.reason === 'flashback') {
+    return line('GameLog.altCastExiled.flashback', { card });
+  }
+  if (params.reason === 'unearth') {
+    return line('GameLog.altCastExiled.unearth', { card });
+  }
+  return params.reason
+    ? line('GameLog.altCastExiled.other', { card, reason: params.reason })
+    : line('GameLog.altCastExiled.message', { card });
+}
+
+function renderSpellLeftStack(params: LogParamsByKind['spellLeftStack'], context: LogContext): FormattedLog | null {
+  const { line, c, zoneLabelReveal } = context;
+  return params.zoneName
+    ? line('GameLog.spellLeftStack.moved', { card: c(params.cardName), zone: zoneLabelReveal(params.zoneName, true) })
+    : line('GameLog.spellLeftStack.message', { card: c(params.cardName) });
+}
+
 function renderLoyaltyZero(params: LogParamsByKind['loyaltyZero'], context: LogContext): FormattedLog | null {
   return context.line('GameLog.loyaltyZero.message', { card: context.c(params.cardName) });
 }
@@ -757,6 +821,13 @@ export function formatLogDescriptor(entry: LogDescriptor, t: TFunction): Formatt
     case 'sbaLegendRule': return renderSbaLegendRule(entry.params, context)!;
     case 'sbaZeroToughness': return renderSbaZeroToughness(entry.params, context)!;
     case 'sbaUnattachedAura': return renderSbaUnattachedAura(entry.params, context)!;
+    case 'zoneAllCapped': return renderZoneAllCapped(entry.params, context)!;
+    case 'graveyardCardMoved': return renderGraveyardCardMoved(entry.params, context)!;
+    case 'graveyardRedirected': return renderGraveyardRedirected(entry.params, context)!;
+    case 'regenerated': return renderRegenerated(entry.params, context)!;
+    case 'damagePrevented': return renderDamagePrevented(entry.params, context)!;
+    case 'altCastExiled': return renderAltCastExiled(entry.params, context)!;
+    case 'spellLeftStack': return renderSpellLeftStack(entry.params, context)!;
     case 'undoResolveFailed': return renderUndoResolveFailed(entry.params, context)!;
     case 'monarchDraw': return renderMonarchDraw(entry.params, context)!;
     case 'triggerFloodCapped': return renderTriggerFloodCapped(entry.params, context)!;

@@ -264,6 +264,48 @@ export function formatSbaUnattachedAura(
   return entry('sbaUnattachedAura', { actor: logPlayer(game, playerId), cardName, count, reason });
 }
 
+export function formatZoneAllCapped(
+  game: Enriched.GameEntry, playerId: number, cardName: string, count: number,
+): LogEntry {
+  return entry('zoneAllCapped', { actor: logPlayer(game, playerId), cardName, count });
+}
+
+export function formatGraveyardCardMoved(
+  game: Enriched.GameEntry, playerId: number, cardName: string, zoneName: string, reason: string,
+): LogEntry {
+  return entry('graveyardCardMoved', { actor: logPlayer(game, playerId), cardName, zoneName, reason });
+}
+
+export function formatGraveyardRedirected(
+  game: Enriched.GameEntry, playerId: number, cardName: string, zoneName: string, count: number, reason: string,
+): LogEntry {
+  return entry('graveyardRedirected', { actor: logPlayer(game, playerId), cardName, zoneName, count, reason });
+}
+
+export function formatRegenerated(
+  game: Enriched.GameEntry, playerId: number, cardName: string, count: number,
+): LogEntry {
+  return entry('regenerated', { actor: logPlayer(game, playerId), cardName, count });
+}
+
+export function formatDamagePrevented(
+  game: Enriched.GameEntry, playerId: number, cardName: string, count: number, reason: string,
+): LogEntry {
+  return entry('damagePrevented', { actor: logPlayer(game, playerId), cardName, count, reason });
+}
+
+export function formatAltCastExiled(
+  game: Enriched.GameEntry, playerId: number, cardName: string, reason: string,
+): LogEntry {
+  return entry('altCastExiled', { actor: logPlayer(game, playerId), cardName, reason });
+}
+
+export function formatSpellLeftStack(
+  game: Enriched.GameEntry, playerId: number, cardName: string, zoneName: string,
+): LogEntry {
+  return entry('spellLeftStack', { actor: logPlayer(game, playerId), cardName, zoneName });
+}
+
 export function formatTriggerFloodCapped(game: Enriched.GameEntry, playerId: number, count: number): LogEntry {
   return entry('triggerFloodCapped', { actor: logPlayer(game, playerId), count });
 }

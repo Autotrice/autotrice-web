@@ -28,6 +28,13 @@ import {
   formatSbaLegendRule,
   formatSbaUnattachedAura,
   formatSbaZeroToughness,
+  formatZoneAllCapped,
+  formatGraveyardCardMoved,
+  formatGraveyardRedirected,
+  formatRegenerated,
+  formatDamagePrevented,
+  formatAltCastExiled,
+  formatSpellLeftStack,
   formatTokenCreated,
   formatTurnReversed,
   formatZoneDumped,
@@ -1491,5 +1498,59 @@ describe('formatGameEndEffect', () => {
       cardName: 'Approach of the Second Sun',
       outcome: 'wins',
     });
+  });
+});
+
+describe('zone redirect, prevention and alternative-cast formatters', () => {
+  const game = gameWithTwoPlayers();
+  const actor = { id: 1, name: 'Alice' };
+
+  it('formatZoneAllCapped maps its arguments unchanged', () => {
+    const msg = formatZoneAllCapped(game, 1, 'Wrath of God', 5);
+    expect(msg.kind).toBe('zoneAllCapped');
+    expect(msg.params).toEqual({ actor, cardName: 'Wrath of God', count: 5 });
+    expect(msg.text).toBe('Wrath of God moved only the first 100 cards; 5 more were left where they are. Move them by hand.');
+  });
+
+  it('formatGraveyardCardMoved maps its arguments unchanged', () => {
+    const msg = formatGraveyardCardMoved(game, 1, 'Bolt', 'hand', 'Alice');
+    expect(msg.kind).toBe('graveyardCardMoved');
+    expect(msg.params).toEqual({ actor, cardName: 'Bolt', zoneName: 'hand', reason: 'Alice' });
+    expect(msg.text).toBe('Bolt left Alice\'s graveyard for their hand.');
+  });
+
+  it('formatGraveyardRedirected maps its arguments unchanged', () => {
+    const msg = formatGraveyardRedirected(game, 1, 'Rest in Peace', 'rfg', 3, 'Bolt, Bear');
+    expect(msg.kind).toBe('graveyardRedirected');
+    expect(msg.params).toEqual({ actor, cardName: 'Rest in Peace', zoneName: 'rfg', count: 3, reason: 'Bolt, Bear' });
+    expect(msg.text).toBe('Rest in Peace sent 3 cards to exile instead of the graveyard: Bolt, Bear');
+  });
+
+  it('formatRegenerated maps its arguments unchanged', () => {
+    const msg = formatRegenerated(game, 1, 'Bear', 3);
+    expect(msg.kind).toBe('regenerated');
+    expect(msg.params).toEqual({ actor, cardName: 'Bear', count: 3 });
+    expect(msg.text).toBe('Bear used a regeneration shield: 3 damage removed.');
+  });
+
+  it('formatDamagePrevented maps its arguments unchanged', () => {
+    const msg = formatDamagePrevented(game, 1, 'Bear', 2, 'Shield');
+    expect(msg.kind).toBe('damagePrevented');
+    expect(msg.params).toEqual({ actor, cardName: 'Bear', count: 2, reason: 'Shield' });
+    expect(msg.text).toBe('2 damage to Bear was prevented by Shield.');
+  });
+
+  it('formatAltCastExiled maps its arguments unchanged', () => {
+    const msg = formatAltCastExiled(game, 1, 'Think Twice', 'flashback');
+    expect(msg.kind).toBe('altCastExiled');
+    expect(msg.params).toEqual({ actor, cardName: 'Think Twice', reason: 'flashback' });
+    expect(msg.text).toBe('Think Twice was exiled after its flashback cast.');
+  });
+
+  it('formatSpellLeftStack maps its arguments unchanged', () => {
+    const msg = formatSpellLeftStack(game, 1, 'Bolt', 'hand');
+    expect(msg.kind).toBe('spellLeftStack');
+    expect(msg.params).toEqual({ actor, cardName: 'Bolt', zoneName: 'hand' });
+    expect(msg.text).toBe('Bolt left the stack for their hand without resolving.');
   });
 });
