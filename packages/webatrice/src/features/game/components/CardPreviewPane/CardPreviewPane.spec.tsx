@@ -182,6 +182,26 @@ describe('CardPreviewPane', () => {
     expect(container.querySelector('[data-effect-list]')).toBeNull();
   });
 
+  it('shows the hovered card\'s attachments under its effects', () => {
+    const store = createCardPreviewStore();
+    const { container } = render(
+      <CardPreviewProvider store={store}>
+        <CardPreviewPane />
+      </CardPreviewProvider>,
+    );
+    act(() => store.setHoveredCard({
+      name: 'Host',
+      attachedNames: ['Aura', 'Equipment'],
+      attachedToName: 'Bear',
+    }));
+    const list = container.querySelector('[data-effect-list]') as HTMLElement;
+    expect(list).not.toBeNull();
+    expect([...list.querySelectorAll('[data-effect]')].map((el) => el.getAttribute('data-effect')))
+      .toEqual(['attached', 'attached-to']);
+    expect(list).toHaveTextContent('CardPreviewPane.effectAttached Aura, Equipment');
+    expect(list).toHaveTextContent('CardPreviewPane.effectAttachedTo Bear');
+  });
+
   it('keeps showing the annotation in text mode', () => {
     window.localStorage.setItem('webatrice.cardPreviewMode', 'text');
     const store = createCardPreviewStore();

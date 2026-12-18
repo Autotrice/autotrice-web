@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, useMemo } from 'react';
 import { useForkRef } from '@mui/material/utils';
 import { useTranslation } from 'react-i18next';
 import { ZoneName } from '@cockatrice/sockatrice';
@@ -42,6 +42,7 @@ import {
 import { pxToFree } from './freeformLayout';
 import { useBattlefieldLayout } from './useBattlefieldLayout';
 import { cardMetaFor } from './tokenScriptMeta';
+import { attachmentLinks } from './attachmentLinks';
 import { useFreeformFlagSync, usePlayerFreeform } from './useFreeformFlag';
 import { useHighlightedAbilitySource } from '../../ui/abilitySourceHighlight';
 import {
@@ -265,6 +266,11 @@ export default function Battlefield() {
     const x = (c: BattlefieldCardViewModel) => battlefieldPositions.get(c.id)?.x ?? 0;
     return byRow.map((row) => row.sort((a, b) => x(a) - x(b)).map((c) => c.id));
   })();
+  // Hover-preview attachment names: the permanents fanned under each card and the host of an attached one.
+  const attachmentLinksById = useMemo(
+    () => attachmentLinks(battlefieldDisplayList, playerId),
+    [battlefieldDisplayList, playerId],
+  );
   // A token the server made from a script has art only when a printing
   // matches its characteristics; otherwise it is drawn as a generated
   // token. Everything else resolves by provider id, then by name.
@@ -475,6 +481,7 @@ export default function Battlefield() {
             attachPending != null &&
             (cardIdNum === attachPending.sourceCardId ||
               attachExtraSourceIds.includes(cardIdNum));
+              const links = attachmentLinksById.get(c.id);
               return (
                 <div
                   key={c.id}
@@ -615,6 +622,8 @@ export default function Battlefield() {
 
                     landMana={resolveBattlefieldMana(c, cardMetaFor(c, cardMetaByName), landManaContext)}
                     saga={resolveSagaBadge({ ...c, name: shownFaceName(c) }, cardMetaFor(c, cardMetaByName))}
+                    attachedNames={links?.attachedNames}
+                    attachedToName={links?.attachedToName}
                   />
                 </div>
               );

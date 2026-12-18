@@ -408,4 +408,30 @@ describe('SeatCard hover preview', () => {
     enter(container);
     expect(store.getPreviewCard()).toEqual({ name: 'Grizzly Bears' });
   });
+
+  it('publishes the permanents attached to it and the host it is attached to', () => {
+    const store = createCardPreviewStore();
+    const { container } = render(
+      <CardPreviewProvider store={store}>
+        <Card name="Host" attachedNames={['Aura', 'Equipment']} attachedToName="Bear" />
+      </CardPreviewProvider>,
+    );
+    enter(container);
+    expect(store.getPreviewCard()).toMatchObject({
+      attachedNames: ['Aura', 'Equipment'],
+      attachedToName: 'Bear',
+    });
+  });
+
+  it('publishes neither attachment field for a card without attachments', () => {
+    const store = createCardPreviewStore();
+    const { container } = render(
+      <CardPreviewProvider store={store}>
+        <Card name="Grizzly Bears" attachedNames={[]} />
+      </CardPreviewProvider>,
+    );
+    enter(container);
+    expect(store.getPreviewCard()).not.toHaveProperty('attachedNames');
+    expect(store.getPreviewCard()).not.toHaveProperty('attachedToName');
+  });
 });

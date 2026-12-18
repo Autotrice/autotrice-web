@@ -31,6 +31,10 @@ export interface PreviewCard {
   damage?: number;
   /** Original owner's name when another player controls the card. */
   originalOwnerName?: string;
+  /** Names of the permanents attached to this card, sorted case-insensitively. */
+  attachedNames?: readonly string[];
+  /** Name of the permanent this card is attached to. */
+  attachedToName?: string;
 }
 
 export interface PreviewAnchor {

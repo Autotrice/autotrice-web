@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  AlertTriangle, BookOpen, Copy, Flame, Ghost, HeartCrack, Hourglass, Swords, User, type LucideIcon,
+  AlertTriangle, BookOpen, Copy, Flame, Ghost, HeartCrack, Hourglass, Link, Link2, Swords, User, type LucideIcon,
 } from 'lucide-react';
 
 import type { PreviewCard } from '../ui/CardPreviewContext';
@@ -71,6 +71,22 @@ export const CardEffectList = memo(function CardEffectList({ card }: { card?: Pr
   if (card.originalOwnerName?.trim()) {
     rows.push({ kind: 'owner', icon: User, label: t('CardPreviewPane.effectOwner'), value: card.originalOwnerName.trim() });
   }
+  if (card.attachedNames?.length) {
+    rows.push({
+      kind: 'attached',
+      icon: Link2,
+      label: t('CardPreviewPane.effectAttached'),
+      value: card.attachedNames.join(', '),
+    });
+  }
+  if (card.attachedToName?.trim()) {
+    rows.push({
+      kind: 'attached-to',
+      icon: Link,
+      label: t('CardPreviewPane.effectAttachedTo'),
+      value: card.attachedToName.trim(),
+    });
+  }
   if (rows.length === 0) {
     return null;
   }
@@ -84,8 +100,7 @@ export const CardEffectList = memo(function CardEffectList({ card }: { card?: Pr
         <li key={kind} data-effect={kind} className="flex min-w-0 items-center gap-1.5">
           <Icon size={12} aria-hidden className="shrink-0 text-text-muted" />
           <span className="truncate">
-            {label}
-            {value && <span className="ml-1 font-medium text-text-secondary">{value}</span>}
+            {label} {value && <span className="font-medium text-text-secondary">{value}</span>}
           </span>
         </li>
       ))}

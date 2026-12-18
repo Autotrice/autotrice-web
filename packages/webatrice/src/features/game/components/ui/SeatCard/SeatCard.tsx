@@ -94,12 +94,17 @@ interface Props {
   landMana?: LandManaIndicator | null;
   /** Saga chapter tracker rendered in the bottom-left corner of Sagas on the battlefield. */
   saga?: SagaBadgeState | null;
+  /** Names of the permanents attached to this card, sorted; the hover preview lists them. */
+  attachedNames?: readonly string[];
+  /** Name of the permanent this card is attached to; the hover preview names it. */
+  attachedToName?: string;
 }
 
 function Card({
   name, scryfallId, pt, basePT, annotation, originalOwnerName, id, faceDown, foil,
   counters, eotBuffs, copyOf, summoningSick, suspected, prepared, phasedOut,
   abilityToken, abilitySource, damage, imageUri, generated, landMana, saga,
+  attachedNames, attachedToName,
 }: Props) {
   const artPacks = useArtPacks();
   const sourcePlayerId = abilitySource?.playerId;
@@ -251,6 +256,8 @@ function Card({
             summoningSick,
             damage,
             originalOwnerName,
+            ...(attachedNames?.length ? { attachedNames } : {}),
+            ...(attachedToName ? { attachedToName } : {}),
           },
           anchorOf(e.currentTarget),
         );

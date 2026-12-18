@@ -66,4 +66,18 @@ describe('CardEffectList', () => {
     const { container } = render(<CardEffectList card={{ name: 'Bears', suspected: true }} />);
     expect(kinds(container)).toEqual(['suspected']);
   });
+
+  it('names the attached cards joined with ", " and the host it is attached to', () => {
+    const { container } = render(
+      <CardEffectList card={{ name: 'Host', attachedNames: ['Aura', 'Equipment'], attachedToName: 'Bear' }} />,
+    );
+    expect(kinds(container)).toEqual(['attached', 'attached-to']);
+    expect(row(container, 'attached')).toHaveTextContent('CardPreviewPane.effectAttached Aura, Equipment');
+    expect(row(container, 'attached-to')).toHaveTextContent('CardPreviewPane.effectAttachedTo Bear');
+  });
+
+  it('renders nothing for an empty attachment list', () => {
+    const { container } = render(<CardEffectList card={{ name: 'Bears', attachedNames: [] }} />);
+    expect(container).toBeEmptyDOMElement();
+  });
 });
