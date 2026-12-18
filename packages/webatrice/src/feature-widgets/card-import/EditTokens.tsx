@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import Button from '@mui/material/Button';
 
-import { InputField, SelectField } from '@app/components';
+import { Checkbox, InputField } from '@app/components';
 import { useGridRows } from '@app/hooks';
 import type { Token } from '@app/services';
 
@@ -15,6 +15,7 @@ import {
   readTokenData,
   TOKEN_COLORS,
   type AddTokenValues,
+  type TokenColor,
   type TokenData,
 } from './customTokens';
 import { useEditTokens } from './useEditTokens';
@@ -50,24 +51,31 @@ const TokenDataForm = ({ token, onSubmit, onRemove }: TokenDataFormProps) => {
     reset(readTokenData(token));
   }, [token, reset]);
 
-  const colorOptions = TOKEN_COLORS.map((color) => ({
-    value: color,
-    label: t(`EditTokens.color.${color}`),
-  }));
+  const toggleColor = (selected: TokenColor[], color: TokenColor, checked: boolean): TokenColor[] => {
+    if (!checked) {
+      return selected.filter((value) => value !== color);
+    }
+    const next = color === 'c' ? ['c'] : [...selected.filter((value) => value !== 'c'), color];
+    return TOKEN_COLORS.filter((value) => next.includes(value));
+  };
 
   return (
     <form className="cardDatabase-tokenForm" onSubmit={handleSubmit(onSubmit)} aria-label={t('EditTokens.data')}>
       <InputField label={t('EditTokens.label.name')} value={token.name.value} onChange={() => {}} disabled />
       <Controller
-        name="color"
+        name="colors"
         control={control}
         render={({ field }) => (
-          <SelectField
-            label={t('EditTokens.label.color')}
-            options={colorOptions}
-            value={field.value}
-            onChange={field.onChange}
-          />
+          <div role="group" aria-label={t('EditTokens.label.color')} className="flex flex-wrap gap-x-4 gap-y-2">
+            {TOKEN_COLORS.map((color) => (
+              <Checkbox
+                key={color}
+                checked={field.value.includes(color)}
+                onChange={(checked) => field.onChange(toggleColor(field.value, color, checked))}
+                label={t(`EditTokens.color.${color}`)}
+              />
+            ))}
+          </div>
         )}
       />
       <Controller
