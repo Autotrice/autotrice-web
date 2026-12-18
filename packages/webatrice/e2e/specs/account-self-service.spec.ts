@@ -2,12 +2,12 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from '../fixtures/test';
 import { E2E_HOST_LABEL, registerAndReachRooms } from '../fixtures/flows';
-import { topBarTab } from '../pages';
+import { sidebarTab } from '../pages';
 
 async function openAccount(page: Page, userName: string): Promise<void> {
   await page.getByRole('button', { name: userName }).click();
   await page.getByRole('menuitem', { name: /^account$/i }).click();
-  await expect(topBarTab(page, /^account/i)).toHaveAttribute('aria-current', 'page');
+  await expect(sidebarTab(page, /^account/i)).toHaveAttribute('aria-current', 'page');
 }
 
 test('edit profile and change password, then log in with the new password', async ({ page }) => {

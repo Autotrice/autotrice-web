@@ -184,6 +184,31 @@ describe('NavRail', () => {
     expect(screen.getByRole('button', { name: 'NavRail.toggle.hide' })).toHaveFocus();
   });
 
+  it('keeps the open tabs, the bug report and notifications in both its states', () => {
+    renderRail('/room/1', connectedWithRoomsState);
+    const openTabs = () => screen.getByRole('navigation', { name: 'TopBar.tabs.label' });
+    const controls = () => [
+      screen.getByRole('button', { name: 'TopBar.reportIssue' }),
+      screen.getByRole('button', { name: 'NotificationCentre.bell.label' }),
+    ];
+
+    expect(within(openTabs()).getByRole('link', { name: /Main Room/ })).toHaveAttribute('aria-current', 'page');
+    expect(controls()).toHaveLength(2);
+
+    fireEvent.click(screen.getByRole('button', { name: 'NavRail.toggle.hide' }));
+
+    expect(within(openTabs()).getByRole('link', { name: /Main Room/ })).toHaveAttribute('aria-current', 'page');
+    expect(controls()).toHaveLength(2);
+
+    fireEvent.click(screen.getByRole('button', { name: 'NavRail.toggle.show' }));
+  });
+
+  it('announces the connection state', () => {
+    renderRail();
+
+    expect(screen.getAllByRole('status').map((status) => status.textContent)).toContain('TopBar.connection.connected');
+  });
+
   it('shows no badge with nothing unread', () => {
     renderRail();
 

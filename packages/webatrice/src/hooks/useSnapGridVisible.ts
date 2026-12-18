@@ -6,7 +6,7 @@ import { useCallback, useSyncExternalStore } from 'react';
  * We ripped the always-on dashed grid out earlier (too noisy at scale),
  * but a debug/layout toggle is useful for verifying slot spacing when
  * the board is empty. The setting lives outside React state so a
- * TopBar toggle button and every mounted BattlefieldSlotOverlay share
+ * user menu toggle and every mounted BattlefieldSlotOverlay share
  * the exact same value with no prop-drilling — `useSyncExternalStore`
  * subscribes each consumer to the same singleton.
  *

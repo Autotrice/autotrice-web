@@ -14,7 +14,7 @@ import { registerAndReachRooms } from '../fixtures/flows';
 // fires ticks, and the resulting Command_Ping cycle reaches real
 // Servatrice. None of that is reachable from Sockatrice's node-`ws` soak.
 //
-// Assertion surface: the TopBar connection indicator (an sr-only
+// Assertion surface: the sidebar connection indicator (an sr-only
 // `role="status"` reading "Connected"), shown iff Datatrice's
 // `selectIsConnected` is true. There is no dedicated reconnect banner —
 // indicator absent == not LOGGED_IN.
