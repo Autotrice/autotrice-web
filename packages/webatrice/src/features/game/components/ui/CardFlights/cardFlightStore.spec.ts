@@ -3,11 +3,13 @@ import { games } from '@cockatrice/datatrice';
 import { Event_MoveCardSchema } from '@cockatrice/sockatrice/generated';
 
 import {
+  cancelFlightFrom,
   captureFlight,
   cardFlightMiddleware,
   noteCardDrop,
   queueOwnFlight,
   setFlightGame,
+  takeCancelled,
   takeFlightRequests,
   type FlightMove,
 } from './cardFlightStore';
@@ -89,6 +91,16 @@ describe('cardFlightMiddleware', () => {
     runMiddleware(serverMove());
     games.consumeOptimistic(key);
     expect(takeFlightRequests()).toHaveLength(0);
+  });
+});
+
+describe('cancelFlightFrom', () => {
+  it('calls off one flight from that card, once', () => {
+    placeCard('7', 'hand', '1', { left: 0, top: 0, width: 60, height: 84 });
+    const request = captureFlight(handToGrave)!;
+    cancelFlightFrom(1, 'hand', 7);
+    expect(takeCancelled(request)).toBe(true);
+    expect(takeCancelled(request)).toBe(false);
   });
 });
 

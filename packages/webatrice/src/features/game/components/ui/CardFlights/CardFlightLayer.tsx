@@ -12,6 +12,7 @@ import { CARD_BACK_URL, CARD_CORNER_RADIUS } from '../SeatCard/cardSize';
 import {
   setFlightGame,
   subscribeFlightRequests,
+  takeCancelled,
   takeFlightRequests,
   type CardFlightRequest,
 } from './cardFlightStore';
@@ -228,6 +229,7 @@ export default function CardFlightLayer() {
         const second = requestAnimationFrame(() => {
           frames.delete(second);
           const resolved = requests
+            .filter((request) => !takeCancelled(request))
             .map((request) => resolveFlight(request, imageFor(request)))
             .filter((flight): flight is CardFlight => flight != null);
           resolved.forEach((flight) => setLanding(flight.landing, true));

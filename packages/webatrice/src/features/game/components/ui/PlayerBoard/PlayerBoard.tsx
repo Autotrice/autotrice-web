@@ -76,6 +76,7 @@ function PlayerBoard(props: PlayerSeatProps) {
         role="region"
         aria-label={t('PlayerBoard.seat', { name })}
         data-active-turn={isActive ? 'true' : undefined}
+        data-player-seat={playerId}
         onPointerDown={onPointerDownBox}
         className={[
           'h-full min-h-0 rounded-lg overflow-hidden bg-bg-surface/60 backdrop-blur-sm board-motion transition-shadow select-none',

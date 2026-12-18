@@ -115,6 +115,12 @@
     },
     "combatAnimation": {
       "label": "Combat animations"
+    },
+    "stackAnimation": {
+      "label": "Casting, resolving and countering"
+    },
+    "screenAnimation": {
+      "label": "Screens, dialogs, and the start and end of a game"
     }
   }
 }

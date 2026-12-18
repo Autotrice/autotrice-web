@@ -10,6 +10,10 @@ export interface CardFlightRequest {
   from: DOMRect;
   /** True when `from` is the card itself (not a pile or a hand row). */
   fromCard: boolean;
+  /** Where the card left from, so a flight can be called off before it starts. */
+  fromPlayerId: number;
+  fromZone: string;
+  fromCardId: number;
   /** Empty for a card whose identity this client may not see. */
   name: string;
   providerId: string;
@@ -40,9 +44,30 @@ export function setFlightGame(gameId: number | null): void {
   }
 }
 
+/** True while moves of @p gameId fly (the setting is on and its board is shown). */
+export function flightsShownFor(gameId: number): boolean {
+  return activeGameId === gameId;
+}
+
 export function subscribeFlightRequests(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
+}
+
+const cancelled = new Set<string>();
+const cancelKey = (playerId: number, zone: string, cardId: number) => `${playerId}:${zone}:${cardId}`;
+
+/**
+ * Calls off the flight of the card that just left @p zone, when another animation shows where it
+ * went (a countered spell shatters instead). Takes effect on flights not yet started.
+ */
+export function cancelFlightFrom(playerId: number, zone: string, cardId: number): void {
+  cancelled.add(cancelKey(playerId, zone, cardId));
+}
+
+/** True, once, for a flight that was called off; forgets it so the same card can fly again later. */
+export function takeCancelled(request: CardFlightRequest): boolean {
+  return cancelled.delete(cancelKey(request.fromPlayerId, request.fromZone, request.fromCardId));
 }
 
 /** Hands over the flights captured since the last call. */
@@ -119,6 +144,9 @@ export function captureFlight(move: FlightMove, root: ParentNode = document): Ca
     id: ++nextId,
     from,
     fromCard: card != null,
+    fromPlayerId: move.startPlayerId,
+    fromZone,
+    fromCardId: move.cardId,
     name: move.name,
     providerId: move.providerId,
     faceDown: move.faceDown,
