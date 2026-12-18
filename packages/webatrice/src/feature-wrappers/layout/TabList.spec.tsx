@@ -106,4 +106,39 @@ describe('TabList', () => {
     fireEvent(screen.getByRole('link', { name: 'TopBar.tab.deck' }), new MouseEvent('auxclick', { bubbles: true, button: 1 }));
     expect(onClose).toHaveBeenCalledWith(deck);
   });
+
+  describe('compact, for the collapsed sidebar', () => {
+    function renderCompact(unreadOf?: (tab: Tab) => number) {
+      const onClose = vi.fn();
+      renderWithProviders(<TabList compact groups={groups} activeKey="deck:3" onClose={onClose} unreadOf={unreadOf} />);
+      return onClose;
+    }
+
+    it('keeps each tab a named link with its title as a tooltip, and the current one marked', () => {
+      renderCompact();
+
+      const deckLink = screen.getByRole('link', { name: 'TopBar.tab.deck' });
+      expect(deckLink).toHaveAttribute('title', 'TopBar.tab.deck');
+      expect(deckLink).toHaveAttribute('aria-current', 'page');
+      expect(screen.getByRole('link', { name: /Friday/ })).toHaveAccessibleName('Friday TopBar.tabs.spectating');
+    });
+
+    it('keeps the groups as labelled lists', () => {
+      renderCompact();
+
+      expect(screen.getByRole('list', { name: 'TopBar.group.games' })).toContainElement(screen.getByRole('link', { name: /Friday/ }));
+      expect(screen.getByRole('list', { name: 'TopBar.group.pages' })).toContainElement(
+        screen.getByRole('link', { name: 'UserMenu.account' }),
+      );
+    });
+
+    it('keeps the unread badge and the Close button', () => {
+      const onClose = renderCompact((tab) => (tab.key === 'game:7' ? 4 : 0));
+
+      expect(screen.getByRole('link', { name: /Friday/ })).toHaveTextContent('4');
+      const deckTab = screen.getByRole('link', { name: 'TopBar.tab.deck' }).closest('li')!;
+      fireEvent.click(within(deckTab).getByRole('button', { name: 'TopBar.tabs.close' }));
+      expect(onClose).toHaveBeenCalledWith(deck);
+    });
+  });
 });

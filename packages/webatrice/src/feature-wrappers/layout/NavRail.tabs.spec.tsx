@@ -20,7 +20,6 @@ import { buildReplay, sayContainer } from '../../services/replay/__mocks__/fixtu
 
 import { getSettings, settingsStore } from '../../hooks/useSettings';
 import NavRail from './NavRail';
-import TopBar from './TopBar';
 
 const TABS_KEY = 'webatrice.stickyTabs';
 const OWNER_KEY = 'webatrice.stickyTabs.owner';
@@ -30,19 +29,10 @@ function LocationProbe() {
   return <div data-testid="location">{useLocation().pathname}</div>;
 }
 
-function Shell() {
-  return (
-    <>
-      <NavRail />
-      <TopBar />
-    </>
-  );
-}
-
-function renderTopBar(route: InitialEntry = RouteEnum.SERVER, preloadedState = connectedState) {
+function renderRail(route: InitialEntry = RouteEnum.SERVER, preloadedState = connectedState) {
   return renderWithProviders(
     <>
-      <Shell />
+      <NavRail />
       <LocationProbe />
     </>,
     { preloadedState, route },
@@ -52,9 +42,9 @@ function renderTopBar(route: InitialEntry = RouteEnum.SERVER, preloadedState = c
 const play = () => screen.getByRole('link', { name: 'NavRail.place.play' });
 const strip = () => screen.getByRole('navigation', { name: 'TopBar.tabs.label' });
 
-describe('TopBar identity changes', () => {
+describe('Sidebar tabs: identity changes', () => {
   it('leaves private chats out of the strip and out of saved tabs', () => {
-    renderTopBar('/player/alice');
+    renderRail('/player/alice');
 
     expect(within(strip()).queryByRole('link', { name: 'alice' })).not.toBeInTheDocument();
     expect(within(strip()).queryByText('TopBar.group.chats')).not.toBeInTheDocument();
@@ -69,14 +59,14 @@ describe('TopBar identity changes', () => {
 
   it.each(['/decks', '/deck/1', '/deck/draft/old'])(
     'strips persisted deck tabs and redirects from %s for a different identity', (route) => {
-      renderTopBar(RouteEnum.DECKS).unmount();
-      renderTopBar('/deck/1').unmount();
+      renderRail(RouteEnum.DECKS).unmount();
+      renderRail('/deck/1').unmount();
       expect(JSON.parse(window.localStorage.getItem(TABS_KEY)!)).toEqual(expect.arrayContaining([
         expect.objectContaining({ type: 'deck' }),
       ]));
       window.localStorage.setItem(OWNER_KEY, 'Other Server::someoneElse');
 
-      renderTopBar(route);
+      renderRail(route);
 
       expect(screen.getByTestId('location')).toHaveTextContent(RouteEnum.SERVER);
       expect(JSON.parse(window.localStorage.getItem(TABS_KEY)!)).not.toEqual(expect.arrayContaining([
@@ -92,7 +82,7 @@ describe('TopBar identity changes', () => {
   it('keeps the deck tab and route when the same identity signs in again', () => {
     window.localStorage.setItem(OWNER_KEY, IDENTITY);
 
-    renderTopBar('/deck/1');
+    renderRail('/deck/1');
 
     expect(screen.getByTestId('location')).toHaveTextContent('/deck/1');
     expect(JSON.parse(window.localStorage.getItem(TABS_KEY)!)).toEqual(expect.arrayContaining([
@@ -101,15 +91,15 @@ describe('TopBar identity changes', () => {
   });
 
   it('records the owner on the first sign-in', () => {
-    renderTopBar();
+    renderRail();
 
     expect(window.localStorage.getItem(OWNER_KEY)).toBe(IDENTITY);
   });
 });
 
-describe('TopBar user menu', () => {
+describe('Sidebar tabs: user menu', () => {
   it('focuses a surviving tab after closing the focused tab', () => {
-    renderTopBar(RouteEnum.ACCOUNT, connectedWithRoomsState);
+    renderRail(RouteEnum.ACCOUNT, connectedWithRoomsState);
     const accountTab = screen.getByRole('link', { name: 'UserMenu.account' }).parentElement!;
     const close = within(accountTab).getByRole('button', { name: 'TopBar.tabs.close' });
     close.focus();
@@ -136,7 +126,7 @@ describe('TopBar user menu', () => {
   });
 
   it('reaches Account from the menu and Settings from the rail, without stacking page tabs', () => {
-    renderTopBar();
+    renderRail();
 
     openMenuAndPick('UserMenu.account');
     expect(screen.getByTestId('location')).toHaveTextContent(RouteEnum.ACCOUNT);
@@ -155,7 +145,7 @@ describe('TopBar user menu', () => {
   });
 
   it('leaves Settings out of the account menu, since the rail holds it', () => {
-    renderTopBar();
+    renderRail();
 
     fireEvent.click(screen.getByRole('button', { name: 'testUser' }));
 
@@ -163,7 +153,7 @@ describe('TopBar user menu', () => {
   });
 
   it('gives an unsaved deck draft the deck editor tab', () => {
-    renderTopBar('/deck/draft/abc');
+    renderRail('/deck/draft/abc');
 
     expect(screen.getByRole('link', { name: /TopBar\.tab\.unsavedDeck/ })).toHaveAttribute('aria-current', 'page');
 
@@ -173,14 +163,14 @@ describe('TopBar user menu', () => {
   });
 
   it('offers Logs to moderators only', () => {
-    renderTopBar(RouteEnum.SERVER, moderatorState);
+    renderRail(RouteEnum.SERVER, moderatorState);
 
     openMenuAndPick('UserMenu.logs');
     expect(screen.getByTestId('location')).toHaveTextContent(RouteEnum.LOGS);
   });
 
   it('hides Logs from regular users', () => {
-    renderTopBar();
+    renderRail();
 
     fireEvent.click(screen.getByRole('button', { name: 'testUser' }));
     expect(screen.getByRole('menuitem', { name: 'UserMenu.account' })).toBeInTheDocument();
@@ -188,14 +178,14 @@ describe('TopBar user menu', () => {
   });
 
   it('opens the card import dialog', () => {
-    renderTopBar();
+    renderRail();
 
     openMenuAndPick('UserMenu.importCards');
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
   it('opens the debug log', () => {
-    renderTopBar();
+    renderRail();
 
     openMenuAndPick('UserMenu.debugLog');
     expect(screen.getByRole('dialog', { name: /DebugLogDialog\.title/ })).toBeInTheDocument();
@@ -203,9 +193,9 @@ describe('TopBar user menu', () => {
   });
 });
 
-describe('TopBar replays entry', () => {
+describe('Sidebar tabs: replays entry', () => {
   it('opens the replay list from the rail, without a strip tab for it', () => {
-    renderTopBar();
+    renderRail();
 
     fireEvent.click(screen.getByRole('link', { name: 'NavRail.place.replays' }));
 
@@ -220,14 +210,14 @@ describe('TopBar replays entry', () => {
 
   it('shows an open replay as a tab titled after it', () => {
     const replayKey = openReplay(buildReplay([sayContainer(0)]), 'final.cor', createMockWebClient());
-    renderTopBar(`/replay/${replayKey}`);
+    renderRail(`/replay/${replayKey}`);
 
     expect(screen.getByRole('link', { name: /final\.cor/ })).toHaveAttribute('aria-current', 'page');
   });
 
   it('keeps the replay tab after switching to another tab, and returns to it', () => {
     const replayKey = openReplay(buildReplay([sayContainer(0)]), 'final.cor', createMockWebClient());
-    renderTopBar(`/replay/${replayKey}`);
+    renderRail(`/replay/${replayKey}`);
 
     fireEvent.click(play());
     expect(screen.getByTestId('location')).toHaveTextContent(RouteEnum.SERVER);
@@ -242,7 +232,7 @@ describe('TopBar replays entry', () => {
     const webClient = createMockWebClient();
     const replayKey = openReplay(buildReplay([sayContainer(0)]), 'final.cor', webClient);
     const { gameId } = getOpenedReplay(replayKey)!;
-    renderTopBar(RouteEnum.SERVER);
+    renderRail(RouteEnum.SERVER);
 
     const replayTab = screen.getByRole('link', { name: /final\.cor/ }).closest('li')!;
     fireEvent.click(within(replayTab).getByRole('button', { name: 'TopBar.tabs.close' }));
@@ -254,7 +244,7 @@ describe('TopBar replays entry', () => {
 
   it('closes a tab on middle-click', () => {
     const replayKey = openReplay(buildReplay([sayContainer(0)]), 'final.cor', createMockWebClient());
-    renderTopBar(RouteEnum.SERVER);
+    renderRail(RouteEnum.SERVER);
 
     fireEvent(screen.getByRole('link', { name: /final\.cor/ }), new MouseEvent('auxclick', { bubbles: true, button: 1 }));
 
@@ -264,7 +254,7 @@ describe('TopBar replays entry', () => {
 
   it('lists tabs as links in a labelled nav, with Close beside the link rather than inside it', () => {
     openReplay(buildReplay([sayContainer(0)]), 'final.cor', createMockWebClient());
-    renderTopBar(RouteEnum.SERVER);
+    renderRail(RouteEnum.SERVER);
 
     const nav = screen.getByRole('navigation', { name: 'TopBar.tabs.label' });
     const replayLink = screen.getByRole('link', { name: /final\.cor/ });
@@ -276,9 +266,9 @@ describe('TopBar replays entry', () => {
   });
 });
 
-describe('TopBar report entries (#7091)', () => {
+describe('Sidebar tabs: report entries (#7091)', () => {
   function renderAs(version: string, userLevel: number) {
-    renderTopBar(RouteEnum.SERVER, {
+    renderRail(RouteEnum.SERVER, {
       ...connectedState,
       server: {
         ...(connectedState.server as any),
@@ -314,7 +304,7 @@ describe('TopBar report entries (#7091)', () => {
   });
 });
 
-describe('TopBar tab titles', () => {
+describe('Sidebar tabs: tab titles', () => {
   let i18n: I18n;
   function I18nProbe() {
     i18n = useTranslation().i18n;
@@ -334,7 +324,7 @@ describe('TopBar tab titles', () => {
     renderWithProviders(
       <>
         <I18nProbe />
-        <TopBar />
+        <NavRail />
       </>,
       { preloadedState: connectedState, route: '/decks/public/bob' },
     );
@@ -353,7 +343,7 @@ describe('TopBar tab titles', () => {
     renderWithProviders(
       <>
         <I18nProbe />
-        <TopBar />
+        <NavRail />
       </>,
       { preloadedState: connectedState, route: RouteEnum.SETTINGS },
     );
@@ -368,7 +358,7 @@ describe('TopBar tab titles', () => {
   });
 });
 
-describe('TopBar document title', () => {
+describe('Sidebar tabs: document title', () => {
   afterEach(() => {
     window.localStorage.clear();
   });
@@ -382,20 +372,20 @@ describe('TopBar document title', () => {
   ])('names %s after its own page on a fresh profile', async (route, key, params) => {
     vi.resetModules();
     const { renderWithProviders: renderFresh } = await import('../../__test-utils__');
-    const { default: FreshTopBar } = await import('./TopBar');
+    const { default: FreshNavRail } = await import('./NavRail');
     let expected = '';
     function TitleProbe() {
       expected = useTranslation().t(key, params);
       return null;
     }
 
-    renderFresh(<><FreshTopBar /><TitleProbe /></>, { preloadedState: connectedState, route });
+    renderFresh(<><FreshNavRail /><TitleProbe /></>, { preloadedState: connectedState, route });
 
     expect(document.title).toBe(`${expected} · Webatrice`);
   });
 });
 
-describe('TopBar deck tabs', () => {
+describe('Sidebar tabs: deck tabs', () => {
   const deckTab = () => screen
     .queryAllByRole('link', { name: 'TopBar.tab.deck' })
     .map((tab) => tab.getAttribute('href'));
@@ -412,8 +402,8 @@ describe('TopBar deck tabs', () => {
   });
 
   it('opens each deck from Deck Storage in its own tab, as desktop always does', () => {
-    renderTopBar('/deck/1').unmount();
-    renderTopBar('/deck/2');
+    renderRail('/deck/1').unmount();
+    renderRail('/deck/2');
 
     expect(deckTab().sort()).toEqual(['/deck/1', '/deck/2']);
   });
@@ -423,16 +413,16 @@ describe('TopBar deck tabs', () => {
     settings.openDeckInNewTab = false;
     settingsStore.setValue(settings);
 
-    renderTopBar('/deck/3').unmount();
-    renderTopBar('/deck/4');
+    renderRail('/deck/3').unmount();
+    renderRail('/deck/4');
 
     expect(deckTab()).toEqual(expect.arrayContaining(['/deck/3', '/deck/4']));
   });
 
   it('puts a deck the editor loaded into its own tab in that tab\'s place', () => {
-    renderTopBar('/deck/5').unmount();
-    renderTopBar('/deck/6').unmount();
-    renderTopBar({ pathname: '/deck/7', state: { replacesDeckId: 5 } });
+    renderRail('/deck/5').unmount();
+    renderRail('/deck/6').unmount();
+    renderRail({ pathname: '/deck/7', state: { replacesDeckId: 5 } });
 
     const tabs = deckTab();
     expect(tabs).not.toContain('/deck/5');
@@ -440,9 +430,9 @@ describe('TopBar deck tabs', () => {
   });
 
   it('closes the replaced tab when the loaded deck already has one', () => {
-    renderTopBar('/deck/8').unmount();
-    renderTopBar('/deck/9').unmount();
-    renderTopBar({ pathname: '/deck/8', state: { replacesDeckId: 9 } });
+    renderRail('/deck/8').unmount();
+    renderRail('/deck/9').unmount();
+    renderRail({ pathname: '/deck/8', state: { replacesDeckId: 9 } });
 
     const tabs = deckTab();
     expect(tabs).not.toContain('/deck/9');
@@ -450,14 +440,14 @@ describe('TopBar deck tabs', () => {
   });
 });
 
-describe('TopBar requests', () => {
+describe('Sidebar tabs: requests', () => {
   afterEach(() => {
     window.localStorage.clear();
   });
 
   it('asks for the deck list once connected, so a deck tab can be titled', () => {
     const webClient = createMockWebClient();
-    renderWithProviders(<TopBar />, { preloadedState: connectedState, route: RouteEnum.SERVER, webClient });
+    renderWithProviders(<NavRail />, { preloadedState: connectedState, route: RouteEnum.SERVER, webClient });
 
     expect(webClient.request.session.deckList).toHaveBeenCalledTimes(1);
     expect(webClient.request.session.deckList).toHaveBeenCalledWith();
@@ -469,8 +459,8 @@ describe('TopBar requests', () => {
       ...connectedState,
       server: { ...(connectedState.server as any), backendDecks: create(Response_DeckListSchema, {}) },
     };
-    renderWithProviders(<TopBar />, { preloadedState: loaded, route: RouteEnum.SERVER, webClient }).unmount();
-    renderWithProviders(<TopBar />, { preloadedState: disconnectedState, route: RouteEnum.SERVER, webClient });
+    renderWithProviders(<NavRail />, { preloadedState: loaded, route: RouteEnum.SERVER, webClient }).unmount();
+    renderWithProviders(<NavRail />, { preloadedState: disconnectedState, route: RouteEnum.SERVER, webClient });
 
     expect(webClient.request.session.deckList).not.toHaveBeenCalled();
   });
@@ -479,7 +469,7 @@ describe('TopBar requests', () => {
     const webClient = createMockWebClient();
     renderWithProviders(
       <>
-        <TopBar />
+        <NavRail />
         <LocationProbe />
       </>,
       { preloadedState: connectedWithRoomsState, route: '/room/1', webClient },
@@ -495,7 +485,7 @@ describe('TopBar requests', () => {
 
   it('signs out by disconnecting', () => {
     const webClient = createMockWebClient();
-    renderWithProviders(<Shell />, { preloadedState: connectedState, route: RouteEnum.SERVER, webClient });
+    renderWithProviders(<NavRail />, { preloadedState: connectedState, route: RouteEnum.SERVER, webClient });
 
     fireEvent.click(screen.getByRole('button', { name: 'testUser' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'TopBar.user.signOut' }));
@@ -504,7 +494,7 @@ describe('TopBar requests', () => {
   });
 });
 
-describe('TopBar sticky tabs', () => {
+describe('Sidebar tabs: sticky tabs', () => {
   const STICKY_KEY = 'webatrice.stickyTabs';
   const persisted = (): { key: string }[] => JSON.parse(window.localStorage.getItem(STICKY_KEY) ?? '[]');
 
@@ -513,7 +503,7 @@ describe('TopBar sticky tabs', () => {
   });
 
   it('keeps a Shortcuts tab after leaving it, and saves it without its handlers', () => {
-    renderTopBar(RouteEnum.SHORTCUTS);
+    renderRail(RouteEnum.SHORTCUTS);
 
     fireEvent.click(play());
 
@@ -524,7 +514,7 @@ describe('TopBar sticky tabs', () => {
   });
 
   it('shows other pages only while they are current, and never saves them', () => {
-    renderTopBar(RouteEnum.ACCOUNT);
+    renderRail(RouteEnum.ACCOUNT);
 
     expect(screen.getByRole('link', { name: /UserMenu\.account/ })).toHaveAttribute('aria-current', 'page');
     expect(persisted().map(({ key }) => key)).not.toContain('account');
@@ -533,9 +523,8 @@ describe('TopBar sticky tabs', () => {
   it('moves focus to the rail toggle when the last session tab closes', async () => {
     vi.resetModules();
     const { renderWithProviders: renderFresh } = await import('../../__test-utils__');
-    const { default: FreshTopBar } = await import('./TopBar');
     const { default: FreshNavRail } = await import('./NavRail');
-    renderFresh(<><FreshNavRail /><FreshTopBar /></>, { preloadedState: connectedState, route: RouteEnum.SHORTCUTS });
+    renderFresh(<FreshNavRail />, { preloadedState: connectedState, route: RouteEnum.SHORTCUTS });
     fireEvent.click(play());
 
     const close = within(screen.getByRole('link', { name: 'UserMenu.shortcuts' }).closest('li')!)
@@ -548,7 +537,7 @@ describe('TopBar sticky tabs', () => {
   });
 
   it('drops a sticky tab from the strip and from storage when it closes', () => {
-    renderTopBar(RouteEnum.SHORTCUTS);
+    renderRail(RouteEnum.SHORTCUTS);
 
     const shortcuts = screen.getByRole('link', { name: 'UserMenu.shortcuts' }).closest('li')!;
     fireEvent.click(within(shortcuts).getByRole('button', { name: 'TopBar.tabs.close' }));
@@ -574,7 +563,7 @@ describe('TopBar sticky tabs', () => {
         }),
       },
     };
-    renderTopBar('/deck/21', withDecks);
+    renderRail('/deck/21', withDecks);
 
     expect(screen.getByRole('link', { name: 'Burn' })).toHaveAttribute('aria-current', 'page');
     expect(persisted()).toContainEqual(expect.objectContaining({ key: 'deck:21', title: 'Burn' }));
@@ -589,9 +578,9 @@ describe('TopBar sticky tabs', () => {
     ]));
     vi.resetModules();
     const { renderWithProviders: renderFresh } = await import('../../__test-utils__');
-    const { default: FreshTopBar } = await import('./TopBar');
+    const { default: FreshNavRail } = await import('./NavRail');
 
-    renderFresh(<FreshTopBar />, { preloadedState: connectedState, route: RouteEnum.SERVER });
+    renderFresh(<FreshNavRail />, { preloadedState: connectedState, route: RouteEnum.SERVER });
 
     expect(screen.getByRole('link', { name: 'TopBar.tab.publicDecks' })).toHaveAttribute('href', '/decks/public/ann');
     expect(screen.queryByRole('link', { name: 'bob' })).not.toBeInTheDocument();
@@ -608,24 +597,25 @@ describe('TopBar sticky tabs', () => {
     ]));
     vi.resetModules();
     const { renderWithProviders: renderFresh } = await import('../../__test-utils__');
-    const { default: FreshTopBar } = await import('./TopBar');
+    const { default: FreshNavRail } = await import('./NavRail');
 
-    renderFresh(<><FreshTopBar /><LocationProbe /></>, { preloadedState: connectedState, route: '/deck/5' });
+    renderFresh(<><FreshNavRail /><LocationProbe /></>, { preloadedState: connectedState, route: '/deck/5' });
 
     expect(screen.getByTestId('location')).toHaveTextContent(RouteEnum.SERVER);
     expect(document.title).toMatch(/TopBar\.tab\.lobby · Webatrice$/);
-    expect(screen.queryAllByRole('link').filter((link) => /^\/decks?$|^\/deck\//.test(link.getAttribute('href') ?? ''))).toEqual([]);
+    const deckLinks = within(strip()).queryAllByRole('link').filter((link) => /^\/decks?$|^\/deck\//.test(link.getAttribute('href') ?? ''));
+    expect(deckLinks).toEqual([]);
     expect(persisted().filter(({ key }) => key === 'decks' || key.startsWith('deck:'))).toEqual([]);
   });
 });
 
-describe('TopBar last route', () => {
+describe('Sidebar tabs: last route', () => {
   afterEach(() => {
     window.localStorage.clear();
   });
 
   it('saves the current route for the next launch', () => {
-    renderTopBar(RouteEnum.SETTINGS);
+    renderRail(RouteEnum.SETTINGS);
     expect(loadPersistedLastRoute()).toBe(RouteEnum.SETTINGS);
 
     fireEvent.click(play());
@@ -634,7 +624,7 @@ describe('TopBar last route', () => {
   });
 });
 
-describe('TopBar without local storage', () => {
+describe('Sidebar tabs: without local storage', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     window.localStorage.clear();
@@ -648,7 +638,7 @@ describe('TopBar without local storage', () => {
       throw new DOMException('blocked', 'SecurityError');
     });
 
-    renderTopBar(RouteEnum.SETTINGS);
+    renderRail(RouteEnum.SETTINGS);
 
     expect(screen.getByRole('link', { current: 'page' })).toHaveAttribute('href', RouteEnum.SETTINGS);
   });

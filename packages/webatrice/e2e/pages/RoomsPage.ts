@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
-import { homeLink } from './TopBar';
+import { homeLink } from './Sidebar';
 
 // Page object for the Home view (`/server`, reached from the rail's logo
 // link) with its Rooms panel, and an opened Room (`/room/:roomId`). The

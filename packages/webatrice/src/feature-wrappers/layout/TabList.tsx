@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useId, useRef, type CSSProperties, type WheelEvent } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -7,7 +7,6 @@ import {
 } from 'lucide-react';
 
 import UnreadBadge from './UnreadBadge';
-import { useScrollFades, type ScrollFades } from './hooks/useScrollFades';
 import { tabTitle, type StripGroup, type StripGroupKey, type Tab, type TabType } from './topBarTabs';
 
 const TYPE_ICON: Record<TabType, LucideIcon> = {
@@ -38,26 +37,13 @@ const STRIP_GROUP_KEYS: Record<StripGroupKey, string> = {
   pages: 'TopBar.group.pages',
 };
 
-const FADE = 24;
-
-function fadeMask({ start, end }: ScrollFades): CSSProperties | undefined {
-  if (!start && !end) {
-    return undefined;
-  }
-  const from = start ? `transparent, black ${FADE}px` : 'black';
-  const to = end ? `black calc(100% - ${FADE}px), transparent` : 'black';
-  const mask = `linear-gradient(to right, ${from}, ${to})`;
-  return { maskImage: mask, WebkitMaskImage: mask };
-}
-
-function TabIcon({ tab, active }: { tab: Tab; active: boolean }) {
+function TabIcon({ tab, active, size }: { tab: Tab; active: boolean; size: number }) {
   const tone = `shrink-0 ${active ? 'text-accent' : 'text-text-muted'}`;
-  if (tab.spectating) {
-    return <Eye size={14} aria-hidden className={tone} />;
-  }
-  const Icon = TYPE_ICON[tab.type];
-  return <Icon size={14} aria-hidden className={tone} />;
+  const Icon = tab.spectating ? Eye : TYPE_ICON[tab.type];
+  return <Icon size={size} aria-hidden className={tone} />;
 }
+
+const focusRing = 'focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent';
 
 export interface TabListProps {
   groups: StripGroup[];
@@ -65,17 +51,20 @@ export interface TabListProps {
   onClose: (tab: Tab) => void;
   unreadOf?: (tab: Tab) => number;
   onLastClosed?: () => void;
+  /** The collapsed sidebar: each tab is an icon with its title as a tooltip. */
+  compact?: boolean;
 }
 
-export default function TabList({ groups, activeKey, onClose, unreadOf = () => 0, onLastClosed }: TabListProps) {
+export default function TabList({
+  groups, activeKey, onClose, unreadOf = () => 0, onLastClosed, compact = false,
+}: TabListProps) {
   const { t } = useTranslation();
   const id = useId();
   const links = useRef(new Map<string, HTMLAnchorElement>());
-  const { ref: scrollerRef, fades } = useScrollFades<HTMLDivElement>();
   const tabs = groups.flatMap((group) => group.tabs);
 
   useEffect(() => {
-    links.current.get(activeKey)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    links.current.get(activeKey)?.scrollIntoView?.({ block: 'nearest' });
   }, [activeKey]);
 
   const closeTab = (tab: Tab) => {
@@ -89,97 +78,95 @@ export default function TabList({ groups, activeKey, onClose, unreadOf = () => 0
     onClose(tab);
   };
 
-  const onWheel = (event: WheelEvent<HTMLDivElement>) => {
-    if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) {
-      event.currentTarget.scrollLeft += event.deltaY;
-    }
-  };
-
   return (
-    <nav aria-label={t('TopBar.tabs.label')} className="flex min-w-0 flex-1 self-stretch">
-      <div
-        ref={scrollerRef}
-        onWheel={onWheel}
-        style={fadeMask(fades)}
-        className="flex min-w-0 flex-1 scroll-px-6 items-center gap-1 overflow-x-auto overflow-y-hidden [scrollbar-width:none]"
-      >
-        {groups.map((group, index) => {
-          const labelId = `${id}-${group.key}`;
-          return (
-            <Fragment key={group.key}>
-              {index > 0 && <span aria-hidden className="h-5 w-px shrink-0 bg-border-subtle" />}
-              <span
-                id={labelId}
-                className="shrink-0 pl-1 pr-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-text-muted"
-              >
-                {t(STRIP_GROUP_KEYS[group.key])}
-              </span>
-              <ul role="list" aria-labelledby={labelId} className="contents">
-                {group.tabs.map((tab) => {
-                  const active = tab.key === activeKey;
-                  const title = tabTitle(tab, t);
-                  return (
-                    <li
-                      key={tab.key}
-                      onAuxClick={(e) => {
-                        if (e.button === 1 && tab.closeable) {
-                          e.preventDefault();
-                          onClose(tab);
+    <nav aria-label={t('TopBar.tabs.label')} className={compact ? 'flex flex-col items-center gap-1' : 'flex flex-col gap-2'}>
+      {groups.map((group, index) => {
+        const labelId = `${id}-${group.key}`;
+        return (
+          <div key={group.key} className={compact ? 'flex flex-col items-center gap-1' : 'flex flex-col gap-0.5'}>
+            {compact && index > 0 && <span aria-hidden className="my-1 h-px w-6 bg-border-subtle" />}
+            <span
+              id={labelId}
+              className={compact
+                ? 'sr-only'
+                : 'px-2 pb-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-text-muted'}
+            >
+              {t(STRIP_GROUP_KEYS[group.key])}
+            </span>
+            <ul role="list" aria-labelledby={labelId} className={compact ? 'flex flex-col items-center gap-1' : 'flex flex-col gap-0.5'}>
+              {group.tabs.map((tab) => {
+                const active = tab.key === activeKey;
+                const title = tabTitle(tab, t);
+                const unread = unreadOf(tab);
+                return (
+                  <li
+                    key={tab.key}
+                    onAuxClick={(e) => {
+                      if (e.button === 1 && tab.closeable) {
+                        e.preventDefault();
+                        onClose(tab);
+                      }
+                    }}
+                    className={[
+                      'group relative flex select-none items-center rounded-ui-sm transition-colors',
+                      compact ? 'h-9 w-9 justify-center' : 'h-8 text-[13px]',
+                      active
+                        ? 'bg-accent/15 text-text-primary'
+                        : 'text-text-secondary hover:bg-bg-elevated hover:text-text-primary',
+                    ].join(' ')}
+                  >
+                    <Link
+                      ref={(element) => {
+                        if (element) {
+                          links.current.set(tab.key, element);
+                        } else {
+                          links.current.delete(tab.key);
                         }
                       }}
-                      style={{ flex: '0 1 170px' }}
+                      to={tab.route}
+                      title={title}
+                      aria-current={active ? 'page' : undefined}
                       className={[
-                        'group relative flex h-8 min-w-[120px] max-w-[200px] select-none items-center rounded-ui-sm border text-[13px]',
-                        'transition-colors',
-                        active
-                          ? 'border-border-strong bg-bg-elevated text-text-primary shadow-sm'
-                          : 'border-transparent text-text-secondary hover:bg-bg-elevated/60 hover:text-text-primary',
+                        'flex h-full items-center rounded-ui-sm',
+                        compact ? 'w-full justify-center' : 'min-w-0 flex-1 gap-2 pl-2 pr-1',
+                        focusRing,
                       ].join(' ')}
                     >
-                      <Link
-                        ref={(element) => {
-                          if (element) {
-                            links.current.set(tab.key, element);
-                          } else {
-                            links.current.delete(tab.key);
-                          }
-                        }}
-                        to={tab.route}
-                        title={title}
-                        aria-current={active ? 'page' : undefined}
+                      <TabIcon tab={tab} active={active} size={compact ? 18 : 14} />
+                      <span className={compact ? 'sr-only' : 'min-w-0 flex-1 truncate text-left'}>{title}</span>
+                      {tab.spectating && <>{' '}<span className="sr-only">{t('TopBar.tabs.spectating')}</span></>}
+                      <UnreadBadge
+                        count={unread}
+                        className={compact ? 'pointer-events-none absolute -bottom-1 -right-1 !h-4 !min-w-4 !text-[9px]' : ''}
+                      />
+                    </Link>
+                    {tab.closeable && (
+                      <button
+                        type="button"
+                        onClick={() => closeTab(tab)}
                         className={[
-                          'flex h-full min-w-0 flex-1 items-center gap-2 rounded-ui-sm pl-2.5 pr-1',
-                          'focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent',
+                          'inline-flex shrink-0 items-center justify-center rounded-ui-sm text-text-muted hover:text-text-primary',
+                          compact
+                            ? [
+                              'absolute -right-1 -top-1 h-4 w-4 border border-border-subtle bg-bg-surface opacity-0',
+                              'group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100',
+                            ].join(' ')
+                            : 'mr-1 h-5 w-5 hover:bg-bg-base/60',
+                          'focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent',
                         ].join(' ')}
+                        title={t('TopBar.tabs.close', { title })}
+                        aria-label={t('TopBar.tabs.close', { title })}
                       >
-                        <TabIcon tab={tab} active={active} />
-                        <span className="min-w-0 flex-1 truncate text-left">{title}</span>
-                        {tab.spectating && <>{' '}<span className="sr-only">{t('TopBar.tabs.spectating')}</span></>}
-                        <UnreadBadge count={unreadOf(tab)} />
-                      </Link>
-                      {tab.closeable && (
-                        <button
-                          type="button"
-                          onClick={() => closeTab(tab)}
-                          className={[
-                            'mr-1 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-ui-sm text-text-muted',
-                            'hover:bg-bg-base/60 hover:text-text-primary',
-                            'focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent',
-                          ].join(' ')}
-                          title={t('TopBar.tabs.close', { title })}
-                          aria-label={t('TopBar.tabs.close', { title })}
-                        >
-                          <X size={12} aria-hidden />
-                        </button>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            </Fragment>
-          );
-        })}
-      </div>
+                        <X size={compact ? 10 : 12} aria-hidden />
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        );
+      })}
     </nav>
   );
 }

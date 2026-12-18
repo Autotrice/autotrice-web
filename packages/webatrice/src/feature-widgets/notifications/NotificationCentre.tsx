@@ -60,7 +60,7 @@ function NotificationDrawer({ panel, onClose }: { panel: RefObject<HTMLElement |
       tabIndex={-1}
       aria-labelledby={headingId}
       className={cx(
-        'fixed bottom-0 right-0 top-11 z-[35] flex w-[384px] max-w-full flex-col outline-none',
+        'fixed bottom-0 right-0 top-0 z-[35] flex w-[384px] max-w-full flex-col outline-none',
         'border-l border-border-subtle bg-bg-surface shadow-pop',
       )}
     >
