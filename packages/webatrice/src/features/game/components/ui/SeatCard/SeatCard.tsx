@@ -6,7 +6,8 @@ import { CardImage, FoilLayer } from '@app/components';
 import type { FoilFinish } from '@app/types';
 import { cardImageUrlByIdOrExactName, cleanScryfallName } from '@app/services';
 import { CARD_BACK_URL, CARD_CORNER_RADIUS, CARD_HEIGHT, CARD_WIDTH } from './cardSize';
-import { anchorOf, useCardPreviewActions } from '../CardPreviewContext';
+import { anchorOf, useCardPreviewActions, type PreviewCard } from '../CardPreviewContext';
+import { onTouchTap } from '../../../hooks/touchGesture';
 import { counterLetter } from './cardLabel';
 import { counterColorForId } from './counterColors';
 import { counterRender, normalizeCounterType } from './counterRegistry';
@@ -162,6 +163,33 @@ function Card({
   const showName = displayCardNames || !!faceDown || !imageUrl || loadedImageUrl !== imageUrl;
 
   const { setHoveredCard, endHover, openBigPreview, closeBigPreview } = useCardPreviewActions();
+  // What the hover zoom, or a finger tap on touch screens, shows for this card.
+  const previewPayload = (): PreviewCard => ({
+    name,
+    scryfallId,
+    imageUri,
+    pt,
+    basePT,
+    annotation,
+    generated,
+    counters,
+    foil,
+    eotBuffs,
+    copyOf,
+    ...(chosen ? { chosen } : {}),
+    ...(grantedKeywords?.length ? { grantedKeywords: [...grantedKeywords] } : {}),
+    prepared,
+    suspected,
+    ...(exerted ? { exerted } : {}),
+    ...(unlockedDoors?.length ? { unlockedDoors: [...unlockedDoors] } : {}),
+    phasedOut,
+    summoningSick,
+    damage,
+    originalOwnerName,
+    ...(attachedNames?.length ? { attachedNames } : {}),
+    ...(attachedToName ? { attachedToName } : {}),
+  });
+
   const { t } = useTranslation();
 
   // Named counters: token types (and types with no registry entry) draw as left-edge tokens;
@@ -256,40 +284,22 @@ function Card({
         if (faceDown) {
           return;
         }
-        setHoveredCard(
-          {
-            name,
-            scryfallId,
-            imageUri,
-            pt,
-            basePT,
-            annotation,
-            generated,
-            counters,
-            foil,
-            eotBuffs,
-            copyOf,
-            ...(chosen ? { chosen } : {}),
-            ...(grantedKeywords?.length ? { grantedKeywords: [...grantedKeywords] } : {}),
-            prepared,
-            suspected,
-            ...(exerted ? { exerted } : {}),
-            ...(unlockedDoors?.length ? { unlockedDoors: [...unlockedDoors] } : {}),
-            phasedOut,
-            summoningSick,
-            damage,
-            originalOwnerName,
-            ...(attachedNames?.length ? { attachedNames } : {}),
-            ...(attachedToName ? { attachedToName } : {}),
-          },
-          anchorOf(e.currentTarget),
-        );
+        setHoveredCard(previewPayload(), anchorOf(e.currentTarget));
       }}
       onMouseLeave={() => {
         if (abilitySource) {
           setHoveredAbilitySource(null);
         }
         endHover();
+      }}
+      // A finger tap shows the card large, as hovering does with a mouse. Touch browsers do not all report a
+      // tapped element as hovered (iPad Safari does not), so the tap drives the zoom itself.
+      onPointerDown={(e) => {
+        if (e.pointerType !== 'touch' || faceDown) {
+          return;
+        }
+        const card = e.currentTarget;
+        onTouchTap(e, () => setHoveredCard(previewPayload(), anchorOf(card)));
       }}
       // Press-and-hold middle mouse to zoom the card (image + full
       // description). Opens on mousedown, dismisses on release —
