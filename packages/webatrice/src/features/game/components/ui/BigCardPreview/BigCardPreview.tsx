@@ -31,8 +31,18 @@ export function BigCardPreview() {
   const card = useBigPreviewCard();
   const anchor = useBigPreviewAnchor();
   const layout = useFloatingPreviewLayout(anchor, ZOOM_CHROME);
-  const { openBigPreview } = useCardPreviewActions();
+  const { openBigPreview, closeBigPreview } = useCardPreviewActions();
   const [detail, setDetail] = useState<ScryfallDetail | null>(null);
+
+  // A preview opened by a tap (Inspect) has no release to close it: the next press anywhere does. Hold-style
+  // openers (middle-click, Z) close it on release first; this listener only arms after the opening press.
+  useEffect(() => {
+    if (!card) {
+      return undefined;
+    }
+    window.addEventListener('pointerdown', closeBigPreview, true);
+    return () => window.removeEventListener('pointerdown', closeBigPreview, true);
+  }, [card, closeBigPreview]);
 
   const hoverKey = card ? `${detailTargetKey(card)}${card.generated ? '|generated' : ''}` : null;
 

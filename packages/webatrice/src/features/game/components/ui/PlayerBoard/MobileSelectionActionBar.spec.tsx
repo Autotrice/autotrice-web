@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { CardPreviewProvider, createCardPreviewStore } from '../CardPreviewContext';
 import { GameViewportProvider, type GameViewportContextValue } from '../GameViewportContext';
@@ -27,6 +27,13 @@ const DESKTOP_VIEWPORT: GameViewportContextValue = {
   setDockDrawerOpen: vi.fn(),
   toggleDockDrawer: vi.fn(),
 };
+
+function setWindowSize(width: number, height: number) {
+  Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: width });
+  Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: height });
+}
+
+const JSDOM_SIZE = { width: window.innerWidth, height: window.innerHeight };
 
 function renderBar({
   viewport = MOBILE_VIEWPORT,
@@ -76,6 +83,8 @@ function renderBar({
 }
 
 describe('MobileSelectionActionBar', () => {
+  afterEach(() => setWindowSize(JSDOM_SIZE.width, JSDOM_SIZE.height));
+
   it('stays hidden on fine-pointer desktop viewports', () => {
     renderBar({ viewport: DESKTOP_VIEWPORT });
     expect(screen.queryByTestId('mobile-selection-bar')).not.toBeInTheDocument();
@@ -101,6 +110,7 @@ describe('MobileSelectionActionBar', () => {
   });
 
   it('opens the dock drawer with the card preview on Inspect without deselecting the card (#381)', () => {
+    setWindowSize(375, 812);
     const { setSelection, onParentPointerDown, store, viewport } = renderBar({ zone: 'battlefield' });
     const inspectBtn = screen.getByRole('button', { name: 'MobileSelectionActionBar.inspect' });
 
@@ -115,6 +125,7 @@ describe('MobileSelectionActionBar', () => {
   });
 
   it('calls openDock when available (including coarse-pointer desktop with collapsed dock)', () => {
+    setWindowSize(375, 812);
     const openDock = vi.fn();
     renderBar({
       zone: 'hand',
@@ -123,5 +134,21 @@ describe('MobileSelectionActionBar', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'MobileSelectionActionBar.inspect' }));
     expect(openDock).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['unfolded foldable', 890, 626],
+    ['foldable upright', 626, 790],
+    ['iPad portrait', 820, 1180],
+  ])('floats the card and its text over the board on Inspect where they fit (%s), leaving the panel shut', (_, w, h) => {
+    setWindowSize(w, h);
+    const openDock = vi.fn();
+    const { store, viewport } = renderBar({ zone: 'battlefield', viewport: { ...MOBILE_VIEWPORT, openDock } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'MobileSelectionActionBar.inspect' }));
+
+    expect(store.getBigPreviewCard()).toMatchObject({ name: 'Forest', scryfallId: 'def', pt: '2/2' });
+    expect(openDock).not.toHaveBeenCalled();
+    expect(viewport.setDockDrawerOpen).not.toHaveBeenCalled();
   });
 });

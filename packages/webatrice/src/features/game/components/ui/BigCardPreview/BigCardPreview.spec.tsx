@@ -35,3 +35,35 @@ describe('BigCardPreview image', () => {
       .toBe('https://api.scryfall.com/cards/named?exact=Rhino%2C%20Warrior&format=image&version=large');
   });
 });
+
+describe('BigCardPreview closing', () => {
+  beforeEach(() => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('stays open after the press that opened it, then closes on the next press anywhere', () => {
+    const store = createCardPreviewStore();
+    render(
+      <CardPreviewProvider store={store}>
+        <BigCardPreview />
+      </CardPreviewProvider>,
+    );
+    act(() => {
+      window.dispatchEvent(new Event('pointerdown'));
+      store.openBigPreview({ name: 'Sol Ring' });
+    });
+    expect(store.getBigPreviewCard()).toMatchObject({ name: 'Sol Ring' });
+    act(() => {
+      window.dispatchEvent(new Event('pointerup'));
+    });
+    expect(store.getBigPreviewCard()).not.toBeNull();
+    act(() => {
+      document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    });
+    expect(store.getBigPreviewCard()).toBeNull();
+  });
+});
