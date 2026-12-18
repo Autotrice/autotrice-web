@@ -101,3 +101,37 @@ describe('combat reducers', () => {
     });
   });
 });
+
+// cockatrice-commander#1225: the lasting effects in force, live (Event_EffectsChanged) and at join (effect_statics).
+describe('effects reducers', () => {
+  const readEffects = (state: ReturnType<typeof stateWith>) => Selectors.getEffects({ games: state }, 1);
+
+  it('stores the whole list and replaces it on each change', () => {
+    let state = gamesReducer(stateWith(), Actions.effectsChanged({ gameId: 1, effects: ['Emblem — A: one.'] }));
+    expect(readEffects(state)).toEqual(['Emblem — A: one.']);
+    state = gamesReducer(state, Actions.effectsChanged({ gameId: 1, effects: ['Emblem — A: one.', 'B: two.'] }));
+    expect(readEffects(state)).toEqual(['Emblem — A: one.', 'B: two.']);
+  });
+
+  it('clears the list when the server sends none', () => {
+    let state = gamesReducer(stateWith(), Actions.effectsChanged({ gameId: 1, effects: ['Emblem — A: one.'] }));
+    state = gamesReducer(state, Actions.effectsChanged({ gameId: 1, effects: [] }));
+    expect(readEffects(state)).toEqual([]);
+    expect(state.games[1].effects).toBeUndefined();
+  });
+
+  it('reads effect_statics from a full-state sync, and an absent list there as none', () => {
+    const player = create(ServerInfo_PlayerSchema, {});
+    const withEffects = create(Event_GameStateChangedSchema, { playerList: [player], effectStatics: ['Emblem — A: one.'] });
+    expect(gameInfoUpdateFrom(withEffects)?.effects).toEqual(['Emblem — A: one.']);
+    const without = create(Event_GameStateChangedSchema, { playerList: [player] });
+    expect(gameInfoUpdateFrom(without)?.effects).toEqual([]);
+    const partial = create(Event_GameStateChangedSchema, { activePhase: 3 });
+    expect(gameInfoUpdateFrom(partial)?.effects).toBeUndefined();
+  });
+
+  it('applies the snapshot list through gameInfoUpdated', () => {
+    const state = gamesReducer(stateWith(), Actions.gameInfoUpdated({ gameId: 1, effects: ['B: two.'] }));
+    expect(readEffects(state)).toEqual(['B: two.']);
+  });
+});

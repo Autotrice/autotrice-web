@@ -36,6 +36,7 @@ import {
   Event_ReverseTurn_ext,
   Event_GameLogNotice_ext,
   Event_CombatChanged_ext,
+  Event_EffectsChanged_ext,
   Event_DrawOffer_ext,
   Event_MatchScore_ext,
   Event_PrereleasePairings_ext,
@@ -61,6 +62,7 @@ import { gameClosed } from './gameClosed';
 import { gameHostChanged } from './gameHostChanged';
 import { gameLogNotice } from './gameLogNotice';
 import { combatChanged } from './combatChanged';
+import { effectsChanged } from './effectsChanged';
 import { drawOffer, matchScore, prereleasePairings, prereleaseStandings } from './prereleaseEvents';
 import { promptClosed } from './promptClosed';
 import { promptRequest } from './promptRequest';
@@ -125,6 +127,7 @@ export const GameEvents: GameExtensionRegistry = [
   makeGameEntry(Event_ReverseTurn_ext, reverseTurn),
   makeGameEntry(Event_GameLogNotice_ext, gameLogNotice),
   makeGameEntry(Event_CombatChanged_ext, combatChanged),
+  makeGameEntry(Event_EffectsChanged_ext, effectsChanged),
   makeGameEntry(Event_PrereleasePairings_ext, prereleasePairings),
   makeGameEntry(Event_PrereleaseStandings_ext, prereleaseStandings),
   makeGameEntry(Event_DrawOffer_ext, drawOffer),

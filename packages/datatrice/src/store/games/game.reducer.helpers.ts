@@ -503,6 +503,8 @@ export interface GameInfoUpdate {
   lastResolve?: Enriched.LastResolvedSpell | null;
   /** null = the server reports no combat (a full-state sync without combat). */
   combat?: ServerInfo_Combat | null;
+  /** The lasting effects in force, one line each; [] = none (a full-state sync without effect_statics). */
+  effects?: string[];
   /** null = the server reports no pending prompt (a full-state sync without pending_prompt). */
   pendingPrompt?: ServerInfo_Prompt | null;
   /** The local player's phase stops bitmask; 0 = the server reports none (a full-state sync without phase_stops). */
@@ -549,6 +551,12 @@ export function gameInfoUpdateFrom(data: Event_GameStateChanged): GameInfoUpdate
   } else if (data.playerList?.length > 0) {
     // A full-state sync lists the players; absent combat there means there is none.
     update.combat = null;
+  }
+  if (data.effectStatics?.length > 0) {
+    update.effects = [...data.effectStatics];
+  } else if (data.playerList?.length > 0) {
+    // A full-state sync lists the players; the server sends effect_statics there only when some are in force.
+    update.effects = [];
   }
   if (isFieldSet(data, field.pendingPrompt) && data.pendingPrompt) {
     update.pendingPrompt = data.pendingPrompt;

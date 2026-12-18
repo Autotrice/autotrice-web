@@ -32,6 +32,19 @@ export const combatReducers = {
     game.combatRefusal = { cardName, reason };
   }) as CaseReducer<GamesState, PayloadAction<{ gameId: number; playerId: number; cardName: string; reason: string }>>,
 
+  // cockatrice-commander#1225: Event_EffectsChanged carries the whole list of lasting effects after every change.
+  effectsChanged: ((state, action) => {
+    const game = state.games[action.payload.gameId];
+    if (!game) {
+      return;
+    }
+    if (action.payload.effects.length === 0) {
+      delete game.effects;
+    } else {
+      game.effects = [...action.payload.effects];
+    }
+  }) as CaseReducer<GamesState, PayloadAction<{ gameId: number; effects: string[] }>>,
+
   combatRefusalDismissed: ((state, action) => {
     const game = state.games[action.payload.gameId];
     if (game) {

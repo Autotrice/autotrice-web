@@ -95,6 +95,9 @@ export interface GameEntry {
   partialReminder?: PartialResolveReminder;
   // Automated card effects: the server's combat tracking (declared attackers, confirmations). Absent when there is no combat.
   combat?: ServerInfo_Combat;
+  // Automated card effects: the lasting effects in force (emblems, until-end-of-turn effects), one display line each.
+  // Absent when there are none (cockatrice-commander#1225).
+  effects?: string[];
   // Prerelease event lobby: the latest round's pairings and the standings, as the server last sent them.
   prereleasePairings?: Event_PrereleasePairings;
   prereleaseStandings?: Event_PrereleaseStandings;

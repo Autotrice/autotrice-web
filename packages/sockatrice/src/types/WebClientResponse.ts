@@ -254,6 +254,8 @@ export interface IGameResponse {
   ): void;
   /** The server's combat tracking changed; undefined or empty means no combat. */
   combatChanged?(gameId: number, combat: ServerInfo_Combat | undefined): void;
+  /** cockatrice-commander#1225: the whole list of lasting effects in force, one line each; [] = none. */
+  effectsChanged?(gameId: number, effects: string[]): void;
   /** A card resolve is waiting on an answer (full for the responder, options-stripped for everyone else). */
   promptRequest?(gameId: number, prompt: ServerInfo_Prompt): void;
   promptClosed?(gameId: number, promptId: number, reason: Event_PromptClosed_Reason): void;
