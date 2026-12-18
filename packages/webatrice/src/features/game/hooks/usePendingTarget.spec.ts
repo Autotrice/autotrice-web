@@ -60,6 +60,72 @@ describe('usePendingTarget', () => {
     expect(picker().pending).toBeNull();
   });
 
+  it('sends one arrow per pick and clears only at the maximum', () => {
+    const { picker, game } = renderPicker();
+    const a = cardElement(2, ZoneName.TABLE, 21);
+    const b = cardElement(2, ZoneName.TABLE, 22);
+    const c = cardElement(2, ZoneName.TABLE, 23);
+    act(() => picker().startArrow(BOLT, undefined, { min: 2, max: 3 }));
+
+    fireEvent.click(a);
+    expect(picker().pending).toMatchObject({ kind: 'arrow', min: 2, max: 3, picked: 1 });
+    fireEvent.click(b);
+    expect(picker().pending).toMatchObject({ kind: 'arrow', picked: 2 });
+    fireEvent.click(c);
+    expect(picker().pending).toBeNull();
+
+    expect(vi.mocked(game.createArrow).mock.calls).toEqual([
+      arrow(10, { targetPlayerId: 2, targetZone: ZoneName.TABLE, targetCardId: 21 }),
+      arrow(10, { targetPlayerId: 2, targetZone: ZoneName.TABLE, targetCardId: 22 }),
+      arrow(10, { targetPlayerId: 2, targetZone: ZoneName.TABLE, targetCardId: 23 }),
+    ]);
+  });
+
+  it('finishes only once the minimum is picked', () => {
+    const { picker, game } = renderPicker();
+    act(() => picker().startArrow(BOLT, undefined, { min: 2, max: 3 }));
+
+    act(() => picker().finish());
+    expect(picker().pending).not.toBeNull();
+
+    fireEvent.click(cardElement(2, ZoneName.TABLE, 21));
+    act(() => picker().finish());
+    expect(picker().pending).not.toBeNull();
+
+    fireEvent.click(cardElement(2, ZoneName.TABLE, 22));
+    act(() => picker().finish());
+    expect(picker().pending).toBeNull();
+    expect(game.createArrow).toHaveBeenCalledTimes(2);
+  });
+
+  it('finishes a pick with no minimum at once', () => {
+    const { picker, game } = renderPicker();
+    act(() => picker().startArrow(BOLT, undefined, { min: 0, max: 2 }));
+    act(() => picker().finish());
+    expect(picker().pending).toBeNull();
+    expect(game.createArrow).not.toHaveBeenCalled();
+  });
+
+  it('does not start a pick that takes no targets', () => {
+    const { picker } = renderPicker();
+    act(() => picker().startArrow(BOLT, undefined, { min: 0, max: 0 }));
+    expect(picker().pending).toBeNull();
+  });
+
+  it('cancels the rest of a multi-pick on Escape, sending nothing more', () => {
+    const { picker, game } = renderPicker();
+    const a = cardElement(2, ZoneName.TABLE, 21);
+    const b = cardElement(2, ZoneName.TABLE, 22);
+    act(() => picker().startArrow(BOLT, undefined, { min: 1, max: 3 }));
+
+    fireEvent.click(a);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(picker().pending).toBeNull();
+
+    fireEvent.click(b);
+    expect(game.createArrow).toHaveBeenCalledTimes(1);
+  });
+
   it('draws the arrow to a player\'s life total', () => {
     const { picker, game } = renderPicker();
     const life = addElement({ 'data-arrow-target-kind': 'player', 'data-arrow-target-player-id': '2' });
