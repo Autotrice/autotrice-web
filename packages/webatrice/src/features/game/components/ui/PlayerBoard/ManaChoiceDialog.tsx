@@ -74,7 +74,7 @@ export interface ManaChoiceDialogProps {
 
 export default function ManaChoiceDialog(props: ManaChoiceDialogProps) {
   return (
-    <DecisionDockItem order={0} fallbackClassName="flex w-full max-w-sm flex-col items-center">
+    <DecisionDockItem order={0} pendingCount={props.remainingCount} fallbackClassName="flex w-full max-w-sm flex-col items-center">
       <ManaChoiceCard {...props} />
     </DecisionDockItem>
   );

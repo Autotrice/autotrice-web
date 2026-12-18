@@ -17,13 +17,16 @@ interface DecisionDockEntry {
   id: string;
   order: number;
   seq: number;
+  /** Decisions represented by this entry, including the one it shows (e.g. a mana queue's length). */
+  pendingCount: number;
 }
 
 interface DecisionDockContextValue {
   hostElement: HTMLDivElement | null;
   setHostElement: (element: HTMLDivElement | null) => void;
-  register: (id: string, order: number) => () => void;
+  register: (id: string, order: number, pendingCount?: number) => () => void;
   activeId: string | null;
+  /** Total decisions waiting in the dock, counting queues behind a single dialog. */
   count: number;
 }
 
@@ -43,10 +46,16 @@ export function DecisionDockProvider({ children }: { children: ReactNode }) {
   const [entries, setEntries] = useState<DecisionDockEntry[]>([]);
   const nextSeq = useRef(0);
 
-  const register = useCallback((id: string, order: number) => {
+  const register = useCallback((id: string, order: number, pendingCount = 1) => {
     const seq = nextSeq.current;
     nextSeq.current += 1;
-    setEntries((prev) => (prev.some((entry) => entry.id === id) ? prev : [...prev, { id, order, seq }]));
+    setEntries((prev) => {
+      const existing = prev.find((entry) => entry.id === id);
+      if (existing) {
+        return prev.map((entry) => (entry.id === id ? { ...entry, order, pendingCount } : entry));
+      }
+      return [...prev, { id, order, seq, pendingCount }];
+    });
     return () => setEntries((prev) => prev.filter((entry) => entry.id !== id));
   }, []);
 
@@ -60,9 +69,11 @@ export function DecisionDockProvider({ children }: { children: ReactNode }) {
     return first?.id ?? null;
   }, [entries]);
 
+  const count = useMemo(() => entries.reduce((total, entry) => total + entry.pendingCount, 0), [entries]);
+
   const value = useMemo<DecisionDockContextValue>(
-    () => ({ hostElement, setHostElement, register, activeId, count: entries.length }),
-    [hostElement, register, activeId, entries.length],
+    () => ({ hostElement, setHostElement, register, activeId, count }),
+    [hostElement, register, activeId, count],
   );
 
   return <DecisionDockContext.Provider value={value}>{children}</DecisionDockContext.Provider>;
@@ -83,6 +94,11 @@ export function DecisionDockHost() {
 export interface DecisionDockItemProps {
   /** Sort priority within the queue (lower wins the slot; e.g. 0 for mana, 10 for public reveals). */
   order?: number;
+  /**
+   * How many decisions this item represents, including itself. A dialog showing the head of a queue
+   * passes the queue length so the rail's "N more waiting" count covers the rest. Defaults to 1.
+   */
+  pendingCount?: number;
   /** Interactive items are hidden in read-only (spectator/replay) views; informational ones stay. */
   interactive?: boolean;
   /** Wrapper classes when rendered standalone outside `DecisionDockProvider` (e.g. unit tests). */
@@ -92,6 +108,7 @@ export interface DecisionDockItemProps {
 
 export function DecisionDockItem({
   order = 20,
+  pendingCount = 1,
   interactive = true,
   fallbackClassName,
   children,
@@ -106,8 +123,8 @@ export function DecisionDockItem({
     if (!register || suppressed) {
       return undefined;
     }
-    return register(id, order);
-  }, [register, id, order, suppressed]);
+    return register(id, order, pendingCount);
+  }, [register, id, order, pendingCount, suppressed]);
 
   if (!dock) {
     return (

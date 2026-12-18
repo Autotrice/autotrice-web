@@ -15,12 +15,12 @@ interface RailOptions {
   combat?: boolean;
   readOnly?: boolean;
   defending?: boolean;
-  decisions?: Array<{ label: string; order?: number }>;
+  decisions?: Array<{ label: string; order?: number; pendingCount?: number }>;
 }
 
-function DockDecision({ label, order }: { label: string; order?: number }) {
+function DockDecision({ label, order, pendingCount }: { label: string; order?: number; pendingCount?: number }) {
   return (
-    <DecisionDockItem order={order}>
+    <DecisionDockItem order={order} pendingCount={pendingCount}>
       <div data-testid={`decision-${label}`}>{label}</div>
     </DecisionDockItem>
   );
@@ -120,6 +120,19 @@ describe('ActionRail', () => {
     renderRail({ decisions: [{ label: 'only' }] });
     expect(screen.getByTestId('decision-only')).toBeInTheDocument();
     expect(screen.queryByTestId('action-rail-waiting')).not.toBeInTheDocument();
+  });
+
+  it('counts the choices queued behind a single docked dialog as waiting', () => {
+    renderRail({ decisions: [{ label: 'mana', order: 0, pendingCount: 3 }] });
+    expect(screen.getByTestId('decision-mana')).toBeInTheDocument();
+    expect(screen.getByTestId('action-rail-waiting')).toBeInTheDocument();
+    expect(primary().children).toHaveLength(2);
+  });
+
+  it('counts a queued dialog behind an open server prompt too', () => {
+    renderRail({ prompt: 'self', decisions: [{ label: 'mana', order: 0, pendingCount: 3 }] });
+    expect(screen.getByTestId('action-rail-answering')).toBeInTheDocument();
+    expect(screen.getByTestId('action-rail-waiting')).toBeInTheDocument();
   });
 
   it('makes the server prompt the single primary decision and queues every docked decision behind it', () => {

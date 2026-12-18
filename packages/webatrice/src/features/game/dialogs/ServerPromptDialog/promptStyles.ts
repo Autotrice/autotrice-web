@@ -1,6 +1,9 @@
+import { GAME_FOCUS_RING } from '../../components/ui/focusRing';
+
 export const PROMPT_BUTTON = [
   'px-3 py-1.5 rounded-md text-sm font-semibold border border-border-subtle',
   'text-text-primary hover:bg-bg-elevated board-motion transition-colors disabled:opacity-50',
+  GAME_FOCUS_RING,
 ].join(' ');
 
 export const PROMPT_PRIMARY_BUTTON = [

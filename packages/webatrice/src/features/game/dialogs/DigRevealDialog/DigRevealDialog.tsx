@@ -9,7 +9,6 @@ import { useAppDispatch, useAppSelector } from '@app/store';
 import { DecisionDockItem } from '../../components/ActionRail/DecisionDock';
 import { useCardPreviewActions } from '../../components/ui/CardPreviewContext';
 import { useGameId } from '../../components/ui/GameIdContext';
-import { useGameReadOnly } from '../../components/ui/GameReadOnlyContext';
 import PromptCard from '../ServerPromptDialog/PromptCard';
 import { PROMPT_PRIMARY_BUTTON } from '../ServerPromptDialog/promptStyles';
 import { zoneLabel } from '../shared/zoneLabels';
@@ -42,7 +41,6 @@ function DigRevealCard({ gameId, reveal }: { gameId: number; reveal: DigReveal }
   const { t } = useTranslation();
   const dispatch = useAppDispatch();
   const artPacks = useArtPacks();
-  const readOnly = useGameReadOnly();
   const { setHoveredCard } = useCardPreviewActions();
   const playerName = useAppSelector((state) =>
     games.Selectors.getPlayer(state, gameId, reveal.playerId)?.properties.userInfo?.name,
@@ -60,9 +58,7 @@ function DigRevealCard({ gameId, reveal }: { gameId: number; reveal: DigReveal }
       title={t('DigRevealDialog.title', { player, number: reveal.cards.length })}
       testId="dig-reveal-dialog"
       className="max-w-md"
-      footer={readOnly
-        ? undefined
-        : <button type="button" className={PROMPT_PRIMARY_BUTTON} onClick={close}>{t('Common.action.close')}</button>}
+      footer={<button type="button" className={PROMPT_PRIMARY_BUTTON} onClick={close}>{t('Common.action.close')}</button>}
     >
       <p className="mb-3 text-[13px] text-text-secondary" data-testid="dig-reveal-outcome">
         {found
