@@ -2,7 +2,7 @@ export type IssueKind = 'bug' | 'feature' | 'card-effects';
 
 export const ISSUE_KINDS: readonly IssueKind[] = ['bug', 'feature', 'card-effects'];
 
-export const DEFAULT_ISSUE_REPO_URL = 'https://github.com/DanFLewis/webatrice/issues/new';
+export const DEFAULT_ISSUE_REPO_URL = 'https://github.com/Autotrice/autotrice-web/issues/new';
 
 export const MAX_GAME_LOG_LINES = 15;
 export const MAX_DEBUG_LOG_LINES = 25;

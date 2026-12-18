@@ -2,7 +2,7 @@ import { parseDecklist } from './decklistParser';
 import type { HydratedDeck } from './types';
 
 export const PRIORITY_DECK_LABEL = 'deck-priority';
-export const PRIORITY_DECK_REPO_URL = 'https://github.com/DanFLewis/cockatrice-commander/issues/new';
+export const PRIORITY_DECK_REPO_URL = 'https://github.com/Autotrice/autotrice/issues/new';
 export const PRIORITY_COMMANDER_SEPARATOR = ' + ';
 
 export interface PriorityCard {

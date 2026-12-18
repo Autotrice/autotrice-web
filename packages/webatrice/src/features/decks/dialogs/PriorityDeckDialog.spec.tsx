@@ -43,7 +43,7 @@ describe('PriorityDeckDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: /PriorityDeckDialog.open/ }));
 
     const url = openedIssue(open);
-    expect(url.origin + url.pathname).toBe('https://github.com/DanFLewis/cockatrice-commander/issues/new');
+    expect(url.origin + url.pathname).toBe('https://github.com/Autotrice/autotrice/issues/new');
     expect(url.searchParams.get('title')).toBe('Priority deck: Brago Flicker');
     expect(url.searchParams.get('labels')).toBe('deck-priority');
     expect(url.searchParams.get('body')).toBe([
