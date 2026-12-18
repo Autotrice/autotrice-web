@@ -13,7 +13,7 @@ import { counterRender, normalizeCounterType } from './counterRegistry';
 import { CounterOverflow, CounterToken } from './CounterToken';
 import {
   AbilityChip, ChosenPill, CopyOfChip, EotBuffPill, ExertedBadge, GrantedKeywordChips, PhasedOutBadge, PreparedBadge,
-  SummoningSickMarker, SuspectedBadge,
+  SummoningSickMarker, SuspectedBadge, UnlockedDoorsPill,
 } from './CardBadges';
 import { CornerCounter } from './CornerCounter';
 import { setHoveredAbilitySource, type AbilitySourceRef } from '../abilitySourceHighlight';
@@ -77,6 +77,8 @@ interface Props {
   exerted?: boolean;
   /** Server `prepared`: the permanent is prepared (you may cast a copy of its prepare spell); shows the "Prepared" badge. */
   prepared?: boolean;
+  /** Server `unlocked_doors`: the names of a Room permanent's unlocked doors (its halves); shows a pill naming them. */
+  unlockedDoors?: readonly string[];
   /** Phased out: shows the "Phased out" badge (the board dims the card). */
   phasedOut?: boolean;
   /** Server `ability_token`: this stack object is an ability, not a card or a copy; shown as an "Ability: X" chip. */
@@ -112,7 +114,7 @@ interface Props {
 function Card({
   name, scryfallId, pt, basePT, annotation, originalOwnerName, id, faceDown, foil,
   counters, eotBuffs, grantedKeywords, copyOf, chosen, summoningSick, suspected, exerted, prepared, phasedOut,
-  abilityToken, abilitySource, damage, imageUri, generated, landMana, saga,
+  unlockedDoors, abilityToken, abilitySource, damage, imageUri, generated, landMana, saga,
   attachedNames, attachedToName,
 }: Props) {
   const artPacks = useArtPacks();
@@ -228,6 +230,9 @@ function Card({
         ...(suspected && !faceDown ? [t('SeatCard.suspectedTitle')] : []),
         ...(exerted && !faceDown ? [t('SeatCard.exertedTitle')] : []),
         ...(prepared && !faceDown ? [t('SeatCard.preparedTitle')] : []),
+        ...(unlockedDoors?.length
+          ? [t('SeatCard.unlockedDoorsTitle', { doors: unlockedDoors.join(', ') })]
+          : []),
         ...(abilityToken ? [t('SeatCard.abilityTitle', { name })] : []),
         ...(damage && damage > 0 ? [t('SeatCard.damageBadge', { count: damage })] : []),
         ...(chosen ? [t('SeatCard.chosenTitle', { chosen })] : []),
@@ -269,6 +274,7 @@ function Card({
             prepared,
             suspected,
             ...(exerted ? { exerted } : {}),
+            ...(unlockedDoors?.length ? { unlockedDoors: [...unlockedDoors] } : {}),
             phasedOut,
             summoningSick,
             damage,
@@ -406,7 +412,8 @@ function Card({
       )}
       {/* Summoning-sick marker: right edge, just under the name pill, over the art (#222). The top corners cover the
           name, the P/T pill owns the bottom-right, and counters stack down the left edge from the same height. */}
-      {((summoningSick && !copyOf) || suspected || exerted || prepared || chosen || grantedKeywords?.length)
+      {((summoningSick && !copyOf) || suspected || exerted || prepared || chosen || grantedKeywords?.length
+        || unlockedDoors?.length)
         && !faceDown && !abilityToken && (
         <div
           className="absolute right-1 flex flex-col items-end gap-0.5 pointer-events-none"
@@ -416,6 +423,7 @@ function Card({
           {suspected && <SuspectedBadge />}
           {exerted && <ExertedBadge />}
           {chosen && <ChosenPill text={chosen} />}
+          {unlockedDoors && unlockedDoors.length > 0 && <UnlockedDoorsPill doors={unlockedDoors} />}
           <GrantedKeywordChips keywords={grantedKeywords} />
           {summoningSick && !copyOf && <SummoningSickMarker />}
         </div>

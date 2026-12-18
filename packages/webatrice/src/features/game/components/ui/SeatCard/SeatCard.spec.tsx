@@ -438,6 +438,19 @@ describe('SeatCard hover preview', () => {
     expect(store.getPreviewCard()).toMatchObject({ exerted: true });
   });
 
+  it('shows the unlocked doors, in the title too, and publishes them on hover', () => {
+    const store = createCardPreviewStore();
+    const { container } = render(
+      <CardPreviewProvider store={store}>
+        <Card name="Room" unlockedDoors={['Left Door', 'Right Door']} />
+      </CardPreviewProvider>,
+    );
+    expect(container.querySelector('[data-unlocked-doors="Left Door, Right Door"]')).toBeInTheDocument();
+    expect(container.querySelector('.seat-card')?.getAttribute('title')).toContain('SeatCard.unlockedDoorsTitle');
+    enter(container);
+    expect(store.getPreviewCard()).toMatchObject({ unlockedDoors: ['Left Door', 'Right Door'] });
+  });
+
   it('publishes nothing for a face-down card', () => {
     const store = createCardPreviewStore();
     const { container } = render(

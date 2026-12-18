@@ -174,6 +174,30 @@ export const ExertedBadge = memo(function ExertedBadge() {
   );
 });
 
+/** Pill naming a Room permanent's unlocked doors (server `unlocked_doors`), joined with ", ". Informational only. */
+export const UnlockedDoorsPill = memo(function UnlockedDoorsPill({ doors }: { doors?: readonly string[] }) {
+  const { t } = useTranslation();
+  const items = (doors ?? []).map((door) => door.trim()).filter(Boolean);
+  if (items.length === 0) {
+    return null;
+  }
+  const text = items.join(', ');
+  return (
+    <span
+      data-unlocked-doors={text}
+      title={t('SeatCard.unlockedDoorsTitle', { doors: text })}
+      aria-label={t('SeatCard.unlockedDoorsTitle', { doors: text })}
+      className={
+        'inline-block max-w-full truncate rounded bg-over-art-backdrop px-1 py-[1px] '
+        + 'font-bold leading-none text-over-art-text shadow'
+      }
+      style={{ fontSize: 'calc(var(--card-width, 72px) * 0.13)' }}
+    >
+      {text}
+    </span>
+  );
+});
+
 /** "Prepared" badge for a permanent the server reports as `prepared` (its prepare spell may be cast). Informational only. */
 export const PreparedBadge = memo(function PreparedBadge() {
   const { t } = useTranslation();

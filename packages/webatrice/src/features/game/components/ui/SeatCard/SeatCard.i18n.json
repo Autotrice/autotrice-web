@@ -27,6 +27,7 @@
     "exertedTitle": "Exerted: it does not untap during its controller's next untap step",
     "preparedBadge": "Prepared",
     "preparedTitle": "Prepared: you may cast a copy of its prepare spell",
+    "unlockedDoorsTitle": "Unlocked doors: {doors}",
     "summoningSickBadge": "zz",
     "summoningSickTitle": "Summoning sick: cannot attack or use tap abilities yet",
     "abilityChip": "Ability: {name}",

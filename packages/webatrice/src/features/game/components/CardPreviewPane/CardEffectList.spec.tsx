@@ -9,6 +9,7 @@ const ALL = {
   eotBuffs: '+2/+2, trample',
   grantedKeywords: ['Flying', 'Trample'],
   chosen: 'Elf, Red',
+  unlockedDoors: ['Left Door', 'Right Door'],
   copyOf: 'Grizzly Bears',
   prepared: true,
   suspected: true,
@@ -35,13 +36,14 @@ describe('CardEffectList', () => {
   it('lists every effect in a fixed order, with its values', () => {
     const { container } = render(<CardEffectList card={ALL} />);
     expect(kinds(container)).toEqual([
-      'pt-delta', 'eot-buffs', 'granted-keywords', 'chosen', 'copy-of', 'prepared', 'suspected', 'exerted',
-      'phased-out', 'summoning-sick', 'damage', 'owner',
+      'pt-delta', 'eot-buffs', 'granted-keywords', 'chosen', 'unlocked-doors', 'copy-of', 'prepared', 'suspected',
+      'exerted', 'phased-out', 'summoning-sick', 'damage', 'owner',
     ]);
     expect(row(container, 'pt-delta')).toHaveTextContent('+2/+1');
     expect(row(container, 'eot-buffs')).toHaveTextContent('+2/+2, trample');
     expect(row(container, 'granted-keywords')).toHaveTextContent('Flying, Trample');
     expect(row(container, 'chosen')).toHaveTextContent('Elf, Red');
+    expect(row(container, 'unlocked-doors')).toHaveTextContent('Left Door, Right Door');
     expect(row(container, 'copy-of')).toHaveTextContent('Grizzly Bears');
     expect(row(container, 'owner')).toHaveTextContent('Alice');
     expect(row(container, 'damage')).toHaveTextContent('3');
@@ -65,6 +67,19 @@ describe('CardEffectList', () => {
   ])('shows no delta row for %s against %s', (pt, basePT) => {
     const { container } = render(<CardEffectList card={{ name: 'Bears', pt, basePT }} />);
     expect(container.querySelector('[data-effect="pt-delta"]')).toBeNull();
+  });
+
+  it('renders the unlocked doors after chosen and before copy-of, joined with ", "', () => {
+    const { container } = render(
+      <CardEffectList card={{ name: 'Room', chosen: 'Elf', unlockedDoors: ['Left Door', 'Right Door'], copyOf: 'Bear' }} />,
+    );
+    expect(kinds(container)).toEqual(['chosen', 'unlocked-doors', 'copy-of']);
+    expect(row(container, 'unlocked-doors')).toHaveTextContent('Left Door, Right Door');
+  });
+
+  it('drops the unlocked-doors row when the list is empty', () => {
+    const { container } = render(<CardEffectList card={{ name: 'Room', unlockedDoors: [] }} />);
+    expect(container).toBeEmptyDOMElement();
   });
 
   it('drops the chosen row when the choice is empty', () => {
