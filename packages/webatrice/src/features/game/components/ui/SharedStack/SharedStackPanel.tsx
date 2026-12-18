@@ -747,7 +747,7 @@ export default function SharedStackPanel() {
           role="listbox"
           aria-orientation="vertical"
           aria-label={t('SharedStack.label', { count: memberCount })}
-          className="relative flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-3 py-2"
+          className="relative flex min-h-0 flex-1 flex-col items-center overflow-y-auto overflow-x-hidden px-1.5 py-2"
         >
           {items.map((item, i) => {
             const isTop = i === items.length - 1;
