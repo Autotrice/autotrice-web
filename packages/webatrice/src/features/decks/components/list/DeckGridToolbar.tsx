@@ -151,10 +151,15 @@ export interface DeckFolderActions {
   onDownload: () => void;
   onDelete: () => void;
   onShare?: () => void;
+  onShareDecks?: () => void;
   onTogglePublic?: () => void;
 }
 
-function FolderActionsMenu({ folder, actions }: { folder: DeckFolderEntry; actions: DeckFolderActions }) {
+function FolderActionsMenu({ folder, actions, deckCount }: {
+  folder: DeckFolderEntry;
+  actions: DeckFolderActions;
+  deckCount: number;
+}) {
   const { t } = useTranslation();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [rect, setRect] = useState<MenuRect | null>(null);
@@ -183,6 +188,11 @@ function FolderActionsMenu({ folder, actions }: { folder: DeckFolderEntry; actio
           <MenuItem icon={<FolderPlus size={14} />} onSelect={actions.onNewFolder}>{t('DeckGridToolbar.newSubfolder')}</MenuItem>
           {actions.onShare && (
             <MenuItem icon={<Share2 size={14} />} onSelect={actions.onShare}>{t('DeckGridToolbar.shareFolder')}</MenuItem>
+          )}
+          {deckCount > 1 && actions.onShareDecks && (
+            <MenuItem icon={<Share2 size={14} />} onSelect={actions.onShareDecks}>
+              {t('DeckGridToolbar.shareSelectedDecks')}
+            </MenuItem>
           )}
           {actions.onTogglePublic && (
             <MenuItem icon={<Globe size={14} />} onSelect={actions.onTogglePublic}>
@@ -226,7 +236,7 @@ export function DeckGridToolbar({
         <span className="shrink-0 text-[13px] text-text-muted">
           {t('DeckGridToolbar.summary', { decks: deckCount, folders: folderCount })}
         </span>
-        {folder && folderActions && <FolderActionsMenu folder={folder} actions={folderActions} />}
+        {folder && folderActions && <FolderActionsMenu folder={folder} actions={folderActions} deckCount={deckCount} />}
         <div className="ml-auto flex shrink-0 items-center gap-2">
           <FilterSelect<DeckGridSort>
             label={t('DeckGridToolbar.sort')}

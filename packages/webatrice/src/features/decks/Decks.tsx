@@ -112,7 +112,7 @@ function Decks() {
   const sharingSupported = useDeckSharingSupported();
   const share = useDeckShareCreate();
   const visibility = useDeckVisibility();
-  const [shareTarget, setShareTarget] = useState<{ deckId: number } | { folderPath: string } | null>(null);
+  const [shareTarget, setShareTarget] = useState<{ deckIds: number[] } | { folderPath: string } | null>(null);
   const [shareLinksOpen, setShareLinksOpen] = useState(false);
   const [openLinkOpen, setOpenLinkOpen] = useState(false);
 
@@ -132,19 +132,28 @@ function Decks() {
   useShortcut('deck.load', () => setImportOpen(true), { scope: ShortcutScope.DECK_EDITOR, enabled: list.isConnected });
   const shareLinks = useDeckShareLinks(shareLinksOpen);
 
-  const startShare = (target: { deckId: number } | { folderPath: string }) => {
+  const startShare = (target: { deckIds: number[] } | { folderPath: string }) => {
     share.reset();
     setShareTarget(target);
   };
 
-  const createShare = (name: string) => {
+  const createShare = (name: string, deckIds: number[]) => {
     if (!shareTarget || !list.isConnected) {
       return;
     }
     share.create('folderPath' in shareTarget
       ? { name, folderPath: shareTarget.folderPath }
-      : { name, items: [{ deckId: shareTarget.deckId }] });
+      : { name, items: deckIds.map((deckId) => ({ deckId })) });
   };
+
+  const shareDecks = useMemo(() => {
+    if (!shareTarget || !('deckIds' in shareTarget)) {
+      return undefined;
+    }
+    return list.decks
+      .filter((deck) => shareTarget.deckIds.includes(deck.id))
+      .map(({ id, name }) => ({ id, name }));
+  }, [shareTarget, list.decks]);
 
   const openShareLink = (link: DeckShareLink) => {
     setOpenLinkOpen(false);
@@ -217,7 +226,7 @@ function Decks() {
     editDisabledReason: !list.isConnected
       ? t('Decks.grid.disconnected')
       : list.documents.has(deck.id) ? undefined : t('Decks.grid.stillLoading'),
-    onShare: sharingSupported ? () => startShare({ deckId: deck.id }) : undefined,
+    onShare: sharingSupported ? () => startShare({ deckIds: [deck.id] }) : undefined,
     onTogglePublic: sharingSupported ? () => visibility.toggle({ deckId: deck.id }, deck.visibility) : undefined,
     onMove: canMove ? () => setPendingMove(deck) : undefined,
     onDownload: () => files.download([deck], deck.path),
@@ -293,6 +302,9 @@ function Decks() {
               onDownload: () => files.download(list.decksUnder(currentFolder.path), currentFolder.path),
               onDelete: () => setPendingFolderDelete(currentFolder),
               onShare: sharingSupported ? () => startShare({ folderPath: currentFolder.path }) : undefined,
+              onShareDecks: sharingSupported
+                ? () => startShare({ deckIds: list.decks.map((deck) => deck.id) })
+                : undefined,
               onTogglePublic: sharingSupported
                 ? () => visibility.toggle({ folderPath: currentFolder.path }, currentFolder.visibility)
                 : undefined,
@@ -430,6 +442,7 @@ function Decks() {
         open={shareTarget != null}
         defaultName={t('DeckSharing.defaultDecksName')}
         state={share.state}
+        decks={shareDecks}
         onClose={() => {
           share.reset();
           setShareTarget(null);

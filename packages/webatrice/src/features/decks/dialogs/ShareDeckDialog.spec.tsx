@@ -3,13 +3,14 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { DeckShareCreateState } from '../hooks/useDeckSharing';
 import { ShareDeckDialog } from './ShareDeckDialog';
 
-function renderDialog(state: DeckShareCreateState = { status: 'idle' }) {
-  const props = { open: true, defaultName: 'Shared decks', state, onClose: vi.fn(), onCreate: vi.fn() };
+function renderDialog(state: DeckShareCreateState = { status: 'idle' }, decks?: { id: number; name: string }[]) {
+  const props = { open: true, defaultName: 'Shared decks', state, decks, onClose: vi.fn(), onCreate: vi.fn() };
   render(<ShareDeckDialog {...props} />);
   return props;
 }
 
 const nameField = () => screen.getByRole('textbox', { name: 'DeckSharing.nameLabel' });
+const threeDecks = [{ id: 1, name: 'Alpha' }, { id: 2, name: 'Beta' }, { id: 3, name: 'Gamma' }];
 
 describe('ShareDeckDialog', () => {
   it('starts from desktop\'s default name and creates the link with the typed one', async () => {
@@ -17,14 +18,52 @@ describe('ShareDeckDialog', () => {
     expect(nameField()).toHaveValue('Shared decks');
     fireEvent.change(nameField(), { target: { value: '  Cube  ' } });
     fireEvent.click(screen.getByRole('button', { name: /DeckSharing.create/ }));
-    await waitFor(() => expect(props.onCreate).toHaveBeenCalledWith('Cube'));
+    await waitFor(() => expect(props.onCreate).toHaveBeenCalledWith('Cube', []));
   });
 
   it('falls back to the default name when left empty, like desktop', async () => {
     const props = renderDialog();
     fireEvent.change(nameField(), { target: { value: '   ' } });
     fireEvent.click(screen.getByRole('button', { name: /DeckSharing.create/ }));
-    await waitFor(() => expect(props.onCreate).toHaveBeenCalledWith('Shared decks'));
+    await waitFor(() => expect(props.onCreate).toHaveBeenCalledWith('Shared decks', []));
+  });
+
+  it('starts with every deck checked and shares the ones left checked', async () => {
+    const props = renderDialog({ status: 'idle' }, threeDecks);
+    for (const deck of threeDecks) {
+      expect(screen.getByRole('checkbox', { name: deck.name })).toBeChecked();
+    }
+    expect(screen.getByText('(3/3)')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Beta' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Gamma' }));
+    expect(screen.getByText('(1/3)')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /DeckSharing.create/ }));
+    await waitFor(() => expect(props.onCreate).toHaveBeenCalledWith('Shared decks', [1]));
+  });
+
+  it('disables Create and says why when no deck is checked', () => {
+    renderDialog({ status: 'idle' }, threeDecks);
+    for (const deck of threeDecks) {
+      fireEvent.click(screen.getByRole('checkbox', { name: deck.name }));
+    }
+    expect(screen.getByRole('button', { name: /DeckSharing.create/ })).toBeDisabled();
+    expect(screen.getByText('DeckSharing.noDecksSelected')).toBeInTheDocument();
+  });
+
+  it('skips the checklist for a single deck but still sends its id', async () => {
+    const props = renderDialog({ status: 'idle' }, [{ id: 7, name: 'Only deck' }]);
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /DeckSharing.create/ }));
+    await waitFor(() => expect(props.onCreate).toHaveBeenCalledWith('Shared decks', [7]));
+  });
+
+  it('keeps the created link and copy feedback when a deck list was offered', () => {
+    renderDialog({ status: 'created', link: 'https://x/#share=t', expiresAt: 1n, itemCount: 3, copied: true }, threeDecks);
+    expect(screen.getByRole('textbox', { name: 'DeckSharing.linkLabel' })).toHaveValue('https://x/#share=t');
+    expect(screen.getByRole('status')).toHaveTextContent('DeckSharing.createdCopied');
+    expect(screen.queryByRole('checkbox')).toBeNull();
   });
 
   it('waits for the server', () => {

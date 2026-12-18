@@ -71,6 +71,28 @@ it('offers folder actions only for a folder', () => {
   expect(onDelete).toHaveBeenCalledOnce();
 });
 
+it('offers sharing several decks when the folder holds more than one', () => {
+  const onShareDecks = vi.fn();
+  setup({
+    folder,
+    deckCount: 2,
+    folderActions: { onNewFolder: vi.fn(), onDownload: vi.fn(), onDelete: vi.fn(), onShareDecks },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'DeckGridToolbar.folderActions' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'DeckGridToolbar.shareSelectedDecks' }));
+  expect(onShareDecks).toHaveBeenCalledOnce();
+});
+
+it('hides the multi-deck share for a folder with a single deck', () => {
+  setup({
+    folder,
+    deckCount: 1,
+    folderActions: { onNewFolder: vi.fn(), onDownload: vi.fn(), onDelete: vi.fn(), onShareDecks: vi.fn() },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'DeckGridToolbar.folderActions' }));
+  expect(screen.queryByRole('menuitem', { name: 'DeckGridToolbar.shareSelectedDecks' })).toBeNull();
+});
+
 it('has no folder actions at the root', () => {
   setup();
   expect(screen.queryByRole('button', { name: 'DeckGridToolbar.folderActions' })).toBeNull();

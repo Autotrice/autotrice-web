@@ -108,10 +108,10 @@ describe('Decks sharing (Servatrice 3.1)', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: item }));
   }
 
-  function renderLoaded(preloadedState = connected31State) {
+  function renderLoaded(preloadedState = connected31State, deckList = storage) {
     const rendered = renderWithProviders(<Decks />, { preloadedState });
     act(() => {
-      rendered.store.dispatch(server.Actions.backendDecks({ deckList: storage }));
+      rendered.store.dispatch(server.Actions.backendDecks({ deckList }));
     });
     return rendered;
   }
@@ -153,6 +153,39 @@ describe('Decks sharing (Servatrice 3.1)', () => {
       name: 'DeckSharing.defaultDecksName',
       folderPath: 'Cube',
     }, expect.any(String)));
+  });
+
+  it('shares a hand-picked set of the folder\'s decks in one link', async () => {
+    const several = create(Response_DeckListSchema, {
+      root: create(ServerInfo_DeckStorage_FolderSchema, {
+        items: [
+          create(ServerInfo_DeckStorage_TreeItemSchema, {
+            name: 'Cube',
+            folder: create(ServerInfo_DeckStorage_FolderSchema, {
+              items: [
+                create(ServerInfo_DeckStorage_TreeItemSchema, {
+                  id: 4, name: 'Elves', file: create(ServerInfo_DeckStorage_FileSchema, { creationTime: 1 }),
+                }),
+                create(ServerInfo_DeckStorage_TreeItemSchema, {
+                  id: 6, name: 'Goblins', file: create(ServerInfo_DeckStorage_FileSchema, { creationTime: 2 }),
+                }),
+              ],
+            }),
+          }),
+        ],
+      }),
+    });
+    const { webClient } = renderLoaded(connected31State, several);
+    folderAction('Cube', 'DeckGridToolbar.shareSelectedDecks');
+    expect(screen.getByRole('checkbox', { name: 'Elves' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Goblins' })).toBeChecked();
+
+    fireEvent.click(screen.getByRole('button', { name: /DeckSharing.create/ }));
+    await waitFor(() => expect(webClient.request.session.deckShareCreate).toHaveBeenCalledWith({
+      name: 'DeckSharing.defaultDecksName',
+      items: [{ deckId: 6 }, { deckId: 4 }],
+    }, expect.any(String)));
+    expect(webClient.request.session.deckShareCreate).toHaveBeenCalledOnce();
   });
 
   it('publishes and unpublishes, and reports a rejected change', () => {

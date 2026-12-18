@@ -163,7 +163,7 @@ const DeckEditor = () => {
     }
   };
 
-  const createShare = (name: string) => {
+  const createShare = (name: string, _deckIds: number[]) => {
     if (!editor.deck || !isConnected) {
       return;
     }
@@ -614,6 +614,7 @@ const DeckEditor = () => {
           open={shareOpen && !frame.readOnly}
           defaultName={t('DeckSharing.defaultDeckName')}
           state={share.state}
+          decks={[{ id: deckId ?? 0, name: deck.name }]}
           onClose={() => {
             share.reset();
             setShareOpen(false);
