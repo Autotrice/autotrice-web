@@ -12,8 +12,23 @@ export interface PendingTargetSource extends ArrowSource {
   name: string;
 }
 
+export interface ArrowTargetCounts {
+  min: number;
+  max: number;
+}
+
 export type PendingTarget =
-  | { kind: 'arrow'; source: PendingTargetSource; accepts?: (target: ArrowTarget) => boolean }
+  | {
+    kind: 'arrow';
+    source: PendingTargetSource;
+    accepts?: (target: ArrowTarget) => boolean;
+    /** Least number of targets the spell needs. */
+    min: number;
+    /** Most number of targets it takes. */
+    max: number;
+    /** Targets already sent for this pick. */
+    picked: number;
+  }
   | { kind: 'attach'; source: PendingTargetSource; extraSourceIds: readonly number[] };
 
 export interface PendingTargetPicker {
@@ -21,11 +36,14 @@ export interface PendingTargetPicker {
   pointer: PendingPointerStore;
   /**
    * `accepts` limits the pick to some targets: any other click is left alone and the pick stays
-   * active until an accepted target is picked or it is cancelled.
+   * active until an accepted target is picked or it is cancelled. `counts` is the server's target
+   * range (default one); a pick with `max` 0 never starts.
    */
-  startArrow(source: PendingTargetSource, accepts?: (target: ArrowTarget) => boolean): void;
+  startArrow(source: PendingTargetSource, accepts?: (target: ArrowTarget) => boolean, counts?: ArrowTargetCounts): void;
   startAttach(source: PendingTargetSource, extraSourceIds?: readonly number[]): void;
   cancel(): void;
+  /** Ends an arrow pick once it has at least its minimum targets; otherwise does nothing. */
+  finish(): void;
   pick(target: ArrowTarget): boolean;
   pickArrowAt(element: Element | null): boolean;
   pickAttachTarget(target: ArrowTarget): boolean;
@@ -48,11 +66,20 @@ export function usePendingTarget(gameId: number | undefined): PendingTargetPicke
       return false;
     }
     const { source } = current;
-    const plan: ArrowPlan = current.kind === 'arrow'
-      ? planArrow(source, target, localPlayerId)
-      : planAttach(source.playerId, [source.cardId, ...current.extraSourceIds], target);
+    if (current.kind === 'attach') {
+      const plan: ArrowPlan = planAttach(source.playerId, [source.cardId, ...current.extraSourceIds], target);
+      sendArrowPlan(plan, targetCommandsFor);
+      setPending(null);
+      return true;
+    }
+    const plan = planArrow(source, target, localPlayerId);
+    if (plan.kind === 'none') {
+      setPending(null);
+      return true;
+    }
     sendArrowPlan(plan, targetCommandsFor);
-    setPending(null);
+    const picked = current.picked + 1;
+    setPending(picked >= current.max ? null : { ...current, picked });
     return true;
   }, [localPlayerId, targetCommandsFor, setPending]);
 
@@ -111,11 +138,27 @@ export function usePendingTarget(gameId: number | undefined): PendingTargetPicke
   }, [active, pointer, setPending]);
 
   const actions = useMemo(() => ({
-    startArrow: (source: PendingTargetSource, accepts?: (target: ArrowTarget) => boolean) =>
-      setPending({ kind: 'arrow', source, accepts }),
+    startArrow: (
+      source: PendingTargetSource,
+      accepts?: (target: ArrowTarget) => boolean,
+      counts: ArrowTargetCounts = { min: 1, max: 1 },
+    ) => {
+      const min = Math.max(0, counts.min);
+      const max = Math.max(min, counts.max);
+      if (max === 0) {
+        return;
+      }
+      setPending({ kind: 'arrow', source, accepts, min, max, picked: 0 });
+    },
     startAttach: (source: PendingTargetSource, extraSourceIds: readonly number[] = []) =>
       setPending({ kind: 'attach', source, extraSourceIds }),
     cancel: () => setPending(null),
+    finish: () => {
+      const current = pendingRef.current;
+      if (current?.kind === 'arrow' && current.picked >= current.min) {
+        setPending(null);
+      }
+    },
     pick: (target: ArrowTarget) => resolve(target),
     pickAttachTarget: (target: ArrowTarget) => resolve(target, 'attach'),
     pickArrowAt: (element: Element | null) => {

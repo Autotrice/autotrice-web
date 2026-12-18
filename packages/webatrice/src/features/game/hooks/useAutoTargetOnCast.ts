@@ -11,6 +11,7 @@ import { makeCardKey, makePlayerKey } from '../utils/CardRegistry/CardRegistryCo
 import { useGameAccess } from './useGameAccess';
 import type { PendingTargetPicker } from './usePendingTarget';
 import { arrowTargetKey } from './useArrowDrag';
+import { targetCountsFromResponse } from './useValidTargets';
 
 /** Server status: OK. The legal lists are only meaningful for this status. */
 const STATUS_OK = 0;
@@ -50,8 +51,9 @@ function usePointerHeld() {
 
 /**
  * When the local player's own spell or ability lands on their stack, asks the server whether it has
- * legal targets and, if so, starts a click-to-target pick from it, limited to those targets. The pick is one target: the proto
- * has no target count. Cards already on the stack when the game (or seat) is first seen are ignored.
+ * legal targets and, if so, starts a click-to-target pick from it, limited to those targets and to
+ * the server's target counts. A spell that takes no targets starts nothing. Cards already on the
+ * stack when the game (or seat) is first seen are ignored.
  */
 export function useAutoTargetOnCast({ gameId, pendingTarget, dragActive, readOnly }: UseAutoTargetOnCastArgs): void {
   const preference = usePreference('autoTargetOnCast');
@@ -121,6 +123,10 @@ export function useAutoTargetOnCast({ gameId, pendingTarget, dragActive, readOnl
           if (!alive.current || mine !== token.current || resp.status !== STATUS_OK) {
             return;
           }
+          const { minTargets, maxTargets } = targetCountsFromResponse(resp);
+          if (maxTargets === 0) {
+            return;
+          }
           if (resp.legalCards.length + resp.legalPlayerIds.length === 0) {
             return;
           }
@@ -154,6 +160,7 @@ export function useAutoTargetOnCast({ gameId, pendingTarget, dragActive, readOnl
           pendingRef.current.startArrow(
             { playerId: localPlayerId, zone: ZoneName.STACK, cardId, name: card?.name ?? '' },
             (target) => accepted.has(arrowTargetKey(target)),
+            { min: minTargets, max: maxTargets },
           );
         },
         () => {},

@@ -1,15 +1,39 @@
 import { create } from '@bufbuild/protobuf';
-import { cleanup, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { Phase } from '@cockatrice/datatrice';
+import { ZoneName } from '@cockatrice/sockatrice';
 import { ServerInfo_PromptSchema, ServerInfo_CombatSchema } from '@cockatrice/sockatrice/generated';
 
 import { createMockWebClient, renderWithProviders } from '../../../../__test-utils__';
 import { buildSeatGameState } from '../../__test-utils__/seatFixtures';
+import { createPendingPointerStore } from '../../hooks/pendingPointerStore';
+import type { PendingTarget, PendingTargetPicker } from '../../hooks/usePendingTarget';
 import { GameIdProvider } from '../ui/GameIdContext';
 import { GameReadOnlyProvider } from '../ui/GameReadOnlyContext';
+import { PendingTargetProvider } from '../ui/PendingTargetContext';
 import ActionRail from './ActionRail';
 
-function renderRail(opts: { prompt?: 'self' | 'other'; combat?: boolean; readOnly?: boolean; defending?: boolean } = {}) {
+function pickerStub(pending: PendingTarget | null): PendingTargetPicker {
+  return {
+    pending,
+    pointer: createPendingPointerStore(),
+    startArrow: vi.fn(),
+    startAttach: vi.fn(),
+    cancel: vi.fn(),
+    finish: vi.fn(),
+    pick: vi.fn(() => false),
+    pickArrowAt: vi.fn(() => false),
+    pickAttachTarget: vi.fn(() => false),
+  };
+}
+
+function renderRail(opts: {
+  prompt?: 'self' | 'other';
+  combat?: boolean;
+  readOnly?: boolean;
+  defending?: boolean;
+  pending?: PendingTarget | null;
+} = {}) {
   const preloadedState = buildSeatGameState({
     localPlayerId: 1,
     seats: [{ playerId: 1, name: 'Alice' }, { playerId: 2, name: 'Bob' }],
@@ -39,15 +63,27 @@ function renderRail(opts: { prompt?: 'self' | 'other'; combat?: boolean; readOnl
       attack: [{ attackerPlayerId: 1, attackerCardId: 3, defenderPlayerId: 2, defenderCardId: -1 }],
     });
   }
-  return renderWithProviders(
+  const picker = pickerStub(opts.pending ?? null);
+  const view = renderWithProviders(
     <GameIdProvider value={1}>
-      <GameReadOnlyProvider value={opts.readOnly ?? false}><ActionRail /></GameReadOnlyProvider>
+      <GameReadOnlyProvider value={opts.readOnly ?? false}>
+        <PendingTargetProvider value={picker}><ActionRail /></PendingTargetProvider>
+      </GameReadOnlyProvider>
     </GameIdProvider>,
     { preloadedState, webClient: createMockWebClient() },
   );
+  return { ...view, picker };
 }
 
 const primary = () => screen.getByTestId('action-rail-primary');
+
+const arrowPick = (picked: number, min = 2, max = 3): PendingTarget => ({
+  kind: 'arrow',
+  source: { playerId: 1, zone: ZoneName.STACK, cardId: 50, name: 'Bolt' },
+  min,
+  max,
+  picked,
+});
 
 describe('ActionRail', () => {
   it('has no items in either slot when nothing is pending (zero height via CSS)', () => {
@@ -84,5 +120,31 @@ describe('ActionRail', () => {
   it('hides combat actions when read-only', () => {
     renderRail({ combat: true, readOnly: true });
     expect(screen.queryByTestId('combat-bar')).not.toBeInTheDocument();
+  });
+
+  it('shows a multi-target pick with Done disabled below the minimum', () => {
+    renderRail({ pending: arrowPick(1) });
+    expect(screen.getByTestId('target-pick-bar')).toBeInTheDocument();
+    expect(screen.getByTestId('target-pick-done')).toBeDisabled();
+  });
+
+  it('enables Done at the minimum, finishes on Done and cancels on Skip', () => {
+    const { picker } = renderRail({ pending: arrowPick(2) });
+    const done = screen.getByTestId('target-pick-done');
+    expect(done).toBeEnabled();
+    fireEvent.click(done);
+    expect(picker.finish).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByTestId('target-pick-skip'));
+    expect(picker.cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows no target bar for a single-target pick', () => {
+    renderRail({ pending: arrowPick(0, 1, 1) });
+    expect(screen.queryByTestId('target-pick-bar')).not.toBeInTheDocument();
+  });
+
+  it('shows no target bar when read-only', () => {
+    renderRail({ pending: arrowPick(1), readOnly: true });
+    expect(screen.queryByTestId('target-pick-bar')).not.toBeInTheDocument();
   });
 });
