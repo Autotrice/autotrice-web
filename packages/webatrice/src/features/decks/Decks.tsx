@@ -25,6 +25,7 @@ import type { DecksLocationState } from './deckShortcuts';
 import type { FlatDeck } from './deckTree';
 import { CreateDeckDialog } from './dialogs/CreateDeckDialog';
 import { CreateFolderDialog } from './dialogs/CreateFolderDialog';
+import { DeckHistoryDialog } from './dialogs/DeckHistoryDialog';
 import { DeckShareLinksDialog } from './dialogs/DeckShareLinksDialog';
 import { DeckStorageEditDialog } from './dialogs/DeckStorageEditDialog';
 import { DeleteDeckDialog } from './dialogs/DeleteDeckDialog';
@@ -108,6 +109,7 @@ function Decks() {
   const [pendingFolderDelete, setPendingFolderDelete] = useState<DeckFolderEntry | null>(null);
   const [pendingMove, setPendingMove] = useState<FlatDeck | null>(null);
   const [pendingEdit, setPendingEdit] = useState<{ kind: DeckStorageEditKind; deck: FlatDeck } | null>(null);
+  const [historyDeck, setHistoryDeck] = useState<FlatDeck | null>(null);
 
   const sharingSupported = useDeckSharingSupported();
   const share = useDeckShareCreate();
@@ -223,6 +225,7 @@ function Decks() {
   const deckActions = ({ deck }: DeckTileView): DeckActions => ({
     onOpen: () => openDeckById(deck.id),
     onEdit: (kind) => setPendingEdit({ kind, deck }),
+    onHistory: list.isConnected ? () => setHistoryDeck(deck) : undefined,
     editDisabledReason: !list.isConnected
       ? t('Decks.grid.disconnected')
       : list.documents.has(deck.id) ? undefined : t('Decks.grid.stillLoading'),
@@ -396,6 +399,16 @@ function Decks() {
           xml={list.documents.get(pendingEdit.deck.id)!}
           onSaved={list.detailsSaved}
           onClose={() => setPendingEdit(null)}
+        />
+      )}
+
+      {historyDeck && list.documents.has(historyDeck.id) && (
+        <DeckHistoryDialog
+          key={historyDeck.id}
+          deck={historyDeck}
+          xml={list.documents.get(historyDeck.id)!}
+          onRestored={list.detailsSaved}
+          onClose={() => setHistoryDeck(null)}
         />
       )}
 

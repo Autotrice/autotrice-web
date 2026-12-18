@@ -1,5 +1,6 @@
 import { create } from '@bufbuild/protobuf';
 import {
+  DeckVersionInfoSchema,
   Response_DeckListSchema,
   ServerInfo_DeckShareSummarySchema,
   ServerInfo_DeckStorage_FileSchema,
@@ -172,6 +173,38 @@ describe('deckSharesMine / deckShareRemoved', () => {
   it('leaves an unlisted share list unlisted', () => {
     const result = serverReducer(makeServerState({ deckSharesMine: null }), Actions.deckShareRemoved({ shareId: 1 }));
     expect(result.deckSharesMine).toBeNull();
+  });
+});
+
+describe('deckHistoryListed', () => {
+  it('stores the listed versions for the deck', () => {
+    const versions = [
+      create(DeckVersionInfoSchema, { versionNo: 2, createdAt: 20n, createdByClientid: 'b', content: '<after/>' }),
+      create(DeckVersionInfoSchema, { versionNo: 1, createdAt: 10n, createdByClientid: 'a', content: '<before/>' }),
+    ];
+    const result = serverReducer(makeServerState(), Actions.deckHistoryListed({ deckId: 7, versions }));
+    expect(result.deckHistory).toEqual({ deckId: 7, versions });
+  });
+
+  it('keeps its own copy of the versions array', () => {
+    const versions = [create(DeckVersionInfoSchema, { versionNo: 1 })];
+    const result = serverReducer(makeServerState(), Actions.deckHistoryListed({ deckId: 7, versions }));
+    versions.push(create(DeckVersionInfoSchema, { versionNo: 2 }));
+    expect(result.deckHistory!.versions).toHaveLength(1);
+  });
+
+  it('replaces the previous deck\'s history', () => {
+    const state = makeServerState({
+      deckHistory: { deckId: 1, versions: [create(DeckVersionInfoSchema, { versionNo: 9 })] },
+    });
+    const next = [create(DeckVersionInfoSchema, { versionNo: 1 })];
+    const result = serverReducer(state, Actions.deckHistoryListed({ deckId: 2, versions: next }));
+    expect(result.deckHistory).toEqual({ deckId: 2, versions: next });
+  });
+
+  it('is cleared with the rest of the session', () => {
+    const state = makeServerState({ deckHistory: { deckId: 1, versions: [] } });
+    expect(serverReducer(state, Actions.clearStore()).deckHistory).toBeNull();
   });
 });
 

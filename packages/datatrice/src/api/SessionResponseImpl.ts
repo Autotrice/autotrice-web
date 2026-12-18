@@ -7,6 +7,7 @@ import {
   Event_ServerShutdown,
   Event_UserMessage,
   Response_DeckDownload,
+  Response_DeckHistoryList,
   Response_DeckList,
   Response_DeckShareCreate,
   Response_DeckShareList,
@@ -346,6 +347,10 @@ export class SessionResponseImpl implements WebsocketTypes.ISessionResponse {
 
   downloadServerDeck(deckId: number, response: Response_DeckDownload, requestId?: string): void {
     this.store.dispatch(ServerActions.deckDownloaded({ deckId, deck: response.deck, requestId }));
+  }
+
+  deckHistoryListed(deckId: number, response: Response_DeckHistoryList, requestId?: string): void {
+    this.store.dispatch(ServerActions.deckHistoryListed({ deckId, versions: response.versions, requestId }));
   }
 
   replayDownloaded(replayId: number, response: Response_ReplayDownload): void {

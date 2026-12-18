@@ -5,6 +5,7 @@ import {
   FileText,
   FolderInput,
   Globe,
+  History,
   ImageIcon,
   MoreHorizontal,
   Pencil,
@@ -24,6 +25,7 @@ export interface DeckActions {
   onOpen: () => void;
   onEdit?: (kind: DeckStorageEditKind) => void;
   editDisabledReason?: string;
+  onHistory?: () => void;
   onShare?: () => void;
   onTogglePublic?: () => void;
   onMove?: () => void;
@@ -88,6 +90,9 @@ export function DeckActionsMenu({ deck, actions, onOpenChange }: {
             <MenuItem icon={<Globe size={14} />} onSelect={actions.onTogglePublic}>
               {t(deck.visibility === 'public' ? 'DeckActionsMenu.makePrivate' : 'DeckActionsMenu.makePublic')}
             </MenuItem>
+          )}
+          {actions.onHistory && (
+            <MenuItem icon={<History size={14} />} onSelect={actions.onHistory}>{t('DeckActionsMenu.history')}</MenuItem>
           )}
           {onEdit && (
             <>

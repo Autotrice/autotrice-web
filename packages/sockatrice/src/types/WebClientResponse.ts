@@ -9,6 +9,7 @@ import type {
   Response_CardArtRuleEntry,
   Response_DeckShareCreate,
   Response_DeckShareList,
+  Response_DeckHistoryList,
   Response_GetServerStats,
   Response_ReplayDownloadByGameId,
   Response_ReportStats,
@@ -151,6 +152,7 @@ export interface ISessionResponse {
   updateServerDeck?(deckId: number, treeItem: ServerInfo_DeckStorage_TreeItem | undefined): void;
   updateServerDeckFailed?(deckId: number, responseCode: number, failure?: CommandFailure): void;
   downloadServerDeck(deckId: number, response: Response_DeckDownload, requestId?: RequestId): void;
+  deckHistoryListed?(deckId: number, response: Response_DeckHistoryList, requestId?: RequestId): void;
   createServerDeckDir(path: string, dirName: string, requestId?: RequestId): void;
   deleteServerDeckDir(path: string): void;
   replayList(matchList: ServerInfo_ReplayMatch[], requestId?: RequestId): void;
@@ -288,6 +290,7 @@ export type SessionCommandName =
   | 'deckListOtherUser'
   | 'deckSetVisibility'
   | 'deckDownloadPublic'
+  | 'deckHistoryList'
   | 'reportMyList'
   | 'reportDetails';
 
