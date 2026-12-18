@@ -256,6 +256,16 @@ function renderCommanderZoneChange(
   });
 }
 
+function renderCommanderPairing(
+  params: LogParamsByKind['commanderPairing'], context: LogContext,
+): FormattedLog | null {
+  const { playerName, line, c } = context;
+  const key = params.paired ? 'paired' : 'unpaired';
+  return line(`GameLog.commanderPairing.${key}`, {
+    actor: p(playerName(params.actor)), card: c(params.cardName), reason: params.reason,
+  });
+}
+
 function renderCardResolved(params: LogParamsByKind['cardResolved'], context: LogContext): FormattedLog | null {
   const { playerName, line, c } = context;
   return line('GameLog.cardResolved.message', { actor: p(playerName(params.actor)), card: c(params.cardName) });
@@ -393,6 +403,13 @@ function renderSpellLeftStack(params: LogParamsByKind['spellLeftStack'], context
     : line('GameLog.spellLeftStack.message', { card: c(params.cardName) });
 }
 
+function renderCastRestricted(params: LogParamsByKind['castRestricted'], context: LogContext): FormattedLog | null {
+  const { playerName, line, c } = context;
+  return line('GameLog.castRestricted.message', {
+    actor: p(playerName(params.actor)), card: c(params.cardName), reason: params.reason,
+  });
+}
+
 function renderLoyaltyZero(params: LogParamsByKind['loyaltyZero'], context: LogContext): FormattedLog | null {
   return context.line('GameLog.loyaltyZero.message', { card: context.c(params.cardName) });
 }
@@ -416,6 +433,20 @@ function renderTriggerFloodCapped(params: LogParamsByKind['triggerFloodCapped'],
 
 function renderEotBuffsCleared(params: LogParamsByKind['eotBuffsCleared'], context: LogContext): FormattedLog | null {
   return context.line('GameLog.eotBuffsCleared.message', { count: n(params.count) });
+}
+
+function renderEffectStaticsEnded(
+  params: LogParamsByKind['effectStaticsEnded'], context: LogContext,
+): FormattedLog | null {
+  const key = params.count === 1 ? 'one' : 'many';
+  return context.line(`GameLog.effectStaticsEnded.${key}`, { count: n(params.count) });
+}
+
+function renderLandPlayLimit(params: LogParamsByKind['landPlayLimit'], context: LogContext): FormattedLog | null {
+  const { playerName, line, c } = context;
+  return line('GameLog.landPlayLimit.message', {
+    actor: p(playerName(params.actor)), card: c(params.cardName), count: n(params.count),
+  });
 }
 
 function renderControlChanged(params: LogParamsByKind['controlChanged'], context: LogContext): FormattedLog | null {
@@ -454,6 +485,27 @@ function renderAltCostPaid(params: LogParamsByKind['altCostPaid'], context: LogC
   const { playerName, line, c } = context;
   const values = { actor: p(playerName(params.actor)), card: c(params.cardName), cost: params.cost };
   return line(params.cost ? 'GameLog.altCostPaid.withCost' : 'GameLog.altCostPaid.message', values);
+}
+
+/** COST_PAID's reason lists what was spent; advisory issues follow the first ';'. */
+function splitCostReason(reason: string): { spent: string; advisory: string } {
+  const separator = reason.indexOf(';');
+  if (separator < 0) {
+    return { spent: reason.trim(), advisory: '' };
+  }
+  return { spent: reason.slice(0, separator).trim(), advisory: reason.slice(separator + 1).trim() };
+}
+
+function renderCostPaid(params: LogParamsByKind['costPaid'], context: LogContext): FormattedLog | null {
+  const { playerName, line, c } = context;
+  const { spent, advisory } = splitCostReason(params.reason);
+  const values = {
+    actor: p(playerName(params.actor)), card: c(params.cardName), count: n(params.count), spent, advisory,
+  };
+  if (advisory) {
+    return line('GameLog.costPaid.advisory', values);
+  }
+  return spent ? line('GameLog.costPaid.spent', values) : line('GameLog.costPaid.message', values);
 }
 
 function renderManaAdded(params: LogParamsByKind['manaAdded'], context: LogContext): FormattedLog | null {
@@ -809,6 +861,7 @@ export function formatLogDescriptor(entry: LogDescriptor, t: TFunction): Formatt
     case 'handSizeExceeded': return renderHandSizeExceeded(entry.params, context)!;
     case 'gameEndEffect': return renderGameEndEffect(entry.params, context)!;
     case 'commanderZoneChange': return renderCommanderZoneChange(entry.params, context)!;
+    case 'commanderPairing': return renderCommanderPairing(entry.params, context)!;
     case 'cardResolved': return renderCardResolved(entry.params, context)!;
     case 'cardPartiallyResolved': return renderCardPartiallyResolved(entry.params, context)!;
     case 'resolveRefused': return renderResolveRefused(entry.params, context)!;
@@ -828,10 +881,13 @@ export function formatLogDescriptor(entry: LogDescriptor, t: TFunction): Formatt
     case 'damagePrevented': return renderDamagePrevented(entry.params, context)!;
     case 'altCastExiled': return renderAltCastExiled(entry.params, context)!;
     case 'spellLeftStack': return renderSpellLeftStack(entry.params, context)!;
+    case 'castRestricted': return renderCastRestricted(entry.params, context)!;
     case 'undoResolveFailed': return renderUndoResolveFailed(entry.params, context)!;
     case 'monarchDraw': return renderMonarchDraw(entry.params, context)!;
     case 'triggerFloodCapped': return renderTriggerFloodCapped(entry.params, context)!;
     case 'eotBuffsCleared': return renderEotBuffsCleared(entry.params, context)!;
+    case 'effectStaticsEnded': return renderEffectStaticsEnded(entry.params, context)!;
+    case 'landPlayLimit': return renderLandPlayLimit(entry.params, context)!;
     case 'controlChanged': return renderControlChanged(entry.params, context)!;
     case 'spellCountered': return renderSpellCountered(entry.params, context)!;
     case 'enteredTapped': return renderEnteredTapped(entry.params, context)!;
@@ -841,6 +897,7 @@ export function formatLogDescriptor(entry: LogDescriptor, t: TFunction): Formatt
     case 'manaAdded': return renderManaAdded(entry.params, context)!;
     case 'cycled': return renderCycled(entry.params, context)!;
     case 'altCostPaid': return renderAltCostPaid(entry.params, context);
+    case 'costPaid': return renderCostPaid(entry.params, context)!;
     case 'librarySearched': return renderLibrarySearched(entry.params, context)!;
     case 'manaRefused': return renderManaRefused(entry.params, context)!;
     case 'manaUndone': return renderManaUndone(entry.params, context)!;

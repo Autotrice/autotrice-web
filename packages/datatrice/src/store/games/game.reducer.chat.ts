@@ -22,6 +22,7 @@ import {
   formatUndoDrawFailed,
   formatCommanderDamageLethal,
   formatCommanderZoneChange,
+  formatCommanderPairing,
   formatEmptyLibraryDraw,
   formatHandSizeExceeded,
   formatGameEndEffect,
@@ -46,9 +47,12 @@ import {
   formatDamagePrevented,
   formatAltCastExiled,
   formatSpellLeftStack,
+  formatCastRestricted,
   formatUndoResolveFailed,
   formatTriggerFloodCapped,
   formatEotBuffsCleared,
+  formatEffectStaticsEnded,
+  formatLandPlayLimit,
   formatControlChanged,
   formatSpellCountered,
   formatEnteredTapped,
@@ -58,6 +62,7 @@ import {
   formatManaAdded,
   formatCycled,
   formatAltCostPaid,
+  formatCostPaid,
   formatManaRefused,
   formatManaUndone,
   formatUndoManaFailed,
@@ -315,6 +320,12 @@ export const chatReducers = {
           formatSpellLeftStack(game, playerId, noticeCardName(details), details?.zoneName ?? ''),
           time);
         break;
+      case Event_GameLogNotice_NoticeType.CAST_RESTRICTED:
+        pushEventMessage(
+          game, playerId,
+          formatCastRestricted(game, playerId, noticeCardName(details), details?.reason ?? ''),
+          time);
+        break;
       case Event_GameLogNotice_NoticeType.UNDO_RESOLVE_FAILED:
         pushEventMessage(
           game, playerId, formatUndoResolveFailed(game, playerId, details?.cardName ?? '', details?.reason ?? ''), time);
@@ -324,6 +335,15 @@ export const chatReducers = {
         break;
       case Event_GameLogNotice_NoticeType.EOT_BUFFS_CLEARED:
         pushEventMessage(game, playerId, formatEotBuffsCleared(game, playerId, details?.value ?? 0), time);
+        break;
+      case Event_GameLogNotice_NoticeType.EFFECT_STATICS_ENDED:
+        pushEventMessage(game, playerId, formatEffectStaticsEnded(game, playerId, details?.value ?? 0), time);
+        break;
+      case Event_GameLogNotice_NoticeType.LAND_PLAY_LIMIT:
+        pushEventMessage(
+          game, playerId,
+          formatLandPlayLimit(game, playerId, noticeCardName(details), details?.value ?? 0),
+          time);
         break;
       case Event_GameLogNotice_NoticeType.CONTROL_CHANGED:
         pushEventMessage(
@@ -364,6 +384,13 @@ export const chatReducers = {
       case Event_GameLogNotice_NoticeType.ALT_COST_PAID:
         pushEventMessage(
           game, playerId, formatAltCostPaid(game, playerId, details?.cardName ?? '', details?.reason ?? ''), time);
+        break;
+      case Event_GameLogNotice_NoticeType.COST_PAID:
+        pushEventMessage(
+          game, playerId,
+          formatCostPaid(
+            game, playerId, noticeCardName(details), details?.value ?? 0, details?.reason ?? ''),
+          time);
         break;
       case Event_GameLogNotice_NoticeType.CYCLED:
         pushEventMessage(game, playerId, formatCycled(game, playerId, details?.cardName ?? '', details?.value ?? 0), time);
@@ -415,6 +442,13 @@ export const chatReducers = {
         }
         break;
       }
+      case Event_GameLogNotice_NoticeType.COMMANDER_PAIRING:
+        pushEventMessage(
+          game, playerId,
+          formatCommanderPairing(
+            game, playerId, noticeCardName(details), (details?.value ?? 0) === 1, details?.reason ?? ''),
+          time);
+        break;
       case Event_GameLogNotice_NoticeType.DIG_UNTIL:
         if (details?.revealedCards?.length) {
           game.digReveal = {

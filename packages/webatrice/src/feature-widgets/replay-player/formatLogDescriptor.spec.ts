@@ -150,6 +150,22 @@ const cases: [LogDescriptor, string][] = [
   [{ kind: 'sideboardLocked', params: { actor } }, 'Alice has locked their sideboard.'],
   [{ kind: 'sideboardUnlocked', params: { actor } }, 'Alice has unlocked their sideboard.'],
   [{ kind: 'deckLoaded', params: { actor, hash: 'abc123' } }, 'Alice has loaded a deck (abc123).'],
+  [{ kind: 'commanderPairing', params: { actor, cardName: 'Kediss', paired: true, reason: 'both are commanders' } },
+    'Alice added Kediss as a second commander; the two may be a pair: both are commanders'],
+  [{ kind: 'commanderPairing', params: { actor, cardName: 'Kediss', paired: false, reason: 'color identity mismatch' } },
+    'Alice added Kediss as a second commander, but the two may not be a pair: color identity mismatch'],
+  [{ kind: 'costPaid', params: { actor, cardName: 'Force', count: 2, reason: '2 life; you control no Islands' } },
+    'Alice paid 2 mana for Force: 2 life (advisory: you control no Islands)'],
+  [{ kind: 'costPaid', params: { actor, cardName: 'Force', count: 2, reason: '2 life' } },
+    'Alice paid 2 mana for Force: 2 life'],
+  [{ kind: 'costPaid', params: { actor, cardName: 'Force', count: 2, reason: '' } },
+    'Alice paid 2 mana for Force.'],
+  [{ kind: 'effectStaticsEnded', params: { actor, count: 1 } }, 'A static ability ended with the turn.'],
+  [{ kind: 'effectStaticsEnded', params: { actor, count: 3 } }, '3 static abilities ended with the turn.'],
+  [{ kind: 'landPlayLimit', params: { actor, cardName: 'Forest', count: 2 } },
+    'Alice has played 2 lands this turn (Forest); the land stays where they put it.'],
+  [{ kind: 'castRestricted', params: { actor, cardName: 'Bolt', reason: 'Rule of Law: one spell per turn' } },
+    'Alice cast Bolt despite a cast restriction: Rule of Law: one spell per turn. It stays on the stack.'],
 ];
 
 async function translator() {

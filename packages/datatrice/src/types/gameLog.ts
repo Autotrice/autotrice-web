@@ -50,6 +50,9 @@ export interface LogParamsByKind {
   /** A LosesGame/WinsGame effect named the player; `cardName` is its source. Nothing ends: a concede is offered. */
   gameEndEffect: CardParams & { outcome: 'loses' | 'wins' };
   commanderZoneChange: CardParams & { zoneName: string };
+  /** A second commander was designated: `paired` says whether the two may be a pair, `reason` the rule or why not.
+   *  Advisory only: the designation always stands. */
+  commanderPairing: CardParams & { paired: boolean; reason: string };
   monarchDraw: ActorParams;
   emptyLibraryDraw: ActorParams;
   cardResolved: CardParams;
@@ -83,9 +86,17 @@ export interface LogParamsByKind {
   altCastExiled: CardParams & { reason: string };
   /** `cardName` left the stack without resolving or being countered, for `zoneName`. */
   spellLeftStack: CardParams & { zoneName: string };
+  /** `cardName` was cast despite a CantBeCast static; `reason` says which static and why. Advisory only: the spell
+   *  stays on the stack. */
+  castRestricted: CardParams & { reason: string };
   undoResolveFailed: CardParams & { reason: string };
   triggerFloodCapped: ActorParams & { count: number };
   eotBuffsCleared: ActorParams & { count: number };
+  /** Until-end-of-turn static abilities ended with the turn: `count` Effect resolves. Sent only when something ended. */
+  effectStaticsEnded: ActorParams & { count: number };
+  /** More lands were played this turn than allowed: `count` played, `cardName` the land. Advisory only: the land
+   *  stays where the player put it. */
+  landPlayLimit: CardParams & { count: number };
   controlChanged: CardParams & { controller: LogPlayer; reason: string };
   spellCountered: CardParams & { zoneName: string };
   enteredTapped: CardParams;
@@ -96,6 +107,9 @@ export interface LogParamsByKind {
   manaAdded: CardParams & { count: number; reason: string };
   cycled: CardParams & { count: number };
   altCostPaid: CardParams & { cost: string };
+  /** `cardName`'s cost was paid: `count` is the mana spent and `reason` lists it (with any life) and advisory
+   *  issues after a ';'. Undone by `manaUndone`. */
+  costPaid: CardParams & { count: number; reason: string };
   manaRefused: CardParams & { reason: string };
   manaUndone: CardParams;
   undoManaFailed: CardParams & { reason: string };

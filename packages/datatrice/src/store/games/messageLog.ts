@@ -206,6 +206,12 @@ export function formatCommanderZoneChange(
   return entry('commanderZoneChange', { actor: logPlayer(game, playerId), cardName, zoneName });
 }
 
+export function formatCommanderPairing(
+  game: Enriched.GameEntry, playerId: number, cardName: string, paired: boolean, reason: string,
+): LogEntry {
+  return entry('commanderPairing', { actor: logPlayer(game, playerId), cardName, paired, reason });
+}
+
 export function formatCardResolved(game: Enriched.GameEntry, playerId: number, cardName: string): LogEntry {
   return entry('cardResolved', { actor: logPlayer(game, playerId), cardName });
 }
@@ -306,12 +312,28 @@ export function formatSpellLeftStack(
   return entry('spellLeftStack', { actor: logPlayer(game, playerId), cardName, zoneName });
 }
 
+export function formatCastRestricted(
+  game: Enriched.GameEntry, playerId: number, cardName: string, reason: string,
+): LogEntry {
+  return entry('castRestricted', { actor: logPlayer(game, playerId), cardName, reason });
+}
+
 export function formatTriggerFloodCapped(game: Enriched.GameEntry, playerId: number, count: number): LogEntry {
   return entry('triggerFloodCapped', { actor: logPlayer(game, playerId), count });
 }
 
 export function formatEotBuffsCleared(game: Enriched.GameEntry, playerId: number, count: number): LogEntry {
   return entry('eotBuffsCleared', { actor: logPlayer(game, playerId), count });
+}
+
+export function formatEffectStaticsEnded(game: Enriched.GameEntry, playerId: number, count: number): LogEntry {
+  return entry('effectStaticsEnded', { actor: logPlayer(game, playerId), count });
+}
+
+export function formatLandPlayLimit(
+  game: Enriched.GameEntry, playerId: number, cardName: string, count: number,
+): LogEntry {
+  return entry('landPlayLimit', { actor: logPlayer(game, playerId), cardName, count });
 }
 
 export function formatControlChanged(
@@ -348,6 +370,12 @@ export function formatAltCostPaid(
   game: Enriched.GameEntry, playerId: number, cardName: string, cost: string,
 ): LogEntry {
   return entry('altCostPaid', { actor: logPlayer(game, playerId), cardName, cost });
+}
+
+export function formatCostPaid(
+  game: Enriched.GameEntry, playerId: number, cardName: string, mana: number, reason: string,
+): LogEntry {
+  return entry('costPaid', { actor: logPlayer(game, playerId), cardName, count: mana, reason });
 }
 
 export function formatCycled(game: Enriched.GameEntry, playerId: number, cardName: string, count: number): LogEntry {
