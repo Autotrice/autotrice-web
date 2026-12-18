@@ -18,7 +18,8 @@ vi.mock('@app/services', async (importOriginal) => ({
   dexieService: { testConnection: hoisted.testConnection },
 }));
 
-vi.mock('@app/utils', () => ({
+vi.mock('@app/utils', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@app/utils')>()),
   getBrowserSupport: hoisted.getBrowserSupport,
 }));
 
