@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from 'react';
+import { useId, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown, Hand } from 'lucide-react';
 
@@ -147,7 +147,10 @@ export default function HandTray() {
   };
 
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 gap-2" onPointerDown={onPointerDownBox}>
+    <div
+      className={cx('flex min-h-0 min-w-0 flex-1 gap-2', isCompact && 'flex-col gap-1')}
+      onPointerDown={onPointerDownBox}
+    >
       <section
         aria-label={t('BoardTray.yourHand')}
         className="relative isolate flex min-h-0 min-w-0 flex-1 flex-col rounded-ui"
@@ -189,7 +192,11 @@ export default function HandTray() {
           aria-label={t('PlayerBoard.hand', { name, count: handSize })}
           aria-describedby={keysHintId}
           tabIndex={-1}
-          className="flex min-h-0 flex-1 items-end gap-1.5 overflow-x-auto overflow-y-hidden px-1 pb-1"
+          className={cx(
+            'hand-zone flex min-h-0 flex-1 items-end overflow-x-auto overflow-y-hidden px-1 pb-1',
+            isCompact ? 'gap-1' : 'gap-1.5',
+          )}
+          style={{ '--hand-count': Math.max(1, handDisplayList.length) } as CSSProperties}
         >
           {handDisplayList.map(renderCard)}
         </div>

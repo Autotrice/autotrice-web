@@ -156,6 +156,22 @@
     height: auto;
     min-height: 40px;
   }
+
+  /* The hand zone knows its own width (it shrinks when the chat dock is
+     open), so size cards from it: exactly n cards fit, capped at 56px,
+     floored at 32px before the row scrolls. */
+  .hand-zone {
+    container-type: inline-size;
+  }
+
+  .hand-zone > [data-card] {
+    --card-width: clamp(
+      32px,
+      calc((100cqw - (var(--hand-count, 7) - 1) * 4px) / var(--hand-count, 7)),
+      56px
+    );
+    --card-height: calc(var(--card-width) * 102 / 72);
+  }
 }
 
 /* Docked action rail: no height at all while neither slot has an item. */

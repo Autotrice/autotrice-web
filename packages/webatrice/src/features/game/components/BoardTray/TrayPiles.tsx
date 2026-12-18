@@ -7,6 +7,7 @@ import { usePlayerSeatContext } from '../ui/PlayerBoard/PlayerSeatContext';
 import { useCardPreviewActions } from '../ui/CardPreviewContext';
 import { useGameDialogActions } from '../ui/GameDialogActionsContext';
 import { useGameReadOnly } from '../ui/GameReadOnlyContext';
+import { useGameViewportContext } from '../ui/GameViewportContext';
 import { useSeatPiles, type PileName, type SeatPile } from '../ui/ZoneStack/useSeatPiles';
 import CommandZonePile from '../ui/ZoneStack/CommandZonePile';
 import { GAME_FOCUS_RING } from '../ui/focusRing';
@@ -19,7 +20,17 @@ const ROW_BASE_CLASS = cx(
   GAME_FOCUS_RING,
 );
 
-function PileRow({ pile, playerId, compactHeight }: { pile: SeatPile; playerId: number; compactHeight: boolean }) {
+function PileRow({
+  pile,
+  playerId,
+  compactHeight,
+  compact,
+}: {
+  pile: SeatPile;
+  playerId: number;
+  compactHeight: boolean;
+  compact: boolean;
+}) {
   const { setHoveredCard } = useCardPreviewActions();
   const Icon = ICON[pile.name];
   return (
@@ -34,14 +45,21 @@ function PileRow({ pile, playerId, compactHeight }: { pile: SeatPile; playerId: 
         onPointerDown={pile.onPointerDown}
         onMouseEnter={pile.topCard ? () => setHoveredCard(pile.topCard) : undefined}
         title={pile.label}
-        className={cx(ROW_BASE_CLASS, compactHeight ? 'h-[32px]' : 'h-[40px]')}
+        className={cx(
+          ROW_BASE_CLASS,
+          compact
+            ? 'h-8 w-auto shrink-0 px-1.5'
+            : compactHeight
+              ? 'h-[32px]'
+              : 'h-[40px]',
+        )}
         style={{
           cursor: pile.onPointerDown ? 'grab' : pile.pileProps.onClick ? 'pointer' : undefined,
           touchAction: pile.onPointerDown ? 'none' : undefined,
         }}
       >
         <Icon size={13} className="text-text-muted" aria-hidden />
-        <span className="flex-1 truncate text-left">{pile.zoneLabel}</span>
+        <span className={cx('flex-1 truncate text-left', compact && 'hidden')}>{pile.zoneLabel}</span>
         <span className="font-semibold tabular-nums text-text-primary">{pile.count}</span>
       </div>
       {pile.popup}
@@ -52,6 +70,7 @@ function PileRow({ pile, playerId, compactHeight }: { pile: SeatPile; playerId: 
 export default function TrayPiles() {
   const { t } = useTranslation();
   const readOnly = useGameReadOnly();
+  const { isCompact } = useGameViewportContext();
   const { playerId, seat, zones, menuShortcut } = usePlayerSeatContext();
   const { library, graveyard, exile } = useSeatPiles();
   const { onRequestViewSideboard } = useGameDialogActions();
@@ -61,10 +80,18 @@ export default function TrayPiles() {
   const compactHeight = !!seat.commanderRules;
 
   return (
-    <div className="flex w-[clamp(104px,9vw,124px)] shrink-0 flex-col gap-1">
-      <PileRow pile={library} playerId={playerId} compactHeight={compactHeight} />
-      <PileRow pile={graveyard} playerId={playerId} compactHeight={compactHeight} />
-      <PileRow pile={exile} playerId={playerId} compactHeight={compactHeight} />
+    <div
+      data-testid="tray-piles"
+      className={cx(
+        'flex shrink-0 gap-1',
+        isCompact
+          ? 'flex-row items-center overflow-x-auto'
+          : 'w-[clamp(104px,9vw,124px)] flex-col',
+      )}
+    >
+      <PileRow pile={library} playerId={playerId} compactHeight={compactHeight} compact={isCompact} />
+      <PileRow pile={graveyard} playerId={playerId} compactHeight={compactHeight} compact={isCompact} />
+      <PileRow pile={exile} playerId={playerId} compactHeight={compactHeight} compact={isCompact} />
       <CommandZonePile compact />
       <button
         type="button"
@@ -75,12 +102,14 @@ export default function TrayPiles() {
         aria-keyshortcuts={sideboardKeys.keyShortcuts || undefined}
         className={cx(
           ROW_BASE_CLASS,
-          compactHeight ? 'h-[32px]' : 'h-[40px]',
+          isCompact ? 'h-8 w-auto shrink-0 px-1.5' : compactHeight ? 'h-[32px]' : 'h-[40px]',
           'disabled:cursor-not-allowed disabled:opacity-45',
         )}
       >
         <Copy size={13} className="text-text-muted" aria-hidden />
-        <span className="flex-1 truncate text-left">{t('BoardTray.sideboard')}</span>
+        <span className={cx('flex-1 truncate text-left', isCompact && 'hidden')}>
+          {t('BoardTray.sideboard')}
+        </span>
         <span className="font-semibold tabular-nums text-text-primary">{sideboardCount}</span>
       </button>
     </div>

@@ -1,8 +1,11 @@
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArrowDownToLine, Dices, Layers, Plus, RotateCcw, Shuffle, type LucideIcon } from 'lucide-react';
+import { ArrowDownToLine, Dices, Layers, MoreHorizontal, Plus, RotateCcw, Shuffle, type LucideIcon } from 'lucide-react';
 
+import type { MenuAnchor } from '@app/components';
 import { cx } from '@app/utils';
 
+import { ContextMenuPopup, type ContextMenuItem } from '../context-menus/ContextMenu/ContextMenu';
 import { usePlayerSeatContext } from '../ui/PlayerBoard/PlayerSeatContext';
 import { useGameDialogActions } from '../ui/GameDialogActionsContext';
 import { useGameReadOnly } from '../ui/GameReadOnlyContext';
@@ -57,36 +60,87 @@ export default function TrayActions() {
     createToken: openCreateTokenDialog,
   };
   const actions = buildTrayActions({ canAct: !readOnly, canRoll, deckCount });
+  const menuItems: ContextMenuItem[] = actions.map(({ id, shortcut, disabled }) => {
+    const keys = menuShortcut(shortcut);
+    return {
+      label: t(ACTION_KEYS[id]),
+      onClick: run[id],
+      disabled,
+      shortcut: keys.shortcut,
+    };
+  });
+  const [anchor, setAnchor] = useState<MenuAnchor | null>(null);
+  const menuButtonRef = useRef<HTMLButtonElement | null>(null);
 
   return (
-    <div className="grid w-[clamp(176px,16vw,236px)] shrink-0 grid-cols-2 gap-1" role="group" aria-label={t('BoardTray.actions')}>
-      {actions.map(({ id, shortcut, disabled }) => {
-        const Icon = ICON[id];
-        const keys = menuShortcut(shortcut);
-        return (
+    <>
+      <div
+        className={cx(
+          'shrink-0 grid-cols-2 gap-1',
+          isCompact ? 'hidden' : 'grid w-[clamp(176px,16vw,236px)]',
+        )}
+        role="group"
+        aria-label={t('BoardTray.actions')}
+      >
+        {actions.map(({ id, shortcut, disabled }) => {
+          const Icon = ICON[id];
+          const keys = menuShortcut(shortcut);
+          return (
+            <button
+              key={id}
+              type="button"
+              disabled={disabled}
+              onClick={run[id]}
+              aria-keyshortcuts={keys.keyShortcuts || undefined}
+              className={cx(
+                'flex min-h-0 flex-col items-start justify-center gap-0.5 rounded-ui-sm border border-border-subtle bg-bg-elevated/60 px-2',
+                'text-[12px] font-medium text-text-primary hover:border-accent/60 disabled:cursor-not-allowed disabled:opacity-45',
+                'board-motion transition-colors',
+                GAME_FOCUS_RING,
+              )}
+            >
+              <span className="flex items-center gap-1.5">
+                <Icon size={14} className={cx('text-text-secondary', !showKeyHints && 'shrink-0')} aria-hidden />
+                {showKeyHints
+                  ? t(ACTION_KEYS[id])
+                  : <span className="min-w-0 text-left text-[11px] leading-[1.1]">{t(ACTION_KEYS[id])}</span>}
+              </span>
+              {showKeyHints && keys.shortcut && <span className="font-mono text-[10px] text-text-muted">{keys.shortcut}</span>}
+            </button>
+          );
+        })}
+      </div>
+      {isCompact && (
+        <>
           <button
-            key={id}
+            ref={menuButtonRef}
             type="button"
-            disabled={disabled}
-            onClick={run[id]}
-            aria-keyshortcuts={keys.keyShortcuts || undefined}
+            aria-label={t('BoardTray.actions')}
+            aria-haspopup="menu"
+            aria-expanded={anchor != null}
+            onClick={(e) => setAnchor(
+              anchor ? null : { rect: e.currentTarget.getBoundingClientRect(), placement: 'below' },
+            )}
             className={cx(
-              'flex min-h-0 flex-col items-start justify-center gap-0.5 rounded-ui-sm border border-border-subtle bg-bg-elevated/60 px-2',
-              'text-[12px] font-medium text-text-primary hover:border-accent/60 disabled:cursor-not-allowed disabled:opacity-45',
+              'flex h-8 w-8 shrink-0 items-center justify-center rounded-ui-sm border border-border-subtle',
+              'bg-bg-elevated/60 text-text-secondary hover:border-accent/60',
               'board-motion transition-colors',
               GAME_FOCUS_RING,
             )}
           >
-            <span className="flex items-center gap-1.5">
-              <Icon size={14} className={cx('text-text-secondary', !showKeyHints && 'shrink-0')} aria-hidden />
-              {showKeyHints
-                ? t(ACTION_KEYS[id])
-                : <span className="min-w-0 text-left text-[11px] leading-[1.1]">{t(ACTION_KEYS[id])}</span>}
-            </span>
-            {showKeyHints && keys.shortcut && <span className="font-mono text-[10px] text-text-muted">{keys.shortcut}</span>}
+            <MoreHorizontal size={15} aria-hidden />
           </button>
-        );
-      })}
-    </div>
+          {anchor && (
+            <ContextMenuPopup
+              items={menuItems}
+              anchor={anchor}
+              label={t('BoardTray.actions')}
+              onClose={() => setAnchor(null)}
+              triggerRef={menuButtonRef}
+            />
+          )}
+        </>
+      )}
+    </>
   );
 }

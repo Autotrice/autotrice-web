@@ -21,6 +21,16 @@ body,
   height: 100%;
 }
 
+/* Dynamic viewport height on phones: the mobile URL bar would otherwise
+   clip the bottom of the board tray when it slides in and out. */
+@supports (height: 100dvh) {
+  html,
+  body,
+  #root {
+    height: 100dvh;
+  }
+}
+
 /* Pages scroll inside the shell; a swipe past the end must not pull-to-refresh the session away. */
 html,
 body {
