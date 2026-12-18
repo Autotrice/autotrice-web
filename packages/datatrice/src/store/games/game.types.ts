@@ -15,6 +15,7 @@ export const Types = {
   PLAYER_JOINED: a.playerJoined.type,
   PLAYER_LEFT: a.playerLeft.type,
   PLAYER_PROPERTIES_CHANGED: a.playerPropertiesChanged.type,
+  PLAYER_ORDER_CHANGED: a.playerOrderChanged.type,
   DECK_SELECTED: a.deckSelected.type,
   DECK_SELECT_FAILED: a.deckSelectFailed.type,
   KICKED: a.kicked.type,

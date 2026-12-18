@@ -64,4 +64,5 @@ export { payCost, type PayCostResult, type PayCostPlan, type PayCostParams } fro
 export { activateAbility, type ActivateAbilityResult, type ActivateAbilityParams } from './activateAbility';
 export { undoMana } from './undoMana';
 export { setPhaseStops } from './setPhaseStops';
+export { setPlayerOrder } from './setPlayerOrder';
 export { queryCardSupport } from './queryCardSupport';

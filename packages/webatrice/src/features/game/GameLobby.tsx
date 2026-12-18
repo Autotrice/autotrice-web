@@ -13,12 +13,14 @@ import {
   Lock,
   Unlock,
   Undo2,
+  Shuffle,
 } from 'lucide-react';
 
 import { AuthGuard, Button } from '@app/components';
 import { ConfirmDialog } from '@app/dialogs';
 import { Layout } from '@app/feature-wrappers/layout';
 import { rooms, server } from '@cockatrice/datatrice';
+import { useWebClient } from '@cockatrice/datatrice/react';
 import { useAppSelector } from '@app/store';
 import { useBackendDeckList, useLeaveGame } from '@app/hooks';
 import { normalizeFormat } from '@app/types';
@@ -37,12 +39,14 @@ import LobbyDeckView from './components/lobby/LobbyDeckView';
 import { useLobbyDeckView } from './components/lobby/useLobbyDeckView';
 import { lobbyGameFacts } from './components/lobby/lobbyGameInfo';
 import LobbyGameInfoDialog from './dialogs/LobbyGameInfoDialog/LobbyGameInfoDialog';
+import TurnOrderDialog from './dialogs/TurnOrderDialog/TurnOrderDialog';
 import { PrereleaseEventPanel } from './prerelease/PrereleaseEventPanel';
 import { playerName } from './utils/playerName';
 
 export default function GameLobby({ gameId }: { gameId: number }) {
   const { t } = useTranslation();
   const leaveGame = useLeaveGame();
+  const webClient = useWebClient();
   const { game, localPlayer, isHost, isSpectator, isJudge } = useCurrentGame(gameId);
   const { backendDecks, isConnected, decks: myDecks, failed: deckListFailed, refresh: refreshDecks } = useBackendDeckList();
   const isRegistered = useAppSelector(server.Selectors.getIsUserRegistered);
@@ -79,6 +83,7 @@ export default function GameLobby({ gameId }: { gameId: number }) {
   } = useLobbyDeckSelect(gameId);
   const deckView = useLobbyDeckView(gameId);
   const [infoOpen, setInfoOpen] = useState(false);
+  const [turnOrderOpen, setTurnOrderOpen] = useState(false);
 
   const myBracket = myPickedDeckId != null ? bracketByDeckId.get(myPickedDeckId) : undefined;
   const myDeckName =
@@ -140,6 +145,11 @@ export default function GameLobby({ gameId }: { gameId: number }) {
                   <Button size="sm" icon={<Info size={13} aria-hidden />} onClick={() => setInfoOpen(true)}>
                     {t('LobbyGameInfoDialog.open')}
                   </Button>
+                  {(isHost || isJudge) && !game.started && (
+                    <Button size="sm" icon={<Shuffle size={13} aria-hidden />} onClick={() => setTurnOrderOpen(true)}>
+                      {t('GameLobby.turnOrder')}
+                    </Button>
+                  )}
                   <GameInviteControls gameId={gameId} />
                 </div>
               </div>
@@ -415,6 +425,16 @@ export default function GameLobby({ gameId }: { gameId: number }) {
             <ChatLog />
           </aside>
         </div>
+        {turnOrderOpen && (
+          <TurnOrderDialog
+            players={seatedPlayers.map((p) => ({ id: p.properties.playerId, name: playerName(p, t) }))}
+            onClose={() => setTurnOrderOpen(false)}
+            onSubmit={(order, randomize) => {
+              webClient.request.game.setPlayerOrder(gameId, { playerNames: order, randomize });
+              setTurnOrderOpen(false);
+            }}
+          />
+        )}
         <LobbyGameInfoDialog
           isOpen={infoOpen}
           title={title}

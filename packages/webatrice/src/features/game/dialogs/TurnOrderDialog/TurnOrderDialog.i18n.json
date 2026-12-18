@@ -1,0 +1,12 @@
+{
+  "TurnOrderDialog": {
+    "title": "Turn order",
+    "hint": "Players act in this order. Rearrange the seats, or let the server shuffle them.",
+    "seat": "Seat {position}",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "shuffle": "Shuffle",
+    "save": "Save",
+    "cancel": "Cancel"
+  }
+}

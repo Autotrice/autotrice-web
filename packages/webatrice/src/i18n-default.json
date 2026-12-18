@@ -3527,6 +3527,7 @@
   },
   "GameLobby": {
     "loadingGame": "Loading game…",
+    "turnOrder": "Turn order",
     "gameNumber": "Game #{id}",
     "fromMyDecks": "From My Decks",
     "loadingDecks": "Loading your decks…",
@@ -4899,6 +4900,16 @@
     "amountsAll": "All",
     "undercityMapHint": "Hover or click a room to preview your path through The Undercity",
     "unsupported": "This effect asks for a choice this client cannot show. Cancel it and resolve the card by hand."
+  },
+  "TurnOrderDialog": {
+    "title": "Turn order",
+    "hint": "Players act in this order. Rearrange the seats, or let the server shuffle them.",
+    "seat": "Seat {position}",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "shuffle": "Shuffle",
+    "save": "Save",
+    "cancel": "Cancel"
   },
   "ZoneViewPanel": {
     "expand": "Expand the card view",

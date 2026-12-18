@@ -10,6 +10,7 @@ import {
   Event_GameHostChanged_ext,
   Event_Kicked_ext,
   Event_GameStateChanged_ext,
+  Event_PlayerOrderChanged_ext,
   Event_PlayerPropertiesChanged_ext,
   Event_GameSay_ext,
   Event_CreateArrow_ext,
@@ -72,6 +73,7 @@ import { joinGame } from './joinGame';
 import { kicked } from './kicked';
 import { leaveGame } from './leaveGame';
 import { moveCard } from './moveCard';
+import { playerOrderChanged } from './playerOrderChanged';
 import { playerPropertiesChanged } from './playerPropertiesChanged';
 import { revealCards } from './revealCards';
 import { reverseTurn } from './reverseTurn';
@@ -101,6 +103,7 @@ export const GameEvents: GameExtensionRegistry = [
   makeGameEntry(Event_GameHostChanged_ext, gameHostChanged),
   makeGameEntry(Event_Kicked_ext, kicked),
   makeGameEntry(Event_GameStateChanged_ext, gameStateChanged),
+  makeGameEntry(Event_PlayerOrderChanged_ext, playerOrderChanged),
   makeGameEntry(Event_PlayerPropertiesChanged_ext, playerPropertiesChanged),
   makeGameEntry(Event_GameSay_ext, gameSay),
   makeGameEntry(Event_CreateArrow_ext, createArrow),
