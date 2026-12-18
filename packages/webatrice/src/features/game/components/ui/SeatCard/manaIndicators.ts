@@ -168,6 +168,7 @@ const BASIC_LAND_TYPE: Readonly<Record<string, string>> = {
   swamp: 'Swamp',
   mountain: 'Mountain',
   forest: 'Forest',
+  wastes: 'Wastes',
 };
 
 /**
@@ -234,16 +235,17 @@ export function isLandCard(cardName: string, meta: SeatCardMeta | undefined): bo
   return !!face && /\bLand\b/i.test(face.typeLine);
 }
 
-const BASIC_LAND_COLOR: Readonly<Record<string, WubrgColor>> = {
+const BASIC_LAND_COLOR: Readonly<Record<string, ManaColorCode>> = {
   plains: 'W',
   island: 'U',
   swamp: 'B',
   mountain: 'R',
   forest: 'G',
+  wastes: 'C',
 };
 
-function basicTypesToColors(typeLine: string): WubrgColor[] {
-  const out: WubrgColor[] = [];
+function basicTypesToColors(typeLine: string): ManaColorCode[] {
+  const out: ManaColorCode[] = [];
   for (const [subtype, color] of Object.entries(BASIC_LAND_COLOR)) {
     if (new RegExp(`\\b${subtype}\\b`, 'i').test(typeLine)) {
       out.push(color);

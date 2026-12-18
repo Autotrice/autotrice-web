@@ -174,6 +174,8 @@ describe('resolveLandMana — static lands', () => {
     expect(resolveLandMana({ name: 'Forest' }, undefined, ctx)).toEqual({ colors: ['G'] });
     expect(resolveLandMana({ name: 'Swamp' }, { typeLine: '' }, ctx)).toEqual({ colors: ['B'] });
     expect(resolveLandTapOptions({ name: 'Island' }, undefined, ctx)).toEqual(['U']);
+    expect(resolveLandMana({ name: 'Wastes' }, undefined, ctx)).toEqual({ colors: ['C'] });
+    expect(resolveLandMana({ name: 'Snow-Covered Forest' }, undefined, ctx)).toEqual({ colors: ['G'] });
     // A name that is not a basic land still resolves to nothing unknown.
     expect(resolveLandMana({ name: 'Grizzly Bears' }, undefined, ctx)).toBeNull();
   });
