@@ -49,7 +49,7 @@ import { useKeyboardMove } from '../KeyboardMoveContext';
 import { useSeatMarquee } from './useSeatMarquee';
 import { useSeatPrompts } from './useSeatPrompts';
 import { useSeatShortcutOperations } from './useSeatShortcutOperations';
-import { resolveCardTableRow } from '../../battlefield/Battlefield/cardPlacement';
+import { handDragIsLand } from '../../battlefield/Battlefield/cardPlacement';
 import { useSharedStackActive } from '../SharedStack/SharedStackContext';
 import { seatGrid as buildSeatGrid } from './seatGrid';
 import { deriveCommanderColorIdentity, type LandManaContext } from '../SeatCard/manaIndicators';
@@ -733,13 +733,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     resolveAttachPress,
     arrowPicking: pendingTarget.pending?.kind === 'arrow',
     printedPT: (cardName) => cardMetaByName.get(cardName)?.pt,
-    isLand: (cardName) => {
-      const meta = cardMetaByName.get(cardName);
-      if (!meta || (meta.tableRow == null && !meta.typeLine)) {
-        return undefined;
-      }
-      return resolveCardTableRow(meta) === 0;
-    },
+    isLand: (cardName) => handDragIsLand(cardMetaByName.get(cardName)),
     stackDisplayList,
     handDisplayList,
     horizontalHand,

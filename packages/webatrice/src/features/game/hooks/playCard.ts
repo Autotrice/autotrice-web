@@ -2,6 +2,7 @@ import { ZoneName, type ZoneNameValue } from '@cockatrice/sockatrice';
 import type { WebClient } from '@cockatrice/sockatrice';
 import {
   placementForCard,
+  isLandFrontFace,
   playedCardFields,
   resolveCardTableRow,
   STACK_TABLE_ROW,
@@ -101,8 +102,10 @@ export async function autoPlayCard(args: {
   }
 
   if (sourceZone === ZoneName.HAND) {
-    const tablerow = resolveCardTableRow(await readCardPlacement(card.name));
-    if (tablerow === TABLEROW_LAND || (!playToStack && tablerow !== STACK_TABLE_ROW)) {
+    const placement = await readCardPlacement(card.name);
+    const tablerow = resolveCardTableRow(placement);
+    // A land play never uses the stack, whatever row the database files the card under.
+    if (isLandFrontFace(placement) || tablerow === TABLEROW_LAND || (!playToStack && tablerow !== STACK_TABLE_ROW)) {
       return playCardViaTableRow(args);
     }
     webClient.request.game.moveCard(gameId, {

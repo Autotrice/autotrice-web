@@ -7,6 +7,7 @@ import type { SeatSelection } from '../../../hooks/useSeatSelection';
 import { makeCardKey, parseCardKey } from '../../../utils/CardRegistry/CardRegistryContext';
 import {
   resolveCardTableRow,
+  isLandFrontFace,
   playedCardFields,
   tableRowToGridY,
   type PlayedCardMeta,
@@ -71,7 +72,9 @@ function playFrontCardMove(
   if (!faceDown && fromStack && tableRow === 3) {
     return { card: cardId, to: { zone: ZoneName.GRAVE, index: 'end' } };
   }
-  if (!faceDown && !fromStack && (playToStack ? tableRow !== 0 : tableRow === 3)) {
+  // A land play never uses the stack, whatever row the database files the card under (a land creature is
+  // stored in the creature row).
+  if (!faceDown && !fromStack && !isLandFrontFace(meta) && (playToStack ? tableRow !== 0 : tableRow === 3)) {
     return { card: cardId, to: { zone: ZoneName.STACK, index: 'end' } };
   }
   const fields = playedCardFields(meta, faceDown);
