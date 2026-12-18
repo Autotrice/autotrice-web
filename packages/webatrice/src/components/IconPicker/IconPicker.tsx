@@ -13,6 +13,9 @@ const FILE_ERROR_KEYS = {
   unreadable: 'IconPicker.error.unreadable',
 } as const;
 
+/** Returning `false` (or rejecting) tells the picker the action failed, so it keeps the input for a retry. */
+export type IconPickerResult = boolean | void | Promise<boolean | void>;
+
 export interface IconPickerProps {
   /** Currently active image source (empty falls back to the built-in Cockatrice logo). */
   previewSrc: string;
@@ -23,9 +26,9 @@ export interface IconPickerProps {
   statusLabel?: string;
   resetLabel?: string;
   labelId?: string;
-  onPickFile: (payload: { dataUrl: string; pngBytes: Uint8Array }) => Promise<void> | void;
-  onApplyUrl: (url: string) => Promise<void> | void;
-  onReset: () => Promise<void> | void;
+  onPickFile: (payload: { dataUrl: string; pngBytes: Uint8Array }) => IconPickerResult;
+  onApplyUrl: (url: string) => IconPickerResult;
+  onReset: () => IconPickerResult;
 }
 
 export default function IconPicker({
@@ -78,8 +81,14 @@ export default function IconPicker({
       setLocalError(t(validated.reason === 'too-long' ? 'IconPicker.error.urlTooLong' : 'IconPicker.error.invalidUrl'));
       return;
     }
-    await onApplyUrl(validated.url);
-    setUrlInput('');
+    try {
+      const applied = await onApplyUrl(validated.url);
+      if (applied !== false) {
+        setUrlInput('');
+      }
+    } catch {
+      // Keep the typed URL so the admin can retry after a failed request.
+    }
   };
 
   const handleReset = async () => {
