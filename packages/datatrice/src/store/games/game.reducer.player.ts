@@ -1,7 +1,39 @@
 import { CaseReducer, PayloadAction } from '@reduxjs/toolkit';
-import { ServerInfo_PlayerProperties } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_CardSchema, ServerInfo_PlayerProperties } from '@cockatrice/sockatrice/generated';
+import { Enriched } from '../../types';
+import { cloneWith } from '../../common';
 import { GameCommandFailedPayload, GamesState } from './game.interfaces';
 import { clearPlayerAlerts } from './game.reducer.helpers';
+
+// A card left pointing at a seat that no longer exists would render attached to nothing
+// (and keep its child hidden in the parent's lane). Reset it to the explicit detached
+// sentinels `isAttachedChild` checks for, the same shape `cardAttachFields` writes on unattach.
+const DETACHED_ATTACH_FIELDS = { attachPlayerId: -1, attachZone: '', attachCardId: -1 } as const;
+
+// A departing player takes their own cards and arrows with their player entry, but other
+// players' cards can still be attached to those cards and their arrows can still target that
+// seat. Clear both.
+// See docs/cockatrice-parity.md GAME-026 (r6).
+function clearDepartedPlayerReferences(game: Enriched.GameEntry, playerId: number): void {
+  for (const player of Object.values(game.players)) {
+    for (const zone of Object.values(player.zones)) {
+      for (const [cardIdStr, card] of Object.entries(zone.byId)) {
+        if (card.attachPlayerId !== playerId) {
+          continue;
+        }
+        // Reassign a fresh clone: Immer can't draft protobuf-es messages, so an in-place
+        // mutation would go untracked. See cardAttachmentReparented.
+        zone.byId[Number(cardIdStr)] = cloneWith(ServerInfo_CardSchema, card, DETACHED_ATTACH_FIELDS);
+      }
+    }
+    for (const [arrowIdStr, arrow] of Object.entries(player.arrows)) {
+      if (arrow.targetPlayerId === playerId) {
+        // Delete the map entry only; never mutate the arrow message itself.
+        delete player.arrows[Number(arrowIdStr)];
+      }
+    }
+  }
+}
 
 export const playerReducers = {
   playerJoined: ((state, action) => {
@@ -35,6 +67,7 @@ export const playerReducers = {
     game.seatOrder = game.seatOrder.filter((id) => id !== playerId);
     delete state.pings[gameId][playerId];
     clearPlayerAlerts(game, playerId);
+    clearDepartedPlayerReferences(game, playerId);
   }) as CaseReducer<GamesState, PayloadAction<{ gameId: number; playerId: number; reason: number; timeReceived: number }>>,
 
   deckSelected: ((state, action) => {
