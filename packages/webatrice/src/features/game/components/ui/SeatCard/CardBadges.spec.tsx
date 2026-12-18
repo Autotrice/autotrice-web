@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import Card from './SeatCard';
 import {
-  ChosenPill, CopyOfChip, EotBuffPill, GrantedKeywordChips, PreparedBadge, SuspectedBadge,
+  ChosenPill, CopyOfChip, EotBuffPill, ExertedBadge, GrantedKeywordChips, PreparedBadge, SuspectedBadge,
 } from './CardBadges';
 
 describe('CardBadges', () => {
@@ -84,6 +84,19 @@ describe('CardBadges', () => {
     expect(down.container.querySelector('[data-prepared="true"]')).toBeNull();
     const plain = render(<Card name="Grizzly Bears" />);
     expect(plain.container.querySelector('[data-prepared="true"]')).toBeNull();
+  });
+
+  it('shows the exerted badge with its title only for an exerted, face-up permanent', () => {
+    const badge = render(<ExertedBadge />);
+    const el = badge.container.querySelector('[data-exerted="true"]');
+    expect(el).toHaveAttribute('title', 'SeatCard.exertedTitle');
+    expect(el).toHaveAttribute('aria-label', 'SeatCard.exertedTitle');
+    const exerted = render(<Card name="Grizzly Bears" exerted />);
+    expect(exerted.container.querySelector('[data-exerted="true"]')).toBeInTheDocument();
+    const down = render(<Card name="Grizzly Bears" exerted faceDown />);
+    expect(down.container.querySelector('[data-exerted="true"]')).toBeNull();
+    const plain = render(<Card name="Grizzly Bears" />);
+    expect(plain.container.querySelector('[data-exerted="true"]')).toBeNull();
   });
 
   it('keeps the prepared badge alongside suspected and summoning-sick markers', () => {

@@ -425,6 +425,19 @@ describe('SeatCard hover preview', () => {
     expect(store.getPreviewCard()).not.toHaveProperty('grantedKeywords');
   });
 
+  it('shows the exerted badge, in the title too, and publishes it on hover', () => {
+    const store = createCardPreviewStore();
+    const { container } = render(
+      <CardPreviewProvider store={store}>
+        <Card name="Grizzly Bears" exerted />
+      </CardPreviewProvider>,
+    );
+    expect(container.querySelector('[data-exerted="true"]')).toBeInTheDocument();
+    expect(container.querySelector('.seat-card')?.getAttribute('title')).toContain('SeatCard.exertedTitle');
+    enter(container);
+    expect(store.getPreviewCard()).toMatchObject({ exerted: true });
+  });
+
   it('publishes nothing for a face-down card', () => {
     const store = createCardPreviewStore();
     const { container } = render(

@@ -69,6 +69,8 @@ export interface BattlefieldCardViewModel extends PlayerCardViewModel {
   summoningSick?: boolean;
   /** Server `suspected`: a suspected permanent (menace, can't block); undefined otherwise. */
   suspected?: boolean;
+  /** Server `exerted`: it does not untap during its controller's next untap step; undefined otherwise. */
+  exerted?: boolean;
   /** Server `prepared`: a permanent with the prepared designation (its prepare spell may be cast); undefined otherwise. */
   prepared?: boolean;
   /** FREEFORM: server free position in thousandths of the battlefield's free area; undefined when none. */

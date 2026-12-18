@@ -12,6 +12,7 @@ const ALL = {
   copyOf: 'Grizzly Bears',
   prepared: true,
   suspected: true,
+  exerted: true,
   phasedOut: true,
   summoningSick: true,
   damage: 3,
@@ -34,7 +35,7 @@ describe('CardEffectList', () => {
   it('lists every effect in a fixed order, with its values', () => {
     const { container } = render(<CardEffectList card={ALL} />);
     expect(kinds(container)).toEqual([
-      'pt-delta', 'eot-buffs', 'granted-keywords', 'chosen', 'copy-of', 'prepared', 'suspected',
+      'pt-delta', 'eot-buffs', 'granted-keywords', 'chosen', 'copy-of', 'prepared', 'suspected', 'exerted',
       'phased-out', 'summoning-sick', 'damage', 'owner',
     ]);
     expect(row(container, 'pt-delta')).toHaveTextContent('+2/+1');
@@ -74,6 +75,13 @@ describe('CardEffectList', () => {
   it('drops the granted-keywords row when the list is empty', () => {
     const { container } = render(<CardEffectList card={{ name: 'Bears', grantedKeywords: [] }} />);
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it('renders the exerted row only when set', () => {
+    const shown = render(<CardEffectList card={{ name: 'Bears', exerted: true }} />);
+    expect(kinds(shown.container)).toEqual(['exerted']);
+    const hidden = render(<CardEffectList card={{ name: 'Bears', exerted: false }} />);
+    expect(hidden.container).toBeEmptyDOMElement();
   });
 
   it('renders one effect on its own', () => {
