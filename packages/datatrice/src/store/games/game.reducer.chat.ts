@@ -48,6 +48,12 @@ import {
   formatAltCastExiled,
   formatSpellLeftStack,
   formatCastRestricted,
+  formatLibraryLooked,
+  formatAuraAttached,
+  formatPhaseStop,
+  formatOfferGroupStopped,
+  formatShortcutDone,
+  formatShortcutRefused,
   formatUndoResolveFailed,
   formatTriggerFloodCapped,
   formatEotBuffsCleared,
@@ -326,6 +332,42 @@ export const chatReducers = {
           formatCastRestricted(game, playerId, noticeCardName(details), details?.reason ?? ''),
           time);
         break;
+      case Event_GameLogNotice_NoticeType.LIBRARY_LOOKED:
+        pushEventMessage(
+          game, playerId,
+          formatLibraryLooked(
+            game, playerId, noticeCardName(details), details?.value ?? 0, details?.reason ?? ''),
+          time);
+        break;
+      case Event_GameLogNotice_NoticeType.AURA_ATTACHED:
+        pushEventMessage(
+          game, playerId,
+          formatAuraAttached(
+            game, playerId, noticeCardName(details), details?.reason ?? '', details?.value ?? -1),
+          time);
+        break;
+      case Event_GameLogNotice_NoticeType.PHASE_STOP:
+        pushEventMessage(game, playerId, formatPhaseStop(game, playerId, details?.value ?? 0), time);
+        break;
+      case Event_GameLogNotice_NoticeType.OFFER_GROUP_STOPPED:
+        pushEventMessage(
+          game, playerId,
+          formatOfferGroupStopped(
+            game, playerId, noticeCardName(details), details?.value ?? 0, details?.remaining ?? 0,
+            details?.reason ?? ''),
+          time);
+        break;
+      case Event_GameLogNotice_NoticeType.SHORTCUT_DONE:
+        pushEventMessage(
+          game, playerId,
+          formatShortcutDone(
+            game, playerId, noticeCardName(details), details?.value ?? 0, details?.reason ?? ''),
+          time);
+        break;
+      case Event_GameLogNotice_NoticeType.SHORTCUT_REFUSED:
+        pushEventMessage(
+          game, playerId, formatShortcutRefused(game, playerId, details?.reason ?? ''), time);
+        break;
       case Event_GameLogNotice_NoticeType.UNDO_RESOLVE_FAILED:
         pushEventMessage(
           game, playerId, formatUndoResolveFailed(game, playerId, details?.cardName ?? '', details?.reason ?? ''), time);
@@ -467,6 +509,7 @@ export const chatReducers = {
     gameId: number; playerId: number; noticeType: Event_GameLogNotice_NoticeType;
     details?: {
       cardId: number; cardName: string; zoneName: string; value: number; reason: string;
+      remaining?: number;
       revealedCards?: { id: number; name: string; providerId: string }[];
     };
   } & EventTime>>),

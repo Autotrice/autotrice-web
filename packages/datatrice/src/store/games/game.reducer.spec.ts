@@ -3127,6 +3127,100 @@ describe('2K: Log-only actions', () => {
     });
   });
 
+  describe('library look, aura, phase stop, grouped offer and shortcut notices', () => {
+    interface NoticeDetails {
+      cardId?: number; cardName?: string; zoneName?: string; value?: number; reason?: string; remaining?: number;
+    }
+    const notice = (noticeType: Event_GameLogNotice_NoticeType, details: NoticeDetails) => Actions.gameLogNotice({
+      gameId: 1,
+      playerId: 1,
+      noticeType,
+      details: { cardId: 0, cardName: '', zoneName: '', value: 0, reason: '', ...details },
+    });
+    const namedState = () => makeState({
+      games: { 1: makeGameEntry({
+        players: {
+          1: makePlayerEntry({ properties: makePlayerProperties({ playerId: 1, userInfo: { name: 'Alice' } }) }),
+        },
+      }) },
+    });
+    const actor = { id: 1, name: 'Alice' };
+    const descriptorFor = (noticeType: Event_GameLogNotice_NoticeType, details: NoticeDetails) => {
+      const result = gamesReducer(namedState(), notice(noticeType, details));
+      const msgs = result.games[1].messages;
+      expect(msgs).toHaveLength(1);
+      return msgs[0].descriptor;
+    };
+
+    it('LIBRARY_LOOKED → the source, how many were looked at and where they went', () => {
+      expect(descriptorFor(Event_GameLogNotice_NoticeType.LIBRARY_LOOKED, {
+        cardName: 'Opt', value: 3, reason: 'Scry: 1 to hand, 2 to bottom',
+      })).toEqual({
+        kind: 'libraryLooked',
+        params: { actor, cardName: 'Opt', count: 3, reason: 'Scry: 1 to hand, 2 to bottom' },
+      });
+    });
+
+    it('AURA_ATTACHED → the Aura, the permanent it attached to and that id', () => {
+      expect(descriptorFor(Event_GameLogNotice_NoticeType.AURA_ATTACHED, {
+        cardName: 'Rancor', value: 12, reason: 'Grizzly Bears',
+      })).toEqual({
+        kind: 'auraAttached',
+        params: { actor, cardName: 'Rancor', targetCardName: 'Grizzly Bears', targetCardId: 12 },
+      });
+    });
+
+    it('PHASE_STOP → the phase the stopper halted at', () => {
+      expect(descriptorFor(Event_GameLogNotice_NoticeType.PHASE_STOP, { cardId: -1, value: 3 }))
+        .toEqual({ kind: 'phaseStop', params: { actor, phase: 3 } });
+    });
+
+    it('OFFER_GROUP_STOPPED → resolved, still grouped and why it stopped', () => {
+      expect(descriptorFor(Event_GameLogNotice_NoticeType.OFFER_GROUP_STOPPED, {
+        cardName: 'Soulherder', value: 2, remaining: 3, reason: 'a refusal',
+      })).toEqual({
+        kind: 'offerGroupStopped',
+        params: { actor, cardName: 'Soulherder', count: 2, remaining: 3, reason: 'a refusal' },
+      });
+    });
+
+    it('SHORTCUT_DONE → the repeated card, the iterations and the summary', () => {
+      const reason = 'iteration limit; life 40→38, hand 7→7, library 30→28, graveyard 1→2, permanents 5→5';
+      expect(descriptorFor(Event_GameLogNotice_NoticeType.SHORTCUT_DONE, {
+        cardName: 'Sensei\'s Divining Top', value: 4, reason,
+      })).toEqual({
+        kind: 'shortcutDone',
+        params: { actor, cardName: 'Sensei\'s Divining Top', count: 4, reason },
+      });
+    });
+
+    it('SHORTCUT_REFUSED → the reason and nothing changed', () => {
+      expect(descriptorFor(Event_GameLogNotice_NoticeType.SHORTCUT_REFUSED, {
+        cardId: -1, reason: 'not your turn',
+      })).toEqual({ kind: 'shortcutRefused', params: { actor, reason: 'not your turn' } });
+    });
+
+    it.each([
+      Event_GameLogNotice_NoticeType.LIBRARY_LOOKED,
+      Event_GameLogNotice_NoticeType.AURA_ATTACHED,
+      Event_GameLogNotice_NoticeType.OFFER_GROUP_STOPPED,
+      Event_GameLogNotice_NoticeType.SHORTCUT_DONE,
+    ])('GAME_LOG_NOTICE %i with card_id -1 → no card name', (noticeType) => {
+      const descriptor = descriptorFor(noticeType, {
+        cardId: -1, cardName: 'Hidden', zoneName: '', value: 2, reason: 'hidden', remaining: 1,
+      });
+      expect((descriptor?.params as { cardName?: string }).cardName).toBe('');
+    });
+
+    it('an unknown NoticeType produces nothing', () => {
+      const result = gamesReducer(namedState(), Actions.gameLogNotice({
+        gameId: 1, playerId: 1, noticeType: 99 as Event_GameLogNotice_NoticeType,
+        details: { cardId: 7, cardName: 'Hidden', zoneName: '', value: 1, reason: 'hidden' },
+      }));
+      expect(result.games[1].messages).toEqual([]);
+    });
+  });
+
   describe('commander return offers', () => {
     const zoneChange = (playerId: number, zoneName: string, cardId: number, value = 0) => Actions.gameLogNotice({
       gameId: 1, playerId, noticeType: Event_GameLogNotice_NoticeType.COMMANDER_ZONE_CHANGE,

@@ -36,6 +36,12 @@ import {
   formatAltCastExiled,
   formatSpellLeftStack,
   formatCastRestricted,
+  formatLibraryLooked,
+  formatAuraAttached,
+  formatPhaseStop,
+  formatOfferGroupStopped,
+  formatShortcutDone,
+  formatShortcutRefused,
   formatCommanderPairing,
   formatCostPaid,
   formatEffectStaticsEnded,
@@ -1598,5 +1604,53 @@ describe('pairing, paid cost, ended statics, land limit and cast restriction for
     expect(msg.params).toEqual({ actor, cardName: 'Bolt', reason: 'Rule of Law: one spell per turn' });
     expect(msg.text).toBe(
       'Alice cast Bolt despite a cast restriction: Rule of Law: one spell per turn. It stays on the stack.');
+  });
+});
+
+describe('library look, aura, phase stop, grouped offer and shortcut formatters', () => {
+  const game = gameWithTwoPlayers();
+  const actor = { id: 1, name: 'Alice' };
+
+  it('formatLibraryLooked maps its arguments unchanged', () => {
+    const msg = formatLibraryLooked(game, 1, 'Opt', 3, 'Scry: 1 to hand, 2 to bottom');
+    expect(msg.kind).toBe('libraryLooked');
+    expect(msg.params).toEqual({ actor, cardName: 'Opt', count: 3, reason: 'Scry: 1 to hand, 2 to bottom' });
+    expect(msg.text).toBe(
+      'Alice looked at 3 card(s) from the top of their library with Opt — Scry: 1 to hand, 2 to bottom');
+  });
+
+  it('formatAuraAttached maps its arguments unchanged', () => {
+    const msg = formatAuraAttached(game, 1, 'Rancor', 'Grizzly Bears', 12);
+    expect(msg.kind).toBe('auraAttached');
+    expect(msg.params).toEqual({ actor, cardName: 'Rancor', targetCardName: 'Grizzly Bears', targetCardId: 12 });
+    expect(msg.text).toBe('Alice attaches Rancor to Grizzly Bears.');
+  });
+
+  it('formatPhaseStop maps its arguments unchanged', () => {
+    const msg = formatPhaseStop(game, 1, 3);
+    expect(msg.kind).toBe('phaseStop');
+    expect(msg.params).toEqual({ actor, phase: 3 });
+    expect(msg.text).toBe('Alice has a stop set for the first main phase.');
+  });
+
+  it('formatOfferGroupStopped maps its arguments unchanged', () => {
+    const msg = formatOfferGroupStopped(game, 1, 'Soulherder', 2, 3, 'a refusal');
+    expect(msg.kind).toBe('offerGroupStopped');
+    expect(msg.params).toEqual({ actor, cardName: 'Soulherder', count: 2, remaining: 3, reason: 'a refusal' });
+    expect(msg.text).toBe('Soulherder: 2 resolved, 3 still grouped (a refusal)');
+  });
+
+  it('formatShortcutDone maps its arguments unchanged', () => {
+    const msg = formatShortcutDone(game, 1, 'Top', 4, 'hit the limit');
+    expect(msg.kind).toBe('shortcutDone');
+    expect(msg.params).toEqual({ actor, cardName: 'Top', count: 4, reason: 'hit the limit' });
+    expect(msg.text).toBe('Shortcut: Top ran 4 times: hit the limit (one undo takes the whole run back)');
+  });
+
+  it('formatShortcutRefused maps its arguments unchanged', () => {
+    const msg = formatShortcutRefused(game, 1, 'not your turn');
+    expect(msg.kind).toBe('shortcutRefused');
+    expect(msg.params).toEqual({ actor, reason: 'not your turn' });
+    expect(msg.text).toBe('Shortcut refused: not your turn');
   });
 });

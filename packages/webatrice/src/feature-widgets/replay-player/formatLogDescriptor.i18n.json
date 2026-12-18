@@ -158,6 +158,32 @@
     "castRestricted": {
       "message": "{actor} cast {card} despite a cast restriction: {reason}. It stays on the stack."
     },
+    "libraryLooked": {
+      "named": "{actor} looked at {count} card(s) from the top of their library with {card} — {reason}",
+      "namedBare": "{actor} looked at {count} card(s) from the top of their library with {card}.",
+      "message": "{actor} looked at {count} card(s) from the top of their library — {reason}",
+      "bare": "{actor} looked at {count} card(s) from the top of their library."
+    },
+    "auraAttached": {
+      "message": "{actor} attaches {card} to {target}."
+    },
+    "phaseStop": {
+      "message": "{actor} has a stop set for the {phase}."
+    },
+    "offerGroupStopped": {
+      "message": "{card}: {count} resolved, {remaining} still grouped ({reason})",
+      "noReason": "{card}: {count} resolved, {remaining} still grouped."
+    },
+    "shortcutDone": {
+      "one": "Shortcut: {card} ran once: {reason} (one undo takes the whole run back)",
+      "oneBare": "Shortcut: {card} ran once (one undo takes the whole run back).",
+      "many": "Shortcut: {card} ran {count} times: {reason} (one undo takes the whole run back)",
+      "manyBare": "Shortcut: {card} ran {count} times (one undo takes the whole run back)."
+    },
+    "shortcutRefused": {
+      "message": "Shortcut refused: {reason}",
+      "generic": "Shortcut refused."
+    },
     "resolveUndone": {
       "message": "{actor} undid the resolution of {card}."
     },

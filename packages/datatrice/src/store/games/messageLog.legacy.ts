@@ -552,6 +552,51 @@ function renderCastRestricted(params: LogParamsByKind['castRestricted']): Legacy
   return L`${p(playerName(params.actor))} cast ${c(params.cardName)} despite a cast restriction: ${params.reason}. It stays on the stack.`;
 }
 
+function renderLibraryLooked(params: LogParamsByKind['libraryLooked']): LegacyLogText | null {
+  const actor = p(playerName(params.actor));
+  const count = n(params.count);
+  if (params.cardName) {
+    return params.reason
+      ? L`${actor} looked at ${count} card(s) from the top of their library with ${c(params.cardName)} — ${params.reason}`
+      : L`${actor} looked at ${count} card(s) from the top of their library with ${c(params.cardName)}.`;
+  }
+  return params.reason
+    ? L`${actor} looked at ${count} card(s) from the top of their library — ${params.reason}`
+    : L`${actor} looked at ${count} card(s) from the top of their library.`;
+}
+
+function renderAuraAttached(params: LogParamsByKind['auraAttached']): LegacyLogText | null {
+  const target = params.targetCardName ? c(params.targetCardName) : c(undefined);
+  return L`${p(playerName(params.actor))} attaches ${c(params.cardName)} to ${target}.`;
+}
+
+function renderPhaseStop(params: LogParamsByKind['phaseStop']): LegacyLogText | null {
+  return L`${p(playerName(params.actor))} has a stop set for the ${phaseName(params.phase)}.`;
+}
+
+function renderOfferGroupStopped(params: LogParamsByKind['offerGroupStopped']): LegacyLogText | null {
+  const card = c(params.cardName);
+  return params.reason
+    ? L`${card}: ${n(params.count)} resolved, ${n(params.remaining)} still grouped (${params.reason})`
+    : L`${card}: ${n(params.count)} resolved, ${n(params.remaining)} still grouped.`;
+}
+
+function renderShortcutDone(params: LogParamsByKind['shortcutDone']): LegacyLogText | null {
+  const card = c(params.cardName);
+  if (params.count === 1) {
+    return params.reason
+      ? L`Shortcut: ${card} ran once: ${params.reason} (one undo takes the whole run back)`
+      : L`Shortcut: ${card} ran once (one undo takes the whole run back).`;
+  }
+  return params.reason
+    ? L`Shortcut: ${card} ran ${n(params.count)} times: ${params.reason} (one undo takes the whole run back)`
+    : L`Shortcut: ${card} ran ${n(params.count)} times (one undo takes the whole run back).`;
+}
+
+function renderShortcutRefused(params: LogParamsByKind['shortcutRefused']): LegacyLogText | null {
+  return params.reason ? L`Shortcut refused: ${params.reason}` : L`Shortcut refused.`;
+}
+
 function renderUndoResolveFailed(params: LogParamsByKind['undoResolveFailed']): LegacyLogText | null {
   if (params.cardName) {
     return L`Couldn't undo ${c(params.cardName)}: ${params.reason}`;
@@ -978,6 +1023,12 @@ export function renderLegacyLog(entry: LogDescriptor): LegacyLogText {
     case 'altCastExiled': return renderAltCastExiled(entry.params)!;
     case 'spellLeftStack': return renderSpellLeftStack(entry.params)!;
     case 'castRestricted': return renderCastRestricted(entry.params)!;
+    case 'libraryLooked': return renderLibraryLooked(entry.params)!;
+    case 'auraAttached': return renderAuraAttached(entry.params)!;
+    case 'phaseStop': return renderPhaseStop(entry.params)!;
+    case 'offerGroupStopped': return renderOfferGroupStopped(entry.params)!;
+    case 'shortcutDone': return renderShortcutDone(entry.params)!;
+    case 'shortcutRefused': return renderShortcutRefused(entry.params)!;
     case 'undoResolveFailed': return renderUndoResolveFailed(entry.params)!;
     case 'monarchDraw': return renderMonarchDraw(entry.params)!;
     case 'triggerFloodCapped': return renderTriggerFloodCapped(entry.params)!;

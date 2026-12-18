@@ -166,6 +166,16 @@ const cases: [LogDescriptor, string][] = [
     'Alice has played 2 lands this turn (Forest); the land stays where they put it.'],
   [{ kind: 'castRestricted', params: { actor, cardName: 'Bolt', reason: 'Rule of Law: one spell per turn' } },
     'Alice cast Bolt despite a cast restriction: Rule of Law: one spell per turn. It stays on the stack.'],
+  [{ kind: 'libraryLooked', params: { actor, cardName: 'Opt', count: 3, reason: 'Scry: 1 to hand, 2 to bottom' } },
+    'Alice looked at 3 card(s) from the top of their library with Opt — Scry: 1 to hand, 2 to bottom'],
+  [{ kind: 'auraAttached', params: { actor, cardName: 'Rancor', targetCardName: 'Grizzly Bears', targetCardId: 12 } },
+    'Alice attaches Rancor to Grizzly Bears.'],
+  [{ kind: 'phaseStop', params: { actor, phase: 3 } }, 'Alice has a stop set for the first main phase.'],
+  [{ kind: 'offerGroupStopped', params: { actor, cardName: 'Soulherder', count: 2, remaining: 3, reason: 'a refusal' } },
+    'Soulherder: 2 resolved, 3 still grouped (a refusal)'],
+  [{ kind: 'shortcutDone', params: { actor, cardName: 'Top', count: 4, reason: 'hit the limit' } },
+    'Shortcut: Top ran 4 times: hit the limit (one undo takes the whole run back)'],
+  [{ kind: 'shortcutRefused', params: { actor, reason: 'not your turn' } }, 'Shortcut refused: not your turn'],
 ];
 
 async function translator() {
