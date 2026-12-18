@@ -26,7 +26,7 @@ export default function TurnBar() {
   const { t } = useTranslation();
   const gameId = useGameId();
   const readOnly = useGameReadOnly();
-  const { activePlayerName, isLocalTurn, elapsedSeconds, stack, canPassTurn, handlePass } = useTurnBar(gameId ?? undefined);
+  const { activePlayerName, isLocalTurn, elapsedSeconds, stack, landPlays, canPassTurn, handlePass } = useTurnBar(gameId ?? undefined);
   const { setHoveredCard, showCardInfo } = useCardPreviewActions();
   const { isCompact, isMobile, isCoarsePointer, dockDrawerOpen, toggleDockDrawer } = useGameViewportContext();
   // Touch and compact screens have no keyboard to hint at; aria-keyshortcuts still carries them.
@@ -88,6 +88,28 @@ export default function TurnBar() {
         )}
       </div>
       <PhaseTrack />
+      {landPlays && (
+        <span
+          data-testid="land-plays"
+          data-exhausted={landPlays.max >= 0 && landPlays.used >= landPlays.max ? 'true' : undefined}
+          title={
+            landPlays.max >= 0
+              ? t('TurnBar.landPlaysTitle', { used: landPlays.used, max: landPlays.max })
+              : t('TurnBar.landPlaysUnlimitedTitle', { used: landPlays.used })
+          }
+          className={cx(
+            'flex h-7 shrink-0 items-center rounded-ui-sm border px-2 text-[11px] font-medium tabular-nums',
+            'board-motion transition-colors',
+            landPlays.max >= 0 && landPlays.used >= landPlays.max
+              ? 'border-accent/55 bg-accent/15 text-text-primary'
+              : 'border-border-subtle bg-bg-elevated text-text-secondary',
+          )}
+        >
+          {landPlays.max >= 0
+            ? t('TurnBar.landPlays', { used: landPlays.used, max: landPlays.max })
+            : t('TurnBar.landPlaysUnlimited', { used: landPlays.used })}
+        </span>
+      )}
       <CommanderStatus />
       <TurnQueueStatus />
       <EffectsStatus />

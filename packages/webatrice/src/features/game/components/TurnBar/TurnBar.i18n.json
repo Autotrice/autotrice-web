@@ -18,6 +18,10 @@
     "layoutGrid": "Grid",
     "switchToGrid": "Switch to grid layout",
     "switchToFocus": "Switch to focus layout",
-    "turnNumber": "Turn {number}"
+    "turnNumber": "Turn {number}",
+    "landPlays": "Lands {used}/{max}",
+    "landPlaysUnlimited": "Lands {used}/∞",
+    "landPlaysTitle": "{used} of {max} land plays used",
+    "landPlaysUnlimitedTitle": "{used} land plays used, any number allowed"
   }
 }
