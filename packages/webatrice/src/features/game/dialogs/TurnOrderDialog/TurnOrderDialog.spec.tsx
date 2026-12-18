@@ -12,12 +12,17 @@ const PLAYERS: TurnOrderPlayer[] = [
 function render(players: TurnOrderPlayer[] = PLAYERS) {
   const onClose = vi.fn();
   const onSubmit = vi.fn();
-  renderWithProviders(<TurnOrderDialog players={players} onClose={onClose} onSubmit={onSubmit} />);
-  return { onClose, onSubmit };
+  const view = renderWithProviders(
+    <TurnOrderDialog players={players} onClose={onClose} onSubmit={onSubmit} />,
+  );
+  const rerenderWith = (nextPlayers: TurnOrderPlayer[]) =>
+    view.rerender(<TurnOrderDialog players={nextPlayers} onClose={onClose} onSubmit={onSubmit} />);
+  return { onClose, onSubmit, rerenderWith };
 }
 
 const rows = () => screen.getAllByRole('listitem');
-const rowNames = () => rows().map((row) => within(row).getByText(/Alice|Bob|Carol/).textContent);
+const rowNames = () =>
+  rows().map((row) => within(row).getByText(/Alice|Bob|Carol|Dave/).textContent);
 
 describe('TurnOrderDialog', () => {
   it('renders the players in seat order', () => {
@@ -64,6 +69,32 @@ describe('TurnOrderDialog', () => {
 
   it('disables Save with a single player', () => {
     render([{ id: 1, name: 'Alice' }]);
+    expect(screen.getByRole('button', { name: 'TurnOrderDialog.save' })).toBeDisabled();
+  });
+
+  it('appends a player who joins while the dialog is open', () => {
+    const { onSubmit, rerenderWith } = render();
+    rerenderWith([...PLAYERS, { id: 4, name: 'Dave' }]);
+    expect(rowNames()).toEqual(['Alice', 'Bob', 'Carol', 'Dave']);
+    fireEvent.click(screen.getByRole('button', { name: 'TurnOrderDialog.save' }));
+    expect(onSubmit).toHaveBeenCalledExactlyOnceWith(['Alice', 'Bob', 'Carol', 'Dave'], false);
+  });
+
+  it('drops a player who leaves and never submits a placeholder name', () => {
+    const { onSubmit, rerenderWith } = render();
+    fireEvent.click(within(rows()[0]).getByRole('button', { name: 'TurnOrderDialog.moveDown' }));
+    expect(rowNames()).toEqual(['Bob', 'Alice', 'Carol']);
+
+    rerenderWith([PLAYERS[0], PLAYERS[2]]);
+    expect(rowNames()).toEqual(['Alice', 'Carol']);
+    fireEvent.click(screen.getByRole('button', { name: 'TurnOrderDialog.save' }));
+    expect(onSubmit).toHaveBeenCalledExactlyOnceWith(['Alice', 'Carol'], false);
+  });
+
+  it('disables Save when the roster shrinks to a single player', () => {
+    const { rerenderWith } = render();
+    rerenderWith([PLAYERS[0]]);
+    expect(rowNames()).toEqual(['Alice']);
     expect(screen.getByRole('button', { name: 'TurnOrderDialog.save' })).toBeDisabled();
   });
 });
