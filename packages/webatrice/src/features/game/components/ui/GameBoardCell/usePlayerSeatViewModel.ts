@@ -190,6 +190,25 @@ export function revealedCardsToSeatCards(
   }));
 }
 
+/** Trimmed, case-insensitively de-duplicated copy of a card's server-granted keywords (first spelling wins). */
+function grantedKeywordsOf(card: ServerInfo_Card | undefined): string[] | undefined {
+  if (!card || card.faceDown || card.grantedKeywords.length === 0) {
+    return undefined;
+  }
+  const seen = new Set<string>();
+  const keywords: string[] = [];
+  for (const raw of card.grantedKeywords) {
+    const keyword = raw.trim();
+    const key = keyword.toLowerCase();
+    if (!keyword || seen.has(key)) {
+      continue;
+    }
+    seen.add(key);
+    keywords.push(keyword);
+  }
+  return keywords.length > 0 ? keywords : undefined;
+}
+
 export function projectBattlefieldCard(
   id: number,
   card: ServerInfo_Card | undefined,
@@ -225,10 +244,12 @@ export function projectBattlefieldCard(
     attachTargetPlayerId: attachCardId >= 0 ? attachPlayerId : undefined,
     counters: card?.counterList,
     eotBuffs: card?.eotBuffs || undefined,
+    grantedKeywords: grantedKeywordsOf(card),
     copyOf: card?.copyOf || undefined,
     chosen: card && !card.faceDown && card.chosen ? card.chosen : undefined,
     summoningSick: card?.summoningSick && !card.hasHaste ? true : undefined,
     suspected: card?.suspected ? true : undefined,
+    exerted: card && !card.faceDown && card.exerted ? true : undefined,
     prepared: card?.prepared ? true : undefined,
     freeX: card && card.freeX >= 0 && card.freeY >= 0 ? card.freeX : undefined,
     freeY: card && card.freeX >= 0 && card.freeY >= 0 ? card.freeY : undefined,

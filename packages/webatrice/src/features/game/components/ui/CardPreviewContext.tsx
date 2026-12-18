@@ -17,6 +17,8 @@ export interface PreviewCard {
   basePT?: string;
   /** Until-end-of-turn buffs the server tracks for the card, e.g. "+2/+2, Trample". */
   eotBuffs?: string;
+  /** Keywords the server grants the permanent (server `granted_keywords`), e.g. ["Flying"]. */
+  grantedKeywords?: string[];
   /** Name of the card this permanent is a copy of (server `copy_of`). */
   copyOf?: string;
   /** The type and/or colour chosen for the permanent (server `chosen`), e.g. "Elf, Red". */
@@ -25,6 +27,8 @@ export interface PreviewCard {
   prepared?: boolean;
   /** The permanent is suspected (menace, can't block). */
   suspected?: boolean;
+  /** The permanent was exerted: it does not untap during its controller's next untap step. */
+  exerted?: boolean;
   /** The permanent has phased out. */
   phasedOut?: boolean;
   /** The creature is summoning sick (server `summoning_sick`, no haste, automation on). */

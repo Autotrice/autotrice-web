@@ -12,7 +12,8 @@ import { counterColorForId } from './counterColors';
 import { counterRender, normalizeCounterType } from './counterRegistry';
 import { CounterOverflow, CounterToken } from './CounterToken';
 import {
-  AbilityChip, ChosenPill, CopyOfChip, EotBuffPill, PhasedOutBadge, PreparedBadge, SummoningSickMarker, SuspectedBadge,
+  AbilityChip, ChosenPill, CopyOfChip, EotBuffPill, ExertedBadge, GrantedKeywordChips, PhasedOutBadge, PreparedBadge,
+  SummoningSickMarker, SuspectedBadge,
 } from './CardBadges';
 import { CornerCounter } from './CornerCounter';
 import { setHoveredAbilitySource, type AbilitySourceRef } from '../abilitySourceHighlight';
@@ -62,6 +63,8 @@ interface Props {
   counters?: readonly { id: number; value: number; counterType?: string }[];
   /** Server `eot_buffs`: active until-end-of-turn buffs such as "+2/+2, Trample". */
   eotBuffs?: string;
+  /** Server `granted_keywords`: keywords granted by continuous statics, e.g. ["Flying", "Trample"]. */
+  grantedKeywords?: readonly string[];
   /** Server `copy_of`: name of the card this permanent is a copy of; shown as a "Copy of X" chip. */
   copyOf?: string;
   /** Server `chosen`: the type and/or colour chosen for this permanent by a ChooseType/ChooseColor effect, e.g. "Elf, Red". */
@@ -70,6 +73,8 @@ interface Props {
   summoningSick?: boolean;
   /** Server `suspected`: the permanent is suspected (menace, can't block); shows the "Suspected" badge. */
   suspected?: boolean;
+  /** Server `exerted`: the permanent skipped its controller's next untap step; shows the "Exerted" badge. */
+  exerted?: boolean;
   /** Server `prepared`: the permanent is prepared (you may cast a copy of its prepare spell); shows the "Prepared" badge. */
   prepared?: boolean;
   /** Phased out: shows the "Phased out" badge (the board dims the card). */
@@ -106,7 +111,7 @@ interface Props {
 
 function Card({
   name, scryfallId, pt, basePT, annotation, originalOwnerName, id, faceDown, foil,
-  counters, eotBuffs, copyOf, chosen, summoningSick, suspected, prepared, phasedOut,
+  counters, eotBuffs, grantedKeywords, copyOf, chosen, summoningSick, suspected, exerted, prepared, phasedOut,
   abilityToken, abilitySource, damage, imageUri, generated, landMana, saga,
   attachedNames, attachedToName,
 }: Props) {
@@ -221,10 +226,14 @@ function Card({
         ...(phasedOut ? [t('SeatCard.phasedOutTitle')] : []),
         ...(summoningSick && !faceDown ? [t('SeatCard.summoningSickTitle')] : []),
         ...(suspected && !faceDown ? [t('SeatCard.suspectedTitle')] : []),
+        ...(exerted && !faceDown ? [t('SeatCard.exertedTitle')] : []),
         ...(prepared && !faceDown ? [t('SeatCard.preparedTitle')] : []),
         ...(abilityToken ? [t('SeatCard.abilityTitle', { name })] : []),
         ...(damage && damage > 0 ? [t('SeatCard.damageBadge', { count: damage })] : []),
         ...(chosen ? [t('SeatCard.chosenTitle', { chosen })] : []),
+        ...(grantedKeywords?.length
+          ? [t('SeatCard.grantedKeywordsTitle', { keywords: grantedKeywords.join(', ') })]
+          : []),
       ].join('\n')}
       onMouseEnter={(e) => {
         if (abilitySource) {
@@ -256,8 +265,10 @@ function Card({
             eotBuffs,
             copyOf,
             ...(chosen ? { chosen } : {}),
+            ...(grantedKeywords?.length ? { grantedKeywords: [...grantedKeywords] } : {}),
             prepared,
             suspected,
+            ...(exerted ? { exerted } : {}),
             phasedOut,
             summoningSick,
             damage,
@@ -395,14 +406,17 @@ function Card({
       )}
       {/* Summoning-sick marker: right edge, just under the name pill, over the art (#222). The top corners cover the
           name, the P/T pill owns the bottom-right, and counters stack down the left edge from the same height. */}
-      {((summoningSick && !copyOf) || suspected || prepared || chosen) && !faceDown && !abilityToken && (
+      {((summoningSick && !copyOf) || suspected || exerted || prepared || chosen || grantedKeywords?.length)
+        && !faceDown && !abilityToken && (
         <div
           className="absolute right-1 flex flex-col items-end gap-0.5 pointer-events-none"
           style={{ top: `min(calc(${CARD_INFO_FONT_SIZE} * 2.5 + 6px), 34%)` }}
         >
           {prepared && <PreparedBadge />}
           {suspected && <SuspectedBadge />}
+          {exerted && <ExertedBadge />}
           {chosen && <ChosenPill text={chosen} />}
+          <GrantedKeywordChips keywords={grantedKeywords} />
           {summoningSick && !copyOf && <SummoningSickMarker />}
         </div>
       )}

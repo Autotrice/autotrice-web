@@ -86,6 +86,37 @@ export const ChosenPill = memo(function ChosenPill({ text }: { text: string }) {
   );
 });
 
+/**
+ * One compact chip per keyword the server grants a permanent (`granted_keywords`), e.g. "Flying".
+ * These are the keywords granted by continuous statics, never the card's printed ones.
+ */
+export const GrantedKeywordChips = memo(function GrantedKeywordChips({ keywords }: { keywords?: readonly string[] }) {
+  const { t } = useTranslation();
+  const items = (keywords ?? []).map((keyword) => keyword.trim()).filter(Boolean);
+  if (items.length === 0) {
+    return null;
+  }
+  return (
+    <>
+      {items.map((keyword, i) => (
+        <span
+          key={`${keyword}-${i}`}
+          data-granted-keyword={keyword}
+          title={t('SeatCard.grantedKeywordsTitle', { keywords: keyword })}
+          aria-label={t('SeatCard.grantedKeywordsTitle', { keywords: keyword })}
+          className={[
+            'inline-block max-w-full truncate rounded bg-over-art-backdrop px-1 py-[1px]',
+            'font-bold leading-none text-over-art-text shadow',
+          ].join(' ')}
+          style={{ fontSize: 'calc(var(--card-width, 72px) * 0.13)' }}
+        >
+          {keyword}
+        </span>
+      ))}
+    </>
+  );
+});
+
 /** Small "Phased out" badge for a permanent that has phased out (server `phased_out`). Informational only. */
 export const PhasedOutBadge = memo(function PhasedOutBadge() {
   const { t } = useTranslation();
@@ -119,6 +150,26 @@ export const SuspectedBadge = memo(function SuspectedBadge() {
       style={{ fontSize: 'calc(var(--card-width, 72px) * 0.13)' }}
     >
       {t('SeatCard.suspectedBadge')}
+    </span>
+  );
+});
+
+/** "Exerted" badge for a permanent the server reports as `exerted` (it skipped its next untap step). Informational only. */
+export const ExertedBadge = memo(function ExertedBadge() {
+  const { t } = useTranslation();
+  return (
+    <span
+      data-exerted="true"
+      title={t('SeatCard.exertedTitle')}
+      aria-label={t('SeatCard.exertedTitle')}
+      role="img"
+      className={
+        'inline-block rounded bg-status-warning px-1 py-[1px] '
+        + 'font-bold leading-none text-black shadow'
+      }
+      style={{ fontSize: 'calc(var(--card-width, 72px) * 0.13)' }}
+    >
+      {t('SeatCard.exertedBadge')}
     </span>
   );
 });
