@@ -7,7 +7,6 @@ import { tableRowToGridY } from '../../battlefield/Battlefield/cardPlacement';
 import {
   ESPER_TERRA_TRANSFORM,
   WUBRG_COLOR_NAME,
-  TOM_PROTECTED_TAG,
   enchantressAbilitiesForCard,
   findFirstLibrarySaga,
   isTomBombadilProtected,
@@ -15,7 +14,6 @@ import {
   type EnchantressAbilityId,
 } from '../SeatCard/enchantressRules';
 import type { WubrgColor } from '../SeatCard/manaIndicators';
-import { addTagToAnnotation, removeTagFromAnnotation } from '../SeatCard/interactionSpells';
 import {
   effectivePower,
   isEnchantmentCard,
@@ -122,7 +120,6 @@ export function useEnchantressPayoffs({
   const seenStackIdsRef = useRef<Set<string>>(new Set());
   const seenExileIdsRef = useRef<Set<string>>(new Set());
   const tomUsedThisTurnRef = useRef(false);
-  const lastSentTomAnnotationRef = useRef<Map<string, string>>(new Map());
   const prevPhaseRef = useRef<number | undefined>(undefined);
   const prevActiveRef = useRef(false);
 
@@ -130,56 +127,6 @@ export function useEnchantressPayoffs({
     (c) => c.ownerPlayerId == null || c.ownerPlayerId === playerId,
   );
   const tomProtected = isTomBombadilProtected(ownCards, cardMetaByName);
-
-  // Sync Tom Bombadil's "Hexproof, indestructible" battlefield annotation whenever
-  // total lore counters among your Sagas crosses the 4-counter threshold.
-  useEffect(() => {
-    if (!isSelf || !hydrated) {
-      return;
-    }
-    const currentOwn = battlefieldCards.filter(
-      (c) => c.ownerPlayerId == null || c.ownerPlayerId === playerId,
-    );
-    const liveTomIds = new Set<string>();
-    const protectedNow = isTomBombadilProtected(currentOwn, cardMetaByName);
-
-    for (const c of currentOwn) {
-      if (c.faceDown || !isClientRuleCard(c.name, 'tom_bombadil_cascade', 'tom bombadil')) {
-        continue;
-      }
-      liveTomIds.add(c.id);
-      const numericId = Number(c.id);
-      if (!Number.isFinite(numericId)) {
-        continue;
-      }
-      const currentAnnotation = (c.annotation ?? '').trim();
-      let desired: string | null = null;
-      if (protectedNow) {
-        const next = addTagToAnnotation(c.annotation, TOM_PROTECTED_TAG);
-        if (next !== currentAnnotation) {
-          desired = next;
-        }
-      } else {
-        const stripped = removeTagFromAnnotation(c.annotation, TOM_PROTECTED_TAG);
-        if (stripped !== null && stripped !== currentAnnotation) {
-          desired = stripped;
-        }
-      }
-
-      if (desired === null) {
-        lastSentTomAnnotationRef.current.delete(c.id);
-      } else if (lastSentTomAnnotationRef.current.get(c.id) !== desired) {
-        lastSentTomAnnotationRef.current.set(c.id, desired);
-        cardCommands.setAnnotation(numericId, desired);
-      }
-    }
-
-    for (const id of Array.from(lastSentTomAnnotationRef.current.keys())) {
-      if (!liveTomIds.has(id)) {
-        lastSentTomAnnotationRef.current.delete(id);
-      }
-    }
-  }, [isSelf, hydrated, playerId, battlefieldCards, cardMetaByName, cardCommands]);
 
   // Watch Enchantment ETBs, Saga final chapters, Narci sacrifices, Terra ETB,
   // reanimation spells on stack, and Resurgent Belief Suspend 2 upkeep ticks.

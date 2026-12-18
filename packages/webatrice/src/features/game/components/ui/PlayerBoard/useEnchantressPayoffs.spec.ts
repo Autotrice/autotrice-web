@@ -337,66 +337,6 @@ describe('useEnchantressPayoffs', () => {
     expect(result.current.activePrompt).toEqual({ kind: 'utopia_sprawl_setup', sourceCardId: '11' });
   });
 
-  it('auto-marks Tom Bombadil with Hexproof, indestructible at 4+ Saga lore counters and clears it below 4', () => {
-    const cmds = makeCommands();
-    const baseProps: UseEnchantressPayoffsArgs = {
-      isSelf: true,
-      hydrated: true,
-      isActive: true,
-      activePhase: Phase.FirstMain,
-      playerId: 1,
-      battlefieldCards: [
-        { ...makeCard('1', 'Tom Bombadil'), annotation: 'Commander' },
-        makeCard('10', 'The Eldest Reborn', 2),
-        makeCard('11', 'The Bath Song', 1),
-      ],
-      cardMetaByName,
-      ...cmds,
-    };
-
-    const { rerender } = renderHook(
-      (props: UseEnchantressPayoffsArgs) => useEnchantressPayoffs(props),
-      { initialProps: baseProps },
-    );
-
-    // 3 lore total -> not protected yet
-    expect(cmds.cardCommands.setAnnotation).not.toHaveBeenCalled();
-
-    // Reach 4 lore total -> appends "Hexproof, indestructible" without clobbering "Commander"
-    rerender({
-      ...baseProps,
-      battlefieldCards: [
-        { ...makeCard('1', 'Tom Bombadil'), annotation: 'Commander' },
-        makeCard('10', 'The Eldest Reborn', 3),
-        makeCard('11', 'The Bath Song', 1),
-      ],
-    });
-    expect(cmds.cardCommands.setAnnotation).toHaveBeenCalledTimes(1);
-    expect(cmds.cardCommands.setAnnotation).toHaveBeenCalledWith(1, 'Commander; Hexproof, indestructible');
-
-    // Re-render before server echo does not spam setAnnotation
-    rerender({
-      ...baseProps,
-      battlefieldCards: [
-        { ...makeCard('1', 'Tom Bombadil'), annotation: 'Commander' },
-        makeCard('10', 'The Eldest Reborn', 3),
-        makeCard('11', 'The Bath Song', 2),
-      ],
-    });
-    expect(cmds.cardCommands.setAnnotation).toHaveBeenCalledTimes(1);
-
-    // Server echoes annotation, then Saga sacrifices so lore drops to 2 -> strips protection tag
-    rerender({
-      ...baseProps,
-      battlefieldCards: [
-        { ...makeCard('1', 'Tom Bombadil'), annotation: 'Commander; Hexproof, indestructible' },
-        makeCard('11', 'The Bath Song', 2),
-      ],
-    });
-    expect(cmds.cardCommands.setAnnotation).toHaveBeenCalledTimes(2);
-    expect(cmds.cardCommands.setAnnotation).toHaveBeenLastCalledWith(1, 'Commander');
-  });
-
   it('offers Terra Trance confirmation when tapping Terra, Magical Adept', () => {
     const cmds = makeCommands();
     const terra = makeCard('8', 'Terra, Magical Adept');
