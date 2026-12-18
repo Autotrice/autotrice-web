@@ -410,6 +410,65 @@ function renderCastRestricted(params: LogParamsByKind['castRestricted'], context
   });
 }
 
+function renderLibraryLooked(params: LogParamsByKind['libraryLooked'], context: LogContext): FormattedLog | null {
+  const { playerName, line, c } = context;
+  const actor = p(playerName(params.actor));
+  const count = n(params.count);
+  if (params.cardName) {
+    const card = c(params.cardName);
+    return params.reason
+      ? line('GameLog.libraryLooked.named', { actor, card, count, reason: params.reason })
+      : line('GameLog.libraryLooked.namedBare', { actor, card, count });
+  }
+  return params.reason
+    ? line('GameLog.libraryLooked.message', { actor, count, reason: params.reason })
+    : line('GameLog.libraryLooked.bare', { actor, count });
+}
+
+function renderAuraAttached(params: LogParamsByKind['auraAttached'], context: LogContext): FormattedLog | null {
+  const { playerName, line, c, label } = context;
+  const target = params.targetCardName ? c(params.targetCardName) : plain(label('card.unknown'));
+  return line('GameLog.auraAttached.message', {
+    actor: p(playerName(params.actor)), card: c(params.cardName), target,
+  });
+}
+
+function renderPhaseStop(params: LogParamsByKind['phaseStop'], context: LogContext): FormattedLog | null {
+  const { playerName, line, phaseName } = context;
+  return line('GameLog.phaseStop.message', { actor: p(playerName(params.actor)), phase: phaseName(params.phase) });
+}
+
+function renderOfferGroupStopped(
+  params: LogParamsByKind['offerGroupStopped'], context: LogContext,
+): FormattedLog | null {
+  const { line, c } = context;
+  const values = {
+    card: c(params.cardName), count: n(params.count), remaining: n(params.remaining), reason: params.reason,
+  };
+  return params.reason
+    ? line('GameLog.offerGroupStopped.message', values)
+    : line('GameLog.offerGroupStopped.noReason', values);
+}
+
+function renderShortcutDone(params: LogParamsByKind['shortcutDone'], context: LogContext): FormattedLog | null {
+  const { line, c } = context;
+  const card = c(params.cardName);
+  if (params.count === 1) {
+    return params.reason
+      ? line('GameLog.shortcutDone.one', { card, reason: params.reason })
+      : line('GameLog.shortcutDone.oneBare', { card });
+  }
+  return params.reason
+    ? line('GameLog.shortcutDone.many', { card, count: n(params.count), reason: params.reason })
+    : line('GameLog.shortcutDone.manyBare', { card, count: n(params.count) });
+}
+
+function renderShortcutRefused(params: LogParamsByKind['shortcutRefused'], context: LogContext): FormattedLog | null {
+  return params.reason
+    ? context.line('GameLog.shortcutRefused.message', { reason: params.reason })
+    : context.line('GameLog.shortcutRefused.generic');
+}
+
 function renderLoyaltyZero(params: LogParamsByKind['loyaltyZero'], context: LogContext): FormattedLog | null {
   return context.line('GameLog.loyaltyZero.message', { card: context.c(params.cardName) });
 }
@@ -882,6 +941,12 @@ export function formatLogDescriptor(entry: LogDescriptor, t: TFunction): Formatt
     case 'altCastExiled': return renderAltCastExiled(entry.params, context)!;
     case 'spellLeftStack': return renderSpellLeftStack(entry.params, context)!;
     case 'castRestricted': return renderCastRestricted(entry.params, context)!;
+    case 'libraryLooked': return renderLibraryLooked(entry.params, context)!;
+    case 'auraAttached': return renderAuraAttached(entry.params, context)!;
+    case 'phaseStop': return renderPhaseStop(entry.params, context)!;
+    case 'offerGroupStopped': return renderOfferGroupStopped(entry.params, context)!;
+    case 'shortcutDone': return renderShortcutDone(entry.params, context)!;
+    case 'shortcutRefused': return renderShortcutRefused(entry.params, context)!;
     case 'undoResolveFailed': return renderUndoResolveFailed(entry.params, context)!;
     case 'monarchDraw': return renderMonarchDraw(entry.params, context)!;
     case 'triggerFloodCapped': return renderTriggerFloodCapped(entry.params, context)!;

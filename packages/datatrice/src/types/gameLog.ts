@@ -89,6 +89,21 @@ export interface LogParamsByKind {
   /** `cardName` was cast despite a CantBeCast static; `reason` says which static and why. Advisory only: the spell
    *  stays on the stack. */
   castRestricted: CardParams & { reason: string };
+  /** `cardName` is the source, `count` how many cards were looked at and `reason` the kind (Scry/Surveil/Dig) and
+   *  where they went. Never names a card that stayed hidden. */
+  libraryLooked: CardParams & { count: number; reason: string };
+  /** `cardName` is the Aura, `targetCardName` the permanent it attached to and `targetCardId` that permanent's id. */
+  auraAttached: CardParams & { targetCardName: string; targetCardId: number };
+  /** The phase that began; the actor is the player who set the stop. Sent to the stopper and the active player. */
+  phaseStop: ActorParams & { phase: number };
+  /** `cardName` is the grouped offer: `count` members resolved, `remaining` are still grouped on the token and
+   *  `reason` why the loop stopped (a refusal, a prompt, a new offer, the token left). */
+  offerGroupStopped: CardParams & { count: number; remaining: number; reason: string };
+  /** `cardName` is the repeated command's card, `count` the iterations that ran and `reason` the stop cause with a
+   *  before/after summary. One undo takes the whole run back. */
+  shortcutDone: CardParams & { count: number; reason: string };
+  /** `reason` why the shortcut was refused before it ran; nothing changed. */
+  shortcutRefused: ActorParams & { reason: string };
   undoResolveFailed: CardParams & { reason: string };
   triggerFloodCapped: ActorParams & { count: number };
   eotBuffsCleared: ActorParams & { count: number };

@@ -318,6 +318,38 @@ export function formatCastRestricted(
   return entry('castRestricted', { actor: logPlayer(game, playerId), cardName, reason });
 }
 
+export function formatLibraryLooked(
+  game: Enriched.GameEntry, playerId: number, cardName: string, count: number, reason: string,
+): LogEntry {
+  return entry('libraryLooked', { actor: logPlayer(game, playerId), cardName, count, reason });
+}
+
+export function formatAuraAttached(
+  game: Enriched.GameEntry, playerId: number, cardName: string, targetCardName: string, targetCardId: number,
+): LogEntry {
+  return entry('auraAttached', { actor: logPlayer(game, playerId), cardName, targetCardName, targetCardId });
+}
+
+export function formatPhaseStop(game: Enriched.GameEntry, playerId: number, phase: number): LogEntry {
+  return entry('phaseStop', { actor: logPlayer(game, playerId), phase });
+}
+
+export function formatOfferGroupStopped(
+  game: Enriched.GameEntry, playerId: number, cardName: string, count: number, remaining: number, reason: string,
+): LogEntry {
+  return entry('offerGroupStopped', { actor: logPlayer(game, playerId), cardName, count, remaining, reason });
+}
+
+export function formatShortcutDone(
+  game: Enriched.GameEntry, playerId: number, cardName: string, count: number, reason: string,
+): LogEntry {
+  return entry('shortcutDone', { actor: logPlayer(game, playerId), cardName, count, reason });
+}
+
+export function formatShortcutRefused(game: Enriched.GameEntry, playerId: number, reason: string): LogEntry {
+  return entry('shortcutRefused', { actor: logPlayer(game, playerId), reason });
+}
+
 export function formatTriggerFloodCapped(game: Enriched.GameEntry, playerId: number, count: number): LogEntry {
   return entry('triggerFloodCapped', { actor: logPlayer(game, playerId), count });
 }
