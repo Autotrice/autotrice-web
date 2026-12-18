@@ -237,6 +237,24 @@ export function formatSagaSacrifice(game: Enriched.GameEntry, playerId: number, 
   return entry('sagaSacrifice', { actor: logPlayer(game, playerId), cardName, chapters });
 }
 
+export function formatSbaLegendRule(
+  game: Enriched.GameEntry, playerId: number, cardName: string, count: number, reason: string,
+): LogEntry {
+  return entry('sbaLegendRule', { actor: logPlayer(game, playerId), cardName, count, reason });
+}
+
+export function formatSbaZeroToughness(
+  game: Enriched.GameEntry, playerId: number, cardName: string, toughness: number, reason: string,
+): LogEntry {
+  return entry('sbaZeroToughness', { actor: logPlayer(game, playerId), cardName, count: toughness, reason });
+}
+
+export function formatSbaUnattachedAura(
+  game: Enriched.GameEntry, playerId: number, cardName: string, count: number, reason: string,
+): LogEntry {
+  return entry('sbaUnattachedAura', { actor: logPlayer(game, playerId), cardName, count, reason });
+}
+
 export function formatTriggerFloodCapped(game: Enriched.GameEntry, playerId: number, count: number): LogEntry {
   return entry('triggerFloodCapped', { actor: logPlayer(game, playerId), count });
 }

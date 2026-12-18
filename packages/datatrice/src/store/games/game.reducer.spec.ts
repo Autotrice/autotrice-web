@@ -2900,6 +2900,53 @@ describe('2K: Log-only actions', () => {
     });
   });
 
+  describe('state-based action notices', () => {
+    type SbaDetails = { cardId: number; cardName: string; value: number; reason: string };
+    const sbaNotice = (noticeType: Event_GameLogNotice_NoticeType, details: SbaDetails) => Actions.gameLogNotice({
+      gameId: 1, playerId: 1, noticeType, details: { zoneName: 'table', ...details },
+    });
+    const namedState = () => makeState({
+      games: { 1: makeGameEntry({
+        players: {
+          1: makePlayerEntry({ properties: makePlayerProperties({ playerId: 1, userInfo: { name: 'Alice' } }) }),
+        },
+      }) },
+    });
+
+    it.each([
+      [Event_GameLogNotice_NoticeType.SBA_LEGEND_RULE, 'sbaLegendRule', 'Jace', 2, 'put one into the graveyard'],
+      [Event_GameLogNotice_NoticeType.SBA_ZERO_TOUGHNESS, 'sbaZeroToughness', 'Bears', 0, 'moved to its owner\'s graveyard'],
+      [Event_GameLogNotice_NoticeType.SBA_UNATTACHED_AURA, 'sbaUnattachedAura', 'Rancor', 0, 'attach it or sacrifice it'],
+    ])('GAME_LOG_NOTICE %i → one %s message with its params', (noticeType, kind, cardName, value, reason) => {
+      const result = gamesReducer(namedState(), sbaNotice(
+        noticeType as Event_GameLogNotice_NoticeType,
+        { cardId: 7, cardName: cardName as string, value: value as number, reason: reason as string },
+      ));
+      const msgs = result.games[1].messages;
+      expect(msgs).toHaveLength(1);
+      expect(msgs[0].descriptor).toEqual({
+        kind,
+        params: { actor: { id: 1, name: 'Alice' }, cardName, count: value, reason },
+      });
+    });
+
+    it.each([
+      [Event_GameLogNotice_NoticeType.SBA_LEGEND_RULE, 'sbaLegendRule'],
+      [Event_GameLogNotice_NoticeType.SBA_ZERO_TOUGHNESS, 'sbaZeroToughness'],
+      [Event_GameLogNotice_NoticeType.SBA_UNATTACHED_AURA, 'sbaUnattachedAura'],
+    ])('GAME_LOG_NOTICE %i overflow (card_id -1) → counts the notices left out', (noticeType, kind) => {
+      const result = gamesReducer(namedState(), sbaNotice(
+        noticeType as Event_GameLogNotice_NoticeType,
+        { cardId: -1, cardName: '', value: 3, reason: '' },
+      ));
+      const msgs = result.games[1].messages;
+      expect(msgs).toHaveLength(1);
+      expect(msgs[0].descriptor?.kind).toBe(kind);
+      expect(msgs[0].descriptor?.params).toMatchObject({ cardName: '', count: 3 });
+      expect(msgs[0].message).toMatch(/^3 more /);
+    });
+  });
+
   describe('commander return offers', () => {
     const zoneChange = (playerId: number, zoneName: string, cardId: number, value = 0) => Actions.gameLogNotice({
       gameId: 1, playerId, noticeType: Event_GameLogNotice_NoticeType.COMMANDER_ZONE_CHANGE,

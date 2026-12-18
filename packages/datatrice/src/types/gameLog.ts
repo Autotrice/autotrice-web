@@ -17,6 +17,7 @@ export interface LegacyLogText {
 
 interface ActorParams { actor: LogPlayer }
 interface CardParams extends ActorParams { cardName: string }
+interface SbaParams extends CardParams { count: number; reason: string }
 
 export interface LogParamsByKind {
   cardMoved: ActorParams & {
@@ -59,6 +60,12 @@ export interface LogParamsByKind {
   lethalDamage: CardParams;
   loyaltyZero: CardParams;
   sagaSacrifice: CardParams & { chapters: number };
+  /** State-based-action advisory. `count` is the number of cards involved (legend rule), the toughness
+   *  (zero toughness) or 0 (unattached aura); `reason` says what to do. On the overflow notice `cardName`
+   *  is empty and `count` is how many notices were left out. */
+  sbaLegendRule: SbaParams;
+  sbaZeroToughness: SbaParams;
+  sbaUnattachedAura: SbaParams;
   undoResolveFailed: CardParams & { reason: string };
   triggerFloodCapped: ActorParams & { count: number };
   eotBuffsCleared: ActorParams & { count: number };
