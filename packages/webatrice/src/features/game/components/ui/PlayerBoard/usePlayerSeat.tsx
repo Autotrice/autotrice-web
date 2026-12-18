@@ -733,7 +733,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     resolveAttachPress,
     arrowPicking: pendingTarget.pending?.kind === 'arrow',
     printedPT: (cardName) => cardMetaByName.get(cardName)?.pt,
-    isLand: (cardName) => handDragIsLand(cardMetaByName.get(cardName)),
+    isLand: (cardName) => handDragIsLand(cardMetaByName.get(cardName), cardName),
     stackDisplayList,
     handDisplayList,
     horizontalHand,
