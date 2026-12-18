@@ -52,13 +52,53 @@ export function detailTargetKey(target: DetailTarget): string {
   return target.scryfallId ?? `name:${target.name}`;
 }
 
+// Hovering a board asks for the same few dozen cards over and over; each repeat used to be a
+// Scryfall API request, and bursts of them ran into Scryfall's rate limit. Found cards are kept
+// for the session (least recently used dropped first); misses and failures are asked again.
+const DETAIL_MEMO_LIMIT = 1000;
+const detailMemo = new Map<string, ScryfallDetail>();
+
+function memoKey(scryfallId: string | undefined, name: string): string {
+  return scryfallId && isScryfallId(scryfallId) ? `id:${scryfallId}` : `name:${cleanScryfallName(name).trim().toLowerCase()}`;
+}
+
+function recallDetail(key: string): ScryfallDetail | undefined {
+  const hit = detailMemo.get(key);
+  if (hit) {
+    detailMemo.delete(key);
+    detailMemo.set(key, hit);
+  }
+  return hit;
+}
+
+function rememberDetail(key: string, detail: ScryfallDetail) {
+  detailMemo.delete(key);
+  detailMemo.set(key, detail);
+  while (detailMemo.size > DETAIL_MEMO_LIMIT) {
+    detailMemo.delete(detailMemo.keys().next().value as string);
+  }
+}
+
+export function clearScryfallDetailMemo(): void {
+  detailMemo.clear();
+}
+
 export async function fetchScryfallDetail(
   scryfallId: string | undefined,
   name: string,
   signal?: AbortSignal,
 ): Promise<ScryfallDetail | null> {
+  const key = memoKey(scryfallId, name);
+  const hit = recallDetail(key);
+  if (hit) {
+    return hit;
+  }
   // ART-PACKS: an art pack's printing id is unknown to Scryfall; the card's text comes by name.
-  return scryfallId && isScryfallId(scryfallId) ? fetchCardById(scryfallId, signal) : fetchNamedCard(name, signal);
+  const detail = await (scryfallId && isScryfallId(scryfallId) ? fetchCardById(scryfallId, signal) : fetchNamedCard(name, signal));
+  if (detail) {
+    rememberDetail(key, detail);
+  }
+  return detail;
 }
 
 export function selectCardFace<F extends Pick<ScryfallDetailFace, 'name'>>(
