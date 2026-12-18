@@ -95,4 +95,10 @@ describe('cardPlacement', () => {
     expect(resolveCardTableRow({ tableRow: 0, typeLine: 'Land // Land' })).toBe(0);
     expect(resolveCardTableRow({ tableRow: 0, typeLine: 'Land' })).toBe(0);
   });
+
+  it('never places a land on the stack, even when the database files it in a spell row', () => {
+    expect(placementForCard({ tableRow: 2, typeLine: 'Land Creature — Forest Dryad' }))
+      .toEqual({ zone: 'table', visualY: 0 });
+    expect(placementForCard({ tableRow: 3, typeLine: 'Legendary Land' })).toEqual({ zone: 'table', visualY: 1 });
+  });
 });

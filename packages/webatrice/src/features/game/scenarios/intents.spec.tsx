@@ -114,9 +114,16 @@ beforeEach(async () => {
 
 afterEach(() => act(() => settingsStore.reset()));
 
-function gestures(name: string, lookup: ReturnType<typeof dexieToLookup>, target: Target) {
+function gestures(name: string, lookup: ReturnType<typeof dexieToLookup>, target: Target, playToStack = false) {
   const card = makeCard({ id: 7, name });
   const view = { id: '7', name, scryfallId: '' };
+
+  if (playToStack) {
+    beforeEach(async () => {
+      const settings = await getSettings();
+      settingsStore.setValue(Object.assign(settings, { playToStack: true }));
+    });
+  }
 
   function setup() {
     vi.spyOn(CardDTO, 'get').mockResolvedValue(undefined);
@@ -142,7 +149,7 @@ function gestures(name: string, lookup: ReturnType<typeof dexieToLookup>, target
     await act(async () => {
       const args = {
         webClient, gameId: 1, sourcePlayerId: 1, sourceZone: ZoneName.HAND,
-        card, faceDown: false, isInverted: false, playToStack: false,
+        card, faceDown: false, isInverted: false, playToStack,
       };
       await (entry === 'direct' ? playCardViaTableRow : autoPlayCard)(args);
     });
@@ -158,7 +165,7 @@ function gestures(name: string, lookup: ReturnType<typeof dexieToLookup>, target
       ownerId: 1, menuShortcut: () => ({ shortcut: '', keyShortcuts: '' }), canModify: true,
       revealTargets: [], handCards: [view], zoneViewCards: [],
       handSelection: null, setHandSelection: vi.fn(), selectedCardKeys: new Set(),
-      setSelectedCardKeys: vi.fn(), cardMeta: () => meta, deckSize: 0,
+      setSelectedCardKeys: vi.fn(), cardMeta: () => meta, deckSize: 0, playToStack,
       moveCards: result().zone.moveCards, promptMoveXFromTop: vi.fn(), startArrow: vi.fn(),
       relatedViewItems: () => [], tokenItems: () => [], close: vi.fn(),
     })!;
@@ -184,4 +191,10 @@ describe.each(shapes)('real card, %s: %s', (_shape, name, target) => {
 
 describe(`real card, ${MODAL_FILED_UNDER_LANDS}`, () => {
   gestures('Valakut Awakening', modalFiledUnderLands(), SPELL);
+});
+
+// A land play never uses the stack even when "play nonlands onto the stack" is on: Dryad Arbor is filed in
+// the creature row (cards.xml tablerow 2) but it is still a land.
+describe('real card, creature land with playToStack on: Dryad Arbor', () => {
+  gestures('Dryad Arbor', dexieToLookup(real('Dryad Arbor')), CREATURE, true);
 });

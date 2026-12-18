@@ -54,9 +54,19 @@ export function resolveCardTableRow(meta: CardPlacementMeta | undefined): number
   return meta?.tableRow ?? tableRowFromTypeLine(typeLine);
 }
 
+/**
+ * True when the card's front face is a land. Playing a land is a special action (CR 305/116), never a
+ * spell, so it must not be routed to the stack even when the database files the card under another row:
+ * a land creature such as Dryad Arbor is stored in the creature row.
+ */
+export function isLandFrontFace(meta: CardPlacementMeta | undefined): boolean {
+  const front = (meta?.typeLine ?? '').split('//')[0];
+  return /\bland\b/i.test(front);
+}
+
 export function placementForCard(meta: CardPlacementMeta | undefined, faceDown = false): CardPlacement {
   const tableRow = faceDown ? 2 : resolveCardTableRow(meta);
-  if (tableRow === STACK_TABLE_ROW) {
+  if (tableRow === STACK_TABLE_ROW && !isLandFrontFace(meta)) {
     return { zone: 'stack' };
   }
   return { zone: 'table', visualY: tableRowToGridY(tableRow) };
