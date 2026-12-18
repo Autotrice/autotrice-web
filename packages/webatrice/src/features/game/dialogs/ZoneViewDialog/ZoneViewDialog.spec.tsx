@@ -1,7 +1,7 @@
 import { type ReactNode } from 'react';
 import { DndContext, useSensor, useSensors } from '@dnd-kit/core';
 import { ZoneName } from '@cockatrice/sockatrice';
-import { act, fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import {
   makeCard,
   makeGameEntry,
@@ -15,15 +15,15 @@ import { ServerInfo_Zone_ZoneType } from '@cockatrice/sockatrice/generated';
 import { createMockWebClient, makeStoreState, makeUser, renderWithProviders } from '../../../../__test-utils__';
 import { getSettings, settingsStore } from '../../../../hooks/useSettings';
 import { GameSelectionProvider } from '../../components/ui/GameSelectionContext';
+import { GameReadOnlyProvider } from '../../components/ui/GameReadOnlyContext';
+import { ManaCastGateProvider, type ManaCastGateController } from '../../components/ui/ManaCastGateContext';
 import { ActiveSeatDragProvider } from '../../components/ui/SeatDragContext';
 import { GamePointerSensor } from '../../hooks/gamePointerSensor';
 import type { ZoneViewTarget } from '../../hooks/dialogs/gameDialogs.types';
 import ZoneViewDialog from './ZoneViewDialog';
 
-vi.mock('../../../../services/cards/catalog/lookup', () => ({
-  lookupCardsCached: vi.fn(async (names: string[]) =>
-    new Map(names.map((name) => [name, { found: false, source: 'unknown', name, printings: [] }]))),
-}));
+vi.mock('../../../../services/cards/catalog/lookup', async () =>
+  (await import('../../__test-utils__/unknownCardCatalog')).unknownCardCatalog());
 
 const OPT = makeCard({ id: 7, name: 'Opt' });
 const DURESS = makeCard({ id: 8, name: 'Duress' });
@@ -497,6 +497,143 @@ describe('ZoneViewDialog', () => {
       fireEvent.click(cards[1], { button: 0, clientX: 50, clientY: 10, ctrlKey: true });
       expect(cards[0].style.boxShadow).not.toBe('');
       expect(cards[1].style.boxShadow).not.toBe('');
+    });
+  });
+
+  describe('double-click to play', () => {
+    function graveyardView(overrides: Partial<ZoneViewTarget> = {}) {
+      return { playerId: 1, zoneName: ZoneName.GRAVE, ...overrides } satisfies ZoneViewTarget;
+    }
+
+    it('plays a graveyard card from its real id when double-click to play is on', async () => {
+      const client = createMockWebClient();
+      const moveCard = vi.mocked(client.request.game.moveCard);
+      renderView(
+        graveyardView(),
+        { name: ZoneName.GRAVE, cards: [OPT], cardCount: 1 },
+        { webClient: client, cardVisualState: { canActFor: (id) => id === 1 } },
+      );
+
+      fireEvent.doubleClick(viewCards(panel(GRAVE))[0]);
+
+      await waitFor(() => expect(moveCard).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({
+          startPlayerId: 1,
+          startZone: ZoneName.GRAVE,
+          cardsToMove: { card: [{ cardId: 7, faceDown: false }] },
+          targetPlayerId: 1,
+          targetZone: ZoneName.TABLE,
+        }),
+        undefined,
+      ));
+    });
+
+    it('sends nothing when double-click to play is off', async () => {
+      const settings = await getSettings();
+      settingsStore.setValue(Object.assign(settings, { doubleClickToPlay: false }));
+      const client = createMockWebClient();
+      const moveCard = vi.mocked(client.request.game.moveCard);
+      renderView(
+        graveyardView(),
+        { name: ZoneName.GRAVE, cards: [OPT], cardCount: 1 },
+        { webClient: client, cardVisualState: { canActFor: () => true } },
+      );
+
+      fireEvent.doubleClick(viewCards(panel(GRAVE))[0]);
+
+      await act(async () => undefined);
+      expect(moveCard).not.toHaveBeenCalled();
+    });
+
+    it('sends nothing in a read-only game', async () => {
+      const client = createMockWebClient();
+      const moveCard = vi.mocked(client.request.game.moveCard);
+      renderWithProviders(
+        <GameReadOnlyProvider value>
+          <ZoneViewDialog view={graveyardView()} handleClose={() => undefined} />
+        </GameReadOnlyProvider>,
+        {
+          preloadedState: stateWith({ name: ZoneName.GRAVE, cards: [OPT], cardCount: 1 }),
+          webClient: client,
+          cardVisualState: { canActFor: () => true },
+        },
+      );
+
+      fireEvent.doubleClick(viewCards(panel(GRAVE))[0]);
+
+      await act(async () => undefined);
+      expect(moveCard).not.toHaveBeenCalled();
+    });
+
+    it('sends nothing for an opponent\'s zone', async () => {
+      const client = createMockWebClient();
+      const moveCard = vi.mocked(client.request.game.moveCard);
+      renderView(
+        graveyardView({ playerId: 2 }),
+        { name: ZoneName.GRAVE, cards: [OPT], cardCount: 1 },
+        { webClient: client, cardVisualState: { canActFor: () => true } },
+      );
+
+      fireEvent.doubleClick(viewCards(panel(/^Graveyard — Opp/))[0]);
+
+      await act(async () => undefined);
+      expect(moveCard).not.toHaveBeenCalled();
+    });
+
+    it('sends nothing from a library view, which keeps its own move controls', async () => {
+      const client = createMockWebClient();
+      const moveCard = vi.mocked(client.request.game.moveCard);
+      renderView(
+        { playerId: 1, zoneName: ZoneName.DECK },
+        { name: ZoneName.DECK, cardCount: 10, revealedCards: [makeCard({ id: 7, name: 'Opt' })] },
+        { webClient: client, cardVisualState: { canActFor: () => true } },
+      );
+
+      fireEvent.doubleClick(viewCards(panel(/^Trajer's library/))[0]);
+
+      await act(async () => undefined);
+      expect(moveCard).not.toHaveBeenCalled();
+    });
+
+    it('offers the play to a present mana gate and runs it when the gate commits', async () => {
+      const client = createMockWebClient();
+      const moveCard = vi.mocked(client.request.game.moveCard);
+      const gateCardPlay = vi.fn((_args: unknown, commit: () => void) => commit());
+      const controller = {
+        gameId: 1,
+        gate: { gateMove: vi.fn(), gateCardPlay, registerCardMeta: vi.fn() },
+        pending: null,
+        serverPayCost: null,
+        confirmPayment: vi.fn(),
+        castFree: vi.fn(),
+        playLand: vi.fn(),
+        cancel: vi.fn(),
+        confirmServerPayCost: vi.fn(),
+        chooseServerKicker: vi.fn(),
+        chooseServerPayCostX: vi.fn(),
+        refreshServerPayCost: vi.fn(),
+        dismissServerPayCost: vi.fn(),
+        manaCommands: undefined,
+      } as unknown as ManaCastGateController;
+      renderWithProviders(
+        <ManaCastGateProvider controller={controller}>
+          <ZoneViewDialog view={graveyardView()} handleClose={() => undefined} />
+        </ManaCastGateProvider>,
+        {
+          preloadedState: stateWith({ name: ZoneName.GRAVE, cards: [OPT], cardCount: 1 }),
+          webClient: client,
+          cardVisualState: { canActFor: (id) => id === 1 },
+        },
+      );
+
+      fireEvent.doubleClick(viewCards(panel(GRAVE))[0]);
+
+      expect(gateCardPlay).toHaveBeenCalledWith(
+        { startPlayerId: 1, startZone: ZoneName.GRAVE, cardId: 7, cardName: 'Opt', faceDown: false },
+        expect.any(Function),
+      );
+      await waitFor(() => expect(moveCard).toHaveBeenCalled());
     });
   });
 });

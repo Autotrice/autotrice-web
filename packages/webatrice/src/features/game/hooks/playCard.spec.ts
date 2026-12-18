@@ -19,7 +19,7 @@ function makeWebClient() {
 const baseArgs = {
   gameId: 1,
   sourceZone: ZoneName.HAND,
-  card: { id: 7, name: 'Bear' } as never,
+  card: { id: 7, name: 'Bear' },
   faceDown: false,
   isInverted: false,
 };
