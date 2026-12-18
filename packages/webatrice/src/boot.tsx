@@ -9,6 +9,7 @@ import { StyledEngineProvider } from '@mui/material/styles';
 import { DatatriceProvider, WebClientProvider } from '@cockatrice/datatrice/react';
 import { extensions } from '@app/store';
 import { loadTimingMiddleware } from './store/loadTimingMiddleware';
+import { cardFlightMiddleware } from './features/game/components/ui/CardFlights/cardFlightStore';
 import { AppThemeProvider, UserAvatarProvider } from '@app/components';
 import { bootColorScheme, debugLog, followBootColorScheme, initAnalytics, installConsoleCapture } from '@app/services';
 import { preloadArtPacks } from '@app/hooks';
@@ -39,7 +40,7 @@ debugLog.setHeader([
 // classes. Without it, our mui-overrides.css never gets to color a
 // single MUI component.
 const App = ({ preparation }: { preparation: ReturnType<typeof prepareBootSession> }) => (
-  <DatatriceProvider extensions={extensions} additionalMiddleware={[loadTimingMiddleware]}>
+  <DatatriceProvider extensions={extensions} additionalMiddleware={[loadTimingMiddleware, cardFlightMiddleware]}>
     <WebClientProvider config={CLIENT_CONFIG} options={CLIENT_OPTIONS}>
       <BootSession preparation={preparation}>
         <StrictMode>

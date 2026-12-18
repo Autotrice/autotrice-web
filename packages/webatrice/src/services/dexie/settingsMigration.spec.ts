@@ -122,6 +122,7 @@ describe('v2: theme palette and language', () => {
         arrowDrawAnimation: false,
         lifeCounterAnimations: false,
         battlefieldFlash: false,
+        zoneChangeAnimation: false,
       });
     });
 
@@ -145,6 +146,23 @@ describe('v2: theme palette and language', () => {
         minPlayersForMultiColumnLayout: 4,
         battlefieldFlash: true,
       });
+    });
+  });
+
+  describe('v6: zone change flights', () => {
+    it('keeps flights off for a user who had turned every animation off', () => {
+      expect(migrateSetting({
+        user: '*app', version: 5, animationsChosen: true,
+        tapAnimation: false, arrowDrawAnimation: false, lifeCounterAnimations: false, battlefieldFlash: false,
+      }).zoneChangeAnimation).toBe(false);
+    });
+
+    it('turns flights on for anyone with an animation still on, or who never chose', () => {
+      expect(migrateSetting({
+        user: '*app', version: 5, animationsChosen: true,
+        tapAnimation: true, arrowDrawAnimation: false, lifeCounterAnimations: false, battlefieldFlash: false,
+      }).zoneChangeAnimation).toBe(true);
+      expect(migrateSetting({ user: '*app', version: 5, animationsChosen: false }).zoneChangeAnimation).toBe(true);
     });
   });
 });

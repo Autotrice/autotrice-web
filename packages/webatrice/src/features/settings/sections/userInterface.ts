@@ -166,6 +166,15 @@ export const userInterfaceSection: SettingsSection = {
             keys: ['battlefieldFlash', 'animationsChosen'],
           },
         },
+        {
+          id: 'zoneChangeAnimation',
+          labelKey: 'SettingsUserInterface.zoneChangeAnimation.label',
+          control: {
+            kind: 'custom',
+            component: animationToggle('zoneChangeAnimation'),
+            keys: ['zoneChangeAnimation', 'animationsChosen'],
+          },
+        },
       ],
     },
     {

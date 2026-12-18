@@ -109,6 +109,9 @@
     },
     "battlefieldFlash": {
       "label": "Battlefield flash on damage"
+    },
+    "zoneChangeAnimation": {
+      "label": "Cards fly between zones"
     }
   }
 }
