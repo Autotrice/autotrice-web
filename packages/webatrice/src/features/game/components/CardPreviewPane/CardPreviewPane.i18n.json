@@ -24,6 +24,7 @@
     "effects": "Applied effects",
     "effectPt": "P/T",
     "effectEotBuffs": "Until end of turn",
+    "effectChosen": "Chosen",
     "effectCopyOf": "Copy of",
     "effectPrepared": "Prepared",
     "effectSuspected": "Suspected",

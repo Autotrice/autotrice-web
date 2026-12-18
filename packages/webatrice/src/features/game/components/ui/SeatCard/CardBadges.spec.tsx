@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import Card from './SeatCard';
-import { CopyOfChip, EotBuffPill, PreparedBadge, SuspectedBadge } from './CardBadges';
+import { ChosenPill, CopyOfChip, EotBuffPill, PreparedBadge, SuspectedBadge } from './CardBadges';
 
 describe('CardBadges', () => {
   it('shows the end-of-turn buffs with the detail as hover title', () => {
@@ -89,5 +89,22 @@ describe('CardBadges', () => {
     expect(container.querySelector('[data-prepared="true"]')).toBeInTheDocument();
     expect(container.querySelector('[data-suspected="true"]')).toBeInTheDocument();
     expect(container.querySelector('[data-summoning-sick="true"]')).toBeInTheDocument();
+  });
+
+  it('shows the chosen type or colour in a pill with a title, and nothing for an empty choice', () => {
+    const { container } = render(<ChosenPill text="Elf, Red" />);
+    const pill = container.querySelector('[data-chosen="Elf, Red"]');
+    expect(pill).toHaveTextContent('Elf, Red');
+    expect(pill).toHaveAttribute('title', 'SeatCard.chosenTitle');
+    expect(pill).toHaveAttribute('aria-label', 'SeatCard.chosenTitle');
+    const empty = render(<ChosenPill text="  " />);
+    expect(empty.container).toBeEmptyDOMElement();
+  });
+
+  it('SeatCard shows the chosen pill only for a face-up card', () => {
+    const shown = render(<Card name="Grizzly Bears" chosen="Elf, Red" />);
+    expect(shown.container.querySelector('[data-chosen="Elf, Red"]')).toBeInTheDocument();
+    const down = render(<Card name="Grizzly Bears" chosen="Elf, Red" faceDown />);
+    expect(down.container.querySelector('[data-chosen]')).toBeNull();
   });
 });

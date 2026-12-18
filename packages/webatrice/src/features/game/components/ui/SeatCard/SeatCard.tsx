@@ -11,7 +11,9 @@ import { counterLetter } from './cardLabel';
 import { counterColorForId } from './counterColors';
 import { counterRender, normalizeCounterType } from './counterRegistry';
 import { CounterOverflow, CounterToken } from './CounterToken';
-import { AbilityChip, CopyOfChip, EotBuffPill, PhasedOutBadge, PreparedBadge, SummoningSickMarker, SuspectedBadge } from './CardBadges';
+import {
+  AbilityChip, ChosenPill, CopyOfChip, EotBuffPill, PhasedOutBadge, PreparedBadge, SummoningSickMarker, SuspectedBadge,
+} from './CardBadges';
 import { CornerCounter } from './CornerCounter';
 import { setHoveredAbilitySource, type AbilitySourceRef } from '../abilitySourceHighlight';
 import { isLethalDamage } from './damage';
@@ -62,6 +64,8 @@ interface Props {
   eotBuffs?: string;
   /** Server `copy_of`: name of the card this permanent is a copy of; shown as a "Copy of X" chip. */
   copyOf?: string;
+  /** Server `chosen`: the type and/or colour chosen for this permanent by a ChooseType/ChooseColor effect, e.g. "Elf, Red". */
+  chosen?: string;
   /** Show the summoning-sickness marker (server `summoning_sick`, no haste, automation on). */
   summoningSick?: boolean;
   /** Server `suspected`: the permanent is suspected (menace, can't block); shows the "Suspected" badge. */
@@ -102,7 +106,7 @@ interface Props {
 
 function Card({
   name, scryfallId, pt, basePT, annotation, originalOwnerName, id, faceDown, foil,
-  counters, eotBuffs, copyOf, summoningSick, suspected, prepared, phasedOut,
+  counters, eotBuffs, copyOf, chosen, summoningSick, suspected, prepared, phasedOut,
   abilityToken, abilitySource, damage, imageUri, generated, landMana, saga,
   attachedNames, attachedToName,
 }: Props) {
@@ -220,6 +224,7 @@ function Card({
         ...(prepared && !faceDown ? [t('SeatCard.preparedTitle')] : []),
         ...(abilityToken ? [t('SeatCard.abilityTitle', { name })] : []),
         ...(damage && damage > 0 ? [t('SeatCard.damageBadge', { count: damage })] : []),
+        ...(chosen ? [t('SeatCard.chosenTitle', { chosen })] : []),
       ].join('\n')}
       onMouseEnter={(e) => {
         if (abilitySource) {
@@ -250,6 +255,7 @@ function Card({
             foil,
             eotBuffs,
             copyOf,
+            ...(chosen ? { chosen } : {}),
             prepared,
             suspected,
             phasedOut,
@@ -389,13 +395,14 @@ function Card({
       )}
       {/* Summoning-sick marker: right edge, just under the name pill, over the art (#222). The top corners cover the
           name, the P/T pill owns the bottom-right, and counters stack down the left edge from the same height. */}
-      {((summoningSick && !copyOf) || suspected || prepared) && !faceDown && !abilityToken && (
+      {((summoningSick && !copyOf) || suspected || prepared || chosen) && !faceDown && !abilityToken && (
         <div
           className="absolute right-1 flex flex-col items-end gap-0.5 pointer-events-none"
           style={{ top: `min(calc(${CARD_INFO_FONT_SIZE} * 2.5 + 6px), 34%)` }}
         >
           {prepared && <PreparedBadge />}
           {suspected && <SuspectedBadge />}
+          {chosen && <ChosenPill text={chosen} />}
           {summoningSick && !copyOf && <SummoningSickMarker />}
         </div>
       )}

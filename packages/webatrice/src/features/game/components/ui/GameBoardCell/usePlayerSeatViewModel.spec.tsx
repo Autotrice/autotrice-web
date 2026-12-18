@@ -280,4 +280,17 @@ describe('usePlayerSeatViewModel', () => {
     expect(cards.find((c) => c.id === '11')?.prepared).toBeUndefined();
   });
 
+  it('projects the chosen type or colour, never face down or when empty', () => {
+    const cards = renderModel(OWN, {
+      mutate: (state) => {
+        const table = state.games.games[1].players[1].zones[ZoneName.TABLE];
+        table.byId[10] = makeCard({ ...BOLT, chosen: 'Elf, Red' });
+        table.byId[11] = makeCard({ ...OGRE, chosen: 'Red', faceDown: true });
+      },
+    }).model().zones.battlefield.cards;
+    expect(cards.find((c) => c.id === '10')?.chosen).toBe('Elf, Red');
+    expect(cards.find((c) => c.id === '11')?.chosen).toBeUndefined();
+    expect(cards.find((c) => c.id === '21')?.chosen).toBeUndefined();
+  });
+
 });

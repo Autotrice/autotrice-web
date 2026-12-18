@@ -66,6 +66,26 @@ export const CopyOfChip = memo(function CopyOfChip({ name }: { name: string }) {
   );
 });
 
+/** Pill for the type and/or colour the server has chosen for a permanent (`chosen`), e.g. "Elf, Red". */
+export const ChosenPill = memo(function ChosenPill({ text }: { text: string }) {
+  const { t } = useTranslation();
+  const label = text.trim();
+  if (!label) {
+    return null;
+  }
+  return (
+    <span
+      data-chosen={label}
+      title={t('SeatCard.chosenTitle', { chosen: label })}
+      aria-label={t('SeatCard.chosenTitle', { chosen: label })}
+      className="inline-block max-w-full truncate rounded bg-accent px-1 py-[1px] font-bold leading-none text-bg-base shadow"
+      style={{ fontSize: 'calc(var(--card-width, 72px) * 0.13)' }}
+    >
+      {label}
+    </span>
+  );
+});
+
 /** Small "Phased out" badge for a permanent that has phased out (server `phased_out`). Informational only. */
 export const PhasedOutBadge = memo(function PhasedOutBadge() {
   const { t } = useTranslation();

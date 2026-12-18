@@ -387,6 +387,19 @@ describe('SeatCard hover preview', () => {
     });
   });
 
+  it('shows the chosen type or colour, in the title too, and publishes it on hover', () => {
+    const store = createCardPreviewStore();
+    const { container } = render(
+      <CardPreviewProvider store={store}>
+        <Card name="Grizzly Bears" chosen="Elf, Red" />
+      </CardPreviewProvider>,
+    );
+    expect(container.querySelector('[data-chosen="Elf, Red"]')).toHaveTextContent('Elf, Red');
+    expect(container.querySelector('.seat-card')?.getAttribute('title')).toContain('SeatCard.chosenTitle');
+    enter(container);
+    expect(store.getPreviewCard()).toMatchObject({ chosen: 'Elf, Red' });
+  });
+
   it('publishes nothing for a face-down card', () => {
     const store = createCardPreviewStore();
     const { container } = render(
