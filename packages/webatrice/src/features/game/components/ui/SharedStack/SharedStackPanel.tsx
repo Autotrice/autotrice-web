@@ -381,9 +381,9 @@ export default function SharedStackPanel() {
   const gameId = useGameId();
   const readOnly = useGameReadOnly();
   const { isCompact } = useGameViewportContext();
-  // Phones get a smaller stack card so the whole card (plus its header)
-  // fits inside the panel's half-board height cap.
-  const cardW = isCompact ? 104 : CARD_W;
+  // Phones get a slightly smaller stack card so the card plus its header
+  // fits inside the panel's height cap, without shrinking it to a thumbnail.
+  const cardW = isCompact ? 128 : CARD_W;
   const cardH = Math.round((cardW * 102) / 72);
   const itemH = cardH + HEADER_H;
   const overlapPx = itemH - PEEK_PX;
@@ -716,8 +716,9 @@ export default function SharedStackPanel() {
         }}
         className={cx(
           'absolute z-20 flex flex-col',
-          // Phones keep the panel narrow so the battlefield stays readable.
-          isCompact ? 'w-[128px] max-h-[calc(50%-12px)]' : 'w-[172px] max-h-[calc(100%-24px-var(--action-rail-h,0px))]',
+          // Phones keep the panel narrow so the battlefield stays readable,
+          // but tall enough to show a whole stack card.
+          isCompact ? 'w-[152px] max-h-[calc(60%-12px)]' : 'w-[172px] max-h-[calc(100%-24px-var(--action-rail-h,0px))]',
           !panelPos && 'top-3 right-3',
           'rounded-lg border border-accent/55 bg-bg-surface/95 shadow-2xl backdrop-blur-md',
           castPreview && 'ring-2 ring-accent',
