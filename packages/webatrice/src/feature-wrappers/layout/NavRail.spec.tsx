@@ -184,21 +184,20 @@ describe('NavRail', () => {
     expect(screen.getByRole('button', { name: 'NavRail.toggle.hide' })).toHaveFocus();
   });
 
-  it('keeps the open tabs, the bug report and notifications in both its states', () => {
+  it('holds the open tabs, the bug report, notifications and, last, the account menu, and hides them all', () => {
     renderRail('/room/1', connectedWithRoomsState);
-    const openTabs = () => screen.getByRole('navigation', { name: 'TopBar.tabs.label' });
-    const controls = () => [
-      screen.getByRole('button', { name: 'TopBar.reportIssue' }),
-      screen.getByRole('button', { name: 'NotificationCentre.bell.label' }),
-    ];
+    const openTabs = () => screen.queryByRole('navigation', { name: 'TopBar.tabs.label' });
 
-    expect(within(openTabs()).getByRole('link', { name: /Main Room/ })).toHaveAttribute('aria-current', 'page');
-    expect(controls()).toHaveLength(2);
+    expect(within(openTabs()!).getByRole('link', { name: /Main Room/ })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('button', { name: 'TopBar.reportIssue' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'NotificationCentre.bell.label' })).toBeInTheDocument();
+    const buttons = screen.getAllByRole('button');
+    expect(buttons[buttons.length - 1]).toHaveAccessibleName('testUser');
 
     fireEvent.click(screen.getByRole('button', { name: 'NavRail.toggle.hide' }));
 
-    expect(within(openTabs()).getByRole('link', { name: /Main Room/ })).toHaveAttribute('aria-current', 'page');
-    expect(controls()).toHaveLength(2);
+    expect(openTabs()).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual(['NavRail.toggle.show']);
 
     fireEvent.click(screen.getByRole('button', { name: 'NavRail.toggle.show' }));
   });

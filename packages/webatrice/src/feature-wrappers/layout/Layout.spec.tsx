@@ -22,12 +22,12 @@ describe('Layout', () => {
     expect(screen.getByRole('main')).toHaveTextContent('Page');
   });
 
-  it('collapses the sidebar from its own toggle, keeping the open tabs, and brings it back', () => {
+  it('hides the sidebar, open tabs included, from its own toggle and brings it back', () => {
     renderWithProviders(<Layout><p>Page</p></Layout>, { preloadedState: connectedState, route: RouteEnum.SERVER });
 
     fireEvent.click(screen.getByRole('button', { name: 'NavRail.toggle.hide' }));
     expect(screen.queryByRole('navigation', { name: 'NavRail.label' })).not.toBeInTheDocument();
-    expect(screen.getByRole('navigation', { name: 'TopBar.tabs.label' })).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'TopBar.tabs.label' })).not.toBeInTheDocument();
     expect(screen.getByRole('main')).toHaveTextContent('Page');
 
     fireEvent.click(screen.getByRole('button', { name: 'NavRail.toggle.show' }));
