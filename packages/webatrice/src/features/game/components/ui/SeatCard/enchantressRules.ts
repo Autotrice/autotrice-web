@@ -74,8 +74,6 @@ export function isArtifactCard(cardName: string, meta: SeatCardMeta | undefined)
   return /\bArtifact\b/i.test(tl);
 }
 
-export const TOM_PROTECTED_TAG = 'Hexproof, indestructible';
-
 /**
  * Total lore counters across all face-up Sagas you control (Tom Bombadil gains
  * hexproof and indestructible at 4 or more).

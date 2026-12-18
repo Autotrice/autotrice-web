@@ -30,8 +30,6 @@ interface GateContext {
 
 let context: GateContext | null = null;
 const verdicts = new Map<string, Verdict>();
-/** Cards whose query failed at least once: their rule stays on while the server is asked again. */
-const failedQueries = new Set<string>();
 const listeners = new Set<() => void>();
 let version = 0;
 
@@ -58,7 +56,6 @@ export function configureClientRules(next: GateContext | null, announce = true):
   context = next;
   if (!next) {
     verdicts.clear();
-    failedQueries.clear();
   }
   if (announce) {
     notify();
@@ -74,7 +71,6 @@ export function recordCardSupport(gameId: number, cardName: string, supported: b
 export function resetClientRules(): void {
   context = null;
   verdicts.clear();
-  failedQueries.clear();
   notify();
 }
 
@@ -91,7 +87,6 @@ function askServer(ctx: GateContext, cardName: string): void {
     // A failed query leaves the rule on (the server never claimed the card) and may be asked again.
     if (support === null) {
       verdicts.delete(key);
-      failedQueries.add(key);
       return;
     }
     verdicts.set(key, isCardSupportedByServer(support) ? 'supported' : 'unsupported');
@@ -152,33 +147,4 @@ export function useClientRuleGate(
 /** True when the client rule `abilityId` keyed on the lowercase card name `ruleName` may act for `cardName`. */
 export function isClientRuleCard(cardName: string, abilityId: string, ruleName: string): boolean {
   return clientRuleFor(cardName, abilityId, cardName.toLowerCase() === ruleName || undefined) !== undefined;
-}
-
-/** False in a game with automation off, where the client automates nothing. */
-export function areClientRulesActive(): boolean {
-  return !context || context.automateCardEffects;
-}
-
-/**
- * True when the client rule for `cardName` may leave something lasting on the board, such as an annotation.
- * Stricter than `clientRuleFor`: it waits for the server's verdict, because a rule that writes while the
- * verdict is in flight is switched off by `supported` with nothing left to take the mark away again.
- */
-export function isClientRuleConfirmed(cardName: string): boolean {
-  const ctx = context;
-  if (!ctx) {
-    return true;
-  }
-  if (!ctx.automateCardEffects) {
-    return false;
-  }
-  const key = verdictKey(ctx.gameId, cardName);
-  const verdict = verdicts.get(key);
-  if (verdict === 'supported' || verdict === 'unsupported') {
-    return verdict === 'unsupported';
-  }
-  if (verdict === undefined) {
-    askServer(ctx, cardName);
-  }
-  return !ctx.query || failedQueries.has(key);
 }

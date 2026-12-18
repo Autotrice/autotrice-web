@@ -2,14 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { CardSupport } from '@cockatrice/sockatrice';
 
-import {
-  areClientRulesActive,
-  clientRuleFor,
-  configureClientRules,
-  isClientRuleCard,
-  isClientRuleConfirmed,
-  resetClientRules,
-} from './clientCardRules';
+import { clientRuleFor, configureClientRules, isClientRuleCard, resetClientRules } from './clientCardRules';
 import { counterSpellKindForCard } from './counterRules';
 
 const RULE = { id: 'rule' };
@@ -76,36 +69,5 @@ describe('clientRuleFor', () => {
     clientRuleFor('swan song', 'swan_song', RULE);
     await flush();
     expect(query).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe('isClientRuleConfirmed', () => {
-  it('waits for the server\'s verdict, then is true only when the server does not cover the card', async () => {
-    const query = vi.fn((_gameId: number, { cardName }: { cardName?: string }) =>
-      Promise.resolve(support(cardName === 'Swan Song' ? 'automated' : 'partial')));
-    configureClientRules({ gameId: 1, automateCardEffects: true, query });
-    expect(isClientRuleConfirmed('Swan Song')).toBe(false);
-    expect(isClientRuleConfirmed('Clockspinning')).toBe(false);
-    await flush();
-    expect(isClientRuleConfirmed('Swan Song')).toBe(false);
-    expect(isClientRuleConfirmed('Clockspinning')).toBe(true);
-    expect(query).toHaveBeenCalledTimes(2);
-  });
-
-  it('is true when the server cannot be asked or the query failed', async () => {
-    configureClientRules({ gameId: 1, automateCardEffects: true, query: null });
-    expect(isClientRuleConfirmed('Swan Song')).toBe(true);
-    resetClientRules();
-    configureClientRules({ gameId: 1, automateCardEffects: true, query: vi.fn().mockResolvedValue(null) });
-    expect(isClientRuleConfirmed('Swan Song')).toBe(false);
-    await flush();
-    expect(isClientRuleConfirmed('Swan Song')).toBe(true);
-  });
-
-  it('is false when automation is off, where no client rule is active', () => {
-    expect(areClientRulesActive()).toBe(true);
-    configureClientRules({ gameId: 1, automateCardEffects: false, query: null });
-    expect(areClientRulesActive()).toBe(false);
-    expect(isClientRuleConfirmed('Swan Song')).toBe(false);
   });
 });
