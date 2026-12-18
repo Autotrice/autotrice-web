@@ -1,7 +1,8 @@
 import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  AlertTriangle, BookOpen, Copy, Flame, Ghost, HeartCrack, Hourglass, Link, Link2, Swords, User, type LucideIcon,
+  AlertTriangle, BookOpen, Copy, Flame, Ghost, HeartCrack, Hourglass, Link, Link2, Swords, Tag, User,
+  type LucideIcon,
 } from 'lucide-react';
 
 import type { PreviewCard } from '../ui/CardPreviewContext';
@@ -35,7 +36,7 @@ export function formatPtDelta(pt?: string, basePT?: string): string | null {
 /**
  * Read-only list of the modifiers a battlefield card carries, shown under its counters in the info
  * panel. Rows keep a fixed order so the list does not reshuffle as effects come and go:
- * P/T delta, end-of-turn buffs, copy, prepared, suspected, phased out, summoning sick, damage, owner.
+ * P/T delta, end-of-turn buffs, chosen, copy, prepared, suspected, phased out, summoning sick, damage, owner.
  */
 export const CardEffectList = memo(function CardEffectList({ card }: { card?: PreviewCard | null }) {
   const { t } = useTranslation();
@@ -49,6 +50,9 @@ export const CardEffectList = memo(function CardEffectList({ card }: { card?: Pr
   }
   if (card.eotBuffs?.trim()) {
     rows.push({ kind: 'eot-buffs', icon: Flame, label: t('CardPreviewPane.effectEotBuffs'), value: card.eotBuffs.trim() });
+  }
+  if (card.chosen?.trim()) {
+    rows.push({ kind: 'chosen', icon: Tag, label: t('CardPreviewPane.effectChosen'), value: card.chosen.trim() });
   }
   if (card.copyOf?.trim()) {
     rows.push({ kind: 'copy-of', icon: Copy, label: t('CardPreviewPane.effectCopyOf'), value: card.copyOf.trim() });

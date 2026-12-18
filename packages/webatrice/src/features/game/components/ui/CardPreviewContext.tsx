@@ -19,6 +19,8 @@ export interface PreviewCard {
   eotBuffs?: string;
   /** Name of the card this permanent is a copy of (server `copy_of`). */
   copyOf?: string;
+  /** The type and/or colour chosen for the permanent (server `chosen`), e.g. "Elf, Red". */
+  chosen?: string;
   /** The permanent is prepared (its prepare spell may be cast). */
   prepared?: boolean;
   /** The permanent is suspected (menace, can't block). */

@@ -59,6 +59,9 @@ export interface BattlefieldCardViewModel extends PlayerCardViewModel {
   eotBuffs?: string;
   /** Server `copy_of`: the card this permanent is a copy of; undefined when it is not a copy. */
   copyOf?: string;
+  /** Server `chosen`: the type and/or colour chosen for this permanent by a
+   *  ChooseType/ChooseColor effect, e.g. "Elf, Red"; undefined when none. */
+  chosen?: string;
   /** Server `summoning_sick` without `has_haste`: cannot attack or tap for a cost yet; undefined otherwise. */
   summoningSick?: boolean;
   /** Server `suspected`: a suspected permanent (menace, can't block); undefined otherwise. */

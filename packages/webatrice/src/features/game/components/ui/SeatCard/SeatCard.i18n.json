@@ -16,6 +16,7 @@
     "eotBuffsTitle": "Until end of turn: {buffs}",
     "copyOfChip": "Copy of {name}",
     "copyOfTitle": "Copy of {name}",
+    "chosenTitle": "Chosen: {chosen}",
     "phasedOutBadge": "Phased out",
     "phasedOutTitle": "Phased out: treated as though it does not exist until it phases in",
     "phasedOut": "phased out",

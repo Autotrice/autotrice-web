@@ -226,6 +226,7 @@ export function projectBattlefieldCard(
     counters: card?.counterList,
     eotBuffs: card?.eotBuffs || undefined,
     copyOf: card?.copyOf || undefined,
+    chosen: card && !card.faceDown && card.chosen ? card.chosen : undefined,
     summoningSick: card?.summoningSick && !card.hasHaste ? true : undefined,
     suspected: card?.suspected ? true : undefined,
     prepared: card?.prepared ? true : undefined,

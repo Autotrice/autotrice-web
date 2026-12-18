@@ -615,6 +615,7 @@ export default function Battlefield() {
                     counters={c.counters}
                     eotBuffs={c.eotBuffs}
                     copyOf={c.copyOf}
+                    chosen={c.chosen}
                     summoningSick={automateCardEffects && c.summoningSick}
                     suspected={c.suspected}
                     prepared={c.prepared}

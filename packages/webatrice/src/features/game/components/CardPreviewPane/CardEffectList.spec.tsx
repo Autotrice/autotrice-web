@@ -7,6 +7,7 @@ const ALL = {
   pt: '4/5',
   basePT: '2/4',
   eotBuffs: '+2/+2, trample',
+  chosen: 'Elf, Red',
   copyOf: 'Grizzly Bears',
   prepared: true,
   suspected: true,
@@ -32,11 +33,12 @@ describe('CardEffectList', () => {
   it('lists every effect in a fixed order, with its values', () => {
     const { container } = render(<CardEffectList card={ALL} />);
     expect(kinds(container)).toEqual([
-      'pt-delta', 'eot-buffs', 'copy-of', 'prepared', 'suspected',
+      'pt-delta', 'eot-buffs', 'chosen', 'copy-of', 'prepared', 'suspected',
       'phased-out', 'summoning-sick', 'damage', 'owner',
     ]);
     expect(row(container, 'pt-delta')).toHaveTextContent('+2/+1');
     expect(row(container, 'eot-buffs')).toHaveTextContent('+2/+2, trample');
+    expect(row(container, 'chosen')).toHaveTextContent('Elf, Red');
     expect(row(container, 'copy-of')).toHaveTextContent('Grizzly Bears');
     expect(row(container, 'owner')).toHaveTextContent('Alice');
     expect(row(container, 'damage')).toHaveTextContent('3');
@@ -60,6 +62,11 @@ describe('CardEffectList', () => {
   ])('shows no delta row for %s against %s', (pt, basePT) => {
     const { container } = render(<CardEffectList card={{ name: 'Bears', pt, basePT }} />);
     expect(container.querySelector('[data-effect="pt-delta"]')).toBeNull();
+  });
+
+  it('drops the chosen row when the choice is empty', () => {
+    const { container } = render(<CardEffectList card={{ name: 'Bears', chosen: '  ' }} />);
+    expect(container).toBeEmptyDOMElement();
   });
 
   it('renders one effect on its own', () => {
