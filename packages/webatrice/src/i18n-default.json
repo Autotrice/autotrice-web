@@ -1238,6 +1238,18 @@
     "sagaSacrifice": {
       "message": "{card} has all {chapters} chapters done; sacrifice it."
     },
+    "sbaLegendRule": {
+      "message": "Legend rule: {actor} controls {count} legendary permanents named {card}: {reason}",
+      "more": "{count} more legend-rule cases were left out ({actor})."
+    },
+    "sbaZeroToughness": {
+      "message": "{actor}''s {card} has toughness {count}: {reason}",
+      "more": "{count} more creatures have toughness 0 or less ({actor})."
+    },
+    "sbaUnattachedAura": {
+      "message": "{actor}''s {card} is an Aura attached to nothing: {reason}",
+      "more": "{count} more Auras are attached to nothing ({actor})."
+    },
     "resolveUndone": {
       "message": "{actor} undid the resolution of {card}."
     },

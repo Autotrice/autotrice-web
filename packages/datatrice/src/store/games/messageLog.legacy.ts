@@ -464,6 +464,30 @@ function renderSagaSacrifice(params: LogParamsByKind['sagaSacrifice']): LegacyLo
   return L`${c(params.cardName)} has all ${n(params.chapters)} chapters done; sacrifice it.`;
 }
 
+function renderSbaLegendRule(params: LogParamsByKind['sbaLegendRule']): LegacyLogText | null {
+  const actor = p(playerName(params.actor));
+  if (!params.cardName) {
+    return L`${n(params.count)} more legend-rule cases were left out (${actor}).`;
+  }
+  return L`Legend rule: ${actor} controls ${n(params.count)} legendary permanents named ${c(params.cardName)}: ${params.reason}`;
+}
+
+function renderSbaZeroToughness(params: LogParamsByKind['sbaZeroToughness']): LegacyLogText | null {
+  const actor = p(playerName(params.actor));
+  if (!params.cardName) {
+    return L`${n(params.count)} more creatures have toughness 0 or less (${actor}).`;
+  }
+  return L`${actor}'s ${c(params.cardName)} has toughness ${n(params.count)}: ${params.reason}`;
+}
+
+function renderSbaUnattachedAura(params: LogParamsByKind['sbaUnattachedAura']): LegacyLogText | null {
+  const actor = p(playerName(params.actor));
+  if (!params.cardName) {
+    return L`${n(params.count)} more Auras are attached to nothing (${actor}).`;
+  }
+  return L`${actor}'s ${c(params.cardName)} is an Aura attached to nothing: ${params.reason}`;
+}
+
 function renderUndoResolveFailed(params: LogParamsByKind['undoResolveFailed']): LegacyLogText | null {
   if (params.cardName) {
     return L`Couldn't undo ${c(params.cardName)}: ${params.reason}`;
@@ -843,6 +867,9 @@ export function renderLegacyLog(entry: LogDescriptor): LegacyLogText {
     case 'lethalDamage': return renderLethalDamage(entry.params)!;
     case 'loyaltyZero': return renderLoyaltyZero(entry.params)!;
     case 'sagaSacrifice': return renderSagaSacrifice(entry.params)!;
+    case 'sbaLegendRule': return renderSbaLegendRule(entry.params)!;
+    case 'sbaZeroToughness': return renderSbaZeroToughness(entry.params)!;
+    case 'sbaUnattachedAura': return renderSbaUnattachedAura(entry.params)!;
     case 'undoResolveFailed': return renderUndoResolveFailed(entry.params)!;
     case 'monarchDraw': return renderMonarchDraw(entry.params)!;
     case 'triggerFloodCapped': return renderTriggerFloodCapped(entry.params)!;

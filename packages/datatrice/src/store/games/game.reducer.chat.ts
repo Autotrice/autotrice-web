@@ -34,6 +34,9 @@ import {
   formatLethalDamage,
   formatLoyaltyZero,
   formatSagaSacrifice,
+  formatSbaLegendRule,
+  formatSbaZeroToughness,
+  formatSbaUnattachedAura,
   formatUndoResolveFailed,
   formatTriggerFloodCapped,
   formatEotBuffsCleared,
@@ -59,6 +62,11 @@ import {
 } from './messageLog';
 
 export const TRIGGER_OFFERED_NOTICE_TYPE = Event_GameLogNotice_NoticeType.TRIGGER_OFFERED;
+
+/** SBA overflow notices carry card_id -1: value is how many notices were left out, and there is no card. */
+function sbaCardName(details: { cardId: number; cardName: string } | undefined): string {
+  return details && details.cardId >= 0 ? details.cardName : '';
+}
 
 export const chatReducers = {
   gameSay: ((state, action) => {
@@ -223,6 +231,27 @@ export const chatReducers = {
         }
         break;
       }
+      case Event_GameLogNotice_NoticeType.SBA_LEGEND_RULE:
+        pushEventMessage(
+          game, playerId,
+          formatSbaLegendRule(
+            game, playerId, sbaCardName(details), details?.value ?? 0, details?.reason ?? ''),
+          time);
+        break;
+      case Event_GameLogNotice_NoticeType.SBA_ZERO_TOUGHNESS:
+        pushEventMessage(
+          game, playerId,
+          formatSbaZeroToughness(
+            game, playerId, sbaCardName(details), details?.value ?? 0, details?.reason ?? ''),
+          time);
+        break;
+      case Event_GameLogNotice_NoticeType.SBA_UNATTACHED_AURA:
+        pushEventMessage(
+          game, playerId,
+          formatSbaUnattachedAura(
+            game, playerId, sbaCardName(details), details?.value ?? 0, details?.reason ?? ''),
+          time);
+        break;
       case Event_GameLogNotice_NoticeType.UNDO_RESOLVE_FAILED:
         pushEventMessage(
           game, playerId, formatUndoResolveFailed(game, playerId, details?.cardName ?? '', details?.reason ?? ''), time);

@@ -288,6 +288,39 @@ function renderSagaSacrifice(params: LogParamsByKind['sagaSacrifice'], context: 
   return context.line('GameLog.sagaSacrifice.message', { card: context.c(params.cardName), chapters: n(params.chapters) });
 }
 
+function renderSbaLegendRule(params: LogParamsByKind['sbaLegendRule'], context: LogContext): FormattedLog | null {
+  const { playerName, line, c } = context;
+  const actor = p(playerName(params.actor));
+  if (!params.cardName) {
+    return line('GameLog.sbaLegendRule.more', { actor, count: n(params.count) });
+  }
+  return line('GameLog.sbaLegendRule.message', {
+    actor, card: c(params.cardName), count: n(params.count), reason: params.reason,
+  });
+}
+
+function renderSbaZeroToughness(params: LogParamsByKind['sbaZeroToughness'], context: LogContext): FormattedLog | null {
+  const { playerName, line, c } = context;
+  const actor = p(playerName(params.actor));
+  if (!params.cardName) {
+    return line('GameLog.sbaZeroToughness.more', { actor, count: n(params.count) });
+  }
+  return line('GameLog.sbaZeroToughness.message', {
+    actor, card: c(params.cardName), count: n(params.count), reason: params.reason,
+  });
+}
+
+function renderSbaUnattachedAura(params: LogParamsByKind['sbaUnattachedAura'], context: LogContext): FormattedLog | null {
+  const { playerName, line, c } = context;
+  const actor = p(playerName(params.actor));
+  if (!params.cardName) {
+    return line('GameLog.sbaUnattachedAura.more', { actor, count: n(params.count) });
+  }
+  return line('GameLog.sbaUnattachedAura.message', {
+    actor, card: c(params.cardName), count: n(params.count), reason: params.reason,
+  });
+}
+
 function renderLoyaltyZero(params: LogParamsByKind['loyaltyZero'], context: LogContext): FormattedLog | null {
   return context.line('GameLog.loyaltyZero.message', { card: context.c(params.cardName) });
 }
@@ -712,6 +745,9 @@ export function formatLogDescriptor(entry: LogDescriptor, t: TFunction): Formatt
     case 'lethalDamage': return renderLethalDamage(entry.params, context)!;
     case 'loyaltyZero': return renderLoyaltyZero(entry.params, context)!;
     case 'sagaSacrifice': return renderSagaSacrifice(entry.params, context)!;
+    case 'sbaLegendRule': return renderSbaLegendRule(entry.params, context)!;
+    case 'sbaZeroToughness': return renderSbaZeroToughness(entry.params, context)!;
+    case 'sbaUnattachedAura': return renderSbaUnattachedAura(entry.params, context)!;
     case 'undoResolveFailed': return renderUndoResolveFailed(entry.params, context)!;
     case 'monarchDraw': return renderMonarchDraw(entry.params, context)!;
     case 'triggerFloodCapped': return renderTriggerFloodCapped(entry.params, context)!;

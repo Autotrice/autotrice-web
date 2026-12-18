@@ -24,6 +24,9 @@ import {
   formatLeaveMessage,
   formatPlayerJoined,
   formatPropertyDiff,
+  formatSbaLegendRule,
+  formatSbaUnattachedAura,
+  formatSbaZeroToughness,
   formatTokenCreated,
   formatTurnReversed,
   formatZoneDumped,
@@ -1418,5 +1421,42 @@ describe('formatLeaveMessage', () => {
 describe('formatGameStart', () => {
   it('game start banner', () => {
     expect(formatGameStart().text).toBe('The game has started.');
+  });
+});
+
+describe('state-based action formatters', () => {
+  const game = gameWithTwoPlayers();
+
+  it('formatSbaLegendRule maps its arguments into params unchanged', () => {
+    const msg = formatSbaLegendRule(game, 1, 'Jace', 2, 'put one into the graveyard');
+    expect(msg.kind).toBe('sbaLegendRule');
+    expect(msg.params).toEqual({
+      actor: { id: 1, name: 'Alice' },
+      cardName: 'Jace',
+      count: 2,
+      reason: 'put one into the graveyard',
+    });
+  });
+
+  it('formatSbaZeroToughness maps its arguments into params unchanged', () => {
+    const msg = formatSbaZeroToughness(game, 1, 'Bears', -1, 'moved to its owner\'s graveyard');
+    expect(msg.kind).toBe('sbaZeroToughness');
+    expect(msg.params).toEqual({
+      actor: { id: 1, name: 'Alice' },
+      cardName: 'Bears',
+      count: -1,
+      reason: 'moved to its owner\'s graveyard',
+    });
+  });
+
+  it('formatSbaUnattachedAura maps its arguments into params unchanged', () => {
+    const msg = formatSbaUnattachedAura(game, 2, 'Rancor', 0, 'attach it or sacrifice it');
+    expect(msg.kind).toBe('sbaUnattachedAura');
+    expect(msg.params).toEqual({
+      actor: { id: 2, name: 'Bob' },
+      cardName: 'Rancor',
+      count: 0,
+      reason: 'attach it or sacrifice it',
+    });
   });
 });
