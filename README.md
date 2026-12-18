@@ -1,82 +1,99 @@
-# Webatrice
+# Autotrice Web
 
-The Cockatrice web client — a React/TypeScript SPA that connects to a Servatrice server over a WebSocket.
+**Autotrice Web** (`DanFLewis/autotrice-web`) is the companion React/TypeScript web client for [Autotrice](https://github.com/DanFLewis/autotrice) (live at https://commander.tasogare.moe/), forked from [Cockatrice/Webatrice](https://github.com/Cockatrice/Webatrice).
 
-## Application Architecture
+It connects to a Servatrice server over WebSockets + Protobuf and supports both classic manual Cockatrice table play and opt-in rules-assisted Commander games (**Automate card effects**).
+
+## Rules-Assisted Play & Client Features
+
+- **Shared Stack & Targeting:** Unified stack panel with trigger offers, target chips/arrows, hover arrow isolation, and legal-target highlighting while aiming or hovering spells.
+- **Server-Driven Decision Prompts & `ActionRail`:** Docked prompts and choices for scry, surveil, dig/library search, player/number/modal picks, and free-text card naming (`PICK_TEXT`).
+- **Guided Combat:** Combat bar and target chips for declaring attackers against players, planeswalkers, and battles, assigning blockers, and stepping through combat damage.
+- **Mana Payment & Atomic Undo:** Interactive mana payment dialog (X values, cost reductions, kicker and alternative costs) plus one-click undo (`Command_UndoResolve` / `Command_UndoMana`).
+- **Board State & Submissions:** Turn-bar display for lasting effects and emblems, double-faced card/Saga/counter states, card automation support badges, and public deck/gap/bug submission pages.
+- **Full Manual Fallback:** Moving cards by hand, editing P/T or counters, drawing arrows, and overriding advisory refusals remain available at all times.
+
+## Monorepo & Application Architecture
 
 ![Application Architecture](architecture/simple.png?raw=true "Application Architecture")
 
-For the full set of diagrams (detailed layer map + command/response/event sequence) and the `npm run diagram` scripts that regenerate them, see [architecture/](architecture/). For prose — WebSocket layering, Redux store shape, test conventions — see [.github/instructions/root.instructions.md](.github/instructions/root.instructions.md).
+See [architecture/](architecture/) for the full diagram set and `npm run diagram` scripts.
 
-## Stack
+| Path | Package / Role |
+|---|---|
+| `packages/sockatrice` | `@cockatrice/sockatrice` — WebSocket transport and generated TypeScript Protobuf bindings |
+| `packages/datatrice` | `@cockatrice/datatrice` — Redux Toolkit state store, reducers, selectors, and RxJS protocol streams |
+| `packages/webatrice` | `@cockatrice/webatrice` — React + MUI web client SPA (`src/features/game/` holds the rules-aware board UI) |
+| `vendor/cockatrice` | Sparse checkout (`libcockatrice_protocol/`) of [DanFLewis/autotrice](https://github.com/DanFLewis/autotrice) for Protobuf codegen |
 
-React 19 + TypeScript, built with [Vite](https://vite.dev/) 8. State via Redux Toolkit + RxJS, UI via MUI v9, tests via Vitest. Protobuf bindings come pre-built from the [`sockatrice`](https://github.com/seavor/Sockatrice) npm package as `sockatrice/generated`.
+## Stack & Supported Browsers
 
-## Prerequisites
+- **Stack:** React 19, TypeScript 6, [Vite](https://vite.dev/) 8, Redux Toolkit, RxJS, MUI v9, Vitest 5, Playwright.
+- **Supported browsers:** Chrome/Edge 111+, Firefox 114+, and Safari 16.4+ (macOS and iOS), declared in `packages/webatrice/package.json` `browserslist` and targeted by `vite.config.ts`.
+- **Startup preflight & HTTPS:** Before the bundle downloads, `packages/webatrice/public/preflight.js` checks for required Web APIs (modern ES syntax, ES modules, BigInt, WebSocket, IndexedDB, ResizeObserver, etc.). Serve over `https://` (or `localhost`) so Web Crypto (client-side password hashing) and Clipboard APIs stay enabled.
 
-- Node.js and npm
+## Getting Started
 
-## Supported browsers
-
-Current Chrome, Edge, Firefox and Safari: Chrome/Edge 111, Firefox 114 and Safari 16.4 (macOS and iOS) or newer. They
-are declared in `packages/webatrice/package.json` `browserslist` (which also drives autoprefixer) and pinned as the Vite
-build target in `vite.config.ts`. The e2e suite runs on Chromium, Firefox and WebKit.
-
-Before the app loads, a small classic script (`public/preflight.js`) checks that the browser can run it. When something
-required is missing (modern JavaScript syntax, ES modules, BigInt, WebSocket, IndexedDB, ResizeObserver, …), it shows an
-"Unsupported Browser" screen naming what is missing, and the app bundle is not downloaded.
-
-Serve the page over `https://` (or from `localhost`) where you can. Over plain `http://`, e.g. on a LAN, browsers hide
-Web Crypto, so the client cannot hash passwords and sends them to the server unhashed; the app warns about this at
-startup. The clipboard copy buttons also need a secure context.
-
-## Getting started
+### Prerequisites
+- Node.js and npm (`npm@10`)
 
 ```bash
 npm install
 npm start
 ```
 
-`npm install` initializes the `vendor/cockatrice` git submodule (sparse-checked-out to `libcockatrice_protocol/` for Sockatrice's proto generation) via the `prepare` hook. `servatrice.sql` no longer lives in the submodule — the e2e stack extracts it from the pinned `ghcr.io/cockatrice/servatrice` image at compose time. `npm start` runs Turborepo (`turbo run dev`), which builds the `@cockatrice/*` packages in dependency order, then boots the Vite dev server and opens a browser tab at [http://localhost:5173](http://localhost:5173) automatically (configured via `server.open` in `vite.config.ts`). The first start runs `prebuild.js` via webatrice's `predev` hook to merge i18n catalogs, so give it a moment.
+`npm install` runs the root `prepare` hook (`assets:submodule`, `proto:generate` in `@cockatrice/sockatrice`, `prebuild` in `@cockatrice/webatrice`, and Husky). `npm start` runs Turborepo (`turbo run dev --filter @cockatrice/webatrice...`) and opens [http://localhost:5173](http://localhost:5173).
 
 ## Scripts
 
 ### Dev & build
-
-- `npm start` — build packages in dependency order + start the Vite dev server via Turborepo (`turbo run dev`; runs `prebuild.js` first via `predev`)
-- `npm run build` — production build into `build/` (also runs the prebuild hooks)
-- `npm run preview` — serve the built `build/` output locally to smoke-test a production build
-
-### Tests
-
-- `npm test` — one-shot Vitest run (unit specs)
-- `npm run test:watch` — Vitest in watch mode
-- `npm run test:integration` — integration specs via `vitest.integration.config.ts`
-- `npm run test:coverage` / `npm run test:integration:coverage` — the above with v8 coverage
-
-End-to-end tests live in the [Sockatrice](https://github.com/seavor/Sockatrice) repo, which vendors servatrice and runs the Playwright suite against a Webatrice dev server on `:5173`.
+- `npm start` — build workspace dependencies and start the Vite dev server
+- `npm run build` — production build of `@cockatrice/webatrice` into `packages/webatrice/build/`
+- `npm run preview` — serve the built production output locally
 
 ### Quality
+- `npm run typecheck` — TypeScript checks across workspace packages (including `e2e` and `layout-tests`)
+- `npm run lint` — ESLint (`--max-warnings 0` in `@cockatrice/webatrice`)
+- `npm run check:path-case` — verify case-consistent import paths
+- `npm run i18n:check -w @cockatrice/webatrice` — validate translation keys and catalogs
+- `npm run golden` — run workspace `golden` checks (`lint`, `i18n:check`, unit tests, integration tests)
 
-- `npm run lint` / `npm run lint:fix` — ESLint over `src/`
-- `npm run golden` — `lint` + `test` + `test:integration`; the fast CI-equivalent gate to run before declaring work done
+### Tests
+- `npm test` — unit test suite via Turborepo + Vitest
+- `npm run test:integration` — integration specs across workspace packages
+- `npm run test:scenarios -w @cockatrice/webatrice` — game scenario specs
+- `npm run test:layout -w @cockatrice/webatrice` — Playwright board-layout regression tests
+- `npm run test:rules-e2e -w @cockatrice/webatrice` — Playwright rules end-to-end suite
+- `npm run test:e2e` — full Docker Servatrice + Playwright E2E suite
 
-### i18n
+### Protocol, i18n & diagrams
+- `npm run assets:submodule` — initialize and sparse-checkout `vendor/cockatrice` (`libcockatrice_protocol/`)
+- `npm run -w @cockatrice/sockatrice proto:generate` — regenerate TypeScript Protobuf bindings
+- `npm run translate -w @cockatrice/webatrice` — merge `*.i18n.json` files into `packages/webatrice/src/i18n-default.json`
+- `npm run diagram` — regenerate PNG architecture diagrams in [architecture/](architecture/)
 
-- `npm run translate` — re-run the i18n merge only (`prebuild.js -i18nOnly`)
+## Generated Files
 
-## Generated files
+Don't edit generated outputs by hand:
 
-Produced by `prebuild.js` on every `npm start` / `npm run build`. Don't edit them by hand:
-
-| File | Tracked? | Notes |
+| File / Directory | Tracked? | Notes |
 |---|---|---|
-| `src/server-props.json` | Gitignored | Build metadata including the current git SHA. Written by `prebuild.js`; only appears after a first local run. |
-| `src/images/countries/*.svg` | Gitignored | Country flag SVGs copied from `vendor/cockatrice/cockatrice/resources/countries/` (sparse-checkout from the Cockatrice submodule). Materialized by `prebuild.js`. |
-| `src/i18n-default.json` | **Committed** | Merged i18n catalog. Regenerate with `npm run translate` and commit whenever it changes. |
+| `packages/sockatrice/src/generated/` | Generated locally | TypeScript Protobuf bindings from `vendor/cockatrice/libcockatrice_protocol/` via `proto:generate` |
+| `packages/webatrice/public/version.txt` | Gitignored | Current git commit hash written by `packages/webatrice/prebuild.js` and served at `/version.txt` |
+| `packages/webatrice/src/i18n-default.json` | **Committed** | Merged i18n catalog written by `prebuild.js`; regenerate with `npm run translate -w @cockatrice/webatrice` and commit if changed |
 
-## Further reading
+## Documentation & Further Reading
 
-- [.github/instructions/root.instructions.md](.github/instructions/root.instructions.md) — architecture deep dive, conventions, and domain-knowledge invariants for working in this directory (the canonical AI-tool instruction surface for this package)
-- [docs/rules-design-approach.md](docs/rules-design-approach.md) — client companion to [cockatrice-commander `docs/rules-design-approach.md`](https://github.com/DanFLewis/cockatrice-commander/blob/commander-rules/docs/rules-design-approach.md) (rules automation principles, UI conventions, and slice checklist)
-- [Vite docs](https://vite.dev/guide/) · [React docs](https://react.dev/) · [Vitest docs](https://vitest.dev/)
+- [docs/rules-design-approach.md](docs/rules-design-approach.md) — client companion to [Autotrice `docs/rules-design-approach.md`](https://github.com/DanFLewis/autotrice/blob/commander-rules/docs/rules-design-approach.md)
+- [docs/cockatrice-parity.md](docs/cockatrice-parity.md) — desktop Cockatrice feature parity notes
+- [docs/private-server.md](docs/private-server.md) — private Servatrice deployment notes
+- [architecture/](architecture/) — system and protocol flow diagrams
+- [.github/instructions/](.github/instructions/) — workspace instruction guides (`webatrice.instructions.md`, `datatrice.instructions.md`, `sockatrice.instructions.md`)
+- [Autotrice Wiki](https://github.com/DanFLewis/autotrice/wiki) — [Roadmap](https://github.com/DanFLewis/autotrice/wiki/Roadmap), [Remaining Slices](https://github.com/DanFLewis/autotrice/wiki/Remaining-Slices), and [Coverage Overview](https://github.com/DanFLewis/autotrice/wiki/Coverage-Overview)
+
+## Contributing & License
+
+- Branch from `main` (and batch `vendor/cockatrice` protocol bumps cleanly when syncing new server fields).
+- Verify `typecheck`, `lint`, `i18n:check`, and Vitest specs before opening a PR.
+- Commits and PRs must not include AI `Co-authored-by` or `Generated with` attribution lines (enforced by [.github/workflows/no-agent-attribution.yml](.github/workflows/no-agent-attribution.yml)).
+- Licensed under [GPLv2](LICENSE), forked from [Cockatrice/Webatrice](https://github.com/Cockatrice/Webatrice).
