@@ -1,8 +1,8 @@
 import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  AlertTriangle, BookOpen, Copy, Flame, Ghost, HeartCrack, Hourglass, Link, Link2, Sparkles, Swords, Tag, User,
-  type LucideIcon,
+  AlertTriangle, BookOpen, Copy, Flame, Ghost, HeartCrack, Hourglass, Link, Link2, Sparkles, Swords, Tag, Unlock, User,
+  Zap, type LucideIcon,
 } from 'lucide-react';
 
 import type { PreviewCard } from '../ui/CardPreviewContext';
@@ -36,8 +36,8 @@ export function formatPtDelta(pt?: string, basePT?: string): string | null {
 /**
  * Read-only list of the modifiers a battlefield card carries, shown under its counters in the info
  * panel. Rows keep a fixed order so the list does not reshuffle as effects come and go:
- * P/T delta, end-of-turn buffs, granted keywords, chosen, copy, prepared, suspected, phased out,
- * summoning sick, damage, owner.
+ * P/T delta, end-of-turn buffs, granted keywords, chosen, unlocked doors, copy, prepared, suspected, exerted,
+ * phased out, summoning sick, damage, owner.
  */
 export const CardEffectList = memo(function CardEffectList({ card }: { card?: PreviewCard | null }) {
   const { t } = useTranslation();
@@ -63,6 +63,14 @@ export const CardEffectList = memo(function CardEffectList({ card }: { card?: Pr
   if (card.chosen?.trim()) {
     rows.push({ kind: 'chosen', icon: Tag, label: t('CardPreviewPane.effectChosen'), value: card.chosen.trim() });
   }
+  if (card.unlockedDoors?.length) {
+    rows.push({
+      kind: 'unlocked-doors',
+      icon: Unlock,
+      label: t('CardPreviewPane.effectUnlockedDoors'),
+      value: card.unlockedDoors.join(', '),
+    });
+  }
   if (card.copyOf?.trim()) {
     rows.push({ kind: 'copy-of', icon: Copy, label: t('CardPreviewPane.effectCopyOf'), value: card.copyOf.trim() });
   }
@@ -71,6 +79,9 @@ export const CardEffectList = memo(function CardEffectList({ card }: { card?: Pr
   }
   if (card.suspected) {
     rows.push({ kind: 'suspected', icon: AlertTriangle, label: t('CardPreviewPane.effectSuspected') });
+  }
+  if (card.exerted) {
+    rows.push({ kind: 'exerted', icon: Zap, label: t('CardPreviewPane.effectExerted') });
   }
   if (card.phasedOut) {
     rows.push({ kind: 'phased-out', icon: Ghost, label: t('CardPreviewPane.effectPhasedOut') });

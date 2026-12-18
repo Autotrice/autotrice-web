@@ -2,7 +2,8 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import Card from './SeatCard';
 import {
-  ChosenPill, CopyOfChip, EotBuffPill, GrantedKeywordChips, PreparedBadge, SuspectedBadge,
+  ChosenPill, CopyOfChip, EotBuffPill, ExertedBadge, GrantedKeywordChips, PreparedBadge, SuspectedBadge,
+  UnlockedDoorsPill,
 } from './CardBadges';
 
 describe('CardBadges', () => {
@@ -86,6 +87,19 @@ describe('CardBadges', () => {
     expect(plain.container.querySelector('[data-prepared="true"]')).toBeNull();
   });
 
+  it('shows the exerted badge with its title only for an exerted, face-up permanent', () => {
+    const badge = render(<ExertedBadge />);
+    const el = badge.container.querySelector('[data-exerted="true"]');
+    expect(el).toHaveAttribute('title', 'SeatCard.exertedTitle');
+    expect(el).toHaveAttribute('aria-label', 'SeatCard.exertedTitle');
+    const exerted = render(<Card name="Grizzly Bears" exerted />);
+    expect(exerted.container.querySelector('[data-exerted="true"]')).toBeInTheDocument();
+    const down = render(<Card name="Grizzly Bears" exerted faceDown />);
+    expect(down.container.querySelector('[data-exerted="true"]')).toBeNull();
+    const plain = render(<Card name="Grizzly Bears" />);
+    expect(plain.container.querySelector('[data-exerted="true"]')).toBeNull();
+  });
+
   it('keeps the prepared badge alongside suspected and summoning-sick markers', () => {
     const { container } = render(<Card name="Grizzly Bears" prepared suspected summoningSick />);
     expect(container.querySelector('[data-prepared="true"]')).toBeInTheDocument();
@@ -119,6 +133,24 @@ describe('CardBadges', () => {
     const down = render(<Card name="Grizzly Bears" grantedKeywords={['Flying']} faceDown />);
     expect(down.container.querySelector('[data-granted-keyword]')).toBeNull();
   });
+
+  it('shows the unlocked doors joined with ", " and nothing for an empty list', () => {
+    const { container } = render(<UnlockedDoorsPill doors={['Left Door', 'Right Door']} />);
+    const pill = container.querySelector('[data-unlocked-doors]');
+    expect(pill).toHaveTextContent('Left Door, Right Door');
+    expect(pill).toHaveAttribute('title', 'SeatCard.unlockedDoorsTitle');
+    expect(pill).toHaveAttribute('aria-label', 'SeatCard.unlockedDoorsTitle');
+    const empty = render(<UnlockedDoorsPill doors={[]} />);
+    expect(empty.container).toBeEmptyDOMElement();
+  });
+
+  it('SeatCard shows the unlocked doors pill only for a face-up card', () => {
+    const shown = render(<Card name="Room" unlockedDoors={['Left Door']} />);
+    expect(shown.container.querySelector('[data-unlocked-doors="Left Door"]')).toBeInTheDocument();
+    const down = render(<Card name="Room" unlockedDoors={['Left Door']} faceDown />);
+    expect(down.container.querySelector('[data-unlocked-doors]')).toBeNull();
+  });
+
 
   it('SeatCard shows the chosen pill only for a face-up card', () => {
     const shown = render(<Card name="Grizzly Bears" chosen="Elf, Red" />);

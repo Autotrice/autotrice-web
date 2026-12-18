@@ -303,6 +303,21 @@ describe('usePlayerSeatViewModel', () => {
     expect(cards.find((c) => c.id === '10')?.grantedKeywords).toEqual(['Flying', 'Trample']);
   });
 
+  it('projects exerted, never face down or when false', () => {
+    const cards = renderModel(OWN, {
+      mutate: (state) => {
+        const table = state.games.games[1].players[1].zones[ZoneName.TABLE];
+        table.byId[10] = makeCard({ ...BOLT, exerted: true });
+        table.byId[11] = makeCard({ ...OGRE, exerted: true, faceDown: true });
+        table.byId[13] = makeCard({ id: 13, name: 'Ready', exerted: false });
+      },
+    }).model().zones.battlefield.cards;
+    expect(cards.find((c) => c.id === '10')?.exerted).toBe(true);
+    expect(cards.find((c) => c.id === '11')?.exerted).toBeUndefined();
+    expect(cards.find((c) => c.id === '13')?.exerted).toBeUndefined();
+  });
+
+
   it('projects the chosen type or colour, never face down or when empty', () => {
     const cards = renderModel(OWN, {
       mutate: (state) => {
@@ -314,6 +329,22 @@ describe('usePlayerSeatViewModel', () => {
     expect(cards.find((c) => c.id === '10')?.chosen).toBe('Elf, Red');
     expect(cards.find((c) => c.id === '11')?.chosen).toBeUndefined();
     expect(cards.find((c) => c.id === '21')?.chosen).toBeUndefined();
+  });
+
+  it('projects a Room permanent\'s unlocked doors as-is, never face down or when empty', () => {
+    const cards = renderModel(OWN, {
+      mutate: (state) => {
+        const table = state.games.games[1].players[1].zones[ZoneName.TABLE];
+        table.byId[10] = makeCard({ ...BOLT, unlockedDoors: ['Left Door'] });
+        table.byId[11] = makeCard({ ...OGRE, unlockedDoors: ['Left Door', 'Right Door'] });
+        table.byId[12] = makeCard({ id: 12, name: 'Down', unlockedDoors: ['Left Door'], faceDown: true });
+        table.byId[13] = makeCard({ id: 13, name: 'Locked', unlockedDoors: [] });
+      },
+    }).model().zones.battlefield.cards;
+    expect(cards.find((c) => c.id === '10')?.unlockedDoors).toEqual(['Left Door']);
+    expect(cards.find((c) => c.id === '11')?.unlockedDoors).toEqual(['Left Door', 'Right Door']);
+    expect(cards.find((c) => c.id === '12')?.unlockedDoors).toBeUndefined();
+    expect(cards.find((c) => c.id === '13')?.unlockedDoors).toBeUndefined();
   });
 
 });

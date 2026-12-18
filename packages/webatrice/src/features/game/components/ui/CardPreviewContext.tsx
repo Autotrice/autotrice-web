@@ -27,6 +27,10 @@ export interface PreviewCard {
   prepared?: boolean;
   /** The permanent is suspected (menace, can't block). */
   suspected?: boolean;
+  /** The permanent was exerted: it does not untap during its controller's next untap step. */
+  exerted?: boolean;
+  /** Names of a Room permanent's unlocked doors (its halves; the others are locked). */
+  unlockedDoors?: string[];
   /** The permanent has phased out. */
   phasedOut?: boolean;
   /** The creature is summoning sick (server `summoning_sick`, no haste, automation on). */

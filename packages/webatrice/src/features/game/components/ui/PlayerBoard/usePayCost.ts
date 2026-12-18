@@ -22,6 +22,11 @@ export interface PayCostOffer {
   x: number | null;
   /** The server refused the alternative cost (its condition does not hold); the choice was put back to the normal cost. */
   altCostRefused?: boolean;
+  /**
+   * What the caster picked per suggested source card id: one letter per mana it should make, or an
+   * empty list for a plain tap. No entry means the source is not sent; nothing is ever sent unpicked.
+   */
+  sourceChoices: Record<number, string[]>;
 }
 
 /** Does this plan's cost contain X, or did the server say it cannot price one? */
@@ -56,6 +61,7 @@ export function usePayCost(commands: PayCostCommands | undefined) {
           kickerChoice: prev.kickerChoice,
           hasX: prev.hasX || planHasX(result.plan),
           x: prev.x,
+          sourceChoices: {},
         };
       }
       return {
@@ -67,6 +73,7 @@ export function usePayCost(commands: PayCostCommands | undefined) {
         kickerChoice: prev.kickerChoice,
         hasX: prev.hasX,
         x: prev.x,
+        sourceChoices: {},
       };
     },
     [],
@@ -124,7 +131,14 @@ export function usePayCost(commands: PayCostCommands | undefined) {
         if (result.status === 'plan') {
           setActive((prev) => (
             prev && prev.cardId === cardId
-              ? { ...prev, plan: result.plan, error: null, altCostRefused: false, hasX: prev.hasX || planHasX(result.plan) }
+              ? {
+                ...prev,
+                plan: result.plan,
+                error: null,
+                altCostRefused: false,
+                hasX: prev.hasX || planHasX(result.plan),
+                sourceChoices: {},
+              }
               : prev
           ));
         } else if (choice.altCost) {
@@ -139,17 +153,42 @@ export function usePayCost(commands: PayCostCommands | undefined) {
     [commands, active],
   );
 
+  /** Picks (or clears, with null) what a suggested source should make; only picked sources are sent. */
+  const chooseSource = useCallback((cardId: number, choice: string[] | null) => {
+    setActive((prev) => {
+      if (!prev) {
+        return prev;
+      }
+      const sourceChoices = { ...prev.sourceChoices };
+      if (choice === null) {
+        delete sourceChoices[cardId];
+      } else {
+        sourceChoices[cardId] = choice;
+      }
+      return { ...prev, sourceChoices };
+    });
+  }, []);
+
   const confirm = useCallback(
     (payment: GameCommands.PayCostPlan['pool'], life: number, force = false) => {
       if (!commands || !active || paymentInFlightRef.current) {
         return;
       }
-      const { cardId, cardName, kickerOptions, kickerChoice, hasX, x } = active;
+      const { cardId, cardName, plan, kickerOptions, kickerChoice, hasX, x, sourceChoices } = active;
+      const sources = (plan?.sources ?? [])
+        .filter((source) => sourceChoices[source.cardId] !== undefined)
+        .map((source) => ({
+          cardId: source.cardId,
+          abilityIndex: source.abilityIndex,
+          ...(source.abilityKey ? { abilityKey: source.abilityKey } : {}),
+          choice: sourceChoices[source.cardId],
+        }));
       paymentInFlightRef.current = true;
       commands.payCost(
         {
           cardId,
           payment,
+          ...(sources.length > 0 ? { sources } : {}),
           ...(force ? { force: true } : {}),
           ...(life > 0 ? { life } : {}),
           ...kickerParams(kickerChoice),
@@ -170,5 +209,5 @@ export function usePayCost(commands: PayCostCommands | undefined) {
 
   const dismiss = useCallback(() => setActive(null), []);
 
-  return { active, offer, chooseKicker, chooseX, confirm, dismiss };
+  return { active, offer, chooseKicker, chooseX, chooseSource, confirm, dismiss };
 }

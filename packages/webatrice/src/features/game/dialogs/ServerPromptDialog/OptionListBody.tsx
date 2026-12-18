@@ -9,7 +9,9 @@ import { parseDungeonOptionLabel, roomIdFromName, type UndercityRoomId } from '.
 import { usePromptSelection } from './promptSelection';
 import PromptActions from './PromptActions';
 import { PROMPT_PRIMARY_BUTTON } from './promptStyles';
+import { orderTypeOptions } from './typeChoiceOrder';
 import UndercityPromptSection, { isUndercityPrompt } from './UndercityPromptSection';
+import { useTypeChoiceOrder } from './useTypeChoiceOrder';
 
 /** Lists longer than this get a filter box. */
 export const FILTER_THRESHOLD = 8;
@@ -28,8 +30,8 @@ export default function OptionListBody({ prompt, onAnswer }: {
   const undercity = isUndercityPrompt(prompt);
   const filterable = prompt.options.length > FILTER_THRESHOLD;
   const needle = filter.trim().toLowerCase();
-  const visible = prompt.options
-    .map((option, index) => ({ option, index }))
+  const counts = useTypeChoiceOrder(prompt);
+  const visible = orderTypeOptions(prompt.options, counts)
     .filter(({ option }) => !filterable || needle === '' || option.label.toLowerCase().includes(needle));
   // Enter confirms only when the choice is unambiguous: a valid selection (selection survives filtering),
   // or, for a single pick, exactly one visible match.

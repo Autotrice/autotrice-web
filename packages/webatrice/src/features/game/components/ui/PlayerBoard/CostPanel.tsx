@@ -191,6 +191,118 @@ export function CostPanelManaGrid({ pool, spend, maxSpend = pool, onAdjust, labe
   );
 }
 
+export interface CostPanelSourceView {
+  cardId: number;
+  cardName: string;
+  /** Letters it can add: all of them when `choose` is false, else one of them per mana. */
+  produces: string;
+  choose: boolean;
+  amount: number;
+}
+
+export interface CostPanelSourcesLabels {
+  title: string;
+  tap: string;
+  choose: string;
+  selected: string;
+}
+
+export interface CostPanelSourcesProps {
+  sources: readonly CostPanelSourceView[];
+  /** Picks per source card id: the letters it should make (an empty list taps it as it is). */
+  picks: Readonly<Record<number, string[]>>;
+  /** When given, each row can be picked; without it the rows are read-only. */
+  onChoose?: (cardId: number, choice: string[] | null) => void;
+  labels: CostPanelSourcesLabels;
+}
+
+function sourceLetters(produces: string): string[] {
+  return [...new Set(produces.toUpperCase().split(''))].filter((letter) => letter.trim() !== '');
+}
+
+function toggleSourceLetter(picked: readonly string[], letter: string, amount: number): string[] {
+  const at = picked.indexOf(letter);
+  if (at >= 0) {
+    return picked.filter((_, idx) => idx !== at);
+  }
+  return picked.length < amount ? [...picked, letter] : [...picked];
+}
+
+/** The server's suggested sources: tap one as it is, or pick what a flexible one makes per mana. */
+export function CostPanelSources({ sources, picks, onChoose, labels }: CostPanelSourcesProps) {
+  if (sources.length === 0) {
+    return null;
+  }
+  return (
+    <div data-testid="pay-cost-sources" className="mt-2.5 flex flex-col gap-1.5 text-xs text-text-secondary">
+      <p className="font-semibold text-text-primary">{labels.title}</p>
+      <ul className="flex flex-col gap-1">
+        {sources.map((source, index) => {
+          const picked = picks[source.cardId];
+          const chosen = picked ?? [];
+          const letters = sourceLetters(source.produces);
+          return (
+            <li
+              key={`${source.cardId}-${index}`}
+              data-testid={`pay-cost-source-${source.cardId}`}
+              className="board-motion rounded-md border border-border-subtle bg-bg-elevated/40 px-2 py-1.5 transition-colors"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="min-w-0 truncate font-medium text-text-primary">{source.cardName}</span>
+                <span className="shrink-0 tabular-nums text-text-muted">{`${source.produces || '?'} × ${source.amount}`}</span>
+              </div>
+              {source.choose ? (
+                <div className="mt-1 flex flex-wrap items-center gap-1">
+                  {onChoose && letters.map((letter) => {
+                    const count = chosen.filter((c) => c === letter).length;
+                    return (
+                      <button
+                        key={letter}
+                        type="button"
+                        aria-label={`${labels.choose} ${letter}`}
+                        aria-pressed={count > 0}
+                        disabled={count === 0 && chosen.length >= source.amount}
+                        onClick={() => onChoose(source.cardId, toggleSourceLetter(chosen, letter, source.amount))}
+                        className={cx(
+                          'board-motion rounded-full border px-1.5 py-0.5 font-semibold tabular-nums transition-colors',
+                          count > 0
+                            ? 'border-accent/70 bg-accent/20 text-accent-bright'
+                            : 'border-border-subtle text-text-secondary hover:bg-bg-elevated disabled:opacity-40',
+                        )}
+                      >
+                        {count > 1 ? `${letter}${count}` : letter}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : onChoose && (
+                <button
+                  type="button"
+                  aria-pressed={picked !== undefined}
+                  onClick={() => onChoose(source.cardId, picked === undefined ? [] : null)}
+                  className={cx(
+                    'board-motion mt-1 w-full rounded border px-1.5 py-0.5 text-left transition-colors',
+                    picked === undefined
+                      ? 'border-border-subtle text-text-secondary hover:bg-bg-elevated'
+                      : 'border-accent/70 bg-accent/20 text-accent-bright',
+                  )}
+                >
+                  {labels.tap}
+                </button>
+              )}
+              {picked !== undefined && (
+                <p data-testid={`pay-cost-source-selected-${source.cardId}`} className="mt-1 text-text-muted">
+                  {chosen.length > 0 ? `${labels.selected}: ${chosen.join(' ')}` : labels.selected}
+                </p>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
 export interface CostPanelKickerLabels {
   altCost: string;
   kick: string;

@@ -11,6 +11,7 @@ import {
   CostPanelLife,
   CostPanelManaGrid,
   CostPanelShell,
+  CostPanelSources,
   CostPanelStatus,
   CostPanelXInput,
 } from './CostPanel';
@@ -80,6 +81,10 @@ export interface PayCostDialogProps {
   x?: number | null;
   /** The caster chose an X: the owner re-asks the server for a plan priced at it. */
   onXChange?: (x: number) => void;
+  /** What the caster picked per suggested source card id (the owner keeps it in the offer state). */
+  sourcePicks?: Record<number, string[]>;
+  /** The caster picked (or cleared, with null) what a suggested source should make. */
+  onSourceChoose?: (cardId: number, choice: string[] | null) => void;
   /** `force` is passed (as true) only by the override of a restriction refusal. */
   onConfirm: (payment: ManaAmounts, life: number, force?: boolean) => void;
   /** Explicit manual fallback: pay with the board instead of through this panel. Defaults to `onCancel`. */
@@ -103,6 +108,8 @@ export default function PayCostDialog({
   hasX = false,
   x = null,
   onXChange,
+  sourcePicks,
+  onSourceChoose,
   onConfirm,
   onPayByHand,
   onCancel,
@@ -240,6 +247,19 @@ export default function PayCostDialog({
               decrease: (color) => t('PayCostDialog.decrease', { color }),
             }}
           />
+          {!shown.paid && (
+            <CostPanelSources
+              sources={shown.sources}
+              picks={sourcePicks ?? {}}
+              onChoose={onSourceChoose}
+              labels={{
+                title: t('PayCostDialog.sourcesTitle'),
+                tap: t('PayCostDialog.sourceTap'),
+                choose: t('PayCostDialog.sourceChoose'),
+                selected: t('PayCostDialog.sourceSelected'),
+              }}
+            />
+          )}
           {shown.life > 0 && (
             <CostPanelLife label={t('PayCostDialog.life', { amount: shown.life })} life={shown.life} />
           )}
