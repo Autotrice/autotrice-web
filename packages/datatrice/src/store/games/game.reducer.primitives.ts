@@ -162,7 +162,8 @@ export const primitiveReducers = {
     }
     if (pendingPrompt === null) {
       delete game.serverPrompt;
-    } else if (pendingPrompt !== undefined) {
+    } else if (pendingPrompt !== undefined && !game.replay) {
+      // Interactive prompt state is live-only; a replay must never reopen a recorded question.
       game.serverPrompt = { prompt: pendingPrompt, timeReceived: action.payload.timeReceived };
     }
     if (phaseStops !== undefined) {
