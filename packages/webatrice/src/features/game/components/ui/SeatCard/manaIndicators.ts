@@ -162,41 +162,64 @@ interface ActiveFaceMeta {
   producedMana?: string[];
 }
 
+const BASIC_LAND_TYPE: Readonly<Record<string, string>> = {
+  plains: 'Plains',
+  island: 'Island',
+  swamp: 'Swamp',
+  mountain: 'Mountain',
+  forest: 'Forest',
+  wastes: 'Wastes',
+};
+
+/**
+ * The type line a basic land's name alone gives away. Card metadata arrives asynchronously and a failed
+ * lookup can stay cached, but a basic land is always "Basic Land - <type>": without this a Forest is not
+ * even a land to the mana path until its metadata loads, so tapping it silently adds nothing.
+ */
+function basicLandTypeLine(cardName: string): string | undefined {
+  const match = /^(?:Snow-Covered )?([A-Za-z]+)$/i.exec(cardName.trim());
+  const type = match ? BASIC_LAND_TYPE[match[1].toLowerCase()] : undefined;
+  return type ? `Basic Land - ${type}` : undefined;
+}
+
 function getActiveFaceMeta(cardName: string, meta: SeatCardMeta | undefined): ActiveFaceMeta | null {
+  const basicTypeLine = basicLandTypeLine(cardName);
+  const withBasicType = (face: ActiveFaceMeta): ActiveFaceMeta =>
+    face.typeLine || !basicTypeLine ? face : { ...face, typeLine: basicTypeLine };
   if (!meta) {
-    return null;
+    return basicTypeLine ? { typeLine: basicTypeLine } : null;
   }
   if (meta.faces && meta.faces.length > 0) {
     const lower = cardName.toLowerCase();
     const matched = meta.faces.find((f) => f.name.toLowerCase() === lower);
     if (matched) {
-      return {
+      return withBasicType({
         typeLine: matched.typeLine ?? meta.typeLine,
         manaCost: matched.manaCost ?? meta.manaCost,
         text: matched.text ?? meta.text,
         colors: matched.colors ?? meta.colors,
         colorIdentity: meta.colorIdentity,
         producedMana: meta.producedMana,
-      };
+      });
     }
     const front = meta.faces[0];
-    return {
+    return withBasicType({
       typeLine: front.typeLine ?? meta.typeLine,
       manaCost: meta.manaCost ?? front.manaCost,
       text: meta.text ?? front.text,
       colors: front.colors ?? meta.colors,
       colorIdentity: meta.colorIdentity,
       producedMana: meta.producedMana,
-    };
+    });
   }
-  return {
+  return withBasicType({
     typeLine: meta.typeLine,
     manaCost: meta.manaCost,
     text: meta.text,
     colors: meta.colors,
     colorIdentity: meta.colorIdentity,
     producedMana: meta.producedMana,
-  };
+  });
 }
 
 export function resolveCardManaCost(cardName: string, meta: SeatCardMeta | undefined): ManaCostPip[] {
@@ -212,16 +235,17 @@ export function isLandCard(cardName: string, meta: SeatCardMeta | undefined): bo
   return !!face && /\bLand\b/i.test(face.typeLine);
 }
 
-const BASIC_LAND_COLOR: Readonly<Record<string, WubrgColor>> = {
+const BASIC_LAND_COLOR: Readonly<Record<string, ManaColorCode>> = {
   plains: 'W',
   island: 'U',
   swamp: 'B',
   mountain: 'R',
   forest: 'G',
+  wastes: 'C',
 };
 
-function basicTypesToColors(typeLine: string): WubrgColor[] {
-  const out: WubrgColor[] = [];
+function basicTypesToColors(typeLine: string): ManaColorCode[] {
+  const out: ManaColorCode[] = [];
   for (const [subtype, color] of Object.entries(BASIC_LAND_COLOR)) {
     if (new RegExp(`\\b${subtype}\\b`, 'i').test(typeLine)) {
       out.push(color);
