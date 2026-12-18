@@ -1,9 +1,11 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { games } from '@cockatrice/datatrice';
 import { ServerInfo_User_UserLevelFlag as Flag } from '@cockatrice/sockatrice/generated';
 import { ModerationProvider } from '@app/feature-widgets/moderation';
 import { connectedState, makeStoreState, renderWithProviders, makeUser } from '../../../../../__test-utils__';
+import { testI18n } from '../../../../../__test-utils__/renderWithProviders';
 import { ReportUserProvider } from '../../../../../dialogs';
 import {
   makeGameEntry,
@@ -12,6 +14,7 @@ import {
 } from '@cockatrice/datatrice/testing';
 import { setAdminLocked } from '@app/hooks';
 import PlayerList from './PlayerList';
+import playerListText from './PlayerList.i18n.json';
 import { GameReadOnlyProvider } from '../../ui/GameReadOnlyContext';
 
 function buildState(
@@ -95,9 +98,8 @@ describe('PlayerList', () => {
   );
 
   it('lists every player in the game', () => {
-    // Post-rewrite: PlayerList no longer renders a ping dot or ping
-    // seconds — the sidebar shows avatar + name + role only. Kept the
-    // test's intent (every player is listed) but removed ping assertions.
+    // The ping chip is covered separately below; this keeps the basic
+    // "every player is listed" assertion.
     const p1 = makePlayerEntry({
       properties: makePlayerProperties({
         playerId: 1,
@@ -121,9 +123,99 @@ describe('PlayerList', () => {
     expect(screen.getByText('Bob')).toBeInTheDocument();
   });
 
-  // ping-dot color tests removed: the redo sidebar drops the ping
-  // indicator entirely (see PlayerList.tsx — no ping dot / seconds
-  // element renders). Nothing to assert against.
+  describe('ping chip', () => {
+    beforeAll(() => {
+      testI18n.addResourceBundle('en-US', 'translation', {
+        PlayerList: {
+          ping: playerListText.PlayerList.ping,
+          pingTitle: playerListText.PlayerList.pingTitle,
+        },
+      }, true, true);
+    });
+
+    function renderPing(pingSeconds?: number) {
+      const alice = makePlayerEntry({
+        properties: makePlayerProperties({
+          playerId: 1,
+          userInfo: makeUser({ name: 'Alice' }),
+          pingSeconds,
+        }),
+      });
+      const state = buildState([alice], 1, 1);
+      return renderWithProviders(<PlayerList />, {
+        preloadedState: {
+          ...state,
+          games: { ...state.games, pings: { 1: { 1: pingSeconds ?? 0 } } },
+        },
+      });
+    }
+
+    it('renders 0s with the success tone', () => {
+      renderPing(0);
+
+      const chip = screen.getByTestId('player-ping');
+      expect(chip).toHaveTextContent('0s');
+      expect(chip).toHaveAttribute('data-ping-seconds', '0');
+      expect(within(chip).getByTestId('player-ping-dot')).toHaveClass('bg-success');
+    });
+
+    it('renders 3s with the warning tone', () => {
+      renderPing(3);
+
+      const chip = screen.getByTestId('player-ping');
+      expect(chip).toHaveTextContent('3s');
+      expect(within(chip).getByTestId('player-ping-dot')).toHaveClass('bg-warning');
+    });
+
+    it('renders 12s with the danger tone and a title naming the player and delay', () => {
+      renderPing(12);
+
+      const chip = screen.getByTestId('player-ping');
+      expect(chip).toHaveTextContent('12s');
+      expect(within(chip).getByTestId('player-ping-dot')).toHaveClass('bg-danger');
+      expect(chip).toHaveAttribute('title', 'Alice: last response 12s ago');
+      expect(chip).toHaveAttribute('aria-label', 'Alice: last response 12s ago');
+    });
+
+    it('renders no chip when the field is unset', () => {
+      renderPing();
+
+      expect(screen.queryByTestId('player-ping')).not.toBeInTheDocument();
+    });
+
+    it('renders no chip for the -1 sentinel', () => {
+      renderPing(-1);
+
+      expect(screen.queryByTestId('player-ping')).not.toBeInTheDocument();
+    });
+
+    it('updates the chip when the ping changes', () => {
+      const { store } = renderPing(3);
+      const row = screen.getByTestId('player-list-item-1');
+      expect(within(row).getByTestId('player-ping')).toHaveTextContent('3s');
+
+      act(() => {
+        store.dispatch(games.Actions.playerPropertiesUpdated({
+          gameId: 1,
+          playerId: 1,
+          properties: makePlayerProperties({ playerId: 1, pingSeconds: 12 }),
+        }));
+      });
+
+      expect(within(row).getByTestId('player-ping')).toHaveTextContent('12s');
+      expect(within(row).getByTestId('player-ping-dot')).toHaveClass('bg-danger');
+    });
+
+    it('still opens the row context menu and keeps the role label', () => {
+      renderPing(3);
+      const row = screen.getByTestId('player-list-item-1');
+      expect(row.textContent).toMatch(/PlayerList\.role\.player/);
+
+      fireEvent.contextMenu(row);
+
+      expect(screen.getByRole('menuitem', { name: 'PlayerListContextMenu.userDetails' })).toBeInTheDocument();
+    });
+  });
 
   // sideboard-lock icon tests removed: the redo sidebar doesn't
   // render a lock affordance in the player row (see PlayerList.tsx).
