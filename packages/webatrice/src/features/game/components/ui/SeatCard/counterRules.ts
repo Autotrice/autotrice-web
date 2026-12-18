@@ -1,6 +1,7 @@
 import { applyPTDelta, parsePT, ptTokenToInt } from '../../context-menus/CardContextMenu/cardAttributeEdits';
 import type { BattlefieldCardViewModel } from '../PlayerBoard/playerBoard.types';
 import type { SeatCardMeta } from '../PlayerBoard/useSeatCardMetadata';
+import { withBasicLandType } from './basicLandTypes';
 import { LORE_COUNTER_ID } from './sagaRules';
 import { clientRuleFor } from './clientCardRules';
 
@@ -169,8 +170,6 @@ export function formatCardCounters(card: Pick<BattlefieldCardViewModel, 'counter
     .join(', ');
 }
 
-const BASIC_LAND_TYPE_NAMES = new Set(['plains', 'island', 'swamp', 'mountain', 'forest', 'wastes']);
-
 function isFaceUpLand(
   card: { name: string; faceDown?: boolean },
   meta: SeatCardMeta | undefined,
@@ -179,7 +178,7 @@ function isFaceUpLand(
     return false;
   }
   const tl = activeTypeLine(card.name, meta);
-  return tl ? /\bLand\b/i.test(tl) : BASIC_LAND_TYPE_NAMES.has(card.name.toLowerCase());
+  return tl ? /\bLand\b/i.test(tl) : false;
 }
 
 /**
@@ -212,17 +211,15 @@ export function opponentControlsMoreLands(
 }
 
 function activeTypeLine(cardName: string, meta: SeatCardMeta | undefined): string {
-  if (!meta) {
-    return '';
-  }
-  if (meta.faces && meta.faces.length > 0) {
+  let typeLine = meta?.typeLine;
+  if (meta?.faces && meta.faces.length > 0) {
     const lower = cardName.toLowerCase();
     const matched = meta.faces.find((f) => f.name.toLowerCase() === lower);
     if (matched?.typeLine) {
-      return matched.typeLine;
+      typeLine = matched.typeLine;
     }
   }
-  return meta.typeLine ?? '';
+  return withBasicLandType(cardName, typeLine);
 }
 
 export function isCounterCreature(
