@@ -81,6 +81,10 @@
     "handSizeExceeded": {
       "message": "{actor} ends the turn with {count} cards in hand and discards down to 7."
     },
+    "gameEndEffect": {
+      "loses": "{actor} loses the game (from {card}).",
+      "wins": "{actor} wins the game (from {card})."
+    },
     "commanderZoneChange": {
       "message": "{actor} may return their commander {card} from {zone} to the command zone."
     },

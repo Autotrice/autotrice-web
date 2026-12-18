@@ -191,6 +191,15 @@ export function formatHandSizeExceeded(game: Enriched.GameEntry, playerId: numbe
   return entry('handSizeExceeded', { actor: logPlayer(game, playerId), count });
 }
 
+export function formatGameEndEffect(
+  game: Enriched.GameEntry,
+  playerId: number,
+  cardName: string,
+  outcome: Enriched.GameEndEffectOutcome,
+): LogEntry {
+  return entry('gameEndEffect', { actor: logPlayer(game, playerId), cardName, outcome });
+}
+
 export function formatCommanderZoneChange(
   game: Enriched.GameEntry, playerId: number, cardName: string, zoneName: string,
 ): LogEntry {
@@ -557,7 +566,7 @@ export function logTone(kind: LogKind): LogTone {
     case 'commanderDamageLethal': case 'lifeLethal': case 'poisonLethal': case 'emptyLibraryDraw':
       return 'danger';
     case 'handSizeExceeded': case 'cardPartiallyResolved': case 'resolveRefused': case 'lethalDamage': case 'loyaltyZero':
-    case 'sagaSacrifice':
+    case 'sagaSacrifice': case 'gameEndEffect':
     case 'undoResolveFailed': case 'undoDrawFailed': case 'manaRefused': case 'undoManaFailed': case 'combatRefused':
       return 'warning';
     case 'gameStarted': case 'gameClosed': case 'replayStarted':

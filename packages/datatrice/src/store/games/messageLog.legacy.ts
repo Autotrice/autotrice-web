@@ -418,6 +418,12 @@ function renderHandSizeExceeded(params: LogParamsByKind['handSizeExceeded']): Le
 
 }
 
+function renderGameEndEffect(params: LogParamsByKind['gameEndEffect']): LegacyLogText | null {
+  return params.outcome === 'wins'
+    ? L`${p(playerName(params.actor))} wins the game (from ${c(params.cardName)}).`
+    : L`${p(playerName(params.actor))} loses the game (from ${c(params.cardName)}).`;
+}
+
 function renderCommanderZoneChange(params: LogParamsByKind['commanderZoneChange']): LegacyLogText | null {
   const actor = p(playerName(params.actor));
   const zone = zoneLabelReveal(params.zoneName, true);
@@ -857,6 +863,7 @@ export function renderLegacyLog(entry: LogDescriptor): LegacyLogText {
     case 'lifeLethal': return renderLifeLethal(entry.params)!;
     case 'poisonLethal': return renderPoisonLethal(entry.params)!;
     case 'handSizeExceeded': return renderHandSizeExceeded(entry.params)!;
+    case 'gameEndEffect': return renderGameEndEffect(entry.params)!;
     case 'commanderZoneChange': return renderCommanderZoneChange(entry.params)!;
     case 'cardResolved': return renderCardResolved(entry.params)!;
     case 'cardPartiallyResolved': return renderCardPartiallyResolved(entry.params)!;

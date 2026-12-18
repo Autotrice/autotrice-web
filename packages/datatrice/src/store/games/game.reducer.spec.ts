@@ -3794,4 +3794,56 @@ describe('undo resolve and reconnect resume state', () => {
     }));
     expect(nextTurnCleared.games[1].handSizeAlert).toBeUndefined();
   });
+
+  it('tracks gameEndEffects from GAME_END_EFFECT, replaces the same source, and clears on game end', () => {
+    const base = makeState({
+      games: {
+        1: makeGameEntry({
+          started: true,
+          players: {
+            1: makePlayerEntry({ properties: makePlayerProperties({ playerId: 1 }) }),
+            2: makePlayerEntry({ properties: makePlayerProperties({ playerId: 2 }) }),
+          },
+        }),
+      },
+    });
+    const notice = (playerId: number, cardName: string, reason: string) => Actions.gameLogNotice({
+      gameId: 1,
+      playerId,
+      noticeType: Event_GameLogNotice_NoticeType.GAME_END_EFFECT,
+      details: { cardId: -1, cardName, zoneName: '', value: 0, reason },
+    });
+
+    // A "loses" effect records the outcome and pushes exactly one log line.
+    const withLoss = gamesReducer(base, notice(1, 'Door of Nothingness', 'loses'));
+    expect(withLoss.games[1].gameEndEffects).toHaveLength(1);
+    expect(withLoss.games[1].gameEndEffects?.[0]).toMatchObject({
+      playerId: 1, cardName: 'Door of Nothingness', outcome: 'loses',
+    });
+    expect(withLoss.games[1].messages).toHaveLength(base.games[1].messages.length + 1);
+
+    // A "wins" effect sets the other outcome.
+    const withWin = gamesReducer(withLoss, notice(2, 'Approach of the Second Sun', 'wins'));
+    expect(withWin.games[1].gameEndEffects).toHaveLength(2);
+    expect(withWin.games[1].gameEndEffects?.find((effect) => effect.playerId === 2)?.outcome).toBe('wins');
+
+    // The same card naming the same player again replaces the older effect instead of stacking.
+    const replaced = gamesReducer(withWin, notice(1, 'Door of Nothingness', 'wins'));
+    expect(replaced.games[1].gameEndEffects).toHaveLength(2);
+    expect(replaced.games[1].gameEndEffects?.find((effect) => effect.playerId === 1)?.outcome).toBe('wins');
+
+    // A different source card adds a second effect for the same player.
+    const added = gamesReducer(replaced, notice(1, 'Phage the Untouchable', 'loses'));
+    expect(added.games[1].gameEndEffects).toHaveLength(3);
+
+    // Dismissing removes only the named effect.
+    const dismissedId = added.games[1].gameEndEffects?.[0].id ?? '';
+    const dismissed = gamesReducer(added, Actions.gameEndEffectDismissed({ gameId: 1, id: dismissedId }));
+    expect(dismissed.games[1].gameEndEffects).toHaveLength(2);
+    expect(dismissed.games[1].gameEndEffects?.some((effect) => effect.id === dismissedId)).toBe(false);
+
+    // Ending the game clears whatever is left.
+    const ended = gamesReducer(dismissed, Actions.gameInfoUpdated({ gameId: 1, gameStarted: false }));
+    expect(ended.games[1].gameEndEffects).toBeUndefined();
+  });
 });

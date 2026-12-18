@@ -128,6 +128,9 @@ export interface GameEntry {
   // Active lethal condition alerts (life <= 0, 10+ poison, 21+ commander damage, empty library draw).
   // Cleared automatically if the player concedes/leaves or corrects the lethal counter, or dismissed locally.
   lethalAlerts?: LethalAlert[];
+  // Game-end advisories: a LosesGame/WinsGame effect named a player. Nothing ends; the player is offered a
+  // concede they may decline. Cleared like lethal alerts (concede/leave, game end, player replacement).
+  gameEndEffects?: GameEndEffect[];
   // Active end-step hand-size cleanup reminder (discard down to 7). Auto-cleared when hand <= 7 or turn ends.
   handSizeAlert?: HandSizeAlert;
   // The latest reveal-until effect (Discover, Cascade, Dig Until): the cards it revealed, for the client to show
@@ -146,6 +149,18 @@ export interface LethalAlert {
   id: string;
   playerId: number;
   reason: LethalReason;
+  timeReceived: number;
+}
+
+export type GameEndEffectOutcome = 'loses' | 'wins';
+
+export interface GameEndEffect {
+  /** Identifies the effect for dismissal: one per player and source card. */
+  id: string;
+  playerId: number;
+  /** The source card whose LosesGame/WinsGame effect named the player. */
+  cardName: string;
+  outcome: GameEndEffectOutcome;
   timeReceived: number;
 }
 

@@ -237,6 +237,14 @@ function renderHandSizeExceeded(params: LogParamsByKind['handSizeExceeded'], con
   return line('GameLog.handSizeExceeded.message', { actor: p(playerName(params.actor)), count: n(params.count) });
 }
 
+function renderGameEndEffect(params: LogParamsByKind['gameEndEffect'], context: LogContext): FormattedLog | null {
+  const { playerName, line, c } = context;
+  const actor = p(playerName(params.actor));
+  return params.outcome === 'wins'
+    ? line('GameLog.gameEndEffect.wins', { actor, card: c(params.cardName) })
+    : line('GameLog.gameEndEffect.loses', { actor, card: c(params.cardName) });
+}
+
 function renderCommanderZoneChange(
   params: LogParamsByKind['commanderZoneChange'], context: LogContext,
 ): FormattedLog | null {
@@ -735,6 +743,7 @@ export function formatLogDescriptor(entry: LogDescriptor, t: TFunction): Formatt
     case 'lifeLethal': return renderLifeLethal(entry.params, context)!;
     case 'poisonLethal': return renderPoisonLethal(entry.params, context)!;
     case 'handSizeExceeded': return renderHandSizeExceeded(entry.params, context)!;
+    case 'gameEndEffect': return renderGameEndEffect(entry.params, context)!;
     case 'commanderZoneChange': return renderCommanderZoneChange(entry.params, context)!;
     case 'cardResolved': return renderCardResolved(entry.params, context)!;
     case 'cardPartiallyResolved': return renderCardPartiallyResolved(entry.params, context)!;

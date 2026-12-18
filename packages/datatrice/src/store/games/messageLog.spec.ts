@@ -20,6 +20,7 @@ import {
   formatCardUndoneDraw,
   formatCounterSet,
   formatDieRolled,
+  formatGameEndEffect,
   formatGameStart,
   formatLeaveMessage,
   formatPlayerJoined,
@@ -1457,6 +1458,38 @@ describe('state-based action formatters', () => {
       cardName: 'Rancor',
       count: 0,
       reason: 'attach it or sacrifice it',
+    });
+  });
+});
+
+describe('formatGameEndEffect', () => {
+  const game = gameWithTwoPlayers();
+
+  it('logs a loss with the source card', () => {
+    const msg = formatGameEndEffect(game, 1, 'Door of Nothingness', 'loses');
+    expect(msg.kind).toBe('gameEndEffect');
+    expect(msg.text).toBe('Alice loses the game (from Door of Nothingness).');
+    expect(msg.params).toEqual({
+      actor: { id: 1, name: 'Alice' },
+      cardName: 'Door of Nothingness',
+      outcome: 'loses',
+    });
+    expect(msg.segments).toEqual([
+      { text: 'Alice', kind: 'player' },
+      { text: ' loses the game (from ', kind: 'plain' },
+      { text: 'Door of Nothingness', kind: 'card' },
+      { text: ').', kind: 'plain' },
+    ]);
+  });
+
+  it('logs a win with the source card', () => {
+    const msg = formatGameEndEffect(game, 2, 'Approach of the Second Sun', 'wins');
+    expect(msg.kind).toBe('gameEndEffect');
+    expect(msg.text).toBe('Bob wins the game (from Approach of the Second Sun).');
+    expect(msg.params).toEqual({
+      actor: { id: 2, name: 'Bob' },
+      cardName: 'Approach of the Second Sun',
+      outcome: 'wins',
     });
   });
 });

@@ -47,6 +47,8 @@ export interface LogParamsByKind {
   lifeLethal: ActorParams;
   poisonLethal: ActorParams;
   handSizeExceeded: ActorParams & { count: number };
+  /** A LosesGame/WinsGame effect named the player; `cardName` is its source. Nothing ends: a concede is offered. */
+  gameEndEffect: CardParams & { outcome: 'loses' | 'wins' };
   commanderZoneChange: CardParams & { zoneName: string };
   monarchDraw: ActorParams;
   emptyLibraryDraw: ActorParams;

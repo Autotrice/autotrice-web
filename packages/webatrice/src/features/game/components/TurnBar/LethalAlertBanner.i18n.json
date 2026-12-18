@@ -15,6 +15,16 @@
       "poison": "{name} reached 10 poison counters.",
       "commanderDamage": "{name} took 21 or more commander damage.",
       "emptyLibrary": "{name} drew from an empty library."
+    },
+    "gameEnd": {
+      "self": {
+        "loses": "You lose the game (from {card})",
+        "wins": "You win the game (from {card})"
+      },
+      "other": {
+        "loses": "{name} loses the game (from {card})",
+        "wins": "{name} wins the game (from {card})"
+      }
     }
   }
 }
