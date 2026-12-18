@@ -7,6 +7,7 @@ import {
   artPackUrl,
   cardImageUrlById,
   cardImageUrlByIdOrExactName,
+  artPacksIndexUrl,
   loadArtPacks,
   parseArtPack,
 } from './artPacks';
@@ -87,6 +88,23 @@ describe('loadArtPacks', () => {
     const packs = await loadArtPacks('https://play.example/app/');
     expect(packs.get('osrs-sol-ring')).toBe('https://play.example/app/art-packs/osrs/sol-ring.jpg');
     expect(packs.get('osrs-island')).toBe('https://cdn.example/island.jpg');
+  });
+
+  it('reads the index from VITE_ART_PACKS_URL when set, absolute or relative to the app', () => {
+    expect(artPacksIndexUrl('https://play.example/app/')).toBe('https://play.example/app/art-packs/index.json');
+    expect(artPacksIndexUrl('https://play.example/app/', 'https://game.example/art-packs'))
+      .toBe('https://game.example/art-packs/index.json');
+    expect(artPacksIndexUrl('https://play.example/app/', 'packs/')).toBe('https://play.example/app/packs/index.json');
+    expect(artPacksIndexUrl('https://play.example/app/', ' ')).toBe('https://play.example/app/art-packs/index.json');
+  });
+
+  it('loads packs and their images from the configured folder', async () => {
+    stubFetch({
+      'https://game.example/art-packs/index.json': JSON.stringify({ packs: ['osrs/OSRS.xml'] }),
+      'https://game.example/art-packs/osrs/OSRS.xml': packXml,
+    });
+    const packs = await loadArtPacks('https://play.example/', 'https://game.example/art-packs/');
+    expect(packs.get('osrs-sol-ring')).toBe('https://game.example/art-packs/osrs/sol-ring.jpg');
   });
 
   it('is empty when the deployment serves no packs', async () => {
