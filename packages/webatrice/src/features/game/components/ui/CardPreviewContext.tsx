@@ -17,6 +17,8 @@ export interface PreviewCard {
   basePT?: string;
   /** Until-end-of-turn buffs the server tracks for the card, e.g. "+2/+2, Trample". */
   eotBuffs?: string;
+  /** Keywords the server grants the permanent (server `granted_keywords`), e.g. ["Flying"]. */
+  grantedKeywords?: string[];
   /** Name of the card this permanent is a copy of (server `copy_of`). */
   copyOf?: string;
   /** The type and/or colour chosen for the permanent (server `chosen`), e.g. "Elf, Red". */

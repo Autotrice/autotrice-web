@@ -7,6 +7,7 @@ const ALL = {
   pt: '4/5',
   basePT: '2/4',
   eotBuffs: '+2/+2, trample',
+  grantedKeywords: ['Flying', 'Trample'],
   chosen: 'Elf, Red',
   copyOf: 'Grizzly Bears',
   prepared: true,
@@ -33,11 +34,12 @@ describe('CardEffectList', () => {
   it('lists every effect in a fixed order, with its values', () => {
     const { container } = render(<CardEffectList card={ALL} />);
     expect(kinds(container)).toEqual([
-      'pt-delta', 'eot-buffs', 'chosen', 'copy-of', 'prepared', 'suspected',
+      'pt-delta', 'eot-buffs', 'granted-keywords', 'chosen', 'copy-of', 'prepared', 'suspected',
       'phased-out', 'summoning-sick', 'damage', 'owner',
     ]);
     expect(row(container, 'pt-delta')).toHaveTextContent('+2/+1');
     expect(row(container, 'eot-buffs')).toHaveTextContent('+2/+2, trample');
+    expect(row(container, 'granted-keywords')).toHaveTextContent('Flying, Trample');
     expect(row(container, 'chosen')).toHaveTextContent('Elf, Red');
     expect(row(container, 'copy-of')).toHaveTextContent('Grizzly Bears');
     expect(row(container, 'owner')).toHaveTextContent('Alice');
@@ -66,6 +68,11 @@ describe('CardEffectList', () => {
 
   it('drops the chosen row when the choice is empty', () => {
     const { container } = render(<CardEffectList card={{ name: 'Bears', chosen: '  ' }} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('drops the granted-keywords row when the list is empty', () => {
+    const { container } = render(<CardEffectList card={{ name: 'Bears', grantedKeywords: [] }} />);
     expect(container).toBeEmptyDOMElement();
   });
 

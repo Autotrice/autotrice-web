@@ -1,7 +1,9 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import Card from './SeatCard';
-import { ChosenPill, CopyOfChip, EotBuffPill, PreparedBadge, SuspectedBadge } from './CardBadges';
+import {
+  ChosenPill, CopyOfChip, EotBuffPill, GrantedKeywordChips, PreparedBadge, SuspectedBadge,
+} from './CardBadges';
 
 describe('CardBadges', () => {
   it('shows the end-of-turn buffs with the detail as hover title', () => {
@@ -99,6 +101,23 @@ describe('CardBadges', () => {
     expect(pill).toHaveAttribute('aria-label', 'SeatCard.chosenTitle');
     const empty = render(<ChosenPill text="  " />);
     expect(empty.container).toBeEmptyDOMElement();
+  });
+
+  it('shows one chip per granted keyword, with a title, and nothing for an empty list', () => {
+    const { container } = render(<GrantedKeywordChips keywords={['Flying', 'Trample']} />);
+    const chips = [...container.querySelectorAll('[data-granted-keyword]')];
+    expect(chips.map((chip) => chip.getAttribute('data-granted-keyword'))).toEqual(['Flying', 'Trample']);
+    expect(chips[0]).toHaveAttribute('title', 'SeatCard.grantedKeywordsTitle');
+    expect(chips[0]).toHaveAttribute('aria-label', 'SeatCard.grantedKeywordsTitle');
+    const empty = render(<GrantedKeywordChips keywords={[]} />);
+    expect(empty.container).toBeEmptyDOMElement();
+  });
+
+  it('SeatCard shows the granted keyword chips only for a face-up card', () => {
+    const shown = render(<Card name="Grizzly Bears" grantedKeywords={['Flying']} />);
+    expect(shown.container.querySelector('[data-granted-keyword="Flying"]')).toBeInTheDocument();
+    const down = render(<Card name="Grizzly Bears" grantedKeywords={['Flying']} faceDown />);
+    expect(down.container.querySelector('[data-granted-keyword]')).toBeNull();
   });
 
   it('SeatCard shows the chosen pill only for a face-up card', () => {

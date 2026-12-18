@@ -280,6 +280,29 @@ describe('usePlayerSeatViewModel', () => {
     expect(cards.find((c) => c.id === '11')?.prepared).toBeUndefined();
   });
 
+  it('projects granted keywords as-is, never face down or when empty', () => {
+    const cards = renderModel(OWN, {
+      mutate: (state) => {
+        const table = state.games.games[1].players[1].zones[ZoneName.TABLE];
+        table.byId[10] = makeCard({ ...BOLT, grantedKeywords: ['Flying', 'Trample'] });
+        table.byId[11] = makeCard({ ...OGRE, grantedKeywords: ['Flying'], faceDown: true });
+      },
+    }).model().zones.battlefield.cards;
+    expect(cards.find((c) => c.id === '10')?.grantedKeywords).toEqual(['Flying', 'Trample']);
+    expect(cards.find((c) => c.id === '11')?.grantedKeywords).toBeUndefined();
+    expect(cards.find((c) => c.id === '21')?.grantedKeywords).toBeUndefined();
+  });
+
+  it('trims and de-duplicates granted keywords case-insensitively, keeping the first spelling', () => {
+    const cards = renderModel(OWN, {
+      mutate: (state) => {
+        state.games.games[1].players[1].zones[ZoneName.TABLE].byId[10] =
+          makeCard({ ...BOLT, grantedKeywords: ['Flying', 'flying', ' Trample '] });
+      },
+    }).model().zones.battlefield.cards;
+    expect(cards.find((c) => c.id === '10')?.grantedKeywords).toEqual(['Flying', 'Trample']);
+  });
+
   it('projects the chosen type or colour, never face down or when empty', () => {
     const cards = renderModel(OWN, {
       mutate: (state) => {

@@ -400,6 +400,31 @@ describe('SeatCard hover preview', () => {
     expect(store.getPreviewCard()).toMatchObject({ chosen: 'Elf, Red' });
   });
 
+  it('shows the granted keywords, in the title too, and publishes them on hover', () => {
+    const store = createCardPreviewStore();
+    const { container } = render(
+      <CardPreviewProvider store={store}>
+        <Card name="Grizzly Bears" grantedKeywords={['Flying', 'Trample']} />
+      </CardPreviewProvider>,
+    );
+    expect(container.querySelectorAll('[data-granted-keyword]')).toHaveLength(2);
+    expect(container.querySelector('[data-granted-keyword="Flying"]')).toHaveTextContent('Flying');
+    expect(container.querySelector('.seat-card')?.getAttribute('title')).toContain('SeatCard.grantedKeywordsTitle');
+    enter(container);
+    expect(store.getPreviewCard()).toMatchObject({ grantedKeywords: ['Flying', 'Trample'] });
+  });
+
+  it('publishes no granted keywords for a card without them', () => {
+    const store = createCardPreviewStore();
+    const { container } = render(
+      <CardPreviewProvider store={store}>
+        <Card name="Grizzly Bears" grantedKeywords={[]} />
+      </CardPreviewProvider>,
+    );
+    enter(container);
+    expect(store.getPreviewCard()).not.toHaveProperty('grantedKeywords');
+  });
+
   it('publishes nothing for a face-down card', () => {
     const store = createCardPreviewStore();
     const { container } = render(

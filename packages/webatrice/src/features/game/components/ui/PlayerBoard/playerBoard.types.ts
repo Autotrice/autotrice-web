@@ -57,6 +57,9 @@ export interface BattlefieldCardViewModel extends PlayerCardViewModel {
   counters?: readonly { id: number; value: number; counterType?: string }[];
   /** Server `eot_buffs`: until-end-of-turn buffs such as "+2/+2, Trample"; undefined when none. */
   eotBuffs?: string;
+  /** Server `granted_keywords`: keywords the server grants the permanent, never its
+   *  printed ones; undefined when none. */
+  grantedKeywords?: readonly string[];
   /** Server `copy_of`: the card this permanent is a copy of; undefined when it is not a copy. */
   copyOf?: string;
   /** Server `chosen`: the type and/or colour chosen for this permanent by a
