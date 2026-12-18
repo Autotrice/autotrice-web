@@ -13,7 +13,7 @@ import LatencyStatus from './LatencyStatus';
 import TabList from './TabList';
 import UnreadBadge from './UnreadBadge';
 import UserMenu from './UserMenu';
-import { useConnectionState } from './hooks/useConnectionState';
+import { CONNECTION_KEYS, useConnectionState } from './hooks/useConnectionState';
 import { useNavRailController } from './hooks/useNavRailController';
 import { useNavRailHidden } from './hooks/useNavRailHidden';
 import { useSessionTabs } from './hooks/useSessionTabs';
@@ -44,7 +44,7 @@ export default function NavRail() {
         hidden ? 'w-10 pt-2' : 'w-[76px] gap-3 pb-2 pt-2.5',
       ].join(' ')}
     >
-      <span role="status" className="sr-only">{t(`TopBar.connection.${connectionState}`)}</span>
+      <span role="status" className="sr-only">{t(CONNECTION_KEYS[connectionState])}</span>
       <div className="flex flex-col items-center gap-2">
         {!hidden && (
           <NavLink end to={generatePath(RouteEnum.SERVER)} aria-label={t('NavRail.home')} className={`rounded-ui ${focusRing}`}>
