@@ -1218,6 +1218,10 @@
     "commanderZoneChange": {
       "message": "{actor} may return their commander {card} from {zone} to the command zone."
     },
+    "commanderPairing": {
+      "paired": "{actor} added {card} as a second commander; the two may be a pair: {reason}",
+      "unpaired": "{actor} added {card} as a second commander, but the two may not be a pair: {reason}"
+    },
     "cardResolved": {
       "message": "{actor} resolved {card}"
     },
@@ -1281,6 +1285,9 @@
       "moved": "{card} left the stack for {zone} without resolving.",
       "message": "{card} left the stack without resolving."
     },
+    "castRestricted": {
+      "message": "{actor} cast {card} despite a cast restriction: {reason}. It stays on the stack."
+    },
     "resolveUndone": {
       "message": "{actor} undid the resolution of {card}."
     },
@@ -1293,6 +1300,13 @@
     },
     "eotBuffsCleared": {
       "message": "{count} until-end-of-turn effects wore off."
+    },
+    "effectStaticsEnded": {
+      "one": "A static ability ended with the turn.",
+      "many": "{count} static abilities ended with the turn."
+    },
+    "landPlayLimit": {
+      "message": "{actor} has played {count} lands this turn ({card}); the land stays where they put it."
     },
     "controlChanged": {
       "gained": "{player} gained control of {card}.",
@@ -1323,6 +1337,11 @@
     "altCostPaid": {
       "message": "{actor} cast {card} for its alternative cost.",
       "withCost": "{actor} cast {card} for its alternative cost ({cost})."
+    },
+    "costPaid": {
+      "message": "{actor} paid {count} mana for {card}.",
+      "spent": "{actor} paid {count} mana for {card}: {spent}",
+      "advisory": "{actor} paid {count} mana for {card}: {spent} (advisory: {advisory})"
     },
     "cycled": {
       "message": "{actor} cycled {card}.",

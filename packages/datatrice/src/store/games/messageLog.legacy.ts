@@ -430,6 +430,13 @@ function renderCommanderZoneChange(params: LogParamsByKind['commanderZoneChange'
   return L`${actor} may return their commander ${c(params.cardName)} from ${zone} to the command zone.`;
 }
 
+function renderCommanderPairing(params: LogParamsByKind['commanderPairing']): LegacyLogText | null {
+  const actor = p(playerName(params.actor));
+  return params.paired
+    ? L`${actor} added ${c(params.cardName)} as a second commander; the two may be a pair: ${params.reason}`
+    : L`${actor} added ${c(params.cardName)} as a second commander, but the two may not be a pair: ${params.reason}`;
+}
+
 function renderCardResolved(params: LogParamsByKind['cardResolved']): LegacyLogText | null {
 
   return L`${p(playerName(params.actor))} resolved ${c(params.cardName)}.`;
@@ -541,6 +548,10 @@ function renderSpellLeftStack(params: LogParamsByKind['spellLeftStack']): Legacy
   return L`${c(params.cardName)} left the stack for ${zoneLabelReveal(params.zoneName, true)} without resolving.`;
 }
 
+function renderCastRestricted(params: LogParamsByKind['castRestricted']): LegacyLogText | null {
+  return L`${p(playerName(params.actor))} cast ${c(params.cardName)} despite a cast restriction: ${params.reason}. It stays on the stack.`;
+}
+
 function renderUndoResolveFailed(params: LogParamsByKind['undoResolveFailed']): LegacyLogText | null {
   if (params.cardName) {
     return L`Couldn't undo ${c(params.cardName)}: ${params.reason}`;
@@ -554,6 +565,17 @@ function renderTriggerFloodCapped(params: LogParamsByKind['triggerFloodCapped'])
 
 function renderEotBuffsCleared(params: LogParamsByKind['eotBuffsCleared']): LegacyLogText | null {
   return L`${n(params.count)} until-end-of-turn effects wore off.`;
+}
+
+function renderEffectStaticsEnded(params: LogParamsByKind['effectStaticsEnded']): LegacyLogText | null {
+  return params.count === 1
+    ? L`A static ability ended with the turn.`
+    : L`${n(params.count)} static abilities ended with the turn.`;
+}
+
+function renderLandPlayLimit(params: LogParamsByKind['landPlayLimit']): LegacyLogText | null {
+  const actor = p(playerName(params.actor));
+  return L`${actor} has played ${n(params.count)} lands this turn (${c(params.cardName)}); the land stays where they put it.`;
 }
 
 function renderControlChanged(params: LogParamsByKind['controlChanged']): LegacyLogText | null {
@@ -600,6 +622,29 @@ function renderManaAdded(params: LogParamsByKind['manaAdded']): LegacyLogText | 
 function renderAltCostPaid(params: LogParamsByKind['altCostPaid']): LegacyLogText | null {
   const cost = params.cost ? ` (${params.cost})` : '';
   return L`${p(playerName(params.actor))} cast ${c(params.cardName)} for its alternative cost${cost}.`;
+}
+
+/** COST_PAID's reason lists what was spent; advisory issues follow the first ';'. */
+function splitCostReason(reason: string): { spent: string; advisory: string } {
+  const separator = reason.indexOf(';');
+  if (separator < 0) {
+    return { spent: reason.trim(), advisory: '' };
+  }
+  return { spent: reason.slice(0, separator).trim(), advisory: reason.slice(separator + 1).trim() };
+}
+
+function renderCostPaid(params: LogParamsByKind['costPaid']): LegacyLogText | null {
+  const actor = p(playerName(params.actor));
+  const card = c(params.cardName);
+  const mana = n(params.count);
+  const { spent, advisory } = splitCostReason(params.reason);
+  if (advisory) {
+    return L`${actor} paid ${mana} mana for ${card}: ${spent} (advisory: ${advisory})`;
+  }
+  if (spent) {
+    return L`${actor} paid ${mana} mana for ${card}: ${spent}`;
+  }
+  return L`${actor} paid ${mana} mana for ${card}.`;
 }
 
 function renderCycled(params: LogParamsByKind['cycled']): LegacyLogText | null {
@@ -912,6 +957,7 @@ export function renderLegacyLog(entry: LogDescriptor): LegacyLogText {
     case 'handSizeExceeded': return renderHandSizeExceeded(entry.params)!;
     case 'gameEndEffect': return renderGameEndEffect(entry.params)!;
     case 'commanderZoneChange': return renderCommanderZoneChange(entry.params)!;
+    case 'commanderPairing': return renderCommanderPairing(entry.params)!;
     case 'cardResolved': return renderCardResolved(entry.params)!;
     case 'cardPartiallyResolved': return renderCardPartiallyResolved(entry.params)!;
     case 'resolveRefused': return renderResolveRefused(entry.params)!;
@@ -931,10 +977,13 @@ export function renderLegacyLog(entry: LogDescriptor): LegacyLogText {
     case 'damagePrevented': return renderDamagePrevented(entry.params)!;
     case 'altCastExiled': return renderAltCastExiled(entry.params)!;
     case 'spellLeftStack': return renderSpellLeftStack(entry.params)!;
+    case 'castRestricted': return renderCastRestricted(entry.params)!;
     case 'undoResolveFailed': return renderUndoResolveFailed(entry.params)!;
     case 'monarchDraw': return renderMonarchDraw(entry.params)!;
     case 'triggerFloodCapped': return renderTriggerFloodCapped(entry.params)!;
     case 'eotBuffsCleared': return renderEotBuffsCleared(entry.params)!;
+    case 'effectStaticsEnded': return renderEffectStaticsEnded(entry.params)!;
+    case 'landPlayLimit': return renderLandPlayLimit(entry.params)!;
     case 'controlChanged': return renderControlChanged(entry.params)!;
     case 'spellCountered': return renderSpellCountered(entry.params)!;
     case 'enteredTapped': return renderEnteredTapped(entry.params)!;
@@ -944,6 +993,7 @@ export function renderLegacyLog(entry: LogDescriptor): LegacyLogText {
     case 'manaAdded': return renderManaAdded(entry.params)!;
     case 'cycled': return renderCycled(entry.params)!;
     case 'altCostPaid': return renderAltCostPaid(entry.params)!;
+    case 'costPaid': return renderCostPaid(entry.params)!;
     case 'manaRefused': return renderManaRefused(entry.params)!;
     case 'manaUndone': return renderManaUndone(entry.params)!;
     case 'undoManaFailed': return renderUndoManaFailed(entry.params)!;

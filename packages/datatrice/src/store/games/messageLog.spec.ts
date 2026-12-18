@@ -35,6 +35,11 @@ import {
   formatDamagePrevented,
   formatAltCastExiled,
   formatSpellLeftStack,
+  formatCastRestricted,
+  formatCommanderPairing,
+  formatCostPaid,
+  formatEffectStaticsEnded,
+  formatLandPlayLimit,
   formatTokenCreated,
   formatTurnReversed,
   formatZoneDumped,
@@ -1552,5 +1557,46 @@ describe('zone redirect, prevention and alternative-cast formatters', () => {
     expect(msg.kind).toBe('spellLeftStack');
     expect(msg.params).toEqual({ actor, cardName: 'Bolt', zoneName: 'hand' });
     expect(msg.text).toBe('Bolt left the stack for their hand without resolving.');
+  });
+});
+
+describe('pairing, paid cost, ended statics, land limit and cast restriction formatters', () => {
+  const game = gameWithTwoPlayers();
+  const actor = { id: 1, name: 'Alice' };
+
+  it('formatCommanderPairing maps its arguments unchanged', () => {
+    const msg = formatCommanderPairing(game, 1, 'Kediss', true, 'both are commanders');
+    expect(msg.kind).toBe('commanderPairing');
+    expect(msg.params).toEqual({ actor, cardName: 'Kediss', paired: true, reason: 'both are commanders' });
+    expect(msg.text).toBe('Alice added Kediss as a second commander; the two may be a pair: both are commanders');
+  });
+
+  it('formatCostPaid maps its arguments unchanged and splits the advisory', () => {
+    const msg = formatCostPaid(game, 1, 'Force', 2, '2 life; you control no Islands');
+    expect(msg.kind).toBe('costPaid');
+    expect(msg.params).toEqual({ actor, cardName: 'Force', count: 2, reason: '2 life; you control no Islands' });
+    expect(msg.text).toBe('Alice paid 2 mana for Force: 2 life (advisory: you control no Islands)');
+  });
+
+  it('formatEffectStaticsEnded maps its arguments unchanged', () => {
+    const msg = formatEffectStaticsEnded(game, 1, 2);
+    expect(msg.kind).toBe('effectStaticsEnded');
+    expect(msg.params).toEqual({ actor, count: 2 });
+    expect(msg.text).toBe('2 static abilities ended with the turn.');
+  });
+
+  it('formatLandPlayLimit maps its arguments unchanged', () => {
+    const msg = formatLandPlayLimit(game, 1, 'Forest', 2);
+    expect(msg.kind).toBe('landPlayLimit');
+    expect(msg.params).toEqual({ actor, cardName: 'Forest', count: 2 });
+    expect(msg.text).toBe('Alice has played 2 lands this turn (Forest); the land stays where they put it.');
+  });
+
+  it('formatCastRestricted maps its arguments unchanged', () => {
+    const msg = formatCastRestricted(game, 1, 'Bolt', 'Rule of Law: one spell per turn');
+    expect(msg.kind).toBe('castRestricted');
+    expect(msg.params).toEqual({ actor, cardName: 'Bolt', reason: 'Rule of Law: one spell per turn' });
+    expect(msg.text).toBe(
+      'Alice cast Bolt despite a cast restriction: Rule of Law: one spell per turn. It stays on the stack.');
   });
 });

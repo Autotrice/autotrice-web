@@ -3043,6 +3043,90 @@ describe('2K: Log-only actions', () => {
     });
   });
 
+  describe('pairing, paid cost, ended statics, land limit and cast restriction notices', () => {
+    interface NoticeDetails {
+      cardId?: number; cardName?: string; zoneName?: string; value?: number; reason?: string;
+    }
+    const notice = (noticeType: Event_GameLogNotice_NoticeType, details: NoticeDetails) => Actions.gameLogNotice({
+      gameId: 1,
+      playerId: 1,
+      noticeType,
+      details: { cardId: 0, cardName: '', zoneName: '', value: 0, reason: '', ...details },
+    });
+    const namedState = () => makeState({
+      games: { 1: makeGameEntry({
+        players: {
+          1: makePlayerEntry({ properties: makePlayerProperties({ playerId: 1, userInfo: { name: 'Alice' } }) }),
+        },
+      }) },
+    });
+    const actor = { id: 1, name: 'Alice' };
+    const descriptorFor = (noticeType: Event_GameLogNotice_NoticeType, details: NoticeDetails) => {
+      const result = gamesReducer(namedState(), notice(noticeType, details));
+      const msgs = result.games[1].messages;
+      expect(msgs).toHaveLength(1);
+      return msgs[0].descriptor;
+    };
+
+    it('COMMANDER_PAIRING → the second commander, the pairing verdict and the rule', () => {
+      expect(descriptorFor(Event_GameLogNotice_NoticeType.COMMANDER_PAIRING, {
+        cardName: 'Kediss', value: 1, reason: 'both have partner',
+      })).toEqual({
+        kind: 'commanderPairing',
+        params: { actor, cardName: 'Kediss', paired: true, reason: 'both have partner' },
+      });
+    });
+
+    it('COMMANDER_PAIRING value 0 → the two may not be a pair', () => {
+      expect(descriptorFor(Event_GameLogNotice_NoticeType.COMMANDER_PAIRING, {
+        cardName: 'Kediss', value: 0, reason: 'color identity mismatch',
+      })).toEqual({
+        kind: 'commanderPairing',
+        params: { actor, cardName: 'Kediss', paired: false, reason: 'color identity mismatch' },
+      });
+    });
+
+    it('COST_PAID → the card, the mana spent and the reason', () => {
+      expect(descriptorFor(Event_GameLogNotice_NoticeType.COST_PAID, {
+        cardName: 'Force of Will', value: 2, reason: '2 life; no blue source',
+      })).toEqual({
+        kind: 'costPaid',
+        params: { actor, cardName: 'Force of Will', count: 2, reason: '2 life; no blue source' },
+      });
+    });
+
+    it('EFFECT_STATICS_ENDED → how many static abilities ended', () => {
+      expect(descriptorFor(Event_GameLogNotice_NoticeType.EFFECT_STATICS_ENDED, { value: 3 }))
+        .toEqual({ kind: 'effectStaticsEnded', params: { actor, count: 3 } });
+    });
+
+    it('LAND_PLAY_LIMIT → the land and how many lands were played', () => {
+      expect(descriptorFor(Event_GameLogNotice_NoticeType.LAND_PLAY_LIMIT, { cardName: 'Forest', value: 2 }))
+        .toEqual({ kind: 'landPlayLimit', params: { actor, cardName: 'Forest', count: 2 } });
+    });
+
+    it('CAST_RESTRICTED → the spell and the static it was cast despite', () => {
+      expect(descriptorFor(Event_GameLogNotice_NoticeType.CAST_RESTRICTED, {
+        cardName: 'Lightning Bolt', reason: 'Rule of Law: one spell per turn',
+      })).toEqual({
+        kind: 'castRestricted',
+        params: { actor, cardName: 'Lightning Bolt', reason: 'Rule of Law: one spell per turn' },
+      });
+    });
+
+    it.each([
+      Event_GameLogNotice_NoticeType.COMMANDER_PAIRING,
+      Event_GameLogNotice_NoticeType.COST_PAID,
+      Event_GameLogNotice_NoticeType.LAND_PLAY_LIMIT,
+      Event_GameLogNotice_NoticeType.CAST_RESTRICTED,
+    ])('GAME_LOG_NOTICE %i with card_id -1 → no card name', (noticeType) => {
+      const descriptor = descriptorFor(noticeType, {
+        cardId: -1, cardName: 'Hidden', zoneName: 'table', value: 1, reason: 'hidden',
+      });
+      expect((descriptor?.params as { cardName?: string }).cardName).toBe('');
+    });
+  });
+
   describe('commander return offers', () => {
     const zoneChange = (playerId: number, zoneName: string, cardId: number, value = 0) => Actions.gameLogNotice({
       gameId: 1, playerId, noticeType: Event_GameLogNotice_NoticeType.COMMANDER_ZONE_CHANGE,
