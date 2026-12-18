@@ -138,8 +138,10 @@ export class ReplayEngine {
   }
 
   private skipToTime(requested: number, doRewindBuffering: boolean): void {
-    let newTime = Math.min(Math.max(requested, 0), this.maxTime);
-    newTime -= newTime % REPLAY_TICK_MS;
+    const clamped = Math.min(Math.max(requested, 0), this.maxTime);
+    // Snap to the clock grid, except at the very end: maxTime need not sit on the grid, and the
+    // last event must stay reachable by seeking to the end.
+    const newTime = clamped >= this.maxTime ? this.maxTime : clamped - (clamped % REPLAY_TICK_MS);
 
     const isBackwardsSkip = newTime < this.currentProcessedTime;
     this.currentVisualTime = newTime;
@@ -194,7 +196,15 @@ export class ReplayEngine {
   private processNewEvents(mode: 'playback' | 'forward' | 'rewind' = 'playback'): void {
     this.currentProcessedTime = this.currentVisualTime;
 
-    while (this.currentEvent < this.timeline.length && this.timeline[this.currentEvent] < this.currentProcessedTime) {
+    // At the end every remaining event is due, including one exactly on maxTime: playback gets
+    // there on its next tick, but a seek to the end has no next tick.
+    const atEnd = this.currentProcessedTime >= this.maxTime;
+
+    while (
+      this.currentEvent < this.timeline.length
+      && (this.timeline[this.currentEvent] < this.currentProcessedTime
+        || (atEnd && this.timeline[this.currentEvent] <= this.currentProcessedTime))
+    ) {
       const skipRevealWindow = mode === 'rewind' ||
         (mode === 'forward' && this.currentProcessedTime - this.timeline[this.currentEvent] > BIG_SKIP_MS);
       this.sink.apply(this.containers[this.currentEvent], { skipRevealWindow });
