@@ -5,7 +5,6 @@ import { floatingPreviewLayout, type FloatingPreviewLayout, type PreviewChrome, 
 
 export const HOVER_ZOOM_DELAY_MS = 400;
 export const HOVER_ZOOM_GRACE_MS = 300;
-export const FINE_POINTER_QUERY = '(hover: hover) and (pointer: fine)';
 
 let viewportSnapshot: Viewport = { width: 0, height: 0 };
 
@@ -34,25 +33,12 @@ export function useFloatingPreviewLayout(anchor: PreviewAnchor | null, chrome: P
   return useMemo(() => floatingPreviewLayout(anchor, viewport, { x, y, textWidth }), [anchor, viewport, x, y, textWidth]);
 }
 
-function matchesFinePointer(): boolean {
-  return typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(FINE_POINTER_QUERY).matches;
-}
-
-function subscribeFinePointer(onChange: () => void): () => void {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-    return () => {};
-  }
-  const list = window.matchMedia(FINE_POINTER_QUERY);
-  list.addEventListener('change', onChange);
-  return () => list.removeEventListener('change', onChange);
-}
-
-function useFinePointer(): boolean {
-  return useSyncExternalStore(subscribeFinePointer, matchesFinePointer, () => false);
-}
-
+/**
+ * The card a pointer rests on, shown large after HOVER_ZOOM_DELAY_MS. A finger tap counts too: phones and tablets
+ * report the tapped card as hovered, so a tap shows it large and the next touch anywhere closes it. The delay keeps
+ * a double-tap (tap/untap) from flashing it.
+ */
 export function useHoverZoomTarget(zoom: HoverZoom | null): HoverZoom | null {
-  const finePointer = useFinePointer();
   const [shown, setShown] = useState<HoverZoom | null>(null);
   const [dismissed, setDismissed] = useState<HoverZoom | null>(null);
   const [pressed, setPressed] = useState(false);
@@ -89,7 +75,7 @@ export function useHoverZoomTarget(zoom: HoverZoom | null): HoverZoom | null {
     };
   }, [zoom]);
 
-  const active = finePointer && !pressed && zoom != null && zoom !== dismissed ? zoom : null;
+  const active = !pressed && zoom != null && zoom !== dismissed ? zoom : null;
 
   useEffect(() => {
     if (!active) {

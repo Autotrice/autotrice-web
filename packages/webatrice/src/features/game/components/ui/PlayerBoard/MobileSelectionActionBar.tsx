@@ -4,6 +4,8 @@ import { Eye, EyeOff, MoreHorizontal, Play, RotateCw, X } from 'lucide-react';
 import { cx } from '@app/utils';
 
 import { useCardPreviewActions } from '../CardPreviewContext';
+import { ZOOM_CHROME } from '../BigCardPreview/BigCardPreview';
+import { floatingPreviewLayout } from '../BigCardPreview/previewLayout';
 import { useGameViewportContext } from '../GameViewportContext';
 import { GAME_FOCUS_RING } from '../focusRing';
 import { usePlayerSeatContext } from './PlayerSeatContext';
@@ -16,7 +18,7 @@ import { usePlayerSeatContext } from './PlayerSeatContext';
 export default function MobileSelectionActionBar() {
   const { t } = useTranslation();
   const { isCompact, isCoarsePointer, setDockDrawerOpen, openDock } = useGameViewportContext();
-  const { setHoveredCard, showCardInfo } = useCardPreviewActions();
+  const { setHoveredCard, showCardInfo, openBigPreview } = useCardPreviewActions();
   const {
     battlefieldDisplayList,
     cardMetaByName,
@@ -75,7 +77,12 @@ export default function MobileSelectionActionBar() {
     };
     setHoveredCard(preview);
     showCardInfo(preview);
-    if (openDock) {
+    // Where the card and its rules text fit side by side, float them over the board instead of opening the panel;
+    // the next touch closes them. Narrow phones keep the panel, which has room for the text.
+    const viewport = { width: window.innerWidth, height: window.innerHeight };
+    if (floatingPreviewLayout(null, viewport, ZOOM_CHROME).textWidth > 0) {
+      openBigPreview(preview);
+    } else if (openDock) {
       openDock();
     } else if (isCompact) {
       setDockDrawerOpen(true);
