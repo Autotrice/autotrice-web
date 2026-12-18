@@ -621,6 +621,7 @@ export default function Battlefield() {
                     suspected={c.suspected}
                     exerted={c.exerted}
                     prepared={c.prepared}
+                    unlockedDoors={c.unlockedDoors}
                     phasedOut={c.phasedOut}
 
                     landMana={resolveBattlefieldMana(c, cardMetaFor(c, cardMetaByName), landManaContext)}

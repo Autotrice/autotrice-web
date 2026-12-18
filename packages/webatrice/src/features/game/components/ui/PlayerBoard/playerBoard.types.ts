@@ -73,6 +73,8 @@ export interface BattlefieldCardViewModel extends PlayerCardViewModel {
   exerted?: boolean;
   /** Server `prepared`: a permanent with the prepared designation (its prepare spell may be cast); undefined otherwise. */
   prepared?: boolean;
+  /** Server `unlocked_doors`: the names of a Room permanent's unlocked doors (its halves); undefined when none. */
+  unlockedDoors?: readonly string[];
   /** FREEFORM: server free position in thousandths of the battlefield's free area; undefined when none. */
   freeX?: number;
   freeY?: number;
