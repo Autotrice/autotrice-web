@@ -48,16 +48,8 @@ import { buildTriggerRows, type TriggerRow } from './stackTriggers';
 
 const NO_TARGETS: readonly string[] = [];
 const CARD_W = 148;
-const CARD_H = Math.round((CARD_W * 102) / 72);
 const HEADER_H = 20;
-const ITEM_H = CARD_H + HEADER_H;
 const PEEK_PX = 56;
-const OVERLAP_PX = ITEM_H - PEEK_PX;
-
-const STACK_CARD_SIZE_VARS = {
-  '--card-width': `${CARD_W}px`,
-  '--card-height': `${CARD_H}px`,
-} as React.CSSProperties;
 
 interface SharedStackCardProps {
   item: StackSummaryItem;
@@ -68,6 +60,10 @@ interface SharedStackCardProps {
   canAct: boolean;
   meta: SeatCardMeta | undefined;
   ownerLabel: string;
+  /** Card width and the per-item metrics (compact shrink on phones). */
+  cardW: number;
+  itemH: number;
+  overlapPx: number;
   /** Names of what this stack object currently targets (its outgoing arrows). */
   targets: readonly string[];
   onSelect: (key: string) => void;
@@ -129,6 +125,9 @@ function SharedStackCard({
   canAct,
   meta,
   ownerLabel,
+  cardW,
+  itemH,
+  overlapPx,
   targets,
   onSelect,
   onResolve,
@@ -255,9 +254,9 @@ function SharedStackCard({
         GAME_FOCUS_RING,
       )}
       style={{
-        width: CARD_W,
-        height: ITEM_H,
-        marginTop: index === 0 ? 0 : -OVERLAP_PX,
+        width: cardW,
+        height: itemH,
+        marginTop: index === 0 ? 0 : -overlapPx,
         borderRadius: CARD_CORNER_RADIUS,
         cursor: pickingTarget ? 'crosshair' : canAct ? 'grab' : 'pointer',
         touchAction: canAct && !pickingTarget ? 'pan-y' : undefined,
@@ -382,6 +381,16 @@ export default function SharedStackPanel() {
   const gameId = useGameId();
   const readOnly = useGameReadOnly();
   const { isCompact } = useGameViewportContext();
+  // Phones get a smaller stack card so the whole card (plus its header)
+  // fits inside the panel's half-board height cap.
+  const cardW = isCompact ? 104 : CARD_W;
+  const cardH = Math.round((cardW * 102) / 72);
+  const itemH = cardH + HEADER_H;
+  const overlapPx = itemH - PEEK_PX;
+  const cardSizeVars = {
+    '--card-width': `${cardW}px`,
+    '--card-height': `${cardH}px`,
+  } as React.CSSProperties;
   const stackCommands = useStackCommands();
   const { tryResolveStackCard } = useClientStackResolver();
   const canActFor = useCanActFor();
@@ -562,10 +571,10 @@ export default function SharedStackPanel() {
       const draggedIds = source.zone === 'stack' ? new Set(source.cards.map((c) => c.id)) : null;
       const remaining = draggedIds ? ownerItems.filter((item) => !draggedIds.has(String(item.cardId))) : ownerItems;
       const tops = remaining.map((_, idx) => rect.top + idx * PEEK_PX);
-      const index = verticalPileDropIndex(tops, pointer.y, ITEM_H);
+      const index = verticalPileDropIndex(tops, pointer.y, itemH);
       return { zone: 'stack', index };
     },
-    [items],
+    [items, itemH],
   );
   const dropRef = useSeatDropZone('shared-stack', {
     seatPlayerId: localPlayerId ?? -1,
@@ -702,13 +711,13 @@ export default function SharedStackPanel() {
         data-testid="shared-stack"
         aria-label={t('SharedStack.label', { count: memberCount })}
         style={{
-          ...STACK_CARD_SIZE_VARS,
+          ...cardSizeVars,
           ...(panelPos ? { left: panelPos.x, top: panelPos.y, right: 'auto' } : undefined),
         }}
         className={cx(
-          'absolute z-20 flex w-[172px] flex-col',
-          // On compact screens the panel leaves the player's own battlefield mostly visible.
-          isCompact ? 'max-h-[calc(50%-12px)]' : 'max-h-[calc(100%-24px-var(--action-rail-h,0px))]',
+          'absolute z-20 flex flex-col',
+          // Phones keep the panel narrow so the battlefield stays readable.
+          isCompact ? 'w-[128px] max-h-[calc(50%-12px)]' : 'w-[172px] max-h-[calc(100%-24px-var(--action-rail-h,0px))]',
           !panelPos && 'top-3 right-3',
           'rounded-lg border border-accent/55 bg-bg-surface/95 shadow-2xl backdrop-blur-md',
           castPreview && 'ring-2 ring-accent',
@@ -762,6 +771,9 @@ export default function SharedStackPanel() {
                 canAct={!readOnly && canActFor(item.playerId)}
                 meta={metaByName.get(item.card.name)}
                 ownerLabel={ownerOf(item)}
+                cardW={cardW}
+                itemH={itemH}
+                overlapPx={overlapPx}
                 targets={targetsByKey.get(item.key) ?? NO_TARGETS}
                 onDecline={declineItem}
                 onSelect={setSelectedKey}
