@@ -110,3 +110,49 @@ it('removes a cancelled retry while preserving the global backoff for other call
   expect(starts).toEqual([['limited', 0], ['next', 2000]]);
   await next;
 });
+
+it('treats a failed fetch (a rate limit without CORS headers) as a pause for every caller, then retries', async () => {
+  const starts: Array<[string, number]> = [];
+  let failures = 1;
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    starts.push([url, Date.now()]);
+    if (url === 'first' && failures-- > 0) {
+      throw new TypeError('Failed to fetch');
+    }
+    return new Response('{}', { status: 200 });
+  }));
+  const schedule = createScryfallScheduler();
+  const first = schedule('first');
+  const second = schedule('second');
+
+  await vi.advanceTimersByTimeAsync(0);
+  expect(starts).toEqual([['first', 0]]);
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(starts).toEqual([['first', 0], ['first', 2000]]);
+  await vi.advanceTimersByTimeAsync(100);
+  expect(starts).toEqual([['first', 0], ['first', 2000], ['second', 2100]]);
+  await expect(first).resolves.toMatchObject({ status: 200 });
+  await expect(second).resolves.toMatchObject({ status: 200 });
+});
+
+it('gives up on a failed fetch after two retries and does not retry while offline', async () => {
+  const fetchMock = vi.fn(async () => {
+    throw new TypeError('Failed to fetch');
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  const schedule = createScryfallScheduler();
+
+  const failing = schedule('a');
+  const settled = expect(failing).rejects.toThrow('Failed to fetch');
+  await vi.advanceTimersByTimeAsync(2000 + 4000 + 8000);
+  await settled;
+  expect(fetchMock).toHaveBeenCalledTimes(3);
+
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+  fetchMock.mockClear();
+  const offline = schedule('b');
+  const offlineSettled = expect(offline).rejects.toThrow('Failed to fetch');
+  await vi.advanceTimersByTimeAsync(60_000);
+  await offlineSettled;
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+});

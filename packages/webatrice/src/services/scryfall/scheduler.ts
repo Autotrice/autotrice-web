@@ -1,6 +1,10 @@
 const REQUEST_SPACING_MS = 100;
 const MAX_RETRY_WAIT_MS = 60_000;
 const MAX_RETRIES = 2;
+// Scryfall's rate-limit replies can lack CORS headers, so the browser reports them as a failed
+// fetch rather than a 429. A failure pauses every caller like a 429 does, doubling up to a cap.
+const FAILURE_BACKOFF_MS = 2000;
+const MAX_FAILURE_BACKOFF_MS = 30_000;
 
 export class ScryfallRateLimitError extends Error {
   readonly status = 429;
@@ -49,6 +53,7 @@ export function createScryfallScheduler() {
   const queue: Job[] = [];
   let nextStart = 0;
   let pausedUntil = 0;
+  let failureBackoff = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   function finish(job: Job, response?: Response, error?: unknown) {
@@ -89,10 +94,22 @@ export function createScryfallScheduler() {
             finish(job, undefined, new ScryfallRateLimitError());
           }
         } else {
+          failureBackoff = 0;
           finish(job, response);
         }
       } catch (error) {
-        finish(job, undefined, error);
+        const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+        if (job.settled || offline || (error as { name?: string })?.name === 'AbortError') {
+          finish(job, undefined, error);
+        } else {
+          failureBackoff = Math.min(MAX_FAILURE_BACKOFF_MS, failureBackoff ? failureBackoff * 2 : FAILURE_BACKOFF_MS);
+          pausedUntil = Math.max(pausedUntil, Date.now() + failureBackoff);
+          if (job.retries++ < MAX_RETRIES) {
+            queue.unshift(job);
+          } else {
+            finish(job, undefined, error);
+          }
+        }
       } finally {
         pump();
       }
