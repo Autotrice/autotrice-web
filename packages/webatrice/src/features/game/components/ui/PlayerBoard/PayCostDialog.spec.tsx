@@ -37,6 +37,30 @@ describe('PayCostDialog', () => {
     expect(screen.getByRole('status')).toHaveTextContent('PayCostDialog.forced');
   });
 
+  it('renders the shared cost panel chrome', () => {
+    render(<PayCostDialog cardName="Swords" plan={plan()} onConfirm={vi.fn()} onCancel={vi.fn()} />);
+    expect(screen.getByRole('dialog')).toHaveAttribute('data-cost-panel');
+    expect(screen.getByTestId('prompt-dialog-scroll')).toBeInTheDocument();
+  });
+
+  it('offers paying by hand inside the panel, and sends nothing', () => {
+    const onConfirm = vi.fn();
+    const onPayByHand = vi.fn();
+    render(
+      <PayCostDialog cardName="Swords" plan={plan()} onConfirm={onConfirm} onPayByHand={onPayByHand} onCancel={vi.fn()} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'PayCostDialog.payByHand' }));
+    expect(onPayByHand).toHaveBeenCalledOnce();
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+
+  it('defaults paying by hand to closing the panel', () => {
+    const onCancel = vi.fn();
+    render(<PayCostDialog cardName="Swords" plan={plan()} onConfirm={vi.fn()} onCancel={onCancel} />);
+    fireEvent.click(screen.getByRole('button', { name: 'PayCostDialog.payByHand' }));
+    expect(onCancel).toHaveBeenCalledOnce();
+  });
+
   it('confirm sends the planned spend', () => {
     const onConfirm = vi.fn();
     render(<PayCostDialog cardName="Swords" plan={plan()} onConfirm={onConfirm} onCancel={vi.fn()} />);

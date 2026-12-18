@@ -23,7 +23,7 @@
     "insufficientShortfall": "Not enough mana — need {shortfall} more. Tap lands or override below.",
     "partialReduced": "Partial payment selected ({paid}) — use for cost reductions.",
     "cancel": "Cancel",
-    "castFree": "Cast anyway (Free)",
+    "castFree": "Put on stack, pay by hand",
     "playLand": "Play land",
     "payAndCast": "Pay & Cast",
     "payReducedAndCast": "Pay reduced & Cast"

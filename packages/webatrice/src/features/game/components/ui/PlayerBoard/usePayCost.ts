@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import type { GameCommands } from '@cockatrice/sockatrice';
 import type { PayCostError } from './PayCostDialog';
 import { kickerParams, NO_KICKER_CHOICE, type KickerChoice, type KickerOptions } from './kickerOptions';
@@ -36,6 +36,8 @@ export function planHasX(plan: GameCommands.PayCostPlan): boolean {
  */
 export function usePayCost(commands: PayCostCommands | undefined) {
   const [active, setActive] = useState<PayCostOffer | null>(null);
+  // One payment command per answer: a double click must not send the same pay_cost twice.
+  const paymentInFlightRef = useRef(false);
 
   const answer = useCallback(
     (
@@ -139,10 +141,11 @@ export function usePayCost(commands: PayCostCommands | undefined) {
 
   const confirm = useCallback(
     (payment: GameCommands.PayCostPlan['pool'], life: number, force = false) => {
-      if (!commands || !active) {
+      if (!commands || !active || paymentInFlightRef.current) {
         return;
       }
       const { cardId, cardName, kickerOptions, kickerChoice, hasX, x } = active;
+      paymentInFlightRef.current = true;
       commands.payCost(
         {
           cardId,
@@ -153,6 +156,7 @@ export function usePayCost(commands: PayCostCommands | undefined) {
           ...(hasX && x !== null ? { x } : {}),
         },
         (result) => {
+          paymentInFlightRef.current = false;
           if (result.status === 'plan' && result.plan.paid) {
             setActive(null);
           } else {

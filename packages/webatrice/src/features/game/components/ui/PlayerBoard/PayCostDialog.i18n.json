@@ -20,6 +20,7 @@
     "overrideRestriction": "Pay anyway (ignores the restriction)",
     "confirmAnyway": "Pay anyway",
     "cancel": "Not now",
+    "payByHand": "Pay by hand",
     "kick": "Kick it (pay the kicker cost)",
     "multikick": "Kicker times",
     "fewerKicks": "Fewer kicks",
