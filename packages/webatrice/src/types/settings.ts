@@ -73,6 +73,7 @@ export class Setting {
   arrowDrawAnimation: boolean;
   lifeCounterAnimations: boolean;
   battlefieldFlash: boolean;
+  zoneChangeAnimation: boolean;
   animationsChosen: boolean;
 
   openDeckInNewTab: boolean;
@@ -245,6 +246,7 @@ export const PREFERENCE_DEFAULTS: Readonly<Preferences> = Object.freeze({
   arrowDrawAnimation: true,
   lifeCounterAnimations: true,
   battlefieldFlash: true,
+  zoneChangeAnimation: true,
   animationsChosen: false,
 
   openDeckInNewTab: false,
@@ -280,4 +282,4 @@ export const PREFERENCE_DEFAULTS: Readonly<Preferences> = Object.freeze({
   masterVolume: 50,
 });
 
-export const SETTINGS_VERSION = 5;
+export const SETTINGS_VERSION = 6;

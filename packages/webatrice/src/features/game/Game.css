@@ -162,3 +162,9 @@
 .action-rail:not(:has(.action-rail__slot > *)) {
   display: none;
 }
+
+/* A card that a zone-change flight is landing on stays hidden until the flight ends
+   (CardFlightLayer), so the copy in the air is the only one seen. */
+[data-flight-landing] {
+  opacity: 0 !important;
+}

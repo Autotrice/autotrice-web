@@ -8,6 +8,7 @@ export const ANIMATION_PREFERENCE_KEYS = [
   'arrowDrawAnimation',
   'lifeCounterAnimations',
   'battlefieldFlash',
+  'zoneChangeAnimation',
 ] as const;
 export type AnimationPreferenceKey = (typeof ANIMATION_PREFERENCE_KEYS)[number];
 
@@ -66,6 +67,7 @@ export function useBoardAnimations(): boolean {
     arrowDrawAnimation: usePreference('arrowDrawAnimation'),
     lifeCounterAnimations: usePreference('lifeCounterAnimations'),
     battlefieldFlash: usePreference('battlefieldFlash'),
+    zoneChangeAnimation: usePreference('zoneChangeAnimation'),
   };
   return boardAnimationsAllowed(preferences, usePrefersReducedMotion());
 }

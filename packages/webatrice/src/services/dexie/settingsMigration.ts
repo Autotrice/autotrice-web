@@ -32,6 +32,14 @@ const MIGRATIONS: Record<number, (row: SettingRow) => void> = {
   5: (row) => {
     row.themeName = ThemeName.Midnight;
   },
+  // Zone-change flights arrived after the other animations: someone who already turned every
+  // animation off keeps this one off too, instead of it defaulting on.
+  6: (row) => {
+    if (row.animationsChosen && !row.tapAnimation && !row.arrowDrawAnimation && !row.lifeCounterAnimations
+      && !row.battlefieldFlash) {
+      row.zoneChangeAnimation = false;
+    }
+  },
 };
 
 function legacyLanguageChoice(): string | undefined {
