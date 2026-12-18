@@ -1,6 +1,6 @@
 # Autotrice Web
 
-**Autotrice Web** (`DanFLewis/autotrice-web`) is the companion React/TypeScript web client for [Autotrice](https://github.com/DanFLewis/autotrice) (live at https://commander.tasogare.moe/), forked from [Cockatrice/Webatrice](https://github.com/Cockatrice/Webatrice).
+**Autotrice Web** (`Autotrice/autotrice-web`) is the companion React/TypeScript web client for [Autotrice](https://github.com/Autotrice/autotrice) (live at https://commander.tasogare.moe/), forked from [Cockatrice/Webatrice](https://github.com/Cockatrice/Webatrice).
 
 It connects to a Servatrice server over WebSockets + Protobuf and supports both classic manual Cockatrice table play and opt-in rules-assisted Commander games (**Automate card effects**).
 
@@ -24,7 +24,7 @@ See [architecture/](architecture/) for the full diagram set and `npm run diagram
 | `packages/sockatrice` | `@cockatrice/sockatrice` — WebSocket transport and generated TypeScript Protobuf bindings |
 | `packages/datatrice` | `@cockatrice/datatrice` — Redux Toolkit state store, reducers, selectors, and RxJS protocol streams |
 | `packages/webatrice` | `@cockatrice/webatrice` — React + MUI web client SPA (`src/features/game/` holds the rules-aware board UI) |
-| `vendor/cockatrice` | Sparse checkout (`libcockatrice_protocol/`) of [DanFLewis/autotrice](https://github.com/DanFLewis/autotrice) for Protobuf codegen |
+| `vendor/cockatrice` | Sparse checkout (`libcockatrice_protocol/`) of [Autotrice/autotrice](https://github.com/Autotrice/autotrice) for Protobuf codegen |
 
 ## Stack & Supported Browsers
 
@@ -84,12 +84,12 @@ Don't edit generated outputs by hand:
 
 ## Documentation & Further Reading
 
-- [docs/rules-design-approach.md](docs/rules-design-approach.md) — client companion to [Autotrice `docs/rules-design-approach.md`](https://github.com/DanFLewis/autotrice/blob/commander-rules/docs/rules-design-approach.md)
+- [docs/rules-design-approach.md](docs/rules-design-approach.md) — client companion to [Autotrice `docs/rules-design-approach.md`](https://github.com/Autotrice/autotrice/blob/commander-rules/docs/rules-design-approach.md)
 - [docs/cockatrice-parity.md](docs/cockatrice-parity.md) — desktop Cockatrice feature parity notes
 - [docs/private-server.md](docs/private-server.md) — private Servatrice deployment notes
 - [architecture/](architecture/) — system and protocol flow diagrams
 - [.github/instructions/](.github/instructions/) — workspace instruction guides (`webatrice.instructions.md`, `datatrice.instructions.md`, `sockatrice.instructions.md`)
-- [Autotrice Wiki](https://github.com/DanFLewis/autotrice/wiki) — [Roadmap](https://github.com/DanFLewis/autotrice/wiki/Roadmap), [Remaining Slices](https://github.com/DanFLewis/autotrice/wiki/Remaining-Slices), and [Coverage Overview](https://github.com/DanFLewis/autotrice/wiki/Coverage-Overview)
+- [Autotrice Wiki](https://github.com/Autotrice/autotrice/wiki) — [Roadmap](https://github.com/Autotrice/autotrice/wiki/Roadmap), [Remaining Slices](https://github.com/Autotrice/autotrice/wiki/Remaining-Slices), and [Coverage Overview](https://github.com/Autotrice/autotrice/wiki/Coverage-Overview)
 
 ## Contributing & License
 
