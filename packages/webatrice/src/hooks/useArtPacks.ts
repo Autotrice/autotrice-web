@@ -1,13 +1,16 @@
 import { useContext, useEffect, useMemo, useSyncExternalStore } from 'react';
 
+import { server } from '@cockatrice/datatrice';
 import { WebClientContext } from '@cockatrice/datatrice/react';
 import {
   getArtPacks,
   proxyArtSnapshot,
+  setArtPacksFolder,
   setProxyArtFetcher,
   subscribeProxyArt,
   type ArtPackIndex,
 } from '@app/services';
+import { useAppSelector } from '@app/store';
 
 import { createSharedStore, useSharedStore } from './useSharedStore';
 
@@ -17,6 +20,20 @@ export const artPackStore = createSharedStore<ArtPackIndex>(() => getArtPacks())
 /** Starts loading the packs at boot, so they are in before a game draws its first card. */
 export function preloadArtPacks(): void {
   artPackStore.whenReady().catch(() => undefined);
+}
+
+/**
+ * ART-PACKS: loads the packs from the folder the server announces at login ([artpacks] url), so a client hosted
+ * apart from its server (Cloudflare Pages) still shows them. Mounted once, in AppShell.
+ */
+export function useServerArtPacks(): void {
+  const url = useAppSelector(server.Selectors.getArtPacksUrl);
+  useEffect(() => {
+    if (setArtPacksFolder(url)) {
+      artPackStore.reset();
+      artPackStore.whenReady().catch(() => undefined);
+    }
+  }, [url]);
 }
 
 const NO_PRINTINGS: ArtPackIndex['printingsByName'] = new Map();

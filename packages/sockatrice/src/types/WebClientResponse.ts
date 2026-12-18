@@ -102,6 +102,7 @@ export interface ISessionResponse {
     supportsServerIcon?: boolean,
     serverIconHash?: string,
     supportsPlaymatArt?: boolean,
+    artPacksUrl?: string,
   ): void;
   updateStatus(state: StatusEnum, description: string): void;
   updateConnectionHealth?(missedPongs: number, silentForMs: number): void;

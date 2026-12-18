@@ -408,7 +408,7 @@ describe('serverIdentification', () => {
     expect(SessionCmds.updateStatus).toHaveBeenCalledWith(StatusEnum.LOGGING_IN, 'Logging In...');
     expect(SessionCmds.login).toHaveBeenCalledWith(expect.objectContaining({ userName: 'alice' }), 'pw');
     expect(WebClient.instance.response.session.updateInfo).toHaveBeenCalledWith(
-      'TestServer', '1.0', false, undefined, false, false, '', false,
+      'TestServer', '1.0', false, undefined, false, false, '', false, '',
     );
   });
 
@@ -528,7 +528,7 @@ describe('serverIdentification', () => {
     serverIdentification(makeInfo());
     expect(WebClient.instance.serverSupportsPasswordHash).toBe(true);
     expect(WebClient.instance.response.session.updateInfo).toHaveBeenCalledWith(
-      'TestServer', '1.0', true, undefined, false, false, '', false,
+      'TestServer', '1.0', true, undefined, false, false, '', false, '',
     );
   });
 
@@ -563,21 +563,29 @@ describe('serverIdentification', () => {
       serverIdentification(makeInfo({ serverOptions: 1 }));
       expect(WebClient.instance.serverSupportsPasswordHash).toBe(true);
       expect(WebClient.instance.response.session.updateInfo).toHaveBeenCalledWith(
-        'TestServer', '1.0', true, undefined, false, false, '', false,
+        'TestServer', '1.0', true, undefined, false, false, '', false, '',
       );
     });
+  });
+
+  it('passes on where the server says its art packs are', () => {
+    (consumePendingOptions as Mock).mockReturnValue(makeLoginOptions());
+    serverIdentification(makeInfo({ artPacksUrl: 'https://game.example/art-packs/' }));
+    expect(WebClient.instance.response.session.updateInfo).toHaveBeenLastCalledWith(
+      'TestServer', '1.0', false, undefined, false, false, '', false, 'https://game.example/art-packs/',
+    );
   });
 
   it('reports the card-effect automation capability only when the server set the field', () => {
     (consumePendingOptions as Mock).mockReturnValue(makeLoginOptions());
     serverIdentification(makeInfo({ supportsCardEffectAutomation: false }));
     expect(WebClient.instance.response.session.updateInfo).toHaveBeenLastCalledWith(
-      'TestServer', '1.0', false, false, false, false, '', false,
+      'TestServer', '1.0', false, false, false, false, '', false, '',
     );
     (consumePendingOptions as Mock).mockReturnValue(makeLoginOptions());
     serverIdentification(makeInfo({ supportsCardEffectAutomation: true }));
     expect(WebClient.instance.response.session.updateInfo).toHaveBeenLastCalledWith(
-      'TestServer', '1.0', false, true, false, false, '', false,
+      'TestServer', '1.0', false, true, false, false, '', false, '',
     );
   });
 
@@ -585,7 +593,7 @@ describe('serverIdentification', () => {
     (consumePendingOptions as Mock).mockReturnValue(makeLoginOptions());
     serverIdentification(makeInfo({ supportsProxyArt: true }));
     expect(WebClient.instance.response.session.updateInfo).toHaveBeenLastCalledWith(
-      'TestServer', '1.0', false, undefined, true, false, '', false,
+      'TestServer', '1.0', false, undefined, true, false, '', false, '',
     );
   });
 
@@ -633,7 +641,7 @@ describe('serverIdentification', () => {
     (consumePendingOptions as Mock).mockReturnValue(makeLoginOptions());
     serverIdentification(makeInfo());
     expect(WebClient.instance.response.session.updateInfo).toHaveBeenCalledWith(
-      'TestServer', '1.0', false, undefined, false, false, '', false,
+      'TestServer', '1.0', false, undefined, false, false, '', false, '',
     );
   });
 

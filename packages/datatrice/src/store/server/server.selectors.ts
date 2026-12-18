@@ -40,6 +40,7 @@ export const Selectors = {
   getSupportsCardEffectAutomation: ({ server }: State) => server.info.supportsCardEffectAutomation,
   getSupportsProxyArt: ({ server }: State) => server.info.supportsProxyArt === true,
   getSupportsPlaymatArt: ({ server }: State) => server.info.supportsPlaymatArt === true,
+  getArtPacksUrl: ({ server }: State) => server.info.artPacksUrl ?? '',
   getSupportsServerIcon: ({ server }: State) => server.info.supportsServerIcon === true,
   getServerIconHash: ({ server }: State) => server.info.serverIconHash ?? '',
   getServerIcon: ({ server }: State) => server.info.serverIcon ?? null,

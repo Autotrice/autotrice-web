@@ -153,6 +153,8 @@ export interface ServerStateInfo {
   serverIcon?: { hash: string; dataUrl: string } | null;
   /** The server stores player-uploaded custom playmat art. */
   supportsPlaymatArt?: boolean;
+  /** ART-PACKS: the folder of the server's art packs ([artpacks] url), or empty when it announces none. */
+  artPacksUrl?: string;
 }
 
 export interface ServerStateLogs {

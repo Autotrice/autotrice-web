@@ -31,6 +31,8 @@ export async function serverIdentification(info: Event_ServerIdentification): Pr
   const supportsServerIcon = info.supportsServerIcon ?? false;
   const serverIconHash = info.serverIconHash ?? '';
   const supportsPlaymatArt = info.supportsPlaymatArt ?? false;
+  // Where the server's art packs are ([artpacks] url); empty when it announces none.
+  const artPacksUrl = info.artPacksUrl ?? '';
   const response = WebClient.instance.response;
 
   if (protocolVersion !== WebClient.instance.protocolVersion) {
@@ -143,5 +145,6 @@ export async function serverIdentification(info: Event_ServerIdentification): Pr
     supportsServerIcon,
     serverIconHash,
     supportsPlaymatArt,
+    artPacksUrl,
   );
 }

@@ -13,6 +13,7 @@ import {
   useDocumentAdminFlag,
   useDocumentLanguage,
   usePlaymatArtFetcherSync,
+  useServerArtPacks,
   useSyncLocaleToStore,
 } from '@app/hooks';
 import { handleBeforeUnload, loadPersistedLastRoute } from '@app/services';
@@ -48,6 +49,7 @@ function AppShell() {
   useDeckSummaryInvalidation();
   usePlaymatSync();
   usePlaymatArtFetcherSync();
+  useServerArtPacks();
   useSyncLocaleToStore();
   useAdminLockSession();
   useDocumentLanguage();

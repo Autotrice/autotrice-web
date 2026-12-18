@@ -7,7 +7,11 @@ import {
   artPackUrl,
   cardImageUrlById,
   cardImageUrlByIdOrExactName,
+  artPacksIndexUrl,
+  getArtPacks,
   loadArtPacks,
+  resetArtPacksForTests,
+  setArtPacksFolder,
   parseArtPack,
 } from './artPacks';
 import { resetProxyArtForTests, setProxyArtFetcher } from '../proxyArt';
@@ -87,6 +91,37 @@ describe('loadArtPacks', () => {
     const packs = await loadArtPacks('https://play.example/app/');
     expect(packs.get('osrs-sol-ring')).toBe('https://play.example/app/art-packs/osrs/sol-ring.jpg');
     expect(packs.get('osrs-island')).toBe('https://cdn.example/island.jpg');
+  });
+
+  it('reads the index from the server\'s art-packs folder when it announces one', () => {
+    expect(artPacksIndexUrl('https://play.example/app/')).toBe('https://play.example/app/art-packs/index.json');
+    expect(artPacksIndexUrl('https://play.example/app/', 'https://game.example/art-packs'))
+      .toBe('https://game.example/art-packs/index.json');
+    expect(artPacksIndexUrl('https://play.example/app/', 'packs/')).toBe('https://play.example/app/packs/index.json');
+    expect(artPacksIndexUrl('https://play.example/app/', ' ')).toBe('https://play.example/app/art-packs/index.json');
+  });
+
+  it('loads packs and their images from the configured folder', async () => {
+    stubFetch({
+      'https://game.example/art-packs/index.json': JSON.stringify({ packs: ['osrs/OSRS.xml'] }),
+      'https://game.example/art-packs/osrs/OSRS.xml': packXml,
+    });
+    const packs = await loadArtPacks('https://play.example/', 'https://game.example/art-packs/');
+    expect(packs.get('osrs-sol-ring')).toBe('https://game.example/art-packs/osrs/sol-ring.jpg');
+  });
+
+  it('loads again from the folder the server announces, once per change', async () => {
+    resetArtPacksForTests();
+    const fetchMock = stubFetch({
+      'https://game.example/art-packs/index.json': JSON.stringify({ packs: ['osrs/OSRS.xml'] }),
+      'https://game.example/art-packs/osrs/OSRS.xml': packXml,
+    });
+    expect((await getArtPacks()).size).toBe(0);
+    expect(setArtPacksFolder('https://game.example/art-packs/')).toBe(true);
+    expect(setArtPacksFolder(' https://game.example/art-packs/ ')).toBe(false);
+    expect((await getArtPacks()).get('osrs-sol-ring')).toBe('https://game.example/art-packs/osrs/sol-ring.jpg');
+    expect(fetchMock).toHaveBeenCalledWith('https://game.example/art-packs/index.json', expect.anything());
+    resetArtPacksForTests();
   });
 
   it('is empty when the deployment serves no packs', async () => {
