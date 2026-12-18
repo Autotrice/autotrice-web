@@ -1254,6 +1254,33 @@
       "message": "{actor}''s {card} is an Aura attached to nothing: {reason}",
       "more": "{count} more Auras are attached to nothing ({actor})."
     },
+    "zoneAllCapped": {
+      "message": "{card} moved only the first 100 cards; {count} more were left where they are. Move them by hand."
+    },
+    "graveyardCardMoved": {
+      "message": "{card} left {player}''s graveyard for {zone}."
+    },
+    "graveyardRedirected": {
+      "one": "{card} sent 1 card to {zone} instead of the graveyard: {reason}",
+      "many": "{card} sent {count} cards to {zone} instead of the graveyard: {reason}"
+    },
+    "regenerated": {
+      "message": "{card} used a regeneration shield: {count} damage removed."
+    },
+    "damagePrevented": {
+      "message": "{count} damage to {card} was prevented by {reason}.",
+      "generic": "{count} damage was prevented by {reason}."
+    },
+    "altCastExiled": {
+      "flashback": "{card} was exiled after its flashback cast.",
+      "unearth": "{card} was exiled at the beginning of the end step (unearth).",
+      "other": "{card} was exiled by its alternative cast ({reason}).",
+      "message": "{card} was exiled by its alternative cast."
+    },
+    "spellLeftStack": {
+      "moved": "{card} left the stack for {zone} without resolving.",
+      "message": "{card} left the stack without resolving."
+    },
     "resolveUndone": {
       "message": "{actor} undid the resolution of {card}."
     },

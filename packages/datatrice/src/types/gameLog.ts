@@ -68,6 +68,21 @@ export interface LogParamsByKind {
   sbaLegendRule: SbaParams;
   sbaZeroToughness: SbaParams;
   sbaUnattachedAura: SbaParams;
+  /** A ChangeZoneAll/SacrificeAll moved only the first 100 cards: `count` more matched and were left in place. */
+  zoneAllCapped: CardParams & { count: number };
+  /** An effect moved `cardName` out of `reason`'s graveyard to `zoneName` (a ZoneNames value). */
+  graveyardCardMoved: CardParams & { zoneName: string; reason: string };
+  /** Graveyard moves were replaced into `zoneName`: `cardName` is the permanent whose replacement did it,
+   *  `count` how many cards, `reason` their names. */
+  graveyardRedirected: CardParams & { zoneName: string; count: number; reason: string };
+  /** A regeneration shield was used: `count` is the damage removed. */
+  regenerated: CardParams & { count: number };
+  /** A prevention shield on `cardName` stopped `count` damage; `reason` names the shield's source. */
+  damagePrevented: CardParams & { count: number; reason: string };
+  /** `cardName` was exiled by its own alternative cast; `reason` is "flashback" or "unearth". */
+  altCastExiled: CardParams & { reason: string };
+  /** `cardName` left the stack without resolving or being countered, for `zoneName`. */
+  spellLeftStack: CardParams & { zoneName: string };
   undoResolveFailed: CardParams & { reason: string };
   triggerFloodCapped: ActorParams & { count: number };
   eotBuffsCleared: ActorParams & { count: number };
