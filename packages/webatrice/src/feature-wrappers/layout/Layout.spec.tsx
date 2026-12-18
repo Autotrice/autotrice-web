@@ -13,11 +13,10 @@ describe('Layout', () => {
     window.localStorage.clear();
   });
 
-  it('puts the open tabs in the sidebar beside the page, with no top bar', () => {
+  it('puts the sidebar beside the page, with no top bar', () => {
     renderWithProviders(<Layout><p>Page</p></Layout>, { preloadedState: connectedState, route: RouteEnum.SERVER });
 
     expect(screen.getByRole('navigation', { name: 'NavRail.label' })).toBeInTheDocument();
-    expect(screen.getByRole('navigation', { name: 'TopBar.tabs.label' })).toBeInTheDocument();
     expect(screen.queryByRole('banner')).not.toBeInTheDocument();
     expect(screen.getByRole('main')).toHaveTextContent('Page');
   });
@@ -27,7 +26,7 @@ describe('Layout', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'NavRail.toggle.hide' }));
     expect(screen.queryByRole('navigation', { name: 'NavRail.label' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('navigation', { name: 'TopBar.tabs.label' })).not.toBeInTheDocument();
+    expect(document.querySelector('[data-rail-tab]')).toBeNull();
     expect(screen.getByRole('main')).toHaveTextContent('Page');
 
     fireEvent.click(screen.getByRole('button', { name: 'NavRail.toggle.show' }));

@@ -2,8 +2,8 @@ import { fireEvent, screen, within } from '@testing-library/react';
 
 import { renderWithProviders } from '../../__test-utils__';
 
-import TabList from './TabList';
-import type { StripGroup, Tab } from './topBarTabs';
+import TabList, { useTabFocus } from './TabList';
+import type { Tab } from './topBarTabs';
 
 const account: Tab = { key: 'account', type: 'account', titleKey: 'UserMenu.account', route: '/account', closeable: false };
 const deck: Tab = {
@@ -11,36 +11,53 @@ const deck: Tab = {
 };
 const game: Tab = { key: 'game:7', type: 'game', title: 'Friday', route: '/game/7', closeable: true, spectating: true };
 
-const groups: StripGroup[] = [
-  { key: 'games', tabs: [game] },
-  { key: 'decks', tabs: [deck] },
-  { key: 'pages', tabs: [account] },
+interface HarnessProps {
+  lists: { label: string; tabs: Tab[]; hidden?: boolean }[];
+  activeKey?: string;
+  onClose: (tab: Tab) => void;
+  onLastClosed?: () => void;
+  unreadOf?: (tab: Tab) => number;
+}
+
+function Harness({ lists, activeKey = 'account', onClose, onLastClosed, unreadOf }: HarnessProps) {
+  const focus = useTabFocus(lists.flatMap((list) => list.tabs), onClose, onLastClosed);
+  return (
+    <>
+      {lists.map((list) => (
+        <TabList key={list.label} {...list} activeKey={activeKey} focus={focus} unreadOf={unreadOf} />
+      ))}
+    </>
+  );
+}
+
+const LISTS = [
+  { label: 'Play', tabs: [game] },
+  { label: 'Decks', tabs: [deck] },
+  { label: 'Pages', tabs: [account] },
 ];
 
 function renderTabs(activeKey = 'account', unreadOf?: (tab: Tab) => number) {
   const onClose = vi.fn();
-  renderWithProviders(<TabList groups={groups} activeKey={activeKey} onClose={onClose} unreadOf={unreadOf} />);
+  renderWithProviders(<Harness lists={LISTS} activeKey={activeKey} onClose={onClose} unreadOf={unreadOf} />);
   return onClose;
 }
 
 describe('TabList', () => {
-  it('lists each tab as a link in a labelled nav, marking the current one', () => {
+  it('lists each tab as a link in a labelled list, marking the current one', () => {
     renderTabs('deck:3');
 
-    const nav = screen.getByRole('navigation', { name: 'TopBar.tabs.label' });
-    expect(within(nav).getByRole('link', { name: 'UserMenu.account' })).toHaveAttribute('href', '/account');
-    expect(within(nav).getByRole('link', { name: 'UserMenu.account' })).not.toHaveAttribute('aria-current');
-    expect(within(nav).getByRole('link', { name: 'TopBar.tab.deck' })).toHaveAttribute('aria-current', 'page');
+    const decks = screen.getByRole('list', { name: 'Decks' });
+    expect(within(decks).getByRole('link', { name: 'TopBar.tab.deck' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'UserMenu.account' })).toHaveAttribute('href', '/account');
+    expect(screen.getByRole('link', { name: 'UserMenu.account' })).not.toHaveAttribute('aria-current');
   });
 
-  it('groups tabs under their kind, in order', () => {
+  it('shows each tab as a tile with its full title as a tooltip', () => {
     renderTabs();
 
-    expect(screen.getAllByRole('list')).toHaveLength(3);
-    const list = (name: string) => screen.getByRole('list', { name });
-    expect(list('TopBar.group.games')).toContainElement(screen.getByRole('link', { name: /Friday/ }));
-    expect(list('TopBar.group.decks')).toContainElement(screen.getByRole('link', { name: 'TopBar.tab.deck' }));
-    expect(list('TopBar.group.pages')).toContainElement(screen.getByRole('link', { name: 'UserMenu.account' }));
+    const deckLink = screen.getByRole('link', { name: 'TopBar.tab.deck' });
+    expect(deckLink).toHaveAttribute('title', 'TopBar.tab.deck');
+    expect(deckLink).toHaveTextContent('TopBar.tab.deck');
   });
 
   it('says when a game is only being watched', () => {
@@ -50,7 +67,7 @@ describe('TabList', () => {
   });
 
   it('shows the unread count in the tab name', () => {
-    renderTabs('account', (tab) => (tab.key === 'deck:3' ? 0 : tab.key === 'game:7' ? 4 : 0));
+    renderTabs('account', (tab) => (tab.key === 'game:7' ? 4 : 0));
 
     expect(screen.getByRole('link', { name: /Friday/ })).toHaveAccessibleName('Friday TopBar.tabs.spectating UnreadBadge.label');
     expect(screen.getByRole('link', { name: /Friday/ })).toHaveTextContent('4');
@@ -66,12 +83,10 @@ describe('TabList', () => {
     expect(onClose).toHaveBeenCalledWith(deck);
   });
 
-  it('hands focus back when the last closeable tab goes', () => {
+  it('hands focus back when the last tab goes', () => {
     const onClose = vi.fn();
     const onLastClosed = vi.fn();
-    renderWithProviders(
-      <TabList groups={[{ key: 'decks', tabs: [deck] }]} activeKey="" onClose={onClose} onLastClosed={onLastClosed} />,
-    );
+    renderWithProviders(<Harness lists={[{ label: 'Decks', tabs: [deck] }]} onClose={onClose} onLastClosed={onLastClosed} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'TopBar.tabs.close' }));
 
@@ -79,15 +94,21 @@ describe('TabList', () => {
     expect(onClose).toHaveBeenCalledWith(deck);
   });
 
-  it('focuses a neighbour instead while other tabs remain', () => {
+  it('focuses the nearest shown tab instead, across lists, skipping a closed drawer', () => {
     const onLastClosed = vi.fn();
-    renderWithProviders(<TabList groups={groups} activeKey="account" onClose={vi.fn()} onLastClosed={onLastClosed} />);
+    renderWithProviders(
+      <Harness
+        lists={[{ label: 'Play', tabs: [game] }, { label: 'Decks', tabs: [deck] }, { label: 'Pages', tabs: [account], hidden: true }]}
+        onClose={vi.fn()}
+        onLastClosed={onLastClosed}
+      />,
+    );
 
     const deckTab = screen.getByRole('link', { name: 'TopBar.tab.deck' }).closest('li')!;
     fireEvent.click(within(deckTab).getByRole('button', { name: 'TopBar.tabs.close' }));
 
     expect(onLastClosed).not.toHaveBeenCalled();
-    expect(screen.getByRole('link', { name: 'UserMenu.account' })).toHaveFocus();
+    expect(screen.getByRole('link', { name: /Friday/ })).toHaveFocus();
   });
 
   it('gives a pinned tab no Close button', () => {
@@ -105,14 +126,5 @@ describe('TabList', () => {
 
     fireEvent(screen.getByRole('link', { name: 'TopBar.tab.deck' }), new MouseEvent('auxclick', { bubbles: true, button: 1 }));
     expect(onClose).toHaveBeenCalledWith(deck);
-  });
-
-  it('shows each tab as a tile with its full title as a tooltip and its group as a small heading', () => {
-    renderTabs('deck:3');
-
-    const deckLink = screen.getByRole('link', { name: 'TopBar.tab.deck' });
-    expect(deckLink).toHaveAttribute('title', 'TopBar.tab.deck');
-    expect(deckLink).toHaveTextContent('TopBar.tab.deck');
-    expect(screen.getByText('TopBar.group.decks')).toBeVisible();
   });
 });
