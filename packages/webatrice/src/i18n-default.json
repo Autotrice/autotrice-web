@@ -4081,6 +4081,8 @@
     "host": "Host",
     "activeTurn": "Turn",
     "moreActions": "More actions for {name}",
+    "ping": "{seconds}s",
+    "pingTitle": "{name}: last response {seconds}s ago",
     "role": {
       "judge": "Judge",
       "spectator": "Spectator",

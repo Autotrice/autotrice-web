@@ -1,6 +1,7 @@
 import { memo, useCallback, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { generatePath, useNavigate } from 'react-router-dom';
+import { isFieldSet } from '@bufbuild/protobuf';
 import { Crown, Eye, MoreVertical } from 'lucide-react';
 
 import { games, server } from '@cockatrice/datatrice';
@@ -11,7 +12,7 @@ import { Avatar, UserBadges, isContextMenuKey, type MenuAnchor } from '@app/comp
 import { MODERATION_MENU_LABEL_KEYS, useModerationMenu } from '@app/feature-widgets/moderation';
 import { useReportUser } from '@app/dialogs';
 import { RouteEnum } from '@app/types';
-import { ServerInfo_User_UserLevelFlag } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_PlayerPropertiesSchema, ServerInfo_User_UserLevelFlag } from '@cockatrice/sockatrice/generated';
 
 import { useGameId } from '../../ui/GameIdContext';
 import { useGameReadOnly } from '../../ui/GameReadOnlyContext';
@@ -27,6 +28,16 @@ export type PlayerListKind = 'all' | 'players' | 'spectators';
 
 interface PlayerListProps {
   kind?: PlayerListKind;
+}
+
+function pingToneClass(seconds: number): string {
+  if (seconds <= 2) {
+    return 'bg-success';
+  }
+  if (seconds <= 10) {
+    return 'bg-warning';
+  }
+  return 'bg-danger';
 }
 
 function PlayerList({ kind = 'all' }: PlayerListProps) {
@@ -160,6 +171,12 @@ function PlayerList({ kind = 'all' }: PlayerListProps) {
               : isConceded
                 ? 'PlayerList.role.conceded'
                 : 'PlayerList.role.player');
+          // proto2 optional: an unset ping_seconds reads as 0, so require
+          // presence before treating it as a real measurement.
+          const pingSeconds = isFieldSet(p.properties, ServerInfo_PlayerPropertiesSchema.field.pingSeconds)
+            && p.properties.pingSeconds >= 0
+            ? p.properties.pingSeconds
+            : undefined;
           // Target-user registered flag. Prefer the seat's embedded
           // userInfo; fall back to the server's userInfo map if it's
           // been more recently updated (moderation flips flags there
@@ -240,6 +257,26 @@ function PlayerList({ kind = 'all' }: PlayerListProps) {
                   {roleLabel}
                 </div>
               </div>
+
+              {pingSeconds != null && (
+                <span
+                  data-testid="player-ping"
+                  data-ping-seconds={pingSeconds}
+                  title={t('PlayerList.pingTitle', { name, seconds: pingSeconds })}
+                  aria-label={t('PlayerList.pingTitle', { name, seconds: pingSeconds })}
+                  className={[
+                    'inline-flex shrink-0 items-center gap-1 rounded-ui-sm border border-border-subtle',
+                    'bg-bg-elevated px-1.5 py-0.5 text-[10px] tabular-nums text-text-muted',
+                  ].join(' ')}
+                >
+                  <span
+                    data-testid="player-ping-dot"
+                    aria-hidden
+                    className={`h-1.5 w-1.5 rounded-full ${pingToneClass(pingSeconds)}`}
+                  />
+                  {t('PlayerList.ping', { seconds: pingSeconds })}
+                </span>
+              )}
 
               {userName && (
                 <button
