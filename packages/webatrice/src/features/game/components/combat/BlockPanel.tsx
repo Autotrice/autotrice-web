@@ -23,8 +23,8 @@ const BUTTON_CLASS = cx(
 /**
  * The local defender's block panel: one row per attack aimed at them (click a row, then click your
  * creature, or select creatures first and then click the row), the blockers already assigned, what
- * they take if nothing changes, a deathtouch tag on attackers that visibly have it (printed or a counter;
- * granted deathtouch isn't known here), and a one-line mention of attacks aimed at other defenders. Hints and
+ * they take if nothing changes, a deathtouch tag on attackers that visibly have it (printed, a counter,
+ * or a server-granted keyword), and a one-line mention of attacks aimed at other defenders. Hints and
  * buttons only: clicking an attack never locks anything, and the server still refuses illegal blocks.
  */
 export default function BlockPanel() {
@@ -69,7 +69,8 @@ export default function BlockPanel() {
   }, [attackerNames]);
   const hasDeathtouch = (playerId: number, cardId: number) => {
     const card = cardOf(playerId, cardId);
-    return !!card && !card.faceDown && attackerHasDeathtouch(card.name, card.counterList, printed.get(card.name));
+    return !!card && !card.faceDown
+      && attackerHasDeathtouch(card.name, card.counterList, printed.get(card.name), card.grantedKeywords);
   };
 
   const taking = useMemo(() => {
