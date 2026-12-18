@@ -157,4 +157,40 @@ describe('CardPreviewPane', () => {
     expect(container.querySelector('img[src*="scryfall"]')).not.toBeNull();
     expect(screen.queryByTitle('CardPreviewPane.backTo')).not.toBeInTheDocument();
   });
+
+  it('shows the hovered card effects under its counters, and none for a plain card', () => {
+    const store = createCardPreviewStore();
+    const { container } = render(
+      <CardPreviewProvider store={store}>
+        <CardPreviewPane />
+      </CardPreviewProvider>,
+    );
+    act(() => store.setHoveredCard({
+      name: 'Grizzly Bears',
+      eotBuffs: '+2/+2, trample',
+      copyOf: 'Grizzly Bears',
+      prepared: true,
+    }));
+    const list = container.querySelector('[data-effect-list]') as HTMLElement;
+    expect(list).not.toBeNull();
+    expect([...list.querySelectorAll('[data-effect]')].map((el) => el.getAttribute('data-effect')))
+      .toEqual(['eot-buffs', 'copy-of', 'prepared']);
+    expect(list).toHaveTextContent('+2/+2, trample');
+    expect(list).toHaveTextContent('Grizzly Bears');
+
+    act(() => store.setHoveredCard({ name: 'Grizzly Bears' }));
+    expect(container.querySelector('[data-effect-list]')).toBeNull();
+  });
+
+  it('keeps showing the annotation in text mode', () => {
+    window.localStorage.setItem('webatrice.cardPreviewMode', 'text');
+    const store = createCardPreviewStore();
+    render(
+      <CardPreviewProvider store={store}>
+        <CardPreviewPane />
+      </CardPreviewProvider>,
+    );
+    act(() => store.setHoveredCard({ name: 'Grizzly Bears', annotation: 'token' }));
+    expect(screen.getByText('token')).toBeInTheDocument();
+  });
 });

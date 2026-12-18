@@ -13,6 +13,24 @@ export interface PreviewCard {
   counters?: readonly { id: number; value: number; counterType?: string }[];
   /** The card's foil finish, drawn on the enlarged previews too; absent for non-foil. */
   foil?: FoilFinish;
+  /** Printed base P/T from the card face; the info panel shows the delta against `pt`. */
+  basePT?: string;
+  /** Until-end-of-turn buffs the server tracks for the card, e.g. "+2/+2, Trample". */
+  eotBuffs?: string;
+  /** Name of the card this permanent is a copy of (server `copy_of`). */
+  copyOf?: string;
+  /** The permanent is prepared (its prepare spell may be cast). */
+  prepared?: boolean;
+  /** The permanent is suspected (menace, can't block). */
+  suspected?: boolean;
+  /** The permanent has phased out. */
+  phasedOut?: boolean;
+  /** The creature is summoning sick (server `summoning_sick`, no haste, automation on). */
+  summoningSick?: boolean;
+  /** Damage marked on the creature (Cockatrice's `AttrDamage`). */
+  damage?: number;
+  /** Original owner's name when another player controls the card. */
+  originalOwnerName?: string;
 }
 
 export interface PreviewAnchor {
