@@ -64,10 +64,6 @@ export function isCreatureCard(
   return !!card.pt;
 }
 
-export function isLegendaryCard(cardName: string, meta: SeatCardMeta | undefined): boolean {
-  return /\bLegendary\b/i.test(activeTypeLine(cardName, meta));
-}
-
 export function isLandCard(cardName: string, meta: SeatCardMeta | undefined): boolean {
   return /\bLand\b/i.test(activeTypeLine(cardName, meta));
 }
@@ -102,15 +98,4 @@ export function effectivePower(
   meta: SeatCardMeta | undefined,
 ): number {
   return effectivePT(card, meta)?.power ?? 0;
-}
-
-export function appendAnnotation(existing: string | undefined, note: string): string {
-  const trimmed = (existing ?? '').trim();
-  if (!trimmed) {
-    return note;
-  }
-  if (trimmed.toLowerCase().includes(note.toLowerCase())) {
-    return trimmed;
-  }
-  return `${trimmed}; ${note}`;
 }

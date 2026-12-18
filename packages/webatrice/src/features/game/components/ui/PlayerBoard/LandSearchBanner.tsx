@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Compass, Shield } from 'lucide-react';
+import { Compass } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { cx } from '@app/utils';
 
@@ -8,7 +8,6 @@ import {
   matchesLandSearch,
   type LandSearchSpec,
 } from '../SeatCard/landSearchRules';
-import { isCreatureCard, isLegendaryCard } from '../SeatCard/sagaEffects';
 import { FloatingPromptItem, useFloatingPromptDragHandle } from '../FloatingPromptStack';
 import { GAME_FOCUS_RING } from '../focusRing';
 import { PickerCardChip } from './PickerCardChip';
@@ -30,7 +29,6 @@ export interface LandSearchBannerProps {
     stackCardId?: string,
   ) => void;
   onFailToFind: (spec: LandSearchSpec, stackCardId?: string) => void;
-  onConfirmPlazaProtect: (plazaCardId: string, targetCreatureId: string) => void;
   onDismiss: () => void;
 }
 
@@ -231,7 +229,6 @@ export default function LandSearchBanner({
   onStartRamp,
   onConfirmSearch,
   onFailToFind,
-  onConfirmPlazaProtect,
   onDismiss,
 }: LandSearchBannerProps) {
   const { t } = useTranslation();
@@ -257,11 +254,7 @@ export default function LandSearchBanner({
           onDragHandlePointerDown && (dragging ? 'cursor-grabbing' : 'cursor-grab'),
         )}
       >
-        {prompt.kind === 'plaza_protect' ? (
-          <Shield className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden />
-        ) : (
-          <Compass className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden />
-        )}
+        <Compass className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden />
 
         <div className="min-w-0 flex-1">
           {prompt.kind === 'confirm_fetch' && (() => {
@@ -321,32 +314,6 @@ export default function LandSearchBanner({
               onFailToFind={onFailToFind}
             />
           )}
-
-          {prompt.kind === 'plaza_protect' && (() => {
-            const legends = ownCards.filter((c) => {
-              const meta = cardMetaByName.get(c.name);
-              return !c.faceDown && isCreatureCard(c, meta) && isLegendaryCard(c.name, meta);
-            });
-            return (
-              <div className="space-y-1.5">
-                <div className="text-xs font-bold text-text-primary">{t('LandSearchBanner.plazaTitle')}</div>
-                <div className="flex flex-wrap items-center gap-1">
-                  {legends.length === 0 ? (
-                    <span className="text-[11px] text-text-muted">{t('LandSearchBanner.noLegendaryCreatures')}</span>
-                  ) : (
-                    legends.map((c) => (
-                      <PickerCardChip
-                        key={c.id}
-                        card={c}
-                        cardMetaByName={cardMetaByName}
-                        onClick={() => onConfirmPlazaProtect(prompt.sourceCardId, c.id)}
-                      />
-                    ))
-                  )}
-                </div>
-              </div>
-            );
-          })()}
         </div>
 
         <button

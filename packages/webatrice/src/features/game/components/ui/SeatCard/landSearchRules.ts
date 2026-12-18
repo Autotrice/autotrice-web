@@ -18,41 +18,10 @@ export interface LandSearchSpec {
   isFetchland: boolean;
 }
 
-export type LandUtilityKind = 'plaza_of_heroes' | 'path_of_ancestry';
-
 type PartialSpec = Omit<LandSearchSpec, 'sourceName'>;
 
-const fetchPair = (a: BasicLandType, b: BasicLandType): PartialSpec => ({
-  subtypes: [a, b],
-  basicOnly: false,
-  toBattlefield: 1,
-  toHand: 0,
-  entersTapped: false,
-  lifeCost: 1,
-  isFetchland: true,
-});
-
-const basicFetch = (entersTapped: boolean, lifeCost: number): PartialSpec => ({
-  subtypes: [],
-  basicOnly: true,
-  toBattlefield: 1,
-  toHand: 0,
-  entersTapped,
-  lifeCost,
-  isFetchland: true,
-});
-
-const rampOne = (subtypes: readonly string[], entersTapped: boolean, basicOnly = false): PartialSpec => ({
-  subtypes,
-  basicOnly,
-  toBattlefield: 1,
-  toHand: 0,
-  entersTapped,
-  lifeCost: 0,
-  isFetchland: false,
-});
-
-const cultivateSpec: PartialSpec = {
+/** Up to two basic lands: one onto the battlefield tapped, the other to hand. */
+const splitBasicsSpec: PartialSpec = {
   subtypes: [],
   basicOnly: true,
   toBattlefield: 1,
@@ -60,41 +29,6 @@ const cultivateSpec: PartialSpec = {
   entersTapped: true,
   lifeCost: 0,
   isFetchland: false,
-};
-
-const KNOWN_FETCHLANDS: Readonly<Record<string, PartialSpec>> = {
-  'flooded strand': fetchPair('Plains', 'Island'),
-  'polluted delta': fetchPair('Island', 'Swamp'),
-  'bloodstained mire': fetchPair('Swamp', 'Mountain'),
-  'wooded foothills': fetchPair('Mountain', 'Forest'),
-  'windswept heath': fetchPair('Forest', 'Plains'),
-  'marsh flats': fetchPair('Plains', 'Swamp'),
-  'scalding tarn': fetchPair('Island', 'Mountain'),
-  'verdant catacombs': fetchPair('Swamp', 'Forest'),
-  'arid mesa': fetchPair('Mountain', 'Plains'),
-  'misty rainforest': fetchPair('Forest', 'Island'),
-  'prismatic vista': basicFetch(false, 1),
-  'fabled passage': basicFetch(true, 0),
-  'evolving wilds': basicFetch(true, 0),
-  'terramorphic expanse': basicFetch(true, 0),
-};
-
-const KNOWN_RAMP_SPELLS: Readonly<Record<string, PartialSpec>> = {
-  'cultivate': cultivateSpec,
-  'kodama\'s reach': cultivateSpec,
-  'farseek': rampOne(['Plains', 'Island', 'Swamp', 'Mountain'], true),
-  'nature\'s lore': rampOne(['Forest'], false),
-  'three visits': rampOne(['Forest'], false),
-  'rampant growth': rampOne([], true, true),
-  'skyshroud claim': {
-    subtypes: ['Forest'],
-    basicOnly: false,
-    toBattlefield: 2,
-    toHand: 0,
-    entersTapped: false,
-    lifeCost: 0,
-    isFetchland: false,
-  },
 };
 
 function extractSubtypesFromPhrase(phrase: string): BasicLandType[] {
@@ -110,11 +44,8 @@ function parseSingleLandTarget(phrase: string): { basicOnly: boolean; subtypes: 
   return { basicOnly, subtypes };
 }
 
-function rawFetchlandSpec(cardName: string, meta?: SeatCardMeta): PartialSpec | undefined {
-  const known = KNOWN_FETCHLANDS[cardName.toLowerCase()];
-  if (known) {
-    return known;
-  }
+/** Read from the card's rules text only: land searches are never looked up by card name. */
+function rawFetchlandSpec(meta?: SeatCardMeta): PartialSpec | undefined {
   if (!meta || !/\bLand\b/i.test(meta.typeLine) || !meta.text) {
     return undefined;
   }
@@ -142,22 +73,18 @@ function rawFetchlandSpec(cardName: string, meta?: SeatCardMeta): PartialSpec | 
 }
 
 export function resolveFetchlandSpec(cardName: string, meta?: SeatCardMeta): LandSearchSpec | null {
-  const gated = clientRuleFor(cardName, 'fetch_land', rawFetchlandSpec(cardName, meta));
+  const gated = clientRuleFor(cardName, 'fetch_land', rawFetchlandSpec(meta));
   return gated ? { sourceName: cardName, ...gated } : null;
 }
 
-function rawLandRampSpellSpec(cardName: string, meta?: SeatCardMeta): PartialSpec | undefined {
-  const known = KNOWN_RAMP_SPELLS[cardName.toLowerCase()];
-  if (known) {
-    return known;
-  }
+function rawLandRampSpellSpec(meta?: SeatCardMeta): PartialSpec | undefined {
   if (!meta || !/\b(Instant|Sorcery)\b/i.test(meta.typeLine) || !meta.text) {
     return undefined;
   }
   const text = meta.text;
-  // Pattern: Cultivate-style (up to two basic land cards, one onto battlefield tapped, other to hand)
+  // Pattern: split search (up to two basic land cards, one onto battlefield tapped, other to hand)
   if (/search your library for up to two basic land cards.*onto the battlefield tapped.*into your hand/i.test(text)) {
-    return cultivateSpec;
+    return splitBasicsSpec;
   }
   // Pattern: Single land onto battlefield
   const singleRe = /search your library for (?:a|an)\s+([^.,]+?)\s+card,\s*put (?:it|that card) onto the battlefield( tapped)?/i;
@@ -180,19 +107,8 @@ function rawLandRampSpellSpec(cardName: string, meta?: SeatCardMeta): PartialSpe
 }
 
 export function resolveLandRampSpellSpec(cardName: string, meta?: SeatCardMeta): LandSearchSpec | null {
-  const gated = clientRuleFor(cardName, 'land_ramp_spell', rawLandRampSpellSpec(cardName, meta));
+  const gated = clientRuleFor(cardName, 'land_ramp_spell', rawLandRampSpellSpec(meta));
   return gated ? { sourceName: cardName, ...gated } : null;
-}
-
-export function resolveLandUtilityKind(cardName: string): LandUtilityKind | null {
-  const lower = cardName.toLowerCase();
-  let kind: LandUtilityKind | null = null;
-  if (lower === 'plaza of heroes') {
-    kind = 'plaza_of_heroes';
-  } else if (lower === 'path of ancestry') {
-    kind = 'path_of_ancestry';
-  }
-  return clientRuleFor(cardName, kind ?? 'land_utility', kind) ?? null;
 }
 
 const BASIC_LAND_NAMES = new Set(['plains', 'island', 'swamp', 'mountain', 'forest', 'wastes']);

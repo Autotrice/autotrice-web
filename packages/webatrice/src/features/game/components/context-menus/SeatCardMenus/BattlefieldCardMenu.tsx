@@ -19,7 +19,6 @@ import { usePlayerSeatContext } from '../../ui/PlayerBoard/PlayerSeatContext';
 import {
   describeLandSearchTarget,
   resolveFetchlandSpec,
-  resolveLandUtilityKind,
 } from '../../ui/SeatCard/landSearchRules';
 import { counterAbilitiesForCard, type CounterAbilityId } from '../../ui/SeatCard/counterRules';
 import { enchantressAbilitiesForCard, type EnchantressAbilityId } from '../../ui/SeatCard/enchantressRules';
@@ -179,25 +178,6 @@ export default function BattlefieldCardMenu() {
           },
         });
       }
-    }
-    const utility = resolveLandUtilityKind(card.name);
-    if (utility === 'plaza_of_heroes') {
-      abilityItems.push({
-        label: t('LandSearchBanner.menuPlazaProtect'),
-        disabled: card.tapped,
-        onClick: () => {
-          landSearch.activateLandUtility(card, 'plaza_of_heroes');
-          closeSeatCardMenu();
-        },
-      });
-    } else if (utility === 'path_of_ancestry') {
-      abilityItems.push({
-        label: t('LandSearchBanner.menuPathScry'),
-        onClick: () => {
-          landSearch.activateLandUtility(card, 'path_of_ancestry');
-          closeSeatCardMenu();
-        },
-      });
     }
     for (const ability of counterAbilitiesForCard(card.name)) {
       abilityItems.push({
