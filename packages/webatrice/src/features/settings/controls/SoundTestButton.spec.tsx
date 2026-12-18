@@ -25,6 +25,11 @@ describe('SoundTestButton', () => {
 
     fireEvent.click(screen.getByRole('button'));
 
-    expect(soundEngine.test).toHaveBeenCalledWith({ enabled: true, theme: 'Legacy', volume: 30 });
+    expect(soundEngine.test).toHaveBeenCalledWith({
+      enabled: true,
+      theme: 'Legacy',
+      volume: 30,
+      customSounds: {},
+    });
   });
 });

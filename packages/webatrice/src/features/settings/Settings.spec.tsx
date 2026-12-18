@@ -285,6 +285,24 @@ describe('Settings', () => {
     expect(getPreferencesSnapshot().soundTheme).toBe('Legacy');
   });
 
+  it('offers Custom only once sounds are imported, and keeps the choice', async () => {
+    await renderSettings();
+    const themeSelect = () => screen.getByLabelText(/SettingsSound\.soundTheme\.label/);
+    expect(within(themeSelect()).queryByRole('option', { name: 'Custom' })).not.toBeInTheDocument();
+
+    const settings = await getSettings();
+    await act(async () => {
+      settings.customSoundTheme = { tap_card: 'data:audio/wav;base64,AAAA' };
+      settingsStore.setValue(settings);
+    });
+
+    expect(within(themeSelect()).getByRole('option', { name: 'Custom' })).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.change(themeSelect(), { target: { value: 'Custom' } });
+    });
+    expect(getPreferencesSnapshot().soundTheme).toBe('Custom');
+  });
+
   it('restores one section to its defaults once confirmed, naming the section', async () => {
     await renderSettings();
 

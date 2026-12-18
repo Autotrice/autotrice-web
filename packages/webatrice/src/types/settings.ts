@@ -110,6 +110,8 @@ export class Setting {
   soundEnabled: boolean;
   soundTheme: string;
   masterVolume: number;
+  /** Imported sound files by sound name, stored as data URLs. */
+  customSoundTheme: Record<string, string>;
 }
 
 export const APP_USER = '*app';
@@ -286,6 +288,7 @@ export const PREFERENCE_DEFAULTS: Readonly<Preferences> = Object.freeze({
   soundEnabled: false,
   soundTheme: DEFAULT_SOUND_THEME,
   masterVolume: 50,
+  customSoundTheme: Object.freeze({}),
 });
 
 export const SETTINGS_VERSION = 9;

@@ -7,6 +7,10 @@ import { playSound } from './playSound';
 import { getPreferencesSnapshot } from './useSettings';
 
 describe('playSound', () => {
+  beforeEach(() => {
+    play.mockClear();
+  });
+
   it('plays through the engine with the current sound preferences', () => {
     vi.mocked(getPreferencesSnapshot).mockReturnValue({
       ...PREFERENCE_DEFAULTS,
@@ -17,7 +21,29 @@ describe('playSound', () => {
 
     playSound('shuffle');
 
-    expect(play).toHaveBeenCalledWith('shuffle', { enabled: true, theme: 'Legacy', volume: 55 });
+    expect(play).toHaveBeenCalledWith('shuffle', {
+      enabled: true,
+      theme: 'Legacy',
+      volume: 55,
+      customSounds: {},
+    });
+  });
+
+  it('passes the imported sound map to the engine', () => {
+    const customSoundTheme = { tap_card: 'data:audio/wav;base64,AAAA' };
+    vi.mocked(getPreferencesSnapshot).mockReturnValue({
+      ...PREFERENCE_DEFAULTS,
+      soundEnabled: true,
+      soundTheme: 'Custom',
+      customSoundTheme,
+    });
+
+    playSound('tap_card');
+
+    expect(play).toHaveBeenCalledWith('tap_card', expect.objectContaining({
+      theme: 'Custom',
+      customSounds: customSoundTheme,
+    }));
   });
 
   it('passes the disabled state through, so the engine stays silent', () => {
