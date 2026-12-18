@@ -41,13 +41,21 @@ export interface CardPlacementMeta {
   typeLine?: string;
 }
 
+function frontFaceTypeLine(typeLine: string | undefined): string {
+  return (typeLine ?? '').split('//')[0];
+}
+
+function isLandType(typeLine: string): boolean {
+  return /\bland\b/i.test(typeLine);
+}
+
 export function resolveCardTableRow(meta: CardPlacementMeta | undefined): number {
   const typeLine = meta?.typeLine ?? '';
   // The importer files a spell // land modal card under the land row (lands rank first). Played from hand it is
   // its front face, so a non-land front face keeps its own row: a sorcery goes to the stack, not the battlefield.
   if (meta?.tableRow === 0 && typeLine.includes('//')) {
-    const front = typeLine.split('//')[0];
-    if (!/\bland\b/i.test(front)) {
+    const front = frontFaceTypeLine(typeLine);
+    if (!isLandType(front)) {
       return tableRowFromTypeLine(front);
     }
   }
@@ -60,8 +68,23 @@ export function resolveCardTableRow(meta: CardPlacementMeta | undefined): number
  * a land creature such as Dryad Arbor is stored in the creature row.
  */
 export function isLandFrontFace(meta: CardPlacementMeta | undefined): boolean {
-  const front = (meta?.typeLine ?? '').split('//')[0];
-  return /\bland\b/i.test(front);
+  const typeLine = meta?.typeLine ?? '';
+  if (typeLine.trim() === '') {
+    // Stale or missing metadata: the land row is the only signal left.
+    return resolveCardTableRow(meta) === 0;
+  }
+  return isLandType(frontFaceTypeLine(typeLine));
+}
+
+/**
+ * The land flag a hand drag carries. Unknown metadata stays undefined, so the drop keeps its battlefield
+ * preview instead of casting to the stack.
+ */
+export function handDragIsLand(meta: CardPlacementMeta | undefined): boolean | undefined {
+  if (!meta || (meta.tableRow == null && !meta.typeLine)) {
+    return undefined;
+  }
+  return isLandFrontFace(meta);
 }
 
 export function placementForCard(meta: CardPlacementMeta | undefined, faceDown = false): CardPlacement {
