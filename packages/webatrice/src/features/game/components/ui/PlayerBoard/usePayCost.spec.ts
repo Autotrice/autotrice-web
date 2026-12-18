@@ -42,6 +42,26 @@ describe('usePayCost', () => {
     expect(hook.result.current.active).toBeNull();
   });
 
+  it('sends one payment at a time until the server answers', () => {
+    let respond: ((result: GameCommands.PayCostResult) => void) | null = null;
+    const payCost = vi.fn<PayCostCommands['payCost']>((params, onResult) => {
+      if (params.preview) {
+        onResult({ status: 'plan', plan: PLAN });
+      } else {
+        respond = onResult;
+      }
+    });
+    const hook = renderHook(() => usePayCost({ payCost }));
+    act(() => hook.result.current.offer(7, 'Swords'));
+    act(() => {
+      hook.result.current.confirm(PLAN.spend, 0);
+      hook.result.current.confirm(PLAN.spend, 0);
+    });
+    expect(payCost.mock.calls.filter(([params]) => !params.preview)).toHaveLength(1);
+    act(() => respond?.({ status: 'plan', plan: { ...PLAN, paid: true } }));
+    expect(hook.result.current.active).toBeNull();
+  });
+
   it('sends life with the payment when the cost takes life', () => {
     const { payCost, hook } = setup({ status: 'plan', plan: PLAN });
     act(() => hook.result.current.offer(7, 'Swords'));

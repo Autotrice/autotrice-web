@@ -71,6 +71,7 @@ export default function StackCardMenu() {
           x={payCost.active.x}
           onXChange={payCost.chooseX}
           onConfirm={payCost.confirm}
+          onPayByHand={payCost.dismiss}
           onCancel={payCost.dismiss}
         />
       )}

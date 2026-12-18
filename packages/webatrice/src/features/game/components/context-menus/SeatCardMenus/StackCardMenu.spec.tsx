@@ -111,6 +111,21 @@ describe('StackCardMenu', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
 
+    it('offers pay by hand inside the shared panel and leaves the spell on the stack', async () => {
+      const { game } = renderMenu(1, 50, { ...SPEC, automateCardEffects: true });
+      vi.mocked(game.payCost).mockImplementation((_gameId, _params, onResult) => onResult({ status: 'plan', plan: plan() }));
+      chooseMenuPath('Pay cost...');
+      await waitFor(() => expect(screen.getByRole('dialog')).toHaveAttribute('data-cost-panel'));
+      fireEvent.click(screen.getByRole('button', { name: 'PayCostDialog.payByHand' }));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(game.moveCard).not.toHaveBeenCalled();
+      expect(game.payCost).not.toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({ payment: expect.anything() }),
+        expect.any(Function),
+      );
+    });
+
     it('shows a refusal and leaves the spell where it is', async () => {
       const { game } = renderMenu(1, 50, { ...SPEC, automateCardEffects: true });
       vi.mocked(game.payCost).mockImplementation((_gameId, _params, onResult) => onResult({ status: 'refused' }));
