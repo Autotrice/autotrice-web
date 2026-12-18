@@ -74,6 +74,7 @@ export class Setting {
   lifeCounterAnimations: boolean;
   battlefieldFlash: boolean;
   zoneChangeAnimation: boolean;
+  combatAnimation: boolean;
   animationsChosen: boolean;
 
   openDeckInNewTab: boolean;
@@ -247,6 +248,7 @@ export const PREFERENCE_DEFAULTS: Readonly<Preferences> = Object.freeze({
   lifeCounterAnimations: true,
   battlefieldFlash: true,
   zoneChangeAnimation: true,
+  combatAnimation: true,
   animationsChosen: false,
 
   openDeckInNewTab: false,
@@ -282,4 +284,4 @@ export const PREFERENCE_DEFAULTS: Readonly<Preferences> = Object.freeze({
   masterVolume: 50,
 });
 
-export const SETTINGS_VERSION = 6;
+export const SETTINGS_VERSION = 7;

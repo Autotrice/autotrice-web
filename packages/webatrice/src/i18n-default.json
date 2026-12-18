@@ -6571,6 +6571,9 @@
     },
     "zoneChangeAnimation": {
       "label": "Cards fly between zones"
+    },
+    "combatAnimation": {
+      "label": "Combat animations"
     }
   },
   "AppUpdateNotice": {

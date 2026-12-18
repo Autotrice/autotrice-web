@@ -46,7 +46,8 @@ async function setPolicy(disabled: boolean, scaleCards = true) {
   const settings = await getSettings();
   act(() => settingsStore.setValue(Object.assign(settings, PREFERENCE_DEFAULTS, {
     animationsChosen: true, tapAnimation: !disabled, arrowDrawAnimation: !disabled,
-    lifeCounterAnimations: !disabled, battlefieldFlash: !disabled, zoneChangeAnimation: !disabled, scaleCards,
+    lifeCounterAnimations: !disabled, battlefieldFlash: !disabled, zoneChangeAnimation: !disabled, combatAnimation: !disabled,
+    scaleCards,
   })));
 }
 

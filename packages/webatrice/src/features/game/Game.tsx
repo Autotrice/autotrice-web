@@ -57,6 +57,7 @@ import { ClientStackResolverProvider } from './components/ui/ClientStackResolver
 import { BoardLayoutProvider } from './components/ui/BoardLayoutContext';
 import { FloatingPromptStackProvider } from './components/ui/FloatingPromptStack';
 import CardFlightLayer from './components/ui/CardFlights/CardFlightLayer';
+import CombatFxLayer from './components/combat/fx/CombatFxLayer';
 import { GameViewportProvider, type GameViewportContextValue } from './components/ui/GameViewportContext';
 import MobileSeatSwitcher from './components/ui/MobileSeatSwitcher';
 import { ManaCastGateProvider } from './components/ui/ManaCastGateContext';
@@ -391,6 +392,7 @@ export function GameBoard({ gameId: boardGameId, footer, onLeave }: GameBoardPro
                                                     <RollOffOverlay />
                                                     <ActionRail />
                                                     <CardFlightLayer />
+                                                    <CombatFxLayer />
                                                   </div>
 
                                                   {layout.bottomHand && (

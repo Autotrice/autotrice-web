@@ -141,12 +141,15 @@ describe('Settings', () => {
       lifeCounterAnimations: true,
       battlefieldFlash: true,
       zoneChangeAnimation: true,
+      combatAnimation: true,
     });
   });
 
   it('turns every animation off and on with desktop\'s two buttons', async () => {
     await renderSettings();
-    const switches = () => ['tapAnimation', 'arrowDrawAnimation', 'lifeCounterAnimations', 'battlefieldFlash', 'zoneChangeAnimation']
+    const switches = () => [
+      'tapAnimation', 'arrowDrawAnimation', 'lifeCounterAnimations', 'battlefieldFlash', 'zoneChangeAnimation', 'combatAnimation',
+    ]
       .map((key) => screen.getByRole('switch', { name: new RegExp(`SettingsUserInterface\\.${key}\\.label`) }));
 
     await act(async () => {

@@ -175,6 +175,15 @@ export const userInterfaceSection: SettingsSection = {
             keys: ['zoneChangeAnimation', 'animationsChosen'],
           },
         },
+        {
+          id: 'combatAnimation',
+          labelKey: 'SettingsUserInterface.combatAnimation.label',
+          control: {
+            kind: 'custom',
+            component: animationToggle('combatAnimation'),
+            keys: ['combatAnimation', 'animationsChosen'],
+          },
+        },
       ],
     },
     {
