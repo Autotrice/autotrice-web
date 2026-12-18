@@ -7,6 +7,36 @@ export interface HandSortCard {
   metadata?: Pick<Card, 'prop'>;
 }
 
+/** What `lookupCard` knows of a card, for sorting a hand when the local card database has no entry for it. */
+export interface HandSortLookup {
+  found: boolean;
+  typeLine?: string;
+  cmc?: number;
+  colors?: string[];
+}
+
+/**
+ * cockatrice-commander#1227: the card database (cards.xml) is only there after a manual import, so a hand sorted by
+ * type read every card as type-less and fell back to name order, mixing artifacts with lands. This builds the same
+ * properties the database gives (maintype as CockatriceXmlParser derives it, cmc, colors, type) from the card lookup
+ * (Scryfall or the database), or nothing when the card is unknown.
+ */
+export function metadataFromLookup(lookup: HandSortLookup | undefined): HandSortCard['metadata'] {
+  if (!lookup?.found || !lookup.typeLine) {
+    return undefined;
+  }
+  const maintype = lookup.typeLine.split(/-|—|\/\//)[0].trim().split(/\s+/).at(-1) ?? '';
+  const value: Record<string, { value: string }> = {
+    type: { value: lookup.typeLine },
+    maintype: { value: maintype },
+    colors: { value: (lookup.colors ?? []).join('') },
+  };
+  if (lookup.cmc != null) {
+    value.cmc = { value: String(lookup.cmc) };
+  }
+  return { prop: { value } } as HandSortCard['metadata'];
+}
+
 function colorSortString(properties: Record<string, { value: string }>): string {
   const colors = properties.colors?.value ?? '';
   if (colors.length === 0) {
