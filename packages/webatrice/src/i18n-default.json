@@ -1211,6 +1211,10 @@
     "handSizeExceeded": {
       "message": "{actor} ends the turn with {count} cards in hand and discards down to 7."
     },
+    "gameEndEffect": {
+      "loses": "{actor} loses the game (from {card}).",
+      "wins": "{actor} wins the game (from {card})."
+    },
     "commanderZoneChange": {
       "message": "{actor} may return their commander {card} from {zone} to the command zone."
     },
@@ -3735,6 +3739,16 @@
       "poison": "{name} reached 10 poison counters.",
       "commanderDamage": "{name} took 21 or more commander damage.",
       "emptyLibrary": "{name} drew from an empty library."
+    },
+    "gameEnd": {
+      "self": {
+        "loses": "You lose the game (from {card})",
+        "wins": "You win the game (from {card})"
+      },
+      "other": {
+        "loses": "{name} loses the game (from {card})",
+        "wins": "{name} wins the game (from {card})"
+      }
     }
   },
   "MatchStatus": {

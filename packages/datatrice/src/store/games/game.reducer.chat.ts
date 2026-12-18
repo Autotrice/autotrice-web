@@ -14,6 +14,7 @@ import {
   gameSecondsNow,
   invalidateCommanderReturns,
   pushEventMessage,
+  upsertGameEndEffect,
   upsertLethalAlert,
 } from './game.reducer.helpers';
 import {
@@ -23,6 +24,7 @@ import {
   formatCommanderZoneChange,
   formatEmptyLibraryDraw,
   formatHandSizeExceeded,
+  formatGameEndEffect,
   formatLifeLethal,
   formatCardResolved,
   formatCardPartiallyResolved,
@@ -157,6 +159,14 @@ export const chatReducers = {
         const count = details?.value ?? 0;
         game.handSizeAlert = { playerId, count, timeReceived: time };
         pushEventMessage(game, playerId, formatHandSizeExceeded(game, playerId, count), time);
+        break;
+      }
+      case Event_GameLogNotice_NoticeType.GAME_END_EFFECT: {
+        // Advisory only: the effect named the player, but nothing ends here. Offer a concede they may decline.
+        const cardName = details?.cardName ?? '';
+        const outcome = details?.reason === 'wins' ? 'wins' : 'loses';
+        upsertGameEndEffect(game, playerId, cardName, outcome, time);
+        pushEventMessage(game, playerId, formatGameEndEffect(game, playerId, cardName, outcome), time);
         break;
       }
       case Event_GameLogNotice_NoticeType.MONARCH_DRAW:
@@ -421,6 +431,19 @@ export const chatReducers = {
       game.lethalAlerts = remaining;
     } else {
       delete game.lethalAlerts;
+    }
+  }) as CaseReducer<GamesState, PayloadAction<{ gameId: number; id: string }>>,
+
+  gameEndEffectDismissed: ((state, action) => {
+    const game = state.games[action.payload.gameId];
+    if (!game?.gameEndEffects?.length) {
+      return;
+    }
+    const remaining = game.gameEndEffects.filter((effect) => effect.id !== action.payload.id);
+    if (remaining.length > 0) {
+      game.gameEndEffects = remaining;
+    } else {
+      delete game.gameEndEffects;
     }
   }) as CaseReducer<GamesState, PayloadAction<{ gameId: number; id: string }>>,
 

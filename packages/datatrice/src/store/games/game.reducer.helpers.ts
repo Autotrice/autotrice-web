@@ -91,6 +91,22 @@ export function upsertLethalAlert(
   game.lethalAlerts = filtered;
 }
 
+/** One effect per player and source card: a repeat from the same card replaces it, another card adds one. */
+export function upsertGameEndEffect(
+  game: Enriched.GameEntry,
+  playerId: number,
+  cardName: string,
+  outcome: Enriched.GameEndEffectOutcome,
+  timeReceived: number,
+): void {
+  const id = `${playerId}:${cardName}`;
+  const next: Enriched.GameEndEffect = { id, playerId, cardName, outcome, timeReceived };
+  const existing = game.gameEndEffects ?? [];
+  const filtered = existing.filter((effect) => effect.id !== id);
+  filtered.push(next);
+  game.gameEndEffects = filtered;
+}
+
 export function clearPlayerAlerts(game: Enriched.GameEntry, playerId: number): void {
   if (game.lethalAlerts?.length) {
     const remaining = game.lethalAlerts.filter((alert) => alert.playerId !== playerId);
@@ -98,6 +114,14 @@ export function clearPlayerAlerts(game: Enriched.GameEntry, playerId: number): v
       game.lethalAlerts = remaining;
     } else {
       delete game.lethalAlerts;
+    }
+  }
+  if (game.gameEndEffects?.length) {
+    const remaining = game.gameEndEffects.filter((effect) => effect.playerId !== playerId);
+    if (remaining.length > 0) {
+      game.gameEndEffects = remaining;
+    } else {
+      delete game.gameEndEffects;
     }
   }
   if (game.handSizeAlert?.playerId === playerId) {

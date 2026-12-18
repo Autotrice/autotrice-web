@@ -23,6 +23,19 @@ const SPEC: SeatGameSpec = {
   ],
 };
 
+function makeDialogActions(overrides: Partial<GameDialogActions> = {}): GameDialogActions {
+  return {
+    onRequestRollDie: vi.fn(),
+    onRequestConcede: vi.fn(),
+    onRequestUnconcede: vi.fn(),
+    onRequestGameInfo: vi.fn(),
+    onRequestViewSideboard: vi.fn(),
+    onRequestLeave: vi.fn(),
+    onRotateView: vi.fn(),
+    ...overrides,
+  };
+}
+
 describe('Game notification tiers', () => {
   it('LethalAlertBanner shows Concede + Keep playing for self and dismiss-only for opponents', () => {
     const preloadedState = buildSeatGameState(SPEC);
@@ -62,6 +75,89 @@ describe('Game notification tiers', () => {
     fireEvent.click(screen.getAllByTestId('lethal-dismiss')[0]);
     expect(games.Selectors.getLethalAlerts(store.getState(), 1)).toHaveLength(1);
     expect(games.Selectors.getLethalAlerts(store.getState(), 1)[0].id).toBe('2:commanderDamage');
+  });
+
+  it('LethalAlertBanner offers Concede for the local loss and dismisses the effect', () => {
+    const preloadedState = buildSeatGameState(SPEC);
+    preloadedState.games.games[1].started = true;
+    preloadedState.games.games[1].gameEndEffects = [
+      {
+        id: '1:Door of Nothingness', playerId: 1, cardName: 'Door of Nothingness',
+        outcome: 'loses', timeReceived: 1000,
+      },
+    ];
+    const onRequestConcede = vi.fn();
+
+    const { store } = renderWithProviders(
+      <GameIdProvider value={1}>
+        <GameDialogActionsProvider value={makeDialogActions({ onRequestConcede })}>
+          <LethalAlertBanner />
+        </GameDialogActionsProvider>
+      </GameIdProvider>,
+      { preloadedState },
+    );
+
+    expect(screen.getByTestId('game-end-effect'))
+      .toHaveTextContent('You lose the game (from Door of Nothingness)');
+    fireEvent.click(screen.getByTestId('game-end-concede'));
+    expect(onRequestConcede).toHaveBeenCalledOnce();
+
+    fireEvent.click(screen.getByTestId('game-end-dismiss'));
+    expect(games.Selectors.getGameEndEffects(store.getState(), 1)).toHaveLength(0);
+  });
+
+  it('LethalAlertBanner shows a win without Concede and another player by name', () => {
+    const preloadedState = buildSeatGameState(SPEC);
+    preloadedState.games.games[1].started = true;
+    preloadedState.games.games[1].gameEndEffects = [
+      { id: '1:Approach', playerId: 1, cardName: 'Approach of the Second Sun', outcome: 'wins', timeReceived: 1000 },
+      { id: '2:Phage', playerId: 2, cardName: 'Phage the Untouchable', outcome: 'loses', timeReceived: 1001 },
+    ];
+
+    renderWithProviders(
+      <GameIdProvider value={1}>
+        <GameDialogActionsProvider value={makeDialogActions()}>
+          <LethalAlertBanner />
+        </GameDialogActionsProvider>
+      </GameIdProvider>,
+      { preloadedState },
+    );
+
+    const banners = screen.getAllByTestId('game-end-effect');
+    expect(banners).toHaveLength(2);
+    expect(banners[0]).toHaveTextContent('You win the game (from Approach of the Second Sun)');
+    expect(banners[1]).toHaveTextContent('Bob loses the game (from Phage the Untouchable)');
+    expect(screen.queryByTestId('game-end-concede')).not.toBeInTheDocument();
+  });
+
+  it('hides game-end effects in read-only mode while the log entry stays', () => {
+    const preloadedState = buildSeatGameState(SPEC);
+    preloadedState.games.games[1].started = true;
+
+    const { store } = renderWithProviders(
+      <GameIdProvider value={1}>
+        <GameReadOnlyProvider value>
+          <GameDialogActionsProvider value={makeDialogActions()}>
+            <LethalAlertBanner />
+          </GameDialogActionsProvider>
+        </GameReadOnlyProvider>
+      </GameIdProvider>,
+      { preloadedState },
+    );
+
+    act(() => {
+      store.dispatch(games.Actions.gameLogNotice({
+        gameId: 1,
+        playerId: 1,
+        noticeType: Event_GameLogNotice_NoticeType.GAME_END_EFFECT,
+        details: { cardId: -1, cardName: 'Door of Nothingness', zoneName: '', value: 0, reason: 'loses' },
+      }));
+    });
+
+    expect(screen.queryByTestId('game-end-effect')).not.toBeInTheDocument();
+    expect(games.Selectors.getMessages(store.getState(), 1).some(
+      (message) => message.message === 'Alice loses the game (from Door of Nothingness).',
+    )).toBe(true);
   });
 
   it('HandSizeBanner renders discard count for the local player and dismisses cleanly', () => {

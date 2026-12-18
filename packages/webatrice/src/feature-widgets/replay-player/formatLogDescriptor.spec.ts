@@ -54,6 +54,8 @@ const cases: [LogDescriptor, string][] = [
     'Couldn\'t undo last resolve: nothing to undo'],
   [{ kind: 'triggerFloodCapped', params: { actor, count: 3 } }, '3 more triggers were not offered; resolve them by hand.'],
   [{ kind: 'eotBuffsCleared', params: { actor, count: 2 } }, '2 until-end-of-turn effects wore off.'],
+  [{ kind: 'gameEndEffect', params: { actor, cardName: 'Bolt', outcome: 'loses' } }, 'Alice loses the game (from Bolt).'],
+  [{ kind: 'gameEndEffect', params: { actor, cardName: 'Bolt', outcome: 'wins' } }, 'Alice wins the game (from Bolt).'],
   [{ kind: 'sbaLegendRule', params: { actor, cardName: 'Jace', count: 2, reason: 'put one into the graveyard' } },
     'Legend rule: Alice controls 2 legendary permanents named Jace: put one into the graveyard'],
   [{ kind: 'sbaLegendRule', params: { actor, cardName: '', count: 3, reason: '' } },
