@@ -107,6 +107,19 @@ describe('payCost', () => {
     );
   });
 
+  it('sends abilityKey inside sources when set, and never invents it', () => {
+    payCost(gameId, {
+      cardId: 7,
+      sources: [{ cardId: 3, abilityIndex: 2, abilityKey: 'add-ability:3:2', choice: ['G'] }],
+    }, () => {});
+    expect(send.mock.calls[0][2].sources).toEqual([
+      expect.objectContaining({ cardId: 3, abilityIndex: 2, abilityKey: 'add-ability:3:2', choice: ['G'] }),
+    ]);
+    payCost(gameId, { cardId: 7, sources: [{ cardId: 4 }] }, () => {});
+    // Unset stays the proto default: the server reads "" as no granted ability.
+    expect(send.mock.calls[1][2].sources[0].abilityKey).toBe('');
+  });
+
   it('turns the response into a plan with the cost, pool, spend and sources', () => {
     const results = payAndCapture({ cardId: 7, preview: true });
     getLastSendOpts().onSuccess(create(Response_PayCostSchema, {
@@ -137,6 +150,31 @@ describe('payCost', () => {
       needsTap: true,
       sources: [{ cardId: 5, cardName: 'Forest', produces: 'G', choose: false, amount: 1 }],
     });
+  });
+
+  it('keeps abilityKey per source and omits it when absent', () => {
+    const results = payAndCapture({ cardId: 7, preview: true });
+    getLastSendOpts().onSuccess(create(Response_PayCostSchema, {
+      sources: [
+        { cardId: 5, cardName: 'Forest', abilityIndex: 0, produces: 'G', choose: false, amount: 1 },
+        {
+          cardId: 6,
+          cardName: 'Llanowar Elves',
+          abilityIndex: 1,
+          abilityKey: 'add-ability:6:1',
+          produces: 'G',
+          choose: true,
+          amount: 1,
+        },
+      ],
+    }));
+    const result = results[0];
+    expect(result.status).toBe('plan');
+    if (result.status !== 'plan') {
+      return;
+    }
+    expect(result.plan.sources[0]).not.toHaveProperty('abilityKey');
+    expect(result.plan.sources[1]).toMatchObject({ cardId: 6, abilityKey: 'add-ability:6:1' });
   });
 
   it.each([
