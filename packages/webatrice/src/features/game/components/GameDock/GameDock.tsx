@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Bug, Eye, Flag, Info, Layers, LogOut, MessageSquare, PanelRightClose, PanelRightOpen, Users, type LucideIcon } from 'lucide-react';
+import { Bug, ChevronLeft, ChevronRight, Eye, Flag, Info, Layers, LogOut, MessageSquare, Users, type LucideIcon } from 'lucide-react';
 
 import { games } from '@cockatrice/datatrice';
 import { Button, IconButton } from '@app/components';
@@ -145,7 +145,7 @@ export default function GameDock({ collapsed, tab, onCollapse, onSelectTab }: Ga
   const rail = (
     <div className="flex shrink-0 flex-col items-center gap-1 py-1.5">
       <IconButton size="sm" className="board-motion" label={t('GameDock.expand')} onClick={expand}>
-        <PanelRightOpen size={15} />
+        <ChevronLeft size={16} />
       </IconButton>
       {TABS.map(({ id, Icon }) => (
         <IconButton
@@ -227,7 +227,7 @@ export default function GameDock({ collapsed, tab, onCollapse, onSelectTab }: Ga
           );
         })}
         <IconButton size="sm" label={t('GameDock.collapse')} className="ml-auto board-motion" onClick={() => onCollapse(true)}>
-          <PanelRightClose size={15} />
+          <ChevronRight size={16} />
         </IconButton>
       </div>
     </div>

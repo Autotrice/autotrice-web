@@ -1,4 +1,4 @@
-import { Layers, LayoutGrid, PanelBottom, PanelRightOpen, Play, StepForward } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Layers, LayoutGrid, PanelBottom, Play, StepForward } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { games } from '@cockatrice/datatrice';
@@ -217,7 +217,9 @@ export default function TurnBar() {
                 GAME_FOCUS_RING,
               )}
             >
-              <PanelRightOpen className="h-4 w-4" aria-hidden="true" />
+              {dockDrawerOpen
+                ? <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                : <ChevronLeft className="h-4 w-4" aria-hidden="true" />}
             </button>
           )}
           {!readOnly && (
