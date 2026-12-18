@@ -15,9 +15,10 @@ The examples use `autotrice.example` for the client and `autotrice-server.exampl
 - **The real player address**: behind Cloudflare, set Servatrice's `web_socket_ip_header` (e.g. to
   `CF-Connecting-IP`) and list the proxy in `security/trusted_sources`; otherwise bans and rate limits see the
   proxy's address for everyone.
-- **Art packs** (optional): the `art-packs/` folder served from the server host with
-  `Access-Control-Allow-Origin: https://autotrice.example`, since the client fetches `index.json` and the pack XML
-  from another origin.
+- **Art packs** (optional): the server owns them. Serve the `art-packs/` folder from the server host with an
+  `Access-Control-Allow-Origin` header (the client fetches `index.json`, the pack XML and the images from another
+  origin), and set Servatrice's `[artpacks] url` to it, e.g. `https://autotrice-server.example/art-packs/`. The
+  server announces it at login, so the client needs no setting for it.
 
 ## The Pages project
 
@@ -32,7 +33,6 @@ The examples use `autotrice.example` for the client and `autotrice-server.exampl
 3. Environment variables (production, and preview if previews should reach a server):
    - `VITE_SERVER_URL`: the server's websocket address, e.g. `wss://autotrice-server.example/servatrice`. The build
      only connects there, and hides the server picker.
-   - `VITE_ART_PACKS_URL` (optional): the art-packs folder, e.g. `https://autotrice-server.example/art-packs/`.
    - `NODE_VERSION`: `22`.
 4. Add the custom domain (`autotrice.example`) to the project.
 
@@ -41,5 +41,6 @@ files in `assets/`. Pages serves `index.html` for app routes on its own.
 
 ## Without these settings
 
-Unset, the client behaves as before: it connects to `/servatrice` on its own host and loads `art-packs/` next to
-itself, which is what a single host with a reverse proxy (as in [private-server.md](private-server.md)) needs.
+Unset, the client behaves as before: it connects to `/servatrice` on its own host, and when the server announces
+no art packs it loads `art-packs/` next to itself. That is what a single host with a reverse proxy (as in
+[private-server.md](private-server.md)) needs.
