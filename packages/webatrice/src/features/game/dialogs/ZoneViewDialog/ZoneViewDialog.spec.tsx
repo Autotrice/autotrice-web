@@ -80,6 +80,10 @@ function viewCards(el: HTMLElement): HTMLElement[] {
   return Array.from(el.querySelectorAll<HTMLElement>('[data-card][data-card-id]'));
 }
 
+function viewLabels(el: HTMLElement): string[] {
+  return Array.from(el.querySelectorAll<HTMLElement>('.tabular-nums')).map((label) => label.textContent ?? '');
+}
+
 afterEach(() => {
   window.localStorage.clear();
   settingsStore.reset();
@@ -237,7 +241,7 @@ describe('ZoneViewDialog', () => {
     expect(handleClose).toHaveBeenCalledWith(false);
   });
 
-  it('lists a top / bottom N view in server order, labelled by deck position', () => {
+  it('lists a top / bottom N view in server order, labelled by one-based deck position', () => {
     const { handleClose } = renderView(
       { playerId: 1, zoneName: ZoneName.DECK, numberCards: 3, isReversed: true },
       {
@@ -249,11 +253,49 @@ describe('ZoneViewDialog', () => {
     const view = panel(/^Bottom 3 cards — Trajer/);
 
     expect(viewCards(view).map((el) => el.dataset.cardId)).toEqual(['7', '8', '9']);
-    expect(within(view).getByText('Bottom')).toBeInTheDocument();
-    expect(within(view).getByText('7')).toBeInTheDocument();
+    expect(viewLabels(view)).toEqual(['8', '9', 'Bottom']);
 
     fireEvent.click(within(view).getAllByRole('button', { name: 'Common.action.close' })[0]);
     expect(handleClose).toHaveBeenCalledWith(false);
+  });
+
+  it('labels a top N view one-based, keeping Top for the first card', () => {
+    renderView(
+      { playerId: 1, zoneName: ZoneName.DECK, numberCards: 3, isReversed: false },
+      {
+        name: ZoneName.DECK,
+        cardCount: 10,
+        revealedCards: [0, 1, 2].map((id) => makeCard({ id, name: `C${id}` })),
+      },
+    );
+    const view = panel(/^Top 3 cards — Trajer/);
+
+    expect(viewCards(view).map((el) => el.dataset.cardId)).toEqual(['0', '1', '2']);
+    expect(viewLabels(view)).toEqual(['Top', '2', '3']);
+  });
+
+  it('labels a one-card library Top only', () => {
+    renderView(
+      { playerId: 1, zoneName: ZoneName.DECK, numberCards: 1, isReversed: false },
+      { name: ZoneName.DECK, cardCount: 1, revealedCards: [makeCard({ id: 0, name: 'Island' })] },
+    );
+    const view = panel(/^Top 1 cards — Trajer/);
+
+    expect(viewLabels(view)).toEqual(['Top']);
+  });
+
+  it('labels the last card of a five-card library Bottom', () => {
+    renderView(
+      { playerId: 1, zoneName: ZoneName.DECK, numberCards: 5, isReversed: false },
+      {
+        name: ZoneName.DECK,
+        cardCount: 5,
+        revealedCards: [0, 1, 2, 3, 4].map((id) => makeCard({ id, name: `C${id}` })),
+      },
+    );
+    const view = panel(/^Top 5 cards — Trajer/);
+
+    expect(viewLabels(view)).toEqual(['Top', '2', '3', '4', 'Bottom']);
   });
 
   it('drags only the local player\'s own cards', () => {
