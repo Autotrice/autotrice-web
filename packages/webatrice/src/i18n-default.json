@@ -4347,7 +4347,7 @@
     "life": "Also pay {amount} life",
     "forced": "The server can pay this one way.",
     "needsChoice": "This can be paid more than one way. Pick what to spend.",
-    "insufficient": "Your pool is {shortfall} short. Tap more lands, or pay by hand.",
+    "insufficient": "Your pool is {shortfall} short. Tap a suggested source below, or pay by hand.",
     "unsupported": "The server cannot work this cost out. Pick what to spend, or pay by hand.",
     "unsupportedCommand": "This server cannot pay costs. Pay by hand.",
     "refused": "The server refused to pay this cost. Pay by hand.",
@@ -4366,7 +4366,11 @@
     "buyback": "Buyback (return it to hand)",
     "altCost": "Alternative cost (instead of the mana cost)",
     "altCostPaid": "alternative cost",
-    "altCostRefused": "The server will not accept the alternative cost right now. Paying the normal cost."
+    "altCostRefused": "The server will not accept the alternative cost right now. Paying the normal cost.",
+    "sourcesTitle": "Mana sources",
+    "sourceTap": "Tap it",
+    "sourceChoose": "Choose",
+    "sourceSelected": "Selected"
   },
   "PlayerBoard": {
     "seat": "{name}'s seat",

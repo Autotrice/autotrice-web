@@ -70,6 +70,8 @@ export default function StackCardMenu() {
           hasX={payCost.active.hasX}
           x={payCost.active.x}
           onXChange={payCost.chooseX}
+          sourcePicks={payCost.active.sourceChoices}
+          onSourceChoose={payCost.chooseSource}
           onConfirm={payCost.confirm}
           onPayByHand={payCost.dismiss}
           onCancel={payCost.dismiss}
