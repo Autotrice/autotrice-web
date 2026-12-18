@@ -4310,7 +4310,9 @@
     "skipAll": "Skip all",
     "sacrificesOther": "Sacrifice: {what}",
     "chooseSacrifice": "Choose what to sacrifice ({what})",
-    "permanent": "permanent"
+    "permanent": "permanent",
+    "chooseSpend": "Choose which mana pays its cost",
+    "payWith": "Pay with {mana}"
   },
   "MobileSelectionActionBar": {
     "label": "Selected card actions",

@@ -27,7 +27,8 @@ export interface TapForManaOption {
  * What the server did with a tap for mana:
  * - `done`: the server tapped the permanent and added the mana through ordinary counter events.
  * - `needsChoice`: nothing changed; resend with `choice` picked from `options` (`amount` letters), or, when
- *   `sacrificeCandidates` is set, with `sacrificeCardId` picked from them (and the same `choice`).
+ *   `sacrificeCandidates` is set, with `sacrificeCardId` picked from them (and the same `choice`), or, when
+ *   `spendOptions` is set, with `spend` picked from them (and the same `choice` and `sacrificeCardId`).
  * - `unsupported`: the server does not model this ability (or lacks the command); tap by hand.
  * - `refused`: the server understood but refused (already tapped, bad choice, ...); its notice says why.
  */
@@ -41,9 +42,33 @@ export type TapForManaResult =
     detailedOptions?: TapForManaOption[];
     /** MANA-SAC: ids of the permanents the ability's sacrifice cost may take; resend one as `sacrificeCardId`. */
     sacrificeCandidates?: number[];
+    /**
+     * cockatrice-commander#1164: the ways the pool can pay the ability's own mana cost (a Signet's {1} from {U} or
+     * {B}), each as mana letters (`'U'`, `'UB'`); resend one as `spend` (see manaPoolOfLetters).
+     */
+    spendOptions?: string[];
   }
   | { status: 'unsupported'; reason: string }
   | { status: 'refused'; reason: string; failure?: CommandFailure };
+
+const POOL_LETTERS = [['w', 'W'], ['u', 'U'], ['b', 'B'], ['r', 'R'], ['g', 'G'], ['c', 'C']] as const;
+
+/** Mana letters (`'UB'`) for a pool or spend, in WUBRGC order. */
+export function lettersOfManaPool(pool: Partial<Record<'w' | 'u' | 'b' | 'r' | 'g' | 'c', number>>): string {
+  return POOL_LETTERS.map(([key, letter]) => letter.repeat(Math.max(0, pool[key] ?? 0))).join('');
+}
+
+/** The pool counts for mana letters (`'UB'` → `{ u: 1, b: 1 }`), for Command_TapForMana.spend. */
+export function manaPoolOfLetters(letters: string): Record<'w' | 'u' | 'b' | 'r' | 'g' | 'c', number> {
+  const pool = { w: 0, u: 0, b: 0, r: 0, g: 0, c: 0 };
+  for (const ch of letters.toUpperCase()) {
+    const entry = POOL_LETTERS.find(([, letter]) => letter === ch);
+    if (entry) {
+      pool[entry[0]] += 1;
+    }
+  }
+  return pool;
+}
 
 function responseOf(raw: Response): Response_TapForMana | undefined {
   return hasExtension(raw, Response_TapForMana_ext) ? getExtension(raw, Response_TapForMana_ext) : undefined;
@@ -85,6 +110,7 @@ export function tapForMana(
             amount: resp.amount ?? 1,
             ...(detailedOptions ? { detailedOptions } : {}),
             ...(resp.sacrificeCandidates?.length ? { sacrificeCandidates: [...resp.sacrificeCandidates] } : {}),
+            ...(resp.spendOptions?.length ? { spendOptions: resp.spendOptions.map(lettersOfManaPool) } : {}),
           });
           return;
         }

@@ -45,6 +45,7 @@ function PlayerBoard(props: PlayerSeatProps) {
     cardMetaByName,
     chooseManaColor,
     chooseSacrifice,
+    chooseSpend,
     chooseTapAbility,
     counterManipulation,
     dismissAllManaChoices,
@@ -165,6 +166,7 @@ function PlayerBoard(props: PlayerSeatProps) {
             remainingCount={pendingManaChoiceCount}
             onChoose={chooseManaColor}
             onChooseSacrifice={chooseSacrifice}
+            onChooseSpend={chooseSpend}
             onDismiss={dismissManaChoice}
             onDismissAll={dismissAllManaChoices}
           />

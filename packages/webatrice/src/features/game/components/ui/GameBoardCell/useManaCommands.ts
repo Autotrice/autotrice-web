@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 
 import { useWebClient } from '@cockatrice/datatrice/react';
-import type { GameCommands } from '@cockatrice/sockatrice';
+import { GameCommands } from '@cockatrice/sockatrice';
 
 export interface ManaCommands {
   tapForMana(
@@ -10,6 +10,8 @@ export interface ManaCommands {
     choice: readonly string[] | undefined,
     onResult: (result: GameCommands.TapForManaResult) => void,
     sacrificeCardId?: number,
+    /** cockatrice-commander#1164: the mana (letters, `'U'`) that pays the ability's own cost. */
+    spend?: string,
   ): void;
   undoMana(): void;
   payCost(params: GameCommands.PayCostParams, onResult: (result: GameCommands.PayCostResult) => void): void;
@@ -23,7 +25,7 @@ export function useManaCommands(gameId: number | undefined): ManaCommands | unde
       return undefined;
     }
     return {
-      tapForMana: (cardId, abilityIndex, choice, onResult, sacrificeCardId) =>
+      tapForMana: (cardId, abilityIndex, choice, onResult, sacrificeCardId, spend) =>
         webClient.request.game.tapForMana(
           gameId,
           {
@@ -31,6 +33,7 @@ export function useManaCommands(gameId: number | undefined): ManaCommands | unde
             abilityIndex,
             choice: [...(choice ?? [])],
             ...(sacrificeCardId != null ? { sacrificeCardId } : {}),
+            ...(spend ? { spend: GameCommands.manaPoolOfLetters(spend) } : {}),
           },
           onResult,
         ),

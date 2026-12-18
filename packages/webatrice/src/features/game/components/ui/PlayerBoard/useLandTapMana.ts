@@ -50,6 +50,11 @@ export interface ManaChoiceRequest {
    * one was already picked).
    */
   sacrifice?: { candidates: readonly SacrificeCandidate[]; choice?: readonly string[]; cost?: string };
+  /**
+   * cockatrice-commander#1164: instead of a colour, pick the mana (letters, `'U'`) that pays the ability's own cost;
+   * it is sent back with the colour and sacrifice already picked.
+   */
+  spend?: { options: readonly string[]; choice?: readonly string[]; sacrificeCardId?: number };
 }
 
 const MANA_LETTERS: readonly ManaColorCode[] = ['W', 'U', 'B', 'R', 'G', 'C'];
@@ -65,6 +70,7 @@ export interface ServerManaCommands {
     choice: readonly string[] | undefined,
     onResult: (result: GameCommands.TapForManaResult) => void,
     sacrificeCardId?: number,
+    spend?: string,
   ): void;
   undoMana(): void;
   /** Taps by hand (the ordinary setTapped), for a land the server leaves to the player. */
@@ -208,6 +214,7 @@ export function useLandTapMana({
       abilityIndex: number,
       choice?: readonly string[],
       sacrificeCardId?: number,
+      spend?: string,
     ) => {
       const dispatch = (idx: number) => {
         const onResult = (result: GameCommands.TapForManaResult) => {
@@ -218,6 +225,22 @@ export function useLandTapMana({
               tapByClientRef.current([card], true);
               return;
             case 'needsChoice': {
+              if (result.spendOptions && result.spendOptions.length > 0) {
+                // cockatrice-commander#1164: the pool can pay the ability's own cost more than one way.
+                setQueue((prev) => prev.concat({
+                  cardId: card.id,
+                  cardName: card.name,
+                  options: [],
+                  amount: result.amount,
+                  server: { abilityIndex: result.abilityIndex, card },
+                  spend: {
+                    options: result.spendOptions!,
+                    ...(choice && choice.length > 0 ? { choice } : {}),
+                    ...(sacrificeCardId != null ? { sacrificeCardId } : {}),
+                  },
+                }));
+                return;
+              }
               if (result.sacrificeCandidates && result.sacrificeCandidates.length > 0) {
                 // MANA-SAC: the server asks which permanent the cost sacrifices; the colour (if any) is kept.
                 const names = new Map<string, string>();
@@ -301,7 +324,9 @@ export function useLandTapMana({
               return;
           }
         };
-        if (sacrificeCardId != null) {
+        if (spend) {
+          server.tapForMana(Number(card.id), idx, choice, onResult, sacrificeCardId, spend);
+        } else if (sacrificeCardId != null) {
           server.tapForMana(Number(card.id), idx, choice, onResult, sacrificeCardId);
         } else {
           server.tapForMana(Number(card.id), idx, choice, onResult);
@@ -350,8 +375,8 @@ export function useLandTapMana({
   // A server choice the player skips leaves the land tapped with no mana, as a skipped client choice does.
   const tapSkippedByHand = useCallback(
     (skipped: readonly ManaChoiceRequest[]) => {
-      // A skipped sacrifice pick changes nothing: nothing was tapped or sacrificed yet.
-      const ids = skipped.filter((c) => c.server && !c.sacrifice).map((c) => Number(c.cardId));
+      // A skipped sacrifice or spend pick changes nothing: nothing was tapped, sacrificed or spent yet.
+      const ids = skipped.filter((c) => c.server && !c.sacrifice && !c.spend).map((c) => Number(c.cardId));
       if (serverMana && ids.length > 0) {
         serverMana.tapByHand(ids);
       }
@@ -401,6 +426,24 @@ export function useLandTapMana({
     [activeChoice, serverMana, sendServerTap],
   );
 
+  /** cockatrice-commander#1164: the player picked the mana that pays the ability's cost; the server is asked again. */
+  const chooseSpend = useCallback(
+    (spend: string) => {
+      if (activeChoice?.server && activeChoice.spend && serverMana) {
+        sendServerTap(
+          serverMana,
+          activeChoice.server.card,
+          activeChoice.server.abilityIndex,
+          activeChoice.spend.choice,
+          activeChoice.spend.sacrificeCardId,
+          spend,
+        );
+      }
+      setQueue((prev) => prev.slice(1));
+    },
+    [activeChoice, serverMana, sendServerTap],
+  );
+
   const dismissManaChoice = useCallback(() => {
     tapSkippedByHand(queue.slice(0, 1));
     setQueue((prev) => prev.slice(1));
@@ -422,6 +465,7 @@ export function useLandTapMana({
     pendingManaChoiceCount: queue.length,
     chooseManaColor,
     chooseSacrifice,
+    chooseSpend,
     dismissManaChoice,
     dismissAllManaChoices,
     /** The last land tapped for mana by the server, while "Undo mana" can be offered. */
