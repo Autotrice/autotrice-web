@@ -1,5 +1,5 @@
 [submodule "vendor/cockatrice"]
 	path = vendor/cockatrice
-	url = https://github.com/DanFLewis/cockatrice-commander.git
+	url = https://github.com/DanFLewis/autotrice.git
 	shallow = true
 	branch = commander-rules
