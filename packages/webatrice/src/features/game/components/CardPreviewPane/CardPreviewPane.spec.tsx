@@ -198,8 +198,8 @@ describe('CardPreviewPane', () => {
     expect(list).not.toBeNull();
     expect([...list.querySelectorAll('[data-effect]')].map((el) => el.getAttribute('data-effect')))
       .toEqual(['attached', 'attached-to']);
-    expect(list).toHaveTextContent('CardPreviewPane.effectAttached Aura, Equipment');
-    expect(list).toHaveTextContent('CardPreviewPane.effectAttachedTo Bear');
+    expect(list).toHaveTextContent(/CardPreviewPane\.effectAttached\s*Aura, Equipment/);
+    expect(list).toHaveTextContent(/CardPreviewPane\.effectAttachedTo\s*Bear/);
   });
 
   it('keeps showing the annotation in text mode', () => {

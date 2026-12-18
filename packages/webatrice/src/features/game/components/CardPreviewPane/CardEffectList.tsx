@@ -100,7 +100,8 @@ export const CardEffectList = memo(function CardEffectList({ card }: { card?: Pr
         <li key={kind} data-effect={kind} className="flex min-w-0 items-center gap-1.5">
           <Icon size={12} aria-hidden className="shrink-0 text-text-muted" />
           <span className="truncate">
-            {label} {value && <span className="font-medium text-text-secondary">{value}</span>}
+            {label}
+            {value && <span className="ml-1 font-medium text-text-secondary">{value}</span>}
           </span>
         </li>
       ))}

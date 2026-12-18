@@ -72,8 +72,8 @@ describe('CardEffectList', () => {
       <CardEffectList card={{ name: 'Host', attachedNames: ['Aura', 'Equipment'], attachedToName: 'Bear' }} />,
     );
     expect(kinds(container)).toEqual(['attached', 'attached-to']);
-    expect(row(container, 'attached')).toHaveTextContent('CardPreviewPane.effectAttached Aura, Equipment');
-    expect(row(container, 'attached-to')).toHaveTextContent('CardPreviewPane.effectAttachedTo Bear');
+    expect(row(container, 'attached')).toHaveTextContent(/CardPreviewPane\.effectAttached\s*Aura, Equipment/);
+    expect(row(container, 'attached-to')).toHaveTextContent(/CardPreviewPane\.effectAttachedTo\s*Bear/);
   });
 
   it('renders nothing for an empty attachment list', () => {
