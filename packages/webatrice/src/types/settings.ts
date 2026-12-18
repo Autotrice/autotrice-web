@@ -22,7 +22,6 @@ export class Setting {
 
   themeMode: ThemeMode;
   themeName: ThemeName;
-  signInCardArt: boolean;
   customIcon: string;
   playmatSettings: PlaymatSettings;
 
@@ -196,7 +195,6 @@ export const PREFERENCE_DEFAULTS: Readonly<Preferences> = Object.freeze({
   themeMode: ThemeMode.System,
   themeName: ThemeName.Graphite,
 
-  signInCardArt: true,
   customIcon: '',
 
   showShortcutsInMenus: true,
