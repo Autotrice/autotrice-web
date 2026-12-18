@@ -10,6 +10,7 @@ import {
 import { makeCard } from '@cockatrice/datatrice/testing';
 
 import { getSettings, settingsStore } from '../../../../../hooks/useSettings';
+import { createCardPreviewStore } from '../../ui/CardPreviewContext';
 import {
   battlefieldEl,
   cardEl,
@@ -43,6 +44,29 @@ describe('Battlefield', () => {
     expect(cardEl(BOLT.id, 'battlefield')).toHaveAttribute('data-card-zone', ZoneName.TABLE);
     expect(cardEl(OGRE.id, 'battlefield').style.transform).toBe('rotate(90deg)');
     expect(cardEl(BOLT.id, 'battlefield').style.transform).toBe('');
+  });
+
+  it('names the host and the attached cards in the hover preview', () => {
+    const previewStore = createCardPreviewStore();
+    const host = makeCard({ id: 30, name: 'Bear', x: 0, y: 0 });
+    const aura = makeCard({
+      id: 31, name: 'Aura', x: 3, y: 0, attachCardId: host.id, attachPlayerId: 1, attachZone: ZoneName.TABLE,
+    });
+    renderSeatCell(
+      { localPlayerId: 1, seats: [{ playerId: 1, table: [host, aura] }] },
+      1,
+      { previewStore },
+    );
+
+    act(() => {
+      fireEvent.mouseEnter(cardEl(host.id, 'battlefield').querySelector('.seat-card')!);
+    });
+    expect(previewStore.getPreviewCard()).toMatchObject({ name: 'Bear', attachedNames: ['Aura'] });
+
+    act(() => {
+      fireEvent.mouseEnter(cardEl(aura.id, 'battlefield').querySelector('.seat-card')!);
+    });
+    expect(previewStore.getPreviewCard()).toMatchObject({ name: 'Aura', attachedToName: 'Bear' });
   });
 
   it('gives the owner desktop\'s player menu on the board, and another viewer the pile views', () => {

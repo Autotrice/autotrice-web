@@ -30,6 +30,8 @@
     "effectPhasedOut": "Phased out",
     "effectSummoningSick": "Summoning sick",
     "effectDamage": "Damage",
-    "effectOwner": "Owner"
+    "effectOwner": "Owner",
+    "effectAttached": "Attached:",
+    "effectAttachedTo": "Attached to:"
   }
 }
