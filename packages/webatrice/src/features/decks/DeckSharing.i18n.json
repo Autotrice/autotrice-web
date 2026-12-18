@@ -3,6 +3,8 @@
     "shareDeck": "Share deck...",
     "title": "Share deck",
     "nameLabel": "Share name:",
+    "selectDecks": "Decks to share",
+    "noDecksSelected": "Select at least one deck to share.",
     "defaultDeckName": "Shared deck",
     "defaultDecksName": "Shared decks",
     "create": "Create share link",

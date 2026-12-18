@@ -5,6 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { Check, Copy, Link2 } from 'lucide-react';
 
+import { CheckboxField } from '@app/components';
+
 import { formatShareExpiry } from '../deckSharing';
 import { copyShareLink, type DeckShareCreateState } from '../hooks/useDeckSharing';
 import { DeckDialogFrame } from './DeckDialogFrame';
@@ -15,15 +17,22 @@ const shareDeckSchema = z.object({ name: z.string().max(MAX_SHARE_NAME_LENGTH) }
 
 type ShareDeckValues = z.infer<typeof shareDeckSchema>;
 
+export interface ShareDeckOption {
+  id: number;
+  name: string;
+}
+
 export interface ShareDeckDialogProps {
   open: boolean;
   defaultName: string;
   state: DeckShareCreateState;
+  /** Decks the share can include. More than one offers a checklist; the dialog starts with all checked. */
+  decks?: readonly ShareDeckOption[];
   onClose: () => void;
-  onCreate: (name: string) => void;
+  onCreate: (name: string, deckIds: number[]) => void;
 }
 
-export function ShareDeckDialog({ open, defaultName, state, onClose, onCreate }: ShareDeckDialogProps) {
+export function ShareDeckDialog({ open, defaultName, state, decks, onClose, onCreate }: ShareDeckDialogProps) {
   const { t } = useTranslation();
   const titleId = useId();
   const { control, handleSubmit, reset } = useForm<ShareDeckValues>({
@@ -31,12 +40,18 @@ export function ShareDeckDialog({ open, defaultName, state, onClose, onCreate }:
     resolver: zodResolver(shareDeckSchema),
   });
   const [copy, setCopy] = useState<'idle' | 'copying' | 'copied' | 'failed'>('idle');
+  const deckList = decks ?? [];
+  const multiple = deckList.length > 1;
+  const [selectedIds, setSelectedIds] = useState<ReadonlySet<number>>(() => new Set(deckList.map((deck) => deck.id)));
+  const decksRef = useRef(decks);
+  decksRef.current = decks;
   const linkRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (open) {
       reset({ name: defaultName });
       setCopy('idle');
+      setSelectedIds(new Set((decksRef.current ?? []).map((deck) => deck.id)));
     }
   }, [open, defaultName, reset]);
 
@@ -44,7 +59,23 @@ export function ShareDeckDialog({ open, defaultName, state, onClose, onCreate }:
     return null;
   }
 
-  const submit = handleSubmit(({ name }) => onCreate(name.trim() || defaultName));
+  const checkedIds = deckList.filter((deck) => selectedIds.has(deck.id)).map((deck) => deck.id);
+  const noneChecked = multiple && checkedIds.length === 0;
+  const toggleDeck = (id: number, checked: boolean) => {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      if (checked) {
+        next.add(id);
+      } else {
+        next.delete(id);
+      }
+      return next;
+    });
+  };
+  const submit = handleSubmit(({ name }) => onCreate(
+    name.trim() || defaultName,
+    multiple ? checkedIds : deckList.map((deck) => deck.id),
+  ));
   const created = state.status === 'created' ? state : null;
   const createdText = created ? t(created.copied ? 'DeckSharing.createdCopied' : 'DeckSharing.created') : '';
   const copyText = { idle: createdText, copying: '', copied: t('DeckSharing.copied'), failed: t('DeckSharing.copyFailed') }[copy];
@@ -102,29 +133,54 @@ export function ShareDeckDialog({ open, defaultName, state, onClose, onCreate }:
               <p>{t('DeckSharing.expires', { date: formatShareExpiry(created.expiresAt) })}</p>
             </>
           ) : (
-            <Controller
-              name="name"
-              control={control}
-              render={({ field, fieldState }) => (
-                <label className="block">
-                  <span className="text-xs font-medium text-text-secondary uppercase tracking-wider">
-                    {t('DeckSharing.nameLabel')}
-                  </span>
-                  <input
-                    {...field}
-                    type="text"
-                    autoFocus
-                    maxLength={MAX_SHARE_NAME_LENGTH}
-                    disabled={state.status === 'pending'}
-                    aria-invalid={fieldState.invalid}
-                    className={[
-                      'mt-1 w-full bg-bg-base border border-border-subtle rounded-md px-3 py-2 text-sm text-text-primary',
-                      'focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent',
-                    ].join(' ')}
-                  />
-                </label>
+            <>
+              <Controller
+                name="name"
+                control={control}
+                render={({ field, fieldState }) => (
+                  <label className="block">
+                    <span className="text-xs font-medium text-text-secondary uppercase tracking-wider">
+                      {t('DeckSharing.nameLabel')}
+                    </span>
+                    <input
+                      {...field}
+                      type="text"
+                      autoFocus
+                      maxLength={MAX_SHARE_NAME_LENGTH}
+                      disabled={state.status === 'pending'}
+                      aria-invalid={fieldState.invalid}
+                      className={[
+                        'mt-1 w-full bg-bg-base border border-border-subtle rounded-md px-3 py-2 text-sm text-text-primary',
+                        'focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent',
+                      ].join(' ')}
+                    />
+                  </label>
+                )}
+              />
+              {multiple && (
+                <fieldset>
+                  <legend className="flex items-baseline gap-2 text-xs font-medium text-text-secondary uppercase tracking-wider">
+                    {t('DeckSharing.selectDecks')}
+                    <span className="normal-case tracking-normal text-text-muted">
+                      ({checkedIds.length}/{deckList.length})
+                    </span>
+                  </legend>
+                  <div className="mt-1 max-h-44 overflow-y-auto rounded-md border border-border-subtle bg-bg-base p-2">
+                    {deckList.map((deck) => (
+                      <div key={deck.id} className="py-0.5">
+                        <CheckboxField
+                          value={selectedIds.has(deck.id)}
+                          onChange={(e) => toggleDeck(deck.id, e.target.checked)}
+                          disabled={state.status === 'pending'}
+                          label={deck.name}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                  {noneChecked && <p className="mt-1 text-xs text-text-muted">{t('DeckSharing.noDecksSelected')}</p>}
+                </fieldset>
               )}
-            />
+            </>
           )}
           {state.status === 'pending' && <p>{t('DeckSharing.creating')}</p>}
           <p role="status" className="sr-only">{announcement}</p>
@@ -141,7 +197,7 @@ export function ShareDeckDialog({ open, defaultName, state, onClose, onCreate }:
           {!created && (
             <button
               type="submit"
-              disabled={state.status === 'pending'}
+              disabled={state.status === 'pending' || noneChecked}
               className={[
                 'inline-flex items-center gap-1.5 px-4 py-1.5 rounded-md text-sm font-semibold',
                 'bg-accent text-on-accent hover:bg-accent-hover disabled:opacity-40 disabled:cursor-not-allowed',
