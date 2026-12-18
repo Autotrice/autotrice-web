@@ -58,6 +58,8 @@ import { BoardLayoutProvider } from './components/ui/BoardLayoutContext';
 import { FloatingPromptStackProvider } from './components/ui/FloatingPromptStack';
 import CardFlightLayer from './components/ui/CardFlights/CardFlightLayer';
 import CombatFxLayer from './components/combat/fx/CombatFxLayer';
+import StackFxLayer from './components/stackFx/StackFxLayer';
+import GameMoments from './components/GameMoments/GameMoments';
 import { GameViewportProvider, type GameViewportContextValue } from './components/ui/GameViewportContext';
 import MobileSeatSwitcher from './components/ui/MobileSeatSwitcher';
 import { ManaCastGateProvider } from './components/ui/ManaCastGateContext';
@@ -89,6 +91,7 @@ function Game() {
   return (
     <GameErrorBoundary gameId={routeGameId}>
       {game && !isStarted && routeGameId != null ? <GameLobby gameId={routeGameId} /> : <GameBoard />}
+      <GameMoments gameId={routeGameId} />
     </GameErrorBoundary>
   );
 }
@@ -393,6 +396,7 @@ export function GameBoard({ gameId: boardGameId, footer, onLeave }: GameBoardPro
                                                     <ActionRail />
                                                     <CardFlightLayer />
                                                     <CombatFxLayer />
+                                                    <StackFxLayer />
                                                   </div>
 
                                                   {layout.bottomHand && (

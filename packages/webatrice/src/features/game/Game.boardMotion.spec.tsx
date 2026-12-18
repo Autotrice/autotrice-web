@@ -44,7 +44,7 @@ describe('production board motion wiring', () => {
     settingsStore.setValue(Object.assign(settings, PREFERENCE_DEFAULTS, policy === 'Disable all'
       ? chooseAnimations(PREFERENCE_DEFAULTS, false, {
         tapAnimation: false, arrowDrawAnimation: false, lifeCounterAnimations: false, battlefieldFlash: false, zoneChangeAnimation: false,
-        combatAnimation: false,
+        combatAnimation: false, stackAnimation: false, screenAnimation: false,
       }) : {}));
     await act(async () => {
       renderWithProviders(<AppThemeProvider><Game /></AppThemeProvider>, {

@@ -75,6 +75,8 @@ export class Setting {
   battlefieldFlash: boolean;
   zoneChangeAnimation: boolean;
   combatAnimation: boolean;
+  stackAnimation: boolean;
+  screenAnimation: boolean;
   animationsChosen: boolean;
 
   openDeckInNewTab: boolean;
@@ -249,6 +251,8 @@ export const PREFERENCE_DEFAULTS: Readonly<Preferences> = Object.freeze({
   battlefieldFlash: true,
   zoneChangeAnimation: true,
   combatAnimation: true,
+  stackAnimation: true,
+  screenAnimation: true,
   animationsChosen: false,
 
   openDeckInNewTab: false,
@@ -284,4 +288,4 @@ export const PREFERENCE_DEFAULTS: Readonly<Preferences> = Object.freeze({
   masterVolume: 50,
 });
 
-export const SETTINGS_VERSION = 7;
+export const SETTINGS_VERSION = 9;

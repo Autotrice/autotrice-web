@@ -1,9 +1,10 @@
-import { useId, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { X } from 'lucide-react';
 
-import { useDialogFocus, useDialogReturnFocus, type ReturnFocusTo } from '@app/hooks';
+import { useAnimationPreference, useDialogFocus, useDialogReturnFocus, type ReturnFocusTo } from '@app/hooks';
+import { dialogEnter } from '../../services/motion/screenMotion';
 
 export interface DialogShellProps {
   isOpen: boolean;
@@ -45,17 +46,30 @@ const DialogShell = ({
     returnFocusTo: returnFocusTo ?? inheritedReturnFocusTo,
   });
 
+  const layerRef = useRef<HTMLDivElement>(null);
+  const animate = useAnimationPreference('screenAnimation');
+  useLayoutEffect(() => {
+    const layer = layerRef.current;
+    if (isOpen && animate && layer) {
+      dialogEnter(layer.querySelector('[data-dialog-backdrop]'), layer.querySelector('[role="dialog"]'));
+    }
+    // Only on opening: a setting change while the dialog is open plays nothing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
+
   if (!isOpen) {
     return null;
   }
 
   return createPortal(
     <div
+      ref={layerRef}
       data-modal-layer
       className="fixed inset-0 z-[1300] flex items-center justify-center p-4"
       onSubmit={(e) => e.stopPropagation()}
     >
       <div
+        data-dialog-backdrop
         className="absolute inset-0 bg-black/60 backdrop-blur-[2px]"
         onClick={handleClose}
       />

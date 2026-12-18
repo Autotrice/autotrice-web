@@ -184,6 +184,24 @@ export const userInterfaceSection: SettingsSection = {
             keys: ['combatAnimation', 'animationsChosen'],
           },
         },
+        {
+          id: 'stackAnimation',
+          labelKey: 'SettingsUserInterface.stackAnimation.label',
+          control: {
+            kind: 'custom',
+            component: animationToggle('stackAnimation'),
+            keys: ['stackAnimation', 'animationsChosen'],
+          },
+        },
+        {
+          id: 'screenAnimation',
+          labelKey: 'SettingsUserInterface.screenAnimation.label',
+          control: {
+            kind: 'custom',
+            component: animationToggle('screenAnimation'),
+            keys: ['screenAnimation', 'animationsChosen'],
+          },
+        },
       ],
     },
     {

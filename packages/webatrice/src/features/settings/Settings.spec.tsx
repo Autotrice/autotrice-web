@@ -142,6 +142,8 @@ describe('Settings', () => {
       battlefieldFlash: true,
       zoneChangeAnimation: true,
       combatAnimation: true,
+      stackAnimation: true,
+      screenAnimation: true,
     });
   });
 
@@ -149,6 +151,7 @@ describe('Settings', () => {
     await renderSettings();
     const switches = () => [
       'tapAnimation', 'arrowDrawAnimation', 'lifeCounterAnimations', 'battlefieldFlash', 'zoneChangeAnimation', 'combatAnimation',
+      'stackAnimation', 'screenAnimation',
     ]
       .map((key) => screen.getByRole('switch', { name: new RegExp(`SettingsUserInterface\\.${key}\\.label`) }));
 

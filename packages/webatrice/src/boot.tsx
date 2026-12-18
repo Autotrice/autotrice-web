@@ -11,6 +11,8 @@ import { extensions } from '@app/store';
 import { loadTimingMiddleware } from './store/loadTimingMiddleware';
 import { cardFlightMiddleware } from './features/game/components/ui/CardFlights/cardFlightStore';
 import { combatFxMiddleware } from './features/game/components/combat/fx/CombatFxLayer';
+import { stackFxMiddleware } from './features/game/components/stackFx/StackFxLayer';
+import { gameMomentsMiddleware } from './features/game/components/GameMoments/GameMoments';
 import { AppThemeProvider, UserAvatarProvider } from '@app/components';
 import { bootColorScheme, debugLog, followBootColorScheme, initAnalytics, installConsoleCapture } from '@app/services';
 import { preloadArtPacks } from '@app/hooks';
@@ -22,6 +24,10 @@ import './i18n';
 import './index.css';
 import { registerAfterPaint } from './services/serviceWorker/register';
 import BootSession, { prepareBootSession } from './BootSession';
+
+// The game animations read the board before each store change, so they run after the load timer.
+const ADDITIONAL_MIDDLEWARE = [loadTimingMiddleware, cardFlightMiddleware, combatFxMiddleware, stackFxMiddleware,
+  gameMomentsMiddleware];
 
 installConsoleCapture();
 debugLog.setHeader([
@@ -41,7 +47,7 @@ debugLog.setHeader([
 // classes. Without it, our mui-overrides.css never gets to color a
 // single MUI component.
 const App = ({ preparation }: { preparation: ReturnType<typeof prepareBootSession> }) => (
-  <DatatriceProvider extensions={extensions} additionalMiddleware={[loadTimingMiddleware, cardFlightMiddleware, combatFxMiddleware]}>
+  <DatatriceProvider extensions={extensions} additionalMiddleware={ADDITIONAL_MIDDLEWARE}>
     <WebClientProvider config={CLIENT_CONFIG} options={CLIENT_OPTIONS}>
       <BootSession preparation={preparation}>
         <StrictMode>

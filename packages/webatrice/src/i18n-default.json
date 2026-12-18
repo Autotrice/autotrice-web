@@ -3628,6 +3628,12 @@
       "rotateViewCCW": "Rotate view counterclockwise"
     }
   },
+  "GameMoments": {
+    "won": "Victory",
+    "wonDetail": "Every opponent has conceded.",
+    "lost": "Defeat",
+    "lostDetail": "You conceded."
+  },
   "PhaseTrack": {
     "label": "Turn phases",
     "combat": "Combat",
@@ -6578,6 +6584,12 @@
     },
     "combatAnimation": {
       "label": "Combat animations"
+    },
+    "stackAnimation": {
+      "label": "Casting, resolving and countering"
+    },
+    "screenAnimation": {
+      "label": "Screens, dialogs, and the start and end of a game"
     }
   },
   "AppUpdateNotice": {
