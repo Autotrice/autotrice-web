@@ -42,12 +42,14 @@ function PromptResponderChip() {
 }
 
 /**
- * The docked strip between the board and the hand tray. The left slot shows at most ONE primary item
+ * The docked strip between the board and the hand tray. The left slot shows the active primary item
  * (server prompt, else the first docked decision, else combat controls); the right slot holds compact
- * secondary pills (undo, commander return, partial-resolve warning, reminders). Docked decisions queue
- * behind the primary item with an "N more waiting" count. It never overlays a battlefield card and has
- * no height while every item renders nothing. A read-only view (spectator or replay) shows no action
- * buttons.
+ * secondary pills (undo, commander return, partial-resolve warning, reminders). Urgent defender blocks
+ * (`blockPanelDue`) and player-initiated interactive decisions (`ManaChoiceDialog`, `TapAbilityChoiceDialog`)
+ * stay visible next to an open prompt so the player can still assign blocks or float mana for it;
+ * server-triggered or queued dock items wait behind the prompt with an "N more waiting" count. It never
+ * overlays a battlefield card and has no height while every item renders nothing. A read-only view
+ * (spectator or replay) shows no action buttons.
  */
 export default function ActionRail() {
   const { t } = useTranslation();
@@ -84,19 +86,28 @@ export default function ActionRail() {
     setPromptMode(gameId, hasPrompt && canAnswer);
     return () => setPromptMode(gameId, false);
   }, [gameId, hasPrompt, canAnswer]);
+  const playerDecisionDue = !readOnly && (dock?.hasPlayerInitiated ?? false);
+  const showDock = hasPrompt ? playerDecisionDue : dockCount > 0;
   let primary = null;
   if (hasPrompt) {
     const promptItem = canAnswer && !readOnly ? <PromptResponderChip /> : <ServerPromptBanner inline />;
-    primary = blockPanelDue && combatVisible && !readOnly
-      ? <>{promptItem}<CombatBar inline /></>
+    const showBlock = blockPanelDue && combatVisible && !readOnly;
+    primary = showBlock || showDock
+      ? (
+        <>
+          {promptItem}
+          {showBlock && <CombatBar inline />}
+          {showDock && <DecisionDockHost />}
+        </>
+      )
       : promptItem;
-  } else if (dockCount > 0) {
+  } else if (showDock) {
     primary = <DecisionDockHost />;
   } else if (combatVisible && !readOnly) {
     primary = <CombatBar inline />;
   }
-  // The prompt owns the slot while it is open, so every docked decision waits behind it.
-  const waitingCount = readOnly ? 0 : hasPrompt ? dockCount : Math.max(0, dockCount - 1);
+  // Server-triggered / queued items wait behind an open prompt; player-initiated ones stay answerable.
+  const waitingCount = readOnly ? 0 : showDock ? Math.max(0, dockCount - 1) : dockCount;
 
   return (
     <div

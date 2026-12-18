@@ -19,15 +19,29 @@ interface DecisionDockEntry {
   seq: number;
   /** Decisions represented by this entry, including the one it shows (e.g. a mana queue's length). */
   pendingCount: number;
+  /** Interactive choices the player started themselves (e.g. tapping a land or tap ability). */
+  playerInitiated: boolean;
 }
 
 interface DecisionDockContextValue {
   hostElement: HTMLDivElement | null;
   setHostElement: (element: HTMLDivElement | null) => void;
-  register: (id: string, order: number, pendingCount?: number) => () => void;
+  register: (id: string, order: number, pendingCount?: number, playerInitiated?: boolean) => () => void;
   activeId: string | null;
   /** Total decisions waiting in the dock, counting queues behind a single dialog. */
   count: number;
+  /** True when at least one player-initiated interactive choice is registered. */
+  hasPlayerInitiated: boolean;
+}
+
+function beatsEntry(candidate: DecisionDockEntry, current: DecisionDockEntry): boolean {
+  if (candidate.playerInitiated !== current.playerInitiated) {
+    return candidate.playerInitiated;
+  }
+  if (candidate.order !== current.order) {
+    return candidate.order < current.order;
+  }
+  return candidate.seq < current.seq;
 }
 
 const DecisionDockContext = createContext<DecisionDockContextValue | null>(null);
@@ -46,15 +60,17 @@ export function DecisionDockProvider({ children }: { children: ReactNode }) {
   const [entries, setEntries] = useState<DecisionDockEntry[]>([]);
   const nextSeq = useRef(0);
 
-  const register = useCallback((id: string, order: number, pendingCount = 1) => {
+  const register = useCallback((id: string, order: number, pendingCount = 1, playerInitiated = false) => {
     const seq = nextSeq.current;
     nextSeq.current += 1;
     setEntries((prev) => {
       const existing = prev.find((entry) => entry.id === id);
       if (existing) {
-        return prev.map((entry) => (entry.id === id ? { ...entry, order, pendingCount } : entry));
+        return prev.map((entry) =>
+          (entry.id === id ? { ...entry, order, pendingCount, playerInitiated } : entry),
+        );
       }
-      return [...prev, { id, order, seq, pendingCount }];
+      return [...prev, { id, order, seq, pendingCount, playerInitiated }];
     });
     return () => setEntries((prev) => prev.filter((entry) => entry.id !== id));
   }, []);
@@ -62,7 +78,7 @@ export function DecisionDockProvider({ children }: { children: ReactNode }) {
   const activeId = useMemo(() => {
     let first: DecisionDockEntry | undefined;
     for (const entry of entries) {
-      if (!first || entry.order < first.order || (entry.order === first.order && entry.seq < first.seq)) {
+      if (!first || beatsEntry(entry, first)) {
         first = entry;
       }
     }
@@ -70,10 +86,11 @@ export function DecisionDockProvider({ children }: { children: ReactNode }) {
   }, [entries]);
 
   const count = useMemo(() => entries.reduce((total, entry) => total + entry.pendingCount, 0), [entries]);
+  const hasPlayerInitiated = useMemo(() => entries.some((entry) => entry.playerInitiated), [entries]);
 
   const value = useMemo<DecisionDockContextValue>(
-    () => ({ hostElement, setHostElement, register, activeId, count }),
-    [hostElement, register, activeId, count],
+    () => ({ hostElement, setHostElement, register, activeId, count, hasPlayerInitiated }),
+    [hostElement, register, activeId, count, hasPlayerInitiated],
   );
 
   return <DecisionDockContext.Provider value={value}>{children}</DecisionDockContext.Provider>;
@@ -101,6 +118,11 @@ export interface DecisionDockItemProps {
   pendingCount?: number;
   /** Interactive items are hidden in read-only (spectator/replay) views; informational ones stay. */
   interactive?: boolean;
+  /**
+   * Player-initiated interactive choices (tapping a land for mana or a permanent for an ability)
+   * stay visible alongside an open server prompt instead of queuing behind it.
+   */
+  playerInitiated?: boolean;
   /** Wrapper classes when rendered standalone outside `DecisionDockProvider` (e.g. unit tests). */
   fallbackClassName?: string;
   children: ReactNode;
@@ -110,6 +132,7 @@ export function DecisionDockItem({
   order = 20,
   pendingCount = 1,
   interactive = true,
+  playerInitiated = false,
   fallbackClassName,
   children,
 }: DecisionDockItemProps) {
@@ -123,8 +146,8 @@ export function DecisionDockItem({
     if (!register || suppressed) {
       return undefined;
     }
-    return register(id, order, pendingCount);
-  }, [register, id, order, pendingCount, suppressed]);
+    return register(id, order, pendingCount, playerInitiated && interactive);
+  }, [register, id, order, pendingCount, playerInitiated, interactive, suppressed]);
 
   if (!dock) {
     return (

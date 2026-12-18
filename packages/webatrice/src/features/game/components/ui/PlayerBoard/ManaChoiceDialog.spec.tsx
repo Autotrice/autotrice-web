@@ -5,7 +5,12 @@ import ManaChoiceDialog from './ManaChoiceDialog';
 
 function DockCountProbe() {
   const dock = useDecisionDock();
-  return <span data-testid="dock-count">{dock?.count}</span>;
+  return (
+    <>
+      <span data-testid="dock-count">{dock?.count}</span>
+      <span data-testid="dock-player-initiated">{String(dock?.hasPlayerInitiated)}</span>
+    </>
+  );
 }
 
 describe('ManaChoiceDialog', () => {
@@ -137,5 +142,6 @@ describe('ManaChoiceDialog', () => {
       </DecisionDockProvider>,
     );
     expect(screen.getByTestId('dock-count')).toHaveTextContent('3');
+    expect(screen.getByTestId('dock-player-initiated')).toHaveTextContent('true');
   });
 });

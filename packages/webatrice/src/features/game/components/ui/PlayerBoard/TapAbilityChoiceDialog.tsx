@@ -19,7 +19,12 @@ export interface TapAbilityChoiceDialogProps {
 
 export default function TapAbilityChoiceDialog(props: TapAbilityChoiceDialogProps) {
   return (
-    <DecisionDockItem order={1} pendingCount={props.remainingCount} fallbackClassName="flex w-full max-w-md flex-col items-center">
+    <DecisionDockItem
+      order={1}
+      pendingCount={props.remainingCount}
+      playerInitiated
+      fallbackClassName="flex w-full max-w-md flex-col items-center"
+    >
       <TapAbilityChoiceCard {...props} />
     </DecisionDockItem>
   );

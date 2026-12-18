@@ -1,26 +1,59 @@
 import { create } from '@bufbuild/protobuf';
-import { cleanup, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { Phase } from '@cockatrice/datatrice';
-import { ServerInfo_PromptSchema, ServerInfo_CombatSchema } from '@cockatrice/sockatrice/generated';
+import {
+  ServerInfo_CombatSchema,
+  ServerInfo_Prompt_Kind,
+  ServerInfo_PromptSchema,
+} from '@cockatrice/sockatrice/generated';
 
 import { createMockWebClient, renderWithProviders } from '../../../../__test-utils__';
 import { buildSeatGameState } from '../../__test-utils__/seatFixtures';
+import ServerPromptDialog from '../../dialogs/ServerPromptDialog/ServerPromptDialog';
 import { GameIdProvider } from '../ui/GameIdContext';
 import { GameReadOnlyProvider } from '../ui/GameReadOnlyContext';
+import ManaChoiceDialog from '../ui/PlayerBoard/ManaChoiceDialog';
+import TapAbilityChoiceDialog from '../ui/PlayerBoard/TapAbilityChoiceDialog';
 import ActionRail from './ActionRail';
 import { DecisionDockItem, DecisionDockProvider } from './DecisionDock';
 
 interface RailOptions {
   prompt?: 'self' | 'other';
+  promptKind?: ServerInfo_Prompt_Kind;
+  promptText?: string;
   combat?: boolean;
   readOnly?: boolean;
   defending?: boolean;
-  decisions?: Array<{ label: string; order?: number; pendingCount?: number }>;
+  decisions?: Array<{
+    label: string;
+    order?: number;
+    pendingCount?: number;
+    interactive?: boolean;
+    playerInitiated?: boolean;
+  }>;
+  extra?: React.ReactNode;
 }
 
-function DockDecision({ label, order, pendingCount }: { label: string; order?: number; pendingCount?: number }) {
+function DockDecision({
+  label,
+  order,
+  pendingCount,
+  interactive,
+  playerInitiated,
+}: {
+  label: string;
+  order?: number;
+  pendingCount?: number;
+  interactive?: boolean;
+  playerInitiated?: boolean;
+}) {
   return (
-    <DecisionDockItem order={order} pendingCount={pendingCount}>
+    <DecisionDockItem
+      order={order}
+      pendingCount={pendingCount}
+      interactive={interactive}
+      playerInitiated={playerInitiated}
+    >
       <div data-testid={`decision-${label}`}>{label}</div>
     </DecisionDockItem>
   );
@@ -39,7 +72,15 @@ function renderRail(opts: RailOptions = {}) {
   if (opts.prompt) {
     game.serverPrompt = {
       prompt: create(ServerInfo_PromptSchema, {
-        promptId: 7, casterPlayerId: 1, responderPlayerId: opts.prompt === 'self' ? 1 : 2, sourceCardName: 'Test Charm',
+        promptId: 7,
+        casterPlayerId: 1,
+        responderPlayerId: opts.prompt === 'self' ? 1 : 2,
+        sourceCardName: 'Test Charm',
+        ...(opts.promptKind != null ? { kind: opts.promptKind } : {}),
+        ...(opts.promptText != null ? { text: opts.promptText } : {}),
+        ...(opts.promptKind === ServerInfo_Prompt_Kind.UNLESS_PAY
+          ? { options: [{ label: 'Pay 1' }, { label: 'Don\'t pay' }] }
+          : {}),
       }),
       timeReceived: Date.now(),
     };
@@ -56,17 +97,22 @@ function renderRail(opts: RailOptions = {}) {
       attack: [{ attackerPlayerId: 1, attackerCardId: 3, defenderPlayerId: 2, defenderCardId: -1 }],
     });
   }
-  return renderWithProviders(
-    <GameIdProvider value={1}>
-      <GameReadOnlyProvider value={opts.readOnly ?? false}>
-        <DecisionDockProvider>
-          <ActionRail />
-          {opts.decisions?.map((decision) => <DockDecision key={decision.label} {...decision} />)}
-        </DecisionDockProvider>
-      </GameReadOnlyProvider>
-    </GameIdProvider>,
-    { preloadedState, webClient: createMockWebClient() },
-  );
+  const webClient = createMockWebClient();
+  return {
+    ...renderWithProviders(
+      <GameIdProvider value={1}>
+        <GameReadOnlyProvider value={opts.readOnly ?? false}>
+          <DecisionDockProvider>
+            <ActionRail />
+            {opts.decisions?.map((decision) => <DockDecision key={decision.label} {...decision} />)}
+            {opts.extra}
+          </DecisionDockProvider>
+        </GameReadOnlyProvider>
+      </GameIdProvider>,
+      { preloadedState, webClient },
+    ),
+    webClient,
+  };
 }
 
 const primary = () => screen.getByTestId('action-rail-primary');
@@ -129,13 +175,14 @@ describe('ActionRail', () => {
     expect(primary().children).toHaveLength(2);
   });
 
-  it('counts a queued dialog behind an open server prompt too', () => {
-    renderRail({ prompt: 'self', decisions: [{ label: 'mana', order: 0, pendingCount: 3 }] });
+  it('counts a queued server-triggered dialog behind an open server prompt too', () => {
+    renderRail({ prompt: 'self', decisions: [{ label: 'reveal', order: 5, interactive: false, pendingCount: 3 }] });
     expect(screen.getByTestId('action-rail-answering')).toBeInTheDocument();
+    expect(screen.queryByTestId('decision-reveal')).not.toBeInTheDocument();
     expect(screen.getByTestId('action-rail-waiting')).toBeInTheDocument();
   });
 
-  it('makes the server prompt the single primary decision and queues every docked decision behind it', () => {
+  it('makes the server prompt the single primary decision and queues non-player-initiated docked decisions behind it', () => {
     renderRail({ prompt: 'self', decisions: [{ label: 'a' }, { label: 'b' }] });
     expect(screen.getByTestId('action-rail-answering')).toBeInTheDocument();
     expect(screen.queryByTestId('decision-a')).not.toBeInTheDocument();
@@ -143,10 +190,122 @@ describe('ActionRail', () => {
     expect(screen.getByTestId('action-rail-waiting')).toHaveTextContent('ActionRail.moreWaiting');
   });
 
+  it('keeps player-initiated decisions visible alongside an open server prompt while queued items wait', () => {
+    renderRail({
+      prompt: 'self',
+      decisions: [
+        { label: 'reveal', order: 0, interactive: false },
+        { label: 'tap', order: 1, playerInitiated: true },
+      ],
+    });
+    expect(screen.getByTestId('action-rail-answering')).toBeInTheDocument();
+    expect(within(screen.getByTestId('decision-dock')).getByTestId('decision-tap')).toBeInTheDocument();
+    expect(screen.queryByTestId('decision-reveal')).not.toBeInTheDocument();
+    expect(screen.getByTestId('action-rail-waiting')).toHaveTextContent('ActionRail.moreWaiting');
+
+    cleanup();
+    renderRail({
+      prompt: 'other',
+      decisions: [{ label: 'mana', order: 0, playerInitiated: true }],
+    });
+    expect(screen.getByTestId('server-prompt-banner')).toBeInTheDocument();
+    expect(within(screen.getByTestId('decision-dock')).getByTestId('decision-mana')).toBeInTheDocument();
+    expect(screen.queryByTestId('action-rail-waiting')).not.toBeInTheDocument();
+  });
+
   it('hides interactive docked decisions and the queue count in read-only views', () => {
     renderRail({ readOnly: true, decisions: [{ label: 'a' }, { label: 'b' }] });
     expect(screen.queryByTestId('decision-a')).not.toBeInTheDocument();
     expect(screen.queryByTestId('decision-b')).not.toBeInTheDocument();
     expect(screen.queryByTestId('action-rail-waiting')).not.toBeInTheDocument();
+
+    cleanup();
+    renderRail({
+      readOnly: true,
+      prompt: 'other',
+      decisions: [{ label: 'mana', order: 0, playerInitiated: true }],
+    });
+    expect(screen.getByTestId('server-prompt-banner')).toBeInTheDocument();
+    expect(screen.queryByTestId('decision-mana')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('action-rail-waiting')).not.toBeInTheDocument();
+  });
+
+  it('keeps ManaChoiceDialog visible and answerable when opened while an UNLESS_PAY server prompt is open', () => {
+    const onChoose = vi.fn();
+    const onDismiss = vi.fn();
+    const { webClient } = renderRail({
+      prompt: 'self',
+      promptKind: ServerInfo_Prompt_Kind.UNLESS_PAY,
+      promptText: 'Pay 1, or opponent draws a card?',
+      extra: (
+        <>
+          <ServerPromptDialog />
+          <ManaChoiceDialog
+            choice={{ cardId: '10', cardName: 'Hallowed Fountain', options: ['W', 'U'], amount: 1 }}
+            remainingCount={1}
+            onChoose={onChoose}
+            onDismiss={onDismiss}
+            onDismissAll={vi.fn()}
+          />
+        </>
+      ),
+    });
+
+    expect(screen.getByTestId('server-prompt-unless-pay')).toBeInTheDocument();
+    expect(screen.getByTestId('action-rail-answering')).toBeInTheDocument();
+    const dock = screen.getByTestId('decision-dock');
+    expect(within(dock).getByTestId('mana-choice-dialog')).toBeInTheDocument();
+    expect(screen.queryByTestId('action-rail-waiting')).not.toBeInTheDocument();
+
+    fireEvent.click(within(dock).getByRole('button', { name: 'Blue' }));
+    expect(onChoose).toHaveBeenCalledWith('U');
+
+    fireEvent.keyDown(window, { key: 'w' });
+    expect(onChoose).toHaveBeenCalledWith('W');
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+    expect(webClient.request.game.promptResponse).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pay 1' }));
+    expect(webClient.request.game.promptResponse).toHaveBeenCalledWith(1, { promptId: 7, option: [0] });
+  });
+
+  it('keeps TapAbilityChoiceDialog visible and answerable when opened while a server prompt is open', () => {
+    const onChoose = vi.fn();
+    renderRail({
+      prompt: 'self',
+      promptKind: ServerInfo_Prompt_Kind.UNLESS_PAY,
+      promptText: 'Pay 1, or opponent draws a card?',
+      extra: (
+        <>
+          <ServerPromptDialog />
+          <TapAbilityChoiceDialog
+            choice={{
+              cardId: 42,
+              cardName: 'Test Keeper',
+              abilities: [{
+                index: 0,
+                text: 'Add {G}.',
+                cost: 'T',
+                isManaAbility: false,
+                isCycling: false,
+                automated: true,
+                reason: '',
+              }],
+            }}
+            remainingCount={1}
+            onChoose={onChoose}
+            onDismiss={vi.fn()}
+            onDismissAll={vi.fn()}
+          />
+        </>
+      ),
+    });
+
+    const dock = screen.getByTestId('decision-dock');
+    expect(within(dock).getByTestId('tap-ability-choice-dialog')).toBeInTheDocument();
+    fireEvent.click(within(dock).getByText('Add {G}.'));
+    expect(onChoose).toHaveBeenCalledWith(0);
   });
 });

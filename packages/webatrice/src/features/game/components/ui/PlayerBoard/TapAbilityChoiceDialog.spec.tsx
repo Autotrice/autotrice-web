@@ -7,7 +7,12 @@ import TapAbilityChoiceDialog from './TapAbilityChoiceDialog';
 
 function DockCountProbe() {
   const dock = useDecisionDock();
-  return <span data-testid="dock-count">{dock?.count}</span>;
+  return (
+    <>
+      <span data-testid="dock-count">{dock?.count}</span>
+      <span data-testid="dock-player-initiated">{String(dock?.hasPlayerInitiated)}</span>
+    </>
+  );
 }
 
 const ABILITIES: CardAbility[] = [
@@ -78,5 +83,6 @@ describe('TapAbilityChoiceDialog', () => {
       </DecisionDockProvider>,
     );
     expect(screen.getByTestId('dock-count')).toHaveTextContent('2');
+    expect(screen.getByTestId('dock-player-initiated')).toHaveTextContent('true');
   });
 });
