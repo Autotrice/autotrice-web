@@ -1,0 +1,69 @@
+import { render } from '@testing-library/react';
+
+import { CardEffectList } from './CardEffectList';
+
+const ALL = {
+  name: 'Grizzly Bears',
+  pt: '4/5',
+  basePT: '2/4',
+  eotBuffs: '+2/+2, trample',
+  copyOf: 'Grizzly Bears',
+  prepared: true,
+  suspected: true,
+  phasedOut: true,
+  summoningSick: true,
+  damage: 3,
+  originalOwnerName: 'Alice',
+};
+
+const kinds = (container: HTMLElement) => (
+  [...container.querySelectorAll('[data-effect]')].map((el) => el.getAttribute('data-effect'))
+);
+const row = (container: HTMLElement, kind: string) => container.querySelector(`[data-effect="${kind}"]`) as HTMLElement;
+
+describe('CardEffectList', () => {
+  it('renders nothing without an effect', () => {
+    const { container, rerender } = render(<CardEffectList card={{ name: 'Grizzly Bears' }} />);
+    expect(container).toBeEmptyDOMElement();
+    rerender(<CardEffectList />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('lists every effect in a fixed order, with its values', () => {
+    const { container } = render(<CardEffectList card={ALL} />);
+    expect(kinds(container)).toEqual([
+      'pt-delta', 'eot-buffs', 'copy-of', 'prepared', 'suspected',
+      'phased-out', 'summoning-sick', 'damage', 'owner',
+    ]);
+    expect(row(container, 'pt-delta')).toHaveTextContent('+2/+1');
+    expect(row(container, 'eot-buffs')).toHaveTextContent('+2/+2, trample');
+    expect(row(container, 'copy-of')).toHaveTextContent('Grizzly Bears');
+    expect(row(container, 'owner')).toHaveTextContent('Alice');
+    expect(row(container, 'damage')).toHaveTextContent('3');
+  });
+
+  it.each([
+    ['3/4', '2/4', '+1/+0'],
+    ['1/2', '2/2', '-1/+0'],
+    ['2/1', '2/2', '+0/-1'],
+  ])('shows %s against %s as the P/T delta %s', (pt, basePT, expected) => {
+    const { container } = render(<CardEffectList card={{ name: 'Bears', pt, basePT }} />);
+    expect(kinds(container)).toEqual(['pt-delta']);
+    expect(row(container, 'pt-delta')).toHaveTextContent(expected);
+  });
+
+  it.each([
+    ['3/4', '3/4'],
+    ['3/4', undefined],
+    [undefined, '2/4'],
+    ['*', '2/2'],
+  ])('shows no delta row for %s against %s', (pt, basePT) => {
+    const { container } = render(<CardEffectList card={{ name: 'Bears', pt, basePT }} />);
+    expect(container.querySelector('[data-effect="pt-delta"]')).toBeNull();
+  });
+
+  it('renders one effect on its own', () => {
+    const { container } = render(<CardEffectList card={{ name: 'Bears', suspected: true }} />);
+    expect(kinds(container)).toEqual(['suspected']);
+  });
+});

@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { getSettings, settingsStore } from '../../../../../hooks/useSettings';
 
 import { useHighlightedAbilitySource } from '../abilitySourceHighlight';
+import { CardPreviewProvider, createCardPreviewStore } from '../CardPreviewContext';
 import Card from './SeatCard';
 
 const cardFaceRender = vi.hoisted(() => vi.fn());
@@ -330,5 +331,81 @@ describe('SeatCard image', () => {
   it('keeps a name that is only the word Token', () => {
     const { container } = render(<Card name="Token" scryfallId="" />);
     expect(imgSrc(container)).toBe('https://api.scryfall.com/cards/named?exact=Token&format=image&version=large');
+  });
+});
+
+describe('SeatCard hover preview', () => {
+  const enter = (container: HTMLElement) => {
+    act(() => {
+      fireEvent.mouseEnter(container.querySelector('.seat-card') as HTMLElement);
+    });
+  };
+
+  it('publishes every modifier the card carries', () => {
+    const store = createCardPreviewStore();
+    const counters = [{ id: 100, value: 2, counterType: '+1/+1' }];
+    const { container } = render(
+      <CardPreviewProvider store={store}>
+        <Card
+          name="Grizzly Bears"
+          scryfallId={ID}
+          imageUri="https://example.test/bears.png"
+          pt="4/4"
+          basePT="2/2"
+          annotation="buff"
+          originalOwnerName="Alice"
+          foil="surge"
+          counters={counters}
+          eotBuffs="+2/+2, trample"
+          copyOf="Grizzly Bears"
+          summoningSick
+          suspected
+          prepared
+          phasedOut
+          damage={2}
+        />
+      </CardPreviewProvider>,
+    );
+    enter(container);
+    expect(store.getPreviewCard()).toMatchObject({
+      name: 'Grizzly Bears',
+      scryfallId: ID,
+      imageUri: 'https://example.test/bears.png',
+      pt: '4/4',
+      basePT: '2/2',
+      annotation: 'buff',
+      originalOwnerName: 'Alice',
+      foil: 'surge',
+      counters,
+      eotBuffs: '+2/+2, trample',
+      copyOf: 'Grizzly Bears',
+      summoningSick: true,
+      suspected: true,
+      prepared: true,
+      phasedOut: true,
+      damage: 2,
+    });
+  });
+
+  it('publishes nothing for a face-down card', () => {
+    const store = createCardPreviewStore();
+    const { container } = render(
+      <CardPreviewProvider store={store}>
+        <Card name="Morph" faceDown eotBuffs="+2/+2" prepared />
+      </CardPreviewProvider>,
+    );
+    enter(container);
+    expect(store.getPreviewCard()).toBeNull();
+  });
+
+  it('keeps the plain payload for a card with no modifiers', () => {
+    const store = createCardPreviewStore();
+    const { container } = render(
+      <CardPreviewProvider store={store}>
+        <Card name="Grizzly Bears" />
+      </CardPreviewProvider>,
+    );
+    enter(container);
+    expect(store.getPreviewCard()).toEqual({ name: 'Grizzly Bears' });
   });
 });

@@ -9,6 +9,7 @@ import PreviewCardImage from '../ui/PreviewCardImage/PreviewCardImage';
 import { useGameId } from '../ui/GameIdContext';
 import CardSupportBadge from './CardSupportBadge';
 import { CardCounterList } from './CardCounterList';
+import { CardEffectList } from './CardEffectList';
 import { useCardPreviewPane, type PreviewMode } from './useCardPreviewPane';
 
 const MODES: ReadonlyArray<{ mode: PreviewMode; key: string }> = [
@@ -138,6 +139,7 @@ export default function CardPreviewPane() {
                 )
               )}
               {!override && <CardCounterList counters={hoveredCard?.counters} />}
+              {!override && <CardEffectList card={hoveredCard} />}
               {showText && (
                 activeCard ? (
                   <div
