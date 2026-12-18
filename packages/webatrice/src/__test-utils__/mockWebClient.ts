@@ -36,6 +36,7 @@ export function createMockWebClient() {
         joinRoom: vi.fn(),
         deckList: vi.fn(),
         deckDownload: vi.fn(),
+        deckHistoryList: vi.fn(),
         deckUpload: vi.fn(),
         deckUpdate: vi.fn(),
         deckDel: vi.fn(),

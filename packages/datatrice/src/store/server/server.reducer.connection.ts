@@ -64,6 +64,7 @@ export const initialState: ServerState = {
   replays: {},
   backendDecks: null,
   downloadedDeck: null,
+  deckHistory: null,
   deckSharesMine: null,
   publicDecks: {},
   downloadedReplay: null,

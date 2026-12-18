@@ -78,6 +78,7 @@ const session = {
   updateServerDeck: vi.fn(),
   updateServerDeckFailed: vi.fn(),
   downloadServerDeck: vi.fn(),
+  deckHistoryListed: vi.fn(),
   createServerDeckDir: vi.fn(),
   deleteServerDeckDir: vi.fn(),
   replayList: vi.fn(),

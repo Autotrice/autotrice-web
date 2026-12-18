@@ -3,6 +3,7 @@ import { WebsocketTypes } from '@cockatrice/sockatrice/types';
 
 import { createStore } from '../store/createStore';
 import {
+  DeckVersionInfoSchema,
   Event_GameJoinedSchema,
   Event_NotifyUserSchema,
   Event_NotifyUser_NotificationType,
@@ -10,6 +11,7 @@ import {
   Event_ServerShutdownSchema,
   Event_UserMessageSchema,
   Response_DeckDownloadSchema,
+  Response_DeckHistoryListSchema,
   Response_DeckListSchema,
   Response_DeckShareCreateSchema,
   Response_DeckShareListSchema,
@@ -622,6 +624,18 @@ describe('SessionResponseImpl forwards', () => {
     const response = create(Response_DeckDownloadSchema, { deck });
     impl.downloadServerDeck(42, response);
     expect(dispatch).toHaveBeenCalledWith(ServerActions.deckDownloaded({ deckId: 42, deck }));
+  });
+
+  it('deckHistoryListed forwards the versions with the deck id and request id', () => {
+    const { impl, dispatch } = setup();
+    const versions = [
+      create(DeckVersionInfoSchema, { versionNo: 2, createdAt: 10n, createdByClientid: 'abc', content: '<cod/>' }),
+      create(DeckVersionInfoSchema, { versionNo: 1, createdAt: 5n, createdByClientid: 'abc', content: '<cod/>' }),
+    ];
+    impl.deckHistoryListed(42, create(Response_DeckHistoryListSchema, { versions }), 'req-1');
+    expect(dispatch).toHaveBeenCalledWith(
+      ServerActions.deckHistoryListed({ deckId: 42, versions, requestId: 'req-1' }),
+    );
   });
 
   it('replayDownloaded unwraps response.replayData into the replayDownloaded payload', () => {

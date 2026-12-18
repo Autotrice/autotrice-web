@@ -8,6 +8,8 @@ import { WebClient } from '../../WebClient';
 import { CommandFailure } from '../../types/CommandFailure';
 import {
   Command_DeckDownloadPublic_ext,
+  Command_DeckHistoryList_ext,
+  Command_DeckHistoryListSchema,
   Command_DeckListOtherUser_ext,
   Command_DeckSetVisibility_ext,
   Command_DeckShareCreate_ext,
@@ -19,6 +21,7 @@ import {
   Command_DeckUpload_ext,
   Command_DeckUploadSchema,
   Response_DeckDownload_ext,
+  Response_DeckHistoryList_ext,
   Response_DeckList_ext,
   Response_DeckShareCreate_ext,
   Response_DeckShareDownload_ext,
@@ -29,6 +32,7 @@ import {
 } from '../../generated';
 
 import { deckDownloadPublic } from './deckDownloadPublic';
+import { deckHistoryList } from './deckHistoryList';
 import { deckListOtherUser } from './deckListOtherUser';
 import { deckSetVisibility } from './deckSetVisibility';
 import { deckShareCreate } from './deckShareCreate';
@@ -73,6 +77,31 @@ describe('deckShareCreate', () => {
     deckShareCreate({ name: 'Cube', folderPath: 'cubes' });
     invokeOnError(Response_ResponseCode.RespTooManyRequests);
     expect(WebClient.instance.response.session.deckShareCreated).not.toHaveBeenCalled();
+  });
+});
+
+describe('deckHistoryList', () => {
+  it('sends Command_DeckHistoryList for the deck expecting Response_DeckHistoryList', () => {
+    deckHistoryList(4);
+    expect(WebClient.instance.protobuf.sendSessionCommand).toHaveBeenCalledWith(
+      Command_DeckHistoryList_ext,
+      expect.objectContaining({ deckId: 4 }),
+      expect.objectContaining({ responseExt: Response_DeckHistoryList_ext })
+    );
+  });
+
+  it('passes a limit through when given', () => {
+    deckHistoryList(4, 5);
+    const sent = (WebClient.instance.protobuf.sendSessionCommand as Mock).mock.calls.at(-1)![1];
+    expect(sent).toMatchObject({ deckId: 4, limit: 5 });
+    expect(sent).toHaveProperty('$typeName', Command_DeckHistoryListSchema.typeName);
+  });
+
+  it('forwards the versions keyed by deck id', () => {
+    deckHistoryList(4);
+    const resp = { versions: [{ versionNo: 2, content: '<cod/>' }] };
+    invokeOnSuccess(resp);
+    expect(WebClient.instance.response.session.deckHistoryListed).toHaveBeenCalledWith(4, resp);
   });
 });
 
@@ -211,6 +240,7 @@ describe.each(Object.values(CommandFailure))('deck sharing transport failures: %
     ['deckListOtherUser', () => deckListOtherUser('bob'), 'bob'],
     ['deckSetVisibility', () => deckSetVisibility({ deckId: 4, isPublic: true }), '4'],
     ['deckDownloadPublic', () => deckDownloadPublic(4), '4'],
+    ['deckHistoryList', () => deckHistoryList(4), '4'],
   ] as const)('forwards the command, target and reason for %s', (command, send, target) => {
     send();
     invokeOnError(Response_ResponseCode.RespNotConnected, {}, failure);

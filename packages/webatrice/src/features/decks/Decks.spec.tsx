@@ -222,6 +222,49 @@ describe('Decks sharing (Servatrice 3.1)', () => {
   });
 });
 
+describe('Decks version history', () => {
+  const storage = create(Response_DeckListSchema, {
+    root: create(ServerInfo_DeckStorage_FolderSchema, {
+      items: [
+        create(ServerInfo_DeckStorage_TreeItemSchema, {
+          id: 3, name: 'Burn', file: create(ServerInfo_DeckStorage_FileSchema, { creationTime: 1 }),
+        }),
+      ],
+    }),
+  });
+  const deckXml = '<?xml version="1.0"?><cockatrice_deck version="1"><deckname>Burn</deckname>'
+    + '<zone name="main"><card number="1" name="Sol Ring"/></zone></cockatrice_deck>';
+
+  function renderStorage(preloadedState = connectedState) {
+    const rendered = renderWithProviders(<Decks />, { preloadedState });
+    act(() => {
+      rendered.store.dispatch(server.Actions.backendDecks({ deckList: storage }));
+    });
+    return rendered;
+  }
+
+  it('opens the history dialog for the deck whose menu was used', async () => {
+    const { store, webClient } = renderStorage();
+    // Let the list's async summary load settle, then provide the deck document it asked for.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    act(() => {
+      store.dispatch(server.Actions.deckDownloaded({ deckId: 3, deck: deckXml }));
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'DeckActionsMenu.more' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'DeckActionsMenu.history' }));
+    expect(screen.getByRole('dialog', { name: 'Version history' })).toBeInTheDocument();
+    expect(webClient.request.session.deckHistoryList).toHaveBeenCalledWith(3, undefined, expect.any(String));
+  });
+
+  it('offers no history item while disconnected', () => {
+    renderStorage(disconnectedState);
+    fireEvent.click(screen.getByRole('button', { name: 'DeckActionsMenu.more' }));
+    expect(screen.queryByRole('menuitem', { name: 'DeckActionsMenu.history' })).toBeNull();
+  });
+});
+
 describe('Decks shortcuts', () => {
   it('opens the create dialog on New Deck (Ctrl+Alt+N) and the import dialog on Load Deck (Ctrl+O)', async () => {
     const user = userEvent.setup();
