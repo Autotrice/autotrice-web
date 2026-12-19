@@ -1629,6 +1629,8 @@
     "resetAction": "Reset to default",
     "resetNamedAction": "Reset {action} to default",
     "conflictWarning": "Conflicts with: {actions}",
+    "browserReservedWarning": "Reserved by the browser: {keys}",
+    "browserReservedExplanation": "The browser handles this key first, so the app may never receive it.",
     "recording": "Press a key combination…",
     "recordingHint": "Press Esc to cancel. Add additional combinations to support multiple bindings for one action.",
     "save": "Save",
