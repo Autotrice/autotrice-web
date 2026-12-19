@@ -4,6 +4,7 @@ import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useAppDispatch } from '@app/store';
+import { usePreference, useSettings } from '@app/hooks';
 import { lookupCard } from '@app/services';
 import { metadataFromLookup, sortHandCards } from './sortHandCards';
 import { CardDTO } from '../../../../services/dexie/DexieDTOs/CardDTO';
@@ -28,6 +29,8 @@ export function useHandDialogActions({
 }: UseHandDialogActionsArgs): HandDialogActions {
   const { t } = useTranslation();
   const dispatch = useAppDispatch();
+  const { update } = useSettings();
+  const startingHandSize = usePreference('startingHandSize');
   const { gameId, webClient, readGame, readLocalPlayer } = env;
   const { setPrompt } = set;
 
@@ -44,7 +47,7 @@ export function useHandDialogActions({
     setPrompt({
       title: t('GamePrompt.mulligan.title'),
       label: t('GamePrompt.library.numberOfCards'),
-      initialValue: '7',
+      initialValue: String(startingHandSize),
       helperText: t('GamePrompt.mulligan.helper'),
       validate: (v) => {
         if (!/^-?\d+$/.test(v)) {
@@ -59,11 +62,12 @@ export function useHandDialogActions({
       onSubmit: (value) => {
         const input = Number(value);
         const resolved = input < 1 ? handSize + input : input;
+        void update({ startingHandSize: resolved });
         webClient.request.game.mulligan(gameId, { number: resolved });
         setPrompt(null);
       },
     });
-  }, [gameId, readLocalPlayer, webClient, setPrompt, t]);
+  }, [gameId, readLocalPlayer, webClient, setPrompt, t, startingHandSize, update]);
 
   const handleRequestSortHandBy = useCallback(
     (key: HandSortKey) => {

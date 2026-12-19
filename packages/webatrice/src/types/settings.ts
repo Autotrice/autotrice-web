@@ -53,6 +53,8 @@ export class Setting {
 
   horizontalHand: boolean;
   leftJustifiedHand: boolean;
+  /** The mulligan size chosen last time; the next mulligan prompt starts from it (desktop parity). */
+  startingHandSize: number;
 
   invertVerticalCoordinate: boolean;
   /** Place battlefield cards anywhere instead of on the grid; positions are shared with every player. */
@@ -293,6 +295,7 @@ export const PREFERENCE_DEFAULTS: Readonly<Preferences> = Object.freeze({
 
   horizontalHand: true,
   leftJustifiedHand: false,
+  startingHandSize: 7,
 
   invertVerticalCoordinate: false,
   battlefieldFreeform: false,
