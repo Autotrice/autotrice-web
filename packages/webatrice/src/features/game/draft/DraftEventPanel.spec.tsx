@@ -113,6 +113,19 @@ describe('GameLobby — Draft Commander', () => {
     expect(navigateSpy).toHaveBeenLastCalledWith('/decks?draftPool=1');
   });
 
+  it('lets the host resolve a departed player\'s pick', () => {
+    const state = draftState();
+    delete state.games.games[1].players[2];
+    state.games.games[1].seatOrder = [1];
+    const webClient = createMockWebClient() as unknown as WebClient;
+    const { store } = renderWithProviders(<GameLobby gameId={1} />, { preloadedState: state, webClient });
+    act(() => {
+      store.dispatch(started());
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'DraftEventPanel.resolve' }));
+    expect(webClient.request.rooms.draftPick).toHaveBeenCalledWith(1, 1, 0, 'Bob');
+  });
+
   it('shows no deck or ready controls while the draft runs', () => {
     const { store } = renderDraft();
     act(() => {

@@ -234,6 +234,23 @@ export function DraftEventPanel({ gameId }: { gameId: number }) {
     navigate(`${RouteEnum.DECKS}?draftPool=${gameId}`);
   };
 
+  const resolve = (name: string) => {
+    void webClient.request.rooms.draftPick(roomId, gameId, 0, name).then((result) => {
+      if (!result.ok) {
+        setRefusal(result.draft?.message || t('DraftEventPanel.refused.pick'));
+      }
+    });
+  };
+
+  const presentNames = new Set(
+    (game.seatOrder ?? [])
+      .map((id) => game.players[id]?.properties.userInfo?.name)
+      .filter((name): name is string => !!name),
+  );
+  const absentSeats = started && !state?.complete && isHost
+    ? started.seat.filter((name) => !presentNames.has(name))
+    : [];
+
   const waiting = started && !state?.complete && (state?.picked || state?.waiting);
 
   return (
@@ -397,6 +414,19 @@ export function DraftEventPanel({ gameId }: { gameId: number }) {
             <Button size="sm" icon={<Sparkles size={13} aria-hidden />} onClick={buildDeck}>
               {t('DraftEventPanel.buildDeck')}
             </Button>
+          </div>
+        </div>
+      )}
+
+      {absentSeats.length > 0 && (
+        <div className="space-y-1 text-center">
+          <p className="text-xs text-text-muted">{t('DraftEventPanel.absent')}</p>
+          <div className="flex flex-wrap justify-center gap-1">
+            {absentSeats.map((name) => (
+              <Button key={name} size="sm" onClick={() => resolve(name)}>
+                {t('DraftEventPanel.resolve', { name })}
+              </Button>
+            ))}
           </div>
         </div>
       )}
