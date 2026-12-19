@@ -14,6 +14,8 @@
     "targetChip": "→ {name}",
     "targetChipLabel": "Targets {name}",
     "groupBadge": "x{count}",
+    "groupItemLabel": "{card}, {count} grouped triggers, controlled by {name}",
+    "groupTooltip": "{card} ×{count}: {text}",
     "resolveOne": "Resolve one",
     "resolveN": "Resolve {count}",
     "resolveAll": "Resolve all ({count})",
