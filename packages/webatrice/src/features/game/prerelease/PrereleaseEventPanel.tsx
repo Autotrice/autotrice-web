@@ -357,7 +357,7 @@ export function PrereleaseEventPanel({ gameId }: { gameId: number }) {
                           : t('PrereleaseEventPanel.byeFor', { name: names[0] ?? '' })}
                     </td>
                     <td className={`${CELL} text-right whitespace-nowrap`}>
-                      {!table.hasResult && table.gameId > 0 && (
+                      {!table.hasResult && names.length > 1 && (
                         <span className="mr-2 text-xs text-text-muted">{t('PrereleaseEventPanel.resultPending')}</span>
                       )}
                       {isHost && !finished && names.length > 1 && (
