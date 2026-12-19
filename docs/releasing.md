@@ -55,6 +55,19 @@ Then:
 - Add a `PROMOTE_TOKEN` repository secret: a PAT with `contents: write`, used by Promote to push the tag (tags pushed with the default `GITHUB_TOKEN` do not trigger other workflows).
 - Protect `prod-*` tags with a ruleset so only maintainers can push promotions.
 
+### Cloudflare Pages instead of a droplet
+
+An environment can deploy to a Cloudflare Pages direct-upload project instead of the droplet. Give it:
+
+| Name | Kind | Purpose |
+| --- | --- | --- |
+| `PAGES_PROJECT` | variable | Pages project to upload the release to (`autotrice-prod` for prod) |
+| `CLOUDFLARE_ACCOUNT_ID` | variable | Cloudflare account that owns the project |
+| `CLOUDFLARE_API_TOKEN` | secret | API token with Pages: Edit on that account |
+| `SITE_URL` | variable | Public URL, used by the smoke test (`https://autotrice.com` for prod) |
+
+With `PAGES_PROJECT` set, the SSH secrets are not needed and the droplet steps are skipped. The release build also reads the repository variable `VITE_SERVER_URL`, the game server the hosted client connects to.
+
 ## Rolling back
 
 `prod-*` tags are immutable, so roll back by re-running the **Deploy Prod** workflow run for the release you want to restore (Actions → Deploy Prod → pick the older tag's run → Re-run all jobs), then approving it again.

@@ -8,6 +8,10 @@ name: Deploy
 #
 # The GitHub environment supplies the per-target secrets/vars (SSH key, host,
 # SITE_URL, RR_GA_KEY) and, for prod, the required-reviewer approval gate.
+#
+# An environment with a PAGES_PROJECT variable deploys to that Cloudflare Pages
+# project instead of the droplet. It also needs the CLOUDFLARE_ACCOUNT_ID
+# variable and the CLOUDFLARE_API_TOKEN secret (a token with Pages: Edit).
 
 on:
   workflow_call:
@@ -94,6 +98,7 @@ jobs:
           echo "Deploying commit \`$sha\` to $SITE_URL" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Set up SSH
+        if: ${{ vars.PAGES_PROJECT == '' }}
         uses: shimataro/ssh-key-action@87a8f067114a8ce263df83e9ed5c849953548bc3  # v2.8.1
         with:
           key: ${{ secrets.RR_PRIVATE_SSH_KEY }}
@@ -101,6 +106,7 @@ jobs:
           name: deploy_key
 
       - name: Sync release to droplet
+        if: ${{ vars.PAGES_PROJECT == '' }}
         env:
           DEPLOY_USER: ${{ secrets.RR_DEPLOY_USER }}
           DEPLOY_HOST: ${{ secrets.RR_DEPLOY_HOST }}
@@ -108,6 +114,18 @@ jobs:
           rsync -avz --delete \
             -e "ssh -i ~/.ssh/deploy_key -p 4924 -o StrictHostKeyChecking=accept-new" \
             ./build/ "$DEPLOY_USER@$DEPLOY_HOST:"
+
+      - name: Deploy release to Cloudflare Pages
+        if: ${{ vars.PAGES_PROJECT != '' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          PAGES_PROJECT: ${{ vars.PAGES_PROJECT }}
+          RELEASE_SHA: ${{ steps.sha.outputs.sha }}
+        run: |
+          npx --yes wrangler@4 pages deploy ./build \
+            --project-name "$PAGES_PROJECT" --branch main \
+            --commit-hash "$RELEASE_SHA" --commit-dirty=true
 
       # Smoke test: confirm the live site is up and serving the SHA we just
       # rsynced. prebuild.js writes the commit SHA into public/version.txt,
