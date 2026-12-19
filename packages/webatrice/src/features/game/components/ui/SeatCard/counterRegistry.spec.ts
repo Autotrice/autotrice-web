@@ -1,4 +1,11 @@
-import { counterDefinition, counterRender, fallbackFor, OVERFLOW_COLOUR } from './counterRegistry';
+import {
+  ADDABLE_COUNTER_TYPES,
+  counterDefinition,
+  counterRender,
+  fallbackFor,
+  normalizeCounterType,
+  OVERFLOW_COLOUR,
+} from './counterRegistry';
 
 describe('counterRegistry', () => {
   it('maps the W1 types to their render modes', () => {
@@ -26,9 +33,19 @@ describe('counterRegistry', () => {
     expect(counterDefinition(' STUN ')).toBe(counterDefinition('stun'));
   });
 
-  it('has no entry for oil, which draws as a fallback token', () => {
-    expect(counterDefinition('oil')).toBeUndefined();
+  it('registers oil as a token with a lucide glyph', () => {
+    expect(counterDefinition('oil')?.render).toBe('token');
+    expect(counterDefinition('oil')?.glyph?.kind).toBe('lucide');
     expect(counterRender('oil')).toBe('token');
+  });
+
+  it('looks oil up case-insensitively', () => {
+    expect(counterDefinition('Oil')).toBe(counterDefinition('oil'));
+    expect(counterDefinition(normalizeCounterType(' OIL '))).toBe(counterDefinition('oil'));
+  });
+
+  it('offers oil exactly once in the add-counter menu', () => {
+    expect(ADDABLE_COUNTER_TYPES.filter((type) => type === 'oil')).toHaveLength(1);
   });
 
   it('folds spaces, underscores and case so Forge keyword names resolve', () => {
