@@ -37,6 +37,16 @@ describe('activateAbility', () => {
     expect(send.mock.calls[0][2].payCost).toBe(true);
   });
 
+  it('passes x through when the cost has X', () => {
+    activateAbility(gameId, { cardId: 12, abilityIndex: 0, payCost: true, x: 3 }, () => {});
+    expect(send.mock.calls[0][2].x).toBe(3);
+  });
+
+  it('leaves x unset when no X was chosen', () => {
+    activateAbility(gameId, { cardId: 12, abilityIndex: 0, payCost: true }, () => {});
+    expect(Object.prototype.hasOwnProperty.call(send.mock.calls[0][2], 'x')).toBe(false);
+  });
+
   it('sends zone hand and cycle for a cycling request', () => {
     activateAbility(gameId, { cardId: 8, abilityIndex: 0, cycle: true, payCost: true }, () => {});
     expect(send.mock.calls[0][2]).toEqual(expect.objectContaining({ cardId: 8, zone: 'hand', cycle: true, payCost: true }));

@@ -15,6 +15,8 @@ export interface ActivateAbilityParams {
   zone?: 'table' | 'hand' | 'grave' | 'exile';
   /** Pay the cost from the pool now when there is exactly one way to. */
   payCost?: boolean;
+  /** The X to pay when `payCost` is set and the ability's cost has X (see Command_PayCost.x). */
+  x?: number;
   /** Cycle the card in the sender's hand instead (sets zone "hand"; `abilityIndex` picks the is_cycling entry). */
   cycle?: boolean;
   /** Cast a copy of the prepare spell of this prepared permanent on the battlefield (zone stays `"table"`). */
@@ -50,6 +52,7 @@ export function activateAbility(
       cardId: params.cardId,
       abilityIndex: params.abilityIndex,
       ...(params.payCost ? { payCost: true } : {}),
+      ...(params.x !== undefined ? { x: params.x } : {}),
       ...(params.castPrepared ? { castPrepared: true } : {}),
       ...(params.cycle
         ? { zone: 'hand', cycle: true }
