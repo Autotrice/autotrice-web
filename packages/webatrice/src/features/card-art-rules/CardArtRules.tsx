@@ -1,13 +1,14 @@
-import { useEffect, useId, useMemo } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import type { TFunction } from 'i18next';
-import { AlertTriangle, Plus, RefreshCw, Trash2, X } from 'lucide-react';
+import { AlertTriangle, ImageOff, Plus, RefreshCw, Trash2, X } from 'lucide-react';
 
 import type { Response_CardArtRuleEntry } from '@autotrice/sockatrice/generated';
 import { Button, Chip, IconButton } from '@app/components';
+import { ConfirmDialog } from '@app/dialogs';
 import {
   fieldClass,
   labelClass,
@@ -17,6 +18,7 @@ import {
   StaffDrawer,
   StaffHeader,
   StaffTable,
+  useStaffToolAvailable,
   type StaffColumn,
 } from '@app/feature-wrappers/staff';
 
@@ -59,6 +61,8 @@ const CardArtRulesContent = () => {
   const { rules, selectedIndex, printings, defaultProviderId } = rulesState;
   const selected = selectedIndex === null ? undefined : rules[selectedIndex];
   const ids = { card: useId(), provider: useId(), mode: useId(), reason: useId() };
+  const canClearBanners = useStaffToolAvailable('cardArtRules');
+  const [confirmingClear, setConfirmingClear] = useState(false);
 
   const resolver = useMemo(() => zodResolver(buildRuleSchema(t)), [t]);
   const { control, handleSubmit, setValue } = useForm<RuleFormValues>({ defaultValues: DEFAULT_VALUES, resolver });
@@ -124,15 +128,26 @@ const CardArtRulesContent = () => {
           )}
           subtitle={selected ? selected.cardProviderId || t('CardArtRules.anyPrinting') : t('CardArtRules.noSelectionHint')}
           actions={(
-            <Button
-              size="sm"
-              variant="danger"
-              icon={<Trash2 size={13} aria-hidden />}
-              disabled={selectedIndex === null}
-              onClick={rulesState.removeSelected}
-            >
-              {t('CardArtRules.button.remove')}
-            </Button>
+            <>
+              <Button
+                size="sm"
+                variant="danger"
+                icon={<Trash2 size={13} aria-hidden />}
+                disabled={selectedIndex === null}
+                onClick={rulesState.removeSelected}
+              >
+                {t('CardArtRules.button.remove')}
+              </Button>
+              <Button
+                size="sm"
+                variant="danger"
+                icon={<ImageOff size={13} aria-hidden />}
+                disabled={!canClearBanners}
+                onClick={() => setConfirmingClear(true)}
+              >
+                {t('CardArtRules.button.clearBanners')}
+              </Button>
+            </>
           )}
         >
           {selected && (
@@ -235,6 +250,19 @@ const CardArtRulesContent = () => {
           </form>
         </StaffDrawer>
       </div>
+      <ConfirmDialog
+        isOpen={confirmingClear}
+        title={t('CardArtRules.clearBannersTitle')}
+        message={t('CardArtRules.clearBannersMessage')}
+        confirmLabel={t('CardArtRules.button.clearBanners')}
+        cancelLabel={t('CardArtRules.button.cancel')}
+        destructive
+        onConfirm={() => {
+          rulesState.clearBanners();
+          setConfirmingClear(false);
+        }}
+        onCancel={() => setConfirmingClear(false)}
+      />
     </>
   );
 };

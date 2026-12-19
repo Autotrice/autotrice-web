@@ -8,6 +8,7 @@ import { CommandFailure } from '../../types/CommandFailure';
 import { WebClient } from '../../WebClient';
 import {
   Command_AddCardArtRule_ext,
+  Command_ClearBlacklistedBanners_ext,
   Command_GetModeratorLastLogins_ext,
   Command_GetUserAlts_ext,
   Command_GetUserSessions_ext,
@@ -16,6 +17,7 @@ import {
   Command_RemoveCardArtRule_ext,
   Command_RemoveUserAvatar_ext,
   Response_CardArtRuleEntrySchema,
+  Response_ClearBlacklistedBanners_ext,
   Response_ListCardArtRules_ext,
   Response_ModeratorLastLogins_ext,
   Response_RemoveUserAvatar_ext,
@@ -28,6 +30,7 @@ import {
 } from '../../generated';
 
 import { addCardArtRule } from './addCardArtRule';
+import { clearBlacklistedBanners } from './clearBlacklistedBanners';
 import { getModeratorLastLogins } from './getModeratorLastLogins';
 import { getUserAlts } from './getUserAlts';
 import { getUserSessions } from './getUserSessions';
@@ -91,6 +94,21 @@ describe('listCardArtRules', () => {
     const entries = [create(Response_CardArtRuleEntrySchema, { cardName: 'Island', mode: 'DENY' })];
     invokeOnSuccess({ entries });
     expect(WebClient.instance.response.moderator.cardArtRules).toHaveBeenCalledWith(entries);
+  });
+});
+
+describe('clearBlacklistedBanners', () => {
+
+  it('calls sendModeratorCommand with Command_ClearBlacklistedBanners and calls the callback on success', () => {
+    const onDone = vi.fn();
+    clearBlacklistedBanners(onDone);
+    expect(WebClient.instance.protobuf.sendModeratorCommand).toHaveBeenCalledWith(
+      Command_ClearBlacklistedBanners_ext,
+      expect.any(Object),
+      expect.objectContaining({ responseExt: Response_ClearBlacklistedBanners_ext })
+    );
+    invokeOnSuccess();
+    expect(onDone).toHaveBeenCalledTimes(1);
   });
 });
 
