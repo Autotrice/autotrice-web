@@ -1,8 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { PREFERENCE_DEFAULTS, STATIC_THEME_NAMES, ThemeName } from '@app/types';
+import { PREFERENCE_DEFAULTS, PRESET_THEME_NAMES, STATIC_THEME_NAMES, ThemeName } from '@app/types';
 
+import { resolvePalette } from './deriveBrowserPalette';
 import { PALETTES, type ColorScheme, type Palette, type PaletteToken } from './palettes';
 
 type Hex = string;
@@ -117,7 +118,9 @@ const SRC = path.resolve(__dirname, '../..');
 const css = fs.readFileSync(path.join(SRC, 'styles/tokens.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 const BLOCKS = cssBlocks(css);
 const SCHEMES: ColorScheme[] = ['dark', 'light'];
-const THEMES = STATIC_THEME_NAMES;
+const STATIC_CASES = STATIC_THEME_NAMES.flatMap((name) => SCHEMES.map((scheme) => [name, scheme] as const));
+// Every theme the picker offers except Browser, whose palette comes from the browser and has its own spec.
+const THEMES: readonly ThemeName[] = [...STATIC_THEME_NAMES, ...PRESET_THEME_NAMES];
 const PALETTE_CASES = THEMES.flatMap((name) => SCHEMES.map((scheme) => [name, scheme] as const));
 
 function sourceLines(dir: string): string[][] {
@@ -138,12 +141,16 @@ const selectionLabelBackdropAlpha = Number(
   ))![1],
 ) / 100;
 
-describe.each(PALETTE_CASES)('the %s %s palette', (name, scheme) => {
-  const palette: Palette = PALETTES[name][scheme];
+test.each(STATIC_CASES)('the %s %s palette matches styles/tokens.css token for token', (name, scheme) => {
+  expect(BLOCKS.get(`:root[data-scheme='${name}'][data-theme='${scheme}']`)).toEqual(PALETTES[name][scheme]);
+});
 
-  test('matches styles/tokens.css token for token', () => {
-    expect(BLOCKS.get(`:root[data-scheme='${name}'][data-theme='${scheme}']`)).toEqual(palette);
-  });
+test('covers every theme name but Browser', () => {
+  expect([...THEMES, ThemeName.Browser].sort()).toEqual(Object.values(ThemeName).sort());
+});
+
+describe.each(PALETTE_CASES)('the %s %s palette', (name, scheme) => {
+  const palette: Palette = resolvePalette(name, scheme);
 
   test.each(auditPairs(palette).map((pair) => [pair.name, pair] as const))('keeps %s at AA', (_, pair) => {
     expect(contrast(pair.fg, pair.bg)).toBeGreaterThanOrEqual(pair.min);
@@ -204,10 +211,10 @@ test('gives each theme its own accent but the same mana tints, life heart and li
   const reference = PALETTES[ThemeName.Midnight].dark;
   for (const [name, scheme] of PALETTE_CASES) {
     for (const token of shared) {
-      expect(PALETTES[name][scheme][token], `${name} ${scheme} ${token}`).toBe(reference[token]);
+      expect(resolvePalette(name, scheme)[token], `${name} ${scheme} ${token}`).toBe(reference[token]);
     }
   }
-  const accents = new Set(PALETTE_CASES.map(([name, scheme]) => PALETTES[name][scheme]['accent-primary']));
+  const accents = new Set(PALETTE_CASES.map(([name, scheme]) => resolvePalette(name, scheme)['accent-primary']));
   expect(accents.size).toBe(PALETTE_CASES.length);
 });
 
