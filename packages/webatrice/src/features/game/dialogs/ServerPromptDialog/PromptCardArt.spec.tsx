@@ -1,5 +1,5 @@
 import { create } from '@bufbuild/protobuf';
-import { ServerInfo_PromptSchema } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_PromptSchema } from '@autotrice/sockatrice/generated';
 
 import { promptCardName } from './PromptCardArt';
 
