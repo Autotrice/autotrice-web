@@ -30,6 +30,7 @@ type RememberedFields = Omit<
   | 'eventRoundMinutes'
   | 'eventResumeCode'
   | 'draftEvent'
+  | 'commanderPreset'
 > & {
   commanderRules?: boolean;
   automateCardEffects?: boolean;

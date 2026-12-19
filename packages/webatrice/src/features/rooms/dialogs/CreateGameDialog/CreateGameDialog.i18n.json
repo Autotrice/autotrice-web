@@ -26,6 +26,15 @@
       "sealedCommander": {
         "name": "Sealed Commander"
       },
+      "sealedCommander60": {
+        "name": "Sealed Commander 60"
+      },
+      "boxLeague": {
+        "name": "Commander Box League"
+      },
+      "communitySealed": {
+        "name": "100-Card Commander Sealed"
+      },
       "draft": {
         "name": "Draft"
       }
