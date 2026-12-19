@@ -30,8 +30,32 @@ permissions:
   contents: read
 
 jobs:
+  # An environment with neither a Pages project nor droplet SSH key has nowhere
+  # to deploy to; skip it instead of failing the release.
+  target:
+    name: Check ${{ inputs.environment }} target
+    environment: ${{ inputs.environment }}
+    runs-on: ubuntu-latest
+    outputs:
+      configured: ${{ steps.check.outputs.configured }}
+    steps:
+      - name: Check for a Pages project or SSH key
+        id: check
+        env:
+          PAGES_PROJECT: ${{ vars.PAGES_PROJECT }}
+          HAS_SSH_KEY: ${{ secrets.RR_PRIVATE_SSH_KEY != '' }}
+        run: |
+          if [ -n "$PAGES_PROJECT" ] || [ "$HAS_SSH_KEY" = "true" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "No deploy target configured for \`${{ inputs.environment }}\` (no PAGES_PROJECT variable or RR_PRIVATE_SSH_KEY secret); skipping" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   deploy:
     name: Deploy to ${{ inputs.environment }}
+    needs: [target]
+    if: ${{ needs.target.outputs.configured == 'true' }}
     # Scopes secrets + non-secret variables (e.g. SITE_URL) to the chosen
     # environment. Each environment has its own SSH key, host, and site URL.
     environment: ${{ inputs.environment }}
