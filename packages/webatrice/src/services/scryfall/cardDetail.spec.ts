@@ -1,4 +1,5 @@
 import {
+  clearScryfallDetailMemo,
   detailTargetKey,
   faceImageUrl,
   fetchScryfallDetail,
@@ -10,10 +11,29 @@ import {
 } from './cardDetail';
 
 afterEach(() => {
+  clearScryfallDetailMemo();
   vi.unstubAllGlobals();
 });
 
 describe('fetchScryfallDetail', () => {
+  it('asks Scryfall once per card and asks again after a miss', async () => {
+    let found = false;
+    const fetchMock = vi.fn(async (url: string) => (url.includes('Missing') && !found
+      ? { ok: false, json: async () => ({}) }
+      : { ok: true, json: async () => ({ id: 'x', name: 'X' }) }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const first = await fetchScryfallDetail(undefined, 'Sol Ring');
+    expect(await fetchScryfallDetail(undefined, 'sol ring')).toBe(first);
+    await fetchScryfallDetail('83a0f2eb-2f6d-4aaa-b7a9-ea06d5de7eca', 'Sol Ring');
+    await fetchScryfallDetail('83a0f2eb-2f6d-4aaa-b7a9-ea06d5de7eca', 'Sol Ring');
+    expect(await fetchScryfallDetail(undefined, 'Missing')).toBeNull();
+    found = true;
+    expect(await fetchScryfallDetail(undefined, 'Missing')).not.toBeNull();
+
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
+
   it('fetches by id when known, else by exact name without a Token suffix', async () => {
     const fetchMock = vi.fn(async (_url: string) => ({ ok: true, json: async () => ({ id: 'x', name: 'X' }) }));
     vi.stubGlobal('fetch', fetchMock);

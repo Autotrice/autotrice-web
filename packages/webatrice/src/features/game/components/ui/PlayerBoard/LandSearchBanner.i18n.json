@@ -4,8 +4,6 @@
     "dismiss": "Dismiss",
     "menuCrackFetch": "Crack & Search ({target})",
     "menuSearchRamp": "Search Library ({target})…",
-    "menuPlazaProtect": "Plaza of Heroes: Exile for hexproof & indestructible (3, Tap)",
-    "menuPathScry": "Path of Ancestry: Scry 1",
     "confirmFetchTitle": "Crack {card}?",
     "confirmFetchWithLife": "Pay {life} life, sacrifice, and search for {target}.",
     "confirmFetchFree": "Sacrifice and search for {target}.",
@@ -21,8 +19,6 @@
     "destHand": "To hand",
     "confirmSplit": "Confirm & Shuffle",
     "failToFind": "Fail to find (shuffle)",
-    "entersTappedTag": "(tapped)",
-    "plazaTitle": "Plaza of Heroes — Exile to protect a legendary creature until EOT",
-    "noLegendaryCreatures": "No legendary creatures on your battlefield."
+    "entersTappedTag": "(tapped)"
   }
 }

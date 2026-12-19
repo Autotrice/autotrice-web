@@ -38,6 +38,30 @@ export function sortIndicesByName(cards: DeckCard[], indices: number[]): number[
   );
 }
 
+/** Whether a card matches a quick-filter query on its name, type line or mana cost. */
+export function deckCardMatches(card: DeckCard, query: string): boolean {
+  const needle = query.trim().toLowerCase();
+  if (!needle) {
+    return true;
+  }
+  return card.name.toLowerCase().includes(needle)
+    || (card.typeLine ?? '').toLowerCase().includes(needle)
+    || (card.manaCost ?? '').toLowerCase().includes(needle);
+}
+
+/**
+ * Narrows groups to matching cards for a quick filter. Original deck indices
+ * are kept as they are, and groups left without a match are dropped.
+ */
+export function filterDeckGroups(groups: DeckCardGroup[], cards: DeckCard[], query: string): DeckCardGroup[] {
+  return groups
+    .map(({ label, indices }) => ({
+      label,
+      indices: indices.filter((index) => cards[index] != null && deckCardMatches(cards[index], query)),
+    }))
+    .filter((group) => group.indices.length > 0);
+}
+
 export function groupDeckCards(cards: DeckCard[], isCommanderDeck: boolean): DeckCardGroup[] {
   const map = new Map<DeckSection, number[]>();
   cards.forEach((card, index) => {

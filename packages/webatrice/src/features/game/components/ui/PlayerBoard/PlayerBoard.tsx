@@ -24,7 +24,6 @@ import TapAbilityChoiceDialog from './TapAbilityChoiceDialog';
 import SagaOffersBanner from './SagaOffersBanner';
 import LandSearchBanner from './LandSearchBanner';
 import CounterManipulationBanner from './CounterManipulationBanner';
-import InteractionSpellBanner from './InteractionSpellBanner';
 import EnchantressPayoffBanner from './EnchantressPayoffBanner';
 import MobileSelectionActionBar from './MobileSelectionActionBar';
 import { PlayerSeatProvider } from './PlayerSeatContext';
@@ -55,7 +54,6 @@ function PlayerBoard(props: PlayerSeatProps) {
     enchantressPayoffs,
     flights,
     handPlacement,
-    interactionSpells,
     isActive,
     landSearch,
     marquee,
@@ -77,6 +75,7 @@ function PlayerBoard(props: PlayerSeatProps) {
         role="region"
         aria-label={t('PlayerBoard.seat', { name })}
         data-active-turn={isActive ? 'true' : undefined}
+        data-player-seat={playerId}
         onPointerDown={onPointerDownBox}
         className={[
           'h-full min-h-0 rounded-lg overflow-hidden bg-bg-surface/60 backdrop-blur-sm board-motion transition-shadow select-none',
@@ -196,7 +195,6 @@ function PlayerBoard(props: PlayerSeatProps) {
           onStartRamp={landSearch.startRampFromStack}
           onConfirmSearch={landSearch.confirmLandSearch}
           onFailToFind={landSearch.failToFind}
-          onConfirmPlazaProtect={landSearch.confirmPlazaProtect}
           onDismiss={landSearch.dismissPrompt}
         />
 
@@ -224,16 +222,6 @@ function PlayerBoard(props: PlayerSeatProps) {
           onConfirmProliferate={counterManipulation.confirmProliferate}
           onConfirmRipplesPhaseOut={counterManipulation.confirmRipplesPhaseOut}
           onDismiss={counterManipulation.dismissCounterPrompt}
-        />
-
-        <InteractionSpellBanner
-          prompt={interactionSpells.activePrompt}
-          ownStackCards={interactionSpells.ownStackCards}
-          onResolveHeroic={interactionSpells.resolveHeroicIntervention}
-          onTargetOpponent={interactionSpells.targetOpponentCounterspell}
-          onResolveOpponent={interactionSpells.resolveOpponentCounterspell}
-          onCounterOwn={interactionSpells.counterOwnSpell}
-          onDismiss={interactionSpells.dismissPrompt}
         />
 
         <EnchantressPayoffBanner

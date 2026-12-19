@@ -6,12 +6,16 @@ import { CardImage, FoilLayer } from '@app/components';
 import type { FoilFinish } from '@app/types';
 import { cardImageUrlByIdOrExactName, cleanScryfallName } from '@app/services';
 import { CARD_BACK_URL, CARD_CORNER_RADIUS, CARD_HEIGHT, CARD_WIDTH } from './cardSize';
-import { anchorOf, useCardPreviewActions } from '../CardPreviewContext';
+import { anchorOf, useCardPreviewActions, type PreviewCard } from '../CardPreviewContext';
+import { onTouchTap } from '../../../hooks/touchGesture';
 import { counterLetter } from './cardLabel';
 import { counterColorForId } from './counterColors';
 import { counterRender, normalizeCounterType } from './counterRegistry';
 import { CounterOverflow, CounterToken } from './CounterToken';
-import { AbilityChip, CopyOfChip, EotBuffPill, PhasedOutBadge, PreparedBadge, SummoningSickMarker, SuspectedBadge } from './CardBadges';
+import {
+  AbilityChip, ChosenPill, CopyOfChip, EotBuffPill, ExertedBadge, GrantedKeywordChips, PhasedOutBadge, PreparedBadge,
+  SummoningSickMarker, SuspectedBadge, TokenBadge, UnlockedDoorsPill,
+} from './CardBadges';
 import { CornerCounter } from './CornerCounter';
 import { setHoveredAbilitySource, type AbilitySourceRef } from '../abilitySourceHighlight';
 import { isLethalDamage } from './damage';
@@ -19,6 +23,7 @@ import { LandManaCircle } from './ManaIndicator';
 import type { LandManaIndicator } from './manaIndicators';
 import { SagaChapterBadge } from './SagaChapterBadge';
 import type { SagaBadgeState } from './sagaRules';
+import { dropNativeKeywords } from './keywordText';
 
 const CARD_INFO_FONT_SIZE = 'var(--card-info-font-size, 0.7rem)';
 
@@ -60,14 +65,26 @@ interface Props {
   counters?: readonly { id: number; value: number; counterType?: string }[];
   /** Server `eot_buffs`: active until-end-of-turn buffs such as "+2/+2, Trample". */
   eotBuffs?: string;
+  /** Server `granted_keywords`: keywords granted by continuous statics, e.g. ["Flying", "Trample"]. */
+  grantedKeywords?: readonly string[];
+  /** The card's own rules text (Scryfall / token script); a granted keyword the card already prints is not shown. */
+  cardText?: string;
   /** Server `copy_of`: name of the card this permanent is a copy of; shown as a "Copy of X" chip. */
   copyOf?: string;
+  /** Server `destroy_on_zone_change`: the permanent is a token (including a token copy of a card); shows the "Token" badge. */
+  destroyOnZoneChange?: boolean;
+  /** Server `chosen`: the type and/or colour chosen for this permanent by a ChooseType/ChooseColor effect, e.g. "Elf, Red". */
+  chosen?: string;
   /** Show the summoning-sickness marker (server `summoning_sick`, no haste, automation on). */
   summoningSick?: boolean;
   /** Server `suspected`: the permanent is suspected (menace, can't block); shows the "Suspected" badge. */
   suspected?: boolean;
+  /** Server `exerted`: the permanent skipped its controller's next untap step; shows the "Exerted" badge. */
+  exerted?: boolean;
   /** Server `prepared`: the permanent is prepared (you may cast a copy of its prepare spell); shows the "Prepared" badge. */
   prepared?: boolean;
+  /** Server `unlocked_doors`: the names of a Room permanent's unlocked doors (its halves); shows a pill naming them. */
+  unlockedDoors?: readonly string[];
   /** Phased out: shows the "Phased out" badge (the board dims the card). */
   phasedOut?: boolean;
   /** Server `ability_token`: this stack object is an ability, not a card or a copy; shown as an "Ability: X" chip. */
@@ -94,12 +111,18 @@ interface Props {
   landMana?: LandManaIndicator | null;
   /** Saga chapter tracker rendered in the bottom-left corner of Sagas on the battlefield. */
   saga?: SagaBadgeState | null;
+  /** Names of the permanents attached to this card, sorted; the hover preview lists them. */
+  attachedNames?: readonly string[];
+  /** Name of the permanent this card is attached to; the hover preview names it. */
+  attachedToName?: string;
 }
 
 function Card({
   name, scryfallId, pt, basePT, annotation, originalOwnerName, id, faceDown, foil,
-  counters, eotBuffs, copyOf, summoningSick, suspected, prepared, phasedOut,
-  abilityToken, abilitySource, damage, imageUri, generated, landMana, saga,
+  counters, eotBuffs, grantedKeywords, cardText, copyOf, destroyOnZoneChange, chosen, summoningSick, suspected, exerted,
+  prepared, phasedOut,
+  unlockedDoors, abilityToken, abilitySource, damage, imageUri, generated, landMana, saga,
+  attachedNames, attachedToName,
 }: Props) {
   const artPacks = useArtPacks();
   const sourcePlayerId = abilitySource?.playerId;
@@ -113,6 +136,10 @@ function Card({
   const shownAnnotation = abilityToken && annotation?.startsWith('Ability: ') ? undefined : annotation;
   const hasDamage = damage != null && damage > 0;
   const lethal = isLethalDamage(damage, pt);
+  // The server's granted list does not know the card's printed keywords, so a
+  // global "every creature gains flying" also reports Flying for a flier. Show
+  // only the grants the card's own text does not already print.
+  const shownGrantedKeywords = dropNativeKeywords(grantedKeywords, cardText);
   // Cockatrice's rule (card_item.cpp): PT is orange when face-down or
   // when the current PT differs from the printed base; otherwise white.
   // A missing basePT (non-creature with no printed PT) can't be
@@ -146,6 +173,33 @@ function Card({
   const showName = displayCardNames || !!faceDown || !imageUrl || loadedImageUrl !== imageUrl;
 
   const { setHoveredCard, endHover, openBigPreview, closeBigPreview } = useCardPreviewActions();
+  // What the hover zoom, or a finger tap on touch screens, shows for this card.
+  const previewPayload = (): PreviewCard => ({
+    name,
+    scryfallId,
+    imageUri,
+    pt,
+    basePT,
+    annotation,
+    generated,
+    counters,
+    foil,
+    eotBuffs,
+    copyOf,
+    ...(chosen ? { chosen } : {}),
+    ...(shownGrantedKeywords?.length ? { grantedKeywords: [...shownGrantedKeywords] } : {}),
+    prepared,
+    suspected,
+    ...(exerted ? { exerted } : {}),
+    ...(unlockedDoors?.length ? { unlockedDoors: [...unlockedDoors] } : {}),
+    phasedOut,
+    summoningSick,
+    damage,
+    originalOwnerName,
+    ...(attachedNames?.length ? { attachedNames } : {}),
+    ...(attachedToName ? { attachedToName } : {}),
+  });
+
   const { t } = useTranslation();
 
   // Named counters: token types (and types with no registry entry) draw as left-edge tokens;
@@ -212,9 +266,17 @@ function Card({
         ...(phasedOut ? [t('SeatCard.phasedOutTitle')] : []),
         ...(summoningSick && !faceDown ? [t('SeatCard.summoningSickTitle')] : []),
         ...(suspected && !faceDown ? [t('SeatCard.suspectedTitle')] : []),
+        ...(exerted && !faceDown ? [t('SeatCard.exertedTitle')] : []),
         ...(prepared && !faceDown ? [t('SeatCard.preparedTitle')] : []),
+        ...(unlockedDoors?.length
+          ? [t('SeatCard.unlockedDoorsTitle', { doors: unlockedDoors.join(', ') })]
+          : []),
         ...(abilityToken ? [t('SeatCard.abilityTitle', { name })] : []),
         ...(damage && damage > 0 ? [t('SeatCard.damageBadge', { count: damage })] : []),
+        ...(chosen ? [t('SeatCard.chosenTitle', { chosen })] : []),
+        ...(shownGrantedKeywords?.length
+          ? [t('SeatCard.grantedKeywordsTitle', { keywords: shownGrantedKeywords.join(', ') })]
+          : []),
       ].join('\n')}
       onMouseEnter={(e) => {
         if (abilitySource) {
@@ -232,13 +294,22 @@ function Card({
         if (faceDown) {
           return;
         }
-        setHoveredCard({ name, scryfallId, imageUri, pt, annotation, generated, counters, foil }, anchorOf(e.currentTarget));
+        setHoveredCard(previewPayload(), anchorOf(e.currentTarget));
       }}
       onMouseLeave={() => {
         if (abilitySource) {
           setHoveredAbilitySource(null);
         }
         endHover();
+      }}
+      // A finger tap shows the card large, as hovering does with a mouse. Touch browsers do not all report a
+      // tapped element as hovered (iPad Safari does not), so the tap drives the zoom itself.
+      onPointerDown={(e) => {
+        if (e.pointerType !== 'touch' || faceDown) {
+          return;
+        }
+        const card = e.currentTarget;
+        onTouchTap(e, () => setHoveredCard(previewPayload(), anchorOf(card)));
       }}
       // Press-and-hold middle mouse to zoom the card (image + full
       // description). Opens on mousedown, dismisses on release —
@@ -361,13 +432,20 @@ function Card({
       )}
       {/* Summoning-sick marker: right edge, just under the name pill, over the art (#222). The top corners cover the
           name, the P/T pill owns the bottom-right, and counters stack down the left edge from the same height. */}
-      {((summoningSick && !copyOf) || suspected || prepared) && !faceDown && !abilityToken && (
+      {((summoningSick && !copyOf) || suspected || exerted || prepared || destroyOnZoneChange || chosen
+        || shownGrantedKeywords?.length || unlockedDoors?.length)
+        && !faceDown && !abilityToken && (
         <div
           className="absolute right-1 flex flex-col items-end gap-0.5 pointer-events-none"
           style={{ top: `min(calc(${CARD_INFO_FONT_SIZE} * 2.5 + 6px), 34%)` }}
         >
           {prepared && <PreparedBadge />}
+          {destroyOnZoneChange && <TokenBadge />}
           {suspected && <SuspectedBadge />}
+          {exerted && <ExertedBadge />}
+          {chosen && <ChosenPill text={chosen} />}
+          {unlockedDoors && unlockedDoors.length > 0 && <UnlockedDoorsPill doors={unlockedDoors} />}
+          <GrantedKeywordChips keywords={shownGrantedKeywords} />
           {summoningSick && !copyOf && <SummoningSickMarker />}
         </div>
       )}

@@ -9,6 +9,7 @@ import type {
   Response_CardArtRuleEntry,
   Response_DeckShareCreate,
   Response_DeckShareList,
+  Response_DeckHistoryList,
   Response_GetServerStats,
   Response_ReplayDownloadByGameId,
   Response_ReportStats,
@@ -102,6 +103,7 @@ export interface ISessionResponse {
     supportsServerIcon?: boolean,
     serverIconHash?: string,
     supportsPlaymatArt?: boolean,
+    artPacksUrl?: string,
   ): void;
   updateStatus(state: StatusEnum, description: string): void;
   updateConnectionHealth?(missedPongs: number, silentForMs: number): void;
@@ -150,6 +152,7 @@ export interface ISessionResponse {
   updateServerDeck?(deckId: number, treeItem: ServerInfo_DeckStorage_TreeItem | undefined): void;
   updateServerDeckFailed?(deckId: number, responseCode: number, failure?: CommandFailure): void;
   downloadServerDeck(deckId: number, response: Response_DeckDownload, requestId?: RequestId): void;
+  deckHistoryListed?(deckId: number, response: Response_DeckHistoryList, requestId?: RequestId): void;
   createServerDeckDir(path: string, dirName: string, requestId?: RequestId): void;
   deleteServerDeckDir(path: string): void;
   replayList(matchList: ServerInfo_ReplayMatch[], requestId?: RequestId): void;
@@ -244,6 +247,8 @@ export interface IGameResponse {
   activePlayerSet(gameId: number, activePlayerId: number, turnNumber?: number): void;
   activePhaseSet(gameId: number, phase: number): void;
   turnReversed(gameId: number, reversed: boolean, playerId?: number): void;
+  /** The pre-game seating order changed; `randomized` when the server shuffled it. */
+  playerOrderChanged?(gameId: number, playerNames: string[], randomized?: boolean): void;
   zoneDumped(gameId: number, playerId: number, data: Event_DumpZone): void;
   zonePropertiesChanged(gameId: number, playerId: number, data: Event_ChangeZoneProperties): void;
   gameLogNotice?(
@@ -287,6 +292,7 @@ export type SessionCommandName =
   | 'deckListOtherUser'
   | 'deckSetVisibility'
   | 'deckDownloadPublic'
+  | 'deckHistoryList'
   | 'reportMyList'
   | 'reportDetails';
 
@@ -314,6 +320,7 @@ export type ModeratorCommandName =
   | 'reportList'
   | 'reportAssign'
   | 'reportResolve'
+  | 'reportReopen'
   | 'reportUserInfo'
   | 'reportStats'
   | 'replayDownloadByGameId';
@@ -350,6 +357,7 @@ cardArtRules?(entries: Response_CardArtRuleEntry[]): void;
   reportList?(reports: ServerInfo_Report[], totalCount: number, requestId?: RequestId): void;
   reportAssigned?(reportId: number, requestId?: RequestId): void;
   reportResolved?(reportId: number, dismissed: boolean, requestId?: RequestId): void;
+  reportReopened?(reportId: number, requestId?: RequestId): void;
   reportUserInfo?(info: Response_ReportUserInfo, requestId?: RequestId): void;
   reportStats?(stats: Response_ReportStats, requestId?: RequestId): void;
   replayDownloadByGameIdPending?(gameId: number): void;

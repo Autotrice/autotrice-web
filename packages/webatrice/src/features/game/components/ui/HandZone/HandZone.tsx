@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { motion } from 'motion/react';
 import { useForkRef } from '@mui/material/utils';
 import { Hand } from 'lucide-react';
+import { ZoneName } from '@cockatrice/sockatrice';
 import { Menu, isContextMenuKey, type MenuAnchor } from '@app/components';
 import { usePreference } from '@app/hooks';
 
@@ -279,6 +280,8 @@ export default function HandZone() {
       <motion.div
         ref={handZoneRef}
         data-testid={`hand-zone-${playerId}`}
+        data-flight-zone={ZoneName.HAND}
+        data-flight-owner={playerId}
         role={isSelf ? 'listbox' : 'group'}
         aria-multiselectable={isSelf || undefined}
         aria-orientation={isSelf ? 'horizontal' : undefined}

@@ -78,6 +78,7 @@ export const primitiveReducers = {
     delete game.sagaSacrifices;
     delete game.stackOrder;
     delete game.lethalAlerts;
+    delete game.gameEndEffects;
     delete game.handSizeAlert;
     // Seat order from the server's ordered player list when provided; otherwise
     // fall back to the map's key order (numeric). Keep only ids that are present.
@@ -123,6 +124,7 @@ export const primitiveReducers = {
         delete game.skipTurnPlayers;
         delete game.extraPhases;
         delete game.lethalAlerts;
+        delete game.gameEndEffects;
         delete game.handSizeAlert;
         delete game.turnNumber;
       }
@@ -162,7 +164,8 @@ export const primitiveReducers = {
     }
     if (pendingPrompt === null) {
       delete game.serverPrompt;
-    } else if (pendingPrompt !== undefined) {
+    } else if (pendingPrompt !== undefined && !game.replay) {
+      // Interactive prompt state is live-only; a replay must never reopen a recorded question.
       game.serverPrompt = { prompt: pendingPrompt, timeReceived: action.payload.timeReceived };
     }
     if (phaseStops !== undefined) {

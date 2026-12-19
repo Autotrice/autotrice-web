@@ -40,6 +40,7 @@ export const Selectors = {
   getSupportsCardEffectAutomation: ({ server }: State) => server.info.supportsCardEffectAutomation,
   getSupportsProxyArt: ({ server }: State) => server.info.supportsProxyArt === true,
   getSupportsPlaymatArt: ({ server }: State) => server.info.supportsPlaymatArt === true,
+  getArtPacksUrl: ({ server }: State) => server.info.artPacksUrl ?? '',
   getSupportsServerIcon: ({ server }: State) => server.info.supportsServerIcon === true,
   getServerIconHash: ({ server }: State) => server.info.serverIconHash ?? '',
   getServerIcon: ({ server }: State) => server.info.serverIcon ?? null,
@@ -163,6 +164,8 @@ export const Selectors = {
   getServerStats: ({ server }: State) => server.staff.serverStats,
   getBackendDecks: ({ server }: State) => server.backendDecks,
   getDownloadedDeck: ({ server }: State) => server.downloadedDeck,
+  getDeckHistory: ({ server }: State, deckId: number) =>
+    server.deckHistory?.deckId === deckId ? server.deckHistory : null,
   getDeckSharesMine: ({ server }: State) => server.deckSharesMine,
   getPublicDecks: ({ server }: State, userName: string): Response_DeckList | undefined => server.publicDecks[userName],
   getDownloadedReplay: ({ server }: State) => server.downloadedReplay,

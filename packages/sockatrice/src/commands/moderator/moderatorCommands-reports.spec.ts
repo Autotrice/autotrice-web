@@ -11,6 +11,7 @@ import {
   Command_ReportAssign_ext,
   Command_ReportList_ext,
   Command_ReportListSchema,
+  Command_ReportReopen_ext,
   Command_ReportResolve_ext,
   Command_ReportStats_ext,
   Command_ReportUserInfo_ext,
@@ -25,6 +26,7 @@ import {
 import { replayDownloadByGameId } from './replayDownloadByGameId';
 import { reportAssign } from './reportAssign';
 import { reportList } from './reportList';
+import { reportReopen } from './reportReopen';
 import { reportResolve } from './reportResolve';
 import { reportStats } from './reportStats';
 import { reportUserInfo } from './reportUserInfo';
@@ -106,6 +108,30 @@ describe('reportResolve', () => {
   });
 });
 
+describe('reportReopen', () => {
+
+  it('calls sendModeratorCommand with Command_ReportReopen, the id and the note', () => {
+    reportReopen(4, 'reconsider');
+    expect(WebClient.instance.protobuf.sendModeratorCommand).toHaveBeenCalledWith(
+      Command_ReportReopen_ext,
+      expect.objectContaining({ reportId: 4, reopenNote: 'reconsider' }),
+      expect.any(Object)
+    );
+  });
+
+  it('onSuccess calls response.moderator.reportReopened', () => {
+    reportReopen(4);
+    invokeOnSuccess();
+    expect(WebClient.instance.response.moderator.reportReopened).toHaveBeenCalledWith(4);
+  });
+
+  it('does not call response.moderator.reportReopened on RespInvalidData', () => {
+    reportReopen(4);
+    invokeOnError(Response_ResponseCode.RespInvalidData);
+    expect(WebClient.instance.response.moderator.reportReopened).not.toHaveBeenCalled();
+  });
+});
+
 describe('reportUserInfo', () => {
 
   it('calls sendModeratorCommand with Command_ReportUserInfo', () => {
@@ -172,6 +198,7 @@ describe('report queue failures', () => {
     ['reportStats', () => reportStats(), ''],
     ['reportAssign', () => reportAssign(4), '4'],
     ['reportResolve', () => reportResolve(4, 'note'), '4'],
+    ['reportReopen', () => reportReopen(4, 'note'), '4'],
     ['replayDownloadByGameId', () => replayDownloadByGameId(77), '77'],
   ] as const)('%s reports a failure through commandFailed', (command, send, target) => {
     send();

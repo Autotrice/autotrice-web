@@ -30,6 +30,7 @@ describe('usePayCost', () => {
       kickerChoice: { kicks: 0, buyback: false },
       hasX: false,
       x: null,
+      sourceChoices: {},
     });
   });
 
@@ -42,11 +43,94 @@ describe('usePayCost', () => {
     expect(hook.result.current.active).toBeNull();
   });
 
+  it('sends one payment at a time until the server answers', () => {
+    let respond: ((result: GameCommands.PayCostResult) => void) | null = null;
+    const payCost = vi.fn<PayCostCommands['payCost']>((params, onResult) => {
+      if (params.preview) {
+        onResult({ status: 'plan', plan: PLAN });
+      } else {
+        respond = onResult;
+      }
+    });
+    const hook = renderHook(() => usePayCost({ payCost }));
+    act(() => hook.result.current.offer(7, 'Swords'));
+    act(() => {
+      hook.result.current.confirm(PLAN.spend, 0);
+      hook.result.current.confirm(PLAN.spend, 0);
+    });
+    expect(payCost.mock.calls.filter(([params]) => !params.preview)).toHaveLength(1);
+    act(() => respond?.({ status: 'plan', plan: { ...PLAN, paid: true } }));
+    expect(hook.result.current.active).toBeNull();
+  });
+
   it('sends life with the payment when the cost takes life', () => {
     const { payCost, hook } = setup({ status: 'plan', plan: PLAN });
     act(() => hook.result.current.offer(7, 'Swords'));
     act(() => hook.result.current.confirm(PLAN.spend, 2));
     expect(payCost).toHaveBeenLastCalledWith({ cardId: 7, payment: PLAN.spend, life: 2 }, expect.any(Function));
+  });
+
+  describe('suggested sources', () => {
+    const SOURCES_PLAN: GameCommands.PayCostPlan = {
+      ...PLAN,
+      sources: [
+        { cardId: 5, cardName: 'Forest', abilityIndex: 0, produces: 'G', choose: false, amount: 1 },
+        {
+          cardId: 6,
+          cardName: 'Llanowar Elves',
+          abilityIndex: 1,
+          abilityKey: 'add-ability:6:1',
+          produces: 'G',
+          choose: true,
+          amount: 1,
+        },
+      ],
+    };
+
+    it('confirm with no picks sends no sources key', () => {
+      const { payCost, hook } = setup({ status: 'plan', plan: SOURCES_PLAN });
+      act(() => hook.result.current.offer(7, 'Swords'));
+      act(() => hook.result.current.confirm(PLAN.spend, 0));
+      expect(payCost.mock.lastCall?.[0]).not.toHaveProperty('sources');
+    });
+
+    it('sends a picked source with its cardId, abilityIndex, choice and abilityKey', () => {
+      const { payCost, hook } = setup({ status: 'plan', plan: SOURCES_PLAN });
+      act(() => hook.result.current.offer(7, 'Swords'));
+      act(() => hook.result.current.chooseSource(6, ['G']));
+      act(() => hook.result.current.confirm(PLAN.spend, 0));
+      expect(payCost).toHaveBeenLastCalledWith(
+        {
+          cardId: 7,
+          payment: PLAN.spend,
+          sources: [{ cardId: 6, abilityIndex: 1, abilityKey: 'add-ability:6:1', choice: ['G'] }],
+        },
+        expect.any(Function),
+      );
+    });
+
+    it('clears the picks after a paid plan', () => {
+      const { payCost, hook } = setup({ status: 'plan', plan: SOURCES_PLAN });
+      act(() => hook.result.current.offer(7, 'Swords'));
+      act(() => hook.result.current.chooseSource(6, ['G']));
+      payCost.mockImplementation((_p, onResult) => onResult({ status: 'plan', plan: { ...SOURCES_PLAN, paid: true } }));
+      act(() => hook.result.current.confirm(PLAN.spend, 0));
+      expect(hook.result.current.active).toBeNull();
+
+      payCost.mockImplementation((_p, onResult) => onResult({ status: 'plan', plan: SOURCES_PLAN }));
+      act(() => hook.result.current.offer(7, 'Swords'));
+      act(() => hook.result.current.confirm(PLAN.spend, 0));
+      expect(payCost.mock.lastCall?.[0]).not.toHaveProperty('sources');
+    });
+
+    it('a cleared pick is not sent', () => {
+      const { payCost, hook } = setup({ status: 'plan', plan: SOURCES_PLAN });
+      act(() => hook.result.current.offer(7, 'Swords'));
+      act(() => hook.result.current.chooseSource(5, []));
+      act(() => hook.result.current.chooseSource(5, null));
+      act(() => hook.result.current.confirm(PLAN.spend, 0));
+      expect(payCost.mock.lastCall?.[0]).not.toHaveProperty('sources');
+    });
   });
 
   it('shows a refusal instead of a plan', () => {

@@ -17,6 +17,7 @@ export interface LegacyLogText {
 
 interface ActorParams { actor: LogPlayer }
 interface CardParams extends ActorParams { cardName: string }
+interface SbaParams extends CardParams { count: number; reason: string }
 
 export interface LogParamsByKind {
   cardMoved: ActorParams & {
@@ -46,7 +47,12 @@ export interface LogParamsByKind {
   lifeLethal: ActorParams;
   poisonLethal: ActorParams;
   handSizeExceeded: ActorParams & { count: number };
+  /** A LosesGame/WinsGame effect named the player; `cardName` is its source. Nothing ends: a concede is offered. */
+  gameEndEffect: CardParams & { outcome: 'loses' | 'wins' };
   commanderZoneChange: CardParams & { zoneName: string };
+  /** A second commander was designated: `paired` says whether the two may be a pair, `reason` the rule or why not.
+   *  Advisory only: the designation always stands. */
+  commanderPairing: CardParams & { paired: boolean; reason: string };
   monarchDraw: ActorParams;
   emptyLibraryDraw: ActorParams;
   cardResolved: CardParams;
@@ -59,9 +65,53 @@ export interface LogParamsByKind {
   lethalDamage: CardParams;
   loyaltyZero: CardParams;
   sagaSacrifice: CardParams & { chapters: number };
+  /** State-based-action advisory. `count` is the number of cards involved (legend rule), the toughness
+   *  (zero toughness) or 0 (unattached aura); `reason` says what to do. On the overflow notice `cardName`
+   *  is empty and `count` is how many notices were left out. */
+  sbaLegendRule: SbaParams;
+  sbaZeroToughness: SbaParams;
+  sbaUnattachedAura: SbaParams;
+  /** A ChangeZoneAll/SacrificeAll moved only the first 100 cards: `count` more matched and were left in place. */
+  zoneAllCapped: CardParams & { count: number };
+  /** An effect moved `cardName` out of `reason`'s graveyard to `zoneName` (a ZoneNames value). */
+  graveyardCardMoved: CardParams & { zoneName: string; reason: string };
+  /** Graveyard moves were replaced into `zoneName`: `cardName` is the permanent whose replacement did it,
+   *  `count` how many cards, `reason` their names. */
+  graveyardRedirected: CardParams & { zoneName: string; count: number; reason: string };
+  /** A regeneration shield was used: `count` is the damage removed. */
+  regenerated: CardParams & { count: number };
+  /** A prevention shield on `cardName` stopped `count` damage; `reason` names the shield's source. */
+  damagePrevented: CardParams & { count: number; reason: string };
+  /** `cardName` was exiled by its own alternative cast; `reason` is "flashback" or "unearth". */
+  altCastExiled: CardParams & { reason: string };
+  /** `cardName` left the stack without resolving or being countered, for `zoneName`. */
+  spellLeftStack: CardParams & { zoneName: string };
+  /** `cardName` was cast despite a CantBeCast static; `reason` says which static and why. Advisory only: the spell
+   *  stays on the stack. */
+  castRestricted: CardParams & { reason: string };
+  /** `cardName` is the source, `count` how many cards were looked at and `reason` the kind (Scry/Surveil/Dig) and
+   *  where they went. Never names a card that stayed hidden. */
+  libraryLooked: CardParams & { count: number; reason: string };
+  /** `cardName` is the Aura, `targetCardName` the permanent it attached to and `targetCardId` that permanent's id. */
+  auraAttached: CardParams & { targetCardName: string; targetCardId: number };
+  /** The phase that began; the actor is the player who set the stop. Sent to the stopper and the active player. */
+  phaseStop: ActorParams & { phase: number };
+  /** `cardName` is the grouped offer: `count` members resolved, `remaining` are still grouped on the token and
+   *  `reason` why the loop stopped (a refusal, a prompt, a new offer, the token left). */
+  offerGroupStopped: CardParams & { count: number; remaining: number; reason: string };
+  /** `cardName` is the repeated command's card, `count` the iterations that ran and `reason` the stop cause with a
+   *  before/after summary. One undo takes the whole run back. */
+  shortcutDone: CardParams & { count: number; reason: string };
+  /** `reason` why the shortcut was refused before it ran; nothing changed. */
+  shortcutRefused: ActorParams & { reason: string };
   undoResolveFailed: CardParams & { reason: string };
   triggerFloodCapped: ActorParams & { count: number };
   eotBuffsCleared: ActorParams & { count: number };
+  /** Until-end-of-turn static abilities ended with the turn: `count` Effect resolves. Sent only when something ended. */
+  effectStaticsEnded: ActorParams & { count: number };
+  /** More lands were played this turn than allowed: `count` played, `cardName` the land. Advisory only: the land
+   *  stays where the player put it. */
+  landPlayLimit: CardParams & { count: number };
   controlChanged: CardParams & { controller: LogPlayer; reason: string };
   spellCountered: CardParams & { zoneName: string };
   enteredTapped: CardParams;
@@ -72,6 +122,9 @@ export interface LogParamsByKind {
   manaAdded: CardParams & { count: number; reason: string };
   cycled: CardParams & { count: number };
   altCostPaid: CardParams & { cost: string };
+  /** `cardName`'s cost was paid: `count` is the mana spent and `reason` lists it (with any life) and advisory
+   *  issues after a ';'. Undone by `manaUndone`. */
+  costPaid: CardParams & { count: number; reason: string };
   manaRefused: CardParams & { reason: string };
   manaUndone: CardParams;
   undoManaFailed: CardParams & { reason: string };

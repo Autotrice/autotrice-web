@@ -33,6 +33,7 @@ import {
   MANA_PIP_EM,
 } from '../../ui/seatFit';
 import { GAME_FOCUS_RING } from '../../ui/focusRing';
+import { TOUCH_HIT_36 } from '../../ui/touchHit';
 import { OVER_ART_ICON_SHADOW, OVER_ART_SHADOW_LIFE, OVER_ART_SHADOW_NAME, OVER_ART_SHADOW_PIP } from '../../ui/seatColors/seatColors';
 
 function lethalHint(t: ReturnType<typeof useTranslation>['t'], reason: Enriched.LethalReason): string {
@@ -191,6 +192,7 @@ function PlayerMenuButton() {
         className={[
           'absolute top-[0.25em] right-[0.25em] z-20 rounded p-[0.15em] text-over-art-text',
           'hover:bg-over-art-backdrop/40',
+          TOUCH_HIT_36,
           GAME_FOCUS_RING,
         ].join(' ')}
       >

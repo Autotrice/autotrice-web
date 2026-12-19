@@ -56,6 +56,15 @@ describe('Initialisation', () => {
     expect(legacy.info.supportsPlaymatArt).toBe(false);
   });
 
+  it('updateInfo stores where the server\'s art packs are, empty when unreported', () => {
+    const state = makeServerState();
+    const url = 'https://game.example/art-packs/';
+    const on = serverReducer(state, Actions.updateInfo({ info: { name: 'S', version: '1', artPacksUrl: url } }));
+    expect(on.info.artPacksUrl).toBe(url);
+    const legacy = serverReducer(on, Actions.updateInfo({ info: { name: 'S', version: '1' } }));
+    expect(legacy.info.artPacksUrl).toBe('');
+  });
+
   it('updateInfo and serverIcon manage server icon state and clear on hash change or clear', () => {
     const state = makeServerState();
     const withHash = serverReducer(

@@ -13,6 +13,36 @@ export interface PreviewCard {
   counters?: readonly { id: number; value: number; counterType?: string }[];
   /** The card's foil finish, drawn on the enlarged previews too; absent for non-foil. */
   foil?: FoilFinish;
+  /** Printed base P/T from the card face; the info panel shows the delta against `pt`. */
+  basePT?: string;
+  /** Until-end-of-turn buffs the server tracks for the card, e.g. "+2/+2, Trample". */
+  eotBuffs?: string;
+  /** Keywords the server grants the permanent (server `granted_keywords`), e.g. ["Flying"]. */
+  grantedKeywords?: string[];
+  /** Name of the card this permanent is a copy of (server `copy_of`). */
+  copyOf?: string;
+  /** The type and/or colour chosen for the permanent (server `chosen`), e.g. "Elf, Red". */
+  chosen?: string;
+  /** The permanent is prepared (its prepare spell may be cast). */
+  prepared?: boolean;
+  /** The permanent is suspected (menace, can't block). */
+  suspected?: boolean;
+  /** The permanent was exerted: it does not untap during its controller's next untap step. */
+  exerted?: boolean;
+  /** Names of a Room permanent's unlocked doors (its halves; the others are locked). */
+  unlockedDoors?: string[];
+  /** The permanent has phased out. */
+  phasedOut?: boolean;
+  /** The creature is summoning sick (server `summoning_sick`, no haste, automation on). */
+  summoningSick?: boolean;
+  /** Damage marked on the creature (Cockatrice's `AttrDamage`). */
+  damage?: number;
+  /** Original owner's name when another player controls the card. */
+  originalOwnerName?: string;
+  /** Names of the permanents attached to this card, sorted case-insensitively. */
+  attachedNames?: readonly string[];
+  /** Name of the permanent this card is attached to. */
+  attachedToName?: string;
 }
 
 export interface PreviewAnchor {

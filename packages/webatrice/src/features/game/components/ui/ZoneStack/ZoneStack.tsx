@@ -2,6 +2,7 @@ import { forwardRef, type HTMLAttributes } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Hand, Heart, Skull, Sparkles } from 'lucide-react';
 import { ScryfallImageSize } from '@cockatrice/datatrice';
+import { ZoneName } from '@cockatrice/sockatrice';
 import { CardImage } from '@app/components';
 import { cardImageUrlByIdOrExactName } from '@app/services';
 import { useArtPacks } from '@app/hooks';
@@ -243,7 +244,7 @@ const HAND_TILE_STYLE = { minHeight: '2em', maxHeight: `calc(${CARD_HEIGHT} * 1.
 
 function HandTile() {
   const { t } = useTranslation();
-  const { handCount } = usePlayerSeatContext();
+  const { handCount, playerId } = usePlayerSeatContext();
   const label = t('ZoneStack.hand', { count: handCount });
   const backs = HAND_FAN.slice(0, Math.min(HAND_FAN.length, handCount));
   return (
@@ -252,6 +253,8 @@ function HandTile() {
       aria-label={label}
       title={label}
       data-hand-tile
+      data-flight-zone={ZoneName.HAND}
+      data-flight-owner={playerId}
       className="relative flex w-full flex-1 items-center overflow-hidden rounded-md border border-accent/60 bg-accent-soft select-none"
       style={HAND_TILE_STYLE}
     >

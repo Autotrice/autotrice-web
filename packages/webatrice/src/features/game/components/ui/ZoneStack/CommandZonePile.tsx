@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Crown } from 'lucide-react';
+import { Crown, Sparkles } from 'lucide-react';
 
 import { ScryfallImageSize } from '@cockatrice/datatrice';
 import { ZoneName } from '@cockatrice/sockatrice';
@@ -42,7 +42,8 @@ const RAIL_TILE_HEIGHT = `clamp(2.05em, calc(${CARD_WIDTH} * 0.42), 3.4em)`;
  * The owner can click a commander to cast it (to the stack), drag it to the battlefield or stack,
  * drop cards onto the pile to move them into the command zone (including designating partners or
  * backgrounds), or right-click / press Enter for its menu. Opponents can click to view the zone.
- * Renders nothing outside Commander-rules games.
+ * Emblems and other command-zone objects (The Ring, dungeon-style tokens) get a read-only tile
+ * with a view-only menu instead of a commander cast path. Renders nothing outside Commander-rules games.
  */
 export default function CommandZonePile({ compact = false }: { compact?: boolean }) {
   const { t } = useTranslation();
@@ -63,14 +64,19 @@ export default function CommandZonePile({ compact = false }: { compact?: boolean
   const commandZone = zones.customZones?.find((z) => z.name === COMMAND_ZONE);
   const canAct = !readOnly && canActFor(playerId);
 
-  const taxFor = useMemo(() => {
+  const { isCommanderName, taxFor } = useMemo(() => {
     const tax = new Map<string, number>();
     for (const counter of commanderCounters) {
       if (counter.kind === 'tax' && counter.target) {
         tax.set(counter.target, counter.count);
       }
     }
-    return (name: string) => tax.get(name) ?? 0;
+    return {
+      // The server registers a "Tax: <name>" counter (at 0 too) for every designated commander,
+      // so its presence identifies commanders without hardcoding card names.
+      isCommanderName: (name: string) => tax.has(name),
+      taxFor: (name: string) => tax.get(name) ?? 0,
+    };
   }, [commanderCounters]);
 
   const dragOptions = useMemo(
@@ -97,17 +103,24 @@ export default function CommandZonePile({ compact = false }: { compact?: boolean
   }
 
   const cards = commandZone.cards.filter((c) => !isDungeonCommandCard(c));
+  const commanders = cards.filter((c) => isCommanderName(c.name));
+  const commandObjects = cards.filter((c) => !isCommanderName(c.name));
   const showUndercity = getPlayerUndercityState(commandZone.cards, seat).visible;
   const zoneLabel = t('ZoneStack.commandZone');
   const viewZone = () => openZoneView({ playerId, zoneName: COMMAND_ZONE });
   const moveTo = (card: PlayerCardViewModel, zone: typeof ZoneName.STACK | typeof ZoneName.TABLE) =>
     zoneCommands.moveCards(COMMAND_ZONE, [Number(card.id)], { zone, index: 'end' });
-  const menuItems = (card: PlayerCardViewModel): ContextMenuItem[] => [
+  const commanderMenuItems = (card: PlayerCardViewModel): ContextMenuItem[] => [
     { label: t('ZoneStack.castCommander'), onClick: () => moveTo(card, ZoneName.STACK) },
     { label: t('ZoneStack.commanderToBattlefield'), onClick: () => moveTo(card, ZoneName.TABLE) },
     { divider: true },
     { label: t('ZoneStack.viewCommandZone'), onClick: viewZone },
   ];
+  const objectMenuItems = (): ContextMenuItem[] => [
+    { label: t('ZoneStack.viewCommandZone'), onClick: viewZone },
+  ];
+  const menuItems = (card: PlayerCardViewModel): ContextMenuItem[] =>
+    isCommanderName(card.name) ? commanderMenuItems(card) : objectMenuItems();
   const isDragged = (card: PlayerCardViewModel) =>
     seatDrag?.seatPlayerId === playerId
     && typeof seatDrag.zone !== 'string'
@@ -152,6 +165,33 @@ export default function CommandZonePile({ compact = false }: { compact?: boolean
         cursor: canAct ? 'grab' : 'pointer',
         touchAction: canAct ? 'none' : undefined,
         opacity: isDragged(card) ? 0.4 : undefined,
+      },
+    };
+  };
+
+  const objectTileProps = (card: PlayerCardViewModel) => {
+    const label = t('ZoneStack.commandObject', { name: card.name });
+    return {
+      role: 'button',
+      tabIndex: 0,
+      'aria-label': label,
+      title: label,
+      'aria-haspopup': 'menu' as const,
+      'data-command-object': card.id,
+      onClick: viewZone,
+      onContextMenu: (event: MouseEvent<HTMLElement>) => {
+        event.preventDefault();
+        triggerRef.current = event.currentTarget;
+        setMenu({ card, anchor: contextMenuAnchor(event) });
+      },
+      onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
+        if (!isContextMenuKey(event) && event.key !== 'Enter' && event.key !== ' ') {
+          return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        triggerRef.current = event.currentTarget;
+        setMenu({ card, anchor: { rect: event.currentTarget.getBoundingClientRect(), placement: 'below' } });
       },
     };
   };
@@ -204,11 +244,17 @@ export default function CommandZonePile({ compact = false }: { compact?: boolean
         className="flex w-full flex-col gap-1"
       >
         {empty}
-        {cards.map((card) => (
+        {commanders.map((card) => (
           <div key={card.id} {...tileProps(card)} className={TRAY_ROW_CLASS}>
             <Crown size={13} className="shrink-0 text-accent" aria-hidden />
             <span className="flex-1 truncate text-left">{card.name}</span>
             <span className="font-semibold tabular-nums text-text-primary">+{taxFor(card.name)}</span>
+          </div>
+        ))}
+        {commandObjects.map((card) => (
+          <div key={card.id} {...objectTileProps(card)} className={TRAY_ROW_CLASS}>
+            <Sparkles size={13} className="shrink-0 text-text-muted" aria-hidden />
+            <span className="flex-1 truncate text-left">{card.name}</span>
           </div>
         ))}
         <UndercityTracker compact />
@@ -230,7 +276,7 @@ export default function CommandZonePile({ compact = false }: { compact?: boolean
       }}
     >
       {empty}
-      {cards.map((card) => {
+      {commanders.map((card) => {
         const props = tileProps(card);
         return (
           <div
@@ -280,6 +326,23 @@ export default function CommandZonePile({ compact = false }: { compact?: boolean
           </div>
         );
       })}
+      {commandObjects.map((card) => (
+        <div
+          key={card.id}
+          {...objectTileProps(card)}
+          className={cx(
+            'relative flex min-w-0 items-center gap-1 overflow-hidden rounded-md border border-border/60',
+            'bg-bg-base/60 px-1.5 select-none',
+            GAME_FOCUS_RING,
+          )}
+          style={{ height: RAIL_TILE_HEIGHT }}
+        >
+          <Sparkles size="0.95em" className="shrink-0 text-text-muted" aria-hidden />
+          <span className="min-w-0 flex-1 truncate text-[0.78em] font-medium text-text-secondary">
+            {card.name.split(',')[0]}
+          </span>
+        </div>
+      ))}
       <UndercityTracker />
       {popup}
     </div>

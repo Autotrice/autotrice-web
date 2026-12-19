@@ -21,6 +21,7 @@ import {
 } from './seatDropPlan';
 import { isStaleLibraryPick, refreshLibraryView } from './libraryViewGuard';
 import { seatDropPointOf } from '../components/ui/SeatDragContext';
+import { noteCardDrop } from '../components/ui/CardFlights/cardFlightStore';
 import {
   castableFaceNames,
   faceChoiceCardId,
@@ -258,6 +259,7 @@ export function useGameDnd({
 
   const handleDragEnd = useCallback(
     (event: DragEndEvent) => {
+      noteCardDrop();
       const seatSource = event.active.data.current;
       if (isSeatDragSource(seatSource)) {
         handleSeatDragEnd(event, { ...seatSource });

@@ -4,12 +4,14 @@ import { useParams } from 'react-router-dom';
 import { DndContext } from '@dnd-kit/core';
 
 import { AuthGuard, isContextMenuKey } from '@app/components';
-import { usePreference } from '@app/hooks';
+import { usePreference, useScryfallRateShare } from '@app/hooks';
 import { Layout } from '@app/feature-wrappers/layout';
 import { ConfirmDialog, PromptDialog } from '@app/dialogs';
 import GameLobby from './GameLobby';
 import GameErrorBoundary from './GameErrorBoundary';
 import { useCurrentGame } from './hooks/useCurrentGame';
+import { useBlockPageZoom } from './hooks/useBlockPageZoom';
+import { useTouchContextMenu } from './hooks/useTouchContextMenu';
 import GameArrowOverlay from './components/arrows/GameArrowOverlay/GameArrowOverlay';
 import TurnBar from './components/TurnBar/TurnBar';
 import GameNoticeHost from './components/TurnBar/GameNoticeHost';
@@ -56,6 +58,10 @@ import { CardPreviewProvider } from './components/ui/CardPreviewContext';
 import { ClientStackResolverProvider } from './components/ui/ClientStackResolverContext';
 import { BoardLayoutProvider } from './components/ui/BoardLayoutContext';
 import { FloatingPromptStackProvider } from './components/ui/FloatingPromptStack';
+import CardFlightLayer from './components/ui/CardFlights/CardFlightLayer';
+import CombatFxLayer from './components/combat/fx/CombatFxLayer';
+import StackFxLayer from './components/stackFx/StackFxLayer';
+import GameMoments from './components/GameMoments/GameMoments';
 import { GameViewportProvider, type GameViewportContextValue } from './components/ui/GameViewportContext';
 import MobileSeatSwitcher from './components/ui/MobileSeatSwitcher';
 import { ManaCastGateProvider } from './components/ui/ManaCastGateContext';
@@ -82,11 +88,15 @@ function Game() {
   const params = useParams<{ gameId?: string }>();
   const parsed = params.gameId != null ? Number(params.gameId) : NaN;
   const routeGameId = Number.isFinite(parsed) ? parsed : undefined;
-  const { game, isStarted } = useCurrentGame(routeGameId);
+  const { game, isStarted, localPlayer } = useCurrentGame(routeGameId);
+  // Scryfall limits requests per address: slow this tab down when the server says
+  // several clients in this game share ours.
+  useScryfallRateShare(localPlayer?.properties.sharedAddressCount);
 
   return (
     <GameErrorBoundary gameId={routeGameId}>
       {game && !isStarted && routeGameId != null ? <GameLobby gameId={routeGameId} /> : <GameBoard />}
+      <GameMoments gameId={routeGameId} />
     </GameErrorBoundary>
   );
 }
@@ -153,6 +163,8 @@ export function GameBoard({ gameId: boardGameId, footer, onLeave }: GameBoardPro
   } = g;
 
   useValidTargetOutline(useValidTargets(gameId, arrows.arrowSourceKey));
+  useBlockPageZoom(gameRef);
+  useTouchContextMenu(gameRef);
   const { width: sidebarWidth, setWidth: setSidebarWidth } = useSidebarWidth();
   const dock = useDockState();
   const viewportInfo = useGameViewport();
@@ -389,6 +401,9 @@ export function GameBoard({ gameId: boardGameId, footer, onLeave }: GameBoardPro
                                                     <TallyOverlay />
                                                     <RollOffOverlay />
                                                     <ActionRail />
+                                                    <CardFlightLayer />
+                                                    <CombatFxLayer />
+                                                    <StackFxLayer />
                                                   </div>
 
                                                   {layout.bottomHand && (

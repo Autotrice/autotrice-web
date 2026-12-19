@@ -22,6 +22,7 @@ import { CARD_CORNER_RADIUS } from '../SeatCard/cardSize';
 import PreviewCardImage from '../PreviewCardImage/PreviewCardImage';
 import { HoverCardZoom } from './HoverCardZoom';
 import { useFloatingPreviewLayout } from './useFloatingPreview';
+import { CardStateLists, CardStateOverlay } from './CardStatePanel';
 
 export const ZOOM_CHROME = { x: 24, y: 24, textWidth: 292 } as const;
 
@@ -31,8 +32,18 @@ export function BigCardPreview() {
   const card = useBigPreviewCard();
   const anchor = useBigPreviewAnchor();
   const layout = useFloatingPreviewLayout(anchor, ZOOM_CHROME);
-  const { openBigPreview } = useCardPreviewActions();
+  const { openBigPreview, closeBigPreview } = useCardPreviewActions();
   const [detail, setDetail] = useState<ScryfallDetail | null>(null);
+
+  // A preview opened by a tap (Inspect) has no release to close it: the next press anywhere does. Hold-style
+  // openers (middle-click, Z) close it on release first; this listener only arms after the opening press.
+  useEffect(() => {
+    if (!card) {
+      return undefined;
+    }
+    window.addEventListener('pointerdown', closeBigPreview, true);
+    return () => window.removeEventListener('pointerdown', closeBigPreview, true);
+  }, [card, closeBigPreview]);
 
   const hoverKey = card ? `${detailTargetKey(card)}${card.generated ? '|generated' : ''}` : null;
 
@@ -98,17 +109,20 @@ export function BigCardPreview() {
       style={{ left: layout.left, top: layout.top }}
     >
       {imageUrl && (
-        <PreviewCardImage
-          src={imageUrl}
-          name={displayName}
-          foil={card?.foil}
-          className="block shrink-0 shadow-lg"
-          style={{
-            width: layout.imageWidth,
-            borderRadius: CARD_CORNER_RADIUS,
-            imageRendering: '-webkit-optimize-contrast',
-          }}
-        />
+        <div className="relative shrink-0">
+          <PreviewCardImage
+            src={imageUrl}
+            name={displayName}
+            foil={card?.foil}
+            className="block shrink-0 shadow-lg"
+            style={{
+              width: layout.imageWidth,
+              borderRadius: CARD_CORNER_RADIUS,
+              imageRendering: '-webkit-optimize-contrast',
+            }}
+          />
+          {layout.textWidth === 0 && <CardStateOverlay card={card} />}
+        </div>
       )}
       {layout.textWidth > 0 && (
         <div
@@ -125,6 +139,9 @@ export function BigCardPreview() {
                 <ManaSymbols cost={displayMana} size={18} />
               </div>
             )}
+          </div>
+          <div data-testid="big-card-state" className="flex flex-col gap-1.5 border-t border-border-subtle pt-3 empty:hidden">
+            <CardStateLists card={card} />
           </div>
           {displayOracle && (
             <div className="whitespace-pre-line border-t border-border-subtle pt-3 leading-relaxed">

@@ -88,6 +88,7 @@ export const Types = {
   DECK_UPDATE_FAILED: a.deckUpdateFailed.type,
   DECK_DELETE: a.deckDelete.type,
   DECK_DOWNLOADED: a.deckDownloaded.type,
+  DECK_HISTORY_LISTED: a.deckHistoryListed.type,
   DECK_LIST_FAILED: a.deckListFailed.type,
   DECK_DOWNLOAD_FAILED: a.deckDownloadFailed.type,
   DECK_UPLOAD_FAILED: a.deckUploadFailed.type,

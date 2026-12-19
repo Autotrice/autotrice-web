@@ -5,13 +5,18 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type {
   BattlefieldCardViewModel,
-  PlayerCardCommands,
   PlayerCounterCommands,
   PlayerZoneCommands,
 } from './playerBoard.types';
 import { configureClientRules, resetClientRules } from '../SeatCard/clientCardRules';
 import { useLandSearch, type UseLandSearchArgs } from './useLandSearch';
 import type { SeatCardMeta } from './useSeatCardMetadata';
+
+const FETCH_TEXT = '{T}, Pay 1 life, Sacrifice this land: Search your library for a Plains or Island card, '
+  + 'put it onto the battlefield, then shuffle.';
+const SPLIT_BASICS_TEXT = 'Search your library for up to two basic land cards, reveal those cards, '
+  + 'put one onto the battlefield tapped and the other into your hand, then shuffle.';
+const ONE_FOREST_TEXT = 'Search your library for a Forest card, put it onto the battlefield, then shuffle.';
 
 afterEach(() => resetClientRules());
 
@@ -29,12 +34,8 @@ function makeCard(id: string, name: string, tapped = false): BattlefieldCardView
 
 describe('useLandSearch', () => {
   const cardMetaByName = new Map<string, SeatCardMeta>([
-    ['Flooded Strand', { typeLine: 'Land' }],
-    ['Plaza of Heroes', { typeLine: 'Land' }],
-    ['Path of Ancestry', { typeLine: 'Land' }],
-    ['Tom Bombadil', { typeLine: 'Legendary Creature — God Bard', pt: '4/4' }],
-    ['Cultivate', { typeLine: 'Sorcery' }],
-    ['Farseek', { typeLine: 'Sorcery' }],
+    ['Flooded Strand', { typeLine: 'Land', text: FETCH_TEXT }],
+    ['Cultivate', { typeLine: 'Sorcery', text: SPLIT_BASICS_TEXT }],
     ['Forest', { typeLine: 'Basic Land — Forest' }],
     ['Plains', { typeLine: 'Basic Land — Plains' }],
     ['Indatha Triome', { typeLine: 'Land — Plains Swamp Forest', cipt: true }],
@@ -57,9 +58,6 @@ describe('useLandSearch', () => {
         dumpLibrary: vi.fn(),
         clearLibraryDump: vi.fn(),
       } as unknown as PlayerZoneCommands,
-      cardCommands: {
-        setAnnotation: vi.fn(),
-      } as unknown as PlayerCardCommands,
     };
   }
 
@@ -148,35 +146,6 @@ describe('useLandSearch', () => {
     expect(cmds.zoneCommands.shuffleLibrary).toHaveBeenCalled();
   });
 
-  it('handles Plaza of Heroes exile-protection and Path of Ancestry Scry 1', () => {
-    const cmds = makeCommands();
-    const openZoneView = vi.fn();
-    const props: UseLandSearchArgs = {
-      isSelf: true,
-      hydrated: true,
-      playerId: 1,
-      battlefieldCards: [
-        makeCard('20', 'Plaza of Heroes'),
-        makeCard('21', 'Path of Ancestry'),
-        makeCard('22', 'Tom Bombadil'),
-      ],
-      cardMetaByName,
-      openZoneView,
-      ...cmds,
-    };
-
-    const { result } = renderHook(() => useLandSearch(props));
-
-    act(() => result.current.activateLandUtility(props.battlefieldCards[1], 'path_of_ancestry'));
-    expect(openZoneView).toHaveBeenCalledWith({ playerId: 1, zoneName: ZoneName.DECK, numberCards: 1 });
-
-    act(() => result.current.activateLandUtility(props.battlefieldCards[0], 'plaza_of_heroes'));
-    expect(result.current.activePrompt).toMatchObject({ kind: 'plaza_protect', sourceCardId: '20' });
-    act(() => result.current.confirmPlazaProtect('20', '22'));
-    expect(cmds.zoneCommands.moveCards).toHaveBeenCalledWith(ZoneName.TABLE, [20], { zone: ZoneName.EXILE });
-    expect(cmds.cardCommands.setAnnotation).toHaveBeenCalledWith(22, 'Hexproof & indestructible until EOT');
-  });
-
   it('does not queue confirm_fetch on cold-cache tap when server reports automated or tap ability', async () => {
     const flush = () => act(async () => {
       await new Promise((r) => setTimeout(r, 0));
@@ -223,6 +192,8 @@ describe('useLandSearch', () => {
         cost: 'T PayLife<1> Sac<1/CARDNAME>',
         isManaAbility: false,
         isCycling: false,
+        zone: 'table',
+        abilityKey: '',
         automated: true,
         reason: '',
       }],
@@ -311,7 +282,7 @@ describe('useLandSearch', () => {
         queryCardSupport: query,
         battlefieldCards: [],
         stackCards: [],
-        cardMetaByName: new Map<string, SeatCardMeta>([['Three Visits', { typeLine: 'Sorcery' }]]),
+        cardMetaByName: new Map<string, SeatCardMeta>([['Three Visits', { typeLine: 'Sorcery', text: ONE_FOREST_TEXT }]]),
         ...makeCommands(),
       };
       const hook = renderHook((props: UseLandSearchArgs) => useLandSearch(props), { initialProps: baseProps });
@@ -336,7 +307,7 @@ describe('useLandSearch', () => {
       rerender({
         isSelf: true, hydrated: true, playerId: 1, gameId: 7, automateCardEffects: true,
         canQueryCardSupport: true, queryCardSupport: query, battlefieldCards: [], stackCards: [],
-        cardMetaByName: new Map<string, SeatCardMeta>([['Three Visits', { typeLine: 'Sorcery' }]]),
+        cardMetaByName: new Map<string, SeatCardMeta>([['Three Visits', { typeLine: 'Sorcery', text: ONE_FOREST_TEXT }]]),
         ...makeCommands(),
       });
       answer(support('manual'));

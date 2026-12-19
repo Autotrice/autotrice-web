@@ -75,7 +75,7 @@
     "@bufbuild/protoc-gen-es": "^2.17.0",
     "@bufbuild/protoplugin": "^2.11.0",
     "@eslint/js": "^9.39.5",
-    "@types/node": "^22.20.7",
+    "@types/node": "^22.20.8",
     "@types/ws": "^8.18.2",
     "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^9.39.4",
@@ -86,9 +86,9 @@
     "npm-run-all2": "^8.0.4",
     "tsup": "^8.5.1",
     "typescript": "~6.0",
-    "typescript-eslint": "^8.75.0",
+    "typescript-eslint": "^8.76.0",
     "vitest": "^5.0.3",
-    "ws": "^8.23.1"
+    "ws": "^8.23.2"
   },
   "keywords": [],
   "author": ""

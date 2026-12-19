@@ -109,8 +109,8 @@ describe('card data preservation (real Dexie)', () => {
     });
     await act(async () => {
       await Promise.all([
-        first.result.current.updateSelected({ color: 'w', pt: '1/1', annotation: 'Flying' }),
-        second.result.current.updateSelected({ color: 'w', pt: '4/4', annotation: 'Vigilance' }),
+        first.result.current.updateSelected({ colors: ['w'], pt: '1/1', annotation: 'Flying' }),
+        second.result.current.updateSelected({ colors: ['w'], pt: '4/4', annotation: 'Vigilance' }),
       ]);
     });
     await cardDatabaseService.reload();

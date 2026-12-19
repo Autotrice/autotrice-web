@@ -63,7 +63,7 @@ describe('useEditTokens', () => {
     act(() => result.current.select('Zombie'));
 
     await act(async () => {
-      await result.current.updateSelected({ color: 'b', pt: '2/2', annotation: 'Decayed' });
+      await result.current.updateSelected({ colors: ['b'], pt: '2/2', annotation: 'Decayed' });
     });
     expect(result.current.selected?.prop?.value.pt).toEqual({ value: '2/2' });
     expect(hoisted.saveCustomTokens).toHaveBeenLastCalledWith([result.current.selected], [], 'update');

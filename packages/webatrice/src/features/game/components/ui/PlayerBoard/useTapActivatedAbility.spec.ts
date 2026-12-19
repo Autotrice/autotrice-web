@@ -29,6 +29,8 @@ function makeAbility(overrides: Partial<CardAbility> = {}): CardAbility {
     cost: 'T',
     isManaAbility: false,
     isCycling: false,
+    zone: 'table',
+    abilityKey: '',
     automated: true,
     reason: '',
     ...overrides,

@@ -1,0 +1,8 @@
+{
+  "GameMoments": {
+    "won": "Victory",
+    "wonDetail": "Every opponent has conceded.",
+    "lost": "Defeat",
+    "lostDetail": "You conceded."
+  }
+}

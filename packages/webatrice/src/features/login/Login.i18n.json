@@ -49,10 +49,6 @@
       "disallowedWords": "Usernames can’t contain: {words}.",
       "serverRules": "Server naming rules: {rules}",
       "disallowedPatterns": "Usernames can’t match: {patterns}."
-    },
-    "art": {
-      "label": "Art:",
-      "shuffle": "Show different card art"
     }
   }
 }

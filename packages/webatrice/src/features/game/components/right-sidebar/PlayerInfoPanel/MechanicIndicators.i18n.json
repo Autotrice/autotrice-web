@@ -6,6 +6,8 @@
     "bearer": "Bearer: {name}",
     "bearerTitle": "Ring-bearer: {name}",
     "dungeon": "Room {room}",
-    "dungeonTitle": "{name}: room {room}"
+    "dungeonTitle": "{name}: room {room}",
+    "dungeonsCompleted": "Dungeons {count}",
+    "dungeonsCompletedTitle": "Completed: {names}"
   }
 }

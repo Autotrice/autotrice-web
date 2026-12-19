@@ -18,8 +18,12 @@ vi.mock('../../../services/dexie/DexieDTOs/CardDTO', () => ({
 
 type Callbacks = { onResponse: (r: Response_ValidTargets) => void; onError: () => void };
 
-const response = (status: number, legalCards: object[] = [], legalPlayerIds: number[] = []) =>
-  ({ status, legalCards, unknownCards: [], legalPlayerIds }) as unknown as Response_ValidTargets;
+const response = (
+  status: number,
+  legalCards: object[] = [],
+  legalPlayerIds: number[] = [],
+  counts: { minTargets?: number; maxTargets?: number } = {},
+) => ({ status, legalCards, unknownCards: [], legalPlayerIds, ...counts }) as unknown as Response_ValidTargets;
 const OK_CARD = response(0, [{ playerId: 2, zone: ZoneName.TABLE, cardId: 20 }]);
 
 const added: HTMLElement[] = [];
@@ -83,7 +87,24 @@ describe('useAutoTargetOnCast', () => {
     expect(picker().pending).toMatchObject({
       kind: 'arrow',
       source: { playerId: 1, zone: ZoneName.STACK, cardId: 50, name: 'Bolt' },
+      min: 1,
+      max: 1,
+      picked: 0,
     });
+  });
+
+  it('starts the pick with the server target counts', () => {
+    const { cast, answer, picker } = setup();
+    cast(30, 50, 'Bolt');
+    answer(0, response(0, [{ playerId: 2, zone: ZoneName.TABLE, cardId: 20 }], [], { minTargets: 2, maxTargets: 3 }));
+    expect(picker().pending).toMatchObject({ kind: 'arrow', min: 2, max: 3, picked: 0 });
+  });
+
+  it('does not start a pick that takes no targets', () => {
+    const { cast, answer, picker } = setup();
+    cast(30, 50, 'Bolt');
+    answer(0, response(0, [{ playerId: 2, zone: ZoneName.TABLE, cardId: 20 }], [], { minTargets: 0, maxTargets: 0 }));
+    expect(picker().pending).toBeNull();
   });
 
   it('also starts when only players are legal', () => {

@@ -18,13 +18,16 @@ describe('LandSearchBanner', () => {
     onStartRamp: vi.fn(),
     onConfirmSearch: vi.fn(),
     onFailToFind: vi.fn(),
-    onConfirmPlazaProtect: vi.fn(),
     onDismiss: vi.fn(),
   };
 
   it('filters library cards for a fetchland and confirms on single click', () => {
     const onConfirmSearch = vi.fn();
-    const spec = resolveFetchlandSpec('Flooded Strand')!;
+    const spec = resolveFetchlandSpec('Flooded Strand', {
+      typeLine: 'Land',
+      text: '{T}, Pay 1 life, Sacrifice this land: Search your library for a Plains or Island card, '
+        + 'put it onto the battlefield, then shuffle.',
+    })!;
     render(
       <LandSearchBanner
         {...baseHandlers}
@@ -49,7 +52,11 @@ describe('LandSearchBanner', () => {
 
   it('supports split Battlefield + Hand selection for Cultivate', () => {
     const onConfirmSearch = vi.fn();
-    const spec = resolveLandRampSpellSpec('Cultivate')!;
+    const spec = resolveLandRampSpellSpec('Cultivate', {
+      typeLine: 'Sorcery',
+      text: 'Search your library for up to two basic land cards, reveal those cards, '
+        + 'put one onto the battlefield tapped and the other into your hand, then shuffle.',
+    })!;
     render(
       <LandSearchBanner
         {...baseHandlers}

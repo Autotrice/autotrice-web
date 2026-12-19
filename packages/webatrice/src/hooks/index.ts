@@ -19,6 +19,7 @@ export * from './playSound';
 export * from './usePhaseTrackPinned';
 export * from './useReduxEffect';
 export * from './useSettings';
+export * from './useSignOut';
 export * from './useSharedStore';
 export * from './useUserAvatar';
 export * from './useSnapGridVisible';
@@ -41,6 +42,7 @@ export * from './useDocumentTitle';
 export * from './useWatchReplay';
 
 export * from './useActionFeed';
+export * from './useScryfallRateShare';
 export * from './useArtPacks';
 export * from './useCardDataPreferences';
 export * from './useCardOverride';

@@ -272,6 +272,22 @@ describe('playmat controls', () => {
     expect(getPlaymatSettings().fallbackList[0].params).toEqual({ ...PARAMS, marginPctL: 0.2 });
   });
 
+  it('saves a preview drag once, on release', () => {
+    act(() => {
+      void setPlaymatSettings({ fallbackList: [mat('A')] });
+    });
+    renderCollection();
+    fireEvent.click(screen.getByRole('button', { name: 'PlaymatSettings.collection.editCrop' }));
+
+    const preview = screen.getByRole('img', { name: 'PlaymatSettings.crop.preview' });
+    fireEvent.pointerDown(preview, { clientX: 100, clientY: 100, pointerId: 1 });
+    fireEvent.pointerMove(preview, { clientX: 100, clientY: 40, pointerId: 1 });
+    expect(getPlaymatSettings().fallbackList[0].params).toEqual(PARAMS);
+
+    fireEvent.pointerUp(preview, { clientX: 100, clientY: 40, pointerId: 1 });
+    expect(getPlaymatSettings().fallbackList[0].params).toEqual({ ...PARAMS, verticalOffset: 0.83 });
+  });
+
   it('adds an uploaded custom playmat from Upload image without CardDTO lookup', async () => {
     const customId = 'playmat-0123456789abcdef0123456789abcdef';
     const webClient = createMockWebClient();

@@ -312,6 +312,15 @@ describe('playCardMove', () => {
       .toEqual({ zone: ZoneName.TABLE, index: 'end', row: 2 });
   });
 
+  it('never sends a land to the stack, whatever row the database files it under', () => {
+    // a land creature (Dryad Arbor) is stored in the creature row
+    expect(playCardMove(1, { typeLine: 'Land Creature — Forest Dryad', tableRow: 2, pt: '1/1' }, { playToStack: true }).to)
+      .toEqual({ zone: ZoneName.TABLE, index: 'end', row: 0 });
+    // a land misfiled in the spell row still is a land play
+    expect(playCardMove(1, { typeLine: 'Legendary Land', tableRow: 3 }, { playToStack: true }).to)
+      .toEqual({ zone: ZoneName.TABLE, index: 'end', row: 1 });
+  });
+
   it('lands a face-up card with its printed P/T, tapped when cipt', () => {
     expect(playCardMove(1, { typeLine: 'Creature — Bear', pt: '2/2' }).card).toEqual({ id: 1, pt: '2/2' });
     expect(playCardMove(1, { typeLine: 'Land', cipt: true }).card).toEqual({ id: 1, tapped: true });

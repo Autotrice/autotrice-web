@@ -9,10 +9,11 @@ import { isProxyArtId, requestProxyArt } from '../proxyArt';
  *
  * The server sends each card's printing id (the deck's `uuid`) to everyone at the table. A Scryfall id draws the
  * Scryfall printing, as before. Any other id is looked up in the art packs listed by `art-packs/index.json` next to
- * the app: Cockatrice card XML files whose `<set uuid="…" picURL="…">` printings name the image for that id. So a
- * player who pins a pack printing in their deck is seen with that art by everyone, and nobody else's cards change:
- * a pack never takes part in set priority. Pack printings are also offered wherever a card's printings are listed
- * (the deck editor), with nothing to import.
+ * the app, or in the folder the server announces ([artpacks] url, for a client hosted apart from its server): Cockatrice
+ * card XML files whose `<set uuid="…" picURL="…">` printings name the image for that id. So a player who pins a
+ * pack printing in their deck is seen with that art by everyone, and nobody else's cards change: a pack never takes
+ * part in set priority. Pack printings are also offered wherever a card's printings are listed (the deck editor),
+ * with nothing to import.
  */
 export interface ArtPackIndex extends ReadonlyMap<string, string> {
   /** Each card's pack printings, by lower-cased card name. */
@@ -96,9 +97,21 @@ async function fetchText(url: string): Promise<string | null> {
   }
 }
 
+/**
+ * Where the packs' `index.json` is: in `folderUrl` (the server's [artpacks] url, absolute or relative to the app)
+ * when set, else in `art-packs/` next to the app at `baseUrl`.
+ */
+export function artPacksIndexUrl(baseUrl: string, folderUrl?: string): string {
+  const folder = folderUrl?.trim();
+  if (!folder) {
+    return new URL('art-packs/index.json', baseUrl).href;
+  }
+  return new URL('index.json', new URL(folder.endsWith('/') ? folder : `${folder}/`, baseUrl)).href;
+}
+
 /** Every pack the deployment lists; none (no index, a bad index, an unreachable pack) is not an error. */
-export async function loadArtPacks(baseUrl: string): Promise<ArtPackIndex> {
-  const indexUrl = new URL('art-packs/index.json', baseUrl).href;
+export async function loadArtPacks(baseUrl: string, folderUrl?: string): Promise<ArtPackIndex> {
+  const indexUrl = artPacksIndexUrl(baseUrl, folderUrl);
   const index = await fetchText(indexUrl);
   if (!index) {
     return artPackIndex();
@@ -122,10 +135,27 @@ export async function loadArtPacks(baseUrl: string): Promise<ArtPackIndex> {
 
 let loading: Promise<ArtPackIndex> | null = null;
 let loaded: ArtPackIndex | undefined;
+let folder = '';
 
-/** The deployment's packs, loaded once per page. */
+/**
+ * The folder the server announced for its art packs (empty: none, look next to the app). Returns true when it
+ * changed, after which getArtPacks loads the packs again.
+ */
+export function setArtPacksFolder(url: string | undefined): boolean {
+  const next = url?.trim() ?? '';
+  if (next === folder) {
+    return false;
+  }
+  folder = next;
+  loading = null;
+  loaded = undefined;
+  return true;
+}
+
+/** The deployment's packs, loaded once per page (and again when the server announces another folder). */
 export function getArtPacks(): Promise<ArtPackIndex> {
-  loading ??= loadArtPacks(new URL(import.meta.env.BASE_URL, window.location.href).href).then((packs) => {
+  const base = new URL(import.meta.env.BASE_URL, window.location.href).href;
+  loading ??= loadArtPacks(base, folder || undefined).then((packs) => {
     loaded = packs;
     return packs;
   });
@@ -141,6 +171,7 @@ export function peekArtPacks(): ArtPackIndex | undefined {
 export function resetArtPacksForTests(): void {
   loading = null;
   loaded = undefined;
+  folder = '';
 }
 
 /** The pack image for a printing id. */

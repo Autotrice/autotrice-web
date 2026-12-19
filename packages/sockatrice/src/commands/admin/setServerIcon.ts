@@ -1,4 +1,4 @@
-import { create } from '@bufbuild/protobuf';
+import { create, hasExtension } from '@bufbuild/protobuf';
 
 import {
   Command_SetServerIcon_ext,
@@ -48,7 +48,10 @@ export function setServerIcon(input: SetServerIconInput): Promise<SetServerIconR
       buildSetServerIcon(input),
       {
         responseExt: Response_SetServerIcon_ext,
-        onSuccess: (resp) => resolve(toSetServerIconResult(resp)),
+        // An OK without the icon extension (an older server) must not read as a successful update:
+        // the status field would default to OK and the page would claim the icon changed.
+        onSuccess: (resp, raw) =>
+          resolve(hasExtension(raw, Response_SetServerIcon_ext) ? toSetServerIconResult(resp) : { kind: 'failed' }),
         onError: () => resolve({ kind: 'unavailable' }),
       },
     );

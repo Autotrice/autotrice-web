@@ -5,7 +5,6 @@ import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import Layout from './Layout';
 import RouteFocus from './RouteFocus';
 
-vi.mock('./TopBar', () => ({ default: () => null }));
 vi.mock('./NavRail', () => ({ default: () => null }));
 
 function FirstPage() {

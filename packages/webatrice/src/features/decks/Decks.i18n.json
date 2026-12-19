@@ -43,6 +43,11 @@
       "stillLoading": "Still loading this deck from the server.",
       "noMatches": "No decks match these filters."
     },
+    "selection": {
+      "toggle": "Select {name}",
+      "count": "{count} selected",
+      "deleteConfirm": "{count, plural, one {# selected deck} other {# selected decks}}"
+    },
     "dropToImport": "Drop to import into your deck library"
   }
 }

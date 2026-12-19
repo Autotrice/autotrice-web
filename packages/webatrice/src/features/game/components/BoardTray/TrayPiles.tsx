@@ -1,5 +1,7 @@
+import type { KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Copy, Layers, Skull, Sparkles, type LucideIcon } from 'lucide-react';
+import { ZoneName } from '@cockatrice/sockatrice';
 
 import { cx } from '@app/utils';
 
@@ -7,9 +9,11 @@ import { usePlayerSeatContext } from '../ui/PlayerBoard/PlayerSeatContext';
 import { useCardPreviewActions } from '../ui/CardPreviewContext';
 import { useGameDialogActions } from '../ui/GameDialogActionsContext';
 import { useGameReadOnly } from '../ui/GameReadOnlyContext';
+import { useGameId } from '../ui/GameIdContext';
 import { useSeatPiles, type PileName, type SeatPile } from '../ui/ZoneStack/useSeatPiles';
 import CommandZonePile from '../ui/ZoneStack/CommandZonePile';
 import { GAME_FOCUS_RING } from '../ui/focusRing';
+import { useIsReplay } from '../../hooks/useIsReplay';
 
 const ICON: Record<PileName, LucideIcon> = { library: Layers, graveyard: Skull, exile: Sparkles };
 
@@ -52,13 +56,33 @@ function PileRow({ pile, playerId, compactHeight }: { pile: SeatPile; playerId: 
 export default function TrayPiles() {
   const { t } = useTranslation();
   const readOnly = useGameReadOnly();
-  const { playerId, seat, zones, menuShortcut } = usePlayerSeatContext();
+  const { playerId, seat, zones, menuShortcut, openZoneView } = usePlayerSeatContext();
   const { library, graveyard, exile } = useSeatPiles();
   const { onRequestViewSideboard } = useGameDialogActions();
+  const isReplay = useIsReplay(useGameId());
   const sideboardKeys = menuShortcut('game.viewSideboard');
   const sideboardCount = zones.sideboard.cardCount ?? 0;
   const sideboardLabel = t('ZoneStack.pile', { zone: t('BoardTray.sideboard'), count: sideboardCount });
   const compactHeight = !!seat.commanderRules;
+  const rowHeight = compactHeight ? 'h-[32px]' : 'h-[40px]';
+
+  // A replay can show the recorded sideboard read-only: the dialog lists a hidden
+  // zone's recorded cards there and sends no dump, shuffle or move command.
+  const openSideboard = () => openZoneView({ playerId, zoneName: ZoneName.SIDEBOARD });
+  const onSideboardKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if ((event.key === 'Enter' || event.key === ' ') && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey) {
+      event.preventDefault();
+      event.stopPropagation();
+      openSideboard();
+    }
+  };
+  const sideboardContents = (
+    <>
+      <Copy size={13} className="text-text-muted" aria-hidden />
+      <span className="flex-1 truncate text-left">{t('BoardTray.sideboard')}</span>
+      <span className="font-semibold tabular-nums text-text-primary">{sideboardCount}</span>
+    </>
+  );
 
   return (
     <div className="flex w-[clamp(104px,9vw,124px)] shrink-0 flex-col gap-1">
@@ -66,23 +90,37 @@ export default function TrayPiles() {
       <PileRow pile={graveyard} playerId={playerId} compactHeight={compactHeight} />
       <PileRow pile={exile} playerId={playerId} compactHeight={compactHeight} />
       <CommandZonePile compact />
-      <button
-        type="button"
-        onClick={onRequestViewSideboard}
-        disabled={readOnly}
-        title={sideboardLabel}
-        aria-label={sideboardLabel}
-        aria-keyshortcuts={sideboardKeys.keyShortcuts || undefined}
-        className={cx(
-          ROW_BASE_CLASS,
-          compactHeight ? 'h-[32px]' : 'h-[40px]',
-          'disabled:cursor-not-allowed disabled:opacity-45',
-        )}
-      >
-        <Copy size={13} className="text-text-muted" aria-hidden />
-        <span className="flex-1 truncate text-left">{t('BoardTray.sideboard')}</span>
-        <span className="font-semibold tabular-nums text-text-primary">{sideboardCount}</span>
-      </button>
+      {isReplay ? (
+        <div
+          data-replay-zone-view={ZoneName.SIDEBOARD}
+          role="button"
+          tabIndex={0}
+          onClick={openSideboard}
+          onKeyDown={onSideboardKeyDown}
+          title={sideboardLabel}
+          aria-label={sideboardLabel}
+          aria-keyshortcuts={sideboardKeys.keyShortcuts || undefined}
+          className={cx(ROW_BASE_CLASS, rowHeight)}
+        >
+          {sideboardContents}
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={onRequestViewSideboard}
+          disabled={readOnly}
+          title={sideboardLabel}
+          aria-label={sideboardLabel}
+          aria-keyshortcuts={sideboardKeys.keyShortcuts || undefined}
+          className={cx(
+            ROW_BASE_CLASS,
+            rowHeight,
+            'disabled:cursor-not-allowed disabled:opacity-45',
+          )}
+        >
+          {sideboardContents}
+        </button>
+      )}
     </div>
   );
 }

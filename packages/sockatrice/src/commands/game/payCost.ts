@@ -25,6 +25,8 @@ export interface PayCostSource {
   cardId: number;
   cardName: string;
   abilityIndex: number;
+  /** Key of a granted mana ability; sent back instead of `abilityIndex`. Absent for the card's own abilities. */
+  abilityKey?: string;
   /** Letters it can add: all of them when `choose` is false, else one of them per mana. */
   produces: string;
   choose: boolean;
@@ -95,8 +97,8 @@ export interface PayCostParams {
   payment?: Partial<ManaAmounts>;
   /** Life to pay with a chosen payment; absent means the cost's own amount. */
   life?: number;
-  /** Permanents to tap for mana before paying. */
-  sources?: { cardId: number; abilityIndex?: number; choice?: string[] }[];
+  /** Permanents to tap for mana before paying. `abilityKey` addresses a granted mana ability and wins over `abilityIndex`. */
+  sources?: { cardId: number; abilityIndex?: number; abilityKey?: string; choice?: string[] }[];
   /** Times the spell is kicked (Kicker: 0 or 1; Multikicker: any). Absent: not kicked. */
   kicks?: number;
   /** Pay the Buyback cost too. */
@@ -149,6 +151,7 @@ export function toPayCostPlan(resp: Response_PayCost): PayCostPlan {
       cardId: s.cardId ?? -1,
       cardName: s.cardName ?? '',
       abilityIndex: s.abilityIndex ?? 0,
+      ...(s.abilityKey ? { abilityKey: s.abilityKey } : {}),
       produces: s.produces ?? '',
       choose: s.choose ?? false,
       amount: s.amount ?? 1,
@@ -192,6 +195,7 @@ export function payCost(
         cardId: s.cardId,
         abilityIndex: s.abilityIndex ?? 0,
         choice: s.choice ?? [],
+        ...(s.abilityKey ? { abilityKey: s.abilityKey } : {}),
       })),
     }),
     {

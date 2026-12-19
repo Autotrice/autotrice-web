@@ -19,7 +19,7 @@ function makeWebClient() {
 const baseArgs = {
   gameId: 1,
   sourceZone: ZoneName.HAND,
-  card: { id: 7, name: 'Bear' } as never,
+  card: { id: 7, name: 'Bear' },
   faceDown: false,
   isInverted: false,
 };
@@ -102,6 +102,23 @@ describe('autoPlayCard — "Play all nonlands onto the stack"', () => {
     const { webClient } = makeWebClient();
 
     await expect(autoPlayCard({ ...baseArgs, webClient, sourcePlayerId: 1 })).resolves.toBe(ZoneName.STACK);
+  });
+
+  it('never sends a land to the stack: a land creature filed in the creature row stays on the battlefield', async () => {
+    vi.mocked(CardDTO.get).mockResolvedValue({
+      tablerow: { value: '2' },
+      prop: { value: { type: { value: 'Land Creature - Forest Dryad' } } },
+    } as never);
+    const { webClient, moveCard } = makeWebClient();
+
+    await expect(autoPlayCard({ ...baseArgs, webClient, sourcePlayerId: 1, playToStack: true }))
+      .resolves.toBe(ZoneName.TABLE);
+
+    expect(moveCard).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({ targetZone: ZoneName.TABLE, x: -1, y: 0 }),
+      undefined,
+    );
   });
 });
 

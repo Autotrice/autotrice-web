@@ -2,6 +2,7 @@ export {
   artPackIndex,
   artPackPrintingsOf,
   artPackUrl,
+  artPacksIndexUrl,
   cardImageUrlById,
   cardImageUrlByIdOrExactName,
   getArtPacks,
@@ -9,6 +10,7 @@ export {
   parseArtPack,
   peekArtPacks,
   resetArtPacksForTests,
+  setArtPacksFolder,
   type ArtPack,
   type ArtPackIndex,
 } from './artPacks';

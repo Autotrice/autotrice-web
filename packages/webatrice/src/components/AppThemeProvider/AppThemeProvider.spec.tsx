@@ -126,7 +126,7 @@ describe('AppThemeProvider', () => {
   });
 
   test('falls back to the default theme for an unknown stored name', () => {
-    vi.mocked(usePreferences).mockReturnValue({ ...PREFERENCE_DEFAULTS, themeName: 'sepia' as ThemeName });
+    vi.mocked(usePreferences).mockReturnValue({ ...PREFERENCE_DEFAULTS, themeName: 'tangerine' as ThemeName });
 
     renderApp();
 

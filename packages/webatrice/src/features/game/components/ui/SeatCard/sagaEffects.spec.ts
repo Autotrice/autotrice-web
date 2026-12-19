@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  appendAnnotation,
-  manaValueOf,
-} from './sagaEffects';
+import { isCreatureCard, isEnchantmentCard, isLandCard, manaValueOf } from './sagaEffects';
 
 describe('sagaEffects helpers', () => {
   it('computes manaValueOf from cmc or Scryfall manaCost symbols', () => {
@@ -14,9 +11,11 @@ describe('sagaEffects helpers', () => {
     expect(manaValueOf(undefined)).toBe(0);
   });
 
-  it('parses and appends annotations cleanly', () => {
-    expect(appendAnnotation('', 'Indestructible')).toBe('Indestructible');
-    expect(appendAnnotation('Indestructible', 'Indestructible')).toBe('Indestructible');
-    expect(appendAnnotation('Indestructible', 'Lifelink')).toBe('Indestructible; Lifelink');
+  it('reads a basic land from its name when the card data has not loaded', () => {
+    expect(isLandCard('Forest', undefined)).toBe(true);
+    expect(isLandCard('Snow-Covered Island', undefined)).toBe(true);
+    expect(isLandCard('Wastes', undefined)).toBe(true);
+    expect(isCreatureCard({ name: 'Grizzly Bears' }, undefined)).toBe(false);
+    expect(isEnchantmentCard('Plains', undefined)).toBe(false);
   });
 });

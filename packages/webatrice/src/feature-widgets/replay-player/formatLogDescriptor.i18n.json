@@ -81,8 +81,16 @@
     "handSizeExceeded": {
       "message": "{actor} ends the turn with {count} cards in hand and discards down to 7."
     },
+    "gameEndEffect": {
+      "loses": "{actor} loses the game (from {card}).",
+      "wins": "{actor} wins the game (from {card})."
+    },
     "commanderZoneChange": {
       "message": "{actor} may return their commander {card} from {zone} to the command zone."
+    },
+    "commanderPairing": {
+      "paired": "{actor} added {card} as a second commander; the two may be a pair: {reason}",
+      "unpaired": "{actor} added {card} as a second commander, but the two may not be a pair: {reason}"
     },
     "cardResolved": {
       "message": "{actor} resolved {card}"
@@ -108,6 +116,74 @@
     "sagaSacrifice": {
       "message": "{card} has all {chapters} chapters done; sacrifice it."
     },
+    "sbaLegendRule": {
+      "message": "Legend rule: {actor} controls {count} legendary permanents named {card}: {reason}",
+      "more": "{count} more legend-rule cases were left out ({actor})."
+    },
+    "sbaZeroToughness": {
+      "message": "{actor}''s {card} has toughness {count}: {reason}",
+      "more": "{count} more creatures have toughness 0 or less ({actor})."
+    },
+    "sbaUnattachedAura": {
+      "message": "{actor}''s {card} is an Aura attached to nothing: {reason}",
+      "more": "{count} more Auras are attached to nothing ({actor})."
+    },
+    "zoneAllCapped": {
+      "message": "{card} moved only the first 100 cards; {count} more were left where they are. Move them by hand."
+    },
+    "graveyardCardMoved": {
+      "message": "{card} left {player}''s graveyard for {zone}."
+    },
+    "graveyardRedirected": {
+      "one": "{card} sent 1 card to {zone} instead of the graveyard: {reason}",
+      "many": "{card} sent {count} cards to {zone} instead of the graveyard: {reason}"
+    },
+    "regenerated": {
+      "message": "{card} used a regeneration shield: {count} damage removed."
+    },
+    "damagePrevented": {
+      "message": "{count} damage to {card} was prevented by {reason}.",
+      "generic": "{count} damage was prevented by {reason}."
+    },
+    "altCastExiled": {
+      "flashback": "{card} was exiled after its flashback cast.",
+      "unearth": "{card} was exiled at the beginning of the end step (unearth).",
+      "other": "{card} was exiled by its alternative cast ({reason}).",
+      "message": "{card} was exiled by its alternative cast."
+    },
+    "spellLeftStack": {
+      "moved": "{card} left the stack for {zone} without resolving.",
+      "message": "{card} left the stack without resolving."
+    },
+    "castRestricted": {
+      "message": "{actor} cast {card} despite a cast restriction: {reason}. It stays on the stack."
+    },
+    "libraryLooked": {
+      "named": "{actor} looked at {count} card(s) from the top of their library with {card} — {reason}",
+      "namedBare": "{actor} looked at {count} card(s) from the top of their library with {card}.",
+      "message": "{actor} looked at {count} card(s) from the top of their library — {reason}",
+      "bare": "{actor} looked at {count} card(s) from the top of their library."
+    },
+    "auraAttached": {
+      "message": "{actor} attaches {card} to {target}."
+    },
+    "phaseStop": {
+      "message": "{actor} has a stop set for the {phase}."
+    },
+    "offerGroupStopped": {
+      "message": "{card}: {count} resolved, {remaining} still grouped ({reason})",
+      "noReason": "{card}: {count} resolved, {remaining} still grouped."
+    },
+    "shortcutDone": {
+      "one": "Shortcut: {card} ran once: {reason} (one undo takes the whole run back)",
+      "oneBare": "Shortcut: {card} ran once (one undo takes the whole run back).",
+      "many": "Shortcut: {card} ran {count} times: {reason} (one undo takes the whole run back)",
+      "manyBare": "Shortcut: {card} ran {count} times (one undo takes the whole run back)."
+    },
+    "shortcutRefused": {
+      "message": "Shortcut refused: {reason}",
+      "generic": "Shortcut refused."
+    },
     "resolveUndone": {
       "message": "{actor} undid the resolution of {card}."
     },
@@ -120,6 +196,13 @@
     },
     "eotBuffsCleared": {
       "message": "{count} until-end-of-turn effects wore off."
+    },
+    "effectStaticsEnded": {
+      "one": "A static ability ended with the turn.",
+      "many": "{count} static abilities ended with the turn."
+    },
+    "landPlayLimit": {
+      "message": "{actor} has played {count} lands this turn ({card}); the land stays where they put it."
     },
     "controlChanged": {
       "gained": "{player} gained control of {card}.",
@@ -150,6 +233,11 @@
     "altCostPaid": {
       "message": "{actor} cast {card} for its alternative cost.",
       "withCost": "{actor} cast {card} for its alternative cost ({cost})."
+    },
+    "costPaid": {
+      "message": "{actor} paid {count} mana for {card}.",
+      "spent": "{actor} paid {count} mana for {card}: {spent}",
+      "advisory": "{actor} paid {count} mana for {card}: {spent} (advisory: {advisory})"
     },
     "cycled": {
       "message": "{actor} cycled {card}.",

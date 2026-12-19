@@ -19,6 +19,23 @@ export interface ValidTargets {
   cardKeys: ReadonlySet<string>;
   /** makePlayerKey() of every player the server lists as a legal target. */
   playerKeys: ReadonlySet<string>;
+  /** Least number of targets the spell needs. */
+  minTargets: number;
+  /** Most number of targets it takes. */
+  maxTargets: number;
+}
+
+/**
+ * The server's target counts. They are proto2 options defaulting to one, and an older server's
+ * answer omits them, so both fall back to 1; max never drops below min.
+ */
+export function targetCountsFromResponse(resp: Response_ValidTargets): { minTargets: number; maxTargets: number } {
+  const { minTargets: rawMin = 1, maxTargets: rawMax = 1 } = resp as Response_ValidTargets & {
+    minTargets?: number;
+    maxTargets?: number;
+  };
+  const minTargets = Math.max(0, rawMin);
+  return { minTargets, maxTargets: Math.max(minTargets, rawMax) };
 }
 
 /** Reduces a response to the keys to highlight. Non-OK answers and unknown cards highlight nothing. */
@@ -26,9 +43,12 @@ export function validTargetsFromResponse(resp: Response_ValidTargets): ValidTarg
   if (resp.status !== STATUS_OK) {
     return null;
   }
+  const { minTargets, maxTargets } = targetCountsFromResponse(resp);
   return {
     cardKeys: new Set(resp.legalCards.map((c) => makeCardKey(c.playerId, c.zone || ZoneName.TABLE, c.cardId))),
     playerKeys: new Set(resp.legalPlayerIds.map(makePlayerKey)),
+    minTargets,
+    maxTargets,
   };
 }
 

@@ -237,6 +237,14 @@ function renderHandSizeExceeded(params: LogParamsByKind['handSizeExceeded'], con
   return line('GameLog.handSizeExceeded.message', { actor: p(playerName(params.actor)), count: n(params.count) });
 }
 
+function renderGameEndEffect(params: LogParamsByKind['gameEndEffect'], context: LogContext): FormattedLog | null {
+  const { playerName, line, c } = context;
+  const actor = p(playerName(params.actor));
+  return params.outcome === 'wins'
+    ? line('GameLog.gameEndEffect.wins', { actor, card: c(params.cardName) })
+    : line('GameLog.gameEndEffect.loses', { actor, card: c(params.cardName) });
+}
+
 function renderCommanderZoneChange(
   params: LogParamsByKind['commanderZoneChange'], context: LogContext,
 ): FormattedLog | null {
@@ -245,6 +253,16 @@ function renderCommanderZoneChange(
     actor: p(playerName(params.actor)),
     card: c(params.cardName),
     zone: zoneLabelReveal(params.zoneName, true),
+  });
+}
+
+function renderCommanderPairing(
+  params: LogParamsByKind['commanderPairing'], context: LogContext,
+): FormattedLog | null {
+  const { playerName, line, c } = context;
+  const key = params.paired ? 'paired' : 'unpaired';
+  return line(`GameLog.commanderPairing.${key}`, {
+    actor: p(playerName(params.actor)), card: c(params.cardName), reason: params.reason,
   });
 }
 
@@ -288,6 +306,169 @@ function renderSagaSacrifice(params: LogParamsByKind['sagaSacrifice'], context: 
   return context.line('GameLog.sagaSacrifice.message', { card: context.c(params.cardName), chapters: n(params.chapters) });
 }
 
+function renderSbaLegendRule(params: LogParamsByKind['sbaLegendRule'], context: LogContext): FormattedLog | null {
+  const { playerName, line, c } = context;
+  const actor = p(playerName(params.actor));
+  if (!params.cardName) {
+    return line('GameLog.sbaLegendRule.more', { actor, count: n(params.count) });
+  }
+  return line('GameLog.sbaLegendRule.message', {
+    actor, card: c(params.cardName), count: n(params.count), reason: params.reason,
+  });
+}
+
+function renderSbaZeroToughness(params: LogParamsByKind['sbaZeroToughness'], context: LogContext): FormattedLog | null {
+  const { playerName, line, c } = context;
+  const actor = p(playerName(params.actor));
+  if (!params.cardName) {
+    return line('GameLog.sbaZeroToughness.more', { actor, count: n(params.count) });
+  }
+  return line('GameLog.sbaZeroToughness.message', {
+    actor, card: c(params.cardName), count: n(params.count), reason: params.reason,
+  });
+}
+
+function renderSbaUnattachedAura(params: LogParamsByKind['sbaUnattachedAura'], context: LogContext): FormattedLog | null {
+  const { playerName, line, c } = context;
+  const actor = p(playerName(params.actor));
+  if (!params.cardName) {
+    return line('GameLog.sbaUnattachedAura.more', { actor, count: n(params.count) });
+  }
+  return line('GameLog.sbaUnattachedAura.message', {
+    actor, card: c(params.cardName), count: n(params.count), reason: params.reason,
+  });
+}
+
+function renderZoneAllCapped(params: LogParamsByKind['zoneAllCapped'], context: LogContext): FormattedLog | null {
+  const { line, c } = context;
+  return line('GameLog.zoneAllCapped.message', { card: c(params.cardName), count: n(params.count) });
+}
+
+function renderGraveyardCardMoved(
+  params: LogParamsByKind['graveyardCardMoved'],
+  context: LogContext,
+): FormattedLog | null {
+  const { playerName, line, c, zoneLabelReveal } = context;
+  const player = params.reason || playerName(params.actor);
+  return line('GameLog.graveyardCardMoved.message', {
+    card: c(params.cardName), player: p(player), zone: zoneLabelReveal(params.zoneName, true),
+  });
+}
+
+function renderGraveyardRedirected(
+  params: LogParamsByKind['graveyardRedirected'],
+  context: LogContext,
+): FormattedLog | null {
+  const { line, c, zoneLabelBare } = context;
+  const key = params.count === 1 ? 'one' : 'many';
+  return line(`GameLog.graveyardRedirected.${key}`, {
+    card: c(params.cardName),
+    count: n(params.count),
+    zone: zoneLabelBare(params.zoneName),
+    reason: params.reason,
+  });
+}
+
+function renderRegenerated(params: LogParamsByKind['regenerated'], context: LogContext): FormattedLog | null {
+  const { line, c } = context;
+  return line('GameLog.regenerated.message', { card: c(params.cardName), count: n(params.count) });
+}
+
+function renderDamagePrevented(params: LogParamsByKind['damagePrevented'], context: LogContext): FormattedLog | null {
+  const { line, c } = context;
+  const values = { card: c(params.cardName), count: n(params.count), reason: params.reason };
+  return params.cardName
+    ? line('GameLog.damagePrevented.message', values)
+    : line('GameLog.damagePrevented.generic', values);
+}
+
+function renderAltCastExiled(params: LogParamsByKind['altCastExiled'], context: LogContext): FormattedLog | null {
+  const { line, c } = context;
+  const card = c(params.cardName);
+  if (params.reason === 'flashback') {
+    return line('GameLog.altCastExiled.flashback', { card });
+  }
+  if (params.reason === 'unearth') {
+    return line('GameLog.altCastExiled.unearth', { card });
+  }
+  return params.reason
+    ? line('GameLog.altCastExiled.other', { card, reason: params.reason })
+    : line('GameLog.altCastExiled.message', { card });
+}
+
+function renderSpellLeftStack(params: LogParamsByKind['spellLeftStack'], context: LogContext): FormattedLog | null {
+  const { line, c, zoneLabelReveal } = context;
+  return params.zoneName
+    ? line('GameLog.spellLeftStack.moved', { card: c(params.cardName), zone: zoneLabelReveal(params.zoneName, true) })
+    : line('GameLog.spellLeftStack.message', { card: c(params.cardName) });
+}
+
+function renderCastRestricted(params: LogParamsByKind['castRestricted'], context: LogContext): FormattedLog | null {
+  const { playerName, line, c } = context;
+  return line('GameLog.castRestricted.message', {
+    actor: p(playerName(params.actor)), card: c(params.cardName), reason: params.reason,
+  });
+}
+
+function renderLibraryLooked(params: LogParamsByKind['libraryLooked'], context: LogContext): FormattedLog | null {
+  const { playerName, line, c } = context;
+  const actor = p(playerName(params.actor));
+  const count = n(params.count);
+  if (params.cardName) {
+    const card = c(params.cardName);
+    return params.reason
+      ? line('GameLog.libraryLooked.named', { actor, card, count, reason: params.reason })
+      : line('GameLog.libraryLooked.namedBare', { actor, card, count });
+  }
+  return params.reason
+    ? line('GameLog.libraryLooked.message', { actor, count, reason: params.reason })
+    : line('GameLog.libraryLooked.bare', { actor, count });
+}
+
+function renderAuraAttached(params: LogParamsByKind['auraAttached'], context: LogContext): FormattedLog | null {
+  const { playerName, line, c, label } = context;
+  const target = params.targetCardName ? c(params.targetCardName) : plain(label('card.unknown'));
+  return line('GameLog.auraAttached.message', {
+    actor: p(playerName(params.actor)), card: c(params.cardName), target,
+  });
+}
+
+function renderPhaseStop(params: LogParamsByKind['phaseStop'], context: LogContext): FormattedLog | null {
+  const { playerName, line, phaseName } = context;
+  return line('GameLog.phaseStop.message', { actor: p(playerName(params.actor)), phase: phaseName(params.phase) });
+}
+
+function renderOfferGroupStopped(
+  params: LogParamsByKind['offerGroupStopped'], context: LogContext,
+): FormattedLog | null {
+  const { line, c } = context;
+  const values = {
+    card: c(params.cardName), count: n(params.count), remaining: n(params.remaining), reason: params.reason,
+  };
+  return params.reason
+    ? line('GameLog.offerGroupStopped.message', values)
+    : line('GameLog.offerGroupStopped.noReason', values);
+}
+
+function renderShortcutDone(params: LogParamsByKind['shortcutDone'], context: LogContext): FormattedLog | null {
+  const { line, c } = context;
+  const card = c(params.cardName);
+  if (params.count === 1) {
+    return params.reason
+      ? line('GameLog.shortcutDone.one', { card, reason: params.reason })
+      : line('GameLog.shortcutDone.oneBare', { card });
+  }
+  return params.reason
+    ? line('GameLog.shortcutDone.many', { card, count: n(params.count), reason: params.reason })
+    : line('GameLog.shortcutDone.manyBare', { card, count: n(params.count) });
+}
+
+function renderShortcutRefused(params: LogParamsByKind['shortcutRefused'], context: LogContext): FormattedLog | null {
+  return params.reason
+    ? context.line('GameLog.shortcutRefused.message', { reason: params.reason })
+    : context.line('GameLog.shortcutRefused.generic');
+}
+
 function renderLoyaltyZero(params: LogParamsByKind['loyaltyZero'], context: LogContext): FormattedLog | null {
   return context.line('GameLog.loyaltyZero.message', { card: context.c(params.cardName) });
 }
@@ -311,6 +492,20 @@ function renderTriggerFloodCapped(params: LogParamsByKind['triggerFloodCapped'],
 
 function renderEotBuffsCleared(params: LogParamsByKind['eotBuffsCleared'], context: LogContext): FormattedLog | null {
   return context.line('GameLog.eotBuffsCleared.message', { count: n(params.count) });
+}
+
+function renderEffectStaticsEnded(
+  params: LogParamsByKind['effectStaticsEnded'], context: LogContext,
+): FormattedLog | null {
+  const key = params.count === 1 ? 'one' : 'many';
+  return context.line(`GameLog.effectStaticsEnded.${key}`, { count: n(params.count) });
+}
+
+function renderLandPlayLimit(params: LogParamsByKind['landPlayLimit'], context: LogContext): FormattedLog | null {
+  const { playerName, line, c } = context;
+  return line('GameLog.landPlayLimit.message', {
+    actor: p(playerName(params.actor)), card: c(params.cardName), count: n(params.count),
+  });
 }
 
 function renderControlChanged(params: LogParamsByKind['controlChanged'], context: LogContext): FormattedLog | null {
@@ -349,6 +544,27 @@ function renderAltCostPaid(params: LogParamsByKind['altCostPaid'], context: LogC
   const { playerName, line, c } = context;
   const values = { actor: p(playerName(params.actor)), card: c(params.cardName), cost: params.cost };
   return line(params.cost ? 'GameLog.altCostPaid.withCost' : 'GameLog.altCostPaid.message', values);
+}
+
+/** COST_PAID's reason lists what was spent; advisory issues follow the first ';'. */
+function splitCostReason(reason: string): { spent: string; advisory: string } {
+  const separator = reason.indexOf(';');
+  if (separator < 0) {
+    return { spent: reason.trim(), advisory: '' };
+  }
+  return { spent: reason.slice(0, separator).trim(), advisory: reason.slice(separator + 1).trim() };
+}
+
+function renderCostPaid(params: LogParamsByKind['costPaid'], context: LogContext): FormattedLog | null {
+  const { playerName, line, c } = context;
+  const { spent, advisory } = splitCostReason(params.reason);
+  const values = {
+    actor: p(playerName(params.actor)), card: c(params.cardName), count: n(params.count), spent, advisory,
+  };
+  if (advisory) {
+    return line('GameLog.costPaid.advisory', values);
+  }
+  return spent ? line('GameLog.costPaid.spent', values) : line('GameLog.costPaid.message', values);
 }
 
 function renderManaAdded(params: LogParamsByKind['manaAdded'], context: LogContext): FormattedLog | null {
@@ -702,7 +918,9 @@ export function formatLogDescriptor(entry: LogDescriptor, t: TFunction): Formatt
     case 'lifeLethal': return renderLifeLethal(entry.params, context)!;
     case 'poisonLethal': return renderPoisonLethal(entry.params, context)!;
     case 'handSizeExceeded': return renderHandSizeExceeded(entry.params, context)!;
+    case 'gameEndEffect': return renderGameEndEffect(entry.params, context)!;
     case 'commanderZoneChange': return renderCommanderZoneChange(entry.params, context)!;
+    case 'commanderPairing': return renderCommanderPairing(entry.params, context)!;
     case 'cardResolved': return renderCardResolved(entry.params, context)!;
     case 'cardPartiallyResolved': return renderCardPartiallyResolved(entry.params, context)!;
     case 'resolveRefused': return renderResolveRefused(entry.params, context)!;
@@ -712,10 +930,29 @@ export function formatLogDescriptor(entry: LogDescriptor, t: TFunction): Formatt
     case 'lethalDamage': return renderLethalDamage(entry.params, context)!;
     case 'loyaltyZero': return renderLoyaltyZero(entry.params, context)!;
     case 'sagaSacrifice': return renderSagaSacrifice(entry.params, context)!;
+    case 'sbaLegendRule': return renderSbaLegendRule(entry.params, context)!;
+    case 'sbaZeroToughness': return renderSbaZeroToughness(entry.params, context)!;
+    case 'sbaUnattachedAura': return renderSbaUnattachedAura(entry.params, context)!;
+    case 'zoneAllCapped': return renderZoneAllCapped(entry.params, context)!;
+    case 'graveyardCardMoved': return renderGraveyardCardMoved(entry.params, context)!;
+    case 'graveyardRedirected': return renderGraveyardRedirected(entry.params, context)!;
+    case 'regenerated': return renderRegenerated(entry.params, context)!;
+    case 'damagePrevented': return renderDamagePrevented(entry.params, context)!;
+    case 'altCastExiled': return renderAltCastExiled(entry.params, context)!;
+    case 'spellLeftStack': return renderSpellLeftStack(entry.params, context)!;
+    case 'castRestricted': return renderCastRestricted(entry.params, context)!;
+    case 'libraryLooked': return renderLibraryLooked(entry.params, context)!;
+    case 'auraAttached': return renderAuraAttached(entry.params, context)!;
+    case 'phaseStop': return renderPhaseStop(entry.params, context)!;
+    case 'offerGroupStopped': return renderOfferGroupStopped(entry.params, context)!;
+    case 'shortcutDone': return renderShortcutDone(entry.params, context)!;
+    case 'shortcutRefused': return renderShortcutRefused(entry.params, context)!;
     case 'undoResolveFailed': return renderUndoResolveFailed(entry.params, context)!;
     case 'monarchDraw': return renderMonarchDraw(entry.params, context)!;
     case 'triggerFloodCapped': return renderTriggerFloodCapped(entry.params, context)!;
     case 'eotBuffsCleared': return renderEotBuffsCleared(entry.params, context)!;
+    case 'effectStaticsEnded': return renderEffectStaticsEnded(entry.params, context)!;
+    case 'landPlayLimit': return renderLandPlayLimit(entry.params, context)!;
     case 'controlChanged': return renderControlChanged(entry.params, context)!;
     case 'spellCountered': return renderSpellCountered(entry.params, context)!;
     case 'enteredTapped': return renderEnteredTapped(entry.params, context)!;
@@ -725,6 +962,7 @@ export function formatLogDescriptor(entry: LogDescriptor, t: TFunction): Formatt
     case 'manaAdded': return renderManaAdded(entry.params, context)!;
     case 'cycled': return renderCycled(entry.params, context)!;
     case 'altCostPaid': return renderAltCostPaid(entry.params, context);
+    case 'costPaid': return renderCostPaid(entry.params, context)!;
     case 'librarySearched': return renderLibrarySearched(entry.params, context)!;
     case 'manaRefused': return renderManaRefused(entry.params, context)!;
     case 'manaUndone': return renderManaUndone(entry.params, context)!;

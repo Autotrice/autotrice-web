@@ -15,6 +15,7 @@ import {
 import { useArtPacks, useCardDataPreferences } from '@app/hooks';
 
 import type { FilterableCard } from '../../../utils/cardFilter';
+import { hasCardFacts } from '../SeatCard/basicLandTypes';
 import { deckCardImageUrl } from './deckCardImageUrl';
 import type { BattlefieldCardViewModel, SeatDeckCard } from './playerBoard.types';
 
@@ -143,6 +144,24 @@ export function useSeatCardMetadata({
   // from the Dexie card DB (Cockatrice XML import) and fall back to
   // Scryfall on miss.
   const [cardMetaByName, setCardMetaByName] = useState<Map<string, SeatCardMeta>>(() => new Map());
+  // An empty lookup is not a final answer: a Scryfall fetch that failed (offline, rate limited) must
+  // not hide the card for the rest of the session. Such a name is looked up once more the next time
+  // it is seen, then left alone so a card the catalog truly does not know is not fetched on every
+  // board change. (The click-to-play path retries the same way, on demand.)
+  const emptyLookups = useRef(new Map<string, number>());
+  const MAX_EMPTY_LOOKUPS = 2;
+  const needsLookup = (name: string): boolean => {
+    const meta = cardMetaByName.get(name);
+    if (hasCardFacts(meta)) {
+      return false;
+    }
+    return (emptyLookups.current.get(name) ?? 0) < MAX_EMPTY_LOOKUPS;
+  };
+  const rememberLookup = (name: string, meta: SeatCardMeta): void => {
+    if (!hasCardFacts(meta)) {
+      emptyLookups.current.set(name, (emptyLookups.current.get(name) ?? 0) + 1);
+    }
+  };
   // Resolved token records (full LookupResult per token) keyed by
   // TOKEN name. Populated as battlefield cards' related lists land —
   // see the tokenMetaByName effect below. Tokens are just cards to
@@ -200,7 +219,7 @@ export function useSeatCardMetadata({
     // assumption they wouldn't be inspected in-game.
     const uniqueNames = Array.from(
       new Set(deckCards.map((c) => c.name)),
-    ).filter((name) => !cardMetaByName.has(name));
+    ).filter((name) => needsLookup(name));
     if (uniqueNames.length === 0) {
       return;
     }
@@ -212,6 +231,9 @@ export function useSeatCardMetadata({
       );
       if (cancelled) {
         return;
+      }
+      for (const [name, meta] of results) {
+        rememberLookup(name, meta);
       }
       setCardMetaByName((prev) => {
         const next = new Map(prev);
@@ -250,7 +272,7 @@ export function useSeatCardMetadata({
     let cancelled = false;
     const uniqueNames = Array.from(
       new Set(visible.map((c) => c.name)),
-    ).filter((name) => name && !cardMetaByName.has(name));
+    ).filter((name) => name && needsLookup(name));
     if (uniqueNames.length === 0) {
       return;
     }
@@ -262,6 +284,9 @@ export function useSeatCardMetadata({
       );
       if (cancelled) {
         return;
+      }
+      for (const [name, meta] of results) {
+        rememberLookup(name, meta);
       }
       setCardMetaByName((prev) => {
         const next = new Map(prev);

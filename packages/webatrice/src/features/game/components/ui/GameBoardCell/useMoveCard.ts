@@ -9,6 +9,7 @@ import { useAppDispatch, type RootState } from '@app/store';
 import { tableRowToGridY } from '../../battlefield/Battlefield/cardPlacement';
 import { withActiveFace } from '../../context-menus/CardContextMenu/castFaces';
 import { useManaCastGate, type FacePlay, type ManaCastGate, type MoveCommitCallbacks } from '../ManaCastGateContext';
+import { queueOwnFlight } from '../CardFlights/cardFlightStore';
 
 /**
  * The move with its single card played as @p play's face. A land face is the turn's land play: it goes onto the
@@ -196,6 +197,17 @@ export function useMoveCard(
           }));
         });
       } else {
+        queueOwnFlight(gameId, {
+          startPlayerId,
+          startZone,
+          cardId,
+          targetPlayerId,
+          targetZone,
+          newCardId: -1,
+          name: sourceCard.name,
+          providerId: sourceCard.providerId,
+          faceDown: Boolean(optimisticCard.faceDown),
+        });
         dispatch(games.Actions.cardMovedBetweenZones({
           gameId,
           fromPlayerId: startPlayerId,

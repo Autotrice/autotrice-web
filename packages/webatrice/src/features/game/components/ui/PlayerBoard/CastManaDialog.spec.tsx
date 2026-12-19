@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import CastManaDialog from './CastManaDialog';
 import { EMPTY_MANA_POOL, type ManaPool } from './manaPayment';
@@ -30,6 +30,27 @@ describe('CastManaDialog', () => {
 
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(onCancel).toHaveBeenCalledOnce();
+  });
+
+  it('renders the shared cost panel and keeps the manual fallback inside it', () => {
+    const onCastFree = vi.fn();
+
+    render(
+      <CastManaDialog
+        cardName="Wrath of God"
+        faces={[{ label: 'Wrath of God', manaCost: '{2}{W}{W}', isLand: false }]}
+        commanderTax={0}
+        pool={pool({ W: 2 })}
+        onPayAndCast={vi.fn()}
+        onCastFree={onCastFree}
+        onCancel={vi.fn()}
+      />,
+    );
+
+    const panel = screen.getByTestId('cast-mana-dialog');
+    expect(panel).toHaveAttribute('data-cost-panel');
+    fireEvent.click(within(panel).getByRole('button', { name: 'CastManaDialog.castFree' }));
+    expect(onCastFree).toHaveBeenCalledOnce();
   });
 
   it('lets the player choose which mana to spend when generic payment is ambiguous', () => {

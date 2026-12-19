@@ -13,6 +13,7 @@ import {
 } from '../../components/ui/GameBoardCell/usePlayerSeatViewModel';
 import type { PlayerCardViewModel } from '../../components/ui/PlayerBoard/playerBoard.types';
 import type { ZoneViewTarget } from '../../hooks/dialogs/gameDialogs.types';
+import { useIsReplay } from '../../hooks/useIsReplay';
 import { zoneLabel } from '../shared/zoneLabels';
 import { isOrderedView } from './zoneViewTarget';
 import { isHiddenZone } from '../../utils/zones';
@@ -46,10 +47,13 @@ export function useZoneViewDialog(gameId: number | undefined, view: ZoneViewTarg
     gameId != null ? games.Selectors.getLocalPlayerId(state, gameId) : undefined,
   );
   const isLocal = playerId === localPlayerId;
+  const isReplay = useIsReplay(gameId);
 
+  // A replay never requests a dump, so a hidden zone's revealed snapshot is empty
+  // there: the recorded card list is the zone itself.
   const cards = useMemo(
-    () => (isHiddenZone(zone) ? revealedCardsToSeatCards(zone?.revealedCards) : zoneToSeatCards(zone)),
-    [zone],
+    () => (isHiddenZone(zone) && !isReplay ? revealedCardsToSeatCards(zone?.revealedCards) : zoneToSeatCards(zone)),
+    [zone, isReplay],
   );
   const count = zone?.cardCount ?? cards.length;
   const title = zoneViewTitle(t, view, seatDisplayName(t, realName, isLocal, playerId), cards.length);

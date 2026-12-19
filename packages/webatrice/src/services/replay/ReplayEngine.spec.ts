@@ -131,7 +131,7 @@ describe('ReplayEngine seeking', () => {
   it('seeking backward resets the game and fast-replays up to the target', () => {
     const { engine, applied, rewinds } = makeEngine([sayContainer(0), sayContainer(1), sayContainer(4), sayContainer(9)]);
     engine.seek(9000);
-    expect(applied).toEqual([0, 1, 4]);
+    expect(applied).toEqual([0, 1, 4, 9]);
 
     engine.seek(2000);
 
@@ -167,6 +167,48 @@ describe('ReplayEngine seeking', () => {
     seeked.engine.seek(3600);
 
     expect(seeked.applied).toEqual(played.applied);
+  });
+
+  it('applies the final event when seeking to the end', () => {
+    const { engine, applied } = makeEngine([sayContainer(0), sayContainer(1), sayContainer(4)]);
+
+    engine.seek(engine.maxTime);
+
+    expect(applied).toEqual([0, 1, 4]);
+    expect(engine.getState()).toMatchObject({ currentTime: 4000, finished: true, processedEvents: 3 });
+  });
+
+  it('seeks to a non-grid end time and still applies the last event', () => {
+    const { engine, applied } = makeEngine([sayContainer(0), sayContainer(1), sayContainer(1)]);
+    expect(engine.maxTime).toBe(1500);
+
+    engine.seek(engine.maxTime);
+
+    expect(applied).toEqual([0, 1, 1]);
+    expect(engine.getState().currentTime).toBe(1500);
+  });
+
+  it('a backward seek re-applies exactly the events a fresh forward seek would', () => {
+    const containers = [sayContainer(0), sayContainer(1), sayContainer(1), sayContainer(3), sayContainer(6)];
+    const rewound = makeEngine(containers);
+    rewound.engine.seek(5000);
+    rewound.engine.seek(1500);
+    rewound.engine.seek(5000);
+
+    const fresh = makeEngine(containers);
+    fresh.engine.seek(5000);
+
+    expect(rewound.applied).toEqual(fresh.applied);
+  });
+
+  it('seeking to the current time does not rewind', () => {
+    const { engine, rewinds } = makeEngine([sayContainer(0), sayContainer(3)]);
+    engine.seek(3000);
+
+    const before = rewinds();
+    engine.seek(3000);
+
+    expect(rewinds()).toBe(before);
   });
 
   it('clamps seeks to the replay bounds and snaps to the clock interval', () => {
@@ -313,6 +355,7 @@ describe('ReplayEngine reveal windows', () => {
       [containers[1], { skipRevealWindow: true }],
       [containers[2], { skipRevealWindow: false }],
       [containers[3], { skipRevealWindow: false }],
+      [containers[4], { skipRevealWindow: false }],
     ]);
   });
 

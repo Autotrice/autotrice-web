@@ -17,6 +17,8 @@ export interface MechanicIndicatorsModel {
   ring?: { level: number; bearer?: string; detail: string };
   /** The dungeon token's name, the room the marker is in (1-based) and the room's name from the annotation. */
   dungeon?: { name: string; room: number; detail: string };
+  /** Dungeons this player has completed, in server order (a dungeon can appear more than once). */
+  completedDungeons?: readonly string[];
 }
 
 interface CommandCard {
@@ -36,8 +38,14 @@ export function ringBearerFrom(annotation: string | undefined): string | undefin
   return name && name.toLowerCase() !== 'none' ? name : undefined;
 }
 
-/** Derives the Ring and dungeon indicators from a player's command-zone cards (counter-based, never by card name). */
-export function deriveMechanicIndicators(cards: readonly CommandCard[]): MechanicIndicatorsModel {
+/**
+ * Derives the Ring and dungeon indicators from a player's command-zone cards (counter-based, never by card name)
+ * and the dungeons the server reports as completed.
+ */
+export function deriveMechanicIndicators(
+  cards: readonly CommandCard[],
+  completedDungeons: readonly string[] = [],
+): MechanicIndicatorsModel {
   const model: MechanicIndicatorsModel = {};
   for (const card of cards) {
     const level = counterValue(card, RING_LEVEL_COUNTER);
@@ -49,6 +57,11 @@ export function deriveMechanicIndicators(cards: readonly CommandCard[]): Mechani
       model.dungeon = { name: card.name ?? '', room, detail: card.annotation ?? '' };
     }
   }
+  // Keep server order and duplicates (a dungeon can be completed twice); the count marks presence on partial updates.
+  const dungeons = completedDungeons.map((name) => name.trim()).filter(Boolean);
+  if (dungeons.length > 0) {
+    model.completedDungeons = dungeons;
+  }
   return model;
 }
 
@@ -57,8 +70,8 @@ const chipClass = 'rounded-ui-sm border border-accent/60 bg-accent-soft/50 px-1 
 /** Presentational half, so the render conditions are testable without a store. */
 export function MechanicIndicatorChips({ model }: { model: MechanicIndicatorsModel }) {
   const { t } = useTranslation();
-  const { ring, dungeon } = model;
-  if (!ring && !dungeon) {
+  const { ring, dungeon, completedDungeons } = model;
+  if (!ring && !dungeon && !completedDungeons?.length) {
     return null;
   }
   return (
@@ -94,20 +107,40 @@ export function MechanicIndicatorChips({ model }: { model: MechanicIndicatorsMod
           {t('MechanicIndicators.dungeon', { room: dungeon.room })}
         </span>
       )}
+      {completedDungeons && completedDungeons.length > 0 && (
+        <span
+          className={chipClass}
+          data-testid="seat-dungeons-completed"
+          title={t('MechanicIndicators.dungeonsCompletedTitle', { names: completedDungeons.join(', ') })}
+        >
+          {t('MechanicIndicators.dungeonsCompleted', { count: completedDungeons.length })}
+        </span>
+      )}
     </div>
   );
 }
 
-/** The seat's Ring level, Ring-bearer and dungeon room, read from its command-zone tokens. Renders nothing without them. */
+const NO_COMPLETED_DUNGEONS: readonly string[] = [];
+
+/** The seat's Ring level, Ring-bearer, dungeon room and completed dungeons. Renders nothing without them. */
 export default function MechanicIndicators() {
   const gameId = useGameId();
   const { seat } = usePlayerSeatContext();
   const zone = useAppSelector((state) =>
     gameId != null ? games.Selectors.getZone(state, gameId, seat.playerId, COMMAND_ZONE) : undefined,
   );
+  const completedDungeons = useAppSelector((state) =>
+    gameId != null
+      ? games.Selectors.getPlayer(state, gameId, seat.playerId)?.properties.completedDungeons ?? NO_COMPLETED_DUNGEONS
+      : NO_COMPLETED_DUNGEONS,
+  );
   const model = useMemo(
-    () => deriveMechanicIndicators(zone ? zone.order.flatMap((id) => zone.byId[id] ?? []) : []),
-    [zone],
+    () =>
+      deriveMechanicIndicators(
+        zone ? zone.order.flatMap((id) => zone.byId[id] ?? []) : [],
+        completedDungeons,
+      ),
+    [zone, completedDungeons],
   );
   return <MechanicIndicatorChips model={model} />;
 }

@@ -1,7 +1,7 @@
 import { copyFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
-import { GamePage, topBarTab } from '../pages';
+import { GamePage, sidebarTab } from '../pages';
 import { ReplaysPage } from '../pages/ReplaysPage';
 import { registerAndJoinFirstRoom } from '../fixtures/flows';
 import { expect, test } from '../fixtures/test';
@@ -90,7 +90,7 @@ test('a finished game can be found, managed and watched from the replays tab', a
 
   await replays.open();
   await expect(replays.controls).toBeHidden();
-  await topBarTab(hostPage, new RegExp(gameName)).click();
+  await sidebarTab(hostPage, new RegExp(gameName)).click();
   await expect(replays.controls).toBeVisible();
 
   await replays.seekToFraction(0);

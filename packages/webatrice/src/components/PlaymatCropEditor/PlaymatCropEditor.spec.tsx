@@ -16,3 +16,16 @@ it('exposes all four desktop crop parameters and commits only the changed parame
   fireEvent.change(zoom, { target: { value: '2' } });
   expect(onChange).toHaveBeenCalledWith({ ...games.DEFAULT_PLAYMAT_PARAMS, zoom: 2 });
 });
+
+it('commits one preview drag on release', () => {
+  const onChange = vi.fn();
+  render(<PlaymatCropEditor playmat={{ cardName: 'Island', cardProviderId: 'id', params: games.DEFAULT_PLAYMAT_PARAMS }}
+    onChange={onChange} />);
+  const preview = screen.getByRole('img', { name: 'PlaymatSettings.crop.preview' });
+  fireEvent.pointerDown(preview, { clientX: 0, clientY: 100, pointerId: 1 });
+  fireEvent.pointerMove(preview, { clientX: 0, clientY: 40, pointerId: 1 });
+  expect(onChange).not.toHaveBeenCalled();
+  fireEvent.pointerUp(preview, { clientX: 0, clientY: 40, pointerId: 1 });
+  expect(onChange).toHaveBeenCalledTimes(1);
+  expect(onChange).toHaveBeenCalledWith({ ...games.DEFAULT_PLAYMAT_PARAMS, verticalOffset: 0.83 });
+});

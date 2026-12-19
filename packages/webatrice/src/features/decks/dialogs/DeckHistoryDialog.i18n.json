@@ -1,0 +1,16 @@
+{
+  "DeckHistoryDialog": {
+    "title": "Version history",
+    "loading": "Loading versions…",
+    "empty": "This deck has no saved versions yet.",
+    "failed": "Couldn’t load this deck’s version history.",
+    "retry": "Retry",
+    "version": "Version {versionNo} - {date}",
+    "createdBy": "created by {author}",
+    "diff": "Changes from the current deck",
+    "restore": "Restore",
+    "restoreTitle": "Restore this version?",
+    "restoreConfirm": "Restoring version {versionNo} saves it as a new version of this deck. You can restore another version from history afterwards.",
+    "restoreFailed": "Couldn’t restore this version. Please try again."
+  }
+}

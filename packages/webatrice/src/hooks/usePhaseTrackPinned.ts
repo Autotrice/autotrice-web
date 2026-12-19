@@ -14,7 +14,7 @@ import { useCallback, useSyncExternalStore } from 'react';
  *
  * Same singleton + `useSyncExternalStore` + localStorage pattern as
  * `useSnapGridVisible` — the setting is per-user and needs to survive
- * reloads, TopBar remounts, and each PhaseTrack remount (Layout
+ * reloads, sidebar remounts, and each PhaseTrack remount (Layout
  * re-mounts on every navigation).
  */
 const STORAGE_KEY = 'webatrice.phaseTrackPinned';
@@ -71,7 +71,7 @@ export function usePhaseTrackPinned(): boolean {
   return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 }
 
-/** Reactive read + setter. Only the TopBar toggle needs the setter;
+/** Reactive read + setter. Only the user menu toggle needs the setter;
  *  passive consumers (PhaseTrack, Game grid) should use
  *  `usePhaseTrackPinned` on its own. */
 export function usePhaseTrackPinnedSetting(): [boolean, (next: boolean) => void] {

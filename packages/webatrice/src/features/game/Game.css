@@ -158,7 +158,66 @@
   }
 }
 
+/* Touch screens (any width, so iPads in landscape too): the game behaves like an app, not a page. No pinch or
+   double-tap page zoom (Safari's own pinch is cancelled in useBlockPageZoom), and a held finger on the board
+   opens the app's own menus instead of selecting text or showing the iOS callout. Chat and inputs stay selectable. */
+@media (pointer: coarse) {
+  .game {
+    touch-action: pan-x pan-y;
+  }
+
+  .game__board,
+  .game__turnbar,
+  .game__tray {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  .game [data-card] {
+    -webkit-touch-callout: none;
+    touch-action: manipulation;
+  }
+
+  /* iOS Safari will not focus or edit a field inside a user-select: none area. */
+  .game input,
+  .game textarea,
+  .game [contenteditable='true'] {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+}
+
 /* Docked action rail: no height at all while neither slot has an item. */
 .action-rail:not(:has(.action-rail__slot > *)) {
   display: none;
+}
+
+/* A card that a zone-change flight is landing on stays hidden until the flight ends
+   (CardFlightLayer), so the copy in the air is the only one seen. */
+[data-flight-landing] {
+  opacity: 0 !important;
+}
+
+/* GameMoments: the Victory / Defeat splash. It rises in, holds, then fades; the backdrop follows it. */
+@keyframes game-outcome-backdrop {
+  0% { opacity: 0; }
+  15% { opacity: 1; }
+  75% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes game-outcome-won {
+  0% { opacity: 0; transform: scale(0.6); letter-spacing: 0.6em; }
+  18% { opacity: 1; transform: scale(1.08); }
+  28% { transform: scale(1); letter-spacing: 0.18em; }
+  78% { opacity: 1; transform: scale(1.02); }
+  100% { opacity: 0; transform: scale(1.12); }
+}
+
+@keyframes game-outcome-lost {
+  0% { opacity: 0; transform: translateY(-24px); filter: blur(6px); }
+  22% { opacity: 1; transform: translateY(0); filter: blur(0); }
+  78% { opacity: 1; transform: translateY(4px); }
+  100% { opacity: 0; transform: translateY(18px); filter: blur(4px); }
 }

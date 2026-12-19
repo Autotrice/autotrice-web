@@ -8,6 +8,7 @@ export * from './deckDel';
 export * from './deckDelDir';
 export * from './deckDownload';
 export * from './deckDownloadPublic';
+export * from './deckHistoryList';
 export * from './deckList';
 export * from './deckListOtherUser';
 export * from './deckNewDir';

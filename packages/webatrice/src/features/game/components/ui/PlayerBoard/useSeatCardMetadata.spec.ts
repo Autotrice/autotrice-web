@@ -148,6 +148,41 @@ describe('useSeatCardMetadata', () => {
     });
   });
 
+  it('retries an empty lookup when the card is seen again, and keeps the retried answer', async () => {
+    catalog.lookupCard.mockResolvedValueOnce(record('Ghost'));
+    const { result, rerender } = renderHook(
+      ({ cards }: { cards: BattlefieldCardViewModel[] }) =>
+        useSeatCardMetadata({ isSelf: true, deckCards: NO_DECK, battlefieldCards: cards }),
+      { initialProps: { cards: [battlefieldCard(1, 'Ghost')] } },
+    );
+    await waitFor(() => expect(result.current.cardMetaByName.has('Ghost')).toBe(true));
+    expect(result.current.cardMetaByName.get('Ghost')?.typeLine).toBe('');
+
+    catalog.lookupCard.mockResolvedValueOnce(record('Ghost', { typeLine: 'Creature — Spirit' }));
+    rerender({ cards: [battlefieldCard(1, 'Ghost')] });
+    await waitFor(() => expect(result.current.cardMetaByName.get('Ghost')?.typeLine).toBe('Creature — Spirit'));
+    expect(catalog.lookupCard).toHaveBeenCalledTimes(2);
+
+    // A usable answer is final: another board change does not ask for it again.
+    rerender({ cards: [battlefieldCard(1, 'Ghost'), battlefieldCard(2, 'Bear')] });
+    await waitFor(() => expect(result.current.cardMetaByName.get('Bear')?.typeLine).toBe('Creature — Bear'));
+    expect(catalog.lookupCard.mock.calls.filter(([name]) => name === 'Ghost')).toHaveLength(2);
+  });
+
+  it('stops retrying a name whose retry also comes back empty', async () => {
+    catalog.lookupCard.mockResolvedValue(record('Mystery'));
+    const { result, rerender } = renderHook(
+      ({ cards }: { cards: BattlefieldCardViewModel[] }) =>
+        useSeatCardMetadata({ isSelf: true, deckCards: NO_DECK, battlefieldCards: cards }),
+      { initialProps: { cards: [battlefieldCard(1, 'Mystery')] } },
+    );
+    await waitFor(() => expect(result.current.cardMetaByName.has('Mystery')).toBe(true));
+    rerender({ cards: [battlefieldCard(1, 'Mystery')] });
+    await waitFor(() => expect(catalog.lookupCard).toHaveBeenCalledTimes(2));
+    rerender({ cards: [battlefieldCard(1, 'Mystery')] });
+    await waitFor(() => expect(result.current.cardMetaByName.has('Mystery')).toBe(true));
+    expect(catalog.lookupCard).toHaveBeenCalledTimes(2);
+  });
   it('uses the current exact-name pin for cached related-token metadata', async () => {
     catalog.preferences = { cardOverrides: { Goblin: 'pin-a' } };
     const { result, rerender } = renderMetadata({ battlefieldCards: [battlefieldCard(1, 'Maker')] });

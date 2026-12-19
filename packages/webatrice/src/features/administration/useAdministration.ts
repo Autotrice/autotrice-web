@@ -37,9 +37,10 @@ export interface Administration {
   serverIconSrc: string;
   serverIconBusy: boolean;
   serverIconError: string | null;
-  setServerIconFromFile: (pngBytes: Uint8Array) => Promise<void>;
-  setServerIconFromUrl: (url: string) => Promise<void>;
-  resetServerIcon: () => Promise<void>;
+  /** Resolves true when the server accepted the update; false keeps the picker's input for a retry. */
+  setServerIconFromFile: (pngBytes: Uint8Array) => Promise<boolean>;
+  setServerIconFromUrl: (url: string) => Promise<boolean>;
+  resetServerIcon: () => Promise<boolean>;
   notice: AlertDialogNotice | null;
   dismissNotice: () => void;
 }
@@ -98,17 +99,23 @@ export function useAdministration(): Administration {
     webClient.request.admin.shutdownServer(reason, minutes);
   }, [webClient]);
 
-  const sendServerIconUpdate = useCallback(
-    async (input: SetServerIconInput, isReset: boolean) => {
+  const runServerIconUpdate = useCallback(
+    async (resolveInput: () => Promise<SetServerIconInput>, isReset: boolean): Promise<boolean> => {
       setServerIconBusy(true);
       setServerIconError(null);
       try {
+        const input = await resolveInput();
         const result = await webClient.request.admin.setServerIcon(input);
         if (result.kind === 'ok') {
           pushToast(t(isReset ? 'Administration.result.serverIconReset' : 'Administration.result.serverIconUpdated'));
-        } else {
-          setServerIconError(t(SERVER_ICON_ERROR_KEYS[result.kind]));
+          return true;
         }
+        setServerIconError(t(SERVER_ICON_ERROR_KEYS[result.kind]));
+        return false;
+      } catch {
+        // A missing command or a transport blow-up must be visible instead of silently doing nothing.
+        setServerIconError(t(SERVER_ICON_ERROR_KEYS.failed));
+        return false;
       } finally {
         setServerIconBusy(false);
       }
@@ -117,30 +124,22 @@ export function useAdministration(): Administration {
   );
 
   const setServerIconFromFile = useCallback(
-    (pngBytes: Uint8Array) => sendServerIconUpdate({ image: pngBytes }, false),
-    [sendServerIconUpdate],
+    (pngBytes: Uint8Array) => runServerIconUpdate(async () => ({ image: pngBytes }), false),
+    [runServerIconUpdate],
   );
 
   const setServerIconFromUrl = useCallback(
-    async (url: string) => {
-      setServerIconBusy(true);
-      setServerIconError(null);
-      try {
-        const png = await tryFetchUrlAsPngBytes(url);
-        const result = await webClient.request.admin.setServerIcon(png ? { image: png } : { url });
-        if (result.kind === 'ok') {
-          pushToast(t('Administration.result.serverIconUpdated'));
-        } else {
-          setServerIconError(t(SERVER_ICON_ERROR_KEYS[result.kind]));
-        }
-      } finally {
-        setServerIconBusy(false);
-      }
-    },
-    [pushToast, t, webClient],
+    (url: string) => runServerIconUpdate(async () => {
+      const png = await tryFetchUrlAsPngBytes(url);
+      return png ? { image: png } : { url };
+    }, false),
+    [runServerIconUpdate],
   );
 
-  const resetServerIcon = useCallback(() => sendServerIconUpdate(null, true), [sendServerIconUpdate]);
+  const resetServerIcon = useCallback(
+    () => runServerIconUpdate(async () => null, true),
+    [runServerIconUpdate],
+  );
 
   return {
     adminFunctionsEnabled: isAdmin && !locked,

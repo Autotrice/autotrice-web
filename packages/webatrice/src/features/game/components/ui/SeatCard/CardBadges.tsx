@@ -66,6 +66,57 @@ export const CopyOfChip = memo(function CopyOfChip({ name }: { name: string }) {
   );
 });
 
+/** Pill for the type and/or colour the server has chosen for a permanent (`chosen`), e.g. "Elf, Red". */
+export const ChosenPill = memo(function ChosenPill({ text }: { text: string }) {
+  const { t } = useTranslation();
+  const label = text.trim();
+  if (!label) {
+    return null;
+  }
+  return (
+    <span
+      data-chosen={label}
+      title={t('SeatCard.chosenTitle', { chosen: label })}
+      aria-label={t('SeatCard.chosenTitle', { chosen: label })}
+      className="inline-block max-w-full truncate rounded bg-accent px-1 py-[1px] font-bold leading-none text-bg-base shadow"
+      style={{ fontSize: 'calc(var(--card-width, 72px) * 0.13)' }}
+    >
+      {label}
+    </span>
+  );
+});
+
+/**
+ * One compact chip per keyword the server grants a permanent (`granted_keywords`), e.g. "Flying".
+ * These are the keywords granted by continuous statics, never the card's printed ones.
+ */
+export const GrantedKeywordChips = memo(function GrantedKeywordChips({ keywords }: { keywords?: readonly string[] }) {
+  const { t } = useTranslation();
+  const items = (keywords ?? []).map((keyword) => keyword.trim()).filter(Boolean);
+  if (items.length === 0) {
+    return null;
+  }
+  return (
+    <>
+      {items.map((keyword, i) => (
+        <span
+          key={`${keyword}-${i}`}
+          data-granted-keyword={keyword}
+          title={t('SeatCard.grantedKeywordsTitle', { keywords: keyword })}
+          aria-label={t('SeatCard.grantedKeywordsTitle', { keywords: keyword })}
+          className={[
+            'inline-block max-w-full truncate rounded bg-over-art-backdrop px-1 py-[1px]',
+            'font-bold leading-none text-over-art-text shadow',
+          ].join(' ')}
+          style={{ fontSize: 'calc(var(--card-width, 72px) * 0.13)' }}
+        >
+          {keyword}
+        </span>
+      ))}
+    </>
+  );
+});
+
 /** Small "Phased out" badge for a permanent that has phased out (server `phased_out`). Informational only. */
 export const PhasedOutBadge = memo(function PhasedOutBadge() {
   const { t } = useTranslation();
@@ -79,6 +130,29 @@ export const PhasedOutBadge = memo(function PhasedOutBadge() {
       style={{ fontSize: 'calc(var(--card-width, 72px) * 0.13)' }}
     >
       {t('SeatCard.phasedOutBadge')}
+    </span>
+  );
+});
+
+/**
+ * "Token" badge for a permanent the server marks with `destroy_on_zone_change`
+ * (a token, including a token copy of a card). Informational only.
+ */
+export const TokenBadge = memo(function TokenBadge() {
+  const { t } = useTranslation();
+  return (
+    <span
+      data-token="true"
+      title={t('SeatCard.tokenTitle')}
+      aria-label={t('SeatCard.tokenTitle')}
+      role="img"
+      className={
+        'inline-block rounded bg-over-art-backdrop px-1 py-[1px] '
+        + 'font-bold leading-none text-over-art-text shadow'
+      }
+      style={{ fontSize: 'calc(var(--card-width, 72px) * 0.13)' }}
+    >
+      {t('SeatCard.tokenBadge')}
     </span>
   );
 });
@@ -99,6 +173,50 @@ export const SuspectedBadge = memo(function SuspectedBadge() {
       style={{ fontSize: 'calc(var(--card-width, 72px) * 0.13)' }}
     >
       {t('SeatCard.suspectedBadge')}
+    </span>
+  );
+});
+
+/** "Exerted" badge for a permanent the server reports as `exerted` (it skipped its next untap step). Informational only. */
+export const ExertedBadge = memo(function ExertedBadge() {
+  const { t } = useTranslation();
+  return (
+    <span
+      data-exerted="true"
+      title={t('SeatCard.exertedTitle')}
+      aria-label={t('SeatCard.exertedTitle')}
+      role="img"
+      className={
+        'inline-block rounded bg-status-warning px-1 py-[1px] '
+        + 'font-bold leading-none text-black shadow'
+      }
+      style={{ fontSize: 'calc(var(--card-width, 72px) * 0.13)' }}
+    >
+      {t('SeatCard.exertedBadge')}
+    </span>
+  );
+});
+
+/** Pill naming a Room permanent's unlocked doors (server `unlocked_doors`), joined with ", ". Informational only. */
+export const UnlockedDoorsPill = memo(function UnlockedDoorsPill({ doors }: { doors?: readonly string[] }) {
+  const { t } = useTranslation();
+  const items = (doors ?? []).map((door) => door.trim()).filter(Boolean);
+  if (items.length === 0) {
+    return null;
+  }
+  const text = items.join(', ');
+  return (
+    <span
+      data-unlocked-doors={text}
+      title={t('SeatCard.unlockedDoorsTitle', { doors: text })}
+      aria-label={t('SeatCard.unlockedDoorsTitle', { doors: text })}
+      className={
+        'inline-block max-w-full truncate rounded bg-over-art-backdrop px-1 py-[1px] '
+        + 'font-bold leading-none text-over-art-text shadow'
+      }
+      style={{ fontSize: 'calc(var(--card-width, 72px) * 0.13)' }}
+    >
+      {text}
     </span>
   );
 });

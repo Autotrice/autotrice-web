@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 
 import { makeSettingsHook } from '../../../hooks/__mocks__/useSettings';
 import { usePreferences, useSettings } from '../../../hooks/useSettings';
@@ -7,6 +7,7 @@ import {
   BROWSER_THEME_REQUEST_TYPE,
   BROWSER_THEME_UPDATE_TYPE,
   resetBrowserThemeForTesting,
+  THEME_GROUPS,
 } from '@app/services';
 import { PREFERENCE_DEFAULTS, ThemeName } from '@app/types';
 import ThemeNameTiles from './ThemeNameTiles';
@@ -93,5 +94,53 @@ describe('ThemeNameTiles', () => {
       { type: BROWSER_THEME_REQUEST_TYPE, version: BROWSER_THEME_PROTOCOL_VERSION },
       expect.any(String),
     );
+  });
+
+  it('groups every theme once, opening Classic and the current theme\'s group and the rest on a click', () => {
+    vi.mocked(usePreferences).mockReturnValue({ ...PREFERENCE_DEFAULTS, themeName: ThemeName.Sepia });
+    render(<ThemeNameTiles {...props} />);
+
+    const names = THEME_GROUPS.flatMap((group) => group.names);
+    expect([...names].sort()).toEqual(Object.values(ThemeName).sort());
+    const groupNamed = (id: string) => screen.getByRole('group', { name: new RegExp(`SettingsAppearance\\.themeGroup\\.${id}\\b`) });
+    const radiosIn = (id: string) => groupNamed(id).querySelectorAll('input[type="radio"]');
+
+    expect(radiosIn('classic')).toHaveLength(4);
+    expect(radiosIn('style')).toHaveLength(10);
+    expect(screen.getByRole('radio', { name: 'SettingsAppearance.themeName.sepia' })).toBeChecked();
+    expect(radiosIn('blue')).toHaveLength(0);
+
+    for (const group of THEME_GROUPS) {
+      const toggle = within(groupNamed(group.id)).getByRole('button');
+      if (toggle.getAttribute('aria-expanded') === 'false') {
+        fireEvent.click(toggle);
+      }
+      expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      expect(radiosIn(group.id)).toHaveLength(group.names.length);
+    }
+    expect(screen.getAllByRole('radio')).toHaveLength(names.length);
+  });
+
+  it('opens and narrows to the themes whose name or group matches the search', () => {
+    const update = vi.fn().mockResolvedValue(undefined);
+    vi.mocked(useSettings).mockReturnValue(makeSettingsHook({ update }));
+    render(<ThemeNameTiles {...props} />);
+    const search = screen.getByRole('searchbox', { name: 'SettingsAppearance.themeName.searchLabel' });
+
+    fireEvent.change(search, { target: { value: ' BLUE ' } });
+    expect(screen.getAllByRole('radio').map((radio) => (radio as HTMLInputElement).value)).toEqual([
+      ThemeName.Ocean, ThemeName.Navy, ThemeName.Sky, ThemeName.ManaBlue,
+    ]);
+    fireEvent.click(screen.getByRole('radio', { name: 'SettingsAppearance.themeName.navy' }));
+    expect(update).toHaveBeenCalledWith({ themeName: ThemeName.Navy });
+
+    fireEvent.change(search, { target: { value: 'zzz' } });
+    expect(screen.queryAllByRole('radio')).toHaveLength(0);
+    expect(screen.getByRole('status')).toHaveTextContent('SettingsAppearance.themeName.noMatches');
+
+    fireEvent.keyDown(search, { key: 'Escape' });
+    expect(screen.getAllByRole('radio').map((radio) => (radio as HTMLInputElement).value)).toEqual([
+      ThemeName.Midnight, ThemeName.Graphite, ThemeName.Carbon, ThemeName.Browser,
+    ]);
   });
 });

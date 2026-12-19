@@ -310,6 +310,25 @@ describe('buildTransformItems', () => {
       targetCardId: 14,
     }));
   });
+
+  it('plays a land flipside to the battlefield even when its row is the creature row', () => {
+    const create = vi.fn();
+    const landCreatureFaces = [
+      { name: 'Dryad of the Grove', typeLine: 'Creature — Dryad', colors: ['G'] },
+      { name: 'Dryad Arbor', typeLine: 'Land Creature — Forest Dryad', colors: ['G'] },
+    ];
+    const [item] = buildTransformItems(
+      t,
+      { layout: 'modal_dfc', faces: landCreatureFaces },
+      15,
+      'Dryad of the Grove',
+      create,
+      false,
+      { targetZone: ZoneName.HAND, labelKey: 'CardMenu.playFlipside', playToStack: true },
+    ).map(row);
+    item.onClick!();
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ name: 'Dryad Arbor', zone: ZoneName.TABLE }));
+  });
 });
 
 describe('create all related tokens', () => {

@@ -20,10 +20,32 @@ import {
   formatCardUndoneDraw,
   formatCounterSet,
   formatDieRolled,
+  formatGameEndEffect,
   formatGameStart,
   formatLeaveMessage,
   formatPlayerJoined,
   formatPropertyDiff,
+  formatSbaLegendRule,
+  formatSbaUnattachedAura,
+  formatSbaZeroToughness,
+  formatZoneAllCapped,
+  formatGraveyardCardMoved,
+  formatGraveyardRedirected,
+  formatRegenerated,
+  formatDamagePrevented,
+  formatAltCastExiled,
+  formatSpellLeftStack,
+  formatCastRestricted,
+  formatLibraryLooked,
+  formatAuraAttached,
+  formatPhaseStop,
+  formatOfferGroupStopped,
+  formatShortcutDone,
+  formatShortcutRefused,
+  formatCommanderPairing,
+  formatCostPaid,
+  formatEffectStaticsEnded,
+  formatLandPlayLimit,
   formatTokenCreated,
   formatTurnReversed,
   formatZoneDumped,
@@ -1418,5 +1440,217 @@ describe('formatLeaveMessage', () => {
 describe('formatGameStart', () => {
   it('game start banner', () => {
     expect(formatGameStart().text).toBe('The game has started.');
+  });
+});
+
+describe('state-based action formatters', () => {
+  const game = gameWithTwoPlayers();
+
+  it('formatSbaLegendRule maps its arguments into params unchanged', () => {
+    const msg = formatSbaLegendRule(game, 1, 'Jace', 2, 'put one into the graveyard');
+    expect(msg.kind).toBe('sbaLegendRule');
+    expect(msg.params).toEqual({
+      actor: { id: 1, name: 'Alice' },
+      cardName: 'Jace',
+      count: 2,
+      reason: 'put one into the graveyard',
+    });
+  });
+
+  it('formatSbaZeroToughness maps its arguments into params unchanged', () => {
+    const msg = formatSbaZeroToughness(game, 1, 'Bears', -1, 'moved to its owner\'s graveyard');
+    expect(msg.kind).toBe('sbaZeroToughness');
+    expect(msg.params).toEqual({
+      actor: { id: 1, name: 'Alice' },
+      cardName: 'Bears',
+      count: -1,
+      reason: 'moved to its owner\'s graveyard',
+    });
+  });
+
+  it('formatSbaUnattachedAura maps its arguments into params unchanged', () => {
+    const msg = formatSbaUnattachedAura(game, 2, 'Rancor', 0, 'attach it or sacrifice it');
+    expect(msg.kind).toBe('sbaUnattachedAura');
+    expect(msg.params).toEqual({
+      actor: { id: 2, name: 'Bob' },
+      cardName: 'Rancor',
+      count: 0,
+      reason: 'attach it or sacrifice it',
+    });
+  });
+});
+
+describe('formatGameEndEffect', () => {
+  const game = gameWithTwoPlayers();
+
+  it('logs a loss with the source card', () => {
+    const msg = formatGameEndEffect(game, 1, 'Door of Nothingness', 'loses');
+    expect(msg.kind).toBe('gameEndEffect');
+    expect(msg.text).toBe('Alice loses the game (from Door of Nothingness).');
+    expect(msg.params).toEqual({
+      actor: { id: 1, name: 'Alice' },
+      cardName: 'Door of Nothingness',
+      outcome: 'loses',
+    });
+    expect(msg.segments).toEqual([
+      { text: 'Alice', kind: 'player' },
+      { text: ' loses the game (from ', kind: 'plain' },
+      { text: 'Door of Nothingness', kind: 'card' },
+      { text: ').', kind: 'plain' },
+    ]);
+  });
+
+  it('logs a win with the source card', () => {
+    const msg = formatGameEndEffect(game, 2, 'Approach of the Second Sun', 'wins');
+    expect(msg.kind).toBe('gameEndEffect');
+    expect(msg.text).toBe('Bob wins the game (from Approach of the Second Sun).');
+    expect(msg.params).toEqual({
+      actor: { id: 2, name: 'Bob' },
+      cardName: 'Approach of the Second Sun',
+      outcome: 'wins',
+    });
+  });
+});
+
+describe('zone redirect, prevention and alternative-cast formatters', () => {
+  const game = gameWithTwoPlayers();
+  const actor = { id: 1, name: 'Alice' };
+
+  it('formatZoneAllCapped maps its arguments unchanged', () => {
+    const msg = formatZoneAllCapped(game, 1, 'Wrath of God', 5);
+    expect(msg.kind).toBe('zoneAllCapped');
+    expect(msg.params).toEqual({ actor, cardName: 'Wrath of God', count: 5 });
+    expect(msg.text).toBe('Wrath of God moved only the first 100 cards; 5 more were left where they are. Move them by hand.');
+  });
+
+  it('formatGraveyardCardMoved maps its arguments unchanged', () => {
+    const msg = formatGraveyardCardMoved(game, 1, 'Bolt', 'hand', 'Alice');
+    expect(msg.kind).toBe('graveyardCardMoved');
+    expect(msg.params).toEqual({ actor, cardName: 'Bolt', zoneName: 'hand', reason: 'Alice' });
+    expect(msg.text).toBe('Bolt left Alice\'s graveyard for their hand.');
+  });
+
+  it('formatGraveyardRedirected maps its arguments unchanged', () => {
+    const msg = formatGraveyardRedirected(game, 1, 'Rest in Peace', 'rfg', 3, 'Bolt, Bear');
+    expect(msg.kind).toBe('graveyardRedirected');
+    expect(msg.params).toEqual({ actor, cardName: 'Rest in Peace', zoneName: 'rfg', count: 3, reason: 'Bolt, Bear' });
+    expect(msg.text).toBe('Rest in Peace sent 3 cards to exile instead of the graveyard: Bolt, Bear');
+  });
+
+  it('formatRegenerated maps its arguments unchanged', () => {
+    const msg = formatRegenerated(game, 1, 'Bear', 3);
+    expect(msg.kind).toBe('regenerated');
+    expect(msg.params).toEqual({ actor, cardName: 'Bear', count: 3 });
+    expect(msg.text).toBe('Bear used a regeneration shield: 3 damage removed.');
+  });
+
+  it('formatDamagePrevented maps its arguments unchanged', () => {
+    const msg = formatDamagePrevented(game, 1, 'Bear', 2, 'Shield');
+    expect(msg.kind).toBe('damagePrevented');
+    expect(msg.params).toEqual({ actor, cardName: 'Bear', count: 2, reason: 'Shield' });
+    expect(msg.text).toBe('2 damage to Bear was prevented by Shield.');
+  });
+
+  it('formatAltCastExiled maps its arguments unchanged', () => {
+    const msg = formatAltCastExiled(game, 1, 'Think Twice', 'flashback');
+    expect(msg.kind).toBe('altCastExiled');
+    expect(msg.params).toEqual({ actor, cardName: 'Think Twice', reason: 'flashback' });
+    expect(msg.text).toBe('Think Twice was exiled after its flashback cast.');
+  });
+
+  it('formatSpellLeftStack maps its arguments unchanged', () => {
+    const msg = formatSpellLeftStack(game, 1, 'Bolt', 'hand');
+    expect(msg.kind).toBe('spellLeftStack');
+    expect(msg.params).toEqual({ actor, cardName: 'Bolt', zoneName: 'hand' });
+    expect(msg.text).toBe('Bolt left the stack for their hand without resolving.');
+  });
+});
+
+describe('pairing, paid cost, ended statics, land limit and cast restriction formatters', () => {
+  const game = gameWithTwoPlayers();
+  const actor = { id: 1, name: 'Alice' };
+
+  it('formatCommanderPairing maps its arguments unchanged', () => {
+    const msg = formatCommanderPairing(game, 1, 'Kediss', true, 'both are commanders');
+    expect(msg.kind).toBe('commanderPairing');
+    expect(msg.params).toEqual({ actor, cardName: 'Kediss', paired: true, reason: 'both are commanders' });
+    expect(msg.text).toBe('Alice added Kediss as a second commander; the two may be a pair: both are commanders');
+  });
+
+  it('formatCostPaid maps its arguments unchanged and splits the advisory', () => {
+    const msg = formatCostPaid(game, 1, 'Force', 2, '2 life; you control no Islands');
+    expect(msg.kind).toBe('costPaid');
+    expect(msg.params).toEqual({ actor, cardName: 'Force', count: 2, reason: '2 life; you control no Islands' });
+    expect(msg.text).toBe('Alice paid 2 mana for Force: 2 life (advisory: you control no Islands)');
+  });
+
+  it('formatEffectStaticsEnded maps its arguments unchanged', () => {
+    const msg = formatEffectStaticsEnded(game, 1, 2);
+    expect(msg.kind).toBe('effectStaticsEnded');
+    expect(msg.params).toEqual({ actor, count: 2 });
+    expect(msg.text).toBe('2 static abilities ended with the turn.');
+  });
+
+  it('formatLandPlayLimit maps its arguments unchanged', () => {
+    const msg = formatLandPlayLimit(game, 1, 'Forest', 2);
+    expect(msg.kind).toBe('landPlayLimit');
+    expect(msg.params).toEqual({ actor, cardName: 'Forest', count: 2 });
+    expect(msg.text).toBe('Alice has played 2 lands this turn (Forest); the land stays where they put it.');
+  });
+
+  it('formatCastRestricted maps its arguments unchanged', () => {
+    const msg = formatCastRestricted(game, 1, 'Bolt', 'Rule of Law: one spell per turn');
+    expect(msg.kind).toBe('castRestricted');
+    expect(msg.params).toEqual({ actor, cardName: 'Bolt', reason: 'Rule of Law: one spell per turn' });
+    expect(msg.text).toBe(
+      'Alice cast Bolt despite a cast restriction: Rule of Law: one spell per turn. It stays on the stack.');
+  });
+});
+
+describe('library look, aura, phase stop, grouped offer and shortcut formatters', () => {
+  const game = gameWithTwoPlayers();
+  const actor = { id: 1, name: 'Alice' };
+
+  it('formatLibraryLooked maps its arguments unchanged', () => {
+    const msg = formatLibraryLooked(game, 1, 'Opt', 3, 'Scry: 1 to hand, 2 to bottom');
+    expect(msg.kind).toBe('libraryLooked');
+    expect(msg.params).toEqual({ actor, cardName: 'Opt', count: 3, reason: 'Scry: 1 to hand, 2 to bottom' });
+    expect(msg.text).toBe(
+      'Alice looked at 3 card(s) from the top of their library with Opt — Scry: 1 to hand, 2 to bottom');
+  });
+
+  it('formatAuraAttached maps its arguments unchanged', () => {
+    const msg = formatAuraAttached(game, 1, 'Rancor', 'Grizzly Bears', 12);
+    expect(msg.kind).toBe('auraAttached');
+    expect(msg.params).toEqual({ actor, cardName: 'Rancor', targetCardName: 'Grizzly Bears', targetCardId: 12 });
+    expect(msg.text).toBe('Alice attaches Rancor to Grizzly Bears.');
+  });
+
+  it('formatPhaseStop maps its arguments unchanged', () => {
+    const msg = formatPhaseStop(game, 1, 3);
+    expect(msg.kind).toBe('phaseStop');
+    expect(msg.params).toEqual({ actor, phase: 3 });
+    expect(msg.text).toBe('Alice has a stop set for the first main phase.');
+  });
+
+  it('formatOfferGroupStopped maps its arguments unchanged', () => {
+    const msg = formatOfferGroupStopped(game, 1, 'Soulherder', 2, 3, 'a refusal');
+    expect(msg.kind).toBe('offerGroupStopped');
+    expect(msg.params).toEqual({ actor, cardName: 'Soulherder', count: 2, remaining: 3, reason: 'a refusal' });
+    expect(msg.text).toBe('Soulherder: 2 resolved, 3 still grouped (a refusal)');
+  });
+
+  it('formatShortcutDone maps its arguments unchanged', () => {
+    const msg = formatShortcutDone(game, 1, 'Top', 4, 'hit the limit');
+    expect(msg.kind).toBe('shortcutDone');
+    expect(msg.params).toEqual({ actor, cardName: 'Top', count: 4, reason: 'hit the limit' });
+    expect(msg.text).toBe('Shortcut: Top ran 4 times: hit the limit (one undo takes the whole run back)');
+  });
+
+  it('formatShortcutRefused maps its arguments unchanged', () => {
+    const msg = formatShortcutRefused(game, 1, 'not your turn');
+    expect(msg.kind).toBe('shortcutRefused');
+    expect(msg.params).toEqual({ actor, reason: 'not your turn' });
+    expect(msg.text).toBe('Shortcut refused: not your turn');
   });
 });

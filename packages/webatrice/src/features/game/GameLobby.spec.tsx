@@ -38,6 +38,7 @@ interface LobbySpec {
   ready?: boolean;
   sideboardLocked?: boolean;
   opponentReady?: boolean;
+  started?: boolean;
 }
 
 function lobbyState({
@@ -46,6 +47,7 @@ function lobbyState({
   ready = false,
   sideboardLocked = true,
   opponentReady = false,
+  started = false,
 }: LobbySpec = {}) {
   return makeStoreState({
     ...connectedWithRoomsState,
@@ -55,7 +57,7 @@ function lobbyState({
         1: makeGameEntry({
           hostId,
           localPlayerId: 1,
-          started: false,
+          started,
           players: {
             1: makePlayerEntry({
               deckList,
@@ -509,6 +511,34 @@ describe('GameLobby deck-pick request ownership', () => {
   });
 });
 
+describe('GameLobby — turn order', () => {
+  it('offers turn order to the host before the game starts', () => {
+    renderLobby({ hostId: 1 });
+    expect(button('GameLobby.turnOrder')).toBeInTheDocument();
+  });
+
+  it('hides turn order from a non-host non-judge', () => {
+    renderLobby({ hostId: 2 });
+    expect(screen.queryByRole('button', { name: 'GameLobby.turnOrder' })).not.toBeInTheDocument();
+  });
+
+  it('hides turn order once the game has started', () => {
+    renderLobby({ hostId: 1, started: true });
+    expect(screen.queryByRole('button', { name: 'GameLobby.turnOrder' })).not.toBeInTheDocument();
+  });
+
+  it('sends one setPlayerOrder when the dialog is saved', () => {
+    const { webClient } = renderLobby({ hostId: 1 });
+    fireEvent.click(button('GameLobby.turnOrder'));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'TurnOrderDialog.save' }));
+    expect(webClient.request.game.setPlayerOrder).toHaveBeenCalledExactlyOnceWith(1, {
+      playerNames: ['Alice', 'Bob'],
+      randomize: false,
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});
+
 describe('GameLobby deck summaries', () => {
   it('reuses summaries across lobby visits but not across sessions', () => {
     endSession();
@@ -527,5 +557,16 @@ describe('GameLobby deck summaries', () => {
     endSession();
     const nextSession = renderPicker();
     expect(downloadsOf(nextSession.webClient, 101)).toBe(1);
+  });
+});
+
+describe('GameLobby — chat on narrow screens', () => {
+  it('keeps the chat on screen below md, under the lobby instead of beside it', () => {
+    renderLobby();
+    const chat = screen.getByTestId('lobby-chat');
+    expect(chat).not.toHaveClass('hidden');
+    expect(chat).toHaveClass('flex', 'border-t', 'md:w-80', 'md:border-l');
+    expect(screen.getByTestId('game-lobby')).toHaveClass('flex-col', 'md:flex-row');
+    expect(screen.getByTestId('game-lobby').lastElementChild).toBe(chat);
   });
 });

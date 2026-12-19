@@ -64,4 +64,25 @@ describe('ShortcutsTab', () => {
     expect(edits).toHaveLength(visibleActionCount);
     expect(edits.filter((b) => b.tagName !== 'BUTTON' || b.tabIndex < 0)).toEqual([]);
   });
+
+  it('warns only on the row whose override is browser-reserved, and clears it on reset', () => {
+    const action = 'game.drawCard';
+    renderWithProviders(<ShortcutsTab />, {
+      preloadedState: {
+        shortcuts: {
+          overrides: { [action]: ['Ctrl+KeyW'] },
+          hydrated: true,
+          recordingActionId: null,
+          recordingSequences: [],
+        },
+      },
+    });
+
+    const row = screen.getByText(shortcutsText.ShortcutsTab.action[action]).closest('div')!.parentElement!;
+    expect(within(row).getByText('ShortcutsTab.browserReservedWarning')).toBeInTheDocument();
+    expect(screen.getAllByText('ShortcutsTab.browserReservedWarning')).toHaveLength(1);
+
+    fireEvent.click(within(row).getByRole('button', { name: 'ShortcutsTab.resetNamedAction' }));
+    expect(screen.queryByText('ShortcutsTab.browserReservedWarning')).not.toBeInTheDocument();
+  });
 });

@@ -109,6 +109,18 @@
     },
     "battlefieldFlash": {
       "label": "Battlefield flash on damage"
+    },
+    "zoneChangeAnimation": {
+      "label": "Cards fly between zones"
+    },
+    "combatAnimation": {
+      "label": "Combat animations"
+    },
+    "stackAnimation": {
+      "label": "Casting, resolving and countering"
+    },
+    "screenAnimation": {
+      "label": "Screens, dialogs, and the start and end of a game"
     }
   }
 }

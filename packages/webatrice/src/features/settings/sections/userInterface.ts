@@ -166,6 +166,42 @@ export const userInterfaceSection: SettingsSection = {
             keys: ['battlefieldFlash', 'animationsChosen'],
           },
         },
+        {
+          id: 'zoneChangeAnimation',
+          labelKey: 'SettingsUserInterface.zoneChangeAnimation.label',
+          control: {
+            kind: 'custom',
+            component: animationToggle('zoneChangeAnimation'),
+            keys: ['zoneChangeAnimation', 'animationsChosen'],
+          },
+        },
+        {
+          id: 'combatAnimation',
+          labelKey: 'SettingsUserInterface.combatAnimation.label',
+          control: {
+            kind: 'custom',
+            component: animationToggle('combatAnimation'),
+            keys: ['combatAnimation', 'animationsChosen'],
+          },
+        },
+        {
+          id: 'stackAnimation',
+          labelKey: 'SettingsUserInterface.stackAnimation.label',
+          control: {
+            kind: 'custom',
+            component: animationToggle('stackAnimation'),
+            keys: ['stackAnimation', 'animationsChosen'],
+          },
+        },
+        {
+          id: 'screenAnimation',
+          labelKey: 'SettingsUserInterface.screenAnimation.label',
+          control: {
+            kind: 'custom',
+            component: animationToggle('screenAnimation'),
+            keys: ['screenAnimation', 'animationsChosen'],
+          },
+        },
       ],
     },
     {

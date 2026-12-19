@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { getSettings, settingsStore } from '../../../../../hooks/useSettings';
 
 import { useHighlightedAbilitySource } from '../abilitySourceHighlight';
+import { CardPreviewProvider, createCardPreviewStore } from '../CardPreviewContext';
 import Card from './SeatCard';
 
 const cardFaceRender = vi.hoisted(() => vi.fn());
@@ -18,6 +19,41 @@ vi.mock('@app/hooks', async (importOriginal) => {
 });
 
 describe('SeatCard', () => {
+  describe('finger tap zoom', () => {
+    const touch = { pointerType: 'touch', pointerId: 7, button: 0, clientX: 30, clientY: 40 };
+    const renderInStore = (props: Partial<Parameters<typeof Card>[0]> = {}) => {
+      const store = createCardPreviewStore();
+      const { container } = render(
+        <CardPreviewProvider store={store}>
+          <Card name="Grizzly Bears" pt="2/2" {...props} />
+        </CardPreviewProvider>,
+      );
+      return { store, card: container.querySelector<HTMLElement>('.seat-card')! };
+    };
+
+    it('asks for the hover zoom when a finger taps the card, with no hover from the browser', () => {
+      const { store, card } = renderInStore();
+      fireEvent.pointerDown(card, touch);
+      expect(store.getHoverZoom()).toBeNull();
+      fireEvent.pointerUp(window, { ...touch, clientX: 34, clientY: 43 });
+      expect(store.getHoverZoom()?.card).toMatchObject({ name: 'Grizzly Bears', pt: '2/2' });
+    });
+
+    it('ignores a finger that slides away, a mouse press, and a face-down card', () => {
+      const { store, card } = renderInStore();
+      fireEvent.pointerDown(card, touch);
+      fireEvent.pointerUp(window, { ...touch, clientY: 80 });
+      fireEvent.pointerDown(card, { ...touch, pointerType: 'mouse' });
+      fireEvent.pointerUp(window, { ...touch, pointerType: 'mouse' });
+      expect(store.getHoverZoom()).toBeNull();
+
+      const faceDown = renderInStore({ faceDown: true, id: '3' });
+      fireEvent.pointerDown(faceDown.card, touch);
+      fireEvent.pointerUp(window, touch);
+      expect(faceDown.store.getHoverZoom()).toBeNull();
+    });
+  });
+
   it('rerenders only card faces whose shallow props change', () => {
     const counters = [{ id: 0, value: 2 }];
     const Faces = ({ changedName, stableCounters }: { changedName: string; stableCounters: typeof counters }) => (
@@ -76,6 +112,25 @@ describe('SeatCard', () => {
     rerender(<Card name="Grizzly Bears" prepared faceDown />);
     expect(container.querySelector('[data-prepared="true"]')).toBeNull();
     expect(container.querySelector('.seat-card')?.getAttribute('title')).not.toContain('SeatCard.preparedTitle');
+  });
+
+  it('marks a token copy with both the token badge and the copy-of chip', () => {
+    const { container } = render(<Card name="Grizzly Bears" destroyOnZoneChange copyOf="Grizzly Bears" />);
+    expect(container.querySelector('[data-token="true"]')).toBeInTheDocument();
+    expect(container.querySelector('[data-copy-of="Grizzly Bears"]')).toBeInTheDocument();
+  });
+
+  it('shows no token badge on a normal creature or a face-down token', () => {
+    const plain = render(<Card name="Grizzly Bears" />);
+    expect(plain.container.querySelector('[data-token="true"]')).toBeNull();
+    const morph = render(<Card name="Morph" id="12" destroyOnZoneChange faceDown />);
+    expect(morph.container.querySelector('[data-token="true"]')).toBeNull();
+  });
+
+  it('keeps the token badge alongside the suspected badge', () => {
+    const { container } = render(<Card name="Grizzly Bears" destroyOnZoneChange suspected />);
+    expect(container.querySelector('[data-token="true"]')).toBeInTheDocument();
+    expect(container.querySelector('[data-suspected="true"]')).toBeInTheDocument();
   });
 
   it('names each counter in its tooltip, where the badge shows its type only as a colour', () => {
@@ -330,5 +385,192 @@ describe('SeatCard image', () => {
   it('keeps a name that is only the word Token', () => {
     const { container } = render(<Card name="Token" scryfallId="" />);
     expect(imgSrc(container)).toBe('https://api.scryfall.com/cards/named?exact=Token&format=image&version=large');
+  });
+});
+
+describe('SeatCard hover preview', () => {
+  const enter = (container: HTMLElement) => {
+    act(() => {
+      fireEvent.mouseEnter(container.querySelector('.seat-card') as HTMLElement);
+    });
+  };
+
+  it('publishes every modifier the card carries', () => {
+    const store = createCardPreviewStore();
+    const counters = [{ id: 100, value: 2, counterType: '+1/+1' }];
+    const { container } = render(
+      <CardPreviewProvider store={store}>
+        <Card
+          name="Grizzly Bears"
+          scryfallId={ID}
+          imageUri="https://example.test/bears.png"
+          pt="4/4"
+          basePT="2/2"
+          annotation="buff"
+          originalOwnerName="Alice"
+          foil="surge"
+          counters={counters}
+          eotBuffs="+2/+2, trample"
+          copyOf="Grizzly Bears"
+          summoningSick
+          suspected
+          prepared
+          phasedOut
+          damage={2}
+        />
+      </CardPreviewProvider>,
+    );
+    enter(container);
+    expect(store.getPreviewCard()).toMatchObject({
+      name: 'Grizzly Bears',
+      scryfallId: ID,
+      imageUri: 'https://example.test/bears.png',
+      pt: '4/4',
+      basePT: '2/2',
+      annotation: 'buff',
+      originalOwnerName: 'Alice',
+      foil: 'surge',
+      counters,
+      eotBuffs: '+2/+2, trample',
+      copyOf: 'Grizzly Bears',
+      summoningSick: true,
+      suspected: true,
+      prepared: true,
+      phasedOut: true,
+      damage: 2,
+    });
+  });
+
+  it('shows the chosen type or colour, in the title too, and publishes it on hover', () => {
+    const store = createCardPreviewStore();
+    const { container } = render(
+      <CardPreviewProvider store={store}>
+        <Card name="Grizzly Bears" chosen="Elf, Red" />
+      </CardPreviewProvider>,
+    );
+    expect(container.querySelector('[data-chosen="Elf, Red"]')).toHaveTextContent('Elf, Red');
+    expect(container.querySelector('.seat-card')?.getAttribute('title')).toContain('SeatCard.chosenTitle');
+    enter(container);
+    expect(store.getPreviewCard()).toMatchObject({ chosen: 'Elf, Red' });
+  });
+
+  it('shows the granted keywords, in the title too, and publishes them on hover', () => {
+    const store = createCardPreviewStore();
+    const { container } = render(
+      <CardPreviewProvider store={store}>
+        <Card name="Grizzly Bears" grantedKeywords={['Flying', 'Trample']} />
+      </CardPreviewProvider>,
+    );
+    expect(container.querySelectorAll('[data-granted-keyword]')).toHaveLength(2);
+    expect(container.querySelector('[data-granted-keyword="Flying"]')).toHaveTextContent('Flying');
+    expect(container.querySelector('.seat-card')?.getAttribute('title')).toContain('SeatCard.grantedKeywordsTitle');
+    enter(container);
+    expect(store.getPreviewCard()).toMatchObject({ grantedKeywords: ['Flying', 'Trample'] });
+  });
+
+  it('drops a granted keyword the card already prints, in its chips, title and hover payload', () => {
+    const store = createCardPreviewStore();
+    const { container } = render(
+      <CardPreviewProvider store={store}>
+        <Card name="Grizzly Bears" cardText="Flying" grantedKeywords={['Flying', 'Trample']} />
+      </CardPreviewProvider>,
+    );
+    expect(container.querySelectorAll('[data-granted-keyword]')).toHaveLength(1);
+    expect(container.querySelector('[data-granted-keyword="Trample"]')).toHaveTextContent('Trample');
+    expect(container.querySelector('[data-granted-keyword="Flying"]')).toBeNull();
+    expect(container.querySelector('.seat-card')?.getAttribute('title')).toContain('SeatCard.grantedKeywordsTitle');
+    enter(container);
+    expect(store.getPreviewCard()).toMatchObject({ grantedKeywords: ['Trample'] });
+  });
+
+  it('leaves out the granted-keyword chips and title when the card prints them all', () => {
+    const { container } = render(<Card name="Grizzly Bears" cardText="Flying" grantedKeywords={['Flying']} />);
+    expect(container.querySelector('[data-granted-keyword]')).toBeNull();
+    expect(container.querySelector('.seat-card')?.getAttribute('title')).not.toContain('SeatCard.grantedKeywordsTitle');
+  });
+
+  it('publishes no granted keywords for a card without them', () => {
+    const store = createCardPreviewStore();
+    const { container } = render(
+      <CardPreviewProvider store={store}>
+        <Card name="Grizzly Bears" grantedKeywords={[]} />
+      </CardPreviewProvider>,
+    );
+    enter(container);
+    expect(store.getPreviewCard()).not.toHaveProperty('grantedKeywords');
+  });
+
+  it('shows the exerted badge, in the title too, and publishes it on hover', () => {
+    const store = createCardPreviewStore();
+    const { container } = render(
+      <CardPreviewProvider store={store}>
+        <Card name="Grizzly Bears" exerted />
+      </CardPreviewProvider>,
+    );
+    expect(container.querySelector('[data-exerted="true"]')).toBeInTheDocument();
+    expect(container.querySelector('.seat-card')?.getAttribute('title')).toContain('SeatCard.exertedTitle');
+    enter(container);
+    expect(store.getPreviewCard()).toMatchObject({ exerted: true });
+  });
+
+  it('shows the unlocked doors, in the title too, and publishes them on hover', () => {
+    const store = createCardPreviewStore();
+    const { container } = render(
+      <CardPreviewProvider store={store}>
+        <Card name="Room" unlockedDoors={['Left Door', 'Right Door']} />
+      </CardPreviewProvider>,
+    );
+    expect(container.querySelector('[data-unlocked-doors="Left Door, Right Door"]')).toBeInTheDocument();
+    expect(container.querySelector('.seat-card')?.getAttribute('title')).toContain('SeatCard.unlockedDoorsTitle');
+    enter(container);
+    expect(store.getPreviewCard()).toMatchObject({ unlockedDoors: ['Left Door', 'Right Door'] });
+  });
+
+  it('publishes nothing for a face-down card', () => {
+    const store = createCardPreviewStore();
+    const { container } = render(
+      <CardPreviewProvider store={store}>
+        <Card name="Morph" faceDown eotBuffs="+2/+2" prepared />
+      </CardPreviewProvider>,
+    );
+    enter(container);
+    expect(store.getPreviewCard()).toBeNull();
+  });
+
+  it('keeps the plain payload for a card with no modifiers', () => {
+    const store = createCardPreviewStore();
+    const { container } = render(
+      <CardPreviewProvider store={store}>
+        <Card name="Grizzly Bears" />
+      </CardPreviewProvider>,
+    );
+    enter(container);
+    expect(store.getPreviewCard()).toEqual({ name: 'Grizzly Bears' });
+  });
+
+  it('publishes the permanents attached to it and the host it is attached to', () => {
+    const store = createCardPreviewStore();
+    const { container } = render(
+      <CardPreviewProvider store={store}>
+        <Card name="Host" attachedNames={['Aura', 'Equipment']} attachedToName="Bear" />
+      </CardPreviewProvider>,
+    );
+    enter(container);
+    expect(store.getPreviewCard()).toMatchObject({
+      attachedNames: ['Aura', 'Equipment'],
+      attachedToName: 'Bear',
+    });
+  });
+
+  it('publishes neither attachment field for a card without attachments', () => {
+    const store = createCardPreviewStore();
+    const { container } = render(
+      <CardPreviewProvider store={store}>
+        <Card name="Grizzly Bears" attachedNames={[]} />
+      </CardPreviewProvider>,
+    );
+    enter(container);
+    expect(store.getPreviewCard()).not.toHaveProperty('attachedNames');
+    expect(store.getPreviewCard()).not.toHaveProperty('attachedToName');
   });
 });

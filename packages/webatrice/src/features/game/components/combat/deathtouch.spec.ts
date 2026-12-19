@@ -32,4 +32,17 @@ describe('attackerHasDeathtouch', () => {
     expect(attackerHasDeathtouch('Bear', [{ counterType: 'deathtouch', value: 0 }], undefined)).toBe(false);
     expect(attackerHasDeathtouch('Bear', undefined, undefined)).toBe(false);
   });
+
+  it('reads deathtouch from server-granted keywords, trimmed and case-insensitively', () => {
+    expect(attackerHasDeathtouch('Bear', undefined, undefined, ['Deathtouch'])).toBe(true);
+    expect(attackerHasDeathtouch('Bear', undefined, undefined, ['flying', ' DEATHTOUCH '])).toBe(true);
+    expect(attackerHasDeathtouch('Bear', undefined, undefined, ['Flying', 'Trample'])).toBe(false);
+    expect(attackerHasDeathtouch('Bear', undefined, undefined, [])).toBe(false);
+  });
+
+  it('still counts printed deathtouch and a deathtouch counter beside other granted keywords', () => {
+    expect(attackerHasDeathtouch('Viper', undefined, printed('Deathtouch'), ['Flying'])).toBe(true);
+    expect(attackerHasDeathtouch('Viper', [{ counterType: 'Deathtouch', value: 1 }], undefined, ['Flying']))
+      .toBe(true);
+  });
 });

@@ -1,0 +1,8 @@
+# Cloudflare Pages response headers (other hosts ignore this file; hikari's nginx sets the same rules itself).
+# Everything is revalidated (the page, every app route that serves it, the service worker, the version check);
+# only the hashed build assets, which never change, are cached for good.
+/*
+  Cache-Control: no-cache
+/assets/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable

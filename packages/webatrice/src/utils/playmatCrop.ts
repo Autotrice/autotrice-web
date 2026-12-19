@@ -84,6 +84,22 @@ export function playmatArtBox(art: Size, params: games.PlaymatParams, area: Size
   return area.height > 0 ? boxForSource(art, computeArtWindowRect(art, params, area.width / area.height), area) : null;
 }
 
+const round2 = (value: number) => Math.round(value * 100) / 100;
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+
+export function applyCropDrag(
+  params: games.PlaymatParams,
+  delta: { dx: number; dy: number },
+  area: Size,
+): games.PlaymatParams {
+  const verticalOffset = clamp(round2(params.verticalOffset - delta.dy / area.height), 0, 1);
+  const sum = params.marginPctL + params.marginPctR;
+  const shift = delta.dx / area.width;
+  const marginPctL = clamp(round2(params.marginPctL - shift), 0, Math.min(0.95, sum));
+  const marginPctR = clamp(round2(sum - marginPctL), 0, 0.95);
+  return { ...params, marginPctL, marginPctR, verticalOffset };
+}
+
 export type CropKey = keyof games.PlaymatParams;
 
 export const CROP_LABEL_KEYS: Record<CropKey, string> = {

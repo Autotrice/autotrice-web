@@ -20,6 +20,22 @@
     "supportAutomated": "Automated",
     "supportPartial": "Partly automated",
     "supportManual": "Manual",
-    "supportNoScript": "The server has no script for this card; play it by hand."
+    "supportNoScript": "The server has no script for this card; play it by hand.",
+    "effects": "Applied effects",
+    "effectPt": "P/T",
+    "effectEotBuffs": "Until end of turn",
+    "effectGrantedKeywords": "Granted keywords",
+    "effectChosen": "Chosen",
+    "effectUnlockedDoors": "Unlocked doors",
+    "effectCopyOf": "Copy of",
+    "effectPrepared": "Prepared",
+    "effectSuspected": "Suspected",
+    "effectExerted": "Exerted",
+    "effectPhasedOut": "Phased out",
+    "effectSummoningSick": "Summoning sick",
+    "effectDamage": "Damage",
+    "effectOwner": "Owner",
+    "effectAttached": "Attached:",
+    "effectAttachedTo": "Attached to:"
   }
 }

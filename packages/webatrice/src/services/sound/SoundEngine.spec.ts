@@ -1,4 +1,13 @@
-import { MAX_SOUND_GAIN, PHASE_SOUNDS, SOUND_THEMES, SoundEngine, resolveSoundTheme, soundUrl, volumeToGain } from './SoundEngine';
+import {
+  CUSTOM_SOUND_THEME,
+  MAX_SOUND_GAIN,
+  PHASE_SOUNDS,
+  SOUND_THEMES,
+  SoundEngine,
+  resolveSoundTheme,
+  soundUrl,
+  volumeToGain,
+} from './SoundEngine';
 
 class FakeAudio {
   static instances: FakeAudio[] = [];
@@ -100,6 +109,12 @@ describe('SoundEngine', () => {
     new SoundEngine().test({ ...on, theme: 'Default' });
     expect(FakeAudio.instances[0].src).toBe('/sounds/Default/player_join.wav');
   });
+
+  it('plays an imported file for a custom theme', () => {
+    const custom = { tap_card: 'data:audio/wav;base64,AAAA' };
+    new SoundEngine().play('tap_card', { ...on, theme: CUSTOM_SOUND_THEME, customSounds: custom });
+    expect(FakeAudio.instances[0].src).toBe(custom.tap_card);
+  });
 });
 
 describe('sound themes', () => {
@@ -125,6 +140,26 @@ describe('sound themes', () => {
         .sort();
       expect([...names].sort()).toEqual(files);
     }
+  });
+});
+
+describe('custom sound theme', () => {
+  const custom = { tap_card: 'data:audio/wav;base64,AAAA' };
+
+  it('returns the stored data URL for a known name and null for a missing one', () => {
+    expect(soundUrl(CUSTOM_SOUND_THEME, 'tap_card', custom)).toBe(custom.tap_card);
+    expect(soundUrl(CUSTOM_SOUND_THEME, 'chat_mention', custom)).toBeNull();
+  });
+
+  it('falls back to the default theme when the custom map is empty', () => {
+    expect(resolveSoundTheme(CUSTOM_SOUND_THEME, {})).toBe('Default');
+    expect(soundUrl(CUSTOM_SOUND_THEME, 'buddy_join', {})).toBe('/sounds/Default/buddy_join.wav');
+  });
+
+  it('leaves the shipped themes unchanged', () => {
+    expect(resolveSoundTheme('Legacy', custom)).toBe('Legacy');
+    expect(soundUrl('Legacy', 'shuffle', custom)).toBe('/sounds/Legacy/shuffle.wav');
+    expect(soundUrl('Default', 'tap_card', custom)).toBe('/sounds/Default/tap_card.wav');
   });
 });
 

@@ -1,6 +1,7 @@
 import { parsePT, ptTokenToInt } from '../../context-menus/CardContextMenu/cardAttributeEdits';
 import type { BattlefieldCardViewModel } from '../PlayerBoard/playerBoard.types';
 import type { SeatCardMeta } from '../PlayerBoard/useSeatCardMetadata';
+import { withBasicLandType } from './basicLandTypes';
 
 /** Card counter slot B (id 1) is used for +1/+1 counters so it stays separate from Lore counters (id 0). */
 export const PLUS_ONE_COUNTER_ID = 1;
@@ -38,7 +39,7 @@ export function manaValueOf(meta: Pick<SeatCardMeta, 'cmc' | 'manaCost'> | undef
 
 function activeTypeLine(cardName: string, meta: SeatCardMeta | undefined): string {
   if (!meta) {
-    return '';
+    return withBasicLandType(cardName, undefined);
   }
   if (meta.faces && meta.faces.length > 0) {
     const lower = cardName.toLowerCase();
@@ -47,7 +48,7 @@ function activeTypeLine(cardName: string, meta: SeatCardMeta | undefined): strin
       return matched.typeLine;
     }
   }
-  return meta.typeLine ?? '';
+  return withBasicLandType(cardName, meta.typeLine);
 }
 
 export function isCreatureCard(
@@ -62,10 +63,6 @@ export function isCreatureCard(
     return /\bCreature\b/i.test(tl);
   }
   return !!card.pt;
-}
-
-export function isLegendaryCard(cardName: string, meta: SeatCardMeta | undefined): boolean {
-  return /\bLegendary\b/i.test(activeTypeLine(cardName, meta));
 }
 
 export function isLandCard(cardName: string, meta: SeatCardMeta | undefined): boolean {
@@ -102,15 +99,4 @@ export function effectivePower(
   meta: SeatCardMeta | undefined,
 ): number {
   return effectivePT(card, meta)?.power ?? 0;
-}
-
-export function appendAnnotation(existing: string | undefined, note: string): string {
-  const trimmed = (existing ?? '').trim();
-  if (!trimmed) {
-    return note;
-  }
-  if (trimmed.toLowerCase().includes(note.toLowerCase())) {
-    return trimmed;
-  }
-  return `${trimmed}; ${note}`;
 }

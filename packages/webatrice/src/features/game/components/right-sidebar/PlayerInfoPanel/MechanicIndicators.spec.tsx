@@ -42,6 +42,27 @@ describe('deriveMechanicIndicators', () => {
     expect(ringBearerFrom('Ring-bearer: Sam.')).toBe('Sam');
     expect(ringBearerFrom(undefined)).toBeUndefined();
   });
+
+  it('keeps completed dungeon names in server order, duplicates included, and drops blanks', () => {
+    expect(deriveMechanicIndicators([], ['Undercity', 'Lost Mine']).completedDungeons).toEqual([
+      'Undercity',
+      'Lost Mine',
+    ]);
+    expect(deriveMechanicIndicators([], ['Undercity', ' ', 'Undercity']).completedDungeons).toEqual([
+      'Undercity',
+      'Undercity',
+    ]);
+  });
+
+  it('omits the completed dungeons field when the list is empty', () => {
+    expect(deriveMechanicIndicators([], [])).toEqual({});
+  });
+
+  it('keeps the ring indicator alongside the completed dungeons', () => {
+    const model = deriveMechanicIndicators([RING], ['Undercity']);
+    expect(model.ring).toMatchObject({ level: 2 });
+    expect(model.completedDungeons).toEqual(['Undercity']);
+  });
 });
 
 describe('MechanicIndicatorChips', () => {
@@ -63,6 +84,20 @@ describe('MechanicIndicatorChips', () => {
     expect(screen.getByTestId('seat-ring-bearer')).toHaveTextContent('Bearer: Frodo, Hobbit');
     expect(screen.getByTestId('seat-dungeon-room')).toHaveTextContent('Room 3');
   });
+
+  it('shows the completed dungeons chip with the dungeon names in its title', () => {
+    renderWithProviders(
+      <MechanicIndicatorChips model={deriveMechanicIndicators([], ['Undercity', 'Lost Mine'])} />,
+    );
+    const chip = screen.getByTestId('seat-dungeons-completed');
+    expect(chip).toHaveTextContent('Dungeons 2');
+    expect(chip).toHaveAttribute('title', 'Completed: Undercity, Lost Mine');
+  });
+
+  it('renders no completed dungeons chip for an empty list', () => {
+    renderWithProviders(<MechanicIndicatorChips model={deriveMechanicIndicators([], [])} />);
+    expect(screen.queryByTestId('seat-dungeons-completed')).not.toBeInTheDocument();
+  });
 });
 
 const SPEC: SeatGameSpec = {
@@ -82,6 +117,14 @@ function withCommandZone(seatId: number) {
   });
 }
 
+function withCompletedDungeons(seatId: number) {
+  return renderSeatCell(SPEC, seatId, {
+    mutateState: (state) => {
+      state.games.games[1].players[1].properties.completedDungeons = ['Undercity'];
+    },
+  });
+}
+
 describe('MechanicIndicators in the seat', () => {
   it('shows the indicators on the seat that owns the command-zone tokens only', () => {
     withCommandZone(1);
@@ -91,5 +134,15 @@ describe('MechanicIndicators in the seat', () => {
   it('shows nothing on a seat without them', () => {
     withCommandZone(2);
     expect(screen.queryByTestId('seat-ring-level')).not.toBeInTheDocument();
+  });
+
+  it('shows the completed dungeons chip on the seat that owns them only', () => {
+    withCompletedDungeons(1);
+    expect(screen.getByTestId('seat-dungeons-completed')).toHaveTextContent('Dungeons 1');
+  });
+
+  it('shows no completed dungeons chip on another seat', () => {
+    withCompletedDungeons(2);
+    expect(screen.queryByTestId('seat-dungeons-completed')).not.toBeInTheDocument();
   });
 });

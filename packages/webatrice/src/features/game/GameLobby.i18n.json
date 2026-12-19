@@ -1,6 +1,7 @@
 {
   "GameLobby": {
     "loadingGame": "Loading game…",
+    "turnOrder": "Turn order",
     "gameNumber": "Game #{id}",
     "fromMyDecks": "From My Decks",
     "loadingDecks": "Loading your decks…",

@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { games } from '@cockatrice/datatrice';
 
+import { parseCod } from './cockatriceDeckDocument';
 import { patchDeckDetails } from './deckDetailsXml';
+import { readDeckPlaymat, writeDeckPlaymat } from './deckPlaymat';
 
 const original = '<?xml version="1.0"?>\r\n<!DOCTYPE cockatrice_deck>\r\n<cockatrice_deck version="1">\r\n'
   + '  <deckname>Original</deckname><!-- <bannerCard>Fake</bannerCard> -->\r\n'
@@ -44,6 +47,34 @@ describe('patchDeckDetails', () => {
 
   it('rejects invalid documents without rewriting them', () => {
     expect(() => patchDeckDetails('<broken>', { banner: null })).toThrow();
+  });
+
+  describe('playmat', () => {
+    const playmat: games.Playmat = {
+      cardName: 'Fire & Ice',
+      cardProviderId: 'printing-id',
+      params: { marginPctL: 0.1, marginPctR: 0.2, verticalOffset: 0.3, zoom: 1.75 },
+    };
+
+    it('inserts a missing playmat after the banner and before comments', () => {
+      const xml = '<cockatrice_deck><deckname>A</deckname><bannerCard>Island</bannerCard>'
+        + '<comments/><zone name="main"/></cockatrice_deck>';
+      const result = patchDeckDetails(xml, { playmat });
+      expect(result.indexOf('<bannerCard')).toBeLessThan(result.indexOf('<playmatCard'));
+      expect(result.indexOf('<playmatCard')).toBeLessThan(result.indexOf('<comments'));
+      expect(readDeckPlaymat(parseCod(result).playmatXml)).toEqual(playmat);
+    });
+
+    it('replaces an existing playmat and round-trips its printing and crop', () => {
+      const result = patchDeckDetails(original, { playmat });
+      expect(result).toBe(original.replace('<playmatCard zoom="1.0000">Swamp</playmatCard>', writeDeckPlaymat(playmat)!));
+      expect(readDeckPlaymat(parseCod(result).playmatXml)).toEqual(playmat);
+    });
+
+    it('removes the playmat without touching other bytes', () => {
+      expect(patchDeckDetails(original, { playmat: null }))
+        .toBe(original.replace('<playmatCard zoom="1.0000">Swamp</playmatCard>', ''));
+    });
   });
 
   it('inserts into an empty root while preserving trailing comments and whitespace', () => {

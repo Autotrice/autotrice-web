@@ -208,6 +208,7 @@ export function makeServerState(overrides: Partial<ServerState> = {}): ServerSta
     replays: {},
     backendDecks: null,
     downloadedDeck: null,
+    deckHistory: null,
     deckSharesMine: null,
     publicDecks: {},
     downloadedReplay: null,

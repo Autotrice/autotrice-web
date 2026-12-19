@@ -124,6 +124,21 @@ describe('Settings', () => {
     expect(getPreferencesSnapshot().closeEmptyCardView).toBe(false);
   });
 
+  it('shows the startup tips toggle under Startup and saves it', async () => {
+    await renderSettings();
+
+    const startup = section(/^SettingsGeneral\.group\.startup$/);
+    const toggle = within(startup).getByRole('switch', { name: /SettingsGeneral\.showStartupTips\.label/ });
+    expect(toggle).toBeChecked();
+
+    await act(async () => {
+      fireEvent.click(toggle);
+    });
+
+    expect(toggle).not.toBeChecked();
+    expect(getPreferencesSnapshot().showStartupTips).toBe(false);
+  });
+
   it('records an animation switch as a choice for every animation', async () => {
     await renderSettings();
 
@@ -140,12 +155,19 @@ describe('Settings', () => {
       arrowDrawAnimation: true,
       lifeCounterAnimations: true,
       battlefieldFlash: true,
+      zoneChangeAnimation: true,
+      combatAnimation: true,
+      stackAnimation: true,
+      screenAnimation: true,
     });
   });
 
   it('turns every animation off and on with desktop\'s two buttons', async () => {
     await renderSettings();
-    const switches = () => ['tapAnimation', 'arrowDrawAnimation', 'lifeCounterAnimations', 'battlefieldFlash']
+    const switches = () => [
+      'tapAnimation', 'arrowDrawAnimation', 'lifeCounterAnimations', 'battlefieldFlash', 'zoneChangeAnimation', 'combatAnimation',
+      'stackAnimation', 'screenAnimation',
+    ]
       .map((key) => screen.getByRole('switch', { name: new RegExp(`SettingsUserInterface\\.${key}\\.label`) }));
 
     await act(async () => {
@@ -278,6 +300,24 @@ describe('Settings', () => {
     expect(getPreferencesSnapshot().soundTheme).toBe('Legacy');
   });
 
+  it('offers Custom only once sounds are imported, and keeps the choice', async () => {
+    await renderSettings();
+    const themeSelect = () => screen.getByLabelText(/SettingsSound\.soundTheme\.label/);
+    expect(within(themeSelect()).queryByRole('option', { name: 'Custom' })).not.toBeInTheDocument();
+
+    const settings = await getSettings();
+    await act(async () => {
+      settings.customSoundTheme = { tap_card: 'data:audio/wav;base64,AAAA' };
+      settingsStore.setValue(settings);
+    });
+
+    expect(within(themeSelect()).getByRole('option', { name: 'Custom' })).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.change(themeSelect(), { target: { value: 'Custom' } });
+    });
+    expect(getPreferencesSnapshot().soundTheme).toBe('Custom');
+  });
+
   it('restores one section to its defaults once confirmed, naming the section', async () => {
     await renderSettings();
 
@@ -354,7 +394,6 @@ describe('Settings', () => {
       'SettingsAppearance.group.cardCounters',
       'SettingsAppearance.group.handLayout',
       'SettingsAppearance.group.tableGrid',
-      'SettingsAppearance.group.signIn',
     ]);
   });
 
@@ -400,8 +439,8 @@ describe('Settings', () => {
     search('___nothing___');
     expect(screen.getByText('Settings.noResults')).toBeInTheDocument();
 
-    fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Escape' });
-    expect(screen.getByRole('searchbox')).toHaveValue('');
+    fireEvent.keyDown(screen.getByRole('searchbox', { name: 'Settings.searchLabel' }), { key: 'Escape' });
+    expect(screen.getByRole('searchbox', { name: 'Settings.searchLabel' })).toHaveValue('');
     expect(screen.queryByText('Settings.noResults')).not.toBeInTheDocument();
   });
 

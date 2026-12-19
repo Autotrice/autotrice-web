@@ -2,16 +2,16 @@
 
 This is the client-side companion to the canonical design doc in the server repository:
 
-- **Canonical design approach:** [cockatrice-commander `docs/rules-design-approach.md`](https://github.com/DanFLewis/cockatrice-commander/blob/commander-rules/docs/rules-design-approach.md) — shared principles for both Servatrice and webatrice.
-- **Server interpreter & subsystem decisions:** [cockatrice-commander `docs/forge-rules.md`](https://github.com/DanFLewis/cockatrice-commander/blob/commander-rules/docs/forge-rules.md)
-- **Protocol number registry:** [cockatrice-commander `docs/proto-registry.md`](https://github.com/DanFLewis/cockatrice-commander/blob/commander-rules/docs/proto-registry.md)
-- **Forge coverage queue:** [cockatrice-commander `docs/forge-coverage.md`](https://github.com/DanFLewis/cockatrice-commander/blob/commander-rules/docs/forge-coverage.md)
+- **Canonical design approach:** [Autotrice `docs/rules-design-approach.md`](https://github.com/Autotrice/autotrice/blob/commander-rules/docs/rules-design-approach.md) — shared principles for both Servatrice and webatrice.
+- **Server interpreter & subsystem decisions:** [Autotrice `docs/forge-rules.md`](https://github.com/Autotrice/autotrice/blob/commander-rules/docs/forge-rules.md)
+- **Protocol number registry:** [Autotrice `docs/proto-registry.md`](https://github.com/Autotrice/autotrice/blob/commander-rules/docs/proto-registry.md)
+- **Forge coverage queue:** [Autotrice `docs/forge-coverage.md`](https://github.com/Autotrice/autotrice/blob/commander-rules/docs/forge-coverage.md)
 
 Read the canonical doc before designing a new rules slice. This file adds the webatrice-specific rules, UI conventions, and client/server boundaries so the two repos stay aligned without duplicating the server principles.
 
 ## Shared principles (summary)
 
-Full rationale lives in [cockatrice-commander `docs/rules-design-approach.md`](https://github.com/DanFLewis/cockatrice-commander/blob/commander-rules/docs/rules-design-approach.md). In short:
+Full rationale lives in [Autotrice `docs/rules-design-approach.md`](https://github.com/Autotrice/autotrice/blob/commander-rules/docs/rules-design-approach.md). In short:
 
 1. **Manual play always works.** Every stock Cockatrice action (move, tap, counters, P/T, arrows, phase changes) stays available and wins over automation.
 2. **Advise, don't block.** Show server issues inline and offer the `force` path ("Declare anyway") where the server provides one; never gate manual play on tracked state (stack order, priority, SBAs).
@@ -61,7 +61,7 @@ Full rationale lives in [cockatrice-commander `docs/rules-design-approach.md`](h
 
 ## Protocol & PR workflow
 
-1. **Server first for protocol changes.** New `.proto` fields, commands, events, and notice types land in `DanFLewis/cockatrice-commander` first (reserving numbers in `cockatrice-plans/proto-numbers.md` and updating `docs/proto-registry.md`).
+1. **Server first for protocol changes.** New `.proto` fields, commands, events, and notice types land in `Autotrice/autotrice` first (reserving numbers in `cockatrice-plans/proto-numbers.md` and updating `docs/proto-registry.md`).
 2. **Sync the protocol submodule.** Update `vendor/cockatrice` and regenerate bindings (`npm run -w @cockatrice/sockatrice proto:generate`) in a protocol-bump PR or the client slice PR, then wire changes through `@cockatrice/sockatrice` → `@cockatrice/datatrice` → `@cockatrice/webatrice`.
 3. **One PR per slice.** Cut each branch directly from `origin/main` in its own worktree; no stacked branches.
 4. **Update i18n and verify.** Any new user-facing strings go in component `*.i18n.json` files (regenerate `packages/webatrice/src/i18n-default.json` via `npm run -w @cockatrice/webatrice translate` and check with `npm run -w @cockatrice/webatrice i18n:check`). Run `typecheck`, `lint`, and tests for what the slice adds or changes.
