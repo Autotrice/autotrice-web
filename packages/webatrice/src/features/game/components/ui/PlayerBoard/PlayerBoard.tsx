@@ -23,7 +23,6 @@ import ManaChoiceDialog from './ManaChoiceDialog';
 import TapAbilityChoiceDialog from './TapAbilityChoiceDialog';
 import SagaOffersBanner from './SagaOffersBanner';
 import LandSearchBanner from './LandSearchBanner';
-import EnchantressPayoffBanner from './EnchantressPayoffBanner';
 import MobileSelectionActionBar from './MobileSelectionActionBar';
 import PermanentActionBar from './PermanentActionBar';
 import { PlayerSeatProvider } from './PlayerSeatContext';
@@ -52,7 +51,6 @@ function PlayerBoard(props: PlayerSeatProps) {
     dismissAllTapAbilityChoices,
     dismissManaChoice,
     dismissTapAbilityChoice,
-    enchantressPayoffs,
     flights,
     handPlacement,
     isActive,
@@ -201,14 +199,6 @@ function PlayerBoard(props: PlayerSeatProps) {
           onConfirmSearch={landSearch.confirmLandSearch}
           onFailToFind={landSearch.failToFind}
           onDismiss={landSearch.dismissPrompt}
-        />
-
-        <EnchantressPayoffBanner
-          prompt={enchantressPayoffs.activePrompt}
-          ownCards={enchantressPayoffs.ownCards}
-          cardMetaByName={cardMetaByName}
-          onConfirmUtopiaSprawl={enchantressPayoffs.confirmUtopiaSprawl}
-          onDismiss={enchantressPayoffs.dismissPrompt}
         />
 
         {/* Drag ghost — a floating copy of the dragged card(s) tracking the

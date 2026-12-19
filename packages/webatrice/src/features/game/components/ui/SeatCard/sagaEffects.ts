@@ -28,7 +28,3 @@ export function isCreatureCard(
   }
   return !!card.pt;
 }
-
-export function isLandCard(cardName: string, meta: SeatCardMeta | undefined): boolean {
-  return /\bLand\b/i.test(activeTypeLine(cardName, meta));
-}
