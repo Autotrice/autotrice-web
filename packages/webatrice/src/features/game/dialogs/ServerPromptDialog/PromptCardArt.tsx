@@ -1,5 +1,5 @@
-import { games, ScryfallImageSize } from '@cockatrice/datatrice';
-import type { ServerInfo_Prompt } from '@cockatrice/sockatrice/generated';
+import { games, ScryfallImageSize } from '@autotrice/data';
+import type { ServerInfo_Prompt } from '@autotrice/sockatrice/generated';
 
 import { CardImage } from '@app/components';
 import { useArtPacks } from '@app/hooks';
