@@ -26,7 +26,7 @@ describe('draft commands', () => {
   beforeEach(() => send().mockReset());
 
   it('starts the draft with the set and pack count', async () => {
-    const p = draftStart(3, 41, 'fra', 3);
+    const p = draftStart(3, 41, 'fra', { packs: 3 });
     expect(lastCall()[0]).toBe(3);
     expect(lastCall()[1]).toBe(Command_DraftStart_ext);
     expect(lastCall()[2]).toEqual(expect.objectContaining({ gameId: 41, setCode: 'fra', packs: 3 }));

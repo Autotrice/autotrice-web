@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { create } from '@bufbuild/protobuf';
-import { Loader2, PackageOpen, Play, Sparkles } from 'lucide-react';
+import { Loader2, PackageOpen, Play, RotateCw, Sparkles } from 'lucide-react';
 
 import { Button } from '@app/components';
 import { games } from '@cockatrice/datatrice';
@@ -16,22 +16,42 @@ import {
 import { useAppDispatch } from '@app/store';
 import { RouteEnum } from '@app/types';
 
-import { boosterKindFor, openPack, seededRng } from '../../../feature-widgets/sealed/collation';
+import { openCommanderPack, seededRng } from '../../../feature-widgets/sealed/collation';
 import { fetchPrereleaseSets, fetchSetPool, type PrereleaseSet } from '../../../feature-widgets/sealed/setPool';
 import { useCurrentGame } from '../hooks/useCurrentGame';
 
 const HEADING_CLASS = 'text-xs font-semibold uppercase tracking-widest text-text-muted text-center';
 const PACKS = 3;
+const PACK_SIZE = 15;
 
 /** The Scryfall image of a pool card, by its printing id (the pool card itself carries no art). */
 function cardImage(card: PrereleasePoolCard): string | undefined {
   return card.providerId ? `https://api.scryfall.com/cards/${card.providerId}?format=image&version=normal` : undefined;
 }
 
+function randomSeed(): number {
+  return crypto.getRandomValues(new Uint32Array(1))[0];
+}
+
+/** Shuffles a cube and cuts it into packs; every client builds its own packs from the same cube. */
+function cubePacks(cube: readonly PrereleasePoolCard[], packs: number, packSize: number): PrereleasePoolCard[][] {
+  const rng = seededRng(randomSeed());
+  const shuffled = [...cube];
+  for (let i = shuffled.length - 1; i > 0; --i) {
+    const j = Math.floor(rng() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  return Array.from({ length: packs }, (_, pack) => shuffled.slice(pack * packSize, (pack + 1) * packSize));
+}
+
+function clock(seconds: number): string {
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
 /**
- * The draft of a Draft Commander game: the host starts it with a set, every seated client collates its packs
- * (the same collation as a prerelease kit) and submits them, then players pick and pass until the pools are done.
- * Afterwards everyone builds a Commander deck from their pool and the lobby starts one Commander pod.
+ * The draft of a Draft Commander game: the host starts it with a set or a cube, every seated client collates
+ * its packs and submits them, then players pick and pass until the pools are done. Afterwards everyone builds a
+ * Commander deck from their pool and the lobby starts one Commander pod.
  */
 export function DraftEventPanel({ gameId }: { gameId: number }) {
   const { t } = useTranslation();
@@ -47,10 +67,14 @@ export function DraftEventPanel({ gameId }: { gameId: number }) {
 
   const [sets, setSets] = useState<PrereleaseSet[] | null>(null);
   const [setCode, setSetCode] = useState('');
+  const [cubeText, setCubeText] = useState('');
+  const [source, setSource] = useState<'set' | 'cube'>('set');
   const [starting, setStarting] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitFailed, setSubmitFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const [secondsLeft, setSecondsLeft] = useState(0);
   const submitted = useRef<string | null>(null);
 
   // The host picks the set; everyone else gets it from Event_DraftStarted.
@@ -87,12 +111,12 @@ export function DraftEventPanel({ gameId }: { gameId: number }) {
     });
   }, [dispatch, game?.info.draftEvent, gameId, roomId, webClient]);
 
-  // The draft is on: open this client's packs from the set and submit them, once.
+  // The draft is on: open this client's packs and submit them, once (a retry reopens them).
   useEffect(() => {
     if (!started || !seated || roomId < 0) {
       return;
     }
-    const key = `${gameId}:${started.setCode}`;
+    const key = `${gameId}:${started.setCode}:${started.packs}:${retry}`;
     if (submitted.current === key) {
       return;
     }
@@ -100,22 +124,24 @@ export function DraftEventPanel({ gameId }: { gameId: number }) {
     const controller = new AbortController();
     setSubmitting(true);
     setSubmitFailed(false);
-    fetchSetPool(started.setCode, controller.signal)
-      .then((pool) => {
-        // Draft boosters for every set: the pack size is the same for every client, whichever set is drafted.
-        const kind = boosterKindFor(undefined);
-        const rng = seededRng(crypto.getRandomValues(new Uint32Array(1))[0]);
-        const packs = Array.from({ length: started.packs || PACKS }, () =>
-          openPack(pool, kind, rng).map((card) => ({
-            name: card.name,
-            set: card.set,
-            collectorNumber: card.collectorNumber,
-            providerId: card.scryfallId,
-            foil: card.foil,
-          })),
-        );
-        return webClient.request.rooms.draftSubmitPacks(roomId, gameId, packs);
-      })
+    const packs = started.cube.length > 0
+      ? Promise.resolve(cubePacks(started.cube, started.packs, started.packSize || PACK_SIZE))
+      : fetchSetPool(started.setCode, controller.signal).then((pool) => {
+        const rng = seededRng(randomSeed());
+        return Array.from({ length: started.packs || PACKS }, () => openCommanderPack(pool, rng));
+      });
+    packs
+      .then((opened) => webClient.request.rooms.draftSubmitPacks(
+        roomId,
+        gameId,
+        opened.map((pack) => pack.map((card) => ({
+          name: card.name,
+          set: card.set,
+          collectorNumber: card.collectorNumber,
+          providerId: 'scryfallId' in card ? card.scryfallId : card.providerId,
+          foil: card.foil,
+        }))),
+      ))
       .then((result) => {
         setSubmitting(false);
         if (!result.ok && result.draft?.status !== Response_Draft_Status.ALREADY_SUBMITTED) {
@@ -129,24 +155,48 @@ export function DraftEventPanel({ gameId }: { gameId: number }) {
         }
       });
     return () => controller.abort();
-  }, [started, seated, roomId, gameId, webClient]);
+  }, [started, seated, roomId, gameId, webClient, retry]);
+
+  // The pick clock: counts down from the last state's seconds_left. Shown, not enforced.
+  useEffect(() => {
+    if (!state || state.complete || !state.secondsLeft) {
+      setSecondsLeft(0);
+      return;
+    }
+    const deadline = Date.now() + state.secondsLeft * 1000;
+    setSecondsLeft(state.secondsLeft);
+    const id = setInterval(() => setSecondsLeft(Math.max(0, Math.ceil((deadline - Date.now()) / 1000))), 1000);
+    return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the clock restarts only when a new pick state arrives
+  }, [state?.secondsLeft, state?.pickNumber, state?.packRound, state?.complete]);
 
   const pool = useMemo(() => {
-    const counts = new Map<string, number>();
+    const counts = new Map<string, { count: number; card: PrereleasePoolCard }>();
     for (const card of state?.pool ?? []) {
-      counts.set(card.name, (counts.get(card.name) ?? 0) + 1);
+      const entry = counts.get(card.name);
+      if (entry) {
+        entry.count += 1;
+      } else {
+        counts.set(card.name, { count: 1, card });
+      }
     }
-    return [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+    return [...counts.values()].sort((a, b) => a.card.name.localeCompare(b.card.name));
   }, [state?.pool]);
 
   if (!game) {
     return null;
   }
 
+  const cubeEntries = cubeText.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  const cubeTooSmall = source === 'cube' && cubeEntries.length < PACKS * PACK_SIZE;
+
   const startDraft = () => {
     setStarting(true);
     setRefusal(null);
-    void webClient.request.rooms.draftStart(roomId, gameId, setCode, PACKS).then((result) => {
+    void webClient.request.rooms.draftStart(roomId, gameId, source === 'set' ? setCode : '', {
+      packs: PACKS,
+      ...(source === 'cube' ? { cube: cubeEntries.map((name) => ({ name })), packSize: PACK_SIZE } : {}),
+    }).then((result) => {
       setStarting(false);
       if (!result.ok) {
         setRefusal(result.draft?.message || t('DraftEventPanel.refused.start'));
@@ -165,6 +215,11 @@ export function DraftEventPanel({ gameId }: { gameId: number }) {
     });
   };
 
+  const retrySubmit = () => {
+    submitted.current = null;
+    setRetry((value) => value + 1);
+  };
+
   const buildDeck = () => {
     navigate(`${RouteEnum.DECKS}?draftPool=${gameId}`);
   };
@@ -175,7 +230,7 @@ export function DraftEventPanel({ gameId }: { gameId: number }) {
     <section className="border-t border-border-strong pt-6 space-y-4" aria-label={t('DraftEventPanel.heading')}>
       <div className="space-y-2 text-center">
         <div className={HEADING_CLASS}>{t('DraftEventPanel.heading')}</div>
-        <p className="text-sm text-text-secondary" role="status">
+        <p className="text-sm text-text-secondary" role="status" aria-live="polite">
           {!started
             ? t('DraftEventPanel.notStarted')
             : state?.complete
@@ -184,41 +239,91 @@ export function DraftEventPanel({ gameId }: { gameId: number }) {
                 ? t('DraftEventPanel.round', { round: state.packRound, pick: state.pickNumber })
                 : t('DraftEventPanel.submitting')}
         </p>
+        {started && !state?.complete && state && state.packRound > 0 && state.secondsLeft !== undefined && (
+          <p className="text-xs tabular-nums text-text-muted" aria-label={t('DraftEventPanel.clock')}>
+            {clock(secondsLeft)}
+          </p>
+        )}
       </div>
 
       {!started && isHost && (
-        <div className="flex flex-wrap items-end justify-center gap-2">
-          <label className="text-xs text-text-muted">
-            {t('DraftEventPanel.set')}
-            <select
-              value={setCode}
-              onChange={(e) => setSetCode(e.target.value)}
-              disabled={!sets || sets.length === 0}
-              className="mt-1 block rounded-md border border-border-subtle bg-bg-elevated px-2 py-1 text-sm text-text-primary"
-            >
-              {(sets ?? []).map((set) => (
-                <option key={set.code} value={set.code}>{set.name} ({set.code.toUpperCase()})</option>
-              ))}
-            </select>
-          </label>
-          <Button size="sm" icon={<Play size={13} aria-hidden />} onClick={startDraft} disabled={starting || !setCode}>
-            {t('DraftEventPanel.start')}
-          </Button>
+        <div className="space-y-2">
+          <div className="flex items-center justify-center gap-3 text-xs text-text-muted">
+            <label className="flex items-center gap-1">
+              <input type="radio" checked={source === 'set'} onChange={() => setSource('set')} />
+              {t('DraftEventPanel.sourceSet')}
+            </label>
+            <label className="flex items-center gap-1">
+              <input type="radio" checked={source === 'cube'} onChange={() => setSource('cube')} />
+              {t('DraftEventPanel.sourceCube')}
+            </label>
+          </div>
+          {source === 'set' ? (
+            <div className="flex flex-wrap items-end justify-center gap-2">
+              <label className="text-xs text-text-muted">
+                {t('DraftEventPanel.set')}
+                <select
+                  value={setCode}
+                  onChange={(e) => setSetCode(e.target.value)}
+                  disabled={!sets || sets.length === 0}
+                  className="mt-1 block rounded-md border border-border-subtle bg-bg-elevated px-2 py-1 text-sm text-text-primary"
+                >
+                  {(sets ?? []).map((set) => (
+                    <option key={set.code} value={set.code}>{set.name} ({set.code.toUpperCase()})</option>
+                  ))}
+                </select>
+              </label>
+              <Button size="sm" icon={<Play size={13} aria-hidden />} onClick={startDraft} disabled={starting || !setCode}>
+                {t('DraftEventPanel.start')}
+              </Button>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <textarea
+                value={cubeText}
+                onChange={(e) => setCubeText(e.target.value)}
+                rows={5}
+                placeholder={t('DraftEventPanel.cubePlaceholder')}
+                className="w-full rounded-md border border-border-subtle bg-bg-elevated px-2 py-1 text-sm text-text-primary"
+                aria-label={t('DraftEventPanel.cube')}
+              />
+              <div className="flex items-center justify-center gap-2">
+                <span className="text-xs text-text-muted">
+                  {t('DraftEventPanel.cubeCount', { count: cubeEntries.length, needed: PACKS * PACK_SIZE })}
+                </span>
+                <Button
+                  size="sm"
+                  icon={<Play size={13} aria-hidden />}
+                  onClick={startDraft}
+                  disabled={starting || cubeTooSmall}
+                >
+                  {t('DraftEventPanel.start')}
+                </Button>
+              </div>
+            </div>
+          )}
         </div>
       )}
       {!started && !isHost && <p className="text-xs text-text-muted text-center">{t('DraftEventPanel.waitingHost')}</p>}
 
       {waiting && (
-        <p className="flex items-center justify-center gap-2 text-xs text-text-muted" role="status">
-          {submitting || submitFailed
+        <div className="flex items-center justify-center gap-2 text-xs text-text-muted" role="status">
+          {submitting
             ? <Loader2 size={12} className="board-motion animate-spin" aria-hidden />
             : <PackageOpen size={12} aria-hidden />}
-          {submitFailed
-            ? t('DraftEventPanel.submitFailed')
-            : state?.picked
-              ? t('DraftEventPanel.waitingOthers')
-              : t('DraftEventPanel.submitting')}
-        </p>
+          <span>
+            {submitFailed
+              ? t('DraftEventPanel.submitFailed')
+              : state?.picked
+                ? t('DraftEventPanel.waitingOthers')
+                : t('DraftEventPanel.submitting')}
+          </span>
+          {submitFailed && (
+            <Button size="sm" icon={<RotateCw size={12} aria-hidden />} onClick={retrySubmit}>
+              {t('DraftEventPanel.retry')}
+            </Button>
+          )}
+        </div>
       )}
 
       {state && state.pack.length > 0 && !state.complete && (
@@ -256,12 +361,24 @@ export function DraftEventPanel({ gameId }: { gameId: number }) {
       {state?.complete && (
         <div className="space-y-2">
           <div className={HEADING_CLASS}>{t('DraftEventPanel.yourPool', { count: state.pool.length })}</div>
-          <ul className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-0.5 text-sm text-text-secondary">
-            {pool.map(([name, count]) => (
-              <li key={name} className="truncate">
-                <span className="text-text-muted tabular-nums mr-1">{count}×</span>{name}
-              </li>
-            ))}
+          <ul className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2" aria-label={t('DraftEventPanel.pool')}>
+            {pool.map(({ count, card }) => {
+              const image = cardImage(card);
+              return (
+                <li key={card.name} className="rounded-lg overflow-hidden border border-border-subtle bg-bg-surface">
+                  {image ? (
+                    <img src={image} alt="" loading="lazy" className="w-full aspect-[5/7] object-cover" />
+                  ) : (
+                    <div className="w-full aspect-[5/7] flex items-center justify-center text-xs text-text-muted px-1 text-center">
+                      {card.name}
+                    </div>
+                  )}
+                  <span className="block px-1.5 py-1 text-[11px] leading-tight text-text-primary truncate">
+                    <span className="text-text-muted tabular-nums mr-1">{count}×</span>{card.name}
+                  </span>
+                </li>
+              );
+            })}
           </ul>
           <div className="flex justify-center">
             <Button size="sm" icon={<Sparkles size={13} aria-hidden />} onClick={buildDeck}>
