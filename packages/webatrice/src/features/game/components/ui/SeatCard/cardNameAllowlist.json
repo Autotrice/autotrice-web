@@ -65,15 +65,9 @@
     "xavier sal, infested captain"
   ],
   "SeatCard/enchantressRules.ts": [
-    "dance of the manse",
     "dryad of the ilysian grove",
     "eivor, wolf-kissed",
     "prismatic omen",
-    "replenish",
-    "resurgent belief",
-    "smothering tithe",
-    "terra, magical adept",
-    "tom bombadil",
     "utopia sprawl",
     "yavimaya, cradle of growth"
   ],
@@ -91,12 +85,7 @@
     "xavier sal, infested captain"
   ],
   "PlayerBoard/useEnchantressPayoffs.ts": [
-    "historian's boon",
     "narci, fable singer",
-    "replenish",
-    "resurgent belief",
-    "terra, magical adept",
-    "tom bombadil",
     "utopia sprawl"
   ],
   "PlayerBoard/useLandSearch.ts": [],
