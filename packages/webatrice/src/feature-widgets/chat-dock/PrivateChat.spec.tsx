@@ -172,6 +172,62 @@ describe('PrivateChat', () => {
 });
 
 
+describe('PrivateChat history paging', () => {
+  const history = (overrides: Partial<NonNullable<React.ComponentProps<typeof PrivateChat>['history']>> = {}) => ({
+    state: 'loaded' as const,
+    hasMore: true,
+    oldestTime: 1_700_000_000,
+    ...overrides,
+  });
+
+  it('offers Load older only when the server has more', () => {
+    const { rerender } = renderChat({ history: history(), onLoadOlder: vi.fn() });
+    expect(screen.getByRole('button', { name: 'PrivateChat.loadOlder' })).toBeInTheDocument();
+
+    rerender(
+      <PrivateChat
+        peerName="bob"
+        selfName="me"
+        entries={[]}
+        isOnline
+        isIgnored={false}
+        onSend={vi.fn()}
+        history={history({ hasMore: false })}
+        onLoadOlder={vi.fn()}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'PrivateChat.loadOlder' })).not.toBeInTheDocument();
+  });
+
+  it('asks once for the page before the oldest message', () => {
+    const onLoadOlder = vi.fn();
+    renderChat({ history: history({ oldestTime: 1234 }), onLoadOlder });
+
+    fireEvent.click(screen.getByRole('button', { name: 'PrivateChat.loadOlder' }));
+
+    expect(onLoadOlder).toHaveBeenCalledTimes(1);
+    expect(onLoadOlder).toHaveBeenCalledWith(1234);
+  });
+
+  it('replaces the button with a loading label while a page is in flight', () => {
+    renderChat({ history: history({ state: 'loading' }), onLoadOlder: vi.fn() });
+
+    expect(screen.getByText('PrivateChat.loadingOlder')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'PrivateChat.loadOlder' })).not.toBeInTheDocument();
+  });
+
+  it('shows neither a button nor an error when history is unavailable', () => {
+    renderChat({
+      history: history({ state: 'unavailable', hasMore: false, oldestTime: 0, responseCode: 34 }),
+      onLoadOlder: vi.fn(),
+    });
+
+    expect(screen.queryByRole('button', { name: 'PrivateChat.loadOlder' })).not.toBeInTheDocument();
+    expect(screen.queryByText('PrivateChat.loadingOlder')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});
+
 describe('PrivateChat rendering', () => {
   it('does not map the transcript or render message rows while typing', () => {
     const entries = [message('bob', 'retained')];
