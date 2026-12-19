@@ -2,8 +2,11 @@
   "ManaChoiceDialog": {
     "title": "Add mana from {card}",
     "titleMany": "Add {amount} mana from {card}",
+    "titleX": "Add variable mana from {card}",
     "choose": "Choose a mana color to add to your pool",
     "chooseMany": "Choose a color to add {amount} mana to your pool",
+    "chooseX": "Choose X, from 0 to {max}",
+    "chooseXValue": "Add {value} mana",
     "dealsDamage": "Deals {amount} damage",
     "payLife": "Pay {amount} life",
     "triggersDamage": "Triggers {amount} damage",

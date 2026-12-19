@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Heart, MoreVertical, Play, Skull, WifiOff } from 'lucide-react';
 import { useAnimationPreference, useArtPacks } from '@app/hooks';
@@ -52,7 +52,7 @@ function counterStep(event: KeyboardEvent): 1 | -1 | 0 {
   return event.key === 'ArrowUp' ? 1 : event.key === 'ArrowDown' ? -1 : 0;
 }
 
-function ManaPip({
+export function ManaPip({
   symbol,
   label,
   count,
@@ -61,6 +61,7 @@ function ManaPip({
   onDecrement,
   tabIndex,
   onFocus,
+  restriction,
 }: {
   symbol: string;
   label: string;
@@ -73,8 +74,11 @@ function ManaPip({
   onDecrement?: () => void;
   tabIndex?: number;
   onFocus?: () => void;
+  /** A restriction on this floating mana the counters cannot carry; shown as a badge and read out. */
+  restriction?: string;
 }) {
   const clickable = !!onIncrement || !!onDecrement;
+  const restrictionId = useId();
   // Standard MTG mana symbols Scryfall has SVGs for at
   // https://svgs.scryfall.io/card-symbols/<X>.svg. The "Other" pool
   // slot (O → Cockatrice's `storm` counter) isn't a real mana symbol
@@ -95,6 +99,7 @@ function ManaPip({
       role={clickable ? 'spinbutton' : undefined}
       tabIndex={clickable ? tabIndex : undefined}
       aria-label={clickable ? label : undefined}
+      aria-describedby={restriction ? restrictionId : undefined}
       aria-valuenow={clickable ? count : undefined}
       aria-valuemin={clickable ? 0 : undefined}
       onFocus={onFocus}
@@ -147,6 +152,24 @@ function ManaPip({
       >
         {count}
       </span>
+      {restriction && (
+        <>
+          <span id={restrictionId} className="sr-only">{restriction}</span>
+          <span
+            data-testid={`mana-restriction-${symbol}`}
+            aria-hidden
+            title={restriction}
+            onClick={(e) => e.stopPropagation()}
+            onContextMenu={(e) => e.stopPropagation()}
+            className={
+              'absolute -right-0.5 -top-0.5 z-10 flex h-[0.8em] w-[0.8em] items-center justify-center '
+              + 'rounded-full bg-status-warning text-[0.5em] font-bold leading-none text-bg-base ring-1 ring-bg-base'
+            }
+          >
+            !
+          </span>
+        </>
+      )}
     </div>
   );
 }
@@ -220,6 +243,7 @@ export default function PlayerInfoPanel() {
     life,
     lifeControl,
     manaCounters,
+    manaPoolNotes,
     name,
     openLifePrompt,
     playerId,
@@ -481,6 +505,12 @@ export default function PlayerInfoPanel() {
             const counter = manaCounters?.[m.symbol];
             const canModify =
             isSelf && counter != null;
+            const note = m.symbol === 'O' ? undefined : manaPoolNotes?.[m.symbol];
+            const restriction = (manaPool[m.symbol] ?? 0) > 0 && note
+              ? [note.text, note.notTracked ? t('PlayerInfoPanel.manaRestrictionNotTracked') : undefined]
+                .filter(Boolean)
+                .join(' ')
+              : undefined;
             const pip = (
               <ManaPip
                 symbol={m.symbol}
@@ -489,6 +519,7 @@ export default function PlayerInfoPanel() {
                 onFocus={() => setManaFocus(i)}
                 tint={m.tint}
                 count={manaPool[m.symbol]}
+                restriction={restriction || undefined}
                 onIncrement={
                   canModify
                     ? () => counterCommands.increment(counter.id, 1)

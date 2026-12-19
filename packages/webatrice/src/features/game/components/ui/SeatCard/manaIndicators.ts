@@ -48,6 +48,8 @@ export interface LandBoardCard {
   faceDown?: boolean;
   attachTargetCardId?: number;
   attachTargetPlayerId?: number;
+  /** Counters on the permanent (the server's data), read by variable-counter mana abilities. */
+  counters?: readonly { id: number; value: number; counterType?: string }[];
 }
 
 function boardCardFaceName(card: LandBoardCard): string {
@@ -297,14 +299,21 @@ function parseAddedManaFromText(text: string | undefined): ManaColorCode[] {
     return [];
   }
   const found = new Set<ManaColorCode>();
-  // Match every "Add ..." clause up to the end of its sentence/line.
-  const clauses = stripReminderAndQuotedText(text).matchAll(/\bAdd\b([^.\n]*)/gi);
-  for (const match of clauses) {
-    const body = match[1];
-    for (const sym of body.matchAll(/\{([WUBRGC])\}/gi)) {
-      const code = sym[1].toUpperCase();
-      if (isManaCode(code)) {
-        found.add(code);
+  for (const rawLine of stripReminderAndQuotedText(text).split('\n')) {
+    // A counter-removal cost (`Remove X storage counters from CARDNAME: Add X mana ...`) is not
+    // free production: the X picker handles it, and the amount is not one per tap.
+    const colon = rawLine.indexOf(':');
+    if (colon > 0 && /remove\b[^:]*\bcounters?\b/i.test(rawLine.slice(0, colon))) {
+      continue;
+    }
+    // Match every "Add ..." clause up to the end of its sentence/line.
+    for (const match of rawLine.matchAll(/\bAdd\b([^.\n]*)/gi)) {
+      const body = match[1];
+      for (const sym of body.matchAll(/\{([WUBRGC])\}/gi)) {
+        const code = sym[1].toUpperCase();
+        if (isManaCode(code)) {
+          found.add(code);
+        }
       }
     }
   }
@@ -321,6 +330,134 @@ export interface TapManaEntry {
   production: TapManaProduction;
   /** True for triggered bonus mana from attached Auras (e.g. Utopia Sprawl). */
   isBonus?: boolean;
+  /** Storage/variable-counter mana: the X picker asks before the colour is added. */
+  counterMana?: CounterManaChoice;
+}
+
+/** What a `Remove X ... counters from CARDNAME: Add X mana ...` ability can do right now. */
+export interface CounterManaChoice {
+  /** Highest X the ability allows now (the counters on the permanent). */
+  maxX: number;
+  /** The card counter the cost removes; absent when no counter matched the text. */
+  counterId?: number;
+  /** Counter type named by the text and the card data (e.g. "storage"). */
+  counterType?: string;
+  /** True when the effect lets X be split among its colors ("in any combination"). */
+  combination: boolean;
+  /** Every counter entity the cost may remove from, with its value now. */
+  counters?: readonly { id: number; value: number }[];
+}
+
+export interface CounterManaAbility extends CounterManaChoice {
+  /** Mana colors the ability can add. */
+  options: readonly ManaColorCode[];
+}
+
+function counterValueOf(
+  counters: LandBoardCard['counters'],
+  counterWord: string,
+): { counterId?: number; counterType?: string; value: number; entries: { id: number; value: number }[] } {
+  const positive = (counters ?? []).filter((c) => c.value > 0);
+  const normalize = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').replace(/s$/, '');
+  const wanted = normalize(counterWord);
+  const named = positive.filter((c) => c.counterType && normalize(c.counterType) === wanted);
+  // One lone counter is what a generic "Remove X counters" means; a typed one only when it has no type of its own.
+  const picked = named.length > 0
+    ? named
+    : positive.length === 1 && (wanted === 'counter' || !positive[0].counterType)
+      ? positive
+      : [];
+  if (picked.length === 0) {
+    return { value: 0, entries: [] };
+  }
+  return {
+    counterId: picked[0].id,
+    ...(picked[0].counterType ? { counterType: picked[0].counterType } : {}),
+    value: picked.reduce((sum, c) => sum + Math.max(0, c.value), 0),
+    entries: picked.map((c) => ({ id: c.id, value: Math.max(0, c.value) })),
+  };
+}
+
+/**
+ * Detect a tap-for-mana ability whose amount is a variable X paid by removing counters from the card
+ * itself (`{T}, Remove X storage counters from CARDNAME: Add X mana in any combination of {B} and/or {G}`).
+ * Read from rules text, never the card name; `maxX` is what the permanent's counters allow now.
+ */
+export function resolveCounterManaAbility(
+  card: LandBoardCard,
+  meta: SeatCardMeta | undefined,
+): CounterManaAbility | null {
+  const faceName = boardCardFaceName(card);
+  const text = getActiveFaceMeta(faceName, meta)?.text;
+  if (!text) {
+    return null;
+  }
+  const selfTarget = escapeRegExp(faceName).replace(/\s+/g, '\\s+');
+  for (const rawLine of stripReminderAndQuotedText(text).split('\n')) {
+    const line = rawLine.trim();
+    const colon = line.indexOf(':');
+    if (colon <= 0) {
+      continue;
+    }
+    const cost = line.slice(0, colon);
+    const effect = line.slice(colon + 1);
+    if (!/\{T\}/i.test(cost) || !/\bAdd\b/i.test(effect)) {
+      continue;
+    }
+    const counterCost = /remove\s+(x|any number of)\s+(?:([\w' -]+?)\s+)?counters?\s+from\s+([^,]+)/i.exec(cost);
+    if (!counterCost) {
+      continue;
+    }
+    const target = counterCost[3].trim();
+    const isSelf = /^cardname$/i.test(target)
+      || /^this\b/i.test(target)
+      || new RegExp(`^${selfTarget}$`, 'i').test(target);
+    if (!isSelf) {
+      continue;
+    }
+    // Nothing but {T} may sit beside the counter removal in the cost.
+    const rest = cost
+      .replace(counterCost[0], '')
+      .replace(/\{T\}/gi, '')
+      .replace(/[\s,]/g, '');
+    if (rest.length > 0) {
+      continue;
+    }
+    const add = /\bAdd\b([^.\n]*)/i.exec(effect);
+    const body = add?.[1] ?? '';
+    if (!/\bX\b/i.test(body)) {
+      continue;
+    }
+    const colors = new Set<ManaColorCode>();
+    for (const symbol of body.matchAll(/\{([WUBRGC])\}/gi)) {
+      const code = symbol[1].toUpperCase();
+      if (isManaCode(code)) {
+        colors.add(code);
+      }
+    }
+    if (colors.size === 0 && (/\bany (?:one )?color\b/i.test(body) || /\bany type\b/i.test(body) || /\bcolors?\b/i.test(body))) {
+      for (const c of WUBRG_ORDER) {
+        colors.add(c);
+      }
+    }
+    if (colors.size === 0) {
+      continue;
+    }
+    const options: ManaColorCode[] = [
+      ...WUBRG_ORDER.filter((c) => colors.has(c)),
+      ...(colors.has('C') ? (['C'] as const) : []),
+    ];
+    const counter = counterValueOf(card.counters, counterCost[2] ?? 'counter');
+    return {
+      options,
+      combination: /\bany combination\b|\band\/or\b/i.test(body),
+      maxX: counter.value,
+      ...(counter.counterId != null ? { counterId: counter.counterId } : {}),
+      ...(counter.counterType ? { counterType: counter.counterType } : {}),
+      ...(counter.entries.length > 0 ? { counters: counter.entries } : {}),
+    };
+  }
+  return null;
 }
 
 export interface LandTapSideEffect {
@@ -1193,19 +1330,42 @@ export function resolveTapManaEntries(
   ctx: LandManaContext,
 ): TapManaEntry[] {
   const faceName = boardCardFaceName(card);
+  const entries: TapManaEntry[] = [];
+  const counterAbility = resolveCounterManaAbility(card, meta);
+  if (counterAbility && counterAbility.maxX > 0) {
+    entries.push({
+      sourceName: faceName,
+      production: {
+        mode: counterAbility.combination ? 'all' : 'choose',
+        options: counterAbility.options,
+        amount: counterAbility.maxX,
+      },
+      counterMana: {
+        maxX: counterAbility.maxX,
+        combination: counterAbility.combination,
+        ...(counterAbility.counterId != null ? { counterId: counterAbility.counterId } : {}),
+        ...(counterAbility.counterType ? { counterType: counterAbility.counterType } : {}),
+        ...(counterAbility.counters ? { counters: counterAbility.counters } : {}),
+      },
+    });
+  }
   if (isLandCard(faceName, meta)) {
     const baseOptions = resolveLandTapOptions(card, meta, ctx, true);
     if (baseOptions.length === 0) {
-      return [];
+      return entries;
     }
     return [
+      ...entries,
       { sourceName: faceName, production: landTapProduction(card, meta, ctx, baseOptions) },
       ...resolveAttachedLandBonusMana(card, ctx),
     ];
   }
 
   const nonLand = resolveNonLandMana(card, meta, ctx)?.tap ?? null;
-  return nonLand ? [{ sourceName: faceName, production: nonLand }] : [];
+  if (nonLand) {
+    entries.push({ sourceName: faceName, production: nonLand });
+  }
+  return entries;
 }
 
 /**
@@ -1264,6 +1424,38 @@ function escapeRegExp(text: string): string {
 /** Whether the client has the rules text of the face showing; false while unread or when the lookup found none. */
 export function hasRulesText(card: LandBoardCard, meta: SeatCardMeta | undefined): boolean {
   return !!getActiveFaceMeta(boardCardFaceName(card), meta)?.text;
+}
+
+/**
+ * The card's "spend this mana only ..." clause, if it has one (Ancient Ziggurat, Delighted Halfling,
+ * Cavern of Souls). The pool counters cannot carry restrictions, so the UI shows this beside them.
+ */
+const MANA_RESTRICTION_CLAUSE = new RegExp(
+  [
+    '\\bspend\\s+(?:this|that)\\s+mana\\b[^.]*\\bonly\\b',
+    '\\bthis\\s+mana\\s+can(?:\'|no)t\\s+be\\s+spent\\b',
+    '\\bcan\\s+be\\s+spent\\s+only\\b',
+    '\\bmana\\s+(?:produced|from)\\b[^.]*\\b(?:can\\s+only|can\'t|cannot|may\\s+only)\\b',
+  ].join('|'),
+  'i',
+);
+
+export function resolveManaRestrictionNote(
+  card: LandBoardCard,
+  meta: SeatCardMeta | undefined,
+): string | null {
+  const text = getActiveFaceMeta(boardCardFaceName(card), meta)?.text;
+  if (!text) {
+    return null;
+  }
+  for (const raw of stripReminderAndQuotedText(text).split(/(?<=\.)\s+|\n+/)) {
+    const sentence = raw.trim();
+    if (!sentence || !MANA_RESTRICTION_CLAUSE.test(sentence)) {
+      continue;
+    }
+    return /[.!?]$/.test(sentence) ? sentence : `${sentence}.`;
+  }
+  return null;
 }
 
 export function hasUnmodelledTapMana(

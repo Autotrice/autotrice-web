@@ -881,4 +881,212 @@ describe('useLandTapMana', () => {
       expect(server.tapForMana).toHaveBeenCalledWith(1, -1, undefined, expect.any(Function));
     });
   });
+
+  describe('storage lands (variable-counter mana)', () => {
+    const storageMeta: SeatCardMeta = {
+      typeLine: 'Land',
+      text: '{T}: Put a storage counter on Any Storage.\n'
+        + '{T}, Remove X storage counters from Any Storage: Add X mana in any combination of {B} and/or {G}.',
+    };
+    const meta = new Map(cardMetaByName).set('Any Storage', storageMeta);
+    const storageCard = (value: number, id = '40') => makeCard(id, 'Any Storage', {
+      counters: [{ id: 100, value, counterType: 'storage' }],
+    });
+
+    function setup(counters = MANA_COUNTERS, serverMana?: ServerManaCommands) {
+      const counterCommands = makeCounterCommands();
+      const { result } = renderHook(() => useLandTapMana({
+        isSelf: true,
+        manaCounters: counters,
+        counterCommands,
+        landManaContext: { cardMetaByName: meta, ownBattlefield: [storageCard(3)] },
+        ...(serverMana ? { serverMana } : {}),
+      }));
+      return { result, counterCommands };
+    }
+
+    it('asks for X and removes only the counters picked, then one colour per mana', () => {
+      const { result, counterCommands } = setup();
+      act(() => result.current.onTapCards([storageCard(3)]));
+
+      expect(result.current.activeManaChoice?.x).toEqual({
+        max: 3,
+        available: 3,
+        counterId: 100,
+        counterType: 'storage',
+        counters: [{ id: 100, value: 3 }],
+        combination: true,
+      });
+      // Nothing is drained before the player picks.
+      expect(counterCommands.setCardCounters).not.toHaveBeenCalled();
+      expect(counterCommands.increment).not.toHaveBeenCalled();
+
+      act(() => result.current.chooseManaX(2));
+      // The counters go only as each colour pick grants its mana.
+      expect(counterCommands.setCardCounters).not.toHaveBeenCalled();
+      // "any combination": two one-mana picks
+      expect(result.current.pendingManaChoiceCount).toBe(2);
+
+      act(() => result.current.chooseManaColor('B'));
+      expect(counterCommands.setCardCounters).toHaveBeenLastCalledWith([{ cardId: 40, counterId: 100, value: 2 }]);
+      act(() => result.current.chooseManaColor('G'));
+      expect(counterCommands.setCardCounters).toHaveBeenLastCalledWith([{ cardId: 40, counterId: 100, value: 1 }]);
+      expect(counterCommands.increment).toHaveBeenCalledWith(MANA_COUNTERS.B!.id, 1);
+      expect(counterCommands.increment).toHaveBeenCalledWith(MANA_COUNTERS.G!.id, 1);
+      expect(result.current.activeManaChoice).toBeNull();
+    });
+
+    it('keeps the counters when the colour prompt is dismissed', () => {
+      const { result, counterCommands } = setup();
+      act(() => result.current.onTapCards([storageCard(3)]));
+      act(() => result.current.chooseManaX(2));
+      act(() => result.current.dismissAllManaChoices());
+      expect(counterCommands.setCardCounters).not.toHaveBeenCalled();
+      expect(counterCommands.increment).not.toHaveBeenCalled();
+      expect(result.current.activeManaChoice).toBeNull();
+    });
+
+    it('removes only the counters whose mana was granted', () => {
+      const { result, counterCommands } = setup();
+      act(() => result.current.onTapCards([storageCard(3)]));
+      act(() => result.current.chooseManaX(3));
+      act(() => result.current.chooseManaColor('B'));
+      expect(counterCommands.setCardCounters).toHaveBeenLastCalledWith([{ cardId: 40, counterId: 100, value: 2 }]);
+      act(() => result.current.dismissAllManaChoices());
+      expect(counterCommands.setCardCounters).toHaveBeenCalledTimes(1);
+      expect(counterCommands.increment).toHaveBeenCalledTimes(1);
+    });
+
+    it('spreads the removed counters over every counter entity', () => {
+      const twoCounters = () => makeCard('41', 'Any Storage', {
+        counters: [
+          { id: 100, value: 2, counterType: 'storage' },
+          { id: 101, value: 1, counterType: 'storage' },
+        ],
+      });
+      const counterCommands = makeCounterCommands();
+      const { result } = renderHook(() => useLandTapMana({
+        isSelf: true,
+        manaCounters: MANA_COUNTERS,
+        counterCommands,
+        landManaContext: { cardMetaByName: meta, ownBattlefield: [twoCounters()] },
+      }));
+      act(() => result.current.onTapCards([twoCounters()]));
+      expect(result.current.activeManaChoice?.x?.available).toBe(3);
+      act(() => result.current.chooseManaX(2));
+      act(() => result.current.chooseManaColor('B'));
+      act(() => result.current.chooseManaColor('G'));
+      expect(counterCommands.setCardCounters).toHaveBeenNthCalledWith(1, [{ cardId: 41, counterId: 100, value: 1 }]);
+      expect(counterCommands.setCardCounters).toHaveBeenNthCalledWith(2, [{ cardId: 41, counterId: 100, value: 0 }]);
+    });
+
+    it('takes nothing when X is 0', () => {
+      const { result, counterCommands } = setup();
+      act(() => result.current.onTapCards([storageCard(3)]));
+      act(() => result.current.chooseManaX(0));
+      expect(counterCommands.setCardCounters).not.toHaveBeenCalled();
+      expect(counterCommands.increment).not.toHaveBeenCalled();
+      expect(result.current.activeManaChoice).toBeNull();
+    });
+
+    it('adds all the mana at once for a single colour', () => {
+      const single: SeatCardMeta = {
+        typeLine: 'Land',
+        text: '{T}, Remove X storage counters from Any Storage: Add X mana in any combination of {G}.',
+      };
+      const singleMeta = new Map(cardMetaByName).set('Any Storage', single);
+      const counterCommands = makeCounterCommands();
+      const { result } = renderHook(() => useLandTapMana({
+        isSelf: true,
+        manaCounters: MANA_COUNTERS,
+        counterCommands,
+        landManaContext: { cardMetaByName: singleMeta, ownBattlefield: [storageCard(2)] },
+      }));
+      act(() => result.current.onTapCards([storageCard(2)]));
+      act(() => result.current.chooseManaX(2));
+      expect(counterCommands.increment).toHaveBeenCalledWith(MANA_COUNTERS.G!.id, 2);
+      expect(result.current.activeManaChoice).toBeNull();
+    });
+
+    it('stays on the client in automated games so the server never takes every counter', () => {
+      const server = { tapForMana: vi.fn(), undoMana: vi.fn(), tapByHand: vi.fn() } satisfies ServerManaCommands;
+      const { result } = setup(MANA_COUNTERS, server);
+      let claimed: readonly string[] = ['x'];
+      act(() => {
+        claimed = result.current.onTapCards([storageCard(3)]);
+      });
+      expect(claimed).toEqual([]);
+      expect(server.tapForMana).not.toHaveBeenCalled();
+      expect(result.current.activeManaChoice?.x?.max).toBe(3);
+    });
+  });
+
+  describe('restricted mana notes', () => {
+    const zigguratMeta: SeatCardMeta = {
+      typeLine: 'Land',
+      text: '{T}: Add one mana of any color. Spend this mana only to cast creature spells.',
+    };
+    const meta = new Map([...cardMetaByName.entries(), ['Any Ziggurat', zigguratMeta] as [string, SeatCardMeta]]);
+
+    it('keeps the restriction beside the pool until that colour empties', () => {
+      const counters = { ...MANA_COUNTERS, G: { id: 5, count: 1 } };
+      const props = {
+        isSelf: true,
+        manaCounters: counters,
+        counterCommands: makeCounterCommands(),
+        landManaContext: { cardMetaByName: meta, ownBattlefield: [] },
+      };
+      const { result, rerender } = renderHook((p: typeof props) => useLandTapMana(p), { initialProps: props });
+      act(() => result.current.onTapCards([makeCard('1', 'Any Ziggurat')]));
+      expect(result.current.activeManaChoice?.restriction).toBe('Spend this mana only to cast creature spells.');
+      act(() => result.current.chooseManaColor('G'));
+      expect(result.current.manaPoolNotes.G).toEqual({ text: 'Spend this mana only to cast creature spells.' });
+
+      rerender({ ...props, manaCounters: { ...counters, G: { id: 5, count: 0 } } });
+      expect(result.current.manaPoolNotes.G).toBeUndefined();
+    });
+
+    it('marks server mana whose restriction it could not track', () => {
+      const server = { tapForMana: vi.fn(), undoMana: vi.fn(), tapByHand: vi.fn() } satisfies ServerManaCommands;
+      const counterCommands = makeCounterCommands();
+      const props = {
+        isSelf: true,
+        manaCounters: MANA_COUNTERS,
+        counterCommands,
+        landManaContext: { cardMetaByName, ownBattlefield: [] },
+        serverMana: server,
+      };
+      const { result, rerender } = renderHook((p: typeof props) => useLandTapMana(p), { initialProps: props });
+      act(() => result.current.onTapCards([makeCard('1', 'Forest')]));
+      const onResult = server.tapForMana.mock.calls[0][3] as Parameters<ServerManaCommands['tapForMana']>[3];
+      act(() => onResult({ status: 'done', amount: 1, restrictionNotTracked: true }));
+      // The note waits for the mana counter event instead of guessing at the options.
+      expect(result.current.manaPoolNotes.G).toBeUndefined();
+
+      rerender({ ...props, manaCounters: { ...MANA_COUNTERS, G: { id: 5, count: 1 } } });
+      expect(result.current.manaPoolNotes.G).toEqual({ notTracked: true });
+    });
+
+    it('notes only the colours the server actually added', () => {
+      const server = { tapForMana: vi.fn(), undoMana: vi.fn(), tapByHand: vi.fn() } satisfies ServerManaCommands;
+      const props = {
+        isSelf: true,
+        manaCounters: MANA_COUNTERS,
+        counterCommands: makeCounterCommands(),
+        landManaContext: { cardMetaByName: meta, ownBattlefield: [] },
+        serverMana: server,
+      };
+      const { result, rerender } = renderHook((p: typeof props) => useLandTapMana(p), { initialProps: props });
+      act(() => result.current.onTapCards([makeCard('1', 'Any Ziggurat')]));
+      const onResult = server.tapForMana.mock.calls[0][3] as Parameters<ServerManaCommands['tapForMana']>[3];
+      act(() => onResult({ status: 'done', amount: 1, restrictionNotTracked: false }));
+
+      // The server added G only, though the land could produce any colour.
+      rerender({ ...props, manaCounters: { ...MANA_COUNTERS, G: { id: 5, count: 1 } } });
+      expect(result.current.manaPoolNotes.G).toEqual({ text: 'Spend this mana only to cast creature spells.' });
+      expect(result.current.manaPoolNotes.W).toBeUndefined();
+      expect(result.current.manaPoolNotes.U).toBeUndefined();
+      expect(result.current.manaPoolNotes.R).toBeUndefined();
+    });
+  });
 });
