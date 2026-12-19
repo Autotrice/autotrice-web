@@ -42,6 +42,7 @@ export type { PrereleasePoolEntry, PrereleasePoolResult } from './commands/sessi
 export type { DeckCardSupport } from './commands/session/queryCardSupportBatch';
 export { CARD_SUPPORT_BATCH_LIMIT } from './commands/session/queryCardSupportBatch';
 export type { PrereleaseCommandResult } from './commands/room/prereleaseEvent';
+export type { DraftCardEntry, DraftCommandResult } from './commands/room/draftEvent';
 
 export { PROTOCOL_VERSION, SOCKATRICE_FEATURES } from './protocol';
 

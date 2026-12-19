@@ -1,0 +1,34 @@
+{
+  "DraftEventPanel": {
+    "heading": "Draft",
+    "commanderHeading": "Commander draft",
+    "notStarted": "Waiting for the host to start the draft.",
+    "submitting": "Opening your packs and submitting them…",
+    "round": "Pack {round}, pick {pick}",
+    "clock": "Seconds left to pick",
+    "pickedCount": "{count} cards picked",
+    "complete": "The draft is over: build your deck from your pool.",
+    "commanderComplete": "The draft is over: build your Commander deck from your pool.",
+    "waitingHost": "The host starts the draft.",
+    "waitingOthers": "Picked. Waiting for the other players…",
+    "absent": "A player left: resolve their pick so the draft moves on.",
+    "resolve": "Resolve {name}'s pick",
+    "submitFailed": "Your packs could not be submitted.",
+    "retry": "Retry",
+    "set": "Set",
+    "sourceSet": "Set",
+    "sourceCube": "Cube",
+    "cube": "Cube list, one card name per line",
+    "cubePlaceholder": "Sol Ring\nCommand Tower\n…",
+    "cubeCount": "{count} cards; {needed} needed for a full round",
+    "start": "Start draft",
+    "pack": "Your pack",
+    "pool": "Your drafted cards",
+    "yourPool": "Your pool ({count} cards)",
+    "buildDeck": "Build a deck from your pool",
+    "refused": {
+      "start": "The draft could not be started.",
+      "pick": "The pick was refused."
+    }
+  }
+}
