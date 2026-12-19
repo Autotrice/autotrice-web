@@ -336,6 +336,13 @@ describe('GameResponseImpl', () => {
     expect(dispatch).toHaveBeenCalledWith(GameActions.combatChanged({ gameId: 7, combat }));
   });
 
+  it('stackChanged dispatches stackOrderChanged with the server order', () => {
+    const { impl, dispatch } = setup();
+    const stackOrder = [{ playerId: 1, cardId: 10 }, { playerId: 2, cardId: 20 }];
+    impl.stackChanged(7, stackOrder);
+    expect(dispatch).toHaveBeenCalledWith(GameActions.stackOrderChanged({ gameId: 7, stackOrder }));
+  });
+
   it('promptRequest dispatches serverPromptReceived', () => {
     const { impl, dispatch } = setup();
     const prompt = create(ServerInfo_PromptSchema, { promptId: 2 });

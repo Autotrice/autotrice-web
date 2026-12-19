@@ -421,6 +421,63 @@ describe('gamePlayersReplaced', () => {
   });
 });
 
+describe('stackOrderChanged', () => {
+  const serverOrder = [
+    { playerId: 2, cardId: 20 },
+    { playerId: 1, cardId: 10 },
+    { playerId: 3, cardId: 99 },
+  ];
+
+  it('replaces stackOrder with the server list in the order sent, keeping every ref', () => {
+    const state = makeState({
+      games: { 1: makeGameEntry({ stackOrder: [{ playerId: 1, cardId: 10 }] }) },
+    });
+    const result = gamesReducer(state, Actions.stackOrderChanged({ gameId: 1, stackOrder: serverOrder }));
+    expect(result.games[1].stackOrder).toEqual(serverOrder);
+  });
+
+  it('removes stackOrder when the server sends an empty list', () => {
+    const state = makeState({ games: { 1: makeGameEntry({ stackOrder: serverOrder }) } });
+    const result = gamesReducer(state, Actions.stackOrderChanged({ gameId: 1, stackOrder: [] }));
+    expect(result.games[1].stackOrder).toBeUndefined();
+  });
+
+  it('a local move still pushes, and a later server event replaces the whole list', () => {
+    const card = makeCard({ id: 10 });
+    const state = makeState({
+      games: {
+        1: makeGameEntry({
+          players: {
+            1: makePlayerEntry({
+              zones: {
+                hand: makeZoneEntry({ name: 'hand', cards: [card], cardCount: 1 }),
+                stack: makeZoneEntry({ name: 'stack', cardCount: 0 }),
+              },
+            }),
+          },
+        }),
+      },
+    });
+    const moved = gamesReducer(state, Actions.cardMovedBetweenZones({
+      gameId: 1,
+      fromPlayerId: 1, fromZone: 'hand', fromCardId: 10,
+      toPlayerId: 1, toZone: 'stack', card,
+    }));
+    expect(moved.games[1].stackOrder).toEqual([{ playerId: 1, cardId: 10 }]);
+
+    const replaced = gamesReducer(moved, Actions.stackOrderChanged({
+      gameId: 1, stackOrder: [{ playerId: 2, cardId: 20 }, { playerId: 1, cardId: 10 }],
+    }));
+    expect(replaced.games[1].stackOrder).toEqual([{ playerId: 2, cardId: 20 }, { playerId: 1, cardId: 10 }]);
+  });
+
+  it('is still cleared by gamePlayersReplaced', () => {
+    const state = makeState({ games: { 1: makeGameEntry({ stackOrder: serverOrder }) } });
+    const result = gamesReducer(state, Actions.gamePlayersReplaced({ gameId: 1, players: {} }));
+    expect(result.games[1].stackOrder).toBeUndefined();
+  });
+});
+
 describe('gameInfoUpdated', () => {
   it('sets every provided scalar field', () => {
     const state = makeState();

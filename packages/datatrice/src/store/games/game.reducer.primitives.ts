@@ -96,6 +96,24 @@ export const primitiveReducers = {
     order?: number[];
   }>>,
 
+  // Event_StackChanged carries the server's complete game-wide stack order (bottom to top) after
+  // every command that changes it, so it replaces the local move-event bookkeeping wholesale.
+  stackOrderChanged: ((state, action) => {
+    const { gameId, stackOrder } = action.payload;
+    const game = state.games[gameId];
+    if (!game) {
+      return;
+    }
+    if (stackOrder.length === 0) {
+      delete game.stackOrder;
+    } else {
+      game.stackOrder = stackOrder.map(({ playerId, cardId }) => ({ playerId, cardId }));
+    }
+  }) as CaseReducer<GamesState, PayloadAction<{
+    gameId: number;
+    stackOrder: readonly Enriched.StackOrderRef[];
+  }>>,
+
   gameInfoUpdated: withEventTime(((state, action) => {
     const {
       gameId, gameStarted, activePlayerId, activePhase, secondsElapsed, reversed, turnNumber, lastResolve, combat, pendingPrompt,
