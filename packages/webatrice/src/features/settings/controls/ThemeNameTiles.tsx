@@ -95,6 +95,8 @@ export default function ThemeNameTiles({ id, labelId, describedBy, disabled }: C
   const headingId = useId();
   const scheme = useColorScheme();
   const snapshotFor = (name: ThemeName) => (name === ThemeName.Browser ? browserTheme.snapshot : undefined);
+  const accentOf = (name: ThemeName) =>
+    `rgb(${hexToRgbTriplet(resolvePalette(name, scheme, snapshotFor(name))['accent-primary'])})`;
   const [query, setQuery] = useState('');
   // Classic and the current theme's group start open; the rest open on a click or when a search matches them.
   const [opened, setOpened] = useState<ReadonlySet<ThemeGroupId>>(() => new Set<ThemeGroupId>([
@@ -175,7 +177,7 @@ export default function ThemeNameTiles({ id, labelId, describedBy, disabled }: C
                     <span
                       key={name}
                       className="h-2.5 w-2.5 rounded-full border border-border-subtle"
-                      style={{ backgroundColor: `rgb(${hexToRgbTriplet(resolvePalette(name, scheme, snapshotFor(name))['accent-primary'])})` }}
+                      style={{ backgroundColor: accentOf(name) }}
                     />
                   ))}
                 </span>
