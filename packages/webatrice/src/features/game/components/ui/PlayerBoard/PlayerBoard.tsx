@@ -25,6 +25,7 @@ import SagaOffersBanner from './SagaOffersBanner';
 import LandSearchBanner from './LandSearchBanner';
 import EnchantressPayoffBanner from './EnchantressPayoffBanner';
 import MobileSelectionActionBar from './MobileSelectionActionBar';
+import PermanentActionBar from './PermanentActionBar';
 import { PlayerSeatProvider } from './PlayerSeatContext';
 import SeatDragGhostCards from './SeatDragGhostCards';
 import { usePlayerSeat, type PlayerSeatProps } from './usePlayerSeat';
@@ -42,8 +43,11 @@ function PlayerBoard(props: PlayerSeatProps) {
     boxRef,
     cardMetaByName,
     chooseManaColor,
+    chooseManaX,
     chooseSacrifice,
+    chooseSpend,
     chooseTapAbility,
+    unpickManaColor,
     dismissAllManaChoices,
     dismissAllTapAbilityChoices,
     dismissManaChoice,
@@ -156,12 +160,17 @@ function PlayerBoard(props: PlayerSeatProps) {
 
         <MobileSelectionActionBar />
 
+        <PermanentActionBar />
+
         {activeManaChoice && (
           <ManaChoiceDialog
             choice={activeManaChoice}
             remainingCount={pendingManaChoiceCount}
             onChoose={chooseManaColor}
+            onUnpick={unpickManaColor}
+            onChooseX={chooseManaX}
             onChooseSacrifice={chooseSacrifice}
+            onChooseSpend={chooseSpend}
             onDismiss={dismissManaChoice}
             onDismissAll={dismissAllManaChoices}
           />

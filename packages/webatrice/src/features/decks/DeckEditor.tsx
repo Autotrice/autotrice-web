@@ -38,7 +38,7 @@ import { SealedPanel } from './components/editor/SealedPanel';
 import { PRERELEASE_FORMAT } from './prerelease/sealedCod';
 import { DeckAutomationSummary } from './cardSupport/DeckAutomationSummary';
 import { DeckCardSupportContext, useDeckCardSupport } from './cardSupport/useDeckCardSupport';
-import { groupDeckCards } from './deckGrouping';
+import { filterDeckGroups, groupDeckCards } from './deckGrouping';
 import { deckColorIdentity, serializeDeckForSave } from './deckPersistence';
 import { isBlankDeck } from './deckSharing';
 import type { DecksLocationState } from './deckShortcuts';
@@ -78,6 +78,10 @@ const DeckEditor = () => {
   useRecordRecentDeck(deckId, editor.loading ? null : readyDeck);
 
   const [selected, setSelected] = useState<InspectedCard | null>(null);
+  const [filter, setFilter] = useState('');
+  useEffect(() => {
+    setFilter('');
+  }, [deckId]);
   const [printingRequest, setPrintingRequest] = useState<PrintingRequest | null>(null);
   const [detailSnapshot, setDetailSnapshot] = useState<DeckCard | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
@@ -128,6 +132,11 @@ const DeckEditor = () => {
   const provisionalGroups = useProvisionalDeckGroups(editor.hydrating ? editor.deck?.cards ?? NO_CARDS : NO_CARDS);
   const groups = editor.hydrating ? provisionalGroups : hydratedGroups;
   const cards = editor.deck?.cards ?? NO_CARDS;
+  const filteredGroups = useMemo(() => filterDeckGroups(groups, cards, filter), [groups, cards, filter]);
+  const filterMatchCount = useMemo(
+    () => filteredGroups.reduce((count, group) => count + group.indices.length, 0),
+    [filteredGroups],
+  );
   const readyCards = readyDeck?.cards ?? NO_CARDS;
   const colorIdentity = useMemo(() => dockColorIdentity(readyCards, isCommander), [readyCards, isCommander]);
   // cockatrice-commander#656: how far the server automates each card played (main deck and commanders).
@@ -448,6 +457,8 @@ const DeckEditor = () => {
                     unknownCount={legality.unknownCount}
                     loading={frame.readOnly || legality.loading}
                     sealedMainCount={legality.sealedMainCount}
+                    sealedTarget={legality.sealedTarget}
+                    sealedCommanderCount={legality.sealedCommanderCount}
                   />
                 )}
                 automation={<DeckAutomationSummary names={playedNames} />}
@@ -456,6 +467,9 @@ const DeckEditor = () => {
                 isMtg={isMtg}
                 bracketLevel={bracketLevel}
                 onResetLayout={resetLayout}
+                filter={filter}
+                onFilterChange={setFilter}
+                matchCount={filterMatchCount}
                 viewControls={isMtg && groupLabels.length > 0 && (
                   <>
                     <IconButton
@@ -490,7 +504,8 @@ const DeckEditor = () => {
             </fieldset>
             <DeckMainPane
               deck={deck}
-              groups={groups}
+              groups={filteredGroups}
+              filter={filter}
               selectedIndex={selectedIndex}
               onSelect={selectCard}
               onPreview={isMtg ? hoverDeckCard : undefined}

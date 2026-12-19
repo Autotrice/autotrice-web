@@ -2342,7 +2342,8 @@
       "backToDecks": "Back to My Decks",
       "emptyMtg": "Empty deck. Use <hl>Find cards</hl> on the left to start adding, or import a list from My Decks.",
       "emptyPlain": "Empty deck. Type a card name in <hl>Add a card</hl> on the left to start.",
-      "noCards": "No cards in this deck yet."
+      "noCards": "No cards in this deck yet.",
+      "noFilterMatches": "No cards match the filter."
     },
     "dock": {
       "label": "Find cards"
@@ -2554,6 +2555,11 @@
       "disconnected": "Connect to the server to change this deck.",
       "stillLoading": "Still loading this deck from the server.",
       "noMatches": "No decks match these filters."
+    },
+    "selection": {
+      "toggle": "Select {name}",
+      "count": "{count} selected",
+      "deleteConfirm": "{count, plural, one {# selected deck} other {# selected decks}}"
     },
     "dropToImport": "Drop to import into your deck library"
   },
@@ -2848,7 +2854,11 @@
     "bannerCard": "Banner card…",
     "playmat": "Playmat…",
     "bracketHint": "Last bracket estimate; see Deck stats",
-    "resetLayout": "Reset layout"
+    "resetLayout": "Reset layout",
+    "filterPlaceholder": "Filter cards",
+    "filterLabel": "Filter this deck's cards by name, type or mana cost",
+    "filterClear": "Clear the card filter",
+    "filterMatches": "{count, plural, one {# match} other {# matches}}"
   },
   "DeckHistory": {
     "undo": "Undo",
@@ -2909,11 +2919,14 @@
       "banned": "Banned in this format",
       "notLegal": "Not legal in this format",
       "tooMany": "Too many copies (at most {max})",
-      "notInPool": "Not in your sealed pool"
+      "notInPool": "Not in your sealed pool",
+      "offIdentity": "Outside the commander's colour identity"
     },
     "sealed": {
       "legal": "Sealed deck: {count} cards, all from your pool",
       "short": "Sealed deck: {count} of at least {min} cards",
+      "exact": "Sealed Commander: {count} of exactly {size} cards",
+      "noCommander": "Sealed Commander: mark exactly one commander",
       "notFromPool": "{count, plural, one {# card isn't} other {# cards aren't}} from your pool, or more copies than you opened"
     }
   },
@@ -2971,6 +2984,10 @@
     },
     "manaValue": "Mana value {value}",
     "adviceOnly": "The usual 40-card sealed shape. Advice only; it never blocks saving.",
+    "commanderSummary": "Commander deck",
+    "commanderCount": "{count} of exactly {size} cards (commander included)",
+    "commanderName": "Commander: {name}",
+    "commanderMissing": "No commander marked yet.",
     "basics": "Basic lands",
     "addBasic": "Add a {name}",
     "removeBasic": "Remove a {name}",
@@ -3039,7 +3056,16 @@
     "clear": "Clear filters",
     "pending": "Checking {count, plural, one {# deck} other {# decks}}…",
     "tags": "Filter by tag",
-    "bracketOption": "Bracket {level}"
+    "bracketOption": "Bracket {level}",
+    "selection": {
+      "label": "Actions for the selected decks",
+      "selectAll": "Select all",
+      "clear": "Clear",
+      "move": "Move",
+      "download": "Download",
+      "delete": "Delete",
+      "share": "Share"
+    }
   },
   "DeckStorageSidebar": {
     "subtitle": "Server deck storage · {count, plural, one {# deck} other {# decks}}",
@@ -3231,6 +3257,7 @@
     "title": "New prerelease deck",
     "revealTitle": "Your {set} prerelease kit",
     "intro": "Pick a set to open a prerelease kit: {packs} booster packs and a foil promo. Tear the packs open, then build a 40-card deck from what you opened.",
+    "introCommander": "Pick a set to open a prerelease kit: {packs} booster packs and a foil promo. Tear the packs open, then build a 100-card Commander deck from what you opened: pick a commander, stay in its colour identity, one copy of each non-basic.",
     "set": "Set",
     "loadingSets": "Loading sets…",
     "open": "Open packs",
@@ -3330,6 +3357,11 @@
     "backToPacks": "Back to the packs",
     "count": "{count} of {min} cards",
     "shape": "{creatures} creatures, {lands} lands. A usual sealed deck runs about 15–17 creatures and 17 lands.",
+    "shapeCommander": "{creatures} creatures, {lands} lands, commander included in the count.",
+    "commander": "Commander",
+    "noCommander": "No commander yet",
+    "identity": "Colour identity {colors}",
+    "colorless": "colourless",
     "basics": "Basic lands",
     "basicCount": "{count} {name}",
     "addBasic": "Add a {name}",
@@ -3601,6 +3633,7 @@
     "label": "Game actions",
     "answering": "Answer the prompt",
     "answeringCard": "Answer the prompt for {card}",
+    "moreWaiting": "{count} more waiting",
     "targetPick": "Choose targets for {card}: {picked} of {min}-{max}",
     "targetDone": "Done",
     "targetSkip": "Skip"
@@ -3809,7 +3842,12 @@
   "EffectsStatus": {
     "label": "Lasting effects in force",
     "count": "{count, plural, one {# effect} other {# effects}}",
-    "lookup": "Look up {source}"
+    "lookup": "Look up {source}",
+    "duration": {
+      "endOfTurn": "End of turn",
+      "nextTurn": "Next turn",
+      "endOfCombat": "End of combat"
+    }
   },
   "GameNoticeHost": {
     "resolveRefused": "{card} wasn't resolved: {reason}",
@@ -3862,6 +3900,7 @@
   "MatchStatus": {
     "label": "Match",
     "game": "Game {game} of {of}",
+    "pod": "Commander pod",
     "score": "{a} {winsA}–{winsB} {b}",
     "over": "Match over: {score}",
     "drawn": "Match drawn",
@@ -4197,6 +4236,7 @@
     "life": "{name}'s life",
     "lifeHint": "Click or Up arrow: gain 1. Right-click or Down arrow: lose 1. Enter or Ctrl+L: set.",
     "manaPool": "Mana pool",
+    "manaRestrictionNotTracked": "The server cannot track this mana's restriction; it may only be usable for some spells.",
     "playerMenu": "{name}'s player menu",
     "commander": "Commander: {name}",
     "yourTurn": "Your turn",
@@ -4346,9 +4386,13 @@
   "ManaChoiceDialog": {
     "title": "Add mana from {card}",
     "titleMany": "Add {amount} mana from {card}",
+    "titleX": "Add variable mana from {card}",
     "choose": "Choose a mana color to add to your pool",
     "chooseMany": "Choose a color to add {amount} mana to your pool",
-    "remaining": "{count} remaining",
+    "slots": "Pick a color for each mana ({picked}/{amount})",
+    "confirm": "Press Enter to confirm",
+    "chooseX": "Choose X, from 0 to {max}",
+    "chooseXValue": "Add {value} mana",
     "dealsDamage": "Deals {amount} damage",
     "payLife": "Pay {amount} life",
     "triggersDamage": "Triggers {amount} damage",
@@ -4357,7 +4401,9 @@
     "skipAll": "Skip all",
     "sacrificesOther": "Sacrifice: {what}",
     "chooseSacrifice": "Choose what to sacrifice ({what})",
-    "permanent": "permanent"
+    "permanent": "permanent",
+    "chooseSpend": "Choose which mana pays its cost",
+    "payWith": "Pay with {mana}"
   },
   "MobileSelectionActionBar": {
     "label": "Selected card actions",
@@ -4406,6 +4452,18 @@
     "sourceChoose": "Choose",
     "sourceSelected": "Selected"
   },
+  "PermanentActionBar": {
+    "label": "Permanent actions",
+    "attack": "Attack",
+    "block": "Block",
+    "activate": "Activate ability",
+    "activateCount": "Activate ability ({count} available)",
+    "tap": "Tap",
+    "untap": "Untap",
+    "more": "More actions",
+    "chooseDefender": "Choose a defender",
+    "chooseAttacker": "Choose an attacker to block"
+  },
   "PlayerBoard": {
     "seat": "{name}'s seat",
     "battlefield": "{name}'s battlefield, {count, plural, one {# card} other {# cards}}",
@@ -4424,7 +4482,6 @@
     "title": "Activate {card}",
     "chooseOne": "Activate this tap ability or just tap?",
     "chooseMany": "Choose which tap ability to activate",
-    "remaining": "{count} remaining",
     "justTap": "Just tap",
     "skipAll": "Skip all"
   },
@@ -4445,6 +4502,8 @@
     "eotBuffsTitle": "Until end of turn: {buffs}",
     "copyOfChip": "Copy of {name}",
     "copyOfTitle": "Copy of {name}",
+    "tokenBadge": "Token",
+    "tokenTitle": "Token: it is removed when it leaves the battlefield",
     "chosenTitle": "Chosen: {chosen}",
     "grantedKeywordsTitle": "Granted keywords: {keywords}",
     "phasedOutBadge": "Phased out",
@@ -4472,6 +4531,7 @@
       "stun": "stun",
       "time": "time",
       "finality": "finality",
+      "oil": "oil",
       "flying": "flying",
       "firstStrike": "first strike",
       "doubleStrike": "double strike",
@@ -4982,8 +5042,12 @@
   },
   "PrereleaseEventPanel": {
     "heading": "Prerelease event",
+    "headingCommander": "Sealed Commander event",
     "notStarted": "Waiting for the host to start round 1. Open your kit and build your deck meanwhile.",
     "round": "Round {round} of {max}",
+    "timeLeft": "{minutes}:{seconds} left in the round",
+    "timeUp": "Round time is up. The host ends the round.",
+    "eventCode": "Event code {code}: share it to reopen this event after a restart.",
     "finished": "The event is over. Final standings below.",
     "openKit": "Open your kit",
     "outsideDeck": "Built a deck before the event? Pick it at your table: its main deck and sideboard become your event pool, kept for every round.",
@@ -4994,6 +5058,7 @@
     "table": "Table",
     "players": "Players",
     "versus": "{a} vs {b}",
+    "resultPending": "Result pending",
     "byeFor": "{name} (bye)",
     "watch": "Watch",
     "watchTable": "Watch table {table}",
@@ -5014,6 +5079,8 @@
       "label": "Result for table {table}",
       "wins": "{name} won",
       "draws": "Drawn games",
+      "winner": "Winner",
+      "draw": "Draw",
       "save": "Save result",
       "failed": "The server didn't take that result. A player needs 2 wins, or the games must add up to a finished match."
     },
@@ -5922,6 +5989,9 @@
       "customised": "Customised",
       "prereleaseEvent": {
         "name": "Prerelease event"
+      },
+      "sealedCommander": {
+        "name": "Sealed Commander"
       }
     },
     "label": {
@@ -5930,6 +6000,10 @@
       "password": "Password (optional)",
       "maxPlayers": "Seats",
       "startingLifeTotal": "Starting life",
+      "eventRounds": "Event rounds",
+      "eventPodSize": "Players per pod",
+      "eventRoundMinutes": "Minutes per round",
+      "eventResumeCode": "Resume code (optional)",
       "onlyBuddies": "Buddies only",
       "onlyRegistered": "Registered only",
       "spectatorsAllowed": "Can watch",
@@ -5948,7 +6022,8 @@
       "forcedOn": "Always on for now."
     },
     "placeholder": {
-      "password": "Anyone who can see the game can join"
+      "password": "Anyone who can see the game can join",
+      "eventResumeCode": "Reopen a saved event by its code"
     },
     "format": {
       "any": "Any"
@@ -5961,7 +6036,8 @@
       "automateCardEffects": "The server runs supported spells when you resolve them.",
       "hostWatches": "You host without taking a seat.",
       "hostJudges": "You join as judge.",
-      "prereleaseEvent": "A prerelease event lobby: everyone opens a kit and builds a 40-card deck, then you start each Swiss round and the server pairs best-of-3 matches at 20 life."
+      "prereleaseEvent": "A prerelease event lobby: everyone opens a kit and builds a 40-card deck, then you start each Swiss round and the server pairs best-of-3 matches at 20 life.",
+      "sealedCommander": "A sealed Commander event lobby: everyone opens a kit and builds a 100-card Commander deck, then you start each Swiss round and the server pairs 4-player Commander pods at 40 life."
     },
     "advanced": {
       "title": "Advanced",

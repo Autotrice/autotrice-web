@@ -36,6 +36,23 @@ describe('sealedPoolCod', () => {
     expect(deck.cards.find((c) => c.name === 'Dragon')).toMatchObject({ set: 'PDSK', collectorNumber: '12s' });
     expect(deck.meta.prerelease).toEqual({ set: 'dsk', pool: { Grunt: 3, Forest: 1, Dragon: 1 } });
   });
+
+  it('marks the chosen pool card as the commander and the deck as Commander', () => {
+    // kitCards order: Grunt, Forest, Grunt, Grunt (foil), Dragon: index 4 is the promo Dragon.
+    const deck = parseCod(sealedPoolCod('Commander pool', 'Pool note', kit, 'DSK', {
+      inDeck: new Set([0, 1]),
+      basics: [],
+      commander: true,
+      commanderIndex: 4,
+    }));
+    expect(deck.meta.prerelease).toMatchObject({ commander: true });
+    expect(deck.cards.find((c) => c.isCommander)).toMatchObject({
+      name: 'Dragon', quantity: 1, category: 'main',
+    });
+    expect(deck.cards.filter((c) => c.category === 'main').map((c) => c.name)).toEqual(
+      expect.arrayContaining(['Grunt', 'Forest', 'Dragon']),
+    );
+  });
 });
 
 describe('basic land printings', () => {

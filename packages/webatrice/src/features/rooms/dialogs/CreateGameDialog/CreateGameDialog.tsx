@@ -15,6 +15,9 @@ import {
   FORCE_ON,
   MAX_PLAYERS_RANGE,
   STARTING_LIFE_RANGE,
+  EVENT_ROUNDS_RANGE,
+  EVENT_POD_SIZE_RANGE,
+  EVENT_ROUND_MINUTES_RANGE,
   advancedSettingCount,
   isPresetAvailable,
   type CreateGamePreset,
@@ -40,6 +43,7 @@ const PRESET_ICONS: Record<PresetId, ReactNode> = {
   friendsOnly: <Heart size={18} aria-hidden />,
   duelCommander: <Crown size={18} aria-hidden />,
   prereleaseEvent: <PackageOpen size={18} aria-hidden />,
+  sealedCommander: <Crown size={18} aria-hidden />,
 };
 
 function presetName(t: TFunction, id: PresetId): string {
@@ -54,10 +58,15 @@ function presetName(t: TFunction, id: PresetId): string {
       return t('CreateGameDialog.preset.duelCommander.name');
     case 'prereleaseEvent':
       return t('CreateGameDialog.preset.prereleaseEvent.name');
+    case 'sealedCommander':
+      return t('CreateGameDialog.preset.sealedCommander.name');
   }
 }
 
 function summaryText(t: TFunction, summary: CreateGameSummary): string {
+  if (summary.sealedCommander) {
+    return t('CreateGameDialog.summary.sealedCommander');
+  }
   if (summary.prereleaseEvent) {
     return t('CreateGameDialog.summary.prereleaseEvent');
   }
@@ -379,6 +388,48 @@ function CreateGameDialog({ isOpen, roomName, gametypeMap, onCancel, onSubmit }:
                   <span id={`${formId}-error`} role="alert" className="text-[12px] text-danger">
                     {t('CreateGameDialog.error.range', STARTING_LIFE_RANGE)}
                   </span>
+                )}
+                {form.prereleaseEvent && (
+                  <TextInput
+                    icon={null}
+                    type="number"
+                    min={EVENT_ROUNDS_RANGE.min}
+                    max={EVENT_ROUNDS_RANGE.max}
+                    label={t('CreateGameDialog.label.eventRounds')}
+                    value={form.eventRounds}
+                    onChange={(e) => update('eventRounds', Number(e.target.value))}
+                  />
+                )}
+                {form.sealedCommander && (
+                  <TextInput
+                    icon={null}
+                    type="number"
+                    min={EVENT_POD_SIZE_RANGE.min}
+                    max={EVENT_POD_SIZE_RANGE.max}
+                    label={t('CreateGameDialog.label.eventPodSize')}
+                    value={form.eventPodSize}
+                    onChange={(e) => update('eventPodSize', Number(e.target.value))}
+                  />
+                )}
+                {form.prereleaseEvent && (
+                  <TextInput
+                    icon={null}
+                    type="number"
+                    min={EVENT_ROUND_MINUTES_RANGE.min}
+                    max={EVENT_ROUND_MINUTES_RANGE.max}
+                    label={t('CreateGameDialog.label.eventRoundMinutes')}
+                    value={form.eventRoundMinutes}
+                    onChange={(e) => update('eventRoundMinutes', Number(e.target.value))}
+                  />
+                )}
+                {form.prereleaseEvent && (
+                  <TextInput
+                    icon={null}
+                    label={t('CreateGameDialog.label.eventResumeCode')}
+                    placeholder={t('CreateGameDialog.placeholder.eventResumeCode')}
+                    value={form.eventResumeCode}
+                    onChange={(e) => update('eventResumeCode', e.target.value)}
+                  />
                 )}
                 <Toggle
                   checked={form.commanderRules}

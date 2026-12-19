@@ -3,12 +3,32 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { deckTileView } from '../../deckGrid';
 import type { FlatDeck } from '../../deckTree';
 import type { DeckActions } from './DeckActionsMenu';
-import { DeckListRow, DeckTile } from './DeckTile';
+import { DECK_DRAG_TYPE, DeckListRow, DeckTile } from './DeckTile';
 
 const deck: FlatDeck = {
   id: 7, name: 'Atraxa', path: 'Commander', creationTime: 0, visibility: 'public', colorIdentity: 'WUBG', tags: ['Walkers'],
 };
 const view = deckTileView(deck, { format: 'commander', bracketLevel: 3, usd: 12.5, cardCount: 100, bannerCard: 'Atraxa' });
+
+/** jsdom has no DataTransfer, so stand in the part a drag uses. */
+function dragData() {
+  const data: Record<string, string> = {};
+  const types: string[] = [];
+  return {
+    types,
+    dropEffect: 'none',
+    effectAllowed: 'none',
+    setData(type: string, value: string) {
+      data[type] = value;
+      if (!types.includes(type)) {
+        types.push(type);
+      }
+    },
+    getData(type: string) {
+      return data[type] ?? '';
+    },
+  };
+}
 
 function actions(patch: Partial<DeckActions> = {}): DeckActions {
   return {
@@ -44,6 +64,25 @@ describe.each([['tile', DeckTile], ['row', DeckListRow]] as const)('Deck%s', (_k
     expect(onPrefetch).toHaveBeenCalledTimes(2);
   });
 
+  it('offers a labelled selection control that toggles without opening the deck', () => {
+    const a = actions();
+    const onToggle = vi.fn();
+    render(<Item view={view} actions={a} selection={{ selected: false, onToggle }} />);
+    const toggle = screen.getByRole('button', { name: 'Decks.selection.toggle' });
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(toggle);
+    expect(onToggle).toHaveBeenCalledOnce();
+    expect(a.onOpen).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'DeckTile.open' }));
+    expect(a.onOpen).toHaveBeenCalledOnce();
+  });
+
+  it('marks a selected deck with the selected class and pressed control', () => {
+    render(<Item view={view} actions={actions()} selection={{ selected: true, onToggle: vi.fn() }} />);
+    expect(screen.getByRole('article', { name: 'Atraxa' })).toHaveClass('ring-accent/60');
+    expect(screen.getByRole('button', { name: 'Decks.selection.toggle' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('offers every action from a visible menu button', () => {
     const a = actions();
     render(<Item view={view} actions={a} />);
@@ -58,6 +97,45 @@ describe.each([['tile', DeckTile], ['row', DeckListRow]] as const)('Deck%s', (_k
     expect(screen.queryByRole('menu')).toBeNull();
     fireEvent.click(within(openMenu()).getByRole('menuitem', { name: 'DeckActionsMenu.delete' }));
     expect(a.onDelete).toHaveBeenCalledOnce();
+  });
+
+  it('drags its deck id, but never from the open button, menu or select control', () => {
+    render(<Item view={view} actions={actions()} canDrag selection={{ selected: false, onToggle: vi.fn() }} />);
+    const article = screen.getByRole('article', { name: 'Atraxa' });
+    expect(article).toHaveAttribute('data-deck-drag-id', '7');
+    expect(article).toHaveAttribute('draggable', 'true');
+
+    const fromControls = [
+      within(article).getByRole('button', { name: 'DeckTile.open' }),
+      within(article).getByRole('button', { name: 'Decks.selection.toggle' }),
+      within(article).getByRole('button', { name: 'DeckActionsMenu.more' }),
+    ];
+    for (const control of fromControls) {
+      const data = dragData();
+      fireEvent.dragStart(control, { dataTransfer: data });
+      expect(data.types).toEqual([]);
+    }
+
+    const data = dragData();
+    fireEvent.dragStart(article, { dataTransfer: data });
+    expect(data.getData(DECK_DRAG_TYPE)).toBe('7');
+    expect(data.effectAllowed).toBe('move');
+  });
+
+  it('carries every selected deck when the dragged deck is selected', () => {
+    render(<Item view={view} actions={actions()} canDrag selectedIds={[2, 3]} selection={{ selected: true, onToggle: vi.fn() }} />);
+    const data = dragData();
+    fireEvent.dragStart(screen.getByRole('article', { name: 'Atraxa' }), { dataTransfer: data });
+    expect(data.getData(DECK_DRAG_TYPE)).toBe('2,3');
+  });
+
+  it('is not draggable while decks cannot move', () => {
+    render(<Item view={view} actions={actions()} />);
+    const article = screen.getByRole('article', { name: 'Atraxa' });
+    expect(article).toHaveAttribute('draggable', 'false');
+    const data = dragData();
+    fireEvent.dragStart(article, { dataTransfer: data });
+    expect(data.types).toEqual([]);
   });
 });
 

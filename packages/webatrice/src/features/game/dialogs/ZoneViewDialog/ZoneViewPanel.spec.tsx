@@ -469,6 +469,24 @@ describe('ZoneViewPanel', () => {
       expect(screen.getByRole('heading', { name: /^Zone/ })).toHaveFocus();
     });
 
+    it('puts focus on its title on a touch screen, so no on-screen keyboard covers the cards', async () => {
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        matches: query === '(pointer: coarse)', media: query, onchange: null,
+        addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      }));
+      try {
+        const user = userEvent.setup();
+        renderWithProviders(<Opener onClose={vi.fn()} />);
+        await user.click(screen.getByRole('button', { name: 'Open' }));
+        await act(async () => undefined);
+        expect(screen.getByRole('textbox', { name: 'ZoneViewPanel.search' })).not.toHaveFocus();
+        expect(screen.getByRole('heading', { name: /^Zone/ })).toHaveFocus();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
     it('leaves focus where it was while "Keep game chat focused" is on', async () => {
       const user = userEvent.setup();
       const settings = await getSettings();

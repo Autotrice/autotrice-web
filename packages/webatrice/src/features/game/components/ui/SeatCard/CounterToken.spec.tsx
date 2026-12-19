@@ -2,11 +2,11 @@ import { fireEvent, render, screen } from '@testing-library/react';
 
 import { CounterOverflow, CounterToken } from './CounterToken';
 
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({
-    t: (key: string, options?: Record<string, unknown>) => (options ? `${key} ${JSON.stringify(options)}` : key),
-  }),
-}));
+vi.mock('react-i18next', async () => {
+  const { catalogT } = await import('../../../__test-utils__/catalogT');
+  const { default: seatCardText } = await import('./SeatCard.i18n.json');
+  return { useTranslation: () => ({ t: catalogT(seatCardText) }) };
+});
 
 describe('CounterToken', () => {
   it('draws a registry glyph token carrying data-counter-type', () => {
@@ -32,20 +32,34 @@ describe('CounterToken', () => {
   it('labels with the plural count and the localized type name', () => {
     render(<CounterToken type="Shield" value={2} />);
     const token = screen.getByRole('img');
-    expect(token.getAttribute('aria-label')).toBe(
-      'SeatCard.counterTokenLabel {"count":2,"type":"SeatCard.counterType.shield"}',
-    );
+    expect(token.getAttribute('aria-label')).toBe('2 shield counters');
     expect(token.getAttribute('title')).toBe(token.getAttribute('aria-label'));
   });
 
-  it('draws an unknown type as a dashed two-letter fallback using the raw type', () => {
+  it('draws oil with its registry glyph and localized name', () => {
     render(<CounterToken type="oil" value={1} />);
     const token = screen.getByRole('img');
     expect(token).toHaveAttribute('data-counter-type', 'oil');
+    expect(token).not.toHaveAttribute('data-counter-fallback');
+    expect(token.querySelector('svg')).not.toBeNull();
+    expect(token.getAttribute('title')).toBe('1 oil counter');
+    expect(token.getAttribute('aria-label')).toBe('1 oil counter');
+  });
+
+  it('shows the count badge on two oil counters', () => {
+    const { container } = render(<CounterToken type="oil" value={2} />);
+    expect(container.querySelector('[data-counter-count]')).toHaveTextContent('2');
+    expect(screen.getByRole('img').getAttribute('aria-label')).toBe('2 oil counters');
+  });
+
+  it('draws an unknown type as a dashed two-letter fallback using the raw type', () => {
+    render(<CounterToken type="bounty" value={1} />);
+    const token = screen.getByRole('img');
+    expect(token).toHaveAttribute('data-counter-type', 'bounty');
     expect(token).toHaveAttribute('data-counter-fallback', 'true');
-    expect(token).toHaveTextContent('Oi');
+    expect(token).toHaveTextContent('Bo');
     expect(token.style.outline).toContain('dashed');
-    expect(token.getAttribute('aria-label')).toContain('"type":"oil"');
+    expect(token.getAttribute('aria-label')).toBe('1 bounty counter');
   });
 });
 

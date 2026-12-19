@@ -17,6 +17,7 @@ import { useCurrentGame } from '../hooks/useCurrentGame';
 /** Decks page parameters that open the event's kit (kept in step with features/decks/Decks.tsx). */
 const PRERELEASE_EVENT_PARAM = 'prereleaseEvent';
 const RETURN_GAME_PARAM = 'game';
+const SEALED_COMMANDER_PARAM = 'sealedCommander';
 
 const HEADING_CLASS = 'text-xs font-semibold uppercase tracking-widest text-text-muted text-center';
 const CELL = 'px-2 py-1.5';
@@ -24,10 +25,68 @@ const CELL = 'px-2 py-1.5';
 const percent = (value: number) => `${Math.round(value * 1000) / 10}%`;
 
 const NUMBER_INPUT = 'w-12 rounded-md border border-border-subtle bg-bg-elevated px-1.5 py-0.5 text-sm text-text-primary';
+const SELECT_INPUT = 'rounded-md border border-border-subtle bg-bg-elevated px-1.5 py-0.5 text-sm text-text-primary';
 
-interface ResultDraft { table: number; winsA: number; winsB: number; draws: number }
+interface ResultDraft { table: number; winsA: number; winsB: number; draws: number; winner?: string; draw?: boolean }
 const RESULT_FIELDS = ['winsA', 'winsB', 'draws'] as const;
 type ResultField = typeof RESULT_FIELDS[number];
+
+/** The players of a table: the pod list, or the two fields of a 1v1 prerelease table. */
+function tablePlayers(table: { players: string[]; playerA: string; playerB: string }): string[] {
+  if (table.players.length > 0) {
+    return table.players;
+  }
+  return [table.playerA, table.playerB].filter((name) => name !== '');
+}
+
+/** One line for a table's players: "A vs B", or "A vs B vs C vs D" in a pod. */
+function tableLabel(names: readonly string[]): string {
+  return names.join(' vs ');
+}
+
+/** Host only: records or corrects a Commander pod's result: its winner, or a draw (webatrice#269). */
+function PodResultEditor({
+  draft, players, saving, onChange, onSave, onCancel,
+}: {
+  draft: ResultDraft;
+  players: readonly string[];
+  saving: boolean;
+  onChange: (draft: ResultDraft) => void;
+  onSave: () => void;
+  onCancel: () => void;
+}) {
+  const { t } = useTranslation();
+  const value = draft.draw ? '' : (draft.winner ?? players[0] ?? '');
+  return (
+    <div
+      className="flex flex-wrap items-center gap-2 py-1"
+      role="group"
+      aria-label={t('PrereleaseEventPanel.result.label', { table: draft.table })}
+    >
+      <label className="flex items-center gap-1 text-xs text-text-muted">
+        {t('PrereleaseEventPanel.result.winner')}
+        <select
+          className={SELECT_INPUT}
+          value={value}
+          disabled={draft.draw}
+          onChange={(e) => onChange({ ...draft, winner: e.target.value, draw: false })}
+        >
+          {players.map((name) => <option key={name} value={name}>{name}</option>)}
+        </select>
+      </label>
+      <label className="flex items-center gap-1 text-xs text-text-muted">
+        <input
+          type="checkbox"
+          checked={draft.draw === true}
+          onChange={(e) => onChange({ ...draft, draw: e.target.checked })}
+        />
+        {t('PrereleaseEventPanel.result.draw')}
+      </label>
+      <Button size="sm" onClick={onSave} disabled={saving}>{t('PrereleaseEventPanel.result.save')}</Button>
+      <Button size="sm" onClick={onCancel}>{t('Common.action.cancel')}</Button>
+    </div>
+  );
+}
 
 /** Host only: records or corrects one table's result for the current round (webatrice#269). */
 function ResultEditor({
@@ -73,6 +132,31 @@ function ResultEditor({
   );
 }
 
+/** The round clock sent with the pairings: display only, the host still ends the round. */
+function RoundClock({ endsAt }: { endsAt: number }) {
+  const { t } = useTranslation();
+  const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
+  useEffect(() => {
+    if (endsAt <= 0) {
+      return;
+    }
+    const id = window.setInterval(() => setNow(Math.floor(Date.now() / 1000)), 1000);
+    return () => window.clearInterval(id);
+  }, [endsAt]);
+  if (endsAt <= 0) {
+    return null;
+  }
+  const left = Math.max(0, endsAt - now);
+  if (left === 0) {
+    return <p role="timer" className="text-xs font-semibold text-warning">{t('PrereleaseEventPanel.timeUp')}</p>;
+  }
+  return (
+    <p role="timer" className="text-xs text-text-muted">
+      {t('PrereleaseEventPanel.timeLeft', { minutes: Math.floor(left / 60), seconds: String(left % 60).padStart(2, '0') })}
+    </p>
+  );
+}
+
 /**
  * The lobby of a prerelease event (webatrice#268). The event lobby never starts: players open their kit and build a
  * deck from here, the host starts each round, and every player is sent on to their own match table.
@@ -95,14 +179,21 @@ export function PrereleaseEventPanel({ gameId }: { gameId: number }) {
   const roomId = game?.info.roomId ?? -1;
   // The server names an event by its lobby's game id (match games carry it as prereleaseEventId).
   const eventId = gameId;
+  const sealedCommander = game?.info.sealedCommander ?? false;
+  const eventCode = game?.info.prereleaseEventCode ?? '';
   const pairings = game?.prereleasePairings;
   const standings = game?.prereleaseStandings;
   const myName = localPlayer?.properties.userInfo?.name ?? '';
-  const myTable = pairings?.tables.find((table) => myName !== '' && (table.playerA === myName || table.playerB === myName));
+  const myTable = pairings?.tables.find((table) => myName !== '' && tablePlayers(table).includes(myName));
   const finished = standings?.finished ?? false;
 
   const goToTable = (tableGameId: number, asSpectator: boolean) => {
-    join.beginJoin(roomId, create(ServerInfo_GameSchema, { gameId: tableGameId, roomId, maxPlayers: 2 }), asSpectator, false);
+    join.beginJoin(
+      roomId,
+      create(ServerInfo_GameSchema, { gameId: tableGameId, roomId, maxPlayers: sealedCommander ? 4 : 2 }),
+      asSpectator,
+      false,
+    );
   };
 
   // A new round sends every paired player to their table once; a bye has no game to go to. The server seats players
@@ -140,15 +231,23 @@ export function PrereleaseEventPanel({ gameId }: { gameId: number }) {
     }
     setSavingResult(true);
     setResultFailed(false);
-    void webClient.request.rooms.prereleaseSetResult(roomId, {
-      eventId,
-      round: pairings.round,
-      table: draft.table,
-      winsA: draft.winsA,
-      winsB: draft.winsB,
-      draws: draft.draws,
-      agreedDraw: false,
-    }).then((result) => {
+    void webClient.request.rooms.prereleaseSetResult(roomId, sealedCommander
+      ? {
+        eventId,
+        round: pairings.round,
+        table: draft.table,
+        agreedDraw: draft.draw === true,
+        winners: draft.draw ? [] : [draft.winner ?? ''],
+      }
+      : {
+        eventId,
+        round: pairings.round,
+        table: draft.table,
+        winsA: draft.winsA,
+        winsB: draft.winsB,
+        draws: draft.draws,
+        agreedDraw: false,
+      }).then((result) => {
       setSavingResult(false);
       if (result.ok) {
         setDraft(null);
@@ -160,6 +259,9 @@ export function PrereleaseEventPanel({ gameId }: { gameId: number }) {
 
   const openKit = () => {
     const params = new URLSearchParams({ [PRERELEASE_EVENT_PARAM]: String(eventId), [RETURN_GAME_PARAM]: String(gameId) });
+    if (sealedCommander) {
+      params.set(SEALED_COMMANDER_PARAM, '1');
+    }
     navigate(`${generatePath(RouteEnum.DECKS)}?${params.toString()}`);
   };
 
@@ -182,7 +284,9 @@ export function PrereleaseEventPanel({ gameId }: { gameId: number }) {
   return (
     <section className="border-t border-border-strong pt-6 space-y-6" aria-label={t('PrereleaseEventPanel.heading')}>
       <div className="space-y-2 text-center">
-        <div className={HEADING_CLASS}>{t('PrereleaseEventPanel.heading')}</div>
+        <div className={HEADING_CLASS}>
+          {sealedCommander ? t('PrereleaseEventPanel.headingCommander') : t('PrereleaseEventPanel.heading')}
+        </div>
         <p className="text-sm text-text-secondary" role="status">
           {finished
             ? t('PrereleaseEventPanel.finished')
@@ -190,6 +294,10 @@ export function PrereleaseEventPanel({ gameId }: { gameId: number }) {
               ? t('PrereleaseEventPanel.notStarted')
               : t('PrereleaseEventPanel.round', { round, max: maxRounds })}
         </p>
+        {!finished && round > 0 && <RoundClock endsAt={Number(pairings?.roundEndTime ?? 0)} />}
+        {eventCode !== '' && (
+          <p className="text-xs text-text-muted">{t('PrereleaseEventPanel.eventCode', { code: eventCode })}</p>
+        )}
         {round === 0 && !finished && (
           <p className="text-xs text-text-muted">{t('PrereleaseEventPanel.outsideDeck')}</p>
         )}
@@ -236,56 +344,77 @@ export function PrereleaseEventPanel({ gameId }: { gameId: number }) {
               </tr>
             </thead>
             <tbody>
-              {pairings.tables.map((table) => (
-                <tr key={table.table} className={table === myTable ? 'text-text-primary font-semibold' : undefined}>
-                  <td className={CELL}>{table.table}</td>
-                  <td className={CELL}>
-                    {table.playerB
-                      ? t('PrereleaseEventPanel.versus', { a: table.playerA, b: table.playerB })
-                      : t('PrereleaseEventPanel.byeFor', { name: table.playerA })}
-                  </td>
-                  <td className={`${CELL} text-right whitespace-nowrap`}>
-                    {isHost && !finished && table.playerB !== '' && (
-                      <Button
-                        size="sm"
-                        icon={<Pencil size={12} aria-hidden />}
-                        onClick={() => {
-                          setResultFailed(false);
-                          setDraft({ table: table.table, winsA: 0, winsB: 0, draws: 0 });
-                        }}
-                        aria-label={t('PrereleaseEventPanel.result.edit', { table: table.table })}
-                      >
-                        {t('PrereleaseEventPanel.result.open')}
-                      </Button>
-                    )}
-                    {table.gameId > 0 && table !== myTable && (
-                      <Button
-                        size="sm"
-                        icon={<Eye size={12} aria-hidden />}
-                        onClick={() => goToTable(table.gameId, true)}
-                        aria-label={t('PrereleaseEventPanel.watchTable', { table: table.table })}
-                      >
-                        {t('PrereleaseEventPanel.watch')}
-                      </Button>
-                    )}
-                  </td>
-                </tr>
-              ))}
+              {pairings.tables.map((table) => {
+                const names = tablePlayers(table);
+                return (
+                  <tr key={table.table} className={table === myTable ? 'text-text-primary font-semibold' : undefined}>
+                    <td className={CELL}>{table.table}</td>
+                    <td className={CELL}>
+                      {names.length > 2
+                        ? tableLabel(names)
+                        : names.length === 2
+                          ? t('PrereleaseEventPanel.versus', { a: names[0], b: names[1] })
+                          : t('PrereleaseEventPanel.byeFor', { name: names[0] ?? '' })}
+                    </td>
+                    <td className={`${CELL} text-right whitespace-nowrap`}>
+                      {!table.hasResult && table.gameId > 0 && (
+                        <span className="mr-2 text-xs text-text-muted">{t('PrereleaseEventPanel.resultPending')}</span>
+                      )}
+                      {isHost && !finished && names.length > 1 && (
+                        <Button
+                          size="sm"
+                          icon={<Pencil size={12} aria-hidden />}
+                          onClick={() => {
+                            setResultFailed(false);
+                            setDraft(sealedCommander
+                              ? { table: table.table, winsA: 0, winsB: 0, draws: 0, winner: names[0], draw: false }
+                              : { table: table.table, winsA: 0, winsB: 0, draws: 0 });
+                          }}
+                          aria-label={t('PrereleaseEventPanel.result.edit', { table: table.table })}
+                        >
+                          {t('PrereleaseEventPanel.result.open')}
+                        </Button>
+                      )}
+                      {table.gameId > 0 && table !== myTable && (
+                        <Button
+                          size="sm"
+                          icon={<Eye size={12} aria-hidden />}
+                          onClick={() => goToTable(table.gameId, true)}
+                          aria-label={t('PrereleaseEventPanel.watchTable', { table: table.table })}
+                        >
+                          {t('PrereleaseEventPanel.watch')}
+                        </Button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
           {draft && (() => {
             const table = pairings.tables.find((row) => row.table === draft.table);
-            return table && (
-              <ResultEditor
-                draft={draft}
-                playerA={table.playerA}
-                playerB={table.playerB}
-                saving={savingResult}
-                onChange={setDraft}
-                onSave={saveResult}
-                onCancel={() => setDraft(null)}
-              />
-            );
+            return table && (sealedCommander
+              ? (
+                <PodResultEditor
+                  draft={draft}
+                  players={tablePlayers(table)}
+                  saving={savingResult}
+                  onChange={setDraft}
+                  onSave={saveResult}
+                  onCancel={() => setDraft(null)}
+                />
+              )
+              : (
+                <ResultEditor
+                  draft={draft}
+                  playerA={table.playerA}
+                  playerB={table.playerB}
+                  saving={savingResult}
+                  onChange={setDraft}
+                  onSave={saveResult}
+                  onCancel={() => setDraft(null)}
+                />
+              ));
           })()}
           {resultFailed && (
             <p role="alert" className="text-xs text-danger">{t('PrereleaseEventPanel.result.failed')}</p>

@@ -1,4 +1,4 @@
-import { parseEffectLine, parseEffectLines } from './effectLines';
+import { groupEffectLines, parseEffectLine, parseEffectLines } from './effectLines';
 
 describe('parseEffectLine', () => {
   it('splits a line into the source and its description', () => {
@@ -43,5 +43,75 @@ describe('parseEffectLines', () => {
     const lines = ['B: two.', 'A: one.', 'no separator'];
     expect(parseEffectLines(lines)).toEqual(lines.map(parseEffectLine));
     expect(parseEffectLines(lines).map((line) => line.source)).toEqual(['B', 'A', 'no separator']);
+  });
+});
+
+describe('parseEffectLine duration', () => {
+  it.each([
+    ['Giant Growth: Test Bear gets +3/+3 until end of turn.', 'endOfTurn'],
+    ['Giant Growth: Test Bear gets +3/+3 until your next turn.', 'nextTurn'],
+    ['Giant Growth: Test Bear gets +3/+3 until the end of your next turn.', 'nextTurn'],
+    ['Giant Growth: Test Bear gets +3/+3 until end of combat.', 'endOfCombat'],
+  ])('reads the duration of %s', (line, duration) => {
+    expect(parseEffectLine(line).duration).toBe(duration);
+  });
+
+  it.each([
+    ['UNTIL END OF TURN', 'endOfTurn'],
+    ['Until Your Next Turn', 'nextTurn'],
+    ['UNTIL THE END OF YOUR NEXT TURN', 'nextTurn'],
+    ['Until End Of Combat', 'endOfCombat'],
+  ])('reads "%s" case-insensitively', (phrase, duration) => {
+    expect(parseEffectLine(`Giant Growth: Test Bear gets +3/+3 ${phrase}.`).duration).toBe(duration);
+  });
+
+  it('reads "until the end of your next turn" as next turn, not end of turn', () => {
+    expect(parseEffectLine('Giant Growth: Test Bear gets +3/+3 until the end of your next turn.').duration)
+      .toBe('nextTurn');
+  });
+
+  it.each([
+    'Giant Growth: Test Bear gets +3/+3.',
+    'Giant Growth: for as long as you control Test Bear, it gets +3/+3.',
+    'Fog Bank',
+  ])('leaves "%s" without a duration', (line) => {
+    expect(parseEffectLine(line).duration).toBeUndefined();
+  });
+});
+
+describe('groupEffectLines', () => {
+  it('returns no groups for no lines', () => {
+    expect(groupEffectLines([])).toEqual([]);
+  });
+
+  it('merges every line of one source into a single group', () => {
+    const groups = groupEffectLines(parseEffectLines(['Giant Growth: one.', 'Giant Growth: two.']));
+    expect(groups).toHaveLength(1);
+    expect(groups[0]).toMatchObject({ source: 'Giant Growth', emblem: false });
+    expect(groups[0].lines.map((line) => line.description)).toEqual(['one.', 'two.']);
+  });
+
+  it('keeps different sources apart and in first-appearance order', () => {
+    const groups = groupEffectLines(parseEffectLines(['B: two.', 'A: one.', 'B: again.']));
+    expect(groups.map((group) => group.source)).toEqual(['B', 'A']);
+    expect(groups[0].lines.map((line) => line.description)).toEqual(['two.', 'again.']);
+  });
+
+  it('puts an emblem group before a card group listed first', () => {
+    const groups = groupEffectLines(parseEffectLines([
+      'Giant Growth: Test Bear gets +3/+3.',
+      'Emblem — Elspeth: Creatures you control get +2/+2.',
+      'Giant Growth: Test Bear gets +1/+1.',
+    ]));
+    expect(groups.map((group) => [group.source, group.emblem])).toEqual([
+      ['Emblem — Elspeth', true],
+      ['Giant Growth', false],
+    ]);
+  });
+
+  it('keeps every description text unchanged', () => {
+    const groups = groupEffectLines(parseEffectLines(['A: one: two.', 'B: three.', 'A: four.']));
+    expect(groups.flatMap((group) => group.lines.map((line) => line.description)))
+      .toEqual(['one: two.', 'four.', 'three.']);
   });
 });

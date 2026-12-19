@@ -196,4 +196,65 @@ describe('GameLobby — prerelease event', () => {
     expect(navigateSpy).not.toHaveBeenCalledWith('/game/41');
     expect(screen.getByRole('button', { name: 'PrereleaseEventPanel.goToTable' })).toBeInTheDocument();
   });
+
+  it('shows Commander pods and records a pod winner', async () => {
+    const state = eventState();
+    state.games.games[1].info.sealedCommander = true;
+    const webClient = createMockWebClient() as unknown as WebClient;
+    const { store } = renderWithProviders(<GameLobby gameId={1} />, { preloadedState: state, webClient });
+    act(() => {
+      store.dispatch(games.Actions.prereleasePairings({
+        gameId: 1,
+        pairings: create(Event_PrereleasePairingsSchema, {
+          round: 1,
+          maxRounds: 3,
+          tables: [
+            { table: 1, players: ['Alice', 'Bob', 'Cara', 'Dan'], gameId: 41 },
+            { table: 2, players: ['Eve'], gameId: 0 },
+          ],
+        }),
+      }));
+    });
+    expect(screen.getByText('Alice vs Bob vs Cara vs Dan')).toBeInTheDocument();
+    expect(screen.getAllByText('PrereleaseEventPanel.resultPending')).toHaveLength(1); // the bye has no game
+    fireEvent.click(screen.getByRole('button', { name: 'PrereleaseEventPanel.result.edit' }));
+    const editor = screen.getByRole('group', { name: 'PrereleaseEventPanel.result.label' });
+    fireEvent.change(within(editor).getByRole('combobox'), { target: { value: 'Cara' } });
+    fireEvent.click(within(editor).getByRole('button', { name: 'PrereleaseEventPanel.result.save' }));
+    await waitFor(() => expect(webClient.request.rooms.prereleaseSetResult).toHaveBeenCalledWith(1, {
+      eventId: 1, round: 1, table: 1, agreedDraw: false, winners: ['Cara'],
+    }));
+  });
+
+  it('shows the round clock the server sends', () => {
+    const { store } = renderEvent();
+    act(() => {
+      store.dispatch(games.Actions.prereleasePairings({
+        gameId: 1,
+        pairings: create(Event_PrereleasePairingsSchema, {
+          round: 1,
+          maxRounds: 3,
+          roundEndTime: BigInt(Math.floor(Date.now() / 1000) + 90),
+        }),
+      }));
+    });
+    expect(screen.getByRole('timer')).toBeInTheDocument();
+  });
+
+  it('shows the event code', () => {
+    const state = eventState();
+    state.games.games[1].info.prereleaseEventCode = 'ABC234';
+    const webClient = createMockWebClient() as unknown as WebClient;
+    renderWithProviders(<GameLobby gameId={1} />, { preloadedState: state, webClient });
+    expect(screen.getByText('PrereleaseEventPanel.eventCode')).toBeInTheDocument();
+  });
+
+  it('opens the Commander kit from a sealed Commander event', () => {
+    const state = eventState();
+    state.games.games[1].info.sealedCommander = true;
+    const webClient = createMockWebClient() as unknown as WebClient;
+    renderWithProviders(<GameLobby gameId={1} />, { preloadedState: state, webClient });
+    fireEvent.click(screen.getByRole('button', { name: 'PrereleaseEventPanel.openKit' }));
+    expect(navigateSpy).toHaveBeenLastCalledWith('/decks?prereleaseEvent=1&game=1&sealedCommander=1');
+  });
 });

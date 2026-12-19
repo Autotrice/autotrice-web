@@ -42,17 +42,23 @@ export default function MatchStatus() {
   const score = game.matchScore;
   const decided = score?.decided ?? false;
   const offeredBy = game.drawOfferedBy;
+  // A sealed Commander pod is one game of up to four: no best-of-3 count, but draw offers work (all must accept).
+  const pod = game.info.commanderRules;
   const canAct = !readOnly && !isSpectator && !decided && commands != null && localPlayerId != null;
   const offererName = offeredBy != null
     ? game.players[offeredBy]?.properties.userInfo?.name ?? t('GameLog.player.number', { id: offeredBy })
     : '';
-  const scoreText = score && score.players.length === 2
-    ? t('MatchStatus.score', {
-      a: score.players[0].playerName,
-      winsA: score.players[0].wins,
-      b: score.players[1].playerName,
-      winsB: score.players[1].wins,
-    })
+  const scoreText = score
+    ? pod
+      ? score.players.map((line) => `${line.playerName} ${line.wins}`).join(' · ')
+      : score.players.length === 2
+        ? t('MatchStatus.score', {
+          a: score.players[0].playerName,
+          winsA: score.players[0].wins,
+          b: score.players[1].playerName,
+          winsB: score.players[1].wins,
+        })
+        : ''
     : '';
 
   return (
@@ -61,7 +67,9 @@ export default function MatchStatus() {
         <Trophy className="h-3.5 w-3.5 shrink-0 text-accent" aria-hidden="true" />
         {decided
           ? (score?.agreedDraw ? t('MatchStatus.drawn') : t('MatchStatus.over', { score: scoreText }))
-          : t('MatchStatus.game', { game: Math.min((score?.gamesPlayed ?? 0) + 1, MATCH_GAMES), of: MATCH_GAMES })}
+          : pod
+            ? t('MatchStatus.pod')
+            : t('MatchStatus.game', { game: Math.min((score?.gamesPlayed ?? 0) + 1, MATCH_GAMES), of: MATCH_GAMES })}
         {!decided && scoreText && <span className="text-text-muted">{` · ${scoreText}`}</span>}
       </span>
       {!decided && offeredBy != null && offeredBy === localPlayerId && (

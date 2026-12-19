@@ -10,7 +10,7 @@ import { cx } from '@app/utils';
 import { useCardPreviewActions } from '../ui/CardPreviewContext';
 import { useGameId } from '../ui/GameIdContext';
 import { GAME_FOCUS_RING } from '../ui/focusRing';
-import { parseEffectLines, type EffectLine } from './effectLines';
+import { groupEffectLines, parseEffectLines, type EffectGroup } from './effectLines';
 
 const NONE: readonly string[] = [];
 
@@ -28,16 +28,29 @@ const rowClass = cx(
 
 const sourceClass = 'font-semibold text-text-primary';
 
-/** One effect line: its source (a card or an emblem) and what the effect does. */
-function EffectLineItem({ effect }: { effect: EffectLine }) {
+const durationPillClass =
+  'ml-1 inline-flex shrink-0 items-center rounded-full border border-border-subtle bg-bg-elevated px-1.5 py-px '
+  + 'align-middle text-[10px] font-medium text-text-secondary';
+
+/** Static map so the i18n checker sees every duration key. */
+const DURATION_KEYS = {
+  endOfTurn: 'EffectsStatus.duration.endOfTurn',
+  nextTurn: 'EffectsStatus.duration.nextTurn',
+  endOfCombat: 'EffectsStatus.duration.endOfCombat',
+} as const;
+
+/** One effect group: its source (a card or an emblem) and every effect that source causes. */
+function EffectGroupItem({ group }: { group: EffectGroup }) {
   const { t } = useTranslation();
   const { setHoveredCard, showCardInfo } = useCardPreviewActions();
   // Whether this row put the preview up, so leaving it never clears another card's preview.
   const previewing = useRef(false);
-  const card = { name: effect.source };
+  const card = { name: group.source };
+  // The first description keeps the ": " separator; later ones are continuation lines.
+  const firstDescription = group.lines.findIndex((line) => line.description);
 
   const startPreview = () => {
-    if (effect.emblem) {
+    if (group.emblem) {
       return;
     }
     previewing.current = true;
@@ -51,7 +64,7 @@ function EffectLineItem({ effect }: { effect: EffectLine }) {
     setHoveredCard(null);
   };
   const openCardInfo = () => {
-    if (!effect.emblem) {
+    if (!group.emblem) {
       showCardInfo(card);
     }
   };
@@ -61,6 +74,7 @@ function EffectLineItem({ effect }: { effect: EffectLine }) {
       role="menuitem"
       tabIndex={-1}
       className={rowClass}
+      data-effect-emblem={group.emblem ? 'true' : undefined}
       onKeyDown={(event) => {
         if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) {
           return;
@@ -69,14 +83,14 @@ function EffectLineItem({ effect }: { effect: EffectLine }) {
         openCardInfo();
       }}
     >
-      {effect.emblem && <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" aria-hidden="true" />}
+      {group.emblem && <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" aria-hidden="true" />}
       <span className="min-w-0 whitespace-normal">
         <span
           data-effect-source
-          role={effect.emblem ? undefined : 'button'}
-          tabIndex={effect.emblem ? undefined : 0}
-          title={effect.emblem ? undefined : t('EffectsStatus.lookup', { source: effect.source })}
-          className={effect.emblem ? sourceClass : cx(sourceClass, 'underline-offset-2 hover:underline', GAME_FOCUS_RING)}
+          role={group.emblem ? undefined : 'button'}
+          tabIndex={group.emblem ? undefined : 0}
+          title={group.emblem ? undefined : t('EffectsStatus.lookup', { source: group.source })}
+          className={group.emblem ? sourceClass : cx(sourceClass, 'underline-offset-2 hover:underline', GAME_FOCUS_RING)}
           onMouseEnter={startPreview}
           onMouseLeave={stopPreview}
           onFocus={startPreview}
@@ -90,9 +104,20 @@ function EffectLineItem({ effect }: { effect: EffectLine }) {
             openCardInfo();
           }}
         >
-          {effect.source}
+          {group.source}
         </span>
-        {effect.description && <span className="text-text-muted">{`: ${effect.description}`}</span>}
+        {group.lines.map((line, index) =>
+          line.description ? (
+            <span key={index} className="block text-text-muted">
+              {index === firstDescription ? `: ${line.description}` : line.description}
+              {line.duration && (
+                <span data-effect-duration className={durationPillClass}>
+                  {t(DURATION_KEYS[line.duration])}
+                </span>
+              )}
+            </span>
+          ) : null,
+        )}
       </span>
     </div>
   );
@@ -100,15 +125,16 @@ function EffectLineItem({ effect }: { effect: EffectLine }) {
 
 /**
  * The lasting effects in force, from the server (cockatrice-commander#1225): emblems, until-end-of-turn and delayed
- * effects, one line each. A chip in the turn bar with the count; clicking it lists the lines, each split into the
- * source that caused it and what it does. A non-emblem source previews its card on hover/focus and opens it on click.
- * Renders nothing while none are in force.
+ * effects, grouped by the source that caused them. A chip in the turn bar with the count; clicking it lists the
+ * groups, each split into the source and every effect it causes, with a pill naming the duration when the server
+ * text does. A non-emblem source previews its card on hover/focus and opens it on click. Renders nothing while none
+ * are in force.
  */
 export default function EffectsStatus() {
   const { t } = useTranslation();
   const gameId = useGameId();
   const effects = useAppSelector((state) => (gameId != null ? games.Selectors.getEffects(state, gameId) : NONE));
-  const lines = useMemo(() => parseEffectLines(effects), [effects]);
+  const groups = useMemo(() => groupEffectLines(parseEffectLines(effects)), [effects]);
   const [anchor, setAnchor] = useState<MenuAnchor | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
@@ -134,8 +160,8 @@ export default function EffectsStatus() {
       </button>
       {anchor && (
         <Menu anchor={anchor} label={label} onClose={() => setAnchor(null)} triggerRef={triggerRef} className="max-w-md">
-          {lines.map((effect, index) => (
-            <EffectLineItem key={`${index}:${effect.source}`} effect={effect} />
+          {groups.map((group) => (
+            <EffectGroupItem key={group.source} group={group} />
           ))}
         </Menu>
       )}

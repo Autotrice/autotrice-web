@@ -1,8 +1,12 @@
 {
   "PrereleaseEventPanel": {
     "heading": "Prerelease event",
+    "headingCommander": "Sealed Commander event",
     "notStarted": "Waiting for the host to start round 1. Open your kit and build your deck meanwhile.",
     "round": "Round {round} of {max}",
+    "timeLeft": "{minutes}:{seconds} left in the round",
+    "timeUp": "Round time is up. The host ends the round.",
+    "eventCode": "Event code {code}: share it to reopen this event after a restart.",
     "finished": "The event is over. Final standings below.",
     "openKit": "Open your kit",
     "outsideDeck": "Built a deck before the event? Pick it at your table: its main deck and sideboard become your event pool, kept for every round.",
@@ -13,6 +17,7 @@
     "table": "Table",
     "players": "Players",
     "versus": "{a} vs {b}",
+    "resultPending": "Result pending",
     "byeFor": "{name} (bye)",
     "watch": "Watch",
     "watchTable": "Watch table {table}",
@@ -33,6 +38,8 @@
       "label": "Result for table {table}",
       "wins": "{name} won",
       "draws": "Drawn games",
+      "winner": "Winner",
+      "draw": "Draw",
       "save": "Save result",
       "failed": "The server didn't take that result. A player needs 2 wins, or the games must add up to a finished match."
     },

@@ -7,6 +7,7 @@ import { BASIC_LANDS, type BasicLandName } from '../prerelease/basicPrintings';
 import {
   boosterKindFor, kitCards, openPrereleaseKit, PACKS_PER_KIT, seededRng, type PrereleaseKit, type SealedCard,
 } from '../prerelease/collation';
+import { basicIdentity, colorIdentityOf, pruneToIdentity } from '../prerelease/commanderSealed';
 import { eventSetCode, kitFromPoolEntries, kitToPoolEntries } from '../prerelease/eventPool';
 import { defaultBasicPrintings, NO_BASICS, packArt, type BasicCounts } from '../prerelease/sealedBuild';
 import { sealedPoolCod } from '../prerelease/sealedCod';
@@ -28,6 +29,16 @@ export interface PrereleaseDeckDialogProps {
    * opening a new kit, and a new kit is submitted the moment it is opened, so it can't be rerolled.
    */
   event?: PrereleaseEventPool;
+  /**
+   * Sealed Commander: build a Commander deck (commander, colour identity). `deckSize` (100) includes the commander;
+   * `singleton` defaults on, and a Commander draft turns it off.
+   */
+  commander?: SealedCommanderMode;
+}
+
+export interface SealedCommanderMode {
+  deckSize?: number;
+  singleton?: boolean;
 }
 
 export interface PrereleaseEventPool {
@@ -77,7 +88,7 @@ function randomSeed(): number {
   return crypto.getRandomValues(new Uint32Array(1))[0];
 }
 
-export function PrereleaseDeckDialog({ open, onClose, onCreate, seed, event }: PrereleaseDeckDialogProps) {
+export function PrereleaseDeckDialog({ open, onClose, onCreate, seed, event, commander }: PrereleaseDeckDialogProps) {
   const { t } = useTranslation();
   const titleId = useId();
   const [sets, setSets] = useState<PrereleaseSet[] | null>(null);
@@ -86,6 +97,7 @@ export function PrereleaseDeckDialog({ open, onClose, onCreate, seed, event }: P
   const [opened, setOpened] = useState<ReadonlySet<number>>(new Set());
   const [inDeck, setInDeck] = useState<ReadonlySet<number>>(new Set());
   const [basics, setBasics] = useState<BasicCounts>(NO_BASICS);
+  const [commanderIndex, setCommanderIndex] = useState<number | null>(null);
   const [name, setName] = useState('');
   const [saveFailed, setSaveFailed] = useState(false);
   /** The pool came back from the event's server copy rather than from opening packs here. */
@@ -142,13 +154,42 @@ export function PrereleaseDeckDialog({ open, onClose, onCreate, seed, event }: P
 
   const chosen = sets?.find((s) => s.code === setCode);
   const allCards = step.kind === 'reveal' ? kitCards(step.kit) : [];
-  const toggleCard = (index: number) => setInDeck((current) => {
-    const next = new Set(current);
-    if (!next.delete(index)) {
-      next.add(index);
+  const toggleCard = (index: number) => {
+    if (commander && !inDeck.has(index)) {
+      const card = allCards[index];
+      const commanderName = commanderIndex !== null ? allCards[commanderIndex]?.name : undefined;
+      const already = commander.singleton !== false
+        && allCards.some((c, i) => i !== index && inDeck.has(i) && c.name === card.name);
+      if (already || (commander.singleton !== false && card.name === commanderName)) {
+        return;
+      }
     }
-    return next;
-  });
+    setInDeck((current) => {
+      const next = new Set(current);
+      if (!next.delete(index)) {
+        next.add(index);
+      }
+      return next;
+    });
+  };
+  const chooseCommander = (index: number | null) => {
+    setCommanderIndex(index);
+    const identity = index === null ? null : new Set(colorIdentityOf(allCards[index]));
+    setInDeck((current) => {
+      const next = pruneToIdentity(current, allCards, identity);
+      if (index !== null) {
+        next.delete(index);
+      }
+      return next;
+    });
+    if (identity) {
+      // Basic lands carry their own colour identity: keep only what the commander may play.
+      setBasics((b) => Object.fromEntries(BASIC_LANDS.map((land) => {
+        const color = basicIdentity(land);
+        return [land, color === '' || identity.has(color) ? b[land] : 0];
+      })) as BasicCounts);
+    }
+  };
 
   /** Shows the event pool the server kept: straight to building, nothing to reopen. */
   const restore = async (entries: PrereleasePoolEntry[], mine: number) => {
@@ -166,6 +207,7 @@ export function PrereleaseDeckDialog({ open, onClose, onCreate, seed, event }: P
       setOpened(new Set([0]));
       setInDeck(new Set());
       setBasics(NO_BASICS);
+      setCommanderIndex(null);
       setRestored(true);
       setStep({
         kind: 'reveal',
@@ -227,6 +269,7 @@ export function PrereleaseDeckDialog({ open, onClose, onCreate, seed, event }: P
       setOpened(new Set());
       setInDeck(new Set());
       setBasics(NO_BASICS);
+      setCommanderIndex(null);
       setStep({
         kind: 'reveal',
         phase: 'packs',
@@ -253,6 +296,8 @@ export function PrereleaseDeckDialog({ open, onClose, onCreate, seed, event }: P
     const sent = onCreate(sealedPoolCod(deckName, description, step.kit, step.set.code, {
       inDeck,
       basics: BASIC_LANDS.map((land) => ({ name: land, count: basics[land], printing: step.basicPrintings[land] })),
+      commander: commander !== undefined,
+      commanderIndex,
     }));
     setSaveFailed(!sent);
     if (sent) {
@@ -308,6 +353,12 @@ export function PrereleaseDeckDialog({ open, onClose, onCreate, seed, event }: P
             onToggle={toggleCard}
             onBasic={(land, delta) => setBasics((b) => ({ ...b, [land]: Math.max(0, b[land] + delta) }))}
             onBack={restored ? undefined : () => setStep({ ...step, phase: 'packs' })}
+            commander={commander ? {
+              commanderIndex,
+              onCommander: chooseCommander,
+              ...(commander.deckSize !== undefined ? { deckSize: commander.deckSize } : {}),
+              ...(commander.singleton !== undefined ? { singleton: commander.singleton } : {}),
+            } : undefined}
             footer={(
               <div className="px-5 py-3 border-t border-border-subtle flex flex-wrap items-end gap-3">
                 <label className="block min-w-[240px] flex-1">
@@ -351,7 +402,9 @@ export function PrereleaseDeckDialog({ open, onClose, onCreate, seed, event }: P
         {step.kind !== 'reveal' && (
           <>
             <div className="px-5 py-4 space-y-3">
-              <p className="text-sm text-text-secondary">{t('PrereleaseDeckDialog.intro', { packs: PACKS_PER_KIT })}</p>
+              <p className="text-sm text-text-secondary">
+                {t(commander ? 'PrereleaseDeckDialog.introCommander' : 'PrereleaseDeckDialog.intro', { packs: PACKS_PER_KIT })}
+              </p>
               {step.kind === 'error' && (
                 <p role="alert" className="text-sm text-danger">{t(ERROR_TEXT_KEYS[step.reason])}</p>
               )}

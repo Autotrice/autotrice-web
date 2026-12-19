@@ -231,7 +231,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     activateAbilityCommands,
     onActivateFailed: onTapAbilityFailed,
   });
-  const serverManaSourceNames = useServerManaSources(
+  const serverManaSources = useServerManaSources(
     gameId,
     isSelf && automateCardEffects && !readOnly && canQueryCardSupport,
     queryCardSupport,
@@ -250,9 +250,13 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     activeManaChoice,
     pendingManaChoiceCount,
     chooseManaColor,
+    unpickManaColor,
+    chooseManaX,
     chooseSacrifice,
+    chooseSpend,
     dismissManaChoice,
     dismissAllManaChoices,
+    manaPoolNotes,
   } = useLandTapMana({
     isSelf,
     manaCounters,
@@ -261,7 +265,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     landManaContext,
     onSay,
     serverMana,
-    serverManaSourceNames,
+    serverManaSources,
   });
   const { showCardInfo } = useCardPreviewActions();
   const relatedViewItemsFor = (cardName: string): ContextMenuItem[] =>
@@ -712,12 +716,16 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     battlefieldMenuItems,
     bottomLibraryItems,
     boxRef,
+    canAct: model.permissions.canAct,
     cardCommands,
     cardContextMenu,
     cardMetaByName,
     cardOps,
     chooseManaColor,
+    unpickManaColor,
+    chooseManaX,
     chooseSacrifice,
+    chooseSpend,
     closeSeatCardMenu,
     commanderCounters,
     counterCommands,
@@ -765,6 +773,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     life,
     lifeControl,
     manaCounters,
+    manaPoolNotes,
     marquee,
     menuOwnerId,
     name,

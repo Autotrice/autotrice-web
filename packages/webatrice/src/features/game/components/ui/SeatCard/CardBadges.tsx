@@ -134,6 +134,29 @@ export const PhasedOutBadge = memo(function PhasedOutBadge() {
   );
 });
 
+/**
+ * "Token" badge for a permanent the server marks with `destroy_on_zone_change`
+ * (a token, including a token copy of a card). Informational only.
+ */
+export const TokenBadge = memo(function TokenBadge() {
+  const { t } = useTranslation();
+  return (
+    <span
+      data-token="true"
+      title={t('SeatCard.tokenTitle')}
+      aria-label={t('SeatCard.tokenTitle')}
+      role="img"
+      className={
+        'inline-block rounded bg-over-art-backdrop px-1 py-[1px] '
+        + 'font-bold leading-none text-over-art-text shadow'
+      }
+      style={{ fontSize: 'calc(var(--card-width, 72px) * 0.13)' }}
+    >
+      {t('SeatCard.tokenBadge')}
+    </span>
+  );
+});
+
 /** "Suspected" badge for a permanent the server reports as `suspected` (menace, can't block). Informational only. */
 export const SuspectedBadge = memo(function SuspectedBadge() {
   const { t } = useTranslation();

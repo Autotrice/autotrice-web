@@ -11,10 +11,11 @@ import {
   Response_TapForMana_OptionSchema,
   Response_TapForManaSchema,
   ResponseSchema,
+  ServerInfo_ManaPoolSchema,
 } from '../../generated';
 import { makeCallbackHelpers } from '../../testing/callback-helpers';
 import { CommandFailure } from '../../types/CommandFailure';
-import { tapForMana, type TapForManaResult } from './tapForMana';
+import { lettersOfManaPool, manaPoolOfLetters, tapForMana, type TapForManaResult } from './tapForMana';
 import { undoMana } from './undoMana';
 
 const send = WebClient.instance.protobuf.sendGameCommand as Mock;
@@ -129,6 +130,29 @@ describe('tapForMana', () => {
       }],
       sacrificeCandidates: [42, 43],
     }]);
+  });
+
+  // cockatrice-commander#1164: a Signet's {1} payable from {U} or {B}.
+  it('sends the spend pick and reports the spend options as mana letters', () => {
+    const results = tapAndCapture({ cardId: 7, abilityIndex: 0, spend: manaPoolOfLetters('B') });
+    expect(send).toHaveBeenCalledWith(
+      gameId,
+      Command_TapForMana_ext,
+      expect.objectContaining({ cardId: 7, spend: expect.objectContaining({ b: 1, u: 0 }) }),
+      expect.anything(),
+    );
+    getLastSendOpts().onSuccess(create(Response_TapForManaSchema, {
+      needsChoice: true,
+      amount: 2,
+      abilityIndex: 0,
+      spendOptions: [create(ServerInfo_ManaPoolSchema, { u: 1 }), create(ServerInfo_ManaPoolSchema, { b: 1 })],
+    }));
+    expect(results).toEqual([{ status: 'needsChoice', abilityIndex: 0, options: [], amount: 2, spendOptions: ['U', 'B'] }]);
+  });
+
+  it('converts between pools and mana letters in WUBRGC order', () => {
+    expect(lettersOfManaPool({ g: 1, u: 2, c: 1 })).toBe('UUGC');
+    expect(manaPoolOfLetters('ub')).toEqual({ w: 0, u: 1, b: 1, r: 0, g: 0, c: 0 });
   });
 
   it('reports a FunctionNotAllowed refusal as unsupported, with the reason', () => {

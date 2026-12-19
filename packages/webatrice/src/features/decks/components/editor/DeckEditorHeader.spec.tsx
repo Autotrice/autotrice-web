@@ -43,6 +43,8 @@ function renderHeader(overrides: Partial<DeckEditorHeaderProps> = {}) {
     prices: emptyPriceLookup(),
     pricesLoading: false,
     isMtg: true,
+    filter: '',
+    onFilterChange: vi.fn(),
     ...overrides,
   };
   renderWithProviders(
@@ -151,5 +153,39 @@ describe('DeckEditorHeader', () => {
   it('shows the bracket the editor validated', () => {
     renderHeader({ bracketLevel: 3 });
     expect(screen.getByTitle('DeckHeader.bracketHint')).toHaveTextContent('DeckBracket.bracket 3 · DeckBracket.level.3');
+  });
+
+  it('labels the filter input and reports typing', () => {
+    const props = renderHeader();
+    const input = screen.getByRole('searchbox', { name: 'DeckHeader.filterLabel' });
+    fireEvent.change(input, { target: { value: 'bolt' } });
+    expect(props.onFilterChange).toHaveBeenCalledWith('bolt');
+  });
+
+  it('hides the clear button while the filter is empty', () => {
+    renderHeader();
+    expect(screen.queryByRole('button', { name: 'DeckHeader.filterClear' })).toBeNull();
+  });
+
+  it('clears the filter from the clear button', () => {
+    const props = renderHeader({ filter: 'bolt' });
+    fireEvent.click(screen.getByRole('button', { name: 'DeckHeader.filterClear' }));
+    expect(props.onFilterChange).toHaveBeenCalledWith('');
+  });
+
+  it('clears the filter with Escape', () => {
+    const props = renderHeader({ filter: 'bolt' });
+    fireEvent.keyDown(screen.getByRole('searchbox', { name: 'DeckHeader.filterLabel' }), { key: 'Escape' });
+    expect(props.onFilterChange).toHaveBeenCalledWith('');
+  });
+
+  it('shows the match count while filtering', () => {
+    renderHeader({ filter: 'bolt', matchCount: 3 });
+    expect(screen.getByText('DeckHeader.filterMatches')).toBeInTheDocument();
+  });
+
+  it('hides the match count without a filter', () => {
+    renderHeader({ matchCount: 3 });
+    expect(screen.queryByText('DeckHeader.filterMatches')).toBeNull();
   });
 });

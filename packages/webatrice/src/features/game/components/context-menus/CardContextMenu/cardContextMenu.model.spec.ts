@@ -186,6 +186,11 @@ describe('buildCardContextMenu', () => {
     ]);
   });
 
+  it('labels oil in the add-counter submenu like the other counters', () => {
+    const rows = tree(buildCardContextMenu(makeArgs()));
+    expect(rows).toContain('  Add oil counter');
+  });
+
   it('surfaces active card counters with remove and set actions at the top of Card counters', () => {
     const onRemoveCardCounter = vi.fn();
     const onSetCardCounter = vi.fn();

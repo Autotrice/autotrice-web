@@ -8,9 +8,11 @@ import {
   parseManaCostPips,
   resolveBattlefieldMana,
   resolveCardManaCost,
+  resolveCounterManaAbility,
   resolveLandMana,
   resolveLandTapOptions,
   resolveLandTapSideEffect,
+  resolveManaRestrictionNote,
   resolveTapManaEntries,
   resolveTapManaProduction,
   stripReminderAndQuotedText,
@@ -646,6 +648,68 @@ describe('mana rocks, mana dorks, and multi-mana lands', () => {
   });
 });
 
+describe('combination mana sources (filter lands)', () => {
+  it('asks one pick per mana for filter lands and any-combination wording', () => {
+    const filter: SeatCardMeta = { typeLine: 'Land', text: '{T}: Add {U}{U}, {U}{B}, or {B}{B}.' };
+    const combination: SeatCardMeta = { typeLine: 'Land', text: '{T}: Add two mana in any combination of {U} and {B}.' };
+    const ctx = makeCtx([['Sunken Ruins', filter], ['Combo Land', combination]]);
+
+    expect(resolveTapManaProduction({ name: 'Sunken Ruins' }, filter, ctx)).toEqual({
+      mode: 'choose',
+      options: ['U', 'B'],
+      amount: 2,
+      combination: true,
+    });
+    expect(resolveTapManaProduction({ name: 'Combo Land' }, combination, ctx)).toEqual({
+      mode: 'choose',
+      options: ['U', 'B'],
+      amount: 2,
+      combination: true,
+    });
+  });
+
+  it('keeps any-one-color sources as a single pick', () => {
+    const lotus: SeatCardMeta = { typeLine: 'Artifact', text: '{T}: Add three mana of any one color.' };
+    const weaver: SeatCardMeta = {
+      typeLine: 'Enchantment Creature — Dryad',
+      text: '{T}: Add X mana of any one color, where X is the number of enchantments you control.',
+    };
+    const saga: SeatCardMeta = { typeLine: 'Enchantment — Saga' };
+    const ctx = makeCtx(
+      [['Gilded Lotus', lotus], ['Sanctum Weaver', weaver], ['Test Saga', saga]],
+      { ownBattlefield: [{ id: '1', name: 'Sanctum Weaver' }, { id: '2', name: 'Test Saga' }] },
+    );
+
+    expect(resolveTapManaProduction({ name: 'Gilded Lotus' }, lotus, ctx)).toEqual({
+      mode: 'choose',
+      options: ['W', 'U', 'B', 'R', 'G'],
+      amount: 3,
+    });
+    expect(resolveTapManaProduction({ id: '1', name: 'Sanctum Weaver' }, weaver, ctx)).toEqual({
+      mode: 'choose',
+      options: ['W', 'U', 'B', 'R', 'G'],
+      amount: 2,
+    });
+  });
+
+  it('keeps repeated colorless and single-alternative wording as before', () => {
+    const tomb: SeatCardMeta = { typeLine: 'Land', text: '{T}: Add {C}{C}.' };
+    const dual: SeatCardMeta = { typeLine: 'Land', text: '{T}: Add {W} or {U}.' };
+    const ctx = makeCtx([['Ancient Tomb', tomb], ['Coastal Tower', dual]]);
+
+    expect(resolveTapManaProduction({ name: 'Ancient Tomb' }, tomb, ctx)).toEqual({
+      mode: 'choose',
+      options: ['C'],
+      amount: 2,
+    });
+    expect(resolveTapManaProduction({ name: 'Coastal Tower' }, dual, ctx)).toEqual({
+      mode: 'choose',
+      options: ['W', 'U'],
+      amount: 1,
+    });
+  });
+});
+
 describe('reminder text and quoted abilities are not own mana abilities', () => {
   const text = [
     'When this enters, create a Treasure token.',
@@ -833,5 +897,95 @@ describe('lands changed by other permanents', () => {
       ['Any Urborg', { typeLine: 'Legendary Land', text: 'Each land is a Swamp in addition to its other land types.' }],
     ], { opponentBattlefield: [{ name: 'Any Urborg' }, { name: 'Any Moon' }] });
     expect(resolveLandMana({ name: 'Forest' }, forest, ctx)).toEqual({ colors: ['G'] });
+  });
+});
+
+describe('variable-counter mana (storage lands)', () => {
+  const storageText = '{T}: Put a storage counter on Any Storage.\n'
+    + '{T}, Remove X storage counters from Any Storage: Add X mana in any combination of {B} and/or {G}.';
+  const storageMeta: SeatCardMeta = { typeLine: 'Land', text: storageText };
+  const storage = (value: number, counterType = 'storage') => ({
+    name: 'Any Storage',
+    counters: [{ id: 100, value, counterType }],
+  });
+
+  it('detects the ability from the cost and counter text, never the card name', () => {
+    expect(resolveCounterManaAbility(storage(3), storageMeta)).toEqual({
+      options: ['B', 'G'],
+      combination: true,
+      maxX: 3,
+      counterId: 100,
+      counterType: 'storage',
+      counters: [{ id: 100, value: 3 }],
+    });
+  });
+
+  it('reads any-one-color X mana and a lone unnamed counter', () => {
+    const meta: SeatCardMeta = { typeLine: 'Land', text: '{T}, Remove X counters from CARDNAME: Add X mana of any one color.' };
+    expect(resolveCounterManaAbility({ name: 'Any Card', counters: [{ id: 7, value: 2 }] }, meta)).toEqual({
+      options: ['W', 'U', 'B', 'R', 'G'],
+      combination: false,
+      maxX: 2,
+      counterId: 7,
+      counters: [{ id: 7, value: 2 }],
+    });
+  });
+
+  it('allows no X when the named counter is not on the permanent', () => {
+    expect(resolveCounterManaAbility(storage(2, 'charge'), storageMeta)?.maxX).toBe(0);
+    expect(resolveCounterManaAbility({ name: 'Any Storage' }, storageMeta)?.maxX).toBe(0);
+  });
+
+  it('ignores fixed removals and other costs beside the removal', () => {
+    expect(resolveCounterManaAbility(storage(2), {
+      typeLine: 'Land',
+      text: '{T}, Remove a storage counter from Any Card: Add {C}.',
+    })).toBeNull();
+    expect(resolveCounterManaAbility(storage(2), {
+      typeLine: 'Land',
+      text: '{1}, Remove X storage counters from Any Card: Add X mana of any one color.',
+    })).toBeNull();
+    expect(resolveCounterManaAbility(storage(2), {
+      typeLine: 'Land',
+      text: '{T}, Remove X storage counters from Another Card: Add X mana of any one color.',
+    })).toBeNull();
+  });
+
+  it('rides beside the land\'s tap entry and keeps the highest X', () => {
+    const ctx = makeCtx([['Any Storage', storageMeta]]);
+    expect(resolveTapManaEntries({ name: 'Any Storage', counters: [{ id: 100, value: 2, counterType: 'storage' }] }, storageMeta, ctx))
+      .toEqual([{
+        sourceName: 'Any Storage',
+        production: { mode: 'all', options: ['B', 'G'], amount: 2 },
+        counterMana: {
+          maxX: 2, counterId: 100, counterType: 'storage', combination: true, counters: [{ id: 100, value: 2 }],
+        },
+      }]);
+    // The X line is not free production: no counter, no mana.
+    expect(resolveTapManaEntries({ name: 'Any Storage' }, storageMeta, ctx)).toEqual([]);
+  });
+});
+
+describe('mana restrictions', () => {
+  const land = (text: string): SeatCardMeta => ({ typeLine: 'Land', text });
+
+  it('reads the spend-only clause from rules text', () => {
+    expect(resolveManaRestrictionNote(
+      { name: 'Any Card' },
+      land('{T}: Add one mana of any color. Spend this mana only to cast creature spells.'),
+    )).toBe('Spend this mana only to cast creature spells.');
+    expect(resolveManaRestrictionNote(
+      { name: 'Any Card' },
+      land('{T}: Add {R}. This mana can\'t be spent to cast noncreature spells.'),
+    )).toBe('This mana can\'t be spent to cast noncreature spells.');
+  });
+
+  it('ignores normal production and flexibility notes', () => {
+    expect(resolveManaRestrictionNote({ name: 'Any Card' }, land('{T}: Add {G}.'))).toBeNull();
+    expect(resolveManaRestrictionNote(
+      { name: 'Any Card' },
+      land('{T}: Add {C}. You may spend mana as though it were mana of any color.'),
+    )).toBeNull();
+    expect(resolveManaRestrictionNote({ name: 'Any Card' }, undefined)).toBeNull();
   });
 });
