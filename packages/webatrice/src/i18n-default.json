@@ -6330,6 +6330,13 @@
       "coolNeutral": "Cool neutral",
       "sepia": "Sepia paper",
       "synthwave": "Synthwave",
+      "cyberpunk": "Cyberpunk",
+      "vaporwave": "Vaporwave",
+      "outrun": "Outrun",
+      "acid": "Acid",
+      "electric": "Electric",
+      "hotPink": "Hot pink",
+      "ultraviolet": "Ultraviolet",
       "solarized": "Solarized",
       "monochrome": "Monochrome",
       "manaWhite": "White",
@@ -6354,6 +6361,7 @@
       "brown": "Browns and earth tones",
       "neutral": "Neutrals",
       "style": "Styles",
+      "neon": "Neon",
       "magic": "Magic colours"
     },
     "browserTheme": {

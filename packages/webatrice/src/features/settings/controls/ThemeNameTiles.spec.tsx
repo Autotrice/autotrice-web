@@ -106,7 +106,7 @@ describe('ThemeNameTiles', () => {
     const radiosIn = (id: string) => groupNamed(id).querySelectorAll('input[type="radio"]');
 
     expect(radiosIn('classic')).toHaveLength(4);
-    expect(radiosIn('style')).toHaveLength(10);
+    expect(radiosIn('style')).toHaveLength(9);
     expect(screen.getByRole('radio', { name: 'SettingsAppearance.themeName.sepia' })).toBeChecked();
     expect(radiosIn('blue')).toHaveLength(0);
 
@@ -133,6 +133,9 @@ describe('ThemeNameTiles', () => {
     ]);
     fireEvent.click(screen.getByRole('radio', { name: 'SettingsAppearance.themeName.navy' }));
     expect(update).toHaveBeenCalledWith({ themeName: ThemeName.Navy });
+
+    fireEvent.change(search, { target: { value: 'neon' } });
+    expect(screen.getAllByRole('radio')).toHaveLength(THEME_GROUPS.find((group) => group.id === 'neon')!.names.length);
 
     fireEvent.change(search, { target: { value: 'zzz' } });
     expect(screen.queryAllByRole('radio')).toHaveLength(0);
