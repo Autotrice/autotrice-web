@@ -42,8 +42,6 @@ export interface CreateGameForm {
   eventRoundMinutes: number;
   /** Reopens a saved event by its code (empty: a new event). */
   eventResumeCode: string;
-  /** A Draft Commander game: the seated players draft, build decks from their pools, then play one Commander pod. */
-  draftEvent: boolean;
 }
 
 export type PresetId =
@@ -76,7 +74,6 @@ const OPEN_TABLE: PresetFields = {
   prereleaseEvent: false,
   draftEvent: false,
   sealedCommander: false,
-  draftEvent: false,
 };
 
 export const CREATE_GAME_PRESETS: readonly CreateGamePreset[] = [
@@ -175,7 +172,6 @@ export function defaultCreateGameForm(isRegistered: boolean): CreateGameForm {
     eventPodSize: 4,
     eventRoundMinutes: 50,
     eventResumeCode: '',
-    draftEvent: false,
   };
 }
 
@@ -327,7 +323,6 @@ export function toCreateGameParams(form: CreateGameForm, isJudge: boolean): Crea
       Math.max(EVENT_ROUND_MINUTES_RANGE.min, form.eventRoundMinutes || 50),
     ),
     eventResumeCode: form.eventResumeCode.trim(),
-    draftEvent: form.draftEvent,
   };
 }
 
@@ -348,7 +343,6 @@ export interface CreateGameSummary {
   prereleaseEvent: boolean;
   draftEvent: boolean;
   sealedCommander: boolean;
-  draftEvent: boolean;
 }
 
 export function summarizeCreateGame(
@@ -376,7 +370,6 @@ export function summarizeCreateGame(
     prereleaseEvent: form.prereleaseEvent,
     draftEvent: form.draftEvent,
     sealedCommander: form.sealedCommander,
-    draftEvent: form.draftEvent,
   };
 }
 

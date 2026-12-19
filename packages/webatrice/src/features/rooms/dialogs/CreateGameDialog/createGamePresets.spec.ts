@@ -65,7 +65,7 @@ describe('CREATE_GAME_PRESETS', () => {
     expect(toCreateGameParams(defaultCreateGameForm(true), false).prereleaseEvent).toBe(false);
   });
 
-  it('Draft Commander asks for a draft game, guests included, and every other preset turns it off', () => {
+  it('Draft Commander asks for a draft game, guests included, and every preset but the regular draft turns it off', () => {
     const ctx = { gametypeMap: {}, isRegistered: true };
     const preset = findPreset('draftCommander')!;
     expect(preset.needsRegistration).toBe(false);
@@ -108,7 +108,11 @@ describe('CREATE_GAME_PRESETS', () => {
     expect(toCreateGameParams(form, false)).toMatchObject({
       draftEvent: true, maxPlayers: 8, startingLifeTotal: 40, onlyRegistered: true,
     });
-    for (const other of CREATE_GAME_PRESETS.filter((p) => p.id !== 'draftCommander')) {
+    // The regular draft is a draft event too, run as a prerelease event's Swiss rounds.
+    const regular = applyPreset(form, findPreset('draft')!, ctx);
+    expect(regular.draftEvent).toBe(true);
+    expect(regular.prereleaseEvent).toBe(true);
+    for (const other of CREATE_GAME_PRESETS.filter((p) => p.id !== 'draftCommander' && p.id !== 'draft')) {
       expect(applyPreset(form, other, ctx).draftEvent).toBe(false);
     }
     expect(toCreateGameParams(defaultCreateGameForm(true), false).draftEvent).toBe(false);
