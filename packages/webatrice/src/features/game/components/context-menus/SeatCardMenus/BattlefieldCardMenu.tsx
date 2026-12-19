@@ -19,7 +19,6 @@ import {
   describeLandSearchTarget,
   resolveFetchlandSpec,
 } from '../../ui/SeatCard/landSearchRules';
-import { enchantressAbilitiesForCard } from '../../ui/SeatCard/enchantressRules';
 import { isLethalDamage } from '../../ui/SeatCard/damage';
 import { changeArtStore } from '../../../dialogs/ChangeArtDialog/changeArtStore';
 import { useActivateEntries } from './useActivateEntries';
@@ -38,7 +37,6 @@ export default function BattlefieldCardMenu() {
     cardMetaByName,
     cardOps,
     closeSeatCardMenu,
-    enchantressPayoffs,
     isSelf,
     landSearch,
     relatedViewItemsFor,
@@ -150,15 +148,6 @@ export default function BattlefieldCardMenu() {
           },
         });
       }
-    }
-    if (enchantressAbilitiesForCard(card.name).length > 0) {
-      abilityItems.push({
-        label: t('EnchantressBanner.menuUtopiaSprawl'),
-        onClick: () => {
-          enchantressPayoffs.activateEnchantressAbility(card);
-          closeSeatCardMenu();
-        },
-      });
     }
   }
 

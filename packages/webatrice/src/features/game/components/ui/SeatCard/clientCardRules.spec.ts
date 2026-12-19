@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { CardSupport } from '@cockatrice/sockatrice';
 
-import { clientRuleFor, configureClientRules, isClientRuleCard, resetClientRules } from './clientCardRules';
+import { clientRuleFor, configureClientRules, resetClientRules } from './clientCardRules';
 
 const RULE = { id: 'rule' };
 const support = (status: CardSupport['status']): CardSupport => ({
@@ -34,7 +34,6 @@ describe('clientRuleFor', () => {
     expect(query).toHaveBeenCalledTimes(1);
     expect(query).toHaveBeenCalledWith(1, { cardName: 'Swan Song' });
     expect(clientRuleFor('Swan Song', 'swan_song', RULE)).toBeUndefined();
-    expect(isClientRuleCard('Swan Song', 'swan_song', 'swan song')).toBe(false);
   });
 
   it('returns the rule when automation is on and the server does not cover the card', async () => {
@@ -43,7 +42,6 @@ describe('clientRuleFor', () => {
     clientRuleFor('Swan Song', 'swan_song', RULE);
     await flush();
     expect(clientRuleFor('Swan Song', 'swan_song', RULE)).toBe(RULE);
-    expect(isClientRuleCard('Swan Song', 'swan_song', 'swan song')).toBe(true);
   });
 
   it('keeps the rule when the server cannot be asked or the query fails', async () => {

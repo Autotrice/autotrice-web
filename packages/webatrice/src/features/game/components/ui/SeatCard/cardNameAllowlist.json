@@ -1,12 +1,6 @@
 {
   "SeatCard/manaIndicators.ts": [],
   "SeatCard/landStatics.ts": [],
-  "SeatCard/enchantressRules.ts": [
-    "utopia sprawl"
-  ],
   "SeatCard/landSearchRules.ts": [],
-  "PlayerBoard/useEnchantressPayoffs.ts": [
-    "utopia sprawl"
-  ],
   "PlayerBoard/useLandSearch.ts": []
 }

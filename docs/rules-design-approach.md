@@ -39,7 +39,7 @@ Full rationale lives in [Autotrice `docs/rules-design-approach.md`](https://gith
 
 - New client rules features must read server-provided fields, capabilities, or general card attributes—never hardcode card names.
 - A game with **Automate card effects** off automates **nothing**, from the server or the client. Any remaining client helper must stay gated on `automateCardEffects` so games with automation off play like stock Cockatrice.
-- Legacy client code that predates Principle 10 and keys on card names (`ClientStackResolverContext`, Saga/enchantress/land-search tables, client mana fallbacks) is being migrated to general server layers. Delete a card's client logic as soon as the server covers its general shape (as `Read ahead` was dropped in #79 and hand `Cycle` was gated on server `is_cycling` in #84).
+- Legacy client code that predates Principle 10 and keys on card names (`ClientStackResolverContext`, Saga/land-search tables, client mana fallbacks) is being migrated to general server layers. Delete a card's client logic as soon as the server covers its general shape (as `Read ahead` was dropped in #79 and hand `Cycle` was gated on server `is_cycling` in #84).
 
 ### 3. Advisory feedback, not modal roadblocks
 

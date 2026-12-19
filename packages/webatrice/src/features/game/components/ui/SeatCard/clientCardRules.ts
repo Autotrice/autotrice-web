@@ -143,8 +143,3 @@ export function useClientRuleGate(
     () => version,
   );
 }
-
-/** True when the client rule `abilityId` keyed on the lowercase card name `ruleName` may act for `cardName`. */
-export function isClientRuleCard(cardName: string, abilityId: string, ruleName: string): boolean {
-  return clientRuleFor(cardName, abilityId, cardName.toLowerCase() === ruleName || undefined) !== undefined;
-}

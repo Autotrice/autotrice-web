@@ -68,7 +68,6 @@ import { AlertTriangle } from 'lucide-react';
 import { useTapActivatedAbility } from './useTapActivatedAbility';
 import { useSagaOffers } from './useSagaOffers';
 import { useLandSearch } from './useLandSearch';
-import { useEnchantressPayoffs } from './useEnchantressPayoffs';
 
 const NO_CARD_IDS: readonly number[] = [];
 
@@ -190,9 +189,6 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
   const manaCommands = useManaCommands(gameId);
   const activateAbilityCommands = useActivateAbilityCommands(gameId);
   const pushToast = usePushToast();
-  const serverPromptCardName = useAppSelector((state) =>
-    gameId != null ? games.Selectors.getServerPrompt(state, gameId)?.prompt.sourceCardName ?? null : null,
-  );
   const spectator = useAppSelector((state) =>
     gameId != null ? games.Selectors.getGame(state, gameId)?.spectator ?? false : false,
   );
@@ -420,17 +416,6 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     battlefieldCards: zones.battlefield.cards,
     cardMetaByName,
     cardCommands,
-  });
-  const enchantressPayoffs = useEnchantressPayoffs({
-    isSelf,
-    hydrated,
-    playerId,
-    battlefieldCards: zones.battlefield.cards,
-    cardMetaByName,
-    cardCommands,
-    targetCommands,
-    onSay,
-    serverPromptCardName,
   });
   const onTapCards = useCallback(
     (tappedCards: readonly BattlefieldCardViewModel[]): readonly string[] => {
@@ -738,7 +723,6 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     displayedExileCount,
     displayedGraveyardCount,
     draw,
-    enchantressPayoffs,
     exileDisplayList,
     exileMenuItemsOpponent,
     exileMenuItemsSelf,

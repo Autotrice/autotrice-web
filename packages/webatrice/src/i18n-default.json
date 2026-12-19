@@ -4356,15 +4356,6 @@
     "payAndCast": "Pay & Cast",
     "payReducedAndCast": "Pay reduced & Cast"
   },
-  "EnchantressBanner": {
-    "label": "Utopia Sprawl setup",
-    "dismiss": "Dismiss",
-    "menuUtopiaSprawl": "Utopia Sprawl: Choose Forest & color",
-    "utopiaSprawlTitle": "Utopia Sprawl — Choose a Forest to enchant & a color",
-    "utopiaPickForest": "Forest:",
-    "utopiaNoForests": "No Forests on battlefield (will still set color).",
-    "utopiaPickColor": "Color:"
-  },
   "LandSearchBanner": {
     "label": "Land search",
     "dismiss": "Dismiss",
