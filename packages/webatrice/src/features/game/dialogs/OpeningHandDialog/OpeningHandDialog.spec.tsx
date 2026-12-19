@@ -65,6 +65,24 @@ function renderDialog({ readOnly, ...fixture }: FixtureOptions & { readOnly?: bo
   return { ...utils, game: webClient.request.game };
 }
 
+type DialogRender = ReturnType<typeof renderDialog>;
+
+/** The server replaces the mulliganed hand: the signature changes and the dialog reacts. */
+function deliverNewHand(store: DialogRender['store'], id: number) {
+  act(() => {
+    store.dispatch(games.Actions.cardInsertedIntoZone({
+      gameId: 1,
+      playerId: 1,
+      zoneName: ZoneName.HAND,
+      card: makeCard({ id, name: `New card ${id}` }),
+    }));
+  });
+}
+
+const handCard = (name: string) => screen.getByRole('button', { name });
+const discardMulligan = (count: number) => screen.getByRole('button', { name: `Mulligan: draw 7, discard ${count}` });
+const putBack = () => screen.getByRole('button', { name: 'Put back and continue' });
+
 describe('OpeningHandDialog', () => {
   it('shows the opening hand cards', () => {
     renderDialog();
@@ -147,5 +165,121 @@ describe('OpeningHandDialog', () => {
   it('renders nothing on turn 2', () => {
     renderDialog({ turnNumber: 2 });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  describe('discard mulligan', () => {
+    it('asks for one card after the first discard mulligan and two after the second', () => {
+      const { game, store } = renderDialog();
+      fireEvent.click(discardMulligan(1));
+      expect(game.mulligan).toHaveBeenCalledWith(1, { number: 7 });
+
+      deliverNewHand(store, 99);
+      expect(screen.getByText('0 of 1 chosen')).toBeInTheDocument();
+      fireEvent.click(handCard('Forest'));
+      fireEvent.click(putBack());
+      expect(game.moveCard).toHaveBeenCalledTimes(1);
+
+      fireEvent.click(discardMulligan(2));
+      deliverNewHand(store, 100);
+      expect(screen.getByText('0 of 2 chosen')).toBeInTheDocument();
+    });
+
+    it('ignores a selection beyond the limit', () => {
+      const { store } = renderDialog();
+      fireEvent.click(discardMulligan(1));
+      deliverNewHand(store, 99);
+
+      fireEvent.click(handCard('Forest'));
+      fireEvent.click(handCard('Shock'));
+
+      expect(screen.getByText('1 of 1 chosen')).toBeInTheDocument();
+      expect(handCard('Forest')).toHaveAttribute('aria-pressed', 'true');
+      expect(handCard('Shock')).toHaveAttribute('aria-pressed', 'false');
+    });
+
+    it('toggles a card with the keyboard', () => {
+      const { store } = renderDialog();
+      fireEvent.click(discardMulligan(1));
+      deliverNewHand(store, 99);
+
+      fireEvent.keyDown(handCard('Forest'), { key: 'Enter' });
+      expect(handCard('Forest')).toHaveAttribute('aria-pressed', 'true');
+      fireEvent.keyDown(handCard('Forest'), { key: ' ' });
+      expect(handCard('Forest')).toHaveAttribute('aria-pressed', 'false');
+    });
+
+    it('enables the put-back button only at the exact count', () => {
+      const { store } = renderDialog();
+      fireEvent.click(discardMulligan(1));
+      deliverNewHand(store, 99);
+
+      expect(putBack()).toBeDisabled();
+      fireEvent.click(handCard('Forest'));
+      expect(putBack()).toBeEnabled();
+      fireEvent.click(handCard('Forest'));
+      expect(putBack()).toBeDisabled();
+    });
+
+    it('puts the chosen cards back on the bottom of the library and returns to keep or mulligan', () => {
+      const { game, store } = renderDialog();
+      fireEvent.click(discardMulligan(1));
+      deliverNewHand(store, 99);
+
+      fireEvent.click(handCard('Forest'));
+      fireEvent.click(putBack());
+
+      expect(game.moveCard).toHaveBeenCalledTimes(1);
+      expect(game.moveCard).toHaveBeenCalledWith(1, {
+        startPlayerId: 1,
+        startZone: ZoneName.HAND,
+        cardsToMove: { card: [{ cardId: 30 }] },
+        targetPlayerId: 1,
+        targetZone: ZoneName.DECK,
+        x: -1,
+        y: 0,
+      });
+      expect(screen.queryByRole('button', { name: 'Put back and continue' })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Keep hand' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Free mulligan' })).toBeEnabled();
+    });
+
+    it('does not raise the count for a free mulligan between two discard mulligans', () => {
+      const { store } = renderDialog();
+      fireEvent.click(discardMulligan(1));
+      deliverNewHand(store, 99);
+      fireEvent.click(handCard('Forest'));
+      fireEvent.click(putBack());
+
+      fireEvent.click(screen.getByRole('button', { name: 'Free mulligan' }));
+      deliverNewHand(store, 100);
+
+      expect(discardMulligan(2)).toBeInTheDocument();
+    });
+
+    it('disables Keep while discarding', () => {
+      const { store } = renderDialog();
+      fireEvent.click(discardMulligan(1));
+      deliverNewHand(store, 99);
+
+      expect(screen.getByRole('button', { name: 'Keep hand' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Free mulligan' })).toBeDisabled();
+      expect(discardMulligan(1)).toBeDisabled();
+    });
+
+    it('closes on Keep and starts the next showing over at one', () => {
+      const { store } = renderDialog();
+      fireEvent.click(discardMulligan(1));
+      deliverNewHand(store, 99);
+      fireEvent.click(handCard('Forest'));
+      fireEvent.click(putBack());
+
+      fireEvent.click(screen.getByRole('button', { name: 'Keep hand' }));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+      act(() => store.dispatch(games.Actions.gameInfoUpdated({ gameId: 1, gameStarted: false })));
+      act(() => store.dispatch(games.Actions.gameInfoUpdated({ gameId: 1, gameStarted: true, turnNumber: 1 })));
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+      expect(discardMulligan(1)).toBeInTheDocument();
+    });
   });
 });

@@ -9,12 +9,14 @@ import { useAppSelector } from '@app/store';
 
 import Card from '../../components/ui/SeatCard/SeatCard';
 import { zoneToSeatCards } from '../../components/ui/GameBoardCell/usePlayerSeatViewModel';
+import { GAME_FOCUS_RING } from '../../components/ui/focusRing';
 import { useGameId } from '../../components/ui/GameIdContext';
 import { useGameReadOnly } from '../../components/ui/GameReadOnlyContext';
 import { useIsReplay } from '../../hooks/useIsReplay';
-import { handSignature, openingHandView } from './openingHand';
+import { canConfirmDiscard, discardCountFor, handSignature, openingHandView, toggleDiscard } from './openingHand';
 
 const OPENING_HAND_SIZE = 7;
+const EMPTY_SELECTION: ReadonlySet<string> = new Set();
 
 const PRIMARY_BUTTON =
   'px-3 py-1.5 rounded-md text-sm font-semibold bg-accent text-on-accent hover:bg-accent-hover '
@@ -24,11 +26,16 @@ const SECONDARY_BUTTON =
   'px-3 py-1.5 rounded-md text-sm font-medium text-text-secondary hover:bg-bg-base '
   + 'board-motion transition-colors disabled:opacity-50 disabled:cursor-not-allowed';
 
+const CARD_TOGGLE = `shrink-0 rounded-md board-motion transition-shadow ${GAME_FOCUS_RING}`;
+
 /**
  * One-time opening-hand dialog for the local seated player: it waits for the
  * starting roll-off to be dismissed, then offers to draw the first hand and to
- * keep it or take a free mulligan. Keeping (or closing it) hides it for the
- * rest of the game; it never shows in a replay, for spectators, or read-only.
+ * keep it or take a free or discard mulligan. A discard mulligan draws a fresh
+ * seven and then asks the player to put cards back on the bottom of the
+ * library: one after the first discard mulligan, two after the second, and so
+ * on. Keeping (or closing it) hides it for the rest of the game; it never shows
+ * in a replay, for spectators, or read-only.
  */
 export default function OpeningHandDialog() {
   const { t } = useTranslation();
@@ -53,17 +60,28 @@ export default function OpeningHandDialog() {
   // The hand signature when a mulligan was sent: the buttons stay disabled
   // until the server replaces the hand with one whose signature differs.
   const [awaiting, setAwaiting] = useState<string | null>(null);
+  // How many cards the current discard step asks to put back; null outside it.
+  const [discardRequired, setDiscardRequired] = useState<number | null>(null);
+  // Only discard mulligans raise the count; a free mulligan never does.
+  const [discardMulligans, setDiscardMulligans] = useState(0);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(EMPTY_SELECTION);
   const signature = useMemo(() => handSignature(cards.map((card) => card.id)), [cards]);
 
   const started = game?.started ?? false;
   useEffect(() => {
     setKept(false);
     setAwaiting(null);
+    setDiscardRequired(null);
+    setDiscardMulligans(0);
+    setSelected(EMPTY_SELECTION);
   }, [gameId]);
   useEffect(() => {
     if (!started) {
       setKept(false);
       setAwaiting(null);
+      setDiscardRequired(null);
+      setDiscardMulligans(0);
+      setSelected(EMPTY_SELECTION);
     }
   }, [started]);
   useEffect(() => {
@@ -93,11 +111,52 @@ export default function OpeningHandDialog() {
   }
 
   const waiting = awaiting != null && awaiting === signature;
-  const keep = () => setKept(true);
+  // The discard step starts once the mulligan's new hand has arrived.
+  const discarding = discardRequired != null && !waiting;
+  const required = discardRequired ?? 0;
+  const nextDiscardCount = discardCountFor(discardMulligans + 1);
+
+  const keep = () => {
+    setDiscardRequired(null);
+    setDiscardMulligans(0);
+    setSelected(EMPTY_SELECTION);
+    setKept(true);
+  };
   const drawInitial = () => webClient.request.game.drawCards(gameId, { number: OPENING_HAND_SIZE });
   const mulligan = () => {
     setAwaiting(signature);
+    setDiscardRequired(null);
     webClient.request.game.mulligan(gameId, { number: OPENING_HAND_SIZE });
+  };
+  const mulliganDiscard = () => {
+    setAwaiting(signature);
+    setDiscardRequired(nextDiscardCount);
+    setSelected(EMPTY_SELECTION);
+    webClient.request.game.mulligan(gameId, { number: OPENING_HAND_SIZE });
+  };
+  const toggleCard = (id: string) => {
+    if (discardRequired == null) {
+      return;
+    }
+    setSelected((current) => toggleDiscard(current, id, discardRequired));
+  };
+  const confirmDiscard = () => {
+    if (localPlayerId == null || discardRequired == null || !canConfirmDiscard(selected, discardRequired)) {
+      return;
+    }
+    // The London mulligan: x -1 appends the cards at the bottom of the library.
+    webClient.request.game.moveCard(gameId, {
+      startPlayerId: localPlayerId,
+      startZone: ZoneName.HAND,
+      cardsToMove: { card: cards.filter((card) => selected.has(card.id)).map((card) => ({ cardId: Number(card.id) })) },
+      targetPlayerId: localPlayerId,
+      targetZone: ZoneName.DECK,
+      x: -1,
+      y: 0,
+    });
+    setSelected(EMPTY_SELECTION);
+    setDiscardRequired(null);
+    setDiscardMulligans((count) => count + 1);
   };
   const ptOf = (cardId: string) => handZone?.byId[Number(cardId)]?.pt || undefined;
 
@@ -117,10 +176,33 @@ export default function OpeningHandDialog() {
             {t('OpeningHandDialog.drawInitial')}
           </button>
         </>
+      ) : discarding ? (
+        <>
+          <button type="button" disabled className={SECONDARY_BUTTON}>
+            {t('OpeningHandDialog.mulliganFree')}
+          </button>
+          <button type="button" disabled className={SECONDARY_BUTTON}>
+            {t('OpeningHandDialog.mulliganDiscard', { count: required })}
+          </button>
+          <button type="button" disabled className={PRIMARY_BUTTON}>
+            {t('OpeningHandDialog.keep')}
+          </button>
+          <button
+            type="button"
+            onClick={confirmDiscard}
+            disabled={!canConfirmDiscard(selected, required)}
+            className={PRIMARY_BUTTON}
+          >
+            {t('OpeningHandDialog.putBack')}
+          </button>
+        </>
       ) : (
         <>
           <button type="button" onClick={mulligan} disabled={waiting} className={SECONDARY_BUTTON}>
             {t('OpeningHandDialog.mulliganFree')}
+          </button>
+          <button type="button" onClick={mulliganDiscard} disabled={waiting} className={SECONDARY_BUTTON}>
+            {t('OpeningHandDialog.mulliganDiscard', { count: nextDiscardCount })}
           </button>
           <button type="button" onClick={keep} disabled={waiting} className={PRIMARY_BUTTON}>
             {t('OpeningHandDialog.keep')}
@@ -129,19 +211,65 @@ export default function OpeningHandDialog() {
       )}
     >
       <div className="flex flex-wrap gap-2">
-        {cards.map((card) => (
-          <div key={card.id} data-opening-hand-card={card.id} className="shrink-0">
+        {cards.map((card) => {
+          const cardView = (
             <Card
               name={card.name}
               scryfallId={card.scryfallId}
               pt={ptOf(card.id)}
               foil={card.foil}
             />
-          </div>
-        ))}
+          );
+          if (!discarding) {
+            return (
+              <div key={card.id} data-opening-hand-card={card.id} className="shrink-0">
+                {cardView}
+              </div>
+            );
+          }
+          const isSelected = selected.has(card.id);
+          return (
+            <div
+              key={card.id}
+              data-opening-hand-card={card.id}
+              role="button"
+              tabIndex={0}
+              aria-label={card.name}
+              aria-pressed={isSelected}
+              onClick={() => toggleCard(card.id)}
+              onKeyDown={(e) => {
+                if (e.key === ' ' || e.key === 'Enter') {
+                  e.preventDefault();
+                  toggleCard(card.id);
+                }
+              }}
+              className={[CARD_TOGGLE, isSelected ? 'ring-2 ring-accent' : 'hover:ring-1 hover:ring-accent/50'].join(' ')}
+            >
+              {cardView}
+            </div>
+          );
+        })}
       </div>
-      {view === 'choose' && (
-        <p className="mt-3 text-xs text-text-muted">{t('OpeningHandDialog.mulliganFreeHint')}</p>
+      {discarding && (
+        <>
+          <p className="mt-3 text-xs text-text-muted">
+            {t('OpeningHandDialog.discardHint', { count: required })}
+          </p>
+          <p
+            role="status"
+            aria-live="polite"
+            data-testid="opening-hand-discard-status"
+            className="mt-2 text-sm text-text-secondary"
+          >
+            {t('OpeningHandDialog.discardChosen', { selected: selected.size, count: required })}
+          </p>
+        </>
+      )}
+      {!discarding && view === 'choose' && (
+        <>
+          <p className="mt-3 text-xs text-text-muted">{t('OpeningHandDialog.mulliganFreeHint')}</p>
+          <p className="mt-1 text-xs text-text-muted">{t('OpeningHandDialog.mulliganDiscardHint')}</p>
+        </>
       )}
       {waiting && (
         <p role="status" aria-live="polite" data-testid="opening-hand-waiting" className="mt-2 text-sm text-text-secondary">
