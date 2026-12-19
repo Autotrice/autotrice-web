@@ -40,6 +40,8 @@ export interface SealedCommanderMode {
   deckSize?: number;
   singleton?: boolean;
   ignoreColorIdentity?: boolean;
+  /** Allow any creature as commander (a set whose Commander pack had no legendary creature). */
+  allowAnyCommander?: boolean;
   /** Commanders allowed: 1 (default) or 2. */
   maxCommanders?: number;
   /** Limited Partner Variant: mono-coloured and colourless legendaries count as partners. */
@@ -395,6 +397,7 @@ export function PrereleaseDeckDialog({ open, onClose, onCreate, seed, event, com
               ...(commander.maxCommanders !== undefined ? { maxCommanders: commander.maxCommanders } : {}),
               ...(commander.limitedPartner !== undefined ? { limitedPartner: commander.limitedPartner } : {}),
               ...(commander.ignoreColorIdentity !== undefined ? { ignoreColorIdentity: commander.ignoreColorIdentity } : {}),
+              ...(commander.allowAnyCommander !== undefined ? { allowAnyCommander: commander.allowAnyCommander } : {}),
             } : undefined}
             footer={(
               <div className="px-5 py-3 border-t border-border-subtle flex flex-wrap items-end gap-3">

@@ -33,6 +33,20 @@ export function canBeCommander(card: Pick<SealedCard, 'typeLine' | 'oracleText'>
   return /can be your commander/i.test(card.oracleText ?? '');
 }
 
+/**
+ * Whether the card may fill the commander slot: the normal rule, or - when the set opened no legal
+ * commander and the pack recipe fell back to a plain creature - any creature.
+ */
+export function commanderEligible(
+  card: Pick<SealedCard, 'typeLine' | 'oracleText'>,
+  allowAnyCreature = false,
+): boolean {
+  if (canBeCommander(card)) {
+    return true;
+  }
+  return allowAnyCreature && /\bCreature\b/.test(frontTypeLine(card));
+}
+
 /** Colour identity letters; unknown data counts as colourless. */
 export function colorIdentityOf(card: Pick<SealedCard, 'colorIdentity' | 'colors'>): string[] {
   return card.colorIdentity ?? card.colors ?? [];

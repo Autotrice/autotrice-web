@@ -939,7 +939,9 @@
     "log": "Private chat with {name}",
     "input": "Message {name}",
     "subtitle": "private chat",
-    "empty": "No messages yet — say hi."
+    "empty": "No messages yet — say hi.",
+    "loadOlder": "Load older messages",
+    "loadingOlder": "Loading older messages…"
   },
   "KnownHostDialog": {
     "title": "{mode, select, edit {Edit} other {Add}} Known Host",
@@ -3693,6 +3695,7 @@
     "effectChosen": "Chosen",
     "effectUnlockedDoors": "Unlocked doors",
     "effectCopyOf": "Copy of",
+    "effectToken": "Token",
     "effectPrepared": "Prepared",
     "effectSuspected": "Suspected",
     "effectExerted": "Exerted",
@@ -4117,6 +4120,8 @@
     "activateAbility": "Activate: {text}",
     "activateAbilityUnpaid": "Activate without paying: {text}",
     "castPrepared": "Cast prepared spell",
+    "castFlashback": "Cast with Flashback",
+    "castEscape": "Cast with Escape",
     "handAbilityWithCost": "{name} ({cost})",
     "activateFailed": "{card}: the server could not activate that ability. Play it by hand.",
     "cycle": "Cycle",
@@ -4361,40 +4366,6 @@
     "payAndCast": "Pay & Cast",
     "payReducedAndCast": "Pay reduced & Cast"
   },
-  "CounterBanner": {
-    "label": "Counter manipulation",
-    "dismiss": "Dismiss",
-    "noCandidates": "No valid permanents available.",
-    "abilityScholarSearch": "Scholar: Remove counter → search Plains (Tap)",
-    "resolveRipples": "Resolve Ripples of Potential…",
-    "titleScholarSearch": "Scholar of New Horizons — Remove a counter to search for a Plains",
-    "titleProliferate": "{source} — Proliferate (select permanents)",
-    "selectAll": "Select all",
-    "confirmProliferate": "Proliferate ({count})",
-    "titleRipplesPhaseOut": "Ripples of Potential — Choose proliferated permanents to phase out",
-    "confirmPhaseOut": "Phase out ({count})"
-  },
-  "EnchantressBanner": {
-    "label": "Enchantress and Saga payoffs",
-    "dismiss": "Dismiss",
-    "menuEivorCombat": "Eivor: Combat damage → Mill & play Saga/Land",
-    "menuUtopiaSprawl": "Utopia Sprawl: Choose Forest & color",
-    "finalPayoffsTitle": "Final chapter resolved: {saga}",
-    "finalNarci": "Narci: Gain {mv} / opponents lose {mv}",
-    "narciSacTitle": "Narci, Fable Singer — {card} sacrificed",
-    "drawOne": "Draw 1",
-    "eivorDamageTitle": "Eivor, Wolf-Kissed — Combat damage dealt",
-    "millCount": "Mill {count}",
-    "eivorPickTitle": "Eivor — Put up to 1 milled Saga and/or 1 Land onto battlefield",
-    "pickSaga": "Saga:",
-    "pickLand": "Land:",
-    "confirmEivor": "Put selected onto battlefield",
-    "utopiaSprawlTitle": "Utopia Sprawl — Choose a Forest to enchant & a color",
-    "utopiaPickForest": "Forest:",
-    "utopiaNoForests": "No Forests on battlefield (will still set color).",
-    "utopiaPickColor": "Color:",
-    "noMatches": "No matching cards."
-  },
   "LandSearchBanner": {
     "label": "Land search",
     "dismiss": "Dismiss",
@@ -4411,8 +4382,6 @@
     "noMatchingLands": "No matching lands found in library.",
     "pickBattlefieldTapped": "To battlefield (tapped):",
     "pickHand": "To hand:",
-    "destBattlefieldTapped": "To battlefield (tapped)",
-    "destHand": "To hand",
     "confirmSplit": "Confirm & Shuffle",
     "failToFind": "Fail to find (shuffle)",
     "entersTappedTag": "(tapped)"
@@ -4620,6 +4589,8 @@
     "targetChip": "→ {name}",
     "targetChipLabel": "Targets {name}",
     "groupBadge": "x{count}",
+    "groupItemLabel": "{card}, {count} grouped triggers, controlled by {name}",
+    "groupTooltip": "{card} ×{count}: {text}",
     "resolveOne": "Resolve one",
     "resolveN": "Resolve {count}",
     "resolveAll": "Resolve all ({count})",
@@ -4845,6 +4816,21 @@
     "autoPlay": "Auto play hits",
     "start": "Start"
   },
+  "OpeningHandDialog": {
+    "title": "Opening hand",
+    "description": "Draw your first hand, then keep it or take a free mulligan.",
+    "drawInitial": "Draw initial hand",
+    "keep": "Keep hand",
+    "mulliganFree": "Free mulligan",
+    "mulliganFreeHint": "A free mulligan draws a fresh seven without shrinking your hand.",
+    "mulliganDiscard": "Mulligan: draw 7, discard {count}",
+    "mulliganDiscardHint": "A discard mulligan draws a fresh seven, then you put that many cards back on the bottom of your library.",
+    "discardHint": "Choose {count} cards to put back on the bottom of your library.",
+    "discardChosen": "{selected} of {count} chosen",
+    "putBack": "Put back and continue",
+    "waiting": "Waiting for the new hand…",
+    "close": "Close"
+  },
   "RollDieDialog": {
     "title": "Roll Dice",
     "sides": "Number of sides",
@@ -5000,6 +4986,38 @@
       "command": "command zone"
     }
   },
+  "DraftEventPanel": {
+    "heading": "Draft",
+    "commanderHeading": "Commander draft",
+    "notStarted": "Waiting for the host to start the draft.",
+    "submitting": "Opening your packs and submitting them…",
+    "round": "Pack {round}, pick {pick}",
+    "clock": "Seconds left to pick",
+    "pickedCount": "{count} cards picked",
+    "complete": "The draft is over: build your deck from your pool.",
+    "commanderComplete": "The draft is over: build your Commander deck from your pool.",
+    "waitingHost": "The host starts the draft.",
+    "waitingOthers": "Picked. Waiting for the other players…",
+    "absent": "A player left: resolve their pick so the draft moves on.",
+    "resolve": "Resolve {name}'s pick",
+    "submitFailed": "Your packs could not be submitted.",
+    "retry": "Retry",
+    "set": "Set",
+    "sourceSet": "Set",
+    "sourceCube": "Cube",
+    "cube": "Cube list, one card name per line",
+    "cubePlaceholder": "Sol Ring\nCommand Tower\n…",
+    "cubeCount": "{count} cards; {needed} needed for a full round",
+    "start": "Start draft",
+    "pack": "Your pack",
+    "pool": "Your drafted cards",
+    "yourPool": "Your pool ({count} cards)",
+    "buildDeck": "Build a deck from your pool",
+    "refused": {
+      "start": "The draft could not be started.",
+      "pick": "The pick was refused."
+    }
+  },
   "GamePrompt": {
     "token": {
       "title": "Create tokens",
@@ -5077,7 +5095,9 @@
   "PrereleaseEventPanel": {
     "heading": "Prerelease event",
     "headingCommander": "Sealed Commander event",
+    "headingDraft": "Draft event",
     "notStarted": "Waiting for the host to start round 1. Open your kit and build your deck meanwhile.",
+    "notStartedDraft": "Waiting for the host to start round 1.",
     "round": "Round {round} of {max}",
     "timeLeft": "{minutes}:{seconds} left in the round",
     "timeUp": "Round time is up. The host ends the round.",
@@ -5085,6 +5105,8 @@
     "finished": "The event is over. Final standings below.",
     "openKit": "Open your kit",
     "outsideDeck": "Built a deck before the event? Pick it at your table: its main deck and sideboard become your event pool, kept for every round.",
+    "draftFirst": "The draft runs first: the host starts round 1 once every card is picked.",
+    "draftDone": "The draft is done: build your deck from your pool, then the host starts round 1.",
     "startRound": "Start round {round}",
     "goToTable": "Go to table {table}",
     "bye": "You have a bye this round: it counts as a win.",
@@ -5359,7 +5381,8 @@
     },
     "action": {
       "resetPassword": "Reset password",
-      "removeAvatar": "Remove avatar"
+      "removeAvatar": "Remove avatar",
+      "removeBanner": "Remove banner"
     },
     "info": {
       "title": "User info",
@@ -5426,7 +5449,9 @@
       "resetTitle": "Reset Password",
       "reset": "Reset the password of {userName}? A temporary password will be generated and shown to you. The user must change it on their first login.",
       "avatarTitle": "Remove Avatar",
-      "avatar": "Remove the avatar of {userName}? The user will have to upload a new one."
+      "avatar": "Remove the avatar of {userName}? The user will have to upload a new one.",
+      "bannerTitle": "Remove Banner",
+      "banner": "Remove the banner card of {userName}? The user will have to upload a new one."
     },
     "password": {
       "title": "Password reset",
@@ -5439,7 +5464,11 @@
       "resetFailed": "Password reset failed.",
       "avatarRemovedTitle": "Avatar removed",
       "avatarRemoved": "The avatar of {userName} has been removed.",
-      "avatarFailed": "Could not remove the avatar."
+      "avatarFailed": "Could not remove the avatar.",
+      "bannerRemovedTitle": "Banner removed",
+      "bannerRemoved": "The banner of {userName} has been removed.",
+      "bannerNotSet": "{userName} has no banner to remove.",
+      "bannerFailed": "Could not remove the banner."
     },
     "button": {
       "ok": "OK",
@@ -6024,6 +6053,9 @@
       "prereleaseEvent": {
         "name": "Prerelease event"
       },
+      "draftCommander": {
+        "name": "Draft Commander"
+      },
       "sealedCommander": {
         "name": "Sealed Commander"
       },
@@ -6035,6 +6067,9 @@
       },
       "communitySealed": {
         "name": "100-Card Commander Sealed"
+      },
+      "draft": {
+        "name": "Draft"
       }
     },
     "label": {
@@ -6080,7 +6115,9 @@
       "hostWatches": "You host without taking a seat.",
       "hostJudges": "You join as judge.",
       "prereleaseEvent": "A prerelease event lobby: everyone opens a kit and builds a 40-card deck, then you start each Swiss round and the server pairs best-of-3 matches at 20 life.",
-      "sealedCommander": "A sealed Commander event lobby: everyone opens a kit and builds a 100-card Commander deck, then you start each Swiss round and the server pairs 4-player Commander pods at 40 life."
+      "draftEvent": "A Draft Commander game: everyone drafts a Commander deck from packs, then you play one Commander pod.",
+      "sealedCommander": "A sealed Commander event lobby: everyone opens a kit and builds a 100-card Commander deck, then you start each Swiss round and the server pairs 4-player Commander pods at 40 life.",
+      "draftEventRegular": "A regular draft event: everyone drafts a 40-card deck from packs, then you start each Swiss round and the server pairs best-of-3 matches at 20 life."
     },
     "advanced": {
       "title": "Advanced",
@@ -6363,6 +6400,14 @@
       "searchLabel": "Search themes",
       "searchPlaceholder": "Search {count, number} themes",
       "noMatches": "No themes match “{query}”."
+    },
+    "neonGlow": {
+      "label": "Neon glow",
+      "description": "A soft glow on panels, buttons, fields and selections in the neon themes.",
+      "off": "Off",
+      "subtle": "Subtle",
+      "medium": "Medium",
+      "strong": "Strong"
     },
     "themeGroup": {
       "classic": "Classic",

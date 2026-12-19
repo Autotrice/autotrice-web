@@ -4,7 +4,9 @@ import { ArrowLeft, Minus, Plus } from 'lucide-react';
 
 import { BASIC_LANDS, type BasicLandName } from '../../prerelease/basicPrintings';
 import type { OpenedCard, SealedCard } from '../../prerelease/collation';
-import { basicIdentity, canBeCommander, canPairCommanders, commanderIdentity, mayAddToDeck } from '../../prerelease/commanderSealed';
+import {
+  basicIdentity, canBeCommander, canPairCommanders, commanderEligible, commanderIdentity, mayAddToDeck,
+} from '../../prerelease/commanderSealed';
 import {
   COLOR_ORDER, CURVE_COLUMNS, deckColumns, mainDeckCount, poolOrder, type BasicCounts, type ColorKey,
 } from '../../prerelease/sealedBuild';
@@ -30,6 +32,8 @@ export interface SealedCommanderProps {
   singleton?: boolean;
   /** Commander Box League ignores colour identity while building (it still applies in game). */
   ignoreColorIdentity?: boolean;
+  /** Allow any creature as commander: for sets whose Commander pack had no legendary creature at all. */
+  allowAnyCommander?: boolean;
 }
 
 export interface SealedBuildScreenProps {
@@ -98,6 +102,9 @@ export function SealedBuildScreen({
   const commanderIndex = commander?.commanderIndex ?? null;
   const partnerIndex = commander?.partnerIndex ?? null;
   const maxCommanders = commander?.maxCommanders ?? 1;
+  // An old set may open no legal commander at all: then any creature may fill the slot (the pack recipe's
+  // commanderCreature). The fallback is automatic so those sets stay playable.
+  const allowAnyCommander = commander?.allowAnyCommander === true || !cards.some(canBeCommander);
   const commanderIndices = [commanderIndex, partnerIndex].filter((i): i is number => i !== null);
   // A partner pair's identity is the union; a card can only join when it pairs with the first commander.
   const commanderIdentitySet = commanderIdentity(cards, commanderIndices);
@@ -211,7 +218,7 @@ export function SealedBuildScreen({
               aria-label={t('SealedBuildScreen.commander')}
             >
               <option value="">{t('SealedBuildScreen.noCommander')}</option>
-              {cards.map((c, i) => (canBeCommander(c) ? <option key={i} value={i}>{c.name}</option> : null))}
+              {cards.map((c, i) => (commanderEligible(c, allowAnyCommander) ? <option key={i} value={i}>{c.name}</option> : null))}
             </select>
             {maxCommanders > 1 && commanderIndex !== null && (
               <select

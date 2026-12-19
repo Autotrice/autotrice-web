@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import type { SealedCard } from './collation';
 import {
-  canBeCommander, canPairCommanders, colorIdentityOf, filterIdentity, fitsIdentity, identityOf, mayAddToDeck,
-  pruneToIdentity,
+  canBeCommander, canPairCommanders, colorIdentityOf, commanderEligible, filterIdentity, fitsIdentity, identityOf,
+  mayAddToDeck, pruneToIdentity,
 } from './commanderSealed';
 
 const card = (over: Partial<SealedCard>): SealedCard => ({
@@ -92,6 +92,17 @@ describe('canPairCommanders', () => {
     expect(canPairCommanders(white, blue)).toBe(false);
     expect(canPairCommanders(white, blue, true)).toBe(true);
     expect(canPairCommanders(legend({ colorIdentity: ['W', 'U'] }), blue, true)).toBe(false);
+  });
+});
+
+describe('commanderEligible', () => {
+  it('accepts a normal commander, and any creature only with the fallback', () => {
+    const legend = card({ typeLine: 'Legendary Creature — Human' });
+    const bear = card({ typeLine: 'Creature — Bear' });
+    expect(commanderEligible(legend)).toBe(true);
+    expect(commanderEligible(bear)).toBe(false);
+    expect(commanderEligible(bear, true)).toBe(true);
+    expect(commanderEligible(card({ typeLine: 'Instant' }), true)).toBe(false);
   });
 });
 
