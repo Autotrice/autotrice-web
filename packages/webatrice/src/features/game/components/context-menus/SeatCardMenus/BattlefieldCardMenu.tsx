@@ -33,10 +33,7 @@ import { buildRelatedActionItems } from '../CardContextMenu/relatedCardActions';
 
 function enchantressAbilityLabel(t: TFunction, id: EnchantressAbilityId): string {
   switch (id) {
-    case 'tom_bombadil_cascade': return t('EnchantressBanner.menuTomCascade');
-    case 'smothering_tithe_treasure': return t('EnchantressBanner.menuSmotheringTithe');
     case 'eivor_combat_damage': return t('EnchantressBanner.menuEivorCombat');
-    case 'terra_trance': return t('EnchantressBanner.menuTerraTrance');
     case 'utopia_sprawl_setup': return t('EnchantressBanner.menuUtopiaSprawl');
   }
 }
@@ -177,7 +174,6 @@ export default function BattlefieldCardMenu() {
     for (const ability of enchantressAbilitiesForCard(card.name)) {
       abilityItems.push({
         label: enchantressAbilityLabel(t, ability.id),
-        disabled: ability.requiresUntapped && card.tapped,
         onClick: () => {
           enchantressPayoffs.activateEnchantressAbility(card, ability.id);
           closeSeatCardMenu();

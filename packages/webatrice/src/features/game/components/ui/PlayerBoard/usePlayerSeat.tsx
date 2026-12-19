@@ -58,7 +58,6 @@ import { supportsCardSupportQuery } from '../../CardPreviewPane/CardSupportBadge
 import { useCardSupportQuery } from '../GameBoardCell/useCardSupportCommands';
 import { useServerManaSources } from './useServerManaSources';
 import { counterSpellKindForCard } from '../SeatCard/counterRules';
-import { reanimationSpellKindForCard } from '../SeatCard/enchantressRules';
 import { resolveLandRampSpellSpec } from '../SeatCard/landSearchRules';
 import { useLandTapMana, type ServerManaCommands } from './useLandTapMana';
 import { useGameId } from '../GameIdContext';
@@ -96,7 +95,6 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     hydrated,
     isLocal: isSelf,
     isActive,
-    activePhase,
     mirrored: handOnTop,
     handPlacement,
     flipHandCardBacks,
@@ -439,14 +437,9 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
   const enchantressPayoffs = useEnchantressPayoffs({
     isSelf,
     hydrated,
-    isActive,
-    activePhase,
     playerId,
     battlefieldCards: zones.battlefield.cards,
-    stackCards: zones.stack.cards,
     graveyardCards: zones.graveyard.cards,
-    exileCards: zones.exile.cards,
-    revealedLibraryCards: zones.library.revealedCards,
     deckCount,
     lifeCounter,
     cardMetaByName,
@@ -462,10 +455,9 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
       const byServer = onLandTapCards(tappedCards);
       onTapActivatedAbilityCards(tappedCards, new Set(byServer));
       counterManipulation.onTapCards(tappedCards);
-      enchantressPayoffs.onTapCards(tappedCards);
       return byServer;
     },
-    [onLandTapCards, onTapActivatedAbilityCards, counterManipulation, enchantressPayoffs],
+    [onLandTapCards, onTapActivatedAbilityCards, counterManipulation],
   );
   const { registerResolver } = useClientStackResolver();
   useEffect(() => {
@@ -485,13 +477,9 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
         counterManipulation.activateCounterSpell(card);
         return true;
       }
-      if (reanimationSpellKindForCard(card.name)) {
-        enchantressPayoffs.activateReanimationSpell(card);
-        return true;
-      }
       return false;
     });
-  }, [isSelf, registerResolver, cardMetaByName, landSearch, counterManipulation, enchantressPayoffs]);
+  }, [isSelf, registerResolver, cardMetaByName, landSearch, counterManipulation]);
   const battlefieldTarget = (card: { id: string; ownerPlayerId?: number }): ArrowTarget => {
     const onTable = zones.battlefield.cards.find((c) => c.id === card.id);
     return {
