@@ -121,11 +121,15 @@ function ManaChoiceCard({
         return;
       }
       if (xChoice) {
-        const num = Number(e.key);
-        if (e.key.length === 1 && Number.isInteger(num) && num >= 0 && num <= xChoice.max) {
-          e.preventDefault();
-          e.stopPropagation();
-          onChooseX?.(num);
+        // A digit only: Number(' ') is 0, which would pick X=0 and swallow the Space that
+        // activates the focused button.
+        if (/^\d$/.test(e.key)) {
+          const num = Number(e.key);
+          if (num <= xChoice.max) {
+            e.preventDefault();
+            e.stopPropagation();
+            onChooseX?.(num);
+          }
         }
         return;
       }

@@ -203,6 +203,9 @@ describe('ManaChoiceDialog', () => {
 
     fireEvent.keyDown(window, { key: '1' });
     expect(onChooseX).toHaveBeenLastCalledWith(1);
+    // Space must reach the focused button: Number(' ') is 0, but it is not an X pick.
+    expect(fireEvent.keyDown(window, { key: ' ' })).toBe(true);
+    expect(onChooseX).not.toHaveBeenCalledWith(0);
     // Above the available counters: ignored.
     fireEvent.keyDown(window, { key: '9' });
     expect(onChooseX).toHaveBeenLastCalledWith(1);

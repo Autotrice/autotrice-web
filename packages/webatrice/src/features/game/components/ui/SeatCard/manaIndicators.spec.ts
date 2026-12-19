@@ -854,6 +854,7 @@ describe('variable-counter mana (storage lands)', () => {
       maxX: 3,
       counterId: 100,
       counterType: 'storage',
+      counters: [{ id: 100, value: 3 }],
     });
   });
 
@@ -864,6 +865,7 @@ describe('variable-counter mana (storage lands)', () => {
       combination: false,
       maxX: 2,
       counterId: 7,
+      counters: [{ id: 7, value: 2 }],
     });
   });
 
@@ -893,7 +895,9 @@ describe('variable-counter mana (storage lands)', () => {
       .toEqual([{
         sourceName: 'Any Storage',
         production: { mode: 'all', options: ['B', 'G'], amount: 2 },
-        counterMana: { maxX: 2, counterId: 100, counterType: 'storage', combination: true },
+        counterMana: {
+          maxX: 2, counterId: 100, counterType: 'storage', combination: true, counters: [{ id: 100, value: 2 }],
+        },
       }]);
     // The X line is not free production: no counter, no mana.
     expect(resolveTapManaEntries({ name: 'Any Storage' }, storageMeta, ctx)).toEqual([]);

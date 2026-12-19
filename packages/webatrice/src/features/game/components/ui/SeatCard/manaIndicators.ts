@@ -344,6 +344,8 @@ export interface CounterManaChoice {
   counterType?: string;
   /** True when the effect lets X be split among its colors ("in any combination"). */
   combination: boolean;
+  /** Every counter entity the cost may remove from, with its value now. */
+  counters?: readonly { id: number; value: number }[];
 }
 
 export interface CounterManaAbility extends CounterManaChoice {
@@ -354,7 +356,7 @@ export interface CounterManaAbility extends CounterManaChoice {
 function counterValueOf(
   counters: LandBoardCard['counters'],
   counterWord: string,
-): { counterId?: number; counterType?: string; value: number } {
+): { counterId?: number; counterType?: string; value: number; entries: { id: number; value: number }[] } {
   const positive = (counters ?? []).filter((c) => c.value > 0);
   const normalize = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').replace(/s$/, '');
   const wanted = normalize(counterWord);
@@ -366,12 +368,13 @@ function counterValueOf(
       ? positive
       : [];
   if (picked.length === 0) {
-    return { value: 0 };
+    return { value: 0, entries: [] };
   }
   return {
     counterId: picked[0].id,
     ...(picked[0].counterType ? { counterType: picked[0].counterType } : {}),
     value: picked.reduce((sum, c) => sum + Math.max(0, c.value), 0),
+    entries: picked.map((c) => ({ id: c.id, value: Math.max(0, c.value) })),
   };
 }
 
@@ -451,6 +454,7 @@ export function resolveCounterManaAbility(
       maxX: counter.value,
       ...(counter.counterId != null ? { counterId: counter.counterId } : {}),
       ...(counter.counterType ? { counterType: counter.counterType } : {}),
+      ...(counter.entries.length > 0 ? { counters: counter.entries } : {}),
     };
   }
   return null;
@@ -1341,6 +1345,7 @@ export function resolveTapManaEntries(
         combination: counterAbility.combination,
         ...(counterAbility.counterId != null ? { counterId: counterAbility.counterId } : {}),
         ...(counterAbility.counterType ? { counterType: counterAbility.counterType } : {}),
+        ...(counterAbility.counters ? { counters: counterAbility.counters } : {}),
       },
     });
   }
