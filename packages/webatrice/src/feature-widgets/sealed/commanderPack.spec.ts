@@ -36,10 +36,24 @@ describe('commanderPackRecipe', () => {
     expect(recipe.slots.map((slot) => slot.role)).toContain('legend');
   });
 
-  it('drops the legend slot for an extra uncommon when the pool has none', () => {
+  it('offers a plain creature as commander when the pool has no legendary creature', () => {
     const recipe = commanderPackRecipe({ setCode: 'tst', pool: NO_LEGEND_POOL });
     expect(recipe.slots.reduce((count, slot) => count + slot.count, 0)).toBe(20);
     expect(recipe.slots.map((slot) => slot.role)).not.toContain('legend');
+    expect(recipe.slots.map((slot) => slot.role)).toContain('commanderCreature');
+  });
+
+  it('keeps a full recipe when the pool has no creature at all', () => {
+    const spells: SetPool = {
+      ...POOL,
+      common: [card('C1', 'common', 'Instant')],
+      uncommon: [card('U1', 'uncommon', 'Sorcery')],
+      rare: [card('R1', 'rare', 'Enchantment')],
+      mythic: [card('M1', 'mythic', 'Artifact')],
+    };
+    const recipe = commanderPackRecipe({ setCode: 'tst', pool: spells });
+    expect(recipe.slots.reduce((count, slot) => count + slot.count, 0)).toBe(20);
+    expect(recipe.slots.map((slot) => slot.role)).not.toContain('commanderCreature');
   });
 
   it('gives two legend slots when the pool has many legendary creatures', () => {
@@ -84,6 +98,12 @@ describe('openCommanderPack', () => {
     expect(pack).toHaveLength(20);
     expect(pack.some((opened) => opened.name === 'Folk Hero')).toBe(true);
     expect(pack.some((opened) => /\bLegendary\b.*\bCreature\b/.test(opened.typeLine ?? ''))).toBe(true);
+  });
+
+  it('opens a creature as commander when the set has no legendary creature', () => {
+    const pack = openCommanderPack({ setCode: 'tst', pool: NO_LEGEND_POOL, rng: seededRng(6) });
+    expect(pack).toHaveLength(20);
+    expect(pack.some((opened) => /\bCreature\b/.test(opened.typeLine ?? ''))).toBe(true);
   });
 
   it('draws only cards of the pool', () => {

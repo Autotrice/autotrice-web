@@ -3,7 +3,16 @@ import {
 } from './collation';
 
 /** The kinds of cards a Commander pack slot draws. */
-export type CommanderPackSlotRole = 'common' | 'uncommon' | 'rareMythic' | 'legend' | 'background' | 'foil' | 'basic';
+export type CommanderPackSlotRole =
+  | 'common'
+  | 'uncommon'
+  | 'rareMythic'
+  | 'legend'
+  | 'background'
+  /** A plain creature for sets with no legendary creature: the format lets it be the commander. */
+  | 'commanderCreature'
+  | 'foil'
+  | 'basic';
 
 export interface CommanderPackSlot {
   role: CommanderPackSlotRole;
@@ -44,6 +53,23 @@ function backgroundCards(pool: SetPool): SealedCard[] {
   );
 }
 
+/** Every creature in the pool. */
+function creatures(pool: SetPool): SealedCard[] {
+  return [...pool.common, ...pool.uncommon, ...pool.rare, ...pool.mythic].filter(
+    (card) => /\bCreature\b/.test(card.typeLine ?? ''),
+  );
+}
+
+/**
+ * The creature a set without legendary creatures offers as commander: a rare or mythic creature when
+ * it has one, else any creature.
+ */
+function commanderCandidates(pool: SetPool): SealedCard[] {
+  const all = creatures(pool);
+  const best = all.filter((card) => card.rarity === 'rare' || card.rarity === 'mythic');
+  return best.length > 0 ? best : all;
+}
+
 /**
  * The recipe a 20-card Commander booster fills. Used by the 3-pack Commander Draft and 6-pack
  * Commander Sealed rule sets; 100-card community sealed and the Commander Box League open regular
@@ -65,6 +91,9 @@ export function commanderPackRecipe({ setCode, pool }: Omit<CommanderPackContext
     slots.push({ role: 'legend', count: 2 });
   } else if (legends > 0) {
     slots.push({ role: 'legend', count: 1 });
+  } else if (creatures(pool).length > 0) {
+    // No legendary creature in the set: the format lets a plain creature be the commander.
+    slots.push({ role: 'commanderCreature', count: 1 });
   } else {
     slots.push({ role: 'uncommon', count: 1 });
   }
@@ -102,6 +131,9 @@ export function openCommanderPack({ setCode, pool, rng, releasedAt }: CommanderP
         break;
       case 'background':
         pack.addCard(backgroundCards(pool));
+        break;
+      case 'commanderCreature':
+        pack.addCard(commanderCandidates(pool));
         break;
       case 'foil':
         for (let i = 0; i < slot.count; i++) {
