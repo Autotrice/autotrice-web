@@ -19,6 +19,10 @@
     "bannerCard": "Banner card…",
     "playmat": "Playmat…",
     "bracketHint": "Last bracket estimate; see Deck stats",
-    "resetLayout": "Reset layout"
+    "resetLayout": "Reset layout",
+    "filterPlaceholder": "Filter cards",
+    "filterLabel": "Filter this deck's cards by name, type or mana cost",
+    "filterClear": "Clear the card filter",
+    "filterMatches": "{count, plural, one {# match} other {# matches}}"
   }
 }

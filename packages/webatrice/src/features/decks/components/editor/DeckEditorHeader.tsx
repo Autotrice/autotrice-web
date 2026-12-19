@@ -1,9 +1,9 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import {
-  Check, CircleAlert, FolderOpen, Image as ImageIcon, LayoutTemplate, Loader2, MoreHorizontal, RefreshCw, Send, Share2, Tag,
-  Upload, Wallpaper,
+  Check, CircleAlert, FolderOpen, Image as ImageIcon, LayoutTemplate, Loader2, MoreHorizontal, RefreshCw, Search, Send, Share2,
+  Tag, Upload, Wallpaper, X,
 } from 'lucide-react';
 
 import { Chip, Divider, IconButton, Menu, MenuItem, MenuSeparator, type MenuAnchor } from '@app/components';
@@ -54,6 +54,10 @@ export interface DeckEditorHeaderProps {
   trailing?: ReactNode;
   viewControls?: ReactNode;
   onResetLayout?: () => void;
+  filter: string;
+  onFilterChange: (value: string) => void;
+  /** Matching rows for the active filter; shown next to the filter when set. */
+  matchCount?: number;
 }
 
 export function DeckEditorHeader({
@@ -85,8 +89,12 @@ export function DeckEditorHeader({
   trailing,
   viewControls,
   onResetLayout,
+  filter,
+  onFilterChange,
+  matchCount,
 }: DeckEditorHeaderProps) {
   const { t } = useTranslation();
+  const filterId = useId();
   const navigate = useNavigate();
   const moreRef = useRef<HTMLButtonElement>(null);
   const [moreAnchor, setMoreAnchor] = useState<MenuAnchor | null>(null);
@@ -201,6 +209,39 @@ export function DeckEditorHeader({
             ))}
           </ul>
         )}
+        <div className="flex min-w-0 items-center gap-2">
+          <label htmlFor={filterId} className="sr-only">{t('DeckHeader.filterLabel')}</label>
+          <span className={[
+            'flex h-8 min-w-0 items-center gap-1.5 rounded-ui border border-border-control bg-bg-sunken pl-2 pr-1 text-text-muted',
+            'focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/25',
+          ].join(' ')}>
+            <Search size={13} aria-hidden />
+            <input
+              id={filterId}
+              type="search"
+              value={filter}
+              onChange={(e) => onFilterChange(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape' && filter) {
+                  e.preventDefault();
+                  onFilterChange('');
+                }
+              }}
+              placeholder={t('DeckHeader.filterPlaceholder')}
+              className="h-full w-36 min-w-0 bg-transparent text-[13px] text-text-primary placeholder:text-text-muted focus:outline-none"
+            />
+            {filter && (
+              <IconButton size="sm" label={t('DeckHeader.filterClear')} onClick={() => onFilterChange('')}>
+                <X size={12} />
+              </IconButton>
+            )}
+          </span>
+          {filter && matchCount !== undefined && (
+            <span className="shrink-0 text-[12px] tabular-nums text-text-muted">
+              {t('DeckHeader.filterMatches', { count: matchCount })}
+            </span>
+          )}
+        </div>
         {viewControls && <div className="ml-auto flex shrink-0 items-center gap-1">{viewControls}</div>}
       </div>
 

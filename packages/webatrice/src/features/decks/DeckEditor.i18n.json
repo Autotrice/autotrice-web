@@ -9,7 +9,8 @@
       "backToDecks": "Back to My Decks",
       "emptyMtg": "Empty deck. Use <hl>Find cards</hl> on the left to start adding, or import a list from My Decks.",
       "emptyPlain": "Empty deck. Type a card name in <hl>Add a card</hl> on the left to start.",
-      "noCards": "No cards in this deck yet."
+      "noCards": "No cards in this deck yet.",
+      "noFilterMatches": "No cards match the filter."
     },
     "dock": {
       "label": "Find cards"

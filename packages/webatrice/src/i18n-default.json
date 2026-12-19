@@ -2342,7 +2342,8 @@
       "backToDecks": "Back to My Decks",
       "emptyMtg": "Empty deck. Use <hl>Find cards</hl> on the left to start adding, or import a list from My Decks.",
       "emptyPlain": "Empty deck. Type a card name in <hl>Add a card</hl> on the left to start.",
-      "noCards": "No cards in this deck yet."
+      "noCards": "No cards in this deck yet.",
+      "noFilterMatches": "No cards match the filter."
     },
     "dock": {
       "label": "Find cards"
@@ -2848,7 +2849,11 @@
     "bannerCard": "Banner card…",
     "playmat": "Playmat…",
     "bracketHint": "Last bracket estimate; see Deck stats",
-    "resetLayout": "Reset layout"
+    "resetLayout": "Reset layout",
+    "filterPlaceholder": "Filter cards",
+    "filterLabel": "Filter this deck's cards by name, type or mana cost",
+    "filterClear": "Clear the card filter",
+    "filterMatches": "{count, plural, one {# match} other {# matches}}"
   },
   "DeckHistory": {
     "undo": "Undo",
