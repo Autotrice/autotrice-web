@@ -97,6 +97,7 @@ describe('Moderation gating', () => {
     });
     expect(screen.queryByRole('button', { name: /staff\.refresh/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /action\.removeAvatar/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /action\.removeBanner/ })).not.toBeInTheDocument();
 
     act(() => {
       store.dispatch(server.Actions.getUserInfo({
@@ -151,6 +152,7 @@ describe('Moderation gating', () => {
     setup(MODERATOR);
     expect(screen.queryByRole('button', { name: /action\.resetPassword/ })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /action\.removeAvatar/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /action\.removeBanner/ })).toBeDisabled();
   });
 });
 
@@ -284,6 +286,35 @@ describe('Moderation remediation', () => {
     });
     expect(screen.getByText('ModerationPage.notice.avatarFailed')).toBeInTheDocument();
   });
+
+  it('removes a banner after confirmation and reports the cleared banner', () => {
+    const { webClient } = setup(MODERATOR, '/moderation?user=alice');
+    fireEvent.click(screen.getByRole('button', { name: /action\.removeBanner/ }));
+    expect(screen.getByText('ModerationPage.confirm.banner')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /button\.ok/ }));
+
+    const remove = moderator(webClient).removeUserBanner as Mock;
+    expect(remove).toHaveBeenCalledWith('alice', expect.any(Function));
+    act(() => remove.mock.calls[0][1]({ userName: 'alice', hadBanner: true }));
+    expect(screen.getByText('ModerationPage.notice.bannerRemoved')).toBeInTheDocument();
+  });
+
+  it('says nothing was cleared when the user had no banner', () => {
+    const { webClient } = setup(MODERATOR, '/moderation?user=alice');
+    fireEvent.click(screen.getByRole('button', { name: /action\.removeBanner/ }));
+    fireEvent.click(screen.getByRole('button', { name: /button\.ok/ }));
+
+    const remove = moderator(webClient).removeUserBanner as Mock;
+    act(() => remove.mock.calls[0][1]({ userName: 'alice', hadBanner: false }));
+    expect(screen.getByText('ModerationPage.notice.bannerNotSet')).toBeInTheDocument();
+  });
+
+  it('sends nothing when the banner removal is cancelled', () => {
+    const { webClient } = setup(MODERATOR, '/moderation?user=alice');
+    fireEvent.click(screen.getByRole('button', { name: /action\.removeBanner/ }));
+    fireEvent.click(screen.getByRole('button', { name: /button\.cancel/ }));
+    expect(moderator(webClient).removeUserBanner).not.toHaveBeenCalled();
+  });
 });
 
 describe('Moderation failures and acknowledgements', () => {
@@ -295,6 +326,16 @@ describe('Moderation failures and acknowledgements', () => {
       store.dispatch(server.Actions.userAvatarRemoved({ userName: 'Alice' }));
     });
     expect(screen.getByText('ModerationPage.notice.avatarRemoved')).toBeInTheDocument();
+  });
+
+  it('reports a refused banner removal', () => {
+    const { store } = setup(MODERATOR, '/moderation?user=alice');
+    fireEvent.click(screen.getByRole('button', { name: /action\.removeBanner/ }));
+    fireEvent.click(screen.getByRole('button', { name: /button\.ok/ }));
+    act(() => {
+      store.dispatch(failed('removeUserBanner', 'alice', Response_ResponseCode.RespNameNotFound));
+    });
+    expect(screen.getByText('ModerationPage.notice.bannerFailed')).toBeInTheDocument();
   });
 
   it('says why the user info could not load when the server never answered', async () => {
@@ -328,7 +369,7 @@ describe('Moderation failures and acknowledgements', () => {
   });
 });
 
-describe.each(['resetPassword', 'removeAvatar'])('cancel-default %s', (action) => {
+describe.each(['resetPassword', 'removeAvatar', 'removeBanner'])('cancel-default %s', (action) => {
   it('initially focuses Cancel', () => {
     setup(ADMIN, '/moderation?user=alice');
     fireEvent.click(screen.getByRole('button', { name: `ModerationPage.action.${action}` }));
@@ -345,6 +386,7 @@ describe.each(['resetPassword', 'removeAvatar'])('cancel-default %s', (action) =
     fireEvent.keyUp(focused, { key: 'Enter', code: 'Enter' });
     expect(webClient.request.admin.resetUserPassword).not.toHaveBeenCalled();
     expect(moderator(webClient).removeUserAvatar).not.toHaveBeenCalled();
+    expect(moderator(webClient).removeUserBanner).not.toHaveBeenCalled();
   });
 });
 

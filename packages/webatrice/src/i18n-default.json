@@ -5372,7 +5372,8 @@
     },
     "action": {
       "resetPassword": "Reset password",
-      "removeAvatar": "Remove avatar"
+      "removeAvatar": "Remove avatar",
+      "removeBanner": "Remove banner"
     },
     "info": {
       "title": "User info",
@@ -5439,7 +5440,9 @@
       "resetTitle": "Reset Password",
       "reset": "Reset the password of {userName}? A temporary password will be generated and shown to you. The user must change it on their first login.",
       "avatarTitle": "Remove Avatar",
-      "avatar": "Remove the avatar of {userName}? The user will have to upload a new one."
+      "avatar": "Remove the avatar of {userName}? The user will have to upload a new one.",
+      "bannerTitle": "Remove Banner",
+      "banner": "Remove the banner card of {userName}? The user will have to upload a new one."
     },
     "password": {
       "title": "Password reset",
@@ -5452,7 +5455,11 @@
       "resetFailed": "Password reset failed.",
       "avatarRemovedTitle": "Avatar removed",
       "avatarRemoved": "The avatar of {userName} has been removed.",
-      "avatarFailed": "Could not remove the avatar."
+      "avatarFailed": "Could not remove the avatar.",
+      "bannerRemovedTitle": "Banner removed",
+      "bannerRemoved": "The banner of {userName} has been removed.",
+      "bannerNotSet": "{userName} has no banner to remove.",
+      "bannerFailed": "Could not remove the banner."
     },
     "button": {
       "ok": "OK",
