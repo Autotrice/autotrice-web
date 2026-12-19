@@ -30,6 +30,10 @@
       "password": "Password (optional)",
       "maxPlayers": "Seats",
       "startingLifeTotal": "Starting life",
+      "eventRounds": "Event rounds",
+      "eventPodSize": "Players per pod",
+      "eventRoundMinutes": "Minutes per round",
+      "eventResumeCode": "Resume code (optional)",
       "onlyBuddies": "Buddies only",
       "onlyRegistered": "Registered only",
       "spectatorsAllowed": "Can watch",
@@ -48,7 +52,8 @@
       "forcedOn": "Always on for now."
     },
     "placeholder": {
-      "password": "Anyone who can see the game can join"
+      "password": "Anyone who can see the game can join",
+      "eventResumeCode": "Reopen a saved event by its code"
     },
     "format": {
       "any": "Any"
