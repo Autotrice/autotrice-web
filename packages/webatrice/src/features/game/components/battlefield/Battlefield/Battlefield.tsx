@@ -617,6 +617,7 @@ export default function Battlefield() {
                     grantedKeywords={c.grantedKeywords}
                     cardText={cardMetaFor(c, cardMetaByName)?.text}
                     copyOf={c.copyOf}
+                    destroyOnZoneChange={c.destroyOnZoneChange}
                     chosen={c.chosen}
                     summoningSick={automateCardEffects && c.summoningSick}
                     suspected={c.suspected}

@@ -114,6 +114,25 @@ describe('SeatCard', () => {
     expect(container.querySelector('.seat-card')?.getAttribute('title')).not.toContain('SeatCard.preparedTitle');
   });
 
+  it('marks a token copy with both the token badge and the copy-of chip', () => {
+    const { container } = render(<Card name="Grizzly Bears" destroyOnZoneChange copyOf="Grizzly Bears" />);
+    expect(container.querySelector('[data-token="true"]')).toBeInTheDocument();
+    expect(container.querySelector('[data-copy-of="Grizzly Bears"]')).toBeInTheDocument();
+  });
+
+  it('shows no token badge on a normal creature or a face-down token', () => {
+    const plain = render(<Card name="Grizzly Bears" />);
+    expect(plain.container.querySelector('[data-token="true"]')).toBeNull();
+    const morph = render(<Card name="Morph" id="12" destroyOnZoneChange faceDown />);
+    expect(morph.container.querySelector('[data-token="true"]')).toBeNull();
+  });
+
+  it('keeps the token badge alongside the suspected badge', () => {
+    const { container } = render(<Card name="Grizzly Bears" destroyOnZoneChange suspected />);
+    expect(container.querySelector('[data-token="true"]')).toBeInTheDocument();
+    expect(container.querySelector('[data-suspected="true"]')).toBeInTheDocument();
+  });
+
   it('names each counter in its tooltip, where the badge shows its type only as a colour', () => {
     const { container } = render(<Card name="Grizzly Bears" counters={[{ id: 0, value: 2 }, { id: 3, value: 1 }]} />);
     expect(container.querySelector('.seat-card')?.getAttribute('title')?.split('\n')).toHaveLength(3);

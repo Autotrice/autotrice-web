@@ -160,6 +160,16 @@ describe('Battlefield', () => {
     });
   });
 
+  describe('token badge', () => {
+    it('marks a token permanent on the battlefield, and not a non-token card', () => {
+      const token = makeCard({ id: 40, name: 'Soldier', x: 0, y: 0, destroyOnZoneChange: true });
+      const plain = makeCard({ id: 41, name: 'Bear', x: 3, y: 0 });
+      renderSeatCell({ localPlayerId: 1, seats: [{ playerId: 1, table: [token, plain] }] });
+      expect(cardEl(token.id, 'battlefield').querySelector('[data-token="true"]')).not.toBeNull();
+      expect(cardEl(plain.id, 'battlefield').querySelector('[data-token="true"]')).toBeNull();
+    });
+  });
+
   describe('damage wash', () => {
     type Store = ReturnType<typeof renderSeatCell>['store'];
     const setLife = (store: Store, value: number) => act(() => {

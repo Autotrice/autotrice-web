@@ -14,7 +14,7 @@ import { counterRender, normalizeCounterType } from './counterRegistry';
 import { CounterOverflow, CounterToken } from './CounterToken';
 import {
   AbilityChip, ChosenPill, CopyOfChip, EotBuffPill, ExertedBadge, GrantedKeywordChips, PhasedOutBadge, PreparedBadge,
-  SummoningSickMarker, SuspectedBadge, UnlockedDoorsPill,
+  SummoningSickMarker, SuspectedBadge, TokenBadge, UnlockedDoorsPill,
 } from './CardBadges';
 import { CornerCounter } from './CornerCounter';
 import { setHoveredAbilitySource, type AbilitySourceRef } from '../abilitySourceHighlight';
@@ -71,6 +71,8 @@ interface Props {
   cardText?: string;
   /** Server `copy_of`: name of the card this permanent is a copy of; shown as a "Copy of X" chip. */
   copyOf?: string;
+  /** Server `destroy_on_zone_change`: the permanent is a token (including a token copy of a card); shows the "Token" badge. */
+  destroyOnZoneChange?: boolean;
   /** Server `chosen`: the type and/or colour chosen for this permanent by a ChooseType/ChooseColor effect, e.g. "Elf, Red". */
   chosen?: string;
   /** Show the summoning-sickness marker (server `summoning_sick`, no haste, automation on). */
@@ -117,7 +119,8 @@ interface Props {
 
 function Card({
   name, scryfallId, pt, basePT, annotation, originalOwnerName, id, faceDown, foil,
-  counters, eotBuffs, grantedKeywords, cardText, copyOf, chosen, summoningSick, suspected, exerted, prepared, phasedOut,
+  counters, eotBuffs, grantedKeywords, cardText, copyOf, destroyOnZoneChange, chosen, summoningSick, suspected, exerted,
+  prepared, phasedOut,
   unlockedDoors, abilityToken, abilitySource, damage, imageUri, generated, landMana, saga,
   attachedNames, attachedToName,
 }: Props) {
@@ -429,14 +432,15 @@ function Card({
       )}
       {/* Summoning-sick marker: right edge, just under the name pill, over the art (#222). The top corners cover the
           name, the P/T pill owns the bottom-right, and counters stack down the left edge from the same height. */}
-      {((summoningSick && !copyOf) || suspected || exerted || prepared || chosen || shownGrantedKeywords?.length
-        || unlockedDoors?.length)
+      {((summoningSick && !copyOf) || suspected || exerted || prepared || destroyOnZoneChange || chosen
+        || shownGrantedKeywords?.length || unlockedDoors?.length)
         && !faceDown && !abilityToken && (
         <div
           className="absolute right-1 flex flex-col items-end gap-0.5 pointer-events-none"
           style={{ top: `min(calc(${CARD_INFO_FONT_SIZE} * 2.5 + 6px), 34%)` }}
         >
           {prepared && <PreparedBadge />}
+          {destroyOnZoneChange && <TokenBadge />}
           {suspected && <SuspectedBadge />}
           {exerted && <ExertedBadge />}
           {chosen && <ChosenPill text={chosen} />}
