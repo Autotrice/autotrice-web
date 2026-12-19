@@ -1,9 +1,17 @@
 import { ZoneName, type ZoneNameValue } from '@cockatrice/sockatrice';
+import { games } from '@cockatrice/datatrice';
+import { useAppSelector } from '@app/store';
+import { usePushToast } from '@app/components';
 import { useTranslation } from 'react-i18next';
+import { AlertTriangle } from 'lucide-react';
 
 import { makeCardKey } from '../../../utils/CardRegistry/CardRegistryContext';
+import { useActivateAbilityCommands } from '../../ui/GameBoardCell/useActivateAbilityCommands';
+import { useGameId } from '../../ui/GameIdContext';
+import { useGameReadOnly } from '../../ui/GameReadOnlyContext';
 import { usePlayerSeatContext } from '../../ui/PlayerBoard/PlayerSeatContext';
 import { ContextMenuPopup, type ContextMenuItem } from '../ContextMenu/ContextMenu';
+import { abilitiesForZone, useCardSupportAbilities } from './useCardSupportAbilities';
 
 export default function PileCardMenu() {
   const { t } = useTranslation();
@@ -13,6 +21,7 @@ export default function PileCardMenu() {
     exileDisplayList,
     gameSelection,
     graveDisplayList,
+    isSelf,
     menuOwnerId,
     pileCardMenu,
     relatedViewItemsFor,
@@ -20,6 +29,32 @@ export default function PileCardMenu() {
     menuShortcut,
     zones,
   } = usePlayerSeatContext();
+  const gameId = useGameId();
+  const readOnly = useGameReadOnly();
+  const pushToast = usePushToast();
+  const activateAbilityCommands = useActivateAbilityCommands(gameId);
+  const automateCardEffects = useAppSelector((state) =>
+    gameId != null ? games.Selectors.getGame(state, gameId)?.info.automateCardEffects ?? false : false,
+  );
+  // Unearth is a graveyard activation of the local player's own face-up card, queried by name: the
+  // card-id shortcut is only for the asker's hand.
+  const pileCard = pileCardMenu?.zone === ZoneName.GRAVE
+    ? graveDisplayList.find((c) => c.id === pileCardMenu.cardId)
+    : undefined;
+  const unearthName = isSelf && automateCardEffects && !readOnly && pileCard && !pileCard.faceDown
+    ? pileCardMenu?.cardName ?? ''
+    : '';
+  const pileAbilities = useCardSupportAbilities(gameId, unearthName !== '', unearthName);
+  const notifyActivateFailed = () => {
+    if (!pileCardMenu) {
+      return;
+    }
+    pushToast(t('CardMenu.activateFailed', { card: pileCardMenu.cardName }), {
+      severity: 'warning',
+      icon: AlertTriangle,
+      sessionScoped: true,
+    });
+  };
 
   return (
     <>
@@ -44,6 +79,31 @@ export default function PileCardMenu() {
           : pileCardMenu.zone === ZoneName.EXILE
             ? exileDisplayList
             : zones.customZones?.find((z) => z.name === pileCardMenu.zone)?.cards ?? [];
+        const unearthItems: ContextMenuItem[] = numeric && activateAbilityCommands
+          ? abilitiesForZone(pileAbilities ?? [], ZoneName.GRAVE)
+            .filter((ability) => ability.automated && /^unearth\b/i.test(ability.text.trim()))
+            .map((ability) => ({
+              label: t('CardMenu.activateAbility', { text: ability.text || ability.cost || String(ability.index) }),
+              onClick: () => {
+                activateAbilityCommands.activateAbility({
+                  cardId: cardIdNum,
+                  abilityIndex: ability.index,
+                  zone: 'grave',
+                  unearth: true,
+                  // The server charges the Unearth cost only when asked.
+                  payCost: true,
+                }, (result) => {
+                  if (result.status === 'activated') {
+                    return;
+                  }
+                  if (result.status === 'unsupported' || result.failure !== undefined) {
+                    notifyActivateFailed();
+                  }
+                });
+                close();
+              },
+            }))
+          : [];
         const items: ContextMenuItem[] = [
           {
             // "Draw arrow..." — enters pending-arrow mode with the
@@ -95,6 +155,7 @@ export default function PileCardMenu() {
               close();
             },
           },
+          ...unearthItems,
           {
             label: t('CardMenu.selectAll'),
             ...menuShortcut('game.selectAllBattlefield'),

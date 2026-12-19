@@ -36,6 +36,12 @@
       "title": "Set counter {counter}",
       "label": "Counter value"
     },
+    "xCost": {
+      "title": "Choose X",
+      "label": "X value",
+      "description": "{ability} ({card})",
+      "invalid": "Enter 0 or more"
+    },
     "library": {
       "numberOfCards": "Number of cards",
       "empty": "The library is empty",

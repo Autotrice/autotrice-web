@@ -559,3 +559,14 @@ describe('GameLobby deck summaries', () => {
     expect(downloadsOf(nextSession.webClient, 101)).toBe(1);
   });
 });
+
+describe('GameLobby — chat on narrow screens', () => {
+  it('keeps the chat on screen below md, under the lobby instead of beside it', () => {
+    renderLobby();
+    const chat = screen.getByTestId('lobby-chat');
+    expect(chat).not.toHaveClass('hidden');
+    expect(chat).toHaveClass('flex', 'border-t', 'md:w-80', 'md:border-l');
+    expect(screen.getByTestId('game-lobby')).toHaveClass('flex-col', 'md:flex-row');
+    expect(screen.getByTestId('game-lobby').lastElementChild).toBe(chat);
+  });
+});

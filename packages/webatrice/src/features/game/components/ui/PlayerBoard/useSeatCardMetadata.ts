@@ -15,6 +15,7 @@ import {
 import { useArtPacks, useCardDataPreferences } from '@app/hooks';
 
 import type { FilterableCard } from '../../../utils/cardFilter';
+import { hasCardFacts } from '../SeatCard/basicLandTypes';
 import { deckCardImageUrl } from './deckCardImageUrl';
 import type { BattlefieldCardViewModel, SeatDeckCard } from './playerBoard.types';
 
@@ -151,13 +152,13 @@ export function useSeatCardMetadata({
   const MAX_EMPTY_LOOKUPS = 2;
   const needsLookup = (name: string): boolean => {
     const meta = cardMetaByName.get(name);
-    if (meta && (meta.typeLine || meta.pt || meta.tableRow != null)) {
+    if (hasCardFacts(meta)) {
       return false;
     }
     return (emptyLookups.current.get(name) ?? 0) < MAX_EMPTY_LOOKUPS;
   };
   const rememberLookup = (name: string, meta: SeatCardMeta): void => {
-    if (!meta.typeLine && !meta.pt && meta.tableRow == null) {
+    if (!hasCardFacts(meta)) {
       emptyLookups.current.set(name, (emptyLookups.current.get(name) ?? 0) + 1);
     }
   };

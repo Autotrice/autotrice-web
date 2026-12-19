@@ -22,6 +22,7 @@ import { usePlayerSeatViewModel } from './usePlayerSeatViewModel';
 import { usePlayerTargetCommands } from './usePlayerTargetCommands';
 import { useSeatCardScale } from './useSeatCardScale';
 import { usePlayerZoneCommands } from './usePlayerZoneCommands';
+import { TOUCH_HIT_40 } from '../touchHit';
 
 import './GameBoardCell.css';
 
@@ -139,6 +140,7 @@ function GameBoardCell({ cell, totalPlayers, mobileHidden = false, mobileSingle 
           className={cx(
             'game__board-cell-spotlight rounded-md border px-1.5 py-1 text-[10px] font-semibold',
             'board-motion backdrop-blur-sm transition-colors',
+            TOUCH_HIT_40,
             isSpotlighted
               ? 'border-accent bg-accent/25 text-accent-bright'
               : 'border-border-subtle/80 bg-bg-surface/85 text-text-secondary hover:border-accent/60 hover:text-text-primary',

@@ -3749,6 +3749,7 @@
     "activePlayerOnly": "Only the active player can change phases",
     "passTitle": "Pass to the next turn",
     "stopAt": "Stop at {phase}",
+    "stopMenu": "Phase stops",
     "stopOff": "Stop here: {phase} (off)",
     "stopOn": "Stop here: {phase} (on)",
     "extraPhasesChip": "+{count, plural, one {# extra} other {# extra}}",
@@ -4365,21 +4366,6 @@
     "selectUpToX": "Select up to {x}",
     "confirmDance": "Return {count} (X={x})"
   },
-  "InteractionBanner": {
-    "label": "Interaction spell resolution",
-    "dismiss": "Dismiss",
-    "menuResolveHeroic": "Resolve Heroic Intervention…",
-    "menuResolveOffer": "Resolve An Offer You Can't Refuse…",
-    "menuResolveSwan": "Resolve Swan Song…",
-    "heroicTitle": "Heroic Intervention — Grant hexproof & indestructible until EOT",
-    "resolveHeroic": "Protect All Permanents",
-    "offerTitle": "An Offer You Can't Refuse — Counter target noncreature spell (controller gets 2 Treasures)",
-    "swanTitle": "Swan Song — Counter enchantment/instant/sorcery (controller gets 2/2 Bird)",
-    "targetOpponentSpell": "Target Opponent's Spell",
-    "resolveToGrave": "Resolve (to Graveyard)",
-    "counterOwnOffer": "Counter own {card} (+2 Treasures)",
-    "counterOwnSwan": "Counter own {card} (+2/2 Bird)"
-  },
   "LandSearchBanner": {
     "label": "Land search",
     "dismiss": "Dismiss",
@@ -4667,6 +4653,7 @@
     "hand": "Hand, {count, plural, one {# card} other {# cards}}",
     "commandZone": "Command zone",
     "commander": "{card}, commander tax {tax}",
+    "commandObject": "Command zone object: {name}",
     "castCommander": "Cast (to stack)",
     "commanderToBattlefield": "Put onto battlefield",
     "viewCommandZone": "View command zone"
@@ -5001,6 +4988,12 @@
       "title": "Set counter {counter}",
       "label": "Counter value"
     },
+    "xCost": {
+      "title": "Choose X",
+      "label": "X value",
+      "description": "{ability} ({card})",
+      "invalid": "Enter 0 or more"
+    },
     "library": {
       "numberOfCards": "Number of cards",
       "empty": "The library is empty",
@@ -5154,10 +5147,6 @@
       "disallowedWords": "Usernames can’t contain: {words}.",
       "serverRules": "Server naming rules: {rules}",
       "disallowedPatterns": "Usernames can’t match: {patterns}."
-    },
-    "art": {
-      "label": "Art:",
-      "shuffle": "Show different card art"
     }
   },
   "AccountActivationDialog": {
@@ -6244,8 +6233,7 @@
       "menus": "Menu settings",
       "cardPrintings": "Card printings",
       "zoneBackgrounds": "Zone backgrounds",
-      "appIcon": "App & card icon",
-      "signIn": "Sign-in screen"
+      "appIcon": "App & card icon"
     },
     "themeName": {
       "label": "Current theme",
@@ -6347,10 +6335,6 @@
       "clearLabel": "Clear the {zone} background",
       "change": "Change",
       "chooseLabel": "Choose the {zone} background"
-    },
-    "signInCardArt": {
-      "label": "Card art on the sign-in screen",
-      "description": "Shows a card illustration from Scryfall behind the sign-in form. Turn it off to use a plain background and contact no other site before you sign in."
     },
     "appIcon": {
       "label": "Custom browser & card icon",
