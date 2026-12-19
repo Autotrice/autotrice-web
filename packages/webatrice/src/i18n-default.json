@@ -4553,6 +4553,8 @@
     "eotBuffsTitle": "Until end of turn: {buffs}",
     "copyOfChip": "Copy of {name}",
     "copyOfTitle": "Copy of {name}",
+    "tokenBadge": "Token",
+    "tokenTitle": "Token: it is removed when it leaves the battlefield",
     "chosenTitle": "Chosen: {chosen}",
     "grantedKeywordsTitle": "Granted keywords: {keywords}",
     "phasedOutBadge": "Phased out",

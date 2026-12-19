@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import Card from './SeatCard';
 import {
-  ChosenPill, CopyOfChip, EotBuffPill, ExertedBadge, GrantedKeywordChips, PreparedBadge, SuspectedBadge,
+  ChosenPill, CopyOfChip, EotBuffPill, ExertedBadge, GrantedKeywordChips, PreparedBadge, SuspectedBadge, TokenBadge,
   UnlockedDoorsPill,
 } from './CardBadges';
 
@@ -71,6 +71,20 @@ describe('CardBadges', () => {
     const { container } = render(<Card name="Grizzly Bears" suspected summoningSick />);
     expect(container.querySelector('[data-suspected]')).toBeInTheDocument();
     expect(container.querySelector('[data-summoning-sick]')).toBeInTheDocument();
+  });
+
+  it('shows a token badge with a title for a token permanent, but not face-down or for a plain card', () => {
+    const badge = render(<TokenBadge />);
+    const el = badge.container.querySelector('[data-token="true"]');
+    expect(el).toHaveAttribute('title', 'SeatCard.tokenTitle');
+    expect(el).toHaveAttribute('aria-label', 'SeatCard.tokenTitle');
+    expect(el).toHaveAttribute('role', 'img');
+    const token = render(<Card name="Grizzly Bears" destroyOnZoneChange />);
+    expect(token.container.querySelector('[data-token="true"]')).toBeInTheDocument();
+    const down = render(<Card name="Grizzly Bears" destroyOnZoneChange faceDown />);
+    expect(down.container.querySelector('[data-token="true"]')).toBeNull();
+    const plain = render(<Card name="Grizzly Bears" />);
+    expect(plain.container.querySelector('[data-token="true"]')).toBeNull();
   });
 
   it('shows the prepared badge only for a prepared, face-up permanent', () => {
