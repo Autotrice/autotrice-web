@@ -75,3 +75,81 @@ it('opens public decks, share links and shared decks', () => {
   expect(onShareLinks).toHaveBeenCalledOnce();
   expect(within(sharing).queryByRole('button', { name: 'OpenShareLink.open' })).toBeNull();
 });
+
+const DECK_DRAG = 'text/x-cockatrice-deck-id';
+
+function dragPayload(data: Record<string, string> = {}) {
+  return {
+    types: Object.keys(data),
+    dropEffect: 'none',
+    getData: (type: string) => data[type] ?? '',
+  };
+}
+
+it('accepts a deck drag on a folder and drops its ids', () => {
+  const onDeckDrop = vi.fn();
+  setup({ onDeckDrop, canDropDecks: true });
+  const folder = screen.getByRole('button', { name: /^Modern/ });
+  const dataTransfer = dragPayload({ [DECK_DRAG]: '1,2' });
+
+  expect(fireEvent.dragOver(folder, { dataTransfer })).toBe(false);
+  expect(folder).toHaveClass('ring-accent');
+  expect(dataTransfer.dropEffect).toBe('move');
+
+  fireEvent.drop(folder, { dataTransfer });
+  expect(onDeckDrop).toHaveBeenCalledWith('Modern', [1, 2]);
+  expect(folder).not.toHaveClass('ring-accent');
+});
+
+it('accepts a drop on the All Decks root', () => {
+  const onDeckDrop = vi.fn();
+  setup({ onDeckDrop, canDropDecks: true });
+  fireEvent.drop(screen.getByRole('button', { name: /^DeckStorageSidebar.allDecks/ }), {
+    dataTransfer: dragPayload({ [DECK_DRAG]: '3,4' }),
+  });
+  expect(onDeckDrop).toHaveBeenCalledWith('', [3, 4]);
+});
+
+it('keeps only positive integer ids from a drop', () => {
+  const onDeckDrop = vi.fn();
+  setup({ onDeckDrop, canDropDecks: true });
+  fireEvent.drop(screen.getByRole('button', { name: /^Modern/ }), {
+    dataTransfer: dragPayload({ [DECK_DRAG]: '3, x, -1, 0, 3' }),
+  });
+  expect(onDeckDrop).toHaveBeenCalledWith('Modern', [3]);
+});
+
+it('ignores drags that carry no deck ids', () => {
+  const onDeckDrop = vi.fn();
+  setup({ onDeckDrop, canDropDecks: true });
+  const folder = screen.getByRole('button', { name: /^Modern/ });
+  const dataTransfer = dragPayload({ Files: '' });
+
+  expect(fireEvent.dragOver(folder, { dataTransfer })).toBe(true);
+  expect(folder).not.toHaveClass('ring-accent');
+  fireEvent.drop(folder, { dataTransfer });
+  expect(onDeckDrop).not.toHaveBeenCalled();
+});
+
+it('clears the drop highlight when the drag leaves', () => {
+  setup({ onDeckDrop: vi.fn(), canDropDecks: true });
+  const folder = screen.getByRole('button', { name: /^Modern/ });
+  const dataTransfer = dragPayload({ [DECK_DRAG]: '1' });
+  fireEvent.dragOver(folder, { dataTransfer });
+  expect(folder).toHaveClass('ring-accent');
+
+  fireEvent.dragLeave(folder, { dataTransfer });
+  expect(folder).not.toHaveClass('ring-accent');
+});
+
+it('accepts no drops without canDropDecks', () => {
+  const onDeckDrop = vi.fn();
+  setup({ onDeckDrop });
+  const folder = screen.getByRole('button', { name: /^Modern/ });
+  const dataTransfer = dragPayload({ [DECK_DRAG]: '1,2' });
+
+  expect(fireEvent.dragOver(folder, { dataTransfer })).toBe(true);
+  expect(folder).not.toHaveClass('ring-accent');
+  fireEvent.drop(folder, { dataTransfer });
+  expect(onDeckDrop).not.toHaveBeenCalled();
+});

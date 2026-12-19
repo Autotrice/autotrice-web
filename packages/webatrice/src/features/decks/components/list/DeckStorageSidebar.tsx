@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState, type DragEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown, Folder, FolderOpen, FolderPlus, Globe, HardDrive, Link2, PackageOpen, Plus } from 'lucide-react';
 
@@ -6,6 +6,7 @@ import { Button, IconButton, SectionLabel } from '@app/components';
 import { cx } from '@app/utils';
 
 import type { DeckFolderNode } from '../../deckFolders';
+import { DECK_DRAG_TYPE } from './DeckTile';
 import { ImportMenuButton } from './ImportMenuButton';
 
 export interface DeckStorageSidebarProps {
@@ -25,9 +26,26 @@ export interface DeckStorageSidebarProps {
   onPublicDecks?: () => void;
   onShareLinks?: () => void;
   onOpenShareLink?: () => void;
+  /** Moves decks dropped on a folder into it; '' is the All Decks root. */
+  onDeckDrop?: (targetPath: string, deckIds: number[]) => void;
+  /** Whether decks may be dropped on folders at all (connected, not read-only). */
+  canDropDecks?: boolean;
 }
 
-function TreeButton({ icon, label, count, active, depth = 0, expanded, onToggle, onClick }: {
+function isDeckDrag(dataTransfer: DataTransfer): boolean {
+  return Array.from(dataTransfer.types).includes(DECK_DRAG_TYPE);
+}
+
+/** The positive integer ids a deck drag carries, deduplicated. */
+function droppedDeckIds(dataTransfer: DataTransfer): number[] {
+  const ids = dataTransfer.getData(DECK_DRAG_TYPE)
+    .split(',')
+    .map((part) => Number(part.trim()))
+    .filter((id) => Number.isInteger(id) && id > 0);
+  return [...new Set(ids)];
+}
+
+function TreeButton({ icon, label, count, active, depth = 0, expanded, onToggle, onClick, onDeckDrop }: {
   icon: ReactNode;
   label: string;
   count?: number;
@@ -36,8 +54,36 @@ function TreeButton({ icon, label, count, active, depth = 0, expanded, onToggle,
   expanded?: boolean;
   onToggle?: () => void;
   onClick: () => void;
+  /** Accepts dropped decks for this node; absent when it is not a drop target. */
+  onDeckDrop?: (deckIds: number[]) => void;
 }) {
   const { t } = useTranslation();
+  const [dropHover, setDropHover] = useState(false);
+  const dragOver = (event: DragEvent<HTMLElement>) => {
+    if (!isDeckDrag(event.dataTransfer)) {
+      return;
+    }
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+    setDropHover(true);
+  };
+  const dragLeave = (event: DragEvent<HTMLElement>) => {
+    const related = event.relatedTarget as Node | null;
+    if (!related || !event.currentTarget.contains(related)) {
+      setDropHover(false);
+    }
+  };
+  const drop = (event: DragEvent<HTMLElement>) => {
+    if (!isDeckDrag(event.dataTransfer)) {
+      return;
+    }
+    event.preventDefault();
+    setDropHover(false);
+    const ids = droppedDeckIds(event.dataTransfer);
+    if (ids.length > 0) {
+      onDeckDrop?.(ids);
+    }
+  };
   return (
     <div className="flex items-center" style={{ paddingLeft: depth * 16 }}>
       {onToggle ? (
@@ -60,10 +106,15 @@ function TreeButton({ icon, label, count, active, depth = 0, expanded, onToggle,
         type="button"
         onClick={onClick}
         aria-current={active ? 'page' : undefined}
+        onDragOver={onDeckDrop ? dragOver : undefined}
+        onDragLeave={onDeckDrop ? dragLeave : undefined}
+        onDrop={onDeckDrop ? drop : undefined}
         className={cx(
           'flex h-[calc(var(--row-h)-6px)] min-w-0 flex-1 items-center gap-2 rounded-ui-sm px-2 text-left text-[13px]',
+          'board-motion transition-colors',
           'focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent',
           active ? 'bg-accent/15 font-medium text-accent' : 'text-text-secondary hover:bg-bg-elevated hover:text-text-primary',
+          dropHover && 'bg-accent/15 ring-1 ring-inset ring-accent',
         )}
       >
         <span className={cx('shrink-0', active ? 'text-accent' : 'text-text-muted')}>{icon}</span>
@@ -74,11 +125,12 @@ function TreeButton({ icon, label, count, active, depth = 0, expanded, onToggle,
   );
 }
 
-function FolderBranch({ node, depth, activePath, onSelect }: {
+function FolderBranch({ node, depth, activePath, onSelect, onDeckDrop }: {
   node: DeckFolderNode;
   depth: number;
   activePath: string;
   onSelect: (path: string) => void;
+  onDeckDrop?: (path: string, deckIds: number[]) => void;
 }) {
   const containsActive = activePath === node.path || activePath.startsWith(`${node.path}/`);
   const [expanded, setExpanded] = useState(true);
@@ -95,11 +147,19 @@ function FolderBranch({ node, depth, activePath, onSelect }: {
         expanded={hasChildren ? open : undefined}
         onToggle={hasChildren && !containsActive ? () => setExpanded(!expanded) : undefined}
         onClick={() => onSelect(node.path)}
+        onDeckDrop={onDeckDrop ? (ids) => onDeckDrop(node.path, ids) : undefined}
       />
       {hasChildren && open && (
         <ul className="flex flex-col gap-0.5 pt-0.5">
           {node.children.map((child) => (
-            <FolderBranch key={child.path} node={child} depth={depth + 1} activePath={activePath} onSelect={onSelect} />
+            <FolderBranch
+              key={child.path}
+              node={child}
+              depth={depth + 1}
+              activePath={activePath}
+              onSelect={onSelect}
+              onDeckDrop={onDeckDrop}
+            />
           ))}
         </ul>
       )}
@@ -109,10 +169,11 @@ function FolderBranch({ node, depth, activePath, onSelect }: {
 
 export function DeckStorageSidebar({
   loading, deckTotal, folders, activePath, isConnected, onSelect, onCreate, onCreatePrerelease, onImport, onMigrate, onNewFolder,
-  publicDeckCount, onPublicDecks, onShareLinks, onOpenShareLink,
+  publicDeckCount, onPublicDecks, onShareLinks, onOpenShareLink, onDeckDrop, canDropDecks,
 }: DeckStorageSidebarProps) {
   const { t } = useTranslation();
   const sharing = onPublicDecks || onShareLinks || onOpenShareLink;
+  const dropDecks = canDropDecks ? onDeckDrop : undefined;
   return (
     <aside className={
       'flex min-h-0 w-[248px] shrink-0 flex-col gap-4 overflow-y-auto '
@@ -156,10 +217,11 @@ export function DeckStorageSidebar({
               count={loading ? undefined : deckTotal}
               active={activePath === ''}
               onClick={() => onSelect('')}
+              onDeckDrop={dropDecks ? (ids) => dropDecks('', ids) : undefined}
             />
           </li>
           {folders.map((node) => (
-            <FolderBranch key={node.path} node={node} depth={0} activePath={activePath} onSelect={onSelect} />
+            <FolderBranch key={node.path} node={node} depth={0} activePath={activePath} onSelect={onSelect} onDeckDrop={dropDecks} />
           ))}
         </ul>
       </nav>
