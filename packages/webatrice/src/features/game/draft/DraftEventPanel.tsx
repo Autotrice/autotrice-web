@@ -75,7 +75,12 @@ export function DraftEventPanel({ gameId }: { gameId: number }) {
   const [submitFailed, setSubmitFailed] = useState(false);
   const [retry, setRetry] = useState(0);
   const [secondsLeft, setSecondsLeft] = useState(0);
+  const [picking, setPicking] = useState(false);
+  const [pickedCards, setPickedCards] = useState<PrereleasePoolCard[]>([]);
   const submitted = useRef<string | null>(null);
+
+  // A new draft starts empty.
+  useEffect(() => setPickedCards([]), [started]);
 
   // The host picks the set; everyone else gets it from Event_DraftStarted.
   useEffect(() => {
@@ -205,11 +210,16 @@ export function DraftEventPanel({ gameId }: { gameId: number }) {
   };
 
   const pick = (index: number) => {
-    if (state?.picked) {
+    if (state?.picked || picking) {
       return;
     }
+    const card = state?.pack[index];
+    setPicking(true);
     void webClient.request.rooms.draftPick(roomId, gameId, index).then((result) => {
-      if (!result.ok) {
+      setPicking(false);
+      if (result.ok && card) {
+        setPickedCards((cards) => [...cards, card]);
+      } else if (!result.ok) {
         setRefusal(result.draft?.message || t('DraftEventPanel.refused.pick'));
       }
     });
@@ -243,6 +253,9 @@ export function DraftEventPanel({ gameId }: { gameId: number }) {
           <p className="text-xs tabular-nums text-text-muted" aria-label={t('DraftEventPanel.clock')}>
             {clock(secondsLeft)}
           </p>
+        )}
+        {started && !state?.complete && pickedCards.length > 0 && (
+          <p className="text-xs text-text-muted">{t('DraftEventPanel.pickedCount', { count: pickedCards.length })}</p>
         )}
       </div>
 
@@ -336,7 +349,7 @@ export function DraftEventPanel({ gameId }: { gameId: number }) {
                 type="button"
                 role="listitem"
                 onClick={() => pick(index)}
-                disabled={state.picked}
+                disabled={state.picked || picking}
                 className={[
                   'group rounded-lg overflow-hidden border border-border-subtle bg-bg-surface text-left',
                   'hover:border-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent',
