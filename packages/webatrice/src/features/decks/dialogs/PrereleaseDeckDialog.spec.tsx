@@ -95,6 +95,19 @@ describe('PrereleaseDeckDialog', () => {
     expect(deck.cards.find((c) => c.name === 'Plains')).toMatchObject({ quantity: 1, category: 'main' });
   });
 
+  it('builds in Commander mode and saves the deck as a Commander sealed deck', async () => {
+    const onCreate = vi.fn((_xml: string) => true);
+    render(<PrereleaseDeckDialog open onClose={() => {}} onCreate={onCreate} seed={42} commander={{}} />);
+    await waitFor(() => expect(screen.getByRole('combobox')).toHaveValue('dsk'));
+    fireEvent.click(screen.getByRole('button', { name: /PrereleaseDeckDialog.open/ }));
+    await buildAll();
+    expect(screen.getByRole('combobox', { name: 'SealedBuildScreen.commander' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'PrereleaseDeckDialog.createDeck' }));
+    expect(onCreate).toHaveBeenCalledTimes(1);
+    const deck = parseCod(onCreate.mock.calls[0][0]);
+    expect(deck.meta.prerelease).toMatchObject({ commander: true });
+  });
+
   it('opens the same packs for the same seed', async () => {
     const pools: string[] = [];
     for (let run = 0; run < 2; run++) {

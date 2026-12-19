@@ -2,9 +2,13 @@ import type { PrereleasePoolMeta } from '@app/types';
 
 import type { CardLegality, DeckLegality } from '../deckLegality';
 import type { DeckCard } from '../types';
+import type { BasicLandName } from './basicPrintings';
+import { basicIdentity } from './commanderSealed';
 
 /** Sealed deck minimum (main deck); there is no maximum. */
 export const SEALED_MIN_MAIN = 40;
+/** Sealed Commander deck size, commander included (CR 903.5a). */
+export const COMMANDER_DECK_SIZE = 100;
 
 const BASIC_NAMES = new Set(['Plains', 'Island', 'Swamp', 'Mountain', 'Forest', 'Wastes']);
 
@@ -17,6 +21,10 @@ export function isBasicLand(card: Pick<DeckCard, 'name' | 'typeLine'>): boolean 
 export interface SealedLegality extends DeckLegality {
   /** Cards in the main deck, basics included. */
   mainCount: number;
+  /** Main deck size the deck is checked against: 40, or 100 for Commander. */
+  targetMain: number;
+  /** Main-deck cards marked as the commander (sealed Commander). */
+  commanderCount: number;
 }
 
 /**
@@ -40,28 +48,49 @@ export function openedCounts(cards: readonly DeckCard[], prerelease: PrereleaseP
 /**
  * Sealed deck rules (CR 100.2b): the main deck has at least 40 cards, every non-basic in it comes from the pool,
  * with no more copies than were opened, and basic lands are unlimited. Sideboard rows are the unused pool.
+ * A Commander sealed deck (`meta.commander`) is exactly 100 cards with one designated commander and one copy of
+ * every non-basic (CR 903.5a, 903.5b); basics stay unlimited.
  */
 export function sealedLegality(cards: readonly DeckCard[], prerelease: PrereleasePoolMeta | undefined): SealedLegality {
   const opened = openedCounts(cards, prerelease);
+  const commander = prerelease?.commander === true;
+  const targetMain = commander ? COMMANDER_DECK_SIZE : SEALED_MIN_MAIN;
   const inMain = new Map<string, number>();
   let mainCount = 0;
+  let commanderCount = 0;
   for (const card of cards) {
-    if (card.category === 'main') {
-      mainCount += card.quantity;
-      inMain.set(card.name, (inMain.get(card.name) ?? 0) + card.quantity);
+    if (card.category !== 'main') {
+      continue;
     }
+    mainCount += card.quantity;
+    if (card.isCommander) {
+      commanderCount += 1;
+    }
+    inMain.set(card.name, (inMain.get(card.name) ?? 0) + card.quantity);
   }
+  const identityKnown = commander && prerelease?.identity !== undefined;
+  const identity = new Set(prerelease?.identity ?? []);
   const rows: CardLegality[] = cards.map((card) => {
-    if (card.category !== 'main' || isBasicLand(card)) {
+    if (card.category !== 'main') {
       return { status: 'legal' };
+    }
+    if (isBasicLand(card)) {
+      const color = basicIdentity(card.name.replace(/^Snow-Covered /, '') as BasicLandName);
+      return identityKnown && color !== '' && !identity.has(color)
+        ? { status: 'illegal', reason: 'offIdentity' }
+        : { status: 'legal' };
     }
     const max = opened.get(card.name) ?? 0;
     if (max === 0) {
       return { status: 'illegal', reason: 'notInPool' };
     }
-    return (inMain.get(card.name) ?? 0) > max ? { status: 'illegal', reason: 'tooMany', max } : { status: 'legal' };
+    const allowed = commander ? 1 : max;
+    return (inMain.get(card.name) ?? 0) > allowed ? { status: 'illegal', reason: 'tooMany', max: allowed } : { status: 'legal' };
   });
   const illegalCount = rows.filter((r) => r.status === 'illegal').length;
-  const status = cards.length === 0 ? 'none' : illegalCount > 0 || mainCount < SEALED_MIN_MAIN ? 'illegal' : 'legal';
-  return { rows, status, illegalCount, unknownCount: 0, mainCount };
+  const sizeWrong = commander
+    ? mainCount !== COMMANDER_DECK_SIZE || commanderCount !== 1
+    : mainCount < SEALED_MIN_MAIN;
+  const status = cards.length === 0 ? 'none' : illegalCount > 0 || sizeWrong ? 'illegal' : 'legal';
+  return { rows, status, illegalCount, unknownCount: 0, mainCount, targetMain, commanderCount };
 }

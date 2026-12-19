@@ -50,6 +50,8 @@ const FOLDER_PARAM = 'folder';
 /** A prerelease event lobby links here to open its kit: the event's id, and the lobby game to return to once saved. */
 export const PRERELEASE_EVENT_PARAM = 'prereleaseEvent';
 export const RETURN_GAME_PARAM = 'game';
+/** The event is a sealed Commander event: build a Commander deck from the kit. */
+export const SEALED_COMMANDER_PARAM = 'sealedCommander';
 
 function Decks() {
   const navigate = useNavigate();
@@ -63,6 +65,7 @@ function Decks() {
   const eventParam = searchParams.get(PRERELEASE_EVENT_PARAM);
   const eventId = eventParam != null && /^\d+$/.test(eventParam) ? Number(eventParam) : null;
   const returnGame = searchParams.get(RETURN_GAME_PARAM);
+  const sealedCommander = searchParams.get(SEALED_COMMANDER_PARAM) === '1';
   const returnGameRef = useRef<string | null>(null);
   returnGameRef.current = eventId != null && returnGame && /^\d+$/.test(returnGame) ? returnGame : null;
   const eventPool = useMemo<PrereleaseEventPool | undefined>(() => (eventId == null ? undefined : {
@@ -98,6 +101,7 @@ function Decks() {
       setSearchParams((params) => {
         params.delete(PRERELEASE_EVENT_PARAM);
         params.delete(RETURN_GAME_PARAM);
+        params.delete(SEALED_COMMANDER_PARAM);
         return params;
       }, { replace: true });
     }
@@ -595,6 +599,7 @@ function Decks() {
         onClose={closePrerelease}
         onCreate={handlePrereleaseCreate}
         event={eventPool}
+        commander={sealedCommander ? {} : undefined}
       />
 
       <ShareDeckDialog

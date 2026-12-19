@@ -19,6 +19,9 @@
       "customised": "Customised",
       "prereleaseEvent": {
         "name": "Prerelease event"
+      },
+      "sealedCommander": {
+        "name": "Sealed Commander"
       }
     },
     "label": {
@@ -27,6 +30,8 @@
       "password": "Password (optional)",
       "maxPlayers": "Seats",
       "startingLifeTotal": "Starting life",
+      "eventRounds": "Event rounds",
+      "eventPodSize": "Players per pod",
       "onlyBuddies": "Buddies only",
       "onlyRegistered": "Registered only",
       "spectatorsAllowed": "Can watch",
@@ -58,7 +63,8 @@
       "automateCardEffects": "The server runs supported spells when you resolve them.",
       "hostWatches": "You host without taking a seat.",
       "hostJudges": "You join as judge.",
-      "prereleaseEvent": "A prerelease event lobby: everyone opens a kit and builds a 40-card deck, then you start each Swiss round and the server pairs best-of-3 matches at 20 life."
+      "prereleaseEvent": "A prerelease event lobby: everyone opens a kit and builds a 40-card deck, then you start each Swiss round and the server pairs best-of-3 matches at 20 life.",
+      "sealedCommander": "A sealed Commander event lobby: everyone opens a kit and builds a 100-card Commander deck, then you start each Swiss round and the server pairs 4-player Commander pods at 40 life."
     },
     "advanced": {
       "title": "Advanced",

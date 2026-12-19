@@ -57,3 +57,35 @@ describe('sealedLegality', () => {
     expect(sealedLegality([], pool).status).toBe('none');
   });
 });
+
+describe('sealedLegality in Commander mode', () => {
+  const commanderPool = { ...pool, commander: true };
+  const commander = card('Dragon', 1, 'main', { isCommander: true });
+
+  it('is legal at exactly 100 cards with one commander', () => {
+    const result = sealedLegality([commander, card('Plains', 99)], commanderPool);
+    expect(result.status).toBe('legal');
+    expect(result.mainCount).toBe(100);
+    expect(result.targetMain).toBe(100);
+    expect(result.commanderCount).toBe(1);
+  });
+
+  it('is illegal off 100 cards or without exactly one commander', () => {
+    expect(sealedLegality([commander, card('Plains', 98)], commanderPool).status).toBe('illegal');
+    const noCommander = [card('Grunt', 1), card('Plains', 99)];
+    expect(sealedLegality(noCommander, commanderPool).commanderCount).toBe(0);
+    expect(sealedLegality(noCommander, commanderPool).status).toBe('illegal');
+  });
+
+  it('is singleton: a second copy is too many even when the pool opened two', () => {
+    const result = sealedLegality([commander, card('Grunt', 2), card('Plains', 97)], commanderPool);
+    expect(result.rows[1]).toEqual({ status: 'illegal', reason: 'tooMany', max: 1 });
+  });
+
+  it('flags a basic outside the saved commander identity', () => {
+    const withIdentity = { ...commanderPool, identity: ['W'] };
+    const result = sealedLegality([commander, card('Plains', 98), card('Island', 1)], withIdentity);
+    expect(result.rows[1]).toEqual({ status: 'legal' });
+    expect(result.rows[2]).toEqual({ status: 'illegal', reason: 'offIdentity' });
+  });
+});
