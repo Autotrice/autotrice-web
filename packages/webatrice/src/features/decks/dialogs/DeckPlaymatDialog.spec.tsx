@@ -41,6 +41,11 @@ it('supports picking a card and printing with desktop defaults', async () => {
   }));
 });
 
+it('shows a save error from the parent above the footer buttons', () => {
+  render(<DeckPlaymatDialog playmat={playmat} onClose={vi.fn()} onSave={vi.fn()} error="DeckStorageEditDialog.saveFailed" />);
+  expect(screen.getByRole('alert')).toHaveTextContent('DeckStorageEditDialog.saveFailed');
+});
+
 it('cancels without saving and removes explicitly', () => {
   const onSave = vi.fn();
   const onClose = vi.fn();

@@ -28,6 +28,7 @@ import { CreateFolderDialog } from './dialogs/CreateFolderDialog';
 import { DeckHistoryDialog } from './dialogs/DeckHistoryDialog';
 import { DeckShareLinksDialog } from './dialogs/DeckShareLinksDialog';
 import { DeckStorageEditDialog } from './dialogs/DeckStorageEditDialog';
+import { DeckStoragePlaymatDialog } from './dialogs/DeckStoragePlaymatDialog';
 import { DeleteDeckDialog } from './dialogs/DeleteDeckDialog';
 import { DeleteFolderDialog } from './dialogs/DeleteFolderDialog';
 import { ImportDeckDialog } from './dialogs/ImportDeckDialog';
@@ -392,14 +393,24 @@ function Decks() {
       )}
 
       {pendingEdit && list.documents.has(pendingEdit.deck.id) && (
-        <DeckStorageEditDialog
-          key={`${pendingEdit.kind}:${pendingEdit.deck.id}`}
-          kind={pendingEdit.kind}
-          deck={pendingEdit.deck}
-          xml={list.documents.get(pendingEdit.deck.id)!}
-          onSaved={list.detailsSaved}
-          onClose={() => setPendingEdit(null)}
-        />
+        pendingEdit.kind === 'playmat' ? (
+          <DeckStoragePlaymatDialog
+            key={`playmat:${pendingEdit.deck.id}`}
+            deck={pendingEdit.deck}
+            xml={list.documents.get(pendingEdit.deck.id)!}
+            onSaved={list.detailsSaved}
+            onClose={() => setPendingEdit(null)}
+          />
+        ) : (
+          <DeckStorageEditDialog
+            key={`${pendingEdit.kind}:${pendingEdit.deck.id}`}
+            kind={pendingEdit.kind}
+            deck={pendingEdit.deck}
+            xml={list.documents.get(pendingEdit.deck.id)!}
+            onSaved={list.detailsSaved}
+            onClose={() => setPendingEdit(null)}
+          />
+        )
       )}
 
       {historyDeck && list.documents.has(historyDeck.id) && (

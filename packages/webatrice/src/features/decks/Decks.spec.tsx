@@ -265,6 +265,53 @@ describe('Decks version history', () => {
   });
 });
 
+describe('Decks storage editing', () => {
+  const storage = create(Response_DeckListSchema, {
+    root: create(ServerInfo_DeckStorage_FolderSchema, {
+      items: [
+        create(ServerInfo_DeckStorage_TreeItemSchema, {
+          id: 3, name: 'Burn', file: create(ServerInfo_DeckStorage_FileSchema, { creationTime: 1 }),
+        }),
+      ],
+    }),
+  });
+  const deckXml = '<?xml version="1.0"?><cockatrice_deck version="1"><deckname>Burn</deckname>'
+    + '<zone name="main"><card number="1" name="Sol Ring"/></zone></cockatrice_deck>';
+
+  async function renderStorage() {
+    const rendered = renderWithProviders(<Decks />, { preloadedState: connectedState });
+    act(() => {
+      rendered.store.dispatch(server.Actions.backendDecks({ deckList: storage }));
+    });
+    // Let the list's async summary load settle, then provide the deck document it asked for.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    act(() => {
+      rendered.store.dispatch(server.Actions.deckDownloaded({ deckId: 3, deck: deckXml }));
+    });
+    return rendered;
+  }
+
+  it('opens the playmat dialog for a stored deck', async () => {
+    await renderStorage();
+    fireEvent.click(screen.getByRole('button', { name: 'DeckActionsMenu.more' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'DeckActionsMenu.setPlaymat' }));
+    expect(await screen.findByRole('dialog', { name: 'DeckPlaymat.title' })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['rename', 'DeckActionsMenu.rename'],
+    ['tags', 'DeckActionsMenu.editTags'],
+    ['banner', 'DeckActionsMenu.setBanner'],
+  ])('keeps %s on the storage edit dialog', async (kind, entry) => {
+    await renderStorage();
+    fireEvent.click(screen.getByRole('button', { name: 'DeckActionsMenu.more' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: entry }));
+    expect(screen.getByRole('dialog', { name: `DeckStorageEditDialog.title.${kind}` })).toBeInTheDocument();
+  });
+});
+
 describe('Decks shortcuts', () => {
   it('opens the create dialog on New Deck (Ctrl+Alt+N) and the import dialog on Load Deck (Ctrl+O)', async () => {
     const user = userEvent.setup();

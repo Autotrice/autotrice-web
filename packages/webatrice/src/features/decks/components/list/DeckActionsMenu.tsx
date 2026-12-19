@@ -53,6 +53,7 @@ export function DeckActionsMenu({ deck, actions, onOpenChange }: {
   });
   const tagsProps = editProps('tags');
   const bannerProps = editProps('banner');
+  const playmatProps = editProps('playmat');
   const renameProps = editProps('rename');
   return (
     <>
@@ -98,6 +99,7 @@ export function DeckActionsMenu({ deck, actions, onOpenChange }: {
             <>
               <MenuItem icon={<Tag size={14} />} {...tagsProps}>{t('DeckActionsMenu.editTags')}</MenuItem>
               <MenuItem icon={<ImageIcon size={14} />} {...bannerProps}>{t('DeckActionsMenu.setBanner')}</MenuItem>
+              <MenuItem icon={<ImageIcon size={14} />} {...playmatProps}>{t('DeckActionsMenu.setPlaymat')}</MenuItem>
               <MenuItem icon={<Pencil size={14} />} {...renameProps}>{t('DeckActionsMenu.rename')}</MenuItem>
             </>
           )}

@@ -10,7 +10,7 @@ import { onSessionEnd } from '@app/services/session';
 import { useAppSelector, type RootState } from '@app/store';
 
 import { deleteCachedDeck } from '../deckEditorCache';
-import { renameDeck, setDeckBanner, setDeckTags } from '../deckEdits';
+import { renameDeck, setDeckBanner, setDeckPlaymat, setDeckTags } from '../deckEdits';
 import { deckSaveSignature } from '../deckPersistence';
 import { dropCleanCachedDeck, getDeckSaveRegistry, type DeckSaveSnapshot } from '../deckSaveRegistry';
 import { storageEditConflict, type DeckStorageEdit } from '../deckStorageEdits';
@@ -37,6 +37,9 @@ function applyEdit(deck: HydratedDeck, xml: string, edit: DeckStorageEdit): { ne
   if ('tags' in edit) {
     const next = setDeckTags(deck, edit.tags);
     return { next, document: patchDeckDetails(xml, { tagsXml: next.tagsXml ?? '<tags/>' }) };
+  }
+  if ('playmat' in edit) {
+    return { next: setDeckPlaymat(deck, edit.playmat), document: patchDeckDetails(xml, { playmat: edit.playmat }) };
   }
   const next = renameDeck(deck, edit.name);
   return { next, document: patchDeckDetails(xml, { name: next.name }) };
