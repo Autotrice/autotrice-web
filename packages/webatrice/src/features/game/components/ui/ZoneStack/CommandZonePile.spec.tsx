@@ -1,9 +1,11 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import { create } from '@bufbuild/protobuf';
 import {
+  ServerInfo_CardCounterSchema,
   ServerInfo_CardSchema,
   ServerInfo_CounterSchema,
   ServerInfo_Zone_ZoneType,
+  type ServerInfo_CardCounter,
 } from '@cockatrice/sockatrice/generated';
 
 import { pointerDrag, renderSeatCell, type SeatGameSpec } from '../../../__test-utils__/seatFixtures';
@@ -22,9 +24,16 @@ const SPEC: SeatGameSpec = {
 
 function renderWithCommandZone(
   seatId: number,
-  { commanderRules = true, cards = [{ id: 99, name: 'Atraxa' }], openZoneView, canAct = true }: {
+  {
+    commanderRules = true,
+    cards = [{ id: 99, name: 'Atraxa' }],
+    taxCounters = [{ name: 'Tax: Atraxa', count: 2 }],
+    openZoneView,
+    canAct = true,
+  }: {
     commanderRules?: boolean;
-    cards?: { id: number; name: string; annotation?: string }[];
+    cards?: { id: number; name: string; annotation?: string; counterList?: ServerInfo_CardCounter[] }[];
+    taxCounters?: { name: string; count: number }[];
     openZoneView?: GameDialogs['openZoneView'];
     canAct?: boolean;
   } = {},
@@ -42,6 +51,7 @@ function renderWithCommandZone(
           name: c.name,
           providerId: '',
           ...(c.annotation ? { annotation: c.annotation } : {}),
+          ...(c.counterList ? { counterList: c.counterList } : {}),
         });
       }
       const target = game.players[seatId];
@@ -55,7 +65,13 @@ function renderWithCommandZone(
         alwaysRevealTopCard: false,
         alwaysLookAtTopCard: false,
       };
-      target.counters[40] = create(ServerInfo_CounterSchema, { id: 40, name: 'Tax: Atraxa', count: 2 });
+      taxCounters.forEach((counter, i) => {
+        target.counters[40 + i] = create(ServerInfo_CounterSchema, {
+          id: 40 + i,
+          name: counter.name,
+          count: counter.count,
+        });
+      });
     },
   });
 }
@@ -71,6 +87,7 @@ describe('CommandZonePile', () => {
     const first = renderWithCommandZone(1, { openZoneView });
     const tile = screen.getByRole('button', { name: 'Atraxa, commander tax 2' });
     expect(tile).toBeInTheDocument();
+    expect(within(tile).getByText('+2')).toBeInTheDocument();
 
     fireEvent.contextMenu(tile);
     fireEvent.click(screen.getByRole('menuitem', { name: 'View command zone' }));
@@ -100,6 +117,55 @@ describe('CommandZonePile', () => {
     renderWithCommandZone(1, { cards: [], openZoneView });
     fireEvent.click(screen.getByRole('button', { name: 'Command zone, 0 cards' }));
     expect(openZoneView).toHaveBeenCalledWith({ playerId: 1, zoneName: 'command' });
+  });
+
+  it('renders a command-zone emblem as a read-only object with only a view action', () => {
+    const { game } = renderWithCommandZone(1, {
+      cards: [{
+        id: 98,
+        name: 'The Ring',
+        counterList: [create(ServerInfo_CardCounterSchema, { id: 50, counterType: 'level', value: 3 })],
+      }],
+      taxCounters: [],
+    });
+    const tile = screen.getByRole('button', { name: 'Command zone object: The Ring' });
+    expect(tile.querySelector('.lucide-crown')).toBeNull();
+    expect(tile.querySelector('.lucide-sparkles')).not.toBeNull();
+    expect(within(tile).queryByText(/^\+\d+$/)).not.toBeInTheDocument();
+
+    fireEvent.contextMenu(tile);
+    expect(screen.getAllByRole('menuitem')).toHaveLength(1);
+    expect(screen.getByRole('menuitem', { name: 'View command zone' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Cast (to stack)' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Put onto battlefield' })).not.toBeInTheDocument();
+
+    pointerDrag(tile, { x: 10, y: 10 }, { x: 11, y: 11 });
+    expect(game.moveCard).not.toHaveBeenCalled();
+  });
+
+  it('keeps a commander castable while an emblem in the same zone stays read-only', () => {
+    const ring = {
+      id: 98,
+      name: 'The Ring',
+      counterList: [create(ServerInfo_CardCounterSchema, { id: 50, counterType: 'level', value: 2 })],
+    };
+    const first = renderWithCommandZone(1, { cards: [{ id: 99, name: 'Atraxa' }, ring] });
+    fireEvent.contextMenu(screen.getByRole('button', { name: 'Atraxa, commander tax 2' }));
+    expect(screen.getByRole('menuitem', { name: 'Cast (to stack)' })).toBeInTheDocument();
+    first.unmount();
+
+    renderWithCommandZone(1, { cards: [{ id: 99, name: 'Atraxa' }, ring] });
+    fireEvent.contextMenu(screen.getByRole('button', { name: 'Command zone object: The Ring' }));
+    expect(screen.getByRole('menuitem', { name: 'View command zone' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Cast (to stack)' })).not.toBeInTheDocument();
+  });
+
+  it('still treats a commander with a zero tax counter as castable', () => {
+    renderWithCommandZone(1, { taxCounters: [{ name: 'Tax: Atraxa', count: 0 }] });
+    const tile = screen.getByRole('button', { name: 'Atraxa, commander tax 0' });
+    expect(within(tile).getByText('+0')).toBeInTheDocument();
+    fireEvent.contextMenu(tile);
+    expect(screen.getByRole('menuitem', { name: 'Cast (to stack)' })).toBeInTheDocument();
   });
 
   it('lets opponents view the public command zone but does not let them move it', () => {
