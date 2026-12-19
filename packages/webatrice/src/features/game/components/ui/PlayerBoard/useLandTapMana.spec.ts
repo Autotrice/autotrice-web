@@ -207,7 +207,10 @@ describe('useLandTapMana', () => {
   });
 
   it('adds bonus mana for Utopia Sprawl attached to a Forest and handles pain/City of Brass/Forbidden Orchard effects', () => {
-    const utopiaMeta: SeatCardMeta = { typeLine: 'Enchantment — Aura' };
+    const utopiaMeta: SeatCardMeta = {
+      typeLine: 'Enchantment — Aura',
+      text: 'Whenever enchanted Forest is tapped for mana, its controller adds an additional one mana of the chosen color.',
+    };
     const adarkarMeta: SeatCardMeta = {
       typeLine: 'Land',
       text: '{T}: Add {C}.\n{T}: Add {W} or {U}. Adarkar Wastes deals 1 damage to you.',

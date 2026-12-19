@@ -1,5 +1,6 @@
 import type { CustomZoneViewModel, SeatDeckCard } from '../PlayerBoard/playerBoard.types';
 import type { SeatCardMeta } from '../PlayerBoard/useSeatCardMetadata';
+import { landStaticsOf, type LandStatics } from './landStatics';
 
 export type WubrgColor = 'W' | 'U' | 'B' | 'R' | 'G';
 export type ManaColorCode = WubrgColor | 'C';
@@ -334,49 +335,6 @@ const OPPONENT_LAND_COLORS = /mana of any color that a land an opponent controls
 /** "{T}: Add one mana of any type that a land you control could produce." */
 const OWN_LAND_TYPES = /any type that a land you control could produce/i;
 
-const ANY_COLOR_AURAS = new Set([
-  'abundant growth',
-  'fertile ground',
-  'glittering frost',
-  'new horizons',
-  'gift of paradise',
-  'urban utopia',
-  'trace of abundance',
-  'dawn\'s reflection',
-  'market festival',
-  'weirding wood',
-  'verdant haven',
-  'sheltered aerie',
-]);
-
-/** Auras that trigger to add ADDITIONAL mana when enchanted land is tapped (as opposed to granting a new tap ability). */
-const BONUS_ANY_COLOR_AURAS = new Set([
-  'fertile ground',
-  'glittering frost',
-  'new horizons',
-  'gift of paradise',
-  'trace of abundance',
-  'weirding wood',
-  'verdant haven',
-  'sheltered aerie',
-]);
-
-const BONUS_DOUBLE_ANY_AURAS = new Set([
-  'dawn\'s reflection',
-  'market festival',
-]);
-
-const GREEN_AURAS = new Set([
-  'wild growth',
-  'overgrowth',
-  'wolfwillow haven',
-]);
-
-const BONUS_GREEN_AURAS = new Set([
-  'wild growth',
-  'overgrowth',
-]);
-
 export interface TapManaEntry {
   sourceName: string;
   production: TapManaProduction;
@@ -410,107 +368,96 @@ function attachedAurasOf(card: LandBoardCard, ctx: LandManaContext): LandBoardCa
   });
 }
 
-interface GlobalBoardModifiers {
-  bloodMoon: boolean;
-  harbinger: boolean;
-  urborg: boolean;
-  yavimaya: boolean;
-  ownAnyColor: boolean;
+function staticsOf(card: LandBoardCard, metaMap: ReadonlyMap<string, SeatCardMeta>): LandStatics {
+  return landStaticsOf(getActiveFaceMeta(boardCardFaceName(card), metaMap.get(card.name))?.text);
 }
 
-function detectGlobalModifiers(
+/** What the permanents on the battlefield do to your lands (Auras aside, which are read per land). */
+interface LandModifiers {
+  /** Basic land types (as colors) that replace the types of every land, or of nonbasic lands only. */
+  setEvery: Set<WubrgColor>;
+  setNonbasic: Set<WubrgColor>;
+  /** Basic land types (as colors) added to every land. */
+  added: Set<WubrgColor>;
+  /** Mana of any one color a granted tap ability makes; 0 without one. */
+  anyColorAmount: number;
+}
+
+function detectLandModifiers(
   ownBattlefield: readonly LandBoardCard[],
   opponentBattlefield: readonly LandBoardCard[],
-): GlobalBoardModifiers {
-  let bloodMoon = false;
-  let harbinger = false;
-  let urborg = false;
-  let yavimaya = false;
-  let ownAnyColor = false;
+  metaMap: ReadonlyMap<string, SeatCardMeta>,
+): LandModifiers {
+  const mods: LandModifiers = { setEvery: new Set(), setNonbasic: new Set(), added: new Set(), anyColorAmount: 0 };
+  const fromLands: LandStatics[] = [];
 
-  const checkAny = (card: LandBoardCard) => {
+  const apply = ({ types, grant }: LandStatics) => {
+    if (types) {
+      const into = types.additive ? mods.added : types.scope === 'nonbasic' ? mods.setNonbasic : mods.setEvery;
+      types.colors.forEach((c) => into.add(c));
+    }
+    if (grant) {
+      mods.anyColorAmount = Math.max(mods.anyColorAmount, grant.amount);
+    }
+  };
+  const visit = (card: LandBoardCard, own: boolean) => {
     if (card.faceDown) {
       return;
     }
-    const lower = boardCardFaceName(card).toLowerCase();
-    if (lower === 'blood moon' || lower === 'magus of the moon') {
-      bloodMoon = true;
-    } else if (lower === 'harbinger of the seas') {
-      harbinger = true;
-    } else if (lower === 'urborg, tomb of yawgmoth') {
-      urborg = true;
-    } else if (lower === 'yavimaya, cradle of growth') {
-      yavimaya = true;
+    const statics = staticsOf(card, metaMap);
+    const applies = (part: { scope: string } | undefined) => part != null && part.scope !== 'enchanted' && (own || part.scope !== 'own');
+    const kept: LandStatics = {
+      ...(applies(statics.types) ? { types: statics.types } : {}),
+      ...(applies(statics.grant) ? { grant: statics.grant } : {}),
+    };
+    if (isLandCard(boardCardFaceName(card), metaMap.get(card.name))) {
+      fromLands.push(kept);
+    } else {
+      apply(kept);
     }
   };
+  ownBattlefield.forEach((c) => visit(c, true));
+  opponentBattlefield.forEach((c) => visit(c, false));
+  // "Nonbasic lands are Mountains." takes a nonbasic land's own static (Urborg) away with its other abilities.
+  if (mods.setNonbasic.size === 0) {
+    fromLands.forEach(apply);
+  }
+  return mods;
+}
 
-  for (const c of ownBattlefield) {
-    checkAny(c);
-    if (!c.faceDown) {
-      const lower = c.name.toLowerCase();
-      if (
-        lower === 'chromatic lantern'
-        || lower === 'dryad of the ilysian grove'
-        || lower === 'prismatic omen'
-      ) {
-        ownAnyColor = true;
-      }
-    }
+/** The types (as colors) a land's own types are replaced with, or null when it keeps them. */
+function replacedLandTypes(typeLine: string, mods: LandModifiers): Set<WubrgColor> | null {
+  if (mods.setEvery.size > 0) {
+    return mods.setEvery;
   }
-  for (const c of opponentBattlefield) {
-    checkAny(c);
-  }
-  return { bloodMoon, harbinger, urborg, yavimaya, ownAnyColor };
+  return mods.setNonbasic.size > 0 && !/\bBasic\b/i.test(typeLine) ? mods.setNonbasic : null;
+}
+
+function isUnmodified(mods: LandModifiers): boolean {
+  return mods.setEvery.size === 0 && mods.setNonbasic.size === 0 && mods.added.size === 0 && mods.anyColorAmount === 0;
 }
 
 function battlefieldHasBasicType(
   battlefield: readonly LandBoardCard[],
   metaMap: ReadonlyMap<string, SeatCardMeta>,
   subtype: string,
-  globals: GlobalBoardModifiers,
+  mods: LandModifiers,
 ): boolean {
-  const lowerSub = subtype.toLowerCase();
-  const hasAnyLand = battlefield.some((c) => !c.faceDown && isLandCard(boardCardFaceName(c), metaMap.get(c.name)));
-  if (!hasAnyLand) {
-    return false;
-  }
-  if (globals.ownAnyColor) {
-    // Dryad of the Ilysian Grove / Prismatic Omen grant all basic types (Chromatic Lantern doesn't,
-    // so verify whether Dryad/Prismatic Omen is actually present).
-    const hasAllTypes = battlefield.some((c) => {
-      if (c.faceDown) {
-        return false;
-      }
-      const lower = c.name.toLowerCase();
-      return lower === 'dryad of the ilysian grove' || lower === 'prismatic omen';
-    });
-    if (hasAllTypes) {
-      return true;
-    }
-  }
-  if (lowerSub === 'swamp' && globals.urborg) {
-    return true;
-  }
-  if (lowerSub === 'forest' && globals.yavimaya) {
-    return true;
-  }
-  const re = new RegExp(`\\b${lowerSub}\\b`, 'i');
+  const named = BASIC_LAND_COLOR[subtype.toLowerCase()];
+  const color = named && isWubrg(named) ? named : null;
   return battlefield.some((c) => {
     if (c.faceDown) {
       return false;
     }
-    const face = getActiveFaceMeta(c.name, metaMap.get(c.name));
+    const face = getActiveFaceMeta(boardCardFaceName(c), metaMap.get(c.name));
     if (!face || !/\bLand\b/i.test(face.typeLine)) {
       return false;
     }
-    const isNonbasic = !/\bBasic\b/i.test(face.typeLine);
-    if (globals.bloodMoon && isNonbasic) {
-      return lowerSub === 'mountain';
+    if (color && mods.added.has(color)) {
+      return true;
     }
-    if (globals.harbinger && isNonbasic) {
-      return lowerSub === 'island';
-    }
-    return re.test(face.typeLine);
+    const replaced = replacedLandTypes(face.typeLine, mods);
+    return replaced ? color != null && replaced.has(color) : new RegExp(`\\b${subtype}\\b`, 'i').test(face.typeLine);
   });
 }
 
@@ -762,43 +709,17 @@ function resolveLandManaInternal(
 
   const ownBattlefield = ctx.ownBattlefield;
   const opponentBattlefield = ctx.opponentBattlefield ?? [];
-  const globals = detectGlobalModifiers(ownBattlefield, opponentBattlefield);
+  const mods = detectLandModifiers(ownBattlefield, opponentBattlefield, ctx.cardMetaByName);
+  const auraStatics = attachedAurasOf(card, ctx).map((aura) => ({ aura, statics: staticsOf(aura, ctx.cardMetaByName) }));
+  const anyColorGranted = mods.anyColorAmount > 0 || auraStatics.some(({ statics }) => statics.grant?.scope === 'enchanted');
 
-  const attachedAuras = attachedAurasOf(card, ctx);
-
-  // Spreading Seas turns the enchanted land into an Island (removes other abilities).
-  if (attachedAuras.some((a) => a.name.toLowerCase() === 'spreading seas')) {
-    const out = new Set<ManaColorCode>(['U']);
-    if (globals.urborg) {
-      out.add('B');
-    }
-    if (globals.yavimaya) {
-      out.add('G');
-    }
-    if (globals.ownAnyColor) {
-      for (const c of WUBRG_ORDER) {
-        out.add(c);
-      }
-    }
-    return finalizeLandColors(out, { dynamic: true });
-  }
-
-  // Blood Moon / Harbinger of the Seas override nonbasic lands.
-  const isNonbasic = !/\bBasic\b/i.test(face.typeLine);
-  if (isNonbasic && (globals.bloodMoon || globals.harbinger)) {
-    const out = new Set<ManaColorCode>();
-    if (globals.bloodMoon) {
-      out.add('R');
-    }
-    if (globals.harbinger) {
-      out.add('U');
-    }
-    if (globals.ownAnyColor) {
-      for (const c of WUBRG_ORDER) {
-        out.add(c);
-      }
-    }
-    return finalizeLandColors(out, { dynamic: true });
+  // "Enchanted land is an Island." / "Nonbasic lands are Mountains.": the land loses its own types and abilities.
+  const setByAura = auraStatics.find(({ statics }) => statics.types?.scope === 'enchanted' && !statics.types.additive);
+  const replaced = setByAura?.statics.types?.colors ?? replacedLandTypes(face.typeLine, mods);
+  if (replaced) {
+    return finalizeLandColors(new Set<ManaColorCode>([...replaced, ...mods.added, ...(anyColorGranted ? WUBRG_ORDER : [])]), {
+      dynamic: true,
+    });
   }
 
   const colors = new Set<ManaColorCode>();
@@ -902,7 +823,7 @@ function resolveLandManaInternal(
     handledDynamically = true;
     dynamic = true;
     colors.add('C');
-    if (battlefieldHasBasicType(ownBattlefield, ctx.cardMetaByName, 'Swamp', globals)) {
+    if (battlefieldHasBasicType(ownBattlefield, ctx.cardMetaByName, 'Swamp', mods)) {
       for (const added of parseAddedManaFromText(text)) {
         colors.add(added);
       }
@@ -917,8 +838,8 @@ function resolveLandManaInternal(
       if (condMatch) {
         const [, typeA, typeB] = condMatch;
         if (
-          battlefieldHasBasicType(ownBattlefield, ctx.cardMetaByName, typeA, globals)
-          || battlefieldHasBasicType(ownBattlefield, ctx.cardMetaByName, typeB, globals)
+          battlefieldHasBasicType(ownBattlefield, ctx.cardMetaByName, typeA, mods)
+          || battlefieldHasBasicType(ownBattlefield, ctx.cardMetaByName, typeB, mods)
         ) {
           for (const added of parseAddedManaFromText(line)) {
             colors.add(added);
@@ -999,34 +920,21 @@ function resolveLandManaInternal(
     }
   }
 
-  // Additive global effects & attached land auras.
-  if (globals.urborg) {
-    colors.add('B');
+  // Added land types, granted abilities and the bonus mana of attached Auras.
+  mods.added.forEach((c) => colors.add(c));
+  if (anyColorGranted) {
+    WUBRG_ORDER.forEach((c) => colors.add(c));
   }
-  if (globals.yavimaya) {
-    colors.add('G');
-  }
-  if (globals.ownAnyColor) {
-    for (const c of WUBRG_ORDER) {
-      colors.add(c);
+  for (const { aura, statics } of auraStatics) {
+    if (statics.types?.scope === 'enchanted') {
+      statics.types.colors.forEach((c) => colors.add(c));
     }
-  }
-  for (const aura of attachedAuras) {
-    const auraLower = aura.name.toLowerCase();
-    const isBonusAura = auraLower === 'utopia sprawl'
-      || BONUS_ANY_COLOR_AURAS.has(auraLower)
-      || BONUS_DOUBLE_ANY_AURAS.has(auraLower)
-      || BONUS_GREEN_AURAS.has(auraLower);
-    if (excludeBonusAuras && isBonusAura) {
-      continue;
-    }
-    if (ANY_COLOR_AURAS.has(auraLower)) {
-      for (const c of WUBRG_ORDER) {
-        colors.add(c);
-      }
-    } else if (GREEN_AURAS.has(auraLower)) {
-      colors.add('G');
-    } else if (auraLower === 'utopia sprawl') {
+    const bonus = excludeBonusAuras ? undefined : statics.bonus;
+    if (bonus?.kind === 'fixed') {
+      bonus.mana.forEach((c) => colors.add(c));
+    } else if (bonus?.kind === 'any') {
+      WUBRG_ORDER.forEach((c) => colors.add(c));
+    } else if (bonus?.kind === 'chosen') {
       const chosen = parseChosenColorAnnotation(aura.annotation);
       if (chosen) {
         colors.add(chosen);
@@ -1209,6 +1117,42 @@ export function resolveBattlefieldMana(
   return resolveNonLandMana(card, meta, ctx)?.indicator ?? null;
 }
 
+/** What one tap of a land makes, given the colors it can make. */
+function landTapProduction(
+  card: LandBoardCard,
+  meta: SeatCardMeta | undefined,
+  ctx: LandManaContext,
+  options: readonly ManaColorCode[],
+): TapManaProduction {
+  const mods = detectLandModifiers(ctx.ownBattlefield, ctx.opponentBattlefield ?? [], ctx.cardMetaByName);
+  // "Enchanted land has "{T}: Add two mana of any one color."" makes more than the land's own ability.
+  const granted = Math.max(
+    mods.anyColorAmount,
+    ...attachedAurasOf(card, ctx).map((aura) => {
+      const grant = staticsOf(aura, ctx.cardMetaByName).grant;
+      return grant?.scope === 'enchanted' ? grant.amount : 0;
+    }),
+  );
+  if (granted > 1) {
+    return { mode: 'choose', options: WUBRG_ORDER, amount: granted };
+  }
+  const face = getActiveFaceMeta(boardCardFaceName(card), meta);
+  const unmodified = isUnmodified(mods);
+  if (face && (unmodified || /\bBasic\b/i.test(face.typeLine))) {
+    const effects = extractFreeTapManaEffects(face.text);
+    const parsed = effects.length === 1 ? parseSimpleAddEffect(effects[0]) : null;
+    if (parsed && parsed.mode === 'all' && parsed.colors.length > 1 && unmodified) {
+      // Bounce lands (e.g. Simic Growth Chamber: "{T}: Add {G}{U}.") add both colors at once.
+      return { mode: 'all', options: parsed.colors, amount: parsed.amount };
+    }
+    if (parsed && parsed.amount > 1 && options.length === 1) {
+      // Double-mana lands (e.g. Ancient Tomb: "{T}: Add {C}{C}.").
+      return { mode: 'choose', options, amount: parsed.amount };
+    }
+  }
+  return { mode: 'choose', options, amount: 1 };
+}
+
 /**
  * Determine the full mana production (mode, options, amount) when tapping a land,
  * mana rock, or mana dork on the battlefield. Returns `null` for non-mana permanents.
@@ -1221,30 +1165,7 @@ export function resolveTapManaProduction(
   const faceName = boardCardFaceName(card);
   if (isLandCard(faceName, meta)) {
     const options = resolveLandTapOptions(card, meta, ctx);
-    if (options.length === 0) {
-      return null;
-    }
-    const face = getActiveFaceMeta(faceName, meta);
-    if (face) {
-      const globals = detectGlobalModifiers(ctx.ownBattlefield, ctx.opponentBattlefield ?? []);
-      const isNonbasic = !/\bBasic\b/i.test(face.typeLine);
-      const unmodified = !globals.bloodMoon && !globals.harbinger && !globals.urborg && !globals.yavimaya && !globals.ownAnyColor;
-      if (unmodified || !isNonbasic) {
-        const effects = extractFreeTapManaEffects(face.text);
-        if (effects.length === 1) {
-          const parsed = parseSimpleAddEffect(effects[0]);
-          if (parsed && parsed.mode === 'all' && parsed.colors.length > 1 && unmodified) {
-            // Bounce lands (e.g. Simic Growth Chamber: "{T}: Add {G}{U}.") add both colors at once.
-            return { mode: 'all', options: parsed.colors, amount: parsed.amount };
-          }
-          if (parsed && parsed.amount > 1 && options.length === 1) {
-            // Double-mana lands (e.g. Ancient Tomb: "{T}: Add {C}{C}.").
-            return { mode: 'choose', options, amount: parsed.amount };
-          }
-        }
-      }
-    }
-    return { mode: 'choose', options, amount: 1 };
+    return options.length === 0 ? null : landTapProduction(card, meta, ctx, options);
   }
 
   return resolveNonLandMana(card, meta, ctx)?.tap ?? null;
@@ -1260,38 +1181,22 @@ export function resolveAttachedLandBonusMana(
 ): TapManaEntry[] {
   const entries: TapManaEntry[] = [];
   for (const aura of attachedAurasOf(card, ctx)) {
-    const lower = aura.name.toLowerCase();
-    if (lower === 'utopia sprawl') {
+    const bonus = staticsOf(aura, ctx.cardMetaByName).bonus;
+    const add = (options: readonly ManaColorCode[], amount: number) => {
+      entries.push({ sourceName: aura.name, production: { mode: 'choose', options, amount }, isBonus: true });
+    };
+    if (bonus?.kind === 'fixed') {
+      for (const color of new Set(bonus.mana)) {
+        add([color], bonus.mana.filter((c) => c === color).length);
+      }
+    } else if (bonus?.kind === 'any') {
+      // "two mana in any combination of colors" is two picks, not two of one color.
+      for (let i = 0; i < bonus.picks; i++) {
+        add(WUBRG_ORDER, 1);
+      }
+    } else if (bonus?.kind === 'chosen') {
       const chosen = parseChosenColorAnnotation(aura.annotation);
-      entries.push({
-        sourceName: aura.name,
-        production: { mode: 'choose', options: chosen ? [chosen] : [...WUBRG_ORDER], amount: 1 },
-        isBonus: true,
-      });
-    } else if (lower === 'wild growth') {
-      entries.push({
-        sourceName: aura.name,
-        production: { mode: 'choose', options: ['G'], amount: 1 },
-        isBonus: true,
-      });
-    } else if (lower === 'overgrowth') {
-      entries.push({
-        sourceName: aura.name,
-        production: { mode: 'choose', options: ['G'], amount: 2 },
-        isBonus: true,
-      });
-    } else if (BONUS_ANY_COLOR_AURAS.has(lower)) {
-      entries.push({
-        sourceName: aura.name,
-        production: { mode: 'choose', options: [...WUBRG_ORDER], amount: 1 },
-        isBonus: true,
-      });
-    } else if (BONUS_DOUBLE_ANY_AURAS.has(lower)) {
-      entries.push({
-        sourceName: aura.name,
-        production: { mode: 'choose', options: [...WUBRG_ORDER], amount: 2 },
-        isBonus: true,
-      });
+      add(chosen ? [chosen] : WUBRG_ORDER, 1);
     }
   }
   return entries;
@@ -1312,26 +1217,8 @@ export function resolveTapManaEntries(
     if (baseOptions.length === 0) {
       return [];
     }
-    let baseProd: TapManaProduction = { mode: 'choose', options: baseOptions, amount: 1 };
-    const face = getActiveFaceMeta(faceName, meta);
-    if (face) {
-      const globals = detectGlobalModifiers(ctx.ownBattlefield, ctx.opponentBattlefield ?? []);
-      const isNonbasic = !/\bBasic\b/i.test(face.typeLine);
-      const unmodified = !globals.bloodMoon && !globals.harbinger && !globals.urborg && !globals.yavimaya && !globals.ownAnyColor;
-      if (unmodified || !isNonbasic) {
-        const effects = extractFreeTapManaEffects(face.text);
-        if (effects.length === 1) {
-          const parsed = parseSimpleAddEffect(effects[0]);
-          if (parsed && parsed.mode === 'all' && parsed.colors.length > 1 && unmodified) {
-            baseProd = { mode: 'all', options: parsed.colors, amount: parsed.amount };
-          } else if (parsed && parsed.amount > 1 && baseOptions.length === 1) {
-            baseProd = { mode: 'choose', options: baseOptions, amount: parsed.amount };
-          }
-        }
-      }
-    }
     return [
-      { sourceName: faceName, production: baseProd },
+      { sourceName: faceName, production: landTapProduction(card, meta, ctx, baseOptions) },
       ...resolveAttachedLandBonusMana(card, ctx),
     ];
   }
@@ -1473,17 +1360,12 @@ export function resolveLandTapOptions(
   if (!options.includes('C')) {
     const face = getActiveFaceMeta(boardCardFaceName(card), meta);
     if (face) {
-      const globals = detectGlobalModifiers(ctx.ownBattlefield, ctx.opponentBattlefield ?? []);
-      const isNonbasic = !/\bBasic\b/i.test(face.typeLine);
-      const lockedByMoon = isNonbasic && (globals.bloodMoon || globals.harbinger);
-      const lockedBySeas = card.id != null && ctx.ownBattlefield.some((other) => (
-        !other.faceDown
-        && other.attachTargetCardId != null
-        && String(other.attachTargetCardId) === card.id
-        && other.name.toLowerCase() === 'spreading seas'
-        && (ctx.ownPlayerId == null || other.attachTargetPlayerId == null || other.attachTargetPlayerId === ctx.ownPlayerId)
-      ));
-      if (!lockedByMoon && !lockedBySeas) {
+      const mods = detectLandModifiers(ctx.ownBattlefield, ctx.opponentBattlefield ?? [], ctx.cardMetaByName);
+      const setByAura = attachedAurasOf(card, ctx).some((aura) => {
+        const types = staticsOf(aura, ctx.cardMetaByName).types;
+        return types?.scope === 'enchanted' && !types.additive;
+      });
+      if (!setByAura && !replacedLandTypes(face.typeLine, mods)) {
         const isMultiFace = (meta?.faces?.length ?? 0) > 1;
         const textHasC = parseAddedManaFromText(face.text).includes('C');
         const prodHasC = !isMultiFace && !!face.producedMana?.some((m) => m.toUpperCase() === 'C');
