@@ -42,14 +42,14 @@ describe('CounterToken', () => {
     expect(token).toHaveAttribute('data-counter-type', 'oil');
     expect(token).not.toHaveAttribute('data-counter-fallback');
     expect(token.querySelector('svg')).not.toBeNull();
-    expect(token.getAttribute('title')).toBe('1 Oil counter');
-    expect(token.getAttribute('aria-label')).toBe('1 Oil counter');
+    expect(token.getAttribute('title')).toBe('1 oil counter');
+    expect(token.getAttribute('aria-label')).toBe('1 oil counter');
   });
 
   it('shows the count badge on two oil counters', () => {
     const { container } = render(<CounterToken type="oil" value={2} />);
     expect(container.querySelector('[data-counter-count]')).toHaveTextContent('2');
-    expect(screen.getByRole('img').getAttribute('aria-label')).toBe('2 Oil counters');
+    expect(screen.getByRole('img').getAttribute('aria-label')).toBe('2 oil counters');
   });
 
   it('draws an unknown type as a dashed two-letter fallback using the raw type', () => {
