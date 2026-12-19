@@ -22,7 +22,7 @@ The examples use `autotrice.example` for the client and `autotrice-server.exampl
 
 ## The Pages project
 
-1. Connect the repository with Cloudflare's GitHub app; production branch `dev` (the integration
+1. Connect the repository with Cloudflare's GitHub app; production branch `develop` (the integration
    branch users actually play on). `main` and every other branch gets a preview URL.
 2. Build settings:
    - **Build command**:
