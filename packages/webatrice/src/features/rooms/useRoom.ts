@@ -4,14 +4,17 @@ import { useNavigate, useParams, generatePath } from 'react-router-dom';
 import { useWebClient } from '@autotrice/data/react';
 import { rooms } from '@autotrice/data';
 import { useAppSelector } from '@app/store';
-import type { CreateGameParams } from '@autotrice/sockatrice/generated';
+import type { CreateGameParams, ServerInfo_RoomChannel } from '@autotrice/sockatrice/generated';
 import type { Message, Room } from '@autotrice/data';
 import { RouteEnum } from '@app/types';
+
+const NO_CHANNELS: ServerInfo_RoomChannel[] = [];
 
 export interface UseRoomResult {
   roomId: number;
   room: Room | undefined;
   roomMessages: Message[] | undefined;
+  roomChannels: ServerInfo_RoomChannel[];
   handleRoomSay: (args: { message: string }) => void;
   handleCreateGame: (params: CreateGameParams) => void;
 }
@@ -24,6 +27,7 @@ export function useRoom(): UseRoomResult {
   const roomId = Number.isNaN(parsed) ? -1 : parsed;
   const room = useAppSelector((state) => roomId === -1 ? undefined : rooms.Selectors.getRoom(state, roomId));
   const roomMessages = useAppSelector((state) => roomId === -1 ? undefined : rooms.Selectors.getRoomMessages(state, roomId));
+  const roomChannels = room?.channels ?? NO_CHANNELS;
   const joined = useAppSelector((state) => Boolean(
     rooms.Selectors.getRoom(state, roomId) && rooms.Selectors.getJoinedRoomIds(state)[roomId],
   ));
@@ -45,5 +49,5 @@ export function useRoom(): UseRoomResult {
     webClient.request.rooms.createGame(roomId, params);
   }, [webClient, roomId]);
 
-  return { roomId, room, roomMessages, handleRoomSay, handleCreateGame };
+  return { roomId, room, roomMessages, roomChannels, handleRoomSay, handleCreateGame };
 }

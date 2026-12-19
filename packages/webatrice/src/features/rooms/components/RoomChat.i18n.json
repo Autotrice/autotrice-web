@@ -7,6 +7,9 @@
     "log": "{room} chat",
     "input": "Message {room}",
     "subtitle": "Room chat",
-    "empty": "No messages yet — say hi."
+    "empty": "No messages yet — say hi.",
+    "channels": "Channels",
+    "mainChannel": "Main",
+    "noChannelMessages": "No messages in this channel yet."
   }
 }

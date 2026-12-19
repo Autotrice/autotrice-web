@@ -9,6 +9,8 @@ export const Types = {
   LEAVE_ROOM: a.leaveRoom.type,
   ADD_MESSAGE: a.addMessage.type,
   ROOM_SAY_RECEIVED: a.roomSayReceived.type,
+  CHANNEL_SAY_RECEIVED: a.channelSayReceived.type,
+  ADD_CHANNEL_MESSAGE: a.addChannelMessage.type,
   ROOM_SAY_FAILED: a.roomSayFailed.type,
   UPDATE_GAMES: a.updateGames.type,
   USER_JOINED: a.userJoined.type,

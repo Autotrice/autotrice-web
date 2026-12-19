@@ -1,5 +1,6 @@
 import type {
   Event_RoomSay,
+  Event_RoomChannelSay,
   Event_DraftStarted,
   Event_DraftState,
   ServerInfo_Arrow,
@@ -14,6 +15,7 @@ import type {
   ServerInfo_PlayerProperties,
   ServerInfo_Prompt,
   ServerInfo_Room,
+  ServerInfo_RoomChannel,
   ServerInfo_User,
 } from '@autotrice/sockatrice/generated';
 import type { ZoneNameValue } from '@autotrice/sockatrice';
@@ -28,6 +30,8 @@ export interface GametypeMap { [index: number]: string }
 export interface Room {
   info: ServerInfo_Room;
   gametypeMap: GametypeMap;
+  /** The readable channel catalogue, copied off the wire snapshot so it never goes stale. Main is implicit. */
+  channels: ServerInfo_RoomChannel[];
   order: number;
   games: { [gameId: number]: Game };
   users: { [userName: string]: ServerInfo_User };
@@ -41,6 +45,13 @@ export interface Game {
 export type ChatNotice = 'chatFlood' | 'notSent';
 
 export type Message = Event_RoomSay & {
+  timeReceived: number;
+  id?: number;
+  notice?: ChatNotice;
+  failure?: WebsocketTypes.CommandFailure;
+};
+
+export type ChannelMessage = Event_RoomChannelSay & {
   timeReceived: number;
   id?: number;
   notice?: ChatNotice;

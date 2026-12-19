@@ -16,6 +16,7 @@ export type {
   ZoneEntry,
   GameMessage,
   Message,
+  ChannelMessage,
   ChatNotice,
   GametypeMap,
 } from './enriched';

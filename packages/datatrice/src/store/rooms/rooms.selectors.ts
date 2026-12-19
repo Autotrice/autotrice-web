@@ -18,6 +18,7 @@ type State = {
 
 const EMPTY_GAMES: Enriched.Game[] = [];
 const EMPTY_USERS: ServerInfo_User[] = [];
+const EMPTY_CHANNEL_MESSAGES: Enriched.ChannelMessage[] = [];
 const EMPTY_GAMES_MAP: { [id: number]: Enriched.Game } = {};
 const EMPTY_USERS_MAP: { [name: string]: ServerInfo_User } = {};
 
@@ -90,6 +91,9 @@ export const Selectors = {
   ),
 
   getRoomMessages: (state: State, roomId: number) => state.rooms.messages[roomId],
+
+  getRoomChannelMessages: (state: State, roomId: number, channelId: string): Enriched.ChannelMessage[] =>
+    state.rooms.channelMessages[roomId]?.[channelId] ?? EMPTY_CHANNEL_MESSAGES,
 
   getRoomGames: (state: State, roomId: number) => state.rooms.rooms[roomId]?.games ?? EMPTY_GAMES_MAP,
 

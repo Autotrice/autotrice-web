@@ -29,6 +29,7 @@ beforeEach(() => {
 const makeRoom = (): RoomType => ({
   info: { roomId: 1, name: 'Lobby' },
   gametypeMap: {},
+  channels: [],
   order: 0,
   games: {},
   users: {},

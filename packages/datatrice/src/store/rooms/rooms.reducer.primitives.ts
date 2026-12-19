@@ -28,12 +28,14 @@ export const primitiveReducers = {
     if (preserveGamesAndUsers && existing) {
       existing.info = info;
       existing.gametypeMap = gametypeMap;
+      existing.channels = info.channelList.slice();
       existing.order = order;
       return;
     }
     state.rooms[roomId] = {
       info,
       gametypeMap,
+      channels: info.channelList.slice(),
       order,
       games: {},
       users: {},
