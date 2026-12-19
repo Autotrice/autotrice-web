@@ -19,6 +19,27 @@ The app version is derived, never committed:
 
 That means no Version Packages PR is needed for the app. `@autotrice/data` and `@autotrice/sockatrice` are published packages and still use changesets and the Version Packages PR. Changesets still bumps the app's `package.json` version when that PR merges, but that number is not the release version: the `prod-*` tags are.
 
+## Commit messages
+
+Every commit that lands on `develop` follows [Conventional Commits](https://www.conventionalcommits.org/), so release versions can be derived from history ([semantic versioning, #552](https://github.com/Autotrice/autotrice-web/issues/552)). Feature PRs are squash-merged, so the **PR title is the commit subject** and must follow the pattern:
+
+```
+type(scope): summary
+```
+
+| Type | Use for | Version bump (#552) |
+| --- | --- | --- |
+| `feat` | a new player- or staff-visible capability | minor |
+| `fix` | a bug fix | patch |
+| `perf` | a performance improvement with no behaviour change | patch |
+| `refactor`, `style` | code changes with no behaviour change | none |
+| `docs`, `test`, `ci`, `build`, `chore`, `revert` | everything else | none |
+
+- **Scope** is the area: `game`, `decks`, `lobby`, `chat`, `moderation`, `settings`, `release`, `i18n`, and so on. Use the package name for library-only changes (`data`, `sockatrice`).
+- **Breaking changes** add `!` after the scope (`feat(protocol)!: require server protocol 3.2`) or a `BREAKING CHANGE:` footer in the commit body. For the app this means something players or server operators must act on, such as a minimum server version.
+- **Summary**: imperative, lower case after the colon, no trailing full stop. Issue references go at the end: `fix(game): untap mana rocks on the untap step (#480)`.
+- The `develop` → `main` move is a merge commit and doesn't need a type.
+
 ## Branches
 
 - `develop` is the integration branch: work lands there first, and its pushes run Web Tests and deploy the dev site (the Cloudflare Pages production branch).
