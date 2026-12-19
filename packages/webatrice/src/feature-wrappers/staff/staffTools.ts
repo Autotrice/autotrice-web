@@ -24,6 +24,7 @@ export type StaffCommand =
   | 'getUserSessions'
   | 'getModeratorLastLogins'
   | 'removeUserAvatar'
+  | 'removeUserBanner'
   | 'resetUserPassword'
   | 'listAccounts'
   | 'reportList'
@@ -63,6 +64,7 @@ export const STAFF_COMMAND_REQUIRES: Readonly<Record<StaffCommand, StaffRequirem
   getUserSessions: MODERATION_TOOLS,
   getModeratorLastLogins: MODERATION_TOOLS,
   removeUserAvatar: MODERATION_TOOLS,
+  removeUserBanner: MODERATION_TOOLS,
   resetUserPassword: MODERATION_TOOLS,
   // No version gate of its own: an older server answers RespInvalidCommand, which the page explains.
   listAccounts: MODERATION_TOOLS,

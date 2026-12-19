@@ -192,6 +192,7 @@ export function createMockWebClient() {
         getUserSessions: vi.fn(),
         getModeratorLastLogins: vi.fn(),
         removeUserAvatar: vi.fn(),
+        removeUserBanner: vi.fn(),
         listCardArtRules: vi.fn(),
         addCardArtRule: vi.fn(),
         removeCardArtRule: vi.fn(),

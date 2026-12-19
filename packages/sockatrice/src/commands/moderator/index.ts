@@ -13,6 +13,7 @@ export * from './grantReplayAccess';
 export * from './listCardArtRules';
 export * from './removeCardArtRule';
 export * from './removeUserAvatar';
+export * from './removeUserBanner';
 export * from './replayDownloadByGameId';
 export * from './reportAssign';
 export * from './reportList';

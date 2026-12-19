@@ -325,6 +325,7 @@ export type ModeratorCommandName =
   | 'getUserAlts'
   | 'getModeratorLastLogins'
   | 'removeUserAvatar'
+  | 'removeUserBanner'
   | 'reportList'
   | 'reportAssign'
   | 'reportResolve'
