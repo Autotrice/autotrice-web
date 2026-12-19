@@ -1,4 +1,4 @@
-import { onTouchTap, touchPanAttributes, touchPanAxisOf, TOUCH_SLOP_PX } from './touchGesture';
+import { LONG_PRESS_MS, onTouchTap, touchPanAttributes, touchPanAxisOf, TOUCH_SLOP_PX } from './touchGesture';
 
 const pointer = (type: string, x: number, y: number, pointerId = 1) =>
   new PointerEvent(type, { clientX: x, clientY: y, pointerId, bubbles: true });
@@ -42,6 +42,19 @@ describe('onTouchTap', () => {
     window.dispatchEvent(pointer('pointerup', 50, 50));
     expect(swiped).not.toHaveBeenCalled();
     expect(cancelled).not.toHaveBeenCalled();
+  });
+
+  it('does not count a press-and-hold as a tap', () => {
+    vi.useFakeTimers();
+    try {
+      const held = vi.fn();
+      onTouchTap(start, held);
+      vi.advanceTimersByTime(LONG_PRESS_MS);
+      window.dispatchEvent(pointer('pointerup', 50, 50));
+      expect(held).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('ignores other fingers', () => {
