@@ -342,13 +342,18 @@ describe('GameReplay route', () => {
 describe('GameBoard in read-only mode', () => {
   const REPLAY_GAME_ID = -1001;
 
-  function boardState(withViews = false) {
+  function boardState(withViews = false, replay = true) {
     const players = Object.fromEntries([0, 1].map((pid) => [pid, makePlayerEntry({
       properties: makePlayerProperties({ playerId: pid, userInfo: makeUser({ name: `P${pid}` }) }),
       zones: {
         [ZoneName.TABLE]: makeZoneEntry({ name: ZoneName.TABLE, cards: [makeCard({ id: 10 + pid, name: 'Island' })], cardCount: 1 }),
         [ZoneName.HAND]: makeZoneEntry({ name: ZoneName.HAND, cards: [makeCard({ id: 20 + pid, name: 'Forest' })], cardCount: 1 }),
-        [ZoneName.DECK]: makeZoneEntry({ name: ZoneName.DECK, cardCount: 30 }),
+        [ZoneName.DECK]: makeZoneEntry({
+          name: ZoneName.DECK,
+          type: ServerInfo_Zone_ZoneType.HiddenZone,
+          cards: [makeCard({ id: 50 + pid, name: 'Ponder' })],
+          cardCount: 30,
+        }),
         [ZoneName.GRAVE]: makeZoneEntry({ name: ZoneName.GRAVE, cards: withViews ? [makeCard({ id: 30 + pid, name: 'Opt' })] : [] }),
         [ZoneName.EXILE]: makeZoneEntry({ name: ZoneName.EXILE, cards: withViews ? [makeCard({ id: 40 + pid, name: 'Duress' })] : [] }),
         [ZoneName.SIDEBOARD]: makeZoneEntry({
@@ -361,6 +366,7 @@ describe('GameBoard in read-only mode', () => {
       games: {
         games: {
           [REPLAY_GAME_ID]: makeGameEntry({
+            replay,
             localPlayerId: 0,
             hostId: 0,
             started: true,
@@ -433,6 +439,32 @@ describe('GameBoard in read-only mode', () => {
     expect(screen.queryByRole('dialog', { name: /Move/ })).not.toBeInTheDocument();
     fireEvent.click(within(panel).getByTitle('ZoneViewPanel.close'));
     expect(allRequestSpies(webClient).filter((spy) => spy.mock.calls.length > 0)).toEqual([]);
+  });
+
+  it('opens the replay library view from the deck pile and sends no command', () => {
+    const webClient = createMockWebClient();
+    const { container } = renderWithProviders(
+      <GameReadOnlyProvider value><GameBoard gameId={REPLAY_GAME_ID} /></GameReadOnlyProvider>,
+      { preloadedState: boardState(), webClient, gameId: undefined },
+    );
+    vi.clearAllMocks();
+    const trigger = container.querySelector<HTMLElement>('[data-replay-zone-view="deck"]')!;
+    expect(trigger).not.toBeNull();
+    fireEvent.click(trigger);
+    const panel = screen.getByRole('heading', { name: /library/ }).closest<HTMLElement>('[role="dialog"]')!;
+    expect(within(panel).getByRole('option', { name: 'Ponder' })).toBeInTheDocument();
+    fireEvent.click(within(panel).getByTitle('ZoneViewPanel.close'));
+    expect(allRequestSpies(webClient).filter((spy) => spy.mock.calls.length > 0)).toEqual([]);
+  });
+
+  it('keeps the deck pile non-interactive outside a replay', () => {
+    const { container } = renderWithProviders(
+      <GameReadOnlyProvider value><GameBoard gameId={REPLAY_GAME_ID} /></GameReadOnlyProvider>,
+      { preloadedState: boardState(false, false), gameId: undefined },
+    );
+    expect(container.querySelector('[data-replay-zone-view="deck"]')).toBeNull();
+    fireEvent.click(container.querySelector<HTMLElement>('[aria-label^="Library"]')!);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('offers no sideboard view in replays', () => {

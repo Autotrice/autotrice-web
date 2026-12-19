@@ -10,6 +10,7 @@ import { useGameReadOnly } from '../GameReadOnlyContext';
 import { useGameDialogsContext } from '../GameDialogsContext';
 import { useGameId } from '../GameIdContext';
 import { useLocalPlayableIds } from '../../../utils/playPermissions';
+import { useIsReplay } from '../../../hooks/useIsReplay';
 import { flightPileProps } from '../CardFlights/flightTargets';
 
 export type PileName = 'library' | 'graveyard' | 'exile';
@@ -98,6 +99,7 @@ export function useSeatPiles(): Record<PileName, SeatPile> {
     startPileDrag,
   } = usePlayerSeatContext();
   const gameId = useGameId();
+  const isReplay = useIsReplay(gameId);
   const playableExile = useLocalPlayableIds(gameId, playerId, ZoneName.EXILE);
   const playableGrave = useLocalPlayableIds(gameId, playerId, ZoneName.GRAVE);
   const playableExileCount = exileDisplayList.filter((c) => playableExile.has(c.id)).length;
@@ -181,7 +183,11 @@ export function useSeatPiles(): Record<PileName, SeatPile> {
       count: displayedDeckCount,
       playableCount: 0,
       topCard: deckTopCard ?? null,
-      pileProps: { ...library.pileProps, ...flightPileProps(playerId, ZoneName.DECK) },
+      pileProps: {
+        ...library.pileProps,
+        ...flightPileProps(playerId, ZoneName.DECK),
+        ...(isReplay ? replayViewProps(ZoneName.DECK) : {}),
+      },
       onPointerDown: canDrag && displayedDeckCount > 0
         ? (e) => startPileDrag(e, LIBRARY_TOP_DRAG_PAYLOAD, 'library')
         : undefined,

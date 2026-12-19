@@ -25,7 +25,10 @@ const englishT = catalogT(zoneLabels, zoneViewTitles, gameLogText);
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: englishT }) }));
 
-function setup(zoneArgs: Parameters<typeof makeZoneEntry>[0]) {
+function setup(
+  zoneArgs: Parameters<typeof makeZoneEntry>[0],
+  gameArgs: Partial<Parameters<typeof makeGameEntry>[0]> = {},
+) {
   const game = makeGameEntry({
     localPlayerId: 1,
     players: {
@@ -39,6 +42,7 @@ function setup(zoneArgs: Parameters<typeof makeZoneEntry>[0]) {
         },
       }),
     },
+    ...gameArgs,
   });
   const gamesState: GamesState = { games: { 1: { ...game, info: { ...game.info, gameId: 1 } } }, pings: {} };
 
@@ -133,6 +137,61 @@ describe('useZoneViewDialog', () => {
     expect(view.cards.map((c) => c.name)).toEqual(['Island', 'Ponder']);
     expect(view.count).toBe(40);
     expect(view.title).toBe('Trajer\'s library');
+  });
+
+  it('lists a hidden replay zone from its cards, since a replay never requests a dump', () => {
+    const { Wrapper } = setup({
+      name: ZoneName.DECK,
+      type: ServerInfo_Zone_ZoneType.HiddenZone,
+      cards: [makeCard({ id: 10, name: 'Island' }), makeCard({ id: 11, name: 'Ponder' })],
+      cardCount: 40,
+    }, { replay: true });
+
+    const view = render({ playerId: 1, zoneName: ZoneName.DECK }, Wrapper, 1);
+
+    expect(view.cards.map((c) => c.name)).toEqual(['Island', 'Ponder']);
+    expect(view.count).toBe(40);
+  });
+
+  it('keeps the dump snapshot path for a hidden zone outside a replay', () => {
+    const { Wrapper } = setup({
+      name: ZoneName.DECK,
+      type: ServerInfo_Zone_ZoneType.HiddenZone,
+      cards: [makeCard({ id: 10, name: 'Island' }), makeCard({ id: 11, name: 'Ponder' })],
+      cardCount: 40,
+    });
+
+    const view = render({ playerId: 1, zoneName: ZoneName.DECK }, Wrapper, 1);
+
+    expect(view.cards).toEqual([]);
+    expect(view.count).toBe(40);
+  });
+
+  it('lists a revealedCards snapshot on a replay as exactly those cards, once', () => {
+    const { Wrapper } = setup({
+      name: ZoneName.DECK,
+      type: ServerInfo_Zone_ZoneType.HiddenZone,
+      cards: [makeCard({ id: 10, name: 'Island' }), makeCard({ id: 11, name: 'Ponder' })],
+      cardCount: 40,
+      revealedCards: [makeCard({ id: 0, name: 'Island' }), makeCard({ id: 1, name: 'Ponder' })],
+    }, { replay: true });
+
+    const view = render({ playerId: 1, zoneName: ZoneName.DECK }, Wrapper, 1);
+
+    expect(view.cards.map((c) => c.name)).toEqual(['Island', 'Ponder']);
+  });
+
+  it('lists a public grave zone the same way in a replay', () => {
+    const { Wrapper } = setup({
+      name: ZoneName.GRAVE,
+      cards: [makeCard({ id: 1, name: 'Opt' }), makeCard({ id: 2, name: 'Duress' })],
+      cardCount: 2,
+    }, { replay: true });
+
+    const view = render({ playerId: 1, zoneName: ZoneName.GRAVE }, Wrapper, 1);
+
+    expect(view.cards.map((c) => c.name)).toEqual(['Opt', 'Duress']);
+    expect(view.count).toBe(2);
   });
 
   it('is empty without a current game', () => {
