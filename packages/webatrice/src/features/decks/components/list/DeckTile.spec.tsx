@@ -50,8 +50,8 @@ describe.each([['tile', DeckTile], ['row', DeckListRow]] as const)('Deck%s', (_k
     const menu = openMenu();
     expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
       'DeckActionsMenu.open', 'DeckActionsMenu.share', 'DeckActionsMenu.makePrivate', 'DeckActionsMenu.editTags',
-      'DeckActionsMenu.setBanner', 'DeckActionsMenu.rename', 'DeckActionsMenu.move', 'DeckActionsMenu.download',
-      'DeckActionsMenu.delete',
+      'DeckActionsMenu.setBanner', 'DeckActionsMenu.setPlaymat', 'DeckActionsMenu.rename', 'DeckActionsMenu.move',
+      'DeckActionsMenu.download', 'DeckActionsMenu.delete',
     ]);
     fireEvent.click(within(menu).getByRole('menuitem', { name: 'DeckActionsMenu.rename' }));
     expect(a.onEdit).toHaveBeenCalledWith('rename');
