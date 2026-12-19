@@ -5005,6 +5005,8 @@
     "complete": "The draft is over: build your Commander deck from your pool.",
     "waitingHost": "The host starts the draft.",
     "waitingOthers": "Picked. Waiting for the other players…",
+    "absent": "A player left: resolve their pick so the draft moves on.",
+    "resolve": "Resolve {name}'s pick",
     "submitFailed": "Your packs could not be submitted.",
     "retry": "Retry",
     "set": "Set",
