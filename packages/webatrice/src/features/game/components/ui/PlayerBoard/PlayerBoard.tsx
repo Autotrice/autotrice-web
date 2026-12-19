@@ -48,6 +48,7 @@ function PlayerBoard(props: PlayerSeatProps) {
     chooseSacrifice,
     chooseSpend,
     chooseTapAbility,
+    unpickManaColor,
     counterManipulation,
     dismissAllManaChoices,
     dismissAllTapAbilityChoices,
@@ -168,6 +169,7 @@ function PlayerBoard(props: PlayerSeatProps) {
             choice={activeManaChoice}
             remainingCount={pendingManaChoiceCount}
             onChoose={chooseManaColor}
+            onUnpick={unpickManaColor}
             onChooseX={chooseManaX}
             onChooseSacrifice={chooseSacrifice}
             onChooseSpend={chooseSpend}

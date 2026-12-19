@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { DecisionDockProvider, useDecisionDock } from '../../ActionRail/DecisionDock';
+import type { ManaColorCode } from '../SeatCard/manaIndicators';
 import ManaChoiceDialog from './ManaChoiceDialog';
 
 function DockCountProbe() {
@@ -209,5 +210,58 @@ describe('ManaChoiceDialog', () => {
     // Above the available counters: ignored.
     fireEvent.keyDown(window, { key: '9' });
     expect(onChooseX).toHaveBeenLastCalledWith(1);
+  });
+
+  it('fills one slot per mana by click or key, and Enter reaches the focused button until the slots are full', () => {
+    const onChoose = vi.fn();
+    const onUnpick = vi.fn();
+    const onDismiss = vi.fn();
+    const renderChoice = (picks?: ManaColorCode[]) => (
+      <ManaChoiceDialog
+        choice={{
+          cardId: '50',
+          cardName: 'Sunken Ruins',
+          options: ['U', 'B'],
+          amount: 2,
+          combination: true,
+          ...(picks ? { picks } : {}),
+        }}
+        remainingCount={1}
+        onChoose={onChoose}
+        onUnpick={onUnpick}
+        onDismiss={onDismiss}
+        onDismissAll={vi.fn()}
+      />
+    );
+    const { rerender } = render(renderChoice());
+
+    expect(screen.getByTestId('mana-slot-0')).toHaveAttribute('data-empty', 'true');
+    expect(screen.getByTestId('mana-slot-1')).toHaveAttribute('data-empty', 'true');
+
+    // Enter is left to the auto-focused color button while a slot is still open.
+    expect(fireEvent.keyDown(window, { key: 'Enter' })).toBe(true);
+    expect(onChoose).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'PlayerInfoPanel.mana.U' }));
+    expect(onChoose).toHaveBeenCalledWith('U');
+
+    rerender(renderChoice(['U']));
+    expect(screen.getByTestId('mana-slot-0')).toHaveAttribute('data-color', 'U');
+    expect(screen.getByTestId('mana-slot-1')).toHaveAttribute('data-empty', 'true');
+    expect(fireEvent.keyDown(window, { key: 'Enter' })).toBe(true);
+    expect(onChoose).toHaveBeenCalledTimes(1);
+
+    fireEvent.keyDown(window, { key: 'b' });
+    expect(onChoose).toHaveBeenLastCalledWith('B');
+
+    // A full set is already resolving: Enter is swallowed instead of picking again.
+    rerender(renderChoice(['U', 'B']));
+    expect(fireEvent.keyDown(window, { key: 'Enter' })).toBe(false);
+
+    fireEvent.keyDown(window, { key: 'Backspace' });
+    expect(onUnpick).toHaveBeenCalledTimes(1);
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 });

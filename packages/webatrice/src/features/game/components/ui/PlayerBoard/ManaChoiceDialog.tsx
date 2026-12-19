@@ -10,7 +10,7 @@ import { PROMPT_BUTTON, PROMPT_OPTION } from '../../../dialogs/ServerPromptDialo
 import { GAME_FOCUS_RING } from '../focusRing';
 import { ManaPipCircle } from '../SeatCard/ManaIndicator';
 import type { ManaColorCode, ManaCostPip } from '../SeatCard/manaIndicators';
-import type { ManaChoiceOptionDetail, ManaChoiceRequest } from './useLandTapMana';
+import { isPerManaChoice, type ManaChoiceOptionDetail, type ManaChoiceRequest } from './useLandTapMana';
 
 function toPip(color: ManaColorCode): ManaCostPip {
   return color === 'C' ? { kind: 'colorless' } : { kind: 'color', color };
@@ -66,6 +66,8 @@ export interface ManaChoiceDialogProps {
   choice: ManaChoiceRequest;
   remainingCount: number;
   onChoose: (color: ManaColorCode) => void;
+  /** Combination mana: take back the last pick (Backspace). */
+  onUnpick?: () => void;
   /** Storage land: the X (0..choice.x.max) the player picked before the colour. */
   onChooseX?: (value: number) => void;
   /** MANA-SAC: the permanent picked for a sacrifice cost (choice.sacrifice). */
@@ -93,6 +95,7 @@ function ManaChoiceCard({
   choice,
   remainingCount,
   onChoose,
+  onUnpick,
   onChooseX,
   onChooseSacrifice,
   onChooseSpend,
@@ -102,6 +105,9 @@ function ManaChoiceCard({
   const sacrifice = choice.sacrifice;
   const spend = choice.spend;
   const xChoice = choice.x;
+  // Combination mana: a slot per mana, filled in order (filter lands, "in any combination").
+  const perMana = isPerManaChoice(choice);
+  const picks = choice.picks ?? [];
   const { t } = useTranslation();
   const firstBtnRef = useRef<HTMLButtonElement | null>(null);
 
@@ -151,6 +157,26 @@ function ManaChoiceCard({
         }
         return;
       }
+      if (perMana) {
+        if (e.key === 'Backspace') {
+          e.preventDefault();
+          e.stopPropagation();
+          onUnpick?.();
+          return;
+        }
+        if (e.key === 'Enter') {
+          // A full set is already resolving on its last pick; otherwise let Enter activate the
+          // auto-focused color button.
+          if (picks.length >= choice.amount) {
+            e.preventDefault();
+            e.stopPropagation();
+          }
+          return;
+        }
+        if (picks.length >= choice.amount) {
+          return;
+        }
+      }
       const upper = e.key.toUpperCase();
       if (choice.options.includes(upper as ManaColorCode)) {
         e.preventDefault();
@@ -167,22 +193,30 @@ function ManaChoiceCard({
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [choice, sacrifice, spend, xChoice, onChoose, onChooseX, onChooseSacrifice, onChooseSpend, onDismiss]);
+  }, [
+    choice, sacrifice, spend, xChoice, perMana, picks.length,
+    onChoose, onUnpick, onChooseX, onChooseSacrifice, onChooseSpend, onDismiss,
+  ]);
 
   const title = xChoice
     ? t('ManaChoiceDialog.titleX', { card: choice.cardName })
     : choice.amount > 1
       ? t('ManaChoiceDialog.titleMany', { card: choice.cardName, amount: choice.amount })
       : t('ManaChoiceDialog.title', { card: choice.cardName });
+  const slotsLabel = picks.length >= choice.amount
+    ? t('ManaChoiceDialog.confirm')
+    : t('ManaChoiceDialog.slots', { picked: picks.length, amount: choice.amount });
   const subtitle = xChoice
     ? t('ManaChoiceDialog.chooseX', { max: xChoice.max })
     : spend
       ? t('ManaChoiceDialog.chooseSpend')
       : sacrifice
         ? t('ManaChoiceDialog.chooseSacrifice', { what: sacrifice.cost ?? t('ManaChoiceDialog.permanent') })
-        : choice.amount > 1
-          ? t('ManaChoiceDialog.chooseMany', { amount: choice.amount })
-          : t('ManaChoiceDialog.choose');
+        : perMana
+          ? slotsLabel
+          : choice.amount > 1
+            ? t('ManaChoiceDialog.chooseMany', { amount: choice.amount })
+            : t('ManaChoiceDialog.choose');
 
   return (
     <PromptCard
@@ -283,6 +317,37 @@ function ManaChoiceCard({
               )}
             </button>
           ))}
+        </div>
+      )}
+      {perMana && (
+        <div
+          role="group"
+          aria-label={slotsLabel}
+          className="mb-3 flex flex-wrap items-center justify-center gap-1.5"
+        >
+          {Array.from({ length: choice.amount }, (_, index) => {
+            const pick = picks[index];
+            return pick ? (
+              <span
+                key={index}
+                data-testid={`mana-slot-${index}`}
+                data-color={pick}
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-accent/60 bg-bg-elevated"
+              >
+                <ManaPipCircle pip={toPip(pick)} size={22} />
+              </span>
+            ) : (
+              <span
+                key={index}
+                data-testid={`mana-slot-${index}`}
+                data-empty="true"
+                className={cx(
+                  'h-8 w-8 rounded-full border border-dashed bg-bg-sunken',
+                  index === picks.length ? 'border-accent/60' : 'border-border-subtle',
+                )}
+              />
+            );
+          })}
         </div>
       )}
       {!xChoice && (
