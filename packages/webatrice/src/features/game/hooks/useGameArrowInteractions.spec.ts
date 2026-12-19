@@ -6,8 +6,9 @@ import { vi } from 'vitest';
 import { createCardRegistry } from '../utils/CardRegistry/CardRegistryContext';
 import { combineReducers } from '@reduxjs/toolkit';
 
-import { games, type GamesState } from '@cockatrice/datatrice';
+import { games, Phase, type GamesState } from '@cockatrice/datatrice';
 import { makeCard, makeGameEntry, makePlayerEntry, makePlayerProperties, makeZoneEntry } from '@cockatrice/datatrice/testing';
+import { ArrowColor } from '@app/types';
 import { makeReduxWebClientHookWrapper } from '../../../__test-utils__/makeHookWrapper';
 import { CardDTO } from '../../../services/dexie/DexieDTOs/CardDTO';
 import { useGameArrowInteractions } from './useGameArrowInteractions';
@@ -26,11 +27,15 @@ function setup({
   handCards = [],
   judge = false,
   extraPlayers = {},
+  automateCardEffects = false,
+  combatPhase,
 }: {
   localPlayerId?: number;
   handCards?: ReturnType<typeof makeCard>[];
   judge?: boolean;
   extraPlayers?: GamesState['games'][number]['players'];
+  automateCardEffects?: boolean;
+  combatPhase?: Phase;
 } = {}) {
   const game = makeGameEntry({
     localPlayerId,
@@ -47,7 +52,16 @@ function setup({
       ...extraPlayers,
     },
   });
-  const gamesState: GamesState = { games: { 1: { ...game, info: { ...game.info, gameId: 1 } } }, pings: {} };
+  const gamesState: GamesState = {
+    games: {
+      1: {
+        ...game,
+        info: { ...game.info, gameId: 1, automateCardEffects },
+        ...(combatPhase != null ? { started: true, activePlayerId: localPlayerId, activePhase: combatPhase } : {}),
+      },
+    },
+    pings: {},
+  };
 
   const { Wrapper, webClient } = makeReduxWebClientHookWrapper({
     reducer: combineReducers({ games: games.gamesReducer }),
@@ -456,5 +470,94 @@ describe('useGameArrowInteractions', () => {
     });
 
     expect(result.current.arrowSourceKey).not.toBeNull();
+  });
+
+  describe('the drag gesture split', () => {
+    type HookResult = ReturnType<typeof setup>['result'];
+
+    function drag(result: HookResult, from: HTMLElement, to: Element, modifiers: MouseEventInit = {}) {
+      const origElementFromPoint = document.elementFromPoint;
+      document.elementFromPoint = () => to;
+      act(() => {
+        result.current.handleBoardMouseDown({
+          button: 2,
+          clientX: 10,
+          clientY: 10,
+          target: from,
+          ...modifiers,
+        } as unknown as React.MouseEvent<HTMLDivElement>);
+      });
+      act(() => fireMouseEvent('mousemove', { clientX: 30, clientY: 30, ...modifiers }));
+      act(() => fireMouseEvent('mouseup', { button: 2, clientX: 30, clientY: 30, ...modifiers }));
+      document.elementFromPoint = origElementFromPoint;
+    }
+
+    const source = () => makeCardElement({ playerId: 1, zone: ZoneName.TABLE, cardId: 5 });
+    const cardTarget = () => makeCardElement({ playerId: 2, zone: ZoneName.TABLE, cardId: 99 });
+
+    it('with automation on, a plain drag sends no arrow and no combat command', () => {
+      const { result, webClient } = setup({ automateCardEffects: true });
+      drag(result, source(), cardTarget());
+
+      expect(webClient.request.game.createArrow).not.toHaveBeenCalled();
+      expect(webClient.request.game.moveCard).not.toHaveBeenCalled();
+      expect(webClient.request.game.declareAttacker).not.toHaveBeenCalled();
+      expect(webClient.request.game.declareBlocker).not.toHaveBeenCalled();
+    });
+
+    it('with automation on and a pending arrow, resolves the pick instead of drawing', () => {
+      const { result, webClient } = setup({ automateCardEffects: true });
+      act(() => {
+        result.current.pendingTarget.startArrow({ playerId: 1, zone: ZoneName.TABLE, cardId: 5, name: '' });
+      });
+      const pick = vi.spyOn(result.current.pendingTarget, 'pick').mockReturnValue(true);
+      const target = { kind: 'card', playerId: 2, zone: ZoneName.TABLE, cardId: 99 } as const;
+
+      drag(result, source(), cardTarget());
+
+      expect(pick).toHaveBeenCalledExactlyOnceWith(target);
+      expect(webClient.request.game.createArrow).not.toHaveBeenCalled();
+    });
+
+    it('with automation on and a pending attach, resolves the attach pick', () => {
+      const { result, webClient } = setup({ automateCardEffects: true });
+      act(() => {
+        result.current.pendingTarget.startAttach({ playerId: 1, zone: ZoneName.TABLE, cardId: 5, name: '' });
+      });
+      const pickAttach = vi.spyOn(result.current.pendingTarget, 'pickAttachTarget').mockReturnValue(true);
+      const target = { kind: 'card', playerId: 2, zone: ZoneName.TABLE, cardId: 99 } as const;
+
+      drag(result, source(), cardTarget());
+
+      expect(pickAttach).toHaveBeenCalledExactlyOnceWith(target);
+      expect(webClient.request.game.createArrow).not.toHaveBeenCalled();
+    });
+
+    it('with automation on, a modifier-held drag stays a manual annotation arrow', () => {
+      const { result, webClient } = setup({ automateCardEffects: true });
+      drag(result, source(), cardTarget(), { ctrlKey: true });
+
+      expect(webClient.request.game.createArrow).toHaveBeenCalledTimes(1);
+      expect(webClient.request.game.createArrow).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({ arrowColor: ArrowColor.YELLOW }),
+      );
+    });
+
+    it('during attackers, a drag onto an opponent seat still declares the attack', () => {
+      const { result, webClient } = setup({ automateCardEffects: true, combatPhase: Phase.DeclareAttackers });
+      const seat = document.createElement('div');
+      seat.setAttribute('data-arrow-target-kind', 'player');
+      seat.setAttribute('data-arrow-target-player-id', '2');
+      document.body.appendChild(seat);
+
+      drag(result, source(), seat);
+
+      expect(webClient.request.game.declareAttacker).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({ cardId: 5, defenderPlayerId: 2 }),
+      );
+      expect(webClient.request.game.createArrow).not.toHaveBeenCalled();
+    });
   });
 });

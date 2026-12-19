@@ -44,9 +44,9 @@ describe('findOtherGameType', () => {
 });
 
 describe('CREATE_GAME_PRESETS', () => {
-  it('offers Commander pod, Competitive 1v1, Friends only, Duel Commander, Prerelease event and Draft Commander, in that order', () => {
+  it('offers Commander pod, Competitive 1v1, Friends only, Duel Commander, Prerelease event, Draft Commander and Sealed Commander, in that order', () => {
     expect(CREATE_GAME_PRESETS.map((p) => p.id)).toEqual([
-      'commanderPod', 'oneVsOne', 'friendsOnly', 'duelCommander', 'prereleaseEvent', 'draftCommander',
+      'commanderPod', 'oneVsOne', 'friendsOnly', 'duelCommander', 'prereleaseEvent', 'draftCommander', 'sealedCommander',
     ]);
   });
 
@@ -55,8 +55,8 @@ describe('CREATE_GAME_PRESETS', () => {
     const event = findPreset('prereleaseEvent')!;
     expect(event.needsRegistration).toBe(false);
     const form = applyPreset(defaultCreateGameForm(true), event, ctx);
-    expect(toCreateGameParams(form, false)).toMatchObject({ prereleaseEvent: true, onlyRegistered: true });
-    for (const preset of CREATE_GAME_PRESETS.filter((p) => p.id !== 'prereleaseEvent')) {
+    expect(toCreateGameParams(form, false)).toMatchObject({ prereleaseEvent: true, sealedCommander: false, onlyRegistered: true });
+    for (const preset of CREATE_GAME_PRESETS.filter((p) => p.id !== 'prereleaseEvent' && p.id !== 'sealedCommander')) {
       expect(applyPreset(form, preset, ctx).prereleaseEvent).toBe(false);
     }
     expect(toCreateGameParams(defaultCreateGameForm(true), false).prereleaseEvent).toBe(false);
@@ -74,6 +74,15 @@ describe('CREATE_GAME_PRESETS', () => {
       expect(applyPreset(form, other, ctx).draftEvent).toBe(false);
     }
     expect(toCreateGameParams(defaultCreateGameForm(true), false).draftEvent).toBe(false);
+  });
+
+  it('Sealed Commander is a prerelease event played as Commander pods', () => {
+    const ctx = { gametypeMap: {}, isRegistered: true };
+    const preset = findPreset('sealedCommander')!;
+    const form = applyPreset(defaultCreateGameForm(true), preset, ctx);
+    expect(toCreateGameParams(form, false)).toMatchObject({ prereleaseEvent: true, sealedCommander: true });
+    expect(matchingPreset(form, ctx)).toBe('sealedCommander');
+    expect(applyPreset(form, findPreset('prereleaseEvent')!, ctx).sealedCommander).toBe(false);
   });
 
   it('Duel Commander is Competitive 1v1 with 30 life and the Other format', () => {

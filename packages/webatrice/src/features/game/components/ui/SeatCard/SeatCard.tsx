@@ -14,7 +14,7 @@ import { counterRender, normalizeCounterType } from './counterRegistry';
 import { CounterOverflow, CounterToken } from './CounterToken';
 import {
   AbilityChip, ChosenPill, CopyOfChip, EotBuffPill, ExertedBadge, GrantedKeywordChips, PhasedOutBadge, PreparedBadge,
-  SummoningSickMarker, SuspectedBadge, UnlockedDoorsPill,
+  SummoningSickMarker, SuspectedBadge, TokenBadge, UnlockedDoorsPill,
 } from './CardBadges';
 import { CornerCounter } from './CornerCounter';
 import { setHoveredAbilitySource, type AbilitySourceRef } from '../abilitySourceHighlight';
@@ -23,6 +23,7 @@ import { LandManaCircle } from './ManaIndicator';
 import type { LandManaIndicator } from './manaIndicators';
 import { SagaChapterBadge } from './SagaChapterBadge';
 import type { SagaBadgeState } from './sagaRules';
+import { dropNativeKeywords } from './keywordText';
 
 const CARD_INFO_FONT_SIZE = 'var(--card-info-font-size, 0.7rem)';
 
@@ -66,8 +67,12 @@ interface Props {
   eotBuffs?: string;
   /** Server `granted_keywords`: keywords granted by continuous statics, e.g. ["Flying", "Trample"]. */
   grantedKeywords?: readonly string[];
+  /** The card's own rules text (Scryfall / token script); a granted keyword the card already prints is not shown. */
+  cardText?: string;
   /** Server `copy_of`: name of the card this permanent is a copy of; shown as a "Copy of X" chip. */
   copyOf?: string;
+  /** Server `destroy_on_zone_change`: the permanent is a token (including a token copy of a card); shows the "Token" badge. */
+  destroyOnZoneChange?: boolean;
   /** Server `chosen`: the type and/or colour chosen for this permanent by a ChooseType/ChooseColor effect, e.g. "Elf, Red". */
   chosen?: string;
   /** Show the summoning-sickness marker (server `summoning_sick`, no haste, automation on). */
@@ -114,7 +119,8 @@ interface Props {
 
 function Card({
   name, scryfallId, pt, basePT, annotation, originalOwnerName, id, faceDown, foil,
-  counters, eotBuffs, grantedKeywords, copyOf, chosen, summoningSick, suspected, exerted, prepared, phasedOut,
+  counters, eotBuffs, grantedKeywords, cardText, copyOf, destroyOnZoneChange, chosen, summoningSick, suspected, exerted,
+  prepared, phasedOut,
   unlockedDoors, abilityToken, abilitySource, damage, imageUri, generated, landMana, saga,
   attachedNames, attachedToName,
 }: Props) {
@@ -130,6 +136,10 @@ function Card({
   const shownAnnotation = abilityToken && annotation?.startsWith('Ability: ') ? undefined : annotation;
   const hasDamage = damage != null && damage > 0;
   const lethal = isLethalDamage(damage, pt);
+  // The server's granted list does not know the card's printed keywords, so a
+  // global "every creature gains flying" also reports Flying for a flier. Show
+  // only the grants the card's own text does not already print.
+  const shownGrantedKeywords = dropNativeKeywords(grantedKeywords, cardText);
   // Cockatrice's rule (card_item.cpp): PT is orange when face-down or
   // when the current PT differs from the printed base; otherwise white.
   // A missing basePT (non-creature with no printed PT) can't be
@@ -177,7 +187,7 @@ function Card({
     eotBuffs,
     copyOf,
     ...(chosen ? { chosen } : {}),
-    ...(grantedKeywords?.length ? { grantedKeywords: [...grantedKeywords] } : {}),
+    ...(shownGrantedKeywords?.length ? { grantedKeywords: [...shownGrantedKeywords] } : {}),
     prepared,
     suspected,
     ...(exerted ? { exerted } : {}),
@@ -264,8 +274,8 @@ function Card({
         ...(abilityToken ? [t('SeatCard.abilityTitle', { name })] : []),
         ...(damage && damage > 0 ? [t('SeatCard.damageBadge', { count: damage })] : []),
         ...(chosen ? [t('SeatCard.chosenTitle', { chosen })] : []),
-        ...(grantedKeywords?.length
-          ? [t('SeatCard.grantedKeywordsTitle', { keywords: grantedKeywords.join(', ') })]
+        ...(shownGrantedKeywords?.length
+          ? [t('SeatCard.grantedKeywordsTitle', { keywords: shownGrantedKeywords.join(', ') })]
           : []),
       ].join('\n')}
       onMouseEnter={(e) => {
@@ -422,19 +432,20 @@ function Card({
       )}
       {/* Summoning-sick marker: right edge, just under the name pill, over the art (#222). The top corners cover the
           name, the P/T pill owns the bottom-right, and counters stack down the left edge from the same height. */}
-      {((summoningSick && !copyOf) || suspected || exerted || prepared || chosen || grantedKeywords?.length
-        || unlockedDoors?.length)
+      {((summoningSick && !copyOf) || suspected || exerted || prepared || destroyOnZoneChange || chosen
+        || shownGrantedKeywords?.length || unlockedDoors?.length)
         && !faceDown && !abilityToken && (
         <div
           className="absolute right-1 flex flex-col items-end gap-0.5 pointer-events-none"
           style={{ top: `min(calc(${CARD_INFO_FONT_SIZE} * 2.5 + 6px), 34%)` }}
         >
           {prepared && <PreparedBadge />}
+          {destroyOnZoneChange && <TokenBadge />}
           {suspected && <SuspectedBadge />}
           {exerted && <ExertedBadge />}
           {chosen && <ChosenPill text={chosen} />}
           {unlockedDoors && unlockedDoors.length > 0 && <UnlockedDoorsPill doors={unlockedDoors} />}
-          <GrantedKeywordChips keywords={grantedKeywords} />
+          <GrantedKeywordChips keywords={shownGrantedKeywords} />
           {summoningSick && !copyOf && <SummoningSickMarker />}
         </div>
       )}

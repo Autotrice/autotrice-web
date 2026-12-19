@@ -111,7 +111,15 @@ function readPrerelease(raw: unknown): PrereleasePoolMeta | undefined {
       pool[name] = count;
     }
   }
-  return { set: raw.set, pool };
+  const identity = Array.isArray(raw.identity)
+    ? raw.identity.filter((c): c is string => typeof c === 'string' && c.length === 1)
+    : undefined;
+  return {
+    set: raw.set,
+    pool,
+    ...(raw.commander === true ? { commander: true } : {}),
+    ...(identity !== undefined ? { identity } : {}),
+  };
 }
 
 function migrate(raw: unknown): DeckMeta | null {

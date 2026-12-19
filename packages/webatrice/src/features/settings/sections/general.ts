@@ -76,6 +76,12 @@ export const generalSection: SettingsSection = {
           control: { kind: 'text', key: 'startupRoom', placeholderKey: 'SettingsGeneral.startupRoom.placeholder' },
           visibleWhen: startsInRoom,
         },
+        {
+          id: 'showStartupTips',
+          labelKey: 'SettingsGeneral.showStartupTips.label',
+          descriptionKey: 'SettingsGeneral.showStartupTips.description',
+          control: { kind: 'toggle', key: 'showStartupTips' },
+        },
       ],
     },
     {

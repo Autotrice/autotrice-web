@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { generatePath, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 
@@ -53,6 +53,8 @@ export const PRERELEASE_EVENT_PARAM = 'prereleaseEvent';
 export const RETURN_GAME_PARAM = 'game';
 /** A Draft Commander lobby links here after the draft: the game id whose drafted pool becomes a deck. */
 export const DRAFT_POOL_PARAM = 'draftPool';
+/** The event is a sealed Commander event: build a Commander deck from the kit. */
+export const SEALED_COMMANDER_PARAM = 'sealedCommander';
 
 function Decks() {
   const navigate = useNavigate();
@@ -68,6 +70,7 @@ function Decks() {
   const draftPoolParam = searchParams.get(DRAFT_POOL_PARAM);
   const draftPoolId = draftPoolParam != null && /^\d+$/.test(draftPoolParam) ? Number(draftPoolParam) : null;
   const returnGame = searchParams.get(RETURN_GAME_PARAM);
+  const sealedCommander = searchParams.get(SEALED_COMMANDER_PARAM) === '1';
   const returnGameRef = useRef<string | null>(null);
   returnGameRef.current = eventId != null && returnGame && /^\d+$/.test(returnGame) ? returnGame : null;
   const eventPool = useMemo<PrereleaseEventPool | undefined>(() => (eventId == null ? undefined : {
@@ -121,6 +124,7 @@ function Decks() {
       setSearchParams((params) => {
         params.delete(PRERELEASE_EVENT_PARAM);
         params.delete(RETURN_GAME_PARAM);
+        params.delete(SEALED_COMMANDER_PARAM);
         return params;
       }, { replace: true });
     }
@@ -134,6 +138,82 @@ function Decks() {
   const [pendingMove, setPendingMove] = useState<FlatDeck | null>(null);
   const [pendingEdit, setPendingEdit] = useState<{ kind: DeckStorageEditKind; deck: FlatDeck } | null>(null);
   const [historyDeck, setHistoryDeck] = useState<FlatDeck | null>(null);
+  const [bulkMove, setBulkMove] = useState<FlatDeck[] | null>(null);
+  const [bulkDelete, setBulkDelete] = useState<FlatDeck[] | null>(null);
+
+  const [selectedIds, setSelectedIds] = useState<ReadonlySet<number>>(() => new Set());
+  const lastToggledId = useRef<number | null>(null);
+  const clearSelection = useCallback(() => {
+    setSelectedIds(new Set());
+    lastToggledId.current = null;
+  }, []);
+
+  // The selection only makes sense within one folder.
+  const folderPath = list.folder.path;
+  useEffect(() => {
+    clearSelection();
+  }, [folderPath, clearSelection]);
+
+  useEffect(() => {
+    if (selectedIds.size === 0) {
+      return;
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      // A dialog handles its own Escape first (and marks it prevented).
+      if (event.key === 'Escape' && !event.defaultPrevented) {
+        clearSelection();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedIds.size, clearSelection]);
+
+  const toggleSelected = useCallback((deckId: number, event: ReactMouseEvent) => {
+    const displayed = grid.tiles.map((view) => view.deck.id);
+    setSelectedIds((previous) => {
+      const next = new Set(previous);
+      const anchor = lastToggledId.current;
+      if (event.shiftKey && anchor != null && anchor !== deckId) {
+        const from = displayed.indexOf(anchor);
+        const to = displayed.indexOf(deckId);
+        if (from >= 0 && to >= 0) {
+          const [start, end] = from < to ? [from, to] : [to, from];
+          for (let index = start; index <= end; index += 1) {
+            next.add(displayed[index]);
+          }
+          lastToggledId.current = deckId;
+          return next;
+        }
+      }
+      if (next.has(deckId)) {
+        next.delete(deckId);
+      } else {
+        next.add(deckId);
+      }
+      lastToggledId.current = deckId;
+      return next;
+    });
+  }, [grid.tiles]);
+
+  const selectedDecks = useMemo(
+    () => list.decks.filter((deck) => selectedIds.has(deck.id)),
+    [list.decks, selectedIds],
+  );
+  const selectedIdList = useMemo(() => [...selectedIds], [selectedIds]);
+
+  // A deck dragged onto a folder (or the All Decks root) moves there; a multi-selection moves together.
+  const moveDecksToFolder = (targetPath: string, deckIds: number[]) => {
+    const moving = deckIds
+      .map((deckId) => list.decks.find((deck) => deck.id === deckId))
+      .filter((deck): deck is FlatDeck => deck != null && deck.path !== targetPath);
+    if (moving.length === 0) {
+      return;
+    }
+    for (const deck of moving) {
+      list.moveDeck(deck, targetPath);
+    }
+    clearSelection();
+  };
 
   const sharingSupported = useDeckSharingSupported();
   const share = useDeckShareCreate();
@@ -260,6 +340,27 @@ function Decks() {
     onDelete: () => setPendingDelete(deck),
   });
 
+  const selectionActions = selectedDecks.length > 0 ? {
+    count: selectedDecks.length,
+    onSelectAll: () => {
+      setSelectedIds(new Set(grid.tiles.map((view) => view.deck.id)));
+      lastToggledId.current = null;
+    },
+    onClear: clearSelection,
+    onMove: canMove ? () => setBulkMove(selectedDecks) : undefined,
+    onDownload: () => {
+      files.download(selectedDecks, folder.path);
+      clearSelection();
+    },
+    onDelete: () => setBulkDelete(selectedDecks),
+    onShare: sharingSupported && list.isConnected
+      ? () => {
+        startShare({ deckIds: selectedDecks.map((deck) => deck.id) });
+        clearSelection();
+      }
+      : undefined,
+  } : undefined;
+
   const Item = viewMode === 'compact' ? DeckListRow : DeckTile;
   const noDecks = list.decks.length === 0;
 
@@ -285,6 +386,8 @@ function Decks() {
             : undefined}
           onShareLinks={sharingSupported ? () => setShareLinksOpen(true) : undefined}
           onOpenShareLink={sharingSupported ? () => setOpenLinkOpen(true) : undefined}
+          canDropDecks={list.isConnected}
+          onDeckDrop={moveDecksToFolder}
         />
         <div
           className="relative flex min-h-0 min-w-0 flex-1 flex-col"
@@ -341,6 +444,7 @@ function Decks() {
             viewMode={viewMode}
             onViewModeChange={setViewMode}
             onRefresh={list.refresh}
+            selection={selectionActions}
           />
           <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-12 pt-4">
             <div ref={listRef} className="focus:outline-none">
@@ -377,6 +481,12 @@ function Decks() {
                         actions={deckActions(view)}
                         onPrefetch={prefetchDeckEditor}
                         automation={automation.get(view.deck.id)}
+                        canDrag={list.isConnected}
+                        selectedIds={selectedIdList}
+                        selection={{
+                          selected: selectedIds.has(view.deck.id),
+                          onToggle: (event) => toggleSelected(view.deck.id, event),
+                        }}
                       />
                     </li>
                   ))}
@@ -411,6 +521,35 @@ function Decks() {
           onMove={(target) => {
             list.moveDeck(pendingMove, target);
             setPendingMove(null);
+          }}
+        />
+      )}
+
+      {bulkMove && bulkMove.length > 0 && (
+        <MoveDeckDialog
+          deck={bulkMove[0]}
+          folderPaths={list.folderPaths}
+          onCancel={() => setBulkMove(null)}
+          onMove={(target) => {
+            for (const deck of bulkMove) {
+              list.moveDeck(deck, target);
+            }
+            setBulkMove(null);
+            clearSelection();
+          }}
+        />
+      )}
+
+      {bulkDelete && (
+        <DeleteDeckDialog
+          deckName={t('Decks.selection.deleteConfirm', { count: bulkDelete.length })}
+          onCancel={() => setBulkDelete(null)}
+          onConfirm={() => {
+            for (const deck of bulkDelete) {
+              list.deleteDeck(deck);
+            }
+            setBulkDelete(null);
+            clearSelection();
           }}
         />
       )}
@@ -483,6 +622,7 @@ function Decks() {
         onClose={closePrerelease}
         onCreate={handlePrereleaseCreate}
         event={eventPool}
+        commander={sealedCommander ? {} : undefined}
       />
 
       <ShareDeckDialog

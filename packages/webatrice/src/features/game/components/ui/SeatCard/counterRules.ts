@@ -1,4 +1,4 @@
-import { applyPTDelta, parsePT, ptTokenToInt } from '../../context-menus/CardContextMenu/cardAttributeEdits';
+import { applyPTDelta } from '../../context-menus/CardContextMenu/cardAttributeEdits';
 import type { BattlefieldCardViewModel } from '../PlayerBoard/playerBoard.types';
 import type { SeatCardMeta } from '../PlayerBoard/useSeatCardMetadata';
 import { withBasicLandType } from './basicLandTypes';
@@ -9,8 +9,6 @@ import { clientRuleFor } from './clientCardRules';
 export const PLUS_ONE_COUNTER_ID = 1;
 /** Card counter slot C (id 2) stores Charge counters (e.g. Power Conduit). */
 export const CHARGE_COUNTER_ID = 2;
-/** Server canonical named counter id for +1/+1 counters (Server_Card::CANONICAL_COUNTERS). */
-export const CANONICAL_PLUS_ONE_COUNTER_ID = 100;
 
 const CANONICAL_COUNTER_LABELS: Readonly<Record<number, string>> = {
   100: '+1/+1',
@@ -32,65 +30,17 @@ export interface CardCounterEntry {
   counterType?: string;
 }
 
-export type CounterAbilityId =
-  | 'power_conduit'
-  | 'hex_parasite'
-  | 'thrull_parasite_remove'
-  | 'thrull_parasite_extort'
-  | 'oaka_draw'
-  | 'satsuki_lore'
-  | 'scholar_search'
-  | 'sigurd_boast'
-  | 'xavier_populate'
-  | 'xavier_proliferate';
-
-export type CounterAbilityLabelKey =
-  | 'CounterBanner.abilityPowerConduit'
-  | 'CounterBanner.abilityHexParasite'
-  | 'CounterBanner.abilityThrullRemove'
-  | 'CounterBanner.abilityThrullExtort'
-  | 'CounterBanner.abilityOakaDraw'
-  | 'CounterBanner.abilitySatsukiLore'
-  | 'CounterBanner.abilityScholarSearch'
-  | 'CounterBanner.abilitySigurdBoast'
-  | 'CounterBanner.abilityXavierPopulate'
-  | 'CounterBanner.abilityXavierProliferate';
+export type CounterAbilityId = 'scholar_search';
 
 export interface CounterAbilityDescriptor {
   id: CounterAbilityId;
-  labelKey: CounterAbilityLabelKey;
   requiresUntapped?: boolean;
 }
 
-export type CounterSpellKind = 'clockspinning' | 'ripples_of_potential';
+export type CounterSpellKind = 'ripples_of_potential';
 
 const BATTLEFIELD_ABILITIES: Readonly<Record<string, readonly CounterAbilityDescriptor[]>> = {
-  'power conduit': [
-    { id: 'power_conduit', labelKey: 'CounterBanner.abilityPowerConduit', requiresUntapped: true },
-  ],
-  'hex parasite': [
-    { id: 'hex_parasite', labelKey: 'CounterBanner.abilityHexParasite' },
-  ],
-  'thrull parasite': [
-    { id: 'thrull_parasite_remove', labelKey: 'CounterBanner.abilityThrullRemove', requiresUntapped: true },
-    { id: 'thrull_parasite_extort', labelKey: 'CounterBanner.abilityThrullExtort' },
-  ],
-  'o\'aka, traveling merchant': [
-    { id: 'oaka_draw', labelKey: 'CounterBanner.abilityOakaDraw', requiresUntapped: true },
-  ],
-  'satsuki, the living lore': [
-    { id: 'satsuki_lore', labelKey: 'CounterBanner.abilitySatsukiLore', requiresUntapped: true },
-  ],
-  'scholar of new horizons': [
-    { id: 'scholar_search', labelKey: 'CounterBanner.abilityScholarSearch', requiresUntapped: true },
-  ],
-  'sigurd, jarl of ravensthorpe': [
-    { id: 'sigurd_boast', labelKey: 'CounterBanner.abilitySigurdBoast' },
-  ],
-  'xavier sal, infested captain': [
-    { id: 'xavier_populate', labelKey: 'CounterBanner.abilityXavierPopulate', requiresUntapped: true },
-    { id: 'xavier_proliferate', labelKey: 'CounterBanner.abilityXavierProliferate', requiresUntapped: true },
-  ],
+  'scholar of new horizons': [{ id: 'scholar_search', requiresUntapped: true }],
 };
 
 export function counterAbilitiesForCard(cardName: string): readonly CounterAbilityDescriptor[] {
@@ -99,14 +49,8 @@ export function counterAbilitiesForCard(cardName: string): readonly CounterAbili
 }
 
 export function counterSpellKindForCard(cardName: string): CounterSpellKind | null {
-  const lower = cardName.toLowerCase();
-  let kind: CounterSpellKind | null = null;
-  if (lower === 'clockspinning') {
-    kind = 'clockspinning';
-  } else if (lower === 'ripples of potential') {
-    kind = 'ripples_of_potential';
-  }
-  return clientRuleFor(cardName, kind ?? 'counter_spell', kind) ?? null;
+  const kind = cardName.toLowerCase() === 'ripples of potential' ? 'ripples_of_potential' : null;
+  return clientRuleFor(cardName, 'ripples_of_potential', kind) ?? null;
 }
 
 export function activeCountersOf(card: Pick<BattlefieldCardViewModel, 'counters'>): CardCounterEntry[] {
@@ -115,21 +59,6 @@ export function activeCountersOf(card: Pick<BattlefieldCardViewModel, 'counters'
 
 export function hasAnyCounter(card: Pick<BattlefieldCardViewModel, 'counters'>): boolean {
   return activeCountersOf(card).length > 0;
-}
-
-export function counterValueOf(card: Pick<BattlefieldCardViewModel, 'counters'>, counterId: number): number {
-  return card.counters?.find((c) => c.id === counterId)?.value ?? 0;
-}
-
-export function isPlusOneCounter(counter: Pick<CardCounterEntry, 'id' | 'counterType'>): boolean {
-  if (counter.counterType) {
-    return counter.counterType.trim().toLowerCase() === '+1/+1';
-  }
-  return counter.id === PLUS_ONE_COUNTER_ID || counter.id === CANONICAL_PLUS_ONE_COUNTER_ID;
-}
-
-export function hasPlusOneCounter(card: Pick<BattlefieldCardViewModel, 'counters'>): boolean {
-  return activeCountersOf(card).some(isPlusOneCounter);
 }
 
 function formatNamedCounterType(counterType: string): string {
@@ -233,24 +162,6 @@ export function isCounterCreature(
   return tl ? /\bCreature\b/i.test(tl) : !!card.pt;
 }
 
-export function isCounterArtifact(cardName: string, meta: SeatCardMeta | undefined): boolean {
-  return /\bArtifact\b/i.test(activeTypeLine(cardName, meta));
-}
-
-export function isCounterNonland(cardName: string, meta: SeatCardMeta | undefined): boolean {
-  const tl = activeTypeLine(cardName, meta);
-  return !tl || !/\bLand\b/i.test(tl);
-}
-
-export function isCounterSaga(cardName: string, meta: SeatCardMeta | undefined): boolean {
-  return /\bSaga\b/i.test(activeTypeLine(cardName, meta));
-}
-
-export function isEnchantmentCreature(cardName: string, meta: SeatCardMeta | undefined): boolean {
-  const tl = activeTypeLine(cardName, meta);
-  return /\bEnchantment\b/i.test(tl) && /\bCreature\b/i.test(tl);
-}
-
 export function computeCardPTAfterDelta(
   card: Pick<BattlefieldCardViewModel, 'name' | 'pt' | 'faceDown'>,
   meta: SeatCardMeta | undefined,
@@ -313,13 +224,4 @@ export function appendCounterAnnotation(existing: string | undefined, note: stri
     return trimmed;
   }
   return `${trimmed}; ${note}`;
-}
-
-export function parsedPowerOf(
-  card: Pick<BattlefieldCardViewModel, 'name' | 'pt' | 'faceDown'>,
-  meta: SeatCardMeta | undefined,
-): number {
-  const raw = card.pt || (!card.faceDown ? meta?.pt : '') || '';
-  const tokens = parsePT(raw);
-  return tokens.length >= 1 ? ptTokenToInt(tokens[0]) : 0;
 }

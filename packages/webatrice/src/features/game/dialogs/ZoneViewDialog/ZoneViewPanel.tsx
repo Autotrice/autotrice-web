@@ -22,6 +22,7 @@ import { useCardFocus } from '../../components/ui/SeatCard/useCardFocus';
 const HEADER_BUTTON_CLASS =
   `p-1 rounded hover:bg-bg-elevated text-text-muted hover:text-text-primary board-motion transition-colors ${GAME_FOCUS_RING}`;
 import { buildCardGroups, withPlayableGroup, type GroupMode, type SortMode } from '../shared/zoneViewSort';
+import { readGameViewport } from '../../hooks/useGameViewport';
 
 type HandCard = {
   id: string;
@@ -119,7 +120,10 @@ export default function ZoneViewPanel({
   playableIds,
 }: Props) {
   const [query, setQuery] = useState('');
-  const focusSearchBar = usePreference('focusCardViewSearchBar');
+  // On a touch screen focusing the search box raises the on-screen keyboard over the cards, so it is only
+  // focused on open where there is a mouse.
+  const [touchScreen] = useState(() => readGameViewport().isCoarsePointer);
+  const focusSearchBar = usePreference('focusCardViewSearchBar') && !touchScreen;
   const cardViewInitialRowsMax = usePreference('cardViewInitialRowsMax');
   const cardViewExpandedRowsMax = usePreference('cardViewExpandedRowsMax');
   const showSearchBar = !usePreference('keepGameChatFocus');

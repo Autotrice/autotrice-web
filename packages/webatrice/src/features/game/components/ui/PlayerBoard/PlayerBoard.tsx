@@ -44,6 +44,7 @@ function PlayerBoard(props: PlayerSeatProps) {
     cardMetaByName,
     chooseManaColor,
     chooseSacrifice,
+    chooseSpend,
     chooseTapAbility,
     counterManipulation,
     dismissAllManaChoices,
@@ -164,6 +165,7 @@ function PlayerBoard(props: PlayerSeatProps) {
             remainingCount={pendingManaChoiceCount}
             onChoose={chooseManaColor}
             onChooseSacrifice={chooseSacrifice}
+            onChooseSpend={chooseSpend}
             onDismiss={dismissManaChoice}
             onDismissAll={dismissAllManaChoices}
           />
@@ -199,24 +201,8 @@ function PlayerBoard(props: PlayerSeatProps) {
         <CounterManipulationBanner
           prompt={counterManipulation.activePrompt}
           ownCards={counterManipulation.ownCards}
-          graveyardCards={counterManipulation.graveyardCards}
           cardMetaByName={cardMetaByName}
-          onConfirmSatsukiLore={counterManipulation.confirmSatsukiLore}
-          onChooseTapSubAbility={counterManipulation.chooseTapSubAbility}
-          onPickPowerConduitSource={counterManipulation.pickPowerConduitSource}
-          onPickPowerConduitDest={counterManipulation.pickPowerConduitDest}
-          onConfirmHexParasite={counterManipulation.confirmHexParasite}
-          onConfirmThrullRemove={counterManipulation.confirmThrullRemove}
-          onConfirmThrullExtort={counterManipulation.confirmThrullExtort}
-          onPickOakaDraw={counterManipulation.pickOakaDraw}
           onPickScholarSearch={counterManipulation.pickScholarSearch}
-          onPickSigurdBoast={counterManipulation.pickSigurdBoast}
-          onPickSigurdTriggerCreature={counterManipulation.pickSigurdTriggerCreature}
-          onPickSatsukiReturn={counterManipulation.pickSatsukiReturn}
-          onPickXavierPopulateSource={counterManipulation.pickXavierPopulateSource}
-          onPickXavierPopulateCopy={counterManipulation.pickXavierPopulateCopy}
-          onPickXavierProliferateSacrifice={counterManipulation.pickXavierProliferateSacrifice}
-          onConfirmClockspinning={counterManipulation.confirmClockspinning}
           onConfirmProliferate={counterManipulation.confirmProliferate}
           onConfirmRipplesPhaseOut={counterManipulation.confirmRipplesPhaseOut}
           onDismiss={counterManipulation.dismissCounterPrompt}
@@ -224,25 +210,14 @@ function PlayerBoard(props: PlayerSeatProps) {
 
         <EnchantressPayoffBanner
           prompt={enchantressPayoffs.activePrompt}
-          suspendedResurgent={enchantressPayoffs.suspendedResurgent}
-          tomProtected={enchantressPayoffs.tomProtected}
           ownCards={enchantressPayoffs.ownCards}
           graveyardCards={enchantressPayoffs.graveyardCards}
-          revealedLibraryCards={enchantressPayoffs.revealedLibraryCards}
           cardMetaByName={cardMetaByName}
-          onResolveSagaFinalPayoffs={enchantressPayoffs.resolveSagaFinalPayoffs}
-          onExecuteTomCascade={enchantressPayoffs.executeTomCascade}
+          onResolveNarciFinalChapter={enchantressPayoffs.resolveNarciFinalChapter}
           onResolveNarciSacrifice={enchantressPayoffs.resolveNarciSacrifice}
-          onCreateSmotheringTreasures={enchantressPayoffs.createSmotheringTreasures}
           onStartEivorMill={enchantressPayoffs.startEivorMill}
           onConfirmEivorPick={enchantressPayoffs.confirmEivorPick}
-          onStartTerraMill={enchantressPayoffs.startTerraMill}
-          onConfirmTerraPick={enchantressPayoffs.confirmTerraPick}
           onConfirmUtopiaSprawl={enchantressPayoffs.confirmUtopiaSprawl}
-          onConfirmTerraTrance={enchantressPayoffs.confirmTerraTrance}
-          onConfirmReplenish={enchantressPayoffs.confirmReplenish}
-          onCastSuspendedResurgent={enchantressPayoffs.castSuspendedResurgent}
-          onConfirmDanceOfTheManse={enchantressPayoffs.confirmDanceOfTheManse}
           onDismiss={enchantressPayoffs.dismissPrompt}
         />
 

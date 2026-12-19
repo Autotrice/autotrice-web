@@ -16,7 +16,6 @@ import type { SeatMoveDestination } from '../../ui/PlayerBoard/playerBoard.types
 import { usePlayerSeatContext } from '../../ui/PlayerBoard/PlayerSeatContext';
 import { describeLandSearchTarget, resolveLandRampSpellSpec } from '../../ui/SeatCard/landSearchRules';
 import { counterSpellKindForCard } from '../../ui/SeatCard/counterRules';
-import { reanimationSpellKindForCard } from '../../ui/SeatCard/enchantressRules';
 import { useCardSupportTokens } from './useCardSupportTokens';
 import { buildRelatedTokenItems, buildTransformItems } from '../CardContextMenu/relatedCardActions';
 import { ContextMenuPopup, type ContextMenuItem } from '../ContextMenu/ContextMenu';
@@ -28,7 +27,6 @@ export default function StackCardMenu() {
     cardMetaByName,
     closeSeatCardMenu,
     counterManipulation,
-    enchantressPayoffs,
     isSelf,
     landSearch,
     relatedViewItemsFor,
@@ -200,8 +198,7 @@ export default function StackCardMenu() {
         // An ability token carries its card's name but is never a spell: no name-keyed resolver applies.
         const rampSpec = card && !abilityToken ? resolveLandRampSpellSpec(card.name, cardMetaByName.get(card.name)) : null;
         const counterSpellKind = card && !abilityToken ? counterSpellKindForCard(card.name) : null;
-        const reanimSpellKind = card && !abilityToken ? reanimationSpellKindForCard(card.name) : null;
-        const hasClientResolver = Boolean(rampSpec || counterSpellKind || reanimSpellKind);
+        const hasClientResolver = Boolean(rampSpec || counterSpellKind);
         const items: ContextMenuItem[] = [
           ...(rampSpec && card
             ? [{
@@ -214,22 +211,9 @@ export default function StackCardMenu() {
             : []),
           ...(counterSpellKind && card
             ? [{
-              label: counterSpellKind === 'clockspinning'
-                ? t('CounterBanner.resolveClockspinning')
-                : t('CounterBanner.resolveRipples'),
+              label: t('CounterBanner.resolveRipples'),
               onClick: () => {
                 counterManipulation.activateCounterSpell(card);
-                close();
-              },
-            } as ContextMenuItem, { divider: true } as ContextMenuItem]
-            : []),
-          ...(reanimSpellKind && card
-            ? [{
-              label: reanimSpellKind === 'dance_of_the_manse'
-                ? t('EnchantressBanner.menuResolveDance')
-                : t('EnchantressBanner.menuResolveReplenish', { spell: card.name }),
-              onClick: () => {
-                enchantressPayoffs.activateReanimationSpell(card);
                 close();
               },
             } as ContextMenuItem, { divider: true } as ContextMenuItem]

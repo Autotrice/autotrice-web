@@ -4,6 +4,8 @@
   align-items: center;
   justify-content: center;
   padding: 20px;
+  background: rgb(var(--bg-base));
+  color: rgb(var(--text-primary));
 }
 
 .Unsupported-paper {
@@ -15,4 +17,28 @@
 
 .Unsupported-paper__header {
   margin-bottom: 40px;
+}
+
+.Unsupported-paper__missing {
+  margin-bottom: 24px;
+  text-align: left;
+}
+
+.Unsupported-paper__missing ul {
+  margin: 8px 0 0;
+  padding-left: 24px;
+  list-style: disc;
+}
+
+.Unsupported-paper__optional,
+.Unsupported-paper__note {
+  color: rgb(var(--text-muted));
+}
+
+.Unsupported-paper__note {
+  margin-top: 16px;
+}
+
+.Unsupported-paper__reload {
+  margin-top: 24px;
 }

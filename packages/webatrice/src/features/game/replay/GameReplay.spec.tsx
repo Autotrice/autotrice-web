@@ -342,7 +342,7 @@ describe('GameReplay route', () => {
 describe('GameBoard in read-only mode', () => {
   const REPLAY_GAME_ID = -1001;
 
-  function boardState(withViews = false, replay = true) {
+  function boardState(withViews = false, replay = true, omniscient = true) {
     const players = Object.fromEntries([0, 1].map((pid) => [pid, makePlayerEntry({
       properties: makePlayerProperties({ playerId: pid, userInfo: makeUser({ name: `P${pid}` }) }),
       zones: {
@@ -357,7 +357,9 @@ describe('GameBoard in read-only mode', () => {
         [ZoneName.GRAVE]: makeZoneEntry({ name: ZoneName.GRAVE, cards: withViews ? [makeCard({ id: 30 + pid, name: 'Opt' })] : [] }),
         [ZoneName.EXILE]: makeZoneEntry({ name: ZoneName.EXILE, cards: withViews ? [makeCard({ id: 40 + pid, name: 'Duress' })] : [] }),
         [ZoneName.SIDEBOARD]: makeZoneEntry({
-          name: ZoneName.SIDEBOARD, type: ServerInfo_Zone_ZoneType.HiddenZone, cardCount: 15,
+          name: ZoneName.SIDEBOARD, type: ServerInfo_Zone_ZoneType.HiddenZone,
+          cards: withViews ? [makeCard({ id: 60 + pid, name: 'Duress' })] : [],
+          cardCount: 15,
         }),
       },
     })]));
@@ -373,7 +375,7 @@ describe('GameBoard in read-only mode', () => {
             activePlayerId: 0,
             activePhase: 3,
             players,
-            info: makeGameInfo({ spectatorsOmniscient: true }),
+            info: makeGameInfo({ spectatorsOmniscient: omniscient }),
           }),
         },
       },
@@ -467,13 +469,51 @@ describe('GameBoard in read-only mode', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('offers no sideboard view in replays', () => {
+  it('opens the recorded sideboard read-only from the tray in a replay', () => {
+    const webClient = createMockWebClient();
     const { container } = renderWithProviders(
       <GameReadOnlyProvider value><GameBoard gameId={REPLAY_GAME_ID} /></GameReadOnlyProvider>,
-      { preloadedState: boardState(true), gameId: undefined },
+      { preloadedState: boardState(true, true, false), webClient, gameId: undefined },
     );
-    expect(container.querySelector('[data-replay-zone-view="sb"]')).toBeNull();
-    expect(screen.queryByRole('button', { name: /sideboard/i })).not.toBeInTheDocument();
+    vi.clearAllMocks();
+    const trigger = container.querySelector<HTMLElement>(`[data-replay-zone-view="${ZoneName.SIDEBOARD}"]`)!;
+    expect(trigger).not.toBeNull();
+    expect(trigger).toHaveAttribute('role', 'button');
+    expect(trigger).toHaveAttribute('tabindex', '0');
+    expect(trigger).not.toBeDisabled();
+    fireEvent.click(trigger);
+    const panel = screen.getByRole('heading', { name: /^Sideboard/ }).closest<HTMLElement>('[role="dialog"]')!;
+    expect(within(panel).getByRole('option', { name: 'Duress' })).toBeInTheDocument();
+    fireEvent.click(within(panel).getByTitle('ZoneViewPanel.close'));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(allRequestSpies(webClient).filter((spy) => spy.mock.calls.length > 0)).toEqual([]);
+  });
+
+  it.each([
+    ['Enter', 'Enter'],
+    ['Space', ' '],
+  ])('opens the recorded sideboard from the tray with %s in a replay', (_, key) => {
+    const { container } = renderWithProviders(
+      <GameReadOnlyProvider value><GameBoard gameId={REPLAY_GAME_ID} /></GameReadOnlyProvider>,
+      { preloadedState: boardState(true, true, false), gameId: undefined },
+    );
+    const trigger = container.querySelector<HTMLElement>(`[data-replay-zone-view="${ZoneName.SIDEBOARD}"]`)!;
+    fireEvent.keyDown(trigger, { key, code: key === ' ' ? 'Space' : key });
+    const panel = screen.getByRole('heading', { name: /^Sideboard/ }).closest<HTMLElement>('[role="dialog"]')!;
+    expect(within(panel).getByRole('option', { name: 'Duress' })).toBeInTheDocument();
+  });
+
+  it('keeps the sideboard row disabled outside a replay', () => {
+    const { container } = renderWithProviders(
+      <GameReadOnlyProvider value><GameBoard gameId={REPLAY_GAME_ID} /></GameReadOnlyProvider>,
+      { preloadedState: boardState(false, false, false), gameId: undefined },
+    );
+    expect(container.querySelector(`[data-replay-zone-view="${ZoneName.SIDEBOARD}"]`)).toBeNull();
+    const row = container.querySelector<HTMLButtonElement>('button[aria-label^="Sideboard"]')!;
+    expect(row).not.toBeNull();
+    expect(row).toBeDisabled();
+    fireEvent.click(row);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('keeps an open replay graveyard view current across seek and rewind state replacements', () => {

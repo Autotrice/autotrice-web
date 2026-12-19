@@ -41,6 +41,8 @@ export interface DeckMainPaneProps {
   density?: DeckRowDensity;
   collapsedGroups?: ReadonlySet<string>;
   onToggleGroup?: (label: string) => void;
+  /** Active quick filter; `groups` is expected to be narrowed to its matches. */
+  filter?: string;
 }
 
 const NO_GROUPS: ReadonlySet<string> = new Set();
@@ -69,13 +71,14 @@ export const DeckMainPane = memo(function DeckMainPane({
   density = 'comfortable',
   collapsedGroups = NO_GROUPS,
   onToggleGroup,
+  filter = '',
 }: DeckMainPaneProps) {
   const { t } = useTranslation();
   const [measureRef, width] = useElementWidth<HTMLDivElement>();
   const rowOrder = useMemo(
     () => (isMtg || readOnly
       ? groups.flatMap(({ label, indices }) => (collapsedGroups.has(label) ? [] : indices))
-      : sortIndicesByName(deck.cards, deck.cards.map((_, i) => i))),
+      : sortIndicesByName(deck.cards, groups.flatMap(({ indices }) => indices))),
     [isMtg, readOnly, groups, deck.cards, collapsedGroups],
   );
   const columns = useMemo(
@@ -120,6 +123,8 @@ export const DeckMainPane = memo(function DeckMainPane({
       ) : deck.cards.length === 0 ? (
         readOnly ? <p role="status" className="text-sm text-text-muted">{t('DeckEditor.shell.loadingDeck')}</p>
           : <EmptyCardsHint isMtg={isMtg} />
+      ) : groups.length === 0 && filter.trim() ? (
+        <p role="status" className="mt-6 text-center text-sm text-text-muted">{t('DeckEditor.shell.noFilterMatches')}</p>
       ) : isMtg || readOnly ? (
         <div style={{ columnCount: columns.count, columnGap: DECK_COLUMN_GAP, maxWidth: columns.maxWidth }}>
           {groups.map(({ label, indices }, position) => (

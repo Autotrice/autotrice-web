@@ -13,6 +13,7 @@ export class Setting {
   startupTab: StartupTab;
   startupServer: string;
   startupRoom: string;
+  showStartupTips: boolean;
 
   notifyAboutMissingFeatures: boolean;
 
@@ -236,6 +237,7 @@ export const PREFERENCE_DEFAULTS: Readonly<Preferences> = Object.freeze({
   startupTab: StartupTab.Server,
   startupServer: '',
   startupRoom: '',
+  showStartupTips: true,
 
   notifyAboutMissingFeatures: true,
 

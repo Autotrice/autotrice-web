@@ -2,6 +2,7 @@
   "MatchStatus": {
     "label": "Match",
     "game": "Game {game} of {of}",
+    "pod": "Commander pod",
     "score": "{a} {winsA}–{winsB} {b}",
     "over": "Match over: {score}",
     "drawn": "Match drawn",

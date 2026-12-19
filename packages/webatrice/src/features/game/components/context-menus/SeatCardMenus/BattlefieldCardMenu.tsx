@@ -20,7 +20,7 @@ import {
   describeLandSearchTarget,
   resolveFetchlandSpec,
 } from '../../ui/SeatCard/landSearchRules';
-import { counterAbilitiesForCard, type CounterAbilityId } from '../../ui/SeatCard/counterRules';
+import { counterAbilitiesForCard } from '../../ui/SeatCard/counterRules';
 import { enchantressAbilitiesForCard, type EnchantressAbilityId } from '../../ui/SeatCard/enchantressRules';
 import { isLethalDamage } from '../../ui/SeatCard/damage';
 import { changeArtStore } from '../../../dialogs/ChangeArtDialog/changeArtStore';
@@ -31,27 +31,9 @@ import { ContextMenuPopup, type ContextMenuItem } from '../ContextMenu/ContextMe
 import { useCardSupportTokens } from './useCardSupportTokens';
 import { buildRelatedActionItems } from '../CardContextMenu/relatedCardActions';
 
-function counterAbilityLabel(t: TFunction, id: CounterAbilityId): string {
-  switch (id) {
-    case 'power_conduit': return t('CounterBanner.abilityPowerConduit');
-    case 'hex_parasite': return t('CounterBanner.abilityHexParasite');
-    case 'thrull_parasite_remove': return t('CounterBanner.abilityThrullRemove');
-    case 'thrull_parasite_extort': return t('CounterBanner.abilityThrullExtort');
-    case 'oaka_draw': return t('CounterBanner.abilityOakaDraw');
-    case 'satsuki_lore': return t('CounterBanner.abilitySatsukiLore');
-    case 'scholar_search': return t('CounterBanner.abilityScholarSearch');
-    case 'sigurd_boast': return t('CounterBanner.abilitySigurdBoast');
-    case 'xavier_populate': return t('CounterBanner.abilityXavierPopulate');
-    case 'xavier_proliferate': return t('CounterBanner.abilityXavierProliferate');
-  }
-}
-
 function enchantressAbilityLabel(t: TFunction, id: EnchantressAbilityId): string {
   switch (id) {
-    case 'tom_bombadil_cascade': return t('EnchantressBanner.menuTomCascade');
-    case 'smothering_tithe_treasure': return t('EnchantressBanner.menuSmotheringTithe');
     case 'eivor_combat_damage': return t('EnchantressBanner.menuEivorCombat');
-    case 'terra_trance': return t('EnchantressBanner.menuTerraTrance');
     case 'utopia_sprawl_setup': return t('EnchantressBanner.menuUtopiaSprawl');
   }
 }
@@ -181,7 +163,7 @@ export default function BattlefieldCardMenu() {
     }
     for (const ability of counterAbilitiesForCard(card.name)) {
       abilityItems.push({
-        label: counterAbilityLabel(t, ability.id),
+        label: t('CounterBanner.abilityScholarSearch'),
         disabled: ability.requiresUntapped && card.tapped,
         onClick: () => {
           counterManipulation.activateCounterAbility(card, ability.id);
@@ -192,7 +174,6 @@ export default function BattlefieldCardMenu() {
     for (const ability of enchantressAbilitiesForCard(card.name)) {
       abilityItems.push({
         label: enchantressAbilityLabel(t, ability.id),
-        disabled: ability.requiresUntapped && card.tapped,
         onClick: () => {
           enchantressPayoffs.activateEnchantressAbility(card, ability.id);
           closeSeatCardMenu();

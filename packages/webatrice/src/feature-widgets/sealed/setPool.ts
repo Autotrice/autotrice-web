@@ -41,9 +41,17 @@ export interface ScryfallPoolCard {
   type_line?: string;
   cmc?: number;
   colors?: string[];
+  color_identity?: string[];
   mana_cost?: string;
+  oracle_text?: string;
   image_uris?: { normal?: string; small?: string; art_crop?: string };
-  card_faces?: Array<{ image_uris?: { normal?: string; small?: string; art_crop?: string }; colors?: string[]; mana_cost?: string }>;
+  card_faces?: Array<{
+    image_uris?: { normal?: string; small?: string; art_crop?: string };
+    colors?: string[];
+    color_identity?: string[];
+    mana_cost?: string;
+    oracle_text?: string;
+  }>;
 }
 
 interface ScryfallList<T> {
@@ -103,7 +111,9 @@ export function toSealedCard(card: ScryfallPoolCard): SealedCard | null {
   }
   const image = card.image_uris ?? card.card_faces?.[0]?.image_uris;
   const colors = card.colors ?? card.card_faces?.[0]?.colors;
+  const colorIdentity = card.color_identity ?? card.card_faces?.[0]?.color_identity;
   const manaCost = card.mana_cost || card.card_faces?.[0]?.mana_cost;
+  const oracleText = card.oracle_text || card.card_faces?.[0]?.oracle_text;
   return {
     name: card.name,
     rarity: rarity as Rarity,
@@ -118,6 +128,8 @@ export function toSealedCard(card: ScryfallPoolCard): SealedCard | null {
     ...(foilFinishOf(card) !== 'traditional' ? { foilFinish: foilFinishOf(card) } : {}),
     ...(card.cmc !== undefined ? { cmc: card.cmc } : {}),
     ...(colors ? { colors } : {}),
+    ...(colorIdentity ? { colorIdentity } : {}),
+    ...(oracleText ? { oracleText } : {}),
     ...(manaCost ? { manaCost } : {}),
   };
 }

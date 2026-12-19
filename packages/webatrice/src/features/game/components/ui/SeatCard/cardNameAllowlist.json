@@ -27,45 +27,20 @@
     "yavimaya, cradle of growth"
   ],
   "SeatCard/counterRules.ts": [
-    "clockspinning",
-    "hex parasite",
-    "o'aka, traveling merchant",
-    "power conduit",
     "ripples of potential",
-    "satsuki, the living lore",
-    "scholar of new horizons",
-    "sigurd, jarl of ravensthorpe",
-    "thrull parasite",
-    "xavier sal, infested captain"
+    "scholar of new horizons"
   ],
   "SeatCard/enchantressRules.ts": [
-    "dance of the manse",
     "dryad of the ilysian grove",
     "eivor, wolf-kissed",
     "prismatic omen",
-    "replenish",
-    "resurgent belief",
-    "smothering tithe",
-    "terra, magical adept",
-    "tom bombadil",
     "utopia sprawl",
     "yavimaya, cradle of growth"
   ],
   "SeatCard/landSearchRules.ts": [],
-  "PlayerBoard/useCounterManipulation.ts": [
-    "clockspinning",
-    "satsuki, the living lore",
-    "scholar of new horizons",
-    "sigurd, jarl of ravensthorpe",
-    "xavier sal, infested captain"
-  ],
+  "PlayerBoard/useCounterManipulation.ts": [],
   "PlayerBoard/useEnchantressPayoffs.ts": [
-    "historian's boon",
     "narci, fable singer",
-    "replenish",
-    "resurgent belief",
-    "terra, magical adept",
-    "tom bombadil",
     "utopia sprawl"
   ],
   "PlayerBoard/useLandSearch.ts": []

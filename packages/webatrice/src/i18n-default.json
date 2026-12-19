@@ -522,6 +522,18 @@
       "deleteFailed": "Could not delete that uploaded playmat."
     }
   },
+  "StartupTips": {
+    "title": "Welcome to Webatrice",
+    "tip": {
+      "contextMenu": "Right-click a card (or press and hold on touch) for its menu.",
+      "dragCard": "Drag a card to play it, or onto a target to aim it.",
+      "shortcuts": "Open Shortcuts from the user menu for the full key reference."
+    },
+    "action": {
+      "gotIt": "Got it",
+      "dontShowAgain": "Don't show again"
+    }
+  },
   "Toast": {
     "region": "Notifications"
   },
@@ -1629,6 +1641,8 @@
     "resetAction": "Reset to default",
     "resetNamedAction": "Reset {action} to default",
     "conflictWarning": "Conflicts with: {actions}",
+    "browserReservedWarning": "Reserved by the browser: {keys}",
+    "browserReservedExplanation": "The browser handles this key first, so the app may never receive it.",
     "recording": "Press a key combination…",
     "recordingHint": "Press Esc to cancel. Add additional combinations to support multiple bindings for one action.",
     "save": "Save",
@@ -2328,7 +2342,8 @@
       "backToDecks": "Back to My Decks",
       "emptyMtg": "Empty deck. Use <hl>Find cards</hl> on the left to start adding, or import a list from My Decks.",
       "emptyPlain": "Empty deck. Type a card name in <hl>Add a card</hl> on the left to start.",
-      "noCards": "No cards in this deck yet."
+      "noCards": "No cards in this deck yet.",
+      "noFilterMatches": "No cards match the filter."
     },
     "dock": {
       "label": "Find cards"
@@ -2540,6 +2555,11 @@
       "disconnected": "Connect to the server to change this deck.",
       "stillLoading": "Still loading this deck from the server.",
       "noMatches": "No decks match these filters."
+    },
+    "selection": {
+      "toggle": "Select {name}",
+      "count": "{count} selected",
+      "deleteConfirm": "{count, plural, one {# selected deck} other {# selected decks}}"
     },
     "dropToImport": "Drop to import into your deck library"
   },
@@ -2834,7 +2854,11 @@
     "bannerCard": "Banner card…",
     "playmat": "Playmat…",
     "bracketHint": "Last bracket estimate; see Deck stats",
-    "resetLayout": "Reset layout"
+    "resetLayout": "Reset layout",
+    "filterPlaceholder": "Filter cards",
+    "filterLabel": "Filter this deck's cards by name, type or mana cost",
+    "filterClear": "Clear the card filter",
+    "filterMatches": "{count, plural, one {# match} other {# matches}}"
   },
   "DeckHistory": {
     "undo": "Undo",
@@ -2895,11 +2919,14 @@
       "banned": "Banned in this format",
       "notLegal": "Not legal in this format",
       "tooMany": "Too many copies (at most {max})",
-      "notInPool": "Not in your sealed pool"
+      "notInPool": "Not in your sealed pool",
+      "offIdentity": "Outside the commander's colour identity"
     },
     "sealed": {
       "legal": "Sealed deck: {count} cards, all from your pool",
       "short": "Sealed deck: {count} of at least {min} cards",
+      "exact": "Sealed Commander: {count} of exactly {size} cards",
+      "noCommander": "Sealed Commander: mark exactly one commander",
       "notFromPool": "{count, plural, one {# card isn't} other {# cards aren't}} from your pool, or more copies than you opened"
     }
   },
@@ -2957,6 +2984,10 @@
     },
     "manaValue": "Mana value {value}",
     "adviceOnly": "The usual 40-card sealed shape. Advice only; it never blocks saving.",
+    "commanderSummary": "Commander deck",
+    "commanderCount": "{count} of exactly {size} cards (commander included)",
+    "commanderName": "Commander: {name}",
+    "commanderMissing": "No commander marked yet.",
     "basics": "Basic lands",
     "addBasic": "Add a {name}",
     "removeBasic": "Remove a {name}",
@@ -3025,7 +3056,16 @@
     "clear": "Clear filters",
     "pending": "Checking {count, plural, one {# deck} other {# decks}}…",
     "tags": "Filter by tag",
-    "bracketOption": "Bracket {level}"
+    "bracketOption": "Bracket {level}",
+    "selection": {
+      "label": "Actions for the selected decks",
+      "selectAll": "Select all",
+      "clear": "Clear",
+      "move": "Move",
+      "download": "Download",
+      "delete": "Delete",
+      "share": "Share"
+    }
   },
   "DeckStorageSidebar": {
     "subtitle": "Server deck storage · {count, plural, one {# deck} other {# decks}}",
@@ -3217,6 +3257,7 @@
     "title": "New prerelease deck",
     "revealTitle": "Your {set} prerelease kit",
     "intro": "Pick a set to open a prerelease kit: {packs} booster packs and a foil promo. Tear the packs open, then build a 40-card deck from what you opened.",
+    "introCommander": "Pick a set to open a prerelease kit: {packs} booster packs and a foil promo. Tear the packs open, then build a 100-card Commander deck from what you opened: pick a commander, stay in its colour identity, one copy of each non-basic.",
     "set": "Set",
     "loadingSets": "Loading sets…",
     "open": "Open packs",
@@ -3316,6 +3357,11 @@
     "backToPacks": "Back to the packs",
     "count": "{count} of {min} cards",
     "shape": "{creatures} creatures, {lands} lands. A usual sealed deck runs about 15–17 creatures and 17 lands.",
+    "shapeCommander": "{creatures} creatures, {lands} lands, commander included in the count.",
+    "commander": "Commander",
+    "noCommander": "No commander yet",
+    "identity": "Colour identity {colors}",
+    "colorless": "colourless",
     "basics": "Basic lands",
     "basicCount": "{count} {name}",
     "addBasic": "Add a {name}",
@@ -3795,7 +3841,12 @@
   "EffectsStatus": {
     "label": "Lasting effects in force",
     "count": "{count, plural, one {# effect} other {# effects}}",
-    "lookup": "Look up {source}"
+    "lookup": "Look up {source}",
+    "duration": {
+      "endOfTurn": "End of turn",
+      "nextTurn": "Next turn",
+      "endOfCombat": "End of combat"
+    }
   },
   "GameNoticeHost": {
     "resolveRefused": "{card} wasn't resolved: {reason}",
@@ -3848,6 +3899,7 @@
   "MatchStatus": {
     "label": "Match",
     "game": "Game {game} of {of}",
+    "pod": "Commander pod",
     "score": "{a} {winsA}–{winsB} {b}",
     "over": "Match over: {score}",
     "drawn": "Match drawn",
@@ -4303,53 +4355,10 @@
   "CounterBanner": {
     "label": "Counter manipulation",
     "dismiss": "Dismiss",
-    "skip": "Skip",
     "noCandidates": "No valid permanents available.",
-    "abilityPowerConduit": "Power Conduit: Move counter → +1/+1 or Charge",
-    "abilityHexParasite": "Hex Parasite: Remove X counters (X + B or 2 life)",
-    "abilityThrullRemove": "Thrull Parasite: Remove counter (Tap, 2 life)",
-    "abilityThrullExtort": "Thrull Parasite: Extort (W/B)",
-    "abilityOakaDraw": "O'aka: Remove counter & draw (Tap)",
-    "abilitySatsukiLore": "Satsuki: +1 lore on all Sagas (Tap)",
     "abilityScholarSearch": "Scholar: Remove counter → search Plains (Tap)",
-    "abilitySigurdBoast": "Sigurd: Boast — add/remove lore counter (1)",
-    "abilityXavierPopulate": "Xavier Sal: Remove counter → Populate (Tap)",
-    "abilityXavierProliferate": "Xavier Sal: Sacrifice creature → Proliferate (Tap)",
-    "resolveClockspinning": "Resolve Clockspinning…",
     "resolveRipples": "Resolve Ripples of Potential…",
-    "titlePowerConduitSource": "Power Conduit — Remove a counter from a permanent you control",
-    "titlePowerConduitDest": "Power Conduit — Place +1/+1 on a creature or Charge on an artifact",
-    "modePlusOne": "+1/+1 (Creature)",
-    "modeCharge": "Charge (Artifact)",
-    "titleSatsukiLore": "Satsuki, the Living Lore — Put a lore counter on each Saga you control",
-    "confirmSatsukiLore": "+1 Lore on {count} Saga(s)",
-    "titleXavierChoose": "Xavier Sal — Choose tap ability",
-    "chooseXavierPopulate": "Remove counter → Populate",
-    "chooseXavierProliferate": "Sacrifice creature → Proliferate",
-    "titleHexParasite": "Hex Parasite — Remove X counters (+X/+0 until EOT)",
-    "payTwoLife": "Pay 2 life",
-    "payBlack": "Pay B",
-    "removeCount": "Remove {count}",
-    "targetOpponent": "Target opponent's permanent",
-    "titleThrullRemove": "Thrull Parasite — Pay 2 life, remove 1 counter from a nonland permanent",
-    "titleThrullExtort": "Thrull Parasite (Extort) — Number of opponents losing 1 life",
-    "opponentsCount": "{count} opponent(s)",
-    "titleOakaDraw": "O'aka — Remove a counter from a nonland permanent to draw 1",
     "titleScholarSearch": "Scholar of New Horizons — Remove a counter to search for a Plains",
-    "titleSigurdBoast": "Sigurd (Boast) — Add or remove a lore counter on a Saga",
-    "addLore": "+1 Lore",
-    "removeLore": "-1 Lore",
-    "titleSigurdTrigger": "Sigurd triggered ({saga}) — Put a +1/+1 counter on another creature",
-    "titleSatsukiDeath": "Satsuki died — Return a Saga or enchantment creature to hand",
-    "fromBattlefield": "Battlefield",
-    "fromGraveyard": "Graveyard",
-    "titleXavierPopulateRemove": "Xavier Sal (Populate) — Remove a counter from another permanent",
-    "titleXavierPopulateCopy": "Xavier Sal (Populate) — Choose a creature token to copy",
-    "titleXavierProliferateSac": "Xavier Sal (Proliferate) — Sacrifice another creature",
-    "titleClockspinning": "Clockspinning — Add or remove a counter",
-    "buybackToggle": "Buyback 3 (return to hand)",
-    "addOne": "+1",
-    "removeOne": "-1",
     "titleProliferate": "{source} — Proliferate (select permanents)",
     "selectAll": "Select all",
     "confirmProliferate": "Proliferate ({count})",
@@ -4359,56 +4368,23 @@
   "EnchantressBanner": {
     "label": "Enchantress and Saga payoffs",
     "dismiss": "Dismiss",
-    "skip": "Skip",
-    "menuTomCascade": "Tom Bombadil: Cascade into next Saga",
-    "menuSmotheringTithe": "Smothering Tithe: Create Treasure token(s)",
     "menuEivorCombat": "Eivor: Combat damage → Mill & play Saga/Land",
-    "menuTerraTrance": "Terra: Trance — Transform into Esper Terra (4RG, Tap)",
     "menuUtopiaSprawl": "Utopia Sprawl: Choose Forest & color",
-    "menuResolveReplenish": "Resolve {spell} (return enchantments)…",
-    "menuResolveDance": "Resolve Dance of the Manse…",
-    "resolveAll": "Resolve All",
     "finalPayoffsTitle": "Final chapter resolved: {saga}",
     "finalNarci": "Narci: Gain {mv} / opponents lose {mv}",
-    "finalBoon": "Historian's Boon: 4/4 Angel",
-    "finalTom": "Tom Bombadil: Cascade into Saga",
-    "tomCascadeTitle": "Tom Bombadil — Cascade into Saga",
-    "tomProtectedBadge": "4+ Lore: Hexproof & Indestructible",
-    "tomLoading": "Scanning library for next Saga…",
-    "tomFound": "Found {saga} (card #{pos} from top)",
-    "tomPutIntoPlay": "Put {saga} onto battlefield",
-    "tomNoneFound": "No Saga cards left in library.",
-    "shuffleOnly": "Shuffle library",
     "narciSacTitle": "Narci, Fable Singer — {card} sacrificed",
     "drawOne": "Draw 1",
-    "titheTitle": "Smothering Tithe — Create Treasure token(s)",
-    "createCount": "+{count} Treasure",
     "eivorDamageTitle": "Eivor, Wolf-Kissed — Combat damage dealt",
     "millCount": "Mill {count}",
     "eivorPickTitle": "Eivor — Put up to 1 milled Saga and/or 1 Land onto battlefield",
     "pickSaga": "Saga:",
     "pickLand": "Land:",
     "confirmEivor": "Put selected onto battlefield",
-    "terraEtbTitle": "Terra, Magical Adept — ETB trigger",
-    "millFive": "Mill 5",
-    "terraPickTitle": "Terra — Put up to 1 milled enchantment into your hand",
     "utopiaSprawlTitle": "Utopia Sprawl — Choose a Forest to enchant & a color",
     "utopiaPickForest": "Forest:",
     "utopiaNoForests": "No Forests on battlefield (will still set color).",
     "utopiaPickColor": "Color:",
-    "terraTranceTitle": "Terra, Magical Adept — Trance (4RG, Tap): Transform into Esper Terra?",
-    "confirmTerraTrance": "Transform into Esper Terra",
-    "noMatches": "No matching cards.",
-    "replenishTitle": "{spell} — Return enchantments from graveyard",
-    "returnSelected": "Return {count} to battlefield",
-    "suspendCastTitle": "Resurgent Belief — Last time counter removed!",
-    "castNow": "Cast from Exile",
-    "suspendPill": "Suspended: Resurgent Belief ({count} time counter(s))",
-    "danceTitle": "Dance of the Manse — Choose X and up to X targets",
-    "danceXLabel": "X = {x}",
-    "danceAnimateBadge": "4/4 Creatures!",
-    "selectUpToX": "Select up to {x}",
-    "confirmDance": "Return {count} (X={x})"
+    "noMatches": "No matching cards."
   },
   "LandSearchBanner": {
     "label": "Land search",
@@ -4446,7 +4422,9 @@
     "skipAll": "Skip all",
     "sacrificesOther": "Sacrifice: {what}",
     "chooseSacrifice": "Choose what to sacrifice ({what})",
-    "permanent": "permanent"
+    "permanent": "permanent",
+    "chooseSpend": "Choose which mana pays its cost",
+    "payWith": "Pay with {mana}"
   },
   "MobileSelectionActionBar": {
     "label": "Selected card actions",
@@ -4534,6 +4512,8 @@
     "eotBuffsTitle": "Until end of turn: {buffs}",
     "copyOfChip": "Copy of {name}",
     "copyOfTitle": "Copy of {name}",
+    "tokenBadge": "Token",
+    "tokenTitle": "Token: it is removed when it leaves the battlefield",
     "chosenTitle": "Chosen: {chosen}",
     "grantedKeywordsTitle": "Granted keywords: {keywords}",
     "phasedOutBadge": "Phased out",
@@ -4561,6 +4541,7 @@
       "stun": "stun",
       "time": "time",
       "finality": "finality",
+      "oil": "oil",
       "flying": "flying",
       "firstStrike": "first strike",
       "doubleStrike": "double strike",
@@ -5101,6 +5082,7 @@
   },
   "PrereleaseEventPanel": {
     "heading": "Prerelease event",
+    "headingCommander": "Sealed Commander event",
     "notStarted": "Waiting for the host to start round 1. Open your kit and build your deck meanwhile.",
     "round": "Round {round} of {max}",
     "finished": "The event is over. Final standings below.",
@@ -5113,6 +5095,7 @@
     "table": "Table",
     "players": "Players",
     "versus": "{a} vs {b}",
+    "resultPending": "Result pending",
     "byeFor": "{name} (bye)",
     "watch": "Watch",
     "watchTable": "Watch table {table}",
@@ -5133,6 +5116,8 @@
       "label": "Result for table {table}",
       "wins": "{name} won",
       "draws": "Drawn games",
+      "winner": "Winner",
+      "draw": "Draw",
       "save": "Save result",
       "failed": "The server didn't take that result. A player needs 2 wins, or the games must add up to a finished match."
     },
@@ -6044,6 +6029,9 @@
       },
       "draftCommander": {
         "name": "Draft Commander"
+      },
+      "sealedCommander": {
+        "name": "Sealed Commander"
       }
     },
     "label": {
@@ -6084,7 +6072,8 @@
       "hostWatches": "You host without taking a seat.",
       "hostJudges": "You join as judge.",
       "prereleaseEvent": "A prerelease event lobby: everyone opens a kit and builds a 40-card deck, then you start each Swiss round and the server pairs best-of-3 matches at 20 life.",
-      "draftEvent": "A Draft Commander game: everyone drafts a Commander deck from packs, then you play one Commander pod."
+      "draftEvent": "A Draft Commander game: everyone drafts a Commander deck from packs, then you play one Commander pod.",
+      "sealedCommander": "A sealed Commander event lobby: everyone opens a kit and builds a 100-card Commander deck, then you start each Swiss round and the server pairs 4-player Commander pods at 40 life."
     },
     "advanced": {
       "title": "Advanced",
@@ -6599,6 +6588,10 @@
     "startupRoom": {
       "label": "Room",
       "placeholder": "Room name"
+    },
+    "showStartupTips": {
+      "label": "Show tips when Webatrice starts",
+      "description": "A short reminder of the card menu, dragging cards and where the keyboard shortcuts are."
     }
   },
   "SettingsSound": {
@@ -6892,7 +6885,25 @@
     "title": "Unsupported Browser",
     "subtitle1": "Please update your browser and/or check your permissions.",
     "subtitle2": "Note: Private browsing causes some browsers to disable certain permissions or features.",
-    "missing": "This browser does not provide:"
+    "missing": "This browser does not provide:",
+    "optional": "Some conveniences are unavailable, but the app still runs: {features}.",
+    "reload": "Reload",
+    "feature": {
+      "syntax": "Modern JavaScript",
+      "esModules": "JavaScript modules",
+      "bigInt": "BigInt numbers",
+      "webSocket": "Secure WebSocket support",
+      "cryptoRandom": "Secure random numbers",
+      "textEncoder": "Text encoding",
+      "structuredClone": "Structured cloning",
+      "fetch": "Network requests (fetch)",
+      "indexedDB": "Local database (IndexedDB)",
+      "resizeObserver": "Resize observers",
+      "webCrypto": "Password hashing (Web Crypto)",
+      "worker": "Background workers",
+      "broadcastChannel": "Broadcast channels",
+      "clipboard": "Clipboard access"
+    }
   },
   "Submissions": {
     "decks": {

@@ -15,19 +15,28 @@ export interface DeckLegalitySummaryProps {
   loading: boolean;
   /** Prerelease decks: cards in the main deck; shows the sealed summary instead of format legality. */
   sealedMainCount?: number;
+  /** Sealed Commander: the deck size checked (100), and how many main-deck cards are marked commander. */
+  sealedTarget?: number;
+  sealedCommanderCount?: number;
 }
 
 export function DeckLegalitySummary({
-  format, status, illegalCount, unknownCount, loading, sealedMainCount,
+  format, status, illegalCount, unknownCount, loading, sealedMainCount, sealedTarget, sealedCommanderCount,
 }: DeckLegalitySummaryProps) {
   const { t } = useTranslation();
   if (sealedMainCount !== undefined && status !== 'none') {
-    const short = sealedMainCount < SEALED_MIN_MAIN;
+    const target = sealedTarget ?? SEALED_MIN_MAIN;
+    const short = sealedMainCount < target;
+    const commander = sealedCommanderCount !== undefined;
     const text = illegalCount > 0
       ? t('DeckLegality.sealed.notFromPool', { count: illegalCount })
-      : short
-        ? t('DeckLegality.sealed.short', { count: sealedMainCount, min: SEALED_MIN_MAIN })
-        : t('DeckLegality.sealed.legal', { count: sealedMainCount });
+      : commander && sealedCommanderCount !== 1
+        ? t('DeckLegality.sealed.noCommander')
+        : commander
+          ? t('DeckLegality.sealed.exact', { count: sealedMainCount, size: target })
+          : short
+            ? t('DeckLegality.sealed.short', { count: sealedMainCount, min: target })
+            : t('DeckLegality.sealed.legal', { count: sealedMainCount });
     return (
       <span role="status" className="inline-flex items-center gap-1.5">
         <Chip tone={status === 'legal' ? 'success' : 'danger'} icon={status === 'legal' ? <CircleCheck size={12} /> : <Ban size={12} />}>
@@ -35,7 +44,7 @@ export function DeckLegalitySummary({
         </Chip>
         {illegalCount > 0 && short && (
           <span className="text-[11px] text-text-muted">
-            {t('DeckLegality.sealed.short', { count: sealedMainCount, min: SEALED_MIN_MAIN })}
+            {t('DeckLegality.sealed.short', { count: sealedMainCount, min: target })}
           </span>
         )}
       </span>

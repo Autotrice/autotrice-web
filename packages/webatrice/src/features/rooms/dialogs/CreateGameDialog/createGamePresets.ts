@@ -30,9 +30,11 @@ export interface CreateGameForm {
   prereleaseEvent: boolean;
   /** A Draft Commander game: the seated players draft, build decks from their pools, then play one Commander pod. */
   draftEvent: boolean;
+  /** A sealed Commander event: Commander decks from the sealed pool and one Commander game per pod. */
+  sealedCommander: boolean;
 }
 
-export type PresetId = 'commanderPod' | 'oneVsOne' | 'friendsOnly' | 'duelCommander' | 'prereleaseEvent' | 'draftCommander';
+export type PresetId = 'commanderPod' | 'oneVsOne' | 'friendsOnly' | 'duelCommander' | 'prereleaseEvent' | 'sealedCommander' | 'draftCommander';
 
 type PresetFields = Partial<Omit<CreateGameForm, 'description' | 'password' | 'gameTypeId' | 'joinAsJudge'>>;
 
@@ -53,6 +55,7 @@ const OPEN_TABLE: PresetFields = {
   automateCardEffects: false,
   prereleaseEvent: false,
   draftEvent: false,
+  sealedCommander: false,
 };
 
 export const CREATE_GAME_PRESETS: readonly CreateGamePreset[] = [
@@ -101,6 +104,13 @@ export const CREATE_GAME_PRESETS: readonly CreateGamePreset[] = [
     format: 'commander',
     needsRegistration: false,
   },
+  {
+    // A prerelease event with Commander decks: the server pairs 4-player pods at 40 life with commander rules.
+    id: 'sealedCommander',
+    fields: { ...OPEN_TABLE, maxPlayers: 2, startingLifeTotal: 20, prereleaseEvent: true, sealedCommander: true },
+    format: 'any',
+    needsRegistration: false,
+  },
 ];
 
 export const DEFAULT_PRESET_ID: PresetId = 'oneVsOne';
@@ -125,6 +135,7 @@ export function defaultCreateGameForm(isRegistered: boolean): CreateGameForm {
     gameTypeId: null,
     prereleaseEvent: false,
     draftEvent: false,
+    sealedCommander: false,
   };
 }
 
@@ -268,6 +279,7 @@ export function toCreateGameParams(form: CreateGameForm, isJudge: boolean): Crea
     automateCardEffects: form.automateCardEffects,
     prereleaseEvent: form.prereleaseEvent,
     draftEvent: form.draftEvent,
+    sealedCommander: form.sealedCommander,
   };
 }
 
@@ -287,6 +299,7 @@ export interface CreateGameSummary {
   hostJudges: boolean;
   prereleaseEvent: boolean;
   draftEvent: boolean;
+  sealedCommander: boolean;
 }
 
 export function summarizeCreateGame(
@@ -313,6 +326,7 @@ export function summarizeCreateGame(
     hostJudges: ctx.isJudge && form.joinAsJudge,
     prereleaseEvent: form.prereleaseEvent,
     draftEvent: form.draftEvent,
+    sealedCommander: form.sealedCommander,
   };
 }
 
