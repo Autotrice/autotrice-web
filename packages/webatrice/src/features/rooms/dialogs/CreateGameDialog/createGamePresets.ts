@@ -28,7 +28,7 @@ export interface CreateGameForm {
   gameTypeId: number | null;
   /** A prerelease event lobby (webatrice#268): the server seats the whole event and plays it as Swiss best-of-3. */
   prereleaseEvent: boolean;
-  /** A Draft Commander game: the seated players draft, build decks from their pools, then play one Commander pod. */
+  /** A draft event: alone a Draft Commander pod; with a prerelease event, a regular draft followed by Swiss rounds. */
   draftEvent: boolean;
   /** A sealed Commander event: Commander decks from the sealed pool and one Commander game per pod. */
   sealedCommander: boolean;
@@ -41,7 +41,8 @@ export type PresetId =
   | 'duelCommander'
   | 'prereleaseEvent'
   | 'sealedCommander'
-  | 'draftCommander';
+  | 'draftCommander'
+  | 'draft';
 
 type PresetFields = Partial<Omit<CreateGameForm, 'description' | 'password' | 'gameTypeId' | 'joinAsJudge'>>;
 
@@ -115,6 +116,14 @@ export const CREATE_GAME_PRESETS: readonly CreateGamePreset[] = [
     // A prerelease event with Commander decks: the server pairs 4-player pods at 40 life with commander rules.
     id: 'sealedCommander',
     fields: { ...OPEN_TABLE, maxPlayers: 2, startingLifeTotal: 20, prereleaseEvent: true, sealedCommander: true },
+    format: 'any',
+    needsRegistration: false,
+  },
+  {
+    // A regular draft event: the pod drafts first, then the same Swiss rounds as a prerelease event pair 1v1
+    // best-of-3 matches at 20 life with 40-card decks built from the drafted pools.
+    id: 'draft',
+    fields: { ...OPEN_TABLE, maxPlayers: 8, startingLifeTotal: 20, prereleaseEvent: true, draftEvent: true },
     format: 'any',
     needsRegistration: false,
   },
