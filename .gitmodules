@@ -2,4 +2,4 @@
 	path = vendor/cockatrice
 	url = https://github.com/Autotrice/autotrice.git
 	shallow = true
-	branch = commander-rules
+	branch = develop
