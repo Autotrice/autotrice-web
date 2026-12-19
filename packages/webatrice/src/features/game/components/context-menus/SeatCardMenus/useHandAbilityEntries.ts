@@ -9,18 +9,11 @@ import { usePushToast } from '@app/components';
 import { useActivateAbilityCommands } from '../../ui/GameBoardCell/useActivateAbilityCommands';
 import { formatAbilityCost } from '../../ui/PlayerBoard/useTapActivatedAbility';
 import type { ContextMenuItem } from '../ContextMenu/ContextMenu';
-import { useCardSupportAbilities } from './useCardSupportAbilities';
+import { abilitiesForZone, useCardSupportAbilities } from './useCardSupportAbilities';
 
-const HAND_ACTIVATABLE_PATTERN = /^(?:Suspend \d+\b|Ninjutsu\b|Channel\b|Forecast\b|Bloodrush\b|Reinforce\b)/i;
-
-/** True when a server-reported ability is activated from the player's hand (e.g. Suspend, Ninjutsu). */
-export function isHandActivatableAbility(ability: Pick<CardAbility, 'text'>): boolean {
-  return HAND_ACTIVATABLE_PATTERN.test(ability.text.trim());
-}
-
-/** The automated non-cycling hand abilities (such as Suspend and Ninjutsu) the server lists for a card. */
+/** The automated non-cycling abilities the server says are activated from the player's hand. */
 export function handAbilities(abilities: readonly CardAbility[]): CardAbility[] {
-  return abilities.filter((a) => !a.isManaAbility && !a.isCycling && a.automated && isHandActivatableAbility(a));
+  return abilitiesForZone(abilities, 'hand').filter((a) => !a.isManaAbility && !a.isCycling && a.automated);
 }
 
 /** Concise menu label for a hand ability (e.g. `"Suspend 2 ({1}{W})"` instead of the full reminder sentence). */
@@ -70,6 +63,7 @@ export function useHandAbilityEntries({
           cardId: id,
           abilityIndex: ability.index,
           zone: 'hand',
+          ...(ability.abilityKey !== '' ? { abilityKey: ability.abilityKey } : {}),
           ...(ability.cost !== '' ? { payCost: true } : {}),
         },
         (result) => {

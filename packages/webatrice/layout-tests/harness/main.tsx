@@ -50,7 +50,11 @@ const built = buildLayoutGame({
   grave: graveParam ? Number(graveParam) : undefined,
   hand: handParam ? Number(handParam) : undefined,
 });
-const game = combatMode && !spectator ? applyCombatFixture(built, combatMode) : built;
+const combatGame = combatMode && !spectator ? applyCombatFixture(built, combatMode) : built;
+// lobby=1: the same seats before the game starts, so the route shows the pre-game lobby instead of the board.
+const game = query.get('lobby') === '1'
+  ? { ...combatGame, started: false, info: { ...combatGame.info, started: false } }
+  : combatGame;
 const self = makeUser({ name: spectator ? 'AzureJay' : 'Alex' });
 const seated = Object.values(game.players).map((p) => p.properties.userInfo!);
 const users = Object.fromEntries(

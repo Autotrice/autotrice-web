@@ -10,6 +10,7 @@ import { ConfirmDialog, PromptDialog } from '@app/dialogs';
 import GameLobby from './GameLobby';
 import GameErrorBoundary from './GameErrorBoundary';
 import { useCurrentGame } from './hooks/useCurrentGame';
+import { useBlockPageZoom } from './hooks/useBlockPageZoom';
 import { useTouchContextMenu } from './hooks/useTouchContextMenu';
 import GameArrowOverlay from './components/arrows/GameArrowOverlay/GameArrowOverlay';
 import TurnBar from './components/TurnBar/TurnBar';
@@ -159,6 +160,7 @@ export function GameBoard({ gameId: boardGameId, footer, onLeave }: GameBoardPro
   } = g;
 
   useValidTargetOutline(useValidTargets(gameId, arrows.arrowSourceKey));
+  useBlockPageZoom(gameRef);
   useTouchContextMenu(gameRef);
   const { width: sidebarWidth, setWidth: setSidebarWidth } = useSidebarWidth();
   const dock = useDockState();
