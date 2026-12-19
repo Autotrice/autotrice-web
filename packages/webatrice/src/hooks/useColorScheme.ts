@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useSyncExternalStore } from 'react';
 
 import {
   applyColorScheme,
+  applyNeonGlow,
   bootThemeMode,
   bootThemeName,
   detectBrowserThemeScheme,
@@ -10,6 +11,7 @@ import {
   type BrowserThemeState,
   type ColorScheme,
   resolveColorScheme,
+  resolveNeonGlow,
   resolveThemeName,
   subscribeToBrowserTheme,
   subscribeToSystemColorScheme,
@@ -62,10 +64,15 @@ export function useApplyColorScheme(): AppliedTheme {
   const browserSnapshot = themeName === ThemeName.Browser ? browserTheme.snapshot : null;
   const ready = useSettings().status === LoadingState.READY;
   const mode = usePreference('themeMode');
+  const glow = resolveNeonGlow(themeName, usePreference('neonGlow'));
 
   useLayoutEffect(() => {
     applyColorScheme(scheme, themeName, document.documentElement, browserSnapshot);
   }, [scheme, themeName, browserSnapshot]);
+
+  useLayoutEffect(() => {
+    applyNeonGlow(glow);
+  }, [glow]);
 
   useEffect(() => {
     if (ready) {

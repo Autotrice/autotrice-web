@@ -23,6 +23,8 @@ export class Setting {
 
   themeMode: ThemeMode;
   themeName: ThemeName;
+  /** How strongly the neon themes glow; the other themes ignore it. */
+  neonGlow: NeonGlow;
   customIcon: string;
   playmatSettings: PlaymatSettings;
 
@@ -130,6 +132,14 @@ export enum ThemeMode {
   System = 'system',
   Light = 'light',
   Dark = 'dark',
+}
+
+/** The glow strength of the neon themes, set on <html data-neon-glow> while one of them is active. */
+export enum NeonGlow {
+  Off = 'off',
+  Subtle = 'subtle',
+  Medium = 'medium',
+  Strong = 'strong',
 }
 
 export enum ThemeName {
@@ -254,6 +264,7 @@ export const PREFERENCE_DEFAULTS: Readonly<Preferences> = Object.freeze({
 
   themeMode: ThemeMode.System,
   themeName: ThemeName.Graphite,
+  neonGlow: NeonGlow.Medium,
 
   customIcon: '',
 

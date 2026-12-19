@@ -1,4 +1,4 @@
-import { ThemeName, type PresetThemeName } from '@app/types';
+import { NeonGlow, ThemeName, type PresetThemeName } from '@app/types';
 
 import { derivePalette, type PaletteStyle } from './derivePalette';
 import type { ColorScheme, Palette } from './palettes';
@@ -277,3 +277,26 @@ export const THEME_GROUPS: readonly { id: ThemeGroupId; names: readonly ThemeNam
     names: [ThemeName.ManaWhite, ThemeName.ManaBlue, ThemeName.ManaBlack, ThemeName.ManaRed, ThemeName.ManaGreen],
   },
 ];
+
+/** The themes that glow (see styles/neon-glow.css). */
+export const NEON_THEME_NAMES: readonly ThemeName[] = THEME_GROUPS.find((group) => group.id === 'neon')?.names ?? [];
+
+export function isNeonTheme(name: ThemeName): boolean {
+  return NEON_THEME_NAMES.includes(name);
+}
+
+/** The glow to paint: the preference for a neon theme (unknown values read as the default), else none. */
+export function resolveNeonGlow(themeName: ThemeName, preference: unknown): NeonGlow {
+  if (!isNeonTheme(themeName)) {
+    return NeonGlow.Off;
+  }
+  return Object.values(NeonGlow).find((glow) => glow === preference) ?? NeonGlow.Medium;
+}
+
+export function applyNeonGlow(glow: NeonGlow, root: HTMLElement = document.documentElement): void {
+  if (glow === NeonGlow.Off) {
+    delete root.dataset.neonGlow;
+  } else {
+    root.dataset.neonGlow = glow;
+  }
+}
