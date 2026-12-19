@@ -3,7 +3,7 @@ import {
 } from './collation';
 
 /** The kinds of cards a Commander pack slot draws. */
-export type CommanderPackSlotRole = 'common' | 'uncommon' | 'rareMythic' | 'legend' | 'foil' | 'basic';
+export type CommanderPackSlotRole = 'common' | 'uncommon' | 'rareMythic' | 'legend' | 'background' | 'foil' | 'basic';
 
 export interface CommanderPackSlot {
   role: CommanderPackSlotRole;
@@ -27,6 +27,9 @@ export interface CommanderPackContext {
 
 const FOIL: Weights = { common: 0.6, uncommon: 0.3, rare: 0.085, mythic: 0.015 };
 
+/** A legend pool this big supports two legend slots in a pack. */
+const LEGENDS_FOR_TWO_SLOTS = 10;
+
 /** Legendary creatures in the pool: the legend slot guarantees every player can find a commander. */
 function legendaryCreatures(pool: SetPool): SealedCard[] {
   return [...pool.common, ...pool.uncommon, ...pool.rare, ...pool.mythic].filter(
@@ -34,20 +37,38 @@ function legendaryCreatures(pool: SetPool): SealedCard[] {
   );
 }
 
+/** Backgrounds pair with the commanders that choose one, as in Baldur's Gate packs. */
+function backgroundCards(pool: SetPool): SealedCard[] {
+  return [...pool.common, ...pool.uncommon, ...pool.rare, ...pool.mythic].filter(
+    (card) => /\bBackground\b/.test(card.typeLine ?? ''),
+  );
+}
+
 /**
  * The recipe a 20-card Commander booster fills. Used by the 3-pack Commander Draft and 6-pack
  * Commander Sealed rule sets; 100-card community sealed and the Commander Box League open regular
- * packs instead. A pool with no legendary creature drops the legend slot for an extra uncommon.
+ * packs instead.
+ *
+ * Seeding: a set with Backgrounds gets one legend and one Background (a common pays for the pair);
+ * otherwise a set with a big legend pool gets two legends, a smaller one gets one, and a pool with
+ * no legendary creature gets an extra uncommon. Always 20 cards.
  */
 export function commanderPackRecipe({ setCode, pool }: Omit<CommanderPackContext, 'rng'>): CommanderPackRecipe {
-  const slots: CommanderPackSlot[] = [
-    { role: 'common', count: 13 },
-    { role: 'uncommon', count: 3 },
-    { role: 'rareMythic', count: 1 },
-    legendaryCreatures(pool).length > 0 ? { role: 'legend', count: 1 } : { role: 'uncommon', count: 1 },
-    { role: 'foil', count: 1 },
-    { role: 'basic', count: 1 },
-  ];
+  const legends = legendaryCreatures(pool).length;
+  const common: CommanderPackSlot = { role: 'common', count: 13 };
+  const slots: CommanderPackSlot[] = [common, { role: 'uncommon', count: 3 }, { role: 'rareMythic', count: 1 }];
+  if (legends > 0 && backgroundCards(pool).length > 0) {
+    common.count -= 1;
+    slots.push({ role: 'legend', count: 1 }, { role: 'background', count: 1 });
+  } else if (legends >= LEGENDS_FOR_TWO_SLOTS) {
+    common.count -= 1;
+    slots.push({ role: 'legend', count: 2 });
+  } else if (legends > 0) {
+    slots.push({ role: 'legend', count: 1 });
+  } else {
+    slots.push({ role: 'uncommon', count: 1 });
+  }
+  slots.push({ role: 'foil', count: 1 }, { role: 'basic', count: 1 });
   return { setCode, size: 20, slots };
 }
 
@@ -75,7 +96,12 @@ export function openCommanderPack({ setCode, pool, rng, releasedAt }: CommanderP
         pack.addRareSlot(boosterKindFor(releasedAt));
         break;
       case 'legend':
-        pack.addCard(legendaryCreatures(pool));
+        for (let i = 0; i < slot.count; i++) {
+          pack.addCard(legendaryCreatures(pool));
+        }
+        break;
+      case 'background':
+        pack.addCard(backgroundCards(pool));
         break;
       case 'foil':
         for (let i = 0; i < slot.count; i++) {

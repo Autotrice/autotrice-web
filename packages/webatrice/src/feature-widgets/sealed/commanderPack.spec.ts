@@ -7,6 +7,12 @@ function card(name: string, rarity: SealedCard['rarity'], typeLine = 'Creature �
 
 const LEGEND = card('Hero', 'uncommon', 'Legendary Creature — Human');
 
+function legends(count: number): SealedCard[] {
+  return Array.from({ length: count }, (_, i) => card(`Legend ${i}`, 'rare', 'Legendary Creature — Human'));
+}
+
+const BACKGROUND = card('Folk Hero', 'uncommon', 'Legendary Enchantment — Background');
+
 const POOL: SetPool = {
   common: [card('C1', 'common'), card('C2', 'common'), card('C3', 'common')],
   uncommon: [card('U1', 'uncommon'), LEGEND],
@@ -17,6 +23,10 @@ const POOL: SetPool = {
 };
 
 const NO_LEGEND_POOL: SetPool = { ...POOL, uncommon: [card('U1', 'uncommon')] };
+
+const MANY_LEGENDS_POOL: SetPool = { ...POOL, rare: [...POOL.rare, ...legends(10)] };
+
+const BACKGROUND_POOL: SetPool = { ...POOL, uncommon: [...POOL.uncommon, BACKGROUND] };
 
 describe('commanderPackRecipe', () => {
   it('is a 20-card recipe with a legend slot when the pool has a legendary creature', () => {
@@ -30,6 +40,19 @@ describe('commanderPackRecipe', () => {
     const recipe = commanderPackRecipe({ setCode: 'tst', pool: NO_LEGEND_POOL });
     expect(recipe.slots.reduce((count, slot) => count + slot.count, 0)).toBe(20);
     expect(recipe.slots.map((slot) => slot.role)).not.toContain('legend');
+  });
+
+  it('gives two legend slots when the pool has many legendary creatures', () => {
+    const recipe = commanderPackRecipe({ setCode: 'tst', pool: MANY_LEGENDS_POOL });
+    expect(recipe.slots.reduce((count, slot) => count + slot.count, 0)).toBe(20);
+    expect(recipe.slots.find((slot) => slot.role === 'legend')?.count).toBe(2);
+  });
+
+  it('pairs one legend with a Background when the pool has backgrounds', () => {
+    const recipe = commanderPackRecipe({ setCode: 'tst', pool: BACKGROUND_POOL });
+    expect(recipe.slots.reduce((count, slot) => count + slot.count, 0)).toBe(20);
+    expect(recipe.slots.find((slot) => slot.role === 'legend')?.count).toBe(1);
+    expect(recipe.slots.find((slot) => slot.role === 'background')?.count).toBe(1);
   });
 });
 
@@ -48,6 +71,19 @@ describe('openCommanderPack', () => {
     const first = openCommanderPack({ setCode: 'tst', pool: POOL, rng: seededRng(9) });
     const second = openCommanderPack({ setCode: 'tst', pool: POOL, rng: seededRng(9) });
     expect(first.map((opened) => opened.name)).toEqual(second.map((opened) => opened.name));
+  });
+
+  it('opens two legends when the pool supports it', () => {
+    const pack = openCommanderPack({ setCode: 'tst', pool: MANY_LEGENDS_POOL, rng: seededRng(2) });
+    expect(pack.filter((opened) => /\bLegendary\b.*\bCreature\b/.test(opened.typeLine ?? '')).length)
+      .toBeGreaterThanOrEqual(2);
+  });
+
+  it('opens a Background alongside the legend when the set has them', () => {
+    const pack = openCommanderPack({ setCode: 'tst', pool: BACKGROUND_POOL, rng: seededRng(4) });
+    expect(pack).toHaveLength(20);
+    expect(pack.some((opened) => opened.name === 'Folk Hero')).toBe(true);
+    expect(pack.some((opened) => /\bLegendary\b.*\bCreature\b/.test(opened.typeLine ?? ''))).toBe(true);
   });
 
   it('draws only cards of the pool', () => {
