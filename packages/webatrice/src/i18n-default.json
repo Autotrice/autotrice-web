@@ -2313,13 +2313,16 @@
     "button": {
       "add": "Add rule",
       "remove": "Remove rule",
+      "clearBanners": "Clear blacklisted banners",
+      "cancel": "Cancel",
       "refresh": "Refresh",
       "dismiss": "Dismiss"
     },
     "error": {
       "list": "Failed to load card art rules.",
       "add": "Failed to add the card art rule.",
-      "remove": "Failed to remove the card art rule."
+      "remove": "Failed to remove the card art rule.",
+      "clearBanners": "Failed to clear the blacklisted banners."
     },
     "validation": {
       "tooLong": "At most {max} characters"
@@ -2332,7 +2335,9 @@
     "noSelectionHint": "Pick a rule to remove it, or add one below.",
     "anyPrinting": "Every printing",
     "noReason": "No reason given.",
-    "addTitle": "Add a rule"
+    "addTitle": "Add a rule",
+    "clearBannersTitle": "Clear blacklisted banners",
+    "clearBannersMessage": "Clear every blacklisted banner card? This cannot be undone."
   },
   "DeckEditor": {
     "downloadFailed": "Failed to download this deck from the server.",

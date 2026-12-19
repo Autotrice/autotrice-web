@@ -328,6 +328,7 @@ export type ModeratorCommandName =
   | 'listCardArtRules'
   | 'addCardArtRule'
   | 'removeCardArtRule'
+  | 'clearBlacklistedBanners'
   | 'getUserSessions'
   | 'getUserAlts'
   | 'getModeratorLastLogins'

@@ -1,9 +1,14 @@
 import { create } from '@bufbuild/protobuf';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { Route, Routes } from 'react-router-dom';
+import type { Mock } from 'vitest';
 
 import { server } from '@autotrice/data';
-import { Response_CardArtRuleEntrySchema, ServerInfo_User_UserLevelFlag } from '@autotrice/sockatrice/generated';
+import {
+  Response_CardArtRuleEntrySchema,
+  Response_ResponseCode,
+  ServerInfo_User_UserLevelFlag,
+} from '@autotrice/sockatrice/generated';
 
 import { connectedState, createMockWebClient, makeUser, renderWithProviders } from '../../__test-utils__';
 import CardArtRules from './CardArtRules';
@@ -49,6 +54,9 @@ function setup(version = '3.1.0 ()') {
 
 const rule = (cardName: string, cardProviderId: string, mode = 'DENY') =>
   create(Response_CardArtRuleEntrySchema, { cardName, cardProviderId, mode, reason: '' });
+
+const moderator = (webClient: ReturnType<typeof createMockWebClient>) =>
+  webClient.request.moderator as unknown as Record<string, Mock>;
 
 describe('CardArtRules', () => {
   beforeEach(() => {
@@ -148,6 +156,47 @@ describe('CardArtRules', () => {
 
     expect(webClient.request.moderator.removeCardArtRule).toHaveBeenCalledWith('Forest', 'uuid-9');
     expect(webClient.request.moderator.listCardArtRules).toHaveBeenCalledTimes(2);
+  });
+
+  it('offers an authorized admin the clear-banners action', () => {
+    setup();
+    expect(screen.getByRole('button', { name: /button\.clearBanners/ })).toBeEnabled();
+  });
+
+  it('asks before clearing the banners, and sends nothing when cancelled', () => {
+    const { webClient } = setup();
+    const mod = moderator(webClient);
+
+    fireEvent.click(screen.getByRole('button', { name: /button\.clearBanners/ }));
+    expect(screen.getByText('CardArtRules.clearBannersMessage')).toBeInTheDocument();
+
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /button\.cancel/ }));
+    expect(mod.clearBlacklistedBanners).not.toHaveBeenCalled();
+    expect(mod.listCardArtRules).toHaveBeenCalledTimes(1);
+  });
+
+  it('clears the banners and re-lists the rules on confirm', () => {
+    const { webClient } = setup();
+    const mod = moderator(webClient);
+    mod.clearBlacklistedBanners.mockImplementationOnce((done?: () => void) => done?.());
+
+    fireEvent.click(screen.getByRole('button', { name: /button\.clearBanners/ }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /button\.clearBanners/ }));
+
+    expect(mod.clearBlacklistedBanners).toHaveBeenCalledTimes(1);
+    expect(mod.listCardArtRules).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows an error line when clearing the banners fails', () => {
+    const { store } = setup();
+    act(() => {
+      store.dispatch(server.Actions.moderatorCommandFailed({
+        command: 'clearBlacklistedBanners',
+        responseCode: Response_ResponseCode.RespInternalError,
+        target: '',
+      }));
+    });
+    expect(screen.getByText('CardArtRules.error.clearBanners')).toBeInTheDocument();
   });
 
   it.each([['Enter'], [' ']])('selects a rule row from the keyboard (%j) so it can be removed', (key) => {
