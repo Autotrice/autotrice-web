@@ -14,6 +14,7 @@ import NameCardBody from './NameCardBody';
 import OptionListBody from './OptionListBody';
 import OrderCardsBody from './OrderCardsBody';
 import PickAmountsBody from './PickAmountsBody';
+import PromptCardArt from './PromptCardArt';
 import { PromptFooterContext } from './PromptActions';
 import UnlessPayBody from './UnlessPayBody';
 import { PROMPT_BUTTON } from './promptStyles';
@@ -147,6 +148,7 @@ function ServerPromptPanel({ timeReceived, canCancel }: { timeReceived: number; 
         <PromptFooterContext.Provider value={footer}>
           <div className="flex-1 min-h-0 overflow-auto p-4 flex flex-col gap-3" data-testid="server-prompt-scroll">
             {prompt.text && <p className="text-sm text-text-primary">{prompt.text}</p>}
+            <PromptCardArt prompt={prompt} />
             {body}
           </div>
         </PromptFooterContext.Provider>

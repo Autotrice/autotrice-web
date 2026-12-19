@@ -186,6 +186,20 @@ describe('CardPreviewPane', () => {
     expect(container.querySelector('[data-effect-list]')).toBeNull();
   });
 
+  it('marks a hovered token copy as a token, after its copy-of row (#1765)', () => {
+    const store = createCardPreviewStore();
+    const { container } = render(
+      <CardPreviewProvider store={store}>
+        <CardPreviewPane />
+      </CardPreviewProvider>,
+    );
+    act(() => store.setHoveredCard({ name: 'Grizzly Bears', copyOf: 'Grizzly Bears', token: true }));
+    const list = container.querySelector('[data-effect-list]') as HTMLElement;
+    expect([...list.querySelectorAll('[data-effect]')].map((el) => el.getAttribute('data-effect')))
+      .toEqual(['copy-of', 'token']);
+    expect(list.querySelector('[data-effect="token"]')).toHaveTextContent('CardPreviewPane.effectToken');
+  });
+
   it('shows the hovered card\'s attachments under its effects', () => {
     const store = createCardPreviewStore();
     const { container } = render(

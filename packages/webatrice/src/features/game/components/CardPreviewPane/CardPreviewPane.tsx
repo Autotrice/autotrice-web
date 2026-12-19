@@ -124,6 +124,7 @@ export default function CardPreviewPane() {
                     src={pane.imageUrl}
                     name={pane.displayedFace?.name ?? activeCard?.name}
                     foil={pane.foil}
+                    orientation="portrait"
                     className="shrink-0 shadow-md"
                     style={{
                       height: imageHeight(mode),

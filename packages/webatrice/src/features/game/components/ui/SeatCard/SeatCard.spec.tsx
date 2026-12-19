@@ -39,6 +39,12 @@ describe('SeatCard', () => {
       expect(store.getHoverZoom()?.card).toMatchObject({ name: 'Grizzly Bears', pt: '2/2' });
     });
 
+    it('carries the token flag into the hover preview of a token copy (#1765)', () => {
+      const { store, card } = renderInStore({ destroyOnZoneChange: true, copyOf: 'Grizzly Bears' });
+      fireEvent.mouseEnter(card);
+      expect(store.getPreviewCard()).toMatchObject({ name: 'Grizzly Bears', copyOf: 'Grizzly Bears', token: true });
+    });
+
     it('ignores a finger that slides away, a mouse press, and a face-down card', () => {
       const { store, card } = renderInStore();
       fireEvent.pointerDown(card, touch);

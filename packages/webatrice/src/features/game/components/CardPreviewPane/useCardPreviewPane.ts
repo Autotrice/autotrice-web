@@ -175,7 +175,8 @@ export function useCardPreviewPane() {
       generated: activeCard.generated,
       pt: !override ? hoveredCard?.pt : undefined,
       annotation: !override ? hoveredCard?.annotation : undefined,
-      foil: !override ? hoveredCard?.foil : undefined }
+      foil: !override ? hoveredCard?.foil : undefined,
+      token: !override ? hoveredCard?.token : undefined }
     : null;
   const { isOpen: isPopupOpen, toggle: togglePopup } = useCardPreviewPopup(
     popupPayload,

@@ -50,6 +50,15 @@ describe('CardPreviewPopupPage image', () => {
     expect(screen.queryByText('2/2')).not.toBeInTheDocument();
   });
 
+  it('marks a token copy as a token in its text pane (#1765)', () => {
+    const { container } = render(<CardPreviewPopupPage />);
+    act(() => {
+      channel.handler?.({ kind: 'card', card: { name: 'Grizzly Bears', scryfallId: ID, token: true } });
+      channel.handler?.({ kind: 'mode', mode: 'text', detail: null, fetchState: 'idle' });
+    });
+    expect(container.querySelector('[data-token="true"]')).toHaveTextContent('CardPreviewPane.effectToken');
+  });
+
   it('shows a Flip button for dual-faced cards and renders the flipped face art and text', () => {
     const { container } = render(<CardPreviewPopupPage />);
     const dfcDetail = {
