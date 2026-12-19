@@ -1,4 +1,4 @@
-import { useState, type MouseEvent } from 'react';
+import { useRef, useState, type DragEvent, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Check, FileText } from 'lucide-react';
 
@@ -23,6 +23,9 @@ export interface DeckSelectionControl {
   onToggle: (event: MouseEvent) => void;
 }
 
+/** The drag payload a stored deck carries: its id, or every selected id joined by ','. */
+export const DECK_DRAG_TYPE = 'text/x-cockatrice-deck-id';
+
 export interface DeckTileProps {
   view: DeckTileView;
   actions: DeckActions;
@@ -31,6 +34,41 @@ export interface DeckTileProps {
   automation?: DeckAutomationCount;
   /** Multi-select control; absent when the list offers no bulk selection. */
   selection?: DeckSelectionControl;
+  /** Whether the deck can be dragged onto a storage folder; off while disconnected or read-only. */
+  canDrag?: boolean;
+  /** Every selected deck id, so dragging one selected deck carries the whole selection. */
+  selectedIds?: readonly number[];
+}
+
+/** A drag that starts on a control inside a deck must not drag the deck itself. */
+function startsOnControl(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest('button, a, input, textarea, select, [role="menu"]') != null;
+}
+
+function useDeckDrag(
+  deckId: number,
+  canDrag: boolean | undefined,
+  selection: DeckSelectionControl | undefined,
+  selectedIds: readonly number[] | undefined,
+) {
+  // Browsers report the draggable ancestor as the dragstart target, so remember where the press began.
+  const pressedOnControl = useRef(false);
+  return {
+    draggable: canDrag === true,
+    dragId: deckId,
+    onMouseDown: (event: MouseEvent<HTMLElement>) => {
+      pressedOnControl.current = startsOnControl(event.target);
+    },
+    onDragStart: (event: DragEvent<HTMLElement>) => {
+      if (canDrag !== true || pressedOnControl.current || startsOnControl(event.target)) {
+        event.preventDefault();
+        return;
+      }
+      const ids = selection?.selected && selectedIds?.length ? selectedIds : [deckId];
+      event.dataTransfer.setData(DECK_DRAG_TYPE, ids.join(','));
+      event.dataTransfer.effectAllowed = 'move';
+    },
+  };
 }
 
 const SELECTED_CLASS = 'border-accent ring-2 ring-accent/60';
@@ -95,15 +133,20 @@ function DeckArt({ url, className }: { url: string | null; className?: string })
   );
 }
 
-export function DeckTile({ view, actions, onPrefetch, automation, selection }: DeckTileProps) {
+export function DeckTile({ view, actions, onPrefetch, automation, selection, canDrag, selectedIds }: DeckTileProps) {
   const { t } = useTranslation();
   const { deck, summary } = view;
   const [menuOpen, setMenuOpen] = useState(false);
   const formatLine = useFormatLine(view);
   const created = useDeckAge(deck.creationTime);
+  const drag = useDeckDrag(deck.id, canDrag, selection, selectedIds);
   return (
     <article
       aria-label={deck.name}
+      data-deck-drag-id={drag.dragId}
+      draggable={drag.draggable}
+      onMouseDown={drag.onMouseDown}
+      onDragStart={drag.onDragStart}
       onFocus={onPrefetch}
       onPointerEnter={onPrefetch}
       className={cx(
@@ -163,14 +206,19 @@ export function DeckTile({ view, actions, onPrefetch, automation, selection }: D
   );
 }
 
-export function DeckListRow({ view, actions, onPrefetch, automation, selection }: DeckTileProps) {
+export function DeckListRow({ view, actions, onPrefetch, automation, selection, canDrag, selectedIds }: DeckTileProps) {
   const { t } = useTranslation();
   const { deck, summary } = view;
   const formatLine = useFormatLine(view);
   const created = useDeckAge(deck.creationTime);
+  const drag = useDeckDrag(deck.id, canDrag, selection, selectedIds);
   return (
     <article
       aria-label={deck.name}
+      data-deck-drag-id={drag.dragId}
+      draggable={drag.draggable}
+      onMouseDown={drag.onMouseDown}
+      onDragStart={drag.onDragStart}
       onFocus={onPrefetch}
       onPointerEnter={onPrefetch}
       className={cx(

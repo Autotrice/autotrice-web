@@ -19,6 +19,7 @@ import { renderWithProviders, connected31State, connectedState, disconnectedStat
 import { testI18n } from '../../__test-utils__/renderWithProviders';
 import Decks from './Decks';
 import decksText from './Decks.i18n.json';
+import { DECK_DRAG_TYPE } from './components/list/DeckTile';
 import toolbarText from './components/list/DeckGridToolbar.i18n.json';
 import type { DecksLocationState } from './deckShortcuts';
 
@@ -549,5 +550,124 @@ describe('Decks multi-select', () => {
     await renderMulti();
     fireEvent.click(toggleFor('Delta'));
     expect(screen.queryByRole('button', { name: 'Share' })).toBeNull();
+  });
+});
+
+describe('Decks drag to folder', () => {
+  function deckItem(id: number, name: string, creationTime: number) {
+    return create(ServerInfo_DeckStorage_TreeItemSchema, {
+      id, name, file: create(ServerInfo_DeckStorage_FileSchema, { creationTime, colorIdentity: 'W' }),
+    });
+  }
+
+  const storage = create(Response_DeckListSchema, {
+    root: create(ServerInfo_DeckStorage_FolderSchema, {
+      items: [
+        deckItem(1, 'Alpha', 1),
+        deckItem(2, 'Beta', 2),
+        deckItem(3, 'Gamma', 3),
+        deckItem(4, 'Delta', 4),
+        create(ServerInfo_DeckStorage_TreeItemSchema, {
+          name: 'Cube',
+          folder: create(ServerInfo_DeckStorage_FolderSchema, { items: [deckItem(9, 'Cube Deck', 9)] }),
+        }),
+      ],
+    }),
+  });
+
+  const deckXml = (name: string) => `<?xml version="1.0"?><cockatrice_deck version="1"><deckname>${name}</deckname>`
+    + '<zone name="main"><card number="1" name="Sol Ring"/></zone></cockatrice_deck>';
+
+  /** jsdom has no DataTransfer, so stand in the part a drag uses. */
+  function dragData() {
+    const data: Record<string, string> = {};
+    const types: string[] = [];
+    return {
+      types,
+      dropEffect: 'none',
+      effectAllowed: 'none',
+      setData(type: string, value: string) {
+        data[type] = value;
+        if (!types.includes(type)) {
+          types.push(type);
+        }
+      },
+      getData(type: string) {
+        return data[type] ?? '';
+      },
+    };
+  }
+
+  async function renderStorage() {
+    const rendered = renderWithProviders(<Decks />, { preloadedState: connectedState });
+    act(() => {
+      rendered.store.dispatch(server.Actions.backendDecks({ deckList: storage }));
+    });
+    // Let the list's async summary load settle and clear its download requests.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    vi.mocked(rendered.webClient.request.session.deckDownload).mockClear();
+    return rendered;
+  }
+
+  function dragDeck(name: string, dataTransfer = dragData()) {
+    fireEvent.dragStart(screen.getByRole('article', { name }), { dataTransfer });
+    return dataTransfer;
+  }
+
+  function dropOnFolder(folder: string | RegExp, dataTransfer: ReturnType<typeof dragData>) {
+    const button = screen.getByRole('button', { name: typeof folder === 'string' ? new RegExp(`^${folder}`) : folder });
+    fireEvent.dragOver(button, { dataTransfer });
+    fireEvent.drop(button, { dataTransfer });
+  }
+
+  it('moves a dropped deck into the folder it was dropped on', async () => {
+    const { store, webClient } = await renderStorage();
+    dropOnFolder('Cube', dragDeck('Delta'));
+    expect(webClient.request.session.deckDownload).toHaveBeenCalledOnce();
+    expect(webClient.request.session.deckDownload).toHaveBeenCalledWith(4);
+
+    act(() => {
+      store.dispatch(server.Actions.deckDownloaded({ deckId: 4, deck: deckXml('Delta') }));
+    });
+    expect(webClient.request.session.deckUpload).toHaveBeenCalledOnce();
+    expect(vi.mocked(webClient.request.session.deckUpload).mock.calls[0][0]).toBe('Cube');
+  });
+
+  it('moves every selected deck when one of them is dragged', async () => {
+    const { webClient } = await renderStorage();
+    fireEvent.click(screen.getByRole('button', { name: 'Select Delta' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Select Gamma' }), { ctrlKey: true });
+    vi.mocked(webClient.request.session.deckDownload).mockClear();
+
+    dropOnFolder('Cube', dragDeck('Delta'));
+    expect(webClient.request.session.deckDownload).toHaveBeenCalledTimes(2);
+    expect(webClient.request.session.deckDownload).toHaveBeenCalledWith(4);
+    expect(webClient.request.session.deckDownload).toHaveBeenCalledWith(3);
+  });
+
+  it('ignores an id it does not know', async () => {
+    const { webClient } = await renderStorage();
+    const dataTransfer = dragData();
+    dataTransfer.setData(DECK_DRAG_TYPE, '999');
+    dropOnFolder('Cube', dataTransfer);
+    expect(webClient.request.session.deckDownload).not.toHaveBeenCalled();
+  });
+
+  it('sends nothing when a deck is dropped on the folder it is already in', async () => {
+    const { webClient } = await renderStorage();
+    dropOnFolder(/^DeckStorageSidebar\.allDecks/, dragDeck('Delta'));
+    expect(webClient.request.session.deckDownload).not.toHaveBeenCalled();
+  });
+
+  it('clears the selection after a successful drop', async () => {
+    await renderStorage();
+    fireEvent.click(screen.getByRole('button', { name: 'Select Delta' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Select Gamma' }), { ctrlKey: true });
+    expect(screen.getByText('2 selected')).toBeInTheDocument();
+
+    dropOnFolder('Cube', dragDeck('Delta'));
+    expect(screen.queryByText('2 selected')).toBeNull();
   });
 });

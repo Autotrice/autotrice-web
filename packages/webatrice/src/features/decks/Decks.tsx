@@ -172,6 +172,21 @@ function Decks() {
     () => list.decks.filter((deck) => selectedIds.has(deck.id)),
     [list.decks, selectedIds],
   );
+  const selectedIdList = useMemo(() => [...selectedIds], [selectedIds]);
+
+  // A deck dragged onto a folder (or the All Decks root) moves there; a multi-selection moves together.
+  const moveDecksToFolder = (targetPath: string, deckIds: number[]) => {
+    const moving = deckIds
+      .map((deckId) => list.decks.find((deck) => deck.id === deckId))
+      .filter((deck): deck is FlatDeck => deck != null && deck.path !== targetPath);
+    if (moving.length === 0) {
+      return;
+    }
+    for (const deck of moving) {
+      list.moveDeck(deck, targetPath);
+    }
+    clearSelection();
+  };
 
   const sharingSupported = useDeckSharingSupported();
   const share = useDeckShareCreate();
@@ -344,6 +359,8 @@ function Decks() {
             : undefined}
           onShareLinks={sharingSupported ? () => setShareLinksOpen(true) : undefined}
           onOpenShareLink={sharingSupported ? () => setOpenLinkOpen(true) : undefined}
+          canDropDecks={list.isConnected}
+          onDeckDrop={moveDecksToFolder}
         />
         <div
           className="relative flex min-h-0 min-w-0 flex-1 flex-col"
@@ -437,6 +454,8 @@ function Decks() {
                         actions={deckActions(view)}
                         onPrefetch={prefetchDeckEditor}
                         automation={automation.get(view.deck.id)}
+                        canDrag={list.isConnected}
+                        selectedIds={selectedIdList}
                         selection={{
                           selected: selectedIds.has(view.deck.id),
                           onToggle: (event) => toggleSelected(view.deck.id, event),
