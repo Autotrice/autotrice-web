@@ -64,6 +64,8 @@ export interface ManaChoiceDialogProps {
   onChoose: (color: ManaColorCode) => void;
   /** MANA-SAC: the permanent picked for a sacrifice cost (choice.sacrifice). */
   onChooseSacrifice?: (cardId: number) => void;
+  /** cockatrice-commander#1164: the mana (letters, `'U'`) picked to pay the ability's own cost (choice.spend). */
+  onChooseSpend?: (spend: string) => void;
   onDismiss: () => void;
   onDismissAll: () => void;
 }
@@ -73,10 +75,12 @@ export default function ManaChoiceDialog({
   remainingCount,
   onChoose,
   onChooseSacrifice,
+  onChooseSpend,
   onDismiss,
   onDismissAll,
 }: ManaChoiceDialogProps) {
   const sacrifice = choice.sacrifice;
+  const spend = choice.spend;
   const { t } = useTranslation();
   const firstBtnRef = useRef<HTMLButtonElement | null>(null);
   const { onDragHandlePointerDown, dragging } = useFloatingPromptDragHandle();
@@ -94,6 +98,15 @@ export default function ManaChoiceDialog({
         e.preventDefault();
         e.stopPropagation();
         onDismiss();
+        return;
+      }
+      if (spend) {
+        const num = Number(e.key);
+        if (Number.isInteger(num) && num >= 1 && num <= spend.options.length) {
+          e.preventDefault();
+          e.stopPropagation();
+          onChooseSpend?.(spend.options[num - 1]);
+        }
         return;
       }
       if (sacrifice) {
@@ -121,16 +134,18 @@ export default function ManaChoiceDialog({
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [choice, sacrifice, onChoose, onChooseSacrifice, onDismiss]);
+  }, [choice, sacrifice, spend, onChoose, onChooseSacrifice, onChooseSpend, onDismiss]);
 
   const title = choice.amount > 1
     ? t('ManaChoiceDialog.titleMany', { card: choice.cardName, amount: choice.amount })
     : t('ManaChoiceDialog.title', { card: choice.cardName });
-  const subtitle = sacrifice
-    ? t('ManaChoiceDialog.chooseSacrifice', { what: sacrifice.cost ?? t('ManaChoiceDialog.permanent') })
-    : choice.amount > 1
-      ? t('ManaChoiceDialog.chooseMany', { amount: choice.amount })
-      : t('ManaChoiceDialog.choose');
+  const subtitle = spend
+    ? t('ManaChoiceDialog.chooseSpend')
+    : sacrifice
+      ? t('ManaChoiceDialog.chooseSacrifice', { what: sacrifice.cost ?? t('ManaChoiceDialog.permanent') })
+      : choice.amount > 1
+        ? t('ManaChoiceDialog.chooseMany', { amount: choice.amount })
+        : t('ManaChoiceDialog.choose');
 
   return (
     <FloatingPromptItem
@@ -165,6 +180,44 @@ export default function ManaChoiceDialog({
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto" data-testid="prompt-dialog-scroll">
+          {spend && (
+            <div className="mt-4 flex flex-col gap-1.5">
+              {spend.options.map((letters, idx) => {
+                const label = t('ManaChoiceDialog.payWith', {
+                  mana: [...letters].map((letter) => manaColorLabel(t, letter as ManaColorCode)).join(', '),
+                });
+                return (
+                  <button
+                    key={letters}
+                    ref={idx === 0 ? firstBtnRef : undefined}
+                    type="button"
+                    aria-label={label}
+                    onClick={() => onChooseSpend?.(letters)}
+                    className={
+                      'flex items-center justify-between gap-3 rounded-lg border border-border-subtle bg-bg-base '
+                    + 'px-3 py-2 text-left text-sm font-semibold text-text-primary board-motion transition-colors '
+                    + 'hover:border-accent hover:bg-bg-elevated '
+                    + GAME_FOCUS_RING
+                    }
+                  >
+                    <span className="flex items-center gap-2">
+                      <span className="flex items-center gap-0.5">
+                        {[...letters].map((letter, i) => (
+                          <ManaPipCircle key={`${letter}-${i}`} pip={toPip(letter as ManaColorCode)} size={22} />
+                        ))}
+                      </span>
+                      <span>{label}</span>
+                    </span>
+                    {idx < 9 && (
+                      <kbd className="rounded bg-bg-sunken px-1.5 py-0.5 font-mono text-[10px] text-text-muted">
+                        {idx + 1}
+                      </kbd>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
           {sacrifice && (
             <div className="mt-4 flex flex-col gap-1.5">
               {sacrifice.candidates.map((candidate, idx) => (

@@ -737,6 +737,45 @@ describe('useLandTapMana', () => {
       expect(server.tapByHand).not.toHaveBeenCalled();
     });
 
+    // cockatrice-commander#1164: a Signet's {1} payable from {U} or {B}: the player picks, the server is asked again.
+    it('asks which mana pays the ability\'s cost and sends the pick back with the colour already chosen', () => {
+      const server = makeServer();
+      const { result } = renderHook(() => useLandTapMana({
+        isSelf: true,
+        manaCounters: MANA_COUNTERS,
+        counterCommands: makeCounterCommands(),
+        landManaContext: { cardMetaByName, ownBattlefield: [] },
+        serverMana: server,
+      }));
+      act(() => {
+        result.current.onTapCards([makeCard('9', 'Ashnod\'s Altar')]);
+      });
+      const onResult = server.tapForMana.mock.calls[0][3] as Parameters<ServerManaCommands['tapForMana']>[3];
+      act(() => onResult({ status: 'needsChoice', abilityIndex: 0, options: [], amount: 2, spendOptions: ['U', 'B'] }));
+      expect(result.current.activeManaChoice?.spend?.options).toEqual(['U', 'B']);
+      act(() => result.current.chooseSpend('B'));
+      expect(server.tapForMana).toHaveBeenLastCalledWith(9, 0, undefined, expect.any(Function), undefined, undefined, 'B');
+      expect(result.current.activeManaChoice).toBeNull();
+    });
+
+    it('skipping the spend pick taps nothing by hand', () => {
+      const server = makeServer();
+      const { result } = renderHook(() => useLandTapMana({
+        isSelf: true,
+        manaCounters: MANA_COUNTERS,
+        counterCommands: makeCounterCommands(),
+        landManaContext: { cardMetaByName, ownBattlefield: [] },
+        serverMana: server,
+      }));
+      act(() => {
+        result.current.onTapCards([makeCard('9', 'Ashnod\'s Altar')]);
+      });
+      const onResult = server.tapForMana.mock.calls[0][3] as Parameters<ServerManaCommands['tapForMana']>[3];
+      act(() => onResult({ status: 'needsChoice', abilityIndex: 0, options: [], amount: 2, spendOptions: ['U', 'B'] }));
+      act(() => result.current.dismissManaChoice());
+      expect(server.tapByHand).not.toHaveBeenCalled();
+    });
+
     it('treats an MDFC with activeFace set to its land back face as mana-producing on the server', () => {
       const pinnacleMonk: SeatCardMeta = {
         typeLine: 'Creature — Djinn Monk // Land',

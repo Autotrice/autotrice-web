@@ -116,4 +116,32 @@ describe('ManaChoiceDialog', () => {
     fireEvent.keyDown(window, { key: '1' });
     expect(onChooseSacrifice).toHaveBeenCalledWith(12);
   });
+
+  // cockatrice-commander#1164
+  it('lists the ways to pay the ability\'s cost and picks one by click or number key', () => {
+    const onChooseSpend = vi.fn();
+    render(
+      <ManaChoiceDialog
+        choice={{
+          cardId: '9',
+          cardName: 'Dimir Signet',
+          options: [],
+          amount: 2,
+          spend: { options: ['U', 'B'] },
+        }}
+        remainingCount={1}
+        onChoose={vi.fn()}
+        onChooseSpend={onChooseSpend}
+        onDismiss={vi.fn()}
+        onDismissAll={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('ManaChoiceDialog.chooseSpend')).toBeInTheDocument();
+    const buttons = screen.getAllByRole('button', { name: /ManaChoiceDialog.payWith/ });
+    expect(buttons).toHaveLength(2);
+    fireEvent.click(buttons[1]);
+    expect(onChooseSpend).toHaveBeenCalledWith('B');
+    fireEvent.keyDown(window, { key: '1' });
+    expect(onChooseSpend).toHaveBeenCalledWith('U');
+  });
 });
