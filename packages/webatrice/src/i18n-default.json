@@ -6254,6 +6254,7 @@
     "crop": {
       "title": "Crop",
       "preview": "Playmat preview",
+      "previewHint": "Drag the preview to move the crop.",
       "leftMargin": "Left margin (%):",
       "rightMargin": "Right margin (%):",
       "verticalOffset": "Vertical offset:",
