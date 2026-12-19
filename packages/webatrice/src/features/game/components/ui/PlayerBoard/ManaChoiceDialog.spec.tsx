@@ -1,6 +1,17 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { DecisionDockProvider, useDecisionDock } from '../../ActionRail/DecisionDock';
 import ManaChoiceDialog from './ManaChoiceDialog';
+
+function DockCountProbe() {
+  const dock = useDecisionDock();
+  return (
+    <>
+      <span data-testid="dock-count">{dock?.count}</span>
+      <span data-testid="dock-player-initiated">{String(dock?.hasPlayerInitiated)}</span>
+    </>
+  );
+}
 
 describe('ManaChoiceDialog', () => {
   it('renders available mana color buttons and calls onChoose on click or keyboard shortcut', () => {
@@ -115,6 +126,23 @@ describe('ManaChoiceDialog', () => {
     expect(onChooseSacrifice).toHaveBeenCalledWith(13);
     fireEvent.keyDown(window, { key: '1' });
     expect(onChooseSacrifice).toHaveBeenCalledWith(12);
+  });
+
+  it('registers the whole mana queue so the rail can report what is still waiting', () => {
+    render(
+      <DecisionDockProvider>
+        <DockCountProbe />
+        <ManaChoiceDialog
+          choice={{ cardId: '10', cardName: 'Hallowed Fountain', options: ['W'], amount: 1 }}
+          remainingCount={3}
+          onChoose={vi.fn()}
+          onDismiss={vi.fn()}
+          onDismissAll={vi.fn()}
+        />
+      </DecisionDockProvider>,
+    );
+    expect(screen.getByTestId('dock-count')).toHaveTextContent('3');
+    expect(screen.getByTestId('dock-player-initiated')).toHaveTextContent('true');
   });
 
   // cockatrice-commander#1164

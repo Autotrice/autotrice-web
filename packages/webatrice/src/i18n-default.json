@@ -3633,6 +3633,7 @@
     "label": "Game actions",
     "answering": "Answer the prompt",
     "answeringCard": "Answer the prompt for {card}",
+    "moreWaiting": "{count} more waiting",
     "targetPick": "Choose targets for {card}: {picked} of {min}-{max}",
     "targetDone": "Done",
     "targetSkip": "Skip"
@@ -4413,7 +4414,6 @@
     "titleMany": "Add {amount} mana from {card}",
     "choose": "Choose a mana color to add to your pool",
     "chooseMany": "Choose a color to add {amount} mana to your pool",
-    "remaining": "{count} remaining",
     "dealsDamage": "Deals {amount} damage",
     "payLife": "Pay {amount} life",
     "triggersDamage": "Triggers {amount} damage",
@@ -4491,7 +4491,6 @@
     "title": "Activate {card}",
     "chooseOne": "Activate this tap ability or just tap?",
     "chooseMany": "Choose which tap ability to activate",
-    "remaining": "{count} remaining",
     "justTap": "Just tap",
     "skipAll": "Skip all"
   },

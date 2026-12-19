@@ -62,6 +62,7 @@ import CardFlightLayer from './components/ui/CardFlights/CardFlightLayer';
 import CombatFxLayer from './components/combat/fx/CombatFxLayer';
 import StackFxLayer from './components/stackFx/StackFxLayer';
 import GameMoments from './components/GameMoments/GameMoments';
+import { DecisionDockProvider } from './components/ActionRail/DecisionDock';
 import { GameViewportProvider, type GameViewportContextValue } from './components/ui/GameViewportContext';
 import MobileSeatSwitcher from './components/ui/MobileSeatSwitcher';
 import { ManaCastGateProvider } from './components/ui/ManaCastGateContext';
@@ -284,6 +285,7 @@ export function GameBoard({ gameId: boardGameId, footer, onLeave }: GameBoardPro
             <CardPreviewProvider store={previewStore}>
               <ClientStackResolverProvider>
                 <FloatingPromptStackProvider>
+                  <DecisionDockProvider>
                   <ManaCastGateProvider controller={manaCastGate}>
                     <SeatShortcutsProvider registry={seatShortcuts}>
                       <GameSelectionProvider selectedCardKeys={selectedCardKeys} setSelectedCardKeys={setSelectedCardKeys}>
@@ -547,6 +549,7 @@ export function GameBoard({ gameId: boardGameId, footer, onLeave }: GameBoardPro
                       </GameSelectionProvider>
                     </SeatShortcutsProvider>
                   </ManaCastGateProvider>
+                  </DecisionDockProvider>
                 </FloatingPromptStackProvider>
               </ClientStackResolverProvider>
             </CardPreviewProvider>
