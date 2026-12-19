@@ -216,6 +216,10 @@ export class GameResponseImpl implements WebsocketTypes.IGameResponse {
     this.store.dispatch(GameActions.combatChanged({ gameId, combat }));
   }
 
+  stackChanged(gameId: number, stackOrder: readonly { playerId: number; cardId: number }[]): void {
+    this.store.dispatch(GameActions.stackOrderChanged({ gameId, stackOrder }));
+  }
+
   prereleasePairings(gameId: number, pairings: Event_PrereleasePairings): void {
     this.store.dispatch(GameActions.prereleasePairings({ gameId, pairings }));
   }

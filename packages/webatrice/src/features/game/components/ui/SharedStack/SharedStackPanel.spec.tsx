@@ -95,6 +95,33 @@ describe('SharedStackPanel', () => {
     expect(screen.queryByTestId('shared-stack')).not.toBeInTheDocument();
   });
 
+  it('follows the server stack order over seat order, and keeps seat order without one', async () => {
+    const spec: SeatGameSpec = {
+      localPlayerId: 1,
+      seats: [
+        { playerId: 1, name: 'Alex', stack: [WRATH] },
+        { playerId: 2, name: 'Kess', stack: [COUNTERSPELL] },
+      ],
+    };
+    const renderedCardIds = () =>
+      Array.from(screen.getByTestId('shared-stack').querySelectorAll('[data-card][data-zone="stack"]'))
+        .map((el) => el.getAttribute('data-card-id'));
+
+    const { unmount } = renderStack(spec);
+    await act(async () => {});
+    expect(renderedCardIds()).toEqual(['50', '60']);
+    unmount();
+
+    renderStack(spec, {
+      stackOrder: [
+        { playerId: 2, cardId: COUNTERSPELL.id },
+        { playerId: 1, cardId: WRATH.id },
+      ],
+    });
+    await act(async () => {});
+    expect(renderedCardIds()).toEqual(['60', '50']);
+  });
+
   it('shows all players\' spells in cross-player LIFO order and resolves the top own spell via Forge when automated', async () => {
     vi.mocked(lookupCard).mockImplementation(async (name: string) =>
       name === 'Wrath of God' ? found(name, 'Sorcery') : found(name, 'Instant'));
