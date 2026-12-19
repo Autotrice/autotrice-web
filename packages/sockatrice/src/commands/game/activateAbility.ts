@@ -19,6 +19,12 @@ export interface ActivateAbilityParams {
   x?: number;
   /** Cycle the card in the sender's hand instead (sets zone "hand"; `abilityIndex` picks the is_cycling entry). */
   cycle?: boolean;
+  /** Unearth the card in the sender's graveyard (sets zone "grave"; the server charges the cost with `payCost`). */
+  unearth?: boolean;
+  /** Key of an ability a static grants the card (`Response_CardSupport.abilities[].abilityKey`). */
+  abilityKey?: string;
+  /** Controller of the permanent when it is not the sender ("any player may activate"); the server's default is the sender. */
+  playerId?: number;
   /** Cast a copy of the prepare spell of this prepared permanent on the battlefield (zone stays `"table"`). */
   castPrepared?: boolean;
 }
@@ -54,11 +60,15 @@ export function activateAbility(
       ...(params.payCost ? { payCost: true } : {}),
       ...(params.x !== undefined ? { x: params.x } : {}),
       ...(params.castPrepared ? { castPrepared: true } : {}),
+      ...(params.abilityKey !== undefined ? { abilityKey: params.abilityKey } : {}),
+      ...(params.playerId !== undefined ? { playerId: params.playerId } : {}),
       ...(params.cycle
         ? { zone: 'hand', cycle: true }
-        : params.zone && params.zone !== 'table'
-          ? { zone: params.zone }
-          : {}),
+        : params.unearth
+          ? { zone: 'grave', unearth: true }
+          : params.zone && params.zone !== 'table'
+            ? { zone: params.zone }
+            : {}),
     }),
     {
       onSuccess: () => onResult({ status: 'activated' }),

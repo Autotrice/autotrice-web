@@ -59,8 +59,30 @@ describe('queryCardSupport', () => {
       ],
     });
     expect(toCardSupport(r).abilities).toEqual([
-      { index: 1, text: 'Draw a card.', cost: '2 T', isManaAbility: false, isCycling: false, automated: true, reason: '' },
-      { index: 3, text: 'Add G.', cost: '', isManaAbility: true, isCycling: false, automated: false, reason: 'mana ability' },
+      {
+        index: 1, text: 'Draw a card.', cost: '2 T', isManaAbility: false, isCycling: false,
+        zone: 'table', abilityKey: '', automated: true, reason: '',
+      },
+      {
+        index: 3, text: 'Add G.', cost: '', isManaAbility: true, isCycling: false,
+        zone: 'table', abilityKey: '', automated: false, reason: 'mana ability',
+      },
+    ]);
+  });
+
+  it('maps the activation zone and granted ability key, defaulting to table and empty', () => {
+    const r = create(Response_CardSupportSchema, {
+      status: Response_CardSupport_SupportStatus.AUTOMATED,
+      abilities: [
+        { abilityIndex: 0, text: 'Unearth {2}{B}', automated: true },
+        { abilityIndex: 1, text: 'Suspend 2', automated: true },
+      ],
+    });
+    // The pinned proto predates these fields; assign them as a newer server sends them.
+    Object.assign(r.abilities[0], { zone: 'grave', abilityKey: 'G:1:2:AB' });
+    expect(toCardSupport(r).abilities).toEqual([
+      expect.objectContaining({ index: 0, zone: 'grave', abilityKey: 'G:1:2:AB' }),
+      expect.objectContaining({ index: 1, zone: 'table', abilityKey: '' }),
     ]);
   });
 

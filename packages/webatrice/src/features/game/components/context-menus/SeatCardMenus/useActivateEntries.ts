@@ -10,7 +10,7 @@ import { useGameDialogsContext } from '../../ui/GameDialogsContext';
 import { abilityHasNonTapCost } from '../../ui/PlayerBoard/useTapActivatedAbility';
 import { xCostPrompt } from '../../../hooks/dialogs/seatPrompts';
 import type { ContextMenuItem } from '../ContextMenu/ContextMenu';
-import { useCardSupportAbilities } from './useCardSupportAbilities';
+import { abilitiesForZone, useCardSupportAbilities } from './useCardSupportAbilities';
 
 export interface ActivateTarget {
   /** Numeric card id on the battlefield. */
@@ -21,8 +21,6 @@ export interface ActivateTarget {
 
 /** A cost that is only one loyalty token (`AddCounter<1/LOYALTY>`, `SubCounter<X/LOYALTY>`): the server always pays it. */
 const LOYALTY_ONLY_COST = /^(?:AddCounter|SubCounter)<[^<>]*\/LOYALTY>$/;
-
-const HAND_ONLY_ABILITY = /^(?:Suspend \d+\b|Ninjutsu\b)/i;
 
 /**
  * True when a Forge `Cost$` string charges the mana X (`X T`, `2 X`, `X X`), which
@@ -63,11 +61,9 @@ export function costHasXMana(cost: string): boolean {
   return tokens.includes('X');
 }
 
-/** An ability the server can run as an ability token on the battlefield: not mana, cycling, or hand-only keywords. */
+/** An ability the server can run as an ability token on the battlefield: not mana or cycling, and activated from the table. */
 export function activatableAbilities(abilities: readonly CardAbility[]): CardAbility[] {
-  return abilities.filter(
-    (a) => !a.isManaAbility && !a.isCycling && a.automated && !HAND_ONLY_ABILITY.test(a.text.trim()),
-  );
+  return abilitiesForZone(abilities, 'table').filter((a) => !a.isManaAbility && !a.isCycling && a.automated);
 }
 
 /**
@@ -101,6 +97,7 @@ export function useActivateEntries({
       commands?.activateAbility({
         cardId,
         abilityIndex: ability.index,
+        ...(ability.abilityKey !== '' ? { abilityKey: ability.abilityKey } : {}),
         ...(payCost ? { payCost: true } : {}),
         ...(x !== undefined ? { x } : {}),
       }, (result) => {

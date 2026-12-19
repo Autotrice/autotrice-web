@@ -3,6 +3,7 @@ import { renderHook } from '@testing-library/react';
 import type { CardAbility } from '@cockatrice/sockatrice';
 
 import type { PromptState } from '../../../hooks/dialogs/gameDialogs.types';
+import { abilitiesForZone } from './useCardSupportAbilities';
 import { costHasXMana, useActivateEntries } from './useActivateEntries';
 
 const activateAbility = vi.fn();
@@ -14,10 +15,24 @@ vi.mock('../../ui/GameDialogsContext', () => ({ useGameDialogsContext: () => ({ 
 vi.mock('../../ui/GameBoardCell/useActivateAbilityCommands', () => ({
   useActivateAbilityCommands: () => ({ activateAbility }),
 }));
-vi.mock('./useCardSupportAbilities', () => ({ useCardSupportAbilities: () => abilities }));
+vi.mock('./useCardSupportAbilities', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./useCardSupportAbilities')>()),
+  useCardSupportAbilities: () => abilities,
+}));
 
-function ability(cost: string): CardAbility {
-  return { index: 1, text: 'Search your library.', cost, isManaAbility: false, isCycling: false, automated: true, reason: '' };
+function ability(cost: string, over: Partial<CardAbility> = {}): CardAbility {
+  return {
+    index: 1,
+    text: 'Search your library.',
+    cost,
+    isManaAbility: false,
+    isCycling: false,
+    zone: 'table',
+    abilityKey: '',
+    automated: true,
+    reason: '',
+    ...over,
+  };
 }
 
 function entries() {
@@ -39,6 +54,39 @@ describe('costHasXMana', () => {
 
   it.each(['T', '2', 'Sac<X/Creature>', 'PayLife<X>'])('is false for %j', (cost) => {
     expect(costHasXMana(cost)).toBe(false);
+  });
+});
+
+describe('abilitiesForZone', () => {
+  it('keeps one zone, treating a missing zone as the table', () => {
+    const legacy = { ...ability(''), zone: undefined } as unknown as CardAbility;
+    const list = [ability(''), ability('', { zone: 'hand' }), legacy];
+    expect(abilitiesForZone(list, 'table')).toEqual([list[0], list[2]]);
+    expect(abilitiesForZone(list, 'hand')).toEqual([list[1]]);
+  });
+});
+
+describe('useActivateEntries zone', () => {
+  beforeEach(() => {
+    activateAbility.mockClear();
+  });
+
+  it('lists a table ability but not a hand ability or a cycling entry', () => {
+    abilities = [
+      ability(''),
+      ability('', { index: 2, text: 'Suspend 2', zone: 'hand' }),
+      ability('', { index: 3, text: 'Cycling {2}', isCycling: true, zone: 'hand' }),
+    ];
+    const items = entries();
+    expect(items).toHaveLength(1);
+    items[0].onClick?.();
+    expect(activateAbility.mock.calls[0][0]).toEqual({ cardId: 5, abilityIndex: 1 });
+  });
+
+  it('sends the granted ability key when the entry has one', () => {
+    abilities = [ability('', { abilityKey: 'G:1:2:AB' })];
+    entries()[0].onClick?.();
+    expect(activateAbility.mock.calls[0][0]).toEqual({ cardId: 5, abilityIndex: 1, abilityKey: 'G:1:2:AB' });
   });
 });
 

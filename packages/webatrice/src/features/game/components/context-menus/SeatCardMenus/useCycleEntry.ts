@@ -63,7 +63,13 @@ export function useCycleEntry({
 
   const cycle = useCallback(
     (id: number, ability: CardAbility) => {
-      commands?.activateAbility({ cardId: id, abilityIndex: ability.index, cycle: true, payCost: true }, (result) => {
+      commands?.activateAbility({
+        cardId: id,
+        abilityIndex: ability.index,
+        cycle: true,
+        ...(ability.abilityKey !== '' ? { abilityKey: ability.abilityKey } : {}),
+        payCost: true,
+      }, (result) => {
         if (result.status === 'activated') {
           return;
         }
