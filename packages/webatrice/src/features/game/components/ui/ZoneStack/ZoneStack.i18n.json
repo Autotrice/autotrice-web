@@ -10,6 +10,7 @@
     "hand": "Hand, {count, plural, one {# card} other {# cards}}",
     "commandZone": "Command zone",
     "commander": "{card}, commander tax {tax}",
+    "commandObject": "Command zone object: {name}",
     "castCommander": "Cast (to stack)",
     "commanderToBattlefield": "Put onto battlefield",
     "viewCommandZone": "View command zone"
