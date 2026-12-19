@@ -58,6 +58,28 @@ describe('activateAbility', () => {
     expect(send.mock.calls[0][2].cycle).toBeFalsy();
   });
 
+  it('passes abilityKey and playerId through when set', () => {
+    activateAbility(gameId, { cardId: 12, abilityIndex: 3, abilityKey: 'G:1:2:AB', playerId: 7 }, () => {});
+    expect(send.mock.calls[0][2]).toEqual(
+      expect.objectContaining({ cardId: 12, abilityIndex: 3, abilityKey: 'G:1:2:AB', playerId: 7 }),
+    );
+  });
+
+  it('forces zone grave for an unearth request', () => {
+    activateAbility(gameId, { cardId: 12, abilityIndex: 0, zone: 'exile', unearth: true, payCost: true }, () => {});
+    expect(send.mock.calls[0][2]).toEqual(
+      expect.objectContaining({ cardId: 12, zone: 'grave', unearth: true, payCost: true }),
+    );
+  });
+
+  it('leaves abilityKey, playerId and unearth unset when not asked', () => {
+    activateAbility(gameId, { cardId: 12, abilityIndex: 0 }, () => {});
+    const command = send.mock.calls[0][2];
+    expect(Object.prototype.hasOwnProperty.call(command, 'abilityKey')).toBe(false);
+    expect(command.playerId ?? -1).toBe(-1);
+    expect(command.unearth).toBeFalsy();
+  });
+
   it('sends castPrepared without changing zone away from table', () => {
     activateAbility(gameId, { cardId: 15, abilityIndex: 0, castPrepared: true, payCost: true }, () => {});
     expect(send.mock.calls[0][2]).toEqual(

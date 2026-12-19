@@ -9,7 +9,10 @@ import { useServerManaSources } from './useServerManaSources';
 function support(isManaAbility: boolean): CardSupport {
   return {
     status: 'automated', reasons: [], summary: '', faceNames: [], altCosts: [],
-    abilities: [{ index: 0, text: '', cost: 'T Sac<1/CARDNAME>', isManaAbility, isCycling: false, automated: true, reason: '' }],
+    abilities: [{
+      index: 0, text: '', cost: 'T Sac<1/CARDNAME>', isManaAbility, isCycling: false,
+      zone: 'table', abilityKey: '', automated: true, reason: '',
+    }],
   };
 }
 
