@@ -457,6 +457,8 @@ const DeckEditor = () => {
                     unknownCount={legality.unknownCount}
                     loading={frame.readOnly || legality.loading}
                     sealedMainCount={legality.sealedMainCount}
+                    sealedTarget={legality.sealedTarget}
+                    sealedCommanderCount={legality.sealedCommanderCount}
                   />
                 )}
                 automation={<DeckAutomationSummary names={playedNames} />}

@@ -6,6 +6,7 @@ import { IconButton, SectionLabel } from '@app/components';
 import type { PrereleasePoolMeta } from '@app/types';
 
 import { BASIC_LANDS, fetchBasicPrintings, type BasicLandName, type BasicPrintings } from '../../prerelease/basicPrintings';
+import { basicIdentity } from '../../prerelease/commanderSealed';
 import { sealedShape, type ShapeLine } from '../../prerelease/sealedCurve';
 import type { DeckCard } from '../../types';
 
@@ -57,10 +58,17 @@ function ShapeRow({ line, label }: { line: ShapeLine; label: string }) {
  */
 export function SealedPanel({ cards, prerelease, onAddBasic, onRemoveBasic, printings: given }: SealedPanelProps) {
   const { t } = useTranslation();
+  const commander = prerelease?.commander === true;
   const shape = useMemo(() => sealedShape(cards), [cards]);
   const [printings, setPrintings] = useState<BasicPrintings | undefined>(given);
   const [chosen, setChosen] = useState<Partial<Record<BasicLandName, string>>>({});
   const set = prerelease?.set;
+  const mainCount = cards.filter((c) => c.category === 'main').reduce((n, c) => n + c.quantity, 0);
+  const commanderName = cards.find((c) => c.isCommander)?.name;
+  const identity = prerelease?.identity;
+  const identitySet = new Set(identity ?? []);
+  const basicAllowed = (name: BasicLandName) =>
+    !commander || identity === undefined || basicIdentity(name) === '' || identitySet.has(basicIdentity(name));
 
   useEffect(() => {
     if (given || !set) {
@@ -78,15 +86,28 @@ export function SealedPanel({ cards, prerelease, onAddBasic, onRemoveBasic, prin
   return (
     <section className="flex flex-col gap-3 border-t border-border-subtle pt-4" aria-label={t('SealedPanel.title')}>
       <SectionLabel>{t('SealedPanel.title')}</SectionLabel>
-      <ul className="flex flex-col gap-1" aria-label={t('SealedPanel.shape')}>
-        {shape.totals.map((line) => <ShapeRow key={line.key} line={line} label={t(TOTAL_KEYS[line.key])} />)}
-      </ul>
-      <ul className="flex flex-col gap-1" aria-label={t('SealedPanel.curve')}>
-        {shape.curve.map((line) => (
-          <ShapeRow key={line.key} line={line} label={t('SealedPanel.manaValue', { value: line.key })} />
-        ))}
-      </ul>
-      <p className="text-[11px] text-text-muted">{t('SealedPanel.adviceOnly')}</p>
+      {commander ? (
+        <ul className="flex flex-col gap-1 text-xs text-text-secondary" aria-label={t('SealedPanel.commanderSummary')}>
+          <li className="tabular-nums">{t('SealedPanel.commanderCount', { count: mainCount, size: 100 })}</li>
+          <li>
+            {commanderName
+              ? t('SealedPanel.commanderName', { name: commanderName })
+              : t('SealedPanel.commanderMissing')}
+          </li>
+        </ul>
+      ) : (
+        <>
+          <ul className="flex flex-col gap-1" aria-label={t('SealedPanel.shape')}>
+            {shape.totals.map((line) => <ShapeRow key={line.key} line={line} label={t(TOTAL_KEYS[line.key])} />)}
+          </ul>
+          <ul className="flex flex-col gap-1" aria-label={t('SealedPanel.curve')}>
+            {shape.curve.map((line) => (
+              <ShapeRow key={line.key} line={line} label={t('SealedPanel.manaValue', { value: line.key })} />
+            ))}
+          </ul>
+          <p className="text-[11px] text-text-muted">{t('SealedPanel.adviceOnly')}</p>
+        </>
+      )}
       <ul className="flex flex-col gap-1.5" aria-label={t('SealedPanel.basics')}>
         {BASIC_LANDS.map((name) => {
           const options = printings?.[name] ?? [];
@@ -104,7 +125,12 @@ export function SealedPanel({ cards, prerelease, onAddBasic, onRemoveBasic, prin
                 <Minus size={12} />
               </IconButton>
               <span className="w-5 text-center tabular-nums" aria-label={t('SealedPanel.basicCount', { name, count })}>{count}</span>
-              <IconButton size="sm" label={t('SealedPanel.addBasic', { name })} onClick={() => onAddBasic(name, pick)}>
+              <IconButton
+                size="sm"
+                label={t('SealedPanel.addBasic', { name })}
+                disabled={!basicAllowed(name)}
+                onClick={() => onAddBasic(name, pick)}
+              >
                 <Plus size={12} />
               </IconButton>
               {options.length > 1 && (

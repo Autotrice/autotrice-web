@@ -76,6 +76,10 @@ export interface PrereleasePoolMeta {
   set: string;
   /** Card name to copies opened, basics included. */
   pool: Record<string, number>;
+  /** The deck is a sealed Commander deck: 100 cards, one commander, singleton. */
+  commander?: boolean;
+  /** The commander's colour identity (single-letter codes), kept so later checks can gate basics. */
+  identity?: string[];
 }
 
 /** Online deck a deck was imported from (kept in the `<comments>` JSON; the .cod itself is unchanged). */

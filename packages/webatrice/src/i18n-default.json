@@ -2919,11 +2919,14 @@
       "banned": "Banned in this format",
       "notLegal": "Not legal in this format",
       "tooMany": "Too many copies (at most {max})",
-      "notInPool": "Not in your sealed pool"
+      "notInPool": "Not in your sealed pool",
+      "offIdentity": "Outside the commander's colour identity"
     },
     "sealed": {
       "legal": "Sealed deck: {count} cards, all from your pool",
       "short": "Sealed deck: {count} of at least {min} cards",
+      "exact": "Sealed Commander: {count} of exactly {size} cards",
+      "noCommander": "Sealed Commander: mark exactly one commander",
       "notFromPool": "{count, plural, one {# card isn't} other {# cards aren't}} from your pool, or more copies than you opened"
     }
   },
@@ -2981,6 +2984,10 @@
     },
     "manaValue": "Mana value {value}",
     "adviceOnly": "The usual 40-card sealed shape. Advice only; it never blocks saving.",
+    "commanderSummary": "Commander deck",
+    "commanderCount": "{count} of exactly {size} cards (commander included)",
+    "commanderName": "Commander: {name}",
+    "commanderMissing": "No commander marked yet.",
     "basics": "Basic lands",
     "addBasic": "Add a {name}",
     "removeBasic": "Remove a {name}",
@@ -3250,6 +3257,7 @@
     "title": "New prerelease deck",
     "revealTitle": "Your {set} prerelease kit",
     "intro": "Pick a set to open a prerelease kit: {packs} booster packs and a foil promo. Tear the packs open, then build a 40-card deck from what you opened.",
+    "introCommander": "Pick a set to open a prerelease kit: {packs} booster packs and a foil promo. Tear the packs open, then build a 100-card Commander deck from what you opened: pick a commander, stay in its colour identity, one copy of each non-basic.",
     "set": "Set",
     "loadingSets": "Loading sets…",
     "open": "Open packs",
@@ -3349,6 +3357,11 @@
     "backToPacks": "Back to the packs",
     "count": "{count} of {min} cards",
     "shape": "{creatures} creatures, {lands} lands. A usual sealed deck runs about 15–17 creatures and 17 lands.",
+    "shapeCommander": "{creatures} creatures, {lands} lands, commander included in the count.",
+    "commander": "Commander",
+    "noCommander": "No commander yet",
+    "identity": "Colour identity {colors}",
+    "colorless": "colourless",
     "basics": "Basic lands",
     "basicCount": "{count} {name}",
     "addBasic": "Add a {name}",
@@ -3886,6 +3899,7 @@
   "MatchStatus": {
     "label": "Match",
     "game": "Game {game} of {of}",
+    "pod": "Commander pod",
     "score": "{a} {winsA}–{winsB} {b}",
     "over": "Match over: {score}",
     "drawn": "Match drawn",
@@ -5038,6 +5052,7 @@
   },
   "PrereleaseEventPanel": {
     "heading": "Prerelease event",
+    "headingCommander": "Sealed Commander event",
     "notStarted": "Waiting for the host to start round 1. Open your kit and build your deck meanwhile.",
     "round": "Round {round} of {max}",
     "finished": "The event is over. Final standings below.",
@@ -5050,6 +5065,7 @@
     "table": "Table",
     "players": "Players",
     "versus": "{a} vs {b}",
+    "resultPending": "Result pending",
     "byeFor": "{name} (bye)",
     "watch": "Watch",
     "watchTable": "Watch table {table}",
@@ -5070,6 +5086,8 @@
       "label": "Result for table {table}",
       "wins": "{name} won",
       "draws": "Drawn games",
+      "winner": "Winner",
+      "draw": "Draw",
       "save": "Save result",
       "failed": "The server didn't take that result. A player needs 2 wins, or the games must add up to a finished match."
     },
@@ -5978,6 +5996,9 @@
       "customised": "Customised",
       "prereleaseEvent": {
         "name": "Prerelease event"
+      },
+      "sealedCommander": {
+        "name": "Sealed Commander"
       }
     },
     "label": {
@@ -6017,7 +6038,8 @@
       "automateCardEffects": "The server runs supported spells when you resolve them.",
       "hostWatches": "You host without taking a seat.",
       "hostJudges": "You join as judge.",
-      "prereleaseEvent": "A prerelease event lobby: everyone opens a kit and builds a 40-card deck, then you start each Swiss round and the server pairs best-of-3 matches at 20 life."
+      "prereleaseEvent": "A prerelease event lobby: everyone opens a kit and builds a 40-card deck, then you start each Swiss round and the server pairs best-of-3 matches at 20 life.",
+      "sealedCommander": "A sealed Commander event lobby: everyone opens a kit and builds a 100-card Commander deck, then you start each Swiss round and the server pairs 4-player Commander pods at 40 life."
     },
     "advanced": {
       "title": "Advanced",

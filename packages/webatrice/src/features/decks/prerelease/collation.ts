@@ -26,6 +26,10 @@ export interface SealedCard {
   cmc?: number;
   /** Colour letters (WUBRG), front face for double-faced cards; empty for colourless. */
   colors?: string[];
+  /** Colour identity letters (WUBRG), from Scryfall; commander deck building filters on it. */
+  colorIdentity?: string[];
+  /** Oracle text of the front face; a card may say it can be your commander. */
+  oracleText?: string;
   manaCost?: string;
   /** Scryfall `art_crop`: the illustration alone, used as pack art. */
   artUri?: string;

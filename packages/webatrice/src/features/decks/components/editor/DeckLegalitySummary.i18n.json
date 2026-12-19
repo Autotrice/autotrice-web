@@ -9,11 +9,14 @@
       "banned": "Banned in this format",
       "notLegal": "Not legal in this format",
       "tooMany": "Too many copies (at most {max})",
-      "notInPool": "Not in your sealed pool"
+      "notInPool": "Not in your sealed pool",
+      "offIdentity": "Outside the commander's colour identity"
     },
     "sealed": {
       "legal": "Sealed deck: {count} cards, all from your pool",
       "short": "Sealed deck: {count} of at least {min} cards",
+      "exact": "Sealed Commander: {count} of exactly {size} cards",
+      "noCommander": "Sealed Commander: mark exactly one commander",
       "notFromPool": "{count, plural, one {# card isn't} other {# cards aren't}} from your pool, or more copies than you opened"
     }
   }

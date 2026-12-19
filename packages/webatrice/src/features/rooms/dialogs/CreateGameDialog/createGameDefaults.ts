@@ -18,7 +18,7 @@ export const CREATE_GAME_DEFAULTS_KEY = 'createGame:defaults';
 // A prerelease event is a one-off, so it is never remembered.
 type RememberedFields = Omit<
   CreateGameForm,
-  'password' | 'joinAsJudge' | 'gameTypeId' | 'commanderRules' | 'automateCardEffects' | 'prereleaseEvent'
+  'password' | 'joinAsJudge' | 'gameTypeId' | 'commanderRules' | 'automateCardEffects' | 'prereleaseEvent' | 'sealedCommander'
 > & {
   commanderRules?: boolean;
   automateCardEffects?: boolean;
@@ -115,7 +115,7 @@ export function writeCreateGameDefaults(
         automateCardEffects: form.automateCardEffects,
       },
       gameTypeName: form.gameTypeId != null ? (gametypeMap[form.gameTypeId] ?? null) : null,
-      presetId: presetId === 'prereleaseEvent' ? null : presetId,
+      presetId: presetId === 'prereleaseEvent' || presetId === 'sealedCommander' ? null : presetId,
     }
     : { remember };
   try {
