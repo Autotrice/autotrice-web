@@ -235,7 +235,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     activateAbilityCommands,
     onActivateFailed: onTapAbilityFailed,
   });
-  const serverManaSourceNames = useServerManaSources(
+  const serverManaSources = useServerManaSources(
     gameId,
     isSelf && automateCardEffects && !readOnly && canQueryCardSupport,
     queryCardSupport,
@@ -265,7 +265,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     landManaContext,
     onSay,
     serverMana,
-    serverManaSourceNames,
+    serverManaSources,
   });
   const { showCardInfo } = useCardPreviewActions();
   const relatedViewItemsFor = (cardName: string): ContextMenuItem[] =>
