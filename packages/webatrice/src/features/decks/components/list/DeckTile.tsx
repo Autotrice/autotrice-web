@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useState, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FileText } from 'lucide-react';
+import { Check, FileText } from 'lucide-react';
 
 import { cx, toBcp47 } from '@app/utils';
 
@@ -18,12 +18,45 @@ import {
   TagChip,
 } from './DeckBadges';
 
+export interface DeckSelectionControl {
+  selected: boolean;
+  onToggle: (event: MouseEvent) => void;
+}
+
 export interface DeckTileProps {
   view: DeckTileView;
   actions: DeckActions;
   onPrefetch?: () => void;
   /** How far the server automates the deck's cards (cockatrice-commander#1196); absent until it has answered. */
   automation?: DeckAutomationCount;
+  /** Multi-select control; absent when the list offers no bulk selection. */
+  selection?: DeckSelectionControl;
+}
+
+const SELECTED_CLASS = 'border-accent ring-2 ring-accent/60';
+
+function DeckSelectButton({ name, selection }: { name: string; selection: DeckSelectionControl }) {
+  const { t } = useTranslation();
+  return (
+    <button
+      type="button"
+      aria-pressed={selection.selected}
+      aria-label={t('Decks.selection.toggle', { name })}
+      onClick={(event) => {
+        event.stopPropagation();
+        selection.onToggle(event);
+      }}
+      className={cx(
+        'inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-ui-sm border',
+        'focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent',
+        selection.selected
+          ? 'border-accent bg-accent text-on-accent'
+          : 'border-border-strong text-transparent hover:border-accent hover:text-text-muted',
+      )}
+    >
+      <Check size={12} aria-hidden />
+    </button>
+  );
 }
 
 const AGE_KEYS = { unknown: 'Decks.list.age.unknown', justNow: 'Decks.list.age.justNow' } as const;
@@ -62,7 +95,7 @@ function DeckArt({ url, className }: { url: string | null; className?: string })
   );
 }
 
-export function DeckTile({ view, actions, onPrefetch, automation }: DeckTileProps) {
+export function DeckTile({ view, actions, onPrefetch, automation, selection }: DeckTileProps) {
   const { t } = useTranslation();
   const { deck, summary } = view;
   const [menuOpen, setMenuOpen] = useState(false);
@@ -75,7 +108,9 @@ export function DeckTile({ view, actions, onPrefetch, automation }: DeckTileProp
       onPointerEnter={onPrefetch}
       className={cx(
         'relative flex flex-col rounded-ui-lg border bg-bg-surface transition-colors',
-        menuOpen ? 'border-accent/70' : 'border-border-subtle hover:border-border-strong',
+        selection?.selected
+          ? SELECTED_CLASS
+          : menuOpen ? 'border-accent/70' : 'border-border-subtle hover:border-border-strong',
       )}
     >
       <button
@@ -114,6 +149,7 @@ export function DeckTile({ view, actions, onPrefetch, automation }: DeckTileProp
         </span>
       </button>
       <div className="flex items-center gap-1.5 border-t border-border-subtle/70 px-3 py-2">
+        {selection && <DeckSelectButton name={deck.name} selection={selection} />}
         <ul className="mr-1 flex h-5 min-w-0 flex-1 flex-wrap gap-1 overflow-hidden" aria-label={t('DeckTile.tags')}>
           {view.tags.map((tag) => (
             <li key={tag} className="min-w-0 max-w-full"><TagChip>{tag}</TagChip></li>
@@ -127,7 +163,7 @@ export function DeckTile({ view, actions, onPrefetch, automation }: DeckTileProp
   );
 }
 
-export function DeckListRow({ view, actions, onPrefetch, automation }: DeckTileProps) {
+export function DeckListRow({ view, actions, onPrefetch, automation, selection }: DeckTileProps) {
   const { t } = useTranslation();
   const { deck, summary } = view;
   const formatLine = useFormatLine(view);
@@ -138,10 +174,15 @@ export function DeckListRow({ view, actions, onPrefetch, automation }: DeckTileP
       onFocus={onPrefetch}
       onPointerEnter={onPrefetch}
       className={cx(
-        'flex items-center gap-3 rounded-ui border border-border-subtle bg-bg-surface pr-2 transition-colors',
-        'hover:border-border-strong',
+        'flex items-center gap-3 rounded-ui border bg-bg-surface pr-2 transition-colors',
+        selection?.selected ? SELECTED_CLASS : 'border-border-subtle hover:border-border-strong',
       )}
     >
+      {selection && (
+        <span className="pl-2">
+          <DeckSelectButton name={deck.name} selection={selection} />
+        </span>
+      )}
       <button
         type="button"
         onClick={actions.onOpen}

@@ -4,6 +4,7 @@ import {
   ArrowDownUp,
   ChevronDown,
   Download,
+  FolderInput,
   FolderPlus,
   Globe,
   LayoutGrid,
@@ -210,6 +211,16 @@ function FolderActionsMenu({ folder, actions, deckCount }: {
   );
 }
 
+export interface DeckGridSelectionActions {
+  count: number;
+  onSelectAll: () => void;
+  onClear: () => void;
+  onMove?: () => void;
+  onDownload: () => void;
+  onDelete: () => void;
+  onShare?: () => void;
+}
+
 export interface DeckGridToolbarProps {
   title: string;
   deckCount: number;
@@ -221,10 +232,12 @@ export interface DeckGridToolbarProps {
   viewMode: DeckListViewMode;
   onViewModeChange: (mode: DeckListViewMode) => void;
   onRefresh: () => void;
+  /** Bulk actions for the selected decks; the bar is hidden while the selection is empty. */
+  selection?: DeckGridSelectionActions;
 }
 
 export function DeckGridToolbar({
-  title, deckCount, folderCount, folder, folderActions, grid, isConnected, viewMode, onViewModeChange, onRefresh,
+  title, deckCount, folderCount, folder, folderActions, grid, isConnected, viewMode, onViewModeChange, onRefresh, selection,
 }: DeckGridToolbarProps) {
   const { t } = useTranslation();
   const { filters, setFilters, options } = grid;
@@ -260,6 +273,41 @@ export function DeckGridToolbar({
           </IconButton>
         </div>
       </div>
+      {selection && selection.count > 0 && (
+        <div
+          role="group"
+          aria-label={t('DeckGridToolbar.selection.label')}
+          className="flex flex-wrap items-center gap-2 rounded-ui border border-accent/50 bg-accent/10 px-3 py-2"
+        >
+          <span className="text-[13px] font-medium text-text-primary">
+            {t('Decks.selection.count', { count: selection.count })}
+          </span>
+          <Button variant="quiet" size="sm" onClick={selection.onSelectAll}>
+            {t('DeckGridToolbar.selection.selectAll')}
+          </Button>
+          <Button variant="quiet" size="sm" onClick={selection.onClear}>
+            {t('DeckGridToolbar.selection.clear')}
+          </Button>
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            {selection.onMove && (
+              <Button variant="quiet" size="sm" icon={<FolderInput size={13} />} onClick={selection.onMove}>
+                {t('DeckGridToolbar.selection.move')}
+              </Button>
+            )}
+            <Button variant="quiet" size="sm" icon={<Download size={13} />} onClick={selection.onDownload}>
+              {t('DeckGridToolbar.selection.download')}
+            </Button>
+            {selection.onShare && (
+              <Button variant="quiet" size="sm" icon={<Share2 size={13} />} onClick={selection.onShare}>
+                {t('DeckGridToolbar.selection.share')}
+              </Button>
+            )}
+            <Button variant="danger" size="sm" icon={<Trash2 size={13} />} onClick={selection.onDelete}>
+              {t('DeckGridToolbar.selection.delete')}
+            </Button>
+          </div>
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         <TextInput
           aria-label={t('DeckGridToolbar.search')}

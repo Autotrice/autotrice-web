@@ -3,7 +3,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { NO_DECK_FILTERS } from '../../deckGrid';
 import type { DeckFolderEntry } from '../../deckFolders';
 import type { UseDeckGrid } from '../../hooks/useDeckGrid';
-import { DeckGridToolbar, type DeckGridToolbarProps } from './DeckGridToolbar';
+import { DeckGridToolbar, type DeckGridSelectionActions, type DeckGridToolbarProps } from './DeckGridToolbar';
 
 function grid(patch: Partial<UseDeckGrid> = {}): UseDeckGrid {
   return {
@@ -96,4 +96,38 @@ it('hides the multi-deck share for a folder with a single deck', () => {
 it('has no folder actions at the root', () => {
   setup();
   expect(screen.queryByRole('button', { name: 'DeckGridToolbar.folderActions' })).toBeNull();
+});
+
+function selection(patch: Partial<DeckGridSelectionActions> = {}): DeckGridSelectionActions {
+  return { count: 2, onSelectAll: vi.fn(), onClear: vi.fn(), onDownload: vi.fn(), onDelete: vi.fn(), ...patch };
+}
+
+it('shows no bulk bar without a selection', () => {
+  setup();
+  expect(screen.queryByRole('group', { name: 'DeckGridToolbar.selection.label' })).toBeNull();
+});
+
+it('shows the count with select all and clear, and runs each bulk action', () => {
+  const bulk = selection({ onMove: vi.fn(), onShare: vi.fn() });
+  setup({ selection: bulk });
+  const bar = screen.getByRole('group', { name: 'DeckGridToolbar.selection.label' });
+  expect(within(bar).getByText('Decks.selection.count')).toBeInTheDocument();
+  fireEvent.click(within(bar).getByRole('button', { name: 'DeckGridToolbar.selection.selectAll' }));
+  expect(bulk.onSelectAll).toHaveBeenCalledOnce();
+  fireEvent.click(within(bar).getByRole('button', { name: 'DeckGridToolbar.selection.clear' }));
+  expect(bulk.onClear).toHaveBeenCalledOnce();
+  fireEvent.click(within(bar).getByRole('button', { name: 'DeckGridToolbar.selection.move' }));
+  expect(bulk.onMove).toHaveBeenCalledOnce();
+  fireEvent.click(within(bar).getByRole('button', { name: 'DeckGridToolbar.selection.download' }));
+  expect(bulk.onDownload).toHaveBeenCalledOnce();
+  fireEvent.click(within(bar).getByRole('button', { name: 'DeckGridToolbar.selection.delete' }));
+  expect(bulk.onDelete).toHaveBeenCalledOnce();
+  fireEvent.click(within(bar).getByRole('button', { name: 'DeckGridToolbar.selection.share' }));
+  expect(bulk.onShare).toHaveBeenCalledOnce();
+});
+
+it('leaves out move and share when they are unavailable', () => {
+  setup({ selection: selection() });
+  expect(screen.queryByRole('button', { name: 'DeckGridToolbar.selection.move' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'DeckGridToolbar.selection.share' })).toBeNull();
 });
