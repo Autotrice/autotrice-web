@@ -29,6 +29,11 @@ export default function CardPreviewPane() {
   const { mode, activeCard, override, hoveredCard, text, detail } = pane;
   const showImage = mode === 'image' || mode === 'both';
   const showText = mode === 'text' || mode === 'both';
+  // The hovered card's live P/T (from the game store) beats the printing's: a
+  // creature that gained counters or a pump after combat started must show
+  // its current P/T here, not what the card was printed with.
+  const livePT = override ? undefined : hoveredCard?.pt;
+  const shownPT = livePT || text.pt;
 
   return (
     <section
@@ -186,11 +191,8 @@ export default function CardPreviewPane() {
                     {!override && hoveredCard?.annotation && (
                       <div className="italic text-text-secondary">{hoveredCard.annotation}</div>
                     )}
-                    {(text.pt || text.loyalty) && (
-                      <div className="text-right font-semibold tabular-nums">{text.pt ?? text.loyalty}</div>
-                    )}
-                    {!override && !text.pt && !text.loyalty && hoveredCard?.pt && (
-                      <div className="text-right font-semibold tabular-nums">{hoveredCard.pt}</div>
+                    {(shownPT || text.loyalty) && (
+                      <div className="text-right font-semibold tabular-nums">{shownPT ?? text.loyalty}</div>
                     )}
                     {pane.detailFetchState === 'loading' && (
                       <div className="italic text-text-muted">{t('CardPreviewPane.loading')}</div>

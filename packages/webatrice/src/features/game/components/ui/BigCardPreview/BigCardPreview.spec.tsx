@@ -1,4 +1,4 @@
-import { act, render } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 
 import { CardPreviewProvider, createCardPreviewStore } from '../CardPreviewContext';
 import { BigCardPreview } from './BigCardPreview';
@@ -33,6 +33,22 @@ describe('BigCardPreview image', () => {
   it('zooms a name-only card by its name without the Token suffix', () => {
     expect(renderOpenOn({ name: 'Rhino, Warrior Token' }))
       .toBe('https://api.scryfall.com/cards/named?exact=Rhino%2C%20Warrior&format=image&version=large');
+  });
+
+  it('shows the card\'s live P/T over the printing\'s', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ name: 'Grizzly Bears', type_line: 'Creature — Bear', power: '2', toughness: '2' }),
+    })));
+    const store = createCardPreviewStore();
+    render(
+      <CardPreviewProvider store={store}>
+        <BigCardPreview />
+      </CardPreviewProvider>,
+    );
+    act(() => store.openBigPreview({ name: 'Grizzly Bears', scryfallId: ID, pt: '5/5' }));
+    expect(await screen.findByText('5/5')).toBeInTheDocument();
+    expect(screen.queryByText('2/2')).not.toBeInTheDocument();
   });
 });
 

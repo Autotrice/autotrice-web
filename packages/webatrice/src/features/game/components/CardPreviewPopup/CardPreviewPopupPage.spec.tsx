@@ -37,6 +37,19 @@ describe('CardPreviewPopupPage image', () => {
     expect(showCard({ name: 'Treasure Token', generated: true })).toBeUndefined();
   });
 
+  it('shows the card\'s live P/T over the printing\'s', () => {
+    render(<CardPreviewPopupPage />);
+    act(() => {
+      channel.handler?.({ kind: 'card', card: { name: 'Grizzly Bears', pt: '5/5' } });
+      channel.handler?.({
+        kind: 'mode', mode: 'both', fetchState: 'loaded',
+        detail: { name: 'Grizzly Bears', type_line: 'Creature — Bear', power: '2', toughness: '2' },
+      });
+    });
+    expect(screen.getByText('5/5')).toBeInTheDocument();
+    expect(screen.queryByText('2/2')).not.toBeInTheDocument();
+  });
+
   it('shows a Flip button for dual-faced cards and renders the flipped face art and text', () => {
     const { container } = render(<CardPreviewPopupPage />);
     const dfcDetail = {

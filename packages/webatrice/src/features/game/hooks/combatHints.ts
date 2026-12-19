@@ -40,8 +40,18 @@ export function hintPT(serverPT: string | undefined, printed: { creature: boolea
 }
 
 export function attackerHint(card: HintCard): CombatHint {
-  const reason = creatureReason(card) ?? (card.tapped ? 'tapped' : card.summoningSick && !card.hasHaste ? 'summoningSick' : undefined);
+  const reason = creatureReason(card) ?? (card.tapped ? 'tapped' : isSummoningSick(card) ? 'summoningSick' : undefined);
   return reason ? { legal: false, reason } : LEGAL;
+}
+
+/**
+ * A creature that came under its controller's control this turn and lacks haste
+ * (rule 302.6): the server tracks it as `summoning_sick`, and `has_haste` is the
+ * live haste form. Shared by the combat hints and the multi-card attack pick so
+ * both judge sickness the same way.
+ */
+export function isSummoningSick(card: { summoningSick?: boolean; hasHaste?: boolean }): boolean {
+  return !!card.summoningSick && !card.hasHaste;
 }
 
 export function blockerHint(card: HintCard): CombatHint {
