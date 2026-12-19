@@ -6874,7 +6874,25 @@
     "title": "Unsupported Browser",
     "subtitle1": "Please update your browser and/or check your permissions.",
     "subtitle2": "Note: Private browsing causes some browsers to disable certain permissions or features.",
-    "missing": "This browser does not provide:"
+    "missing": "This browser does not provide:",
+    "optional": "Some conveniences are unavailable, but the app still runs: {features}.",
+    "reload": "Reload",
+    "feature": {
+      "syntax": "Modern JavaScript",
+      "esModules": "JavaScript modules",
+      "bigInt": "BigInt numbers",
+      "webSocket": "Secure WebSocket support",
+      "cryptoRandom": "Secure random numbers",
+      "textEncoder": "Text encoding",
+      "structuredClone": "Structured cloning",
+      "fetch": "Network requests (fetch)",
+      "indexedDB": "Local database (IndexedDB)",
+      "resizeObserver": "Resize observers",
+      "webCrypto": "Password hashing (Web Crypto)",
+      "worker": "Background workers",
+      "broadcastChannel": "Broadcast channels",
+      "clipboard": "Clipboard access"
+    }
   },
   "Submissions": {
     "decks": {
