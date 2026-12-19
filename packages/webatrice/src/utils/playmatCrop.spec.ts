@@ -1,5 +1,6 @@
 import {
-  CROP_LABEL_KEYS, CROP_SLIDERS, computeArtSourceRect, computeArtWindowRect, coverFitRect, playmatArtBox, playmatImageBox,
+  CROP_LABEL_KEYS, CROP_SLIDERS, applyCropDrag, computeArtSourceRect, computeArtWindowRect, coverFitRect, playmatArtBox,
+  playmatImageBox,
 } from './playmatCrop';
 
 const CARD = { width: 672, height: 936 };
@@ -104,6 +105,41 @@ describe('playmatArtBox', () => {
   it('returns null for an empty area or window', () => {
     expect(playmatArtBox(ART, DEFAULTS, { width: 300, height: 0 })).toBeNull();
     expect(playmatArtBox(ART, { ...DEFAULTS, marginPctL: 0.95, marginPctR: 0.95 }, { width: 100, height: 100 })).toBeNull();
+  });
+});
+
+const AREA = { width: 320, height: 120 };
+
+describe('applyCropDrag', () => {
+  it('moves the vertical offset by the drag and clamps it to the card', () => {
+    expect(applyCropDrag({ ...DEFAULTS, verticalOffset: 0 }, { dx: 0, dy: -60 }, AREA).verticalOffset).toBe(0.5);
+    expect(applyCropDrag({ ...DEFAULTS, verticalOffset: 0.5 }, { dx: 0, dy: -10000 }, AREA).verticalOffset).toBe(1);
+    expect(applyCropDrag({ ...DEFAULTS, verticalOffset: 0.5 }, { dx: 0, dy: 10000 }, AREA).verticalOffset).toBe(0);
+  });
+
+  it('shifts both margins together, keeping their sum', () => {
+    const dragged = applyCropDrag({ ...DEFAULTS, marginPctL: 0.2, marginPctR: 0.1 }, { dx: 160, dy: 0 }, AREA);
+    expect(dragged.marginPctL).toBe(0);
+    expect(dragged.marginPctR).toBe(0.3);
+  });
+
+  it('leaves the crop alone when there is nothing to shift', () => {
+    const params = { ...DEFAULTS, marginPctL: 0, marginPctR: 0 };
+    expect(applyCropDrag(params, { dx: 123, dy: 0 }, AREA)).toEqual(params);
+  });
+
+  it('clamps each margin to 0.95 when panning past the edge', () => {
+    const wide = { ...DEFAULTS, marginPctL: 0.95, marginPctR: 0.95 };
+    expect(applyCropDrag(wide, { dx: -320, dy: 0 }, AREA)).toMatchObject({ marginPctL: 0.95, marginPctR: 0.95 });
+    expect(applyCropDrag(wide, { dx: 320, dy: 0 }, AREA)).toMatchObject({ marginPctL: 0, marginPctR: 0.95 });
+  });
+
+  it('keeps the zoom, rounds moved values to two decimals and leaves the rest untouched', () => {
+    expect(applyCropDrag(
+      { marginPctL: 0.123, marginPctR: 0.1, verticalOffset: 0.333, zoom: 2.5 },
+      { dx: 1, dy: 0 },
+      AREA,
+    )).toEqual({ marginPctL: 0.12, marginPctR: 0.1, verticalOffset: 0.33, zoom: 2.5 });
   });
 });
 

@@ -1,7 +1,9 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { isFieldSet } from '@bufbuild/protobuf';
 
 import { games } from '@cockatrice/datatrice';
+import { ServerInfo_PlayerPropertiesSchema, ServerInfo_PlayStateSchema } from '@cockatrice/sockatrice/generated';
 import { useAppSelector } from '@app/store';
 
 import { useGameClock } from '../ChatLog/useGameClock';
@@ -13,6 +15,8 @@ export interface TurnBarModel {
   isLocalTurn: boolean;
   elapsedSeconds: number;
   stack: StackSummaryItem[];
+  /** The active player's land drops this turn; absent when the server sends no play state. */
+  landPlays?: { used: number; max: number };
   canPassTurn: boolean;
   handlePass: () => void;
 }
@@ -41,5 +45,14 @@ export function useTurnBar(gameId: number | undefined): TurnBarModel {
   const isLocalTurn = active != null && localPlayerId != null && localPlayerId >= 0 && activePlayerId === localPlayerId;
   const stack = useMemo(() => summarizeStack(seated ?? [], stackOrder), [seated, stackOrder]);
 
-  return { activePlayerName, isLocalTurn, elapsedSeconds, stack, canPassTurn, handlePass };
+  const playState = active?.properties.playState;
+  const landPlays =
+    active != null &&
+    playState != null &&
+    isFieldSet(active.properties, ServerInfo_PlayerPropertiesSchema.field.playState) &&
+    isFieldSet(playState, ServerInfo_PlayStateSchema.field.maxLandPlays)
+      ? { used: playState.landsPlayed, max: playState.maxLandPlays }
+      : undefined;
+
+  return { activePlayerName, isLocalTurn, elapsedSeconds, stack, landPlays, canPassTurn, handlePass };
 }

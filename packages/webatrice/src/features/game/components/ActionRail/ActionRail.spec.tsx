@@ -1,6 +1,7 @@
 import { create } from '@bufbuild/protobuf';
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { Phase } from '@cockatrice/datatrice';
+import { ZoneName } from '@cockatrice/sockatrice';
 import {
   ServerInfo_CombatSchema,
   ServerInfo_Prompt_Kind,
@@ -9,9 +10,12 @@ import {
 
 import { createMockWebClient, renderWithProviders } from '../../../../__test-utils__';
 import { buildSeatGameState } from '../../__test-utils__/seatFixtures';
+import { createPendingPointerStore } from '../../hooks/pendingPointerStore';
+import type { PendingTarget, PendingTargetPicker } from '../../hooks/usePendingTarget';
 import ServerPromptDialog from '../../dialogs/ServerPromptDialog/ServerPromptDialog';
 import { GameIdProvider } from '../ui/GameIdContext';
 import { GameReadOnlyProvider } from '../ui/GameReadOnlyContext';
+import { PendingTargetProvider } from '../ui/PendingTargetContext';
 import ManaChoiceDialog from '../ui/PlayerBoard/ManaChoiceDialog';
 import TapAbilityChoiceDialog from '../ui/PlayerBoard/TapAbilityChoiceDialog';
 import ActionRail from './ActionRail';
@@ -24,6 +28,7 @@ interface RailOptions {
   combat?: boolean;
   readOnly?: boolean;
   defending?: boolean;
+  pending?: PendingTarget | null;
   decisions?: Array<{
     label: string;
     order?: number;
@@ -57,6 +62,20 @@ function DockDecision({
       <div data-testid={`decision-${label}`}>{label}</div>
     </DecisionDockItem>
   );
+}
+
+function pickerStub(pending: PendingTarget | null): PendingTargetPicker {
+  return {
+    pending,
+    pointer: createPendingPointerStore(),
+    startArrow: vi.fn(),
+    startAttach: vi.fn(),
+    cancel: vi.fn(),
+    finish: vi.fn(),
+    pick: vi.fn(() => false),
+    pickArrowAt: vi.fn(() => false),
+    pickAttachTarget: vi.fn(() => false),
+  };
 }
 
 function renderRail(opts: RailOptions = {}) {
@@ -97,25 +116,37 @@ function renderRail(opts: RailOptions = {}) {
       attack: [{ attackerPlayerId: 1, attackerCardId: 3, defenderPlayerId: 2, defenderCardId: -1 }],
     });
   }
+  const picker = pickerStub(opts.pending ?? null);
   const webClient = createMockWebClient();
   return {
     ...renderWithProviders(
       <GameIdProvider value={1}>
         <GameReadOnlyProvider value={opts.readOnly ?? false}>
-          <DecisionDockProvider>
-            <ActionRail />
-            {opts.decisions?.map((decision) => <DockDecision key={decision.label} {...decision} />)}
-            {opts.extra}
-          </DecisionDockProvider>
+          <PendingTargetProvider value={picker}>
+            <DecisionDockProvider>
+              <ActionRail />
+              {opts.decisions?.map((decision) => <DockDecision key={decision.label} {...decision} />)}
+              {opts.extra}
+            </DecisionDockProvider>
+          </PendingTargetProvider>
         </GameReadOnlyProvider>
       </GameIdProvider>,
       { preloadedState, webClient },
     ),
     webClient,
+    picker,
   };
 }
 
 const primary = () => screen.getByTestId('action-rail-primary');
+
+const arrowPick = (picked: number, min = 2, max = 3): PendingTarget => ({
+  kind: 'arrow',
+  source: { playerId: 1, zone: ZoneName.STACK, cardId: 50, name: 'Bolt' },
+  min,
+  max,
+  picked,
+});
 
 describe('ActionRail', () => {
   it('has no items in either slot when nothing is pending (zero height via CSS)', () => {
@@ -307,5 +338,31 @@ describe('ActionRail', () => {
     expect(within(dock).getByTestId('tap-ability-choice-dialog')).toBeInTheDocument();
     fireEvent.click(within(dock).getByText('Add {G}.'));
     expect(onChoose).toHaveBeenCalledWith(0);
+  });
+
+  it('shows a multi-target pick with Done disabled below the minimum', () => {
+    renderRail({ pending: arrowPick(1) });
+    expect(screen.getByTestId('target-pick-bar')).toBeInTheDocument();
+    expect(screen.getByTestId('target-pick-done')).toBeDisabled();
+  });
+
+  it('enables Done at the minimum, finishes on Done and cancels on Skip', () => {
+    const { picker } = renderRail({ pending: arrowPick(2) });
+    const done = screen.getByTestId('target-pick-done');
+    expect(done).toBeEnabled();
+    fireEvent.click(done);
+    expect(picker.finish).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByTestId('target-pick-skip'));
+    expect(picker.cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows no target bar for a single-target pick', () => {
+    renderRail({ pending: arrowPick(0, 1, 1) });
+    expect(screen.queryByTestId('target-pick-bar')).not.toBeInTheDocument();
+  });
+
+  it('shows no target bar when read-only', () => {
+    renderRail({ pending: arrowPick(1), readOnly: true });
+    expect(screen.queryByTestId('target-pick-bar')).not.toBeInTheDocument();
   });
 });

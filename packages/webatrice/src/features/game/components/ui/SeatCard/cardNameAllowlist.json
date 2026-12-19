@@ -1,47 +1,22 @@
 {
   "SeatCard/manaIndicators.ts": [
     "abundant growth",
-    "adarkar wastes",
-    "arcane signet",
-    "battlefield forge",
     "blood moon",
-    "bloom tender",
-    "brushland",
-    "caves of koilos",
     "chromatic lantern",
-    "city of brass",
-    "command tower",
     "dawn's reflection",
     "dryad of the ilysian grove",
-    "exotic orchard",
-    "faeburrow elder",
-    "fellwar stone",
     "fertile ground",
-    "forbidden orchard",
     "gift of paradise",
     "glittering frost",
     "harbinger of the seas",
-    "karplusan forest",
-    "llanowar wastes",
     "magus of the moon",
-    "mana confluence",
     "market festival",
-    "meteor crater",
     "new horizons",
-    "nykthos, shrine to nyx",
     "overgrowth",
-    "path of ancestry",
-    "plaza of heroes",
     "prismatic omen",
-    "reflecting pool",
-    "sanctum weaver",
     "sheltered aerie",
-    "shivan reef",
     "spreading seas",
-    "starting town",
-    "sulfurous springs",
     "trace of abundance",
-    "underground river",
     "urban utopia",
     "urborg, tomb of yawgmoth",
     "utopia sprawl",
@@ -49,7 +24,6 @@
     "weirding wood",
     "wild growth",
     "wolfwillow haven",
-    "yavimaya coast",
     "yavimaya, cradle of growth"
   ],
   "SeatCard/counterRules.ts": [
@@ -78,11 +52,6 @@
     "yavimaya, cradle of growth"
   ],
   "SeatCard/landSearchRules.ts": [],
-  "SeatCard/interactionSpells.ts": [
-    "an offer you can't refuse",
-    "heroic intervention",
-    "swan song"
-  ],
   "PlayerBoard/useCounterManipulation.ts": [
     "clockspinning",
     "satsuki, the living lore",
@@ -99,6 +68,5 @@
     "tom bombadil",
     "utopia sprawl"
   ],
-  "PlayerBoard/useLandSearch.ts": [],
-  "PlayerBoard/useInteractionSpells.ts": []
+  "PlayerBoard/useLandSearch.ts": []
 }

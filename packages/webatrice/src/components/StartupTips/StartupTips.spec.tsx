@@ -1,0 +1,81 @@
+import { useState } from 'react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
+
+import { renderWithProviders } from '../../__test-utils__';
+import { testI18n } from '../../__test-utils__/renderWithProviders';
+import { getPreferencesSnapshot, getSettings, settingsStore } from '../../hooks/useSettings';
+import StartupTips, { StartupTipsHost } from './StartupTips';
+import tipsText from './StartupTips.i18n.json';
+
+beforeEach(() => {
+  testI18n.addResourceBundle('en-US', 'translation', tipsText, true, true);
+});
+
+describe('StartupTips', () => {
+  function OpenerHarness() {
+    const [open, setOpen] = useState(false);
+    return (
+      <>
+        <button type="button" onClick={() => setOpen(true)}>open tips</button>
+        <StartupTips isOpen={open} onDismiss={() => setOpen(false)} onDontShowAgain={vi.fn()} />
+      </>
+    );
+  }
+
+  it('lists the three tips under a labelled heading', () => {
+    renderWithProviders(<StartupTips isOpen onDismiss={vi.fn()} onDontShowAgain={vi.fn()} />);
+
+    const dialog = screen.getByRole('dialog', { name: tipsText.StartupTips.title });
+    expect(within(dialog).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      tipsText.StartupTips.tip.contextMenu,
+      tipsText.StartupTips.tip.dragCard,
+      tipsText.StartupTips.tip.shortcuts,
+    ]);
+    expect(within(dialog).getByRole('button', { name: tipsText.StartupTips.action.gotIt })).toHaveFocus();
+  });
+
+  it('closes on Escape and returns focus to the opener', () => {
+    renderWithProviders(<OpenerHarness />);
+    const opener = screen.getByRole('button', { name: 'open tips' });
+    opener.focus();
+    fireEvent.click(opener);
+    expect(screen.getByRole('button', { name: tipsText.StartupTips.action.gotIt })).toHaveFocus();
+
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
+  });
+});
+
+describe('StartupTipsHost', () => {
+  beforeEach(async () => {
+    settingsStore.reset();
+    await getSettings();
+  });
+
+  it('hides on Got it without writing the preference', () => {
+    renderWithProviders(<StartupTipsHost boardRoute={false} />);
+
+    fireEvent.click(screen.getByRole('button', { name: tipsText.StartupTips.action.gotIt }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(getPreferencesSnapshot().showStartupTips).toBe(true);
+  });
+
+  it('writes the preference off on Don\'t show again', async () => {
+    renderWithProviders(<StartupTipsHost boardRoute={false} />);
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: tipsText.StartupTips.action.dontShowAgain }));
+    });
+
+    expect(getPreferencesSnapshot().showStartupTips).toBe(false);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('stays off a board route', () => {
+    renderWithProviders(<StartupTipsHost boardRoute />);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});

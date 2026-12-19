@@ -122,6 +122,10 @@ describe('v2: theme palette and language', () => {
         arrowDrawAnimation: false,
         lifeCounterAnimations: false,
         battlefieldFlash: false,
+        zoneChangeAnimation: false,
+        combatAnimation: false,
+        stackAnimation: false,
+        screenAnimation: false,
       });
     });
 
@@ -145,6 +149,54 @@ describe('v2: theme palette and language', () => {
         minPlayersForMultiColumnLayout: 4,
         battlefieldFlash: true,
       });
+    });
+  });
+
+  describe('v9: screen animations', () => {
+    it('keeps screen animations off for a user who had turned every animation off', () => {
+      expect(migrateSetting({
+        user: '*app', version: 8, animationsChosen: true, tapAnimation: false, arrowDrawAnimation: false,
+        lifeCounterAnimations: false, battlefieldFlash: false, zoneChangeAnimation: false, combatAnimation: false,
+        stackAnimation: false,
+      }).screenAnimation).toBe(false);
+      expect(migrateSetting({ user: '*app', version: 8, animationsChosen: true, stackAnimation: true }).screenAnimation).toBe(true);
+    });
+  });
+
+  describe('v8: stack animations', () => {
+    it('keeps stack animations off for a user who had turned every animation off', () => {
+      expect(migrateSetting({
+        user: '*app', version: 7, animationsChosen: true, tapAnimation: false, arrowDrawAnimation: false,
+        lifeCounterAnimations: false, battlefieldFlash: false, zoneChangeAnimation: false, combatAnimation: false,
+      }).stackAnimation).toBe(false);
+      expect(migrateSetting({ user: '*app', version: 7, animationsChosen: true, combatAnimation: true }).stackAnimation).toBe(true);
+    });
+  });
+
+  describe('v7: combat animations', () => {
+    it('keeps combat animations off for a user who had turned every animation off', () => {
+      expect(migrateSetting({
+        user: '*app', version: 6, animationsChosen: true, tapAnimation: false, arrowDrawAnimation: false,
+        lifeCounterAnimations: false, battlefieldFlash: false, zoneChangeAnimation: false,
+      }).combatAnimation).toBe(false);
+      expect(migrateSetting({ user: '*app', version: 6, animationsChosen: true, zoneChangeAnimation: true }).combatAnimation).toBe(true);
+    });
+  });
+
+  describe('v6: zone change flights', () => {
+    it('keeps flights off for a user who had turned every animation off', () => {
+      expect(migrateSetting({
+        user: '*app', version: 5, animationsChosen: true,
+        tapAnimation: false, arrowDrawAnimation: false, lifeCounterAnimations: false, battlefieldFlash: false,
+      }).zoneChangeAnimation).toBe(false);
+    });
+
+    it('turns flights on for anyone with an animation still on, or who never chose', () => {
+      expect(migrateSetting({
+        user: '*app', version: 5, animationsChosen: true,
+        tapAnimation: true, arrowDrawAnimation: false, lifeCounterAnimations: false, battlefieldFlash: false,
+      }).zoneChangeAnimation).toBe(true);
+      expect(migrateSetting({ user: '*app', version: 5, animationsChosen: false }).zoneChangeAnimation).toBe(true);
     });
   });
 });

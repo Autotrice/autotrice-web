@@ -252,34 +252,12 @@ describe('Login — signed-out actions', () => {
     expect(getByRole('dialog', { name: /RegistrationDialog\.title/ })).toBeInTheDocument();
   });
 
-  test('shows card art with its name, and shuffles to a different card', () => {
-    const { container, getByRole } = renderWithProviders(<Login />, { preloadedState: disconnectedState });
-    const firstSrc = container.querySelector('img[src*="art_crop"]')?.getAttribute('src');
-    expect(firstSrc).toBeTruthy();
-
-    fireEvent.click(getByRole('button', { name: 'Login.art.shuffle' }));
-
-    expect(container.querySelector('img[src*="art_crop"]')?.getAttribute('src')).not.toBe(firstSrc);
-  });
-
-  test('never requests remote art when "Card art on the sign-in screen" is off', () => {
-    hoisted.useSettings.mockReturnValue(
-      makeSettingsHook({ status: LoadingState.READY, value: makeSettings({ signInCardArt: false }) })
-    );
+  test('shows the bundled backdrop and never requests card art', () => {
     const { container, queryByRole } = renderWithProviders(<Login />, { preloadedState: disconnectedState });
 
     expect(container.querySelector('img[src*="scryfall"]')).toBeNull();
     expect(container.querySelector('.login-art-fallback')).not.toBeNull();
-    expect(queryByRole('button', { name: 'Login.art.shuffle' })).toBeNull();
-  });
-
-  test('falls back to the bundled gradient when the art cannot load', () => {
-    const { container, getByRole } = renderWithProviders(<Login />, { preloadedState: disconnectedState });
-    fireEvent.error(container.querySelector('img[src*="art_crop"]')!);
-
-    expect(container.querySelector('img[src*="art_crop"]')).toBeNull();
-    expect(container.querySelector('.login-art-fallback')).not.toBeNull();
-    expect(getByRole('button', { name: 'Login.art.shuffle' })).toBeEnabled();
+    expect(queryByRole('button', { name: /shuffle|card art/i })).toBeNull();
   });
 });
 

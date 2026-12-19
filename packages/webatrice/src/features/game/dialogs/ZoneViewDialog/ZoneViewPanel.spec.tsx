@@ -328,6 +328,23 @@ describe('ZoneViewPanel', () => {
       fireEvent.contextMenu(dialog().querySelector<HTMLElement>('[data-card-id="2"]')!);
       expect(onCardContextMenu).toHaveBeenCalledWith(expect.anything(), FOREST, { shownIds: ['1', '3', '2'], columnIds: ['2'] });
     });
+
+    it('hands a double-clicked card to the caller, and only a double-click', async () => {
+      const onCardDoubleClick = vi.fn();
+      const onCardContextMenu = vi.fn();
+      await renderPanel({ onCardDoubleClick, onCardContextMenu });
+      const cell = dialog().querySelector<HTMLElement>('[data-card-id="1"]')!;
+
+      fireEvent.click(cell);
+      expect(onCardDoubleClick).not.toHaveBeenCalled();
+
+      fireEvent.doubleClick(cell);
+      expect(onCardDoubleClick).toHaveBeenCalledTimes(1);
+      expect(onCardDoubleClick).toHaveBeenCalledWith(BEARS);
+
+      fireEvent.contextMenu(cell);
+      expect(onCardContextMenu).toHaveBeenCalledWith(expect.anything(), BEARS, { shownIds: ['1', '3', '2'], columnIds: ['1'] });
+    });
   });
 
   describe('marquee', () => {

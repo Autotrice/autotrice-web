@@ -26,10 +26,13 @@ export const SOUND_THEMES: Readonly<Record<string, readonly SoundName[]>> = {
 
 export const TEST_SOUND: SoundName = 'player_join';
 
+export const CUSTOM_SOUND_THEME = 'Custom';
+
 export interface SoundOptions {
   enabled: boolean;
   theme: string;
   volume: number;
+  customSounds?: Readonly<Record<string, string>>;
 }
 
 export const MAX_SOUND_GAIN = 0.6;
@@ -38,12 +41,18 @@ export function volumeToGain(percent: number): number {
   return (Math.min(Math.max(percent, 0), 100) / 100) * MAX_SOUND_GAIN;
 }
 
-export function resolveSoundTheme(theme: string): string {
+export function resolveSoundTheme(theme: string, customSounds?: Readonly<Record<string, string>>): string {
+  if (theme === CUSTOM_SOUND_THEME) {
+    return customSounds && Object.keys(customSounds).length > 0 ? CUSTOM_SOUND_THEME : DEFAULT_SOUND_THEME;
+  }
   return Object.prototype.hasOwnProperty.call(SOUND_THEMES, theme) ? theme : DEFAULT_SOUND_THEME;
 }
 
-export function soundUrl(theme: string, name: SoundName): string | null {
-  const resolved = resolveSoundTheme(theme);
+export function soundUrl(theme: string, name: SoundName, customSounds?: Readonly<Record<string, string>>): string | null {
+  const resolved = resolveSoundTheme(theme, customSounds);
+  if (resolved === CUSTOM_SOUND_THEME) {
+    return customSounds?.[name] ?? null;
+  }
   if (!SOUND_THEMES[resolved].includes(name)) {
     return null;
   }
@@ -59,7 +68,7 @@ export class SoundEngine {
       this.stop();
       return;
     }
-    const url = soundUrl(options.theme, name);
+    const url = soundUrl(options.theme, name, options.customSounds);
     if (!url) {
       return;
     }

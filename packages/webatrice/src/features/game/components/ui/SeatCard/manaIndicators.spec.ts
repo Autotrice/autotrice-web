@@ -10,6 +10,7 @@ import {
   resolveCardManaCost,
   resolveLandMana,
   resolveLandTapOptions,
+  resolveLandTapSideEffect,
   resolveTapManaProduction,
   stripReminderAndQuotedText,
   type LandManaContext,
@@ -166,6 +167,18 @@ describe('resolveLandMana — static lands', () => {
 
     expect(resolveLandMana({ name: 'Forest', faceDown: true }, forest, ctx)).toBeNull();
     expect(resolveLandMana({ name: 'Grizzly Bears' }, bear, ctx)).toBeNull();
+  });
+
+  it('knows a basic land by its name when the card data has not loaded', () => {
+    const ctx = makeCtx([]);
+
+    expect(resolveLandMana({ name: 'Forest' }, undefined, ctx)).toEqual({ colors: ['G'] });
+    expect(resolveLandMana({ name: 'Swamp' }, { typeLine: '' }, ctx)).toEqual({ colors: ['B'] });
+    expect(resolveLandTapOptions({ name: 'Island' }, undefined, ctx)).toEqual(['U']);
+    expect(resolveLandMana({ name: 'Wastes' }, undefined, ctx)).toEqual({ colors: ['C'] });
+    expect(resolveLandMana({ name: 'Snow-Covered Forest' }, undefined, ctx)).toEqual({ colors: ['G'] });
+    // A name that is not a basic land still resolves to nothing unknown.
+    expect(resolveLandMana({ name: 'Grizzly Bears' }, undefined, ctx)).toBeNull();
   });
 });
 
@@ -714,5 +727,46 @@ describe('hasSelfSacrificeManaAbility (cockatrice-commander#1199)', () => {
     expect(hasSelfSacrificeManaAbility({ name: 'Food' }, artifact('{2}, {T}, Sacrifice this artifact: You gain 3 life.'))).toBe(false);
     expect(hasSelfSacrificeManaAbility({ name: 'Clue' }, artifact('{2}, Sacrifice this artifact: Draw a card.'))).toBe(false);
     expect(hasSelfSacrificeManaAbility({ name: 'Treasure' }, undefined)).toBe(false);
+  });
+});
+
+describe('mana sources are read from rules text, not from the card name', () => {
+  const land = (text: string): SeatCardMeta => ({ typeLine: 'Land', text });
+  const board: [string, SeatCardMeta][] = [
+    ['Own Legend', { typeLine: 'Legendary Enchantment Creature', colors: ['G', 'W'], manaCost: '{G}{W}' }],
+    ['Their Swamp', { typeLine: 'Basic Land — Swamp' }],
+  ];
+  const colorsOf = (meta: SeatCardMeta) => resolveBattlefieldMana({ id: '1', name: 'Any Card' }, meta, makeCtx(
+    [...board, ['Any Card', meta]],
+    { ownBattlefield: [{ id: '2', name: 'Own Legend' }], opponentBattlefield: [{ name: 'Their Swamp' }], commanderColorIdentity: ['R'] },
+  ))?.colors;
+
+  it.each<[string, SeatCardMeta, string[]]>([
+    ['commander identity', land('{T}: Add one mana of any color in your commander\'s color identity.'), ['R']],
+    ['an opponent\'s lands', land('{T}: Add one mana of any color that a land an opponent controls could produce.'), ['B']],
+    ['a permanent\'s color', land('{T}: Choose a color of a permanent you control. Add one mana of that color.'), ['W', 'G']],
+    ['each color you control', {
+      typeLine: 'Creature', text: '{T}: For each color among permanents you control, add one mana of that color.',
+    }, ['W', 'G']],
+    ['any color, some of it restricted', land(
+      '{T}: Add {C}.\n{T}: Add one mana of any color. Spend this mana only to cast a legendary spell.\n'
+      + '{T}: Add one mana of any color among legendary permanents you control.',
+    ), ['W', 'U', 'B', 'R', 'G']],
+  ])('reads %s', (_label, meta, colors) => {
+    expect(colorsOf(meta)).toEqual(colors);
+  });
+
+  it('reads the life a land costs to tap', () => {
+    expect(resolveLandTapSideEffect('Any Land', land('{T}: Add {C}.\n{T}: Add {W} or {U}. This land deals 1 damage to you.')))
+      .toEqual({ lifeLossOn: 'colored', lifeLossAmount: 1 });
+    expect(resolveLandTapSideEffect('Any Land', land('{T}, Pay 1 life: Add one mana of any color.')))
+      .toEqual({ lifeLossOn: 'colored', lifeLossAmount: 1 });
+    expect(resolveLandTapSideEffect('Any Land', land('Whenever this land becomes tapped, it deals 1 damage to you.')))
+      .toEqual({ lifeLossOn: 'any', lifeLossAmount: 1 });
+  });
+
+  it('knows nothing from the name alone', () => {
+    expect(resolveLandMana({ name: 'Command Tower' }, { typeLine: 'Land' }, makeCtx([]))).toBeNull();
+    expect(resolveLandTapSideEffect('City of Brass', { typeLine: 'Land' })).toBeNull();
   });
 });

@@ -4,6 +4,7 @@
     "folderActions": "Folder actions for {name}",
     "newSubfolder": "New folder inside",
     "shareFolder": "Share folder…",
+    "shareSelectedDecks": "Share several decks…",
     "makeFolderPublic": "Make folder public",
     "makeFolderPrivate": "Make folder private",
     "sort": "Sort decks",
@@ -36,6 +37,15 @@
     "clear": "Clear filters",
     "pending": "Checking {count, plural, one {# deck} other {# decks}}…",
     "tags": "Filter by tag",
-    "bracketOption": "Bracket {level}"
+    "bracketOption": "Bracket {level}",
+    "selection": {
+      "label": "Actions for the selected decks",
+      "selectAll": "Select all",
+      "clear": "Clear",
+      "move": "Move",
+      "download": "Download",
+      "delete": "Delete",
+      "share": "Share"
+    }
   }
 }

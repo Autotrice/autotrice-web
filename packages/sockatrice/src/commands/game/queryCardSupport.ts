@@ -66,6 +66,10 @@ export interface CardAbility {
   isManaAbility: boolean;
   /** A hand keyword ability (Cycling, TypeCycling): run with `cycle` from the hand, never as a battlefield activation. */
   isCycling: boolean;
+  /** Zone the ability is activated from (`"table"`, `"hand"`, `"grave"`, ...); `"table"` when the server does not say. */
+  zone: string;
+  /** Key of an ability a static grants (`Command_ActivateAbility.abilityKey`); empty for a printed ability. */
+  abilityKey: string;
   /** The server can run the whole chain; otherwise `reason` says why not. */
   automated: boolean;
   reason: string;
@@ -91,15 +95,21 @@ export function toCardSupport(resp: Response_CardSupport): CardSupport {
     reasons: [...resp.reasons],
     summary: resp.summary ?? '',
     faceNames: [...resp.faceNames],
-    abilities: resp.abilities.map((a) => ({
-      index: a.abilityIndex ?? 0,
-      text: a.text ?? '',
-      cost: a.cost ?? '',
-      isManaAbility: a.isManaAbility ?? false,
-      isCycling: a.isCycling ?? false,
-      automated: a.automated ?? false,
-      reason: a.reason ?? '',
-    })),
+    abilities: resp.abilities.map((a) => {
+      // zone / ability_key are newer fields: an older pinned proto or server omits them.
+      const zoned = a as { zone?: string; abilityKey?: string };
+      return {
+        index: a.abilityIndex ?? 0,
+        text: a.text ?? '',
+        cost: a.cost ?? '',
+        isManaAbility: a.isManaAbility ?? false,
+        isCycling: a.isCycling ?? false,
+        zone: zoned.zone || 'table',
+        abilityKey: zoned.abilityKey ?? '',
+        automated: a.automated ?? false,
+        reason: a.reason ?? '',
+      };
+    }),
     altCosts: (resp.altCosts ?? []).map((a) => ({
       index: a.index ?? 0,
       text: a.text ?? '',

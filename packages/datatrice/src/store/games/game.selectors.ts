@@ -17,6 +17,7 @@ const EMPTY_PLAYER_IDS: readonly number[] = [];
 const EMPTY_EFFECTS: readonly string[] = [];
 const EMPTY_STACK_ORDER: readonly Enriched.StackOrderRef[] = [];
 const EMPTY_LETHAL_ALERTS: readonly Enriched.LethalAlert[] = [];
+const EMPTY_GAME_END_EFFECTS: readonly Enriched.GameEndEffect[] = [];
 const EMPTY_PINGS: { [playerId: number]: number } = {};
 const EMPTY_ATTACHMENTS: ReadonlyMap<number, AttachedChild[]> = new Map();
 const EMPTY_PLAYERS: Enriched.PlayerEntry[] = [];
@@ -310,6 +311,10 @@ export const Selectors = {
 
   getLethalAlerts: ({ games }: State, gameId: number): readonly Enriched.LethalAlert[] =>
     games.games[gameId]?.lethalAlerts ?? EMPTY_LETHAL_ALERTS,
+
+  /** LosesGame/WinsGame advisories: each offers the named player a concede they may decline. */
+  getGameEndEffects: ({ games }: State, gameId: number): readonly Enriched.GameEndEffect[] =>
+    games.games[gameId]?.gameEndEffects ?? EMPTY_GAME_END_EFFECTS,
 
   getHandSizeAlert: ({ games }: State, gameId: number): Enriched.HandSizeAlert | undefined =>
     games.games[gameId]?.handSizeAlert,

@@ -9,14 +9,19 @@ import type { CustomControlProps } from '../registry';
 
 export default function SoundTestButton({ id, labelId, disabled }: CustomControlProps) {
   const { t } = useTranslation();
-  const { soundEnabled, soundTheme, masterVolume } = usePreferences();
+  const { soundEnabled, soundTheme, masterVolume, customSoundTheme } = usePreferences();
 
   return (
     <Button
       id={id}
       aria-labelledby={labelId}
       disabled={disabled || !soundEnabled}
-      onClick={() => soundEngine.test({ enabled: soundEnabled, theme: soundTheme, volume: masterVolume })}
+      onClick={() => soundEngine.test({
+        enabled: soundEnabled,
+        theme: soundTheme,
+        volume: masterVolume,
+        customSounds: customSoundTheme,
+      })}
       icon={<Play size={14} aria-hidden />}
     >
       {t('SettingsSound.test.button')}

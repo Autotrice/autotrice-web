@@ -340,11 +340,12 @@ describe('public/preflight.js', () => {
     });
   });
 
-  it('carries exactly the English strings of the i18n sources', () => {
+  it('carries exactly the English strings the preflight screen renders', () => {
     const block = (name: string) => new RegExp(`${name}: \\{([\\s\\S]*?)\\n    \\}`).exec(PREFLIGHT)![1];
     const embedded = (name: string) => new Function(`return {${block(name)}};`)();
 
-    expect(embedded('Unsupported')).toEqual(unsupportedI18n.Unsupported);
+    const { title, subtitle1, subtitle2, missing } = unsupportedI18n.Unsupported;
+    expect(embedded('Unsupported')).toEqual({ title, subtitle1, subtitle2, missing });
     expect(embedded('BrowserFeature')).toEqual(browserFeatureI18n.BrowserFeature);
   });
 });
@@ -360,6 +361,11 @@ describe('getBrowserSupport', () => {
   });
 
   it('reports full support when the preflight did not run', () => {
+    expect(getBrowserSupport()).toEqual({ missingRequired: [], missingOptional: [] });
+  });
+
+  it('reports full support when Cockatrice has no preflight result', () => {
+    window.Cockatrice = {};
     expect(getBrowserSupport()).toEqual({ missingRequired: [], missingOptional: [] });
   });
 });

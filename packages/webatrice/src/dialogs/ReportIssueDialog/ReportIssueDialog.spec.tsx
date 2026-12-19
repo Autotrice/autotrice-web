@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 
 import { connectedState, renderWithProviders } from '../../__test-utils__';
 import { buildSeatGameState, type SeatGameSpec } from '../../features/game/__test-utils__/seatFixtures';
-import TopBar from '../../feature-wrappers/layout/TopBar';
+import NavRail from '../../feature-wrappers/layout/NavRail';
 import GameDock from '../../features/game/components/GameDock/GameDock';
 import {
   buildGitHubIssueUrl,
@@ -75,11 +75,11 @@ describe('ReportIssueDialog entry points', () => {
     vi.restoreAllMocks();
   });
 
-  it('opens from TopBar and launches a pre-filled GitHub issue URL', () => {
+  it('opens from the sidebar and launches a pre-filled GitHub issue URL', () => {
     const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
-    renderWithProviders(<TopBar />, { preloadedState: connectedState, route: '/server' });
+    renderWithProviders(<NavRail />, { preloadedState: connectedState, route: '/server' });
 
-    fireEvent.click(screen.getByTestId('topbar-report-issue'));
+    fireEvent.click(screen.getByTestId('rail-report-issue'));
     expect(screen.getByRole('dialog', { name: 'Report an issue' })).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('Summary'), { target: { value: 'Deck editor lag' } });

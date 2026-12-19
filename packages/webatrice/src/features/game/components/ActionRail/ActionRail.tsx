@@ -12,9 +12,12 @@ import SagaSacrificeBanner from '../TurnBar/SagaSacrificeBanner';
 import ServerPromptBanner from '../TurnBar/ServerPromptBanner';
 import UndoResolveBanner from '../TurnBar/UndoResolveBanner';
 import { setPromptMode } from '../../hooks/boardInteractionMode';
+import type { PendingTarget } from '../../hooks/usePendingTarget';
 import { useGameId } from '../ui/GameIdContext';
 import { useGameReadOnly } from '../ui/GameReadOnlyContext';
 import { DecisionDockHost, useDecisionDock } from './DecisionDock';
+import { GAME_FOCUS_RING } from '../ui/focusRing';
+import { usePendingTargetContext } from '../ui/PendingTargetContext';
 
 /** The responder already has the floating prompt panel; this chip keeps the primary slot honest while it is open. */
 function PromptResponderChip() {
@@ -37,6 +40,40 @@ function PromptResponderChip() {
     >
       <span className="truncate max-w-[440px]" title={label}>{label}</span>
       {secondsLeft != null && <span className="text-text-muted">{t('ServerPromptBanner.secondsLeft', { count: secondsLeft })}</span>}
+    </span>
+  );
+}
+
+const PICK_BUTTON_CLASS = cx(
+  'flex h-7 items-center rounded-ui-sm bg-accent/15 px-2.5 text-[12px] font-medium text-text-primary',
+  'hover:bg-accent/25 board-motion transition-colors disabled:opacity-50',
+  GAME_FOCUS_RING,
+);
+
+/** Controls for a multi-target arrow pick: its progress, Done once the minimum is in, and Skip. */
+function TargetPickBar({ pick }: { pick: Extract<PendingTarget, { kind: 'arrow' }> }) {
+  const { t } = useTranslation();
+  const { finish, cancel } = usePendingTargetContext();
+  return (
+    <span
+      data-testid="target-pick-bar"
+      className="pointer-events-auto flex items-center gap-1 rounded-ui-md border border-accent/70 bg-bg-surface/95 p-1 shadow-lg"
+    >
+      <span className="flex h-7 items-center px-2 text-[12px] font-medium text-text-primary">
+        {t('ActionRail.targetPick', { card: pick.source.name, picked: pick.picked, min: pick.min, max: pick.max })}
+      </span>
+      <button
+        type="button"
+        data-testid="target-pick-done"
+        className={PICK_BUTTON_CLASS}
+        disabled={pick.picked < pick.min}
+        onClick={finish}
+      >
+        {t('ActionRail.targetDone')}
+      </button>
+      <button type="button" data-testid="target-pick-skip" className={PICK_BUTTON_CLASS} onClick={cancel}>
+        {t('ActionRail.targetSkip')}
+      </button>
     </span>
   );
 }
@@ -88,6 +125,8 @@ export default function ActionRail() {
   }, [gameId, hasPrompt, canAnswer]);
   const playerDecisionDue = !readOnly && (dock?.hasPlayerInitiated ?? false);
   const showDock = hasPrompt ? playerDecisionDue : dockCount > 0;
+  const { pending } = usePendingTargetContext();
+  const arrowPick = pending?.kind === 'arrow' && pending.max > 1 ? pending : null;
   let primary = null;
   if (hasPrompt) {
     const promptItem = canAnswer && !readOnly ? <PromptResponderChip /> : <ServerPromptBanner inline />;
@@ -101,6 +140,8 @@ export default function ActionRail() {
         </>
       )
       : promptItem;
+  } else if (arrowPick && !readOnly) {
+    primary = <TargetPickBar pick={arrowPick} />;
   } else if (showDock) {
     primary = <DecisionDockHost />;
   } else if (combatVisible && !readOnly) {

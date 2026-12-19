@@ -986,4 +986,52 @@ describe('ManaCastGateContext', () => {
       expect(payCost.mock.calls.filter(([, p]) => !p.preview && p.cardId === 525)).toHaveLength(0);
     });
   });
+
+  describe('one shared cost panel', () => {
+    it('hands the cast panel over to the server plan in place, keeping the chosen X', async () => {
+      const { gate, payCost, commitToStack } = setup({
+        mana: { g: 1, u: 3 },
+        payCostImpl: (_gameId, params, onResult) => {
+          if (params.payment) {
+            onResult({
+              status: 'plan',
+              plan: makePayCostPlan({
+                status: 'needsChoice',
+                paid: false,
+                cost: '2 G',
+                baseCost: 'X G',
+                xPaid: 3,
+                pool: { w: 0, u: 3, b: 0, r: 0, g: 1, c: 0 },
+                spend: { w: 0, u: 3, b: 0, r: 0, g: 1, c: 0 },
+                restrictedPool: { w: 0, u: 0, b: 0, r: 0, g: 2, c: 0 },
+                restrictionRefusals: ['2 G from Ancient Ziggurat pay only for creature spells'],
+              }),
+            });
+            return;
+          }
+          onResult({
+            status: 'plan',
+            plan: makePayCostPlan({ status: 'needsChoice', paid: false, cost: '1 G', baseCost: 'X G' }),
+          });
+        },
+      });
+      const commit = commitToStack(23, 223, 'Goldvein Hydra');
+
+      act(() => gate().gateMove(move({ cardsToMove: { card: [{ cardId: 23 }] } }), commit));
+      expect(screen.getByTestId('cast-mana-dialog')).toHaveAttribute('data-cost-panel');
+
+      fireEvent.change(screen.getByLabelText('CastManaDialog.xLabel'), { target: { value: '3' } });
+      fireEvent.click(screen.getByRole('button', { name: 'CastManaDialog.payAndCast' }));
+
+      await waitFor(() => expect(screen.getByTestId('pay-cost-dialog')).toBeInTheDocument());
+      expect(screen.queryByTestId('cast-mana-dialog')).not.toBeInTheDocument();
+      expect(document.querySelectorAll('[data-cost-panel]')).toHaveLength(1);
+      expect(screen.getByRole('spinbutton')).toHaveValue(3);
+      expect(payCost).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({ cardId: 223, x: 3 }),
+        expect.any(Function),
+      );
+    });
+  });
 });

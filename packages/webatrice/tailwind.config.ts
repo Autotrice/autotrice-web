@@ -105,6 +105,8 @@ export default {
   plugins: [
     plugin(({ addVariant }) => {
       addVariant('light', ':root[data-theme="light"] &');
+      // Touch screens (a finger, not a mouse): grow hit areas without changing how controls look.
+      addVariant('coarse', '@media (pointer: coarse)');
     }),
     plugin(({ matchUtilities, theme }) => {
       matchUtilities<FontSizeValue>(

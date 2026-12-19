@@ -124,6 +124,10 @@ export class ModeratorResponseImpl implements WebsocketTypes.IModeratorResponse 
     this.store.dispatch(ServerActions.reportResolved({ reportId, dismissed, requestId }));
   }
 
+  reportReopened(reportId: number, requestId?: string): void {
+    this.store.dispatch(ServerActions.reportReopened({ reportId, requestId }));
+  }
+
   reportStats(stats: Response_ReportStats, requestId?: string): void {
     this.store.dispatch(ServerActions.reportStats({ stats, requestId }));
   }

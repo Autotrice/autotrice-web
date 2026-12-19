@@ -13,6 +13,7 @@ import {
   counterSpellKindForCard,
   formatCardCounters,
   hasPlusOneCounter,
+  isCounterNonland,
   opponentControlsMoreLands,
 } from './counterRules';
 import { LORE_COUNTER_ID } from './sagaRules';
@@ -37,6 +38,15 @@ function makeCard(
 }
 
 describe('counterRules', () => {
+  it('reads a basic land from its name when its card data has not loaded', () => {
+    expect(isCounterNonland('Forest', { typeLine: '' })).toBe(false);
+    expect(isCounterNonland('Snow-Covered Island', undefined)).toBe(false);
+    expect(isCounterNonland('Wastes', undefined)).toBe(false);
+    // Real card data wins over the name, and non-lands stay non-lands.
+    expect(isCounterNonland('Forest', { typeLine: 'Creature' })).toBe(true);
+    expect(isCounterNonland('Grizzly Bears', { typeLine: '' })).toBe(true);
+    expect(isCounterNonland('Grizzly Bears', { typeLine: 'Creature — Bear' })).toBe(true);
+  });
   it('registers all 8 battlefield counter-manipulation permanents and both instant spells', () => {
     expect(counterAbilitiesForCard('Power Conduit').map((a) => a.id)).toEqual(['power_conduit']);
     expect(counterAbilitiesForCard('Hex Parasite').map((a) => a.id)).toEqual(['hex_parasite']);

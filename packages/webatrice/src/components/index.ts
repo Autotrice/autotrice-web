@@ -51,8 +51,11 @@ export type { NotifyOptions, NotifyResult } from './Notifications';
 export { default as PlaymatImage } from './PlaymatImage/PlaymatImage';
 export { GameLinkButton, GameLinkJoinHost, renderGameLinks, requestGameLinkJoin } from './GameLink';
 export { default as PlaymatCropEditor } from './PlaymatCropEditor/PlaymatCropEditor';
+export { default as PlaymatCropPreview } from './PlaymatCropEditor/PlaymatCropPreview';
 export { default as PlaymatUploadPanel } from './PlaymatUploadPanel/PlaymatUploadPanel';
 export type { PlaymatUploadPanelProps, PlaymatUploadSelection } from './PlaymatUploadPanel/PlaymatUploadPanel';
+export { default as StartupTips, StartupTipsHost } from './StartupTips/StartupTips';
+export type { StartupTipsProps, StartupTipsHostProps } from './StartupTips/StartupTips';
 
 export * from './ds';
 export * from './Foil';

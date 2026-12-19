@@ -111,6 +111,50 @@ describe('StackCardMenu', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
 
+    it('taps a suggested source when picked before paying', async () => {
+      const { game } = renderMenu(1, 50, { ...SPEC, automateCardEffects: true });
+      const withSource = plan({
+        sources: [{
+          cardId: 90,
+          cardName: 'Llanowar Elves',
+          abilityIndex: 1,
+          abilityKey: 'add-ability:90:1',
+          produces: 'G',
+          choose: true,
+          amount: 1,
+        }],
+      });
+      vi.mocked(game.payCost).mockImplementation((_gameId, _params, onResult) => onResult({ status: 'plan', plan: withSource }));
+      chooseMenuPath('Pay cost...');
+      await waitFor(() => expect(screen.getByRole('dialog')).toBeInTheDocument());
+      fireEvent.click(screen.getByRole('button', { name: 'PayCostDialog.sourceChoose G' }));
+      fireEvent.click(screen.getByRole('button', { name: 'PayCostDialog.confirm' }));
+      expect(game.payCost).toHaveBeenLastCalledWith(
+        1,
+        {
+          cardId: 50,
+          payment: { ...NONE, u: 2 },
+          sources: [{ cardId: 90, abilityIndex: 1, abilityKey: 'add-ability:90:1', choice: ['G'] }],
+        },
+        expect.any(Function),
+      );
+    });
+
+    it('offers pay by hand inside the shared panel and leaves the spell on the stack', async () => {
+      const { game } = renderMenu(1, 50, { ...SPEC, automateCardEffects: true });
+      vi.mocked(game.payCost).mockImplementation((_gameId, _params, onResult) => onResult({ status: 'plan', plan: plan() }));
+      chooseMenuPath('Pay cost...');
+      await waitFor(() => expect(screen.getByRole('dialog')).toHaveAttribute('data-cost-panel'));
+      fireEvent.click(screen.getByRole('button', { name: 'PayCostDialog.payByHand' }));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(game.moveCard).not.toHaveBeenCalled();
+      expect(game.payCost).not.toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({ payment: expect.anything() }),
+        expect.any(Function),
+      );
+    });
+
     it('shows a refusal and leaves the spell where it is', async () => {
       const { game } = renderMenu(1, 50, { ...SPEC, automateCardEffects: true });
       vi.mocked(game.payCost).mockImplementation((_gameId, _params, onResult) => onResult({ status: 'refused' }));

@@ -31,7 +31,7 @@ export enum RouteEnum {
   UNSUPPORTED = '/unsupported',
   // Rendered in a browser popup window spawned by the game sidebar
   // (window.open with a `webatrice-card-preview` target). Renders
-  // only the card preview — no Layout/TopBar/AuthGuard — and mirrors
+  // only the card preview — no Layout/sidebar/AuthGuard — and mirrors
   // whatever the main window broadcasts on `webatrice-card-preview`.
   CARD_PREVIEW_POPUP = '/card-preview-popup',
 }

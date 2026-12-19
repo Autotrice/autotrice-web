@@ -1,6 +1,7 @@
 import { CaseReducer, PayloadAction } from '@reduxjs/toolkit';
 import { clone, create } from '@bufbuild/protobuf';
 import {
+  DeckVersionInfo,
   Response_DeckList,
   Response_DeckListSchema,
   ServerInfo_DeckShareSummary,
@@ -186,6 +187,11 @@ export const deckReducers = {
     const { deckId, deck } = action.payload;
     state.downloadedDeck = { deckId, deck };
   }) as CaseReducer<ServerState, PayloadAction<{ deckId: number; deck: string; requestId?: string }>>,
+
+  deckHistoryListed: ((state, action) => {
+    const { deckId, versions } = action.payload;
+    state.deckHistory = { deckId, versions: [...versions] };
+  }) as CaseReducer<ServerState, PayloadAction<{ deckId: number; versions: DeckVersionInfo[]; requestId?: string }>>,
 
   deckVisibilityChanged: ((state, action) => {
     const { deckId, folderPath, isPublic } = action.payload;

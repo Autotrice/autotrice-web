@@ -1,14 +1,16 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { ChevronDown, Sparkles } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { games } from '@cockatrice/datatrice';
 import { useAppSelector } from '@app/store';
-import { Menu, MenuItem, type MenuAnchor } from '@app/components';
+import { Menu, type MenuAnchor } from '@app/components';
 import { cx } from '@app/utils';
 
+import { useCardPreviewActions } from '../ui/CardPreviewContext';
 import { useGameId } from '../ui/GameIdContext';
 import { GAME_FOCUS_RING } from '../ui/focusRing';
+import { groupEffectLines, parseEffectLines, type EffectGroup } from './effectLines';
 
 const NONE: readonly string[] = [];
 
@@ -18,15 +20,121 @@ const chipClass = cx(
   GAME_FOCUS_RING,
 );
 
+const rowClass = cx(
+  'flex w-full items-start gap-2 px-3 py-1.5 text-left text-sm text-text-secondary',
+  'hover:bg-bg-elevated focus:bg-bg-elevated focus:outline-none',
+  'board-motion transition-colors',
+);
+
+const sourceClass = 'font-semibold text-text-primary';
+
+const durationPillClass =
+  'ml-1 inline-flex shrink-0 items-center rounded-full border border-border-subtle bg-bg-elevated px-1.5 py-px '
+  + 'align-middle text-[10px] font-medium text-text-secondary';
+
+/** Static map so the i18n checker sees every duration key. */
+const DURATION_KEYS = {
+  endOfTurn: 'EffectsStatus.duration.endOfTurn',
+  nextTurn: 'EffectsStatus.duration.nextTurn',
+  endOfCombat: 'EffectsStatus.duration.endOfCombat',
+} as const;
+
+/** One effect group: its source (a card or an emblem) and every effect that source causes. */
+function EffectGroupItem({ group }: { group: EffectGroup }) {
+  const { t } = useTranslation();
+  const { setHoveredCard, showCardInfo } = useCardPreviewActions();
+  // Whether this row put the preview up, so leaving it never clears another card's preview.
+  const previewing = useRef(false);
+  const card = { name: group.source };
+  // The first description keeps the ": " separator; later ones are continuation lines.
+  const firstDescription = group.lines.findIndex((line) => line.description);
+
+  const startPreview = () => {
+    if (group.emblem) {
+      return;
+    }
+    previewing.current = true;
+    setHoveredCard(card);
+  };
+  const stopPreview = () => {
+    if (!previewing.current) {
+      return;
+    }
+    previewing.current = false;
+    setHoveredCard(null);
+  };
+  const openCardInfo = () => {
+    if (!group.emblem) {
+      showCardInfo(card);
+    }
+  };
+
+  return (
+    <div
+      role="menuitem"
+      tabIndex={-1}
+      className={rowClass}
+      data-effect-emblem={group.emblem ? 'true' : undefined}
+      onKeyDown={(event) => {
+        if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) {
+          return;
+        }
+        event.preventDefault();
+        openCardInfo();
+      }}
+    >
+      {group.emblem && <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" aria-hidden="true" />}
+      <span className="min-w-0 whitespace-normal">
+        <span
+          data-effect-source
+          role={group.emblem ? undefined : 'button'}
+          tabIndex={group.emblem ? undefined : 0}
+          title={group.emblem ? undefined : t('EffectsStatus.lookup', { source: group.source })}
+          className={group.emblem ? sourceClass : cx(sourceClass, 'underline-offset-2 hover:underline', GAME_FOCUS_RING)}
+          onMouseEnter={startPreview}
+          onMouseLeave={stopPreview}
+          onFocus={startPreview}
+          onBlur={stopPreview}
+          onClick={openCardInfo}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter' && event.key !== ' ') {
+              return;
+            }
+            event.preventDefault();
+            openCardInfo();
+          }}
+        >
+          {group.source}
+        </span>
+        {group.lines.map((line, index) =>
+          line.description ? (
+            <span key={index} className="block text-text-muted">
+              {index === firstDescription ? `: ${line.description}` : line.description}
+              {line.duration && (
+                <span data-effect-duration className={durationPillClass}>
+                  {t(DURATION_KEYS[line.duration])}
+                </span>
+              )}
+            </span>
+          ) : null,
+        )}
+      </span>
+    </div>
+  );
+}
+
 /**
  * The lasting effects in force, from the server (cockatrice-commander#1225): emblems, until-end-of-turn and delayed
- * effects, one line each. A chip in the turn bar with the count; clicking it lists the lines. Renders nothing while
- * none are in force.
+ * effects, grouped by the source that caused them. A chip in the turn bar with the count; clicking it lists the
+ * groups, each split into the source and every effect it causes, with a pill naming the duration when the server
+ * text does. A non-emblem source previews its card on hover/focus and opens it on click. Renders nothing while none
+ * are in force.
  */
 export default function EffectsStatus() {
   const { t } = useTranslation();
   const gameId = useGameId();
   const effects = useAppSelector((state) => (gameId != null ? games.Selectors.getEffects(state, gameId) : NONE));
+  const groups = useMemo(() => groupEffectLines(parseEffectLines(effects)), [effects]);
   const [anchor, setAnchor] = useState<MenuAnchor | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
@@ -52,11 +160,8 @@ export default function EffectsStatus() {
       </button>
       {anchor && (
         <Menu anchor={anchor} label={label} onClose={() => setAnchor(null)} triggerRef={triggerRef} className="max-w-md">
-          {effects.map((line, index) => (
-            // Each line is read-only: selecting it does nothing and keeps the list open.
-            <MenuItem key={`${index}:${line}`} onSelect={() => {}} closeOnSelect={false}>
-              <span className="whitespace-normal">{line}</span>
-            </MenuItem>
+          {groups.map((group) => (
+            <EffectGroupItem key={group.source} group={group} />
           ))}
         </Menu>
       )}

@@ -4,6 +4,7 @@ import { ChevronDown } from 'lucide-react';
 
 import { shortcuts, useAppSelector } from '@app/store';
 
+import { isBrowserReserved } from '../browserReserved';
 import { allActionIds, defaults } from '../defaults';
 import { ActionId, ShortcutGroupId, ShortcutScope } from '../types';
 import SequenceEdit from './SequenceEdit';
@@ -86,6 +87,18 @@ const ShortcutsTab = () => {
       }
     }
     return conflicts;
+  }, [overrides]);
+
+  // Sequences the browser owns, per action, from the effective (overridden) bindings.
+  const reservedByAction = useMemo(() => {
+    const reserved = new Map<ActionId, string[]>();
+    for (const id of allActionIds) {
+      const sequences = (overrides[id] ?? defaults[id].sequences).filter(isBrowserReserved);
+      if (sequences.length > 0) {
+        reserved.set(id, sequences);
+      }
+    }
+    return reserved;
   }, [overrides]);
 
   const filteredGroups = useMemo(() => {
@@ -186,6 +199,7 @@ const ShortcutsTab = () => {
                         key={id}
                         actionId={id}
                         conflicts={conflictsByAction.get(id) ?? []}
+                        reservedSequences={reservedByAction.get(id) ?? []}
                         onEdit={() => setEditingActionId(id)}
                       />
                     ))}

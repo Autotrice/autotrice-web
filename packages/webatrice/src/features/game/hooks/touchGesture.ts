@@ -1,4 +1,6 @@
 export const TOUCH_SLOP_PX = 10;
+/** A finger resting this long without moving is a press-and-hold (a right-click), not a tap. */
+export const LONG_PRESS_MS = 500;
 
 export type TouchPanAxis = 'x' | 'y';
 
@@ -16,11 +18,12 @@ export function touchPanAxisOf(target: EventTarget | null): TouchPanAxis | null 
   return axis === 'x' || axis === 'y' ? axis : null;
 }
 
-/** Calls `onTap` when this touch lifts in place; a swipe or a native scroll never counts. */
+/** Calls `onTap` when this touch lifts in place; a swipe, a native scroll or a press-and-hold never counts. */
 export function onTouchTap(
   start: { pointerId: number; clientX: number; clientY: number },
   onTap: () => void,
 ): void {
+  const startedAt = performance.now();
   const finish = (event: PointerEvent) => {
     if (event.pointerId !== start.pointerId) {
       return;
@@ -29,6 +32,7 @@ export function onTouchTap(
     window.removeEventListener('pointercancel', finish);
     if (
       event.type === 'pointerup'
+      && performance.now() - startedAt < LONG_PRESS_MS
       && Math.abs(event.clientX - start.clientX) <= TOUCH_SLOP_PX
       && Math.abs(event.clientY - start.clientY) <= TOUCH_SLOP_PX
     ) {

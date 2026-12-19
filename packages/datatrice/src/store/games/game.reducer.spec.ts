@@ -2900,6 +2900,327 @@ describe('2K: Log-only actions', () => {
     });
   });
 
+  describe('state-based action notices', () => {
+    type SbaDetails = { cardId: number; cardName: string; value: number; reason: string };
+    const sbaNotice = (noticeType: Event_GameLogNotice_NoticeType, details: SbaDetails) => Actions.gameLogNotice({
+      gameId: 1, playerId: 1, noticeType, details: { zoneName: 'table', ...details },
+    });
+    const namedState = () => makeState({
+      games: { 1: makeGameEntry({
+        players: {
+          1: makePlayerEntry({ properties: makePlayerProperties({ playerId: 1, userInfo: { name: 'Alice' } }) }),
+        },
+      }) },
+    });
+
+    it.each([
+      [Event_GameLogNotice_NoticeType.SBA_LEGEND_RULE, 'sbaLegendRule', 'Jace', 2, 'put one into the graveyard'],
+      [Event_GameLogNotice_NoticeType.SBA_ZERO_TOUGHNESS, 'sbaZeroToughness', 'Bears', 0, 'moved to its owner\'s graveyard'],
+      [Event_GameLogNotice_NoticeType.SBA_UNATTACHED_AURA, 'sbaUnattachedAura', 'Rancor', 0, 'attach it or sacrifice it'],
+    ])('GAME_LOG_NOTICE %i → one %s message with its params', (noticeType, kind, cardName, value, reason) => {
+      const result = gamesReducer(namedState(), sbaNotice(
+        noticeType as Event_GameLogNotice_NoticeType,
+        { cardId: 7, cardName: cardName as string, value: value as number, reason: reason as string },
+      ));
+      const msgs = result.games[1].messages;
+      expect(msgs).toHaveLength(1);
+      expect(msgs[0].descriptor).toEqual({
+        kind,
+        params: { actor: { id: 1, name: 'Alice' }, cardName, count: value, reason },
+      });
+    });
+
+    it.each([
+      [Event_GameLogNotice_NoticeType.SBA_LEGEND_RULE, 'sbaLegendRule'],
+      [Event_GameLogNotice_NoticeType.SBA_ZERO_TOUGHNESS, 'sbaZeroToughness'],
+      [Event_GameLogNotice_NoticeType.SBA_UNATTACHED_AURA, 'sbaUnattachedAura'],
+    ])('GAME_LOG_NOTICE %i overflow (card_id -1) → counts the notices left out', (noticeType, kind) => {
+      const result = gamesReducer(namedState(), sbaNotice(
+        noticeType as Event_GameLogNotice_NoticeType,
+        { cardId: -1, cardName: '', value: 3, reason: '' },
+      ));
+      const msgs = result.games[1].messages;
+      expect(msgs).toHaveLength(1);
+      expect(msgs[0].descriptor?.kind).toBe(kind);
+      expect(msgs[0].descriptor?.params).toMatchObject({ cardName: '', count: 3 });
+      expect(msgs[0].message).toMatch(/^3 more /);
+    });
+  });
+
+  describe('zone redirect, prevention and alternative-cast notices', () => {
+    interface NoticeDetails {
+      cardId?: number; cardName?: string; zoneName?: string; value?: number; reason?: string;
+    }
+    const notice = (noticeType: Event_GameLogNotice_NoticeType, details: NoticeDetails) => Actions.gameLogNotice({
+      gameId: 1,
+      playerId: 1,
+      noticeType,
+      details: { cardId: 0, cardName: '', zoneName: '', value: 0, reason: '', ...details },
+    });
+    const namedState = () => makeState({
+      games: { 1: makeGameEntry({
+        players: {
+          1: makePlayerEntry({ properties: makePlayerProperties({ playerId: 1, userInfo: { name: 'Alice' } }) }),
+        },
+      }) },
+    });
+    const actor = { id: 1, name: 'Alice' };
+    const descriptorFor = (noticeType: Event_GameLogNotice_NoticeType, details: NoticeDetails) => {
+      const result = gamesReducer(namedState(), notice(noticeType, details));
+      const msgs = result.games[1].messages;
+      expect(msgs).toHaveLength(1);
+      return msgs[0].descriptor;
+    };
+
+    it('ZONE_ALL_CAPPED → the number left for the players', () => {
+      expect(descriptorFor(Event_GameLogNotice_NoticeType.ZONE_ALL_CAPPED, { cardName: 'Wrath of God', value: 5 }))
+        .toEqual({ kind: 'zoneAllCapped', params: { actor, cardName: 'Wrath of God', count: 5 } });
+    });
+
+    it('GRAVEYARD_CARD_MOVED → card, destination zone and the graveyard owner', () => {
+      expect(descriptorFor(Event_GameLogNotice_NoticeType.GRAVEYARD_CARD_MOVED, {
+        cardName: 'Bolt', zoneName: 'hand', reason: 'Alice',
+      })).toEqual({
+        kind: 'graveyardCardMoved',
+        params: { actor, cardName: 'Bolt', zoneName: 'hand', reason: 'Alice' },
+      });
+    });
+
+    it('GRAVEYARD_REDIRECTED → the redirecting permanent, destination, count and card names', () => {
+      expect(descriptorFor(Event_GameLogNotice_NoticeType.GRAVEYARD_REDIRECTED, {
+        cardName: 'Rest in Peace', zoneName: 'rfg', value: 3, reason: 'Bolt, Bear, Opt',
+      })).toEqual({
+        kind: 'graveyardRedirected',
+        params: { actor, cardName: 'Rest in Peace', zoneName: 'rfg', count: 3, reason: 'Bolt, Bear, Opt' },
+      });
+    });
+
+    it('REGENERATED → the permanent and the damage removed', () => {
+      expect(descriptorFor(Event_GameLogNotice_NoticeType.REGENERATED, { cardName: 'Bear', value: 3 }))
+        .toEqual({ kind: 'regenerated', params: { actor, cardName: 'Bear', count: 3 } });
+    });
+
+    it('DAMAGE_PREVENTED → the shielded card, the amount and the shield source', () => {
+      expect(descriptorFor(Event_GameLogNotice_NoticeType.DAMAGE_PREVENTED, {
+        cardName: 'Bear', value: 2, reason: 'Shield of Duty',
+      })).toEqual({
+        kind: 'damagePrevented',
+        params: { actor, cardName: 'Bear', count: 2, reason: 'Shield of Duty' },
+      });
+    });
+
+    it('ALT_CAST_EXILED → the card and which alternative cast exiled it', () => {
+      expect(descriptorFor(Event_GameLogNotice_NoticeType.ALT_CAST_EXILED, {
+        cardName: 'Think Twice', zoneName: 'rfg', reason: 'flashback',
+      })).toEqual({
+        kind: 'altCastExiled',
+        params: { actor, cardName: 'Think Twice', reason: 'flashback' },
+      });
+    });
+
+    it('SPELL_LEFT_STACK → the spell and where it went', () => {
+      expect(descriptorFor(Event_GameLogNotice_NoticeType.SPELL_LEFT_STACK, {
+        cardName: 'Bolt', zoneName: 'hand',
+      })).toEqual({
+        kind: 'spellLeftStack',
+        params: { actor, cardName: 'Bolt', zoneName: 'hand' },
+      });
+    });
+
+    it.each([
+      Event_GameLogNotice_NoticeType.ZONE_ALL_CAPPED,
+      Event_GameLogNotice_NoticeType.GRAVEYARD_CARD_MOVED,
+      Event_GameLogNotice_NoticeType.GRAVEYARD_REDIRECTED,
+      Event_GameLogNotice_NoticeType.REGENERATED,
+      Event_GameLogNotice_NoticeType.DAMAGE_PREVENTED,
+      Event_GameLogNotice_NoticeType.ALT_CAST_EXILED,
+      Event_GameLogNotice_NoticeType.SPELL_LEFT_STACK,
+    ])('GAME_LOG_NOTICE %i with card_id -1 → no card name', (noticeType) => {
+      const descriptor = descriptorFor(noticeType, {
+        cardId: -1, cardName: 'Hidden', zoneName: 'hand', value: 2, reason: 'Shield',
+      });
+      expect((descriptor?.params as { cardName?: string }).cardName).toBe('');
+    });
+  });
+
+  describe('pairing, paid cost, ended statics, land limit and cast restriction notices', () => {
+    interface NoticeDetails {
+      cardId?: number; cardName?: string; zoneName?: string; value?: number; reason?: string;
+    }
+    const notice = (noticeType: Event_GameLogNotice_NoticeType, details: NoticeDetails) => Actions.gameLogNotice({
+      gameId: 1,
+      playerId: 1,
+      noticeType,
+      details: { cardId: 0, cardName: '', zoneName: '', value: 0, reason: '', ...details },
+    });
+    const namedState = () => makeState({
+      games: { 1: makeGameEntry({
+        players: {
+          1: makePlayerEntry({ properties: makePlayerProperties({ playerId: 1, userInfo: { name: 'Alice' } }) }),
+        },
+      }) },
+    });
+    const actor = { id: 1, name: 'Alice' };
+    const descriptorFor = (noticeType: Event_GameLogNotice_NoticeType, details: NoticeDetails) => {
+      const result = gamesReducer(namedState(), notice(noticeType, details));
+      const msgs = result.games[1].messages;
+      expect(msgs).toHaveLength(1);
+      return msgs[0].descriptor;
+    };
+
+    it('COMMANDER_PAIRING → the second commander, the pairing verdict and the rule', () => {
+      expect(descriptorFor(Event_GameLogNotice_NoticeType.COMMANDER_PAIRING, {
+        cardName: 'Kediss', value: 1, reason: 'both have partner',
+      })).toEqual({
+        kind: 'commanderPairing',
+        params: { actor, cardName: 'Kediss', paired: true, reason: 'both have partner' },
+      });
+    });
+
+    it('COMMANDER_PAIRING value 0 → the two may not be a pair', () => {
+      expect(descriptorFor(Event_GameLogNotice_NoticeType.COMMANDER_PAIRING, {
+        cardName: 'Kediss', value: 0, reason: 'color identity mismatch',
+      })).toEqual({
+        kind: 'commanderPairing',
+        params: { actor, cardName: 'Kediss', paired: false, reason: 'color identity mismatch' },
+      });
+    });
+
+    it('COST_PAID → the card, the mana spent and the reason', () => {
+      expect(descriptorFor(Event_GameLogNotice_NoticeType.COST_PAID, {
+        cardName: 'Force of Will', value: 2, reason: '2 life; no blue source',
+      })).toEqual({
+        kind: 'costPaid',
+        params: { actor, cardName: 'Force of Will', count: 2, reason: '2 life; no blue source' },
+      });
+    });
+
+    it('EFFECT_STATICS_ENDED → how many static abilities ended', () => {
+      expect(descriptorFor(Event_GameLogNotice_NoticeType.EFFECT_STATICS_ENDED, { value: 3 }))
+        .toEqual({ kind: 'effectStaticsEnded', params: { actor, count: 3 } });
+    });
+
+    it('LAND_PLAY_LIMIT → the land and how many lands were played', () => {
+      expect(descriptorFor(Event_GameLogNotice_NoticeType.LAND_PLAY_LIMIT, { cardName: 'Forest', value: 2 }))
+        .toEqual({ kind: 'landPlayLimit', params: { actor, cardName: 'Forest', count: 2 } });
+    });
+
+    it('CAST_RESTRICTED → the spell and the static it was cast despite', () => {
+      expect(descriptorFor(Event_GameLogNotice_NoticeType.CAST_RESTRICTED, {
+        cardName: 'Lightning Bolt', reason: 'Rule of Law: one spell per turn',
+      })).toEqual({
+        kind: 'castRestricted',
+        params: { actor, cardName: 'Lightning Bolt', reason: 'Rule of Law: one spell per turn' },
+      });
+    });
+
+    it.each([
+      Event_GameLogNotice_NoticeType.COMMANDER_PAIRING,
+      Event_GameLogNotice_NoticeType.COST_PAID,
+      Event_GameLogNotice_NoticeType.LAND_PLAY_LIMIT,
+      Event_GameLogNotice_NoticeType.CAST_RESTRICTED,
+    ])('GAME_LOG_NOTICE %i with card_id -1 → no card name', (noticeType) => {
+      const descriptor = descriptorFor(noticeType, {
+        cardId: -1, cardName: 'Hidden', zoneName: 'table', value: 1, reason: 'hidden',
+      });
+      expect((descriptor?.params as { cardName?: string }).cardName).toBe('');
+    });
+  });
+
+  describe('library look, aura, phase stop, grouped offer and shortcut notices', () => {
+    interface NoticeDetails {
+      cardId?: number; cardName?: string; zoneName?: string; value?: number; reason?: string; remaining?: number;
+    }
+    const notice = (noticeType: Event_GameLogNotice_NoticeType, details: NoticeDetails) => Actions.gameLogNotice({
+      gameId: 1,
+      playerId: 1,
+      noticeType,
+      details: { cardId: 0, cardName: '', zoneName: '', value: 0, reason: '', ...details },
+    });
+    const namedState = () => makeState({
+      games: { 1: makeGameEntry({
+        players: {
+          1: makePlayerEntry({ properties: makePlayerProperties({ playerId: 1, userInfo: { name: 'Alice' } }) }),
+        },
+      }) },
+    });
+    const actor = { id: 1, name: 'Alice' };
+    const descriptorFor = (noticeType: Event_GameLogNotice_NoticeType, details: NoticeDetails) => {
+      const result = gamesReducer(namedState(), notice(noticeType, details));
+      const msgs = result.games[1].messages;
+      expect(msgs).toHaveLength(1);
+      return msgs[0].descriptor;
+    };
+
+    it('LIBRARY_LOOKED → the source, how many were looked at and where they went', () => {
+      expect(descriptorFor(Event_GameLogNotice_NoticeType.LIBRARY_LOOKED, {
+        cardName: 'Opt', value: 3, reason: 'Scry: 1 to hand, 2 to bottom',
+      })).toEqual({
+        kind: 'libraryLooked',
+        params: { actor, cardName: 'Opt', count: 3, reason: 'Scry: 1 to hand, 2 to bottom' },
+      });
+    });
+
+    it('AURA_ATTACHED → the Aura, the permanent it attached to and that id', () => {
+      expect(descriptorFor(Event_GameLogNotice_NoticeType.AURA_ATTACHED, {
+        cardName: 'Rancor', value: 12, reason: 'Grizzly Bears',
+      })).toEqual({
+        kind: 'auraAttached',
+        params: { actor, cardName: 'Rancor', targetCardName: 'Grizzly Bears', targetCardId: 12 },
+      });
+    });
+
+    it('PHASE_STOP → the phase the stopper halted at', () => {
+      expect(descriptorFor(Event_GameLogNotice_NoticeType.PHASE_STOP, { cardId: -1, value: 3 }))
+        .toEqual({ kind: 'phaseStop', params: { actor, phase: 3 } });
+    });
+
+    it('OFFER_GROUP_STOPPED → resolved, still grouped and why it stopped', () => {
+      expect(descriptorFor(Event_GameLogNotice_NoticeType.OFFER_GROUP_STOPPED, {
+        cardName: 'Soulherder', value: 2, remaining: 3, reason: 'a refusal',
+      })).toEqual({
+        kind: 'offerGroupStopped',
+        params: { actor, cardName: 'Soulherder', count: 2, remaining: 3, reason: 'a refusal' },
+      });
+    });
+
+    it('SHORTCUT_DONE → the repeated card, the iterations and the summary', () => {
+      const reason = 'iteration limit; life 40→38, hand 7→7, library 30→28, graveyard 1→2, permanents 5→5';
+      expect(descriptorFor(Event_GameLogNotice_NoticeType.SHORTCUT_DONE, {
+        cardName: 'Sensei\'s Divining Top', value: 4, reason,
+      })).toEqual({
+        kind: 'shortcutDone',
+        params: { actor, cardName: 'Sensei\'s Divining Top', count: 4, reason },
+      });
+    });
+
+    it('SHORTCUT_REFUSED → the reason and nothing changed', () => {
+      expect(descriptorFor(Event_GameLogNotice_NoticeType.SHORTCUT_REFUSED, {
+        cardId: -1, reason: 'not your turn',
+      })).toEqual({ kind: 'shortcutRefused', params: { actor, reason: 'not your turn' } });
+    });
+
+    it.each([
+      Event_GameLogNotice_NoticeType.LIBRARY_LOOKED,
+      Event_GameLogNotice_NoticeType.AURA_ATTACHED,
+      Event_GameLogNotice_NoticeType.OFFER_GROUP_STOPPED,
+      Event_GameLogNotice_NoticeType.SHORTCUT_DONE,
+    ])('GAME_LOG_NOTICE %i with card_id -1 → no card name', (noticeType) => {
+      const descriptor = descriptorFor(noticeType, {
+        cardId: -1, cardName: 'Hidden', zoneName: '', value: 2, reason: 'hidden', remaining: 1,
+      });
+      expect((descriptor?.params as { cardName?: string }).cardName).toBe('');
+    });
+
+    it('an unknown NoticeType produces nothing', () => {
+      const result = gamesReducer(namedState(), Actions.gameLogNotice({
+        gameId: 1, playerId: 1, noticeType: 99 as Event_GameLogNotice_NoticeType,
+        details: { cardId: 7, cardName: 'Hidden', zoneName: '', value: 1, reason: 'hidden' },
+      }));
+      expect(result.games[1].messages).toEqual([]);
+    });
+  });
+
   describe('commander return offers', () => {
     const zoneChange = (playerId: number, zoneName: string, cardId: number, value = 0) => Actions.gameLogNotice({
       gameId: 1, playerId, noticeType: Event_GameLogNotice_NoticeType.COMMANDER_ZONE_CHANGE,
@@ -3746,5 +4067,57 @@ describe('undo resolve and reconnect resume state', () => {
       activePlayerId: 2,
     }));
     expect(nextTurnCleared.games[1].handSizeAlert).toBeUndefined();
+  });
+
+  it('tracks gameEndEffects from GAME_END_EFFECT, replaces the same source, and clears on game end', () => {
+    const base = makeState({
+      games: {
+        1: makeGameEntry({
+          started: true,
+          players: {
+            1: makePlayerEntry({ properties: makePlayerProperties({ playerId: 1 }) }),
+            2: makePlayerEntry({ properties: makePlayerProperties({ playerId: 2 }) }),
+          },
+        }),
+      },
+    });
+    const notice = (playerId: number, cardName: string, reason: string) => Actions.gameLogNotice({
+      gameId: 1,
+      playerId,
+      noticeType: Event_GameLogNotice_NoticeType.GAME_END_EFFECT,
+      details: { cardId: -1, cardName, zoneName: '', value: 0, reason },
+    });
+
+    // A "loses" effect records the outcome and pushes exactly one log line.
+    const withLoss = gamesReducer(base, notice(1, 'Door of Nothingness', 'loses'));
+    expect(withLoss.games[1].gameEndEffects).toHaveLength(1);
+    expect(withLoss.games[1].gameEndEffects?.[0]).toMatchObject({
+      playerId: 1, cardName: 'Door of Nothingness', outcome: 'loses',
+    });
+    expect(withLoss.games[1].messages).toHaveLength(base.games[1].messages.length + 1);
+
+    // A "wins" effect sets the other outcome.
+    const withWin = gamesReducer(withLoss, notice(2, 'Approach of the Second Sun', 'wins'));
+    expect(withWin.games[1].gameEndEffects).toHaveLength(2);
+    expect(withWin.games[1].gameEndEffects?.find((effect) => effect.playerId === 2)?.outcome).toBe('wins');
+
+    // The same card naming the same player again replaces the older effect instead of stacking.
+    const replaced = gamesReducer(withWin, notice(1, 'Door of Nothingness', 'wins'));
+    expect(replaced.games[1].gameEndEffects).toHaveLength(2);
+    expect(replaced.games[1].gameEndEffects?.find((effect) => effect.playerId === 1)?.outcome).toBe('wins');
+
+    // A different source card adds a second effect for the same player.
+    const added = gamesReducer(replaced, notice(1, 'Phage the Untouchable', 'loses'));
+    expect(added.games[1].gameEndEffects).toHaveLength(3);
+
+    // Dismissing removes only the named effect.
+    const dismissedId = added.games[1].gameEndEffects?.[0].id ?? '';
+    const dismissed = gamesReducer(added, Actions.gameEndEffectDismissed({ gameId: 1, id: dismissedId }));
+    expect(dismissed.games[1].gameEndEffects).toHaveLength(2);
+    expect(dismissed.games[1].gameEndEffects?.some((effect) => effect.id === dismissedId)).toBe(false);
+
+    // Ending the game clears whatever is left.
+    const ended = gamesReducer(dismissed, Actions.gameInfoUpdated({ gameId: 1, gameStarted: false }));
+    expect(ended.games[1].gameEndEffects).toBeUndefined();
   });
 });

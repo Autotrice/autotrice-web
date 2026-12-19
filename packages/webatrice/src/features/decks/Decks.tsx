@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { generatePath, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 
@@ -25,8 +25,10 @@ import type { DecksLocationState } from './deckShortcuts';
 import type { FlatDeck } from './deckTree';
 import { CreateDeckDialog } from './dialogs/CreateDeckDialog';
 import { CreateFolderDialog } from './dialogs/CreateFolderDialog';
+import { DeckHistoryDialog } from './dialogs/DeckHistoryDialog';
 import { DeckShareLinksDialog } from './dialogs/DeckShareLinksDialog';
 import { DeckStorageEditDialog } from './dialogs/DeckStorageEditDialog';
+import { DeckStoragePlaymatDialog } from './dialogs/DeckStoragePlaymatDialog';
 import { DeleteDeckDialog } from './dialogs/DeleteDeckDialog';
 import { DeleteFolderDialog } from './dialogs/DeleteFolderDialog';
 import { ImportDeckDialog } from './dialogs/ImportDeckDialog';
@@ -108,11 +110,88 @@ function Decks() {
   const [pendingFolderDelete, setPendingFolderDelete] = useState<DeckFolderEntry | null>(null);
   const [pendingMove, setPendingMove] = useState<FlatDeck | null>(null);
   const [pendingEdit, setPendingEdit] = useState<{ kind: DeckStorageEditKind; deck: FlatDeck } | null>(null);
+  const [historyDeck, setHistoryDeck] = useState<FlatDeck | null>(null);
+  const [bulkMove, setBulkMove] = useState<FlatDeck[] | null>(null);
+  const [bulkDelete, setBulkDelete] = useState<FlatDeck[] | null>(null);
+
+  const [selectedIds, setSelectedIds] = useState<ReadonlySet<number>>(() => new Set());
+  const lastToggledId = useRef<number | null>(null);
+  const clearSelection = useCallback(() => {
+    setSelectedIds(new Set());
+    lastToggledId.current = null;
+  }, []);
+
+  // The selection only makes sense within one folder.
+  const folderPath = list.folder.path;
+  useEffect(() => {
+    clearSelection();
+  }, [folderPath, clearSelection]);
+
+  useEffect(() => {
+    if (selectedIds.size === 0) {
+      return;
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      // A dialog handles its own Escape first (and marks it prevented).
+      if (event.key === 'Escape' && !event.defaultPrevented) {
+        clearSelection();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedIds.size, clearSelection]);
+
+  const toggleSelected = useCallback((deckId: number, event: ReactMouseEvent) => {
+    const displayed = grid.tiles.map((view) => view.deck.id);
+    setSelectedIds((previous) => {
+      const next = new Set(previous);
+      const anchor = lastToggledId.current;
+      if (event.shiftKey && anchor != null && anchor !== deckId) {
+        const from = displayed.indexOf(anchor);
+        const to = displayed.indexOf(deckId);
+        if (from >= 0 && to >= 0) {
+          const [start, end] = from < to ? [from, to] : [to, from];
+          for (let index = start; index <= end; index += 1) {
+            next.add(displayed[index]);
+          }
+          lastToggledId.current = deckId;
+          return next;
+        }
+      }
+      if (next.has(deckId)) {
+        next.delete(deckId);
+      } else {
+        next.add(deckId);
+      }
+      lastToggledId.current = deckId;
+      return next;
+    });
+  }, [grid.tiles]);
+
+  const selectedDecks = useMemo(
+    () => list.decks.filter((deck) => selectedIds.has(deck.id)),
+    [list.decks, selectedIds],
+  );
+  const selectedIdList = useMemo(() => [...selectedIds], [selectedIds]);
+
+  // A deck dragged onto a folder (or the All Decks root) moves there; a multi-selection moves together.
+  const moveDecksToFolder = (targetPath: string, deckIds: number[]) => {
+    const moving = deckIds
+      .map((deckId) => list.decks.find((deck) => deck.id === deckId))
+      .filter((deck): deck is FlatDeck => deck != null && deck.path !== targetPath);
+    if (moving.length === 0) {
+      return;
+    }
+    for (const deck of moving) {
+      list.moveDeck(deck, targetPath);
+    }
+    clearSelection();
+  };
 
   const sharingSupported = useDeckSharingSupported();
   const share = useDeckShareCreate();
   const visibility = useDeckVisibility();
-  const [shareTarget, setShareTarget] = useState<{ deckId: number } | { folderPath: string } | null>(null);
+  const [shareTarget, setShareTarget] = useState<{ deckIds: number[] } | { folderPath: string } | null>(null);
   const [shareLinksOpen, setShareLinksOpen] = useState(false);
   const [openLinkOpen, setOpenLinkOpen] = useState(false);
 
@@ -132,19 +211,28 @@ function Decks() {
   useShortcut('deck.load', () => setImportOpen(true), { scope: ShortcutScope.DECK_EDITOR, enabled: list.isConnected });
   const shareLinks = useDeckShareLinks(shareLinksOpen);
 
-  const startShare = (target: { deckId: number } | { folderPath: string }) => {
+  const startShare = (target: { deckIds: number[] } | { folderPath: string }) => {
     share.reset();
     setShareTarget(target);
   };
 
-  const createShare = (name: string) => {
+  const createShare = (name: string, deckIds: number[]) => {
     if (!shareTarget || !list.isConnected) {
       return;
     }
     share.create('folderPath' in shareTarget
       ? { name, folderPath: shareTarget.folderPath }
-      : { name, items: [{ deckId: shareTarget.deckId }] });
+      : { name, items: deckIds.map((deckId) => ({ deckId })) });
   };
+
+  const shareDecks = useMemo(() => {
+    if (!shareTarget || !('deckIds' in shareTarget)) {
+      return undefined;
+    }
+    return list.decks
+      .filter((deck) => shareTarget.deckIds.includes(deck.id))
+      .map(({ id, name }) => ({ id, name }));
+  }, [shareTarget, list.decks]);
 
   const openShareLink = (link: DeckShareLink) => {
     setOpenLinkOpen(false);
@@ -214,15 +302,37 @@ function Decks() {
   const deckActions = ({ deck }: DeckTileView): DeckActions => ({
     onOpen: () => openDeckById(deck.id),
     onEdit: (kind) => setPendingEdit({ kind, deck }),
+    onHistory: list.isConnected ? () => setHistoryDeck(deck) : undefined,
     editDisabledReason: !list.isConnected
       ? t('Decks.grid.disconnected')
       : list.documents.has(deck.id) ? undefined : t('Decks.grid.stillLoading'),
-    onShare: sharingSupported ? () => startShare({ deckId: deck.id }) : undefined,
+    onShare: sharingSupported ? () => startShare({ deckIds: [deck.id] }) : undefined,
     onTogglePublic: sharingSupported ? () => visibility.toggle({ deckId: deck.id }, deck.visibility) : undefined,
     onMove: canMove ? () => setPendingMove(deck) : undefined,
     onDownload: () => files.download([deck], deck.path),
     onDelete: () => setPendingDelete(deck),
   });
+
+  const selectionActions = selectedDecks.length > 0 ? {
+    count: selectedDecks.length,
+    onSelectAll: () => {
+      setSelectedIds(new Set(grid.tiles.map((view) => view.deck.id)));
+      lastToggledId.current = null;
+    },
+    onClear: clearSelection,
+    onMove: canMove ? () => setBulkMove(selectedDecks) : undefined,
+    onDownload: () => {
+      files.download(selectedDecks, folder.path);
+      clearSelection();
+    },
+    onDelete: () => setBulkDelete(selectedDecks),
+    onShare: sharingSupported && list.isConnected
+      ? () => {
+        startShare({ deckIds: selectedDecks.map((deck) => deck.id) });
+        clearSelection();
+      }
+      : undefined,
+  } : undefined;
 
   const Item = viewMode === 'compact' ? DeckListRow : DeckTile;
   const noDecks = list.decks.length === 0;
@@ -249,6 +359,8 @@ function Decks() {
             : undefined}
           onShareLinks={sharingSupported ? () => setShareLinksOpen(true) : undefined}
           onOpenShareLink={sharingSupported ? () => setOpenLinkOpen(true) : undefined}
+          canDropDecks={list.isConnected}
+          onDeckDrop={moveDecksToFolder}
         />
         <div
           className="relative flex min-h-0 min-w-0 flex-1 flex-col"
@@ -293,6 +405,9 @@ function Decks() {
               onDownload: () => files.download(list.decksUnder(currentFolder.path), currentFolder.path),
               onDelete: () => setPendingFolderDelete(currentFolder),
               onShare: sharingSupported ? () => startShare({ folderPath: currentFolder.path }) : undefined,
+              onShareDecks: sharingSupported
+                ? () => startShare({ deckIds: list.decks.map((deck) => deck.id) })
+                : undefined,
               onTogglePublic: sharingSupported
                 ? () => visibility.toggle({ folderPath: currentFolder.path }, currentFolder.visibility)
                 : undefined,
@@ -302,6 +417,7 @@ function Decks() {
             viewMode={viewMode}
             onViewModeChange={setViewMode}
             onRefresh={list.refresh}
+            selection={selectionActions}
           />
           <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-12 pt-4">
             <div ref={listRef} className="focus:outline-none">
@@ -338,6 +454,12 @@ function Decks() {
                         actions={deckActions(view)}
                         onPrefetch={prefetchDeckEditor}
                         automation={automation.get(view.deck.id)}
+                        canDrag={list.isConnected}
+                        selectedIds={selectedIdList}
+                        selection={{
+                          selected: selectedIds.has(view.deck.id),
+                          onToggle: (event) => toggleSelected(view.deck.id, event),
+                        }}
                       />
                     </li>
                   ))}
@@ -376,14 +498,63 @@ function Decks() {
         />
       )}
 
+      {bulkMove && bulkMove.length > 0 && (
+        <MoveDeckDialog
+          deck={bulkMove[0]}
+          folderPaths={list.folderPaths}
+          onCancel={() => setBulkMove(null)}
+          onMove={(target) => {
+            for (const deck of bulkMove) {
+              list.moveDeck(deck, target);
+            }
+            setBulkMove(null);
+            clearSelection();
+          }}
+        />
+      )}
+
+      {bulkDelete && (
+        <DeleteDeckDialog
+          deckName={t('Decks.selection.deleteConfirm', { count: bulkDelete.length })}
+          onCancel={() => setBulkDelete(null)}
+          onConfirm={() => {
+            for (const deck of bulkDelete) {
+              list.deleteDeck(deck);
+            }
+            setBulkDelete(null);
+            clearSelection();
+          }}
+        />
+      )}
+
       {pendingEdit && list.documents.has(pendingEdit.deck.id) && (
-        <DeckStorageEditDialog
-          key={`${pendingEdit.kind}:${pendingEdit.deck.id}`}
-          kind={pendingEdit.kind}
-          deck={pendingEdit.deck}
-          xml={list.documents.get(pendingEdit.deck.id)!}
-          onSaved={list.detailsSaved}
-          onClose={() => setPendingEdit(null)}
+        pendingEdit.kind === 'playmat' ? (
+          <DeckStoragePlaymatDialog
+            key={`playmat:${pendingEdit.deck.id}`}
+            deck={pendingEdit.deck}
+            xml={list.documents.get(pendingEdit.deck.id)!}
+            onSaved={list.detailsSaved}
+            onClose={() => setPendingEdit(null)}
+          />
+        ) : (
+          <DeckStorageEditDialog
+            key={`${pendingEdit.kind}:${pendingEdit.deck.id}`}
+            kind={pendingEdit.kind}
+            deck={pendingEdit.deck}
+            xml={list.documents.get(pendingEdit.deck.id)!}
+            onSaved={list.detailsSaved}
+            onClose={() => setPendingEdit(null)}
+          />
+        )
+      )}
+
+      {historyDeck && list.documents.has(historyDeck.id) && (
+        <DeckHistoryDialog
+          key={historyDeck.id}
+          deck={historyDeck}
+          xml={list.documents.get(historyDeck.id)!}
+          onRestored={list.detailsSaved}
+          onClose={() => setHistoryDeck(null)}
         />
       )}
 
@@ -430,6 +601,7 @@ function Decks() {
         open={shareTarget != null}
         defaultName={t('DeckSharing.defaultDecksName')}
         state={share.state}
+        decks={shareDecks}
         onClose={() => {
           share.reset();
           setShareTarget(null);

@@ -8,7 +8,7 @@ export const TOKEN_COLORS = ['w', 'u', 'b', 'r', 'g', 'm', 'c'] as const;
 export type TokenColor = (typeof TOKEN_COLORS)[number];
 
 export interface TokenData {
-  color: TokenColor;
+  colors: TokenColor[];
   pt: string;
   annotation: string;
 }
@@ -25,9 +25,10 @@ export function createCustomToken(name: string): Token {
 
 export function readTokenData(token: Token): TokenData {
   const props = token.prop?.value ?? {};
-  const color = (props.colors?.value ?? '').charAt(0).toLowerCase();
+  const raw = (props.colors?.value ?? '').toLowerCase();
+  const colors = TOKEN_COLORS.filter((color) => raw.includes(color));
   return {
-    color: (TOKEN_COLORS as readonly string[]).includes(color) ? color as TokenColor : 'c',
+    colors: colors.some((color) => color !== 'c') ? colors.filter((color) => color !== 'c') : colors,
     pt: props.pt?.value ?? '',
     annotation: token.text?.value ?? '',
   };
@@ -35,13 +36,14 @@ export function readTokenData(token: Token): TokenData {
 
 export function applyTokenData(token: Token, data: TokenData): Token {
   const { colors: _colors, pt: _pt, ...rest } = token.prop?.value ?? {};
+  const colors = data.colors.filter((color) => color !== 'c').join('').toUpperCase();
   return {
     ...token,
     text: { value: data.annotation },
     prop: {
       value: {
         ...rest,
-        ...(data.color !== 'c' ? { colors: { value: data.color.toUpperCase() } } : {}),
+        ...(colors ? { colors: { value: colors } } : {}),
         ...(data.pt ? { pt: { value: data.pt } } : {}),
       },
     },
@@ -57,7 +59,7 @@ export const buildAddTokenSchema = (t: TFunction) => z.object({
 export type AddTokenValues = z.infer<ReturnType<typeof buildAddTokenSchema>>;
 
 export const buildTokenDataSchema = (t: TFunction) => z.object({
-  color: z.enum(TOKEN_COLORS),
+  colors: z.array(z.enum(TOKEN_COLORS)),
   pt: z.string().max(TOKEN_FIELD_MAX_LENGTH, t('EditTokens.validation.tooLong', { max: TOKEN_FIELD_MAX_LENGTH })),
   annotation: z.string().max(TOKEN_FIELD_MAX_LENGTH, t('EditTokens.validation.tooLong', { max: TOKEN_FIELD_MAX_LENGTH })),
 });

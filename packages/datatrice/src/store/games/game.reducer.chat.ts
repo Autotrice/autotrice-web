@@ -14,6 +14,7 @@ import {
   gameSecondsNow,
   invalidateCommanderReturns,
   pushEventMessage,
+  upsertGameEndEffect,
   upsertLethalAlert,
 } from './game.reducer.helpers';
 import {
@@ -21,8 +22,10 @@ import {
   formatUndoDrawFailed,
   formatCommanderDamageLethal,
   formatCommanderZoneChange,
+  formatCommanderPairing,
   formatEmptyLibraryDraw,
   formatHandSizeExceeded,
+  formatGameEndEffect,
   formatLifeLethal,
   formatCardResolved,
   formatCardPartiallyResolved,
@@ -34,9 +37,28 @@ import {
   formatLethalDamage,
   formatLoyaltyZero,
   formatSagaSacrifice,
+  formatSbaLegendRule,
+  formatSbaZeroToughness,
+  formatSbaUnattachedAura,
+  formatZoneAllCapped,
+  formatGraveyardCardMoved,
+  formatGraveyardRedirected,
+  formatRegenerated,
+  formatDamagePrevented,
+  formatAltCastExiled,
+  formatSpellLeftStack,
+  formatCastRestricted,
+  formatLibraryLooked,
+  formatAuraAttached,
+  formatPhaseStop,
+  formatOfferGroupStopped,
+  formatShortcutDone,
+  formatShortcutRefused,
   formatUndoResolveFailed,
   formatTriggerFloodCapped,
   formatEotBuffsCleared,
+  formatEffectStaticsEnded,
+  formatLandPlayLimit,
   formatControlChanged,
   formatSpellCountered,
   formatEnteredTapped,
@@ -46,6 +68,7 @@ import {
   formatManaAdded,
   formatCycled,
   formatAltCostPaid,
+  formatCostPaid,
   formatManaRefused,
   formatManaUndone,
   formatUndoManaFailed,
@@ -59,6 +82,11 @@ import {
 } from './messageLog';
 
 export const TRIGGER_OFFERED_NOTICE_TYPE = Event_GameLogNotice_NoticeType.TRIGGER_OFFERED;
+
+/** A notice with card_id -1 has no card (an SBA overflow, or a card the player can't see): drop the name. */
+function noticeCardName(details: { cardId: number; cardName: string } | undefined): string {
+  return details && details.cardId >= 0 ? details.cardName : '';
+}
 
 export const chatReducers = {
   gameSay: ((state, action) => {
@@ -151,6 +179,14 @@ export const chatReducers = {
         pushEventMessage(game, playerId, formatHandSizeExceeded(game, playerId, count), time);
         break;
       }
+      case Event_GameLogNotice_NoticeType.GAME_END_EFFECT: {
+        // Advisory only: the effect named the player, but nothing ends here. Offer a concede they may decline.
+        const cardName = details?.cardName ?? '';
+        const outcome = details?.reason === 'wins' ? 'wins' : 'loses';
+        upsertGameEndEffect(game, playerId, cardName, outcome, time);
+        pushEventMessage(game, playerId, formatGameEndEffect(game, playerId, cardName, outcome), time);
+        break;
+      }
       case Event_GameLogNotice_NoticeType.MONARCH_DRAW:
         pushEventMessage(game, playerId, formatMonarchDraw(game, playerId), time);
         break;
@@ -223,6 +259,115 @@ export const chatReducers = {
         }
         break;
       }
+      case Event_GameLogNotice_NoticeType.SBA_LEGEND_RULE:
+        pushEventMessage(
+          game, playerId,
+          formatSbaLegendRule(
+            game, playerId, noticeCardName(details), details?.value ?? 0, details?.reason ?? ''),
+          time);
+        break;
+      case Event_GameLogNotice_NoticeType.SBA_ZERO_TOUGHNESS:
+        pushEventMessage(
+          game, playerId,
+          formatSbaZeroToughness(
+            game, playerId, noticeCardName(details), details?.value ?? 0, details?.reason ?? ''),
+          time);
+        break;
+      case Event_GameLogNotice_NoticeType.SBA_UNATTACHED_AURA:
+        pushEventMessage(
+          game, playerId,
+          formatSbaUnattachedAura(
+            game, playerId, noticeCardName(details), details?.value ?? 0, details?.reason ?? ''),
+          time);
+        break;
+      case Event_GameLogNotice_NoticeType.ZONE_ALL_CAPPED:
+        pushEventMessage(
+          game, playerId,
+          formatZoneAllCapped(game, playerId, noticeCardName(details), details?.value ?? 0),
+          time);
+        break;
+      case Event_GameLogNotice_NoticeType.GRAVEYARD_CARD_MOVED:
+        pushEventMessage(
+          game, playerId,
+          formatGraveyardCardMoved(
+            game, playerId, noticeCardName(details), details?.zoneName ?? '', details?.reason ?? ''),
+          time);
+        break;
+      case Event_GameLogNotice_NoticeType.GRAVEYARD_REDIRECTED:
+        pushEventMessage(
+          game, playerId,
+          formatGraveyardRedirected(
+            game, playerId, noticeCardName(details), details?.zoneName ?? '', details?.value ?? 0,
+            details?.reason ?? ''),
+          time);
+        break;
+      case Event_GameLogNotice_NoticeType.REGENERATED:
+        pushEventMessage(
+          game, playerId,
+          formatRegenerated(game, playerId, noticeCardName(details), details?.value ?? 0),
+          time);
+        break;
+      case Event_GameLogNotice_NoticeType.DAMAGE_PREVENTED:
+        pushEventMessage(
+          game, playerId,
+          formatDamagePrevented(
+            game, playerId, noticeCardName(details), details?.value ?? 0, details?.reason ?? ''),
+          time);
+        break;
+      case Event_GameLogNotice_NoticeType.ALT_CAST_EXILED:
+        pushEventMessage(
+          game, playerId,
+          formatAltCastExiled(game, playerId, noticeCardName(details), details?.reason ?? ''),
+          time);
+        break;
+      case Event_GameLogNotice_NoticeType.SPELL_LEFT_STACK:
+        pushEventMessage(
+          game, playerId,
+          formatSpellLeftStack(game, playerId, noticeCardName(details), details?.zoneName ?? ''),
+          time);
+        break;
+      case Event_GameLogNotice_NoticeType.CAST_RESTRICTED:
+        pushEventMessage(
+          game, playerId,
+          formatCastRestricted(game, playerId, noticeCardName(details), details?.reason ?? ''),
+          time);
+        break;
+      case Event_GameLogNotice_NoticeType.LIBRARY_LOOKED:
+        pushEventMessage(
+          game, playerId,
+          formatLibraryLooked(
+            game, playerId, noticeCardName(details), details?.value ?? 0, details?.reason ?? ''),
+          time);
+        break;
+      case Event_GameLogNotice_NoticeType.AURA_ATTACHED:
+        pushEventMessage(
+          game, playerId,
+          formatAuraAttached(
+            game, playerId, noticeCardName(details), details?.reason ?? '', details?.value ?? -1),
+          time);
+        break;
+      case Event_GameLogNotice_NoticeType.PHASE_STOP:
+        pushEventMessage(game, playerId, formatPhaseStop(game, playerId, details?.value ?? 0), time);
+        break;
+      case Event_GameLogNotice_NoticeType.OFFER_GROUP_STOPPED:
+        pushEventMessage(
+          game, playerId,
+          formatOfferGroupStopped(
+            game, playerId, noticeCardName(details), details?.value ?? 0, details?.remaining ?? 0,
+            details?.reason ?? ''),
+          time);
+        break;
+      case Event_GameLogNotice_NoticeType.SHORTCUT_DONE:
+        pushEventMessage(
+          game, playerId,
+          formatShortcutDone(
+            game, playerId, noticeCardName(details), details?.value ?? 0, details?.reason ?? ''),
+          time);
+        break;
+      case Event_GameLogNotice_NoticeType.SHORTCUT_REFUSED:
+        pushEventMessage(
+          game, playerId, formatShortcutRefused(game, playerId, details?.reason ?? ''), time);
+        break;
       case Event_GameLogNotice_NoticeType.UNDO_RESOLVE_FAILED:
         pushEventMessage(
           game, playerId, formatUndoResolveFailed(game, playerId, details?.cardName ?? '', details?.reason ?? ''), time);
@@ -232,6 +377,15 @@ export const chatReducers = {
         break;
       case Event_GameLogNotice_NoticeType.EOT_BUFFS_CLEARED:
         pushEventMessage(game, playerId, formatEotBuffsCleared(game, playerId, details?.value ?? 0), time);
+        break;
+      case Event_GameLogNotice_NoticeType.EFFECT_STATICS_ENDED:
+        pushEventMessage(game, playerId, formatEffectStaticsEnded(game, playerId, details?.value ?? 0), time);
+        break;
+      case Event_GameLogNotice_NoticeType.LAND_PLAY_LIMIT:
+        pushEventMessage(
+          game, playerId,
+          formatLandPlayLimit(game, playerId, noticeCardName(details), details?.value ?? 0),
+          time);
         break;
       case Event_GameLogNotice_NoticeType.CONTROL_CHANGED:
         pushEventMessage(
@@ -272,6 +426,13 @@ export const chatReducers = {
       case Event_GameLogNotice_NoticeType.ALT_COST_PAID:
         pushEventMessage(
           game, playerId, formatAltCostPaid(game, playerId, details?.cardName ?? '', details?.reason ?? ''), time);
+        break;
+      case Event_GameLogNotice_NoticeType.COST_PAID:
+        pushEventMessage(
+          game, playerId,
+          formatCostPaid(
+            game, playerId, noticeCardName(details), details?.value ?? 0, details?.reason ?? ''),
+          time);
         break;
       case Event_GameLogNotice_NoticeType.CYCLED:
         pushEventMessage(game, playerId, formatCycled(game, playerId, details?.cardName ?? '', details?.value ?? 0), time);
@@ -323,6 +484,13 @@ export const chatReducers = {
         }
         break;
       }
+      case Event_GameLogNotice_NoticeType.COMMANDER_PAIRING:
+        pushEventMessage(
+          game, playerId,
+          formatCommanderPairing(
+            game, playerId, noticeCardName(details), (details?.value ?? 0) === 1, details?.reason ?? ''),
+          time);
+        break;
       case Event_GameLogNotice_NoticeType.DIG_UNTIL:
         if (details?.revealedCards?.length) {
           game.digReveal = {
@@ -341,6 +509,7 @@ export const chatReducers = {
     gameId: number; playerId: number; noticeType: Event_GameLogNotice_NoticeType;
     details?: {
       cardId: number; cardName: string; zoneName: string; value: number; reason: string;
+      remaining?: number;
       revealedCards?: { id: number; name: string; providerId: string }[];
     };
   } & EventTime>>),
@@ -392,6 +561,19 @@ export const chatReducers = {
       game.lethalAlerts = remaining;
     } else {
       delete game.lethalAlerts;
+    }
+  }) as CaseReducer<GamesState, PayloadAction<{ gameId: number; id: string }>>,
+
+  gameEndEffectDismissed: ((state, action) => {
+    const game = state.games[action.payload.gameId];
+    if (!game?.gameEndEffects?.length) {
+      return;
+    }
+    const remaining = game.gameEndEffects.filter((effect) => effect.id !== action.payload.id);
+    if (remaining.length > 0) {
+      game.gameEndEffects = remaining;
+    } else {
+      delete game.gameEndEffects;
     }
   }) as CaseReducer<GamesState, PayloadAction<{ gameId: number; id: string }>>,
 

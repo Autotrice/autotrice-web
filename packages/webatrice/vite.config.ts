@@ -70,6 +70,7 @@ export default defineConfig({
       '@app/feature-widgets/notifications': srcPath('feature-widgets/notifications/index.ts'),
       '@app/feature-widgets/replay-player': srcPath('feature-widgets/replay-player/index.ts'),
       '@app/feature-widgets/known-hosts': srcPath('feature-widgets/known-hosts/index.ts'),
+      '@app/feature-widgets/sync-widget': srcPath('feature-widgets/sync-widget/index.ts'),
       '@app/feature-widgets/moderation': srcPath('feature-widgets/moderation/index.ts'),
       '@app/feature-widgets/shortcuts': srcPath('feature-widgets/shortcuts/index.ts'),
       '@app/feature-widgets/user-games': srcPath('feature-widgets/user-games/index.ts'),

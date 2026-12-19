@@ -18,6 +18,15 @@ export type ArrowPlan =
   | { kind: 'block'; cardId: number; attackerPlayerId: number; attackerCardId: number }
   | { kind: 'attach'; sourcePlayerId: number; sourceCardIds: readonly number[]; target: { playerId: number; cardId: number } };
 
+export interface ArrowModifiers {
+  ctrlKey: boolean;
+  altKey: boolean;
+  shiftKey: boolean;
+}
+
+/** What a right-button drag should do. `resolvesPick` and `suppressed` are not wire commands. */
+export type DragGesturePlan = ArrowPlan | { kind: 'resolvesPick' } | { kind: 'suppressed' };
+
 const isSameCard = (source: ArrowSource, target: ArrowTarget) =>
   target.kind === 'card'
   && target.playerId === source.playerId
@@ -81,6 +90,57 @@ export function planArrow(
   return { kind: fromLocalHand && !toHand ? 'playThenArrow' : 'arrow', source, target };
 }
 
+export interface DragGesture {
+  source: ArrowSource;
+  target: ArrowTarget;
+  localPlayerId: number | undefined;
+  canAttack?: boolean;
+  canBlockAttacker?: (playerId: number, cardId: number) => boolean;
+  canAttackCard?: (playerId: number, cardId: number) => boolean;
+  /** The game automates card effects, so a drag is a rules action instead of a free annotation. */
+  automateCardEffects: boolean;
+  /** A modifier key was held: the drag is a manual, coloured annotation. */
+  annotation: boolean;
+  /** The server pick already in flight, if any. */
+  pending?: 'arrow' | 'attach' | null;
+}
+
+/**
+ * Splits the one right-button drag gesture. With automation off it is exactly `planArrow`.
+ * With automation on it first serves a pick already in flight, then keeps a modifier-key drag
+ * as a manual annotation, then keeps combat declares, and drops the plain arrow draws that the
+ * targeting mode now owns.
+ */
+export function planDragGesture({
+  source,
+  target,
+  localPlayerId,
+  canAttack = false,
+  canBlockAttacker,
+  canAttackCard,
+  automateCardEffects,
+  annotation,
+  pending,
+}: DragGesture): DragGesturePlan {
+  if (isSameCard(source, target)) {
+    return { kind: 'none' };
+  }
+  const plan = planArrow(source, target, localPlayerId, canAttack, canBlockAttacker, canAttackCard);
+  if (!automateCardEffects) {
+    return plan;
+  }
+  if (pending === 'arrow' || pending === 'attach') {
+    return { kind: 'resolvesPick' };
+  }
+  if (annotation) {
+    return { kind: 'arrow', source, target };
+  }
+  if (plan.kind === 'arrow' || plan.kind === 'playThenArrow') {
+    return { kind: 'suppressed' };
+  }
+  return plan;
+}
+
 export function planAttach(sourcePlayerId: number, sourceCardIds: readonly number[], target: ArrowTarget): ArrowPlan {
   if (
     target.kind !== 'card'
@@ -93,7 +153,7 @@ export function planAttach(sourcePlayerId: number, sourceCardIds: readonly numbe
   return { kind: 'attach', sourcePlayerId, sourceCardIds, target: { playerId: target.playerId, cardId: target.cardId } };
 }
 
-export function arrowColorForModifiers(modifiers: { ctrlKey: boolean; altKey: boolean; shiftKey: boolean }): ColorRGBA {
+export function arrowColorForModifiers(modifiers: ArrowModifiers): ColorRGBA {
   if (modifiers.ctrlKey) {
     return ArrowColor.YELLOW;
   }

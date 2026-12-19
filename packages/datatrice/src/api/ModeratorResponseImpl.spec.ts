@@ -185,6 +185,12 @@ describe('ModeratorResponseImpl report queue', () => {
     expect(dispatch).toHaveBeenCalledWith(ServerActions.reportResolved({ reportId: 1, dismissed: true }));
   });
 
+  it('reportReopened dispatches the action with the request id', () => {
+    const { impl, dispatch } = setup();
+    impl.reportReopened(1, 'req-1');
+    expect(dispatch).toHaveBeenCalledWith(ServerActions.reportReopened({ reportId: 1, requestId: 'req-1' }));
+  });
+
   it('reportStats and replayDownloadedByGameId dispatch their payloads', () => {
     const { impl, dispatch } = setup();
     const stats = create(Response_ReportStatsSchema, { totalReports: 2 });

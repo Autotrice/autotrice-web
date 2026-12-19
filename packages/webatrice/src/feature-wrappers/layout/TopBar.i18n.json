@@ -31,15 +31,10 @@
       "phaseTrackPin": "Keep the phase track always visible"
     },
     "tabs": {
-      "label": "Open tabs",
       "close": "Close {title}",
       "spectating": "Spectating"
     },
     "group": {
-      "rooms": "Rooms",
-      "games": "Games",
-      "decks": "Decks",
-      "replays": "Replays",
       "pages": "Page"
     }
   }

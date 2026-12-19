@@ -49,8 +49,28 @@ describe('validTargetsFromResponse', () => {
     expect([...t!.playerKeys]).toEqual(['player:2']);
   });
 
+  it('exposes the server target counts', () => {
+    const t = validTargetsFromResponse({ ...okResponse, minTargets: 2, maxTargets: 3 } as never);
+    expect([t!.minTargets, t!.maxTargets]).toEqual([2, 3]);
+  });
+
+  it('defaults omitted counts to one target', () => {
+    const t = validTargetsFromResponse(okResponse as never);
+    expect([t!.minTargets, t!.maxTargets]).toEqual([1, 1]);
+  });
+
+  it('never lets the maximum fall below the minimum', () => {
+    const t = validTargetsFromResponse({ ...okResponse, minTargets: 3, maxTargets: 1 } as never);
+    expect([t!.minTargets, t!.maxTargets]).toEqual([3, 3]);
+  });
+
+  it('keeps a zero minimum and maximum at zero', () => {
+    const t = validTargetsFromResponse({ ...okResponse, minTargets: 0, maxTargets: 0 } as never);
+    expect([t!.minTargets, t!.maxTargets]).toEqual([0, 0]);
+  });
+
   it('highlights nothing for a non-OK status', () => {
-    expect(validTargetsFromResponse({ ...okResponse, status: 2 } as never)).toBeNull();
+    expect(validTargetsFromResponse({ ...okResponse, status: 2, minTargets: 2, maxTargets: 3 } as never)).toBeNull();
   });
 });
 

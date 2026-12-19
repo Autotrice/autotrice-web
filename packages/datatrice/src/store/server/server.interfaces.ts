@@ -19,6 +19,7 @@ import {
   ServerInfo_UserAlt,
   ServerInfo_UserSession,
   ServerInfo_Warning,
+  DeckVersionInfo,
 } from '@cockatrice/sockatrice/generated';
 import type { WebsocketTypes } from '@cockatrice/sockatrice/types';
 
@@ -69,6 +70,7 @@ export interface ServerState {
   replays: { [gameId: number]: ServerInfo_ReplayMatch };
   backendDecks: Response_DeckList | null;
   downloadedDeck: { deckId: number; deck: string } | null;
+  deckHistory: { deckId: number; versions: DeckVersionInfo[] } | null;
   deckSharesMine: ServerInfo_DeckShareSummary[] | null;
   publicDecks: { [userName: string]: Response_DeckList };
   downloadedReplay: { replayId: number; replayData: Uint8Array } | null;

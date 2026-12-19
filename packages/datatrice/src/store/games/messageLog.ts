@@ -191,10 +191,25 @@ export function formatHandSizeExceeded(game: Enriched.GameEntry, playerId: numbe
   return entry('handSizeExceeded', { actor: logPlayer(game, playerId), count });
 }
 
+export function formatGameEndEffect(
+  game: Enriched.GameEntry,
+  playerId: number,
+  cardName: string,
+  outcome: Enriched.GameEndEffectOutcome,
+): LogEntry {
+  return entry('gameEndEffect', { actor: logPlayer(game, playerId), cardName, outcome });
+}
+
 export function formatCommanderZoneChange(
   game: Enriched.GameEntry, playerId: number, cardName: string, zoneName: string,
 ): LogEntry {
   return entry('commanderZoneChange', { actor: logPlayer(game, playerId), cardName, zoneName });
+}
+
+export function formatCommanderPairing(
+  game: Enriched.GameEntry, playerId: number, cardName: string, paired: boolean, reason: string,
+): LogEntry {
+  return entry('commanderPairing', { actor: logPlayer(game, playerId), cardName, paired, reason });
 }
 
 export function formatCardResolved(game: Enriched.GameEntry, playerId: number, cardName: string): LogEntry {
@@ -237,12 +252,120 @@ export function formatSagaSacrifice(game: Enriched.GameEntry, playerId: number, 
   return entry('sagaSacrifice', { actor: logPlayer(game, playerId), cardName, chapters });
 }
 
+export function formatSbaLegendRule(
+  game: Enriched.GameEntry, playerId: number, cardName: string, count: number, reason: string,
+): LogEntry {
+  return entry('sbaLegendRule', { actor: logPlayer(game, playerId), cardName, count, reason });
+}
+
+export function formatSbaZeroToughness(
+  game: Enriched.GameEntry, playerId: number, cardName: string, toughness: number, reason: string,
+): LogEntry {
+  return entry('sbaZeroToughness', { actor: logPlayer(game, playerId), cardName, count: toughness, reason });
+}
+
+export function formatSbaUnattachedAura(
+  game: Enriched.GameEntry, playerId: number, cardName: string, count: number, reason: string,
+): LogEntry {
+  return entry('sbaUnattachedAura', { actor: logPlayer(game, playerId), cardName, count, reason });
+}
+
+export function formatZoneAllCapped(
+  game: Enriched.GameEntry, playerId: number, cardName: string, count: number,
+): LogEntry {
+  return entry('zoneAllCapped', { actor: logPlayer(game, playerId), cardName, count });
+}
+
+export function formatGraveyardCardMoved(
+  game: Enriched.GameEntry, playerId: number, cardName: string, zoneName: string, reason: string,
+): LogEntry {
+  return entry('graveyardCardMoved', { actor: logPlayer(game, playerId), cardName, zoneName, reason });
+}
+
+export function formatGraveyardRedirected(
+  game: Enriched.GameEntry, playerId: number, cardName: string, zoneName: string, count: number, reason: string,
+): LogEntry {
+  return entry('graveyardRedirected', { actor: logPlayer(game, playerId), cardName, zoneName, count, reason });
+}
+
+export function formatRegenerated(
+  game: Enriched.GameEntry, playerId: number, cardName: string, count: number,
+): LogEntry {
+  return entry('regenerated', { actor: logPlayer(game, playerId), cardName, count });
+}
+
+export function formatDamagePrevented(
+  game: Enriched.GameEntry, playerId: number, cardName: string, count: number, reason: string,
+): LogEntry {
+  return entry('damagePrevented', { actor: logPlayer(game, playerId), cardName, count, reason });
+}
+
+export function formatAltCastExiled(
+  game: Enriched.GameEntry, playerId: number, cardName: string, reason: string,
+): LogEntry {
+  return entry('altCastExiled', { actor: logPlayer(game, playerId), cardName, reason });
+}
+
+export function formatSpellLeftStack(
+  game: Enriched.GameEntry, playerId: number, cardName: string, zoneName: string,
+): LogEntry {
+  return entry('spellLeftStack', { actor: logPlayer(game, playerId), cardName, zoneName });
+}
+
+export function formatCastRestricted(
+  game: Enriched.GameEntry, playerId: number, cardName: string, reason: string,
+): LogEntry {
+  return entry('castRestricted', { actor: logPlayer(game, playerId), cardName, reason });
+}
+
+export function formatLibraryLooked(
+  game: Enriched.GameEntry, playerId: number, cardName: string, count: number, reason: string,
+): LogEntry {
+  return entry('libraryLooked', { actor: logPlayer(game, playerId), cardName, count, reason });
+}
+
+export function formatAuraAttached(
+  game: Enriched.GameEntry, playerId: number, cardName: string, targetCardName: string, targetCardId: number,
+): LogEntry {
+  return entry('auraAttached', { actor: logPlayer(game, playerId), cardName, targetCardName, targetCardId });
+}
+
+export function formatPhaseStop(game: Enriched.GameEntry, playerId: number, phase: number): LogEntry {
+  return entry('phaseStop', { actor: logPlayer(game, playerId), phase });
+}
+
+export function formatOfferGroupStopped(
+  game: Enriched.GameEntry, playerId: number, cardName: string, count: number, remaining: number, reason: string,
+): LogEntry {
+  return entry('offerGroupStopped', { actor: logPlayer(game, playerId), cardName, count, remaining, reason });
+}
+
+export function formatShortcutDone(
+  game: Enriched.GameEntry, playerId: number, cardName: string, count: number, reason: string,
+): LogEntry {
+  return entry('shortcutDone', { actor: logPlayer(game, playerId), cardName, count, reason });
+}
+
+export function formatShortcutRefused(game: Enriched.GameEntry, playerId: number, reason: string): LogEntry {
+  return entry('shortcutRefused', { actor: logPlayer(game, playerId), reason });
+}
+
 export function formatTriggerFloodCapped(game: Enriched.GameEntry, playerId: number, count: number): LogEntry {
   return entry('triggerFloodCapped', { actor: logPlayer(game, playerId), count });
 }
 
 export function formatEotBuffsCleared(game: Enriched.GameEntry, playerId: number, count: number): LogEntry {
   return entry('eotBuffsCleared', { actor: logPlayer(game, playerId), count });
+}
+
+export function formatEffectStaticsEnded(game: Enriched.GameEntry, playerId: number, count: number): LogEntry {
+  return entry('effectStaticsEnded', { actor: logPlayer(game, playerId), count });
+}
+
+export function formatLandPlayLimit(
+  game: Enriched.GameEntry, playerId: number, cardName: string, count: number,
+): LogEntry {
+  return entry('landPlayLimit', { actor: logPlayer(game, playerId), cardName, count });
 }
 
 export function formatControlChanged(
@@ -279,6 +402,12 @@ export function formatAltCostPaid(
   game: Enriched.GameEntry, playerId: number, cardName: string, cost: string,
 ): LogEntry {
   return entry('altCostPaid', { actor: logPlayer(game, playerId), cardName, cost });
+}
+
+export function formatCostPaid(
+  game: Enriched.GameEntry, playerId: number, cardName: string, mana: number, reason: string,
+): LogEntry {
+  return entry('costPaid', { actor: logPlayer(game, playerId), cardName, count: mana, reason });
 }
 
 export function formatCycled(game: Enriched.GameEntry, playerId: number, cardName: string, count: number): LogEntry {
@@ -539,7 +668,7 @@ export function logTone(kind: LogKind): LogTone {
     case 'commanderDamageLethal': case 'lifeLethal': case 'poisonLethal': case 'emptyLibraryDraw':
       return 'danger';
     case 'handSizeExceeded': case 'cardPartiallyResolved': case 'resolveRefused': case 'lethalDamage': case 'loyaltyZero':
-    case 'sagaSacrifice':
+    case 'sagaSacrifice': case 'gameEndEffect':
     case 'undoResolveFailed': case 'undoDrawFailed': case 'manaRefused': case 'undoManaFailed': case 'combatRefused':
       return 'warning';
     case 'gameStarted': case 'gameClosed': case 'replayStarted':

@@ -13,7 +13,7 @@ import type { HydratedDeck } from '../types';
 import { DeckDialogFrame } from './DeckDialogFrame';
 
 export interface DeckStorageEditDialogProps {
-  kind: DeckStorageEditKind;
+  kind: Exclude<DeckStorageEditKind, 'playmat'>;
   deck: FlatDeck;
   xml: string;
   onSaved: (deckId: number, xml: string) => void;
@@ -24,7 +24,7 @@ const TITLE_KEYS = {
   rename: 'DeckStorageEditDialog.title.rename',
   tags: 'DeckStorageEditDialog.title.tags',
   banner: 'DeckStorageEditDialog.title.banner',
-} as const satisfies Record<DeckStorageEditKind, string>;
+} as const satisfies Record<Exclude<DeckStorageEditKind, 'playmat'>, string>;
 
 
 export function DeckStorageEditDialog({ kind, deck, xml, onSaved, onClose }: DeckStorageEditDialogProps) {

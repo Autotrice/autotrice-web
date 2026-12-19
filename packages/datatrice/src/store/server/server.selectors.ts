@@ -164,6 +164,8 @@ export const Selectors = {
   getServerStats: ({ server }: State) => server.staff.serverStats,
   getBackendDecks: ({ server }: State) => server.backendDecks,
   getDownloadedDeck: ({ server }: State) => server.downloadedDeck,
+  getDeckHistory: ({ server }: State, deckId: number) =>
+    server.deckHistory?.deckId === deckId ? server.deckHistory : null,
   getDeckSharesMine: ({ server }: State) => server.deckSharesMine,
   getPublicDecks: ({ server }: State, userName: string): Response_DeckList | undefined => server.publicDecks[userName],
   getDownloadedReplay: ({ server }: State) => server.downloadedReplay,

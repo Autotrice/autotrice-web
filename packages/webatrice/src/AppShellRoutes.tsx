@@ -1,5 +1,7 @@
-import { Suspense, useSyncExternalStore } from 'react';
-import { Route, Routes } from 'react-router-dom';
+import { Suspense, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
+import { Route, Routes, useLocation } from 'react-router-dom';
+import { useAnimationPreference } from '@app/hooks';
+import { pageEnter } from './services/motion/screenMotion';
 import RouteTimings from './RouteTimings';
 import RouteLoading from './RouteLoading';
 import RoutePrefetch from './RoutePrefetch';
@@ -42,12 +44,38 @@ const {
   Shortcuts: { Component: Shortcuts },
 } = lazyRoutes;
 
+/** The part of the path that names the screen: /game/3 and /game/4 are both the game screen. */
+export function screenOf(pathname: string): string {
+  return pathname.split('/')[1] ?? '';
+}
+
+/** Fades each new screen in as the user moves between them; a change within one screen plays nothing. */
+function useScreenEntrance() {
+  const ref = useRef<HTMLDivElement>(null);
+  const screen = screenOf(useLocation().pathname);
+  const animate = useAnimationPreference('screenAnimation');
+  const first = useRef(true);
+  useLayoutEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    if (animate) {
+      pageEnter(ref.current);
+    }
+    // Only when the screen changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [screen]);
+  return ref;
+}
+
 const AppShellRoutes = () => {
   const snapshot = useSyncExternalStore(homePreview.subscribe, homePreview.get);
+  const screenRef = useScreenEntrance();
   return (
     <>
       {snapshot && <ReconnectingHome snapshot={snapshot} />}
-      <div hidden={Boolean(snapshot)} className="AppShell-routes scrollable no-gutter">
+      <div ref={screenRef} hidden={Boolean(snapshot)} className="AppShell-routes scrollable no-gutter">
         <Suspense fallback={<RouteLoading />}>
           <Routes>
             <Route path='*' element={<Initialize />} />

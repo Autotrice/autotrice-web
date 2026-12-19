@@ -1,4 +1,4 @@
-import { Clock, Shield, Zap, type LucideIcon } from 'lucide-react';
+import { Clock, Droplet, Shield, Zap, type LucideIcon } from 'lucide-react';
 
 import type { ManaGlyphId } from './manaGlyphs';
 
@@ -29,6 +29,7 @@ export const COUNTER_LABEL_KEYS = {
   charge: 'SeatCard.counterType.charge',
   shield: 'SeatCard.counterType.shield',
   time: 'SeatCard.counterType.time',
+  oil: 'SeatCard.counterType.oil',
   stun: 'SeatCard.counterType.stun',
   finality: 'SeatCard.counterType.finality',
   flying: 'SeatCard.counterType.flying',
@@ -111,6 +112,12 @@ const REGISTRY: Readonly<Record<string, CounterDefinition>> = {
     glyph: { kind: 'lucide', icon: Clock },
     colour: colourVar('time', '#34918f'),
     labelKey: COUNTER_LABEL_KEYS['time'],
+    render: 'token',
+  },
+  oil: {
+    glyph: { kind: 'lucide', icon: Droplet },
+    colour: colourVar('oil', '#4b5563'),
+    labelKey: COUNTER_LABEL_KEYS.oil,
     render: 'token',
   },
   stun: {

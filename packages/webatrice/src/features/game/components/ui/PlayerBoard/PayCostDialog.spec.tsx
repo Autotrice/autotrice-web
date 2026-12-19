@@ -37,6 +37,30 @@ describe('PayCostDialog', () => {
     expect(screen.getByRole('status')).toHaveTextContent('PayCostDialog.forced');
   });
 
+  it('renders the shared cost panel chrome', () => {
+    render(<PayCostDialog cardName="Swords" plan={plan()} onConfirm={vi.fn()} onCancel={vi.fn()} />);
+    expect(screen.getByRole('dialog')).toHaveAttribute('data-cost-panel');
+    expect(screen.getByTestId('prompt-dialog-scroll')).toBeInTheDocument();
+  });
+
+  it('offers paying by hand inside the panel, and sends nothing', () => {
+    const onConfirm = vi.fn();
+    const onPayByHand = vi.fn();
+    render(
+      <PayCostDialog cardName="Swords" plan={plan()} onConfirm={onConfirm} onPayByHand={onPayByHand} onCancel={vi.fn()} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'PayCostDialog.payByHand' }));
+    expect(onPayByHand).toHaveBeenCalledOnce();
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+
+  it('defaults paying by hand to closing the panel', () => {
+    const onCancel = vi.fn();
+    render(<PayCostDialog cardName="Swords" plan={plan()} onConfirm={vi.fn()} onCancel={onCancel} />);
+    fireEvent.click(screen.getByRole('button', { name: 'PayCostDialog.payByHand' }));
+    expect(onCancel).toHaveBeenCalledOnce();
+  });
+
   it('confirm sends the planned spend', () => {
     const onConfirm = vi.fn();
     render(<PayCostDialog cardName="Swords" plan={plan()} onConfirm={onConfirm} onCancel={vi.fn()} />);
@@ -153,6 +177,90 @@ describe('PayCostDialog', () => {
       );
       expect(screen.getByTestId('pay-cost-x-paid')).toHaveTextContent('PayCostDialog.xPaid');
       expect(screen.getByRole('button', { name: 'PayCostDialog.confirm' })).toBeEnabled();
+    });
+  });
+
+  describe('suggested sources', () => {
+    const SOURCES: GameCommands.PayCostPlan['sources'] = [
+      { cardId: 5, cardName: 'Forest', abilityIndex: 0, produces: 'G', choose: false, amount: 1 },
+      {
+        cardId: 6,
+        cardName: 'Llanowar Elves',
+        abilityIndex: 1,
+        abilityKey: 'add-ability:6:1',
+        produces: 'G',
+        choose: true,
+        amount: 1,
+      },
+    ];
+
+    it('lists each source with its name and production', () => {
+      render(<PayCostDialog cardName="Swords" plan={plan({ sources: SOURCES })} onConfirm={vi.fn()} onCancel={vi.fn()} />);
+      expect(screen.getByText('PayCostDialog.sourcesTitle')).toBeInTheDocument();
+      expect(screen.getByText('Forest')).toBeInTheDocument();
+      expect(screen.getByText('Llanowar Elves')).toBeInTheDocument();
+      expect(screen.getAllByText('G × 1')).toHaveLength(2);
+    });
+
+    it('shows colour buttons for a choose source, selects one, and Pay confirms', () => {
+      const onConfirm = vi.fn();
+      const onSourceChoose = vi.fn();
+      const { rerender } = render(
+        <PayCostDialog
+          cardName="Swords"
+          plan={plan({ sources: SOURCES })}
+          sourcePicks={{}}
+          onSourceChoose={onSourceChoose}
+          onConfirm={onConfirm}
+          onCancel={vi.fn()}
+        />,
+      );
+      expect(screen.queryByRole('button', { name: 'PayCostDialog.sourceChoose G' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'PayCostDialog.sourceTap' })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'PayCostDialog.sourceChoose G' }));
+      expect(onSourceChoose).toHaveBeenCalledWith(6, ['G']);
+
+      rerender(
+        <PayCostDialog
+          cardName="Swords"
+          plan={plan({ sources: SOURCES })}
+          sourcePicks={{ 6: ['G'] }}
+          onSourceChoose={onSourceChoose}
+          onConfirm={onConfirm}
+          onCancel={vi.fn()}
+        />,
+      );
+      expect(screen.getByTestId('pay-cost-source-selected-6')).toHaveTextContent('PayCostDialog.sourceSelected');
+      fireEvent.click(screen.getByRole('button', { name: 'PayCostDialog.confirm' }));
+      expect(onConfirm).toHaveBeenCalled();
+    });
+
+    it('taps a plain source as it is', () => {
+      const onSourceChoose = vi.fn();
+      render(
+        <PayCostDialog
+          cardName="Swords"
+          plan={plan({ sources: [SOURCES[0]] })}
+          sourcePicks={{}}
+          onSourceChoose={onSourceChoose}
+          onConfirm={vi.fn()}
+          onCancel={vi.fn()}
+        />,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'PayCostDialog.sourceTap' }));
+      expect(onSourceChoose).toHaveBeenCalledWith(5, []);
+    });
+
+    it('shows no source rows when the plan has none', () => {
+      render(<PayCostDialog cardName="Swords" plan={plan()} onConfirm={vi.fn()} onCancel={vi.fn()} />);
+      expect(screen.queryByTestId('pay-cost-sources')).not.toBeInTheDocument();
+    });
+
+    it('hides the source rows once the plan is paid', () => {
+      render(
+        <PayCostDialog cardName="Swords" plan={plan({ paid: true, sources: SOURCES })} onConfirm={vi.fn()} onCancel={vi.fn()} />,
+      );
+      expect(screen.queryByTestId('pay-cost-sources')).not.toBeInTheDocument();
     });
   });
 });

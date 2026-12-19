@@ -21,6 +21,8 @@ const ability = (over: Partial<CardAbility>): CardAbility => ({
   cost: '',
   isManaAbility: false,
   isCycling: false,
+  zone: 'table',
+  abilityKey: '',
   automated: true,
   reason: '',
   ...over,
@@ -110,7 +112,7 @@ describe('cyclingAbilities', () => {
 
 describe('useCycleEntry', () => {
   it('offers granted Cycling for a hand card by querying with cardId (including 0) and activates on click', async () => {
-    const granted = ability({ index: 0, text: 'Cycling {2}', cost: '2', isCycling: true });
+    const granted = ability({ index: 0, text: 'Cycling {2}', cost: '2', isCycling: true, abilityKey: 'G:1:2:AB' });
     const { result, webClient, queryMock, onDone } = setup({
       target: { cardId: 0, name: 'Grizzly Bears' },
       setupMock: (q) => q.mockResolvedValue(support([granted])),
@@ -127,7 +129,7 @@ describe('useCycleEntry', () => {
     });
     expect(webClient.request.game.activateAbility).toHaveBeenCalledWith(
       1,
-      { cardId: 0, abilityIndex: 0, cycle: true, payCost: true },
+      { cardId: 0, abilityIndex: 0, cycle: true, abilityKey: 'G:1:2:AB', payCost: true },
       expect.any(Function),
     );
     expect(onDone).toHaveBeenCalledTimes(1);

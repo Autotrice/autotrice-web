@@ -10,6 +10,8 @@ import { useGameReadOnly } from '../GameReadOnlyContext';
 import { useGameDialogsContext } from '../GameDialogsContext';
 import { useGameId } from '../GameIdContext';
 import { useLocalPlayableIds } from '../../../utils/playPermissions';
+import { useIsReplay } from '../../../hooks/useIsReplay';
+import { flightPileProps } from '../CardFlights/flightTargets';
 
 export type PileName = 'library' | 'graveyard' | 'exile';
 
@@ -97,6 +99,7 @@ export function useSeatPiles(): Record<PileName, SeatPile> {
     startPileDrag,
   } = usePlayerSeatContext();
   const gameId = useGameId();
+  const isReplay = useIsReplay(gameId);
   const playableExile = useLocalPlayableIds(gameId, playerId, ZoneName.EXILE);
   const playableGrave = useLocalPlayableIds(gameId, playerId, ZoneName.GRAVE);
   const playableExileCount = exileDisplayList.filter((c) => playableExile.has(c.id)).length;
@@ -180,7 +183,11 @@ export function useSeatPiles(): Record<PileName, SeatPile> {
       count: displayedDeckCount,
       playableCount: 0,
       topCard: deckTopCard ?? null,
-      pileProps: library.pileProps,
+      pileProps: {
+        ...library.pileProps,
+        ...flightPileProps(playerId, ZoneName.DECK),
+        ...(isReplay ? replayViewProps(ZoneName.DECK) : {}),
+      },
       onPointerDown: canDrag && displayedDeckCount > 0
         ? (e) => startPileDrag(e, LIBRARY_TOP_DRAG_PAYLOAD, 'library')
         : undefined,
@@ -197,6 +204,7 @@ export function useSeatPiles(): Record<PileName, SeatPile> {
       topCard: graveyardTop,
       pileProps: {
         ...graveyard.pileProps,
+        ...flightPileProps(playerId, ZoneName.GRAVE),
         ...(readOnly
           ? replayViewProps(ZoneName.GRAVE)
           : pileClickProps('graveyard', ZoneName.GRAVE, isSelf || displayedGraveyardCount > 0)),
@@ -215,6 +223,7 @@ export function useSeatPiles(): Record<PileName, SeatPile> {
       topCard: exileTop,
       pileProps: {
         ...exile.pileProps,
+        ...flightPileProps(playerId, ZoneName.EXILE),
         ...(readOnly
           ? replayViewProps(ZoneName.EXILE)
           : pileClickProps('exile', ZoneName.EXILE, isSelf || displayedExileCount > 0)),

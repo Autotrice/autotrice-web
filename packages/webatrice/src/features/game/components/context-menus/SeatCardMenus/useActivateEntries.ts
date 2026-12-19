@@ -6,9 +6,11 @@ import type { CardAbility } from '@cockatrice/sockatrice';
 import { usePushToast } from '@app/components';
 
 import { useActivateAbilityCommands } from '../../ui/GameBoardCell/useActivateAbilityCommands';
+import { useGameDialogsContext } from '../../ui/GameDialogsContext';
 import { abilityHasNonTapCost } from '../../ui/PlayerBoard/useTapActivatedAbility';
+import { xCostPrompt } from '../../../hooks/dialogs/seatPrompts';
 import type { ContextMenuItem } from '../ContextMenu/ContextMenu';
-import { useCardSupportAbilities } from './useCardSupportAbilities';
+import { abilitiesForZone, useCardSupportAbilities } from './useCardSupportAbilities';
 
 export interface ActivateTarget {
   /** Numeric card id on the battlefield. */
@@ -20,13 +22,48 @@ export interface ActivateTarget {
 /** A cost that is only one loyalty token (`AddCounter<1/LOYALTY>`, `SubCounter<X/LOYALTY>`): the server always pays it. */
 const LOYALTY_ONLY_COST = /^(?:AddCounter|SubCounter)<[^<>]*\/LOYALTY>$/;
 
-const HAND_ONLY_ABILITY = /^(?:Suspend \d+\b|Ninjutsu\b)/i;
+/**
+ * True when a Forge `Cost$` string charges the mana X (`X T`, `2 X`, `X X`), which
+ * `Command_ActivateAbility.x` sets. X inside a cost part (`Sac<X/Creature>`, `PayLife<X>`) is
+ * that part's amount, not the mana X, so only standalone tokens outside `<...>` count.
+ */
+export function costHasXMana(cost: string): boolean {
+  const tokens: string[] = [];
+  let token = '';
+  let depth = 0;
+  for (const ch of cost) {
+    if (depth > 0) {
+      if (ch === '>') {
+        depth--;
+      }
+      continue;
+    }
+    if (ch === '<') {
+      depth++;
+      if (token !== '') {
+        tokens.push(token);
+        token = '';
+      }
+      continue;
+    }
+    if (/\s/.test(ch)) {
+      if (token !== '') {
+        tokens.push(token);
+        token = '';
+      }
+      continue;
+    }
+    token += ch;
+  }
+  if (token !== '') {
+    tokens.push(token);
+  }
+  return tokens.includes('X');
+}
 
-/** An ability the server can run as an ability token on the battlefield: not mana, cycling, or hand-only keywords. */
+/** An ability the server can run as an ability token on the battlefield: not mana or cycling, and activated from the table. */
 export function activatableAbilities(abilities: readonly CardAbility[]): CardAbility[] {
-  return abilities.filter(
-    (a) => !a.isManaAbility && !a.isCycling && a.automated && !HAND_ONLY_ABILITY.test(a.text.trim()),
-  );
+  return abilitiesForZone(abilities, 'table').filter((a) => !a.isManaAbility && !a.isCycling && a.automated);
 }
 
 /**
@@ -50,13 +87,20 @@ export function useActivateEntries({
   const { t } = useTranslation();
   const pushToast = usePushToast();
   const commands = useActivateAbilityCommands(gameId);
+  const { openPrompt } = useGameDialogsContext();
 
   const name = target && !target.faceDown && Number.isFinite(target.cardId) ? target.name : '';
   const abilities = useCardSupportAbilities(gameId, enabled, name);
 
   const activate = useCallback(
-    (cardId: number, ability: CardAbility, payCost: boolean) => {
-      commands?.activateAbility({ cardId, abilityIndex: ability.index, ...(payCost ? { payCost: true } : {}) }, (result) => {
+    (cardId: number, ability: CardAbility, payCost: boolean, x?: number) => {
+      commands?.activateAbility({
+        cardId,
+        abilityIndex: ability.index,
+        ...(ability.abilityKey !== '' ? { abilityKey: ability.abilityKey } : {}),
+        ...(payCost ? { payCost: true } : {}),
+        ...(x !== undefined ? { x } : {}),
+      }, (result) => {
         if (result.status === 'activated') {
           return;
         }
@@ -75,6 +119,18 @@ export function useActivateEntries({
     [commands, name, onDone, pushToast, t],
   );
 
+  const askXThenActivate = useCallback(
+    (cardId: number, ability: CardAbility) => {
+      onDone();
+      openPrompt(xCostPrompt(t, {
+        cardName: name,
+        abilityText: ability.text || ability.cost || String(ability.index),
+        onSubmit: (x) => activate(cardId, ability, true, x),
+      }));
+    },
+    [activate, name, onDone, openPrompt, t],
+  );
+
   return useMemo(() => {
     if (!enabled || !target || !abilities) {
       return [];
@@ -85,13 +141,17 @@ export function useActivateEntries({
       if (!abilityHasNonTapCost(ability.cost) || LOYALTY_ONLY_COST.test(ability.cost.trim())) {
         return [{ label: t('CardMenu.activateAbility', { text }), onClick: () => activate(target.cardId, ability, false) }];
       }
+      // With X in the mana cost the server needs the value: ask for it before sending (Command_ActivateAbility.x).
+      const payCost = costHasXMana(ability.cost)
+        ? () => askXThenActivate(target.cardId, ability)
+        : () => activate(target.cardId, ability, true);
       return [
-        { label: t('CardMenu.activateAbility', { text }), onClick: () => activate(target.cardId, ability, true) },
+        { label: t('CardMenu.activateAbility', { text }), onClick: payCost },
         {
           label: t('CardMenu.activateAbilityUnpaid', { text }),
           onClick: () => activate(target.cardId, ability, false),
         },
       ];
     });
-  }, [enabled, target, abilities, activate, t]);
+  }, [enabled, target, abilities, activate, askXThenActivate, t]);
 }

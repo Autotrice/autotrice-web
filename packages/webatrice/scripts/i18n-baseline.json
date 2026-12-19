@@ -3897,11 +3897,6 @@
       "count": 1
     },
     {
-      "file": "src/feature-wrappers/layout/TopBar.tsx",
-      "prefix": "TopBar.connection.",
-      "count": 1
-    },
-    {
       "file": "src/feature-wrappers/layout/UserMenu.tsx",
       "expression": "entry.label",
       "count": 1

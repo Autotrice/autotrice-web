@@ -1,4 +1,12 @@
-import { countDeckCards, deckSectionOf, groupDeckCards, sortIndicesByName } from './deckGrouping';
+import {
+  countDeckCards,
+  deckCardMatches,
+  deckSectionOf,
+  filterDeckGroups,
+  groupDeckCards,
+  sortIndicesByName,
+  type DeckCardGroup,
+} from './deckGrouping';
 import type { DeckCard } from './types';
 
 function card(name: string, overrides: Partial<DeckCard> = {}): DeckCard {
@@ -40,6 +48,61 @@ describe('groupDeckCards', () => {
 
   it('returns no sections for an empty deck', () => {
     expect(groupDeckCards([], true)).toEqual([]);
+  });
+});
+
+describe('deckCardMatches', () => {
+  const bear = card('Grizzly Bears', { typeLine: 'Creature — Bear', manaCost: '{1}{G}' });
+
+  it('matches every card for an empty or whitespace query', () => {
+    expect(deckCardMatches(bear, '')).toBe(true);
+    expect(deckCardMatches(bear, '   ')).toBe(true);
+  });
+
+  it('matches the name case-insensitively', () => {
+    expect(deckCardMatches(bear, 'gRIzZly bea')).toBe(true);
+  });
+
+  it('matches the type line and the mana cost', () => {
+    expect(deckCardMatches(bear, 'Creature')).toBe(true);
+    expect(deckCardMatches(bear, '{1}')).toBe(true);
+    expect(deckCardMatches(card('Unknown'), 'creature')).toBe(false);
+  });
+
+  it('does not match unrelated text', () => {
+    expect(deckCardMatches(bear, 'lightning')).toBe(false);
+  });
+});
+
+describe('filterDeckGroups', () => {
+  const cards = [
+    card('Grizzly Bears', { typeLine: 'Creature' }),
+    card('Bear Cub', { typeLine: 'Creature' }),
+    card('Lightning Bolt', { typeLine: 'Instant' }),
+    card('Mountain', { typeLine: 'Basic Land' }),
+    card('Raging Bear', { typeLine: 'Creature' }),
+  ];
+  const groups: DeckCardGroup[] = [
+    { label: 'Creature', indices: [0, 1, 4] },
+    { label: 'Instant', indices: [2] },
+    { label: 'Land', indices: [3] },
+  ];
+
+  it('returns every index for an empty or whitespace query', () => {
+    expect(filterDeckGroups(groups, cards, '').flatMap((g) => g.indices)).toEqual([0, 1, 4, 2, 3]);
+    expect(filterDeckGroups(groups, cards, '  ').flatMap((g) => g.indices)).toEqual([0, 1, 4, 2, 3]);
+  });
+
+  it('drops groups whose cards all fail the query', () => {
+    expect(filterDeckGroups(groups, cards, 'bear')).toEqual([
+      { label: 'Creature', indices: [0, 1, 4] },
+    ]);
+  });
+
+  it('keeps a filtered group\'s original indices instead of renumbering them', () => {
+    expect(filterDeckGroups([{ label: 'Creature', indices: [1, 2, 4] }], cards, 'bear')).toEqual([
+      { label: 'Creature', indices: [1, 4] },
+    ]);
   });
 });
 

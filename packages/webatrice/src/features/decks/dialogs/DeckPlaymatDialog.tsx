@@ -20,10 +20,11 @@ const CROP_LABEL_KEYS = {
   zoom: 'PlaymatSettings.crop.zoom',
 } as const;
 
-export function DeckPlaymatDialog({ playmat, onClose, onSave }: {
+export function DeckPlaymatDialog({ playmat, onClose, onSave, error }: {
   playmat: games.Playmat | null;
   onClose: () => void;
   onSave: (playmat: games.Playmat | null) => void;
+  error?: string;
 }) {
   const { t } = useTranslation();
   const titleId = useId();
@@ -219,6 +220,7 @@ export function DeckPlaymatDialog({ playmat, onClose, onSave }: {
             ))}
           </details>
           {errors.params && <p role="alert">{t('DeckPlaymat.invalidParams')}</p>}
+          {error && <p role="alert" className="text-[13px] text-danger">{error}</p>}
           <div className="flex justify-end gap-3">
             <button type="button" onClick={() => onSave(null)}>{t('DeckPlaymat.remove')}</button>
             <button type="button" onClick={onClose}>{t('Common.action.cancel')}</button>

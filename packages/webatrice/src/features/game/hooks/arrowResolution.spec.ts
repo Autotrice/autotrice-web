@@ -2,7 +2,7 @@ import { ZoneName, type ZoneNameValue } from '@cockatrice/sockatrice';
 import { ArrowColor } from '@app/types';
 
 import type { ArrowTarget, PlayerTargetCommands } from '../components/ui/PlayerBoard/playerBoard.types';
-import { arrowColorForModifiers, planArrow, planAttach, sendArrowPlan, type ArrowSource } from './arrowResolution';
+import { arrowColorForModifiers, planArrow, planAttach, planDragGesture, sendArrowPlan, type ArrowSource } from './arrowResolution';
 
 const TABLE_CARD: ArrowSource = { playerId: 1, zone: ZoneName.TABLE, cardId: 10 };
 const HAND_CARD: ArrowSource = { playerId: 1, zone: ZoneName.HAND, cardId: 30 };
@@ -154,5 +154,81 @@ describe('block plans', () => {
     sendArrowPlan(planArrow(TABLE_CARD, attacker, 1, false, blockable), commandsFor, ArrowColor.RED, undefined, declareBlock);
     expect(declareBlock).toHaveBeenCalledWith(10, 2, 20);
     expect(commandsFor).not.toHaveBeenCalled();
+  });
+});
+
+describe('planDragGesture', () => {
+  const base = { localPlayerId: 1, automateCardEffects: true, annotation: false, pending: null };
+
+  it.each([
+    ['a battlefield card to a card', TABLE_CARD, card(2, ZoneName.STACK, 21)],
+    ['a battlefield card to a player', TABLE_CARD, player(2)],
+    ['the source card onto itself', TABLE_CARD, card(1, ZoneName.TABLE, 10)],
+    ['the same id in another zone', TABLE_CARD, card(1, ZoneName.GRAVE, 10)],
+    ['a local hand card to a battlefield card', HAND_CARD, card(2, ZoneName.TABLE, 20)],
+    ['a local hand card to a player', HAND_CARD, player(2)],
+    ['a local hand card to another hand card', HAND_CARD, card(1, ZoneName.HAND, 31)],
+    ['another player\'s hand card', { ...HAND_CARD, playerId: 2 }, card(1, ZoneName.TABLE, 10)],
+  ])('automation off reproduces planArrow: %s', (_, source, target) => {
+    for (const annotation of [false, true]) {
+      for (const pending of [null, 'arrow', 'attach'] as const) {
+        expect(planDragGesture({ ...base, source, target, automateCardEffects: false, annotation, pending }))
+          .toEqual(planArrow(source, target, 1));
+      }
+    }
+  });
+
+  it.each([
+    ['an attack on an opponent seat during attackers', TABLE_CARD, player(2), true, undefined],
+    ['a block on a blockable attacker', TABLE_CARD, card(2, ZoneName.TABLE, 20), false,
+      (playerId: number, cardId: number) => playerId === 2 && cardId === 20],
+  ])('automation off reproduces planArrow for combat: %s', (_, source, target, canAttack, canBlockAttacker) => {
+    expect(planDragGesture({ ...base, source, target, canAttack, canBlockAttacker, automateCardEffects: false }))
+      .toEqual(planArrow(source, target, 1, canAttack, canBlockAttacker));
+  });
+
+  it('suppresses a plain battlefield arrow and a hand playThenArrow', () => {
+    expect(planDragGesture({ ...base, source: TABLE_CARD, target: card(2, ZoneName.TABLE, 20) }))
+      .toEqual({ kind: 'suppressed' });
+    expect(planDragGesture({ ...base, source: HAND_CARD, target: player(2) }))
+      .toEqual({ kind: 'suppressed' });
+  });
+
+  it('still declares an attack on an opponent seat during attackers', () => {
+    expect(planDragGesture({ ...base, source: TABLE_CARD, target: player(2), canAttack: true }))
+      .toEqual({ kind: 'attack', cardId: 10, defenderPlayerId: 2 });
+  });
+
+  it('still declares a block on a blockable attacker', () => {
+    const blockable = (playerId: number, cardId: number) => playerId === 2 && cardId === 20;
+    expect(planDragGesture({ ...base, source: TABLE_CARD, target: card(2, ZoneName.TABLE, 20), canBlockAttacker: blockable }))
+      .toEqual({ kind: 'block', cardId: 10, attackerPlayerId: 2, attackerCardId: 20 });
+  });
+
+  it.each(['ctrl', 'alt', 'shift'])('keeps a %s drag as an annotation arrow even during combat', () => {
+    expect(planDragGesture({ ...base, source: TABLE_CARD, target: player(2), canAttack: true, annotation: true }))
+      .toEqual({ kind: 'arrow', source: TABLE_CARD, target: player(2) });
+  });
+
+  it.each(['arrow', 'attach'] as const)('resolves a pending %s pick instead of drawing', (pending) => {
+    expect(planDragGesture({ ...base, source: TABLE_CARD, target: card(2, ZoneName.TABLE, 20), pending }))
+      .toEqual({ kind: 'resolvesPick' });
+  });
+
+  it('returns none for the source card itself in every combination', () => {
+    for (const automateCardEffects of [false, true]) {
+      for (const annotation of [false, true]) {
+        for (const pending of [null, 'arrow', 'attach'] as const) {
+          expect(planDragGesture({
+            ...base,
+            source: TABLE_CARD,
+            target: card(1, ZoneName.TABLE, 10),
+            automateCardEffects,
+            annotation,
+            pending,
+          })).toEqual({ kind: 'none' });
+        }
+      }
+    }
   });
 });

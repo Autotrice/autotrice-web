@@ -150,15 +150,20 @@ describe('fetchCollection', () => {
     expect([...result.entries()].map(([k, v]) => [k, v.id])).toEqual([['opt', 'a'], ['Fire', 'b']]);
   });
 
-  it('leaves a thrown chunk out without failing the others', async () => {
-    fetchMock
-      .mockImplementationOnce(() => Promise.reject(new TypeError('offline')))
-      .mockImplementationOnce(() => respond({ data: [{ id: 'z', name: 'Card 75' }] }));
+  it('retries a thrown chunk after a pause, then leaves it out without failing the others', async () => {
+    vi.useFakeTimers();
+    fetchMock.mockImplementation((_url: string, init?: RequestInit) => (
+      (JSON.parse(String(init?.body)) as { identifiers: unknown[] }).identifiers.length === 1
+        ? respond({ data: [{ id: 'z', name: 'Card 75' }] })
+        : Promise.reject(new TypeError('offline'))));
     const hints = Array.from({ length: 76 }, (_, i) => ({ name: `Card ${i}` }));
 
-    const result = await fetchCollection(hints);
+    const pending = fetchCollection(hints);
+    await vi.advanceTimersByTimeAsync(20_000);
+    const result = await pending;
 
     expect([...result.keys()]).toEqual(['Card 75']);
+    expect(fetchMock).toHaveBeenCalledTimes(4);
   });
 });
 

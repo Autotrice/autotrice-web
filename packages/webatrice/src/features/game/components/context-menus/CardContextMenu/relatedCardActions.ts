@@ -4,7 +4,7 @@ import type { MenuShortcut } from '@app/feature-widgets/shortcuts';
 import type { LookupCardFace, LookupResult, RelatedCardRef } from '@app/services';
 import type { TFunction } from 'i18next';
 
-import { resolveCardTableRow, STACK_TABLE_ROW } from '../../battlefield/Battlefield/cardPlacement';
+import { isLandFrontFace, resolveCardTableRow, STACK_TABLE_ROW } from '../../battlefield/Battlefield/cardPlacement';
 import type { CreateTokenRequest } from '../../ui/PlayerBoard/playerBoard.types';
 import type { ContextMenuItem } from '../ContextMenu/ContextMenu';
 
@@ -197,7 +197,8 @@ function resolveTransformZone(target: LookupCardFace, options?: TransformItemOpt
     return undefined;
   }
   const tableRow = resolveCardTableRow({ typeLine: target.typeLine });
-  return (options.playToStack ? tableRow !== 0 : tableRow === STACK_TABLE_ROW)
+  // A land face is played as a land, never cast onto the stack.
+  return (!isLandFrontFace({ typeLine: target.typeLine }) && (options.playToStack ? tableRow !== 0 : tableRow === STACK_TABLE_ROW))
     ? ZoneName.STACK
     : ZoneName.TABLE;
 }

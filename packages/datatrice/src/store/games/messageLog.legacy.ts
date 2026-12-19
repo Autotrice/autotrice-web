@@ -418,10 +418,23 @@ function renderHandSizeExceeded(params: LogParamsByKind['handSizeExceeded']): Le
 
 }
 
+function renderGameEndEffect(params: LogParamsByKind['gameEndEffect']): LegacyLogText | null {
+  return params.outcome === 'wins'
+    ? L`${p(playerName(params.actor))} wins the game (from ${c(params.cardName)}).`
+    : L`${p(playerName(params.actor))} loses the game (from ${c(params.cardName)}).`;
+}
+
 function renderCommanderZoneChange(params: LogParamsByKind['commanderZoneChange']): LegacyLogText | null {
   const actor = p(playerName(params.actor));
   const zone = zoneLabelReveal(params.zoneName, true);
   return L`${actor} may return their commander ${c(params.cardName)} from ${zone} to the command zone.`;
+}
+
+function renderCommanderPairing(params: LogParamsByKind['commanderPairing']): LegacyLogText | null {
+  const actor = p(playerName(params.actor));
+  return params.paired
+    ? L`${actor} added ${c(params.cardName)} as a second commander; the two may be a pair: ${params.reason}`
+    : L`${actor} added ${c(params.cardName)} as a second commander, but the two may not be a pair: ${params.reason}`;
 }
 
 function renderCardResolved(params: LogParamsByKind['cardResolved']): LegacyLogText | null {
@@ -464,6 +477,126 @@ function renderSagaSacrifice(params: LogParamsByKind['sagaSacrifice']): LegacyLo
   return L`${c(params.cardName)} has all ${n(params.chapters)} chapters done; sacrifice it.`;
 }
 
+function renderSbaLegendRule(params: LogParamsByKind['sbaLegendRule']): LegacyLogText | null {
+  const actor = p(playerName(params.actor));
+  if (!params.cardName) {
+    return L`${n(params.count)} more legend-rule cases were left out (${actor}).`;
+  }
+  return L`Legend rule: ${actor} controls ${n(params.count)} legendary permanents named ${c(params.cardName)}: ${params.reason}`;
+}
+
+function renderSbaZeroToughness(params: LogParamsByKind['sbaZeroToughness']): LegacyLogText | null {
+  const actor = p(playerName(params.actor));
+  if (!params.cardName) {
+    return L`${n(params.count)} more creatures have toughness 0 or less (${actor}).`;
+  }
+  return L`${actor}'s ${c(params.cardName)} has toughness ${n(params.count)}: ${params.reason}`;
+}
+
+function renderSbaUnattachedAura(params: LogParamsByKind['sbaUnattachedAura']): LegacyLogText | null {
+  const actor = p(playerName(params.actor));
+  if (!params.cardName) {
+    return L`${n(params.count)} more Auras are attached to nothing (${actor}).`;
+  }
+  return L`${actor}'s ${c(params.cardName)} is an Aura attached to nothing: ${params.reason}`;
+}
+
+function renderZoneAllCapped(params: LogParamsByKind['zoneAllCapped']): LegacyLogText | null {
+  return L`${c(params.cardName)} moved only the first 100 cards; ${n(params.count)} more were left where they are. Move them by hand.`;
+}
+
+function renderGraveyardCardMoved(params: LogParamsByKind['graveyardCardMoved']): LegacyLogText | null {
+  const player = params.reason || playerName(params.actor);
+  const zone = zoneLabelReveal(params.zoneName, true);
+  return L`${c(params.cardName)} left ${p(player)}'s graveyard for ${zone}.`;
+}
+
+function renderGraveyardRedirected(params: LogParamsByKind['graveyardRedirected']): LegacyLogText | null {
+  const zone = zoneLabelReveal(params.zoneName, false).replace(/^the /, '');
+  return params.count === 1
+    ? L`${c(params.cardName)} sent 1 card to ${zone} instead of the graveyard: ${params.reason}`
+    : L`${c(params.cardName)} sent ${n(params.count)} cards to ${zone} instead of the graveyard: ${params.reason}`;
+}
+
+function renderRegenerated(params: LogParamsByKind['regenerated']): LegacyLogText | null {
+  return L`${c(params.cardName)} used a regeneration shield: ${n(params.count)} damage removed.`;
+}
+
+function renderDamagePrevented(params: LogParamsByKind['damagePrevented']): LegacyLogText | null {
+  return params.cardName
+    ? L`${n(params.count)} damage to ${c(params.cardName)} was prevented by ${params.reason}.`
+    : L`${n(params.count)} damage was prevented by ${params.reason}.`;
+}
+
+function renderAltCastExiled(params: LogParamsByKind['altCastExiled']): LegacyLogText | null {
+  if (params.reason === 'flashback') {
+    return L`${c(params.cardName)} was exiled after its flashback cast.`;
+  }
+  if (params.reason === 'unearth') {
+    return L`${c(params.cardName)} was exiled at the beginning of the end step (unearth).`;
+  }
+  if (params.reason) {
+    return L`${c(params.cardName)} was exiled by its alternative cast (${params.reason}).`;
+  }
+  return L`${c(params.cardName)} was exiled by its alternative cast.`;
+}
+
+function renderSpellLeftStack(params: LogParamsByKind['spellLeftStack']): LegacyLogText | null {
+  if (!params.zoneName) {
+    return L`${c(params.cardName)} left the stack without resolving.`;
+  }
+  return L`${c(params.cardName)} left the stack for ${zoneLabelReveal(params.zoneName, true)} without resolving.`;
+}
+
+function renderCastRestricted(params: LogParamsByKind['castRestricted']): LegacyLogText | null {
+  return L`${p(playerName(params.actor))} cast ${c(params.cardName)} despite a cast restriction: ${params.reason}. It stays on the stack.`;
+}
+
+function renderLibraryLooked(params: LogParamsByKind['libraryLooked']): LegacyLogText | null {
+  const actor = p(playerName(params.actor));
+  const count = n(params.count);
+  if (params.cardName) {
+    return params.reason
+      ? L`${actor} looked at ${count} card(s) from the top of their library with ${c(params.cardName)} — ${params.reason}`
+      : L`${actor} looked at ${count} card(s) from the top of their library with ${c(params.cardName)}.`;
+  }
+  return params.reason
+    ? L`${actor} looked at ${count} card(s) from the top of their library — ${params.reason}`
+    : L`${actor} looked at ${count} card(s) from the top of their library.`;
+}
+
+function renderAuraAttached(params: LogParamsByKind['auraAttached']): LegacyLogText | null {
+  const target = params.targetCardName ? c(params.targetCardName) : c(undefined);
+  return L`${p(playerName(params.actor))} attaches ${c(params.cardName)} to ${target}.`;
+}
+
+function renderPhaseStop(params: LogParamsByKind['phaseStop']): LegacyLogText | null {
+  return L`${p(playerName(params.actor))} has a stop set for the ${phaseName(params.phase)}.`;
+}
+
+function renderOfferGroupStopped(params: LogParamsByKind['offerGroupStopped']): LegacyLogText | null {
+  const card = c(params.cardName);
+  return params.reason
+    ? L`${card}: ${n(params.count)} resolved, ${n(params.remaining)} still grouped (${params.reason})`
+    : L`${card}: ${n(params.count)} resolved, ${n(params.remaining)} still grouped.`;
+}
+
+function renderShortcutDone(params: LogParamsByKind['shortcutDone']): LegacyLogText | null {
+  const card = c(params.cardName);
+  if (params.count === 1) {
+    return params.reason
+      ? L`Shortcut: ${card} ran once: ${params.reason} (one undo takes the whole run back)`
+      : L`Shortcut: ${card} ran once (one undo takes the whole run back).`;
+  }
+  return params.reason
+    ? L`Shortcut: ${card} ran ${n(params.count)} times: ${params.reason} (one undo takes the whole run back)`
+    : L`Shortcut: ${card} ran ${n(params.count)} times (one undo takes the whole run back).`;
+}
+
+function renderShortcutRefused(params: LogParamsByKind['shortcutRefused']): LegacyLogText | null {
+  return params.reason ? L`Shortcut refused: ${params.reason}` : L`Shortcut refused.`;
+}
+
 function renderUndoResolveFailed(params: LogParamsByKind['undoResolveFailed']): LegacyLogText | null {
   if (params.cardName) {
     return L`Couldn't undo ${c(params.cardName)}: ${params.reason}`;
@@ -477,6 +610,17 @@ function renderTriggerFloodCapped(params: LogParamsByKind['triggerFloodCapped'])
 
 function renderEotBuffsCleared(params: LogParamsByKind['eotBuffsCleared']): LegacyLogText | null {
   return L`${n(params.count)} until-end-of-turn effects wore off.`;
+}
+
+function renderEffectStaticsEnded(params: LogParamsByKind['effectStaticsEnded']): LegacyLogText | null {
+  return params.count === 1
+    ? L`A static ability ended with the turn.`
+    : L`${n(params.count)} static abilities ended with the turn.`;
+}
+
+function renderLandPlayLimit(params: LogParamsByKind['landPlayLimit']): LegacyLogText | null {
+  const actor = p(playerName(params.actor));
+  return L`${actor} has played ${n(params.count)} lands this turn (${c(params.cardName)}); the land stays where they put it.`;
 }
 
 function renderControlChanged(params: LogParamsByKind['controlChanged']): LegacyLogText | null {
@@ -523,6 +667,29 @@ function renderManaAdded(params: LogParamsByKind['manaAdded']): LegacyLogText | 
 function renderAltCostPaid(params: LogParamsByKind['altCostPaid']): LegacyLogText | null {
   const cost = params.cost ? ` (${params.cost})` : '';
   return L`${p(playerName(params.actor))} cast ${c(params.cardName)} for its alternative cost${cost}.`;
+}
+
+/** COST_PAID's reason lists what was spent; advisory issues follow the first ';'. */
+function splitCostReason(reason: string): { spent: string; advisory: string } {
+  const separator = reason.indexOf(';');
+  if (separator < 0) {
+    return { spent: reason.trim(), advisory: '' };
+  }
+  return { spent: reason.slice(0, separator).trim(), advisory: reason.slice(separator + 1).trim() };
+}
+
+function renderCostPaid(params: LogParamsByKind['costPaid']): LegacyLogText | null {
+  const actor = p(playerName(params.actor));
+  const card = c(params.cardName);
+  const mana = n(params.count);
+  const { spent, advisory } = splitCostReason(params.reason);
+  if (advisory) {
+    return L`${actor} paid ${mana} mana for ${card}: ${spent} (advisory: ${advisory})`;
+  }
+  if (spent) {
+    return L`${actor} paid ${mana} mana for ${card}: ${spent}`;
+  }
+  return L`${actor} paid ${mana} mana for ${card}.`;
 }
 
 function renderCycled(params: LogParamsByKind['cycled']): LegacyLogText | null {
@@ -833,7 +1000,9 @@ export function renderLegacyLog(entry: LogDescriptor): LegacyLogText {
     case 'lifeLethal': return renderLifeLethal(entry.params)!;
     case 'poisonLethal': return renderPoisonLethal(entry.params)!;
     case 'handSizeExceeded': return renderHandSizeExceeded(entry.params)!;
+    case 'gameEndEffect': return renderGameEndEffect(entry.params)!;
     case 'commanderZoneChange': return renderCommanderZoneChange(entry.params)!;
+    case 'commanderPairing': return renderCommanderPairing(entry.params)!;
     case 'cardResolved': return renderCardResolved(entry.params)!;
     case 'cardPartiallyResolved': return renderCardPartiallyResolved(entry.params)!;
     case 'resolveRefused': return renderResolveRefused(entry.params)!;
@@ -843,10 +1012,29 @@ export function renderLegacyLog(entry: LogDescriptor): LegacyLogText {
     case 'lethalDamage': return renderLethalDamage(entry.params)!;
     case 'loyaltyZero': return renderLoyaltyZero(entry.params)!;
     case 'sagaSacrifice': return renderSagaSacrifice(entry.params)!;
+    case 'sbaLegendRule': return renderSbaLegendRule(entry.params)!;
+    case 'sbaZeroToughness': return renderSbaZeroToughness(entry.params)!;
+    case 'sbaUnattachedAura': return renderSbaUnattachedAura(entry.params)!;
+    case 'zoneAllCapped': return renderZoneAllCapped(entry.params)!;
+    case 'graveyardCardMoved': return renderGraveyardCardMoved(entry.params)!;
+    case 'graveyardRedirected': return renderGraveyardRedirected(entry.params)!;
+    case 'regenerated': return renderRegenerated(entry.params)!;
+    case 'damagePrevented': return renderDamagePrevented(entry.params)!;
+    case 'altCastExiled': return renderAltCastExiled(entry.params)!;
+    case 'spellLeftStack': return renderSpellLeftStack(entry.params)!;
+    case 'castRestricted': return renderCastRestricted(entry.params)!;
+    case 'libraryLooked': return renderLibraryLooked(entry.params)!;
+    case 'auraAttached': return renderAuraAttached(entry.params)!;
+    case 'phaseStop': return renderPhaseStop(entry.params)!;
+    case 'offerGroupStopped': return renderOfferGroupStopped(entry.params)!;
+    case 'shortcutDone': return renderShortcutDone(entry.params)!;
+    case 'shortcutRefused': return renderShortcutRefused(entry.params)!;
     case 'undoResolveFailed': return renderUndoResolveFailed(entry.params)!;
     case 'monarchDraw': return renderMonarchDraw(entry.params)!;
     case 'triggerFloodCapped': return renderTriggerFloodCapped(entry.params)!;
     case 'eotBuffsCleared': return renderEotBuffsCleared(entry.params)!;
+    case 'effectStaticsEnded': return renderEffectStaticsEnded(entry.params)!;
+    case 'landPlayLimit': return renderLandPlayLimit(entry.params)!;
     case 'controlChanged': return renderControlChanged(entry.params)!;
     case 'spellCountered': return renderSpellCountered(entry.params)!;
     case 'enteredTapped': return renderEnteredTapped(entry.params)!;
@@ -856,6 +1044,7 @@ export function renderLegacyLog(entry: LogDescriptor): LegacyLogText {
     case 'manaAdded': return renderManaAdded(entry.params)!;
     case 'cycled': return renderCycled(entry.params)!;
     case 'altCostPaid': return renderAltCostPaid(entry.params)!;
+    case 'costPaid': return renderCostPaid(entry.params)!;
     case 'manaRefused': return renderManaRefused(entry.params)!;
     case 'manaUndone': return renderManaUndone(entry.params)!;
     case 'undoManaFailed': return renderUndoManaFailed(entry.params)!;

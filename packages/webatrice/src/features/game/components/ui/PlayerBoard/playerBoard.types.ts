@@ -57,14 +57,24 @@ export interface BattlefieldCardViewModel extends PlayerCardViewModel {
   counters?: readonly { id: number; value: number; counterType?: string }[];
   /** Server `eot_buffs`: until-end-of-turn buffs such as "+2/+2, Trample"; undefined when none. */
   eotBuffs?: string;
+  /** Server `granted_keywords`: keywords the server grants the permanent, never its
+   *  printed ones; undefined when none. */
+  grantedKeywords?: readonly string[];
   /** Server `copy_of`: the card this permanent is a copy of; undefined when it is not a copy. */
   copyOf?: string;
+  /** Server `chosen`: the type and/or colour chosen for this permanent by a
+   *  ChooseType/ChooseColor effect, e.g. "Elf, Red"; undefined when none. */
+  chosen?: string;
   /** Server `summoning_sick` without `has_haste`: cannot attack or tap for a cost yet; undefined otherwise. */
   summoningSick?: boolean;
   /** Server `suspected`: a suspected permanent (menace, can't block); undefined otherwise. */
   suspected?: boolean;
+  /** Server `exerted`: it does not untap during its controller's next untap step; undefined otherwise. */
+  exerted?: boolean;
   /** Server `prepared`: a permanent with the prepared designation (its prepare spell may be cast); undefined otherwise. */
   prepared?: boolean;
+  /** Server `unlocked_doors`: the names of a Room permanent's unlocked doors (its halves); undefined when none. */
+  unlockedDoors?: readonly string[];
   /** FREEFORM: server free position in thousandths of the battlefield's free area; undefined when none. */
   freeX?: number;
   freeY?: number;

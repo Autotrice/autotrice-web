@@ -32,6 +32,35 @@ const MIGRATIONS: Record<number, (row: SettingRow) => void> = {
   5: (row) => {
     row.themeName = ThemeName.Midnight;
   },
+  // Zone-change flights arrived after the other animations: someone who already turned every
+  // animation off keeps this one off too, instead of it defaulting on.
+  6: (row) => {
+    if (row.animationsChosen && !row.tapAnimation && !row.arrowDrawAnimation && !row.lifeCounterAnimations
+      && !row.battlefieldFlash) {
+      row.zoneChangeAnimation = false;
+    }
+  },
+  // Combat animations, likewise.
+  7: (row) => {
+    if (row.animationsChosen && !row.tapAnimation && !row.arrowDrawAnimation && !row.lifeCounterAnimations
+      && !row.battlefieldFlash && !row.zoneChangeAnimation) {
+      row.combatAnimation = false;
+    }
+  },
+  // Stack animations, likewise.
+  8: (row) => {
+    if (row.animationsChosen && !row.tapAnimation && !row.arrowDrawAnimation && !row.lifeCounterAnimations
+      && !row.battlefieldFlash && !row.zoneChangeAnimation && !row.combatAnimation) {
+      row.stackAnimation = false;
+    }
+  },
+  // Screen, dialog and game-moment animations, likewise.
+  9: (row) => {
+    if (row.animationsChosen && !row.tapAnimation && !row.arrowDrawAnimation && !row.lifeCounterAnimations
+      && !row.battlefieldFlash && !row.zoneChangeAnimation && !row.combatAnimation && !row.stackAnimation) {
+      row.screenAnimation = false;
+    }
+  },
 };
 
 function legacyLanguageChoice(): string | undefined {

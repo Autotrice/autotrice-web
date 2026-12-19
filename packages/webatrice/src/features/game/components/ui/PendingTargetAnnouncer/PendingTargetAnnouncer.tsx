@@ -8,9 +8,13 @@ export default function PendingTargetAnnouncer() {
   let message = '';
   if (pending) {
     const name = pending.source.name || t('PendingTargetAnnouncer.thisCard');
-    message = pending.kind === 'arrow'
-      ? t('PendingTargetAnnouncer.arrow', { name })
-      : t('PendingTargetAnnouncer.attach', { name });
+    if (pending.kind === 'arrow') {
+      message = pending.max > 1
+        ? t('PendingTargetAnnouncer.arrowRange', { name, picked: pending.picked, min: pending.min, max: pending.max })
+        : t('PendingTargetAnnouncer.arrow', { name });
+    } else {
+      message = t('PendingTargetAnnouncer.attach', { name });
+    }
   }
   return (
     <div aria-live="polite" className="sr-only">

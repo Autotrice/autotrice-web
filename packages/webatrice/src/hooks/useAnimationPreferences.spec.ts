@@ -57,9 +57,12 @@ describe('resolveAnimation', () => {
 });
 
 describe('boardAnimationsAllowed', () => {
-  const allOff = { tapAnimation: false, arrowDrawAnimation: false, lifeCounterAnimations: false, battlefieldFlash: false };
+  const allOff = {
+    tapAnimation: false, arrowDrawAnimation: false, lifeCounterAnimations: false, battlefieldFlash: false, zoneChangeAnimation: false,
+    combatAnimation: false, stackAnimation: false, screenAnimation: false,
+  };
 
-  it('lets the board move while any of the four animations applies', () => {
+  it('lets the board move while any animation applies', () => {
     expect(boardAnimationsAllowed(unchosen, false)).toBe(true);
     expect(boardAnimationsAllowed({ ...unchosen, ...allOff, animationsChosen: true, arrowDrawAnimation: true }, true)).toBe(true);
   });
@@ -81,6 +84,10 @@ describe('chooseAnimations', () => {
       arrowDrawAnimation: false,
       lifeCounterAnimations: false,
       battlefieldFlash: true,
+      zoneChangeAnimation: false,
+      combatAnimation: false,
+      stackAnimation: false,
+      screenAnimation: false,
     });
   });
 });

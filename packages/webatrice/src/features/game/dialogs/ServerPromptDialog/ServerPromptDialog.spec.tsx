@@ -12,6 +12,9 @@ import { buildSeatGameState } from '../../__test-utils__/seatFixtures';
 import ServerPromptBanner from '../../components/TurnBar/ServerPromptBanner';
 import { GameIdProvider } from '../../components/ui/GameIdContext';
 import ServerPromptDialog from './ServerPromptDialog';
+import { useTypeChoiceOrder } from './useTypeChoiceOrder';
+
+vi.mock('./useTypeChoiceOrder', () => ({ useTypeChoiceOrder: vi.fn(() => new Map<string, number>()) }));
 
 type PromptInit = Parameters<typeof create<typeof ServerInfo_PromptSchema>>[1];
 
@@ -192,6 +195,42 @@ describe('ServerPromptDialog', () => {
       fireEvent.change(screen.getByTestId('server-prompt-filter'), { target: { value: 'type' } });
       fireEvent.keyDown(screen.getByTestId('server-prompt-filter'), { key: 'Enter' });
       expect(game.promptResponse).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('creature type ordering', () => {
+    const typePrompt = {
+      kind: ServerInfo_Prompt_Kind.PICK_TEXT,
+      min: 1,
+      max: 1,
+      text: 'Choose a creature type',
+      options: options('Bird', 'Elf', 'Goblin', 'Merfolk', 'Zombie', 'Cat', 'Dog', 'Bear', 'Snake', 'Wall'),
+    };
+
+    beforeEach(() => {
+      vi.mocked(useTypeChoiceOrder).mockReturnValue(new Map([['elf', 2]]));
+    });
+
+    afterEach(() => {
+      vi.mocked(useTypeChoiceOrder).mockReturnValue(new Map());
+    });
+
+    it('lists the deck\'s types first and answers with the original index', () => {
+      const game = renderPrompt(typePrompt);
+      const radios = screen.getAllByRole('radio');
+      expect(radios[0]).toHaveAccessibleName('Elf');
+      fireEvent.click(radios[0]);
+      fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+      expect(game.promptResponse).toHaveBeenCalledWith(1, { promptId: 7, option: [1] });
+    });
+
+    it('keeps the filter by label and Enter on the single match\'s original index', () => {
+      const game = renderPrompt(typePrompt);
+      const filter = screen.getByTestId('server-prompt-filter');
+      fireEvent.change(filter, { target: { value: 'goblin' } });
+      expect(screen.getAllByRole('radio')).toHaveLength(1);
+      fireEvent.keyDown(filter, { key: 'Enter' });
+      expect(game.promptResponse).toHaveBeenCalledWith(1, { promptId: 7, option: [2] });
     });
   });
 

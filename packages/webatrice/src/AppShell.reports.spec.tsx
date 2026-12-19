@@ -9,6 +9,15 @@ import { rootReducerMap, type RootState } from './store';
 import { connectedState, disconnectedState, createMockWebClient } from './__test-utils__';
 import { useReportUser } from './dialogs/ReportUserDialog/ReportUserContext';
 import AppShell from './AppShell';
+import { getSettings, settingsStore } from './hooks/useSettings';
+
+// The startup tips open on launch; these tests check the shell's other dialogs, so tips stay off.
+beforeEach(async () => {
+  settingsStore.reset();
+  const settings = await getSettings();
+  settings.showStartupTips = false;
+  settingsStore.setValue(settings);
+});
 
 vi.mock('react-i18next', async (importOriginal) => ({
   ...await importOriginal<typeof import('react-i18next')>(),

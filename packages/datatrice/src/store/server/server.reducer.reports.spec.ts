@@ -88,6 +88,29 @@ describe('report reducers', () => {
     expect(state.reports.byId[2].status).toBe('dismissed');
   });
 
+  it('reportReopened reopens a resolved report and clears its resolution note', () => {
+    let state = serverReducer(makeServerState(), Actions.reportList({
+      reports: [makeReport({ reportId: 1, status: 'resolved', resolutionNote: 'handled' })], totalCount: 1,
+    }));
+    state = serverReducer(state, Actions.reportReopened({ reportId: 1 }));
+    expect(state.reports.byId[1].status).toBe('open');
+    expect(state.reports.byId[1].resolutionNote).toBe('');
+  });
+
+  it('reportReopened reopens a dismissed report', () => {
+    let state = serverReducer(makeServerState(), Actions.reportList({
+      reports: [makeReport({ reportId: 2, status: 'dismissed' })], totalCount: 1,
+    }));
+    state = serverReducer(state, Actions.reportReopened({ reportId: 2 }));
+    expect(state.reports.byId[2].status).toBe('open');
+  });
+
+  it('reportReopened ignores an unknown report', () => {
+    const before = makeServerState();
+    const state = serverReducer(before, Actions.reportReopened({ reportId: 99 }));
+    expect(state.reports).toEqual(before.reports);
+  });
+
   it('reportAssigned and reportResolved ignore unknown reports', () => {
     const before = makeServerState();
     let state = serverReducer(before, Actions.reportResolved({ reportId: 99, dismissed: false }));

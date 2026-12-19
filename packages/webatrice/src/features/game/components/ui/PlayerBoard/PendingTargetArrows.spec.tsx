@@ -51,7 +51,13 @@ describe('PendingTargetArrows', () => {
 
   it('draws from the source card in its own zone', () => {
     cardElement(1, ZoneName.STACK, 40);
-    const pointer = renderArrows({ kind: 'arrow', source: { playerId: 1, zone: ZoneName.STACK, cardId: 40, name: 'Shock' } });
+    const pointer = renderArrows({
+      kind: 'arrow',
+      source: { playerId: 1, zone: ZoneName.STACK, cardId: 40, name: 'Shock' },
+      min: 1,
+      max: 1,
+      picked: 0,
+    });
     act(() => pointer.set({ x: 300, y: 200 }));
     expect(arrows()!.querySelectorAll('path')).toHaveLength(1);
   });

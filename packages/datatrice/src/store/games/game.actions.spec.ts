@@ -200,6 +200,11 @@ describe('Actions', () => {
     expect(action.payload).toEqual({ gameId: 1, reversed: true });
   });
 
+  it('playerOrderChanged', () => {
+    const action = Actions.playerOrderChanged({ gameId: 1, playerNames: ['Bob', 'Alice'], randomized: true });
+    expect(action.payload).toEqual({ gameId: 1, playerNames: ['Bob', 'Alice'], randomized: true });
+  });
+
   it('zoneDumped', () => {
     const data = create(Event_DumpZoneSchema, { zoneOwnerId: 1, zoneName: 'hand', numberCards: 3, isReversed: false });
     const action = Actions.zoneDumped({ gameId: 1, playerId: 2, data });

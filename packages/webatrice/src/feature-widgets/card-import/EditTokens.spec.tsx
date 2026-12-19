@@ -9,7 +9,8 @@ vi.mock('./useEditTokens', () => ({ useEditTokens: hoisted.useEditTokens }));
 import { applyTokenData, createCustomToken } from './customTokens';
 import EditTokens from './EditTokens';
 
-const spirit = applyTokenData(createCustomToken('Spirit'), { color: 'w', pt: '1/1', annotation: 'Flying' });
+const spirit = applyTokenData(createCustomToken('Spirit'), { colors: ['w'], pt: '1/1', annotation: 'Flying' });
+const elemental = applyTokenData(createCustomToken('Elemental'), { colors: ['w', 'u'], pt: '1/1', annotation: 'Flying' });
 
 function makeHook(overrides = {}) {
   return {
@@ -107,12 +108,48 @@ describe('EditTokens', () => {
     fireEvent.change(screen.getByLabelText('P/T'), { target: { value: '2/2' } });
     fireEvent.click(screen.getByRole('button', { name: 'EditTokens.button.apply' }));
     await waitFor(() => expect(hook.updateSelected).toHaveBeenCalledWith(
-      { color: 'w', pt: '2/2', annotation: 'Flying' },
+      { colors: ['w'], pt: '2/2', annotation: 'Flying' },
       expect.anything(),
     ));
 
     fireEvent.click(screen.getByRole('button', { name: 'EditTokens.button.remove' }));
     expect(hook.removeSelected).toHaveBeenCalled();
+  });
+
+  it('shows every color of a multicolor token checked', () => {
+    hoisted.useEditTokens.mockReturnValue(makeHook({ selected: elemental }));
+    renderWithProviders(<EditTokens />);
+
+    expect(screen.getByRole('checkbox', { name: 'white' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'blue' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'black' })).not.toBeChecked();
+  });
+
+  it('keeps the remaining colors when one is unchecked', async () => {
+    const hook = makeHook({ selected: elemental });
+    hoisted.useEditTokens.mockReturnValue(hook);
+    renderWithProviders(<EditTokens />);
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'blue' }));
+    fireEvent.click(screen.getByRole('button', { name: 'EditTokens.button.apply' }));
+    await waitFor(() => expect(hook.updateSelected).toHaveBeenCalledWith(
+      { colors: ['w'], pt: '1/1', annotation: 'Flying' },
+      expect.anything(),
+    ));
+  });
+
+  it('turns a colored token colorless by checking colorless alone', async () => {
+    const hook = makeHook({ selected: spirit });
+    hoisted.useEditTokens.mockReturnValue(hook);
+    renderWithProviders(<EditTokens />);
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'colorless' }));
+    expect(screen.getByRole('checkbox', { name: 'white' })).not.toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: 'EditTokens.button.apply' }));
+    await waitFor(() => expect(hook.updateSelected).toHaveBeenCalledWith(
+      { colors: ['c'], pt: '1/1', annotation: 'Flying' },
+      expect.anything(),
+    ));
   });
 
   it('exports TK.xml', () => {

@@ -1,8 +1,8 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import { useState } from 'react';
 
 import { renderWithProviders } from '../../../../__test-utils__';
-import { groupDeckCards } from '../../deckGrouping';
+import { filterDeckGroups, groupDeckCards } from '../../deckGrouping';
 import type { HydratedDeck } from '../../types';
 import { DeckMainPane, type DeckMainPaneProps } from './DeckMainPane';
 
@@ -13,6 +13,15 @@ const deck: HydratedDeck = {
   cards: [
     { name: 'Lightning Bolt', quantity: 4, category: 'main', lookupSource: 'scryfall', typeLine: 'Instant' },
     { name: 'Mountain', quantity: 16, category: 'main', lookupSource: 'scryfall', typeLine: 'Basic Land' },
+  ],
+};
+
+const filterDeck: HydratedDeck = {
+  ...deck,
+  cards: [
+    { name: 'Grizzly Bears', quantity: 1, category: 'main', lookupSource: 'scryfall', typeLine: 'Creature' },
+    { name: 'Lightning Bolt', quantity: 4, category: 'main', lookupSource: 'scryfall', typeLine: 'Instant' },
+    { name: 'Bear Cub', quantity: 2, category: 'main', lookupSource: 'scryfall', typeLine: 'Creature' },
   ],
 };
 
@@ -35,17 +44,20 @@ function renderPane(overrides: Partial<DeckMainPaneProps> = {}) {
   };
   function StatefulPane() {
     const [currentDeck, setDeck] = useState(props.deck);
+    const [query, setQuery] = useState(props.filter ?? '');
     return (
       <>
         <DeckMainPane
           {...props}
+          filter={query}
           deck={currentDeck}
-          groups={groupDeckCards(currentDeck.cards, props.isCommander)}
+          groups={filterDeckGroups(groupDeckCards(currentDeck.cards, props.isCommander), currentDeck.cards, query)}
           onDelete={(index) => {
             props.onDelete(index);
             setDeck((current) => ({ ...current, cards: current.cards.filter((_, i) => i !== index) }));
           }}
         />
+        <button type="button" onClick={() => setQuery('')}>clear filter</button>
       </>
     );
   }
@@ -96,6 +108,41 @@ describe('DeckMainPane', () => {
   it('omits commander slots without the handler or outside commander formats', () => {
     renderPane({ isCommander: true });
     expect(screen.queryByRole('region', { name: 'CommanderSlots.title' })).not.toBeInTheDocument();
+  });
+
+  it('renders only matching rows and drops groups whose cards all fail the filter', () => {
+    renderPane({ deck: filterDeck, filter: 'bear' });
+    expect(screen.getByRole('button', { name: 'Grizzly Bears' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Bear Cub' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Lightning Bolt' })).toBeNull();
+    expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(1);
+    expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent('DeckEditor.section.creature3');
+  });
+
+  it('acts on a filtered row with its original deck index', () => {
+    const props = renderPane({ deck: filterDeck, filter: 'bear' });
+    fireEvent.click(screen.getByRole('button', { name: 'Grizzly Bears' }));
+    expect(props.onSelect).toHaveBeenCalledWith(filterDeck.cards[0]);
+
+    const grizzlyRow = screen.getAllByRole('row')
+      .find((row) => within(row).queryByRole('button', { name: 'Grizzly Bears' }))!;
+    grizzlyRow.focus();
+    fireEvent.keyDown(grizzlyRow, { key: 'ArrowRight', shiftKey: true });
+    expect(props.onInc).toHaveBeenCalledWith(0, 1);
+  });
+
+  it('shows the no-match hint instead of the empty-deck hint when nothing matches', () => {
+    renderPane({ deck: filterDeck, filter: 'zzz' });
+    expect(screen.getByText('DeckEditor.shell.noFilterMatches')).toBeInTheDocument();
+    expect(screen.queryByText('DeckEditor.shell.noCards')).toBeNull();
+  });
+
+  it('restores every row when the filter is cleared', () => {
+    renderPane({ deck: filterDeck, filter: 'bear' });
+    expect(screen.queryByRole('button', { name: 'Lightning Bolt' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'clear filter' }));
+    expect(screen.getByRole('button', { name: 'Lightning Bolt' })).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(2);
   });
 });
 

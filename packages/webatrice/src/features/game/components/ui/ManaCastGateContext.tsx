@@ -425,8 +425,9 @@ export function useManaCastGateController({
                       : 'refused',
                   kickerOptions: kickerOptions ?? null,
                   kickerChoice: kickerChoice ?? NO_KICKER_CHOICE,
-                  hasX: result.status === 'plan' && planHasX(result.plan),
-                  x: null,
+                  // Keep the X the caster already chose: the panel continues, it does not restart.
+                  hasX: (result.status === 'plan' && planHasX(result.plan)) || x != null,
+                  x: x ?? null,
                 });
               },
             );
@@ -462,8 +463,8 @@ export function useManaCastGateController({
                   error: null,
                   kickerOptions: kickerOptions ?? null,
                   kickerChoice: kickerChoice ?? NO_KICKER_CHOICE,
-                  hasX: planHasX(result.plan),
-                  x: null,
+                  hasX: planHasX(result.plan) || x != null,
+                  x: x ?? null,
                 });
                 return;
               }
@@ -481,8 +482,8 @@ export function useManaCastGateController({
                     kickerOptions: kickerOptions ?? null,
                     kickerChoice: { ...kickerChoice, altCost: false },
                     altCostRefused: true,
-                    hasX: preview.status === 'plan' && planHasX(preview.plan),
-                    x: null,
+                    hasX: (preview.status === 'plan' && planHasX(preview.plan)) || x != null,
+                    x: x ?? null,
                   });
                 });
                 return;
@@ -882,14 +883,18 @@ export function useManaCastGateController({
     [],
   );
 
+  // One payment command per answer: a double click must not send the same pay_cost twice.
+  const serverPayInFlightRef = useRef(false);
+
   const confirmServerPayCost = useCallback(
     (payment: GameCommands.PayCostPlan['pool'], life: number, force = false) => {
-      if (!manaCommands || !serverPayCost) {
+      if (!manaCommands || !serverPayCost || serverPayInFlightRef.current) {
         return;
       }
       const { cardId, kickerChoice } = serverPayCost;
       const x = serverPayCost.x ?? null;
       const sendX = serverPayCost.hasX === true && x !== null;
+      serverPayInFlightRef.current = true;
       manaCommands.payCost(
         {
           cardId,
@@ -900,6 +905,7 @@ export function useManaCastGateController({
           ...(sendX ? { x } : {}),
         },
         (result) => {
+          serverPayInFlightRef.current = false;
           if (!mountedRef.current) {
             return;
           }
@@ -1231,6 +1237,7 @@ export function ManaCastGateProvider({
           x={serverPayCost.x ?? null}
           onXChange={chooseServerPayCostX}
           onConfirm={confirmServerPayCost}
+          onPayByHand={dismissServerPayCost}
           onCancel={dismissServerPayCost}
         />
       )}

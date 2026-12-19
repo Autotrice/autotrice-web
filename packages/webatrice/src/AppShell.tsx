@@ -1,10 +1,10 @@
 import { useEffect, useMemo } from 'react';
-import { MemoryRouter as Router } from 'react-router-dom';
+import { MemoryRouter as Router, useLocation } from 'react-router-dom';
 import Routes from './AppShellRoutes';
 
 import './AppShell.css';
 
-import { GameLinkJoinHost, RouteErrorBoundary, ToastProvider } from '@app/components';
+import { GameLinkJoinHost, RouteErrorBoundary, StartupTipsHost, ToastProvider } from '@app/components';
 import { ReportIssueProvider, ReportUserProvider } from '@app/dialogs';
 import {
   useAdminLockSession,
@@ -23,6 +23,7 @@ import { UserGamesProvider } from '@app/feature-widgets/user-games';
 import { ChatDock } from '@app/feature-widgets/chat-dock';
 import { NotificationCentre } from '@app/feature-widgets/notifications';
 import { useLiveServerEndpoint } from '@app/feature-widgets/known-hosts';
+import { useSyncWidget } from '@app/feature-widgets/sync-widget';
 import { DeckShareLinkRedirect } from './features/decks/components/DeckShareLinkRedirect';
 import { LobbyDeckStateProvider } from './features/game/components/lobby/LobbyDeckStateProvider';
 import PrivateMessageNotifier from './features/player/PrivateMessageNotifier';
@@ -41,6 +42,14 @@ import { SessionScope } from './SessionScope';
 import ResumedGameNavigator from './components/Guard/ResumedGameNavigator';
 import { useGuestGameUnloadRisk } from './hooks/useGuestGameUnloadRisk';
 
+// The tips never cover a board: game and replay screens are excluded.
+const BOARD_SCREENS = new Set(['game', 'replay']);
+
+function StartupTipsGate() {
+  const screen = useLocation().pathname.split('/')[1] ?? '';
+  return <StartupTipsHost boardRoute={BOARD_SCREENS.has(screen)} />;
+}
+
 // CssBaseline removed: it was MUI's global body reset (font, color,
 // background, box-sizing, anchor styles). The equivalent rules now
 // live in index.css so we control them without MUI's opinions.
@@ -50,6 +59,7 @@ function AppShell() {
   usePlaymatSync();
   usePlaymatArtFetcherSync();
   useServerArtPacks();
+  useSyncWidget();
   useSyncLocaleToStore();
   useAdminLockSession();
   useDocumentLanguage();
@@ -83,6 +93,7 @@ function AppShell() {
             <ServerNotices />
             <AppUpdateNotice />
             <MissingFeaturesNotice />
+            <StartupTipsGate />
             <SessionScope>
               {/* Global listener for incoming private-chat messages —
                *  renders nothing, dispatches Toast pills whose

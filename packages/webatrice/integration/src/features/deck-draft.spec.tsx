@@ -24,6 +24,8 @@ const GAME_DECK = [
 beforeEach(() => {
   vi.useRealTimers();
   connectAndLogin();
+  // Offline as a browser reports it: card lookups fail at once instead of backing off and retrying.
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
   vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
 });
 

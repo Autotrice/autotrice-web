@@ -29,6 +29,9 @@ const OPEN = makeReport({ reportId: 1, reporterName: 'alice', reportedUserName: 
 const ASSIGNED = makeReport({
   reportId: 2, reporterName: 'bob', reportedUserName: 'eve', status: 'assigned', gameId: 30, roomId: 4, replayId: 9,
 });
+const RESOLVED = makeReport({
+  reportId: 3, reporterName: 'carol', reportedUserName: 'trudy', status: 'resolved', resolutionNote: 'handled',
+});
 
 function renderQueue(options: { moderator?: boolean; version?: string; probe?: ReactNode } = {}) {
   const webClient = createMockWebClient();
@@ -218,6 +221,54 @@ describe('ReportQueue', () => {
     });
     expect(screen.getByTestId('report-action-status').textContent).toBe('Reports.queue.done');
     expect(moderator.reportList).toHaveBeenCalledTimes(2);
+  });
+
+  it('offers Reopen only for a report that is no longer open', () => {
+    const { load } = renderQueue();
+    load([OPEN, ASSIGNED, RESOLVED]);
+    fireEvent.click(screen.getByTestId('report-row-1'));
+    expect(button('Reports.queue.reopen').disabled).toBe(true);
+    fireEvent.click(screen.getByTestId('report-row-3'));
+    expect(button('Reports.queue.reopen').disabled).toBe(false);
+  });
+
+  it('reopens with the note from the prompt and shows the result', () => {
+    const { moderator, load, store, requestId } = renderQueue();
+    load([OPEN, ASSIGNED, RESOLVED]);
+    fireEvent.click(screen.getByTestId('report-row-3'));
+    fireEvent.click(button('Reports.queue.reopen'));
+    expect(screen.getByLabelText('Reports.queue.reopenNoteLabel')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Reports.queue.reopenNoteLabel'), { target: { value: ' appeal ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Reports.queue.ok' }));
+    expect(moderator.reportReopen).toHaveBeenCalledTimes(1);
+    expect(moderator.reportReopen).toHaveBeenCalledWith(3, 'appeal', expect.any(String));
+    act(() => {
+      store.dispatch(server.Actions.reportReopened({ requestId: requestId('reportReopen'), reportId: 3 }));
+    });
+    expect(screen.getByTestId('report-action-status').textContent).toBe('Reports.queue.reopened');
+    expect(moderator.reportList).toHaveBeenCalledTimes(2);
+  });
+
+  it('cancels the reopen prompt without sending anything', () => {
+    const { moderator, load } = renderQueue();
+    load([OPEN, ASSIGNED, RESOLVED]);
+    fireEvent.click(screen.getByTestId('report-row-3'));
+    fireEvent.click(button('Reports.queue.reopen'));
+    fireEvent.click(screen.getByRole('button', { name: 'Common.action.cancel' }));
+    expect(moderator.reportReopen).not.toHaveBeenCalled();
+  });
+
+  it('reports a failed reopen without refreshing', () => {
+    const { moderator, load, store, failed } = renderQueue();
+    load([OPEN, ASSIGNED, RESOLVED]);
+    fireEvent.click(screen.getByTestId('report-row-3'));
+    fireEvent.click(button('Reports.queue.reopen'));
+    fireEvent.click(screen.getByRole('button', { name: 'Reports.queue.ok' }));
+    act(() => {
+      store.dispatch(failed('reportReopen', '3'));
+    });
+    expect(screen.getByTestId('report-action-status').textContent).toBe('Reports.queue.actionFailed');
+    expect(moderator.reportList).toHaveBeenCalledTimes(1);
   });
 
   it('requests and shows the reported user context', () => {

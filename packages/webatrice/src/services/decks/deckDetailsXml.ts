@@ -1,8 +1,12 @@
+import type { games } from '@cockatrice/datatrice';
+
 import { validateCod } from './cockatriceDeckDocument';
+import { writeDeckPlaymat } from './deckPlaymat';
 
 export function patchDeckDetails(xml: string, details: {
   name?: string;
   banner?: { name: string; providerId?: string } | null;
+  playmat?: games.Playmat | null;
   tagsXml?: string;
 }): string {
   if (!validateCod(xml)) {
@@ -25,6 +29,10 @@ export function patchDeckDetails(xml: string, details: {
       banner = new XMLSerializer().serializeToString(doc.documentElement);
     }
     result = replaceChild(result, 'bannerCard', banner, ['playmatCard', 'comments', 'tags', 'zone', 'sideboard_plan']);
+  }
+  if (details.playmat !== undefined) {
+    result = replaceChild(result, 'playmatCard', writeDeckPlaymat(details.playmat) ?? '',
+      ['comments', 'tags', 'zone', 'sideboard_plan']);
   }
   if (details.tagsXml !== undefined) {
     const doc = new DOMParser().parseFromString(details.tagsXml, 'application/xml');

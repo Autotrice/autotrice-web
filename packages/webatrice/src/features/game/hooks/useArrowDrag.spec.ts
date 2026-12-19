@@ -89,11 +89,44 @@ describe('useArrowDrag', () => {
       { playerId: 1, zone: ZoneName.TABLE, cardId: 10 },
       { kind: 'card', playerId: 2, zone: ZoneName.TABLE, cardId: 20 },
       ArrowColor.BLUE,
+      { ctrlKey: false, altKey: true, shiftKey: false },
     );
     expect(result.current.sourceKey).toBeNull();
     const menu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
     window.dispatchEvent(menu);
     expect(menu.defaultPrevented).toBe(true);
+  });
+
+  it('passes the modifiers held during the drag to onDrop', () => {
+    const { result, onDrop } = setup();
+    const source = cardElement(1, ZoneName.TABLE, 10);
+    const target = cardElement(2, ZoneName.TABLE, 20);
+    Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: () => target });
+
+    press(source, result);
+    fireEvent.mouseMove(window, { clientX: 40, clientY: 40, ctrlKey: true });
+    fireEvent.mouseUp(window, { button: 2, clientX: 40, clientY: 40, ctrlKey: true });
+    window.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+
+    expect(onDrop).toHaveBeenLastCalledWith(
+      { playerId: 1, zone: ZoneName.TABLE, cardId: 10 },
+      { kind: 'card', playerId: 2, zone: ZoneName.TABLE, cardId: 20 },
+      ArrowColor.YELLOW,
+      { ctrlKey: true, altKey: false, shiftKey: false },
+    );
+
+    onDrop.mockClear();
+    press(source, result);
+    fireEvent.mouseMove(window, { clientX: 40, clientY: 40 });
+    fireEvent.mouseUp(window, { button: 2, clientX: 40, clientY: 40 });
+    window.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+
+    expect(onDrop).toHaveBeenLastCalledWith(
+      { playerId: 1, zone: ZoneName.TABLE, cardId: 10 },
+      { kind: 'card', playerId: 2, zone: ZoneName.TABLE, cardId: 20 },
+      ArrowColor.RED,
+      { ctrlKey: false, altKey: false, shiftKey: false },
+    );
   });
 
   it('leaves a press that never moves to the context menu', () => {
