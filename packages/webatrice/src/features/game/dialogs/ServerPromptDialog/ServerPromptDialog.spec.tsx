@@ -1,6 +1,6 @@
 import { create } from '@bufbuild/protobuf';
 import { fireEvent, screen } from '@testing-library/react';
-import { ZoneName } from '@cockatrice/sockatrice';
+import { ZoneName } from '@autotrice/sockatrice';
 import {
   ServerInfo_CardSchema,
   ServerInfo_Prompt_Kind,
