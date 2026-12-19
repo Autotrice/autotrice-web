@@ -18,7 +18,7 @@ import './Room.css';
 
 const Room = () => {
   const { t } = useTranslation();
-  const { roomId, room, roomMessages, handleRoomSay, handleCreateGame } = useRoom();
+  const { roomId, room, roomMessages, roomChannels, handleRoomSay, handleCreateGame } = useRoom();
   const location = useLocation();
   const navigate = useNavigate();
   const createRequested = Boolean((location.state as RoomRouteState | null)?.createGame);
@@ -77,6 +77,7 @@ const Room = () => {
             roomId={roomId}
             roomName={name}
             messages={roomMessages}
+            channels={roomChannels}
             users={room.users}
             onSay={handleRoomSay}
           />

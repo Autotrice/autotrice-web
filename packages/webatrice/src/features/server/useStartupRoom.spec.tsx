@@ -26,8 +26,8 @@ const lobbyState = {
     ...connectedWithRoomsState.rooms,
     rooms: {
       ...connectedWithRoomsState.rooms!.rooms,
-      2: { info: sideRoom, gametypeMap: {}, order: 2, games: {}, users: {} },
-      3: { info: autoRoom, gametypeMap: {}, order: 3, games: {}, users: {} },
+      2: { info: sideRoom, gametypeMap: {}, channels: [], order: 2, games: {}, users: {} },
+      3: { info: autoRoom, gametypeMap: {}, channels: [], order: 3, games: {}, users: {} },
     },
   },
 } as typeof connectedWithRoomsState;

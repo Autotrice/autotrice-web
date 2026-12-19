@@ -17,6 +17,7 @@ export const initialState: RoomsState = {
   joinedRoomIds: {},
   joinedGameIds: {},
   messages: {},
+  channelMessages: {},
   sortGamesBy: {
     field: App.GameSortField.START_TIME,
     order: App.SortDirection.DESC,
@@ -68,6 +69,7 @@ export const leaveRoom: CaseReducer<RoomsState, PayloadAction<{ roomId: number }
   delete state.joinedRoomIds[roomId];
   delete state.joinedGameIds[roomId];
   delete state.messages[roomId];
+  delete state.channelMessages[roomId];
   delete state.selectedGameIds[roomId];
   delete state.gameFilters[roomId];
 
@@ -95,6 +97,34 @@ export const addMessage: CaseReducer<
 > = (state, action) => {
   const { roomId, message } = action.payload;
   appendMessage(state, roomId, normalizeUserMessage(message));
+};
+
+function appendChannelMessage(
+  state: RoomsState,
+  roomId: number,
+  channelId: string,
+  message: Enriched.ChannelMessage,
+): void {
+  if (!state.channelMessages[roomId]) {
+    state.channelMessages[roomId] = {};
+  }
+  const channels = state.channelMessages[roomId];
+  if (!channels[channelId]) {
+    channels[channelId] = [];
+  }
+  const msgs = channels[channelId];
+  if (msgs.length >= MAX_ROOM_MESSAGES) {
+    channels[channelId] = msgs.slice(msgs.length - MAX_ROOM_MESSAGES + 1);
+  }
+  channels[channelId].push({ ...message, id: nextMessageId++ });
+}
+
+export const addChannelMessage: CaseReducer<
+  RoomsState,
+  PayloadAction<{ roomId: number; channelId: string; message: Enriched.ChannelMessage }>
+> = (state, action) => {
+  const { roomId, channelId, message } = action.payload;
+  appendChannelMessage(state, roomId, channelId, message);
 };
 
 export const roomSayFailed: CaseReducer<
@@ -247,6 +277,7 @@ export const inlineReducers = {
   joinRoom,
   leaveRoom,
   addMessage,
+  addChannelMessage,
   roomSayFailed,
   updateGames,
   userJoined,

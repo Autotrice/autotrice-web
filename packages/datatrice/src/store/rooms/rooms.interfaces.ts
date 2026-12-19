@@ -6,6 +6,7 @@ export interface RoomsState {
   joinedRoomIds: JoinedRooms;
   joinedGameIds: JoinedGames;
   messages: RoomsStateMessages;
+  channelMessages: RoomsStateChannelMessages;
   sortGamesBy: RoomsStateSortGamesBy;
   sortUsersBy: RoomsStateSortUsersBy;
   selectedGameIds: SelectedGameIds;
@@ -51,6 +52,12 @@ export interface JoinedGames {
 
 export interface RoomsStateMessages {
   [roomId: number]: Enriched.Message[];
+}
+
+export interface RoomsStateChannelMessages {
+  [roomId: number]: {
+    [channelId: string]: Enriched.ChannelMessage[];
+  };
 }
 
 export interface RoomsStateSortGamesBy extends App.SortBy {

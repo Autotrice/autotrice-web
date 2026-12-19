@@ -50,6 +50,12 @@ describe('useRoom', () => {
     expect(result.current.roomMessages).toEqual([]);
   });
 
+  it('exposes the room channel catalogue', () => {
+    const { result } = setup(connectedWithRoomsState, '1');
+
+    expect(result.current.roomChannels.map((channel) => channel.id)).toEqual(['deck-discussion', 'rules']);
+  });
+
   it('ignores other-room messages and membership changes but updates for the selected room', () => {
     const { result, store, rendered } = setup(connectedWithRoomsState, '1');
     const before = rendered.mock.calls.length;

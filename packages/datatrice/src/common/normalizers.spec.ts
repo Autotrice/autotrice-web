@@ -5,6 +5,7 @@ import {
   Event_RoomSaySchema,
   ServerInfo_ChatMessageSchema,
   ServerInfo_GameSchema,
+  ServerInfo_RoomChannelSchema,
   ServerInfo_RoomSchema,
   ServerInfo_UserSchema,
 } from '@autotrice/sockatrice/generated';
@@ -49,6 +50,18 @@ describe('normalizeRoomInfo', () => {
     const result = normalizeRoomInfo(room);
     expect(result.users['alice']).toBeDefined();
     expect(result.users['bob']).toBeDefined();
+  });
+
+  it('copies the channel catalogue into a normalized sibling, leaving the wire snapshot alone', () => {
+    const channel = create(ServerInfo_RoomChannelSchema, { id: 'deck-discussion', displayName: 'Deck Discussion' });
+    const room = create(ServerInfo_RoomSchema, { roomId: 3, channelList: [channel] });
+
+    const result = normalizeRoomInfo(room);
+
+    expect(result.channels).toEqual([channel]);
+    expect(result.channels).not.toBe(room.channelList);
+    expect(result.info).toBe(room);
+    expect(result.info.channelList).toBe(room.channelList);
   });
 });
 

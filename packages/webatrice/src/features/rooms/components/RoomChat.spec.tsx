@@ -1,11 +1,14 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { create } from '@bufbuild/protobuf';
-import { rooms, type Message } from '@autotrice/data';
+import { rooms, type ChannelMessage, type Message, type RoomsState } from '@autotrice/data';
 import { WebsocketTypes } from '@autotrice/sockatrice/types';
 import {
+  Event_RoomChannelSaySchema,
   Event_RoomSay_RoomMessageType,
   Event_RoomSaySchema,
+  ServerInfo_RoomChannelSchema,
   ServerInfo_User_UserLevelFlag as Level,
+  type ServerInfo_RoomChannel,
 } from '@autotrice/sockatrice/generated';
 
 import { renderWithProviders, connectedState, makeUser } from '../../../__test-utils__';
@@ -30,10 +33,40 @@ const makeMessage = (overrides: Partial<Message> = {}): Message => ({
   ...overrides,
 });
 
+const makeChannel = (overrides: Partial<Omit<ServerInfo_RoomChannel, '$typeName' | '$unknown'>> = {}): ServerInfo_RoomChannel =>
+  create(ServerInfo_RoomChannelSchema, { id: 'deck-discussion', displayName: 'Deck Discussion', ...overrides });
+
+const makeChannelMessage = (overrides: Partial<ChannelMessage> = {}): ChannelMessage => ({
+  ...create(Event_RoomChannelSaySchema, { channelId: 'deck-discussion', name: 'alice', message: 'alice: hello' }),
+  timeReceived: 1,
+  id: 1,
+  ...overrides,
+});
+
 function renderChat(messages: Message[] = [], onSay = vi.fn()) {
   return renderWithProviders(
     <RoomChat roomId={1} roomName="Main" messages={messages} users={{}} onSay={onSay} />,
     { preloadedState: connectedState },
+  );
+}
+
+function renderChannelChat({
+  channels = [],
+  channelMessages = {},
+  messages = [],
+}: {
+  channels?: ServerInfo_RoomChannel[];
+  channelMessages?: RoomsState['channelMessages'];
+  messages?: Message[];
+}) {
+  return renderWithProviders(
+    <RoomChat roomId={1} roomName="Main" messages={messages} channels={channels} users={{}} onSay={vi.fn()} />,
+    {
+      preloadedState: {
+        ...connectedState,
+        rooms: { ...(connectedState.rooms as RoomsState), channelMessages },
+      },
+    },
   );
 }
 
@@ -159,6 +192,76 @@ describe('RoomChat', () => {
     fireEvent.keyDown(input, { key: 'Enter' });
 
     expect(input).toHaveValue('gg @bob ');
+  });
+
+  describe('channels', () => {
+    const channels = [
+      makeChannel({ id: 'deck-discussion', displayName: 'Deck Discussion', bannerMessage: 'Share decklists here.' }),
+      makeChannel({ id: 'rules', displayName: 'Rules' }),
+    ];
+
+    it('renders a Main tab and one tab per channel, titled by its banner', () => {
+      renderChannelChat({ channels });
+
+      expect(screen.getByRole('tab', { name: 'RoomChat.mainChannel' })).toHaveAttribute('aria-selected', 'true');
+      expect(screen.getByRole('tab', { name: 'Deck Discussion' })).toHaveAttribute('title', 'Share decklists here.');
+      expect(screen.getByRole('tab', { name: 'Rules' })).toBeInTheDocument();
+      expect(screen.getByRole('tablist', { name: 'RoomChat.channels' })).toBeInTheDocument();
+    });
+
+    it('shows only the selected channel\'s messages, and Main keeps the room messages', () => {
+      renderChannelChat({
+        channels,
+        messages: [makeMessage({ message: 'main line' })],
+        channelMessages: {
+          1: {
+            'deck-discussion': [makeChannelMessage({ message: 'deck line' })],
+            rules: [makeChannelMessage({ message: 'rules line', id: 2 })],
+          },
+        },
+      });
+
+      expect(screen.getByText('main line')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('tab', { name: 'Deck Discussion' }));
+      expect(screen.getByText('deck line')).toBeInTheDocument();
+      expect(screen.queryByText('rules line')).not.toBeInTheDocument();
+      expect(screen.queryByText('main line')).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('tab', { name: 'Rules' }));
+      expect(screen.getByText('rules line')).toBeInTheDocument();
+      expect(screen.queryByText('deck line')).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('tab', { name: 'RoomChat.mainChannel' }));
+      expect(screen.getByText('main line')).toBeInTheDocument();
+    });
+
+    it('shows the channel empty state for an empty bucket', () => {
+      renderChannelChat({ channels });
+
+      fireEvent.click(screen.getByRole('tab', { name: 'Deck Discussion' }));
+
+      expect(screen.getByText('RoomChat.noChannelMessages')).toBeInTheDocument();
+    });
+
+    it('renders a channel history line muted like Main history', () => {
+      const { container } = renderChannelChat({
+        channels,
+        messages: [makeMessage({ message: 'old: main', messageType: Event_RoomSay_RoomMessageType.ChatHistory })],
+        channelMessages: {
+          1: { 'deck-discussion': [makeChannelMessage({ name: '', message: 'alice: old channel line' })] },
+        },
+      });
+
+      const [mainHistory] = Array.from(container.querySelectorAll('[role="log"] > div'));
+      expect(mainHistory).toHaveClass('text-text-secondary');
+
+      fireEvent.click(screen.getByRole('tab', { name: 'Deck Discussion' }));
+
+      const [channelHistory] = Array.from(container.querySelectorAll('[role="log"] > div'));
+      expect(channelHistory).toHaveClass('text-text-secondary');
+      expect(channelHistory).toHaveTextContent('alice: old channel line');
+    });
   });
 
   describe('chat preferences', () => {
