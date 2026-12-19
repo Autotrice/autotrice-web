@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import type { BattlefieldCardViewModel } from '../PlayerBoard/playerBoard.types';
 import type { SeatCardMeta } from '../PlayerBoard/useSeatCardMetadata';
 import {
-  CANONICAL_PLUS_ONE_COUNTER_ID,
   CHARGE_COUNTER_ID,
   PLUS_ONE_COUNTER_ID,
   computeCardPTAfterDelta,
@@ -12,8 +11,6 @@ import {
   counterSlotShortName,
   counterSpellKindForCard,
   formatCardCounters,
-  hasPlusOneCounter,
-  isCounterNonland,
   opponentControlsMoreLands,
 } from './counterRules';
 import { LORE_COUNTER_ID } from './sagaRules';
@@ -38,35 +35,11 @@ function makeCard(
 }
 
 describe('counterRules', () => {
-  it('reads a basic land from its name when its card data has not loaded', () => {
-    expect(isCounterNonland('Forest', { typeLine: '' })).toBe(false);
-    expect(isCounterNonland('Snow-Covered Island', undefined)).toBe(false);
-    expect(isCounterNonland('Wastes', undefined)).toBe(false);
-    // Real card data wins over the name, and non-lands stay non-lands.
-    expect(isCounterNonland('Forest', { typeLine: 'Creature' })).toBe(true);
-    expect(isCounterNonland('Grizzly Bears', { typeLine: '' })).toBe(true);
-    expect(isCounterNonland('Grizzly Bears', { typeLine: 'Creature — Bear' })).toBe(true);
-  });
-  it('registers all 8 battlefield counter-manipulation permanents and both instant spells', () => {
-    expect(counterAbilitiesForCard('Power Conduit').map((a) => a.id)).toEqual(['power_conduit']);
-    expect(counterAbilitiesForCard('Hex Parasite').map((a) => a.id)).toEqual(['hex_parasite']);
-    expect(counterAbilitiesForCard('Thrull Parasite').map((a) => a.id)).toEqual([
-      'thrull_parasite_remove',
-      'thrull_parasite_extort',
-    ]);
-    expect(counterAbilitiesForCard('O\'aka, Traveling Merchant').map((a) => a.id)).toEqual(['oaka_draw']);
-    expect(counterAbilitiesForCard('Satsuki, the Living Lore').map((a) => a.id)).toEqual(['satsuki_lore']);
+  it('keeps rules only for the cards the server does not cover yet', () => {
     expect(counterAbilitiesForCard('Scholar of New Horizons').map((a) => a.id)).toEqual(['scholar_search']);
-    expect(counterAbilitiesForCard('Sigurd, Jarl of Ravensthorpe').map((a) => a.id)).toEqual(['sigurd_boast']);
-    expect(counterAbilitiesForCard('Xavier Sal, Infested Captain').map((a) => a.id)).toEqual([
-      'xavier_populate',
-      'xavier_proliferate',
-    ]);
-    expect(counterAbilitiesForCard('Grizzly Bears')).toEqual([]);
-
-    expect(counterSpellKindForCard('Clockspinning')).toBe('clockspinning');
+    expect(counterAbilitiesForCard('Power Conduit')).toEqual([]);
     expect(counterSpellKindForCard('Ripples of Potential')).toBe('ripples_of_potential');
-    expect(counterSpellKindForCard('Cultivate')).toBeNull();
+    expect(counterSpellKindForCard('Clockspinning')).toBeNull();
   });
 
   it('formats active counters on a permanent', () => {
@@ -96,15 +69,19 @@ describe('counterRules', () => {
     expect(computeCardPTAfterDelta(scholar, meta.get('Scholar of New Horizons'), 1, 0)).toBe('3/2');
   });
 
+  it('counts basic lands by name when their card data has not loaded', () => {
+    const opponent = [{ name: 'Forest', ownerPlayerId: 2 }, { name: 'Snow-Covered Island', ownerPlayerId: 2 }];
+    expect(opponentControlsMoreLands([makeCard('1', 'Plains')], opponent, new Map())).toBe(true);
+  });
+
   it('recognizes server canonical named counters and checks per-opponent land counts', () => {
     const scholar = makeCard('20', 'Scholar of New Horizons', [
-      { id: CANONICAL_PLUS_ONE_COUNTER_ID, value: 1, counterType: '+1/+1' },
+      { id: 100, value: 1, counterType: '+1/+1' },
       { id: 103, value: 2, counterType: 'lore' },
       { id: 107, value: 1, counterType: 'stun' },
     ]);
-    expect(hasPlusOneCounter(scholar)).toBe(true);
-    expect(counterSlotShortName(CANONICAL_PLUS_ONE_COUNTER_ID, '+1/+1')).toBe('+1/+1');
-    expect(counterSlotShortName(CANONICAL_PLUS_ONE_COUNTER_ID)).toBe('+1/+1');
+    expect(counterSlotShortName(100, '+1/+1')).toBe('+1/+1');
+    expect(counterSlotShortName(100)).toBe('+1/+1');
     expect(counterSlotShortName(103, 'lore')).toBe('Lore');
     expect(counterSlotShortName(150, 'verse')).toBe('Verse');
     expect(formatCardCounters(scholar)).toBe('+1/+1 ×1, Lore ×2, Stun ×1');

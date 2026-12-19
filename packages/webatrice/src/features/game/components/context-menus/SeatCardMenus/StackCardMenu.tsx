@@ -214,9 +214,7 @@ export default function StackCardMenu() {
             : []),
           ...(counterSpellKind && card
             ? [{
-              label: counterSpellKind === 'clockspinning'
-                ? t('CounterBanner.resolveClockspinning')
-                : t('CounterBanner.resolveRipples'),
+              label: t('CounterBanner.resolveRipples'),
               onClick: () => {
                 counterManipulation.activateCounterSpell(card);
                 close();
