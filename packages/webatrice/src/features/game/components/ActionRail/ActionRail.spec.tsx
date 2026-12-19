@@ -321,6 +321,8 @@ describe('ActionRail', () => {
                 cost: 'T',
                 isManaAbility: false,
                 isCycling: false,
+                zone: 'table',
+                abilityKey: '',
                 automated: true,
                 reason: '',
               }],

@@ -160,8 +160,8 @@ function ManaChoiceCard({
     : sacrifice
       ? t('ManaChoiceDialog.chooseSacrifice', { what: sacrifice.cost ?? t('ManaChoiceDialog.permanent') })
       : choice.amount > 1
-      ? t('ManaChoiceDialog.chooseMany', { amount: choice.amount })
-      : t('ManaChoiceDialog.choose');
+        ? t('ManaChoiceDialog.chooseMany', { amount: choice.amount })
+        : t('ManaChoiceDialog.choose');
 
   return (
     <PromptCard
