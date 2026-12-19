@@ -24,7 +24,7 @@ describe('prereleaseSets', () => {
     code, name: code.toUpperCase(), set_type, released_at, card_count: 100, ...extra,
   });
 
-  it('keeps released paper expansion and core sets from Final Fantasy on, newest first', () => {
+  it('keeps released paper expansion and core sets, newest first', () => {
     const list = prereleaseSets([
       set('m30', 'core', '2026-07-03'),
       set('tla', 'expansion', '2025-11-21'),
@@ -36,7 +36,7 @@ describe('prereleaseSets', () => {
       set('cmm', 'masters', '2023-08-04'),
       set('emp', 'expansion', '2023-01-01', { card_count: 0 }),
     ], '2026-12-10');
-    expect(list.map((s) => s.code)).toEqual(['m30', 'tla', 'fin']);
+    expect(list.map((s) => s.code)).toEqual(['m30', 'tla', 'fin', 'tdm']);
   });
 });
 

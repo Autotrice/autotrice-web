@@ -5,10 +5,7 @@ import type { Rarity, SealedCard, SetPool } from './collation';
 
 const SCRYFALL_API = 'https://api.scryfall.com';
 
-/** Earliest set offered: Final Fantasy (FIN). Older sets are left out for now. */
-export const EARLIEST_PRERELEASE_SET = '2025-06-13';
-
-/** Set types that get a paper prerelease. */
+/** Set types offered by the limited modes (prerelease, draft, Commander draft/sealed). */
 const PRERELEASE_SET_TYPES = new Set(['expansion', 'core']);
 
 export interface PrereleaseSet {
@@ -67,11 +64,11 @@ export class PrereleaseDataError extends Error {
   }
 }
 
-/** Paper expansion and core sets released from Final Fantasy up to today, newest first. */
+/** Paper expansion and core sets released up to today, newest first. */
 export function prereleaseSets(sets: readonly ScryfallSet[], today: string): PrereleaseSet[] {
   return sets
     .filter((s) => PRERELEASE_SET_TYPES.has(s.set_type) && !s.digital && (s.card_count ?? 0) > 0
-      && s.released_at !== undefined && s.released_at >= EARLIEST_PRERELEASE_SET && s.released_at <= today)
+      && s.released_at !== undefined && s.released_at <= today)
     .sort((a, b) => (b.released_at ?? '').localeCompare(a.released_at ?? ''))
     .map((s) => ({ code: s.code, name: s.name, releasedAt: s.released_at!, ...(s.icon_svg_uri ? { iconSvgUri: s.icon_svg_uri } : {}) }));
 }
