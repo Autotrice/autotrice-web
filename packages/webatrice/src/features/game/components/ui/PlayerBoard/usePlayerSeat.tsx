@@ -95,7 +95,6 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     hydrated,
     isLocal: isSelf,
     isActive,
-    activePhase,
     mirrored: handOnTop,
     handPlacement,
     flipHandCardBacks,
