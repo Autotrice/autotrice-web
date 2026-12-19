@@ -114,6 +114,8 @@ export interface GameEntry {
   // Prerelease event lobby: the latest round's pairings and the standings, as the server last sent them.
   prereleasePairings?: Event_PrereleasePairings;
   prereleaseStandings?: Event_PrereleaseStandings;
+  // Prerelease event lobby: the trading window is open, so pools may be updated after trading.
+  tradingWindow?: boolean;
   // Draft Commander: the set and seats when the draft started, and the caller's latest pack or result.
   draftStarted?: Event_DraftStarted;
   draftState?: Event_DraftState;
