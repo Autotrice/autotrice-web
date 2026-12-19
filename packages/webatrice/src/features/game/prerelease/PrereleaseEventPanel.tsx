@@ -180,6 +180,9 @@ export function PrereleaseEventPanel({ gameId }: { gameId: number }) {
   // The server names an event by its lobby's game id (match games carry it as prereleaseEventId).
   const eventId = gameId;
   const sealedCommander = game?.info.sealedCommander ?? false;
+  // A regular draft event: the pool comes from the draft, and the rounds wait for it.
+  const draftEvent = game?.info.draftEvent ?? false;
+  const draftComplete = game?.draftState?.complete ?? false;
   const eventCode = game?.info.prereleaseEventCode ?? '';
   const pairings = game?.prereleasePairings;
   const standings = game?.prereleaseStandings;
@@ -200,7 +203,7 @@ export function PrereleaseEventPanel({ gameId }: { gameId: number }) {
   // at their table itself, so this only joins someone who isn't there yet: coming back to the lobby, or reconnecting
   // into it, mustn't bounce them off to the table again.
   useEffect(() => {
-    if (!pairings || !myTable || myTable.gameId <= 0 || joinedRound.current >= pairings.round) {
+    if (!pairings || !myTable || myTable.gameId <= 0 || joinedRound.current >= pairings.round || draftEvent) {
       return;
     }
     if (activeGameIds.includes(myTable.gameId)) {
@@ -285,13 +288,15 @@ export function PrereleaseEventPanel({ gameId }: { gameId: number }) {
     <section className="border-t border-border-strong pt-6 space-y-6" aria-label={t('PrereleaseEventPanel.heading')}>
       <div className="space-y-2 text-center">
         <div className={HEADING_CLASS}>
-          {sealedCommander ? t('PrereleaseEventPanel.headingCommander') : t('PrereleaseEventPanel.heading')}
+          {draftEvent
+            ? t('PrereleaseEventPanel.headingDraft')
+            : sealedCommander ? t('PrereleaseEventPanel.headingCommander') : t('PrereleaseEventPanel.heading')}
         </div>
         <p className="text-sm text-text-secondary" role="status">
           {finished
             ? t('PrereleaseEventPanel.finished')
             : round === 0
-              ? t('PrereleaseEventPanel.notStarted')
+              ? (draftEvent ? t('PrereleaseEventPanel.notStartedDraft') : t('PrereleaseEventPanel.notStarted'))
               : t('PrereleaseEventPanel.round', { round, max: maxRounds })}
         </p>
         {!finished && round > 0 && <RoundClock endsAt={Number(pairings?.roundEndTime ?? 0)} />}
@@ -299,10 +304,12 @@ export function PrereleaseEventPanel({ gameId }: { gameId: number }) {
           <p className="text-xs text-text-muted">{t('PrereleaseEventPanel.eventCode', { code: eventCode })}</p>
         )}
         {round === 0 && !finished && (
-          <p className="text-xs text-text-muted">{t('PrereleaseEventPanel.outsideDeck')}</p>
+          <p className="text-xs text-text-muted">{draftEvent
+            ? (draftComplete ? t('PrereleaseEventPanel.draftDone') : t('PrereleaseEventPanel.draftFirst'))
+            : t('PrereleaseEventPanel.outsideDeck')}</p>
         )}
         <div className="flex flex-wrap items-center justify-center gap-2">
-          {!finished && (
+          {!finished && !draftEvent && (
             <Button size="sm" icon={<PackageOpen size={13} aria-hidden />} onClick={openKit}>
               {t('PrereleaseEventPanel.openKit')}
             </Button>
@@ -312,7 +319,7 @@ export function PrereleaseEventPanel({ gameId }: { gameId: number }) {
               size="sm"
               icon={starting ? <Loader2 size={13} className="board-motion animate-spin" aria-hidden /> : <Play size={13} aria-hidden />}
               onClick={startNextRound}
-              disabled={starting || needsPlayers}
+              disabled={starting || needsPlayers || (draftEvent && !draftComplete)}
             >
               {t('PrereleaseEventPanel.startRound', { round: round + 1 })}
             </Button>
@@ -357,7 +364,7 @@ export function PrereleaseEventPanel({ gameId }: { gameId: number }) {
                           : t('PrereleaseEventPanel.byeFor', { name: names[0] ?? '' })}
                     </td>
                     <td className={`${CELL} text-right whitespace-nowrap`}>
-                      {!table.hasResult && table.gameId > 0 && (
+                      {!table.hasResult && names.length > 1 && (
                         <span className="mr-2 text-xs text-text-muted">{t('PrereleaseEventPanel.resultPending')}</span>
                       )}
                       {isHost && !finished && names.length > 1 && (

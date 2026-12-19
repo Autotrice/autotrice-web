@@ -165,6 +165,35 @@ export const PRESETS: Readonly<Record<PresetThemeName, PresetDefinition>> = {
     light: { base: '#F2F2F2', accent: '#404040' },
     style: { monochrome: true },
   },
+  // Neon: near-black bases with glowing accents in the dark, deep saturated accents in the light
+  [ThemeName.Cyberpunk]: {
+    dark: { base: '#0D0F14', accent: '#FCEE0A', secondary: '#00F0FF' },
+    light: { base: '#FAFAE4', accent: '#7A6C00', secondary: '#007F99' },
+  },
+  [ThemeName.Vaporwave]: {
+    dark: { base: '#1A1030', accent: '#FF71CE', secondary: '#01CDFE' },
+    light: { base: '#FCEFFA', accent: '#B5179E', secondary: '#0A7FA0' },
+  },
+  [ThemeName.Outrun]: {
+    dark: { base: '#1A0B1E', accent: '#FF7A3D', secondary: '#F72585' },
+    light: { base: '#FFF0E8', accent: '#C2410C', secondary: '#B5175E' },
+  },
+  [ThemeName.Acid]: {
+    dark: { base: '#0A140A', accent: '#A6FF00', secondary: '#39FF14' },
+    light: { base: '#F1FAE4', accent: '#3D7500', secondary: '#1F7A0A' },
+  },
+  [ThemeName.Electric]: {
+    dark: { base: '#050B1F', accent: '#00E5FF', secondary: '#2979FF' },
+    light: { base: '#E9F5FD', accent: '#0067B0', secondary: '#1F4FD1' },
+  },
+  [ThemeName.HotPink]: {
+    dark: { base: '#1C0614', accent: '#FF2E9A', secondary: '#FF5EC4' },
+    light: { base: '#FFEDF6', accent: '#C2006A', secondary: '#9E1F8C' },
+  },
+  [ThemeName.Ultraviolet]: {
+    dark: { base: '#0F0620', accent: '#B94DFF', secondary: '#7B2CFF' },
+    light: { base: '#F3ECFD', accent: '#7A14C8', secondary: '#5B21B6' },
+  },
   // The five colours of Magic
   [ThemeName.ManaWhite]: {
     dark: { base: '#1C1A14', accent: '#F3E3A8', secondary: '#9C7A2F' },
@@ -214,7 +243,7 @@ export function presetPalette(name: PresetThemeName, scheme: ColorScheme): Palet
 
 export type ThemeGroupId =
   | 'classic' | 'red' | 'orange' | 'yellow' | 'green' | 'teal' | 'blue' | 'purple' | 'pink' | 'brown' | 'neutral'
-  | 'style' | 'magic';
+  | 'style' | 'neon' | 'magic';
 
 /** How the theme picker groups the themes, by colour family and then by style. Every theme is in one group. */
 export const THEME_GROUPS: readonly { id: ThemeGroupId; names: readonly ThemeName[] }[] = [
@@ -233,7 +262,14 @@ export const THEME_GROUPS: readonly { id: ThemeGroupId; names: readonly ThemeNam
     id: 'style',
     names: [
       ThemeName.HighContrast, ThemeName.Pastel, ThemeName.Jewel, ThemeName.Muted, ThemeName.WarmNeutral,
-      ThemeName.CoolNeutral, ThemeName.Sepia, ThemeName.Synthwave, ThemeName.Solarized, ThemeName.Monochrome,
+      ThemeName.CoolNeutral, ThemeName.Sepia, ThemeName.Solarized, ThemeName.Monochrome,
+    ],
+  },
+  {
+    id: 'neon',
+    names: [
+      ThemeName.Synthwave, ThemeName.Cyberpunk, ThemeName.Vaporwave, ThemeName.Outrun, ThemeName.Acid, ThemeName.Electric,
+      ThemeName.HotPink, ThemeName.Ultraviolet,
     ],
   },
   {

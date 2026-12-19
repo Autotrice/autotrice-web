@@ -29,6 +29,8 @@ import {
   Event_MatchScore,
   Event_PrereleasePairings,
   Event_PrereleaseStandings,
+  Event_DraftStarted,
+  Event_DraftState,
 } from '@cockatrice/sockatrice/generated';
 import type { WebsocketTypes } from '@cockatrice/sockatrice/types';
 
@@ -220,6 +222,14 @@ export class GameResponseImpl implements WebsocketTypes.IGameResponse {
 
   prereleaseStandings(gameId: number, standings: Event_PrereleaseStandings): void {
     this.store.dispatch(GameActions.prereleaseStandings({ gameId, standings }));
+  }
+
+  draftStarted(gameId: number, started: Event_DraftStarted): void {
+    this.store.dispatch(GameActions.draftStarted({ gameId, started }));
+  }
+
+  draftState(gameId: number, state: Event_DraftState): void {
+    this.store.dispatch(GameActions.draftState({ gameId, state }));
   }
 
   matchScore(gameId: number, score: Event_MatchScore): void {

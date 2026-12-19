@@ -3,7 +3,11 @@ import { create } from '@bufbuild/protobuf';
 import { games } from '@cockatrice/datatrice';
 import { makeGameEntry, makePlayerEntry, makePlayerProperties } from '@cockatrice/datatrice/testing';
 import type { WebClient } from '@cockatrice/sockatrice';
-import { Event_PrereleasePairingsSchema, Event_PrereleaseStandingsSchema } from '@cockatrice/sockatrice/generated';
+import {
+  Event_DraftStateSchema,
+  Event_PrereleasePairingsSchema,
+  Event_PrereleaseStandingsSchema,
+} from '@cockatrice/sockatrice/generated';
 
 import { connectedWithRoomsState, createMockWebClient, makeStoreState, renderWithProviders } from '../../../__test-utils__';
 import GameLobby from '../GameLobby';
@@ -120,6 +124,38 @@ describe('GameLobby — prerelease event', () => {
       store.dispatch(pairings(2));
     });
     await waitFor(() => expect(vi.mocked(webClient.request.rooms.joinGame).mock.lastCall?.[1]).toMatchObject({ gameId: 42 }));
+  });
+
+  it('keeps a draft event\'s players in the lobby to build decks, with a table link', async () => {
+    const state = eventState();
+    state.games.games[1].info.draftEvent = true;
+    const webClient = createMockWebClient() as unknown as WebClient;
+    const { store } = renderWithProviders(<GameLobby gameId={1} />, { preloadedState: state, webClient });
+    act(() => {
+      store.dispatch(pairings(1));
+    });
+    expect(webClient.request.rooms.joinGame).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'PrereleaseEventPanel.goToTable' })).toBeInTheDocument();
+  });
+
+  it('drafts first: no kit, and the first round waits for the draft', () => {
+    const state = eventState();
+    state.games.games[1].info.draftEvent = true;
+    const webClient = createMockWebClient() as unknown as WebClient;
+    const { store } = renderWithProviders(<GameLobby gameId={1} />, { preloadedState: state, webClient });
+    expect(screen.getByText('PrereleaseEventPanel.headingDraft')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'PrereleaseEventPanel.openKit' })).toBeNull();
+    expect(screen.getByText('PrereleaseEventPanel.draftFirst')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'PrereleaseEventPanel.startRound' })).toBeDisabled();
+
+    act(() => {
+      store.dispatch(games.Actions.draftState({
+        gameId: 1,
+        state: create(Event_DraftStateSchema, { complete: true, packRound: 3, pickNumber: 15 }),
+      }));
+    });
+    expect(screen.getByText('PrereleaseEventPanel.draftDone')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'PrereleaseEventPanel.startRound' })).toBeEnabled();
   });
 
   it('shows the standings', () => {

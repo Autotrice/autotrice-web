@@ -29,6 +29,7 @@ type RememberedFields = Omit<
   | 'eventPodSize'
   | 'eventRoundMinutes'
   | 'eventResumeCode'
+  | 'draftEvent'
 > & {
   commanderRules?: boolean;
   automateCardEffects?: boolean;
@@ -125,7 +126,11 @@ export function writeCreateGameDefaults(
         automateCardEffects: form.automateCardEffects,
       },
       gameTypeName: form.gameTypeId != null ? (gametypeMap[form.gameTypeId] ?? null) : null,
-      presetId: presetId === 'prereleaseEvent' || presetId === 'sealedCommander' ? null : presetId,
+      presetId:
+        presetId === 'prereleaseEvent' || presetId === 'sealedCommander' || presetId === 'draftCommander'
+        || presetId === 'draft'
+          ? null
+          : presetId,
     }
     : { remember };
   try {

@@ -50,8 +50,12 @@ const FOLDER_PARAM = 'folder';
 /** A prerelease event lobby links here to open its kit: the event's id, and the lobby game to return to once saved. */
 export const PRERELEASE_EVENT_PARAM = 'prereleaseEvent';
 export const RETURN_GAME_PARAM = 'game';
+/** A Draft Commander lobby links here after the draft: the game id whose drafted pool becomes a deck. */
+export const DRAFT_POOL_PARAM = 'draftPool';
 /** The event is a sealed Commander event: build a Commander deck from the kit. */
 export const SEALED_COMMANDER_PARAM = 'sealedCommander';
+/** The drafted pool is a Commander pool: build with a commander, 60 cards, duplicates allowed. */
+export const DRAFT_COMMANDER_PARAM = 'draftCommander';
 
 function Decks() {
   const navigate = useNavigate();
@@ -64,14 +68,22 @@ function Decks() {
   const webClient = useWebClient();
   const eventParam = searchParams.get(PRERELEASE_EVENT_PARAM);
   const eventId = eventParam != null && /^\d+$/.test(eventParam) ? Number(eventParam) : null;
+  const draftPoolParam = searchParams.get(DRAFT_POOL_PARAM);
+  const draftPoolId = draftPoolParam != null && /^\d+$/.test(draftPoolParam) ? Number(draftPoolParam) : null;
   const returnGame = searchParams.get(RETURN_GAME_PARAM);
   const sealedCommander = searchParams.get(SEALED_COMMANDER_PARAM) === '1';
+  const draftCommander = searchParams.get(DRAFT_COMMANDER_PARAM) === '1';
   const returnGameRef = useRef<string | null>(null);
-  returnGameRef.current = eventId != null && returnGame && /^\d+$/.test(returnGame) ? returnGame : null;
+  returnGameRef.current = (eventId != null || draftPoolId != null) && returnGame && /^\d+$/.test(returnGame) ? returnGame : null;
   const eventPool = useMemo<PrereleaseEventPool | undefined>(() => (eventId == null ? undefined : {
     fetch: () => webClient.request.session.prereleasePoolGet(eventId),
     submit: (entries) => webClient.request.session.prereleasePoolSubmit(eventId, entries),
   }), [eventId, webClient]);
+  // A Draft Commander lobby's pool: already on the server, so the dialog restores it and never opens a kit.
+  const draftPoolEvent = useMemo<PrereleaseEventPool | undefined>(() => (draftPoolId == null ? undefined : {
+    fetch: () => webClient.request.session.prereleasePoolGet(draftPoolId),
+    submit: () => webClient.request.session.prereleasePoolGet(draftPoolId),
+  }), [draftPoolId, webClient]);
 
   const openDeckById = useCallback(
     (deckId: number) => {
@@ -91,17 +103,19 @@ function Decks() {
   const [importOpen, setImportOpen] = useState(false);
   const [prereleaseOpen, setPrereleaseOpen] = useState(false);
   useEffect(() => {
-    if (eventId != null) {
+    if (eventId != null || draftPoolId != null) {
       setPrereleaseOpen(true);
     }
-  }, [eventId]);
+  }, [eventId, draftPoolId]);
   const closePrerelease = () => {
     setPrereleaseOpen(false);
-    if (eventId != null) {
+    if (eventId != null || draftPoolId != null) {
       setSearchParams((params) => {
         params.delete(PRERELEASE_EVENT_PARAM);
         params.delete(RETURN_GAME_PARAM);
         params.delete(SEALED_COMMANDER_PARAM);
+        params.delete(DRAFT_POOL_PARAM);
+        params.delete(DRAFT_COMMANDER_PARAM);
         return params;
       }, { replace: true });
     }
@@ -598,8 +612,8 @@ function Decks() {
         open={prereleaseOpen}
         onClose={closePrerelease}
         onCreate={handlePrereleaseCreate}
-        event={eventPool}
-        commander={sealedCommander ? {} : undefined}
+        event={draftPoolEvent ?? eventPool}
+        commander={draftCommander ? { deckSize: 60, singleton: false } : sealedCommander ? {} : undefined}
       />
 
       <ShareDeckDialog
