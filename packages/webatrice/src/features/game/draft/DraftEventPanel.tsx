@@ -402,7 +402,7 @@ export function DraftEventPanel({ gameId }: { gameId: number }) {
                 className={[
                   'group rounded-lg overflow-hidden border border-border-subtle bg-bg-surface text-left',
                   'hover:border-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent',
-                  'disabled:opacity-50 transition-colors',
+                  'disabled:opacity-50 transition-colors board-motion',
                 ].join(' ')}
                 title={card.name}
               >

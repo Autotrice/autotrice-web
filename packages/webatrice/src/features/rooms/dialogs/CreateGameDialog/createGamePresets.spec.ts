@@ -44,9 +44,10 @@ describe('findOtherGameType', () => {
 });
 
 describe('CREATE_GAME_PRESETS', () => {
-  it('offers Commander pod, 1v1, Friends only, Duel Commander, Prerelease, Sealed and Draft Commander in order', () => {
+  it('offers the presets in order', () => {
     expect(CREATE_GAME_PRESETS.map((p) => p.id)).toEqual([
-      'commanderPod', 'oneVsOne', 'friendsOnly', 'duelCommander', 'prereleaseEvent', 'sealedCommander', 'draftCommander',
+      'commanderPod', 'oneVsOne', 'friendsOnly', 'duelCommander', 'prereleaseEvent', 'draftCommander', 'sealedCommander',
+      'draft',
     ]);
   });
 
@@ -56,10 +57,38 @@ describe('CREATE_GAME_PRESETS', () => {
     expect(event.needsRegistration).toBe(false);
     const form = applyPreset(defaultCreateGameForm(true), event, ctx);
     expect(toCreateGameParams(form, false)).toMatchObject({ prereleaseEvent: true, sealedCommander: false, onlyRegistered: true });
-    for (const preset of CREATE_GAME_PRESETS.filter((p) => p.id !== 'prereleaseEvent' && p.id !== 'sealedCommander')) {
+    for (const preset of CREATE_GAME_PRESETS.filter(
+      (p) => p.id !== 'prereleaseEvent' && p.id !== 'sealedCommander' && p.id !== 'draft',
+    )) {
       expect(applyPreset(form, preset, ctx).prereleaseEvent).toBe(false);
     }
     expect(toCreateGameParams(defaultCreateGameForm(true), false).prereleaseEvent).toBe(false);
+  });
+
+  it('Draft Commander asks for a draft game, guests included, and every other preset turns it off', () => {
+    const ctx = { gametypeMap: {}, isRegistered: true };
+    const preset = findPreset('draftCommander')!;
+    expect(preset.needsRegistration).toBe(false);
+    const form = applyPreset(defaultCreateGameForm(true), preset, ctx);
+    expect(toCreateGameParams(form, false)).toMatchObject({
+      draftEvent: true, maxPlayers: 8, startingLifeTotal: 40, onlyRegistered: true,
+    });
+    for (const other of CREATE_GAME_PRESETS.filter((p) => p.id !== 'draftCommander' && p.id !== 'draft')) {
+      expect(applyPreset(form, other, ctx).draftEvent).toBe(false);
+    }
+    expect(toCreateGameParams(defaultCreateGameForm(true), false).draftEvent).toBe(false);
+  });
+
+  it('Draft is a regular draft event: a draft in a prerelease event, without Commander rules', () => {
+    const ctx = { gametypeMap: {}, isRegistered: true };
+    const preset = findPreset('draft')!;
+    expect(preset.needsRegistration).toBe(false);
+    const form = applyPreset(defaultCreateGameForm(true), preset, ctx);
+    expect(toCreateGameParams(form, false)).toMatchObject({
+      draftEvent: true, prereleaseEvent: true, maxPlayers: 8, startingLifeTotal: 20, onlyRegistered: true,
+    });
+    expect(matchingPreset(form, ctx)).toBe('draft');
+    expect(applyPreset(form, findPreset('draftCommander')!, ctx)).toMatchObject({ draftEvent: true, prereleaseEvent: false });
   });
 
   it('Sealed Commander is a prerelease event played as Commander pods', () => {

@@ -50,10 +50,10 @@ const FOLDER_PARAM = 'folder';
 /** A prerelease event lobby links here to open its kit: the event's id, and the lobby game to return to once saved. */
 export const PRERELEASE_EVENT_PARAM = 'prereleaseEvent';
 export const RETURN_GAME_PARAM = 'game';
-/** The event is a sealed Commander event: build a Commander deck from the kit. */
-export const SEALED_COMMANDER_PARAM = 'sealedCommander';
 /** A Draft Commander lobby links here after the draft: the game id whose drafted pool becomes a deck. */
 export const DRAFT_POOL_PARAM = 'draftPool';
+/** The event is a sealed Commander event: build a Commander deck from the kit. */
+export const SEALED_COMMANDER_PARAM = 'sealedCommander';
 /** The drafted pool is a Commander pool: build with a commander, 60 cards, duplicates allowed. */
 export const DRAFT_COMMANDER_PARAM = 'draftCommander';
 

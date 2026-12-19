@@ -126,7 +126,11 @@ export function writeCreateGameDefaults(
         automateCardEffects: form.automateCardEffects,
       },
       gameTypeName: form.gameTypeId != null ? (gametypeMap[form.gameTypeId] ?? null) : null,
-      presetId: presetId === 'prereleaseEvent' || presetId === 'sealedCommander' || presetId === 'draftCommander' ? null : presetId,
+      presetId:
+        presetId === 'prereleaseEvent' || presetId === 'sealedCommander' || presetId === 'draftCommander'
+        || presetId === 'draft'
+          ? null
+          : presetId,
     }
     : { remember };
   try {

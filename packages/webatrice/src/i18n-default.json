@@ -5077,7 +5077,9 @@
   "PrereleaseEventPanel": {
     "heading": "Prerelease event",
     "headingCommander": "Sealed Commander event",
+    "headingDraft": "Draft event",
     "notStarted": "Waiting for the host to start round 1. Open your kit and build your deck meanwhile.",
+    "notStartedDraft": "Waiting for the host to start round 1.",
     "round": "Round {round} of {max}",
     "timeLeft": "{minutes}:{seconds} left in the round",
     "timeUp": "Round time is up. The host ends the round.",
@@ -5085,6 +5087,8 @@
     "finished": "The event is over. Final standings below.",
     "openKit": "Open your kit",
     "outsideDeck": "Built a deck before the event? Pick it at your table: its main deck and sideboard become your event pool, kept for every round.",
+    "draftFirst": "The draft runs first: the host starts round 1 once every card is picked.",
+    "draftDone": "The draft is done: build your deck from your pool, then the host starts round 1.",
     "startRound": "Start round {round}",
     "goToTable": "Go to table {table}",
     "bye": "You have a bye this round: it counts as a win.",
@@ -6024,11 +6028,11 @@
       "prereleaseEvent": {
         "name": "Prerelease event"
       },
-      "sealedCommander": {
-        "name": "Sealed Commander"
-      },
       "draftCommander": {
         "name": "Draft Commander"
+      },
+      "sealedCommander": {
+        "name": "Sealed Commander"
       },
       "draft": {
         "name": "Draft"
@@ -6077,8 +6081,8 @@
       "hostWatches": "You host without taking a seat.",
       "hostJudges": "You join as judge.",
       "prereleaseEvent": "A prerelease event lobby: everyone opens a kit and builds a 40-card deck, then you start each Swiss round and the server pairs best-of-3 matches at 20 life.",
-      "sealedCommander": "A sealed Commander event lobby: everyone opens a kit and builds a 100-card Commander deck, then you start each Swiss round and the server pairs 4-player Commander pods at 40 life.",
       "draftEvent": "A Draft Commander game: everyone drafts a Commander deck from packs, then you play one Commander pod.",
+      "sealedCommander": "A sealed Commander event lobby: everyone opens a kit and builds a 100-card Commander deck, then you start each Swiss round and the server pairs 4-player Commander pods at 40 life.",
       "draftEventRegular": "A regular draft event: everyone drafts a 40-card deck from packs, then you start each Swiss round and the server pairs best-of-3 matches at 20 life."
     },
     "advanced": {
