@@ -1,5 +1,5 @@
-import { games } from '@cockatrice/datatrice';
-import { ZoneName } from '@cockatrice/sockatrice';
+import { games } from '@autotrice/data';
+import { ZoneName } from '@autotrice/sockatrice';
 import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 

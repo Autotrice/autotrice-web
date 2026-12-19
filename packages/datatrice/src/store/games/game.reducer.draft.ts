@@ -1,5 +1,5 @@
 import type { CaseReducer, PayloadAction } from '@reduxjs/toolkit';
-import type { Event_DraftStarted, Event_DraftState } from '@cockatrice/sockatrice/generated';
+import type { Event_DraftStarted, Event_DraftState } from '@autotrice/sockatrice/generated';
 
 import { GamesState } from './game.interfaces';
 

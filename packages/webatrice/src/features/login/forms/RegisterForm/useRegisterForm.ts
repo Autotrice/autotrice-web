@@ -6,8 +6,8 @@ import { useToast } from '@app/components';
 import { useReduxEffect } from '@app/hooks';
 import type { HostDTO } from '@app/services';
 import type { RootState } from '@app/store';
-import { server } from '@cockatrice/datatrice';
-import type { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { server } from '@autotrice/data';
+import type { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 import { describeUsernameRules } from '../../usernameRules';
 import { getHostKey } from '@app/utils';

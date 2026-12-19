@@ -1,5 +1,5 @@
 import { Enriched } from '../../types';
-import { ServerInfo_Game } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_Game } from '@autotrice/sockatrice/generated';
 import { GameFilters } from './rooms.interfaces';
 
 export const DEFAULT_MAX_PLAYERS_MIN = 1;

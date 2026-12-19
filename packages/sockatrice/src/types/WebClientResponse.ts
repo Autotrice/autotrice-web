@@ -263,6 +263,8 @@ export interface IGameResponse {
   combatChanged?(gameId: number, combat: ServerInfo_Combat | undefined): void;
   /** cockatrice-commander#1225: the whole list of lasting effects in force, one line each; [] = none. */
   effectsChanged?(gameId: number, effects: string[]): void;
+  /** The server's complete game-wide stack order, bottom to top; [] = the stack is empty. */
+  stackChanged?(gameId: number, stackOrder: readonly { playerId: number; cardId: number }[]): void;
   /** A card resolve is waiting on an answer (full for the responder, options-stripped for everyone else). */
   promptRequest?(gameId: number, prompt: ServerInfo_Prompt): void;
   promptClosed?(gameId: number, promptId: number, reason: Event_PromptClosed_Reason): void;

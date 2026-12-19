@@ -47,7 +47,7 @@ test('an admin publishes a new server message from Administration', async ({ pag
 
 async function speaksModerationTools(): Promise<boolean> {
   expect(ADVERTISED_VERSION, 'global setup must capture the advertised server version').toBeTruthy();
-  const { server, ServerCapability } = await import('@cockatrice/datatrice');
+  const { server, ServerCapability } = await import('@autotrice/data');
   return server.serverSupports(ADVERTISED_VERSION ?? null, ServerCapability.MODERATION_TOOLS);
 }
 

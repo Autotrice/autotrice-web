@@ -1,5 +1,5 @@
 import { create } from '@bufbuild/protobuf';
-import { ServerInfo_CombatSchema, type ServerInfo_Combat } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_CombatSchema, type ServerInfo_Combat } from '@autotrice/sockatrice/generated';
 
 import { combatEvents, newlyDamaged } from './combatEvents';
 

@@ -1,7 +1,7 @@
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 
-import type { ProxyArtItem, UploadProxyArtResult } from '@cockatrice/sockatrice';
-import { WebClientContext } from '@cockatrice/datatrice/react';
+import type { ProxyArtItem, UploadProxyArtResult } from '@autotrice/sockatrice';
+import { WebClientContext } from '@autotrice/data/react';
 
 export type ListState = 'loading' | 'ready' | 'failed';
 

@@ -1,7 +1,7 @@
 import { vi } from 'vitest';
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Phase } from '@cockatrice/datatrice';
+import { Phase } from '@autotrice/data';
 
 import { createMockWebClient, renderWithProviders } from '../../../../__test-utils__';
 import { buildSeatGameState } from '../../__test-utils__/seatFixtures';

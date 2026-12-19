@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { lruMemoize } from '@reduxjs/toolkit';
 import { shallowEqual } from 'react-redux';
 
-import { GameEntry, games } from '@cockatrice/datatrice';
+import { GameEntry, games } from '@autotrice/data';
 import { PREFERENCE_DEFAULTS } from '@app/types';
 
 import { computeCanAct } from './useGameAccess';

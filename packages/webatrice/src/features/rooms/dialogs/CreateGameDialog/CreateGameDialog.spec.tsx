@@ -1,6 +1,6 @@
 import { fireEvent, screen } from '@testing-library/react';
 import { renderWithProviders, makeStoreState, makeUser } from '../../../../__test-utils__';
-import { ServerInfo_User_UserLevelFlag } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_User_UserLevelFlag } from '@autotrice/sockatrice/generated';
 import CreateGameDialog from './CreateGameDialog';
 import { CREATE_GAME_DEFAULTS_KEY } from './createGameDefaults';
 import { FORCE_ON } from './createGamePresets';

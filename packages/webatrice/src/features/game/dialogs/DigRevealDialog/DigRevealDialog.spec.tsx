@@ -1,5 +1,5 @@
 import { fireEvent, screen, within } from '@testing-library/react';
-import { games } from '@cockatrice/datatrice';
+import { games } from '@autotrice/data';
 import { ShortcutProvider } from '@app/feature-widgets/shortcuts';
 
 import { renderWithProviders } from '../../../../__test-utils__';

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { CardSupport } from '@cockatrice/sockatrice';
+import type { CardSupport } from '@autotrice/sockatrice';
 
 import { clientRuleFor, configureClientRules, resetClientRules } from './clientCardRules';
 

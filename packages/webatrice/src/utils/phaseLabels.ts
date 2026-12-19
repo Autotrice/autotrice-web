@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import { Phase } from '@cockatrice/datatrice';
+import { Phase } from '@autotrice/data';
 
 const PHASE_KEYS: Record<Phase, string> = {
   [Phase.Untap]: 'untap', [Phase.Upkeep]: 'upkeep', [Phase.Draw]: 'draw',

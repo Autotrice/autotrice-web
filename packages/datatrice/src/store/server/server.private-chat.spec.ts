@@ -1,5 +1,5 @@
 import { create, isFieldSet, toBinary } from '@bufbuild/protobuf';
-import { Event_UserMessageSchema } from '@cockatrice/sockatrice/generated';
+import { Event_UserMessageSchema } from '@autotrice/sockatrice/generated';
 
 import { makeServerState, makeUser } from '../../testing/fixtures/server';
 import { Actions } from './server.actions';

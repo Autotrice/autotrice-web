@@ -1,8 +1,8 @@
 import { Heart } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import { games } from '@cockatrice/datatrice';
-import { ZoneName } from '@cockatrice/sockatrice';
+import { games } from '@autotrice/data';
+import { ZoneName } from '@autotrice/sockatrice';
 import { useAppSelector } from '@app/store';
 import { cx } from '@app/utils';
 

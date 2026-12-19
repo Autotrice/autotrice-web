@@ -1,9 +1,9 @@
 import { act, fireEvent, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { CardAttribute, Command_SetCardAttr_ext } from '@cockatrice/sockatrice/generated';
+import { CardAttribute, Command_SetCardAttr_ext } from '@autotrice/sockatrice/generated';
 import { store, connectRaw } from '../../helpers/setup';
-import { games } from '@cockatrice/datatrice';
+import { games } from '@autotrice/data';
 
 import { Game } from '@app/features/game';
 import { renderFeatureScreen } from '../helpers';

@@ -5,7 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 
-import { games } from '@cockatrice/datatrice';
+import { games } from '@autotrice/data';
 import { Button, PlaymatCropEditor, PlaymatUploadPanel } from '@app/components';
 import { isPlaymatArtId, lookupCard, preferredPrinting, type PrintingSummary } from '@app/services';
 import { PLAYMAT_NAME_MAX_LENGTH } from '@app/types';

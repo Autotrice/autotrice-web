@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
-import type { CardSupportStatus } from '@cockatrice/sockatrice';
+import type { CardSupportStatus } from '@autotrice/sockatrice';
 
 import { useCardSupportOf } from './useDeckCardSupport';
 

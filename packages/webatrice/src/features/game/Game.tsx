@@ -36,6 +36,7 @@ import DigRevealDialog from './dialogs/DigRevealDialog/DigRevealDialog';
 import ServerPromptDialog from './dialogs/ServerPromptDialog/ServerPromptDialog';
 import TallyOverlay from './components/TallyOverlay/TallyOverlay';
 import RollOffOverlay from './components/RollOffOverlay/RollOffOverlay';
+import OpeningHandDialog from './dialogs/OpeningHandDialog/OpeningHandDialog';
 import { SharedStackProvider } from './components/ui/SharedStack/SharedStackContext';
 import SharedStackPanel from './components/ui/SharedStack/SharedStackPanel';
 import CreateTokenDialog from './dialogs/CreateTokenDialog/CreateTokenDialog';
@@ -402,6 +403,7 @@ export function GameBoard({ gameId: boardGameId, footer, onLeave }: GameBoardPro
                                                       <SharedStackPanel />
                                                       <TallyOverlay />
                                                       <RollOffOverlay />
+                                                      <OpeningHandDialog />
                                                       <ActionRail />
                                                       <CardFlightLayer />
                                                       <CombatFxLayer />

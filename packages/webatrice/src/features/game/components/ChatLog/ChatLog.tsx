@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MessageSquare } from 'lucide-react';
-import { games } from '@cockatrice/datatrice';
+import { games } from '@autotrice/data';
 
 import { PlayerLink, useMentionCompleter } from '@app/components';
 import { usePreference } from '@app/hooks';

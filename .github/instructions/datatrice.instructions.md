@@ -4,7 +4,7 @@ applyTo: "packages/datatrice/**"
 
 # Datatrice instructions
 
-Datatrice is the **Redux state package** for the Cockatrice ecosystem — slice definitions (`server`, `rooms`, `games`), the listener middleware, and the protobuf-message-to-action translation layer. Extracted from Webatrice and shipped as the `@cockatrice/datatrice` npm package.
+Datatrice is the **Redux state package** for the Cockatrice ecosystem — slice definitions (`server`, `rooms`, `games`), the listener middleware, and the protobuf-message-to-action translation layer. Extracted from Webatrice and shipped as the `@autotrice/data` npm package.
 
 Sibling to [Webatrice](https://github.com/seavor/Webatrice) (the React webclient, consumes the public store API) and [Sockatrice](https://github.com/seavor/Sockatrice) (the WebSocket transport, fires response callbacks into `attachResponseHandlers(store)`). Datatrice owns no UI and no socket — UI lives in Webatrice, transport lives in Sockatrice.
 
@@ -18,10 +18,10 @@ Four entry points (see [package.json](../../packages/datatrice/package.json) `ex
 
 | Subpath | Contents |
 |---|---|
-| `@cockatrice/datatrice` | `createStore`, slice namespaces (`server`, `rooms`, `games`), `App`/`Data`/`Enriched` types, `common` utilities, `attachResponseHandlers` |
-| `@cockatrice/datatrice/react` | `DatatriceProvider`, `WebClientProvider`, `WebClientContext`, typed `useAppSelector`/`useAppDispatch` |
-| `@cockatrice/datatrice/types` | Type-only entry |
-| `@cockatrice/datatrice/testing` | Redux state-shape fixture builders |
+| `@autotrice/data` | `createStore`, slice namespaces (`server`, `rooms`, `games`), `App`/`Data`/`Enriched` types, `common` utilities, `attachResponseHandlers` |
+| `@autotrice/data/react` | `DatatriceProvider`, `WebClientProvider`, `WebClientContext`, typed `useAppSelector`/`useAppDispatch` |
+| `@autotrice/data/types` | Type-only entry |
+| `@autotrice/data/testing` | Redux state-shape fixture builders |
 
 **Internal-only:** the per-scope `*ResponseImpl` classes (session / room / game / admin / moderator) in [src/api/](../../packages/datatrice/src/api/). Sockatrice fires response callbacks into the `IWebClientResponse` instance built by `attachResponseHandlers(store)`; consumers use `attachResponseHandlers` and never import the impl classes directly.
 

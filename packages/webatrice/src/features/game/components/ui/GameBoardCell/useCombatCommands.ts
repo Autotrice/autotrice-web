@@ -1,11 +1,11 @@
 import { useMemo } from 'react';
 
-import { useWebClient } from '@cockatrice/datatrice/react';
+import { useWebClient } from '@autotrice/data/react';
 import {
   Command_ConfirmCombat_Step,
   type CombatAssignment,
   type Response_CombatDamagePlan,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 
 export interface CombatCommands {
   declareAttacker(cardId: number, defenderPlayerId: number, defenderCardId: number, force: boolean): void;

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Copy, Download, RefreshCw } from 'lucide-react';
 
-import type { SubmissionItem, SubmissionKind, SubmissionStatusFilter } from '@cockatrice/sockatrice';
+import type { SubmissionItem, SubmissionKind, SubmissionStatusFilter } from '@autotrice/sockatrice';
 import { IconButton } from '@app/components';
 import { StaffDrawer, StaffHeader } from '@app/feature-wrappers/staff';
 import { Images } from '@app/images';

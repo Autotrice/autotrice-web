@@ -1,5 +1,5 @@
 ---
-"@cockatrice/webatrice": patch
+"@autotrice/web": patch
 ---
 
 Retain board rotation for each open game when switching tabs or returning to its route.

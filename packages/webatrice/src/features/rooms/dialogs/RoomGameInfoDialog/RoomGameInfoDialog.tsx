@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import type { Game, GametypeMap } from '@cockatrice/datatrice';
+import type { Game, GametypeMap } from '@autotrice/data';
 import { Button, UserBadges } from '@app/components';
 import { DialogShell } from '@app/dialogs';
 import { formatSpectators } from '@app/utils';

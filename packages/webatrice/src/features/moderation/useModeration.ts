@@ -12,10 +12,10 @@ import {
   useUserCapabilities,
   type ReduxEffectAction,
 } from '@app/hooks';
-import { server, type UserInvestigation } from '@cockatrice/datatrice';
-import { useWebClient } from '@cockatrice/datatrice/react';
-import type { Response_ReportUserInfo, ServerInfo_ModeratorLogin, ServerInfo_User } from '@cockatrice/sockatrice/generated';
-import type { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { server, type UserInvestigation } from '@autotrice/data';
+import { useWebClient } from '@autotrice/data/react';
+import type { Response_ReportUserInfo, ServerInfo_ModeratorLogin, ServerInfo_User } from '@autotrice/sockatrice/generated';
+import type { WebsocketTypes } from '@autotrice/sockatrice/types';
 import { useAppDispatch, useAppSelector } from '@app/store';
 
 import { useModerationParts, type ModerationParts } from './moderationParts';

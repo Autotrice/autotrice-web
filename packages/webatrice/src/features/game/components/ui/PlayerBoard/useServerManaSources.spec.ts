@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 
-import type { CardSupport } from '@cockatrice/sockatrice';
+import type { CardSupport } from '@autotrice/sockatrice';
 
 import type { LandManaContext } from '../SeatCard/manaIndicators';
 import type { SeatCardMeta } from './useSeatCardMetadata';

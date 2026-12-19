@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next';
-import { ZoneName } from '@cockatrice/sockatrice';
-import { CardAttribute } from '@cockatrice/sockatrice/generated';
-import type { LogDescriptor, LogParamsByKind, LogSegment } from '@cockatrice/datatrice';
+import { ZoneName } from '@autotrice/sockatrice';
+import { CardAttribute } from '@autotrice/sockatrice/generated';
+import type { LogDescriptor, LogParamsByKind, LogSegment } from '@autotrice/data';
 import { createLogContext, type LogContext } from './logContext';
 import { plain, p, n, type FormattedLog } from './logTranslation';
 

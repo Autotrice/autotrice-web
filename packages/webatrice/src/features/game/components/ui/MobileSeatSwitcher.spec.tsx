@@ -1,7 +1,7 @@
 import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { makeCard } from '@cockatrice/datatrice/testing';
+import { makeCard } from '@autotrice/data/testing';
 import { renderWithProviders } from '../../../../__test-utils__';
 import { buildSeatGameState } from '../../__test-utils__/seatFixtures';
 import type { BoardCell } from '../../hooks/useGameBoardLayout';

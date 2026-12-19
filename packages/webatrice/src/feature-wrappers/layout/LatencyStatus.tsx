@@ -2,7 +2,7 @@ import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Popover from '@mui/material/Popover';
 
-import { server } from '@cockatrice/datatrice';
+import { server } from '@autotrice/data';
 import { useAppSelector } from '@app/store';
 
 import LatencyGraph, { LatencySparkline } from './LatencyGraph';

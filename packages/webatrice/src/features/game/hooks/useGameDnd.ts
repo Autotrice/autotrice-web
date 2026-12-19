@@ -3,10 +3,10 @@ import { useStore } from 'react-redux';
 import { pointerWithin } from '@dnd-kit/core';
 import type { Collision, CollisionDetection, DragEndEvent, DragStartEvent } from '@dnd-kit/core';
 
-import { games } from '@cockatrice/datatrice';
-import { useWebClient } from '@cockatrice/datatrice/react';
-import { ZoneName } from '@cockatrice/sockatrice';
-import { type MoveCardParams } from '@cockatrice/sockatrice/generated';
+import { games } from '@autotrice/data';
+import { useWebClient } from '@autotrice/data/react';
+import { ZoneName } from '@autotrice/sockatrice';
+import { type MoveCardParams } from '@autotrice/sockatrice/generated';
 import { usePreference } from '@app/hooks';
 import { lookupCard } from '@app/services';
 import type { RootState } from '@app/store';

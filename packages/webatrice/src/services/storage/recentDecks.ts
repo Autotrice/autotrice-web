@@ -1,4 +1,4 @@
-import { ScryfallImageSize } from '@cockatrice/datatrice';
+import { ScryfallImageSize } from '@autotrice/data';
 
 import { artPackUrl, peekArtPacks, type ArtPackIndex } from '../artPacks';
 import { getScryfallUrlByExactName, getScryfallUrlById } from '../scryfall';

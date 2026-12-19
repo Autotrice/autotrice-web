@@ -1,6 +1,6 @@
 import { screen, waitFor } from '@testing-library/react';
-import { ZoneName } from '@cockatrice/sockatrice';
-import { makeCard } from '@cockatrice/datatrice/testing';
+import { ZoneName } from '@autotrice/sockatrice';
+import { makeCard } from '@autotrice/data/testing';
 
 import type { createMockWebClient } from '../../../../../__test-utils__';
 import { lookupCard } from '../../../../../services/cards/catalog/lookup';

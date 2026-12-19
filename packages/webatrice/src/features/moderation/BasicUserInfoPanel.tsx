@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
-import type { ServerInfo_User } from '@cockatrice/sockatrice/generated';
+import type { ServerInfo_User } from '@autotrice/sockatrice/generated';
 import { formatAccountAge, formatUserLevel } from '@app/utils';
 
 interface BasicUserInfoPanelProps {

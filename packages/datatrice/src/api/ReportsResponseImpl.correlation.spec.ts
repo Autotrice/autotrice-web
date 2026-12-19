@@ -2,8 +2,8 @@ import { create } from '@bufbuild/protobuf';
 import type { Store } from '@reduxjs/toolkit';
 import {
   Response_ReplayDownloadByGameIdSchema, Response_ReportStatsSchema, Response_ReportUserInfoSchema, ServerInfo_ReportSchema,
-} from '@cockatrice/sockatrice/generated';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+} from '@autotrice/sockatrice/generated';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 import { ModeratorResponseImpl } from './ModeratorResponseImpl';
 import { SessionResponseImpl } from './SessionResponseImpl';
 import { Actions } from '../store/server/server.actions';

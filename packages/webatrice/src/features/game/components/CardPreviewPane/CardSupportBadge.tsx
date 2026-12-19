@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { games } from '@cockatrice/datatrice';
-import type { CardSupport, CardSupportStatus } from '@cockatrice/sockatrice';
+import { games } from '@autotrice/data';
+import type { CardSupport, CardSupportStatus } from '@autotrice/sockatrice';
 import { useAppSelector } from '@app/store';
 import { cx } from '@app/utils';
 

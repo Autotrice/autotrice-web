@@ -1,4 +1,4 @@
-import { games } from '@cockatrice/datatrice';
+import { games } from '@autotrice/data';
 import { parseCod, readDeckPlaymat } from '@app/services';
 
 import { setDeckPlaymat } from './deckEdits';

@@ -1,4 +1,4 @@
-import type { Response_WarnList } from '@cockatrice/sockatrice/generated';
+import type { Response_WarnList } from '@autotrice/sockatrice/generated';
 
 import type { WarningOption } from './WarnUserDialog';
 

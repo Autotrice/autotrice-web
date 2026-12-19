@@ -1,8 +1,8 @@
 import { act, waitFor } from '@testing-library/react';
 
-import { server, games } from '@cockatrice/datatrice';
-import { Response_ResponseCode } from '@cockatrice/sockatrice/generated';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { server, games } from '@autotrice/data';
+import { Response_ResponseCode } from '@autotrice/sockatrice/generated';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 import { lookupCard, parseCod, readDeckPlaymat } from '@app/services';
 
 import { connectedState, createMockWebClient, renderWithProviders } from '../../../__test-utils__';

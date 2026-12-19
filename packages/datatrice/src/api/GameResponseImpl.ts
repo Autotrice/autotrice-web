@@ -31,8 +31,8 @@ import {
   Event_PrereleaseStandings,
   Event_DraftStarted,
   Event_DraftState,
-} from '@cockatrice/sockatrice/generated';
-import type { WebsocketTypes } from '@cockatrice/sockatrice/types';
+} from '@autotrice/sockatrice/generated';
+import type { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 import { Actions as GameActions } from '../store/games/game.actions';
 
@@ -214,6 +214,10 @@ export class GameResponseImpl implements WebsocketTypes.IGameResponse {
 
   combatChanged(gameId: number, combat: ServerInfo_Combat | undefined): void {
     this.store.dispatch(GameActions.combatChanged({ gameId, combat }));
+  }
+
+  stackChanged(gameId: number, stackOrder: readonly { playerId: number; cardId: number }[]): void {
+    this.store.dispatch(GameActions.stackOrderChanged({ gameId, stackOrder }));
   }
 
   prereleasePairings(gameId: number, pairings: Event_PrereleasePairings): void {

@@ -1,15 +1,15 @@
 import { useRef } from 'react';
 import { act, screen, fireEvent, waitFor } from '@testing-library/react';
 import { create } from '@bufbuild/protobuf';
-import { games } from '@cockatrice/datatrice';
-import { colorSchema, Event_CreateArrowSchema } from '@cockatrice/sockatrice/generated';
+import { games } from '@autotrice/data';
+import { colorSchema, Event_CreateArrowSchema } from '@autotrice/sockatrice/generated';
 import { createMockWebClient, makeStoreState, renderWithProviders } from '../../../../../__test-utils__';
 import {
   makeArrow,
   makeGameEntry,
   makePlayerEntry,
   makePlayerProperties,
-} from '@cockatrice/datatrice/testing';
+} from '@autotrice/data/testing';
 import { getSettings, settingsStore } from '../../../../../hooks/useSettings';
 import GameArrowOverlay from './GameArrowOverlay';
 import { arrowStrokeDurationMs } from './useArrowDrawIn';

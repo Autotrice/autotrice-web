@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { shallowEqual } from 'react-redux';
-import { games, type GameEntry } from '@cockatrice/datatrice';
+import { games, type GameEntry } from '@autotrice/data';
 import { useAppSelector } from '@app/store';
 
 export interface GameAccess {

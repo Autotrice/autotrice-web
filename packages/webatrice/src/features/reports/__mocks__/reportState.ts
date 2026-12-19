@@ -1,6 +1,6 @@
-import { ServerInfo_User_UserLevelFlag } from '@cockatrice/sockatrice/generated';
-import { makeReport, makeReportsState } from '@cockatrice/datatrice/testing';
-import type { ServerStateReports } from '@cockatrice/datatrice';
+import { ServerInfo_User_UserLevelFlag } from '@autotrice/sockatrice/generated';
+import { makeReport, makeReportsState } from '@autotrice/data/testing';
+import type { ServerStateReports } from '@autotrice/data';
 
 import { connectedState, makeUser } from '../../../__test-utils__';
 import type { RootState } from '../../../store';

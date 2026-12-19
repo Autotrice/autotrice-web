@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Gamepad2 } from 'lucide-react';
 
-import { server } from '@cockatrice/datatrice';
+import { server } from '@autotrice/data';
 import { MenuItem, MenuSeparator, type UserMenuSlotProps } from '@app/components';
 import { useAppSelector } from '@app/store';
 

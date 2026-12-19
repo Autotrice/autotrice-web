@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { renderHook } from '@testing-library/react';
 
-import { WebClientContext } from '@cockatrice/datatrice/react';
+import { WebClientContext } from '@autotrice/data/react';
 import { createMockWebClient } from '../__test-utils__/mockWebClient';
 import { makeSettings, makeSettingsHook } from './__mocks__/useSettings';
 import { useSettings } from './useSettings';

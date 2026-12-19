@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { WebClientContext } from '@cockatrice/datatrice/react';
-import type { SubmitPriorityDeckResult, WebClient } from '@cockatrice/sockatrice';
+import { WebClientContext } from '@autotrice/data/react';
+import type { SubmitPriorityDeckResult, WebClient } from '@autotrice/sockatrice';
 
 import { createMockWebClient } from '../../../__test-utils__/mockWebClient';
 

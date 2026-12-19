@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { type games } from '@cockatrice/datatrice';
+import { type games } from '@autotrice/data';
 import { applyCropDrag, cx, type Size } from '@app/utils';
 
 import PlaymatImage from '../PlaymatImage/PlaymatImage';

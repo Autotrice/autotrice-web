@@ -2,7 +2,7 @@ import { act, screen } from '@testing-library/react';
 
 import { renderWithProviders, disconnectedState } from '../../../../__test-utils__';
 import { useResetPasswordForm } from './useResetPasswordForm';
-import { server } from '@cockatrice/datatrice';
+import { server } from '@autotrice/data';
 
 const Probe = () => {
   const { errorMessage } = useResetPasswordForm();

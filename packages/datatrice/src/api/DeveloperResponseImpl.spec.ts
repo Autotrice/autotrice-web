@@ -1,6 +1,6 @@
 import { create } from '@bufbuild/protobuf';
-import { Response_GetServerStatsSchema } from '@cockatrice/sockatrice/generated';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { Response_GetServerStatsSchema } from '@autotrice/sockatrice/generated';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 import { createStore } from '../store/createStore';
 import { Actions as ServerActions } from '../store/server/server.actions';

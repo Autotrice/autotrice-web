@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { GameCommands } from '@cockatrice/sockatrice';
+import type { GameCommands } from '@autotrice/sockatrice';
 import { shownFaceName } from '../../context-menus/CardContextMenu/castFaces';
 import {
   resolveLandTapSideEffect,

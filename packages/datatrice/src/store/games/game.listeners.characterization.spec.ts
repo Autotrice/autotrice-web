@@ -1,5 +1,5 @@
 import { create } from '@bufbuild/protobuf';
-import { ZoneName } from '@cockatrice/sockatrice';
+import { ZoneName } from '@autotrice/sockatrice';
 import {
   configureStore,
   createListenerMiddleware,
@@ -27,7 +27,7 @@ import {
   ServerInfo_UserSchema,
   ServerInfo_ZoneSchema,
   type ServerInfo_Card,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import type { MessageInitShape } from '@bufbuild/protobuf';
 
 import { gamesReducer } from './game.reducer';

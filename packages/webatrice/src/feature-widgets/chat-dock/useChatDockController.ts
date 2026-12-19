@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { matchPath, useLocation } from 'react-router-dom';
 
-import { server } from '@cockatrice/datatrice';
+import { server } from '@autotrice/data';
 import {
   CHAT_DOCK_MARGIN_PX,
   dispatchChatDock,

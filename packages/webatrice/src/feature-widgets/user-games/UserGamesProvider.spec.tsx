@@ -7,8 +7,8 @@ import { UserGamesProvider } from './UserGamesProvider';
 
 const mockWebClient = createMockWebClient();
 
-vi.mock('@cockatrice/datatrice/react', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@cockatrice/datatrice/react')>();
+vi.mock('@autotrice/data/react', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@autotrice/data/react')>();
   return { ...actual, useWebClient: vi.fn(() => mockWebClient) };
 });
 

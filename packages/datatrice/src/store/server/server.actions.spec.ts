@@ -5,8 +5,8 @@ import {
   Event_UserMessageSchema,
   Response_GetGamesOfUserSchema,
   ServerInfo_ChatMessageSchema,
-} from '@cockatrice/sockatrice/generated';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+} from '@autotrice/sockatrice/generated';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 import { Types } from './server.types';
 import { create } from '@bufbuild/protobuf';
 import {

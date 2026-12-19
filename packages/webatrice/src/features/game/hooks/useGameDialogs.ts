@@ -2,8 +2,8 @@ import { useCallback, useMemo } from 'react';
 import { useStore } from 'react-redux';
 
 import type { RootState } from '@app/store';
-import { useWebClient } from '@cockatrice/datatrice/react';
-import { games } from '@cockatrice/datatrice';
+import { useWebClient } from '@autotrice/data/react';
+import { games } from '@autotrice/data';
 import { useJudgeTarget } from './useJudgeTarget';
 import type { GameDialogs, GameDialogsActions } from './dialogs/gameDialogs.types';
 import type { GameDialogEnv } from './dialogs/gameDialogEnv';

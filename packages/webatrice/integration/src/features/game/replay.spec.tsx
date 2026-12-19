@@ -5,7 +5,7 @@ import { act, fireEvent, screen } from '@testing-library/react';
 import { Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { WebClient } from '@cockatrice/sockatrice';
+import { WebClient } from '@autotrice/sockatrice';
 import { GameReplay } from '@app/features/game';
 import { closeReplay, getOpenedReplays, getOpenedReplay, openReplay, parseReplay } from '@app/services';
 import { RouteEnum } from '@app/types';

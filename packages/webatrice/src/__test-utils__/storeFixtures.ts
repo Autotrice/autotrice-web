@@ -1,8 +1,8 @@
 import { create } from '@bufbuild/protobuf';
-import { ServerInfo_RoomSchema } from '@cockatrice/sockatrice/generated';
-import { GameSortField, SortDirection, UserSortField } from '@cockatrice/datatrice';
-import { makeReportsState, makeUser as makeUpstreamUser } from '@cockatrice/datatrice/testing';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { ServerInfo_RoomSchema } from '@autotrice/sockatrice/generated';
+import { GameSortField, SortDirection, UserSortField } from '@autotrice/data';
+import { makeReportsState, makeUser as makeUpstreamUser } from '@autotrice/data/testing';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 import type { RootState } from '../store';
 
 const makeUser: typeof makeUpstreamUser = (overrides = {}) =>

@@ -12,8 +12,8 @@ import {
   ServerInfo_UserSession,
   ServerInfo_Report,
   ServerInfo_Warning,
-} from '@cockatrice/sockatrice/generated';
-import type { WebsocketTypes } from '@cockatrice/sockatrice/types';
+} from '@autotrice/sockatrice/generated';
+import type { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 import { Actions as ServerActions } from '../store/server/server.actions';
 import { Selectors as ServerSelectors } from '../store/server/server.selectors';

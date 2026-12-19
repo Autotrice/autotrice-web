@@ -1,6 +1,6 @@
 import type { Store } from '@reduxjs/toolkit';
-import { ServerInfo_Game, ServerInfo_Room, ServerInfo_User } from '@cockatrice/sockatrice/generated';
-import type { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { ServerInfo_Game, ServerInfo_Room, ServerInfo_User } from '@autotrice/sockatrice/generated';
+import type { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 import { Actions as RoomsActions } from '../store/rooms/rooms.actions';
 

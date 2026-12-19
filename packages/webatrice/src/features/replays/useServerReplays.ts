@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { server, type CommandFailedPayload } from '@cockatrice/datatrice';
-import { useWebClient } from '@cockatrice/datatrice/react';
-import { Response_ResponseCode, type ServerInfo_ReplayMatch } from '@cockatrice/sockatrice/generated';
-import type { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { server, type CommandFailedPayload } from '@autotrice/data';
+import { useWebClient } from '@autotrice/data/react';
+import { Response_ResponseCode, type ServerInfo_ReplayMatch } from '@autotrice/sockatrice/generated';
+import type { WebsocketTypes } from '@autotrice/sockatrice/types';
 import { useCommandFailureMessage, useReduxEffect, useRequestTracker, useWatchReplay } from '@app/hooks';
 import { ReplayFileDTO, ReplayNameTakenError, replayFileName } from '@app/services';
 import { sessionGeneration } from '@app/services/session';

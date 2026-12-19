@@ -3,9 +3,9 @@ import { useStore } from 'react-redux';
 import { useTranslation } from 'react-i18next';
 import { generatePath, useNavigate } from 'react-router-dom';
 
-import { server, type games } from '@cockatrice/datatrice';
-import type { CommandFailedPayload } from '@cockatrice/datatrice';
-import { useWebClient } from '@cockatrice/datatrice/react';
+import { server, type games } from '@autotrice/data';
+import type { CommandFailedPayload } from '@autotrice/data';
+import { useWebClient } from '@autotrice/data/react';
 import { useCommandFailureMessage, useReduxEffect, useRequestTracker } from '@app/hooks';
 import { lookupCard, parseCod, takeStagedDeck, trackEvent } from '@app/services';
 import { onSessionEnd } from '@app/services/session';

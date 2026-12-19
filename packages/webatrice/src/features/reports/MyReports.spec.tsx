@@ -1,8 +1,8 @@
 import { act, fireEvent, screen } from '@testing-library/react';
 import { Routes, Route } from 'react-router-dom';
 import { create } from '@bufbuild/protobuf';
-import { server } from '@cockatrice/datatrice';
-import { Event_NotifyUserSchema, Event_NotifyUser_NotificationType } from '@cockatrice/sockatrice/generated';
+import { server } from '@autotrice/data';
+import { Event_NotifyUserSchema, Event_NotifyUser_NotificationType } from '@autotrice/sockatrice/generated';
 import type { Mock } from 'vitest';
 
 import { createMockWebClient, renderWithProviders } from '../../__test-utils__';

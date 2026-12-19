@@ -1,9 +1,9 @@
 import { useEffect } from 'react';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
-import { games } from '@cockatrice/datatrice';
-import { ZoneName } from '@cockatrice/sockatrice';
-import { Event_GameLogNotice_NoticeType } from '@cockatrice/sockatrice/generated';
-import { makeCard } from '@cockatrice/datatrice/testing';
+import { games } from '@autotrice/data';
+import { ZoneName } from '@autotrice/sockatrice';
+import { Event_GameLogNotice_NoticeType } from '@autotrice/sockatrice/generated';
+import { makeCard } from '@autotrice/data/testing';
 
 import { createMockWebClient, renderWithProviders } from '../../../../../__test-utils__';
 import { lookupCard } from '../../../../../services/cards/catalog/lookup';
@@ -93,6 +93,33 @@ describe('SharedStackPanel', () => {
       ],
     });
     expect(screen.queryByTestId('shared-stack')).not.toBeInTheDocument();
+  });
+
+  it('follows the server stack order over seat order, and keeps seat order without one', async () => {
+    const spec: SeatGameSpec = {
+      localPlayerId: 1,
+      seats: [
+        { playerId: 1, name: 'Alex', stack: [WRATH] },
+        { playerId: 2, name: 'Kess', stack: [COUNTERSPELL] },
+      ],
+    };
+    const renderedCardIds = () =>
+      Array.from(screen.getByTestId('shared-stack').querySelectorAll('[data-card][data-zone="stack"]'))
+        .map((el) => el.getAttribute('data-card-id'));
+
+    const { unmount } = renderStack(spec);
+    await act(async () => {});
+    expect(renderedCardIds()).toEqual(['50', '60']);
+    unmount();
+
+    renderStack(spec, {
+      stackOrder: [
+        { playerId: 2, cardId: COUNTERSPELL.id },
+        { playerId: 1, cardId: WRATH.id },
+      ],
+    });
+    await act(async () => {});
+    expect(renderedCardIds()).toEqual(['60', '50']);
   });
 
   it('shows all players\' spells in cross-player LIFO order and resolves the top own spell via Forge when automated', async () => {
@@ -282,6 +309,9 @@ describe('SharedStackPanel', () => {
     await act(async () => {});
 
     expect(screen.getByTestId('stack-group-badge').textContent).toBe('x30');
+    expect(screen.getByTestId('stack-group-count').textContent).toBe('x30');
+    expect(cardEl(90, 'stack').getAttribute('title')).toBe('Treasure watcher ×30: create a Treasure.');
+    expect(cardEl(90, 'stack').getAttribute('aria-label')).toContain('30 grouped triggers');
     expect(screen.getByTestId('shared-stack').getAttribute('aria-label')).toContain('30');
 
     fireEvent.click(screen.getByTestId('stack-resolve'));
@@ -299,7 +329,29 @@ describe('SharedStackPanel', () => {
 
     expect(screen.queryByTestId('stack-group-detail')).toBeNull();
     fireEvent.click(screen.getByTestId('stack-group-expand'));
+    expect(screen.getByTestId('stack-group-detail').textContent).toContain('Treasure watcher');
     expect(screen.getByTestId('stack-group-detail').textContent).toContain('create a Treasure.');
+  });
+
+  it('shows a plain trigger badge with no group count or group controls for a single offer', async () => {
+    const single = makeCard({
+      id: 91,
+      name: 'Soulherder',
+      destroyOnZoneChange: true,
+      annotation: 'Trigger: return a creature. Resolve to run it, or move it away to decline.',
+    });
+    renderStack({
+      localPlayerId: 1,
+      automateCardEffects: true,
+      seats: [{ playerId: 1, name: 'Alex', stack: [single] }],
+    });
+    await act(async () => {});
+
+    expect(screen.getByTestId('stack-trigger-badge').textContent).toContain('Trigger');
+    expect(screen.queryByTestId('stack-group-badge')).toBeNull();
+    expect(screen.queryByTestId('stack-group-count')).toBeNull();
+    expect(screen.queryByTestId('stack-group-controls')).toBeNull();
+    expect(cardEl(91, 'stack').getAttribute('title')).toBeNull();
   });
 
   it('declines a trigger offer with the Decline button and does not let it be dragged (#119)', async () => {

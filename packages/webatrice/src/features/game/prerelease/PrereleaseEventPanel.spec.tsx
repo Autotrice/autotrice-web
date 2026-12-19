@@ -1,13 +1,13 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { create } from '@bufbuild/protobuf';
-import { games } from '@cockatrice/datatrice';
-import { makeGameEntry, makePlayerEntry, makePlayerProperties } from '@cockatrice/datatrice/testing';
-import type { WebClient } from '@cockatrice/sockatrice';
+import { games } from '@autotrice/data';
+import { makeGameEntry, makePlayerEntry, makePlayerProperties } from '@autotrice/data/testing';
+import type { WebClient } from '@autotrice/sockatrice';
 import {
   Event_DraftStateSchema,
   Event_PrereleasePairingsSchema,
   Event_PrereleaseStandingsSchema,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 
 import { connectedWithRoomsState, createMockWebClient, makeStoreState, renderWithProviders } from '../../../__test-utils__';
 import GameLobby from '../GameLobby';

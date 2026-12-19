@@ -1,4 +1,4 @@
-import { ZoneName } from '@cockatrice/sockatrice';
+import { ZoneName } from '@autotrice/sockatrice';
 
 import type { ZoneViewTarget } from '../../hooks/dialogs/gameDialogs.types';
 

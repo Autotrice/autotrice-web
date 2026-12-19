@@ -2,10 +2,10 @@ import type { AlertDialogNotice } from '@app/dialogs';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { server } from '@cockatrice/datatrice';
-import { useWebClient } from '@cockatrice/datatrice/react';
-import type { Response_WarnList, ServerInfo_Ban, ServerInfo_User, ServerInfo_Warning } from '@cockatrice/sockatrice/generated';
-import type { RequestId, WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { server } from '@autotrice/data';
+import { useWebClient } from '@autotrice/data/react';
+import type { Response_WarnList, ServerInfo_Ban, ServerInfo_User, ServerInfo_Warning } from '@autotrice/sockatrice/generated';
+import type { RequestId, WebsocketTypes } from '@autotrice/sockatrice/types';
 import { useCommandFailureMessage, useOpenUserInvestigation, useReduxEffect, useRequestTracker } from '@app/hooks';
 import { useAppSelector } from '@app/store';
 import { onSessionEnd } from '@app/services/session';

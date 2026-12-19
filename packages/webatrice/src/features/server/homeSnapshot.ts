@@ -1,5 +1,5 @@
-import { rooms, server } from '@cockatrice/datatrice';
-import { ServerInfo_User_UserLevelFlag } from '@cockatrice/sockatrice/generated';
+import { rooms, server } from '@autotrice/data';
+import { ServerInfo_User_UserLevelFlag } from '@autotrice/sockatrice/generated';
 import type { RootState } from '@app/store';
 import type { HomeSnapshot } from '../../services/storage/homeSnapshot';
 import { buddyHostedGames, joinableOpenGames, pickUsualRoom, sortRooms, totalGames } from './homeModel';

@@ -1,7 +1,7 @@
 import { create } from '@bufbuild/protobuf';
 import { configureStore } from '@reduxjs/toolkit';
-import { ZoneName } from '@cockatrice/sockatrice';
-import type { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { ZoneName } from '@autotrice/sockatrice';
+import type { WebsocketTypes } from '@autotrice/sockatrice/types';
 import {
   CardAttribute,
   Event_GameStateChangedSchema,
@@ -16,7 +16,7 @@ import {
   ServerInfo_GameSchema,
   ServerInfo_Prompt_Kind,
   ServerInfo_PromptSchema,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 
 import { attachResponseHandlers } from '../../api';
 import { Actions as ServerActions } from '../server/server.actions';

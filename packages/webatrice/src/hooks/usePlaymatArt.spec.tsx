@@ -3,9 +3,9 @@ import { combineReducers } from '@reduxjs/toolkit';
 import type { ReactNode } from 'react';
 import { Provider } from 'react-redux';
 
-import type { WebClient } from '@cockatrice/sockatrice';
-import { WebClientContext } from '@cockatrice/datatrice/react';
-import { createStore } from '@cockatrice/datatrice';
+import type { WebClient } from '@autotrice/sockatrice';
+import { WebClientContext } from '@autotrice/data/react';
+import { createStore } from '@autotrice/data';
 import { rootReducerMap, type RootState } from '@app/store';
 import { playmatArtSnapshot, requestPlaymatArt, resetPlaymatArtForTests } from '@app/services';
 import { connected31State } from '../__test-utils__';

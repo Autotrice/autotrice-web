@@ -1,11 +1,11 @@
 import { useCallback, useEffect } from 'react';
 import { useNavigate, useParams, generatePath } from 'react-router-dom';
 
-import { useWebClient } from '@cockatrice/datatrice/react';
-import { rooms } from '@cockatrice/datatrice';
+import { useWebClient } from '@autotrice/data/react';
+import { rooms } from '@autotrice/data';
 import { useAppSelector } from '@app/store';
-import type { CreateGameParams } from '@cockatrice/sockatrice/generated';
-import type { Message, Room } from '@cockatrice/datatrice';
+import type { CreateGameParams } from '@autotrice/sockatrice/generated';
+import type { Message, Room } from '@autotrice/data';
 import { RouteEnum } from '@app/types';
 
 export interface UseRoomResult {

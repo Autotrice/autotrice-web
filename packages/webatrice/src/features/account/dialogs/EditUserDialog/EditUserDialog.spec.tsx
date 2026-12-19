@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
-import { Response_ResponseCode } from '@cockatrice/sockatrice/generated';
-import { server } from '@cockatrice/datatrice';
+import { Response_ResponseCode } from '@autotrice/sockatrice/generated';
+import { server } from '@autotrice/data';
 
 import { connectedState, makeUser, renderWithProviders } from '../../../../__test-utils__';
 import EditUserDialog from './EditUserDialog';

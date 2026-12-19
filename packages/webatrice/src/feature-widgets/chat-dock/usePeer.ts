@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo } from 'react';
 
-import { useWebClient } from '@cockatrice/datatrice/react';
-import { server, type PrivateConversationEntry } from '@cockatrice/datatrice';
+import { useWebClient } from '@autotrice/data/react';
+import { server, type PrivateConversationEntry } from '@autotrice/data';
 import { formatChatContext } from '@app/dialogs';
 import { usePrivateMessageFilter } from '@app/hooks';
 import { useAppSelector } from '@app/store';
 import { chatFilterVerdicts, visiblePrivateMessages } from '@app/utils';
-import { ServerInfo_User, ServerInfo_User_UserLevelFlag } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_User, ServerInfo_User_UserLevelFlag } from '@autotrice/sockatrice/generated';
 
 import { avatarDataUri } from './avatarDataUri';
 

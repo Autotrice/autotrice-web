@@ -1,6 +1,6 @@
 import { configureStore } from '@reduxjs/toolkit';
-import { rooms, server } from '@cockatrice/datatrice';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { rooms, server } from '@autotrice/data';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 import { markLoadTiming } from '../utils/loadTimings';
 import { loadTimingMiddleware } from './loadTimingMiddleware';

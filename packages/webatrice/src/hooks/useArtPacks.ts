@@ -1,7 +1,7 @@
 import { useContext, useEffect, useMemo, useSyncExternalStore } from 'react';
 
-import { server } from '@cockatrice/datatrice';
-import { WebClientContext } from '@cockatrice/datatrice/react';
+import { server } from '@autotrice/data';
+import { WebClientContext } from '@autotrice/data/react';
 import {
   getArtPacks,
   proxyArtSnapshot,

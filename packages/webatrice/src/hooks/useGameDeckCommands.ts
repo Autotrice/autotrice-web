@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
-import { useWebClient } from '@cockatrice/datatrice/react';
-import type { RequestId } from '@cockatrice/sockatrice/types';
+import { useWebClient } from '@autotrice/data/react';
+import type { RequestId } from '@autotrice/sockatrice/types';
 
 export function useGameDeckCommands(gameId: number | undefined) {
   const client = useWebClient();

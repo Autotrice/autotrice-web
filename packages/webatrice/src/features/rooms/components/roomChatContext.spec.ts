@@ -1,6 +1,6 @@
 import { create } from '@bufbuild/protobuf';
-import { Event_RoomSaySchema, Event_RoomSay_RoomMessageType } from '@cockatrice/sockatrice/generated';
-import type { Message } from '@cockatrice/datatrice';
+import { Event_RoomSaySchema, Event_RoomSay_RoomMessageType } from '@autotrice/sockatrice/generated';
+import type { Message } from '@autotrice/data';
 
 import { chatLineTime, isAlertLine, isBlankLine, roomChatContext } from './roomChatContext';
 

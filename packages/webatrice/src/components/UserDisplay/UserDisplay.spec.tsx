@@ -1,6 +1,6 @@
 import { fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ServerInfo_User_UserLevelFlag as Level } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_User_UserLevelFlag as Level } from '@autotrice/sockatrice/generated';
 import { renderWithProviders, connected31State, connectedState, makeUser, createMockWebClient } from '../../__test-utils__';
 import { ReportChatScope, ReportUserProvider } from '../../dialogs';
 import { dispatchChatDock, getChatDockState } from '../../hooks/useChatDock';
@@ -9,8 +9,8 @@ import { UserMenuSlotProvider, type UserMenuSlotProps } from './UserMenuSlot';
 
 const mockWebClient = createMockWebClient();
 
-vi.mock('@cockatrice/datatrice/react', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@cockatrice/datatrice/react')>();
+vi.mock('@autotrice/data/react', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@autotrice/data/react')>();
   return { ...actual, useWebClient: vi.fn(() => mockWebClient) };
 });
 

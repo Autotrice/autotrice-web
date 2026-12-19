@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { server } from '@cockatrice/datatrice';
-import { useWebClient } from '@cockatrice/datatrice/react';
-import type { ServerInfo_DeckStorage_Folder } from '@cockatrice/sockatrice/generated';
+import { server } from '@autotrice/data';
+import { useWebClient } from '@autotrice/data/react';
+import type { ServerInfo_DeckStorage_Folder } from '@autotrice/sockatrice/generated';
 import { useAppSelector } from '@app/store';
 
 import { useReduxEffect } from './useReduxEffect';

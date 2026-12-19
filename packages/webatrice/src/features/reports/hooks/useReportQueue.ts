@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { ReportStatus, server } from '@cockatrice/datatrice';
-import { useWebClient } from '@cockatrice/datatrice/react';
-import type { ServerInfo_Report } from '@cockatrice/sockatrice/generated';
-import type { RequestId, WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { ReportStatus, server } from '@autotrice/data';
+import { useWebClient } from '@autotrice/data/react';
+import type { ServerInfo_Report } from '@autotrice/sockatrice/generated';
+import type { RequestId, WebsocketTypes } from '@autotrice/sockatrice/types';
 import { useReduxEffect, useRequestTracker, useWatchReplay, type ReduxEffectAction } from '@app/hooks';
 import { useAppDispatch, useAppSelector } from '@app/store';
 

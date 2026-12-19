@@ -12,7 +12,7 @@ import {
   Event_UserLeft_ext,
   Response_ResponseCode,
   ServerInfo_UserSchema,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 
 import { connectAndLogin } from '../helpers/setup';
 import { buildResponse, buildResponseMessage, buildSessionEventMessage, deliverMessage } from '../helpers/protobuf-builders';

@@ -1,5 +1,5 @@
-import { ZoneName } from '@cockatrice/sockatrice';
-import { CardAttribute } from '@cockatrice/sockatrice/generated';
+import { ZoneName } from '@autotrice/sockatrice';
+import { CardAttribute } from '@autotrice/sockatrice/generated';
 import { App } from '../../types';
 import type { LegacyLogText, LogDescriptor, LogParamsByKind, LogPlayer, LogSegment } from '../../types/gameLog';
 

@@ -1,5 +1,5 @@
 import { withEventTime, type EventTime } from './game.actionTime';
-import { ZoneName } from '@cockatrice/sockatrice';
+import { ZoneName } from '@autotrice/sockatrice';
 import { CaseReducer, PayloadAction } from '@reduxjs/toolkit';
 import { clone, isFieldSet } from '@bufbuild/protobuf';
 import { Enriched } from '../../types';
@@ -10,7 +10,7 @@ import {
   ServerInfo_PlayerPropertiesSchema,
   ServerInfo_Combat,
   ServerInfo_Prompt,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import { cloneWith, mergeSetFields } from '../../common';
 import { GamesState } from './game.interfaces';
 import {
@@ -94,6 +94,24 @@ export const primitiveReducers = {
     gameId: number;
     players: { [playerId: number]: Enriched.PlayerEntry };
     order?: number[];
+  }>>,
+
+  // Event_StackChanged carries the server's complete game-wide stack order (bottom to top) after
+  // every command that changes it, so it replaces the local move-event bookkeeping wholesale.
+  stackOrderChanged: ((state, action) => {
+    const { gameId, stackOrder } = action.payload;
+    const game = state.games[gameId];
+    if (!game) {
+      return;
+    }
+    if (stackOrder.length === 0) {
+      delete game.stackOrder;
+    } else {
+      game.stackOrder = stackOrder.map(({ playerId, cardId }) => ({ playerId, cardId }));
+    }
+  }) as CaseReducer<GamesState, PayloadAction<{
+    gameId: number;
+    stackOrder: readonly Enriched.StackOrderRef[];
   }>>,
 
   gameInfoUpdated: withEventTime(((state, action) => {

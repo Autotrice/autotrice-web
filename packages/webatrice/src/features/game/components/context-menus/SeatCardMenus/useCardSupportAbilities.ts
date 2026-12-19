@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import type { CardAbility, QueryCardSupportArgs } from '@cockatrice/sockatrice';
+import type { CardAbility, QueryCardSupportArgs } from '@autotrice/sockatrice';
 
 import { useCardSupportQuery } from '../../ui/GameBoardCell/useCardSupportCommands';
 

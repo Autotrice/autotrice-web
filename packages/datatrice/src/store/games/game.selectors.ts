@@ -1,8 +1,8 @@
-import { ZoneName } from '@cockatrice/sockatrice';
+import { ZoneName } from '@autotrice/sockatrice';
 import { createSelector, lruMemoize } from '@reduxjs/toolkit';
 import { dequal } from 'dequal';
 import { Enriched } from '../../types';
-import { ServerInfo_Card, ServerInfo_Combat, ServerInfo_Combat_Attack } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_Card, ServerInfo_Combat, ServerInfo_Combat_Attack } from '@autotrice/sockatrice/generated';
 import { GamesState, IncomingReveal } from './game.interfaces';
 import { type Playmat, playmatFromParams } from './playmat';
 
@@ -134,6 +134,10 @@ export const Selectors = {
   /** The local player's commanders that may return to the command zone right now. */
   getCommanderReturns: ({ games }: State, gameId: number): Enriched.CommanderReturnOffer[] =>
     games.games[gameId]?.commanderReturns ?? EMPTY_COMMANDER_RETURNS,
+
+  /** The start-of-game d20 roll-off, raw: present from the first roll until it is dismissed. */
+  getRollOff: ({ games }: State, gameId: number): Enriched.FirstPlayerRollOff | undefined =>
+    games.games[gameId]?.rollOff,
 
   /** The start-of-game d20 roll-off for the first turn, once the server named the winner. */
   getFinishedRollOff: ({ games }: State, gameId: number): Enriched.FirstPlayerRollOff | undefined => {

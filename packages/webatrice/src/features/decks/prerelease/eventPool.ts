@@ -1,4 +1,4 @@
-import type { PrereleasePoolEntry } from '@cockatrice/sockatrice';
+import type { PrereleasePoolEntry } from '@autotrice/sockatrice';
 
 import { kitCards, type OpenedCard, type PrereleaseKit, type SealedCard, type SetPool } from './collation';
 

@@ -1,4 +1,4 @@
-import { ZoneName } from '@cockatrice/sockatrice';
+import { ZoneName } from '@autotrice/sockatrice';
 import {
   CardAttribute,
   type Event_AttachCard,
@@ -14,7 +14,7 @@ import {
   type Event_SetCounter,
   type ServerInfo_Arrow,
   type ServerInfo_PlayerProperties,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import type { Enriched } from '../../types';
 import type { LogDescriptor, LogEntry, LogKind, LogParamsByKind, LogPlayer, LogTone } from '../../types/gameLog';
 import { renderLegacyLog } from './messageLog.legacy';

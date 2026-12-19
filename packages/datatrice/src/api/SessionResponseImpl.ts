@@ -18,9 +18,9 @@ import {
   ServerInfo_ReplayMatch,
   ServerInfo_Report,
   ServerInfo_User,
-} from '@cockatrice/sockatrice/generated';
-import type { DeckSetVisibilityParams } from '@cockatrice/sockatrice/generated';
-import type { WebsocketTypes } from '@cockatrice/sockatrice/types';
+} from '@autotrice/sockatrice/generated';
+import type { DeckSetVisibilityParams } from '@autotrice/sockatrice/generated';
+import type { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 import { Actions as ServerActions } from '../store/server/server.actions';
 import { Actions as GameActions } from '../store/games/game.actions';

@@ -1,8 +1,8 @@
 import { Lock } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import { rooms as roomsSlice, type JoinRoomError, type Room } from '@cockatrice/datatrice';
-import { Response_ResponseCode } from '@cockatrice/sockatrice/generated';
+import { rooms as roomsSlice, type JoinRoomError, type Room } from '@autotrice/data';
+import { Response_ResponseCode } from '@autotrice/sockatrice/generated';
 import { Button, Chip, Panel } from '@app/components';
 import { AlertDialog } from '@app/dialogs';
 import { useCommandFailureMessage } from '@app/hooks';

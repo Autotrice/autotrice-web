@@ -1,4 +1,4 @@
-import type { ServerInfo_Combat } from '@cockatrice/sockatrice/generated';
+import type { ServerInfo_Combat } from '@autotrice/sockatrice/generated';
 import { ArrowColor, rgbaToCss } from '@app/types';
 
 import { makeCardKey, makePlayerKey, type CardRegistry } from '../../../utils/CardRegistry/CardRegistryContext';

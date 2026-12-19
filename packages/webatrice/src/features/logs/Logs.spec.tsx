@@ -1,7 +1,7 @@
 import { vi } from 'vitest';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 
-import { ServerInfo_User_UserLevelFlag as Level } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_User_UserLevelFlag as Level } from '@autotrice/sockatrice/generated';
 import { renderWithProviders, createMockWebClient, connected31State, makeUser } from '../../__test-utils__';
 
 const modState = {
@@ -17,8 +17,8 @@ const flush = async () => {
 
 const hoisted = vi.hoisted(() => ({ mockWebClient: undefined as any }));
 
-vi.mock('@cockatrice/datatrice/react', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@cockatrice/datatrice/react')>();
+vi.mock('@autotrice/data/react', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@autotrice/data/react')>();
   return { ...actual, useWebClient: () => hoisted.mockWebClient };
 });
 

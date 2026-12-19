@@ -2,8 +2,8 @@ import { create } from '@bufbuild/protobuf';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { Route, Routes } from 'react-router-dom';
 
-import { server } from '@cockatrice/datatrice';
-import { Response_CardArtRuleEntrySchema, ServerInfo_User_UserLevelFlag } from '@cockatrice/sockatrice/generated';
+import { server } from '@autotrice/data';
+import { Response_CardArtRuleEntrySchema, ServerInfo_User_UserLevelFlag } from '@autotrice/sockatrice/generated';
 
 import { connectedState, createMockWebClient, makeUser, renderWithProviders } from '../../__test-utils__';
 import CardArtRules from './CardArtRules';

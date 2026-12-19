@@ -1,6 +1,6 @@
 import { create, isFieldSet } from '@bufbuild/protobuf';
 import { Enriched } from '../../types';
-import { ZoneName } from '@cockatrice/sockatrice';
+import { ZoneName } from '@autotrice/sockatrice';
 import {
   CardAttribute,
   Event_AttachCard,
@@ -16,7 +16,7 @@ import {
   ServerInfo_Counter,
   ServerInfo_Player,
   ServerInfo_Prompt,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import { cloneWith } from '../../common';
 import type { LogDescriptor, LogEntry } from '../../types/gameLog';
 

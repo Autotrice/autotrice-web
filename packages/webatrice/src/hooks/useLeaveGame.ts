@@ -1,7 +1,7 @@
-import { games } from '@cockatrice/datatrice';
+import { games } from '@autotrice/data';
 import { useAppDispatch } from '@app/store';
 
-import { useWebClient } from '@cockatrice/datatrice/react';
+import { useWebClient } from '@autotrice/data/react';
 
 export function useLeaveGame(): (gameId: number) => void {
   const webClient = useWebClient();

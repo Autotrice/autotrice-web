@@ -1,4 +1,4 @@
-import type { WebClient } from '@cockatrice/sockatrice';
+import type { WebClient } from '@autotrice/sockatrice';
 
 export function createMockWebClient() {
   return {

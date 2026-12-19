@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { games } from '@cockatrice/datatrice';
+import { games } from '@autotrice/data';
 
 import { parseCod, serializeCod } from './cockatriceDeckDocument';
 import { readDeckPlaymat, writeDeckPlaymat } from './deckPlaymat';

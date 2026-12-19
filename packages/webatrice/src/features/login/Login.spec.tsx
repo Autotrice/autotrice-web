@@ -1,10 +1,10 @@
 import { act, fireEvent, waitFor } from '@testing-library/react';
 
-import { server } from '@cockatrice/datatrice';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { server } from '@autotrice/data';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 import { SessionScope } from '../../SessionScope';
 
-import { Response_ResponseCode } from '@cockatrice/sockatrice/generated';
+import { Response_ResponseCode } from '@autotrice/sockatrice/generated';
 
 import { renderWithProviders, createMockWebClient, disconnectedState } from '../../__test-utils__';
 
@@ -43,8 +43,8 @@ vi.mock('@app/feature-widgets/known-hosts', () => ({
   useKnownHosts: hoisted.useKnownHosts,
   getKnownHosts: hoisted.getKnownHosts,
 }));
-vi.mock('@cockatrice/datatrice/react', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@cockatrice/datatrice/react')>();
+vi.mock('@autotrice/data/react', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@autotrice/data/react')>();
   return {
     ...actual,
     useWebClient: () => hoisted.mockWebClient,

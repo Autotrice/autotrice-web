@@ -4,7 +4,7 @@ applyTo: "packages/webatrice/**"
 
 # Webatrice instructions
 
-Webatrice is a **browser port of the desktop Cockatrice MTG client**. It connects to the same Servatrice server as desktop over a WebSocket. The websocket layer (transport, command/response correlation, protobuf bindings) lives in the `@cockatrice/sockatrice` workspace package at [packages/sockatrice/](../../packages/sockatrice/), which Webatrice consumes as `@cockatrice/sockatrice`, `@cockatrice/sockatrice/types`, and `@cockatrice/sockatrice/generated`.
+Webatrice is a **browser port of the desktop Cockatrice MTG client**. It connects to the same Servatrice server as desktop over a WebSocket. The websocket layer (transport, command/response correlation, protobuf bindings) lives in the `@autotrice/sockatrice` workspace package at [packages/sockatrice/](../../packages/sockatrice/), which Webatrice consumes as `@autotrice/sockatrice`, `@autotrice/sockatrice/types`, and `@autotrice/sockatrice/generated`.
 
 `// @critical` source comments guard cross-file invariants — sections in this file are the anchor targets for `See …#anchor` references in code. For stack, scripts, and getting-started, see [README.md](../../README.md). Scoped instruction files load alongside this one when their `applyTo` pattern matches: [webatrice-store.instructions.md](webatrice-store.instructions.md) for `packages/webatrice/src/store/`, [webatrice-game.instructions.md](webatrice-game.instructions.md) for `packages/webatrice/src/features/game/`, [webatrice-testing.instructions.md](webatrice-testing.instructions.md) for spec files and test scaffolding.
 
@@ -32,11 +32,11 @@ Default to the universal browser-API subset. Don't branch per-engine, even when 
 
 Types in the app split into three flat buckets, with **no `Data` / `Enriched` / `App` namespace wrappers**:
 
-- **Proto wire types** — `import { ServerInfo_Game, ServerInfo_CardSchema, ... } from '@cockatrice/sockatrice/generated';`. Produced by Sockatrice from the Cockatrice protobuf definitions. Consumers reach them directly — no Webatrice-side re-export layer.
-- **Store-domain shapes** — `import { Room, GameEntry, PlayerEntry, ZoneEntry, GameMessage, Message, GametypeMap, ZoneName, Phase, SortDirection, ... } from '@cockatrice/datatrice';`. The normalized shapes the Redux slices maintain. Datatrice owns these because Datatrice owns the slice state.
+- **Proto wire types** — `import { ServerInfo_Game, ServerInfo_CardSchema, ... } from '@autotrice/sockatrice/generated';`. Produced by Sockatrice from the Cockatrice protobuf definitions. Consumers reach them directly — no Webatrice-side re-export layer.
+- **Store-domain shapes** — `import { Room, GameEntry, PlayerEntry, ZoneEntry, GameMessage, Message, GametypeMap, ZoneName, Phase, SortDirection, ... } from '@autotrice/data';`. The normalized shapes the Redux slices maintain. Datatrice owns these because Datatrice owns the slice state.
 - **Webatrice-only app types** — `import { RouteEnum, Setting, Host, Card, MagicCard, ArrowColor, ShortcutScope, ... } from '@app/types';`. UI/router/persistence/keybinding concerns that have no place in the portable Redux layer.
 
-Websocket protocol/transport types (`StatusEnum`, `WebSocketConnectReason`, the `*ConnectOptions` family, signal-payload contexts, `GameEventMeta`, `I*Request`/`I*Response` contracts, `WebClientConfig`) live at `@cockatrice/sockatrice/types` as the `WebsocketTypes` namespace. This is the only public surface for those types.
+Websocket protocol/transport types (`StatusEnum`, `WebSocketConnectReason`, the `*ConnectOptions` family, signal-payload contexts, `GameEventMeta`, `I*Request`/`I*Response` contracts, `WebClientConfig`) live at `@autotrice/sockatrice/types` as the `WebsocketTypes` namespace. This is the only public surface for those types.
 
 ### Layer boundaries
 
@@ -52,18 +52,18 @@ Enforced by [eslint.boundaries.mjs](../../packages/webatrice/eslint.boundaries.m
 
 ### UI → server layering invariant
 
-1. UI layers call `useWebClient()` from `@cockatrice/datatrice/react` to get the Sockatrice `WebClient`, then `client.request.<scope>.<method>(…)`. Type-only `import type { WebClient } from '@cockatrice/sockatrice'` is allowed everywhere; the runtime class is restricted by `@typescript-eslint/no-restricted-imports` in [eslint.config.mjs](../../packages/webatrice/eslint.config.mjs). `new WebClient(...)` is called only inside `WebClientProvider`, never at module load.
+1. UI layers call `useWebClient()` from `@autotrice/data/react` to get the Sockatrice `WebClient`, then `client.request.<scope>.<method>(…)`. Type-only `import type { WebClient } from '@autotrice/sockatrice'` is allowed everywhere; the runtime class is restricted by `@typescript-eslint/no-restricted-imports` in [eslint.config.mjs](../../packages/webatrice/eslint.config.mjs). `new WebClient(...)` is called only inside `WebClientProvider`, never at module load.
 2. Sockatrice fires response callbacks into the `IWebClientResponse` instance built by Datatrice's `attachResponseHandlers(store)`. The per-scope `*ResponseImpl` classes (session / room / game / admin / moderator) live inside Datatrice and are the only place that dispatches to the Redux store.
 
 **Documented exception**: `useLeaveGame` optimistically dispatches `gameLeft` on send because Servatrice removes the leaving player from the broadcast list before sending `Event_Leave` — the leaver never sees confirmation. Without the optimistic dispatch, the lifecycle hook never fires and the tab stays on `/game/:gameId`.
 
 ### Public API
 
-The response layer (one `*ResponseImpl` per inbound scope — session, room, game, admin, moderator) lives in Datatrice. `attachResponseHandlers(store)` (`@cockatrice/datatrice` main export) builds the `IWebClientResponse` Sockatrice consumes. Webatrice supplies `CLIENT_CONFIG` (clientid, clientver, clientfeatures) and `CLIENT_OPTIONS` (autojoin, keepalive) from [src/clientConfig.ts](../../packages/webatrice/src/clientConfig.ts). **UI code never constructs a `WebClient` directly — use `useWebClient()`.**
+The response layer (one `*ResponseImpl` per inbound scope — session, room, game, admin, moderator) lives in Datatrice. `attachResponseHandlers(store)` (`@autotrice/data` main export) builds the `IWebClientResponse` Sockatrice consumes. Webatrice supplies `CLIENT_CONFIG` (clientid, clientver, clientfeatures) and `CLIENT_OPTIONS` (autojoin, keepalive) from [src/clientConfig.ts](../../packages/webatrice/src/clientConfig.ts). **UI code never constructs a `WebClient` directly — use `useWebClient()`.**
 
 ### State (`src/store/`)
 
-The three server-data slices (`server`, `rooms`, `games`) live in **Datatrice** and are consumed as namespace re-exports: `import { server, rooms, games } from '@cockatrice/datatrice'` then `server.Selectors.X`, `rooms.Actions.Y`, `games.Types.Z`. Webatrice's local slices (`action`, `shortcuts`) live in `src/store/` and reach consumers through the `@app/store` barrel (typed hooks `useAppSelector`/`useAppDispatch`, the `store` singleton, `RootState`/`AppDispatch` types). Slice shapes and reducer-author hazards live in [webatrice-store.instructions.md](webatrice-store.instructions.md).
+The three server-data slices (`server`, `rooms`, `games`) live in **Datatrice** and are consumed as namespace re-exports: `import { server, rooms, games } from '@autotrice/data'` then `server.Selectors.X`, `rooms.Actions.Y`, `games.Types.Z`. Webatrice's local slices (`action`, `shortcuts`) live in `src/store/` and reach consumers through the `@app/store` barrel (typed hooks `useAppSelector`/`useAppDispatch`, the `store` singleton, `RootState`/`AppDispatch` types). Slice shapes and reducer-author hazards live in [webatrice-store.instructions.md](webatrice-store.instructions.md).
 
 ### Local persistence
 
@@ -82,7 +82,7 @@ A replay is played into a **local game** in the Datatrice games slice, never a s
 
 ### UI
 
-Route-level UI in `src/features/<slice>/` (one per route — account, decks, game, login, logs, player, rooms, server, settings, shell). Page chrome (Layout, the NavRail sidebar with its open tabs and data-driven user menu, `userMenuEntries.ts`) in `src/feature-wrappers/layout/`. Root orchestration at [src/AppShell.tsx](../../packages/webatrice/src/AppShell.tsx) with route registration in [src/AppShellRoutes.tsx](../../packages/webatrice/src/AppShellRoutes.tsx). Load-bearing hooks: **`useWebClient`** (the only way UI reaches the server; see the layering invariant) and **`useAutoLogin`** (owns the once-per-session gate). Datatrice's `WebClientContext` is consumed directly from `@cockatrice/datatrice/react` so integration tests and per-test `renderHook` wrappers can inject a pre-built `WebClient`. **Don't double-portal MUI components.** MUI's Snackbar/Tooltip/Popover already portal themselves; wrapping them in our own `createPortal` leaks DOM nodes under React 18 StrictMode (effects fire twice; the inner portal's mount runs before the outer's cleanup). UI kit: MUI v9 + `@emotion`; i18n via `react-i18next` + ICU (Transifex).
+Route-level UI in `src/features/<slice>/` (one per route — account, decks, game, login, logs, player, rooms, server, settings, shell). Page chrome (Layout, the NavRail sidebar with its open tabs and data-driven user menu, `userMenuEntries.ts`) in `src/feature-wrappers/layout/`. Root orchestration at [src/AppShell.tsx](../../packages/webatrice/src/AppShell.tsx) with route registration in [src/AppShellRoutes.tsx](../../packages/webatrice/src/AppShellRoutes.tsx). Load-bearing hooks: **`useWebClient`** (the only way UI reaches the server; see the layering invariant) and **`useAutoLogin`** (owns the once-per-session gate). Datatrice's `WebClientContext` is consumed directly from `@autotrice/data/react` so integration tests and per-test `renderHook` wrappers can inject a pre-built `WebClient`. **Don't double-portal MUI components.** MUI's Snackbar/Tooltip/Popover already portal themselves; wrapping them in our own `createPortal` leaks DOM nodes under React 18 StrictMode (effects fire twice; the inner portal's mount runs before the outer's cleanup). UI kit: MUI v9 + `@emotion`; i18n via `react-i18next` + ICU (Transifex).
 
 ### Virtualized lists
 

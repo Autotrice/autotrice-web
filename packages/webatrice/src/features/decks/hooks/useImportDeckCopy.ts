@@ -1,6 +1,6 @@
-import { server } from '@cockatrice/datatrice';
-import { useWebClient } from '@cockatrice/datatrice/react';
-import type { ServerInfo_DeckStorage_TreeItem } from '@cockatrice/sockatrice/generated';
+import { server } from '@autotrice/data';
+import { useWebClient } from '@autotrice/data/react';
+import type { ServerInfo_DeckStorage_TreeItem } from '@autotrice/sockatrice/generated';
 import { useReduxEffect, useRequestTracker } from '@app/hooks';
 import { parseCod } from '@app/services';
 

@@ -1,8 +1,8 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
-import { rooms } from '@cockatrice/datatrice';
-import { makeGame, makeRoom, makeRoomsState } from '@cockatrice/datatrice/testing';
-import { Response_ResponseCode } from '@cockatrice/sockatrice/generated';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { rooms } from '@autotrice/data';
+import { makeGame, makeRoom, makeRoomsState } from '@autotrice/data/testing';
+import { Response_ResponseCode } from '@autotrice/sockatrice/generated';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 import { renderWithProviders, connectedWithRoomsState } from '../../../__test-utils__';
 import GamesList from './GamesList';
 

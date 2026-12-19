@@ -1,4 +1,4 @@
-import type { ServerInfo_Prompt, ServerInfo_Prompt_Option } from '@cockatrice/sockatrice/generated';
+import type { ServerInfo_Prompt, ServerInfo_Prompt_Option } from '@autotrice/sockatrice/generated';
 
 /** The one field of a card lookup the creature-type counting needs. */
 export interface TypeLineLookup {

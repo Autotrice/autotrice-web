@@ -3,9 +3,9 @@ import { act, renderHook, screen } from '@testing-library/react';
 import { combineReducers } from '@reduxjs/toolkit';
 import { Provider } from 'react-redux';
 
-import { createStore, server } from '@cockatrice/datatrice';
-import { WebClientContext } from '@cockatrice/datatrice/react';
-import { Response_ResponseCode } from '@cockatrice/sockatrice/generated';
+import { createStore, server } from '@autotrice/data';
+import { WebClientContext } from '@autotrice/data/react';
+import { Response_ResponseCode } from '@autotrice/sockatrice/generated';
 
 import { rootReducerMap, type RootState } from '../../store';
 import {

@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 
-import { rooms, server } from '@cockatrice/datatrice';
+import { rooms, server } from '@autotrice/data';
 import { useAppSelector } from '@app/store';
 
 import { buildRoomPeople, DEFAULT_SECTION_OPEN, peopleRows, type PeopleRow, type PeopleSection, type RoomPeople } from './roomPeople';

@@ -1,8 +1,8 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { create } from '@bufbuild/protobuf';
-import { games } from '@cockatrice/datatrice';
-import { Event_SetCounterSchema } from '@cockatrice/sockatrice/generated';
+import { games } from '@autotrice/data';
+import { Event_SetCounterSchema } from '@autotrice/sockatrice/generated';
 
 import { TOUCH_HIT_36 } from '../../ui/touchHit';
 import { getSettings, settingsStore } from '../../../../../hooks/useSettings';

@@ -9,7 +9,7 @@ import {
   ServerInfo_Account_Status,
   ServerInfo_User_UserLevelFlag,
   type ServerInfo_Account,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import { Button, Chip, IconButton } from '@app/components';
 import {
   fieldClass,

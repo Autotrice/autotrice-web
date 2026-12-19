@@ -1,5 +1,5 @@
 import { create } from '@bufbuild/protobuf';
-import { Event_RollDieSchema } from '@cockatrice/sockatrice/generated';
+import { Event_RollDieSchema } from '@autotrice/sockatrice/generated';
 
 import { makeGameEntry, makeGameInfo, makeState } from '../../testing/fixtures/games';
 import type { GamesState } from './game.interfaces';

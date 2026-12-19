@@ -7,7 +7,7 @@ import {
   ServerInfo_UserSchema,
   ServerInfo_User_UserLevelFlag,
   ServerInfo_Warning,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import { cloneWith, normalizeLogs } from '../../common';
 import { ServerState } from './server.interfaces';
 

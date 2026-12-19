@@ -7,9 +7,9 @@
     "packages/*"
   ],
   "scripts": {
-    "start": "turbo run dev --filter @cockatrice/webatrice...",
-    "build": "turbo run build --filter @cockatrice/webatrice",
-    "preview": "turbo run preview --filter @cockatrice/webatrice",
+    "start": "turbo run dev --filter @autotrice/web...",
+    "build": "turbo run build --filter @autotrice/web",
+    "preview": "turbo run preview --filter @autotrice/web",
     "lint": "turbo run lint",
     "check:path-case": "node scripts/check-path-case.mjs",
     "typecheck": "turbo run typecheck",
@@ -22,7 +22,7 @@
     "diagram:detailed": "npx -y -p @mermaid-js/mermaid-cli -p puppeteer mmdc -i architecture/detailed.mmd -o architecture/detailed.png -b white -s 2",
     "diagram:flow": "npx -y -p @mermaid-js/mermaid-cli -p puppeteer mmdc -i architecture/flow.mmd -o architecture/flow.png -b white -s 2",
     "assets:submodule": "git submodule update --init && git -C vendor/cockatrice sparse-checkout set --no-cone libcockatrice_protocol/",
-    "prepare": "npm run assets:submodule && npm run -w @cockatrice/sockatrice proto:generate && npm run -w @cockatrice/webatrice prebuild && husky"
+    "prepare": "npm run assets:submodule && npm run -w @autotrice/sockatrice proto:generate && npm run -w @autotrice/web prebuild && husky"
   },
   "devDependencies": {
     "@changesets/cli": "~2.31.1",

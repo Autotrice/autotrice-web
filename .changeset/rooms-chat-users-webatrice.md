@@ -1,5 +1,5 @@
 ---
-'@cockatrice/webatrice': minor
+'@autotrice/web': minor
 ---
 
 Rooms, chat and user-menu parity with desktop Cockatrice.

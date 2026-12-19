@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
-import { server } from '@cockatrice/datatrice';
+import { server } from '@autotrice/data';
 import { sectionLabelClass } from '@app/feature-wrappers/staff';
 import { useAppSelector } from '@app/store';
 import { cx } from '@app/utils';

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { games, rooms, server } from '@cockatrice/datatrice';
-import { useWebClient } from '@cockatrice/datatrice/react';
-import { Response_ResponseCode, type ServerInfo_Game } from '@cockatrice/sockatrice/generated';
+import { games, rooms, server } from '@autotrice/data';
+import { useWebClient } from '@autotrice/data/react';
+import { Response_ResponseCode, type ServerInfo_Game } from '@autotrice/sockatrice/generated';
 import { AlertDialog, DialogShell, ConfirmDialog, PromptDialog } from '@app/dialogs';
 import {
   useCanOverrideGameRestrictions, useCommandFailureMessage, useGridRows, useJoinGame, useJoinGameErrorMessage, useNavigateOnGameJoined,

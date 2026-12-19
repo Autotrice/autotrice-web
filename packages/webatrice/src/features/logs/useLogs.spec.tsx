@@ -4,17 +4,17 @@ import { combineReducers } from '@reduxjs/toolkit';
 import { Provider } from 'react-redux';
 import { I18nextProvider, initReactI18next } from 'react-i18next';
 import i18n from 'i18next';
-import { createStore, server } from '@cockatrice/datatrice';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
-import { WebClientContext } from '@cockatrice/datatrice/react';
+import { createStore, server } from '@autotrice/data';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
+import { WebClientContext } from '@autotrice/data/react';
 
 import { create } from '@bufbuild/protobuf';
-import { ServerInfo_ChatMessageSchema } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_ChatMessageSchema } from '@autotrice/sockatrice/generated';
 import { SessionScope } from '../../SessionScope';
 
 import { rootReducerMap, type RootState } from '../../store';
 import { ToastProvider } from '../../components/Toast/ToastContext';
-import { ServerInfo_User_UserLevelFlag as Level } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_User_UserLevelFlag as Level } from '@autotrice/sockatrice/generated';
 import { createMockWebClient, connected31State, makeUser } from '../../__test-utils__';
 import { LOG_SEARCH_DEFAULTS, type LogSearchFormValues } from './LogSearchForm/logSearchFormSchema';
 import { toViewLogHistoryParams, useLogs } from './useLogs';

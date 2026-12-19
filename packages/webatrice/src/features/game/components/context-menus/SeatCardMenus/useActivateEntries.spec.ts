@@ -1,6 +1,6 @@
 import { renderHook } from '@testing-library/react';
 
-import type { CardAbility } from '@cockatrice/sockatrice';
+import type { CardAbility } from '@autotrice/sockatrice';
 
 import type { PromptState } from '../../../hooks/dialogs/gameDialogs.types';
 import { abilitiesForZone } from './useCardSupportAbilities';

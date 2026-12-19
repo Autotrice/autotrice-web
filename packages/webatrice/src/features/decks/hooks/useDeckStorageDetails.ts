@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { useStore } from 'react-redux';
 import { useTranslation } from 'react-i18next';
 
-import { server, type CommandFailedPayload } from '@cockatrice/datatrice';
-import { useWebClient } from '@cockatrice/datatrice/react';
+import { server, type CommandFailedPayload } from '@autotrice/data';
+import { useWebClient } from '@autotrice/data/react';
 import { useCommandFailureMessage, useReduxEffect, useRequestTracker } from '@app/hooks';
 import { parseCod, patchDeckDetails } from '@app/services';
 import { onSessionEnd } from '@app/services/session';

@@ -1,5 +1,5 @@
 import { create, type MessageInitShape } from '@bufbuild/protobuf';
-import { Event_MoveCardSchema } from '@cockatrice/sockatrice/generated';
+import { Event_MoveCardSchema } from '@autotrice/sockatrice/generated';
 import {
   arrowsTouchingCard,
   buildMovedCard,

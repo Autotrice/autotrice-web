@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Navigate } from 'react-router-dom';
 
-import { server, type ServerCapability } from '@cockatrice/datatrice';
+import { server, type ServerCapability } from '@autotrice/data';
 import { useAppSelector } from '@app/store';
 import { RouteEnum } from '@app/types';
 

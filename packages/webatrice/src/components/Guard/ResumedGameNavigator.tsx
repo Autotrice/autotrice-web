@@ -1,7 +1,7 @@
 import { generatePath, useLocation, useNavigate } from 'react-router-dom';
 
-import { games } from '@cockatrice/datatrice';
-import type { Event_GameJoined } from '@cockatrice/sockatrice/generated';
+import { games } from '@autotrice/data';
+import type { Event_GameJoined } from '@autotrice/sockatrice/generated';
 import { useReduxEffect } from '@app/hooks';
 import { RouteEnum } from '@app/types';
 

@@ -1,19 +1,19 @@
-import { ZoneName } from '@cockatrice/sockatrice';
+import { ZoneName } from '@autotrice/sockatrice';
 import { ReactNode } from 'react';
 import { act, renderHook } from '@testing-library/react';
 import { combineReducers } from '@reduxjs/toolkit';
 import { Provider } from 'react-redux';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
-import { games, type GamesState } from '@cockatrice/datatrice';
+import { games, type GamesState } from '@autotrice/data';
 import {
   makeGameEntry,
   makePlayerEntry,
   makePlayerProperties,
   makeZoneEntry,
-} from '@cockatrice/datatrice/testing';
-import { WebClientContext } from '@cockatrice/datatrice/react';
-import { createStore } from '@cockatrice/datatrice';
+} from '@autotrice/data/testing';
+import { WebClientContext } from '@autotrice/data/react';
+import { createStore } from '@autotrice/data';
 
 import { createMockWebClient } from '../../../__test-utils__/mockWebClient';
 import { ToastProvider } from '../../../components/Toast/ToastContext';

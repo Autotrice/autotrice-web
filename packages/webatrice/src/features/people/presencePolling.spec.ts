@@ -1,5 +1,5 @@
-import type { GamesOfUserStatus } from '@cockatrice/datatrice';
-import { makeGame } from '@cockatrice/datatrice/testing';
+import type { GamesOfUserStatus } from '@autotrice/data';
+import { makeGame } from '@autotrice/data/testing';
 
 import { dueForRefresh, mergeKnownGames, PRESENCE_POLL_MS } from './presencePolling';
 

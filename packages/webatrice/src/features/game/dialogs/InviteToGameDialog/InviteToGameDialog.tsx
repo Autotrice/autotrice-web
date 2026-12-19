@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { server } from '@cockatrice/datatrice';
+import { server } from '@autotrice/data';
 import { VirtualRows } from '@app/components';
 import { DialogShell } from '@app/dialogs';
 import { useAppSelector } from '@app/store';

@@ -2,8 +2,8 @@ import { act, waitFor } from '@testing-library/react';
 import { Route, Routes } from 'react-router-dom';
 import { toBinary } from '@bufbuild/protobuf';
 
-import { GameReplaySchema } from '@cockatrice/sockatrice/generated';
-import { server } from '@cockatrice/datatrice';
+import { GameReplaySchema } from '@autotrice/sockatrice/generated';
+import { server } from '@autotrice/data';
 import { closeReplay, getOpenedReplays, openReplay } from '@app/services';
 import { endSession } from '@app/services/session';
 import { RouteEnum } from '@app/types';

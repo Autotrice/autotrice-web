@@ -1,9 +1,9 @@
 import { act, renderHook } from '@testing-library/react';
 import { combineReducers } from '@reduxjs/toolkit';
-import { ZoneName } from '@cockatrice/sockatrice';
-import type { ServerInfo_PlayState } from '@cockatrice/sockatrice/generated';
-import { games, type GamesState } from '@cockatrice/datatrice';
-import { makeGameEntry, makePlayerEntry, makePlayerProperties } from '@cockatrice/datatrice/testing';
+import { ZoneName } from '@autotrice/sockatrice';
+import type { ServerInfo_PlayState } from '@autotrice/sockatrice/generated';
+import { games, type GamesState } from '@autotrice/data';
+import { makeGameEntry, makePlayerEntry, makePlayerProperties } from '@autotrice/data/testing';
 
 import { makeReduxHookWrapper } from '../../../__test-utils__/makeHookWrapper';
 import { playableCardIds, useLocalPlayableIds } from './playPermissions';

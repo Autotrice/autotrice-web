@@ -1,7 +1,7 @@
 import { fireEvent, screen } from '@testing-library/react';
 import { create } from '@bufbuild/protobuf';
-import { games, type GameMessage, type PlayerEntry } from '@cockatrice/datatrice';
-import { GameReplaySchema } from '@cockatrice/sockatrice/generated';
+import { games, type GameMessage, type PlayerEntry } from '@autotrice/data';
+import { GameReplaySchema } from '@autotrice/sockatrice/generated';
 
 import { renderWithProviders } from '../../__test-utils__';
 import type { OpenedReplay } from '@app/services';

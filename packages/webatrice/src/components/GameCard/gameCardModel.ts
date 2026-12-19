@@ -1,5 +1,5 @@
-import type { Game, GametypeMap } from '@cockatrice/datatrice';
-import type { ServerInfo_Game } from '@cockatrice/sockatrice/generated';
+import type { Game, GametypeMap } from '@autotrice/data';
+import type { ServerInfo_Game } from '@autotrice/sockatrice/generated';
 
 import type { Availability } from '../ds';
 

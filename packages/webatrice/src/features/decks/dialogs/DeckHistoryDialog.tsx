@@ -2,9 +2,9 @@ import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CircleAlert, History, Loader2 } from 'lucide-react';
 
-import { server } from '@cockatrice/datatrice';
-import { useWebClient } from '@cockatrice/datatrice/react';
-import type { RequestId } from '@cockatrice/sockatrice/types';
+import { server } from '@autotrice/data';
+import { useWebClient } from '@autotrice/data/react';
+import type { RequestId } from '@autotrice/sockatrice/types';
 import { Button } from '@app/components';
 import { ConfirmDialog } from '@app/dialogs';
 import { useCommandFailureMessage, useReduxEffect, useRequestTracker } from '@app/hooks';

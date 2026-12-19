@@ -3,9 +3,9 @@ import { act, renderHook } from '@testing-library/react';
 import { configureStore } from '@reduxjs/toolkit';
 import { Provider } from 'react-redux';
 
-import { games, type GamesState } from '@cockatrice/datatrice';
-import { WebClientContext } from '@cockatrice/datatrice/react';
-import type { WebClient } from '@cockatrice/sockatrice';
+import { games, type GamesState } from '@autotrice/data';
+import { WebClientContext } from '@autotrice/data/react';
+import type { WebClient } from '@autotrice/sockatrice';
 import { createMockWebClient } from '../../__test-utils__';
 import { closeReplay, getOpenedReplay, getOpenedReplays, openReplay, type OpenedReplay } from '@app/services';
 import { buildReplay, sayContainer } from '../../services/replay/__mocks__/fixtures';

@@ -28,7 +28,7 @@ import {
   ServerInfo_GameTypeSchema,
   ServerInfo_RoomSchema,
   ServerInfo_UserSchema,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 
 import { connectAndLogin, getWebClient, store } from '../helpers/setup';
 import { buildResponse, buildResponseMessage, buildSessionEventMessage, deliverMessage } from '../helpers/protobuf-builders';

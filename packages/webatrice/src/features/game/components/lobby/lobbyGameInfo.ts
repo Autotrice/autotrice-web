@@ -1,4 +1,4 @@
-import type { ServerInfo_Game } from '@cockatrice/sockatrice/generated';
+import type { ServerInfo_Game } from '@autotrice/sockatrice/generated';
 
 export type LobbyAudience = 'anyone' | 'registered' | 'buddies';
 

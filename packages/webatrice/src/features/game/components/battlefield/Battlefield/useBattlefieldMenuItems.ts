@@ -1,4 +1,4 @@
-import { ServerInfo_Zone_ZoneType } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_Zone_ZoneType } from '@autotrice/sockatrice/generated';
 import type { ActionId, MenuShortcut } from '@app/feature-widgets/shortcuts';
 import { useMessageMacros, usePreference, useSettings } from '@app/hooks';
 import { useTranslation } from 'react-i18next';

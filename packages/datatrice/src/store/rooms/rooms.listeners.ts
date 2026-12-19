@@ -3,7 +3,7 @@ import { clone, equals } from '@bufbuild/protobuf';
 import { dequal } from 'dequal';
 
 import { Enriched } from '../../types';
-import { ServerInfo_GameSchema, ServerInfo_RoomSchema } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_GameSchema, ServerInfo_RoomSchema } from '@autotrice/sockatrice/generated';
 import { cloneWith, mergeSetFields, normalizeGameObject, normalizeGametypeMap } from '../../common';
 
 import type { ServerState } from '../server/server.interfaces';

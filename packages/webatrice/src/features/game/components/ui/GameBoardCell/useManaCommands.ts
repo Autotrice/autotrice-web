@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 
-import { useWebClient } from '@cockatrice/datatrice/react';
-import { GameCommands } from '@cockatrice/sockatrice';
+import { useWebClient } from '@autotrice/data/react';
+import { GameCommands } from '@autotrice/sockatrice';
 
 export interface ManaCommands {
   tapForMana(

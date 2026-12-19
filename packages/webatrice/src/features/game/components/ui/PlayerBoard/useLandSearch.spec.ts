@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { ZoneName } from '@cockatrice/sockatrice';
-import type { CardSupport } from '@cockatrice/sockatrice';
+import { ZoneName } from '@autotrice/sockatrice';
+import type { CardSupport } from '@autotrice/sockatrice';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type {

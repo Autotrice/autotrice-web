@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import type { WebClient } from '@cockatrice/sockatrice';
-import { ServerInfo_User_UserLevelFlag } from '@cockatrice/sockatrice/generated';
+import type { WebClient } from '@autotrice/sockatrice';
+import { ServerInfo_User_UserLevelFlag } from '@autotrice/sockatrice/generated';
 import { resetPlaymatArtForTests } from '@app/services';
 import { connected31State, createMockWebClient, disconnectedState, renderWithProviders } from '../../__test-utils__';
 

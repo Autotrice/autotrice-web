@@ -1,5 +1,5 @@
-import type { SubmitIssueReportResult } from '@cockatrice/sockatrice';
-import { ServerInfo_User_UserLevelFlag as Level } from '@cockatrice/sockatrice/generated';
+import type { SubmitIssueReportResult } from '@autotrice/sockatrice';
+import { ServerInfo_User_UserLevelFlag as Level } from '@autotrice/sockatrice/generated';
 
 /** Server limits for Command_SubmitIssueReport. */
 export const BUG_REPORT_MAX_TITLE = 120;

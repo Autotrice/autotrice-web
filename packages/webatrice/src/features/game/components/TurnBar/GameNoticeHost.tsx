@@ -2,8 +2,8 @@ import { useStore } from 'react-redux';
 import { AlertTriangle, Crown, Hand, RotateCcw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import { games } from '@cockatrice/datatrice';
-import { Event_GameLogNotice_NoticeType } from '@cockatrice/sockatrice/generated';
+import { games } from '@autotrice/data';
+import { Event_GameLogNotice_NoticeType } from '@autotrice/sockatrice/generated';
 import { usePushToast } from '@app/components';
 import { useReduxEffect } from '@app/hooks';
 import { phaseLabel } from '@app/utils';

@@ -1,5 +1,5 @@
 import { CaseReducer, PayloadAction } from '@reduxjs/toolkit';
-import { Event_CreateArrow, Event_DeleteArrow } from '@cockatrice/sockatrice/generated';
+import { Event_CreateArrow, Event_DeleteArrow } from '@autotrice/sockatrice/generated';
 import { GamesState } from './game.interfaces';
 
 export const arrowReducers = {

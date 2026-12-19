@@ -4,7 +4,7 @@ import {
   ServerInfo_PlayerSchema,
   ServerInfo_Prompt_Kind,
   ServerInfo_PromptSchema,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 
 import { makeGameEntry, makeState } from '../../testing/fixtures/games';
 import type { GamesState } from './game.interfaces';

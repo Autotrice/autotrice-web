@@ -1,5 +1,5 @@
-import { ServerCapability } from '@cockatrice/datatrice';
-import { ServerInfo_User_UserLevelFlag } from '@cockatrice/sockatrice/generated';
+import { ServerCapability } from '@autotrice/data';
+import { ServerInfo_User_UserLevelFlag } from '@autotrice/sockatrice/generated';
 import { RouteEnum } from '@app/types';
 
 import {

@@ -4,7 +4,7 @@ import {
   type CombatAssignment,
   type Response_CombatDamagePlan,
   type ServerInfo_Combat,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 
 /** One place an attacker's damage can go: a blocker, or (trample) the player it attacks. */
 export interface DivisionTarget {

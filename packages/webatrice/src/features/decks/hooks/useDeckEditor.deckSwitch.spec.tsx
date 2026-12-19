@@ -3,7 +3,7 @@ import { combineReducers } from '@reduxjs/toolkit';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 
-import { server } from '@cockatrice/datatrice';
+import { server } from '@autotrice/data';
 
 import { rootReducerMap, type RootState } from '../../../store';
 import { connectedState, createMockWebClient } from '../../../__test-utils__';

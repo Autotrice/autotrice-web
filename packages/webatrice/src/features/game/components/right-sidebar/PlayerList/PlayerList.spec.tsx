@@ -1,8 +1,8 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import { games } from '@cockatrice/datatrice';
-import { ServerInfo_User_UserLevelFlag as Flag } from '@cockatrice/sockatrice/generated';
+import { games } from '@autotrice/data';
+import { ServerInfo_User_UserLevelFlag as Flag } from '@autotrice/sockatrice/generated';
 import { ModerationProvider } from '@app/feature-widgets/moderation';
 import { connectedState, makeStoreState, renderWithProviders, makeUser } from '../../../../../__test-utils__';
 import { testI18n } from '../../../../../__test-utils__/renderWithProviders';
@@ -11,7 +11,7 @@ import {
   makeGameEntry,
   makePlayerEntry,
   makePlayerProperties,
-} from '@cockatrice/datatrice/testing';
+} from '@autotrice/data/testing';
 import { setAdminLocked } from '@app/hooks';
 import PlayerList from './PlayerList';
 import playerListText from './PlayerList.i18n.json';

@@ -3,12 +3,12 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { createTheme, ThemeProvider } from '@mui/material/styles';
 import { combineReducers } from '@reduxjs/toolkit';
 import { create } from '@bufbuild/protobuf';
-import { createStore, rooms, server } from '@cockatrice/datatrice';
-import { DatatriceProvider, WebClientContext } from '@cockatrice/datatrice/react';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { createStore, rooms, server } from '@autotrice/data';
+import { DatatriceProvider, WebClientContext } from '@autotrice/data/react';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 import {
   Event_NotifyUserSchema, Event_NotifyUser_NotificationType, Event_ServerShutdownSchema, Response_ResponseCode,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 
 import { rootReducerMap, type RootState } from './store';
 import { connectedState, createMockWebClient } from './__test-utils__';

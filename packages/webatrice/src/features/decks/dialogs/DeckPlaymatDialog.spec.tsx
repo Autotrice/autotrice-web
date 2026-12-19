@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
-import { games } from '@cockatrice/datatrice';
-import { ServerInfo_User_UserLevelFlag } from '@cockatrice/sockatrice/generated';
+import { games } from '@autotrice/data';
+import { ServerInfo_User_UserLevelFlag } from '@autotrice/sockatrice/generated';
 import { lookupCard } from '@app/services';
 import { connected31State, createMockWebClient, renderWithProviders } from '../../../__test-utils__';
 
@@ -165,7 +165,7 @@ it('picks an uploaded custom playmat from PlaymatUploadPanel inside Redux provid
   const onSave = vi.fn();
 
   renderWithProviders(<DeckPlaymatDialog playmat={null} onClose={vi.fn()} onSave={onSave} />, {
-    webClient: webClient as unknown as import('@cockatrice/sockatrice').WebClient,
+    webClient: webClient as unknown as import('@autotrice/sockatrice').WebClient,
     preloadedState: {
       server: {
         ...connected31State.server!,

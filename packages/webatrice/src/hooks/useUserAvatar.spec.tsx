@@ -1,7 +1,7 @@
 import { combineReducers, configureStore } from '@reduxjs/toolkit';
 import { act, screen } from '@testing-library/react';
-import { server } from '@cockatrice/datatrice';
-import { ServerInfo_User_UserLevelFlag as Flag } from '@cockatrice/sockatrice/generated';
+import { server } from '@autotrice/data';
+import { ServerInfo_User_UserLevelFlag as Flag } from '@autotrice/sockatrice/generated';
 
 import { Avatar, UserAvatarProvider } from '@app/components';
 import { endSession } from '@app/services/session';

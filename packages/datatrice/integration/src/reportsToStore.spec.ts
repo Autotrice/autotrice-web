@@ -1,12 +1,12 @@
-import '@cockatrice/sockatrice/testing/setup-hooks';
+import '@autotrice/sockatrice/testing/setup-hooks';
 import { create } from '@bufbuild/protobuf';
 import { vi } from 'vitest';
-import { ModeratorCommands, SessionCommands, WebClient } from '@cockatrice/sockatrice';
-import * as Data from '@cockatrice/sockatrice/generated';
+import { ModeratorCommands, SessionCommands, WebClient } from '@autotrice/sockatrice';
+import * as Data from '@autotrice/sockatrice/generated';
 import {
   buildResponse, buildResponseMessage, connectAndLogin, deliverMessage,
   findLastModeratorCommand, findLastSessionCommand, getMockWebSocket,
-} from '@cockatrice/sockatrice/testing';
+} from '@autotrice/sockatrice/testing';
 import { attachResponseHandlers, createStore, games, server, type RootState } from '../../src';
 import { makeServerState } from '../../src/testing/fixtures/server';
 
@@ -18,7 +18,7 @@ import {
   Response_ReportUserInfoSchema,
   ServerInfo_ReportSchema,
   ServerInfo_UserSchema,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 
 function setup() {
   connectAndLogin();

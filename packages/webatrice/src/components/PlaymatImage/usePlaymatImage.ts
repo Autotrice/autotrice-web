@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { ScryfallImageSize, type games } from '@cockatrice/datatrice';
+import { ScryfallImageSize, type games } from '@autotrice/data';
 import { useCardDataPreferences, useCardImageUrls, useImageCandidates } from '@app/hooks';
 import {
   CardDTO,

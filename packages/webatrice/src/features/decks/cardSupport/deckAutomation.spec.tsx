@@ -1,6 +1,6 @@
 import { act, screen } from '@testing-library/react';
 
-import type { DeckCardSupport } from '@cockatrice/sockatrice';
+import type { DeckCardSupport } from '@autotrice/sockatrice';
 
 import { connectedState, createMockWebClient, renderWithProviders } from '../../../__test-utils__';
 import { DeckAutomationBadge } from '../components/list/DeckBadges';

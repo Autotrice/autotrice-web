@@ -1,6 +1,6 @@
 // Public testing surface. Re-exports redux state-shape fixture builders for
 // consumers who need to seed Datatrice state directly in their tests.
-// NOT for proto message builders — those live in @cockatrice/sockatrice/testing.
+// NOT for proto message builders — those live in @autotrice/sockatrice/testing.
 //
 // `makeUser` and `makeGame` exist in both `rooms` and `server` fixture files
 // for historical reasons; the rooms-flavoured versions carry richer defaults

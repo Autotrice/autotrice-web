@@ -8,7 +8,7 @@ import { Button } from '@app/components';
 import { KnownHosts, useKnownHosts } from '@app/feature-widgets/known-hosts';
 import { LoadingState, useSettings } from '@app/hooks';
 import { HostDTO } from '@app/services';
-import { server, type TestConnectionStatus } from '@cockatrice/datatrice';
+import { server, type TestConnectionStatus } from '@autotrice/data';
 import { useAppSelector } from '@app/store';
 import { useLoginFormBody } from './useLoginForm';
 import LoginField from './LoginField';

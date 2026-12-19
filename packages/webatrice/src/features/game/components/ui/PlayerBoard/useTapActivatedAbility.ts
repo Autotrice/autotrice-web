@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { CardAbility, GameCommands } from '@cockatrice/sockatrice';
+import type { CardAbility, GameCommands } from '@autotrice/sockatrice';
 
 import { activatableAbilities } from '../../context-menus/SeatCardMenus/useActivateEntries';
 import type { ActivateAbilityCommands } from '../GameBoardCell/useActivateAbilityCommands';

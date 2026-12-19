@@ -1,4 +1,4 @@
-import { Response_ResponseCode } from '@cockatrice/sockatrice/generated';
+import { Response_ResponseCode } from '@autotrice/sockatrice/generated';
 
 import { changeAvatarErrorMessage, changePasswordErrorMessage, editUserErrorMessage } from './accountResponseMessages';
 

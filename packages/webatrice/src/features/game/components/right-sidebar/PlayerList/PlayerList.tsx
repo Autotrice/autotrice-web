@@ -4,15 +4,15 @@ import { generatePath, useNavigate } from 'react-router-dom';
 import { isFieldSet } from '@bufbuild/protobuf';
 import { Crown, Eye, MoreVertical } from 'lucide-react';
 
-import { games, server } from '@cockatrice/datatrice';
-import { useWebClient } from '@cockatrice/datatrice/react';
+import { games, server } from '@autotrice/data';
+import { useWebClient } from '@autotrice/data/react';
 import { useAppSelector } from '@app/store';
 import { useAdminLocked } from '@app/hooks';
 import { Avatar, UserBadges, isContextMenuKey, type MenuAnchor } from '@app/components';
 import { MODERATION_MENU_LABEL_KEYS, useModerationMenu } from '@app/feature-widgets/moderation';
 import { useReportUser } from '@app/dialogs';
 import { RouteEnum } from '@app/types';
-import { ServerInfo_PlayerPropertiesSchema, ServerInfo_User_UserLevelFlag } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_PlayerPropertiesSchema, ServerInfo_User_UserLevelFlag } from '@autotrice/sockatrice/generated';
 
 import { useGameId } from '../../ui/GameIdContext';
 import { useGameReadOnly } from '../../ui/GameReadOnlyContext';

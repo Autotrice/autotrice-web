@@ -1,5 +1,5 @@
 ---
-'@cockatrice/datatrice': minor
+'@autotrice/data': minor
 ---
 
 Replay games in the games slice.

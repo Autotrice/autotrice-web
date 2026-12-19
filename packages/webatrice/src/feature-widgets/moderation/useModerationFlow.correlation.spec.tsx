@@ -1,7 +1,7 @@
 import { act, fireEvent, screen } from '@testing-library/react';
 import { create } from '@bufbuild/protobuf';
-import { server } from '@cockatrice/datatrice';
-import { Response_WarnListSchema, ServerInfo_BanSchema } from '@cockatrice/sockatrice/generated';
+import { server } from '@autotrice/data';
+import { Response_WarnListSchema, ServerInfo_BanSchema } from '@autotrice/sockatrice/generated';
 import { SessionScope } from '../../SessionScope';
 import { connectedState, makeUser, renderWithProviders } from '../../__test-utils__';
 import { ModerationDialogs } from './ModerationProvider';

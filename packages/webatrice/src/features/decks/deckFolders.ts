@@ -1,4 +1,4 @@
-import type { ServerInfo_DeckStorage_File, ServerInfo_DeckStorage_Folder } from '@cockatrice/sockatrice/generated';
+import type { ServerInfo_DeckStorage_File, ServerInfo_DeckStorage_Folder } from '@autotrice/sockatrice/generated';
 
 import { deckVisibility, flattenFolder, type DeckVisibility, type FlatDeck } from './deckTree';
 

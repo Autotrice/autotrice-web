@@ -9,7 +9,7 @@ import {
   ServerInfo_UserSchema,
   ServerInfo_User_UserLevelFlag,
   ServerInfo_WarningSchema,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 
 // Integration: drives every AdminResponseImpl and ModeratorResponseImpl
 // handler method through the real store. Admin: mod adjustment + the

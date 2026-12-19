@@ -1,4 +1,4 @@
-import type { games } from '@cockatrice/datatrice';
+import type { games } from '@autotrice/data';
 
 import { parseCod, readDeckPlaymat } from '@app/services';
 import type { ParsedDeck } from '@app/types';

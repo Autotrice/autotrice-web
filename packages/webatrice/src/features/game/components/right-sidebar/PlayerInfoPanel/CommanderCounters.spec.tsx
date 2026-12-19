@@ -1,6 +1,6 @@
 import { fireEvent, screen } from '@testing-library/react';
 import { create } from '@bufbuild/protobuf';
-import { ServerInfo_CounterSchema } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_CounterSchema } from '@autotrice/sockatrice/generated';
 
 import { renderSeatCell, type SeatGameSpec } from '../../../__test-utils__/seatFixtures';
 import type { GameDialogs } from '../../../hooks/dialogs/gameDialogs.types';

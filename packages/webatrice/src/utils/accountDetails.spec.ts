@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import { ServerInfo_User_UserLevelFlag as Level } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_User_UserLevelFlag as Level } from '@autotrice/sockatrice/generated';
 
 import { formatAccountAge, formatUserLevel } from './accountDetails';
 

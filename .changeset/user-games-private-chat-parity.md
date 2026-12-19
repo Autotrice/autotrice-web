@@ -1,5 +1,5 @@
 ---
-"@cockatrice/datatrice": patch
+"@autotrice/data": patch
 ---
 
 Preserve room names returned with a user's games and register opened private chats so presence notices appear before the first message. Closing a private chat clears its conversation and stops presence notices until it is reopened.

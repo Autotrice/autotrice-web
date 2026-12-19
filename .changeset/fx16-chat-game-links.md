@@ -1,5 +1,5 @@
 ---
-"@cockatrice/webatrice": patch
+"@autotrice/web": patch
 ---
 
 Keep URL, mention, and alert-word formatting when a chat message also contains a game link.

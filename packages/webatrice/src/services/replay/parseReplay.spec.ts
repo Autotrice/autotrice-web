@@ -10,7 +10,7 @@ import {
   GameEventContainerSchema,
   GameReplaySchema,
   ServerInfo_GameSchema,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 
 import { buildReplay, sayContainer } from './__mocks__/fixtures';
 import { ReplayParseError, parseReplay, replayFileName } from './parseReplay';

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import type { GameCommands } from '@cockatrice/sockatrice';
+import type { GameCommands } from '@autotrice/sockatrice';
 import PayCostDialog from './PayCostDialog';
 
 const NONE = { w: 0, u: 0, b: 0, r: 0, g: 0, c: 0 };

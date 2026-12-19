@@ -1,4 +1,4 @@
-import type { GameEventContainer } from '@cockatrice/sockatrice/generated';
+import type { GameEventContainer } from '@autotrice/sockatrice/generated';
 
 import { buildReplay, pingContainer, sayContainer } from './__mocks__/fixtures';
 import { MIN_TICK_INTERVAL_MS, ReplayEngine, type ReplaySink } from './ReplayEngine';

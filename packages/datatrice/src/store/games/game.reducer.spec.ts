@@ -1,4 +1,4 @@
-﻿import { create } from '@bufbuild/protobuf';
+import { create } from '@bufbuild/protobuf';
 import { configureStore, PayloadAction } from '@reduxjs/toolkit';
 import {
   CardAttribute,
@@ -15,7 +15,7 @@ import {
   ServerInfo_Player,
   ServerInfo_PlayerPropertiesSchema,
   ServerInfo_PlayerSchema,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import { listenerMiddleware } from '../listenerMiddleware';
 import { gamesReducer } from './game.reducer';
 import { GamesState } from './game.interfaces';

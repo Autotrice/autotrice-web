@@ -2,9 +2,9 @@ import { createElement, type ReactNode } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { combineReducers } from '@reduxjs/toolkit';
-import { ZoneName, type CardAbility, type CardSupport } from '@cockatrice/sockatrice';
-import { games, type GamesState } from '@cockatrice/datatrice';
-import { makeCard, makeGameEntry, makePlayerEntry, makePlayerProperties, makeZoneEntry } from '@cockatrice/datatrice/testing';
+import { ZoneName, type CardAbility, type CardSupport } from '@autotrice/sockatrice';
+import { games, type GamesState } from '@autotrice/data';
+import { makeCard, makeGameEntry, makePlayerEntry, makePlayerProperties, makeZoneEntry } from '@autotrice/data/testing';
 
 import { createMockWebClient } from '../../../../../__test-utils__/mockWebClient';
 import { makeReduxWebClientHookWrapper } from '../../../../../__test-utils__/makeHookWrapper';

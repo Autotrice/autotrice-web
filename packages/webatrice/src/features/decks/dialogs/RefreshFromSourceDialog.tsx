@@ -2,7 +2,7 @@ import { useContext, useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ExternalLink, Loader2, X } from 'lucide-react';
 
-import { WebClientContext } from '@cockatrice/datatrice/react';
+import { WebClientContext } from '@autotrice/data/react';
 
 import { resolveImportEntries } from '../deckImport';
 import {

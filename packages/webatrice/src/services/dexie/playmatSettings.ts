@@ -1,4 +1,4 @@
-import { games } from '@cockatrice/datatrice';
+import { games } from '@autotrice/data';
 import {
   DEFAULT_PLAYMAT_SETTINGS, PlaymatVisibility, PlaymatMode, PlaymatFallbackBehavior, PLAYMAT_NAME_MAX_LENGTH, type PlaymatSettings,
 } from '@app/types';

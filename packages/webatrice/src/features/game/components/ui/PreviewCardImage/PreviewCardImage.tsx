@@ -32,16 +32,31 @@ interface PreviewCardImageProps {
   style?: CSSProperties;
   /** The card's foil finish, laid over the image; absent for non-foil. */
   foil?: FoilFinish;
+  /**
+   * `auto` (default) turns a sideways-layout card's art a quarter so it reads upright, in a landscape frame.
+   * `portrait` keeps the portrait card frame: the inspector's column is portrait-shaped, so a landscape
+   * frame does not fit it (#1752).
+   */
+  orientation?: 'auto' | 'portrait';
 }
 
-export default function PreviewCardImage({ src, name, className, style, foil }: PreviewCardImageProps) {
+export default function PreviewCardImage({
+  src, name, className, style, foil, orientation = 'auto',
+}: PreviewCardImageProps) {
   const autoRotate = usePreference('autoRotateSidewaysLayoutCards');
-  const sideways = useLandscapeCard(autoRotate ? name : undefined);
+  const sideways = useLandscapeCard(autoRotate && orientation !== 'portrait' ? name : undefined);
   const foilLayer = foil && <FoilLayer finish={foil} style={{ borderRadius: style?.borderRadius }} />;
 
+  const contain = orientation === 'portrait' ? { objectFit: 'contain' as const } : {};
   if (!sideways && !foil) {
     return (
-      <CardImage src={src} name={name} draggable={false} className={className} style={{ ...style, aspectRatio: '5 / 7' }} />
+      <CardImage
+        src={src}
+        name={name}
+        draggable={false}
+        className={className}
+        style={{ ...style, aspectRatio: '5 / 7', ...contain }}
+      />
     );
   }
   if (!sideways) {
@@ -53,7 +68,7 @@ export default function PreviewCardImage({ src, name, className, style, foil }: 
           name={name}
           draggable={false}
           className="block h-full w-full"
-          style={{ borderRadius: style?.borderRadius, imageRendering: style?.imageRendering }}
+          style={{ borderRadius: style?.borderRadius, imageRendering: style?.imageRendering, ...contain }}
         />
         {foilLayer}
       </span>

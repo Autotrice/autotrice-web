@@ -2,7 +2,7 @@ import { useContext, useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Check, Copy, ExternalLink, Send, X } from 'lucide-react';
 
-import { WebClientContext } from '@cockatrice/datatrice/react';
+import { WebClientContext } from '@autotrice/data/react';
 
 import { buildGitHubIssueUrl } from '@app/dialogs';
 

@@ -3,8 +3,8 @@ import { matchPath, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ExternalLink, Send } from 'lucide-react';
 
-import { server } from '@cockatrice/datatrice';
-import { useWebClient } from '@cockatrice/datatrice/react';
+import { server } from '@autotrice/data';
+import { useWebClient } from '@autotrice/data/react';
 import { useVersion } from '@app/hooks';
 import { useAppSelector } from '@app/store';
 import { RouteEnum } from '@app/types';

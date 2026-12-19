@@ -5,8 +5,8 @@ import {
   ServerInfo_ReplayMatch,
   ServerInfo_User,
   ServerInfo_User_UserLevelFlag,
-} from '@cockatrice/sockatrice/generated';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+} from '@autotrice/sockatrice/generated';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 import { SortUtil } from '../../common';
 import { Enriched } from '../../types';
 import { ServerCapability, serverSupports } from './server.capabilities';
