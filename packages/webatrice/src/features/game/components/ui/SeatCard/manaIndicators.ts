@@ -779,7 +779,9 @@ interface ParsedSymbolRun {
 /**
  * Parse a free-tap `Add ...` effect clause into either:
  * - simultaneous multi-mana (`Add {C}{C}.` → amount 2 of `['C']`; `Add {G}{U}.` → `'all'` `['U', 'G']`)
- * - or a choice (`Add {W} or {U}.` → `'choose'` `['W', 'U']`).
+ * - or a choice (`Add {W} or {U}.` → `'choose'` `['W', 'U']` amount 1;
+ *   `Add {U}{U}, {U}{B}, or {B}{B}.` and `Add two mana in any combination of {U} and {B}.` →
+ *   `'choose'` `['U', 'B']` amount 2, one pick per mana).
  */
 function parseSimpleAddEffect(effect: string): ParsedSymbolRun | null {
   const match = /\bAdd\b([^.]*)/i.exec(effect);
@@ -787,26 +789,43 @@ function parseSimpleAddEffect(effect: string): ParsedSymbolRun | null {
     return null;
   }
   const body = match[1];
-  const symbols: ManaColorCode[] = [];
-  for (const m of body.matchAll(/\{([WUBRGC])\}/gi)) {
-    const code = m[1].toUpperCase();
-    if (isManaCode(code)) {
-      symbols.push(code);
+  const symbolsOf = (part: string): ManaColorCode[] => {
+    const out: ManaColorCode[] = [];
+    for (const m of part.matchAll(/\{([WUBRGC])\}/gi)) {
+      const code = m[1].toUpperCase();
+      if (isManaCode(code)) {
+        out.push(code);
+      }
     }
+    return out;
+  };
+  // "Add two mana in any combination of {U} and {B}.": each mana is its own pick.
+  const combination = /\b(one|two|three|four|five|\d+)\s+mana\s+in any combination of/i.exec(body);
+  if (combination) {
+    const colors = Array.from(new Set(symbolsOf(body)));
+    if (colors.length === 0) {
+      return null;
+    }
+    return { mode: 'choose', colors, amount: parseWordOrInt(combination[1]) };
   }
-  if (symbols.length === 0) {
+  // Each alternative of "Add {U}{U}, {U}{B}, or {B}{B}." is a complete pick of several mana.
+  const alternatives = body.split(/\s*(?:,|\bor\b)\s*/i).map(symbolsOf).filter((run) => run.length > 0);
+  if (alternatives.length === 0) {
     return null;
   }
-  const hasOr = /\bor\b/i.test(body);
-  if (hasOr) {
-    const unique = Array.from(new Set(symbols));
-    return { mode: 'choose', colors: unique, amount: 1 };
+  if (alternatives.length > 1) {
+    return {
+      mode: 'choose',
+      colors: Array.from(new Set(alternatives.flat())),
+      amount: Math.max(...alternatives.map((run) => run.length)),
+    };
   }
-  // Simultaneous add (no "or"): e.g. {C}{C} (Sol Ring / Ancient Tomb) or {G}{U} (Simic Growth Chamber).
+  const symbols = alternatives[0];
   const unique = Array.from(new Set(symbols));
   if (unique.length === 1) {
     return { mode: 'choose', colors: unique, amount: symbols.length };
   }
+  // Simultaneous add (no "or"): e.g. {G}{U} (Simic Growth Chamber).
   return { mode: 'all', colors: sortWubrg(unique.filter(isWubrg)), amount: 1 };
 }
 
@@ -1263,8 +1282,9 @@ function landTapProduction(
       // Bounce lands (e.g. Simic Growth Chamber: "{T}: Add {G}{U}.") add both colors at once.
       return { mode: 'all', options: parsed.colors, amount: parsed.amount };
     }
-    if (parsed && parsed.amount > 1 && options.length === 1) {
-      // Double-mana lands (e.g. Ancient Tomb: "{T}: Add {C}{C}.").
+    if (parsed && parsed.mode === 'choose' && parsed.amount > 1) {
+      // Double-mana lands (Ancient Tomb: "{T}: Add {C}{C}.") and filter lands
+      // ("{T}: Add {U}{U}, {U}{B}, or {B}{B}."): one pick per mana.
       return { mode: 'choose', options, amount: parsed.amount };
     }
   }

@@ -206,6 +206,10 @@ describe('useLandTapMana', () => {
       amount: 2,
     });
 
+    // One pick per mana: the first pick only fills a slot.
+    act(() => result.current.chooseManaColor('R'));
+    expect(counterCommands.increment).not.toHaveBeenCalledWith(4, 2);
+    expect(result.current.activeManaChoice?.picks).toEqual(['R']);
     act(() => result.current.chooseManaColor('R'));
     expect(counterCommands.increment).toHaveBeenCalledWith(4, 2);
     expect(result.current.activeManaChoice).toBeNull();
@@ -1018,6 +1022,88 @@ describe('useLandTapMana', () => {
       expect(claimed).toEqual([]);
       expect(server.tapForMana).not.toHaveBeenCalled();
       expect(result.current.activeManaChoice?.x?.max).toBe(3);
+    });
+  });
+
+  describe('combination mana (filter lands)', () => {
+    const filterMeta: SeatCardMeta = { typeLine: 'Land', text: '{T}: Add {U}{U}, {U}{B}, or {B}{B}.' };
+    const meta = new Map(cardMetaByName).set('Sunken Ruins', filterMeta);
+    const filterCard = makeCard('50', 'Sunken Ruins');
+
+    function makeServer() {
+      return { tapForMana: vi.fn(), undoMana: vi.fn(), tapByHand: vi.fn() } satisfies ServerManaCommands;
+    }
+
+    function setup(serverMana?: ServerManaCommands) {
+      const counterCommands = makeCounterCommands();
+      const { result } = renderHook(() => useLandTapMana({
+        isSelf: true,
+        manaCounters: MANA_COUNTERS,
+        counterCommands,
+        landManaContext: { cardMetaByName: meta, ownBattlefield: [] },
+        ...(serverMana ? { serverMana } : {}),
+      }));
+      return { result, counterCommands };
+    }
+
+    it('queues one choice with a slot per mana', () => {
+      const { result } = setup();
+      act(() => result.current.onTapCards([filterCard]));
+      expect(result.current.activeManaChoice).toMatchObject({
+        cardId: '50',
+        options: ['U', 'B'],
+        amount: 2,
+      });
+    });
+
+    it('adds nothing on the first pick and each color by its occurrences on the last', () => {
+      const { result, counterCommands } = setup();
+      act(() => result.current.onTapCards([filterCard]));
+      act(() => result.current.chooseManaColor('U'));
+      expect(counterCommands.increment).not.toHaveBeenCalled();
+      expect(result.current.activeManaChoice?.picks).toEqual(['U']);
+      act(() => result.current.chooseManaColor('B'));
+      expect(counterCommands.increment).toHaveBeenCalledWith(MANA_COUNTERS.U!.id, 1);
+      expect(counterCommands.increment).toHaveBeenCalledWith(MANA_COUNTERS.B!.id, 1);
+      expect(result.current.activeManaChoice).toBeNull();
+    });
+
+    it('adds two of one color when both picks match', () => {
+      const { result, counterCommands } = setup();
+      act(() => result.current.onTapCards([filterCard]));
+      act(() => result.current.chooseManaColor('U'));
+      act(() => result.current.chooseManaColor('U'));
+      expect(counterCommands.increment).toHaveBeenCalledWith(MANA_COUNTERS.U!.id, 2);
+      expect(counterCommands.increment).not.toHaveBeenCalledWith(MANA_COUNTERS.B!.id, expect.anything());
+      expect(result.current.activeManaChoice).toBeNull();
+    });
+
+    it('drops the picks and adds nothing when skipped mid-picks', () => {
+      const server = makeServer();
+      const { result, counterCommands } = setup(server);
+      act(() => result.current.onTapCards([filterCard]));
+      const onResult = server.tapForMana.mock.calls[0][3] as Parameters<ServerManaCommands['tapForMana']>[3];
+      act(() => onResult({ status: 'needsChoice', abilityIndex: 0, options: ['U', 'B'], amount: 2 }));
+      act(() => result.current.chooseManaColor('U'));
+      act(() => result.current.dismissManaChoice());
+      expect(counterCommands.increment).not.toHaveBeenCalled();
+      // No partial pick is sent: the first tap is the only server mana call.
+      expect(server.tapForMana).toHaveBeenCalledTimes(1);
+      expect(result.current.activeManaChoice).toBeNull();
+    });
+
+    it('sends the full pick list in one server call', () => {
+      const server = makeServer();
+      const { result } = setup(server);
+      act(() => result.current.onTapCards([filterCard]));
+      const onResult = server.tapForMana.mock.calls[0][3] as Parameters<ServerManaCommands['tapForMana']>[3];
+      act(() => onResult({ status: 'needsChoice', abilityIndex: 0, options: ['U', 'B'], amount: 2 }));
+      act(() => result.current.chooseManaColor('U'));
+      expect(server.tapForMana).toHaveBeenCalledTimes(1);
+      act(() => result.current.chooseManaColor('B'));
+      expect(server.tapForMana).toHaveBeenCalledTimes(2);
+      expect(server.tapForMana).toHaveBeenLastCalledWith(50, 0, ['U', 'B'], expect.any(Function));
+      expect(result.current.activeManaChoice).toBeNull();
     });
   });
 

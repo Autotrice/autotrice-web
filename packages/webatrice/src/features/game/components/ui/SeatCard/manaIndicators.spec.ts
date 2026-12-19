@@ -648,6 +648,42 @@ describe('mana rocks, mana dorks, and multi-mana lands', () => {
   });
 });
 
+describe('combination mana sources (filter lands)', () => {
+  it('asks one pick per mana for filter lands and any-combination wording', () => {
+    const filter: SeatCardMeta = { typeLine: 'Land', text: '{T}: Add {U}{U}, {U}{B}, or {B}{B}.' };
+    const combination: SeatCardMeta = { typeLine: 'Land', text: '{T}: Add two mana in any combination of {U} and {B}.' };
+    const ctx = makeCtx([['Sunken Ruins', filter], ['Combo Land', combination]]);
+
+    expect(resolveTapManaProduction({ name: 'Sunken Ruins' }, filter, ctx)).toEqual({
+      mode: 'choose',
+      options: ['U', 'B'],
+      amount: 2,
+    });
+    expect(resolveTapManaProduction({ name: 'Combo Land' }, combination, ctx)).toEqual({
+      mode: 'choose',
+      options: ['U', 'B'],
+      amount: 2,
+    });
+  });
+
+  it('keeps repeated colorless and single-alternative wording as before', () => {
+    const tomb: SeatCardMeta = { typeLine: 'Land', text: '{T}: Add {C}{C}.' };
+    const dual: SeatCardMeta = { typeLine: 'Land', text: '{T}: Add {W} or {U}.' };
+    const ctx = makeCtx([['Ancient Tomb', tomb], ['Coastal Tower', dual]]);
+
+    expect(resolveTapManaProduction({ name: 'Ancient Tomb' }, tomb, ctx)).toEqual({
+      mode: 'choose',
+      options: ['C'],
+      amount: 2,
+    });
+    expect(resolveTapManaProduction({ name: 'Coastal Tower' }, dual, ctx)).toEqual({
+      mode: 'choose',
+      options: ['W', 'U'],
+      amount: 1,
+    });
+  });
+});
+
 describe('reminder text and quoted abilities are not own mana abilities', () => {
   const text = [
     'When this enters, create a Treasure token.',
