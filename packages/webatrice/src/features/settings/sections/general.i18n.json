@@ -36,6 +36,10 @@
     "startupRoom": {
       "label": "Room",
       "placeholder": "Room name"
+    },
+    "showStartupTips": {
+      "label": "Show tips when Webatrice starts",
+      "description": "A short reminder of the card menu, dragging cards and where the keyboard shortcuts are."
     }
   }
 }

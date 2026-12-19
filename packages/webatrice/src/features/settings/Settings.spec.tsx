@@ -124,6 +124,21 @@ describe('Settings', () => {
     expect(getPreferencesSnapshot().closeEmptyCardView).toBe(false);
   });
 
+  it('shows the startup tips toggle under Startup and saves it', async () => {
+    await renderSettings();
+
+    const startup = section(/^SettingsGeneral\.group\.startup$/);
+    const toggle = within(startup).getByRole('switch', { name: /SettingsGeneral\.showStartupTips\.label/ });
+    expect(toggle).toBeChecked();
+
+    await act(async () => {
+      fireEvent.click(toggle);
+    });
+
+    expect(toggle).not.toBeChecked();
+    expect(getPreferencesSnapshot().showStartupTips).toBe(false);
+  });
+
   it('records an animation switch as a choice for every animation', async () => {
     await renderSettings();
 

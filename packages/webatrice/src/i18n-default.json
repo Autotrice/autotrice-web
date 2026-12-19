@@ -522,6 +522,18 @@
       "deleteFailed": "Could not delete that uploaded playmat."
     }
   },
+  "StartupTips": {
+    "title": "Welcome to Webatrice",
+    "tip": {
+      "contextMenu": "Right-click a card (or press and hold on touch) for its menu.",
+      "dragCard": "Drag a card to play it, or onto a target to aim it.",
+      "shortcuts": "Open Shortcuts from the user menu for the full key reference."
+    },
+    "action": {
+      "gotIt": "Got it",
+      "dontShowAgain": "Don't show again"
+    }
+  },
   "Toast": {
     "region": "Notifications"
   },
@@ -6565,6 +6577,10 @@
     "startupRoom": {
       "label": "Room",
       "placeholder": "Room name"
+    },
+    "showStartupTips": {
+      "label": "Show tips when Webatrice starts",
+      "description": "A short reminder of the card menu, dragging cards and where the keyboard shortcuts are."
     }
   },
   "SettingsSound": {
