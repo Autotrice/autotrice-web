@@ -42,6 +42,7 @@ export * from './useDocumentTitle';
 export * from './useWatchReplay';
 
 export * from './useActionFeed';
+export * from './useScryfallRateShare';
 export * from './useArtPacks';
 export * from './useCardDataPreferences';
 export * from './useCardOverride';

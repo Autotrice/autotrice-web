@@ -4,7 +4,7 @@ import { useParams } from 'react-router-dom';
 import { DndContext } from '@dnd-kit/core';
 
 import { AuthGuard, isContextMenuKey } from '@app/components';
-import { usePreference } from '@app/hooks';
+import { usePreference, useScryfallRateShare } from '@app/hooks';
 import { Layout } from '@app/feature-wrappers/layout';
 import { ConfirmDialog, PromptDialog } from '@app/dialogs';
 import GameLobby from './GameLobby';
@@ -88,7 +88,10 @@ function Game() {
   const params = useParams<{ gameId?: string }>();
   const parsed = params.gameId != null ? Number(params.gameId) : NaN;
   const routeGameId = Number.isFinite(parsed) ? parsed : undefined;
-  const { game, isStarted } = useCurrentGame(routeGameId);
+  const { game, isStarted, localPlayer } = useCurrentGame(routeGameId);
+  // Scryfall limits requests per address: slow this tab down when the server says
+  // several clients in this game share ours.
+  useScryfallRateShare(localPlayer?.properties.sharedAddressCount);
 
   return (
     <GameErrorBoundary gameId={routeGameId}>
