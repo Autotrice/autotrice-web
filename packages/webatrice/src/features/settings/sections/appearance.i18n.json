@@ -10,8 +10,7 @@
       "menus": "Menu settings",
       "cardPrintings": "Card printings",
       "zoneBackgrounds": "Zone backgrounds",
-      "appIcon": "App & card icon",
-      "signIn": "Sign-in screen"
+      "appIcon": "App & card icon"
     },
     "themeName": {
       "label": "Current theme",
@@ -113,10 +112,6 @@
       "clearLabel": "Clear the {zone} background",
       "change": "Change",
       "chooseLabel": "Choose the {zone} background"
-    },
-    "signInCardArt": {
-      "label": "Card art on the sign-in screen",
-      "description": "Shows a card illustration from Scryfall behind the sign-in form. Turn it off to use a plain background and contact no other site before you sign in."
     },
     "appIcon": {
       "label": "Custom browser & card icon",
