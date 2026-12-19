@@ -13,6 +13,7 @@ import {
   ServerInfo_CardCounterSchema,
   ServerInfo_CardSchema,
   ServerInfo_Combat,
+  ServerInfo_CommanderParty,
   ServerInfo_Counter,
   ServerInfo_Player,
   ServerInfo_Prompt,
@@ -539,6 +540,7 @@ export interface GameInfoUpdate {
   skipTurnPlayers?: number[];
   /** EXTRA-PHASES: additional queued startPhase numbers for the current turn; [] = none. */
   extraPhases?: number[];
+  commanderParty?: ServerInfo_CommanderParty;
 }
 
 export function gameInfoUpdateFrom(data: Event_GameStateChanged): GameInfoUpdate | null {
@@ -605,6 +607,9 @@ export function gameInfoUpdateFrom(data: Event_GameStateChanged): GameInfoUpdate
   }
   if (data.extraPhases?.length > 0 || rulesStateSync) {
     update.extraPhases = [...(data.extraPhases ?? [])];
+  }
+  if (isFieldSet(data, field.commanderParty) && data.commanderParty) {
+    update.commanderParty = data.commanderParty;
   }
   return Object.keys(update).length > 0 ? update : null;
 }

@@ -118,7 +118,7 @@ export const primitiveReducers = {
     const {
       gameId, gameStarted, activePlayerId, activePhase, secondsElapsed, reversed, turnNumber, lastResolve, combat, pendingPrompt,
       phaseStops, effects,
-      extraTurnPlayers, skipTurnPlayers, extraPhases,
+      extraTurnPlayers, skipTurnPlayers, extraPhases, commanderParty,
     } = action.payload;
     const game = state.games[gameId];
     if (!game) {
@@ -214,6 +214,10 @@ export const primitiveReducers = {
         game.extraPhases = extraPhases;
       }
     }
+    if (commanderParty !== undefined) {
+      // The server sends the ruleset definition and the state together; replace, never merge.
+      game.commanderParty = commanderParty;
+    }
   }) as CaseReducer<GamesState, PayloadAction<{
     gameId: number;
     gameStarted?: boolean;
@@ -230,6 +234,7 @@ export const primitiveReducers = {
     extraTurnPlayers?: number[];
     skipTurnPlayers?: number[];
     extraPhases?: number[];
+    commanderParty?: Enriched.GameEntry['commanderParty'];
   } & EventTime>>),
 
   gameTimeSynced: withEventTime(((state, action) => {

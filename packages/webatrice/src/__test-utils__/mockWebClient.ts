@@ -118,6 +118,7 @@ export function createMockWebClient() {
         dealCombatDamage: vi.fn(),
         promptResponse: vi.fn(),
         setDesignation: vi.fn(),
+        commanderParty: vi.fn(),
         sendGameCommands: vi.fn(),
         bulkTap: vi.fn(),
         bulkDoesntUntap: vi.fn(),

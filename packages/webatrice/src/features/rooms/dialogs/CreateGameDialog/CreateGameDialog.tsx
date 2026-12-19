@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 
 import { server, type GametypeMap } from '@autotrice/data';
-import type { CreateGameParams } from '@autotrice/sockatrice/generated';
+import type { CreateGameParams, ServerInfo_PartyRuleset } from '@autotrice/sockatrice/generated';
 import { Button, Checkbox, SectionLabel, TextInput, Toggle } from '@app/components';
 import { DialogShell } from '@app/dialogs';
 import { useAppSelector } from '@app/store';
@@ -34,6 +34,8 @@ export interface CreateGameDialogProps {
   isOpen: boolean;
   roomName: string;
   gametypeMap: GametypeMap;
+  // The server's Commander Party catalog (static for the session; the in-game text comes with the game state).
+  partyRulesets: ServerInfo_PartyRuleset[];
   onCancel: () => void;
   onSubmit: (params: CreateGameParams) => void;
 }
@@ -81,7 +83,7 @@ function presetName(t: TFunction, id: PresetId): string {
   }
 }
 
-function summaryText(t: TFunction, summary: CreateGameSummary): string {
+function summaryText(t: TFunction, summary: CreateGameSummary, partyRulesetName?: string | null): string {
   if (summary.sealedCommander) {
     return t('CreateGameDialog.summary.sealedCommander');
   }
@@ -116,6 +118,9 @@ function summaryText(t: TFunction, summary: CreateGameSummary): string {
   }
   if (summary.commanderRules) {
     parts.push(t('CreateGameDialog.summary.commanderRules'));
+  }
+  if (summary.commanderPartyRuleset) {
+    parts.push(t('CreateGameDialog.summary.commanderParty', { ruleset: partyRulesetName ?? summary.commanderPartyRuleset }));
   }
   if (summary.automateCardEffects) {
     parts.push(t('CreateGameDialog.summary.automateCardEffects'));
@@ -186,7 +191,7 @@ function PresetCard({
   );
 }
 
-function CreateGameDialog({ isOpen, roomName, gametypeMap, onCancel, onSubmit }: CreateGameDialogProps) {
+function CreateGameDialog({ isOpen, roomName, gametypeMap, partyRulesets, onCancel, onSubmit }: CreateGameDialogProps) {
   const { t } = useTranslation();
   const formId = useId();
   const presetGroup = useId();
@@ -217,6 +222,10 @@ function CreateGameDialog({ isOpen, roomName, gametypeMap, onCancel, onSubmit }:
   const gameTypes = useMemo(
     () => Object.entries(gametypeMap).map(([id, name]) => ({ id: Number(id), name })),
     [gametypeMap],
+  );
+  const partyRulesetName = useMemo(
+    () => partyRulesets.find((ruleset) => ruleset.rulesetId === form.commanderPartyRuleset)?.name ?? null,
+    [partyRulesets, form.commanderPartyRuleset],
   );
 
   useEffect(() => {
@@ -350,7 +359,7 @@ function CreateGameDialog({ isOpen, roomName, gametypeMap, onCancel, onSubmit }:
 
         <p className="rounded-ui border border-border-subtle bg-bg-sunken px-3.5 py-2.5 text-[13px] leading-relaxed text-text-secondary">
           <Eye size={14} aria-hidden className="mr-1.5 inline align-[-2px] text-text-muted" />
-          {summaryText(t, summary)}
+          {summaryText(t, summary, partyRulesetName)}
         </p>
 
         <div className="rounded-ui border border-border-subtle">
@@ -462,6 +471,34 @@ function CreateGameDialog({ isOpen, roomName, gametypeMap, onCancel, onSubmit }:
                   disabled={FORCE_ON}
                   hint={FORCE_ON ? t('CreateGameDialog.hint.forcedOn') : undefined}
                 />
+                {form.commanderRules && partyRulesets.length > 0 && (
+                  <label className="flex min-w-0 flex-col gap-1">
+                    <span className="text-[12px] font-medium text-text-secondary">
+                      {t('CreateGameDialog.label.commanderParty')}
+                    </span>
+                    <span className="relative flex">
+                      <select
+                        value={form.commanderPartyRuleset}
+                        onChange={(e) => update('commanderPartyRuleset', e.target.value)}
+                        className={cx(
+                          'h-9 w-full min-w-0 appearance-none truncate rounded-ui border border-border-control bg-bg-sunken',
+                          'pl-2.5 pr-8 text-[13px] text-text-primary focus:border-accent',
+                          FOCUS_RING,
+                        )}
+                      >
+                        <option value="">{t('CreateGameDialog.commanderParty.none')}</option>
+                        {partyRulesets.map((ruleset) => (
+                          <option key={ruleset.rulesetId} value={ruleset.rulesetId}>{ruleset.name}</option>
+                        ))}
+                      </select>
+                      <ChevronDown
+                        size={15}
+                        aria-hidden
+                        className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-text-muted"
+                      />
+                    </span>
+                  </label>
+                )}
                 <Toggle
                   checked={form.automateCardEffects}
                   onChange={(v) => update('automateCardEffects', v)}

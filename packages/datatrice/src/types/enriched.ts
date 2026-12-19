@@ -10,6 +10,7 @@ import type {
   Event_PrereleasePairings,
   Event_PrereleaseStandings,
   ServerInfo_Combat,
+  ServerInfo_CommanderParty,
   ServerInfo_Counter,
   ServerInfo_Game,
   ServerInfo_PlayerProperties,
@@ -152,6 +153,9 @@ export interface GameEntry {
   // The latest reveal-until effect (Discover, Cascade, Dig Until): the cards it revealed, for the client to show
   // (cockatrice-commander#636). Dismissed locally.
   digReveal?: DigReveal;
+  // Commander Party: the ruleset and the table's state, replaced whole whenever the
+  // server sends it. Absent in games without a party ruleset.
+  commanderParty?: ServerInfo_CommanderParty;
 }
 
 export interface StackOrderRef {
