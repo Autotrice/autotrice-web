@@ -1,0 +1,14 @@
+{
+  "PermanentActionBar": {
+    "label": "Permanent actions",
+    "attack": "Attack",
+    "block": "Block",
+    "activate": "Activate ability",
+    "activateCount": "Activate ability ({count} available)",
+    "tap": "Tap",
+    "untap": "Untap",
+    "more": "More actions",
+    "chooseDefender": "Choose a defender",
+    "chooseAttacker": "Choose an attacker to block"
+  }
+}
