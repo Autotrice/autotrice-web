@@ -3,6 +3,7 @@ import { AlertTriangle, Pencil, RotateCcw } from 'lucide-react';
 
 import { shortcuts, useAppDispatch, useAppSelector } from '@app/store';
 
+import { displaySequence } from '../shortcutSequence';
 import { ActionId } from '../types';
 import { useResolvedBinding } from '../useResolvedBinding';
 import { KeycapSequence } from './Keycap';
@@ -10,10 +11,11 @@ import { KeycapSequence } from './Keycap';
 interface ShortcutsRowProps {
   actionId: ActionId;
   conflicts: ActionId[];
+  reservedSequences?: string[];
   onEdit: () => void;
 }
 
-const ShortcutsRow = ({ actionId, conflicts, onEdit }: ShortcutsRowProps) => {
+const ShortcutsRow = ({ actionId, conflicts, reservedSequences = [], onEdit }: ShortcutsRowProps) => {
   const { t } = useTranslation();
   const dispatch = useAppDispatch();
   const sequences = useResolvedBinding(actionId);
@@ -50,6 +52,19 @@ const ShortcutsRow = ({ actionId, conflicts, onEdit }: ShortcutsRowProps) => {
               tone={hasConflict ? 'warning' : 'neutral'}
             />
           ))
+        )}
+        {reservedSequences.length > 0 && (
+          <div className="text-right text-xs text-warning">
+            <span className="inline-flex items-center gap-1">
+              <AlertTriangle size={12} aria-hidden />
+              {t('ShortcutsTab.browserReservedWarning', {
+                keys: reservedSequences.map(displaySequence).join(', '),
+              })}
+            </span>
+            <span className="block text-text-muted">
+              {t('ShortcutsTab.browserReservedExplanation')}
+            </span>
+          </div>
         )}
       </div>
       <div className="flex items-center gap-1">
