@@ -83,6 +83,10 @@ export function createMockWebClient() {
         joinGame: vi.fn(),
         prereleaseNextRound: vi.fn(() => Promise.resolve({ ok: true, responseCode: 0 })),
         prereleaseSetResult: vi.fn(() => Promise.resolve({ ok: true, responseCode: 0 })),
+        draftStart: vi.fn(() => Promise.resolve({ ok: true, responseCode: 0 })),
+        draftSubmitPacks: vi.fn(() => Promise.resolve({ ok: true, responseCode: 0 })),
+        draftPick: vi.fn(() => Promise.resolve({ ok: true, responseCode: 0 })),
+        draftStatus: vi.fn(() => Promise.resolve({ ok: true, responseCode: 0 })),
       },
       game: {
         leaveGame: vi.fn(),

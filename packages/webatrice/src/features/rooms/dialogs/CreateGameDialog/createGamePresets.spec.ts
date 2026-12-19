@@ -44,8 +44,10 @@ describe('findOtherGameType', () => {
 });
 
 describe('CREATE_GAME_PRESETS', () => {
-  it('offers Commander pod, Competitive 1v1, Friends only, Duel Commander and Prerelease event, in that order', () => {
-    expect(CREATE_GAME_PRESETS.map((p) => p.id)).toEqual(['commanderPod', 'oneVsOne', 'friendsOnly', 'duelCommander', 'prereleaseEvent']);
+  it('offers Commander pod, Competitive 1v1, Friends only, Duel Commander, Prerelease event and Draft Commander, in that order', () => {
+    expect(CREATE_GAME_PRESETS.map((p) => p.id)).toEqual([
+      'commanderPod', 'oneVsOne', 'friendsOnly', 'duelCommander', 'prereleaseEvent', 'draftCommander',
+    ]);
   });
 
   it('Prerelease event asks the server for an event lobby, guests included, and every other preset turns it off', () => {
@@ -58,6 +60,20 @@ describe('CREATE_GAME_PRESETS', () => {
       expect(applyPreset(form, preset, ctx).prereleaseEvent).toBe(false);
     }
     expect(toCreateGameParams(defaultCreateGameForm(true), false).prereleaseEvent).toBe(false);
+  });
+
+  it('Draft Commander asks for a draft game, guests included, and every other preset turns it off', () => {
+    const ctx = { gametypeMap: {}, isRegistered: true };
+    const preset = findPreset('draftCommander')!;
+    expect(preset.needsRegistration).toBe(false);
+    const form = applyPreset(defaultCreateGameForm(true), preset, ctx);
+    expect(toCreateGameParams(form, false)).toMatchObject({
+      draftEvent: true, maxPlayers: 8, startingLifeTotal: 40, onlyRegistered: true,
+    });
+    for (const other of CREATE_GAME_PRESETS.filter((p) => p.id !== 'draftCommander')) {
+      expect(applyPreset(form, other, ctx).draftEvent).toBe(false);
+    }
+    expect(toCreateGameParams(defaultCreateGameForm(true), false).draftEvent).toBe(false);
   });
 
   it('Duel Commander is Competitive 1v1 with 30 life and the Other format', () => {

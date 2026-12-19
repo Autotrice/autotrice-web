@@ -28,9 +28,11 @@ export interface CreateGameForm {
   gameTypeId: number | null;
   /** A prerelease event lobby (webatrice#268): the server seats the whole event and plays it as Swiss best-of-3. */
   prereleaseEvent: boolean;
+  /** A Draft Commander game: the seated players draft, build decks from their pools, then play one Commander pod. */
+  draftEvent: boolean;
 }
 
-export type PresetId = 'commanderPod' | 'oneVsOne' | 'friendsOnly' | 'duelCommander' | 'prereleaseEvent';
+export type PresetId = 'commanderPod' | 'oneVsOne' | 'friendsOnly' | 'duelCommander' | 'prereleaseEvent' | 'draftCommander';
 
 type PresetFields = Partial<Omit<CreateGameForm, 'description' | 'password' | 'gameTypeId' | 'joinAsJudge'>>;
 
@@ -50,6 +52,7 @@ const OPEN_TABLE: PresetFields = {
   shareDecklistsOnLoad: false,
   automateCardEffects: false,
   prereleaseEvent: false,
+  draftEvent: false,
 };
 
 export const CREATE_GAME_PRESETS: readonly CreateGamePreset[] = [
@@ -68,7 +71,12 @@ export const CREATE_GAME_PRESETS: readonly CreateGamePreset[] = [
   {
     id: 'friendsOnly',
     fields: {
-      onlyBuddies: true, spectatorsAllowed: false, spectatorsCanTalk: false, automateCardEffects: false, prereleaseEvent: false,
+      onlyBuddies: true,
+      spectatorsAllowed: false,
+      spectatorsCanTalk: false,
+      automateCardEffects: false,
+      prereleaseEvent: false,
+      draftEvent: false,
     },
     format: 'keep',
     needsRegistration: true,
@@ -84,6 +92,13 @@ export const CREATE_GAME_PRESETS: readonly CreateGamePreset[] = [
     id: 'prereleaseEvent',
     fields: { ...OPEN_TABLE, maxPlayers: 2, startingLifeTotal: 20, prereleaseEvent: true },
     format: 'any',
+    needsRegistration: false,
+  },
+  {
+    // The draft pod is the seated players; the server caps it at eight. One Commander pod after the draft.
+    id: 'draftCommander',
+    fields: { ...OPEN_TABLE, maxPlayers: 8, startingLifeTotal: 40, commanderRules: true, draftEvent: true },
+    format: 'commander',
     needsRegistration: false,
   },
 ];
@@ -109,6 +124,7 @@ export function defaultCreateGameForm(isRegistered: boolean): CreateGameForm {
     joinAsJudge: false,
     gameTypeId: null,
     prereleaseEvent: false,
+    draftEvent: false,
   };
 }
 
@@ -251,6 +267,7 @@ export function toCreateGameParams(form: CreateGameForm, isJudge: boolean): Crea
     // Not forced here: the form clamps this off when the server has no card scripts, which would refuse the game.
     automateCardEffects: form.automateCardEffects,
     prereleaseEvent: form.prereleaseEvent,
+    draftEvent: form.draftEvent,
   };
 }
 
@@ -269,6 +286,7 @@ export interface CreateGameSummary {
   hostWatches: boolean;
   hostJudges: boolean;
   prereleaseEvent: boolean;
+  draftEvent: boolean;
 }
 
 export function summarizeCreateGame(
@@ -294,6 +312,7 @@ export function summarizeCreateGame(
     hostWatches: form.joinAsSpectator,
     hostJudges: ctx.isJudge && form.joinAsJudge,
     prereleaseEvent: form.prereleaseEvent,
+    draftEvent: form.draftEvent,
   };
 }
 

@@ -19,6 +19,9 @@
       "customised": "Customised",
       "prereleaseEvent": {
         "name": "Prerelease event"
+      },
+      "draftCommander": {
+        "name": "Draft Commander"
       }
     },
     "label": {
@@ -58,7 +61,8 @@
       "automateCardEffects": "The server runs supported spells when you resolve them.",
       "hostWatches": "You host without taking a seat.",
       "hostJudges": "You join as judge.",
-      "prereleaseEvent": "A prerelease event lobby: everyone opens a kit and builds a 40-card deck, then you start each Swiss round and the server pairs best-of-3 matches at 20 life."
+      "prereleaseEvent": "A prerelease event lobby: everyone opens a kit and builds a 40-card deck, then you start each Swiss round and the server pairs best-of-3 matches at 20 life.",
+      "draftEvent": "A Draft Commander game: everyone drafts a Commander deck from packs, then you play one Commander pod."
     },
     "advanced": {
       "title": "Advanced",

@@ -4995,6 +4995,25 @@
       "command": "command zone"
     }
   },
+  "DraftEventPanel": {
+    "heading": "Commander draft",
+    "notStarted": "Waiting for the host to start the draft.",
+    "submitting": "Opening your packs and submitting them…",
+    "round": "Pack {round}, pick {pick}",
+    "complete": "The draft is over: build your Commander deck from your pool.",
+    "waitingHost": "The host starts the draft.",
+    "waitingOthers": "Picked. Waiting for the other players…",
+    "submitFailed": "Your packs could not be submitted. Reopen the lobby to retry.",
+    "set": "Set",
+    "start": "Start draft",
+    "pack": "Your pack",
+    "yourPool": "Your pool ({count} cards)",
+    "buildDeck": "Build a deck from your pool",
+    "refused": {
+      "start": "The draft could not be started.",
+      "pick": "The pick was refused."
+    }
+  },
   "GamePrompt": {
     "token": {
       "title": "Create tokens",
@@ -6011,6 +6030,9 @@
       "customised": "Customised",
       "prereleaseEvent": {
         "name": "Prerelease event"
+      },
+      "draftCommander": {
+        "name": "Draft Commander"
       }
     },
     "label": {
@@ -6050,7 +6072,8 @@
       "automateCardEffects": "The server runs supported spells when you resolve them.",
       "hostWatches": "You host without taking a seat.",
       "hostJudges": "You join as judge.",
-      "prereleaseEvent": "A prerelease event lobby: everyone opens a kit and builds a 40-card deck, then you start each Swiss round and the server pairs best-of-3 matches at 20 life."
+      "prereleaseEvent": "A prerelease event lobby: everyone opens a kit and builds a 40-card deck, then you start each Swiss round and the server pairs best-of-3 matches at 20 life.",
+      "draftEvent": "A Draft Commander game: everyone drafts a Commander deck from packs, then you play one Commander pod."
     },
     "advanced": {
       "title": "Advanced",

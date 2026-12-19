@@ -41,6 +41,7 @@ import { lobbyGameFacts } from './components/lobby/lobbyGameInfo';
 import LobbyGameInfoDialog from './dialogs/LobbyGameInfoDialog/LobbyGameInfoDialog';
 import TurnOrderDialog from './dialogs/TurnOrderDialog/TurnOrderDialog';
 import { PrereleaseEventPanel } from './prerelease/PrereleaseEventPanel';
+import { DraftEventPanel } from './draft/DraftEventPanel';
 import { playerName } from './utils/playerName';
 
 export default function GameLobby({ gameId }: { gameId: number }) {
@@ -125,6 +126,10 @@ export default function GameLobby({ gameId }: { gameId: number }) {
   const totalSeats = game.info.maxPlayers || seatedPlayers.length;
   const emptySeats = eventLobby ? 0 : Math.max(0, totalSeats - seatedPlayers.length);
   const iAmSeated = !!localPlayer && !isSpectator && !isJudge;
+  // A Draft Commander lobby starts like any game, but only once the draft is over.
+  const draftLobby = game.info.draftEvent;
+  const draftComplete = game.draftState?.complete ?? false;
+  const deckPhase = iAmSeated && !eventLobby && (!draftLobby || draftComplete);
   const host = game.players[game.hostId];
   const title = game.info.description || t('GameLobby.gameNumber', { id: gameId });
 
@@ -190,8 +195,9 @@ export default function GameLobby({ gameId }: { gameId: number }) {
               </div>
 
               {eventLobby && <PrereleaseEventPanel gameId={gameId} />}
+              {draftLobby && <DraftEventPanel gameId={gameId} />}
 
-              {iAmSeated && !eventLobby && !deckView.deckLoaded && (
+              {deckPhase && !deckView.deckLoaded && (
                 <div className="border-t border-border-strong pt-6 space-y-3">
                   <div className="text-xs font-semibold uppercase tracking-widest text-text-muted text-center">
                     {t('GameLobby.deck.heading')}
@@ -328,7 +334,7 @@ export default function GameLobby({ gameId }: { gameId: number }) {
                 </div>
               )}
 
-              {iAmSeated && !eventLobby && deckView.deckLoaded && deckView.view && (
+              {deckPhase && deckView.deckLoaded && deckView.view && (
                 <div className="border-t border-border-strong pt-6 space-y-3">
                   <div className="text-xs font-semibold uppercase tracking-widest text-text-muted text-center">
                     {t('GameLobby.deck.heading')}
