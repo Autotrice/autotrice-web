@@ -3,18 +3,12 @@ import { describe, expect, it } from 'vitest';
 import type { BattlefieldCardViewModel } from '../PlayerBoard/playerBoard.types';
 import type { SeatCardMeta } from '../PlayerBoard/useSeatCardMetadata';
 import {
-  eligibleDanceOfTheManseCards,
   eligibleForestTargets,
-  eligibleReplenishCards,
   enchantressAbilitiesForCard,
-  findFirstLibrarySaga,
-  isTomBombadilProtected,
   partitionEivorMilledCards,
-  reanimationSpellKindForCard,
 } from './enchantressRules';
-import { LORE_COUNTER_ID } from './sagaRules';
 
-function makeCard(id: string, name: string, lore = 0): BattlefieldCardViewModel {
+function makeCard(id: string, name: string): BattlefieldCardViewModel {
   return {
     id,
     name,
@@ -23,54 +17,26 @@ function makeCard(id: string, name: string, lore = 0): BattlefieldCardViewModel 
     slot: { row: 1, col: 0 },
     subSlot: 0,
     tapped: false,
-    counters: lore > 0 ? [{ id: LORE_COUNTER_ID, value: lore }] : [],
+    counters: [],
   };
 }
 
 describe('enchantressRules', () => {
   const meta = new Map<string, SeatCardMeta>([
     ['The Eldest Reborn', { typeLine: 'Enchantment — Saga', cmc: 5 }],
-    ['The Bath Song', { typeLine: 'Enchantment — Saga', cmc: 4 }],
     ['Sol Ring', { typeLine: 'Artifact', cmc: 1 }],
     ['Utopia Sprawl', { typeLine: 'Enchantment — Aura', cmc: 1 }],
     ['Smothering Tithe', { typeLine: 'Enchantment', cmc: 4 }],
     ['Forest', { typeLine: 'Basic Land — Forest', cmc: 0 }],
-    ['Eidolon of Blossoms', { typeLine: 'Enchantment Creature — Spirit', cmc: 4 }],
   ]);
 
-  it('registers battlefield abilities and reanimation spells', () => {
-    expect(enchantressAbilitiesForCard('Tom Bombadil').map((a) => a.id)).toEqual(['tom_bombadil_cascade']);
-    expect(enchantressAbilitiesForCard('Smothering Tithe').map((a) => a.id)).toEqual(['smothering_tithe_treasure']);
+  it('keeps rules only for the cards the server does not cover yet', () => {
     expect(enchantressAbilitiesForCard('Eivor, Wolf-Kissed').map((a) => a.id)).toEqual(['eivor_combat_damage']);
-    expect(enchantressAbilitiesForCard('Terra, Magical Adept').map((a) => a.id)).toEqual(['terra_trance']);
-
-    expect(reanimationSpellKindForCard('Replenish')).toBe('replenish');
-    expect(reanimationSpellKindForCard('Resurgent Belief')).toBe('resurgent_belief');
-    expect(reanimationSpellKindForCard('Dance of the Manse')).toBe('dance_of_the_manse');
+    expect(enchantressAbilitiesForCard('Utopia Sprawl').map((a) => a.id)).toEqual(['utopia_sprawl_setup']);
+    expect(enchantressAbilitiesForCard('Tom Bombadil')).toEqual([]);
   });
 
-  it('tracks Tom Bombadil 4+ lore protection and finds the first Saga in library', () => {
-    const board = [makeCard('1', 'The Eldest Reborn', 2), makeCard('2', 'The Bath Song', 1)];
-    expect(isTomBombadilProtected(board, meta)).toBe(false);
-    expect(isTomBombadilProtected([makeCard('1', 'The Eldest Reborn', 3), makeCard('2', 'The Bath Song', 1)], meta)).toBe(true);
-    expect(isTomBombadilProtected([
-      makeCard('1', 'The Eldest Reborn', 2),
-      { ...makeCard('2', 'Esper Terra', 2), annotation: 'Legendary Enchantment Creature — Saga Wizard. Flying.' },
-    ], meta)).toBe(true);
-
-    const hit = findFirstLibrarySaga(
-      [
-        { id: '0', name: 'Forest', scryfallId: '' },
-        { id: '1', name: 'Sol Ring', scryfallId: '' },
-        { id: '2', name: 'The Bath Song', scryfallId: '' },
-        { id: '3', name: 'The Eldest Reborn', scryfallId: '' },
-      ],
-      meta,
-    );
-    expect(hit).toEqual({ index: 2, card: { id: '2', name: 'The Bath Song', scryfallId: '' } });
-  });
-
-  it('filters Replenish, Dance of the Manse (MV <= X, non-Aura), and Eivor milled cards', () => {
+  it('splits Eivor\'s milled cards into Sagas and lands', () => {
     const grave = [
       { id: '1', name: 'Sol Ring', scryfallId: '' },
       { id: '2', name: 'Utopia Sprawl', scryfallId: '' },
@@ -78,21 +44,6 @@ describe('enchantressRules', () => {
       { id: '4', name: 'The Eldest Reborn', scryfallId: '' },
       { id: '5', name: 'Forest', scryfallId: '' },
     ];
-    expect(eligibleReplenishCards(grave, meta).map((c) => c.name)).toEqual([
-      'Utopia Sprawl',
-      'Smothering Tithe',
-      'The Eldest Reborn',
-    ]);
-    expect(eligibleDanceOfTheManseCards(grave, meta, 4).map((c) => c.name)).toEqual([
-      'Sol Ring',
-      'Smothering Tithe',
-    ]);
-    expect(eligibleDanceOfTheManseCards(grave, meta, 6).map((c) => c.name)).toEqual([
-      'Sol Ring',
-      'Smothering Tithe',
-      'The Eldest Reborn',
-    ]);
-
     const eivor = partitionEivorMilledCards(grave, new Set(['1', '2', '3']), meta);
     expect(eivor.sagas.map((c) => c.name)).toEqual(['The Eldest Reborn']);
     expect(eivor.lands.map((c) => c.name)).toEqual(['Forest']);

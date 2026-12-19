@@ -210,25 +210,14 @@ function PlayerBoard(props: PlayerSeatProps) {
 
         <EnchantressPayoffBanner
           prompt={enchantressPayoffs.activePrompt}
-          suspendedResurgent={enchantressPayoffs.suspendedResurgent}
-          tomProtected={enchantressPayoffs.tomProtected}
           ownCards={enchantressPayoffs.ownCards}
           graveyardCards={enchantressPayoffs.graveyardCards}
-          revealedLibraryCards={enchantressPayoffs.revealedLibraryCards}
           cardMetaByName={cardMetaByName}
-          onResolveSagaFinalPayoffs={enchantressPayoffs.resolveSagaFinalPayoffs}
-          onExecuteTomCascade={enchantressPayoffs.executeTomCascade}
+          onResolveNarciFinalChapter={enchantressPayoffs.resolveNarciFinalChapter}
           onResolveNarciSacrifice={enchantressPayoffs.resolveNarciSacrifice}
-          onCreateSmotheringTreasures={enchantressPayoffs.createSmotheringTreasures}
           onStartEivorMill={enchantressPayoffs.startEivorMill}
           onConfirmEivorPick={enchantressPayoffs.confirmEivorPick}
-          onStartTerraMill={enchantressPayoffs.startTerraMill}
-          onConfirmTerraPick={enchantressPayoffs.confirmTerraPick}
           onConfirmUtopiaSprawl={enchantressPayoffs.confirmUtopiaSprawl}
-          onConfirmTerraTrance={enchantressPayoffs.confirmTerraTrance}
-          onConfirmReplenish={enchantressPayoffs.confirmReplenish}
-          onCastSuspendedResurgent={enchantressPayoffs.castSuspendedResurgent}
-          onConfirmDanceOfTheManse={enchantressPayoffs.confirmDanceOfTheManse}
           onDismiss={enchantressPayoffs.dismissPrompt}
         />
 
