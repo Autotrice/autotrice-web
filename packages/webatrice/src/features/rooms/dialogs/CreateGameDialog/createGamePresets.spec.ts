@@ -44,7 +44,7 @@ describe('findOtherGameType', () => {
 });
 
 describe('CREATE_GAME_PRESETS', () => {
-  it('offers Commander pod, Competitive 1v1, Friends only, Duel Commander, Prerelease event, Sealed Commander and Draft Commander, in that order', () => {
+  it('offers Commander pod, 1v1, Friends only, Duel Commander, Prerelease, Sealed and Draft Commander in order', () => {
     expect(CREATE_GAME_PRESETS.map((p) => p.id)).toEqual([
       'commanderPod', 'oneVsOne', 'friendsOnly', 'duelCommander', 'prereleaseEvent', 'sealedCommander', 'draftCommander',
     ]);
