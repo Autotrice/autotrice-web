@@ -1,7 +1,7 @@
 import { ZoneName } from '@cockatrice/sockatrice';
 import { makeCard } from '@cockatrice/datatrice/testing';
 
-import { waitFor } from '@testing-library/react';
+import { act, waitFor } from '@testing-library/react';
 import { createMockWebClient, renderWithProviders } from '../../../../../__test-utils__';
 import GameBoardCell from '../../ui/GameBoardCell/GameBoardCell';
 import { GameReadOnlyProvider } from '../../ui/GameReadOnlyContext';
@@ -34,6 +34,18 @@ const UNEARTH = {
   reason: '',
 };
 
+const EMBALM = {
+  index: 1,
+  text: 'Embalm {3}{W}',
+  cost: '3 W',
+  isManaAbility: false,
+  isCycling: false,
+  zone: 'grave',
+  abilityKey: 'G:1:2:AB',
+  automated: true,
+  reason: '',
+};
+
 const support = (abilities: object[]) => ({
   status: 'automated',
   reasons: [],
@@ -46,12 +58,14 @@ const support = (abilities: object[]) => ({
 function renderMenu({
   spec = SPEC,
   playerId = 1,
+  zone = ZoneName.GRAVE,
   cardId = '41',
   cardName = 'Opt',
   setupGame,
 }: {
   spec?: SeatGameSpec;
   playerId?: number;
+  zone?: string;
   cardId?: string;
   cardName?: string;
   setupGame?: (game: ReturnType<typeof createMockWebClient>['request']['game']) => void;
@@ -61,7 +75,7 @@ function renderMenu({
       seatCardMenu: {
         kind: 'pile',
         playerId,
-        zone: ZoneName.GRAVE,
+        zone,
         cardId,
         cardName,
         x: 0,
@@ -74,7 +88,12 @@ function renderMenu({
   });
 }
 
-const unearthLabels = () => menuLabels(openMenus()[0]).filter((label) => label.startsWith('Activate:'));
+const activateLabels = () => menuLabels(openMenus()[0]).filter((label) => label.startsWith('Activate:'));
+
+/** Let a resolved card-support query render (none of its abilities may produce an entry). */
+const flushSupport = async () => {
+  await act(async () => {});
+};
 
 describe('PileCardMenu', () => {
   it('offers the zone-view card menu: arrow, clone, select all / column', () => {
@@ -96,7 +115,7 @@ describe('PileCardMenu', () => {
       },
     });
 
-    await waitFor(() => expect(unearthLabels()).toEqual(['Activate: Unearth {2}{B}']));
+    await waitFor(() => expect(activateLabels()).toEqual(['Activate: Unearth {2}{B}']));
     expect(game.queryCardSupport).toHaveBeenCalledWith(1, { cardName: 'Opt' });
 
     chooseMenuPath('Activate: Unearth {2}{B}');
@@ -105,6 +124,104 @@ describe('PileCardMenu', () => {
       { cardId: 41, abilityIndex: 0, zone: 'grave', unearth: true, payCost: true },
       expect.any(Function),
     );
+  });
+
+  it('offers another automated graveyard ability with its ability key and pays its cost', async () => {
+    const { game } = renderMenu({
+      spec: { ...SPEC, automateCardEffects: true },
+      setupGame: (g) => {
+        vi.mocked(g.queryCardSupport).mockResolvedValue(support([EMBALM]) as never);
+      },
+    });
+
+    await waitFor(() => expect(activateLabels()).toEqual(['Activate: Embalm {3}{W}']));
+    expect(game.queryCardSupport).toHaveBeenCalledTimes(1);
+    expect(game.queryCardSupport).toHaveBeenCalledWith(1, { cardName: 'Opt' });
+
+    chooseMenuPath('Activate: Embalm {3}{W}');
+    expect(game.activateAbility).toHaveBeenCalledWith(
+      1,
+      { cardId: 41, abilityIndex: 1, zone: 'grave', payCost: true, abilityKey: 'G:1:2:AB' },
+      expect.any(Function),
+    );
+  });
+
+  it('offers an automated ability from the local player\'s own exile pile and sends zone exile', async () => {
+    const spec: SeatGameSpec = {
+      localPlayerId: 1,
+      seats: [{ playerId: 1, exile: [makeCard({ id: 43, name: 'Opt' })] }, { playerId: 2 }],
+    };
+    const { game } = renderMenu({
+      spec: { ...spec, automateCardEffects: true },
+      zone: ZoneName.EXILE,
+      cardId: '43',
+      setupGame: (g) => {
+        vi.mocked(g.queryCardSupport).mockResolvedValue(
+          support([{ ...EMBALM, index: 2, text: 'Cast from exile', cost: '1 R', zone: 'exile', abilityKey: '' }]) as never,
+        );
+      },
+    });
+
+    await waitFor(() => expect(activateLabels()).toEqual(['Activate: Cast from exile']));
+    expect(game.queryCardSupport).toHaveBeenCalledWith(1, { cardName: 'Opt' });
+
+    chooseMenuPath('Activate: Cast from exile');
+    expect(game.activateAbility).toHaveBeenCalledWith(
+      1,
+      { cardId: 43, abilityIndex: 2, zone: 'exile', payCost: true },
+      expect.any(Function),
+    );
+  });
+
+  it('sends no payCost for a zero-cost ability', async () => {
+    const { game } = renderMenu({
+      spec: { ...SPEC, automateCardEffects: true },
+      setupGame: (g) => {
+        vi.mocked(g.queryCardSupport).mockResolvedValue(
+          support([{ ...EMBALM, index: 3, text: 'Free ability', cost: '', abilityKey: '' }]) as never,
+        );
+      },
+    });
+
+    await waitFor(() => expect(activateLabels()).toEqual(['Activate: Free ability']));
+    chooseMenuPath('Activate: Free ability');
+    expect(game.activateAbility).toHaveBeenCalledWith(
+      1,
+      { cardId: 41, abilityIndex: 3, zone: 'grave' },
+      expect.any(Function),
+    );
+  });
+
+  it('offers nothing for an X-cost ability (X stays with the battlefield prompt) and sends nothing', async () => {
+    const { game } = renderMenu({
+      spec: { ...SPEC, automateCardEffects: true },
+      setupGame: (g) => {
+        vi.mocked(g.queryCardSupport).mockResolvedValue(
+          support([{ ...EMBALM, index: 4, text: 'Pump X', cost: 'X G', abilityKey: '' }]) as never,
+        );
+      },
+    });
+
+    await waitFor(() => expect(game.queryCardSupport).toHaveBeenCalled());
+    await flushSupport();
+    expect(activateLabels()).toEqual([]);
+    expect(game.activateAbility).not.toHaveBeenCalled();
+  });
+
+  it('offers nothing for a non-automated ability and sends nothing', async () => {
+    const { game } = renderMenu({
+      spec: { ...SPEC, automateCardEffects: true },
+      setupGame: (g) => {
+        vi.mocked(g.queryCardSupport).mockResolvedValue(
+          support([{ ...EMBALM, automated: false, reason: 'not automated yet' }]) as never,
+        );
+      },
+    });
+
+    await waitFor(() => expect(game.queryCardSupport).toHaveBeenCalled());
+    await flushSupport();
+    expect(activateLabels()).toEqual([]);
+    expect(game.activateAbility).not.toHaveBeenCalled();
   });
 
   it('offers nothing on an opponent\'s pile', async () => {
@@ -125,7 +242,7 @@ describe('PileCardMenu', () => {
     });
 
     await Promise.resolve();
-    expect(unearthLabels()).toEqual([]);
+    expect(activateLabels()).toEqual([]);
     expect(game.queryCardSupport).not.toHaveBeenCalled();
   });
 
@@ -144,7 +261,7 @@ describe('PileCardMenu', () => {
     });
 
     await Promise.resolve();
-    expect(unearthLabels()).toEqual([]);
+    expect(activateLabels()).toEqual([]);
     expect(game.queryCardSupport).not.toHaveBeenCalled();
   });
 
@@ -176,7 +293,7 @@ describe('PileCardMenu', () => {
       },
     );
 
-    expect(unearthLabels()).toEqual([]);
+    expect(activateLabels()).toEqual([]);
     expect(webClient.request.game.queryCardSupport).not.toHaveBeenCalled();
   });
 
@@ -188,7 +305,7 @@ describe('PileCardMenu', () => {
     });
 
     await Promise.resolve();
-    expect(unearthLabels()).toEqual([]);
+    expect(activateLabels()).toEqual([]);
     expect(game.queryCardSupport).not.toHaveBeenCalled();
   });
 });
