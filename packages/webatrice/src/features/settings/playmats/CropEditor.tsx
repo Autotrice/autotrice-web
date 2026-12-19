@@ -2,7 +2,7 @@ import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { type games } from '@cockatrice/datatrice';
-import { PlaymatImage } from '@app/components';
+import { PlaymatCropPreview } from '@app/components';
 import { CROP_LABEL_KEYS, CROP_SLIDERS, cx, type Size } from '@app/utils';
 
 import CommittedInput from '../controls/CommittedInput';
@@ -23,14 +23,16 @@ export default function CropEditor({ playmat, onChange }: CropEditorProps) {
 
   return (
     <div className="flex flex-wrap items-start gap-x-6 gap-y-3" role="group" aria-label={t('PlaymatSettings.crop.title')}>
-      <div
-        className="relative shrink-0 overflow-hidden rounded-ui bg-bg-base"
-        style={PREVIEW}
-        role="img"
-        aria-label={t('PlaymatSettings.crop.preview')}
-      >
-        <PlaymatImage playmat={{ ...playmat, params }} area={PREVIEW} />
-      </div>
+      <PlaymatCropPreview
+        playmat={playmat}
+        params={params}
+        area={PREVIEW}
+        className="rounded-ui"
+        onChange={(next) => {
+          setDraft(null);
+          onChange(next);
+        }}
+      />
       <div className="grid min-w-[18rem] flex-1 grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-2 text-[12px]">
         {CROP_SLIDERS.map(({ key, min, max, step, format }) => {
           const id = `${baseId}-${key}`;

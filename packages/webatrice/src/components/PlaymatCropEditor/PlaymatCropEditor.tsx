@@ -3,8 +3,9 @@ import { useTranslation } from 'react-i18next';
 import Slider from '@mui/material/Slider';
 
 import { type games } from '@cockatrice/datatrice';
-import PlaymatImage from '../PlaymatImage/PlaymatImage';
 import { CROP_LABEL_KEYS, CROP_SLIDERS, type Size } from '@app/utils';
+
+import PlaymatCropPreview from './PlaymatCropPreview';
 
 const PREVIEW: Size = { width: 320, height: 120 };
 
@@ -22,10 +23,16 @@ export default function PlaymatCropEditor({ playmat, onChange }: PlaymatCropEdit
 
   return (
     <div className="flex flex-col gap-1 py-2 pl-4" role="group" aria-label={t('PlaymatSettings.crop.title')}>
-      <div className="relative overflow-hidden rounded bg-bg-base" style={PREVIEW}
-        aria-label={t('PlaymatSettings.crop.preview')} role="img">
-        <PlaymatImage playmat={{ ...playmat, params }} area={PREVIEW} />
-      </div>
+      <PlaymatCropPreview
+        playmat={playmat}
+        params={params}
+        area={PREVIEW}
+        className="rounded"
+        onChange={(next) => {
+          setDraft(null);
+          onChange(next);
+        }}
+      />
       {sliders.map(({ key, label, min, max, step, format }) => (
         <label key={key} className="grid grid-cols-[160px_1fr] items-center gap-3 max-w-[480px]">
           <span>{label}</span>

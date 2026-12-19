@@ -24,6 +24,7 @@ export { phaseLabel } from './phaseLabels';
 export {
   CROP_LABEL_KEYS,
   CROP_SLIDERS,
+  applyCropDrag,
   asDecimal,
   asPercent,
   computeArtSourceRect,
