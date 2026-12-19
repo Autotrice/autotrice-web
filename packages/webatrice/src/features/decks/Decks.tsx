@@ -35,6 +35,7 @@ import { ImportDeckDialog } from './dialogs/ImportDeckDialog';
 import { MoveDeckDialog } from './dialogs/MoveDeckDialog';
 import { OpenShareLinkDialog } from './dialogs/OpenShareLinkDialog';
 import { PrereleaseDeckDialog, type PrereleaseEventPool } from './dialogs/PrereleaseDeckDialog';
+import { draftPoolCod } from './draft/draftPoolCod';
 import { ShareDeckDialog } from './dialogs/ShareDeckDialog';
 import { DECK_LIST_ROW_ATTRIBUTE, useDeckDeleteFocus } from './hooks/useDeckDeleteFocus';
 import { useDeckFileDownloads } from './hooks/useDeckFileDownloads';
@@ -52,6 +53,8 @@ export const PRERELEASE_EVENT_PARAM = 'prereleaseEvent';
 export const RETURN_GAME_PARAM = 'game';
 /** The event is a sealed Commander event: build a Commander deck from the kit. */
 export const SEALED_COMMANDER_PARAM = 'sealedCommander';
+/** A Draft Commander lobby links here after the draft: the game id whose drafted pool becomes a deck. */
+export const DRAFT_POOL_PARAM = 'draftPool';
 
 function Decks() {
   const navigate = useNavigate();
@@ -64,6 +67,8 @@ function Decks() {
   const webClient = useWebClient();
   const eventParam = searchParams.get(PRERELEASE_EVENT_PARAM);
   const eventId = eventParam != null && /^\d+$/.test(eventParam) ? Number(eventParam) : null;
+  const draftPoolParam = searchParams.get(DRAFT_POOL_PARAM);
+  const draftPoolId = draftPoolParam != null && /^\d+$/.test(draftPoolParam) ? Number(draftPoolParam) : null;
   const returnGame = searchParams.get(RETURN_GAME_PARAM);
   const sealedCommander = searchParams.get(SEALED_COMMANDER_PARAM) === '1';
   const returnGameRef = useRef<string | null>(null);
@@ -82,6 +87,24 @@ function Decks() {
     [navigate],
   );
   const list = useDeckList({ onDeckCreated: openDeckById, folderPath: requestedPath });
+  // A Draft Commander lobby sent its drafted pool: turn it into a Commander deck once, then forget the link.
+  const importedDraftPool = useRef<number | null>(null);
+  useEffect(() => {
+    if (draftPoolId == null || importedDraftPool.current === draftPoolId || !list.isConnected) {
+      return;
+    }
+    importedDraftPool.current = draftPoolId;
+    void webClient.request.session.prereleasePoolGet(draftPoolId).then((result) => {
+      if (result.kind === 'ok' && result.cards.length > 0) {
+        list.importDeck(draftPoolCod(result.cards));
+      }
+      setSearchParams((params) => {
+        params.delete(DRAFT_POOL_PARAM);
+        return params;
+      }, { replace: true });
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per pool, when the deck list is connected
+  }, [draftPoolId, list.isConnected]);
   const grid = useDeckGrid(list.decks, list.summaries);
   const automation = useDeckAutomationCounts(list.documents);
   const files = useDeckFileDownloads();

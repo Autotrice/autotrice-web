@@ -42,6 +42,8 @@ import {
   Event_MatchScore_ext,
   Event_PrereleasePairings_ext,
   Event_PrereleaseStandings_ext,
+  Event_DraftStarted_ext,
+  Event_DraftState_ext,
   Event_PromptRequest_ext,
   Event_PromptClosed_ext,
 } from '../../generated';
@@ -65,6 +67,7 @@ import { gameLogNotice } from './gameLogNotice';
 import { combatChanged } from './combatChanged';
 import { effectsChanged } from './effectsChanged';
 import { drawOffer, matchScore, prereleasePairings, prereleaseStandings } from './prereleaseEvents';
+import { draftStarted, draftState } from './draftEvents';
 import { promptClosed } from './promptClosed';
 import { promptRequest } from './promptRequest';
 import { gameSay } from './gameSay';
@@ -133,6 +136,8 @@ export const GameEvents: GameExtensionRegistry = [
   makeGameEntry(Event_EffectsChanged_ext, effectsChanged),
   makeGameEntry(Event_PrereleasePairings_ext, prereleasePairings),
   makeGameEntry(Event_PrereleaseStandings_ext, prereleaseStandings),
+  makeGameEntry(Event_DraftStarted_ext, draftStarted),
+  makeGameEntry(Event_DraftState_ext, draftState),
   makeGameEntry(Event_DrawOffer_ext, drawOffer),
   makeGameEntry(Event_MatchScore_ext, matchScore),
   makeGameEntry(Event_PromptRequest_ext, promptRequest),

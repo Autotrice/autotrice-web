@@ -1,0 +1,21 @@
+{
+  "DraftEventPanel": {
+    "heading": "Commander draft",
+    "notStarted": "Waiting for the host to start the draft.",
+    "submitting": "Opening your packs and submitting them…",
+    "round": "Pack {round}, pick {pick}",
+    "complete": "The draft is over: build your Commander deck from your pool.",
+    "waitingHost": "The host starts the draft.",
+    "waitingOthers": "Picked. Waiting for the other players…",
+    "submitFailed": "Your packs could not be submitted. Reopen the lobby to retry.",
+    "set": "Set",
+    "start": "Start draft",
+    "pack": "Your pack",
+    "yourPool": "Your pool ({count} cards)",
+    "buildDeck": "Build a deck from your pool",
+    "refused": {
+      "start": "The draft could not be started.",
+      "pick": "The pick was refused."
+    }
+  }
+}
