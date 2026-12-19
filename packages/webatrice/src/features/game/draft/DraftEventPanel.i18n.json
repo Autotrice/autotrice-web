@@ -5,6 +5,7 @@
     "submitting": "Opening your packs and submitting them…",
     "round": "Pack {round}, pick {pick}",
     "clock": "Seconds left to pick",
+    "pickedCount": "{count} cards picked",
     "complete": "The draft is over: build your Commander deck from your pool.",
     "waitingHost": "The host starts the draft.",
     "waitingOthers": "Picked. Waiting for the other players…",
