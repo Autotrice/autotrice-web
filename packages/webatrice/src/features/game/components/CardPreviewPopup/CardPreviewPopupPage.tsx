@@ -207,6 +207,7 @@ export default function CardPreviewPopupPage() {
                 src={imageUrl}
                 name={face?.name ?? card?.name}
                 foil={card?.foil}
+                orientation="portrait"
                 className={[
                   'shadow-glow rounded-lg shrink-0',
                   // `both`: fit within the 48.75% slot height,
@@ -287,6 +288,11 @@ export default function CardPreviewPopupPage() {
               </div>
               {displayType && (
                 <div className="italic text-text-secondary">{displayType}</div>
+              )}
+              {card.token && (
+                <div className="text-xs font-semibold uppercase tracking-wide text-accent" data-token="true">
+                  {t('CardPreviewPane.effectToken')}
+                </div>
               )}
               {displayOracle && (
                 <div className="whitespace-pre-line leading-snug">

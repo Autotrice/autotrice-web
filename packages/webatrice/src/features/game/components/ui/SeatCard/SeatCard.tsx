@@ -186,6 +186,7 @@ function Card({
     foil,
     eotBuffs,
     copyOf,
+    ...(destroyOnZoneChange ? { token: true } : {}),
     ...(chosen ? { chosen } : {}),
     ...(shownGrantedKeywords?.length ? { grantedKeywords: [...shownGrantedKeywords] } : {}),
     prepared,

@@ -117,6 +117,7 @@ export function BigCardPreview() {
             src={imageUrl}
             name={displayName}
             foil={card?.foil}
+            orientation="portrait"
             className="block shrink-0 shadow-lg"
             style={{
               width: layout.imageWidth,
