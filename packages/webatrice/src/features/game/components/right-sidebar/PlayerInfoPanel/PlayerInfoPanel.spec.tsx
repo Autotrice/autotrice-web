@@ -4,6 +4,7 @@ import { create } from '@bufbuild/protobuf';
 import { games } from '@cockatrice/datatrice';
 import { Event_SetCounterSchema } from '@cockatrice/sockatrice/generated';
 
+import { TOUCH_HIT_36 } from '../../ui/touchHit';
 import { getSettings, settingsStore } from '../../../../../hooks/useSettings';
 import { LIFE_COUNTER_ID, MANA_COUNTER_IDS, renderSeatCell, type SeatGameSpec } from '../../../__test-utils__/seatFixtures';
 
@@ -21,6 +22,13 @@ const SPEC: SeatGameSpec = {
 const lifePill = (name: string) => screen.getByLabelText(`${name}'s life`);
 
 describe('PlayerInfoPanel', () => {
+  it('gives the small player-menu button a 36px touch area on touch screens', () => {
+    renderSeatCell(SPEC);
+    const menu = screen.getByRole('button', { name: 'Alice\'s player menu' });
+    expect(menu).toHaveClass(...TOUCH_HIT_36.split(' '));
+    expect(menu).toHaveClass('absolute');
+  });
+
   it('shows the player, the life total and the seven mana pool counters', () => {
     renderSeatCell(SPEC);
     expect(lifePill('Alice')).toHaveTextContent('Alice18');
