@@ -44,7 +44,14 @@ export interface CreateGameForm {
   draftEvent: boolean;
 }
 
-export type PresetId = 'commanderPod' | 'oneVsOne' | 'friendsOnly' | 'duelCommander' | 'prereleaseEvent' | 'sealedCommander' | 'draftCommander';
+export type PresetId =
+  | 'commanderPod'
+  | 'oneVsOne'
+  | 'friendsOnly'
+  | 'duelCommander'
+  | 'prereleaseEvent'
+  | 'sealedCommander'
+  | 'draftCommander';
 
 type PresetFields = Partial<Omit<CreateGameForm, 'description' | 'password' | 'gameTypeId' | 'joinAsJudge'>>;
 

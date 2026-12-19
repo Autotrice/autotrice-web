@@ -111,7 +111,7 @@ describe('GameLobby — Draft Commander', () => {
     expect(screen.getByText('DraftEventPanel.yourPool')).toBeInTheDocument();
     expect(screen.getAllByText(/Sol Ring/).length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole('button', { name: 'DraftEventPanel.buildDeck' }));
-    expect(navigateSpy).toHaveBeenLastCalledWith('/decks?draftPool=1');
+    expect(navigateSpy).toHaveBeenLastCalledWith('/decks?draftPool=1&game=1&draftCommander=1');
   });
 
   it('lets the host resolve a departed player\'s pick', () => {
