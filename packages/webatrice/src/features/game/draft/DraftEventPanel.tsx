@@ -16,7 +16,7 @@ import {
 import { useAppDispatch } from '@app/store';
 import { RouteEnum } from '@app/types';
 
-import { openCommanderPack, seededRng } from '../../../feature-widgets/sealed/collation';
+import { boosterKindFor, openCommanderPack, openPack, seededRng } from '../../../feature-widgets/sealed/collation';
 import { fetchPrereleaseSets, fetchSetPool, type PrereleaseSet } from '../../../feature-widgets/sealed/setPool';
 import { useCurrentGame } from '../hooks/useCurrentGame';
 
@@ -82,6 +82,8 @@ export function DraftEventPanel({ gameId }: { gameId: number }) {
 
   const started = game?.draftStarted;
   const state = game?.draftState;
+  // A Draft Commander lobby drafts Commander decks; a regular draft event is the same draft with normal decks.
+  const commander = game?.info.commanderRules ?? false;
 
   const [sets, setSets] = useState<PrereleaseSet[] | null>(null);
   const [setCode, setSetCode] = useState('');
@@ -149,9 +151,17 @@ export function DraftEventPanel({ gameId }: { gameId: number }) {
     setSubmitFailed(false);
     const packs = started.cube.length > 0
       ? Promise.resolve(cubePacks(started.cube, started.packs, started.packSize || PACK_SIZE))
-      : fetchSetPool(started.setCode, controller.signal).then((pool) => {
+      : Promise.all([
+        fetchSetPool(started.setCode, controller.signal),
+        fetchPrereleaseSets(controller.signal),
+      ]).then(([pool, sets]) => {
         const rng = seededRng(randomSeed());
-        return Array.from({ length: started.packs || PACKS }, () => openCommanderPack(pool, rng));
+        const count = started.packs || PACKS;
+        if (commander) {
+          return Array.from({ length: count }, () => openCommanderPack(pool, rng));
+        }
+        const kind = boosterKindFor(sets.find((set) => set.code === started.setCode)?.releasedAt);
+        return Array.from({ length: count }, () => openPack(pool, kind, rng));
       });
     packs
       .then((opened) => webClient.request.rooms.draftSubmitPacks(
@@ -178,7 +188,7 @@ export function DraftEventPanel({ gameId }: { gameId: number }) {
         }
       });
     return () => controller.abort();
-  }, [started, seated, roomId, gameId, webClient, retry]);
+  }, [started, seated, roomId, gameId, webClient, retry, commander]);
 
   // The pick clock: counts down from the last state's seconds_left. Shown, not enforced.
   useEffect(() => {
@@ -249,7 +259,11 @@ export function DraftEventPanel({ gameId }: { gameId: number }) {
   };
 
   const buildDeck = () => {
-    navigate(`${RouteEnum.DECKS}?draftPool=${gameId}`);
+    const params = new URLSearchParams({ draftPool: String(gameId), game: String(gameId) });
+    if (commander) {
+      params.set('draftCommander', '1');
+    }
+    navigate(`${RouteEnum.DECKS}?${params.toString()}`);
   };
 
   const resolve = (name: string) => {
@@ -274,12 +288,12 @@ export function DraftEventPanel({ gameId }: { gameId: number }) {
   return (
     <section className="border-t border-border-strong pt-6 space-y-4" aria-label={t('DraftEventPanel.heading')}>
       <div className="space-y-2 text-center">
-        <div className={HEADING_CLASS}>{t('DraftEventPanel.heading')}</div>
+        <div className={HEADING_CLASS}>{commander ? t('DraftEventPanel.commanderHeading') : t('DraftEventPanel.heading')}</div>
         <p className="text-sm text-text-secondary" role="status" aria-live="polite">
           {!started
             ? t('DraftEventPanel.notStarted')
             : state?.complete
-              ? t('DraftEventPanel.complete')
+              ? commander ? t('DraftEventPanel.commanderComplete') : t('DraftEventPanel.complete')
               : state && state.packRound > 0
                 ? t('DraftEventPanel.round', { round: state.packRound, pick: state.pickNumber })
                 : t('DraftEventPanel.submitting')}
