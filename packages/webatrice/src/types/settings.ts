@@ -70,6 +70,8 @@ export class Setting {
   annotateTokens: boolean;
   showDragSelectionCount: boolean;
   autoTargetOnCast: boolean;
+  /** Pay a cast or activation's cost automatically; off keeps every payment behind the cost dialogs. */
+  payCostsAutomatically: boolean;
   showTotalSelectionCount: boolean;
   keepGameChatFocus: boolean;
 
@@ -310,6 +312,7 @@ export const PREFERENCE_DEFAULTS: Readonly<Preferences> = Object.freeze({
   annotateTokens: false,
   showDragSelectionCount: true,
   autoTargetOnCast: true,
+  payCostsAutomatically: true,
   showTotalSelectionCount: true,
   keepGameChatFocus: false,
 

@@ -124,6 +124,20 @@ describe('Settings', () => {
     expect(getPreferencesSnapshot().closeEmptyCardView).toBe(false);
   });
 
+  it('toggles automatic cost payment and saves it', async () => {
+    await renderSettings();
+
+    const toggle = screen.getByRole('switch', { name: /SettingsUserInterface\.payCostsAutomatically\.label/ });
+    expect(toggle).toBeChecked();
+
+    await act(async () => {
+      fireEvent.click(toggle);
+    });
+
+    expect(toggle).not.toBeChecked();
+    expect(getPreferencesSnapshot().payCostsAutomatically).toBe(false);
+  });
+
   it('shows the startup tips toggle under Startup and saves it', async () => {
     await renderSettings();
 

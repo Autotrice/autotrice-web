@@ -169,6 +169,10 @@ export function usePayCost(commands: PayCostCommands | undefined) {
     });
   }, []);
 
+  /**
+   * Sends the chosen payment. This is the hook's only non-preview command, and it runs only from the
+   * dialog's Pay button: turning automatic cost payment off never suppresses it.
+   */
   const confirm = useCallback(
     (payment: GameCommands.PayCostPlan['pool'], life: number, force = false) => {
       if (!commands || !active || paymentInFlightRef.current) {

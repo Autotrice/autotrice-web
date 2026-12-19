@@ -6759,6 +6759,10 @@
       "label": "Click to target when a spell needs a target",
       "description": "After you cast a spell that has legal targets, your next click on a card or player targets it. Esc or clicking elsewhere cancels."
     },
+    "payCostsAutomatically": {
+      "label": "Pay costs automatically",
+      "description": "When you cast a spell or activate an ability, the client pays its cost from your mana pool for you. Off, you confirm every payment in the cost dialog instead, and tapping a land uses the plain tap rather than the server's mana ability."
+    },
     "showDragSelectionCount": {
       "label": "Show selection count during drag selection"
     },
