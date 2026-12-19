@@ -1,6 +1,7 @@
 export * from './ackSubmissions';
 export * from './addCardArtRule';
 export * from './banFromServer';
+export * from './clearBlacklistedBanners';
 export * from './forceActivateUser';
 export * from './getAdminNotes';
 export * from './getBanHistory';

@@ -10,8 +10,10 @@ import {
   ServerInfo_Zone_ZoneType,
   type MoveCardParams,
 } from '@autotrice/sockatrice/generated';
+import { SettingDTO } from '@app/services';
 
 import { createMockWebClient, renderWithProviders } from '../../../../__test-utils__';
+import { settingsStore } from '../../../../hooks/useSettings';
 import {
   MANA_COUNTER_IDS,
   buildSeatGameState,
@@ -89,6 +91,7 @@ function setup({
   mana = {} as Partial<Record<'w' | 'u' | 'b' | 'r' | 'g' | 'x', number>>,
   commandZoneCards = [] as Array<{ id: number; name: string }>,
   commanderTax = 0,
+  payCostsAutomatically = true,
   payCostImpl,
   altCostsByCard,
 }: {
@@ -96,6 +99,7 @@ function setup({
   mana?: Partial<Record<'w' | 'u' | 'b' | 'r' | 'g' | 'x', number>>;
   commandZoneCards?: Array<{ id: number; name: string }>;
   commanderTax?: number;
+  payCostsAutomatically?: boolean;
   payCostImpl?: (
     gameId: number,
     params: GameCommands.PayCostParams,
@@ -103,6 +107,8 @@ function setup({
   ) => void;
   altCostsByCard?: Record<string, CardAltCost[]>;
 } = {}) {
+  const settings = settingsStore.peek() ?? new SettingDTO('*app');
+  settingsStore.setValue(Object.assign(settings, { payCostsAutomatically }));
   const spec: SeatGameSpec = {
     localPlayerId: 1,
     automateCardEffects,
@@ -270,6 +276,26 @@ describe('ManaCastGateContext', () => {
     // Server handles deduction & Command_UndoMana history — no duplicate client incCounter!
     expect(incCounter).not.toHaveBeenCalled();
     expect(screen.queryByTestId('cast-mana-dialog')).not.toBeInTheDocument();
+  });
+
+  it('pays nothing automatically when the preference is off, and the cast dialog pays on request', () => {
+    const { gate, payCost, commitToStack } = setup({ mana: { g: 2 }, payCostsAutomatically: false });
+    const commit = commitToStack(11, 205, 'Llanowar Elves');
+
+    act(() => gate().gateMove(move({ cardsToMove: { card: [{ cardId: 11 }] } }), commit));
+
+    expect(commit).not.toHaveBeenCalled();
+    expect(screen.getByTestId('cast-mana-dialog')).toBeInTheDocument();
+    expect(payCost.mock.calls.filter(([, p]) => !p.preview)).toHaveLength(0);
+
+    fireEvent.click(screen.getByRole('button', { name: 'CastManaDialog.payAndCast' }));
+
+    expect(commit).toHaveBeenCalledOnce();
+    expect(payCost).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({ cardId: 205, payment: expect.any(Object) }),
+      expect.any(Function),
+    );
   });
 
   it('opens server PayCostDialog when server declines auto-pay (e.g. cost modifier static on board)', async () => {

@@ -64,6 +64,12 @@ export const userInterfaceSection: SettingsSection = {
           control: { kind: 'toggle', key: 'autoTargetOnCast' },
         },
         {
+          id: 'payCostsAutomatically',
+          labelKey: 'SettingsUserInterface.payCostsAutomatically.label',
+          descriptionKey: 'SettingsUserInterface.payCostsAutomatically.description',
+          control: { kind: 'toggle', key: 'payCostsAutomatically' },
+        },
+        {
           id: 'showDragSelectionCount',
           labelKey: 'SettingsUserInterface.showDragSelectionCount.label',
           control: { kind: 'toggle', key: 'showDragSelectionCount' },

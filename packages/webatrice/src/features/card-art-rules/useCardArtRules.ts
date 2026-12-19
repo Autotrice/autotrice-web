@@ -34,6 +34,7 @@ export interface CardArtRules {
   lookUpPrintings: (cardName: string) => void;
   addRule: (rule: NewCardArtRule) => void;
   removeSelected: () => void;
+  clearBanners: () => void;
   refresh: () => void;
 }
 
@@ -41,6 +42,7 @@ const FAILURE_KEYS: Partial<Record<WebsocketTypes.ModeratorCommandName, string>>
   listCardArtRules: 'CardArtRules.error.list',
   addCardArtRule: 'CardArtRules.error.add',
   removeCardArtRule: 'CardArtRules.error.remove',
+  clearBlacklistedBanners: 'CardArtRules.error.clearBanners',
 };
 
 const NO_RULES: Response_CardArtRuleEntry[] = [];
@@ -114,6 +116,10 @@ export function useCardArtRules(): CardArtRules {
     refresh();
   };
 
+  const clearBanners = () => {
+    webClient.request.moderator.clearBlacklistedBanners(refresh);
+  };
+
   return {
     error,
     dismissError: () => setError(null),
@@ -129,6 +135,7 @@ export function useCardArtRules(): CardArtRules {
     lookUpPrintings,
     addRule,
     removeSelected,
+    clearBanners,
     refresh,
   };
 }

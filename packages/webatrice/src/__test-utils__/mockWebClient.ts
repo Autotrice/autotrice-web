@@ -197,6 +197,7 @@ export function createMockWebClient() {
         listCardArtRules: vi.fn(),
         addCardArtRule: vi.fn(),
         removeCardArtRule: vi.fn(),
+        clearBlacklistedBanners: vi.fn(),
         reportList: vi.fn(),
         reportAssign: vi.fn(),
         reportResolve: vi.fn(),
