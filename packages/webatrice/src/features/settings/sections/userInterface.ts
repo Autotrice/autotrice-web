@@ -85,6 +85,12 @@ export const userInterfaceSection: SettingsSection = {
           descriptionKey: 'SettingsUserInterface.keepGameChatFocus.description',
           control: { kind: 'toggle', key: 'keepGameChatFocus' },
         },
+        {
+          id: 'startingHandSize',
+          labelKey: 'SettingsUserInterface.startingHandSize.label',
+          descriptionKey: 'SettingsUserInterface.startingHandSize.description',
+          control: { kind: 'number', key: 'startingHandSize', min: 1, max: 99 },
+        },
       ],
     },
     {

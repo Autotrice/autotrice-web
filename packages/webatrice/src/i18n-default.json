@@ -6787,6 +6787,10 @@
       "label": "Keep game chat focused when clicking in game (Note: disables card view search bar)",
       "description": "Clicking cards and the table leaves the focus on the game chat, so you can keep typing."
     },
+    "startingHandSize": {
+      "label": "Starting hand size",
+      "description": "The hand size the mulligan prompt starts from (7 in most formats)."
+    },
     "notificationsEnabled": {
       "label": "Mark the browser tab when something happens in your game",
       "description": "While Webatrice is in a background tab, its title is marked until you come back."
