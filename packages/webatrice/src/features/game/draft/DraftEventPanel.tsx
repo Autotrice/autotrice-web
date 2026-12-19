@@ -48,6 +48,24 @@ function clock(seconds: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
+/** A pasted cube list: one card per line, or "4 Sol Ring"; blank lines and # comments are skipped. */
+export function parseCube(text: string, cap = 2000): { name: string }[] {
+  const out: { name: string }[] = [];
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#') || out.length >= cap) {
+      continue;
+    }
+    const match = /^(\d+)\s+(.+)$/.exec(line);
+    const count = Math.min(match ? Number(match[1]) : 1, cap - out.length);
+    const name = (match ? match[2] : line).trim();
+    for (let i = 0; i < count && name; i++) {
+      out.push({ name });
+    }
+  }
+  return out;
+}
+
 /**
  * The draft of a Draft Commander game: the host starts it with a set or a cube, every seated client collates
  * its packs and submits them, then players pick and pass until the pools are done. Afterwards everyone builds a
@@ -192,7 +210,7 @@ export function DraftEventPanel({ gameId }: { gameId: number }) {
     return null;
   }
 
-  const cubeEntries = cubeText.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  const cubeEntries = parseCube(cubeText);
   const cubeTooSmall = source === 'cube' && cubeEntries.length < PACKS * PACK_SIZE;
 
   const startDraft = () => {
@@ -200,7 +218,7 @@ export function DraftEventPanel({ gameId }: { gameId: number }) {
     setRefusal(null);
     void webClient.request.rooms.draftStart(roomId, gameId, source === 'set' ? setCode : '', {
       packs: PACKS,
-      ...(source === 'cube' ? { cube: cubeEntries.map((name) => ({ name })), packSize: PACK_SIZE } : {}),
+      ...(source === 'cube' ? { cube: cubeEntries, packSize: PACK_SIZE } : {}),
     }).then((result) => {
       setStarting(false);
       if (!result.ok) {

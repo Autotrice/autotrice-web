@@ -6,6 +6,7 @@ import type { WebClient } from '@cockatrice/sockatrice';
 import { Event_DraftStartedSchema, Event_DraftStateSchema } from '@cockatrice/sockatrice/generated';
 
 import { connectedWithRoomsState, createMockWebClient, makeStoreState, renderWithProviders } from '../../../__test-utils__';
+import { parseCube } from './DraftEventPanel';
 import GameLobby from '../GameLobby';
 
 const navigateSpy = vi.hoisted(() => vi.fn());
@@ -132,5 +133,22 @@ describe('GameLobby — Draft Commander', () => {
       store.dispatch(started());
     });
     expect(screen.queryByText('GameLobby.deck.heading')).toBeNull();
+  });
+});
+
+describe('parseCube', () => {
+  it('reads one card per line, counts, and skips blanks and comments', () => {
+    expect(parseCube('Sol Ring\n2 Forest\n\n# a comment\n3  Island ')).toEqual([
+      { name: 'Sol Ring' },
+      { name: 'Forest' },
+      { name: 'Forest' },
+      { name: 'Island' },
+      { name: 'Island' },
+      { name: 'Island' },
+    ]);
+  });
+
+  it('caps the list', () => {
+    expect(parseCube('10 Forest', 4)).toHaveLength(4);
   });
 });
