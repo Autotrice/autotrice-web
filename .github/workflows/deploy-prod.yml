@@ -1,14 +1,13 @@
 name: Deploy Prod
 
-# Pushing a `prod-<version>` promotion tag deploys the matching
-# `@autotrice/web@<version>` release to production. Tags are cut by
-# promote.yml, or by hand:
-#   git tag prod-1.2.3 <sha> && git push origin prod-1.2.3
+# Pushing a `prod-<major>.<minor>.0` promotion tag deploys the @autotrice/web@
+# release that was already validated on stage: the release is resolved from the
+# commit the promotion tag points at. Promotion tags are cut by promote.yml.
 #
 # The `prod` GitHub environment should require reviewers: the run pauses for
-# approval before anything is downloaded or synced. The tag is the record of
-# what was promoted, and the environment's deployment history is the record of
-# what went live.
+# approval before anything is downloaded or synced. The promotion tag is the
+# record of what was released, and the environment's deployment history is the
+# record of what went live.
 
 on:
   push:
@@ -25,25 +24,29 @@ jobs:
     outputs:
       tag: ${{ steps.resolve.outputs.tag }}
     steps:
-      - name: Map promotion tag to release tag
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          # Tags are needed to find the app release at the promotion commit.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Find app release at promotion commit
         id: resolve
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           set -eu
-          VERSION="${GITHUB_REF_NAME#prod-}"
-          if [ -z "$VERSION" ] || [ "$VERSION" = "$GITHUB_REF_NAME" ]; then
-            echo "Not a prod-<version> tag: $GITHUB_REF_NAME" >&2
+          SHA="$(git rev-parse "${GITHUB_REF_NAME}^{commit}")"
+          TAG="$(git tag -l '@autotrice/web@*' --points-at "$SHA" | sort -V | tail -n 1)"
+          if [ -z "$TAG" ]; then
+            echo "No @autotrice/web@ release at $SHA (promotion tag $GITHUB_REF_NAME)" >&2
             exit 1
           fi
-          TAG="@autotrice/web@${VERSION}"
-          if ! gh release view "$TAG" --json tagName >/dev/null 2>&1; then
-            echo "No GitHub Release $TAG for promotion tag $GITHUB_REF_NAME" >&2
-            exit 1
-          fi
+          gh release view "$TAG" --json tagName >/dev/null
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "Promoting \`$TAG\` to prod via \`$GITHUB_REF_NAME\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "Deploying \`$TAG\` to prod via \`$GITHUB_REF_NAME\`" >> "$GITHUB_STEP_SUMMARY"
 
   deploy:
     name: Deploy to prod

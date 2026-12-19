@@ -4,25 +4,28 @@ name: Release
 # and of the @autotrice/web@<v> GitHub Release that deploy.yml consumes.
 # Version PR maintenance lives in changesets.yml.
 #
-# Detection signal is per-package CHANGELOG.md diff vs HEAD~1: only
-# `changeset version` writes those files, so a CHANGELOG change on master is
-# the precise signal that the package was in the Version PR just merged.
+# Two independent release streams:
+#   - libraries: detection signal is per-package CHANGELOG.md diff vs HEAD~1.
+#     Only `changeset version` writes those files, so a CHANGELOG change is the
+#     precise signal that the package was in the Version PR just merged.
+#   - app: every merge that touches app inputs cuts a new patch release. The
+#     version is derived, never committed: patch = commits since the last
+#     `prod-*` tag, on that tag's major.minor. Promoting to prod opens the next
+#     minor (promote.yml pushes `prod-<major>.<minor+1>.0`), which resets the
+#     patch counter.
 #
-# No workflow_dispatch — recovery from a failed publish is "Re-run all jobs"
-# in the Actions UI.
+# Runs after Web Tests because that is the workflow that runs on every main
+# push (CI is dispatch-only). No workflow_dispatch: recovery from a failed
+# publish is "Re-run all jobs" in the Actions UI.
 
 on:
   workflow_run:
-    workflows: [CI]
+    workflows: [Web Tests]
     types: [completed]
     branches: [main]
 
 permissions:
   contents: read
-
-concurrency:
-  group: release
-  cancel-in-progress: false
 
 jobs:
   detect:
@@ -32,7 +35,7 @@ jobs:
     outputs:
       sockatriceReleased: ${{ steps.filter.outputs.sockatriceReleased }}
       datatriceReleased: ${{ steps.filter.outputs.datatriceReleased }}
-      webatriceReleased: ${{ steps.filter.outputs.webatriceReleased }}
+      appRelease: ${{ steps.filter.outputs.appRelease }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -56,13 +59,25 @@ jobs:
           filters: |
             sockatriceReleased: ['packages/sockatrice/CHANGELOG.md']
             datatriceReleased: ['packages/datatrice/CHANGELOG.md']
-            webatriceReleased: ['packages/webatrice/CHANGELOG.md']
+            appRelease:
+              - 'packages/webatrice/**'
+              - 'packages/sockatrice/**'
+              - 'packages/datatrice/**'
+              - 'vendor/cockatrice/libcockatrice_protocol/**'
+              - 'tsconfig.base.json'
+              - 'turbo.json'
+              - 'package.json'
+              - 'package-lock.json'
+              - '.npmrc'
 
   libraries:
     name: Publish libraries
     needs: [detect]
     if: ${{ needs.detect.outputs.sockatriceReleased == 'true' || needs.detect.outputs.datatriceReleased == 'true' }}
     runs-on: ubuntu-latest
+    concurrency:
+      group: release-libraries
+      cancel-in-progress: false
     permissions:
       contents: write
       packages: write
@@ -139,10 +154,13 @@ jobs:
   app:
     name: Release app
     needs: [detect]
-    if: ${{ needs.detect.outputs.webatriceReleased == 'true' }}
+    if: ${{ needs.detect.outputs.appRelease == 'true' }}
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.meta.outputs.tag }}
+    concurrency:
+      group: release-app
+      cancel-in-progress: false
     permissions:
       contents: write
       attestations: write
@@ -152,6 +170,9 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
+          # Full history and tags: the app version is derived from the last
+          # `prod-*` tag and the commit count since it.
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Setup Node
@@ -177,10 +198,35 @@ jobs:
       - name: Build app
         run: npm run -w @autotrice/web build
 
+      # Derived version, nothing is committed:
+      #   stage build  = <major>.<minor>.<patch> (major.minor of the last
+      #                  prod tag, patch = commits since it)
+      #   prod release = <major>.<minor+1>.0 (promote.yml)
+      - name: Compute release version
+        id: version
+        run: |
+          set -eu
+          LAST_PROD_TAG="$(git tag -l 'prod-*' | sort -V | tail -n 1)"
+          if [ -n "$LAST_PROD_TAG" ]; then
+            LAST_PROD="${LAST_PROD_TAG#prod-}"
+            PATCH="$(git rev-list --count "${LAST_PROD_TAG}..HEAD")"
+          else
+            # Before the first promotion the package version seeds the line, so
+            # the first prod release is its next minor.
+            LAST_PROD="$(node -p "require('./packages/webatrice/package.json').version")"
+            PATCH="$(git rev-list --count HEAD)"
+          fi
+          MAJOR="${LAST_PROD%%.*}"
+          REST="${LAST_PROD#*.}"
+          MINOR="${REST%%.*}"
+          VERSION="${MAJOR}.${MINOR}.${PATCH}"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "App version \`$VERSION\` (last prod \`$LAST_PROD\`, ${PATCH} commits since)" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Build release artifact
         id: meta
         run: |
-          VERSION=$(node -p "require('./packages/webatrice/package.json').version")
+          VERSION="${{ steps.version.outputs.version }}"
           ARCHIVE="autotrice-web-${VERSION}.tar.gz"
           tar -czf "$ARCHIVE" -C packages/webatrice build
           {
