@@ -40,6 +40,7 @@ const PRESET_ICONS: Record<PresetId, ReactNode> = {
   friendsOnly: <Heart size={18} aria-hidden />,
   duelCommander: <Crown size={18} aria-hidden />,
   prereleaseEvent: <PackageOpen size={18} aria-hidden />,
+  sealedCommander: <Crown size={18} aria-hidden />,
 };
 
 function presetName(t: TFunction, id: PresetId): string {
@@ -54,10 +55,15 @@ function presetName(t: TFunction, id: PresetId): string {
       return t('CreateGameDialog.preset.duelCommander.name');
     case 'prereleaseEvent':
       return t('CreateGameDialog.preset.prereleaseEvent.name');
+    case 'sealedCommander':
+      return t('CreateGameDialog.preset.sealedCommander.name');
   }
 }
 
 function summaryText(t: TFunction, summary: CreateGameSummary): string {
+  if (summary.sealedCommander) {
+    return t('CreateGameDialog.summary.sealedCommander');
+  }
   if (summary.prereleaseEvent) {
     return t('CreateGameDialog.summary.prereleaseEvent');
   }

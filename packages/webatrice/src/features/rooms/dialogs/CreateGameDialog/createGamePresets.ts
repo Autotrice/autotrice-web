@@ -28,9 +28,11 @@ export interface CreateGameForm {
   gameTypeId: number | null;
   /** A prerelease event lobby (webatrice#268): the server seats the whole event and plays it as Swiss best-of-3. */
   prereleaseEvent: boolean;
+  /** A sealed Commander event: Commander decks from the sealed pool and one Commander game per pod. */
+  sealedCommander: boolean;
 }
 
-export type PresetId = 'commanderPod' | 'oneVsOne' | 'friendsOnly' | 'duelCommander' | 'prereleaseEvent';
+export type PresetId = 'commanderPod' | 'oneVsOne' | 'friendsOnly' | 'duelCommander' | 'prereleaseEvent' | 'sealedCommander';
 
 type PresetFields = Partial<Omit<CreateGameForm, 'description' | 'password' | 'gameTypeId' | 'joinAsJudge'>>;
 
@@ -50,6 +52,7 @@ const OPEN_TABLE: PresetFields = {
   shareDecklistsOnLoad: false,
   automateCardEffects: false,
   prereleaseEvent: false,
+  sealedCommander: false,
 };
 
 export const CREATE_GAME_PRESETS: readonly CreateGamePreset[] = [
@@ -86,6 +89,13 @@ export const CREATE_GAME_PRESETS: readonly CreateGamePreset[] = [
     format: 'any',
     needsRegistration: false,
   },
+  {
+    // A prerelease event with Commander decks: the server pairs 4-player pods at 40 life with commander rules.
+    id: 'sealedCommander',
+    fields: { ...OPEN_TABLE, maxPlayers: 2, startingLifeTotal: 20, prereleaseEvent: true, sealedCommander: true },
+    format: 'any',
+    needsRegistration: false,
+  },
 ];
 
 export const DEFAULT_PRESET_ID: PresetId = 'oneVsOne';
@@ -109,6 +119,7 @@ export function defaultCreateGameForm(isRegistered: boolean): CreateGameForm {
     joinAsJudge: false,
     gameTypeId: null,
     prereleaseEvent: false,
+    sealedCommander: false,
   };
 }
 
@@ -251,6 +262,7 @@ export function toCreateGameParams(form: CreateGameForm, isJudge: boolean): Crea
     // Not forced here: the form clamps this off when the server has no card scripts, which would refuse the game.
     automateCardEffects: form.automateCardEffects,
     prereleaseEvent: form.prereleaseEvent,
+    sealedCommander: form.sealedCommander,
   };
 }
 
@@ -269,6 +281,7 @@ export interface CreateGameSummary {
   hostWatches: boolean;
   hostJudges: boolean;
   prereleaseEvent: boolean;
+  sealedCommander: boolean;
 }
 
 export function summarizeCreateGame(
@@ -294,6 +307,7 @@ export function summarizeCreateGame(
     hostWatches: form.joinAsSpectator,
     hostJudges: ctx.isJudge && form.joinAsJudge,
     prereleaseEvent: form.prereleaseEvent,
+    sealedCommander: form.sealedCommander,
   };
 }
 

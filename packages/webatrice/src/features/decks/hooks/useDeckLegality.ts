@@ -11,6 +11,9 @@ export interface UseDeckLegality extends DeckLegality {
   loading: boolean;
   /** Prerelease decks: cards in the main deck, for the sealed summary (CR 100.2b minimum). */
   sealedMainCount?: number;
+  /** Sealed Commander: the deck size checked and the commander count, for the sealed summary. */
+  sealedTarget?: number;
+  sealedCommanderCount?: number;
 }
 
 const EMPTY_FACTS: ReadonlyMap<string, LegalityFacts | undefined> = new Map();
@@ -76,8 +79,13 @@ export function useDeckLegality(deck: HydratedDeck | null): UseDeckLegality {
   const result = useMemo(
     () => {
       if (sealed) {
-        const { mainCount, ...rest } = sealedLegality(deck?.cards ?? [], prerelease);
-        return { ...rest, sealedMainCount: mainCount };
+        const { mainCount, targetMain, commanderCount, ...rest } = sealedLegality(deck?.cards ?? [], prerelease);
+        return {
+          ...rest,
+          sealedMainCount: mainCount,
+          sealedTarget: targetMain,
+          ...(prerelease?.commander ? { sealedCommanderCount: commanderCount } : {}),
+        };
       }
       return deckLegality(deck?.cards ?? [], loading ? '' : format, facts?.byName ?? EMPTY_FACTS, rules?.rules);
     },

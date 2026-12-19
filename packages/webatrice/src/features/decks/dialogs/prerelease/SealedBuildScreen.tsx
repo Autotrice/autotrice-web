@@ -4,13 +4,24 @@ import { ArrowLeft, Minus, Plus } from 'lucide-react';
 
 import { BASIC_LANDS, type BasicLandName } from '../../prerelease/basicPrintings';
 import type { OpenedCard, SealedCard } from '../../prerelease/collation';
+import { basicIdentity, canBeCommander, identityOf, mayAddToDeck } from '../../prerelease/commanderSealed';
 import {
   COLOR_ORDER, CURVE_COLUMNS, deckColumns, mainDeckCount, poolOrder, type BasicCounts, type ColorKey,
 } from '../../prerelease/sealedBuild';
-import { SEALED_MIN_MAIN } from '../../prerelease/sealedValidation';
+import { COMMANDER_DECK_SIZE, SEALED_MIN_MAIN } from '../../prerelease/sealedValidation';
 import { SealedCardImage } from './SealedCardImage';
 import { SealedCardZoom, useSealedCardZoom } from './SealedCardZoom';
 import './PackOpening.css';
+
+export interface SealedCommanderProps {
+  /** Index in `cards` of the card chosen as commander, if any. */
+  commanderIndex: number | null;
+  onCommander: (index: number | null) => void;
+  /** Main-deck size to aim for, commander included. Defaults to 100. A Commander draft uses 60. */
+  deckSize?: number;
+  /** One copy of each non-basic (default true). A Commander draft allows duplicates. */
+  singleton?: boolean;
+}
 
 export interface SealedBuildScreenProps {
   /** Every opened card, in kitCards order; indices below point into it. */
@@ -22,6 +33,8 @@ export interface SealedBuildScreenProps {
   onBasic: (name: BasicLandName, delta: number) => void;
   /** Back to the packs; left out when there are none to go back to (a pool restored from the event). */
   onBack?: () => void;
+  /** Sealed Commander: the commander picker, 100-card target, singleton and colour identity. */
+  commander?: SealedCommanderProps;
   /** Name field, save button and status, rendered in the footer. */
   footer: React.ReactNode;
 }
@@ -69,16 +82,50 @@ const FILTER_SWATCH: Record<PoolFilter, string> = {
  * sorted by colour), the unused pool underneath. Clicking a card moves it across; basics are added with steppers.
  */
 export function SealedBuildScreen({
-  cards, inDeck, basics, basicPrintings, onToggle, onBasic, onBack, footer,
+  cards, inDeck, basics, basicPrintings, onToggle, onBasic, onBack, commander, footer,
 }: SealedBuildScreenProps) {
   const { t } = useTranslation();
   const [filter, setFilter] = useState<PoolFilter>('all');
+  const commanderIndex = commander?.commanderIndex ?? null;
+  const commanderCard = commanderIndex !== null ? cards[commanderIndex] : undefined;
+  const singleton = commander?.singleton !== false;
+  const identity = useMemo(() => identityOf(cards, commanderIndex), [cards, commanderIndex]);
+  const takenNames = useMemo(() => {
+    const names = new Set<string>();
+    if (!singleton) {
+      return names;
+    }
+    for (const i of inDeck) {
+      names.add(cards[i].name);
+    }
+    if (commanderCard) {
+      names.add(commanderCard.name);
+    }
+    return names;
+  }, [cards, inDeck, commanderCard, singleton]);
   const columns = useMemo(() => deckColumns(cards, inDeck), [cards, inDeck]);
-  const pool = useMemo(() => poolOrder(cards, inDeck, filter === 'all' ? undefined : filter), [cards, inDeck, filter]);
-  const count = mainDeckCount(inDeck, basics);
+  const hidden = useMemo(() => {
+    const set = new Set(inDeck);
+    if (commanderIndex !== null) {
+      set.add(commanderIndex);
+    }
+    return set;
+  }, [inDeck, commanderIndex]);
+  const pool = useMemo(() => poolOrder(cards, hidden, filter === 'all' ? undefined : filter), [cards, hidden, filter]);
+  const count = mainDeckCount(inDeck, basics) + (commanderCard ? 1 : 0);
+  const target = commander ? (commander.deckSize ?? COMMANDER_DECK_SIZE) : SEALED_MIN_MAIN;
   const creatures = [...inDeck].filter((i) => /\bCreature\b/.test((cards[i].typeLine ?? '').split('//')[0])).length;
   const lands = columns.lands.length + BASIC_LANDS.reduce((n, b) => n + basics[b], 0);
   const columnLabel = (key: (typeof CURVE_COLUMNS)[number]) => (key === 'lands' ? t('SealedBuildScreen.lands') : key);
+  const basicAllowed = (name: BasicLandName) => {
+    if (!commander || commanderIndex === null) {
+      return true;
+    }
+    const color = basicIdentity(name);
+    return color === '' || identity.has(color);
+  };
+  const cardAllowed = (index: number) =>
+    !commander || mayAddToDeck(cards[index], takenNames, identity, commanderIndex !== null);
 
   const zoom = useSealedCardZoom();
 
@@ -96,10 +143,14 @@ export function SealedBuildScreen({
               {t('SealedBuildScreen.backToPacks')}
             </button>
           )}
-          <span role="status" className={`text-sm font-semibold ${count >= SEALED_MIN_MAIN ? 'text-success' : 'text-text-primary'}`}>
-            {t('SealedBuildScreen.count', { count, min: SEALED_MIN_MAIN })}
+          <span role="status" className={`text-sm font-semibold ${count >= target ? 'text-success' : 'text-text-primary'}`}>
+            {t('SealedBuildScreen.count', { count, min: target })}
           </span>
-          <span className="text-xs text-text-muted">{t('SealedBuildScreen.shape', { creatures, lands })}</span>
+          <span className="text-xs text-text-muted">
+            {commander
+              ? t('SealedBuildScreen.shapeCommander', { creatures, lands })
+              : t('SealedBuildScreen.shape', { creatures, lands })}
+          </span>
           <ul className="ml-auto flex flex-wrap items-center gap-2" aria-label={t('SealedBuildScreen.basics')}>
             {BASIC_LANDS.map((name) => (
               <li key={name} className="flex items-center gap-0.5 rounded-md border border-border-subtle px-1 py-0.5 text-xs">
@@ -119,6 +170,7 @@ export function SealedBuildScreen({
                   type="button"
                   className="rounded p-0.5 text-text-muted hover:text-text-primary"
                   aria-label={t('SealedBuildScreen.addBasic', { name })}
+                  disabled={!basicAllowed(name)}
                   onClick={() => onBasic(name, 1)}
                 >
                   <Plus size={11} />
@@ -127,6 +179,29 @@ export function SealedBuildScreen({
             ))}
           </ul>
         </div>
+        {commander && (
+          <div className="flex flex-wrap items-center gap-2 px-5 pb-2" aria-label={t('SealedBuildScreen.commander')}>
+            <span className="text-xs font-semibold uppercase tracking-wider text-text-secondary">
+              {t('SealedBuildScreen.commander')}
+            </span>
+            <select
+              value={commanderIndex ?? ''}
+              onChange={(e) => commander.onCommander(e.target.value === '' ? null : Number(e.target.value))}
+              className="min-w-0 max-w-[22rem] rounded-md border border-border-subtle bg-bg-elevated px-2 py-1 text-xs text-text-primary"
+              aria-label={t('SealedBuildScreen.commander')}
+            >
+              <option value="">{t('SealedBuildScreen.noCommander')}</option>
+              {cards.map((c, i) => (canBeCommander(c) ? <option key={i} value={i}>{c.name}</option> : null))}
+            </select>
+            {commanderCard && (
+              <span className="text-xs text-text-muted">
+                {t('SealedBuildScreen.identity', {
+                  colors: [...identity].join('') || t('SealedBuildScreen.colorless'),
+                })}
+              </span>
+            )}
+          </div>
+        )}
         <div className="grid min-h-0 flex-1 grid-cols-7 gap-2 overflow-y-auto px-5 pb-4">
           {CURVE_COLUMNS.map((key) => {
             const basicEntries = key === 'lands' ? BASIC_LANDS.filter((b) => basics[b] > 0) : [];
@@ -209,8 +284,9 @@ export function SealedBuildScreen({
             <li key={i}>
               <button
                 type="button"
-                className={POOL_CARD_CLASS}
+                className={`${POOL_CARD_CLASS} ${cardAllowed(i) ? '' : 'cursor-not-allowed opacity-40'}`}
                 aria-label={t('SealedBuildScreen.add', { name: cards[i].name })}
+                disabled={!cardAllowed(i)}
                 onClick={() => {
                   zoom.clear();
                   onToggle(i);
