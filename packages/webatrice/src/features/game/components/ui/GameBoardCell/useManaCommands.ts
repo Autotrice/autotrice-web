@@ -10,6 +10,8 @@ export interface ManaCommands {
     choice: readonly string[] | undefined,
     onResult: (result: GameCommands.TapForManaResult) => void,
     sacrificeCardId?: number,
+    /** Key of a granted mana ability; wins over `abilityIndex` on the server. */
+    abilityKey?: string,
   ): void;
   undoMana(): void;
   payCost(params: GameCommands.PayCostParams, onResult: (result: GameCommands.PayCostResult) => void): void;
@@ -23,7 +25,7 @@ export function useManaCommands(gameId: number | undefined): ManaCommands | unde
       return undefined;
     }
     return {
-      tapForMana: (cardId, abilityIndex, choice, onResult, sacrificeCardId) =>
+      tapForMana: (cardId, abilityIndex, choice, onResult, sacrificeCardId, abilityKey) =>
         webClient.request.game.tapForMana(
           gameId,
           {
@@ -31,6 +33,7 @@ export function useManaCommands(gameId: number | undefined): ManaCommands | unde
             abilityIndex,
             choice: [...(choice ?? [])],
             ...(sacrificeCardId != null ? { sacrificeCardId } : {}),
+            ...(abilityKey ? { abilityKey } : {}),
           },
           onResult,
         ),

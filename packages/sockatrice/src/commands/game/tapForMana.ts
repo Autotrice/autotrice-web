@@ -19,6 +19,8 @@ export interface TapForManaOption {
   lifeCost: number;
   sacrificesSelf: boolean;
   triggerDamage: number;
+  /** Key of a granted mana ability; send it back as `abilityKey`. */
+  abilityKey?: string;
   /** MANA-SAC: the option's cost also sacrifices another permanent (the cost's words, e.g. "Creature"). */
   sacrificeCost?: string;
 }
@@ -36,6 +38,8 @@ export type TapForManaResult =
   | {
     status: 'needsChoice';
     abilityIndex: number;
+    /** Key of the granted mana ability to resend; absent for a printed one. */
+    abilityKey?: string;
     options: string[];
     amount: number;
     detailedOptions?: TapForManaOption[];
@@ -75,12 +79,15 @@ export function tapForMana(
               lifeCost: opt.lifeCost ?? 0,
               sacrificesSelf: opt.sacrificesSelf ?? false,
               triggerDamage: opt.triggerDamage ?? 0,
+              ...(opt.abilityKey ? { abilityKey: opt.abilityKey } : {}),
               ...(opt.sacrificeCost ? { sacrificeCost: opt.sacrificeCost } : {}),
             }))
             : undefined;
+          const abilityKey = resp.abilityKey || params.abilityKey;
           onResult({
             status: 'needsChoice',
             abilityIndex: resp.abilityIndex ?? params.abilityIndex ?? 0,
+            ...(abilityKey ? { abilityKey } : {}),
             options: [...resp.options],
             amount: resp.amount ?? 1,
             ...(detailedOptions ? { detailedOptions } : {}),
