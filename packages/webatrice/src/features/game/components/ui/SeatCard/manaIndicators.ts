@@ -329,6 +329,11 @@ function parseAddedManaFromText(text: string | undefined): ManaColorCode[] {
   return Array.from(found);
 }
 
+/** "{T}: Add one mana of any color that a land an opponent controls could produce." */
+const OPPONENT_LAND_COLORS = /mana of any color that a land an opponent controls could produce/i;
+/** "{T}: Add one mana of any type that a land you control could produce." */
+const OWN_LAND_TYPES = /any type that a land you control could produce/i;
+
 const ANY_COLOR_AURAS = new Set([
   'abundant growth',
   'fertile ground',
@@ -370,19 +375,6 @@ const GREEN_AURAS = new Set([
 const BONUS_GREEN_AURAS = new Set([
   'wild growth',
   'overgrowth',
-]);
-
-const KNOWN_PAIN_LANDS = new Set([
-  'adarkar wastes',
-  'battlefield forge',
-  'brushland',
-  'caves of koilos',
-  'karplusan forest',
-  'llanowar wastes',
-  'shivan reef',
-  'sulfurous springs',
-  'underground river',
-  'yavimaya coast',
 ]);
 
 export interface TapManaEntry {
@@ -570,8 +562,8 @@ function opponentLandColors(ctx: LandManaContext, depth: number): WubrgColor[] {
     if (oppCard.faceDown) {
       continue;
     }
-    const oppLower = boardCardFaceName(oppCard).toLowerCase();
-    if (oppLower === 'exotic orchard' || oppLower === 'reflecting pool') {
+    const oppText = getActiveFaceMeta(boardCardFaceName(oppCard), ctx.cardMetaByName.get(oppCard.name))?.text ?? '';
+    if (OPPONENT_LAND_COLORS.test(oppText) || OWN_LAND_TYPES.test(oppText)) {
       continue;
     }
     const oppRes = resolveLandManaInternal(oppCard, ctx.cardMetaByName.get(oppCard.name), oppCtx, depth + 1);
@@ -815,10 +807,9 @@ function resolveLandManaInternal(
   let handledDynamically = false;
 
   const text = face.text ?? '';
-  const lowerName = boardCardFaceName(card).toLowerCase();
 
   // 1. Commander color identity lands (Command Tower, Path of Ancestry, Opal Palace, etc.)
-  if (/commander'?s color identity/i.test(text) || lowerName === 'command tower' || lowerName === 'path of ancestry') {
+  if (/commander'?s color identity/i.test(text)) {
     handledDynamically = true;
     dynamic = true;
     if (ctx.commanderColorIdentity !== undefined) {
@@ -834,14 +825,14 @@ function resolveLandManaInternal(
         colors.add(c);
       }
     }
-  } else if (/mana of any color that a land an opponent controls could produce/i.test(text) || lowerName === 'exotic orchard') {
+  } else if (OPPONENT_LAND_COLORS.test(text)) {
     // 2. Exotic Orchard — inspect opponent lands non-recursively.
     handledDynamically = true;
     dynamic = true;
     for (const c of opponentLandColors(ctx, depth)) {
       colors.add(c);
     }
-  } else if (/any type that a land you control could produce/i.test(text) || lowerName === 'reflecting pool') {
+  } else if (OWN_LAND_TYPES.test(text)) {
     // 3. Reflecting Pool — union of mana types your other lands can produce.
     handledDynamically = true;
     dynamic = true;
@@ -853,7 +844,7 @@ function resolveLandManaInternal(
         if (card.id != null && ownCard.id === card.id) {
           continue;
         }
-        if (ownCard.name.toLowerCase() === 'reflecting pool') {
+        if (OWN_LAND_TYPES.test(getActiveFaceMeta(boardCardFaceName(ownCard), ctx.cardMetaByName.get(ownCard.name))?.text ?? '')) {
           continue;
         }
         const ownRes = resolveLandManaInternal(ownCard, ctx.cardMetaByName.get(ownCard.name), ctx, depth + 1);
@@ -869,7 +860,7 @@ function resolveLandManaInternal(
         }
       }
     }
-  } else if (/choose a color of a permanent you control/i.test(text) || lowerName === 'meteor crater') {
+  } else if (/choose a color of a permanent you control/i.test(text)) {
     // 4. Meteor Crater — color of any colored permanent you control.
     handledDynamically = true;
     dynamic = true;
@@ -884,26 +875,8 @@ function resolveLandManaInternal(
         }
       }
     }
-  } else if (/legendary creature you control'?s color identity/i.test(text) || lowerName === 'plaza of heroes') {
-    // 5. Plaza of Heroes — {C} plus color identity of legendary creatures you control.
-    handledDynamically = true;
-    dynamic = true;
-    colors.add('C');
-    for (const perm of ownBattlefield) {
-      if (perm.faceDown) {
-        continue;
-      }
-      const permFace = getActiveFaceMeta(perm.name, ctx.cardMetaByName.get(perm.name));
-      if (permFace && /\bLegendary\b/i.test(permFace.typeLine) && /\bCreature\b/i.test(permFace.typeLine)) {
-        for (const c of permFace.colorIdentity ?? []) {
-          if (isWubrg(c)) {
-            colors.add(c);
-          }
-        }
-      }
-    }
   } else if (/choose a color/i.test(text) && /chosen color/i.test(text)) {
-    // 6. Thriving lands & Baldur's Gate Gates (choose a color on ETB).
+    // 5. Thriving lands & Baldur's Gate Gates (choose a color on ETB).
     handledDynamically = true;
     dynamic = true;
     const fixedColors = parseAddedManaFromText(text);
@@ -925,7 +898,7 @@ function resolveLandManaInternal(
       hasDynamicWildcard = true;
     }
   } else if (/activate only if you control a swamp/i.test(text)) {
-    // 7. Tainted lands (Tainted Field, Tainted Isle, Tainted Peak, Tainted Wood).
+    // 6. Tainted lands (Tainted Field, Tainted Isle, Tainted Peak, Tainted Wood).
     handledDynamically = true;
     dynamic = true;
     colors.add('C');
@@ -935,7 +908,7 @@ function resolveLandManaInternal(
       }
     }
   } else if (/activate only if you control an? ([a-z]+) or an? ([a-z]+)/i.test(text)) {
-    // 8. Verge lands (e.g. Floodfarm Verge: "{T}: Add {W}. {T}: Add {U}. Activate only if you control a Plains or an Island.")
+    // 7. Verge lands (e.g. Floodfarm Verge: "{T}: Add {W}. {T}: Add {U}. Activate only if you control a Plains or an Island.")
     handledDynamically = true;
     dynamic = true;
     const lines = text.split('\n');
@@ -958,7 +931,7 @@ function resolveLandManaInternal(
       }
     }
   } else if (/activate only if you control an artifact/i.test(text) && /mana of any color/i.test(text)) {
-    // 9. Spire of Industry
+    // 8. Spire of Industry
     handledDynamically = true;
     dynamic = true;
     colors.add('C');
@@ -974,7 +947,7 @@ function resolveLandManaInternal(
         colors.add(c);
       }
     }
-  } else if (/devotion to that color/i.test(text) || lowerName === 'nykthos, shrine to nyx') {
+  } else if (/devotion to that color/i.test(text)) {
     // Nykthos, Shrine to Nyx — {C} plus any color you have devotion to on your battlefield.
     handledDynamically = true;
     dynamic = true;
@@ -997,7 +970,7 @@ function resolveLandManaInternal(
       }
     }
   } else if (/mana of any (?:one )?color/i.test(text)) {
-    // 10. Static any-color lands (City of Brass, Mana Confluence, Cavern of Souls, etc.)
+    // 9. Static any-color lands (City of Brass, Mana Confluence, Cavern of Souls, etc.)
     handledDynamically = true;
     for (const c of WUBRG_ORDER) {
       colors.add(c);
@@ -1089,14 +1062,9 @@ function resolveNonLandMana(
   }
 
   const combined = effects.join('\n');
-  const lowerName = boardCardFaceName(card).toLowerCase();
 
   // 1. Bloom Tender / Faeburrow Elder — adds one mana of EACH color among permanents you control.
-  if (
-    /for each color among permanents you control,\s*add one mana of that color/i.test(combined)
-    || lowerName === 'bloom tender'
-    || lowerName === 'faeburrow elder'
-  ) {
+  if (/for each color among permanents you control,\s*add one mana of that color/i.test(combined)) {
     const permColors = ownPermanentColors(ctx.ownBattlefield, ctx.cardMetaByName, card, meta);
     const indicator: LandManaIndicator = { colors: permColors, dynamic: true };
     const tap: TapManaProduction | null = permColors.length > 0
@@ -1106,10 +1074,7 @@ function resolveNonLandMana(
   }
 
   // 2. Sanctum Weaver — adds X mana of any one color, where X is enchantments you control.
-  if (
-    /add x mana of any one color,\s*where x is the number of enchantments you control/i.test(combined)
-    || lowerName === 'sanctum weaver'
-  ) {
+  if (/add x mana of any one color,\s*where x is the number of enchantments you control/i.test(combined)) {
     const count = countOwnPermanentsByType(ctx.ownBattlefield, ctx.cardMetaByName, /\bEnchantment\b/i, card, meta);
     const indicator: LandManaIndicator = {
       colors: WUBRG_ORDER,
@@ -1123,7 +1088,7 @@ function resolveNonLandMana(
   }
 
   // 3. Arcane Signet / Commander's Sphere — commander's color identity.
-  if (/commander'?s color identity/i.test(combined) || lowerName === 'arcane signet') {
+  if (/commander'?s color identity/i.test(combined)) {
     const options: ManaColorCode[] = ctx.commanderColorIdentity !== undefined
       ? [...ctx.commanderColorIdentity]
       : [...WUBRG_ORDER];
@@ -1135,7 +1100,7 @@ function resolveNonLandMana(
   }
 
   // 4. Fellwar Stone — any color an opponent's land could produce.
-  if (/mana of any color that a land an opponent controls could produce/i.test(combined) || lowerName === 'fellwar stone') {
+  if (OPPONENT_LAND_COLORS.test(combined)) {
     const options = opponentLandColors(ctx, 0);
     const indicator: LandManaIndicator = { colors: options, dynamic: true };
     const tap: TapManaProduction | null = options.length > 0
@@ -1457,21 +1422,17 @@ export function resolveLandTapSideEffect(
   cardName: string,
   meta: SeatCardMeta | undefined,
 ): LandTapSideEffect | null {
-  const lower = cardName.toLowerCase();
   const face = getActiveFaceMeta(cardName, meta);
   const text = face?.text ?? '';
 
-  if (lower === 'city of brass' || /becomes tapped,\s*it deals 1 damage to you/i.test(text)) {
+  if (/becomes tapped,\s*it deals 1 damage to you/i.test(text)) {
     return { lifeLossOn: 'any', lifeLossAmount: 1 };
   }
-  if (lower === 'forbidden orchard' || /target opponent creates a 1\/1 colorless spirit/i.test(text)) {
+  if (/target opponent creates a 1\/1 colorless spirit/i.test(text)) {
     return { chatNote: 'Forbidden Orchard: Target opponent creates a 1/1 colorless Spirit creature token.' };
   }
   if (
-    lower === 'starting town'
-    || lower === 'mana confluence'
-    || KNOWN_PAIN_LANDS.has(lower)
-    || (/deals 1 damage to you/i.test(text) && /\bAdd\s+\{C\}/i.test(text))
+    (/deals 1 damage to you/i.test(text) && /\bAdd\s+\{C\}/i.test(text))
     || (/pay 1 life:\s*add one mana of any color/i.test(text))
   ) {
     return { lifeLossOn: 'colored', lifeLossAmount: 1 };
