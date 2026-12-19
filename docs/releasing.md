@@ -19,6 +19,12 @@ The app version is derived, never committed:
 
 That means no Version Packages PR is needed for the app. `@autotrice/data` and `@autotrice/sockatrice` are published packages and still use changesets and the Version Packages PR. Changesets still bumps the app's `package.json` version when that PR merges, but that number is not the release version: the `prod-*` tags are.
 
+## Branches
+
+- `dev` is the integration branch: work lands there first, and its pushes run Web Tests and deploy the dev site (the Cloudflare Pages production branch).
+- `main` is the stable line and the release trigger: move `dev` into `main` manually or on a cadence, and each move cuts a release.
+- `prod-*` tags are the production releases, promoted from a stage-tested release.
+
 ## Pipeline
 
 1. **Merge to main** → Web Tests runs → `release.yml` starts on success.

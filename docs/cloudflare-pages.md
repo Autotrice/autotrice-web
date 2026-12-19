@@ -22,8 +22,8 @@ The examples use `autotrice.example` for the client and `autotrice-server.exampl
 
 ## The Pages project
 
-1. Connect the repository with Cloudflare's GitHub app; production branch `main`. Every other branch gets a
-   preview URL.
+1. Connect the repository with Cloudflare's GitHub app; production branch `dev` (the integration
+   branch users actually play on). `main` and every other branch gets a preview URL.
 2. Build settings:
    - **Build command**:
      `npm ci --ignore-scripts && npm run -w @autotrice/sockatrice proto:generate && npm run -w @autotrice/web prebuild && npm run build`
