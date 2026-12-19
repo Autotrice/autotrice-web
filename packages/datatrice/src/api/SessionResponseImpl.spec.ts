@@ -16,11 +16,13 @@ import {
   Response_DeckShareCreateSchema,
   Response_DeckShareListSchema,
   Response_GetGamesOfUserSchema,
+  Response_PrivateChatHistorySchema,
   Response_ReplayDownloadSchema,
   Response_ResponseCode,
   ServerInfo_DeckShareSummarySchema,
   ServerInfo_DeckStorage_TreeItemSchema,
   ServerInfo_PlayerPropertiesSchema,
+  ServerInfo_PrivateChatMessageSchema,
   ServerInfo_ReplayMatchSchema,
   ServerInfo_ReportSchema,
   ServerInfo_UserSchema,
@@ -446,6 +448,24 @@ describe('SessionResponseImpl forwards', () => {
     const { impl, dispatch } = setup();
     impl.privateMessageFailed('alice', 'hi', 18);
     expect(dispatch).toHaveBeenCalledWith(ServerActions.privateMessageFailed({ userName: 'alice', message: 'hi', responseCode: 18 }));
+  });
+
+  it('privateChatHistoryListed forwards the page with the request id', () => {
+    const { impl, dispatch } = setup();
+    const messages = [create(ServerInfo_PrivateChatMessageSchema, { time: 10n, senderName: 'bob', message: 'hi' })];
+    const response = create(Response_PrivateChatHistorySchema, { messages, hasMore: true });
+    impl.privateChatHistoryListed('bob', response, 'req-1');
+    expect(dispatch).toHaveBeenCalledWith(ServerActions.privateChatHistoryListed({
+      userName: 'bob', messages, hasMore: true, requestId: 'req-1',
+    }));
+  });
+
+  it('privateChatHistoryUnavailable stores the refusal code', () => {
+    const { impl, dispatch } = setup();
+    impl.privateChatHistoryUnavailable('bob', Response_ResponseCode.RespNameNotFound);
+    expect(dispatch).toHaveBeenCalledWith(ServerActions.privateChatHistoryUnavailable({
+      userName: 'bob', responseCode: Response_ResponseCode.RespNameNotFound,
+    }));
   });
 
   it('getGamesOfUserPending / getGamesOfUserFailed dispatch the request lifecycle actions', () => {

@@ -52,6 +52,10 @@ export interface ServerState {
   privateChatNotices: {
     [userName: string]: PrivateChatNotice[];
   };
+  /** Paged server-held history for a private conversation, keyed by peer. */
+  privateChatHistory: {
+    [userName: string]: PrivateChatHistory;
+  };
   userInfo: {
     [userName: string]: ServerInfo_User;
   };
@@ -121,6 +125,19 @@ export interface PrivateChatNotice {
 export type PrivateConversationEntry =
   | { type: 'message'; message: PrivateMessage }
   | { type: 'notice'; notice: PrivateChatNotice };
+
+export type PrivateChatHistoryStatus = 'loading' | 'loaded' | 'unavailable';
+
+/** The state of the server-held history page for one peer. */
+export interface PrivateChatHistory {
+  state: PrivateChatHistoryStatus;
+  /** The server held older messages when the last page was cut. */
+  hasMore: boolean;
+  /** Unix seconds of the oldest returned message: the next request's `before`. */
+  oldestTime: number;
+  /** Why the server refused, when state is 'unavailable'. */
+  responseCode?: number;
+}
 
 export interface ServerStateStatus {
   connectionAttemptMade: boolean;

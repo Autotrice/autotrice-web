@@ -11,7 +11,8 @@ import { SortUtil } from '../../common';
 import { Enriched } from '../../types';
 import { ServerCapability, serverSupports } from './server.capabilities';
 import {
-  GamesOfUserStatus, PrivateChatNotice, PrivateConversationEntry, PrivateMessage, ServerState, UserInvestigation,
+  GamesOfUserStatus, PrivateChatHistory, PrivateChatNotice, PrivateConversationEntry, PrivateMessage, ServerState,
+  UserInvestigation,
 } from './server.interfaces';
 import { EMPTY_LATENCY, HEALTHY_CONNECTION_HEALTH } from './server.reducer.connection';
 import { reportSelectors } from './server.selectors.reports';
@@ -182,6 +183,10 @@ export const Selectors = {
   // referential equality in memoized selectors.
   getPrivateMessagesForUser: ({ server }: State, userName: string): PrivateMessage[] =>
     server.messages[userName] ?? EMPTY_MESSAGES,
+
+  /** The paged server-held history entry for a peer, or undefined until one is requested. */
+  getPrivateChatHistory: ({ server }: State, userName: string): PrivateChatHistory | undefined =>
+    server.privateChatHistory[userName],
 
   getPrivateConversation: createSelector(
     [

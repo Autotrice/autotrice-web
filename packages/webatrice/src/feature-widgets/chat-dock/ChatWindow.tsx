@@ -142,9 +142,11 @@ export default function ChatWindow({ name, focusSeq, registerInput, onMinimise, 
               peerName={name}
               selfName={peer.currentUser?.name ?? null}
               entries={peer.conversation}
+              history={peer.history}
               isOnline={peer.isOnline}
               isIgnored={peer.isIgnored}
               onSend={peer.onSendMessage}
+              onLoadOlder={peer.onLoadOlder}
             />
           </ReportChatScope>
         </div>

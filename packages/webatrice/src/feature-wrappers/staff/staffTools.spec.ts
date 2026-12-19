@@ -35,6 +35,12 @@ describe('STAFF_COMMAND_REQUIRES', () => {
     });
   });
 
+  it('gates removeUserBanner behind the moderation tools', () => {
+    expect(STAFF_COMMAND_REQUIRES.removeUserBanner).toBe(ServerCapability.MODERATION_TOOLS);
+    expect(commandsSupported(['removeUserBanner'], v30)).toBe(false);
+    expect(commandsSupported(['removeUserBanner'], v31)).toBe(true);
+  });
+
   it('checks every command a part uses', () => {
     const cardArtOnly: CapabilityCheck = (requirement) => requirement === SERVER_BASELINE || requirement === ServerCapability.CARD_ART;
     expect(commandsSupported(['listCardArtRules', 'getUserInfo'], cardArtOnly)).toBe(true);

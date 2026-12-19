@@ -52,6 +52,7 @@ export const initialState: ServerState = {
   locale: undefined,
   messages: {},
   privateChatNotices: {},
+  privateChatHistory: {},
   userInfo: {},
   notifications: [],
   serverShutdown: null,

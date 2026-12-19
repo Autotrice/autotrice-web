@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ImageOff, KeyRound, RefreshCw, Search } from 'lucide-react';
+import { ImageOff, KeyRound, RectangleHorizontal, RefreshCw, Search } from 'lucide-react';
 
 import { Button, IconButton, TextInput } from '@app/components';
 import { AlertDialog, ConfirmDialog } from '@app/dialogs';
@@ -75,9 +75,15 @@ const ModerationContent = () => {
     ? t('ModerationPage.needsServer')
     : (moderation.staffLogins?.length ? undefined : t('ModerationPage.staff.empty'));
 
-  const confirmText = moderation.confirm === 'resetPassword'
-    ? { title: t('ModerationPage.confirm.resetTitle'), message: t('ModerationPage.confirm.reset', { userName: currentUser }) }
-    : { title: t('ModerationPage.confirm.avatarTitle'), message: t('ModerationPage.confirm.avatar', { userName: currentUser }) };
+  const confirmText = (() => {
+    if (moderation.confirm === 'resetPassword') {
+      return { title: t('ModerationPage.confirm.resetTitle'), message: t('ModerationPage.confirm.reset', { userName: currentUser }) };
+    }
+    if (moderation.confirm === 'removeBanner') {
+      return { title: t('ModerationPage.confirm.bannerTitle'), message: t('ModerationPage.confirm.banner', { userName: currentUser }) };
+    }
+    return { title: t('ModerationPage.confirm.avatarTitle'), message: t('ModerationPage.confirm.avatar', { userName: currentUser }) };
+  })();
 
   return (
     <>
@@ -172,6 +178,16 @@ const ModerationContent = () => {
                   onClick={() => moderation.requestConfirm('removeAvatar')}
                 >
                   {t('ModerationPage.action.removeAvatar')}
+                </Button>
+              )}
+              {moderation.canRemoveBanner && (
+                <Button
+                  size="sm"
+                  icon={<RectangleHorizontal size={13} aria-hidden />}
+                  disabled={!currentUser}
+                  onClick={() => moderation.requestConfirm('removeBanner')}
+                >
+                  {t('ModerationPage.action.removeBanner')}
                 </Button>
               )}
             </>
