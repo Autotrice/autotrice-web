@@ -44,6 +44,25 @@ describe.each([['tile', DeckTile], ['row', DeckListRow]] as const)('Deck%s', (_k
     expect(onPrefetch).toHaveBeenCalledTimes(2);
   });
 
+  it('offers a labelled selection control that toggles without opening the deck', () => {
+    const a = actions();
+    const onToggle = vi.fn();
+    render(<Item view={view} actions={a} selection={{ selected: false, onToggle }} />);
+    const toggle = screen.getByRole('button', { name: 'Decks.selection.toggle' });
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(toggle);
+    expect(onToggle).toHaveBeenCalledOnce();
+    expect(a.onOpen).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'DeckTile.open' }));
+    expect(a.onOpen).toHaveBeenCalledOnce();
+  });
+
+  it('marks a selected deck with the selected class and pressed control', () => {
+    render(<Item view={view} actions={actions()} selection={{ selected: true, onToggle: vi.fn() }} />);
+    expect(screen.getByRole('article', { name: 'Atraxa' })).toHaveClass('ring-accent/60');
+    expect(screen.getByRole('button', { name: 'Decks.selection.toggle' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('offers every action from a visible menu button', () => {
     const a = actions();
     render(<Item view={view} actions={a} />);
