@@ -31,11 +31,9 @@ const SOURCES = [
   'SeatCard/counterRules.ts',
   'SeatCard/enchantressRules.ts',
   'SeatCard/landSearchRules.ts',
-  'SeatCard/interactionSpells.ts',
   'PlayerBoard/useCounterManipulation.ts',
   'PlayerBoard/useEnchantressPayoffs.ts',
   'PlayerBoard/useLandSearch.ts',
-  'PlayerBoard/useInteractionSpells.ts',
 ];
 
 const NAME_SHAPE = /^[a-z][a-z ,'-]+$/;
