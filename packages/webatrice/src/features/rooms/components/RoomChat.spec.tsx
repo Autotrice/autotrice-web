@@ -7,6 +7,7 @@ import {
   Event_RoomSay_RoomMessageType,
   Event_RoomSaySchema,
   ServerInfo_RoomChannelSchema,
+  ServerInfo_RoomChannel_AccessLevel as ChannelAccess,
   ServerInfo_User_UserLevelFlag as Level,
   type ServerInfo_RoomChannel,
 } from '@autotrice/sockatrice/generated';
@@ -43,9 +44,9 @@ const makeChannelMessage = (overrides: Partial<ChannelMessage> = {}): ChannelMes
   ...overrides,
 });
 
-function renderChat(messages: Message[] = [], onSay = vi.fn()) {
+function renderChat(messages: Message[] = [], onSay = vi.fn(), onChannelSay = vi.fn()) {
   return renderWithProviders(
-    <RoomChat roomId={1} roomName="Main" messages={messages} users={{}} onSay={onSay} />,
+    <RoomChat roomId={1} roomName="Main" messages={messages} users={{}} onSay={onSay} onChannelSay={onChannelSay} />,
     { preloadedState: connectedState },
   );
 }
@@ -54,16 +55,32 @@ function renderChannelChat({
   channels = [],
   channelMessages = {},
   messages = [],
+  onChannelSay = vi.fn(),
+  userLevel,
 }: {
   channels?: ServerInfo_RoomChannel[];
   channelMessages?: RoomsState['channelMessages'];
   messages?: Message[];
+  onChannelSay?: (channelId: string, message: string) => void;
+  userLevel?: number;
 }) {
+  const serverState = userLevel === undefined
+    ? connectedState.server
+    : { ...(connectedState.server as NonNullable<typeof connectedState.server>), user: makeUser({ userLevel }) };
   return renderWithProviders(
-    <RoomChat roomId={1} roomName="Main" messages={messages} channels={channels} users={{}} onSay={vi.fn()} />,
+    <RoomChat
+      roomId={1}
+      roomName="Main"
+      messages={messages}
+      channels={channels}
+      users={{}}
+      onSay={vi.fn()}
+      onChannelSay={onChannelSay}
+    />,
     {
       preloadedState: {
         ...connectedState,
+        server: serverState,
         rooms: { ...(connectedState.rooms as RoomsState), channelMessages },
       },
     },
@@ -72,7 +89,7 @@ function renderChannelChat({
 
 describe('RoomChat', () => {
   it.each([{ messages: undefined }, { messages: [] }])('shows the empty log when messages are $messages', ({ messages }) => {
-    renderWithProviders(<RoomChat roomId={1} roomName="Main" messages={messages} users={{}} onSay={vi.fn()} />);
+    renderWithProviders(<RoomChat roomId={1} roomName="Main" messages={messages} users={{}} onSay={vi.fn()} onChannelSay={vi.fn()} />);
     expect(within(screen.getByRole('log')).getByText('RoomChat.empty')).toBeInTheDocument();
   });
 
@@ -182,6 +199,7 @@ describe('RoomChat', () => {
         messages={[]}
         users={{ alice: makeUser({ name: 'alice' }), bob: makeUser({ name: 'bob' }) }}
         onSay={vi.fn()}
+        onChannelSay={vi.fn()}
       />,
       { preloadedState: connectedState },
     );
@@ -244,6 +262,74 @@ describe('RoomChat', () => {
       expect(screen.getByText('RoomChat.noChannelMessages')).toBeInTheDocument();
     });
 
+    it('submits a channel draft through onChannelSay and clears only that channel', () => {
+      const onChannelSay = vi.fn();
+      renderChannelChat({ channels, onChannelSay });
+      const input = screen.getByRole('combobox');
+
+      fireEvent.change(input, { target: { value: 'main draft' } });
+      fireEvent.click(screen.getByRole('tab', { name: 'Deck Discussion' }));
+      fireEvent.change(input, { target: { value: '  deck draft  ' } });
+      fireEvent.click(screen.getByRole('tab', { name: 'Rules' }));
+      fireEvent.change(input, { target: { value: 'rules draft' } });
+      fireEvent.click(screen.getByRole('tab', { name: 'Deck Discussion' }));
+
+      expect(input).toHaveValue('  deck draft  ');
+      fireEvent.submit(input);
+
+      expect(onChannelSay).toHaveBeenCalledWith('deck-discussion', 'deck draft');
+      expect(input).toHaveValue('');
+
+      fireEvent.click(screen.getByRole('tab', { name: 'Rules' }));
+      expect(input).toHaveValue('rules draft');
+      fireEvent.click(screen.getByRole('tab', { name: 'RoomChat.mainChannel' }));
+      expect(input).toHaveValue('main draft');
+    });
+
+    it('disables the composer with a hint when the selected channel is read-only', () => {
+      renderChannelChat({
+        channels: [makeChannel({ id: 'rules', displayName: 'Rules', accessLevel: ChannelAccess.Registered })],
+      });
+
+      fireEvent.click(screen.getByRole('tab', { name: 'Rules' }));
+
+      expect(screen.getByRole('combobox')).toBeDisabled();
+      expect(screen.getByText('RoomChat.channelReadOnly')).toBeInTheDocument();
+    });
+
+    it('enables the composer when the user meets the channel write level', () => {
+      renderChannelChat({
+        channels: [makeChannel({ id: 'rules', displayName: 'Rules', accessLevel: ChannelAccess.Registered })],
+        userLevel: Level.IsRegistered,
+      });
+
+      fireEvent.click(screen.getByRole('tab', { name: 'Rules' }));
+
+      expect(screen.getByRole('combobox')).toBeEnabled();
+      expect(screen.queryByText('RoomChat.channelReadOnly')).not.toBeInTheDocument();
+    });
+
+    it('renders a channel failure notice in that channel, not in Main', () => {
+      const { store } = renderChannelChat({ channels });
+      fireEvent.click(screen.getByRole('tab', { name: 'Deck Discussion' }));
+
+      act(() => {
+        store.dispatch(rooms.Actions.channelSayFailed({
+          roomId: 1,
+          channelId: 'deck-discussion',
+          message: 'hello',
+          responseCode: 4,
+          failure: WebsocketTypes.CommandFailure.Timeout,
+          timeReceived: 1,
+        }));
+      });
+
+      expect(screen.getByText('RoomChat.channelNotSent')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('tab', { name: 'RoomChat.mainChannel' }));
+      expect(screen.queryByText('RoomChat.channelNotSent')).not.toBeInTheDocument();
+    });
+
     it('renders a channel history line muted like Main history', () => {
       const { container } = renderChannelChat({
         channels,
@@ -291,7 +377,7 @@ describe('RoomChat', () => {
     };
 
     const renderWithUsers = (lines = messages()) =>
-      renderWithProviders(<RoomChat roomId={1} roomName="Main" messages={lines} users={users} onSay={vi.fn()} />, {
+      renderWithProviders(<RoomChat roomId={1} roomName="Main" messages={lines} users={users} onSay={vi.fn()} onChannelSay={vi.fn()} />, {
         preloadedState: connectedState,
       });
 
@@ -343,7 +429,7 @@ describe('RoomChat', () => {
       expect(screen.queryByText(/guest says hi/)).not.toBeInTheDocument();
 
       const { guest: _left, ...remaining } = users;
-      rerender(<RoomChat roomId={1} roomName="Main" messages={lines} users={remaining} onSay={vi.fn()} />);
+      rerender(<RoomChat roomId={1} roomName="Main" messages={lines} users={remaining} onSay={vi.fn()} onChannelSay={vi.fn()} />);
 
       expect(screen.queryByText(/guest says hi/)).not.toBeInTheDocument();
     });
@@ -355,7 +441,7 @@ describe('RoomChat', () => {
       await act(async () => {
         await setPreferences({ ignoreUnregisteredUsers: true });
       });
-      rerender(<RoomChat roomId={1} roomName="Main" messages={lines} users={users} onSay={vi.fn()} />);
+      rerender(<RoomChat roomId={1} roomName="Main" messages={lines} users={users} onSay={vi.fn()} onChannelSay={vi.fn()} />);
 
       expect(screen.getByText(/guest says hi/)).toBeInTheDocument();
     });
@@ -383,11 +469,13 @@ describe('RoomChat rendering', () => {
     }));
     const users = {};
     const onSay = vi.fn();
-    const { rerender } = renderWithProviders(<RoomChat roomId={1} roomName="Main" messages={messages} users={users} onSay={onSay} />);
+    const { rerender } = renderWithProviders(
+      <RoomChat roomId={1} roomName="Main" messages={messages} users={users} onSay={onSay} onChannelSay={vi.fn()} />,
+    );
     const before = Array.from(screen.getByRole('log').children);
     const format = vi.spyOn(chatContext, 'chatLineTime');
     const advanced = [...messages.slice(1), makeMessage({ id: 1000, message: 'new line' })];
-    rerender(<RoomChat roomId={1} roomName="Main" messages={advanced} users={users} onSay={onSay} />);
+    rerender(<RoomChat roomId={1} roomName="Main" messages={advanced} users={users} onSay={onSay} onChannelSay={vi.fn()} />);
     const after = Array.from(screen.getByRole('log').children);
     expect(after).toHaveLength(1000);
     before.slice(1).forEach((node, index) => expect(after[index]).toBe(node));
@@ -408,7 +496,16 @@ describe('RoomChat rendering', () => {
     expect(map).not.toHaveBeenCalled();
     expect(format).not.toHaveBeenCalled();
     expect(log.scrollTop).toBe(10);
-    rerender(<RoomChat roomId={1} roomName="Main" messages={[...messages, makeMessage({ id: 2 })]} users={{}} onSay={vi.fn()} />);
+    rerender(
+      <RoomChat
+        roomId={1}
+        roomName="Main"
+        messages={[...messages, makeMessage({ id: 2 })]}
+        users={{}}
+        onSay={vi.fn()}
+        onChannelSay={vi.fn()}
+      />,
+    );
     expect(log.scrollTop).toBe(200);
   });
 });

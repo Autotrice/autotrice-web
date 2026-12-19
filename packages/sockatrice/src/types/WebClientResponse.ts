@@ -205,6 +205,9 @@ export interface IRoomResponse<T extends RoomEventMap = WebSocketRoomResponseOve
     message: T[KeyOf<RoomEventMap, Event_RoomChannelSay>] & { timeReceived: number },
   ): void;
   roomSayFailed?(roomId: number, message: string, responseCode: number, failure?: CommandFailure): void;
+  channelSayFailed?(
+    roomId: number, channelId: string, message: string, responseCode: number, failure?: CommandFailure
+  ): void;
   userJoined(roomId: number, user: ServerInfo_User): void;
   userLeft(roomId: number, name: string): void;
   removeMessages(roomId: number, name: string, amount: number): void;

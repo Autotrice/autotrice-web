@@ -17,7 +17,7 @@ function RoomLists() {
   const messages = useAppSelector((state) => rooms.Selectors.getRoomMessages(state, 1));
   return <>
     <RoomUsers roomId={1} roomName={room.info.name} />
-    <RoomChat roomId={1} roomName={room.info.name} users={room.users} messages={messages} onSay={onSay} />
+    <RoomChat roomId={1} roomName={room.info.name} users={room.users} messages={messages} onSay={onSay} onChannelSay={vi.fn()} />
   </>;
 }
 

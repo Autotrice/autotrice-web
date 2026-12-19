@@ -1,11 +1,24 @@
 import type { CaseReducer, PayloadAction } from '@reduxjs/toolkit';
 import { create } from '@bufbuild/protobuf';
 import { App, Enriched } from '../../types';
-import { Event_RoomSaySchema, ServerInfo_Game, ServerInfo_Room, ServerInfo_User } from '@autotrice/sockatrice/generated';
+import {
+  Event_RoomChannelSaySchema,
+  Event_RoomSaySchema,
+  ServerInfo_Game,
+  ServerInfo_Room,
+  ServerInfo_User,
+} from '@autotrice/sockatrice/generated';
 
 import { normalizeRoomInfo, normalizeUserMessage } from '../../common';
 
-import type { GameFilters, JoinGameError, JoinRoomFailedPayload, RoomCommandFailedPayload, RoomsState } from './rooms.interfaces';
+import type {
+  GameFilters,
+  JoinGameError,
+  JoinRoomFailedPayload,
+  RoomChannelCommandFailedPayload,
+  RoomCommandFailedPayload,
+  RoomsState,
+} from './rooms.interfaces';
 import { DEFAULT_GAME_FILTERS } from './gameFilters';
 
 export const MAX_ROOM_MESSAGES = 1000;
@@ -134,6 +147,18 @@ export const roomSayFailed: CaseReducer<
   const { roomId, timeReceived, failure } = action.payload;
   appendMessage(state, roomId, {
     ...create(Event_RoomSaySchema, { name: '', message: '' }),
+    timeReceived,
+    ...(failure ? { notice: 'notSent' as const, failure } : { notice: 'chatFlood' as const }),
+  });
+};
+
+export const channelSayFailed: CaseReducer<
+  RoomsState,
+  PayloadAction<RoomChannelCommandFailedPayload>
+> = (state, action) => {
+  const { roomId, channelId, timeReceived, failure } = action.payload;
+  appendChannelMessage(state, roomId, channelId, {
+    ...create(Event_RoomChannelSaySchema, { channelId, name: '', message: '' }),
     timeReceived,
     ...(failure ? { notice: 'notSent' as const, failure } : { notice: 'chatFlood' as const }),
   });
@@ -279,6 +304,7 @@ export const inlineReducers = {
   addMessage,
   addChannelMessage,
   roomSayFailed,
+  channelSayFailed,
   updateGames,
   userJoined,
   userLeft,

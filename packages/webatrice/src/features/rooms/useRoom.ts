@@ -16,6 +16,7 @@ export interface UseRoomResult {
   roomMessages: Message[] | undefined;
   roomChannels: ServerInfo_RoomChannel[];
   handleRoomSay: (args: { message: string }) => void;
+  handleChannelSay: (channelId: string, message: string) => void;
   handleCreateGame: (params: CreateGameParams) => void;
 }
 
@@ -45,9 +46,15 @@ export function useRoom(): UseRoomResult {
     }
   }, [webClient, roomId]);
 
+  const handleChannelSay = useCallback((channelId: string, message: string) => {
+    if (message) {
+      webClient.request.rooms.roomChannelSay(roomId, channelId, message);
+    }
+  }, [webClient, roomId]);
+
   const handleCreateGame = useCallback((params: CreateGameParams) => {
     webClient.request.rooms.createGame(roomId, params);
   }, [webClient, roomId]);
 
-  return { roomId, room, roomMessages, roomChannels, handleRoomSay, handleCreateGame };
+  return { roomId, room, roomMessages, roomChannels, handleRoomSay, handleChannelSay, handleCreateGame };
 }

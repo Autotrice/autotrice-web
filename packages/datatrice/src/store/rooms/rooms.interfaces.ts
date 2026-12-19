@@ -27,6 +27,12 @@ export interface JoinRoomFailedPayload extends RoomCommandFailedPayload {
   userInitiated: boolean;
 }
 
+export interface RoomChannelCommandFailedPayload extends RoomCommandFailedPayload {
+  channelId: string;
+  message: string;
+  timeReceived: number;
+}
+
 export interface JoinGameError {
   requestId?: string;
   failure?: WebsocketTypes.CommandFailure;

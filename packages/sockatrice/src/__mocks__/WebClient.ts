@@ -115,6 +115,7 @@ const room = {
   addMessage: vi.fn(),
   addChannelMessage: vi.fn(),
   roomSayFailed: vi.fn(),
+  channelSayFailed: vi.fn(),
   userJoined: vi.fn(),
   userLeft: vi.fn(),
   removeMessages: vi.fn(),
