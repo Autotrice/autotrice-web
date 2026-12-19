@@ -20,7 +20,7 @@ import {
   describeLandSearchTarget,
   resolveFetchlandSpec,
 } from '../../ui/SeatCard/landSearchRules';
-import { counterAbilitiesForCard, type CounterAbilityId } from '../../ui/SeatCard/counterRules';
+import { counterAbilitiesForCard } from '../../ui/SeatCard/counterRules';
 import { enchantressAbilitiesForCard, type EnchantressAbilityId } from '../../ui/SeatCard/enchantressRules';
 import { isLethalDamage } from '../../ui/SeatCard/damage';
 import { changeArtStore } from '../../../dialogs/ChangeArtDialog/changeArtStore';
@@ -30,21 +30,6 @@ import { faceBasePT } from '../CardContextMenu/castFaces';
 import { ContextMenuPopup, type ContextMenuItem } from '../ContextMenu/ContextMenu';
 import { useCardSupportTokens } from './useCardSupportTokens';
 import { buildRelatedActionItems } from '../CardContextMenu/relatedCardActions';
-
-function counterAbilityLabel(t: TFunction, id: CounterAbilityId): string {
-  switch (id) {
-    case 'power_conduit': return t('CounterBanner.abilityPowerConduit');
-    case 'hex_parasite': return t('CounterBanner.abilityHexParasite');
-    case 'thrull_parasite_remove': return t('CounterBanner.abilityThrullRemove');
-    case 'thrull_parasite_extort': return t('CounterBanner.abilityThrullExtort');
-    case 'oaka_draw': return t('CounterBanner.abilityOakaDraw');
-    case 'satsuki_lore': return t('CounterBanner.abilitySatsukiLore');
-    case 'scholar_search': return t('CounterBanner.abilityScholarSearch');
-    case 'sigurd_boast': return t('CounterBanner.abilitySigurdBoast');
-    case 'xavier_populate': return t('CounterBanner.abilityXavierPopulate');
-    case 'xavier_proliferate': return t('CounterBanner.abilityXavierProliferate');
-  }
-}
 
 function enchantressAbilityLabel(t: TFunction, id: EnchantressAbilityId): string {
   switch (id) {
@@ -181,7 +166,7 @@ export default function BattlefieldCardMenu() {
     }
     for (const ability of counterAbilitiesForCard(card.name)) {
       abilityItems.push({
-        label: counterAbilityLabel(t, ability.id),
+        label: t('CounterBanner.abilityScholarSearch'),
         disabled: ability.requiresUntapped && card.tapped,
         onClick: () => {
           counterManipulation.activateCounterAbility(card, ability.id);

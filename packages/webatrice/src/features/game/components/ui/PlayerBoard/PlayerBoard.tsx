@@ -201,24 +201,8 @@ function PlayerBoard(props: PlayerSeatProps) {
         <CounterManipulationBanner
           prompt={counterManipulation.activePrompt}
           ownCards={counterManipulation.ownCards}
-          graveyardCards={counterManipulation.graveyardCards}
           cardMetaByName={cardMetaByName}
-          onConfirmSatsukiLore={counterManipulation.confirmSatsukiLore}
-          onChooseTapSubAbility={counterManipulation.chooseTapSubAbility}
-          onPickPowerConduitSource={counterManipulation.pickPowerConduitSource}
-          onPickPowerConduitDest={counterManipulation.pickPowerConduitDest}
-          onConfirmHexParasite={counterManipulation.confirmHexParasite}
-          onConfirmThrullRemove={counterManipulation.confirmThrullRemove}
-          onConfirmThrullExtort={counterManipulation.confirmThrullExtort}
-          onPickOakaDraw={counterManipulation.pickOakaDraw}
           onPickScholarSearch={counterManipulation.pickScholarSearch}
-          onPickSigurdBoast={counterManipulation.pickSigurdBoast}
-          onPickSigurdTriggerCreature={counterManipulation.pickSigurdTriggerCreature}
-          onPickSatsukiReturn={counterManipulation.pickSatsukiReturn}
-          onPickXavierPopulateSource={counterManipulation.pickXavierPopulateSource}
-          onPickXavierPopulateCopy={counterManipulation.pickXavierPopulateCopy}
-          onPickXavierProliferateSacrifice={counterManipulation.pickXavierProliferateSacrifice}
-          onConfirmClockspinning={counterManipulation.confirmClockspinning}
           onConfirmProliferate={counterManipulation.confirmProliferate}
           onConfirmRipplesPhaseOut={counterManipulation.confirmRipplesPhaseOut}
           onDismiss={counterManipulation.dismissCounterPrompt}
