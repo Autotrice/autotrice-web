@@ -51,13 +51,116 @@ export function identityOf(cards: readonly SealedCard[], commanderIndex: number 
   return new Set(colorIdentityOf(cards[commanderIndex]));
 }
 
-/** The identity to filter a deck by: the commander's, or none when there is no commander or it is ignored. */
+/** The union of the identities of the commanders at @p indices (a partner pair can add colours). */
+export function commanderIdentity(cards: readonly SealedCard[], indices: readonly number[]): ReadonlySet<string> {
+  const identity = new Set<string>();
+  for (const index of indices) {
+    if (cards[index]) {
+      for (const color of colorIdentityOf(cards[index])) {
+        identity.add(color);
+      }
+    }
+  }
+  return identity;
+}
+
+/** The identity to filter a deck by: the commanders' union, or none when identity is ignored. */
 export function filterIdentity(
   cards: readonly SealedCard[],
-  commanderIndex: number | null,
+  commanderIndices: readonly number[] | number | null,
   ignoreColorIdentity = false,
 ): ReadonlySet<string> {
-  return ignoreColorIdentity ? new Set() : identityOf(cards, commanderIndex);
+  if (ignoreColorIdentity) {
+    return new Set();
+  }
+  const indices = commanderIndices == null
+    ? []
+    : typeof commanderIndices === 'number' ? [commanderIndices] : commanderIndices;
+  return commanderIdentity(cards, indices);
+}
+
+/** A card Limited Partner lets you pair: a legal commander that is mono-coloured, colourless, or has Partner. */
+export function limitedPartnerEligible(
+  card: Pick<SealedCard, 'typeLine' | 'oracleText' | 'colorIdentity' | 'colors'>,
+): boolean {
+  if (!canBeCommander(card)) {
+    return false;
+  }
+  if (/partner/i.test(card.oracleText ?? '')) {
+    return true;
+  }
+  return colorIdentityOf(card).length <= 1;
+}
+
+type CommanderCard = Pick<SealedCard, 'name' | 'typeLine' | 'oracleText' | 'colorIdentity' | 'colors'>;
+
+function oracle(card: Pick<SealedCard, 'oracleText'>): string {
+  return card.oracleText ?? '';
+}
+
+/** The name after "Partner with", if the card has that variant. */
+function partnerWith(card: CommanderCard): string | undefined {
+  const match = /partner with ([^.\n(]+)/i.exec(oracle(card));
+  return match ? match[1].trim() : undefined;
+}
+
+function hasPlainPartner(card: CommanderCard): boolean {
+  return /\bpartner\b/i.test(oracle(card)) && !/\bpartner with\b/i.test(oracle(card));
+}
+
+function hasFriendsForever(card: CommanderCard): boolean {
+  return /friends forever/i.test(oracle(card));
+}
+
+function hasChooseABackground(card: CommanderCard): boolean {
+  return /choose a background/i.test(oracle(card));
+}
+
+function isBackground(card: CommanderCard): boolean {
+  return /\bBackground\b/.test((card.typeLine ?? '').split('//')[0]);
+}
+
+function hasDoctorsCompanion(card: CommanderCard): boolean {
+  return /doctor's companion/i.test(oracle(card));
+}
+
+function isTimeLord(card: CommanderCard): boolean {
+  return /\bTime Lord\b/.test(card.typeLine ?? '');
+}
+
+/**
+ * Whether @p second may join @p first as a second commander (CR 903.5b): plain Partner, a matching Partner with,
+ * Friends Forever, a Background for a "choose a Background" commander, a Doctor's companion for a Time Lord, or -
+ * with the Limited Partner Variant - two mono-coloured/colourless legendaries, which count as having Partner.
+ */
+export function canPairCommanders(first: CommanderCard, second: CommanderCard, limitedPartner = false): boolean {
+  if (first.name === second.name) {
+    return false;
+  }
+  // A Background is a second commander for a "Choose a Background" commander, though it isn't a commander itself.
+  if ((hasChooseABackground(first) && isBackground(second)) || (hasChooseABackground(second) && isBackground(first))) {
+    return true;
+  }
+  if (!canBeCommander(first) || !canBeCommander(second)) {
+    return false;
+  }
+  const firstWith = partnerWith(first);
+  const secondWith = partnerWith(second);
+  if (firstWith || secondWith) {
+    const wanted = firstWith ?? secondWith;
+    const other = firstWith ? second.name : first.name;
+    return wanted.toLowerCase() === other.toLowerCase();
+  }
+  if (hasPlainPartner(first) && hasPlainPartner(second)) {
+    return true;
+  }
+  if (hasFriendsForever(first) && hasFriendsForever(second)) {
+    return true;
+  }
+  if ((hasDoctorsCompanion(first) && isTimeLord(second)) || (hasDoctorsCompanion(second) && isTimeLord(first))) {
+    return true;
+  }
+  return limitedPartner && limitedPartnerEligible(first) && limitedPartnerEligible(second);
 }
 
 /**

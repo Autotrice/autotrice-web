@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import type { SealedCard } from './collation';
 import {
-  canBeCommander, colorIdentityOf, filterIdentity, fitsIdentity, identityOf, mayAddToDeck, pruneToIdentity,
+  canBeCommander, canPairCommanders, colorIdentityOf, filterIdentity, fitsIdentity, identityOf, mayAddToDeck,
+  pruneToIdentity,
 } from './commanderSealed';
 
 const card = (over: Partial<SealedCard>): SealedCard => ({
@@ -57,6 +58,40 @@ describe('mayAddToDeck', () => {
   });
   it('allows anything before a commander is chosen', () => {
     expect(mayAddToDeck(card({ name: 'Nightmare', colorIdentity: ['B'] }), new Set(), new Set(), false)).toBe(true);
+  });
+});
+
+describe('canPairCommanders', () => {
+  let next = 0;
+  const legend = (over: Partial<SealedCard> = {}) =>
+    card({ name: `Legend ${++next}`, typeLine: 'Legendary Creature — Human', ...over });
+
+  it('pairs two plain partners but not a partner with a non-partner', () => {
+    expect(canPairCommanders(legend({ oracleText: 'Partner' }), legend({ oracleText: 'Partner' }))).toBe(true);
+    expect(canPairCommanders(legend({ oracleText: 'Partner' }), legend({}))).toBe(false);
+  });
+
+  it('pairs Partner with only its named card', () => {
+    const regna = legend({ name: 'Regna', oracleText: 'Partner with Krav' });
+    expect(canPairCommanders(regna, legend({ name: 'Krav' }))).toBe(true);
+    expect(canPairCommanders(regna, legend({ name: 'Other' }))).toBe(false);
+  });
+
+  it('pairs friends forever, a background and a doctor s companion', () => {
+    const forever = legend({ oracleText: 'Friends forever' });
+    expect(canPairCommanders(forever, legend({ oracleText: 'Friends forever' }))).toBe(true);
+    const background = card({ typeLine: 'Legendary Enchantment — Background' });
+    expect(canPairCommanders(legend({ oracleText: 'Choose a Background' }), background)).toBe(true);
+    const doctor = legend({ oracleText: 'Doctor\'s companion' });
+    expect(canPairCommanders(doctor, card({ typeLine: 'Legendary Creature — Time Lord' }))).toBe(true);
+  });
+
+  it('pairs mono-coloured legendaries only under the Limited Partner Variant', () => {
+    const white = legend({ colorIdentity: ['W'] });
+    const blue = legend({ colorIdentity: ['U'] });
+    expect(canPairCommanders(white, blue)).toBe(false);
+    expect(canPairCommanders(white, blue, true)).toBe(true);
+    expect(canPairCommanders(legend({ colorIdentity: ['W', 'U'] }), blue, true)).toBe(false);
   });
 });
 
