@@ -19,12 +19,20 @@ describe('isCreatureTypePrompt', () => {
     expect(isCreatureTypePrompt(prompt('Choose a creature type', ['Elf']))).toBe(true);
   });
 
+  it('is true for the type a card chooses as it enters', () => {
+    expect(isCreatureTypePrompt(prompt('Choose a type for Cavern of Souls', ['Bird', 'Elf']))).toBe(true);
+  });
+
   it('is false for a card-name choice', () => {
     expect(isCreatureTypePrompt(prompt('Choose a card name', ['Sol Ring']))).toBe(false);
   });
 
   it('is false for creature-type text without options', () => {
     expect(isCreatureTypePrompt(prompt('Choose a creature type'))).toBe(false);
+  });
+
+  it('is false for a color choice', () => {
+    expect(isCreatureTypePrompt(prompt('Choose a color for Utopia Sprawl', ['White', 'Blue']))).toBe(false);
   });
 
   it('is false for a player pick', () => {
