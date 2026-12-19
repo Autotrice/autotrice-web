@@ -4,6 +4,7 @@ import { useStore } from 'react-redux';
 import { games } from '@autotrice/data';
 import { ZoneName, isBuiltinZone, type GameCommands } from '@autotrice/sockatrice';
 import type { MoveCardParams } from '@autotrice/sockatrice/generated';
+import { usePreference } from '@app/hooks';
 import { lookupCard } from '@app/services';
 import { useAppSelector, type RootState } from '@app/store';
 
@@ -233,6 +234,8 @@ export function useManaCastGateController({
 }): ManaCastGateController {
   const manaCommands = useManaCommands(gameId);
   const incrementCounter = useIncrementCounterFor(gameId);
+  // Off, a cast or activation never pays its cost behind the player's back: it opens the cost dialog instead.
+  const payCostsAutomatically = usePreference('payCostsAutomatically');
   const store = useStore<RootState>();
   const [pending, setPending] = useState<PendingCast | null>(null);
   const [serverPayCost, setServerPayCost] = useState<ServerPayCostOffer | null>(null);
@@ -528,7 +531,7 @@ export function useManaCastGateController({
           commanderTax: 0,
           life: snapshot.lifeCounter?.value,
         });
-        if (plan.status === 'auto') {
+        if (plan.status === 'auto' && payCostsAutomatically) {
           commitWithPayment({
             playerId: args.startPlayerId,
             cardId: args.cardId,
@@ -616,7 +619,7 @@ export function useManaCastGateController({
             commit();
             return;
           }
-          if (plan.status === 'auto') {
+          if (plan.status === 'auto' && payCostsAutomatically) {
             commitWithPayment({
               playerId: args.startPlayerId,
               cardId: args.cardId,
@@ -646,7 +649,7 @@ export function useManaCastGateController({
         commit,
       });
     },
-    [gameId, manaCommands, store, commitWithPayment],
+    [gameId, manaCommands, store, commitWithPayment, payCostsAutomatically],
   );
 
   const pendingCardId = pending?.cardId;
