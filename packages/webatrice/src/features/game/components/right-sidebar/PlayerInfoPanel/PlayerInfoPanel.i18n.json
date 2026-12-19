@@ -3,6 +3,7 @@
     "life": "{name}'s life",
     "lifeHint": "Click or Up arrow: gain 1. Right-click or Down arrow: lose 1. Enter or Ctrl+L: set.",
     "manaPool": "Mana pool",
+    "manaRestrictionNotTracked": "The server cannot track this mana's restriction; it may only be usable for some spells.",
     "playerMenu": "{name}'s player menu",
     "commander": "Commander: {name}",
     "yourTurn": "Your turn",

@@ -66,6 +66,8 @@ export interface ManaChoiceDialogProps {
   choice: ManaChoiceRequest;
   remainingCount: number;
   onChoose: (color: ManaColorCode) => void;
+  /** Storage land: the X (0..choice.x.max) the player picked before the colour. */
+  onChooseX?: (value: number) => void;
   /** MANA-SAC: the permanent picked for a sacrifice cost (choice.sacrifice). */
   onChooseSacrifice?: (cardId: number) => void;
   /** cockatrice-commander#1164: the mana (letters, `'U'`) picked to pay the ability's own cost (choice.spend). */
@@ -91,6 +93,7 @@ function ManaChoiceCard({
   choice,
   remainingCount,
   onChoose,
+  onChooseX,
   onChooseSacrifice,
   onChooseSpend,
   onDismiss,
@@ -98,6 +101,7 @@ function ManaChoiceCard({
 }: ManaChoiceDialogProps) {
   const sacrifice = choice.sacrifice;
   const spend = choice.spend;
+  const xChoice = choice.x;
   const { t } = useTranslation();
   const firstBtnRef = useRef<HTMLButtonElement | null>(null);
 
@@ -114,6 +118,15 @@ function ManaChoiceCard({
         e.preventDefault();
         e.stopPropagation();
         onDismiss();
+        return;
+      }
+      if (xChoice) {
+        const num = Number(e.key);
+        if (e.key.length === 1 && Number.isInteger(num) && num >= 0 && num <= xChoice.max) {
+          e.preventDefault();
+          e.stopPropagation();
+          onChooseX?.(num);
+        }
         return;
       }
       if (spend) {
@@ -150,18 +163,22 @@ function ManaChoiceCard({
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [choice, sacrifice, spend, onChoose, onChooseSacrifice, onChooseSpend, onDismiss]);
+  }, [choice, sacrifice, spend, xChoice, onChoose, onChooseX, onChooseSacrifice, onChooseSpend, onDismiss]);
 
-  const title = choice.amount > 1
-    ? t('ManaChoiceDialog.titleMany', { card: choice.cardName, amount: choice.amount })
-    : t('ManaChoiceDialog.title', { card: choice.cardName });
-  const subtitle = spend
-    ? t('ManaChoiceDialog.chooseSpend')
-    : sacrifice
-      ? t('ManaChoiceDialog.chooseSacrifice', { what: sacrifice.cost ?? t('ManaChoiceDialog.permanent') })
-      : choice.amount > 1
-      ? t('ManaChoiceDialog.chooseMany', { amount: choice.amount })
-      : t('ManaChoiceDialog.choose');
+  const title = xChoice
+    ? t('ManaChoiceDialog.titleX', { card: choice.cardName })
+    : choice.amount > 1
+      ? t('ManaChoiceDialog.titleMany', { card: choice.cardName, amount: choice.amount })
+      : t('ManaChoiceDialog.title', { card: choice.cardName });
+  const subtitle = xChoice
+    ? t('ManaChoiceDialog.chooseX', { max: xChoice.max })
+    : spend
+      ? t('ManaChoiceDialog.chooseSpend')
+      : sacrifice
+        ? t('ManaChoiceDialog.chooseSacrifice', { what: sacrifice.cost ?? t('ManaChoiceDialog.permanent') })
+        : choice.amount > 1
+          ? t('ManaChoiceDialog.chooseMany', { amount: choice.amount })
+          : t('ManaChoiceDialog.choose');
 
   return (
     <PromptCard
@@ -239,44 +256,71 @@ function ManaChoiceCard({
           ))}
         </div>
       )}
-      <div className={cx('flex flex-wrap items-stretch justify-center gap-2.5', (sacrifice || spend) && 'mt-3')}>
-        {choice.options.map((color, idx) => {
-          const label = manaColorLabel(t, color);
-          const detail = choice.optionDetails?.find((d) => d.color === color);
-          const effects = optionSecondaryEffects(t, color, detail, choice.sideEffect);
-          return (
+      {xChoice && (
+        <div className="flex flex-wrap items-stretch justify-center gap-2">
+          {Array.from({ length: xChoice.max + 1 }, (_, value) => (
             <button
-              key={color}
-              ref={!sacrifice && idx === 0 ? firstBtnRef : undefined}
+              key={value}
+              ref={value === 0 ? firstBtnRef : undefined}
               type="button"
-              aria-label={label}
-              title={effects.length > 0 ? `${label} — ${effects.join(', ')}` : undefined}
-              onClick={() => onChoose(color)}
+              aria-label={t('ManaChoiceDialog.chooseXValue', { value })}
+              onClick={() => onChooseX?.(value)}
               className={cx(
-                'flex min-w-[66px] max-w-[112px] flex-col items-center gap-1.5 px-3 py-2.5',
+                'flex min-w-[44px] flex-col items-center gap-0.5 px-2.5 py-2',
                 PROMPT_OPTION,
                 GAME_FOCUS_RING,
               )}
             >
-              <ManaPipCircle pip={toPip(color)} size={30} />
-              <span className="text-xs font-semibold text-text-primary">{label}</span>
-              <kbd className="rounded bg-bg-sunken px-1.5 py-0.5 font-mono text-[10px] text-text-muted">
-                {color}
-              </kbd>
-              {effects.length > 0 && (
-                <span className={cx(
-                  'mt-0.5 flex flex-col items-center gap-0.5 text-center text-[10px] font-medium leading-tight',
-                  'text-status-warning',
-                )}>
-                  {effects.map((effect) => (
-                    <span key={effect}>{effect}</span>
-                  ))}
-                </span>
+              <span className="text-base font-bold tabular-nums text-text-primary">{value}</span>
+              {value <= 9 && (
+                <kbd className="rounded bg-bg-sunken px-1.5 py-0.5 font-mono text-[10px] text-text-muted">
+                  {value}
+                </kbd>
               )}
             </button>
-          );
-        })}
-      </div>
+          ))}
+        </div>
+      )}
+      {!xChoice && (
+        <div className={cx('flex flex-wrap items-stretch justify-center gap-2.5', (sacrifice || spend) && 'mt-3')}>
+          {choice.options.map((color, idx) => {
+            const label = manaColorLabel(t, color);
+            const detail = choice.optionDetails?.find((d) => d.color === color);
+            const effects = optionSecondaryEffects(t, color, detail, choice.sideEffect);
+            return (
+              <button
+                key={color}
+                ref={!sacrifice && idx === 0 ? firstBtnRef : undefined}
+                type="button"
+                aria-label={label}
+                title={effects.length > 0 ? `${label} — ${effects.join(', ')}` : undefined}
+                onClick={() => onChoose(color)}
+                className={cx(
+                  'flex min-w-[66px] max-w-[112px] flex-col items-center gap-1.5 px-3 py-2.5',
+                  PROMPT_OPTION,
+                  GAME_FOCUS_RING,
+                )}
+              >
+                <ManaPipCircle pip={toPip(color)} size={30} />
+                <span className="text-xs font-semibold text-text-primary">{label}</span>
+                <kbd className="rounded bg-bg-sunken px-1.5 py-0.5 font-mono text-[10px] text-text-muted">
+                  {color}
+                </kbd>
+                {effects.length > 0 && (
+                  <span className={cx(
+                    'mt-0.5 flex flex-col items-center gap-0.5 text-center text-[10px] font-medium leading-tight',
+                    'text-status-warning',
+                  )}>
+                    {effects.map((effect) => (
+                      <span key={effect}>{effect}</span>
+                    ))}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      )}
     </PromptCard>
   );
 }

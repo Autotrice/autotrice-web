@@ -172,4 +172,39 @@ describe('ManaChoiceDialog', () => {
     fireEvent.keyDown(window, { key: '1' });
     expect(onChooseSpend).toHaveBeenCalledWith('U');
   });
+
+  it('offers every X from 0 to the available counters before the colour', () => {
+    const onChooseX = vi.fn();
+    render(
+      <ManaChoiceDialog
+        choice={{
+          cardId: '40',
+          cardName: 'Any Storage',
+          options: ['B', 'G'],
+          amount: 3,
+          x: { max: 3, available: 3, counterId: 100, combination: true },
+        }}
+        remainingCount={1}
+        onChoose={vi.fn()}
+        onChooseX={onChooseX}
+        onDismiss={vi.fn()}
+        onDismissAll={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText('ManaChoiceDialog.chooseX')).toBeInTheDocument();
+    // Colours wait until X is picked.
+    expect(screen.queryByRole('button', { name: 'PlayerInfoPanel.mana.B' })).not.toBeInTheDocument();
+
+    const xButtons = screen.getAllByRole('button', { name: 'ManaChoiceDialog.chooseXValue' });
+    expect(xButtons).toHaveLength(4);
+    fireEvent.click(xButtons[2]);
+    expect(onChooseX).toHaveBeenCalledWith(2);
+
+    fireEvent.keyDown(window, { key: '1' });
+    expect(onChooseX).toHaveBeenLastCalledWith(1);
+    // Above the available counters: ignored.
+    fireEvent.keyDown(window, { key: '9' });
+    expect(onChooseX).toHaveBeenLastCalledWith(1);
+  });
 });

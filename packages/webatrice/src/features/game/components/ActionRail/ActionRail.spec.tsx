@@ -323,6 +323,8 @@ describe('ActionRail', () => {
                 isCycling: false,
                 automated: true,
                 reason: '',
+                zone: 'table',
+                abilityKey: '',
               }],
             }}
             remainingCount={1}
