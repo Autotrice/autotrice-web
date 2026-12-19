@@ -1,0 +1,116 @@
+import type { ManaColorCode, WubrgColor } from './manaIndicators';
+
+/**
+ * What a permanent's rules text does to lands' mana, read from the templated wording and never from the card's name:
+ *  - `types`: "Nonbasic lands are Mountains.", "Each land is a Swamp in addition to its other land types."
+ *  - `grant`: "Lands you control have "{T}: Add one mana of any color.""
+ *  - `bonus`: "Whenever enchanted land is tapped for mana, its controller adds an additional {G}."
+ * Any other wording reads as nothing, so the card stays manual.
+ */
+export interface LandStatics {
+  types?: { scope: LandScope; colors: readonly WubrgColor[]; additive: boolean };
+  /** Mana of any one color the granted "{T}: Add ..." ability makes. */
+  grant?: { scope: LandScope; amount: number };
+  bonus?: LandTapBonus;
+}
+
+export type LandScope = 'every' | 'nonbasic' | 'own' | 'enchanted';
+
+/** Extra mana for tapping the enchanted land: fixed symbols, or picks of any color or of the Aura's chosen color. */
+export type LandTapBonus =
+  | { kind: 'fixed'; mana: readonly ManaColorCode[] }
+  | { kind: 'any'; picks: number }
+  | { kind: 'chosen' };
+
+const SCOPES: Readonly<Record<string, LandScope>> = {
+  'each land': 'every',
+  'all lands': 'every',
+  'nonbasic lands': 'nonbasic',
+  'lands you control': 'own',
+  'enchanted land': 'enchanted',
+};
+
+const BASIC_TYPE_COLORS: Readonly<Record<string, WubrgColor>> = {
+  plains: 'W',
+  island: 'U',
+  swamp: 'B',
+  mountain: 'R',
+  forest: 'G',
+};
+
+const AMOUNTS: Readonly<Record<string, number>> = { one: 1, two: 2, three: 3 };
+
+const SUBJECT = '(each land|all lands|nonbasic lands|lands you control|enchanted land)';
+const TYPES_LINE = new RegExp(`^${SUBJECT} (?:are|is) (.+?)( in addition to (?:its|their) other (?:land )?types)?\\.$`, 'i');
+const GRANT_LINE = new RegExp(`^${SUBJECT} (?:have|has) "\\{T\\}: Add (one|two|three) mana of any (?:one )?color\\.?"`, 'i');
+const BONUS_LINE = new RegExp(
+  '^whenever enchanted (?:land|plains|island|swamp|mountain|forest) is tapped for mana, '
+  + 'its controller adds an additional (.+)\\.$',
+  'i',
+);
+
+function readTypeColors(phrase: string): WubrgColor[] | null {
+  if (/^every basic land type$/i.test(phrase)) {
+    return Object.values(BASIC_TYPE_COLORS);
+  }
+  const colors: WubrgColor[] = [];
+  for (const part of phrase.split(/,\s*(?:and\s+)?|\s+and\s+/i)) {
+    const word = part.trim().toLowerCase().replace(/^an? /, '');
+    const color = BASIC_TYPE_COLORS[word] ?? BASIC_TYPE_COLORS[word.replace(/s$/, '')];
+    if (!color) {
+      return null;
+    }
+    colors.push(color);
+  }
+  return colors;
+}
+
+function readBonus(body: string): LandTapBonus | undefined {
+  if (/^(?:\{[WUBRGC]\})+$/i.test(body)) {
+    return { kind: 'fixed', mana: [...body.toUpperCase().matchAll(/[WUBRGC]/g)].map((m) => m[0] as ManaColorCode) };
+  }
+  if (/^one mana of the chosen color$/i.test(body)) {
+    return { kind: 'chosen' };
+  }
+  const any = /^(?:(one) mana of any color|(two|three) mana in any combination of colors)$/i.exec(body);
+  return any ? { kind: 'any', picks: AMOUNTS[(any[1] ?? any[2]).toLowerCase()] } : undefined;
+}
+
+function parseLandStatics(text: string): LandStatics {
+  const out: LandStatics = {};
+  for (const rawLine of text.replace(/[“”]/g, '"').replace(/\([^()]*\)/g, '').split('\n')) {
+    const line = rawLine.trim();
+    const types = TYPES_LINE.exec(line);
+    const colors = types && readTypeColors(types[2]);
+    if (types && colors) {
+      out.types = { scope: SCOPES[types[1].toLowerCase()], colors, additive: types[3] != null };
+      continue;
+    }
+    const grant = GRANT_LINE.exec(line);
+    if (grant) {
+      out.grant = { scope: SCOPES[grant[1].toLowerCase()], amount: AMOUNTS[grant[2].toLowerCase()] };
+      continue;
+    }
+    const bonus = BONUS_LINE.exec(line);
+    if (bonus) {
+      out.bonus = readBonus(bonus[1]);
+    }
+  }
+  return out;
+}
+
+const NONE: LandStatics = {};
+/** One entry per distinct rules text: the parse is pure, and boards ask for the same texts on every render. */
+const parsedByText = new Map<string, LandStatics>();
+
+export function landStaticsOf(text: string | undefined): LandStatics {
+  if (!text || !/\blands?\b|is tapped for mana/i.test(text)) {
+    return NONE;
+  }
+  let parsed = parsedByText.get(text);
+  if (!parsed) {
+    parsed = parseLandStatics(text);
+    parsedByText.set(text, parsed);
+  }
+  return parsed;
+}

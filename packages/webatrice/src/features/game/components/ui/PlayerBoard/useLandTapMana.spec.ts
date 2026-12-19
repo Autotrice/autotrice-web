@@ -46,6 +46,11 @@ describe('useLandTapMana', () => {
     ['Grizzly Bears', bearMeta],
     ['Reliquary Tower', reliquaryMeta],
     ['Ashnod\'s Altar', { typeLine: 'Artifact', text: 'Sacrifice a creature: Add {C}{C}.' }],
+    ['Utopia Sprawl', {
+      typeLine: 'Enchantment — Aura',
+      text: 'Enchant Forest\nAs this Aura enters, choose a color.\n'
+        + 'Whenever enchanted Forest is tapped for mana, its controller adds an additional one mana of the chosen color.',
+    }],
   ]);
 
   it('immediately increments the mana pool for single-color and colorless lands', () => {
@@ -207,7 +212,10 @@ describe('useLandTapMana', () => {
   });
 
   it('adds bonus mana for Utopia Sprawl attached to a Forest and handles pain/City of Brass/Forbidden Orchard effects', () => {
-    const utopiaMeta: SeatCardMeta = { typeLine: 'Enchantment — Aura' };
+    const utopiaMeta: SeatCardMeta = {
+      typeLine: 'Enchantment — Aura',
+      text: 'Whenever enchanted Forest is tapped for mana, its controller adds an additional one mana of the chosen color.',
+    };
     const adarkarMeta: SeatCardMeta = {
       typeLine: 'Land',
       text: '{T}: Add {C}.\n{T}: Add {W} or {U}. Adarkar Wastes deals 1 damage to you.',
