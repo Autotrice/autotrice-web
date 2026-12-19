@@ -3,7 +3,7 @@ import { create } from '@bufbuild/protobuf';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { games, Phase } from '@cockatrice/datatrice';
 import { makeCard } from '@cockatrice/datatrice/testing';
-import { ServerInfo_CombatSchema } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_CombatSchema, type ServerInfo_Card } from '@cockatrice/sockatrice/generated';
 
 import { lookupCardsCached } from '../../../services/cards/catalog/lookup';
 import { createMockWebClient, renderWithProviders } from '../../../__test-utils__';
@@ -38,8 +38,11 @@ function card(owner: number, id: number, zone = 'table') {
   });
 }
 
-function setup(options: { attack?: AttackSpec[]; selected?: string[] } = {}) {
-  const preloadedState = buildSeatGameState(SPEC);
+function setup(options: { attack?: AttackSpec[]; selected?: string[]; table?: ServerInfo_Card[] } = {}) {
+  const preloadedState = buildSeatGameState({
+    ...SPEC,
+    seats: SPEC.seats.map((seat, index) => (index === 0 && options.table ? { ...seat, table: options.table } : seat)),
+  });
   const game = preloadedState.games.games[1];
   game.started = true;
   game.info.automateCardEffects = true;
@@ -123,6 +126,39 @@ describe('useCombatPick', () => {
     expect(declare).toHaveBeenCalledWith(1, { cardId: 5, defenderPlayerId: 2, defenderCardId: -1, force: false });
     expect(declare).toHaveBeenCalledWith(1, { cardId: 6, defenderPlayerId: 2, defenderCardId: -1, force: false });
     expect(getArmedDefender(1)).toBeNull();
+  });
+
+  it('leaves summoning-sick creatures out of a multi-card attack but declares the rest (#1763)', () => {
+    const { declare } = setup({
+      selected: ['1-table-5', '1-table-6'],
+      table: [
+        makeCard({ id: 5, name: 'Sick Bears', summoningSick: true, hasHaste: false }),
+        makeCard({ id: 6, name: 'Ready Bears' }),
+      ],
+    });
+    arm(2);
+    expect(declare).toHaveBeenCalledTimes(1);
+    expect(declare).toHaveBeenCalledWith(1, { cardId: 6, defenderPlayerId: 2, defenderCardId: -1, force: false });
+    expect(getArmedDefender(1)).toBeNull();
+  });
+
+  it('declares a summoning-sick creature that has haste (#1763)', () => {
+    const { declare } = setup({
+      selected: ['1-table-5'],
+      table: [makeCard({ id: 5, name: 'Hasty Bears', summoningSick: true, hasHaste: true })],
+    });
+    arm(2);
+    expect(declare).toHaveBeenCalledWith(1, { cardId: 5, defenderPlayerId: 2, defenderCardId: -1, force: false });
+  });
+
+  it('stays armed when every selected creature is summoning sick (#1763)', () => {
+    const { declare } = setup({
+      selected: ['1-table-5'],
+      table: [makeCard({ id: 5, name: 'Sick Bears', summoningSick: true })],
+    });
+    arm(2);
+    expect(declare).not.toHaveBeenCalled();
+    expect(screen.getByTestId('defender-chip-2')).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('passes stray clicks through and stays armed', () => {

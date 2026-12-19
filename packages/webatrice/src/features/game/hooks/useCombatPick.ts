@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
+import { games } from '@cockatrice/datatrice';
 import { ZoneName } from '@cockatrice/sockatrice';
+import { useAppSelector } from '@app/store';
 
 import { useGameId } from '../components/ui/GameIdContext';
 import { useGameSelectionState } from '../components/ui/GameSelectionContext';
 import { parseCardKey } from '../utils/CardRegistry/CardRegistryContext';
+import { isSummoningSick } from './combatHints';
 import {
   getArmedDefender,
   getBlockPick,
@@ -62,6 +65,9 @@ export function useCombatPick({ listen = false }: { listen?: boolean } = {}): Co
   const { localPlayerId } = useGameAccess(gameId);
   const combat = useCombat();
   const selection = useGameSelectionState();
+  const players = useAppSelector((state) =>
+    gameId != null ? games.Selectors.getPlayers(state, gameId) : undefined,
+  );
   const armed = useSyncExternalStore(
     subscribeArmedDefender,
     () => getArmedDefender(gameId),
@@ -73,8 +79,8 @@ export function useCombatPick({ listen = false }: { listen?: boolean } = {}): Co
   const active = combat.enabled && combat.canDeclare;
   const blockActive = combat.enabled && combat.canBlock;
 
-  const latest = useRef({ combat, localPlayerId, selectedCardKeys: selection?.selectedCardKeys });
-  latest.current = { combat, localPlayerId, selectedCardKeys: selection?.selectedCardKeys };
+  const latest = useRef({ combat, localPlayerId, selectedCardKeys: selection?.selectedCardKeys, players });
+  latest.current = { combat, localPlayerId, selectedCardKeys: selection?.selectedCardKeys, players };
 
   const disarm = useCallback(() => setArmedDefender(gameId, null), [gameId]);
 
@@ -128,14 +134,20 @@ export function useCombatPick({ listen = false }: { listen?: boolean } = {}): Co
   }, [gameId]);
 
   const declareSelected = useCallback((playerId: number, cardId?: number): boolean => {
-    const { combat: api, localPlayerId: local, selectedCardKeys } = latest.current;
+    const { combat: api, localPlayerId: local, selectedCardKeys, players: seated } = latest.current;
     if (local == null || !selectedCardKeys) {
       return false;
     }
+    const table = seated?.[local]?.zones[ZoneName.TABLE]?.byId;
     const ids: number[] = [];
     selectedCardKeys.forEach((key) => {
       const parsed = parseCardKey(key);
       if (parsed && parsed.playerId === local && parsed.zone === ZoneName.TABLE) {
+        // Summoning sickness is tracked on every permanent, so skip a sick permanent
+        // without haste here exactly as the single-card hints dim it (#1763).
+        if (isSummoningSick(table?.[parsed.cardId] ?? {})) {
+          return;
+        }
         ids.push(parsed.cardId);
       }
     });
