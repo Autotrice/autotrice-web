@@ -1,5 +1,6 @@
 import type { CustomZoneViewModel, SeatDeckCard } from '../PlayerBoard/playerBoard.types';
 import type { SeatCardMeta } from '../PlayerBoard/useSeatCardMetadata';
+import { basicLandTypeLine } from './basicLandTypes';
 import { landStaticsOf, type LandStatics } from './landStatics';
 
 export type WubrgColor = 'W' | 'U' | 'B' | 'R' | 'G';
@@ -161,26 +162,6 @@ interface ActiveFaceMeta {
   colors?: string[];
   colorIdentity?: string[];
   producedMana?: string[];
-}
-
-const BASIC_LAND_TYPE: Readonly<Record<string, string>> = {
-  plains: 'Plains',
-  island: 'Island',
-  swamp: 'Swamp',
-  mountain: 'Mountain',
-  forest: 'Forest',
-  wastes: 'Wastes',
-};
-
-/**
- * The type line a basic land's name alone gives away. Card metadata arrives asynchronously and a failed
- * lookup can stay cached, but a basic land is always "Basic Land - <type>": without this a Forest is not
- * even a land to the mana path until its metadata loads, so tapping it silently adds nothing.
- */
-function basicLandTypeLine(cardName: string): string | undefined {
-  const match = /^(?:Snow-Covered )?([A-Za-z]+)$/i.exec(cardName.trim());
-  const type = match ? BASIC_LAND_TYPE[match[1].toLowerCase()] : undefined;
-  return type ? `Basic Land - ${type}` : undefined;
 }
 
 function getActiveFaceMeta(cardName: string, meta: SeatCardMeta | undefined): ActiveFaceMeta | null {

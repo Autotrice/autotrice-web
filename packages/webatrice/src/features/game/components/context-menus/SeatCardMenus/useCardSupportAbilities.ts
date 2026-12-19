@@ -4,6 +4,14 @@ import type { CardAbility, QueryCardSupportArgs } from '@cockatrice/sockatrice';
 
 import { useCardSupportQuery } from '../../ui/GameBoardCell/useCardSupportCommands';
 
+/**
+ * The abilities the server lists for one activation zone. `zone` is absent only from an
+ * older server's answer, which means the battlefield (`"table"`).
+ */
+export function abilitiesForZone(abilities: readonly CardAbility[], zone: string): CardAbility[] {
+  return abilities.filter((a) => (a.zone ?? 'table') === zone);
+}
+
 interface ListedAbilities {
   name: string;
   cardId: number | undefined;

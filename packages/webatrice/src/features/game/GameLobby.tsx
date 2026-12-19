@@ -132,7 +132,7 @@ export default function GameLobby({ gameId }: { gameId: number }) {
     <Layout>
       <AuthGuard />
       <GameIdProvider value={gameId}>
-        <div className="h-full flex bg-bg-base bg-purple-radial" data-testid="game-lobby">
+        <div className="h-full flex flex-col md:flex-row bg-bg-base bg-purple-radial" data-testid="game-lobby">
           <div className="flex-1 min-h-0 overflow-y-auto">
             <div className="max-w-xl mx-auto py-10 px-6 flex flex-col gap-8">
               {/* Header */}
@@ -420,8 +420,14 @@ export default function GameLobby({ gameId }: { gameId: number }) {
              the in-game sidebar renders) so lobby chat, deck-select
              announcements, and ready-up announcements land in the
              same message list players will continue to see once the
-             game starts. */}
-          <aside className="hidden md:flex w-80 shrink-0 border-l border-border-strong flex-col bg-bg-base p-3">
+             game starts. Below md it sits under the lobby instead of beside it. */}
+          <aside
+            data-testid="lobby-chat"
+            className={[
+              'flex h-[38%] min-h-56 shrink-0 flex-col border-t border-border-strong bg-bg-base p-3',
+              'md:h-auto md:min-h-0 md:w-80 md:border-l md:border-t-0',
+            ].join(' ')}
+          >
             <ChatLog />
           </aside>
         </div>

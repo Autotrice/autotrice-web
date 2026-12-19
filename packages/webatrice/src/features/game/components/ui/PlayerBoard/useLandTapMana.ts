@@ -99,7 +99,7 @@ export function useLandTapMana({
 
   // The client heuristic: today's behaviour, and the fallback when the server does not model an ability.
   const tapByClient = useCallback(
-    (tappedCards: readonly BattlefieldCardViewModel[], bonusOnly = false) => {
+    (tappedCards: readonly BattlefieldCardViewModel[]) => {
       if (!isSelf || !manaCounters || tappedCards.length === 0) {
         return;
       }
@@ -113,13 +113,12 @@ export function useLandTapMana({
           continue;
         }
         const meta = landManaContext.cardMetaByName.get(card.name);
-        const sideEffect = bonusOnly ? null : resolveLandTapSideEffect(shownFaceName(card), meta);
+        const sideEffect = resolveLandTapSideEffect(shownFaceName(card), meta);
         if (sideEffect?.lifeLossOn === 'any' && sideEffect.lifeLossAmount) {
           totalLifeLoss += sideEffect.lifeLossAmount;
         }
 
-        const entries = resolveTapManaEntries(card, meta, landManaContext)
-          .filter((entry) => !bonusOnly || entry.isBonus);
+        const entries = resolveTapManaEntries(card, meta, landManaContext);
         if (entries.length === 0) {
           continue;
         }
@@ -214,8 +213,7 @@ export function useLandTapMana({
           switch (result.status) {
             case 'done':
               setLastServerMana({ cardName: card.name });
-              // Extra mana from auras the server does not model (Utopia Sprawl) stays with the client.
-              tapByClientRef.current([card], true);
+              // The server adds bonus mana from Auras itself, or answers 'unsupported' when it can't read one.
               return;
             case 'needsChoice': {
               if (result.sacrificeCandidates && result.sacrificeCandidates.length > 0) {

@@ -17,14 +17,16 @@ export interface OrderedOption {
   index: number;
 }
 
-// The server writes prompt text in English, so the creature-type wording is matched there.
-const CREATURE_TYPE_TEXT = /creature type/i;
+// The server writes prompt text in English, so the wording is matched there. Cards that choose
+// as they enter (Urza's Incubator, Cavern of Souls) ask "Choose a type for <card>", so that
+// counts too; only creature subtypes are counted, so a land or card-type choice keeps its order.
+const CREATURE_TYPE_TEXT = /creature type|\bchoose a type\b/i;
 // Type lines separate the card types from the subtypes with a dash: Scryfall uses an em dash
 // ("Creature — Elf"), Cockatrice's cards.xml a hyphen ("Creature - Elf").
 const SUBTYPE_SEPARATOR = /\s*(?:[—–]|-)\s*/;
 const CREATURE_TYPE = /\bcreature\b/i;
 
-/** True only for a creature-type choice: the English wording with options to reorder. */
+/** True for a type choice (creature type, or the server's "Choose a type for") with options to reorder. */
 export function isCreatureTypePrompt(prompt: ServerInfo_Prompt): boolean {
   return prompt.options.length > 0 && CREATURE_TYPE_TEXT.test(prompt.text);
 }

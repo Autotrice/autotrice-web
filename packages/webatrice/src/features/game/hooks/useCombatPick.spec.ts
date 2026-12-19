@@ -168,6 +168,27 @@ describe('useCombatPick', () => {
     expect(declare).not.toHaveBeenCalled();
   });
 
+  it('declares on a finger tap that drifts a few pixels, but not on a mouse click that moves as far', () => {
+    const { declare } = setup();
+    arm(2);
+    const el = screen.getByTestId('card-1-table-5');
+    fireEvent.pointerDown(el, { clientX: 10, clientY: 10, button: 0, pointerType: 'mouse' });
+    fireEvent.click(el, { clientX: 17, clientY: 14 });
+    expect(declare).not.toHaveBeenCalled();
+    fireEvent.pointerDown(el, { clientX: 10, clientY: 10, button: 0, pointerType: 'touch' });
+    fireEvent.click(el, { clientX: 17, clientY: 14 });
+    expect(declare).toHaveBeenCalledWith(1, expect.objectContaining({ cardId: 5, defenderPlayerId: 2 }));
+  });
+
+  it('still treats a finger swipe past the touch slop as a drag', () => {
+    const { declare } = setup();
+    arm(2);
+    const el = screen.getByTestId('card-1-table-5');
+    fireEvent.pointerDown(el, { clientX: 10, clientY: 10, button: 0, pointerType: 'touch' });
+    fireEvent.click(el, { clientX: 10, clientY: 22 });
+    expect(declare).not.toHaveBeenCalled();
+  });
+
   it('disarms on Escape and only consumes Escape while armed', () => {
     setup();
     const idle = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true, bubbles: true });

@@ -4,6 +4,7 @@ import type { PromptState } from './gameDialogs.types';
 import type { TFunction } from 'i18next';
 
 const INTEGER = /^-?\d+$/;
+const WHOLE_NUMBER = /^\d+$/;
 
 function parseWhole(value: string): number | null {
   const n = parseInt(value, 10);
@@ -89,6 +90,27 @@ export function cardCounterPrompt(t: TFunction, { cardName, counterLetter, curre
       return n == null || n < 0 ? t('GamePrompt.validation.zeroOrMore') : null;
     },
     onSubmit: (value) => onSubmit(parseWhole(value)!),
+  };
+}
+
+export interface XCostPromptArgs {
+  cardName: string;
+  abilityText: string;
+  onSubmit: (value: number) => void;
+}
+
+/** "Choose X" for an activation whose advertised cost contains the mana X (Command_ActivateAbility.x). */
+export function xCostPrompt(t: TFunction, { cardName, abilityText, onSubmit }: XCostPromptArgs): PromptState {
+  return {
+    title: t('GamePrompt.xCost.title'),
+    label: t('GamePrompt.xCost.label'),
+    description: t('GamePrompt.xCost.description', { card: cardName, ability: abilityText }),
+    initialValue: '0',
+    submitLabel: t('GamePrompt.action.save'),
+    type: 'number',
+    selectOnFocus: true,
+    validate: (value) => (WHOLE_NUMBER.test(value.trim()) ? null : t('GamePrompt.xCost.invalid')),
+    onSubmit: (value) => onSubmit(Number(value)),
   };
 }
 

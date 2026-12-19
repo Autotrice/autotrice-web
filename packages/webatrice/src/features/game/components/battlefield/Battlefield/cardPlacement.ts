@@ -49,6 +49,9 @@ function isLandType(typeLine: string): boolean {
   return /\bland\b/i.test(typeLine);
 }
 
+/** Every basic land, snow-covered printings and Wastes included: a name that is a land on its own. */
+const BASIC_LAND_NAME = /^(?:snow-covered\s+)?(?:plains|island|swamp|mountain|forest|wastes)$/i;
+
 export function resolveCardTableRow(meta: CardPlacementMeta | undefined): number {
   const typeLine = meta?.typeLine ?? '';
   // The importer files a spell // land modal card under the land row (lands rank first). Played from hand it is
@@ -66,25 +69,36 @@ export function resolveCardTableRow(meta: CardPlacementMeta | undefined): number
  * True when the card's front face is a land. Playing a land is a special action (CR 305/116), never a
  * spell, so it must not be routed to the stack even when the database files the card under another row:
  * a land creature such as Dryad Arbor is stored in the creature row.
+ *
+ * Without a type line the card name and the row are the fallbacks: a basic land is a land by name and
+ * the land row is a land. The creature row is the one row that can hide a land (Creature outranks Land
+ * when the importer picks the main type), so it answers undefined - unknown, not "not a land" - and a
+ * caller that can keep a battlefield preview does not cast it.
  */
-export function isLandFrontFace(meta: CardPlacementMeta | undefined): boolean {
+export function isLandFrontFace(meta: CardPlacementMeta | undefined, cardName?: string): boolean | undefined {
   const typeLine = meta?.typeLine ?? '';
-  if (typeLine.trim() === '') {
-    // Stale or missing metadata: the land row is the only signal left.
-    return resolveCardTableRow(meta) === 0;
+  if (typeLine.trim() !== '') {
+    return isLandType(frontFaceTypeLine(typeLine));
   }
-  return isLandType(frontFaceTypeLine(typeLine));
+  if (cardName && BASIC_LAND_NAME.test(cardName.trim())) {
+    return true;
+  }
+  const row = resolveCardTableRow(meta);
+  if (row === 0) {
+    return true;
+  }
+  return row === 2 ? undefined : false;
 }
 
 /**
  * The land flag a hand drag carries. Unknown metadata stays undefined, so the drop keeps its battlefield
  * preview instead of casting to the stack.
  */
-export function handDragIsLand(meta: CardPlacementMeta | undefined): boolean | undefined {
+export function handDragIsLand(meta: CardPlacementMeta | undefined, cardName?: string): boolean | undefined {
   if (!meta || (meta.tableRow == null && !meta.typeLine)) {
     return undefined;
   }
-  return isLandFrontFace(meta);
+  return isLandFrontFace(meta, cardName);
 }
 
 export function placementForCard(meta: CardPlacementMeta | undefined, faceDown = false): CardPlacement {

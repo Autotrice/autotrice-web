@@ -43,7 +43,13 @@ function renderPanel(attack: ReturnType<typeof atk>[], blockersConfirmedPlayerId
   game.activePhase = Phase.DeclareBlockers;
   game.combat = create(ServerInfo_CombatSchema, { attackersConfirmed: true, attack, blockersConfirmedPlayerId });
   const webClient = createMockWebClient();
-  renderWithProviders(<GameIdProvider value={1}><BlockPanel /></GameIdProvider>, { preloadedState, webClient });
+  renderWithProviders(
+    <GameIdProvider value={1}>
+      <BlockPanel />
+      <div data-testid="wall" data-card-id={7} data-card-owner={1} data-card-zone="table" />
+    </GameIdProvider>,
+    { preloadedState, webClient },
+  );
   return webClient.request.game;
 }
 
@@ -89,6 +95,17 @@ describe('BlockPanel', () => {
     expect(screen.getByTestId('block-add-slot')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('block-row-pick'));
     expect(getBlockPick(1)).toBeNull();
+  });
+
+  it('blocks with my creature when a finger taps it after picking an attack, even if the tap drifts a little', () => {
+    const game = renderPanel([atk(3, 1)]);
+    fireEvent.click(screen.getByTestId('block-row-pick'));
+    const wall = screen.getByTestId('wall');
+    fireEvent.pointerDown(wall, { clientX: 40, clientY: 40, button: 0, pointerType: 'touch' });
+    fireEvent.click(wall, { clientX: 46, clientY: 47 });
+    expect(game.declareBlocker).toHaveBeenCalledWith(1, expect.objectContaining({
+      cardId: 7, attackerPlayerId: 2, attackerCardId: 3,
+    }));
   });
 
   it('removes one of my blockers from its chip', () => {

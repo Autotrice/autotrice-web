@@ -30,7 +30,6 @@ import { useGameDialogsContext } from '../GameDialogsContext';
 import { useGameId } from '../GameIdContext';
 import { makeCardKey } from '../../../utils/CardRegistry/CardRegistryContext';
 import { useGameReadOnly } from '../GameReadOnlyContext';
-import { useGameViewportContext } from '../GameViewportContext';
 import { TOUCH_PAN_Y } from '../../../hooks/touchGesture';
 import { usePendingTargetContext } from '../PendingTargetContext';
 import { seatCardMetaFromLookup, type SeatCardMeta } from '../PlayerBoard/useSeatCardMetadata';
@@ -373,7 +372,21 @@ function SharedStackCard({
 }
 
 /**
- * Shared MTG stack display floating on the right edge of the game board. Shows all players'
+ * Where the stack panel (and its empty drop hint) sits until it is dragged: the bottom-right of the board, above
+ * the action rail. The local seat holds the bottom row, so the panel covers the empty end of your own battlefield
+ * instead of an opponent's seat, the seat tabs on a phone-sized board, or their zone buttons.
+ */
+/** The stack list's top padding (py-2), kept above the newest spell when the list scrolls to it. */
+const STACK_LIST_PAD_PX = 8;
+export const STACK_PANEL_ANCHOR = 'right-3 bottom-[calc(0.75rem+var(--action-rail-h,0px))]';
+/**
+ * The panel's tallest: its top stops 12px below the board's middle, inside the bottom row of every layout (a
+ * two-player board splits 50/50, the focus layout gives the bottom row 56%). The list inside scrolls past that.
+ */
+export const STACK_PANEL_MAX_HEIGHT = 'max-h-[calc(50%-24px-var(--action-rail-h,0px))]';
+
+/**
+ * Shared MTG stack display floating at the bottom-right of the game board. Shows all players'
  * spells in unified LIFO order (earliest peeking from the top, newest fully visible at the
  * bottom) with a dedicated Resolve button directly underneath.
  */
@@ -381,7 +394,6 @@ export default function SharedStackPanel() {
   const { t } = useTranslation();
   const gameId = useGameId();
   const readOnly = useGameReadOnly();
-  const { isCompact } = useGameViewportContext();
   const stackCommands = useStackCommands();
   const { tryResolveStackCard } = useClientStackResolver();
   const canActFor = useCanActFor();
@@ -574,6 +586,16 @@ export default function SharedStackPanel() {
     resolve: resolveDrop,
   });
   const listDropRef = useForkRef(listRef, dropRef);
+  // The newest spell sits at the bottom of the list. When the panel is too short to show every item (a tablet or a
+  // foldable), scroll its name to the top of the list whenever the top of the stack changes.
+  useEffect(() => {
+    const el = listRef.current;
+    const cards = el?.querySelectorAll<HTMLElement>('[data-card][data-zone="stack"]');
+    const newest = cards?.[cards.length - 1];
+    if (el && newest && topKey != null) {
+      el.scrollTop += newest.getBoundingClientRect().top - el.getBoundingClientRect().top - STACK_LIST_PAD_PX;
+    }
+  }, [topKey]);
 
   const canActInGame = gameId != null && !readOnly && !isSpectator && started && !localConceded;
 
@@ -667,7 +689,8 @@ export default function SharedStackPanel() {
         ref={dropRef}
         data-testid="shared-stack-drop"
         className={cx(
-          'absolute top-3 right-3 z-20 flex h-44 w-[148px] flex-col items-center justify-center gap-2',
+          'absolute z-20 flex h-44 w-[148px] flex-col items-center justify-center gap-2',
+          STACK_PANEL_ANCHOR,
           'rounded-lg border-2 border-dashed border-accent/65 bg-bg-surface/85 px-3 text-center',
           'shadow-lg backdrop-blur-sm',
         )}
@@ -703,13 +726,12 @@ export default function SharedStackPanel() {
         aria-label={t('SharedStack.label', { count: memberCount })}
         style={{
           ...STACK_CARD_SIZE_VARS,
-          ...(panelPos ? { left: panelPos.x, top: panelPos.y, right: 'auto' } : undefined),
+          ...(panelPos ? { left: panelPos.x, top: panelPos.y, right: 'auto', bottom: 'auto' } : undefined),
         }}
         className={cx(
           'absolute z-20 flex w-[172px] flex-col',
-          // On compact screens the panel leaves the player's own battlefield mostly visible.
-          isCompact ? 'max-h-[calc(50%-12px)]' : 'max-h-[calc(100%-24px-var(--action-rail-h,0px))]',
-          !panelPos && 'top-3 right-3',
+          STACK_PANEL_MAX_HEIGHT,
+          !panelPos && STACK_PANEL_ANCHOR,
           'rounded-lg border border-accent/55 bg-bg-surface/95 shadow-2xl backdrop-blur-md',
           castPreview && 'ring-2 ring-accent',
         )}

@@ -46,6 +46,11 @@ describe('useLandTapMana', () => {
     ['Grizzly Bears', bearMeta],
     ['Reliquary Tower', reliquaryMeta],
     ['Ashnod\'s Altar', { typeLine: 'Artifact', text: 'Sacrifice a creature: Add {C}{C}.' }],
+    ['Utopia Sprawl', {
+      typeLine: 'Enchantment — Aura',
+      text: 'Enchant Forest\nAs this Aura enters, choose a color.\n'
+        + 'Whenever enchanted Forest is tapped for mana, its controller adds an additional one mana of the chosen color.',
+    }],
   ]);
 
   it('immediately increments the mana pool for single-color and colorless lands', () => {
@@ -398,6 +403,42 @@ describe('useLandTapMana', () => {
       expect(server.tapByHand).toHaveBeenCalledWith([1]);
       expect(counterCommands.increment).toHaveBeenCalledWith(5, 1);
       expect(result.current.lastServerMana).toBeNull();
+    });
+
+    describe('a land with a mana Aura attached', () => {
+      function setupAura(name: string, annotation?: string) {
+        const server = makeServer();
+        const counterCommands = makeCounterCommands();
+        const forest = makeCard('1', 'Forest');
+        const aura = makeCard('2', name, { attachTargetCardId: 1, annotation });
+        const { result } = renderHook(() => useLandTapMana({
+          isSelf: true,
+          manaCounters: MANA_COUNTERS,
+          counterCommands,
+          landManaContext: { cardMetaByName, ownBattlefield: [forest, aura] },
+          serverMana: server,
+        }));
+        act(() => {
+          result.current.onTapCards([forest]);
+        });
+        return { server, counterCommands, result };
+      }
+
+      it.each(['Wild Growth', 'Overgrowth', 'Fertile Ground'])('adds nothing for %s when the server made the mana', (name) => {
+        const { server, counterCommands, result } = setupAura(name);
+        answer(server, 0, { status: 'done', amount: 2, restrictionNotTracked: false });
+        expect(counterCommands.increment).not.toHaveBeenCalled();
+        expect(result.current.activeManaChoice).toBeNull();
+      });
+
+      it('adds the land and Aura mana itself when the server leaves the tap to the player', () => {
+        const { server, counterCommands } = setupAura('Utopia Sprawl', 'Blue');
+        answer(server, 0, { status: 'unsupported', reason: 'Utopia Sprawl may add mana when this taps; tap it by hand' });
+        expect(server.tapByHand).toHaveBeenCalledWith([1]);
+        expect(counterCommands.increment).toHaveBeenCalledTimes(2);
+        expect(counterCommands.increment).toHaveBeenCalledWith(MANA_COUNTERS.G!.id, 1);
+        expect(counterCommands.increment).toHaveBeenCalledWith(MANA_COUNTERS.U!.id, 1);
+      });
     });
 
     describe('production the client cannot model', () => {

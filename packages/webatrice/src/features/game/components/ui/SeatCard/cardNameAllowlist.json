@@ -27,11 +27,6 @@
     "yavimaya, cradle of growth"
   ],
   "SeatCard/landSearchRules.ts": [],
-  "SeatCard/interactionSpells.ts": [
-    "an offer you can't refuse",
-    "heroic intervention",
-    "swan song"
-  ],
   "PlayerBoard/useCounterManipulation.ts": [
     "clockspinning",
     "satsuki, the living lore",
@@ -48,6 +43,5 @@
     "tom bombadil",
     "utopia sprawl"
   ],
-  "PlayerBoard/useLandSearch.ts": [],
-  "PlayerBoard/useInteractionSpells.ts": []
+  "PlayerBoard/useLandSearch.ts": []
 }

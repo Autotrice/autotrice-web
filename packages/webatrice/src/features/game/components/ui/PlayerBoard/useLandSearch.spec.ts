@@ -192,6 +192,8 @@ describe('useLandSearch', () => {
         cost: 'T PayLife<1> Sac<1/CARDNAME>',
         isManaAbility: false,
         isCycling: false,
+        zone: 'table',
+        abilityKey: '',
         automated: true,
         reason: '',
       }],
