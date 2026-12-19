@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { create } from '@bufbuild/protobuf';
 import { games } from '@cockatrice/datatrice';
@@ -7,6 +7,7 @@ import { Event_SetCounterSchema } from '@cockatrice/sockatrice/generated';
 import { TOUCH_HIT_36 } from '../../ui/touchHit';
 import { getSettings, settingsStore } from '../../../../../hooks/useSettings';
 import { LIFE_COUNTER_ID, MANA_COUNTER_IDS, renderSeatCell, type SeatGameSpec } from '../../../__test-utils__/seatFixtures';
+import { ManaPip } from './PlayerInfoPanel';
 
 vi.mock('../../../../../services/cards/catalog/lookup', async () =>
   (await import('../../../__test-utils__/unknownCardCatalog')).unknownCardCatalog());
@@ -55,6 +56,16 @@ describe('PlayerInfoPanel', () => {
       { counterId: MANA_COUNTER_IDS.g, delta: 1 },
       { counterId: MANA_COUNTER_IDS.storm, delta: -1 },
     ]);
+  });
+
+  it('marks restricted pool mana with a badge and reads the restriction out', () => {
+    const note = 'Spend this mana only to cast creature spells.';
+    render(<ManaPip symbol="G" label="Green" count={2} tint="rgb(0 128 0)" restriction={note} />);
+    const pip = screen.getByTitle('Green');
+    const badge = screen.getByTestId('mana-restriction-G');
+    expect(badge).toHaveAttribute('title', note);
+    expect(pip).toHaveAttribute('aria-describedby');
+    expect(document.getElementById(pip.getAttribute('aria-describedby')!)).toHaveTextContent(note);
   });
 
   it('is read-only on another player\'s seat', () => {

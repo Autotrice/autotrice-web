@@ -171,7 +171,7 @@ class PackBuilder {
  * Echoed pairs (Reality Fracture, 2026-10): every Play Booster holds both versions of one legend, the Multiverse
  * card and its colour-shifted Echoverse card (Scryfall watermark `echoverse`). Scryfall doesn't link the halves, so
  * they are matched by the legend's first name among the set's legendary cards, plus the few pairs whose names
- * differ. The "Way of theΓÇª" enchantments and Codie have no partner we can name, so they never pair.
+ * differ. The "Way of the…" enchantments and Codie have no partner we can name, so they never pair.
  * Wizards hasn't published the slot layout; this model keeps the pack's rarities: a pack whose card has a partner
  * gets the partner in place of an uncommon, and otherwise two uncommons become an uncommon pair.
  */

@@ -132,6 +132,31 @@ function ResultEditor({
   );
 }
 
+/** The round clock sent with the pairings: display only, the host still ends the round. */
+function RoundClock({ endsAt }: { endsAt: number }) {
+  const { t } = useTranslation();
+  const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
+  useEffect(() => {
+    if (endsAt <= 0) {
+      return;
+    }
+    const id = window.setInterval(() => setNow(Math.floor(Date.now() / 1000)), 1000);
+    return () => window.clearInterval(id);
+  }, [endsAt]);
+  if (endsAt <= 0) {
+    return null;
+  }
+  const left = Math.max(0, endsAt - now);
+  if (left === 0) {
+    return <p role="timer" className="text-xs font-semibold text-warning">{t('PrereleaseEventPanel.timeUp')}</p>;
+  }
+  return (
+    <p role="timer" className="text-xs text-text-muted">
+      {t('PrereleaseEventPanel.timeLeft', { minutes: Math.floor(left / 60), seconds: String(left % 60).padStart(2, '0') })}
+    </p>
+  );
+}
+
 /**
  * The lobby of a prerelease event (webatrice#268). The event lobby never starts: players open their kit and build a
  * deck from here, the host starts each round, and every player is sent on to their own match table.
@@ -158,6 +183,7 @@ export function PrereleaseEventPanel({ gameId }: { gameId: number }) {
   // A regular draft event: the pool comes from the draft, and the rounds wait for it.
   const draftEvent = game?.info.draftEvent ?? false;
   const draftComplete = game?.draftState?.complete ?? false;
+  const eventCode = game?.info.prereleaseEventCode ?? '';
   const pairings = game?.prereleasePairings;
   const standings = game?.prereleaseStandings;
   const myName = localPlayer?.properties.userInfo?.name ?? '';
@@ -273,6 +299,10 @@ export function PrereleaseEventPanel({ gameId }: { gameId: number }) {
               ? (draftEvent ? t('PrereleaseEventPanel.notStartedDraft') : t('PrereleaseEventPanel.notStarted'))
               : t('PrereleaseEventPanel.round', { round, max: maxRounds })}
         </p>
+        {!finished && round > 0 && <RoundClock endsAt={Number(pairings?.roundEndTime ?? 0)} />}
+        {eventCode !== '' && (
+          <p className="text-xs text-text-muted">{t('PrereleaseEventPanel.eventCode', { code: eventCode })}</p>
+        )}
         {round === 0 && !finished && (
           <p className="text-xs text-text-muted">{draftEvent
             ? (draftComplete ? t('PrereleaseEventPanel.draftDone') : t('PrereleaseEventPanel.draftFirst'))
@@ -334,7 +364,7 @@ export function PrereleaseEventPanel({ gameId }: { gameId: number }) {
                           : t('PrereleaseEventPanel.byeFor', { name: names[0] ?? '' })}
                     </td>
                     <td className={`${CELL} text-right whitespace-nowrap`}>
-                      {!table.hasResult && table.gameId > 0 && (
+                      {!table.hasResult && names.length > 1 && (
                         <span className="mr-2 text-xs text-text-muted">{t('PrereleaseEventPanel.resultPending')}</span>
                       )}
                       {isHost && !finished && names.length > 1 && (

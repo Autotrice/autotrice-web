@@ -1,46 +1,11 @@
 {
-  "SeatCard/manaIndicators.ts": [
-    "abundant growth",
-    "blood moon",
-    "chromatic lantern",
-    "dawn's reflection",
-    "dryad of the ilysian grove",
-    "fertile ground",
-    "gift of paradise",
-    "glittering frost",
-    "harbinger of the seas",
-    "magus of the moon",
-    "market festival",
-    "new horizons",
-    "overgrowth",
-    "prismatic omen",
-    "sheltered aerie",
-    "spreading seas",
-    "trace of abundance",
-    "urban utopia",
-    "urborg, tomb of yawgmoth",
-    "utopia sprawl",
-    "verdant haven",
-    "weirding wood",
-    "wild growth",
-    "wolfwillow haven",
-    "yavimaya, cradle of growth"
-  ],
-  "SeatCard/counterRules.ts": [
-    "ripples of potential",
-    "scholar of new horizons"
-  ],
+  "SeatCard/manaIndicators.ts": [],
+  "SeatCard/landStatics.ts": [],
   "SeatCard/enchantressRules.ts": [
-    "dryad of the ilysian grove",
-    "eivor, wolf-kissed",
-    "prismatic omen",
-    "utopia sprawl",
-    "yavimaya, cradle of growth"
+    "utopia sprawl"
   ],
   "SeatCard/landSearchRules.ts": [],
-  "PlayerBoard/useCounterManipulation.ts": [],
   "PlayerBoard/useEnchantressPayoffs.ts": [
-    "narci, fable singer",
     "utopia sprawl"
   ],
   "PlayerBoard/useLandSearch.ts": []

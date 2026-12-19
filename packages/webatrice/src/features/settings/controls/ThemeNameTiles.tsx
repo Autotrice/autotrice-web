@@ -51,6 +51,13 @@ const THEME_NAME_LABEL_KEYS: Record<ThemeName, string> = {
   [ThemeName.CoolNeutral]: 'SettingsAppearance.themeName.coolNeutral',
   [ThemeName.Sepia]: 'SettingsAppearance.themeName.sepia',
   [ThemeName.Synthwave]: 'SettingsAppearance.themeName.synthwave',
+  [ThemeName.Cyberpunk]: 'SettingsAppearance.themeName.cyberpunk',
+  [ThemeName.Vaporwave]: 'SettingsAppearance.themeName.vaporwave',
+  [ThemeName.Outrun]: 'SettingsAppearance.themeName.outrun',
+  [ThemeName.Acid]: 'SettingsAppearance.themeName.acid',
+  [ThemeName.Electric]: 'SettingsAppearance.themeName.electric',
+  [ThemeName.HotPink]: 'SettingsAppearance.themeName.hotPink',
+  [ThemeName.Ultraviolet]: 'SettingsAppearance.themeName.ultraviolet',
   [ThemeName.Solarized]: 'SettingsAppearance.themeName.solarized',
   [ThemeName.Monochrome]: 'SettingsAppearance.themeName.monochrome',
   [ThemeName.ManaWhite]: 'SettingsAppearance.themeName.manaWhite',
@@ -73,6 +80,7 @@ const THEME_GROUP_LABEL_KEYS: Record<ThemeGroupId, string> = {
   brown: 'SettingsAppearance.themeGroup.brown',
   neutral: 'SettingsAppearance.themeGroup.neutral',
   style: 'SettingsAppearance.themeGroup.style',
+  neon: 'SettingsAppearance.themeGroup.neon',
   magic: 'SettingsAppearance.themeGroup.magic',
 };
 

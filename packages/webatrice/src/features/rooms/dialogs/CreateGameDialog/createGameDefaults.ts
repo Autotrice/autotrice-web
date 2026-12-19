@@ -25,6 +25,10 @@ type RememberedFields = Omit<
   | 'automateCardEffects'
   | 'prereleaseEvent'
   | 'sealedCommander'
+  | 'eventRounds'
+  | 'eventPodSize'
+  | 'eventRoundMinutes'
+  | 'eventResumeCode'
   | 'draftEvent'
 > & {
   commanderRules?: boolean;

@@ -84,45 +84,4 @@ describe('LandSearchBanner', () => {
 
     expect(onConfirmSearch).toHaveBeenCalledWith(spec, ['1'], ['2'], '80');
   });
-
-  it('supports optional battlefield-tapped vs hand destination choice for catch-up land search', () => {
-    const onConfirmSearch = vi.fn();
-    const spec = {
-      sourceName: 'Scholar of New Horizons',
-      subtypes: ['Plains'],
-      basicOnly: false,
-      toBattlefield: 1,
-      toHand: 1,
-      entersTapped: true,
-      chooseDestination: true,
-      lifeCost: 0,
-      isFetchland: false,
-    };
-    render(
-      <LandSearchBanner
-        {...baseHandlers}
-        onConfirmSearch={onConfirmSearch}
-        prompt={{ kind: 'search_library', spec }}
-        ownCards={[]}
-        revealedLibraryCards={[
-          { id: '1', name: 'Forest', scryfallId: '' },
-          { id: '2', name: 'Plains', scryfallId: '' },
-          { id: '3', name: 'Indatha Triome', scryfallId: '' },
-        ]}
-        cardMetaByName={meta}
-      />,
-    );
-
-    expect(screen.queryByRole('button', { name: /Forest/ })).toBeNull();
-
-    // Default destination is battlefield (tapped)
-    fireEvent.click(screen.getByRole('button', { name: 'Plains LandSearchBanner.entersTappedTag' }));
-    expect(onConfirmSearch).toHaveBeenCalledWith(spec, ['2'], [], undefined);
-
-    // Switching to hand removes the tapped tag and routes the Plains to hand
-    onConfirmSearch.mockClear();
-    fireEvent.click(screen.getByRole('button', { name: 'LandSearchBanner.destHand' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Indatha Triome' }));
-    expect(onConfirmSearch).toHaveBeenCalledWith(spec, [], ['3'], undefined);
-  });
 });

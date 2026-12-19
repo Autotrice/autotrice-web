@@ -3,6 +3,7 @@
     "label": "Game actions",
     "answering": "Answer the prompt",
     "answeringCard": "Answer the prompt for {card}",
+    "moreWaiting": "{count} more waiting",
     "targetPick": "Choose targets for {card}: {picked} of {min}-{max}",
     "targetDone": "Done",
     "targetSkip": "Skip"

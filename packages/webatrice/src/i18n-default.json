@@ -3633,6 +3633,7 @@
     "label": "Game actions",
     "answering": "Answer the prompt",
     "answeringCard": "Answer the prompt for {card}",
+    "moreWaiting": "{count} more waiting",
     "targetPick": "Choose targets for {card}: {picked} of {min}-{max}",
     "targetDone": "Done",
     "targetSkip": "Skip"
@@ -4109,6 +4110,8 @@
     "activateAbility": "Activate: {text}",
     "activateAbilityUnpaid": "Activate without paying: {text}",
     "castPrepared": "Cast prepared spell",
+    "castFlashback": "Cast with Flashback",
+    "castEscape": "Cast with Escape",
     "handAbilityWithCost": "{name} ({cost})",
     "activateFailed": "{card}: the server could not activate that ability. Play it by hand.",
     "cycle": "Cycle",
@@ -4235,6 +4238,7 @@
     "life": "{name}'s life",
     "lifeHint": "Click or Up arrow: gain 1. Right-click or Down arrow: lose 1. Enter or Ctrl+L: set.",
     "manaPool": "Mana pool",
+    "manaRestrictionNotTracked": "The server cannot track this mana's restriction; it may only be usable for some spells.",
     "playerMenu": "{name}'s player menu",
     "commander": "Commander: {name}",
     "yourTurn": "Your turn",
@@ -4352,39 +4356,14 @@
     "payAndCast": "Pay & Cast",
     "payReducedAndCast": "Pay reduced & Cast"
   },
-  "CounterBanner": {
-    "label": "Counter manipulation",
-    "dismiss": "Dismiss",
-    "noCandidates": "No valid permanents available.",
-    "abilityScholarSearch": "Scholar: Remove counter → search Plains (Tap)",
-    "resolveRipples": "Resolve Ripples of Potential…",
-    "titleScholarSearch": "Scholar of New Horizons — Remove a counter to search for a Plains",
-    "titleProliferate": "{source} — Proliferate (select permanents)",
-    "selectAll": "Select all",
-    "confirmProliferate": "Proliferate ({count})",
-    "titleRipplesPhaseOut": "Ripples of Potential — Choose proliferated permanents to phase out",
-    "confirmPhaseOut": "Phase out ({count})"
-  },
   "EnchantressBanner": {
-    "label": "Enchantress and Saga payoffs",
+    "label": "Utopia Sprawl setup",
     "dismiss": "Dismiss",
-    "menuEivorCombat": "Eivor: Combat damage → Mill & play Saga/Land",
     "menuUtopiaSprawl": "Utopia Sprawl: Choose Forest & color",
-    "finalPayoffsTitle": "Final chapter resolved: {saga}",
-    "finalNarci": "Narci: Gain {mv} / opponents lose {mv}",
-    "narciSacTitle": "Narci, Fable Singer — {card} sacrificed",
-    "drawOne": "Draw 1",
-    "eivorDamageTitle": "Eivor, Wolf-Kissed — Combat damage dealt",
-    "millCount": "Mill {count}",
-    "eivorPickTitle": "Eivor — Put up to 1 milled Saga and/or 1 Land onto battlefield",
-    "pickSaga": "Saga:",
-    "pickLand": "Land:",
-    "confirmEivor": "Put selected onto battlefield",
     "utopiaSprawlTitle": "Utopia Sprawl — Choose a Forest to enchant & a color",
     "utopiaPickForest": "Forest:",
     "utopiaNoForests": "No Forests on battlefield (will still set color).",
-    "utopiaPickColor": "Color:",
-    "noMatches": "No matching cards."
+    "utopiaPickColor": "Color:"
   },
   "LandSearchBanner": {
     "label": "Land search",
@@ -4402,8 +4381,6 @@
     "noMatchingLands": "No matching lands found in library.",
     "pickBattlefieldTapped": "To battlefield (tapped):",
     "pickHand": "To hand:",
-    "destBattlefieldTapped": "To battlefield (tapped)",
-    "destHand": "To hand",
     "confirmSplit": "Confirm & Shuffle",
     "failToFind": "Fail to find (shuffle)",
     "entersTappedTag": "(tapped)"
@@ -4411,9 +4388,13 @@
   "ManaChoiceDialog": {
     "title": "Add mana from {card}",
     "titleMany": "Add {amount} mana from {card}",
+    "titleX": "Add variable mana from {card}",
     "choose": "Choose a mana color to add to your pool",
     "chooseMany": "Choose a color to add {amount} mana to your pool",
-    "remaining": "{count} remaining",
+    "slots": "Pick a color for each mana ({picked}/{amount})",
+    "confirm": "Press Enter to confirm",
+    "chooseX": "Choose X, from 0 to {max}",
+    "chooseXValue": "Add {value} mana",
     "dealsDamage": "Deals {amount} damage",
     "payLife": "Pay {amount} life",
     "triggersDamage": "Triggers {amount} damage",
@@ -4473,6 +4454,18 @@
     "sourceChoose": "Choose",
     "sourceSelected": "Selected"
   },
+  "PermanentActionBar": {
+    "label": "Permanent actions",
+    "attack": "Attack",
+    "block": "Block",
+    "activate": "Activate ability",
+    "activateCount": "Activate ability ({count} available)",
+    "tap": "Tap",
+    "untap": "Untap",
+    "more": "More actions",
+    "chooseDefender": "Choose a defender",
+    "chooseAttacker": "Choose an attacker to block"
+  },
   "PlayerBoard": {
     "seat": "{name}'s seat",
     "battlefield": "{name}'s battlefield, {count, plural, one {# card} other {# cards}}",
@@ -4491,7 +4484,6 @@
     "title": "Activate {card}",
     "chooseOne": "Activate this tap ability or just tap?",
     "chooseMany": "Choose which tap ability to activate",
-    "remaining": "{count} remaining",
     "justTap": "Just tap",
     "skipAll": "Skip all"
   },
@@ -5089,6 +5081,9 @@
     "notStarted": "Waiting for the host to start round 1. Open your kit and build your deck meanwhile.",
     "notStartedDraft": "Waiting for the host to start round 1.",
     "round": "Round {round} of {max}",
+    "timeLeft": "{minutes}:{seconds} left in the round",
+    "timeUp": "Round time is up. The host ends the round.",
+    "eventCode": "Event code {code}: share it to reopen this event after a restart.",
     "finished": "The event is over. Final standings below.",
     "openKit": "Open your kit",
     "outsideDeck": "Built a deck before the event? Pick it at your table: its main deck and sideboard become your event pool, kept for every round.",
@@ -6049,6 +6044,10 @@
       "password": "Password (optional)",
       "maxPlayers": "Seats",
       "startingLifeTotal": "Starting life",
+      "eventRounds": "Event rounds",
+      "eventPodSize": "Players per pod",
+      "eventRoundMinutes": "Minutes per round",
+      "eventResumeCode": "Resume code (optional)",
       "onlyBuddies": "Buddies only",
       "onlyRegistered": "Registered only",
       "spectatorsAllowed": "Can watch",
@@ -6067,7 +6066,8 @@
       "forcedOn": "Always on for now."
     },
     "placeholder": {
-      "password": "Anyone who can see the game can join"
+      "password": "Anyone who can see the game can join",
+      "eventResumeCode": "Reopen a saved event by its code"
     },
     "format": {
       "any": "Any"
@@ -6349,6 +6349,13 @@
       "coolNeutral": "Cool neutral",
       "sepia": "Sepia paper",
       "synthwave": "Synthwave",
+      "cyberpunk": "Cyberpunk",
+      "vaporwave": "Vaporwave",
+      "outrun": "Outrun",
+      "acid": "Acid",
+      "electric": "Electric",
+      "hotPink": "Hot pink",
+      "ultraviolet": "Ultraviolet",
       "solarized": "Solarized",
       "monochrome": "Monochrome",
       "manaWhite": "White",
@@ -6373,6 +6380,7 @@
       "brown": "Browns and earth tones",
       "neutral": "Neutrals",
       "style": "Styles",
+      "neon": "Neon",
       "magic": "Magic colours"
     },
     "browserTheme": {

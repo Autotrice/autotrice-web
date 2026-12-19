@@ -28,10 +28,9 @@ const UI_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 const SOURCES = [
   'SeatCard/manaIndicators.ts',
-  'SeatCard/counterRules.ts',
+  'SeatCard/landStatics.ts',
   'SeatCard/enchantressRules.ts',
   'SeatCard/landSearchRules.ts',
-  'PlayerBoard/useCounterManipulation.ts',
   'PlayerBoard/useEnchantressPayoffs.ts',
   'PlayerBoard/useLandSearch.ts',
 ];
@@ -46,6 +45,11 @@ const NON_NAME_WORDS = new Set([
   'color', 'colored', 'colorless', 'snow', 'generic', 'hybrid', 'phyrexian', 'divider', 'choose', 'all', 'any',
   // basic land names and types, used as type words
   'plains', 'island', 'swamp', 'mountain', 'forest', 'wastes',
+  // which lands a static applies to, and the kinds of bonus mana
+  'each land', 'all lands', 'nonbasic lands', 'lands you control', 'enchanted land',
+  'every', 'nonbasic', 'own', 'enchanted', 'fixed', 'chosen', 'one', 'two', 'three',
+  // the generic counter word of a "Remove X counters" cost (storage lands)
+  'counter',
 ]);
 
 function nameLiterals(relPath: string): string[] {

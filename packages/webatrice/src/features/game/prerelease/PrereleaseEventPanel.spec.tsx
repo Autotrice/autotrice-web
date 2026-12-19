@@ -262,6 +262,29 @@ describe('GameLobby — prerelease event', () => {
     }));
   });
 
+  it('shows the round clock the server sends', () => {
+    const { store } = renderEvent();
+    act(() => {
+      store.dispatch(games.Actions.prereleasePairings({
+        gameId: 1,
+        pairings: create(Event_PrereleasePairingsSchema, {
+          round: 1,
+          maxRounds: 3,
+          roundEndTime: BigInt(Math.floor(Date.now() / 1000) + 90),
+        }),
+      }));
+    });
+    expect(screen.getByRole('timer')).toBeInTheDocument();
+  });
+
+  it('shows the event code', () => {
+    const state = eventState();
+    state.games.games[1].info.prereleaseEventCode = 'ABC234';
+    const webClient = createMockWebClient() as unknown as WebClient;
+    renderWithProviders(<GameLobby gameId={1} />, { preloadedState: state, webClient });
+    expect(screen.getByText('PrereleaseEventPanel.eventCode')).toBeInTheDocument();
+  });
+
   it('opens the Commander kit from a sealed Commander event', () => {
     const state = eventState();
     state.games.games[1].info.sealedCommander = true;

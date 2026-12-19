@@ -1,6 +1,18 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { DecisionDockProvider, useDecisionDock } from '../../ActionRail/DecisionDock';
+import type { ManaColorCode } from '../SeatCard/manaIndicators';
 import ManaChoiceDialog from './ManaChoiceDialog';
+
+function DockCountProbe() {
+  const dock = useDecisionDock();
+  return (
+    <>
+      <span data-testid="dock-count">{dock?.count}</span>
+      <span data-testid="dock-player-initiated">{String(dock?.hasPlayerInitiated)}</span>
+    </>
+  );
+}
 
 describe('ManaChoiceDialog', () => {
   it('renders available mana color buttons and calls onChoose on click or keyboard shortcut', () => {
@@ -117,6 +129,23 @@ describe('ManaChoiceDialog', () => {
     expect(onChooseSacrifice).toHaveBeenCalledWith(12);
   });
 
+  it('registers the whole mana queue so the rail can report what is still waiting', () => {
+    render(
+      <DecisionDockProvider>
+        <DockCountProbe />
+        <ManaChoiceDialog
+          choice={{ cardId: '10', cardName: 'Hallowed Fountain', options: ['W'], amount: 1 }}
+          remainingCount={3}
+          onChoose={vi.fn()}
+          onDismiss={vi.fn()}
+          onDismissAll={vi.fn()}
+        />
+      </DecisionDockProvider>,
+    );
+    expect(screen.getByTestId('dock-count')).toHaveTextContent('3');
+    expect(screen.getByTestId('dock-player-initiated')).toHaveTextContent('true');
+  });
+
   // cockatrice-commander#1164
   it('lists the ways to pay the ability\'s cost and picks one by click or number key', () => {
     const onChooseSpend = vi.fn();
@@ -143,5 +172,96 @@ describe('ManaChoiceDialog', () => {
     expect(onChooseSpend).toHaveBeenCalledWith('B');
     fireEvent.keyDown(window, { key: '1' });
     expect(onChooseSpend).toHaveBeenCalledWith('U');
+  });
+
+  it('offers every X from 0 to the available counters before the colour', () => {
+    const onChooseX = vi.fn();
+    render(
+      <ManaChoiceDialog
+        choice={{
+          cardId: '40',
+          cardName: 'Any Storage',
+          options: ['B', 'G'],
+          amount: 3,
+          x: { max: 3, available: 3, counterId: 100, combination: true },
+        }}
+        remainingCount={1}
+        onChoose={vi.fn()}
+        onChooseX={onChooseX}
+        onDismiss={vi.fn()}
+        onDismissAll={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText('ManaChoiceDialog.chooseX')).toBeInTheDocument();
+    // Colours wait until X is picked.
+    expect(screen.queryByRole('button', { name: 'PlayerInfoPanel.mana.B' })).not.toBeInTheDocument();
+
+    const xButtons = screen.getAllByRole('button', { name: 'ManaChoiceDialog.chooseXValue' });
+    expect(xButtons).toHaveLength(4);
+    fireEvent.click(xButtons[2]);
+    expect(onChooseX).toHaveBeenCalledWith(2);
+
+    fireEvent.keyDown(window, { key: '1' });
+    expect(onChooseX).toHaveBeenLastCalledWith(1);
+    // Space must reach the focused button: Number(' ') is 0, but it is not an X pick.
+    expect(fireEvent.keyDown(window, { key: ' ' })).toBe(true);
+    expect(onChooseX).not.toHaveBeenCalledWith(0);
+    // Above the available counters: ignored.
+    fireEvent.keyDown(window, { key: '9' });
+    expect(onChooseX).toHaveBeenLastCalledWith(1);
+  });
+
+  it('fills one slot per mana by click or key, and Enter reaches the focused button until the slots are full', () => {
+    const onChoose = vi.fn();
+    const onUnpick = vi.fn();
+    const onDismiss = vi.fn();
+    const renderChoice = (picks?: ManaColorCode[]) => (
+      <ManaChoiceDialog
+        choice={{
+          cardId: '50',
+          cardName: 'Sunken Ruins',
+          options: ['U', 'B'],
+          amount: 2,
+          combination: true,
+          ...(picks ? { picks } : {}),
+        }}
+        remainingCount={1}
+        onChoose={onChoose}
+        onUnpick={onUnpick}
+        onDismiss={onDismiss}
+        onDismissAll={vi.fn()}
+      />
+    );
+    const { rerender } = render(renderChoice());
+
+    expect(screen.getByTestId('mana-slot-0')).toHaveAttribute('data-empty', 'true');
+    expect(screen.getByTestId('mana-slot-1')).toHaveAttribute('data-empty', 'true');
+
+    // Enter is left to the auto-focused color button while a slot is still open.
+    expect(fireEvent.keyDown(window, { key: 'Enter' })).toBe(true);
+    expect(onChoose).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'PlayerInfoPanel.mana.U' }));
+    expect(onChoose).toHaveBeenCalledWith('U');
+
+    rerender(renderChoice(['U']));
+    expect(screen.getByTestId('mana-slot-0')).toHaveAttribute('data-color', 'U');
+    expect(screen.getByTestId('mana-slot-1')).toHaveAttribute('data-empty', 'true');
+    expect(fireEvent.keyDown(window, { key: 'Enter' })).toBe(true);
+    expect(onChoose).toHaveBeenCalledTimes(1);
+
+    fireEvent.keyDown(window, { key: 'b' });
+    expect(onChoose).toHaveBeenLastCalledWith('B');
+
+    // A full set is already resolving: Enter is swallowed instead of picking again.
+    rerender(renderChoice(['U', 'B']));
+    expect(fireEvent.keyDown(window, { key: 'Enter' })).toBe(false);
+
+    fireEvent.keyDown(window, { key: 'Backspace' });
+    expect(onUnpick).toHaveBeenCalledTimes(1);
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 });

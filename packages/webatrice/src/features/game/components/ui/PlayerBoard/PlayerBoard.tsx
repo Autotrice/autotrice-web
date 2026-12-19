@@ -20,15 +20,17 @@ import StackColumn from '../StackColumn/StackColumn';
 import type { PlayerCardViewModel } from './playerBoard.types';
 import PendingTargetArrows from './PendingTargetArrows';
 import ManaChoiceDialog from './ManaChoiceDialog';
+import ManaUndoPill from './ManaUndoPill';
 import TapAbilityChoiceDialog from './TapAbilityChoiceDialog';
 import SagaOffersBanner from './SagaOffersBanner';
 import LandSearchBanner from './LandSearchBanner';
-import CounterManipulationBanner from './CounterManipulationBanner';
 import EnchantressPayoffBanner from './EnchantressPayoffBanner';
 import MobileSelectionActionBar from './MobileSelectionActionBar';
+import PermanentActionBar from './PermanentActionBar';
 import { PlayerSeatProvider } from './PlayerSeatContext';
 import SeatDragGhostCards from './SeatDragGhostCards';
 import { usePlayerSeat, type PlayerSeatProps } from './usePlayerSeat';
+import { useGameReadOnly } from '../GameReadOnlyContext';
 import { MARQUEE_BORDER, MARQUEE_FILL } from '../seatColors/seatColors';
 
 function PlayerBoard(props: PlayerSeatProps) {
@@ -36,6 +38,7 @@ function PlayerBoard(props: PlayerSeatProps) {
   const { t } = useTranslation();
   const trayHost = useBoardTrayHost();
   const sharedStack = useSharedStackActive();
+  const readOnly = useGameReadOnly();
   const {
     DRAW_ANIMATION_MS,
     activeManaChoice,
@@ -43,10 +46,11 @@ function PlayerBoard(props: PlayerSeatProps) {
     boxRef,
     cardMetaByName,
     chooseManaColor,
+    chooseManaX,
     chooseSacrifice,
     chooseSpend,
     chooseTapAbility,
-    counterManipulation,
+    unpickManaColor,
     dismissAllManaChoices,
     dismissAllTapAbilityChoices,
     dismissManaChoice,
@@ -55,7 +59,9 @@ function PlayerBoard(props: PlayerSeatProps) {
     flights,
     handPlacement,
     isActive,
+    isSelf,
     landSearch,
+    lastServerMana,
     marquee,
     saga,
     name,
@@ -66,6 +72,7 @@ function PlayerBoard(props: PlayerSeatProps) {
     seatDrag,
     seatGrid,
     seatPending,
+    undoServerMana,
   } = controller;
 
   return (
@@ -159,11 +166,21 @@ function PlayerBoard(props: PlayerSeatProps) {
 
         <MobileSelectionActionBar />
 
+        <PermanentActionBar />
+
+        {/* The undo entry sits with the mana choice surface: the dialog wins the
+          dock while a choice is open, and the pill takes over once it closes. */}
+        {isSelf && !readOnly && lastServerMana && (
+          <ManaUndoPill cardName={lastServerMana.cardName} onUndo={undoServerMana} />
+        )}
+
         {activeManaChoice && (
           <ManaChoiceDialog
             choice={activeManaChoice}
             remainingCount={pendingManaChoiceCount}
             onChoose={chooseManaColor}
+            onUnpick={unpickManaColor}
+            onChooseX={chooseManaX}
             onChooseSacrifice={chooseSacrifice}
             onChooseSpend={chooseSpend}
             onDismiss={dismissManaChoice}
@@ -198,25 +215,10 @@ function PlayerBoard(props: PlayerSeatProps) {
           onDismiss={landSearch.dismissPrompt}
         />
 
-        <CounterManipulationBanner
-          prompt={counterManipulation.activePrompt}
-          ownCards={counterManipulation.ownCards}
-          cardMetaByName={cardMetaByName}
-          onPickScholarSearch={counterManipulation.pickScholarSearch}
-          onConfirmProliferate={counterManipulation.confirmProliferate}
-          onConfirmRipplesPhaseOut={counterManipulation.confirmRipplesPhaseOut}
-          onDismiss={counterManipulation.dismissCounterPrompt}
-        />
-
         <EnchantressPayoffBanner
           prompt={enchantressPayoffs.activePrompt}
           ownCards={enchantressPayoffs.ownCards}
-          graveyardCards={enchantressPayoffs.graveyardCards}
           cardMetaByName={cardMetaByName}
-          onResolveNarciFinalChapter={enchantressPayoffs.resolveNarciFinalChapter}
-          onResolveNarciSacrifice={enchantressPayoffs.resolveNarciSacrifice}
-          onStartEivorMill={enchantressPayoffs.startEivorMill}
-          onConfirmEivorPick={enchantressPayoffs.confirmEivorPick}
           onConfirmUtopiaSprawl={enchantressPayoffs.confirmUtopiaSprawl}
           onDismiss={enchantressPayoffs.dismissPrompt}
         />
