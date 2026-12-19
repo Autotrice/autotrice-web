@@ -6,6 +6,11 @@
     "keep": "Keep hand",
     "mulliganFree": "Free mulligan",
     "mulliganFreeHint": "A free mulligan draws a fresh seven without shrinking your hand.",
+    "mulliganDiscard": "Mulligan: draw 7, discard {count}",
+    "mulliganDiscardHint": "A discard mulligan draws a fresh seven, then you put that many cards back on the bottom of your library.",
+    "discardHint": "Choose {count} cards to put back on the bottom of your library.",
+    "discardChosen": "{selected} of {count} chosen",
+    "putBack": "Put back and continue",
     "waiting": "Waiting for the new hand…",
     "close": "Close"
   }
