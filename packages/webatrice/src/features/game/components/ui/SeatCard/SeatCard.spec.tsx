@@ -449,6 +449,27 @@ describe('SeatCard hover preview', () => {
     expect(store.getPreviewCard()).toMatchObject({ grantedKeywords: ['Flying', 'Trample'] });
   });
 
+  it('drops a granted keyword the card already prints, in its chips, title and hover payload', () => {
+    const store = createCardPreviewStore();
+    const { container } = render(
+      <CardPreviewProvider store={store}>
+        <Card name="Grizzly Bears" cardText="Flying" grantedKeywords={['Flying', 'Trample']} />
+      </CardPreviewProvider>,
+    );
+    expect(container.querySelectorAll('[data-granted-keyword]')).toHaveLength(1);
+    expect(container.querySelector('[data-granted-keyword="Trample"]')).toHaveTextContent('Trample');
+    expect(container.querySelector('[data-granted-keyword="Flying"]')).toBeNull();
+    expect(container.querySelector('.seat-card')?.getAttribute('title')).toContain('SeatCard.grantedKeywordsTitle');
+    enter(container);
+    expect(store.getPreviewCard()).toMatchObject({ grantedKeywords: ['Trample'] });
+  });
+
+  it('leaves out the granted-keyword chips and title when the card prints them all', () => {
+    const { container } = render(<Card name="Grizzly Bears" cardText="Flying" grantedKeywords={['Flying']} />);
+    expect(container.querySelector('[data-granted-keyword]')).toBeNull();
+    expect(container.querySelector('.seat-card')?.getAttribute('title')).not.toContain('SeatCard.grantedKeywordsTitle');
+  });
+
   it('publishes no granted keywords for a card without them', () => {
     const store = createCardPreviewStore();
     const { container } = render(
