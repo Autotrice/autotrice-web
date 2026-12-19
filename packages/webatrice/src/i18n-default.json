@@ -3749,6 +3749,7 @@
     "activePlayerOnly": "Only the active player can change phases",
     "passTitle": "Pass to the next turn",
     "stopAt": "Stop at {phase}",
+    "stopMenu": "Phase stops",
     "stopOff": "Stop here: {phase} (off)",
     "stopOn": "Stop here: {phase} (on)",
     "extraPhasesChip": "+{count, plural, one {# extra} other {# extra}}",

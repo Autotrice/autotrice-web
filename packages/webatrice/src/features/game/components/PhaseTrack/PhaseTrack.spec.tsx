@@ -5,6 +5,7 @@ import { Phase } from '@cockatrice/datatrice';
 
 import { createMockWebClient, renderWithProviders } from '../../../../__test-utils__';
 import { buildSeatGameState } from '../../__test-utils__/seatFixtures';
+import { LONG_PRESS_MS } from '../../hooks/useLongPress';
 import PhaseTrack from './PhaseTrack';
 
 function renderTrack({
@@ -228,6 +229,75 @@ describe('PhaseTrack', () => {
       const { game, track } = renderTrack({ activePlayerId: 2 });
       await user.click(track.querySelector(`[data-stop-phase="${Phase.EndCleanup}"]`)!);
       expect(game.setPhaseStops).toHaveBeenCalledWith(1, { phaseMask: 1 << Phase.EndCleanup }, expect.anything());
+    });
+  });
+
+  describe('phase stop menu (press and hold)', () => {
+    const touch = { pointerType: 'touch', isPrimary: true, pointerId: 3, button: 0, clientX: 20, clientY: 10 };
+    const phaseButton = (track: HTMLElement, phase: Phase) =>
+      track.querySelector<HTMLElement>(`[data-phase="${phase}"]`)!;
+    const stopItems = () =>
+      within(screen.getByRole('menu', { name: 'PhaseTrack.stopMenu' })).getAllByRole('menuitemcheckbox');
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('opens the stop toggle for a phase held with a finger, and the lift does not change phase', () => {
+      const { game, track } = renderTrack({ activePhase: Phase.Untap });
+      const upkeep = phaseButton(track, Phase.Upkeep);
+      fireEvent.pointerDown(upkeep, touch);
+      act(() => vi.advanceTimersByTime(LONG_PRESS_MS));
+      expect(stopItems()).toHaveLength(1);
+      expect(stopItems()[0]).toHaveAttribute('aria-checked', 'false');
+      fireEvent.pointerUp(window, touch);
+      fireEvent.click(upkeep);
+      expect(game.setActivePhase).not.toHaveBeenCalled();
+      fireEvent.click(stopItems()[0]);
+      expect(game.setPhaseStops).toHaveBeenCalledWith(1, { phaseMask: 1 << Phase.Upkeep }, expect.anything());
+    });
+
+    it('lists every combat step when Combat is held, ticking the ones already set', () => {
+      const { track } = renderTrack({ phaseStops: 1 << Phase.DeclareBlockers });
+      fireEvent.pointerDown(track.querySelector<HTMLElement>('[data-phase-group="combat"]')!, touch);
+      act(() => vi.advanceTimersByTime(LONG_PRESS_MS));
+      expect(stopItems().map((item) => item.getAttribute('aria-checked'))).toEqual(['false', 'false', 'true', 'false', 'false']);
+    });
+
+    it('treats a short tap as a tap, and a finger that slides away as a scroll', () => {
+      const { game, track } = renderTrack({ activePhase: Phase.Untap });
+      const upkeep = phaseButton(track, Phase.Upkeep);
+      fireEvent.pointerDown(upkeep, touch);
+      act(() => vi.advanceTimersByTime(LONG_PRESS_MS - 100));
+      fireEvent.pointerUp(window, touch);
+      act(() => vi.advanceTimersByTime(LONG_PRESS_MS));
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+      fireEvent.click(upkeep);
+      expect(game.setActivePhase).toHaveBeenCalledWith(1, { phase: Phase.Upkeep }, expect.anything());
+
+      fireEvent.pointerDown(upkeep, touch);
+      fireEvent.pointerMove(window, { ...touch, clientX: 40 });
+      act(() => vi.advanceTimersByTime(LONG_PRESS_MS));
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    });
+
+    it('never starts a hold from a mouse press, but opens the menu on right-click', () => {
+      const { track } = renderTrack();
+      const draw = phaseButton(track, Phase.Draw);
+      fireEvent.pointerDown(draw, { ...touch, pointerType: 'mouse' });
+      act(() => vi.advanceTimersByTime(LONG_PRESS_MS * 2));
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+      fireEvent.contextMenu(draw);
+      expect(stopItems()).toHaveLength(1);
+    });
+
+    it('keeps invisible stop dots from taking taps on touch screens', () => {
+      const { track } = renderTrack();
+      expect(track.querySelector(`[data-stop-phase="${Phase.Upkeep}"]`)).toHaveClass('[@media(pointer:coarse)]:pointer-events-none');
     });
   });
 
