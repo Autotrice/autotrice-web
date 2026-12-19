@@ -11,6 +11,7 @@ import {
   resolveLandMana,
   resolveLandTapOptions,
   resolveLandTapSideEffect,
+  resolveTapManaEntries,
   resolveTapManaProduction,
   stripReminderAndQuotedText,
   type LandManaContext,
@@ -349,11 +350,18 @@ describe('resolveLandMana — dynamic lands', () => {
     const island: SeatCardMeta = { typeLine: 'Basic Land — Island' };
     const fountain: SeatCardMeta = { typeLine: 'Land — Plains Island' };
     const fetchland: SeatCardMeta = { typeLine: 'Land', text: '{T}, Sacrifice: Search.' };
-    const urborg: SeatCardMeta = { typeLine: 'Legendary Land' };
-    const bloodMoon: SeatCardMeta = { typeLine: 'Enchantment' };
-    const lantern: SeatCardMeta = { typeLine: 'Artifact' };
-    const utopia: SeatCardMeta = { typeLine: 'Enchantment — Aura' };
-    const spreadingSeas: SeatCardMeta = { typeLine: 'Enchantment — Aura' };
+    const urborg: SeatCardMeta = {
+      typeLine: 'Legendary Land', text: 'Each land is a Swamp in addition to its other land types.',
+    };
+    const bloodMoon: SeatCardMeta = { typeLine: 'Enchantment', text: 'Nonbasic lands are Mountains.' };
+    const lantern: SeatCardMeta = {
+      typeLine: 'Artifact', text: 'Lands you control have "{T}: Add one mana of any color."\n{T}: Add one mana of any color.',
+    };
+    const utopia: SeatCardMeta = {
+      typeLine: 'Enchantment — Aura',
+      text: 'Enchant Forest\nWhenever enchanted Forest is tapped for mana, its controller adds an additional one mana of the chosen color.',
+    };
+    const spreadingSeas: SeatCardMeta = { typeLine: 'Enchantment — Aura', text: 'Enchant land\nEnchanted land is an Island.' };
 
     const entries: [string, SeatCardMeta][] = [
       ['Island', island],
@@ -425,7 +433,7 @@ describe('resolveLandTapOptions', () => {
       typeLine: 'Land',
       text: '{T}, Pay 1 life, Sacrifice Polluted Delta: Search your library for an Island or Swamp card.',
     };
-    const bloodMoon: SeatCardMeta = { typeLine: 'Enchantment' };
+    const bloodMoon: SeatCardMeta = { typeLine: 'Enchantment', text: 'Nonbasic lands are Mountains.' };
     const ctx = makeCtx([
       ['Forest', forest],
       ['Adarkar Wastes', pain],
@@ -768,5 +776,62 @@ describe('mana sources are read from rules text, not from the card name', () => 
   it('knows nothing from the name alone', () => {
     expect(resolveLandMana({ name: 'Command Tower' }, { typeLine: 'Land' }, makeCtx([]))).toBeNull();
     expect(resolveLandTapSideEffect('City of Brass', { typeLine: 'Land' })).toBeNull();
+  });
+});
+
+describe('lands changed by other permanents', () => {
+  const forest: SeatCardMeta = { typeLine: 'Basic Land — Forest' };
+  const aura = (text: string): SeatCardMeta => ({ typeLine: 'Enchantment — Aura', text: `Enchant land\n${text}` });
+  const tap = (meta: SeatCardMeta) => resolveTapManaEntries({ id: '1', name: 'Forest' }, forest, makeCtx(
+    [['Forest', forest], ['Any Aura', meta]],
+    { ownPlayerId: 1, ownBattlefield: [{ id: '1', name: 'Forest' }, { id: '2', name: 'Any Aura', attachTargetCardId: 1 }] },
+  )).map((e) => ({ ...e.production, isBonus: e.isBonus ?? false }));
+  const any = ['W', 'U', 'B', 'R', 'G'];
+  const green = { mode: 'choose', options: ['G'], amount: 1, isBonus: false };
+
+  it('adds an Aura\'s bonus mana beside the land\'s own', () => {
+    const bonus = (what: string) => aura(`Whenever enchanted land is tapped for mana, its controller adds an additional ${what}.`);
+    expect(tap(bonus('{G}{G}'))).toEqual([green, { mode: 'choose', options: ['G'], amount: 2, isBonus: true }]);
+    expect(tap(bonus('one mana of any color'))).toEqual([green, { mode: 'choose', options: any, amount: 1, isBonus: true }]);
+    // Any combination: each mana is its own pick.
+    expect(tap(bonus('two mana in any combination of colors'))).toEqual([
+      green,
+      { mode: 'choose', options: any, amount: 1, isBonus: true },
+      { mode: 'choose', options: any, amount: 1, isBonus: true },
+    ]);
+    // An amount the client can't count is left to the player.
+    expect(tap(bonus('{G} for each Elf on the battlefield'))).toEqual([green]);
+  });
+
+  it('uses the ability an Aura gives the land instead of adding to it', () => {
+    expect(tap(aura('Enchanted land has "{T}: Add two mana of any one color."')))
+      .toEqual([{ mode: 'choose', options: any, amount: 2, isBonus: false }]);
+    expect(tap(aura('Enchanted land has “{T}: Add one mana of any color.”')))
+      .toEqual([{ mode: 'choose', options: any, amount: 1, isBonus: false }]);
+  });
+
+  it('ignores creature-land and other Auras', () => {
+    expect(tap(aura('Enchanted land is a 4/4 Elemental creature with reach and haste. It\'s still a land.'))).toEqual([green]);
+  });
+
+  it('reads who a static applies to', () => {
+    const colorsWith = (text: string, side: 'own' | 'opponent') => resolveLandMana({ name: 'Forest' }, forest, makeCtx(
+      [['Forest', forest], ['Any Static', { typeLine: 'Enchantment', text }]],
+      side === 'own' ? { ownBattlefield: [{ name: 'Any Static' }] } : { opponentBattlefield: [{ name: 'Any Static' }] },
+    ))?.colors;
+    const allTypes = 'Lands you control are every basic land type in addition to their other types.';
+    expect(colorsWith(allTypes, 'own')).toEqual(any);
+    expect(colorsWith(allTypes, 'opponent')).toEqual(['G']);
+    expect(colorsWith('All lands are Islands in addition to their other types.', 'opponent')).toEqual(['U', 'G']);
+    expect(colorsWith('Nonbasic lands are Islands.', 'opponent')).toEqual(['G']);
+  });
+
+  it('turns a nonbasic land\'s own static off when nonbasic lands are set to Mountains', () => {
+    const ctx = makeCtx([
+      ['Forest', forest],
+      ['Any Moon', { typeLine: 'Enchantment', text: 'Nonbasic lands are Mountains.' }],
+      ['Any Urborg', { typeLine: 'Legendary Land', text: 'Each land is a Swamp in addition to its other land types.' }],
+    ], { opponentBattlefield: [{ name: 'Any Urborg' }, { name: 'Any Moon' }] });
+    expect(resolveLandMana({ name: 'Forest' }, forest, ctx)).toEqual({ colors: ['G'] });
   });
 });
