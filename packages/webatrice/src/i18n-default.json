@@ -5066,6 +5066,9 @@
     "headingCommander": "Sealed Commander event",
     "notStarted": "Waiting for the host to start round 1. Open your kit and build your deck meanwhile.",
     "round": "Round {round} of {max}",
+    "timeLeft": "{minutes}:{seconds} left in the round",
+    "timeUp": "Round time is up. The host ends the round.",
+    "eventCode": "Event code {code}: share it to reopen this event after a restart.",
     "finished": "The event is over. Final standings below.",
     "openKit": "Open your kit",
     "outsideDeck": "Built a deck before the event? Pick it at your table: its main deck and sideboard become your event pool, kept for every round.",
@@ -6018,6 +6021,10 @@
       "password": "Password (optional)",
       "maxPlayers": "Seats",
       "startingLifeTotal": "Starting life",
+      "eventRounds": "Event rounds",
+      "eventPodSize": "Players per pod",
+      "eventRoundMinutes": "Minutes per round",
+      "eventResumeCode": "Resume code (optional)",
       "onlyBuddies": "Buddies only",
       "onlyRegistered": "Registered only",
       "spectatorsAllowed": "Can watch",
@@ -6036,7 +6043,8 @@
       "forcedOn": "Always on for now."
     },
     "placeholder": {
-      "password": "Anyone who can see the game can join"
+      "password": "Anyone who can see the game can join",
+      "eventResumeCode": "Reopen a saved event by its code"
     },
     "format": {
       "any": "Any"

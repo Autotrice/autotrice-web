@@ -5,6 +5,9 @@ export const DEFAULT_STARTING_LIFE = 20;
 export const COMMANDER_STARTING_LIFE = 40;
 export const MAX_PLAYERS_RANGE = { min: 1, max: 100 } as const;
 export const STARTING_LIFE_RANGE = { min: 1, max: 99999 } as const;
+export const EVENT_ROUNDS_RANGE = { min: 1, max: 10 } as const;
+export const EVENT_POD_SIZE_RANGE = { min: 2, max: 4 } as const;
+export const EVENT_ROUND_MINUTES_RANGE = { min: 1, max: 600 } as const;
 
 // FORCE-ON: temporary. Commander rules and automated card effects are always on; set to false to revert.
 export const FORCE_ON = true;
@@ -30,6 +33,13 @@ export interface CreateGameForm {
   prereleaseEvent: boolean;
   /** A sealed Commander event: Commander decks from the sealed pool and one Commander game per pod. */
   sealedCommander: boolean;
+  /** A prerelease event's Swiss rounds, and (sealed Commander) players per pod. */
+  eventRounds: number;
+  eventPodSize: number;
+  /** Minutes per event round, shown as a clock in the lobby. */
+  eventRoundMinutes: number;
+  /** Reopens a saved event by its code (empty: a new event). */
+  eventResumeCode: string;
 }
 
 export type PresetId = 'commanderPod' | 'oneVsOne' | 'friendsOnly' | 'duelCommander' | 'prereleaseEvent' | 'sealedCommander';
@@ -85,14 +95,20 @@ export const CREATE_GAME_PRESETS: readonly CreateGamePreset[] = [
   {
     // The server sets the rest (seats for the whole event, 20 life, no commander rules) for an event lobby.
     id: 'prereleaseEvent',
-    fields: { ...OPEN_TABLE, maxPlayers: 2, startingLifeTotal: 20, prereleaseEvent: true },
+    fields: {
+      ...OPEN_TABLE, maxPlayers: 2, startingLifeTotal: 20, prereleaseEvent: true, eventRounds: 3, eventPodSize: 4,
+      eventRoundMinutes: 50, eventResumeCode: '',
+    },
     format: 'any',
     needsRegistration: false,
   },
   {
     // A prerelease event with Commander decks: the server pairs 4-player pods at 40 life with commander rules.
     id: 'sealedCommander',
-    fields: { ...OPEN_TABLE, maxPlayers: 2, startingLifeTotal: 20, prereleaseEvent: true, sealedCommander: true },
+    fields: {
+      ...OPEN_TABLE, maxPlayers: 2, startingLifeTotal: 20, prereleaseEvent: true, sealedCommander: true,
+      eventRounds: 3, eventPodSize: 4, eventRoundMinutes: 50, eventResumeCode: '',
+    },
     format: 'any',
     needsRegistration: false,
   },
@@ -120,6 +136,10 @@ export function defaultCreateGameForm(isRegistered: boolean): CreateGameForm {
     gameTypeId: null,
     prereleaseEvent: false,
     sealedCommander: false,
+    eventRounds: 3,
+    eventPodSize: 4,
+    eventRoundMinutes: 50,
+    eventResumeCode: '',
   };
 }
 
@@ -263,6 +283,13 @@ export function toCreateGameParams(form: CreateGameForm, isJudge: boolean): Crea
     automateCardEffects: form.automateCardEffects,
     prereleaseEvent: form.prereleaseEvent,
     sealedCommander: form.sealedCommander,
+    eventRounds: Math.min(EVENT_ROUNDS_RANGE.max, Math.max(EVENT_ROUNDS_RANGE.min, form.eventRounds || 3)),
+    eventPodSize: Math.min(EVENT_POD_SIZE_RANGE.max, Math.max(EVENT_POD_SIZE_RANGE.min, form.eventPodSize || 4)),
+    eventRoundMinutes: Math.min(
+      EVENT_ROUND_MINUTES_RANGE.max,
+      Math.max(EVENT_ROUND_MINUTES_RANGE.min, form.eventRoundMinutes || 50),
+    ),
+    eventResumeCode: form.eventResumeCode.trim(),
   };
 }
 
