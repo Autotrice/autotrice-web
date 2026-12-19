@@ -4477,6 +4477,18 @@
     "sourceChoose": "Choose",
     "sourceSelected": "Selected"
   },
+  "PermanentActionBar": {
+    "label": "Permanent actions",
+    "attack": "Attack",
+    "block": "Block",
+    "activate": "Activate ability",
+    "activateCount": "Activate ability ({count} available)",
+    "tap": "Tap",
+    "untap": "Untap",
+    "more": "More actions",
+    "chooseDefender": "Choose a defender",
+    "chooseAttacker": "Choose an attacker to block"
+  },
   "PlayerBoard": {
     "seat": "{name}'s seat",
     "battlefield": "{name}'s battlefield, {count, plural, one {# card} other {# cards}}",

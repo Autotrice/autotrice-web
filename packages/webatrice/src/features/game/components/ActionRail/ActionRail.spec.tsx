@@ -321,10 +321,10 @@ describe('ActionRail', () => {
                 cost: 'T',
                 isManaAbility: false,
                 isCycling: false,
-                automated: true,
-                reason: '',
                 zone: 'table',
                 abilityKey: '',
+                automated: true,
+                reason: '',
               }],
             }}
             remainingCount={1}

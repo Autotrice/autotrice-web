@@ -742,6 +742,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     battlefieldMenuItems,
     bottomLibraryItems,
     boxRef,
+    canAct: model.permissions.canAct,
     cardCommands,
     cardContextMenu,
     cardMetaByName,
