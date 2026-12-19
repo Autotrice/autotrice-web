@@ -8,7 +8,7 @@ import {
   subscribeToBrowserTheme,
   type BrowserThemeSnapshot,
 } from './browserTheme';
-import { deriveBrowserPalette } from './deriveBrowserPalette';
+import { isStaticThemeName, resolvePalette } from './deriveBrowserPalette';
 import { hexToRgbTriplet, PALETTE_TOKENS, type ColorScheme } from './palettes';
 
 export const DARK_SCHEME_QUERY = '(prefers-color-scheme: dark)';
@@ -57,8 +57,10 @@ export function applyColorScheme(
   root.dataset.scheme = themeName;
   root.style.colorScheme = scheme;
 
-  if (themeName === ThemeName.Browser && browserSnapshot) {
-    const palette = deriveBrowserPalette(browserSnapshot, scheme);
+  // tokens.css paints the static themes (and Browser before it has synced); the rest are set inline.
+  const inline = themeName === ThemeName.Browser ? Boolean(browserSnapshot) : !isStaticThemeName(themeName);
+  if (inline) {
+    const palette = resolvePalette(themeName, scheme, browserSnapshot);
     for (const token of PALETTE_TOKENS) {
       root.style.setProperty(`--${token}`, hexToRgbTriplet(palette[token]));
     }

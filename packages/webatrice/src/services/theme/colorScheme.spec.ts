@@ -3,6 +3,7 @@ import { PREFERENCE_DEFAULTS, ThemeMode, ThemeName } from '@app/types';
 import { resetBrowserThemeForTesting, writeBootBrowserTheme } from './browserTheme';
 import { deriveBrowserPalette } from './deriveBrowserPalette';
 import { hexToRgbTriplet } from './palettes';
+import { presetPalette } from './presets';
 import {
   applyColorScheme,
   bootColorScheme,
@@ -119,7 +120,7 @@ describe('colorScheme', () => {
 
   test('accepts only known theme names, falling back to the default', () => {
     expect(resolveThemeName(ThemeName.Midnight)).toBe(ThemeName.Midnight);
-    expect(resolveThemeName('sepia')).toBe(PREFERENCE_DEFAULTS.themeName);
+    expect(resolveThemeName('tangerine')).toBe(PREFERENCE_DEFAULTS.themeName);
     expect(resolveThemeName(undefined)).toBe(PREFERENCE_DEFAULTS.themeName);
   });
 
@@ -184,5 +185,22 @@ describe('colorScheme', () => {
     expect(document.documentElement.style.getPropertyValue('--bg-base')).toBe(
       hexToRgbTriplet(deriveBrowserPalette(snapshot, 'dark')['bg-base']),
     );
+  });
+
+  test('paints a preset theme inline, from boot too, and clears it for a static theme', () => {
+    media = withMockColorSchemeMedia(false);
+    writeBootThemeMode(ThemeMode.System);
+    writeBootThemeName(ThemeName.Solarized);
+    expect(readBootThemeName()).toBe(ThemeName.Solarized);
+
+    bootColorScheme();
+
+    const expected = presetPalette(ThemeName.Solarized, 'light');
+    expect(document.documentElement.dataset.scheme).toBe(ThemeName.Solarized);
+    expect(document.documentElement.style.getPropertyValue('--bg-surface')).toBe(hexToRgbTriplet(expected['bg-surface']));
+    expect(document.documentElement.style.getPropertyValue('--accent-primary')).toBe(hexToRgbTriplet(expected['accent-primary']));
+
+    applyColorScheme('light', ThemeName.Carbon);
+    expect(document.documentElement.style.getPropertyValue('--bg-surface')).toBe('');
   });
 });

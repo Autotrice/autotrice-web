@@ -136,15 +136,60 @@ export enum ThemeName {
   Graphite = 'graphite',
   Carbon = 'carbon',
   Browser = 'browser',
+  Crimson = 'crimson',
+  Rose = 'rose',
+  Ember = 'ember',
+  Amber = 'amber',
+  Gold = 'gold',
+  Forest = 'forest',
+  Emerald = 'emerald',
+  Mint = 'mint',
+  Teal = 'teal',
+  Cyan = 'cyan',
+  Ocean = 'ocean',
+  Navy = 'navy',
+  Sky = 'sky',
+  Amethyst = 'amethyst',
+  Lavender = 'lavender',
+  Sakura = 'sakura',
+  Coffee = 'coffee',
+  Sand = 'sand',
+  Slate = 'slate',
+  Stone = 'stone',
+  Grey = 'grey',
+  HighContrast = 'high-contrast',
+  Pastel = 'pastel',
+  Jewel = 'jewel',
+  Muted = 'muted',
+  WarmNeutral = 'warm-neutral',
+  CoolNeutral = 'cool-neutral',
+  Sepia = 'sepia',
+  Synthwave = 'synthwave',
+  Solarized = 'solarized',
+  Monochrome = 'monochrome',
+  ManaWhite = 'mana-white',
+  ManaBlue = 'mana-blue',
+  ManaBlack = 'mana-black',
+  ManaRed = 'mana-red',
+  ManaGreen = 'mana-green',
 }
 
-export type StaticThemeName = Exclude<ThemeName, ThemeName.Browser>;
+/** The themes whose palettes are written out in styles/tokens.css (and so paint before any script runs). */
+export type StaticThemeName = ThemeName.Midnight | ThemeName.Graphite | ThemeName.Carbon;
 
 export const STATIC_THEME_NAMES: readonly StaticThemeName[] = [
   ThemeName.Midnight,
   ThemeName.Graphite,
   ThemeName.Carbon,
 ];
+
+/** The preset themes derived from a few seed colours at runtime (services/theme/presets.ts). */
+export type PresetThemeName = Exclude<ThemeName, StaticThemeName | ThemeName.Browser>;
+
+export const PRESET_THEME_NAMES: readonly PresetThemeName[] = Object.values(ThemeName).filter(
+  (name): name is PresetThemeName =>
+    name !== ThemeName.Browser && !(STATIC_THEME_NAMES as readonly ThemeName[]).includes(name),
+);
 
 export enum StartupTab {
   Server = 'server',

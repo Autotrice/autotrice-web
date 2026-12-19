@@ -424,8 +424,8 @@ describe('Settings', () => {
     search('___nothing___');
     expect(screen.getByText('Settings.noResults')).toBeInTheDocument();
 
-    fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Escape' });
-    expect(screen.getByRole('searchbox')).toHaveValue('');
+    fireEvent.keyDown(screen.getByRole('searchbox', { name: 'Settings.searchLabel' }), { key: 'Escape' });
+    expect(screen.getByRole('searchbox', { name: 'Settings.searchLabel' })).toHaveValue('');
     expect(screen.queryByText('Settings.noResults')).not.toBeInTheDocument();
   });
 
