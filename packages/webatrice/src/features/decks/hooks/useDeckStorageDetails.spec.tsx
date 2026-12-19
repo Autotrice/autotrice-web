@@ -1,9 +1,9 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { combineReducers } from '@reduxjs/toolkit';
 
-import { server } from '@cockatrice/datatrice';
+import { games, server } from '@cockatrice/datatrice';
 import { WebsocketTypes } from '@cockatrice/sockatrice/types';
-import { parseCod } from '@app/services';
+import { parseCod, readDeckPlaymat } from '@app/services';
 import { rootReducerMap, type RootState } from '@app/store';
 
 import { connectedState, createMockWebClient } from '../../../__test-utils__';
@@ -91,6 +91,34 @@ it('renames by patching only the stored deck name and uploading over the same de
   await act(async () => expect(await saved()).toBe(true));
   expect(ctx.onSaved).toHaveBeenCalledExactlyOnceWith(7, expected);
   expect(ctx.result.current.deck?.name).toBe('Fire & Ice');
+});
+
+it('saves a playmat by patching the playmatCard and uploading over the same deck', async () => {
+  const ctx = setup();
+  await ctx.ready();
+  const playmat: games.Playmat = {
+    cardName: 'Island', cardProviderId: 'printing-id', params: { ...games.DEFAULT_PLAYMAT_PARAMS, zoom: 1.5 },
+  };
+  const saved = start(ctx, { playmat });
+  await ctx.serve();
+  expect(ctx.client.request.session.deckUpdate).toHaveBeenCalledOnce();
+  const uploaded = vi.mocked(ctx.client.request.session.deckUpdate).mock.calls[0][1];
+  expect(readDeckPlaymat(parseCod(uploaded).playmatXml)).toEqual(playmat);
+  expect(uploaded.indexOf('<playmatCard')).toBeLessThan(uploaded.indexOf('<comments>'));
+  ctx.respond();
+  await act(async () => expect(await saved()).toBe(true));
+  expect(ctx.onSaved).toHaveBeenCalledExactlyOnceWith(7, uploaded);
+});
+
+it('surfaces the failure and calls nothing when the server refuses a playmat save', async () => {
+  const ctx = setup();
+  await ctx.ready();
+  const saved = start(ctx, { playmat: { cardName: 'Island', cardProviderId: '', params: games.DEFAULT_PLAYMAT_PARAMS } });
+  await ctx.serve();
+  ctx.respond({ responseCode: 3 });
+  await act(async () => expect(await saved()).toBe(false));
+  expect(ctx.result.current.error).toBeTruthy();
+  expect(ctx.onSaved).not.toHaveBeenCalled();
 });
 
 it('writes an empty tag list when the last tag is removed', async () => {

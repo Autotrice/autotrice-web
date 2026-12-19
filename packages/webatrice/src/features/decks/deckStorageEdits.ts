@@ -1,14 +1,22 @@
-import { parseCod } from '@app/services';
+import type { games } from '@cockatrice/datatrice';
+
+import { parseCod, readDeckPlaymat } from '@app/services';
 import type { ParsedDeck } from '@app/types';
 
 import { readDeckTags, type BannerCandidate } from './deckTags';
 import type { HydratedDeck } from './types';
 
-export type DeckStorageEditKind = 'rename' | 'tags' | 'banner';
-export type DeckStorageEdit = { banner: BannerCandidate | null } | { tags: readonly string[] } | { name: string };
+export type DeckStorageEditKind = 'rename' | 'tags' | 'banner' | 'playmat';
+export type DeckStorageEdit =
+  | { banner: BannerCandidate | null }
+  | { tags: readonly string[] }
+  | { name: string }
+  | { playmat: games.Playmat | null };
 
 export function storageEditKind(edit: DeckStorageEdit): DeckStorageEditKind {
-  return 'name' in edit ? 'rename' : 'tags' in edit ? 'tags' : 'banner';
+  return 'name' in edit ? 'rename'
+    : 'tags' in edit ? 'tags'
+      : 'banner' in edit ? 'banner' : 'playmat';
 }
 
 export function storageEditDraft(
@@ -23,7 +31,10 @@ export function storageEditDraft(
   if (kind === 'tags') {
     return { tags: readDeckTags(deck.tagsXml) };
   }
-  return { banner: deck.bannerCard ? { name: deck.bannerCard, providerId: deck.bannerCardProviderId } : null };
+  if (kind === 'banner') {
+    return { banner: deck.bannerCard ? { name: deck.bannerCard, providerId: deck.bannerCardProviderId } : null };
+  }
+  return { playmat: readDeckPlaymat(deck.playmatXml) };
 }
 
 function cardsSignature(deck: ParsedDeck): string {
@@ -39,6 +50,9 @@ function editedField(deck: ParsedDeck, edit: DeckStorageEdit): string {
   }
   if ('tags' in edit) {
     return JSON.stringify(readDeckTags(deck.tagsXml));
+  }
+  if ('playmat' in edit) {
+    return deck.playmatXml ?? '';
   }
   return deck.name;
 }
