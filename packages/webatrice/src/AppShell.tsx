@@ -1,10 +1,10 @@
 import { useEffect, useMemo } from 'react';
-import { MemoryRouter as Router } from 'react-router-dom';
+import { MemoryRouter as Router, useLocation } from 'react-router-dom';
 import Routes from './AppShellRoutes';
 
 import './AppShell.css';
 
-import { GameLinkJoinHost, RouteErrorBoundary, ToastProvider } from '@app/components';
+import { GameLinkJoinHost, RouteErrorBoundary, StartupTipsHost, ToastProvider } from '@app/components';
 import { ReportIssueProvider, ReportUserProvider } from '@app/dialogs';
 import {
   useAdminLockSession,
@@ -41,6 +41,14 @@ import { useDeckSummaryInvalidation } from './features/decks/hooks/useDeckSummar
 import { SessionScope } from './SessionScope';
 import ResumedGameNavigator from './components/Guard/ResumedGameNavigator';
 import { useGuestGameUnloadRisk } from './hooks/useGuestGameUnloadRisk';
+
+// The tips never cover a board: game and replay screens are excluded.
+const BOARD_SCREENS = new Set(['game', 'replay']);
+
+function StartupTipsGate() {
+  const screen = useLocation().pathname.split('/')[1] ?? '';
+  return <StartupTipsHost boardRoute={BOARD_SCREENS.has(screen)} />;
+}
 
 // CssBaseline removed: it was MUI's global body reset (font, color,
 // background, box-sizing, anchor styles). The equivalent rules now
@@ -85,6 +93,7 @@ function AppShell() {
             <ServerNotices />
             <AppUpdateNotice />
             <MissingFeaturesNotice />
+            <StartupTipsGate />
             <SessionScope>
               {/* Global listener for incoming private-chat messages —
                *  renders nothing, dispatches Toast pills whose

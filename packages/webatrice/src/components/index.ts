@@ -54,6 +54,8 @@ export { default as PlaymatCropEditor } from './PlaymatCropEditor/PlaymatCropEdi
 export { default as PlaymatCropPreview } from './PlaymatCropEditor/PlaymatCropPreview';
 export { default as PlaymatUploadPanel } from './PlaymatUploadPanel/PlaymatUploadPanel';
 export type { PlaymatUploadPanelProps, PlaymatUploadSelection } from './PlaymatUploadPanel/PlaymatUploadPanel';
+export { default as StartupTips, StartupTipsHost } from './StartupTips/StartupTips';
+export type { StartupTipsProps, StartupTipsHostProps } from './StartupTips/StartupTips';
 
 export * from './ds';
 export * from './Foil';
