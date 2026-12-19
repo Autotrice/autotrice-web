@@ -3809,7 +3809,12 @@
   "EffectsStatus": {
     "label": "Lasting effects in force",
     "count": "{count, plural, one {# effect} other {# effects}}",
-    "lookup": "Look up {source}"
+    "lookup": "Look up {source}",
+    "duration": {
+      "endOfTurn": "End of turn",
+      "nextTurn": "Next turn",
+      "endOfCombat": "End of combat"
+    }
   },
   "GameNoticeHost": {
     "resolveRefused": "{card} wasn't resolved: {reason}",

@@ -75,7 +75,7 @@ describe('EffectsStatus', () => {
     ]);
     await openEffects();
     expect([...document.querySelectorAll('[data-effect-source]')].map((element) => element.textContent))
-      .toEqual(['Giant Growth', 'Emblem — Elspeth']);
+      .toEqual(['Emblem — Elspeth', 'Giant Growth']);
     expect(screen.getByText(/: Test Bear gets \+3\/\+3\./)).toBeInTheDocument();
     expect(screen.getByText(/: Creatures you control get \+2\/\+2\./)).toBeInTheDocument();
   });
@@ -147,5 +147,42 @@ describe('EffectsStatus', () => {
     const chip = screen.getByTestId('effects-status');
     expect(chip).toHaveTextContent('2 effects');
     expect(chip).toHaveAttribute('title', lines.join('\n'));
+  });
+
+  it('renders one source row for several lines of one source, keeping every description', async () => {
+    renderEffects(['Giant Growth: Test Bear gets +3/+3.', 'Giant Growth: Test Bear gains trample.']);
+    await openEffects();
+    expect([...document.querySelectorAll('[data-effect-source]')].map((element) => element.textContent))
+      .toEqual(['Giant Growth']);
+    expect(screen.getByText(/Test Bear gets \+3\/\+3\./)).toBeInTheDocument();
+    expect(screen.getByText(/Test Bear gains trample\./)).toBeInTheDocument();
+  });
+
+  it('renders an emblem sent second first, marked as an emblem and without a preview', async () => {
+    const preview = createCardPreviewStore();
+    renderEffects([
+      'Giant Growth: Test Bear gets +3/+3.',
+      'Emblem — Elspeth: Creatures you control get +2/+2.',
+    ], preview);
+    await openEffects();
+    expect([...document.querySelectorAll('[data-effect-source]')].map((element) => element.textContent))
+      .toEqual(['Emblem — Elspeth', 'Giant Growth']);
+    const emblemRow = document.querySelector<HTMLElement>('[data-effect-emblem]')!;
+    expect(emblemRow).toHaveTextContent('Emblem — Elspeth');
+    fireEvent.mouseEnter(source('Emblem — Elspeth'));
+    fireEvent.focus(source('Emblem — Elspeth'));
+    expect(preview.getPreviewCard()).toBeNull();
+  });
+
+  it('labels an until-end-of-turn effect with its duration and a permanent effect with none', async () => {
+    renderEffects([
+      'Giant Growth: Test Bear gets +3/+3 until end of turn.',
+      'Emblem — Elspeth: Creatures you control get +2/+2.',
+    ]);
+    await openEffects();
+    const pump = source('Giant Growth').closest<HTMLElement>('[role="menuitem"]')!;
+    expect(pump.querySelector('[data-effect-duration]')).toHaveTextContent('End of turn');
+    const anthem = source('Emblem — Elspeth').closest<HTMLElement>('[role="menuitem"]')!;
+    expect(anthem.querySelector('[data-effect-duration]')).toBeNull();
   });
 });
