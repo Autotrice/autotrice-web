@@ -7,6 +7,7 @@ import {
   moveXFromTopPrompt,
   powerToughnessPrompt,
   tokenCountPrompt,
+  xCostPrompt,
 } from './seatPrompts';
 import { catalogT } from '../../__test-utils__/catalogT';
 import editTokens from '../../../../feature-widgets/card-import/EditTokens.i18n.json';
@@ -82,6 +83,23 @@ describe('cardCounterPrompt', () => {
     expect(prompt.validate?.('0')).toBeNull();
     expect(prompt.validate?.('-1')).toBe('Enter 0 or more');
     expect(prompt.validate?.('x')).toBe('Enter 0 or more');
+    prompt.onSubmit('7');
+    expect(onSubmit).toHaveBeenCalledWith(7);
+  });
+});
+
+describe('xCostPrompt', () => {
+  it('accepts 0 or a positive whole number, rejects anything else, and submits the number', () => {
+    const onSubmit = vi.fn();
+    const prompt = xCostPrompt(t, { cardName: 'Bear', abilityText: 'Pay X: Draw a card.', onSubmit });
+
+    expect(prompt).toMatchObject({ initialValue: '0', type: 'number' });
+    expect(['0', '7'].map((v) => prompt.validate?.(v))).toEqual([null, null]);
+    expect(['-1', '1.5', ''].map((v) => prompt.validate?.(v))).toEqual([
+      'Enter 0 or more',
+      'Enter 0 or more',
+      'Enter 0 or more',
+    ]);
     prompt.onSubmit('7');
     expect(onSubmit).toHaveBeenCalledWith(7);
   });

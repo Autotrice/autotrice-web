@@ -16,8 +16,12 @@ import {
 } from 'lucide-react';
 
 import { Phase, games } from '@cockatrice/datatrice';
+import type { MenuAnchor } from '@app/components';
 import { useAppSelector } from '@app/store';
 import { cx } from '@app/utils';
+
+import { ContextMenuPopup } from '../context-menus/ContextMenu/ContextMenu';
+import { useLongPress } from '../../hooks/useLongPress';
 
 import { useGameId } from '../ui/GameIdContext';
 
@@ -59,6 +63,11 @@ const COMBAT_PHASES: ReadonlyArray<Phase> = [
 ];
 
 const EMPTY_EXTRA_PHASES: readonly number[] = [];
+
+/** Phase buttons: no text selection or iOS callout under a held finger, which opens the stop menu instead. */
+const HOLDABLE = 'select-none [-webkit-touch-callout:none]';
+/** An off stop's dot is invisible: on touch screens it must not take taps meant for the phase (the hold menu sets stops). */
+const STOP_DOT_TOUCH = '[@media(pointer:coarse)]:pointer-events-none';
 
 const ACTIVE_TONE: Record<PhaseTone, string> = {
   success: 'bg-success text-bg-base',
@@ -128,6 +137,20 @@ export default function PhaseTrack() {
   }, [inCombat]);
 
   const combatStopSet = COMBAT_PHASES.some((phase) => stops.isStop(phase));
+
+  // Press-and-hold (or right-click) on a phase opens its stop toggle; on Combat, one per combat step.
+  const [stopMenu, setStopMenu] = useState<{ phases: readonly Phase[]; anchor: MenuAnchor } | null>(null);
+  const holdProps = useLongPress(stops.canSet
+    ? (target) => {
+      const phases = target.dataset.phaseGroup === 'combat' ? COMBAT_PHASES : [Number(target.dataset.phase) as Phase];
+      setStopMenu({ phases, anchor: { rect: target.getBoundingClientRect(), placement: 'below' } });
+    }
+    : null);
+  const stopMenuItems = stopMenu?.phases.map((phase) => ({
+    label: t('PhaseTrack.stopAt', { phase: phaseLabel(t, phase, 'title') }),
+    checked: stops.isStop(phase),
+    onClick: () => stops.toggle(phase),
+  })) ?? [];
   const open = hoverOpen || focusOpen;
 
   const renderPhase = (
@@ -164,10 +187,12 @@ export default function PhaseTrack() {
             }
           }}
           onDoubleClick={canAdvancePhase && builtIn === 'untapAll' ? handleUntapAll : undefined}
+          {...holdProps}
           title={canAdvancePhase ? title : t('PhaseTrack.activePlayerOnly')}
           className={cx(
             'flex h-[26px] shrink-0 items-center gap-1 whitespace-nowrap rounded-ui-sm px-[7px] text-[11.5px] font-medium',
             'board-motion transition-colors',
+            HOLDABLE,
             GAME_FOCUS_RING,
             isActive ? ACTIVE_TONE[tone] : isPast ? 'text-text-muted' : 'text-text-secondary',
             !isActive && (canAdvancePhase ? 'hover:bg-bg-elevated cursor-pointer' : 'cursor-not-allowed'),
@@ -208,6 +233,7 @@ export default function PhaseTrack() {
             className={cx(
               'absolute right-[1px] top-[1px] flex h-[10px] w-[10px] items-center justify-center rounded-full',
               'board-motion transition-opacity',
+              STOP_DOT_TOUCH,
               GAME_FOCUS_RING,
               stopSet
                 ? 'opacity-100'
@@ -279,10 +305,12 @@ export default function PhaseTrack() {
                 handlePhaseClick(Phase.BeginCombat);
               }
             }}
+            {...holdProps}
             title={canAdvancePhase ? t('PhaseTrack.combatTitle') : t('PhaseTrack.activePlayerOnly')}
             className={cx(
               'flex h-[26px] shrink-0 items-center gap-1 whitespace-nowrap rounded-ui-sm px-[7px] text-[11.5px] font-medium',
               'board-motion transition-colors',
+              HOLDABLE,
               GAME_FOCUS_RING,
               isPast ? 'text-text-muted' : 'text-text-secondary',
               canAdvancePhase ? 'hover:bg-bg-elevated cursor-pointer' : 'cursor-not-allowed',
@@ -350,6 +378,14 @@ export default function PhaseTrack() {
           return renderPhase(entry);
         })}
       </nav>
+      {stopMenu && (
+        <ContextMenuPopup
+          items={stopMenuItems}
+          anchor={stopMenu.anchor}
+          label={t('PhaseTrack.stopMenu')}
+          onClose={() => setStopMenu(null)}
+        />
+      )}
       {extraPhases.length > 0 && (
         <span
           data-testid="extra-phases-indicator"

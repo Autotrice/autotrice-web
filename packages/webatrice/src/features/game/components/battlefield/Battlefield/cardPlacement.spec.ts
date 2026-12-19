@@ -104,15 +104,26 @@ describe('cardPlacement', () => {
     expect(placementForCard({ tableRow: 3, typeLine: 'Legendary Land' })).toEqual({ zone: 'table', visualY: 1 });
   });
 
-  it('treats a missing type line as a land only when the database row says land', () => {
+  it('falls back to the name and the row when the type line is missing', () => {
     expect(isLandFrontFace({ tableRow: 0 })).toBe(true);
-    expect(isLandFrontFace({ tableRow: 2 })).toBe(false);
+    // Dryad Arbor is a land creature, filed in the creature row: unknown, not "not a land"
+    expect(isLandFrontFace({ tableRow: 2 })).toBeUndefined();
+    expect(isLandFrontFace({ tableRow: 1 })).toBe(false);
+    expect(isLandFrontFace({ tableRow: 3 })).toBe(false);
     expect(isLandFrontFace(undefined)).toBe(false);
+  });
+
+  it('recognizes a basic land by name when its metadata is stale', () => {
+    expect(isLandFrontFace(undefined, 'Forest')).toBe(true);
+    expect(isLandFrontFace({ tableRow: 1 }, 'Snow-Covered Island')).toBe(true);
+    expect(isLandFrontFace(undefined, 'Grizzly Bears')).toBe(false);
   });
 
   it('classifies a hand drag by the front face, keeping unknown metadata unknown', () => {
     // a land creature (Dryad Arbor) is stored in the creature row but is still a land
     expect(handDragIsLand({ tableRow: 2, typeLine: 'Land Creature — Forest Dryad' })).toBe(true);
+    // an untyped card in the creature row stays unknown, so the drag keeps the battlefield preview
+    expect(handDragIsLand({ tableRow: 2 }, 'Dryad Arbor')).toBeUndefined();
     expect(handDragIsLand({ tableRow: 0 })).toBe(true);
     expect(handDragIsLand({ tableRow: 3, typeLine: 'Instant' })).toBe(false);
     expect(handDragIsLand({ tableRow: 2, typeLine: 'Creature — Bear' })).toBe(false);

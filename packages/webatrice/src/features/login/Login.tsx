@@ -1,9 +1,9 @@
 import { useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate } from 'react-router-dom';
-import { Bug, Film, Shuffle, UserPlus } from 'lucide-react';
+import { Bug, Film, UserPlus } from 'lucide-react';
 
-import { Button, IconButton, LanguageDropdown } from '@app/components';
+import { Button, LanguageDropdown } from '@app/components';
 import { DebugLogDialog } from '@app/dialogs';
 import { useDocumentTitle, useVersion } from '@app/hooks';
 import { Images } from '@app/images';
@@ -16,7 +16,6 @@ import RequestPasswordResetDialog from './dialogs/RequestPasswordResetDialog/Req
 import ResetPasswordDialog from './dialogs/ResetPasswordDialog/ResetPasswordDialog';
 import AccountActivationDialog from './dialogs/AccountActivationDialog/AccountActivationDialog';
 import LoginForm from './forms/LoginForm/LoginForm';
-import { useLoginArt, type LoginArt } from './art/useLoginArt';
 import { shortVersion } from './shortVersion';
 import { useLogin } from './useLogin';
 import { useStartupDestination } from './startupDestination';
@@ -47,21 +46,11 @@ function ActionCardBody({ icon, title, hint, titleId, hintId }: {
   );
 }
 
-function LoginBackdrop({ art }: { art: LoginArt }) {
+/** The sign-in backdrop: a bundled gradient only (no card art, DanFLewis/webatrice#398). */
+function LoginBackdrop() {
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0">
       <div className="login-art-fallback absolute inset-0" />
-      {art.url && (
-        <img
-          key={art.name}
-          src={art.url}
-          alt=""
-          referrerPolicy="no-referrer"
-          decoding="async"
-          onError={art.onError}
-          className="absolute inset-y-0 right-0 h-full w-full object-cover object-center lg:w-[78%]"
-        />
-      )}
       <div className="login-art-dim absolute inset-0" />
       <div className="login-art-floor absolute inset-x-0 bottom-0 h-40" />
     </div>
@@ -102,7 +91,6 @@ const Login = () => {
   const version = useVersion();
   const knownHosts = useKnownHosts();
   const serverName = knownHosts.value?.selectedHost?.name;
-  const art = useLoginArt();
   const [debugLogOpen, setDebugLogOpen] = useState(false);
   const ids = useId();
 
@@ -110,7 +98,7 @@ const Login = () => {
     <Layout showNav={false} noHeightLimit={true}>
       <div className="relative h-full overflow-hidden bg-bg-base text-text-primary">
         {isConnected && <Navigate to={destination.to} state={destination.state} />}
-        <LoginBackdrop art={art} />
+        <LoginBackdrop />
 
         <div className="relative h-full overflow-y-auto">
           <div
@@ -238,24 +226,6 @@ const Login = () => {
             </footer>
           </div>
         </div>
-
-        {art.enabled && (
-          <div
-            className={cx(
-              'absolute bottom-8 right-10 hidden items-center gap-2 rounded-full border border-border-subtle',
-              'bg-bg-surface/80 py-1 pl-3 pr-1 text-[12px] text-text-secondary backdrop-blur-sm lg:flex',
-            )}
-          >
-            {!art.failed && (
-              <span>
-                {t('Login.art.label')} <span className="font-medium text-text-primary">{art.name}</span>
-              </span>
-            )}
-            <IconButton size="sm" label={t('Login.art.shuffle')} onClick={art.shuffle}>
-              <Shuffle size={14} aria-hidden />
-            </IconButton>
-          </div>
-        )}
 
         <DebugLogDialog isOpen={debugLogOpen} onClose={() => setDebugLogOpen(false)} />
 

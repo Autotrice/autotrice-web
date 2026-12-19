@@ -58,7 +58,6 @@ import { supportsCardSupportQuery } from '../../CardPreviewPane/CardSupportBadge
 import { useCardSupportQuery } from '../GameBoardCell/useCardSupportCommands';
 import { useServerManaSources } from './useServerManaSources';
 import { counterSpellKindForCard } from '../SeatCard/counterRules';
-import { interactionSpellKindForCard } from '../SeatCard/interactionSpells';
 import { resolveLandRampSpellSpec } from '../SeatCard/landSearchRules';
 import { useLandTapMana, type ServerManaCommands } from './useLandTapMana';
 import { useGameId } from '../GameIdContext';
@@ -71,7 +70,6 @@ import { useTapActivatedAbility } from './useTapActivatedAbility';
 import { useSagaOffers } from './useSagaOffers';
 import { useLandSearch } from './useLandSearch';
 import { useCounterManipulation } from './useCounterManipulation';
-import { useInteractionSpells } from './useInteractionSpells';
 import { useEnchantressPayoffs } from './useEnchantressPayoffs';
 
 const NO_CARD_IDS: readonly number[] = [];
@@ -396,23 +394,6 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     (sourceCardId: number, sourceCardName: string) => startDrawArrow({ sourceCardId, sourceCardName, sourceZone: ZoneName.TABLE }),
     [startDrawArrow],
   );
-  const startStackArrow = useCallback(
-    (sourceCardId: number, sourceCardName: string) => startDrawArrow({ sourceCardId, sourceCardName, sourceZone: ZoneName.STACK }),
-    [startDrawArrow],
-  );
-  const interactionSpells = useInteractionSpells({
-    isSelf,
-    hydrated,
-    isActive,
-    activePhase,
-    playerId,
-    battlefieldCards: zones.battlefield.cards,
-    stackCards: zones.stack.cards,
-    zoneCommands,
-    cardCommands,
-    startStackArrow,
-    onSay,
-  });
   const landSearch = useLandSearch({
     isSelf,
     hydrated,
@@ -501,13 +482,9 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
         counterManipulation.activateCounterSpell(card);
         return true;
       }
-      if (interactionSpellKindForCard(card.name)) {
-        interactionSpells.activateInteractionSpell(card);
-        return true;
-      }
       return false;
     });
-  }, [isSelf, registerResolver, cardMetaByName, landSearch, counterManipulation, interactionSpells]);
+  }, [isSelf, registerResolver, cardMetaByName, landSearch, counterManipulation]);
   const battlefieldTarget = (card: { id: string; ownerPlayerId?: number }): ArrowTarget => {
     const onTable = zones.battlefield.cards.find((c) => c.id === card.id);
     return {
@@ -722,7 +699,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     resolveAttachPress,
     arrowPicking: pendingTarget.pending?.kind === 'arrow',
     printedPT: (cardName) => cardMetaByName.get(cardName)?.pt,
-    isLand: (cardName) => handDragIsLand(cardMetaByName.get(cardName)),
+    isLand: (cardName) => handDragIsLand(cardMetaByName.get(cardName), cardName),
     stackDisplayList,
     handDisplayList,
     horizontalHand,
@@ -810,7 +787,6 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     handSize,
     handZoneRef,
     horizontalHand,
-    interactionSpells,
     isActive,
     isDragging,
     isSelf,

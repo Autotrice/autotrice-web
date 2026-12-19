@@ -3,6 +3,30 @@
   grid-template-rows: minmax(0, 1fr) clamp(168px, 23vh, 240px);
 }
 
+/* Tablet portrait (iPad 768-834px wide): a 300px people column beside the games left the games table about 440px,
+   too little for its fixed seats and actions columns, so the game names collapsed. Games take the full width on
+   top; chat and people share the row below. Landscape keeps the side column. */
+@media (min-width: 768px) and (max-width: 1023px) and (orientation: portrait) {
+  .room-view__grid {
+    grid-template-columns: minmax(0, 1fr) 260px;
+    grid-template-rows: minmax(0, 1fr) clamp(260px, 36vh, 440px);
+  }
+
+  .room-view__grid > :nth-child(1) {
+    grid-column: 1 / -1;
+  }
+
+  .room-view__grid > :nth-child(2) {
+    grid-row: 2;
+    grid-column: 2;
+  }
+
+  .room-view__grid > :nth-child(3) {
+    grid-row: 2;
+    grid-column: 1;
+  }
+}
+
 /* Too narrow for side-by-side panes: stack games, chat, users and scroll the page. */
 @media (max-width: 767px) {
   .room-view__grid {

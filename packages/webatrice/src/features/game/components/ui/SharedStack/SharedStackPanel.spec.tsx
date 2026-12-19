@@ -18,7 +18,7 @@ import {
   useClientStackResolver,
   type ClientStackResolverFn,
 } from '../ClientStackResolverContext';
-import SharedStackPanel from './SharedStackPanel';
+import SharedStackPanel, { STACK_PANEL_ANCHOR, STACK_PANEL_MAX_HEIGHT } from './SharedStackPanel';
 
 vi.mock('../../../../../services/cards/catalog/lookup', async () =>
   (await import('../../../__test-utils__/unknownCardCatalog')).unknownCardCatalog());
@@ -716,5 +716,80 @@ describe('SharedStackPanel', () => {
       }));
     });
     expect(screen.queryByTestId('stack-resolve-refused')).not.toBeInTheDocument();
+  });
+  describe('placement', () => {
+    const twoSeatsWithStack: SeatGameSpec = {
+      localPlayerId: 1,
+      seats: [
+        { playerId: 1, name: 'Alex', stack: [WRATH] },
+        { playerId: 2, name: 'Kess' },
+      ],
+    };
+
+    it('sits at the bottom-right of the board, over your own seat, instead of an opponent\'s top-right seat', () => {
+      renderStack(twoSeatsWithStack);
+      const panel = screen.getByTestId('shared-stack');
+      for (const token of [...STACK_PANEL_ANCHOR.split(' '), STACK_PANEL_MAX_HEIGHT]) {
+        expect(panel).toHaveClass(token);
+      }
+      expect(panel).not.toHaveClass('top-3');
+      expect(STACK_PANEL_ANCHOR).toContain('var(--action-rail-h');
+    });
+
+    it('scrolls the newest spell\'s name to the top of the list when the list is taller than the panel', () => {
+      const rects = new Map<string, number>([['listbox', 100], ['newest', 420]]);
+      const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function rectOf(this: Element) {
+        const key = this.getAttribute('role') === 'listbox' ? 'listbox'
+          : this.getAttribute('data-card-id') === String(COUNTERSPELL.id) ? 'newest' : '';
+        const top = rects.get(key) ?? 0;
+        return { top, bottom: top, left: 0, right: 0, width: 0, height: 0, x: 0, y: top, toJSON: () => ({}) } as DOMRect;
+      });
+      const scrolled: number[] = [];
+      Object.defineProperty(HTMLElement.prototype, 'scrollTop', {
+        configurable: true,
+        get: () => 0,
+        set(this: HTMLElement, value: number) {
+          if (this.getAttribute('role') === 'listbox') {
+            scrolled.push(value);
+          }
+        },
+      });
+      try {
+        renderStack(
+          {
+            localPlayerId: 1,
+            seats: [
+              { playerId: 1, name: 'Alex', stack: [WRATH] },
+              { playerId: 2, name: 'Kess', stack: [COUNTERSPELL] },
+            ],
+          },
+          { stackOrder: [{ playerId: 1, cardId: WRATH.id }, { playerId: 2, cardId: COUNTERSPELL.id }] },
+        );
+        // The newest card's top (420) minus the list's top (100) minus the list's 8px padding.
+        expect(scrolled).toEqual([312]);
+      } finally {
+        rect.mockRestore();
+        delete (HTMLElement.prototype as Partial<HTMLElement>).scrollTop;
+      }
+    });
+
+    it('drops the bottom anchor once dragged, and double-clicking the handle puts it back', () => {
+      renderStack(twoSeatsWithStack);
+      const panel = screen.getByTestId('shared-stack');
+      Object.defineProperty(panel, 'offsetParent', { configurable: true, value: document.body });
+
+      fireEvent.pointerDown(screen.getByTestId('shared-stack-handle'), { button: 0, clientX: 5, clientY: 5 });
+      fireEvent.pointerUp(window);
+      expect(panel.style.top).toBe('0px');
+      expect(panel.style.left).toBe('0px');
+      expect(panel.style.bottom).toBe('auto');
+      expect(panel.style.right).toBe('auto');
+      expect(panel).not.toHaveClass('right-3');
+
+      fireEvent.doubleClick(screen.getByTestId('shared-stack-handle'));
+      expect(panel.style.top).toBe('');
+      expect(panel.style.bottom).toBe('');
+      expect(panel).toHaveClass('right-3');
+    });
   });
 });

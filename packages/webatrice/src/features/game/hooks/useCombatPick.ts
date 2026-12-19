@@ -17,8 +17,24 @@ import { getBoardMode } from './boardInteractionMode';
 import { useCombat } from './useCombat';
 import { arrowCardAt, arrowTargetAt } from './useArrowDrag';
 import { useGameAccess } from './useGameAccess';
+import { TOUCH_SLOP_PX } from './touchGesture';
 
+/** How far a mouse may move between press and click before the click counts as a drag. */
 const DRAG_SLOP_PX = 4;
+
+/**
+ * Whether the pointer moved too far between press and click for the click to count. A finger drifts a few pixels
+ * on a plain tap, so touch uses GamePointerSensor's box (TOUCH_SLOP_PX each way): a tap the sensor lets through as
+ * a tap (it selects the card) also declares or blocks, instead of being dropped as a drag.
+ */
+export function movedPastClickSlop(
+  down: { x: number; y: number; touch: boolean },
+  up: { clientX: number; clientY: number },
+): boolean {
+  const dx = Math.abs(up.clientX - down.x);
+  const dy = Math.abs(up.clientY - down.y);
+  return down.touch ? dx > TOUCH_SLOP_PX || dy > TOUCH_SLOP_PX : Math.hypot(dx, dy) > DRAG_SLOP_PX;
+}
 
 export interface CombatPick {
   armed: ArmedDefender | null;
@@ -157,9 +173,9 @@ export function useCombatPick({ listen = false }: { listen?: boolean } = {}): Co
     if (!listen || (!isArmed && !isPicked)) {
       return undefined;
     }
-    let down: { x: number; y: number } | null = null;
+    let down: { x: number; y: number; touch: boolean } | null = null;
     const onDown = (e: PointerEvent) => {
-      down = { x: e.clientX, y: e.clientY };
+      down = { x: e.clientX, y: e.clientY, touch: e.pointerType === 'touch' };
     };
     const onClick = (e: MouseEvent) => {
       const current = getArmedDefender(gameId);
@@ -173,7 +189,7 @@ export function useCombatPick({ listen = false }: { listen?: boolean } = {}): Co
       if (mode.kind === 'targeting' || mode.kind === 'prompt') {
         return;
       }
-      if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > DRAG_SLOP_PX) {
+      if (down && movedPastClickSlop(down, e)) {
         return;
       }
       const el = e.target instanceof Element ? e.target : null;

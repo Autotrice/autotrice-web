@@ -16,7 +16,6 @@ import type { SeatMoveDestination } from '../../ui/PlayerBoard/playerBoard.types
 import { usePlayerSeatContext } from '../../ui/PlayerBoard/PlayerSeatContext';
 import { describeLandSearchTarget, resolveLandRampSpellSpec } from '../../ui/SeatCard/landSearchRules';
 import { counterSpellKindForCard } from '../../ui/SeatCard/counterRules';
-import { interactionSpellKindForCard } from '../../ui/SeatCard/interactionSpells';
 import { useCardSupportTokens } from './useCardSupportTokens';
 import { buildRelatedTokenItems, buildTransformItems } from '../CardContextMenu/relatedCardActions';
 import { ContextMenuPopup, type ContextMenuItem } from '../ContextMenu/ContextMenu';
@@ -28,7 +27,6 @@ export default function StackCardMenu() {
     cardMetaByName,
     closeSeatCardMenu,
     counterManipulation,
-    interactionSpells,
     isSelf,
     landSearch,
     relatedViewItemsFor,
@@ -200,8 +198,7 @@ export default function StackCardMenu() {
         // An ability token carries its card's name but is never a spell: no name-keyed resolver applies.
         const rampSpec = card && !abilityToken ? resolveLandRampSpellSpec(card.name, cardMetaByName.get(card.name)) : null;
         const counterSpellKind = card && !abilityToken ? counterSpellKindForCard(card.name) : null;
-        const interactionKind = card && !abilityToken ? interactionSpellKindForCard(card.name) : null;
-        const hasClientResolver = Boolean(rampSpec || counterSpellKind || interactionKind);
+        const hasClientResolver = Boolean(rampSpec || counterSpellKind);
         const items: ContextMenuItem[] = [
           ...(rampSpec && card
             ? [{
@@ -219,19 +216,6 @@ export default function StackCardMenu() {
                 : t('CounterBanner.resolveRipples'),
               onClick: () => {
                 counterManipulation.activateCounterSpell(card);
-                close();
-              },
-            } as ContextMenuItem, { divider: true } as ContextMenuItem]
-            : []),
-          ...(interactionKind && card
-            ? [{
-              label: interactionKind === 'heroic_intervention'
-                ? t('InteractionBanner.menuResolveHeroic')
-                : interactionKind === 'an_offer_you_cant_refuse'
-                  ? t('InteractionBanner.menuResolveOffer')
-                  : t('InteractionBanner.menuResolveSwan'),
-              onClick: () => {
-                interactionSpells.activateInteractionSpell(card);
                 close();
               },
             } as ContextMenuItem, { divider: true } as ContextMenuItem]
