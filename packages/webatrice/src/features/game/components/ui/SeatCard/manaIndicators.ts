@@ -38,6 +38,11 @@ export interface TapManaProduction {
   mode: 'choose' | 'all';
   options: readonly ManaColorCode[];
   amount: number;
+  /**
+   * `'choose'` mana that may be split among `options`, one pick per mana ("in any combination",
+   * filter lands). Without it, `amount` is added in a single color ("any one color").
+   */
+  combination?: boolean;
 }
 
 export interface LandBoardCard {
@@ -774,6 +779,8 @@ interface ParsedSymbolRun {
   mode: 'choose' | 'all';
   colors: ManaColorCode[];
   amount: number;
+  /** The mana may be split among `colors` ("in any combination" wording, filter lands). */
+  combination?: boolean;
 }
 
 /**
@@ -806,7 +813,8 @@ function parseSimpleAddEffect(effect: string): ParsedSymbolRun | null {
     if (colors.length === 0) {
       return null;
     }
-    return { mode: 'choose', colors, amount: parseWordOrInt(combination[1]) };
+    const amount = parseWordOrInt(combination[1]);
+    return { mode: 'choose', colors, amount, ...(amount > 1 ? { combination: true } : {}) };
   }
   // Each alternative of "Add {U}{U}, {U}{B}, or {B}{B}." is a complete pick of several mana.
   const alternatives = body.split(/\s*(?:,|\bor\b)\s*/i).map(symbolsOf).filter((run) => run.length > 0);
@@ -814,10 +822,12 @@ function parseSimpleAddEffect(effect: string): ParsedSymbolRun | null {
     return null;
   }
   if (alternatives.length > 1) {
+    const amount = Math.max(...alternatives.map((run) => run.length));
     return {
       mode: 'choose',
       colors: Array.from(new Set(alternatives.flat())),
-      amount: Math.max(...alternatives.map((run) => run.length)),
+      amount,
+      ...(amount > 1 ? { combination: true } : {}),
     };
   }
   const symbols = alternatives[0];
@@ -1185,7 +1195,12 @@ function resolveNonLandMana(
     }
     return {
       indicator,
-      tap: { mode: only.mode, options: only.colors, amount: only.amount },
+      tap: {
+        mode: only.mode,
+        options: only.colors,
+        amount: only.amount,
+        ...(only.combination ? { combination: true } : {}),
+      },
     };
   }
 
@@ -1284,8 +1299,13 @@ function landTapProduction(
     }
     if (parsed && parsed.mode === 'choose' && parsed.amount > 1) {
       // Double-mana lands (Ancient Tomb: "{T}: Add {C}{C}.") and filter lands
-      // ("{T}: Add {U}{U}, {U}{B}, or {B}{B}."): one pick per mana.
-      return { mode: 'choose', options, amount: parsed.amount };
+      // ("{T}: Add {U}{U}, {U}{B}, or {B}{B}."): one pick per mana when it may be split.
+      return {
+        mode: 'choose',
+        options,
+        amount: parsed.amount,
+        ...(parsed.combination ? { combination: true } : {}),
+      };
     }
   }
   return { mode: 'choose', options, amount: 1 };

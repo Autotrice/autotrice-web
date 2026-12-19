@@ -212,7 +212,7 @@ describe('ManaChoiceDialog', () => {
     expect(onChooseX).toHaveBeenLastCalledWith(1);
   });
 
-  it('fills one slot per mana by click or key, and Enter waits until the slots are full', () => {
+  it('fills one slot per mana by click or key, and Enter reaches the focused button until the slots are full', () => {
     const onChoose = vi.fn();
     const onUnpick = vi.fn();
     const onDismiss = vi.fn();
@@ -223,6 +223,7 @@ describe('ManaChoiceDialog', () => {
           cardName: 'Sunken Ruins',
           options: ['U', 'B'],
           amount: 2,
+          combination: true,
           ...(picks ? { picks } : {}),
         }}
         remainingCount={1}
@@ -237,8 +238,8 @@ describe('ManaChoiceDialog', () => {
     expect(screen.getByTestId('mana-slot-0')).toHaveAttribute('data-empty', 'true');
     expect(screen.getByTestId('mana-slot-1')).toHaveAttribute('data-empty', 'true');
 
-    // Enter picks nothing while a slot is still open.
-    fireEvent.keyDown(window, { key: 'Enter' });
+    // Enter is left to the auto-focused color button while a slot is still open.
+    expect(fireEvent.keyDown(window, { key: 'Enter' })).toBe(true);
     expect(onChoose).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: 'PlayerInfoPanel.mana.U' }));
@@ -247,11 +248,15 @@ describe('ManaChoiceDialog', () => {
     rerender(renderChoice(['U']));
     expect(screen.getByTestId('mana-slot-0')).toHaveAttribute('data-color', 'U');
     expect(screen.getByTestId('mana-slot-1')).toHaveAttribute('data-empty', 'true');
-    fireEvent.keyDown(window, { key: 'Enter' });
+    expect(fireEvent.keyDown(window, { key: 'Enter' })).toBe(true);
     expect(onChoose).toHaveBeenCalledTimes(1);
 
     fireEvent.keyDown(window, { key: 'b' });
     expect(onChoose).toHaveBeenLastCalledWith('B');
+
+    // A full set is already resolving: Enter is swallowed instead of picking again.
+    rerender(renderChoice(['U', 'B']));
+    expect(fireEvent.keyDown(window, { key: 'Enter' })).toBe(false);
 
     fireEvent.keyDown(window, { key: 'Backspace' });
     expect(onUnpick).toHaveBeenCalledTimes(1);

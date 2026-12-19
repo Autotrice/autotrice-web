@@ -165,9 +165,12 @@ function ManaChoiceCard({
           return;
         }
         if (e.key === 'Enter') {
-          // Enter confirms only a full set; the last pick already resolves the choice.
-          e.preventDefault();
-          e.stopPropagation();
+          // A full set is already resolving on its last pick; otherwise let Enter activate the
+          // auto-focused color button.
+          if (picks.length >= choice.amount) {
+            e.preventDefault();
+            e.stopPropagation();
+          }
           return;
         }
         if (picks.length >= choice.amount) {

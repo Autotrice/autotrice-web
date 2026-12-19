@@ -206,10 +206,7 @@ describe('useLandTapMana', () => {
       amount: 2,
     });
 
-    // One pick per mana: the first pick only fills a slot.
-    act(() => result.current.chooseManaColor('R'));
-    expect(counterCommands.increment).not.toHaveBeenCalledWith(4, 2);
-    expect(result.current.activeManaChoice?.picks).toEqual(['R']);
+    // "Any one color": a single pick adds all of it, never a split.
     act(() => result.current.chooseManaColor('R'));
     expect(counterCommands.increment).toHaveBeenCalledWith(4, 2);
     expect(result.current.activeManaChoice).toBeNull();

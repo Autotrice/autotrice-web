@@ -658,10 +658,36 @@ describe('combination mana sources (filter lands)', () => {
       mode: 'choose',
       options: ['U', 'B'],
       amount: 2,
+      combination: true,
     });
     expect(resolveTapManaProduction({ name: 'Combo Land' }, combination, ctx)).toEqual({
       mode: 'choose',
       options: ['U', 'B'],
+      amount: 2,
+      combination: true,
+    });
+  });
+
+  it('keeps any-one-color sources as a single pick', () => {
+    const lotus: SeatCardMeta = { typeLine: 'Artifact', text: '{T}: Add three mana of any one color.' };
+    const weaver: SeatCardMeta = {
+      typeLine: 'Enchantment Creature — Dryad',
+      text: '{T}: Add X mana of any one color, where X is the number of enchantments you control.',
+    };
+    const saga: SeatCardMeta = { typeLine: 'Enchantment — Saga' };
+    const ctx = makeCtx(
+      [['Gilded Lotus', lotus], ['Sanctum Weaver', weaver], ['Test Saga', saga]],
+      { ownBattlefield: [{ id: '1', name: 'Sanctum Weaver' }, { id: '2', name: 'Test Saga' }] },
+    );
+
+    expect(resolveTapManaProduction({ name: 'Gilded Lotus' }, lotus, ctx)).toEqual({
+      mode: 'choose',
+      options: ['W', 'U', 'B', 'R', 'G'],
+      amount: 3,
+    });
+    expect(resolveTapManaProduction({ id: '1', name: 'Sanctum Weaver' }, weaver, ctx)).toEqual({
+      mode: 'choose',
+      options: ['W', 'U', 'B', 'R', 'G'],
       amount: 2,
     });
   });

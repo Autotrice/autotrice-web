@@ -8,6 +8,7 @@ import {
   hasUnmodelledTapMana,
   resolveManaRestrictionNote,
   resolveTapManaEntries,
+  resolveTapManaProduction,
   type LandManaContext,
   type LandTapSideEffect,
   type ManaColorCode,
@@ -60,6 +61,8 @@ export interface ManaChoiceRequest {
    * one per mana. The choice resolves on the last pick.
    */
   picks?: ManaColorCode[];
+  /** The mana may be split among `options`; only then is each mana picked separately. */
+  combination?: boolean;
   optionDetails?: readonly ManaChoiceOptionDetail[];
   sideEffect?: LandTapSideEffect;
   /** The producing card's "spend this mana only ..." clause, kept with the pick. */
@@ -106,10 +109,12 @@ const MANA_LETTERS: readonly ManaColorCode[] = ['W', 'U', 'B', 'R', 'G', 'C'];
 
 /**
  * Combination mana: several mana, each picked from several options (a filter land asks once per
- * mana). The X/sacrifice/spend pickers keep their own flow.
+ * mana). "Any one color" sources are a single pick of `amount`, and the X/sacrifice/spend pickers
+ * keep their own flow.
  */
 export function isPerManaChoice(choice: ManaChoiceRequest): boolean {
-  return choice.amount > 1
+  return choice.combination === true
+    && choice.amount > 1
     && choice.options.length > 1
     && !choice.x
     && !choice.sacrifice
@@ -330,6 +335,7 @@ export function useLandTapMana({
               cardName: entry.sourceName,
               options,
               amount: prod.amount,
+              ...(prod.combination ? { combination: true } : {}),
               ...(optionDetails ? { optionDetails } : {}),
               ...(entrySideEffect ? { sideEffect: entrySideEffect } : {}),
               ...(restriction ? { restriction } : {}),
@@ -481,11 +487,14 @@ export function useLandTapMana({
                 : undefined;
               const meta = landManaContextRef.current.cardMetaByName.get(card.name);
               const restriction = resolveManaRestrictionNote(card, meta) ?? undefined;
+              // The server does not say whether the mana may be split; the card text does.
+              const combination = resolveTapManaProduction(card, meta, landManaContextRef.current)?.combination === true;
               setQueue((prev) => prev.concat({
                 cardId: card.id,
                 cardName: card.name,
                 options,
                 amount: result.amount,
+                ...(combination ? { combination: true } : {}),
                 ...(optionDetails ? { optionDetails } : {}),
                 ...(restriction ? { restriction } : {}),
                 server: { abilityIndex: result.abilityIndex, card, ...(key ? { abilityKey: key } : {}) },
