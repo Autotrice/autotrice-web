@@ -15,6 +15,18 @@ export interface PrereleaseSet {
   iconSvgUri?: string;
 }
 
+/** Set codes of the products designed for Commander limited play (draft or sealed). */
+const COMMANDER_LIMITED_SETS: ReadonlySet<string> = new Set(['bbd', 'clb', 'cmr', 'cmm', 'mbc']);
+
+export function isCommanderLimitedSet(code: string): boolean {
+  return COMMANDER_LIMITED_SETS.has(code.toLowerCase());
+}
+
+/** Commander products first, keeping the list's existing order (newest first) within each group. */
+export function commanderSetsFirst(sets: readonly PrereleaseSet[]): PrereleaseSet[] {
+  return [...sets].sort((a, b) => Number(isCommanderLimitedSet(b.code)) - Number(isCommanderLimitedSet(a.code)));
+}
+
 interface ScryfallSet {
   code: string;
   name: string;
