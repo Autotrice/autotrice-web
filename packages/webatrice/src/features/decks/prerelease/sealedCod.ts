@@ -100,6 +100,8 @@ export function sealedPoolCod(
     basics: readonly BasicRow[];
     /** Sealed Commander: the deck is checked with Commander limits (even before a commander is picked). */
     commander?: boolean;
+    /** Sealed Commander: the deck ignores colour identity (Commander Box League), so none is saved. */
+    ignoreIdentity?: boolean;
     /** Sealed Commander: the pool card that is the deck's commander. */
     commanderIndex?: number | null;
   },
@@ -112,7 +114,9 @@ export function sealedPoolCod(
       ...defaultMeta(),
       description,
       prerelease: poolMeta(setCode, kit, build?.commander === true,
-        commanderCard ? (commanderCard.colorIdentity ?? commanderCard.colors ?? []) : undefined),
+        commanderCard && build?.ignoreIdentity !== true
+          ? (commanderCard.colorIdentity ?? commanderCard.colors ?? [])
+          : undefined),
     },
     cards: [...poolRows(kit, build?.inDeck, commander), ...basicRows(build?.basics ?? [])],
     format: PRERELEASE_FORMAT,

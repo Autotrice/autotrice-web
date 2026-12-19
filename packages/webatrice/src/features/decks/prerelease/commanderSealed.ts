@@ -51,6 +51,15 @@ export function identityOf(cards: readonly SealedCard[], commanderIndex: number 
   return new Set(colorIdentityOf(cards[commanderIndex]));
 }
 
+/** The identity to filter a deck by: the commander's, or none when there is no commander or it is ignored. */
+export function filterIdentity(
+  cards: readonly SealedCard[],
+  commanderIndex: number | null,
+  ignoreColorIdentity = false,
+): ReadonlySet<string> {
+  return ignoreColorIdentity ? new Set() : identityOf(cards, commanderIndex);
+}
+
 /**
  * Whether a card may be added to the deck: within the commander's identity and not already there (singleton).
  * Basics are handled separately (they are unlimited, but still off-identity outside a colourless deck).

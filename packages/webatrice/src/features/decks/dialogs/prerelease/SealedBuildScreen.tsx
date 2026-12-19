@@ -4,7 +4,7 @@ import { ArrowLeft, Minus, Plus } from 'lucide-react';
 
 import { BASIC_LANDS, type BasicLandName } from '../../prerelease/basicPrintings';
 import type { OpenedCard, SealedCard } from '../../prerelease/collation';
-import { basicIdentity, canBeCommander, identityOf, mayAddToDeck } from '../../prerelease/commanderSealed';
+import { basicIdentity, canBeCommander, filterIdentity, mayAddToDeck } from '../../prerelease/commanderSealed';
 import {
   COLOR_ORDER, CURVE_COLUMNS, deckColumns, mainDeckCount, poolOrder, type BasicCounts, type ColorKey,
 } from '../../prerelease/sealedBuild';
@@ -21,6 +21,8 @@ export interface SealedCommanderProps {
   deckSize?: number;
   /** One copy of each non-basic (default true). A Commander draft allows duplicates. */
   singleton?: boolean;
+  /** Commander Box League ignores colour identity while building (it still applies in game). */
+  ignoreColorIdentity?: boolean;
 }
 
 export interface SealedBuildScreenProps {
@@ -89,7 +91,11 @@ export function SealedBuildScreen({
   const commanderIndex = commander?.commanderIndex ?? null;
   const commanderCard = commanderIndex !== null ? cards[commanderIndex] : undefined;
   const singleton = commander?.singleton !== false;
-  const identity = useMemo(() => identityOf(cards, commanderIndex), [cards, commanderIndex]);
+  const enforceIdentity = commander !== undefined && commander.ignoreColorIdentity !== true;
+  const identity = useMemo(
+    () => filterIdentity(cards, commanderIndex, commander?.ignoreColorIdentity === true),
+    [cards, commanderIndex, commander?.ignoreColorIdentity],
+  );
   const takenNames = useMemo(() => {
     const names = new Set<string>();
     if (!singleton) {
@@ -118,14 +124,14 @@ export function SealedBuildScreen({
   const lands = columns.lands.length + BASIC_LANDS.reduce((n, b) => n + basics[b], 0);
   const columnLabel = (key: (typeof CURVE_COLUMNS)[number]) => (key === 'lands' ? t('SealedBuildScreen.lands') : key);
   const basicAllowed = (name: BasicLandName) => {
-    if (!commander || commanderIndex === null) {
+    if (!enforceIdentity || commanderIndex === null) {
       return true;
     }
     const color = basicIdentity(name);
     return color === '' || identity.has(color);
   };
   const cardAllowed = (index: number) =>
-    !commander || mayAddToDeck(cards[index], takenNames, identity, commanderIndex !== null);
+    !commander || mayAddToDeck(cards[index], takenNames, identity, enforceIdentity && commanderIndex !== null);
 
   const zoom = useSealedCardZoom();
 

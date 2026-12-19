@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import type { SealedCard } from './collation';
-import { canBeCommander, colorIdentityOf, fitsIdentity, identityOf, mayAddToDeck, pruneToIdentity } from './commanderSealed';
+import {
+  canBeCommander, colorIdentityOf, filterIdentity, fitsIdentity, identityOf, mayAddToDeck, pruneToIdentity,
+} from './commanderSealed';
 
 const card = (over: Partial<SealedCard>): SealedCard => ({
   name: 'Card',
@@ -65,5 +67,14 @@ describe('pruneToIdentity', () => {
   });
   it('keeps everything without an identity', () => {
     expect([...pruneToIdentity(new Set([0, 1]), [card({ colorIdentity: ['R'] }), card({})], null)]).toEqual([0, 1]);
+  });
+});
+
+describe('filterIdentity', () => {
+  it('is the commander identity, or none when there is no commander or identity is ignored', () => {
+    const cards = [card({ colorIdentity: ['G'] })];
+    expect(filterIdentity(cards, 0)).toEqual(new Set(['G']));
+    expect(filterIdentity(cards, null)).toEqual(new Set());
+    expect(filterIdentity(cards, 0, true)).toEqual(new Set());
   });
 });

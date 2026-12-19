@@ -39,6 +39,7 @@ export interface PrereleaseDeckDialogProps {
 export interface SealedCommanderMode {
   deckSize?: number;
   singleton?: boolean;
+  ignoreColorIdentity?: boolean;
 }
 
 export interface PrereleaseEventPool {
@@ -174,7 +175,7 @@ export function PrereleaseDeckDialog({ open, onClose, onCreate, seed, event, com
   };
   const chooseCommander = (index: number | null) => {
     setCommanderIndex(index);
-    const identity = index === null ? null : new Set(colorIdentityOf(allCards[index]));
+    const identity = index === null || commander?.ignoreColorIdentity ? null : new Set(colorIdentityOf(allCards[index]));
     setInDeck((current) => {
       const next = pruneToIdentity(current, allCards, identity);
       if (index !== null) {
@@ -298,6 +299,7 @@ export function PrereleaseDeckDialog({ open, onClose, onCreate, seed, event, com
       basics: BASIC_LANDS.map((land) => ({ name: land, count: basics[land], printing: step.basicPrintings[land] })),
       commander: commander !== undefined,
       commanderIndex,
+      ...(commander?.ignoreColorIdentity === true ? { ignoreIdentity: true } : {}),
     }));
     setSaveFailed(!sent);
     if (sent) {
