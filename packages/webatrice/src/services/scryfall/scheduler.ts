@@ -1,10 +1,27 @@
-const REQUEST_SPACING_MS = 100;
+const BASE_REQUEST_SPACING_MS = 100;
 const MAX_RETRY_WAIT_MS = 60_000;
 const MAX_RETRIES = 2;
 // Scryfall's rate-limit replies can lack CORS headers, so the browser reports them as a failed
 // fetch rather than a 429. A failure pauses every caller like a 429 does, doubling up to a cap.
 const FAILURE_BACKOFF_MS = 2000;
 const MAX_FAILURE_BACKOFF_MS = 30_000;
+
+// Scryfall limits requests per address, so every client behind one address shares the
+// budget. The server reports how many clients share this one (ServerInfo_PlayerProperties
+// .shared_address_count); each of them spaces its requests that many times further apart.
+let sharedAddressCount = 1;
+
+/**
+ * Tells the scheduler how many clients share this browser's address (1 when alone or
+ * unknown). Lower values are clamped: the base spacing is already Scryfall's limit.
+ */
+export function setScryfallSharedAddressCount(count: number): void {
+  sharedAddressCount = Number.isFinite(count) ? Math.max(1, Math.floor(count)) : 1;
+}
+
+function requestSpacingMs(): number {
+  return BASE_REQUEST_SPACING_MS * sharedAddressCount;
+}
 
 export class ScryfallRateLimitError extends Error {
   readonly status = 429;
@@ -81,7 +98,7 @@ export function createScryfallScheduler() {
       return;
     }
     const job = queue.shift()!;
-    nextStart = Date.now() + REQUEST_SPACING_MS;
+    nextStart = Date.now() + requestSpacingMs();
     void (async () => {
       try {
         const response = await fetch(job.url, job.init);

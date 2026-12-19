@@ -1,4 +1,4 @@
-import { createScryfallScheduler } from './scheduler';
+import { createScryfallScheduler, setScryfallSharedAddressCount } from './scheduler';
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -8,6 +8,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  setScryfallSharedAddressCount(1);
 });
 
 it('spaces starts exactly across callers while a response is still pending', async () => {
@@ -155,4 +156,36 @@ it('gives up on a failed fetch after two retries and does not retry while offlin
   await vi.advanceTimersByTimeAsync(60_000);
   await offlineSettled;
   expect(fetchMock).toHaveBeenCalledTimes(1);
+});
+
+it('spaces requests once per client sharing the address', async () => {
+  const starts: Array<[string, number]> = [];
+  vi.stubGlobal('fetch', vi.fn((url: string) => {
+    starts.push([url, Date.now()]);
+    return Promise.resolve(new Response('{}'));
+  }));
+  setScryfallSharedAddressCount(3);
+  const request = createScryfallScheduler();
+  const first = request('first');
+  const second = request('second');
+  await vi.advanceTimersByTimeAsync(299);
+  expect(starts).toEqual([['first', 0]]);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(starts).toEqual([['first', 0], ['second', 300]]);
+  await Promise.all([first, second]);
+});
+
+it('never speeds up past the base spacing for a nonsensical count', async () => {
+  const starts: Array<[string, number]> = [];
+  vi.stubGlobal('fetch', vi.fn((url: string) => {
+    starts.push([url, Date.now()]);
+    return Promise.resolve(new Response('{}'));
+  }));
+  setScryfallSharedAddressCount(0);
+  const request = createScryfallScheduler();
+  const first = request('first');
+  const second = request('second');
+  await vi.advanceTimersByTimeAsync(100);
+  expect(starts).toEqual([['first', 0], ['second', 100]]);
+  await Promise.all([first, second]);
 });
