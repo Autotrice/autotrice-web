@@ -50,6 +50,8 @@ const NON_NAME_WORDS = new Set([
   // which lands a static applies to, and the kinds of bonus mana
   'each land', 'all lands', 'nonbasic lands', 'lands you control', 'enchanted land',
   'every', 'nonbasic', 'own', 'enchanted', 'fixed', 'chosen', 'one', 'two', 'three',
+  // the generic counter word of a "Remove X counters" cost (storage lands)
+  'counter',
 ]);
 
 function nameLiterals(relPath: string): string[] {
