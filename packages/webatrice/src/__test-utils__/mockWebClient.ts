@@ -33,6 +33,7 @@ export function createMockWebClient() {
         accountPassword: vi.fn(),
         accountImage: vi.fn(),
         message: vi.fn(),
+        getPrivateChatHistory: vi.fn(),
         joinRoom: vi.fn(),
         deckList: vi.fn(),
         deckDownload: vi.fn(),

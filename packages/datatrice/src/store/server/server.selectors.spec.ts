@@ -408,6 +408,13 @@ describe('Selectors', () => {
     expect(a).toBe(b);
   });
 
+  it('getPrivateChatHistory → returns the stored entry and undefined for an unknown peer', () => {
+    const entry = { state: 'loaded' as const, hasMore: true, oldestTime: 42 };
+    const state = makeServerState({ privateChatHistory: { Bob: entry } });
+    expect(Selectors.getPrivateChatHistory(rootState(state), 'Bob')).toBe(entry);
+    expect(Selectors.getPrivateChatHistory(rootState(state), 'Carol')).toBeUndefined();
+  });
+
   it('getPrivateConversation → slots notices between messages by position', () => {
     const m = (message: string) =>
       ({ $typeName: 'Event_UserMessage' as const, senderName: 'Bob', receiverName: 'Alice', message, timeReceived: 123 }) as never;

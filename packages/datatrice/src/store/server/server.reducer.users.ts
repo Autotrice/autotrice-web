@@ -7,6 +7,7 @@ import {
   Event_UserMessageSchema,
   Response_GetGamesOfUser,
   Response_ResponseCode,
+  ServerInfo_PrivateChatMessage,
   ServerInfo_User,
   ServerInfo_UserSchema,
 } from '@autotrice/sockatrice/generated';
@@ -28,6 +29,23 @@ const PRIVATE_MESSAGE_FAILURE_NOTICES: Partial<Record<Response_ResponseCode, Pri
 
 function hasConversation(state: ServerState, userName: string): boolean {
   return Boolean(state.messages[userName] || state.privateChatNotices[userName]);
+}
+
+/** Server history and live messages may describe the same line: one sender, body and second. */
+function privateMessageKey(message: { senderName: string; message: string; timeReceived: number }): string {
+  return `${message.senderName}\u0000${message.message}\u0000${Math.floor(message.timeReceived / 1000)}`;
+}
+
+/** Unix seconds of the oldest entry in a history page, or 0 for an empty page. */
+function oldestHistoryTime(messages: ServerInfo_PrivateChatMessage[]): number {
+  let oldest = 0;
+  for (const message of messages) {
+    const seconds = Number(message.time);
+    if (oldest === 0 || seconds < oldest) {
+      oldest = seconds;
+    }
+  }
+  return oldest;
 }
 
 function appendPrivateChatNotice(
@@ -52,7 +70,78 @@ export const userReducers = {
   privateChatClosed: ((state, action) => {
     delete state.messages[action.payload.userName];
     delete state.privateChatNotices[action.payload.userName];
+    delete state.privateChatHistory[action.payload.userName];
   }) as CaseReducer<ServerState, PayloadAction<{ userName: string }>>,
+
+  privateChatHistoryRequested: ((state, action) => {
+    const { userName } = action.payload;
+    const previous = state.privateChatHistory[userName];
+    state.privateChatHistory[userName] = {
+      state: 'loading',
+      hasMore: previous?.hasMore ?? false,
+      oldestTime: previous?.oldestTime ?? 0,
+    };
+  }) as CaseReducer<ServerState, PayloadAction<{ userName: string }>>,
+
+  privateChatHistoryListed: ((state, action) => {
+    if (!state.user) {
+      return;
+    }
+    const { userName, messages, hasMore } = action.payload;
+    const self = state.user.name;
+    const existing = state.messages[userName] ?? [];
+    const seen = new Set(existing.map(privateMessageKey));
+    const incoming = messages.flatMap((entry) => {
+      const timeReceived = Number(entry.time) * 1000;
+      const key = privateMessageKey({ senderName: entry.senderName, message: entry.message, timeReceived });
+      if (seen.has(key)) {
+        return [];
+      }
+      seen.add(key);
+      return [Object.assign(
+        create(Event_UserMessageSchema, {
+          senderName: entry.senderName,
+          receiverName: entry.senderName === self ? userName : self,
+          message: entry.message,
+        }),
+        { timeReceived },
+      )];
+    });
+
+    // The page is oldest first and the live messages are newer, so only the
+    // tail of the page stays adjacent to the conversation under the cap.
+    const room = MAX_USER_MESSAGES - existing.length;
+    const prepended = room > 0 ? incoming.slice(Math.max(0, incoming.length - room)) : [];
+    if (prepended.length > 0) {
+      state.messages[userName] = [...prepended, ...existing];
+      const notices = state.privateChatNotices[userName];
+      if (notices) {
+        state.privateChatNotices[userName] = notices.map((notice) => ({
+          ...notice,
+          position: notice.position + prepended.length,
+        }));
+      }
+    }
+
+    const previous = state.privateChatHistory[userName];
+    state.privateChatHistory[userName] = {
+      state: 'loaded',
+      hasMore,
+      oldestTime: oldestHistoryTime(messages) || previous?.oldestTime || 0,
+    };
+  }) as CaseReducer<ServerState, PayloadAction<{
+    userName: string; messages: ServerInfo_PrivateChatMessage[]; hasMore: boolean; requestId?: string;
+  }>>,
+
+  privateChatHistoryUnavailable: ((state, action) => {
+    const { userName, responseCode } = action.payload;
+    state.privateChatHistory[userName] = {
+      state: 'unavailable',
+      hasMore: false,
+      oldestTime: state.privateChatHistory[userName]?.oldestTime ?? 0,
+      responseCode,
+    };
+  }) as CaseReducer<ServerState, PayloadAction<{ userName: string; responseCode: number }>>,
 
   updateUser: ((state, action) => {
     if (state.user) {

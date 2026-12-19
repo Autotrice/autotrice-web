@@ -32,6 +32,7 @@ export const disconnectedState: Partial<RootState> = {
     locale: undefined,
     messages: {},
     privateChatNotices: {},
+    privateChatHistory: {},
     userInfo: {},
     notifications: [],
     serverShutdown: null,

@@ -26,6 +26,7 @@ export * from './forgotPasswordRequest';
 export * from './resendActivation';
 export * from './forgotPasswordReset';
 export * from './getGamesOfUser';
+export * from './getPrivateChatHistory';
 export * from './getUserInfo';
 export * from './joinRoom';
 export * from './listRooms';

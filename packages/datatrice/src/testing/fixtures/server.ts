@@ -196,6 +196,7 @@ export function makeServerState(overrides: Partial<ServerState> = {}): ServerSta
     locale: undefined,
     messages: {},
     privateChatNotices: {},
+    privateChatHistory: {},
     userInfo: {},
     notifications: [],
     serverShutdown: null,

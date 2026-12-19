@@ -11,6 +11,7 @@ import type {
   Response_DeckShareList,
   Response_DeckHistoryList,
   Response_GetServerStats,
+  Response_PrivateChatHistory,
   Response_ReplayDownloadByGameId,
   Response_ReportStats,
   Response_ReportUserInfo,
@@ -146,6 +147,11 @@ export interface ISessionResponse {
   serverShutdown(data: Event_ServerShutdown): void;
   userMessage(messageData: Event_UserMessage): void;
   privateMessageFailed?(userName: string, message: string, responseCode: number, failure?: CommandFailure): void;
+  privateChatHistoryListed?(
+    userName: string, response: Response_PrivateChatHistory, requestId?: RequestId
+  ): void;
+  /** The server refused the history (a guest, or chat logging off); silent by design. */
+  privateChatHistoryUnavailable?(userName: string, responseCode: number): void;
   addToList(list: string, userName: string): void;
   removeFromList(list: string, userName: string): void;
   deleteServerDeck(deckId: number): void;
@@ -301,6 +307,7 @@ export type SessionCommandName =
   | 'deckSetVisibility'
   | 'deckDownloadPublic'
   | 'deckHistoryList'
+  | 'getPrivateChatHistory'
   | 'reportMyList'
   | 'reportDetails';
 

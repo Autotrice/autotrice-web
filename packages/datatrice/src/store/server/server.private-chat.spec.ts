@@ -1,5 +1,9 @@
 import { create, isFieldSet, toBinary } from '@bufbuild/protobuf';
-import { Event_UserMessageSchema } from '@autotrice/sockatrice/generated';
+import {
+  Event_UserMessageSchema,
+  Response_ResponseCode,
+  ServerInfo_PrivateChatMessageSchema,
+} from '@autotrice/sockatrice/generated';
 
 import { makeServerState, makeUser } from '../../testing/fixtures/server';
 import { Actions } from './server.actions';
@@ -46,6 +50,132 @@ describe('private message receipt times', () => {
     expect(retained).toHaveLength(MAX_USER_MESSAGES);
     expect(retained[0].timeReceived).toBe(1);
     expect(retained.at(-1)).toMatchObject({ senderName: 'Me', message: 'Reply', timeReceived: 987654321 });
+  });
+});
+
+const historyMessage = (time: number, senderName: string, message: string) =>
+  create(ServerInfo_PrivateChatMessageSchema, { time: BigInt(time), senderName, message });
+
+const liveMessage = (senderName: string, message: string, timeReceived: number) =>
+  Object.assign(create(Event_UserMessageSchema, { senderName, receiverName: 'Me', message }), { timeReceived });
+
+describe('private chat history', () => {
+  const self = makeUser({ name: 'Me' });
+
+  it('prepends a page in server order, mapping each direction from the sender', () => {
+    const live = liveMessage('Alice', 'newest', 30_000);
+    let state = makeServerState({ user: self, messages: { Alice: [live] } });
+    state = serverReducer(state, Actions.privateChatHistoryListed({
+      userName: 'Alice',
+      messages: [historyMessage(10, 'Alice', 'oldest'), historyMessage(20, 'Me', 'reply')],
+      hasMore: true,
+    }));
+
+    expect(state.messages.Alice.map((m) => [m.senderName, m.receiverName, m.message, m.timeReceived])).toEqual([
+      ['Alice', 'Me', 'oldest', 10_000],
+      ['Me', 'Alice', 'reply', 20_000],
+      ['Alice', 'Me', 'newest', 30_000],
+    ]);
+  });
+
+  it('drops a history entry already held as a live message', () => {
+    const live = liveMessage('Alice', 'hello', 5_500);
+    let state = makeServerState({ user: self, messages: { Alice: [live] } });
+    state = serverReducer(state, Actions.privateChatHistoryListed({
+      userName: 'Alice',
+      messages: [historyMessage(5, 'Alice', 'hello'), historyMessage(4, 'Alice', 'older')],
+      hasMore: false,
+    }));
+
+    expect(state.messages.Alice.map((m) => m.message)).toEqual(['older', 'hello']);
+  });
+
+  it('shifts notice positions by the number prepended', () => {
+    let state = makeServerState({
+      user: self,
+      messages: { Alice: [liveMessage('Alice', 'newest', 30_000)] },
+      privateChatNotices: { Alice: [{ id: 1, kind: 'userLeft', position: 1 }] },
+    });
+    state = serverReducer(state, Actions.privateChatHistoryListed({
+      userName: 'Alice',
+      messages: [historyMessage(10, 'Alice', 'a'), historyMessage(20, 'Alice', 'b')],
+      hasMore: false,
+    }));
+
+    expect(state.privateChatNotices.Alice).toEqual([{ id: 1, kind: 'userLeft', position: 3 }]);
+  });
+
+  it('stores hasMore and the oldest returned time for the next page', () => {
+    let state = makeServerState({ user: self });
+    state = serverReducer(state, Actions.privateChatHistoryListed({
+      userName: 'Alice',
+      messages: [historyMessage(20, 'Alice', 'b'), historyMessage(10, 'Alice', 'a')],
+      hasMore: true,
+    }));
+
+    expect(Selectors.getPrivateChatHistory({ server: state }, 'Alice')).toEqual({
+      state: 'loaded', hasMore: true, oldestTime: 10,
+    });
+  });
+
+  it('marks the request loading before the page arrives', () => {
+    let state = makeServerState({ user: self });
+    state = serverReducer(state, Actions.privateChatHistoryRequested({ userName: 'Alice' }));
+
+    expect(Selectors.getPrivateChatHistory({ server: state }, 'Alice')).toMatchObject({ state: 'loading' });
+  });
+
+  it('stores an empty page as loaded without touching the conversation', () => {
+    const live = liveMessage('Alice', 'hi', 10_000);
+    let state = makeServerState({ user: self, messages: { Alice: [live] } });
+    state = serverReducer(state, Actions.privateChatHistoryListed({
+      userName: 'Alice', messages: [], hasMore: false,
+    }));
+
+    expect(state.messages.Alice).toEqual([live]);
+    expect(Selectors.getPrivateChatHistory({ server: state }, 'Alice')).toEqual({
+      state: 'loaded', hasMore: false, oldestTime: 0,
+    });
+  });
+
+  it('stores a refusal code without adding messages', () => {
+    let state = makeServerState({ user: self, messages: { Alice: [liveMessage('Alice', 'hi', 10_000)] } });
+    state = serverReducer(state, Actions.privateChatHistoryUnavailable({
+      userName: 'Alice', responseCode: Response_ResponseCode.RespNameNotFound,
+    }));
+
+    expect(Selectors.getPrivateChatHistory({ server: state }, 'Alice')).toEqual({
+      state: 'unavailable',
+      hasMore: false,
+      oldestTime: 0,
+      responseCode: Response_ResponseCode.RespNameNotFound,
+    });
+    expect(state.messages.Alice).toHaveLength(1);
+  });
+
+  it('forgets the history when the chat closes', () => {
+    let state = makeServerState({ user: self });
+    state = serverReducer(state, Actions.privateChatHistoryListed({ userName: 'Alice', messages: [], hasMore: true }));
+    state = serverReducer(state, Actions.privateChatClosed({ userName: 'Alice' }));
+
+    expect(Selectors.getPrivateChatHistory({ server: state }, 'Alice')).toBeUndefined();
+  });
+
+  it('respects the buffer cap by keeping the newest part of the page', () => {
+    const live = Array.from(
+      { length: MAX_USER_MESSAGES - 1 },
+      (_, index) => liveMessage('Alice', `live ${index}`, 100_000 + index),
+    );
+    let state = makeServerState({ user: self, messages: { Alice: live } });
+    state = serverReducer(state, Actions.privateChatHistoryListed({
+      userName: 'Alice',
+      messages: [historyMessage(10, 'Alice', 'old 1'), historyMessage(20, 'Alice', 'old 2'), historyMessage(30, 'Alice', 'old 3')],
+      hasMore: true,
+    }));
+
+    expect(state.messages.Alice).toHaveLength(MAX_USER_MESSAGES);
+    expect(state.messages.Alice[0].message).toBe('old 3');
+    expect(state.messages.Alice[1]).toBe(live[0]);
   });
 });
 
