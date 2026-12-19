@@ -15,6 +15,9 @@ export interface ManaUndoPillProps {
  * One-click undo for the last server mana action, offered beside the mana choice
  * surface for as long as the server keeps the undo record. It runs the same
  * command as the battlefield menu's "Undo mana" entry, just without the menu.
+ *
+ * It is a convenience, not a decision: it registers last in the dock so the mana,
+ * tap-ability and dig-reveal dialogs always win the single slot while they wait.
  */
 export default function ManaUndoPill({ cardName, onUndo }: ManaUndoPillProps) {
   const { t } = useTranslation();
@@ -22,8 +25,7 @@ export default function ManaUndoPill({ cardName, onUndo }: ManaUndoPillProps) {
 
   return (
     <DecisionDockItem
-      order={1}
-      playerInitiated
+      order={10}
       fallbackClassName="pointer-events-none fixed bottom-20 left-1/2 z-[400] flex -translate-x-1/2 flex-col items-center"
     >
       <button
