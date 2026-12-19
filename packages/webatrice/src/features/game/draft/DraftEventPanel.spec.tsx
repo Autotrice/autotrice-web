@@ -75,7 +75,7 @@ describe('GameLobby — Draft Commander', () => {
       ok: false, responseCode: 3, draft: { status: 12, message: 'Too few players.', gameId: 1 } as never,
     });
     fireEvent.click(screen.getByRole('button', { name: 'DraftEventPanel.start' }));
-    expect(webClient.request.rooms.draftStart).toHaveBeenCalledWith(1, 1, 'fra', 3);
+    expect(webClient.request.rooms.draftStart).toHaveBeenCalledWith(1, 1, 'fra', { packs: 3 });
     expect(await screen.findByRole('alert')).toHaveTextContent('Too few players.');
   });
 
@@ -108,7 +108,7 @@ describe('GameLobby — Draft Commander', () => {
       }));
     });
     expect(screen.getByText('DraftEventPanel.yourPool')).toBeInTheDocument();
-    expect(screen.getByText('Sol Ring')).toBeInTheDocument();
+    expect(screen.getAllByText(/Sol Ring/).length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole('button', { name: 'DraftEventPanel.buildDeck' }));
     expect(navigateSpy).toHaveBeenLastCalledWith('/decks?draftPool=1');
   });

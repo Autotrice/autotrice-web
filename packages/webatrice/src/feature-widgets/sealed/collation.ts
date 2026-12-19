@@ -139,7 +139,11 @@ class PackBuilder {
 
   /** Adds one card of `rarity`; a pack never repeats a non-foil card. */
   add(rarity: Rarity, foil = false): void {
-    const cards = available(this.pool, rarity);
+    this.addCard(available(this.pool, rarity), foil);
+  }
+
+  /** Adds one card from @p cards; a pack never repeats a non-foil card. */
+  addCard(cards: readonly SealedCard[], foil = false): void {
     if (cards.length === 0) {
       return;
     }
@@ -275,6 +279,38 @@ function openDraftBooster(pool: SetPool, rng: Rng): OpenedCard[] {
 
 export function openPack(pool: SetPool, kind: BoosterKind, rng: Rng, pairs: readonly EchoedPair[] = []): OpenedCard[] {
   return kind === 'play' ? openPlayBooster(pool, rng, pairs) : openDraftBooster(pool, rng);
+}
+
+/** Legendary creatures, for the Commander draft's legend slot. */
+function legendaryCreatures(pool: SetPool): SealedCard[] {
+  return [...pool.common, ...pool.uncommon, ...pool.rare, ...pool.mythic].filter(
+    (card) => /\bLegendary\b/.test(card.typeLine ?? '') && /\bCreature\b/.test(card.typeLine ?? ''),
+  );
+}
+
+/**
+ * A Commander draft booster (20 cards): 13 commons, 3 uncommons, a rare or mythic, a legend slot, a foil and a
+ * basic land. The legend slot guarantees a legendary creature so every pod can find commanders; a set with no
+ * legendary creatures falls back to an uncommon there. Three packs make exactly a 60-card Commander draft deck.
+ */
+export function openCommanderPack(pool: SetPool, rng: Rng): OpenedCard[] {
+  const pack = new PackBuilder(pool, rng);
+  for (let i = 0; i < 13; i++) {
+    pack.add('common');
+  }
+  for (let i = 0; i < 3; i++) {
+    pack.add('uncommon');
+  }
+  pack.addRareSlot('draft');
+  const legends = legendaryCreatures(pool);
+  if (legends.length > 0) {
+    pack.addCard(legends);
+  } else {
+    pack.add('uncommon');
+  }
+  pack.add(weightedRarity(rng, FOIL), true);
+  pack.addBasic();
+  return pack.cards;
 }
 
 /**

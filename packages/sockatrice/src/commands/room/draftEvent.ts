@@ -66,9 +66,32 @@ function send<V>(roomId: number, ext: GenExtension<RoomCommand, V>, value: V): P
   });
 }
 
-/** Host only: starts the draft in game `gameId` for `setCode`, `packs` packs per player. Always resolves. */
-export function draftStart(roomId: number, gameId: number, setCode: string, packs = 3): Promise<DraftCommandResult> {
-  return send(roomId, Command_DraftStart_ext, create(Command_DraftStartSchema, { gameId, setCode, packs }));
+/** The knobs of a draft start: set drafts use the defaults, cube drafts pass the cube and its pack size. */
+export interface DraftStartOptions {
+  packs?: number;
+  /** Shown by the clients; not enforced yet. 0 hides the clock. */
+  pickSeconds?: number;
+  /** A custom cube instead of the set's boosters; each client shuffles it into packs. */
+  cube?: readonly DraftCardEntry[];
+  packSize?: number;
+}
+
+/** Host only: starts the draft in game `gameId` for `setCode` (or `options.cube`). Always resolves. */
+export function draftStart(
+  roomId: number,
+  gameId: number,
+  setCode: string,
+  options: DraftStartOptions = {},
+): Promise<DraftCommandResult> {
+  const { packs = 3, pickSeconds = 90, cube = [], packSize = 15 } = options;
+  return send(roomId, Command_DraftStart_ext, create(Command_DraftStartSchema, {
+    gameId,
+    setCode,
+    packs,
+    pickSeconds,
+    packSize,
+    cube: cube.map(card),
+  }));
 }
 
 /** Submits every pack the caller opened, once. Always resolves. */
