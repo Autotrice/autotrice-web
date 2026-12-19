@@ -3,22 +3,26 @@ import type { ParsedCard, PrereleasePoolMeta } from '@app/types';
 
 import type { BasicLandName } from './basicPrintings';
 import { kitCards, type PrereleaseKit, type SealedCard } from './collation';
+import { commanderIdentity } from './commanderSealed';
 
 export const PRERELEASE_FORMAT = 'prerelease';
 
 /**
  * One row per printing and side, in the order the cards were opened. Cards whose index (in `kitCards` order)
- * is in @p inDeck go to the main deck, the rest to the sideboard. The card at @p commanderIndex is the deck's
- * commander: one main-deck row flagged as such.
+ * is in @p inDeck go to the main deck, the rest to the sideboard. Each card at @p commanderIndices is a
+ * commander: one main-deck row flagged as such (a partner pair has two).
  */
 export function poolRows(
   kit: PrereleaseKit,
   inDeck: ReadonlySet<number> = new Set(),
-  commanderIndex: number | null = null,
+  commanderIndices: number | readonly number[] | null = null,
 ): ParsedCard[] {
+  const commanders = new Set<number>(
+    commanderIndices == null ? [] : typeof commanderIndices === 'number' ? [commanderIndices] : commanderIndices,
+  );
   const rows = new Map<string, ParsedCard>();
   kitCards(kit).forEach((card, index) => {
-    if (index === commanderIndex) {
+    if (commanders.has(index)) {
       rows.set(`commander:${card.scryfallId}`, {
         name: card.name,
         quantity: 1,
@@ -102,23 +106,23 @@ export function sealedPoolCod(
     commander?: boolean;
     /** Sealed Commander: the deck ignores colour identity (Commander Box League), so none is saved. */
     ignoreIdentity?: boolean;
-    /** Sealed Commander: the pool card that is the deck's commander. */
-    commanderIndex?: number | null;
+    /** Sealed Commander: the pool cards that are the deck's commanders (one, or two for a partner pair). */
+    commanderIndices?: number | readonly number[] | null;
   },
 ): string {
-  const commander = build?.commanderIndex ?? null;
-  const commanderCard = commander !== null ? kitCards(kit)[commander] : undefined;
+  const indices = build?.commanderIndices == null
+    ? []
+    : typeof build.commanderIndices === 'number' ? [build.commanderIndices] : [...build.commanderIndices];
+  const identity = [...commanderIdentity(kitCards(kit), indices)];
   return serializeCod({
     name,
     meta: {
       ...defaultMeta(),
       description,
       prerelease: poolMeta(setCode, kit, build?.commander === true,
-        commanderCard && build?.ignoreIdentity !== true
-          ? (commanderCard.colorIdentity ?? commanderCard.colors ?? [])
-          : undefined),
+        build?.ignoreIdentity === true || indices.length === 0 ? undefined : identity),
     },
-    cards: [...poolRows(kit, build?.inDeck, commander), ...basicRows(build?.basics ?? [])],
+    cards: [...poolRows(kit, build?.inDeck, indices), ...basicRows(build?.basics ?? [])],
     format: PRERELEASE_FORMAT,
   });
 }

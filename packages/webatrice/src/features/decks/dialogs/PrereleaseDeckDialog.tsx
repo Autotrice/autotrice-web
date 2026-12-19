@@ -7,7 +7,7 @@ import { BASIC_LANDS, type BasicLandName } from '../prerelease/basicPrintings';
 import {
   boosterKindFor, kitCards, openPrereleaseKit, PACKS_PER_KIT, seededRng, type PrereleaseKit, type SealedCard,
 } from '../prerelease/collation';
-import { basicIdentity, colorIdentityOf, pruneToIdentity } from '../prerelease/commanderSealed';
+import { basicIdentity, canPairCommanders, commanderIdentity, pruneToIdentity } from '../prerelease/commanderSealed';
 import { eventSetCode, kitFromPoolEntries, kitToPoolEntries } from '../prerelease/eventPool';
 import { defaultBasicPrintings, NO_BASICS, packArt, type BasicCounts } from '../prerelease/sealedBuild';
 import { sealedPoolCod } from '../prerelease/sealedCod';
@@ -40,6 +40,10 @@ export interface SealedCommanderMode {
   deckSize?: number;
   singleton?: boolean;
   ignoreColorIdentity?: boolean;
+  /** Commanders allowed: 1 (default) or 2. */
+  maxCommanders?: number;
+  /** Limited Partner Variant: mono-coloured and colourless legendaries count as partners. */
+  limitedPartner?: boolean;
 }
 
 export interface PrereleaseEventPool {
@@ -99,6 +103,7 @@ export function PrereleaseDeckDialog({ open, onClose, onCreate, seed, event, com
   const [inDeck, setInDeck] = useState<ReadonlySet<number>>(new Set());
   const [basics, setBasics] = useState<BasicCounts>(NO_BASICS);
   const [commanderIndex, setCommanderIndex] = useState<number | null>(null);
+  const [partnerIndex, setPartnerIndex] = useState<number | null>(null);
   const [name, setName] = useState('');
   const [saveFailed, setSaveFailed] = useState(false);
   /** The pool came back from the event's server copy rather than from opening packs here. */
@@ -158,10 +163,14 @@ export function PrereleaseDeckDialog({ open, onClose, onCreate, seed, event, com
   const toggleCard = (index: number) => {
     if (commander && !inDeck.has(index)) {
       const card = allCards[index];
-      const commanderName = commanderIndex !== null ? allCards[commanderIndex]?.name : undefined;
+      const commanderNames = new Set(
+        [commanderIndex, partnerIndex]
+          .filter((i): i is number => i !== null)
+          .map((i) => allCards[i]?.name),
+      );
       const already = commander.singleton !== false
         && allCards.some((c, i) => i !== index && inDeck.has(i) && c.name === card.name);
-      if (already || (commander.singleton !== false && card.name === commanderName)) {
+      if (already || (commander.singleton !== false && commanderNames.has(card.name))) {
         return;
       }
     }
@@ -173,13 +182,18 @@ export function PrereleaseDeckDialog({ open, onClose, onCreate, seed, event, com
       return next;
     });
   };
-  const chooseCommander = (index: number | null) => {
-    setCommanderIndex(index);
-    const identity = index === null || commander?.ignoreColorIdentity ? null : new Set(colorIdentityOf(allCards[index]));
+  /** Sets the commander(s), drops a no-longer-legal partner and prunes the deck to the pair's identity. */
+  const applyCommanders = (nextCommander: number | null, nextPartner: number | null) => {
+    setCommanderIndex(nextCommander);
+    setPartnerIndex(nextPartner);
+    const indices = [nextCommander, nextPartner].filter((i): i is number => i !== null);
+    const identity = commander?.ignoreColorIdentity === true || indices.length === 0
+      ? null
+      : commanderIdentity(allCards, indices);
     setInDeck((current) => {
       const next = pruneToIdentity(current, allCards, identity);
-      if (index !== null) {
-        next.delete(index);
+      for (const i of indices) {
+        next.delete(i);
       }
       return next;
     });
@@ -190,6 +204,20 @@ export function PrereleaseDeckDialog({ open, onClose, onCreate, seed, event, com
         return [land, color === '' || identity.has(color) ? b[land] : 0];
       })) as BasicCounts);
     }
+  };
+  const chooseCommander = (index: number | null) => {
+    const partner = partnerIndex !== null && index !== null
+      && canPairCommanders(allCards[index], allCards[partnerIndex], commander?.limitedPartner === true)
+      ? partnerIndex
+      : null;
+    applyCommanders(index, partner);
+  };
+  const choosePartner = (index: number | null) => {
+    if (index !== null && commanderIndex !== null
+      && !canPairCommanders(allCards[commanderIndex], allCards[index], commander?.limitedPartner === true)) {
+      return;
+    }
+    applyCommanders(commanderIndex, index);
   };
 
   /** Shows the event pool the server kept: straight to building, nothing to reopen. */
@@ -209,6 +237,7 @@ export function PrereleaseDeckDialog({ open, onClose, onCreate, seed, event, com
       setInDeck(new Set());
       setBasics(NO_BASICS);
       setCommanderIndex(null);
+      setPartnerIndex(null);
       setRestored(true);
       setStep({
         kind: 'reveal',
@@ -271,6 +300,7 @@ export function PrereleaseDeckDialog({ open, onClose, onCreate, seed, event, com
       setInDeck(new Set());
       setBasics(NO_BASICS);
       setCommanderIndex(null);
+      setPartnerIndex(null);
       setStep({
         kind: 'reveal',
         phase: 'packs',
@@ -298,7 +328,7 @@ export function PrereleaseDeckDialog({ open, onClose, onCreate, seed, event, com
       inDeck,
       basics: BASIC_LANDS.map((land) => ({ name: land, count: basics[land], printing: step.basicPrintings[land] })),
       commander: commander !== undefined,
-      commanderIndex,
+      commanderIndices: [commanderIndex, partnerIndex].filter((i): i is number => i !== null),
       ...(commander?.ignoreColorIdentity === true ? { ignoreIdentity: true } : {}),
     }));
     setSaveFailed(!sent);
@@ -358,8 +388,13 @@ export function PrereleaseDeckDialog({ open, onClose, onCreate, seed, event, com
             commander={commander ? {
               commanderIndex,
               onCommander: chooseCommander,
+              partnerIndex,
+              onPartner: choosePartner,
               ...(commander.deckSize !== undefined ? { deckSize: commander.deckSize } : {}),
               ...(commander.singleton !== undefined ? { singleton: commander.singleton } : {}),
+              ...(commander.maxCommanders !== undefined ? { maxCommanders: commander.maxCommanders } : {}),
+              ...(commander.limitedPartner !== undefined ? { limitedPartner: commander.limitedPartner } : {}),
+              ...(commander.ignoreColorIdentity !== undefined ? { ignoreColorIdentity: commander.ignoreColorIdentity } : {}),
             } : undefined}
             footer={(
               <div className="px-5 py-3 border-t border-border-subtle flex flex-wrap items-end gap-3">
