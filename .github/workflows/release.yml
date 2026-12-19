@@ -15,7 +15,7 @@ on:
   workflow_run:
     workflows: [CI]
     types: [completed]
-    branches: [master]
+    branches: [main]
 
 permissions:
   contents: read
@@ -141,6 +141,8 @@ jobs:
     needs: [detect]
     if: ${{ needs.detect.outputs.webatriceReleased == 'true' }}
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
     permissions:
       contents: write
       attestations: write
@@ -207,3 +209,14 @@ jobs:
             echo "- ${{ steps.meta.outputs.tag }} ([release](${{ github.server_url }}/${{ github.repository }}/releases/tag/${{ steps.meta.outputs.tag }}))"
             echo "- Commit: \`$(git rev-parse HEAD)\`"
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # Every app release goes to stage first. Prod is only reached by promoting a
+  # `prod-<version>` tag (promote.yml -> deploy-prod.yml), and the `prod`
+  # environment's reviewer gate stands in front of that.
+  deploy-stage:
+    name: Deploy app to stage
+    needs: [app]
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: stage
+      tag: ${{ needs.app.outputs.tag }}

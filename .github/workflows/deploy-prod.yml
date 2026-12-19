@@ -1,0 +1,54 @@
+name: Deploy Prod
+
+# Pushing a `prod-<version>` promotion tag deploys the matching
+# `@cockatrice/webatrice@<version>` release to production. Tags are cut by
+# promote.yml, or by hand:
+#   git tag prod-1.2.3 <sha> && git push origin prod-1.2.3
+#
+# The `prod` GitHub environment should require reviewers: the run pauses for
+# approval before anything is downloaded or synced. The tag is the record of
+# what was promoted, and the environment's deployment history is the record of
+# what went live.
+
+on:
+  push:
+    tags:
+      - 'prod-*'
+
+permissions:
+  contents: read
+
+jobs:
+  resolve:
+    name: Resolve release tag
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.resolve.outputs.tag }}
+    steps:
+      - name: Map promotion tag to release tag
+        id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          VERSION="${GITHUB_REF_NAME#prod-}"
+          if [ -z "$VERSION" ] || [ "$VERSION" = "$GITHUB_REF_NAME" ]; then
+            echo "Not a prod-<version> tag: $GITHUB_REF_NAME" >&2
+            exit 1
+          fi
+          TAG="@cockatrice/webatrice@${VERSION}"
+          if ! gh release view "$TAG" --json tagName >/dev/null 2>&1; then
+            echo "No GitHub Release $TAG for promotion tag $GITHUB_REF_NAME" >&2
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "Promoting \`$TAG\` to prod via \`$GITHUB_REF_NAME\`" >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    name: Deploy to prod
+    needs: [resolve]
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: prod
+      tag: ${{ needs.resolve.outputs.tag }}

@@ -1,24 +1,26 @@
 name: Deploy
 
+# Reusable deploy: resolves a released webatrice tarball, verifies its build
+# provenance, syncs it to the target environment's droplet and smoke tests the
+# live site. Callers decide *when* to deploy:
+#   - release.yml     deploys every new app release to `stage`
+#   - deploy-prod.yml deploys a `prod-<version>` promotion tag to `prod`
+#
+# The GitHub environment supplies the per-target secrets/vars (SSH key, host,
+# SITE_URL, RR_GA_KEY) and, for prod, the required-reviewer approval gate.
+
 on:
-  workflow_dispatch:
+  workflow_call:
     inputs:
       environment:
-        description: "Target environment"
+        description: "GitHub environment to deploy into (stage or prod)"
         required: true
-        default: stage
-        type: choice
-        options:
-          - stage
-          - prod
+        type: string
       tag:
-        description: "Optional release tag to deploy (defaults to the latest release)"
+        description: "Release tag to deploy (defaults to the latest @cockatrice/webatrice@ release)"
         required: false
         type: string
-
-concurrency:
-  group: deploy-${{ inputs.environment }}
-  cancel-in-progress: false
+        default: ""
 
 permissions:
   contents: read
@@ -30,6 +32,9 @@ jobs:
     # environment. Each environment has its own SSH key, host, and site URL.
     environment: ${{ inputs.environment }}
     runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-${{ inputs.environment }}
+      cancel-in-progress: false
 
     steps:
       - name: Download release archive
@@ -67,8 +72,7 @@ jobs:
       # Inject the per-environment Google Analytics measurement id into the
       # runtime config the app reads (public/env.js -> build/env.js). Optional:
       # when RR_GA_KEY is unset the file is written with an empty key and
-      # analytics stays disabled. Scoped to the chosen environment via the
-      # job-level `environment:` key below.
+      # analytics stays disabled. Scoped to the chosen environment.
       - name: Generate runtime GA config
         env:
           RR_GA_KEY: ${{ vars.RR_GA_KEY }}
