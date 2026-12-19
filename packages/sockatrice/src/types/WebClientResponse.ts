@@ -64,6 +64,8 @@ import type {
   Event_MatchScore,
   Event_PrereleasePairings,
   Event_PrereleaseStandings,
+  Event_DraftStarted,
+  Event_DraftState,
 } from '../generated';
 
 import type { StatusEnum } from './StatusEnum';
@@ -275,6 +277,10 @@ export interface IGameResponse {
   prereleasePairings?(gameId: number, pairings: Event_PrereleasePairings): void;
   /** A prerelease event lobby: the standings changed. */
   prereleaseStandings?(gameId: number, standings: Event_PrereleaseStandings): void;
+  /** A Draft Commander lobby: the host started the draft (set, pack count, seats). */
+  draftStarted?(gameId: number, started: Event_DraftStarted): void;
+  /** A Draft Commander lobby: the caller's pack, waiting state or finished pool. */
+  draftState?(gameId: number, state: Event_DraftState): void;
   /** A prerelease match game: `playerId` offered a draw, or -1 when the offer was withdrawn or taken. */
   drawOffer?(gameId: number, playerId: number): void;
   /** A prerelease match game: the best-of-3 score after a game, or the match result. */

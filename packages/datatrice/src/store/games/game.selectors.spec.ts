@@ -447,6 +447,28 @@ describe('Selectors', () => {
     expect(Selectors.isStarted(rootState(state), 999)).toBe(false);
   });
 
+  describe('roll-off', () => {
+    it('getRollOff → undefined without a roll-off', () => {
+      expect(Selectors.getRollOff(rootState(makeState()), 1)).toBeUndefined();
+      expect(Selectors.getRollOff(rootState(makeState()), 999)).toBeUndefined();
+    });
+
+    it('getRollOff → the raw entry while the rolls are pending', () => {
+      const rollOff = { rolls: [{ playerId: 1, value: 12 }, { playerId: 2, value: 7 }] };
+      const state = makeState({ games: { 1: makeGameEntry({ rollOff }) } });
+      expect(Selectors.getRollOff(rootState(state), 1)).toBe(rollOff);
+      // The overlay waits for the winner; the raw entry is already there.
+      expect(Selectors.getFinishedRollOff(rootState(state), 1)).toBeUndefined();
+    });
+
+    it('getRollOff → still returned after the winner is named', () => {
+      const rollOff = { rolls: [{ playerId: 1, value: 12 }, { playerId: 2, value: 7 }], winnerId: 1 };
+      const state = makeState({ games: { 1: makeGameEntry({ rollOff }) } });
+      expect(Selectors.getRollOff(rootState(state), 1)).toBe(rollOff);
+      expect(Selectors.getFinishedRollOff(rootState(state), 1)).toBe(rollOff);
+    });
+  });
+
   it('isSpectator → returns spectator flag from game', () => {
     const state = makeState({ games: { 1: makeGameEntry({ spectator: true }) } });
     expect(Selectors.isSpectator(rootState(state), 1)).toBe(true);

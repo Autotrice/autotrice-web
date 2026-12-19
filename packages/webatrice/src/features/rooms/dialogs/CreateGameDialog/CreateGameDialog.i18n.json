@@ -20,8 +20,14 @@
       "prereleaseEvent": {
         "name": "Prerelease event"
       },
+      "draftCommander": {
+        "name": "Draft Commander"
+      },
       "sealedCommander": {
         "name": "Sealed Commander"
+      },
+      "draft": {
+        "name": "Draft"
       }
     },
     "label": {
@@ -67,7 +73,9 @@
       "hostWatches": "You host without taking a seat.",
       "hostJudges": "You join as judge.",
       "prereleaseEvent": "A prerelease event lobby: everyone opens a kit and builds a 40-card deck, then you start each Swiss round and the server pairs best-of-3 matches at 20 life.",
-      "sealedCommander": "A sealed Commander event lobby: everyone opens a kit and builds a 100-card Commander deck, then you start each Swiss round and the server pairs 4-player Commander pods at 40 life."
+      "draftEvent": "A Draft Commander game: everyone drafts a Commander deck from packs, then you play one Commander pod.",
+      "sealedCommander": "A sealed Commander event lobby: everyone opens a kit and builds a 100-card Commander deck, then you start each Swiss round and the server pairs 4-player Commander pods at 40 life.",
+      "draftEventRegular": "A regular draft event: everyone drafts a 40-card deck from packs, then you start each Swiss round and the server pairs best-of-3 matches at 20 life."
     },
     "advanced": {
       "title": "Advanced",

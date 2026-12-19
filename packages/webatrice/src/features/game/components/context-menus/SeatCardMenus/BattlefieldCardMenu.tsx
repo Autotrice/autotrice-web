@@ -7,7 +7,6 @@ import { useTranslation } from 'react-i18next';
 import { AlertTriangle } from 'lucide-react';
 import { usePushToast } from '@app/components';
 import { useReportIssue } from '@app/dialogs';
-import type { TFunction } from 'i18next';
 
 import { useCombat } from '../../../hooks/useCombat';
 import { useGameId } from '../../ui/GameIdContext';
@@ -20,8 +19,6 @@ import {
   describeLandSearchTarget,
   resolveFetchlandSpec,
 } from '../../ui/SeatCard/landSearchRules';
-import { counterAbilitiesForCard } from '../../ui/SeatCard/counterRules';
-import { enchantressAbilitiesForCard, type EnchantressAbilityId } from '../../ui/SeatCard/enchantressRules';
 import { isLethalDamage } from '../../ui/SeatCard/damage';
 import { changeArtStore } from '../../../dialogs/ChangeArtDialog/changeArtStore';
 import { useActivateEntries } from './useActivateEntries';
@@ -30,13 +27,6 @@ import { faceBasePT } from '../CardContextMenu/castFaces';
 import { ContextMenuPopup, type ContextMenuItem } from '../ContextMenu/ContextMenu';
 import { useCardSupportTokens } from './useCardSupportTokens';
 import { buildRelatedActionItems } from '../CardContextMenu/relatedCardActions';
-
-function enchantressAbilityLabel(t: TFunction, id: EnchantressAbilityId): string {
-  switch (id) {
-    case 'eivor_combat_damage': return t('EnchantressBanner.menuEivorCombat');
-    case 'utopia_sprawl_setup': return t('EnchantressBanner.menuUtopiaSprawl');
-  }
-}
 
 export default function BattlefieldCardMenu() {
   const { t } = useTranslation();
@@ -47,8 +37,6 @@ export default function BattlefieldCardMenu() {
     cardMetaByName,
     cardOps,
     closeSeatCardMenu,
-    counterManipulation,
-    enchantressPayoffs,
     isSelf,
     landSearch,
     relatedViewItemsFor,
@@ -160,25 +148,6 @@ export default function BattlefieldCardMenu() {
           },
         });
       }
-    }
-    for (const ability of counterAbilitiesForCard(card.name)) {
-      abilityItems.push({
-        label: t('CounterBanner.abilityScholarSearch'),
-        disabled: ability.requiresUntapped && card.tapped,
-        onClick: () => {
-          counterManipulation.activateCounterAbility(card, ability.id);
-          closeSeatCardMenu();
-        },
-      });
-    }
-    for (const ability of enchantressAbilitiesForCard(card.name)) {
-      abilityItems.push({
-        label: enchantressAbilityLabel(t, ability.id),
-        onClick: () => {
-          enchantressPayoffs.activateEnchantressAbility(card, ability.id);
-          closeSeatCardMenu();
-        },
-      });
     }
   }
 

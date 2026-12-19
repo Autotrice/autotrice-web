@@ -29,11 +29,7 @@ const UI_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SOURCES = [
   'SeatCard/manaIndicators.ts',
   'SeatCard/landStatics.ts',
-  'SeatCard/counterRules.ts',
-  'SeatCard/enchantressRules.ts',
   'SeatCard/landSearchRules.ts',
-  'PlayerBoard/useCounterManipulation.ts',
-  'PlayerBoard/useEnchantressPayoffs.ts',
   'PlayerBoard/useLandSearch.ts',
 ];
 

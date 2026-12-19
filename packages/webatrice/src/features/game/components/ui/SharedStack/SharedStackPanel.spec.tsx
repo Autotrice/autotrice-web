@@ -282,6 +282,9 @@ describe('SharedStackPanel', () => {
     await act(async () => {});
 
     expect(screen.getByTestId('stack-group-badge').textContent).toBe('x30');
+    expect(screen.getByTestId('stack-group-count').textContent).toBe('x30');
+    expect(cardEl(90, 'stack').getAttribute('title')).toBe('Treasure watcher ×30: create a Treasure.');
+    expect(cardEl(90, 'stack').getAttribute('aria-label')).toContain('30 grouped triggers');
     expect(screen.getByTestId('shared-stack').getAttribute('aria-label')).toContain('30');
 
     fireEvent.click(screen.getByTestId('stack-resolve'));
@@ -299,7 +302,29 @@ describe('SharedStackPanel', () => {
 
     expect(screen.queryByTestId('stack-group-detail')).toBeNull();
     fireEvent.click(screen.getByTestId('stack-group-expand'));
+    expect(screen.getByTestId('stack-group-detail').textContent).toContain('Treasure watcher');
     expect(screen.getByTestId('stack-group-detail').textContent).toContain('create a Treasure.');
+  });
+
+  it('shows a plain trigger badge with no group count or group controls for a single offer', async () => {
+    const single = makeCard({
+      id: 91,
+      name: 'Soulherder',
+      destroyOnZoneChange: true,
+      annotation: 'Trigger: return a creature. Resolve to run it, or move it away to decline.',
+    });
+    renderStack({
+      localPlayerId: 1,
+      automateCardEffects: true,
+      seats: [{ playerId: 1, name: 'Alex', stack: [single] }],
+    });
+    await act(async () => {});
+
+    expect(screen.getByTestId('stack-trigger-badge').textContent).toContain('Trigger');
+    expect(screen.queryByTestId('stack-group-badge')).toBeNull();
+    expect(screen.queryByTestId('stack-group-count')).toBeNull();
+    expect(screen.queryByTestId('stack-group-controls')).toBeNull();
+    expect(cardEl(91, 'stack').getAttribute('title')).toBeNull();
   });
 
   it('declines a trigger offer with the Decline button and does not let it be dragged (#119)', async () => {

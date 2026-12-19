@@ -125,6 +125,9 @@ export default function CardPreviewPopupPage() {
       ? `${face?.power ?? detail?.power}/${face?.toughness ?? detail?.toughness}`
       : undefined;
   const displayLoyalty = face?.loyalty ?? detail?.loyalty;
+  // Live P/T from the store wins over the printing's: counters and pumps
+  // after combat started must show here too.
+  const shownPT = card?.pt || displayPT;
 
   const showImage = mode === 'image' || mode === 'both';
   const showText = mode === 'text' || mode === 'both';
@@ -302,16 +305,9 @@ export default function CardPreviewPopupPage() {
                   {card.annotation}
                 </div>
               )}
-              {(displayPT || displayLoyalty) && (
+              {(shownPT || displayLoyalty) && (
                 <div className="text-right font-semibold tabular-nums">
-                  {displayPT ?? displayLoyalty}
-                </div>
-              )}
-              {/* Fallback in-game PT for user-created tokens with no
-               *  Scryfall record. Mirrors the sidebar's behavior. */}
-              {!displayPT && !displayLoyalty && card.pt && (
-                <div className="text-right font-semibold tabular-nums">
-                  {card.pt}
+                  {shownPT ?? displayLoyalty}
                 </div>
               )}
               {fetchState === 'loading' && (

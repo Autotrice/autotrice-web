@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { ZoneName, type ZoneNameValue } from '@autotrice/sockatrice';
 import { games } from '@autotrice/data';
 import { useAppSelector } from '@app/store';
@@ -11,6 +12,7 @@ import { useGameId } from '../../ui/GameIdContext';
 import { useGameReadOnly } from '../../ui/GameReadOnlyContext';
 import { usePlayerSeatContext } from '../../ui/PlayerBoard/PlayerSeatContext';
 import { ContextMenuPopup, type ContextMenuItem } from '../ContextMenu/ContextMenu';
+import { graveCastAbilities } from './graveCastEntries';
 import { costHasXMana } from './useActivateEntries';
 import { abilitiesForZone, useCardSupportAbilities } from './useCardSupportAbilities';
 
@@ -18,6 +20,7 @@ export default function PileCardMenu() {
   const { t } = useTranslation();
   const {
     cardCommands,
+    cardMetaByName,
     closeSeatCardMenu,
     exileDisplayList,
     gameSelection,
@@ -28,6 +31,7 @@ export default function PileCardMenu() {
     relatedViewItemsFor,
     startDrawArrow,
     menuShortcut,
+    zoneCommands,
     zones,
   } = usePlayerSeatContext();
   const gameId = useGameId();
@@ -52,6 +56,13 @@ export default function PileCardMenu() {
     ? pileCard.name
     : '';
   const pileAbilities = useCardSupportAbilities(gameId, abilityCardName !== '', abilityCardName);
+  // The open pile card's oracle text, from the seat's name-keyed metadata cache. Empty while the
+  // lookup is unknown, so the cast entries appear once the text lands.
+  const pileCardName = pileCard?.name;
+  const pileCardText = useMemo(
+    () => (pileCardName ? cardMetaByName.get(pileCardName)?.text ?? '' : ''),
+    [cardMetaByName, pileCardName],
+  );
   const notifyActivateFailed = () => {
     if (!pileCardMenu) {
       return;
@@ -130,7 +141,23 @@ export default function PileCardMenu() {
               });
           })()
           : [];
+        // Flashback and Escape are casts, not activations (the server casts them by moving the card
+        // from the graveyard to the stack), so each entry sends the same plain move as Move to ->
+        // Stack: no pay_cost, ability index or unearth. Only the local player's own face-up
+        // graveyard card is offered them.
+        const graveCastItems: ContextMenuItem[] = numeric && zoneCommands && pileZone === 'grave'
+          && isSelf && !readOnly && pileCard && !pileCard.faceDown
+          ? graveCastAbilities(pileCardText).map((ability) => ({
+            // Literal keys so the i18n checker sees each domain; the helper also reports the key.
+            label: ability.kind === 'flashback' ? t('CardMenu.castFlashback') : t('CardMenu.castEscape'),
+            onClick: () => {
+              zoneCommands.moveCards(ZoneName.GRAVE, [cardIdNum], { zone: ZoneName.STACK });
+              close();
+            },
+          }))
+          : [];
         const items: ContextMenuItem[] = [
+          ...graveCastItems,
           {
             // "Draw arrow..." — enters pending-arrow mode with the
             // source pointing at THIS grave/exile card. The window-

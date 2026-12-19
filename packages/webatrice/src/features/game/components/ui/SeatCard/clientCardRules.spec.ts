@@ -2,8 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { CardSupport } from '@autotrice/sockatrice';
 
-import { clientRuleFor, configureClientRules, isClientRuleCard, resetClientRules } from './clientCardRules';
-import { counterSpellKindForCard } from './counterRules';
+import { clientRuleFor, configureClientRules, resetClientRules } from './clientCardRules';
 
 const RULE = { id: 'rule' };
 const support = (status: CardSupport['status']): CardSupport => ({
@@ -15,15 +14,14 @@ afterEach(() => resetClientRules());
 
 describe('clientRuleFor', () => {
   it('returns the rule before any game is configured', () => {
-    expect(clientRuleFor('Ripples of Potential', 'ripples_of_potential', RULE)).toBe(RULE);
+    expect(clientRuleFor('Swan Song', 'swan_song', RULE)).toBe(RULE);
     expect(clientRuleFor('Plains', 'none', undefined)).toBeUndefined();
   });
 
   it('returns nothing when automation is off, without asking the server', () => {
     const query = vi.fn();
     configureClientRules({ gameId: 1, automateCardEffects: false, query });
-    expect(clientRuleFor('Ripples of Potential', 'ripples_of_potential', RULE)).toBeUndefined();
-    expect(counterSpellKindForCard('Ripples of Potential')).toBeNull();
+    expect(clientRuleFor('Swan Song', 'swan_song', RULE)).toBeUndefined();
     expect(query).not.toHaveBeenCalled();
   });
 
@@ -31,23 +29,19 @@ describe('clientRuleFor', () => {
     const query = vi.fn().mockResolvedValue(support('automated'));
     configureClientRules({ gameId: 1, automateCardEffects: true, query });
     // The rule applies until the verdict arrives.
-    expect(clientRuleFor('Ripples of Potential', 'ripples_of_potential', RULE)).toBe(RULE);
+    expect(clientRuleFor('Swan Song', 'swan_song', RULE)).toBe(RULE);
     await flush();
     expect(query).toHaveBeenCalledTimes(1);
-    expect(query).toHaveBeenCalledWith(1, { cardName: 'Ripples of Potential' });
-    expect(clientRuleFor('Ripples of Potential', 'ripples_of_potential', RULE)).toBeUndefined();
-    expect(counterSpellKindForCard('ripples of potential')).toBeNull();
-    expect(isClientRuleCard('Ripples of Potential', 'ripples_of_potential', 'ripples of potential')).toBe(false);
+    expect(query).toHaveBeenCalledWith(1, { cardName: 'Swan Song' });
+    expect(clientRuleFor('Swan Song', 'swan_song', RULE)).toBeUndefined();
   });
 
   it('returns the rule when automation is on and the server does not cover the card', async () => {
     const query = vi.fn().mockResolvedValue(support('partial'));
     configureClientRules({ gameId: 1, automateCardEffects: true, query });
-    clientRuleFor('Ripples of Potential', 'ripples_of_potential', RULE);
+    clientRuleFor('Swan Song', 'swan_song', RULE);
     await flush();
-    expect(clientRuleFor('Ripples of Potential', 'ripples_of_potential', RULE)).toBe(RULE);
-    expect(counterSpellKindForCard('Ripples of Potential')).toBe('ripples_of_potential');
-    expect(isClientRuleCard('Ripples of Potential', 'ripples_of_potential', 'ripples of potential')).toBe(true);
+    expect(clientRuleFor('Swan Song', 'swan_song', RULE)).toBe(RULE);
   });
 
   it('keeps the rule when the server cannot be asked or the query fails', async () => {

@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import Alert from '@mui/material/Alert';
@@ -15,14 +16,21 @@ export interface NewSetsPromptProps {
 
 const NewSetsPrompt = ({ codes, onAnswer }: NewSetsPromptProps) => {
   const { t } = useTranslation();
+  const textId = useId();
   const { getDialogProps } = useDialogFocus({ isOpen: codes.length > 0, modal: false });
   if (codes.length === 0) {
     return null;
   }
   return (
-    <Alert {...getDialogProps()} severity="warning" role="alertdialog" aria-label={t('CardDatabaseOverview.newSets.title')}>
-      <strong>{t('CardDatabaseOverview.newSets.title')}</strong>
-      <div>{t('CardDatabaseOverview.newSets.text', { count: codes.length, codes: codes.join(', ') })}</div>
+    <Alert
+      {...getDialogProps()}
+      severity="warning"
+      role="alertdialog"
+      aria-label={t('CardDatabaseOverview.newSets.title')}
+      aria-describedby={textId}
+    >
+      <strong data-autofocus tabIndex={-1}>{t('CardDatabaseOverview.newSets.title')}</strong>
+      <div id={textId}>{t('CardDatabaseOverview.newSets.text', { count: codes.length, codes: codes.join(', ') })}</div>
       <div className="cardDatabase-actions">
         <Button onClick={() => onAnswer('enable')}>{t('CardDatabaseOverview.newSets.yes')}</Button>
         <Button onClick={() => onAnswer('enable-always')}>{t('CardDatabaseOverview.newSets.yesAlways')}</Button>

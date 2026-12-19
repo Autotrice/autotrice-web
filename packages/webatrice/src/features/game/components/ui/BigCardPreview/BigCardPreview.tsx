@@ -97,6 +97,9 @@ export function BigCardPreview() {
       ? `${face?.power ?? detail?.power}/${face?.toughness ?? detail?.toughness}`
       : undefined;
   const displayLoyalty = face?.loyalty ?? detail?.loyalty;
+  // Live P/T from the store wins over the printing's: counters and pumps
+  // after combat started must show here too.
+  const shownPT = card?.pt || displayPT;
 
   if (!card) {
     return <HoverCardZoom />;
@@ -153,9 +156,9 @@ export function BigCardPreview() {
               {displayFlavor}
             </div>
           )}
-          {(displayPT || displayLoyalty) && (
+          {(shownPT || displayLoyalty) && (
             <div className="mt-auto border-t border-border-subtle pt-3 text-right text-base font-semibold tabular-nums">
-              {displayPT ?? displayLoyalty}
+              {shownPT ?? displayLoyalty}
             </div>
           )}
           {!detail && <div className="italic text-text-muted">{t('CardPreviewPane.loading')}</div>}

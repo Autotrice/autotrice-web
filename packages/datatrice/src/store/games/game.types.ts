@@ -53,6 +53,8 @@ export const Types = {
   EFFECTS_CHANGED: a.effectsChanged.type,
   PRERELEASE_PAIRINGS: a.prereleasePairings.type,
   PRERELEASE_STANDINGS: a.prereleaseStandings.type,
+  DRAFT_STARTED: a.draftStarted.type,
+  DRAFT_STATE: a.draftState.type,
   MATCH_SCORE: a.matchScore.type,
   DRAW_OFFER: a.drawOffer.type,
   DECK_REJECTED: a.deckRejected.type,

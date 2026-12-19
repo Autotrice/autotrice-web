@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+﻿import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 import { CardPreviewProvider, createCardPreviewStore } from '../ui/CardPreviewContext';
 import CardPreviewPane from './CardPreviewPane';
@@ -13,6 +13,10 @@ vi.mock('../CardPreviewPopup/useCardPreviewPopup', () => ({
 }));
 
 const ID = '0f1a2b3c-4d5e-4f60-8a7b-9c0d1e2f3a4b';
+// Each detail fetch is memoized for the session by Scryfall id, so specs that stub
+// different printings must not share one.
+const LIVE_PT_ID = '1f1a2b3c-4d5e-4f60-8a7b-9c0d1e2f3a4b';
+const PRINTED_PT_ID = '2f1a2b3c-4d5e-4f60-8a7b-9c0d1e2f3a4b';
 
 function hover(card: { name: string; scryfallId?: string; generated?: boolean; pt?: string }) {
   const store = createCardPreviewStore();
@@ -92,7 +96,7 @@ describe('CardPreviewPane', () => {
       card_faces: [
         {
           name: 'Delver of Secrets',
-          type_line: 'Creature — Human Wizard',
+          type_line: 'Creature â€” Human Wizard',
           oracle_text: 'At the beginning of your upkeep, look at the top card of your library.',
           power: '1',
           toughness: '1',
@@ -100,7 +104,7 @@ describe('CardPreviewPane', () => {
         },
         {
           name: 'Insectile Aberration',
-          type_line: 'Creature — Human Insect',
+          type_line: 'Creature â€” Human Insect',
           oracle_text: 'Flying',
           power: '3',
           toughness: '2',
@@ -200,6 +204,39 @@ describe('CardPreviewPane', () => {
       .toEqual(['attached', 'attached-to']);
     expect(list).toHaveTextContent(/CardPreviewPane\.effectAttached\s*Aura, Equipment/);
     expect(list).toHaveTextContent(/CardPreviewPane\.effectAttachedTo\s*Bear/);
+  });
+
+  it('shows the hovered card\'s live P/T over the printing\'s', async () => {
+    window.localStorage.setItem('webatrice.cardPreviewMode', 'text');
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ name: 'Grizzly Bears', type_line: 'Creature â€” Bear', power: '2', toughness: '2' }),
+    })));
+    const store = createCardPreviewStore();
+    render(
+      <CardPreviewProvider store={store}>
+        <CardPreviewPane />
+      </CardPreviewProvider>,
+    );
+    act(() => store.setHoveredCard({ name: 'Grizzly Bears', scryfallId: LIVE_PT_ID, pt: '5/5' }));
+    expect(await screen.findByText('5/5')).toBeInTheDocument();
+    expect(screen.queryByText('2/2')).not.toBeInTheDocument();
+  });
+
+  it('falls back to the printing\'s P/T when the card has no server P/T', async () => {
+    window.localStorage.setItem('webatrice.cardPreviewMode', 'text');
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ name: 'Grizzly Bears', type_line: 'Creature â€” Bear', power: '2', toughness: '2' }),
+    })));
+    const store = createCardPreviewStore();
+    render(
+      <CardPreviewProvider store={store}>
+        <CardPreviewPane />
+      </CardPreviewProvider>,
+    );
+    act(() => store.setHoveredCard({ name: 'Grizzly Bears', scryfallId: PRINTED_PT_ID }));
+    expect(await screen.findByText('2/2')).toBeInTheDocument();
   });
 
   it('keeps showing the annotation in text mode', () => {

@@ -3,6 +3,7 @@ import { makeCard } from '@autotrice/data/testing';
 
 import { act, waitFor } from '@testing-library/react';
 import { createMockWebClient, renderWithProviders } from '../../../../../__test-utils__';
+import { lookupCard } from '../../../../../services/cards/catalog/lookup';
 import GameBoardCell from '../../ui/GameBoardCell/GameBoardCell';
 import { GameReadOnlyProvider } from '../../ui/GameReadOnlyContext';
 import {
@@ -89,11 +90,28 @@ function renderMenu({
 }
 
 const activateLabels = () => menuLabels(openMenus()[0]).filter((label) => label.startsWith('Activate:'));
+const castLabels = () => menuLabels(openMenus()[0]).filter((label) => label.startsWith('Cast with'));
 
 /** Let a resolved card-support query render (none of its abilities may produce an entry). */
 const flushSupport = async () => {
   await act(async () => {});
 };
+
+const unknownCard = (name: string) => ({ found: false, source: 'unknown' as const, name, printings: [] });
+
+/** Make the seat metadata lookup resolve @p text for every card name. */
+const cardText = (text: string) => {
+  vi.mocked(lookupCard).mockImplementation(async (name) => ({
+    ...unknownCard(name),
+    found: true,
+    source: 'dexie',
+    text,
+  }));
+};
+
+afterEach(() => {
+  vi.mocked(lookupCard).mockImplementation(async (name) => unknownCard(name));
+});
 
 describe('PileCardMenu', () => {
   it('offers the zone-view card menu: arrow, clone, select all / column', () => {
@@ -307,5 +325,116 @@ describe('PileCardMenu', () => {
     await Promise.resolve();
     expect(activateLabels()).toEqual([]);
     expect(game.queryCardSupport).not.toHaveBeenCalled();
+  });
+
+  it('offers Cast with Flashback on the local player\'s own graveyard card and moves it to the stack', async () => {
+    cardText('Flashback {2}{R}');
+    const { game } = renderMenu({ cardId: '40', cardName: 'Duress' });
+
+    await waitFor(() => expect(castLabels()).toEqual(['Cast with Flashback']));
+    chooseMenuPath('Cast with Flashback');
+
+    const moves = vi.mocked(game.moveCard).mock.calls.map(([, params]) => params);
+    expect(moves).toEqual([
+      expect.objectContaining({
+        startZone: 'grave',
+        targetZone: ZoneName.STACK,
+        cardsToMove: { card: [{ cardId: 40 }] },
+      }),
+    ]);
+    expect(moves[0]).not.toHaveProperty('payCost');
+    expect(moves[0]).not.toHaveProperty('abilityIndex');
+    expect(moves[0]).not.toHaveProperty('unearth');
+  });
+
+  it('offers Cast with Escape on an own graveyard card with Escape', async () => {
+    cardText('Escape-Delirium {3}{B}');
+    renderMenu({ cardId: '40', cardName: 'Duress' });
+
+    await waitFor(() => expect(castLabels()).toEqual(['Cast with Escape']));
+  });
+
+  it('offers no cast entry for a card with neither Flashback nor Escape', async () => {
+    renderMenu();
+
+    await waitFor(() => expect(lookupCard).toHaveBeenCalledWith('Opt'));
+    await flushSupport();
+    expect(castLabels()).toEqual([]);
+  });
+
+  it('offers no cast entry on an opponent\'s graveyard card', async () => {
+    const spec: SeatGameSpec = {
+      localPlayerId: 1,
+      seats: [
+        { playerId: 1, grave: [makeCard({ id: 40, name: 'Duress' })] },
+        { playerId: 2, grave: [makeCard({ id: 60, name: 'Opt' })] },
+      ],
+    };
+    cardText('Flashback {2}{R}');
+    renderMenu({ spec, playerId: 2, cardId: '60' });
+
+    await waitFor(() => expect(lookupCard).toHaveBeenCalledWith('Opt'));
+    await flushSupport();
+    expect(castLabels()).toEqual([]);
+  });
+
+  it('offers no cast entry on a face-down graveyard card', async () => {
+    const spec: SeatGameSpec = {
+      localPlayerId: 1,
+      seats: [{ playerId: 1, grave: [makeCard({ id: 42, name: 'Hidden', faceDown: true })] }],
+    };
+    cardText('Flashback {2}{R}');
+    renderMenu({ spec, cardId: '42', cardName: 'Hidden' });
+
+    await waitFor(() => expect(lookupCard).toHaveBeenCalledWith('Hidden'));
+    await flushSupport();
+    expect(castLabels()).toEqual([]);
+  });
+
+  it('offers no cast entry in read-only mode', async () => {
+    cardText('Flashback {2}{R}');
+    const webClient = createMockWebClient();
+    renderWithProviders(
+      <GameReadOnlyProvider value>
+        <GameBoardCell
+          cell={{ playerId: 1, isLocal: true, mirrored: false, canAct: true, showHand: true, row: 0, col: 0 }}
+          totalPlayers={2}
+        />
+      </GameReadOnlyProvider>,
+      {
+        preloadedState: buildSeatGameState(SPEC),
+        webClient,
+        gameDialogs: {
+          seatCardMenu: {
+            kind: 'pile',
+            playerId: 1,
+            zone: ZoneName.GRAVE,
+            cardId: '41',
+            cardName: 'Opt',
+            x: 0,
+            y: 0,
+            viewCardIds: ['41'],
+            columnCardIds: ['41'],
+          },
+        },
+      },
+    );
+
+    await waitFor(() => expect(lookupCard).toHaveBeenCalledWith('Opt'));
+    await flushSupport();
+    expect(castLabels()).toEqual([]);
+  });
+
+  it('offers no cast entry on an exile card', async () => {
+    const spec: SeatGameSpec = {
+      localPlayerId: 1,
+      seats: [{ playerId: 1, exile: [makeCard({ id: 43, name: 'Opt' })] }, { playerId: 2 }],
+    };
+    cardText('Flashback {2}{R}');
+    renderMenu({ spec, zone: ZoneName.EXILE, cardId: '43' });
+
+    await waitFor(() => expect(lookupCard).toHaveBeenCalledWith('Opt'));
+    await flushSupport();
+    expect(castLabels()).toEqual([]);
   });
 });

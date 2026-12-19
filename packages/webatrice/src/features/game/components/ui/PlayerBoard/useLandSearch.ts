@@ -338,7 +338,6 @@ export function useLandSearch({
     activePrompt: promptQueue[0] ?? null,
     ownCards,
     revealedLibraryCards,
-    startLandSearch,
     crackFetchland,
     startRampFromStack,
     confirmLandSearch,

@@ -147,6 +147,7 @@ function SharedStackCard({
   // It resolves from the stack or is declined with the Decline button (webatrice #119).
   const isTriggerOffer = isStackTriggerOffer(item.card);
   const groupCount = isTriggerOffer ? groupMemberCount(item.card) : 1;
+  const isGroupedTrigger = isTriggerOffer && groupCount > 1;
   // The server annotation (e.g. "Chosen mode: ...") is public, so every player sees it on the stack item.
   const stackAnnotation = item.card.annotation?.trim() || undefined;
   const dragOptions = useMemo(
@@ -173,7 +174,16 @@ function SharedStackCard({
     <div
       role="option"
       aria-selected={isSelected}
-      aria-label={t('TurnBar.stackItem', { card: item.card.name, name: ownerLabel })}
+      aria-label={isGroupedTrigger
+        ? t('SharedStack.groupItemLabel', { card: item.card.name, count: groupCount, name: ownerLabel })
+        : t('TurnBar.stackItem', { card: item.card.name, name: ownerLabel })}
+      title={isGroupedTrigger
+        ? t('SharedStack.groupTooltip', {
+          card: item.card.name,
+          count: groupCount,
+          text: groupDescription(item.card.annotation),
+        })
+        : undefined}
       tabIndex={0}
       data-card
       data-zone="stack"
@@ -338,6 +348,18 @@ function SharedStackCard({
             ? { playerId: item.playerId, cardId: item.card.abilitySourceId }
             : undefined}
         />
+        {isGroupedTrigger && (
+          <span
+            data-testid="stack-group-count"
+            aria-hidden="true"
+            className={cx(
+              'pointer-events-none absolute right-1 top-1 rounded-full bg-accent px-1.5 py-[2px]',
+              'text-[10px] font-bold leading-none tabular-nums text-bg-base shadow',
+            )}
+          >
+            {t('SharedStack.groupBadge', { count: groupCount })}
+          </span>
+        )}
         {targets.length > 0 && (
           <div
             data-testid="stack-target-chips"
@@ -826,12 +848,18 @@ export default function SharedStackPanel() {
                   {groupExpanded ? t('SharedStack.groupCollapse') : t('SharedStack.groupExpand', { count: activeGroupCount })}
                 </button>
                 {groupExpanded && (
-                  <p data-testid="stack-group-detail" className="break-words text-[11px] text-text-muted">
-                    {t('SharedStack.groupDetail', {
-                      count: activeGroupCount,
-                      text: groupDescription(activeTarget.card.annotation),
-                    })}
-                  </p>
+                  <div
+                    data-testid="stack-group-detail"
+                    className="rounded-ui-sm border border-border-subtle bg-bg-elevated/60 px-1.5 py-1 text-[11px] text-text-muted"
+                  >
+                    <span className="block truncate font-semibold text-text-primary">{activeTarget.card.name}</span>
+                    <span className="block break-words">
+                      {t('SharedStack.groupDetail', {
+                        count: activeGroupCount,
+                        text: groupDescription(activeTarget.card.annotation),
+                      })}
+                    </span>
+                  </div>
                 )}
                 <div className="flex items-center gap-1">
                   <button

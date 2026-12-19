@@ -135,6 +135,10 @@ export const Selectors = {
   getCommanderReturns: ({ games }: State, gameId: number): Enriched.CommanderReturnOffer[] =>
     games.games[gameId]?.commanderReturns ?? EMPTY_COMMANDER_RETURNS,
 
+  /** The start-of-game d20 roll-off, raw: present from the first roll until it is dismissed. */
+  getRollOff: ({ games }: State, gameId: number): Enriched.FirstPlayerRollOff | undefined =>
+    games.games[gameId]?.rollOff,
+
   /** The start-of-game d20 roll-off for the first turn, once the server named the winner. */
   getFinishedRollOff: ({ games }: State, gameId: number): Enriched.FirstPlayerRollOff | undefined => {
     const rollOff = games.games[gameId]?.rollOff;

@@ -1,5 +1,7 @@
 import type {
   Event_RoomSay,
+  Event_DraftStarted,
+  Event_DraftState,
   ServerInfo_Arrow,
   ServerInfo_Card,
   ServerInfo_ChatMessage,
@@ -101,6 +103,9 @@ export interface GameEntry {
   // Prerelease event lobby: the latest round's pairings and the standings, as the server last sent them.
   prereleasePairings?: Event_PrereleasePairings;
   prereleaseStandings?: Event_PrereleaseStandings;
+  // Draft Commander: the set and seats when the draft started, and the caller's latest pack or result.
+  draftStarted?: Event_DraftStarted;
+  draftState?: Event_DraftState;
   // Prerelease match game: the best-of-3 score after the latest game, and who has a draw offer pending.
   matchScore?: Event_MatchScore;
   drawOfferedBy?: number;

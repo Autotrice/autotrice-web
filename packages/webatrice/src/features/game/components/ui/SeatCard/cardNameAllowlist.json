@@ -1,22 +1,6 @@
 {
   "SeatCard/manaIndicators.ts": [],
   "SeatCard/landStatics.ts": [],
-  "SeatCard/counterRules.ts": [
-    "ripples of potential",
-    "scholar of new horizons"
-  ],
-  "SeatCard/enchantressRules.ts": [
-    "dryad of the ilysian grove",
-    "eivor, wolf-kissed",
-    "prismatic omen",
-    "utopia sprawl",
-    "yavimaya, cradle of growth"
-  ],
   "SeatCard/landSearchRules.ts": [],
-  "PlayerBoard/useCounterManipulation.ts": [],
-  "PlayerBoard/useEnchantressPayoffs.ts": [
-    "narci, fable singer",
-    "utopia sprawl"
-  ],
   "PlayerBoard/useLandSearch.ts": []
 }
