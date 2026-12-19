@@ -1,5 +1,5 @@
 // The one-time opening-hand dialog: after the starting roll-off the local seated
-// player draws their first hand, then keeps it or takes a free mulligan. All the
+// player draws their first hand, then keeps it or takes a mulligan. All the
 // gating is pure so it can be tested without a store.
 
 export interface OpeningHandInput {
@@ -31,4 +31,34 @@ export function openingHandView(input: OpeningHandInput): OpeningHandView {
 /** The hand's card ids, sorted: a change means a different hand arrived. */
 export function handSignature(cardIds: readonly (string | number)[]): string {
   return cardIds.map(String).sort().join(',');
+}
+
+/**
+ * How many cards a discard mulligan makes the player put back: none before the
+ * first one, then one more per discard mulligan, capped at a seven-card hand.
+ */
+export function discardCountFor(discardMulligans: number): number {
+  return Math.min(Math.max(discardMulligans, 0), 7);
+}
+
+/**
+ * Toggle one card id in the put-back selection: an id already chosen is
+ * removed, a new one is added only while under the limit, and a selection at
+ * the limit is returned unchanged.
+ */
+export function toggleDiscard(selected: ReadonlySet<string>, id: string, limit: number): ReadonlySet<string> {
+  if (selected.has(id)) {
+    const next = new Set(selected);
+    next.delete(id);
+    return next;
+  }
+  if (selected.size >= limit) {
+    return selected;
+  }
+  return new Set(selected).add(id);
+}
+
+/** The put-back selection can be confirmed only with exactly the required number of cards. */
+export function canConfirmDiscard(selected: ReadonlySet<string>, required: number): boolean {
+  return selected.size === required;
 }
