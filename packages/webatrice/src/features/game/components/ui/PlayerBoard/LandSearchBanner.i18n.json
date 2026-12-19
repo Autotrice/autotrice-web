@@ -15,8 +15,6 @@
     "noMatchingLands": "No matching lands found in library.",
     "pickBattlefieldTapped": "To battlefield (tapped):",
     "pickHand": "To hand:",
-    "destBattlefieldTapped": "To battlefield (tapped)",
-    "destHand": "To hand",
     "confirmSplit": "Confirm & Shuffle",
     "failToFind": "Fail to find (shuffle)",
     "entersTappedTag": "(tapped)"

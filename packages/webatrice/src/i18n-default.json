@@ -4314,39 +4314,14 @@
     "payAndCast": "Pay & Cast",
     "payReducedAndCast": "Pay reduced & Cast"
   },
-  "CounterBanner": {
-    "label": "Counter manipulation",
-    "dismiss": "Dismiss",
-    "noCandidates": "No valid permanents available.",
-    "abilityScholarSearch": "Scholar: Remove counter → search Plains (Tap)",
-    "resolveRipples": "Resolve Ripples of Potential…",
-    "titleScholarSearch": "Scholar of New Horizons — Remove a counter to search for a Plains",
-    "titleProliferate": "{source} — Proliferate (select permanents)",
-    "selectAll": "Select all",
-    "confirmProliferate": "Proliferate ({count})",
-    "titleRipplesPhaseOut": "Ripples of Potential — Choose proliferated permanents to phase out",
-    "confirmPhaseOut": "Phase out ({count})"
-  },
   "EnchantressBanner": {
-    "label": "Enchantress and Saga payoffs",
+    "label": "Utopia Sprawl setup",
     "dismiss": "Dismiss",
-    "menuEivorCombat": "Eivor: Combat damage → Mill & play Saga/Land",
     "menuUtopiaSprawl": "Utopia Sprawl: Choose Forest & color",
-    "finalPayoffsTitle": "Final chapter resolved: {saga}",
-    "finalNarci": "Narci: Gain {mv} / opponents lose {mv}",
-    "narciSacTitle": "Narci, Fable Singer — {card} sacrificed",
-    "drawOne": "Draw 1",
-    "eivorDamageTitle": "Eivor, Wolf-Kissed — Combat damage dealt",
-    "millCount": "Mill {count}",
-    "eivorPickTitle": "Eivor — Put up to 1 milled Saga and/or 1 Land onto battlefield",
-    "pickSaga": "Saga:",
-    "pickLand": "Land:",
-    "confirmEivor": "Put selected onto battlefield",
     "utopiaSprawlTitle": "Utopia Sprawl — Choose a Forest to enchant & a color",
     "utopiaPickForest": "Forest:",
     "utopiaNoForests": "No Forests on battlefield (will still set color).",
-    "utopiaPickColor": "Color:",
-    "noMatches": "No matching cards."
+    "utopiaPickColor": "Color:"
   },
   "LandSearchBanner": {
     "label": "Land search",
@@ -4364,8 +4339,6 @@
     "noMatchingLands": "No matching lands found in library.",
     "pickBattlefieldTapped": "To battlefield (tapped):",
     "pickHand": "To hand:",
-    "destBattlefieldTapped": "To battlefield (tapped)",
-    "destHand": "To hand",
     "confirmSplit": "Confirm & Shuffle",
     "failToFind": "Fail to find (shuffle)",
     "entersTappedTag": "(tapped)"

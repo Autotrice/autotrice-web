@@ -57,7 +57,6 @@ import { useClientRuleGate } from '../SeatCard/clientCardRules';
 import { supportsCardSupportQuery } from '../../CardPreviewPane/CardSupportBadge';
 import { useCardSupportQuery } from '../GameBoardCell/useCardSupportCommands';
 import { useServerManaSources } from './useServerManaSources';
-import { counterSpellKindForCard } from '../SeatCard/counterRules';
 import { resolveLandRampSpellSpec } from '../SeatCard/landSearchRules';
 import { useLandTapMana, type ServerManaCommands } from './useLandTapMana';
 import { useGameId } from '../GameIdContext';
@@ -69,7 +68,6 @@ import { AlertTriangle } from 'lucide-react';
 import { useTapActivatedAbility } from './useTapActivatedAbility';
 import { useSagaOffers } from './useSagaOffers';
 import { useLandSearch } from './useLandSearch';
-import { useCounterManipulation } from './useCounterManipulation';
 import { useEnchantressPayoffs } from './useEnchantressPayoffs';
 
 const NO_CARD_IDS: readonly number[] = [];
@@ -419,32 +417,12 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     cardMetaByName,
     cardCommands,
   });
-  const counterManipulation = useCounterManipulation({
-    isSelf,
-    hydrated,
-    playerId,
-    battlefieldCards: zones.battlefield.cards,
-    opponentBattlefieldCards,
-    stackCards: zones.stack.cards,
-    cardMetaByName,
-    counterCommands,
-    zoneCommands,
-    cardCommands,
-    onStartLandSearch: landSearch.startLandSearch,
-    openZoneView,
-    onSay,
-  });
   const enchantressPayoffs = useEnchantressPayoffs({
     isSelf,
     hydrated,
     playerId,
     battlefieldCards: zones.battlefield.cards,
-    graveyardCards: zones.graveyard.cards,
-    deckCount,
-    lifeCounter,
     cardMetaByName,
-    counterCommands,
-    zoneCommands,
     cardCommands,
     targetCommands,
     onSay,
@@ -454,10 +432,9 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     (tappedCards: readonly BattlefieldCardViewModel[]): readonly string[] => {
       const byServer = onLandTapCards(tappedCards);
       onTapActivatedAbilityCards(tappedCards, new Set(byServer));
-      counterManipulation.onTapCards(tappedCards);
       return byServer;
     },
-    [onLandTapCards, onTapActivatedAbilityCards, counterManipulation],
+    [onLandTapCards, onTapActivatedAbilityCards],
   );
   const { registerResolver } = useClientStackResolver();
   useEffect(() => {
@@ -473,13 +450,9 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
         landSearch.startRampFromStack(card, true);
         return true;
       }
-      if (counterSpellKindForCard(card.name)) {
-        counterManipulation.activateCounterSpell(card);
-        return true;
-      }
       return false;
     });
-  }, [isSelf, registerResolver, cardMetaByName, landSearch, counterManipulation]);
+  }, [isSelf, registerResolver, cardMetaByName, landSearch]);
   const battlefieldTarget = (card: { id: string; ownerPlayerId?: number }): ArrowTarget => {
     const onTable = zones.battlefield.cards.find((c) => c.id === card.id);
     return {
@@ -748,7 +721,6 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     closeSeatCardMenu,
     commanderCounters,
     counterCommands,
-    counterManipulation,
     deck: deckCards,
     deckCount,
     deckTopCard,

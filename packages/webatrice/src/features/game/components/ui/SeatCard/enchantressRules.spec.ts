@@ -5,7 +5,6 @@ import type { SeatCardMeta } from '../PlayerBoard/useSeatCardMetadata';
 import {
   eligibleForestTargets,
   enchantressAbilitiesForCard,
-  partitionEivorMilledCards,
 } from './enchantressRules';
 
 function makeCard(id: string, name: string): BattlefieldCardViewModel {
@@ -22,31 +21,10 @@ function makeCard(id: string, name: string): BattlefieldCardViewModel {
 }
 
 describe('enchantressRules', () => {
-  const meta = new Map<string, SeatCardMeta>([
-    ['The Eldest Reborn', { typeLine: 'Enchantment — Saga', cmc: 5 }],
-    ['Sol Ring', { typeLine: 'Artifact', cmc: 1 }],
-    ['Utopia Sprawl', { typeLine: 'Enchantment — Aura', cmc: 1 }],
-    ['Smothering Tithe', { typeLine: 'Enchantment', cmc: 4 }],
-    ['Forest', { typeLine: 'Basic Land — Forest', cmc: 0 }],
-  ]);
-
   it('keeps rules only for the cards the server does not cover yet', () => {
-    expect(enchantressAbilitiesForCard('Eivor, Wolf-Kissed').map((a) => a.id)).toEqual(['eivor_combat_damage']);
+    expect(enchantressAbilitiesForCard('Eivor, Wolf-Kissed')).toEqual([]);
     expect(enchantressAbilitiesForCard('Utopia Sprawl').map((a) => a.id)).toEqual(['utopia_sprawl_setup']);
     expect(enchantressAbilitiesForCard('Tom Bombadil')).toEqual([]);
-  });
-
-  it('splits Eivor\'s milled cards into Sagas and lands', () => {
-    const grave = [
-      { id: '1', name: 'Sol Ring', scryfallId: '' },
-      { id: '2', name: 'Utopia Sprawl', scryfallId: '' },
-      { id: '3', name: 'Smothering Tithe', scryfallId: '' },
-      { id: '4', name: 'The Eldest Reborn', scryfallId: '' },
-      { id: '5', name: 'Forest', scryfallId: '' },
-    ];
-    const eivor = partitionEivorMilledCards(grave, new Set(['1', '2', '3']), meta);
-    expect(eivor.sagas.map((c) => c.name)).toEqual(['The Eldest Reborn']);
-    expect(eivor.lands.map((c) => c.name)).toEqual(['Forest']);
   });
 
   it('finds eligible Forest targets for Utopia Sprawl including shocks/triomes and Yavimaya', () => {
@@ -54,7 +32,10 @@ describe('enchantressRules', () => {
       ['Forest', { typeLine: 'Basic Land — Forest' }],
       ['Temple Garden', { typeLine: 'Land — Forest Plains' }],
       ['Island', { typeLine: 'Basic Land — Island' }],
-      ['Yavimaya, Cradle of Growth', { typeLine: 'Legendary Land' }],
+      ['Yavimaya, Cradle of Growth', {
+        typeLine: 'Legendary Land',
+        text: 'Each land is a Forest in addition to its other land types.',
+      }],
     ]);
     const board = [
       makeCard('1', 'Forest'),

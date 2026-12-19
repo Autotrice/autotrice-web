@@ -1,10 +1,11 @@
-import type { BattlefieldCardViewModel, PlayerCardViewModel } from '../PlayerBoard/playerBoard.types';
+import type { BattlefieldCardViewModel } from '../PlayerBoard/playerBoard.types';
 import type { SeatCardMeta } from '../PlayerBoard/useSeatCardMetadata';
 import type { WubrgColor } from './manaIndicators';
-import { isLandCard, isSagaTypeLine } from './sagaEffects';
+import { landStaticsOf } from './landStatics';
+import { isLandCard } from './sagaEffects';
 import { clientRuleFor } from './clientCardRules';
 
-export type EnchantressAbilityId = 'eivor_combat_damage' | 'utopia_sprawl_setup';
+export type EnchantressAbilityId = 'utopia_sprawl_setup';
 
 export const WUBRG_COLOR_NAME: Readonly<Record<WubrgColor, string>> = {
   W: 'White',
@@ -19,7 +20,6 @@ export interface EnchantressAbilityDescriptor {
 }
 
 const BATTLEFIELD_PAYOFF_ABILITIES: Readonly<Record<string, readonly EnchantressAbilityDescriptor[]>> = {
-  'eivor, wolf-kissed': [{ id: 'eivor_combat_damage' }],
   'utopia sprawl': [{ id: 'utopia_sprawl_setup' }],
 };
 
@@ -29,39 +29,17 @@ export function enchantressAbilitiesForCard(cardName: string): readonly Enchantr
 }
 
 /**
- * Partition newly milled cards for Eivor, Wolf-Kissed into Sagas and Lands.
- */
-export function partitionEivorMilledCards(
-  graveyardCards: readonly PlayerCardViewModel[],
-  excludeIds: ReadonlySet<string>,
-  cardMetaByName: ReadonlyMap<string, SeatCardMeta>,
-): { sagas: PlayerCardViewModel[]; lands: PlayerCardViewModel[] } {
-  const fresh = graveyardCards.filter((c) => !excludeIds.has(c.id));
-  return {
-    sagas: fresh.filter((c) => isSagaTypeLine(c.name, cardMetaByName.get(c.name))),
-    lands: fresh.filter((c) => isLandCard(c.name, cardMetaByName.get(c.name))),
-  };
-}
-
-/**
  * Face-up Forests you control eligible to be enchanted by Utopia Sprawl
- * (includes Forest duals/shocks/triomes, plus all lands when Yavimaya or
- * Dryad of the Ilysian Grove / Prismatic Omen is on board).
+ * (includes Forest duals/shocks/triomes, plus all lands while a permanent of
+ * yours makes them Forests in addition to their other types).
  */
 export function eligibleForestTargets(
   ownBattlefield: readonly BattlefieldCardViewModel[],
   cardMetaByName: ReadonlyMap<string, SeatCardMeta>,
 ): BattlefieldCardViewModel[] {
   const allLandsAreForests = ownBattlefield.some((c) => {
-    if (c.faceDown) {
-      return false;
-    }
-    const lower = c.name.toLowerCase();
-    return (
-      lower === 'yavimaya, cradle of growth'
-      || lower === 'dryad of the ilysian grove'
-      || lower === 'prismatic omen'
-    );
+    const types = c.faceDown ? undefined : landStaticsOf(cardMetaByName.get(c.name)?.text).types;
+    return !!types && types.additive && (types.scope === 'every' || types.scope === 'own') && types.colors.includes('G');
   });
 
   return ownBattlefield.filter((c) => {

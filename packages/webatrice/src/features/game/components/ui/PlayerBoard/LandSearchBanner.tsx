@@ -38,8 +38,6 @@ const CHIP = cx(
   GAME_FOCUS_RING,
 );
 
-const CHIP_ACTIVE = 'border-accent bg-accent/20 text-accent';
-
 const PRIMARY_BTN = cx(
   'rounded-ui-sm bg-accent px-2.5 py-1 text-[11px] font-bold text-text-on-accent',
   'hover:bg-accent-hover',
@@ -64,11 +62,10 @@ function SearchLibraryBody({
   const { t } = useTranslation();
   const [battlefieldId, setBattlefieldId] = useState<string | null>(null);
   const [handId, setHandId] = useState<string | null>(null);
-  const [singleDest, setSingleDest] = useState<'battlefield' | 'hand'>('battlefield');
 
   const matching = revealedLibraryCards.filter((c) => matchesLandSearch(c, cardMetaByName.get(c.name), spec));
   const targetDesc = describeLandSearchTarget(spec);
-  const isSplit = !spec.chooseDestination && spec.toBattlefield > 0 && spec.toHand > 0;
+  const isSplit = spec.toBattlefield > 0 && spec.toHand > 0;
 
   if (revealedLibraryCards.length === 0) {
     return (
@@ -103,31 +100,13 @@ function SearchLibraryBody({
   }
 
   if (!isSplit) {
-    const toBattlefield = spec.chooseDestination ? singleDest === 'battlefield' : spec.toBattlefield > 0;
-    const toHand = spec.chooseDestination ? singleDest === 'hand' : spec.toHand > 0;
+    const toBattlefield = spec.toBattlefield > 0;
+    const toHand = spec.toHand > 0;
     return (
       <div className="space-y-1.5">
         <div className="text-xs font-bold text-text-primary">
           {t('LandSearchBanner.searchTitle', { source: spec.sourceName, target: targetDesc })}
         </div>
-        {spec.chooseDestination && (
-          <div className="flex flex-wrap items-center gap-1">
-            <button
-              type="button"
-              className={cx(CHIP, singleDest === 'battlefield' && CHIP_ACTIVE)}
-              onClick={() => setSingleDest('battlefield')}
-            >
-              {t('LandSearchBanner.destBattlefieldTapped')}
-            </button>
-            <button
-              type="button"
-              className={cx(CHIP, singleDest === 'hand' && CHIP_ACTIVE)}
-              onClick={() => setSingleDest('hand')}
-            >
-              {t('LandSearchBanner.destHand')}
-            </button>
-          </div>
-        )}
         <div className="flex max-h-36 flex-wrap items-center gap-1 overflow-y-auto">
           {matching.map((c) => {
             const meta = cardMetaByName.get(c.name);
