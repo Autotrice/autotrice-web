@@ -4,7 +4,7 @@ import { ZoneName } from '@cockatrice/sockatrice';
 import { rgbaToCss, type ColorRGBA } from '@app/types';
 import type { ArrowTarget } from '../components/ui/PlayerBoard/playerBoard.types';
 import { makeCardKey, makePlayerKey, parseCardKey, type CardRegistry } from '../utils/CardRegistry/CardRegistryContext';
-import { arrowColorForModifiers, type ArrowSource } from './arrowResolution';
+import { arrowColorForModifiers, type ArrowModifiers, type ArrowSource } from './arrowResolution';
 
 const ARROW_DRAG_THRESHOLD_PX = 4;
 
@@ -39,13 +39,7 @@ export function arrowTargetAt(el: Element | null | undefined): ArrowTarget | nul
 export const arrowTargetKey = (target: ArrowTarget) =>
   target.kind === 'card' ? makeCardKey(target.playerId, target.zone, target.cardId) : makePlayerKey(target.playerId);
 
-interface Modifiers {
-  ctrlKey: boolean;
-  altKey: boolean;
-  shiftKey: boolean;
-}
-
-interface ArrowDragState extends Modifiers {
+interface ArrowDragState extends ArrowModifiers {
   source: ArrowSource;
   startX: number;
   startY: number;
@@ -70,7 +64,7 @@ export interface ArrowDragPreview {
 export interface UseArrowDragArgs {
   containerRef: RefObject<HTMLDivElement>;
   cardRegistry: CardRegistry;
-  onDrop: (source: ArrowSource, target: ArrowTarget, color: ColorRGBA) => void;
+  onDrop: (source: ArrowSource, target: ArrowTarget, color: ColorRGBA, modifiers: ArrowModifiers) => void;
 }
 
 export interface ArrowDrag {
@@ -168,7 +162,11 @@ export function useArrowDrag({ containerRef, cardRegistry, onDrop }: UseArrowDra
       );
       const target = arrowTargetAt(document.elementFromPoint(e.clientX, e.clientY));
       if (target) {
-        onDrop(drag.source, target, arrowColorForModifiers(drag));
+        onDrop(drag.source, target, arrowColorForModifiers(drag), {
+          ctrlKey: drag.ctrlKey,
+          altKey: drag.altKey,
+          shiftKey: drag.shiftKey,
+        });
       }
     };
 
