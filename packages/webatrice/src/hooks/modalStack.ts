@@ -1,4 +1,15 @@
 const stack: HTMLElement[] = [];
+
+/**
+ * MUI portals a Select's or Menu's list to <body>, beside the dialog that opened it. Such a popover belongs to the
+ * top layer: it is never made inert and focus may move into it (Autotrice/autotrice-web#400, the Country list in
+ * Create New Account drew above the dialog but took no clicks).
+ */
+const POPOVER = '.MuiPopover-root';
+
+function isExempt(element: Element): boolean {
+  return element.closest(`[data-modal-exempt],${POPOVER}`) != null;
+}
 const previous = new Map<HTMLElement, boolean>();
 let observer: MutationObserver | undefined;
 
@@ -21,7 +32,7 @@ function refresh() {
     const parent = branch.parentElement;
     observer?.observe(parent, { childList: true });
     for (const sibling of parent.children) {
-      if (sibling !== branch && sibling instanceof HTMLElement && !sibling.hasAttribute('data-modal-exempt')) {
+      if (sibling !== branch && sibling instanceof HTMLElement && !isExempt(sibling)) {
         previous.set(sibling, sibling.hasAttribute('inert'));
         sibling.setAttribute('inert', '');
       }
@@ -36,7 +47,7 @@ function refresh() {
 function containFocus(event: FocusEvent) {
   const top = stack.at(-1);
   const layer = top?.closest('[data-modal-layer],.MuiModal-root') ?? top;
-  const exempt = event.target instanceof Element && event.target.closest('[data-modal-exempt]');
+  const exempt = event.target instanceof Element && isExempt(event.target);
   if (top && event.target instanceof Node && !layer?.contains(event.target) && !exempt) {
     top.focus({ preventScroll: true });
   }

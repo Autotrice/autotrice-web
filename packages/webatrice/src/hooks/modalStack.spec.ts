@@ -66,3 +66,34 @@ it('leaves exempt siblings such as the toast region live and focusable while a m
     modal.remove();
   }
 });
+
+it('keeps a Select or Menu list that MUI portals beside the dialog clickable and focusable (#400)', async () => {
+  const background = document.createElement('main');
+  const modal = document.createElement('div');
+  modal.tabIndex = -1;
+  document.body.append(background, modal);
+
+  const release = registerModal(modal);
+  const popover = document.createElement('div');
+  popover.className = 'MuiPopover-root MuiMenu-root MuiModal-root';
+  const option = document.createElement('li');
+  option.tabIndex = -1;
+  popover.append(option);
+  try {
+    document.body.append(popover); // opened after the dialog, as the Country list is
+    const lateSibling = document.createElement('aside');
+    document.body.append(lateSibling);
+    await waitFor(() => expect(lateSibling).toHaveAttribute('inert'));
+
+    expect(background).toHaveAttribute('inert');
+    expect(popover).not.toHaveAttribute('inert');
+    option.focus();
+    expect(option).toHaveFocus();
+    lateSibling.remove();
+  } finally {
+    release();
+    popover.remove();
+    background.remove();
+    modal.remove();
+  }
+});
