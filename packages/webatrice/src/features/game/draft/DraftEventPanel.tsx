@@ -17,7 +17,7 @@ import { useAppDispatch } from '@app/store';
 import { RouteEnum } from '@app/types';
 
 import { boosterKindFor, openCommanderPack, openPack, seededRng } from '../../../feature-widgets/sealed/collation';
-import { fetchPrereleaseSets, fetchSetPool, type PrereleaseSet } from '../../../feature-widgets/sealed/setPool';
+import { fetchDraftableSets, fetchSetPool, type PrereleaseSet } from '../../../feature-widgets/sealed/setPool';
 import { useCurrentGame } from '../hooks/useCurrentGame';
 
 const HEADING_CLASS = 'text-xs font-semibold uppercase tracking-widest text-text-muted text-center';
@@ -108,7 +108,7 @@ export function DraftEventPanel({ gameId }: { gameId: number }) {
       return;
     }
     const controller = new AbortController();
-    fetchPrereleaseSets(controller.signal).then((list) => {
+    fetchDraftableSets(controller.signal).then((list) => {
       setSets(list);
       setSetCode((code) => code || list[0]?.code || '');
     }, () => setSets([]));
@@ -153,7 +153,7 @@ export function DraftEventPanel({ gameId }: { gameId: number }) {
       ? Promise.resolve(cubePacks(started.cube, started.packs, started.packSize || PACK_SIZE))
       : Promise.all([
         fetchSetPool(started.setCode, controller.signal),
-        fetchPrereleaseSets(controller.signal),
+        fetchDraftableSets(controller.signal),
       ]).then(([pool, sets]) => {
         const rng = seededRng(randomSeed());
         const count = started.packs || PACKS;
