@@ -1,5 +1,5 @@
-import { games, server } from '@cockatrice/datatrice';
-import { ServerInfo_User_UserLevelFlag } from '@cockatrice/sockatrice/generated';
+import { games, server } from '@autotrice/data';
+import { ServerInfo_User_UserLevelFlag } from '@autotrice/sockatrice/generated';
 
 import { useAppSelector, type RootState } from '@app/store';
 import { useUnloadRisk } from './useUnloadRisk';

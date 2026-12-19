@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { server } from '@cockatrice/datatrice';
-import { useWebClient } from '@cockatrice/datatrice/react';
-import type { RequestId } from '@cockatrice/sockatrice/types';
+import { server } from '@autotrice/data';
+import { useWebClient } from '@autotrice/data/react';
+import type { RequestId } from '@autotrice/sockatrice/types';
 import { useCommandFailureMessage, useReduxEffect, useRequestTracker } from '@app/hooks';
 import { onSessionEnd } from '@app/services/session';
 import type { AlertDialogNotice } from '@app/dialogs';

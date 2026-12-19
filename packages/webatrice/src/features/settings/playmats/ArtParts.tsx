@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import type { TFunction } from 'i18next';
 
-import { type games } from '@cockatrice/datatrice';
+import { type games } from '@autotrice/data';
 import { Button, PlaymatImage, TextInput } from '@app/components';
 import { cx } from '@app/utils';
 

@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 
-import { ZoneName } from '@cockatrice/sockatrice';
+import { ZoneName } from '@autotrice/sockatrice';
 
 import { useGameSelectionState } from '../components/ui/GameSelectionContext';
 import { makeCardKey } from '../utils/CardRegistry/CardRegistryContext';

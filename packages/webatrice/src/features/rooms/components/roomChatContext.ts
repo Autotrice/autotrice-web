@@ -1,7 +1,7 @@
-import type { Message } from '@cockatrice/datatrice';
+import type { Message } from '@autotrice/data';
 import { formatChatContext } from '@app/dialogs';
 import { findChatAlert, formatChatHistoryTime, type ChatAlertContext } from '@app/utils';
-import { Event_RoomSay_RoomMessageType } from '@cockatrice/sockatrice/generated';
+import { Event_RoomSay_RoomMessageType } from '@autotrice/sockatrice/generated';
 
 export function historyTimestamp(message: Message): string | undefined {
   if (message.messageType !== Event_RoomSay_RoomMessageType.ChatHistory || !message.timeOf) {

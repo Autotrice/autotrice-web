@@ -1,9 +1,9 @@
 import { createElement, Fragment } from 'react';
 import { create } from '@bufbuild/protobuf';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
-import { games, Phase } from '@cockatrice/datatrice';
-import { makeCard } from '@cockatrice/datatrice/testing';
-import { ServerInfo_CombatSchema } from '@cockatrice/sockatrice/generated';
+import { games, Phase } from '@autotrice/data';
+import { makeCard } from '@autotrice/data/testing';
+import { ServerInfo_CombatSchema } from '@autotrice/sockatrice/generated';
 
 import { lookupCardsCached } from '../../../services/cards/catalog/lookup';
 import { createMockWebClient, renderWithProviders } from '../../../__test-utils__';

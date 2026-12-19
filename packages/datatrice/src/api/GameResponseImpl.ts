@@ -29,8 +29,8 @@ import {
   Event_MatchScore,
   Event_PrereleasePairings,
   Event_PrereleaseStandings,
-} from '@cockatrice/sockatrice/generated';
-import type { WebsocketTypes } from '@cockatrice/sockatrice/types';
+} from '@autotrice/sockatrice/generated';
+import type { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 import { Actions as GameActions } from '../store/games/game.actions';
 

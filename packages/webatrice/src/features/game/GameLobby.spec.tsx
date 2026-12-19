@@ -1,14 +1,14 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { create } from '@bufbuild/protobuf';
-import { games, server } from '@cockatrice/datatrice';
+import { games, server } from '@autotrice/data';
 import {
   makeGameEntry,
   makePlayerEntry,
   makePlayerProperties,
-} from '@cockatrice/datatrice/testing';
-import type { WebClient } from '@cockatrice/sockatrice';
-import { Response_ResponseCode, Response_DeckListSchema, ServerInfo_PlayerPropertiesSchema } from '@cockatrice/sockatrice/generated';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+} from '@autotrice/data/testing';
+import type { WebClient } from '@autotrice/sockatrice';
+import { Response_ResponseCode, Response_DeckListSchema, ServerInfo_PlayerPropertiesSchema } from '@autotrice/sockatrice/generated';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 import {
   connectedWithRoomsState,

@@ -1,12 +1,12 @@
 import { act, fireEvent, screen } from '@testing-library/react';
 import { create } from '@bufbuild/protobuf';
 import type { TFunction } from 'i18next';
-import { server } from '@cockatrice/datatrice';
+import { server } from '@autotrice/data';
 import {
   Event_NotifyUser_NotificationType,
   Event_NotifyUserSchema,
   Event_ServerShutdownSchema,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 
 vi.mock('react-i18next', async (importOriginal) => {
   const actual = await importOriginal<typeof import('react-i18next')>();

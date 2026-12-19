@@ -2,7 +2,7 @@ import { useMemo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { create } from '@bufbuild/protobuf';
 
-import { ServerInfo_UserSchema } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_UserSchema } from '@autotrice/sockatrice/generated';
 import { UserMenuSlotProvider } from '@app/components';
 import { AlertDialog, DialogShell } from '@app/dialogs';
 import { DialogReturnFocusContext, closestList } from '@app/hooks';

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronLeft, RefreshCw } from 'lucide-react';
 
-import { ScryfallImageSize } from '@cockatrice/datatrice';
+import { ScryfallImageSize } from '@autotrice/data';
 
 import { CardRelatedLinks, ManaSymbols, SymbolText } from '@app/components';
 import {

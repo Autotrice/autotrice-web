@@ -7,9 +7,9 @@ import {
   ServerInfo_PlayerPropertiesSchema,
   ServerInfo_PlayerSchema,
   ServerInfo_UserSchema,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import { store } from '../../helpers/setup';
-import { games } from '@cockatrice/datatrice';
+import { games } from '@autotrice/data';
 
 import { Game } from '@app/features/game';
 import { renderFeatureScreen } from '../helpers';

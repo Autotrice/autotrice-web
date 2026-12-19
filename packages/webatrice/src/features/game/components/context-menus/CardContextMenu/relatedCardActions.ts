@@ -1,5 +1,5 @@
 
-import { ZoneName, type CardSupportToken, type ZoneNameValue } from '@cockatrice/sockatrice';
+import { ZoneName, type CardSupportToken, type ZoneNameValue } from '@autotrice/sockatrice';
 import type { MenuShortcut } from '@app/feature-widgets/shortcuts';
 import type { LookupCardFace, LookupResult, RelatedCardRef } from '@app/services';
 import type { TFunction } from 'i18next';

@@ -1,5 +1,5 @@
 import type { CaseReducer, PayloadAction } from '@reduxjs/toolkit';
-import type { ServerInfo_Combat } from '@cockatrice/sockatrice/generated';
+import type { ServerInfo_Combat } from '@autotrice/sockatrice/generated';
 
 import { GamesState } from './game.interfaces';
 import { isCombatEmpty } from './game.reducer.helpers';

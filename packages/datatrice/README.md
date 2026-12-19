@@ -5,8 +5,8 @@ Redux Toolkit server-data layer for [Sockatrice](https://github.com/Cockatrice/S
 Datatrice owns the **server data** slices of a Cockatrice webclient's Redux store: `server`, `rooms`, and `games`. It also internalizes the Sockatrice-to-store bridge (the `*ResponseImpl` classes), so consumers can wire a `WebClient` to a store in one call:
 
 ```ts
-import { createStore, attachResponseHandlers, server } from '@cockatrice/datatrice';
-import { WebClient } from '@cockatrice/sockatrice';
+import { createStore, attachResponseHandlers, server } from '@autotrice/data';
+import { WebClient } from '@autotrice/sockatrice';
 
 const store = createStore();
 const client = new WebClient(attachResponseHandlers(store), CLIENT_CONFIG, CLIENT_OPTIONS);
@@ -16,19 +16,21 @@ const buddies = server.selectors.selectBuddyList(store.getState());
 
 ## Install
 
-Datatrice is published to **GitHub Packages** under the `@cockatrice` scope. Add this to your project's `.npmrc`:
+Datatrice is published to **GitHub Packages** under the `@autotrice` scope as `@autotrice/data`. Add this to your project's `.npmrc`:
 
 ```
-@cockatrice:registry=https://npm.pkg.github.com
+@autotrice:registry=https://npm.pkg.github.com
 ```
+
+Versions published before the scope move remain available as `@cockatrice/datatrice`.
 
 …and authenticate with a GitHub personal access token that has the `read:packages` scope (see [GitHub's docs][gh-pkg-auth]). Then:
 
 ```sh
-npm install @cockatrice/datatrice @cockatrice/sockatrice @reduxjs/toolkit
+npm install @autotrice/data @autotrice/sockatrice @reduxjs/toolkit
 ```
 
-`@cockatrice/sockatrice` and `@reduxjs/toolkit` are peer dependencies; `react` + `react-redux` are optional peers (only needed if you use `@cockatrice/datatrice/react`).
+`@autotrice/sockatrice` and `@reduxjs/toolkit` are peer dependencies; `react` + `react-redux` are optional peers (only needed if you use `@autotrice/data/react`).
 
 [gh-pkg-auth]: https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry#authenticating-to-github-packages
 
@@ -37,11 +39,11 @@ npm install @cockatrice/datatrice @cockatrice/sockatrice @reduxjs/toolkit
 Datatrice lives at `packages/datatrice/` in the [Webatrice monorepo](https://github.com/Cockatrice/Webatrice). After cloning and `npm install` at the root:
 
 ```sh
-npm run -w @cockatrice/datatrice test
-npm run -w @cockatrice/datatrice build
+npm run -w @autotrice/data test
+npm run -w @autotrice/data build
 ```
 
-Datatrice's build depends on Sockatrice's `dist/`, so run `npm run -w @cockatrice/sockatrice build` first if you're starting from a clean checkout.
+Datatrice's build depends on Sockatrice's `dist/`, so run `npm run -w @autotrice/sockatrice build` first if you're starting from a clean checkout.
 
 ## Semver policy
 
@@ -62,12 +64,12 @@ A **major** bump is required when any of these change:
 - `isSerializable`, `storeMiddlewareOptions` — middleware helpers. The store ships with RTK's dev invariant checks disabled: state and actions carry protobuf messages at server scale, and the O(state)-per-dispatch walks froze dev sessions on busy servers. `isSerializable` remains exported for consumers that re-enable a scoped serializable check.
 - `server`, `rooms`, `games` — per-slice `{ actions, selectors }` namespaces.
 
-Opt-in React glue via `@cockatrice/datatrice/react`:
+Opt-in React glue via `@autotrice/data/react`:
 
 - `<StoreProvider store={...}>` — `react-redux` wrapper.
 - `useAppSelector`, `useAppDispatch` — typed hooks.
 
-Re-exported Sockatrice types via `@cockatrice/datatrice/types`.
+Re-exported Sockatrice types via `@autotrice/data/types`.
 
 ## License
 

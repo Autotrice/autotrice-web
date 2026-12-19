@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Bug, Eye, Flag, Info, Layers, LogOut, MessageSquare, PanelRightClose, PanelRightOpen, Users, type LucideIcon } from 'lucide-react';
 
-import { games } from '@cockatrice/datatrice';
+import { games } from '@autotrice/data';
 import { Button, IconButton } from '@app/components';
 import { useReportIssue } from '@app/dialogs';
 import { useAppSelector } from '@app/store';

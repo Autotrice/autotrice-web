@@ -1,7 +1,7 @@
 name: Deploy Prod
 
 # Pushing a `prod-<version>` promotion tag deploys the matching
-# `@cockatrice/webatrice@<version>` release to production. Tags are cut by
+# `@autotrice/web@<version>` release to production. Tags are cut by
 # promote.yml, or by hand:
 #   git tag prod-1.2.3 <sha> && git push origin prod-1.2.3
 #
@@ -37,7 +37,7 @@ jobs:
             echo "Not a prod-<version> tag: $GITHUB_REF_NAME" >&2
             exit 1
           fi
-          TAG="@cockatrice/webatrice@${VERSION}"
+          TAG="@autotrice/web@${VERSION}"
           if ! gh release view "$TAG" --json tagName >/dev/null 2>&1; then
             echo "No GitHub Release $TAG for promotion tag $GITHUB_REF_NAME" >&2
             exit 1

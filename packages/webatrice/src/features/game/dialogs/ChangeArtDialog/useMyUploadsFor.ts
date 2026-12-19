@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 
-import { server } from '@cockatrice/datatrice';
-import { useWebClient } from '@cockatrice/datatrice/react';
-import type { ProxyArtItem } from '@cockatrice/sockatrice';
+import { server } from '@autotrice/data';
+import { useWebClient } from '@autotrice/data/react';
+import type { ProxyArtItem } from '@autotrice/sockatrice';
 import { useAppSelector } from '@app/store';
 
 /** True when an upload's card name is this card (case and spacing aside; a split card matches its full or front name). */

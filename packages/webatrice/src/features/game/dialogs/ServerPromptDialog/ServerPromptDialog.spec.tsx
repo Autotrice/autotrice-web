@@ -5,7 +5,7 @@ import {
   ServerInfo_Prompt_Kind,
   ServerInfo_PromptSchema,
   ServerInfo_Zone_ZoneType,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 
 import { createMockWebClient, renderWithProviders } from '../../../../__test-utils__';
 import { buildSeatGameState } from '../../__test-utils__/seatFixtures';

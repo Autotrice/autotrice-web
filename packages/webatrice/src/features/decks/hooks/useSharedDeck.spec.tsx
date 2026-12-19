@@ -1,13 +1,13 @@
 import { act } from '@testing-library/react';
 import { create } from '@bufbuild/protobuf';
 
-import { server } from '@cockatrice/datatrice';
+import { server } from '@autotrice/data';
 import {
   Response_DeckListSchema,
   Response_DeckShareListSchema,
   ServerInfo_DeckShareItemSchema,
   ServerInfo_DeckStorage_FolderSchema,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 
 import { connectedState, createMockWebClient, renderWithProviders } from '../../../__test-utils__';
 import { usePublicDecks, useSharedDeck } from './useSharedDeck';

@@ -1,6 +1,6 @@
-import { ZoneName } from '@cockatrice/sockatrice';
-import { CardAttribute, Event_GameLogNotice_NoticeType } from '@cockatrice/sockatrice/generated';
-import { games, type GamesState } from '@cockatrice/datatrice';
+import { ZoneName } from '@autotrice/sockatrice';
+import { CardAttribute, Event_GameLogNotice_NoticeType } from '@autotrice/sockatrice/generated';
+import { games, type GamesState } from '@autotrice/data';
 
 import { PHASE_SOUNDS, type SoundName } from '@app/services';
 

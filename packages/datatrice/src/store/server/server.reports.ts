@@ -1,4 +1,4 @@
-import type { ServerInfo_Report } from '@cockatrice/sockatrice/generated';
+import type { ServerInfo_Report } from '@autotrice/sockatrice/generated';
 
 export const ReportStatus = {
   OPEN: 'open',

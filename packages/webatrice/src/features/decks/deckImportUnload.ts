@@ -1,4 +1,4 @@
-import { server } from '@cockatrice/datatrice';
+import { server } from '@autotrice/data';
 import type { RootState } from '@app/store';
 import { setUnloadRisk } from '../../services/unloadGuard';
 

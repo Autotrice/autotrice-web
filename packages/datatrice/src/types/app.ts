@@ -3,7 +3,7 @@
 // reference (sort + game enums + zone names). Webatrice-app symbols (routes,
 // forms, settings, etc.) stay in Webatrice — they are not server data and
 // have no place in a portable Redux server-data layer.
-export type { CreateGameParams, JoinGameParams } from '@cockatrice/sockatrice/generated';
+export type { CreateGameParams, JoinGameParams } from '@autotrice/sockatrice/generated';
 
 export * from './game';
 export * from './sort';

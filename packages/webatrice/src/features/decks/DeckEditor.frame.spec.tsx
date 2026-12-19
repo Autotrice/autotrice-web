@@ -1,8 +1,8 @@
 import { act, screen } from '@testing-library/react';
 import { create } from '@bufbuild/protobuf';
 import { Route, Routes } from 'react-router-dom';
-import { server } from '@cockatrice/datatrice';
-import { Response_DeckListSchema } from '@cockatrice/sockatrice/generated';
+import { server } from '@autotrice/data';
+import { Response_DeckListSchema } from '@autotrice/sockatrice/generated';
 import { recordRecentDeck, resetRecentDecksCache } from '@app/services';
 import { connected31State, disconnectedState, createMockWebClient, renderWithProviders } from '../../__test-utils__';
 import DeckEditor from './DeckEditor';

@@ -3,7 +3,7 @@ import { Trans, useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { ArrowDownWideNarrow, ChevronDown, SlidersHorizontal, X } from 'lucide-react';
 
-import type { GameFilters, GametypeMap } from '@cockatrice/datatrice';
+import type { GameFilters, GametypeMap } from '@autotrice/data';
 import {
   Button,
   Divider,

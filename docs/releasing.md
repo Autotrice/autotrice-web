@@ -4,13 +4,13 @@ Two kinds of tags, one promotion path:
 
 | Tag | Meaning |
 | --- | --- |
-| `@cockatrice/webatrice@<version>` | Release artifact: an attested `webatrice-<version>.tar.gz` built by `release.yml`. |
+| `@autotrice/web@<version>` | Release artifact: an attested `autotrice-web-<version>.tar.gz` built by `release.yml`. |
 | `prod-<version>` | Promotion: this release has been approved to go to production. |
 
 ## Pipeline
 
 1. **Change with a changeset** → `changesets.yml` keeps a Version Packages PR up to date.
-2. **Merge the Version Packages PR** → `release.yml` publishes any changed libraries and, for the app, builds `webatrice-<version>.tar.gz`, attests it and creates the GitHub Release at `@cockatrice/webatrice@<version>`.
+2. **Merge the Version Packages PR** → `release.yml` publishes any changed libraries and, for the app, builds `autotrice-web-<version>.tar.gz`, attests it and creates the GitHub Release at `@autotrice/web@<version>`.
 3. **Stage, automatic** → the same `release.yml` run calls `deploy.yml` with `environment: stage`: download the release, verify provenance, rsync to the stage droplet, smoke test.
 4. **Promote** → run the **Promote** workflow (or `git tag prod-<version> <sha> && git push origin prod-<version>`). It tags the release commit and pushes `prod-<version>`.
 5. **Prod** → the tag push starts **Deploy Prod**, which maps `prod-<version>` back to the release tag and calls `deploy.yml` with `environment: prod`. The `prod` environment's required reviewers must approve before anything is synced. The same provenance check and smoke test run again.

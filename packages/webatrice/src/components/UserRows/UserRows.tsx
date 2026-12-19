@@ -1,4 +1,4 @@
-import type { ServerInfo_User } from '@cockatrice/sockatrice/generated';
+import type { ServerInfo_User } from '@autotrice/sockatrice/generated';
 
 import UserDisplay from '../UserDisplay/UserDisplay';
 import { VirtualRows } from '../VirtualList/VirtualList';

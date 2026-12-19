@@ -6,7 +6,7 @@ import {
   ServerInfo_ModeratorLoginSchema,
   ServerInfo_UserAltSchema,
   ServerInfo_UserSessionSchema,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import { serverReducer } from './server.reducer';
 import { Actions } from './server.actions';
 import { Selectors } from './server.selectors';

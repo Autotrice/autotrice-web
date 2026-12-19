@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react';
-import { ZoneName } from '@cockatrice/sockatrice';
+import { ZoneName } from '@autotrice/sockatrice';
 import { describe, expect, it, vi } from 'vitest';
 
 import { configureClientRules, resetClientRules } from '../SeatCard/clientCardRules';

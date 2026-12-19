@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 
-import { useWebClient } from '@cockatrice/datatrice/react';
+import { useWebClient } from '@autotrice/data/react';
 
 import { useGameId } from '../GameIdContext';
 

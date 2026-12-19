@@ -1,4 +1,4 @@
-import { ReportStatus } from '@cockatrice/datatrice';
+import { ReportStatus } from '@autotrice/data';
 
 import type { ChipTone } from '@app/components';
 import { formatLocalDateTime } from '@app/utils';

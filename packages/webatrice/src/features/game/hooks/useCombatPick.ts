@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
-import { ZoneName } from '@cockatrice/sockatrice';
+import { ZoneName } from '@autotrice/sockatrice';
 
 import { useGameId } from '../components/ui/GameIdContext';
 import { useGameSelectionState } from '../components/ui/GameSelectionContext';

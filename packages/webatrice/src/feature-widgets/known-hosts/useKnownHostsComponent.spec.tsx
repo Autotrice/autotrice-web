@@ -3,8 +3,8 @@ import { act, renderHook } from '@testing-library/react';
 import { combineReducers } from '@reduxjs/toolkit';
 import { Provider } from 'react-redux';
 
-import { createStore, server } from '@cockatrice/datatrice';
-import { WebClientContext } from '@cockatrice/datatrice/react';
+import { createStore, server } from '@autotrice/data';
+import { WebClientContext } from '@autotrice/data/react';
 
 vi.mock('./useKnownHosts');
 vi.mock('react-i18next', async (orig) => {

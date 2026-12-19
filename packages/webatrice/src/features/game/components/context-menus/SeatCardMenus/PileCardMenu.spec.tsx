@@ -1,5 +1,5 @@
-import { ZoneName } from '@cockatrice/sockatrice';
-import { makeCard } from '@cockatrice/datatrice/testing';
+import { ZoneName } from '@autotrice/sockatrice';
+import { makeCard } from '@autotrice/data/testing';
 
 import { act, waitFor } from '@testing-library/react';
 import { createMockWebClient, renderWithProviders } from '../../../../../__test-utils__';

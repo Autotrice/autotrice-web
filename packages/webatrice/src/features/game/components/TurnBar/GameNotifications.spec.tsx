@@ -1,7 +1,7 @@
 import { act, fireEvent, screen } from '@testing-library/react';
 
-import { games } from '@cockatrice/datatrice';
-import { Event_GameLogNotice_NoticeType } from '@cockatrice/sockatrice/generated';
+import { games } from '@autotrice/data';
+import { Event_GameLogNotice_NoticeType } from '@autotrice/sockatrice/generated';
 
 import { renderWithProviders } from '../../../../__test-utils__';
 import { buildSeatGameState, renderSeatCell, type SeatGameSpec } from '../../__test-utils__/seatFixtures';

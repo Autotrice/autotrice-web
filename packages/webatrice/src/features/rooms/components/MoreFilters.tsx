@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { ChevronDown } from 'lucide-react';
 
-import type { GameFilters } from '@cockatrice/datatrice';
+import type { GameFilters } from '@autotrice/data';
 import { Button, Checkbox, SectionLabel, TextInput } from '@app/components';
 
 import { MAX_AGE_OPTIONS, parseCreatorNames } from './quickFilters';

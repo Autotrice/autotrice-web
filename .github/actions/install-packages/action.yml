@@ -7,7 +7,7 @@ description: |
 
 inputs:
   prebuild-webatrice:
-    description: Also run @cockatrice/webatrice's prebuild script.
+    description: Also run @autotrice/web's prebuild script.
     required: false
     default: 'true'
 
@@ -21,4 +21,4 @@ runs:
     - name: Run webatrice prebuild
       if: inputs.prebuild-webatrice == 'true'
       shell: bash
-      run: npm run -w @cockatrice/webatrice prebuild
+      run: npm run -w @autotrice/web prebuild

@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
-import { games } from '@cockatrice/datatrice';
+import { games } from '@autotrice/data';
 import { useAppSelector } from '@app/store';
 import { cx } from '@app/utils';
 

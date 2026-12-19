@@ -7,10 +7,10 @@ import Button from '@mui/material/Button';
 import { useTranslation } from 'react-i18next';
 import { CheckCircle2, Loader2 } from 'lucide-react';
 
-import { useWebClient } from '@cockatrice/datatrice/react';
+import { useWebClient } from '@autotrice/data/react';
 import { useArtPacks, useImageCandidates } from '@app/hooks';
 import { imageCandidatesOf, requestProxyArt, type PrintingSummary } from '@app/services';
-import type { ProxyArtItem } from '@cockatrice/sockatrice';
+import type { ProxyArtItem } from '@autotrice/sockatrice';
 
 import { changeArtStore, useChangeArtRequest } from './changeArtStore';
 import { useChangeArtPrintings } from './useChangeArtPrintings';

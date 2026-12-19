@@ -1,5 +1,5 @@
-import { ZoneName } from '@cockatrice/sockatrice';
-import { makeCard } from '@cockatrice/datatrice/testing';
+import { ZoneName } from '@autotrice/sockatrice';
+import { makeCard } from '@autotrice/data/testing';
 
 import { stackMemberCount, summarizeStack } from './stackSummary';
 

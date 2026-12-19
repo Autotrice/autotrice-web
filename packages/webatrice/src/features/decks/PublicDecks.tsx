@@ -3,7 +3,7 @@ import { generatePath, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Eye, Loader2, RefreshCw } from 'lucide-react';
 
-import { server } from '@cockatrice/datatrice';
+import { server } from '@autotrice/data';
 import { AuthGuard } from '@app/components';
 import { Layout } from '@app/feature-wrappers/layout';
 import { useAppSelector } from '@app/store';

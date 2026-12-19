@@ -1,8 +1,8 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 
-import { server } from '@cockatrice/datatrice';
-import { useWebClient } from '@cockatrice/datatrice/react';
-import { CARD_SUPPORT_BATCH_LIMIT, type DeckCardSupport } from '@cockatrice/sockatrice';
+import { server } from '@autotrice/data';
+import { useWebClient } from '@autotrice/data/react';
+import { CARD_SUPPORT_BATCH_LIMIT, type DeckCardSupport } from '@autotrice/sockatrice';
 import { useAppSelector } from '@app/store';
 
 /** Verdicts already fetched this session, by card name: the scripts don't change while connected. */

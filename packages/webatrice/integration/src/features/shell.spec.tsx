@@ -3,7 +3,7 @@ import { screen, waitFor } from '@testing-library/react';
 
 import { Initialize, Unsupported, FeatureDetection } from '@app/features/shell';
 import { dexieService } from '@app/services';
-import { server } from '@cockatrice/datatrice';
+import { server } from '@autotrice/data';
 
 import { renderFeatureScreen, store } from './helpers';
 

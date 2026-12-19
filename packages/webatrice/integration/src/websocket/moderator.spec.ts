@@ -26,9 +26,9 @@ import {
   ServerInfo_BanSchema,
   ServerInfo_ChatMessageSchema,
   ServerInfo_WarningSchema,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import { store } from '../helpers/setup';
-import { ModeratorCommands } from '@cockatrice/sockatrice';
+import { ModeratorCommands } from '@autotrice/sockatrice';
 
 import { connectAndLogin } from '../helpers/setup';
 import {

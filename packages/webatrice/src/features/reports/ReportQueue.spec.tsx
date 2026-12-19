@@ -4,7 +4,7 @@ import { Routes, Route, useParams } from 'react-router-dom';
 import type { i18n as I18n } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { create, toBinary } from '@bufbuild/protobuf';
-import { games, rooms, server } from '@cockatrice/datatrice';
+import { games, rooms, server } from '@autotrice/data';
 import {
   Event_GameJoinedSchema,
   GameReplaySchema,
@@ -14,8 +14,8 @@ import {
   ServerInfo_GameSchema,
   ServerInfo_ReportSchema,
   ServerInfo_RoomSchema,
-} from '@cockatrice/sockatrice/generated';
-import type { WebsocketTypes } from '@cockatrice/sockatrice/types';
+} from '@autotrice/sockatrice/generated';
+import type { WebsocketTypes } from '@autotrice/sockatrice/types';
 import type { Mock } from 'vitest';
 
 import { createMockWebClient, renderWithProviders } from '../../__test-utils__';

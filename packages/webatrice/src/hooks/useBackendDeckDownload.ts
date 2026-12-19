@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
-import { useWebClient } from '@cockatrice/datatrice/react';
-import type { RequestId } from '@cockatrice/sockatrice/types';
+import { useWebClient } from '@autotrice/data/react';
+import type { RequestId } from '@autotrice/sockatrice/types';
 
 export function useBackendDeckDownload() {
   const client = useWebClient();

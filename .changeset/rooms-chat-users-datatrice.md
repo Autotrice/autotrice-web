@@ -1,5 +1,5 @@
 ---
-'@cockatrice/datatrice': minor
+'@autotrice/data': minor
 ---
 
 Room and chat state for desktop-parity failure feedback.

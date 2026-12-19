@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 const FAILURE_KEYS: Record<WebsocketTypes.CommandFailure, string> = {
   [WebsocketTypes.CommandFailure.NotSent]: 'CommandFailure.notSent',

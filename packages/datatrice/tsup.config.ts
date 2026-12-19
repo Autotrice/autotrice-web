@@ -32,8 +32,8 @@ export default defineConfig({
     '@bufbuild/protobuf',
     'react',
     'react-redux',
-    '@cockatrice/sockatrice',
-    '@cockatrice/sockatrice/types',
-    '@cockatrice/sockatrice/generated',
+    '@autotrice/sockatrice',
+    '@autotrice/sockatrice/types',
+    '@autotrice/sockatrice/generated',
   ],
 });

@@ -1,8 +1,8 @@
-import { ZoneName } from '@cockatrice/sockatrice';
+import { ZoneName } from '@autotrice/sockatrice';
 import { create } from '@bufbuild/protobuf';
 import type { ListenerMiddlewareInstance } from '@reduxjs/toolkit';
 
-import { Event_DeleteArrowSchema } from '@cockatrice/sockatrice/generated';
+import { Event_DeleteArrowSchema } from '@autotrice/sockatrice/generated';
 import { GamesState } from './game.interfaces';
 import { Actions } from './game.actions';
 import {

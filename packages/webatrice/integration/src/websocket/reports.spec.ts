@@ -25,9 +25,9 @@ import {
   Response_ResponseCode,
   ServerInfo_ReportCommentSchema,
   ServerInfo_ReportSchema,
-} from '@cockatrice/sockatrice/generated';
-import { ModeratorCommands, SessionCommands } from '@cockatrice/sockatrice';
-import { server } from '@cockatrice/datatrice';
+} from '@autotrice/sockatrice/generated';
+import { ModeratorCommands, SessionCommands } from '@autotrice/sockatrice';
+import { server } from '@autotrice/data';
 
 import { connectAndLogin, store } from '../helpers/setup';
 import {

@@ -1,5 +1,5 @@
 ---
-'@cockatrice/webatrice': minor
+'@autotrice/web': minor
 ---
 
 Waiting on the server can no longer hang the UI, and server notices reach the user.

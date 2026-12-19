@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
-import { ZoneName, type GameCommands } from '@cockatrice/sockatrice';
-import { makeCard } from '@cockatrice/datatrice/testing';
+import { ZoneName, type GameCommands } from '@autotrice/sockatrice';
+import { makeCard } from '@autotrice/data/testing';
 
 import { chooseMenuPath, menuLabels, openMenus, renderSeatCell, type SeatGameSpec } from '../../../__test-utils__/seatFixtures';
 

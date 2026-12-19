@@ -1,6 +1,6 @@
 import { createAction } from '@reduxjs/toolkit';
-import type { Response_DeckShareCreate, Response_DeckShareList } from '@cockatrice/sockatrice/generated';
-import type { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import type { Response_DeckShareCreate, Response_DeckShareList } from '@autotrice/sockatrice/generated';
+import type { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 import { serverSlice } from './server.reducer';
 import type { CommandFailedPayload, SessionCommandFailedPayload } from './server.interfaces';

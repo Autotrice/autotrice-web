@@ -1,6 +1,6 @@
 import { create } from '@bufbuild/protobuf';
-import { server } from '@cockatrice/datatrice';
-import { Event_UserMessageSchema } from '@cockatrice/sockatrice/generated';
+import { server } from '@autotrice/data';
+import { Event_UserMessageSchema } from '@autotrice/sockatrice/generated';
 
 import { connectedState, makeUser } from '../../__test-utils__';
 import type { RootState } from '@app/store';

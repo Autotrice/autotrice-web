@@ -21,40 +21,40 @@ async function seamErrors(code, filePath) {
 
 describe.each([component, hook])('game command seam in %s', (filePath) => {
   it.each([
-    'import { useWebClient as client } from \'@cockatrice/datatrice/react\';',
-    'import { WebClientContext as context } from \'@cockatrice/datatrice/react\';',
-    'import * as react from \'@cockatrice/datatrice/react\';',
-    'export { useWebClient as client } from \'@cockatrice/datatrice/react\';',
-    'export * from \'@cockatrice/datatrice/react\';',
-    'import { WebClient as Client } from \'@cockatrice/sockatrice\';',
-    'import * as socket from \'@cockatrice/sockatrice\';',
-    'export { WebClient as Client } from \'@cockatrice/sockatrice\';',
-    'export * from \'@cockatrice/sockatrice\';',
-    'import(\'@cockatrice/datatrice/react\');',
-    'import(\'@cockatrice/sockatrice\');',
-    'require(\'@cockatrice/datatrice/react\');',
-    'require(\'@cockatrice/sockatrice\');',
+    'import { useWebClient as client } from \'@autotrice/data/react\';',
+    'import { WebClientContext as context } from \'@autotrice/data/react\';',
+    'import * as react from \'@autotrice/data/react\';',
+    'export { useWebClient as client } from \'@autotrice/data/react\';',
+    'export * from \'@autotrice/data/react\';',
+    'import { WebClient as Client } from \'@autotrice/sockatrice\';',
+    'import * as socket from \'@autotrice/sockatrice\';',
+    'export { WebClient as Client } from \'@autotrice/sockatrice\';',
+    'export * from \'@autotrice/sockatrice\';',
+    'import(\'@autotrice/data/react\');',
+    'import(\'@autotrice/sockatrice\');',
+    'require(\'@autotrice/data/react\');',
+    'require(\'@autotrice/sockatrice\');',
   ])('rejects %s', async (code) => {
     expect(await seamErrors(code, filePath)).not.toHaveLength(0);
   });
 
   it('allows type-only WebClient imports', async () => {
-    expect(await seamErrors('import type { WebClient } from \'@cockatrice/sockatrice\';', filePath)).toEqual([]);
+    expect(await seamErrors('import type { WebClient } from \'@autotrice/sockatrice\';', filePath)).toEqual([]);
   });
 });
 
 describe('forwarding barrels outside the game seam', () => {
   it.each([
-    'export { useWebClient as client } from \'@cockatrice/datatrice/react\';',
-    'export { WebClientContext as context } from \'@cockatrice/datatrice/react\';',
-    'export * from \'@cockatrice/datatrice/react\';',
-    'export * as client from \'@cockatrice/datatrice/react\';',
+    'export { useWebClient as client } from \'@autotrice/data/react\';',
+    'export { WebClientContext as context } from \'@autotrice/data/react\';',
+    'export * from \'@autotrice/data/react\';',
+    'export * as client from \'@autotrice/data/react\';',
   ])('rejects %s', async (code) => {
     expect(await seamErrors(code, barrel)).not.toHaveLength(0);
   });
 
   it('allows a command port to import the hook', async () => {
-    expect(await seamErrors('import { useWebClient } from \'@cockatrice/datatrice/react\';',
+    expect(await seamErrors('import { useWebClient } from \'@autotrice/data/react\';',
       'src/features/game/components/ui/GameBoardCell/usePlayerTargetCommands.ts')).toEqual([]);
   });
 });

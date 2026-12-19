@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useStore } from 'react-redux';
-import { games, server, ServerCapability } from '@cockatrice/datatrice';
-import { useWebClient } from '@cockatrice/datatrice/react';
+import { games, server, ServerCapability } from '@autotrice/data';
+import { useWebClient } from '@autotrice/data/react';
 import { getPlaymatSettings, settingsStore } from '@app/hooks';
 import type { RootState } from '@app/store';
 import { resolvePlaymat, sameCollectionSettings, samePlaymat } from '../utils/resolvePlaymat';

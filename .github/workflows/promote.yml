@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag to promote (defaults to the latest @cockatrice/webatrice@ release)"
+        description: "Release tag to promote (defaults to the latest @autotrice/web@ release)"
         required: false
         type: string
 
@@ -48,15 +48,15 @@ jobs:
         run: |
           set -eu
           if [ -z "$RELEASE_TAG" ]; then
-            RELEASE_TAG="$(gh release list --limit 50 --json tagName --jq '[.[].tagName | select(startswith("@cockatrice/webatrice@"))][0]')"
+            RELEASE_TAG="$(gh release list --limit 50 --json tagName --jq '[.[].tagName | select(startswith("@autotrice/web@"))][0]')"
           fi
           if [ -z "$RELEASE_TAG" ] || [ "$RELEASE_TAG" = "null" ]; then
-            echo "No @cockatrice/webatrice@ release found" >&2
+            echo "No @autotrice/web@ release found" >&2
             exit 1
           fi
-          VERSION="${RELEASE_TAG#@cockatrice/webatrice@}"
+          VERSION="${RELEASE_TAG#@autotrice/web@}"
           if [ "$VERSION" = "$RELEASE_TAG" ] || [ -z "$VERSION" ]; then
-            echo "Not a @cockatrice/webatrice@ release tag: $RELEASE_TAG" >&2
+            echo "Not a @autotrice/web@ release tag: $RELEASE_TAG" >&2
             exit 1
           fi
           gh release view "$RELEASE_TAG" --json tagName >/dev/null

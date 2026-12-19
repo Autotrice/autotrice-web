@@ -1,8 +1,8 @@
 import { act, fireEvent, screen } from '@testing-library/react';
 import { create } from '@bufbuild/protobuf';
-import { server, type PrivateConversationEntry } from '@cockatrice/datatrice';
-import { Event_UserMessageSchema, Response_ResponseCode } from '@cockatrice/sockatrice/generated';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { server, type PrivateConversationEntry } from '@autotrice/data';
+import { Event_UserMessageSchema, Response_ResponseCode } from '@autotrice/sockatrice/generated';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 import { renderWithProviders, connectedState } from '../../__test-utils__';
 import PrivateChat from './PrivateChat';

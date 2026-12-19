@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { generatePath, useNavigate } from 'react-router-dom';
 
-import { useWebClient } from '@cockatrice/datatrice/react';
+import { useWebClient } from '@autotrice/data/react';
 import { openReplay, parseReplay } from '@app/services';
 import { RouteEnum } from '@app/types';
 

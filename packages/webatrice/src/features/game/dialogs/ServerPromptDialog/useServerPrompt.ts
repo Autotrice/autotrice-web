@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 
-import { games } from '@cockatrice/datatrice';
+import { games } from '@autotrice/data';
 import { useAppSelector } from '@app/store';
-import { useWebClient } from '@cockatrice/datatrice/react';
+import { useWebClient } from '@autotrice/data/react';
 
 import { useLocalIdentity } from '../../hooks/useLocalIdentity';
 import { useGameId } from '../../components/ui/GameIdContext';

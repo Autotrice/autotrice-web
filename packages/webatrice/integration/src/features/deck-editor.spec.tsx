@@ -21,7 +21,7 @@ import {
   Response_DeckUploadSchema,
   Response_DeckUpload_ext,
   ServerInfo_DeckStorage_TreeItemSchema,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 
 import { connectAndLogin } from '../helpers/setup';
 import { findAllSessionCommands, findLastSessionCommand } from '../helpers/command-capture';

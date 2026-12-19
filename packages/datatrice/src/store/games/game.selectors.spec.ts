@@ -1,9 +1,9 @@
 import { create } from '@bufbuild/protobuf';
-import { ZoneName } from '@cockatrice/sockatrice';
+import { ZoneName } from '@autotrice/sockatrice';
 import {
   ServerInfo_PlayerPropertiesSchema,
   ServerInfo_PlayerProperties_PlaymatParamsSchema,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 
 import { Selectors, seatedPlayersOf } from './game.selectors';
 import { gamesReducer } from './game.reducer';

@@ -1,7 +1,7 @@
 import { memo, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { games, rooms, type Game, type GametypeMap } from '@cockatrice/datatrice';
+import { games, rooms, type Game, type GametypeMap } from '@autotrice/data';
 import { GameCard } from '@app/components';
 import { AlertDialog, ConfirmDialog, PromptDialog } from '@app/dialogs';
 import { useCanOverrideGameRestrictions, useJoinGame, useJoinGameErrorMessage, useNavigateOnGameJoined } from '@app/hooks';

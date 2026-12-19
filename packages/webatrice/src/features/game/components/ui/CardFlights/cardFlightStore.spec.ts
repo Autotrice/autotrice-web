@@ -1,6 +1,6 @@
 import { create } from '@bufbuild/protobuf';
-import { games } from '@cockatrice/datatrice';
-import { Event_MoveCardSchema } from '@cockatrice/sockatrice/generated';
+import { games } from '@autotrice/data';
+import { Event_MoveCardSchema } from '@autotrice/sockatrice/generated';
 
 import {
   cancelFlightFrom,

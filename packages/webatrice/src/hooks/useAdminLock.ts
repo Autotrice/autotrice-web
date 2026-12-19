@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
-import { server } from '@cockatrice/datatrice';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { server } from '@autotrice/data';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 import { useReduxEffect } from './useReduxEffect';
 

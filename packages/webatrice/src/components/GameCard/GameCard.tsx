@@ -2,7 +2,7 @@ import { memo, type ReactNode } from 'react';
 import { Eye, EyeOff, Lock, ShieldCheck } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import type { Game, GametypeMap } from '@cockatrice/datatrice';
+import type { Game, GametypeMap } from '@autotrice/data';
 
 import { AvailabilityBadge, Chip, SeatDots } from '../ds';
 import { UserBadges } from '../UserBadges/UserBadges';

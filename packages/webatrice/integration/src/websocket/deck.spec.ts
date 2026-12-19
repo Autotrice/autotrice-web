@@ -23,9 +23,9 @@ import {
   ServerInfo_DeckStorage_FolderSchema,
   ServerInfo_DeckStorage_TreeItemSchema,
   ServerInfo_ReplayMatchSchema,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import { store } from '../helpers/setup';
-import { SessionCommands } from '@cockatrice/sockatrice';
+import { SessionCommands } from '@autotrice/sockatrice';
 
 import { connectAndLogin } from '../helpers/setup';
 import {

@@ -1,4 +1,4 @@
-import type { CreateGameParams } from '@cockatrice/sockatrice/generated';
+import type { CreateGameParams } from '@autotrice/sockatrice/generated';
 
 export const DEFAULT_MAX_PLAYERS = 2;
 export const DEFAULT_STARTING_LIFE = 20;

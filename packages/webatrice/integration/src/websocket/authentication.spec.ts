@@ -16,9 +16,9 @@ import {
   ServerInfo_User,
   ServerInfo_UserSchema,
   ServerInfo_User_UserLevelFlag,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import { store } from '../helpers/setup';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 import { connectAndHandshake, connectAndHandshakeWithSalt, getWebClient } from '../helpers/setup';
 import {

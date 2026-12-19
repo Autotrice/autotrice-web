@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { useLocation } from 'react-router-dom';
-import { server } from '@cockatrice/datatrice';
-import type { Event_UserMessage } from '@cockatrice/sockatrice/generated';
+import { server } from '@autotrice/data';
+import type { Event_UserMessage } from '@autotrice/sockatrice/generated';
 
 import { useNotify } from '@app/components';
 import { getPreferencesSnapshot, isChatOnScreen, playSound, useActionFeed } from '@app/hooks';

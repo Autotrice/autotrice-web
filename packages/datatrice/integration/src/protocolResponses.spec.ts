@@ -1,6 +1,6 @@
 import { create } from '@bufbuild/protobuf';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
-import * as Data from '@cockatrice/sockatrice/generated';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
+import * as Data from '@autotrice/sockatrice/generated';
 import { attachResponseHandlers, createStore, server } from '../../src';
 
 describe('protocol 3.1 response bridge', () => {

@@ -1,6 +1,6 @@
 import { createSelector } from '@reduxjs/toolkit';
 import { Enriched } from '../../types';
-import { ServerInfo_User, ServerInfo_User_UserLevelFlag } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_User, ServerInfo_User_UserLevelFlag } from '@autotrice/sockatrice/generated';
 import { SortUtil } from '../../common';
 import { GameFilters, RoomsState } from './rooms.interfaces';
 import { ServerState } from '../server/server.interfaces';

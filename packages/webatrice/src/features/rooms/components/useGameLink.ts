@@ -2,7 +2,7 @@ import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'lucide-react';
 
-import type { ServerInfo_Game } from '@cockatrice/sockatrice/generated';
+import type { ServerInfo_Game } from '@autotrice/sockatrice/generated';
 import { usePushToast } from '@app/components';
 import { useLiveServerEndpoint } from '@app/feature-widgets/known-hosts';
 import { makeGameJoinLink } from '@app/utils';

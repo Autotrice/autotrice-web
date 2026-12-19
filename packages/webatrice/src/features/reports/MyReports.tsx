@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { RefreshCw } from 'lucide-react';
 
-import { ServerCapability } from '@cockatrice/datatrice';
+import { ServerCapability } from '@autotrice/data';
 import { AuthGuard, CapabilityGuard, IconButton } from '@app/components';
 import { Layout } from '@app/feature-wrappers/layout';
 import { StaffDrawer, StaffHeader } from '@app/feature-wrappers/staff';

@@ -1,8 +1,8 @@
 import type { ReactElement } from 'react';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import type { ListSubmissionsResult, SubmissionItem, WebClient } from '@cockatrice/sockatrice';
-import { ServerInfo_User_UserLevelFlag as Level } from '@cockatrice/sockatrice/generated';
-import { makeUser } from '@cockatrice/datatrice/testing';
+import type { ListSubmissionsResult, SubmissionItem, WebClient } from '@autotrice/sockatrice';
+import { ServerInfo_User_UserLevelFlag as Level } from '@autotrice/sockatrice/generated';
+import { makeUser } from '@autotrice/data/testing';
 import { RouteEnum } from '@app/types';
 
 import { connectedState, disconnectedState, renderWithProviders } from '../../__test-utils__';

@@ -1,5 +1,5 @@
 ---
-'@cockatrice/datatrice': minor
+'@autotrice/data': minor
 ---
 
 `server.info.supportsPasswordHash` (selector `getSupportsPasswordHash`) holds whether the connected

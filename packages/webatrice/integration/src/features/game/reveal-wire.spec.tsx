@@ -2,9 +2,9 @@ import { isFieldSet } from '@bufbuild/protobuf';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { games } from '@cockatrice/datatrice';
-import { Command_RevealCards_ext, Command_RevealCardsSchema } from '@cockatrice/sockatrice/generated';
-import { GameCommands } from '@cockatrice/sockatrice';
+import { games } from '@autotrice/data';
+import { Command_RevealCards_ext, Command_RevealCardsSchema } from '@autotrice/sockatrice/generated';
+import { GameCommands } from '@autotrice/sockatrice';
 import { Game } from '@app/features/game';
 import { connectAndLogin, connectRaw, store } from '../../helpers/setup';
 import { findLastGameCommand } from '../../helpers/command-capture';

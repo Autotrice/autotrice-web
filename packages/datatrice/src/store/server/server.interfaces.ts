@@ -20,8 +20,8 @@ import {
   ServerInfo_UserSession,
   ServerInfo_Warning,
   DeckVersionInfo,
-} from '@cockatrice/sockatrice/generated';
-import type { WebsocketTypes } from '@cockatrice/sockatrice/types';
+} from '@autotrice/sockatrice/generated';
+import type { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 export type TestConnectionStatus = 'testing' | 'success' | 'failed' | null;
 

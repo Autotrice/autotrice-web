@@ -13,9 +13,9 @@ import type {
   ServerInfo_Prompt,
   ServerInfo_Room,
   ServerInfo_User,
-} from '@cockatrice/sockatrice/generated';
-import type { ZoneNameValue } from '@cockatrice/sockatrice';
-import type { WebsocketTypes } from '@cockatrice/sockatrice/types';
+} from '@autotrice/sockatrice/generated';
+import type { ZoneNameValue } from '@autotrice/sockatrice';
+import type { WebsocketTypes } from '@autotrice/sockatrice/types';
 import type { LogDescriptor } from './gameLog';
 
 // @critical `info` is the wire snapshot; repeated collections on it go stale. Read normalized siblings.

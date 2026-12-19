@@ -1,5 +1,5 @@
 import { withEventTime, type EventTime } from './game.actionTime';
-import { ZoneName } from '@cockatrice/sockatrice';
+import { ZoneName } from '@autotrice/sockatrice';
 import { CaseReducer, PayloadAction } from '@reduxjs/toolkit';
 import { clone, isFieldSet } from '@bufbuild/protobuf';
 import { Enriched } from '../../types';
@@ -10,7 +10,7 @@ import {
   ServerInfo_PlayerPropertiesSchema,
   ServerInfo_Combat,
   ServerInfo_Prompt,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import { cloneWith, mergeSetFields } from '../../common';
 import { GamesState } from './game.interfaces';
 import {

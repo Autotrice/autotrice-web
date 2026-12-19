@@ -6,15 +6,15 @@ import {
   games,
   server,
   type GamesState,
-} from '@cockatrice/datatrice';
-import { ServerInfo_User_UserLevelFlag } from '@cockatrice/sockatrice/generated';
+} from '@autotrice/data';
+import { ServerInfo_User_UserLevelFlag } from '@autotrice/sockatrice/generated';
 import {
   makeGameEntry,
   makeGameInfo,
   makePlayerEntry,
   makePlayerProperties,
   makeUser,
-} from '@cockatrice/datatrice/testing';
+} from '@autotrice/data/testing';
 
 import { setAdminLocked } from '@app/hooks';
 import { connectedState } from '../../../../__test-utils__';

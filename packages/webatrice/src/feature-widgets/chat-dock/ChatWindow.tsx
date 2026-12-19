@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { useTranslation } from 'react-i18next';
 import { ChevronDown, Minus, X } from 'lucide-react';
 
-import { server } from '@cockatrice/datatrice';
+import { server } from '@autotrice/data';
 
 import { Avatar, IconButton } from '@app/components';
 import { ReportChatScope } from '@app/dialogs';

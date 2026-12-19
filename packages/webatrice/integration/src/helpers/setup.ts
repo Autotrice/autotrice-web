@@ -26,7 +26,7 @@ import { combineReducers } from '@reduxjs/toolkit';
 import { afterEach, beforeEach, vi } from 'vitest';
 
 import { rootReducerMap } from '@app/store';
-import { attachResponseHandlers, createStore, games, rooms, server } from '@cockatrice/datatrice';
+import { attachResponseHandlers, createStore, games, rooms, server } from '@autotrice/data';
 
 // Integration tests run in vitest (node) with a mocked WebSocket; they don't
 // mount <DatatriceProvider>, so the harness owns the store directly. Specs
@@ -36,8 +36,8 @@ import {
   PROTOCOL_VERSION,
   WebClient,
   setPendingOptions,
-} from '@cockatrice/sockatrice';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+} from '@autotrice/sockatrice';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 import {
   Command_Login_ext,
   Event_ServerIdentificationSchema,
@@ -48,7 +48,7 @@ import {
   Response_ResponseCode,
   ServerInfo_UserSchema,
   ServerInfo_User_UserLevelFlag,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import { CLIENT_CONFIG, CLIENT_OPTIONS } from '../../../src/clientConfig';
 
 export { PROTOCOL_VERSION };

@@ -1,5 +1,5 @@
-import { useWebClient } from '@cockatrice/datatrice/react';
-import { games } from '@cockatrice/datatrice';
+import { useWebClient } from '@autotrice/data/react';
+import { games } from '@autotrice/data';
 import { useStore } from 'react-redux';
 import { useAppDispatch, useAppSelector, type RootState } from '@app/store';
 import { useGameAffordances } from '../../hooks/useGameAffordances';

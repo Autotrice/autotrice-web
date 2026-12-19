@@ -31,7 +31,7 @@ Full rationale lives in [Autotrice `docs/rules-design-approach.md`](https://gith
 
 ### 1. Server snapshot is the source of truth
 
-- Server-backed rules state—`CombatState` (`useCombat`, `useCombatArrows`), marked damage, named counters, `eot_buffs`, global `stack_order` (`SharedStackPanel`), offered triggers, `is_cycling`, copy-of chips, and `pending_prompt`—flows one way: `@cockatrice/sockatrice` → `@cockatrice/datatrice` Redux store → React selectors.
+- Server-backed rules state—`CombatState` (`useCombat`, `useCombatArrows`), marked damage, named counters, `eot_buffs`, global `stack_order` (`SharedStackPanel`), offered triggers, `is_cycling`, copy-of chips, and `pending_prompt`—flows one way: `@autotrice/sockatrice` → `@autotrice/data` Redux store → React selectors.
 - Reconnecting players and spectators must see the exact same rules state as active players purely from `Event_GameStateChanged` / event replay. Do not rebuild or cache a parallel client-only copy of server-owned state.
 - When a server lacks a Forge cardsfolder (`supportsCardEffectAutomation === false`), disable the Create Game "Automate card effects" toggle with an explanation rather than letting game creation fail silently.
 
@@ -62,9 +62,9 @@ Full rationale lives in [Autotrice `docs/rules-design-approach.md`](https://gith
 ## Protocol & PR workflow
 
 1. **Server first for protocol changes.** New `.proto` fields, commands, events, and notice types land in `Autotrice/autotrice` first (reserving numbers in `cockatrice-plans/proto-numbers.md` and updating `docs/proto-registry.md`).
-2. **Sync the protocol submodule.** Update `vendor/cockatrice` and regenerate bindings (`npm run -w @cockatrice/sockatrice proto:generate`) in a protocol-bump PR or the client slice PR, then wire changes through `@cockatrice/sockatrice` → `@cockatrice/datatrice` → `@cockatrice/webatrice`.
+2. **Sync the protocol submodule.** Update `vendor/cockatrice` and regenerate bindings (`npm run -w @autotrice/sockatrice proto:generate`) in a protocol-bump PR or the client slice PR, then wire changes through `@autotrice/sockatrice` → `@autotrice/data` → `@autotrice/web`.
 3. **One PR per slice.** Cut each branch directly from `origin/main` in its own worktree; no stacked branches.
-4. **Update i18n and verify.** Any new user-facing strings go in component `*.i18n.json` files (regenerate `packages/webatrice/src/i18n-default.json` via `npm run -w @cockatrice/webatrice translate` and check with `npm run -w @cockatrice/webatrice i18n:check`). Run `typecheck`, `lint`, and tests for what the slice adds or changes.
+4. **Update i18n and verify.** Any new user-facing strings go in component `*.i18n.json` files (regenerate `packages/webatrice/src/i18n-default.json` via `npm run -w @autotrice/web translate` and check with `npm run -w @autotrice/web i18n:check`). Run `typecheck`, `lint`, and tests for what the slice adds or changes.
 
 ## Checklist for a new webatrice rules slice
 

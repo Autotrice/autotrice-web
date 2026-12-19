@@ -1,6 +1,6 @@
-﻿import { create } from '@bufbuild/protobuf';
-import { ZoneName } from '@cockatrice/sockatrice';
-import { ServerInfo_Card, ServerInfo_PlayerPropertiesSchema } from '@cockatrice/sockatrice/generated';
+import { create } from '@bufbuild/protobuf';
+import { ZoneName } from '@autotrice/sockatrice';
+import { ServerInfo_Card, ServerInfo_PlayerPropertiesSchema } from '@autotrice/sockatrice/generated';
 import { gamesReducer } from './game.reducer';
 import { GamesState } from './game.interfaces';
 import { Actions } from './game.actions';

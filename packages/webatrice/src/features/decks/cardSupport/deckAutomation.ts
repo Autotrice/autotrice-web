@@ -1,4 +1,4 @@
-import type { DeckCardSupport } from '@cockatrice/sockatrice';
+import type { DeckCardSupport } from '@autotrice/sockatrice';
 
 import { parseCod } from '../../../services/decks/cockatriceDeckDocument';
 

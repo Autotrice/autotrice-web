@@ -2,7 +2,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { combineReducers } from '@reduxjs/toolkit';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
-import { server } from '@cockatrice/datatrice';
+import { server } from '@autotrice/data';
 import { endSession } from '@app/services/session';
 import { rootReducerMap, type RootState } from '@app/store';
 import { connectedState, createMockWebClient } from '../../../__test-utils__';

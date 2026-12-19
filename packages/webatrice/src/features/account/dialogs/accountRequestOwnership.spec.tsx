@@ -1,8 +1,8 @@
 import { act, screen } from '@testing-library/react';
-import { server } from '@cockatrice/datatrice';
-import type { WebClient } from '@cockatrice/sockatrice';
-import { Response_ResponseCode } from '@cockatrice/sockatrice/generated';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { server } from '@autotrice/data';
+import type { WebClient } from '@autotrice/sockatrice';
+import { Response_ResponseCode } from '@autotrice/sockatrice/generated';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 import { SessionScope } from '../../../SessionScope';
 import { connectedState, makeUser, renderWithProviders } from '../../../__test-utils__';
 import { useEditUser } from './EditUserDialog/useEditUser';

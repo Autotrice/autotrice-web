@@ -1,5 +1,5 @@
 import { create } from '@bufbuild/protobuf';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 import { attachResponseHandlers, createStore, games } from '../../src';
 import {
@@ -33,7 +33,7 @@ import {
   ServerInfo_Player,
   ServerInfo_PlayerPropertiesSchema,
   ServerInfo_PlayerSchema,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 
 // Integration: drives every GameResponseImpl handler method through the real
 // store. Game lifecycle (join / playerJoined / gameStateChanged / close), all

@@ -1,9 +1,9 @@
 import { useEffect } from 'react';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
-import { games } from '@cockatrice/datatrice';
-import { ZoneName } from '@cockatrice/sockatrice';
-import { Event_GameLogNotice_NoticeType } from '@cockatrice/sockatrice/generated';
-import { makeCard } from '@cockatrice/datatrice/testing';
+import { games } from '@autotrice/data';
+import { ZoneName } from '@autotrice/sockatrice';
+import { Event_GameLogNotice_NoticeType } from '@autotrice/sockatrice/generated';
+import { makeCard } from '@autotrice/data/testing';
 
 import { createMockWebClient, renderWithProviders } from '../../../../../__test-utils__';
 import { lookupCard } from '../../../../../services/cards/catalog/lookup';

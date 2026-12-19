@@ -1,5 +1,5 @@
-import type { Game } from '@cockatrice/datatrice';
-import { ServerInfo_User_UserLevelFlag, type ServerInfo_User } from '@cockatrice/sockatrice/generated';
+import type { Game } from '@autotrice/data';
+import { ServerInfo_User_UserLevelFlag, type ServerInfo_User } from '@autotrice/sockatrice/generated';
 
 export type PeopleSection = 'buddies' | 'offline' | 'staff' | 'everyone';
 

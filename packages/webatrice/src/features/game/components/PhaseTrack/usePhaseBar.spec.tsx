@@ -1,14 +1,14 @@
-import { ZoneName } from '@cockatrice/sockatrice';
+import { ZoneName } from '@autotrice/sockatrice';
 import { renderHook, act } from '@testing-library/react';
 import { combineReducers } from '@reduxjs/toolkit';
-import { CardAttribute } from '@cockatrice/sockatrice/generated';
-import { Phase, games, type GamesState } from '@cockatrice/datatrice';
+import { CardAttribute } from '@autotrice/sockatrice/generated';
+import { Phase, games, type GamesState } from '@autotrice/data';
 import {
   makeGameEntry,
   makePlayerEntry,
   makePlayerProperties,
   makeZoneEntry,
-} from '@cockatrice/datatrice/testing';
+} from '@autotrice/data/testing';
 
 import { makeReduxWebClientHookWrapper } from '../../../../__test-utils__/makeHookWrapper';
 import { usePhaseBar } from './usePhaseBar';

@@ -1,5 +1,5 @@
 import type { FoilFinish } from '@app/types';
-import type { games } from '@cockatrice/datatrice';
+import type { games } from '@autotrice/data';
 import { readDeckPlaymat, writeDeckPlaymat } from '@app/services';
 import type { BracketAssessment, DeckCategory } from '@app/types';
 import { imageCandidatesOf, primaryImageUri } from '@app/services';

@@ -5,18 +5,20 @@ Developed inside the [Webatrice monorepo](https://github.com/Cockatrice/Webatric
 
 ## Installation
 
-Sockatrice is published to **GitHub Packages** under the `@cockatrice` scope.
+Sockatrice is published to **GitHub Packages** under the `@autotrice` scope.
 Add this to your project's `.npmrc`:
 
 ```
-@cockatrice:registry=https://npm.pkg.github.com
+@autotrice:registry=https://npm.pkg.github.com
 ```
+
+Versions published before the scope move remain available as `@cockatrice/sockatrice`.
 
 …and authenticate with a GitHub personal access token that has the
 `read:packages` scope (see [GitHub's docs][gh-pkg-auth]). Then:
 
 ```sh
-npm install @cockatrice/sockatrice
+npm install @autotrice/sockatrice
 ```
 
 [gh-pkg-auth]: https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry#authenticating-to-github-packages
@@ -27,8 +29,8 @@ Sockatrice lives at `packages/sockatrice/` in the [Webatrice monorepo](https://g
 
 ```sh
 npm install                                            # at the monorepo root
-npm run -w @cockatrice/sockatrice proto:generate       # populates src/generated/
-npm run -w @cockatrice/sockatrice build
+npm run -w @autotrice/sockatrice proto:generate       # populates src/generated/
+npm run -w @autotrice/sockatrice build
 ```
 
 The root `npm install` runs `assets:submodule`, which initializes the
@@ -64,11 +66,11 @@ import {
   generateSalt,
   passwordSaltSupported,
   hashPassword,
-} from '@cockatrice/sockatrice';
+} from '@autotrice/sockatrice';
 
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 
-import { Command_Login_ext, Command_LoginSchema } from '@cockatrice/sockatrice/generated';
+import { Command_Login_ext, Command_LoginSchema } from '@autotrice/sockatrice/generated';
 ```
 
 ## Releasing

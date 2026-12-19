@@ -5,7 +5,7 @@ import {
   makeGameEntry,
   makePlayerEntry,
   makePlayerProperties,
-} from '@cockatrice/datatrice/testing';
+} from '@autotrice/data/testing';
 import DeckSelectDialog from './DeckSelectDialog';
 
 const VALID_COD_XML =

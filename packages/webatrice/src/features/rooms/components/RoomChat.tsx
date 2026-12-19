@@ -6,8 +6,8 @@ import { Button, Message as MessageBubble, Panel, TextInput, useMentionCompleter
 import { ReportChatScope } from '@app/dialogs';
 import { useChatHighlight, useCommandFailureMessage, useReduxEffect, useRoomChatFilter } from '@app/hooks';
 import { chatFilterVerdicts, cx, isPrivilegedUser, isRoomMessageVisible, type ChatHighlight } from '@app/utils';
-import { rooms, type Message } from '@cockatrice/datatrice';
-import type { ServerInfo_User } from '@cockatrice/sockatrice/generated';
+import { rooms, type Message } from '@autotrice/data';
+import type { ServerInfo_User } from '@autotrice/sockatrice/generated';
 
 import { chatLineTime, isAlertLine, isBlankLine, isChatHistory, isWelcome, roomChatContext } from './roomChatContext';
 

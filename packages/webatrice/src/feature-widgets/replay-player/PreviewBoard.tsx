@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
-import { ScryfallImageSize } from '@cockatrice/datatrice';
+import { ScryfallImageSize } from '@autotrice/data';
 import { Avatar, CardImage, Chip } from '@app/components';
 import { CARD_BACK_URL, getScryfallUrl } from '@app/services';
 import { cx } from '@app/utils';

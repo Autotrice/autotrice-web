@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import type { ListImperativeAPI } from 'react-window';
 
-import { games as gamesSlice, server, rooms, type Game, type Room } from '@cockatrice/datatrice';
+import { games as gamesSlice, server, rooms, type Game, type Room } from '@autotrice/data';
 import { useAppSelector } from '@app/store';
 import type { MenuAnchor } from '@app/components';
 import {

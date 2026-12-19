@@ -1,6 +1,6 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import { useStore } from 'react-redux';
-import { games } from '@cockatrice/datatrice';
+import { games } from '@autotrice/data';
 import type { RootState } from '@app/store';
 
 import type { RotationStep } from './useGameBoardLayout';

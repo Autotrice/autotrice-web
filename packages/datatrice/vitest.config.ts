@@ -24,7 +24,7 @@ export default defineConfig({
     testTimeout: 10000,
     server: {
       deps: {
-        inline: ['@cockatrice/sockatrice'],
+        inline: ['@autotrice/sockatrice'],
       },
     },
     coverage: {

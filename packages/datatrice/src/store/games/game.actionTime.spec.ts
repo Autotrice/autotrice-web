@@ -6,7 +6,7 @@ import {
   Event_RollDieSchema,
   Event_ShuffleSchema,
   ServerInfo_GameSchema,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import { makeGameEntry, makePlayerEntry, makeState, makeZoneEntry } from '../../testing/fixtures/games';
 import { Actions } from './game.actions';
 import { gamesReducer } from './game.reducer';

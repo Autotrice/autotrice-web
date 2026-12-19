@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import type { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import type { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 /**
  * Explains why the server rejected a username, from the policy it reported.

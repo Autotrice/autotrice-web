@@ -1,8 +1,8 @@
 import 'fake-indexeddb/auto';
 import { act, waitFor } from '@testing-library/react';
 import { create } from '@bufbuild/protobuf';
-import { server } from '@cockatrice/datatrice';
-import { Response_DeckListSchema } from '@cockatrice/sockatrice/generated';
+import { server } from '@autotrice/data';
+import { Response_DeckListSchema } from '@autotrice/sockatrice/generated';
 import { parseCod, trackEvent } from '@app/services';
 import { endSession } from '@app/services/session';
 import { connectedState, createMockWebClient, renderWithProviders } from '../../../__test-utils__';

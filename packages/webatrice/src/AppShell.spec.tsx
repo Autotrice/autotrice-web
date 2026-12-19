@@ -1,10 +1,10 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { combineReducers } from '@reduxjs/toolkit';
-import { createStore, server } from '@cockatrice/datatrice';
-import { WebClientContext } from '@cockatrice/datatrice/react';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
-import { ServerInfo_User_UserLevelFlag } from '@cockatrice/sockatrice/generated';
+import { createStore, server } from '@autotrice/data';
+import { WebClientContext } from '@autotrice/data/react';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
+import { ServerInfo_User_UserLevelFlag } from '@autotrice/sockatrice/generated';
 
 import { rootReducerMap } from './store';
 import { connectedState, createMockWebClient, makeUser } from './__test-utils__';

@@ -2,8 +2,8 @@ import { act, screen, waitFor } from '@testing-library/react';
 import { create } from '@bufbuild/protobuf';
 import { describe, expect, it } from 'vitest';
 
-import { ServerInfo_CardSchema, ServerInfo_ZoneSchema } from '@cockatrice/sockatrice/generated';
-import { games } from '@cockatrice/datatrice';
+import { ServerInfo_CardSchema, ServerInfo_ZoneSchema } from '@autotrice/sockatrice/generated';
+import { games } from '@autotrice/data';
 import { Game } from '@app/features/game';
 
 import { store, connectRaw } from '../../helpers/setup';

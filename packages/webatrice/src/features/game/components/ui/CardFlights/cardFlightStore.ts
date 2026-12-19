@@ -1,5 +1,5 @@
 import type { Middleware } from '@reduxjs/toolkit';
-import { games } from '@cockatrice/datatrice';
+import { games } from '@autotrice/data';
 
 import { findCardElement, findPileElement } from './flightTargets';
 

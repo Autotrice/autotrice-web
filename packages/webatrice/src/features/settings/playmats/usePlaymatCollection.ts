@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { games } from '@cockatrice/datatrice';
+import { games } from '@autotrice/data';
 import {
   getPlaymatSettings,
   setPlaymatSettings,

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { GameCommands } from '@cockatrice/sockatrice';
+import type { GameCommands } from '@autotrice/sockatrice';
 
 import type { ManaPool, ManaPoolKey } from './manaPayment';
 import type { KickerChoice, KickerOptions } from './kickerOptions';

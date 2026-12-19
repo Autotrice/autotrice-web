@@ -26,7 +26,7 @@ The examples use `autotrice.example` for the client and `autotrice-server.exampl
    preview URL.
 2. Build settings:
    - **Build command**:
-     `npm ci --ignore-scripts && npm run -w @cockatrice/sockatrice proto:generate && npm run -w @cockatrice/webatrice prebuild && npm run build`
+     `npm ci --ignore-scripts && npm run -w @autotrice/sockatrice proto:generate && npm run -w @autotrice/web prebuild && npm run build`
    - **Output directory**: `packages/webatrice/build`
    - **Root directory**: the repository root. The `vendor/cockatrice` submodule (protocol files) is public and is
      fetched with the repository.

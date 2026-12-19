@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { ZoneName, type CardSupportToken } from '@cockatrice/sockatrice';
+import { ZoneName, type CardSupportToken } from '@autotrice/sockatrice';
 import { usePreference } from '@app/hooks';
 import type { LookupResult } from '@app/services';
 

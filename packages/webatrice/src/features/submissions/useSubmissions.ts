@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
-import { server } from '@cockatrice/datatrice';
-import { useWebClient } from '@cockatrice/datatrice/react';
-import type { SubmissionItem, SubmissionKind, SubmissionStatusFilter } from '@cockatrice/sockatrice';
+import { server } from '@autotrice/data';
+import { useWebClient } from '@autotrice/data/react';
+import type { SubmissionItem, SubmissionKind, SubmissionStatusFilter } from '@autotrice/sockatrice';
 import { useKnownHosts } from '@app/feature-widgets/known-hosts';
 import { LoadingState, useUserCapabilities } from '@app/hooks';
 import { useAppSelector } from '@app/store';

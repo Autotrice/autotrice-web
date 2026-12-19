@@ -3,8 +3,8 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { Check, ChevronDown, ChevronRight, Crown, Eye, Heart, Lock, PackageOpen, Swords, UsersRound } from 'lucide-react';
 
-import { server, type GametypeMap } from '@cockatrice/datatrice';
-import type { CreateGameParams } from '@cockatrice/sockatrice/generated';
+import { server, type GametypeMap } from '@autotrice/data';
+import type { CreateGameParams } from '@autotrice/sockatrice/generated';
 import { Button, Checkbox, SectionLabel, TextInput, Toggle } from '@app/components';
 import { DialogShell } from '@app/dialogs';
 import { useAppSelector } from '@app/store';

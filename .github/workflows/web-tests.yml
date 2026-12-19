@@ -41,21 +41,21 @@ jobs:
         run: npm run typecheck
 
       - name: Webatrice lint
-        run: npm run -w @cockatrice/webatrice lint
+        run: npm run -w @autotrice/web lint
 
       - name: Webatrice i18n check
-        run: npm run -w @cockatrice/webatrice i18n:check
+        run: npm run -w @autotrice/web i18n:check
 
       - name: Webatrice unit tests
-        run: npm run -w @cockatrice/webatrice test
+        run: npm run -w @autotrice/web test
 
       - name: Webatrice integration tests
-        run: npm run -w @cockatrice/webatrice test:integration
+        run: npm run -w @autotrice/web test:integration
 
       - name: Webatrice scenario intent tests (if present)
         run: |
           if node -e "const p=require('./packages/webatrice/package.json'); process.exit(p.scripts && p.scripts['test:scenarios'] ? 0 : 1)"; then
-            npm run -w @cockatrice/webatrice test:scenarios
+            npm run -w @autotrice/web test:scenarios
           else
             echo "test:scenarios not defined on this revision, skipping"
           fi

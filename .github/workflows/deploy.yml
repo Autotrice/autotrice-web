@@ -17,7 +17,7 @@ on:
         required: true
         type: string
       tag:
-        description: "Release tag to deploy (defaults to the latest @cockatrice/webatrice@ release)"
+        description: "Release tag to deploy (defaults to the latest @autotrice/web@ release)"
         required: false
         type: string
         default: ""
@@ -44,19 +44,19 @@ jobs:
           RELEASE_TAG: ${{ inputs.tag }}
         run: |
           if [ -z "$RELEASE_TAG" ]; then
-            # Find the most-recent @cockatrice/webatrice@<version> tag. After
+            # Find the most-recent @autotrice/web@<version> tag. After
             # the monorepo migration, the registry also produces tags for
-            # @cockatrice/sockatrice@<version> + @cockatrice/datatrice@<version>;
-            # filter to webatrice-only so a sibling library release doesn't
+            # @autotrice/sockatrice@<version> + @autotrice/data@<version>;
+            # filter to app releases so a sibling library release doesn't
             # divert the deploy.
-            RELEASE_TAG="$(gh release list --limit 50 --json tagName --jq '[.[].tagName | select(startswith("@cockatrice/webatrice@"))][0]')"
+            RELEASE_TAG="$(gh release list --limit 50 --json tagName --jq '[.[].tagName | select(startswith("@autotrice/web@"))][0]')"
             if [ -z "$RELEASE_TAG" ] || [ "$RELEASE_TAG" = "null" ]; then
-              echo "No @cockatrice/webatrice@ release found" >&2
+              echo "No @autotrice/web@ release found" >&2
               exit 1
             fi
           fi
           echo "Deploying release \`$RELEASE_TAG\`" >> "$GITHUB_STEP_SUMMARY"
-          gh release download "$RELEASE_TAG" --pattern 'webatrice-*.tar.gz' --dir .
+          gh release download "$RELEASE_TAG" --pattern '*.tar.gz' --dir .
 
       # Cryptographic chain back to release.yml's `actions/attest-build-provenance`
       # step. Fails the deploy if the tarball isn't attested by this repo's
@@ -64,10 +64,10 @@ jobs:
       - name: Verify build provenance
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh attestation verify webatrice-*.tar.gz --repo "$GITHUB_REPOSITORY"
+        run: gh attestation verify *.tar.gz --repo "$GITHUB_REPOSITORY"
 
       - name: Extract archive
-        run: tar -xzf webatrice-*.tar.gz
+        run: tar -xzf *.tar.gz
 
       # Inject the per-environment Google Analytics measurement id into the
       # runtime config the app reads (public/env.js -> build/env.js). Optional:

@@ -1,5 +1,5 @@
 import { act, render, screen } from '@testing-library/react';
-import { ZoneName } from '@cockatrice/sockatrice';
+import { ZoneName } from '@autotrice/sockatrice';
 
 import { createPendingPointerStore } from '../../../hooks/pendingPointerStore';
 import type { PendingTarget, PendingTargetPicker } from '../../../hooks/usePendingTarget';

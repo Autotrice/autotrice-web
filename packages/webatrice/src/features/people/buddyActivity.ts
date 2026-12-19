@@ -1,5 +1,5 @@
-import type { Enriched } from '@cockatrice/datatrice';
-import type { ServerInfo_Game } from '@cockatrice/sockatrice/generated';
+import type { Enriched } from '@autotrice/data';
+import type { ServerInfo_Game } from '@autotrice/sockatrice/generated';
 
 export type Activity =
   | { kind: 'waiting'; game: ServerInfo_Game; room: string; hosting: boolean; open: number }

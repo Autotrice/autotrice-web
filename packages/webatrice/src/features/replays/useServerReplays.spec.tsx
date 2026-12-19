@@ -1,9 +1,9 @@
 import { act } from '@testing-library/react';
 import { create } from '@bufbuild/protobuf';
-import { WebClientContext } from '@cockatrice/datatrice/react';
-import { server } from '@cockatrice/datatrice';
-import { ServerInfo_ReplayMatchSchema, ServerInfo_ReplaySchema, ServerInfo_User_UserLevelFlag } from '@cockatrice/sockatrice/generated';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { WebClientContext } from '@autotrice/data/react';
+import { server } from '@autotrice/data';
+import { ServerInfo_ReplayMatchSchema, ServerInfo_ReplaySchema, ServerInfo_User_UserLevelFlag } from '@autotrice/sockatrice/generated';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 import { ReplayFileDTO } from '@app/services';
 import { endSession } from '@app/services/session';
 import { connectedState, createMockWebClient, makeStoreState, makeUser, renderWithProviders } from '../../__test-utils__';

@@ -2,15 +2,15 @@ import { useEffect, type ReactElement } from 'react';
 import { screen } from '@testing-library/react';
 import { Route, Routes } from 'react-router-dom';
 
-import { ServerCapability } from '@cockatrice/datatrice';
-import { ServerInfo_User_UserLevelFlag } from '@cockatrice/sockatrice/generated';
+import { ServerCapability } from '@autotrice/data';
+import { ServerInfo_User_UserLevelFlag } from '@autotrice/sockatrice/generated';
 
 import { renderWithProviders, connectedState, makeUser } from '../../__test-utils__';
 import CapabilityGuard from './CapabilityGuard';
 import DeveloperGuard from './DeveloperGuard';
 
-vi.mock('@cockatrice/datatrice/react', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@cockatrice/datatrice/react')>();
+vi.mock('@autotrice/data/react', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@autotrice/data/react')>();
   return { ...actual, useWebClient: vi.fn(() => ({})) };
 });
 

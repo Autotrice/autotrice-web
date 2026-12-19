@@ -1,4 +1,4 @@
-# Shared e2e stack consumed by both @cockatrice/webatrice and @cockatrice/sockatrice.
+# Shared e2e stack consumed by both @autotrice/web and @autotrice/sockatrice.
 #
 # Two env files are passed at invocation time:
 #   * root `.env.e2e` carries SERVATRICE_IMAGE (shared image-tag pin)
@@ -24,7 +24,7 @@
 # SERVATRICE_IMAGE comes from the root .env.e2e, but a value exported in the
 # shell wins over --env-file for interpolation, so another Servatrice can be
 # tested without editing the pin, e.g. a locally built Cockatrice master:
-#   SERVATRICE_IMAGE=webatrice-local/servatrice:master-add65ca npm run test:e2e -w @cockatrice/sockatrice
+#   SERVATRICE_IMAGE=webatrice-local/servatrice:master-add65ca npm run test:e2e -w @autotrice/sockatrice
 # `missing` (not `always`) so such a local-only image is used instead of a
 # failed registry pull; the pinned release tag is immutable, so nothing is lost.
 x-servatrice: &servatrice-image

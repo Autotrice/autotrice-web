@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 
-import { server } from '@cockatrice/datatrice';
-import { Event_NotifyUser_NotificationType } from '@cockatrice/sockatrice/generated';
+import { server } from '@autotrice/data';
+import { Event_NotifyUser_NotificationType } from '@autotrice/sockatrice/generated';
 import { useNotify } from '@app/components';
 import { useAppSelector } from '@app/store';
 import { RouteEnum } from '@app/types';

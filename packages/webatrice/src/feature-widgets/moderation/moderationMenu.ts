@@ -1,4 +1,4 @@
-import { ServerInfo_User_UserLevelFlag } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_User_UserLevelFlag } from '@autotrice/sockatrice/generated';
 
 export type ModerationAction =
   | 'warnUser'

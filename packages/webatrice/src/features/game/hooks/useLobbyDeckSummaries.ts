@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { server } from '@cockatrice/datatrice';
+import { server } from '@autotrice/data';
 import { useBackendDeckDownload, useReduxEffect } from '@app/hooks';
 import type { BackendDeck } from '@app/hooks';
 import { parseCod } from '@app/services';

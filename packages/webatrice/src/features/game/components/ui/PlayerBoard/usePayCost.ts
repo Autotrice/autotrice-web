@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import type { GameCommands } from '@cockatrice/sockatrice';
+import type { GameCommands } from '@autotrice/sockatrice';
 import type { PayCostError } from './PayCostDialog';
 import { kickerParams, NO_KICKER_CHOICE, type KickerChoice, type KickerOptions } from './kickerOptions';
 

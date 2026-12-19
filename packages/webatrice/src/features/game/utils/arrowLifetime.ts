@@ -1,4 +1,4 @@
-import { Phase } from '@cockatrice/datatrice';
+import { Phase } from '@autotrice/data';
 import { getPreferencesSnapshot } from '@app/hooks';
 
 const LAST_SUBPHASE: Readonly<Record<Phase, Phase>> = {

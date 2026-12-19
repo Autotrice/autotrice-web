@@ -1,6 +1,6 @@
 import { combineReducers, configureStore } from '@reduxjs/toolkit';
-import { server } from '@cockatrice/datatrice';
-import { ServerInfo_User_UserLevelFlag as Flag } from '@cockatrice/sockatrice/generated';
+import { server } from '@autotrice/data';
+import { ServerInfo_User_UserLevelFlag as Flag } from '@autotrice/sockatrice/generated';
 
 import { rootReducerMap, type RootState } from '@app/store';
 import { connectedState, makeUser } from '../../__test-utils__';

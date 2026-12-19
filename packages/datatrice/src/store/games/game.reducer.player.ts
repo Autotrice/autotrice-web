@@ -1,5 +1,5 @@
 import { CaseReducer, PayloadAction } from '@reduxjs/toolkit';
-import { ServerInfo_CardSchema, ServerInfo_PlayerProperties } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_CardSchema, ServerInfo_PlayerProperties } from '@autotrice/sockatrice/generated';
 import { Enriched } from '../../types';
 import { cloneWith } from '../../common';
 import { GameCommandFailedPayload, GamesState } from './game.interfaces';

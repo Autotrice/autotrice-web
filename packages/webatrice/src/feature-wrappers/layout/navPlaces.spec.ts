@@ -1,4 +1,4 @@
-import type { Room } from '@cockatrice/datatrice';
+import type { Room } from '@autotrice/data';
 import { PlayBadgeMode, PREFERENCE_DEFAULTS, RouteEnum } from '@app/types';
 
 import { NAV_PLACES, placeBadges, placeForPath, playPath, railPlaces } from './navPlaces';

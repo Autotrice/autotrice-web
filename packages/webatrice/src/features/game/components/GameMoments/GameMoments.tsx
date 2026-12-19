@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Middleware } from '@reduxjs/toolkit';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { games } from '@cockatrice/datatrice';
+import { games } from '@autotrice/data';
 
 import { useAnimationPreference } from '@app/hooks';
 import { useAppSelector, type RootState } from '@app/store';

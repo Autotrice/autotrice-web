@@ -1,12 +1,12 @@
 import { render, screen, waitFor } from '@testing-library/react';
-import type { CardSupport } from '@cockatrice/sockatrice';
+import type { CardSupport } from '@autotrice/sockatrice';
 
 const state = vi.hoisted(() => ({ game: undefined as unknown }));
 vi.mock('@app/store', () => ({
   useAppSelector: (fn: (s: unknown) => unknown) => fn({ games: { games: { 3: state.game } } }),
 }));
 
-import { WebClientContext } from '@cockatrice/datatrice/react';
+import { WebClientContext } from '@autotrice/data/react';
 import CardSupportBadge, { CardSupportPill, supportsCardSupportQuery } from './CardSupportBadge';
 
 const verdict = (status: CardSupport['status'], reasons: string[] = [], summary = ''): CardSupport =>

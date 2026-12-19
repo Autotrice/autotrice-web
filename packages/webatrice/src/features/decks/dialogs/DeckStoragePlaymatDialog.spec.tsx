@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
-import { games } from '@cockatrice/datatrice';
+import { games } from '@autotrice/data';
 import { writeDeckPlaymat } from '@app/services';
 
 import type { FlatDeck } from '../deckTree';

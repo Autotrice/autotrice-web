@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next';
 
-import type { FetchExternalDeckResult } from '@cockatrice/sockatrice';
+import type { FetchExternalDeckResult } from '@autotrice/sockatrice';
 
 import type { DeckSource, ParsedDeck } from '@app/types';
 

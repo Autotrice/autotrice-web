@@ -2,11 +2,11 @@ import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { useLocation } from 'react-router-dom';
 import { create } from '@bufbuild/protobuf';
 
-import { makeDeckList } from '@cockatrice/datatrice/testing';
+import { makeDeckList } from '@autotrice/data/testing';
 import {
   ServerInfo_DeckStorage_FileSchema,
   ServerInfo_DeckStorage_TreeItemSchema,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import { PREFERENCE_DEFAULTS, type PreferenceKey, type Preferences } from '@app/types';
 import { connectedState, renderWithProviders } from '../../../../__test-utils__';
 

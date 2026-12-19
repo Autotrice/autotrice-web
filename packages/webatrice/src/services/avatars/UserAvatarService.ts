@@ -1,6 +1,6 @@
 import { createContext } from 'react';
-import { server } from '@cockatrice/datatrice';
-import { ServerInfo_User_UserLevelFlag } from '@cockatrice/sockatrice/generated';
+import { server } from '@autotrice/data';
+import { ServerInfo_User_UserLevelFlag } from '@autotrice/sockatrice/generated';
 
 import type { RootState } from '@app/store';
 

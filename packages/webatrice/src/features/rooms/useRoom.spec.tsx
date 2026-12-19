@@ -4,9 +4,9 @@ import { create } from '@bufbuild/protobuf';
 import { combineReducers } from '@reduxjs/toolkit';
 import { Provider } from 'react-redux';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { createStore, rooms } from '@cockatrice/datatrice';
-import { Event_RoomSaySchema, ServerInfo_RoomSchema } from '@cockatrice/sockatrice/generated';
-import { WebClientContext } from '@cockatrice/datatrice/react';
+import { createStore, rooms } from '@autotrice/data';
+import { Event_RoomSaySchema, ServerInfo_RoomSchema } from '@autotrice/sockatrice/generated';
+import { WebClientContext } from '@autotrice/data/react';
 
 import { rootReducerMap, type RootState } from '../../store';
 import { createMockWebClient, connectedWithRoomsState } from '../../__test-utils__';

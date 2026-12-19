@@ -46,9 +46,9 @@ import {
   ServerInfo_UserSchema,
   ServerInfo_ZoneSchema,
   ServerInfo_Zone_ZoneType,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import { store } from '../helpers/setup';
-import { GameCommands, RoomCommands } from '@cockatrice/sockatrice';
+import { GameCommands, RoomCommands } from '@autotrice/sockatrice';
 
 import { connectAndHandshake, connectAndLogin } from '../helpers/setup';
 import {

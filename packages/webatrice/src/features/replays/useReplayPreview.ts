@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { generatePath, useNavigate } from 'react-router-dom';
 
-import { server } from '@cockatrice/datatrice';
-import { useWebClient } from '@cockatrice/datatrice/react';
-import type { WebClient } from '@cockatrice/sockatrice';
-import type { GameReplay } from '@cockatrice/sockatrice/generated';
+import { server } from '@autotrice/data';
+import { useWebClient } from '@autotrice/data/react';
+import type { WebClient } from '@autotrice/sockatrice';
+import type { GameReplay } from '@autotrice/sockatrice/generated';
 import {
   ReplayEngine,
   allocateReplayGameId,

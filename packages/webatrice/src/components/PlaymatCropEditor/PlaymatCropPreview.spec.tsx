@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { games } from '@cockatrice/datatrice';
+import { games } from '@autotrice/data';
 
 import PlaymatCropPreview from './PlaymatCropPreview';
 

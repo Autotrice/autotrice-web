@@ -1,7 +1,7 @@
 import { create } from '@bufbuild/protobuf';
 import type { TFunction } from 'i18next';
 
-import { ServerInfo_GameSchema } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_GameSchema } from '@autotrice/sockatrice/generated';
 
 import { formatRestrictions, formatSpectators } from './gameInfo';
 
