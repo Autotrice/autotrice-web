@@ -1,8 +1,8 @@
 import { act, fireEvent, screen } from '@testing-library/react';
-import { games } from '@cockatrice/datatrice';
-import { makeCard } from '@cockatrice/datatrice/testing';
-import { ZoneName } from '@cockatrice/sockatrice';
-import type { ServerInfo_Card } from '@cockatrice/sockatrice/generated';
+import { games } from '@autotrice/data';
+import { makeCard } from '@autotrice/data/testing';
+import { ZoneName } from '@autotrice/sockatrice';
+import type { ServerInfo_Card } from '@autotrice/sockatrice/generated';
 
 import { createMockWebClient, renderWithProviders } from '../../../../__test-utils__';
 import { testI18n } from '../../../../__test-utils__/renderWithProviders';

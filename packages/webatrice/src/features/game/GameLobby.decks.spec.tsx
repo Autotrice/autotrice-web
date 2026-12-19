@@ -1,8 +1,8 @@
 import { act, fireEvent, screen } from '@testing-library/react';
-import { server } from '@cockatrice/datatrice';
-import { makeGameEntry, makePlayerEntry, makePlayerProperties, makeUser } from '@cockatrice/datatrice/testing';
-import type { WebClient } from '@cockatrice/sockatrice';
-import { ServerInfo_User_UserLevelFlag } from '@cockatrice/sockatrice/generated';
+import { server } from '@autotrice/data';
+import { makeGameEntry, makePlayerEntry, makePlayerProperties, makeUser } from '@autotrice/data/testing';
+import type { WebClient } from '@autotrice/sockatrice';
+import { ServerInfo_User_UserLevelFlag } from '@autotrice/sockatrice/generated';
 
 import { connectedWithRoomsState, createMockWebClient, makeStoreState, renderWithProviders } from '../../__test-utils__';
 import GameLobby from './GameLobby';

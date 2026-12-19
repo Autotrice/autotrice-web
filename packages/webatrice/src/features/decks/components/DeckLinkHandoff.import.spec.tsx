@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { WebClientContext } from '@cockatrice/datatrice/react';
-import type { FetchExternalDeckResult, WebClient } from '@cockatrice/sockatrice';
+import { WebClientContext } from '@autotrice/data/react';
+import type { FetchExternalDeckResult, WebClient } from '@autotrice/sockatrice';
 
 import { createMockWebClient } from '../../../__test-utils__/mockWebClient';
 

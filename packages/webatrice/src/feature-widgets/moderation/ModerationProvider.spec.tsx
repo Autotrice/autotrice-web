@@ -2,14 +2,14 @@ import { act, fireEvent, screen, within } from '@testing-library/react';
 import { useLocation } from 'react-router-dom';
 import { create } from '@bufbuild/protobuf';
 
-import { server } from '@cockatrice/datatrice';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { server } from '@autotrice/data';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 import {
   Response_WarnListSchema,
   ServerInfo_BanSchema,
   ServerInfo_User_UserLevelFlag as Flag,
   ServerInfo_WarningSchema,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 
 import { connectedState, createMockWebClient, makeUser, renderWithProviders } from '../../__test-utils__';
 import { ModerationProvider } from './ModerationProvider';

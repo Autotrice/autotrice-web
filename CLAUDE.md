@@ -30,8 +30,8 @@ scripts/claude/check.sh test [filter]          # vitest, webatrice; -p datatrice
 scripts/claude/check.sh lint|typecheck|integration [-p pkg]
 scripts/claude/check.sh golden                 # full gate before a PR
 ```
-On a fresh checkout run `npx turbo run build --filter=@cockatrice/datatrice...` once first: the wrapper calls
-vitest/tsc directly, which resolve `@cockatrice/*` from the packages' `dist/`.
+On a fresh checkout run `npx turbo run build --filter=@autotrice/data...` once first: the wrapper calls
+vitest/tsc directly, which resolve `@autotrice/*` from the packages' `dist/`.
 New UI strings need i18n keys (`npm run translate`, commit `i18n-default.json`).
 
 ## Conventions

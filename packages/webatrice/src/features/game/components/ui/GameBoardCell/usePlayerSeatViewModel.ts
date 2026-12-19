@@ -5,9 +5,9 @@ import { lruMemoize } from '@reduxjs/toolkit';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 
-import { games, type PlayerEntry } from '@cockatrice/datatrice';
-import { ZoneName, isBuiltinZone } from '@cockatrice/sockatrice';
-import type { ServerInfo_Card } from '@cockatrice/sockatrice/generated';
+import { games, type PlayerEntry } from '@autotrice/data';
+import { ZoneName, isBuiltinZone } from '@autotrice/sockatrice';
+import type { ServerInfo_Card } from '@autotrice/sockatrice/generated';
 import { parseCod } from '@app/services';
 import { useAppSelector } from '@app/store';
 

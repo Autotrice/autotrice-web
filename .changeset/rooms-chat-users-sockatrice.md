@@ -1,5 +1,5 @@
 ---
-'@cockatrice/sockatrice': minor
+'@autotrice/sockatrice': minor
 ---
 
 Room and chat commands now report their failures the way desktop handles them, with #04's `CommandFailure` reason when the server never answered. Every new `IWebClientResponse` callback is optional, so existing implementations keep compiling.

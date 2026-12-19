@@ -1,11 +1,11 @@
-import { ZoneName } from '@cockatrice/sockatrice';
-import { CardAttribute } from '@cockatrice/sockatrice/generated';
-import { games, type GamesState } from '@cockatrice/datatrice';
+import { ZoneName } from '@autotrice/sockatrice';
+import { CardAttribute } from '@autotrice/sockatrice/generated';
+import { games, type GamesState } from '@autotrice/data';
 import {
   makeGameEntry,
   makePlayerEntry,
   makePlayerProperties,
-} from '@cockatrice/datatrice/testing';
+} from '@autotrice/data/testing';
 
 import { gameEventSound, isGameAttentionEvent } from './gameEventSound';
 

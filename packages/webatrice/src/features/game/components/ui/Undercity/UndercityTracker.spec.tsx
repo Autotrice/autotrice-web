@@ -4,7 +4,7 @@ import {
   ServerInfo_CardCounterSchema,
   ServerInfo_CardSchema,
   ServerInfo_Zone_ZoneType,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 
 import { renderSeatCell, type SeatGameSpec } from '../../../__test-utils__/seatFixtures';
 

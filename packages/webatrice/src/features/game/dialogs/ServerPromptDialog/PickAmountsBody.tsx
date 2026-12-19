@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Minus, Plus } from 'lucide-react';
 
-import type { ServerInfo_Prompt } from '@cockatrice/sockatrice/generated';
+import type { ServerInfo_Prompt } from '@autotrice/sockatrice/generated';
 
 import PromptActions from './PromptActions';
 import { PROMPT_BUTTON, PROMPT_PRIMARY_BUTTON } from './promptStyles';

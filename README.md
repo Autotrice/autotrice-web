@@ -21,9 +21,9 @@ See [architecture/](architecture/) for the full diagram set and `npm run diagram
 
 | Path | Package / Role |
 |---|---|
-| `packages/sockatrice` | `@cockatrice/sockatrice` — WebSocket transport and generated TypeScript Protobuf bindings |
-| `packages/datatrice` | `@cockatrice/datatrice` — Redux Toolkit state store, reducers, selectors, and RxJS protocol streams |
-| `packages/webatrice` | `@cockatrice/webatrice` — React + MUI web client SPA (`src/features/game/` holds the rules-aware board UI) |
+| `packages/sockatrice` | `@autotrice/sockatrice` — WebSocket transport and generated TypeScript Protobuf bindings |
+| `packages/datatrice` | `@autotrice/data` — Redux Toolkit state store, reducers, selectors, and RxJS protocol streams |
+| `packages/webatrice` | `@autotrice/web` — React + MUI web client SPA (`src/features/game/` holds the rules-aware board UI) |
 | `vendor/cockatrice` | Sparse checkout (`libcockatrice_protocol/`) of [Autotrice/autotrice](https://github.com/Autotrice/autotrice) for Protobuf codegen |
 
 ## Stack & Supported Browsers
@@ -42,34 +42,34 @@ npm install
 npm start
 ```
 
-`npm install` runs the root `prepare` hook (`assets:submodule`, `proto:generate` in `@cockatrice/sockatrice`, `prebuild` in `@cockatrice/webatrice`, and Husky). `npm start` runs Turborepo (`turbo run dev --filter @cockatrice/webatrice...`) and opens [http://localhost:5173](http://localhost:5173).
+`npm install` runs the root `prepare` hook (`assets:submodule`, `proto:generate` in `@autotrice/sockatrice`, `prebuild` in `@autotrice/web`, and Husky). `npm start` runs Turborepo (`turbo run dev --filter @autotrice/web...`) and opens [http://localhost:5173](http://localhost:5173).
 
 ## Scripts
 
 ### Dev & build
 - `npm start` — build workspace dependencies and start the Vite dev server
-- `npm run build` — production build of `@cockatrice/webatrice` into `packages/webatrice/build/`
+- `npm run build` — production build of `@autotrice/web` into `packages/webatrice/build/`
 - `npm run preview` — serve the built production output locally
 
 ### Quality
 - `npm run typecheck` — TypeScript checks across workspace packages (including `e2e` and `layout-tests`)
-- `npm run lint` — ESLint (`--max-warnings 0` in `@cockatrice/webatrice`)
+- `npm run lint` — ESLint (`--max-warnings 0` in `@autotrice/web`)
 - `npm run check:path-case` — verify case-consistent import paths
-- `npm run i18n:check -w @cockatrice/webatrice` — validate translation keys and catalogs
+- `npm run i18n:check -w @autotrice/web` — validate translation keys and catalogs
 - `npm run golden` — run workspace `golden` checks (`lint`, `i18n:check`, unit tests, integration tests)
 
 ### Tests
 - `npm test` — unit test suite via Turborepo + Vitest
 - `npm run test:integration` — integration specs across workspace packages
-- `npm run test:scenarios -w @cockatrice/webatrice` — game scenario specs
-- `npm run test:layout -w @cockatrice/webatrice` — Playwright board-layout regression tests
-- `npm run test:rules-e2e -w @cockatrice/webatrice` — Playwright rules end-to-end suite
+- `npm run test:scenarios -w @autotrice/web` — game scenario specs
+- `npm run test:layout -w @autotrice/web` — Playwright board-layout regression tests
+- `npm run test:rules-e2e -w @autotrice/web` — Playwright rules end-to-end suite
 - `npm run test:e2e` — full Docker Servatrice + Playwright E2E suite
 
 ### Protocol, i18n & diagrams
 - `npm run assets:submodule` — initialize and sparse-checkout `vendor/cockatrice` (`libcockatrice_protocol/`)
-- `npm run -w @cockatrice/sockatrice proto:generate` — regenerate TypeScript Protobuf bindings
-- `npm run translate -w @cockatrice/webatrice` — merge `*.i18n.json` files into `packages/webatrice/src/i18n-default.json`
+- `npm run -w @autotrice/sockatrice proto:generate` — regenerate TypeScript Protobuf bindings
+- `npm run translate -w @autotrice/web` — merge `*.i18n.json` files into `packages/webatrice/src/i18n-default.json`
 - `npm run diagram` — regenerate PNG architecture diagrams in [architecture/](architecture/)
 
 ## Generated Files
@@ -80,7 +80,7 @@ Don't edit generated outputs by hand:
 |---|---|---|
 | `packages/sockatrice/src/generated/` | Generated locally | TypeScript Protobuf bindings from `vendor/cockatrice/libcockatrice_protocol/` via `proto:generate` |
 | `packages/webatrice/public/version.txt` | Gitignored | Current git commit hash written by `packages/webatrice/prebuild.js` and served at `/version.txt` |
-| `packages/webatrice/src/i18n-default.json` | **Committed** | Merged i18n catalog written by `prebuild.js`; regenerate with `npm run translate -w @cockatrice/webatrice` and commit if changed |
+| `packages/webatrice/src/i18n-default.json` | **Committed** | Merged i18n catalog written by `prebuild.js`; regenerate with `npm run translate -w @autotrice/web` and commit if changed |
 
 ## Documentation & Further Reading
 

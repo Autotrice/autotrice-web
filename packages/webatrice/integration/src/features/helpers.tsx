@@ -1,10 +1,10 @@
 import { ReactElement } from 'react';
 
 import { renderWithProviders } from '../../../src/__test-utils__';
-import { WebClientContext } from '@cockatrice/datatrice/react';
-import { WebClient } from '@cockatrice/sockatrice';
-import { server } from '@cockatrice/datatrice';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { WebClientContext } from '@autotrice/data/react';
+import { WebClient } from '@autotrice/sockatrice';
+import { server } from '@autotrice/data';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 import { store } from '../helpers/setup';
 

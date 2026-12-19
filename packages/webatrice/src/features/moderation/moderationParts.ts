@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 
-import { server } from '@cockatrice/datatrice';
+import { server } from '@autotrice/data';
 import { commandsSupported, versionSupports, type CapabilityCheck, type StaffCommand } from '@app/feature-wrappers/staff';
 import { useAppSelector } from '@app/store';
 

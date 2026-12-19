@@ -7,7 +7,7 @@ import {
   ServerInfo_GameSchema,
   ServerInfo_RoomSchema,
   ServerInfo_UserSchema,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 
 describe('normalizeRoomInfo', () => {
   it('builds gametypeMap from gametypeList and keys games by gameId', () => {

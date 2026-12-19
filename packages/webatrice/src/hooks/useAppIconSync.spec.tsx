@@ -1,6 +1,6 @@
 import { act, waitFor } from '@testing-library/react';
 
-import { server } from '@cockatrice/datatrice';
+import { server } from '@autotrice/data';
 import {
   clearCachedServerIcon,
   getAppIconSnapshot,

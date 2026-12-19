@@ -1,4 +1,4 @@
-import { Event_GameLogNotice_NoticeType as N } from '@cockatrice/sockatrice/generated';
+import { Event_GameLogNotice_NoticeType as N } from '@autotrice/sockatrice/generated';
 
 import { policyForGameNotice } from './gameNoticePolicy';
 

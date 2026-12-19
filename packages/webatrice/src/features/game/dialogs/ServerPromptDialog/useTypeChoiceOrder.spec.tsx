@@ -4,8 +4,8 @@ import {
   ServerInfo_PromptSchema,
   type ServerInfo_Card,
   type ServerInfo_Prompt,
-} from '@cockatrice/sockatrice/generated';
-import { makeCard } from '@cockatrice/datatrice/testing';
+} from '@autotrice/sockatrice/generated';
+import { makeCard } from '@autotrice/data/testing';
 import { lookupCardsCached, type LookupResult } from '@app/services';
 
 import { renderWithProviders } from '../../../../__test-utils__';

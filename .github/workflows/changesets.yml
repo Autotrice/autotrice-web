@@ -5,9 +5,9 @@ name: Changesets Version PR
 
 on:
   workflow_run:
-    workflows: [CI]
+    workflows: [Web Tests]
     types: [completed]
-    branches: [master]
+    branches: [main]
   workflow_dispatch:
 
 permissions:

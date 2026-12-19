@@ -1,4 +1,4 @@
-import { ZoneName } from '@cockatrice/sockatrice';
+import { ZoneName } from '@autotrice/sockatrice';
 import { describe, expect, it, vi } from 'vitest';
 
 import { CardDTO } from '../../../services/dexie/DexieDTOs/CardDTO';

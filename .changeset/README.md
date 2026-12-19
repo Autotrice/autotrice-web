@@ -2,9 +2,9 @@
 
 This directory is managed by [Changesets](https://github.com/changesets/changesets) for the three published packages in this monorepo:
 
-- `@cockatrice/sockatrice` — protobuf + WebClient transport layer
-- `@cockatrice/datatrice` — Redux Toolkit server-data layer (peerDeps on Sockatrice)
-- `@cockatrice/webatrice` — the React web client app
+- `@autotrice/sockatrice` — protobuf + WebClient transport layer
+- `@autotrice/data` — Redux Toolkit server-data layer (peerDeps on Sockatrice)
+- `@autotrice/web` — the React web client app
 
 All three are versioned independently (no `linked` or `fixed` group). Each release cycle bumps only the packages whose changesets touched them — plus any downstream package whose dep ranges break.
 
@@ -27,7 +27,7 @@ On every push to `master`, the `release.yml` workflow runs `changesets/action`. 
 - writes/updates `CHANGELOG.md` for each package
 - consumes (deletes) the changeset files
 
-Merging that PR triggers `changesets/action` again, which publishes the bumped packages to **GitHub Packages** (`https://npm.pkg.github.com`) under the `@cockatrice` scope.
+Merging that PR triggers `changesets/action` again, which publishes the bumped packages to **GitHub Packages** (`https://npm.pkg.github.com`) under the `@autotrice` scope.
 
 ## Cross-package coordination
 
@@ -41,9 +41,9 @@ If a single conceptual change spans multiple packages (e.g. a new proto field th
 
 ```markdown
 ---
-'@cockatrice/sockatrice': minor
-'@cockatrice/datatrice': minor
-'@cockatrice/webatrice': minor
+'@autotrice/sockatrice': minor
+'@autotrice/data': minor
+'@autotrice/web': minor
 ---
 
 Added <field> to <message>; surfaces in Enriched.X and used by webatrice's <Y> component.
@@ -53,7 +53,7 @@ This is the canonical pattern for paired releases.
 
 ## Why `linked: []` instead of a linked group
 
-Early versions of this config grouped all three packages with `linked: [["@cockatrice/sockatrice", "@cockatrice/datatrice", "@cockatrice/webatrice"]]`. That combined with datatrice's peerDep on sockatrice produced a cascade bug: any `minor` changeset on any package promoted the whole linked group to **major** (via Changesets' `shouldBumpMajor` rule firing during linked propagation).
+Early versions of this config grouped all three packages with `linked: [["@autotrice/sockatrice", "@autotrice/data", "@autotrice/web"]]`. That combined with datatrice's peerDep on sockatrice produced a cascade bug: any `minor` changeset on any package promoted the whole linked group to **major** (via Changesets' `shouldBumpMajor` rule firing during linked propagation).
 
 `linked: []` avoids that. Each package's version reflects only its own changes plus range-breaking upstream changes.
 

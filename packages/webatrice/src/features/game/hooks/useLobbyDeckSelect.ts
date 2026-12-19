@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { games, type GameCommandFailedPayload } from '@cockatrice/datatrice';
+import { games, type GameCommandFailedPayload } from '@autotrice/data';
 import { useCommandFailureMessage, useGameDeckCommands, useReduxEffect, useRequestTracker } from '@app/hooks';
 import { validateCod } from '@app/services';
 

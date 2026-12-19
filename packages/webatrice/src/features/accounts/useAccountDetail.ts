@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { Response_ResponseCode, type Response_AccountDetail, type Response_AdminLog_Entry } from '@cockatrice/sockatrice/generated';
-import { useWebClient } from '@cockatrice/datatrice/react';
+import { Response_ResponseCode, type Response_AccountDetail, type Response_AdminLog_Entry } from '@autotrice/sockatrice/generated';
+import { useWebClient } from '@autotrice/data/react';
 import { parseCod } from '@app/services';
 import type { ParsedDeck } from '@app/types';
 

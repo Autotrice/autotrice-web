@@ -3,7 +3,7 @@ import { act, fireEvent, screen, within } from '@testing-library/react';
 import { Route, Routes } from 'react-router-dom';
 import type { Mock } from 'vitest';
 
-import { attachResponseHandlers, server } from '@cockatrice/datatrice';
+import { attachResponseHandlers, server } from '@autotrice/data';
 import {
   Response_ReportUserInfoSchema,
   Response_ResponseCode,
@@ -12,8 +12,8 @@ import {
   ServerInfo_UserSessionSchema,
   ServerInfo_UserSchema,
   ServerInfo_User_UserLevelFlag,
-} from '@cockatrice/sockatrice/generated';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+} from '@autotrice/sockatrice/generated';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 import { connectedState, createMockWebClient, makeUser, renderWithProviders } from '../../__test-utils__';
 import Moderation from './Moderation';

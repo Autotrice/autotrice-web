@@ -4,10 +4,10 @@ import { useTranslation } from 'react-i18next';
 
 import { useCardOverride, useCommandFailureMessage, useReduxEffect } from '@app/hooks';
 import { preferredPrinting } from '@app/services';
-import type { WebsocketTypes } from '@cockatrice/sockatrice/types';
-import { server } from '@cockatrice/datatrice';
-import { useWebClient } from '@cockatrice/datatrice/react';
-import type { Response_CardArtRuleEntry } from '@cockatrice/sockatrice/generated';
+import type { WebsocketTypes } from '@autotrice/sockatrice/types';
+import { server } from '@autotrice/data';
+import { useWebClient } from '@autotrice/data/react';
+import type { Response_CardArtRuleEntry } from '@autotrice/sockatrice/generated';
 import { useAppSelector } from '@app/store';
 
 import { loadCardPrintings, type CardPrinting } from './cardPrintings';

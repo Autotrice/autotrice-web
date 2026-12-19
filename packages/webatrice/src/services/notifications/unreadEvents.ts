@@ -1,5 +1,5 @@
-import { games, rooms, server, type GameEntry, type Message } from '@cockatrice/datatrice';
-import { Event_RoomSay_RoomMessageType, type Event_UserMessage, type ServerInfo_User } from '@cockatrice/sockatrice/generated';
+import { games, rooms, server, type GameEntry, type Message } from '@autotrice/data';
+import { Event_RoomSay_RoomMessageType, type Event_UserMessage, type ServerInfo_User } from '@autotrice/sockatrice/generated';
 import { matchPath } from 'react-router-dom';
 
 import type { RootState } from '@app/store';

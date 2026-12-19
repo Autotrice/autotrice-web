@@ -3,7 +3,7 @@ import { matchPath, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Check, ClipboardCopy, ExternalLink } from 'lucide-react';
 
-import { games, server } from '@cockatrice/datatrice';
+import { games, server } from '@autotrice/data';
 import { useVersion } from '@app/hooks';
 import { debugLog, formatLogEntry } from '@app/services';
 import { useAppSelector } from '@app/store';

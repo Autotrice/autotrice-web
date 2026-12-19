@@ -1,6 +1,6 @@
 import { createPortal } from 'react-dom';
 
-import { ScryfallImageSize } from '@cockatrice/datatrice';
+import { ScryfallImageSize } from '@autotrice/data';
 import { cardImageUrlByIdOrExactName } from '@app/services';
 import { useArtPacks } from '@app/hooks';
 

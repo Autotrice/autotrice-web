@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { toBinary } from '@bufbuild/protobuf';
-import { GameReplaySchema } from '@cockatrice/sockatrice/generated';
+import { GameReplaySchema } from '@autotrice/sockatrice/generated';
 
 import {
   cardDatabaseService,

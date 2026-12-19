@@ -17,9 +17,9 @@ import {
   Response_ResponseCode,
   ServerInfo_DeckShareSummarySchema,
   ServerInfo_User_UserLevelFlag,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import { ServerCapability } from './server.capabilities';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 import { EMPTY_LATENCY, HEALTHY_CONNECTION_HEALTH } from './server.reducer.connection';
 
 function rootState(server: ServerState) {

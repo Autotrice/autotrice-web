@@ -1,5 +1,5 @@
 import { create } from '@bufbuild/protobuf';
-import { ServerInfo_UserSchema } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_UserSchema } from '@autotrice/sockatrice/generated';
 import { isSerializable } from './isSerializable';
 
 describe('isSerializable', () => {

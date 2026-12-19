@@ -2,7 +2,7 @@ import { type ComponentType } from 'react';
 import { act, fireEvent, screen, within } from '@testing-library/react';
 
 import { DEFAULT_PLAYMAT_SETTINGS, getPlaymatSettings, setPlaymatSettings, settingsStore } from '@app/hooks';
-import { ServerInfo_User_UserLevelFlag } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_User_UserLevelFlag } from '@autotrice/sockatrice/generated';
 import { connected31State, createMockWebClient, renderWithProviders } from '../../../__test-utils__';
 
 import { CardDTO, SettingDTO } from '@app/services';
@@ -304,7 +304,7 @@ describe('playmat controls', () => {
         <PlaymatCollection id="control" labelId="label" disabled={false} />
       </>,
       {
-        webClient: webClient as unknown as import('@cockatrice/sockatrice').WebClient,
+        webClient: webClient as unknown as import('@autotrice/sockatrice').WebClient,
         preloadedState: {
           server: {
             ...connected31State.server!,

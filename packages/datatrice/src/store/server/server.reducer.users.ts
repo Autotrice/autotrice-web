@@ -9,9 +9,9 @@ import {
   Response_ResponseCode,
   ServerInfo_User,
   ServerInfo_UserSchema,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import { normalizeGameObject, normalizeGametypeMap } from '../../common';
-import type { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import type { WebsocketTypes } from '@autotrice/sockatrice/types';
 import { CommandFailedPayload, PrivateChatNoticeKind, ServerState } from './server.interfaces';
 
 export const MAX_USER_MESSAGES = 1000;

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { server } from '@cockatrice/datatrice';
-import { useWebClient } from '@cockatrice/datatrice/react';
-import type { RequestId } from '@cockatrice/sockatrice/types';
-import type { ServerInfo_Report } from '@cockatrice/sockatrice/generated';
+import { server } from '@autotrice/data';
+import { useWebClient } from '@autotrice/data/react';
+import type { RequestId } from '@autotrice/sockatrice/types';
+import type { ServerInfo_Report } from '@autotrice/sockatrice/generated';
 import { useAppSelector } from '@app/store';
 
 import { useReportListLoad, type ReportListLoadState } from './useReportListLoad';

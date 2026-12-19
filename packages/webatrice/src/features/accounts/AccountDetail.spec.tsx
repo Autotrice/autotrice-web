@@ -11,7 +11,7 @@ import {
   ServerInfo_Account_Status,
   ServerInfo_AccountSchema,
   ServerInfo_User_UserLevelFlag,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 
 import { connectedState, createMockWebClient, makeUser, renderWithProviders } from '../../__test-utils__';
 import AccountDetail from './AccountDetail';

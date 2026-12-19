@@ -1,4 +1,4 @@
-import { ServerInfo_User_UserLevelFlag as Level } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_User_UserLevelFlag as Level } from '@autotrice/sockatrice/generated';
 import { RouteEnum } from '@app/types';
 
 import { STAFF_TOOLS } from '../staff/staffTools';

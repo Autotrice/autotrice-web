@@ -1,7 +1,7 @@
 import { act, fireEvent } from '@testing-library/react';
-import { ZoneName } from '@cockatrice/sockatrice';
-import { Phase } from '@cockatrice/datatrice';
-import { makeCard } from '@cockatrice/datatrice/testing';
+import { ZoneName } from '@autotrice/sockatrice';
+import { Phase } from '@autotrice/data';
+import { makeCard } from '@autotrice/data/testing';
 import { ArrowColor } from '@app/types';
 
 import { renderSeatHook } from '../__test-utils__/seatFixtures';

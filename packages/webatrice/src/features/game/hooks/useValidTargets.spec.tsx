@@ -3,9 +3,9 @@ import { act, renderHook } from '@testing-library/react';
 import { configureStore } from '@reduxjs/toolkit';
 import { Provider } from 'react-redux';
 
-import { games, type GamesState } from '@cockatrice/datatrice';
-import { WebClientContext } from '@cockatrice/datatrice/react';
-import { makeGameEntry } from '@cockatrice/datatrice/testing';
+import { games, type GamesState } from '@autotrice/data';
+import { WebClientContext } from '@autotrice/data/react';
+import { makeGameEntry } from '@autotrice/data/testing';
 
 import { createMockWebClient } from '../../../__test-utils__/mockWebClient';
 import {

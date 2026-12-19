@@ -1,4 +1,4 @@
-import type { GetPlaymatArtResult } from '@cockatrice/sockatrice';
+import type { GetPlaymatArtResult } from '@autotrice/sockatrice';
 
 /** Player-uploaded custom playmat images, fetched once per id and kept as blob URLs. */
 const PLAYMAT_ID = /^playmat-[0-9a-f]{32}$/;

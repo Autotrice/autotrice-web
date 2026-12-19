@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { games, Phase } from '@cockatrice/datatrice';
-import { ZoneName } from '@cockatrice/sockatrice';
+import { games, Phase } from '@autotrice/data';
+import { ZoneName } from '@autotrice/sockatrice';
 import { useAppSelector } from '@app/store';
 import { cx } from '@app/utils';
 

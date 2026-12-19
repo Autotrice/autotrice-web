@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { create } from '@bufbuild/protobuf';
-import { server } from '@cockatrice/datatrice';
+import { server } from '@autotrice/data';
 import {
   Response_DeckListSchema,
   Response_DeckShareCreateSchema,
@@ -8,8 +8,8 @@ import {
   ServerInfo_DeckStorage_FileSchema,
   ServerInfo_DeckStorage_FolderSchema,
   ServerInfo_DeckStorage_TreeItemSchema,
-} from '@cockatrice/sockatrice/generated';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+} from '@autotrice/sockatrice/generated';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 import userEvent from '@testing-library/user-event';
 import { useNavigate } from 'react-router-dom';
 

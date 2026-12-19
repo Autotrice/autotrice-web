@@ -1,9 +1,9 @@
 import { act } from '@testing-library/react';
 import { create } from '@bufbuild/protobuf';
 
-import { server } from '@cockatrice/datatrice';
-import { Response_DeckShareCreateSchema } from '@cockatrice/sockatrice/generated';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { server } from '@autotrice/data';
+import { Response_DeckShareCreateSchema } from '@autotrice/sockatrice/generated';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 import { connected31State, connectedState, createMockWebClient, renderWithProviders } from '../../../__test-utils__';
 import { useDeckShareCreate, useDeckSharingSupported, useDeckVisibility } from './useDeckSharing';

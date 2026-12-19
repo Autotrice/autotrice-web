@@ -1,12 +1,12 @@
 import { create, setExtension } from '@bufbuild/protobuf';
-import { WebClient } from '@cockatrice/sockatrice';
-import * as Data from '@cockatrice/sockatrice/generated';
+import { WebClient } from '@autotrice/sockatrice';
+import * as Data from '@autotrice/sockatrice/generated';
 import {
   buildGameEventMessage,
   CLIENT_CONFIG,
   CLIENT_OPTIONS,
   installMockWebSocketHarness,
-} from '@cockatrice/sockatrice/testing';
+} from '@autotrice/sockatrice/testing';
 
 import { attachResponseHandlers, createStore } from '../../src';
 import { makeGameEntry, makePlayerEntry, makePlayerProperties, makeState, makeZoneEntry } from '../../src/testing';

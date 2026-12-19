@@ -2,14 +2,14 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { create } from '@bufbuild/protobuf';
 import { describe, expect, it, vi } from 'vitest';
 
-import { games } from '@cockatrice/datatrice';
-import { makeCard, makeCounter, makeZoneEntry } from '@cockatrice/datatrice/testing';
-import { ZoneName, type CardAltCost, type GameCommands } from '@cockatrice/sockatrice';
+import { games } from '@autotrice/data';
+import { makeCard, makeCounter, makeZoneEntry } from '@autotrice/data/testing';
+import { ZoneName, type CardAltCost, type GameCommands } from '@autotrice/sockatrice';
 import {
   Event_SetCounterSchema,
   ServerInfo_Zone_ZoneType,
   type MoveCardParams,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 
 import { createMockWebClient, renderWithProviders } from '../../../../__test-utils__';
 import {

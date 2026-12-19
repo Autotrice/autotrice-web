@@ -1,5 +1,5 @@
-import type { Enriched } from '@cockatrice/datatrice';
-import { ZoneName } from '@cockatrice/sockatrice';
+import type { Enriched } from '@autotrice/data';
+import { ZoneName } from '@autotrice/sockatrice';
 
 type DumpZone = (gameId: number, params: { playerId: number; zoneName: string; numberCards: number; isReversed: boolean }) => void;
 

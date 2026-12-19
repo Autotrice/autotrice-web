@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { motion } from 'motion/react';
 import { useForkRef } from '@mui/material/utils';
 import { Hand } from 'lucide-react';
-import { ZoneName } from '@cockatrice/sockatrice';
+import { ZoneName } from '@autotrice/sockatrice';
 import { Menu, isContextMenuKey, type MenuAnchor } from '@app/components';
 import { usePreference } from '@app/hooks';
 

@@ -1,5 +1,5 @@
 import { act, screen, within } from '@testing-library/react';
-import { games } from '@cockatrice/datatrice';
+import { games } from '@autotrice/data';
 
 import { renderWithProviders } from '../../../../__test-utils__';
 import { getSettings, settingsStore } from '../../../../hooks/useSettings';

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { ZoneName } from '@cockatrice/sockatrice';
-import type { MoveCardParams } from '@cockatrice/sockatrice/generated';
+import { ZoneName } from '@autotrice/sockatrice';
+import type { MoveCardParams } from '@autotrice/sockatrice/generated';
 
 import { tableRowToGridY } from '../../battlefield/Battlefield/cardPlacement';
 import { moveAsFace } from './useMoveCard';

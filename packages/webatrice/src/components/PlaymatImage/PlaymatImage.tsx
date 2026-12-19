@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { type games } from '@cockatrice/datatrice';
+import { type games } from '@autotrice/data';
 import { playmatArtBox, playmatImageBox, type Size } from '@app/utils';
 
 import { usePlaymatImage } from './usePlaymatImage';

@@ -1,4 +1,4 @@
-import { ZoneName } from '@cockatrice/sockatrice';
+import { ZoneName } from '@autotrice/sockatrice';
 import { screen } from '@testing-library/react';
 import { makeStoreState, renderWithProviders, connectedState, makeUser } from '../../__test-utils__';
 import {
@@ -8,7 +8,7 @@ import {
   makePlayerEntry,
   makePlayerProperties,
   makeZoneEntry,
-} from '@cockatrice/datatrice/testing';
+} from '@autotrice/data/testing';
 import Game from './Game';
 import { battlefieldEl, chooseMenuPath, openContextMenu, pileEl } from './__test-utils__/seatFixtures';
 

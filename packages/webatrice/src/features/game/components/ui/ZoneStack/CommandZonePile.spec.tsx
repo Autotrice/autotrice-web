@@ -6,7 +6,7 @@ import {
   ServerInfo_CounterSchema,
   ServerInfo_Zone_ZoneType,
   type ServerInfo_CardCounter,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 
 import { pointerDrag, renderSeatCell, type SeatGameSpec } from '../../../__test-utils__/seatFixtures';
 import type { GameDialogs } from '../../../hooks/dialogs/gameDialogs.types';

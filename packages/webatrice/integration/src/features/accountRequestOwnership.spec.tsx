@@ -8,7 +8,7 @@ import {
   Response_GetUserInfo_ext,
   Response_GetUserInfoSchema,
   Response_ResponseCode,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import { Account } from '@app/features/account';
 import { SessionScope } from '../../../src/SessionScope';
 import { connectAndLogin } from '../helpers/setup';

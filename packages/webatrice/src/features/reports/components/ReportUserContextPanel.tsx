@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, generatePath } from 'react-router-dom';
 import { ShieldAlert } from 'lucide-react';
 
-import { server } from '@cockatrice/datatrice';
+import { server } from '@autotrice/data';
 import { focusRing, sectionLabelClass, UserSanctionButtons } from '@app/feature-wrappers/staff';
 import { useAppSelector } from '@app/store';
 import { RouteEnum } from '@app/types';

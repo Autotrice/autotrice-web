@@ -5,7 +5,7 @@ import {
   makeGameInfo,
   makePlayerEntry,
   makePlayerProperties,
-} from '@cockatrice/datatrice/testing';
+} from '@autotrice/data/testing';
 
 import { useGameBoardLayout, type BoardCell } from './useGameBoardLayout';
 

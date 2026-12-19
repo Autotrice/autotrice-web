@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
-import { ZoneName } from '@cockatrice/sockatrice';
-import { makeCard } from '@cockatrice/datatrice/testing';
+import { ZoneName } from '@autotrice/sockatrice';
+import { makeCard } from '@autotrice/data/testing';
 import { PREFERENCE_DEFAULTS } from '@app/types';
 import AppThemeProvider from '../../components/AppThemeProvider/AppThemeProvider';
 import { renderWithProviders } from '../../__test-utils__';

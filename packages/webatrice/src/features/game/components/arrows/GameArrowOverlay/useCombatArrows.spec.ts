@@ -1,5 +1,5 @@
 import { create } from '@bufbuild/protobuf';
-import { ServerInfo_CombatSchema } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_CombatSchema } from '@autotrice/sockatrice/generated';
 
 import { makeCardKey, makePlayerKey, type CardRegistry } from '../../../utils/CardRegistry/CardRegistryContext';
 import { combatArrowId, combatArrowRefs, resolveCombatArrows } from './useCombatArrows';

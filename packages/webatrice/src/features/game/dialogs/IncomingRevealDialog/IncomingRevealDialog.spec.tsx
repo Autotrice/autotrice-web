@@ -1,8 +1,8 @@
 
 import { act, fireEvent, renderHook, screen, within } from '@testing-library/react';
-import { ZoneName } from '@cockatrice/sockatrice';
-import { games } from '@cockatrice/datatrice';
-import { makeCard } from '@cockatrice/datatrice/testing';
+import { ZoneName } from '@autotrice/sockatrice';
+import { games } from '@autotrice/data';
+import { makeCard } from '@autotrice/data/testing';
 import { ShortcutProvider } from '@app/feature-widgets/shortcuts';
 
 import { createMockWebClient, renderWithProviders } from '../../../../__test-utils__';

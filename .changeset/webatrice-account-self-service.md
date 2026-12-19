@@ -1,5 +1,5 @@
 ---
-'@cockatrice/webatrice': minor
+'@autotrice/web': minor
 ---
 
 Account self-service, server discovery and navigation now match desktop:

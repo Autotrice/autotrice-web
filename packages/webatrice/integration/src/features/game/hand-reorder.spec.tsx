@@ -2,13 +2,13 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { create } from '@bufbuild/protobuf';
 import { describe, expect, it, vi } from 'vitest';
 
-import { games } from '@cockatrice/datatrice';
+import { games } from '@autotrice/data';
 import {
   Command_MoveCard_ext,
   Event_MoveCard_ext,
   Event_MoveCardSchema,
   ServerInfo_CardSchema,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import { Game } from '@app/features/game';
 import { store, connectRaw } from '../../helpers/setup';
 import { findAllGameCommands } from '../../helpers/command-capture';

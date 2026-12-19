@@ -1,11 +1,11 @@
 import { act } from '@testing-library/react';
 import { create } from '@bufbuild/protobuf';
-import { Event_CreateArrowSchema } from '@cockatrice/sockatrice/generated';
-import { ZoneName } from '@cockatrice/sockatrice';
-import { makeArrow } from '@cockatrice/datatrice/testing';
-import { games, Phase } from '@cockatrice/datatrice';
+import { Event_CreateArrowSchema } from '@autotrice/sockatrice/generated';
+import { ZoneName } from '@autotrice/sockatrice';
+import { makeArrow } from '@autotrice/data/testing';
+import { games, Phase } from '@autotrice/data';
 import { ArrowColor } from '@app/types';
-import { makeCard } from '@cockatrice/datatrice/testing';
+import { makeCard } from '@autotrice/data/testing';
 import { renderSeatHook, type SeatGameSpec } from '../../../__test-utils__/seatFixtures';
 import { PREFERENCE_DEFAULTS } from '@app/types';
 import { usePreference } from '../../../../../hooks/useSettings';

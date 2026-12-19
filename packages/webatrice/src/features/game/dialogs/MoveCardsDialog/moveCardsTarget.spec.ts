@@ -1,4 +1,4 @@
-import { ZoneName } from '@cockatrice/sockatrice';
+import { ZoneName } from '@autotrice/sockatrice';
 
 import { planSeatMove, type SeatDragSource, type SeatDropTarget } from '../../hooks/seatDropPlan';
 import { battlefieldRows, moveDestinations, moveTarget, positionCount, type MoveBoard } from './moveCardsTarget';

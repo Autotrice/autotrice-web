@@ -28,13 +28,13 @@ import {
   ServerInfo_PromptSchema,
   ServerInfo_Zone_ZoneType,
   type GameEvent,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import { Route, Routes } from 'react-router-dom';
 
-import { attachResponseHandlers, createStore } from '@cockatrice/datatrice';
-import { ZoneName } from '@cockatrice/sockatrice';
+import { attachResponseHandlers, createStore } from '@autotrice/data';
+import { ZoneName } from '@autotrice/sockatrice';
 // eslint-disable-next-line @typescript-eslint/no-restricted-imports -- the test drives a real client through the replay sink
-import { WebClient } from '@cockatrice/sockatrice';
+import { WebClient } from '@autotrice/sockatrice';
 import {
   makeCard,
   makeGameEntry,
@@ -42,7 +42,7 @@ import {
   makePlayerEntry,
   makePlayerProperties,
   makeZoneEntry,
-} from '@cockatrice/datatrice/testing';
+} from '@autotrice/data/testing';
 import { closeReplay, getOpenedReplay, getOpenedReplays, openReplay, parseReplay } from '@app/services';
 import { rootReducerMap, type RootState } from '@app/store';
 import { ShortcutProvider } from '@app/feature-widgets/shortcuts';

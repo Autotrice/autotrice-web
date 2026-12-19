@@ -1,9 +1,9 @@
 import { useEffect, useMemo } from 'react';
 
-import { useWebClient } from '@cockatrice/datatrice/react';
-import { server } from '@cockatrice/datatrice';
+import { useWebClient } from '@autotrice/data/react';
+import { server } from '@autotrice/data';
 import { useAppSelector } from '@app/store';
-import { ServerInfo_User } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_User } from '@autotrice/sockatrice/generated';
 import { useSignOut } from '@app/hooks';
 export interface Account {
   buddyList: ServerInfo_User[];

@@ -1,5 +1,5 @@
 ---
-'@cockatrice/webatrice': patch
+'@autotrice/web': patch
 ---
 
 Identify the real Webatrice build to Servatrice and explain two login rejections.

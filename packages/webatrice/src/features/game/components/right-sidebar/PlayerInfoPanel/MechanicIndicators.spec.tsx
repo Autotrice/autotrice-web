@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react';
 import { create } from '@bufbuild/protobuf';
-import { ServerInfo_CardSchema, ServerInfo_CardCounterSchema } from '@cockatrice/sockatrice/generated';
-import { makeZoneEntry } from '@cockatrice/datatrice/testing';
+import { ServerInfo_CardSchema, ServerInfo_CardCounterSchema } from '@autotrice/sockatrice/generated';
+import { makeZoneEntry } from '@autotrice/data/testing';
 
 import { renderWithProviders } from '../../../../../__test-utils__';
 import { renderSeatCell, type SeatGameSpec } from '../../../__test-utils__/seatFixtures';

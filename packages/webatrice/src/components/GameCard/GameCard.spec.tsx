@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { makeGame, makeUser } from '@cockatrice/datatrice/testing';
+import { makeGame, makeUser } from '@autotrice/data/testing';
 
 import * as gameCardModel from './gameCardModel';
 import GameCard from './GameCard';

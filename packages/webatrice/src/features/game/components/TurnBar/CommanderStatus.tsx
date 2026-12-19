@@ -2,8 +2,8 @@ import { useRef, useState } from 'react';
 import { ChevronDown, Compass, Crown, Landmark } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import { games } from '@cockatrice/datatrice';
-import { Command_SetDesignation_Designation } from '@cockatrice/sockatrice/generated';
+import { games } from '@autotrice/data';
+import { Command_SetDesignation_Designation } from '@autotrice/sockatrice/generated';
 import { useAppSelector } from '@app/store';
 import { type MenuAnchor } from '@app/components';
 import { cx } from '@app/utils';

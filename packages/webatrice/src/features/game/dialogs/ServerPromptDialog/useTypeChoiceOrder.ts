@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 
-import { games } from '@cockatrice/datatrice';
-import { ZoneName } from '@cockatrice/sockatrice';
-import type { ServerInfo_Prompt } from '@cockatrice/sockatrice/generated';
+import { games } from '@autotrice/data';
+import { ZoneName } from '@autotrice/sockatrice';
+import type { ServerInfo_Prompt } from '@autotrice/sockatrice/generated';
 
 import { lookupCardsCached, parseCod } from '@app/services';
 import { useAppSelector } from '@app/store';

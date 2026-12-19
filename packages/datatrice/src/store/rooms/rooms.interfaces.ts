@@ -1,4 +1,4 @@
-import type { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import type { WebsocketTypes } from '@autotrice/sockatrice/types';
 import { App, Enriched } from '../../types';
 
 export interface RoomsState {

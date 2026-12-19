@@ -2,13 +2,13 @@ import '../../src/polyfills';
 
 import { Suspense, useEffect } from 'react';
 import { create } from '@bufbuild/protobuf';
-import { rooms } from '@cockatrice/datatrice';
-import { Event_RoomSaySchema } from '@cockatrice/sockatrice/generated';
+import { rooms } from '@autotrice/data';
+import { Event_RoomSaySchema } from '@autotrice/sockatrice/generated';
 import { createRoot } from 'react-dom/client';
 import { StyledEngineProvider } from '@mui/material/styles';
 
-import { DatatriceProvider, WebClientProvider } from '@cockatrice/datatrice/react';
-import { makeUser } from '@cockatrice/datatrice/testing';
+import { DatatriceProvider, WebClientProvider } from '@autotrice/data/react';
+import { makeUser } from '@autotrice/data/testing';
 import { extensions, useAppDispatch } from '@app/store';
 import { AppThemeProvider } from '@app/components';
 import { currentMaxExpandedChats, dispatchChatDock } from '@app/hooks';

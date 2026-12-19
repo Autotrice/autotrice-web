@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { games } from '@cockatrice/datatrice';
-import { ZoneName } from '@cockatrice/sockatrice';
+import { games } from '@autotrice/data';
+import { ZoneName } from '@autotrice/sockatrice';
 import {
   Response_CombatDamagePlan_Issue_Severity as Severity,
   type CombatAssignment,
   type Response_CombatDamagePlan,
   type Response_CombatDamagePlan_PlayerTotal,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import { useAppSelector } from '@app/store';
 import { cx } from '@app/utils';
 

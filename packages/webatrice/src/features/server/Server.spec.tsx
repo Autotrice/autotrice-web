@@ -3,10 +3,10 @@ import { act, fireEvent, screen, within } from '@testing-library/react';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import { create } from '@bufbuild/protobuf';
 
-import { rooms } from '@cockatrice/datatrice';
+import { rooms } from '@autotrice/data';
 import { getExpandedChats } from '@app/hooks';
-import { makeGame, makeUser } from '@cockatrice/datatrice/testing';
-import { ServerInfo_RoomSchema } from '@cockatrice/sockatrice/generated';
+import { makeGame, makeUser } from '@autotrice/data/testing';
+import { ServerInfo_RoomSchema } from '@autotrice/sockatrice/generated';
 
 import {
   renderWithProviders,
@@ -17,8 +17,8 @@ import {
 
 const hoisted = vi.hoisted(() => ({ mockWebClient: undefined as any }));
 
-vi.mock('@cockatrice/datatrice/react', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@cockatrice/datatrice/react')>();
+vi.mock('@autotrice/data/react', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@autotrice/data/react')>();
   return { ...actual, useWebClient: () => hoisted.mockWebClient };
 });
 

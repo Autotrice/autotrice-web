@@ -1,9 +1,9 @@
 import { useCallback, useState } from 'react';
 import { generatePath, useNavigate } from 'react-router-dom';
 
-import { games, rooms, type JoinGameError } from '@cockatrice/datatrice';
-import { useWebClient } from '@cockatrice/datatrice/react';
-import type { Event_GameJoined, ServerInfo_Game } from '@cockatrice/sockatrice/generated';
+import { games, rooms, type JoinGameError } from '@autotrice/data';
+import { useWebClient } from '@autotrice/data/react';
+import type { Event_GameJoined, ServerInfo_Game } from '@autotrice/sockatrice/generated';
 import { useAppDispatch, useAppSelector } from '@app/store';
 import { RouteEnum } from '@app/types';
 

@@ -1,8 +1,8 @@
-import { ZoneName } from '@cockatrice/sockatrice';
+import { ZoneName } from '@autotrice/sockatrice';
 import { createSelector, lruMemoize } from '@reduxjs/toolkit';
 import { dequal } from 'dequal';
 import { Enriched } from '../../types';
-import { ServerInfo_Card, ServerInfo_Combat, ServerInfo_Combat_Attack } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_Card, ServerInfo_Combat, ServerInfo_Combat_Attack } from '@autotrice/sockatrice/generated';
 import { GamesState, IncomingReveal } from './game.interfaces';
 import { type Playmat, playmatFromParams } from './playmat';
 

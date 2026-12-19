@@ -6,7 +6,7 @@ applyTo: "packages/webatrice/src/store/**"
 
 Applies in addition to [webatrice.instructions.md](webatrice.instructions.md) when editing `packages/webatrice/src/store/`.
 
-Webatrice's `src/store/` holds exactly two host-level extension slices: `action` and `shortcuts`. They mount on Datatrice's root reducer via `<DatatriceProvider extensions={extensions}>` from [src/store/index.ts](../../packages/webatrice/src/store/index.ts). The `server`, `rooms`, and `games` slices live in **Datatrice** — consume via `import { server, rooms, games } from '@cockatrice/datatrice'`.
+Webatrice's `src/store/` holds exactly two host-level extension slices: `action` and `shortcuts`. They mount on Datatrice's root reducer via `<DatatriceProvider extensions={extensions}>` from [src/store/index.ts](../../packages/webatrice/src/store/index.ts). The `server`, `rooms`, and `games` slices live in **Datatrice** — consume via `import { server, rooms, games } from '@autotrice/data'`.
 
 ## Slices owned by Webatrice
 
@@ -15,7 +15,7 @@ Webatrice's `src/store/` holds exactly two host-level extension slices: `action`
 
 ## Slices owned by Datatrice
 
-The `server`, `rooms`, and `games` slices live in the `@cockatrice/datatrice` package — namespace-imported as `server`, `rooms`, `games` (e.g. `server.Selectors.X`, `rooms.Actions.Y`, `games.Types.Z`).
+The `server`, `rooms`, and `games` slices live in the `@autotrice/data` package — namespace-imported as `server`, `rooms`, `games` (e.g. `server.Selectors.X`, `rooms.Actions.Y`, `games.Types.Z`).
 
 Reducer-author hazards (proto3 unset, Immer doesn't draft protobuf-es messages, sparse-merge `UPDATE_ROOMS`, `mergeSetFields`, etc.) live in the Datatrice repo's `store.instructions.md` and `game.instructions.md`. Do not duplicate the rules here — when working in Webatrice, you're consuming these slices, not authoring them.
 

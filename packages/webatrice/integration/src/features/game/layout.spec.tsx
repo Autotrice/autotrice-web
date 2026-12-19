@@ -2,7 +2,7 @@ import { act, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { store } from '../../helpers/setup';
-import { games } from '@cockatrice/datatrice';
+import { games } from '@autotrice/data';
 
 import { Game } from '@app/features/game';
 import { renderFeatureScreen } from '../helpers';

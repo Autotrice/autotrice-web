@@ -1,6 +1,6 @@
 import { fireEvent, screen } from '@testing-library/react';
-import { games } from '@cockatrice/datatrice';
-import { Command_SetDesignation_Designation } from '@cockatrice/sockatrice/generated';
+import { games } from '@autotrice/data';
+import { Command_SetDesignation_Designation } from '@autotrice/sockatrice/generated';
 
 import { createMockWebClient, renderWithProviders } from '../../../../__test-utils__';
 import { buildSeatGameState, type SeatGameSpec } from '../../__test-utils__/seatFixtures';

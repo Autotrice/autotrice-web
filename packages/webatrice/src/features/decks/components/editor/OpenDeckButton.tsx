@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { generatePath, useNavigate } from 'react-router-dom';
 import { FolderOpen } from 'lucide-react';
 
-import { server } from '@cockatrice/datatrice';
+import { server } from '@autotrice/data';
 import { Button } from '@app/components';
 import { DialogShell } from '@app/dialogs';
 import { usePreference } from '@app/hooks';

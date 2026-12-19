@@ -1,6 +1,6 @@
-import { ZoneName } from '@cockatrice/sockatrice';
-import { makeGameEntry, makePlayerEntry, makePlayerProperties, makeZoneEntry } from '@cockatrice/datatrice/testing';
-import type { GameEntry } from '@cockatrice/datatrice';
+import { ZoneName } from '@autotrice/sockatrice';
+import { makeGameEntry, makePlayerEntry, makePlayerProperties, makeZoneEntry } from '@autotrice/data/testing';
+import type { GameEntry } from '@autotrice/data';
 import type { Mock } from 'vitest';
 
 import { createMockWebClient } from '../../../__test-utils__';

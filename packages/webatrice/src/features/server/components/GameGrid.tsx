@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import type { Game, Room } from '@cockatrice/datatrice';
+import type { Game, Room } from '@autotrice/data';
 
 export type RenderGameCard = (room: Room, game: Game) => ReactNode;
 

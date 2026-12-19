@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 
-import type { games } from '@cockatrice/datatrice';
+import type { games } from '@autotrice/data';
 import { PlaymatImage } from '@app/components';
 import type { Size } from '@app/utils';
 

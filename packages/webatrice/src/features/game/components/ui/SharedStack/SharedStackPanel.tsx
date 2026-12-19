@@ -3,9 +3,9 @@ import { useForkRef } from '@mui/material/utils';
 import { AlertTriangle, Check, GripHorizontal, Layers, Sparkles, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import { games } from '@cockatrice/datatrice';
-import { ZoneName } from '@cockatrice/sockatrice';
-import type { MoveCardParams } from '@cockatrice/sockatrice/generated';
+import { games } from '@autotrice/data';
+import { ZoneName } from '@autotrice/sockatrice';
+import type { MoveCardParams } from '@autotrice/sockatrice/generated';
 import { lookupCard } from '@app/services';
 import { useAppSelector } from '@app/store';
 import { usePreference } from '@app/hooks';

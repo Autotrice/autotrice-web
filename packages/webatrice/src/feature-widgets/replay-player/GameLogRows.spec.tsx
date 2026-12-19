@@ -1,5 +1,5 @@
 import { act, screen } from '@testing-library/react';
-import type { GameMessage } from '@cockatrice/datatrice';
+import type { GameMessage } from '@autotrice/data';
 
 import { renderWithProviders } from '../../__test-utils__';
 import { testI18n } from '../../__test-utils__/renderWithProviders';

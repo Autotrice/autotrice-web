@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 
-import { makeServerState } from '@cockatrice/datatrice/testing';
+import { makeServerState } from '@autotrice/data/testing';
 
 import { createMockWebClient, renderWithProviders } from '../../../../__test-utils__';
 import ChangeArtDialog from './ChangeArtDialog';

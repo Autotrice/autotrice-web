@@ -9,8 +9,8 @@ import {
   Response_GetUserInfoSchema,
   Response_ResponseCode,
   ServerInfo_UserSchema,
-} from '@cockatrice/sockatrice/generated';
-import { server } from '@cockatrice/datatrice';
+} from '@autotrice/sockatrice/generated';
+import { server } from '@autotrice/data';
 
 import { Account } from '@app/features/account';
 

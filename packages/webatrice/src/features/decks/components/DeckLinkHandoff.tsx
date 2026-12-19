@@ -2,7 +2,7 @@ import { useContext, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Download, ExternalLink, Loader2 } from 'lucide-react';
 
-import { WebClientContext } from '@cockatrice/datatrice/react';
+import { WebClientContext } from '@autotrice/data/react';
 
 import { fallbackText, fetchableProvider, PROVIDER_NAMES, type FetchedDeck } from '../deckLinkImport';
 import { parseDeckUrl } from '../deckServices';

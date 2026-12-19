@@ -15,8 +15,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { act, waitFor } from '@testing-library/react';
-import { ZoneName } from '@cockatrice/sockatrice';
-import { makeCard } from '@cockatrice/datatrice/testing';
+import { ZoneName } from '@autotrice/sockatrice';
+import { makeCard } from '@autotrice/data/testing';
 import { CardDTO, lookupCard } from '@app/services';
 
 import { cockatriceXmlParser } from '../../../services/cardDatabase/CockatriceXmlParser';

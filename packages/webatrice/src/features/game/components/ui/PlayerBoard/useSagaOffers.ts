@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { games } from '@cockatrice/datatrice';
+import { games } from '@autotrice/data';
 import { useAppSelector } from '@app/store';
 import { usePreference } from '@app/hooks';
 

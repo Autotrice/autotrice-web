@@ -1,6 +1,6 @@
 import { create } from '@bufbuild/protobuf';
 
-import { Response_WarnListSchema } from '@cockatrice/sockatrice/generated';
+import { Response_WarnListSchema } from '@autotrice/sockatrice/generated';
 
 import { toWarningOptions } from './warningOptions';
 

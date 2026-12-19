@@ -1,9 +1,9 @@
 import { create } from '@bufbuild/protobuf';
 import { act, renderHook } from '@testing-library/react';
 import { combineReducers } from '@reduxjs/toolkit';
-import { games, server } from '@cockatrice/datatrice';
-import { makeGameEntry, makePlayerEntry, makePlayerProperties, makeServerState } from '@cockatrice/datatrice/testing';
-import { ServerInfo_PlayerPropertiesSchema } from '@cockatrice/sockatrice/generated';
+import { games, server } from '@autotrice/data';
+import { makeGameEntry, makePlayerEntry, makePlayerProperties, makeServerState } from '@autotrice/data/testing';
+import { ServerInfo_PlayerPropertiesSchema } from '@autotrice/sockatrice/generated';
 import { DEFAULT_PLAYMAT_SETTINGS, PlaymatFallbackBehavior, PlaymatMode, setPlaymatSettings, settingsStore } from '@app/hooks';
 import { SettingDTO } from '@app/services';
 import { actionReducer } from '../../../store/actions';

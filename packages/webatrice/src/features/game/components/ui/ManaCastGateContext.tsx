@@ -1,9 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useStore } from 'react-redux';
 
-import { games } from '@cockatrice/datatrice';
-import { ZoneName, isBuiltinZone, type GameCommands } from '@cockatrice/sockatrice';
-import type { MoveCardParams } from '@cockatrice/sockatrice/generated';
+import { games } from '@autotrice/data';
+import { ZoneName, isBuiltinZone, type GameCommands } from '@autotrice/sockatrice';
+import type { MoveCardParams } from '@autotrice/sockatrice/generated';
 import { lookupCard } from '@app/services';
 import { useAppSelector, type RootState } from '@app/store';
 

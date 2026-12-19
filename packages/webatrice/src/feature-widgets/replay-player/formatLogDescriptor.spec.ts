@@ -1,7 +1,7 @@
 import i18next from 'i18next';
 import ICU from 'i18next-icu';
-import { CardAttribute } from '@cockatrice/sockatrice/generated';
-import type { LogDescriptor } from '@cockatrice/datatrice';
+import { CardAttribute } from '@autotrice/sockatrice/generated';
+import type { LogDescriptor } from '@autotrice/data';
 import logText from './formatLogDescriptor.i18n.json';
 import phaseText from '../../utils/phaseLabels.i18n.json';
 import { phaseLabel } from '@app/utils';

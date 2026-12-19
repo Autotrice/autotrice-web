@@ -1,4 +1,4 @@
-import { makeGame } from '@cockatrice/datatrice/testing';
+import { makeGame } from '@autotrice/data/testing';
 
 import { makeUser } from '../../__test-utils__';
 import { activityOf, minutesSince, rowAction } from './buddyActivity';

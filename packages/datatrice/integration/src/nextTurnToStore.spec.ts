@@ -1,8 +1,8 @@
-import '@cockatrice/sockatrice/testing/setup-hooks';
+import '@autotrice/sockatrice/testing/setup-hooks';
 import { create, setExtension } from '@bufbuild/protobuf';
-import { GameCommands } from '@cockatrice/sockatrice';
-import * as Data from '@cockatrice/sockatrice/generated';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { GameCommands } from '@autotrice/sockatrice';
+import * as Data from '@autotrice/sockatrice/generated';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 import {
   buildResponse,
   buildResponseMessage,
@@ -11,7 +11,7 @@ import {
   findLastGameCommand,
   getMockWebSocket,
   getWebClient,
-} from '@cockatrice/sockatrice/testing';
+} from '@autotrice/sockatrice/testing';
 import { describe, expect, it, vi } from 'vitest';
 import { attachResponseHandlers, createStore, games } from '../../src';
 import { makeGameEntry, makePlayerEntry, makePlayerProperties, makeState } from '../../src/testing/fixtures/games';

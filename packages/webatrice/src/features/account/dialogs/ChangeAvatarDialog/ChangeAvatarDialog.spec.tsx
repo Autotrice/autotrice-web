@@ -1,5 +1,5 @@
 import { act, fireEvent, screen } from '@testing-library/react';
-import { Response_ResponseCode } from '@cockatrice/sockatrice/generated';
+import { Response_ResponseCode } from '@autotrice/sockatrice/generated';
 
 import { connectedState, renderWithProviders } from '../../../../__test-utils__';
 

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
-import { games } from '@cockatrice/datatrice';
-import { ZoneName } from '@cockatrice/sockatrice';
+import { games } from '@autotrice/data';
+import { ZoneName } from '@autotrice/sockatrice';
 import { useAppSelector } from '@app/store';
 
 import { useGameId } from '../components/ui/GameIdContext';

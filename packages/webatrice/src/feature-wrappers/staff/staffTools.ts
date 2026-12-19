@@ -1,6 +1,6 @@
 import { Code2, ImageOff, ScrollText, ServerCog, ShieldAlert, UserSearch, Users, type LucideIcon } from 'lucide-react';
 
-import { server, ServerCapability } from '@cockatrice/datatrice';
+import { server, ServerCapability } from '@autotrice/data';
 import { canReadLogs, isAdmin, isDeveloper, isModerator, type UserLevelPredicate } from '@app/hooks';
 import { RouteEnum } from '@app/types';
 

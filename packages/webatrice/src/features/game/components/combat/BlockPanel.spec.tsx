@@ -1,8 +1,8 @@
 import { create } from '@bufbuild/protobuf';
 import { fireEvent, screen, act } from '@testing-library/react';
-import { games, Phase } from '@cockatrice/datatrice';
-import { makeCard } from '@cockatrice/datatrice/testing';
-import { Command_ConfirmCombat_Step, ServerInfo_CombatSchema } from '@cockatrice/sockatrice/generated';
+import { games, Phase } from '@autotrice/data';
+import { makeCard } from '@autotrice/data/testing';
+import { Command_ConfirmCombat_Step, ServerInfo_CombatSchema } from '@autotrice/sockatrice/generated';
 
 import { createMockWebClient, renderWithProviders } from '../../../../__test-utils__';
 import { buildSeatGameState, type SeatGameSpec } from '../../__test-utils__/seatFixtures';

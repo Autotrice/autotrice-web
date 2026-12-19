@@ -1,5 +1,5 @@
 ---
-'@cockatrice/webatrice': minor
+'@autotrice/web': minor
 ---
 
 The deck pages catch up with desktop's deck editor and deck storage:

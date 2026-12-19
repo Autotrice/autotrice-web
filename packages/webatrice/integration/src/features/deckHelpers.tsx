@@ -13,7 +13,7 @@ import {
   ServerInfo_DeckStorage_FolderSchema,
   ServerInfo_DeckStorage_TreeItemSchema,
   type ServerInfo_DeckStorage_TreeItem,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 
 import { findAllSessionCommands, findLastSessionCommand } from '../helpers/command-capture';
 import { buildResponse, buildResponseMessage, deliverMessage } from '../helpers/protobuf-builders';

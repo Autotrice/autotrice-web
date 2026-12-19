@@ -1,5 +1,5 @@
-import { server } from '@cockatrice/datatrice';
-import type { Event_UserMessage } from '@cockatrice/sockatrice/generated';
+import { server } from '@autotrice/data';
+import type { Event_UserMessage } from '@autotrice/sockatrice/generated';
 
 import type { RootState } from '@app/store';
 import { chatFilterVerdicts, visiblePrivateMessages, type PrivateMessageFilter } from '@app/utils';

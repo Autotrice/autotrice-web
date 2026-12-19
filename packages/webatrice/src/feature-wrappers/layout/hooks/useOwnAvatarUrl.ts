@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 
-import { server } from '@cockatrice/datatrice';
+import { server } from '@autotrice/data';
 import { useAppSelector } from '@app/store';
 
 export function avatarDataUri(bmp: Uint8Array | undefined | null): string | null {

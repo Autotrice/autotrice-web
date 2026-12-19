@@ -1,7 +1,7 @@
 import { Fragment, memo, useCallback } from 'react';
 import { ChevronDown, ChevronRight, MessageSquare, Swords } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { ServerInfo_User } from '@cockatrice/sockatrice/generated';
+import type { ServerInfo_User } from '@autotrice/sockatrice/generated';
 
 import { Avatar, IconButton, Panel, SectionLabel, TextInput, UserDisplay, VirtualRows } from '@app/components';
 import { useUserGames } from '@app/feature-widgets/user-games';

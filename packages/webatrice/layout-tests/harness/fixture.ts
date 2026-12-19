@@ -1,10 +1,10 @@
 import { create } from '@bufbuild/protobuf';
 import {
   ServerInfo_CardCounterSchema, ServerInfo_CombatSchema, ServerInfo_PromptSchema, colorSchema,
-} from '@cockatrice/sockatrice/generated';
-import type { ServerInfo_Card } from '@cockatrice/sockatrice/generated';
-import { ZoneName } from '@cockatrice/sockatrice';
-import type { GameEntry, PlayerEntry } from '@cockatrice/datatrice';
+} from '@autotrice/sockatrice/generated';
+import type { ServerInfo_Card } from '@autotrice/sockatrice/generated';
+import { ZoneName } from '@autotrice/sockatrice';
+import type { GameEntry, PlayerEntry } from '@autotrice/data';
 import {
   makeCard,
   makeCounter,
@@ -14,7 +14,7 @@ import {
   makePlayerProperties,
   makeUser,
   makeZoneEntry,
-} from '@cockatrice/datatrice/testing';
+} from '@autotrice/data/testing';
 
 type Row = 0 | 1 | 2;
 interface Perm { name: string; row: Row; tapped?: boolean; pt?: string; counters?: number; copies?: number }

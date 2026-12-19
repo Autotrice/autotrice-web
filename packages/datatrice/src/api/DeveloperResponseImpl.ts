@@ -1,6 +1,6 @@
 import type { Store } from '@reduxjs/toolkit';
-import { Response_GetServerStats } from '@cockatrice/sockatrice/generated';
-import type { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { Response_GetServerStats } from '@autotrice/sockatrice/generated';
+import type { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 import { Actions as ServerActions } from '../store/server/server.actions';
 

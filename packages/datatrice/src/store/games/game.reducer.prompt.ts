@@ -1,5 +1,5 @@
 import type { CaseReducer, PayloadAction } from '@reduxjs/toolkit';
-import type { ServerInfo_Prompt } from '@cockatrice/sockatrice/generated';
+import type { ServerInfo_Prompt } from '@autotrice/sockatrice/generated';
 
 import { withEventTime, type EventTime } from './game.actionTime';
 import { GamesState } from './game.interfaces';

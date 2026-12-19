@@ -1,4 +1,4 @@
-import type { Enriched } from '@cockatrice/datatrice';
+import type { Enriched } from '@autotrice/data';
 
 export interface MyOpenGame {
   gameId: number;

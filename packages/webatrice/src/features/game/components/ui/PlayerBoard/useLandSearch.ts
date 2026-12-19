@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ZoneName } from '@cockatrice/sockatrice';
+import { ZoneName } from '@autotrice/sockatrice';
 
 import { tableRowToGridY } from '../../battlefield/Battlefield/cardPlacement';
 import type { QueryCardSupportFn } from '../GameBoardCell/useCardSupportCommands';

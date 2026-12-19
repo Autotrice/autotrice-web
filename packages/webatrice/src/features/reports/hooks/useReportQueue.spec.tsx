@@ -1,7 +1,7 @@
 import { act } from '@testing-library/react';
 import { create } from '@bufbuild/protobuf';
-import { server } from '@cockatrice/datatrice';
-import { Response_ReportStatsSchema, Response_ReportUserInfoSchema } from '@cockatrice/sockatrice/generated';
+import { server } from '@autotrice/data';
+import { Response_ReportStatsSchema, Response_ReportUserInfoSchema } from '@autotrice/sockatrice/generated';
 import { createMockWebClient, renderWithProviders } from '../../../__test-utils__';
 import { makeReport, reportsRootState } from '../__mocks__/reportState';
 import { useReportQueue, type ReportQueue } from './useReportQueue';

@@ -1,4 +1,4 @@
-import { ScryfallImageSize } from '@cockatrice/datatrice';
+import { ScryfallImageSize } from '@autotrice/data';
 
 import type { PrintingSummary } from '../cards/catalog/types';
 import { getScryfallUrlByExactName, getScryfallUrlById, isScryfallId } from '../scryfall';

@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { games } from '@cockatrice/datatrice';
-import { useWebClient } from '@cockatrice/datatrice/react';
-import { ZoneName } from '@cockatrice/sockatrice';
+import { games } from '@autotrice/data';
+import { useWebClient } from '@autotrice/data/react';
+import { ZoneName } from '@autotrice/sockatrice';
 import { DialogShell } from '@app/dialogs';
 import { useAppSelector } from '@app/store';
 

@@ -1,5 +1,5 @@
 {
-  "name": "@cockatrice/datatrice",
+  "name": "@autotrice/data",
   "version": "4.5.0",
   "description": "Redux Toolkit server-data layer for Sockatrice-based webclients",
   "license": "GPL-2.0-or-later",
@@ -60,7 +60,7 @@
   "peerDependencies": {
     "@bufbuild/protobuf": "^2.17.0",
     "@reduxjs/toolkit": "^2.16.0",
-    "@cockatrice/sockatrice": "^4.0.0"
+    "@autotrice/sockatrice": "^4.0.0"
   },
   "peerDependenciesMeta": {
     "react": {
@@ -72,7 +72,7 @@
   },
   "devDependencies": {
     "@bufbuild/protobuf": "^2.17.0",
-    "@cockatrice/sockatrice": "^4.0.0",
+    "@autotrice/sockatrice": "^4.0.0",
     "@eslint/js": "^9.39.5",
     "@reduxjs/toolkit": "^2.16.0",
     "@testing-library/react": "^16.3.3",

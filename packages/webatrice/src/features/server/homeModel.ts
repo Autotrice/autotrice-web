@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next';
 
-import type { Game, Room } from '@cockatrice/datatrice';
-import type { ServerInfo_DeckStorage_Folder, ServerInfo_User } from '@cockatrice/sockatrice/generated';
+import type { Game, Room } from '@autotrice/data';
+import type { ServerInfo_DeckStorage_Folder, ServerInfo_User } from '@autotrice/sockatrice/generated';
 import { hasOpenSeat } from '@app/components';
 import { flattenBackendDecks } from '@app/hooks';
 import type { RecentDeck } from '@app/services';

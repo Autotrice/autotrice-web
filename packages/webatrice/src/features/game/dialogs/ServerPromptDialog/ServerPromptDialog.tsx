@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { Timer, X } from 'lucide-react';
 
-import { ServerInfo_Prompt_Kind } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_Prompt_Kind } from '@autotrice/sockatrice/generated';
 
 import { useFloatingPanelGeometry } from '../shared/useFloatingPanelGeometry';
 import CardPickBody from './CardPickBody';

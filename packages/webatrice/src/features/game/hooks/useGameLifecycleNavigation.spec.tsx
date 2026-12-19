@@ -4,7 +4,7 @@ import { combineReducers, configureStore } from '@reduxjs/toolkit';
 import { Provider } from 'react-redux';
 import { MemoryRouter } from 'react-router-dom';
 
-import { games } from '@cockatrice/datatrice';
+import { games } from '@autotrice/data';
 
 import { actionReducer } from '../../../store/actions/actionReducer';
 import { ToastProvider } from '../../../components/Toast/ToastContext';

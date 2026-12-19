@@ -1,8 +1,8 @@
 import { act, waitFor } from '@testing-library/react';
 import { create } from '@bufbuild/protobuf';
 
-import { server } from '@cockatrice/datatrice';
-import { ServerInfo_DeckStorage_TreeItemSchema, ServerInfo_User_UserLevelFlag } from '@cockatrice/sockatrice/generated';
+import { server } from '@autotrice/data';
+import { ServerInfo_DeckStorage_TreeItemSchema, ServerInfo_User_UserLevelFlag } from '@autotrice/sockatrice/generated';
 import { importReplayFiles, lookupCards, parseCod } from '@app/services';
 import { hasUnloadRisk } from '../../../services/unloadGuard';
 

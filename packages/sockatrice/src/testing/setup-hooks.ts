@@ -10,9 +10,9 @@
 // Reference this module from `vitest.integration.config.ts` `setupFiles`
 // (Sockatrice itself does so). Downstream consumers (e.g. Webatrice
 // integration tests) can either reference this file directly via
-// `@cockatrice/sockatrice/testing/setup-hooks` in their own vitest config or
+// `@autotrice/sockatrice/testing/setup-hooks` in their own vitest config or
 // compose the equivalent setup with the exported primitives from
-// `@cockatrice/sockatrice/testing` (`installMockWebSocket`,
+// `@autotrice/sockatrice/testing` (`installMockWebSocket`,
 // `createWebClientForTest`, `_resetAll`).
 
 import { afterEach, beforeEach, vi } from 'vitest';

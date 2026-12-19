@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
-import type { ServerInfo_PlayState } from '@cockatrice/sockatrice/generated';
-import { games } from '@cockatrice/datatrice';
+import type { ServerInfo_PlayState } from '@autotrice/sockatrice/generated';
+import { games } from '@autotrice/data';
 
 import { useAppSelector } from '@app/store';
 

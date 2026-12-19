@@ -6,7 +6,7 @@ import { z } from 'zod';
 import type { TFunction } from 'i18next';
 import { AlertTriangle, Plus, RefreshCw, Trash2, X } from 'lucide-react';
 
-import type { Response_CardArtRuleEntry } from '@cockatrice/sockatrice/generated';
+import type { Response_CardArtRuleEntry } from '@autotrice/sockatrice/generated';
 import { Button, Chip, IconButton } from '@app/components';
 import {
   fieldClass,

@@ -11,8 +11,8 @@ import {
   ServerInfo_Room,
   ServerInfo_RoomSchema,
   ServerInfo_User_UserLevelFlag,
-} from '@cockatrice/sockatrice/generated';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+} from '@autotrice/sockatrice/generated';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 import { create } from '@bufbuild/protobuf';
 import { serverReducer, MAX_USER_MESSAGES, MAX_NOTIFICATIONS } from './server.reducer';
 import { Actions } from './server.actions';

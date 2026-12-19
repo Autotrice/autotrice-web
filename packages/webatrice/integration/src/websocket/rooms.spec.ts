@@ -27,10 +27,10 @@ import {
   ServerInfo_Room,
   ServerInfo_RoomSchema,
   ServerInfo_UserSchema,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import { store } from '../helpers/setup';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
-import { RoomCommands, SessionCommands } from '@cockatrice/sockatrice';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
+import { RoomCommands, SessionCommands } from '@autotrice/sockatrice';
 
 import { connectAndHandshake, getMockWebSocket, getWebClient } from '../helpers/setup';
 import {

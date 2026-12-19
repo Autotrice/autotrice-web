@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
-import { ZoneName, type ZoneNameValue } from '@cockatrice/sockatrice';
-import { games } from '@cockatrice/datatrice';
+import { ZoneName, type ZoneNameValue } from '@autotrice/sockatrice';
+import { games } from '@autotrice/data';
 import { useAppSelector } from '@app/store';
 import { useMenuShortcut } from '@app/feature-widgets/shortcuts';
 import { useBoardAnimations, usePreference } from '@app/hooks';

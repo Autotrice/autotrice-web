@@ -1,4 +1,4 @@
-import type { ServerInfo_PlayerProperties_PlaymatParams } from '@cockatrice/sockatrice/generated';
+import type { ServerInfo_PlayerProperties_PlaymatParams } from '@autotrice/sockatrice/generated';
 
 export interface PlaymatParams {
   marginPctL: number;

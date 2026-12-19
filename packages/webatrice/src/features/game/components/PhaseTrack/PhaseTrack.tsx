@@ -15,7 +15,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
-import { Phase, games } from '@cockatrice/datatrice';
+import { Phase, games } from '@autotrice/data';
 import type { MenuAnchor } from '@app/components';
 import { useAppSelector } from '@app/store';
 import { cx } from '@app/utils';

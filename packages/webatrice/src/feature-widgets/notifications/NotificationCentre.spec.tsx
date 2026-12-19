@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { Route, Routes } from 'react-router-dom';
-import { rooms } from '@cockatrice/datatrice';
-import { Event_RoomSay_RoomMessageType } from '@cockatrice/sockatrice/generated';
+import { rooms } from '@autotrice/data';
+import { Event_RoomSay_RoomMessageType } from '@autotrice/sockatrice/generated';
 
 import { connectedWithRoomsState, renderWithProviders } from '../../__test-utils__';
 import NotificationBell from './NotificationBell';

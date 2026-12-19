@@ -7,8 +7,8 @@
 // Type-only: this module must not construct requests.
 
 import type { FoilFinish } from '@app/types';
-import type { ZoneNameValue } from '@cockatrice/sockatrice';
-import type { MoveCardParams } from '@cockatrice/sockatrice/generated';
+import type { ZoneNameValue } from '@autotrice/sockatrice';
+import type { MoveCardParams } from '@autotrice/sockatrice/generated';
 import type { ColorRGBA } from '@app/types';
 
 import type { BattlefieldSlot } from '../../battlefield/Battlefield/battlefieldLayout';

@@ -1,4 +1,4 @@
-import type { ServerInfo_User } from '@cockatrice/sockatrice/generated';
+import type { ServerInfo_User } from '@autotrice/sockatrice/generated';
 
 export type InviteRow =
   | { kind: 'header'; section: 'buddies' | 'online' }

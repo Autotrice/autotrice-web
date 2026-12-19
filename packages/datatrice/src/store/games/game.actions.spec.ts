@@ -1,4 +1,4 @@
-﻿import { create } from '@bufbuild/protobuf';
+import { create } from '@bufbuild/protobuf';
 import {
   Event_AttachCardSchema,
   Event_ChangeZonePropertiesSchema,
@@ -20,7 +20,7 @@ import {
   Event_SetCardCounterSchema,
   Event_SetCounterSchema,
   Event_ShuffleSchema,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import { Actions } from './game.actions';
 import {
   makeArrow,

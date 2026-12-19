@@ -1,8 +1,8 @@
 import { act, fireEvent } from '@testing-library/react';
-import { ZoneName } from '@cockatrice/sockatrice';
-import type { Response_ValidTargets } from '@cockatrice/sockatrice/generated';
-import { games } from '@cockatrice/datatrice';
-import { makeCard } from '@cockatrice/datatrice/testing';
+import { ZoneName } from '@autotrice/sockatrice';
+import type { Response_ValidTargets } from '@autotrice/sockatrice/generated';
+import { games } from '@autotrice/data';
+import { makeCard } from '@autotrice/data/testing';
 import { PREFERENCE_DEFAULTS } from '@app/types';
 
 import { usePreferences } from '../../../hooks/useSettings';

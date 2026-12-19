@@ -1,4 +1,4 @@
-# @cockatrice/datatrice
+# @autotrice/data
 
 ## 4.5.0
 

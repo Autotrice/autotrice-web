@@ -1,8 +1,8 @@
 import { create } from '@bufbuild/protobuf';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 import { attachResponseHandlers, createStore } from '../../src';
-import { ServerInfo_GameSchema, ServerInfo_RoomSchema, ServerInfo_UserSchema } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_GameSchema, ServerInfo_RoomSchema, ServerInfo_UserSchema } from '@autotrice/sockatrice/generated';
 
 // Integration: realistic protocol sequences spanning ≥2 slices. Each `it`
 // walks the bridge through a multi-step user journey and asserts the

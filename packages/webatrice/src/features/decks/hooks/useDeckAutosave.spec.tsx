@@ -1,10 +1,10 @@
 import { act } from '@testing-library/react';
 
-import { server } from '@cockatrice/datatrice';
+import { server } from '@autotrice/data';
 import { create } from '@bufbuild/protobuf';
-import { Response_ResponseCode, ServerInfo_DeckStorage_TreeItemSchema } from '@cockatrice/sockatrice/generated';
-import type { WebClient } from '@cockatrice/sockatrice';
-import type { CommandFailedPayload } from '@cockatrice/datatrice';
+import { Response_ResponseCode, ServerInfo_DeckStorage_TreeItemSchema } from '@autotrice/sockatrice/generated';
+import type { WebClient } from '@autotrice/sockatrice';
+import type { CommandFailedPayload } from '@autotrice/data';
 
 import { connectedState, createMockWebClient, renderWithProviders } from '../../../__test-utils__';
 import {

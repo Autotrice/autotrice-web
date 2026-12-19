@@ -1,5 +1,5 @@
 import { clone, create } from '@bufbuild/protobuf';
-import { ServerInfo_RoomSchema, ServerInfo_UserSchema } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_RoomSchema, ServerInfo_UserSchema } from '@autotrice/sockatrice/generated';
 
 import { createStore } from './createStore';
 import { Actions as ServerActions } from './server';

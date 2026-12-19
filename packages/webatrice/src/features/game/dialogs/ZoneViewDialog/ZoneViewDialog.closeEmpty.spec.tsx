@@ -1,5 +1,5 @@
-import { ZoneName } from '@cockatrice/sockatrice';
-import { makeCard } from '@cockatrice/datatrice/testing';
+import { ZoneName } from '@autotrice/sockatrice';
+import { makeCard } from '@autotrice/data/testing';
 
 import { renderWithProviders } from '../../../../__test-utils__';
 import { usePreference, usePreferences } from '../../../../hooks/useSettings';

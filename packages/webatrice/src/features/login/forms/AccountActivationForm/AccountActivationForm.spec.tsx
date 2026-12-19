@@ -3,8 +3,8 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { renderWithProviders, disconnectedState } from '../../../../__test-utils__';
 import { activationAttempt } from '../../activationAttempt';
 import AccountActivationForm from './AccountActivationForm';
-import { server } from '@cockatrice/datatrice';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { server } from '@autotrice/data';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 describe('AccountActivationForm', () => {
   beforeEach(() => {

@@ -1,4 +1,4 @@
-import { PlayerEntry } from '@cockatrice/datatrice';
+import { PlayerEntry } from '@autotrice/data';
 import type { TFunction } from 'i18next';
 
 export function playerName(player: PlayerEntry, t: TFunction): string {

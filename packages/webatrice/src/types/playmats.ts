@@ -1,4 +1,4 @@
-import type { games } from '@cockatrice/datatrice';
+import type { games } from '@autotrice/data';
 
 export const PlaymatVisibility = {
   NONE: 0,

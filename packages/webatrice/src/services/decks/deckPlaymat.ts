@@ -1,4 +1,4 @@
-import { games } from '@cockatrice/datatrice';
+import { games } from '@autotrice/data';
 
 export function readDeckPlaymat(xml: string | undefined): games.Playmat | null {
   if (!xml) {

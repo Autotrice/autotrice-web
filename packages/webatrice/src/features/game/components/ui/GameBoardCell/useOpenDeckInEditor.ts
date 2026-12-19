@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { generatePath, useNavigate } from 'react-router-dom';
 
-import { games } from '@cockatrice/datatrice';
+import { games } from '@autotrice/data';
 import { stageDeckDocument } from '@app/services';
 import { useAppSelector } from '@app/store';
 import { RouteEnum } from '@app/types';

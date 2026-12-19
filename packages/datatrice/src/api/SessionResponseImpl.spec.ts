@@ -1,5 +1,5 @@
 import { create } from '@bufbuild/protobuf';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 import { createStore } from '../store/createStore';
 import {
@@ -24,7 +24,7 @@ import {
   ServerInfo_ReplayMatchSchema,
   ServerInfo_ReportSchema,
   ServerInfo_UserSchema,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import { Actions as ServerActions } from '../store/server/server.actions';
 import { Actions as GameActions } from '../store/games/game.actions';
 import { SessionResponseImpl } from './SessionResponseImpl';

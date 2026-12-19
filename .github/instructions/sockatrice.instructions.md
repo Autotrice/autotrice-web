@@ -16,11 +16,11 @@ Cockatrice protocol is vendored, not re-implemented. `vendor/cockatrice` is a sp
 
 | Subpath | Contents |
 |---|---|
-| `@cockatrice/sockatrice` | `WebClient`, `*Commands` namespaces, `*Events` namespaces, `PROTOCOL_VERSION`, `SOCKATRICE_FEATURES`, `setPendingOptions` / `consumePendingOptions`, password-hash utilities |
-| `@cockatrice/sockatrice/generated` | Raw proto types/schemas |
-| `@cockatrice/sockatrice/types` | `WebsocketTypes` (status enum, connect-options families, signal-payload contexts, request/response contracts) |
-| `@cockatrice/sockatrice/testing` | Proto builders + mock-WebSocket helpers (side-effect-free) |
-| `@cockatrice/sockatrice/testing/setup-hooks` | vitest `setupFiles` entry — installs global mock WebSocket, registers `beforeEach`/`afterEach` |
+| `@autotrice/sockatrice` | `WebClient`, `*Commands` namespaces, `*Events` namespaces, `PROTOCOL_VERSION`, `SOCKATRICE_FEATURES`, `setPendingOptions` / `consumePendingOptions`, password-hash utilities |
+| `@autotrice/sockatrice/generated` | Raw proto types/schemas |
+| `@autotrice/sockatrice/types` | `WebsocketTypes` (status enum, connect-options families, signal-payload contexts, request/response contracts) |
+| `@autotrice/sockatrice/testing` | Proto builders + mock-WebSocket helpers (side-effect-free) |
+| `@autotrice/sockatrice/testing/setup-hooks` | vitest `setupFiles` entry — installs global mock WebSocket, registers `beforeEach`/`afterEach` |
 
 ## Protocol version and feature flags
 
@@ -38,7 +38,7 @@ Server-injected HTML (MOTD, server messages) flows through `sanitizeHtml` before
 
 ## Public testing surface
 
-Sockatrice exposes its test scaffolding as two distinct subpaths. `@cockatrice/sockatrice/testing` is the side-effect-free barrel — proto message builders, mock-WebSocket helpers, command-capture decoders, web-client stubs. `@cockatrice/sockatrice/testing/setup-hooks` is the vitest `setupFiles` entry: importing it installs a global mock `WebSocket`, registers `beforeEach` (fake timers + fresh `WebClient` singleton) and `afterEach` (`_resetAll()` + `vi.clearAllMocks()` + real timers). Only `globalThis.WebSocket` is mocked; everything downstream (`ProtobufService`, event registries, status transitions) runs as real code.
+Sockatrice exposes its test scaffolding as two distinct subpaths. `@autotrice/sockatrice/testing` is the side-effect-free barrel — proto message builders, mock-WebSocket helpers, command-capture decoders, web-client stubs. `@autotrice/sockatrice/testing/setup-hooks` is the vitest `setupFiles` entry: importing it installs a global mock `WebSocket`, registers `beforeEach` (fake timers + fresh `WebClient` singleton) and `afterEach` (`_resetAll()` + `vi.clearAllMocks()` + real timers). Only `globalThis.WebSocket` is mocked; everything downstream (`ProtobufService`, event registries, status transitions) runs as real code.
 
 `clearAllMocks` is the only sanctioned per-test reset; `resetAllMocks` resets `vi.fn()` instances created inside `vi.mock(...)` factories at file load and breaks every spec.
 

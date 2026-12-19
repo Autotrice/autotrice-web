@@ -1,5 +1,5 @@
 import { create } from '@bufbuild/protobuf';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 import { attachResponseHandlers, createStore, server } from '../../src';
 import {
@@ -23,7 +23,7 @@ import {
   ServerInfo_User,
   ServerInfo_UserSchema,
   ServerInfo_User_UserLevelFlag,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 
 // Integration: drives every SessionResponseImpl handler method through the
 // real store — connection/auth lifecycle, server info, the user list,

@@ -1,5 +1,5 @@
 import { useReduxEffect } from '@app/hooks';
-import { games } from '@cockatrice/datatrice';
+import { games } from '@autotrice/data';
 
 export interface GameLifecycleHandlers {
   onKicked: () => void;

@@ -1,11 +1,11 @@
 import { create, fromBinary, setExtension, toBinary } from '@bufbuild/protobuf';
-import { WebClient } from '@cockatrice/sockatrice';
-import * as Data from '@cockatrice/sockatrice/generated';
+import { WebClient } from '@autotrice/sockatrice';
+import * as Data from '@autotrice/sockatrice/generated';
 import {
   buildGameEventMessage,
   buildSessionEventMessage,
   installMockWebSocketHarness,
-} from '@cockatrice/sockatrice/testing';
+} from '@autotrice/sockatrice/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { attachResponseHandlers, createStore } from '../../src';
 

@@ -1,4 +1,4 @@
-import type { CardAltCost } from '@cockatrice/sockatrice';
+import type { CardAltCost } from '@autotrice/sockatrice';
 import type { QueryCardSupportFn } from '../GameBoardCell/useCardSupportCommands';
 
 /** Optional additional costs a spell offers when it is paid for (server: Command_PayCost `kicks` / `buyback`). */

@@ -1,7 +1,7 @@
 import { memo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { classifyLogTone, games, type GameMessage, type LogSegment, type LogTone, type PlayerEntry } from '@cockatrice/datatrice';
+import { classifyLogTone, games, type GameMessage, type LogSegment, type LogTone, type PlayerEntry } from '@autotrice/data';
 import { renderGameLinks } from '@app/components';
 
 import { formatLogDescriptor } from './formatLogDescriptor';

@@ -8,9 +8,9 @@ import {
   Response_ForgotPasswordRequestSchema,
   Response_ForgotPasswordRequest_ext,
   Response_ResponseCode,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import { store } from '../helpers/setup';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 import { connectAndHandshake } from '../helpers/setup';
 import {

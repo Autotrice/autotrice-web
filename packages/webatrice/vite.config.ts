@@ -130,7 +130,7 @@ export default defineConfig({
           if (id.includes('i18next')) {
             return 'vendor-i18n';
           }
-          if (id.includes('@bufbuild') || id.includes('@cockatrice')) {
+          if (id.includes('@bufbuild') || id.includes('@autotrice')) {
             return 'vendor-cockatrice';
           }
           if (id.includes('redux') || id.includes('/react') || id.includes('react-')) {

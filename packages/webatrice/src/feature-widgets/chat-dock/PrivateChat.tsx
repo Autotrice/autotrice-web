@@ -6,7 +6,7 @@ import { MessageText } from '@app/components';
 import { useAppSelector } from '@app/store';
 import { cx, isPrivilegedUser, type ChatHighlight } from '@app/utils';
 
-import { server, type PrivateConversationEntry } from '@cockatrice/datatrice';
+import { server, type PrivateConversationEntry } from '@autotrice/data';
 import { getChatDraft, useChatDraft, useChatHighlight, useCommandFailureMessage, useReduxEffect } from '@app/hooks';
 
 interface PrivateChatProps {

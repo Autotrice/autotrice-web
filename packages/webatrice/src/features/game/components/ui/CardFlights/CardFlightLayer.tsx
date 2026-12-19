@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ScryfallImageSize } from '@cockatrice/datatrice';
-import { ZoneName } from '@cockatrice/sockatrice';
+import { ScryfallImageSize } from '@autotrice/data';
+import { ZoneName } from '@autotrice/sockatrice';
 
 import { useAnimationPreference, useArtPacks } from '@app/hooks';
 import { cardImageUrlByIdOrExactName, cleanScryfallName } from '@app/services';
