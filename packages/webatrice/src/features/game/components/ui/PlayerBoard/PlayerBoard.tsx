@@ -24,7 +24,6 @@ import ManaUndoPill from './ManaUndoPill';
 import TapAbilityChoiceDialog from './TapAbilityChoiceDialog';
 import SagaOffersBanner from './SagaOffersBanner';
 import LandSearchBanner from './LandSearchBanner';
-import CounterManipulationBanner from './CounterManipulationBanner';
 import EnchantressPayoffBanner from './EnchantressPayoffBanner';
 import MobileSelectionActionBar from './MobileSelectionActionBar';
 import PermanentActionBar from './PermanentActionBar';
@@ -52,7 +51,6 @@ function PlayerBoard(props: PlayerSeatProps) {
     chooseSpend,
     chooseTapAbility,
     unpickManaColor,
-    counterManipulation,
     dismissAllManaChoices,
     dismissAllTapAbilityChoices,
     dismissManaChoice,
@@ -217,25 +215,10 @@ function PlayerBoard(props: PlayerSeatProps) {
           onDismiss={landSearch.dismissPrompt}
         />
 
-        <CounterManipulationBanner
-          prompt={counterManipulation.activePrompt}
-          ownCards={counterManipulation.ownCards}
-          cardMetaByName={cardMetaByName}
-          onPickScholarSearch={counterManipulation.pickScholarSearch}
-          onConfirmProliferate={counterManipulation.confirmProliferate}
-          onConfirmRipplesPhaseOut={counterManipulation.confirmRipplesPhaseOut}
-          onDismiss={counterManipulation.dismissCounterPrompt}
-        />
-
         <EnchantressPayoffBanner
           prompt={enchantressPayoffs.activePrompt}
           ownCards={enchantressPayoffs.ownCards}
-          graveyardCards={enchantressPayoffs.graveyardCards}
           cardMetaByName={cardMetaByName}
-          onResolveNarciFinalChapter={enchantressPayoffs.resolveNarciFinalChapter}
-          onResolveNarciSacrifice={enchantressPayoffs.resolveNarciSacrifice}
-          onStartEivorMill={enchantressPayoffs.startEivorMill}
-          onConfirmEivorPick={enchantressPayoffs.confirmEivorPick}
           onConfirmUtopiaSprawl={enchantressPayoffs.confirmUtopiaSprawl}
           onDismiss={enchantressPayoffs.dismissPrompt}
         />

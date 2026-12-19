@@ -1,23 +1,11 @@
 {
   "EnchantressBanner": {
-    "label": "Enchantress and Saga payoffs",
+    "label": "Utopia Sprawl setup",
     "dismiss": "Dismiss",
-    "menuEivorCombat": "Eivor: Combat damage → Mill & play Saga/Land",
     "menuUtopiaSprawl": "Utopia Sprawl: Choose Forest & color",
-    "finalPayoffsTitle": "Final chapter resolved: {saga}",
-    "finalNarci": "Narci: Gain {mv} / opponents lose {mv}",
-    "narciSacTitle": "Narci, Fable Singer — {card} sacrificed",
-    "drawOne": "Draw 1",
-    "eivorDamageTitle": "Eivor, Wolf-Kissed — Combat damage dealt",
-    "millCount": "Mill {count}",
-    "eivorPickTitle": "Eivor — Put up to 1 milled Saga and/or 1 Land onto battlefield",
-    "pickSaga": "Saga:",
-    "pickLand": "Land:",
-    "confirmEivor": "Put selected onto battlefield",
     "utopiaSprawlTitle": "Utopia Sprawl — Choose a Forest to enchant & a color",
     "utopiaPickForest": "Forest:",
     "utopiaNoForests": "No Forests on battlefield (will still set color).",
-    "utopiaPickColor": "Color:",
-    "noMatches": "No matching cards."
+    "utopiaPickColor": "Color:"
   }
 }

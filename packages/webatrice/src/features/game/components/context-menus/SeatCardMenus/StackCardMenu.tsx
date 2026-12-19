@@ -15,7 +15,6 @@ import { usePayCost } from '../../ui/PlayerBoard/usePayCost';
 import type { SeatMoveDestination } from '../../ui/PlayerBoard/playerBoard.types';
 import { usePlayerSeatContext } from '../../ui/PlayerBoard/PlayerSeatContext';
 import { describeLandSearchTarget, resolveLandRampSpellSpec } from '../../ui/SeatCard/landSearchRules';
-import { counterSpellKindForCard } from '../../ui/SeatCard/counterRules';
 import { useCardSupportTokens } from './useCardSupportTokens';
 import { buildRelatedTokenItems, buildTransformItems } from '../CardContextMenu/relatedCardActions';
 import { ContextMenuPopup, type ContextMenuItem } from '../ContextMenu/ContextMenu';
@@ -26,7 +25,6 @@ export default function StackCardMenu() {
     cardCommands,
     cardMetaByName,
     closeSeatCardMenu,
-    counterManipulation,
     isSelf,
     landSearch,
     relatedViewItemsFor,
@@ -197,8 +195,6 @@ export default function StackCardMenu() {
         };
         // An ability token carries its card's name but is never a spell: no name-keyed resolver applies.
         const rampSpec = card && !abilityToken ? resolveLandRampSpellSpec(card.name, cardMetaByName.get(card.name)) : null;
-        const counterSpellKind = card && !abilityToken ? counterSpellKindForCard(card.name) : null;
-        const hasClientResolver = Boolean(rampSpec || counterSpellKind);
         const items: ContextMenuItem[] = [
           ...(rampSpec && card
             ? [{
@@ -209,16 +205,7 @@ export default function StackCardMenu() {
               },
             } as ContextMenuItem, { divider: true } as ContextMenuItem]
             : []),
-          ...(counterSpellKind && card
-            ? [{
-              label: t('CounterBanner.resolveRipples'),
-              onClick: () => {
-                counterManipulation.activateCounterSpell(card);
-                close();
-              },
-            } as ContextMenuItem, { divider: true } as ContextMenuItem]
-            : []),
-          ...(automateCardEffects && !hasClientResolver && !card?.faceDown && gameId != null && numeric
+          ...(automateCardEffects && !rampSpec && !card?.faceDown && gameId != null && numeric
             ? [{
               label: t('CardMenu.resolve'),
               onClick: () => {
