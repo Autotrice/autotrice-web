@@ -11,6 +11,7 @@ import { useGameId } from '../../ui/GameIdContext';
 import { useGameReadOnly } from '../../ui/GameReadOnlyContext';
 import { usePlayerSeatContext } from '../../ui/PlayerBoard/PlayerSeatContext';
 import { ContextMenuPopup, type ContextMenuItem } from '../ContextMenu/ContextMenu';
+import { costHasXMana } from './useActivateEntries';
 import { abilitiesForZone, useCardSupportAbilities } from './useCardSupportAbilities';
 
 export default function PileCardMenu() {
@@ -36,15 +37,21 @@ export default function PileCardMenu() {
   const automateCardEffects = useAppSelector((state) =>
     gameId != null ? games.Selectors.getGame(state, gameId)?.info.automateCardEffects ?? false : false,
   );
-  // Unearth is a graveyard activation of the local player's own face-up card, queried by name: the
-  // card-id shortcut is only for the asker's hand.
-  const pileCard = pileCardMenu?.zone === ZoneName.GRAVE
-    ? graveDisplayList.find((c) => c.id === pileCardMenu.cardId)
+  // Grave/exile activations belong to the local player's own face-up card, queried by name: the
+  // card-id shortcut is only for the asker's hand, never a pile.
+  const pileZone = pileCardMenu?.zone === ZoneName.GRAVE
+    ? 'grave'
+    // ZoneName.EXILE is the wire name "rfg"; card support and Command_ActivateAbility say "exile".
+    : pileCardMenu?.zone === ZoneName.EXILE
+      ? 'exile'
+      : undefined;
+  const pileCard = pileCardMenu && pileZone !== undefined
+    ? (pileZone === 'grave' ? graveDisplayList : exileDisplayList).find((c) => c.id === pileCardMenu.cardId)
     : undefined;
-  const unearthName = isSelf && automateCardEffects && !readOnly && pileCard && !pileCard.faceDown
-    ? pileCardMenu?.cardName ?? ''
+  const abilityCardName = isSelf && automateCardEffects && !readOnly && pileCard && !pileCard.faceDown
+    ? pileCard.name
     : '';
-  const pileAbilities = useCardSupportAbilities(gameId, unearthName !== '', unearthName);
+  const pileAbilities = useCardSupportAbilities(gameId, abilityCardName !== '', abilityCardName);
   const notifyActivateFailed = () => {
     if (!pileCardMenu) {
       return;
@@ -79,30 +86,49 @@ export default function PileCardMenu() {
           : pileCardMenu.zone === ZoneName.EXILE
             ? exileDisplayList
             : zones.customZones?.find((z) => z.name === pileCardMenu.zone)?.cards ?? [];
-        const unearthItems: ContextMenuItem[] = numeric && activateAbilityCommands
-          ? abilitiesForZone(pileAbilities ?? [], ZoneName.GRAVE)
-            .filter((ability) => ability.automated && /^unearth\b/i.test(ability.text.trim()))
-            .map((ability) => ({
-              label: t('CardMenu.activateAbility', { text: ability.text || ability.cost || String(ability.index) }),
-              onClick: () => {
-                activateAbilityCommands.activateAbility({
-                  cardId: cardIdNum,
-                  abilityIndex: ability.index,
-                  zone: 'grave',
-                  unearth: true,
-                  // The server charges the Unearth cost only when asked.
-                  payCost: true,
-                }, (result) => {
-                  if (result.status === 'activated') {
-                    return;
-                  }
-                  if (result.status === 'unsupported' || result.failure !== undefined) {
-                    notifyActivateFailed();
-                  }
-                });
-                close();
-              },
-            }))
+        // One entry per automated ability the server lists for this pile's zone. Unearth keeps its
+        // dedicated request; every other ability sends the zone it is activated from, its ability
+        // key when a static grants it, and pays its cost when it has one. X stays with the
+        // battlefield X prompt, so an X-cost ability is not offered here.
+        const pileAbilityItems: ContextMenuItem[] = numeric && activateAbilityCommands && pileZone
+          ? (() => {
+            const zone = pileZone;
+            return abilitiesForZone(pileAbilities ?? [], zone)
+              .filter((ability) => ability.automated && !costHasXMana(ability.cost))
+              .map((ability) => {
+                const unearth = /^unearth\b/i.test(ability.text.trim());
+                return {
+                  label: t('CardMenu.activateAbility', {
+                    text: ability.text || ability.cost || String(ability.index),
+                  }),
+                  onClick: () => {
+                    activateAbilityCommands.activateAbility({
+                      cardId: cardIdNum,
+                      abilityIndex: ability.index,
+                      zone: unearth ? 'grave' : zone,
+                      ...(unearth
+                        ? {
+                          unearth: true,
+                          // The server charges the Unearth cost only when asked.
+                          payCost: true,
+                        }
+                        : {
+                          ...(ability.cost !== '' ? { payCost: true } : {}),
+                          ...(ability.abilityKey !== '' ? { abilityKey: ability.abilityKey } : {}),
+                        }),
+                    }, (result) => {
+                      if (result.status === 'activated') {
+                        return;
+                      }
+                      if (result.status === 'unsupported' || result.failure !== undefined) {
+                        notifyActivateFailed();
+                      }
+                    });
+                    close();
+                  },
+                };
+              });
+          })()
           : [];
         const items: ContextMenuItem[] = [
           {
@@ -155,7 +181,7 @@ export default function PileCardMenu() {
               close();
             },
           },
-          ...unearthItems,
+          ...pileAbilityItems,
           {
             label: t('CardMenu.selectAll'),
             ...menuShortcut('game.selectAllBattlefield'),
