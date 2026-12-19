@@ -6,6 +6,7 @@
 @import './styles/thin-scrollbar.css';
 @import './styles/board-motion.css';
 @import './styles/mui-overrides.css';
+@import './styles/neon-glow.css';
 
 /* Tailwind preflight is on: this emits the button/anchor/heading/
    box-sizing reset that MUI's CssBaseline used to provide. Bare

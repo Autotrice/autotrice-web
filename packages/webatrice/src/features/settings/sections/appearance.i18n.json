@@ -66,6 +66,14 @@
       "searchPlaceholder": "Search {count, number} themes",
       "noMatches": "No themes match “{query}”."
     },
+    "neonGlow": {
+      "label": "Neon glow",
+      "description": "A soft glow on panels, buttons, fields and selections in the neon themes.",
+      "off": "Off",
+      "subtle": "Subtle",
+      "medium": "Medium",
+      "strong": "Strong"
+    },
     "themeGroup": {
       "classic": "Classic",
       "red": "Reds",

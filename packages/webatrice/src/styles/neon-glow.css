@@ -1,0 +1,65 @@
+/* The neon themes' glow (Settings → Appearance → Neon glow). <html data-neon-glow> is set only while a
+   neon theme is active and the glow isn't off; every colour comes from the theme's accent. The light
+   schemes use a fainter glow, since a halo on a pale surface reads as a smudge. */
+
+:root[data-neon-glow] {
+  --neon: var(--accent-primary);
+  --neon-strength: 1;
+}
+
+:root[data-neon-glow][data-theme='light'] {
+  --neon-strength: 0.6;
+}
+
+:root[data-neon-glow='subtle'] {
+  --neon-panel: 0 0 0 1px rgb(var(--neon) / calc(0.22 * var(--neon-strength)));
+  --neon-control: 0 0 6px rgb(var(--neon) / calc(0.4 * var(--neon-strength)));
+  --neon-button: none;
+}
+
+:root[data-neon-glow='medium'] {
+  --neon-panel: 0 0 10px rgb(var(--neon) / calc(0.22 * var(--neon-strength))),
+    inset 0 0 0 1px rgb(var(--neon) / calc(0.22 * var(--neon-strength)));
+  --neon-control: 0 0 10px rgb(var(--neon) / calc(0.5 * var(--neon-strength)));
+  --neon-button: 0 0 10px rgb(var(--neon) / calc(0.5 * var(--neon-strength)));
+}
+
+:root[data-neon-glow='strong'] {
+  --neon-panel: 0 0 16px rgb(var(--neon) / calc(0.4 * var(--neon-strength))),
+    inset 0 0 10px rgb(var(--neon) / calc(0.2 * var(--neon-strength)));
+  --neon-control: 0 0 14px rgb(var(--neon) / calc(0.6 * var(--neon-strength)));
+  --neon-button: 0 0 14px rgb(var(--neon) / calc(0.6 * var(--neon-strength)));
+}
+
+/* Panels and cards: the ones drawn with shadow-panel, and the bordered surfaces that draw no shadow. */
+:root[data-neon-glow] {
+  --shadow-panel: var(--neon-panel);
+  --shadow-pop: var(--neon-panel), 0 12px 32px -8px rgb(0 0 0 / 0.55);
+}
+
+:root[data-neon-glow][data-theme='light'] {
+  --shadow-pop: var(--neon-panel), 0 12px 32px -10px rgb(20 20 40 / 0.22);
+}
+
+:root[data-neon-glow] .rounded-ui-lg.border-border-subtle.bg-bg-surface:not(.shadow-pop, .shadow-panel) {
+  box-shadow: var(--neon-panel);
+}
+
+/* Primary buttons, and whatever is selected or active (they draw an accent border). */
+:root[data-neon-glow] .bg-accent.text-on-accent {
+  box-shadow: var(--neon-button);
+}
+
+:root[data-neon-glow] .border-accent {
+  box-shadow: var(--neon-control);
+}
+
+/* Focused fields and controls. */
+:root[data-neon-glow] :is(input, textarea, select, button, [role='button'], [tabindex]):focus-visible {
+  box-shadow: var(--neon-control);
+}
+
+/* Strong also lights the headings. */
+:root[data-neon-glow='strong'] :is(h1, h2, h3) {
+  text-shadow: 0 0 8px rgb(var(--neon) / calc(0.55 * var(--neon-strength)));
+}
