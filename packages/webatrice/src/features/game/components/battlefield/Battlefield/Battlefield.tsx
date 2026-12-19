@@ -23,7 +23,7 @@ import { SEAT_DROP_PRIORITY, seatDragOwner } from '../../../hooks/seatDropPlan';
 import { dragCastsToStack } from '../../ui/SharedStack/castToStack';
 import { useCombatHints } from '../../../hooks/useCombatHints';
 import { hintPT } from '../../../hooks/combatHints';
-import { isCreatureCard } from '../../ui/SeatCard/sagaEffects';
+import { isCreatureCard } from '../../ui/SeatCard/cardTypes';
 import { useHorizontalWheelScroll } from '../../../hooks/useHorizontalWheelScroll';
 import { SeatDropPreview, useActiveSeatDrag, useSeatDropZone } from '../../ui/SeatDragContext';
 import { usePublishBattlefieldGeometry } from '../../ui/BattlefieldGeometryContext';

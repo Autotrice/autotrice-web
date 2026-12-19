@@ -1,9 +1,6 @@
-import { useSyncExternalStore } from 'react';
-
 import {
   getArmedDefender,
   getBlockPick,
-  subscribeArmedDefender,
   type ArmedDefender,
   type BlockPick,
 } from './combatPickStore';
@@ -49,8 +46,6 @@ export function deriveBoardMode({ targeting, prompt, armed, blockPick }: BoardMo
 
 const targetingByGame = new Map<number, 'arrow' | 'attach'>();
 const promptByGame = new Set<number>();
-const listeners = new Set<() => void>();
-const notify = () => listeners.forEach((l) => l());
 
 export function setTargetingMode(gameId: number | undefined, pending: 'arrow' | 'attach' | null): void {
   if (gameId == null || (targetingByGame.get(gameId) ?? null) === pending) {
@@ -61,7 +56,6 @@ export function setTargetingMode(gameId: number | undefined, pending: 'arrow' | 
   } else {
     targetingByGame.delete(gameId);
   }
-  notify();
 }
 
 export function setPromptMode(gameId: number | undefined, open: boolean): void {
@@ -73,7 +67,6 @@ export function setPromptMode(gameId: number | undefined, open: boolean): void {
   } else {
     promptByGame.delete(gameId);
   }
-  notify();
 }
 
 export function getBoardMode(gameId: number | undefined): BoardMode {
@@ -86,30 +79,6 @@ export function getBoardMode(gameId: number | undefined): BoardMode {
     armed: getArmedDefender(gameId),
     blockPick: getBlockPick(gameId),
   });
-}
-
-const subscribe = (listener: () => void) => {
-  listeners.add(listener);
-  const off = subscribeArmedDefender(listener);
-  return () => {
-    listeners.delete(listener);
-    off();
-  };
-};
-
-/** Cached per snapshot key so useSyncExternalStore sees a stable object between changes. */
-let cache: { key: string; mode: BoardMode } | undefined;
-function snapshot(gameId: number | undefined): BoardMode {
-  const mode = getBoardMode(gameId);
-  const key = `${gameId}|${mode.kind}|${JSON.stringify(mode)}`;
-  if (cache?.key !== key) {
-    cache = { key, mode };
-  }
-  return cache.mode;
-}
-
-export function useBoardMode(gameId: number | undefined): BoardMode {
-  return useSyncExternalStore(subscribe, () => snapshot(gameId));
 }
 
 /**
