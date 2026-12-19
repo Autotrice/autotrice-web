@@ -429,16 +429,12 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     battlefieldCards: zones.battlefield.cards,
     opponentBattlefieldCards,
     stackCards: zones.stack.cards,
-    graveyardCards: zones.graveyard.cards,
-    manaCounters,
-    lifeCounter,
     cardMetaByName,
     counterCommands,
     zoneCommands,
     cardCommands,
     onStartLandSearch: landSearch.startLandSearch,
     openZoneView,
-    startArrow: startTableArrow,
     onSay,
   });
   const enchantressPayoffs = useEnchantressPayoffs({
