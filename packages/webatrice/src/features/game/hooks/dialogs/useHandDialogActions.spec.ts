@@ -5,14 +5,26 @@ import { makeCard, makeZoneEntry } from '@cockatrice/datatrice/testing';
 import { createElement } from 'react';
 import { I18nextProvider } from 'react-i18next';
 
+import { PREFERENCE_DEFAULTS } from '@app/types';
+
 import { testI18n } from '../../../../__test-utils__/renderWithProviders';
 import { makeReduxWebClientHookWrapper } from '../../../../__test-utils__/makeHookWrapper';
 import { CardDTO } from '../../../../services/dexie/DexieDTOs/CardDTO';
+import { makeSettingsHook } from '../../../../hooks/__mocks__/useSettings';
+import { usePreferences, useSettings } from '../../../../hooks/useSettings';
 import { makeDialogTestEnv, makeDialogTestGame, makeSetterSpies } from '../../__test-utils__/dialogTestEnv';
 import type { HandSortKey, PromptState } from './gameDialogs.types';
 import { useHandDialogActions } from './useHandDialogActions';
 
-function setup({ hand = [7, 8, 9] } = {}) {
+vi.mock('../../../../hooks/useSettings');
+
+function setup({
+  hand = [7, 8, 9],
+  startingHandSize = PREFERENCE_DEFAULTS.startingHandSize,
+} = {}) {
+  const update = vi.fn().mockResolvedValue(undefined);
+  vi.mocked(usePreferences).mockReturnValue({ ...PREFERENCE_DEFAULTS, startingHandSize });
+  vi.mocked(useSettings).mockReturnValue(makeSettingsHook({ update }));
   const game = makeDialogTestGame({ deckCount: 50, hand });
   game.players[1].zones.hand = makeZoneEntry({
     cards: hand.map((id) => makeCard({ id, name: id === 7 ? 'Zulu' : id === 8 ? 'Alpha' : 'Beta' })),
@@ -37,6 +49,13 @@ function setup({ hand = [7, 8, 9] } = {}) {
     },
   );
   const lastPrompt = () => set.setPrompt.mock.calls.at(-1)?.[0] as PromptState;
+  // Mirrors PromptDialog's submit path: the prompt only hands a value to onSubmit once it validates.
+  const submit = (value: string) => {
+    const prompt = lastPrompt();
+    if (prompt.validate?.(value) == null) {
+      prompt.onSubmit(value);
+    }
+  };
   const order = () => store.getState().games.games[1].players[1].zones.hand.order;
   const expectNoCommand = () => {
     for (const request of Object.values(webClient.request.game)) {
@@ -45,7 +64,9 @@ function setup({ hand = [7, 8, 9] } = {}) {
       }
     }
   };
-  return { result, set, webClient, lastPrompt, store, dispatch, order, expectNoCommand, env };
+  return {
+    result, set, webClient, lastPrompt, store, dispatch, order, expectNoCommand, env, update, submit,
+  };
 }
 
 afterEach(() => vi.restoreAllMocks());
@@ -65,6 +86,46 @@ describe('useHandDialogActions', () => {
     lastPrompt().onSubmit('-1');
 
     expect(webClient.request.game.mulligan).toHaveBeenCalledWith(1, { number: 2 });
+  });
+
+  it('opens the mulligan prompt with the remembered starting hand size', () => {
+    const { result, lastPrompt } = setup({ startingHandSize: 9 });
+
+    result.current.handleRequestChooseMulligan();
+
+    expect(lastPrompt().initialValue).toBe('9');
+  });
+
+  it('remembers the chosen size as the starting hand size before requesting the mulligan', () => {
+    const { result, webClient, update, submit } = setup();
+
+    result.current.handleRequestChooseMulligan();
+    submit('5');
+
+    expect(update).toHaveBeenCalledWith({ startingHandSize: 5 });
+    expect(webClient.request.game.mulligan).toHaveBeenCalledWith(1, { number: 5 });
+    expect(update.mock.invocationCallOrder[0])
+      .toBeLessThan(vi.mocked(webClient.request.game.mulligan).mock.invocationCallOrder[0]);
+  });
+
+  it('remembers a non-positive size resolved against the hand', () => {
+    const { result, webClient, update, submit } = setup({ hand: [7, 8, 9, 10, 11, 12, 13] });
+
+    result.current.handleRequestChooseMulligan();
+    submit('-2');
+
+    expect(update).toHaveBeenCalledWith({ startingHandSize: 5 });
+    expect(webClient.request.game.mulligan).toHaveBeenCalledWith(1, { number: 5 });
+  });
+
+  it.each(['abc', '1.5', '54'])('sends and saves nothing for an invalid size %s', (value) => {
+    const { result, webClient, update, submit } = setup();
+
+    result.current.handleRequestChooseMulligan();
+    submit(value);
+
+    expect(webClient.request.game.mulligan).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
   });
 
   it.each<HandSortKey>(['name', 'maintype', 'manacost'])('sorts by %s locally without any game command', async (key) => {
