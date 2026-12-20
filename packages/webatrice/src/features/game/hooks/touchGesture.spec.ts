@@ -83,11 +83,21 @@ describe('withTouchTap', () => {
     expect(tap).toHaveBeenCalledWith(el);
   });
 
-  it('leaves a mouse with only the existing handler, and works without one', () => {
+  it.each(['mouse', 'pen'])('leaves a %s with only the existing handler', (pointerType) => {
+    const el = document.createElement('div');
+    const existing = vi.fn();
+    const tap = vi.fn();
+    withTouchTap(existing, tap)(down(pointerType, el));
+    window.dispatchEvent(pointer('pointerup', 10, 10));
+    expect(existing).toHaveBeenCalledTimes(1);
+    expect(tap).not.toHaveBeenCalled();
+  });
+
+  it('works without an existing handler', () => {
     const el = document.createElement('div');
     const tap = vi.fn();
-    withTouchTap(undefined, tap)(down('mouse', el));
+    withTouchTap(undefined, tap)(down('touch', el));
     window.dispatchEvent(pointer('pointerup', 10, 10));
-    expect(tap).not.toHaveBeenCalled();
+    expect(tap).toHaveBeenCalledWith(el);
   });
 });

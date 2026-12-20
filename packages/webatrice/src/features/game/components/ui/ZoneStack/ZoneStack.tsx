@@ -86,9 +86,7 @@ const LargeZoneBox = forwardRef<
               }
               data-arrow-anchor-zone={arrowAnchorZone}
               {...pileProps}
-              onPointerDown={topCard
-                ? withTouchTap(onPointerDown, (el) => setHoveredCard(topCard ?? null, anchorOf(el)))
-                : onPointerDown}
+              onPointerDown={onPointerDown}
               onMouseEnter={topCard ? () => setHoveredCard(topCard) : undefined}
               className={`relative rounded-md border border-border-subtle bg-bg-base/60 overflow-hidden select-none ${GAME_FOCUS_RING}`}
               style={{
@@ -165,6 +163,7 @@ const CardBackZone = forwardRef<
       >(function CardBackZone({ label, count, onPointerDown, topCard, pileProps }, ref) {
         const { t } = useTranslation();
         const draggable = !!onPointerDown;
+        const { setHoveredCard } = useCardPreviewActions();
         return (
           <div className="flex w-full justify-center">
             <div
@@ -172,7 +171,11 @@ const CardBackZone = forwardRef<
               data-pile-count={count}
               data-drag-source
               {...pileProps}
-              onPointerDown={onPointerDown}
+              // A face-up library top does nothing on a tap, so a finger tap shows it large (#574). The graveyard and
+              // exile piles keep their tap (open the zone view), where every card can be tapped to zoom.
+              onPointerDown={topCard
+                ? withTouchTap(onPointerDown, (el) => setHoveredCard(topCard ?? null, anchorOf(el)))
+                : onPointerDown}
               className={`relative rounded-md overflow-hidden border border-border-strong shadow-inner select-none ${GAME_FOCUS_RING}`}
               style={{
                 width: '100%',

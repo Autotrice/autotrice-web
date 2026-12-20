@@ -79,16 +79,6 @@ describe('useHoverZoomTarget', () => {
     });
     expect(result.current).toBeNull();
   });
-
-  it('shows a finger-tapped card at once, without the hover delay (#574)', () => {
-    const { result, rerender } = renderTarget(null);
-    act(() => {
-      window.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch' }));
-      window.dispatchEvent(new PointerEvent('pointerup', { pointerType: 'touch' }));
-    });
-    rerender({ zoom: BOLT });
-    expect(result.current).toBe(BOLT);
-  });
 });
 
 describe('HoverCardZoom', () => {

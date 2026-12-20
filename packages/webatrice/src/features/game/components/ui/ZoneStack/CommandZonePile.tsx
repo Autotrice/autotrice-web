@@ -138,8 +138,12 @@ export default function CommandZonePile({ compact = false }: { compact?: boolean
       'aria-haspopup': canAct ? ('menu' as const) : undefined,
       'data-command-card': card.id,
       onMouseEnter: () => setHoveredCard(card),
+      // A tap casts with a mouse. With a finger it shows the commander large instead (#574): casting by touch is a
+      // drag to the stack or Cast in the hold menu, so looking at your commander can't cast it by accident.
       onPointerDown: withTouchTap<HTMLElement>(
-        canAct ? (e) => startDrag(e, [card], () => moveTo(card, ZoneName.STACK)) : undefined,
+        canAct
+          ? (e) => startDrag(e, [card], e.pointerType === 'touch' ? undefined : () => moveTo(card, ZoneName.STACK))
+          : undefined,
         (el) => setHoveredCard(card, anchorOf(el)),
       ),
       onClick: canAct ? undefined : viewZone,
