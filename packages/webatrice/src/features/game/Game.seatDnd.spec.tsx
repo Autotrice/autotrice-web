@@ -14,6 +14,7 @@ import {
   pileEl,
 } from './__test-utils__/seatFixtures';
 import Game from './Game';
+import * as catalog from '../../services/cards/catalog/lookup';
 
 vi.mock('../../hooks/useSettings');
 
@@ -229,15 +230,31 @@ describe('seat drags on the game DnD coordinator', () => {
     ]);
   });
 
-  it('previews the landing slot on the board under the drag, and clears it on drop', () => {
-    renderLaidOut();
-    const preview = () => battlefieldEl(1).querySelectorAll('[data-drop-preview]');
+  it('previews the landing slot on the board under the drag, and clears it on drop', async () => {
+    // A land is played to the battlefield, so it keeps the slot preview; a card of unknown type is cast to the stack.
+    const land = (name: string) => ({ found: true, source: 'local', name, typeLine: 'Basic Land', printings: [] }) as never;
+    const unknown = (name: string) => ({ found: false, source: 'unknown', name, printings: [] }) as never;
+    const answer = (resolve: (name: string) => never) => {
+      vi.mocked(catalog.lookupCard).mockImplementation(async (name: string) => resolve(name));
+      vi.mocked(catalog.lookupCards).mockImplementation(async (inputs) =>
+        new Map(inputs.map((i) => { const n = typeof i === 'string' ? i : i.name; return [n, resolve(n)]; })) as never);
+      vi.mocked(catalog.lookupCardsCached).mockImplementation(async (names: string[]) =>
+        new Map(names.map((n) => [n, resolve(n)])) as never);
+    };
+    answer(land);
+    try {
+      renderLaidOut();
+      await act(async () => {});
+      const preview = () => battlefieldEl(1).querySelectorAll('[data-drop-preview]');
 
-    dragThrough(cardEl(SHOCK.id, 'hand'), { x: 10, y: 510 }, { x: 15, y: 20 }, () => {
-      expect(preview()).toHaveLength(1);
-    });
+      dragThrough(cardEl(SHOCK.id, 'hand'), { x: 10, y: 510 }, { x: 15, y: 20 }, () => {
+        expect(preview()).toHaveLength(1);
+      });
 
-    expect(preview()).toHaveLength(0);
+      expect(preview()).toHaveLength(0);
+    } finally {
+      answer(unknown);
+    }
   });
 
   it('hides the dragged hand card while the ghost carries it', () => {

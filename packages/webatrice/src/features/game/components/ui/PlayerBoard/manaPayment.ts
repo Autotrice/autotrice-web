@@ -57,14 +57,15 @@ export function extractCastableCosts(cardName: string, meta: SeatCardMeta | unde
     const frontCost = (front.manaCost ?? '').trim();
     const backCost = (back.manaCost ?? '').trim();
 
-    // Exact match to the back face name (e.g. already flipped / named specifically).
-    if (back.name && back.name.trim().toLowerCase() === lower) {
+    // Transform / meld / flip layouts only cast or play the front face; layout-less metadata keeps the heuristic.
+    const frontOnly = !!meta.layout && castableFaceNames(meta).length === 0;
+
+    // Exact match to the back face name (e.g. already flipped / named specifically), unless the layout is front-only.
+    if (!frontOnly && back.name && back.name.trim().toLowerCase() === lower) {
       return [{ label: back.name, manaCost: backCost, isLand: backLand }];
     }
 
     // Split / Adventure / MDFC where the second face is also castable or playable as a land.
-    // Transform / meld / flip layouts only cast or play the front face; layout-less metadata keeps the heuristic.
-    const frontOnly = !!meta.layout && castableFaceNames(meta).length === 0;
     if (!frontOnly && (backCost || backLand)) {
       return [
         { label: front.name || cardName, manaCost: frontCost, isLand: frontLand },

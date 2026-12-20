@@ -31,8 +31,6 @@ import {
   type SeatGameSpec,
 } from '../../../__test-utils__/seatFixtures';
 import Game from '../../../Game';
-import { usePreferences } from '../../../../../hooks/useSettings';
-import { PREFERENCE_DEFAULTS } from '@app/types';
 
 vi.mock('../../../../../hooks/useSettings');
 
@@ -77,7 +75,6 @@ function renderSeats(spec: SeatGameSpec = twoSeatGame()) {
 
 afterEach(() => {
   vi.restoreAllMocks();
-  vi.mocked(usePreferences).mockReturnValue(PREFERENCE_DEFAULTS);
 });
 
 describe('PlayerBoard characterization — seats and hidden zones', () => {
@@ -584,9 +581,7 @@ describe('PlayerBoard characterization — drag and drop destinations', () => {
     expect(game.moveCard).not.toHaveBeenCalled();
   });
 
-  it('hand → own battlefield snaps to a slot and takes the next free sub-slot of that stack', async () => {
-    // Card metadata is unknown here, which otherwise routes the drop to the stack under playToStack.
-    vi.mocked(usePreferences).mockReturnValue({ ...PREFERENCE_DEFAULTS, playToStack: false });
+  it('hand → own battlefield casts a card of unknown type to the stack under playToStack', async () => {
     const { game } = renderLaidOut();
 
     pointerDrag(cardEl(SHOCK.id, 'hand'), { x: 10, y: 510 }, { x: 15, y: 20 });
@@ -596,9 +591,7 @@ describe('PlayerBoard characterization — drag and drop destinations', () => {
       startZone: ZoneName.HAND,
       cardsToMove: { card: [{ cardId: SHOCK.id }] },
       targetPlayerId: 1,
-      targetZone: ZoneName.TABLE,
-      x: 1,
-      y: 0,
+      targetZone: ZoneName.STACK,
     });
   });
 
