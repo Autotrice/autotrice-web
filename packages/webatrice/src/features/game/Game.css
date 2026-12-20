@@ -47,6 +47,23 @@
   min-height: 0;
 }
 
+.game__board-viewport {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Zoomed in (#576): the grid is laid out larger than the board and scrolls inside it. */
+.game__board-viewport[data-zoomed] {
+  overflow: auto;
+}
+
+.game__board-viewport[data-zoomed] > .game__board-grid {
+  flex: none;
+}
+
 .game__board-grid {
   flex: 1;
   min-height: 0;
