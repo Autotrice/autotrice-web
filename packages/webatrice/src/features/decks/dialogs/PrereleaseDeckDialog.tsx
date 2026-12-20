@@ -100,6 +100,7 @@ export function PrereleaseDeckDialog({ open, onClose, onCreate, seed, event, com
   const titleId = useId();
   const [sets, setSets] = useState<PrereleaseSet[] | null>(null);
   const [setCode, setSetCode] = useState('');
+  const [packs, setPacks] = useState(PACKS_PER_KIT);
   const [step, setStep] = useState<Step>({ kind: 'pick' });
   const [opened, setOpened] = useState<ReadonlySet<number>>(new Set());
   const [inDeck, setInDeck] = useState<ReadonlySet<number>>(new Set());
@@ -274,7 +275,7 @@ export function PrereleaseDeckDialog({ open, onClose, onCreate, seed, event, com
         return;
       }
       const rng = seededRng(seed ?? randomSeed());
-      const kit = openPrereleaseKit(pool, boosterKindFor(chosen.releasedAt), rng);
+      const kit = openPrereleaseKit(pool, boosterKindFor(chosen.releasedAt), rng, packs);
       if (event) {
         // The server keeps the first pool: hand it over before showing a single card.
         const submitted = await event.submit(kitToPoolEntries(kit));
@@ -443,7 +444,7 @@ export function PrereleaseDeckDialog({ open, onClose, onCreate, seed, event, com
           <>
             <div className="px-5 py-4 space-y-3">
               <p className="text-sm text-text-secondary">
-                {t(commander ? 'PrereleaseDeckDialog.introCommander' : 'PrereleaseDeckDialog.intro', { packs: PACKS_PER_KIT })}
+                {t(commander ? 'PrereleaseDeckDialog.introCommander' : 'PrereleaseDeckDialog.intro', { packs })}
               </p>
               {step.kind === 'error' && (
                 <p role="alert" className="text-sm text-danger">{t(ERROR_TEXT_KEYS[step.reason])}</p>
@@ -466,6 +467,20 @@ export function PrereleaseDeckDialog({ open, onClose, onCreate, seed, event, com
                       <option key={s.code} value={s.code}>{`${s.name} (${s.code.toUpperCase()})`}</option>
                     ))}
                   </select>
+                </label>
+              )}
+              {step.kind !== 'error' && step.kind !== 'checking' && (
+                <label className="block">
+                  <span className={LABEL_CLASS}>{t('PrereleaseDeckDialog.packs')}</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={36}
+                    value={packs}
+                    disabled={step.kind === 'opening'}
+                    onChange={(e) => setPacks(Math.max(1, Math.min(36, Number(e.target.value) || 1)))}
+                    className={inputClass}
+                  />
                 </label>
               )}
             </div>
