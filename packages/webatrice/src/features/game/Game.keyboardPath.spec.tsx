@@ -375,7 +375,9 @@ describe('moving cards from the keyboard (M, aud.md G3)', () => {
     const land = (name: string) => ({ found: true, source: 'local', name, typeLine: 'Basic Land', printings: [] }) as never;
     vi.mocked(catalog.lookupCard).mockImplementation(async (name: string) => land(name));
     vi.mocked(catalog.lookupCards).mockImplementation(async (inputs) =>
-      new Map(inputs.map((i) => { const n = typeof i === 'string' ? i : i.name; return [n, land(n)]; })) as never);
+      new Map(inputs.map((i) => {
+        const n = typeof i === 'string' ? i : i.name; return [n, land(n)];
+      })) as never);
     vi.mocked(catalog.lookupCardsCached).mockImplementation(async (names: string[]) =>
       new Map(names.map((n) => [n, land(n)])) as never);
     try {
