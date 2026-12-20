@@ -55,6 +55,10 @@ export class Setting {
   leftJustifiedHand: boolean;
   /** The mulligan size chosen last time; the next mulligan prompt starts from it (desktop parity). */
   startingHandSize: number;
+  /** The hand sort last chosen; it is applied again when a game is joined or the page is reloaded. */
+  handSortKey?: 'name' | 'maintype' | 'manacost' | null;
+  /** The phase-stop mask last set (bit n = phase n); re-sent to the server when a game is joined. */
+  phaseStopsMask?: number | null;
 
   invertVerticalCoordinate: boolean;
   /** Place battlefield cards anywhere instead of on the grid; positions are shared with every player. */
@@ -298,6 +302,8 @@ export const PREFERENCE_DEFAULTS: Readonly<Preferences> = Object.freeze({
   horizontalHand: true,
   leftJustifiedHand: false,
   startingHandSize: 7,
+  handSortKey: null,
+  phaseStopsMask: null,
 
   invertVerticalCoordinate: false,
   battlefieldFreeform: false,
