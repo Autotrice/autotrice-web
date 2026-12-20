@@ -93,7 +93,7 @@ test('draw, play, tap, point and bin a card with the keyboard only', async ({ ne
   })).toHaveAttribute('aria-current', 'step');
   await page.keyboard.press('Tab');
   await expect(phases.getByRole('button', {
-    name: t('GamePhase.upkeep.short'),
+    name: t('GamePhase.upkeep.short'), exact: true,
   })).toHaveAttribute('aria-current', 'step', { timeout: 15_000 });
   await expect(watcher.logLine('It is now the upkeep step.')).toBeVisible({ timeout: 15_000 });
   await expect(firstCard).toBeFocused();

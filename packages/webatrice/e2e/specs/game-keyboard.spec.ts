@@ -68,7 +68,7 @@ test('play a turn of the board controls with the keyboard only', async ({ newCon
   await battlefield.click();
   await expect(battlefield).toBeFocused();
   await page.keyboard.press('Tab');
-  await expect(phases.getByRole('button', { name: 'Upkeep' })).toHaveAttribute('aria-current', 'step', { timeout: 15_000 });
+  await expect(phases.getByRole('button', { name: 'Upkeep', exact: true })).toHaveAttribute('aria-current', 'step', { timeout: 15_000 });
   await expect(watcher.logLine('It is now the upkeep step.')).toBeVisible({ timeout: 15_000 });
 
   const libraryBefore = await watcher.zoneStackCount('deck', watcher.opponentBoard);
@@ -89,7 +89,7 @@ test('play a turn of the board controls with the keyboard only', async ({ newCon
     await expect(watcher.container.getByRole('button', { name: 'Draw', exact: true })).toHaveAttribute('aria-current', 'step');
   }
 
-  const upkeep = page.getByRole('navigation', { name: 'Turn phases' }).getByRole('button', { name: 'Upkeep' });
+  const upkeep = page.getByRole('navigation', { name: 'Turn phases' }).getByRole('button', { name: 'Upkeep', exact: true });
   await tabTo(page, upkeep);
   await page.keyboard.press('Enter');
   await expect(upkeep).toHaveAttribute('aria-current', 'step', { timeout: 15_000 });
