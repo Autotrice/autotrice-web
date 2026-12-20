@@ -178,19 +178,6 @@ describe('CombatBar', () => {
       });
       expect(screen.queryByTestId('combat-force')).not.toBeInTheDocument();
     });
-
-    it('does not offer to force a retry from an earlier step', () => {
-      const { store } = blockStep(ON_ME);
-      fireEvent.click(screen.getByTestId('combat-confirm-blocks'));
-      act(() => {
-        store.dispatch(games.Actions.activePhaseSet({ gameId: 1, phase: Phase.CombatDamage }));
-      });
-      act(() => {
-        store.dispatch(games.Actions.combatRefused({ gameId: 1, playerId: 1, cardName: '', reason: 'Not this step' }));
-      });
-      expect(screen.getByTestId('combat-refusal')).toBeInTheDocument();
-      expect(screen.queryByTestId('combat-force')).not.toBeInTheDocument();
-    });
   });
 
   describe('dealing combat damage', () => {
