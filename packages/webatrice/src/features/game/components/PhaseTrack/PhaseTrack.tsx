@@ -30,6 +30,9 @@ import { usePhaseBar } from './usePhaseBar';
 import { usePhaseStops } from './usePhaseStops';
 import { phaseLabel } from '@app/utils';
 
+// An inactive phase shows only its icon: 27px wide. On touch it gets a finger-wide box (#578).
+const PHASE_TOUCH_W = 'coarse:min-w-10 coarse:justify-center';
+
 type PhaseTone = 'success' | 'info' | 'danger';
 
 interface PhaseEntry {
@@ -192,6 +195,7 @@ export default function PhaseTrack() {
           className={cx(
             'flex h-[26px] shrink-0 items-center gap-1 whitespace-nowrap rounded-ui-sm px-[7px] text-[11.5px] font-medium',
             TOUCH_ROW_H,
+            PHASE_TOUCH_W,
             'board-motion transition-colors',
             HOLDABLE,
             GAME_FOCUS_RING,
@@ -311,6 +315,7 @@ export default function PhaseTrack() {
             className={cx(
               'flex h-[26px] shrink-0 items-center gap-1 whitespace-nowrap rounded-ui-sm px-[7px] text-[11.5px] font-medium',
               TOUCH_ROW_H,
+              PHASE_TOUCH_W,
               'board-motion transition-colors',
               HOLDABLE,
               GAME_FOCUS_RING,
