@@ -1,7 +1,8 @@
 import { scheduleScryfallRequest } from '../../../services/scryfall/scheduler';
 
 import {
-  buildSetPool, commanderSetsFirst, fetchPrereleaseSets, fetchSetPool, PrereleaseDataError, prereleaseSets, poolSize, toSealedCard,
+  buildSetPool, commanderSetsFirst, draftableSets, fetchPrereleaseSets, fetchSetPool, PrereleaseDataError, prereleaseSets, poolSize,
+  toSealedCard,
 } from './setPool';
 
 vi.mock('../../../services/scryfall/scheduler', async (importOriginal) => ({
@@ -39,6 +40,26 @@ describe('prereleaseSets', () => {
       set('emp', 'expansion', '2023-01-01', { card_count: 0 }),
     ], '2026-12-10');
     expect(list.map((s) => s.code)).toEqual(['m30', 'tla', 'fin', 'tdm']);
+  });
+});
+
+describe('draftableSets', () => {
+  const set = (code: string, set_type: string, released_at: string, extra: Record<string, unknown> = {}) => ({
+    code, name: code.toUpperCase(), set_type, released_at, card_count: 100, ...extra,
+  });
+
+  it('keeps paper draft products, including Commander and Mystery Booster sets, newest first', () => {
+    const list = draftableSets([
+      set('cmr', 'draft_innovation', '2020-11-20'),
+      set('mb2', 'masters', '2024-08-02'),
+      set('unf', 'funny', '2022-10-07'),
+      set('ydsk', 'alchemy', '2024-10-01'),
+      set('dmu', 'expansion', '2022-09-09', { digital: true }),
+      set('fut', 'expansion', '2099-01-01'),
+      set('emp', 'expansion', '2023-01-01', { card_count: 0 }),
+      set('dsk', 'expansion', '2024-09-27'),
+    ], '2026-12-10');
+    expect(list.map((s) => s.code)).toEqual(['dsk', 'mb2', 'unf', 'cmr']);
   });
 });
 

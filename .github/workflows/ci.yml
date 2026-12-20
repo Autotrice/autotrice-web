@@ -74,6 +74,9 @@ jobs:
       - name: Test path case guard
         run: node --test scripts/check-path-case.test.mjs
 
+      - name: Test release version script
+        run: node --test scripts/release/semver.test.mjs
+
   typecheck:
     name: Typecheck (Node ${{ matrix.node_version }})
     needs: [changes]

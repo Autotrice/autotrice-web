@@ -12,7 +12,7 @@ import { eventSetCode, kitFromPoolEntries, kitToPoolEntries } from '../prereleas
 import { defaultBasicPrintings, NO_BASICS, packArt, type BasicCounts } from '../prerelease/sealedBuild';
 import { sealedPoolCod } from '../prerelease/sealedCod';
 import {
-  commanderSetsFirst, fetchPrereleaseSets, fetchSetPool, poolSize, type PrereleaseSet,
+  commanderSetsFirst, fetchDraftableSets, fetchPrereleaseSets, fetchSetPool, poolSize, type PrereleaseSet,
 } from '../prerelease/setPool';
 import { openCommanderPack } from '../../../feature-widgets/sealed/commanderPack';
 import { SELECT_CHEVRON_BACKGROUND } from '../selectChevron';
@@ -128,7 +128,8 @@ export function PrereleaseDeckDialog({ open, onClose, onCreate, seed, event, com
     setStep((current) => (current.kind === 'reveal' ? current : { kind: 'pick' }));
     setSaveFailed(false);
     const controller = new AbortController();
-    fetchPrereleaseSets(controller.signal, undefined, commander !== undefined).then((list) => {
+    // Commander sealed may use any draftable set; a plain prerelease kit only exists for expansion and core sets.
+    (commander ? fetchDraftableSets : fetchPrereleaseSets)(controller.signal).then((list) => {
       const ordered = commander ? commanderSetsFirst(list) : list;
       knownSets.current = ordered;
       setSets(ordered);
