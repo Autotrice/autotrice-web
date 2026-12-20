@@ -207,4 +207,84 @@ describe('useSeatDnd', () => {
         .toEqual({ zone });
     }
   });
+
+  describe('Shift-click range selection', () => {
+    const HAND = [card(30), card(31), card(32)];
+    const STACK = [card(50), card(51)];
+
+    function pressCard(
+      result: { current: ReturnType<typeof useSeatDnd> },
+      id: number,
+      zone: 'hand' | 'stack' | 'battlefield',
+      init: Partial<PointerEvent> = {},
+    ) {
+      const zoneCards = zone === 'hand' ? HAND : zone === 'stack' ? STACK : [card(id)];
+      result.current.startSeatCardDrag(press, card(id), zone, zoneCards);
+      act(() => dnd.starts.get(`seat-1-${zone}`)!.mock.calls.at(-1)![2](release(init)));
+    }
+
+    it('extends a hand selection forward to the Shift-pressed card', () => {
+      const onCardClick = vi.fn();
+      const { result, props } = setup({ onCardClick });
+      pressCard(result, 30, 'hand');
+      pressCard(result, 32, 'hand', { shiftKey: true });
+      expect(props.setSelection).toHaveBeenLastCalledWith({ zone: 'hand', ids: new Set(['30', '31', '32']) });
+      expect(onCardClick).toHaveBeenLastCalledWith('hand', card(32), expect.anything(), null);
+    });
+
+    it('keeps the anchor on the first card, so a Shift press back onto it selects it alone', () => {
+      const { result, props } = setup();
+      pressCard(result, 30, 'hand');
+      pressCard(result, 32, 'hand', { shiftKey: true });
+      pressCard(result, 30, 'hand', { shiftKey: true });
+      expect(props.setSelection).toHaveBeenLastCalledWith({ zone: 'hand', ids: new Set(['30']) });
+    });
+
+    it('extends backward when the Shift-pressed card is before the anchor', () => {
+      const { result, props } = setup();
+      pressCard(result, 32, 'hand');
+      pressCard(result, 30, 'hand', { shiftKey: true });
+      expect(props.setSelection).toHaveBeenLastCalledWith({ zone: 'hand', ids: new Set(['30', '31', '32']) });
+    });
+
+    it('anchors on the last Ctrl-pressed card', () => {
+      const { result, props } = setup();
+      pressCard(result, 50, 'stack', { ctrlKey: true });
+      pressCard(result, 51, 'stack', { ctrlKey: true });
+      pressCard(result, 50, 'stack', { shiftKey: true });
+      expect(props.setSelection).toHaveBeenLastCalledWith({ zone: 'stack', ids: new Set(['50', '51']) });
+    });
+
+    it('selects the Shift-pressed card alone when nothing was pressed before', () => {
+      const { result, props } = setup();
+      pressCard(result, 31, 'hand', { shiftKey: true });
+      expect(props.setSelection).toHaveBeenLastCalledWith({ zone: 'hand', ids: new Set(['31']) });
+    });
+
+    it('starts a new selection when the anchor is in another zone', () => {
+      const { result, props } = setup();
+      pressCard(result, 30, 'hand');
+      pressCard(result, 50, 'stack', { shiftKey: true });
+      expect(props.setSelection).toHaveBeenLastCalledWith({ zone: 'stack', ids: new Set(['50']) });
+    });
+
+    it('selects a battlefield card alone on Shift press, as it has no ordered list', () => {
+      const { result, props } = setup();
+      pressCard(result, 20, 'battlefield');
+      pressCard(result, 21, 'battlefield', { shiftKey: true });
+      expect(props.setSelection).toHaveBeenLastCalledWith({ zone: 'battlefield', ids: new Set(['21']) });
+    });
+
+    it('hands onCardClick the selection from before each Shift press', () => {
+      const onCardClick = vi.fn();
+      const before = { zone: 'hand' as const, ids: new Set(['31']) };
+      const { result } = setup({ onCardClick, selection: before });
+      pressCard(result, 30, 'hand');
+      pressCard(result, 32, 'hand', { shiftKey: true });
+      expect(onCardClick).toHaveBeenCalledTimes(2);
+      for (const call of onCardClick.mock.calls) {
+        expect(call[3]).toBe(before);
+      }
+    });
+  });
 });

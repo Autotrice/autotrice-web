@@ -1,4 +1,4 @@
-import type { RefObject } from 'react';
+import { useRef, type RefObject } from 'react';
 import { useForkRef } from '@mui/material/utils';
 
 import { SEAT_DROP_PRIORITY, type SeatDragSource, type FixedSeatZone } from '../../../hooks/seatDropPlan';
@@ -93,6 +93,34 @@ export function useSeatDnd({
   const isDragging = (id: string, zone: DragSourceZone) =>
     seatDrag?.zone === zone && seatDrag.cards.some((c) => c.id === id);
 
+  /**
+   * Where a Shift-click range starts: the card the last plain or Ctrl/Cmd press
+   * selected. A Shift press extends from it but does not move it, so repeated
+   * Shift-clicks re-extend from the same card.
+   */
+  const selectionAnchor = useRef<{ zone: Selection['zone']; id: string } | null>(null);
+
+  /** The ordered display list a Shift-click range can run over; only hand and stack have one. */
+  const orderedZoneIds = (zone: DragSourceZone): readonly string[] | null => {
+    if (zone === 'hand') {
+      return handDisplayList.map((c) => c.id);
+    }
+    if (zone === 'stack') {
+      return stackDisplayList.map((c) => c.id);
+    }
+    return null;
+  };
+
+  /** The inclusive display-order range between two ids, or null when either is not in the list. */
+  const idsBetween = (order: readonly string[], from: string, to: string): string[] | null => {
+    const start = order.indexOf(from);
+    const end = order.indexOf(to);
+    if (start < 0 || end < 0) {
+      return null;
+    }
+    return order.slice(Math.min(start, end), Math.max(start, end) + 1);
+  };
+
   const releaseCardPress = (zone: DragSourceZone, card: HandCard, e: PointerEvent) => {
     const clickedCardId = card.id;
     const clickedCardIdNum = Number(clickedCardId);
@@ -116,7 +144,15 @@ export function useSeatDnd({
       // zone replaces the selection with a new single-card set
       // rooted in the clicked zone. Same-zone Ctrl+Click toggles.
       const isCtrl = e.ctrlKey || e.metaKey;
-      if (isCtrl && selection && selection.zone === zone) {
+      // Shift extends the selection to a range over the zone's display order,
+      // anchored on the last pressed card. Without a same-zone anchor (or an
+      // ordered list, as on the battlefield) it falls back to a plain press.
+      const anchor = selectionAnchor.current;
+      const ordered = e.shiftKey && !isCtrl ? orderedZoneIds(zone) : null;
+      const range = ordered && anchor?.zone === zone ? idsBetween(ordered, anchor.id, clickedCardId) : null;
+      if (range) {
+        setSelection({ zone, ids: new Set(range) });
+      } else if (isCtrl && selection && selection.zone === zone) {
         const nextIds = new Set(selection.ids);
         if (nextIds.has(clickedCardId)) {
           nextIds.delete(clickedCardId);
@@ -128,11 +164,13 @@ export function useSeatDnd({
         } else {
           setSelection({ zone, ids: nextIds });
         }
+        selectionAnchor.current = { zone, id: clickedCardId };
       } else {
         setSelection({
           zone,
           ids: new Set([clickedCardId]),
         });
+        selectionAnchor.current = { zone, id: clickedCardId };
       }
       onCardClick?.(zone, card, e, selection);
     }
