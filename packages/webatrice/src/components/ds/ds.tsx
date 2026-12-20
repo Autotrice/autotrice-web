@@ -247,6 +247,7 @@ export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(function T
       <span
         className={cx(
           'flex h-9 min-w-0 items-center gap-2 rounded-ui border border-border-control bg-bg-sunken px-2.5 text-text-muted',
+          'coarse:h-11', // matches the md Button on touch
           'focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/25',
         )}
       >

@@ -83,6 +83,8 @@ export default function CombatBar({ inline = false }: { inline?: boolean }) {
       data-testid="combat-bar"
       className={cx(
         'pointer-events-auto flex max-h-[16vh] flex-wrap items-center gap-1 overflow-y-auto rounded-ui-md border border-red-500/70',
+        // Touch rows are 40px, not 28: keep two rows in view on a short landscape screen.
+        'coarse:max-h-[max(16vh,92px)]',
         'bg-bg-surface/95 p-1 shadow-lg backdrop-blur-sm',
       )}
     >
