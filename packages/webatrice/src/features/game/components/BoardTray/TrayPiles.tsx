@@ -6,7 +6,7 @@ import { ZoneName } from '@autotrice/sockatrice';
 import { cx } from '@app/utils';
 
 import { usePlayerSeatContext } from '../ui/PlayerBoard/PlayerSeatContext';
-import { useCardPreviewActions } from '../ui/CardPreviewContext';
+import { anchorOf, useCardPreviewActions } from '../ui/CardPreviewContext';
 import { useGameDialogActions } from '../ui/GameDialogActionsContext';
 import { useGameReadOnly } from '../ui/GameReadOnlyContext';
 import { useGameId } from '../ui/GameIdContext';
@@ -14,6 +14,7 @@ import { useSeatPiles, type PileName, type SeatPile } from '../ui/ZoneStack/useS
 import CommandZonePile from '../ui/ZoneStack/CommandZonePile';
 import { GAME_FOCUS_RING } from '../ui/focusRing';
 import { useIsReplay } from '../../hooks/useIsReplay';
+import { withTouchTap } from '../../hooks/touchGesture';
 
 const ICON: Record<PileName, LucideIcon> = { library: Layers, graveyard: Skull, exile: Sparkles };
 
@@ -35,7 +36,10 @@ function PileRow({ pile, playerId, compactHeight }: { pile: SeatPile; playerId: 
         data-arrow-anchor-owner={pile.arrowAnchorZone ? String(playerId) : undefined}
         data-arrow-anchor-zone={pile.arrowAnchorZone}
         {...pile.pileProps}
-        onPointerDown={pile.onPointerDown}
+        // Only the library top zooms on a finger tap (#574): a graveyard or exile tap opens the zone view instead.
+        onPointerDown={pile.topCard && pile.name === 'library' && !pile.pileProps.onClick
+          ? withTouchTap(pile.onPointerDown, (el) => setHoveredCard(pile.topCard ?? null, anchorOf(el)))
+          : pile.onPointerDown}
         onMouseEnter={pile.topCard ? () => setHoveredCard(pile.topCard) : undefined}
         title={pile.label}
         className={cx(ROW_BASE_CLASS, compactHeight ? 'h-[32px]' : 'h-[40px]')}
