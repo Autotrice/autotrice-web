@@ -7,6 +7,10 @@ import { renderWithProviders, createMockWebClient } from '../../../../../__test-
 import { GameReadOnlyProvider } from '../GameReadOnlyContext';
 import { usePlayerCardCommands } from './usePlayerCardCommands';
 
+const hoisted = vi.hoisted(() => ({ pushToast: vi.fn() }));
+
+vi.mock('@app/components', () => ({ usePushToast: () => hoisted.pushToast }));
+
 const OGRE = makeCard({ id: 11, name: 'Ogre', x: 0, y: 0, pt: '3/3' });
 const BEAR = makeCard({ id: 20, name: 'Bear', x: 0, y: 0, tapped: true });
 
@@ -25,6 +29,10 @@ function renderCards(playerId = 1, isLocal = true) {
 }
 
 describe('usePlayerCardCommands', () => {
+  beforeEach(() => {
+    hoisted.pushToast.mockClear();
+  });
+
   it('offers no card commands on a replay board, including Clone', () => {
     let commands: ReturnType<typeof usePlayerCardCommands>;
     function Probe() {
@@ -51,10 +59,12 @@ describe('usePlayerCardCommands', () => {
     act(() => commands().setPT([{ cardId: 11, pt: '5/5' }, { cardId: 11, pt: '5/5' }]));
     expect(card(11).pt).toBe('5/5');
     expect(game.setCardAttr).toHaveBeenCalledTimes(2);
+    expect(hoisted.pushToast).not.toHaveBeenCalled();
 
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     act(() => vi.mocked(game.setCardAttr).mock.calls[0][3]!.onError!(1, {} as never));
     expect(card(11).pt).toBe('3/3');
+    expect(hoisted.pushToast).toHaveBeenCalledTimes(1);
+    expect(hoisted.pushToast).toHaveBeenCalledWith(expect.any(String), { severity: 'error', sessionScoped: true });
   });
 
   it('wraps a judge tap for the opponent seat while updating that owner optimistically', () => {

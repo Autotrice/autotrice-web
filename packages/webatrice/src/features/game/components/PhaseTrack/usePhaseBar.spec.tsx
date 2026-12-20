@@ -13,6 +13,10 @@ import {
 import { makeReduxWebClientHookWrapper } from '../../../../__test-utils__/makeHookWrapper';
 import { usePhaseBar } from './usePhaseBar';
 
+const hoisted = vi.hoisted(() => ({ pushToast: vi.fn() }));
+
+vi.mock('@app/components', () => ({ usePushToast: () => hoisted.pushToast }));
+
 interface SetupOpts {
   gamesState?: GamesState;
   gameId?: number | undefined;
@@ -52,12 +56,12 @@ function stateWith({
 function setup(opts: SetupOpts = {}) {
   const gamesState: GamesState = opts.gamesState ?? stateWith();
   const gameId: number | undefined = 'gameId' in opts ? opts.gameId : 1;
-  const { Wrapper, webClient } = makeReduxWebClientHookWrapper({
+  const { Wrapper, webClient, store } = makeReduxWebClientHookWrapper({
     reducer: combineReducers({ games: games.gamesReducer }),
     preloadedState: { games: gamesState },
   });
   const { result } = renderHook(() => usePhaseBar(gameId), { wrapper: Wrapper });
-  return { result, webClient };
+  return { result, webClient, store };
 }
 
 describe('usePhaseBar', () => {
@@ -84,6 +88,21 @@ describe('usePhaseBar', () => {
       { phase: Phase.DeclareAttackers },
       expect.objectContaining({ onError: expect.any(Function) }),
     );
+  });
+
+  it('restores the previous phase and toasts when setActivePhase is refused', () => {
+    const { result, webClient, store } = setup({ gamesState: stateWith({ activePhase: Phase.FirstMain }) });
+    hoisted.pushToast.mockClear();
+
+    act(() => {
+      result.current.handlePhaseClick(Phase.DeclareAttackers);
+    });
+    expect(store.getState().games.games[1].activePhase).toBe(Phase.DeclareAttackers);
+
+    act(() => vi.mocked(webClient.request.game.setActivePhase).mock.calls[0][2]!.onError!(8, {} as never));
+    expect(store.getState().games.games[1].activePhase).toBe(Phase.FirstMain);
+    expect(hoisted.pushToast).toHaveBeenCalledTimes(1);
+    expect(hoisted.pushToast).toHaveBeenCalledWith(expect.any(String), { severity: 'error', sessionScoped: true });
   });
 
   it('handlePass dispatches nextTurn and handleDrawOne draws one card', () => {

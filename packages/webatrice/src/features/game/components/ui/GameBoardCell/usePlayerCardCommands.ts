@@ -13,6 +13,7 @@ import { useAppDispatch, type RootState } from '@app/store';
 
 import { resolveCardTableRow, STACK_TABLE_ROW, tableRowToGridY } from '../../battlefield/Battlefield/cardPlacement';
 import { readCardPlacement } from '../../battlefield/Battlefield/readCardPlacement';
+import { useGameCommandFailure } from '../../../hooks/useGameCommandFailure';
 import { useGameId } from '../GameIdContext';
 import { useGameReadOnly } from '../GameReadOnlyContext';
 import type { PlayerCardCommands } from '../PlayerBoard/playerBoard.types';
@@ -23,6 +24,7 @@ export function usePlayerCardCommands(playerId: number, isLocal: boolean): Playe
   const webClient = useWebClient();
   const dispatch = useAppDispatch();
   const store = useStore<RootState>();
+  const reportFailure = useGameCommandFailure();
 
   return useMemo(() => {
     if (gameId == null || readOnly) {
@@ -63,10 +65,8 @@ export function usePlayerCardCommands(playerId: number, isLocal: boolean): Playe
             { zone: ZoneName.TABLE, cardId, attribute: CardAttribute.AttrTapped, attrValue },
             judgeTargetId,
             {
-              onError: (responseCode) => {
-                console.warn(
-                  `Command_SetCardAttr(tapped=${tapped}) rejected with code ${responseCode}; rolling back cardId ${cardId}`,
-                );
+              onError: (responseCode, _raw, failure) => {
+                reportFailure(failure, responseCode);
                 games.rollbackOptimistic(opKey);
               },
             },
@@ -97,8 +97,8 @@ export function usePlayerCardCommands(playerId: number, isLocal: boolean): Playe
             { zone: ZoneName.TABLE, cardId, attribute: CardAttribute.AttrPT, attrValue: pt },
             undefined,
             {
-              onError: (code) => {
-                console.warn(`setCardAttr(pt) rejected (${code}); rolling back cardId ${cardId} to "${previousPt}"`);
+              onError: (code, _raw, failure) => {
+                reportFailure(failure, code);
                 patchCard(cardId, { pt: previousPt });
               },
             },
@@ -116,8 +116,8 @@ export function usePlayerCardCommands(playerId: number, isLocal: boolean): Playe
             { zone: ZoneName.TABLE, cardId, attribute: CardAttribute.AttrDamage, attrValue: String(damage) },
             undefined,
             {
-              onError: (code) => {
-                console.warn(`setCardAttr(damage) rejected (${code}); rolling back cardId ${cardId} to ${previousDamage}`);
+              onError: (code, _raw, failure) => {
+                reportFailure(failure, code);
                 patchCard(cardId, { damage: previousDamage });
               },
             },
@@ -190,5 +190,5 @@ export function usePlayerCardCommands(playerId: number, isLocal: boolean): Playe
       };
     }
     return commands;
-  }, [gameId, readOnly, webClient, dispatch, store, playerId, isLocal]);
+  }, [gameId, readOnly, webClient, dispatch, store, playerId, isLocal, reportFailure]);
 }

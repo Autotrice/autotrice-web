@@ -8,6 +8,13 @@ import { buildSeatGameState } from '../../__test-utils__/seatFixtures';
 import { LONG_PRESS_MS } from '../../hooks/useLongPress';
 import PhaseTrack from './PhaseTrack';
 
+const hoisted = vi.hoisted(() => ({ pushToast: vi.fn() }));
+
+vi.mock('@app/components', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@app/components')>()),
+  usePushToast: () => hoisted.pushToast,
+}));
+
 function renderTrack({
   activePlayerId = 1,
   phaseStops,
@@ -214,14 +221,17 @@ describe('PhaseTrack', () => {
     it('turns a stop off and rolls the toggle back when the server refuses', async () => {
       const user = userEvent.setup();
       const { game, track } = renderTrack({ phaseStops: 1 << Phase.Draw });
+      hoisted.pushToast.mockClear();
       const draw = track.querySelector(`[data-stop-phase="${Phase.Draw}"]`)!;
       await user.click(draw);
       expect(game.setPhaseStops).toHaveBeenCalledWith(1, { phaseMask: 0 }, expect.anything());
       expect(draw).toHaveAttribute('aria-pressed', 'false');
       await act(async () => {
-        vi.mocked(game.setPhaseStops).mock.calls[0][2]?.onError?.(1, {} as never);
+        vi.mocked(game.setPhaseStops).mock.calls[0][2]?.onError?.(8, {} as never);
       });
       expect(track.querySelector(`[data-stop-phase="${Phase.Draw}"]`)).toHaveAttribute('aria-pressed', 'true');
+      expect(hoisted.pushToast).toHaveBeenCalledTimes(1);
+      expect(hoisted.pushToast).toHaveBeenCalledWith(expect.any(String), { severity: 'error', sessionScoped: true });
     });
 
     it('lets a player who is not the active player set stops', async () => {
