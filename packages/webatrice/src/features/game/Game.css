@@ -128,7 +128,11 @@
   .game {
     grid-template-columns: minmax(0, 1fr);
   }
+}
 
+/* On compact screens, and on touch screens of any size (finger-wide phase buttons need the room), the turn bar
+   scrolls sideways; TurnBar pins Next phase and Pass at its right edge. */
+@media (max-width: 1023px), (pointer: coarse) {
   .game__turnbar {
     overflow-x: auto;
     scrollbar-width: none;
@@ -137,7 +141,9 @@
   .game__turnbar::-webkit-scrollbar {
     display: none;
   }
+}
 
+@media (max-width: 1023px) {
   .game [data-card] {
     -webkit-touch-callout: none;
     touch-action: manipulation;
