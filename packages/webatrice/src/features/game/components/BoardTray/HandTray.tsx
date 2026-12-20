@@ -103,8 +103,13 @@ function useTrayCardWidth(ref: RefObject<HTMLElement | null>, active: boolean): 
     if (typeof ResizeObserver === 'undefined') {
       return undefined;
     }
+    // The tray's height sets the card size; watch it too, since the hand's own box need not change with it.
     const observer = new ResizeObserver(read);
     observer.observe(el);
+    const tray = el.closest('.game__tray');
+    if (tray) {
+      observer.observe(tray);
+    }
     return () => observer.disconnect();
   }, [ref, active]);
   return width;

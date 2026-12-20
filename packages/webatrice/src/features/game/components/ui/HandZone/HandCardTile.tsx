@@ -62,24 +62,26 @@ export default function HandCardTile({
         cursor: 'grab',
         opacity: dragging ? 0 : 1,
         borderRadius: CARD_CORNER_RADIUS,
-        ...(fan
-          ? {
-            // None on the first card, whose auto margin centres the fan.
-            marginLeft: fan.overlap || undefined,
-            transform: `translateY(${fan.drop}px) rotate(${fan.rotate}deg)`,
-            transformOrigin: '50% 100%',
-          }
-          : undefined),
+        // None on the first card, whose auto margin centres the fan.
+        ...(fan?.overlap ? { marginLeft: fan.overlap } : undefined),
+        // Above the card it overlaps, so a selection or focus ring is not hidden under its neighbour.
+        ...(fan && (selected || dragging) ? { zIndex: 1 } : undefined),
       }}
     >
-      <HandManaBar costPips={costPips} landMana={landMana} />
+      {/* The turn is on the inside, so the tile itself (what a drag measures) keeps its upright box. */}
       <div
-        style={{
-          boxShadow: selected ? SELECTED_RING : undefined,
-          borderRadius: CARD_CORNER_RADIUS,
-        }}
+        className="flex flex-col items-center gap-[2px]"
+        style={fan ? { transform: `rotate(${fan.rotate}deg)`, transformOrigin: '50% 100%' } : undefined}
       >
-        <Card name={card.name} scryfallId={scryfallId} pt={pt} foil={card.foil} />
+        <HandManaBar costPips={costPips} landMana={landMana} />
+        <div
+          style={{
+            boxShadow: selected ? SELECTED_RING : undefined,
+            borderRadius: CARD_CORNER_RADIUS,
+          }}
+        >
+          <Card name={card.name} scryfallId={scryfallId} pt={pt} foil={card.foil} />
+        </div>
       </div>
     </div>
   );

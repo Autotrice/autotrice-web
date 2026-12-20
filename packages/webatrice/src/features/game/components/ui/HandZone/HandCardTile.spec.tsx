@@ -16,11 +16,14 @@ const props = {
 };
 
 describe('HandCardTile in a fanned hand', () => {
-  test('takes its pose: turned about its bottom edge, dropped and overlapping the card before', () => {
-    const { container } = render(<HandCardTile {...props} fan={{ rotate: -4, drop: 1.5, overlap: -32 }} />);
+  test('takes its pose: overlapping the card before, the card turned inside an upright tile', () => {
+    const { container } = render(<HandCardTile {...props} fan={{ rotate: -4, overlap: -32 }} />);
     const tile = container.querySelector('[data-card-id="7"]') as HTMLElement;
-    expect(tile.style.transform).toBe('translateY(1.5px) rotate(-4deg)');
-    expect(tile.style.transformOrigin).toBe('50% 100%');
+    // The tile is what a drag measures, so it stays upright; only its inner card turns.
+    expect(tile.style.transform).toBe('');
+    const turned = tile.firstElementChild as HTMLElement;
+    expect(turned.style.transform).toBe('rotate(-4deg)');
+    expect(turned.style.transformOrigin).toBe('50% 100%');
     expect(tile.style.marginLeft).toBe('-32px');
     expect(tile.className).toContain('hand-fan-card');
     // Still a horizontal-pan card, so a swipe along the hand scrolls and a drag up plays.
@@ -28,14 +31,19 @@ describe('HandCardTile in a fanned hand', () => {
   });
 
   test('the first card keeps no inline margin, so the fan can centre', () => {
-    const { container } = render(<HandCardTile {...props} fan={{ rotate: -8, drop: 3, overlap: 0 }} />);
+    const { container } = render(<HandCardTile {...props} fan={{ rotate: -4, overlap: 0 }} />);
     expect((container.querySelector('[data-card-id="7"]') as HTMLElement).style.marginLeft).toBe('');
+  });
+
+  test('a selected card sits above its neighbour so its ring shows', () => {
+    const { container } = render(<HandCardTile {...props} selected fan={{ rotate: 0, overlap: -32 }} />);
+    expect((container.querySelector('[data-card-id="7"]') as HTMLElement).style.zIndex).toBe('1');
   });
 
   test('a straight row has no pose', () => {
     const { container } = render(<HandCardTile {...props} />);
     const tile = container.querySelector('[data-card-id="7"]') as HTMLElement;
-    expect(tile.style.transform).toBe('');
+    expect((tile.firstElementChild as HTMLElement).style.transform).toBe('');
     expect(tile.className).not.toContain('hand-fan-card');
   });
 });

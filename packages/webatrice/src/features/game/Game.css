@@ -52,11 +52,9 @@
   margin-right: auto;
 }
 
-/* A pressed card rises out of the fan and comes to the front. */
-.hand-fan-card:active,
+/* A focused card comes to the front of the fan. */
 .hand-fan-card:focus-visible {
   z-index: 1;
-  translate: 0 -10%;
 }
 
 .game__resizer {

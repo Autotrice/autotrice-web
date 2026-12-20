@@ -3,20 +3,16 @@ import { handFan } from './handFan';
 describe('handFan', () => {
   test('an empty hand has no poses, one card stands straight', () => {
     expect(handFan(0, 80)).toEqual([]);
-    expect(handFan(1, 80)).toEqual([{ rotate: 0, drop: 0, overlap: 0 }]);
+    expect(handFan(1, 80)).toEqual([{ rotate: 0, overlap: 0 }]);
   });
 
-  test('cards turn symmetrically about the middle, the outer ones lowest', () => {
-    const fan = handFan(5, 80);
-    expect(fan.map((p) => p.rotate)).toEqual([-8, -4, 0, 4, 8]);
-    expect(fan[0].drop).toBe(fan[4].drop);
-    expect(fan[0].drop).toBeGreaterThan(fan[1].drop);
-    expect(fan[2].drop).toBe(0);
+  test('cards turn symmetrically about the middle, two degrees apart', () => {
+    expect(handFan(5, 80).map((p) => p.rotate)).toEqual([-4, -2, 0, 2, 4]);
   });
 
-  test('a big hand keeps the whole fan within 24 degrees', () => {
+  test('a big hand keeps the whole fan within 10 degrees, so turned corners stay inside the tray padding', () => {
     const fan = handFan(13, 80);
-    expect(fan[12].rotate - fan[0].rotate).toBeCloseTo(24, 5);
+    expect(fan[12].rotate - fan[0].rotate).toBeCloseTo(10, 5);
   });
 
   test('every card after the first overlaps the one before, leaving a finger-wide strip', () => {
