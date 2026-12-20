@@ -234,6 +234,8 @@ export interface GameLogNoticeDetails {
   sourceCardId?: number;
   /** DIG_UNTIL (cockatrice-commander#636): the revealed cards, top first; the found one has `id === cardId`. */
   revealedCards?: { id: number; name: string; providerId: string }[];
+  /** OFFER_GROUP_STOPPED: how many offers are still grouped after this one. */
+  remaining?: number;
 }
 
 export interface IGameResponse {

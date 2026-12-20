@@ -574,6 +574,28 @@ describe('ProtobufService', () => {
       expect(handler).toHaveBeenCalledWith(payload, expect.objectContaining({ gameId: 42, playerId: 5 }));
     });
 
+    it('keeps applying the rest of a container after one handler throws', () => {
+      const failing = vi.fn(() => { throw new Error('boom'); });
+      const later = vi.fn();
+      const failingExt = {} as GenExtension<GameEvent, unknown>;
+      const laterExt = {} as GenExtension<GameEvent, unknown>;
+      (gameEvents as any).push([failingExt, failing], [laterExt, later]);
+      const service = makeService();
+      const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      vi.mocked(getExtension).mockReturnValue({});
+      vi.mocked(hasExtension).mockImplementation((_event, ext) => ext === ((_event as { k?: number }).k === 1 ? failingExt : laterExt));
+
+      expect(() => (service as ProtobufInternal).processGameEvent({
+        gameId: 1,
+        eventList: [{ k: 1 }, { k: 2 }],
+      }, {})).not.toThrow();
+
+      expect(failing).toHaveBeenCalledTimes(1);
+      expect(later).toHaveBeenCalledTimes(1);
+      expect(consoleSpy).toHaveBeenCalled();
+      consoleSpy.mockRestore();
+    });
+
     it('defaults gameId and playerId to -1 when undefined', () => {
       const handler = vi.fn();
       const mockExt = {} as GenExtension<GameEvent, unknown>;
