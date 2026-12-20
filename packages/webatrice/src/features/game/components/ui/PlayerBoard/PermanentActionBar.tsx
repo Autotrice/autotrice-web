@@ -58,7 +58,8 @@ const MENU_CLASS = cx(
 );
 
 const MENU_ITEM_CLASS = cx(
-  'flex w-full items-center rounded px-2 py-1 text-left text-xs text-text-primary',
+  // Finger-sized rows on touch screens (44px), compact ones for a mouse.
+  'flex w-full items-center rounded px-2 py-1 coarse:min-h-11 coarse:text-sm text-left text-xs text-text-primary',
   'hover:bg-bg-elevated board-motion transition-colors',
   GAME_FOCUS_RING,
 );

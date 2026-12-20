@@ -64,6 +64,16 @@ describe('Menu', () => {
     expect(screen.getByRole('menuitem', { name: 'More' })).toHaveAttribute('aria-haspopup', 'menu');
   });
 
+  it('gives every kind of row a finger-sized minimum height on touch screens (#592)', async () => {
+    await openExample();
+
+    for (const role of ['menuitem', 'menuitemcheckbox'] as const) {
+      for (const row of screen.getAllByRole(role)) {
+        expect(row.className).toContain('coarse:min-h-11');
+      }
+    }
+  });
+
   it('moves with the arrows, stopping on disabled items and wrapping at the ends', async () => {
     const user = await openExample();
 
