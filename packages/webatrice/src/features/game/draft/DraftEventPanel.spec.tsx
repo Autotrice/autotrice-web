@@ -15,6 +15,10 @@ vi.mock('react-router-dom', async (importOriginal) => {
   return { ...actual, useNavigate: () => navigateSpy };
 });
 vi.mock('../../../feature-widgets/sealed/setPool', () => ({
+  fetchDraftableSets: vi.fn(() => Promise.resolve([
+    { code: 'fra', name: 'Fracture', releasedAt: '2026-01-01' },
+    { code: 'eoe', name: 'Edge of Eternities', releasedAt: '2026-02-01' },
+  ])),
   fetchPrereleaseSets: vi.fn(() => Promise.resolve([
     { code: 'fra', name: 'Fracture', releasedAt: '2026-01-01' },
     { code: 'eoe', name: 'Edge of Eternities', releasedAt: '2026-02-01' },
