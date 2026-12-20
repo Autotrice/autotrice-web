@@ -10,6 +10,7 @@ import { tableRowToGridY } from '../../battlefield/Battlefield/cardPlacement';
 import { withActiveFace } from '../../context-menus/CardContextMenu/castFaces';
 import { useManaCastGate, type FacePlay, type ManaCastGate, type MoveCommitCallbacks } from '../ManaCastGateContext';
 import { queueOwnFlight } from '../CardFlights/cardFlightStore';
+import { useGameCommandFailure } from '../../../hooks/useGameCommandFailure';
 
 /**
  * The move with its single card played as @p play's face. A land face is the turn's land play: it goes onto the
@@ -93,6 +94,7 @@ export function useMoveCard(
   const store = useStore<RootState>();
   const contextGate = useManaCastGate();
   const manaCastGate = gateOverride !== undefined ? gateOverride : contextGate;
+  const reportFailure = useGameCommandFailure();
 
   return useMemo(() => {
     if (gameId == null) {
@@ -232,8 +234,8 @@ export function useMoveCard(
 
       game.moveCard(gameId, params, undefined, {
         ...(callbacks?.onSuccess ? { onSuccess: callbacks.onSuccess } : {}),
-        onError: (responseCode) => {
-          console.warn(`Command_MoveCard rejected with code ${responseCode}; rolling back cardId ${cardId}`);
+        onError: (responseCode, _raw, failure) => {
+          reportFailure(failure, responseCode);
           games.rollbackOptimistic(opKey);
           callbacks?.onError?.();
         },
@@ -247,5 +249,5 @@ export function useMoveCard(
         commitMove(baseParams);
       }
     };
-  }, [gameId, webClient, dispatch, store, manaCastGate]);
+  }, [gameId, webClient, dispatch, store, manaCastGate, reportFailure]);
 }

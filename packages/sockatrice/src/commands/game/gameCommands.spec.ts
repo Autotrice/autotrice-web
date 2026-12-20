@@ -195,6 +195,14 @@ describe('Game commands — delegate to WebClient.instance.protobuf.sendGameComm
     );
   });
 
+  it('drawCards forwards command options when given', () => {
+    const onError = vi.fn();
+    drawCards(gameId, { number: 3 }, { onError });
+    expect(WebClient.instance.protobuf.sendGameCommand).toHaveBeenCalledWith(
+      gameId, Command_DrawCards_ext, expect.objectContaining({ number: 3 }), { onError }
+    );
+  });
+
   it('dumpZone sends Command_DumpZone with a Response_DumpZone handler', () => {
     dumpZone(gameId, { playerId: 2, zoneName: 'library' });
     expect(WebClient.instance.protobuf.sendGameCommand).toHaveBeenCalledWith(
@@ -413,6 +421,14 @@ describe('Game commands — delegate to WebClient.instance.protobuf.sendGameComm
     shuffle(gameId, { zoneName: 'hand' });
     expect(WebClient.instance.protobuf.sendGameCommand).toHaveBeenCalledWith(
       gameId, Command_Shuffle_ext, expect.objectContaining({ zoneName: 'hand' })
+    );
+  });
+
+  it('shuffle forwards command options when given', () => {
+    const onError = vi.fn();
+    shuffle(gameId, { zoneName: 'hand' }, { onError });
+    expect(WebClient.instance.protobuf.sendGameCommand).toHaveBeenCalledWith(
+      gameId, Command_Shuffle_ext, expect.objectContaining({ zoneName: 'hand' }), { onError }
     );
   });
 

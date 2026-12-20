@@ -5145,6 +5145,20 @@
       "oneOrMore": "Enter 1 or more"
     }
   },
+  "GameCommandFailure": {
+    "notConnected": "You are not connected to the server.",
+    "loginNeeded": "You need to log in again.",
+    "notAllowed": "You are not allowed to do that.",
+    "gameNotStarted": "The game has not started yet.",
+    "generic": "The server refused the command (code {code})."
+  },
+  "GameCommandFeedback": {
+    "libraryEmpty": "Your library is empty.",
+    "drewCard": "Drew a card.",
+    "undoDraw": "Undo draw",
+    "drawFailed": "Could not draw a card.",
+    "shuffleFailed": "Could not shuffle your library."
+  },
   "PrereleaseEventPanel": {
     "heading": "Prerelease event",
     "headingCommander": "Sealed Commander event",
