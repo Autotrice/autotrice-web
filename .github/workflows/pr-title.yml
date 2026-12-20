@@ -41,4 +41,4 @@ jobs:
 
       - name: Test the release version script
         if: ${{ !(github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.ref == 'develop') }}
-        run: node --test scripts/release/semver.test.mjs
+        run: node --test scripts/release/semver.test.mjs scripts/release/codenames.test.mjs

@@ -10,8 +10,8 @@ name: Promote
 #
 # The tag is pushed with PROMOTE_TOKEN (a PAT with contents: write) because
 # tags pushed with the default GITHUB_TOKEN do not trigger other workflows.
-# Manual alternative: node scripts/release/semver.mjs version --ref <sha>, then
-# git tag prod-<that version> <sha> && git push origin <tag>
+# Manual alternative: see "By hand" in docs/releasing.md (an annotated tag with a
+# `Codename:` line, then the Release and the registry row).
 
 on:
   workflow_dispatch:
@@ -20,6 +20,15 @@ on:
         description: "Release tag to promote (defaults to the latest @autotrice/web@ release)"
         required: false
         type: string
+      codename:
+        description: "Mineral codename for this release (docs/release-codenames.md); empty picks the next unused one"
+        required: false
+        type: string
+
+# Two promotions at once would compute the same version and codename; the second waits for the first.
+concurrency:
+  group: promote
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -34,7 +43,7 @@ jobs:
           PROMOTE_TOKEN: ${{ secrets.PROMOTE_TOKEN }}
         run: |
           if [ -z "$PROMOTE_TOKEN" ]; then
-            echo "Set PROMOTE_TOKEN (a PAT with contents: write) so the promotion tag push can trigger Deploy Prod." >&2
+            echo "Set PROMOTE_TOKEN (a PAT with contents: write and pull-requests: write) so the promotion tag push can trigger Deploy Prod." >&2
             exit 1
           fi
 
@@ -50,6 +59,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ inputs.tag }}
+          CODENAME_INPUT: ${{ inputs.codename }}
         run: |
           set -eu
           if [ -z "$RELEASE_TAG" ]; then
@@ -67,11 +77,26 @@ jobs:
           SHA="$(git rev-parse "$RELEASE_TAG^{commit}")"
 
           LAST_PROD_TAG="$(git tag -l 'prod-*' | sort -V | tail -n 1)"
-          if [ -n "$LAST_PROD_TAG" ]; then
-            if [ "$(git rev-parse "$LAST_PROD_TAG^{commit}")" = "$SHA" ]; then
-              echo "$LAST_PROD_TAG already points at $SHA; nothing new to promote" >&2
+          if [ -n "$LAST_PROD_TAG" ] && [ "$(git rev-parse "$LAST_PROD_TAG^{commit}")" = "$SHA" ]; then
+            # A re-run after the tag was pushed but a later step failed: finish the Release and registry PR for that
+            # tag, with the codename its annotation carries. Those steps skip whatever already exists.
+            CODENAME="$(node scripts/release/codenames.mjs from-tag "$LAST_PROD_TAG")"
+            if [ -z "$CODENAME" ]; then
+              echo "$LAST_PROD_TAG already points at $SHA and has no codename annotation; nothing to resume" >&2
               exit 1
             fi
+            {
+              echo "releaseTag=$RELEASE_TAG"
+              echo "promotionTag=$LAST_PROD_TAG"
+              echo "version=${LAST_PROD_TAG#prod-}"
+              echo "codename=$CODENAME"
+              echo "sha=$SHA"
+              echo "resume=true"
+            } >> "$GITHUB_OUTPUT"
+            echo "Resuming \`$LAST_PROD_TAG\` ($CODENAME): the tag already exists" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [ -n "$LAST_PROD_TAG" ]; then
             if ! git merge-base --is-ancestor "$LAST_PROD_TAG" "$SHA"; then
               echo "$RELEASE_TAG ($SHA) is not a descendant of $LAST_PROD_TAG; refusing to promote older code" >&2
               exit 1
@@ -84,6 +109,10 @@ jobs:
             exit 1
           fi
           PROMOTION_TAG="prod-$VERSION"
+
+          # Codename (#552): a listed mineral no earlier release used, by the registry or by a prod tag annotation
+          # (pick reads both).
+          CODENAME="$(node scripts/release/codenames.mjs pick "$CODENAME_INPUT")"
           if git rev-parse -q --verify "refs/tags/$PROMOTION_TAG" >/dev/null; then
             echo "$PROMOTION_TAG already exists" >&2
             exit 1
@@ -91,19 +120,73 @@ jobs:
           {
             echo "releaseTag=$RELEASE_TAG"
             echo "promotionTag=$PROMOTION_TAG"
+            echo "version=$VERSION"
+            echo "codename=$CODENAME"
             echo "sha=$SHA"
           } >> "$GITHUB_OUTPUT"
-          echo "Promoting \`$RELEASE_TAG\` (\`$SHA\`) as \`$PROMOTION_TAG\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "Promoting \`$RELEASE_TAG\` (\`$SHA\`) as \`$PROMOTION_TAG\` ($CODENAME)" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Create and push promotion tag
+        if: steps.resolve.outputs.resume != 'true'
         env:
           PROMOTION_TAG: ${{ steps.resolve.outputs.promotionTag }}
           RELEASE_TAG: ${{ steps.resolve.outputs.releaseTag }}
           SHA: ${{ steps.resolve.outputs.sha }}
+          CODENAME: ${{ steps.resolve.outputs.codename }}
         run: |
           set -eu
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -a "$PROMOTION_TAG" -m "Promote $RELEASE_TAG to production" "$SHA"
+          # deploy-prod.yml reads the codename back from this annotation for the client's version.json.
+          git tag -a "$PROMOTION_TAG" -m "Promote $RELEASE_TAG to production" -m "Codename: $CODENAME" "$SHA"
           git push origin "$PROMOTION_TAG"
           echo "Pushed \`$PROMOTION_TAG\`; Deploy Prod now waits for approval." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Create the GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.PROMOTE_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          PROMOTION_TAG: ${{ steps.resolve.outputs.promotionTag }}
+          VERSION: ${{ steps.resolve.outputs.version }}
+          CODENAME: ${{ steps.resolve.outputs.codename }}
+        run: |
+          set -eu
+          if gh release view "$PROMOTION_TAG" --json tagName >/dev/null 2>&1; then
+            echo "The $PROMOTION_TAG Release already exists" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          PREVIOUS="$(git tag -l 'prod-*' | grep -vx "$PROMOTION_TAG" | sort -V | tail -n 1)"
+          # Latest goes to prod. A later beta release (release.yml) may take the badge back until the next promotion.
+          gh release create "$PROMOTION_TAG" --verify-tag --latest --title "Autotrice $VERSION ($CODENAME)" \
+            --generate-notes ${PREVIOUS:+--notes-start-tag "$PREVIOUS"}
+
+      # The registry row lands through a PR into develop, so branch protection still applies. Until it merges, the
+      # tag annotation above keeps the name from being picked again.
+      - name: Open the codename registry PR
+        env:
+          GH_TOKEN: ${{ secrets.PROMOTE_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          PROMOTION_TAG: ${{ steps.resolve.outputs.promotionTag }}
+          VERSION: ${{ steps.resolve.outputs.version }}
+          CODENAME: ${{ steps.resolve.outputs.codename }}
+        run: |
+          set -eu
+          BRANCH="release/codename-$VERSION"
+          git fetch origin develop
+          if git show origin/develop:docs/release-codenames.md | grep -q "^| $VERSION |"; then
+            echo "$VERSION is already in the registry on develop" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [ -n "$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')" ]; then
+            echo "The registry PR for $VERSION is already open" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git switch -c "$BRANCH" origin/develop
+          node scripts/release/codenames.mjs record "$VERSION" "$CODENAME" "$(date -u +%F)"
+          git add docs/release-codenames.md
+          git commit -m "docs(release): record $VERSION ($CODENAME) in the codename registry"
+          # A branch left by an earlier failed run is replaced.
+          git push --force origin "$BRANCH"
+          gh pr create --base develop --head "$BRANCH" \
+            --title "docs(release): record $VERSION ($CODENAME) in the codename registry" \
+            --body "Promote cut \`$PROMOTION_TAG\` with the codename **$CODENAME**. This adds its row to docs/release-codenames.md."

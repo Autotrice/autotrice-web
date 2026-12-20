@@ -30,6 +30,11 @@ on:
         required: false
         type: string
         default: ""
+      codename:
+        description: "Prod release codename to show next to prod_version"
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -124,16 +129,18 @@ jobs:
         if: ${{ inputs.prod_version != '' }}
         env:
           PROD_VERSION: ${{ inputs.prod_version }}
+          CODENAME: ${{ inputs.codename }}
         run: |
           set -eu
           if [ -f build/version.json ]; then
             # The stage version becomes the release tag whose notes the client links. A display-only file must not
             # fail the deploy, so a jq error only warns.
-            if jq --arg v "$PROD_VERSION" \
-              '.releaseTag = ("@autotrice/web@" + .version) | .version = $v | .channel = "prod"' \
+            if jq --arg v "$PROD_VERSION" --arg c "$CODENAME" \
+              '.releaseTag = ("@autotrice/web@" + .version) | .version = $v | .channel = "prod"
+                | .codename = (if $c == "" then null else $c end)' \
               build/version.json > version.json.new; then
               mv version.json.new build/version.json
-              echo "Client shows version \`$PROD_VERSION\`" >> "$GITHUB_STEP_SUMMARY"
+              echo "Client shows version \`$PROD_VERSION\` ${CODENAME:+($CODENAME)}" >> "$GITHUB_STEP_SUMMARY"
             else
               rm -f version.json.new
               echo "::warning::build/version.json could not be rewritten; the client keeps the stage version"
