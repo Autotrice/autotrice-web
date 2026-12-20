@@ -1,4 +1,4 @@
-import { createElement, Fragment } from 'react';
+import { createElement, Fragment, type ReactNode } from 'react';
 import { create } from '@bufbuild/protobuf';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { games, Phase } from '@autotrice/data';
@@ -16,6 +16,7 @@ import { GameIdProvider } from '../components/ui/GameIdContext';
 import { GameSelectionProvider } from '../components/ui/GameSelectionContext';
 import { setTargetingMode } from './boardInteractionMode';
 import { getArmedDefender } from './combatPickStore';
+import { useGameSelection, type GameSelection } from './useGameSelection';
 
 const SPEC: SeatGameSpec = {
   localPlayerId: 1,
@@ -38,7 +39,8 @@ function card(owner: number, id: number, zone = 'table') {
   });
 }
 
-function setup(options: { attack?: AttackSpec[]; selected?: string[]; table?: ServerInfo_Card[] } = {}) {
+function setup(options: { attack?: AttackSpec[]; selected?: string[]; table?: ServerInfo_Card[]; liveSelection?: boolean } = {}) {
+  liveSelection = null;
   const preloadedState = buildSeatGameState({
     ...SPEC,
     seats: SPEC.seats.map((seat, index) => (index === 0 && options.table ? { ...seat, table: options.table } : seat)),
@@ -53,22 +55,33 @@ function setup(options: { attack?: AttackSpec[]; selected?: string[]; table?: Se
   }
   const webClient = createMockWebClient();
   const selected = new Set(options.selected ?? []);
+  const content = createElement(Fragment, null,
+    createElement(DefenderChips),
+    card(1, 5), card(1, 6), card(2, 9), card(1, 4, 'hand'),
+    createElement('div', { 'data-testid': 'stray' }),
+    createElement('span', { 'data-testid': 'bob-life', 'data-arrow-target-kind': 'player', 'data-arrow-target-player-id': 2 }),
+    createElement('span', { 'data-testid': 'self-life', 'data-arrow-target-kind': 'player', 'data-arrow-target-player-id': 1 }),
+  );
+  const selectionProvider = options.liveSelection
+    ? createElement(LiveSelectionHost, null, content)
+    : createElement(GameSelectionProvider, {
+      selectedCardKeys: selected,
+      setSelectedCardKeys: () => undefined,
+      children: content,
+    });
   const utils = renderWithProviders(
-    createElement(GameIdProvider, { value: 1 },
-      createElement(GameSelectionProvider, {
-        selectedCardKeys: selected,
-        setSelectedCardKeys: () => undefined,
-        children: createElement(Fragment, null,
-          createElement(DefenderChips),
-          card(1, 5), card(1, 6), card(2, 9), card(1, 4, 'hand'),
-          createElement('div', { 'data-testid': 'stray' }),
-          createElement('span', { 'data-testid': 'bob-life', 'data-arrow-target-kind': 'player', 'data-arrow-target-player-id': 2 }),
-          createElement('span', { 'data-testid': 'self-life', 'data-arrow-target-kind': 'player', 'data-arrow-target-player-id': 1 }),
-        ),
-      })),
+    createElement(GameIdProvider, { value: 1 }, selectionProvider),
     { preloadedState, webClient },
   );
   return { ...utils, declare: vi.mocked(webClient.request.game.declareAttacker) };
+}
+
+let liveSelection: GameSelection | null = null;
+
+function LiveSelectionHost({ children }: { children: ReactNode }) {
+  const selection = useGameSelection();
+  liveSelection = selection;
+  return createElement(GameSelectionProvider, { ...selection, children });
 }
 
 const arm = (id: number) => fireEvent.click(screen.getByTestId(`defender-chip-${id}`));
@@ -237,6 +250,26 @@ describe('useCombatPick', () => {
     });
     expect(armed.defaultPrevented).toBe(true);
     expect(screen.getByTestId('defender-chip-2')).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('disarms combat on Escape before clearing the selection', () => {
+    setup({ liveSelection: true });
+    arm(2);
+    act(() => liveSelection?.setSelectedCardKeys(new Set(['1-table-5'])));
+
+    const first = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true, bubbles: true });
+    act(() => {
+      window.dispatchEvent(first);
+    });
+    expect(first.defaultPrevented).toBe(true);
+    expect(getArmedDefender(1)).toBeNull();
+    expect(liveSelection?.selectedCardKeys.size).toBe(1);
+
+    const second = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true, bubbles: true });
+    act(() => {
+      window.dispatchEvent(second);
+    });
+    expect(liveSelection?.selectedCardKeys.size).toBe(0);
   });
 
   it('disarms when the player can no longer declare', () => {

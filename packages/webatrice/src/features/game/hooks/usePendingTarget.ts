@@ -6,6 +6,7 @@ import { createPendingPointerStore, type PendingPointer, type PendingPointerStor
 import { planArrow, planAttach, sendArrowPlan, type ArrowPlan, type ArrowSource } from './arrowResolution';
 import { arrowTargetAt } from './useArrowDrag';
 import { setTargetingMode } from './boardInteractionMode';
+import { ESCAPE_TARGETING, registerEscape } from './escapeStack';
 import { useGameAccess } from './useGameAccess';
 
 export interface PendingTargetSource extends ArrowSource {
@@ -122,17 +123,14 @@ export function usePendingTarget(gameId: number | undefined): PendingTargetPicke
       pointer.set(null);
       return undefined;
     }
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !document.querySelector('.MuiDialog-root[role="dialog"]')) {
-        e.preventDefault();
-        setPending(null);
-      }
-    };
+    const unregister = registerEscape(ESCAPE_TARGETING, () => {
+      setPending(null);
+      return true;
+    });
     const onMove = (e: MouseEvent) => pointer.set({ x: e.clientX, y: e.clientY });
-    window.addEventListener('keydown', onKey);
     window.addEventListener('mousemove', onMove);
     return () => {
-      window.removeEventListener('keydown', onKey);
+      unregister();
       window.removeEventListener('mousemove', onMove);
     };
   }, [active, pointer, setPending]);
