@@ -11,7 +11,7 @@ import { endSession } from '@app/services/session';
 import { makeReduxWebClientHookWrapper } from '../../../../__test-utils__/makeHookWrapper';
 import { useNextPhaseAction } from './useNextPhaseAction';
 
-function setup({ activePhase = Phase.Upkeep as number, activePlayerId = 1, conceded = false, spectator = false } = {}) {
+function setup({ activePhase = Phase.Upkeep as number, activePlayerId = 1, conceded = false, spectator = false, automate = false } = {}) {
   const game = makeGameEntry({
     started: true,
     activePhase,
@@ -20,6 +20,7 @@ function setup({ activePhase = Phase.Upkeep as number, activePlayerId = 1, conce
     spectator,
     players: { 1: makePlayerEntry({ properties: makePlayerProperties({ playerId: 1, conceded }) }) },
   });
+  game.info.automateCardEffects = automate;
   const gamesState: GamesState = { games: { 1: game }, pings: {} };
   const { Wrapper, webClient, store } = makeReduxWebClientHookWrapper({
     reducer: combineReducers({ games: games.gamesReducer, action: actionReducer }),
@@ -60,6 +61,17 @@ describe('useNextPhaseAction', () => {
     expect(order()).toEqual(['setActivePhase', 'drawCards']);
     expect(webClient.request.game.setActivePhase).toHaveBeenCalledWith(1, { phase: Phase.Draw }, expect.anything());
     expect(webClient.request.game.drawCards).toHaveBeenCalledWith(1, { number: 1 });
+  });
+
+  it('Upkeep with automated card effects: only sets Draw, the server draws the turn card', () => {
+    const { result, webClient, store, order } = setup({ activePhase: Phase.Upkeep, automate: true });
+    serverMovesTo(webClient, store, Phase.Draw);
+
+    act(() => result.current.run());
+
+    expect(order()).toEqual(['setActivePhase']);
+    expect(webClient.request.game.setActivePhase).toHaveBeenCalledWith(1, { phase: Phase.Draw }, expect.anything());
+    expect(webClient.request.game.drawCards).not.toHaveBeenCalled();
   });
 
   it('Upkeep: no card is drawn when the server inserts another upkeep instead (#1152)', () => {

@@ -11,6 +11,7 @@ import HandSizeBanner from '../TurnBar/HandSizeBanner';
 import SagaSacrificeBanner from '../TurnBar/SagaSacrificeBanner';
 import ServerPromptBanner from '../TurnBar/ServerPromptBanner';
 import UndoResolveBanner from '../TurnBar/UndoResolveBanner';
+import UndoHistory from '../UndoHistory/UndoHistory';
 import { setPromptMode } from '../../hooks/boardInteractionMode';
 import type { PendingTarget } from '../../hooks/usePendingTarget';
 import { useGameId } from '../ui/GameIdContext';
@@ -183,6 +184,7 @@ export default function ActionRail() {
         <SagaSacrificeBanner inline />
         <HandSizeBanner inline />
         <UndoResolveBanner inline />
+        <UndoHistory />
       </div>
     </div>
   );

@@ -15,6 +15,7 @@ const EMPTY_COMMANDER_RETURNS: Enriched.CommanderReturnOffer[] = [];
 const EMPTY_SAGA_SACRIFICES: Enriched.SagaSacrificeOffer[] = [];
 const EMPTY_PLAYER_IDS: readonly number[] = [];
 const EMPTY_EFFECTS: readonly string[] = [];
+const EMPTY_RESOLVE_HISTORY: readonly Enriched.ResolveHistoryEntry[] = [];
 const EMPTY_STACK_ORDER: readonly Enriched.StackOrderRef[] = [];
 const EMPTY_LETHAL_ALERTS: readonly Enriched.LethalAlert[] = [];
 const EMPTY_GAME_END_EFFECTS: readonly Enriched.GameEndEffect[] = [];
@@ -268,6 +269,10 @@ export const Selectors = {
 
   getLastResolve: ({ games }: State, gameId: number): Enriched.LastResolvedSpell | undefined =>
     games.games[gameId]?.lastResolve,
+
+  /** The server's undoable resolve history, oldest first (max 50). */
+  getResolveHistory: ({ games }: State, gameId: number): readonly Enriched.ResolveHistoryEntry[] =>
+    games.games[gameId]?.resolveHistory ?? EMPTY_RESOLVE_HISTORY,
 
   getPartialReminder: ({ games }: State, gameId: number): Enriched.PartialResolveReminder | undefined =>
     games.games[gameId]?.partialReminder,

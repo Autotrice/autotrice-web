@@ -58,6 +58,7 @@ import defenderChipsText from '../features/game/components/combat/DefenderChips.
 import serverPromptDialogText from '../features/game/dialogs/ServerPromptDialog/ServerPromptDialog.i18n.json';
 import serverPromptBannerText from '../features/game/components/TurnBar/ServerPromptBanner.i18n.json';
 import undoResolveBannerText from '../features/game/components/TurnBar/UndoResolveBanner.i18n.json';
+import undoHistoryText from '../features/game/components/UndoHistory/UndoHistory.i18n.json';
 import attackSummaryText from '../features/game/components/combat/AttackSummary.i18n.json';
 import blockPanelText from '../features/game/components/combat/BlockPanel.i18n.json';
 import combatHintsText from '../features/game/components/combat/CombatHints.i18n.json';
@@ -194,6 +195,7 @@ testI18n.use(ICU).use(initReactI18next).init({
         ...boardTrayText,
         ...turnBarText,
         ...undoResolveBannerText,
+        ...undoHistoryText,
         ...attackSummaryText,
         ...blockPanelText,
         ...combatHintsText,

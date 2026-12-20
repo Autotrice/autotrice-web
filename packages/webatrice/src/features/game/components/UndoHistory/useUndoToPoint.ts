@@ -1,0 +1,66 @@
+import { useCallback, useState } from 'react';
+import { useStore } from 'react-redux';
+import { games } from '@autotrice/data';
+import { Response_ResponseCode } from '@autotrice/sockatrice/generated';
+import type { RootState } from '@app/store';
+
+import type { UndoHistoryCommands } from '../ui/GameBoardCell/useUndoHistoryCommands';
+
+export type UndoToPointResult =
+  | { status: 'done'; undone: number }
+  | { status: 'partial'; undone: number; total: number; blockedBy: string; reason: string }
+  | { status: 'refused' }
+  | { status: 'failed'; undone: number; total: number };
+
+/**
+ * Sends Command_UndoResolve with `to_record_id` and works out what happened from the store once the server
+ * answers: the history event (the new list) and any UNDO_RESOLVE_FAILED notice arrive before the response.
+ * A refusal for someone else's record (RespFunctionNotAllowed) is reported, never pre-empted by the client.
+ */
+export function useUndoToPoint(gameId: number | undefined, commands: UndoHistoryCommands | undefined) {
+  const store = useStore<RootState>();
+  const [result, setResult] = useState<UndoToPointResult | null>(null);
+
+  const run = useCallback((toRecordId: number) => {
+    if (gameId == null || commands == null) {
+      return;
+    }
+    const startedAt = Date.now();
+    const idsInRange = (state: RootState) =>
+      games.Selectors.getResolveHistory(state, gameId).filter((entry) => entry.id >= toRecordId).map((entry) => entry.id);
+    const total = idsInRange(store.getState()).length;
+    setResult(null);
+
+    const settle = (code?: number) => {
+      const state = store.getState();
+      const undone = Math.max(0, total - idsInRange(state).length);
+      if (code === Response_ResponseCode.RespFunctionNotAllowed) {
+        setResult({ status: 'refused' });
+        return;
+      }
+      const blocking = [...games.Selectors.getMessages(state, gameId)]
+        .reverse()
+        .find((message) => message.descriptor?.kind === 'undoResolveFailed' && message.timeReceived >= startedAt);
+      if (blocking?.descriptor?.kind === 'undoResolveFailed' && undone < total) {
+        setResult({
+          status: 'partial',
+          undone,
+          total,
+          blockedBy: blocking.descriptor.params.cardName,
+          reason: blocking.descriptor.params.reason,
+        });
+      } else if (code !== undefined || undone < total) {
+        setResult({ status: 'failed', undone, total });
+      } else {
+        setResult({ status: 'done', undone });
+      }
+    };
+
+    commands.undoToRecord(toRecordId, {
+      onSuccess: () => settle(),
+      onError: (code) => settle(code),
+    });
+  }, [gameId, store, commands]);
+
+  return { run, result, clearResult: () => setResult(null) };
+}

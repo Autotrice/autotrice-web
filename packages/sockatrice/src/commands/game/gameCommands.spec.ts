@@ -1,5 +1,6 @@
 vi.mock('../../WebClient');
 
+import { isFieldSet } from '@bufbuild/protobuf';
 import { WebClient } from '../../WebClient';
 import {
   Command_AttachCard_ext,
@@ -40,6 +41,8 @@ import {
   Command_SetPlaymat_ext,
   Command_ResolveCard_ext,
   Command_UndoResolve_ext,
+  Command_UndoResolveSchema,
+  type Command_UndoResolve,
   Command_DeclareAttacker_ext,
   Command_DeclareBlocker_ext,
   Command_ConfirmCombat_ext,
@@ -553,7 +556,19 @@ describe('Game commands — delegate to WebClient.instance.protobuf.sendGameComm
 
   it('undoResolve sends Command_UndoResolve with empty object', () => {
     undoResolve(gameId);
-    expect(WebClient.instance.protobuf.sendGameCommand).toHaveBeenCalledWith(gameId, Command_UndoResolve_ext, expect.any(Object));
+    const call = vi.mocked(WebClient.instance.protobuf.sendGameCommand).mock.calls.at(-1)!;
+    expect(call[0]).toBe(gameId);
+    expect(call[1]).toBe(Command_UndoResolve_ext);
+    expect(isFieldSet(call[2] as Command_UndoResolve, Command_UndoResolveSchema.field.toRecordId)).toBe(false);
+  });
+
+  it('undoResolve with a record id sends to_record_id and forwards options', () => {
+    const onSuccess = vi.fn();
+    undoResolve(gameId, 7, { onSuccess });
+    const call = vi.mocked(WebClient.instance.protobuf.sendGameCommand).mock.calls.at(-1)!;
+    expect(isFieldSet(call[2] as Command_UndoResolve, Command_UndoResolveSchema.field.toRecordId)).toBe(true);
+    expect((call[2] as Command_UndoResolve).toRecordId).toBe(7);
+    expect(call[3]).toEqual({ onSuccess });
   });
 
   it('unconcede sends Command_Unconcede with empty object', () => {

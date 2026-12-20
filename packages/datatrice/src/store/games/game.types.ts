@@ -51,6 +51,7 @@ export const Types = {
   GAME_LOG_NOTICE: a.gameLogNotice.type,
   COMBAT_CHANGED: a.combatChanged.type,
   EFFECTS_CHANGED: a.effectsChanged.type,
+  RESOLVE_HISTORY_CHANGED: a.resolveHistoryChanged.type,
   STACK_ORDER_CHANGED: a.stackOrderChanged.type,
   PRERELEASE_PAIRINGS: a.prereleasePairings.type,
   PRERELEASE_STANDINGS: a.prereleaseStandings.type,
