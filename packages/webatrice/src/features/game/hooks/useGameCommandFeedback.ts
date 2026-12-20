@@ -57,15 +57,20 @@ export function useGameCommandFeedback(webClient: WebClient): GameCommandFeedbac
 
   const drawCards = useCallback(
     (gameId: number, count: number) => {
-      const state = store.getState();
-      const localPlayerId = games.Selectors.getLocalPlayerId(state, gameId);
-      const libraryCount =
-        localPlayerId == null
-          ? undefined
-          : games.Selectors.getPlayer(state, gameId, localPlayerId)?.zones[ZoneName.DECK]?.cardCount;
+      let libraryCount: number | undefined;
+      try {
+        const state = store.getState();
+        const localPlayerId = games.Selectors.getLocalPlayerId(state, gameId);
+        libraryCount =
+          localPlayerId == null
+            ? undefined
+            : games.Selectors.getPlayer(state, gameId, localPlayerId)?.zones[ZoneName.DECK]?.cardCount;
+      } catch {
+        // Count unknown (store without a games slice): just send the draw.
+      }
       if (libraryCount === 0) {
+        // Still sent: the client's count can lag, and the server decides whether a draw does anything.
         pushToast(t('GameNoticeHost.libraryEmpty'), { severity: 'warning', icon: AlertTriangle, sessionScoped: true });
-        return;
       }
       const drawn = libraryCount == null ? count : Math.min(count, libraryCount);
       webClient.request.game.drawCards(
