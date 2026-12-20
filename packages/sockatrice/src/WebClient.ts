@@ -222,13 +222,20 @@ export class WebClient {
       terminateSocket(socket);
     };
 
-    const resolveUnreachable = (): void => resolve(false, false, true);
+    // Set once identification asked for the icon: the probe then waits for the icon's response. The server was
+    // reached by then, so a timeout, close or error while waiting still reports success, with just the hash.
+    let pendingIcon: { salt: boolean; hash: string } | null = null;
+    const resolveUnreachable = (): void => {
+      if (pendingIcon) {
+        resolve(true, pendingIcon.salt, false, { hash: pendingIcon.hash });
+      } else {
+        resolve(false, false, true);
+      }
+    };
 
     const timeout = setTimeout(resolveUnreachable, this.clientOptions.keepalive);
     this.clearTestTimer = () => clearTimeout(timeout);
 
-    // Set once identification asked for the icon: the probe then waits for the icon's response.
-    let pendingIcon: { salt: boolean; hash: string } | null = null;
     socket.onmessage = (event: MessageEvent) => {
       try {
         const msg = fromBinary(ServerMessageSchema, new Uint8Array(event.data));

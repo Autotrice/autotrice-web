@@ -157,6 +157,10 @@ export function useKnownHostsComponent({
   }, server.Types.TEST_CONNECTION_SUCCESSFUL, []);
 
   useReduxEffect(() => {
+    if (pendingTestRef.current && !connectedRef.current) {
+      // An unreachable server shows no icon: the one on screen may belong to the server used last.
+      setServerDefaultIcon('');
+    }
     pendingTestRef.current = null;
   }, server.Types.TEST_CONNECTION_FAILED, []);
 
@@ -285,9 +289,15 @@ function showProbedServerIcon(scope: string, icon: { hash: string; dataUrl?: str
     setServerDefaultIcon(icon.dataUrl);
     return;
   }
+  // The probe skipped the fetch because this hash is cached, or the fetch failed: show the cached icon when it is
+  // this server's current one, else none (what is on screen may be another server's).
   const cached = loadCachedServerIcon(scope);
-  if (cached && cached.hash === icon.hash && getAppIconSnapshot().serverSrc !== cached.url) {
-    saveCachedServerIcon(scope, cached.hash, cached.url);
-    setServerDefaultIcon(cached.url);
+  if (cached && cached.hash === icon.hash) {
+    if (getAppIconSnapshot().serverSrc !== cached.url) {
+      saveCachedServerIcon(scope, cached.hash, cached.url);
+      setServerDefaultIcon(cached.url);
+    }
+  } else {
+    setServerDefaultIcon('');
   }
 }

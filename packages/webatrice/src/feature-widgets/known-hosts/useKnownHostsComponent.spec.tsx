@@ -38,6 +38,7 @@ import {
   resetAppIconStoreForTests,
   saveCachedServerIcon,
   serverIconScope,
+  setServerDefaultIcon,
 } from '@app/services';
 import { buildWebSocketUrl } from '@autotrice/sockatrice';
 import { WebsocketTypes } from '@autotrice/sockatrice/types';
@@ -369,6 +370,7 @@ describe('useKnownHostsComponent', () => {
       saveCachedServerIcon(hostScope(), 'old', icon);
       const { store } = probe();
       act(() => {
+        setServerDefaultIcon('data:image/png;base64,b3RoZXI=');
         store.dispatch(server.Actions.testConnectionSuccessful({ supportsHashedPassword: false }));
       });
       expect(getAppIconSnapshot().serverSrc).toBe('');
@@ -386,10 +388,42 @@ describe('useKnownHostsComponent', () => {
       expect(getAppIconSnapshot().serverSrc).toBe('');
     });
 
+    it('shows the cached icon when the probe reports the same hash', () => {
+      saveCachedServerIcon(hostScope(), 'same', icon);
+      const { webClient, store } = probe();
+      expect(webClient.request.authentication.testConnection).toHaveBeenCalledWith(
+        expect.objectContaining({ knownServerIconHash: 'same' }),
+      );
+      act(() => {
+        setServerDefaultIcon('');
+        store.dispatch(server.Actions.testConnectionSuccessful({ supportsHashedPassword: false, serverIcon: { hash: 'same' } }));
+      });
+      expect(getAppIconSnapshot().serverSrc).toBe(icon);
+    });
+
+    it('hides another server icon when this hash is not cached and the fetch failed', () => {
+      const { store } = probe();
+      act(() => {
+        setServerDefaultIcon('data:image/png;base64,b3RoZXI=');
+        store.dispatch(server.Actions.testConnectionSuccessful({ supportsHashedPassword: false, serverIcon: { hash: 'abc' } }));
+      });
+      expect(getAppIconSnapshot().serverSrc).toBe('');
+    });
+
+    it('hides the icon when the server cannot be reached', () => {
+      const { store } = probe();
+      act(() => {
+        setServerDefaultIcon('data:image/png;base64,b3RoZXI=');
+        store.dispatch(server.Actions.testConnectionFailed());
+      });
+      expect(getAppIconSnapshot().serverSrc).toBe('');
+    });
+
     it('drops the cached icon when the server reports it has none', () => {
       saveCachedServerIcon(hostScope(), 'old', icon);
       const { store } = probe();
       act(() => {
+        setServerDefaultIcon(icon);
         store.dispatch(server.Actions.testConnectionSuccessful({ supportsHashedPassword: false, serverIcon: { hash: '' } }));
       });
       expect(getAppIconSnapshot().serverSrc).toBe('');

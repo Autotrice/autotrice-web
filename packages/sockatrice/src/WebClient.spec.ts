@@ -363,6 +363,22 @@ describe('WebClient', () => {
         expect(mockResponse.session.testConnectionSuccessful).toHaveBeenCalledWith(false, { hash: '' });
       });
 
+      it('still succeeds, with just the hash, when the icon never arrives before the probe timeout', () => {
+        client.testConnect(target);
+        identify('abc');
+        vi.advanceTimersByTime(60_000);
+        expect(mockResponse.session.testConnectionFailed).not.toHaveBeenCalled();
+        expect(mockResponse.session.connectionUnreachable).not.toHaveBeenCalled();
+        expect(mockResponse.session.testConnectionSuccessful).toHaveBeenCalledWith(false, { hash: 'abc' });
+      });
+
+      it('still succeeds, with just the hash, when the server closes while the icon is pending', () => {
+        client.testConnect(target);
+        identify('abc');
+        wsMockInstance.onclose?.();
+        expect(mockResponse.session.testConnectionSuccessful).toHaveBeenCalledWith(false, { hash: 'abc' });
+      });
+
       it('still succeeds, with just the hash, when fetching the icon fails', () => {
         client.testConnect(target);
         identify('abc');
