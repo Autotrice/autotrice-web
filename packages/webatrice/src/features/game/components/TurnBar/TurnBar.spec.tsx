@@ -1,10 +1,18 @@
 import { act, fireEvent, screen } from '@testing-library/react';
 import { clone, create } from '@bufbuild/protobuf';
 import { Phase, games } from '@autotrice/data';
-import { ServerInfo_PlayerPropertiesSchema, ServerInfo_PlayStateSchema, type ServerInfo_PlayState } from '@autotrice/sockatrice/generated';
+import {
+  ServerInfo_PlayerPropertiesSchema,
+  ServerInfo_PlayStateSchema,
+  ServerInfo_PromptSchema,
+  type ServerInfo_Card,
+  type ServerInfo_PlayState,
+} from '@autotrice/sockatrice/generated';
+import { makeCard } from '@autotrice/data/testing';
 
 import { createMockWebClient, renderWithProviders } from '../../../../__test-utils__';
 import { buildSeatGameState } from '../../__test-utils__/seatFixtures';
+import { GameReadOnlyProvider } from '../ui/GameReadOnlyContext';
 import TurnBar from './TurnBar';
 
 function makePlayState(landsPlayed: number, maxLandPlays?: number): ServerInfo_PlayState {
@@ -20,17 +28,25 @@ function renderTurnBar({
   extraPhases = [] as number[],
   turnNumber,
   playState,
+  promptResponderId,
+  stack,
+  readOnly = false,
 }: {
   activePlayerId?: number;
   activePhase?: Phase;
   extraPhases?: number[];
   turnNumber?: number;
   playState?: ServerInfo_PlayState;
+  /** Set a pending server prompt answered by this player. */
+  promptResponderId?: number;
+  /** Cards on the first seat's stack. */
+  stack?: ServerInfo_Card[];
+  readOnly?: boolean;
 } = {}) {
   const preloadedState = buildSeatGameState({
     localPlayerId: 1,
     activePlayerId,
-    seats: [{ playerId: 1, name: 'Alice' }, { playerId: 2, name: 'Bob' }],
+    seats: [{ playerId: 1, name: 'Alice', stack }, { playerId: 2, name: 'Bob' }],
   });
   const game = preloadedState.games!.games![1]!;
   preloadedState.games!.pings = { 1: {} };
@@ -42,8 +58,27 @@ function renderTurnBar({
   if (playState !== undefined) {
     game.players![activePlayerId]!.properties.playState = playState;
   }
+  if (promptResponderId !== undefined) {
+    game.serverPrompt = {
+      prompt: create(ServerInfo_PromptSchema, {
+        promptId: 7,
+        casterPlayerId: 1,
+        responderPlayerId: promptResponderId,
+      }),
+      timeReceived: Date.now(),
+    };
+  }
   const webClient = createMockWebClient();
-  const utils = renderWithProviders(<TurnBar />, { preloadedState, webClient });
+  const utils = renderWithProviders(
+    readOnly ? (
+      <GameReadOnlyProvider value>
+        <TurnBar />
+      </GameReadOnlyProvider>
+    ) : (
+      <TurnBar />
+    ),
+    { preloadedState, webClient },
+  );
   return { ...utils, game: webClient.request.game };
 }
 
@@ -130,5 +165,40 @@ describe('TurnBar land plays', () => {
     });
 
     expect(screen.getByTestId('land-plays')).toHaveTextContent('Lands 1/1');
+  });
+});
+
+describe('TurnBar waiting-on chip', () => {
+  it('names the player who has to answer a prompt', () => {
+    renderTurnBar({ promptResponderId: 2 });
+    const chip = screen.getByTestId('waiting-on');
+    expect(chip).toHaveTextContent('Waiting on Bob to answer a prompt');
+    expect(chip).toHaveAttribute('data-waiting-kind', 'prompt');
+    expect(chip).toHaveAttribute('data-local', 'false');
+  });
+
+  it('says you when the local player has to answer', () => {
+    renderTurnBar({ promptResponderId: 1 });
+    const chip = screen.getByTestId('waiting-on');
+    expect(chip).toHaveTextContent('Waiting on you to answer a prompt');
+    expect(chip).toHaveAttribute('data-local', 'true');
+  });
+
+  it('names the active player while the stack waits for priority', () => {
+    renderTurnBar({ activePlayerId: 2, stack: [makeCard({ id: 50, name: 'Shock' })] });
+    const chip = screen.getByTestId('waiting-on');
+    expect(chip).toHaveTextContent('Waiting on Bob for priority');
+    expect(chip).toHaveAttribute('data-waiting-kind', 'priority');
+    expect(chip).toHaveAttribute('data-local', 'false');
+  });
+
+  it('says you when the local player holds priority', () => {
+    renderTurnBar({ activePlayerId: 1, stack: [makeCard({ id: 50, name: 'Shock' })] });
+    expect(screen.getByTestId('waiting-on')).toHaveTextContent('Waiting on you for priority');
+  });
+
+  it('disappears in a read-only game', () => {
+    renderTurnBar({ promptResponderId: 2, readOnly: true });
+    expect(screen.queryByTestId('waiting-on')).toBeNull();
   });
 });

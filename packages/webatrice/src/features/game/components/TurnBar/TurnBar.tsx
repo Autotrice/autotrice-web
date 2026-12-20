@@ -1,5 +1,6 @@
 import { Layers, LayoutGrid, PanelBottom, PanelRightOpen, Play, StepForward } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 
 import { games } from '@autotrice/data';
 import { Button } from '@app/components';
@@ -21,12 +22,34 @@ import TurnQueueStatus from './TurnQueueStatus';
 import EffectsStatus from './EffectsStatus';
 import MatchStatus from './MatchStatus';
 import { useTurnBar } from './useTurnBar';
+import type { WaitingOnDetail } from './waitingOn';
+
+/** The short action line after "Waiting on ...". */
+function waitingOnDetailText(detail: WaitingOnDetail, t: TFunction): string {
+  switch (detail.kind) {
+    case 'prompt':
+      return t('TurnBar.waitingOnPrompt');
+    case 'attackers':
+      return t('TurnBar.waitingOnAttackers');
+    case 'blockers':
+      return detail.total != null && detail.total > 1
+        ? t('TurnBar.waitingOnBlockersLocked', { confirmed: detail.confirmed ?? 0, total: detail.total })
+        : t('TurnBar.waitingOnBlockers');
+    case 'damage':
+      return t('TurnBar.waitingOnDamage');
+    case 'priority':
+      return t('TurnBar.waitingOnPriority');
+  }
+}
 
 export default function TurnBar() {
   const { t } = useTranslation();
   const gameId = useGameId();
   const readOnly = useGameReadOnly();
-  const { activePlayerName, isLocalTurn, elapsedSeconds, stack, landPlays, canPassTurn, handlePass } = useTurnBar(gameId ?? undefined);
+  const {
+    activePlayerName, isLocalTurn, elapsedSeconds, stack, waitingOn, waitingOnPlayerName,
+    landPlays, canPassTurn, handlePass,
+  } = useTurnBar(gameId ?? undefined);
   const { setHoveredCard, showCardInfo } = useCardPreviewActions();
   const { isCompact, isMobile, isCoarsePointer, dockDrawerOpen, toggleDockDrawer } = useGameViewportContext();
   // Touch and compact screens have no keyboard to hint at; aria-keyshortcuts still carries them.
@@ -39,6 +62,14 @@ export default function TurnBar() {
   const extraPhaseCount = useAppSelector((state) =>
     gameId != null ? games.Selectors.getExtraPhases(state, gameId).length : 0,
   );
+  const waitingOnLabel = waitingOn
+    ? waitingOn.local
+      ? t('TurnBar.waitingOnYou')
+      : waitingOnPlayerName
+        ? t('TurnBar.waitingOnPlayer', { name: waitingOnPlayerName })
+        : t('TurnBar.waitingOnUnnamed')
+    : undefined;
+  const waitingOnDetail = waitingOn ? waitingOnDetailText(waitingOn.detail, t) : undefined;
 
   return (
     <div
@@ -87,6 +118,24 @@ export default function TurnBar() {
           </span>
         )}
       </div>
+      {!readOnly && waitingOn && (
+        <span
+          data-testid="waiting-on"
+          data-waiting-kind={waitingOn.kind}
+          data-local={waitingOn.local ? 'true' : 'false'}
+          title={`${waitingOnLabel} ${waitingOnDetail}`}
+          className={cx(
+            'flex h-7 min-w-0 max-w-[240px] shrink-0 items-center gap-1 rounded-ui-sm border px-2',
+            'text-[11px] font-medium coarse:h-10 board-motion transition-colors',
+            waitingOn.local
+              ? 'border-accent/55 bg-accent/15 text-text-primary'
+              : 'border-border-subtle bg-bg-elevated text-text-secondary',
+          )}
+        >
+          <span className="truncate">{waitingOnLabel}</span>{' '}
+          <span className="truncate text-text-muted">{waitingOnDetail}</span>
+        </span>
+      )}
       <PhaseTrack />
       {landPlays && (
         <span
