@@ -198,8 +198,12 @@ export default function TurnBar() {
         <div
           className={cx(
             'flex shrink-0 items-center gap-1.5',
-            // The bar scrolls sideways on compact screens; the two turn actions stay pinned in view.
-            isCompact && 'sticky right-0 z-10 ml-auto bg-bg-surface py-1 pl-2 shadow-[-8px_0_8px_-4px_rgb(0_0_0/0.35)]',
+            // The bar scrolls sideways on compact and touch screens; the two turn actions stay pinned in view.
+            (isCompact || isCoarsePointer)
+              && 'sticky right-0 z-10 ml-auto bg-bg-surface py-1 pl-2 shadow-[-8px_0_8px_-4px_rgb(0_0_0/0.35)]',
+            // On your turn the bar is tinted; the pinned patch takes the same tint over its opaque surface.
+            (isCompact || isCoarsePointer) && isLocalTurn
+              && '[background-image:linear-gradient(rgb(var(--accent-primary)/0.1),rgb(var(--accent-primary)/0.1))]',
           )}
         >
           {isCompact && (
@@ -211,7 +215,8 @@ export default function TurnBar() {
               title={t('TurnBar.toggleDock')}
               onClick={toggleDockDrawer}
               className={cx(
-                'flex h-8 shrink-0 items-center gap-1 rounded-ui-sm border border-border-subtle bg-bg-elevated px-2 coarse:h-10',
+                'flex h-8 shrink-0 items-center gap-1 rounded-ui-sm border border-border-subtle bg-bg-elevated px-2',
+                'coarse:h-10 coarse:min-w-10 coarse:justify-center',
                 'text-xs font-medium text-text-secondary hover:border-accent/60 hover:text-text-primary touch-manipulation',
                 dockDrawerOpen && 'border-accent bg-accent/15 text-accent-bright',
                 GAME_FOCUS_RING,
@@ -247,6 +252,7 @@ export default function TurnBar() {
               <Button
                 size="sm"
                 variant="primary"
+                data-testid="pass-turn-button"
                 onClick={handlePass}
                 disabled={!canPassTurn}
                 title={canPassTurn ? t('PhaseTrack.passTitle') : t('TurnBar.passDisabled')}
