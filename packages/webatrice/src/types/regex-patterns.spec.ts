@@ -11,6 +11,11 @@ describe('RegEx', () => {
         'http://example.com',
         'https://example.com',
         'https://www.example.com',
+        // Modern TLDs are longer than four letters (DNS allows 63).
+        'https://example.museum',
+        'https://example.online/path',
+        // Desktop linkifies case-insensitively (QUrl); chat text may shout.
+        'HTTPS://EXAMPLE.COM',
       ];
 
       test.forEach(str => {
@@ -53,7 +58,7 @@ describe('RegEx', () => {
       ];
 
       test.forEach(str =>
-        expect(str.match(URL_REGEX)).toBe(null)
+        expect(str.match(MESSAGE_SENDER_REGEX)).toBe(null)
       );
     });
   });
