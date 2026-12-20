@@ -56,7 +56,7 @@ function wire(game: GameCalls): string[] {
       const mock = vi.mocked(fn as (...args: unknown[]) => unknown).mock;
       return mock.calls.map((args, i) => ({
         name,
-        args: args.slice(1).filter((a) => a !== undefined && JSON.stringify(a) !== '{}'),
+        args: args.slice(1).filter((a) => a !== undefined && typeof a !== 'function' && JSON.stringify(a) !== '{}'),
         order: mock.invocationCallOrder[i],
       }));
     })

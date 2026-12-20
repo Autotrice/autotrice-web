@@ -1,9 +1,20 @@
 import { act } from '@testing-library/react';
 import { ZoneName } from '@autotrice/sockatrice';
 import { makeCard, makeZoneEntry } from '@autotrice/data/testing';
+import { testI18n } from '../../../../../__test-utils__/renderWithProviders';
+import libraryViewMessages from '../../../hooks/useLibraryViewFailure.i18n.json';
 import { renderSeatHook, type SeatGameSpec } from '../../../__test-utils__/seatFixtures';
 import { resolveBattlefieldDropX } from './useMoveCard';
 import { usePlayerZoneCommands } from './usePlayerZoneCommands';
+
+const hoisted = vi.hoisted(() => ({ pushToast: vi.fn() }));
+
+vi.mock('@app/components', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@app/components')>()),
+  usePushToast: () => hoisted.pushToast,
+}));
+
+testI18n.addResourceBundle('en-US', 'translation', libraryViewMessages, true, true);
 
 const SHOCK = makeCard({ id: 30, name: 'Shock' });
 const BOLT = makeCard({ id: 31, name: 'Bolt' });
@@ -218,5 +229,34 @@ describe('usePlayerZoneCommands — library and reveals', () => {
       { zoneName: ZoneName.DECK, start: 0, end: -1 },
       { zoneName: ZoneName.DECK, start: -3, end: -1 },
     ]);
+  });
+
+  it('dumps the library and reports a refused view as one error toast', () => {
+    const { commands, game } = renderZone();
+    commands().dumpLibrary();
+
+    expect(vi.mocked(game.dumpZone).mock.calls[0].slice(0, 2)).toEqual([
+      1,
+      { playerId: 1, zoneName: ZoneName.DECK, numberCards: -1, isReversed: false },
+    ]);
+    const onError = vi.mocked(game.dumpZone).mock.calls[0][2]!;
+    onError(99, {} as never);
+
+    expect(hoisted.pushToast).toHaveBeenCalledExactlyOnceWith(
+      'The library view could not be opened.',
+      { severity: 'error', sessionScoped: true },
+    );
+  });
+
+  it('shows no toast when the dump is not refused', () => {
+    const { commands, game } = renderZone();
+    commands().dumpLibrary({ numberCards: 3, isReversed: true });
+
+    expect(game.dumpZone).toHaveBeenCalledWith(
+      1,
+      { playerId: 1, zoneName: ZoneName.DECK, numberCards: 3, isReversed: true },
+      expect.any(Function),
+    );
+    expect(hoisted.pushToast).not.toHaveBeenCalled();
   });
 });

@@ -20,6 +20,7 @@ import {
   type SeatDropTarget,
 } from './seatDropPlan';
 import { isStaleLibraryPick, refreshLibraryView } from './libraryViewGuard';
+import { useLibraryViewFailure } from './useLibraryViewFailure';
 import { seatDropPointOf } from '../components/ui/SeatDragContext';
 import { noteCardDrop } from '../components/ui/CardFlights/cardFlightStore';
 import {
@@ -125,6 +126,7 @@ export function useGameDnd({
 }: UseGameDndArgs): GameDnd {
   const webClient = useWebClient();
   const playToStack = usePreference('playToStack');
+  const reportLibraryViewFailure = useLibraryViewFailure();
   const [activeSeatDrag, setActiveSeatDrag] = useState<SeatDragSource | null>(null);
   useGrabbingCursor(activeSeatDrag !== null);
 
@@ -211,7 +213,13 @@ export function useGameDnd({
           const zone = games.Selectors.getZone(state, gameId, source.seatPlayerId, ZoneName.DECK);
           if (isStaleLibraryPick(zone, source.cards)) {
             if (source.seatPlayerId === games.Selectors.getLocalPlayerId(state, gameId)) {
-              refreshLibraryView(webClient.request.game.dumpZone, gameId, source.seatPlayerId, zone);
+              refreshLibraryView(
+                webClient.request.game.dumpZone,
+                gameId,
+                source.seatPlayerId,
+                zone,
+                reportLibraryViewFailure,
+              );
             }
             clearSelection?.();
             return;
@@ -233,7 +241,18 @@ export function useGameDnd({
       }
       clearSelection?.();
     },
-    [gameId, moveCard, clearSelection, isJudge, playToStack, offerFaces, sendMove, store, webClient],
+    [
+      gameId,
+      moveCard,
+      clearSelection,
+      isJudge,
+      playToStack,
+      offerFaces,
+      sendMove,
+      store,
+      webClient,
+      reportLibraryViewFailure,
+    ],
   );
 
   const handleSeatDragEnd = useCallback(

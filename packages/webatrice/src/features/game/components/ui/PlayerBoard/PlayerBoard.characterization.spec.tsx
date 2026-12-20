@@ -634,7 +634,7 @@ describe('PlayerBoard characterization — drag and drop destinations', () => {
       zoneName: ZoneName.SIDEBOARD,
       numberCards: -1,
       isReversed: false,
-    });
+    }, expect.any(Function));
 
     const dialog = screen.getByText('Sideboard — P1').closest<HTMLElement>('.pointer-events-auto.resize');
     expect(dialog).not.toBeNull();

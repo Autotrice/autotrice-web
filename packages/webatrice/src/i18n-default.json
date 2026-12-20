@@ -5160,6 +5160,9 @@
     "drawFailed": "Could not draw a card.",
     "shuffleFailed": "Could not shuffle your library."
   },
+  "LibraryViewFailure": {
+    "dumpFailed": "The library view could not be opened."
+  },
   "PrereleaseEventPanel": {
     "heading": "Prerelease event",
     "headingCommander": "Sealed Commander event",
