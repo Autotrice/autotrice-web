@@ -85,7 +85,7 @@ export function seededRng(seed: number): Rng {
   };
 }
 
-type Weights = Readonly<Record<Rarity, number>>;
+export type Weights = Readonly<Record<Rarity, number>>;
 
 /** Rare slot: mythic about 1 in 7 in Play Boosters, 1 in 8 in Draft Boosters. */
 const MYTHIC_RATE: Record<BoosterKind, number> = { play: 1 / 7, draft: 1 / 8 };
@@ -120,7 +120,7 @@ function available(pool: SetPool, rarity: Rarity): SealedCard[] {
   return [];
 }
 
-function weightedRarity(rng: Rng, weights: Weights): Rarity {
+export function weightedRarity(rng: Rng, weights: Weights): Rarity {
   let roll = rng();
   for (const r of RARITIES) {
     roll -= weights[r];
@@ -131,7 +131,7 @@ function weightedRarity(rng: Rng, weights: Weights): Rarity {
   return 'common';
 }
 
-class PackBuilder {
+export class PackBuilder {
   readonly cards: OpenedCard[] = [];
   private readonly taken = new Set<string>();
 
@@ -279,38 +279,6 @@ function openDraftBooster(pool: SetPool, rng: Rng): OpenedCard[] {
 
 export function openPack(pool: SetPool, kind: BoosterKind, rng: Rng, pairs: readonly EchoedPair[] = []): OpenedCard[] {
   return kind === 'play' ? openPlayBooster(pool, rng, pairs) : openDraftBooster(pool, rng);
-}
-
-/** Legendary creatures, for the Commander draft's legend slot. */
-function legendaryCreatures(pool: SetPool): SealedCard[] {
-  return [...pool.common, ...pool.uncommon, ...pool.rare, ...pool.mythic].filter(
-    (card) => /\bLegendary\b/.test(card.typeLine ?? '') && /\bCreature\b/.test(card.typeLine ?? ''),
-  );
-}
-
-/**
- * A Commander draft booster (20 cards): 13 commons, 3 uncommons, a rare or mythic, a legend slot, a foil and a
- * basic land. The legend slot guarantees a legendary creature so every pod can find commanders; a set with no
- * legendary creatures falls back to an uncommon there. Three packs make exactly a 60-card Commander draft deck.
- */
-export function openCommanderPack(pool: SetPool, rng: Rng): OpenedCard[] {
-  const pack = new PackBuilder(pool, rng);
-  for (let i = 0; i < 13; i++) {
-    pack.add('common');
-  }
-  for (let i = 0; i < 3; i++) {
-    pack.add('uncommon');
-  }
-  pack.addRareSlot('draft');
-  const legends = legendaryCreatures(pool);
-  if (legends.length > 0) {
-    pack.addCard(legends);
-  } else {
-    pack.add('uncommon');
-  }
-  pack.add(weightedRarity(rng, FOIL), true);
-  pack.addBasic();
-  return pack.cards;
 }
 
 /**

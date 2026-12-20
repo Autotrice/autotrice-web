@@ -16,7 +16,8 @@ import {
 import { useAppDispatch } from '@app/store';
 import { RouteEnum } from '@app/types';
 
-import { boosterKindFor, openCommanderPack, openPack, seededRng } from '../../../feature-widgets/sealed/collation';
+import { openCommanderPack } from '../../../feature-widgets/sealed/commanderPack';
+import { boosterKindFor, openPack, seededRng } from '../../../feature-widgets/sealed/collation';
 import { fetchPrereleaseSets, fetchSetPool, type PrereleaseSet } from '../../../feature-widgets/sealed/setPool';
 import { useCurrentGame } from '../hooks/useCurrentGame';
 
@@ -157,11 +158,13 @@ export function DraftEventPanel({ gameId }: { gameId: number }) {
       ]).then(([pool, sets]) => {
         const rng = seededRng(randomSeed());
         const count = started.packs || PACKS;
+        const releasedAt = sets.find((set) => set.code === started.setCode)?.releasedAt;
         if (commander) {
-          return Array.from({ length: count }, () => openCommanderPack(pool, rng));
+          return Array.from({ length: count }, () => openCommanderPack({
+            setCode: started.setCode, pool, rng, ...(releasedAt ? { releasedAt } : {}),
+          }));
         }
-        const kind = boosterKindFor(sets.find((set) => set.code === started.setCode)?.releasedAt);
-        return Array.from({ length: count }, () => openPack(pool, kind, rng));
+        return Array.from({ length: count }, () => openPack(pool, boosterKindFor(releasedAt), rng));
       });
     packs
       .then((opened) => webClient.request.rooms.draftSubmitPacks(
