@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useState, type RefObject } from 'react';
 
 import { battlefieldSlots } from '../../battlefield/Battlefield/battlefieldSlots';
+import { useBoardZoom } from '../BoardZoom/boardZoom';
 import { useCardScale } from '../CardScaleContext';
 import type { BattlefieldCardViewModel } from '../PlayerBoard/playerBoard.types';
 import { fitCardScale } from '../seatFit';
@@ -15,6 +16,9 @@ export function useSeatCardScale(
   inlineHand = false,
 ): number {
   const { scale: boardHeightScale } = useCardScale();
+  // A zoomed board lays its seats out larger by the zoom; the cards fit the seat as if unzoomed, then grow by the
+  // zoom, so zooming past the fit clamp still brings cards closer.
+  const zoom = useBoardZoom();
   const [size, setSize] = useState<{ width: number; height: number }>({ width: 0, height: 0 });
   useLayoutEffect(() => {
     const el = cellRef.current;
@@ -35,10 +39,10 @@ export function useSeatCardScale(
     observer.observe(el);
     return () => observer.disconnect();
   }, [cellRef]);
-  const heightScale = size.height > 0 ? fitCardScale(size.height, { inlineHand }) : boardHeightScale;
+  const heightScale = size.height > 0 ? fitCardScale(size.height / zoom, { inlineHand }) : boardHeightScale;
   const slots = useMemo(() => battlefieldSlots(cards, playerId, false).slots, [cards, playerId]);
   return useMemo(
-    () => seatCardScale({ seatWidth: size.width, heightScale, slots, verticalHand, hasStackColumn }),
-    [size.width, heightScale, slots, verticalHand, hasStackColumn],
+    () => seatCardScale({ seatWidth: size.width / zoom, heightScale, slots, verticalHand, hasStackColumn }) * zoom,
+    [size.width, heightScale, slots, verticalHand, hasStackColumn, zoom],
   );
 }

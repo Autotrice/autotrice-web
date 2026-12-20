@@ -3586,7 +3586,8 @@
     "toast": {
       "kicked": "You were kicked from the game",
       "closed": "The game was closed by the host"
-    }
+    },
+    "fitBoard": "Fit board"
   },
   "GameErrorBoundary": {
     "title": "The game board hit an unexpected error",

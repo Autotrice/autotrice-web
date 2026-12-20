@@ -1,4 +1,4 @@
-import { ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
+import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
 import { DndContext } from '@dnd-kit/core';
@@ -26,6 +26,9 @@ import { useSidebarWidth } from './hooks/useSidebarWidth';
 import { useDockState } from './hooks/useDockState';
 import { useGameViewport } from './hooks/useGameViewport';
 import { useValidTargetOutline, useValidTargets } from './hooks/useValidTargets';
+import { BOARD_ZOOM_MIN, BoardZoomProvider } from './components/ui/BoardZoom/boardZoom';
+import { FitBoardButton } from './components/ui/BoardZoom/FitBoardButton';
+import { useBoardPinchZoom } from './components/ui/BoardZoom/useBoardPinchZoom';
 import GameBoardCell from './components/ui/GameBoardCell/GameBoardCell';
 import { BigCardPreview } from './components/ui/BigCardPreview/BigCardPreview';
 import { BoardMotionConfig } from './components/ui/BoardMotionConfig/BoardMotionConfig';
@@ -172,6 +175,12 @@ export function GameBoard({ gameId: boardGameId, footer, onLeave }: GameBoardPro
   const viewportInfo = useGameViewport();
   const [dockDrawerOpen, setDockDrawerOpen] = useState(false);
   const [mobileSeatId, setMobileSeatId] = useState<number | null>(null);
+  // Touch zoom on the board (#576): view-only state, the board's fit scale times this.
+  const [boardZoom, setBoardZoom] = useState(BOARD_ZOOM_MIN);
+  const boardViewportRef = useRef<HTMLDivElement>(null);
+  const boardGridRef = useRef<HTMLDivElement>(null);
+  useBoardPinchZoom(boardViewportRef, boardGridRef, boardZoom, setBoardZoom);
+  const zoomed = boardZoom > BOARD_ZOOM_MIN;
   const keepGameChatFocus = usePreference('keepGameChatFocus');
   const [trayHost, setTrayHost] = useState<HTMLDivElement | null>(null);
 
@@ -357,34 +366,47 @@ export function GameBoard({ gameId: boardGameId, footer, onLeave }: GameBoardPro
                                                         />
                                                       )}
 
-                                                      {game && layout.cells.length > 0 && (
-                                                        <div
-                                                          className="game__board-grid"
-                                                          data-layout-mode={layout.mode}
-                                                          style={{
-                                                            gridTemplateColumns: viewportInfo.isMobile
-                                                              ? 'minmax(0, 1fr)'
-                                                              : (layout.gridTemplateColumns
+                                                      <div
+                                                        ref={boardViewportRef}
+                                                        className="game__board-viewport"
+                                                        data-zoomed={zoomed ? 'true' : undefined}
+                                                      >
+                                                        <BoardZoomProvider value={boardZoom}>
+                                                          {game && layout.cells.length > 0 && (
+                                                            <div
+                                                              ref={boardGridRef}
+                                                              className="game__board-grid"
+                                                              data-layout-mode={layout.mode}
+                                                              style={{
+                                                                ...(zoomed
+                                                                  ? { width: `${boardZoom * 100}%`, height: `${boardZoom * 100}%` }
+                                                                  : undefined),
+                                                                gridTemplateColumns: viewportInfo.isMobile
+                                                                  ? 'minmax(0, 1fr)'
+                                                                  : (layout.gridTemplateColumns
                                                             ?? `repeat(${layout.columns}, minmax(0, 1fr))`),
-                                                            gridTemplateRows: viewportInfo.isMobile
-                                                              ? 'minmax(0, 1fr)'
-                                                              : (layout.gridTemplateRows
+                                                                gridTemplateRows: viewportInfo.isMobile
+                                                                  ? 'minmax(0, 1fr)'
+                                                                  : (layout.gridTemplateRows
                                                             ?? `repeat(${layout.rows}, minmax(0, 1fr))`),
-                                                          }}
-                                                        >
-                                                          {layout.cells.map((cell) => (
-                                                            <GameBoardCell
-                                                              key={cell.playerId}
-                                                              cell={cell}
-                                                              totalPlayers={layout.cells.length}
-                                                              mobileSingle={viewportInfo.isMobile}
-                                                              mobileHidden={
-                                                                viewportInfo.isMobile && cell.playerId !== activeMobileSeatId
-                                                              }
-                                                            />
-                                                          ))}
-                                                        </div>
-                                                      )}
+                                                              }}
+                                                            >
+                                                              {layout.cells.map((cell) => (
+                                                                <GameBoardCell
+                                                                  key={cell.playerId}
+                                                                  cell={cell}
+                                                                  totalPlayers={layout.cells.length}
+                                                                  mobileSingle={viewportInfo.isMobile}
+                                                                  mobileHidden={
+                                                                    viewportInfo.isMobile && cell.playerId !== activeMobileSeatId
+                                                                  }
+                                                                />
+                                                              ))}
+                                                            </div>
+                                                          )}
+                                                        </BoardZoomProvider>
+                                                      </div>
+                                                      {zoomed && <FitBoardButton onFit={() => setBoardZoom(BOARD_ZOOM_MIN)} />}
                                                       <GameNoticeHost />
                                                       <div
                                                         className={
