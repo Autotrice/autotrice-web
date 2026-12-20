@@ -326,7 +326,7 @@ jobs:
         uses: ./.github/actions/build-libraries
 
       - name: Build app
-        run: npm run -w @autotrice/web build
+        run: npm run -w @autotrice/web build:e2e
 
       - name: Start Servatrice (pulls ghcr.io/cockatrice/servatrice)
         run: npm run -w @autotrice/web test:e2e:up
