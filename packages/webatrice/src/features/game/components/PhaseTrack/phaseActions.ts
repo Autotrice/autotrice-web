@@ -1,4 +1,4 @@
-import { Phase } from '@cockatrice/datatrice';
+import { Phase } from '@autotrice/data';
 import type { ActionId } from '@app/feature-widgets/shortcuts';
 
 export const PHASE_COUNT = 11;

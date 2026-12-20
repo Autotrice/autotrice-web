@@ -10,7 +10,7 @@ import {
   ServerInfo_RoomSchema,
   ServerInfo_User,
   ServerInfo_UserSchema,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 
 // Integration: drives every RoomResponseImpl handler method through the real
 // store — room join/leave/update lifecycle, the updateGames listener path,

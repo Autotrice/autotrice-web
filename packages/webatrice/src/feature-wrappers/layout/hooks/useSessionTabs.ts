@@ -3,8 +3,8 @@ import { createSelector } from '@reduxjs/toolkit';
 import { generatePath, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 
-import { games, rooms } from '@cockatrice/datatrice';
-import { useWebClient } from '@cockatrice/datatrice/react';
+import { games, rooms } from '@autotrice/data';
+import { useWebClient } from '@autotrice/data/react';
 import { useAppSelector } from '@app/store';
 import { useDocumentTitle, useLeaveGame, useOpenedReplays, useUnreadCounts } from '@app/hooks';
 import { closeReplay } from '@app/services';

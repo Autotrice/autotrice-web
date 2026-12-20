@@ -1,8 +1,8 @@
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 import { create } from '@bufbuild/protobuf';
 import { configureStore, PayloadAction } from '@reduxjs/toolkit';
 import { App } from '../../types';
-import { ServerInfo_Game, ServerInfo_GameTypeSchema, ServerInfo_RoomSchema } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_Game, ServerInfo_GameTypeSchema, ServerInfo_RoomSchema } from '@autotrice/sockatrice/generated';
 import { roomsReducer } from './rooms.reducer';
 import { Actions } from './rooms.actions';
 import { Actions as GameActions } from '../games/game.actions';

@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { makeCard } from '@cockatrice/datatrice/testing';
+import { makeCard } from '@autotrice/data/testing';
 
 import { projectBattlefieldCard } from './usePlayerSeatViewModel';
 import { gateSummoningSick, resetCreatureCache, typeLineIsCreature, useCreatureGate } from './creatureGate';

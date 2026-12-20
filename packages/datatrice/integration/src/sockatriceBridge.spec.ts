@@ -1,6 +1,6 @@
 import { create } from '@bufbuild/protobuf';
-import { SessionCommands, WebClient } from '@cockatrice/sockatrice';
-import * as Data from '@cockatrice/sockatrice/generated';
+import { SessionCommands, WebClient } from '@autotrice/sockatrice';
+import * as Data from '@autotrice/sockatrice/generated';
 import {
   buildGameEventMessage,
   buildResponse,
@@ -12,12 +12,12 @@ import {
   deliverMessage,
   findLastSessionCommand,
   installMockWebSocket,
-} from '@cockatrice/sockatrice/testing';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+} from '@autotrice/sockatrice/testing';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 import { attachResponseHandlers, createStore, games, server } from '../../src';
 import { makeServerState, makeUser } from '../../src/testing/fixtures/server';
-import { ServerInfo_RoomSchema } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_RoomSchema } from '@autotrice/sockatrice/generated';
 
 // Integration: verify the attachResponseHandlers seam wires the five
 // IWebClientResponse handlers to the store passed in. Unit tests cover

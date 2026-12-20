@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react';
-import { ZoneName } from '@cockatrice/sockatrice';
+import { ZoneName } from '@autotrice/sockatrice';
 
 import { useMoveTopUntil, type UseMoveTopUntilOptions } from './useMoveTopUntil';
 

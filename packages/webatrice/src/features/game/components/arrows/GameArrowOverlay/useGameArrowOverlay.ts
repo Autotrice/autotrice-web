@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 
 import { isFieldSet } from '@bufbuild/protobuf';
-import { useWebClient } from '@cockatrice/datatrice/react';
-import { games } from '@cockatrice/datatrice';
+import { useWebClient } from '@autotrice/data/react';
+import { games } from '@autotrice/data';
 import { useAppSelector } from '@app/store';
 import {
   type color,
   colorSchema,
   ServerInfo_Arrow,
-} from '@cockatrice/sockatrice/generated';
-import { PlayerEntry } from '@cockatrice/datatrice';
+} from '@autotrice/sockatrice/generated';
+import { PlayerEntry } from '@autotrice/data';
 import { ArrowColor, rgbaToCss } from '@app/types';
 import { combatArrowRefs, resolveCombatArrows } from './useCombatArrows';
 import { makeCardKey, makePlayerKey, useCardRegistry } from '../../../utils/CardRegistry/CardRegistryContext';

@@ -1,4 +1,4 @@
-import type { WebClient } from '@cockatrice/sockatrice';
+import type { WebClient } from '@autotrice/sockatrice';
 
 export function createMockWebClient() {
   return {
@@ -33,6 +33,7 @@ export function createMockWebClient() {
         accountPassword: vi.fn(),
         accountImage: vi.fn(),
         message: vi.fn(),
+        getPrivateChatHistory: vi.fn(),
         joinRoom: vi.fn(),
         deckList: vi.fn(),
         deckDownload: vi.fn(),
@@ -192,9 +193,11 @@ export function createMockWebClient() {
         getUserSessions: vi.fn(),
         getModeratorLastLogins: vi.fn(),
         removeUserAvatar: vi.fn(),
+        removeUserBanner: vi.fn(),
         listCardArtRules: vi.fn(),
         addCardArtRule: vi.fn(),
         removeCardArtRule: vi.fn(),
+        clearBlacklistedBanners: vi.fn(),
         reportList: vi.fn(),
         reportAssign: vi.fn(),
         reportResolve: vi.fn(),

@@ -1,7 +1,7 @@
 import { isFieldSet } from '@bufbuild/protobuf';
 import type { ListenerMiddlewareInstance } from '@reduxjs/toolkit';
 
-import { Event_SetCardAttrSchema } from '@cockatrice/sockatrice/generated';
+import { Event_SetCardAttrSchema } from '@autotrice/sockatrice/generated';
 import { GamesState } from './game.interfaces';
 import { Actions } from './game.actions';
 import { attrOpKey, consumeOptimistic } from './optimistic';

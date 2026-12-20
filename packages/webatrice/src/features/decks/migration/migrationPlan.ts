@@ -1,4 +1,4 @@
-import type { ServerInfo_DeckStorage_Folder } from '@cockatrice/sockatrice/generated';
+import type { ServerInfo_DeckStorage_Folder } from '@autotrice/sockatrice/generated';
 import type { ParsedDeck } from '@app/types';
 
 import { allDeckFolderPaths, decksUnderFolder, joinDeckPath, MAX_DECK_PATH_LENGTH } from '../deckFolders';

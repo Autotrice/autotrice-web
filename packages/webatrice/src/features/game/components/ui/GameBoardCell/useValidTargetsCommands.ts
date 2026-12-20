@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
-import { useWebClient } from '@cockatrice/datatrice/react';
-import type { Response_ValidTargets } from '@cockatrice/sockatrice/generated';
+import { useWebClient } from '@autotrice/data/react';
+import type { Response_ValidTargets } from '@autotrice/sockatrice/generated';
 
 export type QueryValidTargetsFn = (
   gameId: number,

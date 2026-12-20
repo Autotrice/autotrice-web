@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 
-import { server } from '@cockatrice/datatrice';
+import { server } from '@autotrice/data';
 import { usePeer, type PeerViewModel } from '@app/feature-widgets/chat-dock';
 import { useAppDispatch, useAppSelector } from '@app/store';
 

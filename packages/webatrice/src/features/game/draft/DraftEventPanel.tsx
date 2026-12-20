@@ -5,14 +5,14 @@ import { create } from '@bufbuild/protobuf';
 import { Loader2, PackageOpen, Play, RotateCw, Sparkles } from 'lucide-react';
 
 import { Button } from '@app/components';
-import { games } from '@cockatrice/datatrice';
-import { useWebClient } from '@cockatrice/datatrice/react';
+import { games } from '@autotrice/data';
+import { useWebClient } from '@autotrice/data/react';
 import {
   Event_DraftStartedSchema,
   Event_DraftStateSchema,
   Response_Draft_Status,
   type PrereleasePoolCard,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import { useAppDispatch } from '@app/store';
 import { RouteEnum } from '@app/types';
 

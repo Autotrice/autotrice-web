@@ -5,9 +5,9 @@ import { create } from '@bufbuild/protobuf';
 import { ArrowRight, Eye, Loader2, PackageOpen, Pencil, Play } from 'lucide-react';
 
 import { Button } from '@app/components';
-import { games } from '@cockatrice/datatrice';
-import { useWebClient } from '@cockatrice/datatrice/react';
-import { Response_ResponseCode, ServerInfo_GameSchema } from '@cockatrice/sockatrice/generated';
+import { games } from '@autotrice/data';
+import { useWebClient } from '@autotrice/data/react';
+import { Response_ResponseCode, ServerInfo_GameSchema } from '@autotrice/sockatrice/generated';
 import { useJoinGame, useNavigateOnGameJoined } from '@app/hooks';
 import { useAppSelector } from '@app/store';
 import { RouteEnum } from '@app/types';

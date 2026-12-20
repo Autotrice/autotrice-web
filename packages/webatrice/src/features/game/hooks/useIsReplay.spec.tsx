@@ -1,8 +1,8 @@
 import { renderHook } from '@testing-library/react';
 import { combineReducers } from '@reduxjs/toolkit';
 
-import { games, type GamesState } from '@cockatrice/datatrice';
-import { makeGameEntry } from '@cockatrice/datatrice/testing';
+import { games, type GamesState } from '@autotrice/data';
+import { makeGameEntry } from '@autotrice/data/testing';
 
 import { makeReduxHookWrapper } from '../../../__test-utils__/makeHookWrapper';
 import { useIsReplay } from './useIsReplay';

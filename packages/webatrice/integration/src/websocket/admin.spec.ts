@@ -11,9 +11,9 @@ import {
   Response_ResponseCode,
   ServerInfo_UserSchema,
   ServerInfo_User_UserLevelFlag,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import { store } from '../helpers/setup';
-import { AdminCommands } from '@cockatrice/sockatrice';
+import { AdminCommands } from '@autotrice/sockatrice';
 
 import { connectAndLogin } from '../helpers/setup';
 import {

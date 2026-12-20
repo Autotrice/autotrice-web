@@ -1,8 +1,8 @@
 import { useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
-import { server } from '@cockatrice/datatrice';
-import { WebClientContext } from '@cockatrice/datatrice/react';
-import type { PlaymatArtItem, UploadPlaymatArtResult } from '@cockatrice/sockatrice';
+import { server } from '@autotrice/data';
+import { WebClientContext } from '@autotrice/data/react';
+import type { PlaymatArtItem, UploadPlaymatArtResult } from '@autotrice/sockatrice';
 import {
   playmatArtSnapshot,
   putPlaymatArt,

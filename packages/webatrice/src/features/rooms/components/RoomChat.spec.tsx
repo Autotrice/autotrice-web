@@ -1,12 +1,12 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { create } from '@bufbuild/protobuf';
-import { rooms, type Message } from '@cockatrice/datatrice';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { rooms, type Message } from '@autotrice/data';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 import {
   Event_RoomSay_RoomMessageType,
   Event_RoomSaySchema,
   ServerInfo_User_UserLevelFlag as Level,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 
 import { renderWithProviders, connectedState, makeUser } from '../../../__test-utils__';
 import { getSettings, settingsStore } from '../../../hooks/useSettings';

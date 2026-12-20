@@ -11,6 +11,7 @@ import type {
   Response_DeckShareList,
   Response_DeckHistoryList,
   Response_GetServerStats,
+  Response_PrivateChatHistory,
   Response_ReplayDownloadByGameId,
   Response_ReportStats,
   Response_ReportUserInfo,
@@ -146,6 +147,11 @@ export interface ISessionResponse {
   serverShutdown(data: Event_ServerShutdown): void;
   userMessage(messageData: Event_UserMessage): void;
   privateMessageFailed?(userName: string, message: string, responseCode: number, failure?: CommandFailure): void;
+  privateChatHistoryListed?(
+    userName: string, response: Response_PrivateChatHistory, requestId?: RequestId
+  ): void;
+  /** The server refused the history (a guest, or chat logging off); silent by design. */
+  privateChatHistoryUnavailable?(userName: string, responseCode: number): void;
   addToList(list: string, userName: string): void;
   removeFromList(list: string, userName: string): void;
   deleteServerDeck(deckId: number): void;
@@ -263,6 +269,8 @@ export interface IGameResponse {
   combatChanged?(gameId: number, combat: ServerInfo_Combat | undefined): void;
   /** cockatrice-commander#1225: the whole list of lasting effects in force, one line each; [] = none. */
   effectsChanged?(gameId: number, effects: string[]): void;
+  /** The server's complete game-wide stack order, bottom to top; [] = the stack is empty. */
+  stackChanged?(gameId: number, stackOrder: readonly { playerId: number; cardId: number }[]): void;
   /** A card resolve is waiting on an answer (full for the responder, options-stripped for everyone else). */
   promptRequest?(gameId: number, prompt: ServerInfo_Prompt): void;
   promptClosed?(gameId: number, promptId: number, reason: Event_PromptClosed_Reason): void;
@@ -299,6 +307,7 @@ export type SessionCommandName =
   | 'deckSetVisibility'
   | 'deckDownloadPublic'
   | 'deckHistoryList'
+  | 'getPrivateChatHistory'
   | 'reportMyList'
   | 'reportDetails';
 
@@ -319,10 +328,12 @@ export type ModeratorCommandName =
   | 'listCardArtRules'
   | 'addCardArtRule'
   | 'removeCardArtRule'
+  | 'clearBlacklistedBanners'
   | 'getUserSessions'
   | 'getUserAlts'
   | 'getModeratorLastLogins'
   | 'removeUserAvatar'
+  | 'removeUserBanner'
   | 'reportList'
   | 'reportAssign'
   | 'reportResolve'

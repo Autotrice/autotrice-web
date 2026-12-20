@@ -4,12 +4,12 @@ import { useTranslation } from 'react-i18next';
 import { useToast } from '@app/components';
 import { useFireOnce, useReduxEffect } from '@app/hooks';
 import { useKnownHosts } from '@app/feature-widgets/known-hosts';
-import { useWebClient } from '@cockatrice/datatrice/react';
-import { server } from '@cockatrice/datatrice';
+import { useWebClient } from '@autotrice/data/react';
+import { server } from '@autotrice/data';
 import { useAppSelector } from '@app/store';
 import { getHostKey, getHostPort } from '@app/utils';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
-import { Response_ResponseCode } from '@cockatrice/sockatrice/generated';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
+import { Response_ResponseCode } from '@autotrice/sockatrice/generated';
 
 import type { LoginFormValues } from './forms/LoginForm/LoginForm';
 import type { RegisterFormValues } from './forms/RegisterForm/RegisterForm';

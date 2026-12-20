@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { GameCommands } from '@cockatrice/sockatrice';
+import type { GameCommands } from '@autotrice/sockatrice';
+import { usePreference } from '@app/hooks';
 import { shownFaceName } from '../../context-menus/CardContextMenu/castFaces';
 import {
   resolveLandTapSideEffect,
@@ -170,6 +171,8 @@ export function useLandTapMana({
   serverMana,
   serverManaSources,
 }: UseLandTapManaArgs) {
+  // Off, tapping a land keeps the client heuristic (and taps by hand) instead of asking the server.
+  const payCostsAutomatically = usePreference('payCostsAutomatically');
   const [queue, setQueue] = useState<ManaChoiceRequest[]>([]);
   const [lastServerMana, setLastServerMana] = useState<{ cardName: string } | null>(null);
   // Restrictions the pool counters cannot keep, per colour, while that colour has mana.
@@ -542,7 +545,7 @@ export function useLandTapMana({
 
   const onTapCards = useCallback(
     (tappedCards: readonly BattlefieldCardViewModel[]): readonly string[] => {
-      if (!serverMana || !isSelf) {
+      if (!serverMana || !isSelf || !payCostsAutomatically) {
         tapByClient(tappedCards);
         return [];
       }
@@ -575,7 +578,7 @@ export function useLandTapMana({
       }
       return toServer.map((card) => card.id);
     },
-    [serverMana, isSelf, tapByClient, landManaContext, sendServerTap, serverManaSources],
+    [serverMana, isSelf, payCostsAutomatically, tapByClient, landManaContext, sendServerTap, serverManaSources],
   );
 
   const activeChoice = queue[0] ?? null;

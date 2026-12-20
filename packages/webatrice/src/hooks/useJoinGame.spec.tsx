@@ -4,16 +4,16 @@ import { combineReducers } from '@reduxjs/toolkit';
 import { Provider } from 'react-redux';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { create, type MessageInitShape } from '@bufbuild/protobuf';
-import { createStore, games, rooms } from '@cockatrice/datatrice';
-import { WebClientContext } from '@cockatrice/datatrice/react';
+import { createStore, games, rooms } from '@autotrice/data';
+import { WebClientContext } from '@autotrice/data/react';
 import {
   ServerInfo_User_UserLevelFlag,
   Event_GameJoinedSchema,
   ServerInfo_GameSchema,
   type ServerInfo_Game,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 import { endSession } from '@app/services/session';
 import { rootReducerMap, type RootState } from '../store';
 import { createMockWebClient, connectedState, makeUser } from '../__test-utils__';

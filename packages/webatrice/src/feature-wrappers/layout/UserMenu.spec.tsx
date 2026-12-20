@@ -2,7 +2,7 @@ import { act, fireEvent, screen, within } from '@testing-library/react';
 import type { i18n as I18n } from 'i18next';
 import { useTranslation } from 'react-i18next';
 
-import { ServerInfo_User_UserLevelFlag as Level } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_User_UserLevelFlag as Level } from '@autotrice/sockatrice/generated';
 import { connectedState, renderWithProviders } from '../../__test-utils__';
 import { RouteEnum } from '@app/types';
 

@@ -3,9 +3,9 @@ import { act, renderHook } from '@testing-library/react';
 import { combineReducers } from '@reduxjs/toolkit';
 import { Provider } from 'react-redux';
 import { create } from '@bufbuild/protobuf';
-import { createStore, server } from '@cockatrice/datatrice';
-import { WebClientContext } from '@cockatrice/datatrice/react';
-import { Response_GetGamesOfUserSchema, ServerInfo_GameSchema, ServerInfo_RoomSchema } from '@cockatrice/sockatrice/generated';
+import { createStore, server } from '@autotrice/data';
+import { WebClientContext } from '@autotrice/data/react';
+import { Response_GetGamesOfUserSchema, ServerInfo_GameSchema, ServerInfo_RoomSchema } from '@autotrice/sockatrice/generated';
 
 import { rootReducerMap, type RootState } from '../../store';
 import { connectedState, createMockWebClient } from '../../__test-utils__';

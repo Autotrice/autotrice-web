@@ -2,10 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from 'react-redux';
 import { useTranslation } from 'react-i18next';
 
-import { server } from '@cockatrice/datatrice';
-import type { CommandFailedPayload } from '@cockatrice/datatrice';
-import { useWebClient } from '@cockatrice/datatrice/react';
-import type { Response_DeckList, ServerInfo_DeckStorage_TreeItem } from '@cockatrice/sockatrice/generated';
+import { server } from '@autotrice/data';
+import type { CommandFailedPayload } from '@autotrice/data';
+import { useWebClient } from '@autotrice/data/react';
+import type { Response_DeckList, ServerInfo_DeckStorage_TreeItem } from '@autotrice/sockatrice/generated';
 import { useBackendDeckList, useCommandFailureMessage, useReduxEffect } from '@app/hooks';
 import { emptyCod, parseCod } from '@app/services';
 import { onSessionEnd, sessionGeneration } from '@app/services/session';

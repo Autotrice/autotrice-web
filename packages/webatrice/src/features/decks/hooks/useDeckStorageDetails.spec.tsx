@@ -1,8 +1,8 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { combineReducers } from '@reduxjs/toolkit';
 
-import { games, server } from '@cockatrice/datatrice';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { games, server } from '@autotrice/data';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 import { parseCod, readDeckPlaymat } from '@app/services';
 import { rootReducerMap, type RootState } from '@app/store';
 

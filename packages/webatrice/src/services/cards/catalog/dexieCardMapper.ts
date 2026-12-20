@@ -1,4 +1,4 @@
-import { ScryfallImageSize } from '@cockatrice/datatrice';
+import { ScryfallImageSize } from '@autotrice/data';
 
 import { resolvePrintingImageUrls, sortBySetPreference, type CardDataPreferences } from '../../cardDatabase';
 import { dexieService, type Card, type CardInSet, type RelatedCard } from '../../dexie';

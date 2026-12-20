@@ -1,7 +1,7 @@
 import { render, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import type { WebsocketTypes } from '@cockatrice/sockatrice/types';
-import type { WebClient } from '@cockatrice/sockatrice';
+import type { WebsocketTypes } from '@autotrice/sockatrice/types';
+import type { WebClient } from '@autotrice/sockatrice';
 
 import { DatatriceProvider } from './DatatriceProvider';
 import { WebClientProvider, WebClientContext, useWebClient } from './WebClientProvider';

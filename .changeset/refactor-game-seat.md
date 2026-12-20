@@ -1,5 +1,5 @@
 ---
-'@cockatrice/webatrice': patch
+'@autotrice/web': patch
 ---
 
 Internal refactor of the game seat (`PlayerBox`), with a few visible changes:

@@ -20,8 +20,8 @@ import {
   ServerInfo_UserSchema,
   ServerInfo_Warning,
   ServerInfo_WarningSchema,
-} from '@cockatrice/sockatrice/generated';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+} from '@autotrice/sockatrice/generated';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 import type { MessageInitShape } from '@bufbuild/protobuf';
 
 import { create } from '@bufbuild/protobuf';
@@ -196,6 +196,7 @@ export function makeServerState(overrides: Partial<ServerState> = {}): ServerSta
     locale: undefined,
     messages: {},
     privateChatNotices: {},
+    privateChatHistory: {},
     userInfo: {},
     notifications: [],
     serverShutdown: null,

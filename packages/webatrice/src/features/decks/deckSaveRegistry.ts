@@ -1,5 +1,5 @@
-import { server, type CommandFailedPayload } from '@cockatrice/datatrice';
-import type { WebClient } from '@cockatrice/sockatrice';
+import { server, type CommandFailedPayload } from '@autotrice/data';
+import type { WebClient } from '@autotrice/sockatrice';
 import type { RootState } from '@app/store';
 import { setUnloadRisk } from '../../services/unloadGuard';
 

@@ -1,5 +1,5 @@
 
-import { ZoneName } from '@cockatrice/sockatrice';
+import { ZoneName } from '@autotrice/sockatrice';
 import { ArrowColor, type ColorRGBA } from '@app/types';
 
 import type { ArrowTarget, PlayerTargetCommands } from '../components/ui/PlayerBoard/playerBoard.types';

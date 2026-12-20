@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
-import { Response_ResponseCode } from '@cockatrice/sockatrice/generated';
-import type { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { Response_ResponseCode } from '@autotrice/sockatrice/generated';
+import type { WebsocketTypes } from '@autotrice/sockatrice/types';
 import { useCommandFailureMessage } from './useCommandFailureMessage';
 
 const ERROR_KEYS: Partial<Record<Response_ResponseCode, string>> = {

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
-import { ScryfallImageSize } from '@cockatrice/datatrice';
+import { ScryfallImageSize } from '@autotrice/data';
 
 import { CardRelatedLinks, ManaSymbols, SymbolText } from '@app/components';
 import {
@@ -97,6 +97,9 @@ export function BigCardPreview() {
       ? `${face?.power ?? detail?.power}/${face?.toughness ?? detail?.toughness}`
       : undefined;
   const displayLoyalty = face?.loyalty ?? detail?.loyalty;
+  // Live P/T from the store wins over the printing's: counters and pumps
+  // after combat started must show here too.
+  const shownPT = card?.pt || displayPT;
 
   if (!card) {
     return <HoverCardZoom />;
@@ -114,6 +117,7 @@ export function BigCardPreview() {
             src={imageUrl}
             name={displayName}
             foil={card?.foil}
+            orientation="portrait"
             className="block shrink-0 shadow-lg"
             style={{
               width: layout.imageWidth,
@@ -153,9 +157,9 @@ export function BigCardPreview() {
               {displayFlavor}
             </div>
           )}
-          {(displayPT || displayLoyalty) && (
+          {(shownPT || displayLoyalty) && (
             <div className="mt-auto border-t border-border-subtle pt-3 text-right text-base font-semibold tabular-nums">
-              {displayPT ?? displayLoyalty}
+              {shownPT ?? displayLoyalty}
             </div>
           )}
           {!detail && <div className="italic text-text-muted">{t('CardPreviewPane.loading')}</div>}

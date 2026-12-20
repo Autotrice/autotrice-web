@@ -2,7 +2,7 @@ import { useCallback, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Grid3x3, LogOut, PanelTop } from 'lucide-react';
 
-import { server, ServerCapability } from '@cockatrice/datatrice';
+import { server, ServerCapability } from '@autotrice/data';
 import { useAppSelector } from '@app/store';
 import {
   Avatar, Menu, MenuCheckboxItem, MenuGroup, MenuItem, MenuSeparator, type MenuAnchor,

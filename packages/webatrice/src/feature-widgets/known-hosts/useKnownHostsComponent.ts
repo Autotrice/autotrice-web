@@ -5,9 +5,9 @@ import { useToast } from '@app/components';
 import { LoadingState, useReduxEffect, useSettings } from '@app/hooks';
 
 import { useKnownHosts } from './useKnownHosts';
-import { useWebClient } from '@cockatrice/datatrice/react';
+import { useWebClient } from '@autotrice/data/react';
 import { HostDTO, type PublicServer } from '@app/services';
-import { server } from '@cockatrice/datatrice';
+import { server } from '@autotrice/data';
 import { useAppDispatch, useAppSelector } from '@app/store';
 import { Host } from '@app/types';
 import { getHostPort } from '@app/utils';

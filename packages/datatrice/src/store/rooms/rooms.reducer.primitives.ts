@@ -1,6 +1,6 @@
 import { CaseReducer, PayloadAction } from '@reduxjs/toolkit';
 import { Enriched } from '../../types';
-import { ServerInfo_Room } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_Room } from '@autotrice/sockatrice/generated';
 
 import { RoomsState } from './rooms.interfaces';
 

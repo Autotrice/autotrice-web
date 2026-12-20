@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
-import { server } from '@cockatrice/datatrice';
+import { server } from '@autotrice/data';
 
 const hoisted = vi.hoisted(() => ({ notify: true, useKnownHosts: vi.fn() }));
 

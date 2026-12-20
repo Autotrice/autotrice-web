@@ -1,5 +1,5 @@
 import { create } from '@bufbuild/protobuf';
-import { ServerInfo_UserSchema, type ServerInfo_User } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_UserSchema, type ServerInfo_User } from '@autotrice/sockatrice/generated';
 
 import { buildInviteRows } from './inviteCandidates';
 

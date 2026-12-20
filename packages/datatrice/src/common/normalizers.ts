@@ -5,7 +5,7 @@ import {
   ServerInfo_GameType,
   ServerInfo_Room,
   ServerInfo_User,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 
 export function normalizeGametypeMap(gametypeList: ServerInfo_GameType[]): Enriched.GametypeMap {
   return gametypeList.reduce<Enriched.GametypeMap>((map, type) => {

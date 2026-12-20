@@ -1,4 +1,4 @@
-import type { ServerInfo_Card } from '@cockatrice/sockatrice/generated';
+import type { ServerInfo_Card } from '@autotrice/sockatrice/generated';
 import type { Card } from '../../../../services/dexie/types/Card';
 import type { HandSortKey } from './gameDialogs.types';
 

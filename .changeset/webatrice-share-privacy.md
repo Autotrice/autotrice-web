@@ -1,5 +1,5 @@
 ---
-'@cockatrice/webatrice': patch
+'@autotrice/web': patch
 ---
 
 Deck sharing is safer:

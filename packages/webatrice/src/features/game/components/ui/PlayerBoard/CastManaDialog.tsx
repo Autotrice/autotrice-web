@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { GameCommands } from '@cockatrice/sockatrice';
+import type { GameCommands } from '@autotrice/sockatrice';
 import { cx } from '@app/utils';
 import { parseManaCostPips } from '../SeatCard/manaIndicators';
 import { GAME_FOCUS_RING } from '../focusRing';

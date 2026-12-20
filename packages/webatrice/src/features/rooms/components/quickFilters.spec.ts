@@ -1,4 +1,4 @@
-import { rooms, SortDirection } from '@cockatrice/datatrice';
+import { rooms, SortDirection } from '@autotrice/data';
 
 import {
   chipReset,

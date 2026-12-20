@@ -7,8 +7,8 @@ import Typography from '@mui/material/Typography';
 
 import { InputField } from '@app/components';
 import { useCommandFailureMessage, useReduxEffect } from '@app/hooks';
-import { server } from '@cockatrice/datatrice';
-import type { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { server } from '@autotrice/data';
+import type { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 import { activationAttempt, useActivationAttempt } from '../../activationAttempt';
 

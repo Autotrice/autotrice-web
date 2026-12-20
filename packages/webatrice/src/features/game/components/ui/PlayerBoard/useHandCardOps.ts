@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { ZoneName } from '@cockatrice/sockatrice';
+import { ZoneName } from '@autotrice/sockatrice';
 
 import type { SeatSelection } from '../../../hooks/useSeatSelection';
 import { playCardMoves } from '../../context-menus/CardContextMenu/handCardMenu.actions';

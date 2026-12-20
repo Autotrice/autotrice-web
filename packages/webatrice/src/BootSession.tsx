@@ -1,11 +1,11 @@
 import { useLayoutEffect, type ReactNode } from 'react';
 import { useStore } from 'react-redux';
 import type { Store } from '@reduxjs/toolkit';
-import { rooms, server } from '@cockatrice/datatrice';
-import { useWebClient } from '@cockatrice/datatrice/react';
-import type { WebClient } from '@cockatrice/sockatrice';
-import type { WebsocketTypes } from '@cockatrice/sockatrice/types';
-import type { ServerInfo_Room } from '@cockatrice/sockatrice/generated';
+import { rooms, server } from '@autotrice/data';
+import { useWebClient } from '@autotrice/data/react';
+import type { WebClient } from '@autotrice/sockatrice';
+import type { WebsocketTypes } from '@autotrice/sockatrice/types';
+import type { ServerInfo_Room } from '@autotrice/sockatrice/generated';
 import type { RootState } from '@app/store';
 import { getHostKey, getHostPort } from '@app/utils';
 import { getSettings, settingsStore } from './hooks/useSettings';

@@ -70,6 +70,8 @@ const session = {
   serverShutdown: vi.fn(),
   userMessage: vi.fn(),
   privateMessageFailed: vi.fn(),
+  privateChatHistoryListed: vi.fn(),
+  privateChatHistoryUnavailable: vi.fn(),
   addToList: vi.fn(),
   removeFromList: vi.fn(),
   deleteServerDeck: vi.fn(),

@@ -4,11 +4,11 @@ import {
   makeGameInfo,
   makePlayerEntry,
   makePlayerProperties,
-} from '@cockatrice/datatrice/testing';
-import { games, server } from '@cockatrice/datatrice';
-import type { WebClient } from '@cockatrice/sockatrice';
-import { Response_ResponseCode } from '@cockatrice/sockatrice/generated';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+} from '@autotrice/data/testing';
+import { games, server } from '@autotrice/data';
+import type { WebClient } from '@autotrice/sockatrice';
+import { Response_ResponseCode } from '@autotrice/sockatrice/generated';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 import {
   connectedWithRoomsState,

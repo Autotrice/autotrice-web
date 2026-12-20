@@ -1,4 +1,4 @@
-import { PLAYMAT_ART_MAX_BYTES, PLAYMAT_ART_MAX_HEIGHT, PLAYMAT_ART_MAX_WIDTH } from '@cockatrice/sockatrice';
+import { PLAYMAT_ART_MAX_BYTES, PLAYMAT_ART_MAX_HEIGHT, PLAYMAT_ART_MAX_WIDTH } from '@autotrice/sockatrice';
 
 export const PLAYMAT_MAX_INPUT_FILE_BYTES = 20 * 1024 * 1024;
 export const PLAYMAT_MAX_URL_LENGTH = 1024;

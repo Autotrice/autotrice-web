@@ -1,7 +1,7 @@
 import { act, fireEvent, screen } from '@testing-library/react';
 import { create } from '@bufbuild/protobuf';
-import { server } from '@cockatrice/datatrice';
-import { DeckVersionInfoSchema, Response_ResponseCode } from '@cockatrice/sockatrice/generated';
+import { server } from '@autotrice/data';
+import { DeckVersionInfoSchema, Response_ResponseCode } from '@autotrice/sockatrice/generated';
 
 import { connectedState, renderWithProviders } from '../../../__test-utils__';
 import type { FlatDeck } from '../deckTree';

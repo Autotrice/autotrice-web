@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next';
 
-import type { CommandStats, Response_GetServerStats } from '@cockatrice/sockatrice/generated';
+import type { CommandStats, Response_GetServerStats } from '@autotrice/sockatrice/generated';
 
 import { formatLocalDateTime } from '@app/utils';
 

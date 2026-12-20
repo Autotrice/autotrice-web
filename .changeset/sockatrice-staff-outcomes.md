@@ -1,5 +1,5 @@
 ---
-'@cockatrice/sockatrice': minor
+'@autotrice/sockatrice': minor
 ---
 
 Staff commands report failures through `commandFailed` with the transport reason.

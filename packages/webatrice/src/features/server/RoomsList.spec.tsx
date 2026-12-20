@@ -1,7 +1,7 @@
 import { vi } from 'vitest';
 import { fireEvent, screen } from '@testing-library/react';
-import { makeRoom } from '@cockatrice/datatrice/testing';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { makeRoom } from '@autotrice/data/testing';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 import { renderWithProviders, connectedState } from '../../__test-utils__';
 

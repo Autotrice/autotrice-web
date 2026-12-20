@@ -1,4 +1,4 @@
-import { ScryfallImageSize } from '@cockatrice/datatrice';
+import { ScryfallImageSize } from '@autotrice/data';
 import { artPackUrl, getScryfallUrl, getScryfallUrlById, getScryfallUrlByName, peekArtPacks } from '@app/services';
 
 const SCRYFALL_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

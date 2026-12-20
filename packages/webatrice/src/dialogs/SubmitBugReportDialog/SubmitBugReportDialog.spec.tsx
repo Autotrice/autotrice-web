@@ -1,7 +1,7 @@
 import { fireEvent, screen } from '@testing-library/react';
-import type { SubmitIssueReportResult, WebClient } from '@cockatrice/sockatrice';
-import { ServerInfo_User_UserLevelFlag as Level } from '@cockatrice/sockatrice/generated';
-import { makeUser } from '@cockatrice/datatrice/testing';
+import type { SubmitIssueReportResult, WebClient } from '@autotrice/sockatrice';
+import { ServerInfo_User_UserLevelFlag as Level } from '@autotrice/sockatrice/generated';
+import { makeUser } from '@autotrice/data/testing';
 
 import { connectedState, renderWithProviders } from '../../__test-utils__';
 import { createMockWebClient } from '../../__test-utils__/mockWebClient';

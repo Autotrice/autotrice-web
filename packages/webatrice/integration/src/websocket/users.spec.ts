@@ -3,7 +3,7 @@
 import { create } from '@bufbuild/protobuf';
 import { describe, expect, it } from 'vitest';
 
-import { SessionCommands } from '@cockatrice/sockatrice';
+import { SessionCommands } from '@autotrice/sockatrice';
 import {
   Command_ListUsers_ext,
   Command_Message_ext,
@@ -21,7 +21,7 @@ import {
   ServerInfo_User,
   ServerInfo_UserSchema,
   ServerInfo_User_UserLevelFlag,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import { store } from '../helpers/setup';
 
 import { connectAndLogin } from '../helpers/setup';

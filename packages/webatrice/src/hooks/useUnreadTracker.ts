@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
-import { games, rooms, server } from '@cockatrice/datatrice';
+import { games, rooms, server } from '@autotrice/data';
 
 import { notificationStore, unreadChange, type CurrentView, type VisibilityChecks } from '@app/services';
 import type { RootState } from '@app/store';

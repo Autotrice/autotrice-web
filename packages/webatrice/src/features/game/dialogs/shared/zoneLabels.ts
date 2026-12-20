@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import { ZoneName, type ZoneNameValue } from '@cockatrice/sockatrice';
+import { ZoneName, type ZoneNameValue } from '@autotrice/sockatrice';
 
 export type ZoneLabelForm = 'title' | 'inline';
 

@@ -1,6 +1,6 @@
 import { CaseReducer, PayloadAction } from '@reduxjs/toolkit';
 import { create } from '@bufbuild/protobuf';
-import { ServerInfo_User, ServerInfo_UserSchema } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_User, ServerInfo_UserSchema } from '@autotrice/sockatrice/generated';
 import { normalizeBannedUserError } from '../../common';
 import { ServerState } from './server.interfaces';
 

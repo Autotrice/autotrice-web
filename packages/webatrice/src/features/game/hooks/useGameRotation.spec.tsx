@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { combineReducers } from '@reduxjs/toolkit';
-import { games } from '@cockatrice/datatrice';
-import { makeGameEntry } from '@cockatrice/datatrice/testing';
+import { games } from '@autotrice/data';
+import { makeGameEntry } from '@autotrice/data/testing';
 
 import { makeReduxHookWrapper } from '../../../__test-utils__/makeHookWrapper';
 import { useGameRotation } from './useGameRotation';

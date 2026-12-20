@@ -3,9 +3,9 @@ import { act, fireEvent, screen } from '@testing-library/react';
 import { Route, Routes } from 'react-router-dom';
 import type { Mock } from 'vitest';
 
-import { server } from '@cockatrice/datatrice';
-import { Response_GetServerStatsSchema, ServerInfo_User_UserLevelFlag } from '@cockatrice/sockatrice/generated';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { server } from '@autotrice/data';
+import { Response_GetServerStatsSchema, ServerInfo_User_UserLevelFlag } from '@autotrice/sockatrice/generated';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 import { connectedState, createMockWebClient, makeUser, renderWithProviders } from '../../__test-utils__';
 import Developer from './Developer';

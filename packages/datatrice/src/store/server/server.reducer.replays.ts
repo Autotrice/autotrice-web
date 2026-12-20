@@ -1,5 +1,5 @@
 import { CaseReducer, PayloadAction } from '@reduxjs/toolkit';
-import { ServerInfo_ReplayMatch, ServerInfo_ReplayMatchSchema } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_ReplayMatch, ServerInfo_ReplayMatchSchema } from '@autotrice/sockatrice/generated';
 import { cloneWith } from '../../common';
 import { ServerState } from './server.interfaces';
 

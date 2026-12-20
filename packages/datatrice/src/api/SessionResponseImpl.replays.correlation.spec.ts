@@ -1,7 +1,7 @@
 import { create } from '@bufbuild/protobuf';
 import type { Store } from '@reduxjs/toolkit';
-import { ServerInfo_ReplayMatchSchema } from '@cockatrice/sockatrice/generated';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { ServerInfo_ReplayMatchSchema } from '@autotrice/sockatrice/generated';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 import { SessionResponseImpl } from './SessionResponseImpl';
 import { Actions } from '../store/server/server.actions';
 import { serverReducer } from '../store/server/server.reducer';

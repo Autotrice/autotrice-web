@@ -1,15 +1,15 @@
-import { ZoneName } from '@cockatrice/sockatrice';
-import { ServerInfo_Zone_ZoneType } from '@cockatrice/sockatrice/generated';
+import { ZoneName } from '@autotrice/sockatrice';
+import { ServerInfo_Zone_ZoneType } from '@autotrice/sockatrice/generated';
 import { act, renderHook } from '@testing-library/react';
 import { combineReducers } from '@reduxjs/toolkit';
 
-import { games, type GamesState } from '@cockatrice/datatrice';
+import { games, type GamesState } from '@autotrice/data';
 import {
   makeGameEntry,
   makePlayerEntry,
   makePlayerProperties,
   makeZoneEntry,
-} from '@cockatrice/datatrice/testing';
+} from '@autotrice/data/testing';
 
 import { makeReduxWebClientHookWrapper } from '../../../__test-utils__/makeHookWrapper';
 

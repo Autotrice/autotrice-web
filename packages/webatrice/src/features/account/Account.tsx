@@ -6,7 +6,7 @@ import Button from '@mui/material/Button';
 import ListItemButton from '@mui/material/ListItemButton';
 import Paper from '@mui/material/Paper';
 
-import { server, ServerCapability } from '@cockatrice/datatrice';
+import { server, ServerCapability } from '@autotrice/data';
 import { UserDisplay, VirtualList, AuthGuard, LanguageDropdown } from '@app/components';
 import { useAppSelector } from '@app/store';
 import { RouteEnum } from '@app/types';

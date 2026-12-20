@@ -1,6 +1,6 @@
 import { combineReducers } from '@reduxjs/toolkit';
-import { server } from '@cockatrice/datatrice';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { server } from '@autotrice/data';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 import { rootReducerMap, type RootState } from '@app/store';
 import { connectedState, createMockWebClient } from '../../__test-utils__';

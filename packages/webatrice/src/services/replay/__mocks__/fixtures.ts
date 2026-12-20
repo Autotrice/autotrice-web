@@ -11,7 +11,7 @@ import {
   ServerInfo_PlayerPropertiesSchema,
   type GameEventContainer,
   type GameReplay,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 
 export function sayContainer(secondsElapsed: number, message = `at ${secondsElapsed}s`): GameEventContainer {
   const event = create(GameEventSchema, { playerId: 0 });

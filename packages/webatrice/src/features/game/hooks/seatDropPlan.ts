@@ -1,5 +1,5 @@
-import { ZoneName } from '@cockatrice/sockatrice';
-import type { MoveCardParams } from '@cockatrice/sockatrice/generated';
+import { ZoneName } from '@autotrice/sockatrice';
+import type { MoveCardParams } from '@autotrice/sockatrice/generated';
 
 import type { Coordinates, PointerGestureData } from './gamePointerSensor';
 import { planHandReorder, planPositionalReorder } from './handReorder';

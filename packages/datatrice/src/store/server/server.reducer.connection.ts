@@ -1,7 +1,7 @@
 import { CaseReducer, PayloadAction } from '@reduxjs/toolkit';
 import { App } from '../../types';
-import { Event_ServerShutdown } from '@cockatrice/sockatrice/generated';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { Event_ServerShutdown } from '@autotrice/sockatrice/generated';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 import { LoginFailedPayload, ServerConnectionHealth, ServerLatency, ServerState, ServerStateStatus } from './server.interfaces';
 import { initialStaffState } from './server.reducer.staff';
 import { initialReportsState } from './server.reducer.reports';
@@ -52,6 +52,7 @@ export const initialState: ServerState = {
   locale: undefined,
   messages: {},
   privateChatNotices: {},
+  privateChatHistory: {},
   userInfo: {},
   notifications: [],
   serverShutdown: null,

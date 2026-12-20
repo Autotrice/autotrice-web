@@ -1,4 +1,4 @@
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 import { deriveLoginProgress, type LoginProgressInput } from './loginProgress';
 

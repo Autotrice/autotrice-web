@@ -1,7 +1,7 @@
 import { renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { I18nextProvider } from 'react-i18next';
-import { ZoneName } from '@cockatrice/sockatrice';
+import { ZoneName } from '@autotrice/sockatrice';
 
 import { testI18n } from '../../../../../__test-utils__/renderWithProviders';
 import type { ContextMenuItem } from '../../context-menus/ContextMenu/ContextMenu';

@@ -34,7 +34,7 @@ import {
   ServerInfo_DeckStorage_TreeItemSchema,
   ServerInfo_UserSchema,
   ServerInfo_User_UserLevelFlag,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import { Decks, SharedDeck, clearDeckEditorCache, clearDecksListCache } from '@app/features/decks';
 import { RouteEnum } from '@app/types';
 

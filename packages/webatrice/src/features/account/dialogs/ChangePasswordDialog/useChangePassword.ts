@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { usePushToast } from '@app/components';
 import { useCommandFailureMessage, useRequestTracker } from '@app/hooks';
-import { useWebClient } from '@cockatrice/datatrice/react';
+import { useWebClient } from '@autotrice/data/react';
 
 import { changePasswordErrorMessage } from '../accountResponseMessages';
 import type { ChangePasswordFormValues } from './changePasswordFormSchema';

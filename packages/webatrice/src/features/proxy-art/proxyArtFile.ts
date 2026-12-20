@@ -1,4 +1,4 @@
-import { PROXY_ART_HEIGHT, PROXY_ART_MAX_BYTES, PROXY_ART_WIDTH } from '@cockatrice/sockatrice';
+import { PROXY_ART_HEIGHT, PROXY_ART_MAX_BYTES, PROXY_ART_WIDTH } from '@autotrice/sockatrice';
 
 /** Why a picked file can't be sent; the server checks the same things again. */
 export type LocalRefusal = 'type' | 'size' | 'dimensions' | 'unreadable';

@@ -14,6 +14,7 @@ describe('moderationParts', () => {
       investigation: false,
       staffLogins: false,
       removeAvatar: false,
+      removeBanner: false,
       resetPassword: false,
     });
   });
@@ -29,5 +30,6 @@ describe('moderationParts', () => {
   it('lists the commands each part sends', () => {
     expect(MODERATION_PART_COMMANDS.lookup).toEqual(['getUserInfo']);
     expect(MODERATION_PART_COMMANDS.investigation).toEqual(['reportUserInfo', 'getUserAlts', 'getUserSessions']);
+    expect(MODERATION_PART_COMMANDS.removeBanner).toEqual(['removeUserBanner']);
   });
 });

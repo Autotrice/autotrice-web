@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useStore } from 'react-redux';
 
-import { games } from '@cockatrice/datatrice';
+import { games } from '@autotrice/data';
 import { useReduxEffect } from '@app/hooks';
 import { useAppSelector, type RootState } from '@app/store';
 

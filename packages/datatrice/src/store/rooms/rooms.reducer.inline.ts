@@ -1,7 +1,7 @@
 import type { CaseReducer, PayloadAction } from '@reduxjs/toolkit';
 import { create } from '@bufbuild/protobuf';
 import { App, Enriched } from '../../types';
-import { Event_RoomSaySchema, ServerInfo_Game, ServerInfo_Room, ServerInfo_User } from '@cockatrice/sockatrice/generated';
+import { Event_RoomSaySchema, ServerInfo_Game, ServerInfo_Room, ServerInfo_User } from '@autotrice/sockatrice/generated';
 
 import { normalizeRoomInfo, normalizeUserMessage } from '../../common';
 

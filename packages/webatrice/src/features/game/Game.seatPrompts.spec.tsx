@@ -1,6 +1,6 @@
 
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { makeCard } from '@cockatrice/datatrice/testing';
+import { makeCard } from '@autotrice/data/testing';
 
 import { createMockWebClient, renderWithProviders } from '../../__test-utils__';
 import {

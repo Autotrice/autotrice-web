@@ -1,6 +1,6 @@
 import { CaseReducer, PayloadAction } from '@reduxjs/toolkit';
 import { clone } from '@bufbuild/protobuf';
-import { Event_CreateCounter, Event_DelCounter, Event_SetCounter, ServerInfo_CounterSchema } from '@cockatrice/sockatrice/generated';
+import { Event_CreateCounter, Event_DelCounter, Event_SetCounter, ServerInfo_CounterSchema } from '@autotrice/sockatrice/generated';
 import { cloneWith } from '../../common';
 import { GamesState } from './game.interfaces';
 import { reconcileLethalAlertsForPlayer } from './game.reducer.helpers';

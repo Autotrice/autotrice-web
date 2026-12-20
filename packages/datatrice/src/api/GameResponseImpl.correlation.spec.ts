@@ -1,5 +1,5 @@
 import type { Store } from '@reduxjs/toolkit';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 import { GameResponseImpl } from './GameResponseImpl';
 import { Actions } from '../store/games/game.actions';
 import { gamesReducer } from '../store/games/game.reducer';

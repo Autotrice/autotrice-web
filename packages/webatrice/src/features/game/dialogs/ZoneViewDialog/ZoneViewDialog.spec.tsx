@@ -1,6 +1,6 @@
 import { type ReactNode } from 'react';
 import { DndContext, useSensor, useSensors } from '@dnd-kit/core';
-import { ZoneName } from '@cockatrice/sockatrice';
+import { ZoneName } from '@autotrice/sockatrice';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import {
   makeCard,
@@ -8,9 +8,9 @@ import {
   makePlayerEntry,
   makePlayerProperties,
   makeZoneEntry,
-} from '@cockatrice/datatrice/testing';
-import type { ServerInfo_Card } from '@cockatrice/sockatrice/generated';
-import { ServerInfo_Zone_ZoneType } from '@cockatrice/sockatrice/generated';
+} from '@autotrice/data/testing';
+import type { ServerInfo_Card } from '@autotrice/sockatrice/generated';
+import { ServerInfo_Zone_ZoneType } from '@autotrice/sockatrice/generated';
 
 import { createMockWebClient, makeStoreState, makeUser, renderWithProviders } from '../../../../__test-utils__';
 import { getSettings, settingsStore } from '../../../../hooks/useSettings';

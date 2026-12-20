@@ -1,4 +1,4 @@
-import { rooms, GameSortField, SortDirection, type GameFilters, type GametypeMap } from '@cockatrice/datatrice';
+import { rooms, GameSortField, SortDirection, type GameFilters, type GametypeMap } from '@autotrice/data';
 
 const DEFAULTS = rooms.DEFAULT_GAME_FILTERS;
 

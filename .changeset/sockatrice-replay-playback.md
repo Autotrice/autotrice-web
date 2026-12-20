@@ -1,5 +1,5 @@
 ---
-'@cockatrice/sockatrice': minor
+'@autotrice/sockatrice': minor
 ---
 
 Replay playback and replay-command error reporting.

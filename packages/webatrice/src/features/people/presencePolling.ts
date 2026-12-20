@@ -1,4 +1,4 @@
-import type { Enriched, GamesOfUserStatus } from '@cockatrice/datatrice';
+import type { Enriched, GamesOfUserStatus } from '@autotrice/data';
 
 import type { KnownGames } from './buddyActivity';
 

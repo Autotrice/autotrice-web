@@ -1,4 +1,4 @@
-import { ReportStatus, type ReportStatusCounts } from '@cockatrice/datatrice';
+import { ReportStatus, type ReportStatusCounts } from '@autotrice/data';
 
 export const REPORT_QUEUE_VIEWS = ['unresolved', 'open', 'assigned', 'resolved', 'dismissed', 'all'] as const;
 

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Plus } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';
-import type { CreateGameParams } from '@cockatrice/sockatrice/generated';
+import type { CreateGameParams } from '@autotrice/sockatrice/generated';
 
 import { AuthGuard, Button } from '@app/components';
 import { Layout } from '@app/feature-wrappers/layout';

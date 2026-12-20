@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react';
 
-import { games } from '@cockatrice/datatrice';
+import { games } from '@autotrice/data';
 import { useAppDispatch, useAppSelector } from '@app/store';
 
 import { useGameReadOnly } from '../../components/ui/GameReadOnlyContext';

@@ -1,6 +1,6 @@
 import { act, screen } from '@testing-library/react';
-import { server } from '@cockatrice/datatrice';
-import { ServerInfo_User_UserLevelFlag as Level } from '@cockatrice/sockatrice/generated';
+import { server } from '@autotrice/data';
+import { ServerInfo_User_UserLevelFlag as Level } from '@autotrice/sockatrice/generated';
 
 import { connectedState, makeUser, renderWithProviders } from '../__test-utils__';
 import { setAdminLocked } from './useAdminLock';

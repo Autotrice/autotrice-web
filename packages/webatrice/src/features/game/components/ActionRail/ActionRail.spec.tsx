@@ -1,12 +1,12 @@
 import { create } from '@bufbuild/protobuf';
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
-import { Phase } from '@cockatrice/datatrice';
-import { ZoneName } from '@cockatrice/sockatrice';
+import { Phase } from '@autotrice/data';
+import { ZoneName } from '@autotrice/sockatrice';
 import {
   ServerInfo_CombatSchema,
   ServerInfo_Prompt_Kind,
   ServerInfo_PromptSchema,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 
 import { createMockWebClient, renderWithProviders } from '../../../../__test-utils__';
 import { buildSeatGameState } from '../../__test-utils__/seatFixtures';

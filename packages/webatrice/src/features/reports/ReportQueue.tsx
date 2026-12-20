@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BarChart3, Film, Gavel, LogIn, RefreshCw, RotateCcw, UserCheck } from 'lucide-react';
 
-import { rooms } from '@cockatrice/datatrice';
+import { rooms } from '@autotrice/data';
 import { Button, IconButton, TextInput } from '@app/components';
 import { AlertDialog, PromptDialog } from '@app/dialogs';
 import { StaffConsole, StaffDrawer, StaffHeader, StaffTabs, StaffToolGuard } from '@app/feature-wrappers/staff';

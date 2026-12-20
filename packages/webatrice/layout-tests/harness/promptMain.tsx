@@ -2,11 +2,11 @@ import '../../src/polyfills';
 
 import { Suspense } from 'react';
 import { create } from '@bufbuild/protobuf';
-import { ServerInfo_Prompt_Kind, ServerInfo_PromptSchema } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_Prompt_Kind, ServerInfo_PromptSchema } from '@autotrice/sockatrice/generated';
 import { createRoot } from 'react-dom/client';
 import { StyledEngineProvider } from '@mui/material/styles';
 
-import { DatatriceProvider, WebClientProvider } from '@cockatrice/datatrice/react';
+import { DatatriceProvider, WebClientProvider } from '@autotrice/data/react';
 import { extensions } from '@app/store';
 import { AppThemeProvider } from '@app/components';
 import { CLIENT_CONFIG, CLIENT_OPTIONS } from '../../src/clientConfig';

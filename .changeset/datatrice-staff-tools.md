@@ -1,5 +1,5 @@
 ---
-'@cockatrice/datatrice': minor
+'@autotrice/data': minor
 ---
 
 Store the results of the Cockatrice 3.1 staff tools.

@@ -1,6 +1,6 @@
 import { createContext, useContext, useMemo } from 'react';
 
-import { server, ServerCapability } from '@cockatrice/datatrice';
+import { server, ServerCapability } from '@autotrice/data';
 import { useAdminLocked } from '@app/hooks';
 import { useAppSelector } from '@app/store';
 

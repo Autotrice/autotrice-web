@@ -1,5 +1,5 @@
 import { create } from '@bufbuild/protobuf';
-import { Response_CardArtRuleEntrySchema } from '@cockatrice/sockatrice/generated';
+import { Response_CardArtRuleEntrySchema } from '@autotrice/sockatrice/generated';
 import { makeServerState } from '../../testing/fixtures/server';
 import { serverReducer } from './server.reducer';
 import { Actions } from './server.actions';

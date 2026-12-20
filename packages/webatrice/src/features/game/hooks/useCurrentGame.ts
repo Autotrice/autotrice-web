@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
-import { games } from '@cockatrice/datatrice';
+import { games } from '@autotrice/data';
 import { useAppSelector } from '@app/store';
-import { GameEntry, PlayerEntry } from '@cockatrice/datatrice';
+import { GameEntry, PlayerEntry } from '@autotrice/data';
 export interface CurrentGame {
   gameId: number | undefined;
   game: GameEntry | undefined;

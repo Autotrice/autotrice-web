@@ -1,7 +1,7 @@
 import { create } from '@bufbuild/protobuf';
-import { games, rooms, server } from '@cockatrice/datatrice';
-import { makeGameEntry, makePlayerEntry, makePlayerProperties } from '@cockatrice/datatrice/testing';
-import { Event_RoomSay_RoomMessageType, Event_UserMessageSchema } from '@cockatrice/sockatrice/generated';
+import { games, rooms, server } from '@autotrice/data';
+import { makeGameEntry, makePlayerEntry, makePlayerProperties } from '@autotrice/data/testing';
+import { Event_RoomSay_RoomMessageType, Event_UserMessageSchema } from '@autotrice/sockatrice/generated';
 
 import { connectedWithRoomsState, makeUser } from '../../__test-utils__';
 import type { RootState } from '@app/store';

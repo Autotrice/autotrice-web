@@ -1,5 +1,5 @@
 ---
-'@cockatrice/webatrice': patch
+'@autotrice/web': patch
 ---
 
 Internal refactor of the deck list and deck editor. The deck pages, card-detail dialog and breakdown panel are split into tested pure modules (grouping, search query, stats, import/export, pricing, card detail), hooks that own state and persistence (deck list, autosave, pricing, card search, bracket assessment) and small presentational components. Characterization specs pin the Sockatrice commands and visible output of both pages.

@@ -6,9 +6,9 @@ import {
   Event_ServerIdentificationSchema,
   Event_ServerIdentification_ServerOptions,
   Event_ServerIdentification_ext,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import { store } from '../helpers/setup';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 import {
   getMockWebSocket,

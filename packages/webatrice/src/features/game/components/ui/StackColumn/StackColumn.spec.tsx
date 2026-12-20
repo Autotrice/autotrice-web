@@ -1,6 +1,6 @@
 import { act, fireEvent, waitFor } from '@testing-library/react';
-import { ZoneName } from '@cockatrice/sockatrice';
-import { makeCard } from '@cockatrice/datatrice/testing';
+import { ZoneName } from '@autotrice/sockatrice';
+import { makeCard } from '@autotrice/data/testing';
 
 import { lookupCard } from '../../../../../services/cards/catalog/lookup';
 import { cardEl, renderSeatCell, type SeatGameSpec } from '../../../__test-utils__/seatFixtures';

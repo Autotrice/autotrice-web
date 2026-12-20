@@ -1,4 +1,4 @@
-import { ZoneName } from '@cockatrice/sockatrice';
+import { ZoneName } from '@autotrice/sockatrice';
 
 import { catalogT } from '../../__test-utils__/catalogT';
 import catalog from './zoneLabels.i18n.json';

@@ -1,10 +1,10 @@
 
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { create } from '@bufbuild/protobuf';
-import { games } from '@cockatrice/datatrice';
-import { makeCard } from '@cockatrice/datatrice/testing';
-import { Event_MoveCardSchema } from '@cockatrice/sockatrice/generated';
-import { ZoneName } from '@cockatrice/sockatrice';
+import { games } from '@autotrice/data';
+import { makeCard } from '@autotrice/data/testing';
+import { Event_MoveCardSchema } from '@autotrice/sockatrice/generated';
+import { ZoneName } from '@autotrice/sockatrice';
 
 import { createMockWebClient, renderWithProviders } from '../../__test-utils__';
 import {

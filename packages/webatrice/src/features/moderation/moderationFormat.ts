@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next';
 
-import { ServerInfo_User_UserLevelFlag } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_User_UserLevelFlag } from '@autotrice/sockatrice/generated';
 
 const pad = (value: number): string => String(value).padStart(2, '0');
 

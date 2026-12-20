@@ -9,7 +9,7 @@ import {
   ServerInfo_UserAltSchema,
   ServerInfo_UserSchema,
   ServerInfo_UserSessionSchema,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 
 describe('integration: staff tools', () => {
   it('builds a user investigation from the three moderation lookups', () => {

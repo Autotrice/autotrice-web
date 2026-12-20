@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 
-import { games, Phase, type Enriched } from '@cockatrice/datatrice';
-import { ZoneName } from '@cockatrice/sockatrice';
-import type { ServerInfo_Combat, ServerInfo_Combat_Attack } from '@cockatrice/sockatrice/generated';
+import { games, Phase, type Enriched } from '@autotrice/data';
+import { ZoneName } from '@autotrice/sockatrice';
+import type { ServerInfo_Combat, ServerInfo_Combat_Attack } from '@autotrice/sockatrice/generated';
 import { lookupCardsCached, type LookupResult } from '@app/services';
 import { useAppDispatch, useAppSelector } from '@app/store';
 

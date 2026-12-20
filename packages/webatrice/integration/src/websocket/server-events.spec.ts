@@ -12,9 +12,9 @@ import {
   Event_ServerMessage_ext,
   Event_ServerShutdownSchema,
   Event_ServerShutdown_ext,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import { store } from '../helpers/setup';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 import { connectAndHandshake } from '../helpers/setup';
 import {

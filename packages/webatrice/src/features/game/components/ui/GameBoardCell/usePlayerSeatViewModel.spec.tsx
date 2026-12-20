@@ -1,9 +1,9 @@
-import { ZoneName } from '@cockatrice/sockatrice';
+import { ZoneName } from '@autotrice/sockatrice';
 import { create } from '@bufbuild/protobuf';
-import { Event_SetCounterSchema } from '@cockatrice/sockatrice/generated';
+import { Event_SetCounterSchema } from '@autotrice/sockatrice/generated';
 import { act } from '@testing-library/react';
-import { games } from '@cockatrice/datatrice';
-import { makeCard, makePlayerProperties, makeZoneEntry } from '@cockatrice/datatrice/testing';
+import { games } from '@autotrice/data';
+import { makeCard, makePlayerProperties, makeZoneEntry } from '@autotrice/data/testing';
 import { renderWithProviders } from '../../../../../__test-utils__';
 import { buildSeatGameState, LIFE_COUNTER_ID, MANA_COUNTER_IDS, type SeatGameSpec } from '../../../__test-utils__/seatFixtures';
 import type { BoardCell } from '../../../hooks/useGameBoardLayout';

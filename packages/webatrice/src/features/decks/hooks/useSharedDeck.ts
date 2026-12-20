@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { server } from '@cockatrice/datatrice';
-import type { SessionCommandFailedPayload } from '@cockatrice/datatrice';
-import { useWebClient } from '@cockatrice/datatrice/react';
-import type { Response_DeckShareList, ServerInfo_DeckShareItem } from '@cockatrice/sockatrice/generated';
+import { server } from '@autotrice/data';
+import type { SessionCommandFailedPayload } from '@autotrice/data';
+import { useWebClient } from '@autotrice/data/react';
+import type { Response_DeckShareList, ServerInfo_DeckShareItem } from '@autotrice/sockatrice/generated';
 import { useCommandFailureMessage, useReduxEffect } from '@app/hooks';
 import { parseCod } from '@app/services';
 import { useAppSelector } from '@app/store';

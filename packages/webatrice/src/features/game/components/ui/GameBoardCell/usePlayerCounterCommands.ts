@@ -2,10 +2,10 @@ import { useMemo } from 'react';
 import { useStore } from 'react-redux';
 import { create } from '@bufbuild/protobuf';
 
-import { games } from '@cockatrice/datatrice';
-import { useWebClient } from '@cockatrice/datatrice/react';
-import { ZoneName } from '@cockatrice/sockatrice';
-import { Event_SetCounterSchema } from '@cockatrice/sockatrice/generated';
+import { games } from '@autotrice/data';
+import { useWebClient } from '@autotrice/data/react';
+import { ZoneName } from '@autotrice/sockatrice';
+import { Event_SetCounterSchema } from '@autotrice/sockatrice/generated';
 import { useAppDispatch, type RootState } from '@app/store';
 
 import { useGameId } from '../GameIdContext';

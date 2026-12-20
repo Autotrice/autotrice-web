@@ -1,10 +1,10 @@
 import { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { games } from '@cockatrice/datatrice';
+import { games } from '@autotrice/data';
 import { useAppSelector } from '@app/store';
 import { Avatar } from '@app/components';
-import type { ServerInfo_Prompt } from '@cockatrice/sockatrice/generated';
+import type { ServerInfo_Prompt } from '@autotrice/sockatrice/generated';
 
 import { useGameId } from '../../components/ui/GameIdContext';
 import { avatarSrc } from '../../utils/avatarSrc';

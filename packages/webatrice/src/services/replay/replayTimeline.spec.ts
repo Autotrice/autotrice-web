@@ -1,7 +1,7 @@
 import { buildReplay, pingContainer, sayContainer } from './__mocks__/fixtures';
 import { createReplayTimeline, createTimelineHistogram, hasMeaningfulEvent } from './replayTimeline';
 import { toBinary } from '@bufbuild/protobuf';
-import { GameReplaySchema } from '@cockatrice/sockatrice/generated';
+import { GameReplaySchema } from '@autotrice/sockatrice/generated';
 import { parseReplay } from './parseReplay';
 
 describe('createReplayTimeline', () => {

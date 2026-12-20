@@ -12,15 +12,16 @@ import {
   Response_DeckShareCreate,
   Response_DeckShareList,
   Response_GetGamesOfUser,
+  Response_PrivateChatHistory,
   Response_ReplayDownload,
   ServerInfo_DeckShareSummary,
   ServerInfo_DeckStorage_TreeItem,
   ServerInfo_ReplayMatch,
   ServerInfo_Report,
   ServerInfo_User,
-} from '@cockatrice/sockatrice/generated';
-import type { DeckSetVisibilityParams } from '@cockatrice/sockatrice/generated';
-import type { WebsocketTypes } from '@cockatrice/sockatrice/types';
+} from '@autotrice/sockatrice/generated';
+import type { DeckSetVisibilityParams } from '@autotrice/sockatrice/generated';
+import type { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 import { Actions as ServerActions } from '../store/server/server.actions';
 import { Actions as GameActions } from '../store/games/game.actions';
@@ -291,6 +292,18 @@ export class SessionResponseImpl implements WebsocketTypes.ISessionResponse {
 
   privateMessageFailed(userName: string, message: string, responseCode: number, failure?: WebsocketTypes.CommandFailure): void {
     this.store.dispatch(ServerActions.privateMessageFailed({ userName, message, responseCode, failure }));
+  }
+
+  privateChatHistoryListed(
+    userName: string, response: Response_PrivateChatHistory, requestId?: string,
+  ): void {
+    this.store.dispatch(ServerActions.privateChatHistoryListed({
+      userName, messages: response.messages, hasMore: response.hasMore, requestId,
+    }));
+  }
+
+  privateChatHistoryUnavailable(userName: string, responseCode: number): void {
+    this.store.dispatch(ServerActions.privateChatHistoryUnavailable({ userName, responseCode }));
   }
 
   addToList(list: string, userName: string): void {

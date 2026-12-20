@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ServerInfo_User_UserLevelFlag as Flag } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_User_UserLevelFlag as Flag } from '@autotrice/sockatrice/generated';
 
 import { makeUser, renderWithProviders } from '../../../../../__test-utils__';
 import { UserDetailsModal } from './PlayerListDialogs';

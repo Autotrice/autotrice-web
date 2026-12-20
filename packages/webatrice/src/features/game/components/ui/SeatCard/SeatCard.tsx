@@ -1,7 +1,7 @@
 import { memo, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useArtPacks, usePreference } from '@app/hooks';
-import { ScryfallImageSize } from '@cockatrice/datatrice';
+import { ScryfallImageSize } from '@autotrice/data';
 import { CardImage, FoilLayer } from '@app/components';
 import type { FoilFinish } from '@app/types';
 import { cardImageUrlByIdOrExactName, cleanScryfallName } from '@app/services';
@@ -186,6 +186,7 @@ function Card({
     foil,
     eotBuffs,
     copyOf,
+    ...(destroyOnZoneChange ? { token: true } : {}),
     ...(chosen ? { chosen } : {}),
     ...(shownGrantedKeywords?.length ? { grantedKeywords: [...shownGrantedKeywords] } : {}),
     prepared,
@@ -325,7 +326,7 @@ function Card({
           return;
         }
         e.preventDefault();
-        openBigPreview({ name, scryfallId, imageUri, generated, foil }, anchorOf(e.currentTarget));
+        openBigPreview({ name, scryfallId, imageUri, generated, foil, pt, basePT }, anchorOf(e.currentTarget));
         const handleUp = (ev: MouseEvent) => {
           if (ev.button !== 1) {
             return;

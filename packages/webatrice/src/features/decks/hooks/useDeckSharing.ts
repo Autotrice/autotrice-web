@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { server, ServerCapability } from '@cockatrice/datatrice';
-import type { SessionCommandFailedPayload } from '@cockatrice/datatrice';
-import { useWebClient } from '@cockatrice/datatrice/react';
-import type { DeckSetVisibilityParams, DeckShareCreateParams, Response_DeckShareCreate } from '@cockatrice/sockatrice/generated';
+import { server, ServerCapability } from '@autotrice/data';
+import type { SessionCommandFailedPayload } from '@autotrice/data';
+import { useWebClient } from '@autotrice/data/react';
+import type { DeckSetVisibilityParams, DeckShareCreateParams, Response_DeckShareCreate } from '@autotrice/sockatrice/generated';
 import { useCommandFailureMessage, useReduxEffect, useRequestTracker } from '@app/hooks';
 import { useAppSelector } from '@app/store';
 import { useKnownHosts } from '@app/feature-widgets/known-hosts';

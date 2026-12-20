@@ -1,9 +1,9 @@
 import { act, screen } from '@testing-library/react';
 import { create } from '@bufbuild/protobuf';
 import { Route, Routes } from 'react-router-dom';
-import { games } from '@cockatrice/datatrice';
-import { Event_GameJoinedSchema, ServerInfo_GameSchema } from '@cockatrice/sockatrice/generated';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { games } from '@autotrice/data';
+import { Event_GameJoinedSchema, ServerInfo_GameSchema } from '@autotrice/sockatrice/generated';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 import { connectedState, renderWithProviders } from '../../../../__test-utils__';
 import ResumedGameNavigator from '../../../../components/Guard/ResumedGameNavigator';

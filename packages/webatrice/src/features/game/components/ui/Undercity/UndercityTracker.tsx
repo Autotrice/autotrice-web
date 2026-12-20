@@ -3,8 +3,8 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { Compass, X } from 'lucide-react';
 
-import { ScryfallImageSize } from '@cockatrice/datatrice';
-import { ZoneName } from '@cockatrice/sockatrice';
+import { ScryfallImageSize } from '@autotrice/data';
+import { ZoneName } from '@autotrice/sockatrice';
 import { CardImage } from '@app/components';
 import { useArtPacks } from '@app/hooks';
 import { cardImageUrlByIdOrExactName } from '@app/services';

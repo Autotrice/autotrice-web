@@ -2,7 +2,7 @@ import { StrictMode, type ReactNode } from 'react';
 import { act, renderHook } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { combineReducers } from '@reduxjs/toolkit';
-import { server } from '@cockatrice/datatrice';
+import { server } from '@autotrice/data';
 
 import { rootReducerMap, type RootState } from '@app/store';
 import { connectedState, createMockWebClient } from '../../../__test-utils__';

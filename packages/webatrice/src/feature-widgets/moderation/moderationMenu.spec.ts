@@ -1,4 +1,4 @@
-import { ServerInfo_User_UserLevelFlag as Flag } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_User_UserLevelFlag as Flag } from '@autotrice/sockatrice/generated';
 
 import { buildModerationMenu, type ModerationMenuGroups } from './moderationMenu';
 

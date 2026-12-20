@@ -9,19 +9,19 @@ import { boundariesConfig } from './eslint.boundaries.mjs';
 
 const webClientReexports = [
   {
-    selector: 'ExportNamedDeclaration[source.value="@cockatrice/datatrice/react"][exportKind!="type"] > ExportSpecifier[exportKind!="type"][local.name=/^(useWebClient|WebClientContext)$/]',
+    selector: 'ExportNamedDeclaration[source.value="@autotrice/data/react"][exportKind!="type"] > ExportSpecifier[exportKind!="type"][local.name=/^(useWebClient|WebClientContext)$/]',
     message: 'Do not forward WebClient access through a barrel; game code must use command ports.',
   },
   {
-    selector: 'ExportAllDeclaration[source.value="@cockatrice/datatrice/react"][exportKind!="type"]',
+    selector: 'ExportAllDeclaration[source.value="@autotrice/data/react"][exportKind!="type"]',
     message: 'Do not forward WebClient access through a barrel; game code must use command ports.',
   },
 ];
 
 const WEB_CLIENT_IMPORT = {
-  name: '@cockatrice/sockatrice',
+  name: '@autotrice/sockatrice',
   importNames: ['WebClient'],
-  message: 'UI/store/feature code must use useWebClient() from `@cockatrice/datatrice/react` for runtime WebClient access. For type-only references, use `import type { WebClient } from "@cockatrice/sockatrice"`.',
+  message: 'UI/store/feature code must use useWebClient() from `@autotrice/data/react` for runtime WebClient access. For type-only references, use `import type { WebClient } from "@autotrice/sockatrice"`.',
   allowTypeImports: true,
 };
 
@@ -65,8 +65,8 @@ export default tseslint.config(
 
   // External boundary: UI/store/feature code must not value-import the
   // WebClient class — runtime access is via `useWebClient()` from
-  // `@cockatrice/datatrice/react`. Type-only
-  // `import type { WebClient } from '@cockatrice/sockatrice'` is allowed
+  // `@autotrice/data/react`. Type-only
+  // `import type { WebClient } from '@autotrice/sockatrice'` is allowed
   // everywhere. Other Sockatrice exports are unrestricted. Integration
   // tests are exempt. Datatrice's WebClientProvider is the sole
   // construction site, and it lives outside this repo.
@@ -118,7 +118,7 @@ export default tseslint.config(
     ],
     rules: {
       'no-restricted-syntax': ['error', ...webClientReexports, ...[
-        '@cockatrice/datatrice/react', '@cockatrice/sockatrice',
+        '@autotrice/data/react', '@autotrice/sockatrice',
       ].flatMap((source) => [
         {
           selector: `ImportExpression[source.value="${source}"]`,
@@ -132,13 +132,13 @@ export default tseslint.config(
       '@typescript-eslint/no-restricted-imports': ['error', {
         paths: [
           {
-            name: '@cockatrice/sockatrice',
+            name: '@autotrice/sockatrice',
             importNames: ['WebClient'],
-            message: 'UI/store/feature code must use useWebClient() from `@cockatrice/datatrice/react` for runtime WebClient access. For type-only references, use `import type { WebClient } from "@cockatrice/sockatrice"`.',
+            message: 'UI/store/feature code must use useWebClient() from `@autotrice/data/react` for runtime WebClient access. For type-only references, use `import type { WebClient } from "@autotrice/sockatrice"`.',
             allowTypeImports: true,
           },
           {
-            name: '@cockatrice/datatrice/react',
+            name: '@autotrice/data/react',
             importNames: ['useWebClient', 'WebClientContext'],
             message: 'Game components and hooks send commands through the game\'s command ports (components/ui/GameBoardCell), not the WebClient.',
           },

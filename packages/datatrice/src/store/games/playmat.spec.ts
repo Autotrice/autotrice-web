@@ -1,5 +1,5 @@
 import { create } from '@bufbuild/protobuf';
-import { ServerInfo_PlayerProperties_PlaymatParamsSchema } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_PlayerProperties_PlaymatParamsSchema } from '@autotrice/sockatrice/generated';
 
 import { DEFAULT_PLAYMAT_PARAMS, clampPlaymatParams, playmatFromParams } from './playmat';
 

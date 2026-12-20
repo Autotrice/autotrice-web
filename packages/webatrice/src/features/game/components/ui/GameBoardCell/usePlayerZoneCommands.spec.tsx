@@ -1,6 +1,6 @@
 import { act } from '@testing-library/react';
-import { ZoneName } from '@cockatrice/sockatrice';
-import { makeCard, makeZoneEntry } from '@cockatrice/datatrice/testing';
+import { ZoneName } from '@autotrice/sockatrice';
+import { makeCard, makeZoneEntry } from '@autotrice/data/testing';
 import { renderSeatHook, type SeatGameSpec } from '../../../__test-utils__/seatFixtures';
 import { resolveBattlefieldDropX } from './useMoveCard';
 import { usePlayerZoneCommands } from './usePlayerZoneCommands';

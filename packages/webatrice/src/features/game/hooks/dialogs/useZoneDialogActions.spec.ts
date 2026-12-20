@@ -1,9 +1,9 @@
-import { ZoneName } from '@cockatrice/sockatrice';
-import { ServerInfo_Zone_ZoneType } from '@cockatrice/sockatrice/generated';
+import { ZoneName } from '@autotrice/sockatrice';
+import { ServerInfo_Zone_ZoneType } from '@autotrice/sockatrice/generated';
 import { renderHook } from '@testing-library/react';
 import { combineReducers } from '@reduxjs/toolkit';
-import { games } from '@cockatrice/datatrice';
-import { makeGameEntry, makePlayerEntry, makePlayerProperties, makeZoneEntry } from '@cockatrice/datatrice/testing';
+import { games } from '@autotrice/data';
+import { makeGameEntry, makePlayerEntry, makePlayerProperties, makeZoneEntry } from '@autotrice/data/testing';
 
 import { makeReduxWebClientHookWrapper } from '../../../../__test-utils__/makeHookWrapper';
 import { makeDialogTestEnv, makeSetterSpies } from '../../__test-utils__/dialogTestEnv';

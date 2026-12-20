@@ -1,5 +1,5 @@
 import { renderHook } from '@testing-library/react';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 import { useCommandFailureMessage } from './useCommandFailureMessage';
 

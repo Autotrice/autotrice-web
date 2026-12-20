@@ -10,7 +10,7 @@ import {
   ServerInfo_DeckStorage_FolderSchema,
   ServerInfo_DeckStorage_TreeItem,
   ServerInfo_DeckStorage_TreeItemSchema,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import { cloneWith } from '../../common/cloneWith';
 import { mergeSetFields } from '../../common/mergeSetFields';
 import { ServerState } from './server.interfaces';

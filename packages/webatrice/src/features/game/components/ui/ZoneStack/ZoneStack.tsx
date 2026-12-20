@@ -1,8 +1,8 @@
 import { forwardRef, type HTMLAttributes } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Hand, Heart, Skull, Sparkles } from 'lucide-react';
-import { ScryfallImageSize } from '@cockatrice/datatrice';
-import { ZoneName } from '@cockatrice/sockatrice';
+import { ScryfallImageSize } from '@autotrice/data';
+import { ZoneName } from '@autotrice/sockatrice';
 import { CardImage } from '@app/components';
 import { cardImageUrlByIdOrExactName } from '@app/services';
 import { useArtPacks } from '@app/hooks';

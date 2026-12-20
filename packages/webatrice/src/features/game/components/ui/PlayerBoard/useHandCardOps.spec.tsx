@@ -1,5 +1,5 @@
 import { renderHook } from '@testing-library/react';
-import { ZoneName } from '@cockatrice/sockatrice';
+import { ZoneName } from '@autotrice/sockatrice';
 
 import type { SeatSelection } from '../../../hooks/useSeatSelection';
 import type { PlayerCardViewModel, PlayerZoneCommands } from './playerBoard.types';

@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { generatePath, useNavigate } from 'react-router-dom';
 
-import { games, rooms, server } from '@cockatrice/datatrice';
-import { useWebClient } from '@cockatrice/datatrice/react';
-import type { Event_GameJoined } from '@cockatrice/sockatrice/generated';
-import type { RoomCommandFailedPayload } from '@cockatrice/datatrice';
+import { games, rooms, server } from '@autotrice/data';
+import { useWebClient } from '@autotrice/data/react';
+import type { Event_GameJoined } from '@autotrice/sockatrice/generated';
+import type { RoomCommandFailedPayload } from '@autotrice/data';
 import { useReduxEffect } from '@app/hooks';
 import { useAppSelector } from '@app/store';
 import { RouteEnum } from '@app/types';

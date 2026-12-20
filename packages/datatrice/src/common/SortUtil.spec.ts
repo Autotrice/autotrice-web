@@ -1,6 +1,6 @@
 import { create } from '@bufbuild/protobuf';
 import { App } from '../types';
-import { ServerInfo_UserSchema } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_UserSchema } from '@autotrice/sockatrice/generated';
 import SortUtil from './SortUtil';
 
 describe('sortByField', () => {

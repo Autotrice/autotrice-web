@@ -1,10 +1,10 @@
 import { create } from '@bufbuild/protobuf';
 
 import { createStore } from '../store/createStore';
-import { ServerInfo_GameSchema, ServerInfo_RoomSchema, ServerInfo_UserSchema } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_GameSchema, ServerInfo_RoomSchema, ServerInfo_UserSchema } from '@autotrice/sockatrice/generated';
 import { Actions as RoomsActions } from '../store/rooms/rooms.actions';
 import { RoomResponseImpl } from './RoomResponseImpl';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 function setup() {
   const store = createStore();

@@ -3,8 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
 import { AlertTriangle, ArrowLeft, Eye, Lock, RefreshCw, X } from 'lucide-react';
 
-import { server } from '@cockatrice/datatrice';
-import { ServerInfo_Account_Status } from '@cockatrice/sockatrice/generated';
+import { server } from '@autotrice/data';
+import { ServerInfo_Account_Status } from '@autotrice/sockatrice/generated';
 import { Button, Chip, IconButton } from '@app/components';
 import { ConfirmDialog } from '@app/dialogs';
 import { fieldClass, labelClass, StaffConsole, StaffHeader, StaffToolGuard } from '@app/feature-wrappers/staff';

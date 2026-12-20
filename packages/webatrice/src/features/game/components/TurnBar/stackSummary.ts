@@ -1,6 +1,6 @@
-import { ZoneName } from '@cockatrice/sockatrice';
-import type { Enriched } from '@cockatrice/datatrice';
-import type { ServerInfo_Card } from '@cockatrice/sockatrice/generated';
+import { ZoneName } from '@autotrice/sockatrice';
+import type { Enriched } from '@autotrice/data';
+import type { ServerInfo_Card } from '@autotrice/sockatrice/generated';
 
 import { stripDuplicateOwnerAnnotation } from '../ui/GameBoardCell/usePlayerSeatViewModel';
 

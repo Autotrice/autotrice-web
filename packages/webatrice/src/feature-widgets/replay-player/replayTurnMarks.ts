@@ -1,5 +1,5 @@
 import { hasExtension } from '@bufbuild/protobuf';
-import { Event_SetActivePlayer_ext, type GameReplay } from '@cockatrice/sockatrice/generated';
+import { Event_SetActivePlayer_ext, type GameReplay } from '@autotrice/sockatrice/generated';
 
 export interface TurnMark {
   turn: number;

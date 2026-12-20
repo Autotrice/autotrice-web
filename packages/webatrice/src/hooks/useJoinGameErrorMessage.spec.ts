@@ -1,6 +1,6 @@
 import { renderHook } from '@testing-library/react';
-import { Response_ResponseCode as Code } from '@cockatrice/sockatrice/generated';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { Response_ResponseCode as Code } from '@autotrice/sockatrice/generated';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 import { useJoinGameErrorMessage } from './useJoinGameErrorMessage';
 
 it.each([

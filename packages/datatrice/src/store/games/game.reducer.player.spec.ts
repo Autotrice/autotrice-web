@@ -1,4 +1,4 @@
-import { ServerInfo_Arrow, ServerInfo_Card } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_Arrow, ServerInfo_Card } from '@autotrice/sockatrice/generated';
 import {
   makeArrow,
   makeCard,

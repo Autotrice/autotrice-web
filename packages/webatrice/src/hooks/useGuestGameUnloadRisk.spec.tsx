@@ -1,7 +1,7 @@
 import { act } from '@testing-library/react';
-import { games } from '@cockatrice/datatrice';
-import { makeGameEntry, makePlayerEntry, makePlayerProperties } from '@cockatrice/datatrice/testing';
-import { ServerInfo_User_UserLevelFlag } from '@cockatrice/sockatrice/generated';
+import { games } from '@autotrice/data';
+import { makeGameEntry, makePlayerEntry, makePlayerProperties } from '@autotrice/data/testing';
+import { ServerInfo_User_UserLevelFlag } from '@autotrice/sockatrice/generated';
 
 import { connectedState, makeUser, renderWithProviders } from '../__test-utils__';
 import { hasUnloadRisk } from '../services/unloadGuard';

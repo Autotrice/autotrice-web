@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { create } from '@bufbuild/protobuf';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
-import { Event_NotifyUserSchema, Event_ServerShutdownSchema } from '@cockatrice/sockatrice/generated';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
+import { Event_NotifyUserSchema, Event_ServerShutdownSchema } from '@autotrice/sockatrice/generated';
 import { attachResponseHandlers, createStore, server } from '../../src';
 import { Actions } from '../../src/store/server/server.actions';
 import { Actions as RoomActions } from '../../src/store/rooms/rooms.actions';

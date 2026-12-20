@@ -1,13 +1,13 @@
 import { act, fireEvent, screen } from '@testing-library/react';
 import { create } from '@bufbuild/protobuf';
-import { games } from '@cockatrice/datatrice';
-import { ZoneName } from '@cockatrice/sockatrice';
+import { games } from '@autotrice/data';
+import { ZoneName } from '@autotrice/sockatrice';
 import {
   CardAttribute,
   Event_SetCounterSchema,
   ServerInfo_PlayerProperties_PlaymatParamsSchema,
-} from '@cockatrice/sockatrice/generated';
-import { makeCard } from '@cockatrice/datatrice/testing';
+} from '@autotrice/sockatrice/generated';
+import { makeCard } from '@autotrice/data/testing';
 
 import { getSettings, settingsStore } from '../../../../../hooks/useSettings';
 import { createCardPreviewStore } from '../../ui/CardPreviewContext';

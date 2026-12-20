@@ -3,7 +3,7 @@ import {
   ServerInfo_DeckStorage_FolderSchema,
   ServerInfo_DeckStorage_TreeItemSchema,
   type ServerInfo_DeckStorage_Folder,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 
 import type { SourceFile } from './fileSources';
 import {

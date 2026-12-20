@@ -1,7 +1,7 @@
 import { create } from '@bufbuild/protobuf';
 import { describe, expect, it, vi } from 'vitest';
-import * as Data from '@cockatrice/sockatrice/generated';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import * as Data from '@autotrice/sockatrice/generated';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 import { attachResponseHandlers, createStore, rooms, server } from '../../src';
 import { MAX_USER_MESSAGES, MAX_PRIVATE_CHAT_NOTICES } from '../../src/store/server/server.reducer.users';
 

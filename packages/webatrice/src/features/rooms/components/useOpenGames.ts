@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import { createSelector } from '@reduxjs/toolkit';
-import { rooms, type Game, type GameSortField, type SortDirection } from '@cockatrice/datatrice';
+import { rooms, type Game, type GameSortField, type SortDirection } from '@autotrice/data';
 import { useAppDispatch, useAppSelector } from '@app/store';
 
 export interface OpenGames {

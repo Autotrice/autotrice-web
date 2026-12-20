@@ -1,12 +1,12 @@
-import '@cockatrice/sockatrice/testing/setup-hooks';
+import '@autotrice/sockatrice/testing/setup-hooks';
 import { create } from '@bufbuild/protobuf';
-import { SessionCommands } from '@cockatrice/sockatrice';
-import * as Data from '@cockatrice/sockatrice/generated';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { SessionCommands } from '@autotrice/sockatrice';
+import * as Data from '@autotrice/sockatrice/generated';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 import {
   buildResponse, buildResponseMessage, connectAndLogin, deliverMessage,
   findLastSessionCommand, getMockWebSocket, getWebClient,
-} from '@cockatrice/sockatrice/testing';
+} from '@autotrice/sockatrice/testing';
 import { attachResponseHandlers, createStore } from '../../src';
 
 function originalDecks() {

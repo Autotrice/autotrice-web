@@ -1,9 +1,9 @@
 import { useMemo } from 'react';
 import { useStore } from 'react-redux';
 
-import { games } from '@cockatrice/datatrice';
-import { useWebClient } from '@cockatrice/datatrice/react';
-import { ZoneName } from '@cockatrice/sockatrice';
+import { games } from '@autotrice/data';
+import { useWebClient } from '@autotrice/data/react';
+import { ZoneName } from '@autotrice/sockatrice';
 import { usePreference, useSettings } from '@app/hooks';
 import { ArrowColor } from '@app/types';
 import type { RootState } from '@app/store';

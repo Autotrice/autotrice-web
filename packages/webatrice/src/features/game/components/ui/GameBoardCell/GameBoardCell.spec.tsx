@@ -7,10 +7,10 @@
 // and rollbacks.
 
 import { act } from '@testing-library/react';
-import { ZoneName } from '@cockatrice/sockatrice';
-import { CardAttribute, Command_CreateToken_TargetMode } from '@cockatrice/sockatrice/generated';
-import { Phase } from '@cockatrice/datatrice';
-import { makeArrow, makeCard } from '@cockatrice/datatrice/testing';
+import { ZoneName } from '@autotrice/sockatrice';
+import { CardAttribute, Command_CreateToken_TargetMode } from '@autotrice/sockatrice/generated';
+import { Phase } from '@autotrice/data';
+import { makeArrow, makeCard } from '@autotrice/data/testing';
 import { ArrowColor } from '@app/types';
 import { CardDTO, takeStagedDeck } from '@app/services';
 import { createMockWebClient, renderWithProviders } from '../../../../../__test-utils__';
