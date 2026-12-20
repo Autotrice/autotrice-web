@@ -199,7 +199,8 @@ export default function TurnBar() {
           className={cx(
             'flex shrink-0 items-center gap-1.5',
             // The bar scrolls sideways on compact and touch screens; the two turn actions stay pinned in view.
-            (isCompact || isCoarsePointer) && 'sticky right-0 z-10 ml-auto bg-bg-surface py-1 pl-2 shadow-[-8px_0_8px_-4px_rgb(0_0_0/0.35)]',
+            (isCompact || isCoarsePointer)
+              && 'sticky right-0 z-10 ml-auto bg-bg-surface py-1 pl-2 shadow-[-8px_0_8px_-4px_rgb(0_0_0/0.35)]',
           )}
         >
           {isCompact && (
