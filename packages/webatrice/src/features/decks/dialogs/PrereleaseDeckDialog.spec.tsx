@@ -3,16 +3,18 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { parseCod } from '@app/services';
 
 import type { SealedCard, SetPool } from '../prerelease/collation';
-import { fetchPrereleaseSets, fetchSetPool } from '../prerelease/setPool';
+import { fetchDraftableSets, fetchPrereleaseSets, fetchSetPool } from '../prerelease/setPool';
 import { PrereleaseDeckDialog, type PrereleaseEventPool } from './PrereleaseDeckDialog';
 
 vi.mock('../prerelease/setPool', async (importOriginal) => ({
   ...await importOriginal<typeof import('../prerelease/setPool')>(),
+  fetchDraftableSets: vi.fn(),
   fetchPrereleaseSets: vi.fn(),
   fetchSetPool: vi.fn(),
 }));
 
 const sets = vi.mocked(fetchPrereleaseSets);
+const draftSets = vi.mocked(fetchDraftableSets);
 const setPool = vi.mocked(fetchSetPool);
 
 function cards(rarity: SealedCard['rarity'], count: number): SealedCard[] {
@@ -34,6 +36,10 @@ beforeEach(() => {
   sets.mockResolvedValue([
     { code: 'dsk', name: 'Duskmourn', releasedAt: '2024-09-27' },
     { code: 'mkm', name: 'Murders at Karlov Manor', releasedAt: '2024-02-09' },
+  ]);
+  draftSets.mockResolvedValue([
+    { code: 'cmm', name: 'Commander Masters', releasedAt: '2023-08-04' },
+    { code: 'dsk', name: 'Duskmourn', releasedAt: '2024-09-27' },
   ]);
   setPool.mockResolvedValue(POOL);
 });
@@ -98,7 +104,8 @@ describe('PrereleaseDeckDialog', () => {
   it('builds in Commander mode and saves the deck as a Commander sealed deck', async () => {
     const onCreate = vi.fn((_xml: string) => true);
     render(<PrereleaseDeckDialog open onClose={() => {}} onCreate={onCreate} seed={42} commander={{}} />);
-    await waitFor(() => expect(screen.getByRole('combobox')).toHaveValue('dsk'));
+    await waitFor(() => expect(screen.getByRole('combobox')).toHaveValue('cmm'));
+    expect(draftSets).toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: /PrereleaseDeckDialog.open/ }));
     await buildAll();
     expect(screen.getByRole('combobox', { name: 'SealedBuildScreen.commander' })).toBeInTheDocument();
