@@ -1,8 +1,5 @@
 {
   "GameCommandFeedback": {
-    "libraryEmpty": "Your library is empty.",
-    "drewCard": "Drew a card.",
-    "undoDraw": "Undo draw",
     "drawFailed": "Could not draw a card.",
     "shuffleFailed": "Could not shuffle your library."
   }

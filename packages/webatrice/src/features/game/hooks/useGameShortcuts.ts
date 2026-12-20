@@ -97,17 +97,24 @@ export function useGameShortcuts({
       if (!canPassTurn || gameId == null) {
         return;
       }
-      const libraryCount = game?.players[game.localPlayerId]?.zones[ZoneName.DECK]?.cardCount;
-      if (libraryCount === 0) {
-        pushToast(t('GameCommandFeedback.libraryEmpty'), { severity: 'warning', sessionScoped: true });
-        return;
-      }
+      // The local count only shapes the feedback: the server stays authoritative
+      // for whether the draw happens, so never block the command on it.
+      const libraryCount = game?.players[game.localPlayerId]?.zones[ZoneName.DECK]?.cardCount ?? 0;
       webClient.request.game.drawCards(gameId, { number: 1 }, {
         onError: (code, _raw, failure) => reportFailure(failure, code, t('GameCommandFeedback.drawFailed')),
-        onSuccess: () => pushToast(t('GameCommandFeedback.drewCard'), {
-          action: { label: t('GameCommandFeedback.undoDraw'), onSelect: onRequestUndoDraw },
-          sessionScoped: true,
-        }),
+        onSuccess: () => {
+          if (libraryCount === 0) {
+            pushToast(t('Game.toast.libraryEmpty'), { severity: 'warning' });
+            return;
+          }
+          pushToast(t('Game.toast.drew', { count: 1 }), {
+            severity: 'info',
+            action: {
+              label: t('Game.toast.undoDraw'),
+              onSelect: () => webClient.request.game.undoDraw(gameId),
+            },
+          });
+        },
       });
     },
     { scope: ShortcutScope.GAME, enabled: inGame },
@@ -146,6 +153,7 @@ export function useGameShortcuts({
       // because Servatrice matches zone names case-sensitively.
       webClient.request.game.shuffle(gameId, { zoneName: ZoneName.DECK, start: 0, end: -1 }, {
         onError: (code, _raw, failure) => reportFailure(failure, code, t('GameCommandFeedback.shuffleFailed')),
+        onSuccess: () => pushToast(t('Game.toast.shuffled'), { severity: 'info' }),
       });
     },
     { scope: ShortcutScope.GAME, enabled: inGame },
