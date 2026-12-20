@@ -1,4 +1,4 @@
-import { test as base, type BrowserContext, type BrowserContextOptions } from '@playwright/test';
+import { test as base, type BrowserContext, type BrowserContextOptions, type Page } from '@playwright/test';
 
 import { isolateNetwork, type NetworkIsolation } from './network';
 
@@ -13,6 +13,22 @@ export { expect } from '@playwright/test';
 //   should not close them in a `finally`: closing before the failure is
 //   recorded loses the page snapshot Playwright attaches to a failed test.
 
+// The startup tips dialog (#490) opens over the app once per launch, and every fresh e2e browser is a new launch.
+// Its backdrop takes the clicks a spec aims at the page, so whenever it shows, it is closed first.
+function dismissStartupTips(page: Page): void {
+  void page.addLocatorHandler(
+    page.getByRole('dialog').filter({ hasText: 'Welcome to Webatrice' }),
+    async (dialog) => {
+      await dialog.getByRole('button', { name: 'Got it', exact: true }).click();
+    },
+  );
+}
+
+function dismissStartupTipsIn(context: BrowserContext): void {
+  context.pages().forEach(dismissStartupTips);
+  context.on('page', dismissStartupTips);
+}
+
 interface E2EFixtures {
   newContext: (options?: BrowserContextOptions) => Promise<BrowserContext>;
 }
@@ -20,6 +36,7 @@ interface E2EFixtures {
 export const test = base.extend<E2EFixtures>({
   context: async ({ context }, use) => {
     const isolation = await isolateNetwork(context);
+    dismissStartupTipsIn(context);
     await use(context);
     isolation.assertNoUnexpectedRequests();
   },
@@ -29,6 +46,7 @@ export const test = base.extend<E2EFixtures>({
 
     await use(async (options) => {
       const context = await browser.newContext(options);
+      dismissStartupTipsIn(context);
       opened.push({ context, isolation: await isolateNetwork(context) });
       return context;
     });
