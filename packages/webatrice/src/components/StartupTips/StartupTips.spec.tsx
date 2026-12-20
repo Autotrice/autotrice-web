@@ -96,19 +96,45 @@ describe('StartupTipsHost', () => {
     expect(screen.getByRole('dialog', { name: tipsText.StartupTips.title })).toBeInTheDocument();
   });
 
-  it('does not show them again after a reload in the same tab', () => {
+  it('shows them again after a reload until they are dismissed in this tab', () => {
     const first = renderWithProviders(<StartupTipsHost boardRoute={false} />, signedIn);
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
-    expect(sessionStorage.getItem(STARTUP_TIPS_SHOWN_KEY)).not.toBeNull();
+    expect(sessionStorage.getItem(STARTUP_TIPS_SHOWN_KEY)).toBeNull();
     first.unmount();
+
+    const second = renderWithProviders(<StartupTipsHost boardRoute={false} />, signedIn);
+    fireEvent.click(screen.getByRole('button', { name: tipsText.StartupTips.action.gotIt }));
+    expect(sessionStorage.getItem(STARTUP_TIPS_SHOWN_KEY)).not.toBeNull();
+    second.unmount();
 
     renderWithProviders(<StartupTipsHost boardRoute={false} />, signedIn);
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('marks nothing while they are not shown', () => {
-    renderWithProviders(<StartupTipsHost boardRoute />, signedIn);
-    expect(sessionStorage.getItem(STARTUP_TIPS_SHOWN_KEY)).toBeNull();
+  it('comes back after a game screen that hid them', () => {
+    const { rerender } = renderWithProviders(<StartupTipsHost boardRoute />, signedIn);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    rerender(<StartupTipsHost boardRoute={false} />);
+
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('still shows them when the tab storage is blocked', () => {
+    const getItem = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    try {
+      renderWithProviders(<StartupTipsHost boardRoute={false} />, signedIn);
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: tipsText.StartupTips.action.gotIt }));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    } finally {
+      getItem.mockRestore();
+      setItem.mockRestore();
+    }
   });
 });

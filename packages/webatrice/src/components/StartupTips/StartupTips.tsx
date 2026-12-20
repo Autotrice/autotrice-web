@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useId, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
@@ -72,7 +72,7 @@ export interface StartupTipsHostProps {
   boardRoute: boolean;
 }
 
-/** Set once the tips were shown in this tab, so a reload (a new deployment) does not show them again. */
+/** Set once the tips were dismissed in this tab, so a reload (a new deployment) does not show them again. */
 export const STARTUP_TIPS_SHOWN_KEY = 'webatrice.startupTipsShown';
 
 function tabStorage(): Storage | undefined {
@@ -83,18 +83,26 @@ function tabStorage(): Storage | undefined {
   }
 }
 
+// getItem and setItem can throw too (blocked storage); the tips then show once per page load.
 function shownInThisTab(): boolean {
   try {
-    const storage = tabStorage();
-    return storage !== undefined && storage.getItem(STARTUP_TIPS_SHOWN_KEY) !== null;
+    return tabStorage()?.getItem(STARTUP_TIPS_SHOWN_KEY) != null;
   } catch {
     return false;
   }
 }
 
+function markShownInThisTab() {
+  try {
+    tabStorage()?.setItem(STARTUP_TIPS_SHOWN_KEY, '1');
+  } catch {
+    /* see shownInThisTab */
+  }
+}
+
 /**
- * Shows the tips once signed in, at most once per browser tab: a reload, such as the one a new deployment brings,
- * does not show them again. Hiding them is local state, not a preference.
+ * Shows the tips once signed in, until they are dismissed in this browser tab: a reload, such as the one a new
+ * deployment brings, does not show them again. Tips hidden by a game screen (a resumed game) come back after it.
  */
 export const StartupTipsHost = ({ boardRoute }: StartupTipsHostProps) => {
   const showStartupTips = usePreference('showStartupTips');
@@ -105,26 +113,20 @@ export const StartupTipsHost = ({ boardRoute }: StartupTipsHostProps) => {
   const [hidden, setHidden] = useState(shownInThisTab);
   const open = ready && showStartupTips && signedIn && !hidden && !boardRoute;
 
-  useEffect(() => {
-    if (!open) {
-      return;
-    }
-    try {
-      tabStorage()?.setItem(STARTUP_TIPS_SHOWN_KEY, '1');
-    } catch {
-      /* storage blocked: the tips show once per page load instead */
-    }
-  }, [open]);
+  const dismiss = () => {
+    setHidden(true);
+    markShownInThisTab();
+  };
 
   const dontShowAgain = () => {
-    setHidden(true);
+    dismiss();
     void settings.update({ showStartupTips: false });
   };
 
   return (
     <StartupTips
       isOpen={open}
-      onDismiss={() => setHidden(true)}
+      onDismiss={dismiss}
       onDontShowAgain={dontShowAgain}
     />
   );
