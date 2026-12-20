@@ -382,7 +382,12 @@ export class ProtobufService {
 
       for (const [ext, handler] of this.events.game) {
         if (hasExtension(event, ext)) {
-          handler(getExtension(event, ext), meta);
+          try {
+            handler(getExtension(event, ext), meta);
+          } catch (error) {
+            // One failing handler must not drop the rest of the container, or the client desyncs.
+            console.error('Game event handler failed', error);
+          }
           break;
         }
       }

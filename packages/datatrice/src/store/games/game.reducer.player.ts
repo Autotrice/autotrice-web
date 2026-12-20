@@ -3,7 +3,7 @@ import { ServerInfo_CardSchema, ServerInfo_PlayerProperties } from '@autotrice/s
 import { Enriched } from '../../types';
 import { cloneWith } from '../../common';
 import { GameCommandFailedPayload, GamesState } from './game.interfaces';
-import { clearPlayerAlerts } from './game.reducer.helpers';
+import { clearPlayerAlerts, removeStackOrder } from './game.reducer.helpers';
 
 // A card left pointing at a seat that no longer exists would render attached to nothing
 // (and keep its child hidden in the parent's lane). Reset it to the explicit detached
@@ -27,7 +27,7 @@ function clearDepartedPlayerReferences(game: Enriched.GameEntry, playerId: numbe
       }
     }
     for (const [arrowIdStr, arrow] of Object.entries(player.arrows)) {
-      if (arrow.targetPlayerId === playerId) {
+      if (arrow.targetPlayerId === playerId || arrow.startPlayerId === playerId) {
         // Delete the map entry only; never mutate the arrow message itself.
         delete player.arrows[Number(arrowIdStr)];
       }
@@ -68,6 +68,7 @@ export const playerReducers = {
     delete state.pings[gameId][playerId];
     clearPlayerAlerts(game, playerId);
     clearDepartedPlayerReferences(game, playerId);
+    removeStackOrder(game, playerId);
   }) as CaseReducer<GamesState, PayloadAction<{ gameId: number; playerId: number; reason: number; timeReceived: number }>>,
 
   deckSelected: ((state, action) => {

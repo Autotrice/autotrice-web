@@ -10,6 +10,7 @@ export function gameLogNotice(data: Event_GameLogNotice, meta: GameEventMeta): v
     value: data.value,
     reason: data.reason,
     sourceCardId: data.sourceCardId,
+    remaining: data.remaining,
     ...(data.revealedCards.length > 0
       ? { revealedCards: data.revealedCards.map((card) => ({ id: card.id, name: card.name, providerId: card.providerId })) }
       : {}),

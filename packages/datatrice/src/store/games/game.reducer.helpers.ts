@@ -540,7 +540,10 @@ export interface GameInfoUpdate {
   skipTurnPlayers?: number[];
   /** EXTRA-PHASES: additional queued startPhase numbers for the current turn; [] = none. */
   extraPhases?: number[];
-  commanderParty?: ServerInfo_CommanderParty;
+  /** null = a full-state sync without a Commander Party snapshot. */
+  commanderParty?: ServerInfo_CommanderParty | null;
+  /** The game-wide stack order, bottom to top; [] = none (a full-state sync carries it whenever there is a stack). */
+  stackOrder?: Enriched.StackOrderRef[];
 }
 
 export function gameInfoUpdateFrom(data: Event_GameStateChanged): GameInfoUpdate | null {
@@ -569,7 +572,7 @@ export function gameInfoUpdateFrom(data: Event_GameStateChanged): GameInfoUpdate
       cardName: data.lastResolveCardName,
       playerId: data.lastResolvePlayerId,
     };
-  } else if (data.playerList?.length > 0 && update.gameStarted === false) {
+  } else if (data.playerList?.length > 0) {
     update.lastResolve = null;
   }
   if (isFieldSet(data, field.combat) && data.combat) {
@@ -610,6 +613,14 @@ export function gameInfoUpdateFrom(data: Event_GameStateChanged): GameInfoUpdate
   }
   if (isFieldSet(data, field.commanderParty) && data.commanderParty) {
     update.commanderParty = data.commanderParty;
+  } else if (data.playerList?.length > 0) {
+    // A full-state sync lists the players; absent commander_party there means the game has none.
+    update.commanderParty = null;
+  }
+  if (data.stackOrder?.length > 0) {
+    update.stackOrder = data.stackOrder.map(({ playerId, cardId }) => ({ playerId, cardId }));
+  } else if (data.playerList?.length > 0) {
+    update.stackOrder = [];
   }
   return Object.keys(update).length > 0 ? update : null;
 }
