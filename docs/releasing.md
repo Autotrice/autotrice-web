@@ -4,20 +4,43 @@ Two tag families, two namespaces:
 
 | Tag | Meaning |
 | --- | --- |
-| `@autotrice/web@<major>.<minor>.<patch>` | Stage artifact: an attested `autotrice-web-<version>.tar.gz` built by `release.yml` on every app merge. |
-| `prod-<major>.<minor>.0` | Production release: the promotion tag, cut by `promote.yml`. |
+| `@autotrice/web@X.Y.Z-beta.N` | Stage artifact: an attested `autotrice-web-<version>.tar.gz` built by `release.yml` on every app merge to `main`. |
+| `prod-X.Y.Z` | Production release: the promotion tag, cut by `promote.yml`. |
 
 The libraries keep their changesets tags: `@autotrice/data@<version>` and `@autotrice/sockatrice@<version>`.
 
 ## Versioning
 
-The app version is derived, never committed:
+The app follows [Semantic Versioning](https://semver.org/). The version is derived from the
+[commit messages](#commit-messages) since the last `prod-*` tag, never committed
+([`scripts/release/semver.mjs`](../scripts/release/semver.mjs), #552):
 
-- **patch** = commits since the last `prod-*` tag, so it increases on every merge to main that touches app inputs;
-- **minor** = opened by a prod promotion, which pushes `prod-<major>.<minor+1>.0` and resets the patch counter;
-- **major** changes only by hand, if ever.
+| Commits since the last prod release include | Bump |
+| --- | --- |
+| a breaking change: `type(scope)!: …` or a `BREAKING CHANGE:` footer | major |
+| `feat` | minor |
+| `fix` or `perf` | patch |
+| only `docs`, `test`, `ci`, `chore`, `build`, `style`, `refactor`, `revert` (or non-conforming commits) | none: no new prod version |
 
-That means no Version Packages PR is needed for the app. `@autotrice/data` and `@autotrice/sockatrice` are published packages and still use changesets and the Version Packages PR. Changesets still bumps the app's `package.json` version when that PR merges, but that number is not the release version: the `prod-*` tags are.
+- **Prod releases** are `X.Y.Z`, tagged `prod-X.Y.Z` by Promote. Promote refuses a release with nothing to release.
+- **Builds between prod releases** are pre-releases of the next version: `X.Y.Z-beta.N` for `main` (the stage
+  releases) and `X.Y.Z-dev.N` for `develop`, with `N` = commits since the last prod tag. With only non-releasing
+  commits the pre-releases sit on the next patch, so they still sort after the last prod release.
+- Every commit since the tag counts, not just the first-parent line: `develop` moves into `main` with a merge
+  commit, and feature PRs are squash-merged into `develop`, so each feature is one conventional commit.
+- The line started from `prod-5.5.0`, the last tag cut under the old commit-count scheme.
+
+Check what the next release would be:
+
+```
+node scripts/release/semver.mjs version                  # prod: X.Y.Z, or exit 3 when nothing to release
+node scripts/release/semver.mjs version --channel beta   # X.Y.Z-beta.N
+node scripts/release/semver.mjs version --json           # with the bump level and commit count
+```
+
+`@autotrice/data` and `@autotrice/sockatrice` are published packages and still use changesets and the Version
+Packages PR. Changesets still bumps the app's `package.json` version when that PR merges, but that number is not
+the release version: the `prod-*` tags are.
 
 ## Commit messages
 
@@ -39,6 +62,8 @@ type(scope): summary
 - **Breaking changes** add `!` after the scope (`feat(protocol)!: require server protocol 3.2`) or a `BREAKING CHANGE:` footer in the commit body. For the app this means something players or server operators must act on, such as a minimum server version.
 - **Summary**: imperative, lower case after the colon, no trailing full stop. Issue references go at the end: `fix(game): untap mana rocks on the untap step (#480)`.
 - The `develop` → `main` move is a merge commit and doesn't need a type.
+- The **PR title** check (`.github/workflows/pr-title.yml`) fails a PR whose title doesn't follow the pattern; it
+  should be a required status check on `develop`. A PR from `develop` into `main` is exempt.
 
 ## Branches
 
@@ -50,9 +75,11 @@ type(scope): summary
 
 1. **Merge to main** → Web Tests runs → `release.yml` starts on success.
 2. **Libraries** (only when a library CHANGELOG changed, i.e. a Version PR was merged): publish to GitHub Packages.
-3. **App** (only when app inputs changed): compute the version from the last prod tag, build `autotrice-web-<version>.tar.gz`, attest it, create the GitHub Release.
+3. **App** (only when app inputs changed): compute the beta version, build `autotrice-web-<version>.tar.gz`, attest it, create the GitHub Release.
 4. **Stage, automatic**: deploy that release to stage, verify provenance, smoke test.
-5. **Promote**: run the **Promote** workflow (or `git tag prod-<major>.<minor+1>.0 <sha> && git push origin <tag>`). It tags the release commit and pushes the next `prod-*` tag.
+5. **Promote**: run the **Promote** workflow. It computes `X.Y.Z` at the release commit, refuses when there is
+   nothing to release, and pushes `prod-X.Y.Z` there. By hand: `node scripts/release/semver.mjs version --ref <sha>`,
+   then `git tag prod-<version> <sha> && git push origin <tag>`.
 6. **Prod**: the tag push starts **Deploy Prod**, which resolves the `@autotrice/web@` release at the promotion commit and calls `deploy.yml` with `environment: prod`. The `prod` environment's required reviewers must approve before anything is synced. The same provenance check and smoke test run again.
 
 Every deploy deploys the release tarball, never a branch checkout, so stage and prod run byte-identical, attested artifacts.

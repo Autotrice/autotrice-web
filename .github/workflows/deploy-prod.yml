@@ -1,6 +1,6 @@
 name: Deploy Prod
 
-# Pushing a `prod-<major>.<minor>.0` promotion tag deploys the @autotrice/web@
+# Pushing a `prod-X.Y.Z` promotion tag deploys the @autotrice/web@
 # release that was already validated on stage: the release is resolved from the
 # commit the promotion tag points at. Promotion tags are cut by promote.yml.
 #
