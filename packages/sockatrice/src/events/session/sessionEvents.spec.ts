@@ -609,6 +609,7 @@ describe('serverIdentification', () => {
       false,
       '',
       true,
+      '',
     );
   });
 
@@ -624,6 +625,7 @@ describe('serverIdentification', () => {
       true,
       'abc123',
       false,
+      '',
     );
   });
 
