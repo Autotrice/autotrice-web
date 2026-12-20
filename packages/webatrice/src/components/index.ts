@@ -1,6 +1,8 @@
 export { default as AppThemeProvider } from './AppThemeProvider/AppThemeProvider';
 export { default as Card } from './Card/Card';
 export { default as CardDetails } from './CardDetails/CardDetails';
+export { default as AppLogo } from './AppLogo/AppLogo';
+export type { AppLogoProps } from './AppLogo/AppLogo';
 export { default as CardImage } from './CardImage/CardImage';
 export { default as IconPicker } from './IconPicker/IconPicker';
 export type { IconPickerProps } from './IconPicker/IconPicker';

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
 
 import { server } from '@autotrice/data';
 import { useWebClient } from '@autotrice/data/react';
@@ -43,11 +43,13 @@ export function useAppIconSync(): void {
   const endpoint = webClient.socket?.connectedEndpoint;
   const { src, source } = useAppIcon();
 
-  useEffect(() => {
+  // Layout effects so the logo (AppLogo) paints the custom or cached server icon on the first frame, not the
+  // built-in logo and then a swap.
+  useLayoutEffect(() => {
     setUserCustomIcon(customIcon ?? '');
   }, [customIcon]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const scope = endpoint ? serverIconScope(endpoint) : loadLastServerIconScope();
     const cached = loadCachedServerIcon(scope);
     if (cached && (!serverIconHash || cached.hash === serverIconHash)) {
