@@ -11,6 +11,8 @@ describe('RegEx', () => {
         'http://example.com',
         'https://example.com',
         'https://www.example.com',
+        'HTTPS://Example.COM',
+        'https://example.online',
       ];
 
       test.forEach(str => {

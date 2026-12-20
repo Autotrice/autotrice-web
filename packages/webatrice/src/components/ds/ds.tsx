@@ -1,4 +1,7 @@
-import { type ButtonHTMLAttributes, type CSSProperties, type InputHTMLAttributes, type ReactNode, forwardRef, useState } from 'react';
+import {
+  type ButtonHTMLAttributes, type CSSProperties, type InputHTMLAttributes, type ReactNode,
+  forwardRef, useRef, useState,
+} from 'react';
 import { type TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { Gavel, Search, Shield, ShieldCheck } from 'lucide-react';
@@ -392,10 +395,44 @@ export function Segmented<T extends string>({
   label: string;
   className?: string;
 }) {
+  const groupRef = useRef<HTMLSpanElement>(null);
+  const selectedIndex = Math.max(0, items.findIndex((it) => it.value === value));
+  // ARIA radio pattern: one tab stop, arrows move both focus and selection.
+  const moveTo = (index: number) => {
+    const next = items[(index + items.length) % items.length];
+    if (!next) {
+      return;
+    }
+    onChange(next.value);
+    groupRef.current?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[(index + items.length) % items.length]?.focus();
+  };
   return (
     <span
+      ref={groupRef}
       role="radiogroup"
       aria-label={label}
+      onKeyDown={(event) => {
+        switch (event.key) {
+          case 'ArrowRight':
+          case 'ArrowDown':
+            event.preventDefault();
+            moveTo(selectedIndex + 1);
+            break;
+          case 'ArrowLeft':
+          case 'ArrowUp':
+            event.preventDefault();
+            moveTo(selectedIndex - 1);
+            break;
+          case 'Home':
+            event.preventDefault();
+            moveTo(0);
+            break;
+          case 'End':
+            event.preventDefault();
+            moveTo(items.length - 1);
+            break;
+        }
+      }}
       className={cx('inline-flex rounded-ui border border-border-subtle bg-bg-sunken p-0.5', className)}
     >
       {items.map((it) => (
@@ -403,6 +440,7 @@ export function Segmented<T extends string>({
           type="button"
           role="radio"
           aria-checked={it.value === value}
+          tabIndex={it.value === value ? 0 : -1}
           key={it.value}
           onClick={() => onChange(it.value)}
           className={cx(
