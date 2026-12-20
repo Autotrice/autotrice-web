@@ -412,8 +412,30 @@ export const cardReducers = {
     state.incomingReveal = action.payload;
   }) as CaseReducer<GamesState, PayloadAction<IncomingReveal>>,
 
-  // Clear the incoming-reveal notification (dialog closed).
+  // Clear the incoming-reveal notification (dialog closed) and drop the faces
+  // it inserted into the source's hidden zone (cardsRevealed). The source owner
+  // already knows their own deck, so only prune for other players. Keep ids
+  // still referenced by an open zone view or the persistent top reveal.
   incomingRevealDismissed: ((state) => {
+    const reveal = state.incomingReveal;
+    const game = reveal ? state.games[reveal.gameId] : undefined;
+    const zone = reveal ? game?.players[reveal.sourceOwnerId]?.zones[reveal.zoneName] : undefined;
+    if (reveal && game && zone && reveal.sourceOwnerId !== game.localPlayerId) {
+      const keep = new Set<number>((zone.revealedCards ?? []).map((card) => card.id));
+      if (zone.topRevealedCard) {
+        keep.add(zone.topRevealedCard.id);
+      }
+      for (const card of reveal.cards) {
+        if (keep.has(card.id) || !zone.byId[card.id]) {
+          continue;
+        }
+        delete zone.byId[card.id];
+        const index = zone.order.indexOf(card.id);
+        if (index >= 0) {
+          zone.order.splice(index, 1);
+        }
+      }
+    }
     state.incomingReveal = null;
   }) as CaseReducer<GamesState, PayloadAction<void>>,
 };

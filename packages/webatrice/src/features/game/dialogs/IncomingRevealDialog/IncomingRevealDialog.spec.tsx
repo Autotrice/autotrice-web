@@ -38,6 +38,15 @@ function renderReveal({
   readOnly = false,
   zoneName = ZoneName.DECK as string,
   snapshot = REVEALED as typeof REVEALED | null,
+  senderFaces = [] as typeof REVEALED,
+  senderTopRevealed,
+}: {
+  grantWriteAccess?: boolean;
+  readOnly?: boolean;
+  zoneName?: string;
+  snapshot?: typeof REVEALED | null;
+  senderFaces?: typeof REVEALED;
+  senderTopRevealed?: (typeof REVEALED)[number];
 } = {}) {
   const preloadedState = buildSeatGameState({
     localPlayerId: 1,
@@ -50,7 +59,15 @@ function renderReveal({
     ...preloadedState.games!,
     incomingReveal: { gameId: 1, sourceOwnerId: 2, zoneName, cards: REVEALED, grantWriteAccess },
   } as typeof preloadedState.games;
-  preloadedState.games!.games![1]!.players![2]!.zones![zoneName]!.revealedCards = snapshot ?? undefined;
+  const senderZone = preloadedState.games!.games![1]!.players![2]!.zones![zoneName]!;
+  senderZone.revealedCards = snapshot ?? undefined;
+  for (const card of senderFaces) {
+    senderZone.byId[card.id] = card;
+    senderZone.order.push(card.id);
+  }
+  if (senderTopRevealed) {
+    senderZone.topRevealedCard = senderTopRevealed;
+  }
   const webClient = createMockWebClient();
   const utils = renderWithProviders(
     <ShortcutProvider><GameReadOnlyProvider value={readOnly}><Game /></GameReadOnlyProvider></ShortcutProvider>,
@@ -157,6 +174,19 @@ describe('IncomingRevealDialog', () => {
     expect(reveal().incomingReveal).toBeNull();
     expect(reveal().games[1].players[2].zones[ZoneName.DECK].revealedCards ?? []).toEqual([]);
     expect(screen.queryByRole('heading', { name: TITLE })).not.toBeInTheDocument();
+  });
+
+  it('drops the sender’s revealed faces on close but keeps the owner’s persistent reveal', () => {
+    const { reveal } = renderReveal({ senderFaces: REVEALED, senderTopRevealed: REVEALED[1] });
+
+    fireEvent.click(within(popup()).getAllByRole('button', { name: 'Common.action.close' })[0]);
+
+    const deck = reveal().games[1].players[2].zones[ZoneName.DECK];
+    expect(deck.byId[REVEALED[0].id]).toBeUndefined();
+    expect(deck.order).not.toContain(REVEALED[0].id);
+    expect(deck.byId[REVEALED[1].id]).toBeDefined();
+    expect(deck.order).toContain(REVEALED[1].id);
+    expect(deck.topRevealedCard).toEqual(REVEALED[1]);
   });
 
   it('closes on Escape', () => {
