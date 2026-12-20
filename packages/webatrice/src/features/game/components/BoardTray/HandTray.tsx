@@ -1,4 +1,6 @@
-import { useId, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from 'react';
+import {
+  useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown, Hand } from 'lucide-react';
 
@@ -11,6 +13,7 @@ import { useSeatCardFocus } from '../ui/PlayerBoard/useSeatCardFocus';
 import { useGameViewportContext } from '../ui/GameViewportContext';
 import { useHorizontalWheelScroll } from '../../hooks/useHorizontalWheelScroll';
 import HandCardTile from '../ui/HandZone/HandCardTile';
+import { handFan } from '../ui/HandZone/handFan';
 import { cardLabel } from '../ui/SeatCard/cardLabel';
 import { resolveCardManaCost, resolveLandMana } from '../ui/SeatCard/manaIndicators';
 import ZoneBackground from '../ui/ZoneBackground/ZoneBackground';
@@ -82,9 +85,34 @@ function HeaderMenuButton({
   );
 }
 
+/** The width of a hand card in the tray, read from its `--card-width` (set by the tray from its height). */
+function useTrayCardWidth(ref: RefObject<HTMLElement | null>, active: boolean): number {
+  const [width, setWidth] = useState(72);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!active || !el) {
+      return undefined;
+    }
+    const read = () => {
+      const value = parseFloat(getComputedStyle(el).getPropertyValue('--card-width'));
+      if (Number.isFinite(value) && value > 0) {
+        setWidth((prev) => (Math.abs(prev - value) < 0.5 ? prev : value));
+      }
+    };
+    read();
+    if (typeof ResizeObserver === 'undefined') {
+      return undefined;
+    }
+    const observer = new ResizeObserver(read);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [ref, active]);
+  return width;
+}
+
 export default function HandTray() {
   const { t } = useTranslation();
-  const { isCompact } = useGameViewportContext();
+  const { isCompact, isCoarsePointer } = useGameViewportContext();
   const {
     cardMetaByName,
     handDisplayList,
@@ -118,8 +146,14 @@ export default function HandTray() {
     }),
   });
   const handButtonLabel = t('HandZone.button', { count: handSize });
+  // Touch screens fan the hand (#577); the poses depend only on the count and the tray's card width.
+  const trayCardWidth = useTrayCardWidth(handRef, isCoarsePointer);
+  const fan = useMemo(
+    () => (isCoarsePointer ? handFan(handDisplayList.length, trayCardWidth) : null),
+    [isCoarsePointer, handDisplayList.length, trayCardWidth],
+  );
 
-  const renderCard = (c: PlayerCardViewModel) => {
+  const renderCard = (c: PlayerCardViewModel, index: number) => {
     const meta = cardMetaByName.get(c.name);
     const costPips = resolveCardManaCost(c.name, meta);
     const landMana = costPips.length === 0 ? resolveLandMana(c, meta, landManaContext) : null;
@@ -142,6 +176,7 @@ export default function HandTray() {
           openSeatCardMenu({ kind: 'hand', playerId: menuOwnerId, cardId: c.id, x: e.clientX, y: e.clientY });
         }}
         onDoubleClick={(e) => onCardDoubleClick('hand', c, e)}
+        fan={fan?.[index]}
       />
     );
   };
@@ -189,7 +224,12 @@ export default function HandTray() {
           aria-label={t('PlayerBoard.hand', { name, count: handSize })}
           aria-describedby={keysHintId}
           tabIndex={-1}
-          className="flex min-h-0 flex-1 items-end gap-1.5 overflow-x-auto overflow-y-hidden px-1 pb-1"
+          data-fanned={fan ? 'true' : undefined}
+          className={cx(
+            'flex min-h-0 flex-1 items-end overflow-x-auto overflow-y-hidden px-1 pb-1',
+            // The fan's overlap replaces the gap; room left and right for the outer cards' turn.
+            fan ? 'hand-fan px-4' : 'gap-1.5',
+          )}
         >
           {handDisplayList.map(renderCard)}
         </div>

@@ -9,6 +9,7 @@ import Card from '../SeatCard/SeatCard';
 import { GAME_FOCUS_RING } from '../focusRing';
 import { SELECTED_RING } from '../seatColors/seatColors';
 import type { PlayerCardViewModel } from '../PlayerBoard/playerBoard.types';
+import type { FanPose } from './handFan';
 
 export interface HandCardTileProps {
   card: PlayerCardViewModel;
@@ -23,6 +24,8 @@ export interface HandCardTileProps {
   onPointerDown: (e: PointerEvent<HTMLElement>) => void;
   onContextMenu: (e: MouseEvent<HTMLElement>) => void;
   onDoubleClick: (e: MouseEvent<HTMLElement>) => void;
+  /** Its place in the fanned hand on touch screens; absent for a straight row. */
+  fan?: FanPose;
 }
 
 export default function HandCardTile({
@@ -38,11 +41,12 @@ export default function HandCardTile({
   onPointerDown,
   onContextMenu,
   onDoubleClick,
+  fan,
 }: HandCardTileProps) {
   return (
     <div
       {...focusProps}
-      className={`flex flex-col items-center gap-[2px] ${GAME_FOCUS_RING}`}
+      className={`flex shrink-0 flex-col items-center gap-[2px] ${GAME_FOCUS_RING}${fan ? ' hand-fan-card' : ''}`}
       data-card
       data-zone="hand"
       {...TOUCH_PAN_X}
@@ -58,6 +62,14 @@ export default function HandCardTile({
         cursor: 'grab',
         opacity: dragging ? 0 : 1,
         borderRadius: CARD_CORNER_RADIUS,
+        ...(fan
+          ? {
+            // None on the first card, whose auto margin centres the fan.
+            marginLeft: fan.overlap || undefined,
+            transform: `translateY(${fan.drop}px) rotate(${fan.rotate}deg)`,
+            transformOrigin: '50% 100%',
+          }
+          : undefined),
       }}
     >
       <HandManaBar costPips={costPips} landMana={landMana} />
