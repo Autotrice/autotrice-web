@@ -4,7 +4,6 @@
     "chooseHint": "Pick the party card you play this game. It can't be changed once chosen.",
     "readOnly": "You are watching: the play aid is read-only for you.",
     "section": {
-      "cards": "Party cards",
       "myCard": "Your party card",
       "chooseCard": "Choose your party card",
       "board": "Play aid",
@@ -21,7 +20,6 @@
     "counter": {
       "minus": "Remove one from {name}",
       "plus": "Add one to {name}",
-      "shed": "Remove one {name}",
       "takeAll": "Take all"
     },
     "status": {
