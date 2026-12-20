@@ -183,6 +183,21 @@ describe('useSeatPrompts', () => {
     expect(cardCommands.createToken).toHaveBeenCalledWith(request);
   });
 
+  it('repeats the last token created from the dialog, as many times as the count prompt says', () => {
+    const { result, dialogs, cardCommands, answer } = setup();
+    const token = { name: 'Goblin', color: 'r', pt: '1/1', annotation: '', destroyOnZoneChange: true, faceDown: false };
+
+    act(() => result.current.openCreateTokenDialog());
+    act(() => vi.mocked(dialogs.openCreateToken).mock.calls[0][0]!.onSubmit!(token));
+    expect(result.current.lastToken).toEqual(token);
+    expect(cardCommands.createToken).toHaveBeenCalledExactlyOnceWith(token);
+    vi.mocked(cardCommands.createToken).mockClear();
+
+    result.current.openTokenCountPrompt({ request: result.current.lastToken!, initial: 1 });
+    expect(answer('3')).toMatchObject({ initialValue: '1' });
+    expect(vi.mocked(cardCommands.createToken).mock.calls).toEqual([[token], [token], [token]]);
+  });
+
   it('seeds the create-token dialog with the last token and remembers what it creates', () => {
     const { result, dialogs, cardCommands } = setup();
     const token = { name: 'Goblin', color: 'r', pt: '1/1', annotation: '', destroyOnZoneChange: true, faceDown: false };
