@@ -1,13 +1,17 @@
 name: Promote
 
-# Opens the next production minor: pushes a `prod-<major>.<minor+1>.0` tag at a
-# webatrice release commit. The tag starts deploy-prod.yml, which deploys the
+# Cuts a production release: pushes a `prod-X.Y.Z` tag at a webatrice release
+# commit. X.Y.Z is the semantic version computed from the conventional commits
+# between the last `prod-*` tag and that commit (scripts/release/semver.mjs,
+# docs/releasing.md); a release with no feat, fix, perf or breaking commit is
+# refused. The tag starts deploy-prod.yml, which deploys the
 # release artifact that was already validated on stage. The `prod` environment's
 # required reviewers are the final gate.
 #
 # The tag is pushed with PROMOTE_TOKEN (a PAT with contents: write) because
 # tags pushed with the default GITHUB_TOKEN do not trigger other workflows.
-# Manual alternative: git tag prod-<major>.<minor+1>.0 <sha> && git push origin <tag>
+# Manual alternative: node scripts/release/semver.mjs version --ref <sha>, then
+# git tag prod-<that version> <sha> && git push origin <tag>
 
 on:
   workflow_dispatch:
@@ -72,13 +76,17 @@ jobs:
               echo "$RELEASE_TAG ($SHA) is not a descendant of $LAST_PROD_TAG; refusing to promote older code" >&2
               exit 1
             fi
-            LAST_PROD="${LAST_PROD_TAG#prod-}"
-            MAJOR="${LAST_PROD%%.*}"
-            REST="${LAST_PROD#*.}"
-            MINOR="${REST%%.*}"
-            PROMOTION_TAG="prod-${MAJOR}.$((MINOR + 1)).0"
-          else
-            PROMOTION_TAG="prod-0.1.0"
+          fi
+          node scripts/release/semver.mjs version --channel prod --ref "$SHA" --json > version.out.json
+          VERSION="$(jq -r '.version // empty' version.out.json)"
+          if [ -z "$VERSION" ]; then
+            echo "No feat, fix, perf or breaking commit since $LAST_PROD_TAG; $RELEASE_TAG has nothing to release" >&2
+            exit 1
+          fi
+          PROMOTION_TAG="prod-$VERSION"
+          if git rev-parse -q --verify "refs/tags/$PROMOTION_TAG" >/dev/null; then
+            echo "$PROMOTION_TAG already exists" >&2
+            exit 1
           fi
           {
             echo "releaseTag=$RELEASE_TAG"
