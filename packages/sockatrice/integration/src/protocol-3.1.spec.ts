@@ -241,7 +241,7 @@ describe('Cockatrice 3.1 protocol', () => {
     }));
 
     expect(getMockResponse().game.gameLogNotice).toHaveBeenCalledWith(
-      12, 3, Data.Event_GameLogNotice_NoticeType.UNDO_DRAW_FAILED, expect.objectContaining({ cardId: 0, cardName: '' }),
+      12, 3, Data.Event_GameLogNotice_NoticeType.UNDO_DRAW_FAILED, expect.objectContaining({ cardId: -1, cardName: '', sourceCardId: -1 }),
     );
   });
 
