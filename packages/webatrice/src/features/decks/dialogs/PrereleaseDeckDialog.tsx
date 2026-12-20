@@ -38,6 +38,7 @@ export interface PrereleaseDeckDialogProps {
 
 export interface SealedCommanderMode {
   deckSize?: number;
+  atLeast?: boolean;
   singleton?: boolean;
   ignoreColorIdentity?: boolean;
   /** Allow any creature as commander (a set whose Commander pack had no legendary creature). */
@@ -334,6 +335,14 @@ export function PrereleaseDeckDialog({ open, onClose, onCreate, seed, event, com
       commander: commander !== undefined,
       commanderIndices: [commanderIndex, partnerIndex].filter((i): i is number => i !== null),
       ...(commander?.ignoreColorIdentity === true ? { ignoreIdentity: true } : {}),
+      ...(commander ? {
+        rules: {
+          ...(commander.deckSize !== undefined ? { deckSize: commander.deckSize } : {}),
+          ...(commander.atLeast !== undefined ? { atLeast: commander.atLeast } : {}),
+          ...(commander.singleton !== undefined ? { singleton: commander.singleton } : {}),
+          ...(commander.maxCommanders !== undefined ? { maxCommanders: commander.maxCommanders } : {}),
+        },
+      } : {}),
     }));
     setSaveFailed(!sent);
     if (sent) {

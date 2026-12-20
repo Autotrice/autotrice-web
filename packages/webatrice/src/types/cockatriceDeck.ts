@@ -76,10 +76,18 @@ export interface PrereleasePoolMeta {
   set: string;
   /** Card name to copies opened, basics included. */
   pool: Record<string, number>;
-  /** The deck is a sealed Commander deck: 100 cards, one commander, singleton. */
+  /** The deck is a sealed Commander deck: the rule set below decides its size, copies and commanders. */
   commander?: boolean;
   /** The commander's colour identity (single-letter codes), kept so later checks can gate basics. */
   identity?: string[];
+  /** Main-deck size the deck is checked against, commander included (default 100). */
+  deckSize?: number;
+  /** The size is a minimum (Commander Limited is 60+), not an exact count. */
+  atLeast?: boolean;
+  /** One copy of each non-basic (default true; a Commander draft allows duplicates). */
+  singleton?: boolean;
+  /** Commanders allowed (default 1; 2 with partner pairs). */
+  maxCommanders?: number;
 }
 
 /** Online deck a deck was imported from (kept in the `<comments>` JSON; the .cod itself is unchanged). */

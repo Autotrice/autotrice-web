@@ -458,6 +458,7 @@ const DeckEditor = () => {
                     loading={frame.readOnly || legality.loading}
                     sealedMainCount={legality.sealedMainCount}
                     sealedTarget={legality.sealedTarget}
+                    sealedAtLeast={legality.sealedAtLeast}
                     sealedCommanderCount={legality.sealedCommanderCount}
                   />
                 )}
