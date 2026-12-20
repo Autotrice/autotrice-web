@@ -24,8 +24,9 @@ const buttonVariant: Record<ButtonVariant, string> = {
   danger: 'border border-danger/50 text-danger hover:bg-danger/10',
 };
 const buttonSize: Record<ButtonSize, string> = {
-  sm: 'h-7 px-2.5 text-[12px]',
-  md: 'h-9 px-3.5 text-[13px]',
+  // On touch (#573) the small sizes grow toward the 44px target; lg is already 44px.
+  sm: 'h-7 px-2.5 text-[12px] coarse:h-10',
+  md: 'h-9 px-3.5 text-[13px] coarse:h-11',
   lg: 'h-11 px-5 text-[14px]',
 };
 
@@ -59,7 +60,9 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
   { label, children, active, className, size = 'md', type = 'button', ...rest },
   ref,
 ) {
-  const s = size === 'sm' ? 'h-7 w-7' : size === 'lg' ? 'h-11 w-11' : 'h-9 w-9';
+  const s = size === 'sm'
+    ? 'h-7 w-7 coarse:h-10 coarse:w-10'
+    : size === 'lg' ? 'h-11 w-11' : 'h-9 w-9 coarse:h-11 coarse:w-11';
   return (
     <button
       ref={ref}
@@ -401,7 +404,7 @@ export function Segmented<T extends string>({
           onClick={() => onChange(it.value)}
           className={cx(
             [
-              'rounded-[calc(var(--radius)-2px)] px-2.5 py-1 text-[12px] font-medium',
+              'rounded-[calc(var(--radius)-2px)] px-2.5 py-1 text-[12px] font-medium coarse:px-3 coarse:py-2.5',
               'focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent',
             ].join(' '),
             it.value === value ? 'bg-bg-elevated text-text-primary shadow-sm' : 'text-text-muted hover:text-text-primary',

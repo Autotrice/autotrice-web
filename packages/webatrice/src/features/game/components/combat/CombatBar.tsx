@@ -14,7 +14,7 @@ import { useGameId } from '../ui/GameIdContext';
 import { GAME_FOCUS_RING } from '../ui/focusRing';
 
 const BUTTON_CLASS = cx(
-  'flex h-7 items-center rounded-ui-sm bg-accent/15 px-2.5 text-[12px] font-medium text-text-primary',
+  'flex h-7 items-center rounded-ui-sm bg-accent/15 px-2.5 text-[12px] font-medium text-text-primary coarse:h-10 coarse:px-3.5',
   'hover:bg-accent/25 board-motion transition-colors disabled:opacity-50',
   GAME_FOCUS_RING,
 );
@@ -145,7 +145,7 @@ export default function CombatBar({ inline = false }: { inline?: boolean }) {
             type="button"
             data-testid="combat-refusal-dismiss"
             aria-label={t('CombatBar.dismissRefusal')}
-            className={cx('flex h-6 w-6 items-center justify-center rounded-ui-sm hover:bg-accent/15', GAME_FOCUS_RING)}
+            className={cx('flex h-6 w-6 items-center justify-center rounded-ui-sm hover:bg-accent/15 coarse:h-10 coarse:w-10', GAME_FOCUS_RING)}
             onClick={dismissRefusal}
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
