@@ -2,7 +2,14 @@ import { CaseReducer, PayloadAction } from '@reduxjs/toolkit';
 import { App } from '../../types';
 import { Event_ServerShutdown } from '@autotrice/sockatrice/generated';
 import { WebsocketTypes } from '@autotrice/sockatrice/types';
-import { LoginFailedPayload, ServerConnectionHealth, ServerLatency, ServerState, ServerStateStatus } from './server.interfaces';
+import {
+  LoginFailedPayload,
+  ServerConnectionHealth,
+  ServerLatency,
+  ServerState,
+  ServerStateStatus,
+  TestConnectionSuccess,
+} from './server.interfaces';
 import { initialStaffState } from './server.reducer.staff';
 import { initialReportsState } from './server.reducer.reports';
 
@@ -110,13 +117,13 @@ export const connectionReducers = {
     state.connectUnreachable = false;
   }) as CaseReducer<ServerState>,
 
-  // `supportsHashedPassword` is typed on the action so `useReduxEffect`
+  // `supportsHashedPassword` and `serverIcon` are typed on the action so `useReduxEffect`
   // subscribers (see useKnownHostsComponent) can persist it to the host
   // record in Dexie. It's deliberately not stored in redux state since
   // only the lifecycle matters here; per-host capability lives in Dexie.
   testConnectionSuccessful: ((state, _action) => {
     state.testConnectionStatus = 'success';
-  }) as CaseReducer<ServerState, PayloadAction<{ supportsHashedPassword: boolean }>>,
+  }) as CaseReducer<ServerState, PayloadAction<TestConnectionSuccess>>,
 
   testConnectionFailed: ((state) => {
     state.testConnectionStatus = 'failed';

@@ -91,7 +91,11 @@ export interface ISessionResponse {
   loginFailed(responseCode?: number, usernameRules?: UsernameRules): void;
   connectionFailed(): void;
   connectionUnreachable(): void;
-  testConnectionSuccessful(supportsHashedPassword: boolean): void;
+  /**
+   * The probe reached the server. `serverIcon` is set when the server supports a configured icon: just its hash when
+   * the client already has it or there is none (hash ''), with the image or URL when the probe fetched it.
+   */
+  testConnectionSuccessful(supportsHashedPassword: boolean, serverIcon?: ProbedServerIcon): void;
   testConnectionFailed(): void;
   updateBuddyList(buddyList: ServerInfo_User[]): void;
   addToBuddyList(user: ServerInfo_User): void;
@@ -400,6 +404,13 @@ cardArtRules?(entries: Response_CardArtRuleEntry[]): void;
 export interface IDeveloperResponse {
   serverStats?(stats: Response_GetServerStats): void;
   commandFailed?(command: DeveloperCommandName, responseCode: number, target: string, failure?: CommandFailure): void;
+}
+
+/** A server's configured icon as the login probe saw it. */
+export interface ProbedServerIcon {
+  hash: string;
+  image?: Uint8Array;
+  url?: string;
 }
 
 export interface IWebClientResponse<

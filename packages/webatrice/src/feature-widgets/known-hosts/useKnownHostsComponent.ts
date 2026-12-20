@@ -6,8 +6,18 @@ import { LoadingState, useReduxEffect, useSettings } from '@app/hooks';
 
 import { useKnownHosts } from './useKnownHosts';
 import { useWebClient } from '@autotrice/data/react';
-import { HostDTO, type PublicServer } from '@app/services';
-import { server } from '@autotrice/data';
+import {
+  HostDTO,
+  clearCachedServerIcon,
+  getAppIconSnapshot,
+  loadCachedServerIcon,
+  saveCachedServerIcon,
+  serverIconScope,
+  setServerDefaultIcon,
+  type PublicServer,
+} from '@app/services';
+import { server, type TestConnectionSuccess } from '@autotrice/data';
+import { buildWebSocketUrl } from '@autotrice/sockatrice';
 import { useAppDispatch, useAppSelector } from '@app/store';
 import { Host } from '@app/types';
 import { getHostPort } from '@app/utils';
@@ -57,6 +67,8 @@ export function useKnownHostsComponent({
   const dispatch = useAppDispatch();
   const autoLoginInFlight = useSyncExternalStore(autoLoginGate.subscribe, autoLoginGate.getInFlight);
   const isConnected = useAppSelector(server.Selectors.getIsConnected);
+  const connectedRef = useRef(isConnected);
+  connectedRef.current = isConnected;
   const settings = useSettings();
 
   const knownHostToast = useToast({ key: 'known-hosts-action' });
@@ -93,7 +105,10 @@ export function useKnownHostsComponent({
     lastProbe.current = key;
     pendingTestRef.current = host;
     dispatch(server.Actions.testConnectionStarted());
-    webClient.request.authentication.testConnection({ ...getHostPort(host) });
+    const target = getHostPort(host);
+    // Tell the probe which icon this browser already has for the server, so it fetches the icon only when it changed.
+    const knownServerIconHash = loadCachedServerIcon(hostIconScope(target))?.hash;
+    webClient.request.authentication.testConnection({ ...target, knownServerIconHash });
   }, [dispatch, webClient]);
 
   const refreshConnection = () => {
@@ -125,12 +140,16 @@ export function useKnownHostsComponent({
     }
   }, [selectedHost]);
 
-  useReduxEffect<{ supportsHashedPassword: boolean }>(({ payload: { supportsHashedPassword } }) => {
+  useReduxEffect<TestConnectionSuccess>(({ payload: { supportsHashedPassword, serverIcon } }) => {
     const host = pendingTestRef.current;
     if (!host) {
       return;
     }
     pendingTestRef.current = null;
+    if (!connectedRef.current) {
+      // A server without configured icons gets none: an icon left from another server would be wrong here.
+      showProbedServerIcon(hostIconScope(getHostPort(host)), serverIcon ?? { hash: '' }, !serverIcon);
+    }
 
     if (host.id != null && host.supportsHashedPassword !== supportsHashedPassword) {
       void knownHosts.update(host.id, { supportsHashedPassword });
@@ -238,4 +257,37 @@ export function useKnownHostsComponent({
     handleDialogRemove,
     handleDialogSubmit,
   };
+}
+
+/** The icon cache key for a host: the same one useAppIconSync derives from the connected socket's URL. */
+function hostIconScope(target: { host: string; port: string }): string {
+  try {
+    return serverIconScope(buildWebSocketUrl(target.host, target.port));
+  } catch {
+    return 'default';
+  }
+}
+
+/**
+ * Before sign-in, show the icon the login probe saw (#397): cache a freshly fetched one, reuse the cached one when the
+ * hash matches, and drop it when the server has none. Once signed in, useAppIconSync takes over from the session.
+ */
+function showProbedServerIcon(scope: string, icon: { hash: string; dataUrl?: string }, unsupported = false): void {
+  if (!icon.hash) {
+    if (!unsupported) {
+      clearCachedServerIcon(scope);
+    }
+    setServerDefaultIcon('');
+    return;
+  }
+  if (icon.dataUrl) {
+    saveCachedServerIcon(scope, icon.hash, icon.dataUrl);
+    setServerDefaultIcon(icon.dataUrl);
+    return;
+  }
+  const cached = loadCachedServerIcon(scope);
+  if (cached && cached.hash === icon.hash && getAppIconSnapshot().serverSrc !== cached.url) {
+    saveCachedServerIcon(scope, cached.hash, cached.url);
+    setServerDefaultIcon(cached.url);
+  }
 }

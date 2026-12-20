@@ -32,6 +32,15 @@ import { ToastProvider } from '../../components/Toast/ToastContext';
 import { makeHost, makeKnownHostsHook } from './__mocks__/useKnownHosts';
 import { LoadingState } from '@app/hooks';
 
+import {
+  getAppIconSnapshot,
+  loadCachedServerIcon,
+  resetAppIconStoreForTests,
+  saveCachedServerIcon,
+  serverIconScope,
+} from '@app/services';
+import { buildWebSocketUrl } from '@autotrice/sockatrice';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 import { useKnownHosts } from './useKnownHosts';
 import { useKnownHostsComponent } from './useKnownHostsComponent';
 
@@ -322,5 +331,69 @@ describe('useKnownHostsComponent', () => {
       await result.current.handleDialogRemove(makeHost({ id: 7 }));
     });
     expect(openToast).toHaveBeenLastCalledWith('KnownHosts.toast:deleted');
+  });
+
+  describe('server icon before sign-in (#397)', () => {
+    const host = makeHost();
+    const icon = 'data:image/png;base64,AQID';
+    // Before sign-in: the login screen's probe.
+    const probe = () => setup({
+      knownHostsOverrides: { value: { hosts: [host], selectedHost: host } as any },
+      serverOverrides: { status: { state: WebsocketTypes.StatusEnum.DISCONNECTED, description: null } } as any,
+    });
+    // Scope of the default test host, as the hook derives it from the websocket URL.
+    const hostScope = () => serverIconScope(buildWebSocketUrl(host.host, host.port));
+
+    afterEach(() => {
+      localStorage.clear();
+      resetAppIconStoreForTests();
+    });
+
+    it('passes the cached icon hash to the probe, and shows and caches an icon the probe fetched', () => {
+      saveCachedServerIcon(hostScope(), 'old', 'data:image/png;base64,b2xk');
+      const { webClient, store } = probe();
+      expect(webClient.request.authentication.testConnection).toHaveBeenCalledWith(
+        expect.objectContaining({ knownServerIconHash: 'old' }),
+      );
+      act(() => {
+        store.dispatch(server.Actions.testConnectionSuccessful({
+          supportsHashedPassword: false,
+          serverIcon: { hash: 'new', dataUrl: icon },
+        }));
+      });
+      expect(getAppIconSnapshot().serverSrc).toBe(icon);
+      expect(loadCachedServerIcon(hostScope())).toEqual({ hash: 'new', url: icon });
+    });
+
+    it('shows no server icon for a server without configured icons, keeping its cache', () => {
+      saveCachedServerIcon(hostScope(), 'old', icon);
+      const { store } = probe();
+      act(() => {
+        store.dispatch(server.Actions.testConnectionSuccessful({ supportsHashedPassword: false }));
+      });
+      expect(getAppIconSnapshot().serverSrc).toBe('');
+      expect(loadCachedServerIcon(hostScope())).toEqual({ hash: 'old', url: icon });
+    });
+
+    it('leaves the icon alone while signed in', () => {
+      const { store } = setup({ knownHostsOverrides: { value: { hosts: [host], selectedHost: host } as any } });
+      act(() => {
+        store.dispatch(server.Actions.testConnectionSuccessful({
+          supportsHashedPassword: false,
+          serverIcon: { hash: 'new', dataUrl: icon },
+        }));
+      });
+      expect(getAppIconSnapshot().serverSrc).toBe('');
+    });
+
+    it('drops the cached icon when the server reports it has none', () => {
+      saveCachedServerIcon(hostScope(), 'old', icon);
+      const { store } = probe();
+      act(() => {
+        store.dispatch(server.Actions.testConnectionSuccessful({ supportsHashedPassword: false, serverIcon: { hash: '' } }));
+      });
+      expect(getAppIconSnapshot().serverSrc).toBe('');
+      expect(loadCachedServerIcon(hostScope())).toBeNull();
+    });
   });
 });

@@ -7,6 +7,7 @@ export type {
   IModeratorResponse,
   IDeveloperResponse,
   IWebClientResponse,
+  ProbedServerIcon,
   SessionCommandName,
   AdminCommandName,
   ModeratorCommandName,

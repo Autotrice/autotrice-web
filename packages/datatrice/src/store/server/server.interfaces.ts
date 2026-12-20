@@ -25,6 +25,15 @@ import type { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 export type TestConnectionStatus = 'testing' | 'success' | 'failed' | null;
 
+/**
+ * A login probe's result. `serverIcon` is set when the server supports a configured icon: `hash` '' means it has none;
+ * `dataUrl` is set only when the probe fetched the icon (the client's cached hash differed).
+ */
+export interface TestConnectionSuccess {
+  supportsHashedPassword: boolean;
+  serverIcon?: { hash: string; dataUrl?: string };
+}
+
 export type PrivateMessage = Event_UserMessage & { timeReceived: number };
 
 export interface ServerState {
