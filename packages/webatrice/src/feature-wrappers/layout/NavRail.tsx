@@ -12,6 +12,7 @@ import { NotificationBell } from '@app/feature-widgets/notifications';
 
 import LatencyStatus from './LatencyStatus';
 import TabList, { useTabFocus, type TabFocus } from './TabList';
+import { SiteTierBadge } from './SiteTierMarker';
 import UnreadBadge from './UnreadBadge';
 import UserMenu from './UserMenu';
 import { CONNECTION_KEYS, useConnectionState } from './hooks/useConnectionState';
@@ -123,6 +124,7 @@ export default function NavRail() {
             <img src={Images.Logo} alt="" className="h-[34px] w-[34px] rounded-ui-sm" />
           </NavLink>
         )}
+        {!hidden && <SiteTierBadge />}
         <IconButton
           id={RAIL_TOGGLE_ID}
           size="sm"

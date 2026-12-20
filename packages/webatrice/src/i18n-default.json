@@ -1917,6 +1917,17 @@
       "unread": "Unread inside"
     }
   },
+  "SiteTier": {
+    "badge": {
+      "beta": "Beta",
+      "dev": "Dev"
+    },
+    "label": {
+      "beta": "Beta site: a preview of the next release. The released client is at autotrice.com.",
+      "dev": "Development site: work in progress that may be unstable. The released client is at autotrice.com.",
+      "devBranch": "Development preview of the {branch} branch: may be unstable. The released client is at autotrice.com."
+    }
+  },
   "TopBar": {
     "replays": {
       "tab": "Replays"
