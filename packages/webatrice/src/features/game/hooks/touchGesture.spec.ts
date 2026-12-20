@@ -67,9 +67,11 @@ describe('onTouchTap', () => {
   });
 });
 
+type TapEvent = Parameters<ReturnType<typeof withTouchTap>>[0];
+
 describe('withTouchTap', () => {
   const down = (pointerType: string, target: Element) =>
-    ({ pointerType, pointerId: 1, clientX: 10, clientY: 10, currentTarget: target }) as unknown as Parameters<ReturnType<typeof withTouchTap>>[0];
+    ({ pointerType, pointerId: 1, clientX: 10, clientY: 10, currentTarget: target }) as unknown as TapEvent;
 
   it('runs the existing handler, then the tap on a finger tap in place', () => {
     const el = document.createElement('div');
