@@ -351,6 +351,8 @@ export default function PhaseTrack() {
             className={cx(
               'absolute left-0 top-full z-40 flex items-center gap-[2px] rounded-ui border border-border-subtle',
               'bg-bg-sunken p-[3px] shadow-lg max-lg:static [@container(max-width:287px)]:static',
+              // Touch screens scroll the turn bar, which would clip a panel hanging below it, so it goes inline there too.
+              'coarse:static',
             )}
           >
             {entries

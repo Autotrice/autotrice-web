@@ -201,6 +201,9 @@ export default function TurnBar() {
             // The bar scrolls sideways on compact and touch screens; the two turn actions stay pinned in view.
             (isCompact || isCoarsePointer)
               && 'sticky right-0 z-10 ml-auto bg-bg-surface py-1 pl-2 shadow-[-8px_0_8px_-4px_rgb(0_0_0/0.35)]',
+            // On your turn the bar is tinted; the pinned patch takes the same tint over its opaque surface.
+            (isCompact || isCoarsePointer) && isLocalTurn
+              && '[background-image:linear-gradient(rgb(var(--accent-primary)/0.1),rgb(var(--accent-primary)/0.1))]',
           )}
         >
           {isCompact && (
