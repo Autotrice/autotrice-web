@@ -173,7 +173,7 @@ const CardBackZone = forwardRef<
               {...pileProps}
               // A face-up library top does nothing on a tap, so a finger tap shows it large (#574). The graveyard and
               // exile piles keep their tap (open the zone view), where every card can be tapped to zoom.
-              onPointerDown={topCard
+              onPointerDown={topCard && !pileProps?.onClick
                 ? withTouchTap(onPointerDown, (el) => setHoveredCard(topCard ?? null, anchorOf(el)))
                 : onPointerDown}
               className={`relative rounded-md overflow-hidden border border-border-strong shadow-inner select-none ${GAME_FOCUS_RING}`}

@@ -37,7 +37,7 @@ function PileRow({ pile, playerId, compactHeight }: { pile: SeatPile; playerId: 
         data-arrow-anchor-zone={pile.arrowAnchorZone}
         {...pile.pileProps}
         // Only the library top zooms on a finger tap (#574): a graveyard or exile tap opens the zone view instead.
-        onPointerDown={pile.topCard && pile.name === 'library'
+        onPointerDown={pile.topCard && pile.name === 'library' && !pile.pileProps.onClick
           ? withTouchTap(pile.onPointerDown, (el) => setHoveredCard(pile.topCard ?? null, anchorOf(el)))
           : pile.onPointerDown}
         onMouseEnter={pile.topCard ? () => setHoveredCard(pile.topCard) : undefined}

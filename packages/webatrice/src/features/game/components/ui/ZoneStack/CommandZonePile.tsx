@@ -140,12 +140,13 @@ export default function CommandZonePile({ compact = false }: { compact?: boolean
       onMouseEnter: () => setHoveredCard(card),
       // A tap casts with a mouse. With a finger it shows the commander large instead (#574): casting by touch is a
       // drag to the stack or Cast in the hold menu, so looking at your commander can't cast it by accident.
-      onPointerDown: withTouchTap<HTMLElement>(
-        canAct
-          ? (e) => startDrag(e, [card], e.pointerType === 'touch' ? undefined : () => moveTo(card, ZoneName.STACK))
-          : undefined,
-        (el) => setHoveredCard(card, anchorOf(el)),
-      ),
+      // Without the right to act a tap opens the zone view (onClick), so no tap zoom there either.
+      onPointerDown: canAct
+        ? withTouchTap<HTMLElement>(
+          (e) => startDrag(e, [card], e.pointerType === 'touch' ? undefined : () => moveTo(card, ZoneName.STACK)),
+          (el) => setHoveredCard(card, anchorOf(el)),
+        )
+        : undefined,
       onClick: canAct ? undefined : viewZone,
       onContextMenu: (event: MouseEvent<HTMLElement>) => {
         event.preventDefault();
