@@ -342,6 +342,95 @@ describe('ServerPromptDialog', () => {
     expect(game.promptResponse).toHaveBeenCalledWith(1, { promptId: 7, option: [], amount: [2, 1] });
   });
 
+  it('clamps an impossible PICK_AMOUNTS minimum to what the options offer', () => {
+    const game = renderPrompt({
+      kind: ServerInfo_Prompt_Kind.PICK_AMOUNTS,
+      min: 3,
+      max: 5,
+      options: [{ label: 'a', max: 1 }, { label: 'b', max: 1 }],
+    });
+    expect(screen.getByText(/Choose 2–2 total/)).toBeInTheDocument();
+    expect(screen.getByTestId('server-prompt-amounts-clamped'))
+      .toHaveTextContent('The server asked for at least 3; only 2 is available.');
+    const confirm = screen.getByRole('button', { name: 'Confirm' });
+    expect(confirm).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Increase a' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Increase b' }));
+    expect(confirm).toBeEnabled();
+    fireEvent.click(confirm);
+    expect(game.promptResponse).toHaveBeenCalledWith(1, { promptId: 7, option: [], amount: [1, 1] });
+  });
+
+  it('seeds suggested PICK_AMOUNTS within the total cap', () => {
+    renderPrompt({
+      kind: ServerInfo_Prompt_Kind.PICK_AMOUNTS,
+      min: 1,
+      max: 4,
+      options: [{ label: 'a', max: 3, suggested: 2 }, { label: 'b', max: 3, suggested: 2 }],
+    });
+    expect(screen.getByText(/Choose 1–4 total \(4 selected\)/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Confirm' })).toBeEnabled();
+  });
+
+  it('treats a PICK_AMOUNTS max of 0 as no cap so every option reaches its max', () => {
+    const game = renderPrompt({
+      kind: ServerInfo_Prompt_Kind.PICK_AMOUNTS,
+      min: 1,
+      max: 0,
+      options: [{ label: 'a', max: 3 }, { label: 'b', max: 5 }],
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'All' }));
+    expect(screen.getByText(/Choose 1–8 total \(8 selected\)/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Increase a' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Increase b' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    expect(game.promptResponse).toHaveBeenCalledWith(1, { promptId: 7, option: [], amount: [3, 5] });
+  });
+
+  it('keeps PICK_AMOUNTS Confirm disabled at total 0 when the minimum is 1', () => {
+    renderPrompt({
+      kind: ServerInfo_Prompt_Kind.PICK_AMOUNTS,
+      min: 1,
+      max: 5,
+      options: [{ label: 'a', max: 3 }],
+    });
+    const confirm = screen.getByRole('button', { name: 'Confirm' });
+    expect(confirm).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Increase a' }));
+    expect(confirm).toBeEnabled();
+  });
+
+  it('disables PICK_AMOUNTS Increase at the option max and at the remaining room', () => {
+    renderPrompt({
+      kind: ServerInfo_Prompt_Kind.PICK_AMOUNTS,
+      min: 0,
+      max: 2,
+      options: [{ label: 'a', max: 1 }, { label: 'b', max: 5 }],
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Increase a' }));
+    expect(screen.getByRole('button', { name: 'Increase a' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Increase b' }));
+    expect(screen.getByRole('button', { name: 'Increase b' })).toBeDisabled();
+  });
+
+  it('clamps a typed PICK_AMOUNTS value to the remaining room', () => {
+    renderPrompt({
+      kind: ServerInfo_Prompt_Kind.PICK_AMOUNTS,
+      min: 0,
+      max: 3,
+      options: [{ label: 'a', max: 5 }, { label: 'b', max: 5 }],
+    });
+    const inputA = screen.getByLabelText('a');
+    const inputB = screen.getByLabelText('b');
+    fireEvent.change(inputA, { target: { value: '9' } });
+    expect(inputA).toHaveValue(3);
+    fireEvent.change(inputB, { target: { value: '9' } });
+    expect(inputB).toHaveValue(0);
+    fireEvent.change(inputA, { target: { value: '0' } });
+    fireEvent.change(inputB, { target: { value: '9' } });
+    expect(inputB).toHaveValue(3);
+  });
+
   it('shows other players a banner with cancel for the caster instead of the dialog', () => {
     const game = renderPrompt({ kind: ServerInfo_Prompt_Kind.CONFIRM, responderPlayerId: 2 });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
