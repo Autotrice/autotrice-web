@@ -4923,6 +4923,7 @@
     "divideProgress": "Divided {sum} of {total}",
     "divideInvalid": "Give each at least {min} and divide exactly {total}.",
     "amountsRange": "Choose {min}–{max} total ({total} selected)",
+    "amountsClamped": "The server asked for at least {min}; only {max} is available.",
     "amountsAvailable": "(up to {max})",
     "decreaseAmount": "Decrease {label}",
     "increaseAmount": "Increase {label}",
