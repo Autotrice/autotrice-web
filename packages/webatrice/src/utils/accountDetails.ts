@@ -44,11 +44,18 @@ export function formatAccountAge(t: TFunction, seconds: bigint | undefined, leve
   }
   const dayOfYear = dayNumber(created) - dayNumber(new Date(created.getFullYear(), 0, 1)) + 1;
   const shifted = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1 - dayOfYear);
-  const years = shifted.getFullYear() - created.getFullYear();
-  const year = created.getFullYear() + years;
-  const day = Math.min(created.getDate(), new Date(year, created.getMonth() + 1, 0).getDate());
-  const anniversary = new Date(year, created.getMonth(), day);
-  const days = dayNumber(now) - dayNumber(anniversary);
+  let years = shifted.getFullYear() - created.getFullYear();
+  const anniversaryIn = (year: number) => {
+    const day = Math.min(created.getDate(), new Date(year, created.getMonth() + 1, 0).getDate());
+    return new Date(year, created.getMonth(), day);
+  };
+  let days = dayNumber(now) - dayNumber(anniversaryIn(created.getFullYear() + years));
+  // The shifted estimate rounds up on the day before an anniversary; the
+  // anniversary itself decides whether that year has started.
+  if (days < 0 && years > 0) {
+    years -= 1;
+    days = dayNumber(now) - dayNumber(anniversaryIn(created.getFullYear() + years));
+  }
   const date = new Intl.DateTimeFormat(locale.replaceAll('_', '-'), { dateStyle: 'short' }).format(created);
   return years > 0
     ? t('Account.age.yearsAndDays', { years, days, date })

@@ -11,6 +11,13 @@ export function formatReportDate(secondsSinceEpoch: bigint): string {
   return formatReportTime(secondsSinceEpoch).slice(0, 10);
 }
 
+// `datetime` for the <time> element. Server timestamps are unvalidated, and
+// toISOString() throws for anything outside Date's range.
+export function reportDateTime(secondsSinceEpoch: bigint): string | undefined {
+  const date = new Date(Number(secondsSinceEpoch) * 1000);
+  return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
+}
+
 export function reportStatusTone(status: string): ChipTone {
   switch (status) {
     case ReportStatus.OPEN:

@@ -1,6 +1,7 @@
 import { expect, test } from '../fixtures/test';
 import { tabTo } from '../fixtures/keyboard';
 import { registerAndReachRooms } from '../fixtures/flows';
+import { isServatrice31 } from '../fixtures/serverVersion';
 import { navRailLink } from '../pages';
 
 // Audit rows D1–D6: the deck editor worked only with a mouse (an unnamed
@@ -13,7 +14,7 @@ import { navRailLink } from '../pages';
 // Sharing needs a 3.1 server
 // (SERVATRICE_IMAGE=webatrice-local/servatrice:master-add65ca); against the
 // pinned 3.0 release the spec stops after the save.
-const SERVER_IS_3_1 = /master|3\.1/.test(process.env.SERVATRICE_IMAGE ?? '');
+const SERVER_IS_3_1 = isServatrice31();
 
 test('create, fill, save and share a deck with the keyboard only', async ({ page }) => {
   test.setTimeout(120_000);

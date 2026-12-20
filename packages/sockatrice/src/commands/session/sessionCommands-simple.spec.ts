@@ -347,6 +347,15 @@ describe('deckUpload', () => {
     expect(WebClient.instance.response.session.uploadServerDeck).toHaveBeenCalledWith('/path', resp.newFile);
   });
 
+  it('settles the caller when the server says OK without a new file', () => {
+    deckUpload('/path', 1, 'content', undefined, undefined, 'upload-1');
+    invokeOnSuccess({}, { responseCode: 0 });
+    expect(WebClient.instance.response.session.uploadServerDeck).not.toHaveBeenCalled();
+    expect(WebClient.instance.response.session.deckUploadFailed).toHaveBeenCalledWith(
+      '/path', Response_ResponseCode.RespContextError, undefined, 'upload-1',
+    );
+  });
+
   it('reports a failure to deckUploadFailed with the path', () => {
     deckUpload('/path', 1, 'content');
     invokeOnError(Response_ResponseCode.RespContextError);

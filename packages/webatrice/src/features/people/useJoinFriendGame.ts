@@ -45,11 +45,13 @@ export function useJoinFriendGame(): JoinFriendGame {
     [activeGameIds, beginJoin, joinedRoomIds, webClient],
   );
 
+  const pendingRoomJoined = pending ? Boolean(joinedRoomIds[pending.game.roomId]) : false;
+
   useEffect(() => {
     if (!pending) {
       return;
     }
-    if (joinedRoomIds[pending.game.roomId]) {
+    if (pendingRoomJoined) {
       setPending(null);
       beginJoin(pending.game.roomId, pending.game, pending.spectate, false);
       return;
@@ -59,7 +61,7 @@ export function useJoinFriendGame(): JoinFriendGame {
       setRoomTimedOut(true);
     }, ROOM_JOIN_WAIT_MS);
     return () => clearTimeout(timer);
-  }, [pending, joinedRoomIds, beginJoin]);
+  }, [pending, pendingRoomJoined, beginJoin]);
 
   return {
     ...flow,

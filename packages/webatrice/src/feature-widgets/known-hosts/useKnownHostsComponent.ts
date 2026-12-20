@@ -69,7 +69,8 @@ export function useKnownHostsComponent({
   const testConnectionStatus = useAppSelector(server.Selectors.getTestConnectionStatus) as
     | TestConnection
     | null;
-  const pendingTestRef = useRef<HostDTO | null>(null);
+  const inFlightTestRef = useRef<HostDTO | null>(null);
+  const queuedTestRef = useRef<HostDTO | null>(null);
 
   const selectedHost =
     knownHosts.status === LoadingState.READY ? knownHosts.value?.selectedHost : undefined;
@@ -81,6 +82,20 @@ export function useKnownHostsComponent({
   const selectedAddress = selectedHost?.host;
   const selectedPort = selectedHost?.port;
 
+  const startTest = useCallback((host: HostDTO) => {
+    inFlightTestRef.current = host;
+    dispatch(server.Actions.testConnectionStarted());
+    webClient.request.authentication.testConnection({ ...getHostPort(host) });
+  }, [dispatch, webClient]);
+
+  const runQueuedTest = useCallback(() => {
+    const next = queuedTestRef.current;
+    queuedTestRef.current = null;
+    if (next) {
+      startTest(next);
+    }
+  }, [startTest]);
+
   const testConnection = useCallback((host: HostDTO, force = false) => {
     if (autoLoginGate.inFlight) {
       return;
@@ -91,10 +106,17 @@ export function useKnownHostsComponent({
       return;
     }
     lastProbe.current = key;
-    pendingTestRef.current = host;
-    dispatch(server.Actions.testConnectionStarted());
-    webClient.request.authentication.testConnection({ ...getHostPort(host) });
-  }, [dispatch, webClient]);
+    // The server's reply carries no host identity, so probes are serialized:
+    // a probe for another host waits for the one in flight instead of having
+    // its result written onto the wrong host.
+    if (inFlightTestRef.current) {
+      if (inFlightTestRef.current.id !== host.id) {
+        queuedTestRef.current = host;
+      }
+      return;
+    }
+    startTest(host);
+  }, [startTest]);
 
   const refreshConnection = () => {
     if (!selectedHost) {
@@ -126,20 +148,20 @@ export function useKnownHostsComponent({
   }, [selectedHost]);
 
   useReduxEffect<{ supportsHashedPassword: boolean }>(({ payload: { supportsHashedPassword } }) => {
-    const host = pendingTestRef.current;
-    if (!host) {
-      return;
-    }
-    pendingTestRef.current = null;
+    const host = inFlightTestRef.current;
+    inFlightTestRef.current = null;
 
-    if (host.id != null && host.supportsHashedPassword !== supportsHashedPassword) {
+    if (host?.id != null && host.supportsHashedPassword !== supportsHashedPassword) {
       void knownHosts.update(host.id, { supportsHashedPassword });
     }
-  }, server.Types.TEST_CONNECTION_SUCCESSFUL, []);
+    runQueuedTest();
+  }, server.Types.TEST_CONNECTION_SUCCESSFUL, [knownHosts, runQueuedTest]);
 
   useReduxEffect(() => {
-    pendingTestRef.current = null;
-  }, server.Types.TEST_CONNECTION_FAILED, []);
+    inFlightTestRef.current = null;
+    lastProbe.current = null;
+    runQueuedTest();
+  }, server.Types.TEST_CONNECTION_FAILED, [runQueuedTest]);
 
   const fireToast = (mode: ToastMode) => {
     knownHostToast.openToast(t('KnownHosts.toast', { mode }));

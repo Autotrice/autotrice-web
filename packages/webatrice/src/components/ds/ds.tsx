@@ -1,4 +1,7 @@
-import { type ButtonHTMLAttributes, type CSSProperties, type InputHTMLAttributes, type ReactNode, forwardRef, useState } from 'react';
+import {
+  type ButtonHTMLAttributes, type CSSProperties, type InputHTMLAttributes, type ReactNode,
+  forwardRef, useRef, useState,
+} from 'react';
 import { type TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { Gavel, Search, Shield, ShieldCheck } from 'lucide-react';
@@ -151,11 +154,17 @@ export function AvailabilityBadge({ state }: { state: Availability }) {
   );
 }
 
+// A game's seat count is server-supplied; rendering one dot per seat would let a
+// hostile or buggy server lock up the tab. Call sites show the real numbers in
+// text, so the dots can be capped.
+export const SEAT_DOTS_LIMIT = 12;
+
 export function SeatDots({ taken, max, size = 10 }: { taken: number; max: number; size?: number }) {
   const { t } = useTranslation();
+  const dots = Math.min(Math.max(max, 0), SEAT_DOTS_LIMIT);
   return (
     <span className="inline-flex items-center gap-1" role="img" aria-label={t('DesignSystem.seats', { taken, max })}>
-      {Array.from({ length: max }, (_, i) => (
+      {Array.from({ length: dots }, (_, i) => (
         <span
           key={i}
           style={{ width: size, height: size }}
@@ -386,10 +395,44 @@ export function Segmented<T extends string>({
   label: string;
   className?: string;
 }) {
+  const groupRef = useRef<HTMLSpanElement>(null);
+  const selectedIndex = Math.max(0, items.findIndex((it) => it.value === value));
+  // ARIA radio pattern: one tab stop, arrows move both focus and selection.
+  const moveTo = (index: number) => {
+    const next = items[(index + items.length) % items.length];
+    if (!next) {
+      return;
+    }
+    onChange(next.value);
+    groupRef.current?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[(index + items.length) % items.length]?.focus();
+  };
   return (
     <span
+      ref={groupRef}
       role="radiogroup"
       aria-label={label}
+      onKeyDown={(event) => {
+        switch (event.key) {
+          case 'ArrowRight':
+          case 'ArrowDown':
+            event.preventDefault();
+            moveTo(selectedIndex + 1);
+            break;
+          case 'ArrowLeft':
+          case 'ArrowUp':
+            event.preventDefault();
+            moveTo(selectedIndex - 1);
+            break;
+          case 'Home':
+            event.preventDefault();
+            moveTo(0);
+            break;
+          case 'End':
+            event.preventDefault();
+            moveTo(items.length - 1);
+            break;
+        }
+      }}
       className={cx('inline-flex rounded-ui border border-border-subtle bg-bg-sunken p-0.5', className)}
     >
       {items.map((it) => (
@@ -397,6 +440,7 @@ export function Segmented<T extends string>({
           type="button"
           role="radio"
           aria-checked={it.value === value}
+          tabIndex={it.value === value ? 0 : -1}
           key={it.value}
           onClick={() => onChange(it.value)}
           className={cx(

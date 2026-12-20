@@ -149,6 +149,13 @@ export function useReportQueue(): ReportQueue {
     requestStats();
   }, [refreshList, reloadDetails, requestStats, cancelAction, userInfoRequest]);
 
+  // Background refreshes must not discard an in-flight assign/resolve or an
+  // open resolve prompt with a typed note.
+  const refreshQuietly = useCallback(() => {
+    refreshList();
+    requestStats();
+  }, [refreshList, requestStats]);
+
   useEffect(() => {
     cancelAction();
     userInfoRequest.cancel();
@@ -160,19 +167,19 @@ export function useReportQueue(): ReportQueue {
   useEffect(() => {
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') {
-        refresh();
+        refreshQuietly();
       }
     }, REPORT_QUEUE_REFRESH_MS);
     return () => window.clearInterval(timer);
-  }, [refresh]);
+  }, [refreshQuietly]);
 
   const seenNotice = useRef(lastNotice);
   useEffect(() => {
     if (lastNotice && lastNotice !== seenNotice.current) {
       seenNotice.current = lastNotice;
-      refresh();
+      refreshQuietly();
     }
-  }, [lastNotice, refresh]);
+  }, [lastNotice, refreshQuietly]);
 
   const reportedUser = selected?.reportedUserName ?? '';
   useEffect(() => {

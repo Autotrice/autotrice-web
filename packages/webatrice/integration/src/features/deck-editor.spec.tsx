@@ -95,7 +95,7 @@ afterEach(() => {
 });
 
 async function openDeck(xml: string) {
-  renderFeatureScreen(
+  const view = renderFeatureScreen(
     <ShortcutProvider>
       <Routes>
         <Route path={RouteEnum.DECK} element={<DeckEditor />} />
@@ -110,6 +110,7 @@ async function openDeck(xml: string) {
   });
   const name = await screen.findByDisplayValue(parseCod(xml).name, {}, { timeout: 5000 });
   await waitFor(() => expect(name).toBeEnabled());
+  return view;
 }
 
 function searchResults(): HTMLElement {
@@ -319,15 +320,15 @@ describe('DeckEditor (integration)', () => {
   });
 
   it('does not upload when nothing changed', async () => {
-    await openDeck(MODERN_DECK);
+    const view = await openDeck(MODERN_DECK);
     await autosaved((d) => d.meta.priceUsd !== undefined);
     const before = uploads().length;
 
     fireEvent.change(screen.getByDisplayValue('Burn'), { target: { value: 'Burn v2' } });
     fireEvent.change(screen.getByDisplayValue('Burn v2'), { target: { value: 'Burn' } });
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 800));
-    });
+    // Unmounting flushes the pending autosave synchronously, so the decision
+    // is made now instead of after a fixed wait.
+    act(() => view.unmount());
     expect(uploads()).toHaveLength(before);
   });
 
@@ -544,7 +545,7 @@ describe('DeckEditor (integration)', () => {
   });
 
   it('draws a sample hand from the main deck without saving anything', async () => {
-    await openDeck(MODERN_DECK);
+    const view = await openDeck(MODERN_DECK);
     await autosaved((d) => d.meta.priceUsd !== undefined);
     const before = uploads().length;
 
@@ -558,9 +559,7 @@ describe('DeckEditor (integration)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'SampleHand.redraw' }));
     expect(within(hand).getAllByRole('listitem')).toHaveLength(12);
 
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 700));
-    });
+    act(() => view.unmount());
     expect(uploads()).toHaveLength(before);
   });
 

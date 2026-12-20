@@ -32,6 +32,8 @@ describe('account details', () => {
     [new Date(2003, 1, 28, 12), new Date(2004, 2, 1, 12), 1, 2],
     [new Date(2000, 1, 29, 12), new Date(2001, 1, 28, 12), 0, 365],
     [new Date(2026, 9, 1, 23), new Date(2026, 9, 2, 1), 0, 1],
+    [new Date(2023, 5, 15, 12), new Date(2024, 5, 14, 12), 0, 365],
+    [new Date(2023, 5, 15, 12), new Date(2024, 5, 15, 12), 1, 0],
   ])('formats calendar age from %s to %s with its local creation date', (created, now, years, days) => {
     const seconds = BigInt((now.getTime() - created.getTime()) / 1000);
     const date = new Intl.DateTimeFormat('en-AU', { dateStyle: 'short' }).format(created);

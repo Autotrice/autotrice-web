@@ -13,6 +13,10 @@ export default function CommittedInput({ value, onDraft, onCommit, ...props }: C
   commitRef.current = onCommit;
 
   useEffect(() => {
+    setDraft(null);
+  }, [value]);
+
+  useEffect(() => {
     const input = ref.current;
     if (!input) {
       return;

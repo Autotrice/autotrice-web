@@ -21,8 +21,17 @@ for (const route of ['game', 'deck'] as const) {
     const ready = route === 'game' ? page.locator('[data-battlefield-owner]').first() : page.getByRole('textbox', { name: 'Deck name' });
     await expect(ready).toBeVisible();
     await settle(page);
-    expect(await page.locator('main').first().boundingBox()).toEqual(before);
-    expect(await page.locator('nav').first().boundingBox()).toEqual(railBefore);
+    // Sub-pixel differences (a scrollbar, font metrics) are not shell drift.
+    type Box = { x: number; y: number; width: number; height: number } | null;
+    const expectSameBox = (actual: Box, expected: Box) => {
+      expect(actual).not.toBeNull();
+      expect(expected).not.toBeNull();
+      for (const key of ['x', 'y', 'width', 'height'] as const) {
+        expect(actual![key]).toBeCloseTo(expected![key], 0);
+      }
+    };
+    expectSameBox(await page.locator('main').first().boundingBox(), before);
+    expectSameBox(await page.locator('nav').first().boundingBox(), railBefore);
     const saved = await page.evaluate(() => localStorage.getItem('webatrice.lastRoute'));
     expect(saved).toBe(route === 'game' ? '/game/1' : '/deck/draft/layout');
     await page.reload();

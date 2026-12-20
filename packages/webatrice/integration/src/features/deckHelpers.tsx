@@ -17,6 +17,7 @@ import {
 
 import { findAllSessionCommands, findLastSessionCommand } from '../helpers/command-capture';
 import { buildResponse, buildResponseMessage, deliverMessage } from '../helpers/protobuf-builders';
+import { noteUnexpectedFetch } from '../helpers/thirdPartyFetch';
 
 export interface FakeScryfallCard {
   id: string;
@@ -172,6 +173,7 @@ export function stubThirdPartyFetch(override?: FetchOverride) {
     if (url === 'https://backend.commanderspellbook.com/find-my-combos/') {
       return json({ results: { included: [] } });
     }
+    noteUnexpectedFetch(url);
     return json({}, 404);
   });
   vi.stubGlobal('fetch', fetchMock);

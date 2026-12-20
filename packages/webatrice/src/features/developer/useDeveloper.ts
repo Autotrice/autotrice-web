@@ -31,10 +31,18 @@ export function useDeveloper(): Developer {
   const webClient = useWebClient();
   const describeFailure = useCommandFailureMessage();
   const stats = useAppSelector(server.Selectors.getServerStats);
+  const isConnected = useAppSelector(server.Selectors.getIsConnected);
   const pendingRef = useRef(false);
   const [status, setStatus] = useState('');
   const [autoRefresh, setAutoRefreshState] = useState(false);
   const [intervalSecs, setIntervalState] = useState(DEFAULT_REFRESH_INTERVAL_SECS);
+
+  // A request cut off by a disconnect must not block every later refresh.
+  useEffect(() => {
+    if (!isConnected) {
+      pendingRef.current = false;
+    }
+  }, [isConnected]);
 
   useReduxEffect(() => {
     pendingRef.current = false;

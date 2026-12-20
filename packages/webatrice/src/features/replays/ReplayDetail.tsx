@@ -200,7 +200,7 @@ function ReplayDetail({ library, preview }: ReplayDetailProps) {
 
   return (
     <section
-      className="flex min-w-0 flex-1 flex-col gap-3 rounded-ui-lg border border-border-subtle bg-bg-surface p-4"
+      className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 rounded-ui-lg border border-border-subtle bg-bg-surface p-4"
       aria-label={t('Replays.detail.label')}
     >
       <div className="flex items-start gap-3">

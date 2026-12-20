@@ -7,7 +7,8 @@ export function historyTimestamp(message: Message): string | undefined {
   if (message.messageType !== Event_RoomSay_RoomMessageType.ChatHistory || !message.timeOf) {
     return undefined;
   }
-  return formatChatHistoryTime(Number(message.timeOf));
+  const epoch = Number(message.timeOf);
+  return validDate(epoch) ? formatChatHistoryTime(epoch) : undefined;
 }
 
 export function roomChatContext(messages: Message[] | undefined): string {
@@ -25,15 +26,24 @@ export function roomChatContext(messages: Message[] | undefined): string {
 
 export interface ChatLineTime {
   label: string;
-  dateTime: string;
+  dateTime?: string;
   full?: string;
 }
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
 
+// Epochs come from the server (int64 history timestamps); anything outside
+// Date's range must not reach toISOString(), which throws.
+function validDate(epoch: number): boolean {
+  return Number.isFinite(epoch) && !Number.isNaN(new Date(epoch).getTime());
+}
+
 export function chatLineTime(message: Message): ChatLineTime {
   const history = message.messageType === Event_RoomSay_RoomMessageType.ChatHistory && Boolean(message.timeOf);
   const epoch = history ? Number(message.timeOf) : message.timeReceived;
+  if (!validDate(epoch)) {
+    return { label: '' };
+  }
   const date = new Date(epoch);
   return {
     label: `${pad2(date.getHours())}:${pad2(date.getMinutes())}`,

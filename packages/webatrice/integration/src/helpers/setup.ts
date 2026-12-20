@@ -27,6 +27,7 @@ import { afterEach, beforeEach, vi } from 'vitest';
 
 import { rootReducerMap } from '@app/store';
 import { attachResponseHandlers, createStore, games, rooms, server } from '@cockatrice/datatrice';
+import { assertNoUnexpectedFetch } from './thirdPartyFetch';
 
 // Integration tests run in vitest (node) with a mocked WebSocket; they don't
 // mount <DatatriceProvider>, so the harness owns the store directly. Specs
@@ -230,5 +231,8 @@ beforeEach(() => {
 afterEach(() => {
   resetAll();
   vi.clearAllMocks();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   vi.useRealTimers();
+  assertNoUnexpectedFetch();
 });

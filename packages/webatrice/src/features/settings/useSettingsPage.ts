@@ -32,6 +32,11 @@ export function useSettingsPage(sections: readonly SettingsSection[]) {
   );
 
   const onScroll = useCallback(() => {
+    // A jump sets the active section itself; the scroll it causes can clamp at
+    // the bottom and would otherwise highlight a later section.
+    if (flash) {
+      return;
+    }
     const scroller = scrollerRef.current;
     if (!scroller) {
       return;
@@ -44,7 +49,7 @@ export function useSettingsPage(sections: readonly SettingsSection[]) {
     if (next) {
       setActive(next);
     }
-  }, [sections]);
+  }, [sections, flash]);
 
   const jump = useCallback((sectionId: string, groupId?: string) => {
     const scroller = scrollerRef.current;

@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from '../fixtures/test';
 import { E2E_HOST, E2E_HOST_LABEL, registerAndJoinFirstRoom, registerAndReachRooms } from '../fixtures/flows';
+import { isServatrice31 } from '../fixtures/serverVersion';
 import { randomSuffix, randomUser } from '../fixtures/users';
 import { LoginPage, navRailLink } from '../pages';
 
@@ -12,7 +13,7 @@ import { LoginPage, navRailLink } from '../pages';
 // Needs a 3.1 server. Run against Cockatrice master with
 //   SERVATRICE_IMAGE=webatrice-local/servatrice:master-add65ca npm run test:e2e
 // Against the pinned 3.0 release the spec checks that sharing stays hidden.
-const SERVER_IS_3_1 = /master|3\.1/.test(process.env.SERVATRICE_IMAGE ?? '');
+const SERVER_IS_3_1 = isServatrice31();
 
 async function createDeck(page: Page, name: string): Promise<void> {
   await navRailLink(page, 'Decks').click();

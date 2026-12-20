@@ -171,7 +171,9 @@ export default class SortUtil {
       if (cursor == null) {
         return null;
       }
-      const parsed = parseInt(link, 10);
+      // A segment is an array index only when it is all digits: a key like
+      // `2faEnabled` must stay a property lookup.
+      const parsed = /^\d+$/.test(link) ? Number(link) : NaN;
       cursor = Number.isNaN(parsed) ? cursor[link] : cursor[parsed];
     }
     return cursor ?? null;

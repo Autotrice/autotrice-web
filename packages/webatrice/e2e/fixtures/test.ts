@@ -17,8 +17,23 @@ interface E2EFixtures {
   newContext: (options?: BrowserContextOptions) => Promise<BrowserContext>;
 }
 
+// The app is served as a production build, where registerAfterPaint installs
+// its service worker. Playwright's context.route/routeWebSocket cannot see
+// requests a service worker serves, so a reload would let the app reach the
+// network behind the isolation stubs. registerAfterPaint honours this key.
+async function disableServiceWorker(context: BrowserContext): Promise<void> {
+  await context.addInitScript(() => {
+    try {
+      window.localStorage.setItem('sw-disable', '1');
+    } catch {
+      // Storage is unavailable before a document exists; the app treats that as enabled.
+    }
+  });
+}
+
 export const test = base.extend<E2EFixtures>({
   context: async ({ context }, use) => {
+    await disableServiceWorker(context);
     const isolation = await isolateNetwork(context);
     await use(context);
     isolation.assertNoUnexpectedRequests();
@@ -29,6 +44,7 @@ export const test = base.extend<E2EFixtures>({
 
     await use(async (options) => {
       const context = await browser.newContext(options);
+      await disableServiceWorker(context);
       opened.push({ context, isolation: await isolateNetwork(context) });
       return context;
     });

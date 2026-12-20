@@ -86,6 +86,17 @@ describe('useRoom', () => {
     expect(result.current.roomId).toBe(-1);
   });
 
+  it('waits for the room list before deciding an unjoined room is missing', () => {
+    const state = connectedWithRoomsState.rooms!;
+    const { result, store } = setup({ ...connectedWithRoomsState, rooms: { ...state, rooms: {}, joinedRoomIds: {} } }, '1');
+
+    expect(result.current.roomId).toBe(1);
+
+    act(() => store.dispatch(rooms.Actions.joinRoom({ roomInfo: create(ServerInfo_RoomSchema, { roomId: 2 }) })));
+
+    expect(result.current.roomId).toBe(-1);
+  });
+
   it('falls back to roomId -1 and an undefined room for a non-numeric param', () => {
     const { result } = setup(connectedWithRoomsState, 'not-a-number');
 

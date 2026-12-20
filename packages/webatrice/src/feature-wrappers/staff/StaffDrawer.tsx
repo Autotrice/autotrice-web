@@ -29,7 +29,10 @@ export default function StaffDrawer({ label, title, subtitle, actions, onClose, 
           onClose();
         }
       }}
-      className="flex w-[420px] shrink-0 flex-col border-l border-border-subtle bg-bg-surface shadow-pop min-[1400px]:w-[500px]"
+      className={[
+        'flex w-full max-w-[420px] shrink-0 flex-col border-l border-border-subtle bg-bg-surface shadow-pop',
+        'min-[1400px]:max-w-[500px]',
+      ].join(' ')}
     >
       <div className="flex items-start gap-2 border-b border-border-subtle px-4 pb-3 pt-3">
         <div className="flex min-w-0 flex-1 flex-col gap-1">

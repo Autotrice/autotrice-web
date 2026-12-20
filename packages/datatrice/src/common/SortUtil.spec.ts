@@ -38,6 +38,15 @@ describe('sortByField', () => {
     expect(arr.map(x => x.meta.rank)).toEqual([1, 2, 3]);
   });
 
+  it('treats a digit-prefixed key as a property, not an array index', () => {
+    const arr = [
+      { meta: { '2faEnabled': 2 } },
+      { meta: { '2faEnabled': 1 } },
+    ] as { meta: Record<string, number> }[];
+    SortUtil.sortByField(arr, { field: 'meta.2faEnabled', order: App.SortDirection.ASC });
+    expect(arr.map(x => x.meta['2faEnabled'])).toEqual([1, 2]);
+  });
+
   it('throws when field resolves to a non-string, non-number value', () => {
     const arr = [{ data: {} }, { data: {} }];
     expect(() => SortUtil.sortByField(arr, { field: 'data', order: App.SortDirection.ASC })).toThrow(
