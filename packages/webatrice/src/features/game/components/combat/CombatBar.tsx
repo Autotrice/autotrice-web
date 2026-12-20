@@ -145,7 +145,10 @@ export default function CombatBar({ inline = false }: { inline?: boolean }) {
             type="button"
             data-testid="combat-refusal-dismiss"
             aria-label={t('CombatBar.dismissRefusal')}
-            className={cx('flex h-6 w-6 items-center justify-center rounded-ui-sm hover:bg-accent/15 coarse:h-10 coarse:w-10', GAME_FOCUS_RING)}
+            className={cx(
+              'flex h-6 w-6 items-center justify-center rounded-ui-sm hover:bg-accent/15 coarse:h-10 coarse:w-10',
+              GAME_FOCUS_RING,
+            )}
             onClick={dismissRefusal}
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
