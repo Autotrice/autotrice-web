@@ -1,6 +1,6 @@
-import { SOCKATRICE_FEATURES } from '@cockatrice/sockatrice';
+import { SOCKATRICE_FEATURES } from '@autotrice/sockatrice';
 
-import type { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import type { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 export { CLIENT_OPTIONS } from './clientOptions';
 

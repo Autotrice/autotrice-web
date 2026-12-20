@@ -1,6 +1,6 @@
 import { matchPath, useLocation } from 'react-router-dom';
 
-import { server } from '@cockatrice/datatrice';
+import { server } from '@autotrice/data';
 import { isModerator, useAdminLock } from '@app/hooks';
 import { useAppSelector } from '@app/store';
 

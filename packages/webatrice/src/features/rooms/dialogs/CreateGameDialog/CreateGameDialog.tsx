@@ -1,10 +1,13 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { Check, ChevronDown, ChevronRight, Crown, Eye, Heart, Layers, Lock, PackageOpen, Shuffle, Swords, UsersRound } from 'lucide-react';
+import {
+  Boxes, Check, ChevronDown, ChevronRight, Crown, Eye, Heart, Layers, Library, Lock, PackageOpen, Shuffle, Swords,
+  UsersRound,
+} from 'lucide-react';
 
-import { server, type GametypeMap } from '@cockatrice/datatrice';
-import type { CreateGameParams } from '@cockatrice/sockatrice/generated';
+import { server, type GametypeMap } from '@autotrice/data';
+import type { CreateGameParams } from '@autotrice/sockatrice/generated';
 import { Button, Checkbox, SectionLabel, TextInput, Toggle } from '@app/components';
 import { DialogShell } from '@app/dialogs';
 import { useAppSelector } from '@app/store';
@@ -45,6 +48,9 @@ const PRESET_ICONS: Record<PresetId, ReactNode> = {
   prereleaseEvent: <PackageOpen size={18} aria-hidden />,
   draftCommander: <Layers size={18} aria-hidden />,
   sealedCommander: <Crown size={18} aria-hidden />,
+  sealedCommander60: <Layers size={18} aria-hidden />,
+  boxLeague: <Boxes size={18} aria-hidden />,
+  communitySealed: <Library size={18} aria-hidden />,
   draft: <Shuffle size={18} aria-hidden />,
 };
 
@@ -64,6 +70,12 @@ function presetName(t: TFunction, id: PresetId): string {
       return t('CreateGameDialog.preset.draftCommander.name');
     case 'sealedCommander':
       return t('CreateGameDialog.preset.sealedCommander.name');
+    case 'sealedCommander60':
+      return t('CreateGameDialog.preset.sealedCommander60.name');
+    case 'boxLeague':
+      return t('CreateGameDialog.preset.boxLeague.name');
+    case 'communitySealed':
+      return t('CreateGameDialog.preset.communitySealed.name');
     case 'draft':
       return t('CreateGameDialog.preset.draft.name');
   }

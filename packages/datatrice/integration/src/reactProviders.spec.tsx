@@ -1,8 +1,8 @@
 import { render, act, fireEvent, cleanup } from '@testing-library/react';
 import { useStore } from 'react-redux';
 import { createSlice, type Reducer } from '@reduxjs/toolkit';
-import { WebClient } from '@cockatrice/sockatrice';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { WebClient } from '@autotrice/sockatrice';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 import {
   DatatriceProvider,

@@ -1,8 +1,8 @@
 import { act } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { create } from '@bufbuild/protobuf';
-import { listenerMiddleware, rooms, server } from '@cockatrice/datatrice';
-import { Event_RoomSay_RoomMessageType, Event_RoomSaySchema } from '@cockatrice/sockatrice/generated';
+import { listenerMiddleware, rooms, server } from '@autotrice/data';
+import { Event_RoomSay_RoomMessageType, Event_RoomSaySchema } from '@autotrice/sockatrice/generated';
 
 import { connectedWithRoomsState, makeUser, renderWithProviders } from '../__test-utils__';
 import AppAlerts from '../features/shell/alerts/AppAlerts';

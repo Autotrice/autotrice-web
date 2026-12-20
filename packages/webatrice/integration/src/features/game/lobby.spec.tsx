@@ -3,7 +3,7 @@ import { create } from '@bufbuild/protobuf';
 import { describe, expect, it } from 'vitest';
 import { useState } from 'react';
 
-import { games } from '@cockatrice/datatrice';
+import { games } from '@autotrice/data';
 import {
   Command_DeckSelect_ext,
   Command_KickFromGame_ext,
@@ -19,7 +19,7 @@ import {
   ServerInfo_PlayerPropertiesSchema,
   ServerInfo_PlayerSchema,
   ServerInfo_UserSchema,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import GameLobby from '../../../../src/features/game/GameLobby';
 import { connectRaw, store } from '../../helpers/setup';
 import { findAllGameCommands, findLastGameCommand } from '../../helpers/command-capture';

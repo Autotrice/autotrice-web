@@ -4,9 +4,9 @@ import { create } from '@bufbuild/protobuf';
 
 import GamesList from '../../../src/features/rooms/components/GamesList';
 import CreateGameDialog from '../../../src/features/rooms/dialogs/CreateGameDialog/CreateGameDialog';
-import { rooms } from '@cockatrice/datatrice';
-import { ServerInfo_RoomSchema } from '@cockatrice/sockatrice/generated';
-import type { Room as RoomType } from '@cockatrice/datatrice';
+import { rooms } from '@autotrice/data';
+import { ServerInfo_RoomSchema } from '@autotrice/sockatrice/generated';
+import type { Room as RoomType } from '@autotrice/data';
 
 import { renderFeatureScreen, simulateLoggedIn, store } from './helpers';
 
@@ -29,6 +29,7 @@ beforeEach(() => {
 const makeRoom = (): RoomType => ({
   info: { roomId: 1, name: 'Lobby' },
   gametypeMap: {},
+  channels: [],
   order: 0,
   games: {},
   users: {},

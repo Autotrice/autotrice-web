@@ -8,6 +8,11 @@ const SignalActions = {
   gameCreated: createAction<{ roomId: number }>('rooms/gameCreated'),
   createGameFailed: createAction<RoomCommandFailedPayload>('rooms/createGameFailed'),
   roomSayReceived: createAction<{ roomId: number; message: Enriched.Message }>('rooms/roomSayReceived'),
+  channelSayReceived: createAction<{
+    roomId: number;
+    channelId: string;
+    message: Enriched.ChannelMessage;
+  }>('rooms/channelSayReceived'),
 };
 
 export const Actions = { ...roomsSlice.actions, ...SignalActions };

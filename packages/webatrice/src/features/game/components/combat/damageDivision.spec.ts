@@ -1,5 +1,5 @@
 import { create } from '@bufbuild/protobuf';
-import { Response_CombatDamagePlanSchema, ServerInfo_CombatSchema } from '@cockatrice/sockatrice/generated';
+import { Response_CombatDamagePlanSchema, ServerInfo_CombatSchema } from '@autotrice/sockatrice/generated';
 
 import { amountKey, assignmentsWith, divisibleAttackers, divisionProblem } from './damageDivision';
 

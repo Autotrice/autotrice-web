@@ -1,8 +1,8 @@
 import { useId, useMemo } from 'react';
 import { useForkRef } from '@mui/material/utils';
 import { useTranslation } from 'react-i18next';
-import { ZoneName } from '@cockatrice/sockatrice';
-import { games } from '@cockatrice/datatrice';
+import { ZoneName } from '@autotrice/sockatrice';
+import { games } from '@autotrice/data';
 import { useAppSelector } from '@app/store';
 import { useGameId } from '../../ui/GameIdContext';
 import { useAnimationPreference, usePreference, useSnapGridVisible } from '@app/hooks';

@@ -5,7 +5,7 @@ import {
   GameEventContainerSchema,
   GameEventSchema,
   type GameEventContainer,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 
 import { createReplayTimeline } from '@app/services';
 

@@ -1,4 +1,4 @@
-import type { CreateGameParams } from '@cockatrice/sockatrice/generated';
+import { CommanderLimitedPreset, type CreateGameParams } from '@autotrice/sockatrice/generated';
 
 export const DEFAULT_MAX_PLAYERS = 2;
 export const DEFAULT_STARTING_LIFE = 20;
@@ -35,6 +35,8 @@ export interface CreateGameForm {
   draftEvent: boolean;
   /** A sealed Commander event: Commander decks from the sealed pool and one Commander game per pod. */
   sealedCommander: boolean;
+  /** The Commander limited rule set of the event (deck size, singleton, identity...). */
+  commanderPreset: CommanderLimitedPreset;
   /** A prerelease event's Swiss rounds, and (sealed Commander) players per pod. */
   eventRounds: number;
   eventPodSize: number;
@@ -51,6 +53,9 @@ export type PresetId =
   | 'duelCommander'
   | 'prereleaseEvent'
   | 'sealedCommander'
+  | 'sealedCommander60'
+  | 'boxLeague'
+  | 'communitySealed'
   | 'draftCommander'
   | 'draft';
 
@@ -74,6 +79,7 @@ const OPEN_TABLE: PresetFields = {
   prereleaseEvent: false,
   draftEvent: false,
   sealedCommander: false,
+  commanderPreset: CommanderLimitedPreset.COMMANDER_LIMITED_CUSTOM,
 };
 
 export const CREATE_GAME_PRESETS: readonly CreateGamePreset[] = [
@@ -131,6 +137,40 @@ export const CREATE_GAME_PRESETS: readonly CreateGamePreset[] = [
     fields: {
       ...OPEN_TABLE, maxPlayers: 2, startingLifeTotal: 20, prereleaseEvent: true, sealedCommander: true,
       eventRounds: 3, eventPodSize: 4, eventRoundMinutes: 50, eventResumeCode: '',
+      commanderPreset: CommanderLimitedPreset.COMMANDER_SEALED_100,
+    },
+    format: 'any',
+    needsRegistration: false,
+  },
+  {
+    // 60+ card decks with duplicates, the shape Commander limited events actually play.
+    id: 'sealedCommander60',
+    fields: {
+      ...OPEN_TABLE, maxPlayers: 2, startingLifeTotal: 20, prereleaseEvent: true, sealedCommander: true,
+      eventRounds: 3, eventPodSize: 4, eventRoundMinutes: 50, eventResumeCode: '',
+      commanderPreset: CommanderLimitedPreset.COMMANDER_SEALED_60,
+    },
+    format: 'any',
+    needsRegistration: false,
+  },
+  {
+    // The official Commander Box League: a box-sized kit, duplicates, colour identity ignored while building.
+    id: 'boxLeague',
+    fields: {
+      ...OPEN_TABLE, maxPlayers: 2, startingLifeTotal: 20, prereleaseEvent: true, sealedCommander: true,
+      eventRounds: 3, eventPodSize: 4, eventRoundMinutes: 50, eventResumeCode: '',
+      commanderPreset: CommanderLimitedPreset.COMMANDER_BOX_LEAGUE,
+    },
+    format: 'any',
+    needsRegistration: false,
+  },
+  {
+    // The community 100-card variant: a deeper pool with a trading window, then a singleton deck.
+    id: 'communitySealed',
+    fields: {
+      ...OPEN_TABLE, maxPlayers: 2, startingLifeTotal: 20, prereleaseEvent: true, sealedCommander: true,
+      eventRounds: 3, eventPodSize: 4, eventRoundMinutes: 50, eventResumeCode: '',
+      commanderPreset: CommanderLimitedPreset.COMMANDER_SEALED_COMMUNITY_100,
     },
     format: 'any',
     needsRegistration: false,
@@ -172,6 +212,7 @@ export function defaultCreateGameForm(isRegistered: boolean): CreateGameForm {
     eventPodSize: 4,
     eventRoundMinutes: 50,
     eventResumeCode: '',
+    commanderPreset: CommanderLimitedPreset.COMMANDER_LIMITED_CUSTOM,
   };
 }
 
@@ -323,6 +364,7 @@ export function toCreateGameParams(form: CreateGameForm, isJudge: boolean): Crea
       Math.max(EVENT_ROUND_MINUTES_RANGE.min, form.eventRoundMinutes || 50),
     ),
     eventResumeCode: form.eventResumeCode.trim(),
+    commanderPreset: form.commanderPreset,
   };
 }
 

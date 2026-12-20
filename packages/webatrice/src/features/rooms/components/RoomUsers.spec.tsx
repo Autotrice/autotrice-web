@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { create } from '@bufbuild/protobuf';
-import { rooms } from '@cockatrice/datatrice';
-import { ServerInfo_GameSchema, ServerInfo_User_UserLevelFlag as Level } from '@cockatrice/sockatrice/generated';
+import { rooms } from '@autotrice/data';
+import { ServerInfo_GameSchema, ServerInfo_User_UserLevelFlag as Level } from '@autotrice/sockatrice/generated';
 
 import { connectedWithRoomsState, makeUser, renderWithProviders } from '../../../__test-utils__';
 import type { RootState } from '../../../store';

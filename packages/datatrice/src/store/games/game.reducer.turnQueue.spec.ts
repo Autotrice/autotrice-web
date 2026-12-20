@@ -1,5 +1,5 @@
 import { create } from '@bufbuild/protobuf';
-import { Event_GameStateChangedSchema } from '@cockatrice/sockatrice/generated';
+import { Event_GameStateChangedSchema } from '@autotrice/sockatrice/generated';
 
 import { makeGameEntry, makeState } from '../../testing/fixtures/games';
 import { Actions } from './game.actions';

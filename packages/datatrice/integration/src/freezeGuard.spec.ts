@@ -1,5 +1,5 @@
 import { create, isMessage } from '@bufbuild/protobuf';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 import { attachResponseHandlers, createStore, games } from '../../src';
 import {
@@ -21,7 +21,7 @@ import {
   ServerInfo_PlayerSchema,
   ServerInfo_RoomSchema,
   ServerInfo_UserSchema,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 
 // Integration: positive control for the dev-only freezeMessagesMiddleware.
 // Drives the response bridge (the same handler methods the wire path calls)

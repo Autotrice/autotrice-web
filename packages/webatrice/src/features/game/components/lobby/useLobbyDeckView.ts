@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react';
 
-import { games } from '@cockatrice/datatrice';
-import { useWebClient } from '@cockatrice/datatrice/react';
+import { games } from '@autotrice/data';
+import { useWebClient } from '@autotrice/data/react';
 import { useAppSelector } from '@app/store';
 
 import {

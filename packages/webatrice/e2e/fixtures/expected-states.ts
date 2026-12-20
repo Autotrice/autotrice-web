@@ -2,12 +2,12 @@
 // the live redux store from Playwright; these are exported instead as
 // the small set of structural assertions e2e specs use against the DOM
 // (room name, default room id, server message snippet, etc.) and a few
-// composed shapes pulled from `@cockatrice/datatrice/testing` for any
+// composed shapes pulled from `@autotrice/data/testing` for any
 // future spec that does pop the store hatch via `window.__REDUX_STORE__`.
 //
 // Keep this file thin: most spec-level assertions live in the spec.
 
-import { makeRoom, makeUser } from '@cockatrice/datatrice/testing';
+import { makeRoom, makeUser } from '@autotrice/data/testing';
 
 export const DEFAULT_ROOM_NAME = 'Magic - General';
 

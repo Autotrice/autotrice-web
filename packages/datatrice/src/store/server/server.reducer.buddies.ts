@@ -1,5 +1,5 @@
 import { CaseReducer, PayloadAction } from '@reduxjs/toolkit';
-import { ServerInfo_User } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_User } from '@autotrice/sockatrice/generated';
 import { ServerState } from './server.interfaces';
 
 export const buddyReducers = {

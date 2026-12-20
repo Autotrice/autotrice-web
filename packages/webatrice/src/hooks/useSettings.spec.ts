@@ -25,7 +25,13 @@ vi.mock('@app/services', () => ({
 
 vi.mock('@app/types', () => ({
   APP_USER: '*app',
-  PREFERENCE_DEFAULTS: { playToStack: true, soundEnabled: false, messageMacros: [], themeName: 'graphite' },
+  PREFERENCE_DEFAULTS: {
+    playToStack: true,
+    soundEnabled: false,
+    payCostsAutomatically: true,
+    messageMacros: [],
+    themeName: 'graphite',
+  },
 }));
 
 // Each spec resets module state so the shared store starts fresh.
@@ -213,5 +219,14 @@ describe('getPreferencesSnapshot', () => {
     await useSettingsModule.getSettings();
 
     expect(useSettingsModule.getPreferencesSnapshot().soundEnabled).toBe(true);
+  });
+
+  test('pays costs automatically by default, and a stored false round-trips', async () => {
+    expect(useSettingsModule.getPreferencesSnapshot().payCostsAutomatically).toBe(true);
+
+    storedSetting = { user: '*app', payCostsAutomatically: false, save: mockSave };
+    await useSettingsModule.getSettings();
+
+    expect(useSettingsModule.getPreferencesSnapshot().payCostsAutomatically).toBe(false);
   });
 });

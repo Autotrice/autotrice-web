@@ -1,10 +1,15 @@
 import { create } from '@bufbuild/protobuf';
 
 import { createStore } from '../store/createStore';
-import { ServerInfo_GameSchema, ServerInfo_RoomSchema, ServerInfo_UserSchema } from '@cockatrice/sockatrice/generated';
+import {
+  Event_RoomChannelSaySchema,
+  ServerInfo_GameSchema,
+  ServerInfo_RoomSchema,
+  ServerInfo_UserSchema,
+} from '@autotrice/sockatrice/generated';
 import { Actions as RoomsActions } from '../store/rooms/rooms.actions';
 import { RoomResponseImpl } from './RoomResponseImpl';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 function setup() {
   const store = createStore();
@@ -60,6 +65,18 @@ describe('RoomResponseImpl', () => {
     expect(dispatch).toHaveBeenCalledWith(RoomsActions.roomSayReceived({ roomId: 3, message }));
   });
 
+  it('addChannelMessage dispatches channelSayReceived for the ignore-list listener', () => {
+    const { impl, dispatch } = setup();
+    const message = {
+      ...create(Event_RoomChannelSaySchema, { channelId: 'deck-discussion', name: 'alice', message: 'hi' }),
+      timeReceived: 123,
+    };
+    impl.addChannelMessage(3, 'deck-discussion', message);
+    expect(dispatch).toHaveBeenCalledWith(
+      RoomsActions.channelSayReceived({ roomId: 3, channelId: 'deck-discussion', message }),
+    );
+  });
+
   it('roomSayFailed dispatches the roomSayFailed action with a receive time', () => {
     const { impl, dispatch } = setup();
     impl.roomSayFailed(3, 'hello', 18, WebsocketTypes.CommandFailure.Timeout);
@@ -67,6 +84,22 @@ describe('RoomResponseImpl', () => {
       type: RoomsActions.roomSayFailed.type,
       payload: {
         roomId: 3, message: 'hello', responseCode: 18, failure: WebsocketTypes.CommandFailure.Timeout, timeReceived: expect.any(Number),
+      },
+    });
+  });
+
+  it('channelSayFailed dispatches the channelSayFailed action with a receive time', () => {
+    const { impl, dispatch } = setup();
+    impl.channelSayFailed(3, 'rules', 'hello', 18, WebsocketTypes.CommandFailure.Timeout);
+    expect(dispatch).toHaveBeenCalledWith({
+      type: RoomsActions.channelSayFailed.type,
+      payload: {
+        roomId: 3,
+        channelId: 'rules',
+        message: 'hello',
+        responseCode: 18,
+        failure: WebsocketTypes.CommandFailure.Timeout,
+        timeReceived: expect.any(Number),
       },
     });
   });

@@ -15,7 +15,7 @@ import {
   ServerMessage_MessageType,
   SessionEvent,
   SessionEventSchema,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import { getMockWebSocket } from './setup';
 
 export function make<S extends GenMessage<any>>(

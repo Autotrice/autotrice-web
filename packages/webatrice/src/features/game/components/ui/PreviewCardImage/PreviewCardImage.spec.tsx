@@ -48,6 +48,14 @@ describe('PreviewCardImage', () => {
     expect(plain.container.querySelector('.foil-layer')).toBeNull();
   });
 
+  it('keeps the portrait frame for a sideways card when the inspector asks for portrait (#1752)', async () => {
+    render(<PreviewCardImage src="battle.jpg" name="Invasion of Tarkir" orientation="portrait" />);
+    await act(async () => {});
+    expect(sideways()).toBeNull();
+    expect(lookupCardsCached).not.toHaveBeenCalled();
+    expect(screen.getByRole('presentation')).toHaveStyle({ aspectRatio: '5 / 7' });
+  });
+
   it('leaves a portrait card as it is', async () => {
     render(<PreviewCardImage src="bears.jpg" name="Grizzly Bears" />);
     await waitFor(() => expect(lookupCardsCached).toHaveBeenCalledWith(['Grizzly Bears'], expect.any(AbortSignal)));

@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { generatePath, useLocation, useNavigate } from 'react-router-dom';
 
-import { server } from '@cockatrice/datatrice';
+import { server } from '@autotrice/data';
 import { useReportIssue } from '@app/dialogs';
 import { useAppSelector } from '@app/store';
 import { usePhaseTrackPinnedSetting, usePreference, useSignOut, useSnapGridSetting, useUnreadCounts } from '@app/hooks';

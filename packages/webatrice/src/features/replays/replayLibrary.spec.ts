@@ -1,5 +1,5 @@
 import { create } from '@bufbuild/protobuf';
-import { ServerInfo_ReplayMatchSchema, ServerInfo_ReplaySchema } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_ReplayMatchSchema, ServerInfo_ReplaySchema } from '@autotrice/sockatrice/generated';
 import { REPLAY_LIBRARY_ROOT, ReplayFileDTO, type ReplayOrigin } from '@app/services';
 
 import {

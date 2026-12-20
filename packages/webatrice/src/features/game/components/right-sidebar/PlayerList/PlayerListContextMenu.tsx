@@ -2,7 +2,7 @@ import { memo, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 
-import type { ServerInfo_User } from '@cockatrice/sockatrice/generated';
+import type { ServerInfo_User } from '@autotrice/sockatrice/generated';
 import { Menu, MenuSeparator, type MenuAnchor } from '@app/components';
 
 import type { ContextMenuItem } from '../../context-menus/ContextMenu/ContextMenu';

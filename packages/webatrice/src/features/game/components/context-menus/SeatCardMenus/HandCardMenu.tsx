@@ -1,8 +1,8 @@
 import { usePreference } from '@app/hooks';
 import { useTranslation } from 'react-i18next';
 import { useMemo } from 'react';
-import { ZoneName } from '@cockatrice/sockatrice';
-import { games } from '@cockatrice/datatrice';
+import { ZoneName } from '@autotrice/sockatrice';
+import { games } from '@autotrice/data';
 import { useAppSelector } from '@app/store';
 
 import { useCanActFor } from '../../ui/CardVisualStateContext';

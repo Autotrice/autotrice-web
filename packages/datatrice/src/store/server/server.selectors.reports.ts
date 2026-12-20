@@ -1,5 +1,5 @@
 import { createSelector } from '@reduxjs/toolkit';
-import type { ServerInfo_Report } from '@cockatrice/sockatrice/generated';
+import type { ServerInfo_Report } from '@autotrice/sockatrice/generated';
 
 import { ServerState, ServerStateReports } from './server.interfaces';
 import { initialReportsState } from './server.reducer.reports';

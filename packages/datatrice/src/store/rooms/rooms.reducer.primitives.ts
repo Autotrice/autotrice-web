@@ -1,6 +1,6 @@
 import { CaseReducer, PayloadAction } from '@reduxjs/toolkit';
 import { Enriched } from '../../types';
-import { ServerInfo_Room } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_Room } from '@autotrice/sockatrice/generated';
 
 import { RoomsState } from './rooms.interfaces';
 
@@ -28,12 +28,14 @@ export const primitiveReducers = {
     if (preserveGamesAndUsers && existing) {
       existing.info = info;
       existing.gametypeMap = gametypeMap;
+      existing.channels = info.channelList.slice();
       existing.order = order;
       return;
     }
     state.rooms[roomId] = {
       info,
       gametypeMap,
+      channels: info.channelList.slice(),
       order,
       games: {},
       users: {},

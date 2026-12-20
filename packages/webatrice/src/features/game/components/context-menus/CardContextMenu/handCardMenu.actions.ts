@@ -1,5 +1,5 @@
 
-import { ZoneName, type ZoneNameValue } from '@cockatrice/sockatrice';
+import { ZoneName, type ZoneNameValue } from '@autotrice/sockatrice';
 import type { TFunction } from 'i18next';
 
 import type { SeatCardMenuState } from '../../../hooks/dialogs/gameDialogs.types';

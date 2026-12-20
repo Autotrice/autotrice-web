@@ -4,7 +4,7 @@ import {
   ServerInfo_DeckStorage_FolderSchema,
   ServerInfo_DeckStorage_TreeItemSchema,
   type ServerInfo_DeckStorage_TreeItem,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 
 import { deckVisibility, findDeckFile, flattenFolder, formatDeckAge, storedBannerProvider } from './deckTree';
 

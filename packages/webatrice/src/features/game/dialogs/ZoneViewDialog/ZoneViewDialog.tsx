@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useForkRef } from '@mui/material/utils';
-import { ZoneName, isBuiltinZone } from '@cockatrice/sockatrice';
-import { useWebClient } from '@cockatrice/datatrice/react';
+import { ZoneName, isBuiltinZone } from '@autotrice/sockatrice';
+import { useWebClient } from '@autotrice/data/react';
 
 import { usePreference, useSettings } from '@app/hooks';
 

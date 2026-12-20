@@ -1,8 +1,8 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { useLocation } from 'react-router-dom';
 
-import { rooms, server } from '@cockatrice/datatrice';
-import { ServerInfo_User_UserLevelFlag as Level } from '@cockatrice/sockatrice/generated';
+import { rooms, server } from '@autotrice/data';
+import { ServerInfo_User_UserLevelFlag as Level } from '@autotrice/sockatrice/generated';
 import { connectedState, connectedWithRoomsState, makeUser, renderWithProviders } from '../../__test-utils__';
 import { PlayBadgeMode, PREFERENCE_DEFAULTS, RouteEnum } from '@app/types';
 

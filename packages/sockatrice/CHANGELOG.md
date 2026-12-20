@@ -1,4 +1,4 @@
-# @cockatrice/sockatrice
+# @autotrice/sockatrice
 
 ## 4.3.0
 

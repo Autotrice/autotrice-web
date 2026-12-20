@@ -1,6 +1,6 @@
 import { act } from '@testing-library/react';
 
-import { server } from '@cockatrice/datatrice';
+import { server } from '@autotrice/data';
 
 import { connectedState, createMockWebClient, renderWithProviders } from '../../../__test-utils__';
 import { saveTextFile } from '../browserHandoff';

@@ -9,10 +9,10 @@
 // spec needs updating. Assertions are on the wire (`webClient.request.game.*`).
 
 import { act, fireEvent, screen, within } from '@testing-library/react';
-import { Phase } from '@cockatrice/datatrice';
-import { makeArrow, makeCard } from '@cockatrice/datatrice/testing';
-import { ZoneName } from '@cockatrice/sockatrice';
-import { CardAttribute } from '@cockatrice/sockatrice/generated';
+import { Phase } from '@autotrice/data';
+import { makeArrow, makeCard } from '@autotrice/data/testing';
+import { ZoneName } from '@autotrice/sockatrice';
+import { CardAttribute } from '@autotrice/sockatrice/generated';
 
 import { ArrowColor, PREFERENCE_DEFAULTS } from '@app/types';
 import { usePreference } from '../../hooks/useSettings';

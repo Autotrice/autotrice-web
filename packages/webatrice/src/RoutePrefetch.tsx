@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { server } from '@cockatrice/datatrice';
+import { server } from '@autotrice/data';
 import { useAppSelector } from '@app/store';
 import { lazyRoutes, prefetchRoutes } from './lazyRoutes';
 import { scheduleRoutePrefetch } from './utils/lazyRoute';

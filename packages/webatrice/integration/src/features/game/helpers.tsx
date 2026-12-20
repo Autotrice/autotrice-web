@@ -15,9 +15,9 @@ import {
   ServerInfo_UserSchema,
   ServerInfo_ZoneSchema,
   type ServerInfo_Zone,
-} from '@cockatrice/sockatrice/generated';
-import { games, server } from '@cockatrice/datatrice';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+} from '@autotrice/sockatrice/generated';
+import { games, server } from '@autotrice/data';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 import { store } from '../../helpers/setup';
 

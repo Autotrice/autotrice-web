@@ -8,6 +8,7 @@ import {
   Command_JoinGame_ext,
   Command_JoinGameSchema,
   Command_LeaveRoom_ext,
+  Command_RoomChannelSay_ext,
   Command_RoomSay_ext,
   Response_ResponseCode,
 } from '../../generated';
@@ -16,6 +17,7 @@ import { createGame } from './createGame';
 import { joinGame } from './joinGame';
 import { leaveRoom } from './leaveRoom';
 import { roomSay } from './roomSay';
+import { roomChannelSay } from './roomChannelSay';
 import { create } from '@bufbuild/protobuf';
 import { CommandFailure } from '../../types/CommandFailure';
 import { StatusEnum } from '../../types/StatusEnum';
@@ -193,5 +195,48 @@ describe('roomSay', () => {
     roomSay(2, 'hello');
     invokeOnError(Response_ResponseCode.RespContextError);
     expect(WebClient.instance.response.room.roomSayFailed).not.toHaveBeenCalled();
+  });
+});
+
+describe('roomChannelSay', () => {
+
+  it('calls sendRoomCommand with the channel id and trimmed message', () => {
+    roomChannelSay(2, 'rules', '  hello  ');
+    expect(WebClient.instance.protobuf.sendRoomCommand).toHaveBeenCalledWith(
+      2,
+      Command_RoomChannelSay_ext,
+      expect.objectContaining({ channelId: 'rules', message: 'hello' }),
+      expect.any(Object),
+    );
+  });
+
+  it('does not call sendRoomCommand when message is blank', () => {
+    roomChannelSay(2, 'rules', '   ');
+    expect(WebClient.instance.protobuf.sendRoomCommand).not.toHaveBeenCalled();
+  });
+
+  it('reports a flood rejection with the channel and unsent message', () => {
+    roomChannelSay(2, 'rules', '  hello  ');
+    invokeResponseCode(Response_ResponseCode.RespChatFlood);
+    expect(WebClient.instance.response.room.channelSayFailed).toHaveBeenCalledWith(
+      2, 'rules', 'hello', Response_ResponseCode.RespChatFlood,
+    );
+  });
+
+  it('reports a message the server never answered with the transport reason', () => {
+    WebClient.instance.status = StatusEnum.RECONNECTING;
+    roomChannelSay(2, 'rules', 'hello');
+    invokeOnError(Response_ResponseCode.RespNotConnected, {}, CommandFailure.Disconnected);
+    WebClient.instance.status = StatusEnum.DISCONNECTED;
+    expect(WebClient.instance.response.room.channelSayFailed).toHaveBeenCalledWith(
+      2, 'rules', 'hello', Response_ResponseCode.RespNotConnected, CommandFailure.Disconnected,
+    );
+  });
+
+  it('does not report a message failed because the session ended, whose state is already reset', () => {
+    WebClient.instance.status = StatusEnum.DISCONNECTED;
+    roomChannelSay(2, 'rules', 'hello');
+    invokeOnError(Response_ResponseCode.RespNotConnected, {}, CommandFailure.Disconnected);
+    expect(WebClient.instance.response.room.channelSayFailed).not.toHaveBeenCalled();
   });
 });

@@ -1,28 +1,31 @@
 name: Release
 
-# Sole owner of @cockatrice/sockatrice + @cockatrice/datatrice on GH Packages
-# and of the @cockatrice/webatrice@<v> GitHub Release that deploy.yml consumes.
+# Sole owner of @autotrice/sockatrice + @autotrice/data on GH Packages
+# and of the @autotrice/web@<v> GitHub Release that deploy.yml consumes.
 # Version PR maintenance lives in changesets.yml.
 #
-# Detection signal is per-package CHANGELOG.md diff vs HEAD~1: only
-# `changeset version` writes those files, so a CHANGELOG change on master is
-# the precise signal that the package was in the Version PR just merged.
+# Two independent release streams:
+#   - libraries: detection signal is per-package CHANGELOG.md diff vs HEAD~1.
+#     Only `changeset version` writes those files, so a CHANGELOG change is the
+#     precise signal that the package was in the Version PR just merged.
+#   - app: every merge that touches app inputs cuts a beta pre-release
+#     `X.Y.Z-beta.N`. The version is derived, never committed: X.Y.Z is the
+#     next semantic version from the conventional commits since the last
+#     `prod-*` tag, N the commit count since it (scripts/release/semver.mjs).
+#     Promoting to prod (promote.yml) pushes `prod-X.Y.Z`.
 #
-# No workflow_dispatch — recovery from a failed publish is "Re-run all jobs"
-# in the Actions UI.
+# Runs after Web Tests because that is the workflow that runs on every main
+# push (CI is dispatch-only). No workflow_dispatch: recovery from a failed
+# publish is "Re-run all jobs" in the Actions UI.
 
 on:
   workflow_run:
-    workflows: [CI]
+    workflows: [Web Tests]
     types: [completed]
-    branches: [master]
+    branches: [main]
 
 permissions:
   contents: read
-
-concurrency:
-  group: release
-  cancel-in-progress: false
 
 jobs:
   detect:
@@ -32,7 +35,7 @@ jobs:
     outputs:
       sockatriceReleased: ${{ steps.filter.outputs.sockatriceReleased }}
       datatriceReleased: ${{ steps.filter.outputs.datatriceReleased }}
-      webatriceReleased: ${{ steps.filter.outputs.webatriceReleased }}
+      appRelease: ${{ steps.filter.outputs.appRelease }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -56,13 +59,25 @@ jobs:
           filters: |
             sockatriceReleased: ['packages/sockatrice/CHANGELOG.md']
             datatriceReleased: ['packages/datatrice/CHANGELOG.md']
-            webatriceReleased: ['packages/webatrice/CHANGELOG.md']
+            appRelease:
+              - 'packages/webatrice/**'
+              - 'packages/sockatrice/**'
+              - 'packages/datatrice/**'
+              - 'vendor/cockatrice/libcockatrice_protocol/**'
+              - 'tsconfig.base.json'
+              - 'turbo.json'
+              - 'package.json'
+              - 'package-lock.json'
+              - '.npmrc'
 
   libraries:
     name: Publish libraries
     needs: [detect]
     if: ${{ needs.detect.outputs.sockatriceReleased == 'true' || needs.detect.outputs.datatriceReleased == 'true' }}
     runs-on: ubuntu-latest
+    concurrency:
+      group: release-libraries
+      cancel-in-progress: false
     permissions:
       contents: write
       packages: write
@@ -83,14 +98,14 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
           registry-url: https://npm.pkg.github.com
-          scope: '@cockatrice'
+          scope: '@autotrice'
 
       - name: Install packages (skip prebuild)
         uses: ./.github/actions/install-packages
         with:
           prebuild-webatrice: 'false'
 
-      # datatrice's prepack dts build resolves @cockatrice/sockatrice/types
+      # datatrice's prepack dts build resolves @autotrice/sockatrice/types
       # through the workspace symlink, so sockatrice's dist/ must exist first.
       # Build fresh (no cache): a publish must never consume a stale or partial
       # cached dist — a declaration-less dist fails datatrice's prepack dts build.
@@ -101,7 +116,7 @@ jobs:
 
       - name: Publish to GitHub Packages
         id: changesets
-        uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51  # v2.1.2
+        uses: changesets/action@a45c4d594aa4e2c509dc14a9f2b3b67ba3780d0d  # v1.9.0 (v2 needs Changesets CLI v3; the repo is on CLI v2)
         with:
           publish: npx changeset publish
         env:
@@ -139,8 +154,13 @@ jobs:
   app:
     name: Release app
     needs: [detect]
-    if: ${{ needs.detect.outputs.webatriceReleased == 'true' }}
+    if: ${{ needs.detect.outputs.appRelease == 'true' }}
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+    concurrency:
+      group: release-app
+      cancel-in-progress: false
     permissions:
       contents: write
       attestations: write
@@ -150,6 +170,9 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
+          # Full history and tags: the app version is derived from the last
+          # `prod-*` tag and the commit count since it.
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Setup Node
@@ -172,17 +195,34 @@ jobs:
         with:
           cache: 'false'
 
+      # VITE_SERVER_URL locks the hosted client to its game server; without it a
+      # client served from its own domain looks for the server on that domain.
       - name: Build app
-        run: npm run -w @cockatrice/webatrice build
+        env:
+          VITE_SERVER_URL: ${{ vars.VITE_SERVER_URL }}
+        run: npm run -w @autotrice/web build
+
+      # Derived version, nothing is committed (docs/releasing.md, #552): the
+      # next semantic version from the conventional commits since the last
+      # `prod-*` tag, as a beta pre-release `X.Y.Z-beta.N` (N = commits since
+      # that tag). Promote turns it into the prod release `X.Y.Z`.
+      - name: Compute release version
+        id: version
+        run: |
+          set -eu
+          node scripts/release/semver.mjs version --channel beta --json > version.out.json
+          VERSION="$(jq -r .version version.out.json)"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          jq -r '"App version `\(.version)` (last prod `\(.lastProd)`, \(.count) commits since, \(.level) bump)"' version.out.json >> "$GITHUB_STEP_SUMMARY"
 
       - name: Build release artifact
         id: meta
         run: |
-          VERSION=$(node -p "require('./packages/webatrice/package.json').version")
-          ARCHIVE="webatrice-${VERSION}.tar.gz"
+          VERSION="${{ steps.version.outputs.version }}"
+          ARCHIVE="autotrice-web-${VERSION}.tar.gz"
           tar -czf "$ARCHIVE" -C packages/webatrice build
           {
-            echo "tag=@cockatrice/webatrice@${VERSION}"
+            echo "tag=@autotrice/web@${VERSION}"
             echo "archive=${ARCHIVE}"
           } >> "$GITHUB_OUTPUT"
 
@@ -207,3 +247,17 @@ jobs:
             echo "- ${{ steps.meta.outputs.tag }} ([release](${{ github.server_url }}/${{ github.repository }}/releases/tag/${{ steps.meta.outputs.tag }}))"
             echo "- Commit: \`$(git rev-parse HEAD)\`"
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # Every app release goes to stage first. Prod is only reached by promoting a
+  # `prod-<version>` tag (promote.yml -> deploy-prod.yml), and the `prod`
+  # environment's reviewer gate stands in front of that.
+  deploy-stage:
+    name: Deploy app to stage
+    needs: [app]
+    uses: ./.github/workflows/deploy.yml
+    # The deploy job reads its environment's secrets (CLOUDFLARE_API_TOKEN, the
+    # droplet SSH key); a called workflow only sees secrets passed on to it.
+    secrets: inherit
+    with:
+      environment: stage
+      tag: ${{ needs.app.outputs.tag }}

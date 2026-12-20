@@ -2,7 +2,7 @@ import { useCallback, useState, type CSSProperties, type ReactNode } from 'react
 import { ArrowDown, ArrowUp, Gavel, Info, Link } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import type { Game, Room } from '@cockatrice/datatrice';
+import type { Game, Room } from '@autotrice/data';
 import { Menu, MenuItem, MenuSeparator, VirtualRows } from '@app/components';
 import { AlertDialog, ConfirmDialog } from '@app/dialogs';
 

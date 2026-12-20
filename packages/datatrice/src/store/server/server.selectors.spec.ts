@@ -17,9 +17,9 @@ import {
   Response_ResponseCode,
   ServerInfo_DeckShareSummarySchema,
   ServerInfo_User_UserLevelFlag,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import { ServerCapability } from './server.capabilities';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 import { EMPTY_LATENCY, HEALTHY_CONNECTION_HEALTH } from './server.reducer.connection';
 
 function rootState(server: ServerState) {
@@ -406,6 +406,13 @@ describe('Selectors', () => {
     const b = Selectors.getPrivateMessagesForUser(rootState(state), 'Carol');
     expect(a).toEqual([]);
     expect(a).toBe(b);
+  });
+
+  it('getPrivateChatHistory → returns the stored entry and undefined for an unknown peer', () => {
+    const entry = { state: 'loaded' as const, hasMore: true, oldestTime: 42 };
+    const state = makeServerState({ privateChatHistory: { Bob: entry } });
+    expect(Selectors.getPrivateChatHistory(rootState(state), 'Bob')).toBe(entry);
+    expect(Selectors.getPrivateChatHistory(rootState(state), 'Carol')).toBeUndefined();
   });
 
   it('getPrivateConversation → slots notices between messages by position', () => {

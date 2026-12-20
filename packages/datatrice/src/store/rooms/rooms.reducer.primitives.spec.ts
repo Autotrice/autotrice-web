@@ -1,5 +1,5 @@
-﻿import { create } from '@bufbuild/protobuf';
-import { ServerInfo_RoomSchema } from '@cockatrice/sockatrice/generated';
+import { create } from '@bufbuild/protobuf';
+import { ServerInfo_RoomSchema } from '@autotrice/sockatrice/generated';
 
 import { roomsReducer } from './rooms.reducer';
 import { Actions } from './rooms.actions';

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type RefObject } from 'react';
-import { ZoneName } from '@cockatrice/sockatrice';
+import { ZoneName } from '@autotrice/sockatrice';
 
 import { rgbaToCss, type ColorRGBA } from '@app/types';
 import type { ArrowTarget } from '../components/ui/PlayerBoard/playerBoard.types';

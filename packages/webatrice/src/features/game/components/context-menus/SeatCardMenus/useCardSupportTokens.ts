@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
-import { games } from '@cockatrice/datatrice';
-import { peekCardSupport, type CardSupport, type CardSupportToken, type QueryCardSupportArgs } from '@cockatrice/sockatrice';
+import { games } from '@autotrice/data';
+import { peekCardSupport, type CardSupport, type CardSupportToken, type QueryCardSupportArgs } from '@autotrice/sockatrice';
 import { useAppSelector } from '@app/store';
 
 import { supportsCardSupportQuery } from '../../CardPreviewPane/CardSupportBadge';

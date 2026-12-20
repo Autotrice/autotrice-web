@@ -1,6 +1,6 @@
 import { fireEvent, screen, within } from '@testing-library/react';
-import { Phase } from '@cockatrice/datatrice';
-import { makeGameEntry, makePlayerEntry, makePlayerProperties } from '@cockatrice/datatrice/testing';
+import { Phase } from '@autotrice/data';
+import { makeGameEntry, makePlayerEntry, makePlayerProperties } from '@autotrice/data/testing';
 
 import { createMockWebClient, renderWithProviders } from '../../../../__test-utils__';
 import GameMenu from './GameMenu';

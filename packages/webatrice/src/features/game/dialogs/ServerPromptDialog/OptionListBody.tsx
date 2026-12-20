@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import type { ServerInfo_Prompt } from '@cockatrice/sockatrice/generated';
+import type { ServerInfo_Prompt } from '@autotrice/sockatrice/generated';
 
 import { cx } from '@app/utils';
 

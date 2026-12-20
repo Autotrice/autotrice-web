@@ -64,6 +64,12 @@ export const userInterfaceSection: SettingsSection = {
           control: { kind: 'toggle', key: 'autoTargetOnCast' },
         },
         {
+          id: 'payCostsAutomatically',
+          labelKey: 'SettingsUserInterface.payCostsAutomatically.label',
+          descriptionKey: 'SettingsUserInterface.payCostsAutomatically.description',
+          control: { kind: 'toggle', key: 'payCostsAutomatically' },
+        },
+        {
           id: 'showDragSelectionCount',
           labelKey: 'SettingsUserInterface.showDragSelectionCount.label',
           control: { kind: 'toggle', key: 'showDragSelectionCount' },
@@ -78,6 +84,12 @@ export const userInterfaceSection: SettingsSection = {
           labelKey: 'SettingsUserInterface.keepGameChatFocus.label',
           descriptionKey: 'SettingsUserInterface.keepGameChatFocus.description',
           control: { kind: 'toggle', key: 'keepGameChatFocus' },
+        },
+        {
+          id: 'startingHandSize',
+          labelKey: 'SettingsUserInterface.startingHandSize.label',
+          descriptionKey: 'SettingsUserInterface.startingHandSize.description',
+          control: { kind: 'number', key: 'startingHandSize', min: 1, max: 99 },
         },
       ],
     },

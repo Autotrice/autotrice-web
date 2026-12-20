@@ -1,6 +1,6 @@
 import { withEventTime, type EventTime } from './game.actionTime';
 import { CaseReducer, PayloadAction } from '@reduxjs/toolkit';
-import { Event_GameJoined, ServerInfo_Game, ServerInfo_GameSchema } from '@cockatrice/sockatrice/generated';
+import { Event_GameJoined, ServerInfo_Game, ServerInfo_GameSchema } from '@autotrice/sockatrice/generated';
 import { cloneWith } from '../../common';
 import { Enriched } from '../../types';
 import { GamesState } from './game.interfaces';

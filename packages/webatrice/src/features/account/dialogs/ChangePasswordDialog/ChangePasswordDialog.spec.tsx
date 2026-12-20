@@ -1,6 +1,6 @@
 import { act, fireEvent, screen } from '@testing-library/react';
-import { Response_ResponseCode } from '@cockatrice/sockatrice/generated';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { Response_ResponseCode } from '@autotrice/sockatrice/generated';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 import { connectedState, renderWithProviders } from '../../../../__test-utils__';
 import ChangePasswordDialog from './ChangePasswordDialog';

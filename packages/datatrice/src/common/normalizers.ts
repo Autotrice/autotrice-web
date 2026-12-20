@@ -5,7 +5,7 @@ import {
   ServerInfo_GameType,
   ServerInfo_Room,
   ServerInfo_User,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 
 export function normalizeGametypeMap(gametypeList: ServerInfo_GameType[]): Enriched.GametypeMap {
   return gametypeList.reduce<Enriched.GametypeMap>((map, type) => {
@@ -31,6 +31,7 @@ export function normalizeRoomInfo(roomInfo: ServerInfo_Room): Enriched.Room {
   return {
     info: roomInfo,
     gametypeMap,
+    channels: [...roomInfo.channelList],
     order: 0,
     games,
     users,

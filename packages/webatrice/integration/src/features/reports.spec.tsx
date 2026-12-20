@@ -26,10 +26,10 @@ import {
   ServerInfo_ReportSchema,
   ServerInfo_UserSchema,
   ServerInfo_User_UserLevelFlag,
-} from '@cockatrice/sockatrice/generated';
-import { PROTOCOL_VERSION } from '@cockatrice/sockatrice';
-import { games, server } from '@cockatrice/datatrice';
-import { Event_GameSaySchema, Event_GameSay_ext, Event_LeaveSchema, Event_Leave_ext } from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
+import { PROTOCOL_VERSION } from '@autotrice/sockatrice';
+import { games, server } from '@autotrice/data';
+import { Event_GameSaySchema, Event_GameSay_ext, Event_LeaveSchema, Event_Leave_ext } from '@autotrice/sockatrice/generated';
 
 import { ReportUserProvider, useReportUser } from '@app/dialogs';
 import { MyReports, ReportQueue } from '@app/features/reports';

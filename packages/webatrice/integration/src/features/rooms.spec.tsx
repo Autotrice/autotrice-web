@@ -4,8 +4,8 @@ import { screen } from '@testing-library/react';
 import { create } from '@bufbuild/protobuf';
 
 import { Room } from '@app/features/rooms';
-import { rooms } from '@cockatrice/datatrice';
-import { ServerInfo_RoomSchema } from '@cockatrice/sockatrice/generated';
+import { rooms } from '@autotrice/data';
+import { ServerInfo_RoomSchema } from '@autotrice/sockatrice/generated';
 
 import { renderFeatureScreen, simulateLoggedIn, store } from './helpers';
 

@@ -1,7 +1,7 @@
 import { Shield, Swords, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import { games, Phase } from '@cockatrice/datatrice';
+import { games, Phase } from '@autotrice/data';
 import { useAppSelector } from '@app/store';
 import { cx } from '@app/utils';
 

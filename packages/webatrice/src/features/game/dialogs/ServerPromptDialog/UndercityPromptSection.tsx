@@ -2,8 +2,8 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Eye, EyeOff } from 'lucide-react';
 
-import { ScryfallImageSize, games } from '@cockatrice/datatrice';
-import type { ServerInfo_Prompt } from '@cockatrice/sockatrice/generated';
+import { ScryfallImageSize, games } from '@autotrice/data';
+import type { ServerInfo_Prompt } from '@autotrice/sockatrice/generated';
 import { CardImage } from '@app/components';
 import { useArtPacks } from '@app/hooks';
 import { cardImageUrlByIdOrExactName } from '@app/services';

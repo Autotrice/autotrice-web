@@ -124,6 +124,43 @@ describe('Settings', () => {
     expect(getPreferencesSnapshot().closeEmptyCardView).toBe(false);
   });
 
+  it('toggles automatic cost payment and saves it', async () => {
+    await renderSettings();
+
+    const toggle = screen.getByRole('switch', { name: /SettingsUserInterface\.payCostsAutomatically\.label/ });
+    expect(toggle).toBeChecked();
+
+    await act(async () => {
+      fireEvent.click(toggle);
+    });
+
+    expect(toggle).not.toBeChecked();
+    expect(getPreferencesSnapshot().payCostsAutomatically).toBe(false);
+  });
+
+  it('saves the starting hand size for the next mulligan, kept within 1 and 99', async () => {
+    await renderSettings();
+    const box = screen.getByLabelText(/SettingsUserInterface\.startingHandSize\.label/);
+    expect(box).toHaveValue(7);
+    const commit = async (value: string) => {
+      fireEvent.input(box, { target: { value } });
+      await act(async () => {
+        fireEvent.change(box);
+      });
+    };
+
+    await commit('9');
+    expect(getPreferencesSnapshot().startingHandSize).toBe(9);
+
+    await commit('0');
+    expect(getPreferencesSnapshot().startingHandSize).toBe(1);
+    expect(box).toHaveValue(1);
+
+    await commit('100');
+    expect(getPreferencesSnapshot().startingHandSize).toBe(99);
+    expect(box).toHaveValue(99);
+  });
+
   it('shows the startup tips toggle under Startup and saves it', async () => {
     await renderSettings();
 

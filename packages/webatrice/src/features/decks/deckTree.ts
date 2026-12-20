@@ -3,7 +3,7 @@ import {
   ServerInfo_DeckStorage_FileSchema,
   type ServerInfo_DeckStorage_File,
   type ServerInfo_DeckStorage_Folder,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 
 export type DeckVisibility = 'public' | 'inherited' | 'private';
 

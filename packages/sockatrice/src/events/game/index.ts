@@ -38,9 +38,11 @@ import {
   Event_GameLogNotice_ext,
   Event_CombatChanged_ext,
   Event_EffectsChanged_ext,
+  Event_StackChanged_ext,
   Event_DrawOffer_ext,
   Event_MatchScore_ext,
   Event_PrereleasePairings_ext,
+  Event_PrereleaseTradingWindow_ext,
   Event_PrereleaseStandings_ext,
   Event_DraftStarted_ext,
   Event_DraftState_ext,
@@ -66,7 +68,8 @@ import { gameHostChanged } from './gameHostChanged';
 import { gameLogNotice } from './gameLogNotice';
 import { combatChanged } from './combatChanged';
 import { effectsChanged } from './effectsChanged';
-import { drawOffer, matchScore, prereleasePairings, prereleaseStandings } from './prereleaseEvents';
+import { stackChanged } from './stackChanged';
+import { drawOffer, matchScore, prereleasePairings, prereleaseStandings, prereleaseTradingWindow } from './prereleaseEvents';
 import { draftStarted, draftState } from './draftEvents';
 import { promptClosed } from './promptClosed';
 import { promptRequest } from './promptRequest';
@@ -134,8 +137,10 @@ export const GameEvents: GameExtensionRegistry = [
   makeGameEntry(Event_GameLogNotice_ext, gameLogNotice),
   makeGameEntry(Event_CombatChanged_ext, combatChanged),
   makeGameEntry(Event_EffectsChanged_ext, effectsChanged),
+  makeGameEntry(Event_StackChanged_ext, stackChanged),
   makeGameEntry(Event_PrereleasePairings_ext, prereleasePairings),
   makeGameEntry(Event_PrereleaseStandings_ext, prereleaseStandings),
+  makeGameEntry(Event_PrereleaseTradingWindow_ext, prereleaseTradingWindow),
   makeGameEntry(Event_DraftStarted_ext, draftStarted),
   makeGameEntry(Event_DraftState_ext, draftState),
   makeGameEntry(Event_DrawOffer_ext, drawOffer),

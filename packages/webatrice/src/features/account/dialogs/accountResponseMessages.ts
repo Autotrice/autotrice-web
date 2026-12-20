@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import { Response_ResponseCode } from '@cockatrice/sockatrice/generated';
+import { Response_ResponseCode } from '@autotrice/sockatrice/generated';
 
 export function editUserErrorMessage(t: TFunction, responseCode: number): string {
   switch (responseCode) {

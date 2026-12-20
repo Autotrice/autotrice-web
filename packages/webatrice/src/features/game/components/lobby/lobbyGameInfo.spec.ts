@@ -1,5 +1,5 @@
 import { create, type MessageInitShape } from '@bufbuild/protobuf';
-import { ServerInfo_GameSchema } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_GameSchema } from '@autotrice/sockatrice/generated';
 
 import { lobbyGameFacts } from './lobbyGameInfo';
 

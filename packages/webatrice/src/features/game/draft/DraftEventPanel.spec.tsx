@@ -1,9 +1,9 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { create } from '@bufbuild/protobuf';
-import { games } from '@cockatrice/datatrice';
-import { makeGameEntry, makePlayerEntry, makePlayerProperties } from '@cockatrice/datatrice/testing';
-import type { WebClient } from '@cockatrice/sockatrice';
-import { Event_DraftStartedSchema, Event_DraftStateSchema } from '@cockatrice/sockatrice/generated';
+import { games } from '@autotrice/data';
+import { makeGameEntry, makePlayerEntry, makePlayerProperties } from '@autotrice/data/testing';
+import type { WebClient } from '@autotrice/sockatrice';
+import { Event_DraftStartedSchema, Event_DraftStateSchema } from '@autotrice/sockatrice/generated';
 
 import { connectedWithRoomsState, createMockWebClient, makeStoreState, renderWithProviders } from '../../../__test-utils__';
 import { parseCube } from './DraftEventPanel';
@@ -15,6 +15,10 @@ vi.mock('react-router-dom', async (importOriginal) => {
   return { ...actual, useNavigate: () => navigateSpy };
 });
 vi.mock('../../../feature-widgets/sealed/setPool', () => ({
+  fetchDraftableSets: vi.fn(() => Promise.resolve([
+    { code: 'fra', name: 'Fracture', releasedAt: '2026-01-01' },
+    { code: 'eoe', name: 'Edge of Eternities', releasedAt: '2026-02-01' },
+  ])),
   fetchPrereleaseSets: vi.fn(() => Promise.resolve([
     { code: 'fra', name: 'Fracture', releasedAt: '2026-01-01' },
     { code: 'eoe', name: 'Edge of Eternities', releasedAt: '2026-02-01' },

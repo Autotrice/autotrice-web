@@ -1,6 +1,6 @@
 import { fromBinary, isFieldSet } from '@bufbuild/protobuf';
 import { BinaryReader, WireType } from '@bufbuild/protobuf/wire';
-import { GameEventContainerSchema, GameReplaySchema, type GameReplay } from '@cockatrice/sockatrice/generated';
+import { GameEventContainerSchema, GameReplaySchema, type GameReplay } from '@autotrice/sockatrice/generated';
 import i18n from 'i18next';
 
 import type messages from './parseReplay.i18n.json';

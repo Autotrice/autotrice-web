@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 
-import { ZoneName } from '@cockatrice/sockatrice';
-import type { Response_ValidTargets } from '@cockatrice/sockatrice/generated';
+import { ZoneName } from '@autotrice/sockatrice';
+import type { Response_ValidTargets } from '@autotrice/sockatrice/generated';
 
 import { useValidTargetsCommands } from '../components/ui/GameBoardCell/useValidTargetsCommands';
 import { makeCardKey, makePlayerKey, parseCardKey } from '../utils/CardRegistry/CardRegistryContext';

@@ -1,8 +1,8 @@
 import { useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ZoneName } from '@cockatrice/sockatrice';
-import type { ServerInfo_Card } from '@cockatrice/sockatrice/generated';
-import { games } from '@cockatrice/datatrice';
+import { ZoneName } from '@autotrice/sockatrice';
+import type { ServerInfo_Card } from '@autotrice/sockatrice/generated';
+import { games } from '@autotrice/data';
 
 import { DialogShell } from '@app/dialogs';
 import { usePreference } from '@app/hooks';

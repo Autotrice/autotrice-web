@@ -1,7 +1,7 @@
 import { act, fireEvent } from '@testing-library/react';
-import { games } from '@cockatrice/datatrice';
-import { makeCard } from '@cockatrice/datatrice/testing';
-import { ZoneName } from '@cockatrice/sockatrice';
+import { games } from '@autotrice/data';
+import { makeCard } from '@autotrice/data/testing';
+import { ZoneName } from '@autotrice/sockatrice';
 
 import { createMockWebClient, renderWithProviders } from '../../__test-utils__';
 import { battlefieldEl, buildSeatGameState, cardEl, chooseMenuPath, openContextMenu, pileEl } from './__test-utils__/seatFixtures';

@@ -1,5 +1,5 @@
-import type { WebClient } from '@cockatrice/sockatrice';
-import type { GameReplay } from '@cockatrice/sockatrice/generated';
+import type { WebClient } from '@autotrice/sockatrice';
+import type { GameReplay } from '@autotrice/sockatrice/generated';
 
 import { ReplayEngine } from './ReplayEngine';
 

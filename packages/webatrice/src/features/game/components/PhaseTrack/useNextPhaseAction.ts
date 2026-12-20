@@ -1,6 +1,6 @@
 import { useStore } from 'react-redux';
-import { Phase, games } from '@cockatrice/datatrice';
-import type { RequestId } from '@cockatrice/sockatrice/types';
+import { Phase, games } from '@autotrice/data';
+import type { RequestId } from '@autotrice/sockatrice/types';
 import type { RootState } from '@app/store';
 import { useReduxEffect, useRequestTracker } from '@app/hooks';
 import { onSessionEnd } from '@app/services/session';

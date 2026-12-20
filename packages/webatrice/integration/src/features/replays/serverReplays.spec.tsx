@@ -1,7 +1,7 @@
 import { act, screen } from '@testing-library/react';
 import { create } from '@bufbuild/protobuf';
 import { describe, expect, it } from 'vitest';
-import * as Data from '@cockatrice/sockatrice/generated';
+import * as Data from '@autotrice/sockatrice/generated';
 import { useServerReplays } from '../../../../src/features/replays/useServerReplays';
 import { renderFeatureScreen } from '../helpers';
 import { connectAndLogin } from '../../helpers/setup';

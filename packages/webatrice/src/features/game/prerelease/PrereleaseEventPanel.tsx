@@ -5,9 +5,9 @@ import { create } from '@bufbuild/protobuf';
 import { ArrowRight, Eye, Loader2, PackageOpen, Pencil, Play } from 'lucide-react';
 
 import { Button } from '@app/components';
-import { games } from '@cockatrice/datatrice';
-import { useWebClient } from '@cockatrice/datatrice/react';
-import { Response_ResponseCode, ServerInfo_GameSchema } from '@cockatrice/sockatrice/generated';
+import { games } from '@autotrice/data';
+import { useWebClient } from '@autotrice/data/react';
+import { Response_ResponseCode, ServerInfo_GameSchema } from '@autotrice/sockatrice/generated';
 import { useJoinGame, useNavigateOnGameJoined } from '@app/hooks';
 import { useAppSelector } from '@app/store';
 import { RouteEnum } from '@app/types';
@@ -170,6 +170,8 @@ export function PrereleaseEventPanel({ gameId }: { gameId: number }) {
   useNavigateOnGameJoined();
   const [starting, setStarting] = useState(false);
   const [startRefusal, setStartRefusal] = useState<number | null>(null);
+  const [poolText, setPoolText] = useState<string | null>(null);
+  const [poolState, setPoolState] = useState<'idle' | 'sending' | 'saved' | 'failed'>('idle');
   const joinedRound = useRef(0);
   const activeGameIds = useAppSelector(games.Selectors.getActiveGameIds);
   const [draft, setDraft] = useState<ResultDraft | null>(null);
@@ -189,6 +191,7 @@ export function PrereleaseEventPanel({ gameId }: { gameId: number }) {
   const myName = localPlayer?.properties.userInfo?.name ?? '';
   const myTable = pairings?.tables.find((table) => myName !== '' && tablePlayers(table).includes(myName));
   const finished = standings?.finished ?? false;
+  const tradingWindow = game?.tradingWindow ?? false;
 
   const goToTable = (tableGameId: number, asSpectator: boolean) => {
     join.beginJoin(
@@ -214,6 +217,17 @@ export function PrereleaseEventPanel({ gameId }: { gameId: number }) {
     goToTable(myTable.gameId, false);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per round, when the pairings arrive
   }, [pairings?.round, myTable?.gameId]);
+
+  // Opening the trading window (or resuming into it) loads the player's pool once, ready to edit after trading.
+  useEffect(() => {
+    if (!tradingWindow || poolText !== null) {
+      return;
+    }
+    void webClient.request.session.prereleasePoolGet(eventId).then((result) => {
+      setPoolText(result.kind === 'ok' ? result.cards.map((c) => `${c.count ?? 1} ${c.name}`).join('\n') : '');
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per opened window
+  }, [tradingWindow]);
 
   if (!game) {
     return null;
@@ -266,6 +280,29 @@ export function PrereleaseEventPanel({ gameId }: { gameId: number }) {
       params.set(SEALED_COMMANDER_PARAM, '1');
     }
     navigate(`${generatePath(RouteEnum.DECKS)}?${params.toString()}`);
+  };
+
+  const toggleTradingWindow = () => {
+    void webClient.request.rooms.prereleaseTradingWindow(roomId, eventId, !tradingWindow);
+  };
+
+  const submitTradedPool = () => {
+    if (poolText === null) {
+      return;
+    }
+    const entries = poolText
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line !== '')
+      .map((line) => {
+        const match = /^(\d+)\s+(.+)$/.exec(line);
+        return match ? { count: Number(match[1]), name: match[2].trim() } : { count: 1, name: line };
+      })
+      .filter((entry) => entry.name !== '');
+    setPoolState('sending');
+    void webClient.request.session.prereleasePoolUpdate(eventId, entries).then((result) => {
+      setPoolState(result.kind === 'ok' ? 'saved' : 'failed');
+    });
   };
 
   const round = pairings?.round ?? 0;
@@ -324,6 +361,11 @@ export function PrereleaseEventPanel({ gameId }: { gameId: number }) {
               {t('PrereleaseEventPanel.startRound', { round: round + 1 })}
             </Button>
           )}
+          {isHost && !finished && !draftEvent && (
+            <Button size="sm" onClick={toggleTradingWindow}>
+              {tradingWindow ? t('PrereleaseEventPanel.trading.close') : t('PrereleaseEventPanel.trading.open')}
+            </Button>
+          )}
         </div>
         {isHost && needsPlayers && (
           <p className="text-xs text-text-muted">{t('PrereleaseEventPanel.needsPlayers', { count: seatedCount })}</p>
@@ -338,6 +380,30 @@ export function PrereleaseEventPanel({ gameId }: { gameId: number }) {
           <p className="text-xs text-text-muted">{t('PrereleaseEventPanel.bye')}</p>
         )}
       </div>
+
+      {tradingWindow && (
+        <div className="space-y-2" aria-label={t('PrereleaseEventPanel.trading.title')}>
+          <div className={HEADING_CLASS}>{t('PrereleaseEventPanel.trading.title')}</div>
+          <p className="text-xs text-text-muted">{t('PrereleaseEventPanel.trading.hint')}</p>
+          <textarea
+            value={poolText ?? ''}
+            onChange={(e) => {
+              setPoolText(e.target.value);
+              setPoolState('idle');
+            }}
+            rows={8}
+            aria-label={t('PrereleaseEventPanel.trading.pool')}
+            className="w-full rounded-md border border-border-subtle bg-bg-elevated px-2 py-1 font-mono text-xs text-text-primary"
+          />
+          <div className="flex items-center gap-2">
+            <Button size="sm" onClick={submitTradedPool} disabled={poolState === 'sending' || poolText === null}>
+              {t('PrereleaseEventPanel.trading.submit')}
+            </Button>
+            {poolState === 'saved' && <span className="text-xs text-success">{t('PrereleaseEventPanel.trading.saved')}</span>}
+            {poolState === 'failed' && <span className="text-xs text-danger">{t('PrereleaseEventPanel.trading.failed')}</span>}
+          </div>
+        </div>
+      )}
 
       {pairings && pairings.tables.length > 0 && (
         <div className="space-y-2">

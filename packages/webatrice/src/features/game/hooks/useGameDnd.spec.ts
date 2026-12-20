@@ -1,10 +1,10 @@
-import { ZoneName } from '@cockatrice/sockatrice';
+import { ZoneName } from '@autotrice/sockatrice';
 import { act, renderHook } from '@testing-library/react';
 import type { DragEndEvent } from '@dnd-kit/core';
 
 const { mockUseWebClient } = vi.hoisted(() => ({ mockUseWebClient: vi.fn() }));
-vi.mock('@cockatrice/datatrice/react', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@cockatrice/datatrice/react')>();
+vi.mock('@autotrice/data/react', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@autotrice/data/react')>();
   return { ...actual, useWebClient: mockUseWebClient };
 });
 

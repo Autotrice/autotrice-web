@@ -1,6 +1,6 @@
 import { act, waitFor } from '@testing-library/react';
-import { ZoneName } from '@cockatrice/sockatrice';
-import { makeCard } from '@cockatrice/datatrice/testing';
+import { ZoneName } from '@autotrice/sockatrice';
+import { makeCard } from '@autotrice/data/testing';
 import { CardDTO, lookupCard } from '@app/services';
 
 import { testI18n } from '../../../../../__test-utils__/renderWithProviders';

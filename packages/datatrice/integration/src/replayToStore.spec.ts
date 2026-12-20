@@ -1,8 +1,8 @@
 import { create } from '@bufbuild/protobuf';
 import { vi } from 'vitest';
 import { makeGameEntry } from '../../src/testing/fixtures/games';
-import * as Data from '@cockatrice/sockatrice/generated';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import * as Data from '@autotrice/sockatrice/generated';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 import { attachResponseHandlers, createStore, games } from '../../src';
 import { Actions } from '../../src/store/games/game.actions';
 import { Actions as ServerActions } from '../../src/store/server/server.actions';

@@ -1,4 +1,4 @@
-import type { MoveCardParams } from '@cockatrice/sockatrice/generated';
+import type { MoveCardParams } from '@autotrice/sockatrice/generated';
 import type {
   BattlefieldCardViewModel,
   PlayerBoardCommands,

@@ -1,6 +1,6 @@
 import { createStore } from '../store/createStore';
 import { Actions as ServerActions } from '../store/server/server.actions';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 import { AdminResponseImpl } from './AdminResponseImpl';
 
 function setup() {

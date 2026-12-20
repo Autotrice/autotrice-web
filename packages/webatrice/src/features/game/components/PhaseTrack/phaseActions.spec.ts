@@ -1,4 +1,4 @@
-import { Phase } from '@cockatrice/datatrice';
+import { Phase } from '@autotrice/data';
 
 import { nextPhase, nextPhaseActionPlan, previousPhase } from './phaseActions';
 

@@ -9,7 +9,9 @@ vi.mock('./components/GamesList', () => ({
   default: ({ header }: { header?: React.ReactNode }) => <div data-testid="games-list">{header}</div>,
 }));
 vi.mock('./components/RoomChat', () => ({
-  default: () => <div data-testid="room-chat" />,
+  default: ({ channels = [] }: { channels?: { id: string; displayName: string }[] }) => (
+    <div data-testid="room-chat">{channels.map((channel) => channel.displayName).join(',')}</div>
+  ),
 }));
 vi.mock('./components/RoomUsers', () => ({
   default: ({ roomId, roomName }: { roomId: number; roomName: string }) => (
@@ -33,6 +35,7 @@ const baseRoom = {
   roomId: 1,
   room: undefined,
   roomMessages: [],
+  roomChannels: [],
   users: [],
   handleRoomSay: vi.fn(),
   handleCreateGame: vi.fn(),
@@ -65,6 +68,19 @@ describe('Room', () => {
     expect(screen.getByTestId('games-list')).toBeInTheDocument();
     expect(screen.getByTestId('room-chat')).toBeInTheDocument();
     expect(screen.getByTestId('room-users')).toHaveTextContent('1:Main Room');
+  });
+
+  it('passes the room channel catalogue to the room chat', () => {
+    hoisted.useRoom.mockReturnValue(resolved({
+      roomChannels: [
+        { id: 'deck-discussion', displayName: 'Deck Discussion' },
+        { id: 'rules', displayName: 'Rules' },
+      ],
+    }));
+
+    renderRoom();
+
+    expect(screen.getByTestId('room-chat')).toHaveTextContent('Deck Discussion,Rules');
   });
 
   it('opens the create game dialog from the header and creates the game in this room', () => {

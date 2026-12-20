@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
-import type { RequestId } from '@cockatrice/sockatrice/types';
+import type { RequestId } from '@autotrice/sockatrice/types';
 import { onSessionEnd } from '@app/services/session';
 
 let nextFallbackId = 0;

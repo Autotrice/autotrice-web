@@ -1,5 +1,5 @@
 import { act, fireEvent, renderHook } from '@testing-library/react';
-import { ZoneName } from '@cockatrice/sockatrice';
+import { ZoneName } from '@autotrice/sockatrice';
 import { ArrowColor, rgbaToCss } from '@app/types';
 
 import { createCardRegistry } from '../utils/CardRegistry/CardRegistryContext';

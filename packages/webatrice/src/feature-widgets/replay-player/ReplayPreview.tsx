@@ -2,7 +2,7 @@ import { memo, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pause, Play, RotateCcw, RotateCw, SkipBack, SkipForward } from 'lucide-react';
 
-import { games, type GameMessage } from '@cockatrice/datatrice';
+import { games, type GameMessage } from '@autotrice/data';
 import { Button, Chip, IconButton, Kbd } from '@app/components';
 import { usePreference } from '@app/hooks';
 import { BIG_SKIP_MS, SMALL_SKIP_MS, type OpenedReplay } from '@app/services';

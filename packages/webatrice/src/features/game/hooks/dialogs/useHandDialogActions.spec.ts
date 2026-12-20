@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { combineReducers } from '@reduxjs/toolkit';
-import { games } from '@cockatrice/datatrice';
-import { makeCard, makeZoneEntry } from '@cockatrice/datatrice/testing';
+import { games } from '@autotrice/data';
+import { makeCard, makeZoneEntry } from '@autotrice/data/testing';
 import { createElement } from 'react';
 import { I18nextProvider } from 'react-i18next';
 
@@ -88,12 +88,16 @@ describe('useHandDialogActions', () => {
     expect(webClient.request.game.mulligan).toHaveBeenCalledWith(1, { number: 2 });
   });
 
-  it('opens the mulligan prompt with the remembered starting hand size', () => {
-    const { result, lastPrompt } = setup({ startingHandSize: 9 });
+  it('opens the mulligan prompt with the remembered starting hand size, still resolving relative sizes against the hand', () => {
+    const { result, lastPrompt, webClient, update, submit } = setup({ startingHandSize: 9 });
 
     result.current.handleRequestChooseMulligan();
 
     expect(lastPrompt().initialValue).toBe('9');
+
+    submit('-1');
+    expect(update).toHaveBeenCalledWith({ startingHandSize: 2 });
+    expect(webClient.request.game.mulligan).toHaveBeenCalledWith(1, { number: 2 });
   });
 
   it('remembers the chosen size as the starting hand size before requesting the mulligan', () => {

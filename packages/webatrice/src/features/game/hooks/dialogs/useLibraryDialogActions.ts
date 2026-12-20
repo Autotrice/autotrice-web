@@ -1,4 +1,4 @@
-import { ZoneName } from '@cockatrice/sockatrice';
+import { ZoneName } from '@autotrice/sockatrice';
 import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 

@@ -21,6 +21,8 @@ export interface PreviewCard {
   grantedKeywords?: string[];
   /** Name of the card this permanent is a copy of (server `copy_of`). */
   copyOf?: string;
+  /** The permanent is a token (server `destroy_on_zone_change`), so its art alone may not say so. */
+  token?: boolean;
   /** The type and/or colour chosen for the permanent (server `chosen`), e.g. "Elf, Red". */
   chosen?: string;
   /** The permanent is prepared (its prepare spell may be cast). */

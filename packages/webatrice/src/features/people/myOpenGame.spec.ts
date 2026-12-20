@@ -1,4 +1,4 @@
-import { makeGameEntry, makeGameInfo, makePlayerEntry } from '@cockatrice/datatrice/testing';
+import { makeGameEntry, makeGameInfo, makePlayerEntry } from '@autotrice/data/testing';
 
 import { myOpenGame } from './myOpenGame';
 

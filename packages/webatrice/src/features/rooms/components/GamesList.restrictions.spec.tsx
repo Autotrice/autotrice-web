@@ -10,9 +10,9 @@ import {
   ServerInfo_Game,
   ServerInfo_GameSchema,
   ServerInfo_User_UserLevelFlag,
-} from '@cockatrice/sockatrice/generated';
-import { GameSortField, SortDirection, UserSortField } from '@cockatrice/datatrice';
-import { makeGameInfo, makeRoom } from '@cockatrice/datatrice/testing';
+} from '@autotrice/sockatrice/generated';
+import { GameSortField, SortDirection, UserSortField } from '@autotrice/data';
+import { makeGameInfo, makeRoom } from '@autotrice/data/testing';
 import GamesList from './GamesList';
 import { setAdminLocked } from '../../../hooks/useAdminLock';
 
@@ -22,8 +22,8 @@ const { mockUseWebClient, mockNavigate } = vi.hoisted(() => ({
   mockUseWebClient: vi.fn(),
   mockNavigate: vi.fn(),
 }));
-vi.mock('@cockatrice/datatrice/react', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@cockatrice/datatrice/react')>();
+vi.mock('@autotrice/data/react', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@autotrice/data/react')>();
   return { ...actual, useWebClient: mockUseWebClient };
 });
 vi.mock('react-router-dom', async (importOriginal) => {

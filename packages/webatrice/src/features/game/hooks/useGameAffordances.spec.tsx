@@ -3,12 +3,12 @@ import { renderHook } from '@testing-library/react';
 import { configureStore } from '@reduxjs/toolkit';
 import { Provider } from 'react-redux';
 
-import { games, type GamesState } from '@cockatrice/datatrice';
+import { games, type GamesState } from '@autotrice/data';
 import {
   makeGameEntry,
   makePlayerEntry,
   makePlayerProperties,
-} from '@cockatrice/datatrice/testing';
+} from '@autotrice/data/testing';
 
 import { GameReadOnlyProvider } from '../components/ui/GameReadOnlyContext';
 import { useGameAffordances } from './useGameAffordances';

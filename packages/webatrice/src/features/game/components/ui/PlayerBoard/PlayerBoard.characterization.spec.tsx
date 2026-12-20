@@ -11,9 +11,9 @@
 // wherever the seat sends a command, so they survive internal re-plumbing.
 
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { ZoneName } from '@cockatrice/sockatrice';
-import { CardAttribute } from '@cockatrice/sockatrice/generated';
-import { makeCard } from '@cockatrice/datatrice/testing';
+import { ZoneName } from '@autotrice/sockatrice';
+import { CardAttribute } from '@autotrice/sockatrice/generated';
+import { makeCard } from '@autotrice/data/testing';
 import { createMockWebClient, renderWithProviders } from '../../../../../__test-utils__';
 import {
   battlefieldEl,

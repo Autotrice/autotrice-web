@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useStore } from 'react-redux';
-import { listenerMiddleware } from '@cockatrice/datatrice';
+import { listenerMiddleware } from '@autotrice/data';
 
 import type { RootState } from '@app/store';
 

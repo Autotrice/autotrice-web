@@ -2,8 +2,8 @@ import { act, renderHook } from '@testing-library/react';
 import { createElement } from 'react';
 import { GameReadOnlyProvider } from '../../components/ui/GameReadOnlyContext';
 import { combineReducers } from '@reduxjs/toolkit';
-import { ZoneName } from '@cockatrice/sockatrice';
-import { games, type GamesState } from '@cockatrice/datatrice';
+import { ZoneName } from '@autotrice/sockatrice';
+import { games, type GamesState } from '@autotrice/data';
 import {
   makeCard,
   makeGameEntry,
@@ -11,7 +11,7 @@ import {
   makePlayerProperties,
   makeUser,
   makeZoneEntry,
-} from '@cockatrice/datatrice/testing';
+} from '@autotrice/data/testing';
 
 import { makeReduxHookWrapper } from '../../../../__test-utils__/makeHookWrapper';
 import { useIncomingReveal } from './useIncomingReveal';

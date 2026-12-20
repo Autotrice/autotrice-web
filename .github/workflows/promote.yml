@@ -1,0 +1,109 @@
+name: Promote
+
+# Cuts a production release: pushes a `prod-X.Y.Z` tag at a webatrice release
+# commit. X.Y.Z is the semantic version computed from the conventional commits
+# between the last `prod-*` tag and that commit (scripts/release/semver.mjs,
+# docs/releasing.md); a release with no feat, fix, perf or breaking commit is
+# refused. The tag starts deploy-prod.yml, which deploys the
+# release artifact that was already validated on stage. The `prod` environment's
+# required reviewers are the final gate.
+#
+# The tag is pushed with PROMOTE_TOKEN (a PAT with contents: write) because
+# tags pushed with the default GITHUB_TOKEN do not trigger other workflows.
+# Manual alternative: node scripts/release/semver.mjs version --ref <sha>, then
+# git tag prod-<that version> <sha> && git push origin <tag>
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to promote (defaults to the latest @autotrice/web@ release)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  promote:
+    name: Tag release for prod
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require promotion token
+        env:
+          PROMOTE_TOKEN: ${{ secrets.PROMOTE_TOKEN }}
+        run: |
+          if [ -z "$PROMOTE_TOKEN" ]; then
+            echo "Set PROMOTE_TOKEN (a PAT with contents: write) so the promotion tag push can trigger Deploy Prod." >&2
+            exit 1
+          fi
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.PROMOTE_TOKEN }}
+
+      - name: Resolve release and next prod version
+        id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          set -eu
+          if [ -z "$RELEASE_TAG" ]; then
+            RELEASE_TAG="$(gh release list --limit 50 --json tagName --jq '[.[].tagName | select(startswith("@autotrice/web@"))][0]')"
+          fi
+          if [ -z "$RELEASE_TAG" ] || [ "$RELEASE_TAG" = "null" ]; then
+            echo "No @autotrice/web@ release found" >&2
+            exit 1
+          fi
+          if [ "${RELEASE_TAG#@autotrice/web@}" = "$RELEASE_TAG" ]; then
+            echo "Not an @autotrice/web@ release tag: $RELEASE_TAG" >&2
+            exit 1
+          fi
+          gh release view "$RELEASE_TAG" --json tagName >/dev/null
+          SHA="$(git rev-parse "$RELEASE_TAG^{commit}")"
+
+          LAST_PROD_TAG="$(git tag -l 'prod-*' | sort -V | tail -n 1)"
+          if [ -n "$LAST_PROD_TAG" ]; then
+            if [ "$(git rev-parse "$LAST_PROD_TAG^{commit}")" = "$SHA" ]; then
+              echo "$LAST_PROD_TAG already points at $SHA; nothing new to promote" >&2
+              exit 1
+            fi
+            if ! git merge-base --is-ancestor "$LAST_PROD_TAG" "$SHA"; then
+              echo "$RELEASE_TAG ($SHA) is not a descendant of $LAST_PROD_TAG; refusing to promote older code" >&2
+              exit 1
+            fi
+          fi
+          node scripts/release/semver.mjs version --channel prod --ref "$SHA" --json > version.out.json
+          VERSION="$(jq -r '.version // empty' version.out.json)"
+          if [ -z "$VERSION" ]; then
+            echo "No feat, fix, perf or breaking commit since $LAST_PROD_TAG; $RELEASE_TAG has nothing to release" >&2
+            exit 1
+          fi
+          PROMOTION_TAG="prod-$VERSION"
+          if git rev-parse -q --verify "refs/tags/$PROMOTION_TAG" >/dev/null; then
+            echo "$PROMOTION_TAG already exists" >&2
+            exit 1
+          fi
+          {
+            echo "releaseTag=$RELEASE_TAG"
+            echo "promotionTag=$PROMOTION_TAG"
+            echo "sha=$SHA"
+          } >> "$GITHUB_OUTPUT"
+          echo "Promoting \`$RELEASE_TAG\` (\`$SHA\`) as \`$PROMOTION_TAG\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Create and push promotion tag
+        env:
+          PROMOTION_TAG: ${{ steps.resolve.outputs.promotionTag }}
+          RELEASE_TAG: ${{ steps.resolve.outputs.releaseTag }}
+          SHA: ${{ steps.resolve.outputs.sha }}
+        run: |
+          set -eu
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$PROMOTION_TAG" -m "Promote $RELEASE_TAG to production" "$SHA"
+          git push origin "$PROMOTION_TAG"
+          echo "Pushed \`$PROMOTION_TAG\`; Deploy Prod now waits for approval." >> "$GITHUB_STEP_SUMMARY"

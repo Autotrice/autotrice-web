@@ -1,8 +1,8 @@
 import { act, screen } from '@testing-library/react';
 import { create } from '@bufbuild/protobuf';
-import { games, rooms, server } from '@cockatrice/datatrice';
-import { makeGameEntry, makeGameInfo, makePlayerEntry, makePlayerProperties } from '@cockatrice/datatrice/testing';
-import { Event_RoomSay_RoomMessageType, Event_RoomSaySchema } from '@cockatrice/sockatrice/generated';
+import { games, rooms, server } from '@autotrice/data';
+import { makeGameEntry, makeGameInfo, makePlayerEntry, makePlayerProperties } from '@autotrice/data/testing';
+import { Event_RoomSay_RoomMessageType, Event_RoomSaySchema } from '@autotrice/sockatrice/generated';
 
 import { connectedWithRoomsState, makeUser, renderWithProviders } from '../../../__test-utils__';
 import { playSound } from '../../../hooks/playSound';

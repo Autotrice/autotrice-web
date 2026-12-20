@@ -11,6 +11,7 @@ import type {
   Response_DeckShareList,
   Response_DeckHistoryList,
   Response_GetServerStats,
+  Response_PrivateChatHistory,
   Response_ReplayDownloadByGameId,
   Response_ReportStats,
   Response_ReportUserInfo,
@@ -18,6 +19,7 @@ import type {
   ServerInfo_Combat,
   Event_PromptClosed_Reason,
   ServerInfo_Prompt,
+  Event_RoomChannelSay,
   Event_RoomSay,
   Event_GameJoined,
   Event_GameStateChanged,
@@ -64,6 +66,7 @@ import type {
   Event_MatchScore,
   Event_PrereleasePairings,
   Event_PrereleaseStandings,
+  Event_PrereleaseTradingWindow,
   Event_DraftStarted,
   Event_DraftState,
 } from '../generated';
@@ -146,6 +149,11 @@ export interface ISessionResponse {
   serverShutdown(data: Event_ServerShutdown): void;
   userMessage(messageData: Event_UserMessage): void;
   privateMessageFailed?(userName: string, message: string, responseCode: number, failure?: CommandFailure): void;
+  privateChatHistoryListed?(
+    userName: string, response: Response_PrivateChatHistory, requestId?: RequestId
+  ): void;
+  /** The server refused the history (a guest, or chat logging off); silent by design. */
+  privateChatHistoryUnavailable?(userName: string, responseCode: number): void;
   addToList(list: string, userName: string): void;
   removeFromList(list: string, userName: string): void;
   deleteServerDeck(deckId: number): void;
@@ -192,7 +200,15 @@ export interface IRoomResponse<T extends RoomEventMap = WebSocketRoomResponseOve
   updateRooms(rooms: ServerInfo_Room[]): void;
   updateGames(roomId: number, gameList: ServerInfo_Game[]): void;
   addMessage(roomId: number, message: T[KeyOf<RoomEventMap, Event_RoomSay>]): void;
+  addChannelMessage(
+    roomId: number,
+    channelId: string,
+    message: T[KeyOf<RoomEventMap, Event_RoomChannelSay>] & { timeReceived: number },
+  ): void;
   roomSayFailed?(roomId: number, message: string, responseCode: number, failure?: CommandFailure): void;
+  channelSayFailed?(
+    roomId: number, channelId: string, message: string, responseCode: number, failure?: CommandFailure
+  ): void;
   userJoined(roomId: number, user: ServerInfo_User): void;
   userLeft(roomId: number, name: string): void;
   removeMessages(roomId: number, name: string, amount: number): void;
@@ -263,6 +279,8 @@ export interface IGameResponse {
   combatChanged?(gameId: number, combat: ServerInfo_Combat | undefined): void;
   /** cockatrice-commander#1225: the whole list of lasting effects in force, one line each; [] = none. */
   effectsChanged?(gameId: number, effects: string[]): void;
+  /** The server's complete game-wide stack order, bottom to top; [] = the stack is empty. */
+  stackChanged?(gameId: number, stackOrder: readonly { playerId: number; cardId: number }[]): void;
   /** A card resolve is waiting on an answer (full for the responder, options-stripped for everyone else). */
   promptRequest?(gameId: number, prompt: ServerInfo_Prompt): void;
   promptClosed?(gameId: number, promptId: number, reason: Event_PromptClosed_Reason): void;
@@ -277,6 +295,8 @@ export interface IGameResponse {
   prereleasePairings?(gameId: number, pairings: Event_PrereleasePairings): void;
   /** A prerelease event lobby: the standings changed. */
   prereleaseStandings?(gameId: number, standings: Event_PrereleaseStandings): void;
+  /** The host opened or closed the trading window. */
+  prereleaseTradingWindow?(gameId: number, open: boolean): void;
   /** A Draft Commander lobby: the host started the draft (set, pack count, seats). */
   draftStarted?(gameId: number, started: Event_DraftStarted): void;
   /** A Draft Commander lobby: the caller's pack, waiting state or finished pool. */
@@ -299,6 +319,7 @@ export type SessionCommandName =
   | 'deckSetVisibility'
   | 'deckDownloadPublic'
   | 'deckHistoryList'
+  | 'getPrivateChatHistory'
   | 'reportMyList'
   | 'reportDetails';
 
@@ -319,10 +340,12 @@ export type ModeratorCommandName =
   | 'listCardArtRules'
   | 'addCardArtRule'
   | 'removeCardArtRule'
+  | 'clearBlacklistedBanners'
   | 'getUserSessions'
   | 'getUserAlts'
   | 'getModeratorLastLogins'
   | 'removeUserAvatar'
+  | 'removeUserBanner'
   | 'reportList'
   | 'reportAssign'
   | 'reportResolve'

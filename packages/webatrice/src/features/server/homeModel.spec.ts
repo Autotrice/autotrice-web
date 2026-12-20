@@ -1,10 +1,10 @@
 import { create } from '@bufbuild/protobuf';
-import { makeGame, makeRoom, makeUser } from '@cockatrice/datatrice/testing';
+import { makeGame, makeRoom, makeUser } from '@autotrice/data/testing';
 import {
   ServerInfo_DeckStorage_FileSchema,
   ServerInfo_DeckStorage_FolderSchema,
   ServerInfo_DeckStorage_TreeItemSchema,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import type { RecentDeck } from '@app/services';
 
 import {

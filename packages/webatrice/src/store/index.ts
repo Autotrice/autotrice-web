@@ -1,6 +1,6 @@
 import type { Reducer } from '@reduxjs/toolkit';
-import { rootReducerMap as datatriceRootReducerMap } from '@cockatrice/datatrice';
-import { createTypedHooks } from '@cockatrice/datatrice/react';
+import { rootReducerMap as datatriceRootReducerMap } from '@autotrice/data';
+import { createTypedHooks } from '@autotrice/data/react';
 
 import { actionReducer } from './actions';
 import { shortcutsReducer } from './shortcuts';

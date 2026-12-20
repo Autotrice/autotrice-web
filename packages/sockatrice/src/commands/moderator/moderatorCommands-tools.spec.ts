@@ -8,6 +8,7 @@ import { CommandFailure } from '../../types/CommandFailure';
 import { WebClient } from '../../WebClient';
 import {
   Command_AddCardArtRule_ext,
+  Command_ClearBlacklistedBanners_ext,
   Command_GetModeratorLastLogins_ext,
   Command_GetUserAlts_ext,
   Command_GetUserSessions_ext,
@@ -15,10 +16,13 @@ import {
   Command_ListCardArtRules_ext,
   Command_RemoveCardArtRule_ext,
   Command_RemoveUserAvatar_ext,
+  Command_RemoveUserBanner_ext,
   Response_CardArtRuleEntrySchema,
+  Response_ClearBlacklistedBanners_ext,
   Response_ListCardArtRules_ext,
   Response_ModeratorLastLogins_ext,
   Response_RemoveUserAvatar_ext,
+  Response_RemoveUserBanner_ext,
   Response_ResponseCode,
   Response_UserAlts_ext,
   Response_UserSessions_ext,
@@ -28,12 +32,14 @@ import {
 } from '../../generated';
 
 import { addCardArtRule } from './addCardArtRule';
+import { clearBlacklistedBanners } from './clearBlacklistedBanners';
 import { getModeratorLastLogins } from './getModeratorLastLogins';
 import { getUserAlts } from './getUserAlts';
 import { getUserSessions } from './getUserSessions';
 import { listCardArtRules } from './listCardArtRules';
 import { removeCardArtRule } from './removeCardArtRule';
 import { removeUserAvatar } from './removeUserAvatar';
+import { removeUserBanner } from './removeUserBanner';
 import { reportUserInfo } from './reportUserInfo';
 
 const { invokeOnSuccess, invokeOnError } = makeCallbackHelpers(
@@ -91,6 +97,21 @@ describe('listCardArtRules', () => {
     const entries = [create(Response_CardArtRuleEntrySchema, { cardName: 'Island', mode: 'DENY' })];
     invokeOnSuccess({ entries });
     expect(WebClient.instance.response.moderator.cardArtRules).toHaveBeenCalledWith(entries);
+  });
+});
+
+describe('clearBlacklistedBanners', () => {
+
+  it('calls sendModeratorCommand with Command_ClearBlacklistedBanners and calls the callback on success', () => {
+    const onDone = vi.fn();
+    clearBlacklistedBanners(onDone);
+    expect(WebClient.instance.protobuf.sendModeratorCommand).toHaveBeenCalledWith(
+      Command_ClearBlacklistedBanners_ext,
+      expect.any(Object),
+      expect.objectContaining({ responseExt: Response_ClearBlacklistedBanners_ext })
+    );
+    invokeOnSuccess();
+    expect(onDone).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -179,6 +200,39 @@ describe('removeUserAvatar', () => {
   });
 });
 
+describe('removeUserBanner', () => {
+
+  it('calls sendModeratorCommand with Command_RemoveUserBanner', () => {
+    removeUserBanner('alice');
+    expect(WebClient.instance.protobuf.sendModeratorCommand).toHaveBeenCalledWith(
+      Command_RemoveUserBanner_ext,
+      expect.objectContaining({ userName: 'alice' }),
+      expect.objectContaining({ responseExt: Response_RemoveUserBanner_ext })
+    );
+  });
+
+  it('onSuccess forwards the echoed account name and whether a banner was cleared', () => {
+    const onResult = vi.fn();
+    removeUserBanner('alice', onResult);
+    invokeOnSuccess({ userName: 'Alice', hadBanner: true });
+    expect(onResult).toHaveBeenCalledWith({ userName: 'Alice', hadBanner: true });
+  });
+
+  it('falls back to the requested name when the server echoes none', () => {
+    const onResult = vi.fn();
+    removeUserBanner('alice', onResult);
+    invokeOnSuccess({ userName: '', hadBanner: false });
+    expect(onResult).toHaveBeenCalledWith({ userName: 'alice', hadBanner: false });
+  });
+
+  it('does not call the callback on RespNameNotFound', () => {
+    const onResult = vi.fn();
+    removeUserBanner('ghost', onResult);
+    invokeOnError(Response_ResponseCode.RespNameNotFound);
+    expect(onResult).not.toHaveBeenCalled();
+  });
+});
+
 describe('staff lookup failures', () => {
   const { commandFailed } = WebClient.instance.response.moderator as unknown as { commandFailed: Mock };
 
@@ -188,6 +242,7 @@ describe('staff lookup failures', () => {
     ['getUserSessions', () => getUserSessions('alice'), 'alice'],
     ['getModeratorLastLogins', () => getModeratorLastLogins(), ''],
     ['removeUserAvatar', () => removeUserAvatar('alice'), 'alice'],
+    ['removeUserBanner', () => removeUserBanner('alice'), 'alice'],
     ['listCardArtRules', () => listCardArtRules(), ''],
   ])('reports a failed %s through commandFailed with its target', (command, send, target) => {
     send();

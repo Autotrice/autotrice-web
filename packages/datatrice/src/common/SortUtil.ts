@@ -1,5 +1,5 @@
 import { App } from '../types';
-import { ServerInfo_User } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_User } from '@autotrice/sockatrice/generated';
 
 const collators = new Map<string, Intl.Collator>();
 function getCollator(locale?: string): Intl.Collator {

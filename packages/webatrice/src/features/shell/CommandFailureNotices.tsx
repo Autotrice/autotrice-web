@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { rooms, server } from '@cockatrice/datatrice';
-import { Response_ResponseCode } from '@cockatrice/sockatrice/generated';
-import type { CommandFailedPayload, RoomCommandFailedPayload } from '@cockatrice/datatrice';
+import { rooms, server } from '@autotrice/data';
+import { Response_ResponseCode } from '@autotrice/sockatrice/generated';
+import type { CommandFailedPayload, RoomCommandFailedPayload } from '@autotrice/data';
 
 import { AlertDialog } from '@app/dialogs';
 import { useCommandFailureMessage, useReduxEffect } from '@app/hooks';

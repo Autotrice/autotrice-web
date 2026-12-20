@@ -1,11 +1,11 @@
 import { useTranslation } from 'react-i18next';
 import { useEffect, useRef, useState, RefObject } from 'react';
 import { useGameClock } from './useGameClock';
-import { useWebClient } from '@cockatrice/datatrice/react';
-import { games, server } from '@cockatrice/datatrice';
+import { useWebClient } from '@autotrice/data/react';
+import { games, server } from '@autotrice/data';
 import { useAdminLocked } from '@app/hooks';
 import { useAppSelector } from '@app/store';
-import { GameMessage, PlayerEntry } from '@cockatrice/datatrice';
+import { GameMessage, PlayerEntry } from '@autotrice/data';
 const EMPTY_MESSAGES: GameMessage[] = [];
 
 export function formatElapsed(totalSeconds: number): string {

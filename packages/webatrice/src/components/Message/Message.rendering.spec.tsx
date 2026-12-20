@@ -1,5 +1,5 @@
 import { act, fireEvent, screen } from '@testing-library/react';
-import { server } from '@cockatrice/datatrice';
+import { server } from '@autotrice/data';
 
 import { connectedState, makeUser, renderWithProviders } from '../../__test-utils__';
 import Message, { PlayerLink } from './Message';

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Crop, X } from 'lucide-react';
 
-import { games } from '@cockatrice/datatrice';
+import { games } from '@autotrice/data';
 import { Button, IconButton } from '@app/components';
 import { usePreference, useSettings } from '@app/hooks';
 import type { ZoneBackground, ZoneBackgroundZone } from '@app/types';

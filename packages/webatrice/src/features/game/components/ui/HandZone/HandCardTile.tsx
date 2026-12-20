@@ -1,5 +1,5 @@
 import type { HTMLAttributes, MouseEvent, PointerEvent } from 'react';
-import { ZoneName } from '@cockatrice/sockatrice';
+import { ZoneName } from '@autotrice/sockatrice';
 
 import { TOUCH_PAN_X } from '../../../hooks/touchGesture';
 import { CARD_CORNER_RADIUS } from '../SeatCard/cardSize';

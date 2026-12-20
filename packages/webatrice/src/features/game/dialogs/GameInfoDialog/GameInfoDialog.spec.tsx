@@ -6,7 +6,7 @@ import {
   makeGameEntry,
   makePlayerEntry,
   makePlayerProperties,
-} from '@cockatrice/datatrice/testing';
+} from '@autotrice/data/testing';
 import GameInfoDialog from './GameInfoDialog';
 
 function stateWithGame(overrides: Partial<Parameters<typeof makeGameEntry>[0]> = {}) {

@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { server } from '@cockatrice/datatrice';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
-import { Event_NotifyUser_NotificationType, type Event_NotifyUser, type Event_ServerShutdown } from '@cockatrice/sockatrice/generated';
+import { server } from '@autotrice/data';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
+import { Event_NotifyUser_NotificationType, type Event_NotifyUser, type Event_ServerShutdown } from '@autotrice/sockatrice/generated';
 
 import { AlertDialog, type AlertDialogSeverity } from '@app/dialogs';
 import { useAppSelector } from '@app/store';

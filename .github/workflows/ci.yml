@@ -74,6 +74,9 @@ jobs:
       - name: Test path case guard
         run: node --test scripts/check-path-case.test.mjs
 
+      - name: Test release version script
+        run: node --test scripts/release/semver.test.mjs
+
   typecheck:
     name: Typecheck (Node ${{ matrix.node_version }})
     needs: [changes]
@@ -112,7 +115,7 @@ jobs:
         run: npm run assets:submodule
 
       - name: Generate proto bindings
-        run: npm run -w @cockatrice/sockatrice proto:generate
+        run: npm run -w @autotrice/sockatrice proto:generate
 
 
       - name: Typecheck
@@ -146,14 +149,14 @@ jobs:
 
       - name: Sockatrice lint
         if: needs.changes.outputs.sockatriceGate == 'true'
-        run: npm run -w @cockatrice/sockatrice lint
+        run: npm run -w @autotrice/sockatrice lint
 
       - name: Datatrice lint
         if: needs.changes.outputs.datatriceGate == 'true'
-        run: npm run -w @cockatrice/datatrice lint
+        run: npm run -w @autotrice/data lint
 
       - name: Webatrice lint
-        run: npm run -w @cockatrice/webatrice lint
+        run: npm run -w @autotrice/web lint
 
       # Missing and orphan keys, ICU syntax and locale folders. "Install packages"
       # has just regenerated src/i18n-default.json, so a diff here means the
@@ -161,8 +164,8 @@ jobs:
       - name: Webatrice i18n check
         run: |
           git diff --exit-code -- packages/webatrice/src/i18n-default.json \
-            || { echo '::error::src/i18n-default.json is stale; run `npm run -w @cockatrice/webatrice translate` and commit it'; exit 1; }
-          npm run -w @cockatrice/webatrice i18n:check
+            || { echo '::error::src/i18n-default.json is stale; run `npm run -w @autotrice/web translate` and commit it'; exit 1; }
+          npm run -w @autotrice/web i18n:check
 
   test:
     name: Unit tests (Node ${{ matrix.node_version }})
@@ -192,14 +195,14 @@ jobs:
 
       - name: Sockatrice unit tests
         if: needs.changes.outputs.sockatriceGate == 'true'
-        run: npm run -w @cockatrice/sockatrice test:coverage
+        run: npm run -w @autotrice/sockatrice test:coverage
 
       - name: Datatrice unit tests
         if: needs.changes.outputs.datatriceGate == 'true'
-        run: npm run -w @cockatrice/datatrice test:coverage
+        run: npm run -w @autotrice/data test:coverage
 
       - name: App unit tests
-        run: npm run -w @cockatrice/webatrice test:coverage
+        run: npm run -w @autotrice/web test:coverage
 
   integration:
     name: Integration tests (Node ${{ matrix.node_version }})
@@ -229,14 +232,14 @@ jobs:
 
       - name: Sockatrice integration tests
         if: needs.changes.outputs.sockatriceGate == 'true'
-        run: npm run -w @cockatrice/sockatrice test:integration:coverage
+        run: npm run -w @autotrice/sockatrice test:integration:coverage
 
       - name: Datatrice integration tests
         if: needs.changes.outputs.datatriceGate == 'true'
-        run: npm run -w @cockatrice/datatrice test:integration:coverage
+        run: npm run -w @autotrice/data test:integration:coverage
 
       - name: App integration tests
-        run: npm run -w @cockatrice/webatrice test:integration:coverage
+        run: npm run -w @autotrice/web test:integration:coverage
 
   # Expensive (Docker spinup); gated on sockatriceGate.
   sockatrice-e2e:
@@ -266,10 +269,10 @@ jobs:
         uses: ./.github/actions/build-libraries
 
       - name: Start Servatrice
-        run: npm run -w @cockatrice/sockatrice test:e2e:up
+        run: npm run -w @autotrice/sockatrice test:e2e:up
 
       - name: Run sockatrice e2e
-        run: npm run -w @cockatrice/sockatrice test:e2e:run
+        run: npm run -w @autotrice/sockatrice test:e2e:run
 
 
       - name: Dump container logs on failure
@@ -284,7 +287,7 @@ jobs:
 
       - name: Tear down
         if: always()
-        run: npm run -w @cockatrice/sockatrice test:e2e:down
+        run: npm run -w @autotrice/sockatrice test:e2e:down
 
   app-e2e:
     name: App e2e (${{ matrix.browser }})
@@ -320,19 +323,19 @@ jobs:
           key: playwright-${{ runner.os }}-${{ matrix.browser }}-${{ hashFiles('package-lock.json') }}
 
       - name: Install Playwright browsers
-        run: npm run -w @cockatrice/webatrice test:e2e:install-browsers:linux -- ${{ matrix.browser }}
+        run: npm run -w @autotrice/web test:e2e:install-browsers:linux -- ${{ matrix.browser }}
 
       - name: Build libraries
         uses: ./.github/actions/build-libraries
 
       - name: Build app
-        run: npm run -w @cockatrice/webatrice build
+        run: npm run -w @autotrice/web build
 
       - name: Start Servatrice (pulls ghcr.io/cockatrice/servatrice)
-        run: npm run -w @cockatrice/webatrice test:e2e:up
+        run: npm run -w @autotrice/web test:e2e:up
 
       - name: Run Playwright tests
-        run: npm run -w @cockatrice/webatrice test:e2e:run -- --project=${{ matrix.browser }}
+        run: npm run -w @autotrice/web test:e2e:run -- --project=${{ matrix.browser }}
 
 
       - name: Dump container logs on failure
@@ -347,7 +350,7 @@ jobs:
 
       - name: Tear down
         if: always()
-        run: npm run -w @cockatrice/webatrice test:e2e:down
+        run: npm run -w @autotrice/web test:e2e:down
 
       - name: Upload Playwright report on failure
         if: failure()

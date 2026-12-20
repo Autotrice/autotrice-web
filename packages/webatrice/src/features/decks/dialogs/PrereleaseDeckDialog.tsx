@@ -1,17 +1,17 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PackageOpen, X } from 'lucide-react';
-import type { PrereleasePoolEntry, PrereleasePoolResult } from '@cockatrice/sockatrice';
+import type { PrereleasePoolEntry, PrereleasePoolResult } from '@autotrice/sockatrice';
 
 import { BASIC_LANDS, type BasicLandName } from '../prerelease/basicPrintings';
 import {
   boosterKindFor, kitCards, openPrereleaseKit, PACKS_PER_KIT, seededRng, type PrereleaseKit, type SealedCard,
 } from '../prerelease/collation';
-import { basicIdentity, colorIdentityOf, pruneToIdentity } from '../prerelease/commanderSealed';
+import { basicIdentity, canPairCommanders, commanderIdentity, pruneToIdentity } from '../prerelease/commanderSealed';
 import { eventSetCode, kitFromPoolEntries, kitToPoolEntries } from '../prerelease/eventPool';
 import { defaultBasicPrintings, NO_BASICS, packArt, type BasicCounts } from '../prerelease/sealedBuild';
 import { sealedPoolCod } from '../prerelease/sealedCod';
-import { fetchPrereleaseSets, fetchSetPool, poolSize, type PrereleaseSet } from '../prerelease/setPool';
+import { fetchDraftableSets, fetchPrereleaseSets, fetchSetPool, poolSize, type PrereleaseSet } from '../prerelease/setPool';
 import { SELECT_CHEVRON_BACKGROUND } from '../selectChevron';
 import { DeckDialogFrame } from './DeckDialogFrame';
 import { PackShelf } from './prerelease/PackShelf';
@@ -39,6 +39,13 @@ export interface PrereleaseDeckDialogProps {
 export interface SealedCommanderMode {
   deckSize?: number;
   singleton?: boolean;
+  ignoreColorIdentity?: boolean;
+  /** Allow any creature as commander (a set whose Commander pack had no legendary creature). */
+  allowAnyCommander?: boolean;
+  /** Commanders allowed: 1 (default) or 2. */
+  maxCommanders?: number;
+  /** Limited Partner Variant: mono-coloured and colourless legendaries count as partners. */
+  limitedPartner?: boolean;
 }
 
 export interface PrereleaseEventPool {
@@ -93,11 +100,13 @@ export function PrereleaseDeckDialog({ open, onClose, onCreate, seed, event, com
   const titleId = useId();
   const [sets, setSets] = useState<PrereleaseSet[] | null>(null);
   const [setCode, setSetCode] = useState('');
+  const [packs, setPacks] = useState(PACKS_PER_KIT);
   const [step, setStep] = useState<Step>({ kind: 'pick' });
   const [opened, setOpened] = useState<ReadonlySet<number>>(new Set());
   const [inDeck, setInDeck] = useState<ReadonlySet<number>>(new Set());
   const [basics, setBasics] = useState<BasicCounts>(NO_BASICS);
   const [commanderIndex, setCommanderIndex] = useState<number | null>(null);
+  const [partnerIndex, setPartnerIndex] = useState<number | null>(null);
   const [name, setName] = useState('');
   const [saveFailed, setSaveFailed] = useState(false);
   /** The pool came back from the event's server copy rather than from opening packs here. */
@@ -116,7 +125,8 @@ export function PrereleaseDeckDialog({ open, onClose, onCreate, seed, event, com
     setStep((current) => (current.kind === 'reveal' ? current : { kind: 'pick' }));
     setSaveFailed(false);
     const controller = new AbortController();
-    fetchPrereleaseSets(controller.signal).then((list) => {
+    // Commander sealed may use any draftable set; a plain prerelease kit only exists for expansion and core sets.
+    (commander ? fetchDraftableSets : fetchPrereleaseSets)(controller.signal).then((list) => {
       knownSets.current = list;
       setSets(list);
       setSetCode((code) => code || list[0]?.code || '');
@@ -157,10 +167,14 @@ export function PrereleaseDeckDialog({ open, onClose, onCreate, seed, event, com
   const toggleCard = (index: number) => {
     if (commander && !inDeck.has(index)) {
       const card = allCards[index];
-      const commanderName = commanderIndex !== null ? allCards[commanderIndex]?.name : undefined;
+      const commanderNames = new Set(
+        [commanderIndex, partnerIndex]
+          .filter((i): i is number => i !== null)
+          .map((i) => allCards[i]?.name),
+      );
       const already = commander.singleton !== false
         && allCards.some((c, i) => i !== index && inDeck.has(i) && c.name === card.name);
-      if (already || (commander.singleton !== false && card.name === commanderName)) {
+      if (already || (commander.singleton !== false && commanderNames.has(card.name))) {
         return;
       }
     }
@@ -172,13 +186,18 @@ export function PrereleaseDeckDialog({ open, onClose, onCreate, seed, event, com
       return next;
     });
   };
-  const chooseCommander = (index: number | null) => {
-    setCommanderIndex(index);
-    const identity = index === null ? null : new Set(colorIdentityOf(allCards[index]));
+  /** Sets the commander(s), drops a no-longer-legal partner and prunes the deck to the pair's identity. */
+  const applyCommanders = (nextCommander: number | null, nextPartner: number | null) => {
+    setCommanderIndex(nextCommander);
+    setPartnerIndex(nextPartner);
+    const indices = [nextCommander, nextPartner].filter((i): i is number => i !== null);
+    const identity = commander?.ignoreColorIdentity === true || indices.length === 0
+      ? null
+      : commanderIdentity(allCards, indices);
     setInDeck((current) => {
       const next = pruneToIdentity(current, allCards, identity);
-      if (index !== null) {
-        next.delete(index);
+      for (const i of indices) {
+        next.delete(i);
       }
       return next;
     });
@@ -189,6 +208,20 @@ export function PrereleaseDeckDialog({ open, onClose, onCreate, seed, event, com
         return [land, color === '' || identity.has(color) ? b[land] : 0];
       })) as BasicCounts);
     }
+  };
+  const chooseCommander = (index: number | null) => {
+    const partner = partnerIndex !== null && index !== null
+      && canPairCommanders(allCards[index], allCards[partnerIndex], commander?.limitedPartner === true)
+      ? partnerIndex
+      : null;
+    applyCommanders(index, partner);
+  };
+  const choosePartner = (index: number | null) => {
+    if (index !== null && commanderIndex !== null
+      && !canPairCommanders(allCards[commanderIndex], allCards[index], commander?.limitedPartner === true)) {
+      return;
+    }
+    applyCommanders(commanderIndex, index);
   };
 
   /** Shows the event pool the server kept: straight to building, nothing to reopen. */
@@ -208,6 +241,7 @@ export function PrereleaseDeckDialog({ open, onClose, onCreate, seed, event, com
       setInDeck(new Set());
       setBasics(NO_BASICS);
       setCommanderIndex(null);
+      setPartnerIndex(null);
       setRestored(true);
       setStep({
         kind: 'reveal',
@@ -242,7 +276,7 @@ export function PrereleaseDeckDialog({ open, onClose, onCreate, seed, event, com
         return;
       }
       const rng = seededRng(seed ?? randomSeed());
-      const kit = openPrereleaseKit(pool, boosterKindFor(chosen.releasedAt), rng);
+      const kit = openPrereleaseKit(pool, boosterKindFor(chosen.releasedAt), rng, packs);
       if (event) {
         // The server keeps the first pool: hand it over before showing a single card.
         const submitted = await event.submit(kitToPoolEntries(kit));
@@ -270,6 +304,7 @@ export function PrereleaseDeckDialog({ open, onClose, onCreate, seed, event, com
       setInDeck(new Set());
       setBasics(NO_BASICS);
       setCommanderIndex(null);
+      setPartnerIndex(null);
       setStep({
         kind: 'reveal',
         phase: 'packs',
@@ -297,7 +332,8 @@ export function PrereleaseDeckDialog({ open, onClose, onCreate, seed, event, com
       inDeck,
       basics: BASIC_LANDS.map((land) => ({ name: land, count: basics[land], printing: step.basicPrintings[land] })),
       commander: commander !== undefined,
-      commanderIndex,
+      commanderIndices: [commanderIndex, partnerIndex].filter((i): i is number => i !== null),
+      ...(commander?.ignoreColorIdentity === true ? { ignoreIdentity: true } : {}),
     }));
     setSaveFailed(!sent);
     if (sent) {
@@ -356,8 +392,14 @@ export function PrereleaseDeckDialog({ open, onClose, onCreate, seed, event, com
             commander={commander ? {
               commanderIndex,
               onCommander: chooseCommander,
+              partnerIndex,
+              onPartner: choosePartner,
               ...(commander.deckSize !== undefined ? { deckSize: commander.deckSize } : {}),
               ...(commander.singleton !== undefined ? { singleton: commander.singleton } : {}),
+              ...(commander.maxCommanders !== undefined ? { maxCommanders: commander.maxCommanders } : {}),
+              ...(commander.limitedPartner !== undefined ? { limitedPartner: commander.limitedPartner } : {}),
+              ...(commander.ignoreColorIdentity !== undefined ? { ignoreColorIdentity: commander.ignoreColorIdentity } : {}),
+              ...(commander.allowAnyCommander !== undefined ? { allowAnyCommander: commander.allowAnyCommander } : {}),
             } : undefined}
             footer={(
               <div className="px-5 py-3 border-t border-border-subtle flex flex-wrap items-end gap-3">
@@ -403,7 +445,7 @@ export function PrereleaseDeckDialog({ open, onClose, onCreate, seed, event, com
           <>
             <div className="px-5 py-4 space-y-3">
               <p className="text-sm text-text-secondary">
-                {t(commander ? 'PrereleaseDeckDialog.introCommander' : 'PrereleaseDeckDialog.intro', { packs: PACKS_PER_KIT })}
+                {t(commander ? 'PrereleaseDeckDialog.introCommander' : 'PrereleaseDeckDialog.intro', { packs })}
               </p>
               {step.kind === 'error' && (
                 <p role="alert" className="text-sm text-danger">{t(ERROR_TEXT_KEYS[step.reason])}</p>
@@ -426,6 +468,20 @@ export function PrereleaseDeckDialog({ open, onClose, onCreate, seed, event, com
                       <option key={s.code} value={s.code}>{`${s.name} (${s.code.toUpperCase()})`}</option>
                     ))}
                   </select>
+                </label>
+              )}
+              {step.kind !== 'error' && step.kind !== 'checking' && (
+                <label className="block">
+                  <span className={LABEL_CLASS}>{t('PrereleaseDeckDialog.packs')}</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={36}
+                    value={packs}
+                    disabled={step.kind === 'opening'}
+                    onChange={(e) => setPacks(Math.max(1, Math.min(36, Number(e.target.value) || 1)))}
+                    className={inputClass}
+                  />
                 </label>
               )}
             </div>

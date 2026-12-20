@@ -1,10 +1,11 @@
 import type { Store } from '@reduxjs/toolkit';
-import { ServerInfo_Game, ServerInfo_Room, ServerInfo_User } from '@cockatrice/sockatrice/generated';
-import type { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { ServerInfo_Game, ServerInfo_Room, ServerInfo_User } from '@autotrice/sockatrice/generated';
+import type { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 import { Actions as RoomsActions } from '../store/rooms/rooms.actions';
 
 type Message = WebsocketTypes.WebSocketRoomResponseOverrides['Event_RoomSay'];
+type ChannelMessage = WebsocketTypes.WebSocketRoomResponseOverrides['Event_RoomChannelSay'] & { timeReceived: number };
 
 export class RoomResponseImpl implements WebsocketTypes.IRoomResponse<WebsocketTypes.WebSocketRoomResponseOverrides> {
   constructor(private store: Store) {}
@@ -33,8 +34,20 @@ export class RoomResponseImpl implements WebsocketTypes.IRoomResponse<WebsocketT
     this.store.dispatch(RoomsActions.roomSayReceived({ roomId, message }));
   }
 
+  addChannelMessage(roomId: number, channelId: string, message: ChannelMessage): void {
+    this.store.dispatch(RoomsActions.channelSayReceived({ roomId, channelId, message }));
+  }
+
   roomSayFailed(roomId: number, message: string, responseCode: number, failure?: WebsocketTypes.CommandFailure): void {
     this.store.dispatch(RoomsActions.roomSayFailed({ roomId, message, responseCode, failure, timeReceived: Date.now() }));
+  }
+
+  channelSayFailed(
+    roomId: number, channelId: string, message: string, responseCode: number, failure?: WebsocketTypes.CommandFailure,
+  ): void {
+    this.store.dispatch(RoomsActions.channelSayFailed({
+      roomId, channelId, message, responseCode, failure, timeReceived: Date.now(),
+    }));
   }
 
   userJoined(roomId: number, user: ServerInfo_User): void {

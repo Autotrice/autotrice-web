@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import type { CardAbility } from '@cockatrice/sockatrice';
+import type { CardAbility } from '@autotrice/sockatrice';
 
 import { DecisionDockProvider, useDecisionDock } from '../../ActionRail/DecisionDock';
 import TapAbilityChoiceDialog from './TapAbilityChoiceDialog';

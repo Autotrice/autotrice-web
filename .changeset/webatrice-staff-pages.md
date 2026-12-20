@@ -1,5 +1,5 @@
 ---
-'@cockatrice/webatrice': minor
+'@autotrice/web': minor
 ---
 
 Staff pages from desktop Cockatrice: Administration, Moderation, Card Art Rules and Developer.

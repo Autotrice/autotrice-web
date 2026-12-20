@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import type { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import type { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 import { describeUsernameRules } from './usernameRules';
 

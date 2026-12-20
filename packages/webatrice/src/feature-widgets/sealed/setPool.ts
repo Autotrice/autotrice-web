@@ -5,14 +5,34 @@ import type { Rarity, SealedCard, SetPool } from './collation';
 
 const SCRYFALL_API = 'https://api.scryfall.com';
 
-/** Set types offered by the limited modes (prerelease, draft, Commander draft/sealed). */
-const PRERELEASE_SET_TYPES = new Set(['expansion', 'core']);
+/** Set types a paper prerelease kit exists for. */
+export const PRERELEASE_SET_TYPES: ReadonlySet<string> = new Set(['expansion', 'core']);
+
+/**
+ * Set types the draft and Commander modes offer: every set with a paper draft product. Besides the
+ * regular expansions this covers Commander Legends and Mystery Booster Commander (draft_innovation),
+ * Commander Masters and Mystery Booster 2 (masters), and the Un-sets (funny).
+ */
+export const DRAFTABLE_SET_TYPES: ReadonlySet<string> =
+  new Set(['expansion', 'core', 'masters', 'draft_innovation', 'funny']);
 
 export interface PrereleaseSet {
   code: string;
   name: string;
   releasedAt: string;
   iconSvgUri?: string;
+}
+
+/** Set codes of the products designed for Commander limited play (draft or sealed). */
+const COMMANDER_LIMITED_SETS: ReadonlySet<string> = new Set(['bbd', 'clb', 'cmr', 'cmm', 'mbc']);
+
+export function isCommanderLimitedSet(code: string): boolean {
+  return COMMANDER_LIMITED_SETS.has(code.toLowerCase());
+}
+
+/** Commander products first, keeping the list's existing order (newest first) within each group. */
+export function commanderSetsFirst(sets: readonly PrereleaseSet[]): PrereleaseSet[] {
+  return [...sets].sort((a, b) => Number(isCommanderLimitedSet(b.code)) - Number(isCommanderLimitedSet(a.code)));
 }
 
 interface ScryfallSet {
@@ -64,22 +84,40 @@ export class PrereleaseDataError extends Error {
   }
 }
 
-/** Paper expansion and core sets released up to today, newest first. */
-export function prereleaseSets(sets: readonly ScryfallSet[], today: string): PrereleaseSet[] {
+/** Paper sets of @p types released up to today, newest first. */
+export function limitedSets(sets: readonly ScryfallSet[], today: string, types: ReadonlySet<string>): PrereleaseSet[] {
   return sets
-    .filter((s) => PRERELEASE_SET_TYPES.has(s.set_type) && !s.digital && (s.card_count ?? 0) > 0
+    .filter((s) => types.has(s.set_type) && !s.digital && (s.card_count ?? 0) > 0
       && s.released_at !== undefined && s.released_at <= today)
     .sort((a, b) => (b.released_at ?? '').localeCompare(a.released_at ?? ''))
     .map((s) => ({ code: s.code, name: s.name, releasedAt: s.released_at!, ...(s.icon_svg_uri ? { iconSvgUri: s.icon_svg_uri } : {}) }));
 }
 
-export async function fetchPrereleaseSets(signal?: AbortSignal, today = new Date().toISOString().slice(0, 10)): Promise<PrereleaseSet[]> {
+/** Paper expansion and core sets released up to today, newest first. */
+export function prereleaseSets(sets: readonly ScryfallSet[], today: string): PrereleaseSet[] {
+  return limitedSets(sets, today, PRERELEASE_SET_TYPES);
+}
+
+/** Paper draftable sets (see DRAFTABLE_SET_TYPES) released up to today, newest first. */
+export function draftableSets(sets: readonly ScryfallSet[], today: string): PrereleaseSet[] {
+  return limitedSets(sets, today, DRAFTABLE_SET_TYPES);
+}
+
+async function fetchSets(signal: AbortSignal | undefined, today: string, types: ReadonlySet<string>): Promise<PrereleaseSet[]> {
   const response = await scheduleScryfallRequest(`${SCRYFALL_API}/sets`, { signal });
   if (!response.ok) {
     throw new PrereleaseDataError(`Scryfall /sets returned ${response.status}`);
   }
   const body = await response.json() as ScryfallList<ScryfallSet>;
-  return prereleaseSets(body.data ?? [], today);
+  return limitedSets(body.data ?? [], today, types);
+}
+
+export async function fetchPrereleaseSets(signal?: AbortSignal, today = new Date().toISOString().slice(0, 10)): Promise<PrereleaseSet[]> {
+  return fetchSets(signal, today, PRERELEASE_SET_TYPES);
+}
+
+export async function fetchDraftableSets(signal?: AbortSignal, today = new Date().toISOString().slice(0, 10)): Promise<PrereleaseSet[]> {
+  return fetchSets(signal, today, DRAFTABLE_SET_TYPES);
 }
 
 /** Every page of a Scryfall search; a 404 (no cards match) is an empty list. */

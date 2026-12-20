@@ -2,8 +2,8 @@ import { useCallback, useMemo, useRef, useState, type KeyboardEvent, type MouseE
 import { useTranslation } from 'react-i18next';
 import { Crown, Sparkles } from 'lucide-react';
 
-import { ScryfallImageSize } from '@cockatrice/datatrice';
-import { ZoneName } from '@cockatrice/sockatrice';
+import { ScryfallImageSize } from '@autotrice/data';
+import { ZoneName } from '@autotrice/sockatrice';
 import { CardImage, isContextMenuKey, type MenuAnchor } from '@app/components';
 import { cardImageUrlByIdOrExactName } from '@app/services';
 import { useArtPacks } from '@app/hooks';

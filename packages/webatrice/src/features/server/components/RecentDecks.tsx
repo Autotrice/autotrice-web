@@ -2,7 +2,7 @@ import { FileUp, Layers, Library, Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { generatePath, useNavigate } from 'react-router-dom';
 
-import { server } from '@cockatrice/datatrice';
+import { server } from '@autotrice/data';
 import { Button, Chip, ColorPips } from '@app/components';
 import { useArtPacks, useRecentDecks } from '@app/hooks';
 import { recentDeckArtUrl, type RecentDeck } from '@app/services';

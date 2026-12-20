@@ -1,5 +1,5 @@
 
-import { ZoneName } from '@cockatrice/sockatrice';
+import { ZoneName } from '@autotrice/sockatrice';
 
 import {
   resolveCardTableRow,

@@ -1,5 +1,5 @@
 import { create } from '@bufbuild/protobuf';
-import { CardAttribute, Event_ChangeZonePropertiesSchema } from '@cockatrice/sockatrice/generated';
+import { CardAttribute, Event_ChangeZonePropertiesSchema } from '@autotrice/sockatrice/generated';
 
 import {
   classifyLogTone,

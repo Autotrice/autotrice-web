@@ -1,5 +1,5 @@
 import { act, cleanup, screen } from '@testing-library/react';
-import { makeCard } from '@cockatrice/datatrice/testing';
+import { makeCard } from '@autotrice/data/testing';
 import { PREFERENCE_DEFAULTS } from '@app/types';
 import AppThemeProvider from '../../components/AppThemeProvider/AppThemeProvider';
 import { renderWithProviders } from '../../__test-utils__';

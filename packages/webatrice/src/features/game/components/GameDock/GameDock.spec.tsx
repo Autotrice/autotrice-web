@@ -1,6 +1,6 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 
-import { makeGameEntry, makePlayerEntry, makePlayerProperties } from '@cockatrice/datatrice/testing';
+import { makeGameEntry, makePlayerEntry, makePlayerProperties } from '@autotrice/data/testing';
 import { connectedState, makeStoreState, makeUser, renderWithProviders } from '../../../../__test-utils__';
 import { GameIdProvider } from '../ui/GameIdContext';
 import type { GameDialogActions } from '../ui/GameDialogActionsContext';

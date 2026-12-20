@@ -3,7 +3,7 @@ import {
   Event_PlayerPropertiesChanged_ext,
   type GameEventContainer,
   type GameReplay,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 
 export function createReplayTimeline(replay: GameReplay): number[] {
   const events = replay.eventList;

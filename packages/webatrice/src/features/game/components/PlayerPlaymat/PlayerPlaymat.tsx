@@ -1,4 +1,4 @@
-import { ServerCapability, games, server } from '@cockatrice/datatrice';
+import { ServerCapability, games, server } from '@autotrice/data';
 import { PlaymatVisibility, usePlaymatSettings } from '@app/hooks';
 import { useAppSelector } from '@app/store';
 

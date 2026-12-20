@@ -1,5 +1,5 @@
-import { ZoneName, type ZoneNameValue } from '@cockatrice/sockatrice';
-import type { WebClient } from '@cockatrice/sockatrice';
+import { ZoneName, type ZoneNameValue } from '@autotrice/sockatrice';
+import type { WebClient } from '@autotrice/sockatrice';
 import {
   placementForCard,
   isLandFrontFace,

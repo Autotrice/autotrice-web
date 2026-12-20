@@ -1,4 +1,4 @@
-import type { GetProxyArtResult } from '@cockatrice/sockatrice';
+import type { GetProxyArtResult } from '@autotrice/sockatrice';
 
 /**
  * PROXY-ART (DanFLewis/webatrice#335): player-uploaded card images, fetched once per id from the server and kept as

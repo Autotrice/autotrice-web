@@ -1,5 +1,6 @@
+import { openCommanderPack } from '../../../feature-widgets/sealed/commanderPack';
 import {
-  boosterKindFor, kitCards, openCommanderPack, openPack, openPrereleaseKit, openPromo, PACKS_PER_KIT, seededRng,
+  boosterKindFor, kitCards, openPack, openPrereleaseKit, openPromo, PACKS_PER_KIT, seededRng,
   type Rarity, type SealedCard, type SetPool,
 } from './collation';
 
@@ -43,13 +44,13 @@ describe('openCommanderPack', () => {
     }));
     const withLegends = pool({ rare: [...cards('rare', 60), ...legends] });
     for (let seed = 1; seed <= 20; seed++) {
-      const pack = openCommanderPack(withLegends, seededRng(seed));
+      const pack = openCommanderPack({ setCode: 'tst', pool: withLegends, rng: seededRng(seed) });
       expect(pack).toHaveLength(20);
       expect(pack.some((c) => c.name.startsWith('Legend'))).toBe(true);
       expect(pack.filter(isBasic)).toHaveLength(1);
     }
     // A set with no legendary creatures still fills a full pack.
-    expect(openCommanderPack(pool(), seededRng(1))).toHaveLength(20);
+    expect(openCommanderPack({ setCode: 'tst', pool: pool(), rng: seededRng(1) })).toHaveLength(20);
   });
 });
 

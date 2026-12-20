@@ -1,5 +1,5 @@
 import type { CaseReducer, PayloadAction } from '@reduxjs/toolkit';
-import type { Event_MatchScore, Event_PrereleasePairings, Event_PrereleaseStandings } from '@cockatrice/sockatrice/generated';
+import type { Event_MatchScore, Event_PrereleasePairings, Event_PrereleaseStandings } from '@autotrice/sockatrice/generated';
 
 import { GamesState } from './game.interfaces';
 
@@ -11,6 +11,13 @@ export const prereleaseReducers = {
       game.prereleasePairings = action.payload.pairings;
     }
   }) as CaseReducer<GamesState, PayloadAction<{ gameId: number; pairings: Event_PrereleasePairings }>>,
+
+  prereleaseTradingWindow: ((state, action) => {
+    const game = state.games[action.payload.gameId];
+    if (game) {
+      game.tradingWindow = action.payload.open;
+    }
+  }) as CaseReducer<GamesState, PayloadAction<{ gameId: number; open: boolean }>>,
 
   prereleaseStandings: ((state, action) => {
     const game = state.games[action.payload.gameId];

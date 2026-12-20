@@ -1,4 +1,4 @@
-import { games, type GameEntry, type GamesState } from '@cockatrice/datatrice';
+import { games, type GameEntry, type GamesState } from '@autotrice/data';
 
 import type { ObservedAction } from './unreadEvents';
 

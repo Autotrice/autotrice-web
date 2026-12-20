@@ -3,7 +3,7 @@ import { clone, equals } from '@bufbuild/protobuf';
 import { dequal } from 'dequal';
 
 import { Enriched } from '../../types';
-import { ServerInfo_GameSchema, ServerInfo_RoomSchema } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_GameSchema, ServerInfo_RoomSchema } from '@autotrice/sockatrice/generated';
 import { cloneWith, mergeSetFields, normalizeGameObject, normalizeGametypeMap } from '../../common';
 
 import type { ServerState } from '../server/server.interfaces';
@@ -20,6 +20,18 @@ export function registerRoomsListeners(mw: ListenerMiddlewareInstance<unknown>):
         return;
       }
       api.dispatch(Actions.addMessage({ roomId, message }));
+    },
+  });
+
+  mw.startListening({
+    actionCreator: Actions.channelSayReceived,
+    effect: (action, api) => {
+      const { roomId, channelId, message } = action.payload;
+      const { server } = api.getState() as { server?: ServerState };
+      if (message.name && server?.ignoreList[message.name]) {
+        return;
+      }
+      api.dispatch(Actions.addChannelMessage({ roomId, channelId, message }));
     },
   });
 

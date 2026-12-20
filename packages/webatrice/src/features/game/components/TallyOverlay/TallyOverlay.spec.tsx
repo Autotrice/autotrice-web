@@ -1,5 +1,5 @@
 import { act, fireEvent, renderHook, screen, within } from '@testing-library/react';
-import { makeCard } from '@cockatrice/datatrice/testing';
+import { makeCard } from '@autotrice/data/testing';
 
 import { PREFERENCE_DEFAULTS } from '@app/types';
 import { createMockWebClient, renderWithProviders } from '../../../../__test-utils__';

@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useForkRef } from '@mui/material/utils';
 import { useTranslation } from 'react-i18next';
-import { ZoneName } from '@cockatrice/sockatrice';
+import { ZoneName } from '@autotrice/sockatrice';
 
 import { usePlayerSeatContext } from '../PlayerBoard/PlayerSeatContext';
 import { useSeatCardFocus } from '../PlayerBoard/useSeatCardFocus';

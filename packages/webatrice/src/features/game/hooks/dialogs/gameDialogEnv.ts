@@ -1,5 +1,5 @@
-import type { WebClient } from '@cockatrice/sockatrice';
-import type { GameEntry, PlayerEntry } from '@cockatrice/datatrice';
+import type { WebClient } from '@autotrice/sockatrice';
+import type { GameEntry, PlayerEntry } from '@autotrice/data';
 
 export interface GameDialogEnv {
   gameId: number | undefined;

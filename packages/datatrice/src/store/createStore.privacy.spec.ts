@@ -2,7 +2,7 @@ vi.mock('@reduxjs/toolkit', { spy: true });
 
 import { configureStore } from '@reduxjs/toolkit';
 import { create } from '@bufbuild/protobuf';
-import { Response_DeckShareCreateSchema } from '@cockatrice/sockatrice/generated';
+import { Response_DeckShareCreateSchema } from '@autotrice/sockatrice/generated';
 import { createStore } from './createStore';
 import { Actions } from './server/server.actions';
 

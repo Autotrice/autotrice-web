@@ -1,7 +1,7 @@
 
 import { act, fireEvent, screen, within } from '@testing-library/react';
-import { makeArrow, makeCard } from '@cockatrice/datatrice/testing';
-import { CardAttribute } from '@cockatrice/sockatrice/generated';
+import { makeArrow, makeCard } from '@autotrice/data/testing';
+import { CardAttribute } from '@autotrice/sockatrice/generated';
 
 import { ShortcutProvider, type ActionId } from '@app/feature-widgets/shortcuts';
 import { usePreferences } from '@app/hooks';

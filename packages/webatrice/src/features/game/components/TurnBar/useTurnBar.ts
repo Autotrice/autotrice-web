@@ -2,8 +2,8 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isFieldSet } from '@bufbuild/protobuf';
 
-import { games } from '@cockatrice/datatrice';
-import { ServerInfo_PlayerPropertiesSchema, ServerInfo_PlayStateSchema } from '@cockatrice/sockatrice/generated';
+import { games } from '@autotrice/data';
+import { ServerInfo_PlayerPropertiesSchema, ServerInfo_PlayStateSchema } from '@autotrice/sockatrice/generated';
 import { useAppSelector } from '@app/store';
 
 import { useGameClock } from '../ChatLog/useGameClock';

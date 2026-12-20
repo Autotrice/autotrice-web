@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 
-import { games, rooms } from '@cockatrice/datatrice';
-import { useWebClient } from '@cockatrice/datatrice/react';
-import type { ServerInfo_Game } from '@cockatrice/sockatrice/generated';
+import { games, rooms } from '@autotrice/data';
+import { useWebClient } from '@autotrice/data/react';
+import type { ServerInfo_Game } from '@autotrice/sockatrice/generated';
 import { useJoinGame, useNavigateOnGameJoined, type JoinGameFlow } from '@app/hooks';
 import { useAppSelector } from '@app/store';
 

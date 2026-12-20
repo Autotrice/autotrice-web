@@ -14,7 +14,7 @@ import MechanicIndicators from './MechanicIndicators';
 import { useCardPreviewActions } from '../../ui/CardPreviewContext';
 import { cardImageUrlByIdOrExactName } from '@app/services';
 import { cx } from '@app/utils';
-import { games, ScryfallImageSize, type Enriched } from '@cockatrice/datatrice';
+import { games, ScryfallImageSize, type Enriched } from '@autotrice/data';
 import { useGameId } from '../../ui/GameIdContext';
 import { CARD_WIDTH } from '../../ui/SeatCard/cardSize';
 import { useValueFlash } from '../../ui/ValueFlash/useValueFlash';

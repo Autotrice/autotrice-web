@@ -1,5 +1,5 @@
 ---
-'@cockatrice/sockatrice': minor
+'@autotrice/sockatrice': minor
 ---
 
 Move to the Cockatrice master (3.1) protocol and cover every command it adds.

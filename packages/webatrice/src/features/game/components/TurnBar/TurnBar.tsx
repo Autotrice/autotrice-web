@@ -1,7 +1,7 @@
 import { Layers, LayoutGrid, PanelBottom, PanelRightOpen, Play, StepForward } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import { games } from '@cockatrice/datatrice';
+import { games } from '@autotrice/data';
 import { Button } from '@app/components';
 import { useMenuShortcut } from '@app/feature-widgets/shortcuts';
 import { useAppSelector } from '@app/store';

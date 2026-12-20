@@ -1,4 +1,4 @@
-import type { WebClient } from '@cockatrice/sockatrice';
+import type { WebClient } from '@autotrice/sockatrice';
 
 export function createMockWebClient() {
   return {
@@ -23,6 +23,7 @@ export function createMockWebClient() {
         queryCardSupportBatch: vi.fn(() => Promise.resolve(null)),
         prereleasePoolSubmit: vi.fn(() => Promise.resolve({ kind: 'ok', cards: [] })),
         prereleasePoolClear: vi.fn(() => Promise.resolve({ kind: 'ok', cards: [] })),
+        prereleasePoolUpdate: vi.fn(() => Promise.resolve({ kind: 'ok', cards: [] })),
         addToBuddyList: vi.fn(),
         removeFromBuddyList: vi.fn(),
         addToIgnoreList: vi.fn(),
@@ -33,6 +34,7 @@ export function createMockWebClient() {
         accountPassword: vi.fn(),
         accountImage: vi.fn(),
         message: vi.fn(),
+        getPrivateChatHistory: vi.fn(),
         joinRoom: vi.fn(),
         deckList: vi.fn(),
         deckDownload: vi.fn(),
@@ -79,10 +81,12 @@ export function createMockWebClient() {
         joinRoom: vi.fn(),
         leaveRoom: vi.fn(),
         roomSay: vi.fn(),
+        roomChannelSay: vi.fn(),
         createGame: vi.fn(),
         joinGame: vi.fn(),
         prereleaseNextRound: vi.fn(() => Promise.resolve({ ok: true, responseCode: 0 })),
         prereleaseSetResult: vi.fn(() => Promise.resolve({ ok: true, responseCode: 0 })),
+        prereleaseTradingWindow: vi.fn(() => Promise.resolve({ ok: true, responseCode: 0 })),
         draftStart: vi.fn(() => Promise.resolve({ ok: true, responseCode: 0 })),
         draftSubmitPacks: vi.fn(() => Promise.resolve({ ok: true, responseCode: 0 })),
         draftPick: vi.fn(() => Promise.resolve({ ok: true, responseCode: 0 })),
@@ -192,9 +196,11 @@ export function createMockWebClient() {
         getUserSessions: vi.fn(),
         getModeratorLastLogins: vi.fn(),
         removeUserAvatar: vi.fn(),
+        removeUserBanner: vi.fn(),
         listCardArtRules: vi.fn(),
         addCardArtRule: vi.fn(),
         removeCardArtRule: vi.fn(),
+        clearBlacklistedBanners: vi.fn(),
         reportList: vi.fn(),
         reportAssign: vi.fn(),
         reportResolve: vi.fn(),

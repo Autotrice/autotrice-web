@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next';
 
-import type { ServerInfo_Game } from '@cockatrice/sockatrice/generated';
+import type { ServerInfo_Game } from '@autotrice/sockatrice/generated';
 
 export function formatRestrictions(t: TFunction, info: ServerInfo_Game): string {
   const parts: string[] = [];

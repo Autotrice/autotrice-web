@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { create } from '@bufbuild/protobuf';
 
-import { ServerInfo_DeckShareSummarySchema } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_DeckShareSummarySchema } from '@autotrice/sockatrice/generated';
 
 import { DeckShareLinksDialog } from './DeckShareLinksDialog';
 

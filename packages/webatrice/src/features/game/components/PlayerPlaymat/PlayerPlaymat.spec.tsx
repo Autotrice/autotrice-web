@@ -1,8 +1,8 @@
 import { create } from '@bufbuild/protobuf';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 
-import { ServerInfo_PlayerProperties_PlaymatParamsSchema } from '@cockatrice/sockatrice/generated';
-import { makeGameEntry, makePlayerEntry, makePlayerProperties } from '@cockatrice/datatrice/testing';
+import { ServerInfo_PlayerProperties_PlaymatParamsSchema } from '@autotrice/sockatrice/generated';
+import { makeGameEntry, makePlayerEntry, makePlayerProperties } from '@autotrice/data/testing';
 import { connectedState, renderWithProviders } from '../../../../__test-utils__';
 import { PlaymatVisibility, setPlaymatSettings, DEFAULT_PLAYMAT_SETTINGS, settingsStore, cardDataPreferencesStore } from '@app/hooks';
 

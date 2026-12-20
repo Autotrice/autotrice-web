@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import { ScryfallImageSize } from '@cockatrice/datatrice';
+import { ScryfallImageSize } from '@autotrice/data';
 
 import { artPackUrl, getScryfallUrlByExactName, getScryfallUrlById, peekArtPacks, type ArtPackIndex } from '@app/services';
 import { MTG_FORMAT_LABELS, MTG_FORMATS, normalizeFormat, type ParsedDeck } from '@app/types';

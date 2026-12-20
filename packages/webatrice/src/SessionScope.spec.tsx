@@ -1,8 +1,8 @@
 import { StrictMode, useState } from 'react';
 import { act, fireEvent, screen } from '@testing-library/react';
 import { useLocation } from 'react-router-dom';
-import { server } from '@cockatrice/datatrice';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { server } from '@autotrice/data';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 import { onSessionEnd } from '@app/services/session';
 import { useRequestTracker, type RequestTracker } from '@app/hooks';
 import { renderWithProviders, connectedState, disconnectedState } from './__test-utils__';

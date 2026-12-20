@@ -1,4 +1,4 @@
-import type { games } from '@cockatrice/datatrice';
+import type { games } from '@autotrice/data';
 import type { PlaymatSettings } from '@app/hooks';
 import { onSessionEnd } from '@app/services/session';
 

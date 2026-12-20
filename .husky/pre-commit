@@ -1,2 +1,2 @@
-npm run -w @cockatrice/webatrice translate
+npm run -w @autotrice/web translate
 git add packages/webatrice/src/i18n-default.json

@@ -1,5 +1,5 @@
-import type { ServerInfo_Card } from '@cockatrice/sockatrice/generated';
-import type { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import type { ServerInfo_Card } from '@autotrice/sockatrice/generated';
+import type { WebsocketTypes } from '@autotrice/sockatrice/types';
 import type { Enriched } from '../../types';
 
 export interface GameCommandFailedPayload {

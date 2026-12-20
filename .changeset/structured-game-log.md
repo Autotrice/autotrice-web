@@ -1,5 +1,5 @@
 ---
-"@cockatrice/datatrice": minor
+"@autotrice/data": minor
 ---
 
 Add typed game-log descriptors (`kind` and `params`) and persist them as

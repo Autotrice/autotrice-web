@@ -1,4 +1,4 @@
-import { games } from '@cockatrice/datatrice';
+import { games } from '@autotrice/data';
 
 import { storageEditConflict, storageEditDraft, storageEditKind, type DeckStorageEdit } from './deckStorageEdits';
 import type { HydratedDeck } from './types';

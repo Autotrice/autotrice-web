@@ -8,10 +8,10 @@ import { initReactI18next } from 'react-i18next';
 import ICU from 'i18next-icu';
 import { DndContext } from '@dnd-kit/core';
 import { createTheme, ThemeProvider } from '@mui/material/styles';
-import type { WebsocketTypes } from '@cockatrice/sockatrice/types';
-import type { WebClient } from '@cockatrice/sockatrice';
-import { createStore } from '@cockatrice/datatrice';
-import { DatatriceProvider, WebClientProvider } from '@cockatrice/datatrice/react';
+import type { WebsocketTypes } from '@autotrice/sockatrice/types';
+import type { WebClient } from '@autotrice/sockatrice';
+import { createStore } from '@autotrice/data';
+import { DatatriceProvider, WebClientProvider } from '@autotrice/data/react';
 
 const testTheme = createTheme({
   transitions: {

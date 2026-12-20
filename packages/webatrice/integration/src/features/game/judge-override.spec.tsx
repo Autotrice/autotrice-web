@@ -2,8 +2,8 @@ import { act, fireEvent, waitFor } from '@testing-library/react';
 import { getExtension, hasExtension } from '@bufbuild/protobuf';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { games } from '@cockatrice/datatrice';
-import { Command_Judge_ext, Command_MoveCard_ext } from '@cockatrice/sockatrice/generated';
+import { games } from '@autotrice/data';
+import { Command_Judge_ext, Command_MoveCard_ext } from '@autotrice/sockatrice/generated';
 import { Game } from '@app/features/game';
 import { store, connectRaw } from '../../helpers/setup';
 import { findAllGameCommands } from '../../helpers/command-capture';

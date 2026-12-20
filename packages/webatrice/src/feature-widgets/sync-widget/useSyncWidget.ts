@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 
-import { useWebClient } from '@cockatrice/datatrice/react';
+import { useWebClient } from '@autotrice/data/react';
 import { useUserCapabilities } from '@app/hooks';
 import type { Host } from '@app/types';
 

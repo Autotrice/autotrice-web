@@ -1,6 +1,6 @@
 import { useCallback, useContext } from 'react';
-import { WebClientContext } from '@cockatrice/datatrice/react';
-import type { CardSupport, QueryCardSupportArgs } from '@cockatrice/sockatrice';
+import { WebClientContext } from '@autotrice/data/react';
+import type { CardSupport, QueryCardSupportArgs } from '@autotrice/sockatrice';
 
 export type QueryCardSupportFn = (
   gameId: number,

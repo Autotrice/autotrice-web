@@ -1,7 +1,7 @@
 import { act } from '@testing-library/react';
 import { create } from '@bufbuild/protobuf';
-import { rooms, server } from '@cockatrice/datatrice';
-import { Event_RoomSay_RoomMessageType, Event_UserMessageSchema } from '@cockatrice/sockatrice/generated';
+import { rooms, server } from '@autotrice/data';
+import { Event_RoomSay_RoomMessageType, Event_UserMessageSchema } from '@autotrice/sockatrice/generated';
 
 import { connectedWithRoomsState, renderWithProviders } from '../__test-utils__';
 import { notificationStore } from '@app/services';

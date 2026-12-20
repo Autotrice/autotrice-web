@@ -1,4 +1,4 @@
-import type { SubmitPriorityDeckResult } from '@cockatrice/sockatrice';
+import type { SubmitPriorityDeckResult } from '@autotrice/sockatrice';
 
 import { PRIORITY_COMMANDER_SEPARATOR, type PriorityDeck, type PriorityDeckExtras } from './priorityDeck';
 

@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { useWebClient } from '@cockatrice/datatrice/react';
-import { server, normalizeLogs, type ServerStateLogs } from '@cockatrice/datatrice';
-import type { ServerInfo_ChatMessage, ViewLogHistoryParams } from '@cockatrice/sockatrice/generated';
-import type { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { useWebClient } from '@autotrice/data/react';
+import { server, normalizeLogs, type ServerStateLogs } from '@autotrice/data';
+import type { ServerInfo_ChatMessage, ViewLogHistoryParams } from '@autotrice/sockatrice/generated';
+import type { WebsocketTypes } from '@autotrice/sockatrice/types';
 import { useCommandFailureMessage, useReduxEffect, useRequestTracker, useUserCapabilities } from '@app/hooks';
 import { useAppDispatch, useAppSelector } from '@app/store';
 import { useStaffToolAvailable } from '@app/feature-wrappers/staff';

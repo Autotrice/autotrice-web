@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import {
   AlertTriangle, MoreHorizontal, RotateCw, Shield, Swords, Zap, type LucideIcon,
 } from 'lucide-react';
-import { ZoneName } from '@cockatrice/sockatrice';
+import { ZoneName } from '@autotrice/sockatrice';
 import { usePushToast } from '@app/components';
 import { cx } from '@app/utils';
 

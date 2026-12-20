@@ -3,11 +3,11 @@ import { act, screen } from '@testing-library/react';
 import { Route, Routes } from 'react-router-dom';
 
 import { renderWithProviders, connectedState, makeUser } from '../../__test-utils__';
-import { ServerInfo_User_UserLevelFlag } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_User_UserLevelFlag } from '@autotrice/sockatrice/generated';
 import ModGuard from './ModGuard';
 
-vi.mock('@cockatrice/datatrice/react', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@cockatrice/datatrice/react')>();
+vi.mock('@autotrice/data/react', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@autotrice/data/react')>();
   return { ...actual, useWebClient: vi.fn(() => ({})) };
 });
 

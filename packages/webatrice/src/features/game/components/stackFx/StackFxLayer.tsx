@@ -1,8 +1,8 @@
 import { useEffect } from 'react';
 import type { Middleware } from '@reduxjs/toolkit';
-import { games } from '@cockatrice/datatrice';
-import { Event_GameLogNotice_NoticeType } from '@cockatrice/sockatrice/generated';
-import { ZoneName } from '@cockatrice/sockatrice';
+import { games } from '@autotrice/data';
+import { Event_GameLogNotice_NoticeType } from '@autotrice/sockatrice/generated';
+import { ZoneName } from '@autotrice/sockatrice';
 
 import { useAnimationPreference } from '@app/hooks';
 import type { RootState } from '@app/store';

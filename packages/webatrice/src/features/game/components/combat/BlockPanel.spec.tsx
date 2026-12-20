@@ -1,8 +1,8 @@
 import { create } from '@bufbuild/protobuf';
-import { fireEvent, screen } from '@testing-library/react';
-import { Phase } from '@cockatrice/datatrice';
-import { makeCard } from '@cockatrice/datatrice/testing';
-import { Command_ConfirmCombat_Step, ServerInfo_CombatSchema } from '@cockatrice/sockatrice/generated';
+import { fireEvent, screen, act } from '@testing-library/react';
+import { games, Phase } from '@autotrice/data';
+import { makeCard } from '@autotrice/data/testing';
+import { Command_ConfirmCombat_Step, ServerInfo_CombatSchema } from '@autotrice/sockatrice/generated';
 
 import { createMockWebClient, renderWithProviders } from '../../../../__test-utils__';
 import { buildSeatGameState, type SeatGameSpec } from '../../__test-utils__/seatFixtures';
@@ -43,14 +43,14 @@ function renderPanel(attack: ReturnType<typeof atk>[], blockersConfirmedPlayerId
   game.activePhase = Phase.DeclareBlockers;
   game.combat = create(ServerInfo_CombatSchema, { attackersConfirmed: true, attack, blockersConfirmedPlayerId });
   const webClient = createMockWebClient();
-  renderWithProviders(
+  const { store } = renderWithProviders(
     <GameIdProvider value={1}>
       <BlockPanel />
       <div data-testid="wall" data-card-id={7} data-card-owner={1} data-card-zone="table" />
     </GameIdProvider>,
     { preloadedState, webClient },
   );
-  return webClient.request.game;
+  return { ...webClient.request.game, store };
 }
 
 describe('BlockPanel', () => {
@@ -81,6 +81,19 @@ describe('BlockPanel', () => {
   it('sums the power of unblocked attacks', () => {
     renderPanel([atk(3, 1), atk(4, 1, [{ playerId: 1, cardId: 7 }])]);
     expect(screen.getByTestId('block-taking')).toHaveTextContent('Taking 4 if nothing changes');
+  });
+
+  it('tracks a P/T change made after the combat started', () => {
+    const game = renderPanel([atk(3, 1)]);
+    expect(screen.getByTestId('block-row-pick')).toHaveTextContent('4 power');
+    expect(screen.getByTestId('block-taking')).toHaveTextContent('Taking 4 if nothing changes');
+    act(() => {
+      game.store.dispatch(games.Actions.cardFieldsUpdated({
+        gameId: 1, playerId: 2, zoneName: 'table', cardId: 3, fields: { pt: '6/6' },
+      }));
+    });
+    expect(screen.getByTestId('block-row-pick')).toHaveTextContent('6 power');
+    expect(screen.getByTestId('block-taking')).toHaveTextContent('Taking 6 if nothing changes');
   });
 
   it('says so when some power is unknown', () => {

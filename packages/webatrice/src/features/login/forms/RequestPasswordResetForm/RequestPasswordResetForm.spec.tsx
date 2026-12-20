@@ -22,7 +22,7 @@ vi.mock('@app/feature-widgets/known-hosts', () => ({
 }));
 
 import RequestPasswordResetForm from './RequestPasswordResetForm';
-import { server } from '@cockatrice/datatrice';
+import { server } from '@autotrice/data';
 
 beforeEach(() => {
   hoisted.host = makeHost({ id: 1, userName: 'preset' });

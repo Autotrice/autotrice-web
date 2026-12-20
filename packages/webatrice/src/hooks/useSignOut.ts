@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 
-import { useWebClient } from '@cockatrice/datatrice/react';
+import { useWebClient } from '@autotrice/data/react';
 
 import { clearHomeSnapshot } from '../services/storage/homeSnapshot';
 import { LoadingState } from './useSharedStore';

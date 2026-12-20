@@ -1,5 +1,5 @@
-import type { TestConnectionStatus } from '@cockatrice/datatrice';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import type { TestConnectionStatus } from '@autotrice/data';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 export type LoginPhase = 'noServer' | 'testing' | 'unreachable' | 'ready' | 'connecting' | 'signingIn' | 'entering';
 export type LoginStepId = 'server' | 'signIn' | 'lobby';

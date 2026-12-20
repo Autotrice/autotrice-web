@@ -1,4 +1,4 @@
-import { ZoneName } from '@cockatrice/sockatrice';
+import { ZoneName } from '@autotrice/sockatrice';
 import { createRef } from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { vi } from 'vitest';
@@ -6,8 +6,8 @@ import { vi } from 'vitest';
 import { createCardRegistry } from '../utils/CardRegistry/CardRegistryContext';
 import { combineReducers } from '@reduxjs/toolkit';
 
-import { games, Phase, type GamesState } from '@cockatrice/datatrice';
-import { makeCard, makeGameEntry, makePlayerEntry, makePlayerProperties, makeZoneEntry } from '@cockatrice/datatrice/testing';
+import { games, Phase, type GamesState } from '@autotrice/data';
+import { makeCard, makeGameEntry, makePlayerEntry, makePlayerProperties, makeZoneEntry } from '@autotrice/data/testing';
 import { ArrowColor } from '@app/types';
 import { makeReduxWebClientHookWrapper } from '../../../__test-utils__/makeHookWrapper';
 import { CardDTO } from '../../../services/dexie/DexieDTOs/CardDTO';

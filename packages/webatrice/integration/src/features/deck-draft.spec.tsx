@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { generatePath, Route, Routes } from 'react-router-dom';
 
-import { Command_DeckDownload_ext, Command_DeckUpload_ext } from '@cockatrice/sockatrice/generated';
+import { Command_DeckDownload_ext, Command_DeckUpload_ext } from '@autotrice/sockatrice/generated';
 import { DeckEditor } from '@app/features/decks';
 import { stageDeckDocument } from '@app/services';
 import { RouteEnum } from '@app/types';

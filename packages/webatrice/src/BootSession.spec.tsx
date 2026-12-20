@@ -1,10 +1,10 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { create } from '@bufbuild/protobuf';
-import { rooms, server } from '@cockatrice/datatrice';
-import { ServerInfo_RoomSchema } from '@cockatrice/sockatrice/generated';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
-import { makeGame } from '@cockatrice/datatrice/testing';
+import { rooms, server } from '@autotrice/data';
+import { ServerInfo_RoomSchema } from '@autotrice/sockatrice/generated';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
+import { makeGame } from '@autotrice/data/testing';
 import { createMockWebClient, disconnectedState, makeUser, renderWithProviders } from './__test-utils__';
 import { testI18n } from './__test-utils__/renderWithProviders';
 import { makeSettings } from './hooks/__mocks__/useSettings';

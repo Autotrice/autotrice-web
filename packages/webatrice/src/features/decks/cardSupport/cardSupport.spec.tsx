@@ -1,8 +1,8 @@
 import { act, screen } from '@testing-library/react';
 
-import { server } from '@cockatrice/datatrice';
-import type { DeckCardSupport } from '@cockatrice/sockatrice';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { server } from '@autotrice/data';
+import type { DeckCardSupport } from '@autotrice/sockatrice';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 import { createMockWebClient, disconnectedState, renderWithProviders } from '../../../__test-utils__';
 import { CardSupportDot } from './CardSupportDot';

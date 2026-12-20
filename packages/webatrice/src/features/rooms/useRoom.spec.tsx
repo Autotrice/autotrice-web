@@ -4,9 +4,9 @@ import { create } from '@bufbuild/protobuf';
 import { combineReducers } from '@reduxjs/toolkit';
 import { Provider } from 'react-redux';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { createStore, rooms } from '@cockatrice/datatrice';
-import { Event_RoomSaySchema, ServerInfo_RoomSchema } from '@cockatrice/sockatrice/generated';
-import { WebClientContext } from '@cockatrice/datatrice/react';
+import { createStore, rooms } from '@autotrice/data';
+import { Event_RoomSaySchema, ServerInfo_RoomSchema } from '@autotrice/sockatrice/generated';
+import { WebClientContext } from '@autotrice/data/react';
 
 import { rootReducerMap, type RootState } from '../../store';
 import { createMockWebClient, connectedWithRoomsState } from '../../__test-utils__';
@@ -48,6 +48,12 @@ describe('useRoom', () => {
     expect(result.current.roomId).toBe(1);
     expect(result.current.room?.info.name).toBe('Main Room');
     expect(result.current.roomMessages).toEqual([]);
+  });
+
+  it('exposes the room channel catalogue', () => {
+    const { result } = setup(connectedWithRoomsState, '1');
+
+    expect(result.current.roomChannels.map((channel) => channel.id)).toEqual(['deck-discussion', 'rules']);
   });
 
   it('ignores other-room messages and membership changes but updates for the selected room', () => {
@@ -108,6 +114,15 @@ describe('useRoom', () => {
     result.current.handleRoomSay({ message: '' });
 
     expect(webClient.request.rooms.roomSay).not.toHaveBeenCalled();
+  });
+
+  it('handleChannelSay sends one channel message to the web client', () => {
+    const { result, webClient } = setup(connectedWithRoomsState, '1');
+
+    result.current.handleChannelSay('rules', 'hello channel');
+
+    expect(webClient.request.rooms.roomChannelSay).toHaveBeenCalledTimes(1);
+    expect(webClient.request.rooms.roomChannelSay).toHaveBeenCalledWith(1, 'rules', 'hello channel');
   });
 
   it('handleCreateGame creates the game in this room', () => {

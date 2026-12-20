@@ -2,11 +2,11 @@ import { create } from '@bufbuild/protobuf';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen } from '@testing-library/react';
 
-import { server } from '@cockatrice/datatrice';
+import { server } from '@autotrice/data';
 import {
   ServerInfo_UserSchema,
   ServerInfo_User_UserLevelFlag as Flag,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import { Logs } from '@app/features/logs';
 
 import { renderFeatureScreen, simulateLoggedIn, store } from './helpers';

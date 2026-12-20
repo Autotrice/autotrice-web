@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 
-import { rooms, type GameFilters } from '@cockatrice/datatrice';
+import { rooms, type GameFilters } from '@autotrice/data';
 import { useAppDispatch, useAppSelector } from '@app/store';
 
 export interface RoomGameFilters {

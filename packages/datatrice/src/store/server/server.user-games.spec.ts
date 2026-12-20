@@ -1,5 +1,5 @@
 import { create } from '@bufbuild/protobuf';
-import { Response_GetGamesOfUserSchema } from '@cockatrice/sockatrice/generated';
+import { Response_GetGamesOfUserSchema } from '@autotrice/sockatrice/generated';
 
 import { makeServerState } from '../../testing/fixtures/server';
 import { Actions } from './server.actions';

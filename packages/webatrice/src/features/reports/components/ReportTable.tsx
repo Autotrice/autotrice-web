@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import type { ServerInfo_Report } from '@cockatrice/sockatrice/generated';
+import type { ServerInfo_Report } from '@autotrice/sockatrice/generated';
 import { StaffTable, type StaffColumn } from '@app/feature-wrappers/staff';
 
 import { useMinuteClock } from '../hooks/useMinuteClock';

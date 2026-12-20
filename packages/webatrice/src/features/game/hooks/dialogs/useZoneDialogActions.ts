@@ -1,5 +1,5 @@
-import { ZoneName } from '@cockatrice/sockatrice';
-import { games, type GameEntry } from '@cockatrice/datatrice';
+import { ZoneName } from '@autotrice/sockatrice';
+import { games, type GameEntry } from '@autotrice/data';
 import { useCallback, useEffect, useMemo } from 'react';
 
 import { useAppDispatch, useAppSelector } from '@app/store';

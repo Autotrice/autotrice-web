@@ -1,6 +1,6 @@
 import { StrictMode } from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { ZoneName } from '@cockatrice/sockatrice';
+import { ZoneName } from '@autotrice/sockatrice';
 
 import { getSettings, settingsStore } from '../../../../../hooks/useSettings';
 import { lookupCard } from '../../../../../services/cards/catalog/lookup';

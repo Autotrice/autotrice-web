@@ -1,6 +1,7 @@
 export * from './ackSubmissions';
 export * from './addCardArtRule';
 export * from './banFromServer';
+export * from './clearBlacklistedBanners';
 export * from './forceActivateUser';
 export * from './getAdminNotes';
 export * from './getBanHistory';
@@ -13,6 +14,7 @@ export * from './grantReplayAccess';
 export * from './listCardArtRules';
 export * from './removeCardArtRule';
 export * from './removeUserAvatar';
+export * from './removeUserBanner';
 export * from './replayDownloadByGameId';
 export * from './reportAssign';
 export * from './reportList';
