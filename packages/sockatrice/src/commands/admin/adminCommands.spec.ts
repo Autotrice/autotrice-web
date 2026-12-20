@@ -1,5 +1,5 @@
 import { isFieldSet } from '@bufbuild/protobuf';
-﻿vi.mock('../../WebClient');
+vi.mock('../../WebClient');
 
 import { makeCallbackHelpers } from '../../testing/callback-helpers';
 import { CommandFailure } from '../../types/CommandFailure';
@@ -243,7 +243,10 @@ describe('password reset response names', () => {
 describe('listAccounts', () => {
   it('sends the search, filter, page and sort, clamping the page size', () => {
     listAccounts(
-      { search: '  miku ', status: ServerInfo_Account_Status.BANNED, offset: 100, limit: 9999, sort: Command_ListAccounts_SortKey.NAME, descending: false },
+      {
+        search: '  miku ', status: ServerInfo_Account_Status.BANNED, offset: 100, limit: 9999,
+        sort: Command_ListAccounts_SortKey.NAME, descending: false,
+      },
       vi.fn(),
     );
     expect(WebClient.instance.protobuf.sendAdminCommand).toHaveBeenCalledWith(
@@ -300,7 +303,10 @@ describe('account admin commands', () => {
   });
 
   it.each([
-    ['resend activation', () => resendAccountActivation('miku', onDone, onFailure), Command_ResendAccountActivation_ext, { userName: 'miku' }],
+    [
+      'resend activation', () => resendAccountActivation('miku', onDone, onFailure),
+      Command_ResendAccountActivation_ext, { userName: 'miku' },
+    ],
     ['set e-mail', () => setAccountEmail('miku', ' m@example.org ', onDone, onFailure), Command_SetAccountEmail_ext,
       { userName: 'miku', email: 'm@example.org' }],
     ['disable', () => setAccountDisabled('miku', true, ' spam ', onDone, onFailure), Command_SetAccountDisabled_ext,

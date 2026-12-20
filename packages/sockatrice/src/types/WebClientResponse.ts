@@ -66,7 +66,6 @@ import type {
   Event_MatchScore,
   Event_PrereleasePairings,
   Event_PrereleaseStandings,
-  Event_PrereleaseTradingWindow,
   Event_DraftStarted,
   Event_DraftState,
 } from '../generated';
