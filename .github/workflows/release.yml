@@ -195,13 +195,6 @@ jobs:
         with:
           cache: 'false'
 
-      # VITE_SERVER_URL locks the hosted client to its game server; without it a
-      # client served from its own domain looks for the server on that domain.
-      - name: Build app
-        env:
-          VITE_SERVER_URL: ${{ vars.VITE_SERVER_URL }}
-        run: npm run -w @autotrice/web build
-
       # Derived version, nothing is committed (docs/releasing.md, #552): the
       # next semantic version from the conventional commits since the last
       # `prod-*` tag, as a beta pre-release `X.Y.Z-beta.N` (N = commits since
@@ -214,6 +207,16 @@ jobs:
           VERSION="$(jq -r .version version.out.json)"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           jq -r '"App version `\(.version)` (last prod `\(.lastProd)`, \(.count) commits since, \(.level) bump)"' version.out.json >> "$GITHUB_STEP_SUMMARY"
+
+      # VITE_SERVER_URL locks the hosted client to its game server; without it a
+      # client served from its own domain looks for the server on that domain.
+      - name: Build app
+        env:
+          VITE_SERVER_URL: ${{ vars.VITE_SERVER_URL }}
+          # prebuild.js writes it into build/version.json for the client to show.
+          AUTOTRICE_VERSION: ${{ steps.version.outputs.version }}
+          AUTOTRICE_CHANNEL: beta
+        run: npm run -w @autotrice/web build
 
       - name: Build release artifact
         id: meta

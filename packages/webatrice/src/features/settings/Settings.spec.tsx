@@ -48,6 +48,7 @@ describe('Settings', { timeout: 40_000 }, () => {
       'Settings.section.chat',
       'Settings.section.sound',
       'Settings.section.shortcuts',
+      'Settings.section.about',
     ]);
     expect(items[0]).toHaveAttribute('aria-current', 'location');
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
@@ -59,6 +60,7 @@ describe('Settings', { timeout: 40_000 }, () => {
       'Settings.section.chat',
       'Settings.section.sound',
       'Settings.section.shortcuts',
+      'Settings.section.about',
     ]);
   });
 
