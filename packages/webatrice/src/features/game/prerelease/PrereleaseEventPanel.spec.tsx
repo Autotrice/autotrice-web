@@ -277,6 +277,32 @@ describe('GameLobby — prerelease event', () => {
     expect(screen.getByRole('timer')).toBeInTheDocument();
   });
 
+  it('shows the pending marker on a resumed table with no game', () => {
+    const { store } = renderEvent();
+    act(() => {
+      store.dispatch(games.Actions.prereleasePairings({
+        gameId: 1,
+        pairings: create(Event_PrereleasePairingsSchema, {
+          round: 1,
+          maxRounds: 3,
+          tables: [{ table: 1, players: ['Alice', 'Bob'], gameId: -1, hasResult: false }],
+        }),
+      }));
+    });
+    expect(screen.getByText('PrereleaseEventPanel.resultPending')).toBeInTheDocument();
+  });
+
+  it('shows the trading window and lets the host toggle it', async () => {
+    const state = eventState();
+    state.games.games[1].tradingWindow = true;
+    const webClient = createMockWebClient() as unknown as WebClient;
+    renderWithProviders(<GameLobby gameId={1} />, { preloadedState: state, webClient });
+    expect(screen.getByRole('textbox', { name: 'PrereleaseEventPanel.trading.pool' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'PrereleaseEventPanel.trading.close' }));
+    expect(webClient.request.rooms.prereleaseTradingWindow).toHaveBeenCalledWith(1, 1, false);
+    await waitFor(() => expect(webClient.request.session.prereleasePoolGet).toHaveBeenCalledWith(1));
+  });
+
   it('shows the event code', () => {
     const state = eventState();
     state.games.games[1].info.prereleaseEventCode = 'ABC234';

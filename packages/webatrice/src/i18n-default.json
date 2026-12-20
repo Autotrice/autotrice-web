@@ -3266,6 +3266,7 @@
     "intro": "Pick a set to open a prerelease kit: {packs} booster packs and a foil promo. Tear the packs open, then build a 40-card deck from what you opened.",
     "introCommander": "Pick a set to open a prerelease kit: {packs} booster packs and a foil promo. Tear the packs open, then build a 100-card Commander deck from what you opened: pick a commander, stay in its colour identity, one copy of each non-basic.",
     "set": "Set",
+    "packs": "Packs",
     "loadingSets": "Loading sets…",
     "open": "Open packs",
     "opening": "Opening…",
@@ -3367,6 +3368,8 @@
     "shapeCommander": "{creatures} creatures, {lands} lands, commander included in the count.",
     "commander": "Commander",
     "noCommander": "No commander yet",
+    "partner": "Partner commander",
+    "noPartner": "No partner",
     "identity": "Colour identity {colors}",
     "colorless": "colourless",
     "basics": "Basic lands",
@@ -5127,6 +5130,16 @@
     "omw": "OMW",
     "gw": "GW",
     "ogw": "OGW",
+    "trading": {
+      "title": "Trading window",
+      "hint": "Trade with your pod, then list your whole pool here, one card per line (\"2 Grunt\"). It replaces your pool, so cards you traded away are removed.",
+      "open": "Open trading window",
+      "close": "Close trading window",
+      "pool": "Your traded pool",
+      "submit": "Submit traded pool",
+      "saved": "Pool updated.",
+      "failed": "The server didn't take that pool. The window may be closed, or a line is invalid."
+    },
     "result": {
       "open": "Result",
       "edit": "Set the result for table {table}",
@@ -6004,7 +6017,13 @@
     "log": "{room} chat",
     "input": "Message {room}",
     "subtitle": "Room chat",
-    "empty": "No messages yet — say hi."
+    "empty": "No messages yet — say hi.",
+    "channels": "Channels",
+    "mainChannel": "Main",
+    "noChannelMessages": "No messages in this channel yet.",
+    "channelInput": "Message {channel}",
+    "channelReadOnly": "You cannot write in this channel.",
+    "channelNotSent": "Channel message not sent: {reason}"
   },
   "RoomUsers": {
     "title": "People",
@@ -6056,6 +6075,15 @@
       },
       "sealedCommander": {
         "name": "Sealed Commander"
+      },
+      "sealedCommander60": {
+        "name": "Sealed Commander 60"
+      },
+      "boxLeague": {
+        "name": "Commander Box League"
+      },
+      "communitySealed": {
+        "name": "100-Card Commander Sealed"
       },
       "draft": {
         "name": "Draft"
@@ -6786,6 +6814,10 @@
     "keepGameChatFocus": {
       "label": "Keep game chat focused when clicking in game (Note: disables card view search bar)",
       "description": "Clicking cards and the table leaves the focus on the game chat, so you can keep typing."
+    },
+    "startingHandSize": {
+      "label": "Starting hand size",
+      "description": "The hand size the mulligan prompt starts from (7 in most formats)."
     },
     "notificationsEnabled": {
       "label": "Mark the browser tab when something happens in your game",

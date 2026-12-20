@@ -837,6 +837,18 @@ describe('mana sources are read from rules text, not from the card name', () => 
       .toEqual({ lifeLossOn: 'any', lifeLossAmount: 1 });
   });
 
+  it('announces what else tapping the permanent for mana does, in its own words', () => {
+    const note = (name: string, text: string) => resolveLandTapSideEffect(name, land(text))?.chatNote;
+    expect(note('Any Grove', '{T}: Add {G}.\nWhenever you tap Any Grove for mana, each opponent gains 1 life.'))
+      .toBe('Any Grove: Each opponent gains 1 life.');
+    expect(note('Any Grove', 'Whenever you tap this land for mana, target opponent draws a card.'))
+      .toBe('Any Grove: Target opponent draws a card.');
+    expect(note('Anya, the Tester', 'Whenever you tap Anya for mana, scry 1.')).toBe('Anya, the Tester: Scry 1.');
+    // Another permanent's trigger, and extra mana, are not this card's reminder.
+    expect(note('Any Grove', 'Whenever you tap a creature for mana, draw a card.')).toBeUndefined();
+    expect(note('Any Grove', 'Whenever you tap this land for mana, add an additional {G}.')).toBeUndefined();
+  });
+
   it('knows nothing from the name alone', () => {
     expect(resolveLandMana({ name: 'Command Tower' }, { typeLine: 'Land' }, makeCtx([]))).toBeNull();
     expect(resolveLandTapSideEffect('City of Brass', { typeLine: 'Land' })).toBeNull();

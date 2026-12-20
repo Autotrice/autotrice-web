@@ -4,7 +4,9 @@ import { ArrowLeft, Minus, Plus } from 'lucide-react';
 
 import { BASIC_LANDS, type BasicLandName } from '../../prerelease/basicPrintings';
 import type { OpenedCard, SealedCard } from '../../prerelease/collation';
-import { basicIdentity, canBeCommander, identityOf, mayAddToDeck } from '../../prerelease/commanderSealed';
+import {
+  basicIdentity, canBeCommander, canPairCommanders, commanderEligible, commanderIdentity, mayAddToDeck,
+} from '../../prerelease/commanderSealed';
 import {
   COLOR_ORDER, CURVE_COLUMNS, deckColumns, mainDeckCount, poolOrder, type BasicCounts, type ColorKey,
 } from '../../prerelease/sealedBuild';
@@ -17,10 +19,21 @@ export interface SealedCommanderProps {
   /** Index in `cards` of the card chosen as commander, if any. */
   commanderIndex: number | null;
   onCommander: (index: number | null) => void;
+  /** Second commander of a partner pair, when maxCommanders is 2. */
+  partnerIndex?: number | null;
+  onPartner?: (index: number | null) => void;
+  /** Commanders allowed: 1 (default) or 2. */
+  maxCommanders?: number;
+  /** Limited Partner Variant: mono-coloured and colourless legendaries count as partners. */
+  limitedPartner?: boolean;
   /** Main-deck size to aim for, commander included. Defaults to 100. A Commander draft uses 60. */
   deckSize?: number;
   /** One copy of each non-basic (default true). A Commander draft allows duplicates. */
   singleton?: boolean;
+  /** Commander Box League ignores colour identity while building (it still applies in game). */
+  ignoreColorIdentity?: boolean;
+  /** Allow any creature as commander: for sets whose Commander pack had no legendary creature at all. */
+  allowAnyCommander?: boolean;
 }
 
 export interface SealedBuildScreenProps {
@@ -87,9 +100,21 @@ export function SealedBuildScreen({
   const { t } = useTranslation();
   const [filter, setFilter] = useState<PoolFilter>('all');
   const commanderIndex = commander?.commanderIndex ?? null;
-  const commanderCard = commanderIndex !== null ? cards[commanderIndex] : undefined;
+  const partnerIndex = commander?.partnerIndex ?? null;
+  const maxCommanders = commander?.maxCommanders ?? 1;
+  // An old set may open no legal commander at all: then any creature may fill the slot (the pack recipe's
+  // commanderCreature). The fallback is automatic so those sets stay playable.
+  const allowAnyCommander = commander?.allowAnyCommander === true || !cards.some(canBeCommander);
+  const commanderIndices = [commanderIndex, partnerIndex].filter((i): i is number => i !== null);
+  // A partner pair's identity is the union; a card can only join when it pairs with the first commander.
+  const commanderIdentitySet = commanderIdentity(cards, commanderIndices);
+  const identity = commander?.ignoreColorIdentity === true ? new Set<string>() : commanderIdentitySet;
+  const partnerOptions = commanderIndex === null
+    ? []
+    : cards
+      .map((c, i) => ({ c, i }))
+      .filter(({ c }) => canPairCommanders(cards[commanderIndex], c, commander?.limitedPartner === true));
   const singleton = commander?.singleton !== false;
-  const identity = useMemo(() => identityOf(cards, commanderIndex), [cards, commanderIndex]);
   const takenNames = useMemo(() => {
     const names = new Set<string>();
     if (!singleton) {
@@ -98,34 +123,36 @@ export function SealedBuildScreen({
     for (const i of inDeck) {
       names.add(cards[i].name);
     }
-    if (commanderCard) {
-      names.add(commanderCard.name);
+    for (const i of commanderIndices) {
+      names.add(cards[i].name);
     }
     return names;
-  }, [cards, inDeck, commanderCard, singleton]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the indices are read as a key
+  }, [cards, inDeck, singleton, commanderIndices.join(',')]);
   const columns = useMemo(() => deckColumns(cards, inDeck), [cards, inDeck]);
   const hidden = useMemo(() => {
     const set = new Set(inDeck);
-    if (commanderIndex !== null) {
-      set.add(commanderIndex);
+    for (const i of commanderIndices) {
+      set.add(i);
     }
     return set;
-  }, [inDeck, commanderIndex]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the indices are read as a key
+  }, [inDeck, commanderIndices.join(',')]);
   const pool = useMemo(() => poolOrder(cards, hidden, filter === 'all' ? undefined : filter), [cards, hidden, filter]);
-  const count = mainDeckCount(inDeck, basics) + (commanderCard ? 1 : 0);
+  const count = mainDeckCount(inDeck, basics) + commanderIndices.length;
   const target = commander ? (commander.deckSize ?? COMMANDER_DECK_SIZE) : SEALED_MIN_MAIN;
   const creatures = [...inDeck].filter((i) => /\bCreature\b/.test((cards[i].typeLine ?? '').split('//')[0])).length;
   const lands = columns.lands.length + BASIC_LANDS.reduce((n, b) => n + basics[b], 0);
   const columnLabel = (key: (typeof CURVE_COLUMNS)[number]) => (key === 'lands' ? t('SealedBuildScreen.lands') : key);
   const basicAllowed = (name: BasicLandName) => {
-    if (!commander || commanderIndex === null) {
+    if (commander?.ignoreColorIdentity === true || commanderIndices.length === 0) {
       return true;
     }
     const color = basicIdentity(name);
     return color === '' || identity.has(color);
   };
-  const cardAllowed = (index: number) =>
-    !commander || mayAddToDeck(cards[index], takenNames, identity, commanderIndex !== null);
+  const enforceIdentity = commander?.ignoreColorIdentity !== true && commanderIndices.length > 0;
+  const cardAllowed = (index: number) => !commander || mayAddToDeck(cards[index], takenNames, identity, enforceIdentity);
 
   const zoom = useSealedCardZoom();
 
@@ -191,12 +218,23 @@ export function SealedBuildScreen({
               aria-label={t('SealedBuildScreen.commander')}
             >
               <option value="">{t('SealedBuildScreen.noCommander')}</option>
-              {cards.map((c, i) => (canBeCommander(c) ? <option key={i} value={i}>{c.name}</option> : null))}
+              {cards.map((c, i) => (commanderEligible(c, allowAnyCommander) ? <option key={i} value={i}>{c.name}</option> : null))}
             </select>
-            {commanderCard && (
+            {maxCommanders > 1 && commanderIndex !== null && (
+              <select
+                value={partnerIndex ?? ''}
+                onChange={(e) => commander.onPartner?.(e.target.value === '' ? null : Number(e.target.value))}
+                className="min-w-0 max-w-[22rem] rounded-md border border-border-subtle bg-bg-elevated px-2 py-1 text-xs text-text-primary"
+                aria-label={t('SealedBuildScreen.partner')}
+              >
+                <option value="">{t('SealedBuildScreen.noPartner')}</option>
+                {partnerOptions.map(({ c, i }) => <option key={i} value={i}>{c.name}</option>)}
+              </select>
+            )}
+            {commanderIndices.length > 0 && (
               <span className="text-xs text-text-muted">
                 {t('SealedBuildScreen.identity', {
-                  colors: [...identity].join('') || t('SealedBuildScreen.colorless'),
+                  colors: [...commanderIdentitySet].join('') || t('SealedBuildScreen.colorless'),
                 })}
               </span>
             )}

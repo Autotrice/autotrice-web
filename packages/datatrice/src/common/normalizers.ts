@@ -31,6 +31,7 @@ export function normalizeRoomInfo(roomInfo: ServerInfo_Room): Enriched.Room {
   return {
     info: roomInfo,
     gametypeMap,
+    channels: [...roomInfo.channelList],
     order: 0,
     games,
     users,

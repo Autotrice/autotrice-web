@@ -6,6 +6,7 @@ export interface RoomsState {
   joinedRoomIds: JoinedRooms;
   joinedGameIds: JoinedGames;
   messages: RoomsStateMessages;
+  channelMessages: RoomsStateChannelMessages;
   sortGamesBy: RoomsStateSortGamesBy;
   sortUsersBy: RoomsStateSortUsersBy;
   selectedGameIds: SelectedGameIds;
@@ -24,6 +25,12 @@ export interface RoomCommandFailedPayload {
 
 export interface JoinRoomFailedPayload extends RoomCommandFailedPayload {
   userInitiated: boolean;
+}
+
+export interface RoomChannelCommandFailedPayload extends RoomCommandFailedPayload {
+  channelId: string;
+  message: string;
+  timeReceived: number;
 }
 
 export interface JoinGameError {
@@ -51,6 +58,12 @@ export interface JoinedGames {
 
 export interface RoomsStateMessages {
   [roomId: number]: Enriched.Message[];
+}
+
+export interface RoomsStateChannelMessages {
+  [roomId: number]: {
+    [channelId: string]: Enriched.ChannelMessage[];
+  };
 }
 
 export interface RoomsStateSortGamesBy extends App.SortBy {

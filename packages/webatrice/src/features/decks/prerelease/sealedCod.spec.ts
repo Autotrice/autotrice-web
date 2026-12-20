@@ -43,7 +43,7 @@ describe('sealedPoolCod', () => {
       inDeck: new Set([0, 1]),
       basics: [],
       commander: true,
-      commanderIndex: 4,
+      commanderIndices: [4],
     }));
     expect(deck.meta.prerelease).toMatchObject({ commander: true });
     expect(deck.cards.find((c) => c.isCommander)).toMatchObject({

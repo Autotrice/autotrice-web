@@ -469,7 +469,7 @@ export interface LandTapSideEffect {
   /** 'any': lose life whenever tapped (City of Brass); 'colored': lose life on colored mana (pain lands, Starting Town). */
   lifeLossOn?: 'any' | 'colored';
   lifeLossAmount?: number;
-  /** Chat reminder announced when tapped for mana (e.g. Forbidden Orchard's Spirit token). */
+  /** Chat reminder of what else happens when this permanent is tapped for mana, in the card's own words. */
   chatNote?: string;
 }
 
@@ -1515,9 +1515,23 @@ export function hasUnmodelledTapMana(
 }
 
 /**
- * Detect tap side effects on mana lands (pain lands, City of Brass, Starting Town,
- * Mana Confluence, Forbidden Orchard).
+ * The reminder for "Whenever you tap <this card> for mana, <effect>.", as "<card>: <Effect>.". Extra mana is left out:
+ * it goes to the pool, not to the chat.
  */
+function tapForManaNote(cardName: string, text: string): string | undefined {
+  const [, subject, effect] = /\bwhenever you tap ([^.]+?) for mana,\s*([^.]+\.)/i.exec(text) ?? [];
+  if (!subject || /^add\b/i.test(effect)) {
+    return undefined;
+  }
+  const name = cardName.toLowerCase();
+  const self = subject.toLowerCase();
+  if (self !== name && self !== name.split(',')[0] && !/^this \w+$/.test(self)) {
+    return undefined;
+  }
+  return `${cardName}: ${effect[0].toUpperCase()}${effect.slice(1)}`;
+}
+
+/** Detect what else tapping a permanent for mana does: damage or life paid by you, or an effect to announce. */
 export function resolveLandTapSideEffect(
   cardName: string,
   meta: SeatCardMeta | undefined,
@@ -1528,8 +1542,9 @@ export function resolveLandTapSideEffect(
   if (/becomes tapped,\s*it deals 1 damage to you/i.test(text)) {
     return { lifeLossOn: 'any', lifeLossAmount: 1 };
   }
-  if (/target opponent creates a 1\/1 colorless spirit/i.test(text)) {
-    return { chatNote: 'Forbidden Orchard: Target opponent creates a 1/1 colorless Spirit creature token.' };
+  const chatNote = tapForManaNote(cardName, text);
+  if (chatNote) {
+    return { chatNote };
   }
   if (
     (/deals 1 damage to you/i.test(text) && /\bAdd\s+\{C\}/i.test(text))

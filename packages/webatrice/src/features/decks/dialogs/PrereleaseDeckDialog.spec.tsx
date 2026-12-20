@@ -115,6 +115,16 @@ describe('PrereleaseDeckDialog', () => {
     expect(deck.meta.prerelease).toMatchObject({ commander: true });
   });
 
+  it('opens as many packs as asked', async () => {
+    render(<PrereleaseDeckDialog open onClose={() => {}} onCreate={() => true} seed={42} />);
+    await waitFor(() => expect(screen.getByRole('combobox')).toHaveValue('dsk'));
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'PrereleaseDeckDialog.packs' }), { target: { value: '2' } });
+    fireEvent.click(screen.getByRole('button', { name: /PrereleaseDeckDialog.open/ }));
+    const shelf = await screen.findByRole('list', { name: 'PackShelf.packs' });
+    // Two packs and the promo.
+    expect(within(shelf).getAllByRole('button', { name: 'PackShelf.openOne' })).toHaveLength(3);
+  });
+
   it('opens the same packs for the same seed', async () => {
     const pools: string[] = [];
     for (let run = 0; run < 2; run++) {

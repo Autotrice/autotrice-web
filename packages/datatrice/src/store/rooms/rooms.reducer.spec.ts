@@ -10,7 +10,7 @@ import { listenerMiddleware } from '../listenerMiddleware';
 import { MAX_ROOM_MESSAGES } from './rooms.types';
 import { RoomsState } from './rooms.interfaces';
 import { DEFAULT_GAME_FILTERS } from './gameFilters';
-import { makeGame, makeMessage, makeRoom, makeRoomsState, makeUser } from '../../testing/fixtures/rooms';
+import { makeChannelMessage, makeGame, makeMessage, makeRoom, makeRoomsState, makeUser } from '../../testing/fixtures/rooms';
 import { registerRoomsListeners } from './rooms.listeners';
 
 registerRoomsListeners(listenerMiddleware);
@@ -272,6 +272,120 @@ describe('ROOM_SAY_FAILED', () => {
       roomId: 1, message: 'hello', responseCode: 4, failure: WebsocketTypes.CommandFailure.Disconnected, timeReceived: 1,
     }));
     expect(result.messages[1][0]).toMatchObject({ notice: 'notSent', failure: WebsocketTypes.CommandFailure.Disconnected });
+  });
+});
+
+describe('CHANNEL_SAY_FAILED', () => {
+  it('appends a chatFlood notice into the channel bucket, never Main', () => {
+    const state = makeRoomsState({ messages: {}, channelMessages: {} });
+    const result = roomsReducer(state, Actions.channelSayFailed({
+      roomId: 1, channelId: 'deck-discussion', message: 'too fast', responseCode: 18, timeReceived: 99,
+    }));
+    expect(result.channelMessages[1]['deck-discussion'][0]).toMatchObject({
+      channelId: 'deck-discussion', name: '', message: '', notice: 'chatFlood', timeReceived: 99,
+    });
+    expect(result.messages[1]).toBeUndefined();
+  });
+
+  it('appends a notSent notice with the reason when the server never answered', () => {
+    const result = roomsReducer(makeRoomsState(), Actions.channelSayFailed({
+      roomId: 1,
+      channelId: 'rules',
+      message: 'hello',
+      responseCode: 4,
+      failure: WebsocketTypes.CommandFailure.Disconnected,
+      timeReceived: 1,
+    }));
+    expect(result.channelMessages[1]['rules'][0]).toMatchObject({
+      channelId: 'rules', notice: 'notSent', failure: WebsocketTypes.CommandFailure.Disconnected,
+    });
+    expect(result.messages[1]).toBeUndefined();
+  });
+});
+
+describe('CHANNEL_SAY_RECEIVED', () => {
+  const channelSay = (channelId: string, message: ReturnType<typeof makeChannelMessage>) =>
+    Actions.channelSayReceived({ roomId: 1, channelId, message });
+
+  it('appends a channel message into its bucket, not into Main', () => {
+    const state = makeRoomsState({ messages: {}, channelMessages: {} });
+
+    const result = dispatchThroughStore(state, channelSay(
+      'deck-discussion',
+      makeChannelMessage({ message: 'deck: hello', timeReceived: 1700000000000 }),
+    ));
+
+    expect(result.channelMessages[1]['deck-discussion']).toHaveLength(1);
+    expect(result.channelMessages[1]['deck-discussion'][0].message).toBe('deck: hello');
+    expect(result.channelMessages[1]['deck-discussion'][0].timeReceived).toBe(1700000000000);
+    expect(result.messages[1]).toBeUndefined();
+  });
+
+  it('keeps two channels separate', () => {
+    let result = dispatchThroughStore(makeRoomsState({ channelMessages: {} }), channelSay(
+      'deck-discussion', makeChannelMessage({ message: 'deck line' }),
+    ));
+    result = dispatchThroughStore(result, channelSay('rules', makeChannelMessage({ message: 'rules line' })));
+
+    expect(result.channelMessages[1]['deck-discussion'].map((m) => m.message)).toEqual(['deck line']);
+    expect(result.channelMessages[1]['rules'].map((m) => m.message)).toEqual(['rules line']);
+  });
+
+  it(`caps each channel at MAX_ROOM_MESSAGES (${MAX_ROOM_MESSAGES}) and drops the oldest`, () => {
+    const seeded = Array.from({ length: MAX_ROOM_MESSAGES }, (_, i) =>
+      makeChannelMessage({ message: `msg-${i}`, id: i })
+    );
+    const state = makeRoomsState({ channelMessages: { 1: { 'deck-discussion': seeded } } });
+
+    const result = dispatchThroughStore(state, channelSay(
+      'deck-discussion', makeChannelMessage({ message: 'new' }),
+    ));
+    const msgs = result.channelMessages[1]['deck-discussion'];
+
+    expect(msgs).toHaveLength(MAX_ROOM_MESSAGES);
+    expect(msgs[0]).toMatchObject({ message: 'msg-1', id: 1 });
+    expect(msgs[MAX_ROOM_MESSAGES - 1].message).toBe('new');
+    expect(msgs[MAX_ROOM_MESSAGES - 1].id).toBeTypeOf('number');
+  });
+
+  it('shares the incrementing id counter with Main messages', () => {
+    const withMain = roomsReducer(makeRoomsState(), Actions.addMessage({
+      roomId: 1, message: makeMessage({ message: 'main line' }),
+    }));
+    const result = dispatchThroughStore(withMain, channelSay('rules', makeChannelMessage()));
+
+    const mainId = result.messages[1][0].id!;
+    const channelId = result.channelMessages[1]['rules'][0].id!;
+    expect(channelId).toBeGreaterThan(mainId);
+  });
+
+  it('keeps a history message that arrives with an empty name', () => {
+    const history = makeChannelMessage({ name: '', message: 'alice: an old line', timeReceived: 5 });
+
+    const result = dispatchThroughStore(makeRoomsState(), channelSay('deck-discussion', history));
+
+    expect(result.channelMessages[1]['deck-discussion'][0]).toMatchObject({
+      name: '',
+      message: 'alice: an old line',
+      timeReceived: 5,
+      id: expect.any(Number),
+    });
+  });
+});
+
+describe('LEAVE_ROOM \u2014 channel buckets', () => {
+  it('clears every channel bucket for the leaving room and keeps other rooms', () => {
+    const state = makeRoomsState({
+      channelMessages: {
+        1: { 'deck-discussion': [makeChannelMessage()], rules: [makeChannelMessage()] },
+        2: { rules: [makeChannelMessage()] },
+      },
+    });
+
+    const result = roomsReducer(state, Actions.leaveRoom({ roomId: 1 }));
+
+    expect(result.channelMessages[1]).toBeUndefined();
+    expect(result.channelMessages[2]['rules']).toHaveLength(1);
   });
 });
 
@@ -662,5 +776,20 @@ it.each([false, true])('filters a named room sender when ignored: %s', (ignored)
   store.dispatch(Actions.roomSayReceived({ roomId: 7, message }));
   expect(store.getState().rooms.messages[7]).toEqual(ignored ? undefined : [
     { ...message, message: 'Alice: hello', id: expect.any(Number) },
+  ]);
+});
+
+it.each([false, true])('filters a named channel sender when ignored: %s', (ignored) => {
+  const message = makeChannelMessage({ name: 'Alice', message: 'hello', timeReceived: 123 });
+  const store = configureStore({
+    reducer: {
+      rooms: roomsReducer,
+      server: () => ({ ignoreList: ignored ? { Alice: makeUser({ name: 'Alice' }) } : {} }),
+    },
+    middleware: (getDefault) => getDefault().prepend(listenerMiddleware.middleware),
+  });
+  store.dispatch(Actions.channelSayReceived({ roomId: 7, channelId: 'rules', message }));
+  expect(store.getState().rooms.channelMessages[7]?.['rules']).toEqual(ignored ? undefined : [
+    { ...message, id: expect.any(Number) },
   ]);
 });

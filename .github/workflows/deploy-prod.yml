@@ -52,6 +52,9 @@ jobs:
     name: Deploy to prod
     needs: [resolve]
     uses: ./.github/workflows/deploy.yml
+    # The deploy job reads its environment's secrets (CLOUDFLARE_API_TOKEN, the
+    # droplet SSH key); a called workflow only sees secrets passed on to it.
+    secrets: inherit
     with:
       environment: prod
       tag: ${{ needs.resolve.outputs.tag }}

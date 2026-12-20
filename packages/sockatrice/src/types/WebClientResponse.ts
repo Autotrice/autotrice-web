@@ -19,6 +19,7 @@ import type {
   ServerInfo_Combat,
   Event_PromptClosed_Reason,
   ServerInfo_Prompt,
+  Event_RoomChannelSay,
   Event_RoomSay,
   Event_GameJoined,
   Event_GameStateChanged,
@@ -65,6 +66,7 @@ import type {
   Event_MatchScore,
   Event_PrereleasePairings,
   Event_PrereleaseStandings,
+  Event_PrereleaseTradingWindow,
   Event_DraftStarted,
   Event_DraftState,
 } from '../generated';
@@ -198,7 +200,15 @@ export interface IRoomResponse<T extends RoomEventMap = WebSocketRoomResponseOve
   updateRooms(rooms: ServerInfo_Room[]): void;
   updateGames(roomId: number, gameList: ServerInfo_Game[]): void;
   addMessage(roomId: number, message: T[KeyOf<RoomEventMap, Event_RoomSay>]): void;
+  addChannelMessage(
+    roomId: number,
+    channelId: string,
+    message: T[KeyOf<RoomEventMap, Event_RoomChannelSay>] & { timeReceived: number },
+  ): void;
   roomSayFailed?(roomId: number, message: string, responseCode: number, failure?: CommandFailure): void;
+  channelSayFailed?(
+    roomId: number, channelId: string, message: string, responseCode: number, failure?: CommandFailure
+  ): void;
   userJoined(roomId: number, user: ServerInfo_User): void;
   userLeft(roomId: number, name: string): void;
   removeMessages(roomId: number, name: string, amount: number): void;
@@ -285,6 +295,8 @@ export interface IGameResponse {
   prereleasePairings?(gameId: number, pairings: Event_PrereleasePairings): void;
   /** A prerelease event lobby: the standings changed. */
   prereleaseStandings?(gameId: number, standings: Event_PrereleaseStandings): void;
+  /** The host opened or closed the trading window. */
+  prereleaseTradingWindow?(gameId: number, open: boolean): void;
   /** A Draft Commander lobby: the host started the draft (set, pack count, seats). */
   draftStarted?(gameId: number, started: Event_DraftStarted): void;
   /** A Draft Commander lobby: the caller's pack, waiting state or finished pool. */

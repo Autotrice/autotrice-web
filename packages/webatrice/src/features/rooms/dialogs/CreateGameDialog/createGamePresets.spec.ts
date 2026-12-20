@@ -46,8 +46,8 @@ describe('findOtherGameType', () => {
 describe('CREATE_GAME_PRESETS', () => {
   it('offers the presets in order', () => {
     expect(CREATE_GAME_PRESETS.map((p) => p.id)).toEqual([
-      'commanderPod', 'oneVsOne', 'friendsOnly', 'duelCommander', 'prereleaseEvent', 'draftCommander', 'sealedCommander',
-      'draft',
+      'commanderPod', 'oneVsOne', 'friendsOnly', 'duelCommander', 'prereleaseEvent', 'draftCommander',
+      'sealedCommander', 'sealedCommander60', 'boxLeague', 'communitySealed', 'draft',
     ]);
   });
 
@@ -57,9 +57,7 @@ describe('CREATE_GAME_PRESETS', () => {
     expect(event.needsRegistration).toBe(false);
     const form = applyPreset(defaultCreateGameForm(true), event, ctx);
     expect(toCreateGameParams(form, false)).toMatchObject({ prereleaseEvent: true, sealedCommander: false, onlyRegistered: true });
-    for (const preset of CREATE_GAME_PRESETS.filter(
-      (p) => p.id !== 'prereleaseEvent' && p.id !== 'sealedCommander' && p.id !== 'draft',
-    )) {
+    for (const preset of CREATE_GAME_PRESETS.filter((p) => !p.fields.prereleaseEvent)) {
       expect(applyPreset(form, preset, ctx).prereleaseEvent).toBe(false);
     }
     expect(toCreateGameParams(defaultCreateGameForm(true), false).prereleaseEvent).toBe(false);

@@ -8,6 +8,8 @@
     "shapeCommander": "{creatures} creatures, {lands} lands, commander included in the count.",
     "commander": "Commander",
     "noCommander": "No commander yet",
+    "partner": "Partner commander",
+    "noPartner": "No partner",
     "identity": "Colour identity {colors}",
     "colorless": "colourless",
     "basics": "Basic lands",

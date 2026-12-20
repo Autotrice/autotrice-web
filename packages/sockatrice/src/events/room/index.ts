@@ -8,6 +8,7 @@ import {
   Event_LeaveRoom_ext,
   Event_ListGames_ext,
   Event_RemoveMessages_ext,
+  Event_RoomChannelSay_ext,
   Event_RoomSay_ext,
 } from '../../generated';
 
@@ -15,6 +16,7 @@ import { joinRoom } from './joinRoom';
 import { leaveRoom } from './leaveRoom';
 import { listGames } from './listGames';
 import { removeMessages } from './removeMessages';
+import { roomChannelSay } from './roomChannelSay';
 import { roomSay } from './roomSay';
 
 type RoomRegistryEntry<V = unknown> = RegistryEntry<V, RoomEvent, RoomEvent>;
@@ -32,5 +34,6 @@ export const RoomEvents: RoomExtensionRegistry = [
   makeRoomEntry(Event_LeaveRoom_ext, leaveRoom),
   makeRoomEntry(Event_ListGames_ext, listGames),
   makeRoomEntry(Event_RemoveMessages_ext, removeMessages),
+  makeRoomEntry(Event_RoomChannelSay_ext, roomChannelSay),
   makeRoomEntry(Event_RoomSay_ext, roomSay),
 ];

@@ -5,6 +5,8 @@ import {
   Command_PrereleaseNextRoundSchema,
   Command_PrereleaseSetResult_ext,
   Command_PrereleaseSetResultSchema,
+  Command_PrereleaseTradingWindow_ext,
+  Command_PrereleaseTradingWindowSchema,
   Response_ResponseCode,
   type PrereleaseSetResultParams,
 } from '../../generated';
@@ -41,6 +43,22 @@ export function prereleaseSetResult(roomId: number, params: PrereleaseSetResultP
       roomId,
       Command_PrereleaseSetResult_ext,
       create(Command_PrereleaseSetResultSchema, params),
+      answer(resolve)
+    );
+  });
+}
+
+/** Host only: opens or closes the event's trading window. Always resolves. */
+export function prereleaseTradingWindow(
+  roomId: number,
+  eventId: number,
+  open: boolean,
+): Promise<PrereleaseCommandResult> {
+  return new Promise((resolve) => {
+    WebClient.instance.protobuf.sendRoomCommand(
+      roomId,
+      Command_PrereleaseTradingWindow_ext,
+      create(Command_PrereleaseTradingWindowSchema, { eventId, open }),
       answer(resolve)
     );
   });

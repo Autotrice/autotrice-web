@@ -24,6 +24,18 @@ export function registerRoomsListeners(mw: ListenerMiddlewareInstance<unknown>):
   });
 
   mw.startListening({
+    actionCreator: Actions.channelSayReceived,
+    effect: (action, api) => {
+      const { roomId, channelId, message } = action.payload;
+      const { server } = api.getState() as { server?: ServerState };
+      if (message.name && server?.ignoreList[message.name]) {
+        return;
+      }
+      api.dispatch(Actions.addChannelMessage({ roomId, channelId, message }));
+    },
+  });
+
+  mw.startListening({
     actionCreator: Actions.updateRooms,
     effect: (action, api) => {
       const { rooms } = action.payload;

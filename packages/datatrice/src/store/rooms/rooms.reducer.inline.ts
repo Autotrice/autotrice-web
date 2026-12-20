@@ -1,11 +1,24 @@
 import type { CaseReducer, PayloadAction } from '@reduxjs/toolkit';
 import { create } from '@bufbuild/protobuf';
 import { App, Enriched } from '../../types';
-import { Event_RoomSaySchema, ServerInfo_Game, ServerInfo_Room, ServerInfo_User } from '@autotrice/sockatrice/generated';
+import {
+  Event_RoomChannelSaySchema,
+  Event_RoomSaySchema,
+  ServerInfo_Game,
+  ServerInfo_Room,
+  ServerInfo_User,
+} from '@autotrice/sockatrice/generated';
 
 import { normalizeRoomInfo, normalizeUserMessage } from '../../common';
 
-import type { GameFilters, JoinGameError, JoinRoomFailedPayload, RoomCommandFailedPayload, RoomsState } from './rooms.interfaces';
+import type {
+  GameFilters,
+  JoinGameError,
+  JoinRoomFailedPayload,
+  RoomChannelCommandFailedPayload,
+  RoomCommandFailedPayload,
+  RoomsState,
+} from './rooms.interfaces';
 import { DEFAULT_GAME_FILTERS } from './gameFilters';
 
 export const MAX_ROOM_MESSAGES = 1000;
@@ -17,6 +30,7 @@ export const initialState: RoomsState = {
   joinedRoomIds: {},
   joinedGameIds: {},
   messages: {},
+  channelMessages: {},
   sortGamesBy: {
     field: App.GameSortField.START_TIME,
     order: App.SortDirection.DESC,
@@ -68,6 +82,7 @@ export const leaveRoom: CaseReducer<RoomsState, PayloadAction<{ roomId: number }
   delete state.joinedRoomIds[roomId];
   delete state.joinedGameIds[roomId];
   delete state.messages[roomId];
+  delete state.channelMessages[roomId];
   delete state.selectedGameIds[roomId];
   delete state.gameFilters[roomId];
 
@@ -97,6 +112,34 @@ export const addMessage: CaseReducer<
   appendMessage(state, roomId, normalizeUserMessage(message));
 };
 
+function appendChannelMessage(
+  state: RoomsState,
+  roomId: number,
+  channelId: string,
+  message: Enriched.ChannelMessage,
+): void {
+  if (!state.channelMessages[roomId]) {
+    state.channelMessages[roomId] = {};
+  }
+  const channels = state.channelMessages[roomId];
+  if (!channels[channelId]) {
+    channels[channelId] = [];
+  }
+  const msgs = channels[channelId];
+  if (msgs.length >= MAX_ROOM_MESSAGES) {
+    channels[channelId] = msgs.slice(msgs.length - MAX_ROOM_MESSAGES + 1);
+  }
+  channels[channelId].push({ ...message, id: nextMessageId++ });
+}
+
+export const addChannelMessage: CaseReducer<
+  RoomsState,
+  PayloadAction<{ roomId: number; channelId: string; message: Enriched.ChannelMessage }>
+> = (state, action) => {
+  const { roomId, channelId, message } = action.payload;
+  appendChannelMessage(state, roomId, channelId, message);
+};
+
 export const roomSayFailed: CaseReducer<
   RoomsState,
   PayloadAction<RoomCommandFailedPayload & { message: string; timeReceived: number }>
@@ -104,6 +147,18 @@ export const roomSayFailed: CaseReducer<
   const { roomId, timeReceived, failure } = action.payload;
   appendMessage(state, roomId, {
     ...create(Event_RoomSaySchema, { name: '', message: '' }),
+    timeReceived,
+    ...(failure ? { notice: 'notSent' as const, failure } : { notice: 'chatFlood' as const }),
+  });
+};
+
+export const channelSayFailed: CaseReducer<
+  RoomsState,
+  PayloadAction<RoomChannelCommandFailedPayload>
+> = (state, action) => {
+  const { roomId, channelId, timeReceived, failure } = action.payload;
+  appendChannelMessage(state, roomId, channelId, {
+    ...create(Event_RoomChannelSaySchema, { channelId, name: '', message: '' }),
     timeReceived,
     ...(failure ? { notice: 'notSent' as const, failure } : { notice: 'chatFlood' as const }),
   });
@@ -247,7 +302,9 @@ export const inlineReducers = {
   joinRoom,
   leaveRoom,
   addMessage,
+  addChannelMessage,
   roomSayFailed,
+  channelSayFailed,
   updateGames,
   userJoined,
   userLeft,

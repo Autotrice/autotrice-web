@@ -6,6 +6,7 @@ import {
   Event_LeaveRoomSchema,
   Event_ListGamesSchema,
   Event_RemoveMessagesSchema,
+  Event_RoomChannelSaySchema,
   Event_RoomSaySchema,
   RoomEventSchema,
 } from '../../generated';
@@ -14,6 +15,7 @@ import { joinRoom } from './joinRoom';
 import { leaveRoom } from './leaveRoom';
 import { listGames } from './listGames';
 import { removeMessages } from './removeMessages';
+import { roomChannelSay } from './roomChannelSay';
 import { roomSay } from './roomSay';
 
 const makeRoomEvent = (roomId: number) => create(RoomEventSchema, { roomId });
@@ -62,5 +64,26 @@ describe('roomSay room event', () => {
     const data = create(Event_RoomSaySchema, { message: 'hello' });
     roomSay(data, makeRoomEvent(7));
     expect(WebClient.instance.response.room.addMessage).toHaveBeenCalledWith(7, { ...data, timeReceived: 0 });
+  });
+});
+
+describe('roomChannelSay room event', () => {
+  beforeEach(() => {
+    vi.useFakeTimers(); vi.setSystemTime(0);
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('calls response.room.addChannelMessage with roomId, channelId and message', () => {
+    const data = create(Event_RoomChannelSaySchema, {
+      channelId: 'deck-discussion',
+      name: 'alice',
+      message: 'alice: hello',
+    });
+    roomChannelSay(data, makeRoomEvent(8));
+    expect(WebClient.instance.response.room.addChannelMessage).toHaveBeenCalledWith(
+      8,
+      'deck-discussion',
+      { ...data, timeReceived: 0 },
+    );
   });
 });

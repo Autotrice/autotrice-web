@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -22,6 +22,10 @@ import allowlist from './cardNameAllowlist.json';
  *  - a listed name that no longer appears fails (delete it from the list so the list shrinks).
  *
  * Only add to NON_NAME_WORDS for words that are not card names.
+ *
+ * A second check covers every source of the game feature and looks inside longer strings, such as a chat message
+ * that names a card: two or more capitalized words in a row are taken for a name. Put UI text in the i18n files,
+ * and take a card's name and effect from the card itself. Only add to NON_CARD_TITLES for titles that are not cards.
  */
 
 const UI_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -32,6 +36,8 @@ const SOURCES = [
   'SeatCard/landSearchRules.ts',
   'PlayerBoard/useLandSearch.ts',
 ];
+
+const GAME_DIR = resolve(UI_DIR, '../..');
 
 const NAME_SHAPE = /^[a-z][a-z ,'-]+$/;
 
@@ -50,22 +56,44 @@ const NON_NAME_WORDS = new Set([
   'counter',
 ]);
 
-function nameLiterals(relPath: string): string[] {
-  const text = readFileSync(resolve(UI_DIR, relPath), 'utf8');
-  const sf = ts.createSourceFile(relPath, text, ts.ScriptTarget.Latest, true);
-  const found = new Set<string>();
+/** Capitalized words in a row, with the small words names use between them: "Throne of the Dead Three". */
+const TITLE_SHAPE = /\b[A-Z][a-z'’-]+,?(?: (?:(?:of|the|and|for|to|in|from|with|a) )*[A-Z][a-z'’-]+,?)+/g;
+
+const NON_CARD_TITLES = new Set([
+  // a type line
+  'Basic Land',
+  // rooms of the Undercity dungeon
+  'Secret Entrance', 'Lost Well', 'Throne of the Dead Three',
+]);
+
+/** The text of every string and template literal in a source, without imports, literal types and JSX attributes. */
+function literals(path: string): string[] {
+  const sf = ts.createSourceFile(path, readFileSync(path, 'utf8'), ts.ScriptTarget.Latest, true);
+  const found: string[] = [];
   const visit = (node: ts.Node): void => {
     if (ts.isImportDeclaration(node) || ts.isLiteralTypeNode(node) || ts.isJsxAttribute(node)) {
       return;
     }
-    if (ts.isStringLiteralLike(node) && NAME_SHAPE.test(node.text) && !NON_NAME_WORDS.has(node.text)) {
-      found.add(node.text);
+    if (ts.isStringLiteralLike(node) || ts.isTemplateHead(node) || ts.isTemplateMiddleOrTemplateTail(node)) {
+      found.push(node.text);
     }
     ts.forEachChild(node, visit);
   };
   visit(sf);
-  return [...found].sort();
+  return found;
 }
+
+function nameLiterals(relPath: string): string[] {
+  const names = literals(resolve(UI_DIR, relPath)).filter((text) => NAME_SHAPE.test(text) && !NON_NAME_WORDS.has(text));
+  return [...new Set(names)].sort();
+}
+
+function titlesIn(text: string): string[] {
+  return (text.match(TITLE_SHAPE) ?? []).filter((title) => !NON_CARD_TITLES.has(title));
+}
+
+const gameSources = readdirSync(GAME_DIR, { recursive: true, encoding: 'utf8' })
+  .filter((file) => /\.tsx?$/.test(file) && !/\.spec\.|test/i.test(file));
 
 const lists = allowlist as Record<string, string[]>;
 
@@ -87,5 +115,18 @@ describe('card-name ratchet', () => {
       const stale = allowed.filter((n) => !found.includes(n));
       expect(stale, 'remove these names from cardNameAllowlist.json').toEqual([]);
     });
+  });
+
+  it('finds a name inside a longer string', () => {
+    expect(titlesIn('Forbidden Orchard: Target opponent creates a token.')).toEqual(['Forbidden Orchard']);
+    expect(titlesIn('Enchanted by Throne of the Grim Captain, then')).toEqual(['Throne of the Grim Captain,']);
+    expect(titlesIn('Target opponent draws a card.')).toEqual([]);
+  });
+
+  it('has no card name inside a string anywhere in the game feature', () => {
+    expect(gameSources.length).toBeGreaterThan(100);
+    const found = gameSources.flatMap((file) =>
+      literals(resolve(GAME_DIR, file)).flatMap(titlesIn).map((title) => `${file}: ${title}`));
+    expect(found, 'take the name from the card, and put UI text in the i18n files').toEqual([]);
   });
 });

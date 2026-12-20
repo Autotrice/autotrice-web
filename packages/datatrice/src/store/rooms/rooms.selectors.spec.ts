@@ -1,7 +1,7 @@
 ﻿import { Selectors } from './rooms.selectors';
 import { RoomsState } from './rooms.interfaces';
 import { DEFAULT_GAME_FILTERS } from './gameFilters';
-import { makeGame, makeMessage, makeRoom, makeRoomsState, makeUser } from '../../testing/fixtures/rooms';
+import { makeChannelMessage, makeGame, makeMessage, makeRoom, makeRoomsState, makeUser } from '../../testing/fixtures/rooms';
 import { makeServerState } from '../../testing/fixtures/server';
 import { ServerState } from '../server/server.interfaces';
 import { App } from '../../types';
@@ -98,6 +98,18 @@ describe('Selectors', () => {
     const messages = [makeMessage()];
     const state = makeRoomsState({ messages: { 1: messages } });
     expect(Selectors.getRoomMessages(rootState(state), 1)).toBe(messages);
+  });
+
+  it('getRoomChannelMessages → returns the channel bucket for the room', () => {
+    const bucket = [makeChannelMessage()];
+    const state = makeRoomsState({ channelMessages: { 1: { 'deck-discussion': bucket } } });
+    expect(Selectors.getRoomChannelMessages(rootState(state), 1, 'deck-discussion')).toBe(bucket);
+  });
+
+  it('getRoomChannelMessages → returns an empty array for an unknown channel or room', () => {
+    const state = makeRoomsState({ channelMessages: { 1: { rules: [makeChannelMessage()] } } });
+    expect(Selectors.getRoomChannelMessages(rootState(state), 1, 'nope')).toEqual([]);
+    expect(Selectors.getRoomChannelMessages(rootState(state), 999, 'rules')).toEqual([]);
   });
 
   it('getRoomGames → returns keyed games map for roomId', () => {

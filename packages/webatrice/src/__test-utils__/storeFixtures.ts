@@ -1,5 +1,5 @@
 import { create } from '@bufbuild/protobuf';
-import { ServerInfo_RoomSchema } from '@autotrice/sockatrice/generated';
+import { ServerInfo_RoomChannelSchema, ServerInfo_RoomSchema } from '@autotrice/sockatrice/generated';
 import { GameSortField, SortDirection, UserSortField } from '@autotrice/data';
 import { makeReportsState, makeUser as makeUpstreamUser } from '@autotrice/data/testing';
 import { WebsocketTypes } from '@autotrice/sockatrice/types';
@@ -61,6 +61,7 @@ export const disconnectedState: Partial<RootState> = {
     joinedRoomIds: {},
     joinedGameIds: {},
     messages: {},
+    channelMessages: {},
     sortGamesBy: { field: GameSortField.START_TIME, order: SortDirection.DESC },
     sortUsersBy: { field: UserSortField.NAME, order: SortDirection.ASC },
     selectedGameIds: {},
@@ -118,6 +119,14 @@ export const connectedWithRoomsState: Partial<RootState> = {
       1: {
         info: create(ServerInfo_RoomSchema, { roomId: 1, name: 'Main Room', description: 'The main room', autoJoin: true }),
         gametypeMap: {},
+        channels: [
+          create(ServerInfo_RoomChannelSchema, {
+            id: 'deck-discussion',
+            displayName: 'Deck Discussion',
+            bannerMessage: 'Share decklists here.',
+          }),
+          create(ServerInfo_RoomChannelSchema, { id: 'rules', displayName: 'Rules' }),
+        ],
         order: 0,
         games: {},
         users: {

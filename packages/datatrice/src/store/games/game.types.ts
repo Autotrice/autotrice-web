@@ -54,6 +54,7 @@ export const Types = {
   STACK_ORDER_CHANGED: a.stackOrderChanged.type,
   PRERELEASE_PAIRINGS: a.prereleasePairings.type,
   PRERELEASE_STANDINGS: a.prereleaseStandings.type,
+  PRERELEASE_TRADING_WINDOW: a.prereleaseTradingWindow.type,
   DRAFT_STARTED: a.draftStarted.type,
   DRAFT_STATE: a.draftState.type,
   MATCH_SCORE: a.matchScore.type,
