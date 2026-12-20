@@ -4,6 +4,7 @@ import {
   type ManaColorCode,
   type ManaCostPip,
 } from '../SeatCard/manaIndicators';
+import { castableFaceNames } from '../../context-menus/CardContextMenu/castFaces';
 import type { SeatCardMeta } from './useSeatCardMetadata';
 
 export type ManaPoolKey = ManaColorCode;
@@ -62,7 +63,9 @@ export function extractCastableCosts(cardName: string, meta: SeatCardMeta | unde
     }
 
     // Split / Adventure / MDFC where the second face is also castable or playable as a land.
-    if (backCost || backLand) {
+    // Transform / meld / flip layouts only cast or play the front face; layout-less metadata keeps the heuristic.
+    const frontOnly = !!meta.layout && castableFaceNames(meta).length === 0;
+    if (!frontOnly && (backCost || backLand)) {
       return [
         { label: front.name || cardName, manaCost: frontCost, isLand: frontLand },
         { label: back.name || cardName, manaCost: backCost, isLand: backLand },

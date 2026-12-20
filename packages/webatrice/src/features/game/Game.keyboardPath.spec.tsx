@@ -17,6 +17,7 @@ import {
   type SeatGameSpec,
 } from './__test-utils__/seatFixtures';
 import Game from './Game';
+import { getSettings, settingsStore } from '../../hooks/useSettings';
 
 vi.mock('../../services/cards/catalog/lookup', async () =>
   (await import('./__test-utils__/unknownCardCatalog')).unknownCardCatalog());
@@ -369,7 +370,10 @@ describe('moving cards from the keyboard (M, aud.md G3)', () => {
     expect(screen.queryByRole('dialog', { name: /^Move / })).not.toBeInTheDocument();
   });
 
-  it.each([1, 2])('offers the shared board width on an empty row of seat %s', (playerId) => {
+  it.each([1, 2])('offers the shared board width on an empty row of seat %s', async (playerId) => {
+    // Cards have no catalog metadata here; with playToStack on those would route to the stack.
+    const settings = await getSettings();
+    settingsStore.setValue(Object.assign(settings, { playToStack: false }));
     const { game } = renderGameWithStore({
       ...SPEC,
       seats: SPEC.seats.map((seat) => seat.playerId === playerId
@@ -386,6 +390,7 @@ describe('moving cards from the keyboard (M, aud.md G3)', () => {
     expect(vi.mocked(game.moveCard).mock.calls[0][1]).toMatchObject({
       targetPlayerId: playerId, targetZone: ZoneName.TABLE, x: 21, y: 2,
     });
+    act(() => settingsStore.reset());
   });
 
   it('inserts a battlefield card into the hand at the position chosen, and keeps focus on the board', () => {
