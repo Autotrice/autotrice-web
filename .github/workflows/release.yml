@@ -267,6 +267,9 @@ jobs:
     name: Deploy app to stage
     needs: [app]
     uses: ./.github/workflows/deploy.yml
+    # The deploy job reads its environment's secrets (CLOUDFLARE_API_TOKEN, the
+    # droplet SSH key); a called workflow only sees secrets passed on to it.
+    secrets: inherit
     with:
       environment: stage
       tag: ${{ needs.app.outputs.tag }}
