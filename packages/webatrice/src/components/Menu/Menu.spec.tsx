@@ -69,7 +69,7 @@ describe('Menu', () => {
 
     for (const role of ['menuitem', 'menuitemcheckbox'] as const) {
       for (const row of screen.getAllByRole(role)) {
-        expect(row.className).toContain('coarse:min-h-11');
+        expect(row).toHaveClass('coarse:min-h-11');
       }
     }
   });
