@@ -151,11 +151,17 @@ export function AvailabilityBadge({ state }: { state: Availability }) {
   );
 }
 
+// A game's seat count is server-supplied; rendering one dot per seat would let a
+// hostile or buggy server lock up the tab. Call sites show the real numbers in
+// text, so the dots can be capped.
+export const SEAT_DOTS_LIMIT = 12;
+
 export function SeatDots({ taken, max, size = 10 }: { taken: number; max: number; size?: number }) {
   const { t } = useTranslation();
+  const dots = Math.min(Math.max(max, 0), SEAT_DOTS_LIMIT);
   return (
     <span className="inline-flex items-center gap-1" role="img" aria-label={t('DesignSystem.seats', { taken, max })}>
-      {Array.from({ length: max }, (_, i) => (
+      {Array.from({ length: dots }, (_, i) => (
         <span
           key={i}
           style={{ width: size, height: size }}

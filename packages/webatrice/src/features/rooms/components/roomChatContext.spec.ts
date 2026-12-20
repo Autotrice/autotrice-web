@@ -45,6 +45,14 @@ describe('chatLineTime', () => {
     message.timeOf = BigInt(new Date(2025, 11, 31, 23, 5, 7).getTime());
     expect(chatLineTime(message)).toMatchObject({ label: '23:05', full: '31 Dec 2025 23:05:07' });
   });
+
+  it('does not throw on an out-of-range history timestamp', () => {
+    const message = stored('mallory', 'old');
+    message.messageType = Event_RoomSay_RoomMessageType.ChatHistory;
+    message.timeOf = 2n ** 62n;
+    expect(chatLineTime(message)).toEqual({ label: '' });
+    expect(roomChatContext([message])).toBe('[12:30:05] mallory: old');
+  });
 });
 
 describe('isAlertLine', () => {

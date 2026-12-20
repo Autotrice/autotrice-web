@@ -51,7 +51,8 @@
       "errorNoType": "You have to select a name-based, IP-based, clientId based, or some combination of the three to place a ban.",
       "errorBlankName": "You must have a value in the name ban when selecting the name ban checkbox.",
       "errorBlankIp": "You must have a value in the ip ban when selecting the ip ban checkbox.",
-      "errorBlankClientId": "You must have a value in the clientid ban when selecting the clientid ban checkbox."
+      "errorBlankClientId": "You must have a value in the clientid ban when selecting the clientid ban checkbox.",
+      "errorZeroDuration": "A temporary ban needs a duration. Zero days, hours and minutes would make it a permanent ban."
     },
     "banHistory": {
       "title": "Ban History",

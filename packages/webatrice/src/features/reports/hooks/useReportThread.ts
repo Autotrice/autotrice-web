@@ -65,6 +65,16 @@ export function useReportThread(selectedId: number | null, onCommentAdded: () =>
     };
   }, [reloadDetails, detailsRequest, commentRequest]);
 
+  // A draft belongs to the report it was typed for; carrying it to another
+  // report would post the note to the wrong thread.
+  const lastSelectedId = useRef(selectedId);
+  useEffect(() => {
+    if (lastSelectedId.current !== selectedId) {
+      lastSelectedId.current = selectedId;
+      setCommentDraft('');
+    }
+  }, [selectedId]);
+
   const onAddedRef = useRef(onCommentAdded);
   useEffect(() => {
     onAddedRef.current = onCommentAdded;

@@ -5,7 +5,7 @@ import type { ServerInfo_Report } from '@cockatrice/sockatrice/generated';
 import { StaffTable, type StaffColumn } from '@app/feature-wrappers/staff';
 
 import { useMinuteClock } from '../hooks/useMinuteClock';
-import { formatReportTime, reportAge } from '../reportFormat';
+import { formatReportTime, reportAge, reportDateTime } from '../reportFormat';
 import { ReportCategoryTag, ReportStatusBadge } from './ReportBadges';
 
 export type ReportColumn = 'id' | 'age' | 'reportedUser' | 'category' | 'status' | 'assignedTo';
@@ -46,7 +46,7 @@ export default function ReportTable({ reports, columns, selectedId, onSelect, on
       render: (r) => {
         const age = reportAge(r.reportTime, now);
         return (
-          <time className="tabular-nums text-text-secondary" dateTime={new Date(Number(r.reportTime) * 1000).toISOString()}>
+          <time className="tabular-nums text-text-secondary" dateTime={reportDateTime(r.reportTime)}>
             <span className="sr-only">{formatReportTime(r.reportTime)} </span>
             <span aria-hidden>{t(`Reports.age.${age.unit}`, { count: age.count })}</span>
           </time>

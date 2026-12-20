@@ -5,6 +5,7 @@ import {
   parseChatLog,
   reportAge,
   reportCategorySeverity,
+  reportDateTime,
   reportStatusTone,
   weekChange,
 } from './reportFormat';
@@ -22,6 +23,11 @@ describe('formatReportTime', () => {
     const seconds = BigInt(new Date(2026, 7, 21, 9, 5, 59).getTime() / 1000);
     expect(formatReportTime(seconds)).toBe('2026-08-21 09:05');
     expect(formatReportDate(seconds)).toBe('2026-08-21');
+  });
+
+  it('omits the datetime attribute instead of throwing for an out-of-range timestamp', () => {
+    expect(reportDateTime(0n)).toBe(new Date(0).toISOString());
+    expect(reportDateTime(2n ** 62n)).toBeUndefined();
   });
 });
 

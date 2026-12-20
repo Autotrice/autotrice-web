@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { CardDTO, TokenDTO } from '@app/services';
 
@@ -16,16 +16,29 @@ export function useCardCallout(name: string): CardCallout {
   const [token, setToken] = useState<TokenDTO | null>(null);
   const [anchorEl, setAnchorEl] = useState<Element | null>(null);
 
-  useMemo(async () => {
-    const c = await CardDTO.get(name);
-    if (c) {
-      return setCard(c);
-    }
-
-    const t = await TokenDTO.get(name);
-    if (t) {
-      return setToken(t);
-    }
+  // Look the name up after render, and drop a lookup that a newer name (or an
+  // unmount) has superseded: the previous name's card must not linger.
+  useEffect(() => {
+    let cancelled = false;
+    setCard(null);
+    setToken(null);
+    void (async () => {
+      const c = await CardDTO.get(name);
+      if (cancelled) {
+        return;
+      }
+      if (c) {
+        setCard(c);
+        return;
+      }
+      const t = await TokenDTO.get(name);
+      if (!cancelled && t) {
+        setToken(t);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [name]);
 
   const handlePopoverOpen = (event: React.SyntheticEvent) => {

@@ -46,6 +46,45 @@ describe('useCardCallout', () => {
     expect(result.current.card).toBeNull();
   });
 
+  it('clears the previous name\'s card when the name changes and the new one resolves to nothing', async () => {
+    const bolt = { name: 'Lightning Bolt' };
+    vi.mocked(CardDTO.get).mockImplementation((async (query: string) =>
+      query === 'Lightning Bolt' ? bolt : undefined) as never);
+    vi.mocked(TokenDTO.get).mockResolvedValue(undefined as never);
+
+    const { result, rerender } = renderHook(({ name }) => useCardCallout(name), {
+      initialProps: { name: 'Lightning Bolt' },
+    });
+    await waitFor(() => expect(result.current.card).toBe(bolt));
+
+    rerender({ name: 'Island' });
+
+    await waitFor(() => expect(result.current.card).toBeNull());
+    expect(result.current.token).toBeNull();
+  });
+
+  it('ignores a slow lookup for an older name', async () => {
+    const bolt = { name: 'Lightning Bolt' };
+    let resolveBolt: (value: unknown) => void = () => {};
+    vi.mocked(CardDTO.get).mockImplementation(((query: string) =>
+      query === 'Lightning Bolt'
+        ? new Promise((resolve) => {
+          resolveBolt = resolve;
+        })
+        : Promise.resolve(undefined)) as never);
+    vi.mocked(TokenDTO.get).mockResolvedValue(undefined as never);
+
+    const { result, rerender } = renderHook(({ name }) => useCardCallout(name), {
+      initialProps: { name: 'Lightning Bolt' },
+    });
+    rerender({ name: 'Island' });
+    await waitFor(() => expect(result.current.card).toBeNull());
+
+    act(() => resolveBolt(bolt));
+
+    expect(result.current.card).toBeNull();
+  });
+
   it('handlePopoverOpen sets the anchor and flips open=true', () => {
     vi.mocked(CardDTO.get).mockResolvedValue(undefined as never);
     vi.mocked(TokenDTO.get).mockResolvedValue(undefined as never);

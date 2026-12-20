@@ -43,6 +43,11 @@ export const buildBanUserSchema = (t: TFunction) =>
     if (values.byClientId && !values.clientId.trim()) {
       ctx.addIssue({ code: 'custom', path: ['clientId'], message: t('Moderation.ban.errorBlankClientId') });
     }
+    // banMinutes 0 is the wire value for a permanent ban; a temporary ban of
+    // zero would silently ban forever.
+    if (values.duration === 'temporary' && values.days * 24 * 60 + values.hours * 60 + values.minutes === 0) {
+      ctx.addIssue({ code: 'custom', path: ['minutes'], message: t('Moderation.ban.errorZeroDuration') });
+    }
   });
 
 export type BanUserFormValues = z.infer<ReturnType<typeof buildBanUserSchema>>;
