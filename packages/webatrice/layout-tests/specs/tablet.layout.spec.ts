@@ -63,7 +63,23 @@ for (const tablet of TABLETS) {
               right: rect(b).right,
             }));
           const smallControls = measured.filter((b) => b.side < minTarget).map(({ label, side }) => ({ label, side }));
-          const offscreenControls = measured.filter((b) => b.right > window.innerWidth + 1).map((b) => b.label);
+          // A control in a strip that scrolls sideways (the stack, or the whole bar on compact screens) can sit past
+          // the edge on purpose: it is reached by scrolling. Anything else past the edge is cut off.
+          const inScroller = (label: string) => {
+            const b = [...(turnBar?.querySelectorAll('button') ?? [])].find(
+              (el) => (el.getAttribute('aria-label') ?? el.textContent?.trim() ?? '') === label,
+            );
+            for (let el = b?.parentElement; el && el !== turnBar?.parentElement; el = el.parentElement) {
+              const ox = getComputedStyle(el).overflowX;
+              if ((ox === 'auto' || ox === 'scroll') && el.scrollWidth > el.clientWidth) {
+                return true;
+              }
+            }
+            return false;
+          };
+          const offscreenControls = measured
+            .filter((b) => b.right > window.innerWidth + 1 && !inScroller(b.label))
+            .map((b) => b.label);
           const routes = document.querySelector('.AppShell-routes');
           return {
             coarse: window.matchMedia('(pointer: coarse)').matches,
