@@ -5,7 +5,8 @@
     "tab": {
       "log": "Chat & log",
       "players": "Players",
-      "spectators": "Spectators"
+      "spectators": "Spectators",
+      "party": "Commander Party"
     },
     "players": "Players",
     "spectating": "Spectating",

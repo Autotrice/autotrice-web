@@ -48,6 +48,7 @@ import {
   Response_CombatDamagePlan_ext,
   Command_PromptResponse_ext,
   Command_SetDesignation_ext,
+  Command_CommanderParty_ext,
   Response_DeckDownload_ext,
   Response_ResponseCode,
 } from '../../generated';
@@ -90,6 +91,7 @@ import { confirmCombat } from './confirmCombat';
 import { dealCombatDamage } from './dealCombatDamage';
 import { promptResponse } from './promptResponse';
 import { setDesignation } from './setDesignation';
+import { commanderParty } from './commanderParty';
 import { setPlaymat } from './setPlaymat';
 import { setSideboardLock } from './setSideboardLock';
 import { setFreeformBattlefield } from './setFreeformBattlefield';
@@ -376,6 +378,13 @@ describe('Game commands — delegate to WebClient.instance.protobuf.sendGameComm
     setDesignation(gameId, { designation: 3, playerId: 1, clear: true });
     expect(WebClient.instance.protobuf.sendGameCommand).toHaveBeenCalledWith(
       gameId, Command_SetDesignation_ext, expect.objectContaining({ designation: 3, playerId: 1, clear: true })
+    );
+  });
+
+  it('commanderParty sends Command_CommanderParty', () => {
+    commanderParty(gameId, { action: 3, amount: 1 });
+    expect(WebClient.instance.protobuf.sendGameCommand).toHaveBeenCalledWith(
+      gameId, Command_CommanderParty_ext, expect.objectContaining({ action: 3, amount: 1 })
     );
   });
 

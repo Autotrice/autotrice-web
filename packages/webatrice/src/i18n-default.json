@@ -3745,13 +3745,42 @@
       }
     }
   },
+  "CommanderParty": {
+    "summaryOnly": "Summary",
+    "chooseHint": "Pick the party card you play this game. It can't be changed once chosen.",
+    "readOnly": "You are watching: the play aid is read-only for you.",
+    "section": {
+      "myCard": "Your party card",
+      "chooseCard": "Choose your party card",
+      "board": "Play aid",
+      "sharedCounters": "Shared counters",
+      "players": "Players"
+    },
+    "board": {
+      "previous": "Previous space",
+      "next": "Next space",
+      "jump": "Jump to",
+      "setup": "How the play aid is set up",
+      "empty": "No space"
+    },
+    "counter": {
+      "minus": "Remove one from {name}",
+      "plus": "Add one to {name}",
+      "takeAll": "Take all"
+    },
+    "status": {
+      "label": "Status of {player}",
+      "none": "No status"
+    }
+  },
   "GameDock": {
     "label": "Game dock",
     "tabs": "Dock panels",
     "tab": {
       "log": "Chat & log",
       "players": "Players",
-      "spectators": "Spectators"
+      "spectators": "Spectators",
+      "party": "Commander Party"
     },
     "players": "Players",
     "spectating": "Spectating",
@@ -6120,6 +6149,7 @@
       "joinAsSpectator": "Host without playing",
       "shareDecklistsOnLoad": "Share decklists",
       "commanderRules": "Commander rules (command zone, tax, commander damage)",
+      "commanderParty": "Commander Party ruleset",
       "automateCardEffects": "Automate card effects (server runs supported spells)",
       "joinAsJudge": "Join as judge",
       "remember": "Remember as my default"
@@ -6135,11 +6165,15 @@
     "format": {
       "any": "Any"
     },
+    "commanderParty": {
+      "none": "No Commander Party"
+    },
     "summary": {
       "game": "{seats, plural, one {# seat} other {# seats}} for {audience, select, buddies {your buddies} registered {registered players} other {anyone, guests included}}{password, select, yes {, with a password} other {}}, {life} life{hasFormat, select, yes {, {format}} other {}}.",
       "watch": "{allowed, select, no {No one can watch.} other {People can watch{chat, select, yes { and chat} other {}}{seeAll, select, yes {, seeing every hand} other {}}{needPassword, select, yes {, with the password} other {}}.}}",
       "decklists": "Decklists are shared when decks load.",
       "commanderRules": "The server tracks the command zone, commander tax and commander damage.",
+      "commanderParty": "Commander Party: {ruleset}.",
       "automateCardEffects": "The server runs supported spells when you resolve them.",
       "hostWatches": "You host without taking a seat.",
       "hostJudges": "You join as judge.",

@@ -57,6 +57,7 @@ export { confirmCombat } from './confirmCombat';
 export { dealCombatDamage } from './dealCombatDamage';
 export { promptResponse } from './promptResponse';
 export { setDesignation } from './setDesignation';
+export { commanderParty } from './commanderParty';
 export { mulligan } from './mulligan';
 export { rollDie } from './rollDie';
 export {
