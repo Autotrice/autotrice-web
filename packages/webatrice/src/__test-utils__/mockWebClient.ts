@@ -80,6 +80,7 @@ export function createMockWebClient() {
         joinRoom: vi.fn(),
         leaveRoom: vi.fn(),
         roomSay: vi.fn(),
+        roomChannelSay: vi.fn(),
         createGame: vi.fn(),
         joinGame: vi.fn(),
         prereleaseNextRound: vi.fn(() => Promise.resolve({ ok: true, responseCode: 0 })),

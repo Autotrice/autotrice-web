@@ -275,6 +275,34 @@ describe('ROOM_SAY_FAILED', () => {
   });
 });
 
+describe('CHANNEL_SAY_FAILED', () => {
+  it('appends a chatFlood notice into the channel bucket, never Main', () => {
+    const state = makeRoomsState({ messages: {}, channelMessages: {} });
+    const result = roomsReducer(state, Actions.channelSayFailed({
+      roomId: 1, channelId: 'deck-discussion', message: 'too fast', responseCode: 18, timeReceived: 99,
+    }));
+    expect(result.channelMessages[1]['deck-discussion'][0]).toMatchObject({
+      channelId: 'deck-discussion', name: '', message: '', notice: 'chatFlood', timeReceived: 99,
+    });
+    expect(result.messages[1]).toBeUndefined();
+  });
+
+  it('appends a notSent notice with the reason when the server never answered', () => {
+    const result = roomsReducer(makeRoomsState(), Actions.channelSayFailed({
+      roomId: 1,
+      channelId: 'rules',
+      message: 'hello',
+      responseCode: 4,
+      failure: WebsocketTypes.CommandFailure.Disconnected,
+      timeReceived: 1,
+    }));
+    expect(result.channelMessages[1]['rules'][0]).toMatchObject({
+      channelId: 'rules', notice: 'notSent', failure: WebsocketTypes.CommandFailure.Disconnected,
+    });
+    expect(result.messages[1]).toBeUndefined();
+  });
+});
+
 describe('CHANNEL_SAY_RECEIVED', () => {
   const channelSay = (channelId: string, message: ReturnType<typeof makeChannelMessage>) =>
     Actions.channelSayReceived({ roomId: 1, channelId, message });

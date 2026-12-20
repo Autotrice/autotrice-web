@@ -88,6 +88,22 @@ describe('RoomResponseImpl', () => {
     });
   });
 
+  it('channelSayFailed dispatches the channelSayFailed action with a receive time', () => {
+    const { impl, dispatch } = setup();
+    impl.channelSayFailed(3, 'rules', 'hello', 18, WebsocketTypes.CommandFailure.Timeout);
+    expect(dispatch).toHaveBeenCalledWith({
+      type: RoomsActions.channelSayFailed.type,
+      payload: {
+        roomId: 3,
+        channelId: 'rules',
+        message: 'hello',
+        responseCode: 18,
+        failure: WebsocketTypes.CommandFailure.Timeout,
+        timeReceived: expect.any(Number),
+      },
+    });
+  });
+
   it('userJoined dispatches the userJoined action', () => {
     const { impl, dispatch } = setup();
     const user = create(ServerInfo_UserSchema, { name: 'alice' });

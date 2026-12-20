@@ -7,9 +7,10 @@ import { ReportChatScope } from '@app/dialogs';
 import { useChatHighlight, useCommandFailureMessage, useReduxEffect, useRoomChatFilter } from '@app/hooks';
 import { useAppSelector } from '@app/store';
 import { chatFilterVerdicts, cx, isPrivilegedUser, isRoomMessageVisible, type ChatHighlight } from '@app/utils';
-import { rooms, type ChannelMessage, type Message } from '@autotrice/data';
+import { rooms, server, type ChannelMessage, type Message } from '@autotrice/data';
 import { Event_RoomSay_RoomMessageType, type ServerInfo_RoomChannel, type ServerInfo_User } from '@autotrice/sockatrice/generated';
 
+import { meetsChannelAccess } from './channelAccess';
 import {
   chatLineTime,
   isAlertLine,
@@ -28,10 +29,14 @@ interface RoomChatProps {
   channels?: ServerInfo_RoomChannel[];
   users: Readonly<Record<string, ServerInfo_User>>;
   onSay: (args: { message: string }) => void;
+  onChannelSay: (channelId: string, message: string) => void;
 }
 
 /** `null` selects the Main channel; any string is a channel id from the room catalogue. */
 type SelectedChannelId = string | null;
+
+/** Main has no channel id; channel ids are non-empty, so the empty string is a safe key. */
+const MAIN_DRAFT_KEY = '';
 
 export default function RoomChat(props: RoomChatProps) {
   const { roomId, messages: allMessages, users } = props;
@@ -64,28 +69,57 @@ interface RoomChatViewProps extends RoomChatProps {
 }
 
 function RoomChatView(props: RoomChatViewProps) {
-  const { roomId, roomName, channels = [], lines, users, onSay, selectedChannelId, onSelectChannel } = props;
+  const {
+    roomId, roomName, channels = [], lines, users, onSay, onChannelSay, selectedChannelId, onSelectChannel,
+  } = props;
   const { t } = useTranslation();
   const inputRef = useRef<HTMLInputElement>(null);
-  const [draft, setDraft] = useState('');
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const draftKey = selectedChannelId ?? MAIN_DRAFT_KEY;
+  const draft = drafts[draftKey] ?? '';
+  const setDraft = useCallback((value: string) => {
+    setDrafts((current) => ({ ...current, [draftKey]: value }));
+  }, [draftKey]);
   const userNames = useMemo(() => Object.keys(users), [users]);
   const mention = useMentionCompleter({ names: userNames, value: draft, onValueChange: setDraft, inputRef });
 
+  const selectedChannel = selectedChannelId === null
+    ? undefined
+    : channels.find((channel) => channel.id === selectedChannelId);
+  const userLevel = useAppSelector((state) => server.Selectors.getUser(state)?.userLevel ?? 0);
+  const canWrite = selectedChannelId === null
+    || (selectedChannel !== undefined && meetsChannelAccess(userLevel, selectedChannel, true));
+
   useReduxEffect<{ roomId: number; message: string }>((action) => {
     if (action.payload.roomId === roomId) {
-      setDraft((current) => current || action.payload.message);
+      setDrafts((current) => ({ ...current, [MAIN_DRAFT_KEY]: current[MAIN_DRAFT_KEY] || action.payload.message }));
     }
   }, rooms.Types.ROOM_SAY_FAILED, [roomId]);
+
+  useReduxEffect<{ roomId: number; channelId: string; message: string }>((action) => {
+    const { roomId: failedRoomId, channelId, message } = action.payload;
+    if (failedRoomId === roomId) {
+      setDrafts((current) => ({ ...current, [channelId]: current[channelId] || message }));
+    }
+  }, rooms.Types.CHANNEL_SAY_FAILED, [roomId]);
 
   const send = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = draft.trim();
-    if (!trimmed) {
+    if (!canWrite || !trimmed) {
       return;
     }
-    setDraft('');
-    onSay({ message: trimmed });
+    setDrafts((current) => ({ ...current, [draftKey]: '' }));
+    if (selectedChannelId === null) {
+      onSay({ message: trimmed });
+    } else {
+      onChannelSay(selectedChannelId, trimmed);
+    }
   };
+
+  const inputLabel = selectedChannelId === null
+    ? t('RoomChat.input', { room: roomName })
+    : t('RoomChat.channelInput', { channel: selectedChannel?.displayName || selectedChannelId });
 
   return (
     <Panel
@@ -123,15 +157,17 @@ function RoomChatView(props: RoomChatViewProps) {
             type="text"
             value={draft}
             {...mention.inputProps}
-            placeholder={t('RoomChat.input', { room: roomName })}
-            aria-label={t('RoomChat.input', { room: roomName })}
+            disabled={!canWrite}
+            placeholder={inputLabel}
+            aria-label={inputLabel}
           />
+          {!canWrite && <p className="mt-1 text-[12px] text-text-muted">{t('RoomChat.channelReadOnly')}</p>}
           {mention.popup}
         </div>
         <Button
           type="submit"
           variant="primary"
-          disabled={!draft.trim()}
+          disabled={!canWrite || !draft.trim()}
           className="w-9 shrink-0 px-0"
           title={t('Common.action.send')}
           aria-label={t('Common.action.send')}
@@ -213,6 +249,17 @@ const RoomTranscript = memo(function RoomTranscript({ roomName, lines, users, em
     }
   }, [lines?.length]);
 
+  const noticeText = (m: ChatLine): string | undefined => {
+    if (!m.notice) {
+      return undefined;
+    }
+    const reason = describeFailure(m.failure, '');
+    if (m.notice === 'notSent' && !isRoomLine(m)) {
+      return t('RoomChat.channelNotSent', { reason });
+    }
+    return t(`RoomChat.notice.${m.notice}`, { reason });
+  };
+
   return (
     <div
       ref={scrollRef}
@@ -234,7 +281,7 @@ const RoomTranscript = memo(function RoomTranscript({ roomName, lines, users, em
           key={m.id ?? `${m.timeReceived}-${idx}`}
           message={m}
           highlight={isPrivilegedUser(users[m.name]) ? highlights.moderator : highlights.user}
-          noticeText={m.notice ? t(`RoomChat.notice.${m.notice}`, { reason: describeFailure(m.failure, '') }) : undefined}
+          noticeText={noticeText(m)}
         />
       ))}
     </div>
