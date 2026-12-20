@@ -1,5 +1,4 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { e2eEnv } from '../env';
 
 // The Servatrice version the e2e suite is running against.
 //
@@ -7,20 +6,9 @@ import { resolve } from 'node:path';
 // (SERVATRICE_ADVERTISED_VERSION) by decoding Event_ServerIdentification, so
 // specs should prefer it: it is independent of the image tag. The image name
 // is only a fallback for runs that skip global setup (a server that is already
-// up), and the pin in .env.e2e is the last resort because `npm run test:e2e`
-// passes that file to docker compose, not to the Playwright process.
-const ENV_FILE = resolve(__dirname, '..', '..', '..', '..', '.env.e2e');
-
+// up), and the pin in .env.e2e is the last resort.
 export function servatriceImage(): string {
-  if (process.env.SERVATRICE_IMAGE) {
-    return process.env.SERVATRICE_IMAGE;
-  }
-  try {
-    const pin = readFileSync(ENV_FILE, 'utf-8');
-    return /^SERVATRICE_IMAGE=(.*)$/m.exec(pin)?.[1] ?? '';
-  } catch {
-    return '';
-  }
+  return e2eEnv('SERVATRICE_IMAGE') ?? '';
 }
 
 export function servatriceVersion(): string {

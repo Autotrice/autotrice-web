@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 
+import { e2eEnv } from '../env';
 import { LoginPage, RoomsPage } from '../pages';
 import { randomUser } from './users';
 
@@ -10,7 +11,7 @@ import { randomUser } from './users';
 // behavior.
 
 export const E2E_HOST_LABEL = 'e2e';
-export const E2E_HOST = { host: 'localhost', port: 4748 } as const;
+export const E2E_HOST = { host: 'localhost', port: Number(e2eEnv('E2E_SERVATRICE_PORT') ?? 4748) } as const;
 
 // Pre-seeded judge account (docker/servatrice/judge-seed.sql, admin = 4 → IsJudge).
 // Used by the judge-card-actions e2e to log in as a judge.

@@ -27,13 +27,22 @@ export function useRoom(): UseRoomResult {
   const joined = useAppSelector((state) => Boolean(
     rooms.Selectors.getRoom(state, roomId) && rooms.Selectors.getJoinedRoomIds(state)[roomId],
   ));
+  // Before the room list arrives (a reload or reconnect) `joined` is false for
+  // every room. Redirecting then would beat the rejoin and lose the route the
+  // user came back to, so wait until the server has told us about any rooms.
+  const roomsLoaded = useAppSelector((state) => Object.keys(rooms.Selectors.getRooms(state)).length > 0);
   const webClient = useWebClient();
 
   useEffect(() => {
-    if (roomId === -1 || !joined) {
+    if (roomId === -1) {
       navigate(generatePath(RouteEnum.SERVER));
+      return;
     }
-  }, [joined, roomId, navigate]);
+    if (joined || !roomsLoaded) {
+      return;
+    }
+    navigate(generatePath(RouteEnum.SERVER));
+  }, [joined, roomId, roomsLoaded, navigate]);
 
   const handleRoomSay = useCallback(({ message }: { message: string }) => {
     if (message) {

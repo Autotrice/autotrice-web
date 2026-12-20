@@ -11,7 +11,9 @@
 import WebSocket from 'ws';
 import { fromBinary, getExtension, hasExtension } from '@bufbuild/protobuf';
 
-const E2E_WS_URL = 'ws://localhost:4748';
+import { e2eEnv } from './env';
+
+const E2E_WS_URL = `ws://localhost:${e2eEnv('E2E_SERVATRICE_PORT') ?? '4748'}`;
 const READINESS_TIMEOUT_MS = 120_000;
 const POLL_INTERVAL_MS = 1_000;
 
