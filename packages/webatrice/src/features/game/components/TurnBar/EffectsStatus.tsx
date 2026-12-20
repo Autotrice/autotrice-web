@@ -21,7 +21,7 @@ const chipClass = cx(
 );
 
 const rowClass = cx(
-  'flex w-full items-start gap-2 px-3 py-1.5 text-left text-sm text-text-secondary',
+  'flex w-full items-start gap-2 px-3 py-1.5 coarse:min-h-11 text-left text-sm text-text-secondary',
   'hover:bg-bg-elevated focus:bg-bg-elevated focus:outline-none',
   'board-motion transition-colors',
 );
