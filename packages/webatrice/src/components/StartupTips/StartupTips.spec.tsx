@@ -1,10 +1,13 @@
 import { useState } from 'react';
 import { act, fireEvent, screen, within } from '@testing-library/react';
 
-import { renderWithProviders } from '../../__test-utils__';
+import { server } from '@autotrice/data';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
+
+import { connectedState, disconnectedState, renderWithProviders } from '../../__test-utils__';
 import { testI18n } from '../../__test-utils__/renderWithProviders';
 import { getPreferencesSnapshot, getSettings, settingsStore } from '../../hooks/useSettings';
-import StartupTips, { StartupTipsHost } from './StartupTips';
+import StartupTips, { STARTUP_TIPS_SHOWN_KEY, StartupTipsHost } from './StartupTips';
 import tipsText from './StartupTips.i18n.json';
 
 beforeEach(() => {
@@ -50,12 +53,15 @@ describe('StartupTips', () => {
 
 describe('StartupTipsHost', () => {
   beforeEach(async () => {
+    sessionStorage.clear();
     settingsStore.reset();
     await getSettings();
   });
 
+  const signedIn = { preloadedState: connectedState };
+
   it('hides on Got it without writing the preference', () => {
-    renderWithProviders(<StartupTipsHost boardRoute={false} />);
+    renderWithProviders(<StartupTipsHost boardRoute={false} />, signedIn);
 
     fireEvent.click(screen.getByRole('button', { name: tipsText.StartupTips.action.gotIt }));
 
@@ -64,7 +70,7 @@ describe('StartupTipsHost', () => {
   });
 
   it('writes the preference off on Don\'t show again', async () => {
-    renderWithProviders(<StartupTipsHost boardRoute={false} />);
+    renderWithProviders(<StartupTipsHost boardRoute={false} />, signedIn);
 
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: tipsText.StartupTips.action.dontShowAgain }));
@@ -75,7 +81,34 @@ describe('StartupTipsHost', () => {
   });
 
   it('stays off a board route', () => {
-    renderWithProviders(<StartupTipsHost boardRoute />);
+    renderWithProviders(<StartupTipsHost boardRoute />, signedIn);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('waits for sign-in, then shows them', () => {
+    const { store } = renderWithProviders(<StartupTipsHost boardRoute={false} />, { preloadedState: disconnectedState });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    act(() => {
+      store.dispatch(server.Actions.updateStatus({ status: { state: WebsocketTypes.StatusEnum.LOGGED_IN, description: null } }));
+    });
+
+    expect(screen.getByRole('dialog', { name: tipsText.StartupTips.title })).toBeInTheDocument();
+  });
+
+  it('does not show them again after a reload in the same tab', () => {
+    const first = renderWithProviders(<StartupTipsHost boardRoute={false} />, signedIn);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(sessionStorage.getItem(STARTUP_TIPS_SHOWN_KEY)).not.toBeNull();
+    first.unmount();
+
+    renderWithProviders(<StartupTipsHost boardRoute={false} />, signedIn);
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('marks nothing while they are not shown', () => {
+    renderWithProviders(<StartupTipsHost boardRoute />, signedIn);
+    expect(sessionStorage.getItem(STARTUP_TIPS_SHOWN_KEY)).toBeNull();
   });
 });
