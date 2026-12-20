@@ -36,6 +36,27 @@
   --card-width: var(--tray-card-width, calc(var(--card-height) * 72 / 102));
 }
 
+/* Touch screens: a taller tray, so the fanned hand (#577) shows bigger cards. Phones keep their own size below. */
+@media (pointer: coarse) {
+  .game__tray {
+    --tray-h: clamp(160px, 21vh, 220px);
+  }
+}
+
+/* The fanned hand centres while it fits and scrolls from its first card once it does not (safe centring). */
+.hand-fan > :first-child {
+  margin-left: auto;
+}
+
+.hand-fan > :last-child {
+  margin-right: auto;
+}
+
+/* A focused card comes to the front of the fan. */
+.hand-fan-card:focus-visible {
+  z-index: 1;
+}
+
 .game__resizer {
   grid-column: 2;
   grid-row: 1 / span 3;
