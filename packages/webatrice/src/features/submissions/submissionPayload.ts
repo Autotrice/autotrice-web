@@ -1,4 +1,4 @@
-import type { SubmissionItem, SubmissionKind } from '@cockatrice/sockatrice';
+import type { SubmissionItem, SubmissionKind } from '@autotrice/sockatrice';
 
 /** Payload keys that name the submitter; never shown or exported unless the server sent `item.submitter`. */
 const IDENTITY_KEYS = new Set(['submitter', 'username', 'user', 'user_name', 'userName']);

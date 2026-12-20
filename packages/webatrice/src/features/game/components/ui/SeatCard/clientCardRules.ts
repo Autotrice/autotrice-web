@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import type { CardSupport } from '@cockatrice/sockatrice';
+import type { CardSupport } from '@autotrice/sockatrice';
 
 import type { QueryCardSupportFn } from '../GameBoardCell/useCardSupportCommands';
 

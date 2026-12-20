@@ -2,13 +2,13 @@ import { act, fireEvent, screen } from '@testing-library/react';
 import { Route, Routes } from 'react-router-dom';
 import { create } from '@bufbuild/protobuf';
 
-import { server } from '@cockatrice/datatrice';
+import { server } from '@autotrice/data';
 import {
   Response_DeckListSchema,
   ServerInfo_DeckStorage_FileSchema,
   ServerInfo_DeckStorage_FolderSchema,
   ServerInfo_DeckStorage_TreeItemSchema,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import { RouteEnum } from '@app/types';
 
 import { connected31State, connectedState, renderWithProviders } from '../../__test-utils__';

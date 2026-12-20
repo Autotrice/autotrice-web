@@ -4,7 +4,7 @@ import { I18nextProvider } from 'react-i18next';
 import translations from './UserGamesDialog.i18n.json';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { create, type MessageInitShape } from '@bufbuild/protobuf';
-import { games, rooms, server, type Game } from '@cockatrice/datatrice';
+import { games, rooms, server, type Game } from '@autotrice/data';
 import {
   Event_GameJoinedSchema,
   Response_GetGamesOfUserSchema,
@@ -13,9 +13,9 @@ import {
   ServerInfo_RoomSchema,
   ServerInfo_UserSchema,
   ServerInfo_User_UserLevelFlag,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 import { renderWithProviders, connectedState, createMockWebClient, makeUser } from '../../__test-utils__';
 import type { RootState } from '../../store';
@@ -26,8 +26,8 @@ afterEach(() => setAdminLocked(false));
 
 const mockWebClient = createMockWebClient();
 
-vi.mock('@cockatrice/datatrice/react', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@cockatrice/datatrice/react')>();
+vi.mock('@autotrice/data/react', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@autotrice/data/react')>();
   return { ...actual, useWebClient: vi.fn(() => mockWebClient) };
 });
 

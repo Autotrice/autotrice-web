@@ -5,7 +5,7 @@ import {
   Response_ReportStats,
   ServerInfo_Report,
   ServerInfo_ReportSchema,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import { cloneWith } from '../../common';
 import { ServerState, ServerStateReports } from './server.interfaces';
 import { ReportStatus } from './server.reports';

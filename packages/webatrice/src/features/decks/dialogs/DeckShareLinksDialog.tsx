@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Trash2 } from 'lucide-react';
 
-import type { ServerInfo_DeckShareSummary } from '@cockatrice/sockatrice/generated';
+import type { ServerInfo_DeckShareSummary } from '@autotrice/sockatrice/generated';
 
 import { formatShareExpiry } from '../deckSharing';
 import { DeckDialogFrame } from './DeckDialogFrame';

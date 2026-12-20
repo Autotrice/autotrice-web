@@ -1,5 +1,5 @@
-import type { GameEventContainer, GameReplay } from '@cockatrice/sockatrice/generated';
-import type { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import type { GameEventContainer, GameReplay } from '@autotrice/sockatrice/generated';
+import type { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 import { createReplayTimeline, hasMeaningfulEvent } from './replayTimeline';
 

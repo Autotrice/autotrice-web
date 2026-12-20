@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { getSettings, settingsStore } from '../../../../../hooks/useSettings';
 import type { BattlefieldCardViewModel, ManaSymbol, PlayerCounterCommands } from './playerBoard.types';
 import type { SeatCardMeta } from './useSeatCardMetadata';
 import { useLandTapMana, type ServerManaCommands } from './useLandTapMana';
@@ -335,6 +336,24 @@ describe('useLandTapMana', () => {
       expect(claimed).toEqual([]);
       expect(counterCommands.increment).toHaveBeenCalledWith(5, 1);
       expect(result.current.lastServerMana).toBeNull();
+    });
+
+    it('taps by hand with the client heuristic when automatic payment is off', async () => {
+      const settings = await getSettings();
+      settingsStore.setValue(Object.assign(settings, { payCostsAutomatically: false }));
+      try {
+        const server = makeServer();
+        const { result, counterCommands } = setupServer(server);
+        let claimed: readonly string[] = ['x'];
+        act(() => {
+          claimed = result.current.onTapCards([makeCard('1', 'Forest')]);
+        });
+        expect(claimed).toEqual([]);
+        expect(server.tapForMana).not.toHaveBeenCalled();
+        expect(counterCommands.increment).toHaveBeenCalledWith(5, 1);
+      } finally {
+        settingsStore.reset();
+      }
     });
 
     it('sends mana-making cards to the server and returns their ids, adding nothing itself', () => {

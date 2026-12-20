@@ -5,7 +5,7 @@
 // Helpers below are the single source of truth for translating between gridX and (col, subPos).
 // The seat's pixel layout and drop snapping live in battlefieldLayout.ts.
 
-import { ServerInfo_Card } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_Card } from '@autotrice/sockatrice/generated';
 
 /** Server wire X coordinate on the battlefield grid (col * MAX_SUBPOS + subPos). */
 export type GridCoord = number;

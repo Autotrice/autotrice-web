@@ -2,16 +2,16 @@ import { act, screen } from '@testing-library/react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { create } from '@bufbuild/protobuf';
 
-import { rooms, server } from '@cockatrice/datatrice';
-import { ServerInfo_RoomSchema } from '@cockatrice/sockatrice/generated';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { rooms, server } from '@autotrice/data';
+import { ServerInfo_RoomSchema } from '@autotrice/sockatrice/generated';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 import { renderWithProviders, createMockWebClient, connectedWithRoomsState } from '../../__test-utils__';
 
 const hoisted = vi.hoisted(() => ({ mockWebClient: undefined as any }));
 
-vi.mock('@cockatrice/datatrice/react', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@cockatrice/datatrice/react')>();
+vi.mock('@autotrice/data/react', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@autotrice/data/react')>();
   return { ...actual, useWebClient: () => hoisted.mockWebClient };
 });
 

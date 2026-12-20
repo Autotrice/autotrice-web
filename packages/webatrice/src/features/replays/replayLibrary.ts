@@ -1,4 +1,4 @@
-import type { ServerInfo_ReplayMatch } from '@cockatrice/sockatrice/generated';
+import type { ServerInfo_ReplayMatch } from '@autotrice/sockatrice/generated';
 import { REPLAY_FILE_EXTENSION, REPLAY_LIBRARY_ROOT, type ReplayFileDTO } from '@app/services';
 
 export type ReplaySource = 'all' | 'server' | 'local';

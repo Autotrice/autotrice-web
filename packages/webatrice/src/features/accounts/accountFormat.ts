@@ -1,5 +1,5 @@
 import type { ChipTone } from '@app/components';
-import { ServerInfo_Account_Status } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_Account_Status } from '@autotrice/sockatrice/generated';
 
 export const STATUS_TONE: Record<ServerInfo_Account_Status, ChipTone> = {
   [ServerInfo_Account_Status.ACTIVE]: 'success',

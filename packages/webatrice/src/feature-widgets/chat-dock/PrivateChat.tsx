@@ -6,7 +6,7 @@ import { MessageText } from '@app/components';
 import { useAppSelector } from '@app/store';
 import { cx, isPrivilegedUser, type ChatHighlight } from '@app/utils';
 
-import { server, type PrivateConversationEntry } from '@cockatrice/datatrice';
+import { server, type PrivateChatHistory, type PrivateConversationEntry } from '@autotrice/data';
 import { getChatDraft, useChatDraft, useChatHighlight, useCommandFailureMessage, useReduxEffect } from '@app/hooks';
 
 interface PrivateChatProps {
@@ -16,11 +16,16 @@ interface PrivateChatProps {
   isOnline: boolean;
   isIgnored: boolean;
   onSend: (message: string) => void;
+  /** The server-held history page; omit where history is not available. */
+  history?: PrivateChatHistory;
+  onLoadOlder?: (before: number) => void;
   compact?: boolean;
   inputRef?: Ref<HTMLInputElement>;
 }
 
-export default function PrivateChat({ peerName, selfName, entries, isOnline, isIgnored, onSend, compact, inputRef }: PrivateChatProps) {
+export default function PrivateChat({
+  peerName, selfName, entries, isOnline, isIgnored, onSend, history, onLoadOlder, compact, inputRef,
+}: PrivateChatProps) {
   const { t } = useTranslation();
   const [draft, setDraft] = useChatDraft(peerName);
 
@@ -64,6 +69,27 @@ export default function PrivateChat({ peerName, selfName, entries, isOnline, isI
           {isOnline ? t('PrivateChat.presence.online') : t('PrivateChat.presence.offline')}
         </span>
       </div>}
+
+      {history?.state === 'loading' && (
+        <div className="shrink-0 border-b border-border-subtle px-3 py-1 text-center text-xs text-text-muted">
+          {t('PrivateChat.loadingOlder')}
+        </div>
+      )}
+      {history?.state === 'loaded' && history.hasMore && (
+        <div className="shrink-0 border-b border-border-subtle px-3 py-1 text-center">
+          <button
+            type="button"
+            onClick={() => onLoadOlder?.(history.oldestTime)}
+            className={cx(
+              'rounded-ui px-2 py-0.5 text-xs text-text-muted transition-colors',
+              'hover:bg-bg-elevated hover:text-text-primary',
+              'focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent',
+            )}
+          >
+            {t('PrivateChat.loadOlder')}
+          </button>
+        </div>
+      )}
 
       <PrivateTranscript peerName={peerName} selfName={selfName} entries={entries} compact={compact} />
 

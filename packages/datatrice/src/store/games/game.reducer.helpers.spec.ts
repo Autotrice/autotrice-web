@@ -1,4 +1,4 @@
-﻿import { create } from '@bufbuild/protobuf';
+import { create } from '@bufbuild/protobuf';
 import {
   CardAttribute,
   Event_AttachCardSchema,
@@ -7,7 +7,7 @@ import {
   ServerInfo_CardCounterSchema,
   ServerInfo_PlayerSchema,
   ServerInfo_UserSchema,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import {
   buildTokenCard,
   cardAttachFields,

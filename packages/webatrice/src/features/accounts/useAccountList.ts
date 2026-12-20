@@ -6,8 +6,8 @@ import {
   Response_ResponseCode,
   type ServerInfo_Account,
   type ServerInfo_Account_Status,
-} from '@cockatrice/sockatrice/generated';
-import { useWebClient } from '@cockatrice/datatrice/react';
+} from '@autotrice/sockatrice/generated';
+import { useWebClient } from '@autotrice/data/react';
 
 export const ACCOUNTS_PAGE_SIZE = 50;
 const SEARCH_DEBOUNCE_MS = 300;

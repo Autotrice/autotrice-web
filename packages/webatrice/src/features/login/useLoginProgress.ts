@@ -1,4 +1,4 @@
-import { server } from '@cockatrice/datatrice';
+import { server } from '@autotrice/data';
 import { useAppSelector } from '@app/store';
 
 import { deriveLoginProgress, type LoginProgress } from './loginProgress';

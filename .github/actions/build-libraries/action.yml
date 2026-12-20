@@ -1,6 +1,6 @@
 name: Build libraries
 description: |
-  Builds @cockatrice/sockatrice and @cockatrice/datatrice dist/, optionally
+  Builds @autotrice/sockatrice and @autotrice/data dist/, optionally
   served from a content-addressed cache. Lazily initializes the vendor/cockatrice
   submodule (sparse) only when a build actually runs, so cache hits avoid the
   submodule fetch entirely. Consumer must have run `npm clean-install` first.
@@ -55,9 +55,9 @@ runs:
     - name: Build sockatrice
       if: steps.cache.outputs.cache-hit != 'true'
       shell: bash
-      run: npm run -w @cockatrice/sockatrice build
+      run: npm run -w @autotrice/sockatrice build
 
     - name: Build datatrice
       if: steps.cache.outputs.cache-hit != 'true'
       shell: bash
-      run: npm run -w @cockatrice/datatrice build
+      run: npm run -w @autotrice/data build

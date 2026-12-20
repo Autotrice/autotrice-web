@@ -1,7 +1,7 @@
 import { useCallback, useRef } from 'react';
 
-import { server } from '@cockatrice/datatrice';
-import { useWebClient } from '@cockatrice/datatrice/react';
+import { server } from '@autotrice/data';
+import { useWebClient } from '@autotrice/data/react';
 import { useReduxEffect } from '@app/hooks';
 
 import { saveTextFile } from '../browserHandoff';

@@ -1,4 +1,4 @@
-import { makeCard } from '@cockatrice/datatrice/testing';
+import { makeCard } from '@autotrice/data/testing';
 import {
   MAX_SUBPOS,
   applyInvertY,

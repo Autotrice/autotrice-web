@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { useStore } from 'react-redux';
-import { WebClient } from '@cockatrice/sockatrice';
-import type { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { WebClient } from '@autotrice/sockatrice';
+import type { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 import { attachResponseHandlers } from '../api';
 

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Slider from '@mui/material/Slider';
 
-import { type games } from '@cockatrice/datatrice';
+import { type games } from '@autotrice/data';
 import { CROP_LABEL_KEYS, CROP_SLIDERS, type Size } from '@app/utils';
 
 import PlaymatCropPreview from './PlaymatCropPreview';

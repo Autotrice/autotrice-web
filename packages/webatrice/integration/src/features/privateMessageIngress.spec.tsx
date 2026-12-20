@@ -10,7 +10,7 @@ import {
   Event_UserMessageSchema,
   Event_UserMessage_ext,
   ServerInfo_UserSchema,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 
 import { Player, PrivateMessageNotifier } from '@app/features/player';
 import { getSettings, settingsStore } from '@app/hooks';

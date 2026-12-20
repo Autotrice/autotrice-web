@@ -1,4 +1,4 @@
-import { ZoneName } from '@cockatrice/sockatrice';
+import { ZoneName } from '@autotrice/sockatrice';
 import { withEventTime, type EventTime } from './game.actionTime';
 import { CaseReducer, PayloadAction } from '@reduxjs/toolkit';
 import { clone, isFieldSet } from '@bufbuild/protobuf';
@@ -16,8 +16,8 @@ import {
   Event_SetCardCounter,
   ServerInfo_Card,
   ServerInfo_CardSchema,
-} from '@cockatrice/sockatrice/generated';
-import type { WebsocketTypes } from '@cockatrice/sockatrice/types';
+} from '@autotrice/sockatrice/generated';
+import type { WebsocketTypes } from '@autotrice/sockatrice/types';
 import { cloneWith } from '../../common';
 import { GamesState, IncomingReveal } from './game.interfaces';
 import { invalidateCommanderReturns, pushEventMessage } from './game.reducer.helpers';

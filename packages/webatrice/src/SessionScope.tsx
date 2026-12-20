@@ -1,6 +1,6 @@
 import { Fragment, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { useStore } from 'react-redux';
-import { server } from '@cockatrice/datatrice';
+import { server } from '@autotrice/data';
 import { useAppSelector, type RootState } from '@app/store';
 import { endSession } from '@app/services/session';
 

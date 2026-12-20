@@ -1,6 +1,6 @@
 import { create } from '@bufbuild/protobuf';
 import { fireEvent, screen } from '@testing-library/react';
-import { ServerInfo_ReportCommentSchema } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_ReportCommentSchema } from '@autotrice/sockatrice/generated';
 
 import { renderWithProviders } from '../../../__test-utils__';
 import { makeReport } from '../__mocks__/reportState';

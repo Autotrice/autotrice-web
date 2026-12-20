@@ -1,7 +1,7 @@
 import { generatePath, matchPath } from 'react-router-dom';
 import { Film, Library, Settings, ShieldCheck, Swords, Users, type LucideIcon } from 'lucide-react';
 
-import type { Room } from '@cockatrice/datatrice';
+import type { Room } from '@autotrice/data';
 import type { MentionCounts } from '@app/services';
 import { PlayBadgeMode, RouteEnum } from '@app/types';
 

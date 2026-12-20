@@ -1,11 +1,11 @@
 import { create } from '@bufbuild/protobuf';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 import {
   Response_ReportUserInfoSchema,
   ServerInfo_UserAltSchema,
   ServerInfo_UserSessionSchema,
   ServerInfo_UserSchema,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import { attachResponseHandlers, createStore, server } from '../../src';
 
 const info = create(Response_ReportUserInfoSchema, { userName: 'alice', adminNotes: 'private note' });

@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
-import { Phase } from '@cockatrice/datatrice';
-import { makeCard } from '@cockatrice/datatrice/testing';
+import { Phase } from '@autotrice/data';
+import { makeCard } from '@autotrice/data/testing';
 
 import { lookupCardsCached } from '../../../../services/cards/catalog/lookup';
 import { createMockWebClient, renderWithProviders } from '../../../../__test-utils__';

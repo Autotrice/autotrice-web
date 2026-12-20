@@ -19,8 +19,8 @@ import {
 import { AuthGuard, Button } from '@app/components';
 import { ConfirmDialog } from '@app/dialogs';
 import { Layout } from '@app/feature-wrappers/layout';
-import { rooms, server } from '@cockatrice/datatrice';
-import { useWebClient } from '@cockatrice/datatrice/react';
+import { rooms, server } from '@autotrice/data';
+import { useWebClient } from '@autotrice/data/react';
 import { useAppSelector } from '@app/store';
 import { useBackendDeckList, useLeaveGame } from '@app/hooks';
 import { normalizeFormat } from '@app/types';

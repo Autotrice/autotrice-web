@@ -1,7 +1,7 @@
 import { create } from '@bufbuild/protobuf';
 import type { TFunction } from 'i18next';
 
-import { CommandStatsSchema, Response_GetServerStatsSchema } from '@cockatrice/sockatrice/generated';
+import { CommandStatsSchema, Response_GetServerStatsSchema } from '@autotrice/sockatrice/generated';
 
 import { buildCommandRows, buildStatRows, formatBytes, formatDurationMs } from './serverStatsRows';
 

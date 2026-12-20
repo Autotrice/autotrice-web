@@ -1,14 +1,14 @@
 import { useMemo } from 'react';
 import { useStore } from 'react-redux';
 
-import { games } from '@cockatrice/datatrice';
-import { useWebClient } from '@cockatrice/datatrice/react';
-import { ZoneName } from '@cockatrice/sockatrice';
+import { games } from '@autotrice/data';
+import { useWebClient } from '@autotrice/data/react';
+import { ZoneName } from '@autotrice/sockatrice';
 import {
   CardAttribute,
   Command_CreateToken_TargetMode,
   type ServerInfo_Card,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import { useAppDispatch, type RootState } from '@app/store';
 
 import { resolveCardTableRow, STACK_TABLE_ROW, tableRowToGridY } from '../../battlefield/Battlefield/cardPlacement';

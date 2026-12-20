@@ -1,8 +1,8 @@
 import { useId, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import type { ServerInfo_ChatMessage } from '@cockatrice/sockatrice/generated';
-import type { ServerStateLogs } from '@cockatrice/datatrice';
+import type { ServerInfo_ChatMessage } from '@autotrice/sockatrice/generated';
+import type { ServerStateLogs } from '@autotrice/data';
 import {
   sectionLabelClass, StaffDrawer, StaffTable, staffTabIds, StaffTabs, type StaffColumn,
 } from '@app/feature-wrappers/staff';

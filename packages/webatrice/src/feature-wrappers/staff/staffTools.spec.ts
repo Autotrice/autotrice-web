@@ -1,5 +1,5 @@
-import { ServerCapability } from '@cockatrice/datatrice';
-import { ServerInfo_User_UserLevelFlag } from '@cockatrice/sockatrice/generated';
+import { ServerCapability } from '@autotrice/data';
+import { ServerInfo_User_UserLevelFlag } from '@autotrice/sockatrice/generated';
 import { RouteEnum } from '@app/types';
 
 import {
@@ -33,6 +33,12 @@ describe('STAFF_COMMAND_REQUIRES', () => {
       expect(commandsSupported([command], v30)).toBe(false);
       expect(commandsSupported([command], v31)).toBe(true);
     });
+  });
+
+  it('gates removeUserBanner behind the moderation tools', () => {
+    expect(STAFF_COMMAND_REQUIRES.removeUserBanner).toBe(ServerCapability.MODERATION_TOOLS);
+    expect(commandsSupported(['removeUserBanner'], v30)).toBe(false);
+    expect(commandsSupported(['removeUserBanner'], v31)).toBe(true);
   });
 
   it('checks every command a part uses', () => {

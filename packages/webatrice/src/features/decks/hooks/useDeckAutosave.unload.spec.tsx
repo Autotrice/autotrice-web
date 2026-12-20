@@ -1,8 +1,8 @@
 import { act } from '@testing-library/react';
 import { create } from '@bufbuild/protobuf';
 
-import { server } from '@cockatrice/datatrice';
-import { ServerInfo_DeckStorage_TreeItemSchema } from '@cockatrice/sockatrice/generated';
+import { server } from '@autotrice/data';
+import { ServerInfo_DeckStorage_TreeItemSchema } from '@autotrice/sockatrice/generated';
 
 import { connectedState, createMockWebClient, renderWithProviders } from '../../../__test-utils__';
 import { hasUnloadRisk } from '../../../services/unloadGuard';

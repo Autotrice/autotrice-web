@@ -1,9 +1,9 @@
 import { create, setExtension, toBinary } from '@bufbuild/protobuf';
 import { act, render } from '@testing-library/react';
 import { Provider } from 'react-redux';
-import { WebClientContext } from '@cockatrice/datatrice/react';
-import { games, server } from '@cockatrice/datatrice';
-import * as Data from '@cockatrice/sockatrice/generated';
+import { WebClientContext } from '@autotrice/data/react';
+import { games, server } from '@autotrice/data';
+import * as Data from '@autotrice/sockatrice/generated';
 import { settingsStore, setPlaymatSettings, PlaymatMode, PlaymatFallbackBehavior } from '@app/hooks';
 import { SettingDTO } from '@app/services';
 import AppShell from '../../../../src/AppShell';

@@ -8,9 +8,9 @@
 
 import { createElement } from 'react';
 import { act, fireEvent, screen } from '@testing-library/react';
-import { ZoneName } from '@cockatrice/sockatrice';
-import type { ServerInfo_Card, ServerInfo_PlayerProperties_PlaymatParams } from '@cockatrice/sockatrice/generated';
-import { ServerInfo_Zone_ZoneType } from '@cockatrice/sockatrice/generated';
+import { ZoneName } from '@autotrice/sockatrice';
+import type { ServerInfo_Card, ServerInfo_PlayerProperties_PlaymatParams } from '@autotrice/sockatrice/generated';
+import { ServerInfo_Zone_ZoneType } from '@autotrice/sockatrice/generated';
 import {
   makeCounter,
   makeGameEntry,
@@ -18,7 +18,7 @@ import {
   makePlayerEntry,
   makePlayerProperties,
   makeZoneEntry,
-} from '@cockatrice/datatrice/testing';
+} from '@autotrice/data/testing';
 import {
   connected31State,
   connectedState,

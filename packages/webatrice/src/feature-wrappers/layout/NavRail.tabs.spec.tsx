@@ -10,7 +10,7 @@ import {
   ServerInfo_DeckStorage_FolderSchema,
   ServerInfo_DeckStorage_TreeItemSchema,
   ServerInfo_User_UserLevelFlag as Level,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import {
   connectedState, connectedWithRoomsState, createMockWebClient, disconnectedState, makeUser, renderWithProviders,
 } from '../../__test-utils__';

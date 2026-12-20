@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 
-import { server } from '@cockatrice/datatrice';
+import { server } from '@autotrice/data';
 import { useAppSelector } from '@app/store';
 import { readLocalStorage, writeLocalStorage } from '@app/services';
 

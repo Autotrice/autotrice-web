@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import { server } from '@cockatrice/datatrice';
+import { server } from '@autotrice/data';
 
 import { connectedState, renderWithProviders } from '../../__test-utils__';
 import { makeHost, makeKnownHostsHook } from './__mocks__/useKnownHosts';

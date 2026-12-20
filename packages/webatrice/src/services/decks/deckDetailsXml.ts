@@ -1,4 +1,4 @@
-import type { games } from '@cockatrice/datatrice';
+import type { games } from '@autotrice/data';
 
 import { validateCod } from './cockatriceDeckDocument';
 import { writeDeckPlaymat } from './deckPlaymat';

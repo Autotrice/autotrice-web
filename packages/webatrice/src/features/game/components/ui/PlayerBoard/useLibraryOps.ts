@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { ZoneName, type ZoneNameValue } from '@cockatrice/sockatrice';
+import { ZoneName, type ZoneNameValue } from '@autotrice/sockatrice';
 
 import type { PlayerZoneCommands, SeatMoveCard, SeatMoveDestination } from './playerBoard.types';
 import type { useSeatPrompts } from './useSeatPrompts';

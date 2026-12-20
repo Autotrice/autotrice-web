@@ -1,4 +1,4 @@
-import { makeGame } from '@cockatrice/datatrice/testing';
+import { makeGame } from '@autotrice/data/testing';
 
 import { gameAvailability, gameCardActions, gameRestrictions, gameTypeNames, hasOpenSeat, spectatorTraits } from './gameCardModel';
 

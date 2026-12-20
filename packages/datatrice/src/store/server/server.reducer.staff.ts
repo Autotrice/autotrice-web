@@ -7,7 +7,7 @@ import {
   ServerInfo_UserAlt,
   ServerInfo_UserSchema,
   ServerInfo_UserSession,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import { cloneWith } from '../../common';
 import { ServerState, ServerStateStaff, UserInvestigation } from './server.interfaces';
 

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { CardAbility } from '@cockatrice/sockatrice';
+import type { CardAbility } from '@autotrice/sockatrice';
 
 import { GameIdProvider } from '../GameIdContext';
 import { GameReadOnlyProvider } from '../GameReadOnlyContext';

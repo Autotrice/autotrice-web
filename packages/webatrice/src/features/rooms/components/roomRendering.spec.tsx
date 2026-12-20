@@ -1,7 +1,7 @@
 import { act, screen } from '@testing-library/react';
 import { create } from '@bufbuild/protobuf';
-import { rooms, type Message } from '@cockatrice/datatrice';
-import { Event_RoomSaySchema } from '@cockatrice/sockatrice/generated';
+import { rooms, type Message } from '@autotrice/data';
+import { Event_RoomSaySchema } from '@autotrice/sockatrice/generated';
 
 import { connectedWithRoomsState, renderWithProviders } from '../../../__test-utils__';
 import { useAppSelector } from '../../../store';

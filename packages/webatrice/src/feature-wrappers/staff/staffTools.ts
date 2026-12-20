@@ -1,6 +1,6 @@
 import { Code2, ImageOff, ScrollText, ServerCog, ShieldAlert, UserSearch, Users, type LucideIcon } from 'lucide-react';
 
-import { server, ServerCapability } from '@cockatrice/datatrice';
+import { server, ServerCapability } from '@autotrice/data';
 import { canReadLogs, isAdmin, isDeveloper, isModerator, type UserLevelPredicate } from '@app/hooks';
 import { RouteEnum } from '@app/types';
 
@@ -24,6 +24,7 @@ export type StaffCommand =
   | 'getUserSessions'
   | 'getModeratorLastLogins'
   | 'removeUserAvatar'
+  | 'removeUserBanner'
   | 'resetUserPassword'
   | 'listAccounts'
   | 'reportList'
@@ -63,6 +64,7 @@ export const STAFF_COMMAND_REQUIRES: Readonly<Record<StaffCommand, StaffRequirem
   getUserSessions: MODERATION_TOOLS,
   getModeratorLastLogins: MODERATION_TOOLS,
   removeUserAvatar: MODERATION_TOOLS,
+  removeUserBanner: MODERATION_TOOLS,
   resetUserPassword: MODERATION_TOOLS,
   // No version gate of its own: an older server answers RespInvalidCommand, which the page explains.
   listAccounts: MODERATION_TOOLS,

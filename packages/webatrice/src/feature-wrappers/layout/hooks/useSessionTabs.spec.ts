@@ -1,5 +1,5 @@
 import type { Tab } from '../topBarTabs';
-import { makeGameEntry, makeGameInfo } from '@cockatrice/datatrice/testing';
+import { makeGameEntry, makeGameInfo } from '@autotrice/data/testing';
 import { connectedWithRoomsState, makeUser } from '../../../__test-utils__';
 import { selectSessionGameTabs, selectSessionRoomTabs, titleTabFor } from './useSessionTabs';
 

@@ -2,8 +2,8 @@ import { ReactElement } from 'react';
 
 import { renderWithProviders } from '../../../src/__test-utils__';
 import { store } from '../helpers/setup';
-import { WebClientContext } from '@cockatrice/datatrice/react';
-import { WebClient } from '@cockatrice/sockatrice';
+import { WebClientContext } from '@autotrice/data/react';
+import { WebClient } from '@autotrice/sockatrice';
 
 export function renderAppScreen(ui: ReactElement) {
   return renderWithProviders(

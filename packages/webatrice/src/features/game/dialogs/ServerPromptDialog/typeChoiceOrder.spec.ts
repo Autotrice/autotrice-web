@@ -1,5 +1,5 @@
 import { create } from '@bufbuild/protobuf';
-import { ServerInfo_Prompt_OptionSchema, ServerInfo_PromptSchema } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_Prompt_OptionSchema, ServerInfo_PromptSchema } from '@autotrice/sockatrice/generated';
 
 import { countDeckCreatureTypes, isCreatureTypePrompt, orderTypeOptions } from './typeChoiceOrder';
 

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-import { useWebClient } from '@cockatrice/datatrice/react';
+import { useWebClient } from '@autotrice/data/react';
 import { useAppSelector } from '@app/store';
 
 import { activityOf, type Activity, type KnownGames } from './buddyActivity';

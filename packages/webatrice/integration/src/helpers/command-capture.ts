@@ -9,7 +9,7 @@ import {
   ModeratorCommand,
   RoomCommand,
   SessionCommand,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import { getMockWebSocket } from './setup';
 
 type SessionCmd = SessionCommand;

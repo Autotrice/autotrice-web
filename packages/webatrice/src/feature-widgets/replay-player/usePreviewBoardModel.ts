@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
 
-import { games, type GameEntry, type PlayerEntry } from '@cockatrice/datatrice';
-import { ZoneName } from '@cockatrice/sockatrice';
-import type { ServerInfo_Card } from '@cockatrice/sockatrice/generated';
+import { games, type GameEntry, type PlayerEntry } from '@autotrice/data';
+import { ZoneName } from '@autotrice/sockatrice';
+import type { ServerInfo_Card } from '@autotrice/sockatrice/generated';
 import { useAppSelector } from '@app/store';
 
 export interface PreviewCard {

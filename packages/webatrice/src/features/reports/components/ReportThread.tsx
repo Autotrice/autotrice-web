@@ -2,8 +2,8 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AlertTriangle, MessageSquareText, Send } from 'lucide-react';
 
-import { server } from '@cockatrice/datatrice';
-import type { ServerInfo_Report } from '@cockatrice/sockatrice/generated';
+import { server } from '@autotrice/data';
+import type { ServerInfo_Report } from '@autotrice/sockatrice/generated';
 import { Avatar, Button } from '@app/components';
 import { sectionLabelClass } from '@app/feature-wrappers/staff';
 import { cx } from '@app/utils';

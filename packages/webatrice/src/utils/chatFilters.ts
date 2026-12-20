@@ -3,7 +3,7 @@ import {
   ServerInfo_User_UserLevelFlag,
   type Event_UserMessage,
   type ServerInfo_User,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 
 export type ChatFilterVerdicts = WeakMap<object, boolean>;
 

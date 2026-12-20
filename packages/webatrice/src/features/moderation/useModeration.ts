@@ -12,10 +12,10 @@ import {
   useUserCapabilities,
   type ReduxEffectAction,
 } from '@app/hooks';
-import { server, type UserInvestigation } from '@cockatrice/datatrice';
-import { useWebClient } from '@cockatrice/datatrice/react';
-import type { Response_ReportUserInfo, ServerInfo_ModeratorLogin, ServerInfo_User } from '@cockatrice/sockatrice/generated';
-import type { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { server, type UserInvestigation } from '@autotrice/data';
+import { useWebClient } from '@autotrice/data/react';
+import type { Response_ReportUserInfo, ServerInfo_ModeratorLogin, ServerInfo_User } from '@autotrice/sockatrice/generated';
+import type { WebsocketTypes } from '@autotrice/sockatrice/types';
 import { useAppDispatch, useAppSelector } from '@app/store';
 
 import { useModerationParts, type ModerationParts } from './moderationParts';
@@ -28,7 +28,7 @@ const NONE: PartFlags = { info: false, alts: false, sessions: false };
 const ALL: PartFlags = { info: true, alts: true, sessions: true };
 const INFO_ONLY: PartFlags = { info: true, alts: false, sessions: false };
 
-export type ModerationConfirm = 'resetPassword' | 'removeAvatar';
+export type ModerationConfirm = 'resetPassword' | 'removeAvatar' | 'removeBanner';
 
 export interface TemporaryPassword {
   userName: string;
@@ -48,6 +48,7 @@ export interface Moderation {
   refreshStaffLogins: () => void;
   canResetPassword: boolean;
   canRemoveAvatar: boolean;
+  canRemoveBanner: boolean;
   confirm: ModerationConfirm | null;
   requestConfirm: (action: ModerationConfirm) => void;
   cancelConfirm: () => void;
@@ -92,6 +93,7 @@ export function useModeration(): Moderation {
   const [temporaryPassword, setTemporaryPassword] = useState<TemporaryPassword | null>(null);
   const [notice, setNotice] = useState<AlertDialogNotice | null>(null);
   const pendingAvatarRemovals = useRef(new Set<string>());
+  const pendingBannerRemovals = useRef(new Set<string>());
 
   const stored = useAppSelector((state) => server.Selectors.getUserInvestigation(state, currentUser));
   const lookup = useRequestTracker();
@@ -158,6 +160,8 @@ export function useModeration(): Moderation {
       setStaffFailed(true);
     } else if (command === 'removeUserAvatar' && pendingAvatarRemovals.current.delete(target.toLowerCase())) {
       errorNotice(describeFailure(failure, t('ModerationPage.notice.avatarFailed')));
+    } else if (command === 'removeUserBanner' && pendingBannerRemovals.current.delete(target.toLowerCase())) {
+      errorNotice(describeFailure(failure, t('ModerationPage.notice.bannerFailed')));
     }
   }, server.Types.MODERATOR_COMMAND_FAILED, [settle, describeFailure, errorNotice, t]);
 
@@ -225,6 +229,20 @@ export function useModeration(): Moderation {
     webClient.request.moderator.removeUserAvatar(userName);
   };
 
+  const removeBanner = (userName: string) => {
+    pendingBannerRemovals.current.add(userName.toLowerCase());
+    webClient.request.moderator.removeUserBanner(userName, ({ userName: removedName, hadBanner }) => {
+      pendingBannerRemovals.current.delete(removedName.toLowerCase());
+      setNotice({
+        title: t('ModerationPage.notice.bannerRemovedTitle'),
+        message: hadBanner
+          ? t('ModerationPage.notice.bannerRemoved', { userName: removedName })
+          : t('ModerationPage.notice.bannerNotSet', { userName: removedName }),
+        severity: 'info',
+      });
+    });
+  };
+
   const confirmAction = () => {
     const action = confirm;
     setConfirm(null);
@@ -235,6 +253,8 @@ export function useModeration(): Moderation {
       resetPassword(currentUser);
     } else if (action === 'removeAvatar') {
       removeAvatar(currentUser);
+    } else if (action === 'removeBanner') {
+      removeBanner(currentUser);
     }
   };
 
@@ -251,6 +271,7 @@ export function useModeration(): Moderation {
     refreshStaffLogins,
     canResetPassword: isAdmin && parts.resetPassword,
     canRemoveAvatar: parts.removeAvatar,
+    canRemoveBanner: parts.removeBanner,
     confirm,
     requestConfirm: setConfirm,
     cancelConfirm: () => setConfirm(null),

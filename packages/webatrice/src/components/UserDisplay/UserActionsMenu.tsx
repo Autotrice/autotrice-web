@@ -3,8 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { NavLink, generatePath } from 'react-router-dom';
 import { Flag, Library, MessageSquare, UserRoundPlus, UserRoundMinus, VolumeX, Volume2 } from 'lucide-react';
 
-import { server, ServerCapability } from '@cockatrice/datatrice';
-import { ServerInfo_User_UserLevelFlag } from '@cockatrice/sockatrice/generated';
+import { server, ServerCapability } from '@autotrice/data';
+import { ServerInfo_User_UserLevelFlag } from '@autotrice/sockatrice/generated';
 import { useReportUser } from '@app/dialogs';
 import { useOpenChat } from '@app/hooks';
 import { useAppSelector } from '@app/store';

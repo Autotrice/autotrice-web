@@ -1,7 +1,7 @@
 
 import { act, fireEvent, screen, within } from '@testing-library/react';
-import { makeCard } from '@cockatrice/datatrice/testing';
-import type { MoveCardParams } from '@cockatrice/sockatrice/generated';
+import { makeCard } from '@autotrice/data/testing';
+import type { MoveCardParams } from '@autotrice/sockatrice/generated';
 
 import { createMockWebClient, renderWithProviders } from '../../__test-utils__';
 import {

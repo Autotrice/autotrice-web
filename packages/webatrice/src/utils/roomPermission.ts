@@ -1,4 +1,4 @@
-import type { ServerInfo_Room } from '@cockatrice/sockatrice/generated';
+import type { ServerInfo_Room } from '@autotrice/sockatrice/generated';
 
 export function getRoomPermissionDisplay(
   { permissionlevel, privilegelevel }: Pick<ServerInfo_Room, 'permissionlevel' | 'privilegelevel'>,

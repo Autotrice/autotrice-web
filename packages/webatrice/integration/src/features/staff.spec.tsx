@@ -26,7 +26,7 @@ import {
   ServerInfo_UserAltSchema,
   ServerInfo_UserSchema,
   ServerInfo_User_UserLevelFlag,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import { Route, Routes } from 'react-router-dom';
 import { UserDisplay } from '@app/components';
 import { ModerationProvider } from '@app/feature-widgets/moderation';

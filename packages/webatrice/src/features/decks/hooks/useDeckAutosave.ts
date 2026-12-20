@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useStore } from 'react-redux';
 
-import { server } from '@cockatrice/datatrice';
-import { useWebClient } from '@cockatrice/datatrice/react';
+import { server } from '@autotrice/data';
+import { useWebClient } from '@autotrice/data/react';
 import { useReduxEffect } from '@app/hooks';
 import type { RootState } from '@app/store';
 

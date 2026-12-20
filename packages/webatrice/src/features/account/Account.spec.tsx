@@ -1,7 +1,7 @@
 import { vi } from 'vitest';
 import { act, fireEvent, screen } from '@testing-library/react';
-import { server } from '@cockatrice/datatrice';
-import { ServerInfo_User_UserLevelFlag as Level } from '@cockatrice/sockatrice/generated';
+import { server } from '@autotrice/data';
+import { ServerInfo_User_UserLevelFlag as Level } from '@autotrice/sockatrice/generated';
 
 const flush = async () => {
   await act(async () => {
@@ -19,8 +19,8 @@ vi.mock('react-i18next', async (importOriginal) => {
 
 const hoisted = vi.hoisted(() => ({ mockWebClient: undefined as any }));
 
-vi.mock('@cockatrice/datatrice/react', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@cockatrice/datatrice/react')>();
+vi.mock('@autotrice/data/react', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@autotrice/data/react')>();
   return { ...actual, useWebClient: () => hoisted.mockWebClient };
 });
 

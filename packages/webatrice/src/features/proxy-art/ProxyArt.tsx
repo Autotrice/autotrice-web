@@ -2,8 +2,8 @@ import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent } 
 import { useTranslation } from 'react-i18next';
 import { ImageUp, RefreshCw, Trash2 } from 'lucide-react';
 
-import { server } from '@cockatrice/datatrice';
-import { PROXY_ART_HEIGHT, PROXY_ART_WIDTH, type UploadProxyArtResult } from '@cockatrice/sockatrice';
+import { server } from '@autotrice/data';
+import { PROXY_ART_HEIGHT, PROXY_ART_WIDTH, type UploadProxyArtResult } from '@autotrice/sockatrice';
 import { AuthGuard, Button, IconButton, PageTitle, TextInput } from '@app/components';
 import { Layout } from '@app/feature-wrappers/layout';
 import { useAppSelector } from '@app/store';

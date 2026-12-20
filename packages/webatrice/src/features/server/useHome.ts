@@ -1,9 +1,9 @@
 import { useCallback, useMemo } from 'react';
 import { generatePath, useNavigate } from 'react-router-dom';
 
-import { rooms, server, type Game, type Room } from '@cockatrice/datatrice';
-import { useWebClient } from '@cockatrice/datatrice/react';
-import { ServerInfo_User_UserLevelFlag, type ServerInfo_Room } from '@cockatrice/sockatrice/generated';
+import { rooms, server, type Game, type Room } from '@autotrice/data';
+import { useWebClient } from '@autotrice/data/react';
+import { ServerInfo_User_UserLevelFlag, type ServerInfo_Room } from '@autotrice/sockatrice/generated';
 import { usePreference, useReduxEffect } from '@app/hooks';
 import { useAppSelector } from '@app/store';
 import { RouteEnum, type RoomRouteState } from '@app/types';

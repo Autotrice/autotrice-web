@@ -1,9 +1,9 @@
 
 import { act, fireEvent, screen, within } from '@testing-library/react';
-import { ZoneName } from '@cockatrice/sockatrice';
-import { games } from '@cockatrice/datatrice';
-import { makeCard, makeZoneEntry } from '@cockatrice/datatrice/testing';
-import { ServerInfo_Zone_ZoneType } from '@cockatrice/sockatrice/generated';
+import { ZoneName } from '@autotrice/sockatrice';
+import { games } from '@autotrice/data';
+import { makeCard, makeZoneEntry } from '@autotrice/data/testing';
+import { ServerInfo_Zone_ZoneType } from '@autotrice/sockatrice/generated';
 
 import { ShortcutProvider } from '@app/feature-widgets/shortcuts';
 

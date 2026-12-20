@@ -1,7 +1,7 @@
 import { act, fireEvent, screen } from '@testing-library/react';
 import { clone, create } from '@bufbuild/protobuf';
-import { Phase, games } from '@cockatrice/datatrice';
-import { ServerInfo_PlayerPropertiesSchema, ServerInfo_PlayStateSchema, type ServerInfo_PlayState } from '@cockatrice/sockatrice/generated';
+import { Phase, games } from '@autotrice/data';
+import { ServerInfo_PlayerPropertiesSchema, ServerInfo_PlayStateSchema, type ServerInfo_PlayState } from '@autotrice/sockatrice/generated';
 
 import { createMockWebClient, renderWithProviders } from '../../../../__test-utils__';
 import { buildSeatGameState } from '../../__test-utils__/seatFixtures';

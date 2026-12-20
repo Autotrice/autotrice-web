@@ -1,7 +1,7 @@
 import { act, fireEvent, screen } from '@testing-library/react';
-import { rooms, server } from '@cockatrice/datatrice';
-import { Response_ResponseCode } from '@cockatrice/sockatrice/generated';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { rooms, server } from '@autotrice/data';
+import { Response_ResponseCode } from '@autotrice/sockatrice/generated';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 import { renderWithProviders, connectedState } from '../../__test-utils__';
 import CommandFailureNotices from './CommandFailureNotices';

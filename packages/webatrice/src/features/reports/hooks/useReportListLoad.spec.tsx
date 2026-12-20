@@ -1,5 +1,5 @@
 import { act } from '@testing-library/react';
-import { server } from '@cockatrice/datatrice';
+import { server } from '@autotrice/data';
 import { createMockWebClient, renderWithProviders } from '../../../__test-utils__';
 import { makeReport, reportsRootState } from '../__mocks__/reportState';
 import { useMyReports, type MyReports } from './useMyReports';

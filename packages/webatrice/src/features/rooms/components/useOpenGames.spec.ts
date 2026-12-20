@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { combineReducers } from '@reduxjs/toolkit';
-import { GameSortField, SortDirection } from '@cockatrice/datatrice';
+import { GameSortField, SortDirection } from '@autotrice/data';
 
 import { rootReducerMap, type RootState } from '../../../store';
 import { makeReduxHookWrapper } from '../../../__test-utils__/makeHookWrapper';

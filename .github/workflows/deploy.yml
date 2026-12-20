@@ -1,35 +1,68 @@
 name: Deploy
 
+# Reusable deploy: resolves a released webatrice tarball, verifies its build
+# provenance, syncs it to the target environment's droplet and smoke tests the
+# live site. Callers decide *when* to deploy:
+#   - release.yml     deploys every new app release to `stage`
+#   - deploy-prod.yml deploys a `prod-<version>` promotion tag to `prod`
+#
+# The GitHub environment supplies the per-target secrets/vars (SSH key, host,
+# SITE_URL, RR_GA_KEY) and, for prod, the required-reviewer approval gate.
+#
+# An environment with a PAGES_PROJECT variable deploys to that Cloudflare Pages
+# project instead of the droplet. It also needs the CLOUDFLARE_ACCOUNT_ID
+# variable and the CLOUDFLARE_API_TOKEN secret (a token with Pages: Edit).
+
 on:
-  workflow_dispatch:
+  workflow_call:
     inputs:
       environment:
-        description: "Target environment"
+        description: "GitHub environment to deploy into (stage or prod)"
         required: true
-        default: stage
-        type: choice
-        options:
-          - stage
-          - prod
+        type: string
       tag:
-        description: "Optional release tag to deploy (defaults to the latest release)"
+        description: "Release tag to deploy (defaults to the latest @autotrice/web@ release)"
         required: false
         type: string
-
-concurrency:
-  group: deploy-${{ inputs.environment }}
-  cancel-in-progress: false
+        default: ""
 
 permissions:
   contents: read
 
 jobs:
+  # An environment with neither a Pages project nor droplet SSH key has nowhere
+  # to deploy to; skip it instead of failing the release.
+  target:
+    name: Check ${{ inputs.environment }} target
+    environment: ${{ inputs.environment }}
+    runs-on: ubuntu-latest
+    outputs:
+      configured: ${{ steps.check.outputs.configured }}
+    steps:
+      - name: Check for a Pages project or SSH key
+        id: check
+        env:
+          PAGES_PROJECT: ${{ vars.PAGES_PROJECT }}
+          HAS_SSH_KEY: ${{ secrets.RR_PRIVATE_SSH_KEY != '' }}
+        run: |
+          if [ -n "$PAGES_PROJECT" ] || [ "$HAS_SSH_KEY" = "true" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "No deploy target configured for \`${{ inputs.environment }}\` (no PAGES_PROJECT variable or RR_PRIVATE_SSH_KEY secret); skipping" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   deploy:
     name: Deploy to ${{ inputs.environment }}
+    needs: [target]
+    if: ${{ needs.target.outputs.configured == 'true' }}
     # Scopes secrets + non-secret variables (e.g. SITE_URL) to the chosen
     # environment. Each environment has its own SSH key, host, and site URL.
     environment: ${{ inputs.environment }}
     runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-${{ inputs.environment }}
+      cancel-in-progress: false
 
     steps:
       - name: Download release archive
@@ -39,19 +72,19 @@ jobs:
           RELEASE_TAG: ${{ inputs.tag }}
         run: |
           if [ -z "$RELEASE_TAG" ]; then
-            # Find the most-recent @cockatrice/webatrice@<version> tag. After
+            # Find the most-recent @autotrice/web@<version> tag. After
             # the monorepo migration, the registry also produces tags for
-            # @cockatrice/sockatrice@<version> + @cockatrice/datatrice@<version>;
-            # filter to webatrice-only so a sibling library release doesn't
+            # @autotrice/sockatrice@<version> + @autotrice/data@<version>;
+            # filter to app releases so a sibling library release doesn't
             # divert the deploy.
-            RELEASE_TAG="$(gh release list --limit 50 --json tagName --jq '[.[].tagName | select(startswith("@cockatrice/webatrice@"))][0]')"
+            RELEASE_TAG="$(gh release list --limit 50 --json tagName --jq '[.[].tagName | select(startswith("@autotrice/web@"))][0]')"
             if [ -z "$RELEASE_TAG" ] || [ "$RELEASE_TAG" = "null" ]; then
-              echo "No @cockatrice/webatrice@ release found" >&2
+              echo "No @autotrice/web@ release found" >&2
               exit 1
             fi
           fi
           echo "Deploying release \`$RELEASE_TAG\`" >> "$GITHUB_STEP_SUMMARY"
-          gh release download "$RELEASE_TAG" --pattern 'webatrice-*.tar.gz' --dir .
+          gh release download "$RELEASE_TAG" --pattern '*.tar.gz' --dir .
 
       # Cryptographic chain back to release.yml's `actions/attest-build-provenance`
       # step. Fails the deploy if the tarball isn't attested by this repo's
@@ -59,16 +92,15 @@ jobs:
       - name: Verify build provenance
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh attestation verify webatrice-*.tar.gz --repo "$GITHUB_REPOSITORY"
+        run: gh attestation verify *.tar.gz --repo "$GITHUB_REPOSITORY"
 
       - name: Extract archive
-        run: tar -xzf webatrice-*.tar.gz
+        run: tar -xzf *.tar.gz
 
       # Inject the per-environment Google Analytics measurement id into the
       # runtime config the app reads (public/env.js -> build/env.js). Optional:
       # when RR_GA_KEY is unset the file is written with an empty key and
-      # analytics stays disabled. Scoped to the chosen environment via the
-      # job-level `environment:` key below.
+      # analytics stays disabled. Scoped to the chosen environment.
       - name: Generate runtime GA config
         env:
           RR_GA_KEY: ${{ vars.RR_GA_KEY }}
@@ -90,6 +122,7 @@ jobs:
           echo "Deploying commit \`$sha\` to $SITE_URL" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Set up SSH
+        if: ${{ vars.PAGES_PROJECT == '' }}
         uses: shimataro/ssh-key-action@87a8f067114a8ce263df83e9ed5c849953548bc3  # v2.8.1
         with:
           key: ${{ secrets.RR_PRIVATE_SSH_KEY }}
@@ -97,6 +130,7 @@ jobs:
           name: deploy_key
 
       - name: Sync release to droplet
+        if: ${{ vars.PAGES_PROJECT == '' }}
         env:
           DEPLOY_USER: ${{ secrets.RR_DEPLOY_USER }}
           DEPLOY_HOST: ${{ secrets.RR_DEPLOY_HOST }}
@@ -104,6 +138,18 @@ jobs:
           rsync -avz --delete \
             -e "ssh -i ~/.ssh/deploy_key -p 4924 -o StrictHostKeyChecking=accept-new" \
             ./build/ "$DEPLOY_USER@$DEPLOY_HOST:"
+
+      - name: Deploy release to Cloudflare Pages
+        if: ${{ vars.PAGES_PROJECT != '' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          PAGES_PROJECT: ${{ vars.PAGES_PROJECT }}
+          RELEASE_SHA: ${{ steps.sha.outputs.sha }}
+        run: |
+          npx --yes wrangler@4 pages deploy ./build \
+            --project-name "$PAGES_PROJECT" --branch main \
+            --commit-hash "$RELEASE_SHA" --commit-dirty=true
 
       # Smoke test: confirm the live site is up and serving the SHA we just
       # rsynced. prebuild.js writes the commit SHA into public/version.txt,

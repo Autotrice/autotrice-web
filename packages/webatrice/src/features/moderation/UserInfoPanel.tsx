@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
-import type { Response_ReportUserInfo } from '@cockatrice/sockatrice/generated';
+import type { Response_ReportUserInfo } from '@autotrice/sockatrice/generated';
 import { sectionLabelClass } from '@app/feature-wrappers/staff';
 import { cx } from '@app/utils';
 

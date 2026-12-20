@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import type { LogSegment } from '@cockatrice/datatrice';
+import type { LogSegment } from '@autotrice/data';
 
 export interface FormattedLog { text: string; segments: LogSegment[] }
 export const plain = (text: string): LogSegment => ({ text, kind: 'plain' });

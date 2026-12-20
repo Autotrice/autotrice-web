@@ -1,5 +1,5 @@
 import { renderHook } from '@testing-library/react';
-import { ZoneName } from '@cockatrice/sockatrice';
+import { ZoneName } from '@autotrice/sockatrice';
 
 import type { PlayerZoneCommands } from './playerBoard.types';
 import { catalogT } from '../../../__test-utils__/catalogT';

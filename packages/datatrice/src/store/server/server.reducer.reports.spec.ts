@@ -5,7 +5,7 @@ import {
   Response_ReportStatsSchema,
   ServerInfo_ReportCommentSchema,
   ServerInfo_ReportSchema,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 
 import { Actions } from './server.actions';
 import { serverReducer } from './server.reducer';

@@ -6,7 +6,7 @@ import {
   ServerInfo_DeckStorage_FileSchema,
   ServerInfo_DeckStorage_FolderSchema,
   ServerInfo_DeckStorage_TreeItemSchema,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 
 import { makeDeckList, makeDeckTreeItem, makeServerState } from '../../testing/fixtures/server';
 import { Actions } from './server.actions';

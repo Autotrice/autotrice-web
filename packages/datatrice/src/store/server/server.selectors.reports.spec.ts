@@ -1,5 +1,5 @@
 import { create } from '@bufbuild/protobuf';
-import { Response_ReportStatsSchema } from '@cockatrice/sockatrice/generated';
+import { Response_ReportStatsSchema } from '@autotrice/sockatrice/generated';
 
 import { Selectors } from './server.selectors';
 import { ServerState } from './server.interfaces';

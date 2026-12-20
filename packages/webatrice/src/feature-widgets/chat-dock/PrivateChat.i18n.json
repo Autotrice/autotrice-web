@@ -19,6 +19,8 @@
     "log": "Private chat with {name}",
     "input": "Message {name}",
     "subtitle": "private chat",
-    "empty": "No messages yet — say hi."
+    "empty": "No messages yet — say hi.",
+    "loadOlder": "Load older messages",
+    "loadingOlder": "Loading older messages…"
   }
 }

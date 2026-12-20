@@ -1,5 +1,5 @@
 ---
-'@cockatrice/webatrice': minor
+'@autotrice/web': minor
 ---
 
 Card database management, matching desktop's Card Database menu. The card-import dialog now has tabs for the Oracle import, the loaded data, Manage sets and custom tokens.

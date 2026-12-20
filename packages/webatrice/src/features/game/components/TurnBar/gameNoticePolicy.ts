@@ -1,4 +1,4 @@
-import { Event_GameLogNotice_NoticeType } from '@cockatrice/sockatrice/generated';
+import { Event_GameLogNotice_NoticeType } from '@autotrice/sockatrice/generated';
 
 import type { ToastSeverity } from '../../../../components/Toast/Toast';
 

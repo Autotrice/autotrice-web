@@ -1,11 +1,11 @@
 import { useStore } from 'react-redux';
-import { ZoneName } from '@cockatrice/sockatrice';
-import type { RequestId } from '@cockatrice/sockatrice/types';
-import { useWebClient } from '@cockatrice/datatrice/react';
-import { games } from '@cockatrice/datatrice';
+import { ZoneName } from '@autotrice/sockatrice';
+import type { RequestId } from '@autotrice/sockatrice/types';
+import { useWebClient } from '@autotrice/data/react';
+import { games } from '@autotrice/data';
 import { useAppDispatch, useAppSelector, type RootState } from '@app/store';
-import { CardAttribute } from '@cockatrice/sockatrice/generated';
-import { Phase } from '@cockatrice/datatrice';
+import { CardAttribute } from '@autotrice/sockatrice/generated';
+import { Phase } from '@autotrice/data';
 import { useGameAffordances } from '../../hooks/useGameAffordances';
 
 export interface PhaseBar {

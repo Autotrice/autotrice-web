@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { shallowEqual, useStore } from 'react-redux';
 
-import { ZoneName } from '@cockatrice/sockatrice';
-import { games } from '@cockatrice/datatrice';
+import { ZoneName } from '@autotrice/sockatrice';
+import { games } from '@autotrice/data';
 import { usePreference } from '@app/hooks';
 import { useAppSelector, type RootState } from '@app/store';
 

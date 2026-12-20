@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { X } from 'lucide-react';
 
-import { server } from '@cockatrice/datatrice';
+import { server } from '@autotrice/data';
 import { Avatar } from '@app/components';
 import { currentMaxExpandedChats, dispatchChatDock } from '@app/hooks';
 import { useAppSelector } from '@app/store';

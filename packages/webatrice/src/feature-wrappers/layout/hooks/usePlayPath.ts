@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { matchPath, useLocation } from 'react-router-dom';
 
-import { rooms, server } from '@cockatrice/datatrice';
+import { rooms, server } from '@autotrice/data';
 import { loadPersistedLastRoomId, persistLastRoomId } from '@app/services';
 import { useAppSelector } from '@app/store';
 import { RouteEnum } from '@app/types';

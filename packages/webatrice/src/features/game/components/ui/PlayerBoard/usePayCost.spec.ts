@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import type { GameCommands } from '@cockatrice/sockatrice';
+import type { GameCommands } from '@autotrice/sockatrice';
+import { getSettings, settingsStore } from '../../../../../hooks/useSettings';
 import { usePayCost, type PayCostCommands } from './usePayCost';
 
 const NONE = { w: 0, u: 0, b: 0, r: 0, g: 0, c: 0 };
@@ -32,6 +33,22 @@ describe('usePayCost', () => {
       x: null,
       sourceChoices: {},
     });
+  });
+
+  it('with automatic payment off, opening the dialog sends only previews and Pay still sends', async () => {
+    const settings = await getSettings();
+    settingsStore.setValue(Object.assign(settings, { payCostsAutomatically: false }));
+    try {
+      const { payCost, hook } = setup({ status: 'plan', plan: PLAN });
+      act(() => hook.result.current.offer(7, 'Swords'));
+      expect(payCost.mock.calls.length).toBeGreaterThan(0);
+      expect(payCost.mock.calls.every(([params]) => params.preview)).toBe(true);
+
+      act(() => hook.result.current.confirm(PLAN.spend, 0));
+      expect(payCost).toHaveBeenLastCalledWith({ cardId: 7, payment: PLAN.spend }, expect.any(Function));
+    } finally {
+      settingsStore.reset();
+    }
   });
 
   it('confirm sends the payment and closes once the server paid', () => {

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { useReduxEffect } from '@app/hooks';
-import { server } from '@cockatrice/datatrice';
+import { server } from '@autotrice/data';
 
 export interface RequestPasswordResetForm {
   errorMessage: boolean;

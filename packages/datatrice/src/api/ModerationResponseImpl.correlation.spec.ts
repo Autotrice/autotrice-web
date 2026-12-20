@@ -1,7 +1,7 @@
 import { create } from '@bufbuild/protobuf';
 import type { Store } from '@reduxjs/toolkit';
-import { Response_WarnListSchema, ServerInfo_UserSchema } from '@cockatrice/sockatrice/generated';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { Response_WarnListSchema, ServerInfo_UserSchema } from '@autotrice/sockatrice/generated';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 import { AdminResponseImpl } from './AdminResponseImpl';
 import { ModeratorResponseImpl } from './ModeratorResponseImpl';
 import { SessionResponseImpl } from './SessionResponseImpl';

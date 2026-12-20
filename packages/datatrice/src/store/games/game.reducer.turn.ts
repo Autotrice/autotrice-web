@@ -1,5 +1,5 @@
 import { CaseReducer, PayloadAction } from '@reduxjs/toolkit';
-import { Event_GameStateChanged } from '@cockatrice/sockatrice/generated';
+import { Event_GameStateChanged } from '@autotrice/sockatrice/generated';
 import { GameCommandFailedPayload, GamesState } from './game.interfaces';
 
 export const turnReducers = {

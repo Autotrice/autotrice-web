@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { ZoneName } from '@cockatrice/sockatrice';
+import { ZoneName } from '@autotrice/sockatrice';
 
 import editTokens from '../../../../../feature-widgets/card-import/EditTokens.i18n.json';
 import { catalogT } from '../../../__test-utils__/catalogT';

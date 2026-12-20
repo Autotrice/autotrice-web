@@ -5,9 +5,9 @@ name: Changesets Version PR
 
 on:
   workflow_run:
-    workflows: [CI]
+    workflows: [Web Tests]
     types: [completed]
-    branches: [master]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -20,7 +20,21 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       changesetsTouched: ${{ steps.filters.outputs.changesetsTouched }}
+      hasToken: ${{ steps.token.outputs.hasToken }}
     steps:
+      # The Version Packages PR is opened with CHANGESETS_TOKEN. The default
+      # GITHUB_TOKEN can't open PRs in this repo, so without the secret skip
+      # the PR job with a notice instead of failing.
+      - name: Check for CHANGESETS_TOKEN
+        id: token
+        env:
+          HAS_TOKEN: ${{ secrets.CHANGESETS_TOKEN != '' }}
+        run: |
+          echo "hasToken=$HAS_TOKEN" >> "$GITHUB_OUTPUT"
+          if [ "$HAS_TOKEN" != "true" ]; then
+            echo "CHANGESETS_TOKEN is not set; skipping the Version Packages PR" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -46,7 +60,7 @@ jobs:
   version-pr:
     name: Open or update Version Packages PR
     needs: [detect]
-    if: ${{ needs.detect.outputs.changesetsTouched == 'true' || github.event_name == 'workflow_dispatch' }}
+    if: ${{ needs.detect.outputs.hasToken == 'true' && (needs.detect.outputs.changesetsTouched == 'true' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -74,6 +88,6 @@ jobs:
           prebuild-webatrice: 'false'
 
       - name: Open or update Version Packages PR
-        uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51  # v2.1.2
+        uses: changesets/action@a45c4d594aa4e2c509dc14a9f2b3b67ba3780d0d  # v1.9.0 (v2 needs Changesets CLI v3; the repo is on CLI v2)
         env:
           GITHUB_TOKEN: ${{ secrets.CHANGESETS_TOKEN }}

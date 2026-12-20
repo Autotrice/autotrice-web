@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { Eye, EyeOff, Lock, MoreHorizontal } from 'lucide-react';
 
-import { games, rooms, type Game, type GametypeMap } from '@cockatrice/datatrice';
+import { games, rooms, type Game, type GametypeMap } from '@autotrice/data';
 import { AvailabilityBadge, Button, Chip, IconButton, SeatDots, UserBadges, type Availability } from '@app/components';
 import { useCanOverrideGameRestrictions, type GridRowProps } from '@app/hooks';
 import { Images } from '@app/images';

@@ -1,4 +1,4 @@
-import { ScryfallImageSize } from '@cockatrice/datatrice';
+import { ScryfallImageSize } from '@autotrice/data';
 
 import { cleanScryfallName, scryfallCardUrl, scryfallNamedUrl } from './client';
 

@@ -1,7 +1,7 @@
 import { Bug, Download, Flag, ImageUp, Inbox, Keyboard, ScrollText, UserCircle2, type LucideIcon } from 'lucide-react';
 
-import { ServerCapability } from '@cockatrice/datatrice';
-import { ServerInfo_User_UserLevelFlag as Level } from '@cockatrice/sockatrice/generated';
+import { ServerCapability } from '@autotrice/data';
+import { ServerInfo_User_UserLevelFlag as Level } from '@autotrice/sockatrice/generated';
 import { isAdmin, isJudge, isModerator, type UserLevelPredicate } from '@app/hooks';
 import { RouteEnum } from '@app/types';
 

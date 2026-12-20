@@ -1,8 +1,8 @@
 import { act, screen } from '@testing-library/react';
 import { useLocation } from 'react-router-dom';
 
-import { server } from '@cockatrice/datatrice';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { server } from '@autotrice/data';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 import { disconnectedState, renderWithProviders } from '../../../__test-utils__';
 import { DeckShareLinkRedirect } from './DeckShareLinkRedirect';

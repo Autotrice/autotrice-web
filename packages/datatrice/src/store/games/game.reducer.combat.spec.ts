@@ -3,7 +3,7 @@ import {
   Event_GameStateChangedSchema,
   ServerInfo_CombatSchema,
   ServerInfo_PlayerSchema,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 
 import { makeGameEntry, makeState } from '../../testing/fixtures/games';
 import { Actions } from './game.actions';

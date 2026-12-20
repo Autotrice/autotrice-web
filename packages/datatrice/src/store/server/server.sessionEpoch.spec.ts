@@ -1,4 +1,4 @@
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 import { Actions } from './server.actions';
 import { serverReducer } from './server.reducer';
 import { Selectors, selectSessionEpoch } from './server.selectors';

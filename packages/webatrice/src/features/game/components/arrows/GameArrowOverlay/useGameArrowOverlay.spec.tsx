@@ -3,19 +3,19 @@ import { renderHook, act } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { combineReducers, configureStore } from '@reduxjs/toolkit';
 import { create } from '@bufbuild/protobuf';
-import { colorSchema } from '@cockatrice/sockatrice/generated';
+import { colorSchema } from '@autotrice/sockatrice/generated';
 import {
   games,
   storeMiddlewareOptions,
   type GamesState,
-} from '@cockatrice/datatrice';
-import { WebClientContext } from '@cockatrice/datatrice/react';
+} from '@autotrice/data';
+import { WebClientContext } from '@autotrice/data/react';
 import {
   makeArrow,
   makeGameEntry,
   makePlayerEntry,
   makePlayerProperties,
-} from '@cockatrice/datatrice/testing';
+} from '@autotrice/data/testing';
 
 import { createMockWebClient } from '../../../../../__test-utils__/mockWebClient';
 import {

@@ -1,7 +1,7 @@
 import { create } from '@bufbuild/protobuf';
-import { ServerInfo_CombatSchema } from '@cockatrice/sockatrice/generated';
-import { ZoneName } from '@cockatrice/sockatrice';
-import type { GameEntry } from '@cockatrice/datatrice';
+import { ServerInfo_CombatSchema } from '@autotrice/sockatrice/generated';
+import { ZoneName } from '@autotrice/sockatrice';
+import type { GameEntry } from '@autotrice/data';
 
 /**
  * Combat states for the layout harness (`?combat=attack` or `?combat=block`, four players, local seat 1 "Alex").

@@ -1,5 +1,5 @@
 import { create } from '@bufbuild/protobuf';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 import { createStore } from '../store/createStore';
 import {
@@ -29,7 +29,7 @@ import {
   ServerInfo_GameSchema,
   ServerInfo_PromptSchema,
   ServerInfo_PlayerPropertiesSchema,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import { Actions as GameActions } from '../store/games/game.actions';
 import { GameResponseImpl } from './GameResponseImpl';
 
@@ -334,6 +334,13 @@ describe('GameResponseImpl', () => {
     const combat = create(ServerInfo_CombatSchema, { attackersConfirmed: true });
     impl.combatChanged(7, combat);
     expect(dispatch).toHaveBeenCalledWith(GameActions.combatChanged({ gameId: 7, combat }));
+  });
+
+  it('stackChanged dispatches stackOrderChanged with the server order', () => {
+    const { impl, dispatch } = setup();
+    const stackOrder = [{ playerId: 1, cardId: 10 }, { playerId: 2, cardId: 20 }];
+    impl.stackChanged(7, stackOrder);
+    expect(dispatch).toHaveBeenCalledWith(GameActions.stackOrderChanged({ gameId: 7, stackOrder }));
   });
 
   it('promptRequest dispatches serverPromptReceived', () => {

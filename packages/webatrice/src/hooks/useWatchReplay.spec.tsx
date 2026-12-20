@@ -2,8 +2,8 @@ import { ReactNode } from 'react';
 import { act, renderHook } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { toBinary } from '@bufbuild/protobuf';
-import { GameReplaySchema } from '@cockatrice/sockatrice/generated';
-import { WebClientContext } from '@cockatrice/datatrice/react';
+import { GameReplaySchema } from '@autotrice/sockatrice/generated';
+import { WebClientContext } from '@autotrice/data/react';
 
 import { createMockWebClient } from '../__test-utils__';
 import { closeReplay, getOpenedReplay, getOpenedReplays, ReplayParseError } from '../services';

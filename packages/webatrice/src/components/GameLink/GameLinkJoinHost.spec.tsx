@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { useLocation } from 'react-router-dom';
 import { create, type MessageInitShape } from '@bufbuild/protobuf';
-import { games, rooms } from '@cockatrice/datatrice';
+import { games, rooms } from '@autotrice/data';
 import {
   Event_GameJoinedSchema,
   Response_ResponseCode,
@@ -9,8 +9,8 @@ import {
   ServerInfo_User_UserLevelFlag,
   ServerInfo_RoomSchema,
   type ServerInfo_Game,
-} from '@cockatrice/sockatrice/generated';
-import type { WebClient } from '@cockatrice/sockatrice';
+} from '@autotrice/sockatrice/generated';
+import type { WebClient } from '@autotrice/sockatrice';
 
 import {
   connectedWithRoomsState,

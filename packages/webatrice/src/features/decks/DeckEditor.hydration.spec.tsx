@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { Route, Routes } from 'react-router-dom';
-import { server } from '@cockatrice/datatrice';
+import { server } from '@autotrice/data';
 import { lookupCardsCached } from '@app/services';
 import { connected31State, createMockWebClient, renderWithProviders } from '../../__test-utils__';
 import DeckEditor from './DeckEditor';

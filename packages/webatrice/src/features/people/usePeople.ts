@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 
-import { useWebClient } from '@cockatrice/datatrice/react';
-import { server } from '@cockatrice/datatrice';
-import { ServerInfo_User_UserLevelFlag } from '@cockatrice/sockatrice/generated';
+import { useWebClient } from '@autotrice/data/react';
+import { server } from '@autotrice/data';
+import { ServerInfo_User_UserLevelFlag } from '@autotrice/sockatrice/generated';
 import { useGameInvite } from '@app/feature-widgets/game-invite';
 import { useLiveServerEndpoint } from '@app/feature-widgets/known-hosts';
 import { useCanOverrideGameRestrictions, useOpenChat, useUnreadCounts } from '@app/hooks';

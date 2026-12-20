@@ -3,7 +3,7 @@ import {
   Event_RoomSay_RoomMessageType,
   ServerInfo_User_UserLevelFlag as Level,
   ServerInfo_UserSchema,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 
 import { isPrivilegedUser, isRoomMessageVisible, visiblePrivateMessages, type ChatFilterVerdicts } from './chatFilters';
 

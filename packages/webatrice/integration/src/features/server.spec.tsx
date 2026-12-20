@@ -3,14 +3,14 @@ import { fireEvent, screen } from '@testing-library/react';
 import { create } from '@bufbuild/protobuf';
 
 import { Server } from '@app/features/server';
-import { rooms } from '@cockatrice/datatrice';
+import { rooms } from '@autotrice/data';
 import {
   Command_JoinRoom_ext,
   Event_ListRoomsSchema,
   Event_ListRooms_ext,
   Response_ResponseCode,
   ServerInfo_RoomSchema,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 
 import { connectAndHandshake } from '../helpers/setup';
 import { buildResponse, buildResponseMessage, buildSessionEventMessage, deliverMessage } from '../helpers/protobuf-builders';

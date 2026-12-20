@@ -16,9 +16,9 @@ import {
 
   ServerInfo_User_UserLevelFlag,
 
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 
-import type { WebClient } from '@cockatrice/sockatrice';
+import type { WebClient } from '@autotrice/sockatrice';
 
 import { REPLAY_LIBRARY_ROOT, ReplayFileDTO, closeReplay, getOpenedReplays, type ReplayOrigin } from '@app/services';
 

@@ -3,8 +3,8 @@ import { renderHook } from '@testing-library/react';
 import { configureStore } from '@reduxjs/toolkit';
 import { Provider } from 'react-redux';
 
-import { games, type GamesState } from '@cockatrice/datatrice';
-import { makeGameEntry } from '@cockatrice/datatrice/testing';
+import { games, type GamesState } from '@autotrice/data';
+import { makeGameEntry } from '@autotrice/data/testing';
 import { useJudgeTarget } from './useJudgeTarget';
 
 function makeWrapper(gamesState: GamesState) {

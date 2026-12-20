@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { act, fireEvent, screen } from '@testing-library/react';
 
-import { makeGameEntry, makePlayerEntry, makePlayerProperties } from '@cockatrice/datatrice/testing';
+import { makeGameEntry, makePlayerEntry, makePlayerProperties } from '@autotrice/data/testing';
 import { ShortcutProvider } from '@app/feature-widgets/shortcuts';
 import { connectedState, makeStoreState, makeUser, renderWithProviders } from '../../../../__test-utils__';
 import { GameIdProvider } from '../ui/GameIdContext';

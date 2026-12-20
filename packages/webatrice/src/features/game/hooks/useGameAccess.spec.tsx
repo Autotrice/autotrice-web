@@ -6,8 +6,8 @@ import { Provider } from 'react-redux';
 // Pulling the games reducer + state type from `datatrice` (not `@app/store`)
 // avoids importing `RootState`, which would force-evaluate the augmented
 // store wiring chain — we only need the narrow `{ games }` slice here.
-import { games, type GamesState } from '@cockatrice/datatrice';
-import { makeGameEntry } from '@cockatrice/datatrice/testing';
+import { games, type GamesState } from '@autotrice/data';
+import { makeGameEntry } from '@autotrice/data/testing';
 import { useGameAccess } from './useGameAccess';
 import { renderWithProviders } from '../../../__test-utils__';
 import { buildSeatGameState } from '../__test-utils__/seatFixtures';

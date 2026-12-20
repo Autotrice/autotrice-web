@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { server } from '@cockatrice/datatrice';
-import type { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { server } from '@autotrice/data';
+import type { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 import { AlertDialog } from '@app/dialogs';
 import { useKnownHosts } from '@app/feature-widgets/known-hosts';

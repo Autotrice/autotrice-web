@@ -1,5 +1,5 @@
-import { makeCard, makeCounter, makeGameEntry, makePlayerEntry, makePlayerProperties, makeZoneEntry } from '@cockatrice/datatrice/testing';
-import { ServerInfo_User_UserLevelFlag } from '@cockatrice/sockatrice/generated';
+import { makeCard, makeCounter, makeGameEntry, makePlayerEntry, makePlayerProperties, makeZoneEntry } from '@autotrice/data/testing';
+import { ServerInfo_User_UserLevelFlag } from '@autotrice/sockatrice/generated';
 
 import { makeUser } from '../../__test-utils__';
 import { buildPreviewBoardModel } from './usePreviewBoardModel';

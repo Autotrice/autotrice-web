@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import type { CreateGameParams } from '@cockatrice/sockatrice/generated';
+import type { CreateGameParams } from '@autotrice/sockatrice/generated';
 
 import {
   initialCreateGameForm,

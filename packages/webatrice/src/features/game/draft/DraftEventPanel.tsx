@@ -5,18 +5,19 @@ import { create } from '@bufbuild/protobuf';
 import { Loader2, PackageOpen, Play, RotateCw, Sparkles } from 'lucide-react';
 
 import { Button } from '@app/components';
-import { games } from '@cockatrice/datatrice';
-import { useWebClient } from '@cockatrice/datatrice/react';
+import { games } from '@autotrice/data';
+import { useWebClient } from '@autotrice/data/react';
 import {
   Event_DraftStartedSchema,
   Event_DraftStateSchema,
   Response_Draft_Status,
   type PrereleasePoolCard,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import { useAppDispatch } from '@app/store';
 import { RouteEnum } from '@app/types';
 
-import { boosterKindFor, openCommanderPack, openPack, seededRng } from '../../../feature-widgets/sealed/collation';
+import { openCommanderPack } from '../../../feature-widgets/sealed/commanderPack';
+import { boosterKindFor, openPack, seededRng } from '../../../feature-widgets/sealed/collation';
 import { fetchDraftableSets, fetchSetPool, type PrereleaseSet } from '../../../feature-widgets/sealed/setPool';
 import { useCurrentGame } from '../hooks/useCurrentGame';
 
@@ -157,11 +158,13 @@ export function DraftEventPanel({ gameId }: { gameId: number }) {
       ]).then(([pool, sets]) => {
         const rng = seededRng(randomSeed());
         const count = started.packs || PACKS;
+        const releasedAt = sets.find((set) => set.code === started.setCode)?.releasedAt;
         if (commander) {
-          return Array.from({ length: count }, () => openCommanderPack(pool, rng));
+          return Array.from({ length: count }, () => openCommanderPack({
+            setCode: started.setCode, pool, rng, ...(releasedAt ? { releasedAt } : {}),
+          }));
         }
-        const kind = boosterKindFor(sets.find((set) => set.code === started.setCode)?.releasedAt);
-        return Array.from({ length: count }, () => openPack(pool, kind, rng));
+        return Array.from({ length: count }, () => openPack(pool, boosterKindFor(releasedAt), rng));
       });
     packs
       .then((opened) => webClient.request.rooms.draftSubmitPacks(

@@ -1,6 +1,6 @@
 import { renderHook } from '@testing-library/react';
 import { combineReducers } from '@reduxjs/toolkit';
-import { games } from '@cockatrice/datatrice';
+import { games } from '@autotrice/data';
 
 import { makeReduxWebClientHookWrapper } from '../../../../__test-utils__/makeHookWrapper';
 import { makeDialogTestEnv, makeSetterSpies } from '../../__test-utils__/dialogTestEnv';

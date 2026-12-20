@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next';
-import type { LogParamsByKind, LogPlayer, LogSegment } from '@cockatrice/datatrice';
-import { ZoneName } from '@cockatrice/sockatrice';
+import type { LogParamsByKind, LogPlayer, LogSegment } from '@autotrice/data';
+import { ZoneName } from '@autotrice/sockatrice';
 import { phaseLabel } from '@app/utils';
 import { translatedLog } from './logTranslation';
 

@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { create } from '@bufbuild/protobuf';
-import { makeGame, makeGameEntry, makeGameInfo } from '@cockatrice/datatrice/testing';
-import { ServerInfo_RoomSchema } from '@cockatrice/sockatrice/generated';
+import { makeGame, makeGameEntry, makeGameInfo } from '@autotrice/data/testing';
+import { ServerInfo_RoomSchema } from '@autotrice/sockatrice/generated';
 
 import { connectedState, makeUser, renderWithProviders } from '../../__test-utils__';
 import { dispatchChatDock, getChatDockState } from '../../hooks/useChatDock';

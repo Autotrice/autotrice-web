@@ -3,7 +3,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { create } from '@bufbuild/protobuf';
 import { describe, expect, it } from 'vitest';
 
-import { games, rooms, server } from '@cockatrice/datatrice';
+import { games, rooms, server } from '@autotrice/data';
 import {
   Command_JoinGame_ext,
   Command_Message_ext,
@@ -17,7 +17,7 @@ import {
   ServerInfo_GameSchema,
   ServerInfo_RoomSchema,
   ServerInfo_UserSchema,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import { GameLinkJoinHost, Message } from '@app/components';
 import { Room } from '@app/features/rooms';
 import type { HostDTO } from '@app/services';

@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { create } from '@bufbuild/protobuf';
 import { describe, expect, it } from 'vitest';
 
-import { games } from '@cockatrice/datatrice';
+import { games } from '@autotrice/data';
 import {
   Command_DumpZone_ext,
   Command_Shuffle_ext,
@@ -10,7 +10,7 @@ import {
   Response_DumpZoneSchema,
   ServerInfo_CardSchema,
   ServerInfo_ZoneSchema,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import { Game } from '@app/features/game';
 import { store, connectRaw } from '../../helpers/setup';
 import { findAllGameCommands, findLastGameCommand } from '../../helpers/command-capture';

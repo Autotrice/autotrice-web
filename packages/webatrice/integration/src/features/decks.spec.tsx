@@ -15,7 +15,7 @@ import {
   Response_DeckUploadSchema,
   Response_DeckUpload_ext,
   ServerInfo_DeckStorage_TreeItemSchema,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import { create, isFieldSet } from '@bufbuild/protobuf';
 
 import { connectAndLogin } from '../helpers/setup';

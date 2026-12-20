@@ -4,14 +4,14 @@ import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import type { ReactNode } from 'react';
 
-import { makeUser } from '@cockatrice/datatrice/testing';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { makeUser } from '@autotrice/data/testing';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 import { recordRecentDeck, recentDeckSnapshot, resetRecentDecksCache, type RecentDeckSource } from '@app/services';
 
 const hoisted = vi.hoisted(() => ({ endpoint: 'ws://localhost:4748' as string | null }));
 
-vi.mock('@cockatrice/datatrice/react', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@cockatrice/datatrice/react')>();
+vi.mock('@autotrice/data/react', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@autotrice/data/react')>();
   return { ...actual, useWebClient: () => ({ socket: { connectedEndpoint: hoisted.endpoint } }) };
 });
 

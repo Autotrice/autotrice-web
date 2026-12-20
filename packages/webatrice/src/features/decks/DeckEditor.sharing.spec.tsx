@@ -1,8 +1,8 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { Route, Routes } from 'react-router-dom';
 import { create } from '@bufbuild/protobuf';
-import { server } from '@cockatrice/datatrice';
-import { Response_DeckShareCreateSchema } from '@cockatrice/sockatrice/generated';
+import { server } from '@autotrice/data';
+import { Response_DeckShareCreateSchema } from '@autotrice/sockatrice/generated';
 import { connected31State, createMockWebClient, renderWithProviders } from '../../__test-utils__';
 import DeckEditor from './DeckEditor';
 import { clearDeckEditorCache, setCachedDeck } from './deckEditorCache';

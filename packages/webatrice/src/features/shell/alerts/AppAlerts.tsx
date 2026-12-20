@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { matchPath, useLocation } from 'react-router-dom';
-import { games, rooms, server, type GamesState, type Message } from '@cockatrice/datatrice';
-import { Event_RoomSay_RoomMessageType, type ServerInfo_User } from '@cockatrice/sockatrice/generated';
+import { games, rooms, server, type GamesState, type Message } from '@autotrice/data';
+import { Event_RoomSay_RoomMessageType, type ServerInfo_User } from '@autotrice/sockatrice/generated';
 
 import { useNotify } from '@app/components';
 import { getPreferencesSnapshot, playSound, settingsStore, useActionFeed } from '@app/hooks';

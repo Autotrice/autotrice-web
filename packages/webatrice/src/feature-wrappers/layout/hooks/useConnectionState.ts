@@ -1,4 +1,4 @@
-import { server } from '@cockatrice/datatrice';
+import { server } from '@autotrice/data';
 import { useAppSelector } from '@app/store';
 
 export type ConnectionState = 'connected' | 'stale' | 'disconnected';

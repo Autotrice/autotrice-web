@@ -3,8 +3,8 @@ import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
 
-import { useWebClient } from '@cockatrice/datatrice/react';
-import { Response_ResponseCode } from '@cockatrice/sockatrice/generated';
+import { useWebClient } from '@autotrice/data/react';
+import { Response_ResponseCode } from '@autotrice/sockatrice/generated';
 
 import AlertDialog from '../AlertDialog/AlertDialog';
 import ConfirmDialog from '../ConfirmDialog/ConfirmDialog';

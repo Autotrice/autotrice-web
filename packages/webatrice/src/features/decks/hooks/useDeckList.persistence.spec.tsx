@@ -1,8 +1,8 @@
 import 'fake-indexeddb/auto';
 import { act, cleanup, waitFor } from '@testing-library/react';
 import { create } from '@bufbuild/protobuf';
-import { server } from '@cockatrice/datatrice';
-import { Response_DeckListSchema, ServerInfo_DeckStorage_TreeItemSchema } from '@cockatrice/sockatrice/generated';
+import { server } from '@autotrice/data';
+import { Response_DeckListSchema, ServerInfo_DeckStorage_TreeItemSchema } from '@autotrice/sockatrice/generated';
 import { connectedState, createMockWebClient, renderWithProviders } from '../../../__test-utils__';
 import { dexieService } from '../../../services/dexie/DexieService';
 import { endSession } from '../../../services/session';

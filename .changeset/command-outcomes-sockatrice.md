@@ -1,5 +1,5 @@
 ---
-'@cockatrice/sockatrice': minor
+'@autotrice/sockatrice': minor
 ---
 
 Every command now reaches a terminal outcome. A pending command that gets no response within its deadline (default 18 s, desktop's `(timeout + 1) * keepalive`; override per command with `CommandOptions.timeoutMs`), or that is in flight when the connection closes, starts reconnecting or is replaced by a new `connect()`, is answered with a synthesised `RespNotConnected`, as desktop's `RemoteClient` does. `onError` receives a third argument, `WebsocketTypes.CommandFailure` (`NotSent`, `Timeout`, `Disconnected`), so callers can tell a transport failure from a server rejection; `onResponse` and `onSuccess` never see a synthesised answer, and a late response for an expired command is dropped.

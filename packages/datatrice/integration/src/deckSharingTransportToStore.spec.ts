@@ -1,7 +1,7 @@
 import { create } from '@bufbuild/protobuf';
 import type { GenExtension } from '@bufbuild/protobuf/codegenv2';
-import { WebClient } from '@cockatrice/sockatrice';
-import * as Data from '@cockatrice/sockatrice/generated';
+import { WebClient } from '@autotrice/sockatrice';
+import * as Data from '@autotrice/sockatrice/generated';
 import {
   buildResponse,
   buildResponseMessage,
@@ -12,7 +12,7 @@ import {
   findLastSessionCommand,
   installMockWebSocket,
   openMockWebSocket,
-} from '@cockatrice/sockatrice/testing';
+} from '@autotrice/sockatrice/testing';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 
 import { attachResponseHandlers, createStore, server } from '../../src';

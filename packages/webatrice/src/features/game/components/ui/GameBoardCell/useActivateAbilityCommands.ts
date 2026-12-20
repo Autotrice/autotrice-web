@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 
-import { useWebClient } from '@cockatrice/datatrice/react';
-import type { GameCommands } from '@cockatrice/sockatrice';
+import { useWebClient } from '@autotrice/data/react';
+import type { GameCommands } from '@autotrice/sockatrice';
 
 export interface ActivateAbilityCommands {
   activateAbility(

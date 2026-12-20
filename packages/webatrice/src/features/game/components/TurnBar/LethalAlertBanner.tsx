@@ -1,7 +1,7 @@
 import { Skull } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import { games, type Enriched } from '@cockatrice/datatrice';
+import { games, type Enriched } from '@autotrice/data';
 import { useAppDispatch, useAppSelector } from '@app/store';
 import { cx } from '@app/utils';
 

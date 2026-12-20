@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 
-import { server } from '@cockatrice/datatrice';
+import { server } from '@autotrice/data';
 import { commandsSupported, versionSupports, type CapabilityCheck, type StaffCommand } from '@app/feature-wrappers/staff';
 import { useAppSelector } from '@app/store';
 
@@ -11,6 +11,7 @@ export type ModerationPart =
   | 'investigation'
   | 'staffLogins'
   | 'removeAvatar'
+  | 'removeBanner'
   | 'resetPassword';
 
 export const MODERATION_PART_COMMANDS: Readonly<Record<ModerationPart, readonly StaffCommand[]>> = {
@@ -20,6 +21,7 @@ export const MODERATION_PART_COMMANDS: Readonly<Record<ModerationPart, readonly 
   investigation: ['reportUserInfo', 'getUserAlts', 'getUserSessions'],
   staffLogins: ['getModeratorLastLogins'],
   removeAvatar: ['removeUserAvatar'],
+  removeBanner: ['removeUserBanner'],
   resetPassword: ['resetUserPassword'],
 };
 

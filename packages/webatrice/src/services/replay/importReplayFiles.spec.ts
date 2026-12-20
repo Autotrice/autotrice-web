@@ -1,5 +1,5 @@
 import { toBinary } from '@bufbuild/protobuf';
-import { GameReplaySchema } from '@cockatrice/sockatrice/generated';
+import { GameReplaySchema } from '@autotrice/sockatrice/generated';
 
 import { ReplayFileDTO } from '../dexie/DexieDTOs';
 import { REPLAY_LIBRARY_ROOT } from '../dexie/types';

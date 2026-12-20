@@ -2,8 +2,8 @@ import { act } from 'react';
 import { fireEvent, screen, within } from '@testing-library/react';
 import { create, type MessageInitShape } from '@bufbuild/protobuf';
 
-import { ServerInfo_GameSchema, ServerInfo_User_UserLevelFlag } from '@cockatrice/sockatrice/generated';
-import { rooms as roomsSlice, type Room } from '@cockatrice/datatrice';
+import { ServerInfo_GameSchema, ServerInfo_User_UserLevelFlag } from '@autotrice/sockatrice/generated';
+import { rooms as roomsSlice, type Room } from '@autotrice/data';
 import { SeatDots, VirtualRows } from '@app/components';
 
 vi.mock('@app/components', async (original) => {

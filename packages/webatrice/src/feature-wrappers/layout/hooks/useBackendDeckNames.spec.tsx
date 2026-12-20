@@ -5,7 +5,7 @@ import {
   ServerInfo_DeckStorage_FileSchema,
   ServerInfo_DeckStorage_FolderSchema,
   ServerInfo_DeckStorage_TreeItemSchema,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import { connectedState, createMockWebClient, disconnectedState, renderWithProviders } from '../../../__test-utils__';
 
 import { useBackendDeckNames } from './useBackendDeckNames';

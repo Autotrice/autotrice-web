@@ -1,4 +1,4 @@
-import type { ServerInfo_Combat } from '@cockatrice/sockatrice/generated';
+import type { ServerInfo_Combat } from '@autotrice/sockatrice/generated';
 
 /** A creature, planeswalker or battle on the battlefield. */
 export interface CardRef {

@@ -17,8 +17,8 @@ vi.mock('@app/hooks', async (importOriginal) => {
     useSettings: hoisted.mockUseSettings,
   };
 });
-vi.mock('@cockatrice/datatrice/react', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@cockatrice/datatrice/react')>();
+vi.mock('@autotrice/data/react', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@autotrice/data/react')>();
   return { ...actual, useWebClient: () => hoisted.mockWebClient };
 });
 

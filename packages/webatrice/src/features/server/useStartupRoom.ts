@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { generatePath, useLocation, useNavigate } from 'react-router-dom';
 
-import { rooms, server, type JoinRoomFailedPayload } from '@cockatrice/datatrice';
-import { useWebClient } from '@cockatrice/datatrice/react';
+import { rooms, server, type JoinRoomFailedPayload } from '@autotrice/data';
+import { useWebClient } from '@autotrice/data/react';
 import { useReduxEffect } from '@app/hooks';
 import { useAppSelector } from '@app/store';
 import { RouteEnum, type ServerRouteState } from '@app/types';

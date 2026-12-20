@@ -1,5 +1,5 @@
-import { server } from '@cockatrice/datatrice';
-import { ServerInfo_User_UserLevelFlag as Level } from '@cockatrice/sockatrice/generated';
+import { server } from '@autotrice/data';
+import { ServerInfo_User_UserLevelFlag as Level } from '@autotrice/sockatrice/generated';
 import { useAppSelector } from '@app/store';
 
 export type UserLevelPredicate = (userLevel: number) => boolean;

@@ -2,7 +2,7 @@ import { NavLink, generatePath } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 
 import { Images } from '@app/images';
-import { ServerInfo_User } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_User } from '@autotrice/sockatrice/generated';
 import { RouteEnum } from '@app/types';
 import { UserBadges } from '../UserBadges/UserBadges';
 import UserActionsMenu from './UserActionsMenu';

@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react';
-import type { CardAbility } from '@cockatrice/sockatrice';
+import type { CardAbility } from '@autotrice/sockatrice';
 
 import { catalogT } from '../../../__test-utils__/catalogT';
 import menuText from '../menus.i18n.json';

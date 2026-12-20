@@ -1,5 +1,5 @@
 import { screen, within } from '@testing-library/react';
-import { makeCard, makePlayerEntry, makePlayerProperties, makeGameEntry } from '@cockatrice/datatrice/testing';
+import { makeCard, makePlayerEntry, makePlayerProperties, makeGameEntry } from '@autotrice/data/testing';
 
 import { makeStoreState, makeUser, renderWithProviders } from '../../../../__test-utils__';
 import { buildSeatGameState, renderSeatCell } from '../../__test-utils__/seatFixtures';

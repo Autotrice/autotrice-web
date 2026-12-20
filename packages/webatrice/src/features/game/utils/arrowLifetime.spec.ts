@@ -1,4 +1,4 @@
-import { Phase } from '@cockatrice/datatrice';
+import { Phase } from '@autotrice/data';
 
 import { getSettings, settingsStore } from '../../../hooks/useSettings';
 import { arrowDeleteInPhase, arrowLifetime } from './arrowLifetime';

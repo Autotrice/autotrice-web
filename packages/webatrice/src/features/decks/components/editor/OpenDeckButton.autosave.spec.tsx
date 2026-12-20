@@ -2,9 +2,9 @@ import { act, fireEvent, screen } from '@testing-library/react';
 import { Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { create } from '@bufbuild/protobuf';
 
-import { server } from '@cockatrice/datatrice';
-import { makeDeckList } from '@cockatrice/datatrice/testing';
-import { ServerInfo_DeckStorage_FileSchema, ServerInfo_DeckStorage_TreeItemSchema } from '@cockatrice/sockatrice/generated';
+import { server } from '@autotrice/data';
+import { makeDeckList } from '@autotrice/data/testing';
+import { ServerInfo_DeckStorage_FileSchema, ServerInfo_DeckStorage_TreeItemSchema } from '@autotrice/sockatrice/generated';
 import { connectedState, createMockWebClient, renderWithProviders } from '../../../../__test-utils__';
 import { clearDeckEditorCache, getCachedDeck, setCachedDeck } from '../../deckEditorCache';
 import { deckSaveSignature } from '../../deckPersistence';

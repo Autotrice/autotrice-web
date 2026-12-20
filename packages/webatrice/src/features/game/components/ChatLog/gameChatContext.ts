@@ -1,4 +1,4 @@
-import type { GameMessage } from '@cockatrice/datatrice';
+import type { GameMessage } from '@autotrice/data';
 import { formatChatContext } from '@app/dialogs';
 
 export function gameChatContext(messages: GameMessage[]): string {

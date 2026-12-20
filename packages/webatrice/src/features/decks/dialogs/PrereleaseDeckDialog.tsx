@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PackageOpen, X } from 'lucide-react';
-import type { PrereleasePoolEntry, PrereleasePoolResult } from '@cockatrice/sockatrice';
+import type { PrereleasePoolEntry, PrereleasePoolResult } from '@autotrice/sockatrice';
 
 import { BASIC_LANDS, type BasicLandName } from '../prerelease/basicPrintings';
 import {

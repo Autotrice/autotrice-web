@@ -3,8 +3,8 @@ import { ReactReduxContext } from 'react-redux';
 import { useTranslation } from 'react-i18next';
 import { Link2, Trash2, Upload } from 'lucide-react';
 
-import { server } from '@cockatrice/datatrice';
-import { ServerInfo_User_UserLevelFlag } from '@cockatrice/sockatrice/generated';
+import { server } from '@autotrice/data';
+import { ServerInfo_User_UserLevelFlag } from '@autotrice/sockatrice/generated';
 import { useMyPlaymatArt } from '@app/hooks';
 import {
   PLAYMAT_UPLOAD_NAME_MAX_LENGTH,

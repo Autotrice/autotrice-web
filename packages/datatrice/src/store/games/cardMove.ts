@@ -1,6 +1,6 @@
-import { ZoneName } from '@cockatrice/sockatrice';
+import { ZoneName } from '@autotrice/sockatrice';
 import { Enriched } from '../../types';
-import { Event_MoveCard, ServerInfo_Card, ServerInfo_CardSchema } from '@cockatrice/sockatrice/generated';
+import { Event_MoveCard, ServerInfo_Card, ServerInfo_CardSchema } from '@autotrice/sockatrice/generated';
 import { cloneWith } from '../../common';
 import type { GamesState } from './game.interfaces';
 import { buildEmptyCard, resetCardState } from './game.reducer.helpers';

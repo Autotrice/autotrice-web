@@ -3,8 +3,8 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { combineReducers } from '@reduxjs/toolkit';
 import { Provider } from 'react-redux';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { createStore } from '@cockatrice/datatrice';
-import { WebClientContext } from '@cockatrice/datatrice/react';
+import { createStore } from '@autotrice/data';
+import { WebClientContext } from '@autotrice/data/react';
 
 import { rootReducerMap, type RootState } from '../../store';
 import { getSettings, settingsStore } from '../../hooks/useSettings';

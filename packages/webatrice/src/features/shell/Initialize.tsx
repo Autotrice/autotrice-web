@@ -5,7 +5,7 @@ import Typography from '@mui/material/Typography';
 
 import { Layout } from '@app/feature-wrappers/layout';
 import { Images } from '@app/images';
-import { server } from '@cockatrice/datatrice';
+import { server } from '@autotrice/data';
 import { RouteEnum } from '@app/types';
 import { useAppSelector } from '@app/store';
 

@@ -1,5 +1,5 @@
 import type { CaseReducer, PayloadAction } from '@reduxjs/toolkit';
-import type { Event_MatchScore, Event_PrereleasePairings, Event_PrereleaseStandings } from '@cockatrice/sockatrice/generated';
+import type { Event_MatchScore, Event_PrereleasePairings, Event_PrereleaseStandings } from '@autotrice/sockatrice/generated';
 
 import { GamesState } from './game.interfaces';
 

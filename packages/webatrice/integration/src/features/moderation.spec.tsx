@@ -41,7 +41,7 @@ import {
   ServerInfo_UserSchema,
   ServerInfo_User_UserLevelFlag as Flag,
   ServerInfo_WarningSchema,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import { UserDisplay } from '@app/components';
 import { ModerationProvider } from '@app/feature-widgets/moderation';
 import { Administration } from '@app/features/administration';

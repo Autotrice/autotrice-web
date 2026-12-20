@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
-import type { ServerInfo_Ban, ServerInfo_Warning } from '@cockatrice/sockatrice/generated';
+import type { ServerInfo_Ban, ServerInfo_Warning } from '@autotrice/sockatrice/generated';
 import { DialogShell } from '@app/dialogs';
 
 import { BUTTON_PRIMARY_CLASS, TABLE_CLASS, TD_CLASS, TH_CLASS } from './moderationStyles';

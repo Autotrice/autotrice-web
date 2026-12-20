@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { server } from '@cockatrice/datatrice';
-import { useWebClient } from '@cockatrice/datatrice/react';
+import { server } from '@autotrice/data';
+import { useWebClient } from '@autotrice/data/react';
 import { useCommandFailureMessage } from '@app/hooks';
 import { useAppSelector } from '@app/store';
 

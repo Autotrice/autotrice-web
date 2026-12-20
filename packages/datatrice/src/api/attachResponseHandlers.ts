@@ -1,5 +1,5 @@
 import type { Store } from '@reduxjs/toolkit';
-import type { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import type { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 import { AdminResponseImpl } from './AdminResponseImpl';
 import { DeveloperResponseImpl } from './DeveloperResponseImpl';

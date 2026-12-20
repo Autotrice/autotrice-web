@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { ChevronDown, Sparkles } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import { games } from '@cockatrice/datatrice';
+import { games } from '@autotrice/data';
 import { useAppSelector } from '@app/store';
 import { Menu, type MenuAnchor } from '@app/components';
 import { cx } from '@app/utils';

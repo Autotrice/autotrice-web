@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import type { Middleware } from '@reduxjs/toolkit';
-import { games } from '@cockatrice/datatrice';
-import { ZoneName } from '@cockatrice/sockatrice';
+import { games } from '@autotrice/data';
+import { ZoneName } from '@autotrice/sockatrice';
 
 import { useAnimationPreference } from '@app/hooks';
 import type { RootState } from '@app/store';

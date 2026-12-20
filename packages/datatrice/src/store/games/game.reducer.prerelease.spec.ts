@@ -3,7 +3,7 @@ import {
   Event_MatchScoreSchema,
   Event_PrereleasePairingsSchema,
   Event_PrereleaseStandingsSchema,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 
 import { makeGameEntry, makeState } from '../../testing/fixtures/games';
 import { Actions } from './game.actions';

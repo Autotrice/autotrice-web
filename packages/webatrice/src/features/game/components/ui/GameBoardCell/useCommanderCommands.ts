@@ -1,9 +1,9 @@
 import { useMemo } from 'react';
 
-import type { Enriched } from '@cockatrice/datatrice';
-import { useWebClient } from '@cockatrice/datatrice/react';
-import { ZoneName } from '@cockatrice/sockatrice';
-import type { Command_SetDesignation_Designation, MoveCardParams } from '@cockatrice/sockatrice/generated';
+import type { Enriched } from '@autotrice/data';
+import { useWebClient } from '@autotrice/data/react';
+import { ZoneName } from '@autotrice/sockatrice';
+import type { Command_SetDesignation_Designation, MoveCardParams } from '@autotrice/sockatrice/generated';
 
 import { useGameId } from '../GameIdContext';
 

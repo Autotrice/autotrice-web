@@ -1,5 +1,5 @@
 import { create } from '@bufbuild/protobuf';
-import { Event_MoveCardSchema, Event_RollDieSchema, Event_SetCounterSchema } from '@cockatrice/sockatrice/generated';
+import { Event_MoveCardSchema, Event_RollDieSchema, Event_SetCounterSchema } from '@autotrice/sockatrice/generated';
 import { makeGameEntry, makePlayerEntry, makePlayerProperties, makeZoneEntry } from '../../testing/fixtures/games';
 import {
   classifyLogTone, formatActivePhaseSet, formatCardsDrawn, formatCardMoved, formatCounterSet,

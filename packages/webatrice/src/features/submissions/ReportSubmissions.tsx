@@ -1,4 +1,4 @@
-import { server } from '@cockatrice/datatrice';
+import { server } from '@autotrice/data';
 import { Layout } from '@app/feature-wrappers/layout';
 import { useAppSelector } from '@app/store';
 

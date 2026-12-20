@@ -1,13 +1,13 @@
 import { act } from '@testing-library/react';
 import { create } from '@bufbuild/protobuf';
 
-import { server } from '@cockatrice/datatrice';
+import { server } from '@autotrice/data';
 import {
   Response_DeckListSchema,
   ServerInfo_DeckStorage_FileSchema,
   ServerInfo_DeckStorage_FolderSchema,
   ServerInfo_DeckStorage_TreeItemSchema,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import { parseCod } from '@app/services';
 import { endSession } from '@app/services/session';
 import { hasUnloadRisk } from '../../../services/unloadGuard';

@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import type { RequestId } from '@cockatrice/sockatrice/types';
+import type { RequestId } from '@autotrice/sockatrice/types';
 
 import { useReduxEffect, useRequestTracker, type ReduxEffectAction } from '@app/hooks';
 

@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
-import type { ServerStateLogs } from '@cockatrice/datatrice';
+import type { ServerStateLogs } from '@autotrice/data';
 import { createInstance } from 'i18next';
 import ICU from 'i18next-icu';
 import { I18nextProvider } from 'react-i18next';

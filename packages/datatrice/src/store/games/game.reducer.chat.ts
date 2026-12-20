@@ -6,7 +6,7 @@ import {
   Event_RollDie,
   Event_Shuffle,
   ServerInfo_Zone_ZoneType,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import { GamesState } from './game.interfaces';
 import {
   MAX_GAME_MESSAGES,

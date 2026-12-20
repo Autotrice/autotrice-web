@@ -12,10 +12,10 @@ vi.mock('@app/services', async (importOriginal) => ({
 
 import { setAdminLocked } from '@app/hooks';
 import { resetAppIconStoreForTests, setServerDefaultIcon, tryFetchUrlAsPngBytes } from '@app/services';
-import { server } from '@cockatrice/datatrice';
-import type { SetServerIconResult } from '@cockatrice/sockatrice';
-import { Response_ResponseCode, ServerInfo_User_UserLevelFlag } from '@cockatrice/sockatrice/generated';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { server } from '@autotrice/data';
+import type { SetServerIconResult } from '@autotrice/sockatrice';
+import { Response_ResponseCode, ServerInfo_User_UserLevelFlag } from '@autotrice/sockatrice/generated';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 import { connectedState, createMockWebClient, makeUser, renderWithProviders } from '../../__test-utils__';
 import Administration from './Administration';

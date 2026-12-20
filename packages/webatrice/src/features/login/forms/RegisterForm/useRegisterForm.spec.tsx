@@ -5,7 +5,7 @@ import { useRegisterForm, type RegisterForm } from './useRegisterForm';
 import type { RegisterFormValues } from './registerFormSchema';
 import { registrationAttempt } from '../../registrationAttempt';
 import type { HostDTO } from '@app/services';
-import { server } from '@cockatrice/datatrice';
+import { server } from '@autotrice/data';
 
 // Probe component: surfaces the hook's return value and exposes buttons that
 // invoke each imperative callback so we can assert state transitions.

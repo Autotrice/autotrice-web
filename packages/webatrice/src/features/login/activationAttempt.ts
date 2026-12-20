@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import type { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import type { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 /** Waiting time after each "send the e-mail again", matching the server's limit of a few an hour. */
 export const RESEND_COOLDOWN_MS = 60_000;

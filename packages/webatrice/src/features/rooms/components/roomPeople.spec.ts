@@ -1,6 +1,6 @@
 import { create } from '@bufbuild/protobuf';
-import type { Game } from '@cockatrice/datatrice';
-import { ServerInfo_GameSchema, ServerInfo_User_UserLevelFlag as Level, type ServerInfo_User } from '@cockatrice/sockatrice/generated';
+import type { Game } from '@autotrice/data';
+import { ServerInfo_GameSchema, ServerInfo_User_UserLevelFlag as Level, type ServerInfo_User } from '@autotrice/sockatrice/generated';
 
 import { makeUser } from '../../../__test-utils__';
 import { buildRoomPeople, DEFAULT_SECTION_OPEN, hostedGames, isStaff, peopleRows, type RoomPeopleInput } from './roomPeople';

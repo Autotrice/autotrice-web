@@ -1,5 +1,5 @@
 ---
-'@cockatrice/datatrice': minor
+'@autotrice/data': minor
 ---
 
 Server capability gating, login rejection codes and the 3.1 protocol events.

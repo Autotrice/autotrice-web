@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import type { ServerInfo_ModeratorLogin, ServerInfo_UserAlt, ServerInfo_UserSession } from '@cockatrice/sockatrice/generated';
+import type { ServerInfo_ModeratorLogin, ServerInfo_UserAlt, ServerInfo_UserSession } from '@autotrice/sockatrice/generated';
 import type { StaffColumn } from '@app/feature-wrappers/staff';
 
 import { formatEpoch, formatStaffLevel } from './moderationFormat';

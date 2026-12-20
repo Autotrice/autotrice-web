@@ -1,6 +1,6 @@
 import { Gavel, Shield, ShieldCheck } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { ServerInfo_User_UserLevelFlag } from '@cockatrice/sockatrice/generated';
+import { ServerInfo_User_UserLevelFlag } from '@autotrice/sockatrice/generated';
 
 /**
  * Compact role badges shown next to a user's name in every user list:

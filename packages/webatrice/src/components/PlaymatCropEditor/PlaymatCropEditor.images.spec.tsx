@@ -1,5 +1,5 @@
 import { fireEvent, render, waitFor } from '@testing-library/react';
-import { games } from '@cockatrice/datatrice';
+import { games } from '@autotrice/data';
 import { CardDTO } from '@app/services';
 import { cardDataPreferencesStore } from '@app/hooks';
 import PlaymatCropEditor from './PlaymatCropEditor';

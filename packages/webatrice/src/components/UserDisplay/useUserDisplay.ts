@@ -1,5 +1,5 @@
-import { useWebClient } from '@cockatrice/datatrice/react';
-import { server } from '@cockatrice/datatrice';
+import { useWebClient } from '@autotrice/data/react';
+import { server } from '@autotrice/data';
 import { useAppSelector } from '@app/store';
 
 import { useContextMenu, type ContextMenuTrigger } from '../Menu';

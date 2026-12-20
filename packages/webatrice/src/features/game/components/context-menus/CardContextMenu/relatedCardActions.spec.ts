@@ -1,4 +1,4 @@
-import { ZoneName, type CardSupportToken } from '@cockatrice/sockatrice';
+import { ZoneName, type CardSupportToken } from '@autotrice/sockatrice';
 import type { LookupResult, RelatedCardRef } from '@app/services';
 import { catalogT } from '../../../__test-utils__/catalogT';
 import menuText from '../menus.i18n.json';

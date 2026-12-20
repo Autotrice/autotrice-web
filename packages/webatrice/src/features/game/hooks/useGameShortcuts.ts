@@ -1,8 +1,8 @@
-import { ZoneName } from '@cockatrice/sockatrice';
+import { ZoneName } from '@autotrice/sockatrice';
 import { ShortcutScope, useShortcut, useShortcutGroup } from '@app/feature-widgets/shortcuts';
 import { useMessageMacros } from '@app/hooks';
-import { useWebClient } from '@cockatrice/datatrice/react';
-import { CardAttribute } from '@cockatrice/sockatrice/generated';
+import { useWebClient } from '@autotrice/data/react';
+import { CardAttribute } from '@autotrice/sockatrice/generated';
 import {
   SEAT_SHORTCUT_ACTIONS,
   type SeatShortcutActionId,

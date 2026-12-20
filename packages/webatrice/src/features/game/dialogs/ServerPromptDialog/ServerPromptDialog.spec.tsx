@@ -1,11 +1,12 @@
 import { create } from '@bufbuild/protobuf';
 import { fireEvent, screen } from '@testing-library/react';
+import { ZoneName } from '@autotrice/sockatrice';
 import {
   ServerInfo_CardSchema,
   ServerInfo_Prompt_Kind,
   ServerInfo_PromptSchema,
   ServerInfo_Zone_ZoneType,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 
 import { createMockWebClient, renderWithProviders } from '../../../../__test-utils__';
 import { buildSeatGameState } from '../../__test-utils__/seatFixtures';
@@ -133,6 +134,49 @@ describe('ServerPromptDialog', () => {
     expect(confirm).toBeEnabled();
     fireEvent.click(confirm);
     expect(game.promptResponse).toHaveBeenCalledWith(1, { promptId: 7, option: [2, 0, 1] });
+  });
+
+  describe('card art', () => {
+    const discover = {
+      kind: ServerInfo_Prompt_Kind.PICK_MODE,
+      min: 1,
+      max: 1,
+      options: options('Cast it without paying its mana cost', 'Put it into your hand'),
+      text: 'Discover 4: cast Grizzly Bears without paying its mana cost, or put it into your hand?',
+    };
+    const withExiledBears = (state: ReturnType<typeof buildSeatGameState>) => {
+      const exile = state.games!.games![1]!.players[1]!.zones[ZoneName.EXILE]!;
+      exile.byId[12] = create(ServerInfo_CardSchema, {
+        id: 12, name: 'Grizzly Bears', providerId: '77c6fa74-5543-42ac-9ead-0e890b188e99',
+      });
+      exile.order = [12];
+      exile.cardCount = 1;
+    };
+
+    it('shows the Discover offer\'s card from its text when the source is the discovering spell (#1751)', () => {
+      renderPrompt(
+        { ...discover, sourceCardId: 7, sourceCardName: 'Pantlaza, Sun-Favored' },
+        { mutateState: withExiledBears },
+      );
+      const art = screen.getByTestId('server-prompt-card');
+      expect(art).toHaveAttribute('data-card-name', 'Grizzly Bears');
+      expect(art.querySelector('img')?.getAttribute('src')).toContain('77c6fa74-5543-42ac-9ead-0e890b188e99');
+    });
+
+    it('shows a prompt\'s source card by id when it is not a Discover', () => {
+      renderPrompt(
+        { kind: ServerInfo_Prompt_Kind.CONFIRM, sourceCardId: 12, sourceCardName: 'Grizzly Bears', options: options('Yes', 'No') },
+        { mutateState: withExiledBears },
+      );
+      const art = screen.getByTestId('server-prompt-card');
+      expect(art).toHaveAttribute('data-card-name', 'Grizzly Bears');
+      expect(art.querySelector('img')?.getAttribute('src')).toContain('77c6fa74-5543-42ac-9ead-0e890b188e99');
+    });
+
+    it('draws no card art when the prompt names no card', () => {
+      renderPrompt({ kind: ServerInfo_Prompt_Kind.CONFIRM, sourceCardName: '', options: options('Yes', 'No') });
+      expect(screen.queryByTestId('server-prompt-card')).not.toBeInTheDocument();
+    });
   });
 
   describe('pinned footer', () => {

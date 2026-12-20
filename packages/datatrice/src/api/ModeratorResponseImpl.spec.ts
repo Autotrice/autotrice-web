@@ -14,9 +14,9 @@ import {
   ServerInfo_UserSessionSchema,
   ServerInfo_ReportSchema,
   ServerInfo_WarningSchema,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import { Actions as ServerActions } from '../store/server/server.actions';
-import { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { WebsocketTypes } from '@autotrice/sockatrice/types';
 import { ModeratorResponseImpl } from './ModeratorResponseImpl';
 
 function setup() {

@@ -30,12 +30,16 @@ scripts/claude/check.sh test [filter]          # vitest, webatrice; -p datatrice
 scripts/claude/check.sh lint|typecheck|integration [-p pkg]
 scripts/claude/check.sh golden                 # full gate before a PR
 ```
-On a fresh checkout run `npx turbo run build --filter=@cockatrice/datatrice...` once first: the wrapper calls
-vitest/tsc directly, which resolve `@cockatrice/*` from the packages' `dist/`.
+On a fresh checkout run `npx turbo run build --filter=@autotrice/data...` once first: the wrapper calls
+vitest/tsc directly, which resolve `@autotrice/*` from the packages' `dist/`.
 New UI strings need i18n keys (`npm run translate`, commit `i18n-default.json`).
 
 ## Conventions
-- One change = one PR from `main`; conventional-commit titles (`feat(game): …`, `fix(game): …`).
+- One change = one PR, branched from and targeting `develop`.
+- PR titles (they become the squash commit) and commit subjects follow Conventional Commits:
+  `type(scope): summary`, type one of `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `ci`,
+  `chore`, `build`, `style`, `revert`. Mark a breaking change with `!` (`feat(game)!: …`) or a
+  `BREAKING CHANGE:` footer. Release versions are derived from these (docs/releasing.md).
 - Server-owned state comes from the server snapshot; never keep a parallel client copy.
 - Desktop Cockatrice behaviour is the spec for non-rules features.
 

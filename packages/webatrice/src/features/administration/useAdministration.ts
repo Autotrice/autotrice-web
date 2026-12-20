@@ -12,10 +12,10 @@ import {
 } from '@app/hooks';
 import { tryFetchUrlAsPngBytes } from '@app/services';
 import { useAppSelector } from '@app/store';
-import { server } from '@cockatrice/datatrice';
-import { useWebClient } from '@cockatrice/datatrice/react';
-import type { SetServerIconInput, SetServerIconResult } from '@cockatrice/sockatrice';
-import type { WebsocketTypes } from '@cockatrice/sockatrice/types';
+import { server } from '@autotrice/data';
+import { useWebClient } from '@autotrice/data/react';
+import type { SetServerIconInput, SetServerIconResult } from '@autotrice/sockatrice';
+import type { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 import { useModeratorFunctions } from './useModeratorFunctions';
 

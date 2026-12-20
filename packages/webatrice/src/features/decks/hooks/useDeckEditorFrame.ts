@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { server } from '@cockatrice/datatrice';
+import { server } from '@autotrice/data';
 import { useAppSelector } from '@app/store';
 import { deckColorIdentity } from '../deckPersistence';
 import { readDeckTags } from '../deckTags';

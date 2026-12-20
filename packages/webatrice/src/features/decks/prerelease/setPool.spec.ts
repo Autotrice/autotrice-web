@@ -1,7 +1,8 @@
 import { scheduleScryfallRequest } from '../../../services/scryfall/scheduler';
 
 import {
-  buildSetPool, draftableSets, fetchPrereleaseSets, fetchSetPool, PrereleaseDataError, prereleaseSets, poolSize, toSealedCard,
+  buildSetPool, commanderSetsFirst, draftableSets, fetchPrereleaseSets, fetchSetPool, PrereleaseDataError, prereleaseSets, poolSize,
+  toSealedCard,
 } from './setPool';
 
 vi.mock('../../../services/scryfall/scheduler', async (importOriginal) => ({
@@ -59,6 +60,18 @@ describe('draftableSets', () => {
       set('dsk', 'expansion', '2024-09-27'),
     ], '2026-12-10');
     expect(list.map((s) => s.code)).toEqual(['dsk', 'mb2', 'unf', 'cmr']);
+  });
+});
+
+describe('commanderSetsFirst', () => {
+  it('puts Commander products first and keeps the order within each group', () => {
+    const sets = [
+      { code: 'tla', name: 'Avatar', releasedAt: '2025-11-21' },
+      { code: 'dsk', name: 'Duskmourn', releasedAt: '2024-09-27' },
+      { code: 'cmm', name: 'Commander Masters', releasedAt: '2023-08-04' },
+      { code: 'clb', name: 'Baldur\'s Gate', releasedAt: '2022-06-10' },
+    ];
+    expect(commanderSetsFirst(sets).map((s) => s.code)).toEqual(['cmm', 'clb', 'tla', 'dsk']);
   });
 });
 

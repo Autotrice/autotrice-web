@@ -12,7 +12,7 @@ import {
   ServerInfo_PlayerProperties,
   ServerInfo_PlayerPropertiesSchema,
   colorSchema,
-} from '@cockatrice/sockatrice/generated';
+} from '@autotrice/sockatrice/generated';
 import { create } from '@bufbuild/protobuf';
 import { GamesState } from '../../store/games/game.interfaces';
 
