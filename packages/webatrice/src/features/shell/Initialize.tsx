@@ -2,9 +2,9 @@ import { styled } from '@mui/material/styles';
 import { useTranslation, Trans } from 'react-i18next';
 import { Navigate } from 'react-router-dom';
 import Typography from '@mui/material/Typography';
+import { AppLogo } from '@app/components';
 
 import { Layout } from '@app/feature-wrappers/layout';
-import { Images } from '@app/images';
 import { server } from '@autotrice/data';
 import { RouteEnum } from '@app/types';
 import { useAppSelector } from '@app/store';
@@ -39,7 +39,7 @@ const Initialize = () => {
       <Layout>
         <Root className={'Initialize ' + classes.root}>
           <div className='Initialize-content'>
-            <img src={Images.Logo} alt="" />
+            <AppLogo />
             <Typography variant="subtitle1" className='subtitle'>{ t('Initialize.title') }</Typography>
             <Trans
               i18nKey="Initialize.subtitle"

@@ -3,10 +3,9 @@ import { useTranslation } from 'react-i18next';
 import { Link, Navigate } from 'react-router-dom';
 import { Bug, Film, UserPlus } from 'lucide-react';
 
-import { Button, LanguageDropdown } from '@app/components';
+import { AppLogo, Button, LanguageDropdown } from '@app/components';
 import { DebugLogDialog } from '@app/dialogs';
 import { useDocumentTitle, useVersion } from '@app/hooks';
-import { Images } from '@app/images';
 import { Layout } from '@app/feature-wrappers/layout';
 import { useKnownHosts } from '@app/feature-widgets/known-hosts';
 import { RouteEnum } from '@app/types';
@@ -108,7 +107,7 @@ const Login = () => {
             )}
           >
             <div className="flex items-center gap-3">
-              <img src={Images.Logo} alt="" className="h-10 w-10 rounded-ui" />
+              <AppLogo className="h-10 w-10 rounded-ui" />
               <span className="font-display text-[24px] font-semibold tracking-tight text-text-primary">
                 {t('Login.header.brand')}
               </span>
