@@ -79,3 +79,21 @@ describe('useBoardPinchZoom', () => {
     expect(seenZoom).toBe(1);
   });
 });
+
+describe('useBoardPinchZoom with more fingers', () => {
+  beforeEach(() => {
+    Element.prototype.scrollTo = vi.fn();
+  });
+
+  test('a third finger commits the pinch so far and measures the new pair from there', () => {
+    const { getByTestId } = render(<Board />);
+    const viewport = getByTestId('viewport');
+    fireEvent.touchStart(viewport, { touches: touches([100, 100], [200, 100]) });
+    fireEvent.touchMove(viewport, { touches: touches([50, 100], [250, 100]) });
+    fireEvent.touchStart(viewport, { touches: touches([50, 100], [250, 100], [400, 400]) });
+    expect(seenZoom).toBe(2);
+    // Same two fingers held still: no jump.
+    fireEvent.touchMove(viewport, { touches: touches([50, 100], [250, 100], [400, 400]) });
+    expect(getByTestId('content').style.transform).toBe('translate(0px, 0px) scale(1)');
+  });
+});

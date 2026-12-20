@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 
-import { anchoredScroll, clampZoom, distance, midpoint, type Point } from './boardZoom';
+import { anchoredScroll, BOARD_ZOOM_MIN, clampZoom, distance, midpoint, type Point } from './boardZoom';
 
 interface Gesture {
   startZoom: number;
@@ -9,6 +9,7 @@ interface Gesture {
   startScroll: Point;
   liveZoom: number;
   mid: Point;
+  fingers: number;
 }
 
 /**
@@ -22,12 +23,16 @@ export function useBoardPinchZoom(
   contentRef: RefObject<HTMLElement | null>,
   zoom: number,
   setZoom: (zoom: number) => void,
+  /** False while the viewport is not rendered (no game yet); the listeners attach once it is. */
+  enabled = true,
 ): void {
   const zoomRef = useRef(zoom);
   zoomRef.current = zoom;
   const setZoomRef = useRef(setZoom);
   setZoomRef.current = setZoom;
   const pendingScroll = useRef<Point | null>(null);
+  // A committed zoom not yet rendered: a gesture that restarts before then starts from it.
+  const pendingZoom = useRef<number | null>(null);
 
   useEffect(() => {
     const viewport = viewportRef.current;
@@ -54,7 +59,11 @@ export function useBoardPinchZoom(
       const factor = g.liveZoom / g.startZoom;
       const origin = { x: g.startScroll.x + g.startMid.x, y: g.startScroll.y + g.startMid.y };
       content.style.transformOrigin = `${origin.x}px ${origin.y}px`;
-      content.style.transform = `translate(${g.mid.x - g.startMid.x}px, ${g.mid.y - g.startMid.y}px) scale(${factor})`;
+      // At the fit there is nothing to pan to, so the board only scales (no slide that snaps back on lift).
+      const pan = g.startZoom > BOARD_ZOOM_MIN || g.liveZoom > BOARD_ZOOM_MIN;
+      const dx = pan ? g.mid.x - g.startMid.x : 0;
+      const dy = pan ? g.mid.y - g.startMid.y : 0;
+      content.style.transform = `translate(${dx}px, ${dy}px) scale(${factor})`;
     };
     const finish = () => {
       const g = gesture;
@@ -71,30 +80,44 @@ export function useBoardPinchZoom(
         x: anchoredScroll(g.startScroll.x, g.startMid.x, g.mid.x, g.startZoom, g.liveZoom),
         y: anchoredScroll(g.startScroll.y, g.startMid.y, g.mid.y, g.startZoom, g.liveZoom),
       };
-      if (g.liveZoom === zoomRef.current) {
-        viewport.scrollTo(target.x, target.y);
+      if (g.liveZoom === (pendingZoom.current ?? zoomRef.current)) {
+        if (pendingZoom.current != null) {
+          pendingScroll.current = target;
+        } else {
+          viewport.scrollTo(target.x, target.y);
+        }
       } else {
         pendingScroll.current = target;
+        pendingZoom.current = g.liveZoom;
         setZoomRef.current(g.liveZoom);
       }
     };
 
     // Touch events, not pointer events: they arrive whatever the board's touch-action, and cancelling a two-finger
     // move stops the browser's own scroll or zoom without taking one-finger scrolling from the seats and hand.
-    const onStart = (e: TouchEvent) => {
+    const begin = (e: TouchEvent) => {
       const pair = fingers(e);
-      if (!pair || gesture) {
+      if (!pair) {
         return;
       }
       const mid = local(midpoint(pair[0], pair[1]));
+      const zoomNow = pendingZoom.current ?? zoomRef.current;
       gesture = {
-        startZoom: zoomRef.current,
+        startZoom: zoomNow,
         startDistance: Math.max(1, distance(pair[0], pair[1])),
         startMid: mid,
-        startScroll: { x: viewport.scrollLeft, y: viewport.scrollTop },
-        liveZoom: zoomRef.current,
+        startScroll: pendingScroll.current ?? { x: viewport.scrollLeft, y: viewport.scrollTop },
+        liveZoom: zoomNow,
         mid,
+        fingers: e.touches.length,
       };
+    };
+    // A finger more or less changes which two are measured: commit what was done and start over from here.
+    const onStart = (e: TouchEvent) => {
+      if (gesture) {
+        finish();
+      }
+      begin(e);
     };
     const onMove = (e: TouchEvent) => {
       const pair = fingers(e);
@@ -107,8 +130,9 @@ export function useBoardPinchZoom(
       paint(gesture);
     };
     const onEnd = (e: TouchEvent) => {
-      if (gesture && e.touches.length < 2) {
+      if (gesture && e.touches.length !== gesture.fingers) {
         finish();
+        begin(e);
       }
     };
 
@@ -125,13 +149,14 @@ export function useBoardPinchZoom(
       gesture = null;
       finish();
     };
-  }, [viewportRef, contentRef]);
+  }, [viewportRef, contentRef, enabled]);
 
   // The committed zoom has laid the board out at its new size; scroll the pinched spot back under the fingers.
   useLayoutEffect(() => {
     const viewport = viewportRef.current;
     const target = pendingScroll.current;
     pendingScroll.current = null;
+    pendingZoom.current = null;
     if (viewport && target) {
       viewport.scrollTo(target.x, target.y);
     }
