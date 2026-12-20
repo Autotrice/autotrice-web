@@ -5,7 +5,7 @@ Every prod release gets a codename: a mineral that no earlier release used, show
 [`scripts/release/codenames.mjs`](../scripts/release/codenames.mjs); add to it freely, but never remove a name that
 is used here.
 
-The **Promote** workflow takes the codename as an input, or picks the first unused mineral in alphabetical order. It
+The **Promote** workflow takes the codename as an input, or picks the first unused mineral in list order. It
 refuses a name that isn't on the list or is already used, here or in an earlier `prod-*` tag's annotation, and
 then opens a PR that adds the release's row below.
 

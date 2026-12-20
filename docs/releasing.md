@@ -89,8 +89,17 @@ type(scope): summary
 4. **Stage, automatic**: deploy that release to stage, verify provenance, smoke test.
 5. **Promote**: run the **Promote** workflow, optionally with a codename. It computes `X.Y.Z` at the release commit,
    refuses when there is nothing to release, pushes an annotated `prod-X.Y.Z` tag there with the codename, creates
-   the GitHub Release `Autotrice X.Y.Z (Codename)`, and opens the registry PR. By hand: `node scripts/release/semver.mjs version --ref <sha>`,
-   then `git tag prod-<version> <sha> && git push origin <tag>`.
+   the GitHub Release `Autotrice X.Y.Z (Codename)`, and opens the registry PR. A re-run after a later step failed
+   finishes the Release and the PR for the tag it already pushed. By hand:
+   ```
+   node scripts/release/semver.mjs version --channel prod --ref <sha>     # X.Y.Z
+   node scripts/release/codenames.mjs pick [<codename>]                    # the codename
+   git tag -a prod-X.Y.Z <sha> -m "Promote <release tag> to production" -m "Codename: <codename>"
+   git push origin prod-X.Y.Z
+   ```
+   The tag must be annotated: a lightweight tag carries no codename. Then create the GitHub Release
+   `Autotrice X.Y.Z (<codename>)` and add the registry row (`node scripts/release/codenames.mjs record X.Y.Z <codename>
+   <date>`) in a PR.
 6. **Prod**: the tag push starts **Deploy Prod**, which resolves the `@autotrice/web@` release at the promotion commit and calls `deploy.yml` with `environment: prod`. The `prod` environment's required reviewers must approve before anything is synced. The same provenance check and smoke test run again.
 
 Every deploy deploys the release tarball, never a branch checkout, so stage and prod run byte-identical, attested artifacts.

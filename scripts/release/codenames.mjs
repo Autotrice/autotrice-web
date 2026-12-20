@@ -7,11 +7,17 @@
 //
 // Usage:
 //   node scripts/release/codenames.mjs pick [<codename>] [--used <name>]...   validated name, or the next unused one
+//                                                                            (also skips every prod-* tag's codename)
+//   node scripts/release/codenames.mjs from-tag <tag>                        the codename in a tag's annotation, or ''
 //   node scripts/release/codenames.mjs record <version> <codename> <date>    append a row to the registry
+import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-/** The minerals a release may be named after. Append freely; never remove a name that a release used. */
+/**
+ * The minerals a release may be named after, picked in this order. Append freely (a new name is used after the ones
+ * above it); never remove or reorder a name that a release used.
+ */
 export const MINERALS = [
   'Agate', 'Alexandrite', 'Amazonite', 'Amethyst', 'Andalusite', 'Apatite', 'Aquamarine', 'Aragonite', 'Azurite',
   'Barite', 'Benitoite', 'Beryl', 'Bismuthinite', 'Bornite', 'Calcite', 'Carnelian', 'Celestine', 'Cerussite',
@@ -48,7 +54,7 @@ export function canonicalMineral(name) {
 }
 
 /**
- * Validates a requested codename, or suggests the first unused mineral in alphabetical order when none is given.
+ * Validates a requested codename, or suggests the first unused mineral in list order when none is given.
  * @returns {{codename: string} | {error: string}}
  */
 export function pickCodename(requested, used) {
@@ -63,7 +69,7 @@ export function pickCodename(requested, used) {
     }
     return { codename: mineral };
   }
-  const next = [...MINERALS].sort().find((m) => !taken.has(normalize(m)));
+  const next = MINERALS.find((m) => !taken.has(normalize(m)));
   return next ? { codename: next } : { error: 'Every mineral on the list is used: add more to scripts/release/codenames.mjs.' };
 }
 
@@ -95,10 +101,43 @@ export function codenameFromTagMessage(message) {
   return /^Codename:\s*(\S.*?)\s*$/m.exec(message ?? '')?.[1] ?? '';
 }
 
+/**
+ * The codename of a tag given `git for-each-ref --format='%(objecttype) %(contents)'` output: only an annotated tag
+ * carries one. A lightweight tag's contents are its commit's message, which must not be read as a codename.
+ */
+export function codenameFromRef(refOutput) {
+  const text = refOutput ?? '';
+  return text.startsWith('tag ') ? codenameFromTagMessage(text.slice(4)) : '';
+}
+
+function git(args) {
+  return execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+}
+
+/** The codename on one tag, or '' (lightweight or unannotated tag, or no such tag). */
+export function codenameOfTag(tag) {
+  try {
+    return codenameFromRef(git(['for-each-ref', `refs/tags/${tag}`, '--format=%(objecttype) %(contents)']));
+  } catch {
+    return '';
+  }
+}
+
+/** Codenames on every `prod-*` tag. */
+function prodTagCodenames() {
+  let tags = [];
+  try {
+    tags = git(['tag', '-l', 'prod-*']).split('\n').filter(Boolean);
+  } catch {
+    return [];
+  }
+  return tags.map(codenameOfTag).filter(Boolean);
+}
+
 function main(argv) {
   const [command, ...args] = argv;
   if (command === 'pick') {
-    const used = parseRegistry(readFileSync(REGISTRY, 'utf8')).map((r) => r.codename);
+    const used = [...parseRegistry(readFileSync(REGISTRY, 'utf8')).map((r) => r.codename), ...prodTagCodenames()];
     let requested = '';
     for (let i = 0; i < args.length; i++) {
       if (args[i] === '--used') used.push(args[++i] ?? '');
@@ -112,6 +151,14 @@ function main(argv) {
     console.log(result.codename);
     return 0;
   }
+  if (command === 'from-tag') {
+    if (!args[0]) {
+      console.error('Usage: codenames.mjs from-tag <tag>');
+      return 2;
+    }
+    console.log(codenameOfTag(args[0]));
+    return 0;
+  }
   if (command === 'record') {
     const [version, codename, date] = args;
     if (!version || !codename || !date) {
@@ -121,7 +168,7 @@ function main(argv) {
     writeFileSync(REGISTRY, appendRow(readFileSync(REGISTRY, 'utf8'), { version, codename, date }));
     return 0;
   }
-  console.error('Usage: codenames.mjs pick [<codename>] [--used <name>]... | record <version> <codename> <date>');
+  console.error('Usage: codenames.mjs pick [<codename>] [--used <name>]... | from-tag <tag> | record <version> <codename> <date>');
   return 2;
 }
 

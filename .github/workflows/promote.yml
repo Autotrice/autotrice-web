@@ -10,8 +10,8 @@ name: Promote
 #
 # The tag is pushed with PROMOTE_TOKEN (a PAT with contents: write) because
 # tags pushed with the default GITHUB_TOKEN do not trigger other workflows.
-# Manual alternative: node scripts/release/semver.mjs version --ref <sha>, then
-# git tag prod-<that version> <sha> && git push origin <tag>
+# Manual alternative: see "By hand" in docs/releasing.md (an annotated tag with a
+# `Codename:` line, then the Release and the registry row).
 
 on:
   workflow_dispatch:
@@ -24,6 +24,11 @@ on:
         description: "Mineral codename for this release (docs/release-codenames.md); empty picks the next unused one"
         required: false
         type: string
+
+# Two promotions at once would compute the same version and codename; the second waits for the first.
+concurrency:
+  group: promote
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -72,11 +77,26 @@ jobs:
           SHA="$(git rev-parse "$RELEASE_TAG^{commit}")"
 
           LAST_PROD_TAG="$(git tag -l 'prod-*' | sort -V | tail -n 1)"
-          if [ -n "$LAST_PROD_TAG" ]; then
-            if [ "$(git rev-parse "$LAST_PROD_TAG^{commit}")" = "$SHA" ]; then
-              echo "$LAST_PROD_TAG already points at $SHA; nothing new to promote" >&2
+          if [ -n "$LAST_PROD_TAG" ] && [ "$(git rev-parse "$LAST_PROD_TAG^{commit}")" = "$SHA" ]; then
+            # A re-run after the tag was pushed but a later step failed: finish the Release and registry PR for that
+            # tag, with the codename its annotation carries. Those steps skip whatever already exists.
+            CODENAME="$(node scripts/release/codenames.mjs from-tag "$LAST_PROD_TAG")"
+            if [ -z "$CODENAME" ]; then
+              echo "$LAST_PROD_TAG already points at $SHA and has no codename annotation; nothing to resume" >&2
               exit 1
             fi
+            {
+              echo "releaseTag=$RELEASE_TAG"
+              echo "promotionTag=$LAST_PROD_TAG"
+              echo "version=${LAST_PROD_TAG#prod-}"
+              echo "codename=$CODENAME"
+              echo "sha=$SHA"
+              echo "resume=true"
+            } >> "$GITHUB_OUTPUT"
+            echo "Resuming \`$LAST_PROD_TAG\` ($CODENAME): the tag already exists" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [ -n "$LAST_PROD_TAG" ]; then
             if ! git merge-base --is-ancestor "$LAST_PROD_TAG" "$SHA"; then
               echo "$RELEASE_TAG ($SHA) is not a descendant of $LAST_PROD_TAG; refusing to promote older code" >&2
               exit 1
@@ -90,13 +110,9 @@ jobs:
           fi
           PROMOTION_TAG="prod-$VERSION"
 
-          # Codename (#552): a listed mineral no earlier release used, by the registry or by a prod tag annotation.
-          USED_ARGS=()
-          for t in $(git tag -l 'prod-*'); do
-            used="$(git for-each-ref "refs/tags/$t" --format='%(contents)' | sed -n 's/^Codename:[[:space:]]*//p' | head -n 1)"
-            if [ -n "$used" ]; then USED_ARGS+=(--used "$used"); fi
-          done
-          CODENAME="$(node scripts/release/codenames.mjs pick "$CODENAME_INPUT" "${USED_ARGS[@]}")"
+          # Codename (#552): a listed mineral no earlier release used, by the registry or by a prod tag annotation
+          # (pick reads both).
+          CODENAME="$(node scripts/release/codenames.mjs pick "$CODENAME_INPUT")"
           if git rev-parse -q --verify "refs/tags/$PROMOTION_TAG" >/dev/null; then
             echo "$PROMOTION_TAG already exists" >&2
             exit 1
@@ -111,6 +127,7 @@ jobs:
           echo "Promoting \`$RELEASE_TAG\` (\`$SHA\`) as \`$PROMOTION_TAG\` ($CODENAME)" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Create and push promotion tag
+        if: steps.resolve.outputs.resume != 'true'
         env:
           PROMOTION_TAG: ${{ steps.resolve.outputs.promotionTag }}
           RELEASE_TAG: ${{ steps.resolve.outputs.releaseTag }}
@@ -134,8 +151,13 @@ jobs:
           CODENAME: ${{ steps.resolve.outputs.codename }}
         run: |
           set -eu
+          if gh release view "$PROMOTION_TAG" --json tagName >/dev/null 2>&1; then
+            echo "The $PROMOTION_TAG Release already exists" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           PREVIOUS="$(git tag -l 'prod-*' | grep -vx "$PROMOTION_TAG" | sort -V | tail -n 1)"
-          gh release create "$PROMOTION_TAG" --verify-tag --title "Autotrice $VERSION ($CODENAME)" \
+          # Latest goes to prod, explicitly: beta releases are not marked latest by release.yml either way.
+          gh release create "$PROMOTION_TAG" --verify-tag --latest --title "Autotrice $VERSION ($CODENAME)" \
             --generate-notes ${PREVIOUS:+--notes-start-tag "$PREVIOUS"}
 
       # The registry row lands through a PR into develop, so branch protection still applies. Until it merges, the
@@ -151,11 +173,20 @@ jobs:
           set -eu
           BRANCH="release/codename-$VERSION"
           git fetch origin develop
+          if git show origin/develop:docs/release-codenames.md | grep -q "^| $VERSION |"; then
+            echo "$VERSION is already in the registry on develop" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [ -n "$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')" ]; then
+            echo "The registry PR for $VERSION is already open" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           git switch -c "$BRANCH" origin/develop
           node scripts/release/codenames.mjs record "$VERSION" "$CODENAME" "$(date -u +%F)"
           git add docs/release-codenames.md
           git commit -m "docs(release): record $VERSION ($CODENAME) in the codename registry"
-          git push origin "$BRANCH"
+          # A branch left by an earlier failed run is replaced.
+          git push --force origin "$BRANCH"
           gh pr create --base develop --head "$BRANCH" \
             --title "docs(release): record $VERSION ($CODENAME) in the codename registry" \
             --body "Promote cut \`$PROMOTION_TAG\` with the codename **$CODENAME**. This adds its row to docs/release-codenames.md."
