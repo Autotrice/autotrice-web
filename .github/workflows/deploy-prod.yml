@@ -24,6 +24,7 @@ jobs:
     outputs:
       tag: ${{ steps.resolve.outputs.tag }}
       prodVersion: ${{ steps.resolve.outputs.prodVersion }}
+      codename: ${{ steps.resolve.outputs.codename }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -48,6 +49,9 @@ jobs:
           gh release view "$TAG" --json tagName >/dev/null
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "prodVersion=${GITHUB_REF_NAME#prod-}" >> "$GITHUB_OUTPUT"
+          # Promote writes `Codename: <mineral>` into the tag annotation (#552); older tags have none.
+          CODENAME="$(git for-each-ref "refs/tags/$GITHUB_REF_NAME" --format='%(contents)' | sed -n 's/^Codename:[[:space:]]*//p' | head -n 1)"
+          echo "codename=$CODENAME" >> "$GITHUB_OUTPUT"
           echo "Deploying \`$TAG\` to prod via \`$GITHUB_REF_NAME\`" >> "$GITHUB_STEP_SUMMARY"
 
   deploy:
@@ -61,3 +65,4 @@ jobs:
       environment: prod
       tag: ${{ needs.resolve.outputs.tag }}
       prod_version: ${{ needs.resolve.outputs.prodVersion }}
+      codename: ${{ needs.resolve.outputs.codename }}

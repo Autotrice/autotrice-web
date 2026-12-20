@@ -29,12 +29,16 @@ The app follows [Semantic Versioning](https://semver.org/). The version is deriv
 - Every commit since the tag counts, not just the first-parent line: `develop` moves into `main` with a merge
   commit, and feature PRs are squash-merged into `develop`, so each feature is one conventional commit.
 - The line started from `prod-5.5.0`, the last tag cut under the old commit-count scheme.
+- **Codenames**: each prod release is also named after a mineral no earlier release used, shown as
+  `v1.4.0 (Azurite)` in the client and as `Autotrice 1.4.0 (Azurite)` on its GitHub Release. Promote takes the
+  name as an input (or picks the next unused one), refuses a used or unlisted name, writes it into the tag
+  annotation, and opens a PR adding it to [the codename registry](release-codenames.md).
 
 The client shows the version (sign-in footer, Settings → About) and bug reports carry it. `prebuild.js` writes it
 into `build/version.json` next to the commit: the release workflow passes the beta version in, Cloudflare Pages
 builds of `develop` and `main` compute theirs from git (they need the full history and tags; a shallow clone builds
 without a version), and branch previews and local builds show the commit only. Deploying to prod rewrites the
-file to `X.Y.Z`, so the same tarball shows its beta version on stage and its release version on prod.
+file to `X.Y.Z` with the codename from the tag, so the same tarball shows its beta version on stage and its release version on prod.
 
 Check what the next release would be:
 
@@ -83,8 +87,9 @@ type(scope): summary
 2. **Libraries** (only when a library CHANGELOG changed, i.e. a Version PR was merged): publish to GitHub Packages.
 3. **App** (only when app inputs changed): compute the beta version, build `autotrice-web-<version>.tar.gz`, attest it, create the GitHub Release.
 4. **Stage, automatic**: deploy that release to stage, verify provenance, smoke test.
-5. **Promote**: run the **Promote** workflow. It computes `X.Y.Z` at the release commit, refuses when there is
-   nothing to release, and pushes `prod-X.Y.Z` there. By hand: `node scripts/release/semver.mjs version --ref <sha>`,
+5. **Promote**: run the **Promote** workflow, optionally with a codename. It computes `X.Y.Z` at the release commit,
+   refuses when there is nothing to release, pushes an annotated `prod-X.Y.Z` tag there with the codename, creates
+   the GitHub Release `Autotrice X.Y.Z (Codename)`, and opens the registry PR. By hand: `node scripts/release/semver.mjs version --ref <sha>`,
    then `git tag prod-<version> <sha> && git push origin <tag>`.
 6. **Prod**: the tag push starts **Deploy Prod**, which resolves the `@autotrice/web@` release at the promotion commit and calls `deploy.yml` with `environment: prod`. The `prod` environment's required reviewers must approve before anything is synced. The same provenance check and smoke test run again.
 
@@ -106,7 +111,7 @@ Create two GitHub environments, `stage` and `prod`, each with:
 Then:
 
 - On `prod`, add **required reviewers** so promotion cannot deploy without approval.
-- Add a `PROMOTE_TOKEN` repository secret: a PAT with `contents: write`, used by Promote to push the tag (tags pushed with the default `GITHUB_TOKEN` do not trigger other workflows).
+- Add a `PROMOTE_TOKEN` repository secret: a PAT with `contents: write` and `pull-requests: write`, used by Promote to push the tag, create the release and open the codename registry PR (tags pushed with the default `GITHUB_TOKEN` do not trigger other workflows).
 - Protect `prod-*` tags with a ruleset so only maintainers can push promotions.
 
 ### Cloudflare Pages instead of a droplet

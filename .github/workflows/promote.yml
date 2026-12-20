@@ -20,6 +20,10 @@ on:
         description: "Release tag to promote (defaults to the latest @autotrice/web@ release)"
         required: false
         type: string
+      codename:
+        description: "Mineral codename for this release (docs/release-codenames.md); empty picks the next unused one"
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -34,7 +38,7 @@ jobs:
           PROMOTE_TOKEN: ${{ secrets.PROMOTE_TOKEN }}
         run: |
           if [ -z "$PROMOTE_TOKEN" ]; then
-            echo "Set PROMOTE_TOKEN (a PAT with contents: write) so the promotion tag push can trigger Deploy Prod." >&2
+            echo "Set PROMOTE_TOKEN (a PAT with contents: write and pull-requests: write) so the promotion tag push can trigger Deploy Prod." >&2
             exit 1
           fi
 
@@ -50,6 +54,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ inputs.tag }}
+          CODENAME_INPUT: ${{ inputs.codename }}
         run: |
           set -eu
           if [ -z "$RELEASE_TAG" ]; then
@@ -84,6 +89,14 @@ jobs:
             exit 1
           fi
           PROMOTION_TAG="prod-$VERSION"
+
+          # Codename (#552): a listed mineral no earlier release used, by the registry or by a prod tag annotation.
+          USED_ARGS=()
+          for t in $(git tag -l 'prod-*'); do
+            used="$(git for-each-ref "refs/tags/$t" --format='%(contents)' | sed -n 's/^Codename:[[:space:]]*//p' | head -n 1)"
+            if [ -n "$used" ]; then USED_ARGS+=(--used "$used"); fi
+          done
+          CODENAME="$(node scripts/release/codenames.mjs pick "$CODENAME_INPUT" "${USED_ARGS[@]}")"
           if git rev-parse -q --verify "refs/tags/$PROMOTION_TAG" >/dev/null; then
             echo "$PROMOTION_TAG already exists" >&2
             exit 1
@@ -91,19 +104,58 @@ jobs:
           {
             echo "releaseTag=$RELEASE_TAG"
             echo "promotionTag=$PROMOTION_TAG"
+            echo "version=$VERSION"
+            echo "codename=$CODENAME"
             echo "sha=$SHA"
           } >> "$GITHUB_OUTPUT"
-          echo "Promoting \`$RELEASE_TAG\` (\`$SHA\`) as \`$PROMOTION_TAG\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "Promoting \`$RELEASE_TAG\` (\`$SHA\`) as \`$PROMOTION_TAG\` ($CODENAME)" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Create and push promotion tag
         env:
           PROMOTION_TAG: ${{ steps.resolve.outputs.promotionTag }}
           RELEASE_TAG: ${{ steps.resolve.outputs.releaseTag }}
           SHA: ${{ steps.resolve.outputs.sha }}
+          CODENAME: ${{ steps.resolve.outputs.codename }}
         run: |
           set -eu
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -a "$PROMOTION_TAG" -m "Promote $RELEASE_TAG to production" "$SHA"
+          # deploy-prod.yml reads the codename back from this annotation for the client's version.json.
+          git tag -a "$PROMOTION_TAG" -m "Promote $RELEASE_TAG to production" -m "Codename: $CODENAME" "$SHA"
           git push origin "$PROMOTION_TAG"
           echo "Pushed \`$PROMOTION_TAG\`; Deploy Prod now waits for approval." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Create the GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.PROMOTE_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          PROMOTION_TAG: ${{ steps.resolve.outputs.promotionTag }}
+          VERSION: ${{ steps.resolve.outputs.version }}
+          CODENAME: ${{ steps.resolve.outputs.codename }}
+        run: |
+          set -eu
+          PREVIOUS="$(git tag -l 'prod-*' | grep -vx "$PROMOTION_TAG" | sort -V | tail -n 1)"
+          gh release create "$PROMOTION_TAG" --verify-tag --title "Autotrice $VERSION ($CODENAME)" \
+            --generate-notes ${PREVIOUS:+--notes-start-tag "$PREVIOUS"}
+
+      # The registry row lands through a PR into develop, so branch protection still applies. Until it merges, the
+      # tag annotation above keeps the name from being picked again.
+      - name: Open the codename registry PR
+        env:
+          GH_TOKEN: ${{ secrets.PROMOTE_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          PROMOTION_TAG: ${{ steps.resolve.outputs.promotionTag }}
+          VERSION: ${{ steps.resolve.outputs.version }}
+          CODENAME: ${{ steps.resolve.outputs.codename }}
+        run: |
+          set -eu
+          BRANCH="release/codename-$VERSION"
+          git fetch origin develop
+          git switch -c "$BRANCH" origin/develop
+          node scripts/release/codenames.mjs record "$VERSION" "$CODENAME" "$(date -u +%F)"
+          git add docs/release-codenames.md
+          git commit -m "docs(release): record $VERSION ($CODENAME) in the codename registry"
+          git push origin "$BRANCH"
+          gh pr create --base develop --head "$BRANCH" \
+            --title "docs(release): record $VERSION ($CODENAME) in the codename registry" \
+            --body "Promote cut \`$PROMOTION_TAG\` with the codename **$CODENAME**. This adds its row to docs/release-codenames.md."
