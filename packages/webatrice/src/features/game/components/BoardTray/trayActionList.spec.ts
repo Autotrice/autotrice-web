@@ -17,6 +17,13 @@ describe('buildTrayActions', () => {
     ]);
   });
 
+  it('enables repeat-token only once a token has been created', () => {
+    const find = (hasLastToken: boolean) => buildTrayActions({ canAct: true, canRoll: true, deckCount: 40, hasLastToken })
+      .find((a) => a.id === 'repeatToken')!;
+    expect(find(false).disabled).toBe(true);
+    expect(find(true).disabled).toBe(false);
+  });
+
   it('disables library actions on an empty library and shuffling a single card', () => {
     expect(disabledById({ canAct: true, canRoll: true, deckCount: 0, hasLastToken: true })).toMatchObject({
       untapAll: false,

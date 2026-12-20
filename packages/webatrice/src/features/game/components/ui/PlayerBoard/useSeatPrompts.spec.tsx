@@ -212,4 +212,15 @@ describe('useSeatPrompts', () => {
     act(() => result.current.openCreateTokenDialog());
     expect(vi.mocked(dialogs.openCreateToken).mock.calls[1][0]!.initial).toEqual(token);
   });
+
+  it('creates the requested quantity and remembers the token without the count', () => {
+    const { result, dialogs, cardCommands } = setup();
+    const token = { name: 'Goblin', color: 'r', pt: '1/1', annotation: '', destroyOnZoneChange: true, faceDown: false };
+
+    act(() => result.current.openCreateTokenDialog());
+    act(() => vi.mocked(dialogs.openCreateToken).mock.calls[0][0]!.onSubmit!({ ...token, count: 3 }));
+    expect(cardCommands.createToken).toHaveBeenCalledTimes(3);
+    expect(cardCommands.createToken).toHaveBeenCalledWith(token);
+    expect(result.current.lastToken).toEqual(token);
+  });
 });

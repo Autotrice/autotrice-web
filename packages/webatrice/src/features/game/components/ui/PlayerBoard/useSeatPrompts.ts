@@ -21,6 +21,7 @@ import type {
   PlayerCounterCommands,
   PlayerZoneCommands,
 } from './playerBoard.types';
+import { clampTokenCount } from '../../../dialogs/CreateTokenDialog/useCreateTokenDialog';
 import { MAX_COUNTER_VALUE } from './counterLimits';
 import { toRecipient } from './revealRecipient';
 import type { SeatCardMeta } from './useSeatCardMetadata';
@@ -223,9 +224,12 @@ export function useSeatPrompts({
     })), [openPrompt, cardCommands, t]);
   const openCreateTokenDialog = () => openCreateToken({
     initial: lastToken,
-    onSubmit: (token) => {
+    onSubmit: ({ count, ...token }) => {
       setLastToken(token);
-      cardCommands.createToken(token);
+      const copies = clampTokenCount(count ?? 1);
+      for (let i = 0; i < copies; i++) {
+        cardCommands.createToken(token);
+      }
     },
   });
 
