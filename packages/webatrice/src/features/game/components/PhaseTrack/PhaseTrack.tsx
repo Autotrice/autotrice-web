@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 
 import { Phase, games } from '@autotrice/data';
-import type { MenuAnchor } from '@app/components';
+import { TOUCH_ROW_H, type MenuAnchor } from '@app/components';
 import { useAppSelector } from '@app/store';
 import { cx } from '@app/utils';
 
@@ -191,6 +191,7 @@ export default function PhaseTrack() {
           title={canAdvancePhase ? title : t('PhaseTrack.activePlayerOnly')}
           className={cx(
             'flex h-[26px] shrink-0 items-center gap-1 whitespace-nowrap rounded-ui-sm px-[7px] text-[11.5px] font-medium',
+            TOUCH_ROW_H,
             'board-motion transition-colors',
             HOLDABLE,
             GAME_FOCUS_RING,
@@ -309,6 +310,7 @@ export default function PhaseTrack() {
             title={canAdvancePhase ? t('PhaseTrack.combatTitle') : t('PhaseTrack.activePlayerOnly')}
             className={cx(
               'flex h-[26px] shrink-0 items-center gap-1 whitespace-nowrap rounded-ui-sm px-[7px] text-[11.5px] font-medium',
+              TOUCH_ROW_H,
               'board-motion transition-colors',
               HOLDABLE,
               GAME_FOCUS_RING,

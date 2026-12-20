@@ -211,7 +211,7 @@ export default function TurnBar() {
               title={t('TurnBar.toggleDock')}
               onClick={toggleDockDrawer}
               className={cx(
-                'flex h-8 shrink-0 items-center gap-1 rounded-ui-sm border border-border-subtle bg-bg-elevated px-2',
+                'flex h-8 shrink-0 items-center gap-1 rounded-ui-sm border border-border-subtle bg-bg-elevated px-2 coarse:h-10',
                 'text-xs font-medium text-text-secondary hover:border-accent/60 hover:text-text-primary touch-manipulation',
                 dockDrawerOpen && 'border-accent bg-accent/15 text-accent-bright',
                 GAME_FOCUS_RING,
