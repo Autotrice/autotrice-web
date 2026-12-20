@@ -18,6 +18,8 @@ Claude does not auto-load them: read the one matching the area you edit, not all
 | any `*.spec.ts` | the matching `*-testing.instructions.md` |
 
 Rules UI principles: `docs/rules-design-approach.md`.
+What to work on first: open issues by priority label (`p0:urgent` drops everything); `docs/labels.md` also says
+how to label untagged issues.
 
 ## Don't read
 `node_modules/`, `dist/`, `build/`, `.turbo/`, `vendor/`, `package-lock.json`,
