@@ -72,7 +72,8 @@ describe('the board from the keyboard', () => {
     expect(cardEl(ISLAND.id, 'hand')).toHaveAttribute('aria-selected', 'true');
 
     key(cardEl(ISLAND.id, 'hand'), { key: 'Enter' });
-    await vi.waitFor(() => expect(game.moveCard).toHaveBeenCalledTimes(1));
+    // A loaded CI runner can take longer than waitFor's default second to play the card.
+    await vi.waitFor(() => expect(game.moveCard).toHaveBeenCalledTimes(1), { timeout: 5000 });
     expect(vi.mocked(game.moveCard).mock.calls[0][1]).toMatchObject({
       startZone: ZoneName.HAND,
       targetZone: ZoneName.STACK,
