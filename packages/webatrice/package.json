@@ -6,6 +6,7 @@
     "dev": "vite",
     "preview": "vite preview",
     "build": "vite build",
+    "prebuild:e2e": "node prebuild.js",
     "build:e2e": "vite build --mode e2etest",
     "lint": "eslint src integration e2e layout-tests scripts public/preflight.js --max-warnings 0",
     "lint:fix": "eslint src integration e2e layout-tests scripts public/preflight.js --fix",
