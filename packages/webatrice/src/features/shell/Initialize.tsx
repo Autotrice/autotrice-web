@@ -39,7 +39,7 @@ const Initialize = () => {
       <Layout>
         <Root className={'Initialize ' + classes.root}>
           <div className='Initialize-content'>
-            <AppLogo />
+            <AppLogo className="h-[60px] w-[60px]" />
             <Typography variant="subtitle1" className='subtitle'>{ t('Initialize.title') }</Typography>
             <Trans
               i18nKey="Initialize.subtitle"
