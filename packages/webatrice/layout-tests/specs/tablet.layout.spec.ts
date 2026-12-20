@@ -84,7 +84,9 @@ for (const tablet of TABLETS) {
           const pinnedOffscreen = measured
             .filter((b) => b.testId === 'next-phase-button' || b.testId === 'pass-turn-button')
             .filter((b) => b.right > Math.min(window.innerWidth, turnBarRight) + 1)
-            .map((b) => b.label);
+            // Numbers in the failure say whether the bar overflows or the control is just past its edge.
+            .map((b) => `${b.label}: right ${Math.round(b.right)}, bar right ${Math.round(turnBarRight)}, `
+              + `bar overflow ${turnBar ? turnBar.scrollWidth - turnBar.clientWidth : 0}, window ${window.innerWidth}`);
           const routes = document.querySelector('.AppShell-routes');
           return {
             coarse: window.matchMedia('(pointer: coarse)').matches,
