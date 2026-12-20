@@ -28,6 +28,8 @@ const MANY_LEGENDS_POOL: SetPool = { ...POOL, rare: [...POOL.rare, ...legends(10
 
 const BACKGROUND_POOL: SetPool = { ...POOL, uncommon: [...POOL.uncommon, BACKGROUND] };
 
+const NO_BASICS_POOL: SetPool = { ...POOL, basics: [] };
+
 describe('commanderPackRecipe', () => {
   it('is a 20-card recipe with a legend slot when the pool has a legendary creature', () => {
     const recipe = commanderPackRecipe({ setCode: 'tst', pool: POOL });
@@ -67,6 +69,13 @@ describe('commanderPackRecipe', () => {
     expect(recipe.slots.reduce((count, slot) => count + slot.count, 0)).toBe(20);
     expect(recipe.slots.find((slot) => slot.role === 'legend')?.count).toBe(1);
     expect(recipe.slots.find((slot) => slot.role === 'background')?.count).toBe(1);
+  });
+
+  it('stays 20 cards when the pool has no basic lands', () => {
+    const recipe = commanderPackRecipe({ setCode: 'tst', pool: NO_BASICS_POOL });
+    expect(recipe.slots.reduce((count, slot) => count + slot.count, 0)).toBe(20);
+    expect(recipe.slots.map((slot) => slot.role)).not.toContain('basic');
+    expect(openCommanderPack({ setCode: 'tst', pool: NO_BASICS_POOL, rng: seededRng(5) })).toHaveLength(20);
   });
 });
 
