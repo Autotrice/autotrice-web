@@ -142,6 +142,32 @@ describe('usePhaseBar', () => {
       .toBeLessThan(vi.mocked(webClient.request.game.setCardAttr).mock.invocationCallOrder[0]);
   });
 
+  it('handlePassAndUntap leaves the untap to a server that runs the turn start (#2013)', () => {
+    const state = stateWith();
+    state.games[1].info = { ...state.games[1].info, rulesCapabilities: 1n << 11n };
+    const { result, webClient } = setup({ gamesState: state });
+
+    expect(result.current.serverTurnStart).toBe(true);
+    act(() => {
+      result.current.handlePassAndUntap();
+    });
+
+    expect(webClient.request.game.nextTurn).toHaveBeenCalledWith(1);
+    expect(webClient.request.game.setCardAttr).not.toHaveBeenCalled();
+  });
+
+  it('handleUntapAll still untaps on demand when the server runs the turn start', () => {
+    const state = stateWith();
+    state.games[1].info = { ...state.games[1].info, rulesCapabilities: 1n << 11n };
+    const { result, webClient } = setup({ gamesState: state });
+
+    act(() => {
+      result.current.handleUntapAll();
+    });
+
+    expect(webClient.request.game.setCardAttr).toHaveBeenCalledWith(1, expect.objectContaining({ cardId: -1 }));
+  });
+
   it('handleReverseTurn sends Command_ReverseTurn, off turn too', () => {
     const { result, webClient } = setup({ gamesState: stateWith({ activePlayerId: 2 }) });
 
