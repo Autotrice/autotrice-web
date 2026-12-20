@@ -50,7 +50,13 @@ jobs:
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "prodVersion=${GITHUB_REF_NAME#prod-}" >> "$GITHUB_OUTPUT"
           # Promote writes `Codename: <mineral>` into the tag annotation (#552); older tags have none.
-          CODENAME="$(node scripts/release/codenames.mjs from-tag "$GITHUB_REF_NAME")"
+          # Parsed here, not with scripts/release/codenames.mjs: this checkout is the release commit, which may predate
+          # the script. Only an annotated tag has a codename; a lightweight tag's contents are a commit message.
+          CODENAME=""
+          if [ "$(git for-each-ref "refs/tags/$GITHUB_REF_NAME" --format='%(objecttype)')" = "tag" ]; then
+            CODENAME="$(git for-each-ref "refs/tags/$GITHUB_REF_NAME" --format='%(contents)' \
+              | sed -n 's/^Codename:[[:space:]]*//p' | head -n 1)"
+          fi
           echo "codename=$CODENAME" >> "$GITHUB_OUTPUT"
           echo "Deploying \`$TAG\` to prod via \`$GITHUB_REF_NAME\`" >> "$GITHUB_STEP_SUMMARY"
 

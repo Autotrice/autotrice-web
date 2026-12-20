@@ -156,7 +156,7 @@ jobs:
             exit 0
           fi
           PREVIOUS="$(git tag -l 'prod-*' | grep -vx "$PROMOTION_TAG" | sort -V | tail -n 1)"
-          # Latest goes to prod, explicitly: beta releases are not marked latest by release.yml either way.
+          # Latest goes to prod. A later beta release (release.yml) may take the badge back until the next promotion.
           gh release create "$PROMOTION_TAG" --verify-tag --latest --title "Autotrice $VERSION ($CODENAME)" \
             --generate-notes ${PREVIOUS:+--notes-start-tag "$PREVIOUS"}
 
