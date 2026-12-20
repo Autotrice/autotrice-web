@@ -15,7 +15,8 @@ import { navRailLink } from '../pages';
 // pinned 3.0 release the spec stops after the save.
 const SERVER_IS_3_1 = /master|3\.1/.test(process.env.SERVATRICE_IMAGE ?? '');
 
-test('create, fill, save and share a deck with the keyboard only', async ({ page }) => {
+test('create, fill, save and share a deck with the keyboard only', async ({ browserName, page }) => {
+  test.fixme(browserName === 'webkit', 'Fails only in WebKit: Autotrice/autotrice-web#585');
   test.setTimeout(120_000);
   await registerAndReachRooms(page);
   await navRailLink(page, 'Decks').click();
@@ -31,9 +32,10 @@ test('create, fill, save and share a deck with the keyboard only', async ({ page
 
   const search = page.getByRole('textbox', { name: 'Search cards' });
   const results = page.getByRole('region', { name: 'Search results' });
+  const forestResult = () => results.getByRole('listitem').filter({ has: page.getByText('Forest', { exact: true }) });
   await tabTo(page, search);
   await page.keyboard.type('Fore');
-  await expect(results.getByRole('listitem').filter({ hasText: 'Forest' })).toHaveAttribute('aria-current', 'true');
+  await expect(forestResult()).toHaveAttribute('aria-current', 'true');
   await expect(page.getByText('Forest highlighted')).toBeAttached();
   await page.keyboard.press('Enter');
   const forest = page.getByRole('row', { name: /× Forest$/ });
@@ -61,7 +63,7 @@ test('create, fill, save and share a deck with the keyboard only', async ({ page
 
   await tabTo(page, search);
   await expect(search).toHaveValue('Fore');
-  await expect(results.getByRole('listitem').filter({ hasText: 'Forest' })).toHaveAttribute('aria-current', 'true');
+  await expect(forestResult()).toHaveAttribute('aria-current', 'true');
   await page.keyboard.press('Control+Enter');
   await expect(page.getByText('Added Forest to the sideboard')).toBeAttached();
   await expect(page.getByRole('row', { name: '1 × Forest' })).toBeVisible();

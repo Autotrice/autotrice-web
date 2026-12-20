@@ -29,7 +29,8 @@ async function confirmRestore(button: HTMLElement) {
   });
 }
 
-describe('Settings', () => {
+// Each test renders the whole Settings page; on a loaded CI runner one can pass 15 s (one took 20.5 s), hence the longer limit.
+describe('Settings', { timeout: 40_000 }, () => {
   beforeEach(() => {
     settingsStore.reset();
   });

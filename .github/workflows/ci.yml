@@ -310,7 +310,7 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
 
-      # `webatrice build` below triggers prebuild via its lifecycle hook.
+      # `webatrice build:e2e` below triggers prebuild via its prebuild:e2e lifecycle hook.
       - name: Install packages (skip prebuild)
         uses: ./.github/actions/install-packages
         with:
@@ -329,7 +329,7 @@ jobs:
         uses: ./.github/actions/build-libraries
 
       - name: Build app
-        run: npm run -w @autotrice/web build
+        run: npm run -w @autotrice/web build:e2e
 
       - name: Start Servatrice (pulls ghcr.io/cockatrice/servatrice)
         run: npm run -w @autotrice/web test:e2e:up

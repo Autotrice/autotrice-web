@@ -7,7 +7,9 @@ export { ZoneName, isBuiltinZone } from './zoneNames';
 export type { ZoneNameValue } from './zoneNames';
 export { moveTargetPlayerId } from './commands/game/bulk';
 export type { CardLocation, BulkMoveDestination, JudgeTarget } from './commands/game/bulk';
-export type { CardSupport, CardAbility, CardAltCost, CardSupportToken, CardSupportStatus, QueryCardSupportArgs } from './commands/game/queryCardSupport';
+export type {
+  CardSupport, CardAbility, CardAltCost, CardSupportToken, CardSupportStatus, QueryCardSupportArgs,
+} from './commands/game/queryCardSupport';
 export { peekCardSupport } from './commands/game/queryCardSupport';
 export type { SubmitPriorityDeckArgs, SubmitPriorityDeckResult } from './commands/session/submitPriorityDeck';
 export type { SubmitIssueReportArgs, SubmitIssueReportResult } from './commands/session/submitIssueReport';
