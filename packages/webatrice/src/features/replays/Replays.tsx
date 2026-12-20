@@ -86,7 +86,7 @@ function Replays() {
         }}
       />
 
-      <div className="flex min-h-0 flex-1 gap-gap px-pad pb-pad">
+      <div className="flex min-h-0 flex-1 flex-col gap-gap px-pad pb-pad lg:flex-row">
         <ReplayList library={library} />
         <ReplayDetail library={library} preview={preview} />
       </div>

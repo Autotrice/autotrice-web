@@ -132,7 +132,10 @@ function ReplayList({ library }: ReplayListProps) {
 
   return (
     <aside
-      className="flex w-[400px] shrink-0 flex-col rounded-ui-lg border border-border-subtle bg-bg-surface"
+      className={[
+        'flex w-full max-h-[45%] shrink-0 flex-col rounded-ui-lg border border-border-subtle bg-bg-surface',
+        'lg:max-h-none lg:w-[400px]',
+      ].join(' ')}
       aria-label={t('Replays.list.label')}
     >
       <div className="flex flex-col gap-2 border-b border-border-subtle p-3">
