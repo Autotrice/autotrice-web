@@ -44,9 +44,14 @@ export function useHoverZoomTarget(zoom: HoverZoom | null): HoverZoom | null {
   const [pressed, setPressed] = useState(false);
   const visible = useRef(false);
   const hiddenAt = useRef(Number.NEGATIVE_INFINITY);
+  // A finger tap asks for the zoom on purpose (#574): it shows at once instead of after the hover delay.
+  const lastPointerType = useRef<string>('mouse');
 
   useEffect(() => {
-    const down = () => setPressed(true);
+    const down = (event: PointerEvent) => {
+      lastPointerType.current = event.pointerType ?? 'mouse';
+      setPressed(true);
+    };
     const up = () => setPressed(false);
     window.addEventListener('pointerdown', down, true);
     window.addEventListener('pointerup', up, true);
@@ -90,7 +95,11 @@ export function useHoverZoomTarget(zoom: HoverZoom | null): HoverZoom | null {
       visible.current = true;
       setShown(active);
     };
-    if (visible.current || performance.now() - hiddenAt.current < HOVER_ZOOM_GRACE_MS) {
+    if (
+      visible.current
+      || lastPointerType.current === 'touch'
+      || performance.now() - hiddenAt.current < HOVER_ZOOM_GRACE_MS
+    ) {
       show();
       return;
     }

@@ -7,7 +7,7 @@ import { CardImage } from '@app/components';
 import { cardImageUrlByIdOrExactName } from '@app/services';
 import { useArtPacks } from '@app/hooks';
 
-import { useCardPreviewActions } from '../CardPreviewContext';
+import { anchorOf, useCardPreviewActions } from '../CardPreviewContext';
 import { usePlayerSeatContext } from '../PlayerBoard/PlayerSeatContext';
 import { useSeatPiles } from './useSeatPiles';
 import CommandZonePile from './CommandZonePile';
@@ -24,6 +24,7 @@ import {
 import Card from '../SeatCard/SeatCard';
 import { GAME_FOCUS_RING } from '../focusRing';
 import { OVER_ART_SHADOW } from '../seatColors/seatColors';
+import { withTouchTap } from '../../../hooks/touchGesture';
 
 /**
  * Full-size zone box matching the Library footprint but WITHOUT the card back
@@ -85,7 +86,9 @@ const LargeZoneBox = forwardRef<
               }
               data-arrow-anchor-zone={arrowAnchorZone}
               {...pileProps}
-              onPointerDown={onPointerDown}
+              onPointerDown={topCard
+                ? withTouchTap(onPointerDown, (el) => setHoveredCard(topCard ?? null, anchorOf(el)))
+                : onPointerDown}
               onMouseEnter={topCard ? () => setHoveredCard(topCard) : undefined}
               className={`relative rounded-md border border-border-subtle bg-bg-base/60 overflow-hidden select-none ${GAME_FOCUS_RING}`}
               style={{

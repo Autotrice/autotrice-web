@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
+import { useCallback, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Crown, Sparkles } from 'lucide-react';
 
@@ -11,7 +11,7 @@ import { cx } from '@app/utils';
 
 import { SEAT_DROP_PRIORITY, type SeatDropTarget, type SeatZone } from '../../../hooks/seatDropPlan';
 import { ContextMenuPopup, contextMenuAnchor, type ContextMenuItem } from '../../context-menus/ContextMenu/ContextMenu';
-import { useCardPreviewActions } from '../CardPreviewContext';
+import { anchorOf, useCardPreviewActions } from '../CardPreviewContext';
 import { useCanActFor } from '../CardVisualStateContext';
 import { COMMAND_ZONE } from '../GameBoardCell/useCommanderCommands';
 import { useGameReadOnly } from '../GameReadOnlyContext';
@@ -24,6 +24,7 @@ import { OVER_ART_SHADOW } from '../seatColors/seatColors';
 import { INFO_GAP_EM } from '../seatFit';
 import UndercityTracker from '../Undercity/UndercityTracker';
 import { getPlayerUndercityState, isDungeonCommandCard } from '../Undercity/undercityData';
+import { withTouchTap } from '../../../hooks/touchGesture';
 
 const COMMAND_SEAT_ZONE: SeatZone = { kind: 'custom', name: COMMAND_ZONE };
 const COMMAND_DROP_TARGET: SeatDropTarget = { zone: 'custom', name: COMMAND_ZONE };
@@ -137,9 +138,10 @@ export default function CommandZonePile({ compact = false }: { compact?: boolean
       'aria-haspopup': canAct ? ('menu' as const) : undefined,
       'data-command-card': card.id,
       onMouseEnter: () => setHoveredCard(card),
-      onPointerDown: canAct
-        ? (e: PointerEvent<HTMLElement>) => startDrag(e, [card], () => moveTo(card, ZoneName.STACK))
-        : undefined,
+      onPointerDown: withTouchTap<HTMLElement>(
+        canAct ? (e) => startDrag(e, [card], () => moveTo(card, ZoneName.STACK)) : undefined,
+        (el) => setHoveredCard(card, anchorOf(el)),
+      ),
       onClick: canAct ? undefined : viewZone,
       onContextMenu: (event: MouseEvent<HTMLElement>) => {
         event.preventDefault();
