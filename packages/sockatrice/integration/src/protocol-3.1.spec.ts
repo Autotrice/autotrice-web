@@ -242,6 +242,7 @@ describe('Cockatrice 3.1 protocol', () => {
 
     expect(getMockResponse().game.gameLogNotice).toHaveBeenCalledWith(
       12, 3, Data.Event_GameLogNotice_NoticeType.UNDO_DRAW_FAILED,
+      { cardId: -1, cardName: '', zoneName: '', value: 0, reason: '', sourceCardId: -1 },
     );
   });
 

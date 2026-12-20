@@ -390,7 +390,7 @@ describe('game', () => {
       ext: Data.Event_SetActivePlayer_ext,
       value: create(Data.Event_SetActivePlayerSchema, { activePlayerId: 2 }),
     }));
-    expect(getMockResponse().game.activePlayerSet).toHaveBeenCalledWith(42, 2);
+    expect(getMockResponse().game.activePlayerSet).toHaveBeenCalledWith(42, 2, undefined);
 
     deliverMessage(buildGameEventMessage({
       gameId: 42,
