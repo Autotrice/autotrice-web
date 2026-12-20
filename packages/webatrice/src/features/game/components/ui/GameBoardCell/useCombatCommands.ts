@@ -30,12 +30,26 @@ export interface CombatCommands {
 // The pending unforced combat declarations and confirmations per game, keyed by what each one
 // sends and kept in the order they were sent. When the server refuses one of them and the player
 // picks "Declare anyway", every pending entry is resent with `force`. Any other combat command
-// drops them all, so a retry always matches the commands the refusal answered.
+// drops them all, and so does a change of combat step or turn, so a retry always matches the
+// commands the refusal answered.
 //
 // Re-sending an already-accepted declaration with `force` is assumed idempotent on the server:
 // declarations are set-style (Servatrice's declareAttacker/declareBlocker call setAttack/setBlocker,
 // and an existing block is a no-op), so replaying one the server took the first time changes nothing.
 const forceRetries = new Map<number, Map<string, () => void>>();
+
+// The combat step each game's pending retries belong to. A new step (or turn) drops them, so a
+// refusal in declare attackers never replays last turn's blocks or their confirmation.
+const forceRetrySteps = new Map<number, string>();
+
+/** Drops the pending retries when the combat step (or turn) they belong to has changed. */
+export function syncCombatForceRetryStep(gameId: number | undefined, stepKey: string): void {
+  if (gameId == null || forceRetrySteps.get(gameId) === stepKey) {
+    return;
+  }
+  forceRetrySteps.set(gameId, stepKey);
+  forceRetries.delete(gameId);
+}
 
 export function hasCombatForceRetry(gameId: number | undefined): boolean {
   return gameId != null && (forceRetries.get(gameId)?.size ?? 0) > 0;
@@ -73,7 +87,8 @@ export function useCombatCommands(gameId: number | undefined): CombatCommands | 
     }
     const game = webClient.request.game;
     // Sends a command; when it is unforced, remembers how to send it again with force under the
-    // command's identity (a repeat of the same declaration replaces its entry).
+    // command's identity (a repeat of the same declaration replaces its entry and moves it to the
+    // end, so the replay follows the order of the latest commands).
     const sendForceable = (key: string, send: (force: boolean) => void, force: boolean) => {
       if (force) {
         forceRetries.get(gameId)?.delete(key);
@@ -83,6 +98,7 @@ export function useCombatCommands(gameId: number | undefined): CombatCommands | 
           retries = new Map();
           forceRetries.set(gameId, retries);
         }
+        retries.delete(key);
         retries.set(key, () => send(true));
       }
       send(force);
@@ -94,7 +110,7 @@ export function useCombatCommands(gameId: number | undefined): CombatCommands | 
     return {
       declareAttacker: (cardId, defenderPlayerId, defenderCardId, force) =>
         sendForceable(
-          `attacker:${cardId}:${defenderPlayerId}:${defenderCardId}`,
+          `attacker:${cardId}`,
           (f) => game.declareAttacker(gameId, { cardId, defenderPlayerId, defenderCardId, force: f }),
           force,
         ),

@@ -10,6 +10,7 @@ import {
   clearCombatForceRetry,
   hasCombatForceRetry,
   runCombatForceRetry,
+  syncCombatForceRetryStep,
   useCombatCommands,
   type CombatCommands,
 } from '../components/ui/GameBoardCell/useCombatCommands';
@@ -126,6 +127,13 @@ export function useCombat(options: UseCombatOptions = {}): CombatApi {
   const players = game?.players;
   const localPlayerId = game?.localPlayerId;
   const isSpectator = game?.spectator ?? false;
+  const turnNumber = game?.turnNumber;
+
+  // Pending force retries belong to the combat step they were sent in; a new step or turn drops
+  // them so a refusal never replays an earlier step's declarations or confirmations.
+  useEffect(() => {
+    syncCombatForceRetryStep(gameId, `${activePlayerId ?? ''}:${phase ?? ''}:${turnNumber ?? ''}`);
+  }, [gameId, activePlayerId, phase, turnNumber]);
 
   const enabled = gameId != null && automate && started && !readOnly && !isSpectator && localPlayerId != null;
   const canDeclare = enabled
