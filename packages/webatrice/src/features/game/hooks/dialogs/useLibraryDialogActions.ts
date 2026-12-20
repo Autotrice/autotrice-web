@@ -56,7 +56,9 @@ export function useLibraryDialogActions({ env, set }: UseLibraryDialogActionsArg
               severity: 'info',
               action: {
                 label: t('Game.toast.undoDraw'),
-                onSelect: () => webClient.request.game.undoDraw(gameId),
+                onSelect: () => webClient.request.game.undoDraw(gameId, {
+                  onError: (code, _raw, failure) => reportFailure(failure, code, t('GameCommandFeedback.undoDrawFailed')),
+                }),
               },
             });
           },
@@ -70,9 +72,11 @@ export function useLibraryDialogActions({ env, set }: UseLibraryDialogActionsArg
     if (gameId == null) {
       return;
     }
-    webClient.request.game.undoDraw(gameId);
-    pushToast(t('Game.toast.drawUndone'), { severity: 'success' });
-  }, [gameId, webClient, pushToast, t]);
+    webClient.request.game.undoDraw(gameId, {
+      onError: (code, _raw, failure) => reportFailure(failure, code, t('GameCommandFeedback.undoDrawFailed')),
+      onSuccess: () => pushToast(t('Game.toast.drawUndone'), { severity: 'success' }),
+    });
+  }, [gameId, webClient, reportFailure, pushToast, t]);
 
   const handleRequestMoveTopCardToZone = useCallback(
     (targetZone: string, options?: { x?: number }) => {

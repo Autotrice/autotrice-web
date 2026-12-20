@@ -111,7 +111,9 @@ export function useGameShortcuts({
             severity: 'info',
             action: {
               label: t('Game.toast.undoDraw'),
-              onSelect: () => webClient.request.game.undoDraw(gameId),
+              onSelect: () => webClient.request.game.undoDraw(gameId, {
+                onError: (code, _raw, failure) => reportFailure(failure, code, t('GameCommandFeedback.undoDrawFailed')),
+              }),
             },
           });
         },

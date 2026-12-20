@@ -460,6 +460,14 @@ describe('Game commands — delegate to WebClient.instance.protobuf.sendGameComm
     expect(WebClient.instance.protobuf.sendGameCommand).toHaveBeenCalledWith(gameId, Command_UndoDraw_ext, expect.any(Object));
   });
 
+  it('undoDraw forwards command options when given', () => {
+    const onError = vi.fn();
+    undoDraw(gameId, { onError });
+    expect(WebClient.instance.protobuf.sendGameCommand).toHaveBeenCalledWith(
+      gameId, Command_UndoDraw_ext, expect.any(Object), { onError }
+    );
+  });
+
   it('declareAttacker sends the attacker, defender and flags', () => {
     declareAttacker(gameId, { cardId: 4, defenderPlayerId: 2, defenderCardId: -1, force: true });
     expect(WebClient.instance.protobuf.sendGameCommand).toHaveBeenCalledWith(

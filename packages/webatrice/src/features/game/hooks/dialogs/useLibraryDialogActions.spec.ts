@@ -6,6 +6,7 @@ import { I18nextProvider } from 'react-i18next';
 import { testI18n } from '../../../../__test-utils__/renderWithProviders';
 import { makeDialogTestEnv, makeDialogTestGame, makeSetterSpies } from '../../__test-utils__/dialogTestEnv';
 import gameText from '../../Game.i18n.json';
+import shortcutsText from '../useGameShortcuts.i18n.json';
 import type { PromptState } from './gameDialogs.types';
 import { useLibraryDialogActions } from './useLibraryDialogActions';
 
@@ -17,6 +18,7 @@ vi.mock('@app/components', async (importOriginal) => ({
 }));
 
 testI18n.addResourceBundle('en-US', 'translation', gameText, true, true);
+testI18n.addResourceBundle('en-US', 'translation', shortcutsText, true, true);
 
 function setup(deckCount = 40) {
   const { env, webClient } = makeDialogTestEnv(makeDialogTestGame({ deckCount }));
@@ -62,7 +64,9 @@ describe('useLibraryDialogActions', () => {
     expect(options).toMatchObject({ severity: 'info' });
     expect(options?.action?.label).toBe('Undo draw');
     options!.action!.onSelect();
-    expect(webClient.request.game.undoDraw).toHaveBeenCalledWith(1);
+    expect(webClient.request.game.undoDraw).toHaveBeenCalledWith(1, expect.objectContaining({
+      onError: expect.any(Function),
+    }));
   });
 
   it('toasts a successful undo draw', () => {
@@ -70,8 +74,29 @@ describe('useLibraryDialogActions', () => {
 
     result.current.handleRequestUndoDraw();
 
-    expect(webClient.request.game.undoDraw).toHaveBeenCalledWith(1);
+    expect(webClient.request.game.undoDraw).toHaveBeenCalledWith(1, expect.objectContaining({
+      onError: expect.any(Function),
+      onSuccess: expect.any(Function),
+    }));
+    expect(hoisted.pushToast).not.toHaveBeenCalled();
+
+    vi.mocked(webClient.request.game.undoDraw).mock.calls[0][1]!.onSuccess!();
     expect(hoisted.pushToast).toHaveBeenCalledExactlyOnceWith('Undid your last draw', { severity: 'success' });
+  });
+
+  it('shows the mapped refusal instead of an undo toast when the server refuses the undo', () => {
+    const { result, webClient } = setup();
+
+    result.current.handleRequestUndoDraw();
+    const options = vi.mocked(webClient.request.game.undoDraw).mock.calls[0][1]!;
+    hoisted.pushToast.mockClear();
+
+    options.onError!(8, {} as never);
+
+    expect(hoisted.pushToast).toHaveBeenCalledExactlyOnceWith('GameCommandFailure.notAllowed', {
+      severity: 'error',
+      sessionScoped: true,
+    });
   });
 
   it('shows the mapped refusal instead of a draw toast when the server refuses', () => {

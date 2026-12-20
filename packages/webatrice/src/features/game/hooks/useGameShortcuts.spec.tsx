@@ -18,12 +18,13 @@ import { CardAttribute } from '@autotrice/sockatrice/generated';
 import { allActionIds, defaults, ShortcutScope } from '@app/feature-widgets/shortcuts';
 import { makeReduxWebClientHookWrapper } from '../../../__test-utils__/makeHookWrapper';
 import gameText from '../Game.i18n.json';
+import shortcutsText from './useGameShortcuts.i18n.json';
 
 // The hook reads the real catalogs through the global i18next instance
 // (no provider here), so assertions can check the rendered sentence.
 void i18n.use(ICU).use(initReactI18next).init({
   lng: 'en-US',
-  resources: { 'en-US': { translation: gameText } },
+  resources: { 'en-US': { translation: { ...gameText, ...shortcutsText } } },
   interpolation: { escapeValue: false },
 });
 
@@ -285,7 +286,15 @@ describe('useGameShortcuts', () => {
     expect(toastOptions).toMatchObject({ severity: 'info' });
     expect(toastOptions?.action?.label).toBe('Undo draw');
     toastOptions!.action!.onSelect();
-    expect(webClient.request.game.undoDraw).toHaveBeenCalledWith(1);
+    expect(webClient.request.game.undoDraw).toHaveBeenCalledWith(1, expect.objectContaining({
+      onError: expect.any(Function),
+    }));
+    hoisted.pushToast.mockClear();
+    vi.mocked(webClient.request.game.undoDraw).mock.calls[0][1]!.onError!(99, {} as never);
+    expect(hoisted.pushToast).toHaveBeenCalledExactlyOnceWith('Couldn\'t undo your last draw.', {
+      severity: 'error',
+      sessionScoped: true,
+    });
   });
 
   it('toasts a refused draw', () => {
