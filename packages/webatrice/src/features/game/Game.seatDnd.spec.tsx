@@ -237,7 +237,9 @@ describe('seat drags on the game DnD coordinator', () => {
     const answer = (resolve: (name: string) => never) => {
       vi.mocked(catalog.lookupCard).mockImplementation(async (name: string) => resolve(name));
       vi.mocked(catalog.lookupCards).mockImplementation(async (inputs) =>
-        new Map(inputs.map((i) => { const n = typeof i === 'string' ? i : i.name; return [n, resolve(n)]; })) as never);
+        new Map(inputs.map((i) => {
+          const n = typeof i === 'string' ? i : i.name; return [n, resolve(n)];
+        })) as never);
       vi.mocked(catalog.lookupCardsCached).mockImplementation(async (names: string[]) =>
         new Map(names.map((n) => [n, resolve(n)])) as never);
     };
