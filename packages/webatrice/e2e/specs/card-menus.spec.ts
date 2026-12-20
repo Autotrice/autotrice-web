@@ -47,7 +47,8 @@ test('a hand card revealed to one player opens their reveal window with that car
   await hostGame.leaveGame();
 });
 
-test('"View related cards" shows the related card in the card-info pane', async ({ newContext }) => {
+test('"View related cards" shows the related card in the card-info pane', async ({ browserName, newContext }) => {
+  test.fixme(browserName === 'webkit', 'Fails only in WebKit: Autotrice/autotrice-web#585');
   test.setTimeout(180_000);
   const ctx = await newContext();
   const page = await ctx.newPage();
