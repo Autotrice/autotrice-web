@@ -66,6 +66,7 @@ import type {
   Event_MatchScore,
   Event_PrereleasePairings,
   Event_PrereleaseStandings,
+  Event_PrereleaseTradingWindow,
   Event_DraftStarted,
   Event_DraftState,
 } from '../generated';
@@ -294,6 +295,8 @@ export interface IGameResponse {
   prereleasePairings?(gameId: number, pairings: Event_PrereleasePairings): void;
   /** A prerelease event lobby: the standings changed. */
   prereleaseStandings?(gameId: number, standings: Event_PrereleaseStandings): void;
+  /** The host opened or closed the trading window. */
+  prereleaseTradingWindow?(gameId: number, open: boolean): void;
   /** A Draft Commander lobby: the host started the draft (set, pack count, seats). */
   draftStarted?(gameId: number, started: Event_DraftStarted): void;
   /** A Draft Commander lobby: the caller's pack, waiting state or finished pool. */

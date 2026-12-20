@@ -292,6 +292,17 @@ describe('GameLobby — prerelease event', () => {
     expect(screen.getByText('PrereleaseEventPanel.resultPending')).toBeInTheDocument();
   });
 
+  it('shows the trading window and lets the host toggle it', async () => {
+    const state = eventState();
+    state.games.games[1].tradingWindow = true;
+    const webClient = createMockWebClient() as unknown as WebClient;
+    renderWithProviders(<GameLobby gameId={1} />, { preloadedState: state, webClient });
+    expect(screen.getByRole('textbox', { name: 'PrereleaseEventPanel.trading.pool' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'PrereleaseEventPanel.trading.close' }));
+    expect(webClient.request.rooms.prereleaseTradingWindow).toHaveBeenCalledWith(1, 1, false);
+    await waitFor(() => expect(webClient.request.session.prereleasePoolGet).toHaveBeenCalledWith(1));
+  });
+
   it('shows the event code', () => {
     const state = eventState();
     state.games.games[1].info.prereleaseEventCode = 'ABC234';

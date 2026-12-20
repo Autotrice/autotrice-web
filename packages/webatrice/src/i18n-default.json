@@ -3266,6 +3266,7 @@
     "intro": "Pick a set to open a prerelease kit: {packs} booster packs and a foil promo. Tear the packs open, then build a 40-card deck from what you opened.",
     "introCommander": "Pick a set to open a prerelease kit: {packs} booster packs and a foil promo. Tear the packs open, then build a 100-card Commander deck from what you opened: pick a commander, stay in its colour identity, one copy of each non-basic.",
     "set": "Set",
+    "packs": "Packs",
     "loadingSets": "Loading sets…",
     "open": "Open packs",
     "opening": "Opening…",
@@ -5129,6 +5130,16 @@
     "omw": "OMW",
     "gw": "GW",
     "ogw": "OGW",
+    "trading": {
+      "title": "Trading window",
+      "hint": "Trade with your pod, then list your whole pool here, one card per line (\"2 Grunt\"). It replaces your pool, so cards you traded away are removed.",
+      "open": "Open trading window",
+      "close": "Close trading window",
+      "pool": "Your traded pool",
+      "submit": "Submit traded pool",
+      "saved": "Pool updated.",
+      "failed": "The server didn't take that pool. The window may be closed, or a line is invalid."
+    },
     "result": {
       "open": "Result",
       "edit": "Set the result for table {table}",
