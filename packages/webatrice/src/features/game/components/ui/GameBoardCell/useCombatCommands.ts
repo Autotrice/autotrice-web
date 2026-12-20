@@ -27,23 +27,34 @@ export interface CombatCommands {
   undoDamage(): void;
 }
 
-// The last unforced declaration or confirmation per game, resent with `force` when the server
-// refuses it and the player picks "Declare anyway". Any other combat command replaces it, so the
-// retry always matches the command the refusal answered.
-const forceRetries = new Map<number, () => void>();
+// The pending unforced combat declarations and confirmations per game, keyed by what each one
+// sends and kept in the order they were sent. When the server refuses one of them and the player
+// picks "Declare anyway", every pending entry is resent with `force`. Any other combat command
+// drops them all, so a retry always matches the commands the refusal answered.
+//
+// Re-sending an already-accepted declaration with `force` is assumed idempotent on the server:
+// declarations are set-style (Servatrice's declareAttacker/declareBlocker call setAttack/setBlocker,
+// and an existing block is a no-op), so replaying one the server took the first time changes nothing.
+const forceRetries = new Map<number, Map<string, () => void>>();
 
 export function hasCombatForceRetry(gameId: number | undefined): boolean {
-  return gameId != null && forceRetries.has(gameId);
+  return gameId != null && (forceRetries.get(gameId)?.size ?? 0) > 0;
 }
 
-/** Resends the last refused combat command with `force`. Returns false when there is nothing to resend. */
+/**
+ * Resends every pending combat command with `force`, in the order they were sent.
+ * Returns false when there is nothing to resend.
+ */
 export function runCombatForceRetry(gameId: number | undefined): boolean {
-  const retry = gameId != null ? forceRetries.get(gameId) : undefined;
-  if (gameId == null || !retry) {
+  const retries = gameId != null ? forceRetries.get(gameId) : undefined;
+  if (gameId == null || !retries || retries.size === 0) {
     return false;
   }
+  const pending = [...retries.values()];
   forceRetries.delete(gameId);
-  retry();
+  for (const retry of pending) {
+    retry();
+  }
   return true;
 }
 
@@ -61,12 +72,18 @@ export function useCombatCommands(gameId: number | undefined): CombatCommands | 
       return undefined;
     }
     const game = webClient.request.game;
-    // Sends a command; when it is unforced, remembers how to send it again with force.
-    const sendForceable = (send: (force: boolean) => void, force: boolean) => {
+    // Sends a command; when it is unforced, remembers how to send it again with force under the
+    // command's identity (a repeat of the same declaration replaces its entry).
+    const sendForceable = (key: string, send: (force: boolean) => void, force: boolean) => {
       if (force) {
-        forceRetries.delete(gameId);
+        forceRetries.get(gameId)?.delete(key);
       } else {
-        forceRetries.set(gameId, () => send(true));
+        let retries = forceRetries.get(gameId);
+        if (!retries) {
+          retries = new Map();
+          forceRetries.set(gameId, retries);
+        }
+        retries.set(key, () => send(true));
       }
       send(force);
     };
@@ -76,12 +93,20 @@ export function useCombatCommands(gameId: number | undefined): CombatCommands | 
     };
     return {
       declareAttacker: (cardId, defenderPlayerId, defenderCardId, force) =>
-        sendForceable((f) => game.declareAttacker(gameId, { cardId, defenderPlayerId, defenderCardId, force: f }), force),
+        sendForceable(
+          `attacker:${cardId}:${defenderPlayerId}:${defenderCardId}`,
+          (f) => game.declareAttacker(gameId, { cardId, defenderPlayerId, defenderCardId, force: f }),
+          force,
+        ),
       removeAttacker: (cardId) => sendPlain(() => game.declareAttacker(gameId, { cardId, remove: true })),
       confirmAttackers: (unconfirm) =>
         sendPlain(() => game.confirmCombat(gameId, { step: Command_ConfirmCombat_Step.ATTACKERS, unconfirm })),
       declareBlocker: (cardId, attackerPlayerId, attackerCardId, force) =>
-        sendForceable((f) => game.declareBlocker(gameId, { cardId, attackerPlayerId, attackerCardId, force: f }), force),
+        sendForceable(
+          `blocker:${cardId}:${attackerPlayerId}:${attackerCardId}`,
+          (f) => game.declareBlocker(gameId, { cardId, attackerPlayerId, attackerCardId, force: f }),
+          force,
+        ),
       removeBlocker: (cardId) => sendPlain(() => game.declareBlocker(gameId, { cardId, remove: true })),
       confirmBlockers: (unconfirm, force) => {
         const send = (f: boolean) =>
@@ -89,7 +114,7 @@ export function useCombatCommands(gameId: number | undefined): CombatCommands | 
         if (unconfirm) {
           sendPlain(() => send(false));
         } else {
-          sendForceable(send, force);
+          sendForceable('confirm:blockers', send, force);
         }
       },
       previewDamage: (onPlan, onError, assignments) =>
