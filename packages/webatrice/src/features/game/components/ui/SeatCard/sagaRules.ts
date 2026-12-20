@@ -79,11 +79,6 @@ function activeFaceOf(cardName: string, meta: SeatCardMeta | undefined) {
   };
 }
 
-export function isSagaCard(cardName: string, meta: SeatCardMeta | undefined): boolean {
-  const face = activeFaceOf(cardName, meta);
-  return !!face && /\bSaga\b/i.test(face.typeLine);
-}
-
 /** The server's canonical id for the named `lore` counter (CTR-S1). */
 export const NAMED_LORE_COUNTER_ID = 103;
 

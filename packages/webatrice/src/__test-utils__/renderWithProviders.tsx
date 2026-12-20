@@ -129,13 +129,9 @@ const NOOP_GAME_DIALOGS: GameDialogs = {
 };
 
 interface CardVisualStateOverride {
-  arrowSourceKey?: string | null;
-  arrowTargetKey?: string | null;
-  selectedCardKeys?: ReadonlySet<string>;
   canActFor?: CanActFor;
 }
 
-const EMPTY_SELECTION: ReadonlySet<string> = new Set();
 const DENY_ALL: CanActFor = () => false;
 
 let defaultWebClient: WebClient | undefined;
@@ -277,12 +273,7 @@ export function renderWithProviders(
   const dialogs: GameDialogs = gameDialogs
     ? { ...NOOP_GAME_DIALOGS, ...gameDialogs }
     : NOOP_GAME_DIALOGS;
-  const visualState = {
-    arrowSourceKey: cardVisualState?.arrowSourceKey ?? null,
-    arrowTargetKey: cardVisualState?.arrowTargetKey ?? null,
-    selectedCardKeys: cardVisualState?.selectedCardKeys ?? EMPTY_SELECTION,
-    canActFor: cardVisualState?.canActFor ?? DENY_ALL,
-  };
+  const canActFor = cardVisualState?.canActFor ?? DENY_ALL;
   const completedState = preloadedState?.games
     ? { ...preloadedState, games: { pings: {}, ...preloadedState.games } }
     : preloadedState;
@@ -307,12 +298,7 @@ export function renderWithProviders(
                     >
                       <GameIdProvider value={gameId}>
                         <GamePendingTarget>
-                          <CardVisualStateProvider
-                            arrowSourceKey={visualState.arrowSourceKey}
-                            arrowTargetKey={visualState.arrowTargetKey}
-                            selectedCardKeys={visualState.selectedCardKeys}
-                            canActFor={visualState.canActFor}
-                          >
+                          <CardVisualStateProvider canActFor={canActFor}>
                             <GameDialogActionsProvider value={dialogActions}>
                               <CardPreviewProvider store={previewStore}>
                                 <GameDialogsProvider value={dialogs}>

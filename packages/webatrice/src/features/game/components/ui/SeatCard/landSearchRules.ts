@@ -163,30 +163,3 @@ export interface LibraryLandMove {
 export function orderLibraryMovesDescending(moves: readonly LibraryLandMove[]): LibraryLandMove[] {
   return [...moves].sort((a, b) => b.cardId - a.cardId);
 }
-
-/**
- * Build a `LandSearchSpec` from a Saga's `search_library` chapter effect
- * (e.g. Binding the Old Gods II -> Forest tapped; There and Back Again II -> Mountain).
- */
-export function specForSagaLandSearch(
-  sagaName: string,
-  subtypePhrase: string,
-  toZone: 'battlefield' | 'hand',
-  tapped: boolean,
-): LandSearchSpec | null {
-  const basicOnly = /\bbasic\b/i.test(subtypePhrase);
-  const subtypes = extractSubtypesFromPhrase(subtypePhrase);
-  if (!basicOnly && subtypes.length === 0) {
-    return null;
-  }
-  return {
-    sourceName: sagaName,
-    subtypes,
-    basicOnly,
-    toBattlefield: toZone === 'battlefield' ? 1 : 0,
-    toHand: toZone === 'hand' ? 1 : 0,
-    entersTapped: tapped,
-    lifeCost: 0,
-    isFetchland: false,
-  };
-}

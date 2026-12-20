@@ -313,12 +313,7 @@ export function GameBoard({ gameId: boardGameId, footer, onLeave }: GameBoardPro
                               <ActiveSeatDragProvider value={dnd.activeSeatDrag}>
                                 <PendingTargetProvider value={arrows.pendingTarget}>
                                   <PendingTargetAnnouncer />
-                                  <CardVisualStateProvider
-                                    arrowSourceKey={arrows.arrowSourceKey}
-                                    arrowTargetKey={arrows.arrowTargetKey}
-                                    selectedCardKeys={selectedCardKeys}
-                                    canActFor={canActFor}
-                                  >
+                                  <CardVisualStateProvider canActFor={canActFor}>
                                     <GameDialogActionsProvider value={dialogActions}>
                                       <GameDialogsProvider value={dialogs}>
                                         <KeyboardMoveProvider moveSeatCards={dnd.moveSeatCards}>

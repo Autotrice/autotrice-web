@@ -20,10 +20,6 @@ export interface SeatColumnsOptions {
   hasStackColumn?: boolean;
 }
 
-export function battlefieldColumns(slots: readonly BattlefieldSlotFull[]): number {
-  return slots.reduce((most, slot) => Math.max(most, slot.col + 1), 0);
-}
-
 export function battlefieldFitWidth(slots: readonly BattlefieldSlotFull[]): number {
   const fitted = slots.filter((slot) => slot.col < FIT_MAX_COLUMNS);
   const opts = scaledBattlefieldLayout(1);
