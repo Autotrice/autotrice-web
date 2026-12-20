@@ -527,7 +527,18 @@ describe('account auth bridge regressions', () => {
     response.session.updateInfo('First', '1', true);
     expect(store.getState().server.info.supportsPasswordHash).toBe(true);
     response.session.updateInfo('Next', '2');
-    expect(store.getState().server.info).toEqual({ name: 'Next', version: '2', message: null, supportsPasswordHash: undefined });
+    expect(store.getState().server.info).toEqual({
+      name: 'Next',
+      version: '2',
+      message: null,
+      supportsPasswordHash: undefined,
+      supportsCardEffectAutomation: undefined,
+      supportsProxyArt: false,
+      supportsServerIcon: false,
+      serverIconHash: '',
+      supportsPlaymatArt: false,
+      artPacksUrl: '',
+    });
   });
 
   it.each([undefined, WebsocketTypes.CommandFailure.Timeout, WebsocketTypes.CommandFailure.Disconnected])(
