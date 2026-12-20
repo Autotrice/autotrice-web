@@ -260,7 +260,8 @@ export function planSeatMove(source: SeatDragSource, target: SeatDropTarget, opt
     const toTable: { cardId: number; printedPT?: string }[] = [];
     source.cards.forEach((card, i) => {
       const cardId = cardIds[i] as number;
-      if (card.isLand === false) {
+      // Unknown metadata (isLand undefined) takes the stack: a land can still be moved from there.
+      if (card.isLand !== true) {
         toStack.push(cardId);
       } else {
         toTable.push({ cardId, printedPT: card.printedPT });
