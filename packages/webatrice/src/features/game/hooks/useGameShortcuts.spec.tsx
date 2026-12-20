@@ -92,6 +92,7 @@ interface SetupOpts {
   activePhase?: number;
   tableCards?: ReturnType<typeof makeCard>[];
   deckCount?: number;
+  handCount?: number;
   seatShortcuts?: SeatShortcutRegistry;
 }
 
@@ -106,6 +107,7 @@ function setup(opts: SetupOpts = {}) {
     activePhase = 2,
     tableCards = [],
     deckCount = 40,
+    handCount = 0,
     seatShortcuts = createSeatShortcutRegistry(),
   } = opts;
 
@@ -126,7 +128,7 @@ function setup(opts: SetupOpts = {}) {
             cards: tableCards,
             cardCount: tableCards.length,
           }),
-          [ZoneName.HAND]: makeZoneEntry({ name: ZoneName.HAND }),
+          [ZoneName.HAND]: makeZoneEntry({ name: ZoneName.HAND, cardCount: handCount }),
           [ZoneName.DECK]: makeZoneEntry({ name: ZoneName.DECK, cardCount: deckCount }),
         },
       }),
@@ -143,6 +145,7 @@ function setup(opts: SetupOpts = {}) {
   });
 
   const onRequestConcede = vi.fn();
+  const onRequestChooseMulligan = vi.fn();
   const onRequestDrawMultiple = vi.fn();
   const onRequestUndoDraw = vi.fn();
   const onRequestRollDie = vi.fn();
@@ -161,6 +164,7 @@ function setup(opts: SetupOpts = {}) {
     seatShortcuts,
     onRotateView,
     onRequestConcede,
+    onRequestChooseMulligan,
     onRequestDrawMultiple,
     onRequestUndoDraw,
     onRequestRollDie,
@@ -181,6 +185,7 @@ function setup(opts: SetupOpts = {}) {
     webClient,
     onRotateView,
     onRequestConcede,
+    onRequestChooseMulligan,
     onRequestDrawMultiple,
     onRequestUndoDraw,
     onRequestRollDie,
@@ -415,6 +420,35 @@ describe('useGameShortcuts', () => {
 
     expect(webClient.request.game.drawCards).not.toHaveBeenCalled();
     expect(webClient.request.game.nextTurn).not.toHaveBeenCalled();
+  });
+
+  it('opens the validated mulligan prompt for the current hand size instead of mulliganing directly', () => {
+    const { webClient, onRequestChooseMulligan } = setup({ handCount: 7 });
+
+    fire('game.mulliganSameSize');
+
+    expect(onRequestChooseMulligan).toHaveBeenCalledExactlyOnceWith(7);
+    expect(webClient.request.game.mulligan).not.toHaveBeenCalled();
+  });
+
+  it('floors mulligan minus one at 1 so a one-card hand never asks for 0', () => {
+    const { onRequestChooseMulligan } = setup({ handCount: 1 });
+
+    fire('game.mulliganMinusOne');
+
+    expect(onRequestChooseMulligan).toHaveBeenCalledExactlyOnceWith(1);
+  });
+
+  it('does not open the mulligan prompt for a spectator or a conceded player', () => {
+    const spectator = setup({ spectator: true, activePlayerId: 99, handCount: 7 });
+    fire('game.mulliganSameSize');
+    fire('game.mulliganMinusOne');
+    expect(spectator.onRequestChooseMulligan).not.toHaveBeenCalled();
+
+    const conceded = setup({ conceded: true, handCount: 7 });
+    fire('game.mulliganSameSize');
+    fire('game.mulliganMinusOne');
+    expect(conceded.onRequestChooseMulligan).not.toHaveBeenCalled();
   });
 
   it('locks out spectators from every action-bound shortcut', () => {

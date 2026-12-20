@@ -24,6 +24,7 @@ interface UseGameShortcutsArgs {
   seatShortcuts: SeatShortcutRegistry;
   onRotateView: (step: RotationStep) => void;
   onRequestConcede: () => void;
+  onRequestChooseMulligan: (initialValue?: number) => void;
   onRequestDrawMultiple: () => void;
   onRequestUndoDraw: () => void;
   onRequestRollDie: () => void;
@@ -43,6 +44,7 @@ export function useGameShortcuts({
   seatShortcuts,
   onRotateView,
   onRequestConcede,
+  onRequestChooseMulligan,
   onRequestDrawMultiple,
   onRequestUndoDraw,
   onRequestRollDie,
@@ -62,6 +64,7 @@ export function useGameShortcuts({
     hasLiveGame,
     isStarted,
     isParticipant,
+    isConceded,
     canPassTurn,
     canAdvancePhase,
     canConcede,
@@ -261,16 +264,17 @@ export function useGameShortcuts({
   );
 
   // Mulligan (Same hand size) — matches Cockatrice's aMulliganSame.
-  // Redraws N cards where N is the current hand size.
+  // Opens the validated mulligan prompt prefilled with the current hand
+  // size instead of firing Command_Mulligan immediately (it can't be undone).
   useShortcut(
     'game.mulliganSameSize',
     () => {
-      if (!isParticipant || gameId == null || game == null) {
+      if (!isParticipant || isConceded || gameId == null || game == null) {
         return;
       }
       const handCount =
         game.players[game.localPlayerId]?.zones[ZoneName.HAND]?.cardCount ?? 0;
-      webClient.request.game.mulligan(gameId, { number: handCount });
+      onRequestChooseMulligan(handCount);
     },
     { scope: ShortcutScope.GAME, enabled: inGame && isParticipant },
   );
@@ -280,13 +284,12 @@ export function useGameShortcuts({
   useShortcut(
     'game.mulliganMinusOne',
     () => {
-      if (!isParticipant || gameId == null || game == null) {
+      if (!isParticipant || isConceded || gameId == null || game == null) {
         return;
       }
       const handCount =
         game.players[game.localPlayerId]?.zones[ZoneName.HAND]?.cardCount ?? 0;
-      const next = Math.max(1, handCount - 1);
-      webClient.request.game.mulligan(gameId, { number: next });
+      onRequestChooseMulligan(Math.max(1, handCount - 1));
     },
     { scope: ShortcutScope.GAME, enabled: inGame && isParticipant },
   );
