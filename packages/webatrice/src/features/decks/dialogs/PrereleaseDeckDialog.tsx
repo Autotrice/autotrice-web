@@ -11,7 +11,10 @@ import { basicIdentity, canPairCommanders, commanderIdentity, pruneToIdentity } 
 import { eventSetCode, kitFromPoolEntries, kitToPoolEntries } from '../prerelease/eventPool';
 import { defaultBasicPrintings, NO_BASICS, packArt, type BasicCounts } from '../prerelease/sealedBuild';
 import { sealedPoolCod } from '../prerelease/sealedCod';
-import { fetchPrereleaseSets, fetchSetPool, poolSize, type PrereleaseSet } from '../prerelease/setPool';
+import {
+  commanderSetsFirst, fetchPrereleaseSets, fetchSetPool, poolSize, type PrereleaseSet,
+} from '../prerelease/setPool';
+import { openCommanderPack } from '../../../feature-widgets/sealed/commanderPack';
 import { SELECT_CHEVRON_BACKGROUND } from '../selectChevron';
 import { DeckDialogFrame } from './DeckDialogFrame';
 import { PackShelf } from './prerelease/PackShelf';
@@ -125,10 +128,11 @@ export function PrereleaseDeckDialog({ open, onClose, onCreate, seed, event, com
     setStep((current) => (current.kind === 'reveal' ? current : { kind: 'pick' }));
     setSaveFailed(false);
     const controller = new AbortController();
-    fetchPrereleaseSets(controller.signal).then((list) => {
-      knownSets.current = list;
-      setSets(list);
-      setSetCode((code) => code || list[0]?.code || '');
+    fetchPrereleaseSets(controller.signal, undefined, commander !== undefined).then((list) => {
+      const ordered = commander ? commanderSetsFirst(list) : list;
+      knownSets.current = ordered;
+      setSets(ordered);
+      setSetCode((code) => code || ordered[0]?.code || '');
     }, (error: unknown) => {
       if (!controller.signal.aborted && (error as { name?: string })?.name !== 'AbortError') {
         setStep((current) => (current.kind === 'checking' || current.kind === 'reveal' ? current : { kind: 'error', reason: 'sets' }));
@@ -275,7 +279,15 @@ export function PrereleaseDeckDialog({ open, onClose, onCreate, seed, event, com
         return;
       }
       const rng = seededRng(seed ?? randomSeed());
-      const kit = openPrereleaseKit(pool, boosterKindFor(chosen.releasedAt), rng, packs);
+      // 20-card Commander boosters for the 6-pack Commander sealed rule set; other limited modes open regular
+      // packs (the shared recipe's own guidance).
+      const kit = commander && packs === PACKS_PER_KIT
+        ? {
+          packs: Array.from({ length: packs }, () =>
+            openCommanderPack({ setCode: chosen.code, pool, rng, ...(chosen.releasedAt ? { releasedAt: chosen.releasedAt } : {}) })),
+          promo: null,
+        }
+        : openPrereleaseKit(pool, boosterKindFor(chosen.releasedAt), rng, packs);
       if (event) {
         // The server keeps the first pool: hand it over before showing a single card.
         const submitted = await event.submit(kitToPoolEntries(kit));

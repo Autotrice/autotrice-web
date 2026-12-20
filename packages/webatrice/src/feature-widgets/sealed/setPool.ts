@@ -76,22 +76,31 @@ export class PrereleaseDataError extends Error {
   }
 }
 
-/** Paper expansion and core sets released up to today, newest first. */
-export function prereleaseSets(sets: readonly ScryfallSet[], today: string): PrereleaseSet[] {
+/** Paper expansion and core sets released up to today, newest first (Commander products too when asked). */
+export function prereleaseSets(
+  sets: readonly ScryfallSet[],
+  today: string,
+  includeCommander = false,
+): PrereleaseSet[] {
   return sets
-    .filter((s) => PRERELEASE_SET_TYPES.has(s.set_type) && !s.digital && (s.card_count ?? 0) > 0
+    .filter((s) => (PRERELEASE_SET_TYPES.has(s.set_type) || (includeCommander && isCommanderLimitedSet(s.code)))
+      && !s.digital && (s.card_count ?? 0) > 0
       && s.released_at !== undefined && s.released_at <= today)
     .sort((a, b) => (b.released_at ?? '').localeCompare(a.released_at ?? ''))
     .map((s) => ({ code: s.code, name: s.name, releasedAt: s.released_at!, ...(s.icon_svg_uri ? { iconSvgUri: s.icon_svg_uri } : {}) }));
 }
 
-export async function fetchPrereleaseSets(signal?: AbortSignal, today = new Date().toISOString().slice(0, 10)): Promise<PrereleaseSet[]> {
+export async function fetchPrereleaseSets(
+  signal?: AbortSignal,
+  today = new Date().toISOString().slice(0, 10),
+  includeCommander = false,
+): Promise<PrereleaseSet[]> {
   const response = await scheduleScryfallRequest(`${SCRYFALL_API}/sets`, { signal });
   if (!response.ok) {
     throw new PrereleaseDataError(`Scryfall /sets returned ${response.status}`);
   }
   const body = await response.json() as ScryfallList<ScryfallSet>;
-  return prereleaseSets(body.data ?? [], today);
+  return prereleaseSets(body.data ?? [], today, includeCommander);
 }
 
 /** Every page of a Scryfall search; a 404 (no cards match) is an empty list. */
