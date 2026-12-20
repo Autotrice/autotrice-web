@@ -12,6 +12,8 @@ export interface BuildInfo {
   version: string | null;
   channel: ReleaseChannel | null;
   codename: string | null;
+  /** On prod: the stage release tag (`@autotrice/web@X.Y.Z-beta.N`) it was promoted from, whose notes it shows. */
+  releaseTag: string | null;
 }
 
 export const RELEASES_URL = 'https://github.com/Autotrice/autotrice-web/releases';
@@ -31,6 +33,7 @@ export function parseBuildInfo(json: unknown): BuildInfo | null {
     version: text(raw.version),
     channel: channel && CHANNELS.includes(channel) ? (channel as ReleaseChannel) : null,
     codename: text(raw.codename),
+    releaseTag: text(raw.releaseTag),
   };
   return info.commit || info.version ? info : null;
 }
@@ -56,21 +59,29 @@ export function describeBuild(info: BuildInfo | null): string | null {
   return version ?? info?.commit ?? null;
 }
 
-/** Release notes for a versioned build: the prod release, or the stage release a beta came from; else the commit. */
+/**
+ * Release notes for a released build: on prod, the stage release it was promoted from (the `prod-X.Y.Z` tag carries
+ * no notes); on beta, its own stage release. Dev and unversioned builds have no notes (the commit is linked apart).
+ */
 export function releaseNotesUrl(info: BuildInfo | null): string | null {
+  const tagUrl = (tag: string) => `${RELEASES_URL}/tag/${encodeURIComponent(tag)}`;
   if (info?.version && info.channel === 'prod') {
-    return `${RELEASES_URL}/tag/prod-${info.version}`;
+    return info.releaseTag ? tagUrl(info.releaseTag) : null;
   }
   if (info?.version && info.channel === 'beta') {
-    return `${RELEASES_URL}/tag/${encodeURIComponent(`@autotrice/web@${info.version}`)}`;
+    return tagUrl(`@autotrice/web@${info.version}`);
   }
-  return info?.commit ? `${COMMITS_URL}/${info.commit}` : null;
+  return null;
+}
+
+export function commitUrl(commit: string): string {
+  return `${COMMITS_URL}/${commit}`;
 }
 
 async function fetchBuildInfo(): Promise<BuildInfo | null> {
   const base = import.meta.env.BASE_URL;
   try {
-    const r = await fetch(`${base}version.json`);
+    const r = await fetch(`${base}version.json`, { cache: 'no-cache' });
     if (r.ok) {
       const info = parseBuildInfo(await r.json());
       if (info) {
@@ -81,9 +92,9 @@ async function fetchBuildInfo(): Promise<BuildInfo | null> {
     // Fall back to the commit-only version.txt (builds from before version.json).
   }
   try {
-    const r = await fetch(`${base}version.txt`);
+    const r = await fetch(`${base}version.txt`, { cache: 'no-cache' });
     const commit = r.ok ? (await r.text()).trim() : '';
-    return commit ? { commit, version: null, channel: null, codename: null } : null;
+    return commit ? { commit, version: null, channel: null, codename: null, releaseTag: null } : null;
   } catch {
     return null;
   }

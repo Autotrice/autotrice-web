@@ -127,9 +127,17 @@ jobs:
         run: |
           set -eu
           if [ -f build/version.json ]; then
-            jq --arg v "$PROD_VERSION" '.version = $v | .channel = "prod"' build/version.json > version.json.new
-            mv version.json.new build/version.json
-            echo "Client shows version \`$PROD_VERSION\`" >> "$GITHUB_STEP_SUMMARY"
+            # The stage version becomes the release tag whose notes the client links. A display-only file must not
+            # fail the deploy, so a jq error only warns.
+            if jq --arg v "$PROD_VERSION" \
+              '.releaseTag = ("@autotrice/web@" + .version) | .version = $v | .channel = "prod"' \
+              build/version.json > version.json.new; then
+              mv version.json.new build/version.json
+              echo "Client shows version \`$PROD_VERSION\`" >> "$GITHUB_STEP_SUMMARY"
+            else
+              rm -f version.json.new
+              echo "::warning::build/version.json could not be rewritten; the client keeps the stage version"
+            fi
           fi
 
       - name: Read release SHA

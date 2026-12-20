@@ -12,7 +12,9 @@ import {
 } from './useVersion';
 
 const SHA = 'adfdc6a5d46f6f967474408318511f2ef5fb0664';
-const info = (patch: Partial<BuildInfo>): BuildInfo => ({ commit: SHA, version: null, channel: null, codename: null, ...patch });
+const info = (patch: Partial<BuildInfo>): BuildInfo => ({
+  commit: SHA, version: null, channel: null, codename: null, releaseTag: null, ...patch,
+});
 
 describe('build info formatting', () => {
   test('formats prod with its codename, pre-releases without', () => {
@@ -30,17 +32,19 @@ describe('build info formatting', () => {
   });
 
   test('links release notes by channel', () => {
-    expect(releaseNotesUrl(info({ version: '1.4.0', channel: 'prod' })))
-      .toBe('https://github.com/Autotrice/autotrice-web/releases/tag/prod-1.4.0');
+    expect(releaseNotesUrl(info({ version: '1.4.0', channel: 'prod', releaseTag: '@autotrice/web@1.4.0-beta.12' })))
+      .toBe('https://github.com/Autotrice/autotrice-web/releases/tag/%40autotrice%2Fweb%401.4.0-beta.12');
+    expect(releaseNotesUrl(info({ version: '1.4.0', channel: 'prod' }))).toBeNull();
     expect(releaseNotesUrl(info({ version: '1.4.0-beta.12', channel: 'beta' })))
       .toBe('https://github.com/Autotrice/autotrice-web/releases/tag/%40autotrice%2Fweb%401.4.0-beta.12');
-    expect(releaseNotesUrl(info({ version: '1.4.0-dev.3', channel: 'dev' })))
-      .toBe(`https://github.com/Autotrice/autotrice-web/commit/${SHA}`);
+    expect(releaseNotesUrl(info({ version: '1.4.0-dev.3', channel: 'dev' }))).toBeNull();
+    expect(releaseNotesUrl(info({ version: '1.4.0' }))).toBeNull();
   });
 
   test('parses version.json defensively', () => {
-    expect(parseBuildInfo({ commit: SHA, version: '1.4.0', channel: 'prod', codename: 'Azurite' }))
-      .toEqual(info({ version: '1.4.0', channel: 'prod', codename: 'Azurite' }));
+    expect(parseBuildInfo({
+      commit: SHA, version: '1.4.0', channel: 'prod', codename: 'Azurite', releaseTag: '@autotrice/web@1.4.0-beta.12',
+    })).toEqual(info({ version: '1.4.0', channel: 'prod', codename: 'Azurite', releaseTag: '@autotrice/web@1.4.0-beta.12' }));
     expect(parseBuildInfo({ commit: SHA, version: null, channel: 'weird', codename: '' })).toEqual(info({}));
     expect(parseBuildInfo({})).toBeNull();
     expect(parseBuildInfo('nope')).toBeNull();
@@ -64,7 +68,7 @@ describe('useBuildInfo', () => {
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ commit: SHA, version: '1.4.0-beta.2', channel: 'beta' })));
     const { result } = renderHook(() => useBuildInfo());
     await waitFor(() => expect(result.current?.version).toBe('1.4.0-beta.2'));
-    expect(fetchMock).toHaveBeenCalledWith(expect.stringMatching(/version\.json$/));
+    expect(fetchMock).toHaveBeenCalledWith(expect.stringMatching(/version\.json$/), { cache: 'no-cache' });
   });
 
   test('falls back to version.txt', async () => {

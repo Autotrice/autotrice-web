@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { ExternalLink } from 'lucide-react';
 
-import { formatVersion, releaseNotesUrl, shortCommit, useBuildInfo } from '@app/hooks';
+import { commitUrl, formatVersion, releaseNotesUrl, shortCommit, useBuildInfo } from '@app/hooks';
 
 import type { CustomControlProps } from '../registry';
 
@@ -40,11 +40,17 @@ export function BuildCommitControl({ id, labelId, describedBy }: CustomControlPr
   const commit = info?.commit ?? null;
 
   return (
-    <div id={id} className="text-[13px] text-text-secondary" aria-labelledby={labelId} aria-describedby={describedBy}>
+    <div
+      id={id}
+      className="text-[13px] text-text-secondary"
+      role="group"
+      aria-labelledby={labelId}
+      aria-describedby={describedBy}
+    >
       {commit ? (
         <a
           className={`${linkClass} font-mono`}
-          href={`https://github.com/Autotrice/autotrice-web/commit/${commit}`}
+          href={commitUrl(commit)}
           target="_blank"
           rel="noopener noreferrer"
           title={commit}
