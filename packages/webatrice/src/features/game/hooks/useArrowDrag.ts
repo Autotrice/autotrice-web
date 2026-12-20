@@ -5,6 +5,7 @@ import { rgbaToCss, type ColorRGBA } from '@app/types';
 import type { ArrowTarget } from '../components/ui/PlayerBoard/playerBoard.types';
 import { makeCardKey, makePlayerKey, parseCardKey, type CardRegistry } from '../utils/CardRegistry/CardRegistryContext';
 import { arrowColorForModifiers, type ArrowModifiers, type ArrowSource } from './arrowResolution';
+import { ESCAPE_ARROW, registerEscape } from './escapeStack';
 
 const ARROW_DRAG_THRESHOLD_PX = 4;
 
@@ -107,15 +108,11 @@ export function useArrowDrag({ containerRef, cardRegistry, onDrop }: UseArrowDra
     if (!drag) {
       return undefined;
     }
-    const handler = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || document.querySelector('.MuiDialog-root[role="dialog"]')) {
-        return;
-      }
+    return registerEscape(ESCAPE_ARROW, () => {
       setDrag(null);
       setTargetKey(null);
-    };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
+      return true;
+    });
   }, [drag]);
 
   useEffect(() => {

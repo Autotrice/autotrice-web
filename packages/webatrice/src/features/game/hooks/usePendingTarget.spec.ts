@@ -5,6 +5,9 @@ import { makeCard } from '@autotrice/data/testing';
 import { ArrowColor } from '@app/types';
 
 import { renderSeatHook } from '../__test-utils__/seatFixtures';
+import { createCardRegistry, makeCardKey } from '../utils/CardRegistry/CardRegistryContext';
+import { useArrowDrag } from './useArrowDrag';
+import { useGameSelection } from './useGameSelection';
 import { usePendingTarget, type PendingTargetSource } from './usePendingTarget';
 
 vi.mock('../../../hooks/useSettings');
@@ -178,6 +181,44 @@ describe('usePendingTarget', () => {
     act(() => picker().startArrow(BOLT));
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(picker().pending).not.toBeNull();
+  });
+
+  it('cancels the pending target on Escape and leaves the selection alone', () => {
+    const { result } = renderSeatHook(
+      () => ({ selection: useGameSelection(), picker: usePendingTarget(1) }),
+      { localPlayerId: 1, seats: [{ playerId: 1 }] },
+    );
+    const key = makeCardKey(1, ZoneName.TABLE, 5);
+    act(() => result().selection.setSelectedCardKeys(new Set([key])));
+    act(() => result().picker.startArrow(BOLT));
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+
+    expect(result().picker.pending).toBeNull();
+    expect(result().selection.selectedCardKeys).toEqual(new Set([key]));
+  });
+
+  it('cancels a pending target before an arrow being dragged on Escape', () => {
+    const container = addElement({}) as HTMLDivElement;
+    const { result } = renderSeatHook(
+      () => ({
+        picker: usePendingTarget(1),
+        drag: useArrowDrag({ containerRef: { current: container }, cardRegistry: createCardRegistry(), onDrop: vi.fn() }),
+      }),
+      { localPlayerId: 1, seats: [{ playerId: 1 }] },
+    );
+    const source = cardElement(1, ZoneName.TABLE, 10);
+    act(() => result().drag.handleBoardMouseDown(
+      { button: 2, target: source, clientX: 10, clientY: 10 } as unknown as React.MouseEvent<HTMLDivElement>,
+    ));
+    act(() => result().picker.startArrow(BOLT));
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(result().picker.pending).toBeNull();
+    expect(result().drag.sourceKey).not.toBeNull();
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(result().drag.sourceKey).toBeNull();
   });
 
   it('resolves an attach only through a pick, attaching every source', () => {
