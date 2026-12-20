@@ -39,4 +39,15 @@ describe('refreshLibraryView', () => {
     refreshLibraryView(dumpZone, 3, 1, { ...view('A', 'B'), cardCount: 2 });
     expect(dumpZone).toHaveBeenCalledWith(3, { playerId: 1, zoneName: ZoneName.DECK, numberCards: -1, isReversed: false });
   });
+
+  it('forwards the failure handler to the dump', () => {
+    const dumpZone = vi.fn();
+    const onError = vi.fn();
+    refreshLibraryView(dumpZone, 3, 1, { ...view('A'), cardCount: 30, revealedIsReversed: true }, onError);
+    expect(dumpZone).toHaveBeenCalledWith(
+      3,
+      { playerId: 1, zoneName: ZoneName.DECK, numberCards: 1, isReversed: true },
+      onError,
+    );
+  });
 });

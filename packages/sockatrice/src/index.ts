@@ -3,6 +3,7 @@ export * from './commands';
 export { WebClient } from './WebClient';
 export { buildWebSocketUrl } from './utils/buildWebSocketUrl';
 export type { GameCommandEntry } from './services/ProtobufService';
+export type { DumpZoneOnError } from './commands/game/dumpZone';
 export { ZoneName, isBuiltinZone } from './zoneNames';
 export type { ZoneNameValue } from './zoneNames';
 export { moveTargetPlayerId } from './commands/game/bulk';

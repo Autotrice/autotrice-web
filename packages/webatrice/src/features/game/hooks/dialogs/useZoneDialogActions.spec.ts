@@ -1,15 +1,34 @@
+import { createElement, type PropsWithChildren } from 'react';
 import { ZoneName } from '@autotrice/sockatrice';
 import { ServerInfo_Zone_ZoneType } from '@autotrice/sockatrice/generated';
-import { renderHook } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 import { combineReducers } from '@reduxjs/toolkit';
+import i18n from 'i18next';
+import ICU from 'i18next-icu';
+import { I18nextProvider, initReactI18next } from 'react-i18next';
 import { games } from '@autotrice/data';
 import { makeGameEntry, makePlayerEntry, makePlayerProperties, makeZoneEntry } from '@autotrice/data/testing';
 
 import { makeReduxWebClientHookWrapper } from '../../../../__test-utils__/makeHookWrapper';
 import { makeDialogTestEnv, makeSetterSpies } from '../../__test-utils__/dialogTestEnv';
+import libraryViewMessages from '../useLibraryViewFailure.i18n.json';
 import type { ZoneViewTarget } from './gameDialogs.types';
 import { useZoneDialogActions } from './useZoneDialogActions';
 import { writeShuffleOnClose } from '../../dialogs/shared/zoneViewPreferences';
+
+const hoisted = vi.hoisted(() => ({ pushToast: vi.fn() }));
+
+vi.mock('@app/components', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@app/components')>()),
+  usePushToast: () => hoisted.pushToast,
+}));
+
+const testI18n = i18n.createInstance();
+void testI18n.use(ICU).use(initReactI18next).init({
+  lng: 'en-US',
+  resources: { 'en-US': { translation: { ...libraryViewMessages } } },
+  interpolation: { escapeValue: false },
+});
 
 function makeZonesGame() {
   const zones = (names: NonNullable<Parameters<typeof makeZoneEntry>[0]['name']>[]) =>
@@ -40,11 +59,14 @@ function setup({
 } = {}) {
   const { env, webClient, game } = makeDialogTestEnv(makeZonesGame());
   const set = makeSetterSpies();
-  const { Wrapper, store } = makeReduxWebClientHookWrapper({
+  const { Wrapper: ReduxWrapper, store } = makeReduxWebClientHookWrapper({
     reducer: combineReducers({ games: games.gamesReducer }),
     preloadedState: { games: { games: { 1: game }, pings: {} } },
     webClient,
   });
+  function Wrapper({ children }: PropsWithChildren) {
+    return createElement(I18nextProvider, { i18n: testI18n }, createElement(ReduxWrapper, null, children));
+  }
   const dispatch = vi.spyOn(store, 'dispatch');
   const { result } = renderHook(
     () => useZoneDialogActions({ env, zoneViews, hasSeat, set }),
@@ -53,13 +75,15 @@ function setup({
   return { result, set, webClient, dispatch };
 }
 
+beforeEach(() => hoisted.pushToast.mockClear());
+
 describe('useZoneDialogActions', () => {
   it('dumps the local library when its view first opens, and not when it is already open', () => {
     const first = setup();
     first.result.current.openZoneView({ playerId: 1, zoneName: ZoneName.DECK });
     expect(first.webClient.request.game.dumpZone).toHaveBeenCalledWith(1, {
       playerId: 1, zoneName: ZoneName.DECK, numberCards: -1, isReversed: false,
-    });
+    }, expect.any(Function));
 
     const again = setup({ zoneViews: [{ playerId: 1, zoneName: ZoneName.DECK }] });
     again.result.current.openZoneView({ playerId: 1, zoneName: ZoneName.DECK });
@@ -101,7 +125,7 @@ describe('useZoneDialogActions', () => {
     result.current.openZoneView({ playerId: 1, zoneName: ZoneName.DECK, numberCards: 3, isReversed: true });
     expect(webClient.request.game.dumpZone).toHaveBeenCalledWith(1, {
       playerId: 1, zoneName: ZoneName.DECK, numberCards: 3, isReversed: true,
-    });
+    }, expect.any(Function));
 
     const top = { playerId: 1, zoneName: ZoneName.DECK, numberCards: 3 };
     const open = setup({ zoneViews: [top] });
@@ -150,7 +174,7 @@ describe('useZoneDialogActions', () => {
     result.current.openViewSideboard();
     expect(webClient.request.game.dumpZone).toHaveBeenCalledWith(1, {
       playerId: 1, zoneName: ZoneName.SIDEBOARD, numberCards: -1, isReversed: false,
-    });
+    }, expect.any(Function));
 
     const open = setup({ zoneViews: [{ playerId: 1, zoneName: ZoneName.SIDEBOARD }] });
     open.result.current.handleCloseZoneView(1, ZoneName.SIDEBOARD, true);
@@ -211,6 +235,21 @@ describe('useZoneDialogActions', () => {
     spectator.result.current.openViewLibrary();
     expect(spectator.set.setZoneViews).not.toHaveBeenCalled();
     expect(spectator.webClient.request.game.dumpZone).not.toHaveBeenCalled();
+  });
+
+  it('reports a refused library dump with one toast and keeps the view open', () => {
+    const { result, set, webClient } = setup();
+    result.current.openZoneView({ playerId: 1, zoneName: ZoneName.DECK });
+
+    const onError = vi.mocked(webClient.request.game.dumpZone).mock.calls[0][2]!;
+    act(() => onError(99, {} as never));
+
+    expect(hoisted.pushToast).toHaveBeenCalledExactlyOnceWith(
+      'The library view could not be opened.',
+      { severity: 'error', sessionScoped: true },
+    );
+    // The view is not rolled back: it stays open (still closable) and was added exactly once.
+    expect(set.setZoneViews).toHaveBeenCalledTimes(1);
   });
 
 });

@@ -13,6 +13,7 @@ import type {
   SeatMoveCard,
   SeatMoveDestination,
 } from '../PlayerBoard/playerBoard.types';
+import { useLibraryViewFailure } from '../../../hooks/useLibraryViewFailure';
 import { useMoveCard } from './useMoveCard';
 
 const RANDOM_CARD_FROM_ZONE = -2;
@@ -22,6 +23,7 @@ export function usePlayerZoneCommands(playerId: number): PlayerZoneCommands | un
   const webClient = useWebClient();
   const dispatch = useAppDispatch();
   const moveCard = useMoveCard(gameId);
+  const reportLibraryViewFailure = useLibraryViewFailure();
 
   return useMemo(() => {
     if (gameId == null || !moveCard) {
@@ -101,10 +103,10 @@ export function usePlayerZoneCommands(playerId: number): PlayerZoneCommands | un
           zoneName: ZoneName.DECK,
           numberCards: opts?.numberCards ?? -1,
           isReversed: opts?.isReversed ?? false,
-        }),
+        }, reportLibraryViewFailure),
       clearLibraryDump: () => {
         dispatch(games.Actions.zoneViewCleared({ gameId, playerId, zoneName: ZoneName.DECK }));
       },
     };
-  }, [gameId, webClient, dispatch, moveCard, playerId]);
+  }, [gameId, webClient, dispatch, moveCard, playerId, reportLibraryViewFailure]);
 }

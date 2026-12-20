@@ -155,7 +155,11 @@ describe('seat zone views', () => {
       openContextMenu(battlefieldEl(1));
       chooseMenuPath('Custom Zones', 'View custom zone \'command\'');
       if (type === ServerInfo_Zone_ZoneType.HiddenZone) {
-        expect(game.dumpZone).toHaveBeenCalledWith(1, { playerId: 1, zoneName: 'command', numberCards: -1, isReversed: false });
+        expect(game.dumpZone).toHaveBeenCalledWith(
+          1,
+          { playerId: 1, zoneName: 'command', numberCards: -1, isReversed: false },
+          expect.any(Function),
+        );
         dumpArrives(store, 'command', ['Opt']);
       } else {
         expect(game.dumpZone).not.toHaveBeenCalled();
@@ -192,7 +196,7 @@ describe('seat zone views', () => {
       zoneName: ZoneName.DECK,
       numberCards: -1,
       isReversed: false,
-    });
+    }, expect.any(Function));
     dumpArrives(store, ZoneName.DECK, ['Island', 'Ponder']);
     const view = zoneView('P1\'s library');
     expect(view.querySelectorAll('[data-card][data-card-id]')).toHaveLength(2);
@@ -282,7 +286,7 @@ describe('seat zone views', () => {
       zoneName: ZoneName.DECK,
       numberCards: 3,
       isReversed,
-    });
+    }, expect.any(Function));
     dumpArrives(store, ZoneName.DECK, ['A', 'B', 'C'], isReversed);
     const view = zoneView(`${label} 3 cards — P1`);
     expect(view.querySelectorAll('[data-card][data-card-id]')).toHaveLength(3);
@@ -413,7 +417,7 @@ describe('seat zone views', () => {
       zoneName: ZoneName.SIDEBOARD,
       numberCards: -1,
       isReversed: false,
-    });
+    }, expect.any(Function));
     dumpArrives(store, ZoneName.SIDEBOARD, ['Duress', 'Negate']);
     const view = zoneView('Sideboard — P1');
     expect(view.querySelectorAll('[data-card][data-card-id]')).toHaveLength(2);
