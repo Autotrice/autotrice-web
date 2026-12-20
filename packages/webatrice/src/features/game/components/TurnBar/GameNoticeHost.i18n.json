@@ -12,6 +12,23 @@
     "triggerFloodCapped": "{count} more triggers were not offered; resolve them by hand.",
     "monarchDraw": "{actor} drew a card for being the monarch.",
     "resolveUndone": "{actor} undid the resolution of {card}.",
-    "phaseStop": "{actor} stopped at {phase}."
+    "phaseStop": "{actor} stopped at {phase}.",
+    "libraryEmpty": "Your library is empty.",
+    "drew": "Drew {count} {count, plural, one {card} other {cards}}.",
+    "drewPartial": "Drew {count} of {requested} cards: the library ran out.",
+    "action": {
+      "draw": "Draw",
+      "undoDraw": "Undo draw",
+      "setPhase": "Phase change",
+      "setPhaseStops": "Phase stop"
+    },
+    "commandRefused": {
+      "withAction": "{action} refused: {reason}",
+      "context": "That isn't possible right now.",
+      "notAllowed": "You aren't allowed to do that.",
+      "notFound": "The server couldn't find what you targeted.",
+      "notConnected": "Not connected to the server.",
+      "generic": "The server refused the command (code {code})."
+    }
   }
 }

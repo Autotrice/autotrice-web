@@ -1,7 +1,12 @@
 import { create } from '@bufbuild/protobuf';
 import { Command_Shuffle_ext, Command_ShuffleSchema, type ShuffleParams } from '../../generated';
+import type { CommandOptionsWithoutResponse } from '../../services/command-options';
 import { WebClient } from '../../WebClient';
 
-export function shuffle(gameId: number, params: ShuffleParams): void {
-  WebClient.instance.protobuf.sendGameCommand(gameId, Command_Shuffle_ext, create(Command_ShuffleSchema, params));
+export function shuffle(
+  gameId: number,
+  params: ShuffleParams,
+  options?: Omit<CommandOptionsWithoutResponse, 'judgeTargetId'>,
+): void {
+  WebClient.instance.protobuf.sendGameCommand(gameId, Command_Shuffle_ext, create(Command_ShuffleSchema, params), options);
 }

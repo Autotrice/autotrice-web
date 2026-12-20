@@ -2,6 +2,7 @@ import { ZoneName } from '@autotrice/sockatrice';
 import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { useGameCommandFeedback } from '../useGameCommandFeedback';
 import type { GameDialogsActions } from './gameDialogs.types';
 import type { GameDialogEnv } from './gameDialogEnv';
 import type { GameDialogSetters } from './useGameDialogState';
@@ -25,6 +26,7 @@ export interface UseLibraryDialogActionsArgs {
 export function useLibraryDialogActions({ env, set }: UseLibraryDialogActionsArgs): LibraryDialogActions {
   const { t } = useTranslation();
   const { gameId, webClient, readGame } = env;
+  const { drawCards, undoDraw } = useGameCommandFeedback();
   const { setPrompt } = set;
 
   const handleRequestDrawN = useCallback(() => {
@@ -37,18 +39,18 @@ export function useLibraryDialogActions({ env, set }: UseLibraryDialogActionsArg
       initialValue: '1',
       validate: (v) => (/^[1-9]\d*$/.test(v) ? null : t('GamePrompt.validation.positiveInteger')),
       onSubmit: (value) => {
-        webClient.request.game.drawCards(gameId, { number: Number(value) });
+        drawCards(gameId, Number(value));
         setPrompt(null);
       },
     });
-  }, [gameId, webClient, setPrompt, t]);
+  }, [gameId, drawCards, setPrompt, t]);
 
   const handleRequestUndoDraw = useCallback(() => {
     if (gameId == null) {
       return;
     }
-    webClient.request.game.undoDraw(gameId);
-  }, [gameId, webClient]);
+    undoDraw(gameId);
+  }, [gameId, undoDraw]);
 
   const handleRequestMoveTopCardToZone = useCallback(
     (targetZone: string, options?: { x?: number }) => {

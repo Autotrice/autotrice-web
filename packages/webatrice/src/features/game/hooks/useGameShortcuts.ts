@@ -13,6 +13,7 @@ import { useNextPhaseAction } from '../components/PhaseTrack/useNextPhaseAction'
 import { usePhaseBar } from '../components/PhaseTrack/usePhaseBar';
 import { useCurrentGame } from './useCurrentGame';
 import { useGameAffordances } from './useGameAffordances';
+import { useGameCommandFeedback } from './useGameCommandFeedback';
 import { SAY_MACRO_ACTIONS } from '../components/battlefield/Battlefield/sayMenu';
 import { ROTATE_CLOCKWISE, ROTATE_COUNTERCLOCKWISE, type RotationStep } from './useGameBoardLayout';
 
@@ -54,6 +55,7 @@ export function useGameShortcuts({
   onCloseRecentZoneView,
 }: UseGameShortcutsArgs): void {
   const webClient = useWebClient();
+  const { commandOptions, drawCards } = useGameCommandFeedback();
   const { game } = useCurrentGame(gameId);
   const {
     hasLiveGame,
@@ -91,7 +93,7 @@ export function useGameShortcuts({
       if (!canPassTurn || gameId == null) {
         return;
       }
-      webClient.request.game.drawCards(gameId, { number: 1 });
+      drawCards(gameId, 1);
     },
     { scope: ShortcutScope.GAME, enabled: inGame },
   );
@@ -127,7 +129,7 @@ export function useGameShortcuts({
       // Wire zone names are lowercase (`ZoneName.DECK === 'deck'`);
       // passing uppercase `'DECK'` here silently no-ops server-side
       // because Servatrice matches zone names case-sensitively.
-      webClient.request.game.shuffle(gameId, { zoneName: ZoneName.DECK, start: 0, end: -1 });
+      webClient.request.game.shuffle(gameId, { zoneName: ZoneName.DECK, start: 0, end: -1 }, commandOptions);
     },
     { scope: ShortcutScope.GAME, enabled: inGame },
   );

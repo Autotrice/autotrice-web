@@ -6,7 +6,9 @@ import { games } from '@autotrice/data';
 import { useAppDispatch, useAppSelector, type RootState } from '@app/store';
 import { CardAttribute } from '@autotrice/sockatrice/generated';
 import { Phase } from '@autotrice/data';
+import { useTranslation } from 'react-i18next';
 import { useGameAffordances } from '../../hooks/useGameAffordances';
+import { useGameCommandFeedback } from '../../hooks/useGameCommandFeedback';
 
 export interface PhaseBar {
   activePhase: Phase | undefined;
@@ -23,6 +25,8 @@ export interface PhaseBar {
 
 export function usePhaseBar(gameId: number | undefined): PhaseBar {
   const webClient = useWebClient();
+  const { t } = useTranslation();
+  const { reportRefused, drawCards } = useGameCommandFeedback();
   const dispatch = useAppDispatch();
   const store = useStore<RootState>();
   const { canPassTurn, canReverseTurn, canAdvancePhase } = useGameAffordances(gameId);
@@ -50,7 +54,7 @@ export function usePhaseBar(gameId: number | undefined): PhaseBar {
       // The server's Event_SetActivePhase comes before its response, so the store holds the phase it moved to.
       onSuccess: onAccepted && (() => onAccepted(games.Selectors.getActivePhase(store.getState(), gameId))),
       onError: (code) => {
-        console.warn(`setActivePhase rejected (${code}); rolling back to phase ${previousPhase}`);
+        reportRefused(code, t('GameNoticeHost.action.setPhase'));
         if (previousPhase != null) {
           dispatch(games.Actions.activePhaseSet({ gameId, phase: previousPhase }));
         }
@@ -107,7 +111,7 @@ export function usePhaseBar(gameId: number | undefined): PhaseBar {
     if (!canAdvancePhase || gameId == null) {
       return;
     }
-    webClient.request.game.drawCards(gameId, { number: 1 });
+    drawCards(gameId, 1);
   };
 
   return {

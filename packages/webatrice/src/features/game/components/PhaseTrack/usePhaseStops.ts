@@ -2,7 +2,9 @@ import { useWebClient } from '@autotrice/data/react';
 import { games } from '@autotrice/data';
 import { useStore } from 'react-redux';
 import { useAppDispatch, useAppSelector, type RootState } from '@app/store';
+import { useTranslation } from 'react-i18next';
 import { useGameAffordances } from '../../hooks/useGameAffordances';
+import { useGameCommandFeedback } from '../../hooks/useGameCommandFeedback';
 
 export interface PhaseStops {
   /** Bitmask of the local player's stops (bit n = phase n), read from the server snapshot. */
@@ -20,6 +22,8 @@ export interface PhaseStops {
  */
 export function usePhaseStops(gameId: number | undefined): PhaseStops {
   const webClient = useWebClient();
+  const { t } = useTranslation();
+  const { reportRefused } = useGameCommandFeedback();
   const dispatch = useAppDispatch();
   const store = useStore<RootState>();
   const { isParticipant } = useGameAffordances(gameId);
@@ -35,7 +39,7 @@ export function usePhaseStops(gameId: number | undefined): PhaseStops {
     dispatch(games.Actions.gameInfoUpdated({ gameId, phaseStops: next }));
     webClient.request.game.setPhaseStops(gameId, { phaseMask: next }, {
       onError: (code) => {
-        console.warn(`setPhaseStops rejected (${code}); rolling back`);
+        reportRefused(code, t('GameNoticeHost.action.setPhaseStops'));
         dispatch(games.Actions.gameInfoUpdated({ gameId, phaseStops: previous }));
       },
     });
