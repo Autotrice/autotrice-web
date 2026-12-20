@@ -248,6 +248,7 @@ export default function TurnBar() {
               <Button
                 size="sm"
                 variant="primary"
+                data-testid="pass-turn-button"
                 onClick={handlePass}
                 disabled={!canPassTurn}
                 title={canPassTurn ? t('PhaseTrack.passTitle') : t('TurnBar.passDisabled')}

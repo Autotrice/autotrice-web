@@ -57,19 +57,18 @@ for (const tablet of TABLETS) {
           const measured = [...(turnBar?.querySelectorAll('button') ?? [])]
             .filter((b) => getComputedStyle(b).pointerEvents !== 'none' && rect(b).height > 0)
             .map((b) => ({
+              el: b,
               testId: b.getAttribute('data-testid'),
               label: b.getAttribute('aria-label') ?? b.textContent?.trim() ?? '',
               side: hitSide(b),
               right: rect(b).right,
             }));
           const smallControls = measured.filter((b) => b.side < minTarget).map(({ label, side }) => ({ label, side }));
+          const turnBarRight = turnBar ? rect(turnBar).right : window.innerWidth;
           // A control in a strip that scrolls sideways (the stack, or the whole bar on compact screens) can sit past
           // the edge on purpose: it is reached by scrolling. Anything else past the edge is cut off.
-          const inScroller = (label: string) => {
-            const b = [...(turnBar?.querySelectorAll('button') ?? [])].find(
-              (el) => (el.getAttribute('aria-label') ?? el.textContent?.trim() ?? '') === label,
-            );
-            for (let el = b?.parentElement; el && el !== turnBar?.parentElement; el = el.parentElement) {
+          const inScroller = (b: Element) => {
+            for (let el = b.parentElement; el && el !== turnBar?.parentElement; el = el.parentElement) {
               const ox = getComputedStyle(el).overflowX;
               if ((ox === 'auto' || ox === 'scroll') && el.scrollWidth > el.clientWidth) {
                 return true;
@@ -77,16 +76,25 @@ for (const tablet of TABLETS) {
             }
             return false;
           };
+          // Past the turn bar's own right edge (in landscape the bar ends at the dock, not the screen).
           const offscreenControls = measured
-            .filter((b) => b.right > window.innerWidth + 1 && !inScroller(b.label))
+            .filter((b) => b.right > Math.min(window.innerWidth, turnBarRight) + 1 && !inScroller(b.el))
+            .map((b) => b.label);
+          // Next phase and Pass are pinned in view even where the bar scrolls: no scroll exemption for them.
+          const pinnedOffscreen = measured
+            .filter((b) => b.testId === 'next-phase-button' || b.testId === 'pass-turn-button')
+            .filter((b) => b.right > Math.min(window.innerWidth, turnBarRight) + 1)
             .map((b) => b.label);
           const routes = document.querySelector('.AppShell-routes');
           return {
             coarse: window.matchMedia('(pointer: coarse)').matches,
             overflowX: document.documentElement.scrollWidth - window.innerWidth,
+            routesFound: routes != null,
             routesOverflowX: routes ? routes.scrollWidth - routes.clientWidth : 0,
+            pinnedOffscreen,
             measuredCount: measured.length,
             measuredNextPhase: measured.some((b) => b.testId === 'next-phase-button'),
+            measuredPass: measured.some((b) => b.testId === 'pass-turn-button'),
             offscreenControls,
             seats: seats.length,
             seatOverlap,
@@ -104,10 +112,13 @@ for (const tablet of TABLETS) {
         expect(r.overflowX, 'no sideways scrolling of the page').toBeLessThanOrEqual(1);
         expect(r.seats).toBe(players);
         expect(r.seatOverlap, 'seat boards do not overlap').toBe(0);
+        expect(r.routesFound, 'the app routes container exists').toBe(true);
         expect(r.routesOverflowX, 'no sideways scrolling inside the app').toBeLessThanOrEqual(1);
+        expect(r.pinnedOffscreen, 'Next phase and Pass stay in view').toEqual([]);
         expect(r.turnBarVisible).toBe(true);
         expect(r.measuredCount, 'turn-bar controls were found and measured').toBeGreaterThanOrEqual(2);
         expect(r.measuredNextPhase, 'the Next phase button was measured').toBe(true);
+        expect(r.measuredPass, 'the Pass button was measured').toBe(true);
         expect(r.offscreenControls, 'turn-bar controls past the right edge').toEqual([]);
         expect(r.smallControls, `turn-bar controls under ${MIN_TOUCH_TARGET_PX}px`).toEqual([]);
       });
