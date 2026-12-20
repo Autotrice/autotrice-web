@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef } from 'react';
 import { cx } from '@app/utils';
 
 import { anchorOf, useCardPreviewActions } from '../CardPreviewContext';
@@ -56,8 +56,6 @@ export interface PickerCardChipProps {
   cardMetaByName?: ReadonlyMap<string, SeatCardMeta>;
   /** Displayed button text (defaults to `card.name`). */
   label?: string;
-  /** Optional glyph drawn before the label (e.g. a counter type glyph). */
-  icon?: ReactNode;
   /** Render the divided land mana circle when the card is a land (defaults to true). */
   showLandMana?: boolean;
   active?: boolean;
@@ -83,7 +81,6 @@ export function PickerCardChip({
   meta,
   cardMetaByName,
   label,
-  icon,
   showLandMana = true,
   active = false,
   className,
@@ -138,7 +135,6 @@ export function PickerCardChip({
       }}
     >
       {landMana && <LandManaCircle indicator={landMana} size={14} />}
-      {icon}
       <span className="truncate">{label ?? card.name}</span>
     </button>
   );

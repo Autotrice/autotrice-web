@@ -12,6 +12,7 @@ export const Types = {
   CHANNEL_SAY_RECEIVED: a.channelSayReceived.type,
   ADD_CHANNEL_MESSAGE: a.addChannelMessage.type,
   ROOM_SAY_FAILED: a.roomSayFailed.type,
+  CHANNEL_SAY_FAILED: a.channelSayFailed.type,
   UPDATE_GAMES: a.updateGames.type,
   USER_JOINED: a.userJoined.type,
   USER_LEFT: a.userLeft.type,

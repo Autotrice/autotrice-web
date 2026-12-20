@@ -13,6 +13,25 @@ export { expect } from '@playwright/test';
 //   should not close them in a `finally`: closing before the failure is
 //   recorded loses the page snapshot Playwright attaches to a failed test.
 
+// The startup tips dialog (#490) opens over the app once per launch, and every fresh e2e browser is a new launch.
+// Its backdrop takes the clicks a spec aims at the page and its focus trap takes the Tab presses of keyboard-only
+// specs, so an init script closes it the moment it appears. (A Playwright locator handler would not do: it runs
+// only before locator actions, not before page.keyboard presses, and the dialog can open after the page looks ready.)
+function closeStartupTipsOnSight(): void {
+  const close = () => {
+    for (const dialog of document.querySelectorAll('[role="dialog"]')) {
+      if (dialog.textContent?.includes('Welcome to Webatrice')) {
+        [...dialog.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Got it')?.click();
+      }
+    }
+  };
+  new MutationObserver(close).observe(document, { childList: true, subtree: true });
+}
+
+async function dismissStartupTipsIn(context: BrowserContext): Promise<void> {
+  await context.addInitScript(closeStartupTipsOnSight);
+}
+
 interface E2EFixtures {
   newContext: (options?: BrowserContextOptions) => Promise<BrowserContext>;
 }
@@ -20,6 +39,7 @@ interface E2EFixtures {
 export const test = base.extend<E2EFixtures>({
   context: async ({ context }, use) => {
     const isolation = await isolateNetwork(context);
+    await dismissStartupTipsIn(context);
     await use(context);
     isolation.assertNoUnexpectedRequests();
   },
@@ -29,6 +49,7 @@ export const test = base.extend<E2EFixtures>({
 
     await use(async (options) => {
       const context = await browser.newContext(options);
+      await dismissStartupTipsIn(context);
       opened.push({ context, isolation: await isolateNetwork(context) });
       return context;
     });

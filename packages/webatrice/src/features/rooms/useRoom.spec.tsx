@@ -116,6 +116,15 @@ describe('useRoom', () => {
     expect(webClient.request.rooms.roomSay).not.toHaveBeenCalled();
   });
 
+  it('handleChannelSay sends one channel message to the web client', () => {
+    const { result, webClient } = setup(connectedWithRoomsState, '1');
+
+    result.current.handleChannelSay('rules', 'hello channel');
+
+    expect(webClient.request.rooms.roomChannelSay).toHaveBeenCalledTimes(1);
+    expect(webClient.request.rooms.roomChannelSay).toHaveBeenCalledWith(1, 'rules', 'hello channel');
+  });
+
   it('handleCreateGame creates the game in this room', () => {
     const { result, webClient } = setup(connectedWithRoomsState, '1');
     const params = { description: 'pod' } as never;

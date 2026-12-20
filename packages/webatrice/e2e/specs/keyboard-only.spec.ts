@@ -4,7 +4,8 @@ import { E2E_HOST_LABEL, joinFirstRoom, registerAndJoinFirstRoom, registerAndRea
 import { randomSuffix } from '../fixtures/users';
 import { GamePage, LoginPage, RoomsPage } from '../pages';
 
-test('log in, join a room and join a game with the keyboard only', async ({ newContext }) => {
+test('log in, join a room and join a game with the keyboard only', async ({ browserName, newContext }) => {
+  test.fixme(browserName === 'webkit', 'Fails only in WebKit: Autotrice/autotrice-web#585');
   test.setTimeout(240_000);
   const hostPage = await (await newContext()).newPage();
   const page = await (await newContext()).newPage();

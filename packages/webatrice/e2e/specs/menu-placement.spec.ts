@@ -24,10 +24,14 @@ test('a context menu stays in view and off its anchor at every edge and corner',
       const top = where.includes('top') ? 2 : where.includes('bottom') ? height - box.height - 2 : (height - box.height) / 2;
       Object.assign(element.style, { position: 'fixed', left: `${left}px`, top: `${top}px`, zIndex: '9000' });
     }, [spot, viewport.width, viewport.height] as const);
-    const anchor = (await name.boundingBox())!;
     const expected = await name.evaluate((element) => ({ left: element.style.left, top: element.style.top }));
-    expect(anchor.x, `pinned at ${spot}`).toBeCloseTo(parseFloat(expected.left), 0);
-    expect(anchor.y, `pinned at ${spot}`).toBeCloseTo(parseFloat(expected.top), 0);
+    // The pinned name can still be settling (a transition on it or an ancestor; CI saw it 0.5 to 2.3px off on the
+    // first read), so wait for it to land within a pixel of where it was pinned before measuring the menu.
+    await expect.poll(async () => {
+      const box = (await name.boundingBox())!;
+      return Math.max(Math.abs(box.x - parseFloat(expected.left)), Math.abs(box.y - parseFloat(expected.top)));
+    }, { message: `pinned at ${spot}` }).toBeLessThanOrEqual(1);
+    const anchor = (await name.boundingBox())!;
 
     for (const opener of ['right-click', 'Shift+F10'] as const) {
       let point: { x: number; y: number } | null = null;

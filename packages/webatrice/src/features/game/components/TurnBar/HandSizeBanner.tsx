@@ -57,7 +57,7 @@ export default function HandSizeBanner({ inline = false }: { inline?: boolean })
     >
       <span
         className={cx(
-          'flex h-7 items-center gap-1.5 rounded-ui-sm bg-status-warning/15 px-2.5',
+          'flex h-7 items-center gap-1.5 rounded-ui-sm bg-status-warning/15 px-2.5 coarse:h-10',
           'text-[12px] font-medium text-text-primary',
         )}
       >
@@ -70,7 +70,7 @@ export default function HandSizeBanner({ inline = false }: { inline?: boolean })
         title={dismissLabel}
         onClick={() => dispatch(games.Actions.handSizeAlertDismissed({ gameId }))}
         className={cx(
-          'flex h-7 w-7 shrink-0 items-center justify-center rounded-ui-sm text-text-muted',
+          'flex h-7 w-7 shrink-0 items-center justify-center rounded-ui-sm text-text-muted coarse:h-10 coarse:w-10',
           'hover:bg-bg-elevated hover:text-text-primary board-motion transition-colors',
           GAME_FOCUS_RING,
         )}

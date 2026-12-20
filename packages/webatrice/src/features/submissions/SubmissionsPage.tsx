@@ -4,9 +4,8 @@ import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Copy, Download, RefreshCw } from 'lucide-react';
 
 import type { SubmissionItem, SubmissionKind, SubmissionStatusFilter } from '@autotrice/sockatrice';
-import { IconButton } from '@app/components';
+import { AppLogo, IconButton } from '@app/components';
 import { StaffDrawer, StaffHeader } from '@app/feature-wrappers/staff';
-import { Images } from '@app/images';
 import { RouteEnum } from '@app/types';
 import { downloadBlob } from '@app/utils';
 
@@ -172,7 +171,7 @@ export default function SubmissionsPage({ page, kinds, columns = 'report' }: Sub
           className="flex flex-wrap items-center gap-4 border-b border-border-subtle bg-bg-surface px-4 py-2.5 text-[13px]"
         >
           <Link to={RouteEnum.LOGIN} className="flex items-center gap-2 font-display text-[15px] font-semibold text-text-primary">
-            <img src={Images.Logo} alt="" className="h-6 w-6 rounded-ui" />
+            <AppLogo className="h-6 w-6 rounded-ui" />
             {t('Login.header.brand')}
           </Link>
           <nav className="flex items-center gap-3">

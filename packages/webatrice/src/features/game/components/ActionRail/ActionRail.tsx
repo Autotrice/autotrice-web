@@ -45,7 +45,7 @@ function PromptResponderChip() {
 }
 
 const PICK_BUTTON_CLASS = cx(
-  'flex h-7 items-center rounded-ui-sm bg-accent/15 px-2.5 text-[12px] font-medium text-text-primary',
+  'flex h-7 items-center rounded-ui-sm bg-accent/15 px-2.5 text-[12px] font-medium text-text-primary coarse:h-10 coarse:px-3.5',
   'hover:bg-accent/25 board-motion transition-colors disabled:opacity-50',
   GAME_FOCUS_RING,
 );

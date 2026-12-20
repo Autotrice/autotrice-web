@@ -42,6 +42,14 @@ export class RoomResponseImpl implements WebsocketTypes.IRoomResponse<WebsocketT
     this.store.dispatch(RoomsActions.roomSayFailed({ roomId, message, responseCode, failure, timeReceived: Date.now() }));
   }
 
+  channelSayFailed(
+    roomId: number, channelId: string, message: string, responseCode: number, failure?: WebsocketTypes.CommandFailure,
+  ): void {
+    this.store.dispatch(RoomsActions.channelSayFailed({
+      roomId, channelId, message, responseCode, failure, timeReceived: Date.now(),
+    }));
+  }
+
   userJoined(roomId: number, user: ServerInfo_User): void {
     this.store.dispatch(RoomsActions.userJoined({ roomId, user }));
   }

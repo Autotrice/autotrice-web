@@ -74,6 +74,9 @@ jobs:
       - name: Test path case guard
         run: node --test scripts/check-path-case.test.mjs
 
+      - name: Test release version script
+        run: node --test scripts/release/semver.test.mjs scripts/release/codenames.test.mjs
+
   typecheck:
     name: Typecheck (Node ${{ matrix.node_version }})
     needs: [changes]
@@ -307,7 +310,7 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
 
-      # `webatrice build` below triggers prebuild via its lifecycle hook.
+      # `webatrice build:e2e` below triggers prebuild via its prebuild:e2e lifecycle hook.
       - name: Install packages (skip prebuild)
         uses: ./.github/actions/install-packages
         with:
@@ -326,7 +329,7 @@ jobs:
         uses: ./.github/actions/build-libraries
 
       - name: Build app
-        run: npm run -w @autotrice/web build
+        run: npm run -w @autotrice/web build:e2e
 
       - name: Start Servatrice (pulls ghcr.io/cockatrice/servatrice)
         run: npm run -w @autotrice/web test:e2e:up
@@ -359,10 +362,60 @@ jobs:
             packages/webatrice/test-results/
           retention-days: 7
 
+  tablet-layout:
+    name: Tablet layout (${{ matrix.browser }})
+    needs: [changes]
+    if: needs.changes.outputs.documentation_only == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # Firefox has no touch emulation; WebKit stands in for iPad Safari.
+        browser: [chromium, webkit]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install packages
+        uses: ./.github/actions/install-packages
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ matrix.browser }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install Playwright browsers
+        run: npm run -w @autotrice/web test:e2e:install-browsers:linux -- ${{ matrix.browser }}
+
+      - name: Build libraries
+        uses: ./.github/actions/build-libraries
+
+      # Geometry checks fail the build; the screenshots each test attaches are uploaded for a person to look over.
+      - name: Run tablet layout tests
+        run: npm run -w @autotrice/web test:layout:tablet -- --project=${{ matrix.browser }}
+
+      - name: Upload tablet screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: tablet-layout-${{ matrix.browser }}
+          path: packages/webatrice/test-results/layout/
+          retention-days: 14
+          if-no-files-found: error
+
   ci-success:
     name: CI Success
     if: always()
-    needs: [changes, path-case, typecheck, lint, test, integration, sockatrice-e2e, app-e2e]
+    needs: [changes, path-case, typecheck, lint, test, integration, sockatrice-e2e, app-e2e, tablet-layout]
     runs-on: ubuntu-latest
     steps:
       - name: Fail if any required job failed or was cancelled

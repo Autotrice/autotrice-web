@@ -8,6 +8,8 @@ import {
   Command_PrereleasePoolGetSchema,
   Command_PrereleasePoolSubmit_ext,
   Command_PrereleasePoolSubmitSchema,
+  Command_PrereleasePoolUpdate_ext,
+  Command_PrereleasePoolUpdateSchema,
   PrereleasePoolCardSchema,
   Response_PrereleasePool_ext,
   Response_PrereleasePool_Status,
@@ -123,4 +125,24 @@ export function prereleasePoolGet(eventId: number, userName = ''): Promise<Prere
 /** Host only: clears `userName`'s pool so they can open and submit again. Always resolves. */
 export function prereleasePoolClear(eventId: number, userName: string): Promise<PrereleasePoolResult> {
   return send(Command_PrereleasePoolClear_ext, create(Command_PrereleasePoolClearSchema, { eventId, userName }));
+}
+
+/** Replaces the caller's pool during the host's trading window. Always resolves. */
+export function prereleasePoolUpdate(eventId: number, cards: readonly PrereleasePoolEntry[]): Promise<PrereleasePoolResult> {
+  return send(
+    Command_PrereleasePoolUpdate_ext,
+    create(Command_PrereleasePoolUpdateSchema, {
+      eventId,
+      card: cards.map((c) =>
+        create(PrereleasePoolCardSchema, {
+          name: c.name,
+          set: c.set ?? '',
+          collectorNumber: c.collectorNumber ?? '',
+          providerId: c.providerId ?? '',
+          foil: c.foil ?? false,
+          count: c.count ?? 1,
+        })
+      ),
+    })
+  );
 }

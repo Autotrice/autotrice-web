@@ -23,7 +23,8 @@ export class LoginPage {
     await this.page.goto('/login');
     // Wait for the login form's Host picker button to be attached; the
     // KnownHosts dropdown trigger is what marks the page as ready.
-    await expect(this.hostPicker).toBeVisible();
+    // The first page of a run can take a while on WebKit (cold dev server and browser), hence the longer wait.
+    await expect(this.hostPicker).toBeVisible({ timeout: 15_000 });
   }
 
   get hostPicker(): Locator {

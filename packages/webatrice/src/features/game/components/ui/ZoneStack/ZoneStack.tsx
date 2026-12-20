@@ -7,7 +7,7 @@ import { CardImage } from '@app/components';
 import { cardImageUrlByIdOrExactName } from '@app/services';
 import { useArtPacks } from '@app/hooks';
 
-import { useCardPreviewActions } from '../CardPreviewContext';
+import { anchorOf, useCardPreviewActions } from '../CardPreviewContext';
 import { usePlayerSeatContext } from '../PlayerBoard/PlayerSeatContext';
 import { useSeatPiles } from './useSeatPiles';
 import CommandZonePile from './CommandZonePile';
@@ -24,6 +24,7 @@ import {
 import Card from '../SeatCard/SeatCard';
 import { GAME_FOCUS_RING } from '../focusRing';
 import { OVER_ART_SHADOW } from '../seatColors/seatColors';
+import { withTouchTap } from '../../../hooks/touchGesture';
 
 /**
  * Full-size zone box matching the Library footprint but WITHOUT the card back
@@ -162,6 +163,7 @@ const CardBackZone = forwardRef<
       >(function CardBackZone({ label, count, onPointerDown, topCard, pileProps }, ref) {
         const { t } = useTranslation();
         const draggable = !!onPointerDown;
+        const { setHoveredCard } = useCardPreviewActions();
         return (
           <div className="flex w-full justify-center">
             <div
@@ -169,7 +171,11 @@ const CardBackZone = forwardRef<
               data-pile-count={count}
               data-drag-source
               {...pileProps}
-              onPointerDown={onPointerDown}
+              // A face-up library top does nothing on a tap, so a finger tap shows it large (#574). The graveyard and
+              // exile piles keep their tap (open the zone view), where every card can be tapped to zoom.
+              onPointerDown={topCard && !pileProps?.onClick
+                ? withTouchTap(onPointerDown, (el) => setHoveredCard(topCard ?? null, anchorOf(el)))
+                : onPointerDown}
               className={`relative rounded-md overflow-hidden border border-border-strong shadow-inner select-none ${GAME_FOCUS_RING}`}
               style={{
                 width: '100%',

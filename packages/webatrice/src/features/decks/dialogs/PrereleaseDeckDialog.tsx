@@ -11,7 +11,10 @@ import { basicIdentity, canPairCommanders, commanderIdentity, pruneToIdentity } 
 import { eventSetCode, kitFromPoolEntries, kitToPoolEntries } from '../prerelease/eventPool';
 import { defaultBasicPrintings, NO_BASICS, packArt, type BasicCounts } from '../prerelease/sealedBuild';
 import { sealedPoolCod } from '../prerelease/sealedCod';
-import { fetchPrereleaseSets, fetchSetPool, poolSize, type PrereleaseSet } from '../prerelease/setPool';
+import {
+  commanderSetsFirst, fetchDraftableSets, fetchPrereleaseSets, fetchSetPool, poolSize, type PrereleaseSet,
+} from '../prerelease/setPool';
+import { openCommanderPack } from '../../../feature-widgets/sealed/commanderPack';
 import { SELECT_CHEVRON_BACKGROUND } from '../selectChevron';
 import { DeckDialogFrame } from './DeckDialogFrame';
 import { PackShelf } from './prerelease/PackShelf';
@@ -100,6 +103,7 @@ export function PrereleaseDeckDialog({ open, onClose, onCreate, seed, event, com
   const titleId = useId();
   const [sets, setSets] = useState<PrereleaseSet[] | null>(null);
   const [setCode, setSetCode] = useState('');
+  const [packs, setPacks] = useState(PACKS_PER_KIT);
   const [step, setStep] = useState<Step>({ kind: 'pick' });
   const [opened, setOpened] = useState<ReadonlySet<number>>(new Set());
   const [inDeck, setInDeck] = useState<ReadonlySet<number>>(new Set());
@@ -124,10 +128,12 @@ export function PrereleaseDeckDialog({ open, onClose, onCreate, seed, event, com
     setStep((current) => (current.kind === 'reveal' ? current : { kind: 'pick' }));
     setSaveFailed(false);
     const controller = new AbortController();
-    fetchPrereleaseSets(controller.signal).then((list) => {
-      knownSets.current = list;
-      setSets(list);
-      setSetCode((code) => code || list[0]?.code || '');
+    // Commander sealed may use any draftable set; a plain prerelease kit only exists for expansion and core sets.
+    (commander ? fetchDraftableSets : fetchPrereleaseSets)(controller.signal).then((list) => {
+      const ordered = commander ? commanderSetsFirst(list) : list;
+      knownSets.current = ordered;
+      setSets(ordered);
+      setSetCode((code) => code || ordered[0]?.code || '');
     }, (error: unknown) => {
       if (!controller.signal.aborted && (error as { name?: string })?.name !== 'AbortError') {
         setStep((current) => (current.kind === 'checking' || current.kind === 'reveal' ? current : { kind: 'error', reason: 'sets' }));
@@ -274,7 +280,15 @@ export function PrereleaseDeckDialog({ open, onClose, onCreate, seed, event, com
         return;
       }
       const rng = seededRng(seed ?? randomSeed());
-      const kit = openPrereleaseKit(pool, boosterKindFor(chosen.releasedAt), rng);
+      // 20-card Commander boosters for the 6-pack Commander sealed rule set; other limited modes open regular
+      // packs (the shared recipe's own guidance).
+      const kit = commander && packs === PACKS_PER_KIT
+        ? {
+          packs: Array.from({ length: packs }, () =>
+            openCommanderPack({ setCode: chosen.code, pool, rng, ...(chosen.releasedAt ? { releasedAt: chosen.releasedAt } : {}) })),
+          promo: null,
+        }
+        : openPrereleaseKit(pool, boosterKindFor(chosen.releasedAt), rng, packs);
       if (event) {
         // The server keeps the first pool: hand it over before showing a single card.
         const submitted = await event.submit(kitToPoolEntries(kit));
@@ -443,7 +457,7 @@ export function PrereleaseDeckDialog({ open, onClose, onCreate, seed, event, com
           <>
             <div className="px-5 py-4 space-y-3">
               <p className="text-sm text-text-secondary">
-                {t(commander ? 'PrereleaseDeckDialog.introCommander' : 'PrereleaseDeckDialog.intro', { packs: PACKS_PER_KIT })}
+                {t(commander ? 'PrereleaseDeckDialog.introCommander' : 'PrereleaseDeckDialog.intro', { packs })}
               </p>
               {step.kind === 'error' && (
                 <p role="alert" className="text-sm text-danger">{t(ERROR_TEXT_KEYS[step.reason])}</p>
@@ -466,6 +480,20 @@ export function PrereleaseDeckDialog({ open, onClose, onCreate, seed, event, com
                       <option key={s.code} value={s.code}>{`${s.name} (${s.code.toUpperCase()})`}</option>
                     ))}
                   </select>
+                </label>
+              )}
+              {step.kind !== 'error' && step.kind !== 'checking' && (
+                <label className="block">
+                  <span className={LABEL_CLASS}>{t('PrereleaseDeckDialog.packs')}</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={36}
+                    value={packs}
+                    disabled={step.kind === 'opening'}
+                    onChange={(e) => setPacks(Math.max(1, Math.min(36, Number(e.target.value) || 1)))}
+                    className={inputClass}
+                  />
                 </label>
               )}
             </div>

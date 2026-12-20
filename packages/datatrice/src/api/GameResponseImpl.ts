@@ -228,6 +228,10 @@ export class GameResponseImpl implements WebsocketTypes.IGameResponse {
     this.store.dispatch(GameActions.prereleaseStandings({ gameId, standings }));
   }
 
+  prereleaseTradingWindow(gameId: number, open: boolean): void {
+    this.store.dispatch(GameActions.prereleaseTradingWindow({ gameId, open }));
+  }
+
   draftStarted(gameId: number, started: Event_DraftStarted): void {
     this.store.dispatch(GameActions.draftStarted({ gameId, started }));
   }

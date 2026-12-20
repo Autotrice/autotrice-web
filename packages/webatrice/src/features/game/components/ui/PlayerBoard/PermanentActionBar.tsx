@@ -17,7 +17,7 @@ import { useGameId } from '../GameIdContext';
 import { useGameReadOnly } from '../GameReadOnlyContext';
 import { useGameViewportContext } from '../GameViewportContext';
 import { GAME_FOCUS_RING } from '../focusRing';
-import { isCreatureCard } from '../SeatCard/sagaEffects';
+import { isCreatureCard } from '../SeatCard/cardTypes';
 import { permanentActionsFor, type PermanentAction, type PermanentActionKind } from './permanentActions';
 import { usePlayerSeatContext } from './PlayerSeatContext';
 import { abilityHasNonTapCost } from './useTapActivatedAbility';

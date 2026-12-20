@@ -25,6 +25,7 @@ const SECTION_BLURB_KEYS: Record<SettingsSectionId, string> = {
   [SettingsSectionId.Chat]: 'Settings.blurb.chat',
   [SettingsSectionId.Sound]: 'Settings.blurb.sound',
   [SettingsSectionId.Shortcuts]: 'Settings.blurb.shortcuts',
+  [SettingsSectionId.About]: 'Settings.blurb.about',
 };
 
 interface SettingsProps {

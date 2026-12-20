@@ -1917,6 +1917,17 @@
       "unread": "Unread inside"
     }
   },
+  "SiteTier": {
+    "badge": {
+      "beta": "Beta",
+      "dev": "Dev"
+    },
+    "label": {
+      "beta": "Beta site: a preview of the next release. The released client is at autotrice.com.",
+      "dev": "Development site: work in progress that may be unstable. The released client is at autotrice.com.",
+      "devBranch": "Development preview of the {branch} branch: may be unstable. The released client is at autotrice.com."
+    }
+  },
   "TopBar": {
     "replays": {
       "tab": "Replays"
@@ -3266,6 +3277,7 @@
     "intro": "Pick a set to open a prerelease kit: {packs} booster packs and a foil promo. Tear the packs open, then build a 40-card deck from what you opened.",
     "introCommander": "Pick a set to open a prerelease kit: {packs} booster packs and a foil promo. Tear the packs open, then build a 100-card Commander deck from what you opened: pick a commander, stay in its colour identity, one copy of each non-basic.",
     "set": "Set",
+    "packs": "Packs",
     "loadingSets": "Loading sets…",
     "open": "Open packs",
     "opening": "Opening…",
@@ -3574,7 +3586,8 @@
     "toast": {
       "kicked": "You were kicked from the game",
       "closed": "The game was closed by the host"
-    }
+    },
+    "fitBoard": "Fit board"
   },
   "GameErrorBoundary": {
     "title": "The game board hit an unexpected error",
@@ -5158,6 +5171,16 @@
     "omw": "OMW",
     "gw": "GW",
     "ogw": "OGW",
+    "trading": {
+      "title": "Trading window",
+      "hint": "Trade with your pod, then list your whole pool here, one card per line (\"2 Grunt\"). It replaces your pool, so cards you traded away are removed.",
+      "open": "Open trading window",
+      "close": "Close trading window",
+      "pool": "Your traded pool",
+      "submit": "Submit traded pool",
+      "saved": "Pool updated.",
+      "failed": "The server didn't take that pool. The window may be closed, or a line is invalid."
+    },
     "result": {
       "open": "Result",
       "edit": "Set the result for table {table}",
@@ -6038,7 +6061,10 @@
     "empty": "No messages yet — say hi.",
     "channels": "Channels",
     "mainChannel": "Main",
-    "noChannelMessages": "No messages in this channel yet."
+    "noChannelMessages": "No messages in this channel yet.",
+    "channelInput": "Message {channel}",
+    "channelReadOnly": "You cannot write in this channel.",
+    "channelNotSent": "Channel message not sent: {reason}"
   },
   "RoomUsers": {
     "title": "People",
@@ -6297,7 +6323,8 @@
       "shortcuts": "Shortcuts",
       "general": "General",
       "cardSources": "Card Sources",
-      "storage": "Storage"
+      "storage": "Storage",
+      "about": "About"
     },
     "blurb": {
       "general": "Language, startup and diagnostics",
@@ -6307,7 +6334,8 @@
       "storage": "What this browser keeps for you",
       "chat": "Mentions, highlights, filters and message macros",
       "sound": "Sound effects and volume",
-      "shortcuts": "Keys for games, decks, rooms and replays"
+      "shortcuts": "Keys for games, decks, rooms and replays",
+      "about": "Version, build and release notes"
     },
     "shortcuts": {
       "title": "Keyboard shortcuts",
@@ -6369,6 +6397,22 @@
       "tooLong": "Card names must be at most {max} characters.",
       "lookupFailed": "Could not check the card name. Try again.",
       "saveFailed": "Could not save playmat settings. Try again."
+    }
+  },
+  "SettingsAbout": {
+    "group": {
+      "build": "This version"
+    },
+    "version": {
+      "label": "Version",
+      "description": "Include it when you report a problem. Beta and development builds are previews of the next release.",
+      "none": "Development build",
+      "releaseNotes": "Release notes"
+    },
+    "commit": {
+      "label": "Build",
+      "description": "The source commit this copy of Webatrice was built from.",
+      "unknown": "Unknown"
     }
   },
   "SettingsAppearance": {

@@ -35,7 +35,7 @@ export default function DefenderChips() {
             aria-pressed={pressed}
             title={t('DefenderChips.chipHint', { name: opponent.name })}
             className={cx(
-              'flex h-7 items-center rounded-ui-sm px-2.5 text-[12px] font-medium text-text-primary',
+              'flex h-7 items-center rounded-ui-sm px-2.5 text-[12px] font-medium text-text-primary coarse:h-10',
               'board-motion transition-colors',
               pressed ? 'bg-red-500/40 ring-1 ring-red-400' : 'bg-accent/15 hover:bg-accent/25',
               GAME_FOCUS_RING,
@@ -61,7 +61,7 @@ export default function DefenderChips() {
             aria-pressed={pressed}
             title={t('DefenderChips.chipHint', { name: displayName })}
             className={cx(
-              'flex h-7 items-center rounded-ui-sm px-2.5 text-[12px] font-medium text-text-primary',
+              'flex h-7 items-center rounded-ui-sm px-2.5 text-[12px] font-medium text-text-primary coarse:h-10',
               'board-motion transition-colors',
               pressed ? 'bg-red-500/40 ring-1 ring-red-400' : 'bg-accent/15 hover:bg-accent/25',
               GAME_FOCUS_RING,

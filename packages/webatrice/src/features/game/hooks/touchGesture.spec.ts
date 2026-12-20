@@ -1,4 +1,4 @@
-import { LONG_PRESS_MS, onTouchTap, touchPanAttributes, touchPanAxisOf, TOUCH_SLOP_PX } from './touchGesture';
+import { LONG_PRESS_MS, onTouchTap, touchPanAttributes, touchPanAxisOf, TOUCH_SLOP_PX, withTouchTap } from './touchGesture';
 
 const pointer = (type: string, x: number, y: number, pointerId = 1) =>
   new PointerEvent(type, { clientX: x, clientY: y, pointerId, bubbles: true });
@@ -64,5 +64,40 @@ describe('onTouchTap', () => {
     expect(tap).not.toHaveBeenCalled();
     window.dispatchEvent(pointer('pointerup', 50, 50, 1));
     expect(tap).toHaveBeenCalledTimes(1);
+  });
+});
+
+type TapEvent = Parameters<ReturnType<typeof withTouchTap>>[0];
+
+describe('withTouchTap', () => {
+  const down = (pointerType: string, target: Element) =>
+    ({ pointerType, pointerId: 1, clientX: 10, clientY: 10, currentTarget: target }) as unknown as TapEvent;
+
+  it('runs the existing handler, then the tap on a finger tap in place', () => {
+    const el = document.createElement('div');
+    const existing = vi.fn();
+    const tap = vi.fn();
+    withTouchTap(existing, tap)(down('touch', el));
+    expect(existing).toHaveBeenCalledTimes(1);
+    window.dispatchEvent(pointer('pointerup', 10, 10));
+    expect(tap).toHaveBeenCalledWith(el);
+  });
+
+  it.each(['mouse', 'pen'])('leaves a %s with only the existing handler', (pointerType) => {
+    const el = document.createElement('div');
+    const existing = vi.fn();
+    const tap = vi.fn();
+    withTouchTap(existing, tap)(down(pointerType, el));
+    window.dispatchEvent(pointer('pointerup', 10, 10));
+    expect(existing).toHaveBeenCalledTimes(1);
+    expect(tap).not.toHaveBeenCalled();
+  });
+
+  it('works without an existing handler', () => {
+    const el = document.createElement('div');
+    const tap = vi.fn();
+    withTouchTap(undefined, tap)(down('touch', el));
+    window.dispatchEvent(pointer('pointerup', 10, 10));
+    expect(tap).toHaveBeenCalledWith(el);
   });
 });

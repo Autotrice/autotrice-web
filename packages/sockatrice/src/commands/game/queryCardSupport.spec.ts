@@ -45,7 +45,8 @@ describe('queryCardSupport', () => {
     const p = queryCardSupport(5, { cardName: 'Some Card' });
     lastOptions().onSuccess(resp(Response_CardSupport_SupportStatus.PARTIAL, ['api:Tap'], '1 of 2 abilities automated'));
     await expect(p).resolves.toEqual({
-      status: 'partial', reasons: ['api:Tap'], summary: '1 of 2 abilities automated', faceNames: ['Face'], abilities: [], altCosts: [], tokens: [],
+      status: 'partial', reasons: ['api:Tap'], summary: '1 of 2 abilities automated', faceNames: ['Face'],
+      abilities: [], altCosts: [], tokens: [],
     });
   });
 
@@ -110,13 +111,19 @@ describe('queryCardSupport', () => {
     const r = create(Response_CardSupportSchema, {
       status: Response_CardSupport_SupportStatus.AUTOMATED,
       tokens: [
-        { script: 'g_0_2_plant_defender', name: 'Plant Token', color: 'g', pt: '0/2', annotation: 'Defender', types: 'Creature Plant Defender' },
+        {
+          script: 'g_0_2_plant_defender', name: 'Plant Token', color: 'g', pt: '0/2', annotation: 'Defender',
+          types: 'Creature Plant Defender',
+        },
         { name: 'No script' },
         { script: 'c_a_treasure_sac' },
       ],
     });
     expect(toCardSupport(r).tokens).toEqual([
-      { script: 'g_0_2_plant_defender', name: 'Plant Token', color: 'g', pt: '0/2', annotation: 'Defender', types: 'Creature Plant Defender' },
+      {
+        script: 'g_0_2_plant_defender', name: 'Plant Token', color: 'g', pt: '0/2', annotation: 'Defender',
+        types: 'Creature Plant Defender',
+      },
       { script: 'c_a_treasure_sac', name: '', color: '', pt: '', annotation: '', types: '' },
     ]);
     expect(toCardSupport(resp(Response_CardSupport_SupportStatus.MANUAL)).tokens).toEqual([]);

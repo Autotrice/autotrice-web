@@ -90,7 +90,11 @@ export interface ISessionResponse {
   loginFailed(responseCode?: number, usernameRules?: UsernameRules): void;
   connectionFailed(): void;
   connectionUnreachable(): void;
-  testConnectionSuccessful(supportsHashedPassword: boolean): void;
+  /**
+   * The probe reached the server. `serverIcon` is set when the server supports a configured icon: just its hash when
+   * the client already has it or there is none (hash ''), with the image or URL when the probe fetched it.
+   */
+  testConnectionSuccessful(supportsHashedPassword: boolean, serverIcon?: ProbedServerIcon): void;
   testConnectionFailed(): void;
   updateBuddyList(buddyList: ServerInfo_User[]): void;
   addToBuddyList(user: ServerInfo_User): void;
@@ -205,6 +209,9 @@ export interface IRoomResponse<T extends RoomEventMap = WebSocketRoomResponseOve
     message: T[KeyOf<RoomEventMap, Event_RoomChannelSay>] & { timeReceived: number },
   ): void;
   roomSayFailed?(roomId: number, message: string, responseCode: number, failure?: CommandFailure): void;
+  channelSayFailed?(
+    roomId: number, channelId: string, message: string, responseCode: number, failure?: CommandFailure
+  ): void;
   userJoined(roomId: number, user: ServerInfo_User): void;
   userLeft(roomId: number, name: string): void;
   removeMessages(roomId: number, name: string, amount: number): void;
@@ -291,6 +298,8 @@ export interface IGameResponse {
   prereleasePairings?(gameId: number, pairings: Event_PrereleasePairings): void;
   /** A prerelease event lobby: the standings changed. */
   prereleaseStandings?(gameId: number, standings: Event_PrereleaseStandings): void;
+  /** The host opened or closed the trading window. */
+  prereleaseTradingWindow?(gameId: number, open: boolean): void;
   /** A Draft Commander lobby: the host started the draft (set, pack count, seats). */
   draftStarted?(gameId: number, started: Event_DraftStarted): void;
   /** A Draft Commander lobby: the caller's pack, waiting state or finished pool. */
@@ -394,6 +403,13 @@ cardArtRules?(entries: Response_CardArtRuleEntry[]): void;
 export interface IDeveloperResponse {
   serverStats?(stats: Response_GetServerStats): void;
   commandFailed?(command: DeveloperCommandName, responseCode: number, target: string, failure?: CommandFailure): void;
+}
+
+/** A server's configured icon as the login probe saw it. */
+export interface ProbedServerIcon {
+  hash: string;
+  image?: Uint8Array;
+  url?: string;
 }
 
 export interface IWebClientResponse<

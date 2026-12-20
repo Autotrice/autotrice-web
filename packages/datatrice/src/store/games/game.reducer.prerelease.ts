@@ -12,6 +12,13 @@ export const prereleaseReducers = {
     }
   }) as CaseReducer<GamesState, PayloadAction<{ gameId: number; pairings: Event_PrereleasePairings }>>,
 
+  prereleaseTradingWindow: ((state, action) => {
+    const game = state.games[action.payload.gameId];
+    if (game) {
+      game.tradingWindow = action.payload.open;
+    }
+  }) as CaseReducer<GamesState, PayloadAction<{ gameId: number; open: boolean }>>,
+
   prereleaseStandings: ((state, action) => {
     const game = state.games[action.payload.gameId];
     if (game) {

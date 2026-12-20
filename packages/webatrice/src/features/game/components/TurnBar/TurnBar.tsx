@@ -45,7 +45,7 @@ export default function TurnBar() {
       data-testid="turn-bar"
       data-local-turn={isLocalTurn ? 'true' : undefined}
       className={cx(
-        'game__turnbar flex h-11 min-w-0 shrink-0 items-center gap-2.5 whitespace-nowrap px-2.5 board-motion transition-colors',
+        'game__turnbar flex h-11 coarse:h-12 min-w-0 shrink-0 items-center gap-2.5 whitespace-nowrap px-2.5 board-motion transition-colors',
         isLocalTurn
           ? 'border-b-2 border-b-accent bg-accent/10'
           : 'border-b border-border-subtle bg-bg-surface',
@@ -98,7 +98,7 @@ export default function TurnBar() {
               : t('TurnBar.landPlaysUnlimitedTitle', { used: landPlays.used })
           }
           className={cx(
-            'flex h-7 shrink-0 items-center rounded-ui-sm border px-2 text-[11px] font-medium tabular-nums',
+            'flex h-7 shrink-0 items-center rounded-ui-sm border px-2 text-[11px] font-medium tabular-nums coarse:h-10',
             'board-motion transition-colors',
             landPlays.max >= 0 && landPlays.used >= landPlays.max
               ? 'border-accent/55 bg-accent/15 text-text-primary'
@@ -122,7 +122,7 @@ export default function TurnBar() {
           onClick={boardLayout.toggleMode}
           title={boardLayout.mode === 'focus' ? t('TurnBar.switchToGrid') : t('TurnBar.switchToFocus')}
           className={cx(
-            'flex h-7 shrink-0 items-center gap-1.5 rounded-ui-sm border border-border-subtle bg-bg-elevated px-2',
+            'flex h-7 shrink-0 items-center gap-1.5 rounded-ui-sm border border-border-subtle bg-bg-elevated px-2 coarse:h-10 coarse:px-3',
             'board-motion text-[11px] font-medium text-text-secondary hover:border-accent/60 hover:text-text-primary transition-colors',
             GAME_FOCUS_RING,
           )}
@@ -148,7 +148,7 @@ export default function TurnBar() {
         >
           <span
             className={cx(
-              'flex h-7 shrink-0 items-center gap-1.5 rounded-ui-sm border px-2 text-[11px] font-medium',
+              'flex h-7 shrink-0 items-center gap-1.5 rounded-ui-sm border px-2 text-[11px] font-medium coarse:h-10',
               stack.length > 0
                 ? 'border-accent/55 bg-accent/15 text-text-primary'
                 : 'border-transparent text-text-muted',
@@ -181,7 +181,7 @@ export default function TurnBar() {
                   name: item.playerName ?? t('GameLog.player.number', { id: item.playerId }),
                 })}
                 className={cx(
-                  'flex h-7 shrink-0 max-w-[180px] items-center gap-1.5 rounded-ui-sm border bg-bg-elevated px-2',
+                  'flex h-7 shrink-0 max-w-[180px] items-center gap-1.5 rounded-ui-sm border bg-bg-elevated px-2 coarse:h-10',
                   'text-[11.5px] font-medium text-text-primary hover:border-accent board-motion transition-colors',
                   isTop ? 'border-accent/55' : 'border-border-subtle',
                   GAME_FOCUS_RING,
@@ -198,8 +198,12 @@ export default function TurnBar() {
         <div
           className={cx(
             'flex shrink-0 items-center gap-1.5',
-            // The bar scrolls sideways on compact screens; the two turn actions stay pinned in view.
-            isCompact && 'sticky right-0 z-10 ml-auto bg-bg-surface py-1 pl-2 shadow-[-8px_0_8px_-4px_rgb(0_0_0/0.35)]',
+            // The bar scrolls sideways on compact and touch screens; the two turn actions stay pinned in view.
+            (isCompact || isCoarsePointer)
+              && 'sticky right-0 z-10 ml-auto bg-bg-surface py-1 pl-2 shadow-[-8px_0_8px_-4px_rgb(0_0_0/0.35)]',
+            // On your turn the bar is tinted; the pinned patch takes the same tint over its opaque surface.
+            (isCompact || isCoarsePointer) && isLocalTurn
+              && '[background-image:linear-gradient(rgb(var(--accent-primary)/0.1),rgb(var(--accent-primary)/0.1))]',
           )}
         >
           {isCompact && (
@@ -212,6 +216,7 @@ export default function TurnBar() {
               onClick={toggleDockDrawer}
               className={cx(
                 'flex h-8 shrink-0 items-center gap-1 rounded-ui-sm border border-border-subtle bg-bg-elevated px-2',
+                'coarse:h-10 coarse:min-w-10 coarse:justify-center',
                 'text-xs font-medium text-text-secondary hover:border-accent/60 hover:text-text-primary touch-manipulation',
                 dockDrawerOpen && 'border-accent bg-accent/15 text-accent-bright',
                 GAME_FOCUS_RING,
@@ -247,6 +252,7 @@ export default function TurnBar() {
               <Button
                 size="sm"
                 variant="primary"
+                data-testid="pass-turn-button"
                 onClick={handlePass}
                 disabled={!canPassTurn}
                 title={canPassTurn ? t('PhaseTrack.passTitle') : t('TurnBar.passDisabled')}

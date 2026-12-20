@@ -166,6 +166,9 @@ export default defineConfig({
     vmMemoryLimit: '600MB',
     maxWorkers: '75%',
     testTimeout: 15000,
+    // The board-style specs (Game.boardMotion, Game.motionOwners) compile Tailwind once per file in their first
+    // beforeEach (mountBoardStyles); on a loaded CI runner that has taken over 10 s (the default) and failed the hook.
+    hookTimeout: 30000,
     coverage: {
       provider: 'v8',
       reporter: ['text', 'html', 'json-summary'],
