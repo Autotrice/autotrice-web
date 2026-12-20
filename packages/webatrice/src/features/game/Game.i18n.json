@@ -15,7 +15,12 @@
     },
     "toast": {
       "kicked": "You were kicked from the game",
-      "closed": "The game was closed by the host"
+      "closed": "The game was closed by the host",
+      "drew": "Drew {count, plural, one {# card} other {# cards}}",
+      "undoDraw": "Undo draw",
+      "drawUndone": "Undid your last draw",
+      "shuffled": "Shuffled your library",
+      "libraryEmpty": "Library is empty"
     },
     "fitBoard": "Fit board"
   }

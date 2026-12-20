@@ -1,6 +1,9 @@
 import { ZoneName } from '@autotrice/sockatrice';
 import { renderHook } from '@testing-library/react';
 import { combineReducers } from '@reduxjs/toolkit';
+import i18n from 'i18next';
+import ICU from 'i18next-icu';
+import { initReactI18next } from 'react-i18next';
 
 import { games, type GamesState } from '@autotrice/data';
 import {
@@ -14,6 +17,16 @@ import { CardAttribute } from '@autotrice/sockatrice/generated';
 
 import { allActionIds, defaults, ShortcutScope } from '@app/feature-widgets/shortcuts';
 import { makeReduxWebClientHookWrapper } from '../../../__test-utils__/makeHookWrapper';
+import gameText from '../Game.i18n.json';
+import shortcutsText from './useGameShortcuts.i18n.json';
+
+// The hook reads the real catalogs through the global i18next instance
+// (no provider here), so assertions can check the rendered sentence.
+void i18n.use(ICU).use(initReactI18next).init({
+  lng: 'en-US',
+  resources: { 'en-US': { translation: { ...gameText, ...shortcutsText } } },
+  interpolation: { escapeValue: false },
+});
 
 const hoisted = vi.hoisted(() => ({ pushToast: vi.fn() }));
 
@@ -251,38 +264,59 @@ describe('useGameShortcuts', () => {
     expect(webClient.request.game.nextTurn).toHaveBeenCalledWith(1);
   });
 
-  it('toasts an empty library instead of sending a draw', () => {
+  it('still sends the draw and warns when the library is empty', () => {
     const { webClient } = setup({ deckCount: 0 });
 
     fire('game.drawCard');
 
-    expect(webClient.request.game.drawCards).not.toHaveBeenCalled();
-    expect(hoisted.pushToast).toHaveBeenCalledExactlyOnceWith(
-      'GameCommandFeedback.libraryEmpty',
-      expect.objectContaining({ severity: 'warning' }),
-    );
+    expect(webClient.request.game.drawCards).toHaveBeenCalledWith(1, { number: 1 }, expect.anything());
+    vi.mocked(webClient.request.game.drawCards).mock.calls[0][2]!.onSuccess!();
+    expect(hoisted.pushToast).toHaveBeenCalledExactlyOnceWith('Library is empty', { severity: 'warning' });
   });
 
-  it('offers undo on the draw toast, and toasts a refused draw', () => {
-    const { webClient, onRequestUndoDraw } = setup();
+  it('toasts the draw with an undo action that undoes it', () => {
+    const { webClient } = setup({ deckCount: 3 });
 
     fire('game.drawCard');
 
-    expect(webClient.request.game.drawCards).toHaveBeenCalledTimes(1);
-    const options = vi.mocked(webClient.request.game.drawCards).mock.calls[0][2]!;
-    options.onSuccess!();
-    const [, toastOptions] = hoisted.pushToast.mock.calls.at(-1)!;
-    expect(toastOptions?.action?.label).toBe('GameCommandFeedback.undoDraw');
+    expect(webClient.request.game.drawCards).toHaveBeenCalledWith(1, { number: 1 }, expect.anything());
+    vi.mocked(webClient.request.game.drawCards).mock.calls[0][2]!.onSuccess!();
+    const [message, toastOptions] = hoisted.pushToast.mock.calls.at(-1)!;
+    expect(message).toBe('Drew 1 card');
+    expect(toastOptions).toMatchObject({ severity: 'info' });
+    expect(toastOptions?.action?.label).toBe('Undo draw');
     toastOptions!.action!.onSelect();
-    expect(onRequestUndoDraw).toHaveBeenCalledTimes(1);
-
+    expect(webClient.request.game.undoDraw).toHaveBeenCalledWith(1, expect.objectContaining({
+      onError: expect.any(Function),
+    }));
     hoisted.pushToast.mockClear();
-    options.onError!(8, {} as never);
-    expect(hoisted.pushToast).toHaveBeenCalledTimes(1);
-    expect(hoisted.pushToast).toHaveBeenCalledWith('GameCommandFailure.notAllowed', {
+    vi.mocked(webClient.request.game.undoDraw).mock.calls[0][1]!.onError!(99, {} as never);
+    expect(hoisted.pushToast).toHaveBeenCalledExactlyOnceWith('Couldn\'t undo your last draw.', {
       severity: 'error',
       sessionScoped: true,
     });
+  });
+
+  it('toasts a refused draw', () => {
+    const { webClient } = setup();
+
+    fire('game.drawCard');
+
+    vi.mocked(webClient.request.game.drawCards).mock.calls[0][2]!.onError!(8, {} as never);
+    expect(hoisted.pushToast).toHaveBeenCalledExactlyOnceWith('GameCommandFailure.notAllowed', {
+      severity: 'error',
+      sessionScoped: true,
+    });
+  });
+
+  it('toasts the shuffle', () => {
+    const { webClient } = setup();
+
+    fire('game.shuffleLibrary');
+
+    expect(webClient.request.game.shuffle).toHaveBeenCalledTimes(1);
+    vi.mocked(webClient.request.game.shuffle).mock.calls[0][2]!.onSuccess!();
+    expect(hoisted.pushToast).toHaveBeenCalledExactlyOnceWith('Shuffled your library', { severity: 'info' });
   });
 
   it('toasts a refused shuffle', () => {
