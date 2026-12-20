@@ -27,6 +27,7 @@ for (const tablet of TABLETS) {
       test(`${players} players: fits the screen, seats apart, finger-sized turn bar`, async ({ page }, testInfo) => {
         await openHarness(page, { players, stack: true, hand: 7 });
         await settle(page);
+        await page.evaluate(() => document.fonts.ready);
 
         const r = await page.evaluate((minTarget) => {
           const rect = (el: Element) => el.getBoundingClientRect();
@@ -41,20 +42,36 @@ for (const tablet of TABLETS) {
             }
           }
           const turnBar = document.querySelector('[data-testid="turn-bar"]');
-          // The tap target is the button or the invisible ::after square TOUCH_HIT_* gives it, whichever is taller.
+          // The tap target is the button or the invisible ::after square TOUCH_HIT_* gives it (only on a positioned
+          // button, which the square is placed over), whichever is bigger; its smaller side must reach the minimum.
           // A control that takes no taps on touch (pointer-events: none, like an unset phase-stop dot) is skipped.
-          const hitHeight = (b: Element) => {
+          const hitSide = (b: Element) => {
+            const box = rect(b);
             const after = getComputedStyle(b, '::after');
-            const square = after.content !== 'none' && after.position === 'absolute' ? parseFloat(after.height) || 0 : 0;
-            return Math.max(rect(b).height, square);
+            const squared = after.content !== 'none' && after.position === 'absolute'
+              && getComputedStyle(b).position !== 'static';
+            const w = Math.max(box.width, squared ? parseFloat(after.width) || 0 : 0);
+            const h = Math.max(box.height, squared ? parseFloat(after.height) || 0 : 0);
+            return Math.min(w, h);
           };
-          const smallControls = [...(turnBar?.querySelectorAll('button') ?? [])]
-            .filter((b) => getComputedStyle(b).pointerEvents !== 'none')
-            .map((b) => ({ label: b.getAttribute('aria-label') ?? b.textContent?.trim() ?? '', height: hitHeight(b) }))
-            .filter((b) => b.height > 0 && b.height < minTarget);
+          const measured = [...(turnBar?.querySelectorAll('button') ?? [])]
+            .filter((b) => getComputedStyle(b).pointerEvents !== 'none' && rect(b).height > 0)
+            .map((b) => ({
+              testId: b.getAttribute('data-testid'),
+              label: b.getAttribute('aria-label') ?? b.textContent?.trim() ?? '',
+              side: hitSide(b),
+              right: rect(b).right,
+            }));
+          const smallControls = measured.filter((b) => b.side < minTarget).map(({ label, side }) => ({ label, side }));
+          const offscreenControls = measured.filter((b) => b.right > window.innerWidth + 1).map((b) => b.label);
+          const routes = document.querySelector('.AppShell-routes');
           return {
             coarse: window.matchMedia('(pointer: coarse)').matches,
             overflowX: document.documentElement.scrollWidth - window.innerWidth,
+            routesOverflowX: routes ? routes.scrollWidth - routes.clientWidth : 0,
+            measuredCount: measured.length,
+            measuredNextPhase: measured.some((b) => b.testId === 'next-phase-button'),
+            offscreenControls,
             seats: seats.length,
             seatOverlap,
             turnBarVisible: turnBar != null && rect(turnBar).height > 0,
@@ -62,13 +79,20 @@ for (const tablet of TABLETS) {
           };
         }, MIN_TOUCH_TARGET_PX);
 
-        await testInfo.attach('screenshot', { body: await page.screenshot(), contentType: 'image/png' });
+        // Saved to a file (not an in-memory body) so it lands in test-results for CI to upload.
+        const shot = testInfo.outputPath('tablet.png');
+        await page.screenshot({ path: shot });
+        await testInfo.attach('screenshot', { path: shot, contentType: 'image/png' });
 
         expect(r.coarse, 'touch emulation makes the pointer coarse').toBe(true);
         expect(r.overflowX, 'no sideways scrolling of the page').toBeLessThanOrEqual(1);
         expect(r.seats).toBe(players);
         expect(r.seatOverlap, 'seat boards do not overlap').toBe(0);
+        expect(r.routesOverflowX, 'no sideways scrolling inside the app').toBeLessThanOrEqual(1);
         expect(r.turnBarVisible).toBe(true);
+        expect(r.measuredCount, 'turn-bar controls were found and measured').toBeGreaterThanOrEqual(2);
+        expect(r.measuredNextPhase, 'the Next phase button was measured').toBe(true);
+        expect(r.offscreenControls, 'turn-bar controls past the right edge').toEqual([]);
         expect(r.smallControls, `turn-bar controls under ${MIN_TOUCH_TARGET_PX}px`).toEqual([]);
       });
     }

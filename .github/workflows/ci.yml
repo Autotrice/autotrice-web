@@ -410,6 +410,7 @@ jobs:
           name: tablet-layout-${{ matrix.browser }}
           path: packages/webatrice/test-results/layout/
           retention-days: 14
+          if-no-files-found: error
 
   ci-success:
     name: CI Success
