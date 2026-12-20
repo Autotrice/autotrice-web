@@ -55,7 +55,7 @@ export function useGameShortcuts({
   onCloseRecentZoneView,
 }: UseGameShortcutsArgs): void {
   const webClient = useWebClient();
-  const { commandOptions, drawCards } = useGameCommandFeedback();
+  const { commandOptions, drawCards } = useGameCommandFeedback(webClient);
   const { game } = useCurrentGame(gameId);
   const {
     hasLiveGame,

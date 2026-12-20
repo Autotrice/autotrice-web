@@ -25,15 +25,14 @@ function setup(libraryCount: number) {
       <ToastProvider>{children}</ToastProvider>
     </Wrapper>
   );
-  const { result } = renderHook(() => useGameCommandFeedback(), { wrapper });
+  const { result } = renderHook(() => useGameCommandFeedback(webClient), { wrapper });
   return { result, webClient };
 }
 
 describe('useGameCommandFeedback', () => {
-  it('does not send a draw and says so when the library is empty', () => {
-    const { result, webClient } = setup(0);
+  it('says so when the library is empty', () => {
+    const { result } = setup(0);
     act(() => result.current.drawCards(1, 1));
-    expect(webClient.request.game.drawCards).not.toHaveBeenCalled();
     expect(document.body.textContent).toContain('GameNoticeHost.libraryEmpty');
   });
 

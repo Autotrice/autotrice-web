@@ -97,7 +97,7 @@ describe('usePhaseBar', () => {
     });
 
     expect(webClient.request.game.nextTurn).toHaveBeenCalledWith(1);
-    expect(webClient.request.game.drawCards).toHaveBeenCalledWith(1, { number: 1 });
+    expect(webClient.request.game.drawCards).toHaveBeenCalledWith(1, { number: 1 }, expect.any(Object));
   });
 
   it('handlePassAndUntap forwards and returns the caller request ID', () => {

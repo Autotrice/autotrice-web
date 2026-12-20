@@ -67,7 +67,7 @@ describe('GameMenu', () => {
     fireEvent.click(item('nextPhaseAction'));
 
     expect(webClient.request.game.setActivePhase).toHaveBeenCalledWith(1, { phase: Phase.Draw }, expect.anything());
-    expect(webClient.request.game.drawCards).toHaveBeenCalledWith(1, { number: 1 });
+    expect(webClient.request.game.drawCards).toHaveBeenCalledWith(1, { number: 1 }, expect.any(Object));
   });
 
   it('advances one phase and passes the turn', () => {

@@ -23,7 +23,7 @@ export interface PhaseStops {
 export function usePhaseStops(gameId: number | undefined): PhaseStops {
   const webClient = useWebClient();
   const { t } = useTranslation();
-  const { reportRefused } = useGameCommandFeedback();
+  const { reportRefused } = useGameCommandFeedback(webClient);
   const dispatch = useAppDispatch();
   const store = useStore<RootState>();
   const { isParticipant } = useGameAffordances(gameId);

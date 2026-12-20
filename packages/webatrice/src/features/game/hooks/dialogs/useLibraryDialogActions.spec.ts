@@ -2,7 +2,10 @@ import { ZoneName } from '@autotrice/sockatrice';
 import { renderHook } from '@testing-library/react';
 import { createElement } from 'react';
 import { I18nextProvider } from 'react-i18next';
+import { combineReducers } from '@reduxjs/toolkit';
+import { games } from '@autotrice/data';
 
+import { makeReduxWebClientHookWrapper } from '../../../../__test-utils__/makeHookWrapper';
 import { testI18n } from '../../../../__test-utils__/renderWithProviders';
 import { makeDialogTestEnv, makeDialogTestGame, makeSetterSpies } from '../../__test-utils__/dialogTestEnv';
 import type { PromptState } from './gameDialogs.types';
@@ -11,9 +14,17 @@ import { useLibraryDialogActions } from './useLibraryDialogActions';
 function setup(deckCount = 40) {
   const { env, webClient } = makeDialogTestEnv(makeDialogTestGame({ deckCount }));
   const set = makeSetterSpies();
+  const { Wrapper } = makeReduxWebClientHookWrapper({
+    reducer: combineReducers({ games: games.gamesReducer }),
+    preloadedState: { games: { games: {}, pings: {} } },
+    webClient,
+  });
   const { result } = renderHook(
     () => useLibraryDialogActions({ env, set }),
-    { wrapper: ({ children }) => createElement(I18nextProvider, { i18n: testI18n }, children) },
+    {
+      wrapper: ({ children }) =>
+        createElement(I18nextProvider, { i18n: testI18n }, createElement(Wrapper, null, children)),
+    },
   );
   const lastPrompt = () => set.setPrompt.mock.calls.at(-1)?.[0] as PromptState;
   return { result, set, webClient, lastPrompt };

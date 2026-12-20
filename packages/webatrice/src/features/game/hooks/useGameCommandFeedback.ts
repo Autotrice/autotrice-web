@@ -4,8 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { AlertTriangle, Layers } from 'lucide-react';
 
 import { games } from '@autotrice/data';
-import { useWebClient } from '@autotrice/data/react';
-import { ZoneName } from '@autotrice/sockatrice';
+import { ZoneName, type WebClient } from '@autotrice/sockatrice';
 import { usePushToast } from '@app/components';
 import type { RootState } from '@app/store';
 
@@ -25,10 +24,9 @@ export interface GameCommandFeedback {
  * Shared feedback for `request.game.*` call sites: a refused command shows a toast with the server's reason
  * instead of failing silently. Outside a ToastProvider the toasts are no-ops.
  */
-export function useGameCommandFeedback(): GameCommandFeedback {
+export function useGameCommandFeedback(webClient: WebClient): GameCommandFeedback {
   const { t } = useTranslation();
   const pushToast = usePushToast();
-  const webClient = useWebClient();
   const store = useStore<RootState>();
 
   const reportRefused = useCallback(

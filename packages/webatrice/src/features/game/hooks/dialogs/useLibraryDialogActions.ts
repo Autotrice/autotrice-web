@@ -26,7 +26,7 @@ export interface UseLibraryDialogActionsArgs {
 export function useLibraryDialogActions({ env, set }: UseLibraryDialogActionsArgs): LibraryDialogActions {
   const { t } = useTranslation();
   const { gameId, webClient, readGame } = env;
-  const { drawCards, undoDraw } = useGameCommandFeedback();
+  const { drawCards, undoDraw } = useGameCommandFeedback(webClient);
   const { setPrompt } = set;
 
   const handleRequestDrawN = useCallback(() => {

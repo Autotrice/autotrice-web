@@ -238,7 +238,7 @@ describe('useGameShortcuts', () => {
     fire('game.drawCard');
     fire('game.endTurn');
 
-    expect(webClient.request.game.drawCards).toHaveBeenCalledWith(1, { number: 1 });
+    expect(webClient.request.game.drawCards).toHaveBeenCalledWith(1, { number: 1 }, expect.any(Object));
     expect(webClient.request.game.nextTurn).toHaveBeenCalledWith(1);
   });
 
@@ -293,7 +293,7 @@ describe('useGameShortcuts', () => {
     fire('game.nextPhaseAction');
 
     expect(webClient.request.game.setActivePhase).toHaveBeenCalledWith(1, { phase: 2 }, expect.anything());
-    expect(webClient.request.game.drawCards).toHaveBeenCalledWith(1, { number: 1 });
+    expect(webClient.request.game.drawCards).toHaveBeenCalledWith(1, { number: 1 }, expect.any(Object));
   });
 
   it('reverses the turn order for a participant, and not once they have conceded', () => {

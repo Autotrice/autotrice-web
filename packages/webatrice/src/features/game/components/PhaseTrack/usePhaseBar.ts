@@ -26,7 +26,7 @@ export interface PhaseBar {
 export function usePhaseBar(gameId: number | undefined): PhaseBar {
   const webClient = useWebClient();
   const { t } = useTranslation();
-  const { reportRefused, drawCards } = useGameCommandFeedback();
+  const { reportRefused, drawCards } = useGameCommandFeedback(webClient);
   const dispatch = useAppDispatch();
   const store = useStore<RootState>();
   const { canPassTurn, canReverseTurn, canAdvancePhase } = useGameAffordances(gameId);
