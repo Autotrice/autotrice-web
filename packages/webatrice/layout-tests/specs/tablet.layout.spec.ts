@@ -41,8 +41,16 @@ for (const tablet of TABLETS) {
             }
           }
           const turnBar = document.querySelector('[data-testid="turn-bar"]');
+          // The tap target is the button or the invisible ::after square TOUCH_HIT_* gives it, whichever is taller.
+          // A control that takes no taps on touch (pointer-events: none, like an unset phase-stop dot) is skipped.
+          const hitHeight = (b: Element) => {
+            const after = getComputedStyle(b, '::after');
+            const square = after.content !== 'none' && after.position === 'absolute' ? parseFloat(after.height) || 0 : 0;
+            return Math.max(rect(b).height, square);
+          };
           const smallControls = [...(turnBar?.querySelectorAll('button') ?? [])]
-            .map((b) => ({ label: b.getAttribute('aria-label') ?? b.textContent?.trim() ?? '', height: rect(b).height }))
+            .filter((b) => getComputedStyle(b).pointerEvents !== 'none')
+            .map((b) => ({ label: b.getAttribute('aria-label') ?? b.textContent?.trim() ?? '', height: hitHeight(b) }))
             .filter((b) => b.height > 0 && b.height < minTarget);
           return {
             coarse: window.matchMedia('(pointer: coarse)').matches,
