@@ -31,9 +31,10 @@ test('create, fill, save and share a deck with the keyboard only', async ({ page
 
   const search = page.getByRole('textbox', { name: 'Search cards' });
   const results = page.getByRole('region', { name: 'Search results' });
+  const forestResult = () => results.getByRole('listitem').filter({ has: page.getByText('Forest', { exact: true }) });
   await tabTo(page, search);
   await page.keyboard.type('Fore');
-  await expect(results.getByRole('listitem').filter({ has: page.getByText('Forest', { exact: true }) })).toHaveAttribute('aria-current', 'true');
+  await expect(forestResult()).toHaveAttribute('aria-current', 'true');
   await expect(page.getByText('Forest highlighted')).toBeAttached();
   await page.keyboard.press('Enter');
   const forest = page.getByRole('row', { name: /× Forest$/ });
@@ -61,7 +62,7 @@ test('create, fill, save and share a deck with the keyboard only', async ({ page
 
   await tabTo(page, search);
   await expect(search).toHaveValue('Fore');
-  await expect(results.getByRole('listitem').filter({ has: page.getByText('Forest', { exact: true }) })).toHaveAttribute('aria-current', 'true');
+  await expect(forestResult()).toHaveAttribute('aria-current', 'true');
   await page.keyboard.press('Control+Enter');
   await expect(page.getByText('Added Forest to the sideboard')).toBeAttached();
   await expect(page.getByRole('row', { name: '1 × Forest' })).toBeVisible();
