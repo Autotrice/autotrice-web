@@ -30,6 +30,12 @@ The app follows [Semantic Versioning](https://semver.org/). The version is deriv
   commit, and feature PRs are squash-merged into `develop`, so each feature is one conventional commit.
 - The line started from `prod-5.5.0`, the last tag cut under the old commit-count scheme.
 
+The client shows the version (sign-in footer, Settings → About) and bug reports carry it. `prebuild.js` writes it
+into `build/version.json` next to the commit: the release workflow passes the beta version in, Cloudflare Pages
+builds of `develop` and `main` compute theirs from git (they need the full history and tags; a shallow clone builds
+without a version), and branch previews and local builds show the commit only. Deploying to prod rewrites the
+file to `X.Y.Z`, so the same tarball shows its beta version on stage and its release version on prod.
+
 Check what the next release would be:
 
 ```

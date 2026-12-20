@@ -25,6 +25,11 @@ on:
         required: false
         type: string
         default: ""
+      prod_version:
+        description: "Prod release version (X.Y.Z) to show in the client instead of the build's beta version"
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -110,6 +115,29 @@ jobs:
             echo "GA enabled for this environment" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "RR_GA_KEY unset — analytics disabled" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      # The tarball is the stage build and says `X.Y.Z-beta.N`; on prod the
+      # client shows the release it was promoted as. Provenance was checked on
+      # the tarball above, and the smoke test reads version.txt, not this file.
+      - name: Mark the prod version
+        if: ${{ inputs.prod_version != '' }}
+        env:
+          PROD_VERSION: ${{ inputs.prod_version }}
+        run: |
+          set -eu
+          if [ -f build/version.json ]; then
+            # The stage version becomes the release tag whose notes the client links. A display-only file must not
+            # fail the deploy, so a jq error only warns.
+            if jq --arg v "$PROD_VERSION" \
+              '.releaseTag = ("@autotrice/web@" + .version) | .version = $v | .channel = "prod"' \
+              build/version.json > version.json.new; then
+              mv version.json.new build/version.json
+              echo "Client shows version \`$PROD_VERSION\`" >> "$GITHUB_STEP_SUMMARY"
+            else
+              rm -f version.json.new
+              echo "::warning::build/version.json could not be rewritten; the client keeps the stage version"
+            fi
           fi
 
       - name: Read release SHA

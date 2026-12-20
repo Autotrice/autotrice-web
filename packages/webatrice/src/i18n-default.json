@@ -6289,7 +6289,8 @@
       "shortcuts": "Shortcuts",
       "general": "General",
       "cardSources": "Card Sources",
-      "storage": "Storage"
+      "storage": "Storage",
+      "about": "About"
     },
     "blurb": {
       "general": "Language, startup and diagnostics",
@@ -6299,7 +6300,8 @@
       "storage": "What this browser keeps for you",
       "chat": "Mentions, highlights, filters and message macros",
       "sound": "Sound effects and volume",
-      "shortcuts": "Keys for games, decks, rooms and replays"
+      "shortcuts": "Keys for games, decks, rooms and replays",
+      "about": "Version, build and release notes"
     },
     "shortcuts": {
       "title": "Keyboard shortcuts",
@@ -6361,6 +6363,22 @@
       "tooLong": "Card names must be at most {max} characters.",
       "lookupFailed": "Could not check the card name. Try again.",
       "saveFailed": "Could not save playmat settings. Try again."
+    }
+  },
+  "SettingsAbout": {
+    "group": {
+      "build": "This version"
+    },
+    "version": {
+      "label": "Version",
+      "description": "Include it when you report a problem. Beta and development builds are previews of the next release.",
+      "none": "Development build",
+      "releaseNotes": "Release notes"
+    },
+    "commit": {
+      "label": "Build",
+      "description": "The source commit this copy of Webatrice was built from.",
+      "unknown": "Unknown"
     }
   },
   "SettingsAppearance": {

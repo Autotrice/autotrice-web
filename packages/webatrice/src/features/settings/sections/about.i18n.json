@@ -1,0 +1,18 @@
+{
+  "SettingsAbout": {
+    "group": {
+      "build": "This version"
+    },
+    "version": {
+      "label": "Version",
+      "description": "Include it when you report a problem. Beta and development builds are previews of the next release.",
+      "none": "Development build",
+      "releaseNotes": "Release notes"
+    },
+    "commit": {
+      "label": "Build",
+      "description": "The source commit this copy of Webatrice was built from.",
+      "unknown": "Unknown"
+    }
+  }
+}

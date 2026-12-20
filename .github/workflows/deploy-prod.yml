@@ -23,6 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.resolve.outputs.tag }}
+      prodVersion: ${{ steps.resolve.outputs.prodVersion }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -46,6 +47,7 @@ jobs:
           fi
           gh release view "$TAG" --json tagName >/dev/null
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "prodVersion=${GITHUB_REF_NAME#prod-}" >> "$GITHUB_OUTPUT"
           echo "Deploying \`$TAG\` to prod via \`$GITHUB_REF_NAME\`" >> "$GITHUB_STEP_SUMMARY"
 
   deploy:
@@ -58,3 +60,4 @@ jobs:
     with:
       environment: prod
       tag: ${{ needs.resolve.outputs.tag }}
+      prod_version: ${{ needs.resolve.outputs.prodVersion }}

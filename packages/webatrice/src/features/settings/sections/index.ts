@@ -1,4 +1,5 @@
 import { buildSettingsSections, type SettingsSection } from '../registry';
+import { aboutSection } from './about';
 import { appearanceSection } from './appearance';
 import { cardSourcesSection } from './cardSources';
 import { chatSection } from './chat';
@@ -21,6 +22,7 @@ const registrations: readonly SettingsSection[] = [
   chatSection,
   soundSection,
   shortcutsSection,
+  aboutSection,
 ];
 
 export const settingsSections: readonly SettingsSection[] = buildSettingsSections(registrations);

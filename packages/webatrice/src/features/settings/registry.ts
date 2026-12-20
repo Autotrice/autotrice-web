@@ -20,6 +20,7 @@ export enum SettingsSectionId {
   Chat = 'chat',
   Sound = 'sound',
   Shortcuts = 'shortcuts',
+  About = 'about',
 }
 
 export const SECTION_ORDER: readonly SettingsSectionId[] = [
@@ -31,6 +32,7 @@ export const SECTION_ORDER: readonly SettingsSectionId[] = [
   SettingsSectionId.Chat,
   SettingsSectionId.Sound,
   SettingsSectionId.Shortcuts,
+  SettingsSectionId.About,
 ];
 
 export interface SelectOption {
