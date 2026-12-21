@@ -175,3 +175,41 @@ describe('playerOrderChanged → rebuilds seatOrder from the event names', () =>
     expect(result.games[1].seatOrder).toEqual([1, 2, 3]);
   });
 });
+
+describe('actingPlayerChanged (admin test players, Autotrice/autotrice#2325)', () => {
+  const acting = (playerId: number | undefined) => Actions.actingPlayerChanged({ gameId: 1, playerId });
+  const twoSeats = () => makeState({
+    games: {
+      1: makeGameEntry({ localPlayerId: 1, players: { 1: makePlayer(1), 2: makePlayer(2) }, seatOrder: [1, 2] }),
+    },
+  });
+
+  it('shows and acts as the test player, keeping the own seat', () => {
+    const result = gamesReducer(twoSeats(), acting(2));
+    expect(result.games[1].localPlayerId).toBe(2);
+    expect(result.games[1].ownPlayerId).toBe(1);
+  });
+
+  it('goes back to the own seat when cleared or set to it', () => {
+    const asTest = gamesReducer(twoSeats(), acting(2));
+    const cleared = gamesReducer(asTest, acting(undefined));
+    expect(cleared.games[1].localPlayerId).toBe(1);
+    expect(cleared.games[1].ownPlayerId).toBeUndefined();
+    const own = gamesReducer(asTest, acting(1));
+    expect(own.games[1].localPlayerId).toBe(1);
+    expect(own.games[1].ownPlayerId).toBeUndefined();
+  });
+
+  it('ignores a seat that is not in the game', () => {
+    const result = gamesReducer(twoSeats(), acting(9));
+    expect(result.games[1].localPlayerId).toBe(1);
+    expect(result.games[1].ownPlayerId).toBeUndefined();
+  });
+
+  it('goes back to the own seat when the test player acted as leaves', () => {
+    const asTest = gamesReducer(twoSeats(), acting(2));
+    const result = gamesReducer(asTest, playerLeft(2));
+    expect(result.games[1].localPlayerId).toBe(1);
+    expect(result.games[1].ownPlayerId).toBeUndefined();
+  });
+});

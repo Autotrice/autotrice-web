@@ -73,6 +73,11 @@ export const primitiveReducers = {
       return;
     }
     game.players = players;
+    // The test player acted as is gone from the snapshot: show the own seat again (Autotrice/autotrice#2325).
+    if (game.ownPlayerId !== undefined && !players[game.localPlayerId]) {
+      game.localPlayerId = game.ownPlayerId;
+      delete game.ownPlayerId;
+    }
     // Full player replacement (game start/restart/resync) invalidates any pending return offers and alerts.
     delete game.commanderReturns;
     delete game.sagaSacrifices;

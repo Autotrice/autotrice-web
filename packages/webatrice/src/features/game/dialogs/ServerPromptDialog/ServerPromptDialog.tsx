@@ -57,7 +57,7 @@ export default function ServerPromptDialog() {
 
 function ServerPromptPanel({ timeReceived, canCancel }: { timeReceived: number; canCancel: boolean }) {
   const { t } = useTranslation();
-  const { prompt, commands } = useServerPrompt();
+  const { prompt, commands, testPlayerName } = useServerPrompt();
   const [footer, setFooter] = useState<HTMLElement | null>(null);
   const secondsLeft = usePromptCountdown(prompt?.secondsLeft, timeReceived);
   const { panelRef, panelStyle, dragging, onHeaderPointerDown, pinPosition } = useFloatingPanelGeometry({
@@ -153,6 +153,11 @@ function ServerPromptPanel({ timeReceived, canCancel }: { timeReceived: number; 
         >
           <div className="min-w-0 flex-1">
             <h2 className="font-modern text-base font-semibold text-text-primary truncate">{title}</h2>
+            {testPlayerName !== undefined && (
+              <p className="text-xs font-semibold text-warning mt-0.5" data-testid="server-prompt-test-player">
+                {t('TestPlayers.answeringAs', { name: testPlayerName })}
+              </p>
+            )}
             {prompt.stepCount > 1 && (
               <p className="text-xs text-text-muted mt-0.5">
                 {t('ServerPromptDialog.step', { step: prompt.step, count: prompt.stepCount })}

@@ -1,6 +1,8 @@
 export interface LogPlayer {
   id?: number;
   name?: string;
+  /** An admin's test player (Autotrice/autotrice#2325); the log marks it. */
+  testPlayer?: true;
 }
 
 export type LogTone = 'phase' | 'turn' | 'system' | 'action' | 'warning' | 'danger';

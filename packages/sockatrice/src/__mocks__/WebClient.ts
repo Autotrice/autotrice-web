@@ -128,6 +128,7 @@ const room = {
 };
 
 const game = {
+  actingPlayerChanged: vi.fn(),
   clearStore: vi.fn(),
   gameStateChanged: vi.fn(),
   playerJoined: vi.fn(),
@@ -247,6 +248,8 @@ export const WebClient = {
       sendModeratorCommand: vi.fn(),
       sendDeveloperCommand: vi.fn(),
       resetCommands: vi.fn(),
+      setActingPlayer: vi.fn(),
+      getActingPlayer: vi.fn(),
     },
     response: { session, room, game, admin, moderator, developer },
   },

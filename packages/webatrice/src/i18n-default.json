@@ -1534,7 +1534,8 @@
     "player": {
       "unknown": "Unknown player",
       "server": "The server",
-      "number": "Player {id}"
+      "number": "Player {id}",
+      "testPlayer": "{name} [test player]"
     },
     "card": {
       "unknown": "a card",
@@ -3892,6 +3893,33 @@
   "TallyOverlay": {
     "tally": "Tally",
     "selectedCount": "{count, plural, one {# card selected} other {# cards selected}}"
+  },
+  "TestPlayers": {
+    "badge": "Test player",
+    "heading": "Test players (admin)",
+    "hint": "Seat a test player you control, playing one of your decks. Switch seats in game to act for it.",
+    "deck": "Deck",
+    "pickDeck": "Choose a deck…",
+    "decksLoading": "Loading your decks…",
+    "noDecks": "No saved decks",
+    "name": "Name (optional)",
+    "namePlaceholder": "Test player",
+    "add": "Add test player",
+    "remove": "Remove",
+    "full": "Every seat is taken.",
+    "actingAs": "Acting as",
+    "actingAsLabel": "Seat you act as",
+    "yourSeat": "You",
+    "option": "{name} (test player)",
+    "answeringAs": "Answering as {name} (test player)",
+    "error": {
+      "notAllowed": "This server doesn't let you seat test players here.",
+      "deckNotFound": "That deck wasn't found in your deck list.",
+      "nameInvalid": "That name is taken or invalid. Try another.",
+      "gameFull": "Every seat is taken.",
+      "generic": "Couldn't update the test players. Try again."
+    },
+    "removeNamed": "Remove test player {name}"
   },
   "CommanderStatus": {
     "label": "Commander status",

@@ -184,6 +184,18 @@ export const Selectors = {
   getLocalPlayerId: ({ games }: State, gameId: number): number | undefined =>
     games.games[gameId]?.localPlayerId,
 
+  // Admin test players (Autotrice/autotrice#2325): the user's own seat, whichever seat they act as.
+  getOwnPlayerId: ({ games }: State, gameId: number): number | undefined => {
+    const game = games.games[gameId];
+    return game ? game.ownPlayerId ?? game.localPlayerId : undefined;
+  },
+
+  // The test player the user acts as, or undefined while acting as their own seat.
+  getActingTestPlayerId: ({ games }: State, gameId: number): number | undefined => {
+    const game = games.games[gameId];
+    return game?.ownPlayerId !== undefined ? game.localPlayerId : undefined;
+  },
+
   getLocalPlayer: (state: State, gameId: number): Enriched.PlayerEntry | undefined => {
     const game = state.games.games[gameId];
     if (!game) {
