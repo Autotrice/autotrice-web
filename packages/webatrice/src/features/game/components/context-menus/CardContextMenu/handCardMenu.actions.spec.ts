@@ -274,6 +274,19 @@ describe('resolveHandOrZoneCardMenu', () => {
     ]);
   });
 
+  it('leaves Clone\'s payload unchanged', () => {
+    const deps = makeDeps({
+      handCards: [{
+        id: '11', name: 'Grizzly Bears', scryfallId: 'sf-11', annotation: '+2/+2 pump', counters: [{ id: 1, value: 2 }],
+      }],
+      cardMeta: () => ({ typeLine: 'Creature — Bear', pt: '2/2', colors: ['G'] }),
+    });
+    click(itemsOf(deps), 'Clone');
+    expect(deps.cloneCard).toHaveBeenCalledWith({
+      name: 'Grizzly Bears', providerId: 'sf-11', color: '', pt: '', annotation: '', y: 0,
+    });
+  });
+
   it('never copies a face-down card, which would expose its hidden identity', () => {
     const deps = makeDeps({
       menu: libraryViewMenu('21'),

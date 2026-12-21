@@ -156,6 +156,11 @@ describe('buildHandOrZoneCardMenu', () => {
     expect(readOnlyRows.slice(readOnlyCloneAt, readOnlyCloneAt + 2)).toEqual(['Clone [<game.cloneCard>]', 'Copy']);
   });
 
+  it('omits Copy when onCopy is undefined', () => {
+    expect(tree(buildHandOrZoneCardMenu(makeArgs({ onCopy: undefined })))).not.toContain('Copy');
+    expect(tree(buildHandOrZoneCardMenu(makeArgs({ canModify: false, onCopy: undefined })))).not.toContain('Copy');
+  });
+
   it('places playFlipsideItem right after Play Face Down in hand and hides it in zone views or read-only mode', () => {
     const flipItem: CardMenuItem = { label: 'Play "Malakir Mire"', onClick: vi.fn() };
     const handRows = tree(buildHandOrZoneCardMenu(makeArgs({ playFlipsideItem: flipItem })));
