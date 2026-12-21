@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 
-import { CREATE_TOKEN_DEFAULT_COLOR, useCreateTokenDialog } from './useCreateTokenDialog';
+import { CREATE_TOKEN_DEFAULT_COLOR, MAX_TOKEN_COUNT, useCreateTokenDialog } from './useCreateTokenDialog';
 
 const hoisted = vi.hoisted(() => ({
   toArray: vi.fn(() => Promise.resolve([])),
@@ -48,6 +48,23 @@ describe('useCreateTokenDialog', () => {
     const { result } = renderHook(() => useCreateTokenDialog({ isOpen: true, initial, onSubmit }));
     act(() => result.current.handleSubmit());
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ providerId: '' }));
+  });
+
+  it('submits the chosen quantity, clamped, and omits it for a single token', () => {
+    const onSubmit = vi.fn();
+    const { result } = renderHook(() => useCreateTokenDialog({ isOpen: true, onSubmit }));
+    act(() => result.current.handleNameChange('Goblin'));
+    act(() => result.current.handleSubmit());
+    expect(onSubmit.mock.calls[0][0]).not.toHaveProperty('count');
+
+    act(() => result.current.setCount(4));
+    act(() => result.current.handleSubmit());
+    expect(onSubmit).toHaveBeenLastCalledWith(expect.objectContaining({ name: 'Goblin', count: 4 }));
+
+    act(() => result.current.setCount(9999));
+    expect(result.current.count).toBe(MAX_TOKEN_COUNT);
+    act(() => result.current.setCount(-3));
+    expect(result.current.count).toBe(1);
   });
 
   it('seeds default fields and color when the dialog opens', () => {

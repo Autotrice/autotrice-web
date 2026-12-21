@@ -139,7 +139,7 @@ describe('ZoneStack', () => {
     });
     expect(pileEl('Graveyard').querySelector('img')).toHaveAttribute(
       'src',
-      'https://api.scryfall.com/cards/0f1a2b3c-4d5e-4f60-8a7b-9c0d1e2f3a4b?format=image&version=large',
+      'https://cards.scryfall.io/large/front/0/f/0f1a2b3c-4d5e-4f60-8a7b-9c0d1e2f3a4b.jpg',
     );
     expect(pileEl('Exile').querySelector('img')).toHaveAttribute(
       'src',

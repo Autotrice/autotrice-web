@@ -17,13 +17,19 @@ import type { HandSortKey, PromptState } from './gameDialogs.types';
 import { useHandDialogActions } from './useHandDialogActions';
 
 vi.mock('../../../../hooks/useSettings');
+// Scryfall knows none of these cards, and answers at once instead of through the spaced queue.
+vi.mock('../../../../services/scryfall/scheduler', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../../../services/scryfall/scheduler')>(),
+  scheduleScryfallRequest: async () => ({ ok: false, status: 404, json: async () => ({}) }) as Response,
+}));
 
 function setup({
   hand = [7, 8, 9],
   startingHandSize = PREFERENCE_DEFAULTS.startingHandSize,
+  handSortKey = null as HandSortKey | null,
 } = {}) {
   const update = vi.fn().mockResolvedValue(undefined);
-  vi.mocked(usePreferences).mockReturnValue({ ...PREFERENCE_DEFAULTS, startingHandSize });
+  vi.mocked(usePreferences).mockReturnValue({ ...PREFERENCE_DEFAULTS, startingHandSize, handSortKey });
   vi.mocked(useSettings).mockReturnValue(makeSettingsHook({ update }));
   const game = makeDialogTestGame({ deckCount: 50, hand });
   game.players[1].zones.hand = makeZoneEntry({
@@ -167,6 +173,29 @@ describe('useHandDialogActions', () => {
       gameId: 1, playerId: 1, zoneName: 'hand', order: [8, 9, 7],
     }));
     expectNoCommand();
+  });
+
+  it('remembers the chosen sort', async () => {
+    vi.spyOn(CardDTO, 'get').mockResolvedValue(undefined);
+    const { result, update, order } = setup();
+    await act(async () => result.current.handleRequestSortHandBy('manacost'));
+    await waitFor(() => expect(order()).toEqual([8, 9, 7]));
+    expect(update).toHaveBeenCalledWith({ handSortKey: 'manacost' });
+  });
+
+  it('applies the saved sort once when the game opens, without saving again', async () => {
+    vi.spyOn(CardDTO, 'get').mockResolvedValue(undefined);
+    const { order, update, expectNoCommand } = setup({ handSortKey: 'name' });
+    await waitFor(() => expect(order()).toEqual([8, 9, 7]));
+    expect(update).not.toHaveBeenCalled();
+    expectNoCommand();
+  });
+
+  it('leaves the hand alone when nothing is saved', async () => {
+    const lookup = vi.spyOn(CardDTO, 'get');
+    const { order } = setup();
+    expect(order()).toEqual([7, 8, 9]);
+    expect(lookup).not.toHaveBeenCalled();
   });
 
   it.each([{ hand: [] }, { hand: [7] }])('does no work for hand ', async ({ hand }) => {

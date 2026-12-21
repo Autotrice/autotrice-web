@@ -135,3 +135,39 @@ describe('effects reducers', () => {
     expect(readEffects(state)).toEqual(['B: two.']);
   });
 });
+
+describe('resolve history reducers', () => {
+  const read = (state: ReturnType<typeof stateWith>) => Selectors.getResolveHistory({ games: state }, 1);
+  const entry = (id: number, label = 'Bolt') => ({
+    id, label, kind: 'spell' as const, controllerPlayerId: 1, turn: 2, phase: 4,
+  });
+
+  it('stores the whole list and replaces it on each change', () => {
+    let state = gamesReducer(stateWith(), Actions.resolveHistoryChanged({ gameId: 1, entries: [entry(1)] }));
+    expect(read(state)).toEqual([entry(1)]);
+    state = gamesReducer(state, Actions.resolveHistoryChanged({ gameId: 1, entries: [entry(1), entry(2, 'Opt')] }));
+    expect(read(state).map((e) => e.id)).toEqual([1, 2]);
+  });
+
+  it('clears the list when the server sends none', () => {
+    let state = gamesReducer(stateWith(), Actions.resolveHistoryChanged({ gameId: 1, entries: [entry(1)] }));
+    state = gamesReducer(state, Actions.resolveHistoryChanged({ gameId: 1, entries: [] }));
+    expect(read(state)).toEqual([]);
+    expect(state.games[1].resolveHistory).toBeUndefined();
+  });
+
+  it('reads resolve_history from a full-state sync, and an absent list there as empty', () => {
+    const player = create(ServerInfo_PlayerSchema, {});
+    const full = create(Event_GameStateChangedSchema, {
+      playerList: [player],
+      resolveHistory: [{ id: 3, label: 'Combat damage', kind: 1, controllerPlayerId: 2, turn: 5, phase: 6 }],
+    });
+    expect(gameInfoUpdateFrom(full)?.resolveHistory).toEqual([
+      { id: 3, label: 'Combat damage', kind: 'combatDamage', controllerPlayerId: 2, turn: 5, phase: 6 },
+    ]);
+    const empty = create(Event_GameStateChangedSchema, { playerList: [player] });
+    expect(gameInfoUpdateFrom(empty)?.resolveHistory).toEqual([]);
+    const partial = create(Event_GameStateChangedSchema, { gameStarted: true });
+    expect(gameInfoUpdateFrom(partial)?.resolveHistory).toBeUndefined();
+  });
+});

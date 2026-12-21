@@ -2,7 +2,7 @@ import { clearBracketSourceCaches, fetchGameChangers } from '../../features/deck
 import { scryfallSearchUrl, searchCards, searchScryfallPage } from '../../features/decks/search';
 import { fetchPricesForCards } from '../../features/decks/pricing';
 import { fetchScryfallDetail } from './cardDetail';
-import { fetchCollection, fetchNamedCard, fetchPrintings, SCRYFALL_API } from './client';
+import { fetchCollection, fetchNamedCard, fetchPrintings, SCRYFALL_API, SCRYFALL_NAME_BATCH_WINDOW_MS } from './client';
 
 let epoch = 0;
 
@@ -34,28 +34,29 @@ it('uses one queue for catalogue, collection, metadata, printings, both searches
     fetchGameChangers(),
   ];
   await vi.advanceTimersByTimeAsync(99);
-  expect(started).toEqual([['/cards/named?exact=Named', 0]]);
-  await vi.advanceTimersByTimeAsync(501);
+  expect(started).toEqual([['/cards/collection', 0]]);
+  await vi.advanceTimersByTimeAsync(1901);
   expect(started).toEqual([
-    ['/cards/named?exact=Named', 0],
-    ['/cards/collection', 100],
-    ['/cards/0000aaaa-1111-2222-3333-444455556666', 200],
-    ['/cards/search?q=!%22Printed%22&unique=prints&order=released&dir=desc', 300],
-    ['/cards/search?q=advanced&unique=cards&order=name', 400],
-    ['/cards/autocomplete?q=auto', 500],
-    ['/cards/search?q=is%3Agamechanger&order=name&unique=cards', 600],
+    ['/cards/collection', 0],
+    ['/cards/0000aaaa-1111-2222-3333-444455556666', 100],
+    ['/cards/search?q=!%22Printed%22&unique=prints&order=released&dir=desc', 500],
+    ['/cards/search?q=advanced&unique=cards&order=name', 1000],
+    ['/cards/autocomplete?q=auto', 1100],
+    ['/cards/search?q=is%3Agamechanger&order=name&unique=cards', 1500],
+    // The by-name request waited 25ms for company, then for its turn among the two-a-second methods.
+    ['/cards/collection', 2000],
   ]);
   await Promise.all(requests);
 });
 
 it.each([
-  ['named', () => fetchNamedCard('Limited')],
-  ['collection', () => fetchCollection([{ name: 'Limited collection' }])],
-  ['metadata', () => fetchScryfallDetail('limited-detail', '')],
-  ['printings', () => fetchPrintings('Limited printings')],
-  ['autocomplete', () => searchCards('limited')],
-  ['pricing', () => fetchPricesForCards([{ name: 'Limited price' }])],
-] as const)('surfaces exhausted 429 from %s', async (_name, request) => {
+  ['named', () => fetchNamedCard('Limited'), SCRYFALL_NAME_BATCH_WINDOW_MS],
+  ['collection', () => fetchCollection([{ name: 'Limited collection' }]), 0],
+  ['metadata', () => fetchScryfallDetail('limited-detail', ''), SCRYFALL_NAME_BATCH_WINDOW_MS],
+  ['printings', () => fetchPrintings('Limited printings'), 0],
+  ['autocomplete', () => searchCards('limited'), 0],
+  ['pricing', () => fetchPricesForCards([{ name: 'Limited price' }]), 0],
+] as const)('surfaces exhausted 429 from %s', async (_name, request, firstStart) => {
   const starts: number[] = [];
   const start = Date.now();
   vi.stubGlobal('fetch', vi.fn(() => {
@@ -63,7 +64,7 @@ it.each([
     return Promise.resolve(new Response('', { status: 429, headers: { 'Retry-After': '1' } }));
   }));
   const result = request().catch((error: unknown) => error);
-  await vi.advanceTimersByTimeAsync(2000);
-  expect(starts).toEqual([0, 1000, 2000]);
+  await vi.advanceTimersByTimeAsync(2000 + firstStart);
+  expect(starts).toEqual([firstStart, firstStart + 1000, firstStart + 2000]);
   expect(await result).toMatchObject({ status: 429 });
 });

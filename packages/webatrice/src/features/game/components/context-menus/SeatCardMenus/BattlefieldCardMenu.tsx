@@ -231,6 +231,7 @@ export default function BattlefieldCardMenu() {
       onPeek: run((o) => o.peek()),
       onSkipUntapping: run((o) => o.toggleDoesntUntap()),
       onClone: run((o) => o.clone()),
+      onCopy: run((o) => o.copy()),
       onSetAnnotation: run((o) => o.promptAnnotation()),
       onChangeArt: card && !readOnly && gameId != null
         ? () => {
@@ -289,6 +290,7 @@ export default function BattlefieldCardMenu() {
       menuShortcut,
       onDrawArrow: run((o) => o.drawArrow()),
       onClone: run((o) => o.clone()),
+      onCopy: run((o) => o.copy()),
       onReduceLifeByPower: run((o) => o.reduceLifeByPower()),
       onSelectAll: selectAll,
       onSelectRow: run((o) => o.selectRow()),

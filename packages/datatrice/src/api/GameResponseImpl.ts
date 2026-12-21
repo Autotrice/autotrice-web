@@ -26,6 +26,7 @@ import {
   ServerInfo_Game,
   ServerInfo_PlayerProperties,
   ServerInfo_Prompt,
+  ServerInfo_ResolveHistoryEntry,
   Event_MatchScore,
   Event_PrereleasePairings,
   Event_PrereleaseStandings,
@@ -35,6 +36,7 @@ import {
 import type { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 import { Actions as GameActions } from '../store/games/game.actions';
+import { resolveHistoryFrom } from '../store/games/game.reducer.helpers';
 
 export class GameResponseImpl implements WebsocketTypes.IGameResponse {
   constructor(private store: Store) {}
@@ -218,6 +220,10 @@ export class GameResponseImpl implements WebsocketTypes.IGameResponse {
 
   stackChanged(gameId: number, stackOrder: readonly { playerId: number; cardId: number }[]): void {
     this.store.dispatch(GameActions.stackOrderChanged({ gameId, stackOrder }));
+  }
+
+  resolveHistoryChanged(gameId: number, entries: readonly ServerInfo_ResolveHistoryEntry[]): void {
+    this.store.dispatch(GameActions.resolveHistoryChanged({ gameId, entries: resolveHistoryFrom(entries) }));
   }
 
   prereleasePairings(gameId: number, pairings: Event_PrereleasePairings): void {

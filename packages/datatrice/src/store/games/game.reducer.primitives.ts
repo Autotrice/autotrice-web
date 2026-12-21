@@ -118,7 +118,7 @@ export const primitiveReducers = {
     const {
       gameId, gameStarted, activePlayerId, activePhase, secondsElapsed, reversed, turnNumber, lastResolve, combat, pendingPrompt,
       phaseStops, effects,
-      extraTurnPlayers, skipTurnPlayers, extraPhases, commanderParty, stackOrder,
+      extraTurnPlayers, skipTurnPlayers, extraPhases, commanderParty, stackOrder, resolveHistory,
     } = action.payload;
     const game = state.games[gameId];
     if (!game) {
@@ -136,6 +136,7 @@ export const primitiveReducers = {
         delete game.partialReminder;
         delete game.combat;
         delete game.effects;
+        delete game.resolveHistory;
         delete game.serverPrompt;
         delete game.phaseStops;
         delete game.extraTurnPlayers;
@@ -179,6 +180,13 @@ export const primitiveReducers = {
         delete game.effects;
       } else {
         game.effects = effects;
+      }
+    }
+    if (resolveHistory !== undefined) {
+      if (resolveHistory.length === 0) {
+        delete game.resolveHistory;
+      } else {
+        game.resolveHistory = resolveHistory;
       }
     }
     if (pendingPrompt === null) {
@@ -246,6 +254,7 @@ export const primitiveReducers = {
     extraPhases?: number[];
     commanderParty?: Enriched.GameEntry['commanderParty'] | null;
     stackOrder?: Enriched.StackOrderRef[];
+    resolveHistory?: Enriched.ResolveHistoryEntry[];
   } & EventTime>>),
 
   gameTimeSynced: withEventTime(((state, action) => {

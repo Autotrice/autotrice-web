@@ -5,7 +5,8 @@ import { create } from '@bufbuild/protobuf';
 import { Loader2, PackageOpen, Play, RotateCw, Sparkles } from 'lucide-react';
 
 import { Button } from '@app/components';
-import { games } from '@autotrice/data';
+import { getScryfallUrlById } from '@app/services';
+import { games, ScryfallImageSize } from '@autotrice/data';
 import { useWebClient } from '@autotrice/data/react';
 import {
   Event_DraftStartedSchema,
@@ -27,7 +28,7 @@ const PACK_SIZE = 15;
 
 /** The Scryfall image of a pool card, by its printing id (the pool card itself carries no art). */
 function cardImage(card: PrereleasePoolCard): string | undefined {
-  return card.providerId ? `https://api.scryfall.com/cards/${card.providerId}?format=image&version=normal` : undefined;
+  return card.providerId ? getScryfallUrlById(card.providerId, ScryfallImageSize.Normal) : undefined;
 }
 
 function randomSeed(): number {

@@ -100,7 +100,12 @@ export function useSeatClickToPlay({
     if (!mounted.current) {
       return;
     }
-    const play = playCardMove(cardId, meta, { faceDown, playToStack: zone === 'hand' && playToStack, fromStack: zone === 'stack' });
+    const play = playCardMove(cardId, meta, {
+      faceDown,
+      playToStack: zone === 'hand' && playToStack,
+      fromStack: zone === 'stack',
+      cardName: card.name,
+    });
     zoneCommands.moveCards(from, [play.card], play.to);
   };
 

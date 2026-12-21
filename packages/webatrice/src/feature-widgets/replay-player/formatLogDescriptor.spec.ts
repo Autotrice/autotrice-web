@@ -176,6 +176,11 @@ const cases: [LogDescriptor, string][] = [
   [{ kind: 'shortcutDone', params: { actor, cardName: 'Top', count: 4, reason: 'hit the limit' } },
     'Shortcut: Top ran 4 times: hit the limit (one undo takes the whole run back)'],
   [{ kind: 'shortcutRefused', params: { actor, reason: 'not your turn' } }, 'Shortcut refused: not your turn'],
+  [{ kind: 'cardDestroyed', params: { actor, cardName: '' } }, 'Alice destroys a card.'],
+  [{ kind: 'cardMoved', params: {
+    ...card, cardName: '', sourceOwner: actor, targetOwner: actor, startZone: 'deck', targetZone: 'hand',
+    position: 0, targetPosition: -1, sourceCount: 3, targetCount: 1, faceDown: false,
+  } }, 'Alice moves the top card of their library to their hand.'],
 ];
 
 async function translator() {

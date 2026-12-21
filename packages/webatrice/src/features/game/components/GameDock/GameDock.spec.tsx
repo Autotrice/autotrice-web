@@ -27,6 +27,11 @@ function buildState() {
   });
 }
 
+function withAutomation(state: ReturnType<typeof buildState>, automate: boolean) {
+  state.games.games[1].info.automateCardEffects = automate;
+  return state;
+}
+
 const actions: GameDialogActions = {
   onRequestRollDie: vi.fn(),
   onRequestConcede: vi.fn(),
@@ -37,19 +42,29 @@ const actions: GameDialogActions = {
   onRotateView: vi.fn(),
 };
 
-function renderDock(props: Partial<Parameters<typeof GameDock>[0]> = {}) {
+function renderDock(props: Partial<Parameters<typeof GameDock>[0]> = {}, automate = false) {
   const onCollapse = vi.fn();
   const onSelectTab = vi.fn();
   renderWithProviders(
     <GameIdProvider value={1}>
       <GameDock collapsed={false} tab="log" onCollapse={onCollapse} onSelectTab={onSelectTab} {...props} />
     </GameIdProvider>,
-    { preloadedState: buildState(), gameDialogActions: actions },
+    { preloadedState: withAutomation(buildState(), automate), gameDialogActions: actions },
   );
   return { onCollapse, onSelectTab };
 }
 
 describe('GameDock', () => {
+  it('adds a History tab only when card effects are automated', () => {
+    renderDock({}, true);
+    expect(screen.getByRole('tab', { name: 'History' })).toBeInTheDocument();
+  });
+
+  it('has no History tab without automated card effects', () => {
+    renderDock();
+    expect(screen.queryByRole('tab', { name: 'History' })).not.toBeInTheDocument();
+  });
+
   it('is a named complementary landmark with tabs that count players and spectators', () => {
     renderDock();
     const dock = screen.getByRole('complementary', { name: 'Game dock' });

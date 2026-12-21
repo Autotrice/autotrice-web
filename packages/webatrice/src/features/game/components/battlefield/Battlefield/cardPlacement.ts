@@ -96,7 +96,8 @@ export function isLandFrontFace(meta: CardPlacementMeta | undefined, cardName?: 
  */
 export function handDragIsLand(meta: CardPlacementMeta | undefined, cardName?: string): boolean | undefined {
   if (!meta || (meta.tableRow == null && !meta.typeLine)) {
-    return undefined;
+    // A basic land is known by its name alone, before its card data loads (#2071).
+    return cardName && BASIC_LAND_NAME.test(cardName.trim()) ? true : undefined;
   }
   return isLandFrontFace(meta, cardName);
 }
