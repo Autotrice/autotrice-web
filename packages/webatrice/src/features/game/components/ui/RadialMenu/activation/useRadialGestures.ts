@@ -273,7 +273,7 @@ export function useRadialGestures({
       }
     }
     move(point);
-  }, [openAt, move, endDrag, abandonDrag]);
+  }, [openAt, move, endDrag]);
 
   const onDragUp = useCallback((event: MouseEvent) => {
     const press = dragRef.current;

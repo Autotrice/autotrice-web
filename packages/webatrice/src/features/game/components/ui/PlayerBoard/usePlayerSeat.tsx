@@ -69,6 +69,8 @@ import { useTapActivatedAbility } from './useTapActivatedAbility';
 import { useSagaOffers } from './useSagaOffers';
 import { useLandSearch } from './useLandSearch';
 import { useLandRadialMana } from '../RadialMenu/lands';
+import { useRegisterRadialSource } from '../RadialMenu/activation/RadialGestureContext';
+import type { RadialCardRef, RadialSource } from '../RadialMenu/activation/radialSources';
 
 const NO_CARD_IDS: readonly number[] = [];
 
@@ -618,6 +620,28 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     tapForPick,
     tapByHand: tapLandsByHand,
   });
+  // Offer them to the board's radial gestures (#688), for this seat's own battlefield cards only: the gesture layer
+  // reads a card from its DOM attributes, and another seat's card (an attached child fanned here) is its owner's.
+  const radialBattlefield = useRef(battlefieldDisplayList);
+  radialBattlefield.current = battlefieldDisplayList;
+  const landRadialSource = useMemo<RadialSource>(() => {
+    const cardFor = (ref: RadialCardRef) => (ref.zone === ZoneName.TABLE && ref.playerId === playerId
+      ? radialBattlefield.current.find((c) => Number(c.id) === ref.cardId && (c.ownerPlayerId ?? playerId) === playerId)
+      : undefined);
+    return {
+      options: (ref) => {
+        const card = cardFor(ref);
+        return card ? landRadialMana.provider(card) : null;
+      },
+      onCommit: (ref, option) => {
+        const card = cardFor(ref);
+        if (card) {
+          landRadialMana.onCommit(card, option);
+        }
+      },
+    };
+  }, [landRadialMana, playerId]);
+  useRegisterRadialSource(landRadialSource);
 
   const { onCardClick, onCardDoubleClick, onCardActivate } = useSeatClickToPlay({
     canAct: model.permissions.canAct,
