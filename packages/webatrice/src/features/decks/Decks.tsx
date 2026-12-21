@@ -74,13 +74,22 @@ function Decks() {
   // The event's own game info decides too: opening the kit from the sidebar must still use the Commander builder.
   const joinedGame = useAppSelector((state) =>
     returnGame && /^\d+$/.test(returnGame) ? games.Selectors.getGame(state, Number(returnGame)) : undefined);
-  // The sidebar's New prerelease deck button has no URL to go by, so an active sealed-Commander game decides there.
-  const sealedCommanderGame = useAppSelector((state) =>
-    Object.values(games.Selectors.getGames(state)).some((game) => game.info.sealedCommander));
+  // The sidebar opens the dialog without a link, so it goes by the event the user plays in (not one
+  // they spectate). With several, the latest one decides: the store keeps no join time, so the
+  // highest game id (the server hands them out in increasing order) stands in for the newest.
+  const inSealedCommanderEvent = useAppSelector((state) => {
+    let latest: { gameId: number; sealedCommander: boolean } | undefined;
+    for (const game of games.Selectors.getActiveGames(state)) {
+      if (game.info.prereleaseEvent && !game.spectator && (!latest || game.info.gameId > latest.gameId)) {
+        latest = { gameId: game.info.gameId, sealedCommander: game.info.sealedCommander };
+      }
+    }
+    return latest?.sealedCommander ?? false;
+  });
   const sealedCommander =
     searchParams.get(SEALED_COMMANDER_PARAM) === '1'
     || (joinedGame?.info.sealedCommander ?? false)
-    || sealedCommanderGame;
+    || (eventId == null && draftPoolId == null && inSealedCommanderEvent);
   const draftCommander = searchParams.get(DRAFT_COMMANDER_PARAM) === '1';
   const returnGameRef = useRef<string | null>(null);
   returnGameRef.current = (eventId != null || draftPoolId != null) && returnGame && /^\d+$/.test(returnGame) ? returnGame : null;
