@@ -294,16 +294,16 @@ describe('game', () => {
     GameCommands.declareBlocker(42, { cardId: 7, attackerPlayerId: 1, attackerCardId: 4, force: true }, { onSuccess });
     expect(findLastGameCommand(Data.Command_DeclareBlocker_ext).value).toMatchObject({ cardId: 7, force: true });
 
-    GameCommands.confirmCombat(42, { step: Data.Command_ConfirmCombat_Step.ATTACKERS });
-    expect(findLastGameCommand(Data.Command_ConfirmCombat_ext).value.step).toBe(Data.Command_ConfirmCombat_Step.ATTACKERS);
-    GameCommands.confirmCombat(42, { step: Data.Command_ConfirmCombat_Step.BLOCKERS, unconfirm: true }, { onSuccess });
+    GameCommands.confirmCombat(42, { step: Data.Command_ConfirmCombat_Step.BLOCKERS });
+    expect(findLastGameCommand(Data.Command_ConfirmCombat_ext).value.step).toBe(Data.Command_ConfirmCombat_Step.BLOCKERS);
+    GameCommands.confirmCombat(42, { step: Data.Command_ConfirmCombat_Step.ATTACKERS, unconfirm: true }, { onSuccess });
     expect(findLastGameCommand(Data.Command_ConfirmCombat_ext).value).toMatchObject({
-      step: Data.Command_ConfirmCombat_Step.BLOCKERS,
+      step: Data.Command_ConfirmCombat_Step.ATTACKERS,
       unconfirm: true,
     });
 
-    GameCommands.rewindVote(42, Data.Command_RewindVote_Vote.APPROVE);
-    expect(findLastGameCommand(Data.Command_RewindVote_ext).value.vote).toBe(Data.Command_RewindVote_Vote.APPROVE);
+    GameCommands.rewindVote(42, Data.Command_RewindVote_Vote.DENY);
+    expect(findLastGameCommand(Data.Command_RewindVote_ext).value.vote).toBe(Data.Command_RewindVote_Vote.DENY);
   });
 
   it('active turn: draw, play, tap, counter, target, end turn', () => {
