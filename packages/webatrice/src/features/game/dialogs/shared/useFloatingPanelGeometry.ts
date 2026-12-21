@@ -60,6 +60,28 @@ export function clampPanelSize(size: PanelSize, min: PanelSize): PanelSize {
   };
 }
 
+/** Widest share of the viewport a panel opens at, so a tablet in portrait never gets one past its edges. */
+const OPEN_VIEWPORT_SHARE = 0.9;
+/** Viewport width the default sizes are designed for, and the most they grow on a wider screen (#629). */
+const DESIGN_VIEWPORT_W = 1440;
+const MAX_WIDE_SCALE = 1.4;
+
+/**
+ * The size a panel opens at when none is stored: `base` is the design size in px at a 16px root font and a
+ * 1440px-wide window. It grows with the root font size (the user's text scale) and, up to 1.4×, with a wider
+ * window, so it doesn't look lost at 2560px; it never opens past 90% of the viewport, nor below `min` unless
+ * the viewport itself is smaller (#629).
+ */
+export function openingPanelSize(base: PanelSize, min: PanelSize): PanelSize {
+  const rootPx = parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16;
+  const wide = Math.min(MAX_WIDE_SCALE, Math.max(1, window.innerWidth / DESIGN_VIEWPORT_W));
+  const scale = (rootPx / 16) * wide;
+  return clampPanelSize({
+    w: Math.min(Math.round(base.w * scale), Math.floor(window.innerWidth * OPEN_VIEWPORT_SHARE)),
+    h: Math.min(Math.round(base.h * scale), Math.floor(window.innerHeight * OPEN_VIEWPORT_SHARE)),
+  }, min);
+}
+
 export function clampPanelPosition(pos: PanelPoint, size: PanelSize): PanelPoint {
   return {
     x: Math.max(HEADER_VISIBLE_PX - size.w, Math.min(window.innerWidth - HEADER_VISIBLE_PX, pos.x)),
@@ -97,8 +119,9 @@ export function useFloatingPanelGeometry({ storageKey, minSize, initialSize, ope
     } else if (typeof initial === 'function') {
       initial(el);
     } else {
-      el.style.width = `${initial.w}px`;
-      el.style.height = `${initial.h}px`;
+      const { w, h } = openingPanelSize(initial, minSize);
+      el.style.width = `${w}px`;
+      el.style.height = `${h}px`;
     }
     // minSize is a constant per panel; openKey re-opens it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -194,6 +217,9 @@ export function useFloatingPanelGeometry({ storageKey, minSize, initialSize, ope
   const panelStyle: CSSProperties = {
     minWidth: `min(${minSize.w}px, 100vw)`,
     minHeight: `min(${minSize.h}px, 100vh)`,
+    // A panel opened or stored at one size stays inside the window after a rotation or resize.
+    maxWidth: '100vw',
+    maxHeight: '100dvh',
     ...(pos ? { position: 'absolute', left: pos.x, top: pos.y, margin: 0 } : null),
   };
 

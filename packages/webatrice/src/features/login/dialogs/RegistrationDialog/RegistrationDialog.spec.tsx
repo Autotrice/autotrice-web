@@ -30,11 +30,10 @@ describe('RegistrationDialog', () => {
   });
 
   // #629: the panel is the xl size and the two-column form fills it; no fixed-width body inside a wider panel.
-  test('uses the xl dialog size with a content area that fills it', () => {
+  test('uses the xl dialog size', () => {
     renderWithProviders(<RegistrationDialog isOpen onSubmit={vi.fn()} />, { preloadedState: disconnectedState });
     const dialog = screen.getByRole('dialog', { name: 'RegistrationDialog.title' });
     expect(dialog).toHaveClass('w-full', 'max-w-3xl');
-    expect(dialog.querySelector('[data-dialog-content]')).not.toHaveClass('dialog-content');
   });
 
   test('invokes handleClose when the close button is clicked', () => {

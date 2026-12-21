@@ -44,7 +44,8 @@
   min-width: 320px;
 }
 
-@media (max-width: 767px) {
+/* Up to just past a portrait tablet (768px), where 720px plus the dialog margins would scroll sideways. */
+@media (max-width: 800px) {
   .create-token-dialog__body {
     flex-direction: column;
   }

@@ -4,6 +4,7 @@ import type React from 'react';
 import {
   clampPanelPosition,
   clampPanelSize,
+  openingPanelSize,
   readStoredPosition,
   readStoredSize,
   useFloatingPanelGeometry,
@@ -24,6 +25,50 @@ describe('clampPanelSize', () => {
     expect(clampPanelSize({ w: 100, h: 100 }, MIN)).toEqual({ w: 400, h: 300 });
     expect(clampPanelSize({ w: 5000, h: 5000 }, MIN)).toEqual({ w: window.innerWidth, h: window.innerHeight });
     expect(clampPanelSize({ w: 100, h: 100 }, { w: 5000, h: 5000 })).toEqual({ w: window.innerWidth, h: window.innerHeight });
+  });
+});
+
+// #629: panels open at a size that suits the window, from a portrait tablet to a 2560px desktop.
+describe('openingPanelSize', () => {
+  function withViewport(w: number, h: number, run: () => void) {
+    const { innerWidth, innerHeight } = window;
+    window.innerWidth = w;
+    window.innerHeight = h;
+    try {
+      run();
+    } finally {
+      window.innerWidth = innerWidth;
+      window.innerHeight = innerHeight;
+    }
+  }
+  const BASE = { w: 900, h: 520 };
+
+  it('opens at the design size on a 1280–1440px desktop', () => {
+    withViewport(1280, 800, () => expect(openingPanelSize(BASE, MIN)).toEqual({ w: 900, h: 520 }));
+    withViewport(1440, 900, () => expect(openingPanelSize(BASE, MIN)).toEqual({ w: 900, h: 520 }));
+  });
+
+  it('grows on a wider window, up to 1.4×', () => {
+    withViewport(2016, 1134, () => expect(openingPanelSize(BASE, MIN)).toEqual({ w: 1260, h: 728 }));
+    withViewport(2560, 1440, () => expect(openingPanelSize(BASE, MIN)).toEqual({ w: 1260, h: 728 }));
+  });
+
+  it('stays inside 90% of a portrait tablet', () => {
+    withViewport(768, 1024, () => expect(openingPanelSize(BASE, MIN)).toEqual({ w: 691, h: 520 }));
+  });
+
+  it('never opens below its minimum unless the viewport is smaller still', () => {
+    withViewport(420, 320, () => expect(openingPanelSize(BASE, MIN)).toEqual({ w: 400, h: 300 }));
+    withViewport(300, 200, () => expect(openingPanelSize(BASE, MIN)).toEqual({ w: 300, h: 200 }));
+  });
+
+  it('grows with the root font size', () => {
+    document.documentElement.style.fontSize = '20px';
+    try {
+      withViewport(1440, 900, () => expect(openingPanelSize(BASE, MIN)).toEqual({ w: 1125, h: 650 }));
+    } finally {
+      document.documentElement.style.fontSize = '';
+    }
   });
 });
 
@@ -69,6 +114,7 @@ describe('useFloatingPanelGeometry', () => {
       top: (window.innerHeight - 100) / 2,
     });
     expect(result.current.panelStyle).toMatchObject({ minWidth: 'min(400px, 100vw)', minHeight: 'min(300px, 100vh)' });
+    expect(result.current.panelStyle).toMatchObject({ maxWidth: '100vw', maxHeight: '100dvh' });
   });
 
   it('lets the viewport win over its minimum, in its CSS too', () => {
