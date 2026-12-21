@@ -109,6 +109,16 @@ export interface ManaChoiceRequest {
 const MANA_LETTERS: readonly ManaColorCode[] = ['W', 'U', 'B', 'R', 'G', 'C'];
 
 /**
+ * A colour picked before the tap (the radial menu), so the tap adds it instead of asking in the dock. Choices the
+ * pick cannot make (X, a sacrifice, which mana pays the ability's cost) are still asked there.
+ */
+export interface LandManaPick {
+  color: ManaColorCode;
+  /** The ability picked: its index in `resolveTapManaEntries` (the client heuristic). */
+  entryIndex: number;
+}
+
+/**
  * Combination mana: several mana, each picked from several options (a filter land asks once per
  * mana). "Any one color" sources are a single pick of `amount`, and the X/sacrifice/spend pickers
  * keep their own flow.
@@ -239,7 +249,7 @@ export function useLandTapMana({
 
   // The client heuristic: today's behaviour, and the fallback when the server does not model an ability.
   const tapByClient = useCallback(
-    (tappedCards: readonly BattlefieldCardViewModel[]) => {
+    (tappedCards: readonly BattlefieldCardViewModel[], picks?: ReadonlyMap<string, LandManaPick>) => {
       if (!isSelf || !manaCounters || tappedCards.length === 0) {
         return;
       }
@@ -269,7 +279,17 @@ export function useLandTapMana({
           continue;
         }
 
-        for (const entry of entries) {
+        // A colour picked up front (the radial menu): only that ability runs (Aura bonus mana still does). A pick the
+        // board no longer matches (the abilities changed since the menu opened) is dropped, so the dock asks instead.
+        const rawPick = picks?.get(card.id);
+        const pickedEntry = rawPick ? entries[rawPick.entryIndex] : undefined;
+        const pick = rawPick && pickedEntry && !pickedEntry.isBonus && pickedEntry.production.options.includes(rawPick.color)
+          ? rawPick
+          : undefined;
+        for (const [entryIndex, entry] of entries.entries()) {
+          if (pick && !entry.isBonus && entryIndex !== pick.entryIndex) {
+            continue;
+          }
           const prod = entry.production;
           if (prod.amount <= 0) {
             continue;
@@ -279,13 +299,15 @@ export function useLandTapMana({
             continue;
           }
           const entrySideEffect = entry.isBonus ? null : sideEffect;
+          const chosen = pick && !entry.isBonus && options.includes(pick.color) ? pick.color : null;
 
           if (entry.counterMana) {
-            // Storage land: choose how many counters to turn into mana, never drain them all.
+            // Storage land: choose how many counters to turn into mana, never drain them all. A colour picked up
+            // front leaves only X to ask, unless X may be split among the colours.
             choices.push({
               cardId: card.id,
               cardName: entry.sourceName,
-              options,
+              options: chosen && !entry.counterMana.combination ? [chosen] : options,
               amount: entry.counterMana.maxX,
               x: {
                 max: entry.counterMana.maxX,
@@ -311,8 +333,8 @@ export function useLandTapMana({
             if (entrySideEffect?.chatNote) {
               onSay?.(entrySideEffect.chatNote);
             }
-          } else if (options.length === 1) {
-            const only = options[0];
+          } else if (options.length === 1 || (chosen && !(prod.combination && prod.amount > 1))) {
+            const only = chosen ?? options[0];
             immediate.set(only, (immediate.get(only) ?? 0) + prod.amount);
             note([only]);
             if (entrySideEffect?.lifeLossOn === 'colored' && entrySideEffect.lifeLossAmount && only !== 'C') {
@@ -379,6 +401,8 @@ export function useLandTapMana({
       sacrificeCardId?: number,
       abilityKey?: string,
       spend?: string,
+      /** Colour picked up front: when the server asks for the colour, answer with it instead of asking the player. */
+      pick?: LandManaPick,
     ) => {
       const dispatch = (idx: number) => {
         const poolBefore = MANA_LETTERS.map((color) => manaCountersRef.current?.[color]?.count ?? 0);
@@ -481,7 +505,7 @@ export function useLandTapMana({
                 // Production the client cannot model gets no guessed wheel; the server decides it.
                 const meta = landManaContextRef.current.cardMetaByName.get(card.name);
                 if (!hasUnmodelledTapMana(card, meta, landManaContextRef.current)) {
-                  tapByClientRef.current([card]);
+                  tapByClientRef.current([card], pick ? new Map([[card.id, pick]]) : undefined);
                 }
                 return;
               }
@@ -492,6 +516,19 @@ export function useLandTapMana({
               const restriction = resolveManaRestrictionNote(card, meta) ?? undefined;
               // The server does not say whether the mana may be split; the card text does.
               const combination = resolveTapManaProduction(card, meta, landManaContextRef.current)?.combination === true;
+              if (pick && options.includes(pick.color) && !(combination && result.amount > 1)) {
+                // The colour was picked up front: send it back as the dock's pick would (chooseManaColor).
+                const detail = detailByColor.get(pick.color);
+                sendServerTapRef.current(
+                  server,
+                  card,
+                  detail?.abilityIndex ?? result.abilityIndex,
+                  [pick.color],
+                  undefined,
+                  detail?.abilityKey ?? key,
+                );
+                return;
+              }
               setQueue((prev) => prev.concat({
                 cardId: card.id,
                 cardName: card.name,
@@ -506,7 +543,7 @@ export function useLandTapMana({
             }
             case 'unsupported':
               server.tapByHand([Number(card.id)]);
-              tapByClientRef.current([card]);
+              tapByClientRef.current([card], pick ? new Map([[card.id, pick]]) : undefined);
               return;
             case 'refused':
               // Older servers do not accept abilityIndex = -1 ("auto"); retry once with ability 0.
@@ -542,6 +579,32 @@ export function useLandTapMana({
     },
     [addPoolNote],
   );
+  const sendServerTapRef = useRef(sendServerTap);
+  sendServerTapRef.current = sendServerTap;
+
+  /** Whether a tap of this card goes to the server first (games with automated card effects). */
+  const routesToServer = useCallback(
+    (card: BattlefieldCardViewModel): boolean => {
+      const meta = landManaContext.cardMetaByName.get(card.name);
+      const entries = resolveTapManaEntries(card, meta, landManaContext);
+      // Variable-counter mana stays on the client: the X picker must run, and the server has no X
+      // input for it (it would otherwise take all the counters).
+      const counterMana = entries.some((entry) => entry.counterMana != null);
+      return !card.faceDown
+        && Number.isFinite(Number(card.id))
+        && !counterMana
+        && (entries.some((e) => !e.isBonus && e.production.amount > 0)
+          // Production the client cannot model (e.g. "each color among ..."): the server decides it.
+          || hasUnmodelledTapMana(card, meta, landManaContext)
+          // MANA-SAC: "Sacrifice a creature: Add ..." (with or without {T}): the server asks what to sacrifice.
+          || hasSacrificeManaAbility(card, meta)
+          // Treasure, Lotus Petal: the ability sacrifices the card itself (cockatrice-commander#1199).
+          || hasSelfSacrificeManaAbility(card, meta)
+          // No text on the client, but the server's card support lists a mana ability.
+          || !!serverManaSources?.has(card.name));
+    },
+    [landManaContext, serverManaSources],
+  );
 
   const onTapCards = useCallback(
     (tappedCards: readonly BattlefieldCardViewModel[]): readonly string[] => {
@@ -553,24 +616,7 @@ export function useLandTapMana({
       const toServer: BattlefieldCardViewModel[] = [];
       const byHand: BattlefieldCardViewModel[] = [];
       for (const card of tappedCards) {
-        const meta = landManaContext.cardMetaByName.get(card.name);
-        const entries = resolveTapManaEntries(card, meta, landManaContext);
-        // Variable-counter mana stays on the client: the X picker must run, and the server has no X
-        // input for it (it would otherwise take all the counters).
-        const counterMana = entries.some((entry) => entry.counterMana != null);
-        const makesMana = !card.faceDown
-          && Number.isFinite(Number(card.id))
-          && !counterMana
-          && (entries.some((e) => !e.isBonus && e.production.amount > 0)
-            // Production the client cannot model (e.g. "each color among ..."): the server decides it.
-            || hasUnmodelledTapMana(card, meta, landManaContext)
-            // MANA-SAC: "Sacrifice a creature: Add ..." (with or without {T}): the server asks what to sacrifice.
-            || hasSacrificeManaAbility(card, meta)
-            // Treasure, Lotus Petal: the ability sacrifices the card itself (cockatrice-commander#1199).
-            || hasSelfSacrificeManaAbility(card, meta)
-            // No text on the client, but the server's card support lists a mana ability.
-            || !!serverManaSources?.has(card.name));
-        (makesMana ? toServer : byHand).push(card);
+        (routesToServer(card) ? toServer : byHand).push(card);
       }
       tapByClient(byHand);
       for (const card of toServer) {
@@ -578,7 +624,26 @@ export function useLandTapMana({
       }
       return toServer.map((card) => card.id);
     },
-    [serverMana, isSelf, payCostsAutomatically, tapByClient, landManaContext, sendServerTap, serverManaSources],
+    [serverMana, isSelf, payCostsAutomatically, tapByClient, routesToServer, sendServerTap, serverManaSources],
+  );
+
+  /**
+   * Taps one card for a colour picked up front (the radial menu), through the same path as a dock pick: the server's
+   * `tapForMana(cardId, abilityIndex, [color], ..., abilityKey)` or the client heuristic. The tap goes out exactly as
+   * `onTapCards` sends it; when the server then asks for the colour, the pick answers instead of the dock. X,
+   * sacrifice and spend choices still go to the dock. Returns the ids the server taps (like `onTapCards`); the caller
+   * taps the rest by hand.
+   */
+  const tapForPick = useCallback(
+    (card: BattlefieldCardViewModel, pick: LandManaPick): readonly string[] => {
+      if (!serverMana || !isSelf || !payCostsAutomatically || !routesToServer(card)) {
+        tapByClient([card], new Map([[card.id, pick]]));
+        return [];
+      }
+      sendServerTap(serverMana, card, -1, undefined, undefined, serverManaSources?.get(card.name), undefined, pick);
+      return [card.id];
+    },
+    [serverMana, isSelf, payCostsAutomatically, routesToServer, tapByClient, sendServerTap, serverManaSources],
   );
 
   const activeChoice = queue[0] ?? null;
@@ -812,6 +877,7 @@ export function useLandTapMana({
 
   return {
     onTapCards,
+    tapForPick,
     activeManaChoice: activeChoice,
     pendingManaChoiceCount: queue.length,
     chooseManaColor,

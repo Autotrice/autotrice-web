@@ -4636,6 +4636,12 @@
     "justTap": "Just tap",
     "skipAll": "Skip all"
   },
+  "LandRadialMana": {
+    "withEffects": "{option} ({effects})",
+    "amountOf": "{amount} {mana}",
+    "xOf": "X {mana} from counters",
+    "xAny": "X mana in any combination, from counters"
+  },
   "SeatCard": {
     "faceDown": "Face-down card {id}",
     "tapped": "tapped",
