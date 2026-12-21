@@ -65,12 +65,11 @@ describe('useCombat "Declare anyway"', () => {
     clearCombatForceRetry(GAME_ID);
   });
 
-  it('does not re-force a block the server accepted in an earlier round', () => {
-    const { result, accept, refuse, nextRound, forcedBlocks } = setup();
+  it('does not re-force a block the server accepted', () => {
+    const { result, accept, refuse, forcedBlocks } = setup();
     result.current.block(Y, A, X);
     accept();
 
-    nextRound();
     result.current.block(Z, A, X);
     refuse('Z');
     expect(result.current.canForce).toBe(true);
@@ -90,6 +89,18 @@ describe('useCombat "Declare anyway"', () => {
     act(() => result.current.forceRefused());
 
     expect(forcedBlocks()).toEqual([Z]);
+  });
+
+  it('takes down a refusal left over from an earlier step, so no dead "Declare anyway" stays', () => {
+    const { result, refuse, nextRound } = setup();
+    result.current.block(Y, A, X);
+    refuse('Y');
+    expect(result.current.canForce).toBe(true);
+
+    nextRound();
+
+    expect(result.current.refusal).toBeUndefined();
+    expect(result.current.canForce).toBe(false);
   });
 
   it('keeps the retry when nothing about the step changed', () => {

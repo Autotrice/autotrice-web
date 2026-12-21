@@ -130,16 +130,21 @@ export function useCombat(options: UseCombatOptions = {}): CombatApi {
   const turnNumber = game?.turnNumber;
 
   // A new step or turn starts a new set of declarations, so the pending force retries of the old
-  // one must not ride along on the next "Declare anyway". Only a change clears them: a component
-  // mounting mid-step (a context menu) must keep a retry the player is about to pick.
+  // one must not ride along on the next "Declare anyway". The old refusal goes too: with no retry
+  // left its "Declare anyway" would do nothing, and dismissing it re-renders so canForce is read
+  // again. Only a change clears them: a component mounting mid-step (a context menu) must keep a
+  // retry the player is about to pick.
   const stepKey = `${phase}:${activePlayerId}:${turnNumber}`;
   const lastStepKey = useRef(stepKey);
   useEffect(() => {
     if (lastStepKey.current !== stepKey) {
       lastStepKey.current = stepKey;
       clearCombatForceRetry(gameId);
+      if (gameId != null) {
+        dispatch(games.Actions.combatRefusalDismissed({ gameId }));
+      }
     }
-  }, [gameId, stepKey]);
+  }, [gameId, stepKey, dispatch]);
 
   const enabled = gameId != null && automate && started && !readOnly && !isSpectator && localPlayerId != null;
   const canDeclare = enabled
