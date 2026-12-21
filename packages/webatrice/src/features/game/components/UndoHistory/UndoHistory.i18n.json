@@ -1,29 +1,20 @@
 {
   "UndoHistory": {
-    "open": "Undo history",
-    "close": "Close undo history",
-    "title": "Undo history",
-    "empty": "Nothing to undo yet.",
+    "title": "History",
+    "empty": "Nothing has resolved yet.",
     "turn": "Turn {turn}",
     "kind": {
       "combatDamage": "Combat damage",
       "stateBased": "State-based"
     },
-    "resolve": "Resolved {label}",
-    "mana": "Mana: {card}",
-    "manaGeneric": "Mana",
-    "undoLatest": "Undo",
-    "undoDraw": "Undo draw",
-    "undoMana": "Undo mana",
-    "undoToHere": "Undo to here",
-    "undoToTurnStart": "Undo to start of turn",
+    "undoToTurnStart": "Rewind to start of turn",
     "noTurnRecord": "No resolutions this turn",
     "notYours": "Someone else's resolution; only they or a judge can undo it",
-    "confirmTitle": "Undo {count, plural, one {# resolution} other {# resolutions}} back to {label}?",
+    "confirmTitle": "Rewind {count, plural, one {# resolution} other {# resolutions}} back to {label}?",
     "confirmKeeps": "These stay as they are: {items}.",
     "confirmKeepsNote": "Counts come from the game log and may include effects of the resolutions themselves.",
     "confirmNothingElse": "Nothing else logged since then.",
-    "confirm": "Undo",
+    "confirm": "Rewind",
     "cancel": "Cancel",
     "keep": {
       "moves": "{count, plural, one {# card move} other {# card moves}}",
@@ -40,6 +31,13 @@
       "refused": "Refused: you can only undo your own resolutions unless you are a judge.",
       "failed": "Undid {undone} of {total}; the server did not undo the rest."
     },
+    "rewindToHere": "Rewind to here",
+    "rowMeta": "{caster} · Turn {turn} · {phase}",
+    "mana": "Mana: {card}",
+    "manaGeneric": "Mana",
+    "undoLatest": "Undo latest",
+    "undoDraw": "Undo draw",
+    "undoMana": "Undo mana",
     "draw": "{count, plural, one {Drew a card} other {Drew # cards}}"
   }
-}
+}

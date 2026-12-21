@@ -203,6 +203,7 @@ describe('PlayerBoard characterization — menu trees', () => {
       'Phase out',
       'Turn Over',
       'Clone',
+      'Copy',
       'Move to',
       'Attach to card...',
       'Draw arrow...',
@@ -221,6 +222,7 @@ describe('PlayerBoard characterization — menu trees', () => {
     expect(menuLabels(openContextMenu(cardEl(BEAR.id, 'battlefield')))).toEqual([
       'Draw arrow...',
       'Clone',
+      'Copy',
       'Reduce life by power',
       'Select All',
       'Select Row',
