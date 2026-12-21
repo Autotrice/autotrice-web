@@ -51,6 +51,142 @@ export function useDecisionDock(): DecisionDockContextValue | null {
 }
 
 /**
+ * Registers a floating surface (the cost panel) as the dock's top decision without rendering into
+ * it: the dialog that would otherwise own the slot (the mana choice) queues behind it and stays
+ * counted by the rail's "N more waiting" chip.
+ */
+export function useDecisionDockClaim({
+  active = true,
+  order = -10,
+  pendingCount = 1,
+  interactive = true,
+  playerInitiated = true,
+}: {
+  active?: boolean;
+  order?: number;
+  pendingCount?: number;
+  interactive?: boolean;
+  playerInitiated?: boolean;
+} = {}): void {
+  const dock = useDecisionDock();
+  const readOnly = useGameReadOnly();
+  const register = dock?.register;
+  const id = useId();
+  const suppressed = readOnly && interactive;
+
+  useEffect(() => {
+    if (!register || suppressed || !active) {
+      return undefined;
+    }
+    return register(id, order, pendingCount, playerInitiated && interactive);
+  }, [register, id, order, pendingCount, playerInitiated, interactive, suppressed, active]);
+}
+
+/** Keyboard priority: the floating cost panel owns the keys over the docked mana choice. */
+export const KEY_SURFACE_COST_PANEL = 30;
+/** Keyboard priority: the docked mana choice. */
+export const KEY_SURFACE_MANA_CHOICE = 20;
+
+interface KeySurfaceEntry {
+  seq: number;
+  priority: number;
+  handler: (e: KeyboardEvent) => boolean;
+  setTop: (top: boolean) => void;
+}
+
+const keySurfaces: KeySurfaceEntry[] = [];
+let nextKeySurfaceSeq = 0;
+let keySurfaceListening = false;
+let topKeySurface: KeySurfaceEntry | null = null;
+
+function topKeySurfaceOf(entries: readonly KeySurfaceEntry[]): KeySurfaceEntry | null {
+  let top: KeySurfaceEntry | null = null;
+  for (const entry of entries) {
+    if (!top || entry.priority > top.priority || (entry.priority === top.priority && entry.seq > top.seq)) {
+      top = entry;
+    }
+  }
+  return top;
+}
+
+function refreshTopKeySurface() {
+  const next = topKeySurfaceOf(keySurfaces);
+  if (next === topKeySurface) {
+    return;
+  }
+  const previous = topKeySurface;
+  topKeySurface = next;
+  previous?.setTop(false);
+  next?.setTop(true);
+}
+
+function onKeySurfaceDown(e: KeyboardEvent) {
+  if (topKeySurface?.handler(e)) {
+    e.preventDefault();
+    e.stopPropagation();
+  }
+}
+
+function listenKeySurfaces() {
+  if (!keySurfaceListening) {
+    window.addEventListener('keydown', onKeySurfaceDown, true);
+    keySurfaceListening = true;
+  }
+}
+
+function unlistenKeySurfaces() {
+  if (keySurfaceListening && keySurfaces.length === 0) {
+    window.removeEventListener('keydown', onKeySurfaceDown, true);
+    keySurfaceListening = false;
+  }
+}
+
+/**
+ * One keyboard owner for the game's floating decisions: a single window listener dispatches each
+ * key to the top surface only (highest priority, most recently registered among equals), so a cost
+ * panel and a mana choice can never both answer the same key. Returns whether this surface is top.
+ */
+export function useTopSurfaceKeys(
+  priority: number,
+  handler: (e: KeyboardEvent) => boolean,
+  active = true,
+): boolean {
+  const handlerRef = useRef(handler);
+  handlerRef.current = handler;
+  const [isTop, setIsTop] = useState(false);
+
+  useEffect(() => {
+    if (!active) {
+      return undefined;
+    }
+    const entry: KeySurfaceEntry = {
+      seq: nextKeySurfaceSeq,
+      priority,
+      handler: (e) => handlerRef.current(e),
+      setTop: setIsTop,
+    };
+    nextKeySurfaceSeq += 1;
+    keySurfaces.push(entry);
+    listenKeySurfaces();
+    refreshTopKeySurface();
+    return () => {
+      const index = keySurfaces.indexOf(entry);
+      if (index !== -1) {
+        keySurfaces.splice(index, 1);
+      }
+      if (topKeySurface === entry) {
+        topKeySurface = null;
+      }
+      setIsTop(false);
+      refreshTopKeySurface();
+      unlistenKeySurfaces();
+    };
+  }, [active, priority]);
+
+  return active && isTop;
+}
+
+/**
  * Collects floating decisions (mana choice, tap-ability choice, dig reveal, ...) so the ActionRail can
  * show at most ONE of them in its primary slot. Items register themselves and portal into the rail's
  * host; the rest wait in the queue behind it.
@@ -150,6 +286,9 @@ export function DecisionDockItem({
   }, [register, id, order, pendingCount, playerInitiated, interactive, suppressed]);
 
   if (!dock) {
+    if (suppressed) {
+      return null;
+    }
     return (
       <div
         className={

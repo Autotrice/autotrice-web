@@ -1,6 +1,9 @@
+import { useState } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { GameCommands } from '@autotrice/sockatrice';
+import { GameReadOnlyProvider } from '../GameReadOnlyContext';
+import ManaChoiceDialog from './ManaChoiceDialog';
 import PayCostDialog from './PayCostDialog';
 
 const NONE = { w: 0, u: 0, b: 0, r: 0, g: 0, c: 0 };
@@ -261,6 +264,119 @@ describe('PayCostDialog', () => {
         <PayCostDialog cardName="Swords" plan={plan({ paid: true, sources: SOURCES })} onConfirm={vi.fn()} onCancel={vi.fn()} />,
       );
       expect(screen.queryByTestId('pay-cost-sources')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('over a queued mana choice', () => {
+    type ManaChoiceProps = Parameters<typeof ManaChoiceDialog>[0];
+
+    function BothSurfaces({
+      onChoose,
+      onDismiss,
+      onCancel,
+      choice = { cardId: '10', cardName: 'Hallowed Fountain', options: ['W', 'U'], amount: 1 },
+    }: {
+      onChoose: ManaChoiceProps['onChoose'];
+      onDismiss: () => void;
+      onCancel: () => void;
+      choice?: ManaChoiceProps['choice'];
+    }) {
+      const [payOpen, setPayOpen] = useState(true);
+      return (
+        <>
+          {payOpen && (
+            <PayCostDialog
+              cardName="Swords"
+              plan={plan()}
+              onConfirm={vi.fn()}
+              onPayByHand={() => setPayOpen(false)}
+              onCancel={() => {
+                onCancel();
+                setPayOpen(false);
+              }}
+            />
+          )}
+          <ManaChoiceDialog
+            choice={choice}
+            remainingCount={1}
+            onChoose={onChoose}
+            onDismiss={onDismiss}
+            onDismissAll={vi.fn()}
+          />
+        </>
+      );
+    }
+
+    it('keeps only the cost panel in the DOM, and Escape gives the mana choice back with its picks intact', () => {
+      const onChoose = vi.fn();
+      const onDismiss = vi.fn();
+      const onCancel = vi.fn();
+      render(
+        <BothSurfaces
+          onChoose={onChoose}
+          onDismiss={onDismiss}
+          onCancel={onCancel}
+          choice={{ cardId: '50', cardName: 'Sunken Ruins', options: ['U', 'B'], amount: 2, combination: true, picks: ['U'] }}
+        />,
+      );
+
+      expect(screen.getByTestId('pay-cost-dialog')).toBeInTheDocument();
+      expect(screen.queryByTestId('mana-choice-dialog')).not.toBeInTheDocument();
+
+      fireEvent.keyDown(window, { key: 'Escape' });
+      expect(onCancel).toHaveBeenCalledTimes(1);
+      expect(onDismiss).not.toHaveBeenCalled();
+      expect(screen.queryByTestId('pay-cost-dialog')).not.toBeInTheDocument();
+      expect(screen.getByTestId('mana-choice-dialog')).toBeInTheDocument();
+      expect(screen.getByTestId('mana-slot-0')).toHaveAttribute('data-color', 'U');
+
+      fireEvent.keyDown(window, { key: 'b' });
+      expect(onChoose).toHaveBeenCalledWith('B');
+    });
+
+    it('keeps the X picker intact when the cost panel closes', () => {
+      render(
+        <BothSurfaces
+          onChoose={vi.fn()}
+          onDismiss={vi.fn()}
+          onCancel={vi.fn()}
+          choice={{
+            cardId: '40',
+            cardName: 'Any Storage',
+            options: ['B', 'G'],
+            amount: 3,
+            x: { max: 3, available: 3, counterId: 100, combination: true },
+          }}
+        />,
+      );
+      fireEvent.keyDown(window, { key: 'Escape' });
+      expect(screen.getByTestId('mana-choice-dialog')).toBeInTheDocument();
+      expect(screen.getAllByRole('button', { name: 'ManaChoiceDialog.chooseXValue' })).toHaveLength(4);
+    });
+
+    it('sends a number key only to the cost panel', () => {
+      const onChoose = vi.fn();
+      render(<BothSurfaces onChoose={onChoose} onDismiss={vi.fn()} onCancel={vi.fn()} />);
+      fireEvent.keyDown(window, { key: '1' });
+      expect(onChoose).not.toHaveBeenCalled();
+      expect(screen.getByTestId('pay-cost-dialog')).toBeInTheDocument();
+    });
+
+    it('gives the mana choice back after Pay by hand', () => {
+      render(<BothSurfaces onChoose={vi.fn()} onDismiss={vi.fn()} onCancel={vi.fn()} />);
+      fireEvent.click(screen.getByRole('button', { name: 'PayCostDialog.payByHand' }));
+      expect(screen.queryByTestId('pay-cost-dialog')).not.toBeInTheDocument();
+      expect(screen.getByTestId('mana-choice-dialog')).toBeInTheDocument();
+    });
+
+    it('renders neither interactive surface in a read-only view', () => {
+      render(
+        <GameReadOnlyProvider value>
+          <BothSurfaces onChoose={vi.fn()} onDismiss={vi.fn()} onCancel={vi.fn()} />
+        </GameReadOnlyProvider>,
+      );
+      expect(screen.queryByTestId('pay-cost-dialog')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('mana-choice-dialog')).not.toBeInTheDocument();
     });
   });
 });
