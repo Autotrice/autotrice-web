@@ -41,13 +41,13 @@ export default defineConfig({
         'src/setupTests.ts',
       ],
       // Unit-suite thresholds — the agreed cross-repo standard of
-      // 95/95/95/90. Integration coverage is gated separately via
-      // vitest.integration.config.ts. Ratchet up only.
+      // 95 statements/functions/lines and 90 branches. Integration coverage
+      // is gated separately via vitest.integration.config.ts. Ratchet up only.
       thresholds: {
         statements: 95,
-        functions: 94, // floor at develop (94.62% on 2026-12-20); target 95
+        functions: 95,
         lines: 95,
-        branches: 87, // floor at develop (87.49% on 2026-12-20); target 90
+        branches: 90,
       },
     },
   },
