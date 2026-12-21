@@ -74,8 +74,13 @@ function Decks() {
   // The event's own game info decides too: opening the kit from the sidebar must still use the Commander builder.
   const joinedGame = useAppSelector((state) =>
     returnGame && /^\d+$/.test(returnGame) ? games.Selectors.getGame(state, Number(returnGame)) : undefined);
+  // The sidebar's New prerelease deck button has no URL to go by, so an active sealed-Commander game decides there.
+  const sealedCommanderGame = useAppSelector((state) =>
+    Object.values(games.Selectors.getGames(state)).some((game) => game.info.sealedCommander));
   const sealedCommander =
-    searchParams.get(SEALED_COMMANDER_PARAM) === '1' || (joinedGame?.info.sealedCommander ?? false);
+    searchParams.get(SEALED_COMMANDER_PARAM) === '1'
+    || (joinedGame?.info.sealedCommander ?? false)
+    || sealedCommanderGame;
   const draftCommander = searchParams.get(DRAFT_COMMANDER_PARAM) === '1';
   const returnGameRef = useRef<string | null>(null);
   returnGameRef.current = (eventId != null || draftPoolId != null) && returnGame && /^\d+$/.test(returnGame) ? returnGame : null;
