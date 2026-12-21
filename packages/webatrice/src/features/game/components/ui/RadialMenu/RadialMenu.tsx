@@ -187,6 +187,7 @@ function RadialMenuRing<TCard>({ session, controller, label }: RadialMenuRingPro
             aria-label={option.disabled && option.disabledReason ? `${option.label} (${option.disabledReason})` : option.label}
             aria-disabled={option.disabled || undefined}
             data-highlighted={isActive || undefined}
+            data-dimmed={option.dimmed || undefined}
             title={option.disabled && option.disabledReason ? option.disabledReason : option.label}
             onClick={isPresent ? () => {
               controller.highlight(index);
@@ -207,6 +208,7 @@ function RadialMenuRing<TCard>({ session, controller, label }: RadialMenuRingPro
               'bg-bg-surface shadow-glow board-motion transition-colors',
               isActive ? 'border-accent' : 'border-border-strong',
               option.disabled && 'cursor-not-allowed opacity-50',
+              option.dimmed && !option.disabled && !isActive && 'opacity-40',
             )}
           >
             {option.icon}

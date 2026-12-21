@@ -68,6 +68,7 @@ import { AlertTriangle } from 'lucide-react';
 import { useTapActivatedAbility } from './useTapActivatedAbility';
 import { useSagaOffers } from './useSagaOffers';
 import { useLandSearch } from './useLandSearch';
+import { useLandRadialMana } from '../RadialMenu/lands';
 
 const NO_CARD_IDS: readonly number[] = [];
 
@@ -242,6 +243,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
   );
   const {
     onTapCards: onLandTapCards,
+    tapForPick,
     lastServerMana,
     undoServerMana,
     activeManaChoice,
@@ -607,6 +609,16 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     targetCommands,
   });
 
+  // Radial menu (#686): orbs for a mana source's colours, and the tap for the one picked.
+  const tapLandsByHand = useCallback((cardIds: number[]) => cardCommands.setTapped(cardIds, true), [cardCommands]);
+  const landRadialMana = useLandRadialMana({
+    canAct: isSelf && model.permissions.canAct,
+    manaChoicePending: pendingManaChoiceCount > 0,
+    landManaContext,
+    tapForPick,
+    tapByHand: tapLandsByHand,
+  });
+
   const { onCardClick, onCardDoubleClick, onCardActivate } = useSeatClickToPlay({
     canAct: model.permissions.canAct,
     selection,
@@ -751,6 +763,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     isDragging,
     isSelf,
     landManaContext,
+    landRadialMana,
     landSearch,
     lastServerMana,
     lastToken,

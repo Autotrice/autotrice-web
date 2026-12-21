@@ -14,6 +14,11 @@ export interface RadialOption {
   disabled?: boolean;
   /** Shown in place of the label while a disabled orb is highlighted. */
   disabledReason?: string;
+  /**
+   * Drawn faded, but still pickable: a choice that doesn't help right now (a colour the open cost can't use).
+   * Unlike `disabled`, committing on it goes ahead.
+   */
+  dimmed?: boolean;
 }
 
 /**
