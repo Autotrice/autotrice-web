@@ -602,4 +602,34 @@ describe('Game commands — delegate to WebClient.instance.protobuf.sendGameComm
       { judgeTargetId: 4 },
     );
   });
+
+  it('drawCards sends the requested count as the only payload field', () => {
+    drawCards(gameId, { number: 5 });
+    const command = vi.mocked(WebClient.instance.protobuf.sendGameCommand).mock.calls.at(-1)![2] as {
+      number: number;
+    };
+    expect(command.number).toBe(5);
+  });
+
+  it('drawCards hands the mapped CommandFailure to the caller on error', () => {
+    const onError = vi.fn();
+    drawCards(gameId, { number: 1 }, { onError });
+    const options = vi.mocked(WebClient.instance.protobuf.sendGameCommand).mock.calls.at(-1)![3] as {
+      onError: (code: number, raw: unknown, failure?: CommandFailure) => void;
+    };
+    options.onError(Response_ResponseCode.RespNotConnected, {}, CommandFailure.Timeout);
+    expect(onError).toHaveBeenCalledWith(Response_ResponseCode.RespNotConnected, {}, CommandFailure.Timeout);
+  });
+
+  it('moveCard sends the card list in selection order', () => {
+    moveCard(gameId, {
+      startZone: 'hand',
+      targetZone: 'table',
+      cardsToMove: { card: [{ cardId: 9 }, { cardId: 4 }] },
+    });
+    const command = vi.mocked(WebClient.instance.protobuf.sendGameCommand).mock.calls.at(-1)![2] as {
+      cardsToMove: { card: Array<{ cardId: number }> };
+    };
+    expect(command.cardsToMove.card.map((c) => c.cardId)).toEqual([9, 4]);
+  });
 });

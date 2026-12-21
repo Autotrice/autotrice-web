@@ -11,7 +11,13 @@ import { endSession } from '@app/services/session';
 import { makeReduxWebClientHookWrapper } from '../../../../__test-utils__/makeHookWrapper';
 import { useNextPhaseAction } from './useNextPhaseAction';
 
-function setup({ activePhase = Phase.Upkeep as number, activePlayerId = 1, conceded = false, spectator = false, automate = false } = {}) {
+function setup({
+  activePhase = Phase.Upkeep as number,
+  activePlayerId = 1,
+  conceded = false,
+  spectator = false,
+  rulesCapabilities = undefined as bigint | undefined,
+} = {}) {
   const game = makeGameEntry({
     started: true,
     activePhase,
@@ -20,7 +26,9 @@ function setup({ activePhase = Phase.Upkeep as number, activePlayerId = 1, conce
     spectator,
     players: { 1: makePlayerEntry({ properties: makePlayerProperties({ playerId: 1, conceded }) }) },
   });
-  game.info.automateCardEffects = automate;
+  if (rulesCapabilities !== undefined) {
+    game.info = { ...game.info, rulesCapabilities };
+  }
   const gamesState: GamesState = { games: { 1: game }, pings: {} };
   const { Wrapper, webClient, store } = makeReduxWebClientHookWrapper({
     reducer: combineReducers({ games: games.gamesReducer, action: actionReducer }),
@@ -63,15 +71,22 @@ describe('useNextPhaseAction', () => {
     expect(webClient.request.game.drawCards).toHaveBeenCalledWith(1, { number: 1 });
   });
 
-  it('Upkeep with automated card effects: only sets Draw, the server draws the turn card', () => {
-    const { result, webClient, store, order } = setup({ activePhase: Phase.Upkeep, automate: true });
+  it('Upkeep: a server that runs the turn start draws itself, so the client sends no draw (#2013)', () => {
+    const { result, webClient, store, order } = setup({ activePhase: Phase.Upkeep, rulesCapabilities: 1n << 11n });
     serverMovesTo(webClient, store, Phase.Draw);
 
     act(() => result.current.run());
 
     expect(order()).toEqual(['setActivePhase']);
-    expect(webClient.request.game.setActivePhase).toHaveBeenCalledWith(1, { phase: Phase.Draw }, expect.anything());
     expect(webClient.request.game.drawCards).not.toHaveBeenCalled();
+  });
+
+  it('End: a server that runs the turn start untaps itself, so the client sends only the pass (#2013)', () => {
+    const { result, order } = setup({ activePhase: Phase.EndCleanup, rulesCapabilities: 1n << 11n });
+
+    act(() => result.current.run());
+
+    expect(order()).toEqual(['nextTurn']);
   });
 
   it('Upkeep: no card is drawn when the server inserts another upkeep instead (#1152)', () => {

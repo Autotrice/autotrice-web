@@ -106,23 +106,28 @@ export const defaults: Record<ActionId, ShortcutDef> = {
   // Cockatrice's `aResetPT` (Ctrl+Alt+0) — resets selection PT to base.
   'game.resetPT': { scope: ShortcutScope.GAME, group: 'gamePowerToughness', sequences: ['Ctrl+Alt+Digit0'] },
 
-  'game.setPhase0': { scope: ShortcutScope.GAME, group: 'gamePhases', sequences: [] },
-  'game.setPhase1': { scope: ShortcutScope.GAME, group: 'gamePhases', sequences: [] },
-  'game.setPhase2': { scope: ShortcutScope.GAME, group: 'gamePhases', sequences: [] },
-  'game.setPhase3': { scope: ShortcutScope.GAME, group: 'gamePhases', sequences: [] },
-  'game.setPhase4': { scope: ShortcutScope.GAME, group: 'gamePhases', sequences: [] },
-  'game.setPhase5': { scope: ShortcutScope.GAME, group: 'gamePhases', sequences: [] },
-  'game.setPhase6': { scope: ShortcutScope.GAME, group: 'gamePhases', sequences: [] },
-  'game.setPhase7': { scope: ShortcutScope.GAME, group: 'gamePhases', sequences: [] },
-  'game.setPhase8': { scope: ShortcutScope.GAME, group: 'gamePhases', sequences: [] },
-  'game.setPhase9': { scope: ShortcutScope.GAME, group: 'gamePhases', sequences: [] },
-  'game.setPhase10': { scope: ShortcutScope.GAME, group: 'gamePhases', sequences: [] },
+  // Phase jumps follow desktop's F5-F10 (untap F5, draw F6, main 1 F7, start
+  // combat F8, main 2 F9, end F10). F5 reloads the page and cannot be
+  // cancelled, so untap is Alt+F5. Desktop leaves upkeep, attack, block,
+  // damage and end combat unbound; they get Alt+F6 and the F8 family.
+  // Previous phase (no desktop default) mirrors next phase's Ctrl+Space.
+  'game.setPhase0': { scope: ShortcutScope.GAME, group: 'gamePhases', sequences: ['Alt+F5'] },
+  'game.setPhase1': { scope: ShortcutScope.GAME, group: 'gamePhases', sequences: ['Alt+F6'] },
+  'game.setPhase2': { scope: ShortcutScope.GAME, group: 'gamePhases', sequences: ['F6'] },
+  'game.setPhase3': { scope: ShortcutScope.GAME, group: 'gamePhases', sequences: ['F7'] },
+  'game.setPhase4': { scope: ShortcutScope.GAME, group: 'gamePhases', sequences: ['F8'] },
+  'game.setPhase5': { scope: ShortcutScope.GAME, group: 'gamePhases', sequences: ['Alt+F8'] },
+  'game.setPhase6': { scope: ShortcutScope.GAME, group: 'gamePhases', sequences: ['Shift+F8'] },
+  'game.setPhase7': { scope: ShortcutScope.GAME, group: 'gamePhases', sequences: ['Ctrl+F8'] },
+  'game.setPhase8': { scope: ShortcutScope.GAME, group: 'gamePhases', sequences: ['Ctrl+Shift+F8'] },
+  'game.setPhase9': { scope: ShortcutScope.GAME, group: 'gamePhases', sequences: ['F9'] },
+  'game.setPhase10': { scope: ShortcutScope.GAME, group: 'gamePhases', sequences: ['F10'] },
   // Cockatrice's `aNextTurn` accepts either Ctrl+Return or Ctrl+Enter
   // (numpad); browser event.code names them Enter and NumpadEnter.
   'game.endTurn': { scope: ShortcutScope.GAME, group: 'gamePhases', sequences: ['Ctrl+Enter', 'Ctrl+NumpadEnter'] },
   // Cockatrice's `aNextPhase` accepts Ctrl+Space OR Tab; keep both.
   'game.nextPhase': { scope: ShortcutScope.GAME, group: 'gamePhases', sequences: ['Tab', 'Ctrl+Space'] },
-  'game.prevPhase': { scope: ShortcutScope.GAME, group: 'gamePhases', sequences: [] },
+  'game.prevPhase': { scope: ShortcutScope.GAME, group: 'gamePhases', sequences: ['Ctrl+Shift+Space'] },
   'game.nextPhaseAction': { scope: ShortcutScope.GAME, group: 'gamePhases', sequences: ['Shift+Tab'] },
   'game.reverseTurn': { scope: ShortcutScope.GAME, group: 'gamePhases', sequences: [] },
 
@@ -133,7 +138,8 @@ export const defaults: Record<ActionId, ShortcutDef> = {
   // Same logic as the utility-menu "Increment all card counters" item.
   'game.incrementAllCardCounters': { scope: ShortcutScope.GAME, group: 'gamePlayingArea', sequences: ['Ctrl+Shift+KeyA'] },
   'game.hideRevealedCard': { scope: ShortcutScope.GAME, group: 'gamePlayingArea', sequences: ['Alt+KeyH'] },
-  'game.tapCard': { scope: ShortcutScope.GAME, group: 'gamePlayingArea', sequences: [] },
+  // Desktop leaves aTap unbound; bare T is free in the game scope.
+  'game.tapCard': { scope: ShortcutScope.GAME, group: 'gamePlayingArea', sequences: ['KeyT'] },
   // `game.untapAll` uses Ctrl+U (Cockatrice default) instead of F5
   // because F5 is a browser-reserved reload key that
   // `event.preventDefault()` cannot cancel in Chromium.
@@ -204,21 +210,23 @@ export const defaults: Record<ActionId, ShortcutDef> = {
   // `isReversed: true`, matching the menu's "Bottom of library" path
   // (the card menu's Move to > Bottom of library).
   'game.moveSelectedToLibraryBottom': { scope: ShortcutScope.GAME, group: 'gameMoveSelected', sequences: ['Ctrl+KeyB'] },
-  'game.moveSelectedToExile': { scope: ShortcutScope.GAME, group: 'gameMoveSelected', sequences: [] },
+  // Desktop leaves hand/exile/library-top moves and the hand/exile views
+  // unbound; Ctrl+Shift+1..3 and Shift+F3/F4 (next to F3 library, F4 graveyard).
+  'game.moveSelectedToExile': { scope: ShortcutScope.GAME, group: 'gameMoveSelected', sequences: ['Ctrl+Shift+Digit2'] },
   // Cockatrice's `aMoveToGraveyard` (Ctrl+Del) — moves the selection
   // to the local player's graveyard. Single batched Command_MoveCard
   // with cards_to_move populated, matching the menu's "Send to
   // Graveyard" path.
   'game.moveSelectedToGrave': { scope: ShortcutScope.GAME, group: 'gameMoveSelected', sequences: ['Ctrl+Delete'] },
-  'game.moveSelectedToHand': { scope: ShortcutScope.GAME, group: 'gameMoveSelected', sequences: [] },
-  'game.moveSelectedToLibraryTop': { scope: ShortcutScope.GAME, group: 'gameMoveSelected', sequences: [] },
+  'game.moveSelectedToHand': { scope: ShortcutScope.GAME, group: 'gameMoveSelected', sequences: ['Ctrl+Shift+Digit1'] },
+  'game.moveSelectedToLibraryTop': { scope: ShortcutScope.GAME, group: 'gameMoveSelected', sequences: ['Ctrl+Shift+Digit3'] },
   'game.moveSelectedToBattlefield': { scope: ShortcutScope.GAME, group: 'gameMoveSelected', sequences: [] },
   'game.moveCardDialog': { scope: ShortcutScope.GAME, group: 'gameMoveSelected', sequences: ['KeyM'] },
 
-  'game.viewHand': { scope: ShortcutScope.GAME, group: 'gameView', sequences: [] },
+  'game.viewHand': { scope: ShortcutScope.GAME, group: 'gameView', sequences: ['Shift+F3'] },
   'game.viewGraveyard': { scope: ShortcutScope.GAME, group: 'gameView', sequences: ['F4'] },
   'game.viewLibrary': { scope: ShortcutScope.GAME, group: 'gameView', sequences: ['F3'] },
-  'game.viewExile': { scope: ShortcutScope.GAME, group: 'gameView', sequences: [] },
+  'game.viewExile': { scope: ShortcutScope.GAME, group: 'gameView', sequences: ['Shift+F4'] },
   'game.viewSideboard': { scope: ShortcutScope.GAME, group: 'gameView', sequences: ['Ctrl+F3'] },
   // View top/bottom cards prompts. Cockatrice uses Ctrl+W / Ctrl+Shift+W
   // — both Chromium-hardcoded (close tab / close window). Rebound.

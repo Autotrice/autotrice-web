@@ -156,6 +156,7 @@ export const primitiveReducers = {
     }
     if (activePhase !== undefined) {
       game.activePhase = activePhase;
+      delete game.phaseTrail;
     }
     if (secondsElapsed !== undefined && !game.replay) {
       game.secondsElapsed = secondsElapsed;

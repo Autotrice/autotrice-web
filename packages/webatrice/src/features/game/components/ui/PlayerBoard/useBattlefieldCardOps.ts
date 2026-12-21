@@ -74,6 +74,8 @@ export interface BattlefieldCardOps {
   toggleDoesntUntap(): void;
   togglePhasedOut(): void;
   clone(): void;
+  /** Token of each card's printed characteristics only: no counters, P/T changes, annotation or attachments. */
+  copy(): void;
   move(to: SeatMoveDestination): void;
   promptMoveXFromTop(): void;
   changePT(deltaP: number, deltaT: number): void;
@@ -197,6 +199,19 @@ export function useBattlefieldCardOps({
         clone: () => targetCards.forEach((c) => {
           if (Number.isFinite(Number(c.id))) {
             cardCommands.clone(cloneSource(c));
+          }
+        }),
+        copy: () => targetCards.forEach((c) => {
+          if (Number.isFinite(Number(c.id))) {
+            const meta = cardMetaByName.get(c.name);
+            cardCommands.clone({
+              name: c.name,
+              providerId: c.scryfallId,
+              color: meta?.colors?.join('') ?? '',
+              pt: meta?.pt ?? '',
+              annotation: '',
+              y: c.slot.row,
+            });
           }
         }),
         move: (to) => moveSelectedCards(zoneCommands.moveCards, ZoneName.TABLE, targetCards, to, (name) => cardMetaByName.get(name)),

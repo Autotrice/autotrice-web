@@ -39,6 +39,7 @@ interface ShortcutRegistration {
   handler: (event?: KeyboardEvent) => void;
   enabled: boolean;
   scope: unknown;
+  preventDefault?: boolean;
 }
 
 const registrations = new Map<string, ShortcutRegistration>();
@@ -52,12 +53,13 @@ vi.mock('@app/feature-widgets/shortcuts', async (importOriginal) => {
     useShortcut: (
       actionId: string,
       handler: () => void,
-      options: { scope: unknown; enabled?: boolean },
+      options: { scope: unknown; enabled?: boolean; preventDefault?: boolean },
     ) => {
       registrations.set(actionId, {
         handler,
         enabled: options.enabled ?? true,
         scope: options.scope,
+        preventDefault: options.preventDefault ?? true,
       });
     },
     useShortcutGroup: (
@@ -235,6 +237,14 @@ describe('useGameShortcuts', () => {
       (id) => defaults[id].scope === ShortcutScope.GAME && !elsewhere.has(id) && !registrations.has(id),
     );
     expect(unhandled).toEqual([]);
+  });
+
+  it('leaves Escape unprevented for the escape stack unless a zone view was closed (#624)', () => {
+    setup();
+
+    // The provider would preventDefault every match by default; the escape stack skips prevented
+    // events, so close-recent-view must opt out and prevent only when it closed something.
+    expect(registrations.get('game.closeRecentView')?.preventDefault).toBe(false);
   });
 
   it('sends a single bulk setCardAttr with cardId -1 for untap-all', () => {

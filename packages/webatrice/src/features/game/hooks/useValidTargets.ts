@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { ZoneName } from '@autotrice/sockatrice';
 import type { Response_ValidTargets } from '@autotrice/sockatrice/generated';
@@ -7,6 +7,7 @@ import { useValidTargetsCommands } from '../components/ui/GameBoardCell/useValid
 import { makeCardKey, makePlayerKey, parseCardKey } from '../utils/CardRegistry/CardRegistryContext';
 import { arrowCardAt } from './useArrowDrag';
 import { useGameAccess } from './useGameAccess';
+import { useValidTargetsFailure } from './useValidTargetsFailure';
 
 /** The attribute the outline CSS keys off. Set on cards and players the server says are legal. */
 export const VALID_TARGET_ATTR = 'data-valid-target';
@@ -82,19 +83,27 @@ function useHoveredStackKey(): string | null {
  */
 export function useValidTargets(gameId: number | undefined, aimingKey: string | null): ValidTargets | null {
   const queryValidTargets = useValidTargetsCommands();
+  const reportFailure = useValidTargetsFailure();
   const { localPlayerId } = useGameAccess(gameId);
   const hoveredStackKey = useHoveredStackKey();
   const [result, setResult] = useState<ValidTargets | null>(null);
+  // The source whose refusal was already reported, so a repeated error for the same aim does not
+  // stack toasts. Cleared when the source changes or a later answer succeeds.
+  const reportedSource = useRef<string | null>(null);
 
+  const aimedSource = useMemo(() => queryableSource(aimingKey, localPlayerId), [aimingKey, localPlayerId]);
   const source = useMemo(
-    () => queryableSource(aimingKey, localPlayerId) ?? queryableSource(hoveredStackKey, localPlayerId),
-    [aimingKey, hoveredStackKey, localPlayerId],
+    () => aimedSource ?? queryableSource(hoveredStackKey, localPlayerId),
+    [aimedSource, hoveredStackKey, localPlayerId],
   );
   const sourceCardId = source?.cardId;
   const sourceZone = source?.zone;
+  const sourceKey = source ? makeCardKey(source.playerId, source.zone, source.cardId) : null;
+  // Only an arrow dragged or picked from the card is an explicit aim; hover queries are advisory.
+  const explicitAim = aimedSource != null;
 
   useEffect(() => {
-    if (gameId == null || sourceCardId == null || sourceZone == null) {
+    if (gameId == null || sourceCardId == null || sourceZone == null || sourceKey == null) {
       setResult(null);
       return undefined;
     }
@@ -103,22 +112,35 @@ export function useValidTargets(gameId: number | undefined, aimingKey: string | 
       gameId,
       { cardId: sourceCardId, zone: sourceZone },
       (resp) => {
-        if (active) {
-          setResult(validTargetsFromResponse(resp));
+        if (!active) {
+          return;
         }
+        if (resp.status === STATUS_OK) {
+          reportedSource.current = null;
+        }
+        setResult(validTargetsFromResponse(resp));
       },
       () => {
-        if (active) {
-          setResult(null);
+        if (!active) {
+          return;
         }
+        setResult(null);
+        if (!explicitAim || reportedSource.current === sourceKey) {
+          return;
+        }
+        reportedSource.current = sourceKey;
+        reportFailure();
       },
     );
     return () => {
       // Invalidate the in-flight answer once the source changes or the aim ends.
       active = false;
       setResult(null);
+      if (reportedSource.current === sourceKey) {
+        reportedSource.current = null;
+      }
     };
-  }, [queryValidTargets, gameId, sourceCardId, sourceZone]);
+  }, [queryValidTargets, reportFailure, gameId, sourceCardId, sourceZone, sourceKey, explicitAim]);
 
   return result;
 }

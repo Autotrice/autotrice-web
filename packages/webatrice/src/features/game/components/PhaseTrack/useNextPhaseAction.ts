@@ -20,8 +20,16 @@ onSessionEnd(() => {
 
 export function useNextPhaseAction(gameId: number | undefined): NextPhaseAction {
   const store = useStore<RootState>();
-  const { activePhase, canPassTurn, canAdvancePhase, handlePhaseClick, handlePassAndUntap, handleUntapAll, handleDrawOne } =
-    usePhaseBar(gameId);
+  const {
+    activePhase,
+    canPassTurn,
+    canAdvancePhase,
+    handlePhaseClick,
+    handlePassAndUntap,
+    handleUntapAll,
+    handleDrawOne,
+    serverTurnStart,
+  } = usePhaseBar(gameId);
   const requests = useRequestTracker();
 
   useReduxEffect<{ gameId: number; requestId?: RequestId }>(({ payload }) => {
@@ -59,13 +67,7 @@ export function useNextPhaseAction(gameId: number | undefined): NextPhaseAction 
       }
       return;
     }
-    if (plan.then === 'drawOne') {
-      // With automated card effects the server draws the turn's card itself on entering the draw step
-      // (Autotrice/autotrice#2009); a client draw on top would take a second card.
-      if (games.Selectors.getGame(store.getState(), gameId)?.info.automateCardEffects) {
-        handlePhaseClick(plan.advance.phase);
-        return;
-      }
+    if (plan.then === 'drawOne' && !serverTurnStart) {
       // #1152: draw only once the server says the game is in the draw step. An inserted extra upkeep (Obeka) keeps
       // the game in upkeep, and drawing anyway took a card per extra upkeep.
       handlePhaseClick(plan.advance.phase, (phaseNow) => {

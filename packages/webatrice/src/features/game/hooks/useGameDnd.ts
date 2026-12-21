@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useStore } from 'react-redux';
 import { pointerWithin } from '@dnd-kit/core';
 import type { Collision, CollisionDetection, DragEndEvent, DragStartEvent } from '@dnd-kit/core';
@@ -21,6 +21,7 @@ import {
 } from './seatDropPlan';
 import { isStaleLibraryPick, refreshLibraryView } from './libraryViewGuard';
 import { useLibraryViewFailure } from './useLibraryViewFailure';
+import { ESCAPE_DRAG, registerEscape } from './escapeStack';
 import { seatDropPointOf } from '../components/ui/SeatDragContext';
 import { noteCardDrop } from '../components/ui/CardFlights/cardFlightStore';
 import {
@@ -133,15 +134,26 @@ export function useGameDnd({
   const store = useStore<RootState>();
   const [faceChooser, setFaceChooser] = useState<FaceChooser | null>(null);
 
+  // While a drag is active it is the top Escape layer. It declines the key and blocks the layers below,
+  // so nothing (the selection, say) consumes it and the drag sensor cancels the drag.
+  const dragEscape = useRef<(() => void) | null>(null);
+  const endDragEscape = useCallback(() => {
+    dragEscape.current?.();
+    dragEscape.current = null;
+  }, []);
+  useEffect(() => endDragEscape, [endDragEscape]);
+
   const handleDragStart = useCallback(
     (event: DragStartEvent) => {
+      endDragEscape();
+      dragEscape.current = registerEscape(ESCAPE_DRAG, () => false, { blocking: true });
       cancelPendingArrow();
       const data = event.active.data.current;
       if (isSeatDragSource(data)) {
         setActiveSeatDrag({ ...data });
       }
     },
-    [cancelPendingArrow],
+    [cancelPendingArrow, endDragEscape],
   );
 
   const sendMove = useCallback(
@@ -274,17 +286,21 @@ export function useGameDnd({
     [moveSeatCards, clearSelection],
   );
 
-  const handleDragCancel = useCallback(() => setActiveSeatDrag(null), []);
+  const handleDragCancel = useCallback(() => {
+    endDragEscape();
+    setActiveSeatDrag(null);
+  }, [endDragEscape]);
 
   const handleDragEnd = useCallback(
     (event: DragEndEvent) => {
+      endDragEscape();
       noteCardDrop();
       const seatSource = event.active.data.current;
       if (isSeatDragSource(seatSource)) {
         handleSeatDragEnd(event, { ...seatSource });
       }
     },
-    [handleSeatDragEnd],
+    [handleSeatDragEnd, endDragEscape],
   );
 
   return { handleDragStart, handleDragEnd, handleDragCancel, collisionDetection, activeSeatDrag, moveSeatCards, faceChooser };

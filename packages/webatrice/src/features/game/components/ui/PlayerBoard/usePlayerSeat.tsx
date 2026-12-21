@@ -801,6 +801,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     setCardMetaByName,
     setLife,
     setSelection,
+    lastToken,
     menuShortcut,
     sortHandItems,
     stackCardMenu,

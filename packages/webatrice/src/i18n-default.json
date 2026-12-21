@@ -4181,6 +4181,7 @@
     "turnFaceUpPaid": "Turn Face Up (pay cost)",
     "peek": "Peek at card face",
     "clone": "Clone",
+    "copy": "Copy",
     "removeFromStack": "Remove from stack",
     "moveTo": "Move to",
     "topLibraryRandom": "Top of library in random order",
@@ -4331,10 +4332,13 @@
     "tax": "Tax ({card})",
     "taxShort": "Tax",
     "damage": "Damage from {source}",
+    "poisonTitle": "Poison counters: {count} (10 is lethal)",
+    "taxTitle": "Commander tax for {card}: {count}",
+    "damageTitle": "Commander damage from {source}: {count} (21 from one commander is lethal)",
+    "titleEditable": "{description}. Click to set, Shift-click ± for 5",
     "increment": "Add one to {counter}",
     "decrement": "Remove one from {counter}",
-    "set": "Set {counter} (currently {count})",
-    "hint": "{counter} — click to set, Shift-click ± for 5"
+    "set": "Set {counter} (currently {count})"
   },
   "MechanicIndicators": {
     "label": "Ring and dungeon progress",
@@ -4797,6 +4801,7 @@
     "title": "Create token",
     "search": "Search tokens",
     "noTokens": "No predefined tokens available.",
+    "quantity": "Quantity",
     "label": {
       "types": "Types"
     },
@@ -5210,6 +5215,9 @@
   },
   "LibraryViewFailure": {
     "dumpFailed": "The library view could not be opened."
+  },
+  "ValidTargetsFailure": {
+    "queryFailed": "The legal targets for this spell could not be checked."
   },
   "PrereleaseEventPanel": {
     "heading": "Prerelease event",

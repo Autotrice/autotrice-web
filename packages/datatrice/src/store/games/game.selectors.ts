@@ -14,6 +14,7 @@ const EMPTY_OBJECT = {} as Record<string, never>;
 const EMPTY_COMMANDER_RETURNS: Enriched.CommanderReturnOffer[] = [];
 const EMPTY_SAGA_SACRIFICES: Enriched.SagaSacrificeOffer[] = [];
 const EMPTY_PLAYER_IDS: readonly number[] = [];
+const EMPTY_PHASE_TRAIL: readonly { seq: number; phase: number }[] = [];
 const EMPTY_EFFECTS: readonly string[] = [];
 const EMPTY_RESOLVE_HISTORY: readonly Enriched.ResolveHistoryEntry[] = [];
 const EMPTY_STACK_ORDER: readonly Enriched.StackOrderRef[] = [];
@@ -242,6 +243,9 @@ export const Selectors = {
 
   getActivePhase: ({ games }: State, gameId: number): number | undefined =>
     games.games[gameId]?.activePhase,
+
+  getPhaseTrail: ({ games }: State, gameId: number): readonly { seq: number; phase: number }[] =>
+    games.games[gameId]?.phaseTrail ?? EMPTY_PHASE_TRAIL,
 
   getHostId: ({ games }: State, gameId: number): number | undefined =>
     games.games[gameId]?.hostId,

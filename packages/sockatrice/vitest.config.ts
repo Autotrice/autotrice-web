@@ -32,8 +32,10 @@ export default defineConfig({
         statements: 95,
         functions: 95,
         lines: 95,
-        // Floor at develop's level (86.08% on 2026-12-20); the target is 95. Raise it as branches get tests.
-        branches: 86,
+        // Floor at develop's level (86.08% on 2026-12-20); the target is 95.
+        // Command-builder specs took the suite to 86.68% (1003/1157), so the
+        // ratchet moves to 86.5 without leaving a fragile margin.
+        branches: 86.5,
       },
     },
   },

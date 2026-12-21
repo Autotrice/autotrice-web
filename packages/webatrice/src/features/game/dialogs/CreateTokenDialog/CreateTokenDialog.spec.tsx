@@ -44,6 +44,15 @@ describe('CreateTokenDialog', () => {
     });
   });
 
+  it('sends the quantity entered in the dialog', () => {
+    const handleCreateTokenSubmit = vi.fn();
+    render({ handleCreateTokenSubmit });
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Goblin' } });
+    fireEvent.change(screen.getByLabelText('Quantity'), { target: { value: '3' } });
+    fireEvent.click(screen.getByRole('button', { name: /create/i }));
+    expect(handleCreateTokenSubmit).toHaveBeenCalledWith(expect.objectContaining({ name: 'Goblin', count: 3 }));
+  });
+
   it('disables the Types input when Create face-down is checked', () => {
     render();
     const typesInput = screen.getByLabelText('Types') as HTMLInputElement;

@@ -12,6 +12,7 @@ import { useGameAccess } from './useGameAccess';
 import type { PendingTargetPicker } from './usePendingTarget';
 import { arrowTargetKey } from './useArrowDrag';
 import { targetCountsFromResponse } from './useValidTargets';
+import { useValidTargetsFailure } from './useValidTargetsFailure';
 
 /** Server status: OK. The legal lists are only meaningful for this status. */
 const STATUS_OK = 0;
@@ -60,6 +61,7 @@ export function useAutoTargetOnCast({ gameId, pendingTarget, dragActive, readOnl
   const { localPlayerId, canAct } = useGameAccess(gameId);
   const store = useStore<RootState>();
   const queryValidTargets = useValidTargetsCommands();
+  const reportFailure = useValidTargetsFailure();
   const enabled = preference && !readOnly && canAct && gameId != null && localPlayerId != null;
 
   const order = useAppSelector(
@@ -78,6 +80,8 @@ export function useAutoTargetOnCast({ gameId, pendingTarget, dragActive, readOnl
 
   const seen = useRef<Set<number>>(new Set());
   const seededFor = useRef<string | null>(null);
+  // Cards whose refused query was already reported, so retries do not stack toasts.
+  const reportedFailures = useRef<Set<number>>(new Set());
   const token = useRef(0);
   const alive = useRef(true);
   const autoStarted = useRef<string | null>(null);
@@ -98,6 +102,7 @@ export function useAutoTargetOnCast({ gameId, pendingTarget, dragActive, readOnl
     if (gameId == null || localPlayerId == null || order === undefined) {
       seededFor.current = null;
       seen.current = new Set();
+      reportedFailures.current = new Set();
       token.current += 1;
       return;
     }
@@ -105,6 +110,7 @@ export function useAutoTargetOnCast({ gameId, pendingTarget, dragActive, readOnl
     if (seededFor.current !== seedKey) {
       seededFor.current = seedKey;
       seen.current = new Set<number>(order);
+      reportedFailures.current = new Set();
       token.current += 1;
       return;
     }
@@ -116,11 +122,22 @@ export function useAutoTargetOnCast({ gameId, pendingTarget, dragActive, readOnl
     }
     for (const cardId of added) {
       const mine = ++token.current;
+      const reportOnce = (responseCode: number) => {
+        if (reportedFailures.current.has(cardId)) {
+          return;
+        }
+        reportedFailures.current.add(cardId);
+        reportFailure(responseCode);
+      };
       queryValidTargets(
         gameId,
         { cardId, zone: ZoneName.STACK },
         (resp) => {
-          if (!alive.current || mine !== token.current || resp.status !== STATUS_OK) {
+          if (!alive.current || mine !== token.current) {
+            return;
+          }
+          if (resp.status !== STATUS_OK) {
+            reportOnce(resp.status);
             return;
           }
           const { minTargets, maxTargets } = targetCountsFromResponse(resp);
@@ -163,10 +180,15 @@ export function useAutoTargetOnCast({ gameId, pendingTarget, dragActive, readOnl
             { min: minTargets, max: maxTargets },
           );
         },
-        () => {},
+        () => {
+          if (!alive.current || mine !== token.current) {
+            return;
+          }
+          reportOnce(0);
+        },
       );
     }
-  }, [order, gameId, localPlayerId, enabled, queryValidTargets, store, pointerHeld]);
+  }, [order, gameId, localPlayerId, enabled, queryValidTargets, reportFailure, store, pointerHeld]);
 
   const pending = pendingTarget.pending;
   const pendingKey = pending
