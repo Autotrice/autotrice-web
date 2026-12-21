@@ -6,6 +6,7 @@ import {
   fetchPrintings,
   postCollection,
   SCRYFALL_COLLECTION_LIMIT,
+  SCRYFALL_NAME_BATCH_WINDOW_MS,
   scryfallCardUrl,
   scryfallNamedUrl,
   scryfallSearchUrl,
@@ -70,24 +71,6 @@ describe('postCollection', () => {
   });
 });
 
-describe('fetchNamedCard', () => {
-  it('requests the cleaned NFC name and returns the card', async () => {
-    fetchMock.mockImplementation(() => respond({ id: 'g', name: 'Goblin' }));
-
-    await expect(fetchNamedCard('Goblin Token')).resolves.toEqual({ id: 'g', name: 'Goblin' });
-    expect(fetchMock).toHaveBeenCalledWith(
-      'https://api.scryfall.com/cards/named?exact=Goblin',
-      { signal: expect.any(AbortSignal) },
-    );
-  });
-
-  it('returns null on a miss or a network failure', async () => {
-    await expect(fetchNamedCard('Missing')).resolves.toBeNull();
-    fetchMock.mockImplementation(() => Promise.reject(new TypeError('offline')));
-    await expect(fetchNamedCard('Missing')).resolves.toBeNull();
-  });
-});
-
 describe('fetchCollection', () => {
   it.each([{ scryfallId: '00000000-0000-4000-8000-000000000001' }, { set: 'xln', collectorNumber: '65' }, { set: 'xln' }])(
     'does not substitute a different printing for a hinted miss: %j', async (hint) => {
@@ -149,22 +132,6 @@ describe('fetchCollection', () => {
 
     expect([...result.entries()].map(([k, v]) => [k, v.id])).toEqual([['opt', 'a'], ['Fire', 'b']]);
   });
-
-  it('retries a thrown chunk after a pause, then leaves it out without failing the others', async () => {
-    vi.useFakeTimers();
-    fetchMock.mockImplementation((_url: string, init?: RequestInit) => (
-      (JSON.parse(String(init?.body)) as { identifiers: unknown[] }).identifiers.length === 1
-        ? respond({ data: [{ id: 'z', name: 'Card 75' }] })
-        : Promise.reject(new TypeError('offline'))));
-    const hints = Array.from({ length: 76 }, (_, i) => ({ name: `Card ${i}` }));
-
-    const pending = fetchCollection(hints);
-    await vi.advanceTimersByTimeAsync(20_000);
-    const result = await pending;
-
-    expect([...result.keys()]).toEqual(['Card 75']);
-    expect(fetchMock).toHaveBeenCalledTimes(4);
-  });
 });
 
 describe('fetchPrintings', () => {
@@ -180,5 +147,134 @@ describe('fetchPrintings', () => {
 
   it('returns no printings on a failed request', async () => {
     await expect(fetchPrintings('Opt')).resolves.toEqual([]);
+  });
+});
+
+// Last in the file: these leave the shared scheduler spaced out on a fake clock.
+describe('fetchNamedCard', () => {
+  const collectionBodies = () => fetchMock.mock.calls.map(([, init]) => JSON.parse(String(init.body)) as { identifiers: unknown[] });
+  const answerByName = () => fetchMock.mockImplementation((_url: string, init: RequestInit) => respond({
+    data: (JSON.parse(String(init.body)) as { identifiers: { name: string }[] }).identifiers
+      .filter(({ name }) => name !== 'Missing')
+      .map(({ name }) => ({ id: name.toLowerCase(), name })),
+  }));
+
+  // The scheduler's 500ms spacing is module state shared by the tests: each starts its fake clock where the last ended.
+  const SETTLE_MS = SCRYFALL_NAME_BATCH_WINDOW_MS + 1000;
+  let clock = Date.now();
+  const startClock = () => {
+    vi.useFakeTimers();
+    clock = Math.max(clock, Date.now() + 1000);
+    vi.setSystemTime(clock);
+  };
+
+  afterEach(() => {
+    clock = Math.max(clock, Date.now());
+    vi.useRealTimers();
+  });
+
+  it('asks for the cleaned NFC name in a collection call and returns the card', async () => {
+    startClock();
+    fetchMock.mockImplementation(() => respond({ data: [{ id: 'g', name: 'Goblin' }] }));
+
+    const card = fetchNamedCard('Goblin Token');
+    await vi.advanceTimersByTimeAsync(SETTLE_MS);
+
+    await expect(card).resolves.toEqual({ id: 'g', name: 'Goblin' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://api.scryfall.com/cards/collection',
+      expect.objectContaining({ method: 'POST', body: '{"identifiers":[{"name":"Goblin"}]}' }),
+    );
+  });
+
+  it('sends names asked for within the window as one collection call, each resolving to its own card', async () => {
+    startClock();
+    answerByName();
+
+    const cards = [fetchNamedCard('Opt'), fetchNamedCard('Shock'), fetchNamedCard('Bolt')];
+    await vi.advanceTimersByTimeAsync(SETTLE_MS);
+
+    expect(collectionBodies()).toEqual([{ identifiers: [{ name: 'Opt' }, { name: 'Shock' }, { name: 'Bolt' }] }]);
+    await expect(Promise.all(cards)).resolves.toEqual([
+      { id: 'opt', name: 'Opt' },
+      { id: 'shock', name: 'Shock' },
+      { id: 'bolt', name: 'Bolt' },
+    ]);
+  });
+
+  it('sends a name asked for twice once', async () => {
+    startClock();
+    answerByName();
+
+    const cards = [fetchNamedCard('Opt'), fetchNamedCard('Opt')];
+    await vi.advanceTimersByTimeAsync(SETTLE_MS);
+
+    expect(collectionBodies()).toEqual([{ identifiers: [{ name: 'Opt' }] }]);
+    await expect(Promise.all(cards)).resolves.toEqual([{ id: 'opt', name: 'Opt' }, { id: 'opt', name: 'Opt' }]);
+  });
+
+  it('resolves null for a name the response does not contain', async () => {
+    startClock();
+    answerByName();
+
+    const cards = [fetchNamedCard('Opt'), fetchNamedCard('Missing')];
+    await vi.advanceTimersByTimeAsync(SETTLE_MS);
+
+    await expect(Promise.all(cards)).resolves.toEqual([{ id: 'opt', name: 'Opt' }, null]);
+  });
+
+  it('matches the front face of a double-faced name', async () => {
+    startClock();
+    fetchMock.mockImplementation(() => respond({ data: [{ id: 'f', name: 'Fire // Ice' }] }));
+
+    const card = fetchNamedCard('fire');
+    await vi.advanceTimersByTimeAsync(SETTLE_MS);
+
+    await expect(card).resolves.toEqual({ id: 'f', name: 'Fire // Ice' });
+  });
+
+  it('splits 76 names into two collection calls of 75 and 1', async () => {
+    startClock();
+    answerByName();
+
+    const cards = Array.from({ length: 76 }, (_, i) => fetchNamedCard(`Card ${i}`));
+    await vi.advanceTimersByTimeAsync(SETTLE_MS * 2);
+
+    expect(collectionBodies().map((body) => body.identifiers.length)).toEqual([75, 1]);
+    const resolved = await Promise.all(cards);
+    expect(resolved.map((card) => card?.name)).toEqual(Array.from({ length: 76 }, (_, i) => `Card ${i}`));
+  });
+
+  it('returns null on a miss or a network failure', async () => {
+    startClock();
+    const miss = fetchNamedCard('Missing');
+    await vi.advanceTimersByTimeAsync(SETTLE_MS);
+    await expect(miss).resolves.toBeNull();
+    // Offline, so the scheduler gives up at once instead of pausing every later request.
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    fetchMock.mockImplementation(() => Promise.reject(new TypeError('offline')));
+    const failed = fetchNamedCard('Missing');
+    await vi.advanceTimersByTimeAsync(SETTLE_MS);
+    await expect(failed).resolves.toBeNull();
+    onLine.mockRestore();
+  });
+});
+
+describe('fetchCollection after a network failure', () => {
+  it('retries a thrown chunk after a pause, then leaves it out without failing the others', async () => {
+    vi.useFakeTimers();
+    fetchMock.mockImplementation((_url: string, init?: RequestInit) => (
+      (JSON.parse(String(init?.body)) as { identifiers: unknown[] }).identifiers.length === 1
+        ? respond({ data: [{ id: 'z', name: 'Card 75' }] })
+        : Promise.reject(new TypeError('offline'))));
+    const hints = Array.from({ length: 76 }, (_, i) => ({ name: `Card ${i}` }));
+
+    const pending = fetchCollection(hints);
+    await vi.advanceTimersByTimeAsync(160_000);
+    const result = await pending;
+
+    expect([...result.keys()]).toEqual(['Card 75']);
+    expect(fetchMock).toHaveBeenCalledTimes(4);
   });
 });
