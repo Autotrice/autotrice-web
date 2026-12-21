@@ -1,4 +1,5 @@
 import {
+  type RefObject,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -73,13 +74,60 @@ const MAX_WIDE_SCALE = 1.4;
  * the viewport itself is smaller (#629).
  */
 export function openingPanelSize(base: PanelSize, min: PanelSize): PanelSize {
-  const rootPx = parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16;
+  const rootPx = rootFontPx();
   const wide = Math.min(MAX_WIDE_SCALE, Math.max(1, window.innerWidth / DESIGN_VIEWPORT_W));
   const scale = (rootPx / 16) * wide;
   return clampPanelSize({
     w: Math.min(Math.round(base.w * scale), Math.floor(window.innerWidth * OPEN_VIEWPORT_SHARE)),
     h: Math.min(Math.round(base.h * scale), Math.floor(window.innerHeight * OPEN_VIEWPORT_SHARE)),
   }, min);
+}
+
+/** Tallest a content-fitted panel opens, as a share of the viewport height (#629). */
+export const FIT_MAX_HEIGHT_VH = 85;
+/** Widest a card panel opens: its design cap at a 16px root font, and its share of the viewport width (#629). */
+export const CARD_PANEL_MAX_W = 1100;
+export const CARD_PANEL_MAX_VIEWPORT_SHARE = 0.92;
+/** Width of a card when the board hasn't set --card-width (cardSize.ts's fallback). */
+const FALLBACK_CARD_WIDTH_PX = 72;
+
+function rootFontPx(): number {
+  return parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16;
+}
+
+/** The px width of one card inside `el`, from the --card-width it inherits (the board sets it at the root). */
+export function readCardWidthPx(el: Element): number {
+  const raw = window.getComputedStyle(el).getPropertyValue('--card-width').trim();
+  if (raw.endsWith('rem')) {
+    return (parseFloat(raw) || 0) * rootFontPx() || FALLBACK_CARD_WIDTH_PX;
+  }
+  return parseFloat(raw) || FALLBACK_CARD_WIDTH_PX;
+}
+
+export interface CardPanelWidthOptions {
+  /** Cards (or piles) that should fit side by side; 0 for a panel without a card row. */
+  columns: number;
+  cardWidthPx: number;
+  gapPx: number;
+  /** Padding, border and a scrollbar's room around the row, in px. */
+  chromePx: number;
+  /** Narrowest the panel opens, in px at a 16px root font, so its header and controls fit. */
+  minW: number;
+}
+
+/**
+ * The width a card panel opens at: wide enough for `columns` cards in one row, never narrower than `minW` (scaled
+ * by the root font size), and never wider than min(1100px, 92vw), so a tablet in portrait gets no sideways
+ * scroll (#629).
+ */
+export function cardPanelWidth({ columns, cardWidthPx, gapPx, chromePx, minW }: CardPanelWidthOptions): number {
+  const scale = rootFontPx() / 16;
+  const row = columns > 0 ? columns * cardWidthPx + (columns - 1) * gapPx + chromePx : 0;
+  const cap = Math.min(
+    Math.round(CARD_PANEL_MAX_W * scale),
+    Math.floor(window.innerWidth * CARD_PANEL_MAX_VIEWPORT_SHARE),
+  );
+  return Math.min(Math.max(Math.round(minW * scale), Math.ceil(row)), cap);
 }
 
 export function clampPanelPosition(pos: PanelPoint, size: PanelSize): PanelPoint {
@@ -89,12 +137,75 @@ export function clampPanelPosition(pos: PanelPoint, size: PanelSize): PanelPoint
   };
 }
 
+/**
+ * A panel that fits its content: it opens at the width `fitWidth` returns (clamped to its minimum and the
+ * viewport) and lets its height follow the content up to FIT_MAX_HEIGHT_VH of the viewport, the body scrolling
+ * past that. It stays centred until it is dragged (#629).
+ */
+export interface PanelFit {
+  fitWidth: (panel: HTMLDivElement) => number;
+}
+
+/**
+ * A user-resizable panel that isn't a floating panel (a modal DialogShell, say): it opens at the size stored
+ * under `${storageKey}Size`, clamped to its minimum and the viewport, or else at the size its CSS gives it, and
+ * stores the size the user resizes it to with its native handle. Once sized either way, the viewport is its only
+ * cap (#629).
+ */
+export function useStoredPanelSize(
+  panelRef: RefObject<HTMLElement | null>,
+  { storageKey, minSize, active = true }: { storageKey: string; minSize: PanelSize; active?: boolean },
+): void {
+  useLayoutEffect(() => {
+    const el = panelRef.current;
+    if (!el || !active) {
+      return undefined;
+    }
+    const uncap = () => {
+      el.style.maxWidth = '100vw';
+      el.style.maxHeight = '100dvh';
+    };
+    const stored = readStoredSize(storageKey);
+    if (stored) {
+      const { w, h } = clampPanelSize(stored, minSize);
+      el.style.width = `${w}px`;
+      el.style.height = `${h}px`;
+      uncap();
+    }
+    const applied = { width: el.style.width, height: el.style.height };
+    let timer: number | null = null;
+    const observer = new ResizeObserver(([entry]) => {
+      if (el.style.width === applied.width && el.style.height === applied.height) {
+        return;
+      }
+      uncap();
+      const { width: w, height: h } = entry.contentRect;
+      if (timer !== null) {
+        window.clearTimeout(timer);
+      }
+      timer = window.setTimeout(() => writeStored(`${storageKey}Size`, { w, h }), STORE_DELAY_MS);
+    });
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      if (timer !== null) {
+        window.clearTimeout(timer);
+      }
+    };
+    // minSize is a constant per panel.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [storageKey, active]);
+}
+
 export interface FloatingPanelGeometryOptions {
   storageKey: string;
   minSize: PanelSize;
-  initialSize: PanelSize | ((panel: HTMLDivElement) => void);
+  initialSize: PanelSize | PanelFit | ((panel: HTMLDivElement) => void);
   openKey?: unknown;
 }
+
+const isPanelFit = (initial: FloatingPanelGeometryOptions['initialSize']): initial is PanelFit =>
+  typeof initial === 'object' && 'fitWidth' in initial;
 
 export function useFloatingPanelGeometry({ storageKey, minSize, initialSize, openKey }: FloatingPanelGeometryOptions) {
   const panelRef = useRef<HTMLDivElement | null>(null);
@@ -104,6 +215,10 @@ export function useFloatingPanelGeometry({ storageKey, minSize, initialSize, ope
   const hasBeenDragged = useRef(false);
   const initialSizeRef = useRef(initialSize);
   initialSizeRef.current = initialSize;
+  // The inline size this hook (or the caller's initialSize) gave the panel: a different one is the user's resize.
+  const appliedSize = useRef({ width: '', height: '' });
+  // Fitting its content: no size stored or dragged yet, and the caller asked for a PanelFit.
+  const [fitting, setFitting] = useState(() => isPanelFit(initialSize) && readStoredSize(storageKey) == null);
 
   useLayoutEffect(() => {
     const el = panelRef.current;
@@ -112,10 +227,15 @@ export function useFloatingPanelGeometry({ storageKey, minSize, initialSize, ope
     }
     const stored = readStoredSize(storageKey);
     const initial = initialSizeRef.current;
+    let fit = false;
     if (stored) {
       const { w, h } = clampPanelSize(stored, minSize);
       el.style.width = `${w}px`;
       el.style.height = `${h}px`;
+    } else if (isPanelFit(initial)) {
+      fit = true;
+      el.style.width = `${Math.min(Math.max(minSize.w, Math.round(initial.fitWidth(el))), window.innerWidth)}px`;
+      el.style.height = '';
     } else if (typeof initial === 'function') {
       initial(el);
     } else {
@@ -123,6 +243,8 @@ export function useFloatingPanelGeometry({ storageKey, minSize, initialSize, ope
       el.style.width = `${w}px`;
       el.style.height = `${h}px`;
     }
+    appliedSize.current = { width: el.style.width, height: el.style.height };
+    setFitting(fit);
     // minSize is a constant per panel; openKey re-opens it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [storageKey, openKey]);
@@ -135,6 +257,11 @@ export function useFloatingPanelGeometry({ storageKey, minSize, initialSize, ope
     hasBeenDragged.current = false;
     const rect = el.getBoundingClientRect();
     const stored = readStoredPosition(storageKey);
+    if (!stored && isPanelFit(initialSizeRef.current) && readStoredSize(storageKey) == null) {
+      // The layer's flex centring keeps a panel whose height follows its content centred as it grows.
+      setPos(null);
+      return;
+    }
     setPos(stored
       ? clampPanelPosition(stored, { w: rect.width, h: rect.height })
       : {
@@ -148,13 +275,15 @@ export function useFloatingPanelGeometry({ storageKey, minSize, initialSize, ope
     if (!el) {
       return;
     }
-    let first = true;
     let timer: number | null = null;
     const observer = new ResizeObserver(([entry]) => {
-      if (first) {
-        first = false;
+      // Only the user's resize (the native handle, or a caller's expand) changes the inline size; a change of
+      // content, font or window doesn't, and storing that would pin every later open to it (#629).
+      const applied = appliedSize.current;
+      if (el.style.width === applied.width && el.style.height === applied.height) {
         return;
       }
+      setFitting(false);
       const { width: w, height: h } = entry.contentRect;
       if (timer !== null) {
         window.clearTimeout(timer);
@@ -217,11 +346,12 @@ export function useFloatingPanelGeometry({ storageKey, minSize, initialSize, ope
   const panelStyle: CSSProperties = {
     minWidth: `min(${minSize.w}px, 100vw)`,
     minHeight: `min(${minSize.h}px, 100vh)`,
-    // A panel opened or stored at one size stays inside the window after a rotation or resize.
+    // A panel opened or stored at one size stays inside the window after a rotation or resize; one that fits its
+    // content stops growing at FIT_MAX_HEIGHT_VH and scrolls its body.
     maxWidth: '100vw',
-    maxHeight: '100dvh',
+    maxHeight: fitting ? `${FIT_MAX_HEIGHT_VH}dvh` : '100dvh',
     ...(pos ? { position: 'absolute', left: pos.x, top: pos.y, margin: 0 } : null),
   };
 
-  return { panelRef, panelStyle, dragging, onHeaderPointerDown };
+  return { panelRef, panelStyle, dragging, onHeaderPointerDown, fitting };
 }

@@ -92,6 +92,27 @@ describe('OpeningHandDialog', () => {
     expect(document.querySelectorAll('[data-opening-hand-card]')).toHaveLength(HAND_NAMES.length);
   });
 
+  it('is wide enough for seven cards in a row, with its buttons kept on one line (#629)', () => {
+    renderDialog();
+    expect(screen.getByRole('dialog')).toHaveClass('max-w-[max(48rem,calc(7*var(--card-width,72px)+6rem))]');
+    for (const button of screen.getAllByRole('button').filter((b) => b.closest('footer'))) {
+      expect(button).toHaveClass('whitespace-nowrap');
+    }
+  });
+
+  it('can be resized, and opens at its stored size clamped to the viewport (#629)', () => {
+    window.localStorage.setItem('webatrice.openingHandSize', JSON.stringify({ w: 5000, h: 500 }));
+    try {
+      renderDialog();
+      const dialog = screen.getByRole('dialog');
+      expect(dialog).toHaveClass('resize');
+      expect(dialog.style.width).toBe(`${window.innerWidth}px`);
+      expect(dialog.style.height).toBe('500px');
+    } finally {
+      window.localStorage.clear();
+    }
+  });
+
   it('draws the initial hand from the draw view', () => {
     const { game } = renderDialog({ hand: [] });
     fireEvent.click(screen.getByRole('button', { name: 'Draw initial hand' }));

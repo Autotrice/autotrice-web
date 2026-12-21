@@ -2,12 +2,15 @@ import { act, fireEvent, renderHook } from '@testing-library/react';
 import type React from 'react';
 
 import {
+  cardPanelWidth,
   clampPanelPosition,
   clampPanelSize,
   openingPanelSize,
+  readCardWidthPx,
   readStoredPosition,
   readStoredSize,
   useFloatingPanelGeometry,
+  useStoredPanelSize,
   type FloatingPanelGeometryOptions,
   type PanelSize,
 } from './useFloatingPanelGeometry';
@@ -30,17 +33,6 @@ describe('clampPanelSize', () => {
 
 // #629: panels open at a size that suits the window, from a portrait tablet to a 2560px desktop.
 describe('openingPanelSize', () => {
-  function withViewport(w: number, h: number, run: () => void) {
-    const { innerWidth, innerHeight } = window;
-    window.innerWidth = w;
-    window.innerHeight = h;
-    try {
-      run();
-    } finally {
-      window.innerWidth = innerWidth;
-      window.innerHeight = innerHeight;
-    }
-  }
   const BASE = { w: 900, h: 520 };
 
   it('opens at the design size on a 1280–1440px desktop', () => {
@@ -68,6 +60,66 @@ describe('openingPanelSize', () => {
       withViewport(1440, 900, () => expect(openingPanelSize(BASE, MIN)).toEqual({ w: 1125, h: 650 }));
     } finally {
       document.documentElement.style.fontSize = '';
+    }
+  });
+});
+
+function withViewport(w: number, h: number, run: () => void) {
+  const { innerWidth, innerHeight } = window;
+  window.innerWidth = w;
+  window.innerHeight = h;
+  try {
+    run();
+  } finally {
+    window.innerWidth = innerWidth;
+    window.innerHeight = innerHeight;
+  }
+}
+
+// #629: card panels (rules prompts, zone views, reveals) open wide enough for their cards in one row.
+describe('cardPanelWidth', () => {
+  const ROW = { cardWidthPx: 72, gapPx: 8, chromePx: 50, minW: 520 };
+
+  it('fits a row of cards, from its minimum up to 1100px', () => {
+    withViewport(1920, 1080, () => {
+      expect(cardPanelWidth({ ...ROW, columns: 0 })).toBe(520);
+      expect(cardPanelWidth({ ...ROW, columns: 3 })).toBe(520);
+      expect(cardPanelWidth({ ...ROW, columns: 9 })).toBe(9 * 72 + 8 * 8 + 50);
+      expect(cardPanelWidth({ ...ROW, columns: 60 })).toBe(1100);
+    });
+  });
+
+  it('stops at 92% of a narrower window, a portrait or landscape tablet included', () => {
+    withViewport(1024, 768, () => expect(cardPanelWidth({ ...ROW, columns: 60 })).toBe(942));
+    withViewport(768, 1024, () => expect(cardPanelWidth({ ...ROW, columns: 60 })).toBe(706));
+    withViewport(768, 1024, () => expect(cardPanelWidth({ ...ROW, columns: 0, minW: 900 })).toBe(706));
+  });
+
+  it('scales its minimum and cap with the root font size', () => {
+    document.documentElement.style.fontSize = '20px';
+    try {
+      withViewport(1920, 1080, () => {
+        expect(cardPanelWidth({ ...ROW, columns: 0 })).toBe(650);
+        expect(cardPanelWidth({ ...ROW, columns: 60 })).toBe(1375);
+      });
+    } finally {
+      document.documentElement.style.fontSize = '';
+    }
+  });
+});
+
+describe('readCardWidthPx', () => {
+  it('reads the inherited --card-width in px or rem, falling back to 72px', () => {
+    const el = document.createElement('div');
+    document.body.append(el);
+    try {
+      expect(readCardWidthPx(el)).toBe(72);
+      el.style.setProperty('--card-width', '90px');
+      expect(readCardWidthPx(el)).toBe(90);
+      el.style.setProperty('--card-width', '9rem');
+      expect(readCardWidthPx(el)).toBe(144);
+    } finally {
+      el.remove();
     }
   });
 });
@@ -229,13 +281,21 @@ describe('useFloatingPanelGeometry', () => {
       expect(readStoredSize(KEY)).toBeNull();
     });
 
+    // The native resize handle sets the panel's inline size.
+    const resize = (panel: HTMLDivElement, size: PanelSize) => {
+      panel.style.width = `${size.w}px`;
+      panel.style.height = `${size.h}px`;
+      observe(size);
+    };
+
     it('stores a resize half a second after the last one', () => {
-      setup();
+      const { result } = setup();
+      const { panel } = result.current;
       act(() => {
         observe({ w: 900, h: 480 });
-        observe({ w: 700, h: 400 });
+        resize(panel, { w: 700, h: 400 });
         vi.advanceTimersByTime(400);
-        observe({ w: 650, h: 380 });
+        resize(panel, { w: 650, h: 380 });
         vi.advanceTimersByTime(499);
       });
       expect(readStoredSize(KEY)).toBeNull();
@@ -245,11 +305,69 @@ describe('useFloatingPanelGeometry', () => {
       expect(readStoredSize(KEY)).toEqual({ w: 650, h: 380 });
     });
 
-    it('drops a pending write when it closes', () => {
-      const { unmount } = setup();
+    it('stores no change of content, font or window that leaves its inline size alone', () => {
+      setup();
       act(() => {
         observe({ w: 900, h: 480 });
-        observe({ w: 700, h: 400 });
+        observe({ w: 880, h: 470 });
+        vi.advanceTimersByTime(1000);
+      });
+      expect(readStoredSize(KEY)).toBeNull();
+    });
+
+    describe('fitting its content', () => {
+      const fit = { initialSize: { fitWidth: () => 1000 } };
+
+      it('opens at its fitted width with its height left to the content, up to 85vh, centred by its layer', () => {
+        const { result } = setup(fit, new DOMRect(0, 0, 1000, 200));
+        expect(result.current.panel.style.width).toBe('1000px');
+        expect(result.current.panel.style.height).toBe('');
+        expect(result.current.fitting).toBe(true);
+        expect(result.current.panelStyle).toMatchObject({ maxWidth: '100vw', maxHeight: '85dvh' });
+        expect(result.current.panelStyle.position).toBeUndefined();
+      });
+
+      it('keeps its fitted width between its minimum and the viewport', () => {
+        withViewport(768, 1024, () => {
+          expect(setup({ initialSize: { fitWidth: () => 5000 } }).result.current.panel.style.width).toBe('768px');
+          expect(setup({ initialSize: { fitWidth: () => 10 } }).result.current.panel.style.width).toBe('400px');
+        });
+      });
+
+      it('stores nothing as its content grows, and stops fitting once resized', () => {
+        const { result } = setup(fit);
+        act(() => {
+          observe({ w: 1000, h: 200 });
+          observe({ w: 1000, h: 600 });
+          vi.advanceTimersByTime(1000);
+        });
+        expect(readStoredSize(KEY)).toBeNull();
+        expect(result.current.fitting).toBe(true);
+        act(() => {
+          resize(result.current.panel, { w: 800, h: 700 });
+          vi.advanceTimersByTime(500);
+        });
+        expect(readStoredSize(KEY)).toEqual({ w: 800, h: 700 });
+        expect(result.current.fitting).toBe(false);
+        expect(result.current.panelStyle).toMatchObject({ maxHeight: '100dvh' });
+      });
+
+      it('opens at a stored size, and a stored position, instead', () => {
+        window.localStorage.setItem(`${KEY}Size`, JSON.stringify({ w: 700, h: 500 }));
+        window.localStorage.setItem(`${KEY}Position`, JSON.stringify({ x: 100, y: 20 }));
+        const { result } = setup(fit);
+        expect(result.current.panel.style.width).toBe('700px');
+        expect(result.current.panel.style.height).toBe('500px');
+        expect(result.current.fitting).toBe(false);
+        expect(result.current.panelStyle).toMatchObject({ position: 'absolute', left: 100, top: 20, maxHeight: '100dvh' });
+      });
+    });
+
+    it('drops a pending write when it closes', () => {
+      const { result, unmount } = setup();
+      act(() => {
+        observe({ w: 900, h: 480 });
+        resize(result.current.panel, { w: 700, h: 400 });
       });
       unmount();
       expect(disconnect).toHaveBeenCalled();
@@ -313,5 +431,76 @@ describe('useFloatingPanelGeometry', () => {
       });
       expect(readStoredPosition(KEY)).toEqual({ x: 5000, y: 20 });
     });
+  });
+});
+
+// #629: a user-resizable modal (the opening hand) stores and restores its size like the floating panels.
+describe('useStoredPanelSize', () => {
+  let observe: (size: PanelSize) => void;
+  beforeEach(() => {
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(callback: ResizeObserverCallback) {
+        observe = ({ w, h }) => callback(
+          [{ contentRect: new DOMRect(0, 0, w, h) } as ResizeObserverEntry],
+          this as unknown as ResizeObserver,
+        );
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    });
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  function setup(active = true) {
+    const panel = document.createElement('div');
+    const ref = { current: panel };
+    const hook = renderHook((on: boolean) => useStoredPanelSize(ref, { storageKey: KEY, minSize: MIN, active: on }), {
+      initialProps: active,
+    });
+    return { panel, ...hook };
+  }
+
+  it('leaves its CSS size alone and stores nothing until the user resizes it', () => {
+    const { panel } = setup();
+    expect(panel.style.width).toBe('');
+    act(() => {
+      observe({ w: 700, h: 400 });
+      vi.advanceTimersByTime(1000);
+    });
+    expect(readStoredSize(KEY)).toBeNull();
+  });
+
+  it('stores the size the user resizes it to, and lifts its CSS caps to the viewport', () => {
+    const { panel } = setup();
+    act(() => {
+      panel.style.width = '900px';
+      panel.style.height = '600px';
+      observe({ w: 900, h: 600 });
+      vi.advanceTimersByTime(500);
+    });
+    expect(readStoredSize(KEY)).toEqual({ w: 900, h: 600 });
+    expect(panel.style.maxWidth).toBe('100vw');
+    expect(panel.style.maxHeight).toBe('100dvh');
+  });
+
+  it('opens at its stored size, clamped to its minimum and the viewport', () => {
+    window.localStorage.setItem(`${KEY}Size`, JSON.stringify({ w: 5000, h: 100 }));
+    const { panel } = setup();
+    expect(panel.style.width).toBe(`${window.innerWidth}px`);
+    expect(panel.style.height).toBe('300px');
+    expect(panel.style.maxWidth).toBe('100vw');
+  });
+
+  it('does nothing while inactive', () => {
+    window.localStorage.setItem(`${KEY}Size`, JSON.stringify({ w: 700, h: 500 }));
+    const { panel, rerender } = setup(false);
+    expect(panel.style.width).toBe('');
+    rerender(true);
+    expect(panel.style.width).toBe('700px');
   });
 });

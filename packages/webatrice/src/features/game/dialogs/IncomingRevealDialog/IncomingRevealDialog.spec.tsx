@@ -350,10 +350,11 @@ describe('IncomingRevealDialog', () => {
       expect(window.localStorage.getItem('webatrice.searchLibrarySortBy')).toBeNull();
     });
 
-    it('opens at 900×520 unless a size is stored', () => {
+    it('opens as wide and as tall as its cards need unless a size is stored (#629)', () => {
       const { unmount } = renderReveal();
-      expect(popup().style.width).toBe('900px');
-      expect(popup().style.height).toBe('520px');
+      expect(popup().style.width).toBe('560px');
+      expect(popup().style.height).toBe('');
+      expect(popup().style.maxHeight).toBe('85dvh');
       unmount();
 
       window.localStorage.setItem('webatrice.incomingRevealSize', JSON.stringify({ w: 640, h: 480 }));
@@ -396,9 +397,9 @@ describe('IncomingRevealDialog', () => {
         });
 
         expect(screen.getByRole('heading', { name: 'P2 reveals their hand' })).toBeInTheDocument();
-        expect(popup().style.width).toBe('900px');
-        expect(popup().style.left).toBe('312px');
-        expect(popup().style.top).toBe('234px');
+        expect(popup().style.width).toBe('560px');
+        expect(popup().style.left).toBe('');
+        expect(popup().style.top).toBe('');
         act(() => {
           vi.advanceTimersByTime(1000);
         });

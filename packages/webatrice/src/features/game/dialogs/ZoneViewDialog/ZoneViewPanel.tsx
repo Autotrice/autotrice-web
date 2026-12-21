@@ -9,10 +9,10 @@ import { MARQUEE_BORDER, MARQUEE_FILL } from '../../components/ui/seatColors/sea
 import { onTouchTap } from '../../hooks/touchGesture';
 import { useMarquee } from '../../hooks/useMarquee';
 import { useCardCatalogMeta } from '../shared/useCardCatalogMeta';
-import { clampPanelSize, useFloatingPanelGeometry } from '../shared/useFloatingPanelGeometry';
+import { cardPanelWidth, useFloatingPanelGeometry } from '../shared/useFloatingPanelGeometry';
 import { useZoneViewPreferences } from '../shared/useZoneViewPreferences';
 import { ZoneCardCell } from '../shared/ZoneCardCell';
-import { ZoneCardGroups } from '../shared/ZoneCardGroups';
+import { ZoneCardGroups, zoneCardColumns, zoneCardGapPx } from '../shared/ZoneCardGroups';
 import { PileViewToggle, ZoneViewSortControls } from '../shared/ZoneViewControls';
 import { readShuffleOnClose, writeShuffleOnClose } from '../shared/zoneViewPreferences';
 import { GAME_FOCUS_RING } from '../../components/ui/focusRing';
@@ -33,8 +33,22 @@ type HandCard = {
 
 const STORAGE_KEY = 'webatrice.searchLibrary';
 
+/**
+ * Where a zone view's resized size and dragged position are stored, per zone kind: the library keeps the key it
+ * always had, the others get their own (#629). Its group, sort and pile choices stay shared under STORAGE_KEY.
+ */
+export function zoneViewStorageKey(zone: string | undefined): string {
+  return zone == null || zone === '' || zone === 'deck' ? STORAGE_KEY : `${STORAGE_KEY}.${zone}`;
+}
+
 const MIN_SIZE = { w: 400, h: 300 };
+const CARD_VIEW_CARD_WIDTH_REM = 9;
 const CARD_VIEW_CARD_HEIGHT_REM = 12.6;
+/** Narrowest the view opens (at a 16px root font), so the header's toggles and the search and sort row fit. */
+const FIT_MIN_W = 640;
+/** The content's p-4 on both sides, the panel's border and a scrollbar's room. */
+const CONTENT_CHROME_PX = 32 + 2 + 16;
+const CONTENT_PADDING_Y_PX = 32;
 
 function measureCardView(dialog: HTMLElement, content: HTMLElement): { chrome: number; area: number; cardHeightPx: number } {
   const style = window.getComputedStyle(content);
@@ -139,20 +153,30 @@ export default function ZoneViewPanel({
 
   const contentRef = useRef<HTMLDivElement>(null);
   const cardsRef = useRef<HTMLDivElement>(null);
-  const { panelRef: dialogRef, panelStyle, dragging, onHeaderPointerDown } = useFloatingPanelGeometry({
-    storageKey: STORAGE_KEY,
+  // The groups as last rendered, for the opening width (the layout effect that reads them runs after render).
+  const fitGroupSizesRef = useRef<number[]>([]);
+  const fitPileRef = useRef(false);
+  const { panelRef: dialogRef, panelStyle, dragging, onHeaderPointerDown, fitting } = useFloatingPanelGeometry({
+    storageKey: zoneViewStorageKey(cardOwner?.zone),
     minSize: MIN_SIZE,
-    initialSize: (el) => {
-      if (!contentRef.current) {
-        return;
-      }
-      const { chrome, cardHeightPx } = measureCardView(el, contentRef.current);
-      const cardsHeight = cardsRef.current?.scrollHeight ?? 0;
-      const rowsHeight = cardViewRowsHeight(cardViewInitialRowsMax, cardHeightPx);
-      const height = chrome + (cardsHeight > 0 ? Math.min(rowsHeight, cardsHeight) : rowsHeight);
-      el.style.height = `${Math.round(clampPanelSize({ w: el.getBoundingClientRect().width, h: height }, MIN_SIZE).h)}px`;
+    // Opens wide enough for its piles or its longest row and as tall as its cards (up to the initial rows
+    // preference and 85vh), instead of always 1100px by the full window height (#629).
+    initialSize: {
+      fitWidth: () => {
+        const rootPx = parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16;
+        const cardWidthPx = CARD_VIEW_CARD_WIDTH_REM * rootPx;
+        return cardPanelWidth({
+          columns: zoneCardColumns(fitGroupSizesRef.current, fitPileRef.current),
+          cardWidthPx,
+          gapPx: zoneCardGapPx(fitPileRef.current),
+          chromePx: CONTENT_CHROME_PX,
+          minW: FIT_MIN_W,
+        });
+      },
     },
   });
+  const rootFontPx = parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16;
+  const initialRowsHeight = cardViewRowsHeight(cardViewInitialRowsMax, CARD_VIEW_CARD_HEIGHT_REM * rootFontPx);
 
   const { t } = useTranslation();
   const titleId = useId();
@@ -273,6 +297,8 @@ export default function ZoneViewPanel({
   const totalShown = groups.reduce((n, g) => n + g.cards.length, 0);
   const shownIds = groups.flatMap((g) => g.cards.map((c) => c.handCard.id));
   const pile = pileView && groupBy !== 'none';
+  fitGroupSizesRef.current = groups.map((g) => g.cards.length);
+  fitPileRef.current = pile;
   const scopeOf = (cardId: string): ZoneViewCardScope => ({
     shownIds,
     columnIds: groups.find((g) => g.cards.some((c) => c.handCard.id === cardId))?.cards.map((c) => c.handCard.id) ?? [],
@@ -313,7 +339,7 @@ export default function ZoneViewPanel({
         }}
         className={[
           'bg-bg-surface border border-border-subtle rounded-lg',
-          'shadow-glow w-[min(1100px,95vw)] h-[min(85vh,900px)]',
+          'shadow-glow w-[min(1100px,95vw)]',
           'max-w-screen max-h-screen flex flex-col pointer-events-auto resize overflow-hidden',
         ].join(' ')}
         // Override the shared card-size CSS variables so every card
@@ -418,9 +444,12 @@ export default function ZoneViewPanel({
           ref={contentRef}
           onPointerDown={onContentPointerDown}
           className="flex-1 min-h-0 overflow-auto p-4 relative"
+          // Fitting its content, the cards area grows with them up to the initial rows preference; once resized or
+          // expanded, it fills the panel.
+          style={fitting ? { flexBasis: 'auto', maxHeight: initialRowsHeight + CONTENT_PADDING_Y_PX } : undefined}
         >
           {totalShown === 0 ? (
-            <div className="h-full flex items-center justify-center text-text-muted text-sm">
+            <div className="h-full min-h-16 flex items-center justify-center text-text-muted text-sm">
               {t('ZoneViewPanel.noMatch')}
             </div>
           ) : (

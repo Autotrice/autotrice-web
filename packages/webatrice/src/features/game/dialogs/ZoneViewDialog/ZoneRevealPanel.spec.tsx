@@ -79,12 +79,12 @@ describe('ZoneRevealPanel', () => {
   });
 
   describe('floating geometry', () => {
-    it('opens at 900×480, centred, unless a size or position is stored', () => {
+    it('opens as wide as its cards and as tall as they need, centred, unless a size or position is stored (#629)', () => {
       renderPanel();
-      expect(dialog().style.width).toBe('900px');
-      expect(dialog().style.height).toBe('480px');
-      expect(dialog().style.left).toBe('512px');
-      expect(dialog().style.top).toBe('384px');
+      expect(dialog().style.width).toBe('560px');
+      expect(dialog().style.height).toBe('');
+      expect(dialog().style.maxHeight).toBe('85dvh');
+      expect(dialog().style.left).toBe('');
     });
 
     it('restores a stored size, clamped between its minimum and the viewport', () => {

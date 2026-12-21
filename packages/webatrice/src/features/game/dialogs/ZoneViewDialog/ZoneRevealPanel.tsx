@@ -11,7 +11,7 @@ import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { CARD_WIDTH } from '../../components/ui/SeatCard/cardSize';
-import { useFloatingPanelGeometry } from '../shared/useFloatingPanelGeometry';
+import { cardPanelWidth, readCardWidthPx, useFloatingPanelGeometry } from '../shared/useFloatingPanelGeometry';
 import { ZoneCardCell } from '../shared/ZoneCardCell';
 import type { LibraryViewMove } from './libraryMoves';
 
@@ -71,7 +71,10 @@ const BUTTON = [
 
 const STORAGE_KEY = 'webatrice.zoneReveal';
 const MIN_SIZE = { w: 400, h: 240 };
-const DEFAULT_SIZE = { w: 900, h: 480 };
+/** Narrowest it opens (at a 16px root font), so the footer's moves and Close fit on a line. */
+const FIT_MIN_W = 560;
+/** The cards row's p-4 on both sides, the panel's border and a scrollbar's room. */
+const CONTENT_CHROME_PX = 32 + 2 + 16;
 
 export default function ZoneRevealPanel({
   title,
@@ -109,7 +112,16 @@ export default function ZoneRevealPanel({
   const { panelRef, panelStyle, dragging, onHeaderPointerDown } = useFloatingPanelGeometry({
     storageKey: STORAGE_KEY,
     minSize: MIN_SIZE,
-    initialSize: DEFAULT_SIZE,
+    // As wide as the revealed cards in one row (up to min(1100px, 92vw)), as tall as they are (#629).
+    initialSize: {
+      fitWidth: (panel) => cardPanelWidth({
+        columns: cards.length,
+        cardWidthPx: readCardWidthPx(panel),
+        gapPx: 12,
+        chromePx: CONTENT_CHROME_PX,
+        minW: FIT_MIN_W,
+      }),
+    },
   });
 
   return createPortal(

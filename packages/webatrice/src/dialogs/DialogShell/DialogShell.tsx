@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useCallback, useId, useLayoutEffect, useRef, type MutableRefObject, type ReactNode, type Ref } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { X } from 'lucide-react';
@@ -37,6 +37,10 @@ export interface DialogShellProps {
    *  and leaves the panel at full window width, doesn't compile (57ca2591). */
   maxWidth?: `max-w-${string}`;
   returnFocusTo?: ReturnFocusTo;
+  /** The dialog panel, for a caller that sizes it (e.g. a stored size for a user-resizable dialog). */
+  panelRef?: Ref<HTMLDivElement>;
+  /** Give the panel a native resize handle at its bottom-right corner. */
+  resizable?: boolean;
 }
 
 const DialogShell = ({
@@ -51,6 +55,8 @@ const DialogShell = ({
   size = 'md',
   maxWidth,
   returnFocusTo,
+  panelRef,
+  resizable = false,
 }: DialogShellProps) => {
   const { t } = useTranslation();
   const titleId = useId();
@@ -62,6 +68,16 @@ const DialogShell = ({
     onEscape: handleClose,
     returnFocusTo: returnFocusTo ?? inheritedReturnFocusTo,
   });
+
+  const focusRef = getDialogProps().ref;
+  const dialogRef = useCallback((el: HTMLDivElement | null) => {
+    focusRef(el);
+    if (typeof panelRef === 'function') {
+      panelRef(el);
+    } else if (panelRef) {
+      (panelRef as MutableRefObject<HTMLDivElement | null>).current = el;
+    }
+  }, [focusRef, panelRef]);
 
   const layerRef = useRef<HTMLDivElement>(null);
   const animate = useAnimationPreference('screenAnimation');
@@ -92,6 +108,7 @@ const DialogShell = ({
       />
       <div
         {...getDialogProps()}
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -100,6 +117,7 @@ const DialogShell = ({
           'relative z-10 w-full max-h-[90vh] flex flex-col overflow-hidden focus:outline-none',
           'rounded-xl bg-bg-surface border border-border-subtle shadow-glow',
           maxWidth ?? DIALOG_SIZES[size],
+          resizable ? 'resize' : '',
           className ?? '',
         ].join(' ')}
       >
