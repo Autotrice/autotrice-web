@@ -7,6 +7,7 @@ import { catalogT } from '../../../__test-utils__/catalogT';
 import menus from '../../context-menus/menus.i18n.json';
 import moveTopUntil from '../../../dialogs/MoveTopUntilDialog/MoveTopUntilDialog.i18n.json';
 import { NOOP_GAME_DIALOGS_ACTIONS, type GameDialogs, type PromptState } from '../../../hooks/dialogs/gameDialogs.types';
+import { MAX_TOKENS_PER_PROMPT } from '../../../hooks/dialogs/seatPrompts';
 import gamePrompt from '../../../hooks/dialogs/GamePrompt.i18n.json';
 import { GameDialogsProvider } from '../GameDialogsContext';
 import type {
@@ -181,6 +182,15 @@ describe('useSeatPrompts', () => {
     expect(answer('3')).toMatchObject({ title: 'Create tokens', initialValue: '1' });
     expect(cardCommands.createToken).toHaveBeenCalledTimes(3);
     expect(cardCommands.createToken).toHaveBeenCalledWith(request);
+  });
+
+  it('never sends more createToken commands than the flood-safe cap, even if a bigger count gets through (#645)', () => {
+    const { result, cardCommands, answer } = setup();
+    const request = { name: 'Treasure', color: '', pt: '', annotation: '', destroyOnZoneChange: true, faceDown: false };
+    result.current.openTokenCountPrompt({ request, initial: 1 });
+    const prompt = answer('30');
+    expect(prompt.validate?.('30')).not.toBeNull();
+    expect(cardCommands.createToken).toHaveBeenCalledTimes(MAX_TOKENS_PER_PROMPT);
   });
 
   it('repeats the last token created from the dialog, as many times as the count prompt says', () => {

@@ -6,6 +6,7 @@ import {
   libraryCountPrompt,
   moveXFromTopPrompt,
   powerToughnessPrompt,
+  MAX_TOKENS_PER_PROMPT,
   tokenCountPrompt,
   xCostPrompt,
 } from './seatPrompts';
@@ -161,16 +162,23 @@ describe('moveXFromTopPrompt', () => {
 });
 
 describe('tokenCountPrompt', () => {
-  it('takes 1 to 99, seeded with the default count', () => {
+  it('takes 1 to 15, seeded with the default count', () => {
     const onSubmit = vi.fn();
     const prompt = tokenCountPrompt(t, { tokenName: 'Treasure', initial: 3, onSubmit });
 
     expect(prompt).toMatchObject({ title: 'Create tokens', description: 'Treasure', initialValue: '3' });
-    expect(['0', '1', '99', '100', 'x'].map((v) => prompt.validate?.(v))).toEqual([
-      'Enter 1 to 99', null, null, 'Enter 1 to 99', 'Enter 1 to 99',
+    expect(['0', '1', '15', '16', '99', 'x'].map((v) => prompt.validate?.(v))).toEqual([
+      'Enter 1 to 15', null, null, 'Enter 1 to 15', 'Enter 1 to 15', 'Enter 1 to 15',
     ]);
     prompt.onSubmit('5');
     expect(onSubmit).toHaveBeenCalledWith(5);
+  });
+
+  it('stays under the server flood limit of 20 commands, and seeds a big default at the cap (#645)', () => {
+    expect(MAX_TOKENS_PER_PROMPT).toBeLessThan(20);
+    const prompt = tokenCountPrompt(t, { tokenName: 'Treasure', initial: 40, onSubmit: vi.fn() });
+    expect(prompt.initialValue).toBe(String(MAX_TOKENS_PER_PROMPT));
+    expect(prompt.validate?.('30')).toBe(`Enter 1 to ${MAX_TOKENS_PER_PROMPT}`);
   });
 
   it('uses the current translator for all token prompt text', () => {
@@ -180,6 +188,6 @@ describe('tokenCountPrompt', () => {
     expect(translate).toHaveBeenCalledWith('GamePrompt.token.title');
     expect(translate).toHaveBeenCalledWith('GamePrompt.token.label');
     expect(translate).toHaveBeenCalledWith('GamePrompt.token.create');
-    expect(translate).toHaveBeenCalledWith('GamePrompt.token.invalid', { max: 99 });
+    expect(translate).toHaveBeenCalledWith('GamePrompt.token.invalid', { max: MAX_TOKENS_PER_PROMPT });
   });
 });

@@ -196,7 +196,12 @@ export function moveXFromTopPrompt(t: TFunction, { cardName, deckSize, initial, 
   };
 }
 
-export const MAX_TOKENS_PER_PROMPT = 99;
+/**
+ * Command_CreateToken has no count field, so each token is its own command, and CREATE_TOKEN counts toward the
+ * server's flood limit (20 commands per 10 s by default). Stay well under it, so a big repeat is refused here
+ * with a message instead of the server dropping the rest and locking the player out (#645).
+ */
+export const MAX_TOKENS_PER_PROMPT = 15;
 
 export interface TokenCountPromptArgs {
   tokenName: string;
@@ -209,7 +214,7 @@ export function tokenCountPrompt(t: TFunction, { tokenName, initial, onSubmit }:
     title: t('GamePrompt.token.title'),
     label: t('GamePrompt.token.label'),
     description: tokenName,
-    initialValue: String(initial),
+    initialValue: String(Math.min(Math.max(initial, 1), MAX_TOKENS_PER_PROMPT)),
     submitLabel: t('GamePrompt.token.create'),
     type: 'number',
     selectOnFocus: true,
