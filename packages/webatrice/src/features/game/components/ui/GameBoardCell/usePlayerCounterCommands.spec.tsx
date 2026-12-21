@@ -4,6 +4,10 @@ import { makeCard } from '@autotrice/data/testing';
 import { LIFE_COUNTER_ID, renderSeatHook, type SeatGameSpec } from '../../../__test-utils__/seatFixtures';
 import { usePlayerCounterCommands } from './usePlayerCounterCommands';
 
+const hoisted = vi.hoisted(() => ({ pushToast: vi.fn() }));
+
+vi.mock('@app/components', () => ({ usePushToast: () => hoisted.pushToast }));
+
 const OGRE = makeCard({
   id: 11,
   name: 'Ogre',
@@ -23,11 +27,7 @@ function renderCounters() {
 
 describe('usePlayerCounterCommands', () => {
   beforeEach(() => {
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-  });
-
-  afterEach(() => {
-    vi.restoreAllMocks();
+    hoisted.pushToast.mockClear();
   });
 
   it('applies a delta from the current store value and rolls back to it', () => {
@@ -38,6 +38,18 @@ describe('usePlayerCounterCommands', () => {
 
     act(() => vi.mocked(game.incCounter).mock.calls[1][2]!.onError!(1, {} as never));
     expect(player().counters[LIFE_COUNTER_ID].count).toBe(15);
+    expect(hoisted.pushToast).toHaveBeenCalledTimes(1);
+    expect(hoisted.pushToast).toHaveBeenCalledWith(expect.any(String), { severity: 'error', sessionScoped: true });
+  });
+
+  it('rolls a refused counter set back to the previous value and toasts', () => {
+    const { commands, player, game } = renderCounters();
+    act(() => commands().set(LIFE_COUNTER_ID, 30));
+    expect(player().counters[LIFE_COUNTER_ID].count).toBe(30);
+
+    act(() => vi.mocked(game.setCounter).mock.calls[0][2]!.onError!(1, {} as never));
+    expect(player().counters[LIFE_COUNTER_ID].count).toBe(20);
+    expect(hoisted.pushToast).toHaveBeenCalledTimes(1);
   });
 
   it('sends a batch as one command container and skips an empty one', () => {

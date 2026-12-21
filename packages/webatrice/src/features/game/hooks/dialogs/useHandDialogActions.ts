@@ -34,7 +34,7 @@ export function useHandDialogActions({
   const { gameId, webClient, readGame, readLocalPlayer } = env;
   const { setPrompt } = set;
 
-  const handleRequestChooseMulligan = useCallback(() => {
+  const handleRequestChooseMulligan = useCallback((initialValue?: number) => {
     if (gameId == null) {
       return;
     }
@@ -47,7 +47,7 @@ export function useHandDialogActions({
     setPrompt({
       title: t('GamePrompt.mulligan.title'),
       label: t('GamePrompt.library.numberOfCards'),
-      initialValue: String(startingHandSize),
+      initialValue: String(initialValue ?? startingHandSize),
       helperText: t('GamePrompt.mulligan.helper'),
       validate: (v) => {
         if (!/^-?\d+$/.test(v)) {

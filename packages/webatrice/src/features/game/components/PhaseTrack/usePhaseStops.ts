@@ -3,6 +3,7 @@ import { games } from '@autotrice/data';
 import { useStore } from 'react-redux';
 import { useAppDispatch, useAppSelector, type RootState } from '@app/store';
 import { useGameAffordances } from '../../hooks/useGameAffordances';
+import { useGameCommandFailure } from '../../hooks/useGameCommandFailure';
 
 export interface PhaseStops {
   /** Bitmask of the local player's stops (bit n = phase n), read from the server snapshot. */
@@ -23,6 +24,7 @@ export function usePhaseStops(gameId: number | undefined): PhaseStops {
   const dispatch = useAppDispatch();
   const store = useStore<RootState>();
   const { isParticipant } = useGameAffordances(gameId);
+  const reportFailure = useGameCommandFailure();
   const mask = useAppSelector((state) => (gameId != null ? games.Selectors.getPhaseStops(state, gameId) : 0));
 
   const toggle = (phase: number) => {
@@ -34,8 +36,8 @@ export function usePhaseStops(gameId: number | undefined): PhaseStops {
     const next = (previous ^ (1 << phase)) >>> 0;
     dispatch(games.Actions.gameInfoUpdated({ gameId, phaseStops: next }));
     webClient.request.game.setPhaseStops(gameId, { phaseMask: next }, {
-      onError: (code) => {
-        console.warn(`setPhaseStops rejected (${code}); rolling back`);
+      onError: (code, _raw, failure) => {
+        reportFailure(failure, code);
         dispatch(games.Actions.gameInfoUpdated({ gameId, phaseStops: previous }));
       },
     });

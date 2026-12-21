@@ -39,7 +39,7 @@ export { setCounter } from './setCounter';
 export { incCounter } from './incCounter';
 export { delCounter } from './delCounter';
 export { shuffle } from './shuffle';
-export { dumpZone } from './dumpZone';
+export { dumpZone, type DumpZoneOnError } from './dumpZone';
 export { revealCards } from './revealCards';
 export { changeZoneProperties } from './changeZoneProperties';
 export { deckSelect } from './deckSelect';

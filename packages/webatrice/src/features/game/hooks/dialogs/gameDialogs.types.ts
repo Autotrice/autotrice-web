@@ -130,7 +130,7 @@ export interface GameDialogsActions {
   handleRequestMoveTopCardToZone: (zone: string, options?: { x?: number }) => void;
   handleRequestPlayTop: (faceDown: boolean) => void;
   handleRequestMoveTopNToZone: (zone: string) => void;
-  handleRequestChooseMulligan: () => void;
+  handleRequestChooseMulligan: (initialValue?: number) => void;
   handleRequestSortHandBy: (key: HandSortKey) => void;
 }
 

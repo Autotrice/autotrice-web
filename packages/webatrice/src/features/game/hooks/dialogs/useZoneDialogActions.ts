@@ -10,6 +10,7 @@ import { readShuffleOnClose } from '../../dialogs/shared/zoneViewPreferences';
 import { offersShuffleOnClose } from '../../dialogs/ZoneViewDialog/zoneViewTarget';
 import { isHiddenZone } from '../../utils/zones';
 import { useGameReadOnly } from '../../components/ui/GameReadOnlyContext';
+import { useLibraryViewFailure } from '../useLibraryViewFailure';
 
 function viewHasZone(game: GameEntry | undefined, view: ZoneViewTarget): boolean {
   return game?.players[view.playerId]?.zones[view.zoneName] != null;
@@ -41,6 +42,7 @@ export function useZoneDialogActions({
   const { setZoneViews } = set;
   const dispatch = useAppDispatch();
   const readOnly = useGameReadOnly();
+  const reportLibraryViewFailure = useLibraryViewFailure();
 
   const sendViewClosed = useCallback((view: ZoneViewTarget, shuffleOnClose?: boolean) => {
     const { playerId, zoneName } = view;
@@ -76,9 +78,9 @@ export function useZoneDialogActions({
         zoneName: view.zoneName,
         numberCards: view.numberCards ?? -1,
         isReversed: view.isReversed ?? false,
-      });
+      }, reportLibraryViewFailure);
     }
-  }, [readOnly, zoneViews, gameId, readGame, webClient, setZoneViews, sendViewClosed]);
+  }, [readOnly, zoneViews, gameId, readGame, webClient, setZoneViews, sendViewClosed, reportLibraryViewFailure]);
 
   const hasOrphanedView = useAppSelector((state) => {
     const game = gameId != null ? games.Selectors.getGame(state, gameId) : undefined;

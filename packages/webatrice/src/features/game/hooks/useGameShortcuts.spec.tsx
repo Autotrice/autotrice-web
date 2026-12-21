@@ -1,6 +1,9 @@
 import { ZoneName } from '@autotrice/sockatrice';
 import { renderHook } from '@testing-library/react';
 import { combineReducers } from '@reduxjs/toolkit';
+import i18n from 'i18next';
+import ICU from 'i18next-icu';
+import { initReactI18next } from 'react-i18next';
 
 import { games, type GamesState } from '@autotrice/data';
 import {
@@ -14,6 +17,23 @@ import { CardAttribute } from '@autotrice/sockatrice/generated';
 
 import { allActionIds, defaults, ShortcutScope } from '@app/feature-widgets/shortcuts';
 import { makeReduxWebClientHookWrapper } from '../../../__test-utils__/makeHookWrapper';
+import gameText from '../Game.i18n.json';
+import shortcutsText from './useGameShortcuts.i18n.json';
+
+// The hook reads the real catalogs through the global i18next instance
+// (no provider here), so assertions can check the rendered sentence.
+void i18n.use(ICU).use(initReactI18next).init({
+  lng: 'en-US',
+  resources: { 'en-US': { translation: { ...gameText, ...shortcutsText } } },
+  interpolation: { escapeValue: false },
+});
+
+const hoisted = vi.hoisted(() => ({ pushToast: vi.fn() }));
+
+vi.mock('@app/components', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@app/components')>()),
+  usePushToast: () => hoisted.pushToast,
+}));
 
 interface ShortcutRegistration {
   handler: (event?: KeyboardEvent) => void;
@@ -71,6 +91,8 @@ interface SetupOpts {
   conceded?: boolean;
   activePhase?: number;
   tableCards?: ReturnType<typeof makeCard>[];
+  deckCount?: number;
+  handCount?: number;
   seatShortcuts?: SeatShortcutRegistry;
 }
 
@@ -84,6 +106,8 @@ function setup(opts: SetupOpts = {}) {
     conceded = false,
     activePhase = 2,
     tableCards = [],
+    deckCount = 40,
+    handCount = 0,
     seatShortcuts = createSeatShortcutRegistry(),
   } = opts;
 
@@ -104,8 +128,8 @@ function setup(opts: SetupOpts = {}) {
             cards: tableCards,
             cardCount: tableCards.length,
           }),
-          [ZoneName.HAND]: makeZoneEntry({ name: ZoneName.HAND }),
-          [ZoneName.DECK]: makeZoneEntry({ name: ZoneName.DECK }),
+          [ZoneName.HAND]: makeZoneEntry({ name: ZoneName.HAND, cardCount: handCount }),
+          [ZoneName.DECK]: makeZoneEntry({ name: ZoneName.DECK, cardCount: deckCount }),
         },
       }),
     },
@@ -121,6 +145,7 @@ function setup(opts: SetupOpts = {}) {
   });
 
   const onRequestConcede = vi.fn();
+  const onRequestChooseMulligan = vi.fn();
   const onRequestDrawMultiple = vi.fn();
   const onRequestUndoDraw = vi.fn();
   const onRequestRollDie = vi.fn();
@@ -139,6 +164,7 @@ function setup(opts: SetupOpts = {}) {
     seatShortcuts,
     onRotateView,
     onRequestConcede,
+    onRequestChooseMulligan,
     onRequestDrawMultiple,
     onRequestUndoDraw,
     onRequestRollDie,
@@ -159,6 +185,7 @@ function setup(opts: SetupOpts = {}) {
     webClient,
     onRotateView,
     onRequestConcede,
+    onRequestChooseMulligan,
     onRequestDrawMultiple,
     onRequestUndoDraw,
     onRequestRollDie,
@@ -238,8 +265,76 @@ describe('useGameShortcuts', () => {
     fire('game.drawCard');
     fire('game.endTurn');
 
-    expect(webClient.request.game.drawCards).toHaveBeenCalledWith(1, { number: 1 });
+    expect(webClient.request.game.drawCards).toHaveBeenCalledWith(1, { number: 1 }, expect.anything());
     expect(webClient.request.game.nextTurn).toHaveBeenCalledWith(1);
+  });
+
+  it('still sends the draw and warns when the library is empty', () => {
+    const { webClient } = setup({ deckCount: 0 });
+
+    fire('game.drawCard');
+
+    expect(webClient.request.game.drawCards).toHaveBeenCalledWith(1, { number: 1 }, expect.anything());
+    vi.mocked(webClient.request.game.drawCards).mock.calls[0][2]!.onSuccess!();
+    expect(hoisted.pushToast).toHaveBeenCalledExactlyOnceWith('Library is empty', { severity: 'warning' });
+  });
+
+  it('toasts the draw with an undo action that undoes it', () => {
+    const { webClient } = setup({ deckCount: 3 });
+
+    fire('game.drawCard');
+
+    expect(webClient.request.game.drawCards).toHaveBeenCalledWith(1, { number: 1 }, expect.anything());
+    vi.mocked(webClient.request.game.drawCards).mock.calls[0][2]!.onSuccess!();
+    const [message, toastOptions] = hoisted.pushToast.mock.calls.at(-1)!;
+    expect(message).toBe('Drew 1 card');
+    expect(toastOptions).toMatchObject({ severity: 'info' });
+    expect(toastOptions?.action?.label).toBe('Undo draw');
+    toastOptions!.action!.onSelect();
+    expect(webClient.request.game.undoDraw).toHaveBeenCalledWith(1, expect.objectContaining({
+      onError: expect.any(Function),
+    }));
+    hoisted.pushToast.mockClear();
+    vi.mocked(webClient.request.game.undoDraw).mock.calls[0][1]!.onError!(99, {} as never);
+    expect(hoisted.pushToast).toHaveBeenCalledExactlyOnceWith('Couldn\'t undo your last draw.', {
+      severity: 'error',
+      sessionScoped: true,
+    });
+  });
+
+  it('toasts a refused draw', () => {
+    const { webClient } = setup();
+
+    fire('game.drawCard');
+
+    vi.mocked(webClient.request.game.drawCards).mock.calls[0][2]!.onError!(8, {} as never);
+    expect(hoisted.pushToast).toHaveBeenCalledExactlyOnceWith('GameCommandFailure.notAllowed', {
+      severity: 'error',
+      sessionScoped: true,
+    });
+  });
+
+  it('toasts the shuffle', () => {
+    const { webClient } = setup();
+
+    fire('game.shuffleLibrary');
+
+    expect(webClient.request.game.shuffle).toHaveBeenCalledTimes(1);
+    vi.mocked(webClient.request.game.shuffle).mock.calls[0][2]!.onSuccess!();
+    expect(hoisted.pushToast).toHaveBeenCalledExactlyOnceWith('Shuffled your library', { severity: 'info' });
+  });
+
+  it('toasts a refused shuffle', () => {
+    const { webClient } = setup();
+
+    fire('game.shuffleLibrary');
+
+    expect(webClient.request.game.shuffle).toHaveBeenCalledTimes(1);
+    vi.mocked(webClient.request.game.shuffle).mock.calls[0][2]!.onError!(8, {} as never);
+    expect(hoisted.pushToast).toHaveBeenCalledExactlyOnceWith('GameCommandFailure.notAllowed', {
+      severity: 'error',
+      sessionScoped: true,
+    });
   });
 
   it('invokes onRequestConcede instead of dispatching a server command', () => {
@@ -325,6 +420,35 @@ describe('useGameShortcuts', () => {
 
     expect(webClient.request.game.drawCards).not.toHaveBeenCalled();
     expect(webClient.request.game.nextTurn).not.toHaveBeenCalled();
+  });
+
+  it('opens the validated mulligan prompt for the current hand size instead of mulliganing directly', () => {
+    const { webClient, onRequestChooseMulligan } = setup({ handCount: 7 });
+
+    fire('game.mulliganSameSize');
+
+    expect(onRequestChooseMulligan).toHaveBeenCalledExactlyOnceWith(7);
+    expect(webClient.request.game.mulligan).not.toHaveBeenCalled();
+  });
+
+  it('floors mulligan minus one at 1 so a one-card hand never asks for 0', () => {
+    const { onRequestChooseMulligan } = setup({ handCount: 1 });
+
+    fire('game.mulliganMinusOne');
+
+    expect(onRequestChooseMulligan).toHaveBeenCalledExactlyOnceWith(1);
+  });
+
+  it('does not open the mulligan prompt for a spectator or a conceded player', () => {
+    const spectator = setup({ spectator: true, activePlayerId: 99, handCount: 7 });
+    fire('game.mulliganSameSize');
+    fire('game.mulliganMinusOne');
+    expect(spectator.onRequestChooseMulligan).not.toHaveBeenCalled();
+
+    const conceded = setup({ conceded: true, handCount: 7 });
+    fire('game.mulliganSameSize');
+    fire('game.mulliganMinusOne');
+    expect(conceded.onRequestChooseMulligan).not.toHaveBeenCalled();
   });
 
   it('locks out spectators from every action-bound shortcut', () => {

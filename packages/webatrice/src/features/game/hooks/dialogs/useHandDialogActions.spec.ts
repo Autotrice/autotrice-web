@@ -132,6 +132,32 @@ describe('useHandDialogActions', () => {
     expect(update).not.toHaveBeenCalled();
   });
 
+  it('prefills the prompt with the requested size, validates it and clears the prompt on submit', () => {
+    const { result, lastPrompt, webClient, set, submit } = setup();
+
+    result.current.handleRequestChooseMulligan(6);
+    expect(lastPrompt().initialValue).toBe('6');
+    expect(lastPrompt().validate?.('99')).toBe('Enter an integer between -3 and 53.');
+
+    submit('99');
+    expect(webClient.request.game.mulligan).not.toHaveBeenCalled();
+
+    submit('5');
+    expect(webClient.request.game.mulligan).toHaveBeenCalledWith(1, { number: 5 });
+    expect(set.setPrompt).toHaveBeenLastCalledWith(null);
+  });
+
+  it('closes the mulligan prompt without sending when cancelled', () => {
+    const { result, set, expectNoCommand } = setup();
+
+    result.current.handleRequestChooseMulligan(6);
+    // PromptDialog wires its cancel button to closePrompt, i.e. setPrompt(null).
+    set.setPrompt(null);
+
+    expect(set.setPrompt).toHaveBeenLastCalledWith(null);
+    expectNoCommand();
+  });
+
   it.each<HandSortKey>(['name', 'maintype', 'manacost'])('sorts by %s locally without any game command', async (key) => {
     vi.spyOn(CardDTO, 'get').mockResolvedValue(undefined);
     const { result, dispatch, order, expectNoCommand } = setup();

@@ -17,6 +17,7 @@ import {
   type BlockPick,
 } from './combatPickStore';
 import { getBoardMode } from './boardInteractionMode';
+import { ESCAPE_COMBAT, registerEscape } from './escapeStack';
 import { useCombat } from './useCombat';
 import { arrowCardAt, arrowTargetAt } from './useArrowDrag';
 import { useGameAccess } from './useGameAccess';
@@ -185,6 +186,17 @@ export function useCombatPick({ listen = false }: { listen?: boolean } = {}): Co
     if (!listen || (!isArmed && !isPicked)) {
       return undefined;
     }
+    return registerEscape(ESCAPE_COMBAT, () => {
+      setArmedDefender(gameId, null);
+      setBlockPick(gameId, null);
+      return true;
+    });
+  }, [listen, isArmed, isPicked, gameId]);
+
+  useEffect(() => {
+    if (!listen || (!isArmed && !isPicked)) {
+      return undefined;
+    }
     let down: { x: number; y: number; touch: boolean } | null = null;
     const onDown = (e: PointerEvent) => {
       down = { x: e.clientX, y: e.clientY, touch: e.pointerType === 'touch' };
@@ -251,20 +263,11 @@ export function useCombatPick({ listen = false }: { listen?: boolean } = {}): Co
         }
       }
     };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !document.querySelector('.MuiDialog-root[role="dialog"]')) {
-        e.preventDefault();
-        setArmedDefender(gameId, null);
-        setBlockPick(gameId, null);
-      }
-    };
     window.addEventListener('pointerdown', onDown, { capture: true });
     window.addEventListener('click', onClick, { capture: true });
-    window.addEventListener('keydown', onKey);
     return () => {
       window.removeEventListener('pointerdown', onDown, { capture: true });
       window.removeEventListener('click', onClick, { capture: true });
-      window.removeEventListener('keydown', onKey);
     };
   }, [listen, isArmed, isPicked, gameId, declareSelected]);
 

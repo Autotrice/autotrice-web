@@ -17,6 +17,7 @@ import {
   type SeatGameSpec,
 } from './__test-utils__/seatFixtures';
 import Game from './Game';
+import * as catalog from '../../services/cards/catalog/lookup';
 
 vi.mock('../../services/cards/catalog/lookup', async () =>
   (await import('./__test-utils__/unknownCardCatalog')).unknownCardCatalog());
@@ -369,23 +370,40 @@ describe('moving cards from the keyboard (M, aud.md G3)', () => {
     expect(screen.queryByRole('dialog', { name: /^Move / })).not.toBeInTheDocument();
   });
 
-  it.each([1, 2])('offers the shared board width on an empty row of seat %s', (playerId) => {
-    const { game } = renderGameWithStore({
-      ...SPEC,
-      seats: SPEC.seats.map((seat) => seat.playerId === playerId
-        ? { ...seat, table: [makeCard({ id: 90, name: 'Wide row', x: 18, y: 0 })] }
-        : seat),
-    });
-    const forest = cardEl(FOREST.id, 'hand');
-    focus(forest);
-    key(forest, { key: 'm' });
-    choose('To', `battlefield:${playerId}`);
-    choose('Row', '2');
-    choose('Column (1 to 8)', '8');
-    submit();
-    expect(vi.mocked(game.moveCard).mock.calls[0][1]).toMatchObject({
-      targetPlayerId: playerId, targetZone: ZoneName.TABLE, x: 21, y: 2,
-    });
+  it.each([1, 2])('offers the shared board width on an empty row of seat %s', async (playerId) => {
+    // Land metadata keeps the drop on the battlefield; a card of unknown type would be cast to the stack.
+    const land = (name: string) => ({ found: true, source: 'local', name, typeLine: 'Basic Land', printings: [] }) as never;
+    vi.mocked(catalog.lookupCard).mockImplementation(async (name: string) => land(name));
+    vi.mocked(catalog.lookupCards).mockImplementation(async (inputs) =>
+      new Map(inputs.map((i) => {
+        const n = typeof i === 'string' ? i : i.name; return [n, land(n)];
+      })) as never);
+    vi.mocked(catalog.lookupCardsCached).mockImplementation(async (names: string[]) =>
+      new Map(names.map((n) => [n, land(n)])) as never);
+    try {
+      const { game } = renderGameWithStore({
+        ...SPEC,
+        seats: SPEC.seats.map((seat) => seat.playerId === playerId
+          ? { ...seat, table: [makeCard({ id: 90, name: 'Wide row', x: 18, y: 0 })] }
+          : seat),
+      });
+      await act(async () => {});
+      const forest = cardEl(FOREST.id, 'hand');
+      focus(forest);
+      key(forest, { key: 'm' });
+      choose('To', `battlefield:${playerId}`);
+      choose('Row', '2');
+      choose('Column (1 to 8)', '8');
+      submit();
+      expect(vi.mocked(game.moveCard).mock.calls[0][1]).toMatchObject({
+        targetPlayerId: playerId, targetZone: ZoneName.TABLE, x: 21, y: 2,
+      });
+    } finally {
+      const unknown = (await import('./__test-utils__/unknownCardCatalog')).unknownCardCatalog();
+      vi.mocked(catalog.lookupCard).mockImplementation(unknown.lookupCard as never);
+      vi.mocked(catalog.lookupCards).mockImplementation(unknown.lookupCards as never);
+      vi.mocked(catalog.lookupCardsCached).mockImplementation(unknown.lookupCardsCached as never);
+    }
   });
 
   it('inserts a battlefield card into the hand at the position chosen, and keeps focus on the board', () => {

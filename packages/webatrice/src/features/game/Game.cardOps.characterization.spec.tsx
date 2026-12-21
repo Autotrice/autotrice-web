@@ -12,7 +12,7 @@ import { act, fireEvent, screen, within } from '@testing-library/react';
 import { Phase } from '@autotrice/data';
 import { makeArrow, makeCard } from '@autotrice/data/testing';
 import { ZoneName } from '@autotrice/sockatrice';
-import { CardAttribute } from '@autotrice/sockatrice/generated';
+import { CardAttribute, Response_ResponseCode } from '@autotrice/sockatrice/generated';
 
 import { ArrowColor, PREFERENCE_DEFAULTS } from '@app/types';
 import { usePreference } from '../../hooks/useSettings';
@@ -33,6 +33,13 @@ import { SEAT_SHORTCUT_ACTIONS, type SeatShortcutActionId, type SeatShortcutRegi
 import Game from './Game';
 
 const captured = vi.hoisted(() => ({ registry: null as SeatShortcutRegistry | null }));
+
+const hoisted = vi.hoisted(() => ({ pushToast: vi.fn() }));
+
+vi.mock('@app/components', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@app/components')>()),
+  usePushToast: () => hoisted.pushToast,
+}));
 
 vi.mock('./components/ui/SeatShortcutsContext', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./components/ui/SeatShortcutsContext')>();
@@ -562,6 +569,22 @@ describe('battlefield card menu actions', () => {
     openContextMenu(cardEl(WALL.id, 'battlefield'));
     chooseMenuPath('Clone');
     expect(wire(game)).toEqual([['createToken', { ...clone('Wall', '0/4', 2), annotation: 'note' }]]);
+  });
+
+  it('keeps a refused move rolled back and toasts the refusal', () => {
+    const { game } = renderGame();
+    hoisted.pushToast.mockClear();
+    openContextMenu(cardEl(OGRE.id, 'battlefield'));
+    chooseMenuPath('Move to', 'Hand');
+    expect(cardEl(OGRE.id, 'hand')).toBeInTheDocument();
+
+    act(() => {
+      vi.mocked(game.moveCard).mock.calls[0][3]!.onError!(Response_ResponseCode.RespFunctionNotAllowed, {} as never);
+    });
+
+    expect(cardEl(OGRE.id, 'battlefield')).toBeInTheDocument();
+    expect(hoisted.pushToast).toHaveBeenCalledTimes(1);
+    expect(hoisted.pushToast).toHaveBeenCalledWith(expect.any(String), { severity: 'error', sessionScoped: true });
   });
 
   it('flips each selected card\'s tapped state', () => {

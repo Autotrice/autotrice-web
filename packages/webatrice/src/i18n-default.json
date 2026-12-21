@@ -3586,7 +3586,12 @@
     },
     "toast": {
       "kicked": "You were kicked from the game",
-      "closed": "The game was closed by the host"
+      "closed": "The game was closed by the host",
+      "drew": "Drew {count, plural, one {# card} other {# cards}}",
+      "undoDraw": "Undo draw",
+      "drawUndone": "Undid your last draw",
+      "shuffled": "Shuffled your library",
+      "libraryEmpty": "Library is empty"
     },
     "fitBoard": "Fit board"
   },
@@ -3677,7 +3682,8 @@
       "shuffle": "Shuffle",
       "drawN": "Draw N",
       "rollDie": "Roll die",
-      "createToken": "Create token"
+      "createToken": "Create token",
+      "repeatToken": "Repeat token"
     }
   },
   "CardPreviewPane": {
@@ -3999,7 +4005,16 @@
     "landPlays": "Lands {used}/{max}",
     "landPlaysUnlimited": "Lands {used}/∞",
     "landPlaysTitle": "{used} of {max} land plays used",
-    "landPlaysUnlimitedTitle": "{used} land plays used, any number allowed"
+    "landPlaysUnlimitedTitle": "{used} land plays used, any number allowed",
+    "waitingOnYou": "Waiting on you",
+    "waitingOnPlayer": "Waiting on {name}",
+    "waitingOnUnnamed": "Waiting",
+    "waitingOnPrompt": "to answer a prompt",
+    "waitingOnAttackers": "to declare attackers",
+    "waitingOnBlockers": "to declare blockers",
+    "waitingOnBlockersLocked": "to declare blockers ({confirmed}/{total} locked)",
+    "waitingOnDamage": "to assign damage",
+    "waitingOnPriority": "for priority"
   },
   "TurnQueueStatus": {
     "label": "Turn queue",
@@ -4914,6 +4929,7 @@
     "divideProgress": "Divided {sum} of {total}",
     "divideInvalid": "Give each at least {min} and divide exactly {total}.",
     "amountsRange": "Choose {min}–{max} total ({total} selected)",
+    "amountsClamped": "The server asked for at least {min}; only {max} is available.",
     "amountsAvailable": "(up to {max})",
     "decreaseAmount": "Decrease {label}",
     "increaseAmount": "Increase {label}",
@@ -5134,6 +5150,21 @@
       "zeroOrMore": "Enter 0 or more",
       "oneOrMore": "Enter 1 or more"
     }
+  },
+  "GameCommandFailure": {
+    "notConnected": "You are not connected to the server.",
+    "loginNeeded": "You need to log in again.",
+    "notAllowed": "You are not allowed to do that.",
+    "gameNotStarted": "The game has not started yet.",
+    "generic": "The server refused the command (code {code})."
+  },
+  "GameCommandFeedback": {
+    "drawFailed": "Could not draw a card.",
+    "undoDrawFailed": "Couldn't undo your last draw.",
+    "shuffleFailed": "Could not shuffle your library."
+  },
+  "LibraryViewFailure": {
+    "dumpFailed": "The library view could not be opened."
   },
   "PrereleaseEventPanel": {
     "heading": "Prerelease event",

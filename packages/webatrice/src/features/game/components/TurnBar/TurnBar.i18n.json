@@ -22,6 +22,15 @@
     "landPlays": "Lands {used}/{max}",
     "landPlaysUnlimited": "Lands {used}/∞",
     "landPlaysTitle": "{used} of {max} land plays used",
-    "landPlaysUnlimitedTitle": "{used} land plays used, any number allowed"
+    "landPlaysUnlimitedTitle": "{used} land plays used, any number allowed",
+    "waitingOnYou": "Waiting on you",
+    "waitingOnPlayer": "Waiting on {name}",
+    "waitingOnUnnamed": "Waiting",
+    "waitingOnPrompt": "to answer a prompt",
+    "waitingOnAttackers": "to declare attackers",
+    "waitingOnBlockers": "to declare blockers",
+    "waitingOnBlockersLocked": "to declare blockers ({confirmed}/{total} locked)",
+    "waitingOnDamage": "to assign damage",
+    "waitingOnPriority": "for priority"
   }
 }

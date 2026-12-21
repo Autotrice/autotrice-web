@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { ArrowDownToLine, Dices, Layers, Plus, RotateCcw, Shuffle, type LucideIcon } from 'lucide-react';
+import { ArrowDownToLine, CopyPlus, Dices, Layers, Plus, RotateCcw, Shuffle, type LucideIcon } from 'lucide-react';
 
 import { cx } from '@app/utils';
 
@@ -19,6 +19,7 @@ const ACTION_KEYS = {
   drawN: 'BoardTray.action.drawN',
   rollDie: 'BoardTray.action.rollDie',
   createToken: 'BoardTray.action.createToken',
+  repeatToken: 'BoardTray.action.repeatToken',
 } as const satisfies Record<TrayActionId, string>;
 
 const ICON: Record<TrayActionId, LucideIcon> = {
@@ -28,6 +29,7 @@ const ICON: Record<TrayActionId, LucideIcon> = {
   drawN: Layers,
   rollDie: Dices,
   createToken: Plus,
+  repeatToken: CopyPlus,
 };
 
 export default function TrayActions() {
@@ -42,9 +44,11 @@ export default function TrayActions() {
     cardCommands,
     deckCount,
     draw,
+    lastToken,
     menuShortcut,
     openCreateTokenDialog,
     openDrawCardsPrompt,
+    openTokenCountPrompt,
     zoneCommands,
   } = usePlayerSeatContext();
 
@@ -55,8 +59,9 @@ export default function TrayActions() {
     drawN: () => openDrawCardsPrompt({ deckSize: deckCount }),
     rollDie: onRequestRollDie,
     createToken: openCreateTokenDialog,
+    repeatToken: () => lastToken && openTokenCountPrompt({ request: lastToken, initial: 1 }),
   };
-  const actions = buildTrayActions({ canAct: !readOnly, canRoll, deckCount });
+  const actions = buildTrayActions({ canAct: !readOnly, canRoll, deckCount, hasLastToken: lastToken != null });
 
   return (
     <div className="grid w-[clamp(176px,16vw,236px)] shrink-0 grid-cols-2 gap-1" role="group" aria-label={t('BoardTray.actions')}>

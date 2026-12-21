@@ -118,7 +118,7 @@ export const primitiveReducers = {
     const {
       gameId, gameStarted, activePlayerId, activePhase, secondsElapsed, reversed, turnNumber, lastResolve, combat, pendingPrompt,
       phaseStops, effects,
-      extraTurnPlayers, skipTurnPlayers, extraPhases, commanderParty,
+      extraTurnPlayers, skipTurnPlayers, extraPhases, commanderParty, stackOrder,
     } = action.payload;
     const game = state.games[gameId];
     if (!game) {
@@ -214,9 +214,18 @@ export const primitiveReducers = {
         game.extraPhases = extraPhases;
       }
     }
-    if (commanderParty !== undefined) {
+    if (commanderParty === null) {
+      delete game.commanderParty;
+    } else if (commanderParty !== undefined) {
       // The server sends the ruleset definition and the state together; replace, never merge.
       game.commanderParty = commanderParty;
+    }
+    if (stackOrder !== undefined) {
+      if (stackOrder.length === 0) {
+        delete game.stackOrder;
+      } else {
+        game.stackOrder = stackOrder.map(({ playerId, cardId }) => ({ playerId, cardId }));
+      }
     }
   }) as CaseReducer<GamesState, PayloadAction<{
     gameId: number;
@@ -234,7 +243,8 @@ export const primitiveReducers = {
     extraTurnPlayers?: number[];
     skipTurnPlayers?: number[];
     extraPhases?: number[];
-    commanderParty?: Enriched.GameEntry['commanderParty'];
+    commanderParty?: Enriched.GameEntry['commanderParty'] | null;
+    stackOrder?: Enriched.StackOrderRef[];
   } & EventTime>>),
 
   gameTimeSynced: withEventTime(((state, action) => {
@@ -412,7 +422,8 @@ export const primitiveReducers = {
   // filter here. See server_card.cpp:70.
   cardFieldsUpdatedBulk: ((state, action) => {
     const { gameId, playerId, zoneName, fields } = action.payload;
-    const zone = state.games[gameId]?.players[playerId]?.zones[zoneName];
+    const game = state.games[gameId];
+    const zone = game?.players[playerId]?.zones[zoneName];
     if (!zone) {
       return;
     }
@@ -422,8 +433,9 @@ export const primitiveReducers = {
       if (!card) {
         continue;
       }
-      // A phased-out permanent does not untap either (server_abstract_player.cpp keeps it tapped).
-      if (isBulkUntap && (card.doesntUntap || card.phasedOut)) {
+      // With automation on a phased-out permanent does not untap either (server_abstract_player.cpp keeps it
+      // tapped); with it off the server untaps every card.
+      if (isBulkUntap && (card.doesntUntap || (card.phasedOut && game.info.automateCardEffects))) {
         continue;
       }
       zone.byId[id] = cloneWith(ServerInfo_CardSchema, card, fields);

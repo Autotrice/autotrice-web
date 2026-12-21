@@ -147,6 +147,7 @@ export function useGame({ gameId: boardGameId, readOnly = false }: UseGameOption
     seatShortcuts,
     onRotateView: rotateView,
     onRequestConcede: dialogs.openConcede,
+    onRequestChooseMulligan: dialogs.handleRequestChooseMulligan,
     onRequestDrawMultiple: dialogs.handleRequestDrawN,
     onRequestUndoDraw: dialogs.handleRequestUndoDraw,
     onRequestRollDie: dialogs.openRollDie,

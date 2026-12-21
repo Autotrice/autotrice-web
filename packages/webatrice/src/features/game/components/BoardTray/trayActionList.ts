@@ -1,6 +1,6 @@
 import type { ActionId } from '@app/feature-widgets/shortcuts';
 
-export type TrayActionId = 'untapAll' | 'draw' | 'shuffle' | 'drawN' | 'rollDie' | 'createToken';
+export type TrayActionId = 'untapAll' | 'draw' | 'shuffle' | 'drawN' | 'rollDie' | 'createToken' | 'repeatToken';
 
 export interface TrayActionSpec {
   id: TrayActionId;
@@ -12,6 +12,7 @@ export interface TrayActionState {
   canAct: boolean;
   canRoll: boolean;
   deckCount: number;
+  hasLastToken: boolean;
 }
 
 const ORDER: ReadonlyArray<{ id: TrayActionId; shortcut: ActionId }> = [
@@ -21,9 +22,10 @@ const ORDER: ReadonlyArray<{ id: TrayActionId; shortcut: ActionId }> = [
   { id: 'drawN', shortcut: 'game.drawMultipleCards' },
   { id: 'rollDie', shortcut: 'game.rollDice' },
   { id: 'createToken', shortcut: 'game.createToken' },
+  { id: 'repeatToken', shortcut: 'game.createAnotherToken' },
 ];
 
-export function buildTrayActions({ canAct, canRoll, deckCount }: TrayActionState): TrayActionSpec[] {
+export function buildTrayActions({ canAct, canRoll, deckCount, hasLastToken }: TrayActionState): TrayActionSpec[] {
   const disabledFor: Record<TrayActionId, boolean> = {
     untapAll: !canAct,
     draw: !canAct || deckCount <= 0,
@@ -31,6 +33,7 @@ export function buildTrayActions({ canAct, canRoll, deckCount }: TrayActionState
     drawN: !canAct || deckCount <= 0,
     rollDie: !canRoll,
     createToken: !canAct,
+    repeatToken: !canAct || !hasLastToken,
   };
   return ORDER.map(({ id, shortcut }) => ({ id, shortcut, disabled: disabledFor[id] }));
 }

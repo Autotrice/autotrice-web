@@ -195,6 +195,14 @@ describe('Game commands — delegate to WebClient.instance.protobuf.sendGameComm
     );
   });
 
+  it('drawCards forwards command options when given', () => {
+    const onError = vi.fn();
+    drawCards(gameId, { number: 3 }, { onError });
+    expect(WebClient.instance.protobuf.sendGameCommand).toHaveBeenCalledWith(
+      gameId, Command_DrawCards_ext, expect.objectContaining({ number: 3 }), { onError }
+    );
+  });
+
   it('dumpZone sends Command_DumpZone with a Response_DumpZone handler', () => {
     dumpZone(gameId, { playerId: 2, zoneName: 'library' });
     expect(WebClient.instance.protobuf.sendGameCommand).toHaveBeenCalledWith(
@@ -416,6 +424,14 @@ describe('Game commands — delegate to WebClient.instance.protobuf.sendGameComm
     );
   });
 
+  it('shuffle forwards command options when given', () => {
+    const onError = vi.fn();
+    shuffle(gameId, { zoneName: 'hand' }, { onError });
+    expect(WebClient.instance.protobuf.sendGameCommand).toHaveBeenCalledWith(
+      gameId, Command_Shuffle_ext, expect.objectContaining({ zoneName: 'hand' }), { onError }
+    );
+  });
+
   it('moveCardAndShuffle sends Command_Shuffle then Command_MoveCard in one container', () => {
     moveCardAndShuffle(
       gameId,
@@ -442,6 +458,14 @@ describe('Game commands — delegate to WebClient.instance.protobuf.sendGameComm
   it('undoDraw sends Command_UndoDraw with empty object', () => {
     undoDraw(gameId);
     expect(WebClient.instance.protobuf.sendGameCommand).toHaveBeenCalledWith(gameId, Command_UndoDraw_ext, expect.any(Object));
+  });
+
+  it('undoDraw forwards command options when given', () => {
+    const onError = vi.fn();
+    undoDraw(gameId, { onError });
+    expect(WebClient.instance.protobuf.sendGameCommand).toHaveBeenCalledWith(
+      gameId, Command_UndoDraw_ext, expect.any(Object), { onError }
+    );
   });
 
   it('declareAttacker sends the attacker, defender and flags', () => {

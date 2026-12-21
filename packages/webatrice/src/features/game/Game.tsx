@@ -50,6 +50,7 @@ import GameInfoDialog from './dialogs/GameInfoDialog/GameInfoDialog';
 import RollDieDialog from './dialogs/RollDieDialog/RollDieDialog';
 import ZoneViewDialog from './dialogs/ZoneViewDialog/ZoneViewDialog';
 import { useGame } from './hooks/useGame';
+import { ESCAPE_OVERLAY, registerEscape } from './hooks/escapeStack';
 import { CardRegistryContext } from './utils/CardRegistry/CardRegistryContext';
 import { keepFocusOnBoardPress } from './utils/keepChatFocus';
 import { CardVisualStateProvider } from './components/ui/CardVisualStateContext';
@@ -201,13 +202,10 @@ export function GameBoard({ gameId: boardGameId, footer, onLeave }: GameBoardPro
     if (!dockDrawerOpen) {
       return undefined;
     }
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setDockDrawerOpen(false);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return registerEscape(ESCAPE_OVERLAY, () => {
+      setDockDrawerOpen(false);
+      return true;
+    });
   }, [dockDrawerOpen]);
 
   const toggleDockDrawer = useCallback(() => setDockDrawerOpen((prev) => !prev), []);

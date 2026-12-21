@@ -18,6 +18,16 @@ vi.mock('@app/services', async (importOriginal) => {
   return { ...actual, lookupCard: mockLookupCard };
 });
 
+const { mockPushToast } = vi.hoisted(() => ({ mockPushToast: vi.fn() }));
+vi.mock('@app/components', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@app/components')>()),
+  usePushToast: () => mockPushToast,
+}));
+vi.mock('react-i18next', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('react-i18next')>();
+  return { ...actual, useTranslation: () => ({ t: (key: string) => key }) };
+});
+
 import { useGameDnd } from './useGameDnd';
 
 function makeWebClient() {
@@ -25,6 +35,7 @@ function makeWebClient() {
     request: {
       game: {
         moveCard: vi.fn(),
+        dumpZone: vi.fn(),
       },
     },
   } as any;
@@ -186,6 +197,45 @@ describe('useGameDnd', () => {
         expect.objectContaining({ startPlayerId: 2, startZone: ZoneName.TABLE, targetZone: ZoneName.GRAVE }),
       );
       expect(clearSelection).toHaveBeenCalledTimes(1);
+    });
+
+    it('re-requests a stale library view and reports a refused refresh', () => {
+      mockState.current = {
+        games: {
+          games: {
+            42: {
+              localPlayerId: 2,
+              players: {
+                2: {
+                  zones: {
+                    deck: { revealedCards: [{ id: 1, name: 'Island' }], revealedIsReversed: false, cardCount: 30 },
+                  },
+                },
+              },
+            },
+          },
+        },
+      };
+      const { result, moveCard } = setupSeat();
+      const webClient = mockUseWebClient.mock.results.at(-1)!.value as ReturnType<typeof makeWebClient>;
+
+      result.current.handleDragEnd(seatDrop(
+        seatSource({ zone: 'library', cards: [{ id: '0' }] }),
+        seatZone('pile', 10),
+      ));
+
+      expect(moveCard).not.toHaveBeenCalled();
+      expect(webClient.request.game.dumpZone).toHaveBeenCalledWith(
+        42,
+        { playerId: 2, zoneName: ZoneName.DECK, numberCards: 1, isReversed: false },
+        expect.any(Function),
+      );
+      const onError = vi.mocked(webClient.request.game.dumpZone).mock.calls[0][2]!;
+      onError(99, {} as never);
+      expect(mockPushToast).toHaveBeenCalledExactlyOnceWith(
+        expect.any(String),
+        { severity: 'error', sessionScoped: true },
+      );
     });
 
     describe('a click on a battlefield card (#189)', () => {

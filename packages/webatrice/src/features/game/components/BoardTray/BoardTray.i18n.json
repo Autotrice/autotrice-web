@@ -15,7 +15,8 @@
       "shuffle": "Shuffle",
       "drawN": "Draw N",
       "rollDie": "Roll die",
-      "createToken": "Create token"
+      "createToken": "Create token",
+      "repeatToken": "Repeat token"
     }
   }
 }

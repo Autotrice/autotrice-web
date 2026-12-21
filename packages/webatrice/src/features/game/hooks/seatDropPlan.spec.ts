@@ -287,6 +287,10 @@ describe('seat drop zones', () => {
         y: 1,
       }),
     ]);
+    const unknown = source({ zone: 'hand', cards: [{ id: '12' }] });
+    expect(planSeatMove(unknown, target, { playToStack: true })).toEqual([
+      expect.objectContaining({ targetZone: ZoneName.STACK, cardsToMove: { card: [{ cardId: 12 }] } }),
+    ]);
     expect(planSeatMove(spell, target, { playToStack: false })).toEqual([
       expect.objectContaining({
         startZone: ZoneName.HAND,
