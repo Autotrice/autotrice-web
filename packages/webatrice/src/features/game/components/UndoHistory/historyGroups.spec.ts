@@ -1,6 +1,6 @@
 import type { Enriched } from '@autotrice/data';
 
-import { groupHistory, rewindApprovers, rewindButtonLabel, rewindRange } from './historyGroups';
+import { entryCardName, groupHistory, rewindApprovers, rewindButtonLabel, rewindRange } from './historyGroups';
 
 let nextId = 1;
 const entry = (over: Partial<Enriched.ResolveHistoryEntry> = {}): Enriched.ResolveHistoryEntry => ({
@@ -143,5 +143,21 @@ describe('rewindApprovers and rewindButtonLabel', () => {
 
   it('treats a spectator-less undefined local player as asking everyone', () => {
     expect(rewindApprovers([entry()], undefined)).toEqual([1]);
+  });
+});
+
+describe('entryCardName', () => {
+  it("prefers the server's cardName over the label", () => {
+    expect(entryCardName(entry({ kind: 'action', label: 'Cast Something', cardName: 'Lightning Bolt' }))).toBe('Lightning Bolt');
+  });
+
+  it('falls back to parsing the label when the field is absent', () => {
+    expect(entryCardName(entry({ kind: 'action', label: 'Tap Forest' }))).toBe('Forest');
+    expect(entryCardName(entry({ kind: 'spell', label: 'Bolt' }))).toBe('Bolt');
+  });
+
+  it('names no card for a hidden or multi-card entry', () => {
+    expect(entryCardName(entry({ kind: 'action', label: 'Play a card' }))).toBeUndefined();
+    expect(entryCardName(entry({ kind: 'action', label: 'Move 3 cards to hand' }))).toBeUndefined();
   });
 });

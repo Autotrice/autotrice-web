@@ -281,5 +281,20 @@ describe('UndoHistory tab', () => {
         expect(screen.getByTestId(`undo-row-${id}`)).toHaveAttribute('data-art', 'default');
       }
     });
+
+    it("uses the server's card name and printing id over the label", () => {
+      const printing = '44444444-4444-4444-8444-444444444444';
+      renderHistory([
+        entry(1, 'Cast it', { kind: 'action', cardName: 'Opt', cardProviderId: printing }),
+        entry(2, 'Cast it', { kind: 'action', cardName: 'Forest' }),
+      ]);
+      expect(screen.getByTestId('undo-art-1').getAttribute('src')).toContain(printing);
+      expect(screen.getByTestId('undo-art-2').getAttribute('src')).toContain(IDS.Forest);
+    });
+
+    it('gives a hidden entry no art even when its label would parse', () => {
+      renderHistory([entry(1, 'Cast a card', { kind: 'action', cardName: undefined, cardProviderId: undefined })]);
+      expect(screen.getByTestId('undo-row-1')).toHaveAttribute('data-art', 'default');
+    });
   });
 });

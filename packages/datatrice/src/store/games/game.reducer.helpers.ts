@@ -654,6 +654,8 @@ export function resolveHistoryFrom(entries: readonly ServerInfo_ResolveHistoryEn
     groupId: entry.groupId,
     groupSize: entry.groupSize,
     isStep: entry.isStep || entry.kind === ServerInfo_ResolveHistoryEntry_Kind.STEP,
+    cardName: entry.cardName || undefined,
+    cardProviderId: entry.cardProviderId || undefined,
   }));
 }
 
