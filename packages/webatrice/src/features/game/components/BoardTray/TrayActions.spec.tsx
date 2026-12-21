@@ -76,7 +76,7 @@ describe('TrayActions', () => {
 
   it('opens the count prompt seeded with the last token and one copy', () => {
     renderTray();
-    fireEvent.click(screen.getByRole('button', { name: 'BoardTray.action.repeatToken' }));
+    fireEvent.click(screen.getByRole('button', { name: 'BoardTray.action.repeatTokenNamed' }));
     expect(openTokenCountPrompt).toHaveBeenCalledExactlyOnceWith({ request: TOKEN, initial: 1 });
   });
 });
