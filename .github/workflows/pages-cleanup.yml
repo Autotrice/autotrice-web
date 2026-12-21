@@ -71,15 +71,6 @@ jobs:
           trap 'rm -f "$auth_file"' EXIT
           auth=(-H "@$auth_file")
 
-          # Branches that still exist. An empty or failed listing would mark
-          # every preview stale, so stop instead.
-          git ls-remote --heads "https://x-access-token:$GH_TOKEN@github.com/$REPO.git" \
-            | sed 's#.*refs/heads/##' | sort -u > live-branches.txt
-          if [ ! -s live-branches.txt ]; then
-            echo "::error::No branches listed for $REPO; refusing to clean up" >&2
-            exit 1
-          fi
-
           # The project's current production and latest deployments are never
           # deleted, whatever their branch says.
           project="$(curl -fsS "${auth[@]}" "$api")"
@@ -95,14 +86,26 @@ jobs:
             count="$(jq '.result | length' <<<"$resp")"
             [ "$count" -eq 0 ] && break
             jq -r '.result[] | select(.environment == "preview")
-              | [.id, (.deployment_trigger.metadata.branch // ""), .created_on, .url] | @tsv' <<<"$resp" >> previews.tsv
+              | [.id, (.deployment_trigger.metadata.branch // ""), .created_on, .url] | map(. // "") | join("\u001f")' <<<"$resp" >> previews.tsv
             total="$(jq '.result_info.total_pages // 0' <<<"$resp")"
             [ "$total" -gt 0 ] && [ "$page" -ge "$total" ] && break
             page=$((page + 1))
           done
 
+          # Branches that still exist, listed after the deployments so a branch
+          # pushed and previewed mid-run is never seen as gone. An empty or
+          # failed listing would mark every preview stale, so stop instead.
+          git ls-remote --heads "https://x-access-token:$GH_TOKEN@github.com/$REPO.git" \
+            | sed 's#.*refs/heads/##' | sort -u > live-branches.txt
+          if [ ! -s live-branches.txt ]; then
+            echo "::error::No branches listed for $REPO; refusing to clean up" >&2
+            exit 1
+          fi
+
           stale=0; kept=0; nobranch=0; deleted=0; failed=0
-          while IFS=$'\t' read -r id branch created url; do
+          # Fields are split on \x1f, not tabs: whitespace IFS would collapse an
+          # empty branch and shift the timestamp into it.
+          while IFS=$'\x1f' read -r id branch created url; do
             if [ -z "$branch" ]; then nobranch=$((nobranch + 1)); continue; fi
             if grep -qxF -- "$branch" live-branches.txt || [[ " $keep " == *" $id "* ]]; then
               kept=$((kept + 1)); continue
@@ -120,7 +123,7 @@ jobs:
           done < previews.tsv
 
           total_previews="$(wc -l < previews.tsv)"
-          gone="$(cut -f2 previews.tsv | grep -v '^$' | sort -u | grep -vxFf live-branches.txt | wc -l || true)"
+          gone="$(cut -d$'\x1f' -f2 previews.tsv | grep -v '^$' | sort -u | grep -vxFf live-branches.txt | wc -l || true)"
           {
             echo "### Pages cleanup: \`$PROJECT\` (dry run: $DRY_RUN)"
             echo "- Preview deployments: $total_previews"
