@@ -88,9 +88,8 @@ export interface LogParamsByKind {
   altCastExiled: CardParams & { reason: string };
   /** `cardName` left the stack without resolving or being countered, for `zoneName`. */
   spellLeftStack: CardParams & { zoneName: string };
-  /** `cardName` was cast despite a CantBeCast static; `reason` says which static and why. Advisory only: the spell
-   *  stays on the stack. */
-  /** `cardId`: the spell the notice is about (absent in older logs). */
+  /** `cardName` was cast despite a CantBeCast static; `reason` says which static and why. The client offers to send
+   *  the spell back. `cardId` is the spell the notice is about (absent in older logs). */
   castRestricted: CardParams & { reason: string; cardId?: number };
   /** `cardName` is the source, `count` how many cards were looked at and `reason` the kind (Scry/Surveil/Dig) and
    *  where they went. Never names a card that stayed hidden. */
