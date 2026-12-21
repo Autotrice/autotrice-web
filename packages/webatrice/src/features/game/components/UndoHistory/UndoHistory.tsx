@@ -75,7 +75,7 @@ function UndoHistoryList({ gameId }: { gameId: number }) {
   const { run, result, clearResult } = useUndoToPoint(gameId, commands);
   // `targetId` is the record sent as to_record_id (it and everything after it is undone); `anchorId` is the row
   // clicked, which stays done when `keep` is set (entry and trigger-group rows rewind to just after themselves).
-  const [picked, setPicked] = useState<{ targetId: number; anchorId: number; keep: boolean } | null>(null);
+  const [picked, setPicked] = useState<{ targetId: number; anchorId: number; keep: boolean; self: boolean } | null>(null);
   const [turnOpen, setTurnOpen] = useState<Record<string, boolean>>({});
   const [phaseOpen, setPhaseOpen] = useState<Record<string, boolean>>({});
   const [groupOpen, setGroupOpen] = useState<Record<string, boolean>>({});
@@ -84,6 +84,7 @@ function UndoHistoryList({ gameId }: { gameId: number }) {
   const turns = useMemo(() => groupHistory(history), [history]);
   // The record may leave the history while it is picked (undone here or by another player).
   const selectedId = picked != null && history.some((entry) => entry.id === picked.targetId) ? picked.targetId : null;
+  const undoThis = selectedId != null && picked?.self === true;
   const keep = selectedId != null && picked?.keep === true;
   const anchorEntry = picked != null ? history.find((entry) => entry.id === picked.anchorId) : undefined;
   const nextOf = (id: number) => nextEntryId(history, id);
@@ -104,9 +105,9 @@ function UndoHistoryList({ gameId }: { gameId: number }) {
     endRef.current?.scrollIntoView?.({ block: 'end' });
   }, [newestId]);
 
-  const pick = (targetId: number, anchorId: number = targetId, keepAnchor = false) => {
+  const pick = (targetId: number, anchorId: number = targetId, keepAnchor = false, self = false) => {
     clearResult();
-    setPicked({ targetId, anchorId, keep: keepAnchor });
+    setPicked({ targetId, anchorId, keep: keepAnchor, self });
   };
   const send = () => {
     if (selectedId != null) {
@@ -184,7 +185,7 @@ function UndoHistoryList({ gameId }: { gameId: number }) {
           onClick={send}
         >
           <RotateCcw className="h-3 w-3" aria-hidden="true" />
-          {buttonLabel}
+          {undoThis && buttonLabel === t('UndoHistory.rewind') ? t('UndoHistory.undoThisButton') : buttonLabel}
         </button>
       </div>
     </div>
@@ -236,7 +237,7 @@ interface PhaseSectionProps {
   onToggle: () => void;
   onToggleGroup: (key: string) => void;
   nextOf: (id: number) => number | undefined;
-  onPick: (targetId: number, anchorId?: number, keep?: boolean) => void;
+  onPick: (targetId: number, anchorId?: number, keep?: boolean, self?: boolean) => void;
   t: TFn;
 }
 
@@ -303,7 +304,7 @@ interface NodeRowProps {
   nameOf: (playerId: number) => string;
   onToggle: () => void;
   nextOf: (id: number) => number | undefined;
-  onPick: (targetId: number, anchorId?: number, keep?: boolean) => void;
+  onPick: (targetId: number, anchorId?: number, keep?: boolean, self?: boolean) => void;
   t: TFn;
 }
 
@@ -331,9 +332,8 @@ function NodeRow({ node, rangeIds, open, nameOf, onToggle, nextOf, onPick, t }: 
           type="button"
           data-testid={`undo-group-${node.groupId}`}
           className={cx('flex min-w-0 flex-1 items-center text-left', GAME_FOCUS_RING)}
-          disabled={after == null}
-          title={after == null ? t('UndoHistory.newest') : t('UndoHistory.keepsThis')}
-          onClick={() => after != null && onPick(after, first.id, true)}
+          title={after == null ? t('UndoHistory.undoThis') : t('UndoHistory.keepsThis')}
+          onClick={() => (after != null ? onPick(after, first.id, true) : onPick(first.id, first.id, false, true))}
         >
           <span className="truncate font-medium" title={label}>{label}</span>
         </button>
@@ -355,7 +355,7 @@ function EntryRow({ entry, inRange, nameOf, nextOf, onPick, t }: {
   inRange: boolean;
   nameOf: (playerId: number) => string;
   nextOf: (id: number) => number | undefined;
-  onPick: (targetId: number, anchorId?: number, keep?: boolean) => void;
+  onPick: (targetId: number, anchorId?: number, keep?: boolean, self?: boolean) => void;
   t: TFn;
 }) {
   const after = nextOf(entry.id);
@@ -376,9 +376,8 @@ function EntryRow({ entry, inRange, nameOf, nextOf, onPick, t }: {
         data-testid={`undo-pick-${entry.id}`}
         aria-pressed={inRange}
         className={cx('flex min-w-0 flex-1 items-center gap-2 text-left', GAME_FOCUS_RING)}
-        disabled={after == null}
-        title={after == null ? t('UndoHistory.newest') : t('UndoHistory.keepsThis')}
-        onClick={() => after != null && onPick(after, entry.id, true)}
+        title={after == null ? t('UndoHistory.undoThis') : t('UndoHistory.keepsThis')}
+        onClick={() => (after != null ? onPick(after, entry.id, true) : onPick(entry.id, entry.id, false, true))}
       >
         <span className="min-w-0 flex-1 truncate font-medium" title={label}>{label}</span>
         <span className="shrink-0 text-[11px] text-text-secondary">{actor ?? t('UndoHistory.system')}</span>

@@ -96,11 +96,27 @@ describe('UndoHistory tab', () => {
     expect(screen.getByTestId('undo-history-note')).toHaveTextContent('Rewind to just after B (it stays): undoes 2 actions');
   });
 
-  it('disables the newest entry and the newest trigger group (nothing after them to undo)', () => {
-    renderHistory([entry(1, 'A'), entry(2, 'T', { groupId: 7, groupSize: 2 }), entry(3, 'T', { groupId: 7, groupSize: 2 })]);
-    expect(screen.getByTestId('undo-group-7')).toBeDisabled();
-    renderHistory([entry(1, 'A'), entry(2, 'B')]);
-    expect(screen.getAllByTestId('undo-pick-2')[0]).toBeDisabled();
+  it('the newest entry offers Undo this, which undoes that entry itself', () => {
+    const { webClient } = renderHistory([entry(1, 'A'), entry(2, 'B')]);
+    expect(screen.getByTestId('undo-pick-2')).toBeEnabled();
+    pick(2);
+    expect(screen.getByTestId('undo-row-1')).not.toHaveAttribute('data-in-range');
+    expect(screen.getByTestId('undo-row-2')).toHaveAttribute('data-in-range', 'true');
+    expect(button()).toHaveTextContent('Undo this');
+    fireEvent.click(button());
+    expect(webClient.request.game.undoResolve).toHaveBeenCalledWith(1, 2, expect.any(Object));
+  });
+
+  it('the newest trigger group offers Undo this, which undoes the whole group from its first entry', () => {
+    const { webClient } = renderHistory([
+      entry(1, 'A'), entry(2, 'T', { groupId: 7, groupSize: 2 }), entry(3, 'T', { groupId: 7, groupSize: 2 }),
+    ]);
+    expect(screen.getByTestId('undo-group-7')).toBeEnabled();
+    fireEvent.click(screen.getByTestId('undo-group-7'));
+    expect(screen.getByTestId('undo-row-2')).toHaveAttribute('data-in-range', 'true');
+    expect(button()).toHaveTextContent('Undo this');
+    fireEvent.click(button());
+    expect(webClient.request.game.undoResolve).toHaveBeenCalledWith(1, 2, expect.any(Object));
   });
 
   it('a trigger group row keeps the whole group and rewinds to the entry after its last', () => {
