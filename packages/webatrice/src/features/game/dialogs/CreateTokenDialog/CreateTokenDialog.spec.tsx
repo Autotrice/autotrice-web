@@ -2,6 +2,7 @@ import { screen, fireEvent } from '@testing-library/react';
 
 import { renderWithProviders } from '../../../../__test-utils__';
 import type { GameDialogs } from '../../hooks/useGameDialogs';
+import { MAX_TOKEN_COUNT, takeTokenBudget } from '../../hooks/dialogs/tokenSendBudget';
 import CreateTokenDialog from './CreateTokenDialog';
 
 // Self-sources its open state + submit/cancel handlers from GameDialogsContext.
@@ -51,6 +52,27 @@ describe('CreateTokenDialog', () => {
     fireEvent.change(screen.getByLabelText('Quantity'), { target: { value: '3' } });
     fireEvent.click(screen.getByRole('button', { name: /create/i }));
     expect(handleCreateTokenSubmit).toHaveBeenCalledWith(expect.objectContaining({ name: 'Goblin', count: 3 }));
+  });
+
+  it('says the quantity cap under the field (#645)', () => {
+    render();
+    expect(screen.getByText('Max 15 at a time')).toBeInTheDocument();
+  });
+
+  it('disables Create with a wait hint when the quantity exceeds what the token budget allows now (#645)', () => {
+    takeTokenBudget(MAX_TOKEN_COUNT - 2);
+    const handleCreateTokenSubmit = vi.fn();
+    render({ handleCreateTokenSubmit });
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Goblin' } });
+    fireEvent.change(screen.getByLabelText('Quantity'), { target: { value: '3' } });
+    expect(screen.getByText('Wait a moment before creating more tokens')).toBeInTheDocument();
+    const create = screen.getByRole('button', { name: /create/i });
+    expect(create).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText('Quantity'), { target: { value: '2' } });
+    expect(create).toBeEnabled();
+    fireEvent.click(create);
+    expect(handleCreateTokenSubmit).toHaveBeenCalledWith(expect.objectContaining({ name: 'Goblin', count: 2 }));
   });
 
   it('disables the Types input when Create face-down is checked', () => {

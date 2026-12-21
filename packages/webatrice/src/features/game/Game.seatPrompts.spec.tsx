@@ -3,6 +3,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { makeCard } from '@autotrice/data/testing';
 
 import { createMockWebClient, renderWithProviders } from '../../__test-utils__';
+import { MAX_TOKEN_COUNT, tokenBudgetRemaining } from './hooks/dialogs/tokenSendBudget';
 import {
   battlefieldEl,
   buildSeatGameState,
@@ -354,7 +355,7 @@ describe('seat create-token dialog', () => {
     expect(wire(game)[1]).toBe(wire(game)[0]);
   });
 
-  it('caps repeating the last token at the server flood limit', async () => {
+  it('caps repeating the last token at the shared send budget', async () => {
     const game = renderSeats();
     createToken('Soldier');
     await act(async () => {});
@@ -363,18 +364,20 @@ describe('seat create-token dialog', () => {
     const repeat = () => fireEvent.click(screen.getByRole('button', { name: /^Repeat Soldier/ }));
     const sentTokens = () => wire(game).filter((c) => c.startsWith('createToken'));
 
-    repeat();
-    answer(repeatPrompt(), '20');
-    await act(async () => {});
-    const sent = sentTokens();
-    expect(sent).toHaveLength(21);
-    expect(sent.slice(1)).toEqual(Array(20).fill(sent[0]));
+    // The initial create already spent one send of the shared budget.
+    const remaining = tokenBudgetRemaining();
+    expect(remaining).toBe(MAX_TOKEN_COUNT - 1);
 
     repeat();
-    answer(repeatPrompt(), '21');
+    answer(repeatPrompt(), String(remaining));
     await act(async () => {});
-    expect(repeatPrompt()).toBeInTheDocument();
-    expect(sentTokens()).toHaveLength(21);
+    const sent = sentTokens();
+    expect(sent).toHaveLength(remaining + 1);
+    expect(sent.slice(1)).toEqual(Array(remaining).fill(sent[0]));
+
+    // The budget is spent: the tray's Repeat token is disabled instead of flooding.
+    expect(screen.getByRole('button', { name: /^Repeat Soldier/ })).toBeDisabled();
+    expect(sentTokens()).toHaveLength(remaining + 1);
   });
 });
 

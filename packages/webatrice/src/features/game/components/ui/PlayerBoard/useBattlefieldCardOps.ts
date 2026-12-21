@@ -4,6 +4,8 @@ import { usePreference } from '@app/hooks';
 import type { LookupResult } from '@app/services';
 
 import type { SeatSelection, SeatSelectionApi } from '../../../hooks/useSeatSelection';
+import { takeTokenBudget } from '../../../hooks/dialogs/tokenSendBudget';
+import { useTokenShortfallNotice } from '../../../hooks/dialogs/useTokenShortfallNotice';
 import { peekSupportTokens } from '../../context-menus/SeatCardMenus/useCardSupportTokens';
 import { createAllRelated } from '../../context-menus/CardContextMenu/relatedCardActions';
 import {
@@ -13,6 +15,7 @@ import {
   counterStepEntries,
   counterValue,
   currentPT,
+  faceDownCloneSource,
   incrementAllCounterEntries,
   ptDeltaEntries,
   resetPTEntries,
@@ -127,6 +130,7 @@ export function useBattlefieldCardOps({
     openDamagePrompt,
   } = prompts;
   const annotateTokens = usePreference('annotateTokens');
+  const notifyTokenShortfall = useTokenShortfallNotice();
 
   return useMemo(() => {
     const printedPT = (name: string) => cardMetaByName.get(name)?.pt ?? '';
@@ -202,17 +206,23 @@ export function useBattlefieldCardOps({
           }
         }),
         copy: () => targetCards.forEach((c) => {
-          if (Number.isFinite(Number(c.id))) {
-            const meta = cardMetaByName.get(c.name);
-            cardCommands.clone({
-              name: c.name,
-              providerId: c.scryfallId,
-              color: meta?.colors?.join('') ?? '',
-              pt: meta?.pt ?? '',
-              annotation: '',
-              y: c.slot.row,
-            });
+          if (!Number.isFinite(Number(c.id))) {
+            return;
           }
+          if (c.faceDown) {
+            // A copy of a face-down permanent is a nameless face-down 2/2; never send the hidden card.
+            cardCommands.clone(faceDownCloneSource(c.slot.row));
+            return;
+          }
+          const meta = cardMetaByName.get(c.name);
+          cardCommands.clone({
+            name: c.name,
+            providerId: c.scryfallId,
+            color: meta?.colors?.join('') ?? '',
+            pt: meta?.pt ?? '',
+            annotation: '',
+            y: c.slot.row,
+          });
         }),
         move: (to) => moveSelectedCards(zoneCommands.moveCards, ZoneName.TABLE, targetCards, to, (name) => cardMetaByName.get(name)),
         promptMoveXFromTop: () => {
@@ -273,7 +283,10 @@ export function useBattlefieldCardOps({
               annotate: annotateTokens,
               supportTokens,
             });
-            requests.forEach((request) => cardCommands.createToken(request));
+            // One command per token: send only what the shared flood-safe budget grants, and say what was held (#645).
+            const granted = takeTokenBudget(requests.length);
+            requests.slice(0, granted).forEach((request) => cardCommands.createToken(request));
+            notifyTokenShortfall(requests.length - granted);
             if (lastToken) {
               setLastToken(lastToken);
             }
@@ -302,6 +315,6 @@ export function useBattlefieldCardOps({
     cards, selection, setSelection, cardMetaByName, tokenMetaByName, deckCount, lifeControl, cardCommands, counterCommands,
     targetCommands, zoneCommands, openAnnotationPrompt, openPTPrompt, openCardCounterPrompt, openAddCountersPrompt,
     openMoveXFromTopPrompt, openDamagePrompt,
-    openTokenCountPrompt, setLastToken, startAttach, startArrow, annotateTokens, onTapCards,
+    openTokenCountPrompt, setLastToken, startAttach, startArrow, annotateTokens, onTapCards, notifyTokenShortfall,
   ]);
 }

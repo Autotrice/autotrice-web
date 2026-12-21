@@ -21,6 +21,10 @@ import { useHandCardOps } from './useHandCardOps';
 import { useLibraryOps } from './useLibraryOps';
 import { useSeatShortcutOperations } from './useSeatShortcutOperations';
 import type { LifeControl } from './useSeatPrompts';
+import { MAX_TOKEN_COUNT } from '../../../hooks/dialogs/tokenSendBudget';
+
+const notice = vi.hoisted(() => vi.fn());
+vi.mock('../../../hooks/dialogs/useTokenShortfallNotice', () => ({ useTokenShortfallNotice: () => notice }));
 
 const bf = (id: number, extra: Partial<BattlefieldCardViewModel> = {}): BattlefieldCardViewModel => ({
   id: String(id),
@@ -339,6 +343,17 @@ describe('useSeatShortcutOperations', () => {
     expect(full.props.openMoveTopUntilDialog).toHaveBeenCalled();
     expect(full.props.openCounterPrompt).toHaveBeenCalledWith({ counterId: 7, label: 'GameLog.counter.other', currentValue: 0 });
     expect(full.cardCommands.createToken).toHaveBeenCalledWith(token);
+  });
+
+  it('stops a held "Create another token" at the shared flood-safe budget and says so (#645)', () => {
+    notice.mockClear();
+    const token = { name: 'Soldier', color: 'w', pt: '1/1', annotation: '', destroyOnZoneChange: true, faceDown: false };
+    const { run, cardCommands } = setup({ lastToken: token });
+    for (let i = 0; i < MAX_TOKEN_COUNT + 5; i++) {
+      run('game.createAnotherToken');
+    }
+    expect(cardCommands.createToken).toHaveBeenCalledTimes(MAX_TOKEN_COUNT);
+    expect(notice.mock.calls).toEqual(Array.from({ length: 5 }, () => [1]));
   });
 
   it('repeats the token create-all made on "Create another token"', () => {

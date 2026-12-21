@@ -26,21 +26,26 @@ export function useUndoToPoint(gameId: number | undefined, commands: UndoHistory
       return;
     }
     const startedAt = Date.now();
-    const idsInRange = (state: RootState) =>
-      games.Selectors.getResolveHistory(state, gameId).filter((entry) => entry.id >= toRecordId).map((entry) => entry.id);
-    const total = idsInRange(store.getState()).length;
+    const startState = store.getState();
+    const localPlayerId = games.Selectors.getGame(startState, gameId)?.localPlayerId;
+    // Frozen at send time: records that arrive during the round trip are neither in the total nor counted as undone.
+    const targetIds = games.Selectors.getResolveHistory(startState, gameId)
+      .filter((entry) => entry.id >= toRecordId).map((entry) => entry.id);
+    const total = targetIds.length;
     setResult(null);
 
     const settle = (code?: number) => {
       const state = store.getState();
-      const undone = Math.max(0, total - idsInRange(state).length);
+      const remaining = new Set(games.Selectors.getResolveHistory(state, gameId).map((entry) => entry.id));
+      const undone = targetIds.filter((id) => !remaining.has(id)).length;
       if (code === Response_ResponseCode.RespFunctionNotAllowed) {
         setResult({ status: 'refused' });
         return;
       }
       const blocking = [...games.Selectors.getMessages(state, gameId)]
         .reverse()
-        .find((message) => message.descriptor?.kind === 'undoResolveFailed' && message.timeReceived >= startedAt);
+        .find((message) => message.descriptor?.kind === 'undoResolveFailed' && message.playerId === localPlayerId
+          && message.timeReceived >= startedAt);
       if (blocking?.descriptor?.kind === 'undoResolveFailed' && undone < total) {
         setResult({
           status: 'partial',

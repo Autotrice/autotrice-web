@@ -10,6 +10,7 @@ import { makeCardKey } from '../../../utils/CardRegistry/CardRegistryContext';
 import { useActivateAbilityCommands } from '../../ui/GameBoardCell/useActivateAbilityCommands';
 import { useGameId } from '../../ui/GameIdContext';
 import { useGameReadOnly } from '../../ui/GameReadOnlyContext';
+import { faceDownCloneSource } from '../../ui/PlayerBoard/battlefieldSelectionOps';
 import { usePlayerSeatContext } from '../../ui/PlayerBoard/PlayerSeatContext';
 import { ContextMenuPopup, type ContextMenuItem } from '../ContextMenu/ContextMenu';
 import { graveCastAbilities } from './graveCastEntries';
@@ -194,7 +195,8 @@ export default function PileCardMenu() {
                 for (const id of cloneIds) {
                   const pileCard = pileCards.find((pc) => pc.id === id);
                   if (pileCard) {
-                    cardCommands.clone({
+                    // A face-down card's copy is a nameless face-down 2/2; never send the hidden card (#644).
+                    cardCommands.clone(pileCard.faceDown ? faceDownCloneSource(0) : {
                       name: pileCard.name,
                       providerId: pileCard.scryfallId,
                       color: '',

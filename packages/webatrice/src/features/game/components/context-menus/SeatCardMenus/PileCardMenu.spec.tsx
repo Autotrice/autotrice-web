@@ -125,6 +125,19 @@ describe('PileCardMenu', () => {
     expect(vi.mocked(game.createToken).mock.calls.map(([, params]) => params.cardName)).toEqual(['Opt']);
   });
 
+  it('clones a face-down exiled card as a nameless face-down 2/2, never the hidden card (#644)', () => {
+    const spec: SeatGameSpec = {
+      localPlayerId: 1,
+      seats: [{ playerId: 1, exile: [makeCard({ id: 42, name: 'Hidden Morph', providerId: 'secret', faceDown: true })] }, { playerId: 2 }],
+    };
+    const { game } = renderMenu({ spec, zone: ZoneName.EXILE, cardId: '42', cardName: 'Hidden Morph' });
+    chooseMenuPath('Clone');
+    expect(game.createToken).toHaveBeenCalledExactlyOnceWith(1, expect.objectContaining({
+      cardName: '', cardProviderId: '', pt: '2/2', faceDown: true,
+    }));
+    expect(JSON.stringify(vi.mocked(game.createToken).mock.calls)).not.toMatch(/Hidden Morph|secret/);
+  });
+
   it('offers Unearth from the local player\'s own graveyard and sends zone grave, unearth and payCost', async () => {
     const { game } = renderMenu({
       spec: { ...SPEC, automateCardEffects: true },

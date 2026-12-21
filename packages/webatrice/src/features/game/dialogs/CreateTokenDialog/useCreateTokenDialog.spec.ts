@@ -57,14 +57,13 @@ describe('useCreateTokenDialog', () => {
     act(() => result.current.handleSubmit());
     expect(onSubmit.mock.calls[0][0]).not.toHaveProperty('count');
 
-    expect(MAX_TOKEN_COUNT).toBe(20);
     act(() => result.current.setCount(4));
     expect(result.current.count).toBe(4);
     act(() => result.current.handleSubmit());
     expect(onSubmit).toHaveBeenLastCalledWith(expect.objectContaining({ name: 'Goblin', count: 4 }));
 
     act(() => result.current.setCount(9999));
-    expect(result.current.count).toBe(20);
+    expect(result.current.count).toBe(MAX_TOKEN_COUNT);
     act(() => result.current.setCount(0));
     expect(result.current.count).toBe(1);
   });

@@ -41,7 +41,7 @@ export interface EscapeOptions {
 
 interface EscapeEntry {
   priority: number;
-  handler: () => boolean;
+  handler: (e: KeyboardEvent) => boolean;
   blocking: boolean;
 }
 
@@ -61,7 +61,7 @@ function onKeyDown(e: KeyboardEvent) {
     return;
   }
   for (const entry of ordered()) {
-    if (entry.handler()) {
+    if (entry.handler(e)) {
       // Mark it handled. No stopPropagation: on window in the bubble phase every inner handler has
       // already run, and other window listeners (the drag sensor among them) must still see the key.
       e.preventDefault();
@@ -93,7 +93,7 @@ function unlisten() {
  */
 export function registerEscape(
   priority: number,
-  handler: () => boolean,
+  handler: (e: KeyboardEvent) => boolean,
   { blocking = false }: EscapeOptions = {},
 ): () => void {
   const entry: EscapeEntry = { priority, handler, blocking };
