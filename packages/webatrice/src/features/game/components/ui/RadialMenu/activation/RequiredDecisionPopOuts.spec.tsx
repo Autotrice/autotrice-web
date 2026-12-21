@@ -107,6 +107,58 @@ describe('required decision pop-outs', () => {
       expect(screen.getByTestId('radial-menu-dim')).toBeInTheDocument();
     });
 
+    it('does not dim the board, or take clicks outside its chips, until it is used', () => {
+      addCard('grave', 7);
+      setup({ commanderReturns: [COMMANDER] });
+      const dim = screen.getByTestId('radial-menu-dim');
+      expect(dim).toHaveAttribute('data-dimming', 'false');
+      expect(dim).toHaveClass('ring-accent');
+      expect(dim.style.boxShadow).toBe('');
+      expect(screen.getByRole('menu')).toHaveClass('pointer-events-none');
+      // Board clicks still reach the board.
+      const onBoard = vi.fn();
+      document.body.addEventListener('click', onBoard);
+      fireEvent.click(document.body);
+      document.body.removeEventListener('click', onBoard);
+      expect(onBoard).toHaveBeenCalled();
+    });
+
+    it('dims while a chip is hovered and stops when the pointer leaves it', () => {
+      addCard('grave', 7);
+      setup({ commanderReturns: [COMMANDER] });
+      const first = screen.getAllByRole('menuitem')[0];
+      fireEvent.pointerEnter(first);
+      expect(screen.getByTestId('radial-menu-dim')).toHaveAttribute('data-dimming', 'true');
+      expect(screen.getByTestId('radial-menu-dim').style.boxShadow).not.toBe('');
+      fireEvent.pointerLeave(first);
+      expect(screen.getByTestId('radial-menu-dim')).toHaveAttribute('data-dimming', 'false');
+    });
+
+    it('dims while the keyboard has a chip highlighted', () => {
+      addCard('grave', 7);
+      setup({ commanderReturns: [COMMANDER] });
+      fireEvent.keyDown(screen.getByRole('menu'), { key: 'ArrowDown' });
+      expect(screen.getByTestId('radial-menu-dim')).toHaveAttribute('data-dimming', 'true');
+    });
+
+    it('finds a card element that mounts on the next frame, and keeps the rail item until then', async () => {
+      setup({ commanderReturns: [COMMANDER] });
+      expect(screen.getByTestId('commander-return')).toBeInTheDocument();
+      addCard('grave', 7);
+      await waitFor(() => expect(screen.getByRole('menu')).toBeInTheDocument());
+      expect(screen.queryByTestId('commander-return')).not.toBeInTheDocument();
+    });
+
+    it('retries the lookup only once per pending set', async () => {
+      const raf = vi.spyOn(window, 'requestAnimationFrame');
+      setup({ commanderReturns: [COMMANDER] });
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 80));
+      });
+      expect(raf).toHaveBeenCalledTimes(1);
+      expect(screen.getByTestId('commander-return')).toBeInTheDocument();
+    });
+
     it('ignores Escape, an outside press and the window losing focus', () => {
       addCard('grave', 7);
       setup({ commanderReturns: [COMMANDER] });

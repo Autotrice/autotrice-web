@@ -180,6 +180,7 @@ function RequiredDecisionPopOuts({ store, open, dismiss }: RequiredDecisionPopOu
   const decisionsRef = useRef(decisions);
   decisionsRef.current = decisions;
   const shownRef = useRef<Shown | null>(null);
+  const retriedRef = useRef('');
   const [anchorElement, setAnchorElement] = useState<Element | null>(null);
 
   useEffect(() => {
@@ -202,7 +203,18 @@ function RequiredDecisionPopOuts({ store, open, dismiss }: RequiredDecisionPopOu
       }
       store.set([]);
       setAnchorElement(null);
-      return;
+      // A card element that mounts just after its decision arrives is found on the next frame (once per pending set).
+      const pending = decisions.filter((decision) => !answered.has(decision.key)).map((decision) => decision.key).join('|');
+      if (pending === '') {
+        retriedRef.current = '';
+        return undefined;
+      }
+      if (retriedRef.current === pending) {
+        return undefined;
+      }
+      retriedRef.current = pending;
+      const frame = requestAnimationFrame(bumpLayout);
+      return () => cancelAnimationFrame(frame);
     }
     const rect = rectOf(target.element);
     if (current && current.key === target.decision.key && current.element === target.element && sameRect(current.rect, rect)) {
