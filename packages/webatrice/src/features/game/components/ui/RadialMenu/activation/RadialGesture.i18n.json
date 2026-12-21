@@ -1,6 +1,7 @@
 {
   "RadialMenu": {
     "label": "Card actions",
-    "more": "More"
+    "more": "More",
+    "back": "Back"
   }
 }

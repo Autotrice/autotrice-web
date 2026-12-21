@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import type { RadialLayout, RadialPoint, RadialRect, RadialSizing } from './radialGeometry';
+import type { RadialLayout, RadialPoint, RadialRect, RadialSizing, RadialStepChrome } from './radialGeometry';
 
 /** One option of the radial menu: a round orb on the arc, or a text chip. */
 export interface RadialOption {
@@ -27,6 +27,22 @@ export interface RadialOption {
 }
 
 /**
+ * One step of a pop-out: the options on show and what is being asked. A commit that needs another answer
+ * returns the next step; the pop-out stays on the same card and swaps its options for these.
+ */
+export interface RadialStep {
+  options: RadialOption[];
+  /** Says what is being asked ("Fire-Lit Thicket · mana 2 of 2"); shown above the options. */
+  caption?: string;
+}
+
+/** What a provider or source offers for a card: just options, or options with the caption of the first step. */
+export type RadialOffer = RadialOption[] | RadialStep;
+
+/** What a commit hands back: nothing (it is done), or the next step. */
+export type RadialCommitResult = RadialStep | void;
+
+/**
  * The play area the menu must stay inside (the battlefield region, not the hand tray or the turn bar), in viewport
  * pixels. Null, or a rect with no area, means "unknown": the window is used instead.
  */
@@ -36,7 +52,7 @@ export type RadialBoundsGetter = () => RadialRect | null;
  * What a card offers in the radial menu. Null (or an empty list) means the card has no radial menu,
  * and `open` then does nothing. Lands are the first provider; activated abilities come later.
  */
-export type RadialOptionsProvider<TCard> = (card: TCard) => RadialOption[] | null;
+export type RadialOptionsProvider<TCard> = (card: TCard) => RadialOffer | null;
 
 /** Optional extras for `open`. */
 export interface RadialOpenOptions {
@@ -50,6 +66,8 @@ export interface RadialOpenOptions {
    * the dead zone around it. Defaults to the anchor centre.
    */
   pointer?: RadialPoint;
+  /** Open on this step instead of what the provider offers (a click on a card whose only option asks more). */
+  initial?: RadialStep;
   /**
    * Move keyboard focus to the menu so arrows, Enter and Escape work there (default true). A mode
    * that opens without a deliberate press, such as hover, should pass false so it never takes focus
@@ -58,6 +76,13 @@ export interface RadialOpenOptions {
    * driven) and simply does not hand focus back on close.
    */
   takeFocus?: boolean;
+}
+
+/** What an earlier step showed, kept so Back can restore it. */
+export interface RadialStepFrame {
+  allOptions: RadialOption[];
+  caption: string | null;
+  page: number;
 }
 
 /** Snapshot of an open menu, for rendering. */
@@ -72,6 +97,12 @@ export interface RadialMenuSession<TCard> {
   /** Index of the chip page on show (0 unless there are more chips than fit). */
   page: number;
   layout: RadialLayout;
+  /** What is being asked on this step, or null. */
+  caption: string | null;
+  /** The steps before this one, oldest first; Back pops the last. Empty on the first step. */
+  history: RadialStepFrame[];
+  /** Where the caption and the Back button go (see `layoutStepChrome`). */
+  chrome: RadialStepChrome;
   /** Index into `options`, or null when nothing is highlighted. */
   highlighted: number | null;
   /** Bumps on every open, so a reopen on the same card remounts cleanly. */
@@ -99,6 +130,8 @@ export interface RadialMenuController<TCard> {
   step: (direction: 1 | -1) => void;
   /** Release or click: runs onCommit for the highlighted, enabled option; "More" pages the chips; otherwise it is a cancel. */
   commit: () => void;
+  /** Goes back one step (the Back button, Backspace); does nothing on the first step. */
+  back: () => void;
   /** Closes without picking anything. */
   cancel: () => void;
   /** The session as of now, before React renders it (for gesture listeners reading it between renders). */

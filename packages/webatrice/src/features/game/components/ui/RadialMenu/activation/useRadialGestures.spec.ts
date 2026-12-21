@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LONG_PRESS_MS } from '../../../../hooks/touchGesture';
 import { DEFAULT_RADIAL_SIZING, layoutArcMenu } from '../radialGeometry';
-import type { RadialOption } from '../radialMenu.types';
+import type { RadialOption, RadialStep } from '../radialMenu.types';
 import { DEFAULT_RADIAL_ACTIVATION_MODE, RADIAL_HOVER_DWELL_MS, type RadialActivationMode } from './radialModes';
 import type { RadialCardRef, RadialSource } from './radialSources';
 import { useRadialGestures, type UseRadialGesturesArgs } from './useRadialGestures';
@@ -568,5 +568,139 @@ describe('gating', () => {
     act(() => result.current.setMode('rightDrag'));
     expect(isOpen()).toBe(false);
     expect(press(result, 2, land)).toBe(true);
+  });
+});
+
+describe('follow-up steps', () => {
+  const NEXT: RadialStep = {
+    caption: 'Mana 2 of 2',
+    options: [
+      { id: 'R', label: 'Second R', icon: 'R' },
+      { id: 'G', label: 'Second G', icon: 'G' },
+    ],
+  };
+
+  /** A source whose first pick (W) asks one more question; the second step's picks are the last answer. */
+  function steppedSetup(mode: RadialActivationMode) {
+    const send = vi.fn();
+    const onCommit = vi.fn((_card: RadialCardRef, option: RadialOption) => {
+      if (option.id === 'W') {
+        return NEXT;
+      }
+      send(option.id);
+      return undefined;
+    });
+    const hook = renderHook(() => useRadialGestures({ enabled: true, moreLabel: 'More' }));
+    act(() => {
+      hook.result.current.registry.register({ options: (card) => (card.cardId === LAND_ID ? OPTIONS : null), onCommit });
+      hook.result.current.setMode(mode);
+    });
+    const land = cardElement(LAND_ID);
+    const session = () => hook.result.current.controller.session;
+    return { ...hook, onCommit, send, land, session };
+  }
+
+  it('keeps a left-click pop-out open on the next step, and asks nothing of the server until the last', () => {
+    const { result, land, send, session } = steppedSetup('leftClick');
+    act(() => {
+      result.current.claimCardClick({ target: land, clientX: CENTER.x, clientY: CENTER.y });
+    });
+    act(() => result.current.controller.highlight(0));
+    act(() => result.current.controller.commit());
+    expect(send).not.toHaveBeenCalled();
+    expect(session()?.options.map((o) => o.id)).toEqual(['R', 'G']);
+    expect(session()?.caption).toBe('Mana 2 of 2');
+    expect(session()?.history).toHaveLength(1);
+
+    act(() => result.current.controller.back());
+    expect(session()?.options.map((o) => o.id)).toEqual(['W', 'U', 'B']);
+
+    act(() => result.current.controller.highlight(0));
+    act(() => result.current.controller.commit());
+    act(() => result.current.controller.highlight(1));
+    act(() => result.current.controller.commit());
+    expect(send).toHaveBeenCalledExactlyOnceWith('G');
+    expect(session()).toBeNull();
+  });
+
+  it('sends nothing when a press outside cancels a pop-out that is on its second step', () => {
+    const { result, land, send, onCommit, session } = steppedSetup('leftClick');
+    act(() => {
+      result.current.claimCardClick({ target: land, clientX: CENTER.x, clientY: CENTER.y });
+    });
+    act(() => result.current.controller.highlight(0));
+    act(() => result.current.controller.commit());
+    expect(session()).not.toBeNull();
+    act(() => {
+      fireEvent.pointerDown(document.body, { pointerType: 'mouse', button: 0 });
+    });
+    expect(session()).toBeNull();
+    expect(onCommit).toHaveBeenCalledTimes(1);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('does not close a pop-out on a press on its Back button', () => {
+    const { result, land, session } = steppedSetup('leftClick');
+    act(() => {
+      result.current.claimCardClick({ target: land, clientX: CENTER.x, clientY: CENTER.y });
+    });
+    act(() => result.current.controller.highlight(0));
+    act(() => result.current.controller.commit());
+    const ring = document.createElement('div');
+    ring.setAttribute('data-radial-menu', '');
+    const backButton = document.createElement('button');
+    ring.appendChild(backButton);
+    document.body.appendChild(ring);
+    act(() => {
+      fireEvent.pointerDown(backButton, { pointerType: 'mouse', button: 0 });
+    });
+    expect(session()).not.toBeNull();
+    ring.remove();
+  });
+
+  it('turns a right-drag release that asks more into a click menu: it stays open and a press outside closes it', () => {
+    const { result, land, send, session } = steppedSetup('rightDrag');
+    expect(press(result, 2, land)).toBe(true);
+    moveMouse(ORB.x, ORB.y);
+    releaseMouse(2, ORB.x, ORB.y);
+    expect(session()?.options.map((o) => o.id)).toEqual(['R', 'G']);
+    expect(send).not.toHaveBeenCalled();
+    act(() => {
+      fireEvent.pointerDown(document.body, { pointerType: 'mouse', button: 0 });
+    });
+    expect(session()).toBeNull();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('opens the pop-out on the step a single option asks, instead of acting on the click', () => {
+    const only: RadialOption = { id: 'X', label: 'Add X', icon: 'X' };
+    const onCommit = vi.fn((_card: RadialCardRef, option: RadialOption) => (option.id === 'X' ? NEXT : undefined));
+    const hook = renderHook(() => useRadialGestures({ enabled: true, moreLabel: 'More' }));
+    act(() => {
+      hook.result.current.registry.register({ options: () => [only], onCommit });
+    });
+    const card = cardElement(LAND_ID);
+    act(() => {
+      hook.result.current.claimCardClick({ target: card, clientX: CENTER.x, clientY: CENTER.y });
+    });
+    const { session } = hook.result.current.controller;
+    expect(session?.options.map((o) => o.id)).toEqual(['R', 'G']);
+    expect(session?.caption).toBe('Mana 2 of 2');
+    expect(session?.history).toHaveLength(0);
+    // The pick that asked more is not asked again.
+    expect(onCommit).toHaveBeenCalledOnce();
+  });
+
+  it('offers a source\'s first-step caption with its options', () => {
+    const hook = renderHook(() => useRadialGestures({ enabled: true, moreLabel: 'More' }));
+    act(() => {
+      hook.result.current.registry.register({ options: () => ({ options: OPTIONS, caption: 'Mana 1 of 2' }), onCommit: vi.fn() });
+    });
+    const card = cardElement(LAND_ID);
+    act(() => {
+      hook.result.current.claimCardClick({ target: card, clientX: CENTER.x, clientY: CENTER.y });
+    });
+    expect(hook.result.current.controller.session?.caption).toBe('Mana 1 of 2');
+    expect(hook.result.current.controller.session?.options).toHaveLength(3);
   });
 });

@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  RADIAL_BACK_RADIUS,
+  RADIAL_CAPTION_HEIGHT,
   RADIAL_CHIP_HEIGHT,
   RADIAL_CHIP_WIDTH,
   RADIAL_MAX_CHIPS,
   distance,
   layoutArcMenu,
+  layoutStepChrome,
   leftOrigin,
   optionRect,
   pickOrb,
@@ -336,5 +339,74 @@ describe('stepOrb', () => {
   it('returns null with no orbs and recovers from a stale index', () => {
     expect(stepOrb(null, 0, 1)).toBeNull();
     expect(stepOrb(7, 3, 1)).toBe(0);
+  });
+});
+
+describe('layoutStepChrome', () => {
+  const chrome = (anchor: RadialRect, wide: boolean[], bounds: RadialRect, back = true, caption = true) => {
+    const layout = layoutArcMenu(anchor, wide, bounds, SIZING);
+    return { layout, ...layoutStepChrome(anchor, layout, bounds, { caption, back }, SIZING) };
+  };
+
+  it('has neither Back nor caption on the first step', () => {
+    const result = chrome(CARD, [false, false], BOUNDS, false, false);
+    expect(result.back).toBeNull();
+    expect(result.backSide).toBeNull();
+    expect(result.caption).toBeNull();
+  });
+
+  it('puts Back beside the card, level with its centre, on the side the chips do not use', () => {
+    const withChips = chrome(CARD, [true, true], BOUNDS);
+    expect(withChips.layout.chipSide).toBe(1);
+    expect(withChips.backSide).toBe(-1);
+    expect(withChips.back!.y).toBe(rectCenter(CARD).y);
+    expect(withChips.back!.x).toBeLessThan(CARD.left);
+
+    const nearRight = { left: 800, top: 350, width: 100, height: 100 };
+    const flipped = chrome(nearRight, [true], { ...BOUNDS, width: 1000 });
+    expect(flipped.layout.chipSide).toBe(-1);
+    expect(flipped.backSide).toBe(1);
+    expect(flipped.back!.x).toBeGreaterThan(nearRight.left + nearRight.width);
+  });
+
+  it('puts Back on the left of a card with only round options, and flips right when the left has no room', () => {
+    expect(chrome(CARD, [false, false], BOUNDS).backSide).toBe(-1);
+    const atLeftEdge = { left: 10, top: 350, width: 100, height: 100 };
+    const result = chrome(atLeftEdge, [false, false], BOUNDS);
+    expect(result.backSide).toBe(1);
+    expect(result.back!.x - RADIAL_BACK_RADIUS).toBeGreaterThanOrEqual(atLeftEdge.left + atLeftEdge.width);
+  });
+
+  it('keeps Back inside a short play area, level with the card as far as the area allows', () => {
+    const short: RadialRect = { left: 0, top: 100, width: 1000, height: 200 };
+    const atBottom = { left: 450, top: 280, width: 100, height: 100 }; // centre y 330, below the area
+    const result = chrome(atBottom, [false], short);
+    const { back } = result;
+    expect(back!.y + RADIAL_BACK_RADIUS).toBeLessThanOrEqual(short.top + short.height - SIZING.viewportMargin);
+    expect(back!.y - RADIAL_BACK_RADIUS).toBeGreaterThanOrEqual(short.top + SIZING.viewportMargin);
+    // A card whose centre is inside the area keeps Back level with it.
+    expect(chrome({ left: 450, top: 150, width: 100, height: 100 }, [false], short).back!.y).toBe(200);
+  });
+
+  it('puts the caption just above the chips, and above the highlighted option label for an arc above the card', () => {
+    const chips = chrome(CARD, [true, true, true], BOUNDS);
+    const chipTop = Math.min(...chips.layout.options.map((o) => o.y - o.halfHeight!));
+    expect(chips.caption!.bottom).toBe(chipTop - 8);
+
+    const arc = chrome(CARD, [false, false, false], BOUNDS);
+    const orbTop = Math.min(...arc.layout.options.map((o) => o.y)) - SIZING.orbRadius;
+    expect(arc.layout.arcAbove).toBe(true);
+    expect(arc.caption!.bottom).toBeLessThan(orbTop - 8);
+    expect(arc.caption!.bottom).toBeGreaterThan(orbTop - 60);
+  });
+
+  it('sits above an arc that is below the card, over the card, and stays inside the area', () => {
+    const nearTop = { left: 450, top: 20, width: 100, height: 100 };
+    const below = chrome(nearTop, [false, false], BOUNDS);
+    expect(below.layout.arcAbove).toBe(false);
+    expect(below.caption!.bottom).toBeGreaterThanOrEqual(BOUNDS.top + SIZING.viewportMargin + RADIAL_CAPTION_HEIGHT);
+    const narrow: RadialRect = { left: 300, top: 0, width: 400, height: 800 };
+    const edge = chrome({ left: 310, top: 350, width: 100, height: 100 }, [false], narrow);
+    expect(edge.caption!.x).toBeGreaterThanOrEqual(narrow.left + SIZING.viewportMargin + 144);
   });
 });

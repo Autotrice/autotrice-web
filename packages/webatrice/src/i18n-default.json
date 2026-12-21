@@ -4649,13 +4649,16 @@
   },
   "RadialMenu": {
     "label": "Card actions",
-    "more": "More"
+    "more": "More",
+    "back": "Back"
   },
   "LandRadialMana": {
     "withEffects": "{option} ({effects})",
     "amountOf": "{amount} {mana}",
     "xOf": "X {mana} from counters",
-    "xAny": "X mana in any combination, from counters"
+    "xAny": "X mana in any combination, from counters",
+    "captionMana": "{card} · mana {index} of {total}",
+    "captionX": "{card} · choose X"
   },
   "SeatCard": {
     "faceDown": "Face-down card {id}",

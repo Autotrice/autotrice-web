@@ -631,13 +631,11 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     return {
       options: (ref) => {
         const card = cardFor(ref);
-        return card ? landRadialMana.provider(card) : null;
+        return card ? landRadialMana.step(card) : null;
       },
       onCommit: (ref, option) => {
         const card = cardFor(ref);
-        if (card) {
-          landRadialMana.onCommit(card, option);
-        }
+        return card ? landRadialMana.onCommit(card, option) : undefined;
       },
     };
   }, [landRadialMana, playerId]);

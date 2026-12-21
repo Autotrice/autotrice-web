@@ -1,4 +1,5 @@
-import type { RadialOption } from '../radialMenu.types';
+import { asRadialStep } from '../radialPaging';
+import type { RadialCommitResult, RadialOffer, RadialOption } from '../radialMenu.types';
 
 /** The card a gesture landed on, read from its `data-card-owner` / `data-card-zone` / `data-card-id`. */
 export interface RadialCardRef {
@@ -14,14 +15,16 @@ export interface RadialCardRef {
  */
 export interface RadialSource {
   /** Orbs for this card, or null (or empty) when this source has nothing for it. */
-  options: (card: RadialCardRef) => RadialOption[] | null;
-  /** The player released on (or clicked) one of this source's enabled orbs. */
-  onCommit: (card: RadialCardRef, option: RadialOption) => void;
+  options: (card: RadialCardRef) => RadialOffer | null;
+  /** The player released on (or clicked) one of this source's enabled orbs. A returned step is asked next, in the same pop-out. */
+  onCommit: (card: RadialCardRef, option: RadialOption) => RadialCommitResult;
 }
 
 export interface ResolvedRadialSource {
   source: RadialSource;
   options: RadialOption[];
+  /** What the first step asks, when the source says. */
+  caption?: string;
 }
 
 export interface RadialSourceRegistry {
@@ -45,9 +48,10 @@ export function createRadialSourceRegistry(): RadialSourceRegistry {
     },
     resolve: (card) => {
       for (const source of sources) {
-        const options = source.options(card);
-        if (options && options.length > 0) {
-          return { source, options };
+        const offer = source.options(card);
+        const step = offer ? asRadialStep(offer) : null;
+        if (step && step.options.length > 0) {
+          return { source, options: step.options, ...(step.caption ? { caption: step.caption } : {}) };
         }
       }
       return null;

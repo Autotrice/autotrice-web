@@ -195,6 +195,81 @@ export function layoutArcMenu(
   return { center, options, extent, arcAbove, chipSide };
 }
 
+/** Radius of the round Back button. */
+export const RADIAL_BACK_RADIUS = 20;
+/** Height reserved for the step caption (one line). */
+export const RADIAL_CAPTION_HEIGHT = 24;
+/** Widest the step caption grows; longer text is cut with an ellipsis. */
+export const RADIAL_CAPTION_WIDTH = 288;
+/** Room kept for the highlighted round option's label, which sits just above an arc that is above the card. */
+const ORB_LABEL_ROOM = 34;
+
+/** Where the step caption and the Back button go, for the options of a given layout. */
+export interface RadialStepChrome {
+  /** Centre of the Back button, or null on the first step. */
+  back: RadialPoint | null;
+  /** Which side of the card the Back button is on (-1 left, 1 right), or null without one. */
+  backSide: 1 | -1 | null;
+  /** The caption: its horizontal centre and the y of its bottom edge, or null without one. */
+  caption: { x: number; bottom: number } | null;
+}
+
+/**
+ * Where the caption and the Back button of a follow-up step go. The caption sits just above the arc and chips
+ * (above the highlighted option's label when the arc is above the card), kept inside `bounds`. The Back button sits
+ * beside the card, level with its centre, on the side the chip column does not use, and flips to the other side when
+ * that one has no room, so a short window or the hand tray cannot hide it.
+ */
+export function layoutStepChrome(
+  anchor: RadialRect,
+  layout: RadialLayout,
+  bounds: RadialRect,
+  { caption, back }: { caption: boolean; back: boolean },
+  sizing: RadialSizing = DEFAULT_RADIAL_SIZING,
+): RadialStepChrome {
+  const margin = sizing.viewportMargin;
+  const r = RADIAL_BACK_RADIUS;
+  let backPoint: RadialPoint | null = null;
+  let backSide: 1 | -1 | null = null;
+  if (back) {
+    const center = layout.center;
+    const leftX = anchor.left - CARD_GAP - r;
+    const rightX = rectRight(anchor) + CARD_GAP + r;
+    const fitsLeft = leftX - r >= bounds.left + margin;
+    const fitsRight = rightX + r <= rectRight(bounds) - margin;
+    const preferred: 1 | -1 = layout.chipSide === -1 ? 1 : -1;
+    const fits = (side: 1 | -1) => (side === 1 ? fitsRight : fitsLeft);
+    let side: 1 | -1 = preferred;
+    if (!fits(preferred)) {
+      side = fits(-preferred as 1 | -1)
+        ? (-preferred as 1 | -1)
+        : (leftX - bounds.left >= rectRight(bounds) - rightX ? -1 : 1);
+    }
+    const x = side === 1 ? rightX : leftX;
+    backSide = side;
+    backPoint = {
+      x: clampInto(x, bounds.left + margin + r, rectRight(bounds) - margin - r, x),
+      y: clampInto(center.y, bounds.top + margin + r, rectBottom(bounds) - margin - r, center.y),
+    };
+  }
+  let captionPoint: RadialStepChrome['caption'] = null;
+  if (caption) {
+    const hasArc = layout.options.some((option) => option.kind === 'orb');
+    const rects = layout.options.map((option) => optionRect(option, sizing));
+    if (rects.length === 0 || (hasArc && !layout.arcAbove)) {
+      rects.push(anchor);
+    }
+    const box = unionOf(rects);
+    const wantBottom = box.top - (hasArc && layout.arcAbove ? ORB_LABEL_ROOM + 6 : 8);
+    const half = RADIAL_CAPTION_WIDTH / 2;
+    captionPoint = {
+      x: clampInto(box.left + box.width / 2, bounds.left + margin + half, rectRight(bounds) - margin - half, rectCenter(bounds).x),
+      bottom: Math.max(wantBottom, bounds.top + margin + RADIAL_CAPTION_HEIGHT),
+    };
+  }
+  return { back: backPoint, backSide, caption: captionPoint };
+}
+
 /**
  * The option the pointer selects, or null.
  *
