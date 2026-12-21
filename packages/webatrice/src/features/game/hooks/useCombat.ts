@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { games, Phase, type Enriched } from '@autotrice/data';
 import { ZoneName } from '@autotrice/sockatrice';
@@ -127,6 +127,19 @@ export function useCombat(options: UseCombatOptions = {}): CombatApi {
   const players = game?.players;
   const localPlayerId = game?.localPlayerId;
   const isSpectator = game?.spectator ?? false;
+  const turnNumber = game?.turnNumber;
+
+  // A new step or turn starts a new set of declarations, so the pending force retries of the old
+  // one must not ride along on the next "Declare anyway". Only a change clears them: a component
+  // mounting mid-step (a context menu) must keep a retry the player is about to pick.
+  const stepKey = `${phase}:${activePlayerId}:${turnNumber}`;
+  const lastStepKey = useRef(stepKey);
+  useEffect(() => {
+    if (lastStepKey.current !== stepKey) {
+      lastStepKey.current = stepKey;
+      clearCombatForceRetry(gameId);
+    }
+  }, [gameId, stepKey]);
 
   const enabled = gameId != null && automate && started && !readOnly && !isSpectator && localPlayerId != null;
   const canDeclare = enabled
