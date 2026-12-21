@@ -1627,6 +1627,11 @@ describe('pairing, paid cost, ended statics, land limit and cast restriction for
     expect(msg.text).toBe(
       'Alice cast Bolt despite a cast restriction: Rule of Law: one spell per turn. It stays on the stack.');
   });
+
+  it('formatCastRestricted keeps the card id when the notice names one', () => {
+    expect(formatCastRestricted(game, 1, 'Bolt', 'why', 205).params).toEqual({ actor, cardName: 'Bolt', reason: 'why', cardId: 205 });
+    expect(formatCastRestricted(game, 1, '', 'why', -1).params).toEqual({ actor, cardName: '', reason: 'why' });
+  });
 });
 
 describe('library look, aura, phase stop, grouped offer and shortcut formatters', () => {
