@@ -2,6 +2,7 @@ import { act, fireEvent, screen, within } from '@testing-library/react';
 import { games, type Enriched } from '@autotrice/data';
 import { Event_GameLogNotice_NoticeType, Response_ResponseCode } from '@autotrice/sockatrice/generated';
 
+import { rememberNameImage, resetNameImagesForTests } from '@app/services';
 import { createMockWebClient, renderWithProviders } from '../../../../__test-utils__';
 import { buildSeatGameState, type SeatGameSpec } from '../../__test-utils__/seatFixtures';
 import { GameIdProvider } from '../ui/GameIdContext';
@@ -215,14 +216,54 @@ describe('UndoHistory tab', () => {
     expect(screen.getByTestId('undo-history-result')).toHaveTextContent(/Undid 1 of 3; stopped at Opt: cannot undo/);
   });
 
-  it('uses the card art crop as a spell row background and a themed default for other rows', () => {
-    renderHistory([entry(1, 'Lightning Bolt'), entry(2, '', { kind: 'combatDamage' })]);
-    expect(screen.getByTestId('undo-row-1')).toHaveAttribute('data-art', 'card');
-    const img = screen.getByTestId('undo-art-1');
-    expect(img.getAttribute('src')).toMatch(/art_crop/);
-    expect(img).toHaveAttribute('loading', 'lazy');
-    expect(screen.getByTestId('undo-row-2')).toHaveAttribute('data-art', 'default');
-    expect(screen.getByTestId('undo-row-2')).toHaveAttribute('data-row-kind', 'other');
-    expect(screen.queryByTestId('undo-art-2')).not.toBeInTheDocument();
+  describe('card art', () => {
+    const IDS: Record<string, string> = {
+      'Lightning Bolt': '11111111-1111-4111-8111-111111111111',
+      Forest: '22222222-2222-4222-8222-222222222222',
+      Opt: '33333333-3333-4333-8333-333333333333',
+    };
+    beforeEach(() => {
+      for (const [name, id] of Object.entries(IDS)) {
+        rememberNameImage(name, id);
+      }
+    });
+    afterEach(() => resetNameImagesForTests());
+
+    it('uses the card art crop as a spell row background and a themed default for other rows', () => {
+      renderHistory([entry(1, 'Lightning Bolt'), entry(2, '', { kind: 'combatDamage' })]);
+      expect(screen.getByTestId('undo-row-1')).toHaveAttribute('data-art', 'card');
+      const img = screen.getByTestId('undo-art-1');
+      expect(img.getAttribute('src')).toMatch(/art_crop/);
+      expect(img).toHaveAttribute('loading', 'lazy');
+      expect(screen.getByTestId('undo-row-2')).toHaveAttribute('data-art', 'default');
+      expect(screen.getByTestId('undo-row-2')).toHaveAttribute('data-row-kind', 'other');
+      expect(screen.queryByTestId('undo-art-2')).not.toBeInTheDocument();
+    });
+
+    it('uses the card art for cast, play, tap, untap and move rows, named by their label', () => {
+      renderHistory([
+        entry(1, 'Cast Lightning Bolt', { kind: 'action' }),
+        entry(2, 'Play Forest', { kind: 'action' }),
+        entry(3, 'Tap Forest', { kind: 'action' }),
+        entry(4, 'Untap Forest', { kind: 'action' }),
+        entry(5, 'Move Opt to the graveyard', { kind: 'action' }),
+      ]);
+      const expected = [IDS['Lightning Bolt'], IDS.Forest, IDS.Forest, IDS.Forest, IDS.Opt];
+      expected.forEach((id, i) => {
+        expect(screen.getByTestId(`undo-row-${i + 1}`)).toHaveAttribute('data-art', 'card');
+        expect(screen.getByTestId(`undo-art-${i + 1}`).getAttribute('src')).toContain(id);
+      });
+    });
+
+    it('keeps the default background for actions that name no single card', () => {
+      renderHistory([
+        entry(1, 'Play a card', { kind: 'action' }),
+        entry(2, 'Move 3 cards to hand', { kind: 'action' }),
+        entry(3, 'Draw', { kind: 'action' }),
+      ]);
+      for (const id of [1, 2, 3]) {
+        expect(screen.getByTestId(`undo-row-${id}`)).toHaveAttribute('data-art', 'default');
+      }
+    });
   });
 });

@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 
 import { ScryfallImageSize } from '@autotrice/data';
+import { useNameImages } from '@app/hooks';
 import { getScryfallUrlByExactName } from '@app/services';
 import { cx } from '@app/utils';
 
@@ -36,6 +37,8 @@ interface Props {
  */
 export default function UndoRowShell({ kind, testId, cardName, actor, disabled, inRange, rangeLabel, children }: Props) {
   const [failed, setFailed] = useState(false);
+  // The picture is looked up by name: draw again once the name resolves to a printing.
+  useNameImages();
   const art = cardName && !failed ? getScryfallUrlByExactName(cardName, ScryfallImageSize.ArtCrop) : undefined;
   return (
     <li

@@ -122,3 +122,30 @@ export function rewindButtonLabel(
   const approvers = rewindApprovers(range, localPlayerId);
   return approvers.length > 0 ? labels.ask(approvers.map(nameOf)) : labels.rewind;
 }
+
+const PLACEHOLDER = /^(a card|\d+ cards)$/;
+const ACTION_CARD_LABELS = [
+  /^(?:Cast|Play|Tap|Untap|Change) (.+)$/,
+  /^Move (.+) to (?:the battlefield|the graveyard|exile|hand|the library|the stack|\S+)$/,
+];
+
+/**
+ * The card an entry names, for its row art. The server sends no card id: a spell's label is the card name, and
+ * an action's label is "Cast X", "Play X", "Tap X", "Untap X", "Change X" or "Move X to <zone>". Hidden or
+ * multi-card labels ("a card", "3 cards") and every other kind name no single card.
+ */
+export function entryCardName(entry: Entry): string | undefined {
+  if (entry.kind === 'spell') {
+    return entry.label || undefined;
+  }
+  if (entry.kind !== 'action') {
+    return undefined;
+  }
+  for (const pattern of ACTION_CARD_LABELS) {
+    const name = pattern.exec(entry.label)?.[1];
+    if (name) {
+      return PLACEHOLDER.test(name) ? undefined : name;
+    }
+  }
+  return undefined;
+}

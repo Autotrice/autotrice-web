@@ -12,6 +12,7 @@ import { useGameId } from '../ui/GameIdContext';
 import { useGameReadOnly } from '../ui/GameReadOnlyContext';
 import { GAME_FOCUS_RING } from '../ui/focusRing';
 import {
+  entryCardName,
   groupHistory,
   nextEntryId,
   rewindButtonLabel,
@@ -319,8 +320,8 @@ function NodeRow({ node, rangeIds, open, nameOf, onToggle, nextOf, onPick, t }: 
     <>
       <UndoRowShell
         testId={`undo-row-${first.id}`}
-        kind={first.kind === 'spell' ? 'card' : 'other'}
-        cardName={first.kind === 'spell' ? first.label : undefined}
+        kind={entryCardName(first) ? 'card' : 'other'}
+        cardName={entryCardName(first)}
         actor={first.controllerPlayerId >= 0 ? nameOf(first.controllerPlayerId) : undefined}
         disabled={false}
         inRange={inRange}
@@ -363,8 +364,8 @@ function EntryRow({ entry, inRange, nameOf, nextOf, onPick, t }: {
   return (
     <UndoRowShell
       testId={`undo-row-${entry.id}`}
-      kind={entry.kind === 'spell' ? 'card' : 'other'}
-      cardName={entry.kind === 'spell' ? entry.label : undefined}
+      kind={entryCardName(entry) ? 'card' : 'other'}
+      cardName={entryCardName(entry)}
       actor={actor}
       disabled={false}
       inRange={inRange}
