@@ -88,9 +88,9 @@ describe('createLogContext', () => {
     });
 
     it('falls back to the custom-zone label with the raw name', () => {
-      expect(context.zoneLabelReveal('weird', true)).toBe("custom zone 'weird'");
-      expect(context.zoneLabelReveal('weird', false)).toBe("custom zone 'weird'");
-      expect(context.zoneLabelBare('weird')).toBe("custom zone 'weird'");
+      expect(context.zoneLabelReveal('weird', true)).toBe('custom zone \'weird\'');
+      expect(context.zoneLabelReveal('weird', false)).toBe('custom zone \'weird\'');
+      expect(context.zoneLabelBare('weird')).toBe('custom zone \'weird\'');
     });
   });
 
@@ -121,9 +121,9 @@ describe('createLogContext', () => {
       { own: true, position: 5, sourceCount: 5, from: ' from the bottom of their library' },
       { own: true, position: 2, sourceCount: 5, from: ' from their library' },
       { own: true, position: 2, sourceCount: 0, from: ' from their library' },
-      { own: false, position: 0, sourceCount: 5, from: " from the top of Bob's library" },
-      { own: false, position: 5, sourceCount: 5, from: " from the bottom of Bob's library" },
-      { own: false, position: 2, sourceCount: 5, from: " from Bob's library" },
+      { own: false, position: 0, sourceCount: 5, from: ' from the top of Bob\'s library' },
+      { own: false, position: 5, sourceCount: 5, from: ' from the bottom of Bob\'s library' },
+      { own: false, position: 2, sourceCount: 5, from: ' from Bob\'s library' },
     ];
     it.each(libraryCases)('describes a library source (own=$own, $position of $sourceCount)', ({ own, position, sourceCount, from }) => {
       const data = moved({ startZone: ZoneName.DECK, position, sourceCount, sourceOwner: own ? alice : bob });
@@ -132,14 +132,15 @@ describe('createLogContext', () => {
 
     const hiddenCases: { own: boolean; position: number; sourceCount: number; nameOverride: string }[] = [
       { own: true, position: 0, sourceCount: 5, nameOverride: 'the top card of their library' },
-      { own: false, position: 0, sourceCount: 5, nameOverride: "the top card of Bob's library" },
+      { own: false, position: 0, sourceCount: 5, nameOverride: 'the top card of Bob\'s library' },
       { own: true, position: 5, sourceCount: 5, nameOverride: 'the bottom card of their library' },
-      { own: false, position: 5, sourceCount: 5, nameOverride: "the bottom card of Bob's library" },
+      { own: false, position: 5, sourceCount: 5, nameOverride: 'the bottom card of Bob\'s library' },
     ];
-    it.each(hiddenCases)('names a hidden library card (own=$own, $position of $sourceCount)', ({ own, position, sourceCount, nameOverride }) => {
-      const data = moved({ startZone: ZoneName.DECK, position, sourceCount, sourceOwner: own ? alice : bob });
-      expect(context.fromContext(data, own, false)).toEqual({ nameOverride, from: '' });
-    });
+    it.each(hiddenCases)('names a hidden library card (own=$own, $position of $sourceCount)',
+      ({ own, position, sourceCount, nameOverride }) => {
+        const data = moved({ startZone: ZoneName.DECK, position, sourceCount, sourceOwner: own ? alice : bob });
+        expect(context.fromContext(data, own, false)).toEqual({ nameOverride, from: '' });
+      });
 
     it('keeps the plain library phrase for a hidden card at an unknown position', () => {
       const data = moved({ startZone: ZoneName.DECK, position: 2, sourceCount: 5 });
@@ -155,7 +156,7 @@ describe('createLogContext', () => {
       [ZoneName.SIDEBOARD, ' from sideboard'],
       [ZoneName.STACK, ' from the stack'],
       ['command', ' from the command zone'],
-      ['weird', " from custom zone 'weird'"],
+      ['weird', ' from custom zone \'weird\''],
     ];
     it.each(sourceZoneCases)('describes a %s source', (startZone, from) => {
       expect(context.fromContext(moved({ startZone }), true, true)).toEqual({ from });
