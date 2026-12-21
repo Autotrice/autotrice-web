@@ -7,6 +7,7 @@ import type {
   RevealRecipient,
   RevealSelection,
 } from './playerBoard.types';
+import type { PlayerSeat } from './usePlayerSeat';
 
 const card = (id: number, name: string): PlayerCardViewModel => ({ id: String(id), name, scryfallId: '' });
 
@@ -74,5 +75,10 @@ describe('playerBoard.types', () => {
       ((cardIds: readonly number[]) => void) | undefined
     >();
     expectTypeOf<PlayerBoardCommands['card']['createToken']>().returns.toEqualTypeOf<Promise<void>>();
+  });
+
+  it('exposes the last created token on the seat API', () => {
+    // lastToken is returned once; a duplicate key in the return object fails tsc (TS1117).
+    expectTypeOf<PlayerSeat>().toHaveProperty('lastToken');
   });
 });
