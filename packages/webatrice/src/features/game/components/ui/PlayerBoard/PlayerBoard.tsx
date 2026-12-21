@@ -39,7 +39,8 @@ function PlayerBoard(props: PlayerSeatProps) {
   const trayHost = useBoardTrayHost();
   const sharedStack = useSharedStackActive();
   const readOnly = useGameReadOnly();
-  const radialEnabled = useRadialActivationMode()?.radialEnabled ?? false;
+  // Only left-click opens a card's pop-out from a plain click; in every other mode the rail pill stays the visible route.
+  const radialOnClick = useRadialActivationMode()?.mode === 'leftClick';
   const {
     DRAW_ANIMATION_MS,
     activeManaChoice,
@@ -169,11 +170,14 @@ function PlayerBoard(props: PlayerSeatProps) {
 
         <PermanentActionBar />
 
-        {/* Undo lives in the tapped card's pop-out. The pill stays only where no card can offer it: the radial
-          menu is off, or the card has left the battlefield (a sacrificed Treasure). It sits with the mana choice
+        {/* Undo lives in the tapped card's pop-out. The pill stays wherever a click on the card cannot offer it: the
+          radial menu is not in left-click mode, the card has left the battlefield (a sacrificed Treasure), or another
+          seat owns it (the pop-out only serves this seat's own cards). It sits with the mana choice
           surface: the dialog wins the dock while a choice is open, and the pill takes over once it closes. */}
         {isSelf && !readOnly && lastServerMana
-        && (!radialEnabled || !battlefieldDisplayList.some((c) => c.id === lastServerMana.cardId)) && (
+        && !(radialOnClick && battlefieldDisplayList.some(
+          (c) => c.id === lastServerMana.cardId && (c.ownerPlayerId ?? playerId) === playerId,
+        )) && (
           <ManaUndoPill cardName={lastServerMana.cardName} onUndo={undoServerMana} />
         )}
 
