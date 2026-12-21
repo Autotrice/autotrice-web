@@ -96,7 +96,7 @@ jobs:
           # pushed and previewed mid-run is never seen as gone. An empty or
           # failed listing would mark every preview stale, so stop instead.
           git ls-remote --heads "https://x-access-token:$GH_TOKEN@github.com/$REPO.git" \
-            | sed 's#.*refs/heads/##' | sort -u > live-branches.txt
+            | cut -f2 | sed 's#^refs/heads/##' | sort -u > live-branches.txt
           if [ ! -s live-branches.txt ]; then
             echo "::error::No branches listed for $REPO; refusing to clean up" >&2
             exit 1
