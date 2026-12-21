@@ -29,8 +29,13 @@ export interface RadialSizing {
   orbRadius: number;
   /** Smallest clear gap between two neighbouring orbs. */
   orbGap: number;
-  /** The ring never gets smaller than this, so a few orbs still clear the card. */
+  /** The ring never gets smaller than this. */
   minRingRadius: number;
+  /**
+   * The ring also grows to reach the anchor's edge (half its longer side plus half an orb), so orbs
+   * sit around the card rather than on its art, but never past this for a huge (zoomed) anchor.
+   */
+  maxAnchorRadius: number;
   /** Space kept between the outermost orb edge and the viewport edge. */
   viewportMargin: number;
   /** Pointer within this distance of the centre selects nothing. */
@@ -49,6 +54,7 @@ export const DEFAULT_RADIAL_SIZING: RadialSizing = {
   orbRadius: 22,
   orbGap: 12,
   minRingRadius: 72,
+  maxAnchorRadius: 140,
   viewportMargin: 8,
   deadZone: 28,
   captureRadius: 56,
@@ -132,7 +138,8 @@ export function layoutRadialMenu(
   viewport: RadialViewport,
   sizing: RadialSizing = DEFAULT_RADIAL_SIZING,
 ): RadialLayout {
-  const radius = ringRadius(count, sizing);
+  const anchorRadius = Math.min(Math.max(anchor.width, anchor.height) / 2 + sizing.orbRadius / 2, sizing.maxAnchorRadius);
+  const radius = Math.max(ringRadius(count, sizing), anchorRadius);
   const center = clampCenter(rectCenter(anchor), radius, viewport, sizing);
   const orbs = orbAngles(count).map((angle) => ({
     x: center.x + radius * Math.cos(angle),
@@ -188,6 +195,15 @@ export function pickOrb(
     }
   }
   return nearestDistance <= sizing.captureRadius ? nearest : null;
+}
+
+/**
+ * Whether the pointer has travelled out of the dead zone around where the gesture started. Until it
+ * has, nothing may be picked: clamping can move the ring centre so that an orb sits right next to
+ * the press point, and a release without moving must still cancel.
+ */
+export function leftOrigin(point: RadialPoint, origin: RadialPoint, deadZone: number): boolean {
+  return distance(point, origin) >= deadZone;
 }
 
 /**

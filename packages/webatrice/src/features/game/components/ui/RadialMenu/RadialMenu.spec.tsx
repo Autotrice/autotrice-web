@@ -101,9 +101,18 @@ describe('RadialMenu', () => {
     expect(screen.getByRole('menu')).toHaveAttribute('aria-activedescendant', orbs[1].id);
   });
 
-  it('makes the first selection from the pointer given to open', () => {
-    setup();
+  it('picks nothing until the pointer leaves the press point, even with an orb right there', () => {
+    const { onCommit, onCancel } = setup();
     open(LAND, { pointer: layout.orbs[2] });
+    act(() => controller.move(layout.orbs[2]));
+    expect(screen.getAllByRole('menuitem')[2]).not.toHaveAttribute('data-highlighted');
+    act(() => controller.commit());
+    expect(onCommit).not.toHaveBeenCalled();
+    expect(onCancel).toHaveBeenCalledTimes(1);
+
+    open(LAND, { pointer: layout.orbs[2] });
+    act(() => controller.move(layout.center));
+    act(() => controller.move(layout.orbs[2]));
     expect(screen.getAllByRole('menuitem')[2]).toHaveAttribute('data-highlighted', 'true');
   });
 
@@ -183,7 +192,8 @@ describe('RadialMenu', () => {
     expect(onCancel).toHaveBeenCalledTimes(1);
     await expectClosed();
 
-    open(LAND, { captureElement: capture, pointer: layout.orbs[0] });
+    open(LAND, { captureElement: capture });
+    act(() => controller.move(layout.orbs[0]));
     act(() => controller.commit());
     act(() => {
       capture.dispatchEvent(new Event('lostpointercapture'));
@@ -202,13 +212,50 @@ describe('RadialMenu', () => {
     await expectClosed();
   });
 
-  it('cancels a menu still open when another opens', () => {
+  it('cancels a menu still open when another opens, and hides the closing one', async () => {
     const { onCancel } = setup();
     open();
     open({ id: 'other', colors: ['R', 'G'] });
     expect(onCancel).toHaveBeenCalledWith(LAND);
+    // The closing ring may still be animating out, but it is hidden from assistive tech.
+    expect(screen.getAllByRole('menu')).toHaveLength(1);
     expect(screen.getAllByRole('menuitem').map((orb) => orb.getAttribute('aria-label')))
       .toEqual(['Add R', 'Add G']);
+    await waitFor(() => expect(screen.getAllByTestId('radial-menu')).toHaveLength(1));
+  });
+
+  it('gives focus back to the original element after a menu replaced another', async () => {
+    setup();
+    const outside = screen.getByRole('button', { name: 'outside' });
+    outside.focus();
+    open();
+    open({ id: 'other', colors: ['R', 'G'] });
+    expect(screen.getByRole('menu')).toHaveFocus();
+    act(() => controller.cancel());
+    await expectClosed();
+    expect(outside).toHaveFocus();
+  });
+
+  it('leaves focus alone when opened with takeFocus false, and Escape still cancels', async () => {
+    const { onCancel } = setup();
+    const outside = screen.getByRole('button', { name: 'outside' });
+    outside.focus();
+    open(LAND, { takeFocus: false });
+    expect(outside).toHaveFocus();
+    fireEvent.keyDown(outside, { key: 'Escape' });
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    await expectClosed();
+    expect(outside).toHaveFocus();
+  });
+
+  it('cancels when focus moves out of the menu, and leaves focus where it went', async () => {
+    const { onCancel } = setup();
+    open();
+    const outside = screen.getByRole('button', { name: 'outside' });
+    act(() => outside.focus());
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    await expectClosed();
+    expect(outside).toHaveFocus();
   });
 
   it('steps with the arrow keys and commits with Enter', () => {

@@ -4,7 +4,9 @@ import { registerEscape } from '../../../hooks/escapeStack';
 import {
   DEFAULT_RADIAL_SIZING,
   layoutRadialMenu,
+  leftOrigin,
   pickOrb,
+  rectCenter,
   stepOrb,
   type RadialPoint,
   type RadialRect,
@@ -95,25 +97,22 @@ export function useRadialMenu<TCard>({
     callbacksRef.current.onCommit(current.card, option);
   }, [cancel, close]);
 
-  const setHighlighted = useCallback((highlighted: number | null) => {
-    const current = sessionRef.current;
-    if (!current || current.highlighted === highlighted) {
-      return;
-    }
-    write({ ...current, highlighted });
-  }, [write]);
-
   const open = useCallback((card: TCard, anchor: RadialRect, openOptions: RadialOpenOptions = {}) => {
     const options = callbacksRef.current.provider(card);
     if (!options || options.length === 0) {
       return false;
     }
+    const { sizing: currentSizing } = callbacksRef.current;
+    // Focus to give back on close. When this open replaces a menu, keep what that one would have
+    // restored instead of the replaced menu itself.
+    const active = document.activeElement;
+    const focused = active instanceof HTMLElement && active !== document.body && !active.closest('[data-radial-menu]')
+      ? active
+      : null;
+    const returnFocus = sessionRef.current ? sessionRef.current.returnFocus : focused;
     // A new open replaces any menu still showing; that one closes as a cancel.
     cancel();
-    const layout = layoutRadialMenu(anchor, options.length, viewportSize(), callbacksRef.current.sizing);
-    const highlighted = openOptions.pointer
-      ? pickOrb(openOptions.pointer, layout, null, callbacksRef.current.sizing)
-      : null;
+    const layout = layoutRadialMenu(anchor, options.length, viewportSize(), currentSizing);
     openCountRef.current += 1;
     const { captureElement } = openOptions;
     if (captureElement) {
@@ -121,30 +120,49 @@ export function useRadialMenu<TCard>({
       captureElement.addEventListener('lostpointercapture', onLost);
       captureCleanupRef.current = () => captureElement.removeEventListener('lostpointercapture', onLost);
     }
-    write({ card, anchor, options, layout, highlighted, openId: openCountRef.current });
+    write({
+      card,
+      anchor,
+      options,
+      layout,
+      highlighted: null,
+      openId: openCountRef.current,
+      sizing: currentSizing,
+      origin: openOptions.pointer ?? rectCenter(anchor),
+      armed: false,
+      takeFocus: openOptions.takeFocus ?? true,
+      returnFocus,
+    });
     return true;
   }, [cancel, write]);
 
   const move = useCallback((point: RadialPoint) => {
     const current = sessionRef.current;
-    if (current) {
-      setHighlighted(pickOrb(point, current.layout, current.highlighted, callbacksRef.current.sizing));
+    if (!current) {
+      return;
     }
-  }, [setHighlighted]);
+    const armed = current.armed || leftOrigin(point, current.origin, current.sizing.deadZone);
+    const highlighted = armed ? pickOrb(point, current.layout, current.highlighted, current.sizing) : null;
+    if (armed !== current.armed || highlighted !== current.highlighted) {
+      write({ ...current, armed, highlighted });
+    }
+  }, [write]);
 
   const highlight = useCallback((index: number | null) => {
     const current = sessionRef.current;
     if (current && (index === null || (index >= 0 && index < current.options.length))) {
-      setHighlighted(index);
+      if (current.highlighted !== index || !current.armed) {
+        write({ ...current, armed: true, highlighted: index });
+      }
     }
-  }, [setHighlighted]);
+  }, [write]);
 
   const step = useCallback((direction: 1 | -1) => {
     const current = sessionRef.current;
     if (current) {
-      setHighlighted(stepOrb(current.highlighted, current.options.length, direction));
+      write({ ...current, armed: true, highlighted: stepOrb(current.highlighted, current.options.length, direction) });
     }
-  }, [setHighlighted]);
+  }, [write]);
 
   const isOpen = session !== null;
 
@@ -161,8 +179,9 @@ export function useRadialMenu<TCard>({
     const onResize = () => {
       const current = sessionRef.current;
       if (current) {
-        const layout = layoutRadialMenu(current.anchor, current.options.length, viewportSize(), callbacksRef.current.sizing);
-        write({ ...current, layout });
+        const layout = layoutRadialMenu(current.anchor, current.options.length, viewportSize(), current.sizing);
+        // The orbs moved under the pointer; let the next move pick again.
+        write({ ...current, layout, highlighted: null });
       }
     };
     window.addEventListener('blur', onBlur);

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import type { RadialLayout, RadialPoint, RadialRect } from './radialGeometry';
+import type { RadialLayout, RadialPoint, RadialRect, RadialSizing } from './radialGeometry';
 
 /** One orb of the radial menu. */
 export interface RadialOption {
@@ -29,8 +29,17 @@ export interface RadialOpenOptions {
    * it loses capture (unless a commit or cancel already closed it).
    */
   captureElement?: Element | null;
-  /** Where the pointer is now; the first selection is made from it. */
+  /**
+   * Where the gesture started (the press point). Nothing is picked until the pointer has moved out of
+   * the dead zone around it. Defaults to the anchor centre.
+   */
   pointer?: RadialPoint;
+  /**
+   * Move keyboard focus to the menu so arrows, Enter and Escape work there (default true). A mode
+   * that opens without a deliberate press, such as hover, should pass false so it never takes focus
+   * from, say, the chat input.
+   */
+  takeFocus?: boolean;
 }
 
 /** Snapshot of an open menu, for rendering. */
@@ -44,6 +53,14 @@ export interface RadialMenuSession<TCard> {
   highlighted: number | null;
   /** Bumps on every open, so a reopen on the same card remounts cleanly. */
   openId: number;
+  sizing: RadialSizing;
+  /** Where the gesture started; see `RadialOpenOptions.pointer`. */
+  origin: RadialPoint;
+  /** The pointer has left the dead zone around `origin` (or the keyboard has picked). */
+  armed: boolean;
+  takeFocus: boolean;
+  /** Focus goes back here when the menu closes: what had focus before the first of a run of opens. */
+  returnFocus: HTMLElement | null;
 }
 
 /** What `useRadialMenu` returns: the open session plus the lifecycle the activation modes drive. */

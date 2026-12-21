@@ -1,18 +1,14 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, type FocusEvent, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useIsPresent, useReducedMotionConfig } from 'motion/react';
 import { cx } from '@app/utils';
 
-import { GAME_FOCUS_RING } from '../focusRing';
-import { DEFAULT_RADIAL_SIZING, type RadialSizing } from './radialGeometry';
 import type { RadialMenuController, RadialMenuSession } from './radialMenu.types';
 
 export interface RadialMenuProps<TCard> {
   controller: RadialMenuController<TCard>;
   /** Accessible name of the menu, e.g. "Tap for mana". */
   label: string;
-  /** Must match the sizing given to `useRadialMenu`. */
-  sizing?: RadialSizing;
 }
 
 /** Scale of the highlighted orb. */
@@ -23,19 +19,11 @@ const HIGHLIGHT_SCALE = 1.25;
  * portal at `position: fixed` (like PermanentActionBar). The gesture that drives it lives elsewhere;
  * this only shows `controller.session` and offers keyboard and click access to the same lifecycle.
  */
-export default function RadialMenu<TCard>({ controller, label, sizing = DEFAULT_RADIAL_SIZING }: RadialMenuProps<TCard>) {
+export default function RadialMenu<TCard>({ controller, label }: RadialMenuProps<TCard>) {
   const { session } = controller;
   return createPortal(
     <AnimatePresence>
-      {session && (
-        <RadialMenuRing
-          key={session.openId}
-          session={session}
-          controller={controller}
-          label={label}
-          sizing={sizing}
-        />
-      )}
+      {session && <RadialMenuRing key={session.openId} session={session} controller={controller} label={label} />}
     </AnimatePresence>,
     document.body,
   );
@@ -45,45 +33,58 @@ interface RadialMenuRingProps<TCard> {
   session: RadialMenuSession<TCard>;
   controller: RadialMenuController<TCard>;
   label: string;
-  sizing: RadialSizing;
 }
 
-function RadialMenuRing<TCard>({ session, controller, label, sizing }: RadialMenuRingProps<TCard>) {
+function RadialMenuRing<TCard>({ session, controller, label }: RadialMenuRingProps<TCard>) {
   const reduceMotion = useReducedMotionConfig() ?? false;
+  // False while the exit animation runs; a closing ring must not act on a menu that opened after it.
+  const isPresent = useIsPresent();
   const menuRef = useRef<HTMLDivElement>(null);
   const idPrefix = useId();
-  const { layout, options, highlighted } = session;
+  const { layout, options, highlighted, sizing, takeFocus, returnFocus } = session;
   const extent = layout.radius + sizing.orbRadius;
   const size = extent * 2;
   const transition = reduceMotion ? { duration: 0 } : { type: 'spring' as const, stiffness: 520, damping: 32 };
 
-  const isPresent = useIsPresent();
-  const previousFocusRef = useRef<HTMLElement | null>(null);
-
-  // Hand focus back to where it was, but only if it is still on the menu (or was dropped to body).
+  // Hand focus back, but only if it is still on this menu (or was dropped to body): a menu that
+  // replaced this one, or a click elsewhere, keeps it.
+  const restoredRef = useRef(false);
   const restoreFocus = useCallback(() => {
-    const previous = previousFocusRef.current;
-    previousFocusRef.current = null;
+    if (restoredRef.current) {
+      return;
+    }
+    restoredRef.current = true;
     const focused = document.activeElement;
     const focusIsOurs = focused === null || focused === document.body || !!menuRef.current?.contains(focused);
-    if (previous && previous.isConnected && focusIsOurs) {
-      previous.focus({ preventScroll: true });
+    if (returnFocus && returnFocus.isConnected && focusIsOurs) {
+      returnFocus.focus({ preventScroll: true });
     }
-  }, []);
+  }, [returnFocus]);
 
   // Take focus so the arrow keys work. Layout effect: its cleanup runs before the node is removed.
   useLayoutEffect(() => {
-    previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (!takeFocus) {
+      return undefined;
+    }
     menuRef.current?.focus({ preventScroll: true });
     return restoreFocus;
-  }, [restoreFocus]);
+  }, [takeFocus, restoreFocus]);
 
   // Closing starts the exit animation; give focus back now rather than when it ends.
   useEffect(() => {
-    if (!isPresent) {
+    if (!isPresent && takeFocus) {
       restoreFocus();
     }
-  }, [isPresent, restoreFocus]);
+  }, [isPresent, takeFocus, restoreFocus]);
+
+  // Tab or a click elsewhere took focus out of the open menu: the keys no longer reach it, so close.
+  const onBlur = (event: FocusEvent<HTMLDivElement>) => {
+    const next = event.relatedTarget;
+    if (isPresent && takeFocus && !(next instanceof Node && event.currentTarget.contains(next))) {
+      restoredRef.current = true;
+      controller.cancel();
+    }
+  };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (!isPresent) {
@@ -124,7 +125,11 @@ function RadialMenuRing<TCard>({ session, controller, label, sizing }: RadialMen
       aria-activedescendant={highlighted === null ? undefined : orbId(highlighted)}
       tabIndex={-1}
       data-testid="radial-menu"
+      data-radial-menu=""
+      aria-hidden={isPresent ? undefined : true}
+      inert={!isPresent}
       onKeyDown={onKeyDown}
+      onBlur={onBlur}
       onPointerDown={(event) => event.stopPropagation()}
       onContextMenu={(event) => event.preventDefault()}
       initial={{ opacity: 0, scale: reduceMotion ? 1 : 0.6 }}
@@ -186,8 +191,6 @@ function RadialMenuRing<TCard>({ session, controller, label, sizing }: RadialMen
             aria-disabled={option.disabled || undefined}
             data-highlighted={isActive || undefined}
             title={option.disabled && option.disabledReason ? option.disabledReason : option.label}
-            // A closing ring must not act on a menu that opened after it.
-            onPointerEnter={isPresent ? () => controller.highlight(index) : undefined}
             onClick={isPresent ? () => {
               controller.highlight(index);
               controller.commit();
@@ -207,7 +210,6 @@ function RadialMenuRing<TCard>({ session, controller, label, sizing }: RadialMen
               'bg-bg-surface shadow-glow board-motion transition-colors',
               isActive ? 'border-accent' : 'border-border-strong',
               option.disabled && 'cursor-not-allowed opacity-50',
-              GAME_FOCUS_RING,
             )}
           >
             {option.icon}

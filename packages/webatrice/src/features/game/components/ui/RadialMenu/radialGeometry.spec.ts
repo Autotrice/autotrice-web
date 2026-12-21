@@ -6,6 +6,7 @@ import {
   clampCenter,
   distance,
   layoutRadialMenu,
+  leftOrigin,
   orbAngles,
   pickOrb,
   rectCenter,
@@ -19,6 +20,7 @@ const SIZING: RadialSizing = {
   orbRadius: 20,
   orbGap: 10,
   minRingRadius: 60,
+  maxAnchorRadius: 120,
   viewportMargin: 8,
   deadZone: 25,
   captureRadius: 50,
@@ -93,6 +95,13 @@ describe('layoutRadialMenu', () => {
     const layout = layoutRadialMenu(CARD, 12, VIEWPORT, SIZING);
     expect(layout.radius).toBeGreaterThan(SIZING.minRingRadius);
     expect(distance(layout.orbs[0], layout.orbs[1])).toBeCloseTo(2 * SIZING.orbRadius + SIZING.orbGap);
+  });
+
+  it('grows the ring to clear a tall card, up to a cap', () => {
+    const tall = { left: 450, top: 300, width: 100, height: 140 };
+    expect(layoutRadialMenu(tall, 2, VIEWPORT, SIZING).radius).toBe(70 + SIZING.orbRadius / 2);
+    const zoomed = { left: 300, top: 100, width: 400, height: 600 };
+    expect(layoutRadialMenu(zoomed, 2, VIEWPORT, SIZING).radius).toBe(SIZING.maxAnchorRadius);
   });
 
   it('uses the default sizing when none is given', () => {
@@ -208,6 +217,25 @@ describe('pickOrb', () => {
     it('ignores an out-of-range current index', () => {
       expect(pickOrb(up, layout, 9, SIZING)).toBe(0);
     });
+  });
+});
+
+describe('leftOrigin', () => {
+  it('is false until the pointer leaves the dead zone around the press point', () => {
+    const origin = { x: 100, y: 100 };
+    expect(leftOrigin(origin, origin, 25)).toBe(false);
+    expect(leftOrigin({ x: 124, y: 100 }, origin, 25)).toBe(false);
+    expect(leftOrigin({ x: 125, y: 100 }, origin, 25)).toBe(true);
+  });
+
+  it('guards a press near an edge, where clamping puts an orb beside the card', () => {
+    // A card on the bottom row: the ring moves up, so its bottom orb lands near the card centre.
+    const card = { left: 450, top: 740, width: 20, height: 20 };
+    const press = rectCenter(card);
+    const layout = layoutRadialMenu(card, 2, VIEWPORT, SIZING);
+    expect(layout.center.y).toBeLessThan(press.y);
+    expect(pickOrb(press, layout, null, SIZING)).toBe(1);
+    expect(leftOrigin(press, press, SIZING.deadZone)).toBe(false);
   });
 });
 
