@@ -77,7 +77,8 @@ describe('the board from the keyboard', () => {
     await vi.waitFor(() => expect(game.moveCard).toHaveBeenCalledTimes(1), { timeout: 5000 });
     expect(vi.mocked(game.moveCard).mock.calls[0][1]).toMatchObject({
       startZone: ZoneName.HAND,
-      targetZone: ZoneName.STACK,
+      // A basic land is played to the battlefield, never cast, even before its card data loads (#2071).
+      targetZone: ZoneName.TABLE,
       cardsToMove: { card: [expect.objectContaining({ cardId: ISLAND.id })] },
     });
   });
