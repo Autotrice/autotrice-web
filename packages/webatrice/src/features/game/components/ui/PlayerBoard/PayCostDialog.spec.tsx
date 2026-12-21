@@ -275,11 +275,13 @@ describe('PayCostDialog', () => {
       onChoose,
       onDismiss,
       onCancel,
+      onConfirm = vi.fn(),
       choice = { cardId: '10', cardName: 'Hallowed Fountain', options: ['W', 'U'], amount: 1 },
     }: {
       onChoose: ManaChoiceProps['onChoose'];
       onDismiss: () => void;
       onCancel: () => void;
+      onConfirm?: () => void;
       choice?: ManaChoiceProps['choice'];
     }) {
       const [payOpen, setPayOpen] = useState(true);
@@ -289,7 +291,10 @@ describe('PayCostDialog', () => {
             <PayCostDialog
               cardName="Swords"
               plan={plan()}
-              onConfirm={vi.fn()}
+              onConfirm={() => {
+                onConfirm();
+                setPayOpen(false);
+              }}
               onPayByHand={() => setPayOpen(false)}
               onCancel={() => {
                 onCancel();
@@ -333,6 +338,23 @@ describe('PayCostDialog', () => {
 
       fireEvent.keyDown(window, { key: 'b' });
       expect(onChoose).toHaveBeenCalledWith('B');
+    });
+
+    it('does not deadlock a payment that needs a colour mid-pay: the panel pays, then the colour is asked', () => {
+      const onChoose = vi.fn();
+      const onConfirm = vi.fn();
+      render(<BothSurfaces onChoose={onChoose} onDismiss={vi.fn()} onCancel={vi.fn()} onConfirm={onConfirm} />);
+
+      // The colour choice waits behind the panel instead of blocking the payment.
+      expect(screen.queryByTestId('mana-choice-dialog')).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'PayCostDialog.confirm' }));
+      expect(onConfirm).toHaveBeenCalledTimes(1);
+
+      // Once the payment closes the panel, the pending colour choice is still answerable.
+      expect(screen.queryByTestId('pay-cost-dialog')).not.toBeInTheDocument();
+      expect(screen.getByTestId('mana-choice-dialog')).toBeInTheDocument();
+      fireEvent.keyDown(window, { key: 'u' });
+      expect(onChoose).toHaveBeenCalledWith('U');
     });
 
     it('keeps the X picker intact when the cost panel closes', () => {
