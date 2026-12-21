@@ -576,6 +576,13 @@ describe('battlefield card menu actions', () => {
     expect(wire(game)).toEqual([['createToken', { ...clone('Wall', '0/4', 2), annotation: 'note' }]]);
   });
 
+  it('copies a face-down card as a nameless face-down 2/2, never its real name', () => {
+    const { game } = renderGame();
+    openContextMenu(cardEl(MORPH.id, 'battlefield'));
+    chooseMenuPath('Copy');
+    expect(wire(game)).toEqual([['createToken', faceDownClone()]]);
+  });
+
   it('keeps a refused move rolled back and toasts the refusal', () => {
     const { game } = renderGame();
     hoisted.pushToast.mockClear();
