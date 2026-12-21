@@ -7,7 +7,7 @@ import type { SeatSelection } from '../../../hooks/useSeatSelection';
 import { makeCardKey, parseCardKey } from '../../../utils/CardRegistry/CardRegistryContext';
 import {
   resolveCardTableRow,
-  isLandFrontFace,
+  handDragIsLand,
   playedCardFields,
   tableRowToGridY,
   type PlayedCardMeta,
@@ -49,6 +49,8 @@ export function playCardMove(
     fromStack?: boolean;
     /** Face the card is cast or played as; omitted plays the front face. */
     activeFace?: string;
+    /** The card's name: a basic land is a land by name when its metadata has not loaded. */
+    cardName?: string;
   } = {},
 ): { card: SeatMoveCard; to: SeatMoveDestination } {
   const move = playFrontCardMove(cardId, meta, options);
@@ -62,19 +64,25 @@ export function playCardMove(
 function playFrontCardMove(
   cardId: number,
   meta: PlayCardMeta | undefined,
-  { faceDown = false, playToStack = false, fromStack = false }: {
+  { faceDown = false, playToStack = false, fromStack = false, cardName }: {
     faceDown?: boolean;
     playToStack?: boolean;
     fromStack?: boolean;
+    cardName?: string;
   } = {},
 ): { card: SeatMoveCard; to: SeatMoveDestination } {
-  const tableRow = resolveCardTableRow(meta);
+  const isLand = handDragIsLand(meta, cardName);
+  // A basic land known only by its name (no row, no type line yet) goes to the land row.
+  const tableRow = isLand && meta?.tableRow == null && !meta?.typeLine ? 0 : resolveCardTableRow(meta);
   if (!faceDown && fromStack && tableRow === 3) {
     return { card: cardId, to: { zone: ZoneName.GRAVE, index: 'end' } };
   }
   // A land play never uses the stack, whatever row the database files the card under (a land creature is
-  // stored in the creature row).
-  if (!faceDown && !fromStack && !isLandFrontFace(meta) && (playToStack ? tableRow !== 0 : tableRow === 3)) {
+  // stored in the creature row). Only a card known to be a non-land is cast: metadata that has not loaded yet
+  // (#2071: an Island played from the hand menu before its lookup finished) is unknown, and an unknown card is
+  // put onto the battlefield, where the player can still move it, rather than cast.
+  if (!faceDown && !fromStack && isLand === false
+    && (playToStack ? tableRow !== 0 : tableRow === 3)) {
     return { card: cardId, to: { zone: ZoneName.STACK, index: 'end' } };
   }
   const fields = playedCardFields(meta, faceDown);
@@ -91,7 +99,7 @@ export function playCardMoves(
 ): { card: SeatMoveCard; to: SeatMoveDestination }[] {
   return [...cards]
     .sort((a, b) => Number(b.id) - Number(a.id))
-    .map((c) => playCardMove(Number(c.id), cardMeta(c.name), options));
+    .map((c) => playCardMove(Number(c.id), cardMeta(c.name), { ...options, cardName: c.name }));
 }
 
 export function selectedHiddenZoneCards(
@@ -211,6 +219,7 @@ export function resolveHandOrZoneCardMenu(deps: HandOrZoneCardMenuDeps): SeatCar
         const { card, to } = playCardMove(Number(c.id), meta, {
           playToStack: deps.playToStack,
           activeFace: face.name,
+          cardName: face.name,
         });
         deps.moveCards?.(zone, [card], to);
       }

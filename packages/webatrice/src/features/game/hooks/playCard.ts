@@ -105,7 +105,7 @@ export async function autoPlayCard(args: {
     const placement = await readCardPlacement(card.name);
     const tablerow = resolveCardTableRow(placement);
     // A land play never uses the stack, whatever row the database files the card under.
-    if (isLandFrontFace(placement) || tablerow === TABLEROW_LAND || (!playToStack && tablerow !== STACK_TABLE_ROW)) {
+    if (isLandFrontFace(placement, card.name) || tablerow === TABLEROW_LAND || (!playToStack && tablerow !== STACK_TABLE_ROW)) {
       return playCardViaTableRow(args);
     }
     webClient.request.game.moveCard(gameId, {
