@@ -142,10 +142,18 @@ export interface CommanderCounterViewModel {
   count: number;
 }
 
+export interface PlayerNamedCounterViewModel {
+  id: number;
+  name: string;
+  count: number;
+}
+
 export interface PlayerCounterViewModel {
   life: { id: number; value: number } | undefined;
   mana: Partial<Record<ManaSymbol, { id: number; count: number }>> | undefined;
   commander?: readonly CommanderCounterViewModel[];
+  /** Every other named counter the server sends (energy, experience, ticket, rad, ...), sorted by name. */
+  named?: readonly PlayerNamedCounterViewModel[];
 }
 
 export interface PlayerBoardPermissions {

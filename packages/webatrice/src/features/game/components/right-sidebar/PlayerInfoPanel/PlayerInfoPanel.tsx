@@ -11,6 +11,7 @@ import { makeCardKey, useCardRegistry } from '../../../utils/CardRegistry/CardRe
 import { usePlayerSeatContext } from '../../ui/PlayerBoard/PlayerSeatContext';
 import CommanderCounters from './CommanderCounters';
 import MechanicIndicators from './MechanicIndicators';
+import PlayerNamedCounters from './PlayerNamedCounters';
 import { useCardPreviewActions } from '../../ui/CardPreviewContext';
 import { cardImageUrlByIdOrExactName } from '@app/services';
 import { cx } from '@app/utils';
@@ -536,6 +537,7 @@ export default function PlayerInfoPanel() {
           })}
         </div>
         <CommanderCounters />
+        <PlayerNamedCounters />
         <MechanicIndicators />
         <ZoneStack />
       </div>
