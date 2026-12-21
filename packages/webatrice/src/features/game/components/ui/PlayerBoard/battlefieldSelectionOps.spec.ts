@@ -138,6 +138,11 @@ describe('cloneSource and sameSlotIds', () => {
     expect(cloneSource(B)).toEqual({ name: 'Card 2', providerId: 'p2', color: '', pt: '', annotation: '', y: 0 });
   });
 
+  it('clones a face-down card as a nameless face-down 2/2 on its row (#644)', () => {
+    const hidden = bf('4', { faceDown: true, pt: '5/5', color: 'g', annotation: 'morph', slot: { row: 1, col: 0 } });
+    expect(cloneSource(hidden)).toEqual({ name: '', providerId: '', color: '', pt: '2/2', annotation: '', y: 1, faceDown: true });
+  });
+
   it('collects the cards on the anchor\'s row or column', () => {
     const below = bf('4', { slot: { row: 2, col: 4 } });
     expect(sameSlotIds([...BOARD, below], A, 'row')).toEqual(new Set(['1', '2']));
