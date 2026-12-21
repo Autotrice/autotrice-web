@@ -166,9 +166,9 @@ export default defineConfig({
     vmMemoryLimit: '600MB',
     maxWorkers: '75%',
     testTimeout: 15000,
-    // The board-style specs (Game.boardMotion, Game.motionOwners) compile Tailwind once per file in their first
-    // beforeEach (mountBoardStyles); on a loaded CI runner that has taken over 10 s (the default) and failed the hook.
-    hookTimeout: 30000,
+    // The board-style specs (Game.boardMotion, Game.motionOwners) inject a stylesheet compiled once per run
+    // by this global setup, so their per-file hook is just a file read.
+    globalSetup: ['./src/__test-utils__/boardStyles.ts'],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'html', 'json-summary'],
