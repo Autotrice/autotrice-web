@@ -10,13 +10,36 @@ import {
 
 describe('Scryfall image URLs', () => {
   describe('getScryfallUrlById', () => {
-    it('builds a /cards/{id} image URL with the default small size', () => {
+    const ID = '0aeebaf5-8c7d-4636-9e82-8c27447861f7';
+    const cdn = (size: string, id = ID, ext = 'jpg') =>
+      `https://cards.scryfall.io/${size}/front/${id[0]}/${id[1]}/${id}.${ext}`;
+
+    it('builds a CDN URL with the default small size for a Scryfall id', () => {
+      expect(getScryfallUrlById(ID)).toBe(cdn('small'));
+    });
+
+    it.each([
+      [ScryfallImageSize.Small, 'small'],
+      [ScryfallImageSize.Normal, 'normal'],
+      [ScryfallImageSize.Large, 'large'],
+      [ScryfallImageSize.ArtCrop, 'art_crop'],
+      [ScryfallImageSize.BorderCrop, 'border_crop'],
+    ])('honors size %s', (size, segment) => {
+      expect(getScryfallUrlById(ID, size)).toBe(cdn(segment));
+    });
+
+    it('uses a .png extension for the png size', () => {
+      expect(getScryfallUrlById(ID, ScryfallImageSize.Png)).toBe(cdn('png', ID, 'png'));
+    });
+
+    it('lowercases an uppercase id', () => {
+      expect(getScryfallUrlById(ID.toUpperCase(), ScryfallImageSize.Normal)).toBe(cdn('normal'));
+    });
+
+    it('falls back to the API URL for a non-uuid id', () => {
       expect(getScryfallUrlById('abc-123')).toBe(
         'https://api.scryfall.com/cards/abc-123?format=image&version=small',
       );
-    });
-
-    it('honors the requested size', () => {
       expect(getScryfallUrlById('abc-123', ScryfallImageSize.Normal)).toBe(
         'https://api.scryfall.com/cards/abc-123?format=image&version=normal',
       );

@@ -29,7 +29,8 @@ describe('useGameSelection', () => {
 
     const dialog = document.createElement('div');
     dialog.className = 'MuiDialog-root';
-    dialog.setAttribute('role', 'dialog');
+    // MUI's root is role="presentation"; the stack matches on the class alone.
+    dialog.setAttribute('role', 'presentation');
     document.body.appendChild(dialog);
     act(() => result.current.setSelectedCardKeys(new Set([key])));
     act(() => {

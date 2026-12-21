@@ -4,6 +4,7 @@ import { useCallback, useMemo } from 'react';
 
 import { useAppDispatch } from '@app/store';
 import type { CreateTokenRequest, GameDialogsActions } from './gameDialogs.types';
+import { clampTokenCount } from '../../dialogs/CreateTokenDialog/useCreateTokenDialog';
 import type { GameDialogEnv } from './gameDialogEnv';
 import type { GameDialogSetters } from './useGameDialogState';
 
@@ -69,6 +70,7 @@ export function useGameLifecycleDialogActions({
       destroyOnZoneChange: boolean;
       faceDown: boolean;
       providerId?: string;
+      count?: number;
     }) => {
       if (createTokenRequest?.onSubmit) {
         createTokenRequest.onSubmit(args);
@@ -79,20 +81,23 @@ export function useGameLifecycleDialogActions({
         return;
       }
       const trimmedTypes = args.types?.trim();
-      webClient.request.game.createToken(gameId, {
-        zone: ZoneName.TABLE,
-        cardName: args.name,
-        color: args.color,
-        pt: args.pt,
-        annotation: args.annotation,
-        destroyOnZoneChange: args.destroyOnZoneChange,
-        x: 0,
-        y: 0,
-        faceDown: args.faceDown,
-        targetCardId: -1,
-        cardProviderId: args.providerId ?? '',
-        ...(trimmedTypes && !args.faceDown ? { types: trimmedTypes } : {}),
-      });
+      const copies = clampTokenCount(args.count ?? 1);
+      for (let i = 0; i < copies; i++) {
+        webClient.request.game.createToken(gameId, {
+          zone: ZoneName.TABLE,
+          cardName: args.name,
+          color: args.color,
+          pt: args.pt,
+          annotation: args.annotation,
+          destroyOnZoneChange: args.destroyOnZoneChange,
+          x: 0,
+          y: 0,
+          faceDown: args.faceDown,
+          targetCardId: -1,
+          cardProviderId: args.providerId ?? '',
+          ...(trimmedTypes && !args.faceDown ? { types: trimmedTypes } : {}),
+        });
+      }
       setCreateTokenRequest(null);
     },
     [gameId, webClient, setCreateTokenRequest, createTokenRequest],

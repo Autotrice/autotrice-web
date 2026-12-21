@@ -81,6 +81,8 @@ describe('CommanderCounters', () => {
     expect(screen.getByTestId('commander-counter-poison')).toHaveTextContent('Psn3');
     expect(screen.getByTestId('commander-counter-tax')).toHaveTextContent('Tax0');
     expect(screen.queryByTestId('commander-counter-damage')).not.toBeInTheDocument();
+    expect(screen.getByTestId('commander-counter-poison')).toHaveAttribute('title', 'Poison counters: 3 (10 is lethal)');
+    expect(screen.getByTestId('commander-counter-tax').getAttribute('title')).toMatch(/^Commander tax for .*: 0$/);
     expect(screen.queryByRole('button', { name: /Add one to/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Set Poison/ })).not.toBeInTheDocument();
   });

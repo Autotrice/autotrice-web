@@ -13,6 +13,13 @@ describe('upgradeScryfallImageSize', () => {
       .toBe('https://cards.scryfall.io/normal/front/a/b.jpg');
   });
 
+  it('turns a png CDN URL into a jpg normal URL, keeping the query', () => {
+    expect(upgradeScryfallImageSize('https://cards.scryfall.io/png/front/a/b/abc.png?1700000000'))
+      .toBe('https://cards.scryfall.io/normal/front/a/b/abc.jpg?1700000000');
+    expect(upgradeScryfallImageSize('https://cards.scryfall.io/png/front/a/b/abc.png'))
+      .toBe('https://cards.scryfall.io/normal/front/a/b/abc.jpg');
+  });
+
   it('passes other URLs and empty values through', () => {
     expect(upgradeScryfallImageSize('https://example.com/card.png')).toBe('https://example.com/card.png');
     expect(upgradeScryfallImageSize(undefined)).toBeUndefined();

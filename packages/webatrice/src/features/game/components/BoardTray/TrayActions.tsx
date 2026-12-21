@@ -67,26 +67,31 @@ export default function TrayActions() {
     <div className="grid w-[clamp(176px,16vw,236px)] shrink-0 grid-cols-2 gap-1" role="group" aria-label={t('BoardTray.actions')}>
       {actions.map(({ id, shortcut, disabled }) => {
         const Icon = ICON[id];
+        const label = id === 'repeatToken' && lastToken
+          ? t('BoardTray.action.repeatTokenNamed', { name: lastToken.name })
+          : t(ACTION_KEYS[id]);
         const keys = menuShortcut(shortcut);
         return (
           <button
             key={id}
+            title={id === 'repeatToken' ? label : undefined}
             type="button"
             disabled={disabled}
             onClick={run[id]}
             aria-keyshortcuts={keys.keyShortcuts || undefined}
             className={cx(
+              id === 'repeatToken' && 'col-span-2 min-w-0',
               'flex min-h-0 flex-col items-start justify-center gap-0.5 rounded-ui-sm border border-border-subtle bg-bg-elevated/60 px-2',
               'text-[12px] font-medium text-text-primary hover:border-accent/60 disabled:cursor-not-allowed disabled:opacity-45',
               'board-motion transition-colors',
               GAME_FOCUS_RING,
             )}
           >
-            <span className="flex items-center gap-1.5">
+            <span className="flex min-w-0 max-w-full items-center gap-1.5 truncate">
               <Icon size={14} className={cx('text-text-secondary', !showKeyHints && 'shrink-0')} aria-hidden />
               {showKeyHints
-                ? t(ACTION_KEYS[id])
-                : <span className="min-w-0 text-left text-[11px] leading-[1.1]">{t(ACTION_KEYS[id])}</span>}
+                ? label
+                : <span className="min-w-0 text-left text-[11px] leading-[1.1]">{label}</span>}
             </span>
             {showKeyHints && keys.shortcut && <span className="font-mono text-[10px] text-text-muted">{keys.shortcut}</span>}
           </button>

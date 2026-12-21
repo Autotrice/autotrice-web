@@ -28,6 +28,7 @@ import { useGameId } from '../ui/GameIdContext';
 import { GAME_FOCUS_RING } from '../ui/focusRing';
 import { usePhaseBar } from './usePhaseBar';
 import { usePhaseStops } from './usePhaseStops';
+import { useDisplayPhase } from './useDisplayPhase';
 import { phaseLabel } from '@app/utils';
 
 // An inactive phase shows only its icon: 27px wide. On touch it gets a finger-wide box (#578).
@@ -82,12 +83,14 @@ export default function PhaseTrack() {
   const { t } = useTranslation();
   const gameId = useGameId();
   const {
-    activePhase,
+    activePhase: realPhase,
     canAdvancePhase,
     handlePhaseClick,
     handleUntapAll,
     handleDrawOne,
   } = usePhaseBar(gameId);
+  // Only the highlight is paced (untap/upkeep/draw arrive in one burst); clicks and logic use realPhase.
+  const activePhase = useDisplayPhase(gameId, realPhase);
 
   const stops = usePhaseStops(gameId);
   const extraPhases = useAppSelector((state) =>
@@ -180,7 +183,7 @@ export default function PhaseTrack() {
             if (!canAdvancePhase) {
               return;
             }
-            const wasAlreadyActive = phase === activePhase;
+            const wasAlreadyActive = phase === realPhase;
             handlePhaseClick(phase);
             if (builtIn === 'untapAll') {
               handleUntapAll();
@@ -286,6 +289,8 @@ export default function PhaseTrack() {
         }}
         onKeyDown={(e) => {
           if (e.key === 'Escape' && open) {
+            // Handled: the game's Escape stack skips prevented events, so the selection stays.
+            e.preventDefault();
             setHoverOpen(false);
             setFocusOpen(false);
             if (document.activeElement !== triggerRef.current) {

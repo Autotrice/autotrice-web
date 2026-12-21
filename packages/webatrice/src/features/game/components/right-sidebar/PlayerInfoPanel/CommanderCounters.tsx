@@ -60,6 +60,17 @@ export default function CommanderCounters() {
     return t('CommanderCounters.damage', { source: counter.target ?? '' });
   };
 
+  // Hover text: what the chip counts (and which commander for damage), the value and the lethal threshold.
+  const describe = (counter: CommanderCounterViewModel) => {
+    if (counter.kind === 'poison') {
+      return t('CommanderCounters.poisonTitle', { count: counter.count });
+    }
+    if (counter.kind === 'tax') {
+      return t('CommanderCounters.taxTitle', { card: counter.target ?? '', count: counter.count });
+    }
+    return t('CommanderCounters.damageTitle', { source: counter.target ?? '', count: counter.count });
+  };
+
   const compactLabel = (counter: CommanderCounterViewModel) => {
     if (counter.kind === 'poison') {
       return t('CommanderCounters.poisonShort');
@@ -105,7 +116,7 @@ export default function CommanderCounters() {
                   ? 'border-status-error/35 bg-bg-elevated/60'
                   : 'border-border-subtle bg-bg-elevated/40',
             )}
-            title={isSelf ? t('CommanderCounters.hint', { counter: text }) : `${text}: ${counter.count}`}
+            title={isSelf ? t('CommanderCounters.titleEditable', { description: describe(counter) }) : describe(counter)}
           >
             {isSelf && (
               <button

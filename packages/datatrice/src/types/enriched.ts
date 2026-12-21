@@ -104,6 +104,8 @@ export interface GameEntry {
   sagaSacrifices?: SagaSacrificeOffer[];
   // Automated card effects: most recent resolved spell on the server that can be undone as a unit.
   lastResolve?: LastResolvedSpell;
+  // Automated card effects: the server's undoable resolve history, oldest first (max 50). Absent when empty.
+  resolveHistory?: ResolveHistoryEntry[];
   // Automated card effects: sticky reminder of the latest partially resolved spell's manual tail;
   // survives subsequent CARD_RESOLVED notices until undone or dismissed.
   partialReminder?: PartialResolveReminder;
@@ -142,6 +144,11 @@ export interface GameEntry {
   skipTurnPlayers?: number[];
   // EXTRA-PHASES (server snapshot): additional queued startPhase numbers for the current turn. Absent when none.
   extraPhases?: number[];
+  // Recent active-phase changes in arrival order (cap PHASE_TRAIL_CAP), so a UI can pace steps the server sent in one
+  // burst. Display only; activePhase stays the real, immediate phase. Cleared on a full state sync.
+  phaseTrail?: Array<{ seq: number; phase: number }>;
+  // Last seq handed out to phaseTrail; never reset while the game exists.
+  phaseTrailSeq?: number;
   // Cross-player arrival order for cards currently on any player's stack (bottom to top).
   stackOrder?: StackOrderRef[];
   // Active lethal condition alerts (life <= 0, 10+ poison, 21+ commander damage, empty library draw).
@@ -208,6 +215,16 @@ export interface HandSizeAlert {
 export interface ServerPromptState {
   prompt: ServerInfo_Prompt;
   timeReceived: number;
+}
+
+/** One undoable resolve record the server published (`ServerInfo_ResolveHistoryEntry`). */
+export interface ResolveHistoryEntry {
+  id: number;
+  label: string;
+  kind: 'spell' | 'combatDamage' | 'stateBased';
+  controllerPlayerId: number;
+  turn: number;
+  phase: number;
 }
 
 export interface LastResolvedSpell {

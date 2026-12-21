@@ -19,6 +19,7 @@ import type {
   ServerInfo_Combat,
   Event_PromptClosed_Reason,
   ServerInfo_Prompt,
+  ServerInfo_ResolveHistoryEntry,
   Event_RoomChannelSay,
   Event_RoomSay,
   Event_GameJoined,
@@ -286,6 +287,8 @@ export interface IGameResponse {
   effectsChanged?(gameId: number, effects: string[]): void;
   /** The server's complete game-wide stack order, bottom to top; [] = the stack is empty. */
   stackChanged?(gameId: number, stackOrder: readonly { playerId: number; cardId: number }[]): void;
+  /** The undoable resolve history, complete and oldest first; [] = cleared. */
+  resolveHistoryChanged?(gameId: number, entries: readonly ServerInfo_ResolveHistoryEntry[]): void;
   /** A card resolve is waiting on an answer (full for the responder, options-stripped for everyone else). */
   promptRequest?(gameId: number, prompt: ServerInfo_Prompt): void;
   promptClosed?(gameId: number, promptId: number, reason: Event_PromptClosed_Reason): void;

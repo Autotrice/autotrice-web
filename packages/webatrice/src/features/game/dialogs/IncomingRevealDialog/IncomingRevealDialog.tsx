@@ -20,11 +20,11 @@ import { useCardCatalogMeta } from '../shared/useCardCatalogMeta';
 import { zoneLabel } from '../shared/zoneLabels';
 import { useFloatingPanelGeometry } from '../shared/useFloatingPanelGeometry';
 import { useZoneViewPreferences } from '../shared/useZoneViewPreferences';
-import { ESCAPE_OVERLAY, registerEscape } from '../../hooks/escapeStack';
 import { ZoneCardCell } from '../shared/ZoneCardCell';
 import { ZoneCardGroups } from '../shared/ZoneCardGroups';
 import { PileViewToggle, ZoneViewSortControls } from '../shared/ZoneViewControls';
 import { buildCardGroups, type GroupMode, type SortMode } from '../shared/zoneViewSort';
+import { ESCAPE_OVERLAY, registerEscape } from '../../hooks/escapeStack';
 import { useIncomingReveal } from './useIncomingReveal';
 
 const STORAGE_KEY = 'webatrice.incomingReveal';
@@ -150,6 +150,8 @@ function IncomingRevealPanel({
     disabled: !canDragLent,
   });
 
+  // An overlay layer on the Escape stack: it outranks the selection, and a menu open inside the
+  // panel handles (and prevents) Escape before the stack sees it.
   useEffect(() => registerEscape(ESCAPE_OVERLAY, () => {
     close();
     return true;

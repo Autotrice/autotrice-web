@@ -1,0 +1,5 @@
+{
+  "ValidTargetsFailure": {
+    "queryFailed": "The legal targets for this spell could not be checked."
+  }
+}

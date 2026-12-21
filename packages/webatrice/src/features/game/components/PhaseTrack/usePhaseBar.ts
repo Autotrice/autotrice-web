@@ -8,6 +8,7 @@ import { CardAttribute } from '@autotrice/sockatrice/generated';
 import { Phase } from '@autotrice/data';
 import { useGameAffordances } from '../../hooks/useGameAffordances';
 import { useGameCommandFailure } from '../../hooks/useGameCommandFailure';
+import { serverRunsTurnStart } from './phaseActions';
 
 export interface PhaseBar {
   activePhase: Phase | undefined;
@@ -20,6 +21,8 @@ export interface PhaseBar {
   handleDrawOne: () => void;
   handlePassAndUntap: (...correlation: [requestId?: RequestId]) => RequestId | undefined;
   handleReverseTurn: () => void;
+  /** The server untaps and draws at the start of the turn itself (see serverRunsTurnStart). */
+  serverTurnStart: boolean;
 }
 
 export function usePhaseBar(gameId: number | undefined): PhaseBar {
@@ -30,6 +33,9 @@ export function usePhaseBar(gameId: number | undefined): PhaseBar {
   const reportFailure = useGameCommandFailure();
   const activePhase = useAppSelector((state) =>
     gameId != null ? games.Selectors.getActivePhase(state, gameId) : undefined,
+  );
+  const serverTurnStart = useAppSelector((state) =>
+    serverRunsTurnStart(gameId != null ? games.Selectors.getGame(state, gameId)?.info?.rulesCapabilities : undefined),
   );
 
   /**
@@ -101,7 +107,9 @@ export function usePhaseBar(gameId: number | undefined): PhaseBar {
       return;
     }
     const requestId = sendPass(...correlation);
-    sendUntapAll(gameId);
+    if (!serverTurnStart) {
+      sendUntapAll(gameId);
+    }
     return requestId;
   };
 
@@ -123,5 +131,6 @@ export function usePhaseBar(gameId: number | undefined): PhaseBar {
     handleDrawOne,
     handlePassAndUntap,
     handleReverseTurn,
+    serverTurnStart,
   };
 }

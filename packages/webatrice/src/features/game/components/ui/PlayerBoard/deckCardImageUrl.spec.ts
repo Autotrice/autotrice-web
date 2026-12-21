@@ -3,7 +3,7 @@ import { deckCardImageUrl } from './deckCardImageUrl';
 describe('deckCardImageUrl', () => {
   it('uses the Scryfall id when the deck row has one', () => {
     expect(deckCardImageUrl({ scryfallId: 'a1b2c3d4-0000-4000-8000-000000000001', name: 'Forest' }))
-      .toBe('https://api.scryfall.com/cards/a1b2c3d4-0000-4000-8000-000000000001?format=image&version=large');
+      .toBe('https://cards.scryfall.io/large/front/a/1/a1b2c3d4-0000-4000-8000-000000000001.jpg');
   });
 
   it('falls back to the exact name instead of requesting /cards/ with no id', () => {

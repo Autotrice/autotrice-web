@@ -4,7 +4,6 @@ import {
   fetchCollectionByIds,
   fetchNamedCard,
   fetchPrintings,
-  SCRYFALL_NAMED_RETRY_CAP,
 } from '../../scryfall/client';
 import { throwIfAborted } from '../../scryfall/scheduler';
 import { bulkGetFromDexie, dexieToLookup, getFromDexie } from './dexieCardMapper';
@@ -184,9 +183,8 @@ export async function lookupCardsCached(
  *
  * The batched Scryfall path is what makes hydrating an imported .cod
  * on a fresh Dexie DB take 1–2 network round-trips instead of one per
- * card. `/cards/named?exact=` (used by the single-card `lookupCard`)
- * is intentionally reserved for the one-off "add card by name" flow
- * where the caller has exactly one name.
+ * card. A name the batch does not return is unknown: it is not asked for
+ * again one name at a time, which Scryfall limits to two a second.
  */
 export async function lookupCards(
   input: LookupInput[],
@@ -359,42 +357,6 @@ async function fetchLookupBatch(hints: LookupHint[], signal?: AbortSignal): Prom
         scryfallLookups.set(hint.name, parsed);
         toCache.push(parsed);
       }
-    }
-    // Retry batch misses individually via `/cards/named?exact=`. The
-    // batch `/cards/collection` endpoint silently drops names it can't
-    // resolve (e.g. odd Unicode variants, network partial failures),
-    // which for zone-view flows like an opponent's revealed library
-    // would leave most cards with `typeLine=null` and bucket every
-    // creature under "Other" in the group-by-type view. The individual
-    // endpoint has more permissive matching so a second pass usually
-    // recovers what the batch missed. Capped at 50 to avoid a
-    // self-inflicted DoS when the batch endpoint fails wholesale —
-    // 700 concurrent /cards/named calls would blow past Scryfall's
-    // recommended rate limit and be actively slower than a single
-    // clean batch failure. If more than 50 names are unresolved, the
-    // batch is broken for reasons individual calls won't fix and we
-    // give up gracefully; the console.warn on the batch failure is
-    // the actionable signal.
-    const stillMissing = hints.filter(
-      (h) => collected && !collected.has(h.name) && !h.scryfallId && !h.set && !h.collectorNumber,
-    );
-    if (stillMissing.length > 0 && stillMissing.length <= SCRYFALL_NAMED_RETRY_CAP) {
-      const retried = await Promise.all(
-        stillMissing.map((h) => fetchForLookup(fetchNamedCard(h.name, signal))),
-      );
-      for (let i = 0; i < stillMissing.length; i++) {
-        const hit = retried[i];
-        if (hit) {
-          const parsed = { ...scryfallToLookup(hit), fetchedAt: Date.now() };
-          scryfallLookups.set(stillMissing[i].name, parsed);
-          toCache.push(parsed);
-        }
-      }
-    } else if (stillMissing.length > SCRYFALL_NAMED_RETRY_CAP) {
-      console.warn(
-        `Skipping per-name Scryfall retry: ${stillMissing.length} names unresolved (over ${SCRYFALL_NAMED_RETRY_CAP}-name cap).`
-        + ' Batch endpoint likely failed wholesale; individual retries would exceed Scryfall rate limits.',
-      );
     }
     if (toCache.length > 0) {
       // Fire-and-forget. Cache misses on write don't affect the

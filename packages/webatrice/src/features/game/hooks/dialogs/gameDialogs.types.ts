@@ -106,6 +106,7 @@ export interface GameDialogsActions {
     destroyOnZoneChange: boolean;
     faceDown: boolean;
     providerId?: string;
+    count?: number;
   }) => void;
 
   openViewSideboard: () => void;

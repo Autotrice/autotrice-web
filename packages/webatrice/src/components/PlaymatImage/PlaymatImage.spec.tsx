@@ -34,11 +34,11 @@ it('asks for the art crop of the announced printing when it is a Scryfall id', a
   const { container } = render(<PlaymatImage playmat={{ ...playmat, cardProviderId: HOOF }}
     area={{ width: 300, height: 100 }} />);
   await waitFor(() => expect(container.querySelector('img'))
-    .toHaveAttribute('src', `https://api.scryfall.com/cards/${HOOF}?format=image&version=art_crop`));
+    .toHaveAttribute('src', `https://cards.scryfall.io/art_crop/front/${HOOF[0]}/${HOOF[1]}/${HOOF}.jpg`));
   fireEvent.error(container.querySelector('img')!);
   expect(container.querySelector('img')).toHaveAttribute('src', ART_CROP_BY_NAME);
   fireEvent.error(container.querySelector('img')!);
-  expect(container.querySelector('img')!.src).toContain(`cards/${HOOF}?format=image&version=large`);
+  expect(container.querySelector('img')!.src).toContain(`large/front/${HOOF[0]}/${HOOF[1]}/${HOOF}.jpg`);
 });
 
 it('frames an art crop to the area without rotating it, even for landscape cards', async () => {
