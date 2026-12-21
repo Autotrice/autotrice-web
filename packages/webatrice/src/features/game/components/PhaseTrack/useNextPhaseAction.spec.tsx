@@ -11,7 +11,7 @@ import { endSession } from '@app/services/session';
 import { makeReduxWebClientHookWrapper } from '../../../../__test-utils__/makeHookWrapper';
 import { useNextPhaseAction } from './useNextPhaseAction';
 
-function setup({ activePhase = Phase.Upkeep as number, activePlayerId = 1, conceded = false, spectator = false } = {}) {
+function setup({ activePhase = Phase.Upkeep as number, activePlayerId = 1, conceded = false, spectator = false, automate = false } = {}) {
   const game = makeGameEntry({
     started: true,
     activePhase,
@@ -20,6 +20,7 @@ function setup({ activePhase = Phase.Upkeep as number, activePlayerId = 1, conce
     spectator,
     players: { 1: makePlayerEntry({ properties: makePlayerProperties({ playerId: 1, conceded }) }) },
   });
+  game.info.automateCardEffects = automate;
   const gamesState: GamesState = { games: { 1: game }, pings: {} };
   const { Wrapper, webClient, store } = makeReduxWebClientHookWrapper({
     reducer: combineReducers({ games: games.gamesReducer, action: actionReducer }),
@@ -93,6 +94,15 @@ describe('useNextPhaseAction', () => {
       attribute: CardAttribute.AttrTapped,
       attrValue: '0',
     });
+  });
+
+  it('End with automated card effects: only passes the turn, the server untaps', () => {
+    const { result, webClient, order } = setup({ activePhase: Phase.EndCleanup, automate: true });
+
+    act(() => result.current.run());
+
+    expect(order()).toEqual(['nextTurn']);
+    expect(webClient.request.game.setCardAttr).not.toHaveBeenCalled();
   });
 
   it('a phase without a double-click action only advances', () => {

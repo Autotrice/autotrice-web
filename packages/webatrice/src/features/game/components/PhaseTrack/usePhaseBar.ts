@@ -101,7 +101,11 @@ export function usePhaseBar(gameId: number | undefined): PhaseBar {
       return;
     }
     const requestId = sendPass(...correlation);
-    sendUntapAll(gameId);
+    // With automated card effects the server untaps the next active player's permanents in the untap step
+    // (Autotrice/autotrice); a client untap on top would double up. Without automation the client does it.
+    if (!games.Selectors.getGame(store.getState(), gameId)?.info.automateCardEffects) {
+      sendUntapAll(gameId);
+    }
     return requestId;
   };
 

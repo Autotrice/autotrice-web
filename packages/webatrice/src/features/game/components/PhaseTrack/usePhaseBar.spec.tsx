@@ -161,6 +161,25 @@ describe('usePhaseBar', () => {
       .toBeLessThan(vi.mocked(webClient.request.game.setCardAttr).mock.invocationCallOrder[0]);
   });
 
+  it('handlePassAndUntap only passes the turn with automated card effects; handleUntapAll still untaps', () => {
+    const gamesState = stateWith();
+    gamesState.games[1].info.automateCardEffects = true;
+    const { result, webClient } = setup({ gamesState });
+
+    act(() => {
+      result.current.handlePassAndUntap();
+    });
+
+    expect(webClient.request.game.nextTurn).toHaveBeenCalledWith(1);
+    expect(webClient.request.game.setCardAttr).not.toHaveBeenCalled();
+
+    act(() => {
+      result.current.handleUntapAll();
+    });
+
+    expect(webClient.request.game.setCardAttr).toHaveBeenCalledWith(1, expect.objectContaining({ cardId: -1 }));
+  });
+
   it('handleReverseTurn sends Command_ReverseTurn, off turn too', () => {
     const { result, webClient } = setup({ gamesState: stateWith({ activePlayerId: 2 }) });
 

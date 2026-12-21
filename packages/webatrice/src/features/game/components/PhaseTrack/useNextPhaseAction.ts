@@ -70,7 +70,7 @@ export function useNextPhaseAction(gameId: number | undefined): NextPhaseAction 
       return;
     }
     handlePhaseClick(plan.advance.phase);
-    if (plan.then === 'untapAll') {
+    if (plan.then === 'untapAll' && !games.Selectors.getGame(store.getState(), gameId)?.info.automateCardEffects) {
       handleUntapAll();
     }
   };
