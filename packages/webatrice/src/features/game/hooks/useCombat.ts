@@ -134,7 +134,7 @@ export function useCombat(options: UseCombatOptions = {}): CombatApi {
   // left its "Declare anyway" would do nothing, and dismissing it re-renders so canForce is read
   // again. Only a change clears them: a component mounting mid-step (a context menu) must keep a
   // retry the player is about to pick.
-  const stepKey = `${phase}:${activePlayerId}:${turnNumber}:${combat?.damageStep ?? ''}`;
+  const stepKey = `${turnNumber ?? ''}:${activePlayerId ?? ''}:${phase ?? ''}:${combat?.damageStep ?? ''}`;
   const lastStepKey = useRef(stepKey);
   useEffect(() => {
     if (lastStepKey.current !== stepKey) {
@@ -261,8 +261,6 @@ export function useCombat(options: UseCombatOptions = {}): CombatApi {
 
   // A force retry only survives while it still matches the server's combat: retries the server has
   // applied are dropped, and a new turn, phase or damage step drops all of them.
-  const turnNumber = game?.turnNumber;
-  const stepKey = `${turnNumber ?? ''}:${activePlayerId ?? ''}:${phase ?? ''}:${combat?.damageStep ?? ''}`;
   useEffect(() => {
     syncCombatForceRetries(gameId, combat, localPlayerId, stepKey);
   }, [gameId, combat, localPlayerId, stepKey]);
