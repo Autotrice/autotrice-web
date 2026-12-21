@@ -4,7 +4,17 @@
  * Game-scope modes (selection, combat declaration, arrow drawing, targeting, overlays) each used to
  * install their own window keydown listener, so a single Escape ran all of them at once. They register
  * here instead: only the highest-priority handler runs, and only that one consumes the key.
+ *
+ * The listener sits on window in the bubble phase, so anything closer to the focus (dialogs, menus,
+ * popovers, shortcuts) sees Escape first. Those mark the event handled with preventDefault, and the
+ * stack then leaves it alone.
  */
+
+/**
+ * Priority of an active card drag. Its layer declines the key and blocks the layers below it, so
+ * Escape reaches the drag sensor untouched and the selection survives the cancelled drag.
+ */
+export const ESCAPE_DRAG = 120;
 
 /** Priority of an open overlay such as the dock drawer. */
 export const ESCAPE_OVERLAY = 100;
@@ -17,11 +27,21 @@ export const ESCAPE_COMBAT = 40;
 /** Priority of the card selection. */
 export const ESCAPE_SELECTION = 20;
 
-const MUI_DIALOG_SELECTOR = '.MuiDialog-root[role="dialog"]';
+// The MUI dialog root carries role="presentation"; the role="dialog" element is the paper inside it.
+const MUI_DIALOG_SELECTOR = '.MuiDialog-root';
+
+export interface EscapeOptions {
+  /**
+   * When true the walk stops at this layer even if its handler returns false: the layers below it
+   * don't run and the event is left unprevented for other listeners.
+   */
+  blocking?: boolean;
+}
 
 interface EscapeEntry {
   priority: number;
   handler: () => boolean;
+  blocking: boolean;
 }
 
 const entries: EscapeEntry[] = [];
@@ -36,13 +56,17 @@ function ordered(): EscapeEntry[] {
 }
 
 function onKeyDown(e: KeyboardEvent) {
-  if (e.key !== 'Escape' || document.querySelector(MUI_DIALOG_SELECTOR)) {
+  if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector(MUI_DIALOG_SELECTOR)) {
     return;
   }
   for (const entry of ordered()) {
     if (entry.handler()) {
+      // Mark it handled. No stopPropagation: on window in the bubble phase every inner handler has
+      // already run, and other window listeners (the drag sensor among them) must still see the key.
       e.preventDefault();
-      e.stopPropagation();
+      return;
+    }
+    if (entry.blocking) {
       return;
     }
   }
@@ -50,24 +74,28 @@ function onKeyDown(e: KeyboardEvent) {
 
 function listen() {
   if (!listening) {
-    window.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('keydown', onKeyDown);
     listening = true;
   }
 }
 
 function unlisten() {
   if (listening && entries.length === 0) {
-    window.removeEventListener('keydown', onKeyDown, true);
+    window.removeEventListener('keydown', onKeyDown);
     listening = false;
   }
 }
 
 /**
  * Adds `handler` to the Escape stack. Returns an unregister function; call it from the effect cleanup.
- * The shared capture-phase listener exists only while at least one handler is registered.
+ * The shared bubble-phase listener exists only while at least one handler is registered.
  */
-export function registerEscape(priority: number, handler: () => boolean): () => void {
-  const entry: EscapeEntry = { priority, handler };
+export function registerEscape(
+  priority: number,
+  handler: () => boolean,
+  { blocking = false }: EscapeOptions = {},
+): () => void {
+  const entry: EscapeEntry = { priority, handler, blocking };
   entries.push(entry);
   listen();
   let registered = true;

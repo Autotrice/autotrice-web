@@ -286,6 +286,8 @@ export default function PhaseTrack() {
         }}
         onKeyDown={(e) => {
           if (e.key === 'Escape' && open) {
+            // Handled: the game's Escape stack skips prevented events, so the selection stays.
+            e.preventDefault();
             setHoverOpen(false);
             setFocusOpen(false);
             if (document.activeElement !== triggerRef.current) {

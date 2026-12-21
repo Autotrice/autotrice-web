@@ -24,6 +24,7 @@ import { ZoneCardCell } from '../shared/ZoneCardCell';
 import { ZoneCardGroups } from '../shared/ZoneCardGroups';
 import { PileViewToggle, ZoneViewSortControls } from '../shared/ZoneViewControls';
 import { buildCardGroups, type GroupMode, type SortMode } from '../shared/zoneViewSort';
+import { ESCAPE_OVERLAY, registerEscape } from '../../hooks/escapeStack';
 import { useIncomingReveal } from './useIncomingReveal';
 
 const STORAGE_KEY = 'webatrice.incomingReveal';
@@ -149,16 +150,12 @@ function IncomingRevealPanel({
     disabled: !canDragLent,
   });
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        close();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [close]);
+  // An overlay layer on the Escape stack: it outranks the selection, and a menu open inside the
+  // panel handles (and prevents) Escape before the stack sees it.
+  useEffect(() => registerEscape(ESCAPE_OVERLAY, () => {
+    close();
+    return true;
+  }), [close]);
 
   const { metaByName, metadataLoaded } = useCardCatalogMeta(cards);
   const effectiveGroupBy: GroupMode = metadataLoaded ? groupBy : 'none';

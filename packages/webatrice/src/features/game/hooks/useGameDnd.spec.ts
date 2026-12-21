@@ -29,6 +29,7 @@ vi.mock('react-i18next', async (importOriginal) => {
 });
 
 import { useGameDnd } from './useGameDnd';
+import { ESCAPE_SELECTION, registerEscape } from './escapeStack';
 
 function makeWebClient() {
   return {
@@ -60,6 +61,52 @@ describe('useGameDnd', () => {
       result.current.handleDragStart({ active: { id: 1, data: { current: undefined } } } as never);
 
       expect(cancelPendingArrow).toHaveBeenCalledTimes(1);
+    });
+
+    it('holds Escape for the drag sensor until the drag ends', () => {
+      mockUseWebClient.mockReturnValue(makeWebClient());
+      const clearSelection = vi.fn(() => true);
+      const unregisterSelection = registerEscape(ESCAPE_SELECTION, clearSelection);
+      const { result, unmount } = renderHook(() =>
+        useGameDnd({ gameId: 42, judgeTarget: () => undefined, cancelPendingArrow: vi.fn() }));
+      const sensor = vi.fn();
+      const press = () => {
+        const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+        document.body.dispatchEvent(event);
+        return event;
+      };
+
+      try {
+        result.current.handleDragStart({ active: { id: 1, data: { current: undefined } } } as never);
+        window.addEventListener('keydown', sensor);
+        const during = press();
+        expect(sensor).toHaveBeenCalledTimes(1);
+        expect(during.defaultPrevented).toBe(false);
+        expect(clearSelection).not.toHaveBeenCalled();
+
+        result.current.handleDragCancel();
+        expect(press().defaultPrevented).toBe(true);
+        expect(clearSelection).toHaveBeenCalledTimes(1);
+      } finally {
+        window.removeEventListener('keydown', sensor);
+        unmount();
+        unregisterSelection();
+      }
+    });
+
+    it('releases the drag layer on unmount', () => {
+      mockUseWebClient.mockReturnValue(makeWebClient());
+      const clearSelection = vi.fn(() => true);
+      const unregisterSelection = registerEscape(ESCAPE_SELECTION, clearSelection);
+      const { result, unmount } = renderHook(() =>
+        useGameDnd({ gameId: 42, judgeTarget: () => undefined, cancelPendingArrow: vi.fn() }));
+
+      result.current.handleDragStart({ active: { id: 1, data: { current: undefined } } } as never);
+      unmount();
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+
+      expect(clearSelection).toHaveBeenCalledTimes(1);
+      unregisterSelection();
     });
 
     it('lands nothing that is not a seat drag', () => {

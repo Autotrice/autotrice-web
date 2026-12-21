@@ -37,6 +37,8 @@ export function useDrawerFocus(panel: RefObject<HTMLElement | null>): { open: bo
     panel.current?.focus();
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        // Handled here, so the game's Escape stack leaves the selection alone.
+        event.preventDefault();
         setOpen(false);
       }
     };
