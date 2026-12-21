@@ -106,6 +106,7 @@ export function useRegisterRadialSource(source: RadialSource | null): void {
     return registry.register({
       options: (card: RadialCardRef) => sourceRef.current?.options(card) ?? null,
       onCommit: (card, option) => sourceRef.current?.onCommit(card, option),
+      confirmOption: (option) => sourceRef.current?.confirmOption?.(option) ?? false,
     });
   }, [registry, offering]);
 }

@@ -184,7 +184,7 @@ export function useLandTapMana({
   // Off, tapping a land keeps the client heuristic (and taps by hand) instead of asking the server.
   const payCostsAutomatically = usePreference('payCostsAutomatically');
   const [queue, setQueue] = useState<ManaChoiceRequest[]>([]);
-  const [lastServerMana, setLastServerMana] = useState<{ cardName: string } | null>(null);
+  const [lastServerMana, setLastServerMana] = useState<{ cardId: string; cardName: string } | null>(null);
   // Restrictions the pool counters cannot keep, per colour, while that colour has mana.
   const [poolNotes, setPoolNotes] = useState<Partial<Record<ManaColorCode, ManaPoolNote>>>({});
   const manaCountersRef = useRef(manaCounters);
@@ -409,7 +409,7 @@ export function useLandTapMana({
         const onResult = (result: GameCommands.TapForManaResult) => {
           switch (result.status) {
             case 'done': {
-              setLastServerMana({ cardName: card.name });
+              setLastServerMana({ cardId: card.id, cardName: card.name });
               // The server adds bonus mana from Auras itself, or answers 'unsupported' when it can't read one.
               const meta = landManaContextRef.current.cardMetaByName.get(card.name);
               const restriction = resolveManaRestrictionNote(card, meta) ?? undefined;

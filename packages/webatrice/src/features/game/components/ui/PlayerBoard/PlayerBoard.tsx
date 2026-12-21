@@ -30,6 +30,7 @@ import { PlayerSeatProvider } from './PlayerSeatContext';
 import SeatDragGhostCards from './SeatDragGhostCards';
 import { usePlayerSeat, type PlayerSeatProps } from './usePlayerSeat';
 import { useGameReadOnly } from '../GameReadOnlyContext';
+import { useRadialActivationMode } from '../RadialMenu/activation/RadialGestureContext';
 import { MARQUEE_BORDER, MARQUEE_FILL } from '../seatColors/seatColors';
 
 function PlayerBoard(props: PlayerSeatProps) {
@@ -38,10 +39,12 @@ function PlayerBoard(props: PlayerSeatProps) {
   const trayHost = useBoardTrayHost();
   const sharedStack = useSharedStackActive();
   const readOnly = useGameReadOnly();
+  const radialEnabled = useRadialActivationMode()?.radialEnabled ?? false;
   const {
     DRAW_ANIMATION_MS,
     activeManaChoice,
     activeTapAbilityChoice,
+    battlefieldDisplayList,
     boxRef,
     cardMetaByName,
     chooseManaColor,
@@ -166,9 +169,11 @@ function PlayerBoard(props: PlayerSeatProps) {
 
         <PermanentActionBar />
 
-        {/* The undo entry sits with the mana choice surface: the dialog wins the
-          dock while a choice is open, and the pill takes over once it closes. */}
-        {isSelf && !readOnly && lastServerMana && (
+        {/* Undo lives in the tapped card's pop-out. The pill stays only where no card can offer it: the radial
+          menu is off, or the card has left the battlefield (a sacrificed Treasure). It sits with the mana choice
+          surface: the dialog wins the dock while a choice is open, and the pill takes over once it closes. */}
+        {isSelf && !readOnly && lastServerMana
+        && (!radialEnabled || !battlefieldDisplayList.some((c) => c.id === lastServerMana.cardId)) && (
           <ManaUndoPill cardName={lastServerMana.cardName} onUndo={undoServerMana} />
         )}
 
