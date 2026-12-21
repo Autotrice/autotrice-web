@@ -3590,6 +3590,8 @@
       "drew": "Drew {count, plural, one {# card} other {# cards}}",
       "undoDraw": "Undo draw",
       "drawUndone": "Undid your last draw",
+      "untappedAll": "Untapped {count, plural, one {# permanent} other {# permanents}}",
+      "undoUntap": "Undo untap",
       "shuffled": "Shuffled your library",
       "libraryEmpty": "Library is empty"
     },
