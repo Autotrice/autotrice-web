@@ -135,7 +135,7 @@ describe('cloneSource and sameSlotIds', () => {
     expect(cloneSource(bf('3', { pt: '0/4', color: 'w', annotation: 'x', slot: { row: 2, col: 1 } }))).toEqual({
       name: 'Card 3', providerId: 'p3', color: 'w', pt: '0/4', annotation: 'x', y: 2,
     });
-    expect(cloneSource(B)).toEqual({ name: 'Card 2', providerId: 'p2', color: '', pt: '', annotation: '', y: 0 });
+    expect(cloneSource(bf('5'))).toEqual({ name: 'Card 5', providerId: 'p5', color: '', pt: '', annotation: '', y: 0 });
   });
 
   it('clones a face-down card as a nameless face-down 2/2 on its row (#644)', () => {
