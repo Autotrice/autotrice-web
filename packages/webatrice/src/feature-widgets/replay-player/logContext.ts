@@ -14,6 +14,9 @@ export function createLogContext(t: TFunction) {
   const zones: Record<string, string> = {
     table: 'battlefield', hand: 'hand', grave: 'graveyard', rfg: 'exile',
     deck: 'library', sideboard: 'sideboard', stack: 'stack', command: 'command',
+    // The sideboard's wire name is 'sb' (ZoneName.SIDEBOARD); 'sideboard'
+    // stays for descriptors that already spell it out.
+    [ZoneName.SIDEBOARD]: 'sideboard',
   };
   const zoneLabelReveal = (zone: string, owner: boolean) => zones[zone]
     ? t(`GameLog.zone.${zones[zone]}.${owner ? 'own' : 'other'}`) : t('GameLog.zone.custom', { zone });
