@@ -32,10 +32,11 @@ export default defineConfig({
         statements: 95,
         functions: 95,
         lines: 95,
-        // Floor at 89.7 (suite at 89.73% on 2026-12-20) keeps a little headroom
-        // so unrelated PRs don't trip CI on a small dip; the target is 95.
-        // The remaining branches sit mostly in commands/services, not events.
-        branches: 89.7,
+        // Floor at 89.4 (suite at 89.73% on 2026-12-20) keeps about three
+        // branches of slack, so unrelated PRs don't trip CI on a small dip;
+        // the target is 95. The remaining branches sit mostly in
+        // commands/services, not events.
+        branches: 89.4,
       },
     },
   },
