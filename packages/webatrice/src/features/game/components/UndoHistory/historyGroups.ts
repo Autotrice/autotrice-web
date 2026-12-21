@@ -85,6 +85,12 @@ export function rewindRange(history: readonly Entry[], fromId: number | null): E
   return at < 0 ? [] : history.slice(at);
 }
 
+/** The id of the entry right after `id` in chronological order, or undefined for the newest (or an unknown) entry. */
+export function nextEntryId(history: readonly Entry[], id: number): number | undefined {
+  const at = history.findIndex((entry) => entry.id === id);
+  return at >= 0 ? history[at + 1]?.id : undefined;
+}
+
 /** The other real players who own entries in the range (actor >= 0 and not the local player), in id order. */
 export function rewindApprovers(range: readonly Entry[], localPlayerId: number | undefined): number[] {
   const ids = new Set<number>();
@@ -115,4 +121,31 @@ export function rewindButtonLabel(
   }
   const approvers = rewindApprovers(range, localPlayerId);
   return approvers.length > 0 ? labels.ask(approvers.map(nameOf)) : labels.rewind;
+}
+
+const PLACEHOLDER = /^(a card|\d+ cards)$/;
+const ACTION_CARD_LABELS = [
+  /^(?:Cast|Play|Tap|Untap|Change) (.+)$/,
+  /^Move (.+) to (?:the battlefield|the graveyard|exile|hand|the library|the stack|\S+)$/,
+];
+
+/**
+ * The card an entry names, for its row art. The server sends no card id: a spell's label is the card name, and
+ * an action's label is "Cast X", "Play X", "Tap X", "Untap X", "Change X" or "Move X to <zone>". Hidden or
+ * multi-card labels ("a card", "3 cards") and every other kind name no single card.
+ */
+export function entryCardName(entry: Entry): string | undefined {
+  if (entry.kind === 'spell') {
+    return entry.label || undefined;
+  }
+  if (entry.kind !== 'action') {
+    return undefined;
+  }
+  for (const pattern of ACTION_CARD_LABELS) {
+    const name = pattern.exec(entry.label)?.[1];
+    if (name) {
+      return PLACEHOLDER.test(name) ? undefined : name;
+    }
+  }
+  return undefined;
 }

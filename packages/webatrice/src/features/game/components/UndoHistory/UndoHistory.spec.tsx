@@ -2,6 +2,7 @@ import { act, fireEvent, screen, within } from '@testing-library/react';
 import { games, type Enriched } from '@autotrice/data';
 import { Event_GameLogNotice_NoticeType, Response_ResponseCode } from '@autotrice/sockatrice/generated';
 
+import { rememberNameImage, resetNameImagesForTests } from '@app/services';
 import { createMockWebClient, renderWithProviders } from '../../../../__test-utils__';
 import { buildSeatGameState, type SeatGameSpec } from '../../__test-utils__/seatFixtures';
 import { GameIdProvider } from '../ui/GameIdContext';
@@ -84,30 +85,69 @@ describe('UndoHistory tab', () => {
     expect(screen.getByTestId('undo-pick-3')).toBeInTheDocument();
   });
 
-  it('highlights the entry picked and everything after it, and names the undo count', () => {
-    renderHistory([entry(1, 'A'), entry(2, 'B'), entry(3, 'C')]);
+  it('keeps the picked entry and highlights everything after it, and names the undo count', () => {
+    renderHistory([entry(1, 'A'), entry(2, 'B'), entry(3, 'C'), entry(4, 'D')]);
     expect(button()).toBeDisabled();
     pick(2);
     expect(screen.getByTestId('undo-row-1')).not.toHaveAttribute('data-in-range');
-    expect(screen.getByTestId('undo-row-2')).toHaveAttribute('data-in-range', 'true');
+    expect(screen.getByTestId('undo-row-2')).not.toHaveAttribute('data-in-range');
     expect(screen.getByTestId('undo-row-3')).toHaveAttribute('data-in-range', 'true');
-    expect(screen.getByTestId('undo-history-note')).toHaveTextContent('Rewind to B: undoes 2 actions');
+    expect(screen.getByTestId('undo-row-4')).toHaveAttribute('data-in-range', 'true');
+    expect(screen.getByTestId('undo-history-note')).toHaveTextContent('Rewind to just after B (it stays): undoes 2 actions');
   });
 
-  it('sends Command_UndoResolve to the picked entry and says Rewind for the local player\'s own entries', () => {
+  it('the newest entry offers Undo this, which undoes that entry itself', () => {
+    const { webClient } = renderHistory([entry(1, 'A'), entry(2, 'B')]);
+    expect(screen.getByTestId('undo-pick-2')).toBeEnabled();
+    pick(2);
+    expect(screen.getByTestId('undo-row-1')).not.toHaveAttribute('data-in-range');
+    expect(screen.getByTestId('undo-row-2')).toHaveAttribute('data-in-range', 'true');
+    expect(button()).toHaveTextContent('Undo this');
+    fireEvent.click(button());
+    expect(webClient.request.game.undoResolve).toHaveBeenCalledWith(1, 2, expect.any(Object));
+  });
+
+  it('the newest trigger group offers Undo this, which undoes the whole group from its first entry', () => {
+    const { webClient } = renderHistory([
+      entry(1, 'A'), entry(2, 'T', { groupId: 7, groupSize: 2 }), entry(3, 'T', { groupId: 7, groupSize: 2 }),
+    ]);
+    expect(screen.getByTestId('undo-group-7')).toBeEnabled();
+    fireEvent.click(screen.getByTestId('undo-group-7'));
+    expect(screen.getByTestId('undo-row-2')).toHaveAttribute('data-in-range', 'true');
+    expect(button()).toHaveTextContent('Undo this');
+    fireEvent.click(button());
+    expect(webClient.request.game.undoResolve).toHaveBeenCalledWith(1, 2, expect.any(Object));
+  });
+
+  it('a trigger group row keeps the whole group and rewinds to the entry after its last', () => {
+    const { webClient } = renderHistory([
+      entry(1, 'A'),
+      entry(2, 'T', { groupId: 7, groupSize: 2 }),
+      entry(3, 'T', { groupId: 7, groupSize: 2 }),
+      entry(4, 'B'),
+    ]);
+    fireEvent.click(screen.getByTestId('undo-group-7'));
+    expect(screen.getByTestId('undo-row-2')).not.toHaveAttribute('data-in-range');
+    expect(screen.getByTestId('undo-row-4')).toHaveAttribute('data-in-range', 'true');
+    fireEvent.click(button());
+    expect(webClient.request.game.undoResolve).toHaveBeenCalledWith(1, 4, expect.any(Object));
+  });
+
+  it('sends Command_UndoResolve to the entry after the picked one and says Rewind for the local player\'s own entries', () => {
     const { webClient } = renderHistory([entry(1, 'A'), entry(2, 'B')]);
     pick(1);
     expect(button()).toHaveTextContent('Rewind');
     fireEvent.click(button());
-    expect(webClient.request.game.undoResolve).toHaveBeenCalledWith(1, 1, expect.any(Object));
+    expect(webClient.request.game.undoResolve).toHaveBeenCalledWith(1, 2, expect.any(Object));
   });
 
   it('says Ask <name> to rewind when the range holds another player\'s entry, and not when it does not', () => {
-    renderHistory([entry(1, 'A', { controllerPlayerId: 2 }), entry(2, 'B'), entry(3, 'C')]);
+    renderHistory([entry(1, 'A', { controllerPlayerId: 2 }), entry(2, 'B'), entry(3, 'C'), entry(4, 'D')]);
     pick(2);
     expect(button()).toHaveTextContent('Rewind');
     expect(button()).not.toHaveTextContent('Ask');
-    pick(1);
+    pick(0 + 1);
+    fireEvent.click(screen.getByTestId('undo-turn-pick-5'));
     expect(button()).toHaveTextContent('Ask Bob to rewind');
   });
 
@@ -129,11 +169,11 @@ describe('UndoHistory tab', () => {
   });
 
   it('drops the pick when its entry leaves the history', () => {
-    const { store } = renderHistory([entry(1, 'A'), entry(2, 'B')]);
+    const { store } = renderHistory([entry(1, 'A'), entry(2, 'B'), entry(3, 'C')]);
     pick(1);
     expect(button()).toBeEnabled();
     act(() => {
-      store.dispatch(games.Actions.resolveHistoryChanged({ gameId: 1, entries: [entry(2, 'B')] }));
+      store.dispatch(games.Actions.resolveHistoryChanged({ gameId: 1, entries: [entry(1, 'A'), entry(3, 'C')] }));
     });
     expect(button()).toBeDisabled();
   });
@@ -173,10 +213,10 @@ describe('UndoHistory tab', () => {
   });
 
   it('reports how many were undone and what blocked on a partial stop', () => {
-    const { webClient, store } = renderHistory([entry(1, 'Bolt'), entry(2, 'Opt'), entry(3, 'Shock')]);
+    const { webClient, store } = renderHistory([entry(1, 'Bolt'), entry(2, 'Opt'), entry(3, 'Shock'), entry(4, 'Lava')]);
     vi.mocked(webClient.request.game.undoResolve).mockImplementationOnce((_g, _to, options) => {
       act(() => {
-        store.dispatch(games.Actions.resolveHistoryChanged({ gameId: 1, entries: [entry(1, 'Bolt'), entry(2, 'Opt')] }));
+        store.dispatch(games.Actions.resolveHistoryChanged({ gameId: 1, entries: [entry(1, 'Bolt'), entry(2, 'Opt'), entry(3, 'Shock')] }));
         store.dispatch(games.Actions.gameLogNotice({
           gameId: 1,
           playerId: 1,
@@ -192,14 +232,54 @@ describe('UndoHistory tab', () => {
     expect(screen.getByTestId('undo-history-result')).toHaveTextContent(/Undid 1 of 3; stopped at Opt: cannot undo/);
   });
 
-  it('uses the card art crop as a spell row background and a themed default for other rows', () => {
-    renderHistory([entry(1, 'Lightning Bolt'), entry(2, '', { kind: 'combatDamage' })]);
-    expect(screen.getByTestId('undo-row-1')).toHaveAttribute('data-art', 'card');
-    const img = screen.getByTestId('undo-art-1');
-    expect(img.getAttribute('src')).toMatch(/art_crop/);
-    expect(img).toHaveAttribute('loading', 'lazy');
-    expect(screen.getByTestId('undo-row-2')).toHaveAttribute('data-art', 'default');
-    expect(screen.getByTestId('undo-row-2')).toHaveAttribute('data-row-kind', 'other');
-    expect(screen.queryByTestId('undo-art-2')).not.toBeInTheDocument();
+  describe('card art', () => {
+    const IDS: Record<string, string> = {
+      'Lightning Bolt': '11111111-1111-4111-8111-111111111111',
+      Forest: '22222222-2222-4222-8222-222222222222',
+      Opt: '33333333-3333-4333-8333-333333333333',
+    };
+    beforeEach(() => {
+      for (const [name, id] of Object.entries(IDS)) {
+        rememberNameImage(name, id);
+      }
+    });
+    afterEach(() => resetNameImagesForTests());
+
+    it('uses the card art crop as a spell row background and a themed default for other rows', () => {
+      renderHistory([entry(1, 'Lightning Bolt'), entry(2, '', { kind: 'combatDamage' })]);
+      expect(screen.getByTestId('undo-row-1')).toHaveAttribute('data-art', 'card');
+      const img = screen.getByTestId('undo-art-1');
+      expect(img.getAttribute('src')).toMatch(/art_crop/);
+      expect(img).toHaveAttribute('loading', 'lazy');
+      expect(screen.getByTestId('undo-row-2')).toHaveAttribute('data-art', 'default');
+      expect(screen.getByTestId('undo-row-2')).toHaveAttribute('data-row-kind', 'other');
+      expect(screen.queryByTestId('undo-art-2')).not.toBeInTheDocument();
+    });
+
+    it('uses the card art for cast, play, tap, untap and move rows, named by their label', () => {
+      renderHistory([
+        entry(1, 'Cast Lightning Bolt', { kind: 'action' }),
+        entry(2, 'Play Forest', { kind: 'action' }),
+        entry(3, 'Tap Forest', { kind: 'action' }),
+        entry(4, 'Untap Forest', { kind: 'action' }),
+        entry(5, 'Move Opt to the graveyard', { kind: 'action' }),
+      ]);
+      const expected = [IDS['Lightning Bolt'], IDS.Forest, IDS.Forest, IDS.Forest, IDS.Opt];
+      expected.forEach((id, i) => {
+        expect(screen.getByTestId(`undo-row-${i + 1}`)).toHaveAttribute('data-art', 'card');
+        expect(screen.getByTestId(`undo-art-${i + 1}`).getAttribute('src')).toContain(id);
+      });
+    });
+
+    it('keeps the default background for actions that name no single card', () => {
+      renderHistory([
+        entry(1, 'Play a card', { kind: 'action' }),
+        entry(2, 'Move 3 cards to hand', { kind: 'action' }),
+        entry(3, 'Draw', { kind: 'action' }),
+      ]);
+      for (const id of [1, 2, 3]) {
+        expect(screen.getByTestId(`undo-row-${id}`)).toHaveAttribute('data-art', 'default');
+      }
+    });
   });
 });
