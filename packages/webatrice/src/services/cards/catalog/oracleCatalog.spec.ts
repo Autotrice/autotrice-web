@@ -36,6 +36,7 @@ vi.mock('../../dexie', () => ({ dexieService: {
 vi.mock('../../scryfall/client', () => ({
   fetchCollection: vi.fn(), fetchNamedCard: vi.fn(), fetchPrintings: vi.fn(),
   fetchCollectionByIds: vi.fn(), SCRYFALL_API: 'https://api.scryfall.com',
+  isScryfallId: (id: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id),
 }));
 
 const API_URL = 'https://api.scryfall.com/bulk-data/oracle-cards';
