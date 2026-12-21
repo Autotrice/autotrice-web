@@ -195,10 +195,13 @@ describe('CombatBar', () => {
       expect(screen.queryByTestId('combat-force')).not.toBeInTheDocument();
     });
 
-    it('does not offer to force once the server reports the local blocks confirmed', () => {
-      const { store } = blockStep(ON_ME);
+    it('does not offer to force once the server has accepted the blocks confirmation', () => {
+      const { game, store } = blockStep(ON_ME);
       fireEvent.click(screen.getByTestId('combat-confirm-blocks'));
+      // The server answers RespOk, which drops the retry, then reports the local blocks confirmed.
+      const [, , options] = vi.mocked(game.confirmCombat).mock.lastCall!;
       act(() => {
+        options?.onSuccess?.();
         store.dispatch(games.Actions.combatChanged({
           gameId: 1,
           combat: create(ServerInfo_CombatSchema, { ...ON_ME, blockersConfirmedPlayerId: [1] }),
