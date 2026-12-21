@@ -422,6 +422,48 @@ describe('Decks delete focus', () => {
     expect(fetchDraftableSets).not.toHaveBeenCalled();
   });
 
+  it('ignores a sealed Commander event the user only spectates', async () => {
+    vi.mocked(fetchDraftableSets).mockClear();
+    vi.mocked(fetchPrereleaseSets).mockClear();
+    const watched = makeGameEntry({
+      spectator: true,
+      info: makeGameInfo({ gameId: 9, prereleaseEvent: true, sealedCommander: true }),
+    });
+    renderWithProviders(<Decks />, {
+      preloadedState: { ...connectedState, games: { games: { 9: watched }, pings: {} } },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Decks.list.newPrereleaseDeck' }));
+
+    expect(await screen.findByRole('heading', { name: 'PrereleaseDeckDialog.title' })).toBeInTheDocument();
+    expect(fetchPrereleaseSets).toHaveBeenCalled();
+    expect(fetchDraftableSets).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a plain event', 4, false, 'fetchPrereleaseSets'],
+    ['a sealed Commander event', 12, true, 'fetchDraftableSets'],
+  ] as const)('with several events, follows the latest one: %s', async (_label, latestId, latestCommander, expected) => {
+    vi.mocked(fetchDraftableSets).mockClear();
+    vi.mocked(fetchPrereleaseSets).mockClear();
+    const older = makeGameEntry({
+      info: makeGameInfo({ gameId: 3, prereleaseEvent: true, sealedCommander: !latestCommander }),
+    });
+    const latest = makeGameEntry({
+      info: makeGameInfo({ gameId: latestId, prereleaseEvent: true, sealedCommander: latestCommander }),
+    });
+    renderWithProviders(<Decks />, {
+      preloadedState: { ...connectedState, games: { games: { 3: older, [latestId]: latest }, pings: {} } },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Decks.list.newPrereleaseDeck' }));
+
+    expect(await screen.findByRole('heading', { name: 'PrereleaseDeckDialog.title' })).toBeInTheDocument();
+    const [used, unused] = expected === 'fetchDraftableSets'
+      ? [fetchDraftableSets, fetchPrereleaseSets]
+      : [fetchPrereleaseSets, fetchDraftableSets];
+    expect(used).toHaveBeenCalled();
+    expect(unused).not.toHaveBeenCalled();
+  });
+
   it('ignores a malformed event link', () => {
     const { webClient } = renderWithProviders(<Decks />, { preloadedState: connectedState, route: '/decks?prereleaseEvent=x' });
     expect(screen.queryByRole('heading', { name: 'PrereleaseDeckDialog.title' })).toBeNull();
