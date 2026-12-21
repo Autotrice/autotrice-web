@@ -1,6 +1,8 @@
 vi.mock('../../WebClient');
 import { create, setExtension } from '@bufbuild/protobuf';
 import {
+  Context_Mulligan_ext,
+  Context_MulliganSchema,
   Context_UndoDraw_ext,
   Context_UndoDrawSchema,
   Event_AttachCardSchema,
@@ -28,11 +30,11 @@ import { setCardPrinting } from './setCardPrinting';
 const meta = { gameId: 5, playerId: 2, context: null, secondsElapsed: 0, forcedByJudge: 0 };
 
 describe('moveCard event', () => {
-  it('delegates to WebClient.instance.response.game.cardMoved with gameId, playerId, data, and isUndoDraw=false', () => {
+  it('delegates to WebClient.instance.response.game.cardMoved with gameId, playerId, data, and no context', () => {
     const data = create(Event_MoveCardSchema, { cardId: 3 });
     moveCard(data, meta);
-    // isUndoDraw is derived from meta.context; absent context ⇒ false. See moveCard.ts.
-    expect(WebClient.instance.response.game.cardMoved).toHaveBeenCalledWith(5, 2, data, false);
+    // The context flags are derived from meta.context; absent context ⇒ undefined. See moveCard.ts.
+    expect(WebClient.instance.response.game.cardMoved).toHaveBeenCalledWith(5, 2, data, undefined);
   });
 
   it('forwards the full move payload intact so reducer-side implicit-detach can fire', () => {
@@ -55,7 +57,7 @@ describe('moveCard event', () => {
   it('forwards an empty move payload (malformed: no cardId or zones) without dropping it', () => {
     const data = create(Event_MoveCardSchema, {});
     moveCard(data, meta);
-    expect(WebClient.instance.response.game.cardMoved).toHaveBeenCalledWith(5, 2, data, false);
+    expect(WebClient.instance.response.game.cardMoved).toHaveBeenCalledWith(5, 2, data, undefined);
   });
 
   it('flags isUndoDraw=true when the GameEventContext carries Context_UndoDraw', () => {
@@ -67,7 +69,26 @@ describe('moveCard event', () => {
     setExtension(context, Context_UndoDraw_ext, create(Context_UndoDrawSchema));
     const data = create(Event_MoveCardSchema, { cardId: 3 });
     moveCard(data, { ...meta, context });
-    expect(WebClient.instance.response.game.cardMoved).toHaveBeenCalledWith(5, 2, data, true);
+    expect(WebClient.instance.response.game.cardMoved).toHaveBeenCalledWith(5, 2, data, { isUndoDraw: true, isMulligan: false });
+  });
+
+  it('flags isMulligan=true when the GameEventContext carries Context_Mulligan', () => {
+    // A mulligan's hand→library moves carry Context_Mulligan (extension #1005):
+    // the desktop client suppresses the move lines (MessageLogWidget::logMoveCard).
+    const context = create(GameEventContextSchema);
+    setExtension(context, Context_Mulligan_ext, create(Context_MulliganSchema, { number: 7 }));
+    const data = create(Event_MoveCardSchema, { cardId: 3 });
+    moveCard(data, { ...meta, context });
+    expect(WebClient.instance.response.game.cardMoved).toHaveBeenCalledWith(5, 2, data, { isMulligan: true });
+  });
+
+  it('prefers the undo-draw flag over a mulligan when the context carries both', () => {
+    const context = create(GameEventContextSchema);
+    setExtension(context, Context_UndoDraw_ext, create(Context_UndoDrawSchema));
+    setExtension(context, Context_Mulligan_ext, create(Context_MulliganSchema, { number: 7 }));
+    const data = create(Event_MoveCardSchema, { cardId: 3 });
+    moveCard(data, { ...meta, context });
+    expect(WebClient.instance.response.game.cardMoved).toHaveBeenCalledWith(5, 2, data, { isUndoDraw: true, isMulligan: false });
   });
 });
 
@@ -120,10 +141,18 @@ describe('setCardPrinting event', () => {
 });
 
 describe('drawCards event', () => {
-  it('delegates to WebClient.instance.response.game.cardsDrawn with gameId, playerId and data', () => {
+  it('delegates to WebClient.instance.response.game.cardsDrawn with gameId, playerId, data and no mulligan flag', () => {
     const data = create(Event_DrawCardsSchema, { number: 2, cards: [] });
     drawCards(data, meta);
-    expect(WebClient.instance.response.game.cardsDrawn).toHaveBeenCalledWith(5, 2, data);
+    expect(WebClient.instance.response.game.cardsDrawn).toHaveBeenCalledWith(5, 2, data, undefined);
+  });
+
+  it('forwards isMulligan=true when the GameEventContext carries Context_Mulligan', () => {
+    const context = create(GameEventContextSchema);
+    setExtension(context, Context_Mulligan_ext, create(Context_MulliganSchema, { number: 7 }));
+    const data = create(Event_DrawCardsSchema, { number: 7, cards: [] });
+    drawCards(data, { ...meta, context });
+    expect(WebClient.instance.response.game.cardsDrawn).toHaveBeenCalledWith(5, 2, data, true);
   });
 });
 

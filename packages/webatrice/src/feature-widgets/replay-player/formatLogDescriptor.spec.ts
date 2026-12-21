@@ -29,6 +29,9 @@ const cases: [LogDescriptor, string][] = [
   [{ kind: 'counterSet', params: { actor, counterId: 0, counterName: 'life', value: 19, previousValue: 20 } },
     'Alice sets counter Life to 19 (-1).'],
   [{ kind: 'cardsDrawn', params: { actor, count: 2 } }, 'Alice draws 2 cards.'],
+  [{ kind: 'mulligan', params: { actor, number: 7 } }, 'Alice shuffles their deck and draws a new hand of 7 cards.'],
+  [{ kind: 'mulligan', params: { actor, number: 1 } }, 'Alice shuffles their deck and draws a new hand of 1 card.'],
+  [{ kind: 'mulligan', params: { actor, number: 0 } }, 'Alice shuffles their deck and draws a new hand.'],
   [{ kind: 'cardUndoneDraw', params: card }, 'Alice undoes their last draw (Bolt).'],
   [{ kind: 'undoDrawFailed', params: { actor } }, 'Alice failed to undo their last draw.'],
   [{ kind: 'cardResolved', params: { actor, cardName: 'Lightning Bolt' } }, 'Alice resolved Lightning Bolt'],
@@ -211,6 +214,13 @@ describe('translated game-log descriptors', () => {
     const one = formatLogDescriptor(
       { kind: 'offersMerged', params: { actor, cardName: 'Watcher', merged: 1, remaining: 3 } }, instance.t);
     expect(one.text).toBe('Merged 1 offer of Watcher (3 total).');
+  });
+
+  it('highlights the mulligan actor and renders the count as a number segment', async () => {
+    const instance = await translator();
+    const result = formatLogDescriptor({ kind: 'mulligan', params: { actor, number: 7 } }, instance.t);
+    expect(result.segments.find((segment) => segment.kind === 'player')).toEqual({ kind: 'player', text: 'Alice' });
+    expect(result.segments.find((segment) => segment.kind === 'number')).toEqual({ kind: 'number', text: '7' });
   });
 
   it('shares every phase name with the phase track and translates unknown phases', async () => {

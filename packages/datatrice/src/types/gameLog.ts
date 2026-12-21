@@ -41,6 +41,8 @@ export interface LogParamsByKind {
   cardCounterChanged: CardParams & { counterId: number; value: number; previousValue: number };
   counterSet: ActorParams & { counterId: number; counterName: string; value: number; previousValue: number };
   cardsDrawn: ActorParams & { count: number };
+  /** A mulligan: the player shuffled and drew a new hand of `number` cards (0 when the count is unknown). */
+  mulligan: ActorParams & { number: number };
   cardUndoneDraw: CardParams;
   undoDrawFailed: ActorParams;
   commanderDamageLethal: ActorParams;

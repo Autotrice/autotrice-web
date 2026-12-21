@@ -111,7 +111,7 @@ export const chatReducers = {
   }) as CaseReducer<GamesState, PayloadAction<{ gameId: number; playerId: number; message: string; timeReceived: number }>>,
 
   zoneShuffled: withEventTime(((state, action) => {
-    const { gameId, playerId, data } = action.payload;
+    const { gameId, playerId, data, isMulligan } = action.payload;
     const game = state.games[gameId];
     if (!game) {
       return;
@@ -127,8 +127,15 @@ export const chatReducers = {
       clearZoneKnownCards(zone);
     }
     invalidateCommanderReturns(game, playerId, data.zoneName);
-    pushEventMessage(game, playerId, formatZoneShuffled(game, playerId), action.payload.timeReceived);
-  }) as CaseReducer<GamesState, PayloadAction<{ gameId: number; playerId: number; data: Event_Shuffle } & EventTime>>),
+    // A mulligan's shuffle is folded into its single mulligan line, so the
+    // state work stays but the shuffle line is skipped (logShuffle).
+    if (!isMulligan) {
+      pushEventMessage(game, playerId, formatZoneShuffled(game, playerId), action.payload.timeReceived);
+    }
+  }) as CaseReducer<
+    GamesState,
+    PayloadAction<{ gameId: number; playerId: number; data: Event_Shuffle; isMulligan?: boolean } & EventTime>
+  >),
 
   zoneDumped: withEventTime(((state, action) => {
     const { gameId, playerId, data } = action.payload;

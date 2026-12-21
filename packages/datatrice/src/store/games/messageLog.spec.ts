@@ -16,6 +16,7 @@ import {
   formatCardMoved,
   formatCardPeeked,
   formatCardsDrawn,
+  formatMulligan,
   formatCardsRevealed,
   formatCardUndoneDraw,
   formatCounterSet,
@@ -566,6 +567,26 @@ describe('formatCardsDrawn', () => {
   it('marks the draw count as a number segment', () => {
     const msg = formatCardsDrawn(game, 1, 3);
     expect(msg.segments.find((s) => s.kind === 'number')?.text).toBe('3');
+  });
+});
+
+describe('formatMulligan', () => {
+  const game = gameWithTwoPlayers();
+  it('maps the actor and the draw count', () => {
+    const entry = formatMulligan(game, 2, 7);
+    expect(entry.params).toEqual({ actor: { id: 2, name: 'Bob' }, number: 7 });
+    expect(entry.text).toBe('Bob shuffles their deck and draws a new hand of 7 cards.');
+  });
+  it('singularizes at 1', () => {
+    expect(formatMulligan(game, 1, 1).text).toBe('Alice shuffles their deck and draws a new hand of 1 card.');
+  });
+  it('drops the count when the server sent none', () => {
+    expect(formatMulligan(game, 1, 0).text).toBe('Alice shuffles their deck and draws a new hand.');
+  });
+  it('marks the player and the count as segments', () => {
+    const entry = formatMulligan(game, 1, 7);
+    expect(entry.segments.find((s) => s.kind === 'player')?.text).toBe('Alice');
+    expect(entry.segments.find((s) => s.kind === 'number')?.text).toBe('7');
   });
 });
 

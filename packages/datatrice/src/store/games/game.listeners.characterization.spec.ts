@@ -21,6 +21,7 @@ import {
   Event_SetCardAttrSchema,
   Event_SetCardCounterSchema,
   Event_SetCounterSchema,
+  Event_ShuffleSchema,
   ServerInfo_ArrowSchema,
   ServerInfo_CardSchema,
   ServerInfo_PlayerSchema,
@@ -1338,6 +1339,81 @@ describe('game listeners: branch recordings', () => {
           "cardMoved",
         ]
       `);
+    });
+  });
+
+  describe('mulligan context', () => {
+    it('logs nothing for a mulligan move but still moves the card', () => {
+      const { play, games } = makeRecordingStore(scriptedState());
+
+      const recorded = play(Actions.cardMoved({
+        gameId: 1, playerId: ALICE, isMulligan: true,
+        data: move({ cardId: 21, startZone: 'hand', targetZone: 'deck', x: 0 }),
+      }));
+
+      expect(recorded).toContainEqual({
+        cardMovedBetweenZones: expect.objectContaining({ fromCardId: 21, fromZone: 'hand', toZone: 'deck' }),
+      });
+      expect(recorded).not.toContainEqual(expect.objectContaining({ gameMessageAppended: expect.anything() }));
+      expect(games().games[1].players[ALICE].zones.hand.order).not.toContain(21);
+      expect(games().games[1].players[ALICE].zones.deck.byId[21]).toBeDefined();
+
+      const plain = makeRecordingStore(scriptedState());
+      expect(plain.play(Actions.cardMoved({
+        gameId: 1, playerId: ALICE,
+        data: move({ cardId: 21, startZone: 'hand', targetZone: 'deck', x: 0 }),
+      }))).toContainEqual({
+        gameMessageAppended: { message: 'Alice puts Island from their hand on top of their library.', playerId: ALICE },
+      });
+    });
+
+    it('logs one mulligan line for a mulligan draw of 7 and still grows the hand', () => {
+      const { play, games } = makeRecordingStore(scriptedState());
+      const handCountBefore = games().games[1].players[ALICE].zones.hand.cardCount;
+
+      const recorded = play(Actions.cardsDrawn({
+        gameId: 1, playerId: ALICE, isMulligan: true,
+        data: create(Event_DrawCardsSchema, { number: 7, cards: [] }),
+      }));
+
+      expect(recorded).toContainEqual({ drawBeaconBumped: { count: 7, playerId: ALICE } });
+      expect(recorded.filter((r) => typeof r === 'object' && r !== null && 'gameMessageAppended' in r)).toEqual([
+        { gameMessageAppended: { message: 'Alice shuffles their deck and draws a new hand of 7 cards.', playerId: ALICE } },
+      ]);
+      expect(games().games[1].players[ALICE].zones.hand.cardCount).toBe(handCountBefore + 7);
+
+      const plain = makeRecordingStore(scriptedState());
+      expect(plain.play(Actions.cardsDrawn({
+        gameId: 1, playerId: ALICE,
+        data: create(Event_DrawCardsSchema, { number: 7, cards: [] }),
+      }))).toContainEqual({ gameMessageAppended: { message: 'Alice draws 7 cards.', playerId: ALICE } });
+    });
+
+    it('logs nothing for a mulligan shuffle but still clears the known deck', () => {
+      const state = scriptedState();
+      game(state).players[ALICE].zones.deck = makeZoneEntry({
+        name: 'deck', type: 2, cardCount: 30, cards: [makeCard({ id: 100, name: 'Opt' })],
+      });
+      const { play, games } = makeRecordingStore(state);
+      const messagesBefore = games().games[1].messages.length;
+
+      play(Actions.zoneShuffled({
+        gameId: 1, playerId: ALICE, isMulligan: true,
+        data: create(Event_ShuffleSchema, { zoneName: 'deck' }),
+      }));
+
+      expect(games().games[1].messages.length).toBe(messagesBefore);
+      expect(games().games[1].players[ALICE].zones.deck.order).toEqual([]);
+      expect(games().games[1].players[ALICE].zones.deck.byId).toEqual({});
+
+      const plain = makeRecordingStore(scriptedState());
+      const plainMessagesBefore = plain.games().games[1].messages.length;
+      plain.play(Actions.zoneShuffled({
+        gameId: 1, playerId: ALICE,
+        data: create(Event_ShuffleSchema, { zoneName: 'deck' }),
+      }));
+      expect(plain.games().games[1].messages.length).toBe(plainMessagesBefore + 1);
+      expect(plain.games().games[1].messages.at(-1)?.message).toBe('Alice shuffles their library.');
     });
   });
 
