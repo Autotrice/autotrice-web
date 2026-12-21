@@ -331,6 +331,7 @@ function mergeLookup(
     ...xml!,
     source: 'dexie+scryfall',
     fetchedAt: scryfall!.fetchedAt,
+    ...(scryfall!.fromCatalog ? { fromCatalog: true } : {}),
     colorIdentity: xml!.colorIdentity ?? scryfall!.colorIdentity,
     ...(scryfall!.producedMana ? { producedMana: scryfall!.producedMana } : {}),
     related: overlaid.length > 0 ? overlaid : undefined,
