@@ -1069,30 +1069,54 @@ describe('ManaCastGateContext', () => {
 describe('a cast the rules forbid (autotrice#2106)', () => {
   const REASON = 'Archon of Valor\'s Reach: spells of the chosen type (enchantment) can\'t be cast';
 
-  function castRestricted(cardName: string) {
+  /** The server's CAST_RESTRICTED notice: posted under the caster's id and naming the spell on the stack. */
+  function castRestricted(cardName: string, cardId: number, playerId = 1) {
     return games.Actions.gameLogNotice({
       gameId: 1,
-      playerId: 1,
+      playerId,
       noticeType: Event_GameLogNotice_NoticeType.CAST_RESTRICTED,
-      details: { cardId: 1, cardName, zoneName: '', value: 0, reason: REASON },
+      details: { cardId, cardName, zoneName: '', value: 0, reason: REASON },
     });
   }
 
-  it('sends the spell back and pays nothing when the move to the stack posts CAST_RESTRICTED', () => {
-    const ctx = setup({ mana: { g: 2 } });
-    // The server posts the notice with the move, before the move's answer.
-    const commit = vi.fn((callbacks?: MoveCommitCallbacks) => {
+  /** A commit that moves the card onto the stack and, like the server, posts @p notices before answering. */
+  function commitWith(
+    ctx: ReturnType<typeof setup>,
+    { from, fromZone = ZoneName.HAND, stackCardId, name, faceDown = false, notices = [], extra }: {
+      from: number;
+      fromZone?: string;
+      stackCardId: number;
+      name: string;
+      faceDown?: boolean;
+      notices?: ReturnType<typeof castRestricted>[];
+      extra?: () => void;
+    },
+  ) {
+    return vi.fn((callbacks?: MoveCommitCallbacks) => {
       ctx.store.dispatch(games.Actions.cardMovedBetweenZones({
         gameId: 1,
         fromPlayerId: 1,
-        fromZone: ZoneName.HAND,
-        fromCardId: 11,
+        fromZone,
+        fromCardId: from,
         toPlayerId: 1,
         toZone: ZoneName.STACK,
-        card: makeCard({ id: 205, name: 'Llanowar Elves' }),
+        card: makeCard({ id: stackCardId, name, faceDown }),
       }));
-      ctx.store.dispatch(castRestricted('Llanowar Elves'));
+      extra?.();
+      for (const notice of notices) {
+        ctx.store.dispatch(notice);
+      }
       callbacks?.onSuccess?.();
+    });
+  }
+
+  const sendBack = () => fireEvent.click(screen.getByRole('button', { name: 'PayCostDialog.castRefusedReturn' }));
+  const keep = () => fireEvent.click(screen.getAllByRole('button', { name: 'PayCostDialog.castRefusedKeep' })[1]);
+
+  it('pays nothing when the move posts CAST_RESTRICTED, and sends the spell back when asked', () => {
+    const ctx = setup({ mana: { g: 2 } });
+    const commit = commitWith(ctx, {
+      from: 11, stackCardId: 205, name: 'Llanowar Elves', notices: [castRestricted('Llanowar Elves', 205)],
     });
 
     act(() => ctx.gate().gateMove(move({ cardsToMove: { card: [{ cardId: 11 }] } }), commit));
@@ -1100,21 +1124,93 @@ describe('a cast the rules forbid (autotrice#2106)', () => {
     expect(commit).toHaveBeenCalledOnce();
     expect(ctx.payCost.mock.calls.filter(([, p]) => !p.preview)).toHaveLength(0);
     expect(ctx.incCounter).not.toHaveBeenCalled();
+    expect(screen.getByTestId('cast-refused-reason')).toHaveTextContent(REASON);
+    expect(ctx.moveCard).not.toHaveBeenCalled();
+
+    sendBack();
+
     expect(ctx.moveCard).toHaveBeenCalledWith(1, expect.objectContaining({
       startPlayerId: 1,
       startZone: ZoneName.STACK,
       cardsToMove: { card: [{ cardId: 205 }] },
       targetPlayerId: 1,
       targetZone: ZoneName.HAND,
+      x: -1,
     }));
-    expect(screen.getByTestId('cast-refused-reason')).toHaveTextContent(REASON);
-
-    // The header's close and the footer's OK both dismiss it.
-    fireEvent.click(screen.getAllByRole('button', { name: 'PayCostDialog.castRefusedClose' })[1]);
     expect(screen.queryByTestId('cast-refused-panel')).not.toBeInTheDocument();
   });
 
-  it('sends the spell back and deducts nothing when the server refuses the chosen payment and says why', () => {
+  it('keeps the spell on the stack when the caster chooses to', () => {
+    const ctx = setup({ mana: { g: 2 } });
+    const commit = commitWith(ctx, {
+      from: 11, stackCardId: 205, name: 'Llanowar Elves', notices: [castRestricted('Llanowar Elves', 205)],
+    });
+
+    act(() => ctx.gate().gateMove(move({ cardsToMove: { card: [{ cardId: 11 }] } }), commit));
+    keep();
+
+    expect(ctx.moveCard).not.toHaveBeenCalled();
+    expect(ctx.incCounter).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('cast-refused-panel')).not.toBeInTheDocument();
+  });
+
+  it('ignores a notice about another card or another player', () => {
+    const ctx = setup({ mana: { g: 2 } });
+    const commit = commitWith(ctx, {
+      from: 11,
+      stackCardId: 205,
+      name: 'Llanowar Elves',
+      notices: [castRestricted('Llanowar Elves', 999), castRestricted('Llanowar Elves', 205, 2)],
+    });
+
+    act(() => ctx.gate().gateMove(move({ cardsToMove: { card: [{ cardId: 11 }] } }), commit));
+
+    expect(screen.queryByTestId('cast-refused-panel')).not.toBeInTheDocument();
+    expect(ctx.moveCard).not.toHaveBeenCalled();
+  });
+
+  it('never refuses a face-down cast over a notice', () => {
+    const ctx = setup({ mana: { w: 3 } });
+    const commit = commitWith(ctx, {
+      from: 16, stackCardId: 216, name: 'Exalted Angel', faceDown: true,
+      notices: [castRestricted('Exalted Angel', 216)],
+    });
+
+    act(() => ctx.gate().gateMove(move({ cardsToMove: { card: [{ cardId: 16, faceDown: true }] } }), commit));
+
+    expect(commit).toHaveBeenCalledOnce();
+    expect(screen.queryByTestId('cast-refused-panel')).not.toBeInTheDocument();
+    expect(ctx.moveCard).not.toHaveBeenCalled();
+  });
+
+  it('pays nothing when the automatic payment is refused with a notice, and leaves the choice to the caster', async () => {
+    let dispatchNotice: () => void = () => {};
+    const ctx = setup({
+      mana: { g: 2 },
+      payCostImpl: (_gameId, params, onResult) => {
+        if (params.preview) {
+          onResult({ status: 'plan', plan: makePayCostPlan({ paid: false }) });
+          return;
+        }
+        // A timing refusal: the notice arrives before the refused answer.
+        dispatchNotice();
+        onResult({ status: 'refused' });
+      },
+    });
+    dispatchNotice = () => ctx.store.dispatch(castRestricted('Llanowar Elves', 205));
+    const commit = ctx.commitToStack(11, 205, 'Llanowar Elves');
+
+    act(() => ctx.gate().gateMove(move({ cardsToMove: { card: [{ cardId: 11 }] } }), commit));
+
+    await waitFor(() => expect(screen.getByTestId('cast-refused-reason')).toHaveTextContent(REASON));
+    expect(ctx.incCounter).not.toHaveBeenCalled();
+    // Never sent back on its own: a timing refusal must not bounce the spell.
+    expect(ctx.moveCard).not.toHaveBeenCalled();
+    keep();
+    expect(ctx.moveCard).not.toHaveBeenCalled();
+  });
+
+  it('deducts nothing when the chosen payment is refused with a notice', () => {
     let dispatchNotice: () => void = () => {};
     const ctx = setup({
       mana: { g: 2 },
@@ -1124,12 +1220,11 @@ describe('a cast the rules forbid (autotrice#2106)', () => {
           onResult({ status: 'plan', plan: makePayCostPlan({ paid: false }) });
           return;
         }
-        // The refusal's CAST_RESTRICTED notice arrives before the refused answer.
         dispatchNotice();
         onResult({ status: 'refused' });
       },
     });
-    dispatchNotice = () => ctx.store.dispatch(castRestricted('Llanowar Elves'));
+    dispatchNotice = () => ctx.store.dispatch(castRestricted('Llanowar Elves', 205));
     const commit = ctx.commitToStack(11, 205, 'Llanowar Elves');
 
     act(() => ctx.gate().gateMove(move({ cardsToMove: { card: [{ cardId: 11 }] } }), commit));
@@ -1137,44 +1232,15 @@ describe('a cast the rules forbid (autotrice#2106)', () => {
 
     expect(commit).toHaveBeenCalledOnce();
     expect(ctx.incCounter).not.toHaveBeenCalled();
+    expect(screen.getByTestId('cast-refused-reason')).toHaveTextContent(REASON);
+    sendBack();
     expect(ctx.moveCard).toHaveBeenCalledWith(1, expect.objectContaining({
-      startZone: ZoneName.STACK,
       cardsToMove: { card: [{ cardId: 205 }] },
       targetZone: ZoneName.HAND,
     }));
-    expect(screen.getByTestId('cast-refused-reason')).toHaveTextContent(REASON);
   });
 
-  it('returns a refused commander cast to the command zone', () => {
-    const ctx = setup({
-      mana: { w: 1, u: 1, b: 1, r: 1, g: 1 },
-      commandZoneCards: [{ id: 40, name: 'Tom Bombadil' }],
-    });
-    const commit = vi.fn((callbacks?: MoveCommitCallbacks) => {
-      ctx.store.dispatch(games.Actions.cardMovedBetweenZones({
-        gameId: 1,
-        fromPlayerId: 1,
-        fromZone: 'command',
-        fromCardId: 40,
-        toPlayerId: 1,
-        toZone: ZoneName.STACK,
-        card: makeCard({ id: 240, name: 'Tom Bombadil' }),
-      }));
-      ctx.store.dispatch(castRestricted('Tom Bombadil'));
-      callbacks?.onSuccess?.();
-    });
-
-    act(() => ctx.gate().gateMove(move({ startZone: 'command', cardsToMove: { card: [{ cardId: 40 }] } }), commit));
-
-    expect(commit).toHaveBeenCalledOnce();
-    expect(ctx.moveCard).toHaveBeenCalledWith(1, expect.objectContaining({
-      startZone: ZoneName.STACK,
-      cardsToMove: { card: [{ cardId: 240 }] },
-      targetZone: 'command',
-    }));
-  });
-
-  it('ignores a CAST_RESTRICTED notice from before the cast and still deducts a refused chosen payment', () => {
+  it('still deducts a refused chosen payment when no notice came with it, even after an older notice', () => {
     const ctx = setup({
       mana: { g: 2 },
       payCostsAutomatically: false,
@@ -1187,83 +1253,93 @@ describe('a cast the rules forbid (autotrice#2106)', () => {
       },
     });
     act(() => {
-      ctx.store.dispatch(castRestricted('Llanowar Elves'));
+      ctx.store.dispatch(castRestricted('Llanowar Elves', 205));
     });
     const commit = ctx.commitToStack(11, 205, 'Llanowar Elves');
 
     act(() => ctx.gate().gateMove(move({ cardsToMove: { card: [{ cardId: 11 }] } }), commit));
     fireEvent.click(screen.getByRole('button', { name: 'CastManaDialog.payAndCast' }));
 
-    expect(ctx.moveCard).not.toHaveBeenCalled();
     expect(ctx.incCounter).toHaveBeenCalled();
     expect(screen.queryByTestId('cast-refused-panel')).not.toBeInTheDocument();
   });
-  /** A commit that moves the card onto the stack and, like the server, posts CAST_RESTRICTED before answering. */
-  function commitRestricted(
-    ctx: ReturnType<typeof setup>,
-    fromCardId: number,
-    stackCardId: number,
-    name: string,
-  ) {
-    return vi.fn((callbacks?: MoveCommitCallbacks) => {
-      ctx.store.dispatch(games.Actions.cardMovedBetweenZones({
-        gameId: 1,
-        fromPlayerId: 1,
-        fromZone: ZoneName.HAND,
-        fromCardId,
-        toPlayerId: 1,
-        toZone: ZoneName.STACK,
-        card: makeCard({ id: stackCardId, name }),
-      }));
-      ctx.store.dispatch(castRestricted(name));
-      callbacks?.onSuccess?.();
+
+  it('sends a refused commander back to the command zone and takes back the tax the cast added', () => {
+    const ctx = setup({
+      mana: { w: 1, u: 1, b: 1, r: 1, g: 3 },
+      commandZoneCards: [{ id: 40, name: 'Tom Bombadil' }],
+      commanderTax: 2,
     });
-  }
+    const commit = commitWith(ctx, {
+      from: 40,
+      fromZone: 'command',
+      stackCardId: 240,
+      name: 'Tom Bombadil',
+      notices: [castRestricted('Tom Bombadil', 240)],
+      // The server raises the tax with the move (COMMANDER_TAX_PER_CAST).
+      extra: () => ctx.store.dispatch(games.Actions.counterSet({
+        gameId: 1,
+        playerId: 1,
+        data: create(Event_SetCounterSchema, { counterId: 21, value: 4 }),
+      })),
+    });
 
-  it('sends a forbidden zero-cost spell back too', () => {
-    const ctx = setup({ mana: { g: 1 } });
-    const commit = commitRestricted(ctx, 25, 225, 'Ornithopter');
+    act(() => ctx.gate().gateMove(move({ startZone: 'command', cardsToMove: { card: [{ cardId: 40 }] } }), commit));
+    sendBack();
 
-    act(() => ctx.gate().gateMove(move({ cardsToMove: { card: [{ cardId: 25 }] } }), commit));
-
-    expect(commit).toHaveBeenCalledOnce();
-    expect(ctx.incCounter).not.toHaveBeenCalled();
     expect(ctx.moveCard).toHaveBeenCalledWith(1, expect.objectContaining({
       startZone: ZoneName.STACK,
+      cardsToMove: { card: [{ cardId: 240 }] },
+      targetZone: 'command',
+    }));
+    expect(ctx.incCounter).toHaveBeenCalledOnce();
+    expect(ctx.incCounter).toHaveBeenCalledWith(1, { counterId: 21, delta: -2 }, expect.any(Object));
+  });
+
+  it('offers to send back a forbidden zero-cost spell', () => {
+    const ctx = setup({ mana: { g: 1 } });
+    const commit = commitWith(ctx, {
+      from: 25, stackCardId: 225, name: 'Ornithopter', notices: [castRestricted('Ornithopter', 225)],
+    });
+
+    act(() => ctx.gate().gateMove(move({ cardsToMove: { card: [{ cardId: 25 }] } }), commit));
+    sendBack();
+
+    expect(ctx.incCounter).not.toHaveBeenCalled();
+    expect(ctx.moveCard).toHaveBeenCalledWith(1, expect.objectContaining({
       cardsToMove: { card: [{ cardId: 225 }] },
       targetZone: ZoneName.HAND,
     }));
-    expect(screen.getByTestId('cast-refused-reason')).toHaveTextContent(REASON);
   });
 
-  it('sends a forbidden spell cast without paying back', () => {
+  it('offers to send back a forbidden spell cast without paying', () => {
     const ctx = setup({ mana: { u: 2 } });
-    const commit = commitRestricted(ctx, 11, 211, 'Llanowar Elves');
+    const commit = commitWith(ctx, {
+      from: 11, stackCardId: 211, name: 'Llanowar Elves', notices: [castRestricted('Llanowar Elves', 211)],
+    });
 
     act(() => ctx.gate().gateMove(move({ cardsToMove: { card: [{ cardId: 11 }] } }), commit));
     fireEvent.click(screen.getByRole('button', { name: 'CastManaDialog.castFree' }));
+    sendBack();
 
     expect(commit).toHaveBeenCalledOnce();
     expect(ctx.moveCard).toHaveBeenCalledWith(1, expect.objectContaining({
-      startZone: ZoneName.STACK,
       cardsToMove: { card: [{ cardId: 211 }] },
       targetZone: ZoneName.HAND,
     }));
-    expect(screen.getByTestId('cast-refused-reason')).toHaveTextContent(REASON);
   });
 
-  it('leaves a zero-cost spell on the stack when no restriction was posted', () => {
+  it('leaves a zero-cost spell alone when no restriction was posted', () => {
     const ctx = setup({ mana: { g: 1 } });
     const commit = ctx.commitToStack(25, 225, 'Ornithopter');
 
     act(() => ctx.gate().gateMove(move({ cardsToMove: { card: [{ cardId: 25 }] } }), commit));
 
     expect(commit).toHaveBeenCalledOnce();
-    expect(ctx.moveCard).not.toHaveBeenCalled();
     expect(screen.queryByTestId('cast-refused-panel')).not.toBeInTheDocument();
   });
 
-  it('sends the spell back when the PayCostDialog payment is refused with a CAST_RESTRICTED notice', async () => {
+  it('closes only this spell\'s PayCostDialog when its payment is refused with a notice', async () => {
     let dispatchNotice: () => void = () => {};
     const needsChoice = makePayCostPlan({
       status: 'needsChoice',
@@ -1277,7 +1353,6 @@ describe('a cast the rules forbid (autotrice#2106)', () => {
       mana: { g: 3 },
       payCostImpl: (_gameId, params, onResult) => {
         if (params.payment) {
-          // A timing refusal: the notice arrives before the refused answer.
           dispatchNotice();
           onResult({ status: 'refused' });
           return;
@@ -1285,7 +1360,7 @@ describe('a cast the rules forbid (autotrice#2106)', () => {
         onResult({ status: 'plan', plan: needsChoice });
       },
     });
-    dispatchNotice = () => ctx.store.dispatch(castRestricted('Cultivate'));
+    dispatchNotice = () => ctx.store.dispatch(castRestricted('Cultivate', 301));
     const commit = ctx.commitToStack(12, 301, 'Cultivate');
 
     act(() => ctx.gate().gateMove(move({ cardsToMove: { card: [{ cardId: 12 }] } }), commit));
@@ -1294,15 +1369,16 @@ describe('a cast the rules forbid (autotrice#2106)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'PayCostDialog.confirmAnyway' }));
 
     expect(ctx.incCounter).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('pay-cost-dialog')).not.toBeInTheDocument();
+    expect(screen.getByTestId('cast-refused-reason')).toHaveTextContent(REASON);
+    sendBack();
     expect(ctx.moveCard).toHaveBeenCalledWith(1, expect.objectContaining({
-      startZone: ZoneName.STACK,
       cardsToMove: { card: [{ cardId: 301 }] },
       targetZone: ZoneName.HAND,
     }));
-    expect(screen.getByTestId('cast-refused-reason')).toHaveTextContent(REASON);
   });
 
-  it('keeps the PayCostDialog refusal message when no CAST_RESTRICTED notice came with it', async () => {
+  it('keeps the PayCostDialog refusal message when no notice came with it', async () => {
     const needsChoice = makePayCostPlan({ status: 'needsChoice', paid: false, cost: '2 G', baseCost: '2 G' });
     const ctx = setup({
       mana: { g: 3 },

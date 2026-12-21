@@ -3110,7 +3110,7 @@ describe('2K: Log-only actions', () => {
         cardName: 'Lightning Bolt', reason: 'Rule of Law: one spell per turn',
       })).toEqual({
         kind: 'castRestricted',
-        params: { actor, cardName: 'Lightning Bolt', reason: 'Rule of Law: one spell per turn' },
+        params: { actor, cardName: 'Lightning Bolt', reason: 'Rule of Law: one spell per turn', cardId: 0 },
       });
     });
 

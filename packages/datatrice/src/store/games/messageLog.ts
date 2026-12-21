@@ -318,9 +318,11 @@ export function formatSpellLeftStack(
 }
 
 export function formatCastRestricted(
-  game: Enriched.GameEntry, playerId: number, cardName: string, reason: string,
+  game: Enriched.GameEntry, playerId: number, cardName: string, reason: string, cardId?: number,
 ): LogEntry {
-  return entry('castRestricted', { actor: logPlayer(game, playerId), cardName, reason });
+  return entry('castRestricted', {
+    actor: logPlayer(game, playerId), cardName, reason, ...(cardId != null && cardId >= 0 ? { cardId } : {}),
+  });
 }
 
 export function formatLibraryLooked(

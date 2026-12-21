@@ -337,7 +337,7 @@ export const chatReducers = {
       case Event_GameLogNotice_NoticeType.CAST_RESTRICTED:
         pushEventMessage(
           game, playerId,
-          formatCastRestricted(game, playerId, noticeCardName(details), details?.reason ?? ''),
+          formatCastRestricted(game, playerId, noticeCardName(details), details?.reason ?? '', details?.cardId),
           time);
         break;
       case Event_GameLogNotice_NoticeType.LIBRARY_LOOKED:

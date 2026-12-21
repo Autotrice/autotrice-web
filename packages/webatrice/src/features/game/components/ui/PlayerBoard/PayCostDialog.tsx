@@ -295,30 +295,45 @@ export default function PayCostDialog({
 
 export interface CastRefusedPanelProps {
   cardName: string;
-  /** Why the rules forbid the cast, as the server's CAST_RESTRICTED notice gave it. */
+  /** Why the server refused the cast, as its CAST_RESTRICTED notice gave it. */
   reason: string;
-  onClose: () => void;
+  /** Send the spell back where it was cast from. */
+  onReturn: () => void;
+  /** Leave it on the stack: manual play always works. Closing the panel does this too. */
+  onKeep: () => void;
 }
 
-/** A cast the rules forbid (autotrice#2106): says why, and that the spell went back where it was cast from. */
-export function CastRefusedPanel({ cardName, reason, onClose }: CastRefusedPanelProps) {
+/**
+ * A cast the server refused (autotrice#2106): says why, pays nothing, and lets the caster send the spell back where
+ * it was cast from or keep it on the stack.
+ */
+export function CastRefusedPanel({ cardName, reason, onReturn, onKeep }: CastRefusedPanelProps) {
   const { t } = useTranslation();
+  const returnRef = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    returnRef.current?.focus();
+  }, []);
   return (
     <CostPanelShell
       title={t('PayCostDialog.castRefusedTitle', { card: cardName })}
       testId="cast-refused-panel"
-      cancelLabel={t('PayCostDialog.castRefusedClose')}
-      onCancel={onClose}
+      cancelLabel={t('PayCostDialog.castRefusedKeep')}
+      onCancel={onKeep}
       footer={(
-        <button type="button" onClick={onClose} className={COST_PANEL_PRIMARY}>
-          {t('PayCostDialog.castRefusedClose')}
-        </button>
+        <>
+          <button type="button" onClick={onKeep} className={COST_PANEL_BUTTON}>
+            {t('PayCostDialog.castRefusedKeep')}
+          </button>
+          <button ref={returnRef} type="button" onClick={onReturn} className={COST_PANEL_PRIMARY}>
+            {t('PayCostDialog.castRefusedReturn')}
+          </button>
+        </>
       )}
     >
       <CostPanelStatus tone="warn">
         <span data-testid="cast-refused-reason">{reason}</span>
       </CostPanelStatus>
-      <p className="mt-2 text-xs text-text-muted">{t('PayCostDialog.castRefusedReturned')}</p>
+      <p className="mt-2 text-xs text-text-muted">{t('PayCostDialog.castRefusedHint')}</p>
     </CostPanelShell>
   );
 }
