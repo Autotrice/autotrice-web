@@ -381,7 +381,7 @@ describe('useLandTapMana', () => {
       });
       answer(server, 0, { status: 'done', amount: 1, restrictionNotTracked: false });
       expect(counterCommands.increment).not.toHaveBeenCalled();
-      expect(result.current.lastServerMana).toEqual({ cardName: 'Forest' });
+      expect(result.current.lastServerMana).toEqual({ cardId: '1', cardName: 'Forest' });
       act(() => result.current.undoServerMana());
       expect(server.undoMana).toHaveBeenCalledTimes(1);
       expect(result.current.lastServerMana).toBeNull();

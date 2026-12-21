@@ -18,6 +18,11 @@ export interface RadialSource {
   options: (card: RadialCardRef) => RadialOffer | null;
   /** The player released on (or clicked) one of this source's enabled orbs. A returned step is asked next, in the same pop-out. */
   onCommit: (card: RadialCardRef, option: RadialOption) => RadialCommitResult;
+  /**
+   * True for an option that must never run from a bare click: when it is a card's only option, the click still opens
+   * the menu instead of committing it (an undo).
+   */
+  confirmOption?: (option: RadialOption) => boolean;
 }
 
 export interface ResolvedRadialSource {
