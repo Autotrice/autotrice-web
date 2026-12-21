@@ -103,7 +103,7 @@ describe('useActivateEntries gained abilities', () => {
     abilities = [];
     supportQueries.length = 0;
     entries();
-    expect(supportQueries.at(-1)).toEqual([1, true, 'Survival of the Fittest', 5, 'rev-5']);
+    expect(supportQueries.at(-1)).toEqual([1, true, 'Survival of the Fittest', 5, 'rev-5', { keepStale: true }]);
   });
 
   it('does not query by card id for a face-down permanent', () => {
@@ -112,7 +112,7 @@ describe('useActivateEntries gained abilities', () => {
       gameId: 1, enabled: true, onDone: () => {},
       target: { cardId: 5, name: 'Survival of the Fittest', faceDown: true },
     }));
-    expect(supportQueries.at(-1)).toEqual([1, true, '', undefined, '']);
+    expect(supportQueries.at(-1)).toEqual([1, true, '', undefined, '', { keepStale: true }]);
   });
 });
 

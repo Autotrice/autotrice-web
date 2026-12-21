@@ -66,6 +66,17 @@ describe('abilityBoardRevision', () => {
     expect(abilityBoardRevision(game({ over: { turnNumber: 5 } }), SAGA_ID)).not.toBe(base);
   });
 
+  it('changes when an Equipment or Aura is attached to the card or moved off it', () => {
+    const equipment = (attachCardId: number) => makeCard({
+      id: 51, name: 'Bonesplitter', attachPlayerId: 1, attachZone: ZoneName.TABLE, attachCardId,
+    });
+    const loose = abilityBoardRevision(game({ opponentTable: [equipment(-1)] }), SAGA_ID);
+    const equipped = abilityBoardRevision(game({ opponentTable: [equipment(SAGA_ID)] }), SAGA_ID);
+    const elsewhere = abilityBoardRevision(game({ opponentTable: [equipment(99)] }), SAGA_ID);
+    expect(equipped).not.toBe(loose);
+    expect(elsewhere).toBe(loose);
+  });
+
   it('ignores counters on other permanents', () => {
     const counted = makeCard({
       id: 50,

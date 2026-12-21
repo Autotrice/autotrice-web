@@ -124,6 +124,8 @@ function PermanentActionBarForCard({ card }: { card: BattlefieldCardViewModel })
     card.name,
     Number(card.id),
     boardRevision,
+    // Keep the Activate button steady while the list is asked again.
+    { keepStale: true },
   );
   const activateAbilityCommands = useActivateAbilityCommands(gameId);
   const pushToast = usePushToast();

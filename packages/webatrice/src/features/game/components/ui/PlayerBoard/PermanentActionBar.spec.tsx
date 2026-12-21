@@ -219,7 +219,7 @@ describe('PermanentActionBar', () => {
   it('queries the selected card by id with the board revision, so gained abilities are listed', () => {
     renderBar();
 
-    expect(supportQueries.at(-1)).toEqual([1, true, 'Forest', 20, 'rev-20']);
+    expect(supportQueries.at(-1)).toEqual([1, true, 'Forest', 20, 'rev-20', { keepStale: true }]);
   });
 
   it('sends the ability key of a gained ability, such as Urza\'s Saga chapter II', () => {

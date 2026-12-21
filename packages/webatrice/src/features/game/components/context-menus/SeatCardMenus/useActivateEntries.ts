@@ -95,7 +95,7 @@ export function useActivateEntries({
   // and refetch when the board changes in a way that can grant or remove one.
   const cardId = name !== '' ? target?.cardId : undefined;
   const boardRevision = useAbilityBoardRevision(gameId, cardId, enabled && cardId !== undefined);
-  const abilities = useCardSupportAbilities(gameId, enabled, name, cardId, boardRevision);
+  const abilities = useCardSupportAbilities(gameId, enabled, name, cardId, boardRevision, { keepStale: true });
 
   const activate = useCallback(
     (cardId: number, ability: CardAbility, payCost: boolean, x?: number) => {
