@@ -1,7 +1,7 @@
 import { create } from '@bufbuild/protobuf';
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { Phase } from '@autotrice/data';
-import { ZoneName } from '@autotrice/sockatrice';
+import { ZoneName, type GameCommands } from '@autotrice/sockatrice';
 import {
   ServerInfo_CombatSchema,
   ServerInfo_Prompt_Kind,
@@ -17,6 +17,7 @@ import { GameIdProvider } from '../ui/GameIdContext';
 import { GameReadOnlyProvider } from '../ui/GameReadOnlyContext';
 import { PendingTargetProvider } from '../ui/PendingTargetContext';
 import ManaChoiceDialog from '../ui/PlayerBoard/ManaChoiceDialog';
+import PayCostDialog from '../ui/PlayerBoard/PayCostDialog';
 import TapAbilityChoiceDialog from '../ui/PlayerBoard/TapAbilityChoiceDialog';
 import ActionRail from './ActionRail';
 import { DecisionDockItem, DecisionDockProvider } from './DecisionDock';
@@ -148,6 +149,25 @@ const arrowPick = (picked: number, min = 2, max = 3): PendingTarget => ({
   picked,
 });
 
+const NONE_MANA = { w: 0, u: 0, b: 0, r: 0, g: 0, c: 0 };
+
+const PAY_PLAN: GameCommands.PayCostPlan = {
+  status: 'forced',
+  paid: false,
+  cost: '2 W',
+  baseCost: '2 W',
+  commanderTax: 0,
+  pool: { ...NONE_MANA, w: 2 },
+  spend: { ...NONE_MANA, w: 2 },
+  life: 0,
+  shortfall: 0,
+  reasons: [],
+  issues: [],
+  sources: [],
+  needsTap: false,
+  adjustments: [],
+};
+
 describe('ActionRail', () => {
   it('has no items in either slot when nothing is pending (zero height via CSS)', () => {
     renderRail({ combat: false, readOnly: true });
@@ -204,6 +224,26 @@ describe('ActionRail', () => {
     expect(screen.getByTestId('decision-mana')).toBeInTheDocument();
     expect(screen.getByTestId('action-rail-waiting')).toBeInTheDocument();
     expect(primary().children).toHaveLength(2);
+  });
+
+  it('counts a mana choice queued behind the cost panel as waiting', () => {
+    renderRail({
+      extra: (
+        <>
+          <PayCostDialog cardName="Swords" plan={PAY_PLAN} onConfirm={vi.fn()} onCancel={vi.fn()} />
+          <ManaChoiceDialog
+            choice={{ cardId: '10', cardName: 'Hallowed Fountain', options: ['W', 'U'], amount: 1 }}
+            remainingCount={2}
+            onChoose={vi.fn()}
+            onDismiss={vi.fn()}
+            onDismissAll={vi.fn()}
+          />
+        </>
+      ),
+    });
+    expect(screen.getByTestId('pay-cost-dialog')).toBeInTheDocument();
+    expect(screen.queryByTestId('mana-choice-dialog')).not.toBeInTheDocument();
+    expect(screen.getByTestId('action-rail-waiting')).toHaveAttribute('data-count', '2');
   });
 
   it('counts a queued server-triggered dialog behind an open server prompt too', () => {

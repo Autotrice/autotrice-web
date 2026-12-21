@@ -140,6 +140,16 @@ describe('StackCardMenu', () => {
       );
     });
 
+    it('closes the panel on Escape through the shared keyboard owner', async () => {
+      const { game } = renderMenu(1, 50, { ...SPEC, automateCardEffects: true });
+      vi.mocked(game.payCost).mockImplementation((_gameId, _params, onResult) => onResult({ status: 'plan', plan: plan() }));
+      chooseMenuPath('Pay cost...');
+      await waitFor(() => expect(screen.getByRole('dialog')).toHaveAttribute('data-cost-panel'));
+      fireEvent.keyDown(window, { key: 'Escape' });
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(game.moveCard).not.toHaveBeenCalled();
+    });
+
     it('offers pay by hand inside the shared panel and leaves the spell on the stack', async () => {
       const { game } = renderMenu(1, 50, { ...SPEC, automateCardEffects: true });
       vi.mocked(game.payCost).mockImplementation((_gameId, _params, onResult) => onResult({ status: 'plan', plan: plan() }));
