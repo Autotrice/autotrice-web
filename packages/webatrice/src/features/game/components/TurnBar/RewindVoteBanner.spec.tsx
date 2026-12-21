@@ -19,8 +19,8 @@ const spec = (localPlayerId: number): SeatGameSpec => ({
   seats: [{ playerId: 1, name: 'Alice' }, { playerId: 2, name: 'Bob' }],
 });
 
-function renderBanner(localPlayerId: number) {
-  const preloadedState = buildSeatGameState(spec(localPlayerId));
+function renderBanner(localPlayerId: number, judge = false) {
+  const preloadedState = buildSeatGameState({ ...spec(localPlayerId), judge });
   preloadedState.games.games[1].started = true;
   const webClient = createMockWebClient();
   const utils = renderWithProviders(
@@ -71,6 +71,20 @@ describe('RewindVoteBanner', () => {
     expect(webClient.request.game.rewindVote).toHaveBeenLastCalledWith(1, Command_RewindVote_Vote.APPROVE);
     fireEvent.click(screen.getByTestId('rewind-deny'));
     expect(webClient.request.game.rewindVote).toHaveBeenLastCalledWith(1, Command_RewindVote_Vote.DENY);
+  });
+
+  it('still gives a judge who plays the approve and deny prompt, and no waiting banner when the judge is the requester', () => {
+    const { store } = renderBanner(2, true);
+    act(() => {
+      store.dispatch(games.Actions.rewindApprovalAsked({ gameId: 1, data: asked }));
+    });
+    expect(screen.getByTestId('rewind-approve')).toBeInTheDocument();
+    expect(screen.getByTestId('rewind-deny')).toBeInTheDocument();
+    act(() => {
+      store.dispatch(games.Actions.rewindRequested({ gameId: 1, data: { ...requested, requesterPlayerId: 2 } }));
+    });
+    expect(screen.queryByTestId('rewind-waiting')).not.toBeInTheDocument();
+    expect(screen.getByTestId('rewind-approve')).toBeInTheDocument();
   });
 
   it('clears both on Event_RewindResolved, shows the outcome, then drops it', () => {

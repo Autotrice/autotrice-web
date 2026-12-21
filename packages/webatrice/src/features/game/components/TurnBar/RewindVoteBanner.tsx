@@ -56,12 +56,13 @@ export default function RewindVoteBanner() {
     return () => window.clearTimeout(id);
   }, [gameId, outcomeId, outcomeTime, dispatch]);
 
-  if (gameId == null || commands == null || readOnly || isSpectator || isJudge) {
+  if (gameId == null || commands == null || readOnly || isSpectator) {
     return null;
   }
   const nameOf = (playerId: number) => players?.[playerId]?.properties.userInfo?.name ?? `#${playerId}`;
 
-  const isRequester = request != null && request.requesterPlayerId === localPlayerId;
+  // A judge rewinds directly (the server skips the vote), so no waiting banner; the approve/deny prompt still shows.
+  const isRequester = !isJudge && request != null && request.requesterPlayerId === localPlayerId;
   if (!isRequester && !approval && !outcome) {
     return null;
   }
