@@ -4209,6 +4209,8 @@
     "destroy": "Destroy",
     "reduceLifeByPower": "Reduce life by power",
     "selectAll": "Select All",
+    "selectAllTapped": "Select All Tapped",
+    "selectSameName": "Select Same Name",
     "selectRow": "Select Row",
     "selectColumn": "Select Column",
     "cardCounters": "Card counters",

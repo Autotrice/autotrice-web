@@ -308,6 +308,19 @@ export function resolveHandOrZoneCardMenu(deps: HandOrZoneCardMenuDeps): SeatCar
         deps.setHandSelection({ zone: 'hand', ids: new Set(deps.handCards.map((c) => c.id)) });
       }
     }),
+    onSelectSameName: run(() => {
+      if (zoneView) {
+        const matching = zoneView.viewCardIds.filter((id) => zoneCards.find((c) => c.id === id)?.name === cardName);
+        if (matching.length > 0) {
+          selectInView(matching);
+        }
+      } else {
+        const matching = deps.handCards.filter((c) => c.name === cardName).map((c) => c.id);
+        if (matching.length > 0) {
+          deps.setHandSelection({ zone: 'hand', ids: new Set(matching) });
+        }
+      }
+    }),
     onSelectColumn: zoneView ? run(() => selectInView(zoneView.columnCardIds)) : undefined,
     relatedViewItems: deps.relatedViewItems(cardName),
     tokenItems: deps.tokenItems(cardName),

@@ -245,6 +245,25 @@ describe('useBattlefieldCardOps', () => {
     ]);
   });
 
+  it('selects every card with the anchor\'s name, or every tapped card, and keeps the selection when nothing matches', () => {
+    const board = [
+      bf('20', { name: 'Grizzly Bears' }),
+      bf('21', { name: 'Grizzly Bears', tapped: true }),
+      bf('22', { name: 'Elf' }),
+    ];
+    const { ops, props } = setup({ cards: board, selection: battlefield('22') });
+    ops.forCard('20')!.selectSameName();
+    ops.forCard('22')!.selectAllTapped();
+    expect(vi.mocked(props.setSelection).mock.calls).toEqual([
+      [battlefield('20', '21')],
+      [battlefield('21')],
+    ]);
+
+    const none = setup({ cards: board.map((c) => ({ ...c, tapped: false })), selection: battlefield('22') });
+    none.ops.forCard('20')!.selectAllTapped();
+    expect(none.props.setSelection).not.toHaveBeenCalled();
+  });
+
   it('increments every existing counter on the selection, or on the whole battlefield', () => {
     const all = setup({ selection: null });
     all.ops.incrementAllCounters();

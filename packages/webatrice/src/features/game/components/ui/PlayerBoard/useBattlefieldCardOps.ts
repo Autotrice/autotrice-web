@@ -93,6 +93,10 @@ export interface BattlefieldCardOps {
   reduceLifeByPower(): void;
   selectRow(): void;
   selectColumn(): void;
+  /** Selects every card in this seat with the anchor's name; keeps the selection when none match. */
+  selectSameName(): void;
+  /** Selects every tapped card in this seat; keeps the selection when none are tapped. */
+  selectAllTapped(): void;
   stepCounter(counterId: number, step: 1 | -1): void;
   promptCounter(counterId: number): void;
   /** Asks how many of counter @p counterId (named @p counterName) to add to the card(s) (cockatrice-commander#742). */
@@ -262,6 +266,8 @@ export function useBattlefieldCardOps({
         },
         selectRow: () => select(sameSlotIds(cards, anchor, 'row')),
         selectColumn: () => select(sameSlotIds(cards, anchor, 'col')),
+        selectSameName: () => select(new Set(cards.filter((c) => c.name === anchor.name).map((c) => c.id))),
+        selectAllTapped: () => select(new Set(cards.filter((c) => c.tapped).map((c) => c.id))),
         stepCounter: (counterId, step) => setCounters(counterStepEntries(targetCards, counterId, step)),
         promptCounter: (counterId) =>
           prompt((t) => openCardCounterPrompt({ ...t, counterId, currentValue: counterValue(anchor, counterId) })),
