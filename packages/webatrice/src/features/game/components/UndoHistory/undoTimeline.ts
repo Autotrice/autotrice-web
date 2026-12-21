@@ -21,7 +21,8 @@ export interface UndoImpact {
 
 type Message = Enriched.GameMessage;
 
-const MAX_ROWS = 30;
+/** Rows the panel shows; callers slice the full timeline so lookups (turn start) still see every record. */
+export const MAX_VISIBLE_ROWS = 30;
 const FALLBACK_SIDE_ROWS = 5;
 
 const isResolveKind = (kind: string | undefined) =>
@@ -142,18 +143,25 @@ export function buildUndoTimeline(
   });
 
   rows.sort((a, b) => a.position - b.position);
-  return rows.length > MAX_ROWS ? rows.slice(rows.length - MAX_ROWS) : rows;
+  return rows;
 }
 
 /**
- * What undoing back to a record leaves alone: the manual-looking lines logged after the record's own resolve line.
+ * What undoing back to a record leaves alone: the local player's manual-looking lines logged after the record's own resolve line.
  * The log cannot tell a player's action from an effect of a later resolution, so the counts are an upper bound.
  */
-export function undoImpact(messages: readonly Message[], position: number): UndoImpact {
+export function undoImpact(
+  messages: readonly Message[],
+  position: number,
+  localPlayerId: number | undefined,
+): UndoImpact {
   const impact: UndoImpact = { moves: 0, taps: 0, cardCounters: 0, counters: 0, draws: 0, mana: 0 };
   const start = Math.floor(position) + 1;
   for (let i = Math.max(0, start); i < messages.length; i += 1) {
     const descriptor = messages[i].descriptor;
+    if (messages[i].playerId !== localPlayerId) {
+      continue;
+    }
     if (!descriptor || isResolveKind(descriptor.kind)) {
       continue;
     }

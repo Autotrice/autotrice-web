@@ -76,6 +76,26 @@ describe('UndoHistory', () => {
     expect(webClient.request.game.undoResolve).toHaveBeenCalledWith(1, 2, expect.any(Object));
   });
 
+  it('undo to start of turn works when that record is older than the visible rows', () => {
+    const history = Array.from({ length: 40 }, (_, i) => entry(i + 1, `S${i}`));
+    const { webClient } = renderHistory(history);
+    open();
+    fireEvent.click(screen.getByTestId('undo-to-turn-start'));
+    fireEvent.click(screen.getByTestId('undo-history-confirm-yes'));
+    expect(webClient.request.game.undoResolve).toHaveBeenCalledWith(1, 1, expect.any(Object));
+  });
+
+  it('drops the confirm when its record leaves the history', () => {
+    const { store } = renderHistory([entry(1, 'Bolt'), entry(2, 'Opt')]);
+    open();
+    fireEvent.click(screen.getByTestId('undo-to-here-1'));
+    expect(screen.getByTestId('undo-history-confirm')).toBeInTheDocument();
+    act(() => {
+      store.dispatch(games.Actions.resolveHistoryChanged({ gameId: 1, entries: [entry(2, 'Opt')] }));
+    });
+    expect(screen.queryByTestId('undo-history-confirm')).not.toBeInTheDocument();
+  });
+
   it('disables undo for a range holding an opponent record unless judge', () => {
     const history = [entry(1, 'Bolt', 2), entry(2, 'Opt')];
     renderHistory(history);

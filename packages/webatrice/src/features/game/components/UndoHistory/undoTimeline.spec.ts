@@ -68,14 +68,30 @@ describe('undoImpact', () => {
     const messages = [moved(), resolved('Bolt'), moved(), drew(2), manaAdded('Forest'), resolved('Opt'), moved()];
     const rows = buildUndoTimeline(messages, [entry(1, 'Bolt'), entry(2, 'Opt')], 1);
     const bolt = rows[0];
-    expect(undoImpact(messages, bolt.position)).toEqual({
+    expect(undoImpact(messages, bolt.position, 1)).toEqual({
       moves: 2, taps: 0, cardCounters: 0, counters: 0, draws: 2, mana: 1,
     });
   });
 
+  it('ignores other players\' draws and moves', () => {
+    const messages = [resolved('Bolt'), drew(2, 2), msg({
+      kind: 'cardMoved',
+      params: {
+        actor, sourceOwner: actor, targetOwner: actor, cardName: 'Forest', startZone: 'hand', targetZone: 'table',
+        position: 0, targetPosition: 0, sourceCount: 1, targetCount: 1, faceDown: false,
+      },
+    }, 2)];
+    expect(impactIsEmpty(undoImpact(messages, 0, 1))).toBe(true);
+  });
+
+  it('keeps every record in the timeline so the turn start is always found', () => {
+    const history = Array.from({ length: 50 }, (_, i) => entry(i + 1, `S${i}`));
+    expect(buildUndoTimeline([], history, 1)).toHaveLength(50);
+  });
+
   it('reports an empty impact when nothing follows', () => {
     const messages = [resolved('Bolt')];
-    expect(impactIsEmpty(undoImpact(messages, 0))).toBe(true);
+    expect(impactIsEmpty(undoImpact(messages, 0, 1))).toBe(true);
   });
 });
 

@@ -12,6 +12,7 @@ import { useGameId } from '../ui/GameIdContext';
 import { useGameReadOnly } from '../ui/GameReadOnlyContext';
 import { GAME_FOCUS_RING } from '../ui/focusRing';
 import {
+  MAX_VISIBLE_ROWS,
   buildUndoTimeline,
   canUndoRange,
   firstRecordOfTurn,
@@ -78,9 +79,12 @@ function UndoHistoryPanel({ gameId }: { gameId: number }) {
   const messages = useAppSelector((state) => games.Selectors.getMessages(state, gameId));
   const turnNumber = useAppSelector((state) => games.Selectors.getTurnNumber(state, gameId));
   const { run, result, clearResult } = useUndoToPoint(gameId, commands);
-  const [target, setTarget] = useState<{ id: number; label: string; position: number } | null>(null);
+  const [pendingTarget, setTarget] = useState<{ id: number; label: string; position: number } | null>(null);
 
+  // The record may leave the history while the confirm is open (undone here or by another player).
+  const target = pendingTarget && history.some((entry) => entry.id === pendingTarget.id) ? pendingTarget : null;
   const rows = useMemo(() => buildUndoTimeline(messages, history, localPlayerId), [messages, history, localPlayerId]);
+  const visibleRows = rows.length > MAX_VISIBLE_ROWS ? rows.slice(rows.length - MAX_VISIBLE_ROWS) : rows;
   const newestId = history.length > 0 ? history[history.length - 1].id : undefined;
   const turnStart = firstRecordOfTurn(history, turnNumber);
   const turnStartRow = turnStart ? rows.find((row) => row.type === 'resolve' && row.entry.id === turnStart.id) : undefined;
@@ -96,7 +100,7 @@ function UndoHistoryPanel({ gameId }: { gameId: number }) {
     }
   };
 
-  const impact = target ? undoImpact(messages, target.position) : null;
+  const impact = target ? undoImpact(messages, target.position, localPlayerId) : null;
   const rangeCount = target ? history.filter((entry) => entry.id >= target.id).length : 0;
   const turnStartAllowed = turnStart != null && canUndoRange(history, turnStart.id, localPlayerId, isJudge);
 
@@ -160,11 +164,11 @@ function UndoHistoryPanel({ gameId }: { gameId: number }) {
         </p>
       )}
 
-      {rows.length === 0 ? (
+      {visibleRows.length === 0 ? (
         <p className="text-text-muted">{t('UndoHistory.empty')}</p>
       ) : (
         <ol className="flex flex-col gap-1" data-testid="undo-history-list">
-          {[...rows].reverse().map((row) => (
+          {[...visibleRows].reverse().map((row) => (
             <li key={row.key} data-testid={`undo-row-${row.type}`} className="flex items-center justify-between gap-2">
               <span className="min-w-0 truncate" title={rowText(row, t)}>{rowText(row, t)}</span>
               <span className="flex shrink-0 items-center gap-1">
