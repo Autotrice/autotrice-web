@@ -27,20 +27,41 @@ function parseGitLog(stdout) {
     .filter((commit) => SHA_PATTERN.test(commit.sha) && commit.subject);
 }
 
-/**
- * The build's most recent commits, newest first. A shallow clone yields only the commits it has; a build without
- * git metadata (a source tarball, no git binary) yields an empty list instead of failing the build.
- */
-function getRecentCommits({ cwd, count = RECENT_COMMIT_COUNT, run = execFile } = {}) {
+function git(run, args, cwd, timeout) {
   return new Promise((resolve) => {
     try {
-      run('git', gitLogArgs(count), { cwd, timeout: 10_000 }, (error, stdout) => {
-        resolve(error ? [] : parseGitLog(stdout));
-      });
+      run('git', args, { cwd, timeout }, (error, stdout) => resolve(error ? null : String(stdout)));
     } catch {
-      resolve([]);
+      resolve(null);
     }
   });
+}
+
+/**
+ * Cloudflare Pages checks out a depth-1 clone, which would list only the build commit. There (CF_PAGES set), deepen
+ * the clone just enough to list `count` commits; on any failure the build carries on with what it has.
+ */
+async function deepenShallowClone({ cwd, count, run, env }) {
+  if (!env.CF_PAGES) {
+    return;
+  }
+  const shallow = await git(run, ['rev-parse', '--is-shallow-repository'], cwd, 10_000);
+  if (shallow?.trim() !== 'true') {
+    return;
+  }
+  if ((await git(run, ['fetch', '--quiet', '--no-tags', `--deepen=${count}`, 'origin'], cwd, 60_000)) === null) {
+    console.warn('prebuild: could not deepen the shallow clone; listing the commits it has');
+  }
+}
+
+/**
+ * The build's most recent commits, newest first. A shallow clone (other than on Pages) yields only the commits it has;
+ * a build without git metadata (a source tarball, no git binary) yields an empty list instead of failing the build.
+ */
+async function getRecentCommits({ cwd, count = RECENT_COMMIT_COUNT, run = execFile, env = process.env } = {}) {
+  await deepenShallowClone({ cwd, count, run, env });
+  const stdout = await git(run, gitLogArgs(count), cwd, 10_000);
+  return stdout === null ? [] : parseGitLog(stdout);
 }
 
 module.exports = { RECENT_COMMIT_COUNT, gitLogArgs, getRecentCommits, parseGitLog };
