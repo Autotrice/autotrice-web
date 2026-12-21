@@ -2,6 +2,14 @@ import { useEffect, useState } from 'react';
 
 export type ReleaseChannel = 'prod' | 'beta' | 'dev';
 
+/** One of the build's most recent commits (#650), as prebuild.js reads it from git. */
+export interface BuildCommit {
+  sha: string;
+  /** Committer date, `YYYY-MM-DD`; null when unknown. */
+  date: string | null;
+  subject: string;
+}
+
 /**
  * What prebuild.js writes into public/version.json (served at /version.json). `version` is the semantic app version
  * (#552): `X.Y.Z` on prod, `X.Y.Z-beta.N` / `X.Y.Z-dev.N` between releases, null for local builds and branch
@@ -14,6 +22,8 @@ export interface BuildInfo {
   codename: string | null;
   /** On prod: the stage release tag (`@autotrice/web@X.Y.Z-beta.N`) it was promoted from, whose notes it shows. */
   releaseTag: string | null;
+  /** The build's last commits, newest first (#650); empty for builds without git history. */
+  recentCommits: BuildCommit[];
 }
 
 export const RELEASES_URL = 'https://github.com/Autotrice/autotrice-web/releases';
@@ -21,6 +31,33 @@ const COMMITS_URL = 'https://github.com/Autotrice/autotrice-web/commit';
 
 const CHANNELS: readonly string[] = ['prod', 'beta', 'dev'];
 const text = (value: unknown): string | null => (typeof value === 'string' && value.trim() ? value.trim() : null);
+
+const MAX_RECENT_COMMITS = 20;
+const SHA_PATTERN = /^[0-9a-f]{40}$/;
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+export function parseRecentCommits(value: unknown): BuildCommit[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  const commits: BuildCommit[] = [];
+  for (const entry of value) {
+    if (!entry || typeof entry !== 'object') {
+      continue;
+    }
+    const raw = entry as Record<string, unknown>;
+    const sha = text(raw.sha)?.toLowerCase() ?? null;
+    const subject = text(raw.subject);
+    const date = text(raw.date);
+    if (sha && SHA_PATTERN.test(sha) && subject) {
+      commits.push({ sha, subject, date: date && DATE_PATTERN.test(date) ? date : null });
+    }
+    if (commits.length === MAX_RECENT_COMMITS) {
+      break;
+    }
+  }
+  return commits;
+}
 
 export function parseBuildInfo(json: unknown): BuildInfo | null {
   if (!json || typeof json !== 'object') {
@@ -34,6 +71,7 @@ export function parseBuildInfo(json: unknown): BuildInfo | null {
     channel: channel && CHANNELS.includes(channel) ? (channel as ReleaseChannel) : null,
     codename: text(raw.codename),
     releaseTag: text(raw.releaseTag),
+    recentCommits: parseRecentCommits(raw.recentCommits),
   };
   return info.commit || info.version ? info : null;
 }
@@ -94,7 +132,7 @@ async function fetchBuildInfo(): Promise<BuildInfo | null> {
   try {
     const r = await fetch(`${base}version.txt`, { cache: 'no-cache' });
     const commit = r.ok ? (await r.text()).trim() : '';
-    return commit ? { commit, version: null, channel: null, codename: null, releaseTag: null } : null;
+    return commit ? { commit, version: null, channel: null, codename: null, releaseTag: null, recentCommits: [] } : null;
   } catch {
     return null;
   }

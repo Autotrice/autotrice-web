@@ -291,6 +291,13 @@ export default tseslint.config(
   },
 
   {
+    // CommonJS helpers that prebuild.js (itself CommonJS) requires.
+    files: ['scripts/**/*.cjs'],
+    languageOptions: { sourceType: 'commonjs' },
+    rules: { '@typescript-eslint/no-require-imports': 'off' },
+  },
+
+  {
     files: ['public/preflight.js'],
     languageOptions: {
       parser: espree,
