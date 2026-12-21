@@ -188,10 +188,10 @@ export function useRadialGestures({
     + `[data-card-zone="${CSS.escape(card.zone)}"]`,
   ), []);
   const controller = useRadialMenu<RadialCardRef>({ provider, onCommit, isCardPresent });
-  const { open, move, commit, cancel } = controller;
+  const { open, move, commit, cancel, getSession } = controller;
 
-  const live = useRef({ mode, enabled, isBlocked, closeBigPreview, cancelPointerPresses, session: controller.session });
-  live.current = { mode, enabled, isBlocked, closeBigPreview, cancelPointerPresses, session: controller.session };
+  const live = useRef({ mode, enabled, isBlocked, closeBigPreview, cancelPointerPresses });
+  live.current = { mode, enabled, isBlocked, closeBigPreview, cancelPointerPresses };
 
   const openedByRef = useRef<OpenedBy | null>(null);
   const dragRef = useRef<DragPress | null>(null);
@@ -200,7 +200,11 @@ export function useRadialGestures({
   // Hover mode: the card whose menu last opened; it opens again only once the pointer has left it.
   const hoverSpentRef = useRef<string | null>(null);
   // Left-click mode: the card whose open menu a press on it just closed, so that press's click does not reopen it.
+  // Like `leftPressRef`, it belongs to the latest primary press only.
   const closedByPressRef = useRef<string | null>(null);
+  // Left-click mode: the card the latest primary mouse press landed on. A click opens that card's menu, not whatever
+  // card happens to be under the release.
+  const leftPressRef = useRef<CardHit | null>(null);
 
   const active = useCallback((want?: RadialActivationMode) => {
     const { enabled: on, mode: current, isBlocked: blocked } = live.current;
@@ -229,9 +233,24 @@ export function useRadialGestures({
     return press;
   }, [dragMoveListener, dragUpListener]);
 
+  /** Ends a press whose release never reached us (the window lost focus, the button came up elsewhere). */
+  const abandonDrag = useCallback(() => {
+    const press = endDrag();
+    if (press) {
+      press.swallowMenu?.stop();
+      if (press.opened) {
+        cancel();
+      }
+    }
+  }, [endDrag, cancel]);
+
   const onDragMove = useCallback((event: MouseEvent) => {
     const press = dragRef.current;
     if (!press) {
+      return;
+    }
+    if ((event.buttons & (press.button === 2 ? 2 : 4)) === 0) {
+      abandonDrag();
       return;
     }
     const point = pointOf(event);
@@ -251,7 +270,7 @@ export function useRadialGestures({
       }
     }
     move(point);
-  }, [openAt, move, endDrag]);
+  }, [openAt, move, endDrag, abandonDrag]);
 
   const onDragUp = useCallback((event: MouseEvent) => {
     const press = dragRef.current;
@@ -286,7 +305,9 @@ export function useRadialGestures({
 
   const handleBoardMouseDown = useCallback((event: ReactMouseEvent<HTMLElement>) => {
     const wanted = event.button === 2 ? 'rightDrag' : event.button === 1 ? 'middleDrag' : null;
-    if (!wanted || !active(wanted) || dragRef.current) {
+    // A press still on record lost its release somewhere; it must not hold on to this one.
+    abandonDrag();
+    if (!wanted || !active(wanted)) {
       return false;
     }
     const hit = cardAt(event.target);
@@ -308,7 +329,7 @@ export function useRadialGestures({
     // Right-drag on a card with options is the menu's alone; middle-drag shares the press with the big preview, which
     // still opens on a hold that never moves.
     return button === 2;
-  }, [active, registry, dragMoveListener, dragUpListener]);
+  }, [active, abandonDrag, registry, dragMoveListener, dragUpListener]);
 
   // ---- Left-click select -----------------------------------------------------------------------------------------
 
@@ -321,7 +342,9 @@ export function useRadialGestures({
   }, [active, registry]);
 
   const claimCardClick = useCallback((event: { target: EventTarget | null; clientX: number; clientY: number }) => {
-    const hit = active('leftClick') ? cardAt(event.target) : null;
+    const released = active('leftClick') ? cardAt(event.target) : null;
+    const pressed = leftPressRef.current;
+    const hit = pressed && pressed.element.isConnected ? pressed : released;
     if (!hit) {
       return false;
     }
@@ -350,13 +373,17 @@ export function useRadialGestures({
   useEffect(() => {
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target instanceof Element ? event.target : null;
-      const session = live.current.session;
+      const session = getSession();
+      const primaryMouse = event.pointerType !== 'touch' && event.button === 0;
+      const pressed = cardAt(target);
+      // Each press starts afresh: a mark left by an earlier press that gave no click (a drag, a right-click) is gone.
+      closedByPressRef.current = null;
+      leftPressRef.current = primaryMouse ? pressed : null;
       // Left-click and hover menus close on a press anywhere but the ring. Drag and touch menus end with their release.
       if (session && (openedByRef.current === 'click' || openedByRef.current === 'hover') && !target?.closest(RING_SELECTOR)) {
-        const pressed = cardAt(target);
-        closedByPressRef.current = pressed && radialCardKey(pressed.card) === radialCardKey(session.card)
-          ? radialCardKey(session.card)
-          : null;
+        if (primaryMouse && pressed && radialCardKey(pressed.card) === radialCardKey(session.card)) {
+          closedByPressRef.current = radialCardKey(session.card);
+        }
         cancel();
       }
       if (event.pointerType !== 'touch') {
@@ -425,7 +452,7 @@ export function useRadialGestures({
       if (event.pointerType === 'touch') {
         return;
       }
-      const session = live.current.session;
+      const session = getSession();
       if (session && (openedByRef.current === 'click' || openedByRef.current === 'hover')) {
         move(point);
         if (openedByRef.current === 'hover') {
@@ -470,7 +497,7 @@ export function useRadialGestures({
             return;
           }
           dwellRef.current = null;
-          if (!active('hover') || !next.hit.element.isConnected || live.current.session) {
+          if (!active('hover') || !next.hit.element.isConnected || getSession()) {
             return;
           }
           if (openAt(next.hit, 'hover', next.start, false)) {
@@ -496,7 +523,7 @@ export function useRadialGestures({
       press.swallowMenu.stop();
       // The lift's click must not land on an orb or the card under the finger.
       swallow('click').expire();
-      if (live.current.session?.armed) {
+      if (getSession()?.armed) {
         swallow('contextmenu').expire();
         commit();
         return;
@@ -519,6 +546,8 @@ export function useRadialGestures({
       }
     };
 
+    const onBlur = () => abandonDrag();
+    window.addEventListener('blur', onBlur);
     window.addEventListener('pointerdown', onPointerDown, true);
     window.addEventListener('pointermove', onPointerMove, true);
     window.addEventListener('pointerup', onPointerUp, true);
@@ -528,8 +557,9 @@ export function useRadialGestures({
       window.removeEventListener('pointermove', onPointerMove, true);
       window.removeEventListener('pointerup', onPointerUp, true);
       window.removeEventListener('pointercancel', onPointerCancel, true);
+      window.removeEventListener('blur', onBlur);
     };
-  }, [active, registry, openAt, move, commit, cancel, endTouch]);
+  }, [active, abandonDrag, registry, openAt, move, commit, cancel, endTouch, getSession]);
 
   // ---- Mode changes and teardown ---------------------------------------------------------------------------------
 
@@ -542,6 +572,7 @@ export function useRadialGestures({
     }
     hoverSpentRef.current = null;
     closedByPressRef.current = null;
+    leftPressRef.current = null;
     cancel();
     openedByRef.current = null;
   }, [endDrag, endTouch, cancel]);

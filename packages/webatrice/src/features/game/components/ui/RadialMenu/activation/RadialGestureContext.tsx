@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, type MutableRefObject, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, type MutableRefObject, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import RadialMenu from '../RadialMenu';
@@ -37,9 +37,13 @@ export function RadialGestureProvider({ blocked, bridge, children, ...args }: Ra
   const isBlocked = useCallback(() => blockedRef.current, []);
   const value = useRadialGestures({ ...args, isBlocked });
   bridge.current = value;
-  useEffect(() => () => {
-    bridge.current = null;
-  }, [bridge]);
+  // Again after commit: StrictMode's simulated unmount clears it, and nothing renders before the next gesture.
+  useLayoutEffect(() => {
+    bridge.current = value;
+    return () => {
+      bridge.current = null;
+    };
+  }, [bridge, value]);
   const { mode, setMode, registry, claimCardClick, ownsCardClick } = value;
   const api = useMemo<RadialGestureApi>(
     () => ({ mode, setMode, registry, claimCardClick, ownsCardClick }),

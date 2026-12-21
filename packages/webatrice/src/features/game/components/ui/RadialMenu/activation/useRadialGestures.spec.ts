@@ -66,8 +66,9 @@ function press(result: Result, button: number, target: Element) {
   return claimed;
 }
 
-const moveMouse = (x: number, y: number) => act(() => {
-  fireEvent.mouseMove(window, { clientX: x, clientY: y });
+/** A move with `button` (2 right, 1 middle) still held. */
+const moveMouse = (x: number, y: number, button = 2) => act(() => {
+  fireEvent.mouseMove(window, { clientX: x, clientY: y, buttons: button === 2 ? 2 : 4 });
 });
 const releaseMouse = (button: number, x: number, y: number) => act(() => {
   fireEvent.mouseUp(window, { button, clientX: x, clientY: y });
@@ -151,6 +152,26 @@ describe('right-click and drag (default mode)', () => {
     expect(nativeContextMenu(plain)).toBe(true);
   });
 
+  it('drops a press whose release never arrived, so later right-clicks are not eaten or redirected', () => {
+    const { result, land, plain, isOpen } = setup();
+
+    press(result, 2, land);
+    moveMouse(ORB.x, ORB.y);
+    expect(isOpen()).toBe(true);
+    // The button came up outside the window: the next move has no button held.
+    act(() => {
+      fireEvent.mouseMove(window, { clientX: ORB.x, clientY: ORB.y, buttons: 0 });
+    });
+    expect(isOpen()).toBe(false);
+    expect(nativeContextMenu(plain)).toBe(true);
+
+    press(result, 2, land);
+    act(() => {
+      fireEvent.blur(window);
+    });
+    expect(nativeContextMenu(plain)).toBe(true);
+  });
+
   it('Escape mid-drag closes the menu and the release does nothing', () => {
     const { result, land, onCommit, isOpen } = setup();
 
@@ -189,10 +210,10 @@ describe('middle-click and drag', () => {
 
     // Not claimed: SeatCard's middle-hold preview still runs on the same press.
     expect(press(result, 1, land)).toBe(false);
-    moveMouse(CENTER.x + 2, CENTER.y);
+    moveMouse(CENTER.x + 2, CENTER.y, 1);
     expect(isOpen()).toBe(false);
     expect(closeBigPreview).not.toHaveBeenCalled();
-    moveMouse(ORB.x, ORB.y);
+    moveMouse(ORB.x, ORB.y, 1);
     expect(isOpen()).toBe(true);
     expect(closeBigPreview).toHaveBeenCalledTimes(1);
     releaseMouse(1, ORB.x, ORB.y);
@@ -254,6 +275,37 @@ describe('left-click select', () => {
     // The press's own click is spent closing the menu: no tap, no reopen.
     expect(claimed).toBe(true);
     expect(isOpen()).toBe(false);
+  });
+
+  it('opens the pressed card\'s menu, and only a left press on the card spends the next click', () => {
+    const { result, land, plain, isOpen } = setup('leftClick');
+    const click = { target: land, clientX: CENTER.x, clientY: CENTER.y };
+
+    act(() => {
+      result.current.claimCardClick(click);
+    });
+    // A right press on the same card closes the menu but leaves no mark behind.
+    act(() => {
+      fireEvent.pointerDown(land, { pointerType: 'mouse', button: 2 });
+    });
+    expect(isOpen()).toBe(false);
+    act(() => {
+      fireEvent.pointerDown(land, { pointerType: 'mouse', button: 0 });
+    });
+    act(() => {
+      result.current.claimCardClick(click);
+    });
+    expect(isOpen()).toBe(true);
+    act(() => result.current.controller.cancel());
+
+    // Released over a neighbour: still the pressed card's menu.
+    act(() => {
+      fireEvent.pointerDown(land, { pointerType: 'mouse', button: 0 });
+    });
+    act(() => {
+      result.current.claimCardClick({ target: plain, clientX: CENTER.x, clientY: CENTER.y });
+    });
+    expect(result.current.controller.session?.card).toEqual(LAND_REF);
   });
 
   it('claims no clicks in other modes', () => {
