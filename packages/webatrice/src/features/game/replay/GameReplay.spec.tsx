@@ -570,9 +570,11 @@ describe('GameBoard in read-only mode', () => {
     expect(allRequestSpies(webClient).filter((spy) => spy.mock.calls.length > 0)).toEqual([]);
   });
 
+  // Every handler on the live board runs for every element, so on a loaded CI runner this can take
+  // longer than the default 15 s (it timed out at 16.3 s); allow it more room.
   it('the same input on a live board does reach the server (control)', async () => {
     expect((await hammerBoard(false)).length).toBeGreaterThan(0);
-  });
+  }, 45_000);
 
   it('marks the board read-only and drops the live-game confirmations', () => {
     renderWithProviders(

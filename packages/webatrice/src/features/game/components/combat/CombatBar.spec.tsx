@@ -103,7 +103,11 @@ describe('CombatBar', () => {
       const { game } = blockStep(ON_ME);
       expect(screen.getByTestId('combat-blocker-count')).toHaveTextContent('1 blocker');
       fireEvent.click(screen.getByTestId('combat-confirm-blocks'));
-      expect(game.confirmCombat).toHaveBeenCalledWith(1, { step: Command_ConfirmCombat_Step.BLOCKERS, unconfirm: false, force: false });
+      expect(game.confirmCombat).toHaveBeenCalledWith(
+        1,
+        { step: Command_ConfirmCombat_Step.BLOCKERS, unconfirm: false, force: false },
+        { onSuccess: expect.any(Function) },
+      );
     });
 
     it('offers to undo confirmed blocks', () => {
@@ -129,7 +133,11 @@ describe('CombatBar', () => {
         expect(screen.getByTestId('combat-blocks-progress')).toHaveTextContent('1 of 2 defenders confirmed');
         expect(screen.getByTestId('combat-confirm-blocks')).toHaveTextContent('Confirm blocks');
         fireEvent.click(screen.getByTestId('combat-confirm-blocks'));
-        expect(game.confirmCombat).toHaveBeenCalledWith(1, { step: Command_ConfirmCombat_Step.BLOCKERS, unconfirm: false, force: false });
+        expect(game.confirmCombat).toHaveBeenCalledWith(
+          1,
+          { step: Command_ConfirmCombat_Step.BLOCKERS, unconfirm: false, force: false },
+          { onSuccess: expect.any(Function) },
+        );
       });
 
       it('the local defender can undo their own confirmation while the other is still deciding', () => {
@@ -195,10 +203,13 @@ describe('CombatBar', () => {
       expect(screen.queryByTestId('combat-force')).not.toBeInTheDocument();
     });
 
-    it('does not offer to force once the server reports the local blocks confirmed', () => {
-      const { store } = blockStep(ON_ME);
+    it('does not offer to force once the server has accepted the blocks confirmation', () => {
+      const { game, store } = blockStep(ON_ME);
       fireEvent.click(screen.getByTestId('combat-confirm-blocks'));
+      // The server answers RespOk, which drops the retry, then reports the local blocks confirmed.
+      const [, , options] = vi.mocked(game.confirmCombat).mock.lastCall!;
       act(() => {
+        options?.onSuccess?.();
         store.dispatch(games.Actions.combatChanged({
           gameId: 1,
           combat: create(ServerInfo_CombatSchema, { ...ON_ME, blockersConfirmedPlayerId: [1] }),

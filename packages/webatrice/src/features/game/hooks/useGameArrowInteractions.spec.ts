@@ -557,6 +557,7 @@ describe('useGameArrowInteractions', () => {
       expect(webClient.request.game.declareAttacker).toHaveBeenCalledWith(
         1,
         expect.objectContaining({ cardId: 5, defenderPlayerId: 2 }),
+        { onSuccess: expect.any(Function) },
       );
       expect(webClient.request.game.createArrow).not.toHaveBeenCalled();
     });

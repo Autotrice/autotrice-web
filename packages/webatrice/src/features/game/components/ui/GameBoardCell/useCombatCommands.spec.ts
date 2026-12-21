@@ -42,8 +42,8 @@ describe('useCombatCommands force retries', () => {
     expect(runCombatForceRetry(1)).toBe(true);
 
     expect(vi.mocked(game.declareBlocker).mock.calls).toEqual([
-      [1, { cardId: 7, attackerPlayerId: 2, attackerCardId: 3, force: false }],
-      [1, { cardId: 8, attackerPlayerId: 2, attackerCardId: 4, force: false }],
+      [1, { cardId: 7, attackerPlayerId: 2, attackerCardId: 3, force: false }, { onSuccess: expect.any(Function) }],
+      [1, { cardId: 8, attackerPlayerId: 2, attackerCardId: 4, force: false }, { onSuccess: expect.any(Function) }],
       [1, { cardId: 7, attackerPlayerId: 2, attackerCardId: 3, force: true }],
       [1, { cardId: 8, attackerPlayerId: 2, attackerCardId: 4, force: true }],
     ]);
@@ -98,6 +98,37 @@ describe('useCombatCommands force retries', () => {
 
     expect(runCombatForceRetry(1)).toBe(false);
     expect(game.declareBlocker).not.toHaveBeenCalled();
+  });
+
+  it('drops a declaration once the server accepts it, so only the refused one is forced', () => {
+    const { result, game } = renderCombatCommands();
+    const answer = (callIndex: number) =>
+      (vi.mocked(game.declareBlocker).mock.calls[callIndex][2] as { onSuccess: () => void }).onSuccess();
+    result.current!.declareBlocker(7, 2, 3, false);
+    answer(0);
+    result.current!.declareBlocker(8, 2, 3, false);
+
+    expect(runCombatForceRetry(1)).toBe(true);
+
+    expect(vi.mocked(game.declareBlocker).mock.calls.filter(([, params]) => params.force === true))
+      .toEqual([[1, { cardId: 8, attackerPlayerId: 2, attackerCardId: 3, force: true }]]);
+  });
+
+  it('keeps a redeclared command when the earlier send of it is accepted late', () => {
+    const { result, game } = renderCombatCommands();
+    result.current!.declareBlocker(7, 2, 3, false);
+    result.current!.declareBlocker(7, 2, 3, false);
+    (vi.mocked(game.declareBlocker).mock.calls[0][2] as { onSuccess: () => void }).onSuccess();
+
+    expect(runCombatForceRetry(1)).toBe(true);
+  });
+
+  it('drops the blockers confirmation once the server accepts it', () => {
+    const { result, game } = renderCombatCommands();
+    result.current!.confirmBlockers(false, false);
+    (vi.mocked(game.confirmCombat).mock.calls[0][2] as { onSuccess: () => void }).onSuccess();
+
+    expect(runCombatForceRetry(1)).toBe(false);
   });
 
   it('retries only once', () => {

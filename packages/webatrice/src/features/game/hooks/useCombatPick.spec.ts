@@ -109,7 +109,11 @@ describe('useCombatPick', () => {
     const { declare, store } = setup();
     arm(2);
     clickCard(1, 5);
-    expect(declare).toHaveBeenLastCalledWith(1, { cardId: 5, defenderPlayerId: 2, defenderCardId: -1, force: false });
+    expect(declare).toHaveBeenLastCalledWith(
+      1,
+      { cardId: 5, defenderPlayerId: 2, defenderCardId: -1, force: false },
+      { onSuccess: expect.any(Function) },
+    );
     act(() => {
       store.dispatch(games.Actions.combatChanged({
         gameId: 1,
@@ -129,15 +133,27 @@ describe('useCombatPick', () => {
     arm(2);
     clickCard(1, 5);
     expect(declare).toHaveBeenCalledTimes(1);
-    expect(declare).toHaveBeenCalledWith(1, { cardId: 5, defenderPlayerId: 2, defenderCardId: -1, force: false });
+    expect(declare).toHaveBeenCalledWith(
+      1,
+      { cardId: 5, defenderPlayerId: 2, defenderCardId: -1, force: false },
+      { onSuccess: expect.any(Function) },
+    );
   });
 
   it('sends every selected own battlefield card when a chip is clicked', () => {
     const { declare } = setup({ selected: ['1-table-5', '1-table-6', '2-table-9', '1-hand-4'] });
     arm(2);
     expect(declare).toHaveBeenCalledTimes(2);
-    expect(declare).toHaveBeenCalledWith(1, { cardId: 5, defenderPlayerId: 2, defenderCardId: -1, force: false });
-    expect(declare).toHaveBeenCalledWith(1, { cardId: 6, defenderPlayerId: 2, defenderCardId: -1, force: false });
+    expect(declare).toHaveBeenCalledWith(
+      1,
+      { cardId: 5, defenderPlayerId: 2, defenderCardId: -1, force: false },
+      { onSuccess: expect.any(Function) },
+    );
+    expect(declare).toHaveBeenCalledWith(
+      1,
+      { cardId: 6, defenderPlayerId: 2, defenderCardId: -1, force: false },
+      { onSuccess: expect.any(Function) },
+    );
     expect(getArmedDefender(1)).toBeNull();
   });
 
@@ -151,7 +167,11 @@ describe('useCombatPick', () => {
     });
     arm(2);
     expect(declare).toHaveBeenCalledTimes(1);
-    expect(declare).toHaveBeenCalledWith(1, { cardId: 6, defenderPlayerId: 2, defenderCardId: -1, force: false });
+    expect(declare).toHaveBeenCalledWith(
+      1,
+      { cardId: 6, defenderPlayerId: 2, defenderCardId: -1, force: false },
+      { onSuccess: expect.any(Function) },
+    );
     expect(getArmedDefender(1)).toBeNull();
   });
 
@@ -161,7 +181,11 @@ describe('useCombatPick', () => {
       table: [makeCard({ id: 5, name: 'Hasty Bears', summoningSick: true, hasHaste: true })],
     });
     arm(2);
-    expect(declare).toHaveBeenCalledWith(1, { cardId: 5, defenderPlayerId: 2, defenderCardId: -1, force: false });
+    expect(declare).toHaveBeenCalledWith(
+      1,
+      { cardId: 5, defenderPlayerId: 2, defenderCardId: -1, force: false },
+      { onSuccess: expect.any(Function) },
+    );
   });
 
   it('stays armed when every selected creature is summoning sick (#1763)', () => {
@@ -226,7 +250,11 @@ describe('useCombatPick', () => {
     expect(declare).not.toHaveBeenCalled();
     fireEvent.pointerDown(el, { clientX: 10, clientY: 10, button: 0, pointerType: 'touch' });
     fireEvent.click(el, { clientX: 17, clientY: 14 });
-    expect(declare).toHaveBeenCalledWith(1, expect.objectContaining({ cardId: 5, defenderPlayerId: 2 }));
+    expect(declare).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({ cardId: 5, defenderPlayerId: 2 }),
+      { onSuccess: expect.any(Function) },
+    );
   });
 
   it('still treats a finger swipe past the touch slop as a drag', () => {
@@ -339,7 +367,7 @@ describe('useCombatPick', () => {
         defenderPlayerId: 2,
         defenderCardId: 9,
         force: false,
-      });
+      }, { onSuccess: expect.any(Function) });
     } finally {
       if (prevImpl) {
         vi.mocked(lookupCardsCached).mockImplementation(prevImpl);
