@@ -248,12 +248,33 @@ describe('RadialMenu', () => {
     expect(outside).toHaveFocus();
   });
 
-  it('cancels when focus moves out of the menu, and leaves focus where it went', async () => {
+  it('cancels on Tab and lets focus move on', async () => {
     const { onCancel } = setup();
     open();
-    const outside = screen.getByRole('button', { name: 'outside' });
-    act(() => outside.focus());
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Tab' });
     expect(onCancel).toHaveBeenCalledTimes(1);
+    await expectClosed();
+  });
+
+  it('stays open when the press moves focus back to the card', () => {
+    const { onCancel } = setup();
+    open();
+    act(() => screen.getByRole('button', { name: 'outside' }).focus());
+    expect(onCancel).not.toHaveBeenCalled();
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+  });
+
+  it('gives focus back when a menu opens in the same tick another one commits', async () => {
+    setup();
+    const outside = screen.getByRole('button', { name: 'outside' });
+    outside.focus();
+    open();
+    act(() => controller.move(layout.orbs[0]));
+    act(() => {
+      controller.commit();
+      controller.open({ id: 'other', colors: ['R', 'G'] }, ANCHOR);
+    });
+    act(() => controller.cancel());
     await expectClosed();
     expect(outside).toHaveFocus();
   });

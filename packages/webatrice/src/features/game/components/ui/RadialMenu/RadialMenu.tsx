@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, type FocusEvent, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useIsPresent, useReducedMotionConfig } from 'motion/react';
 import { cx } from '@app/utils';
@@ -66,6 +66,7 @@ function RadialMenuRing<TCard>({ session, controller, label }: RadialMenuRingPro
     if (!takeFocus) {
       return undefined;
     }
+    restoredRef.current = false;
     menuRef.current?.focus({ preventScroll: true });
     return restoreFocus;
   }, [takeFocus, restoreFocus]);
@@ -76,15 +77,6 @@ function RadialMenuRing<TCard>({ session, controller, label }: RadialMenuRingPro
       restoreFocus();
     }
   }, [isPresent, takeFocus, restoreFocus]);
-
-  // Tab or a click elsewhere took focus out of the open menu: the keys no longer reach it, so close.
-  const onBlur = (event: FocusEvent<HTMLDivElement>) => {
-    const next = event.relatedTarget;
-    if (isPresent && takeFocus && !(next instanceof Node && event.currentTarget.contains(next))) {
-      restoredRef.current = true;
-      controller.cancel();
-    }
-  };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (!isPresent) {
@@ -106,6 +98,12 @@ function RadialMenuRing<TCard>({ session, controller, label }: RadialMenuRingPro
       case 'Escape':
         controller.cancel();
         break;
+      case 'Tab':
+        // Focus is leaving for the next control; the keys would no longer reach the menu. Let it go
+        // there rather than pulling it back on close.
+        restoredRef.current = true;
+        controller.cancel();
+        return;
       default:
         return;
     }
@@ -129,7 +127,6 @@ function RadialMenuRing<TCard>({ session, controller, label }: RadialMenuRingPro
       aria-hidden={isPresent ? undefined : true}
       inert={!isPresent}
       onKeyDown={onKeyDown}
-      onBlur={onBlur}
       onPointerDown={(event) => event.stopPropagation()}
       onContextMenu={(event) => event.preventDefault()}
       initial={{ opacity: 0, scale: reduceMotion ? 1 : 0.6 }}

@@ -60,6 +60,9 @@ export function useRadialMenu<TCard>({
   const sessionRef = useRef<RadialMenuSession<TCard> | null>(null);
   const openCountRef = useRef(0);
   const captureCleanupRef = useRef<(() => void) | null>(null);
+  // What the last menu would hand focus back to, for an open that follows a close in the same tick
+  // (focus is then still on the closing ring).
+  const lastReturnFocusRef = useRef<HTMLElement | null>(null);
   const callbacksRef = useRef({ provider, onCommit, onCancel, isCardPresent, sizing });
   callbacksRef.current = { provider, onCommit, onCancel, isCardPresent, sizing };
 
@@ -106,10 +109,15 @@ export function useRadialMenu<TCard>({
     // Focus to give back on close. When this open replaces a menu, keep what that one would have
     // restored instead of the replaced menu itself.
     const active = document.activeElement;
-    const focused = active instanceof HTMLElement && active !== document.body && !active.closest('[data-radial-menu]')
-      ? active
-      : null;
-    const returnFocus = sessionRef.current ? sessionRef.current.returnFocus : focused;
+    const onClosingRing = active instanceof HTMLElement && !!active.closest('[data-radial-menu]');
+    const focused = active instanceof HTMLElement && active !== document.body && !onClosingRing ? active : null;
+    let returnFocus = focused;
+    if (sessionRef.current) {
+      returnFocus = sessionRef.current.returnFocus;
+    } else if (onClosingRing) {
+      returnFocus = lastReturnFocusRef.current;
+    }
+    lastReturnFocusRef.current = returnFocus;
     // A new open replaces any menu still showing; that one closes as a cancel.
     cancel();
     const layout = layoutRadialMenu(anchor, options.length, viewportSize(), currentSizing);
