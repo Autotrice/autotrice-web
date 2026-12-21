@@ -60,11 +60,88 @@ describe('UndoHistory', () => {
     expect(webClient.request.game.undoResolve).toHaveBeenCalledWith(1, 1, expect.any(Object));
   });
 
-  it('the newest record has a plain undo without a target', () => {
+  it('the newest record undoes only itself: it sends its own record id, with no confirm', () => {
     const { webClient } = renderHistory([entry(1, 'Bolt'), entry(2, 'Opt')]);
     open();
     fireEvent.click(screen.getByTestId('undo-latest'));
-    expect(webClient.request.game.undoResolve).toHaveBeenCalledWith(1);
+    expect(screen.queryByTestId('undo-history-confirm')).not.toBeInTheDocument();
+    expect(webClient.request.game.undoResolve).toHaveBeenCalledTimes(1);
+    expect(webClient.request.game.undoResolve).toHaveBeenCalledWith(1, 2, expect.any(Object));
+  });
+
+  it('never sends a bare undo-latest when the opponent\'s record lands while the panel is open', () => {
+    const { webClient, store } = renderHistory([entry(1, 'Bolt'), entry(2, 'Opt')]);
+    open();
+    act(() => {
+      store.dispatch(games.Actions.resolveHistoryChanged({
+        gameId: 1, entries: [entry(1, 'Bolt'), entry(2, 'Opt'), entry(3, 'Shock', 2)],
+      }));
+    });
+    expect(screen.getByTestId('undo-latest')).toBeDisabled();
+    fireEvent.click(screen.getByTestId('undo-latest'));
+    expect(screen.getByTestId('undo-to-here-2')).toBeDisabled();
+    fireEvent.click(screen.getByTestId('undo-to-here-2'));
+    expect(webClient.request.game.undoResolve).not.toHaveBeenCalled();
+  });
+
+  it('re-checks the range on confirm: an opponent record that arrives during the confirm blocks it', () => {
+    const { webClient, store } = renderHistory([entry(1, 'Bolt'), entry(2, 'Opt')]);
+    open();
+    fireEvent.click(screen.getByTestId('undo-to-here-1'));
+    act(() => {
+      store.dispatch(games.Actions.resolveHistoryChanged({
+        gameId: 1, entries: [entry(1, 'Bolt'), entry(2, 'Opt'), entry(3, 'Shock', 2)],
+      }));
+    });
+    expect(screen.getByTestId('undo-history-confirm-yes')).toBeDisabled();
+    fireEvent.click(screen.getByTestId('undo-history-confirm-yes'));
+    expect(webClient.request.game.undoResolve).not.toHaveBeenCalled();
+  });
+
+  it('a judge may still confirm after an opponent record arrives', () => {
+    const { webClient, store } = renderHistory([entry(1, 'Bolt'), entry(2, 'Opt')], [], true);
+    open();
+    fireEvent.click(screen.getByTestId('undo-to-here-1'));
+    act(() => {
+      store.dispatch(games.Actions.resolveHistoryChanged({
+        gameId: 1, entries: [entry(1, 'Bolt'), entry(2, 'Opt'), entry(3, 'Shock', 2)],
+      }));
+    });
+    expect(screen.getByTestId('undo-history-confirm')).toHaveTextContent(/3 resolutions/);
+    fireEvent.click(screen.getByTestId('undo-history-confirm-yes'));
+    expect(webClient.request.game.undoResolve).toHaveBeenCalledWith(1, 1, expect.any(Object));
+  });
+
+  it('says nothing about what stays when the row has no resolve line (log emptied by a reload)', () => {
+    renderHistory([entry(1, 'Bolt'), entry(2, 'Opt')], []);
+    open();
+    fireEvent.click(screen.getByTestId('undo-to-here-1'));
+    expect(screen.getByTestId('undo-history-confirm')).toHaveTextContent('Bolt');
+    expect(screen.queryByTestId('undo-history-impact')).not.toBeInTheDocument();
+    expect(screen.getByTestId('undo-history-confirm')).not.toHaveTextContent(/Nothing else/);
+  });
+
+  it('hides the name of an opponent spell the log never named (it may have been cast face down)', () => {
+    renderHistory([entry(1, 'Bolt'), entry(2, 'Secret Morph', 2)]);
+    open();
+    const list = screen.getByTestId('undo-history-list');
+    expect(list).not.toHaveTextContent('Secret Morph');
+    expect(list).toHaveTextContent('Resolved a spell');
+    expect(list).toHaveTextContent('Resolved Bolt');
+  });
+
+  it('names an opponent spell whose resolve line the log showed', () => {
+    const messages = [{ ...message({ kind: 'cardResolved', params: { actor: { id: 2, name: 'Bob' }, cardName: 'Shock' } }), playerId: 2 }];
+    renderHistory([entry(1, 'Shock', 2)], messages);
+    open();
+    expect(screen.getByTestId('undo-history-list')).toHaveTextContent('Resolved Shock');
+  });
+
+  it('gives the row buttons a 44px coarse-pointer size', () => {
+    renderHistory([entry(1, 'Bolt'), entry(2, 'Opt')]);
+    open();
+    expect(screen.getByTestId('undo-latest').className).toMatch(/coarse:h-11/);
+    expect(screen.getByTestId('undo-to-here-1').className).toMatch(/coarse:min-w-11/);
   });
 
   it('undo to start of turn targets the oldest record of the current turn', () => {
@@ -139,5 +216,29 @@ describe('UndoHistory', () => {
     fireEvent.click(screen.getByTestId('undo-to-here-1'));
     fireEvent.click(screen.getByTestId('undo-history-confirm-yes'));
     expect(screen.getByTestId('undo-history-result')).toHaveTextContent(/Undid 1 of 3; stopped at Opt: cannot undo/);
+  });
+
+  it('counts only the records in range at send time and ignores another player\'s failure notice', () => {
+    const { webClient, store } = renderHistory([entry(1, 'Bolt'), entry(2, 'Opt'), entry(3, 'Shock')]);
+    vi.mocked(webClient.request.game.undoResolve).mockImplementationOnce((_gameId, _to, options) => {
+      act(() => {
+        // Record 3 is undone; records 4 and 5 arrive during the round trip.
+        store.dispatch(games.Actions.resolveHistoryChanged({
+          gameId: 1, entries: [entry(1, 'Bolt'), entry(2, 'Opt'), entry(4, 'Ponder'), entry(5, 'Brainstorm')],
+        }));
+        store.dispatch(games.Actions.gameLogNotice({
+          gameId: 1,
+          playerId: 2,
+          noticeType: Event_GameLogNotice_NoticeType.UNDO_RESOLVE_FAILED,
+          details: { cardId: -1, cardName: 'Thing', zoneName: '', value: 0, reason: 'theirs' },
+          timeReceived: Date.now() + 5,
+        }));
+      });
+      options?.onSuccess?.();
+    });
+    open();
+    fireEvent.click(screen.getByTestId('undo-to-here-1'));
+    fireEvent.click(screen.getByTestId('undo-history-confirm-yes'));
+    expect(screen.getByTestId('undo-history-result')).toHaveTextContent(/Undid 1 of 3; the server did not undo the rest/);
   });
 });

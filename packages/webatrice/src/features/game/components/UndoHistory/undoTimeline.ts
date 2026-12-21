@@ -2,7 +2,11 @@ import type { Enriched } from '@autotrice/data';
 
 /** One row of the undo history: a resolve record, one of the local player's draws, or a mana action. */
 export type UndoRow =
-  | { type: 'resolve'; key: string; position: number; entry: Enriched.ResolveHistoryEntry }
+  /**
+   * `anchored`: the record was matched to its own resolve line in the log. Without one (state-based record, log
+   * trimmed or emptied by a reload) `position` is only an estimate, so nothing logged after it can be counted.
+   */
+  | { type: 'resolve'; key: string; position: number; anchored: boolean; entry: Enriched.ResolveHistoryEntry }
   | { type: 'draw'; key: string; position: number; count: number; actionable: boolean }
   | { type: 'mana'; key: string; position: number; cardName: string; actionable: boolean };
 
@@ -105,6 +109,7 @@ export function buildUndoTimeline(
 
   // Anchor the records newest first so the newest record claims the newest matching line.
   const anchors: number[] = new Array(history.length);
+  const anchored: boolean[] = new Array(history.length);
   let newerAnchor = messages.length;
   for (let i = history.length - 1; i >= 0; i -= 1) {
     const entry = history[i];
@@ -118,12 +123,13 @@ export function buildUndoTimeline(
         anchor = resolveMarks[at].index;
       }
     }
+    anchored[i] = anchor !== undefined;
     anchors[i] = anchor ?? newerAnchor - 0.5;
     newerAnchor = anchors[i];
   }
 
   const rows: UndoRow[] = history.map((entry, i) => ({
-    type: 'resolve', key: `resolve-${entry.id}`, position: anchors[i], entry,
+    type: 'resolve', key: `resolve-${entry.id}`, position: anchors[i], anchored: anchored[i], entry,
   }));
 
   const oldest = history.length > 0 ? anchors[0] : -1;
@@ -210,6 +216,15 @@ export function firstRecordOfTurn(
   }
   const current = turn ?? history[history.length - 1].turn;
   return history.find((entry) => entry.turn === current);
+}
+
+/**
+ * Whether the row may show the record's label. The server's label for an opponent's spell is the card name even when
+ * it was cast face down (morph, disguise, cloak), which its resolve notice hides. Only an opponent spell whose name
+ * the log already showed (the record is anchored to a resolve line naming it) is shown by name.
+ */
+export function labelIsPublic(row: Extract<UndoRow, { type: 'resolve' }>, localPlayerId: number | undefined): boolean {
+  return row.entry.kind !== 'spell' || row.entry.controllerPlayerId === localPlayerId || row.anchored;
 }
 
 /** Whether `localPlayerId` may undo every record from `fromId` on (the server refuses the whole range otherwise). */

@@ -4045,6 +4045,7 @@
       "stateBased": "State-based"
     },
     "resolve": "Resolved {label}",
+    "hiddenSpell": "a spell",
     "mana": "Mana: {card}",
     "manaGeneric": "Mana",
     "undoLatest": "Undo",

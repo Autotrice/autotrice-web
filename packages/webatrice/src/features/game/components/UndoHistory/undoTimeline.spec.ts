@@ -1,6 +1,8 @@
 import type { Enriched, LogDescriptor } from '@autotrice/data';
 
-import { buildUndoTimeline, canUndoRange, firstRecordOfTurn, impactIsEmpty, undoImpact } from './undoTimeline';
+import {
+  buildUndoTimeline, canUndoRange, firstRecordOfTurn, impactIsEmpty, labelIsPublic, undoImpact, type UndoRow,
+} from './undoTimeline';
 
 const actor = { id: 1, name: 'Alice' };
 let clock = 0;
@@ -61,6 +63,19 @@ describe('buildUndoTimeline', () => {
     const rows = buildUndoTimeline([], [entry(1, 'Bolt'), entry(2, 'Opt')], 1);
     expect(rows.map((row) => (row.type === 'resolve' ? row.entry.id : 0))).toEqual([1, 2]);
   });
+
+  it('marks which records were matched to a resolve line, so unanchored ones get no impact count', () => {
+    const messages = [resolved('Bolt'), drew()];
+    const sba: Enriched.ResolveHistoryEntry = { ...entry(2, 'Legend rule'), kind: 'stateBased' };
+    const rows = buildUndoTimeline(messages, [entry(1, 'Bolt'), sba, entry(3, 'Opt')], 1);
+    const anchored = rows.flatMap((row) => (row.type === 'resolve' ? [[row.entry.id, row.anchored]] : []));
+    expect(anchored).toEqual([[1, true], [2, false], [3, false]]);
+  });
+
+  it('anchors nothing after a reload empties the log', () => {
+    const rows = buildUndoTimeline([], [entry(1, 'Bolt'), entry(2, 'Opt')], 1);
+    expect(rows.every((row) => row.type === 'resolve' && !row.anchored)).toBe(true);
+  });
 });
 
 describe('undoImpact', () => {
@@ -109,5 +124,29 @@ describe('turn start and permission', () => {
     expect(canUndoRange(history, 1, 1, false)).toBe(false);
     expect(canUndoRange(history, 3, 1, false)).toBe(true);
     expect(canUndoRange(history, 1, 1, true)).toBe(true);
+  });
+});
+
+describe('labelIsPublic', () => {
+  const resolveRow = (id: number, label: string, controller: number, messages: Enriched.GameMessage[]) =>
+    buildUndoTimeline(messages, [entry(id, label, controller)], 1)
+      .find((row): row is Extract<UndoRow, { type: 'resolve' }> => row.type === 'resolve')!;
+
+  it('shows the local player\'s own spells by name', () => {
+    expect(labelIsPublic(resolveRow(1, 'Bolt', 1, []), 1)).toBe(true);
+  });
+
+  it('hides an opponent spell the log never named (cast face down, or log gone after a reload)', () => {
+    expect(labelIsPublic(resolveRow(1, 'Secret Morph', 2, [resolved('Bolt')]), 1)).toBe(false);
+  });
+
+  it('shows an opponent spell whose resolve line named it', () => {
+    expect(labelIsPublic(resolveRow(1, 'Bolt', 2, [msg({ kind: 'cardResolved', params: { actor, cardName: 'Bolt' } }, 2)]), 1)).toBe(true);
+  });
+
+  it('always shows combat damage and state-based records', () => {
+    const sba: Enriched.ResolveHistoryEntry = { ...entry(1, 'Legend rule', 2), kind: 'stateBased' };
+    const row = buildUndoTimeline([], [sba], 1)[0] as Extract<UndoRow, { type: 'resolve' }>;
+    expect(labelIsPublic(row, 1)).toBe(true);
   });
 });
