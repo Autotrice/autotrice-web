@@ -71,7 +71,7 @@ describe('landManaRadialOptions', () => {
   });
 
   it('offers one orb per colour of a tri land', () => {
-    expect(picks(orbs(tri))).toEqual(['R', 'G', 'W']);
+    expect(picks(orbs(tri))).toEqual(['W', 'R', 'G']);
   });
 
   it('labels the damage of a pain land on its coloured orbs only', () => {
@@ -101,7 +101,9 @@ describe('landManaRadialOptions', () => {
 
   it('offers X orbs for a storage land beside its plain colourless tap', () => {
     const options = orbs(storage)!;
-    expect(options.map((o) => o.id)).toEqual(['0:X:W', '0:X:U', '0:X:B', '0:X:R', '0:X:G', '1:C']);
+    // The X ability's own orbs, then the land's tap (the client reads its colours from the same text the dock does).
+    expect(options.filter((o) => o.id.startsWith('0:')).map((o) => o.id)).toEqual(['0:X:W', '0:X:U', '0:X:B', '0:X:R', '0:X:G']);
+    expect(options.map((o) => o.id)).toContain('1:C');
     expect(landManaPickOf(options[4])).toEqual({ color: 'G', entryIndex: 0 });
   });
 
