@@ -64,6 +64,16 @@ describe('cardImageUrls', () => {
     expect(urls.some((url) => url.startsWith('https://api.scryfall.com/cards/2'))).toBe(false);
   });
 
+  it('leaves out an API picture that has no CDN form', () => {
+    const urls = resolvePrintingImageUrls(
+      { name: { value: 'X' } },
+      { value: 'M10', muid: '209' },
+      { templates: DEFAULT_PICTURE_URL_TEMPLATES },
+    );
+    expect(urls.length).toBeGreaterThan(0);
+    expect(urls.some((url) => url.startsWith('https://api.scryfall.com/'))).toBe(false);
+  });
+
   it('uses the pinned printing ahead of set preferences', () => {
     const urls = resolveCardImageUrls(card, { templates, setPreferences: new Map(), pinnedPrintingId: 'cccc' });
     expect(urls[0]).toBe('https://img.example/OFF/cccc.jpg');

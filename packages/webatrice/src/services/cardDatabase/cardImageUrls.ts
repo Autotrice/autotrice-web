@@ -48,6 +48,7 @@ export function cardProperties(card: CardImageSubject): Record<string, string> {
   return props;
 }
 
+const SCRYFALL_API_ORIGIN = 'https://api.scryfall.com/';
 const API_CARD_IMAGE = /^https:\/\/api\.scryfall\.com\/cards\/([^/?#]+)\?(.*)$/i;
 
 /**
@@ -86,8 +87,10 @@ export function resolvePrintingImageUrls(
 
   for (const template of options.templates) {
     const url = expandPictureUrlTemplate(template, { name, props, set, lang: options.lang ?? 'en' });
-    if (url) {
-      urls.push(cdnPictureUrl(url));
+    // An API picture that has no CDN form (by multiverse id) is left out: an <img> may not ask api.scryfall.com.
+    const picture = url && cdnPictureUrl(url);
+    if (picture && !picture.startsWith(SCRYFALL_API_ORIGIN)) {
+      urls.push(picture);
     }
   }
   return urls;

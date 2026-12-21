@@ -136,16 +136,16 @@ async function fetchChunk(chunk: PendingCard[]): Promise<void> {
     for (const { hint: requested, resolve } of chunk) {
       const hint = scryfallHint(requested);
       const cards = body.data ?? [];
-      const matchesName = (card: ScryfallCard) => {
-        const name = card.name.normalize('NFC').toLowerCase();
-        const requested = normalizedName(hint.name).toLowerCase();
-        return name === requested || name.split(' // ').includes(requested);
-      };
+      const wanted = normalizedName(hint.name).toLowerCase();
+      const nameOf = (card: ScryfallCard) => card.name.normalize('NFC').toLowerCase();
+      const matchesName = (card: ScryfallCard) => nameOf(card) === wanted || nameOf(card).split(' // ').includes(wanted);
       const exact = hint.scryfallId ? cards.find((card) => card.id === hint.scryfallId)
         : hint.set ? cards.find((card) => card.set?.toLowerCase() === hint.set!.toLowerCase()
           && (!hint.collectorNumber || card.collector_number === hint.collectorNumber)
           && matchesName(card)) : undefined;
-      const byName = hint.scryfallId || hint.set ? undefined : cards.find(matchesName);
+      // The whole name before one face of a split or double-faced card, so "Ice" never takes "Fire // Ice" over a card named Ice.
+      const byName = hint.scryfallId || hint.set ? undefined
+        : cards.find((card) => nameOf(card) === wanted) ?? cards.find(matchesName);
       resolve(exact ?? byName ?? null);
     }
   } catch (error) {
