@@ -1,5 +1,6 @@
 vi.mock('../../WebClient');
 import { create, setExtension } from '@bufbuild/protobuf';
+import type { MessageInitShape } from '@bufbuild/protobuf';
 import {
   Context_DeckSelect_ext,
   Context_DeckSelectSchema,
@@ -14,6 +15,7 @@ import {
   Event_PromptClosedSchema,
   Event_PromptRequestSchema,
   ServerInfo_Prompt_Kind,
+  ServerInfo_PromptSchema,
   GameEventContextSchema,
   ServerInfo_PlayerPropertiesSchema,
 } from '../../generated';
@@ -124,6 +126,23 @@ describe('gameLogNotice event', () => {
     gameLogNotice(data, meta);
     expect(WebClient.instance.response.game.gameLogNotice).toHaveBeenCalledWith(5, 2, 99, expect.anything());
   });
+
+  it('maps revealed cards to id/name/providerId when the notice reveals any', () => {
+    const data = create(Event_GameLogNoticeSchema, {
+      noticeType: Event_GameLogNotice_NoticeType.LIBRARY_LOOKED,
+      revealedCards: [{ id: 4, name: 'Island', providerId: 'provider-1' }, { id: 5, name: 'Forest' }],
+    });
+    gameLogNotice(data, meta);
+    expect(WebClient.instance.response.game.gameLogNotice).toHaveBeenCalledWith(
+      5, 2, Event_GameLogNotice_NoticeType.LIBRARY_LOOKED,
+      expect.objectContaining({
+        revealedCards: [
+          { id: 4, name: 'Island', providerId: 'provider-1' },
+          { id: 5, name: 'Forest', providerId: '' },
+        ],
+      }),
+    );
+  });
 });
 
 describe('combatChanged event', () => {
@@ -131,6 +150,45 @@ describe('combatChanged event', () => {
     const data = create(Event_CombatChangedSchema, { combat: { attackersConfirmed: true } });
     combatChanged(data, meta);
     expect(WebClient.instance.response.game.combatChanged).toHaveBeenCalledWith(5, data.combat);
+  });
+
+  it('forwards the declared attackers and blockers intact', () => {
+    const data = create(Event_CombatChangedSchema, {
+      combat: {
+        attack: [{
+          attackerPlayerId: 1,
+          attackerCardId: 10,
+          defenderPlayerId: 2,
+          defenderCardId: 20,
+          blocker: [{ playerId: 2, cardId: 21 }],
+          blocked: true,
+        }],
+        attackersConfirmed: true,
+        blockersConfirmed: true,
+        blockersConfirmedPlayerId: [2],
+        damageStep: 1,
+      },
+    });
+    combatChanged(data, meta);
+    const forwarded = (WebClient.instance.response.game.combatChanged as ReturnType<typeof vi.fn>).mock.calls[0][1];
+    expect(forwarded.attack[0]).toMatchObject({
+      attackerPlayerId: 1, attackerCardId: 10, defenderPlayerId: 2, defenderCardId: 20, blocked: true,
+    });
+    expect(forwarded.attack[0].blocker).toEqual([expect.objectContaining({ playerId: 2, cardId: 21 })]);
+    expect(forwarded.blockersConfirmedPlayerId).toEqual([2]);
+    expect(forwarded.damageStep).toBe(1);
+  });
+
+  it('tolerates an event with no combat submessage and forwards it as undefined', () => {
+    const data = create(Event_CombatChangedSchema, {});
+    expect(() => combatChanged(data, meta)).not.toThrow();
+    expect(WebClient.instance.response.game.combatChanged).toHaveBeenCalledWith(5, undefined);
+  });
+
+  it('keeps meta.gameId for a judge-forced event (forcedByJudge is not part of the payload)', () => {
+    const data = create(Event_CombatChangedSchema, { combat: { attackersConfirmed: true } });
+    combatChanged(data, { ...meta, gameId: 9, forcedByJudge: 1 });
+    expect(WebClient.instance.response.game.combatChanged).toHaveBeenCalledWith(9, data.combat);
   });
 });
 
@@ -160,5 +218,42 @@ describe('prompt events', () => {
     const data = create(Event_PromptClosedSchema, { promptId: 3, reason: Event_PromptClosed_Reason.TIMEOUT });
     promptClosed(data, meta);
     expect(WebClient.instance.response.game.promptClosed).toHaveBeenCalledWith(5, 3, Event_PromptClosed_Reason.TIMEOUT);
+  });
+});
+
+describe('promptRequest prompt kinds', () => {
+  const promptCases: Array<[string, MessageInitShape<typeof ServerInfo_PromptSchema>]> = [
+    ['PICK_CARDS with options', {
+      kind: ServerInfo_Prompt_Kind.PICK_CARDS,
+      options: [{ label: 'Bolt', cardId: 7 }, { label: 'Island', cardId: 8 }],
+    }],
+    ['PICK_TEXT without options', { kind: ServerInfo_Prompt_Kind.PICK_TEXT, text: 'Name a card' }],
+    ['DIVIDE', {
+      kind: ServerInfo_Prompt_Kind.DIVIDE, total: 3, min: 1,
+      options: [{ label: 'A', suggested: 1 }, { label: 'B', suggested: 2 }],
+    }],
+    ['ORDER_CARDS', {
+      kind: ServerInfo_Prompt_Kind.ORDER_CARDS,
+      options: [{ label: 'A', cardId: 7 }, { label: 'B', cardId: 8 }],
+    }],
+    ['UNLESS_PAY', { kind: ServerInfo_Prompt_Kind.UNLESS_PAY, text: 'Pay 2?' }],
+    ['PICK_AMOUNTS', {
+      kind: ServerInfo_Prompt_Kind.PICK_AMOUNTS, min: 0, max: 3,
+      options: [{ label: 'A', suggested: 1, max: 2 }],
+    }],
+  ];
+
+  it.each(promptCases)('forwards a %s prompt', (_label, prompt) => {
+    const data = create(Event_PromptRequestSchema, { prompt: { promptId: 3, ...prompt } });
+    promptRequest(data, meta);
+    expect(WebClient.instance.response.game.promptRequest).toHaveBeenCalledWith(5, data.prompt);
+  });
+
+  it('forwards an unknown prompt kind unchanged (consumers drop what they do not know)', () => {
+    const data = create(Event_PromptRequestSchema, {
+      prompt: { promptId: 3, kind: 99 as ServerInfo_Prompt_Kind },
+    });
+    promptRequest(data, meta);
+    expect(WebClient.instance.response.game.promptRequest).toHaveBeenCalledWith(5, data.prompt);
   });
 });

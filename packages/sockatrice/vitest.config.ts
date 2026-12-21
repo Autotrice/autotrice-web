@@ -32,8 +32,9 @@ export default defineConfig({
         statements: 95,
         functions: 95,
         lines: 95,
-        // Floor at develop's level (86.08% on 2026-12-20); the target is 95. Raise it as branches get tests.
-        branches: 86,
+        // Floor ratcheted to the suite's current branch coverage (86.51% on 2026-12-20).
+        // The target is 95: the remaining ~99 branches sit mostly in commands/services, not events.
+        branches: 86.5,
       },
     },
   },

@@ -639,6 +639,15 @@ describe('serverIdentification', () => {
     });
   });
 
+  it('forwards a server icon url and drops an empty image', () => {
+    serverIcon(create(Event_ServerIconSchema, { url: 'https://server.example/icon.png' }));
+    expect(WebClient.instance.response.session.serverIcon).toHaveBeenCalledWith({
+      hash: '',
+      image: undefined,
+      url: 'https://server.example/icon.png',
+    });
+  });
+
   it('always calls updateInfo after successful routing', () => {
     (consumePendingOptions as Mock).mockReturnValue(makeLoginOptions());
     serverIdentification(makeInfo());

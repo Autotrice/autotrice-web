@@ -7,8 +7,9 @@ import {
   Event_MatchScoreSchema,
   Event_PrereleasePairingsSchema,
   Event_PrereleaseStandingsSchema,
+  Event_PrereleaseTradingWindowSchema,
 } from '../../generated';
-import { drawOffer, matchScore, prereleasePairings, prereleaseStandings } from './prereleaseEvents';
+import { drawOffer, matchScore, prereleasePairings, prereleaseStandings, prereleaseTradingWindow } from './prereleaseEvents';
 
 const meta = { gameId: 5, playerId: -1, context: undefined } as never;
 
@@ -31,5 +32,12 @@ describe('prerelease game events', () => {
     expect(game.prereleaseStandings).toHaveBeenCalledWith(5, standings);
     expect(game.drawOffer.mock.calls).toEqual([[5, 2], [5, -1]]);
     expect(game.matchScore).toHaveBeenCalledWith(5, score);
+  });
+
+  it.each([true, false])('forwards the trading window open=%s flag', (open) => {
+    const game = WebClient.instance.response.game as unknown as Record<string, ReturnType<typeof vi.fn>>;
+    game.prereleaseTradingWindow = vi.fn();
+    prereleaseTradingWindow(create(Event_PrereleaseTradingWindowSchema, { open }), meta);
+    expect(game.prereleaseTradingWindow).toHaveBeenCalledWith(5, open);
   });
 });
