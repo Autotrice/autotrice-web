@@ -35,6 +35,7 @@ const META = new Map<string, SeatCardMeta>([
   ['Cultivate', { typeLine: 'Sorcery', manaCost: '{2}{G}' }],
   ['Tom Bombadil', { typeLine: 'Legendary Creature — God Bard', manaCost: '{W}{U}{B}{R}{G}' }],
   ['Sol Ring', { typeLine: 'Artifact', manaCost: '{1}' }],
+  ['Ornithopter', { typeLine: 'Artifact Creature — Thopter', manaCost: '{0}' }],
   ['Hungering Puppetbeast', { typeLine: 'Creature — Horror', manaCost: '3RG' }],
   ['Exalted Angel', { typeLine: 'Creature — Angel', manaCost: '{4}{W}{W}', text: 'Flying\nMorph {2}{W}{W}' }],
   ['Cyclonic Rift', {
@@ -131,6 +132,7 @@ function setup({
           makeCard({ id: 22, name: 'Force of Will' }),
           makeCard({ id: 23, name: 'Goldvein Hydra' }),
           makeCard({ id: 24, name: 'Genesis Hydra' }),
+          makeCard({ id: 25, name: 'Ornithopter' }),
         ],
         stack: [makeCard({ id: 20, name: 'Cultivate' })],
         grave: [makeCard({ id: 21, name: 'Sol Ring' })],
@@ -1195,5 +1197,127 @@ describe('a cast the rules forbid (autotrice#2106)', () => {
     expect(ctx.moveCard).not.toHaveBeenCalled();
     expect(ctx.incCounter).toHaveBeenCalled();
     expect(screen.queryByTestId('cast-refused-panel')).not.toBeInTheDocument();
+  });
+  /** A commit that moves the card onto the stack and, like the server, posts CAST_RESTRICTED before answering. */
+  function commitRestricted(
+    ctx: ReturnType<typeof setup>,
+    fromCardId: number,
+    stackCardId: number,
+    name: string,
+  ) {
+    return vi.fn((callbacks?: MoveCommitCallbacks) => {
+      ctx.store.dispatch(games.Actions.cardMovedBetweenZones({
+        gameId: 1,
+        fromPlayerId: 1,
+        fromZone: ZoneName.HAND,
+        fromCardId,
+        toPlayerId: 1,
+        toZone: ZoneName.STACK,
+        card: makeCard({ id: stackCardId, name }),
+      }));
+      ctx.store.dispatch(castRestricted(name));
+      callbacks?.onSuccess?.();
+    });
+  }
+
+  it('sends a forbidden zero-cost spell back too', () => {
+    const ctx = setup({ mana: { g: 1 } });
+    const commit = commitRestricted(ctx, 25, 225, 'Ornithopter');
+
+    act(() => ctx.gate().gateMove(move({ cardsToMove: { card: [{ cardId: 25 }] } }), commit));
+
+    expect(commit).toHaveBeenCalledOnce();
+    expect(ctx.incCounter).not.toHaveBeenCalled();
+    expect(ctx.moveCard).toHaveBeenCalledWith(1, expect.objectContaining({
+      startZone: ZoneName.STACK,
+      cardsToMove: { card: [{ cardId: 225 }] },
+      targetZone: ZoneName.HAND,
+    }));
+    expect(screen.getByTestId('cast-refused-reason')).toHaveTextContent(REASON);
+  });
+
+  it('sends a forbidden spell cast without paying back', () => {
+    const ctx = setup({ mana: { u: 2 } });
+    const commit = commitRestricted(ctx, 11, 211, 'Llanowar Elves');
+
+    act(() => ctx.gate().gateMove(move({ cardsToMove: { card: [{ cardId: 11 }] } }), commit));
+    fireEvent.click(screen.getByRole('button', { name: 'CastManaDialog.castFree' }));
+
+    expect(commit).toHaveBeenCalledOnce();
+    expect(ctx.moveCard).toHaveBeenCalledWith(1, expect.objectContaining({
+      startZone: ZoneName.STACK,
+      cardsToMove: { card: [{ cardId: 211 }] },
+      targetZone: ZoneName.HAND,
+    }));
+    expect(screen.getByTestId('cast-refused-reason')).toHaveTextContent(REASON);
+  });
+
+  it('leaves a zero-cost spell on the stack when no restriction was posted', () => {
+    const ctx = setup({ mana: { g: 1 } });
+    const commit = ctx.commitToStack(25, 225, 'Ornithopter');
+
+    act(() => ctx.gate().gateMove(move({ cardsToMove: { card: [{ cardId: 25 }] } }), commit));
+
+    expect(commit).toHaveBeenCalledOnce();
+    expect(ctx.moveCard).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('cast-refused-panel')).not.toBeInTheDocument();
+  });
+
+  it('sends the spell back when the PayCostDialog payment is refused with a CAST_RESTRICTED notice', async () => {
+    let dispatchNotice: () => void = () => {};
+    const needsChoice = makePayCostPlan({
+      status: 'needsChoice',
+      paid: false,
+      cost: '2 G',
+      baseCost: '2 G',
+      pool: { w: 0, u: 0, b: 0, r: 0, g: 3, c: 0 },
+      spend: { w: 0, u: 0, b: 0, r: 0, g: 3, c: 0 },
+    });
+    const ctx = setup({
+      mana: { g: 3 },
+      payCostImpl: (_gameId, params, onResult) => {
+        if (params.payment) {
+          // A timing refusal: the notice arrives before the refused answer.
+          dispatchNotice();
+          onResult({ status: 'refused' });
+          return;
+        }
+        onResult({ status: 'plan', plan: needsChoice });
+      },
+    });
+    dispatchNotice = () => ctx.store.dispatch(castRestricted('Cultivate'));
+    const commit = ctx.commitToStack(12, 301, 'Cultivate');
+
+    act(() => ctx.gate().gateMove(move({ cardsToMove: { card: [{ cardId: 12 }] } }), commit));
+    await waitFor(() => expect(screen.getByTestId('pay-cost-dialog')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole('button', { name: 'PayCostDialog.confirmAnyway' }));
+
+    expect(ctx.incCounter).not.toHaveBeenCalled();
+    expect(ctx.moveCard).toHaveBeenCalledWith(1, expect.objectContaining({
+      startZone: ZoneName.STACK,
+      cardsToMove: { card: [{ cardId: 301 }] },
+      targetZone: ZoneName.HAND,
+    }));
+    expect(screen.getByTestId('cast-refused-reason')).toHaveTextContent(REASON);
+  });
+
+  it('keeps the PayCostDialog refusal message when no CAST_RESTRICTED notice came with it', async () => {
+    const needsChoice = makePayCostPlan({ status: 'needsChoice', paid: false, cost: '2 G', baseCost: '2 G' });
+    const ctx = setup({
+      mana: { g: 3 },
+      payCostImpl: (_gameId, params, onResult) => {
+        onResult(params.payment ? { status: 'refused' } : { status: 'plan', plan: needsChoice });
+      },
+    });
+    const commit = ctx.commitToStack(12, 301, 'Cultivate');
+
+    act(() => ctx.gate().gateMove(move({ cardsToMove: { card: [{ cardId: 12 }] } }), commit));
+    await waitFor(() => expect(screen.getByTestId('pay-cost-dialog')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole('button', { name: 'PayCostDialog.confirmAnyway' }));
+
+    expect(ctx.moveCard).not.toHaveBeenCalled();
+    expect(screen.getByTestId('pay-cost-dialog')).toHaveTextContent('PayCostDialog.refused');
   });
 });

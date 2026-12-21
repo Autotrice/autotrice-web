@@ -187,6 +187,8 @@ interface ServerPayCostOffer {
   hasX?: boolean;
   x?: number | null;
   altCostRefused?: boolean;
+  /** Where the spell was cast from: a payment the rules refuse sends it back there. */
+  startZone?: string;
 }
 
 /** A cast the rules forbid: the spell went back where it came from, and this says why. */
@@ -349,6 +351,49 @@ export function useManaCastGateController({
   );
 
   /**
+   * Commit a cast that pays nothing (a zero-cost spell, or "cast without paying"): a CAST_RESTRICTED notice the move
+   * posts still sends the spell back (autotrice#2106).
+   */
+  const commitWatchingRestriction = useCallback(
+    (args: {
+      playerId: number;
+      cardId: number;
+      cardName: string;
+      startZone?: string;
+      targetZone?: string;
+      commit: GateCommitFn;
+      play?: FacePlay;
+    }) => {
+      const { playerId, cardId, cardName, startZone, targetZone, commit, play } = args;
+      if (gameId == null || targetZone !== ZoneName.STACK) {
+        commit(undefined, play);
+        return;
+      }
+      const stackBefore = games.Selectors.getZone(store.getState(), gameId, playerId, ZoneName.STACK);
+      const existingStackIds = new Set<number>(stackBefore?.order ?? []);
+      const messagesBefore = games.Selectors.getMessages(store.getState(), gameId);
+      const lastMessageBefore = messagesBefore[messagesBefore.length - 1];
+      commit({
+        onSuccess: () => {
+          if (!mountedRef.current) {
+            return;
+          }
+          const why = findCastRestriction(store.getState(), gameId, playerId, cardName, lastMessageBefore);
+          if (why == null) {
+            return;
+          }
+          const stackNow = games.Selectors.getZone(store.getState(), gameId, playerId, ZoneName.STACK);
+          const stackCardId = findMovedStackCardId(stackNow, existingStackIds, cardId, cardName);
+          if (stackCardId != null) {
+            returnRefusedCast(playerId, stackCardId, startZone, cardName, why);
+          }
+        },
+      }, play);
+    },
+    [gameId, store, returnRefusedCast],
+  );
+
+  /**
    * Execute a cast move and pay its cost:
    * - When casting to `ZoneName.STACK` with `manaCommands` available, commits the move first and then
    *   delegates payment to the server via `Command_PayCost` so mana/life deduction integrates with
@@ -448,6 +493,7 @@ export function useManaCastGateController({
                   }
                   if (result.status === 'plan') {
                     setServerPayCost({
+                      startZone,
                       playerId,
                       cardId: stackCardId,
                       cardName,
@@ -475,6 +521,7 @@ export function useManaCastGateController({
                   // Server did not auto-pay (e.g. cost-modifier static on board, needsChoice, or
                   // unsupported cost): surface the server's authoritative plan in PayCostDialog.
                   setServerPayCost({
+                    startZone,
                     playerId,
                     cardId: stackCardId,
                     cardName,
@@ -510,6 +557,7 @@ export function useManaCastGateController({
                   return;
                 }
                 setServerPayCost({
+                  startZone,
                   playerId,
                   cardId: stackCardId,
                   cardName,
@@ -552,6 +600,7 @@ export function useManaCastGateController({
                 && ((result.plan.restrictionRefusals?.length ?? 0) > 0 || hasActiveKickerChoice(kickerChoice))
               ) {
                 setServerPayCost({
+                  startZone,
                   playerId,
                   cardId: stackCardId,
                   cardName,
@@ -570,6 +619,7 @@ export function useManaCastGateController({
                     return;
                   }
                   setServerPayCost({
+                    startZone,
                     playerId,
                     cardId: stackCardId,
                     cardName,
@@ -711,7 +761,14 @@ export function useManaCastGateController({
               });
               return;
             }
-            commit();
+            commitWatchingRestriction({
+              playerId: args.startPlayerId,
+              cardId: args.cardId,
+              cardName: args.cardName,
+              startZone: args.startZone,
+              targetZone: args.targetZone,
+              commit,
+            });
             return;
           }
           if (plan.status === 'auto' && payCostsAutomatically) {
@@ -745,7 +802,7 @@ export function useManaCastGateController({
         commit,
       });
     },
-    [gameId, manaCommands, store, commitWithPayment, payCostsAutomatically],
+    [gameId, manaCommands, store, commitWithPayment, commitWatchingRestriction, payCostsAutomatically],
   );
 
   const pendingCardId = pending?.cardId;
@@ -931,8 +988,21 @@ export function useManaCastGateController({
     }
     const current = pending;
     setPending(null);
-    current.commit(undefined, face && !current.faceDown ? { activeFace: face.label, asLand: false } : undefined);
-  }, [pending]);
+    const play = face && !current.faceDown ? { activeFace: face.label, asLand: false } : undefined;
+    if (current.faceDown) {
+      current.commit(undefined, play);
+      return;
+    }
+    commitWatchingRestriction({
+      playerId: current.playerId,
+      cardId: current.cardId,
+      cardName: current.cardName,
+      startZone: current.startZone,
+      targetZone: current.targetZone,
+      commit: current.commit,
+      play,
+    });
+  }, [pending, commitWatchingRestriction]);
 
   // A land face picked in the dialog: played as that face onto the battlefield, nothing paid.
   const playLand = useCallback((face: CastableFaceCost) => {
@@ -950,12 +1020,13 @@ export function useManaCastGateController({
 
   const afterServerPayCost = useCallback(
     (offer: ServerPayCostOffer, x: number | null, result: GameCommands.PayCostResult) => {
-      const { playerId, cardId, cardName, kickerOptions, kickerChoice } = offer;
+      const { playerId, cardId, cardName, kickerOptions, kickerChoice, startZone } = offer;
       const hasX = offer.hasX === true;
       if (result.status === 'plan' && result.plan.paid) {
         setServerPayCost(null);
       } else if (result.status === 'plan') {
         setServerPayCost({
+          startZone,
           playerId,
           cardId,
           cardName,
@@ -968,6 +1039,7 @@ export function useManaCastGateController({
         });
       } else {
         setServerPayCost({
+          startZone,
           playerId,
           cardId,
           cardName,
@@ -991,9 +1063,11 @@ export function useManaCastGateController({
       if (!manaCommands || !serverPayCost || serverPayInFlightRef.current) {
         return;
       }
-      const { cardId, kickerChoice } = serverPayCost;
+      const { playerId, cardId, cardName, kickerChoice, startZone } = serverPayCost;
       const x = serverPayCost.x ?? null;
       const sendX = serverPayCost.hasX === true && x !== null;
+      const messagesBefore = gameId != null ? games.Selectors.getMessages(store.getState(), gameId) : [];
+      const lastMessageBefore = messagesBefore[messagesBefore.length - 1];
       serverPayInFlightRef.current = true;
       manaCommands.payCost(
         {
@@ -1009,11 +1083,19 @@ export function useManaCastGateController({
           if (!mountedRef.current) {
             return;
           }
+          // Refused with a CAST_RESTRICTED notice (cast restriction or timing): the spell goes back (autotrice#2106).
+          if (result.status === 'refused' && result.failure === undefined && gameId != null) {
+            const why = findCastRestriction(store.getState(), gameId, playerId, cardName, lastMessageBefore);
+            if (why != null) {
+              returnRefusedCast(playerId, cardId, startZone, cardName, why);
+              return;
+            }
+          }
           afterServerPayCost(serverPayCost, x, result);
         },
       );
     },
-    [manaCommands, serverPayCost, afterServerPayCost],
+    [gameId, store, manaCommands, serverPayCost, afterServerPayCost, returnRefusedCast],
   );
 
   const chooseServerKicker = useCallback(
