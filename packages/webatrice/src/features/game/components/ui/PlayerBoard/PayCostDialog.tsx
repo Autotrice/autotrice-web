@@ -292,3 +292,33 @@ export default function PayCostDialog({
     </CostPanelShell>
   );
 }
+
+export interface CastRefusedPanelProps {
+  cardName: string;
+  /** Why the rules forbid the cast, as the server's CAST_RESTRICTED notice gave it. */
+  reason: string;
+  onClose: () => void;
+}
+
+/** A cast the rules forbid (autotrice#2106): says why, and that the spell went back where it was cast from. */
+export function CastRefusedPanel({ cardName, reason, onClose }: CastRefusedPanelProps) {
+  const { t } = useTranslation();
+  return (
+    <CostPanelShell
+      title={t('PayCostDialog.castRefusedTitle', { card: cardName })}
+      testId="cast-refused-panel"
+      cancelLabel={t('PayCostDialog.castRefusedClose')}
+      onCancel={onClose}
+      footer={(
+        <button type="button" onClick={onClose} className={COST_PANEL_PRIMARY}>
+          {t('PayCostDialog.castRefusedClose')}
+        </button>
+      )}
+    >
+      <CostPanelStatus tone="warn">
+        <span data-testid="cast-refused-reason">{reason}</span>
+      </CostPanelStatus>
+      <p className="mt-2 text-xs text-text-muted">{t('PayCostDialog.castRefusedReturned')}</p>
+    </CostPanelShell>
+  );
+}
