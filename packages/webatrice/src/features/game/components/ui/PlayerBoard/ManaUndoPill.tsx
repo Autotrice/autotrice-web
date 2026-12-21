@@ -16,8 +16,9 @@ export interface ManaUndoPillProps {
  * surface for as long as the server keeps the undo record. It runs the same
  * command as the battlefield menu's "Undo mana" entry, just without the menu.
  *
- * It is a convenience, not a decision: it registers last in the dock so the mana,
- * tap-ability and dig-reveal dialogs always win the single slot while they wait.
+ * It is a convenience, not a decision: it registers with no pending count, so any
+ * mana, tap-ability or dig-reveal dialog wins the single slot and the pill never
+ * shows up in the rail's "N more waiting" count.
  */
 export default function ManaUndoPill({ cardName, onUndo }: ManaUndoPillProps) {
   const { t } = useTranslation();
@@ -26,6 +27,7 @@ export default function ManaUndoPill({ cardName, onUndo }: ManaUndoPillProps) {
   return (
     <DecisionDockItem
       order={10}
+      pendingCount={0}
       fallbackClassName="pointer-events-none fixed bottom-20 left-1/2 z-[400] flex -translate-x-1/2 flex-col items-center"
     >
       <button
