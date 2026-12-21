@@ -30,7 +30,7 @@ describe('BigCardPreview image', () => {
 
   it('zooms the chosen printing by Scryfall id', () => {
     expect(renderOpenOn({ name: 'Rhino, Warrior Token', scryfallId: ID }))
-      .toBe(`https://api.scryfall.com/cards/${ID}?format=image&version=large`);
+      .toBe(`https://cards.scryfall.io/large/front/${ID[0]}/${ID[1]}/${ID}.jpg`);
   });
 
   it('zooms a name-only card by its name without the Token suffix', () => {

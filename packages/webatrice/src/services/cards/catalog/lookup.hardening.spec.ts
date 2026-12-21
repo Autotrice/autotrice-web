@@ -76,12 +76,11 @@ it('memoizes Dexie-only cards without applying the Scryfall TTL', async () => {
   const name = 'Custom session token';
   cards.bulkGet.mockResolvedValue([{ name: { value: name }, token: { value: '1' } }]);
   vi.mocked(fetchCollection).mockResolvedValue(new Map());
-  vi.mocked(fetchNamedCard).mockResolvedValue(null);
   await expect(lookupCardsCached([name])).resolves.toEqual(new Map([[name, expect.objectContaining({ source: 'dexie' })]]));
   await lookupCardsCached([name]);
   expect(cards.bulkGet).toHaveBeenCalledTimes(1);
   expect(fetchCollection).toHaveBeenCalledTimes(1);
-  expect(fetchNamedCard).toHaveBeenCalledTimes(1);
+  expect(fetchNamedCard).not.toHaveBeenCalled();
 });
 
 it.each([{ set: 'xln' }, { set: 'xln', collectorNumber: '65' }, { scryfallId: 'wanted' }])(

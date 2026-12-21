@@ -345,7 +345,7 @@ const imgSrc = (container: HTMLElement) => container.querySelector('img')?.getAt
 describe('SeatCard image', () => {
   it('loads the chosen printing by Scryfall id', () => {
     const { container } = render(<Card name="Rhino, Warrior Token" scryfallId={ID} />);
-    expect(imgSrc(container)).toBe(`https://api.scryfall.com/cards/${ID}?format=image&version=large`);
+    expect(imgSrc(container)).toBe(`https://cards.scryfall.io/large/front/${ID[0]}/${ID[1]}/${ID}.jpg`);
   });
 
   it('loads a name-only card by its exact name without the Token suffix', () => {

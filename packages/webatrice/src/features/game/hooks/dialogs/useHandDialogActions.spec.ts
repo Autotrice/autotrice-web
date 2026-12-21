@@ -17,6 +17,11 @@ import type { HandSortKey, PromptState } from './gameDialogs.types';
 import { useHandDialogActions } from './useHandDialogActions';
 
 vi.mock('../../../../hooks/useSettings');
+// Scryfall knows none of these cards, and answers at once instead of through the spaced queue.
+vi.mock('../../../../services/scryfall/scheduler', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../../../services/scryfall/scheduler')>(),
+  scheduleScryfallRequest: async () => ({ ok: false, status: 404, json: async () => ({}) }) as Response,
+}));
 
 function setup({
   hand = [7, 8, 9],

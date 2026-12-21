@@ -15,7 +15,7 @@ describe('isScryfallId', () => {
 describe('playmatArtCropUrls', () => {
   it('asks Scryfall for the art crop of the first known printing, then by name', () => {
     expect(playmatArtCropUrls('Craterhoof Behemoth', ['', 'custom-uuid', HOOF, OTHER])).toEqual([
-      `https://api.scryfall.com/cards/${HOOF}?format=image&version=art_crop`,
+      `https://cards.scryfall.io/art_crop/front/${HOOF[0]}/${HOOF[1]}/${HOOF}.jpg`,
       'https://api.scryfall.com/cards/named?exact=Craterhoof%20Behemoth&format=image&version=art_crop',
     ]);
   });
@@ -41,7 +41,7 @@ describe('playmatFullImageUrls', () => {
   it('tries an unknown announced printing before the name fallback', () => {
     expect(playmatFullImageUrls(candidates, 'Island', HOOF, false)).toEqual([
       'https://images.test/a.jpg',
-      `https://api.scryfall.com/cards/${HOOF}?format=image&version=large`,
+      `https://cards.scryfall.io/large/front/${HOOF[0]}/${HOOF[1]}/${HOOF}.jpg`,
       'https://scryfall.test/named-large',
     ]);
   });

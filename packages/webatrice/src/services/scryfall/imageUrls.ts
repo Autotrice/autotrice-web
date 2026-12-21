@@ -1,6 +1,6 @@
 import { ScryfallImageSize } from '@autotrice/data';
 
-import { cleanScryfallName, scryfallCardUrl, scryfallNamedUrl } from './client';
+import { cleanScryfallName, isScryfallId, scryfallCardUrl, scryfallNamedUrl } from './client';
 
 export const CARD_BACK_URL = 'https://backs.scryfall.io/normal/0/a/0aeebaf5-8c7d-4636-9e82-8c27447861f7.jpg';
 
@@ -8,6 +8,12 @@ export function getScryfallUrlById(
   providerId: string,
   size: ScryfallImageSize = ScryfallImageSize.Small,
 ): string {
+  // The image CDN is not rate limited, unlike api.scryfall.com.
+  if (isScryfallId(providerId)) {
+    const id = providerId.toLowerCase();
+    const ext = size === ScryfallImageSize.Png ? 'png' : 'jpg';
+    return `https://cards.scryfall.io/${size}/front/${id[0]}/${id[1]}/${id}.${ext}`;
+  }
   return `${scryfallCardUrl(providerId)}?format=image&version=${size}`;
 }
 
