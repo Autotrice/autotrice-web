@@ -339,7 +339,7 @@ describe('useCombatPick', () => {
         defenderPlayerId: 2,
         defenderCardId: 9,
         force: false,
-      });
+      }, { onSuccess: expect.any(Function) });
     } finally {
       if (prevImpl) {
         vi.mocked(lookupCardsCached).mockImplementation(prevImpl);
