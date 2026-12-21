@@ -138,6 +138,7 @@ describe('gameChangerNote', () => {
 describe('urls', () => {
   it('asks Scryfall for the art crop of a printing image', () => {
     expect(artCropUrl('https://cards.scryfall.io/normal/front/a/b/ab.jpg?1')).toBe('https://cards.scryfall.io/art_crop/front/a/b/ab.jpg?1');
+    expect(artCropUrl('https://cards.scryfall.io/png/front/a/b/ab.png?1')).toBe('https://cards.scryfall.io/art_crop/front/a/b/ab.jpg?1');
     expect(artCropUrl('https://example.org/card.jpg')).toBe('https://example.org/card.jpg');
   });
 

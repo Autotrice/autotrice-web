@@ -82,7 +82,7 @@ describe('assembleDeckCard image', () => {
 
   it('loads a printing the catalog does not know by its Scryfall id', () => {
     const card = assembleDeckCard({ name: 'Sol Ring', quantity: 1, category: 'main', scryfallId: ID }, lookup());
-    expect(card.imageUri).toBe(`https://api.scryfall.com/cards/${ID}?format=image&version=normal`);
+    expect(card.imageUri).toBe(`https://cards.scryfall.io/normal/front/${ID[0]}/${ID[1]}/${ID}.jpg`);
   });
 
   it('retains the id fallback when a matching printing has no image metadata', () => {
@@ -90,7 +90,7 @@ describe('assembleDeckCard image', () => {
       { name: 'Sol Ring', quantity: 1, category: 'main', scryfallId: ID },
       lookup({ printings: [{ scryfallId: ID }] }),
     );
-    expect(card.imageUris).toEqual([`https://api.scryfall.com/cards/${ID}?format=image&version=normal`]);
+    expect(card.imageUris).toEqual([`https://cards.scryfall.io/normal/front/${ID[0]}/${ID[1]}/${ID}.jpg`]);
   });
 
   it('uses the first preferred printing when the deck has no override', () => {
