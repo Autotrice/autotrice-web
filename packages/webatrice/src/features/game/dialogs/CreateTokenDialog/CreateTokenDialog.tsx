@@ -18,6 +18,7 @@ import ListItemText from '@mui/material/ListItemText';
 import { useTranslation } from 'react-i18next';
 
 import { useGameDialogsContext } from '../../components/ui/GameDialogsContext';
+import { useTokenBudgetRemaining } from '../../hooks/dialogs/tokenSendBudget';
 import {
   MAX_ANNOTATION_LEN,
   MAX_NAME_LEN,
@@ -99,6 +100,9 @@ function CreateTokenDialog() {
     setCount,
     handleSubmit,
   } = useCreateTokenDialog({ isOpen, onSubmit, initial });
+  // Tokens go out one command each; wait while the shared flood-safe budget refills (#645).
+  const tokenBudget = useTokenBudgetRemaining();
+  const overBudget = count > tokenBudget;
 
   return (
     <StyledDialog
@@ -225,6 +229,7 @@ function CreateTokenDialog() {
               label={t('CreateTokenDialog.quantity')}
               value={count}
               onChange={(e) => setCount(Number(e.target.value))}
+              helperText={overBudget ? t('CreateTokenDialog.wait') : t('CreateTokenDialog.quantityHelper', { max: MAX_TOKEN_COUNT })}
               slotProps={{ htmlInput: { 'aria-label': t('CreateTokenDialog.quantity'), min: 1, max: MAX_TOKEN_COUNT, step: 1 } }}
             />
             <FormControlLabel
@@ -251,7 +256,7 @@ function CreateTokenDialog() {
         </DialogContent>
         <DialogActions>
           <Button type="button" onClick={onCancel}>{t('Common.action.cancel')}</Button>
-          <Button type="submit" variant="contained" color="primary">{t('Common.action.create')}</Button>
+          <Button type="submit" variant="contained" color="primary" disabled={overBudget}>{t('Common.action.create')}</Button>
         </DialogActions>
       </form>
     </StyledDialog>

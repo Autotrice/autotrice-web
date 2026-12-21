@@ -153,14 +153,17 @@ export function usePlayerCardCommands(playerId: number, isLocal: boolean): Playe
         }
       },
       clone: (source) => {
+        // Never send a face-down source's name or art: the copy is a nameless face-down 2/2 (CR 707.2, 708.2).
+        const faceDown = !!source.faceDown;
         game.createToken(gameId, {
           zone: ZoneName.TABLE,
-          cardName: source.name,
-          cardProviderId: source.providerId,
-          color: source.color,
-          pt: source.pt,
-          annotation: source.annotation,
+          cardName: faceDown ? '' : source.name,
+          cardProviderId: faceDown ? '' : source.providerId,
+          color: faceDown ? '' : source.color,
+          pt: faceDown ? '2/2' : source.pt,
+          annotation: faceDown ? '' : source.annotation,
           destroyOnZoneChange: true,
+          ...(faceDown ? { faceDown: true } : {}),
           x: -1,
           y: source.y,
         });

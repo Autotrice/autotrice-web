@@ -6,9 +6,11 @@ import {
   libraryCountPrompt,
   moveXFromTopPrompt,
   powerToughnessPrompt,
+  MAX_TOKEN_COUNT,
   tokenCountPrompt,
   xCostPrompt,
 } from './seatPrompts';
+import { TOKEN_SEND_WINDOW_MS, takeTokenBudget } from './tokenSendBudget';
 import { catalogT } from '../../__test-utils__/catalogT';
 import editTokens from '../../../../feature-widgets/card-import/EditTokens.i18n.json';
 import moveTopUntil from '../../dialogs/MoveTopUntilDialog/MoveTopUntilDialog.i18n.json';
@@ -161,16 +163,42 @@ describe('moveXFromTopPrompt', () => {
 });
 
 describe('tokenCountPrompt', () => {
-  it('takes 1 to 99, seeded with the default count', () => {
+  it('takes 1 to 15, seeded with the default count', () => {
     const onSubmit = vi.fn();
     const prompt = tokenCountPrompt(t, { tokenName: 'Treasure', initial: 3, onSubmit });
 
     expect(prompt).toMatchObject({ title: 'Create tokens', description: 'Treasure', initialValue: '3' });
-    expect(['0', '1', '99', '100', 'x'].map((v) => prompt.validate?.(v))).toEqual([
-      'Enter 1 to 99', null, null, 'Enter 1 to 99', 'Enter 1 to 99',
+    expect(['0', '1', '15', '16', '99', 'x'].map((v) => prompt.validate?.(v))).toEqual([
+      'Enter 1 to 15', null, null, 'Enter 1 to 15', 'Enter 1 to 15', 'Enter 1 to 15',
     ]);
     prompt.onSubmit('5');
     expect(onSubmit).toHaveBeenCalledWith(5);
+  });
+
+  it('seeds a big default at the cap and says the cap under the field (#645)', () => {
+    const prompt = tokenCountPrompt(t, { tokenName: 'Treasure', initial: 40, onSubmit: vi.fn() });
+    expect(prompt.initialValue).toBe(String(MAX_TOKEN_COUNT));
+    expect(prompt.helperText).toBe(`Max ${MAX_TOKEN_COUNT} at a time`);
+    expect(prompt.validate?.('30')).toBe(`Enter 1 to ${MAX_TOKEN_COUNT}`);
+  });
+
+  it('asks the player to wait, rather than send, while the shared token budget refills (#645)', () => {
+    vi.useFakeTimers();
+    try {
+      const onSubmit = vi.fn();
+      const prompt = tokenCountPrompt(t, { tokenName: 'Treasure', initial: 1, onSubmit });
+      takeTokenBudget(MAX_TOKEN_COUNT - 2);
+      expect(prompt.validate?.('2')).toBeNull();
+      expect(prompt.validate?.('3')).toBe('Wait a moment: tokens were just created');
+      const refilled = vi.fn();
+      const unsubscribe = prompt.revalidateOn!(refilled);
+      vi.advanceTimersByTime(TOKEN_SEND_WINDOW_MS);
+      expect(refilled).toHaveBeenCalled();
+      expect(prompt.validate?.('3')).toBeNull();
+      unsubscribe();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('uses the current translator for all token prompt text', () => {
@@ -180,6 +208,6 @@ describe('tokenCountPrompt', () => {
     expect(translate).toHaveBeenCalledWith('GamePrompt.token.title');
     expect(translate).toHaveBeenCalledWith('GamePrompt.token.label');
     expect(translate).toHaveBeenCalledWith('GamePrompt.token.create');
-    expect(translate).toHaveBeenCalledWith('GamePrompt.token.invalid', { max: 99 });
+    expect(translate).toHaveBeenCalledWith('GamePrompt.token.invalid', { max: MAX_TOKEN_COUNT });
   });
 });

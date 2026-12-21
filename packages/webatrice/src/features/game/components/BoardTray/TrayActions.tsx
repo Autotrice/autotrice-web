@@ -10,6 +10,7 @@ import { useGameAffordances } from '../../hooks/useGameAffordances';
 import { useGameId } from '../ui/GameIdContext';
 import { useGameViewportContext } from '../ui/GameViewportContext';
 import { GAME_FOCUS_RING } from '../ui/focusRing';
+import { useTokenBudgetRemaining } from '../../hooks/dialogs/tokenSendBudget';
 import { buildTrayActions, type TrayActionId } from './trayActionList';
 
 const ACTION_KEYS = {
@@ -61,7 +62,8 @@ export default function TrayActions() {
     createToken: openCreateTokenDialog,
     repeatToken: () => lastToken && openTokenCountPrompt({ request: lastToken, initial: 1 }),
   };
-  const actions = buildTrayActions({ canAct: !readOnly, canRoll, deckCount, hasLastToken: lastToken != null });
+  const canCreateTokens = useTokenBudgetRemaining() > 0;
+  const actions = buildTrayActions({ canAct: !readOnly, canRoll, deckCount, hasLastToken: lastToken != null, canCreateTokens });
 
   return (
     <div className="grid w-[clamp(176px,16vw,236px)] shrink-0 grid-cols-2 gap-1" role="group" aria-label={t('BoardTray.actions')}>
@@ -74,7 +76,7 @@ export default function TrayActions() {
         return (
           <button
             key={id}
-            title={id === 'repeatToken' ? label : undefined}
+            title={id === 'repeatToken' ? (lastToken && !canCreateTokens ? t('BoardTray.action.repeatTokenWait') : label) : undefined}
             type="button"
             disabled={disabled}
             onClick={run[id]}

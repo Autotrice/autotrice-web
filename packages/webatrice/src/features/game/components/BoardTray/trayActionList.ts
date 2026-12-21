@@ -13,6 +13,8 @@ export interface TrayActionState {
   canRoll: boolean;
   deckCount: number;
   hasLastToken: boolean;
+  /** False while the shared createToken send budget is spent (#645). */
+  canCreateTokens?: boolean;
 }
 
 const ORDER: ReadonlyArray<{ id: TrayActionId; shortcut: ActionId }> = [
@@ -25,7 +27,7 @@ const ORDER: ReadonlyArray<{ id: TrayActionId; shortcut: ActionId }> = [
   { id: 'repeatToken', shortcut: 'game.createAnotherToken' },
 ];
 
-export function buildTrayActions({ canAct, canRoll, deckCount, hasLastToken }: TrayActionState): TrayActionSpec[] {
+export function buildTrayActions({ canAct, canRoll, deckCount, hasLastToken, canCreateTokens = true }: TrayActionState): TrayActionSpec[] {
   const disabledFor: Record<TrayActionId, boolean> = {
     untapAll: !canAct,
     draw: !canAct || deckCount <= 0,
@@ -33,7 +35,7 @@ export function buildTrayActions({ canAct, canRoll, deckCount, hasLastToken }: T
     drawN: !canAct || deckCount <= 0,
     rollDie: !canRoll,
     createToken: !canAct,
-    repeatToken: !canAct || !hasLastToken,
+    repeatToken: !canAct || !hasLastToken || !canCreateTokens,
   };
   return ORDER.map(({ id, shortcut }) => ({ id, shortcut, disabled: disabledFor[id] }));
 }
