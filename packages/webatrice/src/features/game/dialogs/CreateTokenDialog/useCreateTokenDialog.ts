@@ -49,8 +49,13 @@ export const MAX_NAME_LEN = 255;
 export const MAX_PT_LEN = 255;
 export const MAX_TYPES_LEN = 255;
 export const MAX_ANNOTATION_LEN = 255;
-/** Upper bound on one create-token submission's quantity. */
-export const MAX_TOKEN_COUNT = 50;
+/**
+ * Upper bound on one create-token submission's quantity. Command_CreateToken has
+ * no count field (one command per token) and Servatrice's default
+ * security/max_command_count_per_interval is 20 commands per 10 s, so a larger
+ * batch would be dropped and flood-lock the player with RespChatFlood.
+ */
+export const MAX_TOKEN_COUNT = 20;
 
 export function clampTokenCount(value: number): number {
   if (!Number.isFinite(value)) {

@@ -353,5 +353,28 @@ describe('seat create-token dialog', () => {
     expect(wire(game).filter((c) => c.startsWith('createToken'))).toHaveLength(2);
     expect(wire(game)[1]).toBe(wire(game)[0]);
   });
+
+  it('caps repeating the last token at the server flood limit', async () => {
+    const game = renderSeats();
+    createToken('Soldier');
+    await act(async () => {});
+
+    const repeatPrompt = () => promptDialog(/^create tokens$/i);
+    const repeat = () => fireEvent.click(screen.getByRole('button', { name: /repeatTokenNamed/ }));
+    const sentTokens = () => wire(game).filter((c) => c.startsWith('createToken'));
+
+    repeat();
+    answer(repeatPrompt(), '20');
+    await act(async () => {});
+    const sent = sentTokens();
+    expect(sent).toHaveLength(21);
+    expect(sent.slice(1)).toEqual(Array(20).fill(sent[0]));
+
+    repeat();
+    answer(repeatPrompt(), '21');
+    await act(async () => {});
+    expect(repeatPrompt()).toBeInTheDocument();
+    expect(sentTokens()).toHaveLength(21);
+  });
 });
 

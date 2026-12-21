@@ -196,7 +196,11 @@ export function moveXFromTopPrompt(t: TFunction, { cardName, deckSize, initial, 
   };
 }
 
-export const MAX_TOKENS_PER_PROMPT = 99;
+// Command_CreateToken has no count field, so a batch is one command per token.
+// Servatrice's default security/max_command_count_per_interval is 20 commands
+// per 10 s (CREATE_TOKEN is not on the antiflood whitelist), so anything above
+// that is dropped and flood-locks the player with RespChatFlood.
+export const MAX_TOKENS_PER_PROMPT = 20;
 
 export interface TokenCountPromptArgs {
   tokenName: string;
