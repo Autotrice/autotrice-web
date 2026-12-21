@@ -258,7 +258,10 @@ function rowText(row: UndoRow, t: TFn): string {
 }
 
 function kindText(entry: Enriched.ResolveHistoryEntry, t: TFn): string {
-  const kind = t(`UndoHistory.kind.${entry.kind}`);
+  if (entry.kind === 'spell') {
+    return entry.label;
+  }
+  const kind = entry.kind === 'combatDamage' ? t('UndoHistory.kind.combatDamage') : t('UndoHistory.kind.stateBased');
   return entry.label && entry.label !== kind ? `${kind}: ${entry.label}` : kind;
 }
 
@@ -267,8 +270,15 @@ function resolveWhen(row: Extract<UndoRow, { type: 'resolve' }>, t: TFn): string
 }
 
 function impactItems(impact: ReturnType<typeof undoImpact>, t: TFn): string[] {
-  const keys = ['moves', 'taps', 'cardCounters', 'counters', 'draws', 'mana'] as const;
-  return keys.filter((key) => impact[key] > 0).map((key) => t(`UndoHistory.keep.${key}`, { count: impact[key] }));
+  const items: [number, string][] = [
+    [impact.moves, t('UndoHistory.keep.moves', { count: impact.moves })],
+    [impact.taps, t('UndoHistory.keep.taps', { count: impact.taps })],
+    [impact.cardCounters, t('UndoHistory.keep.cardCounters', { count: impact.cardCounters })],
+    [impact.counters, t('UndoHistory.keep.counters', { count: impact.counters })],
+    [impact.draws, t('UndoHistory.keep.draws', { count: impact.draws })],
+    [impact.mana, t('UndoHistory.keep.mana', { count: impact.mana })],
+  ];
+  return items.filter(([count]) => count > 0).map(([, text]) => text);
 }
 
 function resultText(result: UndoToPointResult, t: TFn): string {
