@@ -63,6 +63,8 @@ describe('useCreateTokenDialog', () => {
 
     act(() => result.current.setCount(9999));
     expect(result.current.count).toBe(MAX_TOKEN_COUNT);
+    // One command per token, so the quantity stays under the server's flood limit of 20 (#645).
+    expect(MAX_TOKEN_COUNT).toBe(15);
     act(() => result.current.setCount(-3));
     expect(result.current.count).toBe(1);
   });

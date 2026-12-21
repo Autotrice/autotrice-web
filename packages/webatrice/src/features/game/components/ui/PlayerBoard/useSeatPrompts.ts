@@ -8,7 +8,7 @@ import {
   cardCounterPrompt,
   expressionPrompt,
   libraryCountPrompt,
-  MAX_TOKENS_PER_PROMPT,
+  MAX_TOKEN_COUNT,
   moveXFromTopPrompt,
   powerToughnessPrompt,
   tokenCountPrompt,
@@ -219,7 +219,7 @@ export function useSeatPrompts({
       initial,
       onSubmit: (count) => {
         // One command per token: never send more than the prompt allows, or the server floods (#645).
-        for (let i = 0; i < Math.min(count, MAX_TOKENS_PER_PROMPT); i++) {
+        for (let i = 0; i < Math.min(count, MAX_TOKEN_COUNT); i++) {
           cardCommands.createToken(request);
         }
       },

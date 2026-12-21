@@ -5,6 +5,7 @@ import { games } from '@autotrice/data';
 import { makeReduxWebClientHookWrapper } from '../../../../__test-utils__/makeHookWrapper';
 import { makeDialogTestEnv, makeSetterSpies } from '../../__test-utils__/dialogTestEnv';
 import type { CreateTokenRequest } from './gameDialogs.types';
+import { MAX_TOKEN_COUNT } from './seatPrompts';
 import { useGameLifecycleDialogActions } from './useGameLifecycleDialogActions';
 
 function setup(createTokenRequest: CreateTokenRequest | null = null) {
@@ -45,6 +46,17 @@ describe('useGameLifecycleDialogActions', () => {
     expect(webClient.request.game.createToken).toHaveBeenCalledWith(1, expect.objectContaining({
       zone: 'table', cardName: 'Goblin', targetCardId: -1, cardProviderId: '',
     }));
+  });
+
+  it('never sends more createToken commands than the flood-safe cap (#645)', () => {
+    const { result, webClient } = setup();
+    expect(MAX_TOKEN_COUNT).toBeLessThan(20);
+
+    result.current.handleCreateTokenSubmit({
+      name: 'Goblin', color: 'r', pt: '1/1', annotation: '', destroyOnZoneChange: true, faceDown: false, count: 50,
+    });
+
+    expect(webClient.request.game.createToken).toHaveBeenCalledTimes(MAX_TOKEN_COUNT);
   });
 
   it('forwards trimmed types to webClient.request.game.createToken unless faceDown', () => {
