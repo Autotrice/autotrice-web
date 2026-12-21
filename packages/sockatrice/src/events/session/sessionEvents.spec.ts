@@ -385,6 +385,18 @@ describe('serverIdentification', () => {
     expect(WebClient.instance.response.session.updateInfo).not.toHaveBeenCalled();
   });
 
+  it('tolerates an empty identification event and keeps the protocol guard', () => {
+    (SessionCmds.disconnect as Mock).mockClear();
+    (WebClient.instance.response.session.updateInfo as Mock).mockClear();
+    expect(() => serverIdentification(create(Event_ServerIdentificationSchema, {}))).not.toThrow();
+    expect(SessionCmds.updateStatus).toHaveBeenCalledWith(
+      StatusEnum.DISCONNECTED,
+      expect.stringContaining('Protocol version mismatch'),
+    );
+    expect(SessionCmds.disconnect).toHaveBeenCalled();
+    expect(WebClient.instance.response.session.updateInfo).not.toHaveBeenCalled();
+  });
+
   it('disconnects with a user-facing message when pending and reconnect options are missing', () => {
     serverIdentification(makeInfo());
     expect(SessionCmds.updateStatus).toHaveBeenCalledWith(StatusEnum.DISCONNECTED, 'Connection lost — please log in again');
@@ -629,25 +641,6 @@ describe('serverIdentification', () => {
     );
   });
 
-  it('forwards live serverIcon session events', () => {
-    const image = new Uint8Array([0x89, 0x50]);
-    serverIcon(create(Event_ServerIconSchema, { hash: 'h1', image }));
-    expect(WebClient.instance.response.session.serverIcon).toHaveBeenCalledWith({
-      hash: 'h1',
-      image,
-      url: undefined,
-    });
-  });
-
-  it('forwards a server icon url and drops an empty image', () => {
-    serverIcon(create(Event_ServerIconSchema, { url: 'https://server.example/icon.png' }));
-    expect(WebClient.instance.response.session.serverIcon).toHaveBeenCalledWith({
-      hash: '',
-      image: undefined,
-      url: 'https://server.example/icon.png',
-    });
-  });
-
   it('always calls updateInfo after successful routing', () => {
     (consumePendingOptions as Mock).mockReturnValue(makeLoginOptions());
     serverIdentification(makeInfo());
@@ -854,5 +847,46 @@ describe('serverIdentification', () => {
       expect.stringContaining('Unknown Connection Reason: 9999'),
     );
     expect(SessionCmds.disconnect).toHaveBeenCalled();
+  });
+});
+
+describe('serverIcon', () => {
+  it('forwards live serverIcon session events', () => {
+    const image = new Uint8Array([0x89, 0x50]);
+    serverIcon(create(Event_ServerIconSchema, { hash: 'h1', image }));
+    expect(WebClient.instance.response.session.serverIcon).toHaveBeenCalledWith({
+      hash: 'h1',
+      image,
+      url: undefined,
+    });
+  });
+
+  it('forwards a server icon url and drops an empty image', () => {
+    serverIcon(create(Event_ServerIconSchema, { url: 'https://server.example/icon.png' }));
+    expect(WebClient.instance.response.session.serverIcon).toHaveBeenCalledWith({
+      hash: '',
+      image: undefined,
+      url: 'https://server.example/icon.png',
+    });
+  });
+
+  it('tolerates an empty icon event', () => {
+    expect(() => serverIcon(create(Event_ServerIconSchema, {}))).not.toThrow();
+    expect(WebClient.instance.response.session.serverIcon).toHaveBeenCalledWith({
+      hash: '',
+      image: undefined,
+      url: undefined,
+    });
+  });
+
+  it('does nothing when the response has no serverIcon handler', () => {
+    const session = WebClient.instance.response.session as unknown as Record<string, unknown>;
+    const handler = session.serverIcon;
+    session.serverIcon = undefined;
+    try {
+      expect(() => serverIcon(create(Event_ServerIconSchema, {}))).not.toThrow();
+    } finally {
+      session.serverIcon = handler;
+    }
   });
 });
