@@ -3855,6 +3855,17 @@
       "reverseTurn": "Reverse turn order",
       "rotateViewCW": "Rotate view clockwise",
       "rotateViewCCW": "Rotate view counterclockwise"
+    },
+    "debug": {
+      "title": "Debug",
+      "radialMode": "Radial menu opens on",
+      "radialModes": {
+        "rightDrag": "Right-click and drag",
+        "leftClick": "Left-click",
+        "middleDrag": "Middle-click and drag",
+        "hover": "Hover",
+        "off": "Off (mana choice dialog)"
+      }
     }
   },
   "GameMoments": {
@@ -4635,6 +4646,9 @@
     "chooseMany": "Choose which tap ability to activate",
     "justTap": "Just tap",
     "skipAll": "Skip all"
+  },
+  "RadialMenu": {
+    "label": "Card actions"
   },
   "LandRadialMana": {
     "withEffects": "{option} ({effects})",

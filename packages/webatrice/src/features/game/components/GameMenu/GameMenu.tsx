@@ -6,8 +6,16 @@ import { useMenuShortcut } from '@app/feature-widgets/shortcuts';
 
 import { useGameId } from '../ui/GameIdContext';
 import { useRadialActivationMode } from '../ui/RadialMenu/activation/RadialGestureContext';
-import { RADIAL_ACTIVATION_MODES } from '../ui/RadialMenu/activation/radialModes';
+import { RADIAL_ACTIVATION_MODES, type RadialActivationMode } from '../ui/RadialMenu/activation/radialModes';
 import { useGameMenu } from './useGameMenu';
+
+const RADIAL_MODE_LABEL_KEYS: Record<RadialActivationMode, string> = {
+  rightDrag: 'GameMenu.debug.radialModes.rightDrag',
+  leftClick: 'GameMenu.debug.radialModes.leftClick',
+  middleDrag: 'GameMenu.debug.radialModes.middleDrag',
+  hover: 'GameMenu.debug.radialModes.hover',
+  off: 'GameMenu.debug.radialModes.off',
+};
 
 interface GameMenuProps {
   className: string;
@@ -65,7 +73,7 @@ export default function GameMenu({ className }: GameMenuProps) {
                       checked={radialMode.mode === mode}
                       onSelect={() => radialMode.setMode(mode)}
                     >
-                      {t(`GameMenu.debug.radialModes.${mode}`)}
+                      {t(RADIAL_MODE_LABEL_KEYS[mode])}
                     </MenuRadioItem>
                   ))}
                 </MenuGroup>
