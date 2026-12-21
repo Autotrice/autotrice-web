@@ -140,7 +140,8 @@ function RadialMenuRing<TCard>({ session, controller, label }: RadialMenuRingPro
         width: size,
         height: size,
       }}
-      className="pointer-events-none z-[370] outline-none"
+      // Above the hover zoom (z-1400): in hover mode both show, the ring on top (#688).
+      className="pointer-events-none z-[1450] outline-none"
     >
       <svg width={size} height={size} className="absolute inset-0 overflow-visible" aria-hidden="true">
         {layout.orbs.map((orb, index) => {

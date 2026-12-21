@@ -1,0 +1,111 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  type MutableRefObject,
+  type ReactNode,
+} from 'react';
+import { useTranslation } from 'react-i18next';
+
+import RadialMenu from '../RadialMenu';
+import type { RadialActivationMode } from './radialModes';
+import type { RadialCardRef, RadialSource } from './radialSources';
+import { useRadialGestures, type RadialGestures, type UseRadialGesturesArgs } from './useRadialGestures';
+
+/**
+ * What card surfaces and menus need. Leaves out the open menu's session, which changes on every highlight: seats
+ * consume this, and must not re-render while a menu is being dragged around.
+ */
+export type RadialGestureApi = Pick<RadialGestures, 'mode' | 'setMode' | 'registry' | 'claimCardClick' | 'ownsCardClick'>;
+
+const RadialGestureContext = createContext<RadialGestureApi | null>(null);
+
+export interface RadialGestureProviderProps extends Omit<UseRadialGesturesArgs, 'isBlocked'> {
+  /** A target pick is pending: it owns card presses, so no menu opens. */
+  blocked: boolean;
+  /**
+   * Filled with the live gestures, for the board's own listeners above this provider (its mousedown runs the radial
+   * gesture before the arrow drag; the touch context menu skips presses the radial gesture took).
+   */
+  bridge: MutableRefObject<RadialGestures | null>;
+  children: ReactNode;
+}
+
+/**
+ * Owns the board's radial gestures and renders the menu. The open menu's state lives here, not in GameBoard, so a
+ * highlight change re-renders only this provider and the ring (its children are unchanged elements). Outside a game
+ * there is no provider: the hooks below fall back to "no radial menu" so seats and menus render as before.
+ */
+export function RadialGestureProvider({ blocked, bridge, children, ...args }: RadialGestureProviderProps) {
+  const { t } = useTranslation();
+  const blockedRef = useRef(blocked);
+  blockedRef.current = blocked;
+  const isBlocked = useCallback(() => blockedRef.current, []);
+  const value = useRadialGestures({ ...args, isBlocked });
+  bridge.current = value;
+  // Again after commit: StrictMode's simulated unmount clears it, and nothing renders before the next gesture.
+  useLayoutEffect(() => {
+    bridge.current = value;
+    return () => {
+      bridge.current = null;
+    };
+  }, [bridge, value]);
+  const { mode, setMode, registry, claimCardClick, ownsCardClick } = value;
+  const api = useMemo<RadialGestureApi>(
+    () => ({ mode, setMode, registry, claimCardClick, ownsCardClick }),
+    [mode, setMode, registry, claimCardClick, ownsCardClick],
+  );
+  return (
+    <RadialGestureContext.Provider value={api}>
+      {children}
+      <RadialMenu controller={value.controller} label={t('RadialMenu.label')} />
+    </RadialGestureContext.Provider>
+  );
+}
+
+/** The gesture layer's card-facing half, or null outside a game. */
+export function useRadialGestureContext(): RadialGestureApi | null {
+  return useContext(RadialGestureContext);
+}
+
+export interface RadialActivationModeState {
+  mode: RadialActivationMode;
+  setMode: (mode: RadialActivationMode) => void;
+  /** True outside `off`: a card with options opens the radial menu rather than today's dialog. */
+  radialEnabled: boolean;
+}
+
+/** The debug toggle's current mode; null outside a game (nothing to toggle). */
+export function useRadialActivationMode(): RadialActivationModeState | null {
+  const gestures = useContext(RadialGestureContext);
+  if (!gestures) {
+    return null;
+  }
+  return { mode: gestures.mode, setMode: gestures.setMode, radialEnabled: gestures.mode !== 'off' };
+}
+
+/**
+ * Offers radial options for cards while the calling component is mounted (pass null to offer none). The latest
+ * `source` is always the one asked, so it may close over fresh state without re-registering. Earlier registrations
+ * win when two sources both have options for a card.
+ */
+export function useRegisterRadialSource(source: RadialSource | null): void {
+  const gestures = useContext(RadialGestureContext);
+  const sourceRef = useRef(source);
+  sourceRef.current = source;
+  const registry = gestures?.registry;
+  const offering = source !== null;
+  useEffect(() => {
+    if (!registry || !offering) {
+      return undefined;
+    }
+    return registry.register({
+      options: (card: RadialCardRef) => sourceRef.current?.options(card) ?? null,
+      onCommit: (card, option) => sourceRef.current?.onCommit(card, option),
+    });
+  }, [registry, offering]);
+}

@@ -73,6 +73,16 @@ export class GamePointerSensor implements SensorInstance {
     this.detach();
   }
 
+  /**
+   * Ends a press that has not become a drag yet, as Escape does: it never becomes one, and its release is no click
+   * either. A drag already under way is left alone.
+   */
+  cancelPress() {
+    if (!this.activated) {
+      this.handleCancel();
+    }
+  }
+
   private detach() {
     this.props.options.instances?.delete(this);
     this.window.removeEventListener('pointerdown', this.handleOtherPointer, true);

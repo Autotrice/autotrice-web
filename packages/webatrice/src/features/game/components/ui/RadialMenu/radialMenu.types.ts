@@ -85,4 +85,6 @@ export interface RadialMenuController<TCard> {
   commit: () => void;
   /** Closes without picking anything. */
   cancel: () => void;
+  /** The session as of now, before React renders it (for gesture listeners reading it between renders). */
+  getSession: () => RadialMenuSession<TCard> | null;
 }

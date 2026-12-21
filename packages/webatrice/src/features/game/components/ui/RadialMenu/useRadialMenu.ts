@@ -216,8 +216,10 @@ export function useRadialMenu<TCard>({
     captureCleanupRef.current = null;
   }, []);
 
+  const getSession = useCallback(() => sessionRef.current, []);
+
   return useMemo(
-    () => ({ session, open, move, highlight, step, commit, cancel }),
-    [session, open, move, highlight, step, commit, cancel],
+    () => ({ session, open, move, highlight, step, commit, cancel, getSession }),
+    [session, open, move, highlight, step, commit, cancel, getSession],
   );
 }
