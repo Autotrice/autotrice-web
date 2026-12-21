@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as R
 import { generatePath, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 
-import { server } from '@autotrice/data';
+import { games, server } from '@autotrice/data';
 import { useWebClient } from '@autotrice/data/react';
 import { AuthGuard, Button } from '@app/components';
 import { AlertDialog } from '@app/dialogs';
@@ -71,7 +71,11 @@ function Decks() {
   const draftPoolParam = searchParams.get(DRAFT_POOL_PARAM);
   const draftPoolId = draftPoolParam != null && /^\d+$/.test(draftPoolParam) ? Number(draftPoolParam) : null;
   const returnGame = searchParams.get(RETURN_GAME_PARAM);
-  const sealedCommander = searchParams.get(SEALED_COMMANDER_PARAM) === '1';
+  // The event's own game info decides too: opening the kit from the sidebar must still use the Commander builder.
+  const joinedGame = useAppSelector((state) =>
+    returnGame && /^\d+$/.test(returnGame) ? games.Selectors.getGame(state, Number(returnGame)) : undefined);
+  const sealedCommander =
+    searchParams.get(SEALED_COMMANDER_PARAM) === '1' || (joinedGame?.info.sealedCommander ?? false);
   const draftCommander = searchParams.get(DRAFT_COMMANDER_PARAM) === '1';
   const returnGameRef = useRef<string | null>(null);
   returnGameRef.current = (eventId != null || draftPoolId != null) && returnGame && /^\d+$/.test(returnGame) ? returnGame : null;
