@@ -360,7 +360,7 @@ describe('seat create-token dialog', () => {
     await act(async () => {});
 
     const repeatPrompt = () => promptDialog(/^create tokens$/i);
-    const repeat = () => fireEvent.click(screen.getByRole('button', { name: /repeatTokenNamed/ }));
+    const repeat = () => fireEvent.click(screen.getByRole('button', { name: /^Repeat Soldier/ }));
     const sentTokens = () => wire(game).filter((c) => c.startsWith('createToken'));
 
     repeat();
