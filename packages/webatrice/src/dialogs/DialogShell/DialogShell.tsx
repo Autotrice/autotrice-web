@@ -39,8 +39,9 @@ export interface DialogShellProps {
   returnFocusTo?: ReturnFocusTo;
   /** The dialog panel, for a caller that sizes it (e.g. a stored size for a user-resizable dialog). */
   panelRef?: Ref<HTMLDivElement>;
-  /** Give the panel a native resize handle at its bottom-right corner. */
-  resizable?: boolean;
+  /** A resize grip for the panel's bottom-right corner (the game's PanelResizeHandle); the footer keeps clear of
+   *  it on a touch screen. */
+  resizeHandle?: ReactNode;
 }
 
 const DialogShell = ({
@@ -56,7 +57,7 @@ const DialogShell = ({
   maxWidth,
   returnFocusTo,
   panelRef,
-  resizable = false,
+  resizeHandle,
 }: DialogShellProps) => {
   const { t } = useTranslation();
   const titleId = useId();
@@ -117,7 +118,6 @@ const DialogShell = ({
           'relative z-10 w-full max-h-[90vh] flex flex-col overflow-hidden focus:outline-none',
           'rounded-xl bg-bg-surface border border-border-subtle shadow-glow',
           maxWidth ?? DIALOG_SIZES[size],
-          resizable ? 'resize' : '',
           className ?? '',
         ].join(' ')}
       >
@@ -150,10 +150,16 @@ const DialogShell = ({
           {children}
         </div>
         {footer && (
-          <footer className="shrink-0 flex items-center justify-end gap-2 px-5 py-3 border-t border-border-subtle">
+          <footer
+            className={[
+              'shrink-0 flex items-center justify-end gap-2 px-5 py-3 border-t border-border-subtle',
+              resizeHandle ? 'coarse:pr-12' : '',
+            ].join(' ')}
+          >
             {footer}
           </footer>
         )}
+        {resizeHandle}
       </div>
     </div>,
     document.body,

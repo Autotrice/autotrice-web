@@ -357,16 +357,16 @@ describe('IncomingRevealDialog', () => {
       expect(popup().style.maxHeight).toBe('85dvh');
       unmount();
 
-      window.localStorage.setItem('webatrice.incomingRevealSize', JSON.stringify({ w: 640, h: 480 }));
+      window.localStorage.setItem('webatrice.incomingReveal.v2Size', JSON.stringify({ w: 640, h: 480 }));
       renderReveal();
       expect(popup().style.width).toBe('640px');
       expect(popup().style.height).toBe('480px');
     });
 
     it('restores a stored size, clamped between its minimum and the viewport', () => {
-      window.localStorage.setItem('webatrice.incomingRevealSize', JSON.stringify({ w: 5000, h: 100 }));
+      window.localStorage.setItem('webatrice.incomingReveal.v2Size', JSON.stringify({ w: 5000, h: 100 }));
       renderReveal();
-      expect(popup().style.width).toBe(`${window.innerWidth}px`);
+      expect(popup().style.width).toBe(`${window.innerWidth - 32}px`);
       expect(popup().style.height).toBe('300px');
     });
 

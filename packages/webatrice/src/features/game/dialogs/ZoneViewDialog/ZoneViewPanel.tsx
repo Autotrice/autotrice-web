@@ -9,6 +9,7 @@ import { MARQUEE_BORDER, MARQUEE_FILL } from '../../components/ui/seatColors/sea
 import { onTouchTap } from '../../hooks/touchGesture';
 import { useMarquee } from '../../hooks/useMarquee';
 import { useCardCatalogMeta } from '../shared/useCardCatalogMeta';
+import { PanelResizeHandle } from '../shared/PanelResizeHandle';
 import { cardPanelWidth, useFloatingPanelGeometry } from '../shared/useFloatingPanelGeometry';
 import { useZoneViewPreferences } from '../shared/useZoneViewPreferences';
 import { ZoneCardCell } from '../shared/ZoneCardCell';
@@ -156,7 +157,9 @@ export default function ZoneViewPanel({
   // The groups as last rendered, for the opening width (the layout effect that reads them runs after render).
   const fitGroupSizesRef = useRef<number[]>([]);
   const fitPileRef = useRef(false);
-  const { panelRef: dialogRef, panelStyle, dragging, onHeaderPointerDown, fitting } = useFloatingPanelGeometry({
+  const {
+    panelRef: dialogRef, panelStyle, dragging, onHeaderPointerDown, fitting, pinPosition,
+  } = useFloatingPanelGeometry({
     storageKey: zoneViewStorageKey(cardOwner?.zone),
     minSize: MIN_SIZE,
     // Opens wide enough for its piles or its longest row and as tall as its cards (up to the initial rows
@@ -340,7 +343,7 @@ export default function ZoneViewPanel({
         className={[
           'bg-bg-surface border border-border-subtle rounded-lg',
           'shadow-glow w-[min(1100px,95vw)]',
-          'max-w-screen max-h-screen flex flex-col pointer-events-auto resize overflow-hidden',
+          'relative max-w-screen max-h-screen flex flex-col pointer-events-auto resize overflow-hidden',
         ].join(' ')}
         // Override the shared card-size CSS variables so every card
         // inside the dialog renders bigger than in the play area.
@@ -478,6 +481,7 @@ export default function ZoneViewPanel({
             />
           )}
         </div>
+        <PanelResizeHandle panelRef={dialogRef} minSize={MIN_SIZE} onResizeStart={pinPosition} />
       </div>
 
       {/* Marquee rectangle for in-dialog selection. Fixed position so it

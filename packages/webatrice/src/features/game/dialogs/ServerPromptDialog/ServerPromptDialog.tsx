@@ -5,6 +5,7 @@ import { Timer, X } from 'lucide-react';
 
 import { ServerInfo_Prompt_Kind, type ServerInfo_Prompt } from '@autotrice/sockatrice/generated';
 
+import { PanelResizeHandle } from '../shared/PanelResizeHandle';
 import { cardPanelWidth, readCardWidthPx, useFloatingPanelGeometry } from '../shared/useFloatingPanelGeometry';
 import CardPickBody from './CardPickBody';
 import ConfirmBody from './ConfirmBody';
@@ -59,7 +60,7 @@ function ServerPromptPanel({ timeReceived, canCancel }: { timeReceived: number; 
   const { prompt, commands } = useServerPrompt();
   const [footer, setFooter] = useState<HTMLElement | null>(null);
   const secondsLeft = usePromptCountdown(prompt?.secondsLeft, timeReceived);
-  const { panelRef, panelStyle, dragging, onHeaderPointerDown } = useFloatingPanelGeometry({
+  const { panelRef, panelStyle, dragging, onHeaderPointerDown, pinPosition } = useFloatingPanelGeometry({
     storageKey: prompt && promptCardColumns(prompt) > 0 ? CARDS_STORAGE_KEY : STORAGE_KEY,
     minSize: MIN_SIZE,
     // A card prompt opens wide enough for its cards in one row, up to min(1100px, 92vw); every prompt's height
@@ -139,7 +140,7 @@ function ServerPromptPanel({ timeReceived, canCancel }: { timeReceived: number; 
         ref={panelRef}
         className={[
           'bg-bg-surface border border-border-subtle rounded-lg shadow-glow',
-          'flex flex-col pointer-events-auto resize overflow-hidden',
+          'relative flex flex-col pointer-events-auto resize overflow-hidden',
         ].join(' ')}
         style={panelStyle}
       >
@@ -185,7 +186,7 @@ function ServerPromptPanel({ timeReceived, canCancel }: { timeReceived: number; 
         </PromptFooterContext.Provider>
 
         <div
-          className="px-4 py-3 border-t border-border-subtle flex flex-wrap items-center justify-end gap-2 shrink-0"
+          className="px-4 py-3 coarse:pr-12 border-t border-border-subtle flex flex-wrap items-center justify-end gap-2 shrink-0"
           data-testid="server-prompt-footer"
         >
           {canCancel && (
@@ -195,6 +196,7 @@ function ServerPromptPanel({ timeReceived, canCancel }: { timeReceived: number; 
           )}
           <div ref={setFooter} className="contents" />
         </div>
+        <PanelResizeHandle panelRef={panelRef} minSize={MIN_SIZE} onResizeStart={pinPosition} />
       </div>
     </div>,
     document.body,

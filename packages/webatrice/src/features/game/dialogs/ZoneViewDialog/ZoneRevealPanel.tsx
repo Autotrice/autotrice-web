@@ -11,6 +11,7 @@ import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { CARD_WIDTH } from '../../components/ui/SeatCard/cardSize';
+import { PanelResizeHandle } from '../shared/PanelResizeHandle';
 import { cardPanelWidth, readCardWidthPx, useFloatingPanelGeometry } from '../shared/useFloatingPanelGeometry';
 import { ZoneCardCell } from '../shared/ZoneCardCell';
 import type { LibraryViewMove } from './libraryMoves';
@@ -109,7 +110,7 @@ export default function ZoneRevealPanel({
     [next[index], next[index + by]] = [next[index + by], next[index]];
     return { ...prev, cards: next };
   });
-  const { panelRef, panelStyle, dragging, onHeaderPointerDown } = useFloatingPanelGeometry({
+  const { panelRef, panelStyle, dragging, onHeaderPointerDown, pinPosition } = useFloatingPanelGeometry({
     storageKey: STORAGE_KEY,
     minSize: MIN_SIZE,
     // As wide as the revealed cards in one row (up to min(1100px, 92vw)), as tall as they are (#629).
@@ -141,7 +142,7 @@ export default function ZoneRevealPanel({
         }}
         className={[
           'bg-bg-surface border border-border-subtle rounded-lg',
-          'shadow-glow flex flex-col pointer-events-auto resize overflow-hidden',
+          'relative shadow-glow flex flex-col pointer-events-auto resize overflow-hidden',
         ].join(' ')}
         style={panelStyle}
       >
@@ -258,7 +259,7 @@ export default function ZoneRevealPanel({
         )}
 
         {/* Footer */}
-        <div className="px-4 py-3 border-t border-border-subtle flex items-center justify-between gap-2 shrink-0">
+        <div className="px-4 py-3 coarse:pr-12 border-t border-border-subtle flex items-center justify-between gap-2 shrink-0">
           {onMove ? (
             <div role="group" aria-label={t('ZoneView.moves.label')} className="flex flex-wrap items-center gap-1.5">
               {MOVES.map((move) => (
@@ -285,6 +286,7 @@ export default function ZoneRevealPanel({
             {t('Common.action.close')}
           </button>
         </div>
+        <PanelResizeHandle panelRef={panelRef} minSize={MIN_SIZE} onResizeStart={pinPosition} />
       </div>
     </div>,
     document.body,

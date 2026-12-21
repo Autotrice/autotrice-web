@@ -50,15 +50,48 @@ export function readStoredPosition(storageKey: string): PanelPoint | null {
   return readStored(`${storageKey}Position`, ['x', 'y']);
 }
 
-export function readStoredSize(storageKey: string): PanelSize | null {
-  return readStored(`${storageKey}Size`, ['w', 'h']);
+/**
+ * Where a panel's size is stored. Versioned: before #629 any change of size was stored, a content or window
+ * change included, so the unversioned `${storageKey}Size` values are stale and would beat the content fit.
+ */
+export function storedSizeKey(storageKey: string): string {
+  return `${storageKey}.v2Size`;
 }
 
-export function clampPanelSize(size: PanelSize, min: PanelSize): PanelSize {
+export function readStoredSize(storageKey: string): PanelSize | null {
+  try {
+    window.localStorage.removeItem(`${storageKey}Size`);
+  } catch {
+    // Storage disabled: there is nothing stale to drop.
+  }
+  const size = readStored(storedSizeKey(storageKey), ['w', 'h']);
+  // A size of zero or less is no size the user could have resized to.
+  return size && size.w > 0 && size.h > 0 ? size : null;
+}
+
+export function writeStoredSize(storageKey: string, size: PanelSize): void {
+  writeStored(storedSizeKey(storageKey), size);
+}
+
+/** Room kept between a panel and the window's edges: the modal layer's p-4 on each side (#629). */
+export const VIEWPORT_MARGIN_PX = 32;
+
+export function clampPanelSize(size: PanelSize, min: PanelSize, margin = 0): PanelSize {
+  const maxW = Math.max(0, window.innerWidth - margin);
+  const maxH = Math.max(0, window.innerHeight - margin);
   return {
-    w: Math.min(Math.max(min.w, size.w), window.innerWidth),
-    h: Math.min(Math.max(min.h, size.h), window.innerHeight),
+    w: Math.min(Math.max(min.w, size.w), maxW),
+    h: Math.min(Math.max(min.h, size.h), maxH),
   };
+}
+
+/**
+ * The panel's border-box size, which is what its inline width and height set (Tailwind's border-box sizing), so a
+ * stored size reopens at exactly that size rather than 2px smaller for the border (#629).
+ */
+function observedSize(entry: ResizeObserverEntry): PanelSize {
+  const box = entry.borderBoxSize?.[0];
+  return box ? { w: box.inlineSize, h: box.blockSize } : { w: entry.contentRect.width, h: entry.contentRect.height };
 }
 
 /** Widest share of the viewport a panel opens at, so a tablet in portrait never gets one past its edges. */
@@ -130,6 +163,11 @@ export function cardPanelWidth({ columns, cardWidthPx, gapPx, chromePx, minW }: 
   return Math.min(Math.max(Math.round(minW * scale), Math.ceil(row)), cap);
 }
 
+/** A stored or user-resized size, kept between `min` and the window less VIEWPORT_MARGIN_PX (#629). */
+export function clampResizedSize(size: PanelSize, min: PanelSize): PanelSize {
+  return clampPanelSize(size, min, VIEWPORT_MARGIN_PX);
+}
+
 export function clampPanelPosition(pos: PanelPoint, size: PanelSize): PanelPoint {
   return {
     x: Math.max(HEADER_VISIBLE_PX - size.w, Math.min(window.innerWidth - HEADER_VISIBLE_PX, pos.x)),
@@ -148,7 +186,7 @@ export interface PanelFit {
 
 /**
  * A user-resizable panel that isn't a floating panel (a modal DialogShell, say): it opens at the size stored
- * under `${storageKey}Size`, clamped to its minimum and the viewport, or else at the size its CSS gives it, and
+ * under storedSizeKey(storageKey), clamped to its minimum and the viewport, or else at the size its CSS gives it, and
  * stores the size the user resizes it to with its native handle. Once sized either way, the viewport is its only
  * cap (#629).
  */
@@ -161,13 +199,14 @@ export function useStoredPanelSize(
     if (!el || !active) {
       return undefined;
     }
+    // The modal layer pads the window by 1rem a side; a resized panel stops inside it.
     const uncap = () => {
-      el.style.maxWidth = '100vw';
-      el.style.maxHeight = '100dvh';
+      el.style.maxWidth = 'calc(100vw - 2rem)';
+      el.style.maxHeight = 'calc(100dvh - 2rem)';
     };
     const stored = readStoredSize(storageKey);
     if (stored) {
-      const { w, h } = clampPanelSize(stored, minSize);
+      const { w, h } = clampResizedSize(stored, minSize);
       el.style.width = `${w}px`;
       el.style.height = `${h}px`;
       uncap();
@@ -179,11 +218,11 @@ export function useStoredPanelSize(
         return;
       }
       uncap();
-      const { width: w, height: h } = entry.contentRect;
+      const { w, h } = observedSize(entry);
       if (timer !== null) {
         window.clearTimeout(timer);
       }
-      timer = window.setTimeout(() => writeStored(`${storageKey}Size`, { w, h }), STORE_DELAY_MS);
+      timer = window.setTimeout(() => writeStoredSize(storageKey, { w, h }), STORE_DELAY_MS);
     });
     observer.observe(el);
     return () => {
@@ -229,7 +268,7 @@ export function useFloatingPanelGeometry({ storageKey, minSize, initialSize, ope
     const initial = initialSizeRef.current;
     let fit = false;
     if (stored) {
-      const { w, h } = clampPanelSize(stored, minSize);
+      const { w, h } = clampResizedSize(stored, minSize);
       el.style.width = `${w}px`;
       el.style.height = `${h}px`;
     } else if (isPanelFit(initial)) {
@@ -284,11 +323,11 @@ export function useFloatingPanelGeometry({ storageKey, minSize, initialSize, ope
         return;
       }
       setFitting(false);
-      const { width: w, height: h } = entry.contentRect;
+      const { w, h } = observedSize(entry);
       if (timer !== null) {
         window.clearTimeout(timer);
       }
-      timer = window.setTimeout(() => writeStored(`${storageKey}Size`, { w, h }), STORE_DELAY_MS);
+      timer = window.setTimeout(() => writeStoredSize(storageKey, { w, h }), STORE_DELAY_MS);
     });
     observer.observe(el);
     return () => {
@@ -343,6 +382,15 @@ export function useFloatingPanelGeometry({ storageKey, minSize, initialSize, ope
     hasBeenDragged.current = true;
   };
 
+  // Fixes a panel the layer centres where it is, without storing that, so a resize from its corner grows it
+  // toward the pointer rather than on both sides.
+  const pinPosition = () => {
+    const rect = panelRef.current?.getBoundingClientRect();
+    if (rect && !pos) {
+      setPos({ x: rect.left, y: rect.top });
+    }
+  };
+
   const panelStyle: CSSProperties = {
     minWidth: `min(${minSize.w}px, 100vw)`,
     minHeight: `min(${minSize.h}px, 100vh)`,
@@ -353,5 +401,5 @@ export function useFloatingPanelGeometry({ storageKey, minSize, initialSize, ope
     ...(pos ? { position: 'absolute', left: pos.x, top: pos.y, margin: 0 } : null),
   };
 
-  return { panelRef, panelStyle, dragging, onHeaderPointerDown, fitting };
+  return { panelRef, panelStyle, dragging, onHeaderPointerDown, fitting, pinPosition };
 }

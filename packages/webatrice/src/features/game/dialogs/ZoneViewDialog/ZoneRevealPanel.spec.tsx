@@ -88,9 +88,9 @@ describe('ZoneRevealPanel', () => {
     });
 
     it('restores a stored size, clamped between its minimum and the viewport', () => {
-      window.localStorage.setItem('webatrice.zoneRevealSize', JSON.stringify({ w: 5000, h: 100 }));
+      window.localStorage.setItem('webatrice.zoneReveal.v2Size', JSON.stringify({ w: 5000, h: 100 }));
       renderPanel();
-      expect(dialog().style.width).toBe(`${window.innerWidth}px`);
+      expect(dialog().style.width).toBe(`${window.innerWidth - 32}px`);
       expect(dialog().style.height).toBe('240px');
     });
 

@@ -163,7 +163,7 @@ describe('ZoneViewDialog', () => {
       expect(cardsMaxHeight()).toBe('440.2px');
       first.unmount();
 
-      window.localStorage.setItem('webatrice.searchLibrary.graveSize', JSON.stringify({ w: 900, h: 640 }));
+      window.localStorage.setItem('webatrice.searchLibrary.grave.v2Size', JSON.stringify({ w: 900, h: 640 }));
       renderView({ playerId: 1, zoneName: ZoneName.GRAVE }, { name: ZoneName.GRAVE, cards: [OPT], cardCount: 1 });
       expect(dialogHeight()).toBe('640px');
       expect(cardsMaxHeight()).toBe('');

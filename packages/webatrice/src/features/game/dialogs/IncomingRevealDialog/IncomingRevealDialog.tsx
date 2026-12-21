@@ -18,6 +18,7 @@ import { useKeyboardMove } from '../../components/ui/KeyboardMoveContext';
 import { makeCardKey } from '../../utils/CardRegistry/CardRegistryContext';
 import { useCardCatalogMeta } from '../shared/useCardCatalogMeta';
 import { zoneLabel } from '../shared/zoneLabels';
+import { PanelResizeHandle } from '../shared/PanelResizeHandle';
 import { cardPanelWidth, readCardWidthPx, useFloatingPanelGeometry } from '../shared/useFloatingPanelGeometry';
 import { useZoneViewPreferences } from '../shared/useZoneViewPreferences';
 import { ZoneCardCell } from '../shared/ZoneCardCell';
@@ -141,7 +142,7 @@ function IncomingRevealPanel({
   const { relatedByName, knownRelated } = useRevealedRelations(cards);
   // The groups as last rendered, for the opening width (the layout effect that reads them runs after render).
   const fitColumns = useRef({ columns: 0, gapPx: zoneCardGapPx(false) });
-  const { panelRef, panelStyle, dragging, onHeaderPointerDown } = useFloatingPanelGeometry({
+  const { panelRef, panelStyle, dragging, onHeaderPointerDown, pinPosition } = useFloatingPanelGeometry({
     storageKey: STORAGE_KEY,
     minSize: MIN_SIZE,
     // As wide as the revealed cards' piles or longest row (up to min(1100px, 92vw)), as tall as they are (#629).
@@ -320,7 +321,7 @@ function IncomingRevealPanel({
         ref={panelRef}
         className={[
           'bg-bg-surface border border-border-subtle rounded-lg',
-          'shadow-glow flex flex-col pointer-events-auto resize overflow-hidden',
+          'relative shadow-glow flex flex-col pointer-events-auto resize overflow-hidden',
         ].join(' ')}
         style={panelStyle}
       >
@@ -393,7 +394,7 @@ function IncomingRevealPanel({
           )}
         </div>
 
-        <div className="px-4 py-3 border-t border-border-subtle flex items-center justify-end shrink-0">
+        <div className="px-4 py-3 coarse:pr-12 border-t border-border-subtle flex items-center justify-end shrink-0">
           <button
             type="button"
             onClick={close}
@@ -405,6 +406,7 @@ function IncomingRevealPanel({
             {t('Common.action.close')}
           </button>
         </div>
+        <PanelResizeHandle panelRef={panelRef} minSize={MIN_SIZE} onResizeStart={pinPosition} />
       </div>
       {menuItems && (
         <ContextMenuPopup

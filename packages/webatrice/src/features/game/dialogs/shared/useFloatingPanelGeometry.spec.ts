@@ -5,6 +5,7 @@ import {
   cardPanelWidth,
   clampPanelPosition,
   clampPanelSize,
+  clampResizedSize,
   openingPanelSize,
   readCardWidthPx,
   readStoredPosition,
@@ -28,6 +29,12 @@ describe('clampPanelSize', () => {
     expect(clampPanelSize({ w: 100, h: 100 }, MIN)).toEqual({ w: 400, h: 300 });
     expect(clampPanelSize({ w: 5000, h: 5000 }, MIN)).toEqual({ w: window.innerWidth, h: window.innerHeight });
     expect(clampPanelSize({ w: 100, h: 100 }, { w: 5000, h: 5000 })).toEqual({ w: window.innerWidth, h: window.innerHeight });
+  });
+
+  it('keeps a stored or resized size inside the window less 1rem a side (the modal layer\'s padding)', () => {
+    const max = { w: window.innerWidth - 32, h: window.innerHeight - 32 };
+    expect(clampResizedSize({ w: 5000, h: 5000 }, MIN)).toEqual(max);
+    expect(clampResizedSize({ w: 100, h: 100 }, { w: 5000, h: 5000 })).toEqual(max);
   });
 });
 
@@ -134,12 +141,27 @@ describe('clampPanelPosition', () => {
 });
 
 describe('stored geometry', () => {
+  it('ignores a corrupt stored size: NaN, zero or negative; and clamps a huge one', () => {
+    for (const raw of ['{"w":null,"h":400}', '{"w":"NaN","h":400}', '{"w":-500,"h":400}', '{"w":0,"h":0}']) {
+      window.localStorage.setItem(`${KEY}.v2Size`, raw);
+      expect(readStoredSize(KEY)).toBeNull();
+    }
+    window.localStorage.setItem(`${KEY}.v2Size`, JSON.stringify({ w: 1e9, h: 1e9 }));
+    expect(clampResizedSize(readStoredSize(KEY)!, MIN)).toEqual({ w: window.innerWidth - 32, h: window.innerHeight - 32 });
+  });
+
+  it('ignores and drops a stale unversioned size from before #629', () => {
+    window.localStorage.setItem(`${KEY}Size`, JSON.stringify({ w: 1100, h: 1080 }));
+    expect(readStoredSize(KEY)).toBeNull();
+    expect(window.localStorage.getItem(`${KEY}Size`)).toBeNull();
+  });
+
   it('reads a finite point and size, and nothing malformed', () => {
     window.localStorage.setItem(`${KEY}Position`, JSON.stringify({ x: 1, y: 2, extra: true }));
-    window.localStorage.setItem(`${KEY}Size`, JSON.stringify({ w: 3, h: 'tall' }));
+    window.localStorage.setItem(`${KEY}.v2Size`, JSON.stringify({ w: 3, h: 'tall' }));
     expect(readStoredPosition(KEY)).toEqual({ x: 1, y: 2 });
     expect(readStoredSize(KEY)).toBeNull();
-    window.localStorage.setItem(`${KEY}Size`, '{not json');
+    window.localStorage.setItem(`${KEY}.v2Size`, '{not json');
     expect(readStoredSize(KEY)).toBeNull();
     expect(readStoredPosition('webatrice.nothing')).toBeNull();
   });
@@ -174,10 +196,10 @@ describe('useFloatingPanelGeometry', () => {
     window.innerWidth = 300;
     window.innerHeight = 200;
     try {
-      window.localStorage.setItem(`${KEY}Size`, JSON.stringify({ w: 100, h: 100 }));
+      window.localStorage.setItem(`${KEY}.v2Size`, JSON.stringify({ w: 100, h: 100 }));
       const { result } = setup();
-      expect(result.current.panel.style.width).toBe('300px');
-      expect(result.current.panel.style.height).toBe('200px');
+      expect(result.current.panel.style.width).toBe('268px');
+      expect(result.current.panel.style.height).toBe('168px');
       expect(result.current.panelStyle).toMatchObject({ minWidth: 'min(400px, 100vw)', minHeight: 'min(300px, 100vh)' });
     } finally {
       window.innerWidth = innerWidth;
@@ -198,10 +220,10 @@ describe('useFloatingPanelGeometry', () => {
   });
 
   it('opens at its stored size and position, clamped', () => {
-    window.localStorage.setItem(`${KEY}Size`, JSON.stringify({ w: 5000, h: 100 }));
+    window.localStorage.setItem(`${KEY}.v2Size`, JSON.stringify({ w: 5000, h: 100 }));
     window.localStorage.setItem(`${KEY}Position`, JSON.stringify({ x: 5000, y: 20 }));
     const { result } = setup();
-    expect(result.current.panel.style.width).toBe(`${window.innerWidth}px`);
+    expect(result.current.panel.style.width).toBe(`${window.innerWidth - 32}px`);
     expect(result.current.panel.style.height).toBe('300px');
     expect(result.current.panelStyle).toMatchObject({ left: window.innerWidth - 60, top: 20 });
   });
@@ -251,11 +273,13 @@ describe('useFloatingPanelGeometry', () => {
 
   describe('stored size', () => {
     let observe: (size: PanelSize) => void;
+    let observeEntry: (entry: ResizeObserverEntry) => void;
     let disconnect: ReturnType<typeof vi.fn>;
     beforeEach(() => {
       disconnect = vi.fn();
       vi.stubGlobal('ResizeObserver', class {
         constructor(callback: ResizeObserverCallback) {
+          observeEntry = (entry) => callback([entry], this as unknown as ResizeObserver);
           observe = ({ w, h }) => callback(
             [{ contentRect: new DOMRect(0, 0, w, h) } as ResizeObserverEntry],
             this as unknown as ResizeObserver,
@@ -303,6 +327,21 @@ describe('useFloatingPanelGeometry', () => {
         vi.advanceTimersByTime(1);
       });
       expect(readStoredSize(KEY)).toEqual({ w: 650, h: 380 });
+    });
+
+    it('stores the border-box size, so it reopens at exactly the size it was left at', () => {
+      const { result } = setup();
+      const { panel } = result.current;
+      act(() => {
+        panel.style.width = '702px';
+        panel.style.height = '402px';
+        observeEntry({
+          contentRect: new DOMRect(0, 0, 700, 400),
+          borderBoxSize: [{ inlineSize: 702, blockSize: 402 }],
+        } as unknown as ResizeObserverEntry);
+        vi.advanceTimersByTime(500);
+      });
+      expect(readStoredSize(KEY)).toEqual({ w: 702, h: 402 });
     });
 
     it('stores no change of content, font or window that leaves its inline size alone', () => {
@@ -353,7 +392,7 @@ describe('useFloatingPanelGeometry', () => {
       });
 
       it('opens at a stored size, and a stored position, instead', () => {
-        window.localStorage.setItem(`${KEY}Size`, JSON.stringify({ w: 700, h: 500 }));
+        window.localStorage.setItem(`${KEY}.v2Size`, JSON.stringify({ w: 700, h: 500 }));
         window.localStorage.setItem(`${KEY}Position`, JSON.stringify({ x: 100, y: 20 }));
         const { result } = setup(fit);
         expect(result.current.panel.style.width).toBe('700px');
@@ -484,20 +523,20 @@ describe('useStoredPanelSize', () => {
       vi.advanceTimersByTime(500);
     });
     expect(readStoredSize(KEY)).toEqual({ w: 900, h: 600 });
-    expect(panel.style.maxWidth).toBe('100vw');
-    expect(panel.style.maxHeight).toBe('100dvh');
+    expect(panel.style.maxWidth).toBe('calc(100vw - 2rem)');
+    expect(panel.style.maxHeight).toBe('calc(100dvh - 2rem)');
   });
 
   it('opens at its stored size, clamped to its minimum and the viewport', () => {
-    window.localStorage.setItem(`${KEY}Size`, JSON.stringify({ w: 5000, h: 100 }));
+    window.localStorage.setItem(`${KEY}.v2Size`, JSON.stringify({ w: 5000, h: 100 }));
     const { panel } = setup();
-    expect(panel.style.width).toBe(`${window.innerWidth}px`);
+    expect(panel.style.width).toBe(`${window.innerWidth - 32}px`);
     expect(panel.style.height).toBe('300px');
-    expect(panel.style.maxWidth).toBe('100vw');
+    expect(panel.style.maxWidth).toBe('calc(100vw - 2rem)');
   });
 
   it('does nothing while inactive', () => {
-    window.localStorage.setItem(`${KEY}Size`, JSON.stringify({ w: 700, h: 500 }));
+    window.localStorage.setItem(`${KEY}.v2Size`, JSON.stringify({ w: 700, h: 500 }));
     const { panel, rerender } = setup(false);
     expect(panel.style.width).toBe('');
     rerender(true);

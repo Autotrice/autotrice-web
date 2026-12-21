@@ -13,6 +13,7 @@ import { GAME_FOCUS_RING } from '../../components/ui/focusRing';
 import { useGameId } from '../../components/ui/GameIdContext';
 import { useGameReadOnly } from '../../components/ui/GameReadOnlyContext';
 import { useIsReplay } from '../../hooks/useIsReplay';
+import { PanelResizeHandle } from '../shared/PanelResizeHandle';
 import { useStoredPanelSize } from '../shared/useFloatingPanelGeometry';
 import { canConfirmDiscard, discardCountFor, handSignature, openingHandView, toggleDiscard } from './openingHand';
 
@@ -185,7 +186,7 @@ export default function OpeningHandDialog() {
       description={t('OpeningHandDialog.description')}
       maxWidth={OPENING_HAND_MAX_WIDTH}
       panelRef={panelRef}
-      resizable
+      resizeHandle={<PanelResizeHandle panelRef={panelRef} minSize={MIN_SIZE} centred />}
       footer={<div className={FOOTER_ROW}>{view === 'draw' ? (
         <>
           <button type="button" onClick={keep} className={SECONDARY_BUTTON}>

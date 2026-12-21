@@ -105,9 +105,9 @@ describe('ZoneViewPanel', () => {
     });
 
     it('restores a stored size, clamped between its minimum and the viewport', async () => {
-      window.localStorage.setItem('webatrice.searchLibrarySize', JSON.stringify({ w: 5000, h: 100 }));
+      window.localStorage.setItem('webatrice.searchLibrary.v2Size', JSON.stringify({ w: 5000, h: 100 }));
       await renderPanel();
-      expect(dialog().style.width).toBe(`${window.innerWidth}px`);
+      expect(dialog().style.width).toBe(`${window.innerWidth - 32}px`);
       expect(dialog().style.height).toBe('300px');
     });
 
@@ -115,9 +115,9 @@ describe('ZoneViewPanel', () => {
       const { innerWidth } = window;
       window.innerWidth = 300;
       try {
-        window.localStorage.setItem('webatrice.searchLibrarySize', JSON.stringify({ w: 100, h: 400 }));
+        window.localStorage.setItem('webatrice.searchLibrary.v2Size', JSON.stringify({ w: 100, h: 400 }));
         await renderPanel();
-        expect(dialog().style.width).toBe('300px');
+        expect(dialog().style.width).toBe('268px');
         expect(dialog().style.minWidth).toBe('min(400px, 100vw)');
       } finally {
         window.innerWidth = innerWidth;
@@ -169,7 +169,7 @@ describe('ZoneViewPanel', () => {
           resized(900, 480);
           vi.advanceTimersByTime(1000);
         });
-        expect(window.localStorage.getItem('webatrice.searchLibrarySize')).toBeNull();
+        expect(window.localStorage.getItem('webatrice.searchLibrary.v2Size')).toBeNull();
         act(() => {
           // The native resize handle sets the inline size.
           dialog().style.width = '640px';
@@ -177,7 +177,7 @@ describe('ZoneViewPanel', () => {
           resized(640, 420);
           vi.advanceTimersByTime(500);
         });
-        expect(JSON.parse(window.localStorage.getItem('webatrice.searchLibrarySize')!)).toEqual({ w: 640, h: 420 });
+        expect(JSON.parse(window.localStorage.getItem('webatrice.searchLibrary.v2Size')!)).toEqual({ w: 640, h: 420 });
       } finally {
         vi.useRealTimers();
         vi.unstubAllGlobals();

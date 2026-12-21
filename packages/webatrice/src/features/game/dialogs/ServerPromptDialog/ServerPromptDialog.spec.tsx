@@ -709,8 +709,8 @@ describe('ServerPromptDialog sizing', () => {
   });
 
   it('restores the size stored for its kind, clamped to the viewport: card prompts apart from compact ones', () => {
-    window.localStorage.setItem('webatrice.serverPromptCardsSize', JSON.stringify({ w: 5000, h: 500 }));
-    window.localStorage.setItem('webatrice.serverPromptSize', JSON.stringify({ w: 600, h: 200 }));
+    window.localStorage.setItem('webatrice.serverPromptCards.v2Size', JSON.stringify({ w: 5000, h: 500 }));
+    window.localStorage.setItem('webatrice.serverPrompt.v2Size', JSON.stringify({ w: 600, h: 200 }));
     try {
       renderPrompt({
         kind: ServerInfo_Prompt_Kind.PICK_CARDS,
@@ -719,7 +719,7 @@ describe('ServerPromptDialog sizing', () => {
         options: [{ card: create(ServerInfo_CardSchema, { id: 3, name: 'Forest' }), cardId: 3 }],
       });
       const panel = screen.getByRole('dialog', { name: 'Test Charm: your choice' });
-      expect(panel.style.width).toBe(`${window.innerWidth}px`);
+      expect(panel.style.width).toBe(`${window.innerWidth - 32}px`);
       expect(panel.style.height).toBe('500px');
       expect(panel.style.maxHeight).toBe('100dvh');
     } finally {
@@ -728,8 +728,8 @@ describe('ServerPromptDialog sizing', () => {
   });
 
   it('opens a compact prompt at its own stored size', () => {
-    window.localStorage.setItem('webatrice.serverPromptCardsSize', JSON.stringify({ w: 900, h: 500 }));
-    window.localStorage.setItem('webatrice.serverPromptSize', JSON.stringify({ w: 600, h: 200 }));
+    window.localStorage.setItem('webatrice.serverPromptCards.v2Size', JSON.stringify({ w: 900, h: 500 }));
+    window.localStorage.setItem('webatrice.serverPrompt.v2Size', JSON.stringify({ w: 600, h: 200 }));
     try {
       renderPrompt({ kind: ServerInfo_Prompt_Kind.CONFIRM, text: 'Shuffle?', options: options('Yes', 'No') });
       const panel = screen.getByRole('dialog', { name: 'Test Charm: your choice' });

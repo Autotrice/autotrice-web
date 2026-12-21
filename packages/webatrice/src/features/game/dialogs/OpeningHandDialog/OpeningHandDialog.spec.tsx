@@ -101,16 +101,35 @@ describe('OpeningHandDialog', () => {
   });
 
   it('can be resized, and opens at its stored size clamped to the viewport (#629)', () => {
-    window.localStorage.setItem('webatrice.openingHandSize', JSON.stringify({ w: 5000, h: 500 }));
+    window.localStorage.setItem('webatrice.openingHand.v2Size', JSON.stringify({ w: 5000, h: 500 }));
     try {
       renderDialog();
       const dialog = screen.getByRole('dialog');
-      expect(dialog).toHaveClass('resize');
-      expect(dialog.style.width).toBe(`${window.innerWidth}px`);
+      expect(dialog.style.width).toBe(`${window.innerWidth - 32}px`);
+      expect(dialog.style.maxWidth).toBe('calc(100vw - 2rem)');
       expect(dialog.style.height).toBe('500px');
     } finally {
       window.localStorage.clear();
     }
+  });
+
+  it('opens with no cards yet at its capped width, with a corner resize grip', () => {
+    renderDialog({ hand: [] });
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveClass('max-w-[max(48rem,calc(7*var(--card-width,72px)+6rem))]');
+    expect(dialog.querySelectorAll('[data-opening-hand-card]')).toHaveLength(0);
+    expect(dialog.querySelector('[data-panel-resize-handle]')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Draw initial hand' })).toBeInTheDocument();
+  });
+
+  it('wraps a hand of 60+ cards inside its scrolling body, still capped to the window', () => {
+    renderDialog({ hand: Array.from({ length: 64 }, (_, i) => makeCard({ id: 100 + i, name: `Card ${i}` })) });
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.querySelectorAll('[data-opening-hand-card]')).toHaveLength(64);
+    expect(dialog).toHaveClass('max-h-[90vh]', 'w-full');
+    const body = dialog.querySelector<HTMLElement>('[data-dialog-content]')!;
+    expect(body).toHaveClass('overflow-y-auto', 'min-h-0');
+    expect(dialog.querySelector('[data-opening-hand-card]')!.parentElement).toHaveClass('flex-wrap');
   });
 
   it('draws the initial hand from the draw view', () => {
