@@ -17,6 +17,7 @@
       "rollDie": "Roll die",
       "createToken": "Create token",
       "repeatToken": "Repeat token",
+      "repeatTokenWait": "Wait a moment before repeating the token",
       "repeatTokenNamed": "Repeat {name}"
     }
   }

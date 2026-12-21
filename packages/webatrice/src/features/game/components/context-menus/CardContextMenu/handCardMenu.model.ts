@@ -29,9 +29,13 @@ export interface BuildHandOrZoneCardMenuArgs {
   playFaceItems?: ContextMenuItem[];
   onReveal: (targetPlayerId: number) => void;
   onClone: () => void;
+  /** Omitted hides the Copy item; the hand menu always supplies it. */
+  onCopy?: () => void;
   onMove: (target: HandCardMoveTarget) => void;
   onDrawArrow: () => void;
   onSelectAll: () => void;
+  /** "Select Same Name" — selects the hand or view cards sharing this card's name. */
+  onSelectSameName?: () => void;
   onSelectColumn?: () => void;
   relatedViewItems?: ContextMenuItem[];
   tokenItems?: ContextMenuItem[];
@@ -49,14 +53,19 @@ export function buildHandOrZoneCardMenu(args: BuildHandOrZoneCardMenuArgs): Cont
     ...hints('game.selectAllBattlefield'),
     onClick: args.onSelectAll,
   };
+  const selectSameName: ContextMenuItem[] = args.onSelectSameName
+    ? [{ label: args.t('CardMenu.selectSameName'), onClick: args.onSelectSameName }]
+    : [];
 
   if (!args.canModify) {
     return [
       { label: args.t('CardMenu.drawArrow'), ...hints('game.drawArrow'), onClick: args.onDrawArrow },
       { divider: true },
       { label: args.t('CardMenu.clone'), ...hints('game.cloneCard'), onClick: args.onClone },
+      ...(args.onCopy ? [{ label: args.t('CardMenu.copy'), onClick: args.onCopy }] : []),
       { divider: true },
       selectAll,
+      ...selectSameName,
       ...related,
       ...tokens,
     ];
@@ -80,6 +89,7 @@ export function buildHandOrZoneCardMenu(args: BuildHandOrZoneCardMenuArgs): Cont
     },
     { divider: true },
     { label: args.t('CardMenu.clone'), ...hints('game.cloneCard'), onClick: args.onClone },
+    ...(args.onCopy ? [{ label: args.t('CardMenu.copy'), onClick: args.onCopy }] : []),
     {
       label: args.t('CardMenu.moveTo'),
       submenu: [
@@ -118,6 +128,7 @@ export function buildHandOrZoneCardMenu(args: BuildHandOrZoneCardMenuArgs): Cont
       : []),
     { divider: true },
     selectAll,
+    ...selectSameName,
     ...(args.onSelectColumn
       ? [{ label: args.t('CardMenu.selectColumn'), ...hints('game.selectColumnBattlefield'), onClick: args.onSelectColumn }]
       : []),

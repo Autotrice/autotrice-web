@@ -117,6 +117,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
   );
   const manaCounters = counters.mana;
   const commanderCounters = counters.commander ?? [];
+  const namedCounters = counters.named ?? [];
   const { alwaysRevealTopCard, alwaysLookAtTopCard, topCard: deckTopCard } = zones.library;
   const lifeCounter = counters.life;
   const lifeControl = useMemo(() => lifeCounter && {
@@ -763,6 +764,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     marquee,
     menuOwnerId,
     name,
+    namedCounters,
     onCardDoubleClick,
     onOpenDeckInEditor,
     onPointerDownBox,

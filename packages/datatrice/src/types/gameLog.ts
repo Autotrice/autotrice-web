@@ -41,6 +41,8 @@ export interface LogParamsByKind {
   cardCounterChanged: CardParams & { counterId: number; value: number; previousValue: number };
   counterSet: ActorParams & { counterId: number; counterName: string; value: number; previousValue: number };
   cardsDrawn: ActorParams & { count: number };
+  /** A mulligan: the player shuffled and drew a new hand of `number` cards (0 when the count is unknown). */
+  mulligan: ActorParams & { number: number };
   cardUndoneDraw: CardParams;
   undoDrawFailed: ActorParams;
   commanderDamageLethal: ActorParams;
@@ -99,6 +101,9 @@ export interface LogParamsByKind {
   /** `cardName` is the grouped offer: `count` members resolved, `remaining` are still grouped on the token and
    *  `reason` why the loop stopped (a refusal, a prompt, a new offer, the token left). */
   offerGroupStopped: CardParams & { count: number; remaining: number; reason: string };
+  /** `cardName` is the surviving offer: `merged` offers were taken into its group, which now holds `remaining`
+   *  members. */
+  offersMerged: CardParams & { merged: number; remaining: number };
   /** `cardName` is the repeated command's card, `count` the iterations that ran and `reason` the stop cause with a
    *  before/after summary. One undo takes the whole run back. */
   shortcutDone: CardParams & { count: number; reason: string };

@@ -2,6 +2,11 @@ import './polyfills';
 
 import '@testing-library/jest-dom/vitest';
 
+import { resetTokenBudget } from './features/game/hooks/dialogs/tokenSendBudget';
+
+// The createToken send budget is module state; start every test with a full one.
+afterEach(() => resetTokenBudget());
+
 // jsdom doesn't provide ResizeObserver; react-window needs it.
 if (typeof globalThis.ResizeObserver === 'undefined') {
   globalThis.ResizeObserver = class {

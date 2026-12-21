@@ -23,6 +23,8 @@ const SPEC: SeatGameSpec = {
   seats: [{ playerId: 1, grave: [makeCard({ id: 40, name: 'Duress' }), makeCard({ id: 41, name: 'Opt' })] }, { playerId: 2 }],
 };
 
+const AUTOMATED_SPEC: SeatGameSpec = { ...SPEC, automateCardEffects: true };
+
 const UNEARTH = {
   index: 0,
   text: 'Unearth {2}{B}',
@@ -99,6 +101,24 @@ const flushSupport = async () => {
 
 const unknownCard = (name: string) => ({ found: false, source: 'unknown' as const, name, printings: [] });
 
+/** A cast entry sends one plain move from the graveyard to the stack, never an activation. */
+const expectSingleCastMoveToStack = (
+  game: ReturnType<typeof createMockWebClient>['request']['game'],
+  cardId: number,
+) => {
+  const moves = vi.mocked(game.moveCard).mock.calls.map(([, params]) => params);
+  expect(moves).toEqual([
+    expect.objectContaining({
+      startZone: 'grave',
+      targetZone: ZoneName.STACK,
+      cardsToMove: { card: [{ cardId }] },
+    }),
+  ]);
+  expect(moves[0]).not.toHaveProperty('payCost');
+  expect(moves[0]).not.toHaveProperty('abilityIndex');
+  expect(moves[0]).not.toHaveProperty('unearth');
+};
+
 /** Make the seat metadata lookup resolve @p text for every card name. */
 const cardText = (text: string) => {
   vi.mocked(lookupCard).mockImplementation(async (name) => ({
@@ -123,6 +143,19 @@ describe('PileCardMenu', () => {
     const { game } = renderMenu();
     chooseMenuPath('Clone');
     expect(vi.mocked(game.createToken).mock.calls.map(([, params]) => params.cardName)).toEqual(['Opt']);
+  });
+
+  it('clones a face-down exiled card as a nameless face-down 2/2, never the hidden card (#644)', () => {
+    const spec: SeatGameSpec = {
+      localPlayerId: 1,
+      seats: [{ playerId: 1, exile: [makeCard({ id: 42, name: 'Hidden Morph', providerId: 'secret', faceDown: true })] }, { playerId: 2 }],
+    };
+    const { game } = renderMenu({ spec, zone: ZoneName.EXILE, cardId: '42', cardName: 'Hidden Morph' });
+    chooseMenuPath('Clone');
+    expect(game.createToken).toHaveBeenCalledExactlyOnceWith(1, expect.objectContaining({
+      cardName: '', cardProviderId: '', pt: '2/2', faceDown: true,
+    }));
+    expect(JSON.stringify(vi.mocked(game.createToken).mock.calls)).not.toMatch(/Hidden Morph|secret/);
   });
 
   it('offers Unearth from the local player\'s own graveyard and sends zone grave, unearth and payCost', async () => {
@@ -329,29 +362,55 @@ describe('PileCardMenu', () => {
 
   it('offers Cast with Flashback on the local player\'s own graveyard card and moves it to the stack', async () => {
     cardText('Flashback {2}{R}');
-    const { game } = renderMenu({ cardId: '40', cardName: 'Duress' });
+    const { game } = renderMenu({ spec: AUTOMATED_SPEC, cardId: '40', cardName: 'Duress' });
 
     await waitFor(() => expect(castLabels()).toEqual(['Cast with Flashback']));
     chooseMenuPath('Cast with Flashback');
 
-    const moves = vi.mocked(game.moveCard).mock.calls.map(([, params]) => params);
-    expect(moves).toEqual([
-      expect.objectContaining({
-        startZone: 'grave',
-        targetZone: ZoneName.STACK,
-        cardsToMove: { card: [{ cardId: 40 }] },
-      }),
-    ]);
-    expect(moves[0]).not.toHaveProperty('payCost');
-    expect(moves[0]).not.toHaveProperty('abilityIndex');
-    expect(moves[0]).not.toHaveProperty('unearth');
+    expectSingleCastMoveToStack(game, 40);
   });
 
   it('offers Cast with Escape on an own graveyard card with Escape', async () => {
     cardText('Escape-Delirium {3}{B}');
-    renderMenu({ cardId: '40', cardName: 'Duress' });
+    renderMenu({ spec: AUTOMATED_SPEC, cardId: '40', cardName: 'Duress' });
 
     await waitFor(() => expect(castLabels()).toEqual(['Cast with Escape']));
+  });
+
+  it('offers Cast with Harmonize on an own graveyard card and moves it to the stack', async () => {
+    cardText('Harmonize {3}{G}');
+    const { game } = renderMenu({ spec: AUTOMATED_SPEC, cardId: '40', cardName: 'Duress' });
+
+    await waitFor(() => expect(castLabels()).toEqual(['Cast with Harmonize']));
+    chooseMenuPath('Cast with Harmonize');
+
+    expectSingleCastMoveToStack(game, 40);
+  });
+
+  it('offers Cast with Mayhem on an own graveyard card and moves it to the stack', async () => {
+    cardText('Mayhem {1}{B}');
+    const { game } = renderMenu({ spec: AUTOMATED_SPEC, cardId: '40', cardName: 'Duress' });
+
+    await waitFor(() => expect(castLabels()).toEqual(['Cast with Mayhem']));
+    chooseMenuPath('Cast with Mayhem');
+
+    expectSingleCastMoveToStack(game, 40);
+  });
+
+  it('lists Harmonize and Mayhem in a stable order when a card has both', async () => {
+    cardText('Mayhem {1}{B}\nHarmonize {3}{G}');
+    renderMenu({ spec: AUTOMATED_SPEC, cardId: '40', cardName: 'Duress' });
+
+    await waitFor(() => expect(castLabels()).toEqual(['Cast with Harmonize', 'Cast with Mayhem']));
+  });
+
+  it('offers no cast entry when automation is off', async () => {
+    cardText('Harmonize {3}{G}');
+    renderMenu({ cardId: '40', cardName: 'Duress' });
+
+    await waitFor(() => expect(lookupCard).toHaveBeenCalledWith('Duress'));
+    await flushSupport();
+    expect(castLabels()).toEqual([]);
   });
 
   it('offers no cast entry for a card with neither Flashback nor Escape', async () => {
@@ -402,7 +461,7 @@ describe('PileCardMenu', () => {
         />
       </GameReadOnlyProvider>,
       {
-        preloadedState: buildSeatGameState(SPEC),
+        preloadedState: buildSeatGameState({ ...SPEC, automateCardEffects: true }),
         webClient,
         gameDialogs: {
           seatCardMenu: {
@@ -431,7 +490,7 @@ describe('PileCardMenu', () => {
       seats: [{ playerId: 1, exile: [makeCard({ id: 43, name: 'Opt' })] }, { playerId: 2 }],
     };
     cardText('Flashback {2}{R}');
-    renderMenu({ spec, zone: ZoneName.EXILE, cardId: '43' });
+    renderMenu({ spec: { ...spec, automateCardEffects: true }, zone: ZoneName.EXILE, cardId: '43' });
 
     await waitFor(() => expect(lookupCard).toHaveBeenCalledWith('Opt'));
     await flushSupport();

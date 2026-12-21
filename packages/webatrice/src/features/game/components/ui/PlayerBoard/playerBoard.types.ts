@@ -142,10 +142,18 @@ export interface CommanderCounterViewModel {
   count: number;
 }
 
+export interface PlayerNamedCounterViewModel {
+  id: number;
+  name: string;
+  count: number;
+}
+
 export interface PlayerCounterViewModel {
   life: { id: number; value: number } | undefined;
   mana: Partial<Record<ManaSymbol, { id: number; count: number }>> | undefined;
   commander?: readonly CommanderCounterViewModel[];
+  /** Every other named counter the server sends (energy, experience, ticket, rad, ...), sorted by name. */
+  named?: readonly PlayerNamedCounterViewModel[];
 }
 
 export interface PlayerBoardPermissions {
@@ -240,6 +248,8 @@ export interface CardCloneSource {
   pt: string;
   annotation: string;
   y: number;
+  /** A copy of a face-down permanent is a nameless face-down 2/2 (CR 707.2, 708.2): name and providerId stay empty. */
+  faceDown?: boolean;
 }
 
 export interface CreateTokenRequest {

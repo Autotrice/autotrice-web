@@ -6,6 +6,7 @@ import { useAppDispatch } from '@app/store';
 import type { CreateTokenRequest, GameDialogsActions } from './gameDialogs.types';
 import { clampTokenCount } from '../../dialogs/CreateTokenDialog/useCreateTokenDialog';
 import type { GameDialogEnv } from './gameDialogEnv';
+import { takeTokenBudget } from './tokenSendBudget';
 import type { GameDialogSetters } from './useGameDialogState';
 
 export type GameLifecycleDialogActions = Pick<
@@ -81,7 +82,8 @@ export function useGameLifecycleDialogActions({
         return;
       }
       const trimmedTypes = args.types?.trim();
-      const copies = clampTokenCount(args.count ?? 1);
+      // One command per token: send only what the shared flood-safe budget grants (#645).
+      const copies = takeTokenBudget(clampTokenCount(args.count ?? 1));
       for (let i = 0; i < copies; i++) {
         webClient.request.game.createToken(gameId, {
           zone: ZoneName.TABLE,

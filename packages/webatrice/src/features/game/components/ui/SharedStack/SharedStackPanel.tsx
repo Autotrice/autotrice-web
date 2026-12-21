@@ -729,6 +729,15 @@ export default function SharedStackPanel() {
   const canResolveTarget = canActInGame && canActFor(activeTarget.playerId);
   const activeMeta = metaByName.get(activeTarget.card.name);
   const activeGroupCount = groupMemberCount(activeTarget.card);
+  // A trigger offer the local player owns can merge with their other offers of the same trigger, even when
+  // the token holds a single member. Ability offers never merge (server ability tokens carry the source name).
+  const activeCanMergeOffers = canResolveTarget && automateCardEffects
+    && activeTarget.playerId === localPlayerId
+    && isStackTriggerOffer(activeTarget.card)
+    && !isServerAbilityToken(activeTarget.card);
+  const activeHasGroupControls = canResolveTarget && automateCardEffects
+    && isStackTriggerOffer(activeTarget.card)
+    && activeGroupCount > 1;
   const activeIsRemovable = isRemovableStackItem(activeTarget.card);
   const activeIsAutomatedSpell = automateCardEffects
     && !activeTarget.card.faceDown
@@ -832,75 +841,95 @@ export default function SharedStackPanel() {
                 <span>{activeRefusal.reason}</span>
               </div>
             )}
-            {canResolveTarget && automateCardEffects && isStackTriggerOffer(activeTarget.card) && activeGroupCount > 1 && (
+            {(activeCanMergeOffers || activeHasGroupControls) && (
               <div data-testid="stack-group-controls" className="mb-1.5 flex flex-col gap-1">
-                <button
-                  type="button"
-                  data-testid="stack-group-expand"
-                  aria-expanded={groupExpanded}
-                  onClick={() => setGroupExpanded((v) => !v)}
-                  className={cx(
-                    'flex h-6 w-full items-center justify-center rounded-ui-sm border border-border-subtle',
-                    'px-2 text-[11px] text-text-secondary hover:bg-bg-elevated board-motion transition-colors',
-                    GAME_FOCUS_RING,
-                  )}
-                >
-                  {groupExpanded ? t('SharedStack.groupCollapse') : t('SharedStack.groupExpand', { count: activeGroupCount })}
-                </button>
-                {groupExpanded && (
-                  <div
-                    data-testid="stack-group-detail"
-                    className="rounded-ui-sm border border-border-subtle bg-bg-elevated/60 px-1.5 py-1 text-[11px] text-text-muted"
-                  >
-                    <span className="block truncate font-semibold text-text-primary">{activeTarget.card.name}</span>
-                    <span className="block break-words">
-                      {t('SharedStack.groupDetail', {
-                        count: activeGroupCount,
-                        text: groupDescription(activeTarget.card.annotation),
-                      })}
-                    </span>
-                  </div>
+                {activeHasGroupControls && (
+                  <>
+                    <button
+                      type="button"
+                      data-testid="stack-group-expand"
+                      aria-expanded={groupExpanded}
+                      onClick={() => setGroupExpanded((v) => !v)}
+                      className={cx(
+                        'flex h-6 w-full items-center justify-center rounded-ui-sm border border-border-subtle',
+                        'px-2 text-[11px] text-text-secondary hover:bg-bg-elevated board-motion transition-colors',
+                        GAME_FOCUS_RING,
+                      )}
+                    >
+                      {groupExpanded ? t('SharedStack.groupCollapse') : t('SharedStack.groupExpand', { count: activeGroupCount })}
+                    </button>
+                    {groupExpanded && (
+                      <div
+                        data-testid="stack-group-detail"
+                        className="rounded-ui-sm border border-border-subtle bg-bg-elevated/60 px-1.5 py-1 text-[11px] text-text-muted"
+                      >
+                        <span className="block truncate font-semibold text-text-primary">{activeTarget.card.name}</span>
+                        <span className="block break-words">
+                          {t('SharedStack.groupDetail', {
+                            count: activeGroupCount,
+                            text: groupDescription(activeTarget.card.annotation),
+                          })}
+                        </span>
+                      </div>
+                    )}
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        data-testid="stack-group-resolve-n"
+                        onClick={() => {
+                          void resolveItem(activeTarget, clampBatch(batch, activeGroupCount));
+                        }}
+                        className={cx(
+                          'h-6 flex-1 rounded-ui-sm border border-border-subtle px-1 text-[11px] font-medium text-text-primary',
+                          'hover:bg-bg-elevated',
+                          GAME_FOCUS_RING,
+                        )}
+                      >
+                        {t('SharedStack.resolveN', { count: clampBatch(batch, activeGroupCount) })}
+                      </button>
+                      <input
+                        type="number"
+                        data-testid="stack-group-batch"
+                        min={1}
+                        max={activeGroupCount}
+                        value={batch}
+                        aria-label={t('SharedStack.batchLabel')}
+                        onChange={(e) => setBatch(Number(e.target.value))}
+                        className="h-6 w-12 rounded-ui-sm border border-border-subtle bg-bg-base px-1 text-[11px] text-text-primary"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      data-testid="stack-group-resolve-all"
+                      onClick={() => {
+                        void resolveItem(activeTarget, RESOLVE_ALL_COUNT);
+                      }}
+                      className={cx(
+                        'h-6 w-full rounded-ui-sm border border-accent/60 px-1 text-[11px] font-medium text-accent',
+                        'hover:bg-bg-elevated',
+                        GAME_FOCUS_RING,
+                      )}
+                    >
+                      {t('SharedStack.resolveAll', { count: activeGroupCount })}
+                    </button>
+                  </>
                 )}
-                <div className="flex items-center gap-1">
+                {activeCanMergeOffers && (
                   <button
                     type="button"
-                    data-testid="stack-group-resolve-n"
-                    onClick={() => {
-                      void resolveItem(activeTarget, clampBatch(batch, activeGroupCount));
-                    }}
+                    data-testid="stack-group-merge"
+                    onClick={() => stackCommands?.mergeOffers(activeTarget.cardId)}
+                    aria-label={t('SharedStack.mergeOffersTitle')}
+                    title={t('SharedStack.mergeOffersTitle')}
                     className={cx(
-                      'h-6 flex-1 rounded-ui-sm border border-border-subtle px-1 text-[11px] font-medium text-text-primary',
-                      'hover:bg-bg-elevated',
+                      'flex h-6 w-full items-center justify-center rounded-ui-sm border border-border-subtle',
+                      'px-2 text-[11px] text-text-secondary hover:bg-bg-elevated board-motion transition-colors',
                       GAME_FOCUS_RING,
                     )}
                   >
-                    {t('SharedStack.resolveN', { count: clampBatch(batch, activeGroupCount) })}
+                    {t('SharedStack.mergeOffers')}
                   </button>
-                  <input
-                    type="number"
-                    data-testid="stack-group-batch"
-                    min={1}
-                    max={activeGroupCount}
-                    value={batch}
-                    aria-label={t('SharedStack.batchLabel')}
-                    onChange={(e) => setBatch(Number(e.target.value))}
-                    className="h-6 w-12 rounded-ui-sm border border-border-subtle bg-bg-base px-1 text-[11px] text-text-primary"
-                  />
-                </div>
-                <button
-                  type="button"
-                  data-testid="stack-group-resolve-all"
-                  onClick={() => {
-                    void resolveItem(activeTarget, RESOLVE_ALL_COUNT);
-                  }}
-                  className={cx(
-                    'h-6 w-full rounded-ui-sm border border-accent/60 px-1 text-[11px] font-medium text-accent',
-                    'hover:bg-bg-elevated',
-                    GAME_FOCUS_RING,
-                  )}
-                >
-                  {t('SharedStack.resolveAll', { count: activeGroupCount })}
-                </button>
+                )}
               </div>
             )}
             {canResolveTarget && activeIsRemovable && (

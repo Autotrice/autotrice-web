@@ -1206,6 +1206,11 @@
       "one": "{actor} draws {count} card.",
       "many": "{actor} draws {count} cards."
     },
+    "mulligan": {
+      "one": "{actor} shuffles their deck and draws a new hand of {number} card.",
+      "many": "{actor} shuffles their deck and draws a new hand of {number} cards.",
+      "noNumber": "{actor} shuffles their deck and draws a new hand."
+    },
     "cardUndoneDraw": {
       "named": "{actor} undoes their last draw ({card}).",
       "unknown": "{actor} undoes their last draw."
@@ -1317,6 +1322,10 @@
     "offerGroupStopped": {
       "message": "{card}: {count} resolved, {remaining} still grouped ({reason})",
       "noReason": "{card}: {count} resolved, {remaining} still grouped."
+    },
+    "offersMerged": {
+      "message": "Merged {merged} offers of {card} ({remaining} total).",
+      "one": "Merged {merged} offer of {card} ({remaining} total)."
     },
     "shortcutDone": {
       "one": "Shortcut: {card} ran once: {reason} (one undo takes the whole run back)",
@@ -3686,6 +3695,7 @@
       "rollDie": "Roll die",
       "createToken": "Create token",
       "repeatToken": "Repeat token",
+      "repeatTokenWait": "Wait a moment before repeating the token",
       "repeatTokenNamed": "Repeat {name}"
     }
   },
@@ -4216,6 +4226,8 @@
     "destroy": "Destroy",
     "reduceLifeByPower": "Reduce life by power",
     "selectAll": "Select All",
+    "selectAllTapped": "Select All Tapped",
+    "selectSameName": "Select Same Name",
     "selectRow": "Select Row",
     "selectColumn": "Select Column",
     "cardCounters": "Card counters",
@@ -4235,6 +4247,8 @@
     "castPrepared": "Cast prepared spell",
     "castFlashback": "Cast with Flashback",
     "castEscape": "Cast with Escape",
+    "castHarmonize": "Cast with Harmonize",
+    "castMayhem": "Cast with Mayhem",
     "handAbilityWithCost": "{name} ({cost})",
     "activateFailed": "{card}: the server could not activate that ability. Play it by hand.",
     "cycle": "Cycle",
@@ -4387,6 +4401,14 @@
       "C": "Colorless",
       "O": "Other"
     }
+  },
+  "PlayerNamedCounters": {
+    "label": "Named counters",
+    "title": "{name}: {count}",
+    "energy": "Energy",
+    "experience": "Experience",
+    "ticket": "Ticket",
+    "rad": "Rad"
   },
   "PlayerList": {
     "empty": "no players",
@@ -4714,6 +4736,8 @@
     "groupExpand": "Show {count} triggers",
     "groupCollapse": "Hide triggers",
     "groupDetail": "{count} identical triggers: {text}",
+    "mergeOffers": "Merge offers",
+    "mergeOffersTitle": "Merge this offer with the other offers of the same trigger",
     "declineCard": "Decline {card}"
   },
   "StackTriggerList": {
@@ -4811,6 +4835,8 @@
     "search": "Search tokens",
     "noTokens": "No predefined tokens available.",
     "quantity": "Quantity",
+    "quantityHelper": "Max {max} at a time",
+    "wait": "Wait a moment before creating more tokens",
     "label": {
       "types": "Types"
     },
@@ -5141,7 +5167,10 @@
       "title": "Create tokens",
       "label": "Number",
       "create": "Create",
-      "invalid": "Enter 1 to {max}"
+      "invalid": "Enter 1 to {max}",
+      "helper": "Max {max} at a time",
+      "wait": "Wait a moment: tokens were just created",
+      "notCreated": "Wait a moment: {count, plural, one {# token was} other {# tokens were}} not created"
     },
     "action": {
       "save": "Save",

@@ -188,10 +188,15 @@ export function cardMovedLogEntry(
   data: Event_MoveCard,
   move: MoveIdentity,
   isUndoDraw: boolean,
+  isMulligan = false,
 ): LogEntry | null {
   const knownName = move.sourceCard?.name;
   if (isUndoDraw) {
     return formatCardUndoneDraw(game, playerId, knownName ?? data.cardName);
+  }
+  // A mulligan's move lines are folded into its single mulligan line.
+  if (isMulligan) {
+    return null;
   }
   return formatCardMoved(game, playerId, { ...data, targetZone: move.targetZone }, { resolvedCardName: knownName ?? '' });
 }

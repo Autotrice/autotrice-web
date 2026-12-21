@@ -5,6 +5,7 @@ import {
   Command_ConfirmCombat_Step,
   type CombatAssignment,
   type Response_CombatDamagePlan,
+  type ServerInfo_Combat,
 } from '@autotrice/sockatrice/generated';
 
 export interface CombatCommands {
@@ -37,8 +38,73 @@ export interface CombatCommands {
 // and an existing block is a no-op), so replaying one the server took the first time changes nothing.
 const forceRetries = new Map<number, Map<string, () => void>>();
 
+// The combat step (turn, active player, phase and damage step) each game's retries belong to. Kept
+// even while nothing is pending, so a retry made later in the same step is not mistaken for one
+// left over from an earlier step.
+const forceRetrySteps = new Map<number, string>();
+
 export function hasCombatForceRetry(gameId: number | undefined): boolean {
   return gameId != null && (forceRetries.get(gameId)?.size ?? 0) > 0;
+}
+
+/**
+ * Drops the pending force retries the server has already applied, and all of them when the combat
+ * step changed since they were sent (a refusal from an earlier turn, phase or damage step can no
+ * longer be forced safely). Called on every combat snapshot; the step is remembered even when
+ * nothing is pending.
+ */
+export function syncCombatForceRetries(
+  gameId: number | undefined,
+  combat: ServerInfo_Combat | undefined,
+  localPlayerId: number | undefined,
+  stepKey: string,
+): void {
+  if (gameId == null) {
+    return;
+  }
+  const previousStep = forceRetrySteps.get(gameId);
+  forceRetrySteps.set(gameId, stepKey);
+  const retries = forceRetries.get(gameId);
+  if (!retries) {
+    return;
+  }
+  if (previousStep !== stepKey) {
+    forceRetries.delete(gameId);
+    return;
+  }
+  const attacks = combat?.attack ?? [];
+  const allBlocksConfirmed = combat?.blockersConfirmed ?? false;
+  const myBlocksConfirmed = localPlayerId != null
+    && (combat?.blockersConfirmedPlayerId.includes(localPlayerId) ?? false);
+  for (const key of [...retries.keys()]) {
+    const [kind, first, second, third] = key.split(':');
+    if (kind === 'attacker') {
+      const cardId = Number(first);
+      const defenderPlayerId = Number(second);
+      const defenderCardId = Number(third);
+      if (attacks.some((a) =>
+        a.attackerCardId === cardId
+        && a.defenderPlayerId === defenderPlayerId
+        && a.defenderCardId === defenderCardId)) {
+        retries.delete(key);
+      }
+    } else if (kind === 'blocker') {
+      const cardId = Number(first);
+      const attackerPlayerId = Number(second);
+      const attackerCardId = Number(third);
+      if (localPlayerId != null && attacks.some((a) =>
+        a.attackerPlayerId === attackerPlayerId
+        && a.attackerCardId === attackerCardId
+        && a.blocker.some((b) => b.playerId === localPlayerId && b.cardId === cardId))) {
+        retries.delete(key);
+      }
+    } else if (key === 'confirm:blockers' && (allBlocksConfirmed || myBlocksConfirmed)) {
+      retries.delete(key);
+    }
+  }
+  if (retries.size === 0) {
+    forceRetries.delete(gameId);
+  }
 }
 
 /**
@@ -61,6 +127,7 @@ export function runCombatForceRetry(gameId: number | undefined): boolean {
 export function clearCombatForceRetry(gameId: number | undefined): void {
   if (gameId != null) {
     forceRetries.delete(gameId);
+    forceRetrySteps.delete(gameId);
   }
 }
 

@@ -167,6 +167,11 @@ export function formatCardsDrawn(game: Enriched.GameEntry, playerId: number, cou
   return entry('cardsDrawn', { actor: logPlayer(game, playerId), count });
 }
 
+/** One line for a mulligan: the player shuffled and drew `number` new cards (0 when unknown). */
+export function formatMulligan(game: Enriched.GameEntry, playerId: number, number: number): LogEntry {
+  return entry('mulligan', { actor: logPlayer(game, playerId), number });
+}
+
 export function formatCardUndoneDraw(game: Enriched.GameEntry, playerId: number, cardName: string): LogEntry {
   return entry('cardUndoneDraw', { actor: logPlayer(game, playerId), cardName });
 }
@@ -338,6 +343,12 @@ export function formatOfferGroupStopped(
   game: Enriched.GameEntry, playerId: number, cardName: string, count: number, remaining: number, reason: string,
 ): LogEntry {
   return entry('offerGroupStopped', { actor: logPlayer(game, playerId), cardName, count, remaining, reason });
+}
+
+export function formatOffersMerged(
+  game: Enriched.GameEntry, playerId: number, cardName: string, merged: number, remaining: number,
+): LogEntry {
+  return entry('offersMerged', { actor: logPlayer(game, playerId), cardName, merged, remaining });
 }
 
 export function formatShortcutDone(

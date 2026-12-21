@@ -151,6 +151,7 @@ describe('game', () => {
         number: 1,
         cards: expect.arrayContaining([expect.objectContaining({ id: 200, name: 'Mountain' })]),
       }),
+      undefined,
     );
   });
 
@@ -231,8 +232,8 @@ describe('game', () => {
         targetZone: 'table',
         x: 100,
       }),
-      // isUndoDraw — false without a Context_UndoDraw on the surrounding GameEventContext.
-      false,
+      // No GameEventContext flags: no undo draw, no mulligan.
+      undefined,
     );
   });
 
@@ -580,7 +581,7 @@ describe('game', () => {
       value: create(Data.Event_ShuffleSchema, { zoneName: 'deck' }),
     }));
     expect(getMockResponse().game.zoneShuffled).toHaveBeenCalledWith(
-      42, 1, expect.objectContaining({ zoneName: 'deck' }),
+      42, 1, expect.objectContaining({ zoneName: 'deck' }), undefined,
     );
 
     GameCommands.rollDie(42, { sides: 20 });
@@ -825,6 +826,7 @@ describe('game', () => {
       99,
       1,
       expect.objectContaining({ number: 2 }),
+      undefined,
     );
 
     GameCommands.gameSay(99, { message: 'good luck!' });

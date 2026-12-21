@@ -28,6 +28,8 @@ export interface PlayCardMeta extends PlayedCardMeta, CardPlacementMeta {
   typeLine: string;
   text?: string;
   faces?: readonly { text?: string }[];
+  /** The card's colour identity codes (W/U/B/R/G), used by Copy. */
+  colors?: readonly string[];
 }
 
 const MORPH_LINE = /(?:^|\n)(?:Morph|Megamorph|Disguise)(?:[ \u2014]|$)/;
@@ -273,6 +275,23 @@ export function resolveHandOrZoneCardMenu(deps: HandOrZoneCardMenuDeps): SeatCar
         deps.cloneCard?.({ name: c.name, providerId: c.scryfallId, color: '', pt: '', annotation: '', y: 0 });
       }
     }),
+    onCopy: run(() => {
+      for (const c of targets) {
+        // A face-down card's identity is hidden: never mint a public token that exposes it.
+        if (c.faceDown) {
+          continue;
+        }
+        const meta = deps.cardMeta(c.name);
+        deps.cloneCard?.({
+          name: c.name,
+          providerId: c.scryfallId,
+          color: meta?.colors?.join('') ?? '',
+          pt: meta?.pt ?? '',
+          annotation: '',
+          y: 0,
+        });
+      }
+    }),
     onMove: (target) => run(() => {
       switch (target) {
         case 'libraryTop':
@@ -306,6 +325,19 @@ export function resolveHandOrZoneCardMenu(deps: HandOrZoneCardMenuDeps): SeatCar
         selectInView(zoneView.viewCardIds);
       } else if (deps.handCards.length > 0) {
         deps.setHandSelection({ zone: 'hand', ids: new Set(deps.handCards.map((c) => c.id)) });
+      }
+    }),
+    onSelectSameName: run(() => {
+      if (zoneView) {
+        const matching = zoneView.viewCardIds.filter((id) => zoneCards.find((c) => c.id === id)?.name === cardName);
+        if (matching.length > 0) {
+          selectInView(matching);
+        }
+      } else {
+        const matching = deps.handCards.filter((c) => c.name === cardName).map((c) => c.id);
+        if (matching.length > 0) {
+          deps.setHandSelection({ zone: 'hand', ids: new Set(matching) });
+        }
       }
     }),
     onSelectColumn: zoneView ? run(() => selectInView(zoneView.columnCardIds)) : undefined,

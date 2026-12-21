@@ -79,6 +79,22 @@ describe('StackCardMenu', () => {
     renderMenu(2, 51);
     expect(menuLabels(openMenus()[0])).toEqual(['Draw arrow...', 'Clone', 'Select All']);
   });
+  it.each([1, 2])('clones a face-down spell on seat %i\'s stack as a nameless face-down 2/2 (#644)', (playerId) => {
+    const spec: SeatGameSpec = {
+      localPlayerId: 1,
+      seats: [
+        { playerId: 1, stack: [makeCard({ id: 52, name: 'Hidden Morph', providerId: 'secret', faceDown: true })] },
+        { playerId: 2, stack: [makeCard({ id: 53, name: 'Hidden Morph', providerId: 'secret', faceDown: true })] },
+      ],
+    };
+    const { game } = renderMenu(playerId, playerId === 1 ? 52 : 53, spec);
+    chooseMenuPath('Clone');
+    expect(game.createToken).toHaveBeenCalledExactlyOnceWith(1, expect.objectContaining({
+      cardName: '', cardProviderId: '', pt: '2/2', faceDown: true,
+    }));
+    expect(JSON.stringify(vi.mocked(game.createToken).mock.calls)).not.toMatch(/Hidden Morph|secret/);
+  });
+
   describe('Pay cost', () => {
     const NONE = { w: 0, u: 0, b: 0, r: 0, g: 0, c: 0 };
     const plan = (overrides: Partial<GameCommands.PayCostPlan> = {}): GameCommands.PayCostPlan => ({
@@ -138,6 +154,16 @@ describe('StackCardMenu', () => {
         },
         expect.any(Function),
       );
+    });
+
+    it('closes the panel on Escape through the shared keyboard owner', async () => {
+      const { game } = renderMenu(1, 50, { ...SPEC, automateCardEffects: true });
+      vi.mocked(game.payCost).mockImplementation((_gameId, _params, onResult) => onResult({ status: 'plan', plan: plan() }));
+      chooseMenuPath('Pay cost...');
+      await waitFor(() => expect(screen.getByRole('dialog')).toHaveAttribute('data-cost-panel'));
+      fireEvent.keyDown(window, { key: 'Escape' });
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(game.moveCard).not.toHaveBeenCalled();
     });
 
     it('offers pay by hand inside the shared panel and leaves the spell on the stack', async () => {

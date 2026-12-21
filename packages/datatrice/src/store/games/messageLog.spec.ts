@@ -16,6 +16,7 @@ import {
   formatCardMoved,
   formatCardPeeked,
   formatCardsDrawn,
+  formatMulligan,
   formatCardsRevealed,
   formatCardUndoneDraw,
   formatCounterSet,
@@ -40,6 +41,7 @@ import {
   formatAuraAttached,
   formatPhaseStop,
   formatOfferGroupStopped,
+  formatOffersMerged,
   formatShortcutDone,
   formatShortcutRefused,
   formatCommanderPairing,
@@ -565,6 +567,26 @@ describe('formatCardsDrawn', () => {
   it('marks the draw count as a number segment', () => {
     const msg = formatCardsDrawn(game, 1, 3);
     expect(msg.segments.find((s) => s.kind === 'number')?.text).toBe('3');
+  });
+});
+
+describe('formatMulligan', () => {
+  const game = gameWithTwoPlayers();
+  it('maps the actor and the draw count', () => {
+    const entry = formatMulligan(game, 2, 7);
+    expect(entry.params).toEqual({ actor: { id: 2, name: 'Bob' }, number: 7 });
+    expect(entry.text).toBe('Bob shuffles their deck and draws a new hand of 7 cards.');
+  });
+  it('singularizes at 1', () => {
+    expect(formatMulligan(game, 1, 1).text).toBe('Alice shuffles their deck and draws a new hand of 1 card.');
+  });
+  it('drops the count when the server sent none', () => {
+    expect(formatMulligan(game, 1, 0).text).toBe('Alice shuffles their deck and draws a new hand.');
+  });
+  it('marks the player and the count as segments', () => {
+    const entry = formatMulligan(game, 1, 7);
+    expect(entry.segments.find((s) => s.kind === 'player')?.text).toBe('Alice');
+    expect(entry.segments.find((s) => s.kind === 'number')?.text).toBe('7');
   });
 });
 
@@ -1638,6 +1660,13 @@ describe('library look, aura, phase stop, grouped offer and shortcut formatters'
     expect(msg.kind).toBe('offerGroupStopped');
     expect(msg.params).toEqual({ actor, cardName: 'Soulherder', count: 2, remaining: 3, reason: 'a refusal' });
     expect(msg.text).toBe('Soulherder: 2 resolved, 3 still grouped (a refusal)');
+  });
+
+  it('formatOffersMerged maps its arguments unchanged', () => {
+    const msg = formatOffersMerged(game, 1, 'Watcher', 2, 3);
+    expect(msg.kind).toBe('offersMerged');
+    expect(msg.params).toEqual({ actor, cardName: 'Watcher', merged: 2, remaining: 3 });
+    expect(msg.text).toBe('Merged 2 offers of Watcher (3 total).');
   });
 
   it('formatShortcutDone maps its arguments unchanged', () => {

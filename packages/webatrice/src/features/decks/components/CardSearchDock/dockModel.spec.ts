@@ -4,6 +4,7 @@ import {
   artCropUrl,
   clampHighlight,
   deckQuantities,
+  defaultHighlight,
   dockKeyZone,
   gameChangerNote,
   initialDockFilters,
@@ -74,6 +75,29 @@ describe('highlight movement', () => {
   it('clamps a remembered highlight to the current results', () => {
     expect(clampHighlight(5, 3)).toBe(2);
     expect(clampHighlight(0, 0)).toBe(-1);
+  });
+});
+
+describe('defaultHighlight', () => {
+  const results = [{ name: 'Forest' }, { name: 'Foremost' }, { name: 'Esper Sentinel' }];
+
+  it('picks the exact-name result wherever it is', () => {
+    expect(defaultHighlight(results, 'Esper Sentinel')).toBe(2);
+  });
+
+  it('matches case-insensitively after trimming the text', () => {
+    expect(defaultHighlight(results, 'forest')).toBe(0);
+    expect(defaultHighlight(results, '  Esper Sentinel  ')).toBe(2);
+  });
+
+  it('keeps the first of two equal names', () => {
+    expect(defaultHighlight([{ name: 'Island' }, { name: 'Opt' }, { name: 'Island' }], 'Island')).toBe(0);
+  });
+
+  it('falls back to the first result without an exact match, and handles an empty list or text', () => {
+    expect(defaultHighlight(results, 'Fore')).toBe(0);
+    expect(defaultHighlight([], 'Forest')).toBe(-1);
+    expect(defaultHighlight(results, '')).toBe(0);
   });
 });
 

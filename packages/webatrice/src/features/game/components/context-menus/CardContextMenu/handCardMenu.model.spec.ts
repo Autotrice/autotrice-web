@@ -20,6 +20,7 @@ function makeArgs(overrides: Partial<BuildHandOrZoneCardMenuArgs> = {}): BuildHa
     onPlayFaceDown: vi.fn(),
     onReveal: vi.fn(),
     onClone: vi.fn(),
+    onCopy: vi.fn(),
     onMove: vi.fn(),
     onDrawArrow: vi.fn(),
     onSelectAll: vi.fn(),
@@ -67,6 +68,7 @@ describe('buildHandOrZoneCardMenu', () => {
         "  Cy",
         "---",
         "Clone [<game.cloneCard>]",
+        "Copy",
         "Move to",
         "  Top of library in random order [<game.moveSelectedToLibraryTop>]",
         "  X cards from the top of library...",
@@ -131,12 +133,32 @@ describe('buildHandOrZoneCardMenu', () => {
       'Draw arrow... [<game.drawArrow>]',
       '---',
       'Clone [<game.cloneCard>]',
+      'Copy',
       '---',
       'Select All [<game.selectAllBattlefield>]',
       '---',
       'View related cards',
       '  Spark',
     ]);
+  });
+
+  it('places Copy directly after Clone in both branches and calls onCopy', () => {
+    const onCopy = vi.fn();
+    const menu = buildHandOrZoneCardMenu(makeArgs({ onCopy }));
+    const rows = tree(menu);
+    const cloneAt = rows.indexOf('Clone [<game.cloneCard>]');
+    expect(rows.slice(cloneAt, cloneAt + 2)).toEqual(['Clone [<game.cloneCard>]', 'Copy']);
+    find(menu, 'Copy').onClick?.();
+    expect(onCopy).toHaveBeenCalledTimes(1);
+
+    const readOnlyRows = tree(buildHandOrZoneCardMenu(makeArgs({ canModify: false, onCopy })));
+    const readOnlyCloneAt = readOnlyRows.indexOf('Clone [<game.cloneCard>]');
+    expect(readOnlyRows.slice(readOnlyCloneAt, readOnlyCloneAt + 2)).toEqual(['Clone [<game.cloneCard>]', 'Copy']);
+  });
+
+  it('omits Copy when onCopy is undefined', () => {
+    expect(tree(buildHandOrZoneCardMenu(makeArgs({ onCopy: undefined })))).not.toContain('Copy');
+    expect(tree(buildHandOrZoneCardMenu(makeArgs({ canModify: false, onCopy: undefined })))).not.toContain('Copy');
   });
 
   it('places playFlipsideItem right after Play Face Down in hand and hides it in zone views or read-only mode', () => {
@@ -165,5 +187,23 @@ describe('buildHandOrZoneCardMenu', () => {
       .not.toContain('Cast Face Down (Morph/Disguise)');
     expect(tree(buildHandOrZoneCardMenu(makeArgs({ canModify: false, onCastFaceDown }))))
       .not.toContain('Cast Face Down (Morph/Disguise)');
+  });
+
+  it('places Select Same Name directly after Select All in both branches only when a callback is given', () => {
+    const onSelectSameName = vi.fn();
+    const editable = tree(buildHandOrZoneCardMenu(makeArgs({ onSelectSameName })));
+    const all = editable.indexOf('Select All [<game.selectAllBattlefield>]');
+    expect(editable.slice(all, all + 2)).toEqual(['Select All [<game.selectAllBattlefield>]', 'Select Same Name']);
+    find(buildHandOrZoneCardMenu(makeArgs({ onSelectSameName })), 'Select Same Name').onClick?.();
+    expect(onSelectSameName).toHaveBeenCalledOnce();
+
+    const readOnly = tree(buildHandOrZoneCardMenu(makeArgs({ canModify: false, onSelectSameName })));
+    const readOnlyAll = readOnly.indexOf('Select All [<game.selectAllBattlefield>]');
+    expect(readOnly.slice(readOnlyAll, readOnlyAll + 2)).toEqual([
+      'Select All [<game.selectAllBattlefield>]',
+      'Select Same Name',
+    ]);
+
+    expect(tree(buildHandOrZoneCardMenu(makeArgs()))).not.toContain('Select Same Name');
   });
 });

@@ -62,6 +62,11 @@
       "one": "{actor} draws {count} card.",
       "many": "{actor} draws {count} cards."
     },
+    "mulligan": {
+      "one": "{actor} shuffles their deck and draws a new hand of {number} card.",
+      "many": "{actor} shuffles their deck and draws a new hand of {number} cards.",
+      "noNumber": "{actor} shuffles their deck and draws a new hand."
+    },
     "cardUndoneDraw": {
       "named": "{actor} undoes their last draw ({card}).",
       "unknown": "{actor} undoes their last draw."
@@ -173,6 +178,10 @@
     "offerGroupStopped": {
       "message": "{card}: {count} resolved, {remaining} still grouped ({reason})",
       "noReason": "{card}: {count} resolved, {remaining} still grouped."
+    },
+    "offersMerged": {
+      "message": "Merged {merged} offers of {card} ({remaining} total).",
+      "one": "Merged {merged} offer of {card} ({remaining} total)."
     },
     "shortcutDone": {
       "one": "Shortcut: {card} ran once: {reason} (one undo takes the whole run back)",

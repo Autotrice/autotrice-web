@@ -41,6 +41,11 @@ export interface PromptDialogProps {
   selectOnFocus?: boolean;
   preview?: (value: string) => string | null;
   validate?: (value: string) => string | null;
+  /**
+   * Subscribes to whatever @p validate reads besides the value (returns an unsubscribe). While an error shows, each
+   * change re-runs validate, so an error that no longer holds clears on its own.
+   */
+  revalidateOn?: (onChange: () => void) => () => void;
   onSubmit: (value: string) => void;
   onCancel: () => void;
 }
@@ -59,6 +64,7 @@ function PromptDialog({
   selectOnFocus = false,
   preview,
   validate,
+  revalidateOn,
   onSubmit,
   onCancel,
 }: PromptDialogProps) {
@@ -67,6 +73,7 @@ function PromptDialog({
     isOpen,
     initialValue,
     validate,
+    revalidateOn,
     onSubmit,
   });
 

@@ -178,6 +178,38 @@ describe('CombatBar', () => {
       });
       expect(screen.queryByTestId('combat-force')).not.toBeInTheDocument();
     });
+
+    it('does not offer to force a refusal from an earlier combat step', () => {
+      const { store } = blockStep(ON_ME);
+      fireEvent.click(screen.getByTestId('combat-confirm-blocks'));
+      act(() => {
+        store.dispatch(games.Actions.combatChanged({
+          gameId: 1,
+          combat: create(ServerInfo_CombatSchema, { ...ON_ME, damageStep: 1 }),
+        }));
+      });
+      act(() => {
+        store.dispatch(games.Actions.combatRefused({ gameId: 1, playerId: 1, cardName: '', reason: 'The step has passed' }));
+      });
+      expect(screen.getByTestId('combat-refusal')).toBeInTheDocument();
+      expect(screen.queryByTestId('combat-force')).not.toBeInTheDocument();
+    });
+
+    it('does not offer to force once the server reports the local blocks confirmed', () => {
+      const { store } = blockStep(ON_ME);
+      fireEvent.click(screen.getByTestId('combat-confirm-blocks'));
+      act(() => {
+        store.dispatch(games.Actions.combatChanged({
+          gameId: 1,
+          combat: create(ServerInfo_CombatSchema, { ...ON_ME, blockersConfirmedPlayerId: [1] }),
+        }));
+      });
+      act(() => {
+        store.dispatch(games.Actions.combatRefused({ gameId: 1, playerId: 1, cardName: '', reason: 'Blocks are locked' }));
+      });
+      expect(screen.getByTestId('combat-refusal')).toBeInTheDocument();
+      expect(screen.queryByTestId('combat-force')).not.toBeInTheDocument();
+    });
   });
 
   describe('dealing combat damage', () => {

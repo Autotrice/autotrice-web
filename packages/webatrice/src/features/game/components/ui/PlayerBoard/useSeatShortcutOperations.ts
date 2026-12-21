@@ -3,6 +3,8 @@ import type { TFunction } from 'i18next';
 import { ZoneName } from '@autotrice/sockatrice';
 
 import type { GameDialogsActions } from '../../../hooks/dialogs/gameDialogs.types';
+import { takeTokenBudget } from '../../../hooks/dialogs/tokenSendBudget';
+import { useTokenShortfallNotice } from '../../../hooks/dialogs/useTokenShortfallNotice';
 
 import type { SeatSelection } from '../../../hooks/useSeatSelection';
 import { selectedHiddenZoneCards } from '../../context-menus/CardContextMenu/handCardMenu.actions';
@@ -56,7 +58,9 @@ export interface SeatShortcutSeat {
   targetCommands: PlayerTargetCommands;
 }
 
-type SeatShortcutDialogs = Pick<GameDialogsActions, 'handleRequestChooseMulligan' | 'handleRequestSortHandBy' | 'openZoneView'>;
+type SeatShortcutDialogs = Pick<GameDialogsActions, 'handleRequestChooseMulligan' | 'handleRequestSortHandBy' | 'openZoneView'> & {
+  notifyTokenShortfall: (notCreated: number) => void;
+};
 
 type SeatShortcut = (seat: SeatShortcutSeat & SeatShortcutDialogs) => void;
 
@@ -119,8 +123,14 @@ const seatShortcuts = (t: TFunction): Record<SeatShortcutActionId, SeatShortcut>
   'game.viewBottomCards': onLibrary((seat) => seat.openViewLibraryCountPrompt({ isReversed: true, deckSize: seat.deckCount })),
   'game.createToken': (seat) => seat.openCreateTokenDialog(),
   'game.createAnotherToken': (seat) => {
-    if (seat.lastToken) {
+    if (!seat.lastToken) {
+      return;
+    }
+    // A held shortcut repeats fast: spend the shared flood-safe budget, and say so once it is out (#645).
+    if (takeTokenBudget(1) === 1) {
       seat.cardCommands.createToken(seat.lastToken);
+    } else {
+      seat.notifyTokenShortfall(1);
     }
   },
   'game.drawArrow': onSelection((ops) => ops.drawArrow()),
@@ -233,7 +243,8 @@ export function useSeatShortcutOperations(seat: SeatShortcutSeat): void {
   const { t } = useTranslation();
   const shortcuts = seatShortcuts(t);
   const { handleRequestChooseMulligan, handleRequestSortHandBy, openZoneView } = useGameDialogsContext();
-  const context = { ...seat, handleRequestChooseMulligan, handleRequestSortHandBy, openZoneView };
+  const notifyTokenShortfall = useTokenShortfallNotice();
+  const context = { ...seat, handleRequestChooseMulligan, handleRequestSortHandBy, openZoneView, notifyTokenShortfall };
   const operations: SeatShortcutOperations = Object.fromEntries(
     SEAT_SHORTCUT_ACTIONS.map((id) => [id, () => shortcuts[id](context)]),
   );

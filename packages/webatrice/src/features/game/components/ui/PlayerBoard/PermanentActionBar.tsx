@@ -11,6 +11,7 @@ import { cx } from '@app/utils';
 import { useCombat } from '../../../hooks/useCombat';
 import { useCombatPick } from '../../../hooks/useCombatPick';
 import { activatableAbilities } from '../../context-menus/SeatCardMenus/useActivateEntries';
+import { useAbilityBoardRevision } from '../../context-menus/SeatCardMenus/useAbilityBoardRevision';
 import { useCardSupportAbilities } from '../../context-menus/SeatCardMenus/useCardSupportAbilities';
 import { useActivateAbilityCommands } from '../GameBoardCell/useActivateAbilityCommands';
 import { useGameId } from '../GameIdContext';
@@ -114,11 +115,17 @@ function PermanentActionBarForCard({ card }: { card: BattlefieldCardViewModel })
   } = usePlayerSeatContext();
   const combat = useCombat();
   const { toggleArm, toggleBlockPick } = useCombatPick();
+  const abilitiesEnabled = combat.enabled && !card.faceDown;
+  // Refetch when the card gains or loses an ability (Urza's Saga chapter II grants one).
+  const boardRevision = useAbilityBoardRevision(gameId, Number(card.id), abilitiesEnabled);
   const abilities = useCardSupportAbilities(
     gameId,
-    combat.enabled && !card.faceDown,
+    abilitiesEnabled,
     card.name,
     Number(card.id),
+    boardRevision,
+    // Keep the Activate button steady while the list is asked again.
+    { keepStale: true },
   );
   const activateAbilityCommands = useActivateAbilityCommands(gameId);
   const pushToast = usePushToast();
@@ -219,6 +226,8 @@ function PermanentActionBarForCard({ card }: { card: BattlefieldCardViewModel })
       cardId: Number(card.id),
       abilityIndex: ability.index,
       zone: 'table',
+      // A granted ability is known to the server only by its key.
+      ...(ability.abilityKey !== '' ? { abilityKey: ability.abilityKey } : {}),
       ...(abilityHasNonTapCost(ability.cost) ? { payCost: true } : {}),
     }, (result) => {
       if (result.status === 'activated') {
@@ -269,7 +278,8 @@ function PermanentActionBarForCard({ card }: { card: BattlefieldCardViewModel })
       data-testid="permanent-action-bar"
       onPointerDown={(event) => event.stopPropagation()}
       onKeyDown={(event) => {
-        if (event.key === 'Escape') {
+        if (event.key === 'Escape' && menu) {
+          event.preventDefault();
           setMenu(null);
         }
       }}

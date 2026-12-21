@@ -252,7 +252,13 @@ export interface IGameResponse {
   gameHostChanged(gameId: number, hostId: number): void;
   kicked(gameId: number): void;
   gameSay(gameId: number, playerId: number, message: string, timeReceived: number): void;
-  cardMoved(gameId: number, playerId: number, data: Event_MoveCard, isUndoDraw?: boolean): void;
+  /** `context` carries the flags of the surrounding GameEventContext: an undo draw and/or a mulligan. */
+  cardMoved(
+    gameId: number,
+    playerId: number,
+    data: Event_MoveCard,
+    context?: { isUndoDraw?: boolean; isMulligan?: boolean },
+  ): void;
   cardFlipped(gameId: number, playerId: number, data: Event_FlipCard): void;
   cardDestroyed(gameId: number, playerId: number, data: Event_DestroyCard): void;
   cardAttached(gameId: number, playerId: number, data: Event_AttachCard): void;
@@ -265,10 +271,10 @@ export interface IGameResponse {
   counterCreated(gameId: number, playerId: number, data: Event_CreateCounter): void;
   counterSet(gameId: number, playerId: number, data: Event_SetCounter): void;
   counterDeleted(gameId: number, playerId: number, data: Event_DelCounter): void;
-  cardsDrawn(gameId: number, playerId: number, data: Event_DrawCards): void;
+  cardsDrawn(gameId: number, playerId: number, data: Event_DrawCards, isMulligan?: boolean): void;
   cardsRevealed(gameId: number, playerId: number, data: Event_RevealCards, replayOptions?: ReplayEventOptions): void;
   zoneViewRevealed(gameId: number, playerId: number, zoneName: string, cards: ServerInfo_Card[], isReversed: boolean): void;
-  zoneShuffled(gameId: number, playerId: number, data: Event_Shuffle): void;
+  zoneShuffled(gameId: number, playerId: number, data: Event_Shuffle, isMulligan?: boolean): void;
   dieRolled(gameId: number, playerId: number, data: Event_RollDie): void;
   /** @param turnNumber the turn now starting, from 1; undefined from a server that doesn't count turns. */
   activePlayerSet(gameId: number, activePlayerId: number, turnNumber?: number): void;

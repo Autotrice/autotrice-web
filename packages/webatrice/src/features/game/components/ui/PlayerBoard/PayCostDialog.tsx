@@ -2,6 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { GameCommands } from '@autotrice/sockatrice';
 
+import {
+  KEY_SURFACE_COST_PANEL,
+  useDecisionDockClaim,
+  useTopSurfaceKeys,
+} from '../../ActionRail/DecisionDock';
+import { useGameReadOnly } from '../GameReadOnlyContext';
 import type { ManaPool, ManaPoolKey } from './manaPayment';
 import type { KickerChoice, KickerOptions } from './kickerOptions';
 import {
@@ -115,8 +121,24 @@ export default function PayCostDialog({
   onCancel,
 }: PayCostDialogProps) {
   const { t } = useTranslation();
+  const readOnly = useGameReadOnly();
   const confirmRef = useRef<HTMLButtonElement | null>(null);
   const [spend, setSpend] = useState<ManaAmounts>(plan?.spend ?? NO_MANA);
+
+  // The open cost panel is the top decision: the mana choice queues behind it in the dock, and the
+  // single keyboard owner sends keys here first (Escape closes this panel, not the mana choice).
+  useDecisionDockClaim({ active: !readOnly });
+  useTopSurfaceKeys(
+    KEY_SURFACE_COST_PANEL,
+    (e) => {
+      if (e.key !== 'Escape') {
+        return false;
+      }
+      onCancel();
+      return true;
+    },
+    !readOnly,
+  );
 
   useEffect(() => {
     setSpend(plan?.spend ?? NO_MANA);
@@ -135,17 +157,9 @@ export default function PayCostDialog({
     }
   }, [plan, overriding]);
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopPropagation();
-        onCancel();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [onCancel]);
+  if (readOnly) {
+    return null;
+  }
 
   const adjust = (key: ManaPoolKey, delta: number) => {
     const wire = key.toLowerCase() as ManaKey;

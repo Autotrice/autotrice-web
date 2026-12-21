@@ -114,16 +114,22 @@ describe('LogResults drawer focus', () => {
     renderWithProviders(<LogResults logs={logs} />, { preloadedState: disconnectedState });
     const row = screen.getByText('focus-row').closest('tr')!;
 
+    const pressEscape = (target: Element) => {
+      const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+      fireEvent(target, event);
+      return event;
+    };
+
     act(() => row.focus());
     fireEvent.keyDown(row, { key: 'Enter' });
     expect(screen.getByRole('complementary', { name: 'Logs.details' })).toBeInTheDocument();
-    fireEvent.keyDown(row, { key: 'Escape' });
+    expect(pressEscape(row).defaultPrevented).toBe(true);
     expect(screen.queryByRole('complementary', { name: 'Logs.details' })).toBeNull();
 
     fireEvent.keyDown(row, { key: 'Enter' });
     const close = within(screen.getByRole('complementary', { name: 'Logs.details' })).getByRole('button', { name: 'Staff.drawer.close' });
     act(() => close.focus());
-    fireEvent.keyDown(close, { key: 'Escape' });
+    expect(pressEscape(close).defaultPrevented).toBe(true);
     expect(screen.queryByRole('complementary', { name: 'Logs.details' })).toBeNull();
     expect(row).toHaveFocus();
   });

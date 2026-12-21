@@ -118,6 +118,51 @@ describe('useTapActivatedAbility', () => {
     );
   });
 
+  it('queries by card id and sends the ability key of a gained tap ability, such as Urza\'s Saga chapter II', async () => {
+    const granted = makeAbility({ index: 0, cost: '2 T', text: 'Create a Construct token.', abilityKey: 'G:42:0:AB' });
+    const queryCardSupport = vi.fn().mockResolvedValue(makeSupport([granted]));
+    const activateAbility = vi.fn();
+
+    const { result } = renderHook(() => useTapActivatedAbility({
+      isSelf: true,
+      enabled: true,
+      gameId: 7,
+      queryCardSupport,
+      activateAbilityCommands: { activateAbility },
+    }));
+
+    act(() => {
+      result.current.onTapCards([makeCard('42', 'Urza\'s Saga')]);
+    });
+    await waitFor(() => expect(result.current.activeTapAbilityChoice).not.toBeNull());
+    expect(queryCardSupport).toHaveBeenCalledWith(7, { cardName: 'Urza\'s Saga', cardId: 42 });
+
+    act(() => result.current.chooseTapAbility(0));
+    expect(activateAbility).toHaveBeenCalledWith(
+      { cardId: 42, abilityIndex: 0, abilityKey: 'G:42:0:AB', payCost: true },
+      expect.any(Function),
+    );
+  });
+
+  it('keeps the card id on the multi-face fallback query', async () => {
+    const queryCardSupport = vi.fn()
+      .mockResolvedValueOnce({ ...makeSupport([]), faceNames: ['Front', 'Back'] })
+      .mockResolvedValueOnce(makeSupport([makeAbility()]));
+    const { result } = renderHook(() => useTapActivatedAbility({
+      isSelf: true,
+      enabled: true,
+      gameId: 7,
+      queryCardSupport,
+      activateAbilityCommands: { activateAbility: vi.fn() },
+    }));
+
+    act(() => {
+      result.current.onTapCards([makeCard('9', 'Front')]);
+    });
+    await waitFor(() => expect(result.current.activeTapAbilityChoice).not.toBeNull());
+    expect(queryCardSupport).toHaveBeenNthCalledWith(2, 7, { cardName: 'Front', cardId: 9, faceName: 'Front' });
+  });
+
   it('does nothing when disabled, face-down, or already claimed by mana tap', async () => {
     const queryCardSupport = vi.fn().mockResolvedValue(makeSupport([makeAbility()]));
     const { result } = renderHook(() => useTapActivatedAbility({

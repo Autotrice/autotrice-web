@@ -103,6 +103,10 @@ export interface BuildCardContextMenuArgs {
    *  row (`slot.row`) as this card. Ports `actSelectRow`
    *  (player_actions.cpp:730-741). */
   onSelectRow: () => void;
+  /** "Select All Tapped" — selects every tapped permanent on this seat's battlefield. */
+  onSelectAllTapped?: () => void;
+  /** "Select Same Name" — selects every permanent on this seat's battlefield sharing this card's name. */
+  onSelectSameName?: () => void;
   /** "Add counter (X)" — increments the counter at slot `counterId` by
    *  1. Ports `PlayerActions::actAddCardCounter` (player_actions.cpp:1519). */
   onAddCardCounter: (counterId: number) => void;
@@ -349,7 +353,13 @@ export function buildCardContextMenu(args: BuildCardContextMenuArgs): ContextMen
     },
     { divider: true },
     { label: args.t('CardMenu.selectAll'), ...args.menuShortcut('game.selectAllBattlefield'), onClick: args.onSelectAll },
+    ...(args.onSelectAllTapped
+      ? [{ label: args.t('CardMenu.selectAllTapped'), onClick: args.onSelectAllTapped } as ContextMenuItem]
+      : []),
     { label: args.t('CardMenu.selectRow'), ...args.menuShortcut('game.selectRowBattlefield'), onClick: args.onSelectRow },
+    ...(args.onSelectSameName
+      ? [{ label: args.t('CardMenu.selectSameName'), onClick: args.onSelectSameName } as ContextMenuItem]
+      : []),
     { divider: true },
     { label: args.t('CardMenu.cardCounters'), submenu: counterItems },
     ...(args.relatedViewItems ?? []),

@@ -88,8 +88,13 @@ export class GameResponseImpl implements WebsocketTypes.IGameResponse {
     this.store.dispatch(GameActions.gameSay({ gameId, playerId, message, timeReceived }));
   }
 
-  cardMoved(gameId: number, playerId: number, data: Event_MoveCard, isUndoDraw?: boolean): void {
-    this.store.dispatch(GameActions.cardMoved({ gameId, playerId, data, isUndoDraw }));
+  cardMoved(
+    gameId: number,
+    playerId: number,
+    data: Event_MoveCard,
+    context?: { isUndoDraw?: boolean; isMulligan?: boolean },
+  ): void {
+    this.store.dispatch(GameActions.cardMoved({ gameId, playerId, data, ...context }));
   }
 
   cardFlipped(gameId: number, playerId: number, data: Event_FlipCard): void {
@@ -147,8 +152,8 @@ export class GameResponseImpl implements WebsocketTypes.IGameResponse {
     this.store.dispatch(GameActions.counterDeleted({ gameId, playerId, data }));
   }
 
-  cardsDrawn(gameId: number, playerId: number, data: Event_DrawCards): void {
-    this.store.dispatch(GameActions.cardsDrawn({ gameId, playerId, data }));
+  cardsDrawn(gameId: number, playerId: number, data: Event_DrawCards, isMulligan?: boolean): void {
+    this.store.dispatch(GameActions.cardsDrawn({ gameId, playerId, data, isMulligan }));
   }
 
   cardsRevealed(gameId: number, playerId: number, data: Event_RevealCards, replayOptions?: WebsocketTypes.ReplayEventOptions): void {
@@ -159,8 +164,8 @@ export class GameResponseImpl implements WebsocketTypes.IGameResponse {
     this.store.dispatch(GameActions.zoneViewRevealed({ gameId, playerId, zoneName, cards, isReversed }));
   }
 
-  zoneShuffled(gameId: number, playerId: number, data: Event_Shuffle): void {
-    this.store.dispatch(GameActions.zoneShuffled({ gameId, playerId, data }));
+  zoneShuffled(gameId: number, playerId: number, data: Event_Shuffle, isMulligan?: boolean): void {
+    this.store.dispatch(GameActions.zoneShuffled({ gameId, playerId, data, isMulligan }));
   }
 
   dieRolled(gameId: number, playerId: number, data: Event_RollDie): void {

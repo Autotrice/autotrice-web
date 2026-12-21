@@ -75,6 +75,10 @@ export const cardReducers = {
        *  "X undoes their last draw" log path (mirrors Cockatrice's
        *  logUndoDraw). */
       isUndoDraw?: boolean;
+      /** True when the surrounding GameEventContext carries
+       *  `Context_Mulligan` — the move is part of a mulligan, so it logs
+       *  nothing (mirrors Cockatrice's logMoveCard) but still moves. */
+      isMulligan?: boolean;
     }>
   >,
 
@@ -121,7 +125,7 @@ export const cardReducers = {
 
   cardsDrawn: (() => {}) as CaseReducer<
     GamesState,
-    PayloadAction<{ gameId: number; playerId: number; data: Event_DrawCards }>
+    PayloadAction<{ gameId: number; playerId: number; data: Event_DrawCards; isMulligan?: boolean }>
   >,
 
   cardsRevealed: ((state, action) => {

@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { create } from '@bufbuild/protobuf';
 import { server } from '@autotrice/data';
+import { makeGameEntry, makeGameInfo } from '@autotrice/data/testing';
 import {
   Response_DeckListSchema,
   Response_DeckShareCreateSchema,
@@ -22,6 +23,7 @@ import decksText from './Decks.i18n.json';
 import { DECK_DRAG_TYPE } from './components/list/DeckTile';
 import toolbarText from './components/list/DeckGridToolbar.i18n.json';
 import type { DecksLocationState } from './deckShortcuts';
+import { fetchDraftableSets, fetchPrereleaseSets } from './prerelease/setPool';
 
 // The selection bar's copy is the only decks/toolbar text these specs assert on, so load just that subset.
 testI18n.addResourceBundle('en-US', 'translation', {
@@ -36,6 +38,19 @@ const prefetchMocks = vi.hoisted(() => ({
 
 vi.mock('../../RoutePrefetch', () => ({
   useDeckEditorRoutePrefetch: prefetchMocks.hook,
+}));
+
+// The dialog fetches its set list through prerelease/setPool: mock that path with the same
+// functions the specs below assert on, so both the calls and their mocks line up.
+const setPoolMocks = vi.hoisted(() => ({
+  fetchPrereleaseSets: vi.fn(async () => [{ code: 'tst', name: 'Test Set', releasedAt: '2020-01-01' }]),
+  fetchDraftableSets: vi.fn(async () => [{ code: 'tst', name: 'Test Set', releasedAt: '2020-01-01' }]),
+}));
+
+vi.mock('./prerelease/setPool', async (importOriginal) => ({
+  ...await importOriginal<typeof import('./prerelease/setPool')>(),
+  fetchPrereleaseSets: setPoolMocks.fetchPrereleaseSets,
+  fetchDraftableSets: setPoolMocks.fetchDraftableSets,
 }));
 
 // Piece 2 coverage: smoke-test the new MyDecks list. Full RTL
@@ -385,10 +400,178 @@ describe('Decks delete focus', () => {
     expect(webClient.request.session.prereleasePoolGet).toHaveBeenCalledWith(5);
   });
 
+  it('opens the sidebar prerelease kit in Commander mode while in a sealed Commander event', async () => {
+    vi.mocked(fetchDraftableSets).mockClear();
+    vi.mocked(fetchPrereleaseSets).mockClear();
+    const eventLobby = makeGameEntry({ info: makeGameInfo({ gameId: 9, prereleaseEvent: true, sealedCommander: true }) });
+    renderWithProviders(<Decks />, {
+      preloadedState: { ...connectedState, games: { games: { 9: eventLobby }, pings: {} } },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Decks.list.newPrereleaseDeck' }));
+
+    expect(await screen.findByRole('heading', { name: 'PrereleaseDeckDialog.title' })).toBeInTheDocument();
+    expect(fetchDraftableSets).toHaveBeenCalled();
+    expect(fetchPrereleaseSets).not.toHaveBeenCalled();
+  });
+
+  it('opens the sidebar prerelease kit as a plain kit outside a sealed Commander event', async () => {
+    vi.mocked(fetchDraftableSets).mockClear();
+    vi.mocked(fetchPrereleaseSets).mockClear();
+    const eventLobby = makeGameEntry({ info: makeGameInfo({ gameId: 9, prereleaseEvent: true }) });
+    renderWithProviders(<Decks />, {
+      preloadedState: { ...connectedState, games: { games: { 9: eventLobby }, pings: {} } },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Decks.list.newPrereleaseDeck' }));
+
+    expect(await screen.findByRole('heading', { name: 'PrereleaseDeckDialog.title' })).toBeInTheDocument();
+    expect(fetchPrereleaseSets).toHaveBeenCalled();
+    expect(fetchDraftableSets).not.toHaveBeenCalled();
+  });
+
+  it('counts a sealed Commander game even when the user only spectates', async () => {
+    vi.mocked(fetchDraftableSets).mockClear();
+    vi.mocked(fetchPrereleaseSets).mockClear();
+    const watched = makeGameEntry({
+      spectator: true,
+      info: makeGameInfo({ gameId: 9, prereleaseEvent: true, sealedCommander: true }),
+    });
+    renderWithProviders(<Decks />, {
+      preloadedState: { ...connectedState, games: { games: { 9: watched }, pings: {} } },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Decks.list.newPrereleaseDeck' }));
+
+    expect(await screen.findByRole('heading', { name: 'PrereleaseDeckDialog.title' })).toBeInTheDocument();
+    expect(fetchDraftableSets).toHaveBeenCalled();
+    expect(fetchPrereleaseSets).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['an older event is sealed Commander', 4, false],
+    ['the latest event is sealed Commander', 12, true],
+  ] as const)('with several events, any sealed Commander event decides: %s', async (_label, latestId, latestCommander) => {
+    vi.mocked(fetchDraftableSets).mockClear();
+    vi.mocked(fetchPrereleaseSets).mockClear();
+    const older = makeGameEntry({
+      info: makeGameInfo({ gameId: 3, prereleaseEvent: true, sealedCommander: !latestCommander }),
+    });
+    const latest = makeGameEntry({
+      info: makeGameInfo({ gameId: latestId, prereleaseEvent: true, sealedCommander: latestCommander }),
+    });
+    renderWithProviders(<Decks />, {
+      preloadedState: { ...connectedState, games: { games: { 3: older, [latestId]: latest }, pings: {} } },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Decks.list.newPrereleaseDeck' }));
+
+    expect(await screen.findByRole('heading', { name: 'PrereleaseDeckDialog.title' })).toBeInTheDocument();
+    expect(fetchDraftableSets).toHaveBeenCalled();
+    expect(fetchPrereleaseSets).not.toHaveBeenCalled();
+  });
+
+  // The store fallback must not displace the explicit links: each still opens the Commander builder
+  // with no played sealed Commander event in the store. The ?game= lobby is not a prerelease event,
+  // so only the link itself can pick Commander mode.
+  it.each([
+    ['?sealedCommander=1', false, '/decks?sealedCommander=1'],
+    ['?game=<sealed Commander game>', true, '/decks?game=1'],
+  ] as const)('still opens the sidebar prerelease kit in Commander mode from %s', async (_label, withGame, route) => {
+    vi.mocked(fetchDraftableSets).mockClear();
+    vi.mocked(fetchPrereleaseSets).mockClear();
+    const gameEntries = withGame
+      ? { 1: makeGameEntry({ info: makeGameInfo({ gameId: 1, sealedCommander: true }) }) }
+      : {};
+    renderWithProviders(<Decks />, {
+      preloadedState: { ...connectedState, games: { games: gameEntries, pings: {} } },
+      route,
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Decks.list.newPrereleaseDeck' }));
+
+    expect(await screen.findByRole('heading', { name: 'PrereleaseDeckDialog.title' })).toBeInTheDocument();
+    expect(fetchDraftableSets).toHaveBeenCalled();
+    expect(fetchPrereleaseSets).not.toHaveBeenCalled();
+  });
+
   it('ignores a malformed event link', () => {
     const { webClient } = renderWithProviders(<Decks />, { preloadedState: connectedState, route: '/decks?prereleaseEvent=x' });
     expect(screen.queryByRole('heading', { name: 'PrereleaseDeckDialog.title' })).toBeNull();
     expect(webClient.request.session.prereleasePoolGet).not.toHaveBeenCalled();
+  });
+});
+
+describe('Decks prerelease commander mode', () => {
+  interface GameSpec {
+    gameId: number;
+    sealedCommander?: boolean;
+  }
+
+  function renderDecks({ gameSpecs = [], route = '/decks' }: { gameSpecs?: GameSpec[]; route?: string } = {}) {
+    // Start from connectedState and set the game entries on top, so the rest of the games slice
+    // (pings and anything joinedGame reads) stays as the store normally has it.
+    const games = connectedState.games ?? { games: {}, pings: {} };
+    const entries = Object.fromEntries(gameSpecs.map(({ gameId, sealedCommander = false }) => [
+      gameId,
+      makeGameEntry({ info: makeGameInfo({ gameId, sealedCommander }) }),
+    ]));
+    return renderWithProviders(<Decks />, {
+      preloadedState: { ...connectedState, games: { ...games, games: { ...games.games, ...entries } } },
+      route,
+    });
+  }
+
+  function openNewPrerelease() {
+    fireEvent.click(screen.getByRole('button', { name: /Decks.list.newPrereleaseDeck/ }));
+  }
+
+  beforeEach(() => {
+    setPoolMocks.fetchPrereleaseSets.mockClear();
+    setPoolMocks.fetchDraftableSets.mockClear();
+  });
+
+  it('opens the Commander builder from the sidebar while a sealed-Commander event is active', async () => {
+    renderDecks({ gameSpecs: [{ gameId: 1, sealedCommander: true }] });
+    openNewPrerelease();
+    expect(await screen.findByText('PrereleaseDeckDialog.introCommander')).toBeInTheDocument();
+    expect(setPoolMocks.fetchDraftableSets).toHaveBeenCalled();
+    expect(setPoolMocks.fetchPrereleaseSets).not.toHaveBeenCalled();
+  });
+
+  it('opens the normal kit from the sidebar without a sealed-Commander game or params', async () => {
+    renderDecks();
+    openNewPrerelease();
+    expect(await screen.findByText('PrereleaseDeckDialog.intro')).toBeInTheDocument();
+    expect(setPoolMocks.fetchPrereleaseSets).toHaveBeenCalled();
+    expect(setPoolMocks.fetchDraftableSets).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['an older event is sealed Commander', [{ gameId: 1, sealedCommander: true }, { gameId: 2, sealedCommander: false }]],
+    ['a newer event is sealed Commander', [{ gameId: 1, sealedCommander: false }, { gameId: 2, sealedCommander: true }]],
+  ] as const)('opens Commander mode when any sealed-Commander game is in the store: %s', async (_label, gameSpecs) => {
+    renderDecks({ gameSpecs: [...gameSpecs] });
+    openNewPrerelease();
+    expect(await screen.findByText('PrereleaseDeckDialog.introCommander')).toBeInTheDocument();
+    expect(setPoolMocks.fetchDraftableSets).toHaveBeenCalled();
+    expect(setPoolMocks.fetchPrereleaseSets).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['?sealedCommander=1', [], '/decks?sealedCommander=1'],
+    ['?game=<sealed-Commander game>', [{ gameId: 1, sealedCommander: true }], '/decks?game=1'],
+  ] as const)('still opens Commander mode from %s', async (_label, gameSpecs, route) => {
+    renderDecks({ gameSpecs: [...gameSpecs], route });
+    openNewPrerelease();
+    expect(await screen.findByText('PrereleaseDeckDialog.introCommander')).toBeInTheDocument();
+    expect(setPoolMocks.fetchDraftableSets).toHaveBeenCalled();
+    expect(setPoolMocks.fetchPrereleaseSets).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['an event link', '/decks?prereleaseEvent=5'],
+    ['a draft pool link', '/decks?draftPool=5'],
+  ])('does not let the sidebar fallback override %s', async (_label, route) => {
+    renderDecks({ gameSpecs: [{ gameId: 1, sealedCommander: true }], route });
+    expect(await screen.findByText('PrereleaseDeckDialog.intro')).toBeInTheDocument();
+    expect(setPoolMocks.fetchPrereleaseSets).toHaveBeenCalled();
+    expect(setPoolMocks.fetchDraftableSets).not.toHaveBeenCalled();
   });
 });
 
