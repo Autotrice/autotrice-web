@@ -131,7 +131,7 @@ describe('totalPower', () => {
 });
 
 describe('cloneSource and sameSlotIds', () => {
-  it('copies a card onto its own row', () => {
+  it('copies a face-up card onto its own row', () => {
     expect(cloneSource(bf('3', { pt: '0/4', color: 'w', annotation: 'x', slot: { row: 2, col: 1 } }))).toEqual({
       name: 'Card 3', providerId: 'p3', color: 'w', pt: '0/4', annotation: 'x', y: 2,
     });
