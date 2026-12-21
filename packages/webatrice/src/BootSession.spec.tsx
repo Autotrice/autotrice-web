@@ -13,6 +13,7 @@ import { settingsStore } from './hooks/useSettings';
 import * as settingsModule from './hooks/useSettings';
 import { knownHostsStore } from './feature-widgets/known-hosts/useKnownHosts';
 import * as hostsModule from './feature-widgets/known-hosts/useKnownHosts';
+import { scheduleOracleCatalogSync } from './services/cards/catalog/oracleCatalog';
 import { autoLoginGate } from './services/session/autoLoginGate';
 import { homePreview, loadHomeSnapshot, saveHomeSnapshot, type HomeSnapshot } from './services/storage/homeSnapshot';
 import BootSession from './BootSession';
@@ -25,6 +26,8 @@ import gameText from './components/GameCard/GameCard.i18n.json';
 import { observeHomeSession } from './BootSession';
 import { useAccount } from './features/account/useAccount';
 import { useNavRailController } from './feature-wrappers/layout/hooks/useNavRailController';
+
+vi.mock('./services/cards/catalog/oracleCatalog', () => ({ scheduleOracleCatalogSync: vi.fn() }));
 
 const cached: HomeSnapshot = {
   version: 1, host: 'test.example:4747', userName: 'joe', serverName: 'Test server',
@@ -279,6 +282,21 @@ it('persists the current Home summary on pagehide outside Home, and clears it on
   });
   window.dispatchEvent(new Event('pagehide'));
   expect(loadHomeSnapshot(cached.host, 'joe')).toBeNull();
+  stop();
+});
+
+it('schedules the background card catalog sync after a successful login only', () => {
+  const { client } = setup();
+  const { store } = renderWithProviders(<div />, { preloadedState: disconnectedState, webClient: client });
+  const stop = observeHomeSession(store, client);
+  act(() => {
+    store.dispatch(server.Actions.disconnected());
+  });
+  expect(scheduleOracleCatalogSync).not.toHaveBeenCalled();
+  act(() => {
+    store.dispatch(server.Actions.loginSuccessful({ options: {} }));
+  });
+  expect(scheduleOracleCatalogSync).toHaveBeenCalledTimes(1);
   stop();
 });
 

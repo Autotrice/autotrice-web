@@ -10,6 +10,7 @@ import { useGameDialogsContext } from '../../ui/GameDialogsContext';
 import { abilityHasNonTapCost } from '../../ui/PlayerBoard/useTapActivatedAbility';
 import { xCostPrompt } from '../../../hooks/dialogs/seatPrompts';
 import type { ContextMenuItem } from '../ContextMenu/ContextMenu';
+import { useAbilityBoardRevision } from './useAbilityBoardRevision';
 import { abilitiesForZone, useCardSupportAbilities } from './useCardSupportAbilities';
 
 export interface ActivateTarget {
@@ -90,7 +91,11 @@ export function useActivateEntries({
   const { openPrompt } = useGameDialogsContext();
 
   const name = target && !target.faceDown && Number.isFinite(target.cardId) ? target.name : '';
-  const abilities = useCardSupportAbilities(gameId, enabled, name);
+  // Query by card id so the server also lists abilities the permanent gained (Urza's Saga chapter II),
+  // and refetch when the board changes in a way that can grant or remove one.
+  const cardId = name !== '' ? target?.cardId : undefined;
+  const boardRevision = useAbilityBoardRevision(gameId, cardId, enabled && cardId !== undefined);
+  const abilities = useCardSupportAbilities(gameId, enabled, name, cardId, boardRevision, { keepStale: true });
 
   const activate = useCallback(
     (cardId: number, ability: CardAbility, payCost: boolean, x?: number) => {

@@ -135,14 +135,12 @@ describe('cloneSource and sameSlotIds', () => {
     expect(cloneSource(bf('3', { pt: '0/4', color: 'w', annotation: 'x', slot: { row: 2, col: 1 } }))).toEqual({
       name: 'Card 3', providerId: 'p3', color: 'w', pt: '0/4', annotation: 'x', y: 2,
     });
+    expect(cloneSource(bf('5'))).toEqual({ name: 'Card 5', providerId: 'p5', color: '', pt: '', annotation: '', y: 0 });
   });
 
-  it('masks a face-down card as a nameless face-down 2/2 on its own row', () => {
-    expect(cloneSource(B)).toEqual({ name: '', providerId: '', color: '', pt: '2/2', annotation: '', y: 0, faceDown: true });
-    const hidden = bf('4', {
-      faceDown: true, name: 'Secret', scryfallId: 'p4', color: 'g', pt: '9/9', annotation: 'hidden', slot: { row: 2, col: 4 },
-    });
-    expect(cloneSource(hidden)).toEqual({ name: '', providerId: '', color: '', pt: '2/2', annotation: '', y: 2, faceDown: true });
+  it('clones a face-down card as a nameless face-down 2/2 on its row (#644)', () => {
+    const hidden = bf('4', { faceDown: true, pt: '5/5', color: 'g', annotation: 'morph', slot: { row: 1, col: 0 } });
+    expect(cloneSource(hidden)).toEqual({ name: '', providerId: '', color: '', pt: '2/2', annotation: '', y: 1, faceDown: true });
   });
 
   it('collects the cards on the anchor\'s row or column', () => {

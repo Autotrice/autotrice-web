@@ -190,18 +190,19 @@ describe('usePlayerCardCommands', () => {
     ]);
   });
 
-  it('creates the clone token face down only for a face-down source', () => {
+  it('clones a face-down source as a face-down 2/2 token without its name or art (#644)', () => {
     const { commands, game } = renderCards();
     act(() => commands().clone({
-      name: '', providerId: '', color: '', pt: '2/2', annotation: '', y: 2, faceDown: true,
+      name: 'Hidden Morph', providerId: 'secret', color: 'g', pt: '5/5', annotation: 'x', y: 2, faceDown: true,
     }));
-    act(() => commands().clone({
-      name: 'Ogre', providerId: '', color: 'g', pt: '3/3', annotation: '', y: 0,
+    expect(game.createToken).toHaveBeenLastCalledWith(1, expect.objectContaining({
+      cardName: '', cardProviderId: '', color: '', pt: '2/2', annotation: '', faceDown: true, y: 2,
     }));
-    expect(vi.mocked(game.createToken).mock.calls.map(([, params]) => params)).toEqual([
-      expect.objectContaining({ cardName: '', pt: '2/2', y: 2, faceDown: true }),
-      expect.objectContaining({ cardName: 'Ogre', pt: '3/3', y: 0, faceDown: false }),
-    ]);
+    expect(JSON.stringify(vi.mocked(game.createToken).mock.calls)).not.toMatch(/Hidden Morph|secret/);
+
+    act(() => commands().clone({ name: 'Island', providerId: 'p', color: '', pt: '', annotation: '', y: 0 }));
+    expect(vi.mocked(game.createToken).mock.calls.at(-1)?.[1]).toMatchObject({ cardName: 'Island', cardProviderId: 'p' });
+    expect(vi.mocked(game.createToken).mock.calls.at(-1)?.[1]).not.toHaveProperty('faceDown');
   });
 
   it('forwards types to game.createToken when present and face-up, omitting when empty or faceDown', async () => {

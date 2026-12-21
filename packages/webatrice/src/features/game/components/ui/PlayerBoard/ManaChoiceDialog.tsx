@@ -4,7 +4,7 @@ import type { TFunction } from 'i18next';
 
 import { cx } from '@app/utils';
 
-import { DecisionDockItem } from '../../ActionRail/DecisionDock';
+import { DecisionDockItem, KEY_SURFACE_MANA_CHOICE, useTopSurfaceKeys } from '../../ActionRail/DecisionDock';
 import PromptCard from '../../../dialogs/ServerPromptDialog/PromptCard';
 import { PROMPT_BUTTON, PROMPT_OPTION } from '../../../dialogs/ServerPromptDialog/promptStyles';
 import { GAME_FOCUS_RING } from '../focusRing';
@@ -111,92 +111,78 @@ function ManaChoiceCard({
   const { t } = useTranslation();
   const firstBtnRef = useRef<HTMLButtonElement | null>(null);
 
-  useEffect(() => {
-    firstBtnRef.current?.focus();
-  }, [choice]);
+  const isTop = useTopSurfaceKeys(KEY_SURFACE_MANA_CHOICE, (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey) {
+      return false;
+    }
+    if (e.key === 'Escape') {
+      onDismiss();
+      return true;
+    }
+    if (xChoice) {
+      // A digit only: Number(' ') is 0, which would pick X=0 and swallow the Space that
+      // activates the focused button.
+      if (/^\d$/.test(e.key)) {
+        const num = Number(e.key);
+        if (num <= xChoice.max) {
+          onChooseX?.(num);
+          return true;
+        }
+      }
+      return false;
+    }
+    if (spend) {
+      const num = Number(e.key);
+      if (Number.isInteger(num) && num >= 1 && num <= spend.options.length) {
+        onChooseSpend?.(spend.options[num - 1]);
+        return true;
+      }
+      return false;
+    }
+    if (sacrifice) {
+      const num = Number(e.key);
+      if (Number.isInteger(num) && num >= 1 && num <= sacrifice.candidates.length) {
+        onChooseSacrifice?.(sacrifice.candidates[num - 1].cardId);
+        return true;
+      }
+      return false;
+    }
+    if (perMana) {
+      if (e.key === 'Backspace') {
+        onUnpick?.();
+        return true;
+      }
+      if (e.key === 'Enter') {
+        // A full set is already resolving on its last pick; otherwise let Enter activate the
+        // auto-focused color button.
+        return picks.length >= choice.amount;
+      }
+      if (picks.length >= choice.amount) {
+        return false;
+      }
+    }
+    const upper = e.key.toUpperCase();
+    if (choice.options.includes(upper as ManaColorCode)) {
+      onChoose(upper as ManaColorCode);
+      return true;
+    }
+    const num = Number(e.key);
+    if (Number.isInteger(num) && num >= 1 && num <= choice.options.length) {
+      onChoose(choice.options[num - 1]);
+      return true;
+    }
+    return false;
+  });
 
   useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.altKey || e.ctrlKey || e.metaKey) {
-        return;
-      }
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopPropagation();
-        onDismiss();
-        return;
-      }
-      if (xChoice) {
-        // A digit only: Number(' ') is 0, which would pick X=0 and swallow the Space that
-        // activates the focused button.
-        if (/^\d$/.test(e.key)) {
-          const num = Number(e.key);
-          if (num <= xChoice.max) {
-            e.preventDefault();
-            e.stopPropagation();
-            onChooseX?.(num);
-          }
-        }
-        return;
-      }
-      if (spend) {
-        const num = Number(e.key);
-        if (Number.isInteger(num) && num >= 1 && num <= spend.options.length) {
-          e.preventDefault();
-          e.stopPropagation();
-          onChooseSpend?.(spend.options[num - 1]);
-        }
-        return;
-      }
-      if (sacrifice) {
-        const num = Number(e.key);
-        if (Number.isInteger(num) && num >= 1 && num <= sacrifice.candidates.length) {
-          e.preventDefault();
-          e.stopPropagation();
-          onChooseSacrifice?.(sacrifice.candidates[num - 1].cardId);
-        }
-        return;
-      }
-      if (perMana) {
-        if (e.key === 'Backspace') {
-          e.preventDefault();
-          e.stopPropagation();
-          onUnpick?.();
-          return;
-        }
-        if (e.key === 'Enter') {
-          // A full set is already resolving on its last pick; otherwise let Enter activate the
-          // auto-focused color button.
-          if (picks.length >= choice.amount) {
-            e.preventDefault();
-            e.stopPropagation();
-          }
-          return;
-        }
-        if (picks.length >= choice.amount) {
-          return;
-        }
-      }
-      const upper = e.key.toUpperCase();
-      if (choice.options.includes(upper as ManaColorCode)) {
-        e.preventDefault();
-        e.stopPropagation();
-        onChoose(upper as ManaColorCode);
-        return;
-      }
-      const num = Number(e.key);
-      if (Number.isInteger(num) && num >= 1 && num <= choice.options.length) {
-        e.preventDefault();
-        e.stopPropagation();
-        onChoose(choice.options[num - 1]);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [
-    choice, sacrifice, spend, xChoice, perMana, picks.length,
-    onChoose, onUnpick, onChooseX, onChooseSacrifice, onChooseSpend, onDismiss,
-  ]);
+    if (isTop) {
+      firstBtnRef.current?.focus();
+    }
+  }, [choice, isTop]);
+
+  if (!isTop) {
+    return null;
+  }
 
   const title = xChoice
     ? t('ManaChoiceDialog.titleX', { card: choice.cardName })

@@ -125,17 +125,14 @@ export function totalPower(cards: readonly BattlefieldCardViewModel[]): number {
   return total;
 }
 
-/**
- * A copy of a face-down permanent is a nameless, typeless, colourless 2/2 face-down
- * permanent (CR 707.2/708.2): never send the hidden card's real name or printing.
- */
-export function faceDownCloneSource(card: BattlefieldCardViewModel): CardCloneSource {
-  return { name: '', providerId: '', color: '', pt: '2/2', annotation: '', y: card.slot.row, faceDown: true };
+/** A copy of a face-down permanent: a face-down 2/2 with no name, art or other values (CR 707.2, 708.2). */
+export function faceDownCloneSource(y: number): CardCloneSource {
+  return { name: '', providerId: '', color: '', pt: '2/2', annotation: '', y, faceDown: true };
 }
 
 export function cloneSource(card: BattlefieldCardViewModel): CardCloneSource {
   if (card.faceDown) {
-    return faceDownCloneSource(card);
+    return faceDownCloneSource(card.slot.row);
   }
   return {
     name: card.name,

@@ -240,7 +240,7 @@ export interface CardCloneSource {
   pt: string;
   annotation: string;
   y: number;
-  /** True when the source is face down: the token is created face down (CR 707.2/708.2). */
+  /** A copy of a face-down permanent is a nameless face-down 2/2 (CR 707.2, 708.2): name and providerId stay empty. */
   faceDown?: boolean;
 }
 

@@ -13,6 +13,7 @@ import { getKnownHosts, knownHostsStore, updateKnownHost } from './feature-widge
 import { loginAttempt } from './features/login/loginAttempt';
 import { persistLoginCredentials } from './features/login/persistLoginCredentials';
 import { captureHomeSnapshot } from './features/server/homeSnapshot';
+import { scheduleOracleCatalogSync } from './services/cards/catalog/oracleCatalog';
 import { autoLoginGate } from './services/session/autoLoginGate';
 import { clearHomeSnapshot, homePreview, loadHomeSnapshot, saveHomeSnapshot } from './services/storage/homeSnapshot';
 
@@ -73,6 +74,7 @@ export function observeHomeSession(store: Store<RootState>, client: WebClient): 
       persistenceRevision = homePreview.revision;
       roomsReady = usersReady = false;
       pendingRooms.clear();
+      scheduleOracleCatalogSync();
       if (autoLoginGate.inFlight && autoLoginGate.source === 'boot') {
         const host = knownHostsStore.peek()?.selectedHost;
         const { options } = action.payload as { options: WebsocketTypes.LoginSuccessContext };

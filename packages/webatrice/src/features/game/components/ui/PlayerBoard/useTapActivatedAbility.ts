@@ -96,9 +96,11 @@ export function useTapActivatedAbility({
         }
         const cardName = card.name;
         void (async () => {
-          let support = await queryCardSupport(gameId, { cardName });
+          // By card id, so the server also lists abilities the permanent gained (Urza's Saga chapter II).
+          // Such answers read live board state and are never cached by name.
+          let support = await queryCardSupport(gameId, { cardName, cardId });
           if (support && support.abilities.length === 0 && support.faceNames.length > 1) {
-            support = await queryCardSupport(gameId, { cardName, faceName: cardName });
+            support = await queryCardSupport(gameId, { cardName, cardId, faceName: cardName });
           }
           if (!mountedRef.current || !support) {
             return;
@@ -129,7 +131,13 @@ export function useTapActivatedAbility({
       if (ability && activateAbilityCommands) {
         const payCost = abilityHasNonTapCost(ability.cost);
         activateAbilityCommands.activateAbility(
-          { cardId: activeChoice.cardId, abilityIndex: ability.index, ...(payCost ? { payCost: true } : {}) },
+          {
+            cardId: activeChoice.cardId,
+            abilityIndex: ability.index,
+            // A granted ability is known to the server only by its key.
+            ...(ability.abilityKey !== '' ? { abilityKey: ability.abilityKey } : {}),
+            ...(payCost ? { payCost: true } : {}),
+          },
           (result: GameCommands.ActivateAbilityResult) => {
             if (result.status === 'unsupported' || (result.status === 'refused' && result.failure !== undefined)) {
               onActivateFailed?.(activeChoice.cardName);

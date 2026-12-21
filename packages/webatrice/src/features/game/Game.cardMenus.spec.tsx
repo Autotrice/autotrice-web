@@ -122,22 +122,23 @@ describe('seat card menu trees', () => {
     renderSeats();
     expect(menuTree(cardEl(BOLT.id, 'battlefield'))).toMatchInlineSnapshot(`
       "
-      Tap / Untap
+      Tap / Untap  ⟨T⟩
       Skip untapping  ⟨Alt+U⟩
       Phase out
       Turn Over  ⟨Alt+F⟩
       ---
       Clone  ⟨Ctrl+J⟩
+      Copy
       Move to  ▶
-        Top of library in random order
+        Top of library in random order  ⟨Ctrl+Shift+3⟩
         X cards from the top of library...
         Bottom of library in random order  ⟨Ctrl+B⟩
         ---
         Table
-        Hand
+        Hand  ⟨Ctrl+Shift+1⟩
         ---
         Graveyard  ⟨Ctrl+Delete⟩
-        Exile
+        Exile  ⟨Ctrl+Shift+2⟩
       ---
       Attach to card...  ⟨Ctrl+Alt+A⟩
       Draw arrow...  ⟨Alt+A⟩
@@ -233,23 +234,24 @@ describe('seat card menu trees', () => {
     renderSeats();
     expect(menuTree(cardEl(MORPH.id, 'battlefield'))).toMatchInlineSnapshot(`
       "
-      Tap / Untap
+      Tap / Untap  ⟨T⟩
       ✓ Skip untapping  ⟨Alt+U⟩
       Phase out
       Turn Over (face up)  ⟨Alt+F⟩
       Peek at card face  ⟨Alt+L⟩
       ---
       Clone  ⟨Ctrl+J⟩
+      Copy
       Move to  ▶
-        Top of library in random order
+        Top of library in random order  ⟨Ctrl+Shift+3⟩
         X cards from the top of library...
         Bottom of library in random order  ⟨Ctrl+B⟩
         ---
         Table
-        Hand
+        Hand  ⟨Ctrl+Shift+1⟩
         ---
         Graveyard  ⟨Ctrl+Delete⟩
-        Exile
+        Exile  ⟨Ctrl+Shift+2⟩
       ---
       Attach to card...  ⟨Ctrl+Alt+A⟩
       Draw arrow...  ⟨Alt+A⟩
@@ -344,6 +346,7 @@ describe('seat card menu trees', () => {
       "
       Draw arrow...  ⟨Alt+A⟩
       Clone  ⟨Ctrl+J⟩
+      Copy
       ---
       Reduce life by power  ⟨Ctrl+Shift+L⟩
       ---
