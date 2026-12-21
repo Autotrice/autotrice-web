@@ -1,0 +1,420 @@
+import { act, fireEvent, renderHook } from '@testing-library/react';
+import { ZoneName } from '@autotrice/sockatrice';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { LONG_PRESS_MS } from '../../../../hooks/touchGesture';
+import { DEFAULT_RADIAL_SIZING, layoutRadialMenu } from '../radialGeometry';
+import type { RadialOption } from '../radialMenu.types';
+import { RADIAL_HOVER_DWELL_MS, type RadialActivationMode } from './radialModes';
+import type { RadialCardRef, RadialSource } from './radialSources';
+import { useRadialGestures, type UseRadialGesturesArgs } from './useRadialGestures';
+
+const ANCHOR = { left: 450, top: 300, width: 100, height: 100 };
+const CENTER = { x: 500, y: 350 };
+const LAND_ID = 10;
+const PLAIN_ID = 11;
+
+const added: HTMLElement[] = [];
+
+function cardElement(cardId: number): HTMLElement {
+  const el = document.createElement('div');
+  el.setAttribute('data-card-id', String(cardId));
+  el.setAttribute('data-card-owner', '1');
+  el.setAttribute('data-card-zone', ZoneName.TABLE);
+  el.getBoundingClientRect = () => ({
+    ...ANCHOR, x: ANCHOR.left, y: ANCHOR.top, right: ANCHOR.left + ANCHOR.width, bottom: ANCHOR.top + ANCHOR.height,
+    toJSON: () => ({}),
+  });
+  document.body.appendChild(el);
+  added.push(el);
+  return el;
+}
+
+/** Stub provider: card 10 makes W/U/B, anything else has no radial menu. */
+const OPTIONS: RadialOption[] = ['W', 'U', 'B'].map((color) => ({ id: color, label: `Add ${color}`, icon: color }));
+const layout = layoutRadialMenu(ANCHOR, OPTIONS.length, { width: window.innerWidth, height: window.innerHeight }, DEFAULT_RADIAL_SIZING);
+const ORB = layout.orbs[0];
+
+const LAND_REF: RadialCardRef = { playerId: 1, zone: ZoneName.TABLE, cardId: LAND_ID };
+
+function setup(mode: RadialActivationMode = 'rightDrag', args: Partial<UseRadialGesturesArgs> = {}) {
+  const onCommit = vi.fn();
+  const closeBigPreview = vi.fn();
+  const cancelPointerPresses = vi.fn();
+  const source: RadialSource = { options: (card) => (card.cardId === LAND_ID ? OPTIONS : null), onCommit };
+  const hook = renderHook(() => useRadialGestures({ enabled: true, closeBigPreview, cancelPointerPresses, ...args }));
+  act(() => {
+    hook.result.current.registry.register(source);
+    hook.result.current.setMode(mode);
+  });
+  const land = cardElement(LAND_ID);
+  const plain = cardElement(PLAIN_ID);
+  const isOpen = () => hook.result.current.controller.session !== null;
+  return { ...hook, onCommit, closeBigPreview, cancelPointerPresses, land, plain, isOpen };
+}
+
+type Result = ReturnType<typeof setup>['result'];
+
+const mouseDown = (button: number, target: Element, x = CENTER.x, y = CENTER.y) =>
+  ({ button, target, clientX: x, clientY: y, screenX: x, screenY: y }) as unknown as React.MouseEvent<HTMLElement>;
+
+function press(result: Result, button: number, target: Element) {
+  let claimed = false;
+  act(() => {
+    claimed = result.current.handleBoardMouseDown(mouseDown(button, target));
+  });
+  return claimed;
+}
+
+const moveMouse = (x: number, y: number) => act(() => {
+  fireEvent.mouseMove(window, { clientX: x, clientY: y });
+});
+const releaseMouse = (button: number, x: number, y: number) => act(() => {
+  fireEvent.mouseUp(window, { button, clientX: x, clientY: y });
+});
+
+/** A browser contextmenu (not one the gesture sent): returns whether it got through to the card's listener. */
+function nativeContextMenu(target: Element) {
+  const seen = vi.fn();
+  target.addEventListener('contextmenu', seen);
+  fireEvent.contextMenu(target);
+  target.removeEventListener('contextmenu', seen);
+  return seen.mock.calls.length > 0;
+}
+
+afterEach(() => {
+  added.splice(0).forEach((el) => el.remove());
+  // Ends any after-gesture guard still eating contextmenu or click events.
+  fireEvent.pointerDown(window);
+  vi.useRealTimers();
+});
+
+describe('right-click and drag (default mode)', () => {
+  it('owns a right press on a card with options: dragging opens the menu, releasing over an orb commits', () => {
+    const { result, land, onCommit, isOpen } = setup();
+
+    expect(result.current.mode).toBe('rightDrag');
+    expect(press(result, 2, land)).toBe(true);
+    expect(isOpen()).toBe(false);
+    moveMouse(CENTER.x + 3, CENTER.y);
+    expect(isOpen()).toBe(false);
+    moveMouse(ORB.x, ORB.y);
+    expect(isOpen()).toBe(true);
+    releaseMouse(2, ORB.x, ORB.y);
+
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith(LAND_REF, OPTIONS[0]);
+    expect(isOpen()).toBe(false);
+    // The drag's own contextmenu never opens the card menu.
+    expect(nativeContextMenu(land)).toBe(false);
+  });
+
+  it('cancels a release in the dead zone, and a drag out of the ring never becomes an arrow', () => {
+    const { result, land, onCommit, isOpen } = setup();
+
+    expect(press(result, 2, land)).toBe(true);
+    moveMouse(CENTER.x + 10, CENTER.y);
+    expect(isOpen()).toBe(true);
+    releaseMouse(2, CENTER.x + 10, CENTER.y);
+    expect(onCommit).not.toHaveBeenCalled();
+
+    // Way past the ring: still the menu's gesture (the caller skipped the arrow drag), and nothing is picked.
+    expect(press(result, 2, land)).toBe(true);
+    moveMouse(CENTER.x + 600, CENTER.y);
+    releaseMouse(2, CENTER.x + 600, CENTER.y);
+    expect(onCommit).not.toHaveBeenCalled();
+    expect(isOpen()).toBe(false);
+  });
+
+  it('keeps a still right-click a right-click: the card menu opens once, on release', () => {
+    const { result, land, isOpen } = setup();
+    const menu = vi.fn();
+    land.addEventListener('contextmenu', menu);
+
+    expect(press(result, 2, land)).toBe(true);
+    // Linux and macOS raise contextmenu on press: eaten, so the menu does not open twice.
+    expect(nativeContextMenu(land)).toBe(false);
+    releaseMouse(2, CENTER.x + 1, CENTER.y);
+    expect(menu).toHaveBeenCalledTimes(1);
+    expect(menu.mock.calls[0][0]).toMatchObject({ clientX: CENTER.x, clientY: CENTER.y });
+    // Windows raises it after release: eaten too.
+    expect(nativeContextMenu(land)).toBe(false);
+    expect(menu).toHaveBeenCalledTimes(1);
+    expect(isOpen()).toBe(false);
+  });
+
+  it('leaves right presses on cards without options, and other buttons, to the arrow drag', () => {
+    const { result, land, plain } = setup();
+
+    expect(press(result, 2, plain)).toBe(false);
+    expect(press(result, 0, land)).toBe(false);
+    expect(press(result, 1, land)).toBe(false);
+    expect(nativeContextMenu(plain)).toBe(true);
+  });
+
+  it('Escape mid-drag closes the menu and the release does nothing', () => {
+    const { result, land, onCommit, isOpen } = setup();
+
+    press(result, 2, land);
+    moveMouse(ORB.x, ORB.y);
+    act(() => {
+      fireEvent.keyDown(window, { key: 'Escape' });
+    });
+    expect(isOpen()).toBe(false);
+    releaseMouse(2, ORB.x, ORB.y);
+    expect(onCommit).not.toHaveBeenCalled();
+  });
+});
+
+describe('off', () => {
+  it('claims nothing in any gesture, so behaviour is as before', () => {
+    const { result, land, isOpen } = setup('off');
+
+    expect(press(result, 2, land)).toBe(false);
+    expect(press(result, 1, land)).toBe(false);
+    expect(result.current.claimCardClick({ target: land, clientX: CENTER.x, clientY: CENTER.y })).toBe(false);
+    expect(result.current.ownsCardClick({ target: land })).toBe(false);
+    vi.useFakeTimers();
+    fireEvent.pointerDown(land, { pointerType: 'touch', isPrimary: true, pointerId: 3, clientX: CENTER.x, clientY: CENTER.y });
+    act(() => {
+      vi.advanceTimersByTime(LONG_PRESS_MS + 10);
+    });
+    expect(isOpen()).toBe(false);
+    expect(nativeContextMenu(land)).toBe(true);
+  });
+});
+
+describe('middle-click and drag', () => {
+  it('leaves a still middle hold to the big preview; moving opens the menu in its place', () => {
+    const { result, land, onCommit, closeBigPreview, isOpen } = setup('middleDrag');
+
+    // Not claimed: SeatCard's middle-hold preview still runs on the same press.
+    expect(press(result, 1, land)).toBe(false);
+    moveMouse(CENTER.x + 2, CENTER.y);
+    expect(isOpen()).toBe(false);
+    expect(closeBigPreview).not.toHaveBeenCalled();
+    moveMouse(ORB.x, ORB.y);
+    expect(isOpen()).toBe(true);
+    expect(closeBigPreview).toHaveBeenCalledTimes(1);
+    releaseMouse(1, ORB.x, ORB.y);
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith(LAND_REF, OPTIONS[0]);
+  });
+
+  it('gives right-drag back to arrows', () => {
+    const { result, land } = setup('middleDrag');
+    expect(press(result, 2, land)).toBe(false);
+  });
+});
+
+describe('left-click select', () => {
+  it('opens on a click instead of tapping, picks by hovering, commits on an orb click', () => {
+    const { result, land, plain, onCommit, isOpen } = setup('leftClick');
+
+    expect(result.current.claimCardClick({ target: plain, clientX: CENTER.x, clientY: CENTER.y })).toBe(false);
+    expect(result.current.ownsCardClick({ target: plain })).toBe(false);
+    expect(result.current.ownsCardClick({ target: land })).toBe(true);
+    let claimed = false;
+    act(() => {
+      claimed = result.current.claimCardClick({ target: land, clientX: CENTER.x, clientY: CENTER.y });
+    });
+    expect(claimed).toBe(true);
+    expect(isOpen()).toBe(true);
+    act(() => {
+      fireEvent.pointerMove(document.body, { pointerType: 'mouse', clientX: ORB.x, clientY: ORB.y });
+    });
+    expect(result.current.controller.session?.highlighted).toBe(0);
+    act(() => result.current.controller.commit());
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith(LAND_REF, OPTIONS[0]);
+    // Right-drag stays with arrows in this mode.
+    expect(press(result, 2, land)).toBe(false);
+  });
+
+  it('closes on a press away from the ring, and a press on the same card closes it without reopening', () => {
+    const { result, land, isOpen } = setup('leftClick');
+    const click = { target: land, clientX: CENTER.x, clientY: CENTER.y };
+
+    act(() => {
+      result.current.claimCardClick(click);
+    });
+    act(() => {
+      fireEvent.pointerDown(document.body, { pointerType: 'mouse', button: 0 });
+    });
+    expect(isOpen()).toBe(false);
+
+    act(() => {
+      result.current.claimCardClick(click);
+    });
+    act(() => {
+      fireEvent.pointerDown(land, { pointerType: 'mouse', button: 0 });
+    });
+    expect(isOpen()).toBe(false);
+    let claimed = false;
+    act(() => {
+      claimed = result.current.claimCardClick(click);
+    });
+    // The press's own click is spent closing the menu: no tap, no reopen.
+    expect(claimed).toBe(true);
+    expect(isOpen()).toBe(false);
+  });
+
+  it('claims no clicks in other modes', () => {
+    const { result, land } = setup('rightDrag');
+    expect(result.current.claimCardClick({ target: land, clientX: CENTER.x, clientY: CENTER.y })).toBe(false);
+    expect(result.current.ownsCardClick({ target: land })).toBe(false);
+  });
+});
+
+describe('hover', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  const hover = (target: Element, x: number, y: number) => act(() => {
+    fireEvent.pointerMove(target, { pointerType: 'mouse', buttons: 0, clientX: x, clientY: y });
+  });
+
+  it('opens after the pointer rests on a card, stays while it is on the card or ring, closes when it leaves', () => {
+    const { result, land, plain, isOpen } = setup('hover');
+
+    hover(plain, CENTER.x, CENTER.y);
+    act(() => {
+      vi.advanceTimersByTime(RADIAL_HOVER_DWELL_MS + 10);
+    });
+    expect(isOpen()).toBe(false);
+
+    hover(land, CENTER.x, CENTER.y);
+    act(() => {
+      vi.advanceTimersByTime(RADIAL_HOVER_DWELL_MS - 50);
+    });
+    expect(isOpen()).toBe(false);
+    act(() => {
+      vi.advanceTimersByTime(60);
+    });
+    expect(isOpen()).toBe(true);
+    // It never takes focus from, say, the chat input.
+    expect(result.current.controller.session?.takeFocus).toBe(false);
+
+    hover(document.body, ORB.x, ORB.y);
+    expect(result.current.controller.session?.highlighted).toBe(0);
+    hover(document.body, CENTER.x + 600, CENTER.y + 400);
+    expect(isOpen()).toBe(false);
+  });
+
+  it('does not reopen on the same card until the pointer has left it', () => {
+    const { land, isOpen } = setup('hover');
+
+    hover(land, CENTER.x, CENTER.y);
+    act(() => {
+      vi.advanceTimersByTime(RADIAL_HOVER_DWELL_MS + 10);
+    });
+    act(() => {
+      fireEvent.keyDown(window, { key: 'Escape' });
+    });
+    expect(isOpen()).toBe(false);
+    hover(land, CENTER.x + 10, CENTER.y);
+    act(() => {
+      vi.advanceTimersByTime(RADIAL_HOVER_DWELL_MS + 10);
+    });
+    expect(isOpen()).toBe(false);
+
+    hover(document.body, 5, 5);
+    hover(land, CENTER.x, CENTER.y);
+    act(() => {
+      vi.advanceTimersByTime(RADIAL_HOVER_DWELL_MS + 10);
+    });
+    expect(isOpen()).toBe(true);
+  });
+});
+
+describe('touch (every mode but off)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  const finger = { pointerType: 'touch', isPrimary: true, pointerId: 7 };
+  const down = (target: Element) => act(() => {
+    fireEvent.pointerDown(target, { ...finger, clientX: CENTER.x, clientY: CENTER.y });
+  });
+  const hold = () => act(() => {
+    vi.advanceTimersByTime(LONG_PRESS_MS + 10);
+  });
+
+  it.each(['rightDrag', 'leftClick', 'middleDrag', 'hover'] as const)(
+    'in %s, a long press and drag opens the menu and the lift commits',
+    (mode) => {
+      const { result, land, onCommit, cancelPointerPresses, isOpen } = setup(mode);
+
+      down(land);
+      expect(result.current.ownsTouchPress(new PointerEvent('pointerdown', { pointerId: 7 }))).toBe(true);
+      hold();
+      expect(isOpen()).toBe(true);
+      // The press can no longer become a card drag.
+      expect(cancelPointerPresses).toHaveBeenCalledTimes(1);
+      act(() => {
+        fireEvent.pointerMove(document.body, { ...finger, clientX: ORB.x, clientY: ORB.y });
+      });
+      act(() => {
+        fireEvent.pointerUp(document.body, { ...finger, clientX: ORB.x, clientY: ORB.y });
+      });
+      expect(onCommit).toHaveBeenCalledExactlyOnceWith(LAND_REF, OPTIONS[0]);
+    },
+  );
+
+  it('keeps the context menu for a long press that never moves', () => {
+    const { land, onCommit, isOpen } = setup();
+    const menu = vi.fn();
+    land.addEventListener('contextmenu', menu);
+
+    down(land);
+    hold();
+    act(() => {
+      fireEvent.pointerUp(land, { ...finger, clientX: CENTER.x, clientY: CENTER.y });
+    });
+
+    expect(isOpen()).toBe(false);
+    expect(onCommit).not.toHaveBeenCalled();
+    expect(menu).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves a finger that moves before the hold to the card drag or scroll', () => {
+    const { result, land, cancelPointerPresses, isOpen } = setup();
+
+    down(land);
+    act(() => {
+      fireEvent.pointerMove(land, { ...finger, clientX: CENTER.x + 30, clientY: CENTER.y });
+    });
+    hold();
+    expect(isOpen()).toBe(false);
+    expect(cancelPointerPresses).not.toHaveBeenCalled();
+    expect(result.current.ownsTouchPress(new PointerEvent('pointerdown', { pointerId: 7 }))).toBe(false);
+  });
+
+  it('ignores a finger on a card without options', () => {
+    const { result, plain } = setup();
+    down(plain);
+    expect(result.current.ownsTouchPress(new PointerEvent('pointerdown', { pointerId: 7 }))).toBe(false);
+  });
+});
+
+describe('gating', () => {
+  it('opens nothing while a target pick is pending, or on a read-only board', () => {
+    const blocked = setup('rightDrag', { isBlocked: () => true });
+    expect(press(blocked.result, 2, blocked.land)).toBe(false);
+    blocked.unmount();
+    added.splice(0).forEach((el) => el.remove());
+
+    const readOnly = setup('leftClick', { enabled: false });
+    expect(readOnly.result.current.claimCardClick({ target: readOnly.land, clientX: 1, clientY: 1 })).toBe(false);
+  });
+
+  it('switching mode live closes an open menu and applies at once', () => {
+    const { result, land, isOpen } = setup('leftClick');
+
+    act(() => {
+      result.current.claimCardClick({ target: land, clientX: CENTER.x, clientY: CENTER.y });
+    });
+    expect(isOpen()).toBe(true);
+    act(() => result.current.setMode('rightDrag'));
+    expect(isOpen()).toBe(false);
+    expect(press(result, 2, land)).toBe(true);
+  });
+});

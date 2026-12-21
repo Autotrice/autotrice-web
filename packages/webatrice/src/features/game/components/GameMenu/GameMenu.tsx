@@ -1,10 +1,12 @@
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Menu as MenuIcon } from 'lucide-react';
-import { Menu, MenuItem, MenuSeparator, type MenuAnchor } from '@app/components';
+import { Menu, MenuGroup, MenuItem, MenuRadioItem, MenuSeparator, MenuSubmenu, type MenuAnchor } from '@app/components';
 import { useMenuShortcut } from '@app/feature-widgets/shortcuts';
 
 import { useGameId } from '../ui/GameIdContext';
+import { useRadialActivationMode } from '../ui/RadialMenu/activation/RadialGestureContext';
+import { RADIAL_ACTIVATION_MODES } from '../ui/RadialMenu/activation/radialModes';
 import { useGameMenu } from './useGameMenu';
 
 interface GameMenuProps {
@@ -16,6 +18,8 @@ export default function GameMenu({ className }: GameMenuProps) {
   const gameId = useGameId();
   const entries = useGameMenu(gameId);
   const menuShortcut = useMenuShortcut();
+  // Debug-only, in game only (#688): how the radial menu opens. Session state; nothing is saved.
+  const radialMode = useRadialActivationMode();
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const [anchor, setAnchor] = useState<MenuAnchor | null>(null);
   const close = () => setAnchor(null);
@@ -49,6 +53,24 @@ export default function GameMenu({ className }: GameMenuProps) {
                 {t(`GameMenu.item.${entry.id}`)}
               </MenuItem>
             ),
+          )}
+          {radialMode && (
+            <>
+              <MenuSeparator />
+              <MenuSubmenu label={t('GameMenu.debug.title')}>
+                <MenuGroup label={t('GameMenu.debug.radialMode')}>
+                  {RADIAL_ACTIVATION_MODES.map((mode) => (
+                    <MenuRadioItem
+                      key={mode}
+                      checked={radialMode.mode === mode}
+                      onSelect={() => radialMode.setMode(mode)}
+                    >
+                      {t(`GameMenu.debug.radialModes.${mode}`)}
+                    </MenuRadioItem>
+                  ))}
+                </MenuGroup>
+              </MenuSubmenu>
+            </>
           )}
         </Menu>
       )}

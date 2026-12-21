@@ -1,0 +1,582 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
+
+import { arrowCardAt } from '../../../../hooks/useArrowDrag';
+import { LONG_PRESS_MS, TOUCH_SLOP_PX } from '../../../../hooks/touchGesture';
+import { openHoldContextMenu } from '../../../../hooks/useTouchContextMenu';
+import { distance, type RadialPoint, type RadialRect } from '../radialGeometry';
+import type { RadialMenuController, RadialOption } from '../radialMenu.types';
+import { useRadialMenu } from '../useRadialMenu';
+import {
+  DEFAULT_RADIAL_ACTIVATION_MODE,
+  RADIAL_AFTER_GESTURE_MS,
+  RADIAL_DRAG_THRESHOLD_PX,
+  RADIAL_HOVER_DWELL_MS,
+  RADIAL_HOVER_RING_MARGIN_PX,
+  RADIAL_HOVER_SLOP_PX,
+  type RadialActivationMode,
+} from './radialModes';
+import {
+  createRadialSourceRegistry,
+  radialCardKey,
+  type RadialCardRef,
+  type RadialSource,
+  type RadialSourceRegistry,
+} from './radialSources';
+
+const CARD_SELECTOR = '[data-card-id][data-card-owner][data-card-zone]';
+const RING_SELECTOR = '[data-radial-menu]';
+
+interface CardHit {
+  card: RadialCardRef;
+  element: Element;
+}
+
+function cardAt(target: EventTarget | null): CardHit | null {
+  const element = target instanceof Element ? target.closest(CARD_SELECTOR) : null;
+  const card = element ? arrowCardAt(element) : null;
+  return card && element ? { card, element } : null;
+}
+
+function rectOf(element: Element): RadialRect {
+  const { left, top, width, height } = element.getBoundingClientRect();
+  return { left, top, width, height };
+}
+
+function inRect(point: RadialPoint, rect: RadialRect): boolean {
+  return point.x >= rect.left && point.x <= rect.left + rect.width && point.y >= rect.top && point.y <= rect.top + rect.height;
+}
+
+const pointOf = (event: { clientX: number; clientY: number }): RadialPoint => ({ x: event.clientX, y: event.clientY });
+
+const travelled = (a: RadialPoint, b: RadialPoint) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+
+/** `contextmenu` events this module sent itself; every other one is the browser's. */
+const sentByRadial = new WeakSet<Event>();
+
+/**
+ * Eats the browser's own events of `type` (capture phase, before React sees them) until the returned stop runs, the
+ * next press starts, or (once `expire` is called) a short grace period passes.
+ */
+function swallow(type: 'contextmenu' | 'click') {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const eat = (event: Event) => {
+    if (!sentByRadial.has(event)) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (type === 'click') {
+        stop();
+      }
+    }
+  };
+  const onPress = (event: Event) => {
+    // A press during the grace period starts something new; this guard is done.
+    if (timer !== undefined && event.type === 'pointerdown') {
+      stop();
+    }
+  };
+  function stop() {
+    clearTimeout(timer);
+    window.removeEventListener(type, eat, true);
+    window.removeEventListener('pointerdown', onPress, true);
+  }
+  window.addEventListener(type, eat, true);
+  window.addEventListener('pointerdown', onPress, true);
+  return {
+    stop,
+    expire: () => {
+      clearTimeout(timer);
+      timer = setTimeout(stop, RADIAL_AFTER_GESTURE_MS);
+    },
+  };
+}
+
+/** The radial gesture of a right or middle press (mouse). */
+interface DragPress {
+  button: 1 | 2;
+  hit: CardHit;
+  /** What the press landed on, for the context menu a still right-click opens. */
+  target: Element;
+  start: RadialPoint;
+  screen: { x: number; y: number };
+  opened: boolean;
+  swallowMenu: ReturnType<typeof swallow> | null;
+}
+
+/** A finger on a card that has radial options (every mode but off). */
+interface TouchPress {
+  pointerId: number;
+  hit: CardHit;
+  target: Element;
+  start: RadialPoint;
+  screen: { x: number; y: number };
+  timer: ReturnType<typeof setTimeout> | undefined;
+  /** The hold elapsed and the menu is showing. */
+  held: boolean;
+  swallowMenu: ReturnType<typeof swallow>;
+}
+
+interface Dwell {
+  key: string;
+  hit: CardHit;
+  start: RadialPoint;
+  timer: ReturnType<typeof setTimeout>;
+}
+
+type OpenedBy = 'drag' | 'touch' | 'click' | 'hover';
+
+export interface UseRadialGesturesArgs {
+  /** False on a read-only board (replay, spectating a closed game): no gesture opens the menu. */
+  enabled: boolean;
+  /** True while something else owns card presses (a pending target pick): the menu stays shut. */
+  isBlocked?: () => boolean;
+  /** Middle-drag mode: the middle hold's big preview gives way when the drag opens the menu. */
+  closeBigPreview?: () => void;
+  /** Touch: a hold that opens the menu ends the card press, so it can no longer become a card drag. */
+  cancelPointerPresses?: () => void;
+}
+
+export interface RadialGestures {
+  mode: RadialActivationMode;
+  setMode: (mode: RadialActivationMode) => void;
+  registry: RadialSourceRegistry;
+  controller: RadialMenuController<RadialCardRef>;
+  /**
+   * The board's mousedown, run before the arrow drag's. True when the radial gesture owns the press: on a card with
+   * radial options, right-drag (or middle-drag, in that mode) is the menu's alone, so no arrow may start.
+   */
+  handleBoardMouseDown: (event: ReactMouseEvent<HTMLElement>) => boolean;
+  /**
+   * A left click released on a battlefield card without dragging. In left-click mode on a card with options it opens
+   * the menu (or closes it, when the press just closed that card's menu) and returns true: the click must not tap.
+   */
+  claimCardClick: (event: { target: EventTarget | null; clientX: number; clientY: number }) => boolean;
+  /** True when, in left-click mode, a click on this card belongs to the menu (a double-click must not tap it either). */
+  ownsCardClick: (event: { target: EventTarget | null }) => boolean;
+  /** For useTouchContextMenu: true for a touch press the radial gesture took (it opens the context menu itself). */
+  ownsTouchPress: (event: PointerEvent) => boolean;
+}
+
+/**
+ * The activation modes of the radial menu (#688): which gesture opens it, how it is cancelled, and how it shares the
+ * board with arrows, the middle-hold preview, click-to-tap and card drags. Options come from the sources registered
+ * on `registry`; the menu itself is `useRadialMenu`.
+ */
+export function useRadialGestures({
+  enabled,
+  isBlocked,
+  closeBigPreview,
+  cancelPointerPresses,
+}: UseRadialGesturesArgs): RadialGestures {
+  const [mode, setModeState] = useState<RadialActivationMode>(DEFAULT_RADIAL_ACTIVATION_MODE);
+  const [registry] = useState(createRadialSourceRegistry);
+  // The source that offered the open menu's options, so a commit goes back to it.
+  const openSourceRef = useRef<RadialSource | null>(null);
+
+  const provider = useCallback((card: RadialCardRef): RadialOption[] | null => {
+    const resolved = registry.resolve(card);
+    if (resolved) {
+      openSourceRef.current = resolved.source;
+    }
+    return resolved?.options ?? null;
+  }, [registry]);
+  const onCommit = useCallback((card: RadialCardRef, option: RadialOption) => {
+    openSourceRef.current?.onCommit(card, option);
+  }, []);
+  // The card left the board (or turned face down and lost its options): the menu goes.
+  const isCardPresent = useCallback((card: RadialCardRef) => !!document.querySelector(
+    `[data-card-id="${CSS.escape(String(card.cardId))}"][data-card-owner="${CSS.escape(String(card.playerId))}"]`
+    + `[data-card-zone="${CSS.escape(card.zone)}"]`,
+  ), []);
+  const controller = useRadialMenu<RadialCardRef>({ provider, onCommit, isCardPresent });
+  const { open, move, commit, cancel } = controller;
+
+  const live = useRef({ mode, enabled, isBlocked, closeBigPreview, cancelPointerPresses, session: controller.session });
+  live.current = { mode, enabled, isBlocked, closeBigPreview, cancelPointerPresses, session: controller.session };
+
+  const openedByRef = useRef<OpenedBy | null>(null);
+  const dragRef = useRef<DragPress | null>(null);
+  const touchRef = useRef<TouchPress | null>(null);
+  const dwellRef = useRef<Dwell | null>(null);
+  // Hover mode: the card whose menu last opened; it opens again only once the pointer has left it.
+  const hoverSpentRef = useRef<string | null>(null);
+  // Left-click mode: the card whose open menu a press on it just closed, so that press's click does not reopen it.
+  const closedByPressRef = useRef<string | null>(null);
+
+  const active = useCallback((want?: RadialActivationMode) => {
+    const { enabled: on, mode: current, isBlocked: blocked } = live.current;
+    return on && current !== 'off' && (want === undefined || current === want) && !blocked?.();
+  }, []);
+
+  const openAt = useCallback((hit: CardHit, by: OpenedBy, pointer: RadialPoint, takeFocus: boolean) => {
+    const opened = open(hit.card, rectOf(hit.element), { pointer, takeFocus });
+    openedByRef.current = opened ? by : null;
+    return opened;
+  }, [open]);
+
+  // ---- Right / middle drag (mouse) -------------------------------------------------------------------------------
+
+  // Stable window listeners that forward to the latest handlers, so endDrag removes exactly what was added.
+  const onDragMoveRef = useRef<(event: MouseEvent) => void>(() => undefined);
+  const onDragUpRef = useRef<(event: MouseEvent) => void>(() => undefined);
+  const dragMoveListener = useCallback((event: MouseEvent) => onDragMoveRef.current(event), []);
+  const dragUpListener = useCallback((event: MouseEvent) => onDragUpRef.current(event), []);
+
+  const endDrag = useCallback(() => {
+    const press = dragRef.current;
+    dragRef.current = null;
+    window.removeEventListener('mousemove', dragMoveListener);
+    window.removeEventListener('mouseup', dragUpListener);
+    return press;
+  }, [dragMoveListener, dragUpListener]);
+
+  const onDragMove = useCallback((event: MouseEvent) => {
+    const press = dragRef.current;
+    if (!press) {
+      return;
+    }
+    const point = pointOf(event);
+    if (!press.opened) {
+      if (travelled(point, press.start) <= RADIAL_DRAG_THRESHOLD_PX) {
+        return;
+      }
+      if (press.button === 1) {
+        live.current.closeBigPreview?.();
+      }
+      press.opened = openAt(press.hit, 'drag', press.start, false);
+      if (!press.opened) {
+        // The card lost its options since the press; nothing to show, and the release is a plain one.
+        press.swallowMenu?.stop();
+        endDrag();
+        return;
+      }
+    }
+    move(point);
+  }, [openAt, move, endDrag]);
+
+  const onDragUp = useCallback((event: MouseEvent) => {
+    const press = dragRef.current;
+    if (!press || event.button !== press.button) {
+      return;
+    }
+    endDrag();
+    if (press.opened) {
+      commit();
+    } else if (press.button === 2 && press.target.isConnected) {
+      // A right-click that never moved is still a right-click: open the card's context menu. The browser's own
+      // contextmenu (on press on Linux and macOS, after release on Windows) is eaten, so it opens exactly once.
+      const menu = new MouseEvent('contextmenu', {
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+        view: window,
+        button: 2,
+        clientX: press.start.x,
+        clientY: press.start.y,
+        screenX: press.screen.x,
+        screenY: press.screen.y,
+      });
+      sentByRadial.add(menu);
+      press.target.dispatchEvent(menu);
+    }
+    press.swallowMenu?.expire();
+  }, [endDrag, commit]);
+
+  onDragMoveRef.current = onDragMove;
+  onDragUpRef.current = onDragUp;
+
+  const handleBoardMouseDown = useCallback((event: ReactMouseEvent<HTMLElement>) => {
+    const wanted = event.button === 2 ? 'rightDrag' : event.button === 1 ? 'middleDrag' : null;
+    if (!wanted || !active(wanted) || dragRef.current) {
+      return false;
+    }
+    const hit = cardAt(event.target);
+    if (!hit || !registry.resolve(hit.card)) {
+      return false;
+    }
+    const button = event.button as 1 | 2;
+    dragRef.current = {
+      button,
+      hit,
+      target: event.target as Element,
+      start: pointOf(event),
+      screen: { x: event.screenX, y: event.screenY },
+      opened: false,
+      swallowMenu: button === 2 ? swallow('contextmenu') : null,
+    };
+    window.addEventListener('mousemove', dragMoveListener);
+    window.addEventListener('mouseup', dragUpListener);
+    // Right-drag on a card with options is the menu's alone; middle-drag shares the press with the big preview, which
+    // still opens on a hold that never moves.
+    return button === 2;
+  }, [active, registry, dragMoveListener, dragUpListener]);
+
+  // ---- Left-click select -----------------------------------------------------------------------------------------
+
+  const ownsCardClick = useCallback((event: { target: EventTarget | null }) => {
+    if (!active('leftClick')) {
+      return false;
+    }
+    const hit = cardAt(event.target);
+    return !!hit && !!registry.resolve(hit.card);
+  }, [active, registry]);
+
+  const claimCardClick = useCallback((event: { target: EventTarget | null; clientX: number; clientY: number }) => {
+    const hit = active('leftClick') ? cardAt(event.target) : null;
+    if (!hit) {
+      return false;
+    }
+    if (closedByPressRef.current === radialCardKey(hit.card)) {
+      closedByPressRef.current = null;
+      return true;
+    }
+    return openAt(hit, 'click', pointOf(event), true);
+  }, [active, openAt]);
+
+  // ---- Touch: hold, then drag ------------------------------------------------------------------------------------
+
+  const endTouch = useCallback(() => {
+    const press = touchRef.current;
+    touchRef.current = null;
+    if (press) {
+      clearTimeout(press.timer);
+    }
+    return press;
+  }, []);
+
+  const ownsTouchPress = useCallback((event: PointerEvent) => touchRef.current?.pointerId === event.pointerId, []);
+
+  // ---- Window listeners ------------------------------------------------------------------------------------------
+
+  useEffect(() => {
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target instanceof Element ? event.target : null;
+      const session = live.current.session;
+      // Left-click and hover menus close on a press anywhere but the ring. Drag and touch menus end with their release.
+      if (session && (openedByRef.current === 'click' || openedByRef.current === 'hover') && !target?.closest(RING_SELECTOR)) {
+        const pressed = cardAt(target);
+        closedByPressRef.current = pressed && radialCardKey(pressed.card) === radialCardKey(session.card)
+          ? radialCardKey(session.card)
+          : null;
+        cancel();
+      }
+      if (event.pointerType !== 'touch') {
+        return;
+      }
+      if (!event.isPrimary) {
+        // A second finger is a pinch: whatever the first one was doing ends.
+        const press = endTouch();
+        if (press) {
+          press.swallowMenu.stop();
+          if (press.held) {
+            cancel();
+          }
+        }
+        return;
+      }
+      const hit = active() ? cardAt(target) : null;
+      if (!hit || !target || !registry.resolve(hit.card)) {
+        return;
+      }
+      endTouch()?.swallowMenu.stop();
+      const press: TouchPress = {
+        pointerId: event.pointerId,
+        hit,
+        target,
+        start: pointOf(event),
+        screen: { x: event.screenX, y: event.screenY },
+        timer: undefined,
+        held: false,
+        // Android raises its own contextmenu on a long press; this gesture decides what a hold opens.
+        swallowMenu: swallow('contextmenu'),
+      };
+      press.timer = setTimeout(() => {
+        if (touchRef.current !== press) {
+          return;
+        }
+        live.current.cancelPointerPresses?.();
+        press.held = openAt(hit, 'touch', press.start, false);
+        if (!press.held) {
+          endTouch();
+          press.swallowMenu.stop();
+          if (press.target.isConnected) {
+            openHoldContextMenu(press.target, { clientX: press.start.x, clientY: press.start.y, screenX: press.screen.x, screenY: press.screen.y });
+          }
+        }
+      }, LONG_PRESS_MS);
+      touchRef.current = press;
+    };
+
+    const onPointerMove = (event: PointerEvent) => {
+      const point = pointOf(event);
+      const press = touchRef.current;
+      if (press && event.pointerId === press.pointerId) {
+        if (press.held) {
+          if (event.cancelable) {
+            event.preventDefault();
+          }
+          move(point);
+        } else if (Math.abs(point.x - press.start.x) > TOUCH_SLOP_PX || Math.abs(point.y - press.start.y) > TOUCH_SLOP_PX) {
+          // Moved before the hold: a card drag or a scroll, as today.
+          endTouch();
+          press.swallowMenu.stop();
+        }
+        return;
+      }
+      if (event.pointerType === 'touch') {
+        return;
+      }
+      const session = live.current.session;
+      if (session && (openedByRef.current === 'click' || openedByRef.current === 'hover')) {
+        move(point);
+        if (openedByRef.current === 'hover') {
+          const reach = session.layout.radius + session.sizing.orbRadius + RADIAL_HOVER_RING_MARGIN_PX;
+          if (!inRect(point, session.anchor) && distance(point, session.layout.center) > reach) {
+            cancel();
+          }
+        }
+        return;
+      }
+      hoverMove(event, point, session != null);
+    };
+
+    const hoverMove = (event: PointerEvent, point: RadialPoint, menuOpen: boolean) => {
+      const hit = event.buttons === 0 && !menuOpen && !dragRef.current && live.current.mode === 'hover'
+        ? cardAt(event.target)
+        : null;
+      const key = hit ? radialCardKey(hit.card) : null;
+      if (hoverSpentRef.current !== null && key !== hoverSpentRef.current) {
+        hoverSpentRef.current = null;
+      }
+      const dwell = dwellRef.current;
+      if (!hit || !key || key === hoverSpentRef.current) {
+        if (dwell) {
+          clearTimeout(dwell.timer);
+          dwellRef.current = null;
+        }
+        return;
+      }
+      if (dwell && dwell.key === key && travelled(point, dwell.start) <= RADIAL_HOVER_SLOP_PX) {
+        return;
+      }
+      if (dwell) {
+        clearTimeout(dwell.timer);
+      }
+      const next: Dwell = {
+        key,
+        hit,
+        start: point,
+        timer: setTimeout(() => {
+          if (dwellRef.current !== next) {
+            return;
+          }
+          dwellRef.current = null;
+          if (!active('hover') || !next.hit.element.isConnected || live.current.session) {
+            return;
+          }
+          if (openAt(next.hit, 'hover', next.start, false)) {
+            hoverSpentRef.current = key;
+          }
+        }, RADIAL_HOVER_DWELL_MS),
+      };
+      dwellRef.current = next;
+    };
+
+    const onPointerUp = (event: PointerEvent) => {
+      const press = touchRef.current;
+      if (!press || event.pointerId !== press.pointerId) {
+        return;
+      }
+      endTouch();
+      if (!press.held) {
+        press.swallowMenu.expire();
+        return;
+      }
+      // From here on what eats the browser's late contextmenu is openHoldContextMenu's guard (or, after a commit, the
+      // short one below); this one would also eat the menu the hold opens.
+      press.swallowMenu.stop();
+      // The lift's click must not land on an orb or the card under the finger.
+      swallow('click').expire();
+      if (live.current.session?.armed) {
+        swallow('contextmenu').expire();
+        commit();
+        return;
+      }
+      // A hold that never moved out of the dead zone: the context menu, as a hold opens it today.
+      cancel();
+      if (press.target.isConnected) {
+        openHoldContextMenu(press.target, { clientX: press.start.x, clientY: press.start.y, screenX: press.screen.x, screenY: press.screen.y });
+      }
+    };
+
+    const onPointerCancel = (event: PointerEvent) => {
+      const press = touchRef.current;
+      if (press && event.pointerId === press.pointerId) {
+        endTouch();
+        press.swallowMenu.stop();
+        if (press.held) {
+          cancel();
+        }
+      }
+    };
+
+    window.addEventListener('pointerdown', onPointerDown, true);
+    window.addEventListener('pointermove', onPointerMove, true);
+    window.addEventListener('pointerup', onPointerUp, true);
+    window.addEventListener('pointercancel', onPointerCancel, true);
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown, true);
+      window.removeEventListener('pointermove', onPointerMove, true);
+      window.removeEventListener('pointerup', onPointerUp, true);
+      window.removeEventListener('pointercancel', onPointerCancel, true);
+    };
+  }, [active, registry, openAt, move, commit, cancel, endTouch]);
+
+  // ---- Mode changes and teardown ---------------------------------------------------------------------------------
+
+  const reset = useCallback(() => {
+    endDrag()?.swallowMenu?.stop();
+    endTouch()?.swallowMenu.stop();
+    if (dwellRef.current) {
+      clearTimeout(dwellRef.current.timer);
+      dwellRef.current = null;
+    }
+    hoverSpentRef.current = null;
+    closedByPressRef.current = null;
+    cancel();
+    openedByRef.current = null;
+  }, [endDrag, endTouch, cancel]);
+
+  const setMode = useCallback((next: RadialActivationMode) => {
+    reset();
+    setModeState(next);
+  }, [reset]);
+
+  useEffect(() => {
+    if (!enabled) {
+      reset();
+    }
+  }, [enabled, reset]);
+
+  const resetRef = useRef(reset);
+  resetRef.current = reset;
+  useEffect(() => () => resetRef.current(), []);
+
+  // A menu that closed (commit, cancel, Escape) is no longer anyone's.
+  const isOpen = controller.session !== null;
+  useEffect(() => {
+    if (!isOpen) {
+      openedByRef.current = null;
+    }
+  }, [isOpen]);
+
+  return useMemo(() => ({
+    mode,
+    setMode,
+    registry,
+    controller,
+    handleBoardMouseDown,
+    claimCardClick,
+    ownsCardClick,
+    ownsTouchPress,
+  }), [mode, setMode, registry, controller, handleBoardMouseDown, claimCardClick, ownsCardClick, ownsTouchPress]);
+}

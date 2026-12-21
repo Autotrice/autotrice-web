@@ -74,6 +74,8 @@ import { ManaCastGateProvider } from './components/ui/ManaCastGateContext';
 import { SeatShortcutsProvider } from './components/ui/SeatShortcutsContext';
 import { GameSelectionProvider } from './components/ui/GameSelectionContext';
 import { ActiveSeatDragProvider } from './components/ui/SeatDragContext';
+import { RadialGestureProvider } from './components/ui/RadialMenu/activation/RadialGestureContext';
+import type { RadialGestures } from './components/ui/RadialMenu/activation/useRadialGestures';
 import { GameDialogsProvider } from './components/ui/GameDialogsContext';
 import { useGameReadOnly } from './components/ui/GameReadOnlyContext';
 
@@ -170,7 +172,9 @@ export function GameBoard({ gameId: boardGameId, footer, onLeave }: GameBoardPro
 
   useValidTargetOutline(useValidTargets(gameId, arrows.arrowSourceKey));
   useBlockPageZoom(gameRef);
-  useTouchContextMenu(gameRef);
+  // The radial menu's gestures live in RadialGestureProvider; the board's own listeners reach them through this.
+  const radial = useRef<RadialGestures | null>(null);
+  useTouchContextMenu(gameRef, useCallback((event: PointerEvent) => radial.current?.ownsTouchPress(event) ?? false, []));
   const { width: sidebarWidth, setWidth: setSidebarWidth } = useSidebarWidth();
   const dock = useDockState();
   const viewportInfo = useGameViewport();
@@ -244,6 +248,10 @@ export function GameBoard({ gameId: boardGameId, footer, onLeave }: GameBoardPro
   const handleBoardMouseDown = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
     if (keepGameChatFocus) {
       keepFocusOnBoardPress(e);
+    }
+    // On a card with radial options, right-drag belongs to the radial menu alone: no arrow starts.
+    if (radial.current?.handleBoardMouseDown(e)) {
+      return;
     }
     arrows.handleBoardMouseDown(e);
   }, [keepGameChatFocus, arrows]);
@@ -332,6 +340,13 @@ export function GameBoard({ gameId: boardGameId, footer, onLeave }: GameBoardPro
                                     <GameDialogActionsProvider value={dialogActions}>
                                       <GameDialogsProvider value={dialogs}>
                                         <KeyboardMoveProvider moveSeatCards={dnd.moveSeatCards}>
+                                          <RadialGestureProvider
+                                            bridge={radial}
+                                            enabled={!readOnly && game != null}
+                                            blocked={arrows.pending}
+                                            closeBigPreview={previewStore.closeBigPreview}
+                                            cancelPointerPresses={g.cancelPointerPresses}
+                                          >
                                           <BoardLayoutProvider value={boardLayoutControls}>
                                             <SharedStackProvider value>
                                               <BoardTrayHostProvider host={trayHost}>
@@ -563,6 +578,7 @@ export function GameBoard({ gameId: boardGameId, footer, onLeave }: GameBoardPro
                                               </BoardTrayHostProvider>
                                             </SharedStackProvider>
                                           </BoardLayoutProvider>
+                                          </RadialGestureProvider>
                                         </KeyboardMoveProvider>
                                       </GameDialogsProvider>
                                     </GameDialogActionsProvider>

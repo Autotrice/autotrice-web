@@ -6,6 +6,7 @@ import { lookupCard } from '@app/services';
 import type { SeatSelection } from '../../../hooks/useSeatSelection';
 import { playCardMove } from '../../context-menus/CardContextMenu/handCardMenu.actions';
 import { isServerAbilityToken } from '../ClientStackResolverContext';
+import { useRadialGestureContext } from '../RadialMenu/activation/RadialGestureContext';
 import type {
   BattlefieldCardViewModel,
   PlayerCardCommands,
@@ -24,6 +25,14 @@ export interface ClickModifiers {
 }
 
 const NO_MODIFIERS: ClickModifiers = { shiftKey: false, altKey: false, ctrlKey: false, metaKey: false };
+
+/** The pointer half of a click, when the caller passed the real event (the seat's press release does). */
+type ClickEventLike = Partial<Pick<MouseEvent, 'target' | 'clientX' | 'clientY'>>;
+
+function clickPoint(e: ClickModifiers): { target: EventTarget | null; clientX: number; clientY: number } | null {
+  const { target, clientX, clientY } = e as ClickModifiers & ClickEventLike;
+  return target && clientX !== undefined && clientY !== undefined ? { target, clientX, clientY } : null;
+}
 
 function isAltOnly({ shiftKey, altKey, ctrlKey, metaKey }: ClickModifiers): boolean {
   return altKey && !shiftKey && !ctrlKey && !metaKey;
@@ -56,6 +65,7 @@ export function useSeatClickToPlay({
   onTapCards,
 }: UseSeatClickToPlayArgs) {
   const doubleClickToPlay = usePreference('doubleClickToPlay');
+  const radial = useRadialGestureContext();
   const clickPlaysAllSelected = usePreference('clickPlaysAllSelected');
   const playToStack = usePreference('playToStack');
   const mounted = useRef(true);
@@ -163,6 +173,11 @@ export function useSeatClickToPlay({
       void clickToPlay(zone, card, NO_MODIFIERS, selection);
     },
     onCardDoubleClick: (zone: ClickToPlayZone, card: PlayerCardViewModel, e: ClickModifiers) => {
+      // Left-click radial mode: a click on a card with options opens its menu, so a double-click never taps it.
+      const point = zone === 'battlefield' ? clickPoint(e) : null;
+      if (point && radial?.ownsCardClick(point)) {
+        return;
+      }
       if (doubleClickToPlay) {
         void clickToPlay(zone, card, e, selection);
       }
@@ -173,6 +188,11 @@ export function useSeatClickToPlay({
       e: ClickModifiers,
       selectionBefore: SeatSelection | null,
     ) => {
+      // Left-click radial mode: the click opens the card's radial menu instead of tapping it.
+      const point = zone === 'battlefield' ? clickPoint(e) : null;
+      if (point && radial?.claimCardClick(point)) {
+        return;
+      }
       if (!doubleClickToPlay) {
         void clickToPlay(zone, card, e, selectionBefore);
       }
