@@ -142,6 +142,11 @@ export interface GameEntry {
   skipTurnPlayers?: number[];
   // EXTRA-PHASES (server snapshot): additional queued startPhase numbers for the current turn. Absent when none.
   extraPhases?: number[];
+  // Recent active-phase changes in arrival order (cap PHASE_TRAIL_CAP), so a UI can pace steps the server sent in one
+  // burst. Display only; activePhase stays the real, immediate phase. Cleared on a full state sync.
+  phaseTrail?: Array<{ seq: number; phase: number }>;
+  // Last seq handed out to phaseTrail; never reset while the game exists.
+  phaseTrailSeq?: number;
   // Cross-player arrival order for cards currently on any player's stack (bottom to top).
   stackOrder?: StackOrderRef[];
   // Active lethal condition alerts (life <= 0, 10+ poison, 21+ commander damage, empty library draw).
