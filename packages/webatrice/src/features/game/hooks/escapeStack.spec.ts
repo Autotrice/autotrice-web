@@ -22,16 +22,20 @@ function pressEscape(): KeyboardEvent {
 }
 
 function mountDialog() {
+  // Real MUI DOM: the root carries the class, the role lives on the Paper inside it.
   const dialog = document.createElement('div');
   dialog.className = 'MuiDialog-root';
-  dialog.setAttribute('role', 'dialog');
+  const paper = document.createElement('div');
+  paper.className = 'MuiDialog-paper';
+  paper.setAttribute('role', 'dialog');
+  dialog.appendChild(paper);
   document.body.appendChild(dialog);
   return dialog;
 }
 
 afterEach(() => {
   unregisters.splice(0).forEach((unregister) => unregister());
-  document.querySelectorAll('.MuiDialog-root[role="dialog"]').forEach((dialog) => dialog.remove());
+  document.querySelectorAll('.MuiDialog-root').forEach((dialog) => dialog.remove());
 });
 
 describe('escapeStack', () => {

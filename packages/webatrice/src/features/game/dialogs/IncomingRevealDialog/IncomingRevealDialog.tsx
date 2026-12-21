@@ -20,6 +20,7 @@ import { useCardCatalogMeta } from '../shared/useCardCatalogMeta';
 import { zoneLabel } from '../shared/zoneLabels';
 import { useFloatingPanelGeometry } from '../shared/useFloatingPanelGeometry';
 import { useZoneViewPreferences } from '../shared/useZoneViewPreferences';
+import { ESCAPE_OVERLAY, registerEscape } from '../../hooks/escapeStack';
 import { ZoneCardCell } from '../shared/ZoneCardCell';
 import { ZoneCardGroups } from '../shared/ZoneCardGroups';
 import { PileViewToggle, ZoneViewSortControls } from '../shared/ZoneViewControls';
@@ -149,16 +150,10 @@ function IncomingRevealPanel({
     disabled: !canDragLent,
   });
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        close();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [close]);
+  useEffect(() => registerEscape(ESCAPE_OVERLAY, () => {
+    close();
+    return true;
+  }), [close]);
 
   const { metaByName, metadataLoaded } = useCardCatalogMeta(cards);
   const effectiveGroupBy: GroupMode = metadataLoaded ? groupBy : 'none';

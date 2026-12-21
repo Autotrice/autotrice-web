@@ -12,6 +12,7 @@ import {
 import { createPortal } from 'react-dom';
 
 import { useGameReadOnly } from '../ui/GameReadOnlyContext';
+import { registerEscape } from '../../hooks/escapeStack';
 
 interface DecisionDockEntry {
   id: string;
@@ -82,10 +83,15 @@ export function useDecisionDockClaim({
   }, [register, id, order, pendingCount, playerInitiated, interactive, suppressed, active]);
 }
 
-/** Keyboard priority: the floating cost panel owns the keys over the docked mana choice. */
+/**
+ * Keyboard priority: the floating cost panel owns the keys over the docked mana choice. The same
+ * number is the surface's Escape priority: both sit above the card selection (20) but below
+ * combat (40), a drag (60), targeting (80) and an overlay (100), so an open overlay or drag still
+ * owns Escape.
+ */
 export const KEY_SURFACE_COST_PANEL = 30;
 /** Keyboard priority: the docked mana choice. */
-export const KEY_SURFACE_MANA_CHOICE = 20;
+export const KEY_SURFACE_MANA_CHOICE = 25;
 
 interface KeySurfaceEntry {
   seq: number;
@@ -120,7 +126,22 @@ function refreshTopKeySurface() {
   next?.setTop(true);
 }
 
+function isTextEntry(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) {
+    return false;
+  }
+  return target.isContentEditable
+    || target.tagName === 'INPUT'
+    || target.tagName === 'TEXTAREA'
+    || target.tagName === 'SELECT';
+}
+
 function onKeySurfaceDown(e: KeyboardEvent) {
+  // Escape belongs to the Escape stack (the top surface registers there), which also defers to
+  // open dialogs and board modes. Keys typed into a text field are never shortcuts.
+  if (e.key === 'Escape' || e.defaultPrevented || isTextEntry(e.target)) {
+    return;
+  }
   if (topKeySurface?.handler(e)) {
     e.preventDefault();
     e.stopPropagation();
@@ -169,7 +190,11 @@ export function useTopSurfaceKeys(
     keySurfaces.push(entry);
     listenKeySurfaces();
     refreshTopKeySurface();
+    // Escape goes through the shared stack, so an open overlay, drag or selection closes first.
+    // Every surface registers; only the one that is top when the key arrives answers it.
+    const unregisterEscape = registerEscape(priority, (e) => topKeySurface === entry && handlerRef.current(e));
     return () => {
+      unregisterEscape();
       const index = keySurfaces.indexOf(entry);
       if (index !== -1) {
         keySurfaces.splice(index, 1);

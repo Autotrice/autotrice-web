@@ -17,11 +17,12 @@ export const ESCAPE_COMBAT = 40;
 /** Priority of the card selection. */
 export const ESCAPE_SELECTION = 20;
 
-const MUI_DIALOG_SELECTOR = '.MuiDialog-root[role="dialog"]';
+// The Dialog root is the Modal element; the role lives on the Paper inside it, so match the class.
+const MUI_DIALOG_SELECTOR = '.MuiDialog-root';
 
 interface EscapeEntry {
   priority: number;
-  handler: () => boolean;
+  handler: (e: KeyboardEvent) => boolean;
 }
 
 const entries: EscapeEntry[] = [];
@@ -40,7 +41,7 @@ function onKeyDown(e: KeyboardEvent) {
     return;
   }
   for (const entry of ordered()) {
-    if (entry.handler()) {
+    if (entry.handler(e)) {
       e.preventDefault();
       e.stopPropagation();
       return;
@@ -66,7 +67,7 @@ function unlisten() {
  * Adds `handler` to the Escape stack. Returns an unregister function; call it from the effect cleanup.
  * The shared capture-phase listener exists only while at least one handler is registered.
  */
-export function registerEscape(priority: number, handler: () => boolean): () => void {
+export function registerEscape(priority: number, handler: (e: KeyboardEvent) => boolean): () => void {
   const entry: EscapeEntry = { priority, handler };
   entries.push(entry);
   listen();

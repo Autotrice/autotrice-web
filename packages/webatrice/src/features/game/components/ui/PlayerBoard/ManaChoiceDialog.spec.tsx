@@ -147,6 +147,29 @@ describe('ManaChoiceDialog', () => {
     expect(screen.getByTestId('dock-player-initiated')).toHaveTextContent('true');
   });
 
+  it('ignores shortcut keys typed into a text field', () => {
+    const onChoose = vi.fn();
+    render(
+      <ManaChoiceDialog
+        choice={{ cardId: '10', cardName: 'Hallowed Fountain', options: ['W', 'U'], amount: 1 }}
+        remainingCount={1}
+        onChoose={onChoose}
+        onDismiss={vi.fn()}
+        onDismissAll={vi.fn()}
+      />,
+    );
+    const input = document.createElement('input');
+    document.body.appendChild(input);
+    try {
+      input.focus();
+      fireEvent.keyDown(input, { key: 'w' });
+      fireEvent.keyDown(input, { key: '1' });
+      expect(onChoose).not.toHaveBeenCalled();
+    } finally {
+      input.remove();
+    }
+  });
+
   it('renders nothing in a read-only view, even without a dock', () => {
     render(
       <GameReadOnlyProvider value>
