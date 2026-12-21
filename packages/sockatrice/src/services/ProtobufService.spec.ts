@@ -575,7 +575,9 @@ describe('ProtobufService', () => {
     });
 
     it('keeps applying the rest of a container after one handler throws', () => {
-      const failing = vi.fn(() => { throw new Error('boom'); });
+      const failing = vi.fn(() => {
+        throw new Error('boom');
+      });
       const later = vi.fn();
       const failingExt = {} as GenExtension<GameEvent, unknown>;
       const laterExt = {} as GenExtension<GameEvent, unknown>;
