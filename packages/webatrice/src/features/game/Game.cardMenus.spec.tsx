@@ -165,7 +165,9 @@ describe('seat card menu trees', () => {
       Reduce life by power  ⟨Ctrl+Shift+L⟩
       ---
       Select All  ⟨Ctrl+A⟩
+      Select All Tapped
       Select Row  ⟨Ctrl+Shift+X⟩
+      Select Same Name
       ---
       Card counters  ▶
         Add +1/+1 counter
@@ -277,7 +279,9 @@ describe('seat card menu trees', () => {
       Reduce life by power  ⟨Ctrl+Shift+L⟩
       ---
       Select All  ⟨Ctrl+A⟩
+      Select All Tapped
       Select Row  ⟨Ctrl+Shift+X⟩
+      Select Same Name
       ---
       Card counters  ▶
         Add +1/+1 counter

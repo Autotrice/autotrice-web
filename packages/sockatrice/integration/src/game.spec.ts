@@ -860,7 +860,8 @@ describe('game', () => {
       99,
       1,
       expect.objectContaining({ targetZone: 'grave' }),
-      false,
+      // No GameEventContext flags: no undo draw, no mulligan.
+      undefined,
     );
 
     GameCommands.concede(99);
