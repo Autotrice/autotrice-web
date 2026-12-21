@@ -57,7 +57,7 @@ export default memo(function RoomUsers({ roomId, roomName }: RoomUsersProps) {
           aria-label={t('RoomUsers.search')}
         />
       </div>
-      <div className="min-h-0 flex-1 px-1.5 pb-2 pt-2">
+      <div className="flex min-h-0 flex-1 flex-col px-1.5 pb-2 pt-2">
         <VirtualRows
           aria-label={t('RoomUsers.list', { room: roomName })}
           className="h-full"
