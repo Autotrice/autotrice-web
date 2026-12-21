@@ -10,6 +10,13 @@ import { renderSeatHook } from '../__test-utils__/seatFixtures';
 import { useAutoTargetOnCast } from './useAutoTargetOnCast';
 import { usePendingTarget } from './usePendingTarget';
 
+const hoisted = vi.hoisted(() => ({ pushToast: vi.fn() }));
+
+vi.mock('@app/components', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@app/components')>()),
+  usePushToast: () => hoisted.pushToast,
+}));
+
 vi.mock('../../../hooks/useSettings');
 
 vi.mock('../../../services/dexie/DexieDTOs/CardDTO', () => ({
@@ -289,5 +296,65 @@ describe('useAutoTargetOnCast', () => {
       await Promise.resolve();
     });
     expect(picker().pending?.source.cardId).toBe(10);
+  });
+
+  describe('failure reporting', () => {
+    const ERROR_TOAST = { severity: 'error', sessionScoped: true };
+
+    it('reports one failure per cast card when the query fails', () => {
+      const { cast, calls } = setup();
+      cast(30, 50, 'Bolt');
+      act(() => calls[0].onError());
+      cast(31, 51, 'Shock');
+      act(() => calls[1].onError());
+      expect(hoisted.pushToast).toHaveBeenCalledTimes(2);
+      expect(hoisted.pushToast).toHaveBeenCalledWith('ValidTargetsFailure.queryFailed', ERROR_TOAST);
+    });
+
+    it('reports a repeated failure for the same card only once', () => {
+      const { cast, calls } = setup();
+      cast(30, 50, 'Bolt');
+      act(() => {
+        calls[0].onError();
+        calls[0].onError();
+      });
+      expect(hoisted.pushToast).toHaveBeenCalledTimes(1);
+    });
+
+    it('reports a non-OK answer once and starts no picker', () => {
+      const { cast, answer, picker } = setup();
+      cast(30, 50, 'Bolt');
+      answer(0, response(2));
+      answer(0, response(2));
+      expect(hoisted.pushToast).toHaveBeenCalledTimes(1);
+      expect(picker().pending).toBeNull();
+    });
+
+    it('starts the picker without a failure toast on an OK answer', () => {
+      const { cast, answer, picker } = setup();
+      cast(30, 50, 'Bolt');
+      answer(0, OK_CARD);
+      expect(picker().pending).not.toBeNull();
+      expect(hoisted.pushToast).not.toHaveBeenCalled();
+    });
+
+    it('reports nothing for a superseded query or after unmount', () => {
+      const { cast, calls, unmount } = setup();
+      act(() => {
+        cast(30, 50, 'Bolt');
+        cast(31, 51, 'Shock');
+      });
+      act(() => calls[0].onError());
+      expect(hoisted.pushToast).not.toHaveBeenCalled();
+      unmount();
+      act(() => calls[1].onError());
+      expect(hoisted.pushToast).not.toHaveBeenCalled();
+    });
+
+    it('shows no failure toast in read-only replay', () => {
+      const { cast } = setup({ readOnly: true });
+      cast(30, 50, 'Bolt');
+      expect(hoisted.pushToast).not.toHaveBeenCalled();
+    });
   });
 });

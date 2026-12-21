@@ -1,13 +1,18 @@
 import { ReactNode } from 'react';
 import { act, renderHook } from '@testing-library/react';
 import { configureStore } from '@reduxjs/toolkit';
+import i18n from 'i18next';
+import ICU from 'i18next-icu';
 import { Provider } from 'react-redux';
+import { I18nextProvider, initReactI18next } from 'react-i18next';
 
 import { games, type GamesState } from '@autotrice/data';
 import { WebClientContext } from '@autotrice/data/react';
 import { makeGameEntry } from '@autotrice/data/testing';
 
 import { createMockWebClient } from '../../../__test-utils__/mockWebClient';
+import { GameReadOnlyProvider } from '../components/ui/GameReadOnlyContext';
+import messages from './useValidTargetsFailure.i18n.json';
 import {
   useValidTargetOutline,
   useValidTargets,
@@ -15,9 +20,20 @@ import {
   VALID_TARGET_ATTR,
 } from './useValidTargets';
 
+const hoisted = vi.hoisted(() => ({ pushToast: vi.fn() }));
+
+vi.mock('@app/components', () => ({ usePushToast: () => hoisted.pushToast }));
+
+const testI18n = i18n.createInstance();
+void testI18n.use(ICU).use(initReactI18next).init({
+  lng: 'en-US',
+  resources: { 'en-US': { translation: { ...messages } } },
+  interpolation: { escapeValue: false },
+});
+
 type Query = (gameId: number, params: { cardId: number; zone: string }, onResult: (r: unknown) => void, onError?: () => void) => void;
 
-function setup(aimingKey: string | null) {
+function setup(aimingKey: string | null, { readOnly = false } = {}) {
   const webClient = createMockWebClient();
   const query = vi.fn<Query>();
   (webClient.request.game as unknown as { queryValidTargets: Query }).queryValidTargets = query;
@@ -29,7 +45,11 @@ function setup(aimingKey: string | null) {
   });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <Provider store={store}>
-      <WebClientContext value={webClient}>{children}</WebClientContext>
+      <I18nextProvider i18n={testI18n}>
+        <WebClientContext value={webClient}>
+          {readOnly ? <GameReadOnlyProvider value>{children}</GameReadOnlyProvider> : children}
+        </WebClientContext>
+      </I18nextProvider>
     </Provider>
   );
   const hook = renderHook(({ key }) => useValidTargets(1, key), { wrapper, initialProps: { key: aimingKey } });
@@ -153,5 +173,72 @@ describe('useValidTargetOutline', () => {
     unmount();
     expect(card.hasAttribute(VALID_TARGET_ATTR)).toBe(false);
     card.remove(); other.remove(); player.remove();
+  });
+});
+
+describe('useValidTargets failure reporting', () => {
+  const ERROR_TOAST = { severity: 'error', sessionScoped: true };
+  const FALLBACK = 'The legal targets for this spell could not be checked.';
+
+  it('reports one failure for an explicit aim', () => {
+    const { query } = setup('1-stack-4');
+    act(() => query.mock.calls[0][3]?.());
+    expect(hoisted.pushToast).toHaveBeenCalledExactlyOnceWith(FALLBACK, ERROR_TOAST);
+  });
+
+  it('reports the same aim only once while it stays in flight', () => {
+    const { query } = setup('1-stack-4');
+    act(() => {
+      query.mock.calls[0][3]?.();
+      query.mock.calls[0][3]?.();
+    });
+    expect(hoisted.pushToast).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports again after a later query succeeds', () => {
+    const { query } = setup('1-stack-4');
+    act(() => query.mock.calls[0][3]?.());
+    act(() => query.mock.calls[0][2](okResponse));
+    act(() => query.mock.calls[0][3]?.());
+    expect(hoisted.pushToast).toHaveBeenCalledTimes(2);
+  });
+
+  it('reports nothing for a hover-only query', () => {
+    const el = document.createElement('div');
+    el.setAttribute('data-card-id', '4');
+    el.setAttribute('data-card-owner', '1');
+    el.setAttribute('data-card-zone', 'stack');
+    document.body.appendChild(el);
+    const { query } = setup(null);
+    act(() => {
+      el.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+    });
+    expect(query).toHaveBeenCalled();
+    act(() => query.mock.calls[0][3]?.());
+    expect(hoisted.pushToast).not.toHaveBeenCalled();
+    act(() => {
+      document.body.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+    });
+    el.remove();
+  });
+
+  it('stays silent in read-only replay', () => {
+    const { query } = setup('1-stack-4', { readOnly: true });
+    act(() => query.mock.calls[0][3]?.());
+    expect(hoisted.pushToast).not.toHaveBeenCalled();
+  });
+
+  it('reports nothing for a failure that arrives after the source changed', () => {
+    const { query, rerender } = setup('1-stack-4');
+    rerender({ key: '1-stack-5' });
+    act(() => query.mock.calls[0][3]?.());
+    expect(hoisted.pushToast).not.toHaveBeenCalled();
+  });
+
+  it('reports nothing for a failure that arrives after unmount', () => {
+    const { query, unmount } = setup('1-stack-4');
+    unmount();
+    act(() => query.mock.calls[0][3]?.());
+    expect(hoisted.pushToast).not.toHaveBeenCalled();
   });
 });
