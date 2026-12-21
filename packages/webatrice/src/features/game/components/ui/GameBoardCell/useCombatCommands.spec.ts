@@ -44,8 +44,8 @@ describe('useCombatCommands force retries', () => {
     expect(vi.mocked(game.declareBlocker).mock.calls).toEqual([
       [1, { cardId: 7, attackerPlayerId: 2, attackerCardId: 3, force: false }, { onSuccess: expect.any(Function) }],
       [1, { cardId: 8, attackerPlayerId: 2, attackerCardId: 4, force: false }, { onSuccess: expect.any(Function) }],
-      [1, { cardId: 7, attackerPlayerId: 2, attackerCardId: 3, force: true }, undefined],
-      [1, { cardId: 8, attackerPlayerId: 2, attackerCardId: 4, force: true }, undefined],
+      [1, { cardId: 7, attackerPlayerId: 2, attackerCardId: 3, force: true }],
+      [1, { cardId: 8, attackerPlayerId: 2, attackerCardId: 4, force: true }],
     ]);
   });
 
@@ -111,7 +111,7 @@ describe('useCombatCommands force retries', () => {
     expect(runCombatForceRetry(1)).toBe(true);
 
     expect(vi.mocked(game.declareBlocker).mock.calls.filter(([, params]) => params.force === true))
-      .toEqual([[1, { cardId: 8, attackerPlayerId: 2, attackerCardId: 3, force: true }, undefined]]);
+      .toEqual([[1, { cardId: 8, attackerPlayerId: 2, attackerCardId: 3, force: true }]]);
   });
 
   it('keeps a redeclared command when the earlier send of it is accepted late', () => {
