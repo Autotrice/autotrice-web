@@ -19,7 +19,7 @@ const ability = (index: number, text: string): CardAbility => ({
 });
 
 const support = (abilities: CardAbility[]): CardSupport => ({
-  status: 'automated', reasons: [], summary: '', faceNames: ["Urza's Saga"], abilities, altCosts: [],
+  status: 'automated', reasons: [], summary: '', faceNames: ['Urza\'s Saga'], abilities, altCosts: [],
 });
 
 function deferred<T>() {
@@ -32,7 +32,7 @@ function deferred<T>() {
 
 function render(keepStale: boolean) {
   return renderHook(
-    ({ rev }) => useCardSupportAbilities(1, true, "Urza's Saga", 7, rev, { keepStale }),
+    ({ rev }) => useCardSupportAbilities(1, true, 'Urza\'s Saga', 7, rev, { keepStale }),
     { initialProps: { rev: 'a' } },
   );
 }
@@ -54,7 +54,7 @@ describe('useCardSupportAbilities revalidation', () => {
     rerender({ rev: 'b' });
     expect(result.current).toEqual(first);
     await waitFor(() => expect(query).toHaveBeenCalledTimes(2));
-    expect(query).toHaveBeenLastCalledWith(1, { cardName: "Urza's Saga", cardId: 7 });
+    expect(query).toHaveBeenLastCalledWith(1, { cardName: 'Urza\'s Saga', cardId: 7 });
     expect(result.current).toEqual(first);
 
     await act(async () => {

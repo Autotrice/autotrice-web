@@ -19,7 +19,7 @@ function game({
 } = {}): Enriched.GameEntry {
   const saga = makeCard({
     id: SAGA_ID,
-    name: "Urza's Saga",
+    name: 'Urza\'s Saga',
     counterList: [create(ServerInfo_CardCounterSchema, { id: 1, counterType: 'lore', value: lore })],
   });
   return makeGameEntry({
@@ -59,7 +59,7 @@ describe('abilityBoardRevision', () => {
     const base = abilityBoardRevision(game(), SAGA_ID);
     expect(abilityBoardRevision(game({ over: { stackOrder: [{ playerId: 1, cardId: 99 }] } }), SAGA_ID)).not.toBe(base);
     const resolved: Enriched.ResolveHistoryEntry = {
-      id: 3, label: "Urza's Saga", kind: 'spell', controllerPlayerId: 1, turn: 2, phase: 3,
+      id: 3, label: 'Urza\'s Saga', kind: 'spell', controllerPlayerId: 1, turn: 2, phase: 3,
     };
     expect(abilityBoardRevision(game({ over: { resolveHistory: [resolved] } }), SAGA_ID)).not.toBe(base);
     expect(abilityBoardRevision(game({ over: { effects: ['Animate'] } }), SAGA_ID)).not.toBe(base);

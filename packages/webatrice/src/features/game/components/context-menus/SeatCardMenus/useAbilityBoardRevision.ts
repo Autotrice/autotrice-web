@@ -6,7 +6,8 @@ import { useAppSelector } from '@app/store';
  * A string that changes whenever the board may have given a permanent an ability or taken one away:
  * a permanent entering or leaving the battlefield, the card's own counters, P/T or annotation changing
  * (Saga lore counters), an Equipment or Aura being attached to it or moved off it, the stack changing
- * (a chapter trigger or Animate resolving), a new resolve, the lasting effects in force, and the turn and phase (until-end-of-turn grants). `useCardSupportAbilities`
+ * (a chapter trigger or Animate resolving), a new resolve, the lasting effects in force, and the turn
+ * and phase (until-end-of-turn grants). `useCardSupportAbilities`
  * refetches the card's live ability list (`Command_QueryCardSupport.card_id`) when it changes. The cost
  * stays linear in the battlefield size: one pass over the table order, one over its attach fields.
  * Empty for a game the store does not hold.

@@ -132,10 +132,10 @@ describe('useTapActivatedAbility', () => {
     }));
 
     act(() => {
-      result.current.onTapCards([makeCard('42', "Urza's Saga")]);
+      result.current.onTapCards([makeCard('42', 'Urza\'s Saga')]);
     });
     await waitFor(() => expect(result.current.activeTapAbilityChoice).not.toBeNull());
-    expect(queryCardSupport).toHaveBeenCalledWith(7, { cardName: "Urza's Saga", cardId: 42 });
+    expect(queryCardSupport).toHaveBeenCalledWith(7, { cardName: 'Urza\'s Saga', cardId: 42 });
 
     act(() => result.current.chooseTapAbility(0));
     expect(activateAbility).toHaveBeenCalledWith(
