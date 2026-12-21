@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 
-import { AppVersionControl, BuildCommitControl } from './AboutControls';
+import { AppVersionControl, BuildCommitControl, RecentCommitsControl } from './AboutControls';
 
 const buildInfo = vi.hoisted(() => ({ current: null as unknown }));
 
@@ -45,5 +45,42 @@ describe('About controls', () => {
     render(<BuildCommitControl id="c" labelId="c-label" disabled={false} />);
     expect(screen.getByRole('link', { name: /adfdc6a/ }))
       .toHaveAttribute('href', `https://github.com/Autotrice/autotrice-web/commit/${SHA}`);
+  });
+
+  test('lists the recent commits, linking each (#650)', () => {
+    const other = 'b'.repeat(40);
+    buildInfo.current = {
+      commit: SHA, version: null, channel: null, codename: null, releaseTag: null,
+      recentCommits: [
+        { sha: SHA, date: '2026-12-21', subject: 'feat: show recent commits' },
+        { sha: other, date: null, subject: 'fix: something' },
+      ],
+    };
+    render(<RecentCommitsControl id="r" labelId="r-label" disabled={false} />);
+    const items = screen.getAllByRole('listitem');
+    expect(items).toHaveLength(2);
+    expect(items[0]).toHaveTextContent('adfdc6afeat: show recent commits2026-12-21');
+    expect(screen.getByRole('link', { name: 'adfdc6a' }))
+      .toHaveAttribute('href', `https://github.com/Autotrice/autotrice-web/commit/${SHA}`);
+    expect(screen.getByRole('link', { name: 'bbbbbbb' }))
+      .toHaveAttribute('href', `https://github.com/Autotrice/autotrice-web/commit/${other}`);
+    expect(screen.queryByText('SettingsAbout.recentCommits.none')).not.toBeInTheDocument();
+  });
+
+  test('says so when the build has no commit history', () => {
+    buildInfo.current = { commit: SHA, version: null, channel: null, codename: null, releaseTag: null, recentCommits: [] };
+    render(<RecentCommitsControl id="r" labelId="r-label" disabled={false} />);
+    expect(screen.getByText('SettingsAbout.recentCommits.none')).toBeInTheDocument();
+    expect(screen.queryByRole('list')).not.toBeInTheDocument();
+  });
+
+  test('handles build info that has not loaded or predates recent commits', () => {
+    buildInfo.current = null;
+    const { unmount } = render(<RecentCommitsControl id="r" labelId="r-label" disabled={false} />);
+    expect(screen.getByText('SettingsAbout.recentCommits.none')).toBeInTheDocument();
+    unmount();
+    buildInfo.current = { commit: SHA, version: null, channel: null, codename: null, releaseTag: null };
+    render(<RecentCommitsControl id="r" labelId="r-label" disabled={false} />);
+    expect(screen.getByText('SettingsAbout.recentCommits.none')).toBeInTheDocument();
   });
 });
