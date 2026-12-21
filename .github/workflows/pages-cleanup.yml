@@ -74,6 +74,7 @@ jobs:
           # The project's current production and latest deployments are never
           # deleted, whatever their branch says.
           project="$(curl -fsS "${auth[@]}" "$api")"
+          jq -e '.success' <<<"$project" > /dev/null
           keep="$(jq -r '[.result.canonical_deployment.id, .result.latest_deployment.id] | map(select(.)) | join(" ")' <<<"$project")"
 
           # Collect every preview deployment before deleting any, so deletes
