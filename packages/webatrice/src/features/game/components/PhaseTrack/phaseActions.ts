@@ -50,3 +50,15 @@ function phaseFollowUp(phase: Phase): PhaseFollowUp {
       return null;
   }
 }
+
+/**
+ * ServerInfo_Game.rules_capabilities bit 11 (CapTurnStartSteps, server #2013): with automation on, the server untaps
+ * the active player's permanents in the untap step and draws the turn's card itself. The client then sends neither
+ * its untap-all after passing the turn nor its draw after stepping into the draw step: those would untap past the
+ * server's holds and draw a second card.
+ */
+export const TURN_START_STEPS_BIT = 11n;
+
+export function serverRunsTurnStart(rulesCapabilities: bigint | undefined): boolean {
+  return ((rulesCapabilities ?? 0n) >> TURN_START_STEPS_BIT) & 1n ? true : false;
+}

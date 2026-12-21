@@ -161,17 +161,24 @@ describe('usePhaseBar', () => {
       .toBeLessThan(vi.mocked(webClient.request.game.setCardAttr).mock.invocationCallOrder[0]);
   });
 
-  it('handlePassAndUntap only passes the turn with automated card effects; handleUntapAll still untaps', () => {
-    const gamesState = stateWith();
-    gamesState.games[1].info.automateCardEffects = true;
-    const { result, webClient } = setup({ gamesState });
+  it('handlePassAndUntap leaves the untap to a server that runs the turn start (#2013)', () => {
+    const state = stateWith();
+    state.games[1].info = { ...state.games[1].info, rulesCapabilities: 1n << 11n };
+    const { result, webClient } = setup({ gamesState: state });
 
+    expect(result.current.serverTurnStart).toBe(true);
     act(() => {
       result.current.handlePassAndUntap();
     });
 
     expect(webClient.request.game.nextTurn).toHaveBeenCalledWith(1);
     expect(webClient.request.game.setCardAttr).not.toHaveBeenCalled();
+  });
+
+  it('handleUntapAll still untaps on demand when the server runs the turn start', () => {
+    const state = stateWith();
+    state.games[1].info = { ...state.games[1].info, rulesCapabilities: 1n << 11n };
+    const { result, webClient } = setup({ gamesState: state });
 
     act(() => {
       result.current.handleUntapAll();

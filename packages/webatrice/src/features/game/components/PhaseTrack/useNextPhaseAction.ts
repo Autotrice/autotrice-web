@@ -20,8 +20,16 @@ onSessionEnd(() => {
 
 export function useNextPhaseAction(gameId: number | undefined): NextPhaseAction {
   const store = useStore<RootState>();
-  const { activePhase, canPassTurn, canAdvancePhase, handlePhaseClick, handlePassAndUntap, handleUntapAll, handleDrawOne } =
-    usePhaseBar(gameId);
+  const {
+    activePhase,
+    canPassTurn,
+    canAdvancePhase,
+    handlePhaseClick,
+    handlePassAndUntap,
+    handleUntapAll,
+    handleDrawOne,
+    serverTurnStart,
+  } = usePhaseBar(gameId);
   const requests = useRequestTracker();
 
   useReduxEffect<{ gameId: number; requestId?: RequestId }>(({ payload }) => {
@@ -59,7 +67,7 @@ export function useNextPhaseAction(gameId: number | undefined): NextPhaseAction 
       }
       return;
     }
-    if (plan.then === 'drawOne') {
+    if (plan.then === 'drawOne' && !serverTurnStart) {
       // #1152: draw only once the server says the game is in the draw step. An inserted extra upkeep (Obeka) keeps
       // the game in upkeep, and drawing anyway took a card per extra upkeep.
       handlePhaseClick(plan.advance.phase, (phaseNow) => {
@@ -70,7 +78,7 @@ export function useNextPhaseAction(gameId: number | undefined): NextPhaseAction 
       return;
     }
     handlePhaseClick(plan.advance.phase);
-    if (plan.then === 'untapAll' && !games.Selectors.getGame(store.getState(), gameId)?.info.automateCardEffects) {
+    if (plan.then === 'untapAll') {
       handleUntapAll();
     }
   };
