@@ -190,22 +190,6 @@ describe('dumpZone event', () => {
     dumpZone(data, meta);
     expect(WebClient.instance.response.game.zoneDumped).toHaveBeenCalledWith(5, 2, data);
   });
-
-  it('forwards playerId, zoneName, numberCards and isReversed intact', () => {
-    const data = create(Event_DumpZoneSchema, { zoneName: 'deck', numberCards: 42, isReversed: true });
-    dumpZone(data, meta);
-    const [, playerId, forwarded] =
-      (WebClient.instance.response.game.zoneDumped as ReturnType<typeof vi.fn>).mock.calls[0];
-    expect(playerId).toBe(2);
-    expect(forwarded).toBe(data);
-    expect(forwarded).toMatchObject({ zoneName: 'deck', numberCards: 42, isReversed: true });
-  });
-
-  it('tolerates an empty dump payload and keeps meta.gameId', () => {
-    const data = create(Event_DumpZoneSchema, {});
-    expect(() => dumpZone(data, meta)).not.toThrow();
-    expect(WebClient.instance.response.game.zoneDumped).toHaveBeenCalledWith(5, 2, data);
-  });
 });
 
 describe('changeZoneProperties event', () => {

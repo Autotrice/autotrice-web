@@ -35,4 +35,19 @@ describe('draft game events', () => {
     expect(game.draftStarted).toHaveBeenCalledWith(9, expect.anything());
     expect(game.draftState).toHaveBeenCalledWith(9, expect.anything());
   });
+
+  it('does nothing when the response has no draft handlers', () => {
+    const game = WebClient.instance.response.game as unknown as Record<string, unknown>;
+    const started = game.draftStarted;
+    const state = game.draftState;
+    game.draftStarted = undefined;
+    game.draftState = undefined;
+    try {
+      expect(() => draftStarted(create(Event_DraftStartedSchema, {}), meta)).not.toThrow();
+      expect(() => draftState(create(Event_DraftStateSchema, {}), meta)).not.toThrow();
+    } finally {
+      game.draftStarted = started;
+      game.draftState = state;
+    }
+  });
 });

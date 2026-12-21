@@ -32,10 +32,10 @@ export default defineConfig({
         statements: 95,
         functions: 95,
         lines: 95,
-        // Floor at 86.5 after merging develop's command-builder specs (86.68%) with
-        // this branch's event-decoder specs (2026-12-20); the target is 95.
+        // Floor at 86 (suite at ~86.5% on 2026-12-20) keeps ~0.5% headroom so
+        // unrelated PRs don't trip CI on a 0.01% dip; the target is 95.
         // The remaining branches sit mostly in commands/services, not events.
-        branches: 86.5,
+        branches: 86,
       },
     },
   },

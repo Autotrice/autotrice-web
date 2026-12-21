@@ -40,4 +40,24 @@ describe('prerelease game events', () => {
     prereleaseTradingWindow(create(Event_PrereleaseTradingWindowSchema, { open }), meta);
     expect(game.prereleaseTradingWindow).toHaveBeenCalledWith(5, open);
   });
+
+  it('does nothing when the response has no prerelease handlers', () => {
+    const game = WebClient.instance.response.game as unknown as Record<string, unknown>;
+    const handlers = ['prereleasePairings', 'prereleaseStandings', 'prereleaseTradingWindow', 'drawOffer', 'matchScore'];
+    const saved = handlers.map((name) => game[name]);
+    for (const name of handlers) {
+      game[name] = undefined;
+    }
+    try {
+      expect(() => prereleasePairings(create(Event_PrereleasePairingsSchema, {}), meta)).not.toThrow();
+      expect(() => prereleaseStandings(create(Event_PrereleaseStandingsSchema, {}), meta)).not.toThrow();
+      expect(() => prereleaseTradingWindow(create(Event_PrereleaseTradingWindowSchema, {}), meta)).not.toThrow();
+      expect(() => drawOffer(create(Event_DrawOfferSchema, {}), meta)).not.toThrow();
+      expect(() => matchScore(create(Event_MatchScoreSchema, {}), meta)).not.toThrow();
+    } finally {
+      handlers.forEach((name, index) => {
+        game[name] = saved[index];
+      });
+    }
+  });
 });
