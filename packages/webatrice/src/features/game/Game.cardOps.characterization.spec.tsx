@@ -238,7 +238,7 @@ describe('seat shortcut actions, with Ogre and the face-down Morph selected', ()
     'game.cloneCard': {
       wire: [
         ['createToken', clone('Ogre', '3/3')],
-        ['createToken', clone('Morph', '')],
+        ['createToken', faceDownClone()],
       ],
     },
     'game.revealSelectedToAll': {},
@@ -496,6 +496,11 @@ function clone(name: string, pt: string, y = 0) {
   return { zone: ZoneName.TABLE, cardName: name, cardProviderId: '', color: '', pt, annotation: '', destroyOnZoneChange: true, x: -1, y };
 }
 
+// A copy of a face-down card is a nameless face-down 2/2 (CR 707.2, 708.2): the Morph's name never goes out.
+function faceDownClone(y = 0) {
+  return { ...clone('', '2/2', y), faceDown: true };
+}
+
 describe('battlefield card menu actions', () => {
   const OWN: Array<[string[], { wire?: unknown[]; dialogs?: unknown[]; selected?: string[] }]> = [
     [['Tap / Untap'], {
@@ -508,7 +513,7 @@ describe('battlefield card menu actions', () => {
       wire: [attr(10, CardAttribute.AttrDoesntUntap, '1'), attr(11, CardAttribute.AttrDoesntUntap, '1')],
     }],
     [['Turn Over'], { wire: [['flipCard', { ...table(10), faceDown: true }], ['flipCard', { ...table(11), faceDown: true }]] }],
-    [['Clone'], { wire: [['createToken', clone('Ogre', '3/3')], ['createToken', clone('Morph', '')]] }],
+    [['Clone'], { wire: [['createToken', clone('Ogre', '3/3')], ['createToken', faceDownClone()]] }],
     [['Move to', 'Top of library in random order'], { wire: [TO_LIBRARY_TOP] }],
     [['Move to', 'X cards from the top of library...'], { dialogs: ['Place card X cards from top of library'] }],
     [['Move to', 'Bottom of library in random order'], { wire: [TO_LIBRARY_BOTTOM] }],

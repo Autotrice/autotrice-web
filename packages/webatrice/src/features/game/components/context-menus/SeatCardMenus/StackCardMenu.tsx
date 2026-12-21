@@ -12,6 +12,7 @@ import PayCostDialog from '../../ui/PlayerBoard/PayCostDialog';
 import { useCardSupportQuery } from '../../ui/GameBoardCell/useCardSupportCommands';
 import { fetchAdvertisedAltCosts, kickerOptionsFromText, withAdvertisedAltCost } from '../../ui/PlayerBoard/kickerOptions';
 import { usePayCost } from '../../ui/PlayerBoard/usePayCost';
+import { faceDownCloneSource } from '../../ui/PlayerBoard/battlefieldSelectionOps';
 import type { SeatMoveDestination } from '../../ui/PlayerBoard/playerBoard.types';
 import { usePlayerSeatContext } from '../../ui/PlayerBoard/PlayerSeatContext';
 import { describeLandSearchTarget, resolveLandRampSpellSpec } from '../../ui/SeatCard/landSearchRules';
@@ -120,7 +121,8 @@ export default function StackCardMenu() {
                     if (!Number.isFinite(Number(sc.id))) {
                       continue;
                     }
-                    cardCommands.clone({
+                    // A face-down spell's copy is a nameless face-down 2/2; never send the hidden card (#644).
+                    cardCommands.clone(sc.faceDown ? faceDownCloneSource(0) : {
                       name: sc.name,
                       providerId: sc.scryfallId,
                       color: '',
@@ -275,7 +277,8 @@ export default function StackCardMenu() {
                   if (!Number.isFinite(Number(sc.id))) {
                     continue;
                   }
-                  cardCommands.clone({
+                  // A face-down spell's copy is a nameless face-down 2/2; never send the hidden card (#644).
+                  cardCommands.clone(sc.faceDown ? faceDownCloneSource(0) : {
                     name: sc.name,
                     providerId: sc.scryfallId,
                     color: '',

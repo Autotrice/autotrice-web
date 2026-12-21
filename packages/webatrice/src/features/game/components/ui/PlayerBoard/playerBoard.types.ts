@@ -240,6 +240,8 @@ export interface CardCloneSource {
   pt: string;
   annotation: string;
   y: number;
+  /** A copy of a face-down permanent is a nameless face-down 2/2 (CR 707.2, 708.2): name and providerId stay empty. */
+  faceDown?: boolean;
 }
 
 export interface CreateTokenRequest {
