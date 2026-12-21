@@ -1517,6 +1517,27 @@ describe('a cast the rules forbid (autotrice#2106)', () => {
     expect(ctx.incCounter).not.toHaveBeenCalled();
   });
 
+  it('closes an unwatched refusal once the spell has left the stack', async () => {
+    const ctx = setup({ mana: { g: 2 } });
+    castAroundGate(ctx, { from: 11, stackCardId: 205, name: 'Llanowar Elves', notices: [castRestricted('Llanowar Elves', 205)] });
+    await afterGrace();
+    expect(screen.getByTestId('cast-refused-panel')).toBeInTheDocument();
+
+    act(() => {
+      ctx.store.dispatch(games.Actions.cardMovedBetweenZones({
+        gameId: 1,
+        fromPlayerId: 1,
+        fromZone: ZoneName.STACK,
+        fromCardId: 205,
+        toPlayerId: 1,
+        toZone: ZoneName.HAND,
+        card: makeCard({ id: 230, name: 'Llanowar Elves' }),
+      }));
+    });
+
+    expect(screen.queryByTestId('cast-refused-panel')).not.toBeInTheDocument();
+  });
+
   it('does not open a second panel for a cast the gate already answered', async () => {
     const ctx = setup({ mana: { g: 2 } });
     const commit = commitWith(ctx, {
@@ -1541,9 +1562,10 @@ describe('a cast the rules forbid (autotrice#2106)', () => {
       notices: [
         castRestricted('Exalted Angel', 216),
         castRestricted('Llanowar Elves', 999),
-        castRestricted('Llanowar Elves', 205, 2),
       ],
     });
+    // Another player's notice about a card that is on the local stack.
+    castAroundGate(ctx, { from: 11, stackCardId: 205, name: 'Llanowar Elves', notices: [castRestricted('Llanowar Elves', 205, 2)] });
     await afterGrace();
 
     expect(screen.queryByTestId('cast-refused-panel')).not.toBeInTheDocument();

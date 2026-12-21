@@ -1447,6 +1447,19 @@ export function ManaCastGateProvider({
     }
   }, [serverPayCost, stackCardStillPresent, dismissServerPayCost]);
 
+  // An unwatched refusal says the spell is still on the stack: once it has left (resolved, countered, moved by hand),
+  // the panel has nothing left to say.
+  const unwatchedRefusalGone = useAppSelector((state) =>
+    gameId != null && castRefusal?.unwatched === true && castRefusal.stackCardId >= 0
+      ? games.Selectors.getZone(state, gameId, castRefusal.playerId, ZoneName.STACK)?.byId[castRefusal.stackCardId] == null
+      : false,
+  );
+  useEffect(() => {
+    if (unwatchedRefusalGone) {
+      keepRefusedCast();
+    }
+  }, [unwatchedRefusalGone, keepRefusedCast]);
+
   const liveSnapshot = useMemo(() => readCounterSnapshot(countersMap), [countersMap]);
   const livePoolKey = pending != null
     ? `${liveSnapshot.pool.W},${liveSnapshot.pool.U},${liveSnapshot.pool.B},${liveSnapshot.pool.R},`
