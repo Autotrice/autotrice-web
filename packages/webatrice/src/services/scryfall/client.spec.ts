@@ -8,7 +8,6 @@ import {
   SCRYFALL_COLLECTION_LIMIT,
   SCRYFALL_NAME_BATCH_WINDOW_MS,
   scryfallCardUrl,
-  scryfallNamedUrl,
   scryfallSearchUrl,
 } from './client';
 
@@ -27,10 +26,16 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+let clock = Date.now();
+const startClock = () => {
+  vi.useFakeTimers();
+  clock = Math.max(clock, Date.now() + 1000);
+  vi.setSystemTime(clock);
+};
+
 describe('URL builders', () => {
-  it('build the card, exact-name and search endpoints', () => {
+  it('build the card and search endpoints', () => {
     expect(scryfallCardUrl('0000-ab')).toBe('https://api.scryfall.com/cards/0000-ab');
-    expect(scryfallNamedUrl('Fire // Ice')).toBe('https://api.scryfall.com/cards/named?exact=Fire%20%2F%2F%20Ice');
     expect(scryfallSearchUrl('!"Opt"', 'unique=prints')).toBe(
       'https://api.scryfall.com/cards/search?q=!%22Opt%22&unique=prints',
     );
@@ -161,12 +166,6 @@ describe('fetchNamedCard', () => {
 
   // The scheduler's 500ms spacing is module state shared by the tests: each starts its fake clock where the last ended.
   const SETTLE_MS = SCRYFALL_NAME_BATCH_WINDOW_MS + 1000;
-  let clock = Date.now();
-  const startClock = () => {
-    vi.useFakeTimers();
-    clock = Math.max(clock, Date.now() + 1000);
-    vi.setSystemTime(clock);
-  };
 
   afterEach(() => {
     clock = Math.max(clock, Date.now());
@@ -234,6 +233,16 @@ describe('fetchNamedCard', () => {
     await expect(card).resolves.toEqual({ id: 'f', name: 'Fire // Ice' });
   });
 
+  it('matches the back face of a double-faced name', async () => {
+    startClock();
+    fetchMock.mockImplementation(() => respond({ data: [{ id: 'f', name: 'Fire // Ice' }] }));
+
+    const card = fetchNamedCard('Ice');
+    await vi.advanceTimersByTimeAsync(SETTLE_MS);
+
+    await expect(card).resolves.toEqual({ id: 'f', name: 'Fire // Ice' });
+  });
+
   it('splits 76 names into two collection calls of 75 and 1', async () => {
     startClock();
     answerByName();
@@ -263,7 +272,7 @@ describe('fetchNamedCard', () => {
 
 describe('fetchCollection after a network failure', () => {
   it('retries a thrown chunk after a pause, then leaves it out without failing the others', async () => {
-    vi.useFakeTimers();
+    startClock();
     fetchMock.mockImplementation((_url: string, init?: RequestInit) => (
       (JSON.parse(String(init?.body)) as { identifiers: unknown[] }).identifiers.length === 1
         ? respond({ data: [{ id: 'z', name: 'Card 75' }] })

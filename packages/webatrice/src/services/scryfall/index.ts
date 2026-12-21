@@ -13,7 +13,16 @@ export {
 } from './cardDetail';
 export { cleanScryfallName, isScryfallId } from './client';
 export {
+  getNameImagesVersion,
+  peekNameImageId,
+  rememberNameImage,
+  requestNameImage,
+  resetNameImagesForTests,
+  subscribeNameImages,
+} from './nameImages';
+export {
   CARD_BACK_URL,
+  PENDING_CARD_IMAGE_URL,
   getScryfallUrl,
   getScryfallUrlByExactName,
   getScryfallUrlById,

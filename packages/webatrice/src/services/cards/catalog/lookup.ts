@@ -5,6 +5,7 @@ import {
   fetchNamedCard,
   fetchPrintings,
 } from '../../scryfall/client';
+import { rememberNameImageFromLookup } from '../../scryfall/nameImages';
 import { throwIfAborted } from '../../scryfall/scheduler';
 import { bulkGetFromDexie, dexieToLookup, getFromDexie } from './dexieCardMapper';
 import {
@@ -60,7 +61,9 @@ export async function lookupCard(name: string, signal?: AbortSignal): Promise<Lo
 
   const result = mergeLookup(name, xmlLookup, scryfallLookup);
   const pins = await resolvePins([result], [scryfallCached, scryfallLookup], preferences, signal);
-  return applyPin(result, pins.get(result.name));
+  const pinned = applyPin(result, pins.get(result.name));
+  rememberNameImageFromLookup(name, pinned);
+  return pinned;
 }
 
 /**
@@ -223,7 +226,11 @@ export async function lookupCards(
     out.set(hint.name, refreshed ? applyPin(mergeHintedPrintingLookup(hint, entry.xml, refreshed), entry.pin) : entry.matchedLookup);
   }
 
-  return completePins(out, signal);
+  const completed = await completePins(out, signal);
+  for (const [name, result] of completed) {
+    rememberNameImageFromLookup(name, result);
+  }
+  return completed;
 }
 
 export function printingKey(hint: LookupHint): string {

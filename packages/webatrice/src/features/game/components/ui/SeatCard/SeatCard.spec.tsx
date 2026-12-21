@@ -5,6 +5,7 @@ import { getSettings, settingsStore } from '../../../../../hooks/useSettings';
 import { useHighlightedAbilitySource } from '../abilitySourceHighlight';
 import { CardPreviewProvider, createCardPreviewStore } from '../CardPreviewContext';
 import Card from './SeatCard';
+import { rememberNameImage, resetNameImagesForTests } from '@app/services';
 
 const cardFaceRender = vi.hoisted(() => vi.fn());
 vi.mock('@app/hooks', async (importOriginal) => {
@@ -349,9 +350,11 @@ describe('SeatCard image', () => {
   });
 
   it('loads a name-only card by its exact name without the Token suffix', () => {
+    resetNameImagesForTests();
+    rememberNameImage('Rhino, Warrior', ID);
     const { container } = render(<Card name="Rhino, Warrior Token" />);
-    expect(imgSrc(container))
-      .toBe('https://api.scryfall.com/cards/named?exact=Rhino%2C%20Warrior&format=image&version=large');
+    expect(imgSrc(container)).toBe(`https://cards.scryfall.io/large/front/${ID[0]}/${ID[1]}/${ID}.jpg`);
+    resetNameImagesForTests();
   });
 
   it('marks an ability token with an "Ability: <source>" chip and hides the duplicate annotation', () => {
@@ -389,8 +392,11 @@ describe('SeatCard image', () => {
   });
 
   it('keeps a name that is only the word Token', () => {
+    resetNameImagesForTests();
+    rememberNameImage('Token', ID);
     const { container } = render(<Card name="Token" scryfallId="" />);
-    expect(imgSrc(container)).toBe('https://api.scryfall.com/cards/named?exact=Token&format=image&version=large');
+    expect(imgSrc(container)).toBe(`https://cards.scryfall.io/large/front/${ID[0]}/${ID[1]}/${ID}.jpg`);
+    resetNameImagesForTests();
   });
 });
 

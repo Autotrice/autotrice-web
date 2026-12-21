@@ -10,7 +10,8 @@ vi.mock('../../dexie', () => ({ dexieService: {
   cards: { get: vi.fn(), bulkGet: vi.fn() },
   scryfallCache: { get: vi.fn(), bulkGet: vi.fn(), put: vi.fn(), bulkPut: vi.fn() },
 } }));
-vi.mock('../../scryfall/client', () => ({
+vi.mock('../../scryfall/client', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../scryfall/client')>(),
   fetchCollection: vi.fn(), fetchNamedCard: vi.fn(), fetchPrintings: vi.fn(), SCRYFALL_NAMED_RETRY_CAP: 50,
 }));
 

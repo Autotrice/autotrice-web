@@ -2,16 +2,20 @@ import { fireEvent, render, waitFor } from '@testing-library/react';
 import { games } from '@autotrice/data';
 import { CardDTO, resetPlaymatArtForTests, setPlaymatArtFetcher } from '@app/services';
 import { cardDataPreferencesStore } from '@app/hooks';
+import { rememberNameImage, resetNameImagesForTests } from '@app/services';
 import PlaymatImage from './PlaymatImage';
 
+const ISLAND = '3aeebaf5-8c7d-4636-9e82-8c27447861f7';
 const playmat = { cardName: 'Island', cardProviderId: 'preferred', params: games.DEFAULT_PLAYMAT_PARAMS };
 beforeEach(async () => {
+  resetNameImagesForTests();
+  rememberNameImage('Island', ISLAND);
   await cardDataPreferencesStore.whenReady();
   cardDataPreferencesStore.setValue({ pictureUrlTemplates: ['https://images.test/!set:uuid!.jpg'],
     setPreferences: new Map(), setLongNames: new Map() });
 });
 
-const ART_CROP_BY_NAME = 'https://api.scryfall.com/cards/named?exact=Island&format=image&version=art_crop';
+const ART_CROP_BY_NAME = `https://cards.scryfall.io/art_crop/front/${ISLAND[0]}/${ISLAND[1]}/${ISLAND}.jpg`;
 const HOOF = '276f5cee-a501-4658-bd4d-7a044bf1ccbc';
 
 it('shows the Scryfall art crop first, then the configured source and printing, then hides exhausted images', async () => {
@@ -24,7 +28,7 @@ it('shows the Scryfall art crop first, then the configured source and printing, 
   fireEvent.error(container.querySelector('img')!);
   expect(container.querySelector('img')).toHaveAttribute('src', 'https://images.test/old.jpg');
   fireEvent.error(container.querySelector('img')!);
-  expect(container.querySelector('img')!.src).toContain('cards/named?exact=Island');
+  expect(container.querySelector('img')!.src).toContain(`large/front/${ISLAND[0]}/${ISLAND[1]}/${ISLAND}.jpg`);
   fireEvent.error(container.querySelector('img')!);
   expect(container.querySelector('img')).toBeNull();
 });

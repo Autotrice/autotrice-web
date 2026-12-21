@@ -1,5 +1,6 @@
 import { act, render, screen } from '@testing-library/react';
 
+import { rememberNameImage, resetNameImagesForTests } from '@app/services';
 import { lookupCardsCached } from '../../../../../services/cards/catalog/lookup';
 import { CardPreviewProvider, createCardPreviewStore } from '../CardPreviewContext';
 import { BigCardPreview } from './BigCardPreview';
@@ -19,6 +20,8 @@ function renderOpenOn(card: { name: string; scryfallId?: string }) {
   return document.body.querySelector('img')?.getAttribute('src');
 }
 
+const NAME_ID = '7aeebaf5-8c7d-4636-9e82-8c27447861f7';
+
 describe('BigCardPreview image', () => {
   beforeEach(() => {
     vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
@@ -34,8 +37,11 @@ describe('BigCardPreview image', () => {
   });
 
   it('zooms a name-only card by its name without the Token suffix', () => {
+    resetNameImagesForTests();
+    rememberNameImage('Rhino, Warrior', NAME_ID);
     expect(renderOpenOn({ name: 'Rhino, Warrior Token' }))
-      .toBe('https://api.scryfall.com/cards/named?exact=Rhino%2C%20Warrior&format=image&version=large');
+      .toBe(`https://cards.scryfall.io/large/front/7/a/${NAME_ID}.jpg`);
+    resetNameImagesForTests();
   });
 
   it('shows the card\'s live P/T over the printing\'s', async () => {

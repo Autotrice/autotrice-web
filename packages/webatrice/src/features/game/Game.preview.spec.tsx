@@ -5,6 +5,7 @@ import { makeCard } from '@autotrice/data/testing';
 import { createMockWebClient, renderWithProviders } from '../../__test-utils__';
 import { lookupCard, lookupCards } from '../../services/cards/catalog/lookup';
 import { buildSeatGameState, cardEl, chooseMenuPath, openContextMenu, type SeatGameSpec } from './__test-utils__/seatFixtures';
+import { PENDING_CARD_IMAGE_URL } from '../../services';
 import Game from './Game';
 
 vi.mock('../../hooks/useSettings');
@@ -56,7 +57,7 @@ describe('Game card preview', () => {
     fireEvent.mouseEnter(face!);
 
     expect(previewImages().map((img) => img.getAttribute('src'))).toEqual([
-      expect.stringContaining(`exact=${encodeURIComponent('Lightning Bolt')}`),
+      PENDING_CARD_IMAGE_URL,
     ]);
   });
 
@@ -121,7 +122,7 @@ describe('Game card preview', () => {
     chooseMenuPath('View related cards', 'Spark Elemental');
 
     expect(previewImages().map((img) => img.getAttribute('src'))).toEqual([
-      expect.stringContaining(`exact=${encodeURIComponent('Spark Elemental')}`),
+      PENDING_CARD_IMAGE_URL,
     ]);
     for (const send of Object.values(webClient.request.game)) {
       expect(send).not.toHaveBeenCalled();
@@ -155,7 +156,7 @@ describe('Game card preview', () => {
     chooseMenuPath('View related cards', 'Spark Elemental');
 
     expect(previewImages().map((img) => img.getAttribute('src'))).toEqual([
-      expect.stringContaining(`exact=${encodeURIComponent('Spark Elemental')}`),
+      PENDING_CARD_IMAGE_URL,
     ]);
   });
 });
