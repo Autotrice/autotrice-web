@@ -1,6 +1,9 @@
+import { create } from '@bufbuild/protobuf';
 import { act, fireEvent, screen } from '@testing-library/react';
 import { games, type Enriched, type LogDescriptor } from '@autotrice/data';
-import { Event_GameLogNotice_NoticeType, Response_ResponseCode } from '@autotrice/sockatrice/generated';
+import {
+  Event_GameLogNotice_NoticeType, Response_ResponseCode, ServerInfo_PromptSchema,
+} from '@autotrice/sockatrice/generated';
 
 import { createMockWebClient, renderWithProviders } from '../../../../__test-utils__';
 import { buildSeatGameState, type SeatGameSpec } from '../../__test-utils__/seatFixtures';
@@ -19,7 +22,9 @@ const message = (descriptor: LogDescriptor, timeReceived = 1): Enriched.GameMess
   playerId: 1, message: descriptor.kind, descriptor, timeReceived, kind: 'event',
 });
 
-function renderHistory(history: Enriched.ResolveHistoryEntry[], messages: Enriched.GameMessage[] = [], judge = false) {
+function renderHistory(
+  history: Enriched.ResolveHistoryEntry[], messages: Enriched.GameMessage[] = [], judge = false, pausedCaster?: number,
+) {
   const preloadedState = buildSeatGameState(SPEC);
   const game = preloadedState.games.games[1];
   game.started = true;
@@ -28,6 +33,12 @@ function renderHistory(history: Enriched.ResolveHistoryEntry[], messages: Enrich
   game.resolveHistory = history;
   game.messages = messages;
   game.turnNumber = 3;
+  if (pausedCaster != null) {
+    game.serverPrompt = {
+      prompt: create(ServerInfo_PromptSchema, { promptId: 7, casterPlayerId: pausedCaster, responderPlayerId: pausedCaster }),
+      timeReceived: Date.now(),
+    };
+  }
   const webClient = createMockWebClient();
   const utils = renderWithProviders(
     <GameIdProvider value={1}><UndoHistory /></GameIdProvider>,
@@ -82,6 +93,21 @@ describe('UndoHistory', () => {
     expect(screen.getByTestId('undo-to-here-2')).toBeDisabled();
     fireEvent.click(screen.getByTestId('undo-to-here-2'));
     expect(webClient.request.game.undoResolve).not.toHaveBeenCalled();
+  });
+
+  it('while my resolve is paused, the newest row of mine sends the bare undo that takes it back', () => {
+    const { webClient } = renderHistory([entry(1, 'Bolt'), entry(2, 'Opt')], [], false, 1);
+    open();
+    fireEvent.click(screen.getByTestId('undo-latest'));
+    expect(webClient.request.game.undoResolve).toHaveBeenCalledTimes(1);
+    expect(webClient.request.game.undoResolve).toHaveBeenCalledWith(1);
+  });
+
+  it('an opponent\'s paused resolve does not switch the newest row to the bare undo', () => {
+    const { webClient } = renderHistory([entry(1, 'Bolt'), entry(2, 'Opt')], [], false, 2);
+    open();
+    fireEvent.click(screen.getByTestId('undo-latest'));
+    expect(webClient.request.game.undoResolve).toHaveBeenCalledWith(1, 2, expect.any(Object));
   });
 
   it('re-checks the range on confirm: an opponent record that arrives during the confirm blocks it', () => {

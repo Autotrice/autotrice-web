@@ -72,6 +72,16 @@ describe('buildUndoTimeline', () => {
     expect(anchored).toEqual([[1, true], [2, false], [3, false]]);
   });
 
+  it('anchors a spell record only to its own controller\'s resolve line', () => {
+    // My public Bears resolved; the opponent's face-down Bears resolved with a hidden name.
+    const messages = [resolved('Bears'), msg({ kind: 'cardResolved', params: { actor, cardName: '' } }, 2)];
+    const rows = buildUndoTimeline(messages, [entry(1, 'Bears'), entry(2, 'Bears', 2)], 1);
+    const anchored = rows.flatMap((row) => (row.type === 'resolve' ? [[row.entry.id, row.anchored]] : []));
+    expect(anchored).toEqual([[1, true], [2, false]]);
+    const opponent = rows.find((row): row is Extract<UndoRow, { type: 'resolve' }> => row.type === 'resolve' && row.entry.id === 2)!;
+    expect(labelIsPublic(opponent, 1)).toBe(false);
+  });
+
   it('anchors nothing after a reload empties the log', () => {
     const rows = buildUndoTimeline([], [entry(1, 'Bolt'), entry(2, 'Opt')], 1);
     expect(rows.every((row) => row.type === 'resolve' && !row.anchored)).toBe(true);

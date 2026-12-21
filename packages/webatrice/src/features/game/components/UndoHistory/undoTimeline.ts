@@ -32,7 +32,7 @@ const FALLBACK_SIDE_ROWS = 5;
 const isResolveKind = (kind: string | undefined) =>
   kind === 'cardResolved' || kind === 'cardPartiallyResolved' || kind === 'combatDamageDealt';
 
-interface ResolveMark { index: number; combat: boolean; cardName: string; used: boolean }
+interface ResolveMark { index: number; playerId: number; combat: boolean; cardName: string; used: boolean }
 
 /**
  * Merges the server's resolve history with the local player's draws and mana actions into one chronological
@@ -58,10 +58,10 @@ export function buildUndoTimeline(
     switch (descriptor.kind) {
       case 'cardResolved':
       case 'cardPartiallyResolved':
-        resolveMarks.push({ index, combat: false, cardName: descriptor.params.cardName, used: false });
+        resolveMarks.push({ index, playerId: message.playerId, combat: false, cardName: descriptor.params.cardName, used: false });
         break;
       case 'combatDamageDealt':
-        resolveMarks.push({ index, combat: true, cardName: '', used: false });
+        resolveMarks.push({ index, playerId: message.playerId, combat: true, cardName: '', used: false });
         break;
       case 'resolveUndone': {
         const at = findLastIndex(resolveMarks, (mark) => !mark.combat && mark.cardName === descriptor.params.cardName);
@@ -116,8 +116,11 @@ export function buildUndoTimeline(
     let anchor: number | undefined;
     if (entry.kind !== 'stateBased') {
       const combat = entry.kind === 'combatDamage';
+      // A spell record only claims its own controller's line: an opponent's face-down "Bears" must not take the
+      // local player's earlier public "Bears" line (that would mark it anchored and show its name).
       const at = findLastIndex(resolveMarks, (mark) =>
-        !mark.used && mark.combat === combat && mark.index < newerAnchor && (combat || mark.cardName === entry.label));
+        !mark.used && mark.combat === combat && mark.index < newerAnchor
+        && (combat || (mark.cardName === entry.label && mark.playerId === entry.controllerPlayerId)));
       if (at >= 0) {
         resolveMarks[at].used = true;
         anchor = resolveMarks[at].index;

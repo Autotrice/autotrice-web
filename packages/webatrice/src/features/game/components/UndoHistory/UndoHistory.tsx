@@ -81,6 +81,9 @@ function UndoHistoryPanel({ gameId }: { gameId: number }) {
   const history = useAppSelector((state) => games.Selectors.getResolveHistory(state, gameId));
   const messages = useAppSelector((state) => games.Selectors.getMessages(state, gameId));
   const turnNumber = useAppSelector((state) => games.Selectors.getTurnNumber(state, gameId));
+  // A resolve of mine paused on a prompt: the server refuses to_record_id until it is answered or undone.
+  const myResolvePaused = useAppSelector((state) =>
+    games.Selectors.getServerPrompt(state, gameId)?.prompt.casterPlayerId === localPlayerId && localPlayerId != null);
   const { run, result, clearResult } = useUndoToPoint(gameId, commands);
   const [pendingTarget, setTarget] = useState<{ id: number; label: string; position: number; anchored: boolean } | null>(null);
 
@@ -105,11 +108,17 @@ function UndoHistoryPanel({ gameId }: { gameId: number }) {
     }
   };
   // The newest row undoes only its own record: to_record_id = its id, never a bare undo-latest that would hit
-  // whichever record is newest on the server when the command lands.
+  // whichever record is newest on the server when the command lands. The exception is my own paused resolve: the
+  // server refuses to_record_id then, and the bare undo takes the paused resolve back, as before.
   const undoNewest = (row: Extract<UndoRow, { type: 'resolve' }>) => {
-    if (row.entry.id === newestId && canUndoRange(history, row.entry.id, localPlayerId, isJudge)) {
-      clearResult();
-      setTarget(null);
+    if (row.entry.id !== newestId || !canUndoRange(history, row.entry.id, localPlayerId, isJudge)) {
+      return;
+    }
+    clearResult();
+    setTarget(null);
+    if (myResolvePaused && row.entry.controllerPlayerId === localPlayerId) {
+      commands?.undoLatest();
+    } else {
       run(row.entry.id);
     }
   };
