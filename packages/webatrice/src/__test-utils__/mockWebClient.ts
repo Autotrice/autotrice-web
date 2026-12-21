@@ -143,6 +143,7 @@ export function createMockWebClient() {
         incCardCounter: vi.fn(),
         drawCards: vi.fn(),
         undoDraw: vi.fn(),
+        undoMana: vi.fn(),
         createArrow: vi.fn(),
         deleteArrow: vi.fn(),
         createCounter: vi.fn(),

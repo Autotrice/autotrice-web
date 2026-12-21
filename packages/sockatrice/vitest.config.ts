@@ -32,9 +32,9 @@ export default defineConfig({
         statements: 95,
         functions: 95,
         lines: 95,
-        // Floor at develop's level (86.08% on 2026-12-20); the target is 95.
-        // Command-builder specs took the suite to 86.68% (1003/1157), so the
-        // ratchet moves to 86.5 without leaving a fragile margin.
+        // Floor at 86.5 (suite at 86.86% on 2026-12-20) keeps ~0.36% headroom
+        // so unrelated PRs don't trip CI on a small dip; the target is 95.
+        // The remaining branches sit mostly in commands/services, not events.
         branches: 86.5,
       },
     },
