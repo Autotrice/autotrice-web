@@ -32,6 +32,14 @@ describe('dumpZone', () => {
     expect(WebClient.instance.response.game.zoneViewRevealed).toHaveBeenCalledWith(7, 2, 'deck', cardList, true);
   });
 
+  it('defaults the params and the card list when the server sends a bare response', () => {
+    dumpZone(7, {});
+
+    lastOptions().onSuccess({});
+
+    expect(WebClient.instance.response.game.zoneViewRevealed).toHaveBeenCalledWith(7, -1, '', [], false);
+  });
+
   it('passes a supplied onError through as the command option and invokes it on a refusal', () => {
     const onError = vi.fn();
     dumpZone(7, { playerId: 1, zoneName: 'deck' }, onError);
