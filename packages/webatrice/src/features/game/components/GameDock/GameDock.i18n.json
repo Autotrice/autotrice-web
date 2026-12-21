@@ -6,7 +6,8 @@
       "log": "Chat & log",
       "players": "Players",
       "spectators": "Spectators",
-      "party": "Commander Party"
+      "party": "Commander Party",
+      "history": "History"
     },
     "players": "Players",
     "spectating": "Spectating",

@@ -191,6 +191,13 @@ describe('resolveHandOrZoneCardMenu', () => {
     expect(vi.mocked(deps.moveCards!).mock.calls.map((call) => call[1])).toEqual([[21], [20]]);
   });
 
+  it('plays an Island to the battlefield, not the stack, before its card metadata has loaded (#2071)', () => {
+    const deps = makeDeps({ playToStack: true, menu: handMenu('10'), cardMeta: () => undefined });
+    click(itemsOf(deps), 'Play');
+    expect(deps.moveCards).toHaveBeenCalledWith(ZoneName.HAND, [10], { zone: ZoneName.TABLE, index: 'end', row: 2 });
+    expect(deps.moveCards).not.toHaveBeenCalledWith(ZoneName.HAND, [10], expect.objectContaining({ zone: ZoneName.STACK }));
+  });
+
   it('honours playToStack for menu Play while lands and face-down cards stay on the table', () => {
     const deps = makeDeps({ playToStack: true, handSelection: { zone: 'hand', ids: new Set(['10', '11']) } });
     click(itemsOf(deps), 'Play');
@@ -319,6 +326,18 @@ describe('playCardMove', () => {
     // a land misfiled in the spell row still is a land play
     expect(playCardMove(1, { typeLine: 'Legendary Land', tableRow: 3 }, { playToStack: true }).to)
       .toEqual({ zone: ZoneName.TABLE, index: 'end', row: 1 });
+  });
+
+  it('plays a basic land by its name before its metadata loads, and still casts other cards (#2071)', () => {
+    // a basic land is a land by name, in the land row, with no metadata at all
+    expect(playCardMove(1, undefined, { playToStack: true, cardName: 'Island' }).to)
+      .toEqual({ zone: ZoneName.TABLE, index: 'end', row: 2 });
+    expect(playCardMove(1, undefined, { playToStack: true, cardName: 'Snow-Covered Forest' }).to)
+      .toEqual({ zone: ZoneName.TABLE, index: 'end', row: 2 });
+    // any other card without metadata is still cast, as before
+    expect(playCardMove(1, undefined, { playToStack: true, cardName: 'Unknown Card' }).to.zone).toBe(ZoneName.STACK);
+    // known non-lands still go to the stack
+    expect(playCardMove(1, { typeLine: 'Instant' }, { cardName: 'Island' }).to).toEqual({ zone: ZoneName.STACK, index: 'end' });
   });
 
   it('lands a face-up card with its printed P/T, tapped when cipt', () => {
