@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { create } from '@bufbuild/protobuf';
 import { server } from '@autotrice/data';
-import { makeGameEntry, makeGameInfo, makeState } from '@autotrice/data/testing';
+import { makeGameEntry, makeGameInfo } from '@autotrice/data/testing';
 import {
   Response_DeckListSchema,
   Response_DeckShareCreateSchema,
@@ -428,7 +428,7 @@ describe('Decks delete focus', () => {
     expect(fetchDraftableSets).not.toHaveBeenCalled();
   });
 
-  it('ignores a sealed Commander event the user only spectates', async () => {
+  it('counts a sealed Commander game even when the user only spectates', async () => {
     vi.mocked(fetchDraftableSets).mockClear();
     vi.mocked(fetchPrereleaseSets).mockClear();
     const watched = makeGameEntry({
@@ -441,14 +441,14 @@ describe('Decks delete focus', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Decks.list.newPrereleaseDeck' }));
 
     expect(await screen.findByRole('heading', { name: 'PrereleaseDeckDialog.title' })).toBeInTheDocument();
-    expect(fetchPrereleaseSets).toHaveBeenCalled();
-    expect(fetchDraftableSets).not.toHaveBeenCalled();
+    expect(fetchDraftableSets).toHaveBeenCalled();
+    expect(fetchPrereleaseSets).not.toHaveBeenCalled();
   });
 
   it.each([
-    ['a plain event', 4, false, 'fetchPrereleaseSets'],
-    ['a sealed Commander event', 12, true, 'fetchDraftableSets'],
-  ] as const)('with several events, follows the latest one: %s', async (_label, latestId, latestCommander, expected) => {
+    ['an older event is sealed Commander', 4, false],
+    ['the latest event is sealed Commander', 12, true],
+  ] as const)('with several events, any sealed Commander event decides: %s', async (_label, latestId, latestCommander) => {
     vi.mocked(fetchDraftableSets).mockClear();
     vi.mocked(fetchPrereleaseSets).mockClear();
     const older = makeGameEntry({
@@ -463,11 +463,8 @@ describe('Decks delete focus', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Decks.list.newPrereleaseDeck' }));
 
     expect(await screen.findByRole('heading', { name: 'PrereleaseDeckDialog.title' })).toBeInTheDocument();
-    const [used, unused] = expected === 'fetchDraftableSets'
-      ? [fetchDraftableSets, fetchPrereleaseSets]
-      : [fetchPrereleaseSets, fetchDraftableSets];
-    expect(used).toHaveBeenCalled();
-    expect(unused).not.toHaveBeenCalled();
+    expect(fetchDraftableSets).toHaveBeenCalled();
+    expect(fetchPrereleaseSets).not.toHaveBeenCalled();
   });
 
   // The store fallback must not displace the explicit links: each still opens the Commander builder
@@ -504,19 +501,18 @@ describe('Decks prerelease commander mode', () => {
   interface GameSpec {
     gameId: number;
     sealedCommander?: boolean;
-    prereleaseEvent?: boolean;
-    spectator?: boolean;
   }
 
   function renderDecks({ gameSpecs = [], route = '/decks' }: { gameSpecs?: GameSpec[]; route?: string } = {}) {
-    const games = Object.fromEntries(gameSpecs.map(({
-      gameId, sealedCommander = false, prereleaseEvent = true, spectator = false,
-    }) => [
+    // Start from connectedState and set the game entries on top, so the rest of the games slice
+    // (pings and anything joinedGame reads) stays as the store normally has it.
+    const games = connectedState.games ?? { games: {}, pings: {} };
+    const entries = Object.fromEntries(gameSpecs.map(({ gameId, sealedCommander = false }) => [
       gameId,
-      makeGameEntry({ spectator, info: makeGameInfo({ gameId, sealedCommander, prereleaseEvent }) }),
+      makeGameEntry({ info: makeGameInfo({ gameId, sealedCommander }) }),
     ]));
     return renderWithProviders(<Decks />, {
-      preloadedState: { ...connectedState, games: makeState({ games }) },
+      preloadedState: { ...connectedState, games: { ...games, games: { ...games.games, ...entries } } },
       route,
     });
   }
@@ -547,24 +543,14 @@ describe('Decks prerelease commander mode', () => {
   });
 
   it.each([
-    ['a spectated sealed-Commander event', { gameId: 1, sealedCommander: true, spectator: true }],
-    ['a sealed-Commander game that is not a prerelease event', { gameId: 1, sealedCommander: true, prereleaseEvent: false }],
-  ] as const)('ignores %s', async (_label, gameSpec) => {
-    renderDecks({ gameSpecs: [gameSpec] });
-    openNewPrerelease();
-    expect(await screen.findByText('PrereleaseDeckDialog.intro')).toBeInTheDocument();
-    expect(setPoolMocks.fetchPrereleaseSets).toHaveBeenCalled();
-    expect(setPoolMocks.fetchDraftableSets).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    ['the newest event is not Commander', [{ gameId: 1, sealedCommander: true }, { gameId: 2, sealedCommander: false }], false],
-    ['the newest event is Commander', [{ gameId: 1, sealedCommander: false }, { gameId: 2, sealedCommander: true }], true],
-  ] as const)('follows the latest played event when %s', async (_label, gameSpecs, commander) => {
+    ['an older event is sealed Commander', [{ gameId: 1, sealedCommander: true }, { gameId: 2, sealedCommander: false }]],
+    ['a newer event is sealed Commander', [{ gameId: 1, sealedCommander: false }, { gameId: 2, sealedCommander: true }]],
+  ] as const)('opens Commander mode when any sealed-Commander game is in the store: %s', async (_label, gameSpecs) => {
     renderDecks({ gameSpecs: [...gameSpecs] });
     openNewPrerelease();
-    expect(await screen.findByText(commander ? 'PrereleaseDeckDialog.introCommander' : 'PrereleaseDeckDialog.intro'))
-      .toBeInTheDocument();
+    expect(await screen.findByText('PrereleaseDeckDialog.introCommander')).toBeInTheDocument();
+    expect(setPoolMocks.fetchDraftableSets).toHaveBeenCalled();
+    expect(setPoolMocks.fetchPrereleaseSets).not.toHaveBeenCalled();
   });
 
   it.each([
