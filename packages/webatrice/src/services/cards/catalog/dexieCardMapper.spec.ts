@@ -54,7 +54,7 @@ describe('dexieToLookup', () => {
     expect(dexieToLookup(xmlCard({ set: sets })).printings.map((p) => [p.set, p.imageUri])).toEqual([
       ['A', 'https://mirror/a.jpg'],
       ['B', 'https://mirror/b.jpg'],
-      ['C', 'https://api.scryfall.com/cards/0f1a2b3c-0000-4000-8000-000000000001?format=image&version=small'],
+      ['C', 'https://cards.scryfall.io/small/front/0/f/0f1a2b3c-0000-4000-8000-000000000001.jpg'],
       [undefined, undefined],
     ]);
   });

@@ -128,7 +128,7 @@ describe('useSeatCardMetadata', () => {
       ],
     });
     expect(images).toEqual([
-      'https://api.scryfall.com/cards/be4a0000-0000-4000-8000-00000000000b?format=image&version=large',
+      'https://cards.scryfall.io/large/front/b/e/be4a0000-0000-4000-8000-00000000000b.jpg',
       'https://api.scryfall.com/cards/named?exact=Maker&format=image&version=large',
     ]);
     ImageSpy.mockRestore();

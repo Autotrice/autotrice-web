@@ -112,7 +112,9 @@ export function gameChangerNote({
 
 export function artCropUrl(url: string | undefined): string | undefined {
   if (url && url.includes('cards.scryfall.io')) {
-    return url.replace(/(cards\.scryfall\.io\/)(small|normal|large|png|border_crop)(\/)/i, '$1art_crop$3');
+    return url
+      .replace(/(cards\.scryfall\.io\/)(small|normal|large|png|border_crop)(\/)/i, '$1art_crop$3')
+      .replace(/(cards\.scryfall\.io\/art_crop\/[^?]*)\.png(?=\?|$)/i, '$1.jpg');
   }
   return url;
 }

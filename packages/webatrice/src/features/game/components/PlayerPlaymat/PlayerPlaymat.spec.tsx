@@ -55,7 +55,7 @@ describe('PlayerPlaymat', () => {
   it('loads the art crop of the announced printing, hidden until it can be cropped', async () => {
     render();
     await waitFor(() => expect(image()).not.toBeNull());
-    expect(image()).toHaveAttribute('src', expect.stringContaining(`/cards/${ISLAND_ID}?format=image&version=art_crop`));
+    expect(image()).toHaveAttribute('src', expect.stringContaining(`art_crop/front/${ISLAND_ID[0]}/${ISLAND_ID[1]}/${ISLAND_ID}.jpg`));
     expect(image().style.visibility).toBe('hidden');
   });
 
@@ -107,11 +107,11 @@ it('uses configured image sources and retries them on the battlefield', async ()
     setPreferences: new Map(), setLongNames: new Map() });
   vi.spyOn(CardDTO, 'get').mockResolvedValue(undefined);
   render();
-  await waitFor(() => expect(image().src).toContain(`/cards/${ISLAND_ID}?format=image&version=art_crop`));
+  await waitFor(() => expect(image().src).toContain(`art_crop/front/${ISLAND_ID[0]}/${ISLAND_ID[1]}/${ISLAND_ID}.jpg`));
   fireEvent.error(image());
   expect(image().src).toContain('/cards/named?exact=Island&format=image&version=art_crop');
   fireEvent.error(image());
   expect(image()).toHaveAttribute('src', 'https://images.test/Island.jpg');
   fireEvent.error(image());
-  expect(image().src).toContain(`/cards/${ISLAND_ID}?format=image&version=large`);
+  expect(image().src).toContain(`large/front/${ISLAND_ID[0]}/${ISLAND_ID[1]}/${ISLAND_ID}.jpg`);
 });
