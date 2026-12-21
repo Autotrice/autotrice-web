@@ -12,6 +12,7 @@ import type { GameDialogs } from '../../../hooks/dialogs/gameDialogs.types';
 import { createPendingPointerStore } from '../../../hooks/pendingPointerStore';
 import type { PendingTargetPicker } from '../../../hooks/usePendingTarget';
 import { GameIdProvider } from '../GameIdContext';
+import { GameReadOnlyProvider } from '../GameReadOnlyContext';
 import { PendingTargetProvider } from '../PendingTargetContext';
 import {
   ClientStackResolverProvider,
@@ -49,12 +50,14 @@ function renderStack(
     clientResolver,
     pendingTarget,
     mutate,
+    readOnly,
   }: {
     mutate?: (state: ReturnType<typeof buildSeatGameState>) => void;
     stackOrder?: { playerId: number; cardId: number }[];
     openSeatCardMenu?: GameDialogs['openSeatCardMenu'];
     clientResolver?: ClientStackResolverFn;
     pendingTarget?: PendingTargetPicker;
+    readOnly?: boolean;
   } = {},
 ) {
   const preloadedState = buildSeatGameState(spec);
@@ -64,12 +67,14 @@ function renderStack(
   mutate?.(preloadedState);
   const webClient = createMockWebClient();
   const body = (
-    <GameIdProvider value={1}>
-      <ClientStackResolverProvider>
-        {clientResolver && <RegisterClientResolver resolver={clientResolver} />}
-        <SharedStackPanel />
-      </ClientStackResolverProvider>
-    </GameIdProvider>
+    <GameReadOnlyProvider value={readOnly ?? false}>
+      <GameIdProvider value={1}>
+        <ClientStackResolverProvider>
+          {clientResolver && <RegisterClientResolver resolver={clientResolver} />}
+          <SharedStackPanel />
+        </ClientStackResolverProvider>
+      </GameIdProvider>
+    </GameReadOnlyProvider>
   );
   const utils = renderWithProviders(
     pendingTarget ? <PendingTargetProvider value={pendingTarget}>{body}</PendingTargetProvider> : body,
@@ -310,6 +315,7 @@ describe('SharedStackPanel', () => {
 
     expect(screen.getByTestId('stack-group-badge').textContent).toBe('x30');
     expect(screen.getByTestId('stack-group-count').textContent).toBe('x30');
+    expect(screen.getByTestId('stack-group-merge')).toBeInTheDocument();
     expect(cardEl(90, 'stack').getAttribute('title')).toBe('Treasure watcher ×30: create a Treasure.');
     expect(cardEl(90, 'stack').getAttribute('aria-label')).toContain('30 grouped triggers');
     expect(screen.getByTestId('shared-stack').getAttribute('aria-label')).toContain('30');
@@ -333,7 +339,7 @@ describe('SharedStackPanel', () => {
     expect(screen.getByTestId('stack-group-detail').textContent).toContain('create a Treasure.');
   });
 
-  it('shows a plain trigger badge with no group count or group controls for a single offer', async () => {
+  it('shows a plain trigger badge and a merge button, but no group count or resolve controls, for a single offer', async () => {
     const single = makeCard({
       id: 91,
       name: 'Soulherder',
@@ -350,8 +356,86 @@ describe('SharedStackPanel', () => {
     expect(screen.getByTestId('stack-trigger-badge').textContent).toContain('Trigger');
     expect(screen.queryByTestId('stack-group-badge')).toBeNull();
     expect(screen.queryByTestId('stack-group-count')).toBeNull();
-    expect(screen.queryByTestId('stack-group-controls')).toBeNull();
+    expect(screen.queryByTestId('stack-group-expand')).toBeNull();
+    expect(screen.queryByTestId('stack-group-resolve-n')).toBeNull();
+    expect(screen.queryByTestId('stack-group-resolve-all')).toBeNull();
+    expect(screen.getByTestId('stack-group-merge')).toBeInTheDocument();
     expect(cardEl(91, 'stack').getAttribute('title')).toBeNull();
+  });
+
+  it('merges a single local trigger offer on click without resolving or moving it', async () => {
+    const offer = makeCard({
+      id: 92,
+      name: 'Watcher',
+      destroyOnZoneChange: true,
+      annotation: 'Trigger: draw a card.',
+    });
+    const { game } = renderStack({
+      localPlayerId: 1,
+      automateCardEffects: true,
+      seats: [{ playerId: 1, name: 'Alex', stack: [offer] }],
+    });
+    await act(async () => {});
+
+    fireEvent.click(screen.getByTestId('stack-group-merge'));
+    await waitFor(() => expect(game.resolveCard).toHaveBeenCalledTimes(1));
+    expect(game.resolveCard).toHaveBeenCalledWith(1, { cardId: 92, merge: true });
+    expect(game.moveCard).not.toHaveBeenCalled();
+  });
+
+  it('hides the merge button on a server ability token', async () => {
+    const ability = makeCard({
+      id: 93,
+      name: 'Test Elder',
+      destroyOnZoneChange: true,
+      abilityToken: true,
+      annotation: 'Trigger: create a token.',
+    });
+    renderStack({
+      localPlayerId: 1,
+      automateCardEffects: true,
+      seats: [{ playerId: 1, name: 'Alex', stack: [ability] }],
+    });
+    await act(async () => {});
+
+    expect(screen.queryByTestId('stack-group-merge')).toBeNull();
+  });
+
+  it('hides the merge button on an opponent-owned trigger offer', async () => {
+    const offer = makeCard({
+      id: 94,
+      name: 'Soulherder',
+      destroyOnZoneChange: true,
+      annotation: 'Trigger: draw a card.',
+    });
+    renderStack({
+      localPlayerId: 1,
+      automateCardEffects: true,
+      seats: [
+        { playerId: 1, name: 'Alex' },
+        { playerId: 2, name: 'Kess', stack: [offer] },
+      ],
+    });
+    await act(async () => {});
+
+    expect(screen.queryByTestId('stack-group-merge')).toBeNull();
+  });
+
+  it('hides the merge button when the game is read-only', async () => {
+    const offer = makeCard({
+      id: 95,
+      name: 'Watcher',
+      destroyOnZoneChange: true,
+      annotation: 'Trigger: draw a card.',
+    });
+    renderStack({
+      localPlayerId: 1,
+      automateCardEffects: true,
+      seats: [{ playerId: 1, name: 'Alex', stack: [offer] }],
+    }, { readOnly: true });
+    await act(async () => {});
+
+    expect(screen.queryByTestId('stack-group-merge')).toBeNull();
   });
 
   it('declines a trigger offer with the Decline button and does not let it be dragged (#119)', async () => {

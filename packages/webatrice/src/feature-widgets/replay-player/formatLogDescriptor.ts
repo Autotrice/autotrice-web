@@ -450,6 +450,14 @@ function renderOfferGroupStopped(
     : line('GameLog.offerGroupStopped.noReason', values);
 }
 
+function renderOffersMerged(params: LogParamsByKind['offersMerged'], context: LogContext): FormattedLog | null {
+  const { line, c } = context;
+  const values = { card: c(params.cardName), merged: n(params.merged), remaining: n(params.remaining) };
+  return params.merged === 1
+    ? line('GameLog.offersMerged.one', values)
+    : line('GameLog.offersMerged.message', values);
+}
+
 function renderShortcutDone(params: LogParamsByKind['shortcutDone'], context: LogContext): FormattedLog | null {
   const { line, c } = context;
   const card = c(params.cardName);
@@ -945,6 +953,7 @@ export function formatLogDescriptor(entry: LogDescriptor, t: TFunction): Formatt
     case 'auraAttached': return renderAuraAttached(entry.params, context)!;
     case 'phaseStop': return renderPhaseStop(entry.params, context)!;
     case 'offerGroupStopped': return renderOfferGroupStopped(entry.params, context)!;
+    case 'offersMerged': return renderOffersMerged(entry.params, context)!;
     case 'shortcutDone': return renderShortcutDone(entry.params, context)!;
     case 'shortcutRefused': return renderShortcutRefused(entry.params, context)!;
     case 'undoResolveFailed': return renderUndoResolveFailed(entry.params, context)!;

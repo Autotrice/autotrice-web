@@ -99,6 +99,9 @@ export interface LogParamsByKind {
   /** `cardName` is the grouped offer: `count` members resolved, `remaining` are still grouped on the token and
    *  `reason` why the loop stopped (a refusal, a prompt, a new offer, the token left). */
   offerGroupStopped: CardParams & { count: number; remaining: number; reason: string };
+  /** `cardName` is the surviving offer: `merged` offers were taken into its group, which now holds `remaining`
+   *  members. */
+  offersMerged: CardParams & { merged: number; remaining: number };
   /** `cardName` is the repeated command's card, `count` the iterations that ran and `reason` the stop cause with a
    *  before/after summary. One undo takes the whole run back. */
   shortcutDone: CardParams & { count: number; reason: string };

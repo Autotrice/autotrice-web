@@ -18,7 +18,7 @@ import { Actions } from './game.actions';
 import { gamesReducer } from './game.reducer';
 import { GamesState } from './game.interfaces';
 import { MAX_GAME_MESSAGES } from './game.reducer.helpers';
-import { formatCardResolved, formatPhaseStop, formatUndoDrawFailed } from './messageLog';
+import { formatCardResolved, formatOffersMerged, formatPhaseStop, formatUndoDrawFailed } from './messageLog';
 
 function baseState(overrides: Parameters<typeof makeGameEntry>[0] = {}): GamesState {
   return makeState({
@@ -130,6 +130,25 @@ describe('gameLogNotice formats through the message-log helpers', () => {
 
     expect(lastMessage(result)?.message).toBe(formatPhaseStop(state.games[1], 1, 3).text);
     expect(lastMessage(result)?.descriptor?.kind).toBe('phaseStop');
+  });
+
+  it('OFFERS_MERGED', () => {
+    const state = baseState();
+    const result = gamesReducer(state, notice(Event_GameLogNotice_NoticeType.OFFERS_MERGED, {
+      cardName: 'Watcher', value: 2, remaining: 3,
+    }));
+
+    expect(result.games[1].messages).toHaveLength(1);
+    expect(lastMessage(result)?.message).toBe(formatOffersMerged(state.games[1], 1, 'Watcher', 2, 3).text);
+    expect(lastMessage(result)?.descriptor).toMatchObject({
+      kind: 'offersMerged',
+      params: { cardName: 'Watcher', merged: 2, remaining: 3 },
+    });
+  });
+
+  it('drops an unrelated notice that has nothing to log', () => {
+    const state = baseState();
+    expect(gamesReducer(state, notice(Event_GameLogNotice_NoticeType.DIG_UNTIL)).games[1].messages).toHaveLength(0);
   });
 });
 
@@ -247,6 +266,7 @@ describe('gameLogNotice appends a line for every known notice', () => {
     ['LIBRARY_LOOKED', Event_GameLogNotice_NoticeType.LIBRARY_LOOKED, {}],
     ['AURA_ATTACHED', Event_GameLogNotice_NoticeType.AURA_ATTACHED, {}],
     ['OFFER_GROUP_STOPPED', Event_GameLogNotice_NoticeType.OFFER_GROUP_STOPPED, { remaining: 2 }],
+    ['OFFERS_MERGED', Event_GameLogNotice_NoticeType.OFFERS_MERGED, { value: 2, remaining: 3 }],
     ['SHORTCUT_DONE', Event_GameLogNotice_NoticeType.SHORTCUT_DONE, {}],
     ['SHORTCUT_REFUSED', Event_GameLogNotice_NoticeType.SHORTCUT_REFUSED, {}],
     ['UNDO_RESOLVE_FAILED', Event_GameLogNotice_NoticeType.UNDO_RESOLVE_FAILED, {}],

@@ -23,6 +23,8 @@
     "groupExpand": "Show {count} triggers",
     "groupCollapse": "Hide triggers",
     "groupDetail": "{count} identical triggers: {text}",
+    "mergeOffers": "Merge offers",
+    "mergeOffersTitle": "Merge this offer with the other offers of the same trigger",
     "declineCard": "Decline {card}"
   }
 }

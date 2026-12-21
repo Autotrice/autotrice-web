@@ -52,6 +52,7 @@ import {
   formatAuraAttached,
   formatPhaseStop,
   formatOfferGroupStopped,
+  formatOffersMerged,
   formatShortcutDone,
   formatShortcutRefused,
   formatUndoResolveFailed,
@@ -355,6 +356,13 @@ export const chatReducers = {
           formatOfferGroupStopped(
             game, playerId, noticeCardName(details), details?.value ?? 0, details?.remaining ?? 0,
             details?.reason ?? ''),
+          time);
+        break;
+      case Event_GameLogNotice_NoticeType.OFFERS_MERGED:
+        pushEventMessage(
+          game, playerId,
+          formatOffersMerged(
+            game, playerId, noticeCardName(details), details?.value ?? 0, details?.remaining ?? 0),
           time);
         break;
       case Event_GameLogNotice_NoticeType.SHORTCUT_DONE:

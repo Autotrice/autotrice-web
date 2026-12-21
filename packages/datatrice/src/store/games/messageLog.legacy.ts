@@ -581,6 +581,13 @@ function renderOfferGroupStopped(params: LogParamsByKind['offerGroupStopped']): 
     : L`${card}: ${n(params.count)} resolved, ${n(params.remaining)} still grouped.`;
 }
 
+function renderOffersMerged(params: LogParamsByKind['offersMerged']): LegacyLogText | null {
+  const card = c(params.cardName);
+  return params.merged === 1
+    ? L`Merged ${n(params.merged)} offer of ${card} (${n(params.remaining)} total).`
+    : L`Merged ${n(params.merged)} offers of ${card} (${n(params.remaining)} total).`;
+}
+
 function renderShortcutDone(params: LogParamsByKind['shortcutDone']): LegacyLogText | null {
   const card = c(params.cardName);
   if (params.count === 1) {
@@ -1027,6 +1034,7 @@ export function renderLegacyLog(entry: LogDescriptor): LegacyLogText {
     case 'auraAttached': return renderAuraAttached(entry.params)!;
     case 'phaseStop': return renderPhaseStop(entry.params)!;
     case 'offerGroupStopped': return renderOfferGroupStopped(entry.params)!;
+    case 'offersMerged': return renderOffersMerged(entry.params)!;
     case 'shortcutDone': return renderShortcutDone(entry.params)!;
     case 'shortcutRefused': return renderShortcutRefused(entry.params)!;
     case 'undoResolveFailed': return renderUndoResolveFailed(entry.params)!;

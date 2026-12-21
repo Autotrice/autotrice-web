@@ -173,6 +173,8 @@ const cases: [LogDescriptor, string][] = [
   [{ kind: 'phaseStop', params: { actor, phase: 3 } }, 'Alice has a stop set for the first main phase.'],
   [{ kind: 'offerGroupStopped', params: { actor, cardName: 'Soulherder', count: 2, remaining: 3, reason: 'a refusal' } },
     'Soulherder: 2 resolved, 3 still grouped (a refusal)'],
+  [{ kind: 'offersMerged', params: { actor, cardName: 'Watcher', merged: 2, remaining: 3 } },
+    'Merged 2 offers of Watcher (3 total).'],
   [{ kind: 'shortcutDone', params: { actor, cardName: 'Top', count: 4, reason: 'hit the limit' } },
     'Shortcut: Top ran 4 times: hit the limit (one undo takes the whole run back)'],
   [{ kind: 'shortcutRefused', params: { actor, reason: 'not your turn' } }, 'Shortcut refused: not your turn'],
@@ -197,6 +199,18 @@ describe('translated game-log descriptors', () => {
     const result = formatLogDescriptor(descriptor, instance.t);
     expect(result.text).toBe(expected);
     expect(result.segments.map(segment => segment.text).join('')).toBe(expected);
+  });
+
+  it('highlights the card name in a merge line and uses the singular wording for one merged offer', async () => {
+    const instance = await translator();
+    const plural = formatLogDescriptor(
+      { kind: 'offersMerged', params: { actor, cardName: 'Watcher', merged: 2, remaining: 3 } }, instance.t);
+    expect(plural.text).toBe('Merged 2 offers of Watcher (3 total).');
+    expect(plural.segments.find((segment) => segment.kind === 'card')).toEqual({ kind: 'card', text: 'Watcher' });
+
+    const one = formatLogDescriptor(
+      { kind: 'offersMerged', params: { actor, cardName: 'Watcher', merged: 1, remaining: 3 } }, instance.t);
+    expect(one.text).toBe('Merged 1 offer of Watcher (3 total).');
   });
 
   it('shares every phase name with the phase track and translates unknown phases', async () => {
