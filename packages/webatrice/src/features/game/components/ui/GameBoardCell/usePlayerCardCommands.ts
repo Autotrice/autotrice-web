@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useStore } from 'react-redux';
 
 import { games } from '@autotrice/data';
@@ -9,6 +10,7 @@ import {
   Command_CreateToken_TargetMode,
   type ServerInfo_Card,
 } from '@autotrice/sockatrice/generated';
+import { usePushToast } from '@app/components';
 import { useAppDispatch, type RootState } from '@app/store';
 
 import { resolveCardTableRow, STACK_TABLE_ROW, tableRowToGridY } from '../../battlefield/Battlefield/cardPlacement';
@@ -25,6 +27,8 @@ export function usePlayerCardCommands(playerId: number, isLocal: boolean): Playe
   const dispatch = useAppDispatch();
   const store = useStore<RootState>();
   const reportFailure = useGameCommandFailure();
+  const pushToast = usePushToast();
+  const { t } = useTranslation();
 
   return useMemo(() => {
     if (gameId == null || readOnly) {
@@ -38,44 +42,68 @@ export function usePlayerCardCommands(playerId: number, isLocal: boolean): Playe
     const tableCard = (cardId: number) =>
       games.Selectors.getZone(store.getState(), gameId, playerId, ZoneName.TABLE)?.byId[cardId];
 
-    const commands: PlayerCardCommands = {
-      setTapped: (cardIds, tapped) => {
-        const attrValue = tapped ? '1' : '0';
-        const judgeTargetId = isLocal ? undefined : playerId;
-        for (const cardId of cardIds) {
-          const currentCard = tableCard(cardId);
-          if (currentCard == null || currentCard.tapped === tapped) {
-            if (judgeTargetId == null) {
-              setAttr(cardId, CardAttribute.AttrTapped, attrValue);
-            } else {
-              game.setCardAttr(
-                gameId,
-                { zone: ZoneName.TABLE, cardId, attribute: CardAttribute.AttrTapped, attrValue },
-                judgeTargetId,
-              );
-            }
-            continue;
+    const setTapped = (cardIds: number[], tapped: boolean) => {
+      const attrValue = tapped ? '1' : '0';
+      const judgeTargetId = isLocal ? undefined : playerId;
+      for (const cardId of cardIds) {
+        const currentCard = tableCard(cardId);
+        if (currentCard == null || currentCard.tapped === tapped) {
+          if (judgeTargetId == null) {
+            setAttr(cardId, CardAttribute.AttrTapped, attrValue);
+          } else {
+            game.setCardAttr(
+              gameId,
+              { zone: ZoneName.TABLE, cardId, attribute: CardAttribute.AttrTapped, attrValue },
+              judgeTargetId,
+            );
           }
-          const previousTapped = currentCard.tapped;
-          patchCard(cardId, { tapped });
-          const opKey = games.attrOpKey(playerId, cardId, CardAttribute.AttrTapped);
-          games.beginOptimistic(opKey, () => patchCard(cardId, { tapped: previousTapped }));
-          game.setCardAttr(
-            gameId,
-            { zone: ZoneName.TABLE, cardId, attribute: CardAttribute.AttrTapped, attrValue },
-            judgeTargetId,
-            {
-              onError: (responseCode, _raw, failure) => {
-                reportFailure(failure, responseCode);
-                games.rollbackOptimistic(opKey);
-              },
-            },
-          );
+          continue;
         }
-      },
+        const previousTapped = currentCard.tapped;
+        patchCard(cardId, { tapped });
+        const opKey = games.attrOpKey(playerId, cardId, CardAttribute.AttrTapped);
+        games.beginOptimistic(opKey, () => patchCard(cardId, { tapped: previousTapped }));
+        game.setCardAttr(
+          gameId,
+          { zone: ZoneName.TABLE, cardId, attribute: CardAttribute.AttrTapped, attrValue },
+          judgeTargetId,
+          {
+            onError: (responseCode, _raw, failure) => {
+              reportFailure(failure, responseCode);
+              games.rollbackOptimistic(opKey);
+            },
+          },
+        );
+      }
+    };
+
+    const commands: PlayerCardCommands = {
+      setTapped,
       resolve: (cardId) => game.resolveCard(gameId, { cardId }),
       undoResolve: () => game.undoResolve(gameId),
-      untapAll: () => setAttr(-1, CardAttribute.AttrTapped, '0'),
+      untapAll: () => {
+        const zone = games.Selectors.getZone(store.getState(), gameId, playerId, ZoneName.TABLE);
+        const tappedIds = zone?.order.filter((cardId) => zone.byId[cardId]?.tapped) ?? [];
+        setAttr(-1, CardAttribute.AttrTapped, '0');
+        if (tappedIds.length === 0) {
+          return;
+        }
+        pushToast(t('Game.toast.untappedAll', { count: tappedIds.length }), {
+          severity: 'info',
+          action: {
+            label: t('Game.toast.undoUntap'),
+            onSelect: () => {
+              // Only re-tap what is still on this table and still untapped: a card may have left
+              // the zone or been tapped again by hand since the snapshot.
+              const current = games.Selectors.getZone(store.getState(), gameId, playerId, ZoneName.TABLE);
+              const toRetap = tappedIds.filter((cardId) => current?.byId[cardId]?.tapped === false);
+              if (toRetap.length > 0) {
+                setTapped(toRetap, true);
+              }
+            },
+          },
+        });
+      },
       flip: (cardId, faceDown, options) => game.flipCard(gameId, {
         zone: ZoneName.TABLE,
         cardId,
@@ -190,5 +218,5 @@ export function usePlayerCardCommands(playerId: number, isLocal: boolean): Playe
       };
     }
     return commands;
-  }, [gameId, readOnly, webClient, dispatch, store, playerId, isLocal, reportFailure]);
+  }, [gameId, readOnly, webClient, dispatch, store, playerId, isLocal, reportFailure, pushToast, t]);
 }
