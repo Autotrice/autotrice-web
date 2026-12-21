@@ -28,7 +28,8 @@ export const ESCAPE_COMBAT = 40;
 export const ESCAPE_SELECTION = 20;
 
 // The MUI dialog root carries role="presentation"; the role="dialog" element is the paper inside it.
-const MUI_DIALOG_SELECTOR = '.MuiDialog-root';
+// A keepMounted dialog stays in the DOM while closed, marked MuiModal-hidden; skip it.
+const MUI_DIALOG_SELECTOR = '.MuiDialog-root:not(.MuiModal-hidden)';
 
 export interface EscapeOptions {
   /**
