@@ -13,6 +13,9 @@ import {
   Event_FlipCard,
   Event_GameLogNotice_NoticeType,
   Event_GameStateChanged,
+  Event_RewindApprovalAsked,
+  Event_RewindRequested,
+  Event_RewindResolved,
   Event_MoveCard,
   Event_RevealCards,
   Event_RollDie,
@@ -264,6 +267,18 @@ export class GameResponseImpl implements WebsocketTypes.IGameResponse {
 
   promptClosed(gameId: number, promptId: number): void {
     this.store.dispatch(GameActions.serverPromptClosed({ gameId, promptId }));
+  }
+
+  rewindRequested(gameId: number, data: Event_RewindRequested): void {
+    this.store.dispatch(GameActions.rewindRequested({ gameId, data }));
+  }
+
+  rewindApprovalAsked(gameId: number, data: Event_RewindApprovalAsked): void {
+    this.store.dispatch(GameActions.rewindApprovalAsked({ gameId, data }));
+  }
+
+  rewindResolved(gameId: number, data: Event_RewindResolved): void {
+    this.store.dispatch(GameActions.rewindResolved({ gameId, data }));
   }
 
   replayGameLoaded(gameId: number, gameInfo: ServerInfo_Game): void {

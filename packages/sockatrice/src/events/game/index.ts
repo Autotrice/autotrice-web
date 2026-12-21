@@ -49,6 +49,9 @@ import {
   Event_DraftState_ext,
   Event_PromptRequest_ext,
   Event_PromptClosed_ext,
+  Event_RewindRequested_ext,
+  Event_RewindApprovalAsked_ext,
+  Event_RewindResolved_ext,
 } from '../../generated';
 
 import type { GameEventMeta } from '../../types/WebSocketConfig';
@@ -74,6 +77,7 @@ import { resolveHistoryChanged } from './resolveHistoryChanged';
 import { drawOffer, matchScore, prereleasePairings, prereleaseStandings, prereleaseTradingWindow } from './prereleaseEvents';
 import { draftStarted, draftState } from './draftEvents';
 import { promptClosed } from './promptClosed';
+import { rewindApprovalAsked, rewindRequested, rewindResolved } from './rewindEvents';
 import { promptRequest } from './promptRequest';
 import { gameSay } from './gameSay';
 import { gameStateChanged } from './gameStateChanged';
@@ -150,4 +154,7 @@ export const GameEvents: GameExtensionRegistry = [
   makeGameEntry(Event_MatchScore_ext, matchScore),
   makeGameEntry(Event_PromptRequest_ext, promptRequest),
   makeGameEntry(Event_PromptClosed_ext, promptClosed),
+  makeGameEntry(Event_RewindRequested_ext, rewindRequested),
+  makeGameEntry(Event_RewindApprovalAsked_ext, rewindApprovalAsked),
+  makeGameEntry(Event_RewindResolved_ext, rewindResolved),
 ];

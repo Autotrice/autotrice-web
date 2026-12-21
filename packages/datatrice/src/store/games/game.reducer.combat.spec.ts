@@ -140,6 +140,7 @@ describe('resolve history reducers', () => {
   const read = (state: ReturnType<typeof stateWith>) => Selectors.getResolveHistory({ games: state }, 1);
   const entry = (id: number, label = 'Bolt') => ({
     id, label, kind: 'spell' as const, controllerPlayerId: 1, turn: 2, phase: 4,
+    activePlayerId: -1, groupId: 0, groupSize: 1, isStep: false,
   });
 
   it('stores the whole list and replaces it on each change', () => {
@@ -163,11 +164,50 @@ describe('resolve history reducers', () => {
       resolveHistory: [{ id: 3, label: 'Combat damage', kind: 1, controllerPlayerId: 2, turn: 5, phase: 6 }],
     });
     expect(gameInfoUpdateFrom(full)?.resolveHistory).toEqual([
-      { id: 3, label: 'Combat damage', kind: 'combatDamage', controllerPlayerId: 2, turn: 5, phase: 6 },
+      {
+        id: 3, label: 'Combat damage', kind: 'combatDamage', controllerPlayerId: 2, turn: 5, phase: 6,
+        activePlayerId: -1, groupId: 0, groupSize: 1, isStep: false,
+      },
     ]);
     const empty = create(Event_GameStateChangedSchema, { playerList: [player] });
     expect(gameInfoUpdateFrom(empty)?.resolveHistory).toEqual([]);
     const partial = create(Event_GameStateChangedSchema, { gameStarted: true });
     expect(gameInfoUpdateFrom(partial)?.resolveHistory).toBeUndefined();
+  });
+
+  it('reads the grouping fields and the ACTION and STEP kinds', () => {
+    const full = create(Event_GameStateChangedSchema, {
+      playerList: [create(ServerInfo_PlayerSchema, {})],
+      resolveHistory: [
+        { id: 1, label: 'Untap step', kind: 4, controllerPlayerId: -1, turn: 5, phase: 0, activePlayerId: 1, isStep: true },
+        { id: 2, label: 'Soul Warden', kind: 3, controllerPlayerId: 1, turn: 5, phase: 1, activePlayerId: 1, groupId: 9, groupSize: 3 },
+      ],
+    });
+    expect(gameInfoUpdateFrom(full)?.resolveHistory).toEqual([
+      {
+        id: 1, label: 'Untap step', kind: 'step', controllerPlayerId: -1, turn: 5, phase: 0,
+        activePlayerId: 1, groupId: 0, groupSize: 1, isStep: true,
+      },
+      {
+        id: 2, label: 'Soul Warden', kind: 'action', controllerPlayerId: 1, turn: 5, phase: 1,
+        activePlayerId: 1, groupId: 9, groupSize: 3, isStep: false,
+      },
+    ]);
+  });
+
+  it('a full-state sync mid-game replaces the history, turn and phase wholesale (the post-rewind resync)', () => {
+    let state = gamesReducer(stateWith(), Actions.resolveHistoryChanged({ gameId: 1, entries: [entry(1), entry(2, 'Opt')] }));
+    state = gamesReducer(state, Actions.gameInfoUpdated({ gameId: 1, gameStarted: true, turnNumber: 6, activePhase: 4 }));
+    const full = create(Event_GameStateChangedSchema, {
+      gameStarted: true,
+      turnNumber: 5,
+      activePhase: 2,
+      playerList: [create(ServerInfo_PlayerSchema, {})],
+      resolveHistory: [{ id: 1, label: 'Bolt', kind: 0, controllerPlayerId: 1, turn: 2, phase: 4 }],
+    });
+    state = gamesReducer(state, Actions.gameInfoUpdated({ gameId: 1, ...gameInfoUpdateFrom(full)! }));
+    expect(read(state).map((e) => e.id)).toEqual([1]);
+    expect(state.games[1].turnNumber).toBe(5);
+    expect(state.games[1].activePhase).toBe(2);
   });
 });

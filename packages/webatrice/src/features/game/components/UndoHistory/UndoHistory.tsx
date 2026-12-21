@@ -1,5 +1,5 @@
-import { RotateCcw } from 'lucide-react';
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronRight, RotateCcw } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { games, type Enriched } from '@autotrice/data';
@@ -12,23 +12,28 @@ import { useGameId } from '../ui/GameIdContext';
 import { useGameReadOnly } from '../ui/GameReadOnlyContext';
 import { GAME_FOCUS_RING } from '../ui/focusRing';
 import {
-  buildUndoTimeline,
-  canUndoRange,
-  firstRecordOfTurn,
-  impactIsEmpty,
-  undoImpact,
-  type UndoRow,
-} from './undoTimeline';
+  groupHistory,
+  rewindButtonLabel,
+  rewindRange,
+  type HistoryNode,
+  type PhaseGroup,
+  type TurnGroup,
+} from './historyGroups';
 import UndoRowShell from './UndoRowShell';
 import { useUndoToPoint, type UndoToPointResult } from './useUndoToPoint';
 
-const ROW_BUTTON = cx(
-  'flex h-6 shrink-0 items-center gap-1 rounded-ui-sm bg-accent/15 px-2 text-[11px] font-medium text-text-primary',
-  'hover:bg-accent/25 disabled:cursor-not-allowed disabled:opacity-50 board-motion transition-colors',
+const ACTION_BUTTON = cx(
+  'flex h-7 shrink-0 items-center gap-1 rounded-ui-sm border border-border-strong px-3 text-[12px] font-medium',
+  'text-text-primary hover:bg-bg-elevated disabled:cursor-not-allowed disabled:opacity-50 board-motion transition-colors',
   GAME_FOCUS_RING,
 );
 
-type ResolveRow = Extract<UndoRow, { type: 'resolve' }>;
+const HEADER_BUTTON = cx(
+  'flex min-w-0 flex-1 items-center gap-1.5 rounded-ui-sm px-2 py-1 text-left hover:bg-bg-elevated',
+  GAME_FOCUS_RING,
+);
+
+type TFn = ReturnType<typeof useTranslation>['t'];
 
 /**
  * Whether the dock offers the History tab: automated card effects on, the game started, and a seated player.
@@ -46,8 +51,9 @@ export function useUndoHistoryAvailable(): boolean {
 }
 
 /**
- * Content of the dock's History tab: the server's resolve records oldest first (newest at the bottom, like the
- * log) under turn and phase separators, each with "Rewind to here" behind a confirm that names what stays.
+ * Content of the dock's History tab: the server's history grouped as turn, phase or step, entries and trigger
+ * groups (oldest first, newest at the bottom). Any row picks a rewind point and highlights everything after it;
+ * the footer button sends the rewind, or asks the other players whose actions it would undo.
  */
 export default function UndoHistory() {
   const gameId = useGameId();
@@ -61,228 +67,361 @@ export default function UndoHistory() {
 function UndoHistoryList({ gameId }: { gameId: number }) {
   const { t } = useTranslation();
   const commands = useUndoHistoryCommands(gameId);
-  const { localPlayerId, isJudge } = useLocalIdentity();
+  const { localPlayerId } = useLocalIdentity();
   const history = useAppSelector((state) => games.Selectors.getResolveHistory(state, gameId));
-  const messages = useAppSelector((state) => games.Selectors.getMessages(state, gameId));
   const players = useAppSelector((state) => games.Selectors.getPlayers(state, gameId));
-  const turnNumber = useAppSelector((state) => games.Selectors.getTurnNumber(state, gameId));
   const { run, result, clearResult } = useUndoToPoint(gameId, commands);
-  const [pendingTarget, setTarget] = useState<{ id: number; label: string; position: number } | null>(null);
-  const endRef = useRef<HTMLLIElement | null>(null);
+  const [pickedId, setPickedId] = useState<number | null>(null);
+  const [turnOpen, setTurnOpen] = useState<Record<string, boolean>>({});
+  const [phaseOpen, setPhaseOpen] = useState<Record<string, boolean>>({});
+  const [groupOpen, setGroupOpen] = useState<Record<string, boolean>>({});
+  const endRef = useRef<HTMLDivElement | null>(null);
 
-  // The record may leave the history while the confirm is open (undone here or by another player).
-  const target = pendingTarget && history.some((entry) => entry.id === pendingTarget.id) ? pendingTarget : null;
-  // Draws and mana actions are ordered against resolve records by their log position, so they interleave.
-  const rows = useMemo(() => buildUndoTimeline(messages, history, localPlayerId), [messages, history, localPlayerId]);
-  const turnStart = firstRecordOfTurn(history, turnNumber);
-  const turnStartRow = turnStart
-    ? rows.find((row): row is ResolveRow => row.type === 'resolve' && row.entry.id === turnStart.id)
-    : undefined;
-  const localName = players?.[localPlayerId ?? -1]?.properties.userInfo?.name;
+  const turns = useMemo(() => groupHistory(history), [history]);
+  // The record may leave the history while it is picked (undone here or by another player).
+  const selectedId = pickedId != null && history.some((entry) => entry.id === pickedId) ? pickedId : null;
+  const range = useMemo(() => rewindRange(history, selectedId), [history, selectedId]);
+  const rangeIds = useMemo(() => new Set(range.map((entry) => entry.id)), [range]);
   const newestId = history.length > 0 ? history[history.length - 1].id : undefined;
-  const latestAllowed = newestId != null && canUndoRange(history, newestId, localPlayerId, isJudge);
+  const latestTurn = turns.length > 0 ? turns[turns.length - 1].key : undefined;
+
+  const nameOf = (playerId: number) => players?.[playerId]?.properties.userInfo?.name ?? `#${playerId}`;
+  const buttonLabel = rewindButtonLabel(range, localPlayerId, nameOf, {
+    rewind: t('UndoHistory.rewind'),
+    ask: (names) => t('UndoHistory.askRewind', { names: names.join(', ') }),
+  });
+  const selectedEntry = range[0];
+  const undoCount = range.filter((entry) => !entry.isStep).length;
 
   useEffect(() => {
     endRef.current?.scrollIntoView?.({ block: 'end' });
   }, [newestId]);
 
-  const ask = (row: ResolveRow) => {
+  const pick = (id: number) => {
     clearResult();
-    setTarget({ id: row.entry.id, label: entryLabel(row.entry, t), position: row.position });
+    setPickedId(id);
   };
-  const confirm = () => {
-    if (target) {
-      run(target.id);
-      setTarget(null);
+  const send = () => {
+    if (selectedId != null) {
+      run(selectedId);
+      setPickedId(null);
     }
   };
 
-  const impact = target ? undoImpact(messages, target.position, localPlayerId) : null;
-  const rangeCount = target ? history.filter((entry) => entry.id >= target.id).length : 0;
-  const turnStartAllowed = turnStart != null && canUndoRange(history, turnStart.id, localPlayerId, isJudge);
-
   return (
-    <div data-testid="undo-history-panel" className="flex min-h-0 flex-1 flex-col gap-1.5 p-2 text-[12px] text-text-primary">
-      <div className="flex shrink-0 items-center justify-between gap-2">
-        <h2 className="text-[10px] font-semibold uppercase tracking-widest text-text-muted">{t('UndoHistory.title')}</h2>
-        <span className="flex items-center gap-1">
-          <button
-            type="button"
-            data-testid="undo-latest"
-            className={ROW_BUTTON}
-            disabled={newestId == null || !latestAllowed}
-            title={newestId != null && !latestAllowed ? t('UndoHistory.notYours') : undefined}
-            onClick={() => commands?.undoLatest()}
-          >
-            {t('UndoHistory.undoLatest')}
-          </button>
-          <button
-            type="button"
-            data-testid="undo-to-turn-start"
-            className={ROW_BUTTON}
-            disabled={turnStart == null || !turnStartAllowed}
-            title={
-              turnStart == null
-                ? t('UndoHistory.noTurnRecord')
-                : !turnStartAllowed ? t('UndoHistory.notYours') : undefined
-            }
-            onClick={() => turnStartRow && ask(turnStartRow)}
-          >
-            <RotateCcw className="h-3 w-3" aria-hidden="true" />
-            {t('UndoHistory.undoToTurnStart')}
-          </button>
-        </span>
-      </div>
-
-      {target && impact && (
-        <div
-          data-testid="undo-history-confirm"
-          role="alertdialog"
-          className="shrink-0 rounded-ui-sm border border-amber-500/60 bg-amber-500/10 p-2"
-        >
-          <p className="font-medium">{t('UndoHistory.confirmTitle', { count: rangeCount, label: target.label })}</p>
-          <p className="mt-1 text-text-secondary">
-            {impactIsEmpty(impact)
-              ? t('UndoHistory.confirmNothingElse')
-              : t('UndoHistory.confirmKeeps', { items: impactItems(impact, t).join(', ') })}
-          </p>
-          {!impactIsEmpty(impact) && <p className="mt-1 text-[11px] text-text-muted">{t('UndoHistory.confirmKeepsNote')}</p>}
-          <div className="mt-1.5 flex gap-1.5">
-            <button type="button" data-testid="undo-history-confirm-yes" className={ROW_BUTTON} onClick={confirm}>
-              {t('UndoHistory.confirm')}
-            </button>
-            <button type="button" className={ROW_BUTTON} onClick={() => setTarget(null)}>
-              {t('UndoHistory.cancel')}
-            </button>
-          </div>
-        </div>
-      )}
+    <div data-testid="undo-history-panel" className="flex min-h-0 flex-1 flex-col text-[12px] text-text-primary">
+      <p className="shrink-0 px-3 py-2 text-text-secondary">{t('UndoHistory.hint')}</p>
 
       {result && (
         <p
           data-testid="undo-history-result"
           role="status"
-          className="shrink-0 rounded-ui-sm bg-bg-elevated p-1.5 text-text-secondary"
+          className="mx-2 mb-1.5 shrink-0 rounded-ui-sm bg-bg-elevated p-1.5 text-text-secondary"
         >
           {resultText(result, t)}
         </p>
       )}
 
-      {rows.length === 0 ? (
-        <p className="text-text-muted">{t('UndoHistory.empty')}</p>
+      {turns.length === 0 ? (
+        <p className="px-3 text-text-muted">{t('UndoHistory.empty')}</p>
       ) : (
-        <ol className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto" data-testid="undo-history-list">
-          {rows.map((row, index) => {
-            if (row.type !== 'resolve') {
-              const side = row.type === 'draw'
-                ? { text: t('UndoHistory.draw', { count: row.count }), action: t('UndoHistory.undoDraw'), run: () => commands?.undoDraw() }
-                : {
-                  text: row.cardName ? t('UndoHistory.mana', { card: row.cardName }) : t('UndoHistory.manaGeneric'),
-                  action: t('UndoHistory.undoMana'),
-                  run: () => commands?.undoMana(),
-                };
-              return (
-                <UndoRowShell
-                  key={row.key}
-                  kind={row.type}
-                  testId={`undo-row-${row.type}`}
-                  cardName={row.type === 'mana' ? row.cardName || undefined : undefined}
-                  actor={localName}
-                  disabled={!row.actionable}
-                  inRange={false}
-                >
-                  <span className="min-w-0 flex-1 truncate" title={side.text}>{side.text}</span>
-                  <button type="button" className={ROW_BUTTON} disabled={!row.actionable} onClick={side.run}>
-                    {side.action}
-                  </button>
-                </UndoRowShell>
-              );
-            }
-            const previous = rows.slice(0, index).reverse().find((r): r is ResolveRow => r.type === 'resolve')?.entry;
-            const { entry } = row;
-            const newTurn = previous?.turn !== entry.turn;
-            const newPhase = newTurn || previous?.phase !== entry.phase;
-            const phase = phaseText(entry.phase, t);
-            const allowed = canUndoRange(history, entry.id, localPlayerId, isJudge);
-            const caster = players?.[entry.controllerPlayerId]?.properties.userInfo?.name ?? `#${entry.controllerPlayerId}`;
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto" data-testid="undo-history-list">
+          {turns.map((turn) => {
+            const open = turnOpen[turn.key] ?? turn.key === latestTurn;
             return (
-              <Fragment key={row.key}>
-                {newPhase && (
-                  <li
-                    role="separator"
-                    data-testid={newTurn ? 'undo-turn-separator' : 'undo-phase-separator'}
-                    className={cx(
-                      'shrink-0 text-[10px] font-semibold uppercase leading-4 tracking-widest text-text-muted',
-                      newTurn ? 'mt-1 border-t border-border-subtle pt-1' : '',
-                    )}
-                  >
-                    {newTurn
-                      ? `${t('UndoHistory.turn', { turn: entry.turn })} · ${phase}`
-                      : phase}
-                  </li>
-                )}
-                <UndoRowShell
-                  testId={`undo-row-${entry.id}`}
-                  kind={entry.kind === 'spell' ? 'card' : 'other'}
-                  cardName={entry.kind === 'spell' ? entry.label : undefined}
-                  actor={caster}
-                  disabled={!allowed}
-                  inRange={target != null && entry.id >= target.id}
-                  rangeLabel={t('UndoHistory.willUndo')}
-                >
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate font-medium" title={entryLabel(entry, t)}>{entryLabel(entry, t)}</span>
-                    <span className="truncate text-[11px] text-text-secondary">
-                      {t('UndoHistory.rowMeta', {
-                        caster,
-                        turn: entry.turn,
-                        phase,
-                      })}
-                    </span>
-                  </span>
-                  <button
-                    type="button"
-                    data-testid={`undo-to-here-${entry.id}`}
-                    className={ROW_BUTTON}
-                    disabled={!allowed}
-                    title={allowed ? undefined : t('UndoHistory.notYours')}
-                    onClick={() => ask(row)}
-                  >
-                    {t('UndoHistory.rewindToHere')}
-                  </button>
-                </UndoRowShell>
-              </Fragment>
+              <section key={turn.key} data-testid={`undo-turn-${turn.turn}`} data-open={open ? 'true' : 'false'}>
+                <TurnHeader
+                  turn={turn}
+                  open={open}
+                  current={turn.key === latestTurn}
+                  inRange={rangeIds.has(turn.firstId)}
+                  activeName={turn.activePlayerId >= 0 ? nameOf(turn.activePlayerId) : undefined}
+                  isMe={turn.activePlayerId === localPlayerId}
+                  onToggle={() => setTurnOpen((prev) => ({ ...prev, [turn.key]: !open }))}
+                  onPick={() => pick(turn.firstId)}
+                  t={t}
+                />
+                {open && turn.phases.map((phase) => (
+                  <PhaseSection
+                    key={phase.key}
+                    phase={phase}
+                    open={phaseOpen[phase.key] ?? true}
+                    rangeIds={rangeIds}
+                    groupOpen={groupOpen}
+                    nameOf={nameOf}
+                    onToggle={() => setPhaseOpen((prev) => ({ ...prev, [phase.key]: !(prev[phase.key] ?? true) }))}
+                    onToggleGroup={(key) => setGroupOpen((prev) => ({ ...prev, [key]: !prev[key] }))}
+                    onPick={pick}
+                    t={t}
+                  />
+                ))}
+              </section>
             );
           })}
-          <li ref={endRef} aria-hidden="true" className="h-0" />
-        </ol>
+          <div ref={endRef} aria-hidden="true" className="h-0" />
+        </div>
+      )}
+
+      <div className="flex shrink-0 items-center gap-2 border-t border-border-subtle px-3 py-2.5">
+        <span data-testid="undo-history-note" className="min-w-0 flex-1 text-text-secondary">
+          {selectedEntry
+            ? t('UndoHistory.note', { label: pickedLabel(selectedEntry, t), count: undoCount })
+            : t('UndoHistory.nothingSelected')}
+        </span>
+        <button
+          type="button"
+          data-testid="undo-rewind"
+          className={ACTION_BUTTON}
+          disabled={selectedId == null}
+          onClick={send}
+        >
+          <RotateCcw className="h-3 w-3" aria-hidden="true" />
+          {buttonLabel}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+interface TurnHeaderProps {
+  turn: TurnGroup;
+  open: boolean;
+  current: boolean;
+  inRange: boolean;
+  activeName: string | undefined;
+  isMe: boolean;
+  onToggle: () => void;
+  onPick: () => void;
+  t: TFn;
+}
+
+function TurnHeader({ turn, open, current, inRange, activeName, isMe, onToggle, onPick, t }: TurnHeaderProps) {
+  return (
+    <div
+      data-in-range={inRange ? 'true' : undefined}
+      className={cx(
+        'flex items-center gap-1 border-t border-border-subtle bg-bg-sunken px-1 py-1 font-medium',
+        inRange && 'bg-warning/15 ring-1 ring-inset ring-warning',
+      )}
+    >
+      <ToggleChevron open={open} label={open ? t('UndoHistory.collapse') : t('UndoHistory.expand')} onToggle={onToggle} />
+      <button type="button" data-testid={`undo-turn-pick-${turn.turn}`} className={HEADER_BUTTON} onClick={onPick}>
+        <span>{t('UndoHistory.turn', { turn: turn.turn })}</span>
+        {activeName && <PlayerBadge name={activeName} highlight={isMe} />}
+        {activeName && <span className="font-normal text-text-secondary">{activeName}</span>}
+        <span className="ml-auto text-[11px] font-normal text-text-secondary">
+          {current
+            ? t('UndoHistory.turnCurrent')
+            : t('UndoHistory.turnSummary', { phases: turn.phases.length, actions: turn.actionCount })}
+        </span>
+      </button>
+    </div>
+  );
+}
+
+interface PhaseSectionProps {
+  phase: PhaseGroup;
+  open: boolean;
+  rangeIds: ReadonlySet<number>;
+  groupOpen: Record<string, boolean>;
+  nameOf: (playerId: number) => string;
+  onToggle: () => void;
+  onToggleGroup: (key: string) => void;
+  onPick: (id: number) => void;
+  t: TFn;
+}
+
+function PhaseSection({
+  phase, open, rangeIds, groupOpen, nameOf, onToggle, onToggleGroup, onPick, t,
+}: PhaseSectionProps) {
+  const inRange = rangeIds.has(phase.firstId);
+  const groups = phase.nodes.filter((node) => node.type === 'group').length;
+  const auto = phase.step != null;
+  return (
+    <div data-testid={phase.step ? `undo-step-${phase.step.id}` : `undo-phase-${phase.firstId}`}>
+      <div
+        data-in-range={inRange ? 'true' : undefined}
+        className={cx(
+          'flex items-center gap-1 pl-3 pr-2 text-[12px] text-text-secondary',
+          inRange && 'bg-warning/15 ring-1 ring-inset ring-warning text-text-primary',
+        )}
+      >
+        <ToggleChevron
+          open={open}
+          label={open ? t('UndoHistory.collapse') : t('UndoHistory.expand')}
+          onToggle={onToggle}
+          disabled={phase.nodes.length === 0}
+        />
+        <button
+          type="button"
+          data-testid={`undo-phase-pick-${phase.firstId}`}
+          className={HEADER_BUTTON}
+          onClick={() => onPick(phase.firstId)}
+        >
+          <span>{phaseText(phase.phase, t)}</span>
+          {auto && (
+            <span className="ml-auto text-[11px]">
+              {groups > 0 ? t('UndoHistory.autoGroups', { count: groups }) : t('UndoHistory.auto')}
+            </span>
+          )}
+        </button>
+      </div>
+      {open && (
+        <ul className="flex flex-col gap-0.5 py-0.5 pl-8 pr-2">
+          {phase.nodes.map((node) => (
+            <NodeRow
+              key={node.key}
+              node={node}
+              rangeIds={rangeIds}
+              open={groupOpen[node.key] ?? false}
+              nameOf={nameOf}
+              onToggle={() => onToggleGroup(node.key)}
+              onPick={onPick}
+              t={t}
+            />
+          ))}
+        </ul>
       )}
     </div>
   );
 }
 
-type TFn = ReturnType<typeof useTranslation>['t'];
+interface NodeRowProps {
+  node: HistoryNode;
+  rangeIds: ReadonlySet<number>;
+  open: boolean;
+  nameOf: (playerId: number) => string;
+  onToggle: () => void;
+  onPick: (id: number) => void;
+  t: TFn;
+}
+
+function NodeRow({ node, rangeIds, open, nameOf, onToggle, onPick, t }: NodeRowProps) {
+  if (node.type === 'entry') {
+    return <EntryRow entry={node.entry} inRange={rangeIds.has(node.entry.id)} nameOf={nameOf} onPick={onPick} t={t} />;
+  }
+  const [first] = node.entries;
+  const label = t('UndoHistory.triggers', { count: node.entries.length, label: entryLabel(first, t) });
+  const inRange = rangeIds.has(first.id);
+  return (
+    <>
+      <UndoRowShell
+        testId={`undo-row-${first.id}`}
+        kind={first.kind === 'spell' ? 'card' : 'other'}
+        cardName={first.kind === 'spell' ? first.label : undefined}
+        actor={first.controllerPlayerId >= 0 ? nameOf(first.controllerPlayerId) : undefined}
+        disabled={false}
+        inRange={inRange}
+        rangeLabel={t('UndoHistory.willUndo')}
+      >
+        <button
+          type="button"
+          data-testid={`undo-group-${node.groupId}`}
+          className={cx('flex min-w-0 flex-1 items-center text-left', GAME_FOCUS_RING)}
+          onClick={() => onPick(first.id)}
+        >
+          <span className="truncate font-medium" title={label}>{label}</span>
+        </button>
+        <ToggleChevron open={open} label={open ? t('UndoHistory.collapse') : t('UndoHistory.expand')} onToggle={onToggle} />
+      </UndoRowShell>
+      {open && node.entries.map((entry) => (
+        <li key={entry.id} className="list-none pl-4">
+          <ul>
+            <EntryRow entry={entry} inRange={rangeIds.has(entry.id)} nameOf={nameOf} onPick={onPick} t={t} />
+          </ul>
+        </li>
+      ))}
+    </>
+  );
+}
+
+function EntryRow({ entry, inRange, nameOf, onPick, t }: {
+  entry: Enriched.ResolveHistoryEntry;
+  inRange: boolean;
+  nameOf: (playerId: number) => string;
+  onPick: (id: number) => void;
+  t: TFn;
+}) {
+  const label = entryLabel(entry, t);
+  const actor = entry.controllerPlayerId >= 0 ? nameOf(entry.controllerPlayerId) : undefined;
+  return (
+    <UndoRowShell
+      testId={`undo-row-${entry.id}`}
+      kind={entry.kind === 'spell' ? 'card' : 'other'}
+      cardName={entry.kind === 'spell' ? entry.label : undefined}
+      actor={actor}
+      disabled={false}
+      inRange={inRange}
+      rangeLabel={t('UndoHistory.willUndo')}
+    >
+      <button
+        type="button"
+        data-testid={`undo-pick-${entry.id}`}
+        aria-pressed={inRange}
+        className={cx('flex min-w-0 flex-1 items-center gap-2 text-left', GAME_FOCUS_RING)}
+        onClick={() => onPick(entry.id)}
+      >
+        <span className="min-w-0 flex-1 truncate font-medium" title={label}>{label}</span>
+        <span className="shrink-0 text-[11px] text-text-secondary">{actor ?? t('UndoHistory.system')}</span>
+      </button>
+    </UndoRowShell>
+  );
+}
+
+function ToggleChevron({ open, label, onToggle, disabled }: {
+  open: boolean;
+  label: string;
+  onToggle: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      aria-expanded={open}
+      disabled={disabled}
+      className={cx('flex h-5 w-5 shrink-0 items-center justify-center rounded-ui-sm hover:bg-bg-elevated', GAME_FOCUS_RING)}
+      onClick={onToggle}
+    >
+      <ChevronRight className={cx('h-3.5 w-3.5 board-motion transition-transform', open && 'rotate-90')} aria-hidden="true" />
+    </button>
+  );
+}
+
+function PlayerBadge({ name, highlight }: { name: string; highlight: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      title={name}
+      className={cx(
+        'flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold uppercase',
+        highlight ? 'bg-accent text-on-accent' : 'bg-bg-elevated text-text-primary',
+      )}
+    >
+      {name.replace(/^#/, '').charAt(0)}
+    </span>
+  );
+}
 
 const phaseText = (phase: number, t: TFn) => phaseLabel(t, phase, 'short');
 
 function entryLabel(entry: Enriched.ResolveHistoryEntry, t: TFn): string {
-  if (entry.kind === 'spell') {
-    return entry.label;
+  switch (entry.kind) {
+    case 'spell':
+    case 'step':
+      return entry.label;
+    case 'action':
+      return entry.label || t('UndoHistory.kind.action');
+    default: {
+      const kind = entry.kind === 'combatDamage' ? t('UndoHistory.kind.combatDamage') : t('UndoHistory.kind.stateBased');
+      return entry.label && entry.label !== kind ? `${kind}: ${entry.label}` : kind;
+    }
   }
-  const kind = entry.kind === 'combatDamage' ? t('UndoHistory.kind.combatDamage') : t('UndoHistory.kind.stateBased');
-  return entry.label && entry.label !== kind ? `${kind}: ${entry.label}` : kind;
 }
 
-function impactItems(impact: ReturnType<typeof undoImpact>, t: TFn): string[] {
-  const items: [number, string][] = [
-    [impact.moves, t('UndoHistory.keep.moves', { count: impact.moves })],
-    [impact.taps, t('UndoHistory.keep.taps', { count: impact.taps })],
-    [impact.cardCounters, t('UndoHistory.keep.cardCounters', { count: impact.cardCounters })],
-    [impact.counters, t('UndoHistory.keep.counters', { count: impact.counters })],
-    [impact.draws, t('UndoHistory.keep.draws', { count: impact.draws })],
-    [impact.mana, t('UndoHistory.keep.mana', { count: impact.mana })],
-  ];
-  return items.filter(([count]) => count > 0).map(([, text]) => text);
+/** What the footer note calls the picked row: the step's phase name, or the entry's label. */
+function pickedLabel(entry: Enriched.ResolveHistoryEntry, t: TFn): string {
+  return entry.isStep ? phaseText(entry.phase, t) : entryLabel(entry, t);
 }
 
 function resultText(result: UndoToPointResult, t: TFn): string {
@@ -291,6 +430,8 @@ function resultText(result: UndoToPointResult, t: TFn): string {
       return t('UndoHistory.result.done', { count: result.undone });
     case 'refused':
       return t('UndoHistory.result.refused');
+    case 'busy':
+      return t('UndoHistory.result.busy');
     case 'failed':
       return t('UndoHistory.result.failed', { undone: result.undone, total: result.total });
     case 'partial':

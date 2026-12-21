@@ -18,6 +18,9 @@ import type {
   Event_GameLogNotice_NoticeType,
   ServerInfo_Combat,
   Event_PromptClosed_Reason,
+  Event_RewindApprovalAsked,
+  Event_RewindRequested,
+  Event_RewindResolved,
   ServerInfo_Prompt,
   ServerInfo_ResolveHistoryEntry,
   Event_RoomChannelSay,
@@ -292,6 +295,12 @@ export interface IGameResponse {
   /** A card resolve is waiting on an answer (full for the responder, options-stripped for everyone else). */
   promptRequest?(gameId: number, prompt: ServerInfo_Prompt): void;
   promptClosed?(gameId: number, promptId: number, reason: Event_PromptClosed_Reason): void;
+  /** A rewind that holds other players' actions awaits their approval (everyone gets this). */
+  rewindRequested?(gameId: number, data: Event_RewindRequested): void;
+  /** The local player is one of those asked to approve the pending rewind. */
+  rewindApprovalAsked?(gameId: number, data: Event_RewindApprovalAsked): void;
+  /** The pending rewind request ended (approved, denied, timed out, cancelled or withdrawn). */
+  rewindResolved?(gameId: number, data: Event_RewindResolved): void;
   replayGameLoaded?(gameId: number, gameInfo: ServerInfo_Game): void;
   replayGameUnloaded?(gameId: number): void;
   replayGameTimeSynced?(gameId: number, secondsElapsed: number): void;

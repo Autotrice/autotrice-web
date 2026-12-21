@@ -1383,6 +1383,7 @@ describe('game listeners: branch recordings', () => {
               "lastResolve": null,
               "pendingPrompt": null,
               "phaseStops": 0,
+              "resolveHistory": [],
               "stackOrder": [],
             },
           },

@@ -1,5 +1,5 @@
-import { act, fireEvent, screen } from '@testing-library/react';
-import { games, type Enriched, type LogDescriptor } from '@autotrice/data';
+import { act, fireEvent, screen, within } from '@testing-library/react';
+import { games, type Enriched } from '@autotrice/data';
 import { Event_GameLogNotice_NoticeType, Response_ResponseCode } from '@autotrice/sockatrice/generated';
 
 import { createMockWebClient, renderWithProviders } from '../../../../__test-utils__';
@@ -11,177 +11,170 @@ const SPEC: SeatGameSpec = {
   localPlayerId: 1,
   seats: [{ playerId: 1, name: 'Alice' }, { playerId: 2, name: 'Bob' }],
 };
-const actor = { id: 1, name: 'Alice' };
-const entry = (id: number, label: string, controllerPlayerId = 1): Enriched.ResolveHistoryEntry => ({
-  id, label, kind: 'spell', controllerPlayerId, turn: 3, phase: 4,
+const entry = (
+  id: number,
+  label: string,
+  over: Partial<Enriched.ResolveHistoryEntry> = {},
+): Enriched.ResolveHistoryEntry => ({
+  id, label, kind: 'spell', controllerPlayerId: 1, turn: 5, phase: 4, activePlayerId: 1, groupId: 0, groupSize: 1,
+  isStep: false, ...over,
 });
-const message = (descriptor: LogDescriptor, timeReceived = 1): Enriched.GameMessage => ({
-  playerId: 1, message: descriptor.kind, descriptor, timeReceived, kind: 'event',
-});
+const step = (id: number, phase: number, over: Partial<Enriched.ResolveHistoryEntry> = {}) =>
+  entry(id, 'Step', { kind: 'step', isStep: true, controllerPlayerId: -1, phase, ...over });
 
-function renderHistory(
-  history: Enriched.ResolveHistoryEntry[],
-  messages: Enriched.GameMessage[] = [],
-  judge = false,
-  { automate = true }: { automate?: boolean } = {},
-) {
+function renderHistory(history: Enriched.ResolveHistoryEntry[], { automate = true }: { automate?: boolean } = {}) {
   const preloadedState = buildSeatGameState(SPEC);
   const game = preloadedState.games.games[1];
   game.started = true;
-  game.judge = judge;
   game.info.automateCardEffects = automate;
   game.resolveHistory = history;
-  game.messages = messages;
-  game.turnNumber = 3;
+  game.turnNumber = 5;
   const webClient = createMockWebClient();
   const utils = renderWithProviders(
     <GameIdProvider value={1}><UndoHistory /></GameIdProvider>,
     { preloadedState, webClient },
   );
-  return { ...utils, webClient, store: utils.store };
+  return { ...utils, webClient };
 }
+
+const pick = (id: number) => fireEvent.click(screen.getByTestId(`undo-pick-${id}`));
+const button = () => screen.getByTestId('undo-rewind');
 
 describe('UndoHistory tab', () => {
   it('renders nothing without automated card effects', () => {
-    renderHistory([entry(1, 'Bolt')], [], false, { automate: false });
+    renderHistory([entry(1, 'Bolt')], { automate: false });
     expect(screen.queryByTestId('undo-history-panel')).not.toBeInTheDocument();
   });
 
-  it('lists records oldest first with turn and phase separators, caster and turn/phase per row', () => {
-    const history = [{ ...entry(1, 'Old'), turn: 2, phase: 2 }, entry(2, 'Bolt', 2), { ...entry(3, 'Opt'), phase: 6 }];
-    renderHistory(history);
-    const rows = screen.getAllByTestId(/^undo-row-\d+$/);
-    expect(rows.map((row) => row.getAttribute('data-testid'))).toEqual(['undo-row-1', 'undo-row-2', 'undo-row-3']);
-    expect(rows[1]).toHaveTextContent('Bolt');
-    expect(rows[1]).toHaveTextContent(/Bob · Turn 3/);
-    expect(screen.getAllByTestId('undo-turn-separator')).toHaveLength(2);
-    expect(screen.getAllByTestId('undo-phase-separator')).toHaveLength(1);
-    expect(screen.getAllByRole('button', { name: 'Rewind to here' })).toHaveLength(3);
+  it('groups turn, phase and entries oldest first, with the active player badge on the turn', () => {
+    renderHistory([
+      step(1, 1),
+      entry(2, 'Forest', { phase: 1 }),
+      step(3, 2),
+      entry(4, 'Bolt', { phase: 4, controllerPlayerId: 2 }),
+    ]);
+    const turn = screen.getByTestId('undo-turn-5');
+    expect(within(turn).getAllByTitle('Alice')[0]).toHaveTextContent('A');
+    expect(turn).toHaveTextContent('current');
+    const rows = within(turn).getAllByTestId(/^undo-row-\d+$/).map((row) => row.getAttribute('data-testid'));
+    expect(rows).toEqual(['undo-row-2', 'undo-row-4']);
+    expect(within(screen.getByTestId('undo-step-1')).getByText('auto')).toBeInTheDocument();
+    expect(screen.getByTestId('undo-row-4')).toHaveTextContent('Bob');
   });
 
-  it('rewind to here asks for confirmation, names what stays, then sends to_record_id', () => {
-    const messages = [
-      message({ kind: 'cardResolved', params: { actor, cardName: 'Bolt' } }, 1),
-      message({ kind: 'cardsDrawn', params: { actor, count: 1 } }, 2),
-      message({ kind: 'cardResolved', params: { actor, cardName: 'Opt' } }, 3),
-    ];
-    const { webClient } = renderHistory([entry(1, 'Bolt'), entry(2, 'Opt')], messages);
-    fireEvent.click(screen.getByTestId('undo-to-here-1'));
-    expect(screen.getByTestId('undo-history-confirm')).toHaveTextContent('Bolt');
-    expect(screen.getByTestId('undo-history-confirm')).toHaveTextContent(/1 draw/);
-    expect(webClient.request.game.undoResolve).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByTestId('undo-history-confirm-yes'));
+  it('collapses earlier turns by default and expands them on demand', () => {
+    renderHistory([entry(1, 'Old', { turn: 4, activePlayerId: 2 }), entry(2, 'New')]);
+    expect(screen.getByTestId('undo-turn-4')).toHaveAttribute('data-open', 'false');
+    expect(screen.getByTestId('undo-turn-4')).toHaveTextContent('1 phase · 1 action');
+    expect(screen.queryByTestId('undo-row-1')).not.toBeInTheDocument();
+    fireEvent.click(within(screen.getByTestId('undo-turn-4')).getByRole('button', { name: 'Expand' }));
+    expect(screen.getByTestId('undo-row-1')).toBeInTheDocument();
+  });
+
+  it('folds same-group triggers into one expandable row', () => {
+    renderHistory([
+      entry(1, 'Soul Warden', { groupId: 8, groupSize: 3, kind: 'action' }),
+      entry(2, 'Soul Warden', { groupId: 8, groupSize: 3, kind: 'action' }),
+      entry(3, 'Soul Warden', { groupId: 8, groupSize: 3, kind: 'action' }),
+    ]);
+    expect(screen.getByTestId('undo-group-8')).toHaveTextContent('3 triggers: Soul Warden');
+    expect(screen.queryByTestId('undo-pick-2')).not.toBeInTheDocument();
+    fireEvent.click(within(screen.getByTestId('undo-row-1')).getByRole('button', { name: 'Expand' }));
+    expect(screen.getByTestId('undo-pick-2')).toBeInTheDocument();
+    expect(screen.getByTestId('undo-pick-3')).toBeInTheDocument();
+  });
+
+  it('highlights the entry picked and everything after it, and names the undo count', () => {
+    renderHistory([entry(1, 'A'), entry(2, 'B'), entry(3, 'C')]);
+    expect(button()).toBeDisabled();
+    pick(2);
+    expect(screen.getByTestId('undo-row-1')).not.toHaveAttribute('data-in-range');
+    expect(screen.getByTestId('undo-row-2')).toHaveAttribute('data-in-range', 'true');
+    expect(screen.getByTestId('undo-row-3')).toHaveAttribute('data-in-range', 'true');
+    expect(screen.getByTestId('undo-history-note')).toHaveTextContent('Rewind to B: undoes 2 actions');
+  });
+
+  it('sends Command_UndoResolve to the picked entry and says Rewind for the local player\'s own entries', () => {
+    const { webClient } = renderHistory([entry(1, 'A'), entry(2, 'B')]);
+    pick(1);
+    expect(button()).toHaveTextContent('Rewind');
+    fireEvent.click(button());
     expect(webClient.request.game.undoResolve).toHaveBeenCalledWith(1, 1, expect.any(Object));
   });
 
-  it('cancel leaves the game untouched', () => {
-    const { webClient } = renderHistory([entry(1, 'Bolt'), entry(2, 'Opt')]);
-    fireEvent.click(screen.getByTestId('undo-to-here-1'));
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(screen.queryByTestId('undo-history-confirm')).not.toBeInTheDocument();
-    expect(webClient.request.game.undoResolve).not.toHaveBeenCalled();
+  it('says Ask <name> to rewind when the range holds another player\'s entry, and not when it does not', () => {
+    renderHistory([entry(1, 'A', { controllerPlayerId: 2 }), entry(2, 'B'), entry(3, 'C')]);
+    pick(2);
+    expect(button()).toHaveTextContent('Rewind');
+    expect(button()).not.toHaveTextContent('Ask');
+    pick(1);
+    expect(button()).toHaveTextContent('Ask Bob to rewind');
   });
 
-  it('rewinding to the newest record undoes just that one', () => {
-    const { webClient } = renderHistory([entry(1, 'Bolt'), entry(2, 'Opt')]);
-    fireEvent.click(screen.getByTestId('undo-to-here-2'));
-    fireEvent.click(screen.getByTestId('undo-history-confirm-yes'));
+  it('lets an auto step header be picked as a rewind point (it covers the step and what follows)', () => {
+    const { webClient } = renderHistory([entry(1, 'A', { phase: 1 }), step(2, 2), entry(3, 'B', { phase: 2 })]);
+    fireEvent.click(screen.getByTestId('undo-phase-pick-2'));
+    expect(screen.getByTestId('undo-step-2').firstElementChild).toHaveAttribute('data-in-range', 'true');
+    expect(screen.getByTestId('undo-row-3')).toHaveAttribute('data-in-range', 'true');
+    expect(screen.getByTestId('undo-row-1')).not.toHaveAttribute('data-in-range');
+    fireEvent.click(button());
     expect(webClient.request.game.undoResolve).toHaveBeenCalledWith(1, 2, expect.any(Object));
   });
 
-  it('rewind to start of turn targets the oldest record of the current turn', () => {
-    const history = [{ ...entry(1, 'Old'), turn: 2 }, entry(2, 'Bolt'), entry(3, 'Opt')];
-    const { webClient } = renderHistory(history);
-    fireEvent.click(screen.getByTestId('undo-to-turn-start'));
-    fireEvent.click(screen.getByTestId('undo-history-confirm-yes'));
+  it('picking a turn header rewinds to the start of that turn', () => {
+    const { webClient } = renderHistory([entry(1, 'Old', { turn: 4 }), entry(2, 'A'), entry(3, 'B')]);
+    fireEvent.click(screen.getByTestId('undo-turn-pick-5'));
+    fireEvent.click(button());
     expect(webClient.request.game.undoResolve).toHaveBeenCalledWith(1, 2, expect.any(Object));
   });
 
-  it('rewind to start of turn works with a long history', () => {
-    const history = Array.from({ length: 40 }, (_, i) => entry(i + 1, `S${i}`));
-    const { webClient } = renderHistory(history);
-    fireEvent.click(screen.getByTestId('undo-to-turn-start'));
-    fireEvent.click(screen.getByTestId('undo-history-confirm-yes'));
-    expect(webClient.request.game.undoResolve).toHaveBeenCalledWith(1, 1, expect.any(Object));
-  });
-
-  it('interleaves draws and mana by log order and undoes them with their own commands', () => {
-    const messages = [
-      message({ kind: 'cardResolved', params: { actor, cardName: 'Bolt' } }, 1),
-      message({ kind: 'cardsDrawn', params: { actor, count: 2 } }, 2),
-      message({ kind: 'manaAdded', params: { actor, cardName: 'Forest', count: 1, reason: '' } }, 3),
-      message({ kind: 'cardResolved', params: { actor, cardName: 'Opt' } }, 4),
-    ];
-    const { webClient } = renderHistory([entry(1, 'Bolt'), entry(2, 'Opt')], messages);
-    const order = screen.getAllByTestId(/^undo-row-/).map((row) => row.getAttribute('data-testid'));
-    expect(order).toEqual(['undo-row-1', 'undo-row-draw', 'undo-row-mana', 'undo-row-2']);
-    expect(screen.getByTestId('undo-row-draw')).toHaveTextContent('Drew 2 cards');
-    expect(screen.getByTestId('undo-row-mana')).toHaveTextContent('Mana: Forest');
-    fireEvent.click(screen.getByRole('button', { name: 'Undo draw' }));
-    expect(webClient.request.game.undoDraw).toHaveBeenCalledWith(1);
-    fireEvent.click(screen.getByRole('button', { name: 'Undo mana' }));
-    expect(webClient.request.game.undoMana).toHaveBeenCalledWith(1);
-  });
-
-  it('only the latest draw is undoable', () => {
-    const messages = [
-      message({ kind: 'cardResolved', params: { actor, cardName: 'Bolt' } }, 1),
-      message({ kind: 'cardsDrawn', params: { actor, count: 1 } }, 2),
-      message({ kind: 'cardResolved', params: { actor, cardName: 'Opt' } }, 3),
-      message({ kind: 'cardsDrawn', params: { actor, count: 1 } }, 4),
-    ];
-    renderHistory([entry(1, 'Bolt'), entry(2, 'Opt')], messages);
-    const buttons = screen.getAllByRole('button', { name: 'Undo draw' });
-    expect(buttons.map((b) => (b as HTMLButtonElement).disabled)).toEqual([true, false]);
-  });
-
-  it('one-click Undo latest sends a plain undo without a target', () => {
-    const { webClient } = renderHistory([entry(1, 'Bolt'), entry(2, 'Opt')]);
-    fireEvent.click(screen.getByTestId('undo-latest'));
-    expect(webClient.request.game.undoResolve).toHaveBeenCalledWith(1);
-  });
-
-  it('Undo latest is disabled when the newest record is an opponent\'s', () => {
-    renderHistory([entry(1, 'Bolt'), entry(2, 'Opt', 2)]);
-    expect(screen.getByTestId('undo-latest')).toBeDisabled();
-  });
-
-  it('drops the confirm when its record leaves the history', () => {
-    const { store } = renderHistory([entry(1, 'Bolt'), entry(2, 'Opt')]);
-    fireEvent.click(screen.getByTestId('undo-to-here-1'));
-    expect(screen.getByTestId('undo-history-confirm')).toBeInTheDocument();
+  it('drops the pick when its entry leaves the history', () => {
+    const { store } = renderHistory([entry(1, 'A'), entry(2, 'B')]);
+    pick(1);
+    expect(button()).toBeEnabled();
     act(() => {
-      store.dispatch(games.Actions.resolveHistoryChanged({ gameId: 1, entries: [entry(2, 'Opt')] }));
+      store.dispatch(games.Actions.resolveHistoryChanged({ gameId: 1, entries: [entry(2, 'B')] }));
     });
-    expect(screen.queryByTestId('undo-history-confirm')).not.toBeInTheDocument();
+    expect(button()).toBeDisabled();
   });
 
-  it('disables undo for a range holding an opponent record unless judge', () => {
-    const history = [entry(1, 'Bolt', 2), entry(2, 'Opt')];
-    renderHistory(history);
-    expect(screen.getByTestId('undo-to-here-1')).toBeDisabled();
-    expect(screen.getByTestId('undo-to-here-1')).toHaveAttribute('title', expect.stringMatching(/only they or a judge/));
-    expect(screen.getByTestId('undo-to-here-2')).toBeEnabled();
-  });
-
-  it('enables it for a judge', () => {
-    renderHistory([entry(1, 'Bolt', 2), entry(2, 'Opt')], [], true);
-    expect(screen.getByTestId('undo-to-here-1')).toBeEnabled();
-  });
-
-  it('shows the server refusal', () => {
-    const { webClient } = renderHistory([entry(1, 'Bolt'), entry(2, 'Opt')]);
-    vi.mocked(webClient.request.game.undoResolve).mockImplementationOnce((_gameId, _to, options) => {
+  it('shows the server refusal and a busy answer', () => {
+    const { webClient } = renderHistory([entry(1, 'A'), entry(2, 'B')]);
+    vi.mocked(webClient.request.game.undoResolve).mockImplementationOnce((_g, _to, options) => {
       options?.onError?.(Response_ResponseCode.RespFunctionNotAllowed, {} as never);
     });
-    fireEvent.click(screen.getByTestId('undo-to-here-1'));
-    fireEvent.click(screen.getByTestId('undo-history-confirm-yes'));
+    pick(1);
+    fireEvent.click(button());
     expect(screen.getByTestId('undo-history-result')).toHaveTextContent(/Refused/);
+    vi.mocked(webClient.request.game.undoResolve).mockImplementationOnce((_g, _to, options) => {
+      options?.onError?.(Response_ResponseCode.RespTooManyRequests, {} as never);
+    });
+    pick(1);
+    fireEvent.click(button());
+    expect(screen.getByTestId('undo-history-result')).toHaveTextContent(/already waiting/);
+  });
+
+  it('stays quiet when the rewind opened an approval request instead of undoing', () => {
+    const { webClient, store } = renderHistory([entry(1, 'A', { controllerPlayerId: 2 }), entry(2, 'B')]);
+    vi.mocked(webClient.request.game.undoResolve).mockImplementationOnce((_g, _to, options) => {
+      act(() => {
+        store.dispatch(games.Actions.rewindRequested({
+          gameId: 1,
+          data: {
+            requestId: 3, requesterPlayerId: 1, targetRecordId: 1, targetLabel: 'A', approverPlayerIds: [2], timeoutSeconds: 60,
+          } as never,
+        }));
+      });
+      options?.onSuccess?.();
+    });
+    pick(1);
+    fireEvent.click(button());
+    expect(screen.queryByTestId('undo-history-result')).not.toBeInTheDocument();
   });
 
   it('reports how many were undone and what blocked on a partial stop', () => {
     const { webClient, store } = renderHistory([entry(1, 'Bolt'), entry(2, 'Opt'), entry(3, 'Shock')]);
-    vi.mocked(webClient.request.game.undoResolve).mockImplementationOnce((_gameId, _to, options) => {
+    vi.mocked(webClient.request.game.undoResolve).mockImplementationOnce((_g, _to, options) => {
       act(() => {
         store.dispatch(games.Actions.resolveHistoryChanged({ gameId: 1, entries: [entry(1, 'Bolt'), entry(2, 'Opt')] }));
         store.dispatch(games.Actions.gameLogNotice({
@@ -194,30 +187,19 @@ describe('UndoHistory tab', () => {
       });
       options?.onSuccess?.();
     });
-    fireEvent.click(screen.getByTestId('undo-to-here-1'));
-    fireEvent.click(screen.getByTestId('undo-history-confirm-yes'));
+    pick(1);
+    fireEvent.click(button());
     expect(screen.getByTestId('undo-history-result')).toHaveTextContent(/Undid 1 of 3; stopped at Opt: cannot undo/);
   });
 
-  it('uses the card art crop as a spell row background and a themed default for cardless rows', () => {
-    const history = [entry(1, 'Lightning Bolt'), { ...entry(2, 'x'), kind: 'combatDamage' as const, label: '' }];
-    renderHistory(history);
-    const card = screen.getByTestId('undo-row-1');
-    expect(card).toHaveAttribute('data-art', 'card');
+  it('uses the card art crop as a spell row background and a themed default for other rows', () => {
+    renderHistory([entry(1, 'Lightning Bolt'), entry(2, '', { kind: 'combatDamage' })]);
+    expect(screen.getByTestId('undo-row-1')).toHaveAttribute('data-art', 'card');
     const img = screen.getByTestId('undo-art-1');
     expect(img.getAttribute('src')).toMatch(/art_crop/);
     expect(img).toHaveAttribute('loading', 'lazy');
-    const cardless = screen.getByTestId('undo-row-2');
-    expect(cardless).toHaveAttribute('data-art', 'default');
-    expect(cardless).toHaveAttribute('data-row-kind', 'other');
+    expect(screen.getByTestId('undo-row-2')).toHaveAttribute('data-art', 'default');
+    expect(screen.getByTestId('undo-row-2')).toHaveAttribute('data-row-kind', 'other');
     expect(screen.queryByTestId('undo-art-2')).not.toBeInTheDocument();
-  });
-
-  it('marks the rows a pending rewind would undo', () => {
-    renderHistory([entry(1, 'A'), entry(2, 'B'), entry(3, 'C')]);
-    fireEvent.click(screen.getByTestId('undo-to-here-2'));
-    expect(screen.getByTestId('undo-row-1')).not.toHaveAttribute('data-in-range');
-    expect(screen.getByTestId('undo-row-2')).toHaveAttribute('data-in-range', 'true');
-    expect(screen.getByTestId('undo-row-3')).toHaveAttribute('data-in-range', 'true');
   });
 });

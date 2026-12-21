@@ -3975,6 +3975,25 @@
   "ReconnectBanner": {
     "reconnecting": "Connection lost — reconnecting to resume game…"
   },
+  "RewindVoteBanner": {
+    "label": "Rewind request",
+    "waiting": "Waiting for {names} to approve",
+    "secondsLeft": "{count}s",
+    "withdraw": "Withdraw",
+    "asked": "{player} asks to rewind to {target}, undoing {count, plural, one {# action} other {# actions}} of yours",
+    "askedGeneric": "{player} asks to rewind, undoing {count, plural, one {# action} other {# actions}} of yours",
+    "approve": "Approve",
+    "deny": "Deny",
+    "outcome": {
+      "approved": "Rewind approved",
+      "denied": "{player} denied the rewind",
+      "deniedUnknown": "The rewind was denied",
+      "timedOut": "The rewind request timed out",
+      "cancelledByAction": "The rewind request was cancelled by a new action",
+      "withdrawn": "The rewind request was withdrawn",
+      "refused": "The rewind was refused; nothing changed"
+    }
+  },
   "SagaSacrificeBanner": {
     "label": "Finished Sagas",
     "sacrifice": "Sacrifice {card} (final chapter done)",
@@ -4037,46 +4056,35 @@
     "dismiss": "Dismiss undo resolve"
   },
   "UndoHistory": {
-    "title": "History",
     "willUndo": "Will be undone",
-    "empty": "Nothing has resolved yet.",
+    "empty": "Nothing has happened yet.",
+    "hint": "Click a row to preview a rewind to just before it",
     "turn": "Turn {turn}",
+    "turnCurrent": "current",
+    "turnSummary": "{phases, plural, one {# phase} other {# phases}} · {actions, plural, one {# action} other {# actions}}",
+    "auto": "auto",
+    "autoGroups": "auto · {count, plural, one {# group} other {# groups}}",
+    "triggers": "{count, plural, one {# trigger} other {# triggers}}: {label}",
+    "expand": "Expand",
+    "collapse": "Collapse",
     "kind": {
       "combatDamage": "Combat damage",
-      "stateBased": "State-based"
+      "stateBased": "State-based",
+      "action": "Action"
     },
-    "undoToTurnStart": "Rewind to start of turn",
-    "noTurnRecord": "No resolutions this turn",
-    "notYours": "Someone else's resolution; only they or a judge can undo it",
-    "confirmTitle": "Rewind {count, plural, one {# resolution} other {# resolutions}} back to {label}?",
-    "confirmKeeps": "These stay as they are: {items}.",
-    "confirmKeepsNote": "Counts come from the game log and may include effects of the resolutions themselves.",
-    "confirmNothingElse": "Nothing else logged since then.",
-    "confirm": "Rewind",
-    "cancel": "Cancel",
-    "keep": {
-      "moves": "{count, plural, one {# card move} other {# card moves}}",
-      "taps": "{count, plural, one {# tap or attribute change} other {# tap or attribute changes}}",
-      "cardCounters": "{count, plural, one {# card counter change} other {# card counter changes}}",
-      "counters": "{count, plural, one {# life or counter change} other {# life or counter changes}}",
-      "draws": "{count, plural, one {# draw} other {# draws}}",
-      "mana": "{count, plural, one {# mana action} other {# mana actions}}"
-    },
+    "system": "system",
+    "nothingSelected": "Nothing selected",
+    "note": "Rewind to {label}: undoes {count, plural, one {# action} other {# actions}}",
+    "rewind": "Rewind",
+    "askRewind": "Ask {names} to rewind",
     "result": {
-      "done": "Undid {count, plural, one {# resolution} other {# resolutions}}.",
+      "refused": "Refused: you can only undo your own resolutions unless you are a judge.",
+      "busy": "Another rewind request is already waiting for an answer.",
+      "failed": "Undid {undone} of {total}; the server did not undo the rest.",
       "partial": "Undid {undone} of {total}; stopped at {card}: {reason}",
       "partialGeneric": "Undid {undone} of {total}; stopped: {reason}",
-      "refused": "Refused: you can only undo your own resolutions unless you are a judge.",
-      "failed": "Undid {undone} of {total}; the server did not undo the rest."
-    },
-    "rewindToHere": "Rewind to here",
-    "rowMeta": "{caster} · Turn {turn} · {phase}",
-    "mana": "Mana: {card}",
-    "manaGeneric": "Mana",
-    "undoLatest": "Undo latest",
-    "undoDraw": "Undo draw",
-    "undoMana": "Undo mana",
-    "draw": "{count, plural, one {Drew a card} other {Drew # cards}}"
+      "done": "Rewound {count, plural, one {# entry} other {# entries}}."
+    }
   },
   "AttackSummary": {
     "label": "Attack summary",
