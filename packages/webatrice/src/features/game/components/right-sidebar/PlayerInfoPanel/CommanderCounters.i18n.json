@@ -1,6 +1,7 @@
 {
   "CommanderCounters": {
     "label": "Commander counters",
+    "poisonGroupLabel": "Poison counters",
     "monarch": "Monarch",
     "initiative": "Initiative",
     "poison": "Poison",

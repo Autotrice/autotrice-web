@@ -40,9 +40,51 @@ function renderCommanderSeat(
 }
 
 describe('CommanderCounters', () => {
-  it('renders nothing outside Commander-rules games', () => {
+  it('shows only the poison counter outside Commander-rules games (no tax, damage or designations)', () => {
     renderCommanderSeat(1, { commanderRules: false });
     expect(screen.queryByRole('group', { name: 'Commander counters' })).not.toBeInTheDocument();
+    const group = screen.getByRole('group', { name: 'Poison counters' });
+    const counterNodes = Array.from(group.querySelectorAll('[data-testid^="commander-counter-"]'));
+    expect(counterNodes.map((n) => n.getAttribute('data-testid'))).toEqual(['commander-counter-poison']);
+    expect(screen.getByTestId('commander-counter-poison')).toHaveTextContent('Psn1');
+    expect(screen.queryByTestId('seat-monarch')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('seat-initiative')).not.toBeInTheDocument();
+  });
+
+  it('lets the owner step and set poison outside Commander-rules games', () => {
+    const openPrompt = vi.fn();
+    const { game } = renderCommanderSeat(1, { commanderRules: false, openPrompt });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add one to Poison' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove one from Poison' }), { shiftKey: true });
+    expect(vi.mocked(game.incCounter).mock.calls.map(([, params]) => params)).toEqual([
+      { counterId: 22, delta: 1 },
+      { counterId: 22, delta: -5 },
+    ]);
+    expect(screen.queryByRole('button', { name: /Damage from/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Tax/ })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Set Poison/ }));
+    expect(openPrompt).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows an opponent\'s non-zero poison read-only outside Commander-rules games', () => {
+    renderCommanderSeat(2, { commanderRules: false });
+    expect(screen.getByTestId('commander-counter-poison')).toHaveTextContent('Psn3');
+    expect(screen.queryByTestId('commander-counter-tax')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Poison/ })).not.toBeInTheDocument();
+  });
+
+  it('renders nothing for an opponent with zero poison outside Commander-rules games', () => {
+    renderSeatCell(SPEC, 2, {
+      mutateState: (state) => {
+        const game = state.games.games[1];
+        game.info.commanderRules = false;
+        game.players[2].counters[30] = create(ServerInfo_CounterSchema, { id: 30, name: 'poison', count: 0 });
+      },
+    });
+    expect(screen.queryByTestId('commander-counter-poison')).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Poison counters' })).not.toBeInTheDocument();
   });
 
   it('groups monarch/initiative badges and sorts counters semantically (poison, tax, damage)', () => {
