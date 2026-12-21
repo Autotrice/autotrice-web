@@ -200,6 +200,18 @@ function renderCardsDrawn(params: LogParamsByKind['cardsDrawn'], context: LogCon
 
 }
 
+function renderMulligan(params: LogParamsByKind['mulligan'], context: LogContext): FormattedLog | null {
+  const { playerName, line } = context;
+  const actor = playerName(params.actor);
+  if (params.number === 0) {
+    return line('GameLog.mulligan.noNumber', { actor: p(actor) });
+  }
+  return params.number === 1
+    ? line('GameLog.mulligan.one', { actor: p(actor), number: n(1) })
+    : line('GameLog.mulligan.many', { actor: p(actor), number: n(params.number) });
+
+}
+
 function renderCardUndoneDraw(params: LogParamsByKind['cardUndoneDraw'], context: LogContext): FormattedLog | null {
   const { playerName, c, line } = context;
   const actor = playerName(params.actor);
@@ -920,6 +932,7 @@ export function formatLogDescriptor(entry: LogDescriptor, t: TFunction): Formatt
     case 'cardCounterChanged': return renderCardCounterChanged(entry.params, context)!;
     case 'counterSet': return renderCounterSet(entry.params, context)!;
     case 'cardsDrawn': return renderCardsDrawn(entry.params, context)!;
+    case 'mulligan': return renderMulligan(entry.params, context)!;
     case 'cardUndoneDraw': return renderCardUndoneDraw(entry.params, context)!;
     case 'undoDrawFailed': return renderUndoDrawFailed(entry.params, context)!;
     case 'commanderDamageLethal': return renderCommanderDamageLethal(entry.params, context)!;

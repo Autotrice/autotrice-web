@@ -1,7 +1,7 @@
 import { hasExtension } from '@bufbuild/protobuf';
 
 import type { Event_MoveCard } from '../../generated';
-import { Context_UndoDraw_ext } from '../../generated';
+import { Context_Mulligan_ext, Context_UndoDraw_ext } from '../../generated';
 import type { GameEventMeta } from '../../types/WebSocketConfig';
 import { WebClient } from '../../WebClient';
 
@@ -14,5 +14,16 @@ export function moveCard(data: Event_MoveCard, meta: GameEventMeta): void {
   // reducer / listener can branch on it.
   const isUndoDraw =
     meta.context != null && hasExtension(meta.context, Context_UndoDraw_ext);
-  WebClient.instance.response.game.cardMoved(meta.gameId, meta.playerId, data, isUndoDraw);
+  // A mulligan's hand→library moves carry `Context_Mulligan` instead: the
+  // desktop client suppresses every move line while that context is up
+  // (MessageLogWidget::logMoveCard) and logs one mulligan line on the draw.
+  // An undo draw wins if a context somehow carries both.
+  const isMulligan =
+    !isUndoDraw && meta.context != null && hasExtension(meta.context, Context_Mulligan_ext);
+  const context = isUndoDraw
+    ? { isUndoDraw, isMulligan: false }
+    : isMulligan
+      ? { isMulligan }
+      : undefined;
+  WebClient.instance.response.game.cardMoved(meta.gameId, meta.playerId, data, context);
 }

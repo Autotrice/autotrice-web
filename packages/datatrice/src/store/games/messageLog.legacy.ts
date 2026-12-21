@@ -378,6 +378,18 @@ function renderCardsDrawn(params: LogParamsByKind['cardsDrawn']): LegacyLogText 
 
 }
 
+function renderMulligan(params: LogParamsByKind['mulligan']): LegacyLogText | null {
+
+  const actor = playerName(params.actor);
+  if (params.number === 0) {
+    return L`${p(actor)} shuffles their deck and draws a new hand.`;
+  }
+  return params.number === 1
+    ? L`${p(actor)} shuffles their deck and draws a new hand of ${n(1)} card.`
+    : L`${p(actor)} shuffles their deck and draws a new hand of ${n(params.number)} cards.`;
+
+}
+
 function renderCardUndoneDraw(params: LogParamsByKind['cardUndoneDraw']): LegacyLogText | null {
 
   const actor = playerName(params.actor);
@@ -1001,6 +1013,7 @@ export function renderLegacyLog(entry: LogDescriptor): LegacyLogText {
     case 'cardCounterChanged': return renderCardCounterChanged(entry.params)!;
     case 'counterSet': return renderCounterSet(entry.params)!;
     case 'cardsDrawn': return renderCardsDrawn(entry.params)!;
+    case 'mulligan': return renderMulligan(entry.params)!;
     case 'cardUndoneDraw': return renderCardUndoneDraw(entry.params)!;
     case 'undoDrawFailed': return renderUndoDrawFailed(entry.params)!;
     case 'commanderDamageLethal': return renderCommanderDamageLethal(entry.params)!;
