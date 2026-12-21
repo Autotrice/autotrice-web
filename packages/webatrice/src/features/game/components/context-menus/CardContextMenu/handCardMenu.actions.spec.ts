@@ -274,6 +274,30 @@ describe('resolveHandOrZoneCardMenu', () => {
     ]);
   });
 
+  it('never clones or copies a face-down card, which would expose its hidden identity', () => {
+    const deps = makeDeps({
+      menu: libraryViewMenu('21'),
+      zoneViewCards: [
+        { ...card('20', 'Forest'), faceDown: true },
+        card('21', 'Llanowar Elves'),
+      ],
+      selectedCardKeys: new Set([
+        makeCardKey(OWNER, ZoneName.DECK, 20),
+        makeCardKey(OWNER, ZoneName.DECK, 21),
+      ]),
+      cardMeta: (name) => (name === 'Llanowar Elves'
+        ? { typeLine: 'Creature — Elf Druid', pt: '1/1', colors: ['G'] }
+        : undefined),
+    });
+    const items = itemsOf(deps);
+    click(items, 'Clone');
+    click(items, 'Copy');
+    expect(vi.mocked(deps.cloneCard!).mock.calls).toEqual([
+      [{ name: 'Llanowar Elves', providerId: 'sf-21', color: '', pt: '', annotation: '', y: 0 }],
+      [{ name: 'Llanowar Elves', providerId: 'sf-21', color: 'G', pt: '1/1', annotation: '', y: 0 }],
+    ]);
+  });
+
   it('asks how deep before moving into the library', () => {
     const deps = makeDeps({ menu: libraryViewMenu('21') });
     click(itemsOf(deps), 'Move to', 'X cards from the top of library...');
