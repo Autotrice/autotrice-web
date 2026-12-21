@@ -1,0 +1,10 @@
+{
+  "PlayerNamedCounters": {
+    "label": "Named counters",
+    "title": "{name}: {count}",
+    "energy": "Energy",
+    "experience": "Experience",
+    "ticket": "Ticket",
+    "rad": "Rad"
+  }
+}

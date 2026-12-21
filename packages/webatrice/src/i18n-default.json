@@ -4383,6 +4383,14 @@
       "O": "Other"
     }
   },
+  "PlayerNamedCounters": {
+    "label": "Named counters",
+    "title": "{name}: {count}",
+    "energy": "Energy",
+    "experience": "Experience",
+    "ticket": "Ticket",
+    "rad": "Rad"
+  },
   "PlayerList": {
     "empty": "no players",
     "noSpectators": "no spectators",
