@@ -4652,6 +4652,10 @@
     "more": "More",
     "back": "Back"
   },
+  "RequiredDecision": {
+    "commander": "Return {card} to the command zone?",
+    "saga": "Sacrifice {card}?"
+  },
   "LandRadialMana": {
     "withEffects": "{option} ({effects})",
     "amountOf": "{amount} {mana}",

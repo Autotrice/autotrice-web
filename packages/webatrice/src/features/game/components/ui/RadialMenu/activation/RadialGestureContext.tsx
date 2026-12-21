@@ -6,6 +6,7 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
+  useState,
   type MutableRefObject,
   type ReactNode,
 } from 'react';
@@ -13,6 +14,8 @@ import { useTranslation } from 'react-i18next';
 
 import RadialMenu from '../RadialMenu';
 import type { RadialActivationMode } from './radialModes';
+import RequiredDecisionPopOuts from './RequiredDecisionPopOuts';
+import { createRequiredDecisionStore, RequiredDecisionContext } from './requiredDecisions';
 import type { RadialCardRef, RadialSource } from './radialSources';
 import { useRadialGestures, type RadialGestures, type UseRadialGesturesArgs } from './useRadialGestures';
 
@@ -59,9 +62,14 @@ export function RadialGestureProvider({ blocked, bridge, children, ...args }: Ra
     () => ({ mode, setMode, registry, claimCardClick, ownsCardClick }),
     [mode, setMode, registry, claimCardClick, ownsCardClick],
   );
+  const [decisionStore] = useState(createRequiredDecisionStore);
+  const { open, dismiss } = value.controller;
   return (
     <RadialGestureContext.Provider value={api}>
-      {children}
+      <RequiredDecisionContext.Provider value={decisionStore}>
+        {children}
+        <RequiredDecisionPopOuts store={decisionStore} open={open} dismiss={dismiss} />
+      </RequiredDecisionContext.Provider>
       <RadialMenu controller={value.controller} label={t('RadialMenu.label')} backLabel={t('RadialMenu.back')} />
     </RadialGestureContext.Provider>
   );

@@ -116,12 +116,19 @@ export function useRadialMenu<TCard>({
     return current;
   }, [write]);
 
-  const cancel = useCallback(() => {
+  const dismiss = useCallback(() => {
     const closed = close();
     if (closed) {
       callbacksRef.current.onCancel?.(closed.card);
     }
   }, [close]);
+
+  // A required answer stays until it is picked or dismissed: Escape, blur, gestures and the card check leave it.
+  const cancel = useCallback(() => {
+    if (!sessionRef.current?.required) {
+      dismiss();
+    }
+  }, [dismiss]);
 
   const commit = useCallback(() => {
     const current = sessionRef.current;
@@ -155,7 +162,7 @@ export function useRadialMenu<TCard>({
       return;
     }
     // The commit runs with the menu still open: a step it returns replaces the options on the same card.
-    const next = callbacksRef.current.onCommit(current.card, option);
+    const next = current.onPick ? current.onPick(option) : callbacksRef.current.onCommit(current.card, option);
     if (next && next.options.length > 0 && sessionRef.current === current) {
       // The press that opened a drag menu is over; what comes next is answered by clicking, so its capture no longer counts.
       captureCleanupRef.current?.();
@@ -216,6 +223,9 @@ export function useRadialMenu<TCard>({
   }, [write]);
 
   const open = useCallback((card: TCard, anchor: RadialRect, openOptions: RadialOpenOptions = {}) => {
+    if (sessionRef.current?.required && !openOptions.required) {
+      return false;
+    }
     const offer = openOptions.initial ?? callbacksRef.current.provider(card);
     const first = offer ? asRadialStep(offer) : null;
     const allOptions = first?.options;
@@ -238,7 +248,7 @@ export function useRadialMenu<TCard>({
     }
     lastReturnFocusRef.current = returnFocus;
     // A new open replaces any menu still showing; that one closes as a cancel.
-    cancel();
+    dismiss();
     const { layout, chrome } = composeStep(anchor, options, caption, false, playArea(bounds), currentSizing);
     openCountRef.current += 1;
     const { captureElement } = openOptions;
@@ -263,10 +273,12 @@ export function useRadialMenu<TCard>({
       origin: openOptions.pointer ?? rectCenter(anchor),
       armed: false,
       takeFocus: openOptions.takeFocus ?? true,
+      required: openOptions.required ?? false,
+      onPick: openOptions.onPick ?? null,
       returnFocus,
     });
     return true;
-  }, [cancel, write]);
+  }, [cancel, dismiss, write]);
 
   const move = useCallback((point: RadialPoint) => {
     const current = sessionRef.current;
@@ -365,7 +377,7 @@ export function useRadialMenu<TCard>({
   const getSession = useCallback(() => sessionRef.current, []);
 
   return useMemo(
-    () => ({ session, open, move, highlight, step, commit, back, cancel, getSession }),
-    [session, open, move, highlight, step, commit, back, cancel, getSession],
+    () => ({ session, open, move, highlight, step, commit, back, cancel, dismiss, getSession }),
+    [session, open, move, highlight, step, commit, back, cancel, dismiss, getSession],
   );
 }

@@ -1,0 +1,6 @@
+{
+  "RequiredDecision": {
+    "commander": "Return {card} to the command zone?",
+    "saga": "Sacrifice {card}?"
+  }
+}
