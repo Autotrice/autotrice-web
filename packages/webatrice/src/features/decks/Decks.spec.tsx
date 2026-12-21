@@ -464,6 +464,29 @@ describe('Decks delete focus', () => {
     expect(unused).not.toHaveBeenCalled();
   });
 
+  // The store fallback must not displace the explicit links: each still opens the Commander builder
+  // with no played sealed Commander event in the store. The ?game= lobby is not a prerelease event,
+  // so only the link itself can pick Commander mode.
+  it.each([
+    ['?sealedCommander=1', false, '/decks?sealedCommander=1'],
+    ['?game=<sealed Commander game>', true, '/decks?game=1'],
+  ] as const)('still opens the sidebar prerelease kit in Commander mode from %s', async (_label, withGame, route) => {
+    vi.mocked(fetchDraftableSets).mockClear();
+    vi.mocked(fetchPrereleaseSets).mockClear();
+    const gameEntries = withGame
+      ? { 1: makeGameEntry({ info: makeGameInfo({ gameId: 1, sealedCommander: true }) }) }
+      : {};
+    renderWithProviders(<Decks />, {
+      preloadedState: { ...connectedState, games: { games: gameEntries, pings: {} } },
+      route,
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Decks.list.newPrereleaseDeck' }));
+
+    expect(await screen.findByRole('heading', { name: 'PrereleaseDeckDialog.title' })).toBeInTheDocument();
+    expect(fetchDraftableSets).toHaveBeenCalled();
+    expect(fetchPrereleaseSets).not.toHaveBeenCalled();
+  });
+
   it('ignores a malformed event link', () => {
     const { webClient } = renderWithProviders(<Decks />, { preloadedState: connectedState, route: '/decks?prereleaseEvent=x' });
     expect(screen.queryByRole('heading', { name: 'PrereleaseDeckDialog.title' })).toBeNull();
