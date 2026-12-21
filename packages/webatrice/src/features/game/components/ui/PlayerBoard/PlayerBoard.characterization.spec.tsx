@@ -214,7 +214,9 @@ describe('PlayerBoard characterization — menu trees', () => {
       'Clear damage (disabled)',
       'Reduce life by power',
       'Select All',
+      'Select All Tapped',
       'Select Row',
+      'Select Same Name',
       'Card counters',
       'Report issue',
     ]);

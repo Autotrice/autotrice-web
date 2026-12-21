@@ -123,6 +123,17 @@ function stubFor(url: URL, method: string, postData: string | null): Parameters<
       ? { status: 204, headers: SCRYFALL_CORS }
       : { status: 200, contentType: 'application/json', headers: SCRYFALL_CORS, body: scryfallCollection(postData) };
   }
+  if (url.hostname === 'api.scryfall.com' && url.pathname === '/bulk-data/oracle-cards') {
+    // The Oracle Cards download after login (oracleCatalog.ts) stops at a non-OK reply. An
+    // aborted request would instead pause every Scryfall request for 30 s (scheduler.ts), and
+    // the card lookups the specs rely on would time out. The CORS header keeps the 404 a 404.
+    return {
+      status: 404,
+      contentType: 'application/json',
+      headers: { 'Access-Control-Allow-Origin': '*' },
+      body: SCRYFALL_NOT_FOUND,
+    };
+  }
   if (url.hostname === 'api.scryfall.com' && url.pathname === '/cards/autocomplete') {
     return {
       status: 200,

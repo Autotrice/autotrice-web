@@ -278,6 +278,34 @@ describe('game', () => {
     );
   });
 
+  it('combat declarations and rewind votes reach the wire, with and without command options', () => {
+    connectAndLogin();
+    joinGame(42);
+    setupGameState(42);
+    const onSuccess = vi.fn();
+
+    GameCommands.declareAttacker(42, { cardId: 4, defenderPlayerId: 2, defenderCardId: -1 });
+    expect(findLastGameCommand(Data.Command_DeclareAttacker_ext).value).toMatchObject({ cardId: 4, defenderPlayerId: 2 });
+    GameCommands.declareAttacker(42, { cardId: 6, defenderPlayerId: 2, defenderCardId: -1, force: true }, { onSuccess });
+    expect(findLastGameCommand(Data.Command_DeclareAttacker_ext).value).toMatchObject({ cardId: 6, force: true });
+
+    GameCommands.declareBlocker(42, { cardId: 5, attackerPlayerId: 1, attackerCardId: 4 });
+    expect(findLastGameCommand(Data.Command_DeclareBlocker_ext).value).toMatchObject({ cardId: 5, attackerCardId: 4 });
+    GameCommands.declareBlocker(42, { cardId: 7, attackerPlayerId: 1, attackerCardId: 4, force: true }, { onSuccess });
+    expect(findLastGameCommand(Data.Command_DeclareBlocker_ext).value).toMatchObject({ cardId: 7, force: true });
+
+    GameCommands.confirmCombat(42, { step: Data.Command_ConfirmCombat_Step.BLOCKERS });
+    expect(findLastGameCommand(Data.Command_ConfirmCombat_ext).value.step).toBe(Data.Command_ConfirmCombat_Step.BLOCKERS);
+    GameCommands.confirmCombat(42, { step: Data.Command_ConfirmCombat_Step.ATTACKERS, unconfirm: true }, { onSuccess });
+    expect(findLastGameCommand(Data.Command_ConfirmCombat_ext).value).toMatchObject({
+      step: Data.Command_ConfirmCombat_Step.ATTACKERS,
+      unconfirm: true,
+    });
+
+    GameCommands.rewindVote(42, Data.Command_RewindVote_Vote.DENY);
+    expect(findLastGameCommand(Data.Command_RewindVote_ext).value.vote).toBe(Data.Command_RewindVote_Vote.DENY);
+  });
+
   it('active turn: draw, play, tap, counter, target, end turn', () => {
     connectAndLogin();
     joinGame(42);
@@ -860,7 +888,8 @@ describe('game', () => {
       99,
       1,
       expect.objectContaining({ targetZone: 'grave' }),
-      false,
+      // No GameEventContext flags: no undo draw, no mulligan.
+      undefined,
     );
 
     GameCommands.concede(99);
