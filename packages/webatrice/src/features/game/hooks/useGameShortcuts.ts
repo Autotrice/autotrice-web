@@ -365,9 +365,9 @@ export function useGameShortcuts({
   );
 
   // Close Recent View — Esc closes the topmost open zone-view dialog.
-  // The handler returns whether it actually closed anything so we can
-  // let modal / menu-native Esc handlers still run when no zone view is
-  // open (returning `true` swallows the event via preventDefault).
+  // The handler calls preventDefault only when it actually closed a view,
+  // so the escape stack and modal / menu-native Esc handlers still run
+  // when no zone view is open.
   useShortcut(
     'game.closeRecentView',
     (event) => {
