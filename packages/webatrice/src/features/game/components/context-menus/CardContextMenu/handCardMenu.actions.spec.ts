@@ -328,14 +328,14 @@ describe('playCardMove', () => {
       .toEqual({ zone: ZoneName.TABLE, index: 'end', row: 1 });
   });
 
-  it('casts only a card known to be a non-land: unknown metadata stays on the battlefield (#2071)', () => {
+  it('plays a basic land by its name before its metadata loads, and still casts other cards (#2071)', () => {
     // a basic land is a land by name, in the land row, with no metadata at all
     expect(playCardMove(1, undefined, { playToStack: true, cardName: 'Island' }).to)
       .toEqual({ zone: ZoneName.TABLE, index: 'end', row: 2 });
     expect(playCardMove(1, undefined, { playToStack: true, cardName: 'Snow-Covered Forest' }).to)
       .toEqual({ zone: ZoneName.TABLE, index: 'end', row: 2 });
-    // any other card without metadata is unknown, so it is not cast
-    expect(playCardMove(1, undefined, { playToStack: true, cardName: 'Unknown Card' }).to.zone).toBe(ZoneName.TABLE);
+    // any other card without metadata is still cast, as before
+    expect(playCardMove(1, undefined, { playToStack: true, cardName: 'Unknown Card' }).to.zone).toBe(ZoneName.STACK);
     // known non-lands still go to the stack
     expect(playCardMove(1, { typeLine: 'Instant' }, { cardName: 'Island' }).to).toEqual({ zone: ZoneName.STACK, index: 'end' });
   });

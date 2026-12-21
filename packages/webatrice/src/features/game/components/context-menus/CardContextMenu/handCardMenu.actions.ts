@@ -8,6 +8,7 @@ import { makeCardKey, parseCardKey } from '../../../utils/CardRegistry/CardRegis
 import {
   resolveCardTableRow,
   handDragIsLand,
+  isLandFrontFace,
   playedCardFields,
   tableRowToGridY,
   type PlayedCardMeta,
@@ -78,10 +79,9 @@ function playFrontCardMove(
     return { card: cardId, to: { zone: ZoneName.GRAVE, index: 'end' } };
   }
   // A land play never uses the stack, whatever row the database files the card under (a land creature is
-  // stored in the creature row). Only a card known to be a non-land is cast: metadata that has not loaded yet
-  // (#2071: an Island played from the hand menu before its lookup finished) is unknown, and an unknown card is
-  // put onto the battlefield, where the player can still move it, rather than cast.
-  if (!faceDown && !fromStack && isLand === false
+  // stored in the creature row). A basic land is a land by its name even before its metadata loads (#2071: an
+  // Island played from the hand menu before its lookup finished was cast onto the stack).
+  if (!faceDown && !fromStack && isLand !== true && !isLandFrontFace(meta, cardName)
     && (playToStack ? tableRow !== 0 : tableRow === 3)) {
     return { card: cardId, to: { zone: ZoneName.STACK, index: 'end' } };
   }

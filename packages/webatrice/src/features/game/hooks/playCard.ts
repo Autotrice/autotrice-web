@@ -2,7 +2,7 @@ import { ZoneName, type ZoneNameValue } from '@autotrice/sockatrice';
 import type { WebClient } from '@autotrice/sockatrice';
 import {
   placementForCard,
-  handDragIsLand,
+  isLandFrontFace,
   playedCardFields,
   resolveCardTableRow,
   STACK_TABLE_ROW,
@@ -105,8 +105,8 @@ export async function autoPlayCard(args: {
     const placement = await readCardPlacement(card.name);
     const tablerow = resolveCardTableRow(placement);
     // A land play never uses the stack, whatever row the database files the card under.
-    // Only a card known to be a non-land is cast: one whose data hasn't loaded is played to the battlefield (#2071).
-    if (handDragIsLand(placement, card.name) !== false || tablerow === TABLEROW_LAND || (!playToStack && tablerow !== STACK_TABLE_ROW)) {
+    // A basic land is a land by its name even when no card data is found (#2071).
+    if (isLandFrontFace(placement, card.name) || tablerow === TABLEROW_LAND || (!playToStack && tablerow !== STACK_TABLE_ROW)) {
       return playCardViaTableRow(args);
     }
     webClient.request.game.moveCard(gameId, {
