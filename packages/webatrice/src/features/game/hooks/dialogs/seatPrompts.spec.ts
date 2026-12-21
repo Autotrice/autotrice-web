@@ -163,13 +163,13 @@ describe('moveXFromTopPrompt', () => {
 });
 
 describe('tokenCountPrompt', () => {
-  it('takes 1 to 15, seeded with the default count', () => {
+  it('takes 1 to 20, seeded with the default count', () => {
     const onSubmit = vi.fn();
     const prompt = tokenCountPrompt(t, { tokenName: 'Treasure', initial: 3, onSubmit });
 
     expect(prompt).toMatchObject({ title: 'Create tokens', description: 'Treasure', initialValue: '3' });
-    expect(['0', '1', '15', '16', '99', 'x'].map((v) => prompt.validate?.(v))).toEqual([
-      'Enter 1 to 15', null, null, 'Enter 1 to 15', 'Enter 1 to 15', 'Enter 1 to 15',
+    expect(['0', '1', '20', '21', '99', '100', 'x'].map((v) => prompt.validate?.(v))).toEqual([
+      'Enter 1 to 20', null, null, 'Enter 1 to 20', 'Enter 1 to 20', 'Enter 1 to 20', 'Enter 1 to 20',
     ]);
     prompt.onSubmit('5');
     expect(onSubmit).toHaveBeenCalledWith(5);
@@ -208,6 +208,6 @@ describe('tokenCountPrompt', () => {
     expect(translate).toHaveBeenCalledWith('GamePrompt.token.title');
     expect(translate).toHaveBeenCalledWith('GamePrompt.token.label');
     expect(translate).toHaveBeenCalledWith('GamePrompt.token.create');
-    expect(translate).toHaveBeenCalledWith('GamePrompt.token.invalid', { max: MAX_TOKEN_COUNT });
+    expect(translate).toHaveBeenCalledWith('GamePrompt.token.invalid', { max: 20 });
   });
 });

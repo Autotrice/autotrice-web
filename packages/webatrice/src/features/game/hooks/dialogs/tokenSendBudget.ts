@@ -4,10 +4,10 @@ import { useSyncExternalStore } from 'react';
  * The most tokens one submission may create, for both the create-token dialog and the Repeat token prompt.
  * Command_CreateToken has no count field, so each token is its own command, and CREATE_TOKEN counts toward the
  * server's flood limit (security/max_command_count_per_interval = 20 per 10 s: servatrice.cpp,
- * Server_ProtocolHandler::processGameCommandContainer). Stay well under it, so a big count is refused here with
- * a message instead of the server dropping the rest and locking the player out (#645).
+ * Server_ProtocolHandler::processGameCommandContainer). Cap at that limit, so a bigger count is refused here
+ * with a message instead of the server dropping the rest and locking the player out (#645).
  */
-export const MAX_TOKEN_COUNT = 15;
+export const MAX_TOKEN_COUNT = 20;
 
 /**
  * The server's flood window (security/command_counting_interval, 10 s by default). Every createToken is its own

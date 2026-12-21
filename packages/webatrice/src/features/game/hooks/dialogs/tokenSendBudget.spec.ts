@@ -32,7 +32,7 @@ describe('tokenSendBudget', () => {
   it('slides: sends free up one by one as each leaves the window', () => {
     takeTokenBudget(5);
     vi.advanceTimersByTime(4_000);
-    takeTokenBudget(10);
+    takeTokenBudget(MAX_TOKEN_COUNT - 5);
     expect(tokenBudgetRemaining()).toBe(0);
     vi.advanceTimersByTime(6_000);
     expect(tokenBudgetRemaining()).toBe(5);
