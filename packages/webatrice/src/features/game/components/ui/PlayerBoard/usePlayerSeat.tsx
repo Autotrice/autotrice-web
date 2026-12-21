@@ -613,6 +613,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
   const tapLandsByHand = useCallback((cardIds: number[]) => cardCommands.setTapped(cardIds, true), [cardCommands]);
   const landRadialMana = useLandRadialMana({
     canAct: isSelf && model.permissions.canAct,
+    manaChoicePending: pendingManaChoiceCount > 0,
     landManaContext,
     tapForPick,
     tapByHand: tapLandsByHand,

@@ -20,6 +20,8 @@ import type { RadialOption } from '../radialMenu.types';
 export interface LandManaRadialContext {
   /** The seat is the local player's and they may act (not a spectator, not a replay). */
   canAct: boolean;
+  /** A mana choice is waiting in the dock: no menu until it is answered, so the two never stack. */
+  manaChoicePending?: boolean;
   landManaContext: LandManaContext;
   /**
    * The colours that would help pay the cost open in the pay-cost panel; orbs of other colours are dimmed. Null
@@ -70,9 +72,9 @@ function pipRow(colors: readonly ManaColorCode[]) {
  */
 export function landManaRadialOptions(
   card: BattlefieldCardViewModel,
-  { canAct, landManaContext, helpfulColors, t }: LandManaRadialContext,
+  { canAct, manaChoicePending, landManaContext, helpfulColors, t }: LandManaRadialContext,
 ): LandManaRadialOption[] | null {
-  if (!canAct || card.tapped || card.faceDown || !Number.isFinite(Number(card.id))) {
+  if (!canAct || manaChoicePending || card.tapped || card.faceDown || !Number.isFinite(Number(card.id))) {
     return null;
   }
   // Not ours: only the local player's own battlefield is in the context.

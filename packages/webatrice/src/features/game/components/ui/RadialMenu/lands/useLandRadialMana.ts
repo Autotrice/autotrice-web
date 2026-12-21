@@ -11,6 +11,8 @@ import { usePayCostHelpfulColors } from './payCostColors';
 export interface UseLandRadialManaArgs {
   /** The seat is the local player's and they may act. */
   canAct: boolean;
+  /** A mana choice is waiting in the dock (`pendingManaChoiceCount > 0`): the menu stays closed until it is answered. */
+  manaChoicePending: boolean;
   landManaContext: LandManaContext;
   /** `useLandTapMana().tapForPick`: taps for the pick, returning the ids the server taps. */
   tapForPick: (card: BattlefieldCardViewModel, pick: LandManaPick) => readonly string[];
@@ -29,13 +31,19 @@ export interface LandRadialMana {
  * against the open pay-cost panel), and a pick taps the card through `tapForPick`, the dock's own path, so cost
  * payment, logging and undo work unchanged. X, sacrifice and spend follow-ups still go to the dock.
  */
-export function useLandRadialMana({ canAct, landManaContext, tapForPick, tapByHand }: UseLandRadialManaArgs): LandRadialMana {
+export function useLandRadialMana({
+  canAct,
+  manaChoicePending,
+  landManaContext,
+  tapForPick,
+  tapByHand,
+}: UseLandRadialManaArgs): LandRadialMana {
   const { t } = useTranslation();
   const helpfulColors = usePayCostHelpfulColors();
 
   const provider = useCallback(
-    (card: BattlefieldCardViewModel) => landManaRadialOptions(card, { canAct, landManaContext, helpfulColors, t }),
-    [canAct, landManaContext, helpfulColors, t],
+    (card: BattlefieldCardViewModel) => landManaRadialOptions(card, { canAct, manaChoicePending, landManaContext, helpfulColors, t }),
+    [canAct, manaChoicePending, landManaContext, helpfulColors, t],
   );
 
   const onCommit = useCallback(

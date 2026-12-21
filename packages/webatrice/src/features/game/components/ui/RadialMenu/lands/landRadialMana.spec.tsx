@@ -55,10 +55,17 @@ const landManaContext: LandManaContext = { cardMetaByName: metas, ownBattlefield
 interface OrbArgs {
   helpfulColors?: ReadonlySet<ManaColorCode> | null;
   canAct?: boolean;
+  manaChoicePending?: boolean;
 }
 
 function orbs(card: BattlefieldCardViewModel, extra: OrbArgs = {}) {
-  return landManaRadialOptions(card, { canAct: extra.canAct ?? true, landManaContext, helpfulColors: extra.helpfulColors, t });
+  return landManaRadialOptions(card, {
+    canAct: extra.canAct ?? true,
+    manaChoicePending: extra.manaChoicePending,
+    landManaContext,
+    helpfulColors: extra.helpfulColors,
+    t,
+  });
 }
 
 function picks(options: LandManaRadialOption[] | null) {
@@ -93,6 +100,10 @@ describe('landManaRadialOptions', () => {
   it('offers no menu for an opponent\'s land', () => {
     expect(orbs(makeCard('99', 'Hallowed Fountain'))).toBeNull();
     expect(orbs(dual, { canAct: false })).toBeNull();
+  });
+
+  it('opens no menu while a mana choice waits in the dock', () => {
+    expect(orbs(dual, { manaChoicePending: true })).toBeNull();
   });
 
   it('leaves a sacrifice-cost source to the dock', () => {
@@ -144,7 +155,13 @@ describe('committing a radial pick', () => {
         landManaContext,
         serverMana,
       });
-      const radial = useLandRadialMana({ canAct: true, landManaContext, tapForPick: mana.tapForPick, tapByHand });
+      const radial = useLandRadialMana({
+        canAct: true,
+        manaChoicePending: false,
+        landManaContext,
+        tapForPick: mana.tapForPick,
+        tapByHand,
+      });
       return { mana, radial };
     });
     const commit = (card: BattlefieldCardViewModel, id: string) => {
