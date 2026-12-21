@@ -10,6 +10,7 @@ import CommanderReturnBanner from '../TurnBar/CommanderReturnBanner';
 import HandSizeBanner from '../TurnBar/HandSizeBanner';
 import SagaSacrificeBanner from '../TurnBar/SagaSacrificeBanner';
 import ServerPromptBanner from '../TurnBar/ServerPromptBanner';
+import RewindVoteBanner from '../TurnBar/RewindVoteBanner';
 import UndoResolveBanner from '../TurnBar/UndoResolveBanner';
 import { setPromptMode } from '../../hooks/boardInteractionMode';
 import type { PendingTarget } from '../../hooks/usePendingTarget';
@@ -184,6 +185,7 @@ export default function ActionRail() {
         <SagaSacrificeBanner inline />
         <HandSizeBanner inline />
         <UndoResolveBanner inline />
+        <RewindVoteBanner />
       </div>
     </div>
   );

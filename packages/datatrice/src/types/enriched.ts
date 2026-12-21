@@ -136,6 +136,11 @@ export interface GameEntry {
   // Automated card effects: the server prompt a card resolve is waiting on (full for the responder,
   // options-stripped for everyone else). Absent when nothing is pending.
   serverPrompt?: ServerPromptState;
+  // Automated card effects: the rewind request waiting on other players' approval, the local player's own
+  // approval prompt for it, and how the last one ended. Live-only; absent when nothing is pending.
+  rewindRequest?: RewindRequestState;
+  rewindApproval?: RewindApprovalState;
+  rewindOutcome?: RewindOutcomeState;
   // The local player's own phase stops as a bitmask (bit n = phase n), from the server snapshot. Absent when none.
   phaseStops?: number;
   // EXTRA-TURNS (server snapshot): players of the extra turns still to come, next first. Absent when none.
@@ -221,10 +226,48 @@ export interface ServerPromptState {
 export interface ResolveHistoryEntry {
   id: number;
   label: string;
-  kind: 'spell' | 'combatDamage' | 'stateBased';
+  kind: 'spell' | 'combatDamage' | 'stateBased' | 'action' | 'step';
+  /** The acting player; -1 for a server step (system). */
   controllerPlayerId: number;
   turn: number;
   phase: number;
+  /** Whose turn it was; -1 when the server did not say. */
+  activePlayerId: number;
+  /** Triggers one event fired together share a non-zero group id; 0 = ungrouped. */
+  groupId: number;
+  /** How many entries share `groupId`. */
+  groupSize: number;
+  /** A server step entry: a rewind point at the start of a step (controllerPlayerId is -1). */
+  isStep: boolean;
+}
+
+/** The pending rewind request (`Event_RewindRequested`), with the local arrival time that anchors its countdown. */
+export interface RewindRequestState {
+  requestId: number;
+  requesterPlayerId: number;
+  targetRecordId: number;
+  targetLabel: string;
+  approverPlayerIds: number[];
+  timeoutSeconds: number;
+  timeReceived: number;
+}
+
+/** The local player was asked to approve the pending rewind (`Event_RewindApprovalAsked`). */
+export interface RewindApprovalState {
+  requestId: number;
+  requesterPlayerId: number;
+  targetRecordId: number;
+  targetLabel: string;
+  actionCount: number;
+  timeReceived: number;
+}
+
+/** How the last rewind request ended (`Event_RewindResolved`); shown briefly, then dismissed. */
+export interface RewindOutcomeState {
+  requestId: number;
+  outcome: 'approved' | 'denied' | 'timedOut' | 'cancelledByAction' | 'withdrawn' | 'refused';
+  playerId: number;
+  timeReceived: number;
 }
 
 export interface LastResolvedSpell {

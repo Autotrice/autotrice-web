@@ -11,6 +11,7 @@ import { counterReducers } from './game.reducer.counter';
 import { lifecycleReducers, retainReplayGames } from './game.reducer.lifecycle';
 import { playerReducers } from './game.reducer.player';
 import { promptReducers } from './game.reducer.prompt';
+import { rewindReducers } from './game.reducer.rewind';
 import { primitiveReducers } from './game.reducer.primitives';
 import { turnReducers } from './game.reducer.turn';
 
@@ -34,6 +35,7 @@ export const gamesSlice = createSlice({
     ...prereleaseReducers,
     ...draftReducers,
     ...promptReducers,
+    ...rewindReducers,
   },
   extraReducers: (builder) => {
     builder.addCase(ServerActions.disconnected, (state) => ({ ...retainReplayGames(state), incomingReveal: null }));

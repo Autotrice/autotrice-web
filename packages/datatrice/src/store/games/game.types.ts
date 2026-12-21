@@ -65,6 +65,10 @@ export const Types = {
   COMBAT_REFUSAL_DISMISSED: a.combatRefusalDismissed.type,
   SERVER_PROMPT_RECEIVED: a.serverPromptReceived.type,
   SERVER_PROMPT_CLOSED: a.serverPromptClosed.type,
+  REWIND_REQUESTED: a.rewindRequested.type,
+  REWIND_APPROVAL_ASKED: a.rewindApprovalAsked.type,
+  REWIND_RESOLVED: a.rewindResolved.type,
+  REWIND_OUTCOME_DISMISSED: a.rewindOutcomeDismissed.type,
   COMMANDER_RETURN_DISMISSED: a.commanderReturnDismissed.type,
   SAGA_SACRIFICE_DISMISSED: a.sagaSacrificeDismissed.type,
 } as const;

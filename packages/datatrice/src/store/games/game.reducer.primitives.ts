@@ -138,6 +138,9 @@ export const primitiveReducers = {
         delete game.effects;
         delete game.resolveHistory;
         delete game.serverPrompt;
+        delete game.rewindRequest;
+        delete game.rewindApproval;
+        delete game.rewindOutcome;
         delete game.phaseStops;
         delete game.extraTurnPlayers;
         delete game.skipTurnPlayers;

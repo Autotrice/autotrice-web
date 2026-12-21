@@ -60,6 +60,7 @@ describe('abilityBoardRevision', () => {
     expect(abilityBoardRevision(game({ over: { stackOrder: [{ playerId: 1, cardId: 99 }] } }), SAGA_ID)).not.toBe(base);
     const resolved: Enriched.ResolveHistoryEntry = {
       id: 3, label: 'Urza\'s Saga', kind: 'spell', controllerPlayerId: 1, turn: 2, phase: 3,
+      activePlayerId: 1, groupId: 0, groupSize: 1, isStep: false,
     };
     expect(abilityBoardRevision(game({ over: { resolveHistory: [resolved] } }), SAGA_ID)).not.toBe(base);
     expect(abilityBoardRevision(game({ over: { effects: ['Animate'] } }), SAGA_ID)).not.toBe(base);

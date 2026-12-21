@@ -301,6 +301,15 @@ export const Selectors = {
   getServerPrompt: ({ games }: State, gameId: number): Enriched.ServerPromptState | undefined =>
     games.games[gameId]?.serverPrompt,
 
+  getRewindRequest: ({ games }: State, gameId: number): Enriched.RewindRequestState | undefined =>
+    games.games[gameId]?.rewindRequest,
+
+  getRewindApproval: ({ games }: State, gameId: number): Enriched.RewindApprovalState | undefined =>
+    games.games[gameId]?.rewindApproval,
+
+  getRewindOutcome: ({ games }: State, gameId: number): Enriched.RewindOutcomeState | undefined =>
+    games.games[gameId]?.rewindOutcome,
+
   getPhaseStops: ({ games }: State, gameId: number): number =>
     games.games[gameId]?.phaseStops ?? 0,
 

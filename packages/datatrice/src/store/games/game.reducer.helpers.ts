@@ -637,6 +637,8 @@ const RESOLVE_HISTORY_KINDS: Record<ServerInfo_ResolveHistoryEntry_Kind, Enriche
   [ServerInfo_ResolveHistoryEntry_Kind.SPELL]: 'spell',
   [ServerInfo_ResolveHistoryEntry_Kind.COMBAT_DAMAGE]: 'combatDamage',
   [ServerInfo_ResolveHistoryEntry_Kind.STATE_BASED]: 'stateBased',
+  [ServerInfo_ResolveHistoryEntry_Kind.ACTION]: 'action',
+  [ServerInfo_ResolveHistoryEntry_Kind.STEP]: 'step',
 };
 
 /** Plain copies of the server's resolve-history entries, order kept (oldest first). */
@@ -648,6 +650,10 @@ export function resolveHistoryFrom(entries: readonly ServerInfo_ResolveHistoryEn
     controllerPlayerId: entry.controllerPlayerId,
     turn: entry.turn,
     phase: entry.phase,
+    activePlayerId: entry.activePlayerId,
+    groupId: entry.groupId,
+    groupSize: entry.groupSize,
+    isStep: entry.isStep || entry.kind === ServerInfo_ResolveHistoryEntry_Kind.STEP,
   }));
 }
 
