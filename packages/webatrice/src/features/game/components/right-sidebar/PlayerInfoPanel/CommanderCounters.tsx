@@ -27,23 +27,26 @@ function shortDamageTarget(target: string): string {
 }
 
 /**
- * The seat's Commander-rules state: monarch and initiative badges, and its poison,
- * commander-tax and commander-damage counters (the owner can step them by 1, Shift-click
- * for 5, or click the value to set it directly). Renders nothing outside Commander-rules games.
+ * The seat's poison counter, plus its Commander-rules state: monarch and initiative badges and
+ * the commander-tax and commander-damage counters (the owner can step them by 1, Shift-click
+ * for 5, or click the value to set it directly). Every game has poison counters (CR 122.1f,
+ * 704.5c), so poison shows in every format; the rest shows only in Commander-rules games.
  */
 export default function CommanderCounters() {
   const { t } = useTranslation();
   const { seat, commanderCounters, isSelf, counterCommands, openCounterPrompt } = usePlayerSeatContext();
 
-  if (!seat.commanderRules) {
-    return null;
-  }
-  const { monarch, initiative } = seat;
+  const commanderRules = seat.commanderRules === true;
+  const monarch = commanderRules && seat.monarch;
+  const initiative = commanderRules && seat.initiative;
+  const formatCounters = commanderRules
+    ? commanderCounters
+    : commanderCounters.filter((c) => c.kind === 'poison');
   // On opponents, hide zero-count poison/commander-damage chips so the narrow seat rail keeps
   // every pile (hand, library, graveyard, exile, command zone) visible without clipping.
   const visibleCounters = isSelf
-    ? commanderCounters
-    : commanderCounters.filter((c) => c.kind === 'tax' || c.count > 0);
+    ? formatCounters
+    : formatCounters.filter((c) => c.kind === 'tax' || c.count > 0);
   const taxCount = visibleCounters.filter((c) => c.kind === 'tax').length;
 
   if (!monarch && !initiative && visibleCounters.length === 0) {
@@ -86,7 +89,7 @@ export default function CommanderCounters() {
   return (
     <div
       role="group"
-      aria-label={t('CommanderCounters.label')}
+      aria-label={commanderRules ? t('CommanderCounters.label') : t('CommanderCounters.poisonGroupLabel')}
       className="flex shrink-0 flex-wrap justify-center gap-0.5 text-[10px] leading-[1.35] text-text-primary"
     >
       {monarch && (
