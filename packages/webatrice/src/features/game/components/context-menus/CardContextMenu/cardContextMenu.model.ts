@@ -30,6 +30,7 @@ export interface BuildCardContextMenuArgs {
   onPeek: () => void;
   onSkipUntapping: () => void;
   onClone: () => void;
+  onCopy?: () => void;
   onSetAnnotation: () => void;
   /** IN-GAME-PRINTING: pick this card's art for the game; absent when it can't be changed (face down, not yours). */
   onChangeArt?: () => void;
@@ -251,6 +252,7 @@ export function buildCardContextMenu(args: BuildCardContextMenuArgs): ContextMen
       : []),
     { divider: true },
     { label: args.t('CardMenu.clone'), ...args.menuShortcut('game.cloneCard'), onClick: args.onClone },
+    ...(args.onCopy ? [{ label: args.t('CardMenu.copy'), onClick: args.onCopy } as ContextMenuItem] : []),
     {
       label: args.t('CardMenu.moveTo'),
       submenu: [
@@ -371,6 +373,7 @@ export interface BuildOpponentCardMenuArgs {
   menuShortcut: MenuShortcutFor;
   onDrawArrow: () => void;
   onClone: () => void;
+  onCopy?: () => void;
   onReduceLifeByPower: () => void;
   onSelectAll: () => void;
   onSelectRow: () => void;
@@ -385,6 +388,7 @@ export function buildOpponentCardMenu(args: BuildOpponentCardMenuArgs): ContextM
   return [
     { label: args.t('CardMenu.drawArrow'), ...args.menuShortcut('game.drawArrow'), onClick: args.onDrawArrow },
     { label: args.t('CardMenu.clone'), ...args.menuShortcut('game.cloneCard'), onClick: args.onClone },
+    ...(args.onCopy ? [{ label: args.t('CardMenu.copy'), onClick: args.onCopy } as ContextMenuItem] : []),
     { divider: true },
     {
       label: args.t('CardMenu.reduceLifeByPower'),

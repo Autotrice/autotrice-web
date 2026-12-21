@@ -10,6 +10,7 @@
     "turnFaceUpPaid": "Turn Face Up (pay cost)",
     "peek": "Peek at card face",
     "clone": "Clone",
+    "copy": "Copy",
     "removeFromStack": "Remove from stack",
     "moveTo": "Move to",
     "topLibraryRandom": "Top of library in random order",

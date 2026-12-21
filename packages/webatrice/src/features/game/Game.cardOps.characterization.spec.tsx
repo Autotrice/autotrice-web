@@ -587,6 +587,13 @@ describe('battlefield card menu actions', () => {
     expect(hoisted.pushToast).toHaveBeenCalledWith(expect.any(String), { severity: 'error', sessionScoped: true });
   });
 
+  it('copies a card as a base token without its modified P/T or annotation', () => {
+    const { game } = renderGame();
+    openContextMenu(cardEl(WALL.id, 'battlefield'));
+    chooseMenuPath('Copy');
+    expect(wire(game)).toEqual([['createToken', clone('Wall', '', 2)]]);
+  });
+
   it('flips each selected card\'s tapped state', () => {
     const tapped = makeCard({ ...OGRE, tapped: true });
     const { game } = renderGame({ ...SPEC, seats: [{ ...SPEC.seats[0], table: [tapped, MORPH, WALL] }, SPEC.seats[1]] });
