@@ -131,7 +131,11 @@ describe('BlockPanel', () => {
   it('No blocks confirms the blocks with none declared', () => {
     const game = renderPanel([atk(3, 1)]);
     fireEvent.click(screen.getByTestId('block-none'));
-    expect(game.confirmCombat).toHaveBeenCalledWith(1, { step: Command_ConfirmCombat_Step.BLOCKERS, unconfirm: false, force: false }, { onSuccess: expect.any(Function) });
+    expect(game.confirmCombat).toHaveBeenCalledWith(
+      1,
+      { step: Command_ConfirmCombat_Step.BLOCKERS, unconfirm: false, force: false },
+      { onSuccess: expect.any(Function) },
+    );
   });
 
   it('is hidden once the local blocks are confirmed', () => {
