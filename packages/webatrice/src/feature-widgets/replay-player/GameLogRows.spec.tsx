@@ -85,7 +85,7 @@ describe('GameLogRows render stability', () => {
       <GameLogRows messages={[message]} players={undefined} stampGameTime={false} />,
     );
     expect(container).toHaveTextContent('Alice destroys a card.');
-    expect(container.querySelector('.cursor-pointer')).toBeNull();
+    expect(screen.queryByTestId('log-card-segment')).toBeNull();
   });
 
   it('keeps translated row contents subscribed to language changes', async () => {
