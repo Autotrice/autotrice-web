@@ -136,6 +136,26 @@ describe('queryCardSupport', () => {
     expect(toCardSupport(resp(Response_CardSupport_SupportStatus.NO_SCRIPT)).status).toBe('no_script');
   });
 
+  it('falls back to no_script for an unknown status', () => {
+    const r = resp(Response_CardSupport_SupportStatus.AUTOMATED);
+    (r as unknown as { status: number }).status = 99;
+    expect(toCardSupport(r).status).toBe('no_script');
+  });
+
+  it('defaults every optional ability and alt-cost field', () => {
+    const r = create(Response_CardSupportSchema, {
+      status: Response_CardSupport_SupportStatus.AUTOMATED,
+      abilities: [{}],
+      altCosts: [{}],
+    });
+    const support = toCardSupport(r);
+    expect(support.abilities).toEqual([{
+      index: 0, text: '', cost: '', isManaAbility: false, isCycling: false,
+      zone: 'table', abilityKey: '', automated: false, reason: '',
+    }]);
+    expect(support.altCosts).toEqual([{ index: 0, text: '', cost: '', automated: false, reason: '' }]);
+  });
+
   it('caches per (card, face) for the session and shares in-flight queries', async () => {
     const a = queryCardSupport(5, { cardName: 'Some Card' });
     const b = queryCardSupport(7, { cardName: 'Some Card' });
