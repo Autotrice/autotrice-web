@@ -12,6 +12,7 @@ import {
 import { useTranslation } from 'react-i18next';
 
 import RadialMenu from '../RadialMenu';
+import type { RadialOption } from '../radialMenu.types';
 import type { RadialActivationMode } from './radialModes';
 import type { RadialCardRef, RadialSource } from './radialSources';
 import { useRadialGestures, type RadialGestures, type UseRadialGesturesArgs } from './useRadialGestures';
@@ -105,6 +106,14 @@ export function useRegisterRadialSource(source: RadialSource | null): void {
     }
     return registry.register({
       options: (card: RadialCardRef) => sourceRef.current?.options(card) ?? null,
+      ...(offering ? { deferred: {
+        applies: (card: RadialCardRef) => sourceRef.current?.deferred?.applies(card) ?? false,
+        get loadingLabel() {
+          return sourceRef.current?.deferred?.loadingLabel ?? '';
+        },
+        load: async (card: RadialCardRef) => sourceRef.current?.deferred?.load(card) ?? null,
+        onCommit: (card: RadialCardRef, option: RadialOption) => sourceRef.current?.deferred?.onCommit(card, option),
+      } } : {}),
       onCommit: (card, option) => sourceRef.current?.onCommit(card, option),
       confirmOption: (option) => sourceRef.current?.confirmOption?.(option) ?? false,
     });

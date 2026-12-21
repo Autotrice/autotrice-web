@@ -1,0 +1,6 @@
+{
+  "AbilityRadial": {
+    "loading": "Loading",
+    "chip": "{cost}: {text}"
+  }
+}

@@ -12,6 +12,7 @@ import type {
   RadialOption,
   RadialStep,
 } from '../radialMenu.types';
+import { asRadialStep } from '../radialPaging';
 import { useRadialMenu } from '../useRadialMenu';
 import {
   DEFAULT_RADIAL_ACTIVATION_MODE,
@@ -27,8 +28,12 @@ import {
   radialCardKey,
   type RadialCardRef,
   type RadialSource,
+  type ResolvedRadialSource,
   type RadialSourceRegistry,
 } from './radialSources';
+
+/** How long deferred options may take to arrive before the loading chip is dropped. */
+export const RADIAL_LOAD_TIMEOUT_MS = 5000;
 
 const CARD_SELECTOR = '[data-card-id][data-card-owner][data-card-zone]';
 const RING_SELECTOR = '[data-radial-menu]';
@@ -192,9 +197,14 @@ export function useRadialGestures({
   // The source that offered the open menu's options, so a commit goes back to it.
   const openSourceRef = useRef<RadialSource | null>(null);
   const openedByRef = useRef<OpenedBy | null>(null);
+  // What the last open resolved, and the ids of the options its deferred source loaded (they commit to that source).
+  const openResolvedRef = useRef<ResolvedRadialSource | null>(null);
+  const deferredIdsRef = useRef<Set<string>>(new Set());
 
   const provider = useCallback((card: RadialCardRef): RadialOffer | null => {
     const resolved = registry.resolve(card);
+    openResolvedRef.current = resolved;
+    deferredIdsRef.current = new Set();
     if (resolved) {
       openSourceRef.current = resolved.source;
     }
@@ -206,7 +216,9 @@ export function useRadialGestures({
   // A step returned by a commit is asked in the same pop-out, and a press-and-release menu that asks more is answered
   // by clicking from then on: it behaves as a left-click menu (closes on a press outside it).
   const onCommit = useCallback((card: RadialCardRef, option: RadialOption): RadialCommitResult => {
-    const next = openSourceRef.current?.onCommit(card, option);
+    const next = deferredIdsRef.current.has(option.id)
+      ? openResolvedRef.current?.deferred?.onCommit(card, option)
+      : openSourceRef.current?.onCommit(card, option);
     if (next && next.options.length > 0) {
       openedByRef.current = 'click';
     }
@@ -218,7 +230,7 @@ export function useRadialGestures({
     + `[data-card-zone="${CSS.escape(card.zone)}"]`,
   ), []);
   const controller = useRadialMenu<RadialCardRef>({ provider, onCommit, isCardPresent, moreLabel, getBounds });
-  const { open, move, commit, cancel, getSession } = controller;
+  const { open, move, commit, cancel, getSession, replaceOptions } = controller;
 
   const live = useRef({ mode, enabled, isBlocked, closeBigPreview, cancelPointerPresses });
   live.current = { mode, enabled, isBlocked, closeBigPreview, cancelPointerPresses };
@@ -243,8 +255,40 @@ export function useRadialGestures({
   const openAt = useCallback((hit: CardHit, by: OpenedBy, pointer: RadialPoint, takeFocus: boolean, initial?: RadialStep) => {
     const opened = open(hit.card, rectOf(hit.element), { pointer, takeFocus, ...(initial ? { initial } : {}) });
     openedByRef.current = opened ? by : null;
+    const resolved = openResolvedRef.current;
+    const session = getSession();
+    if (opened && !initial && resolved?.deferred && session) {
+      // The query fires here, once, for this card: never per rendered card and never before the pop-out opens.
+      const { deferred, options } = resolved;
+      const primary = options.slice(0, resolved.primaryCount);
+      const { openId } = session;
+      // A query that never answers is dropped after a while: the loading chip goes (the pop-out closes if it held only that).
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          if (getSession()?.openId === openId) {
+            replaceOptions(openId, primary);
+          }
+        }
+      }, RADIAL_LOAD_TIMEOUT_MS);
+      const loaded = deferred.load(hit.card).catch(() => null);
+      void loaded.then((offer) => {
+        clearTimeout(timer);
+        if (settled) {
+          return;
+        }
+        settled = true;
+        const step = offer ? asRadialStep(offer) : null;
+        const extra = step?.options ?? [];
+        if (getSession()?.openId === openId) {
+          deferredIdsRef.current = new Set(extra.map((o) => o.id));
+          replaceOptions(openId, [...primary, ...extra]);
+        }
+      });
+    }
     return opened;
-  }, [open]);
+  }, [open, getSession, replaceOptions]);
 
   // ---- Right / middle drag (mouse) -------------------------------------------------------------------------------
 
@@ -388,7 +432,7 @@ export function useRadialGestures({
     }
     // A card with a single option has nothing to choose: the click acts on it and no menu opens.
     const resolved = registry.resolve(hit.card);
-    if (resolved && resolved.options.length === 1 && !resolved.source.confirmOption?.(resolved.options[0])) {
+    if (resolved && resolved.primaryCount === 1 && !resolved.source.confirmOption?.(resolved.options[0])) {
       const [only] = resolved.options;
       if (!only.disabled) {
         openSourceRef.current = resolved.source;

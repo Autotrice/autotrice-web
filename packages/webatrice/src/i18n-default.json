@@ -4647,6 +4647,10 @@
     "justTap": "Just tap",
     "skipAll": "Skip all"
   },
+  "AbilityRadial": {
+    "loading": "Loading",
+    "chip": "{cost}: {text}"
+  },
   "RadialMenu": {
     "label": "Card actions",
     "more": "More",
