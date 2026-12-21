@@ -1,6 +1,7 @@
 {
   "UndoHistory": {
     "title": "History",
+    "willUndo": "Will be undone",
     "empty": "Nothing has resolved yet.",
     "turn": "Turn {turn}",
     "kind": {

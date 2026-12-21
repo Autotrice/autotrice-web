@@ -198,4 +198,26 @@ describe('UndoHistory tab', () => {
     fireEvent.click(screen.getByTestId('undo-history-confirm-yes'));
     expect(screen.getByTestId('undo-history-result')).toHaveTextContent(/Undid 1 of 3; stopped at Opt: cannot undo/);
   });
+
+  it('uses the card art crop as a spell row background and a themed default for cardless rows', () => {
+    const history = [entry(1, 'Lightning Bolt'), { ...entry(2, 'x'), kind: 'combatDamage' as const, label: '' }];
+    renderHistory(history);
+    const card = screen.getByTestId('undo-row-1');
+    expect(card).toHaveAttribute('data-art', 'card');
+    const img = screen.getByTestId('undo-art-1');
+    expect(img.getAttribute('src')).toMatch(/art_crop/);
+    expect(img).toHaveAttribute('loading', 'lazy');
+    const cardless = screen.getByTestId('undo-row-2');
+    expect(cardless).toHaveAttribute('data-art', 'default');
+    expect(cardless).toHaveAttribute('data-row-kind', 'other');
+    expect(screen.queryByTestId('undo-art-2')).not.toBeInTheDocument();
+  });
+
+  it('marks the rows a pending rewind would undo', () => {
+    renderHistory([entry(1, 'A'), entry(2, 'B'), entry(3, 'C')]);
+    fireEvent.click(screen.getByTestId('undo-to-here-2'));
+    expect(screen.getByTestId('undo-row-1')).not.toHaveAttribute('data-in-range');
+    expect(screen.getByTestId('undo-row-2')).toHaveAttribute('data-in-range', 'true');
+    expect(screen.getByTestId('undo-row-3')).toHaveAttribute('data-in-range', 'true');
+  });
 });

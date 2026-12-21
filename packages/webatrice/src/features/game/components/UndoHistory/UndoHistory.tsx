@@ -19,6 +19,7 @@ import {
   undoImpact,
   type UndoRow,
 } from './undoTimeline';
+import UndoRowShell from './UndoRowShell';
 import { useUndoToPoint, type UndoToPointResult } from './useUndoToPoint';
 
 const ROW_BUTTON = cx(
@@ -77,6 +78,7 @@ function UndoHistoryList({ gameId }: { gameId: number }) {
   const turnStartRow = turnStart
     ? rows.find((row): row is ResolveRow => row.type === 'resolve' && row.entry.id === turnStart.id)
     : undefined;
+  const localName = players?.[localPlayerId ?? -1]?.properties.userInfo?.name;
   const newestId = history.length > 0 ? history[history.length - 1].id : undefined;
   const latestAllowed = newestId != null && canUndoRange(history, newestId, localPlayerId, isJudge);
 
@@ -180,12 +182,20 @@ function UndoHistoryList({ gameId }: { gameId: number }) {
                   run: () => commands?.undoMana(),
                 };
               return (
-                <li key={row.key} data-testid={`undo-row-${row.type}`} className="flex items-center justify-between gap-2">
-                  <span className="min-w-0 truncate" title={side.text}>{side.text}</span>
+                <UndoRowShell
+                  key={row.key}
+                  kind={row.type}
+                  testId={`undo-row-${row.type}`}
+                  cardName={row.type === 'mana' ? row.cardName || undefined : undefined}
+                  actor={localName}
+                  disabled={!row.actionable}
+                  inRange={false}
+                >
+                  <span className="min-w-0 flex-1 truncate" title={side.text}>{side.text}</span>
                   <button type="button" className={ROW_BUTTON} disabled={!row.actionable} onClick={side.run}>
                     {side.action}
                   </button>
-                </li>
+                </UndoRowShell>
               );
             }
             const previous = rows.slice(0, index).reverse().find((r): r is ResolveRow => r.type === 'resolve')?.entry;
@@ -202,7 +212,7 @@ function UndoHistoryList({ gameId }: { gameId: number }) {
                     role="separator"
                     data-testid={newTurn ? 'undo-turn-separator' : 'undo-phase-separator'}
                     className={cx(
-                      'text-[10px] font-semibold uppercase tracking-widest text-text-muted',
+                      'shrink-0 text-[10px] font-semibold uppercase leading-4 tracking-widest text-text-muted',
                       newTurn ? 'mt-1 border-t border-border-subtle pt-1' : '',
                     )}
                   >
@@ -211,10 +221,18 @@ function UndoHistoryList({ gameId }: { gameId: number }) {
                       : phase}
                   </li>
                 )}
-                <li data-testid={`undo-row-${entry.id}`} className="flex items-center justify-between gap-2">
-                  <span className="flex min-w-0 flex-col">
-                    <span className="truncate" title={entryLabel(entry, t)}>{entryLabel(entry, t)}</span>
-                    <span className="truncate text-[11px] text-text-muted">
+                <UndoRowShell
+                  testId={`undo-row-${entry.id}`}
+                  kind={entry.kind === 'spell' ? 'card' : 'other'}
+                  cardName={entry.kind === 'spell' ? entry.label : undefined}
+                  actor={caster}
+                  disabled={!allowed}
+                  inRange={target != null && entry.id >= target.id}
+                  rangeLabel={t('UndoHistory.willUndo')}
+                >
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="truncate font-medium" title={entryLabel(entry, t)}>{entryLabel(entry, t)}</span>
+                    <span className="truncate text-[11px] text-text-secondary">
                       {t('UndoHistory.rowMeta', {
                         caster,
                         turn: entry.turn,
@@ -232,7 +250,7 @@ function UndoHistoryList({ gameId }: { gameId: number }) {
                   >
                     {t('UndoHistory.rewindToHere')}
                   </button>
-                </li>
+                </UndoRowShell>
               </Fragment>
             );
           })}
