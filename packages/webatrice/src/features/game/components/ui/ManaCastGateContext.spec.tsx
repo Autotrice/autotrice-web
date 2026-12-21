@@ -21,6 +21,7 @@ import {
   type SeatGameSpec,
 } from '../../__test-utils__/seatFixtures';
 import {
+  CAST_REFUSAL_FALLBACK_MS,
   ManaCastGateProvider,
   useManaCastGate,
   useManaCastGateController,
@@ -1466,5 +1467,85 @@ describe('a cast the rules forbid (autotrice#2106)', () => {
 
     expect(ctx.moveCard).not.toHaveBeenCalled();
     expect(screen.getByTestId('pay-cost-dialog')).toHaveTextContent('PayCostDialog.refused');
+  });
+
+  /** Lets the fallback's grace period run out. */
+  async function afterGrace() {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, CAST_REFUSAL_FALLBACK_MS + 50));
+    });
+  }
+
+  /** A cast that never went through the gate: the card lands on the stack and the server posts @p notices. */
+  function castAroundGate(
+    ctx: ReturnType<typeof setup>,
+    { from, stackCardId, name, faceDown = false, notices }: {
+      from: number; stackCardId: number; name: string; faceDown?: boolean; notices: ReturnType<typeof castRestricted>[];
+    },
+  ) {
+    act(() => {
+      ctx.store.dispatch(games.Actions.cardMovedBetweenZones({
+        gameId: 1,
+        fromPlayerId: 1,
+        fromZone: ZoneName.HAND,
+        fromCardId: from,
+        toPlayerId: 1,
+        toZone: ZoneName.STACK,
+        card: makeCard({ id: stackCardId, name, faceDown }),
+      }));
+      for (const notice of notices) {
+        ctx.store.dispatch(notice);
+      }
+    });
+  }
+
+  it('opens the refusal panel for a cast that went around the gate, without a send-back it cannot place', async () => {
+    const ctx = setup({ mana: { g: 2 } });
+    castAroundGate(ctx, { from: 11, stackCardId: 205, name: 'Llanowar Elves', notices: [castRestricted('Llanowar Elves', 205)] });
+
+    expect(screen.queryByTestId('cast-refused-panel')).not.toBeInTheDocument();
+    await afterGrace();
+
+    expect(screen.getByTestId('cast-refused-reason')).toHaveTextContent(REASON);
+    expect(screen.getByTestId('cast-refused-panel')).toHaveTextContent('PayCostDialog.castRefusedUnwatchedHint');
+    expect(screen.queryByRole('button', { name: 'PayCostDialog.castRefusedReturn' })).not.toBeInTheDocument();
+
+    fireEvent.click(within(screen.getByTestId('cast-refused-panel')).getAllByRole('button', { name: 'PayCostDialog.castRefusedOk' })[1]);
+
+    expect(screen.queryByTestId('cast-refused-panel')).not.toBeInTheDocument();
+    expect(ctx.moveCard).not.toHaveBeenCalled();
+    expect(ctx.incCounter).not.toHaveBeenCalled();
+  });
+
+  it('does not open a second panel for a cast the gate already answered', async () => {
+    const ctx = setup({ mana: { g: 2 } });
+    const commit = commitWith(ctx, {
+      from: 11, stackCardId: 205, name: 'Llanowar Elves', notices: [castRestricted('Llanowar Elves', 205)],
+    });
+
+    act(() => ctx.gate().gateMove(move({ cardsToMove: { card: [{ cardId: 11 }] } }), commit));
+    expect(screen.getAllByTestId('cast-refused-panel')).toHaveLength(1);
+    keep();
+    await afterGrace();
+
+    expect(screen.queryByTestId('cast-refused-panel')).not.toBeInTheDocument();
+  });
+
+  it('leaves notices about other players, face-down spells and cards off the stack in the log', async () => {
+    const ctx = setup({ mana: { g: 2 } });
+    castAroundGate(ctx, {
+      from: 16,
+      stackCardId: 216,
+      name: 'Exalted Angel',
+      faceDown: true,
+      notices: [
+        castRestricted('Exalted Angel', 216),
+        castRestricted('Llanowar Elves', 999),
+        castRestricted('Llanowar Elves', 205, 2),
+      ],
+    });
+    await afterGrace();
+
+    expect(screen.queryByTestId('cast-refused-panel')).not.toBeInTheDocument();
   });
 });

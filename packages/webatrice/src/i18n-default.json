@@ -4592,6 +4592,8 @@
     "castRefusedHint": "Nothing was paid. Send it back where it was cast from, or keep it on the stack and play it by hand.",
     "castRefusedReturn": "Send it back",
     "castRefusedKeep": "Keep it on the stack",
+    "castRefusedOk": "OK",
+    "castRefusedUnwatchedHint": "It is still on the stack. Move it back by hand if it should not be there.",
     "sourcesTitle": "Mana sources",
     "sourceTap": "Tap it",
     "sourceChoose": "Choose",
