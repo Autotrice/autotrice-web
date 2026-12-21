@@ -282,7 +282,7 @@ describe('UndoHistory tab', () => {
       }
     });
 
-    it("uses the server's card name and printing id over the label", () => {
+    it('uses the server\'s card name and printing id over the label', () => {
       const printing = '44444444-4444-4444-8444-444444444444';
       renderHistory([
         entry(1, 'Cast it', { kind: 'action', cardName: 'Opt', cardProviderId: printing }),

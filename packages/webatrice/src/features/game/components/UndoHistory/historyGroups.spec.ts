@@ -147,7 +147,7 @@ describe('rewindApprovers and rewindButtonLabel', () => {
 });
 
 describe('entryCardName', () => {
-  it("prefers the server's cardName over the label", () => {
+  it('prefers the server\'s cardName over the label', () => {
     expect(entryCardName(entry({ kind: 'action', label: 'Cast Something', cardName: 'Lightning Bolt' }))).toBe('Lightning Bolt');
   });
 
