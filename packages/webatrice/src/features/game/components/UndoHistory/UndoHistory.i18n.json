@@ -2,7 +2,7 @@
   "UndoHistory": {
     "willUndo": "Will be undone",
     "empty": "Nothing has happened yet.",
-    "hint": "Click a row to preview a rewind to just before it",
+    "hint": "Click an action to rewind to just after it (the action stays). Click a turn or phase header to rewind to its start.",
     "turn": "Turn {turn}",
     "turnCurrent": "current",
     "turnSummary": "{phases, plural, one {# phase} other {# phases}} · {actions, plural, one {# action} other {# actions}}",
@@ -19,6 +19,9 @@
     "system": "system",
     "nothingSelected": "Nothing selected",
     "note": "Rewind to {label}: undoes {count, plural, one {# action} other {# actions}}",
+    "noteKeep": "Rewind to just after {label} (it stays): undoes {count, plural, one {# action} other {# actions}}",
+    "newest": "Newest action: nothing after it to undo",
+    "keepsThis": "Rewind to here: this action stays, everything after it is undone",
     "rewind": "Rewind",
     "askRewind": "Ask {names} to rewind",
     "result": {

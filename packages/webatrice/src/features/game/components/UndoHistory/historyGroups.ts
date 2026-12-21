@@ -85,6 +85,12 @@ export function rewindRange(history: readonly Entry[], fromId: number | null): E
   return at < 0 ? [] : history.slice(at);
 }
 
+/** The id of the entry right after `id` in chronological order, or undefined for the newest (or an unknown) entry. */
+export function nextEntryId(history: readonly Entry[], id: number): number | undefined {
+  const at = history.findIndex((entry) => entry.id === id);
+  return at >= 0 ? history[at + 1]?.id : undefined;
+}
+
 /** The other real players who own entries in the range (actor >= 0 and not the local player), in id order. */
 export function rewindApprovers(range: readonly Entry[], localPlayerId: number | undefined): number[] {
   const ids = new Set<number>();

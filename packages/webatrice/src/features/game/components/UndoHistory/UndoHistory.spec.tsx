@@ -84,30 +84,53 @@ describe('UndoHistory tab', () => {
     expect(screen.getByTestId('undo-pick-3')).toBeInTheDocument();
   });
 
-  it('highlights the entry picked and everything after it, and names the undo count', () => {
-    renderHistory([entry(1, 'A'), entry(2, 'B'), entry(3, 'C')]);
+  it('keeps the picked entry and highlights everything after it, and names the undo count', () => {
+    renderHistory([entry(1, 'A'), entry(2, 'B'), entry(3, 'C'), entry(4, 'D')]);
     expect(button()).toBeDisabled();
     pick(2);
     expect(screen.getByTestId('undo-row-1')).not.toHaveAttribute('data-in-range');
-    expect(screen.getByTestId('undo-row-2')).toHaveAttribute('data-in-range', 'true');
+    expect(screen.getByTestId('undo-row-2')).not.toHaveAttribute('data-in-range');
     expect(screen.getByTestId('undo-row-3')).toHaveAttribute('data-in-range', 'true');
-    expect(screen.getByTestId('undo-history-note')).toHaveTextContent('Rewind to B: undoes 2 actions');
+    expect(screen.getByTestId('undo-row-4')).toHaveAttribute('data-in-range', 'true');
+    expect(screen.getByTestId('undo-history-note')).toHaveTextContent('Rewind to just after B (it stays): undoes 2 actions');
   });
 
-  it('sends Command_UndoResolve to the picked entry and says Rewind for the local player\'s own entries', () => {
+  it('disables the newest entry and the newest trigger group (nothing after them to undo)', () => {
+    renderHistory([entry(1, 'A'), entry(2, 'T', { groupId: 7, groupSize: 2 }), entry(3, 'T', { groupId: 7, groupSize: 2 })]);
+    expect(screen.getByTestId('undo-group-7')).toBeDisabled();
+    renderHistory([entry(1, 'A'), entry(2, 'B')]);
+    expect(screen.getAllByTestId('undo-pick-2')[0]).toBeDisabled();
+  });
+
+  it('a trigger group row keeps the whole group and rewinds to the entry after its last', () => {
+    const { webClient } = renderHistory([
+      entry(1, 'A'),
+      entry(2, 'T', { groupId: 7, groupSize: 2 }),
+      entry(3, 'T', { groupId: 7, groupSize: 2 }),
+      entry(4, 'B'),
+    ]);
+    fireEvent.click(screen.getByTestId('undo-group-7'));
+    expect(screen.getByTestId('undo-row-2')).not.toHaveAttribute('data-in-range');
+    expect(screen.getByTestId('undo-row-4')).toHaveAttribute('data-in-range', 'true');
+    fireEvent.click(button());
+    expect(webClient.request.game.undoResolve).toHaveBeenCalledWith(1, 4, expect.any(Object));
+  });
+
+  it('sends Command_UndoResolve to the entry after the picked one and says Rewind for the local player\'s own entries', () => {
     const { webClient } = renderHistory([entry(1, 'A'), entry(2, 'B')]);
     pick(1);
     expect(button()).toHaveTextContent('Rewind');
     fireEvent.click(button());
-    expect(webClient.request.game.undoResolve).toHaveBeenCalledWith(1, 1, expect.any(Object));
+    expect(webClient.request.game.undoResolve).toHaveBeenCalledWith(1, 2, expect.any(Object));
   });
 
   it('says Ask <name> to rewind when the range holds another player\'s entry, and not when it does not', () => {
-    renderHistory([entry(1, 'A', { controllerPlayerId: 2 }), entry(2, 'B'), entry(3, 'C')]);
+    renderHistory([entry(1, 'A', { controllerPlayerId: 2 }), entry(2, 'B'), entry(3, 'C'), entry(4, 'D')]);
     pick(2);
     expect(button()).toHaveTextContent('Rewind');
     expect(button()).not.toHaveTextContent('Ask');
-    pick(1);
+    pick(0 + 1);
+    fireEvent.click(screen.getByTestId('undo-turn-pick-5'));
     expect(button()).toHaveTextContent('Ask Bob to rewind');
   });
 
@@ -129,11 +152,11 @@ describe('UndoHistory tab', () => {
   });
 
   it('drops the pick when its entry leaves the history', () => {
-    const { store } = renderHistory([entry(1, 'A'), entry(2, 'B')]);
+    const { store } = renderHistory([entry(1, 'A'), entry(2, 'B'), entry(3, 'C')]);
     pick(1);
     expect(button()).toBeEnabled();
     act(() => {
-      store.dispatch(games.Actions.resolveHistoryChanged({ gameId: 1, entries: [entry(2, 'B')] }));
+      store.dispatch(games.Actions.resolveHistoryChanged({ gameId: 1, entries: [entry(1, 'A'), entry(3, 'C')] }));
     });
     expect(button()).toBeDisabled();
   });
@@ -173,10 +196,10 @@ describe('UndoHistory tab', () => {
   });
 
   it('reports how many were undone and what blocked on a partial stop', () => {
-    const { webClient, store } = renderHistory([entry(1, 'Bolt'), entry(2, 'Opt'), entry(3, 'Shock')]);
+    const { webClient, store } = renderHistory([entry(1, 'Bolt'), entry(2, 'Opt'), entry(3, 'Shock'), entry(4, 'Lava')]);
     vi.mocked(webClient.request.game.undoResolve).mockImplementationOnce((_g, _to, options) => {
       act(() => {
-        store.dispatch(games.Actions.resolveHistoryChanged({ gameId: 1, entries: [entry(1, 'Bolt'), entry(2, 'Opt')] }));
+        store.dispatch(games.Actions.resolveHistoryChanged({ gameId: 1, entries: [entry(1, 'Bolt'), entry(2, 'Opt'), entry(3, 'Shock')] }));
         store.dispatch(games.Actions.gameLogNotice({
           gameId: 1,
           playerId: 1,
