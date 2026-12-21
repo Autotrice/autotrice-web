@@ -204,8 +204,31 @@ describe('useBattlefieldCardOps', () => {
     selected.clone();
     selected.reduceLifeByPower();
     expect(vi.mocked(props.targetCommands.unattach).mock.calls).toEqual([[10], [11]]);
-    expect(vi.mocked(props.cardCommands.clone).mock.calls.map(([source]) => source.name)).toEqual(['Card 10', 'Card 11']);
+    expect(vi.mocked(props.cardCommands.clone).mock.calls.map(([source]) => source.name)).toEqual(['Card 10', '']);
     expect(props.lifeControl!.onDelta).toHaveBeenCalledWith(-3);
+  });
+
+  it('copies a face-down card as a nameless face-down 2/2 instead of its hidden details', () => {
+    const { ops, props } = setup({ selection: battlefield('11') });
+    ops.forSelection()!.copy();
+    expect(vi.mocked(props.cardCommands.clone).mock.calls).toEqual([[
+      { name: '', providerId: '', color: '', pt: '2/2', annotation: '', y: 0, faceDown: true },
+    ]]);
+  });
+
+  it('copies a mixed selection, masking the face-down card and keeping the face-up one\'s meta', () => {
+    const { ops, props } = setup({
+      selection: battlefield('10', '11'),
+      cardMetaByName: new Map([
+        ['Card 10', { typeLine: 'Creature', pt: '5/5', colors: ['r', 'g'] }],
+        ['Card 11', { typeLine: 'Creature', pt: '2/2', colors: ['u'] }],
+      ]),
+    });
+    ops.forSelection()!.copy();
+    expect(vi.mocked(props.cardCommands.clone).mock.calls).toEqual([
+      [{ name: 'Card 10', providerId: 'p10', color: 'rg', pt: '5/5', annotation: '', y: 0 }],
+      [{ name: '', providerId: '', color: '', pt: '2/2', annotation: '', y: 0, faceDown: true }],
+    ]);
   });
 
   it('selects all, a row or a column of the battlefield', () => {

@@ -161,6 +161,7 @@ export function usePlayerCardCommands(playerId: number, isLocal: boolean): Playe
           pt: source.pt,
           annotation: source.annotation,
           destroyOnZoneChange: true,
+          faceDown: source.faceDown ?? false,
           x: -1,
           y: source.y,
         });

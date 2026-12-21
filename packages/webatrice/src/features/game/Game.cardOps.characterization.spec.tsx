@@ -238,7 +238,7 @@ describe('seat shortcut actions, with Ogre and the face-down Morph selected', ()
     'game.cloneCard': {
       wire: [
         ['createToken', clone('Ogre', '3/3')],
-        ['createToken', clone('Morph', '')],
+        ['createToken', clone('', '2/2', 0, true)],
       ],
     },
     'game.revealSelectedToAll': {},
@@ -492,8 +492,11 @@ function setPT(cardId: number, pt: string) {
   return [...attr(cardId, CardAttribute.AttrPT, pt), 'options'];
 }
 
-function clone(name: string, pt: string, y = 0) {
-  return { zone: ZoneName.TABLE, cardName: name, cardProviderId: '', color: '', pt, annotation: '', destroyOnZoneChange: true, x: -1, y };
+function clone(name: string, pt: string, y = 0, faceDown = false) {
+  return {
+    zone: ZoneName.TABLE, cardName: name, cardProviderId: '', color: '', pt, annotation: '',
+    destroyOnZoneChange: true, faceDown, x: -1, y,
+  };
 }
 
 describe('battlefield card menu actions', () => {
@@ -508,7 +511,7 @@ describe('battlefield card menu actions', () => {
       wire: [attr(10, CardAttribute.AttrDoesntUntap, '1'), attr(11, CardAttribute.AttrDoesntUntap, '1')],
     }],
     [['Turn Over'], { wire: [['flipCard', { ...table(10), faceDown: true }], ['flipCard', { ...table(11), faceDown: true }]] }],
-    [['Clone'], { wire: [['createToken', clone('Ogre', '3/3')], ['createToken', clone('Morph', '')]] }],
+    [['Clone'], { wire: [['createToken', clone('Ogre', '3/3')], ['createToken', clone('', '2/2', 0, true)]] }],
     [['Move to', 'Top of library in random order'], { wire: [TO_LIBRARY_TOP] }],
     [['Move to', 'X cards from the top of library...'], { dialogs: ['Place card X cards from top of library'] }],
     [['Move to', 'Bottom of library in random order'], { wire: [TO_LIBRARY_BOTTOM] }],
@@ -592,6 +595,13 @@ describe('battlefield card menu actions', () => {
     openContextMenu(cardEl(WALL.id, 'battlefield'));
     chooseMenuPath('Copy');
     expect(wire(game)).toEqual([['createToken', clone('Wall', '', 2)]]);
+  });
+
+  it('copies a face-down card as a nameless face-down 2/2, never its real name', () => {
+    const { game } = renderGame();
+    openContextMenu(cardEl(MORPH.id, 'battlefield'));
+    chooseMenuPath('Copy');
+    expect(wire(game)).toEqual([['createToken', clone('', '2/2', 0, true)]]);
   });
 
   it('flips each selected card\'s tapped state', () => {

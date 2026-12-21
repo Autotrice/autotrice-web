@@ -13,6 +13,7 @@ import {
   counterStepEntries,
   counterValue,
   currentPT,
+  faceDownCloneSource,
   incrementAllCounterEntries,
   ptDeltaEntries,
   resetPTEntries,
@@ -203,6 +204,11 @@ export function useBattlefieldCardOps({
         }),
         copy: () => targetCards.forEach((c) => {
           if (Number.isFinite(Number(c.id))) {
+            if (c.faceDown) {
+              // A copy of a face-down permanent stays a nameless face-down 2/2 (CR 707.2/708.2).
+              cardCommands.clone(faceDownCloneSource(c));
+              return;
+            }
             const meta = cardMetaByName.get(c.name);
             cardCommands.clone({
               name: c.name,

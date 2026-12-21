@@ -131,11 +131,18 @@ describe('totalPower', () => {
 });
 
 describe('cloneSource and sameSlotIds', () => {
-  it('copies a card onto its own row', () => {
+  it('copies a face-up card onto its own row', () => {
     expect(cloneSource(bf('3', { pt: '0/4', color: 'w', annotation: 'x', slot: { row: 2, col: 1 } }))).toEqual({
       name: 'Card 3', providerId: 'p3', color: 'w', pt: '0/4', annotation: 'x', y: 2,
     });
-    expect(cloneSource(B)).toEqual({ name: 'Card 2', providerId: 'p2', color: '', pt: '', annotation: '', y: 0 });
+  });
+
+  it('masks a face-down card as a nameless face-down 2/2 on its own row', () => {
+    expect(cloneSource(B)).toEqual({ name: '', providerId: '', color: '', pt: '2/2', annotation: '', y: 0, faceDown: true });
+    const hidden = bf('4', {
+      faceDown: true, name: 'Secret', scryfallId: 'p4', color: 'g', pt: '9/9', annotation: 'hidden', slot: { row: 2, col: 4 },
+    });
+    expect(cloneSource(hidden)).toEqual({ name: '', providerId: '', color: '', pt: '2/2', annotation: '', y: 2, faceDown: true });
   });
 
   it('collects the cards on the anchor\'s row or column', () => {

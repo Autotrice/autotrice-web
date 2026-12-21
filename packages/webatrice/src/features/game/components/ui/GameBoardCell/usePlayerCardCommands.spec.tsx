@@ -190,6 +190,20 @@ describe('usePlayerCardCommands', () => {
     ]);
   });
 
+  it('creates the clone token face down only for a face-down source', () => {
+    const { commands, game } = renderCards();
+    act(() => commands().clone({
+      name: '', providerId: '', color: '', pt: '2/2', annotation: '', y: 2, faceDown: true,
+    }));
+    act(() => commands().clone({
+      name: 'Ogre', providerId: '', color: 'g', pt: '3/3', annotation: '', y: 0,
+    }));
+    expect(vi.mocked(game.createToken).mock.calls.map(([, params]) => params)).toEqual([
+      expect.objectContaining({ cardName: '', pt: '2/2', y: 2, faceDown: true }),
+      expect.objectContaining({ cardName: 'Ogre', pt: '3/3', y: 0, faceDown: false }),
+    ]);
+  });
+
   it('forwards types to game.createToken when present and face-up, omitting when empty or faceDown', async () => {
     const { commands, game } = renderCards();
 

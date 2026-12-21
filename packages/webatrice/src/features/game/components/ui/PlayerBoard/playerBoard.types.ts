@@ -240,6 +240,8 @@ export interface CardCloneSource {
   pt: string;
   annotation: string;
   y: number;
+  /** True when the source is face down: the token is created face down (CR 707.2/708.2). */
+  faceDown?: boolean;
 }
 
 export interface CreateTokenRequest {
