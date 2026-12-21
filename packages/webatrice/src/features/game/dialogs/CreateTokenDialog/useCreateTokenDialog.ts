@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useCardOverride, usePreference } from '@app/hooks';
 import { TokenDTO, dexieService } from '@app/services';
 
+import { MAX_TOKEN_COUNT } from '../../hooks/dialogs/seatPrompts';
 import type { CreateTokenSubmit } from './CreateTokenDialog';
 
 export type ChooserScope = 'all' | 'deck';
@@ -49,8 +50,8 @@ export const MAX_NAME_LEN = 255;
 export const MAX_PT_LEN = 255;
 export const MAX_TYPES_LEN = 255;
 export const MAX_ANNOTATION_LEN = 255;
-/** Upper bound on one create-token submission's quantity. */
-export const MAX_TOKEN_COUNT = 50;
+// Shared with the Repeat token prompt; kept under the server's flood limit (see seatPrompts.ts, #645).
+export { MAX_TOKEN_COUNT };
 
 export function clampTokenCount(value: number): number {
   if (!Number.isFinite(value)) {

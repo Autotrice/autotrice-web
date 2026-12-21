@@ -3686,6 +3686,7 @@
       "rollDie": "Roll die",
       "createToken": "Create token",
       "repeatToken": "Repeat token",
+      "repeatTokenWait": "Wait a moment before repeating the token",
       "repeatTokenNamed": "Repeat {name}"
     }
   },
@@ -4803,6 +4804,8 @@
     "search": "Search tokens",
     "noTokens": "No predefined tokens available.",
     "quantity": "Quantity",
+    "quantityHelper": "Max {max} at a time",
+    "wait": "Wait a moment before creating more tokens",
     "label": {
       "types": "Types"
     },
@@ -5133,7 +5136,10 @@
       "title": "Create tokens",
       "label": "Number",
       "create": "Create",
-      "invalid": "Enter 1 to {max}"
+      "invalid": "Enter 1 to {max}",
+      "helper": "Max {max} at a time",
+      "wait": "Wait a moment: tokens were just created",
+      "notCreated": "Wait a moment: {count, plural, one {# token was} other {# tokens were}} not created"
     },
     "action": {
       "save": "Save",
