@@ -28,6 +28,8 @@ export interface PlayCardMeta extends PlayedCardMeta, CardPlacementMeta {
   typeLine: string;
   text?: string;
   faces?: readonly { text?: string }[];
+  /** The card's colour identity codes (W/U/B/R/G), used by Copy. */
+  colors?: readonly string[];
 }
 
 const MORPH_LINE = /(?:^|\n)(?:Morph|Megamorph|Disguise)(?:[ \u2014]|$)/;
@@ -271,6 +273,23 @@ export function resolveHandOrZoneCardMenu(deps: HandOrZoneCardMenuDeps): SeatCar
     onClone: run(() => {
       for (const c of targets) {
         deps.cloneCard?.({ name: c.name, providerId: c.scryfallId, color: '', pt: '', annotation: '', y: 0 });
+      }
+    }),
+    onCopy: run(() => {
+      for (const c of targets) {
+        // A face-down card's identity is hidden: never mint a public token that exposes it.
+        if (c.faceDown) {
+          continue;
+        }
+        const meta = deps.cardMeta(c.name);
+        deps.cloneCard?.({
+          name: c.name,
+          providerId: c.scryfallId,
+          color: meta?.colors?.join('') ?? '',
+          pt: meta?.pt ?? '',
+          annotation: '',
+          y: 0,
+        });
       }
     }),
     onMove: (target) => run(() => {

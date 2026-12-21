@@ -29,6 +29,8 @@ export interface BuildHandOrZoneCardMenuArgs {
   playFaceItems?: ContextMenuItem[];
   onReveal: (targetPlayerId: number) => void;
   onClone: () => void;
+  /** Omitted hides the Copy item; the hand menu always supplies it. */
+  onCopy?: () => void;
   onMove: (target: HandCardMoveTarget) => void;
   onDrawArrow: () => void;
   onSelectAll: () => void;
@@ -60,6 +62,7 @@ export function buildHandOrZoneCardMenu(args: BuildHandOrZoneCardMenuArgs): Cont
       { label: args.t('CardMenu.drawArrow'), ...hints('game.drawArrow'), onClick: args.onDrawArrow },
       { divider: true },
       { label: args.t('CardMenu.clone'), ...hints('game.cloneCard'), onClick: args.onClone },
+      ...(args.onCopy ? [{ label: args.t('CardMenu.copy'), onClick: args.onCopy }] : []),
       { divider: true },
       selectAll,
       ...selectSameName,
@@ -86,6 +89,7 @@ export function buildHandOrZoneCardMenu(args: BuildHandOrZoneCardMenuArgs): Cont
     },
     { divider: true },
     { label: args.t('CardMenu.clone'), ...hints('game.cloneCard'), onClick: args.onClone },
+    ...(args.onCopy ? [{ label: args.t('CardMenu.copy'), onClick: args.onCopy }] : []),
     {
       label: args.t('CardMenu.moveTo'),
       submenu: [

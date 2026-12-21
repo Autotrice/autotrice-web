@@ -247,6 +247,67 @@ describe('resolveHandOrZoneCardMenu', () => {
     });
   });
 
+  it('copies with the printed characteristics, ignoring the live card\'s counters and annotation', () => {
+    const deps = makeDeps({
+      handCards: [{
+        id: '11', name: 'Grizzly Bears', scryfallId: 'sf-11', annotation: '+2/+2 pump', counters: [{ id: 1, value: 2 }],
+      }],
+      cardMeta: () => ({ typeLine: 'Creature — Bear', pt: '2/2', colors: ['G'] }),
+    });
+    click(itemsOf(deps), 'Copy');
+    expect(deps.cloneCard).toHaveBeenCalledWith({
+      name: 'Grizzly Bears', providerId: 'sf-11', color: 'G', pt: '2/2', annotation: '', y: 0,
+    });
+  });
+
+  it('copies every selected card, one command each in selection order', () => {
+    const deps = makeDeps({
+      handSelection: { zone: 'hand', ids: new Set(['10', '11']) },
+      cardMeta: (name) => (name === 'Grizzly Bears'
+        ? { typeLine: 'Creature — Bear', pt: '2/2', colors: ['G'] }
+        : { typeLine: 'Basic Land — Island', colors: ['U'] }),
+    });
+    click(itemsOf(deps), 'Copy');
+    expect(vi.mocked(deps.cloneCard!).mock.calls).toEqual([
+      [{ name: 'Island', providerId: 'sf-10', color: 'U', pt: '', annotation: '', y: 0 }],
+      [{ name: 'Grizzly Bears', providerId: 'sf-11', color: 'G', pt: '2/2', annotation: '', y: 0 }],
+    ]);
+  });
+
+  it('leaves Clone\'s payload unchanged', () => {
+    const deps = makeDeps({
+      handCards: [{
+        id: '11', name: 'Grizzly Bears', scryfallId: 'sf-11', annotation: '+2/+2 pump', counters: [{ id: 1, value: 2 }],
+      }],
+      cardMeta: () => ({ typeLine: 'Creature — Bear', pt: '2/2', colors: ['G'] }),
+    });
+    click(itemsOf(deps), 'Clone');
+    expect(deps.cloneCard).toHaveBeenCalledWith({
+      name: 'Grizzly Bears', providerId: 'sf-11', color: '', pt: '', annotation: '', y: 0,
+    });
+  });
+
+  it('never copies a face-down card, which would expose its hidden identity', () => {
+    const deps = makeDeps({
+      menu: libraryViewMenu('21'),
+      zoneViewCards: [
+        { ...card('20', 'Forest'), faceDown: true },
+        card('21', 'Llanowar Elves'),
+      ],
+      selectedCardKeys: new Set([
+        makeCardKey(OWNER, ZoneName.DECK, 20),
+        makeCardKey(OWNER, ZoneName.DECK, 21),
+      ]),
+      cardMeta: (name) => (name === 'Llanowar Elves'
+        ? { typeLine: 'Creature — Elf Druid', pt: '1/1', colors: ['G'] }
+        : undefined),
+    });
+    click(itemsOf(deps), 'Copy');
+    expect(vi.mocked(deps.cloneCard!).mock.calls).toEqual([
+      [{ name: 'Llanowar Elves', providerId: 'sf-21', color: 'G', pt: '1/1', annotation: '', y: 0 }],
+    ]);
+  });
+
   it('asks how deep before moving into the library', () => {
     const deps = makeDeps({ menu: libraryViewMenu('21') });
     click(itemsOf(deps), 'Move to', 'X cards from the top of library...');
