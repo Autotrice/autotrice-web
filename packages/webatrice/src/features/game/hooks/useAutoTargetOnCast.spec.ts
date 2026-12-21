@@ -321,12 +321,25 @@ describe('useAutoTargetOnCast', () => {
       expect(hoisted.pushToast).toHaveBeenCalledTimes(1);
     });
 
-    it('reports a non-OK answer once and starts no picker', () => {
+    it.each([
+      ['NO_SCRIPT', 1],
+      ['UNSUPPORTED', 3],
+    ])('reports a %s answer once and starts no picker', (_name, status) => {
       const { cast, answer, picker } = setup();
       cast(30, 50, 'Bolt');
-      answer(0, response(2));
-      answer(0, response(2));
+      answer(0, response(status));
+      answer(0, response(status));
       expect(hoisted.pushToast).toHaveBeenCalledTimes(1);
+      expect(picker().pending).toBeNull();
+    });
+
+    it('reports nothing and starts no picker for a spell with no targets (NO_TARGETS)', () => {
+      const { cast, answer, picker } = setup();
+      cast(30, 50, 'Grizzly Bears');
+      answer(0, response(2));
+      cast(31, 51, 'Sol Ring');
+      answer(1, response(2));
+      expect(hoisted.pushToast).not.toHaveBeenCalled();
       expect(picker().pending).toBeNull();
     });
 
