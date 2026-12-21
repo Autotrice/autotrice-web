@@ -297,8 +297,11 @@ export interface CastRefusedPanelProps {
   cardName: string;
   /** Why the server refused the cast, as its CAST_RESTRICTED notice gave it. */
   reason: string;
-  /** Send the spell back where it was cast from. */
-  onReturn: () => void;
+  /**
+   * Send the spell back where it was cast from. Absent when where it came from is unknown (a cast the gate did not
+   * watch): the panel then only says why, and the spell stays on the stack.
+   */
+  onReturn?: () => void;
   /** Leave it on the stack: manual play always works. Closing the panel does this too. */
   onKeep: () => void;
 }
@@ -309,31 +312,38 @@ export interface CastRefusedPanelProps {
  */
 export function CastRefusedPanel({ cardName, reason, onReturn, onKeep }: CastRefusedPanelProps) {
   const { t } = useTranslation();
-  const returnRef = useRef<HTMLButtonElement | null>(null);
+  const primaryRef = useRef<HTMLButtonElement | null>(null);
   useEffect(() => {
-    returnRef.current?.focus();
+    primaryRef.current?.focus();
   }, []);
+  const keepLabel = onReturn ? t('PayCostDialog.castRefusedKeep') : t('PayCostDialog.castRefusedOk');
   return (
     <CostPanelShell
       title={t('PayCostDialog.castRefusedTitle', { card: cardName })}
       testId="cast-refused-panel"
-      cancelLabel={t('PayCostDialog.castRefusedKeep')}
+      cancelLabel={keepLabel}
       onCancel={onKeep}
-      footer={(
+      footer={onReturn ? (
         <>
           <button type="button" onClick={onKeep} className={COST_PANEL_BUTTON}>
-            {t('PayCostDialog.castRefusedKeep')}
+            {keepLabel}
           </button>
-          <button ref={returnRef} type="button" onClick={onReturn} className={COST_PANEL_PRIMARY}>
+          <button ref={primaryRef} type="button" onClick={onReturn} className={COST_PANEL_PRIMARY}>
             {t('PayCostDialog.castRefusedReturn')}
           </button>
         </>
+      ) : (
+        <button ref={primaryRef} type="button" onClick={onKeep} className={COST_PANEL_PRIMARY}>
+          {keepLabel}
+        </button>
       )}
     >
       <CostPanelStatus tone="warn">
         <span data-testid="cast-refused-reason">{reason}</span>
       </CostPanelStatus>
-      <p className="mt-2 text-xs text-text-muted">{t('PayCostDialog.castRefusedHint')}</p>
+      <p className="mt-2 text-xs text-text-muted">
+        {onReturn ? t('PayCostDialog.castRefusedHint') : t('PayCostDialog.castRefusedUnwatchedHint')}
+      </p>
     </CostPanelShell>
   );
 }

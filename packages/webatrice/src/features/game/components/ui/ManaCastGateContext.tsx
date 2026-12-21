@@ -98,15 +98,18 @@ function readCounterSnapshot(
  * is on, whoever owns the zone it came from) when the move to the stack breaks a CantBeCast static, and when it refuses
  * the automated payment for a cast restriction or for timing; always before the command's answer, so the answer's
  * callback can read it. A notice that names a card id must name this spell (on the stack, or where it came from);
- * one without falls back to the card name.
+ * one without falls back to the card name. Every notice about this cast goes into @p claimed, so the fallback for
+ * casts the gate never saw leaves them alone.
  */
 export function findCastRestriction(
   state: RootState,
   gameId: number,
   cast: { casterId: number; cardName: string; cardIds: readonly number[] },
   since: unknown,
+  claimed?: WeakSet<object>,
 ): string | null {
   const messages = games.Selectors.getMessages(state, gameId);
+  let newest: string | null = null;
   for (let i = messages.length - 1; i >= 0; i--) {
     const message = messages[i];
     if (message === since) {
@@ -119,11 +122,22 @@ export function findCastRestriction(
     const { cardId, cardName, reason } = descriptor.params;
     const matches = cardId != null && cardId >= 0 ? cast.cardIds.includes(cardId) : cardName === cast.cardName;
     if (matches) {
-      return reason;
+      claimed?.add(message);
+      newest ??= reason;
+      if (!claimed) {
+        break;
+      }
     }
   }
-  return null;
+  return newest;
 }
+
+/**
+ * How long a CAST_RESTRICTED notice about the local player's own cast waits for the gate to claim it before the
+ * fallback shows it. The server posts the notice just before the command's answer, so the gate claims a cast it
+ * watches well within this.
+ */
+export const CAST_REFUSAL_FALLBACK_MS = 500;
 
 /** The last log line now: a later CAST_RESTRICTED notice is about what is sent next. */
 function lastMessage(state: RootState, gameId: number): unknown {
@@ -214,6 +228,11 @@ export interface CastRefusal {
   cardName: string;
   reason: string;
   commanderTaxBefore?: number;
+  /**
+   * A refusal the gate did not watch the cast for (a card it could not look up, a multi-card move, ...): where the
+   * spell came from is unknown, so the caster only learns why and moves it back by hand if need be.
+   */
+  unwatched?: boolean;
 }
 
 export interface ManaCastGateController {
@@ -308,6 +327,9 @@ export function useManaCastGateController({
   const queryCardSupport = useCardSupportQuery();
   const inFlightRef = useRef<Set<number>>(new Set());
   const mountedRef = useRef(true);
+  // CAST_RESTRICTED notices a watched cast already answered, and the stack cards a refusal was offered for.
+  const claimedNoticesRef = useRef(new WeakSet<object>());
+  const offeredStackIdsRef = useRef(new Set<number>());
 
   useEffect(() => {
     mountedRef.current = true;
@@ -321,6 +343,7 @@ export function useManaCastGateController({
     setPending(null);
     setServerPayCost(null);
     setCastRefusals([]);
+    offeredStackIdsRef.current = new Set();
   }, [gameId, readOnly]);
 
   const deductResources = useCallback(
@@ -359,6 +382,7 @@ export function useManaCastGateController({
 
   /** A cast the server refused with a CAST_RESTRICTED notice (autotrice#2106): pay nothing, say why, let the caster pick. */
   const offerCastRefusal = useCallback((refusal: CastRefusal) => {
+    offeredStackIdsRef.current.add(refusal.stackCardId);
     setServerPayCost((prev) => (prev && prev.cardId === refusal.stackCardId ? null : prev));
     setCastRefusals((prev) => [...prev.filter((r) => r.stackCardId !== refusal.stackCardId), refusal]);
   }, []);
@@ -410,6 +434,65 @@ export function useManaCastGateController({
     setCastRefusals((prev) => prev.slice(1));
   }, []);
 
+  // Fallback (autotrice#2106): a CAST_RESTRICTED notice about the local player's own cast that no watched cast claimed
+  // (the cast went around the gate) still opens the refusal panel instead of leaving only a log line. Notices already
+  // in the log when this starts are history and stay there.
+  useEffect(() => {
+    if (gameId == null || readOnly) {
+      return undefined;
+    }
+    const seen = new WeakSet<object>();
+    let lastMessages = games.Selectors.getMessages(store.getState(), gameId);
+    for (const message of lastMessages) {
+      seen.add(message);
+    }
+    const timers = new Set<ReturnType<typeof setTimeout>>();
+    const offerUnclaimed = (message: (typeof lastMessages)[number]) => {
+      const descriptor = message.descriptor;
+      if (!mountedRef.current || claimedNoticesRef.current.has(message) || descriptor?.kind !== 'castRestricted') {
+        return;
+      }
+      const state = store.getState();
+      const playerId = games.Selectors.getLocalPlayerId(state, gameId);
+      if (playerId == null || message.playerId !== playerId) {
+        return;
+      }
+      const { cardId, cardName, reason } = descriptor.params;
+      const hasCardId = cardId != null && cardId >= 0;
+      if (hasCardId) {
+        // Only a spell still on the caster's stack; a face-down cast is never refused over a notice.
+        const card = games.Selectors.getZone(state, gameId, playerId, ZoneName.STACK)?.byId[cardId];
+        if (!card || card.faceDown || offeredStackIdsRef.current.has(cardId)) {
+          return;
+        }
+      }
+      offerCastRefusal({ playerId, stackCardId: hasCardId ? cardId : -1, cardName, reason, unwatched: true });
+    };
+    const unsubscribe = store.subscribe(() => {
+      const messages = games.Selectors.getMessages(store.getState(), gameId);
+      if (messages === lastMessages) {
+        return;
+      }
+      lastMessages = messages;
+      for (let i = messages.length - 1; i >= 0 && !seen.has(messages[i]); i--) {
+        const message = messages[i];
+        seen.add(message);
+        if (message.descriptor?.kind !== 'castRestricted') {
+          continue;
+        }
+        const timer = setTimeout(() => {
+          timers.delete(timer);
+          offerUnclaimed(message);
+        }, CAST_REFUSAL_FALLBACK_MS);
+        timers.add(timer);
+      }
+    });
+    return () => {
+      unsubscribe();
+      timers.forEach(clearTimeout);
+    };
+  }, [gameId, readOnly, store, offerCastRefusal]);
+
   /**
    * Commit a cast that pays nothing (a zero-cost spell, or "cast without paying"): a CAST_RESTRICTED notice the move
    * posts still sends the spell back (autotrice#2106).
@@ -448,6 +531,7 @@ export function useManaCastGateController({
             gameId,
             { casterId: playerId, cardName, cardIds: [stackCardId, cardId] },
             lastMessageBefore,
+            claimedNoticesRef.current,
           );
           if (why != null) {
             offerCastRefusal({ playerId, stackCardId, startZone, cardName, reason: why, commanderTaxBefore });
@@ -530,6 +614,7 @@ export function useManaCastGateController({
             gameId,
             { casterId: playerId, cardName, cardIds: [stackCardId, cardId] },
             lastMessageBefore,
+            claimedNoticesRef.current,
           );
           const refuse = (reason: string) => offerCastRefusal({
             playerId,
@@ -1175,6 +1260,7 @@ export function useManaCastGateController({
               gameId,
               { casterId: playerId, cardName, cardIds: [cardId] },
               lastMessageBefore,
+              claimedNoticesRef.current,
             );
             if (why != null) {
               offerCastRefusal({ playerId, stackCardId: cardId, startZone, cardName, reason: why, commanderTaxBefore });
@@ -1361,6 +1447,21 @@ export function ManaCastGateProvider({
     }
   }, [serverPayCost, stackCardStillPresent, dismissServerPayCost]);
 
+  // An unwatched refusal says the spell is still on the stack: once it has left (resolved, countered, moved by hand),
+  // the panel has nothing left to say.
+  // Keyed on the refusal itself, so a queued one whose spell is gone too closes after the head does.
+  const goneUnwatchedRefusal = useAppSelector((state) =>
+    gameId != null && castRefusal?.unwatched === true && castRefusal.stackCardId >= 0
+      && games.Selectors.getZone(state, gameId, castRefusal.playerId, ZoneName.STACK)?.byId[castRefusal.stackCardId] == null
+      ? castRefusal
+      : null,
+  );
+  useEffect(() => {
+    if (goneUnwatchedRefusal != null) {
+      keepRefusedCast();
+    }
+  }, [goneUnwatchedRefusal, keepRefusedCast]);
+
   const liveSnapshot = useMemo(() => readCounterSnapshot(countersMap), [countersMap]);
   const livePoolKey = pending != null
     ? `${liveSnapshot.pool.W},${liveSnapshot.pool.U},${liveSnapshot.pool.B},${liveSnapshot.pool.R},`
@@ -1521,10 +1622,10 @@ export function ManaCastGateProvider({
       )}
       {castRefusal && (
         <CastRefusedPanel
-          key={castRefusal.stackCardId}
+          key={`${castRefusal.stackCardId}:${castRefusal.unwatched ? 'unwatched' : 'watched'}`}
           cardName={castRefusal.cardName}
           reason={castRefusal.reason}
-          onReturn={returnRefusedCast}
+          onReturn={castRefusal.unwatched ? undefined : returnRefusedCast}
           onKeep={keepRefusedCast}
         />
       )}
