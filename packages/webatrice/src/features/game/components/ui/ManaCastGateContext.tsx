@@ -2,7 +2,6 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useStore } from 'react-redux';
 
 import { games } from '@autotrice/data';
-import { useWebClient } from '@autotrice/data/react';
 import { ZoneName, isBuiltinZone, type GameCommands } from '@autotrice/sockatrice';
 import type { MoveCardParams } from '@autotrice/sockatrice/generated';
 import { usePreference } from '@app/hooks';
@@ -296,7 +295,6 @@ export function useManaCastGateController({
   readOnly?: boolean;
 }): ManaCastGateController {
   const manaCommands = useManaCommands(gameId);
-  const webClient = useWebClient();
   const incrementCounter = useIncrementCounterFor(gameId);
   // Off, a cast or activation never pays its cost behind the player's back: it opens the cost dialog instead.
   const payCostsAutomatically = usePreference('payCostsAutomatically');
@@ -372,7 +370,7 @@ export function useManaCastGateController({
   const returnRefusedCast = useCallback(() => {
     const refusal = castRefusal;
     setCastRefusals((prev) => prev.slice(1));
-    if (gameId == null || refusal == null) {
+    if (gameId == null || !manaCommands || refusal == null) {
       return;
     }
     const { playerId, stackCardId, startZone, cardName, commanderTaxBefore } = refusal;
@@ -395,7 +393,7 @@ export function useManaCastGateController({
         incrementCounter(playerId, taxId, -raised);
       }
     };
-    webClient.request.game.moveCard(gameId, {
+    manaCommands.returnRefusedCast({
       startPlayerId: playerId,
       startZone: ZoneName.STACK,
       cardsToMove: { card: [{ cardId: stackCardId }] },
@@ -405,8 +403,8 @@ export function useManaCastGateController({
       x: targetZone === ZoneName.DECK ? 0 : -1,
       y: 0,
       isReversed: false,
-    } as MoveCardParams, undefined, { onSuccess: lowerTax });
-  }, [castRefusal, gameId, webClient, store, incrementCounter]);
+    } as MoveCardParams, lowerTax);
+  }, [castRefusal, gameId, manaCommands, store, incrementCounter]);
 
   const keepRefusedCast = useCallback(() => {
     setCastRefusals((prev) => prev.slice(1));
