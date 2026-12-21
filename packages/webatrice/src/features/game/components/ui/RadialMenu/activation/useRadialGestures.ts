@@ -32,6 +32,9 @@ import {
   type RadialSourceRegistry,
 } from './radialSources';
 
+/** How long deferred options may take to arrive before the loading chip is dropped. */
+export const RADIAL_LOAD_TIMEOUT_MS = 5000;
+
 const CARD_SELECTOR = '[data-card-id][data-card-owner][data-card-zone]';
 const RING_SELECTOR = '[data-radial-menu]';
 
@@ -259,8 +262,23 @@ export function useRadialGestures({
       const { deferred, options } = resolved;
       const primary = options.slice(0, resolved.primaryCount);
       const { openId } = session;
+      // A query that never answers is dropped after a while: the loading chip goes (the pop-out closes if it held only that).
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          if (getSession()?.openId === openId) {
+            replaceOptions(openId, primary);
+          }
+        }
+      }, RADIAL_LOAD_TIMEOUT_MS);
       const loaded = deferred.load(hit.card).catch(() => null);
       void loaded.then((offer) => {
+        clearTimeout(timer);
+        if (settled) {
+          return;
+        }
+        settled = true;
         const step = offer ? asRadialStep(offer) : null;
         const extra = step?.options ?? [];
         if (getSession()?.openId === openId) {

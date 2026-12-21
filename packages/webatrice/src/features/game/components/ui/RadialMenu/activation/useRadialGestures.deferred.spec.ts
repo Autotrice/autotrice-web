@@ -2,9 +2,11 @@ import { act, fireEvent, renderHook } from '@testing-library/react';
 import { ZoneName } from '@autotrice/sockatrice';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { RADIAL_HOVER_DWELL_MS } from './radialModes';
+
 import type { RadialOption } from '../radialMenu.types';
 import { RADIAL_LOADING_ID, type DeferredRadialOptions, type RadialCardRef, type RadialSource } from './radialSources';
-import { useRadialGestures } from './useRadialGestures';
+import { RADIAL_LOAD_TIMEOUT_MS, useRadialGestures } from './useRadialGestures';
 
 const ANCHOR = { left: 450, top: 300, width: 100, height: 100 };
 const CENTER = { x: 500, y: 350 };
@@ -65,6 +67,7 @@ function setup(primary: RadialOption[] | null = null) {
 }
 
 afterEach(() => {
+  vi.useRealTimers();
   added.splice(0).forEach((el) => el.remove());
   fireEvent.pointerDown(window);
 });
@@ -169,5 +172,71 @@ describe('options that arrive after the pop-out opens', () => {
     const ids = session()?.options.map((o) => o.id) ?? [];
     expect(ids).toEqual(['1', '2', '3', '4', '5', '__more']);
     expect(session()?.allOptions).toHaveLength(8);
+  });
+});
+
+describe('cards that do not apply', () => {
+  it('are not claimed on a click or a press, and nothing is asked', () => {
+    const { result, load, session } = setup();
+    const plain = cardElement(3);
+    expect(result.current.ownsCardClick({ target: plain })).toBe(false);
+    let claimed = true;
+    act(() => {
+      claimed = result.current.claimCardClick({ target: plain, clientX: CENTER.x, clientY: CENTER.y });
+    });
+    expect(claimed).toBe(false);
+    expect(session()).toBeNull();
+    expect(load).not.toHaveBeenCalled();
+  });
+});
+
+describe('a query that never answers', () => {
+  it('closes a pop-out that held only the loading chip', () => {
+    vi.useFakeTimers();
+    const { click, session } = setup();
+    click(cardElement(2));
+    expect(session()).not.toBeNull();
+    act(() => {
+      vi.advanceTimersByTime(RADIAL_LOAD_TIMEOUT_MS + 10);
+    });
+    expect(session()).toBeNull();
+  });
+
+  it('drops the loading chip and keeps the mana orbs', () => {
+    vi.useFakeTimers();
+    const { click, session } = setup([mana('W'), mana('U')]);
+    click(cardElement(1));
+    act(() => {
+      vi.advanceTimersByTime(RADIAL_LOAD_TIMEOUT_MS + 10);
+    });
+    expect(session()?.options.map((o) => o.id)).toEqual(['W', 'U']);
+  });
+});
+
+describe('hover', () => {
+  it('asks nothing on pointer entry or for a card passed over, only once the dwell elapses on a candidate', () => {
+    vi.useFakeTimers();
+    const { result, load, session } = setup();
+    act(() => result.current.setMode('hover'));
+    const over = (el: Element) => act(() => {
+      fireEvent.pointerMove(el, { pointerType: 'mouse', buttons: 0, clientX: CENTER.x, clientY: CENTER.y });
+    });
+    const plain = cardElement(3);
+    const candidate = cardElement(2);
+    over(plain);
+    act(() => {
+      vi.advanceTimersByTime(RADIAL_HOVER_DWELL_MS + 10);
+    });
+    expect(session()).toBeNull();
+    over(candidate);
+    act(() => {
+      vi.advanceTimersByTime(RADIAL_HOVER_DWELL_MS - 50);
+    });
+    expect(load).not.toHaveBeenCalled();
+    act(() => {
+      vi.advanceTimersByTime(60);
+    });
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(session()).not.toBeNull();
   });
 });

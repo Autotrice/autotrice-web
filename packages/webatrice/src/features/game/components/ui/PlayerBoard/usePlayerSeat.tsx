@@ -641,7 +641,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     };
   }, [landRadialMana, playerId]);
   useRegisterRadialSource(landRadialSource);
-  useAbilityRadialSource({ playerId, enabled: isSelf && model.permissions.canAct, battlefield: battlefieldDisplayList });
+  useAbilityRadialSource({ playerId, enabled: isSelf && model.permissions.canAct, battlefield: battlefieldDisplayList, cardMetaByName });
 
   const { onCardClick, onCardDoubleClick, onCardActivate } = useSeatClickToPlay({
     canAct: model.permissions.canAct,

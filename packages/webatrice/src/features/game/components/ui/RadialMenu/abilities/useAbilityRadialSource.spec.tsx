@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { BattlefieldCardViewModel } from '../../PlayerBoard/playerBoard.types';
 import type { RadialSource } from '../activation/radialSources';
+import type { SeatCardMeta } from '../../PlayerBoard/useSeatCardMetadata';
 import type { AbilityRadialOption } from './abilityRadialOptions';
 
 const h = vi.hoisted(() => ({
@@ -12,6 +13,7 @@ const h = vi.hoisted(() => ({
   query: vi.fn(),
   activateAbility: vi.fn(),
   openPrompt: vi.fn(),
+  readOnly: false,
   game: { info: { automateCardEffects: true, rulesCapabilities: undefined as unknown } } as unknown,
 }));
 
@@ -30,7 +32,7 @@ vi.mock('../../GameBoardCell/useActivateAbilityCommands', () => ({
 }));
 vi.mock('../../GameDialogsContext', () => ({ useGameDialogsContext: () => ({ openPrompt: h.openPrompt }) }));
 vi.mock('../../GameIdContext', () => ({ useGameId: () => 7 }));
-vi.mock('../../GameReadOnlyContext', () => ({ useGameReadOnly: () => false }));
+vi.mock('../../GameReadOnlyContext', () => ({ useGameReadOnly: () => h.readOnly }));
 vi.mock('../activation/RadialGestureContext', () => ({
   useRegisterRadialSource: (source: unknown) => {
     h.source = source;
@@ -46,13 +48,29 @@ const ability = (over: Partial<CardAbility>): CardAbility => ({
 });
 const card = (id: string, extra: Partial<BattlefieldCardViewModel> = {}): BattlefieldCardViewModel =>
   ({ id, name: `Card ${id}`, scryfallId: '', slot: { row: 0, col: 0 }, subSlot: 0, tapped: false, ...extra });
+const metas = new Map<string, SeatCardMeta>([
+  ['Card 5', { typeLine: 'Artifact', text: '{2}, {T}: Draw a card.' }],
+  ['Card 6', { typeLine: 'Artifact', text: '{2}, {T}: Draw a card.' }],
+  ['Card 7', { typeLine: 'Artifact', text: '{2}, {T}: Draw a card.' }],
+  ['Card 8', { typeLine: 'Creature — Bear', pt: '2/2' }],
+  ['Forest', { typeLine: 'Basic Land — Forest', text: '({T}: Add {G}.)' }],
+]);
 const ref = (cardId: number, playerId = 1) => ({ playerId, zone: ZoneName.TABLE, cardId });
 
-function setup(enabled = true) {
+function setup(enabled = true, extra: BattlefieldCardViewModel[] = []) {
   renderHook(() => useAbilityRadialSource({
     playerId: 1,
     enabled,
-    battlefield: [card('5'), card('6', { faceDown: true }), card('7', { ownerPlayerId: 2 })],
+    battlefield: [
+      card('5'),
+      card('6', { faceDown: true }),
+      card('7', { ownerPlayerId: 2 }),
+      card('8'),
+      card('9', { name: 'Forest' }),
+      card('10', { name: 'Unknown' }),
+      ...extra,
+    ],
+    cardMetaByName: metas,
   }));
   return h.source as RadialSource | null;
 }
@@ -60,6 +78,7 @@ function setup(enabled = true) {
 beforeEach(() => {
   vi.clearAllMocks();
   h.source = null;
+  h.readOnly = false;
 });
 
 describe('useAbilityRadialSource', () => {
@@ -75,6 +94,20 @@ describe('useAbilityRadialSource', () => {
     expect(deferred.applies(ref(5, 2))).toBe(false);
     expect(deferred.applies({ playerId: 1, zone: ZoneName.HAND, cardId: 5 })).toBe(false);
     expect(h.query).not.toHaveBeenCalled();
+  });
+
+  it('does not apply to a vanilla creature, a basic land or a card the database does not know', () => {
+    const deferred = setup()!.deferred!;
+    expect(deferred.applies(ref(8))).toBe(false);
+    expect(deferred.applies(ref(9))).toBe(false);
+    expect(deferred.applies(ref(10))).toBe(false);
+    expect(deferred.applies(ref(99))).toBe(false);
+    expect(h.query).not.toHaveBeenCalled();
+  });
+
+  it('offers nothing in a read-only view', () => {
+    h.readOnly = true;
+    expect(setup()).toBeNull();
   });
 
   it('loads one text chip per non-mana ability, disabled with the reason when not automated', async () => {

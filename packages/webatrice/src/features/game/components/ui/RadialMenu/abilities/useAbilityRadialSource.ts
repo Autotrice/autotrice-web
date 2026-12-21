@@ -19,6 +19,8 @@ import type { BattlefieldCardViewModel } from '../../PlayerBoard/playerBoard.typ
 import { abilityHasNonTapCost } from '../../PlayerBoard/useTapActivatedAbility';
 import { useRegisterRadialSource } from '../activation/RadialGestureContext';
 import type { RadialCardRef, RadialSource } from '../activation/radialSources';
+import type { SeatCardMeta } from '../../PlayerBoard/useSeatCardMetadata';
+import { mayHaveActivatedAbility } from './activatedAbilityText';
 import { abilityRadialOptions, type AbilityRadialOption } from './abilityRadialOptions';
 
 export interface UseAbilityRadialSourceArgs {
@@ -27,6 +29,8 @@ export interface UseAbilityRadialSourceArgs {
   enabled: boolean;
   /** The seat's own battlefield cards. */
   battlefield: readonly (BattlefieldCardViewModel & { ownerPlayerId?: number })[];
+  /** The card database entries the seat already holds, by card name. */
+  cardMetaByName: ReadonlyMap<string, SeatCardMeta>;
 }
 
 /**
@@ -35,7 +39,7 @@ export interface UseAbilityRadialSourceArgs {
  * never per rendered card; a pick sends the same `activateAbility` command as the menu's "Activate:" entry.
  * An X in the cost is asked with the existing X prompt, and a mode choice arrives from the server after the command.
  */
-export function useAbilityRadialSource({ playerId, enabled, battlefield }: UseAbilityRadialSourceArgs): void {
+export function useAbilityRadialSource({ playerId, enabled, battlefield, cardMetaByName }: UseAbilityRadialSourceArgs): void {
   const { t } = useTranslation();
   const gameId = useGameId();
   const readOnly = useGameReadOnly();
@@ -87,7 +91,8 @@ export function useAbilityRadialSource({ playerId, enabled, battlefield }: UseAb
       deferred: {
         applies: (ref) => {
           const card = cardFor(ref);
-          return !!card && !card.faceDown;
+          // Only a card whose text reads like an activated ability: a click on anything else is left alone.
+          return !!card && !card.faceDown && mayHaveActivatedAbility(cardMetaByName.get(card.name));
         },
         loadingLabel: t('AbilityRadial.loading'),
         load: async (ref) => {
@@ -125,6 +130,6 @@ export function useAbilityRadialSource({ playerId, enabled, battlefield }: UseAb
         },
       },
     };
-  }, [active, queryCardSupport, gameId, cardFor, activate, openPrompt, t]);
+  }, [active, queryCardSupport, gameId, cardFor, cardMetaByName, activate, openPrompt, t]);
   useRegisterRadialSource(source);
 }
