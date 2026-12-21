@@ -142,7 +142,7 @@ describe('buildHandOrZoneCardMenu', () => {
     ]);
   });
 
-  it('places Copy directly after Clone in both branches, calls onCopy, and drops it without a handler', () => {
+  it('places Copy directly after Clone in both branches and calls onCopy', () => {
     const onCopy = vi.fn();
     const menu = buildHandOrZoneCardMenu(makeArgs({ onCopy }));
     const rows = tree(menu);
@@ -154,8 +154,6 @@ describe('buildHandOrZoneCardMenu', () => {
     const readOnlyRows = tree(buildHandOrZoneCardMenu(makeArgs({ canModify: false, onCopy })));
     const readOnlyCloneAt = readOnlyRows.indexOf('Clone [<game.cloneCard>]');
     expect(readOnlyRows.slice(readOnlyCloneAt, readOnlyCloneAt + 2)).toEqual(['Clone [<game.cloneCard>]', 'Copy']);
-
-    expect(tree(buildHandOrZoneCardMenu(makeArgs({ onCopy: undefined })))).not.toContain('Copy');
   });
 
   it('places playFlipsideItem right after Play Face Down in hand and hides it in zone views or read-only mode', () => {

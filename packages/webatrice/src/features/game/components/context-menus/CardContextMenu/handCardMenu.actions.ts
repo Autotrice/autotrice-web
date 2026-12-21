@@ -272,15 +272,12 @@ export function resolveHandOrZoneCardMenu(deps: HandOrZoneCardMenuDeps): SeatCar
     })(),
     onClone: run(() => {
       for (const c of targets) {
-        // A face-down card's identity is hidden: never mint a public token that exposes it.
-        if (c.faceDown) {
-          continue;
-        }
         deps.cloneCard?.({ name: c.name, providerId: c.scryfallId, color: '', pt: '', annotation: '', y: 0 });
       }
     }),
     onCopy: run(() => {
       for (const c of targets) {
+        // A face-down card's identity is hidden: never mint a public token that exposes it.
         if (c.faceDown) {
           continue;
         }

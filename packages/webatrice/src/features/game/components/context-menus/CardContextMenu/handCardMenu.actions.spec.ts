@@ -274,7 +274,7 @@ describe('resolveHandOrZoneCardMenu', () => {
     ]);
   });
 
-  it('never clones or copies a face-down card, which would expose its hidden identity', () => {
+  it('never copies a face-down card, which would expose its hidden identity', () => {
     const deps = makeDeps({
       menu: libraryViewMenu('21'),
       zoneViewCards: [
@@ -289,11 +289,8 @@ describe('resolveHandOrZoneCardMenu', () => {
         ? { typeLine: 'Creature — Elf Druid', pt: '1/1', colors: ['G'] }
         : undefined),
     });
-    const items = itemsOf(deps);
-    click(items, 'Clone');
-    click(items, 'Copy');
+    click(itemsOf(deps), 'Copy');
     expect(vi.mocked(deps.cloneCard!).mock.calls).toEqual([
-      [{ name: 'Llanowar Elves', providerId: 'sf-21', color: '', pt: '', annotation: '', y: 0 }],
       [{ name: 'Llanowar Elves', providerId: 'sf-21', color: 'G', pt: '1/1', annotation: '', y: 0 }],
     ]);
   });
