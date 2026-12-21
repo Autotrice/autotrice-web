@@ -76,10 +76,20 @@ describe('buildUndoTimeline', () => {
     // My public Bears resolved; the opponent's face-down Bears resolved with a hidden name.
     const messages = [resolved('Bears'), msg({ kind: 'cardResolved', params: { actor, cardName: '' } }, 2)];
     const rows = buildUndoTimeline(messages, [entry(1, 'Bears'), entry(2, 'Bears', 2)], 1);
-    const anchored = rows.flatMap((row) => (row.type === 'resolve' ? [[row.entry.id, row.anchored]] : []));
-    expect(anchored).toEqual([[1, true], [2, false]]);
+    const anchored = rows.flatMap((row) => (row.type === 'resolve' ? [[row.entry.id, row.anchored, row.named]] : []));
+    expect(anchored).toEqual([[1, true, true], [2, true, false]]);
     const opponent = rows.find((row): row is Extract<UndoRow, { type: 'resolve' }> => row.type === 'resolve' && row.entry.id === 2)!;
     expect(labelIsPublic(opponent, 1)).toBe(false);
+  });
+
+  it('never anchors an opponent\'s face-down spell to their earlier public line with the same name', () => {
+    // The opponent resolved a public Bears, then a face-down Bears whose line hides the name.
+    const hidden = msg({ kind: 'cardResolved', params: { actor, cardName: '' } }, 2);
+    const messages = [msg({ kind: 'cardResolved', params: { actor, cardName: 'Bears' } }, 2), drew(), hidden];
+    const rows = buildUndoTimeline(messages, [entry(1, 'Bears', 2), entry(2, 'Bears', 2)], 1)
+      .filter((row): row is Extract<UndoRow, { type: 'resolve' }> => row.type === 'resolve');
+    expect(rows.map((row) => [row.entry.id, row.position, row.named])).toEqual([[1, 0, true], [2, 2, false]]);
+    expect(rows.map((row) => labelIsPublic(row, 1))).toEqual([true, false]);
   });
 
   it('anchors nothing after a reload empties the log', () => {

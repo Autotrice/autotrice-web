@@ -5,8 +5,12 @@ export type UndoRow =
   /**
    * `anchored`: the record was matched to its own resolve line in the log. Without one (state-based record, log
    * trimmed or emptied by a reload) `position` is only an estimate, so nothing logged after it can be counted.
+   * `named`: the line it was matched to showed the card's name (a face-down spell's line is unnamed).
    */
-  | { type: 'resolve'; key: string; position: number; anchored: boolean; entry: Enriched.ResolveHistoryEntry }
+  | {
+    type: 'resolve'; key: string; position: number; anchored: boolean; named: boolean;
+    entry: Enriched.ResolveHistoryEntry;
+  }
   | { type: 'draw'; key: string; position: number; count: number; actionable: boolean }
   | { type: 'mana'; key: string; position: number; cardName: string; actionable: boolean };
 
@@ -108,20 +112,25 @@ export function buildUndoTimeline(
   // Anchor the records newest first so the newest record claims the newest matching line.
   const anchors: number[] = new Array(history.length);
   const anchored: boolean[] = new Array(history.length);
+  const named: boolean[] = new Array(history.length);
   let newerAnchor = messages.length;
   for (let i = history.length - 1; i >= 0; i -= 1) {
     const entry = history[i];
     let anchor: number | undefined;
+    named[i] = false;
     if (entry.kind !== 'stateBased') {
       const combat = entry.kind === 'combatDamage';
-      // A spell record only claims its own controller's line: an opponent's face-down "Bears" must not take the
-      // local player's earlier public "Bears" line (that would mark it anchored and show its name).
+      // A spell record only claims its own controller's line, named for it or unnamed (cast face down). The newest
+      // such line wins, so a face-down "Bears" takes its own unnamed line and never an earlier public "Bears" line
+      // (that would show its hidden name); only a named match makes the label public.
       const at = findLastIndex(resolveMarks, (mark) =>
         !mark.used && mark.combat === combat && mark.index < newerAnchor
-        && (combat || (mark.cardName === entry.label && mark.playerId === entry.controllerPlayerId)));
+        && (combat || (mark.playerId === entry.controllerPlayerId
+          && (mark.cardName === entry.label || mark.cardName === ''))));
       if (at >= 0) {
         resolveMarks[at].used = true;
         anchor = resolveMarks[at].index;
+        named[i] = !combat && resolveMarks[at].cardName !== '';
       }
     }
     anchored[i] = anchor !== undefined;
@@ -130,7 +139,8 @@ export function buildUndoTimeline(
   }
 
   const rows: UndoRow[] = history.map((entry, i) => ({
-    type: 'resolve', key: `resolve-${entry.id}`, position: anchors[i], anchored: anchored[i], entry,
+    type: 'resolve', key: `resolve-${entry.id}`, position: anchors[i], anchored: anchored[i], named: named[i],
+    entry,
   }));
 
   const oldest = history.length > 0 ? anchors[0] : -1;
@@ -225,7 +235,7 @@ export function firstRecordOfTurn(
  * the log already showed (the record is anchored to a resolve line naming it) is shown by name.
  */
 export function labelIsPublic(row: Extract<UndoRow, { type: 'resolve' }>, localPlayerId: number | undefined): boolean {
-  return row.entry.kind !== 'spell' || row.entry.controllerPlayerId === localPlayerId || row.anchored;
+  return row.entry.kind !== 'spell' || row.entry.controllerPlayerId === localPlayerId || row.named;
 }
 
 /** Whether `localPlayerId` may undo every record from `fromId` on (the server refuses the whole range otherwise). */
