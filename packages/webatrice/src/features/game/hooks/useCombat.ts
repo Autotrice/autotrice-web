@@ -10,6 +10,7 @@ import {
   clearCombatForceRetry,
   hasCombatForceRetry,
   runCombatForceRetry,
+  syncCombatForceRetries,
   useCombatCommands,
   type CombatCommands,
 } from '../components/ui/GameBoardCell/useCombatCommands';
@@ -239,6 +240,14 @@ export function useCombat(options: UseCombatOptions = {}): CombatApi {
         return { attack, attackerName: card && !card.faceDown ? card.name : '' };
       });
   }, [isDefending, combat, players, localPlayerId]);
+
+  // A force retry only survives while it still matches the server's combat: retries the server has
+  // applied are dropped, and a new turn, phase or damage step drops all of them.
+  const turnNumber = game?.turnNumber;
+  const stepKey = `${turnNumber ?? ''}:${activePlayerId ?? ''}:${phase ?? ''}:${combat?.damageStep ?? ''}`;
+  useEffect(() => {
+    syncCombatForceRetries(gameId, combat, localPlayerId, stepKey);
+  }, [gameId, combat, localPlayerId, stepKey]);
 
   const canForce = refusal != null && hasCombatForceRetry(gameId);
 
