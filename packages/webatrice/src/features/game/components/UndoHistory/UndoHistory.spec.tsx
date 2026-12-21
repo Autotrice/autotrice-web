@@ -105,6 +105,47 @@ describe('UndoHistory tab', () => {
     expect(webClient.request.game.undoResolve).toHaveBeenCalledWith(1, 1, expect.any(Object));
   });
 
+  it('interleaves draws and mana by log order and undoes them with their own commands', () => {
+    const messages = [
+      message({ kind: 'cardResolved', params: { actor, cardName: 'Bolt' } }, 1),
+      message({ kind: 'cardsDrawn', params: { actor, count: 2 } }, 2),
+      message({ kind: 'manaAdded', params: { actor, cardName: 'Forest', count: 1, reason: '' } }, 3),
+      message({ kind: 'cardResolved', params: { actor, cardName: 'Opt' } }, 4),
+    ];
+    const { webClient } = renderHistory([entry(1, 'Bolt'), entry(2, 'Opt')], messages);
+    const order = screen.getAllByTestId(/^undo-row-/).map((row) => row.getAttribute('data-testid'));
+    expect(order).toEqual(['undo-row-1', 'undo-row-draw', 'undo-row-mana', 'undo-row-2']);
+    expect(screen.getByTestId('undo-row-draw')).toHaveTextContent('Drew 2 cards');
+    expect(screen.getByTestId('undo-row-mana')).toHaveTextContent('Mana: Forest');
+    fireEvent.click(screen.getByRole('button', { name: 'Undo draw' }));
+    expect(webClient.request.game.undoDraw).toHaveBeenCalledWith(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Undo mana' }));
+    expect(webClient.request.game.undoMana).toHaveBeenCalledWith(1);
+  });
+
+  it('only the latest draw is undoable', () => {
+    const messages = [
+      message({ kind: 'cardResolved', params: { actor, cardName: 'Bolt' } }, 1),
+      message({ kind: 'cardsDrawn', params: { actor, count: 1 } }, 2),
+      message({ kind: 'cardResolved', params: { actor, cardName: 'Opt' } }, 3),
+      message({ kind: 'cardsDrawn', params: { actor, count: 1 } }, 4),
+    ];
+    renderHistory([entry(1, 'Bolt'), entry(2, 'Opt')], messages);
+    const buttons = screen.getAllByRole('button', { name: 'Undo draw' });
+    expect(buttons.map((b) => (b as HTMLButtonElement).disabled)).toEqual([true, false]);
+  });
+
+  it('one-click Undo latest sends a plain undo without a target', () => {
+    const { webClient } = renderHistory([entry(1, 'Bolt'), entry(2, 'Opt')]);
+    fireEvent.click(screen.getByTestId('undo-latest'));
+    expect(webClient.request.game.undoResolve).toHaveBeenCalledWith(1);
+  });
+
+  it('Undo latest is disabled when the newest record is an opponent\'s', () => {
+    renderHistory([entry(1, 'Bolt'), entry(2, 'Opt', 2)]);
+    expect(screen.getByTestId('undo-latest')).toBeDisabled();
+  });
+
   it('drops the confirm when its record leaves the history', () => {
     const { store } = renderHistory([entry(1, 'Bolt'), entry(2, 'Opt')]);
     fireEvent.click(screen.getByTestId('undo-to-here-1'));

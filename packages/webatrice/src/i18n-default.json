@@ -4068,7 +4068,13 @@
       "failed": "Undid {undone} of {total}; the server did not undo the rest."
     },
     "rewindToHere": "Rewind to here",
-    "rowMeta": "{caster} · Turn {turn} · {phase}"
+    "rowMeta": "{caster} · Turn {turn} · {phase}",
+    "mana": "Mana: {card}",
+    "manaGeneric": "Mana",
+    "undoLatest": "Undo latest",
+    "undoDraw": "Undo draw",
+    "undoMana": "Undo mana",
+    "draw": "{count, plural, one {Drew a card} other {Drew # cards}}"
   },
   "AttackSummary": {
     "label": "Attack summary",

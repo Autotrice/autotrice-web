@@ -71,13 +71,14 @@ function UndoHistoryList({ gameId }: { gameId: number }) {
 
   // The record may leave the history while the confirm is open (undone here or by another player).
   const target = pendingTarget && history.some((entry) => entry.id === pendingTarget.id) ? pendingTarget : null;
-  const rows = useMemo(
-    () => buildUndoTimeline(messages, history, localPlayerId).filter((row): row is ResolveRow => row.type === 'resolve'),
-    [messages, history, localPlayerId],
-  );
+  // Draws and mana actions are ordered against resolve records by their log position, so they interleave.
+  const rows = useMemo(() => buildUndoTimeline(messages, history, localPlayerId), [messages, history, localPlayerId]);
   const turnStart = firstRecordOfTurn(history, turnNumber);
-  const turnStartRow = turnStart ? rows.find((row) => row.entry.id === turnStart.id) : undefined;
+  const turnStartRow = turnStart
+    ? rows.find((row): row is ResolveRow => row.type === 'resolve' && row.entry.id === turnStart.id)
+    : undefined;
   const newestId = history.length > 0 ? history[history.length - 1].id : undefined;
+  const latestAllowed = newestId != null && canUndoRange(history, newestId, localPlayerId, isJudge);
 
   useEffect(() => {
     endRef.current?.scrollIntoView?.({ block: 'end' });
@@ -102,21 +103,33 @@ function UndoHistoryList({ gameId }: { gameId: number }) {
     <div data-testid="undo-history-panel" className="flex min-h-0 flex-1 flex-col gap-1.5 p-2 text-[12px] text-text-primary">
       <div className="flex shrink-0 items-center justify-between gap-2">
         <h2 className="text-[10px] font-semibold uppercase tracking-widest text-text-muted">{t('UndoHistory.title')}</h2>
-        <button
-          type="button"
-          data-testid="undo-to-turn-start"
-          className={ROW_BUTTON}
-          disabled={turnStart == null || !turnStartAllowed}
-          title={
-            turnStart == null
-              ? t('UndoHistory.noTurnRecord')
-              : !turnStartAllowed ? t('UndoHistory.notYours') : undefined
-          }
-          onClick={() => turnStartRow && ask(turnStartRow)}
-        >
-          <RotateCcw className="h-3 w-3" aria-hidden="true" />
-          {t('UndoHistory.undoToTurnStart')}
-        </button>
+        <span className="flex items-center gap-1">
+          <button
+            type="button"
+            data-testid="undo-latest"
+            className={ROW_BUTTON}
+            disabled={newestId == null || !latestAllowed}
+            title={newestId != null && !latestAllowed ? t('UndoHistory.notYours') : undefined}
+            onClick={() => commands?.undoLatest()}
+          >
+            {t('UndoHistory.undoLatest')}
+          </button>
+          <button
+            type="button"
+            data-testid="undo-to-turn-start"
+            className={ROW_BUTTON}
+            disabled={turnStart == null || !turnStartAllowed}
+            title={
+              turnStart == null
+                ? t('UndoHistory.noTurnRecord')
+                : !turnStartAllowed ? t('UndoHistory.notYours') : undefined
+            }
+            onClick={() => turnStartRow && ask(turnStartRow)}
+          >
+            <RotateCcw className="h-3 w-3" aria-hidden="true" />
+            {t('UndoHistory.undoToTurnStart')}
+          </button>
+        </span>
       </div>
 
       {target && impact && (
@@ -158,7 +171,24 @@ function UndoHistoryList({ gameId }: { gameId: number }) {
       ) : (
         <ol className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto" data-testid="undo-history-list">
           {rows.map((row, index) => {
-            const previous = rows[index - 1]?.entry;
+            if (row.type !== 'resolve') {
+              const side = row.type === 'draw'
+                ? { text: t('UndoHistory.draw', { count: row.count }), action: t('UndoHistory.undoDraw'), run: () => commands?.undoDraw() }
+                : {
+                  text: row.cardName ? t('UndoHistory.mana', { card: row.cardName }) : t('UndoHistory.manaGeneric'),
+                  action: t('UndoHistory.undoMana'),
+                  run: () => commands?.undoMana(),
+                };
+              return (
+                <li key={row.key} data-testid={`undo-row-${row.type}`} className="flex items-center justify-between gap-2">
+                  <span className="min-w-0 truncate" title={side.text}>{side.text}</span>
+                  <button type="button" className={ROW_BUTTON} disabled={!row.actionable} onClick={side.run}>
+                    {side.action}
+                  </button>
+                </li>
+              );
+            }
+            const previous = rows.slice(0, index).reverse().find((r): r is ResolveRow => r.type === 'resolve')?.entry;
             const { entry } = row;
             const newTurn = previous?.turn !== entry.turn;
             const newPhase = newTurn || previous?.phase !== entry.phase;
