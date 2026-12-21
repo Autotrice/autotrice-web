@@ -273,15 +273,26 @@ describe('KnownHosts keyboard and screen-reader access', () => {
     expect(screen.getByRole('button', { name: 'KnownHosts.edit' })).toHaveFocus();
   });
 
-  it('closes on Escape and returns focus to the picker', async () => {
+  const escapeOnDocument = () => {
+    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    act(() => {
+      document.dispatchEvent(event);
+    });
+    return event;
+  };
+
+  it('consumes Escape while the picker is open and returns focus to it', async () => {
     setup();
     await openPicker();
 
     screen.getByRole('listbox').focus();
-    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(escapeOnDocument().defaultPrevented).toBe(true);
 
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'KnownHosts.label' })).toHaveFocus();
+
+    // Closed: Escape is left for whatever else listens (the game's Escape stack).
+    expect(escapeOnDocument().defaultPrevented).toBe(false);
   });
 
   it('offers one Edit control, outside the listbox, for an editable selected host', async () => {

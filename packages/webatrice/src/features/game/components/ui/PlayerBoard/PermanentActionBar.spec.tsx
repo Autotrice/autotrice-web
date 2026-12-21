@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { CardAbility } from '@autotrice/sockatrice';
 
+import { ESCAPE_SELECTION, registerEscape } from '../../../hooks/escapeStack';
 import { GameIdProvider } from '../GameIdContext';
 import { GameReadOnlyProvider } from '../GameReadOnlyContext';
 import { GameViewportProvider, type GameViewportContextValue } from '../GameViewportContext';
@@ -101,6 +102,7 @@ const FOREST = { id: '20', name: 'Forest', scryfallId: 'def', tapped: false };
 const BEAR = { id: '20', name: 'Bear', scryfallId: 'ghi', tapped: false, pt: '2/2' };
 
 const mountedCardElements: HTMLElement[] = [];
+const escapeUnregisters: Array<() => void> = [];
 
 function mountCardElement(rect = { left: 40, top: 300, width: 100, height: 140 }): HTMLElement {
   const element = document.createElement('div');
@@ -161,6 +163,7 @@ describe('PermanentActionBar', () => {
 
   afterEach(() => {
     mountedCardElements.splice(0).forEach((element) => element.remove());
+    escapeUnregisters.splice(0).forEach((unregister) => unregister());
     setWindowSize(JSDOM_SIZE.width, JSDOM_SIZE.height);
   });
 
@@ -264,6 +267,31 @@ describe('PermanentActionBar', () => {
   ])('renders nothing for %s', (_, options) => {
     renderBar(options);
     expect(screen.queryByTestId('permanent-action-bar')).not.toBeInTheDocument();
+  });
+
+  it('consumes Escape while its menu is open, keeping the game selection', () => {
+    combat = { ...emptyCombat(), canDeclare: true, opponents: [{ id: 2, name: 'Bob' }] };
+    const selection = vi.fn(() => true);
+    escapeUnregisters.push(registerEscape(ESCAPE_SELECTION, selection));
+    renderBar({ seat: { battlefieldDisplayList: [BEAR] } });
+    fireEvent.click(screen.getByRole('button', { name: 'PermanentActionBar.attack' }));
+
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    fireEvent(screen.getByTestId('permanent-action-bar'), escape);
+
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(escape.defaultPrevented).toBe(true);
+    expect(selection).not.toHaveBeenCalled();
+  });
+
+  it('leaves Escape to the game stack when no menu is open', () => {
+    const selection = vi.fn(() => true);
+    escapeUnregisters.push(registerEscape(ESCAPE_SELECTION, selection));
+    renderBar();
+
+    fireEvent.keyDown(screen.getByTestId('permanent-action-bar'), { key: 'Escape' });
+
+    expect(selection).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the bar within the viewport for a card near the right edge', () => {

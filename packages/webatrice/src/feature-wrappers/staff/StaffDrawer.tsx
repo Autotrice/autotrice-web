@@ -25,6 +25,7 @@ export default function StaffDrawer({ label, title, subtitle, actions, onClose, 
       aria-label={label}
       onKeyDown={(event) => {
         if (event.key === 'Escape' && onClose) {
+          event.preventDefault();
           event.stopPropagation();
           onClose();
         }

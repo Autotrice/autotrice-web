@@ -278,7 +278,8 @@ function PermanentActionBarForCard({ card }: { card: BattlefieldCardViewModel })
       data-testid="permanent-action-bar"
       onPointerDown={(event) => event.stopPropagation()}
       onKeyDown={(event) => {
-        if (event.key === 'Escape') {
+        if (event.key === 'Escape' && menu) {
+          event.preventDefault();
           setMenu(null);
         }
       }}
