@@ -1,5 +1,6 @@
 import { History, RotateCcw } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
 import { games, type Enriched } from '@autotrice/data';
@@ -38,12 +39,39 @@ export default function UndoHistory() {
   const readOnly = useGameReadOnly();
   const { isSpectator } = useLocalIdentity();
   const [open, setOpen] = useState(false);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const automate = useAppSelector((state) =>
     gameId != null ? games.Selectors.getGame(state, gameId)?.info.automateCardEffects ?? false : false);
   const started = useAppSelector((state) =>
     gameId != null ? games.Selectors.getGame(state, gameId)?.started ?? false : false);
   const historyCount = useAppSelector((state) =>
     gameId != null ? games.Selectors.getResolveHistory(state, gameId).length : 0);
+
+  // The panel is portaled out of the rail, so "outside" is judged against both the button and the panel.
+  useEffect(() => {
+    if (!open) {
+      return undefined;
+    }
+    const onPointerDown = (event: PointerEvent) => {
+      const node = event.target as Node | null;
+      if (node && (buttonRef.current?.contains(node) || panelRef.current?.contains(node))) {
+        return;
+      }
+      setOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open]);
 
   if (gameId == null || readOnly || isSpectator || !automate || !started || (historyCount === 0 && !open)) {
     return null;
@@ -52,6 +80,7 @@ export default function UndoHistory() {
   return (
     <span className="pointer-events-auto relative">
       <button
+        ref={buttonRef}
         type="button"
         data-testid="undo-history-toggle"
         aria-expanded={open}
@@ -66,13 +95,59 @@ export default function UndoHistory() {
       >
         <History className="h-4 w-4" aria-hidden="true" />
       </button>
-      {open && <UndoHistoryPanel gameId={gameId} />}
+      {open && createPortal(
+        <UndoHistoryPanel gameId={gameId} anchorRef={buttonRef} panelRef={panelRef} />,
+        document.body,
+      )}
     </span>
   );
 }
 
-function UndoHistoryPanel({ gameId }: { gameId: number }) {
+const PANEL_MARGIN = 8;
+const PANEL_GAP = 4;
+const PANEL_MIN_ROOM = 240;
+
+/** Fixed position from the toggle's rect: below it when there is room, otherwise above, always inside the viewport. */
+function computePanelStyle(anchor: DOMRect): CSSProperties {
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const cap = vh * 0.6;
+  const roomBelow = vh - anchor.bottom - PANEL_GAP - PANEL_MARGIN;
+  const roomAbove = anchor.top - PANEL_GAP - PANEL_MARGIN;
+  const openUp = roomBelow < Math.min(cap, PANEL_MIN_ROOM) && roomAbove > roomBelow;
+  const right = Math.max(PANEL_MARGIN, vw - anchor.right);
+  return openUp
+    ? { right, bottom: vh - anchor.top + PANEL_GAP, maxHeight: Math.max(0, Math.min(cap, roomAbove)) }
+    : { right, top: anchor.bottom + PANEL_GAP, maxHeight: Math.max(0, Math.min(cap, roomBelow)) };
+}
+
+function useAnchoredStyle(anchorRef: RefObject<HTMLElement | null>): CSSProperties | undefined {
+  const [style, setStyle] = useState<CSSProperties>();
+  const update = useCallback(() => {
+    const anchor = anchorRef.current;
+    if (anchor) {
+      setStyle(computePanelStyle(anchor.getBoundingClientRect()));
+    }
+  }, [anchorRef]);
+  useLayoutEffect(() => {
+    update();
+    window.addEventListener('resize', update);
+    window.addEventListener('scroll', update, true);
+    return () => {
+      window.removeEventListener('resize', update);
+      window.removeEventListener('scroll', update, true);
+    };
+  }, [update]);
+  return style;
+}
+
+function UndoHistoryPanel({ gameId, anchorRef, panelRef }: {
+  gameId: number;
+  anchorRef: RefObject<HTMLElement | null>;
+  panelRef: RefObject<HTMLDivElement | null>;
+}) {
   const { t } = useTranslation();
+  const style = useAnchoredStyle(anchorRef);
   const commands = useUndoHistoryCommands(gameId);
   const { localPlayerId, isJudge } = useLocalIdentity();
   const history = useAppSelector((state) => games.Selectors.getResolveHistory(state, gameId));
@@ -106,11 +181,13 @@ function UndoHistoryPanel({ gameId }: { gameId: number }) {
 
   return (
     <div
+      ref={panelRef}
       role="dialog"
       aria-label={t('UndoHistory.title')}
       data-testid="undo-history-panel"
+      style={style}
       className={cx(
-        'absolute right-0 top-full z-30 mt-1 flex max-h-[60vh] w-[340px] max-w-[90vw] flex-col gap-1.5 overflow-y-auto',
+        'pointer-events-auto fixed z-[1200] flex max-h-[60vh] w-[340px] max-w-[90vw] flex-col gap-1.5 overflow-y-auto',
         'rounded-ui-md border border-border-subtle bg-bg-surface/95 p-2 text-[12px] text-text-primary shadow-lg',
         'backdrop-blur-sm',
       )}

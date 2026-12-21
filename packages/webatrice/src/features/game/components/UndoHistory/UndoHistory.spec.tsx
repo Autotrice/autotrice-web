@@ -44,6 +44,28 @@ describe('UndoHistory', () => {
     expect(screen.queryByTestId('undo-history-toggle')).not.toBeInTheDocument();
   });
 
+  it('portals the panel into document.body, outside the rail, and keeps it usable', () => {
+    const { container } = renderHistory([entry(1, 'Bolt'), entry(2, 'Opt')]);
+    open();
+    const panel = screen.getByTestId('undo-history-panel');
+    expect(panel.parentElement).toBe(document.body);
+    expect(container).not.toContainElement(panel);
+    expect(panel).toHaveClass('fixed');
+    expect(panel).toHaveAttribute('role', 'dialog');
+    fireEvent.pointerDown(screen.getByTestId('undo-to-here-1'));
+    expect(screen.getByTestId('undo-history-panel')).toBeInTheDocument();
+  });
+
+  it('closes on Escape and on an outside pointer down, not on the toggle press itself', () => {
+    renderHistory([entry(1, 'Bolt')]);
+    open();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByTestId('undo-history-panel')).not.toBeInTheDocument();
+    open();
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByTestId('undo-history-panel')).not.toBeInTheDocument();
+  });
+
   it('undo to here asks for confirmation, names what stays, then sends to_record_id', () => {
     const messages = [
       message({ kind: 'cardResolved', params: { actor, cardName: 'Bolt' } }, 1),
