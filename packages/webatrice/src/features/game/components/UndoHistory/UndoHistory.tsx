@@ -323,6 +323,7 @@ function NodeRow({ node, rangeIds, open, nameOf, onToggle, nextOf, onPick, t }: 
         testId={`undo-row-${first.id}`}
         kind={entryCardName(first) ? 'card' : 'other'}
         cardName={entryCardName(first)}
+        providerId={first.cardProviderId}
         actor={first.controllerPlayerId >= 0 ? nameOf(first.controllerPlayerId) : undefined}
         disabled={false}
         inRange={inRange}
@@ -366,6 +367,7 @@ function EntryRow({ entry, inRange, nameOf, nextOf, onPick, t }: {
       testId={`undo-row-${entry.id}`}
       kind={entryCardName(entry) ? 'card' : 'other'}
       cardName={entryCardName(entry)}
+      providerId={entry.cardProviderId}
       actor={actor}
       disabled={false}
       inRange={inRange}

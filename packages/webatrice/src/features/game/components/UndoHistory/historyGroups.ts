@@ -130,11 +130,15 @@ const ACTION_CARD_LABELS = [
 ];
 
 /**
- * The card an entry names, for its row art. The server sends no card id: a spell's label is the card name, and
+ * The card an entry names, for its row art: the server's `cardName` when it sent one. Older servers send none, so
+ * fall back to the label: a spell's label is the card name, and
  * an action's label is "Cast X", "Play X", "Tap X", "Untap X", "Change X" or "Move X to <zone>". Hidden or
  * multi-card labels ("a card", "3 cards") and every other kind name no single card.
  */
 export function entryCardName(entry: Entry): string | undefined {
+  if (entry.cardName) {
+    return entry.cardName;
+  }
   if (entry.kind === 'spell') {
     return entry.label || undefined;
   }

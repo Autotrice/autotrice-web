@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 
 import { ScryfallImageSize } from '@autotrice/data';
 import { useNameImages } from '@app/hooks';
-import { getScryfallUrlByExactName } from '@app/services';
+import { getScryfallUrlByExactName, getScryfallUrlById } from '@app/services';
 import { cx } from '@app/utils';
 
 export type UndoRowKind = 'card' | 'draw' | 'mana' | 'phase' | 'other';
@@ -21,6 +21,8 @@ interface Props {
   testId: string;
   /** Card whose art fills the row; omitted for rows with no card. */
   cardName?: string;
+  /** The printing's Scryfall id; preferred over the name for the picture. */
+  providerId?: string;
   /** Actor's display name; its initial shows in the badge. */
   actor?: string;
   disabled: boolean;
@@ -35,11 +37,16 @@ interface Props {
  * Fixed-height row whose background is the card's art crop (lazy-loaded, covered and centred) under a dark scrim,
  * or a themed gradient when there is no card or the image fails to load.
  */
-export default function UndoRowShell({ kind, testId, cardName, actor, disabled, inRange, rangeLabel, children }: Props) {
+export default function UndoRowShell({ kind, testId, cardName, providerId, actor, disabled, inRange, rangeLabel, children }: Props) {
   const [failed, setFailed] = useState(false);
   // The picture is looked up by name: draw again once the name resolves to a printing.
   useNameImages();
-  const art = cardName && !failed ? getScryfallUrlByExactName(cardName, ScryfallImageSize.ArtCrop) : undefined;
+  let art: string | undefined;
+  if (cardName && !failed) {
+    art = providerId
+      ? getScryfallUrlById(providerId, ScryfallImageSize.ArtCrop)
+      : getScryfallUrlByExactName(cardName, ScryfallImageSize.ArtCrop);
+  }
   return (
     <li
       data-testid={testId}

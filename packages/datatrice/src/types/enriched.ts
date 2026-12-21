@@ -239,6 +239,10 @@ export interface ResolveHistoryEntry {
   groupSize: number;
   /** A server step entry: a rewind point at the start of a step (controllerPlayerId is -1). */
   isStep: boolean;
+  /** The card a single-card entry names; absent when the entry covers several cards or the card is hidden from the viewer. */
+  cardName?: string;
+  /** The printing id (a Scryfall id) of that card; absent under the same conditions as `cardName`. */
+  cardProviderId?: string;
 }
 
 /** The pending rewind request (`Event_RewindRequested`), with the local arrival time that anchors its countdown. */

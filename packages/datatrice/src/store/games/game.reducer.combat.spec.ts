@@ -195,6 +195,20 @@ describe('resolve history reducers', () => {
     ]);
   });
 
+  it('carries the card name and printing id, and leaves empty ones absent', () => {
+    const full = create(Event_GameStateChangedSchema, {
+      playerList: [create(ServerInfo_PlayerSchema, {})],
+      resolveHistory: [
+        { id: 1, label: 'Cast Bolt', kind: 3, cardName: 'Lightning Bolt', cardProviderId: 'abc' },
+        { id: 2, label: 'Move 2 cards to hand', kind: 3, cardName: '', cardProviderId: '' },
+      ],
+    });
+    const [first, second] = gameInfoUpdateFrom(full)?.resolveHistory ?? [];
+    expect(first).toMatchObject({ cardName: 'Lightning Bolt', cardProviderId: 'abc' });
+    expect(second.cardName).toBeUndefined();
+    expect(second.cardProviderId).toBeUndefined();
+  });
+
   it('a full-state sync mid-game replaces the history, turn and phase wholesale (the post-rewind resync)', () => {
     let state = gamesReducer(stateWith(), Actions.resolveHistoryChanged({ gameId: 1, entries: [entry(1), entry(2, 'Opt')] }));
     state = gamesReducer(state, Actions.gameInfoUpdated({ gameId: 1, gameStarted: true, turnNumber: 6, activePhase: 4 }));
