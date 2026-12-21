@@ -99,7 +99,32 @@ describe('BattlefieldCardMenu generic Activate entries', () => {
     expect(labels).not.toContain('Activate: Add G.');
     expect(labels).not.toContain('Activate: Destroy target land.');
     expect(labels).toContain('Tap / Untap');
-    expect(game.queryCardSupport).toHaveBeenCalledWith(1, { cardName: 'Bolt' });
+    // The Activate entries ask by card id (gained abilities); the token entries still ask by name.
+    expect(game.queryCardSupport).toHaveBeenCalledWith(1, { cardName: 'Bolt', cardId: BOLT.id });
+  });
+
+  it('lists and activates an ability the permanent gained, sending its key (Urza\'s Saga chapter II)', async () => {
+    const granted = {
+      index: 0, text: 'Create a Construct token.', cost: '2 T', isManaAbility: false, isCycling: false,
+      zone: 'table', abilityKey: 'G:7:0:AB', automated: true, reason: '',
+    };
+    // The server lists a granted ability only for a query that names the card.
+    const { game } = renderSeatCell({ ...SPEC, automateCardEffects: true }, 1, {
+      gameDialogs: {
+        seatCardMenu: { kind: 'battlefield', playerId: 1, cardId: String(BOLT.id), x: 10, y: 10 },
+        closeSeatCardMenu: vi.fn(),
+      },
+      setupGame: (g) => {
+        vi.mocked(g.queryCardSupport).mockImplementation((_id, args) => Promise.resolve(
+          support(args.cardId === BOLT.id ? [granted] : []) as never,
+        ));
+      },
+    });
+    await waitFor(() => expect(menuLabels(openMenus()[0])).toContain('Activate: Create a Construct token.'));
+    chooseMenuPath('Activate: Create a Construct token.');
+    expect(game.activateAbility).toHaveBeenCalledWith(
+      1, { cardId: BOLT.id, abilityIndex: 0, abilityKey: 'G:7:0:AB', payCost: true }, expect.any(Function),
+    );
   });
 
   it('sends the ability index of the chosen entry and closes the menu', async () => {
