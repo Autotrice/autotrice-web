@@ -23,6 +23,7 @@ import type {
   PlayerZoneCommands,
 } from './playerBoard.types';
 import { clampTokenCount } from '../../../dialogs/CreateTokenDialog/useCreateTokenDialog';
+import { takeTokenBudget } from '../../../hooks/dialogs/tokenSendBudget';
 import { MAX_COUNTER_VALUE } from './counterLimits';
 import { toRecipient } from './revealRecipient';
 import type { SeatCardMeta } from './useSeatCardMetadata';
@@ -218,8 +219,9 @@ export function useSeatPrompts({
       tokenName: request.name,
       initial,
       onSubmit: (count) => {
-        // One command per token: never send more than the prompt allows, or the server floods (#645).
-        for (let i = 0; i < Math.min(count, MAX_TOKEN_COUNT); i++) {
+        // One command per token: send only what the shared budget grants, or the server floods (#645).
+        const copies = takeTokenBudget(Math.min(count, MAX_TOKEN_COUNT));
+        for (let i = 0; i < copies; i++) {
           cardCommands.createToken(request);
         }
       },
@@ -228,7 +230,7 @@ export function useSeatPrompts({
     initial: lastToken,
     onSubmit: ({ count, ...token }) => {
       setLastToken(token);
-      const copies = clampTokenCount(count ?? 1);
+      const copies = takeTokenBudget(clampTokenCount(count ?? 1));
       for (let i = 0; i < copies; i++) {
         cardCommands.createToken(token);
       }

@@ -10,6 +10,7 @@ import {
   tokenCountPrompt,
   xCostPrompt,
 } from './seatPrompts';
+import { TOKEN_SEND_WINDOW_MS, takeTokenBudget } from './tokenSendBudget';
 import { catalogT } from '../../__test-utils__/catalogT';
 import editTokens from '../../../../feature-widgets/card-import/EditTokens.i18n.json';
 import moveTopUntil from '../../dialogs/MoveTopUntilDialog/MoveTopUntilDialog.i18n.json';
@@ -174,11 +175,26 @@ describe('tokenCountPrompt', () => {
     expect(onSubmit).toHaveBeenCalledWith(5);
   });
 
-  it('stays under the server flood limit of 20 commands, and seeds a big default at the cap (#645)', () => {
-    expect(MAX_TOKEN_COUNT).toBeLessThan(20);
+  it('seeds a big default at the cap and says the cap under the field (#645)', () => {
     const prompt = tokenCountPrompt(t, { tokenName: 'Treasure', initial: 40, onSubmit: vi.fn() });
     expect(prompt.initialValue).toBe(String(MAX_TOKEN_COUNT));
+    expect(prompt.helperText).toBe(`Max ${MAX_TOKEN_COUNT} at a time`);
     expect(prompt.validate?.('30')).toBe(`Enter 1 to ${MAX_TOKEN_COUNT}`);
+  });
+
+  it('asks the player to wait, rather than send, while the shared token budget refills (#645)', () => {
+    vi.useFakeTimers();
+    try {
+      const onSubmit = vi.fn();
+      const prompt = tokenCountPrompt(t, { tokenName: 'Treasure', initial: 1, onSubmit });
+      takeTokenBudget(MAX_TOKEN_COUNT - 2);
+      expect(prompt.validate?.('2')).toBeNull();
+      expect(prompt.validate?.('3')).toBe('Wait a moment: tokens were just created');
+      vi.advanceTimersByTime(TOKEN_SEND_WINDOW_MS);
+      expect(prompt.validate?.('3')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('uses the current translator for all token prompt text', () => {

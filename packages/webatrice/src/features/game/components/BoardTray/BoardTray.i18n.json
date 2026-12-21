@@ -16,7 +16,8 @@
       "drawN": "Draw N",
       "rollDie": "Roll die",
       "createToken": "Create token",
-      "repeatToken": "Repeat token"
+      "repeatToken": "Repeat token",
+      "repeatTokenWait": "Wait a moment before repeating the token"
     }
   }
 }

@@ -242,4 +242,16 @@ describe('useSeatPrompts', () => {
     act(() => vi.mocked(dialogs.openCreateToken).mock.calls[0][0]!.onSubmit!({ ...token, count: 50 }));
     expect(cardCommands.createToken).toHaveBeenCalledTimes(MAX_TOKEN_COUNT);
   });
+
+  it('shares one send budget between Repeat token and the dialog (#645)', () => {
+    const { result, dialogs, cardCommands, answer } = setup();
+    const token = { name: 'Goblin', color: 'r', pt: '1/1', annotation: '', destroyOnZoneChange: true, faceDown: false };
+
+    result.current.openTokenCountPrompt({ request: token, initial: 1 });
+    answer('10');
+    act(() => result.current.openCreateTokenDialog());
+    act(() => vi.mocked(dialogs.openCreateToken).mock.calls[0][0]!.onSubmit!({ ...token, count: 10 }));
+
+    expect(cardCommands.createToken).toHaveBeenCalledTimes(MAX_TOKEN_COUNT);
+  });
 });

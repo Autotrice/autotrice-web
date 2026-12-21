@@ -4,6 +4,7 @@ import { usePreference } from '@app/hooks';
 import type { LookupResult } from '@app/services';
 
 import type { SeatSelection, SeatSelectionApi } from '../../../hooks/useSeatSelection';
+import { takeTokenBudget } from '../../../hooks/dialogs/tokenSendBudget';
 import { peekSupportTokens } from '../../context-menus/SeatCardMenus/useCardSupportTokens';
 import { createAllRelated } from '../../context-menus/CardContextMenu/relatedCardActions';
 import {
@@ -273,7 +274,8 @@ export function useBattlefieldCardOps({
               annotate: annotateTokens,
               supportTokens,
             });
-            requests.forEach((request) => cardCommands.createToken(request));
+            // One command per token: send only what the shared flood-safe budget grants (#645).
+            requests.slice(0, takeTokenBudget(requests.length)).forEach((request) => cardCommands.createToken(request));
             if (lastToken) {
               setLastToken(lastToken);
             }

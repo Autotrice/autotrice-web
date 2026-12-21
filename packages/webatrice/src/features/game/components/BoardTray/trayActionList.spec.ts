@@ -56,5 +56,9 @@ describe('buildTrayActions', () => {
 
     const readOnly = disabledById({ canAct: false, canRoll: true, deckCount: 40, hasLastToken: true });
     expect(readOnly.repeatToken).toBe(true);
+
+    const spent = disabledById({ canAct: true, canRoll: true, deckCount: 40, hasLastToken: true, canCreateTokens: false });
+    expect(spent.repeatToken).toBe(true);
+    expect(spent.createToken).toBe(false);
   });
 });

@@ -4,7 +4,9 @@
       "title": "Create tokens",
       "label": "Number",
       "create": "Create",
-      "invalid": "Enter 1 to {max}"
+      "invalid": "Enter 1 to {max}",
+      "helper": "Max {max} at a time",
+      "wait": "Wait a moment: tokens were just created"
     },
     "action": {
       "save": "Save",

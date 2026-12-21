@@ -1,6 +1,7 @@
 
 import { evalLifeExpression } from '../../components/right-sidebar/PlayerInfoPanel/lifeExpression';
 import type { PromptState } from './gameDialogs.types';
+import { MAX_TOKEN_COUNT, tokenBudgetRemaining } from './tokenSendBudget';
 import type { TFunction } from 'i18next';
 
 const INTEGER = /^-?\d+$/;
@@ -196,14 +197,8 @@ export function moveXFromTopPrompt(t: TFunction, { cardName, deckSize, initial, 
   };
 }
 
-/**
- * The most tokens one submission may create, for both the create-token dialog and the Repeat token prompt.
- * Command_CreateToken has no count field, so each token is its own command, and CREATE_TOKEN counts toward the
- * server's flood limit (security/max_command_count_per_interval = 20 per 10 s: servatrice.cpp,
- * Server_ProtocolHandler::processGameCommandContainer). Stay well under it, so a big count is refused here with
- * a message instead of the server dropping the rest and locking the player out (#645).
- */
-export const MAX_TOKEN_COUNT = 15;
+// The per-submission cap lives with the shared send budget (#645).
+export { MAX_TOKEN_COUNT } from './tokenSendBudget';
 
 export interface TokenCountPromptArgs {
   tokenName: string;
@@ -216,13 +211,18 @@ export function tokenCountPrompt(t: TFunction, { tokenName, initial, onSubmit }:
     title: t('GamePrompt.token.title'),
     label: t('GamePrompt.token.label'),
     description: tokenName,
+    helperText: t('GamePrompt.token.helper', { max: MAX_TOKEN_COUNT }),
     initialValue: String(Math.min(Math.max(initial, 1), MAX_TOKEN_COUNT)),
     submitLabel: t('GamePrompt.token.create'),
     type: 'number',
     selectOnFocus: true,
     validate: (value) => {
       const n = parseWhole(value);
-      return n == null || n < 1 || n > MAX_TOKEN_COUNT ? t('GamePrompt.token.invalid', { max: MAX_TOKEN_COUNT }) : null;
+      if (n == null || n < 1 || n > MAX_TOKEN_COUNT) {
+        return t('GamePrompt.token.invalid', { max: MAX_TOKEN_COUNT });
+      }
+      // The shared send budget refills over the server's flood window: wait rather than send past it.
+      return n > tokenBudgetRemaining() ? t('GamePrompt.token.wait') : null;
     },
     onSubmit: (value) => onSubmit(parseWhole(value)!),
   };
