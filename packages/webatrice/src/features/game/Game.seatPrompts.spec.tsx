@@ -355,6 +355,29 @@ describe('seat create-token dialog', () => {
     expect(wire(game)[1]).toBe(wire(game)[0]);
   });
 
+  it('caps repeating the last token at the flood limit: 20 identical commands, 21 refused', async () => {
+    const game = renderSeats();
+    createToken('Soldier');
+    await act(async () => {});
+
+    const repeatPrompt = () => promptDialog(/^create tokens$/i);
+    const repeat = () => fireEvent.click(screen.getByRole('button', { name: /^Repeat Soldier/ }));
+    const sentTokens = () => wire(game).filter((c) => c.startsWith('createToken'));
+
+    repeat();
+    // 21 is over the server's flood limit: refused, the prompt stays open, nothing sent.
+    answer(repeatPrompt(), '21');
+    expect(repeatPrompt()).toBeInTheDocument();
+    expect(sentTokens()).toHaveLength(1);
+
+    // The rest of the budget goes out as identical commands: 20 createToken in the window in total.
+    answer(repeatPrompt(), String(tokenBudgetRemaining()));
+    await act(async () => {});
+    const sent = sentTokens();
+    expect(sent).toHaveLength(20);
+    expect(sent.slice(1)).toEqual(Array(19).fill(sent[0]));
+  });
+
   it('caps repeating the last token at the shared send budget', async () => {
     const game = renderSeats();
     createToken('Soldier');

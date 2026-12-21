@@ -51,6 +51,7 @@ describe('useCreateTokenDialog', () => {
   });
 
   it('submits the chosen quantity, clamped, and omits it for a single token', () => {
+    expect(MAX_TOKEN_COUNT).toBe(20);
     const onSubmit = vi.fn();
     const { result } = renderHook(() => useCreateTokenDialog({ isOpen: true, onSubmit }));
     act(() => result.current.handleNameChange('Goblin'));
@@ -63,7 +64,7 @@ describe('useCreateTokenDialog', () => {
     expect(onSubmit).toHaveBeenLastCalledWith(expect.objectContaining({ name: 'Goblin', count: 4 }));
 
     act(() => result.current.setCount(9999));
-    expect(result.current.count).toBe(MAX_TOKEN_COUNT);
+    expect(result.current.count).toBe(20);
     act(() => result.current.setCount(0));
     expect(result.current.count).toBe(1);
   });

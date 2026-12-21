@@ -56,7 +56,7 @@ describe('CreateTokenDialog', () => {
 
   it('says the quantity cap under the field (#645)', () => {
     render();
-    expect(screen.getByText('Max 15 at a time')).toBeInTheDocument();
+    expect(screen.getByText('Max 20 at a time')).toBeInTheDocument();
   });
 
   it('disables Create with a wait hint when the quantity exceeds what the token budget allows now (#645)', () => {
