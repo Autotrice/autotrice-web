@@ -115,6 +115,13 @@ interface TouchPress {
   swallowMenu: ReturnType<typeof swallow>;
 }
 
+const holdPoint = (press: TouchPress) => ({
+  clientX: press.start.x,
+  clientY: press.start.y,
+  screenX: press.screen.x,
+  screenY: press.screen.y,
+});
+
 interface Dwell {
   key: string;
   hit: CardHit;
@@ -431,7 +438,7 @@ export function useRadialGestures({
           endTouch();
           press.swallowMenu.stop();
           if (press.target.isConnected) {
-            openHoldContextMenu(press.target, { clientX: press.start.x, clientY: press.start.y, screenX: press.screen.x, screenY: press.screen.y });
+            openHoldContextMenu(press.target, holdPoint(press));
           }
         }
       }, LONG_PRESS_MS);
@@ -536,7 +543,7 @@ export function useRadialGestures({
       // A hold that never moved out of the dead zone: the context menu, as a hold opens it today.
       cancel();
       if (press.target.isConnected) {
-        openHoldContextMenu(press.target, { clientX: press.start.x, clientY: press.start.y, screenX: press.screen.x, screenY: press.screen.y });
+        openHoldContextMenu(press.target, holdPoint(press));
       }
     };
 
