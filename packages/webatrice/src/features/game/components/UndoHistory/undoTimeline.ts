@@ -21,8 +21,6 @@ export interface UndoImpact {
 
 type Message = Enriched.GameMessage;
 
-/** Rows the panel shows; callers slice the full timeline so lookups (turn start) still see every record. */
-export const MAX_VISIBLE_ROWS = 30;
 const FALLBACK_SIDE_ROWS = 5;
 
 const isResolveKind = (kind: string | undefined) =>

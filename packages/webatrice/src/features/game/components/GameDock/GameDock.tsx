@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  Bug, Eye, Flag, Info, Layers, LogOut, MessageSquare, PanelRightClose, PanelRightOpen, PartyPopper, Users,
+  Bug, Eye, Flag, History, Info, Layers, LogOut, MessageSquare, PanelRightClose, PanelRightOpen, PartyPopper, Users,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -17,6 +17,7 @@ import CardPreviewPane from '../CardPreviewPane/CardPreviewPane';
 import CommanderPartyPanel from '../CommanderParty/CommanderPartyPanel';
 import GameInviteControls from '../GameInviteControls/GameInviteControls';
 import GameMenu from '../GameMenu/GameMenu';
+import UndoHistory, { useUndoHistoryAvailable } from '../UndoHistory/UndoHistory';
 import { useGameId } from '../ui/GameIdContext';
 import { useGameDialogActions } from '../ui/GameDialogActionsContext';
 import { useGameReadOnly } from '../ui/GameReadOnlyContext';
@@ -60,16 +61,21 @@ export default function GameDock({ collapsed, tab, onCollapse, onSelectTab }: Ga
     gameId != null ? games.Selectors.getGame(state, gameId)?.commanderParty : undefined,
   );
   // The party tab exists only in a Commander Party game; a remembered selection falls back to the log.
-  const tabs: ReadonlyArray<{ id: DockTab; Icon: LucideIcon }> = party?.rulesetId
-    ? [...TABS, { id: 'party', Icon: PartyPopper }]
-    : TABS;
-  const activeTab: DockTab = tab === 'party' && !party?.rulesetId ? 'log' : tab;
+  // The history tab exists only where the rewind controls do (automated effects, started, seated).
+  const historyAvailable = useUndoHistoryAvailable();
+  const tabs: ReadonlyArray<{ id: DockTab; Icon: LucideIcon }> = [
+    ...TABS,
+    ...(party?.rulesetId ? [{ id: 'party' as const, Icon: PartyPopper }] : []),
+    ...(historyAvailable ? [{ id: 'history' as const, Icon: History }] : []),
+  ];
+  const activeTab: DockTab = tabs.some(({ id }) => id === tab) ? tab : 'log';
   const entries = players ? Object.values(players) : [];
   const counts: Record<DockTab, number> = {
     log: 0,
     players: entries.filter((p) => !p.properties.spectator).length,
     spectators: entries.filter((p) => p.properties.spectator).length,
     party: 0,
+    history: 0,
   };
   const baseId = useId();
   const tabId = (id: DockTab) => `${baseId}-tab-${id}`;
@@ -153,6 +159,7 @@ export default function GameDock({ collapsed, tab, onCollapse, onSelectTab }: Ga
       </div>
     ),
     party: <CommanderPartyPanel />,
+    history: <UndoHistory />,
   };
   const panels = tabs.map(({ id }) => panel(id, panelContent[id]));
 

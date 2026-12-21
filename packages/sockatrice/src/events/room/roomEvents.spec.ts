@@ -44,6 +44,12 @@ describe('listGames room event', () => {
     listGames(data, makeRoomEvent(5));
     expect(WebClient.instance.response.room.updateGames).toHaveBeenCalledWith(5, data.gameList);
   });
+
+  it('forwards an empty game list (no games in the room) without throwing', () => {
+    const data = create(Event_ListGamesSchema, {});
+    expect(() => listGames(data, makeRoomEvent(7))).not.toThrow();
+    expect(WebClient.instance.response.room.updateGames).toHaveBeenCalledWith(7, []);
+  });
 });
 
 describe('removeMessages room event', () => {
