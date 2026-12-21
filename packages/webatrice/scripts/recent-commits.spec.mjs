@@ -54,9 +54,13 @@ describe('recent commits (#650)', () => {
     const calls = [];
     const run = (_cmd, args, _opts, cb) => {
       calls.push(args.join(' '));
-      if (args[0] === 'rev-parse') cb(null, 'true\n');
-      else if (args[0] === 'fetch') cb(null, '');
-      else cb(null, `${SHA_A}\x1f2026-12-21\x1ffeat: one\x1e`);
+      if (args[0] === 'rev-parse') {
+        cb(null, 'true\n');
+      } else if (args[0] === 'fetch') {
+        cb(null, '');
+      } else {
+        cb(null, `${SHA_A}\x1f2026-12-21\x1ffeat: one\x1e`);
+      }
     };
     await expect(getRecentCommits({ run, count: 5, env: { CF_PAGES: '1' } })).resolves.toHaveLength(1);
     expect(calls).toEqual([
@@ -70,14 +74,21 @@ describe('recent commits (#650)', () => {
     const calls = [];
     const run = (_cmd, args, _opts, cb) => {
       calls.push(args[0]);
-      if (args[0] === 'rev-parse') cb(null, 'true\n');
-      else if (args[0] === 'fetch') cb(new Error('no network'), '');
-      else cb(null, `${SHA_A}\x1f2026-12-21\x1ffeat: one\x1e`);
+      if (args[0] === 'rev-parse') {
+        cb(null, 'true\n');
+      } else if (args[0] === 'fetch') {
+        cb(new Error('no network'), '');
+      } else {
+        cb(null, `${SHA_A}\x1f2026-12-21\x1ffeat: one\x1e`);
+      }
     };
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    await expect(getRecentCommits({ run, env: { CF_PAGES: '1' } })).resolves.toHaveLength(1);
-    expect(calls).toEqual(['rev-parse', 'fetch', 'log']);
-    warn.mockRestore();
+    try {
+      await expect(getRecentCommits({ run, env: { CF_PAGES: '1' } })).resolves.toHaveLength(1);
+      expect(calls).toEqual(['rev-parse', 'fetch', 'log']);
+    } finally {
+      warn.mockRestore();
+    }
     calls.length = 0;
     await getRecentCommits({ run, env: {} });
     expect(calls).toEqual(['log']);

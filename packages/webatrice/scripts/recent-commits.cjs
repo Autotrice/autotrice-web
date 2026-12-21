@@ -30,7 +30,9 @@ function parseGitLog(stdout) {
 function git(run, args, cwd, timeout) {
   return new Promise((resolve) => {
     try {
-      run('git', args, { cwd, timeout }, (error, stdout) => resolve(error ? null : String(stdout)));
+      // Never wait on a credential prompt: fail at once and carry on.
+      const env = { ...process.env, GIT_TERMINAL_PROMPT: '0' };
+      run('git', args, { cwd, timeout, env }, (error, stdout) => resolve(error ? null : String(stdout)));
     } catch {
       resolve(null);
     }
