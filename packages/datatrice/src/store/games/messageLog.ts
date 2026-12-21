@@ -340,6 +340,12 @@ export function formatOfferGroupStopped(
   return entry('offerGroupStopped', { actor: logPlayer(game, playerId), cardName, count, remaining, reason });
 }
 
+export function formatOffersMerged(
+  game: Enriched.GameEntry, playerId: number, cardName: string, merged: number, remaining: number,
+): LogEntry {
+  return entry('offersMerged', { actor: logPlayer(game, playerId), cardName, merged, remaining });
+}
+
 export function formatShortcutDone(
   game: Enriched.GameEntry, playerId: number, cardName: string, count: number, reason: string,
 ): LogEntry {

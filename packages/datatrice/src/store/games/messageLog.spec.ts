@@ -40,6 +40,7 @@ import {
   formatAuraAttached,
   formatPhaseStop,
   formatOfferGroupStopped,
+  formatOffersMerged,
   formatShortcutDone,
   formatShortcutRefused,
   formatCommanderPairing,
@@ -1638,6 +1639,13 @@ describe('library look, aura, phase stop, grouped offer and shortcut formatters'
     expect(msg.kind).toBe('offerGroupStopped');
     expect(msg.params).toEqual({ actor, cardName: 'Soulherder', count: 2, remaining: 3, reason: 'a refusal' });
     expect(msg.text).toBe('Soulherder: 2 resolved, 3 still grouped (a refusal)');
+  });
+
+  it('formatOffersMerged maps its arguments unchanged', () => {
+    const msg = formatOffersMerged(game, 1, 'Watcher', 2, 3);
+    expect(msg.kind).toBe('offersMerged');
+    expect(msg.params).toEqual({ actor, cardName: 'Watcher', merged: 2, remaining: 3 });
+    expect(msg.text).toBe('Merged 2 offers of Watcher (3 total).');
   });
 
   it('formatShortcutDone maps its arguments unchanged', () => {

@@ -1318,6 +1318,10 @@
       "message": "{card}: {count} resolved, {remaining} still grouped ({reason})",
       "noReason": "{card}: {count} resolved, {remaining} still grouped."
     },
+    "offersMerged": {
+      "message": "Merged {merged} offers of {card} ({remaining} total).",
+      "one": "Merged {merged} offer of {card} ({remaining} total)."
+    },
     "shortcutDone": {
       "one": "Shortcut: {card} ran once: {reason} (one undo takes the whole run back)",
       "oneBare": "Shortcut: {card} ran once (one undo takes the whole run back).",
@@ -4709,6 +4713,8 @@
     "groupExpand": "Show {count} triggers",
     "groupCollapse": "Hide triggers",
     "groupDetail": "{count} identical triggers: {text}",
+    "mergeOffers": "Merge offers",
+    "mergeOffersTitle": "Merge this offer with the other offers of the same trigger",
     "declineCard": "Decline {card}"
   },
   "StackTriggerList": {
