@@ -15,9 +15,17 @@ vi.mock('../../ui/GameDialogsContext', () => ({ useGameDialogsContext: () => ({ 
 vi.mock('../../ui/GameBoardCell/useActivateAbilityCommands', () => ({
   useActivateAbilityCommands: () => ({ activateAbility }),
 }));
+const supportQueries: unknown[][] = [];
 vi.mock('./useCardSupportAbilities', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./useCardSupportAbilities')>()),
-  useCardSupportAbilities: () => abilities,
+  useCardSupportAbilities: (...args: unknown[]) => {
+    supportQueries.push(args);
+    return abilities;
+  },
+}));
+vi.mock('./useAbilityBoardRevision', () => ({
+  useAbilityBoardRevision: (_gameId: number, cardId: number | undefined, enabled: boolean) =>
+    (enabled ? `rev-${cardId}` : ''),
 }));
 
 function ability(cost: string, over: Partial<CardAbility> = {}): CardAbility {
@@ -87,6 +95,24 @@ describe('useActivateEntries zone', () => {
     abilities = [ability('', { abilityKey: 'G:1:2:AB' })];
     entries()[0].onClick?.();
     expect(activateAbility.mock.calls[0][0]).toEqual({ cardId: 5, abilityIndex: 1, abilityKey: 'G:1:2:AB' });
+  });
+});
+
+describe('useActivateEntries gained abilities', () => {
+  it('queries by card id with the board revision, so the list refreshes when the permanent gains an ability', () => {
+    abilities = [];
+    supportQueries.length = 0;
+    entries();
+    expect(supportQueries.at(-1)).toEqual([1, true, 'Survival of the Fittest', 5, 'rev-5']);
+  });
+
+  it('does not query by card id for a face-down permanent', () => {
+    supportQueries.length = 0;
+    renderHook(() => useActivateEntries({
+      gameId: 1, enabled: true, onDone: () => {},
+      target: { cardId: 5, name: 'Survival of the Fittest', faceDown: true },
+    }));
+    expect(supportQueries.at(-1)).toEqual([1, true, '', undefined, '']);
   });
 });
 

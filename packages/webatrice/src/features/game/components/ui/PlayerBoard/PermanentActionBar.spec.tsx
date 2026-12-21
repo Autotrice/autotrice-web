@@ -30,9 +30,16 @@ vi.mock('../../../hooks/useCombat', () => ({ useCombat: () => combat }));
 vi.mock('../../../hooks/useCombatPick', () => ({
   useCombatPick: () => ({ toggleArm, toggleBlockPick }),
 }));
+const supportQueries: unknown[][] = [];
 vi.mock('../../context-menus/SeatCardMenus/useCardSupportAbilities', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../context-menus/SeatCardMenus/useCardSupportAbilities')>()),
-  useCardSupportAbilities: () => abilities,
+  useCardSupportAbilities: (...args: unknown[]) => {
+    supportQueries.push(args);
+    return abilities;
+  },
+}));
+vi.mock('../../context-menus/SeatCardMenus/useAbilityBoardRevision', () => ({
+  useAbilityBoardRevision: (_gameId: number, cardId: number, enabled: boolean) => (enabled ? `rev-${cardId}` : ''),
 }));
 vi.mock('../GameBoardCell/useActivateAbilityCommands', () => ({
   useActivateAbilityCommands: () => ({ activateAbility }),
@@ -149,6 +156,7 @@ describe('PermanentActionBar', () => {
   beforeEach(() => {
     combat = emptyCombat();
     abilities = null;
+    supportQueries.length = 0;
   });
 
   afterEach(() => {
@@ -204,6 +212,24 @@ describe('PermanentActionBar', () => {
 
     expect(activateAbility).toHaveBeenCalledWith(
       { cardId: 20, abilityIndex: 1, zone: 'table', payCost: true },
+      expect.any(Function),
+    );
+  });
+
+  it('queries the selected card by id with the board revision, so gained abilities are listed', () => {
+    renderBar();
+
+    expect(supportQueries.at(-1)).toEqual([1, true, 'Forest', 20, 'rev-20']);
+  });
+
+  it('sends the ability key of a gained ability, such as Urza\'s Saga chapter II', () => {
+    abilities = [ability('2 T', { index: 0, text: 'Create a Construct token.', abilityKey: 'G:7:0:AB' })];
+    renderBar();
+
+    fireEvent.click(screen.getByRole('button', { name: 'PermanentActionBar.activate' }));
+
+    expect(activateAbility).toHaveBeenCalledWith(
+      { cardId: 20, abilityIndex: 0, zone: 'table', abilityKey: 'G:7:0:AB', payCost: true },
       expect.any(Function),
     );
   });
