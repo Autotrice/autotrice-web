@@ -249,10 +249,6 @@ export function useRadialGestures({
     if (!press) {
       return;
     }
-    if ((event.buttons & (press.button === 2 ? 2 : 4)) === 0) {
-      abandonDrag();
-      return;
-    }
     const point = pointOf(event);
     if (!press.opened) {
       if (travelled(point, press.start) <= RADIAL_DRAG_THRESHOLD_PX) {
@@ -305,8 +301,14 @@ export function useRadialGestures({
 
   const handleBoardMouseDown = useCallback((event: ReactMouseEvent<HTMLElement>) => {
     const wanted = event.button === 2 ? 'rightDrag' : event.button === 1 ? 'middleDrag' : null;
-    // A press still on record lost its release somewhere; it must not hold on to this one.
-    abandonDrag();
+    // A new press of the button a press on record is holding means that press's release was lost (other buttons may be
+    // chorded mid-drag and leave it alone).
+    if (dragRef.current && dragRef.current.button === event.button) {
+      abandonDrag();
+    }
+    if (dragRef.current) {
+      return false;
+    }
     if (!wanted || !active(wanted)) {
       return false;
     }
@@ -342,7 +344,10 @@ export function useRadialGestures({
   }, [active, registry]);
 
   const claimCardClick = useCallback((event: { target: EventTarget | null; clientX: number; clientY: number }) => {
-    const released = active('leftClick') ? cardAt(event.target) : null;
+    if (!active('leftClick')) {
+      return false;
+    }
+    const released = cardAt(event.target);
     const pressed = leftPressRef.current;
     const hit = pressed && pressed.element.isConnected ? pressed : released;
     if (!hit) {

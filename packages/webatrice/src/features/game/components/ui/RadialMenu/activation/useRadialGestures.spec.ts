@@ -158,18 +158,21 @@ describe('right-click and drag (default mode)', () => {
     press(result, 2, land);
     moveMouse(ORB.x, ORB.y);
     expect(isOpen()).toBe(true);
-    // The button came up outside the window: the next move has no button held.
+    // The window lost focus with the button down: the release will never come.
     act(() => {
-      fireEvent.mouseMove(window, { clientX: ORB.x, clientY: ORB.y, buttons: 0 });
+      fireEvent.blur(window);
     });
     expect(isOpen()).toBe(false);
     expect(nativeContextMenu(plain)).toBe(true);
 
+    // A release lost some other way: the next right press replaces the stale one instead of being refused.
     press(result, 2, land);
-    act(() => {
-      fireEvent.blur(window);
-    });
-    expect(nativeContextMenu(plain)).toBe(true);
+    const menu = vi.fn();
+    land.addEventListener('contextmenu', menu);
+    expect(press(result, 2, land)).toBe(true);
+    releaseMouse(2, CENTER.x, CENTER.y);
+    // The still right-click opens the card menu once: the stale press sent nothing of its own.
+    expect(menu).toHaveBeenCalledTimes(1);
   });
 
   it('Escape mid-drag closes the menu and the release does nothing', () => {
@@ -306,6 +309,19 @@ describe('left-click select', () => {
       result.current.claimCardClick({ target: plain, clientX: CENTER.x, clientY: CENTER.y });
     });
     expect(result.current.controller.session?.card).toEqual(LAND_REF);
+  });
+
+  it.each(['rightDrag', 'middleDrag', 'hover', 'off'] as const)('claims no left press and click in %s', (mode) => {
+    const { result, land, isOpen } = setup(mode);
+    act(() => {
+      fireEvent.pointerDown(land, { pointerType: 'mouse', button: 0 });
+    });
+    let claimed = true;
+    act(() => {
+      claimed = result.current.claimCardClick({ target: land, clientX: CENTER.x, clientY: CENTER.y });
+    });
+    expect(claimed).toBe(false);
+    expect(isOpen()).toBe(false);
   });
 
   it('claims no clicks in other modes', () => {
