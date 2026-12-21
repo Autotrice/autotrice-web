@@ -4234,6 +4234,8 @@
     "castPrepared": "Cast prepared spell",
     "castFlashback": "Cast with Flashback",
     "castEscape": "Cast with Escape",
+    "castHarmonize": "Cast with Harmonize",
+    "castMayhem": "Cast with Mayhem",
     "handAbilityWithCost": "{name} ({cost})",
     "activateFailed": "{card}: the server could not activate that ability. Play it by hand.",
     "cycle": "Cycle",

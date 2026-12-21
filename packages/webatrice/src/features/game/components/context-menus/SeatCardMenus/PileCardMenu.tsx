@@ -13,9 +13,17 @@ import { useGameReadOnly } from '../../ui/GameReadOnlyContext';
 import { faceDownCloneSource } from '../../ui/PlayerBoard/battlefieldSelectionOps';
 import { usePlayerSeatContext } from '../../ui/PlayerBoard/PlayerSeatContext';
 import { ContextMenuPopup, type ContextMenuItem } from '../ContextMenu/ContextMenu';
-import { graveCastAbilities } from './graveCastEntries';
+import { graveCastAbilities, type GraveCastAbility } from './graveCastEntries';
 import { costHasXMana } from './useActivateEntries';
 import { abilitiesForZone, useCardSupportAbilities } from './useCardSupportAbilities';
+
+// Literal keys so the i18n checker sees each domain; the helper also reports the key.
+const GRAVE_CAST_LABEL_KEYS: Record<GraveCastAbility['kind'], GraveCastAbility['labelKey']> = {
+  flashback: 'CardMenu.castFlashback',
+  escape: 'CardMenu.castEscape',
+  harmonize: 'CardMenu.castHarmonize',
+  mayhem: 'CardMenu.castMayhem',
+};
 
 export default function PileCardMenu() {
   const { t } = useTranslation();
@@ -142,15 +150,14 @@ export default function PileCardMenu() {
               });
           })()
           : [];
-        // Flashback and Escape are casts, not activations (the server casts them by moving the card
-        // from the graveyard to the stack), so each entry sends the same plain move as Move to ->
-        // Stack: no pay_cost, ability index or unearth. Only the local player's own face-up
-        // graveyard card is offered them.
+        // Flashback, Escape, Harmonize and Mayhem are casts, not activations (the server casts them
+        // by moving the card from the graveyard to the stack), so each entry sends the same plain
+        // move as Move to -> Stack: no pay_cost, ability index or unearth. Only the local player's
+        // own face-up graveyard card is offered them, and only with automation on.
         const graveCastItems: ContextMenuItem[] = numeric && zoneCommands && pileZone === 'grave'
-          && isSelf && !readOnly && pileCard && !pileCard.faceDown
+          && isSelf && automateCardEffects && !readOnly && pileCard && !pileCard.faceDown
           ? graveCastAbilities(pileCardText).map((ability) => ({
-            // Literal keys so the i18n checker sees each domain; the helper also reports the key.
-            label: ability.kind === 'flashback' ? t('CardMenu.castFlashback') : t('CardMenu.castEscape'),
+            label: t(GRAVE_CAST_LABEL_KEYS[ability.kind]),
             onClick: () => {
               zoneCommands.moveCards(ZoneName.GRAVE, [cardIdNum], { zone: ZoneName.STACK });
               close();
