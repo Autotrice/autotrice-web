@@ -15,6 +15,7 @@ import { useCardPreviewActions } from '../CardPreviewContext';
 import { usePlayerSeatContext } from '../PlayerBoard/PlayerSeatContext';
 import { GAME_FOCUS_RING } from '../focusRing';
 import { CARD_WIDTH } from '../SeatCard/cardSize';
+import { ESCAPE_OVERLAY, registerEscape } from '../../../hooks/escapeStack';
 import UndercityMap from './UndercityMap';
 import {
   UNDERCITY_CARD_NAME,
@@ -42,15 +43,12 @@ export default function UndercityTracker({ compact = false }: { compact?: boolea
 
   useEffect(() => {
     if (!mapOpen) {
-      return;
+      return undefined;
     }
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setMapOpen(false);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return registerEscape(ESCAPE_OVERLAY, () => {
+      setMapOpen(false);
+      return true;
+    });
   }, [mapOpen]);
 
   if (state == null || !state.visible) {
