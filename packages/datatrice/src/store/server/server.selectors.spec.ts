@@ -42,6 +42,12 @@ describe('Selectors', () => {
     expect(Selectors.getName(rootState(state))).toBe('Servatrice');
   });
 
+  it('getSupportsTestPlayers → true only when the server announced test players', () => {
+    expect(Selectors.getSupportsTestPlayers(rootState(makeServerState()))).toBe(false);
+    const state = makeServerState({ info: { message: null, name: null, version: null, supportsTestPlayers: true } });
+    expect(Selectors.getSupportsTestPlayers(rootState(state))).toBe(true);
+  });
+
   it('getSupportsPasswordHash → returns info.supportsPasswordHash, undefined until reported', () => {
     expect(Selectors.getSupportsPasswordHash(rootState(makeServerState()))).toBeUndefined();
     const state = makeServerState({ info: { message: null, name: null, version: null, supportsPasswordHash: true } });
