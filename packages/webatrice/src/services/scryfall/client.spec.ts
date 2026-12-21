@@ -233,6 +233,16 @@ describe('fetchNamedCard', () => {
     await expect(card).resolves.toEqual({ id: 'f', name: 'Fire // Ice' });
   });
 
+  it('takes a card of that exact name ahead of a face of another card', async () => {
+    startClock();
+    fetchMock.mockImplementation(() => respond({ data: [{ id: 'f', name: 'Fire // Ice' }, { id: 'i', name: 'Ice' }] }));
+
+    const card = fetchNamedCard('Ice');
+    await vi.advanceTimersByTimeAsync(SETTLE_MS);
+
+    await expect(card).resolves.toEqual({ id: 'i', name: 'Ice' });
+  });
+
   it('matches the back face of a double-faced name', async () => {
     startClock();
     fetchMock.mockImplementation(() => respond({ data: [{ id: 'f', name: 'Fire // Ice' }] }));
