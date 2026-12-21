@@ -166,4 +166,22 @@ describe('buildHandOrZoneCardMenu', () => {
     expect(tree(buildHandOrZoneCardMenu(makeArgs({ canModify: false, onCastFaceDown }))))
       .not.toContain('Cast Face Down (Morph/Disguise)');
   });
+
+  it('places Select Same Name directly after Select All in both branches only when a callback is given', () => {
+    const onSelectSameName = vi.fn();
+    const editable = tree(buildHandOrZoneCardMenu(makeArgs({ onSelectSameName })));
+    const all = editable.indexOf('Select All [<game.selectAllBattlefield>]');
+    expect(editable.slice(all, all + 2)).toEqual(['Select All [<game.selectAllBattlefield>]', 'Select Same Name']);
+    find(buildHandOrZoneCardMenu(makeArgs({ onSelectSameName })), 'Select Same Name').onClick?.();
+    expect(onSelectSameName).toHaveBeenCalledOnce();
+
+    const readOnly = tree(buildHandOrZoneCardMenu(makeArgs({ canModify: false, onSelectSameName })));
+    const readOnlyAll = readOnly.indexOf('Select All [<game.selectAllBattlefield>]');
+    expect(readOnly.slice(readOnlyAll, readOnlyAll + 2)).toEqual([
+      'Select All [<game.selectAllBattlefield>]',
+      'Select Same Name',
+    ]);
+
+    expect(tree(buildHandOrZoneCardMenu(makeArgs()))).not.toContain('Select Same Name');
+  });
 });

@@ -284,6 +284,29 @@ describe('resolveHandOrZoneCardMenu', () => {
     ]);
   });
 
+  it('selects every hand card with the clicked card\'s name', () => {
+    const handCards = [card('40', 'Forest'), card('41', 'Forest'), card('42', 'Island')];
+    const deps = makeDeps({ menu: handMenu('40'), handCards });
+    click(itemsOf(deps), 'Select Same Name');
+    expect(deps.setHandSelection).toHaveBeenCalledWith({ zone: 'hand', ids: new Set(['40', '41']) });
+  });
+
+  it('selects only the matching view ids by name, and keeps the selection when nothing matches', () => {
+    const view = makeDeps({
+      menu: libraryViewMenu('20'),
+      zoneViewCards: [card('20', 'Forest'), card('21', 'Forest'), card('22', 'Llanowar Elves')],
+    });
+    click(itemsOf(view), 'Select Same Name');
+    expect(view.setSelectedCardKeys).toHaveBeenCalledWith(new Set([
+      makeCardKey(OWNER, ZoneName.DECK, 20),
+      makeCardKey(OWNER, ZoneName.DECK, 21),
+    ]));
+
+    const none = makeDeps({ menu: libraryViewMenu('21'), zoneViewCards: [card('20', 'Forest')] });
+    click(itemsOf(none), 'Select Same Name');
+    expect(none.setSelectedCardKeys).not.toHaveBeenCalled();
+  });
+
   it('asks for related and token items by the clicked card\'s name', () => {
     const relatedViewItems = vi.fn(() => []);
     const tokenItems = vi.fn(() => []);
