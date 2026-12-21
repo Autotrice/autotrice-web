@@ -11,6 +11,7 @@ import {
   renderSeatCell,
   type SeatGameSpec,
 } from '../../../__test-utils__/seatFixtures';
+import { rememberNameImage, resetNameImagesForTests } from '@app/services';
 
 vi.mock('../../../../../services/cards/catalog/lookup', async () =>
   (await import('../../../__test-utils__/unknownCardCatalog')).unknownCardCatalog());
@@ -128,6 +129,8 @@ describe('ZoneStack', () => {
   });
 
   it('draws a pile\'s top card from its printing, else from its exact name', () => {
+    resetNameImagesForTests();
+    rememberNameImage('Rhino, Warrior Token', '9aeebaf5-8c7d-4636-9e82-8c27447861f7');
     renderSeatCell({
       localPlayerId: 1,
       seats: [{
@@ -143,7 +146,7 @@ describe('ZoneStack', () => {
     );
     expect(pileEl('Exile').querySelector('img')).toHaveAttribute(
       'src',
-      'https://api.scryfall.com/cards/named?exact=Rhino%2C%20Warrior%20Token&format=image&version=large',
+      'https://cards.scryfall.io/large/front/9/a/9aeebaf5-8c7d-4636-9e82-8c27447861f7.jpg',
     );
   });
 });

@@ -11,8 +11,9 @@ import {
   type LookupResult,
   type RelatedCardRef,
   type TokenIdentity,
+  PENDING_CARD_IMAGE_URL,
 } from '@app/services';
-import { useArtPacks, useCardDataPreferences } from '@app/hooks';
+import { useArtPacks, useCardDataPreferences, useNameImages } from '@app/hooks';
 
 import type { FilterableCard } from '../../../utils/cardFilter';
 import { hasCardFacts } from '../SeatCard/basicLandTypes';
@@ -114,6 +115,7 @@ export function useSeatCardMetadata({
 }: UseSeatCardMetadataArgs) {
   const cardDataPreferences = useCardDataPreferences();
   const artPacks = useArtPacks();
+  const nameImages = useNameImages();
   // Preload every image in the viewer's deck the moment we have the deck
   // list, so drawing feels instant instead of waiting on Scryfall. Only for
   // the local player — opponents' hand cards never reveal their face, so
@@ -127,9 +129,13 @@ export function useSeatCardMetadata({
         continue;
       }
       const img = new Image();
-      img.src = deckCardImageUrl(c, artPacks);
+      const url = deckCardImageUrl(c, artPacks);
+      if (url !== PENDING_CARD_IMAGE_URL) {
+        img.src = url;
+      }
     }
-  }, [isSelf, deckCards, artPacks]);
+    // nameImages: a name that resolves since the last pass gets its picture preloaded.
+  }, [isSelf, deckCards, artPacks, nameImages]);
 
   // Prefetch every deck card's metadata (`type_line` for hand
   // double-click auto-routing + `power`/`toughness` for the P/T pill

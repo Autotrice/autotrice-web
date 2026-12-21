@@ -24,6 +24,8 @@ import {
 
 } from '@app/services';
 
+import { useNameImages } from './useNameImages';
+
 
 
 import { createSharedStore, LoadingState, useSharedStore, type Loadable } from './useSharedStore';
@@ -98,6 +100,8 @@ export function useCardImageUrls(
 
   const preferences = useCardDataPreferences();
 
+  const nameImages = useNameImages();
+
   return useMemo(() => {
 
     if (!card || preferences.status === LoadingState.LOADING) {
@@ -124,7 +128,9 @@ export function useCardImageUrls(
 
     });
 
-  }, [card, preferences, preferredSet, fallbackSize]);
+    // nameImages: the by-name fallback joins the list once its name resolves.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [card, preferences, preferredSet, fallbackSize, nameImages]);
 
 }
 

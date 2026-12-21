@@ -1,5 +1,8 @@
 import type { Card, SetPreference } from '../dexie/types';
-import { printingProperties, resolveCardImageUrls, resolvePrintingImageUrls } from './cardImageUrls';
+import * as nameImages from '../scryfall/nameImages';
+import { rememberNameImage, resetNameImagesForTests } from '../scryfall/nameImages';
+import { DEFAULT_PICTURE_URL_TEMPLATES } from './pictureUrlTemplates';
+import { cdnPictureUrl, printingProperties, resolveCardImageUrls, resolvePrintingImageUrls } from './cardImageUrls';
 
 const pref = (code: string, sortKey: number, enabled = true): SetPreference => ({
   code, sortKey, enabled, isKnown: true,
@@ -18,10 +21,49 @@ const card: Card = {
 };
 
 const templates = ['https://img.example/!setcode!/!set:uuid!.jpg'];
-const scryfallByName = (name: string) =>
-  `https://api.scryfall.com/cards/named?exact=${encodeURIComponent(name)}&format=image&version=normal`;
+const BOLT_ID = '0aeebaf5-8c7d-4636-9e82-8c27447861f7';
+const GOBLIN_ID = '1aeebaf5-8c7d-4636-9e82-8c27447861f7';
+const cdnNormal = (id: string) => `https://cards.scryfall.io/normal/front/${id[0]}/${id[1]}/${id}.jpg`;
+const scryfallByName = (name: string) => cdnNormal(name === 'Goblin' ? GOBLIN_ID : BOLT_ID);
 
 describe('cardImageUrls', () => {
+  let requestSpy: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    resetNameImagesForTests();
+    rememberNameImage('Lightning Bolt', BOLT_ID);
+    rememberNameImage('Goblin', GOBLIN_ID);
+    requestSpy = vi.spyOn(nameImages, 'requestNameImage').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    requestSpy.mockRestore();
+    resetNameImagesForTests();
+  });
+
+  it('leaves the by-name fallback out, and requests the name, until it has an id', () => {
+    resetNameImagesForTests();
+    const urls = resolveCardImageUrls({ name: { value: 'Goblin' } }, { templates: [], setPreferences: new Map() });
+    expect(urls).toEqual([]);
+    expect(requestSpy).toHaveBeenCalledWith('Goblin');
+  });
+
+  it('rewrites the API picture-by-id template to the image CDN, back face included', () => {
+    const id = '2aeebaf5-8c7d-4636-9e82-8c27447861f7';
+    const api = (face: string) => `https://api.scryfall.com/cards/${id}?format=image&face=${face}&lang=en`;
+    expect(cdnPictureUrl(api('front'))).toBe(`https://cards.scryfall.io/large/front/2/a/${id}.jpg`);
+    expect(cdnPictureUrl(api('back'))).toBe(`https://cards.scryfall.io/large/back/2/a/${id}.jpg`);
+    expect(cdnPictureUrl('https://api.scryfall.com/cards/multiverse/209?format=image&lang=en'))
+      .toBe('https://api.scryfall.com/cards/multiverse/209?format=image&lang=en');
+    const urls = resolvePrintingImageUrls(
+      { name: { value: 'X' }, prop: { value: { side: { value: 'back' } } } },
+      { value: 'M10', uuid: id },
+      { templates: DEFAULT_PICTURE_URL_TEMPLATES },
+    );
+    expect(urls).toContain(`https://cards.scryfall.io/large/back/2/a/${id}.jpg`);
+    expect(urls.some((url) => url.startsWith('https://api.scryfall.com/cards/2'))).toBe(false);
+  });
+
   it('uses the pinned printing ahead of set preferences', () => {
     const urls = resolveCardImageUrls(card, { templates, setPreferences: new Map(), pinnedPrintingId: 'cccc' });
     expect(urls[0]).toBe('https://img.example/OFF/cccc.jpg');

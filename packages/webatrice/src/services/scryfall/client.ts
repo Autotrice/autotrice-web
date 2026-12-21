@@ -39,10 +39,6 @@ export function scryfallCardUrl(scryfallId: string): string {
   return `${SCRYFALL_API}/cards/${encodeURIComponent(scryfallId)}`;
 }
 
-export function scryfallNamedUrl(exactName: string): string {
-  return `${SCRYFALL_API}/cards/named?exact=${encodeURIComponent(exactName)}`;
-}
-
 export function scryfallSearchUrl(q: string, params: string): string {
   return `${SCRYFALL_API}/cards/search?q=${encodeURIComponent(q)}&${params}`;
 }
@@ -143,7 +139,7 @@ async function fetchChunk(chunk: PendingCard[]): Promise<void> {
       const matchesName = (card: ScryfallCard) => {
         const name = card.name.normalize('NFC').toLowerCase();
         const requested = normalizedName(hint.name).toLowerCase();
-        return name === requested || name.split(' // ')[0] === requested;
+        return name === requested || name.split(' // ').includes(requested);
       };
       const exact = hint.scryfallId ? cards.find((card) => card.id === hint.scryfallId)
         : hint.set ? cards.find((card) => card.set?.toLowerCase() === hint.set!.toLowerCase()

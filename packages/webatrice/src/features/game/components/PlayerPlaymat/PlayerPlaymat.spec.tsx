@@ -6,7 +6,7 @@ import { makeGameEntry, makePlayerEntry, makePlayerProperties } from '@autotrice
 import { connectedState, renderWithProviders } from '../../../../__test-utils__';
 import { PlaymatVisibility, setPlaymatSettings, DEFAULT_PLAYMAT_SETTINGS, settingsStore, cardDataPreferencesStore } from '@app/hooks';
 
-import { CardDTO, SettingDTO } from '@app/services';
+import { CardDTO, SettingDTO, rememberNameImage, resetNameImagesForTests } from '@app/services';
 
 import PlayerPlaymat from './PlayerPlaymat';
 
@@ -37,10 +37,13 @@ function render({ version = '3.1.0 ()', withPlaymat = true, isSelf = true } = {}
   );
 }
 
+const BY_NAME_ID = '4aeebaf5-8c7d-4636-9e82-8c27447861f7';
 const image = () => screen.getByTestId('player-playmat').querySelector('img')!;
 
 describe('PlayerPlaymat', () => {
   beforeEach(async () => {
+    resetNameImagesForTests();
+    rememberNameImage('Island', BY_NAME_ID);
     await settingsStore.whenReady();
     settingsStore.setValue(new SettingDTO('*app'));
     await cardDataPreferencesStore.whenReady();
@@ -109,7 +112,7 @@ it('uses configured image sources and retries them on the battlefield', async ()
   render();
   await waitFor(() => expect(image().src).toContain(`art_crop/front/${ISLAND_ID[0]}/${ISLAND_ID[1]}/${ISLAND_ID}.jpg`));
   fireEvent.error(image());
-  expect(image().src).toContain('/cards/named?exact=Island&format=image&version=art_crop');
+  expect(image().src).toContain(`art_crop/front/${BY_NAME_ID[0]}/${BY_NAME_ID[1]}/${BY_NAME_ID}.jpg`);
   fireEvent.error(image());
   expect(image()).toHaveAttribute('src', 'https://images.test/Island.jpg');
   fireEvent.error(image());
