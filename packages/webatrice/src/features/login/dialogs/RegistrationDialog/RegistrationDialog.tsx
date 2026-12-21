@@ -4,8 +4,6 @@ import { DialogShell } from '@app/dialogs';
 
 import RegisterForm, { RegisterFormValues } from '../../forms/RegisterForm/RegisterForm';
 
-import './RegistrationDialog.css';
-
 interface RegistrationDialogProps {
   isOpen: boolean;
   handleClose?: () => void;
@@ -18,11 +16,11 @@ const RegistrationDialog = ({ handleClose, isOpen, onSubmit }: RegistrationDialo
   return (
     <DialogShell
       className="RegistrationDialog"
-      contentClassName="dialog-content"
       isOpen={isOpen}
       handleClose={handleClose}
       title={t('RegistrationDialog.title')}
-      maxWidth="max-w-3xl"
+      // The two-column form fills the 768px panel; it used to sit in a fixed 700px box (#629).
+      size="xl"
     >
       <RegisterForm onSubmit={onSubmit} />
     </DialogShell>

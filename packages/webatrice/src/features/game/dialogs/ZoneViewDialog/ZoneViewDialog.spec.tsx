@@ -146,33 +146,32 @@ describe('ZoneViewDialog', () => {
     });
 
     const dialogHeight = () => panel(GRAVE).style.height;
+    // The cards area: it grows with its cards up to the initial rows (#629).
+    const cardsMaxHeight = () => panel(GRAVE).querySelector<HTMLElement>('.overflow-auto')!.style.maxHeight;
 
-    it('opens at "Maximum initial height for card view window"', () => {
+    it('grows with its cards up to "Maximum initial height for card view window"', () => {
       renderView({ playerId: 1, zoneName: ZoneName.GRAVE }, { name: ZoneName.GRAVE, cards: [OPT], cardCount: 1 });
-      expect(dialogHeight()).toBe('1013px');
+      expect(dialogHeight()).toBe('');
+      // 14 rows of a third of a 12.6rem card, and the area's padding.
+      expect(cardsMaxHeight()).toBe('1045px');
     });
 
     it('follows the setting, and keeps a size the user set instead', async () => {
       const settings = await getSettings();
       settingsStore.setValue(Object.assign(settings, { cardViewInitialRowsMax: 5 }));
       const first = renderView({ playerId: 1, zoneName: ZoneName.GRAVE }, { name: ZoneName.GRAVE, cards: [OPT], cardCount: 1 });
-      expect(dialogHeight()).toBe('408px');
+      expect(cardsMaxHeight()).toBe('440.2px');
       first.unmount();
 
-      window.localStorage.setItem('webatrice.searchLibrarySize', JSON.stringify({ w: 900, h: 640 }));
+      window.localStorage.setItem('webatrice.searchLibrary.grave.v2Size', JSON.stringify({ w: 900, h: 640 }));
       renderView({ playerId: 1, zoneName: ZoneName.GRAVE }, { name: ZoneName.GRAVE, cards: [OPT], cardCount: 1 });
       expect(dialogHeight()).toBe('640px');
+      expect(cardsMaxHeight()).toBe('');
     });
 
-    it('opens no taller than its cards need', () => {
-      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function clientHeight() {
-        return this.classList.contains('overflow-auto') ? 900 : 450;
-      });
-      vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function scrollHeight() {
-        return this.classList.contains('overflow-auto') ? 900 : 450;
-      });
+    it('opens as narrow as its controls allow for a single card, not 1100px (#629)', () => {
       renderView({ playerId: 1, zoneName: ZoneName.GRAVE }, { name: ZoneName.GRAVE, cards: [OPT], cardCount: 1 });
-      expect(dialogHeight()).toBe('450px');
+      expect(panel(GRAVE).style.width).toBe('640px');
     });
 
     it('switches to the expanded height on a title bar double-click', () => {
@@ -221,7 +220,7 @@ describe('ZoneViewDialog', () => {
       const settings = await getSettings();
       settingsStore.setValue(Object.assign(settings, { cardViewInitialRowsMax: 8, cardViewExpandedRowsMax: 5 }));
       renderView({ playerId: 1, zoneName: ZoneName.GRAVE }, { name: ZoneName.GRAVE, cards: [OPT], cardCount: 1 });
-      expect(dialogHeight()).toBe('610px');
+      expect(cardsMaxHeight()).toBe('641.8px');
       const content = panel(GRAVE).querySelector<HTMLElement>('.overflow-auto')!;
       content.getBoundingClientRect = () => new DOMRect(0, 0, 900, 610);
       panel(GRAVE).getBoundingClientRect = () => new DOMRect(0, 0, 900, 610);

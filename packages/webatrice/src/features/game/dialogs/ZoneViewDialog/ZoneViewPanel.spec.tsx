@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { renderWithProviders } from '../../../../__test-utils__';
 import { lookupCardsCached } from '../../../../services/cards/catalog/lookup';
 import { getSettings, settingsStore } from '../../../../hooks/useSettings';
-import ZoneViewPanel from './ZoneViewPanel';
+import ZoneViewPanel, { zoneViewStorageKey } from './ZoneViewPanel';
 
 vi.mock('../../../../services/cards/catalog/lookup', () => ({
   lookupCardsCached: vi.fn(),
@@ -83,10 +83,12 @@ afterEach(() => {
 
 describe('ZoneViewPanel', () => {
   describe('floating geometry', () => {
-    it('centres itself when no position is stored', async () => {
+    it('stays centred by its layer, its height left to its cards, when nothing is stored (#629)', async () => {
       await renderPanel();
-      expect(dialog().style.left).toBe('512px');
-      expect(dialog().style.top).toBe('384px');
+      expect(dialog().style.position).toBe('');
+      expect(dialog().style.left).toBe('');
+      expect(dialog().style.height).toBe('');
+      expect(dialog().style.maxHeight).toBe('85dvh');
     });
 
     it('restores a stored position, keeping 60px of its header on screen', async () => {
@@ -99,13 +101,13 @@ describe('ZoneViewPanel', () => {
     it('ignores a malformed stored position', async () => {
       window.localStorage.setItem('webatrice.searchLibraryPosition', '{"x":"left"}');
       await renderPanel();
-      expect(dialog().style.left).toBe('512px');
+      expect(dialog().style.left).toBe('');
     });
 
     it('restores a stored size, clamped between its minimum and the viewport', async () => {
-      window.localStorage.setItem('webatrice.searchLibrarySize', JSON.stringify({ w: 5000, h: 100 }));
+      window.localStorage.setItem('webatrice.searchLibrary.v2Size', JSON.stringify({ w: 5000, h: 100 }));
       await renderPanel();
-      expect(dialog().style.width).toBe(`${window.innerWidth}px`);
+      expect(dialog().style.width).toBe(`${window.innerWidth - 32}px`);
       expect(dialog().style.height).toBe('300px');
     });
 
@@ -113,9 +115,9 @@ describe('ZoneViewPanel', () => {
       const { innerWidth } = window;
       window.innerWidth = 300;
       try {
-        window.localStorage.setItem('webatrice.searchLibrarySize', JSON.stringify({ w: 100, h: 400 }));
+        window.localStorage.setItem('webatrice.searchLibrary.v2Size', JSON.stringify({ w: 100, h: 400 }));
         await renderPanel();
-        expect(dialog().style.width).toBe('300px');
+        expect(dialog().style.width).toBe('268px');
         expect(dialog().style.minWidth).toBe('min(400px, 100vw)');
       } finally {
         window.innerWidth = innerWidth;
@@ -167,12 +169,15 @@ describe('ZoneViewPanel', () => {
           resized(900, 480);
           vi.advanceTimersByTime(1000);
         });
-        expect(window.localStorage.getItem('webatrice.searchLibrarySize')).toBeNull();
+        expect(window.localStorage.getItem('webatrice.searchLibrary.v2Size')).toBeNull();
         act(() => {
+          // The native resize handle sets the inline size.
+          dialog().style.width = '640px';
+          dialog().style.height = '420px';
           resized(640, 420);
           vi.advanceTimersByTime(500);
         });
-        expect(JSON.parse(window.localStorage.getItem('webatrice.searchLibrarySize')!)).toEqual({ w: 640, h: 420 });
+        expect(JSON.parse(window.localStorage.getItem('webatrice.searchLibrary.v2Size')!)).toEqual({ w: 640, h: 420 });
       } finally {
         vi.useRealTimers();
         vi.unstubAllGlobals();
@@ -509,5 +514,15 @@ describe('ZoneViewPanel', () => {
     await act(async () => undefined);
     fireEvent.pointerDown(within(dialog()).getByRole('textbox'));
     expect(onPointerDown).not.toHaveBeenCalled();
+  });
+});
+
+// #629: each zone kind keeps its own resized size; the library keeps the key it always had.
+describe('zoneViewStorageKey', () => {
+  it('keys the library as before and each other zone apart', () => {
+    expect(zoneViewStorageKey('deck')).toBe('webatrice.searchLibrary');
+    expect(zoneViewStorageKey(undefined)).toBe('webatrice.searchLibrary');
+    expect(zoneViewStorageKey('grave')).toBe('webatrice.searchLibrary.grave');
+    expect(zoneViewStorageKey('sb')).toBe('webatrice.searchLibrary.sb');
   });
 });

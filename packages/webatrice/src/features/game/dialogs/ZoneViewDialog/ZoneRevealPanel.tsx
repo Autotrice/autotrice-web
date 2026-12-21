@@ -11,7 +11,8 @@ import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { CARD_WIDTH } from '../../components/ui/SeatCard/cardSize';
-import { useFloatingPanelGeometry } from '../shared/useFloatingPanelGeometry';
+import { PanelResizeHandle } from '../shared/PanelResizeHandle';
+import { cardPanelWidth, readCardWidthPx, useFloatingPanelGeometry } from '../shared/useFloatingPanelGeometry';
 import { ZoneCardCell } from '../shared/ZoneCardCell';
 import type { LibraryViewMove } from './libraryMoves';
 
@@ -71,7 +72,10 @@ const BUTTON = [
 
 const STORAGE_KEY = 'webatrice.zoneReveal';
 const MIN_SIZE = { w: 400, h: 240 };
-const DEFAULT_SIZE = { w: 900, h: 480 };
+/** Narrowest it opens (at a 16px root font), so the footer's moves and Close fit on a line. */
+const FIT_MIN_W = 560;
+/** The cards row's p-4 on both sides, the panel's border and a scrollbar's room. */
+const CONTENT_CHROME_PX = 32 + 2 + 16;
 
 export default function ZoneRevealPanel({
   title,
@@ -106,10 +110,19 @@ export default function ZoneRevealPanel({
     [next[index], next[index + by]] = [next[index + by], next[index]];
     return { ...prev, cards: next };
   });
-  const { panelRef, panelStyle, dragging, onHeaderPointerDown } = useFloatingPanelGeometry({
+  const { panelRef, panelStyle, dragging, onHeaderPointerDown, pinPosition } = useFloatingPanelGeometry({
     storageKey: STORAGE_KEY,
     minSize: MIN_SIZE,
-    initialSize: DEFAULT_SIZE,
+    // As wide as the revealed cards in one row (up to min(1100px, 92vw)), as tall as they are (#629).
+    initialSize: {
+      fitWidth: (panel) => cardPanelWidth({
+        columns: cards.length,
+        cardWidthPx: readCardWidthPx(panel),
+        gapPx: 12,
+        chromePx: CONTENT_CHROME_PX,
+        minW: FIT_MIN_W,
+      }),
+    },
   });
 
   return createPortal(
@@ -129,7 +142,7 @@ export default function ZoneRevealPanel({
         }}
         className={[
           'bg-bg-surface border border-border-subtle rounded-lg',
-          'shadow-glow flex flex-col pointer-events-auto resize overflow-hidden',
+          'relative shadow-glow flex flex-col pointer-events-auto resize overflow-hidden',
         ].join(' ')}
         style={panelStyle}
       >
@@ -246,7 +259,7 @@ export default function ZoneRevealPanel({
         )}
 
         {/* Footer */}
-        <div className="px-4 py-3 border-t border-border-subtle flex items-center justify-between gap-2 shrink-0">
+        <div className="px-4 py-3 coarse:pr-12 border-t border-border-subtle flex items-center justify-between gap-2 shrink-0">
           {onMove ? (
             <div role="group" aria-label={t('ZoneView.moves.label')} className="flex flex-wrap items-center gap-1.5">
               {MOVES.map((move) => (
@@ -273,6 +286,7 @@ export default function ZoneRevealPanel({
             {t('Common.action.close')}
           </button>
         </div>
+        <PanelResizeHandle panelRef={panelRef} minSize={MIN_SIZE} onResizeStart={pinPosition} />
       </div>
     </div>,
     document.body,

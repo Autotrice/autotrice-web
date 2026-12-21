@@ -12,7 +12,7 @@ import { createMockWebClient, renderWithProviders } from '../../../../__test-uti
 import { buildSeatGameState } from '../../__test-utils__/seatFixtures';
 import ServerPromptBanner from '../../components/TurnBar/ServerPromptBanner';
 import { GameIdProvider } from '../../components/ui/GameIdContext';
-import ServerPromptDialog from './ServerPromptDialog';
+import ServerPromptDialog, { promptCardColumns } from './ServerPromptDialog';
 import { useTypeChoiceOrder } from './useTypeChoiceOrder';
 
 vi.mock('./useTypeChoiceOrder', () => ({ useTypeChoiceOrder: vi.fn(() => new Map<string, number>()) }));
@@ -664,5 +664,79 @@ describe('ServerPromptDialog', () => {
       expect(trapRoom).toHaveClass('border-accent/45');
       expect(stashRoom).toHaveClass('opacity-75');
     });
+  });
+});
+
+// #629: card prompts open wide enough for their cards in one row; the rest stay compact.
+describe('promptCardColumns', () => {
+  const card = (id: number) => ({ card: create(ServerInfo_CardSchema, { id, name: `Card ${id}` }), cardId: id });
+
+  it('counts the card options of a pick or an order', () => {
+    const cards = [card(1), card(2), card(3)];
+    expect(promptCardColumns(create(ServerInfo_PromptSchema, { kind: ServerInfo_Prompt_Kind.PICK_CARDS, options: cards })))
+      .toBe(3);
+    expect(promptCardColumns(create(ServerInfo_PromptSchema, { kind: ServerInfo_Prompt_Kind.ORDER_CARDS, options: cards })))
+      .toBe(3);
+  });
+
+  it('leaves out the player options of a pick', () => {
+    const player = { playerId: 2, cardId: -1, label: 'Bob' };
+    expect(promptCardColumns(create(ServerInfo_PromptSchema, {
+      kind: ServerInfo_Prompt_Kind.PICK_CARDS, options: [card(1), player],
+    }))).toBe(1);
+  });
+
+  it('has none for yes/no, mode and amount prompts', () => {
+    for (const kind of [
+      ServerInfo_Prompt_Kind.CONFIRM,
+      ServerInfo_Prompt_Kind.PICK_MODE,
+      ServerInfo_Prompt_Kind.PICK_AMOUNTS,
+      ServerInfo_Prompt_Kind.DIVIDE,
+    ]) {
+      expect(promptCardColumns(create(ServerInfo_PromptSchema, { kind, options: [card(1), card(2)] }))).toBe(0);
+    }
+  });
+});
+
+describe('ServerPromptDialog sizing', () => {
+  it('lets the height of a prompt follow its content, up to 85vh', () => {
+    renderPrompt({ kind: ServerInfo_Prompt_Kind.CONFIRM, text: 'Shuffle?', options: options('Yes', 'No') });
+    const panel = screen.getByRole('dialog', { name: 'Test Charm: your choice' });
+    expect(panel.style.height).toBe('');
+    expect(panel.style.maxHeight).toBe('85dvh');
+    expect(panel.style.width).toBe('520px');
+    expect(panel).toHaveClass('resize');
+  });
+
+  it('restores the size stored for its kind, clamped to the viewport: card prompts apart from compact ones', () => {
+    window.localStorage.setItem('webatrice.serverPromptCards.v2Size', JSON.stringify({ w: 5000, h: 500 }));
+    window.localStorage.setItem('webatrice.serverPrompt.v2Size', JSON.stringify({ w: 600, h: 200 }));
+    try {
+      renderPrompt({
+        kind: ServerInfo_Prompt_Kind.PICK_CARDS,
+        min: 0,
+        max: 1,
+        options: [{ card: create(ServerInfo_CardSchema, { id: 3, name: 'Forest' }), cardId: 3 }],
+      });
+      const panel = screen.getByRole('dialog', { name: 'Test Charm: your choice' });
+      expect(panel.style.width).toBe(`${window.innerWidth - 32}px`);
+      expect(panel.style.height).toBe('500px');
+      expect(panel.style.maxHeight).toBe('100dvh');
+    } finally {
+      window.localStorage.clear();
+    }
+  });
+
+  it('opens a compact prompt at its own stored size', () => {
+    window.localStorage.setItem('webatrice.serverPromptCards.v2Size', JSON.stringify({ w: 900, h: 500 }));
+    window.localStorage.setItem('webatrice.serverPrompt.v2Size', JSON.stringify({ w: 600, h: 200 }));
+    try {
+      renderPrompt({ kind: ServerInfo_Prompt_Kind.CONFIRM, text: 'Shuffle?', options: options('Yes', 'No') });
+      const panel = screen.getByRole('dialog', { name: 'Test Charm: your choice' });
+      expect(panel.style.width).toBe('600px');
+      expect(panel.style.height).toBe('200px');
+    } finally {
+      window.localStorage.clear();
+    }
   });
 });

@@ -157,7 +157,7 @@ function OpenSubmitBugReportDialog({ onClose, gameId, cardName, onUnsupported }:
       handleClose={onClose}
       title={t('SubmitBugReportDialog.title')}
       description={t('SubmitBugReportDialog.description')}
-      maxWidth="max-w-xl"
+      size="lg"
       footer={(
         <div className="flex w-full flex-wrap items-center justify-end gap-2">
           {sent ? (

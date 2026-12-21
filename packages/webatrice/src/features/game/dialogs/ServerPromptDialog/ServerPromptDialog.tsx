@@ -3,9 +3,10 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { Timer, X } from 'lucide-react';
 
-import { ServerInfo_Prompt_Kind } from '@autotrice/sockatrice/generated';
+import { ServerInfo_Prompt_Kind, type ServerInfo_Prompt } from '@autotrice/sockatrice/generated';
 
-import { useFloatingPanelGeometry } from '../shared/useFloatingPanelGeometry';
+import { PanelResizeHandle } from '../shared/PanelResizeHandle';
+import { cardPanelWidth, readCardWidthPx, useFloatingPanelGeometry } from '../shared/useFloatingPanelGeometry';
 import CardPickBody from './CardPickBody';
 import ConfirmBody from './ConfirmBody';
 import DivideBody from './DivideBody';
@@ -20,9 +21,27 @@ import UnlessPayBody from './UnlessPayBody';
 import { PROMPT_BUTTON } from './promptStyles';
 import { usePromptCountdown, useServerPrompt } from './useServerPrompt';
 
-const STORAGE_KEY = 'webatrice.serverPrompt';
+/** Where a prompt's resized size and dragged position are stored: card prompts and compact ones apart (#629). */
+export const STORAGE_KEY = 'webatrice.serverPrompt';
+export const CARDS_STORAGE_KEY = 'webatrice.serverPromptCards';
 const MIN_SIZE = { w: 320, h: 160 };
-const DEFAULT_SIZE = { w: 520, h: 300 };
+/** Width of a yes/no, mode or amount prompt, and the narrowest a card prompt opens (at a 16px root font). */
+const COMPACT_W = 520;
+/** The body's p-4 on both sides, the panel's border and a scrollbar's room. */
+const BODY_CHROME_PX = 32 + 2 + 16;
+/** gap-2 between the cards of a prompt's card row. */
+const CARD_GAP_PX = 8;
+
+/**
+ * Cards a prompt lays out in a row: the card options of a pick (library search, dig, scry, surveil, discard) or
+ * an order. Yes/no, mode, player, amount and divide prompts have none and stay compact (#629).
+ */
+export function promptCardColumns(prompt: Pick<ServerInfo_Prompt, 'kind' | 'options'>): number {
+  if (prompt.kind !== ServerInfo_Prompt_Kind.PICK_CARDS && prompt.kind !== ServerInfo_Prompt_Kind.ORDER_CARDS) {
+    return 0;
+  }
+  return prompt.options.filter((option) => option.card != null || option.cardId >= 0).length;
+}
 
 /**
  * Non-modal floating panel for the question a server-resolved card effect is waiting on. Shown to the player
@@ -41,10 +60,20 @@ function ServerPromptPanel({ timeReceived, canCancel }: { timeReceived: number; 
   const { prompt, commands } = useServerPrompt();
   const [footer, setFooter] = useState<HTMLElement | null>(null);
   const secondsLeft = usePromptCountdown(prompt?.secondsLeft, timeReceived);
-  const { panelRef, panelStyle, dragging, onHeaderPointerDown } = useFloatingPanelGeometry({
-    storageKey: STORAGE_KEY,
+  const { panelRef, panelStyle, dragging, onHeaderPointerDown, pinPosition } = useFloatingPanelGeometry({
+    storageKey: prompt && promptCardColumns(prompt) > 0 ? CARDS_STORAGE_KEY : STORAGE_KEY,
     minSize: MIN_SIZE,
-    initialSize: DEFAULT_SIZE,
+    // A card prompt opens wide enough for its cards in one row, up to min(1100px, 92vw); every prompt's height
+    // follows its content up to 85vh, the body scrolling past that (#629).
+    initialSize: {
+      fitWidth: (panel) => cardPanelWidth({
+        columns: prompt ? promptCardColumns(prompt) : 0,
+        cardWidthPx: readCardWidthPx(panel),
+        gapPx: CARD_GAP_PX,
+        chromePx: BODY_CHROME_PX,
+        minW: COMPACT_W,
+      }),
+    },
     openKey: prompt?.promptId,
   });
   if (prompt == null || commands == null) {
@@ -109,7 +138,10 @@ function ServerPromptPanel({ timeReceived, canCancel }: { timeReceived: number; 
         role="dialog"
         aria-label={title}
         ref={panelRef}
-        className="bg-bg-surface border border-border-subtle rounded-lg shadow-glow flex flex-col pointer-events-auto overflow-hidden"
+        className={[
+          'bg-bg-surface border border-border-subtle rounded-lg shadow-glow',
+          'relative flex flex-col pointer-events-auto resize overflow-hidden',
+        ].join(' ')}
         style={panelStyle}
       >
         <div
@@ -154,7 +186,7 @@ function ServerPromptPanel({ timeReceived, canCancel }: { timeReceived: number; 
         </PromptFooterContext.Provider>
 
         <div
-          className="px-4 py-3 border-t border-border-subtle flex flex-wrap items-center justify-end gap-2 shrink-0"
+          className="px-4 py-3 coarse:pr-12 border-t border-border-subtle flex flex-wrap items-center justify-end gap-2 shrink-0"
           data-testid="server-prompt-footer"
         >
           {canCancel && (
@@ -164,6 +196,7 @@ function ServerPromptPanel({ timeReceived, canCancel }: { timeReceived: number; 
           )}
           <div ref={setFooter} className="contents" />
         </div>
+        <PanelResizeHandle panelRef={panelRef} minSize={MIN_SIZE} onResizeStart={pinPosition} />
       </div>
     </div>,
     document.body,

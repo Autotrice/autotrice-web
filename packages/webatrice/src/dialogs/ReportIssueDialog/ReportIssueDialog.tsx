@@ -182,7 +182,7 @@ function OpenReportIssueDialog({
       handleClose={onClose}
       title={t('ReportIssueDialog.title')}
       description={t('ReportIssueDialog.description')}
-      maxWidth="max-w-xl"
+      size="lg"
       footer={(
         <div className="flex w-full flex-wrap items-center gap-2">
           <span role="status" className={cx('text-xs', copyStatus === 'done' ? 'text-success' : 'text-status-error')}>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { games } from '@autotrice/data';
@@ -13,20 +13,35 @@ import { GAME_FOCUS_RING } from '../../components/ui/focusRing';
 import { useGameId } from '../../components/ui/GameIdContext';
 import { useGameReadOnly } from '../../components/ui/GameReadOnlyContext';
 import { useIsReplay } from '../../hooks/useIsReplay';
+import { PanelResizeHandle } from '../shared/PanelResizeHandle';
+import { useStoredPanelSize } from '../shared/useFloatingPanelGeometry';
 import { canConfirmDiscard, discardCountFor, handSignature, openingHandView, toggleDiscard } from './openingHand';
 
 const OPENING_HAND_SIZE = 7;
+/** Where the size the user resizes it to is stored (`${key}Size`), as the floating panels store theirs. */
+export const OPENING_HAND_STORAGE_KEY = 'webatrice.openingHand';
+const MIN_SIZE = { w: 360, h: 240 };
 const EMPTY_SELECTION: ReadonlySet<string> = new Set();
 
 const PRIMARY_BUTTON =
-  'px-3 py-1.5 rounded-md text-sm font-semibold bg-accent text-on-accent hover:bg-accent-hover '
+  'whitespace-nowrap px-3 py-1.5 rounded-md text-sm font-semibold bg-accent text-on-accent hover:bg-accent-hover '
   + 'shadow-glow board-motion transition-colors disabled:opacity-50 disabled:cursor-not-allowed';
 
 const SECONDARY_BUTTON =
-  'px-3 py-1.5 rounded-md text-sm font-medium text-text-secondary hover:bg-bg-base '
+  'whitespace-nowrap px-3 py-1.5 rounded-md text-sm font-medium text-text-secondary hover:bg-bg-base '
   + 'board-motion transition-colors disabled:opacity-50 disabled:cursor-not-allowed';
 
 const CARD_TOGGLE = `shrink-0 rounded-md board-motion transition-shadow ${GAME_FOCUS_RING}`;
+
+/**
+ * Wide enough for the seven cards of an opening hand in one row (7 cards, 6 gap-2 gaps, the body's px-5 and a
+ * border) and for the four footer buttons on one line, whatever card size the board set; the panel is w-full,
+ * so a narrower window still caps it (#629).
+ */
+export const OPENING_HAND_MAX_WIDTH = 'max-w-[max(48rem,calc(7*var(--card-width,72px)+6rem))]';
+
+/** The footer's buttons keep their labels on one line, and wrap as whole buttons only when the window is narrow. */
+const FOOTER_ROW = 'flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2';
 
 /**
  * One-time opening-hand dialog for the local seated player: it waits for the
@@ -65,6 +80,7 @@ export default function OpeningHandDialog() {
   // Only discard mulligans raise the count; a free mulligan never does.
   const [discardMulligans, setDiscardMulligans] = useState(0);
   const [selected, setSelected] = useState<ReadonlySet<string>>(EMPTY_SELECTION);
+  const panelRef = useRef<HTMLDivElement>(null);
   const signature = useMemo(() => handSignature(cards.map((card) => card.id)), [cards]);
 
   const started = game?.started ?? false;
@@ -105,6 +121,8 @@ export default function OpeningHandDialog() {
     turnNumber: game?.turnNumber ?? 2,
     kept,
   });
+
+  useStoredPanelSize(panelRef, { storageKey: OPENING_HAND_STORAGE_KEY, minSize: MIN_SIZE, active: view !== 'hidden' });
 
   if (gameId == null || view === 'hidden') {
     return null;
@@ -166,8 +184,10 @@ export default function OpeningHandDialog() {
       handleClose={keep}
       title={t('OpeningHandDialog.title')}
       description={t('OpeningHandDialog.description')}
-      maxWidth="max-w-xl"
-      footer={view === 'draw' ? (
+      maxWidth={OPENING_HAND_MAX_WIDTH}
+      panelRef={panelRef}
+      resizeHandle={<PanelResizeHandle panelRef={panelRef} minSize={MIN_SIZE} centred />}
+      footer={<div className={FOOTER_ROW}>{view === 'draw' ? (
         <>
           <button type="button" onClick={keep} className={SECONDARY_BUTTON}>
             {t('OpeningHandDialog.close')}
@@ -208,7 +228,7 @@ export default function OpeningHandDialog() {
             {t('OpeningHandDialog.keep')}
           </button>
         </>
-      )}
+      )}</div>}
     >
       <div className="flex flex-wrap gap-2">
         {cards.map((card) => {

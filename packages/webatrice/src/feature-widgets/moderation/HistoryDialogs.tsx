@@ -16,7 +16,7 @@ interface HistoryTableProps {
 const HistoryTable = ({ title, userName, headers, rows, onClose }: HistoryTableProps) => {
   const { t } = useTranslation();
   return (
-    <DialogShell isOpen handleClose={onClose} title={title} maxWidth="max-w-3xl">
+    <DialogShell isOpen handleClose={onClose} title={title} size="xl">
       <div className="flex flex-col gap-3">
         <p className="text-xs text-text-muted">{userName}</p>
         <div className="overflow-auto max-h-[60vh] border border-border-subtle rounded-md">

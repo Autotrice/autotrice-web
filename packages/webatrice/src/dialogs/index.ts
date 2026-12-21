@@ -1,6 +1,7 @@
 export { default as AlertDialog } from './AlertDialog/AlertDialog';
 export { default as DialogShell } from './DialogShell/DialogShell';
-export type { DialogShellProps } from './DialogShell/DialogShell';
+export { DIALOG_SIZES } from './DialogShell/DialogShell';
+export type { DialogShellProps, DialogSize } from './DialogShell/DialogShell';
 export type { AlertDialogProps, AlertDialogSeverity, AlertDialogNotice } from './AlertDialog/AlertDialog';
 export { default as ConfirmDialog } from './ConfirmDialog/ConfirmDialog';
 export { default as DebugLogDialog } from './DebugLogDialog/DebugLogDialog';

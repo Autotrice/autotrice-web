@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type HTMLAttributes } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type HTMLAttributes } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -18,10 +18,11 @@ import { useKeyboardMove } from '../../components/ui/KeyboardMoveContext';
 import { makeCardKey } from '../../utils/CardRegistry/CardRegistryContext';
 import { useCardCatalogMeta } from '../shared/useCardCatalogMeta';
 import { zoneLabel } from '../shared/zoneLabels';
-import { useFloatingPanelGeometry } from '../shared/useFloatingPanelGeometry';
+import { PanelResizeHandle } from '../shared/PanelResizeHandle';
+import { cardPanelWidth, readCardWidthPx, useFloatingPanelGeometry } from '../shared/useFloatingPanelGeometry';
 import { useZoneViewPreferences } from '../shared/useZoneViewPreferences';
 import { ZoneCardCell } from '../shared/ZoneCardCell';
-import { ZoneCardGroups } from '../shared/ZoneCardGroups';
+import { ZoneCardGroups, zoneCardColumns, zoneCardGapPx } from '../shared/ZoneCardGroups';
 import { PileViewToggle, ZoneViewSortControls } from '../shared/ZoneViewControls';
 import { buildCardGroups, type GroupMode, type SortMode } from '../shared/zoneViewSort';
 import { ESCAPE_OVERLAY, registerEscape } from '../../hooks/escapeStack';
@@ -29,7 +30,10 @@ import { useIncomingReveal } from './useIncomingReveal';
 
 const STORAGE_KEY = 'webatrice.incomingReveal';
 const MIN_SIZE = { w: 400, h: 300 };
-const DEFAULT_SIZE = { w: 900, h: 520 };
+/** Narrowest it opens (at a 16px root font), so the header and the group and sort controls fit. */
+const FIT_MIN_W = 560;
+/** The cards area's p-4 on both sides, the panel's border and a scrollbar's room. */
+const CONTENT_CHROME_PX = 32 + 2 + 16;
 
 export function incomingRevealTitle(t: TFunction, sourceName: string | undefined, zoneName: string): string {
   const zone = zoneLabel(t, zoneName, 'inline');
@@ -136,10 +140,20 @@ function IncomingRevealPanel({
     setCardMenu(null);
   }, [reveal]);
   const { relatedByName, knownRelated } = useRevealedRelations(cards);
-  const { panelRef, panelStyle, dragging, onHeaderPointerDown } = useFloatingPanelGeometry({
+  // The groups as last rendered, for the opening width (the layout effect that reads them runs after render).
+  const fitColumns = useRef({ columns: 0, gapPx: zoneCardGapPx(false) });
+  const { panelRef, panelStyle, dragging, onHeaderPointerDown, pinPosition } = useFloatingPanelGeometry({
     storageKey: STORAGE_KEY,
     minSize: MIN_SIZE,
-    initialSize: DEFAULT_SIZE,
+    // As wide as the revealed cards' piles or longest row (up to min(1100px, 92vw)), as tall as they are (#629).
+    initialSize: {
+      fitWidth: (panel) => cardPanelWidth({
+        ...fitColumns.current,
+        cardWidthPx: readCardWidthPx(panel),
+        chromePx: CONTENT_CHROME_PX,
+        minW: FIT_MIN_W,
+      }),
+    },
     openKey: reveal,
   });
 
@@ -169,6 +183,12 @@ function IncomingRevealPanel({
     ),
     [cards, hiddenIds, metaByName, effectiveSortBy, effectiveGroupBy, t],
   );
+
+  const pile = pileView && effectiveGroupBy !== 'none';
+  fitColumns.current = {
+    columns: zoneCardColumns(groups.map((g) => g.cards.length), pile),
+    gapPx: zoneCardGapPx(pile),
+  };
 
   const hideCards = (ids: readonly string[]) => {
     setHiddenIds((prev) => new Set([...prev, ...ids]));
@@ -301,7 +321,7 @@ function IncomingRevealPanel({
         ref={panelRef}
         className={[
           'bg-bg-surface border border-border-subtle rounded-lg',
-          'shadow-glow flex flex-col pointer-events-auto resize overflow-hidden',
+          'relative shadow-glow flex flex-col pointer-events-auto resize overflow-hidden',
         ].join(' ')}
         style={panelStyle}
       >
@@ -359,7 +379,7 @@ function IncomingRevealPanel({
           ) : (
             <ZoneCardGroups
               groups={groups}
-              pile={pileView && effectiveGroupBy !== 'none'}
+              pile={pile}
               renderCell={(c, _g, place) => (
                 <ZoneCardCell
                   card={c.handCard}
@@ -374,7 +394,7 @@ function IncomingRevealPanel({
           )}
         </div>
 
-        <div className="px-4 py-3 border-t border-border-subtle flex items-center justify-end shrink-0">
+        <div className="px-4 py-3 coarse:pr-12 border-t border-border-subtle flex items-center justify-end shrink-0">
           <button
             type="button"
             onClick={close}
@@ -386,6 +406,7 @@ function IncomingRevealPanel({
             {t('Common.action.close')}
           </button>
         </div>
+        <PanelResizeHandle panelRef={panelRef} minSize={MIN_SIZE} onResizeStart={pinPosition} />
       </div>
       {menuItems && (
         <ContextMenuPopup
