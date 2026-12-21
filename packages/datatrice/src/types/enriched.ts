@@ -104,6 +104,8 @@ export interface GameEntry {
   sagaSacrifices?: SagaSacrificeOffer[];
   // Automated card effects: most recent resolved spell on the server that can be undone as a unit.
   lastResolve?: LastResolvedSpell;
+  // Automated card effects: the server's undoable resolve history, oldest first (max 50). Absent when empty.
+  resolveHistory?: ResolveHistoryEntry[];
   // Automated card effects: sticky reminder of the latest partially resolved spell's manual tail;
   // survives subsequent CARD_RESOLVED notices until undone or dismissed.
   partialReminder?: PartialResolveReminder;
@@ -213,6 +215,16 @@ export interface HandSizeAlert {
 export interface ServerPromptState {
   prompt: ServerInfo_Prompt;
   timeReceived: number;
+}
+
+/** One undoable resolve record the server published (`ServerInfo_ResolveHistoryEntry`). */
+export interface ResolveHistoryEntry {
+  id: number;
+  label: string;
+  kind: 'spell' | 'combatDamage' | 'stateBased';
+  controllerPlayerId: number;
+  turn: number;
+  phase: number;
 }
 
 export interface LastResolvedSpell {
