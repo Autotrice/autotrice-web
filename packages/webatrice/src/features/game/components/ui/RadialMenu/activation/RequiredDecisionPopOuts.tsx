@@ -39,11 +39,23 @@ interface Shown {
   rect: RadialRect;
 }
 
+/** How long an answered decision stays off the rail before it may come back (the command failed if it is still pending). */
+const ANSWER_GRACE_MS = 3000;
+
+/**
+ * The card's element on this board: connected, laid out (a hidden copy has no size), not inside a pop-out, and
+ * preferring the game board's own container over a copy elsewhere in the page.
+ */
 function findCardElement(card: RadialCardRef): Element | null {
-  return document.querySelector(
+  const matches = document.querySelectorAll(
     `[data-card-id="${CSS.escape(String(card.cardId))}"][data-card-owner="${CSS.escape(String(card.playerId))}"]`
     + `[data-card-zone="${CSS.escape(card.zone)}"]`,
   );
+  const usable = [...matches].filter((element) => {
+    const { width, height } = element.getBoundingClientRect();
+    return element.isConnected && width > 0 && height > 0 && !element.closest('[data-radial-menu]');
+  });
+  return usable.find((element) => element.closest('[data-testid="game-container"]')) ?? usable[0] ?? null;
 }
 
 function rectOf(element: Element): RadialRect {
@@ -59,6 +71,8 @@ export interface RequiredDecisionPopOutsProps {
   /** The stable half of the radial controller: this never re-renders while a menu is dragged around. */
   open: RadialMenuController<RadialCardRef>['open'];
   dismiss: RadialMenuController<RadialCardRef>['dismiss'];
+  /** A gesture's pop-out is open: the question waits on the rail rather than interrupting it. */
+  busy: boolean;
 }
 
 /**
@@ -67,7 +81,7 @@ export interface RequiredDecisionPopOutsProps {
  * has no element on screen (hidden zone, collapsed pile, another view) is left to the action rail. The rail hides an
  * item only while its pop-out is showing (`store`). Renders nothing itself.
  */
-function RequiredDecisionPopOuts({ store, open, dismiss }: RequiredDecisionPopOutsProps) {
+function RequiredDecisionPopOuts({ store, open, dismiss, busy }: RequiredDecisionPopOutsProps) {
   const { t } = useTranslation();
   const gameId = useGameId();
   const readOnly = useGameReadOnly();
@@ -166,6 +180,22 @@ function RequiredDecisionPopOuts({ store, open, dismiss }: RequiredDecisionPopOu
     }
   }, [decisions, answered]);
 
+  // Answered decisions stay off the rail too until the server confirms; one still pending after the grace period
+  // means the command failed, and the rail offers it again.
+  const [held, setHeld] = useState<ReadonlySet<string>>(NO_KEYS);
+  const graceTimers = useRef<Array<ReturnType<typeof setTimeout>>>([]);
+  useEffect(() => () => graceTimers.current.forEach(clearTimeout), []);
+  useEffect(() => {
+    if (held.size === 0) {
+      return;
+    }
+    const live = new Set(decisions.map((decision) => decision.key));
+    const kept = [...held].filter((key) => live.has(key));
+    if (kept.length !== held.size) {
+      setHeld(kept.length === 0 ? NO_KEYS : new Set(kept));
+    }
+  }, [decisions, held]);
+
   // The anchor is looked up when the set of pending decisions changes or the layout does, never per render.
   const [layoutVersion, bumpLayout] = useReducer((version: number) => version + 1, 0);
   const waiting = decisions.length > 0;
@@ -182,8 +212,16 @@ function RequiredDecisionPopOuts({ store, open, dismiss }: RequiredDecisionPopOu
   const shownRef = useRef<Shown | null>(null);
   const retriedRef = useRef('');
   const [anchorElement, setAnchorElement] = useState<Element | null>(null);
+  const [showingKey, setShowingKey] = useState<string | null>(null);
+  useEffect(() => {
+    store.set(showingKey === null ? [...held] : [showingKey, ...held]);
+  }, [store, showingKey, held]);
 
   useEffect(() => {
+    // A menu the player opened is never interrupted: the question stays on the rail until it closes.
+    if (busy && !shownRef.current) {
+      return undefined;
+    }
     let target: { decision: Decision; element: Element } | null = null;
     for (const decision of decisions) {
       if (answered.has(decision.key)) {
@@ -201,7 +239,7 @@ function RequiredDecisionPopOuts({ store, open, dismiss }: RequiredDecisionPopOu
         shownRef.current = null;
         dismiss();
       }
-      store.set([]);
+      setShowingKey(null);
       setAnchorElement(null);
       // A card element that mounts just after its decision arrives is found on the next frame (once per pending set).
       const pending = decisions.filter((decision) => !answered.has(decision.key)).map((decision) => decision.key).join('|');
@@ -228,13 +266,21 @@ function RequiredDecisionPopOuts({ store, open, dismiss }: RequiredDecisionPopOu
       onPick: (option: RadialOption) => {
         shownRef.current = null;
         setAnswered((previous) => new Set(previous).add(decision.key));
+        setHeld((previous) => new Set(previous).add(decision.key));
+        graceTimers.current.push(setTimeout(() => {
+          setHeld((previous) => {
+            const next = new Set(previous);
+            next.delete(decision.key);
+            return next;
+          });
+        }, ANSWER_GRACE_MS));
         decision.answer(option.id);
       },
     });
     shownRef.current = opened ? { key: decision.key, element, rect } : null;
-    store.set(opened ? [decision.key] : []);
+    setShowingKey(opened ? decision.key : null);
     setAnchorElement(opened ? element : null);
-  }, [decisions, answered, layoutVersion, open, dismiss, store]);
+  }, [decisions, answered, layoutVersion, open, dismiss, busy]);
 
   // The anchor going away (or moving) re-checks the lookup; it may find the card's new element or fall back to the rail.
   useEffect(() => {

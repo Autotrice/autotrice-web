@@ -63,12 +63,13 @@ export function RadialGestureProvider({ blocked, bridge, children, ...args }: Ra
     [mode, setMode, registry, claimCardClick, ownsCardClick],
   );
   const [decisionStore] = useState(createRequiredDecisionStore);
-  const { open, dismiss } = value.controller;
+  const { open, dismiss, session } = value.controller;
+  const gestureMenuOpen = session !== null && !session.required;
   return (
     <RadialGestureContext.Provider value={api}>
       <RequiredDecisionContext.Provider value={decisionStore}>
         {children}
-        <RequiredDecisionPopOuts store={decisionStore} open={open} dismiss={dismiss} />
+        <RequiredDecisionPopOuts store={decisionStore} open={open} dismiss={dismiss} busy={gestureMenuOpen} />
       </RequiredDecisionContext.Provider>
       <RadialMenu controller={value.controller} label={t('RadialMenu.label')} backLabel={t('RadialMenu.back')} />
     </RadialGestureContext.Provider>

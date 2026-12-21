@@ -34,6 +34,17 @@ function addCard(zone: string, cardId: number, owner = 1) {
   return el;
 }
 
+/** A copy of a card that is on the page but not laid out (zero size), as a hidden duplicate would be. */
+function addHiddenCopy(zone: string, cardId: number) {
+  const el = document.createElement('div');
+  el.setAttribute('data-card-id', String(cardId));
+  el.setAttribute('data-card-owner', '1');
+  el.setAttribute('data-card-zone', zone);
+  document.body.appendChild(el);
+  added.push(el);
+  return el;
+}
+
 function removeCard(el: HTMLElement) {
   act(() => {
     el.remove();
@@ -252,6 +263,45 @@ describe('required decision pop-outs', () => {
     });
   });
 
+  describe('while a gesture pop-out is open', () => {
+    it('waits on the rail without cancelling it, then opens once it closes', async () => {
+      const { bridge } = setup({ commanderReturns: [COMMANDER] });
+      // The player's own menu is open first; the commander's card is not on screen yet.
+      addCard('table', 3);
+      act(() => {
+        bridge.current!.controller.open({ playerId: 1, zone: 'table', cardId: 3 }, { left: 0, top: 0, width: 50, height: 50 }, {
+          initial: { options: [{ id: 'x', label: 'Mine', icon: null }] },
+        });
+      });
+      addCard('grave', 7);
+      act(() => {
+        window.dispatchEvent(new Event('resize'));
+      });
+      expect(screen.getAllByRole('menu')).toHaveLength(1);
+      expect(screen.getByRole('menuitem', { name: 'Mine' })).toBeInTheDocument();
+      expect(screen.getByTestId('commander-return')).toBeInTheDocument();
+      act(() => bridge.current!.controller.cancel());
+      await waitFor(() => expect(screen.getByTestId('radial-menu-step-caption')).toHaveTextContent('Atraxa'));
+      expect(screen.queryByTestId('commander-return')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('which element is the anchor', () => {
+    it('skips a copy of the card that has no size', () => {
+      addHiddenCopy('grave', 7);
+      addCard('grave', 7);
+      setup({ commanderReturns: [COMMANDER] });
+      expect(screen.getByTestId('radial-menu-dim').style.left).toBe('298px');
+    });
+
+    it('does not open on a card that exists only as a hidden copy', () => {
+      addHiddenCopy('grave', 7);
+      setup({ commanderReturns: [COMMANDER] });
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+      expect(screen.getByTestId('commander-return')).toBeInTheDocument();
+    });
+  });
+
   describe('saga sacrifice', () => {
     it('opens on the saga and sends the rail command', async () => {
       addCard('table', 9);
@@ -322,8 +372,38 @@ describe('required decision pop-outs', () => {
       fireEvent.click(chip(/Return Atraxa to command zone/));
       expect(game.moveCard).toHaveBeenCalledTimes(1);
       await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
-      // Still pending in the store (the server has not answered): the rail item is the one on screen.
-      expect(screen.getByTestId('commander-return')).toBeInTheDocument();
+      // Still pending in the store (the server has not answered): neither surface offers it again straight away.
+      expect(screen.queryByTestId('commander-return')).not.toBeInTheDocument();
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+      expect(game.moveCard).toHaveBeenCalledTimes(1);
+    });
+
+    it('brings the rail item back only if the offer is still pending after 3 seconds', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        addCard('grave', 7);
+        const { game } = setup({ commanderReturns: [COMMANDER] });
+        fireEvent.click(chip(/Return Atraxa to command zone/));
+        act(() => {
+          vi.advanceTimersByTime(2900);
+        });
+        expect(screen.queryByTestId('commander-return')).not.toBeInTheDocument();
+        act(() => {
+          vi.advanceTimersByTime(200);
+        });
+        expect(screen.getByTestId('commander-return')).toBeInTheDocument();
+        expect(game.moveCard).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('hides an answered Saga from both surfaces too, and sends one command', () => {
+      addCard('table', 9);
+      const { game } = setup({ sagaSacrifices: [SAGA] });
+      fireEvent.click(chip(/Sacrifice The Bath Song \(final chapter done\)/));
+      expect(screen.queryByTestId('saga-sacrifice')).not.toBeInTheDocument();
+      expect(game.moveCard).toHaveBeenCalledTimes(1);
     });
   });
 });
