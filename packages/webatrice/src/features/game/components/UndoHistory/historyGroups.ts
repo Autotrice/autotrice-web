@@ -102,13 +102,17 @@ export interface RewindLabels {
   ask: (names: string[]) => string;
 }
 
-/** "Ask <name> to rewind" when the range holds another real player's entries, otherwise "Rewind". */
+/** "Ask <name> to rewind" when the range holds another real player's entries, otherwise "Rewind". Judges always rewind directly. */
 export function rewindButtonLabel(
   range: readonly Entry[],
   localPlayerId: number | undefined,
   nameOf: (playerId: number) => string,
   labels: RewindLabels,
+  isJudge = false,
 ): string {
+  if (isJudge) {
+    return labels.rewind;
+  }
   const approvers = rewindApprovers(range, localPlayerId);
   return approvers.length > 0 ? labels.ask(approvers.map(nameOf)) : labels.rewind;
 }

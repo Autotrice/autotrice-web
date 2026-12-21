@@ -121,6 +121,10 @@ describe('rewindApprovers and rewindButtonLabel', () => {
     expect(label([entry(), step(), entry({ controllerPlayerId: -1 })])).toBe('Rewind');
   });
 
+  it('always says Rewind for a judge, even with another player\'s entries in range', () => {
+    expect(rewindButtonLabel([entry(), entry({ controllerPlayerId: 2 })], 1, nameOf, labels, true)).toBe('Rewind');
+  });
+
   it('asks the other player whose entry is in the range', () => {
     expect(label([entry(), entry({ controllerPlayerId: 2 })])).toBe('Ask Bob to rewind');
   });

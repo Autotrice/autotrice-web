@@ -34,7 +34,7 @@ export default function RewindVoteBanner() {
   const readOnly = useGameReadOnly();
   const commands = useRewindVoteCommands(gameId ?? undefined);
   const dispatch = useAppDispatch();
-  const { localPlayerId, isSpectator } = useLocalIdentity();
+  const { localPlayerId, isSpectator, isJudge } = useLocalIdentity();
   const request = useAppSelector((state) => (gameId != null ? games.Selectors.getRewindRequest(state, gameId) : undefined));
   const approval = useAppSelector((state) => (gameId != null ? games.Selectors.getRewindApproval(state, gameId) : undefined));
   const outcome = useAppSelector((state) => (gameId != null ? games.Selectors.getRewindOutcome(state, gameId) : undefined));
@@ -56,7 +56,7 @@ export default function RewindVoteBanner() {
     return () => window.clearTimeout(id);
   }, [gameId, outcomeId, outcomeTime, dispatch]);
 
-  if (gameId == null || commands == null || readOnly || isSpectator) {
+  if (gameId == null || commands == null || readOnly || isSpectator || isJudge) {
     return null;
   }
   const nameOf = (playerId: number) => players?.[playerId]?.properties.userInfo?.name ?? `#${playerId}`;

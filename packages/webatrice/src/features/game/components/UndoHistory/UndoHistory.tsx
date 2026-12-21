@@ -67,7 +67,7 @@ export default function UndoHistory() {
 function UndoHistoryList({ gameId }: { gameId: number }) {
   const { t } = useTranslation();
   const commands = useUndoHistoryCommands(gameId);
-  const { localPlayerId } = useLocalIdentity();
+  const { localPlayerId, isJudge } = useLocalIdentity();
   const history = useAppSelector((state) => games.Selectors.getResolveHistory(state, gameId));
   const players = useAppSelector((state) => games.Selectors.getPlayers(state, gameId));
   const { run, result, clearResult } = useUndoToPoint(gameId, commands);
@@ -89,7 +89,7 @@ function UndoHistoryList({ gameId }: { gameId: number }) {
   const buttonLabel = rewindButtonLabel(range, localPlayerId, nameOf, {
     rewind: t('UndoHistory.rewind'),
     ask: (names) => t('UndoHistory.askRewind', { names: names.join(', ') }),
-  });
+  }, isJudge);
   const selectedEntry = range[0];
   const undoCount = range.filter((entry) => !entry.isStep).length;
 
