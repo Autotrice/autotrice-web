@@ -1136,7 +1136,7 @@ describe('a cast the rules forbid (autotrice#2106)', () => {
       targetPlayerId: 1,
       targetZone: ZoneName.HAND,
       x: -1,
-    }));
+    }), undefined, expect.any(Object));
     expect(screen.queryByTestId('cast-refused-panel')).not.toBeInTheDocument();
   });
 
@@ -1237,7 +1237,7 @@ describe('a cast the rules forbid (autotrice#2106)', () => {
     expect(ctx.moveCard).toHaveBeenCalledWith(1, expect.objectContaining({
       cardsToMove: { card: [{ cardId: 205 }] },
       targetZone: ZoneName.HAND,
-    }));
+    }), undefined, expect.any(Object));
   });
 
   it('still deducts a refused chosen payment when no notice came with it, even after an older notice', () => {
@@ -1264,7 +1264,8 @@ describe('a cast the rules forbid (autotrice#2106)', () => {
     expect(screen.queryByTestId('cast-refused-panel')).not.toBeInTheDocument();
   });
 
-  it('sends a refused commander back to the command zone and takes back the tax the cast added', () => {
+  /** A refused Tom Bombadil cast from the command zone; the move raises the tax from 2 to 4 as the server does. */
+  function refusedCommanderCast() {
     const ctx = setup({
       mana: { w: 1, u: 1, b: 1, r: 1, g: 3 },
       commandZoneCards: [{ id: 40, name: 'Tom Bombadil' }],
@@ -1276,24 +1277,94 @@ describe('a cast the rules forbid (autotrice#2106)', () => {
       stackCardId: 240,
       name: 'Tom Bombadil',
       notices: [castRestricted('Tom Bombadil', 240)],
-      // The server raises the tax with the move (COMMANDER_TAX_PER_CAST).
       extra: () => ctx.store.dispatch(games.Actions.counterSet({
         gameId: 1,
         playerId: 1,
         data: create(Event_SetCounterSchema, { counterId: 21, value: 4 }),
       })),
     });
-
     act(() => ctx.gate().gateMove(move({ startZone: 'command', cardsToMove: { card: [{ cardId: 40 }] } }), commit));
+    return ctx;
+  }
+
+  it('sends a refused commander back to the command zone and takes back the tax once the move succeeded', () => {
+    const ctx = refusedCommanderCast();
+    let succeed: (() => void) | undefined;
+    ctx.moveCard.mockImplementation((_gameId, _params, _judge, options) => {
+      succeed = options?.onSuccess as (() => void) | undefined;
+    });
+
     sendBack();
 
     expect(ctx.moveCard).toHaveBeenCalledWith(1, expect.objectContaining({
       startZone: ZoneName.STACK,
       cardsToMove: { card: [{ cardId: 240 }] },
       targetZone: 'command',
-    }));
+    }), undefined, expect.any(Object));
+    // Not before the server took the move.
+    expect(ctx.incCounter).not.toHaveBeenCalled();
+    act(() => succeed?.());
     expect(ctx.incCounter).toHaveBeenCalledOnce();
     expect(ctx.incCounter).toHaveBeenCalledWith(1, { counterId: 21, delta: -2 }, expect.any(Object));
+  });
+
+  it('keeps the commander tax when the move back fails', () => {
+    const ctx = refusedCommanderCast();
+    ctx.moveCard.mockImplementation((_gameId, _params, _judge, options) => {
+      (options?.onError as ((code: number) => void) | undefined)?.(0);
+    });
+
+    sendBack();
+
+    expect(ctx.moveCard).toHaveBeenCalledOnce();
+    expect(ctx.incCounter).not.toHaveBeenCalled();
+  });
+
+  it('leaves a spell that already left the stack alone, tax included', () => {
+    const ctx = refusedCommanderCast();
+    // Countered (or resolved) while the panel was open.
+    act(() => {
+      ctx.store.dispatch(games.Actions.cardMovedBetweenZones({
+        gameId: 1,
+        fromPlayerId: 1,
+        fromZone: ZoneName.STACK,
+        fromCardId: 240,
+        toPlayerId: 1,
+        toZone: ZoneName.GRAVE,
+        card: makeCard({ id: 241, name: 'Tom Bombadil' }),
+      }));
+    });
+
+    sendBack();
+
+    expect(ctx.moveCard).not.toHaveBeenCalled();
+    expect(ctx.incCounter).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('cast-refused-panel')).not.toBeInTheDocument();
+  });
+
+  it('queues a second refusal behind the first', () => {
+    const ctx = setup({ mana: { g: 5 } });
+    const first = commitWith(ctx, {
+      from: 11, stackCardId: 205, name: 'Llanowar Elves', notices: [castRestricted('Llanowar Elves', 205)],
+    });
+    const second = commitWith(ctx, {
+      from: 12, stackCardId: 301, name: 'Cultivate', notices: [castRestricted('Cultivate', 301)],
+    });
+
+    act(() => ctx.gate().gateMove(move({ cardsToMove: { card: [{ cardId: 11 }] } }), first));
+    act(() => ctx.gate().gateMove(move({ cardsToMove: { card: [{ cardId: 12 }] } }), second));
+
+    sendBack();
+    expect(ctx.moveCard).toHaveBeenLastCalledWith(1, expect.objectContaining({
+      cardsToMove: { card: [{ cardId: 205 }] },
+    }), undefined, expect.any(Object));
+    expect(screen.getByTestId('cast-refused-panel')).toBeInTheDocument();
+
+    sendBack();
+    expect(ctx.moveCard).toHaveBeenLastCalledWith(1, expect.objectContaining({
+      cardsToMove: { card: [{ cardId: 301 }] },
+    }), undefined, expect.any(Object));
+    expect(screen.queryByTestId('cast-refused-panel')).not.toBeInTheDocument();
   });
 
   it('offers to send back a forbidden zero-cost spell', () => {
@@ -1309,7 +1380,7 @@ describe('a cast the rules forbid (autotrice#2106)', () => {
     expect(ctx.moveCard).toHaveBeenCalledWith(1, expect.objectContaining({
       cardsToMove: { card: [{ cardId: 225 }] },
       targetZone: ZoneName.HAND,
-    }));
+    }), undefined, expect.any(Object));
   });
 
   it('offers to send back a forbidden spell cast without paying', () => {
@@ -1326,7 +1397,7 @@ describe('a cast the rules forbid (autotrice#2106)', () => {
     expect(ctx.moveCard).toHaveBeenCalledWith(1, expect.objectContaining({
       cardsToMove: { card: [{ cardId: 211 }] },
       targetZone: ZoneName.HAND,
-    }));
+    }), undefined, expect.any(Object));
   });
 
   it('leaves a zero-cost spell alone when no restriction was posted', () => {
@@ -1375,7 +1446,7 @@ describe('a cast the rules forbid (autotrice#2106)', () => {
     expect(ctx.moveCard).toHaveBeenCalledWith(1, expect.objectContaining({
       cardsToMove: { card: [{ cardId: 301 }] },
       targetZone: ZoneName.HAND,
-    }));
+    }), undefined, expect.any(Object));
   });
 
   it('keeps the PayCostDialog refusal message when no notice came with it', async () => {

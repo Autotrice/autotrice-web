@@ -303,7 +303,9 @@ export function useManaCastGateController({
   const store = useStore<RootState>();
   const [pending, setPending] = useState<PendingCast | null>(null);
   const [serverPayCost, setServerPayCost] = useState<ServerPayCostOffer | null>(null);
-  const [castRefusal, setCastRefusal] = useState<CastRefusal | null>(null);
+  // Refusals queue up: a second one waits until the first is answered.
+  const [castRefusals, setCastRefusals] = useState<readonly CastRefusal[]>([]);
+  const castRefusal = castRefusals[0] ?? null;
   const metaCacheRef = useRef<Map<string, SeatCardMeta>>(new Map());
   const queryCardSupport = useCardSupportQuery();
   const inFlightRef = useRef<Set<number>>(new Set());
@@ -320,7 +322,7 @@ export function useManaCastGateController({
   useEffect(() => {
     setPending(null);
     setServerPayCost(null);
-    setCastRefusal(null);
+    setCastRefusals([]);
   }, [gameId, readOnly]);
 
   const deductResources = useCallback(
@@ -360,18 +362,39 @@ export function useManaCastGateController({
   /** A cast the server refused with a CAST_RESTRICTED notice (autotrice#2106): pay nothing, say why, let the caster pick. */
   const offerCastRefusal = useCallback((refusal: CastRefusal) => {
     setServerPayCost((prev) => (prev && prev.cardId === refusal.stackCardId ? null : prev));
-    setCastRefusal(refusal);
+    setCastRefusals((prev) => [...prev.filter((r) => r.stackCardId !== refusal.stackCardId), refusal]);
   }, []);
 
-  /** Send the refused spell back where it was cast from, as a cancelled cast: a commander's tax goes back down too. */
+  /**
+   * Send the refused spell back where it was cast from, as a cancelled cast. A commander's tax goes back down once the
+   * move succeeded; a spell that already left the stack (countered, resolved) is left alone.
+   */
   const returnRefusedCast = useCallback(() => {
     const refusal = castRefusal;
-    setCastRefusal(null);
+    setCastRefusals((prev) => prev.slice(1));
     if (gameId == null || refusal == null) {
       return;
     }
     const { playerId, stackCardId, startZone, cardName, commanderTaxBefore } = refusal;
+    const stackNow = games.Selectors.getZone(store.getState(), gameId, playerId, ZoneName.STACK);
+    if (!stackNow?.byId[stackCardId]) {
+      return;
+    }
     const targetZone = startZone ?? ZoneName.HAND;
+    const lowerTax = () => {
+      if (!mountedRef.current || isBuiltinZone(targetZone) || commanderTaxBefore == null || !incrementCounter) {
+        return;
+      }
+      // Casting from the command zone raised the tax (server: COMMANDER_TAX_PER_CAST); the cast did not happen.
+      const countersMap = games.Selectors.getPlayer(store.getState(), gameId, playerId)?.counters;
+      const snapshot = readCounterSnapshot(countersMap);
+      const lower = cardName.trim().toLowerCase();
+      const taxId = snapshot.commanderTaxIdByCardLower.get(lower);
+      const raised = (snapshot.commanderTaxByCardLower.get(lower) ?? 0) - commanderTaxBefore;
+      if (taxId != null && raised > 0) {
+        incrementCounter(playerId, taxId, -raised);
+      }
+    };
     webClient.request.game.moveCard(gameId, {
       startPlayerId: playerId,
       startZone: ZoneName.STACK,
@@ -382,22 +405,11 @@ export function useManaCastGateController({
       x: targetZone === ZoneName.DECK ? 0 : -1,
       y: 0,
       isReversed: false,
-    } as MoveCardParams);
-    if (!isBuiltinZone(targetZone) && commanderTaxBefore != null && incrementCounter) {
-      // Casting from the command zone raised the tax (server: COMMANDER_TAX_PER_CAST); the cast did not happen.
-      const countersMap = games.Selectors.getPlayer(store.getState(), gameId, playerId)?.counters;
-      const snapshot = readCounterSnapshot(countersMap);
-      const lower = cardName.trim().toLowerCase();
-      const taxId = snapshot.commanderTaxIdByCardLower.get(lower);
-      const raised = (snapshot.commanderTaxByCardLower.get(lower) ?? 0) - commanderTaxBefore;
-      if (taxId != null && raised > 0) {
-        incrementCounter(playerId, taxId, -raised);
-      }
-    }
+    } as MoveCardParams, undefined, { onSuccess: lowerTax });
   }, [castRefusal, gameId, webClient, store, incrementCounter]);
 
   const keepRefusedCast = useCallback(() => {
-    setCastRefusal(null);
+    setCastRefusals((prev) => prev.slice(1));
   }, []);
 
   /**
@@ -1511,6 +1523,7 @@ export function ManaCastGateProvider({
       )}
       {castRefusal && (
         <CastRefusedPanel
+          key={castRefusal.stackCardId}
           cardName={castRefusal.cardName}
           reason={castRefusal.reason}
           onReturn={returnRefusedCast}
