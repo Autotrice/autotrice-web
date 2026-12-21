@@ -31,11 +31,18 @@ interface DecisionDockContextValue {
   activeId: string | null;
   /** Total decisions waiting in the dock, counting queues behind a single dialog. */
   count: number;
+  /** Registered items, counted or not: a convenience such as Undo mana (pendingCount 0) still needs the slot. */
+  size: number;
   /** True when at least one player-initiated interactive choice is registered. */
   hasPlayerInitiated: boolean;
 }
 
 function beatsEntry(candidate: DecisionDockEntry, current: DecisionDockEntry): boolean {
+  // A convenience (pendingCount 0) never takes the slot from a decision.
+  const candidateDecides = candidate.pendingCount > 0;
+  if (candidateDecides !== (current.pendingCount > 0)) {
+    return candidateDecides;
+  }
   if (candidate.playerInitiated !== current.playerInitiated) {
     return candidate.playerInitiated;
   }
@@ -248,10 +255,11 @@ export function DecisionDockProvider({ children }: { children: ReactNode }) {
 
   const count = useMemo(() => entries.reduce((total, entry) => total + entry.pendingCount, 0), [entries]);
   const hasPlayerInitiated = useMemo(() => entries.some((entry) => entry.playerInitiated), [entries]);
+  const size = entries.length;
 
   const value = useMemo<DecisionDockContextValue>(
-    () => ({ hostElement, setHostElement, register, activeId, count, hasPlayerInitiated }),
-    [hostElement, register, activeId, count, hasPlayerInitiated],
+    () => ({ hostElement, setHostElement, register, activeId, count, size, hasPlayerInitiated }),
+    [hostElement, register, activeId, count, size, hasPlayerInitiated],
   );
 
   return <DecisionDockContext.Provider value={value}>{children}</DecisionDockContext.Provider>;
@@ -275,6 +283,8 @@ export interface DecisionDockItemProps {
   /**
    * How many decisions this item represents, including itself. A dialog showing the head of a queue
    * passes the queue length so the rail's "N more waiting" count covers the rest. Defaults to 1.
+   * 0 marks a convenience rather than a decision: it shows only when no decision wants the slot
+   * and is never counted as waiting.
    */
   pendingCount?: number;
   /** Interactive items are hidden in read-only (spectator/replay) views; informational ones stay. */

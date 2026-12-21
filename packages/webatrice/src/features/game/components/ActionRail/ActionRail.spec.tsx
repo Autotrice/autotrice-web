@@ -17,6 +17,7 @@ import { GameIdProvider } from '../ui/GameIdContext';
 import { GameReadOnlyProvider } from '../ui/GameReadOnlyContext';
 import { PendingTargetProvider } from '../ui/PendingTargetContext';
 import ManaChoiceDialog from '../ui/PlayerBoard/ManaChoiceDialog';
+import ManaUndoPill from '../ui/PlayerBoard/ManaUndoPill';
 import PayCostDialog from '../ui/PlayerBoard/PayCostDialog';
 import TapAbilityChoiceDialog from '../ui/PlayerBoard/TapAbilityChoiceDialog';
 import ActionRail from './ActionRail';
@@ -244,6 +245,59 @@ describe('ActionRail', () => {
     expect(screen.getByTestId('pay-cost-dialog')).toBeInTheDocument();
     expect(screen.queryByTestId('mana-choice-dialog')).not.toBeInTheDocument();
     expect(screen.getByTestId('action-rail-waiting')).toHaveAttribute('data-count', '2');
+  });
+
+  describe('Undo mana pill (#630)', () => {
+    const manaChoice = (
+      <ManaChoiceDialog
+        choice={{ cardId: '10', cardName: 'Ornithopter of Paradise', options: ['W', 'U', 'B', 'R', 'G'], amount: 1 }}
+        remainingCount={1}
+        onChoose={vi.fn()}
+        onDismiss={vi.fn()}
+        onDismissAll={vi.fn()}
+      />
+    );
+    const pill = <ManaUndoPill cardName="Sol Ring" onUndo={vi.fn()} />;
+
+    it('shows the pill alone in the slot without a waiting count', () => {
+      renderRail({ extra: pill });
+      expect(within(screen.getByTestId('decision-dock')).getByTestId('undo-mana')).toBeInTheDocument();
+      expect(screen.queryByTestId('action-rail-waiting')).not.toBeInTheDocument();
+    });
+
+    it('never counts as "more waiting" behind a mana choice', () => {
+      renderRail({ extra: <>{pill}{manaChoice}</> });
+      expect(screen.getByTestId('mana-choice-dialog')).toBeInTheDocument();
+      expect(screen.queryByTestId('undo-mana')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('action-rail-waiting')).not.toBeInTheDocument();
+    });
+
+    it('gives the slot to any decision, even one with a later order, without counting itself', () => {
+      renderRail({ extra: pill, decisions: [{ label: 'late', order: 50 }] });
+      expect(screen.getByTestId('decision-late')).toBeInTheDocument();
+      expect(screen.queryByTestId('undo-mana')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('action-rail-waiting')).not.toBeInTheDocument();
+    });
+
+    it('is not counted behind the cost panel: only the queued mana choice is', () => {
+      renderRail({
+        extra: (
+          <>
+            {pill}
+            <PayCostDialog cardName="Galadriel's Dismissal" plan={PAY_PLAN} onConfirm={vi.fn()} onCancel={vi.fn()} />
+            {manaChoice}
+          </>
+        ),
+      });
+      expect(screen.queryByTestId('undo-mana')).not.toBeInTheDocument();
+      expect(screen.getByTestId('action-rail-waiting')).toHaveAttribute('data-count', '1');
+    });
+
+    it('is not counted behind an open server prompt', () => {
+      renderRail({ prompt: 'self', extra: pill });
+      expect(screen.getByTestId('action-rail-answering')).toBeInTheDocument();
+      expect(screen.queryByTestId('action-rail-waiting')).not.toBeInTheDocument();
+    });
   });
 
   it('counts a queued server-triggered dialog behind an open server prompt too', () => {

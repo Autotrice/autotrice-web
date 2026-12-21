@@ -94,6 +94,7 @@ export default function ActionRail() {
   const readOnly = useGameReadOnly();
   const dock = useDecisionDock();
   const dockCount = dock?.count ?? 0;
+  const dockSize = dock?.size ?? 0;
   const { prompt, canAnswer, commands } = useServerPrompt();
   const combatVisible = useCombatBarVisible();
   const { canBlock, blockableAttacks } = useCombat();
@@ -125,7 +126,7 @@ export default function ActionRail() {
     return () => setPromptMode(gameId, false);
   }, [gameId, hasPrompt, canAnswer]);
   const playerDecisionDue = !readOnly && (dock?.hasPlayerInitiated ?? false);
-  const showDock = hasPrompt ? playerDecisionDue : dockCount > 0;
+  const showDock = hasPrompt ? playerDecisionDue : dockSize > 0;
   const { pending } = usePendingTargetContext();
   const arrowPick = pending?.kind === 'arrow' && pending.max > 1 ? pending : null;
   let primary = null;
@@ -149,6 +150,8 @@ export default function ActionRail() {
     primary = <CombatBar inline />;
   }
   // Server-triggered / queued items wait behind an open prompt; player-initiated ones stay answerable.
+  // Only decisions count: a convenience such as Undo mana (pendingCount 0) is never "waiting", and a
+  // decision always beats it to the slot, so the shown item is a decision whenever any is counted.
   const waitingCount = readOnly ? 0 : showDock ? Math.max(0, dockCount - 1) : dockCount;
 
   return (
