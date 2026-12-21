@@ -16,6 +16,7 @@ import {
   canUndoRange,
   firstRecordOfTurn,
   impactIsEmpty,
+  labelIsPublic,
   undoImpact,
   type UndoRow,
 } from './undoTimeline';
@@ -23,6 +24,8 @@ import { useUndoToPoint, type UndoToPointResult } from './useUndoToPoint';
 
 const ROW_BUTTON = cx(
   'flex h-6 shrink-0 items-center gap-1 rounded-ui-sm bg-accent/15 px-2 text-[11px] font-medium text-text-primary',
+  // 44px touch targets on tablets and phones.
+  'coarse:h-11 coarse:min-w-11 coarse:px-3 coarse:text-[13px]',
   'hover:bg-accent/25 disabled:cursor-not-allowed disabled:opacity-50 board-motion transition-colors',
   GAME_FOCUS_RING,
 );
@@ -65,8 +68,11 @@ function UndoHistoryList({ gameId }: { gameId: number }) {
   const messages = useAppSelector((state) => games.Selectors.getMessages(state, gameId));
   const players = useAppSelector((state) => games.Selectors.getPlayers(state, gameId));
   const turnNumber = useAppSelector((state) => games.Selectors.getTurnNumber(state, gameId));
+  // A resolve of mine paused on a prompt: the server refuses to_record_id until it is answered or undone.
+  const myResolvePaused = useAppSelector((state) =>
+    games.Selectors.getServerPrompt(state, gameId)?.prompt.casterPlayerId === localPlayerId && localPlayerId != null);
   const { run, result, clearResult } = useUndoToPoint(gameId, commands);
-  const [pendingTarget, setTarget] = useState<{ id: number; label: string; position: number } | null>(null);
+  const [pendingTarget, setTarget] = useState<{ id: number; label: string; position: number; anchored: boolean } | null>(null);
   const endRef = useRef<HTMLLIElement | null>(null);
 
   // The record may leave the history while the confirm is open (undone here or by another player).
@@ -86,16 +92,35 @@ function UndoHistoryList({ gameId }: { gameId: number }) {
 
   const ask = (row: ResolveRow) => {
     clearResult();
-    setTarget({ id: row.entry.id, label: entryLabel(row.entry, t), position: row.position });
+    setTarget({ id: row.entry.id, label: resolveLabel(row, localPlayerId, t), position: row.position, anchored: row.anchored });
   };
+  // Re-checked against the history as it is now: records that arrived while the confirm was open are in the range.
+  const targetAllowed = target != null && canUndoRange(history, target.id, localPlayerId, isJudge);
   const confirm = () => {
-    if (target) {
+    if (target && targetAllowed) {
       run(target.id);
       setTarget(null);
     }
   };
+  // Undo latest undoes only the newest record the list shows: to_record_id = its id, never a bare undo-latest that
+  // would hit whichever record is newest on the server when the command lands. The exception is my own paused
+  // resolve: the server refuses to_record_id then, and the bare undo takes the paused resolve back, as before.
+  const undoNewest = () => {
+    const newest = history[history.length - 1];
+    if (newest == null || !canUndoRange(history, newest.id, localPlayerId, isJudge)) {
+      return;
+    }
+    clearResult();
+    setTarget(null);
+    if (myResolvePaused && newest.controllerPlayerId === localPlayerId) {
+      commands?.undoLatest();
+    } else {
+      run(newest.id);
+    }
+  };
 
-  const impact = target ? undoImpact(messages, target.position, localPlayerId) : null;
+  // Without an anchor the row's place in the log is a guess, so nothing logged after it can be counted.
+  const impact = target?.anchored ? undoImpact(messages, target.position, localPlayerId) : null;
   const rangeCount = target ? history.filter((entry) => entry.id >= target.id).length : 0;
   const turnStartAllowed = turnStart != null && canUndoRange(history, turnStart.id, localPlayerId, isJudge);
 
@@ -110,7 +135,7 @@ function UndoHistoryList({ gameId }: { gameId: number }) {
             className={ROW_BUTTON}
             disabled={newestId == null || !latestAllowed}
             title={newestId != null && !latestAllowed ? t('UndoHistory.notYours') : undefined}
-            onClick={() => commands?.undoLatest()}
+            onClick={undoNewest}
           >
             {t('UndoHistory.undoLatest')}
           </button>
@@ -132,21 +157,32 @@ function UndoHistoryList({ gameId }: { gameId: number }) {
         </span>
       </div>
 
-      {target && impact && (
+      {target && (
         <div
           data-testid="undo-history-confirm"
           role="alertdialog"
           className="shrink-0 rounded-ui-sm border border-amber-500/60 bg-amber-500/10 p-2"
         >
           <p className="font-medium">{t('UndoHistory.confirmTitle', { count: rangeCount, label: target.label })}</p>
-          <p className="mt-1 text-text-secondary">
-            {impactIsEmpty(impact)
-              ? t('UndoHistory.confirmNothingElse')
-              : t('UndoHistory.confirmKeeps', { items: impactItems(impact, t).join(', ') })}
-          </p>
-          {!impactIsEmpty(impact) && <p className="mt-1 text-[11px] text-text-muted">{t('UndoHistory.confirmKeepsNote')}</p>}
-          <div className="mt-1.5 flex gap-1.5">
-            <button type="button" data-testid="undo-history-confirm-yes" className={ROW_BUTTON} onClick={confirm}>
+          {impact && (
+            <p data-testid="undo-history-impact" className="mt-1 text-text-secondary">
+              {impactIsEmpty(impact)
+                ? t('UndoHistory.confirmNothingElse')
+                : t('UndoHistory.confirmKeeps', { items: impactItems(impact, t).join(', ') })}
+            </p>
+          )}
+          {impact && !impactIsEmpty(impact) && (
+            <p className="mt-1 text-[11px] text-text-muted">{t('UndoHistory.confirmKeepsNote')}</p>
+          )}
+          <div className="mt-1.5 flex gap-1.5 coarse:gap-3">
+            <button
+              type="button"
+              data-testid="undo-history-confirm-yes"
+              className={ROW_BUTTON}
+              disabled={!targetAllowed}
+              title={targetAllowed ? undefined : t('UndoHistory.notYours')}
+              onClick={confirm}
+            >
               {t('UndoHistory.confirm')}
             </button>
             <button type="button" className={ROW_BUTTON} onClick={() => setTarget(null)}>
@@ -213,7 +249,7 @@ function UndoHistoryList({ gameId }: { gameId: number }) {
                 )}
                 <li data-testid={`undo-row-${entry.id}`} className="flex items-center justify-between gap-2">
                   <span className="flex min-w-0 flex-col">
-                    <span className="truncate" title={entryLabel(entry, t)}>{entryLabel(entry, t)}</span>
+                    <span className="truncate" title={resolveLabel(row, localPlayerId, t)}>{resolveLabel(row, localPlayerId, t)}</span>
                     <span className="truncate text-[11px] text-text-muted">
                       {t('UndoHistory.rowMeta', {
                         caster,
@@ -247,10 +283,15 @@ type TFn = ReturnType<typeof useTranslation>['t'];
 
 const phaseText = (phase: number, t: TFn) => phaseLabel(t, phase, 'short');
 
-function entryLabel(entry: Enriched.ResolveHistoryEntry, t: TFn): string {
-  if (entry.kind === 'spell') {
-    return entry.label;
+/** The record's label, or a generic one for an opponent's spell the log never named (it may have been face down). */
+function resolveLabel(row: ResolveRow, localPlayerId: number | undefined, t: TFn): string {
+  if (row.entry.kind !== 'spell') {
+    return kindText(row.entry, t);
   }
+  return labelIsPublic(row, localPlayerId) ? row.entry.label : t('UndoHistory.hiddenSpell');
+}
+
+function kindText(entry: Enriched.ResolveHistoryEntry, t: TFn): string {
   const kind = entry.kind === 'combatDamage' ? t('UndoHistory.kind.combatDamage') : t('UndoHistory.kind.stateBased');
   return entry.label && entry.label !== kind ? `${kind}: ${entry.label}` : kind;
 }

@@ -4044,6 +4044,7 @@
       "combatDamage": "Combat damage",
       "stateBased": "State-based"
     },
+    "hiddenSpell": "a spell",
     "undoToTurnStart": "Rewind to start of turn",
     "noTurnRecord": "No resolutions this turn",
     "notYours": "Someone else's resolution; only they or a judge can undo it",
