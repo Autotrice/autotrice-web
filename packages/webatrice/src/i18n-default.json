@@ -4648,7 +4648,8 @@
     "skipAll": "Skip all"
   },
   "RadialMenu": {
-    "label": "Card actions"
+    "label": "Card actions",
+    "more": "More"
   },
   "LandRadialMana": {
     "withEffects": "{option} ({effects})",

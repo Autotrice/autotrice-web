@@ -1,8 +1,9 @@
 import type { TFunction } from 'i18next';
 
+import { ManaSymbol } from '@app/components';
+
 import type { BattlefieldCardViewModel } from '../../PlayerBoard/playerBoard.types';
 import type { LandManaPick } from '../../PlayerBoard/useLandTapMana';
-import { ManaPipCircle } from '../../SeatCard/ManaIndicator';
 import {
   hasSacrificeManaAbility,
   hasSelfSacrificeManaAbility,
@@ -11,7 +12,6 @@ import {
   resolveTapManaEntries,
   type LandManaContext,
   type ManaColorCode,
-  type ManaCostPip,
 } from '../../SeatCard/manaIndicators';
 import { shownFaceName } from '../../../context-menus/CardContextMenu/castFaces';
 import type { RadialOption } from '../radialMenu.types';
@@ -24,23 +24,19 @@ export interface LandManaRadialContext {
   manaChoicePending?: boolean;
   landManaContext: LandManaContext;
   /**
-   * The colours that would help pay the cost open in the pay-cost panel; orbs of other colours are dimmed. Null
+   * The colours that would help pay the cost open in the pay-cost panel; options of other colours are dimmed. Null
    * when no panel is open, or when any colour helps (a generic part is still unpaid).
    */
   helpfulColors?: ReadonlySet<ManaColorCode> | null;
   t: TFunction;
 }
 
-/** An orb of the lands provider: a colour from one of the card's mana abilities. */
+/** An option of the lands provider: a colour from one of the card's mana abilities. */
 export interface LandManaRadialOption extends RadialOption {
   pick: LandManaPick;
 }
 
-const ICON_SIZE = 26;
-
-function toPip(color: ManaColorCode): ManaCostPip {
-  return color === 'C' ? { kind: 'colorless' } : { kind: 'color', color };
-}
+const ICON_SIZE = 30;
 
 function colorName(t: TFunction, color: ManaColorCode): string {
   switch (color) {
@@ -56,13 +52,13 @@ function colorName(t: TFunction, color: ManaColorCode): string {
 function pipRow(colors: readonly ManaColorCode[]) {
   return (
     <span className="flex items-center gap-px">
-      {colors.map((color) => <ManaPipCircle key={color} pip={toPip(color)} size={colors.length > 1 ? 16 : ICON_SIZE} />)}
+      {colors.map((color) => <ManaSymbol key={color} token={color} size={colors.length > 1 ? 16 : ICON_SIZE} />)}
     </span>
   );
 }
 
 /**
- * The orbs a mana source offers in the radial menu: one per (ability, colour), from the same client data the dock's
+ * The options a mana source offers in the radial menu: one per (ability, colour), from the same client data the dock's
  * colour pick uses (`resolveTapManaEntries`). The commit sends the pick through `useLandTapMana`'s `tapForPick`,
  * which goes to the server first where the server handles the tap, exactly as a click would.
  *
@@ -104,27 +100,27 @@ export function landManaRadialOptions(
     return effects.length > 0 ? t('LandRadialMana.withEffects', { option: label, effects: effects.join(', ') }) : label;
   };
 
-  const orbs: LandManaRadialOption[] = [];
+  const options: LandManaRadialOption[] = [];
   const entries = resolveTapManaEntries(card, meta, landManaContext);
   for (const [entryIndex, entry] of entries.entries()) {
     const prod = entry.production;
-    // Aura bonus mana is added with whichever ability is picked; it is no orb of its own.
+    // Aura bonus mana is added with whichever ability is picked; it is no option of its own.
     if (entry.isBonus || prod.amount <= 0 || prod.options.length === 0) {
       continue;
     }
     if (entry.counterMana) {
       // Storage land: X is still asked in the dock after the pick.
       if (entry.counterMana.combination) {
-        orbs.push({
+        options.push({
           id: `${entryIndex}:X`,
           label: t('LandRadialMana.xAny'),
-          icon: <ManaPipCircle pip={{ kind: 'generic', label: 'X' }} size={ICON_SIZE} />,
+          icon: <ManaSymbol token="X" size={ICON_SIZE} />,
           dimmed: dim(prod.options),
           pick: { color: prod.options[0], entryIndex },
         });
       } else {
         for (const color of prod.options) {
-          orbs.push({
+          options.push({
             id: `${entryIndex}:X:${color}`,
             label: t('LandRadialMana.xOf', { mana: colorName(t, color) }),
             icon: pipRow([color]),
@@ -136,9 +132,9 @@ export function landManaRadialOptions(
       continue;
     }
     if (prod.mode === 'all') {
-      // Every colour at once (a bounce land): one orb, nothing to choose within it.
+      // Every colour at once (a bounce land): one option, nothing to choose within it.
       const names = prod.options.map((color) => colorName(t, color)).join(' + ');
-      orbs.push({
+      options.push({
         id: `${entryIndex}:all`,
         label: withEffects(prod.amount > 1 ? t('LandRadialMana.amountOf', { amount: prod.amount, mana: names }) : names, null),
         icon: pipRow(prod.options),
@@ -153,7 +149,7 @@ export function landManaRadialOptions(
     }
     for (const color of prod.options) {
       const name = colorName(t, color);
-      orbs.push({
+      options.push({
         id: `${entryIndex}:${color}`,
         label: withEffects(prod.amount > 1 ? t('LandRadialMana.amountOf', { amount: prod.amount, mana: name }) : name, color),
         icon: pipRow([color]),
@@ -162,10 +158,10 @@ export function landManaRadialOptions(
       });
     }
   }
-  return orbs.length > 1 ? orbs : null;
+  return options.length > 1 ? options : null;
 }
 
-/** The pick behind an orb of `landManaRadialOptions`. */
+/** The pick behind an option of `landManaRadialOptions`. */
 export function landManaPickOf(option: RadialOption): LandManaPick | null {
   return 'pick' in option ? (option as LandManaRadialOption).pick : null;
 }

@@ -24,7 +24,7 @@ export type RadialGestureApi = Pick<RadialGestures, 'mode' | 'setMode' | 'regist
 
 const RadialGestureContext = createContext<RadialGestureApi | null>(null);
 
-export interface RadialGestureProviderProps extends Omit<UseRadialGesturesArgs, 'isBlocked'> {
+export interface RadialGestureProviderProps extends Omit<UseRadialGesturesArgs, 'isBlocked' | 'moreLabel'> {
   /** A target pick is pending: it owns card presses, so no menu opens. */
   blocked: boolean;
   /**
@@ -45,7 +45,7 @@ export function RadialGestureProvider({ blocked, bridge, children, ...args }: Ra
   const blockedRef = useRef(blocked);
   blockedRef.current = blocked;
   const isBlocked = useCallback(() => blockedRef.current, []);
-  const value = useRadialGestures({ ...args, isBlocked });
+  const value = useRadialGestures({ ...args, isBlocked, moreLabel: t('RadialMenu.more') });
   bridge.current = value;
   // Again after commit: StrictMode's simulated unmount clears it, and nothing renders before the next gesture.
   useLayoutEffect(() => {

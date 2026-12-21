@@ -1,34 +1,39 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  DEFAULT_RADIAL_SIZING,
-  RADIAL_START_ANGLE,
-  clampCenter,
+  RADIAL_CHIP_HEIGHT,
+  RADIAL_CHIP_WIDTH,
+  RADIAL_MAX_CHIPS,
   distance,
-  layoutRadialMenu,
+  layoutArcMenu,
   leftOrigin,
-  orbAngles,
+  optionRect,
   pickOrb,
   rectCenter,
-  ringRadius,
   stepOrb,
   type RadialLayout,
+  type RadialRect,
   type RadialSizing,
 } from './radialGeometry';
 
 const SIZING: RadialSizing = {
   orbRadius: 20,
   orbGap: 10,
-  minRingRadius: 60,
-  maxAnchorRadius: 120,
   viewportMargin: 8,
   deadZone: 25,
   captureRadius: 50,
   hysteresis: 8,
 };
 
-const VIEWPORT = { width: 1000, height: 800 };
+const BOUNDS: RadialRect = { left: 0, top: 0, width: 1000, height: 800 };
 const CARD = { left: 450, top: 350, width: 100, height: 100 }; // centre (500, 400)
+
+const inside = (rect: RadialRect, bounds: RadialRect) => (
+  rect.left >= bounds.left - 1e-9
+  && rect.top >= bounds.top - 1e-9
+  && rect.left + rect.width <= bounds.left + bounds.width + 1e-9
+  && rect.top + rect.height <= bounds.top + bounds.height + 1e-9
+);
 
 describe('rectCenter / distance', () => {
   it('finds the centre of a rect and of a zero-size point', () => {
@@ -41,112 +46,172 @@ describe('rectCenter / distance', () => {
   });
 });
 
-describe('orbAngles', () => {
-  it('starts straight up and goes clockwise, evenly spaced', () => {
-    const angles = orbAngles(4);
-    expect(angles[0]).toBeCloseTo(RADIAL_START_ANGLE);
-    expect(angles[1]).toBeCloseTo(0); // right
-    expect(angles[2]).toBeCloseTo(Math.PI / 2); // down
-    expect(angles[3]).toBeCloseTo(Math.PI); // left
-  });
+describe('layoutArcMenu: round options on an arc', () => {
+  const round = (count: number) => Array.from({ length: count }, () => false);
 
-  it('is empty for no orbs', () => {
-    expect(orbAngles(0)).toEqual([]);
-  });
-});
-
-describe('ringRadius', () => {
-  it('never goes below the minimum', () => {
-    expect(ringRadius(1, SIZING)).toBe(SIZING.minRingRadius);
-    expect(ringRadius(2, SIZING)).toBe(SIZING.minRingRadius);
-    expect(ringRadius(3, SIZING)).toBe(SIZING.minRingRadius);
-  });
-
-  it('grows with the option count once the minimum is too tight', () => {
-    const big = { ...SIZING, minRingRadius: 0 };
-    const radii = [2, 3, 4, 5, 6, 8, 12].map((count) => ringRadius(count, big));
-    for (let i = 1; i < radii.length; i += 1) {
-      expect(radii[i]).toBeGreaterThan(radii[i - 1]);
-    }
-  });
-});
-
-describe('layoutRadialMenu', () => {
-  it.each([2, 3, 4, 5, 6])('places %i orbs on the ring around the card centre without overlap', (count) => {
-    const layout = layoutRadialMenu(CARD, count, VIEWPORT, SIZING);
+  it.each([1, 2, 3, 5, 8])('puts %i options on an arc above the card, centred on it, without overlap', (count) => {
+    const layout = layoutArcMenu(CARD, round(count), BOUNDS, SIZING);
+    expect(layout.arcAbove).toBe(true);
+    expect(layout.chipSide).toBeNull();
     expect(layout.center).toEqual({ x: 500, y: 400 });
-    expect(layout.orbs).toHaveLength(count);
-    for (const orb of layout.orbs) {
-      expect(distance(orb, layout.center)).toBeCloseTo(layout.radius);
+    expect(layout.options).toHaveLength(count);
+    for (const option of layout.options) {
+      expect(option.kind).toBe('orb');
+      // Above the card, or (the bent ends of a long arc) clear of it to one side.
+      const above = option.y + SIZING.orbRadius < CARD.top;
+      const beside = Math.abs(option.x - 500) - SIZING.orbRadius >= CARD.width / 2;
+      expect(above || beside).toBe(true);
     }
-    // Every pair keeps at least two orb radii plus the gap between centres.
-    for (let a = 0; a < count; a += 1) {
-      for (let b = a + 1; b < count; b += 1) {
-        expect(distance(layout.orbs[a], layout.orbs[b]))
-          .toBeGreaterThanOrEqual(2 * SIZING.orbRadius + SIZING.orbGap - 1e-9);
+    // Symmetric about the card's centre line, and neighbours keep the gap.
+    const xs = layout.options.map((option) => option.x);
+    expect((Math.min(...xs) + Math.max(...xs)) / 2).toBeCloseTo(500);
+    for (let i = 1; i < count; i += 1) {
+      expect(distance(layout.options[i - 1], layout.options[i])).toBeGreaterThanOrEqual(2 * SIZING.orbRadius + SIZING.orbGap - 1e-9);
+    }
+  });
+
+  it('is only slightly bent: the middle is the highest point and the ends bend back toward the card', () => {
+    const layout = layoutArcMenu(CARD, round(5), BOUNDS, SIZING);
+    const ys = layout.options.map((option) => option.y);
+    expect(ys[2]).toBeLessThan(ys[1]);
+    expect(ys[1]).toBeLessThan(ys[0]);
+    expect(ys[0]).toBeCloseTo(ys[4]);
+    expect(ys[0] - ys[2]).toBeLessThan(40);
+  });
+
+  it('moves below the card when there is no room above', () => {
+    const nearTop = { left: 450, top: 40, width: 100, height: 100 };
+    const layout = layoutArcMenu(nearTop, round(3), BOUNDS, SIZING);
+    expect(layout.arcAbove).toBe(false);
+    for (const option of layout.options) {
+      expect(option.y - SIZING.orbRadius).toBeGreaterThan(nearTop.top + nearTop.height);
+    }
+  });
+
+  it('measures room above from the play area, not the window', () => {
+    const area = { left: 0, top: 100, width: 1000, height: 700 };
+    const card = { left: 450, top: 140, width: 100, height: 100 };
+    expect(layoutArcMenu(card, round(3), BOUNDS, SIZING).arcAbove).toBe(true);
+    expect(layoutArcMenu(card, round(3), area, SIZING).arcAbove).toBe(false);
+  });
+
+  it('shifts sideways to stay inside the play area at its edges', () => {
+    const area = { left: 200, top: 0, width: 600, height: 800 };
+    for (const card of [{ left: 205, top: 350, width: 60, height: 80 }, { left: 735, top: 350, width: 60, height: 80 }]) {
+      const layout = layoutArcMenu(card, round(5), area, SIZING);
+      for (const option of layout.options) {
+        expect(inside(optionRect(option, SIZING), area)).toBe(true);
       }
     }
-    // The first orb sits straight above the centre.
-    expect(layout.orbs[0].x).toBeCloseTo(500);
-    expect(layout.orbs[0].y).toBeCloseTo(400 - layout.radius);
   });
 
-  it('keeps the gap exactly when many orbs force a bigger ring', () => {
-    const layout = layoutRadialMenu(CARD, 12, VIEWPORT, SIZING);
-    expect(layout.radius).toBeGreaterThan(SIZING.minRingRadius);
-    expect(distance(layout.orbs[0], layout.orbs[1])).toBeCloseTo(2 * SIZING.orbRadius + SIZING.orbGap);
-  });
-
-  it('grows the ring to clear a tall card, up to a cap', () => {
-    const tall = { left: 450, top: 300, width: 100, height: 140 };
-    expect(layoutRadialMenu(tall, 2, VIEWPORT, SIZING).radius).toBe(70 + SIZING.orbRadius / 2);
-    const zoomed = { left: 300, top: 100, width: 400, height: 600 };
-    expect(layoutRadialMenu(zoomed, 2, VIEWPORT, SIZING).radius).toBe(SIZING.maxAnchorRadius);
+  it('centres the arc in an area too narrow to hold it', () => {
+    const narrow = { left: 400, top: 0, width: 100, height: 800 };
+    const layout = layoutArcMenu({ left: 410, top: 350, width: 60, height: 80 }, round(6), narrow, SIZING);
+    const xs = layout.options.map((option) => option.x);
+    expect((Math.min(...xs) + Math.max(...xs)) / 2).toBeCloseTo(450);
   });
 
   it('uses the default sizing when none is given', () => {
-    const layout = layoutRadialMenu(CARD, 3, VIEWPORT);
-    expect(layout.radius).toBe(ringRadius(3, DEFAULT_RADIAL_SIZING));
+    expect(layoutArcMenu(CARD, round(3), BOUNDS).options).toHaveLength(3);
   });
 });
 
-describe('clampCenter / edge clamping', () => {
-  const extent = SIZING.minRingRadius + SIZING.orbRadius + SIZING.viewportMargin; // 88
+describe('layoutArcMenu: chips in a column', () => {
+  const chips = (count: number) => Array.from({ length: count }, () => true);
 
-  it('leaves a centre that already fits alone', () => {
-    expect(clampCenter({ x: 500, y: 400 }, SIZING.minRingRadius, VIEWPORT, SIZING)).toEqual({ x: 500, y: 400 });
+  it('puts chips in a column to the right of the card, centred on it', () => {
+    const layout = layoutArcMenu(CARD, chips(3), BOUNDS, SIZING);
+    expect(layout.chipSide).toBe(1);
+    expect(layout.options).toHaveLength(3);
+    for (const option of layout.options) {
+      expect(option.kind).toBe('chip');
+      expect(option.halfWidth).toBe(RADIAL_CHIP_WIDTH / 2);
+      expect(option.halfHeight).toBe(RADIAL_CHIP_HEIGHT / 2);
+      expect(option.x - RADIAL_CHIP_WIDTH / 2).toBeGreaterThan(CARD.left + CARD.width);
+    }
+    const ys = layout.options.map((option) => option.y);
+    expect((ys[0] + ys[2]) / 2).toBeCloseTo(400);
+    expect(ys[1] - ys[0]).toBeGreaterThanOrEqual(RADIAL_CHIP_HEIGHT);
   });
 
-  it.each([
-    ['top-left corner', { left: 0, top: 0, width: 20, height: 20 }, { x: extent, y: extent }],
-    ['bottom-right corner', { left: 980, top: 780, width: 20, height: 20 }, { x: 1000 - extent, y: 800 - extent }],
-    ['left edge', { left: -40, top: 350, width: 100, height: 100 }, { x: extent, y: 400 }],
-    ['bottom edge', { left: 450, top: 760, width: 100, height: 100 }, { x: 500, y: 800 - extent }],
-  ])('shifts the ring inside the viewport at the %s', (_name, anchor, center) => {
-    const layout = layoutRadialMenu(anchor, 3, VIEWPORT, SIZING);
-    expect(layout.center.x).toBeCloseTo(center.x);
-    expect(layout.center.y).toBeCloseTo(center.y);
-    for (const orb of layout.orbs) {
-      expect(orb.x - SIZING.orbRadius).toBeGreaterThanOrEqual(SIZING.viewportMargin - 1e-9);
-      expect(orb.y - SIZING.orbRadius).toBeGreaterThanOrEqual(SIZING.viewportMargin - 1e-9);
-      expect(orb.x + SIZING.orbRadius).toBeLessThanOrEqual(VIEWPORT.width - SIZING.viewportMargin + 1e-9);
-      expect(orb.y + SIZING.orbRadius).toBeLessThanOrEqual(VIEWPORT.height - SIZING.viewportMargin + 1e-9);
+  it('flips to the left when there is no room on the right, and never squeezes the chips', () => {
+    const nearRight = { left: 800, top: 350, width: 100, height: 100 };
+    const layout = layoutArcMenu(nearRight, chips(4), BOUNDS, SIZING);
+    expect(layout.chipSide).toBe(-1);
+    for (const option of layout.options) {
+      expect(option.halfWidth).toBe(RADIAL_CHIP_WIDTH / 2);
+      expect(option.x + RADIAL_CHIP_WIDTH / 2).toBeLessThan(nearRight.left);
+      expect(inside(optionRect(option, SIZING), BOUNDS)).toBe(true);
     }
   });
 
-  it('centres the ring on an axis that is too small to hold it', () => {
-    expect(clampCenter({ x: 10, y: 10 }, SIZING.minRingRadius, { width: 100, height: 800 }, SIZING))
-      .toEqual({ x: 50, y: extent });
+  it('flips measured against the play area, not the window', () => {
+    const area = { left: 0, top: 0, width: 700, height: 800 };
+    const card = { left: 450, top: 350, width: 100, height: 100 };
+    expect(layoutArcMenu(card, chips(2), BOUNDS, SIZING).chipSide).toBe(1);
+    expect(layoutArcMenu(card, chips(2), area, SIZING).chipSide).toBe(-1);
+  });
+
+  it('keeps the column inside the play area vertically', () => {
+    const area = { left: 0, top: 100, width: 1000, height: 400 };
+    const nearBottom = { left: 450, top: 440, width: 100, height: 40 };
+    const layout = layoutArcMenu(nearBottom, chips(RADIAL_MAX_CHIPS), area, SIZING);
+    for (const option of layout.options) {
+      expect(inside(optionRect(option, SIZING), area)).toBe(true);
+    }
+    const nearTop = layoutArcMenu({ left: 450, top: 100, width: 100, height: 40 }, chips(RADIAL_MAX_CHIPS), area, SIZING);
+    const topEdge = Math.min(...nearTop.options.map((option) => option.y - RADIAL_CHIP_HEIGHT / 2));
+    expect(topEdge).toBeGreaterThanOrEqual(area.top + SIZING.viewportMargin);
+  });
+
+  it('keeps a column wider than the remaining room inside the area', () => {
+    const area = { left: 0, top: 0, width: 360, height: 800 };
+    const layout = layoutArcMenu({ left: 20, top: 350, width: 60, height: 80 }, chips(2), area, SIZING);
+    for (const option of layout.options) {
+      expect(inside(optionRect(option, SIZING), area)).toBe(true);
+    }
+  });
+});
+
+describe('layoutArcMenu: round options and chips together', () => {
+  it('lays each kind out on its own, in the given order', () => {
+    const layout = layoutArcMenu(CARD, [false, true, false, true], BOUNDS, SIZING);
+    expect(layout.options.map((option) => option.kind)).toEqual(['orb', 'chip', 'orb', 'chip']);
+    expect(layout.arcAbove).toBe(true);
+    expect(layout.chipSide).toBe(1);
+    // The extent holds the card and everything laid out.
+    for (const option of layout.options) {
+      expect(inside(optionRect(option, SIZING), layout.extent)).toBe(true);
+    }
+    expect(inside(CARD, layout.extent)).toBe(true);
+  });
+
+  it('is just the card for no options', () => {
+    const layout = layoutArcMenu(CARD, [], BOUNDS, SIZING);
+    expect(layout.options).toEqual([]);
+    expect(layout.extent).toEqual(CARD);
   });
 });
 
 describe('pickOrb', () => {
-  // Four orbs at up, right, down, left of (500, 400), radius 60.
-  const layout: RadialLayout = layoutRadialMenu(CARD, 4, VIEWPORT, SIZING);
-  const [up, right] = layout.orbs;
+  // Four round options at up, right, down, left of (500, 400), 60 away.
+  const layout: RadialLayout = {
+    center: { x: 500, y: 400 },
+    options: [
+      { x: 500, y: 340, kind: 'orb' },
+      { x: 560, y: 400, kind: 'orb' },
+      { x: 500, y: 460, kind: 'orb' },
+      { x: 440, y: 400, kind: 'orb' },
+    ],
+    extent: CARD,
+    arcAbove: true,
+    chipSide: null,
+  };
+  const [up, right] = layout.options;
 
   it('selects nothing for an empty layout', () => {
-    expect(pickOrb({ x: 0, y: 0 }, { ...layout, orbs: [] }, null, SIZING)).toBeNull();
+    expect(pickOrb({ x: 0, y: 0 }, { ...layout, options: [] }, null, SIZING)).toBeNull();
   });
 
   it('selects the orb under the pointer', () => {
@@ -220,6 +285,20 @@ describe('pickOrb', () => {
   });
 });
 
+describe('pickOrb with chips', () => {
+  const layout = layoutArcMenu(CARD, [true, true], BOUNDS, SIZING);
+
+  it('selects a chip anywhere inside its box, not just near its centre', () => {
+    const [first, second] = layout.options;
+    expect(pickOrb({ x: first.x + RADIAL_CHIP_WIDTH / 2 - 2, y: first.y }, layout, null, SIZING)).toBe(0);
+    expect(pickOrb({ x: second.x - RADIAL_CHIP_WIDTH / 2 + 2, y: second.y + 5 }, layout, null, SIZING)).toBe(1);
+  });
+
+  it('selects nothing far from every chip', () => {
+    expect(pickOrb({ x: 40, y: 40 }, layout, null, SIZING)).toBeNull();
+  });
+});
+
 describe('leftOrigin', () => {
   it('is false until the pointer leaves the dead zone around the press point', () => {
     const origin = { x: 100, y: 100 };
@@ -228,13 +307,16 @@ describe('leftOrigin', () => {
     expect(leftOrigin({ x: 125, y: 100 }, origin, 25)).toBe(true);
   });
 
-  it('guards a press near an edge, where clamping puts an orb beside the card', () => {
-    // A card on the bottom row: the ring moves up, so its bottom orb lands near the card centre.
-    const card = { left: 450, top: 740, width: 20, height: 20 };
-    const press = rectCenter(card);
-    const layout = layoutRadialMenu(card, 2, VIEWPORT, SIZING);
-    expect(layout.center.y).toBeLessThan(press.y);
-    expect(pickOrb(press, layout, null, SIZING)).toBe(1);
+  it('guards a press with an option right beside it', () => {
+    const press = { x: 500, y: 340 };
+    const layout: RadialLayout = {
+      center: { x: 500, y: 400 },
+      options: [{ x: 500, y: 340, kind: 'orb' }],
+      extent: CARD,
+      arcAbove: true,
+      chipSide: null,
+    };
+    expect(pickOrb(press, layout, null, SIZING)).toBe(0);
     expect(leftOrigin(press, press, SIZING.deadZone)).toBe(false);
   });
 });

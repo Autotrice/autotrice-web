@@ -174,6 +174,8 @@ export function GameBoard({ gameId: boardGameId, footer, onLeave }: GameBoardPro
   useBlockPageZoom(gameRef);
   // The radial menu's gestures live in RadialGestureProvider; the board's own listeners reach them through this.
   const radial = useRef<RadialGestures | null>(null);
+  // The radial pop-out stays inside the board region: `.game__board` excludes the hand tray and the turn bar.
+  const getRadialBounds = useCallback(() => boardRef.current?.getBoundingClientRect() ?? null, [boardRef]);
   useTouchContextMenu(gameRef, useCallback((event: PointerEvent) => radial.current?.ownsTouchPress(event) ?? false, []));
   const { width: sidebarWidth, setWidth: setSidebarWidth } = useSidebarWidth();
   const dock = useDockState();
@@ -346,6 +348,7 @@ export function GameBoard({ gameId: boardGameId, footer, onLeave }: GameBoardPro
                                             blocked={arrows.pending}
                                             closeBigPreview={previewStore.closeBigPreview}
                                             cancelPointerPresses={g.cancelPointerPresses}
+                                            getBounds={getRadialBounds}
                                           >
                                             <BoardLayoutProvider value={boardLayoutControls}>
                                               <SharedStackProvider value>

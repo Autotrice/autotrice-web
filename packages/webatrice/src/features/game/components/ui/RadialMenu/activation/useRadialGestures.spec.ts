@@ -3,9 +3,9 @@ import { ZoneName } from '@autotrice/sockatrice';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LONG_PRESS_MS } from '../../../../hooks/touchGesture';
-import { DEFAULT_RADIAL_SIZING, layoutRadialMenu } from '../radialGeometry';
+import { DEFAULT_RADIAL_SIZING, layoutArcMenu } from '../radialGeometry';
 import type { RadialOption } from '../radialMenu.types';
-import { RADIAL_HOVER_DWELL_MS, type RadialActivationMode } from './radialModes';
+import { DEFAULT_RADIAL_ACTIVATION_MODE, RADIAL_HOVER_DWELL_MS, type RadialActivationMode } from './radialModes';
 import type { RadialCardRef, RadialSource } from './radialSources';
 import { useRadialGestures, type UseRadialGesturesArgs } from './useRadialGestures';
 
@@ -32,8 +32,13 @@ function cardElement(cardId: number): HTMLElement {
 
 /** Stub provider: card 10 makes W/U/B, anything else has no radial menu. */
 const OPTIONS: RadialOption[] = ['W', 'U', 'B'].map((color) => ({ id: color, label: `Add ${color}`, icon: color }));
-const layout = layoutRadialMenu(ANCHOR, OPTIONS.length, { width: window.innerWidth, height: window.innerHeight }, DEFAULT_RADIAL_SIZING);
-const ORB = layout.orbs[0];
+const layout = layoutArcMenu(
+  ANCHOR,
+  OPTIONS.map(() => false),
+  { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight },
+  DEFAULT_RADIAL_SIZING,
+);
+const ORB = layout.options[0];
 
 const LAND_REF: RadialCardRef = { playerId: 1, zone: ZoneName.TABLE, cardId: LAND_ID };
 
@@ -42,7 +47,7 @@ function setup(mode: RadialActivationMode = 'rightDrag', args: Partial<UseRadial
   const closeBigPreview = vi.fn();
   const cancelPointerPresses = vi.fn();
   const source: RadialSource = { options: (card) => (card.cardId === LAND_ID ? OPTIONS : null), onCommit };
-  const hook = renderHook(() => useRadialGestures({ enabled: true, closeBigPreview, cancelPointerPresses, ...args }));
+  const hook = renderHook(() => useRadialGestures({ enabled: true, closeBigPreview, cancelPointerPresses, moreLabel: 'More', ...args }));
   act(() => {
     hook.result.current.registry.register(source);
     hook.result.current.setMode(mode);
@@ -90,7 +95,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('right-click and drag (default mode)', () => {
+describe('right-click and drag', () => {
   it('owns a right press on a card with options: dragging opens the menu, releasing over an orb commits', () => {
     const { result, land, onCommit, isOpen } = setup();
 
@@ -109,7 +114,7 @@ describe('right-click and drag (default mode)', () => {
     expect(nativeContextMenu(land)).toBe(false);
   });
 
-  it('cancels a release in the dead zone, and a drag out of the ring never becomes an arrow', () => {
+  it('cancels a release in the dead zone, and a drag out of the pop-out never becomes an arrow', () => {
     const { result, land, onCommit, isOpen } = setup();
 
     expect(press(result, 2, land)).toBe(true);
@@ -118,7 +123,7 @@ describe('right-click and drag (default mode)', () => {
     releaseMouse(2, CENTER.x + 10, CENTER.y);
     expect(onCommit).not.toHaveBeenCalled();
 
-    // Way past the ring: still the menu's gesture (the caller skipped the arrow drag), and nothing is picked.
+    // Way past the pop-out: still the menu's gesture (the caller skipped the arrow drag), and nothing is picked.
     expect(press(result, 2, land)).toBe(true);
     moveMouse(CENTER.x + 600, CENTER.y);
     releaseMouse(2, CENTER.x + 600, CENTER.y);
@@ -252,7 +257,7 @@ describe('left-click select', () => {
     expect(press(result, 2, land)).toBe(false);
   });
 
-  it('closes on a press away from the ring, and a press on the same card closes it without reopening', () => {
+  it('closes on a press away from the pop-out, and a press on the same card closes it without reopening', () => {
     const { result, land, isOpen } = setup('leftClick');
     const click = { target: land, clientX: CENTER.x, clientY: CENTER.y };
 
@@ -331,6 +336,85 @@ describe('left-click select', () => {
   });
 });
 
+describe('left-click is the default', () => {
+  it('starts in left-click mode, with the drag modes still selectable', () => {
+    expect(DEFAULT_RADIAL_ACTIVATION_MODE).toBe('leftClick');
+    const { result } = renderHook(() => useRadialGestures({ enabled: true, moreLabel: 'More' }));
+    expect(result.current.mode).toBe('leftClick');
+    act(() => {
+      result.current.registry.register({ options: () => OPTIONS, onCommit: vi.fn() });
+    });
+    const card = cardElement(LAND_ID);
+    expect(result.current.ownsCardClick({ target: card })).toBe(true);
+    act(() => result.current.setMode('rightDrag'));
+    expect(result.current.mode).toBe('rightDrag');
+    expect(result.current.ownsCardClick({ target: card })).toBe(false);
+  });
+
+  it('opens the pop-out on a click and sends nothing when it is cancelled', () => {
+    const { result, land, onCommit, isOpen } = setup('leftClick');
+    act(() => {
+      result.current.claimCardClick({ target: land, clientX: CENTER.x, clientY: CENTER.y });
+    });
+    expect(isOpen()).toBe(true);
+    // A press outside the pop-out closes it.
+    act(() => {
+      fireEvent.pointerDown(document.body, { pointerType: 'mouse', button: 0 });
+    });
+    expect(isOpen()).toBe(false);
+    expect(onCommit).not.toHaveBeenCalled();
+  });
+
+  it('acts on a click at once for a card with a single option, and opens nothing', () => {
+    const onCommit = vi.fn();
+    const only: RadialOption = { id: 'G', label: 'Add G', icon: 'G' };
+    const hook = renderHook(() => useRadialGestures({ enabled: true, moreLabel: 'More' }));
+    act(() => {
+      hook.result.current.registry.register({ options: () => [only], onCommit });
+    });
+    const card = cardElement(LAND_ID);
+    let claimed = false;
+    act(() => {
+      claimed = hook.result.current.claimCardClick({ target: card, clientX: CENTER.x, clientY: CENTER.y });
+    });
+    expect(claimed).toBe(true);
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith(LAND_REF, only);
+    expect(hook.result.current.controller.session).toBeNull();
+  });
+
+  it('claims the click but sends nothing for a single disabled option', () => {
+    const onCommit = vi.fn();
+    const hook = renderHook(() => useRadialGestures({ enabled: true, moreLabel: 'More' }));
+    act(() => {
+      hook.result.current.registry.register({
+        options: () => [{ id: 'G', label: 'Add G', icon: 'G', disabled: true }],
+        onCommit,
+      });
+    });
+    const card = cardElement(LAND_ID);
+    let claimed = false;
+    act(() => {
+      claimed = hook.result.current.claimCardClick({ target: card, clientX: CENTER.x, clientY: CENTER.y });
+    });
+    expect(claimed).toBe(true);
+    expect(onCommit).not.toHaveBeenCalled();
+    expect(hook.result.current.controller.session).toBeNull();
+  });
+});
+
+describe('play area bounds', () => {
+  it('lays the pop-out out inside the bounds it is given', () => {
+    const { result, land } = setup('leftClick', { getBounds: () => ({ left: 0, top: 0, width: 520, height: 800 }) });
+    act(() => {
+      result.current.claimCardClick({ target: land, clientX: CENTER.x, clientY: CENTER.y });
+    });
+    const session = result.current.controller.session;
+    for (const option of session?.layout.options ?? []) {
+      expect(option.x + DEFAULT_RADIAL_SIZING.orbRadius).toBeLessThanOrEqual(520);
+    }
+  });
+});
+
 describe('hover', () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -340,7 +424,7 @@ describe('hover', () => {
     fireEvent.pointerMove(target, { pointerType: 'mouse', buttons: 0, clientX: x, clientY: y });
   });
 
-  it('opens after the pointer rests on a card, stays while it is on the card or ring, closes when it leaves', () => {
+  it('opens after the pointer rests on a card, stays while it is on the card or pop-out, closes when it leaves', () => {
     const { result, land, plain, isOpen } = setup('hover');
 
     hover(plain, CENTER.x, CENTER.y);

@@ -3,8 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as R
 import { arrowCardAt } from '../../../../hooks/useArrowDrag';
 import { LONG_PRESS_MS, TOUCH_SLOP_PX } from '../../../../hooks/touchGesture';
 import { openHoldContextMenu } from '../../../../hooks/useTouchContextMenu';
-import { distance, type RadialPoint, type RadialRect } from '../radialGeometry';
-import type { RadialMenuController, RadialOption } from '../radialMenu.types';
+import type { RadialPoint, RadialRect } from '../radialGeometry';
+import type { RadialBoundsGetter, RadialMenuController, RadialOption } from '../radialMenu.types';
 import { useRadialMenu } from '../useRadialMenu';
 import {
   DEFAULT_RADIAL_ACTIVATION_MODE,
@@ -140,6 +140,10 @@ export interface UseRadialGesturesArgs {
   closeBigPreview?: () => void;
   /** Touch: a hold that opens the menu ends the card press, so it can no longer become a card drag. */
   cancelPointerPresses?: () => void;
+  /** Text of the chip that pages a chip column longer than six. */
+  moreLabel: string;
+  /** The play area the pop-out stays inside (the battlefield, not the hand tray or turn bar); the window when absent. */
+  getBounds?: RadialBoundsGetter;
 }
 
 export interface RadialGestures {
@@ -173,6 +177,8 @@ export function useRadialGestures({
   isBlocked,
   closeBigPreview,
   cancelPointerPresses,
+  moreLabel,
+  getBounds,
 }: UseRadialGesturesArgs): RadialGestures {
   const [mode, setModeState] = useState<RadialActivationMode>(DEFAULT_RADIAL_ACTIVATION_MODE);
   const [registry] = useState(createRadialSourceRegistry);
@@ -194,7 +200,7 @@ export function useRadialGestures({
     `[data-card-id="${CSS.escape(String(card.cardId))}"][data-card-owner="${CSS.escape(String(card.playerId))}"]`
     + `[data-card-zone="${CSS.escape(card.zone)}"]`,
   ), []);
-  const controller = useRadialMenu<RadialCardRef>({ provider, onCommit, isCardPresent });
+  const controller = useRadialMenu<RadialCardRef>({ provider, onCommit, isCardPresent, moreLabel, getBounds });
   const { open, move, commit, cancel, getSession } = controller;
 
   const live = useRef({ mode, enabled, isBlocked, closeBigPreview, cancelPointerPresses });
@@ -364,8 +370,17 @@ export function useRadialGestures({
       closedByPressRef.current = null;
       return true;
     }
+    // A card with a single option has nothing to choose: the click acts on it and no menu opens.
+    const resolved = registry.resolve(hit.card);
+    if (resolved && resolved.options.length === 1) {
+      const [only] = resolved.options;
+      if (!only.disabled) {
+        resolved.source.onCommit(hit.card, only);
+      }
+      return true;
+    }
     return openAt(hit, 'click', pointOf(event), true);
-  }, [active, openAt]);
+  }, [active, openAt, registry]);
 
   // ---- Touch: hold, then drag ------------------------------------------------------------------------------------
 
@@ -391,7 +406,7 @@ export function useRadialGestures({
       // Each press starts afresh: a mark left by an earlier press that gave no click (a drag, a right-click) is gone.
       closedByPressRef.current = null;
       leftPressRef.current = primaryMouse ? pressed : null;
-      // Left-click and hover menus close on a press anywhere but the ring. Drag and touch menus end with their release.
+      // Left-click and hover menus close on a press anywhere but the pop-out. Drag and touch menus end with their release.
       if (session && (openedByRef.current === 'click' || openedByRef.current === 'hover') && !target?.closest(RING_SELECTOR)) {
         if (primaryMouse && pressed && radialCardKey(pressed.card) === radialCardKey(session.card)) {
           closedByPressRef.current = radialCardKey(session.card);
@@ -468,8 +483,11 @@ export function useRadialGestures({
       if (session && (openedByRef.current === 'click' || openedByRef.current === 'hover')) {
         move(point);
         if (openedByRef.current === 'hover') {
-          const reach = session.layout.radius + session.sizing.orbRadius + RADIAL_HOVER_RING_MARGIN_PX;
-          if (!inRect(point, session.anchor) && distance(point, session.layout.center) > reach) {
+          // Hovering the card, the options, or the gap between them keeps the menu; leaving that area closes it.
+          const { left, top, width, height } = session.layout.extent;
+          const margin = RADIAL_HOVER_RING_MARGIN_PX;
+          const area = { left: left - margin, top: top - margin, width: width + 2 * margin, height: height + 2 * margin };
+          if (!inRect(point, session.anchor) && !inRect(point, area)) {
             cancel();
           }
         }
