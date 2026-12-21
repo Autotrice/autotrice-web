@@ -5,6 +5,7 @@ import type { LookupResult } from '@app/services';
 
 import type { SeatSelection, SeatSelectionApi } from '../../../hooks/useSeatSelection';
 import { takeTokenBudget } from '../../../hooks/dialogs/tokenSendBudget';
+import { useTokenShortfallNotice } from '../../../hooks/dialogs/useTokenShortfallNotice';
 import { peekSupportTokens } from '../../context-menus/SeatCardMenus/useCardSupportTokens';
 import { createAllRelated } from '../../context-menus/CardContextMenu/relatedCardActions';
 import {
@@ -128,6 +129,7 @@ export function useBattlefieldCardOps({
     openDamagePrompt,
   } = prompts;
   const annotateTokens = usePreference('annotateTokens');
+  const notifyTokenShortfall = useTokenShortfallNotice();
 
   return useMemo(() => {
     const printedPT = (name: string) => cardMetaByName.get(name)?.pt ?? '';
@@ -274,8 +276,10 @@ export function useBattlefieldCardOps({
               annotate: annotateTokens,
               supportTokens,
             });
-            // One command per token: send only what the shared flood-safe budget grants (#645).
-            requests.slice(0, takeTokenBudget(requests.length)).forEach((request) => cardCommands.createToken(request));
+            // One command per token: send only what the shared flood-safe budget grants, and say what was held (#645).
+            const granted = takeTokenBudget(requests.length);
+            requests.slice(0, granted).forEach((request) => cardCommands.createToken(request));
+            notifyTokenShortfall(requests.length - granted);
             if (lastToken) {
               setLastToken(lastToken);
             }
@@ -304,6 +308,6 @@ export function useBattlefieldCardOps({
     cards, selection, setSelection, cardMetaByName, tokenMetaByName, deckCount, lifeControl, cardCommands, counterCommands,
     targetCommands, zoneCommands, openAnnotationPrompt, openPTPrompt, openCardCounterPrompt, openAddCountersPrompt,
     openMoveXFromTopPrompt, openDamagePrompt,
-    openTokenCountPrompt, setLastToken, startAttach, startArrow, annotateTokens, onTapCards,
+    openTokenCountPrompt, setLastToken, startAttach, startArrow, annotateTokens, onTapCards, notifyTokenShortfall,
   ]);
 }

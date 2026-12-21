@@ -70,7 +70,8 @@ export function takeTokenBudget(count: number, now = Date.now()): number {
   return granted;
 }
 
-function subscribe(listener: () => void): () => void {
+/** Calls @p listener whenever the budget changes: a send is spent or the window frees one. */
+export function subscribeTokenBudget(listener: () => void): () => void {
   listeners.add(listener);
   return () => {
     listeners.delete(listener);
@@ -79,7 +80,7 @@ function subscribe(listener: () => void): () => void {
 
 /** The live remaining budget, re-rendering as sends are spent and as the window frees them. */
 export function useTokenBudgetRemaining(): number {
-  return useSyncExternalStore(subscribe, () => tokenBudgetRemaining());
+  return useSyncExternalStore(subscribeTokenBudget, () => tokenBudgetRemaining());
 }
 
 /** Test hook: forget every send. */

@@ -1,7 +1,7 @@
 
 import { evalLifeExpression } from '../../components/right-sidebar/PlayerInfoPanel/lifeExpression';
 import type { PromptState } from './gameDialogs.types';
-import { MAX_TOKEN_COUNT, tokenBudgetRemaining } from './tokenSendBudget';
+import { MAX_TOKEN_COUNT, subscribeTokenBudget, tokenBudgetRemaining } from './tokenSendBudget';
 import type { TFunction } from 'i18next';
 
 const INTEGER = /^-?\d+$/;
@@ -224,6 +224,8 @@ export function tokenCountPrompt(t: TFunction, { tokenName, initial, onSubmit }:
       // The shared send budget refills over the server's flood window: wait rather than send past it.
       return n > tokenBudgetRemaining() ? t('GamePrompt.token.wait') : null;
     },
+    // Clear the wait error once the budget refills, without another submit.
+    revalidateOn: subscribeTokenBudget,
     onSubmit: (value) => onSubmit(parseWhole(value)!),
   };
 }

@@ -12,6 +12,9 @@ import type {
 import { useBattlefieldCardOps, type UseBattlefieldCardOpsArgs } from './useBattlefieldCardOps';
 import { MAX_TOKEN_COUNT, takeTokenBudget } from '../../../hooks/dialogs/tokenSendBudget';
 
+const notice = vi.hoisted(() => vi.fn());
+vi.mock('../../../hooks/dialogs/useTokenShortfallNotice', () => ({ useTokenShortfallNotice: () => notice }));
+
 const bf = (id: string, extra: Partial<BattlefieldCardViewModel> = {}): BattlefieldCardViewModel => ({
   id,
   name: `Card ${id}`,
@@ -249,12 +252,14 @@ describe('useBattlefieldCardOps', () => {
   });
 
   it('sends create-all\'s tokens only within the shared flood-safe budget (#645)', () => {
+    notice.mockClear();
     takeTokenBudget(MAX_TOKEN_COUNT - 1);
     const { ops, props } = setup({
       cardMetaByName: new Map([['Card 10', { typeLine: 'Creature', related: [{ name: 'Soldier', count: '4', origin: 'related' }] }]]),
     });
     ops.forSelection()!.createRelatedTokens();
     expect(vi.mocked(props.cardCommands.createToken).mock.calls.map(([r]) => r.name)).toEqual(['Soldier']);
+    expect(notice).toHaveBeenCalledExactlyOnceWith(3);
   });
 
   it('asks for the count of the one related token create-all runs when it is "x"', () => {

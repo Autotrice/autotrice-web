@@ -190,8 +190,12 @@ describe('tokenCountPrompt', () => {
       takeTokenBudget(MAX_TOKEN_COUNT - 2);
       expect(prompt.validate?.('2')).toBeNull();
       expect(prompt.validate?.('3')).toBe('Wait a moment: tokens were just created');
+      const refilled = vi.fn();
+      const unsubscribe = prompt.revalidateOn!(refilled);
       vi.advanceTimersByTime(TOKEN_SEND_WINDOW_MS);
+      expect(refilled).toHaveBeenCalled();
       expect(prompt.validate?.('3')).toBeNull();
+      unsubscribe();
     } finally {
       vi.useRealTimers();
     }
