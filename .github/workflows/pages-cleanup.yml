@@ -1,33 +1,26 @@
-name: Pages Cleanup
+name: Pages cleanup
 
-# Deletes Cloudflare Pages preview deployments whose branch no longer exists
-# on GitHub. Production deployments are never listed, and a branch that still
-# exists keeps every one of its deployments, so its current preview stays live.
+# Deletes Cloudflare Pages preview deployments whose git branch no longer
+# exists on origin. Production deployments, and deployments with no branch in
+# their trigger metadata, are always kept.
 #
-# Uses the prod environment's CLOUDFLARE_API_TOKEN secret (Pages: Edit) and
-# CLOUDFLARE_ACCOUNT_ID variable, the same credentials deploy.yml uses.
+# Uses the same credentials as deploy.yml: the `prod` environment holds the
+# CLOUDFLARE_API_TOKEN secret and the CLOUDFLARE_ACCOUNT_ID / PAGES_PROJECT
+# variables.
 #
-# `delete`, `schedule` and `workflow_dispatch` only fire from the default
-# branch's copy of this file. A pull request that changes this file runs it as
-# a dry run, so the counts can be checked before it lands.
+# Branch deletes and the daily schedule are real runs. A manual run is a dry
+# run unless `dry_run` is unticked.
 
 on:
   delete:
   schedule:
-    - cron: "17 9 * * *"
+    - cron: "37 4 * * *"
   workflow_dispatch:
     inputs:
       dry_run:
-        description: "Only list what would be deleted"
+        description: "Only report what would be deleted"
         type: boolean
         default: true
-      project:
-        description: "Cloudflare Pages project"
-        type: string
-        default: autotrice
-  pull_request:
-    paths:
-      - .github/workflows/pages-cleanup.yml
 
 permissions:
   contents: read
@@ -39,83 +32,106 @@ concurrency:
 jobs:
   cleanup:
     name: Delete previews of deleted branches
-    # A branch delete event fires for tags too; only branches have previews.
     if: ${{ github.event_name != 'delete' || github.event.ref_type == 'branch' }}
     environment: prod
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-      PROJECT: ${{ inputs.project || 'autotrice' }}
-      # Only a manual run with dry_run unticked deletes on demand; pull
-      # requests always dry-run.
-      DRY_RUN: ${{ github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
-      GH_TOKEN: ${{ github.token }}
-      REPO: ${{ github.repository }}
     steps:
-      - name: Delete stale preview deployments
+      - name: List live branches
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          api="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/$PROJECT"
-          auth=(-H "Authorization: Bearer $CLOUDFLARE_API_TOKEN")
+          git ls-remote --heads "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+            | sed 's#^[0-9a-f]*[[:space:]]*refs/heads/##' | sort -u > "$RUNNER_TEMP/branches.txt"
+          if [ ! -s "$RUNNER_TEMP/branches.txt" ]; then
+            echo "::error::git ls-remote returned no branches; refusing to delete anything"
+            exit 1
+          fi
+          echo "$(wc -l < "$RUNNER_TEMP/branches.txt") live branches"
 
-          # Branches that still exist. An empty or failed listing would mark
-          # every preview stale, so stop instead.
-          git ls-remote --heads "https://x-access-token:$GH_TOKEN@github.com/$REPO.git" \
-            | sed 's#.*refs/heads/##' | sort -u > live-branches.txt
-          if [ ! -s live-branches.txt ]; then
-            echo "::error::No branches listed for $REPO; refusing to clean up" >&2
+      - name: Delete previews of branches that are gone
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          PAGES_PROJECT: ${{ vars.PAGES_PROJECT }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}
+        run: |
+          set -euo pipefail
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ] || [ -z "$PAGES_PROJECT" ]; then
+            echo "::error::CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID and PAGES_PROJECT must be set in the prod environment"
             exit 1
           fi
 
-          # The project's current production and latest deployments are never
-          # deleted, whatever their branch says.
-          project="$(curl -fsS "${auth[@]}" "$api")"
-          keep="$(jq -r '[.result.canonical_deployment.id, .result.latest_deployment.id] | map(select(.)) | join(" ")' <<<"$project")"
+          base="https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/pages/projects/${PAGES_PROJECT}/deployments"
+          # The token goes in a header file so it never appears on a command line.
+          auth="$RUNNER_TEMP/cf-auth"
+          printf 'Authorization: Bearer %s\n' "$CLOUDFLARE_API_TOKEN" > "$auth"
+          chmod 600 "$auth"
+          trap 'rm -f "$auth"' EXIT
 
-          # Collect every preview deployment before deleting any, so deletes
-          # don't shift the pages being read.
-          : > previews.tsv
+          # Collect every preview deployment before deleting, so deletes don't
+          # shift the pages under us.
+          all="$RUNNER_TEMP/deployments.jsonl"
+          : > "$all"
           page=1
           while :; do
-            resp="$(curl -fsS "${auth[@]}" "$api/deployments?env=preview&page=$page&per_page=25")"
-            jq -e '.success' <<<"$resp" > /dev/null
+            resp="$(curl -sS --max-time 30 -H @"$auth" "${base}?env=preview&page=${page}&per_page=25")" || {
+              echo "::error::Listing deployments (page $page) failed"; exit 1; }
+            if [ "$(jq -r '.success' <<<"$resp")" != "true" ]; then
+              echo "::error::Cloudflare API error listing page $page: $(jq -c '.errors' <<<"$resp")"
+              exit 1
+            fi
             count="$(jq '.result | length' <<<"$resp")"
             [ "$count" -eq 0 ] && break
-            jq -r '.result[] | select(.environment == "preview")
-              | [.id, (.deployment_trigger.metadata.branch // ""), .created_on, .url] | @tsv' <<<"$resp" >> previews.tsv
-            total="$(jq '.result_info.total_pages // 0' <<<"$resp")"
-            [ "$total" -gt 0 ] && [ "$page" -ge "$total" ] && break
+            jq -c '.result[] | {id, environment, branch: (.deployment_trigger.metadata.branch // "")}' <<<"$resp" >> "$all"
             page=$((page + 1))
           done
 
-          stale=0; kept=0; nobranch=0; deleted=0; failed=0
-          while IFS=$'\t' read -r id branch created url; do
-            if [ -z "$branch" ]; then nobranch=$((nobranch + 1)); continue; fi
-            if grep -qxF -- "$branch" live-branches.txt || [[ " $keep " == *" $id "* ]]; then
-              kept=$((kept + 1)); continue
-            fi
-            stale=$((stale + 1))
-            if [ "$DRY_RUN" = "true" ]; then
-              echo "would delete $id ($branch, $created) $url"
+          kept=0; deleted=0; failed=0
+          declare -A per_branch=()
+          declare -A per_branch_failed=()
+          while IFS= read -r d; do
+            id="$(jq -r '.id' <<<"$d")"
+            env_name="$(jq -r '.environment' <<<"$d")"
+            branch="$(jq -r '.branch' <<<"$d")"
+            if [ "$env_name" = "production" ] || [ -z "$branch" ] || grep -qxF -- "$branch" "$RUNNER_TEMP/branches.txt"; then
+              kept=$((kept + 1))
               continue
             fi
-            if curl -fsS -X DELETE "${auth[@]}" "$api/deployments/$id?force=true" > /dev/null; then
-              deleted=$((deleted + 1)); echo "deleted $id ($branch)"
+            if [ "$DRY_RUN" = "true" ]; then
+              echo "Would delete $id ($branch)"
             else
-              failed=$((failed + 1)); echo "::warning::could not delete $id ($branch)"
+              resp="$(curl -sS --max-time 30 -X DELETE -H @"$auth" "${base}/${id}?force=true" || true)"
+              [ -n "$resp" ] || resp='{}'
+              if [ "$(jq -r '.success' <<<"$resp" 2>/dev/null || true)" != "true" ]; then
+                echo "::warning::Deleting $id ($branch) failed: $(jq -c '.errors' <<<"$resp" 2>/dev/null || echo 'unreadable response')"
+                failed=$((failed + 1))
+                per_branch_failed[$branch]=$(( ${per_branch_failed[$branch]:-0} + 1 ))
+                continue
+              fi
+              echo "Deleted $id ($branch)"
             fi
-          done < previews.tsv
+            deleted=$((deleted + 1))
+            per_branch[$branch]=$(( ${per_branch[$branch]:-0} + 1 ))
+          done < "$all"
 
-          total_previews="$(wc -l < previews.tsv)"
-          gone="$(cut -f2 previews.tsv | grep -v '^$' | sort -u | grep -vxFf live-branches.txt | wc -l || true)"
+          verb="Deleted"; [ "$DRY_RUN" = "true" ] && verb="Would delete"
           {
-            echo "### Pages cleanup: \`$PROJECT\` (dry run: $DRY_RUN)"
-            echo "- Preview deployments: $total_previews"
-            echo "- On live branches (kept): $kept"
-            echo "- Without a branch (skipped): $nobranch"
-            echo "- On deleted branches: $stale, across $gone branches"
-            echo "- Deleted: $deleted, failed: $failed"
-          } | tee -a "$GITHUB_STEP_SUMMARY"
-          [ "$failed" -eq 0 ]
+            if [ "$DRY_RUN" = "true" ]; then echo "## Pages preview cleanup (dry run)"; else echo "## Pages preview cleanup"; fi
+            echo
+            echo "- Kept: $kept"
+            echo "- $verb: $deleted"
+            if [ "$failed" -gt 0 ]; then echo "- Failed: $failed"; fi
+            if [ "${#per_branch[@]}" -gt 0 ] || [ "${#per_branch_failed[@]}" -gt 0 ]; then
+              echo
+              echo "| Branch | $verb | Failed |"
+              echo "| --- | --- | --- |"
+              for b in $(printf '%s\n' "${!per_branch[@]}" "${!per_branch_failed[@]}" | sort -u); do
+                echo "| \`$b\` | ${per_branch[$b]:-0} | ${per_branch_failed[$b]:-0} |"
+              done
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "$failed" -gt 0 ]; then
+            echo "::warning::$failed deployment(s) could not be deleted"
+          fi
