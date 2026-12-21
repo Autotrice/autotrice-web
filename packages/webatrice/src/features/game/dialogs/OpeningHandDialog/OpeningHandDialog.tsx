@@ -166,7 +166,7 @@ export default function OpeningHandDialog() {
       handleClose={keep}
       title={t('OpeningHandDialog.title')}
       description={t('OpeningHandDialog.description')}
-      maxWidth="max-w-xl"
+      size="lg"
       footer={view === 'draw' ? (
         <>
           <button type="button" onClick={keep} className={SECONDARY_BUTTON}>

@@ -131,7 +131,7 @@ export default function MoveCardsDialog({
       isOpen
       handleClose={onCancel}
       title={t('MoveCardsDialog.title', { count: source.cards.length, name: request.name })}
-      maxWidth="max-w-sm"
+      size="sm"
       returnFocusTo={cardFocusFallback}
       footer={(
         <>

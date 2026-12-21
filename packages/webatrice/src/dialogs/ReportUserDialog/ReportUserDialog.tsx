@@ -114,7 +114,7 @@ export default function ReportUserDialog({ request, onClose }: ReportUserDialogP
         isOpen
         title={t('ReportUserDialog.title')}
         handleClose={busy ? undefined : onClose}
-        maxWidth="max-w-xl"
+        size="lg"
       >
         <form className="flex flex-col gap-3" onSubmit={onValid} noValidate>
           <p className="text-xs text-text-muted">{t('ReportUserDialog.info')}</p>

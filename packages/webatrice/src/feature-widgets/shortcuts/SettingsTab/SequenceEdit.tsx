@@ -51,7 +51,7 @@ const SequenceEdit = ({ actionId, onClose }: SequenceEditProps) => {
       handleClose={onClose}
       title={t(`ShortcutsTab.action.${actionId}`)}
       description={t('ShortcutsTab.recording')}
-      maxWidth="max-w-sm"
+      size="sm"
       footer={(
         <>
           <button
