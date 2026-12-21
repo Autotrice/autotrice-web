@@ -28,7 +28,7 @@ describe('integration: private chat history', () => {
   it('ignores a history page that lands before the local user is known', () => {
     const store = createStore();
     const response = attachResponseHandlers(store);
-    response.session.privateChatHistoryListed?.('bob', historyPage([historyEntry(10, 'bob', 'early')], true));
+    response.session.privateChatHistoryListed!('bob', historyPage([historyEntry(10, 'bob', 'early')], true));
     expect(store.getState().server.messages.bob).toBeUndefined();
     expect(server.Selectors.getPrivateChatHistory(store.getState(), 'bob')).toBeUndefined();
   });
@@ -57,7 +57,7 @@ describe('integration: private chat history', () => {
       { id: expect.any(Number), kind: 'chatFlood', position: 1 },
     ]);
 
-    response.session.privateChatHistoryListed?.('bob', historyPage([
+    response.session.privateChatHistoryListed!('bob', historyPage([
       historyEntry(10, 'bob', 'hello'),
       historyEntry(20, 'alice', 'reply'),
       historyEntry(30, 'bob', 'live'),
@@ -82,13 +82,13 @@ describe('integration: private chat history', () => {
     expect(server.Selectors.getPrivateChatHistory(store.getState(), 'bob')).toEqual({
       state: 'loading', hasMore: true, oldestTime: 10,
     });
-    response.session.privateChatHistoryListed?.('bob', historyPage([], false));
+    response.session.privateChatHistoryListed!('bob', historyPage([], false));
     expect(store.getState().server.messages.bob).toHaveLength(3);
     expect(server.Selectors.getPrivateChatHistory(store.getState(), 'bob')).toEqual({
       state: 'loaded', hasMore: false, oldestTime: 10,
     });
 
-    response.session.privateChatHistoryUnavailable?.('bob', Code.RespContextError);
+    response.session.privateChatHistoryUnavailable!('bob', Code.RespContextError);
     expect(server.Selectors.getPrivateChatHistory(store.getState(), 'bob')).toEqual({
       state: 'unavailable', hasMore: false, oldestTime: 10, responseCode: Code.RespContextError,
     });
@@ -102,7 +102,7 @@ describe('integration: private chat history', () => {
 
   it('marks history unavailable for a peer that was never paged', () => {
     const { store, response } = loggedInAs('alice');
-    response.session.privateChatHistoryUnavailable?.('carol', Code.RespContextError);
+    response.session.privateChatHistoryUnavailable!('carol', Code.RespContextError);
     expect(server.Selectors.getPrivateChatHistory(store.getState(), 'carol')).toEqual({
       state: 'unavailable', hasMore: false, oldestTime: 0, responseCode: Code.RespContextError,
     });
@@ -116,7 +116,7 @@ describe('integration: private chat history', () => {
         senderName: 'bob', receiverName: 'alice', message: `live ${i}`,
       }));
     }
-    response.session.privateChatHistoryListed?.('bob', historyPage([
+    response.session.privateChatHistoryListed!('bob', historyPage([
       historyEntry(1, 'bob', 'dropped'),
       historyEntry(2, 'bob', 'kept'),
     ], true));
@@ -128,7 +128,7 @@ describe('integration: private chat history', () => {
       state: 'loaded', hasMore: true, oldestTime: 1,
     });
 
-    response.session.privateChatHistoryListed?.('bob', historyPage([historyEntry(0, 'bob', 'no room')], false));
+    response.session.privateChatHistoryListed!('bob', historyPage([historyEntry(0, 'bob', 'no room')], false));
     expect(store.getState().server.messages.bob).toBe(afterFirst);
     expect(server.Selectors.getPrivateChatHistory(store.getState(), 'bob')).toEqual({
       state: 'loaded', hasMore: false, oldestTime: 1,
@@ -209,16 +209,16 @@ describe('integration: server selectors', () => {
     expect(server.Selectors.getSupportsServerIcon(state)).toBe(true);
     expect(server.Selectors.getServerIconHash(state)).toBe('abc');
 
-    response.session.serverIcon?.({ hash: 'abc', image: new Uint8Array([1, 2, 3]) });
+    response.session.serverIcon!({ hash: 'abc', image: new Uint8Array([1, 2, 3]) });
     expect(server.Selectors.getServerIcon(store.getState())).toEqual({ hash: 'abc', dataUrl: 'data:image/png;base64,AQID' });
     response.session.updateInfo('Srv', '2.9', true, true, true, true, 'abc');
     expect(server.Selectors.getServerIcon(store.getState())).toEqual({ hash: 'abc', dataUrl: 'data:image/png;base64,AQID' });
     response.session.updateInfo('Srv', '2.9', true, true, true, true, 'def');
     expect(server.Selectors.getServerIcon(store.getState())).toBeNull();
 
-    response.session.serverIcon?.({ hash: 'def', url: 'https://icon.example/def.png' });
+    response.session.serverIcon!({ hash: 'def', url: 'https://icon.example/def.png' });
     expect(server.Selectors.getServerIcon(store.getState())).toEqual({ hash: 'def', dataUrl: 'https://icon.example/def.png' });
-    response.session.serverIcon?.({ hash: '' });
+    response.session.serverIcon!({ hash: '' });
     state = store.getState();
     expect(server.Selectors.getServerIcon(state)).toBeNull();
     expect(server.Selectors.getServerIconHash(state)).toBe('');
@@ -277,7 +277,7 @@ describe('integration: server selectors', () => {
     expect(server.Selectors.getWarnHistoryByUser(store.getState(), 'troll')).toEqual(warnings);
     expect(server.Selectors.getAdminNotesByUser(store.getState(), 'troll')).toBe('watch closely');
 
-    response.session.deckHistoryListed?.(42, create(Data.Response_DeckHistoryListSchema, {}));
+    response.session.deckHistoryListed!(42, create(Data.Response_DeckHistoryListSchema, {}));
     expect(server.Selectors.getDeckHistory(store.getState(), 42)).toEqual({ deckId: 42, versions: [] });
     expect(server.Selectors.getDeckHistory(store.getState(), 7)).toBeNull();
 
