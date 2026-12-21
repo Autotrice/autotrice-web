@@ -21,7 +21,7 @@ export interface ActivateTarget {
 }
 
 /** A cost that is only one loyalty token (`AddCounter<1/LOYALTY>`, `SubCounter<X/LOYALTY>`): the server always pays it. */
-const LOYALTY_ONLY_COST = /^(?:AddCounter|SubCounter)<[^<>]*\/LOYALTY>$/;
+export const LOYALTY_ONLY_COST = /^(?:AddCounter|SubCounter)<[^<>]*\/LOYALTY>$/;
 
 /**
  * True when a Forge `Cost$` string charges the mana X (`X T`, `2 X`, `X X`), which

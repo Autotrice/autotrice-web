@@ -16,15 +16,39 @@ export interface RadialCardRef {
 export interface RadialSource {
   /** Orbs for this card, or null (or empty) when this source has nothing for it. */
   options: (card: RadialCardRef) => RadialOffer | null;
+  /** Options that arrive from the server after the pop-out has opened (shown after the first source's own). */
+  deferred?: DeferredRadialOptions;
   /** The player released on (or clicked) one of this source's enabled orbs. A returned step is asked next, in the same pop-out. */
   onCommit: (card: RadialCardRef, option: RadialOption) => RadialCommitResult;
 }
+
+/**
+ * Options that need a server answer (a card's activated abilities). The pop-out opens at once with a single disabled
+ * "loading" chip after whatever the other sources offer, fires `load` once, then swaps the answer in.
+ */
+export interface DeferredRadialOptions {
+  /** Cheap and query-free: could this card have options once loaded? Runs on every press, so it must not ask the server. */
+  applies: (card: RadialCardRef) => boolean;
+  /** Text of the disabled chip shown until the answer arrives. */
+  loadingLabel: string;
+  /** Asks for the options; null (or none) when the card has nothing. Called only after the pop-out has opened. */
+  load: (card: RadialCardRef) => Promise<RadialOffer | null>;
+  /** The player picked one of the loaded options. */
+  onCommit: (card: RadialCardRef, option: RadialOption) => RadialCommitResult;
+}
+
+/** Id of the disabled chip shown while deferred options load. */
+export const RADIAL_LOADING_ID = '__loading';
 
 export interface ResolvedRadialSource {
   source: RadialSource;
   options: RadialOption[];
   /** What the first step asks, when the source says. */
   caption?: string;
+  /** How many of `options` are real (the rest is the loading chip). */
+  primaryCount: number;
+  /** Options still to load for this card; the loading chip is last in `options`. */
+  deferred?: DeferredRadialOptions;
 }
 
 export interface RadialSourceRegistry {
@@ -47,14 +71,36 @@ export function createRadialSourceRegistry(): RadialSourceRegistry {
       };
     },
     resolve: (card) => {
+      let primary: ResolvedRadialSource | null = null;
       for (const source of sources) {
         const offer = source.options(card);
         const step = offer ? asRadialStep(offer) : null;
         if (step && step.options.length > 0) {
-          return { source, options: step.options, ...(step.caption ? { caption: step.caption } : {}) };
+          primary = {
+            source,
+            options: step.options,
+            primaryCount: step.options.length,
+            ...(step.caption ? { caption: step.caption } : {}),
+          };
+          break;
         }
       }
-      return null;
+      const deferredSource = sources.find((source) => source.deferred?.applies(card));
+      const deferred = deferredSource?.deferred;
+      if (!deferredSource || !deferred) {
+        return primary;
+      }
+      const loading: RadialOption = {
+        id: RADIAL_LOADING_ID,
+        label: deferred.loadingLabel,
+        icon: null,
+        chip: true,
+        disabled: true,
+      };
+      if (primary) {
+        return { ...primary, options: [...primary.options, loading], deferred };
+      }
+      return { source: deferredSource, options: [loading], primaryCount: 0, deferred };
     },
   };
 }

@@ -1,0 +1,130 @@
+import { useCallback, useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
+import { AlertTriangle } from 'lucide-react';
+
+import { ZoneName, type CardAbility } from '@autotrice/sockatrice';
+import { games } from '@autotrice/data';
+import { useAppSelector } from '@app/store';
+import { usePushToast } from '@app/components';
+
+import { costHasXMana, LOYALTY_ONLY_COST } from '../../../context-menus/SeatCardMenus/useActivateEntries';
+import { xCostPrompt } from '../../../../hooks/dialogs/seatPrompts';
+import { supportsCardSupportQuery } from '../../../CardPreviewPane/CardSupportBadge';
+import { useActivateAbilityCommands } from '../../GameBoardCell/useActivateAbilityCommands';
+import { useCardSupportQuery } from '../../GameBoardCell/useCardSupportCommands';
+import { useGameDialogsContext } from '../../GameDialogsContext';
+import { useGameId } from '../../GameIdContext';
+import { useGameReadOnly } from '../../GameReadOnlyContext';
+import type { BattlefieldCardViewModel } from '../../PlayerBoard/playerBoard.types';
+import { abilityHasNonTapCost } from '../../PlayerBoard/useTapActivatedAbility';
+import { useRegisterRadialSource } from '../activation/RadialGestureContext';
+import type { RadialCardRef, RadialSource } from '../activation/radialSources';
+import { abilityRadialOptions, type AbilityRadialOption } from './abilityRadialOptions';
+
+export interface UseAbilityRadialSourceArgs {
+  playerId: number;
+  /** The seat is the local player's and they may act. */
+  enabled: boolean;
+  /** The seat's own battlefield cards. */
+  battlefield: readonly (BattlefieldCardViewModel & { ownerPlayerId?: number })[];
+}
+
+/**
+ * Offers a permanent's activated abilities in its pop-out as text chips. The list comes from the same server query
+ * the context menu uses (`Command_QueryCardSupport` by card id), asked once when the pop-out opens for the card,
+ * never per rendered card; a pick sends the same `activateAbility` command as the menu's "Activate:" entry.
+ * An X in the cost is asked with the existing X prompt, and a mode choice arrives from the server after the command.
+ */
+export function useAbilityRadialSource({ playerId, enabled, battlefield }: UseAbilityRadialSourceArgs): void {
+  const { t } = useTranslation();
+  const gameId = useGameId();
+  const readOnly = useGameReadOnly();
+  const pushToast = usePushToast();
+  const { openPrompt } = useGameDialogsContext();
+  const queryCardSupport = useCardSupportQuery();
+  const commands = useActivateAbilityCommands(gameId);
+  const automateCardEffects = useAppSelector((state) =>
+    gameId != null ? games.Selectors.getGame(state, gameId)?.info.automateCardEffects ?? false : false,
+  );
+  const rulesCapabilities = useAppSelector((state) =>
+    gameId != null ? games.Selectors.getGame(state, gameId)?.info.rulesCapabilities : undefined,
+  );
+  const active = enabled && !readOnly && automateCardEffects && supportsCardSupportQuery(rulesCapabilities)
+    && gameId != null && !!queryCardSupport;
+
+  const cardFor = useCallback((ref: RadialCardRef) => (ref.zone === ZoneName.TABLE && ref.playerId === playerId
+    ? battlefield.find((c) => Number(c.id) === ref.cardId && (c.ownerPlayerId ?? playerId) === playerId)
+    : undefined), [battlefield, playerId]);
+
+  const activate = useCallback((card: BattlefieldCardViewModel, ability: CardAbility, payCost: boolean, x?: number) => {
+    commands?.activateAbility({
+      cardId: Number(card.id),
+      abilityIndex: ability.index,
+      ...(ability.abilityKey !== '' ? { abilityKey: ability.abilityKey } : {}),
+      ...(payCost ? { payCost: true } : {}),
+      ...(x !== undefined ? { x } : {}),
+    }, (result) => {
+      if (result.status === 'activated') {
+        return;
+      }
+      if (result.status === 'unsupported' || result.failure !== undefined) {
+        pushToast(t('CardMenu.activateFailed', { card: card.name }), {
+          severity: 'warning',
+          icon: AlertTriangle,
+          sessionScoped: true,
+        });
+      }
+    });
+  }, [commands, pushToast, t]);
+
+  const source = useMemo<RadialSource | null>(() => {
+    if (!active || !queryCardSupport || gameId == null) {
+      return null;
+    }
+    return {
+      options: () => null,
+      onCommit: () => undefined,
+      deferred: {
+        applies: (ref) => {
+          const card = cardFor(ref);
+          return !!card && !card.faceDown;
+        },
+        loadingLabel: t('AbilityRadial.loading'),
+        load: async (ref) => {
+          const card = cardFor(ref);
+          if (!card || card.faceDown) {
+            return null;
+          }
+          const base = { cardName: card.name, cardId: ref.cardId };
+          let support = await queryCardSupport(gameId, base);
+          // A multi-face card needs the face; the battlefield name is the face showing.
+          if (support && support.abilities.length === 0 && support.faceNames.length > 1) {
+            support = await queryCardSupport(gameId, { ...base, faceName: card.name });
+          }
+          const options = abilityRadialOptions(support?.abilities ?? [], t);
+          return options.length > 0 ? options : null;
+        },
+        onCommit: (ref, option) => {
+          const card = cardFor(ref);
+          const ability = (option as AbilityRadialOption).ability;
+          if (!card || !ability) {
+            return;
+          }
+          // A cost beyond tapping is charged by the server only when asked (payCost), as for the context menu.
+          if (!abilityHasNonTapCost(ability.cost) || LOYALTY_ONLY_COST.test(ability.cost.trim())) {
+            activate(card, ability, false);
+          } else if (costHasXMana(ability.cost)) {
+            openPrompt(xCostPrompt(t, {
+              cardName: card.name,
+              abilityText: ability.text || ability.cost || String(ability.index),
+              onSubmit: (x) => activate(card, ability, true, x),
+            }));
+          } else {
+            activate(card, ability, true);
+          }
+        },
+      },
+    };
+  }, [active, queryCardSupport, gameId, cardFor, activate, openPrompt, t]);
+  useRegisterRadialSource(source);
+}

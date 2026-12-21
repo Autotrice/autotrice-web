@@ -134,6 +134,12 @@ export interface RadialMenuController<TCard> {
   back: () => void;
   /** Closes without picking anything. */
   cancel: () => void;
+  /**
+   * Swaps the options of the first step for `options` once an answer that was awaited arrives (activated abilities).
+   * Ignored unless the menu opened as `openId` is still showing its first step, so a card that closed, changed or moved
+   * on before the answer arrived never gets a late one. No options closes the menu.
+   */
+  replaceOptions: (openId: number, options: RadialOption[]) => void;
   /** The session as of now, before React renders it (for gesture listeners reading it between renders). */
   getSession: () => RadialMenuSession<TCard> | null;
 }

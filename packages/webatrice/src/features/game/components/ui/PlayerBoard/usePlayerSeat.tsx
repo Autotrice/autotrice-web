@@ -69,6 +69,7 @@ import { useTapActivatedAbility } from './useTapActivatedAbility';
 import { useSagaOffers } from './useSagaOffers';
 import { useLandSearch } from './useLandSearch';
 import { useLandRadialMana } from '../RadialMenu/lands';
+import { useAbilityRadialSource } from '../RadialMenu/abilities/useAbilityRadialSource';
 import { useRegisterRadialSource } from '../RadialMenu/activation/RadialGestureContext';
 import type { RadialCardRef, RadialSource } from '../RadialMenu/activation/radialSources';
 
@@ -640,6 +641,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     };
   }, [landRadialMana, playerId]);
   useRegisterRadialSource(landRadialSource);
+  useAbilityRadialSource({ playerId, enabled: isSelf && model.permissions.canAct, battlefield: battlefieldDisplayList });
 
   const { onCardClick, onCardDoubleClick, onCardActivate } = useSeatClickToPlay({
     canAct: model.permissions.canAct,
