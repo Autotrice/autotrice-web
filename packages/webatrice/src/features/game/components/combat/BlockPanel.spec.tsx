@@ -118,7 +118,7 @@ describe('BlockPanel', () => {
     fireEvent.click(wall, { clientX: 46, clientY: 47 });
     expect(game.declareBlocker).toHaveBeenCalledWith(1, expect.objectContaining({
       cardId: 7, attackerPlayerId: 2, attackerCardId: 3,
-    }), { onSuccess: expect.any(Function) });
+    }));
   });
 
   it('removes one of my blockers from its chip', () => {
@@ -131,11 +131,7 @@ describe('BlockPanel', () => {
   it('No blocks confirms the blocks with none declared', () => {
     const game = renderPanel([atk(3, 1)]);
     fireEvent.click(screen.getByTestId('block-none'));
-    expect(game.confirmCombat).toHaveBeenCalledWith(
-      1,
-      { step: Command_ConfirmCombat_Step.BLOCKERS, unconfirm: false, force: false },
-      { onSuccess: expect.any(Function) },
-    );
+    expect(game.confirmCombat).toHaveBeenCalledWith(1, { step: Command_ConfirmCombat_Step.BLOCKERS, unconfirm: false, force: false });
   });
 
   it('is hidden once the local blocks are confirmed', () => {

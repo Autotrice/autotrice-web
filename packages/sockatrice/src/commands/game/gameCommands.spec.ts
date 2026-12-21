@@ -520,22 +520,6 @@ describe('Game commands — delegate to WebClient.instance.protobuf.sendGameComm
     );
   });
 
-  it('declareBlocker, declareAttacker and confirmCombat forward command options when given', () => {
-    const onSuccess = vi.fn();
-    declareBlocker(gameId, { cardId: 5, attackerPlayerId: 1, attackerCardId: 4 }, { onSuccess });
-    expect(WebClient.instance.protobuf.sendGameCommand).toHaveBeenLastCalledWith(
-      gameId, Command_DeclareBlocker_ext, expect.any(Object), { onSuccess }
-    );
-    declareAttacker(gameId, { cardId: 4, defenderPlayerId: 2, defenderCardId: -1 }, { onSuccess });
-    expect(WebClient.instance.protobuf.sendGameCommand).toHaveBeenLastCalledWith(
-      gameId, Command_DeclareAttacker_ext, expect.any(Object), { onSuccess }
-    );
-    confirmCombat(gameId, { step: Command_ConfirmCombat_Step.BLOCKERS }, { onSuccess });
-    expect(WebClient.instance.protobuf.sendGameCommand).toHaveBeenLastCalledWith(
-      gameId, Command_ConfirmCombat_ext, expect.any(Object), { onSuccess }
-    );
-  });
-
   it('confirmCombat sends the blockers step and force flag', () => {
     confirmCombat(gameId, { step: Command_ConfirmCombat_Step.BLOCKERS, force: true });
     expect(WebClient.instance.protobuf.sendGameCommand).toHaveBeenCalledWith(

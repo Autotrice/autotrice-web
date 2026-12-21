@@ -1,6 +1,5 @@
 import { create } from '@bufbuild/protobuf';
 import { Command_DeclareBlocker_ext, Command_DeclareBlockerSchema, type DeclareBlockerParams } from '../../generated';
-import type { CommandOptionsWithoutResponse } from '../../services/command-options';
 import { WebClient } from '../../WebClient';
 
 /**
@@ -8,15 +7,10 @@ import { WebClient } from '../../WebClient';
  * the creature out of combat with `remove`) in games with automated card effects. `force` declares
  * even though a check failed.
  */
-export function declareBlocker(
-  gameId: number,
-  params: DeclareBlockerParams,
-  options?: Omit<CommandOptionsWithoutResponse, 'judgeTargetId'>,
-): void {
-  const command = create(Command_DeclareBlockerSchema, params);
-  if (options) {
-    WebClient.instance.protobuf.sendGameCommand(gameId, Command_DeclareBlocker_ext, command, options);
-  } else {
-    WebClient.instance.protobuf.sendGameCommand(gameId, Command_DeclareBlocker_ext, command);
-  }
+export function declareBlocker(gameId: number, params: DeclareBlockerParams): void {
+  WebClient.instance.protobuf.sendGameCommand(
+    gameId,
+    Command_DeclareBlocker_ext,
+    create(Command_DeclareBlockerSchema, params)
+  );
 }

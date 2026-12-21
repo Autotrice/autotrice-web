@@ -103,11 +103,7 @@ describe('CombatBar', () => {
       const { game } = blockStep(ON_ME);
       expect(screen.getByTestId('combat-blocker-count')).toHaveTextContent('1 blocker');
       fireEvent.click(screen.getByTestId('combat-confirm-blocks'));
-      expect(game.confirmCombat).toHaveBeenCalledWith(
-        1,
-        { step: Command_ConfirmCombat_Step.BLOCKERS, unconfirm: false, force: false },
-        { onSuccess: expect.any(Function) },
-      );
+      expect(game.confirmCombat).toHaveBeenCalledWith(1, { step: Command_ConfirmCombat_Step.BLOCKERS, unconfirm: false, force: false });
     });
 
     it('offers to undo confirmed blocks', () => {
@@ -133,11 +129,7 @@ describe('CombatBar', () => {
         expect(screen.getByTestId('combat-blocks-progress')).toHaveTextContent('1 of 2 defenders confirmed');
         expect(screen.getByTestId('combat-confirm-blocks')).toHaveTextContent('Confirm blocks');
         fireEvent.click(screen.getByTestId('combat-confirm-blocks'));
-        expect(game.confirmCombat).toHaveBeenCalledWith(
-          1,
-          { step: Command_ConfirmCombat_Step.BLOCKERS, unconfirm: false, force: false },
-          { onSuccess: expect.any(Function) },
-        );
+        expect(game.confirmCombat).toHaveBeenCalledWith(1, { step: Command_ConfirmCombat_Step.BLOCKERS, unconfirm: false, force: false });
       });
 
       it('the local defender can undo their own confirmation while the other is still deciding', () => {
