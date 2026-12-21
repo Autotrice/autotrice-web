@@ -16,6 +16,11 @@ import { useValidTargetsFailure } from './useValidTargetsFailure';
 
 /** Server status: OK. The legal lists are only meaningful for this status. */
 const STATUS_OK = 0;
+/**
+ * Server status: the spell has no targeted effect, such as a creature, artifact or other permanent
+ * spell. A definite answer that there is nothing to aim, not a failed check.
+ */
+const STATUS_NO_TARGETS = 2;
 const MODAL_DIALOG = '.MuiDialog-root';
 
 export interface UseAutoTargetOnCastArgs {
@@ -134,6 +139,9 @@ export function useAutoTargetOnCast({ gameId, pendingTarget, dragActive, readOnl
         { cardId, zone: ZoneName.STACK },
         (resp) => {
           if (!alive.current || mine !== token.current) {
+            return;
+          }
+          if (resp.status === STATUS_NO_TARGETS) {
             return;
           }
           if (resp.status !== STATUS_OK) {
