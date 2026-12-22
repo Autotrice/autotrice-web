@@ -67,9 +67,10 @@ const sentByRadial = new WeakSet<Event>();
 
 /**
  * Eats the browser's own events of `type` (capture phase, before React sees them) until the returned stop runs, the
- * next press starts, or (once `expire` is called) a short grace period passes.
+ * next press starts, or (once `expire` is called) a short grace period passes. With `untilNextPress`, any later press
+ * ends it, not only one in the grace period.
  */
-function swallow(type: 'contextmenu' | 'click') {
+function swallow(type: 'contextmenu' | 'click', untilNextPress = false) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const eat = (event: Event) => {
     if (!sentByRadial.has(event)) {
@@ -82,7 +83,7 @@ function swallow(type: 'contextmenu' | 'click') {
   };
   const onPress = (event: Event) => {
     // A press during the grace period starts something new; this guard is done.
-    if (timer !== undefined && event.type === 'pointerdown') {
+    if ((timer !== undefined || untilNextPress) && event.type === 'pointerdown') {
       stop();
     }
   };
@@ -246,6 +247,8 @@ export function useRadialGestures({
   // Left-click mode: the card the latest primary mouse press landed on. A click opens that card's menu, not whatever
   // card happens to be under the release.
   const leftPressRef = useRef<CardHit | null>(null);
+  // The press that dismissed a pop-out from the dimmed board: its click (or context menu) is eaten until it lifts.
+  const dismissPressRef = useRef<ReturnType<typeof swallow>[] | null>(null);
 
   const active = useCallback((want?: RadialActivationMode) => {
     const { enabled: on, mode: current, isBlocked: blocked } = live.current;
@@ -432,7 +435,7 @@ export function useRadialGestures({
     }
     // A card with a single option has nothing to choose: the click acts on it and no menu opens.
     const resolved = registry.resolve(hit.card);
-    if (resolved && resolved.primaryCount === 1) {
+    if (resolved && resolved.primaryCount === 1 && !resolved.source.confirmOption?.(resolved.options[0])) {
       const [only] = resolved.options;
       if (!only.disabled) {
         openSourceRef.current = resolved.source;
@@ -475,8 +478,18 @@ export function useRadialGestures({
       if (session && (openedByRef.current === 'click' || openedByRef.current === 'hover') && !target?.closest(RING_SELECTOR)) {
         if (primaryMouse && pressed && radialCardKey(pressed.card) === radialCardKey(session.card)) {
           closedByPressRef.current = radialCardKey(session.card);
+          cancel();
+        } else {
+          // The rest of the board is dimmed, so the pop-out is modal: a press there only dismisses it. It must not also
+          // tap a land, play a hand card, open another pop-out or start a drag under the dim.
+          event.preventDefault();
+          event.stopPropagation();
+          leftPressRef.current = null;
+          dismissPressRef.current?.forEach((guard) => guard.stop());
+          dismissPressRef.current = [swallow('click', true), swallow('contextmenu', true)];
+          cancel();
+          return;
         }
-        cancel();
       }
       if (event.pointerType !== 'touch') {
         return;
@@ -604,6 +617,11 @@ export function useRadialGestures({
     };
 
     const onPointerUp = (event: PointerEvent) => {
+      const dismissed = dismissPressRef.current;
+      if (dismissed) {
+        dismissPressRef.current = null;
+        dismissed.forEach((guard) => guard.expire());
+      }
       const press = touchRef.current;
       if (!press || event.pointerId !== press.pointerId) {
         return;
@@ -668,6 +686,8 @@ export function useRadialGestures({
     hoverSpentRef.current = null;
     closedByPressRef.current = null;
     leftPressRef.current = null;
+    dismissPressRef.current?.forEach((guard) => guard.stop());
+    dismissPressRef.current = null;
     cancel();
     openedByRef.current = null;
   }, [endDrag, endTouch, cancel]);

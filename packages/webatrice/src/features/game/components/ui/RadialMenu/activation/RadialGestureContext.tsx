@@ -115,6 +115,7 @@ export function useRegisterRadialSource(source: RadialSource | null): void {
         onCommit: (card: RadialCardRef, option: RadialOption) => sourceRef.current?.deferred?.onCommit(card, option),
       } } : {}),
       onCommit: (card, option) => sourceRef.current?.onCommit(card, option),
+      confirmOption: (option) => sourceRef.current?.confirmOption?.(option) ?? false,
     });
   }, [registry, offering]);
 }
