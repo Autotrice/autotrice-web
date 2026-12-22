@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useStore } from 'react-redux';
+
+import { games } from '@autotrice/data';
+import type { RootState } from '@app/store';
 
 import type { ArrowTarget } from '../components/ui/PlayerBoard/playerBoard.types';
+import { useArrowDeleteCommands } from '../components/ui/GameBoardCell/useArrowDeleteCommands';
 import { useTargetCommandsFor } from '../components/ui/GameBoardCell/usePlayerTargetCommands';
 import { createPendingPointerStore, type PendingPointer, type PendingPointerStore } from './pendingPointerStore';
 import { planArrow, planAttach, sendArrowPlan, type ArrowPlan, type ArrowSource } from './arrowResolution';
@@ -8,6 +13,7 @@ import { arrowTargetAt } from './useArrowDrag';
 import { setTargetingMode } from './boardInteractionMode';
 import { ESCAPE_TARGETING, registerEscape } from './escapeStack';
 import { useGameAccess } from './useGameAccess';
+import type { ValidTargets } from './useValidTargets';
 
 export interface PendingTargetSource extends ArrowSource {
   name: string;
@@ -29,6 +35,8 @@ export type PendingTarget =
     max: number;
     /** Targets already sent for this pick. */
     picked: number;
+    /** Server-supplied valid-targets snapshot captured when the pick started. */
+    targets?: ValidTargets;
   }
   | { kind: 'attach'; source: PendingTargetSource; extraSourceIds: readonly number[] };
 
@@ -38,11 +46,19 @@ export interface PendingTargetPicker {
   /**
    * `accepts` limits the pick to some targets: any other click is left alone and the pick stays
    * active until an accepted target is picked or it is cancelled. `counts` is the server's target
-   * range (default one); a pick with `max` 0 never starts.
+   * range (default one); a pick with `max` 0 never starts. `targets` attaches the already-fetched
+   * valid-targets metadata so callers can avoid a duplicate query.
    */
-  startArrow(source: PendingTargetSource, accepts?: (target: ArrowTarget) => boolean, counts?: ArrowTargetCounts): void;
+  startArrow(
+    source: PendingTargetSource,
+    accepts?: (target: ArrowTarget) => boolean,
+    counts?: ArrowTargetCounts,
+    targets?: ValidTargets,
+  ): void;
   startAttach(source: PendingTargetSource, extraSourceIds?: readonly number[]): void;
   cancel(): void;
+  /** Deletes outgoing arrows from the active arrow pick source and resets `picked` to 0. */
+  clearPicked?(): void;
   /** Ends an arrow pick once it has at least its minimum targets; otherwise does nothing. */
   finish(): void;
   pick(target: ArrowTarget): boolean;
@@ -53,6 +69,8 @@ export interface PendingTargetPicker {
 export function usePendingTarget(gameId: number | undefined): PendingTargetPicker {
   const { localPlayerId } = useGameAccess(gameId);
   const targetCommandsFor = useTargetCommandsFor(gameId);
+  const store = useStore<RootState>();
+  const deleteArrow = useArrowDeleteCommands();
   const [pending, setPendingState] = useState<PendingTarget | null>(null);
   const [pointer] = useState(createPendingPointerStore);
   const pendingRef = useRef(pending);
@@ -140,17 +158,47 @@ export function usePendingTarget(gameId: number | undefined): PendingTargetPicke
       source: PendingTargetSource,
       accepts?: (target: ArrowTarget) => boolean,
       counts: ArrowTargetCounts = { min: 1, max: 1 },
+      targets?: ValidTargets,
     ) => {
       const min = Math.max(0, counts.min);
       const max = Math.max(min, counts.max);
       if (max === 0) {
         return;
       }
-      setPending({ kind: 'arrow', source, accepts, min, max, picked: 0 });
+      setPending({ kind: 'arrow', source, accepts, min, max, picked: 0, ...(targets ? { targets } : {}) });
     },
     startAttach: (source: PendingTargetSource, extraSourceIds: readonly number[] = []) =>
       setPending({ kind: 'attach', source, extraSourceIds }),
     cancel: () => setPending(null),
+    clearPicked: () => {
+      const current = pendingRef.current;
+      if (current?.kind !== 'arrow') {
+        return;
+      }
+      if (gameId != null) {
+        const state = store.getState();
+        const game = games.Selectors.getGame(state, gameId);
+        const { source } = current;
+        for (const pid of Object.keys(game?.players ?? {})) {
+          const arrows = games.Selectors.getArrows(state, gameId, Number(pid));
+          for (const [key, arrow] of Object.entries(arrows)) {
+            if (
+              arrow.startPlayerId === source.playerId
+              && arrow.startZone === source.zone
+              && arrow.startCardId === source.cardId
+            ) {
+              const arrowId = Number(key);
+              if (Number.isFinite(arrowId)) {
+                deleteArrow(gameId, arrowId);
+              }
+            }
+          }
+        }
+      }
+      if (current.picked !== 0) {
+        setPending({ ...current, picked: 0 });
+      }
+    },
     finish: () => {
       const current = pendingRef.current;
       if (current?.kind === 'arrow' && current.picked >= current.min) {
@@ -175,7 +223,7 @@ export function usePendingTarget(gameId: number | undefined): PendingTargetPicke
       }
       return true;
     },
-  }), [resolve, setPending]);
+  }), [resolve, setPending, gameId, store, deleteArrow]);
 
   return useMemo(() => ({ pending, pointer, ...actions }), [pending, pointer, actions]);
 }

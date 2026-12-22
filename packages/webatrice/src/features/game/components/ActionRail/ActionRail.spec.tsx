@@ -12,6 +12,7 @@ import { createMockWebClient, renderWithProviders } from '../../../../__test-uti
 import { buildSeatGameState } from '../../__test-utils__/seatFixtures';
 import { createPendingPointerStore } from '../../hooks/pendingPointerStore';
 import type { PendingTarget, PendingTargetPicker } from '../../hooks/usePendingTarget';
+import type { ValidTargets } from '../../hooks/useValidTargets';
 import ServerPromptDialog from '../../dialogs/ServerPromptDialog/ServerPromptDialog';
 import { GameIdProvider } from '../ui/GameIdContext';
 import { GameReadOnlyProvider } from '../ui/GameReadOnlyContext';
@@ -73,6 +74,7 @@ function pickerStub(pending: PendingTarget | null): PendingTargetPicker {
     startArrow: vi.fn(),
     startAttach: vi.fn(),
     cancel: vi.fn(),
+    clearPicked: vi.fn(),
     finish: vi.fn(),
     pick: vi.fn(() => false),
     pickArrowAt: vi.fn(() => false),
@@ -142,13 +144,34 @@ function renderRail(opts: RailOptions = {}) {
 
 const primary = () => screen.getByTestId('action-rail-primary');
 
-const arrowPick = (picked: number, min = 2, max = 3): PendingTarget => ({
-  kind: 'arrow',
-  source: { playerId: 1, zone: ZoneName.STACK, cardId: 50, name: 'Bolt' },
-  min,
-  max,
-  picked,
-});
+const arrowPick = (
+  picked: number,
+  min = 2,
+  max = 3,
+  promptText = '',
+): PendingTarget => {
+  const targets: ValidTargets | undefined = promptText
+    ? {
+      cardKeys: new Set(),
+      unknownCardKeys: new Set(),
+      playerKeys: new Set(),
+      wardCostsByCardKey: new Map(),
+      minTargets: min,
+      maxTargets: max,
+      promptText,
+      targetZones: [],
+      allowDuplicateTargets: false,
+    }
+    : undefined;
+  return {
+    kind: 'arrow',
+    source: { playerId: 1, zone: ZoneName.STACK, cardId: 50, name: 'Bolt' },
+    min,
+    max,
+    picked,
+    ...(targets ? { targets } : {}),
+  };
+};
 
 const NONE_MANA = { w: 0, u: 0, b: 0, r: 0, g: 0, c: 0 };
 
@@ -436,25 +459,53 @@ describe('ActionRail', () => {
     expect(onChoose).toHaveBeenCalledWith(0);
   });
 
-  it('shows a multi-target pick with Done disabled below the minimum', () => {
+  it('shows a multi-target pick with Done disabled below the minimum and Clear disabled at zero', () => {
     renderRail({ pending: arrowPick(1) });
     expect(screen.getByTestId('target-pick-bar')).toBeInTheDocument();
     expect(screen.getByTestId('target-pick-done')).toBeDisabled();
+    expect(screen.getByTestId('target-pick-clear')).toBeEnabled();
+    expect(screen.getByTestId('target-pick-progress')).toHaveTextContent('ActionRail.targetProgress');
+    cleanup();
+    renderRail({ pending: arrowPick(0) });
+    expect(screen.getByTestId('target-pick-clear')).toBeDisabled();
   });
 
-  it('enables Done at the minimum, finishes on Done and cancels on Skip', () => {
+  it('enables Done at the minimum, finishes on Done, clears on Clear, and cancels on Skip', () => {
     const { picker } = renderRail({ pending: arrowPick(2) });
     const done = screen.getByTestId('target-pick-done');
     expect(done).toBeEnabled();
     fireEvent.click(done);
     expect(picker.finish).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByTestId('target-pick-clear'));
+    expect(picker.clearPicked).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByTestId('target-pick-skip'));
     expect(picker.cancel).toHaveBeenCalledTimes(1);
   });
 
-  it('shows no target bar for a single-target pick', () => {
+  it('shows a single-target pick with prompt text and Skip only', () => {
+    const { picker } = renderRail({ pending: arrowPick(0, 1, 1, 'Choose target creature') });
+    expect(screen.getByTestId('target-pick-bar')).toBeInTheDocument();
+    expect(screen.getByTestId('target-pick-prompt')).toHaveTextContent('ActionRail.targetPrompt');
+    expect(screen.queryByTestId('target-pick-done')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('target-pick-clear')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('target-pick-progress')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('target-pick-skip'));
+    expect(picker.cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('falls back to i18n prompt when promptText is empty on a single-target pick', () => {
     renderRail({ pending: arrowPick(0, 1, 1) });
-    expect(screen.queryByTestId('target-pick-bar')).not.toBeInTheDocument();
+    expect(screen.getByTestId('target-pick-prompt')).toHaveTextContent('ActionRail.targetSingle');
+  });
+
+  it('shows optional targets (min 0) with up-to progress, Done, Clear, and Skip', () => {
+    renderRail({ pending: arrowPick(0, 0, 3, 'Choose up to 3 creatures') });
+    expect(screen.getByTestId('target-pick-bar')).toBeInTheDocument();
+    expect(screen.getByTestId('target-pick-prompt')).toHaveTextContent('ActionRail.targetPrompt');
+    expect(screen.getByTestId('target-pick-progress')).toHaveTextContent('ActionRail.targetProgressUpTo');
+    expect(screen.getByTestId('target-pick-done')).toBeEnabled();
+    expect(screen.getByTestId('target-pick-clear')).toBeDisabled();
+    expect(screen.getByTestId('target-pick-skip')).toBeEnabled();
   });
 
   it('shows no target bar when read-only', () => {

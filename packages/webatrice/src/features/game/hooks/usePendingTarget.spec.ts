@@ -1,6 +1,6 @@
 import { act, fireEvent } from '@testing-library/react';
 import { ZoneName } from '@autotrice/sockatrice';
-import { Phase } from '@autotrice/data';
+import { games, Phase } from '@autotrice/data';
 import { makeCard } from '@autotrice/data/testing';
 import { ArrowColor } from '@app/types';
 
@@ -9,6 +9,7 @@ import { createCardRegistry, makeCardKey } from '../utils/CardRegistry/CardRegis
 import { useArrowDrag } from './useArrowDrag';
 import { useGameSelection } from './useGameSelection';
 import { usePendingTarget, type PendingTargetSource } from './usePendingTarget';
+import type { ValidTargets } from './useValidTargets';
 
 vi.mock('../../../hooks/useSettings');
 
@@ -291,5 +292,66 @@ describe('usePendingTarget', () => {
 
     act(() => picker().cancel());
     expect(picker().pointer.get()).toBeNull();
+  });
+
+  it('stores optional valid-targets metadata on the pending arrow pick', () => {
+    const { picker } = renderPicker();
+    const targets: ValidTargets = {
+      cardKeys: new Set(['2-table-21']),
+      unknownCardKeys: new Set(),
+      playerKeys: new Set(),
+      wardCostsByCardKey: new Map(),
+      minTargets: 1,
+      maxTargets: 2,
+      promptText: 'Choose target creature',
+      targetZones: [ZoneName.TABLE],
+      allowDuplicateTargets: false,
+    };
+    act(() => picker().startArrow(BOLT, undefined, { min: 1, max: 2 }, targets));
+    expect(picker().pending).toMatchObject({ kind: 'arrow', targets });
+  });
+
+  it('clearPicked deletes only outgoing arrows from the active source and resets picked to 0', () => {
+    const { picker, game, store } = renderPicker();
+    act(() => {
+      store.dispatch(games.Actions.arrowCreated({
+        gameId: 1,
+        playerId: 1,
+        data: {
+          arrowInfo: {
+            id: 101,
+            startPlayerId: 1,
+            startZone: ZoneName.TABLE,
+            startCardId: 10,
+            targetPlayerId: 2,
+            targetZone: ZoneName.TABLE,
+            targetCardId: 21,
+          },
+        } as never,
+      }));
+      store.dispatch(games.Actions.arrowCreated({
+        gameId: 1,
+        playerId: 1,
+        data: {
+          arrowInfo: {
+            id: 102,
+            startPlayerId: 1,
+            startZone: ZoneName.TABLE,
+            startCardId: 99,
+            targetPlayerId: 2,
+            targetZone: ZoneName.TABLE,
+            targetCardId: 22,
+          },
+        } as never,
+      }));
+      picker().startArrow(BOLT, undefined, { min: 2, max: 3 });
+      picker().pick({ kind: 'card', playerId: 2, zone: ZoneName.TABLE, cardId: 21 });
+    });
+    expect(picker().pending).toMatchObject({ kind: 'arrow', picked: 1 });
+
+    act(() => picker().clearPicked?.());
+
+    expect(game.deleteArrow).toHaveBeenCalledExactlyOnceWith(1, { arrowId: 101 });
+    expect(picker().pending).toMatchObject({ kind: 'arrow', picked: 0 });
   });
 });

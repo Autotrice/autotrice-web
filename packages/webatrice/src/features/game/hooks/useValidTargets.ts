@@ -18,12 +18,22 @@ const STATUS_OK = 0;
 export interface ValidTargets {
   /** makeCardKey() of every card the server lists as a legal target. */
   cardKeys: ReadonlySet<string>;
+  /** makeCardKey() of every card the server could not rule in or out (e.g. Ward, Protection, missing script). */
+  unknownCardKeys: ReadonlySet<string>;
   /** makePlayerKey() of every player the server lists as a legal target. */
   playerKeys: ReadonlySet<string>;
+  /** Formatted Ward costs keyed by makeCardKey(), for opponent-controlled battlefield cards in legal_cards. */
+  wardCostsByCardKey: ReadonlyMap<string, readonly string[]>;
   /** Least number of targets the spell needs. */
   minTargets: number;
   /** Most number of targets it takes. */
   maxTargets: number;
+  /** Human-readable target prompt from the server (empty when absent). */
+  promptText: string;
+  /** Canonical zone names scanned for card targets (empty for player-only targeting). */
+  targetZones: readonly string[];
+  /** Whether the same object may be picked more than once for this targeting clause. */
+  allowDuplicateTargets: boolean;
 }
 
 /**
@@ -39,17 +49,34 @@ export function targetCountsFromResponse(resp: Response_ValidTargets): { minTarg
   return { minTargets, maxTargets: Math.max(minTargets, rawMax) };
 }
 
-/** Reduces a response to the keys to highlight. Non-OK answers and unknown cards highlight nothing. */
+/** Reduces a response to the keys and targeting metadata to highlight and display. Non-OK answers return null. */
 export function validTargetsFromResponse(resp: Response_ValidTargets): ValidTargets | null {
   if (resp.status !== STATUS_OK) {
     return null;
   }
   const { minTargets, maxTargets } = targetCountsFromResponse(resp);
+  const cardKeys = new Set<string>();
+  const wardCostsByCardKey = new Map<string, readonly string[]>();
+  for (const c of resp.legalCards ?? []) {
+    const key = makeCardKey(c.playerId, c.zone || ZoneName.TABLE, c.cardId);
+    cardKeys.add(key);
+    if (c.wardCosts && c.wardCosts.length > 0) {
+      wardCostsByCardKey.set(key, [...c.wardCosts]);
+    }
+  }
+  const unknownCardKeys = new Set(
+    (resp.unknownCards ?? []).map((c) => makeCardKey(c.playerId, c.zone || ZoneName.TABLE, c.cardId)),
+  );
   return {
-    cardKeys: new Set(resp.legalCards.map((c) => makeCardKey(c.playerId, c.zone || ZoneName.TABLE, c.cardId))),
-    playerKeys: new Set(resp.legalPlayerIds.map(makePlayerKey)),
+    cardKeys,
+    unknownCardKeys,
+    playerKeys: new Set((resp.legalPlayerIds ?? []).map(makePlayerKey)),
+    wardCostsByCardKey,
     minTargets,
     maxTargets,
+    promptText: resp.promptText ?? '',
+    targetZones: resp.targetZones ? [...resp.targetZones] : [],
+    allowDuplicateTargets: Boolean(resp.allowDuplicateTargets),
   };
 }
 
@@ -81,7 +108,11 @@ function useHoveredStackKey(): string | null {
  * it) or hovered on the stack, and returns them. Returns null whenever neither is happening, so
  * nothing stays highlighted. Advisory only: nothing here restricts what the player may target.
  */
-export function useValidTargets(gameId: number | undefined, aimingKey: string | null): ValidTargets | null {
+export function useValidTargets(
+  gameId: number | undefined,
+  aimingKey: string | null,
+  prefetched?: ValidTargets | null,
+): ValidTargets | null {
   const queryValidTargets = useValidTargetsCommands();
   const reportFailure = useValidTargetsFailure();
   const { localPlayerId } = useGameAccess(gameId);
@@ -101,8 +132,14 @@ export function useValidTargets(gameId: number | undefined, aimingKey: string | 
   const sourceKey = source ? makeCardKey(source.playerId, source.zone, source.cardId) : null;
   // Only an arrow dragged or picked from the card is an explicit aim; hover queries are advisory.
   const explicitAim = aimedSource != null;
+  const usePrefetched = explicitAim && prefetched != null;
 
   useEffect(() => {
+    if (usePrefetched) {
+      reportedSource.current = null;
+      setResult(null);
+      return undefined;
+    }
     if (gameId == null || sourceCardId == null || sourceZone == null || sourceKey == null) {
       setResult(null);
       return undefined;
@@ -140,9 +177,9 @@ export function useValidTargets(gameId: number | undefined, aimingKey: string | 
         reportedSource.current = null;
       }
     };
-  }, [queryValidTargets, reportFailure, gameId, sourceCardId, sourceZone, sourceKey, explicitAim]);
+  }, [usePrefetched, queryValidTargets, reportFailure, gameId, sourceCardId, sourceZone, sourceKey, explicitAim]);
 
-  return result;
+  return usePrefetched ? prefetched : result;
 }
 
 /** Marks the legal cards and players in the DOM (see `.valid-target-outline` in index.css). */

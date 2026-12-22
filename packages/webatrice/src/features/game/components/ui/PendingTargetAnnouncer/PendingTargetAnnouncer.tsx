@@ -9,9 +9,11 @@ export default function PendingTargetAnnouncer() {
   if (pending) {
     const name = pending.source.name || t('PendingTargetAnnouncer.thisCard');
     if (pending.kind === 'arrow') {
-      message = pending.max > 1
+      const details = pending.max > 1
         ? t('PendingTargetAnnouncer.arrowRange', { name, picked: pending.picked, min: pending.min, max: pending.max })
         : t('PendingTargetAnnouncer.arrow', { name });
+      const prompt = pending.targets?.promptText?.trim();
+      message = prompt ? t('PendingTargetAnnouncer.arrowWithPrompt', { prompt, details }) : details;
     } else {
       message = t('PendingTargetAnnouncer.attach', { name });
     }
