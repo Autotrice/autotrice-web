@@ -84,18 +84,22 @@ export async function centerOf(locator: Locator): Promise<Point> {
 
 /**
  * A point on the card that the card itself receives (cards played one after another overlap on the battlefield, so the
- * centre of one can be under the next). Throws when no part of it is uncovered.
+ * centre of one can be under the next, and a drawn arrow ends exactly on its target's centre). Throws when no part of it
+ * is uncovered. The whole pixels around the point must be the card's too: Firefox delivers mouse input at whole pixels,
+ * so a point on the very edge of an arrowhead would otherwise press the arrow there and the card elsewhere.
  */
 export async function visiblePointOf(card: Locator): Promise<Point> {
   const point = await card.evaluate((el) => {
     const r = el.getBoundingClientRect();
     // From the centre outwards, so the point is as far from the card's edges as the cover allows.
+    const hits = (x: number, y: number) => document.elementFromPoint(x, y)?.closest('[data-card]') === el;
     const fractions = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.12, 0.88, 0.06, 0.94];
     for (const fy of fractions) {
       for (const fx of fractions) {
         const x = r.left + r.width * fx;
         const y = r.top + r.height * fy;
-        if (document.elementFromPoint(x, y)?.closest('[data-card]') === el) {
+        const pixels = [Math.floor(x), Math.ceil(x)].flatMap((px) => [Math.floor(y), Math.ceil(y)].map((py) => [px, py]));
+        if (hits(x, y) && pixels.every(([px, py]) => hits(px, py))) {
           return { x, y };
         }
       }
