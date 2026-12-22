@@ -218,6 +218,71 @@ describe('useSeatDnd', () => {
     }
   });
 
+  describe('Ctrl/Cmd-click on a multi-selection', () => {
+    const HAND = [card(30), card(31), card(32)];
+    const group = (ids: number[]) => ({ zone: 'hand' as const, ids: new Set(ids.map(String)) });
+
+    function pressCard(
+      result: { current: ReturnType<typeof useSeatDnd> },
+      id: number,
+      init: Partial<PointerEvent> = {},
+      pressInit: Partial<React.PointerEvent<HTMLElement>> = {},
+    ) {
+      result.current.startSeatCardDrag({ ...press, ...pressInit } as React.PointerEvent<HTMLElement>, card(id), 'hand', HAND);
+      act(() => dnd.starts.get('seat-1-hand')!.mock.calls.at(-1)![2](release(init)));
+    }
+
+    it('removes the pressed card from the group on Ctrl-click', () => {
+      const { result, props } = setup({ selection: group([30, 32]) });
+      pressCard(result, 30, { ctrlKey: true });
+      expect(props.setSelection).toHaveBeenLastCalledWith(group([32]));
+    });
+
+    it('treats Cmd (metaKey) like Ctrl', () => {
+      const { result, props } = setup({ selection: group([30, 32]) });
+      pressCard(result, 30, { metaKey: true });
+      expect(props.setSelection).toHaveBeenLastCalledWith(group([32]));
+    });
+
+    it('keeps the whole group on a plain click and hands the click on once', () => {
+      const onCardClick = vi.fn();
+      const { result, props } = setup({ onCardClick, selection: group([30, 32]) });
+      pressCard(result, 30);
+      expect(props.setSelection).not.toHaveBeenCalled();
+      expect(onCardClick).toHaveBeenCalledTimes(1);
+      expect(onCardClick).toHaveBeenCalledWith('hand', card(30), expect.anything(), group([30, 32]));
+    });
+
+    it('adds an unselected card to the group on Ctrl-click', () => {
+      const { result, props } = setup({ selection: group([30, 32]) });
+      pressCard(result, 31, { ctrlKey: true });
+      expect(props.setSelection).toHaveBeenLastCalledWith(group([30, 31, 32]));
+    });
+
+    it('clears the selection when Ctrl-click removes the last selected card', () => {
+      const { result, props } = setup({ selection: group([30]) });
+      pressCard(result, 30, { ctrlKey: true });
+      expect(props.setSelection).toHaveBeenLastCalledWith(null);
+    });
+
+    it('still drags the whole group on a Ctrl-press that becomes a drag, without toggling', () => {
+      const onCardClick = vi.fn();
+      const { result, props } = setup({ onCardClick, selection: group([30, 32]) });
+      const ctrlPress = { ...press, ctrlKey: true } as React.PointerEvent<HTMLElement>;
+      result.current.startSeatCardDrag(ctrlPress, card(30), 'hand', HAND);
+      expect(dnd.starts.get('seat-1-hand')).toHaveBeenCalledTimes(1);
+      expect(dnd.starts.get('seat-1-hand')).toHaveBeenCalledWith(ctrlPress, [card(30), card(32)], expect.any(Function));
+      expect(props.setSelection).not.toHaveBeenCalled();
+      expect(onCardClick).not.toHaveBeenCalled();
+    });
+
+    it('selects a card alone on Ctrl-click when nothing is selected', () => {
+      const { result, props } = setup();
+      pressCard(result, 30, { ctrlKey: true });
+      expect(props.setSelection).toHaveBeenLastCalledWith(group([30]));
+    });
+  });
+
   describe('Shift-click range selection', () => {
     const HAND = [card(30), card(31), card(32)];
     const STACK = [card(50), card(51)];
