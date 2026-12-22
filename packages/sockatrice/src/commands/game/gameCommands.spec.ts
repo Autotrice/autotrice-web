@@ -40,6 +40,7 @@ import {
   Command_Unconcede_ext,
   Command_SetPlaymat_ext,
   Command_ResolveCard_ext,
+  Command_KeepHandSize_ext,
   Command_UndoResolve_ext,
   Command_UndoResolveSchema,
   type Command_UndoResolve,
@@ -88,6 +89,7 @@ import { setCardCounter } from './setCardCounter';
 import { setCounter } from './setCounter';
 import { resolveCard } from './resolveCard';
 import { undoResolve } from './undoResolve';
+import { keepHandSize } from './keepHandSize';
 import { declareAttacker } from './declareAttacker';
 import { declareBlocker } from './declareBlocker';
 import { confirmCombat } from './confirmCombat';
@@ -575,6 +577,15 @@ describe('Game commands — delegate to WebClient.instance.protobuf.sendGameComm
     };
     options.onError(5);
     expect(onRefused).toHaveBeenCalledWith(5);
+  });
+
+  it('keepHandSize sends Command_KeepHandSize and forwards options', () => {
+    const onSuccess = vi.fn();
+    keepHandSize(gameId, { onSuccess });
+    const call = vi.mocked(WebClient.instance.protobuf.sendGameCommand).mock.calls.at(-1)!;
+    expect(call[0]).toBe(gameId);
+    expect(call[1]).toBe(Command_KeepHandSize_ext);
+    expect(call[3]).toEqual({ onSuccess });
   });
 
   it('undoResolve sends Command_UndoResolve with empty object', () => {

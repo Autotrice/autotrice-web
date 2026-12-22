@@ -67,7 +67,7 @@ import combatHintsText from '../features/game/components/combat/CombatHints.i18n
 import reconnectBannerText from '../features/game/components/TurnBar/ReconnectBanner.i18n.json';
 import sharedStackText from '../features/game/components/ui/SharedStack/SharedStackPanel.i18n.json';
 import lethalAlertBannerText from '../features/game/components/TurnBar/LethalAlertBanner.i18n.json';
-import handSizeBannerText from '../features/game/components/TurnBar/HandSizeBanner.i18n.json';
+import handSizeHoldDialogText from '../features/game/components/ui/PlayerBoard/HandSizeHoldDialog.i18n.json';
 import gameNoticeHostText from '../features/game/components/TurnBar/GameNoticeHost.i18n.json';
 import reportIssueDialogText from '../dialogs/ReportIssueDialog/ReportIssueDialog.i18n.json';
 import submitBugReportText from '../dialogs/SubmitBugReportDialog/SubmitBugReportDialog.i18n.json';
@@ -209,7 +209,7 @@ testI18n.use(ICU).use(initReactI18next).init({
         ...rewindVoteBannerText,
         ...reconnectBannerText,
         ...lethalAlertBannerText,
-        ...handSizeBannerText,
+        ...handSizeHoldDialogText,
         ...gameNoticeHostText,
         ...reportIssueDialogText,
         ...submitBugReportText,

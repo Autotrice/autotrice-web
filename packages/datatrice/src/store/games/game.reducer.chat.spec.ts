@@ -51,6 +51,7 @@ interface NoticeDetails {
   value?: number;
   reason?: string;
   remaining?: number;
+  limit?: number;
   revealedCards?: { id: number; name: string; providerId: string }[];
 }
 
@@ -155,8 +156,8 @@ describe('gameLogNotice formats through the message-log helpers', () => {
 describe('gameLogNotice side effects', () => {
   it('tracks hand size, game-end effects and lethal alerts', () => {
     let state = baseState();
-    state = gamesReducer(state, notice(Event_GameLogNotice_NoticeType.HAND_SIZE_EXCEEDED, { value: 9 }));
-    expect(state.games[1].handSizeAlert).toMatchObject({ playerId: 1, count: 9, timeReceived: 1000 });
+    state = gamesReducer(state, notice(Event_GameLogNotice_NoticeType.HAND_SIZE_EXCEEDED, { value: 9, limit: 7 }));
+    expect(state.games[1].handSizeAlert).toMatchObject({ playerId: 1, count: 9, limit: 7, timeReceived: 1000 });
 
     state = gamesReducer(state, notice(Event_GameLogNotice_NoticeType.GAME_END_EFFECT, { cardName: 'Approach', reason: 'wins' }));
     expect(state.games[1].gameEndEffects?.[0]).toMatchObject({ cardName: 'Approach', outcome: 'wins' });
@@ -372,13 +373,30 @@ describe('zone events', () => {
   });
 });
 
+describe('hand size hold', () => {
+  it('HAND_SIZE_KEPT logs the override and clears the hold', () => {
+    let state = gamesReducer(baseState(), notice(Event_GameLogNotice_NoticeType.HAND_SIZE_EXCEEDED, { value: 9, limit: 7 }));
+    state = gamesReducer(state, notice(Event_GameLogNotice_NoticeType.HAND_SIZE_KEPT, { value: 9, limit: 7 }));
+    expect(state.games[1].handSizeAlert).toBeUndefined();
+    expect(lastMessage(state)?.descriptor).toMatchObject({ kind: 'handSizeKept', params: { count: 9, limit: 7 } });
+  });
+
+  it('the snapshot sets the hold from hand_size_hold and clears it when the hold is absent', () => {
+    let state = gamesReducer(baseState(), Actions.handSizeHoldSnapshot({
+      gameId: 1, hold: { playerId: 1, handSize: 10, limit: 7 }, timeReceived: 5,
+    }));
+    expect(state.games[1].handSizeAlert).toEqual({ playerId: 1, count: 10, limit: 7, timeReceived: 5 });
+    state = gamesReducer(state, Actions.handSizeHoldSnapshot({ gameId: 1, hold: undefined, timeReceived: 6 }));
+    expect(state.games[1].handSizeAlert).toBeUndefined();
+  });
+});
+
 describe('alert and offer dismissers', () => {
-  it('dismisses saga sacrifices, commander returns, dig reveals and hand size alerts', () => {
+  it('dismisses saga sacrifices, commander returns and dig reveals', () => {
     let state = baseState({
       sagaSacrifices: [{ cardId: 1, cardName: 'A', chapters: 1 }, { cardId: 2, cardName: 'B', chapters: 2 }],
       commanderReturns: [{ zoneName: 'grave', cardId: 1, position: 0, cardName: 'A' }],
       digReveal: { playerId: 1, cards: [], foundId: 0, foundZone: '', timeReceived: 0 },
-      handSizeAlert: { playerId: 1, count: 8, timeReceived: 0 },
     });
 
     state = gamesReducer(state, Actions.sagaSacrificeDismissed({ gameId: 1, cardId: 1 }));
@@ -389,9 +407,6 @@ describe('alert and offer dismissers', () => {
 
     state = gamesReducer(state, Actions.digRevealDismissed({ gameId: 1 }));
     expect(state.games[1].digReveal).toBeUndefined();
-
-    state = gamesReducer(state, Actions.handSizeAlertDismissed({ gameId: 1 }));
-    expect(state.games[1].handSizeAlert).toBeUndefined();
   });
 
   it('ignores dismissals when nothing is pending', () => {
@@ -402,7 +417,6 @@ describe('alert and offer dismissers', () => {
     expect(gamesReducer(state, Actions.gameEndEffectDismissed({ gameId: 1, id: 'x' }))).toBe(state);
     expect(gamesReducer(state, Actions.partialReminderDismissed({ gameId: 1 }))).toBe(state);
     expect(gamesReducer(state, Actions.digRevealDismissed({ gameId: 1 }))).toBe(state);
-    expect(gamesReducer(state, Actions.handSizeAlertDismissed({ gameId: 1 }))).toBe(state);
     expect(gamesReducer(state, Actions.lastResolveDismissed({ gameId: 1 }))).toBe(state);
   });
 
@@ -454,7 +468,6 @@ describe('alert and offer dismissers', () => {
       Actions.gameEndEffectDismissed({ gameId: 9, id: 'x' }),
       Actions.partialReminderDismissed({ gameId: 9 }),
       Actions.digRevealDismissed({ gameId: 9 }),
-      Actions.handSizeAlertDismissed({ gameId: 9 }),
       Actions.lastResolveDismissed({ gameId: 9 }),
     ]) {
       expect(gamesReducer(state, action)).toBe(state);

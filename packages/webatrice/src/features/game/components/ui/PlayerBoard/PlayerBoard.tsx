@@ -23,6 +23,7 @@ import ManaChoiceDialog from './ManaChoiceDialog';
 import ManaUndoPill from './ManaUndoPill';
 import TapAbilityChoiceDialog from './TapAbilityChoiceDialog';
 import SagaOffersBanner from './SagaOffersBanner';
+import HandSizeHoldDialog from './HandSizeHoldDialog';
 import LandSearchBanner from './LandSearchBanner';
 import MobileSelectionActionBar from './MobileSelectionActionBar';
 import PermanentActionBar from './PermanentActionBar';
@@ -87,7 +88,7 @@ function PlayerBoard(props: PlayerSeatProps) {
         data-player-seat={playerId}
         onPointerDown={onPointerDownBox}
         className={[
-          'h-full min-h-0 rounded-lg overflow-hidden bg-bg-surface/60 backdrop-blur-sm board-motion transition-shadow select-none',
+          'relative h-full min-h-0 rounded-lg overflow-hidden bg-bg-surface/60 backdrop-blur-sm board-motion transition-shadow select-none',
           isActive ? 'border-2 border-accent' : 'border border-border-subtle',
         ].join(' ')}
         style={{
@@ -204,6 +205,8 @@ function PlayerBoard(props: PlayerSeatProps) {
             onDismissAll={dismissAllTapAbilityChoices}
           />
         )}
+
+        {isSelf && <HandSizeHoldDialog />}
 
         <SagaOffersBanner
           transforms={saga.transforms}

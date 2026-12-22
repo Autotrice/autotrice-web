@@ -1,0 +1,10 @@
+{
+  "HandSizeHoldDialog": {
+    "title": "Hand size",
+    "body": "You hold {count, plural, one {1 card} other {# cards}}, {over} over the limit of {limit}. Discard {over} to continue.",
+    "note": "The turn will not pass until your hand fits.",
+    "keep": "Keep {count}",
+    "viewBoard": "View board",
+    "chip": "Hand size: discard {over, plural, one {1 card} other {# cards}}"
+  }
+}

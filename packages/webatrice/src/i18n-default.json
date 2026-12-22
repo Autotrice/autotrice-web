@@ -1232,7 +1232,10 @@
       "message": "{actor} has 10 or more poison counters."
     },
     "handSizeExceeded": {
-      "message": "{actor} ends the turn with {count} cards in hand and discards down to 7."
+      "message": "{actor} ends the turn with {count} cards in hand and must discard down to {limit}."
+    },
+    "handSizeKept": {
+      "message": "{actor} keeps {count} cards in hand (limit {limit})."
     },
     "gameEndEffect": {
       "loses": "{actor} loses the game (from {card}).",
@@ -3978,11 +3981,6 @@
     "resolveUndone": "{actor} undid the resolution of {card}.",
     "phaseStop": "{actor} stopped at {phase}."
   },
-  "HandSizeBanner": {
-    "label": "Hand size reminder",
-    "discard": "End step: discard {discardCount, plural, one {1 card} other {# cards}} ({count}/7 in hand)",
-    "dismiss": "Dismiss hand size reminder"
-  },
   "LethalAlertBanner": {
     "label": "Lethal game state alerts",
     "concede": "Concede",
@@ -4576,6 +4574,14 @@
     "playLand": "Play land",
     "payAndCast": "Pay & Cast",
     "payReducedAndCast": "Pay reduced & Cast"
+  },
+  "HandSizeHoldDialog": {
+    "title": "Hand size",
+    "body": "You hold {count, plural, one {1 card} other {# cards}}, {over} over the limit of {limit}. Discard {over} to continue.",
+    "note": "The turn will not pass until your hand fits.",
+    "keep": "Keep {count}",
+    "viewBoard": "View board",
+    "chip": "Hand size: discard {over, plural, one {1 card} other {# cards}}"
   },
   "LandSearchBanner": {
     "label": "Land search",

@@ -216,7 +216,10 @@ export interface DigReveal {
 
 export interface HandSizeAlert {
   playerId: number;
+  /** Cards in hand: the server's figure, then kept live from the hand zone's count. */
   count: number;
+  /** The server's maximum hand size. */
+  limit: number;
   timeReceived: number;
 }
 

@@ -193,8 +193,12 @@ export function formatPoisonLethal(game: Enriched.GameEntry, playerId: number): 
   return entry('poisonLethal', { actor: logPlayer(game, playerId) });
 }
 
-export function formatHandSizeExceeded(game: Enriched.GameEntry, playerId: number, count: number): LogEntry {
-  return entry('handSizeExceeded', { actor: logPlayer(game, playerId), count });
+export function formatHandSizeExceeded(game: Enriched.GameEntry, playerId: number, count: number, limit: number): LogEntry {
+  return entry('handSizeExceeded', { actor: logPlayer(game, playerId), count, limit });
+}
+
+export function formatHandSizeKept(game: Enriched.GameEntry, playerId: number, count: number, limit: number): LogEntry {
+  return entry('handSizeKept', { actor: logPlayer(game, playerId), count, limit });
 }
 
 export function formatGameEndEffect(
@@ -681,7 +685,8 @@ export function logTone(kind: LogKind): LogTone {
     case 'activePlayerSet': return 'turn';
     case 'commanderDamageLethal': case 'lifeLethal': case 'poisonLethal': case 'emptyLibraryDraw':
       return 'danger';
-    case 'handSizeExceeded': case 'cardPartiallyResolved': case 'resolveRefused': case 'lethalDamage': case 'loyaltyZero':
+    case 'handSizeExceeded': case 'handSizeKept':
+    case 'cardPartiallyResolved': case 'resolveRefused': case 'lethalDamage': case 'loyaltyZero':
     case 'sagaSacrifice': case 'gameEndEffect':
     case 'undoResolveFailed': case 'undoDrawFailed': case 'manaRefused': case 'undoManaFailed': case 'combatRefused':
       return 'warning';

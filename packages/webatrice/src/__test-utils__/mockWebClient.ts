@@ -115,6 +115,7 @@ export function createMockWebClient() {
         activateAbility: vi.fn(),
         queryCardSupport: vi.fn(() => Promise.resolve(null)),
         undoResolve: vi.fn(),
+        keepHandSize: vi.fn(),
         rewindVote: vi.fn(),
         declareAttacker: vi.fn(),
         declareBlocker: vi.fn(),

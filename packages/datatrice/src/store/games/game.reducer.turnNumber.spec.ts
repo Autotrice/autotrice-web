@@ -35,7 +35,7 @@ describe('turn reducers', () => {
     makeState({ games: { 1: makeGameEntry({ activePlayerId: 1, ...overrides }) } });
 
   it('activePlayerSet updates the player and turn, clearing the hand-size alert only on a player change', () => {
-    let state = game({ handSizeAlert: { playerId: 1, count: 8, timeReceived: 0 } });
+    let state = game({ handSizeAlert: { playerId: 1, count: 8, limit: 7, timeReceived: 0 } });
 
     state = gamesReducer(state, Actions.activePlayerSet({ gameId: 1, activePlayerId: 1, turnNumber: 2 }));
     expect(state.games[1].activePlayerId).toBe(1);

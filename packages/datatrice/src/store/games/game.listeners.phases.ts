@@ -30,6 +30,18 @@ export function registerPhasesListeners(mw: ListenerMiddlewareInstance<unknown>)
         api.dispatch(Actions.gamePlayersReplaced({ gameId, players, order }));
       }
 
+      // The snapshot is the authority on a cleanup hand-size hold; absent means none (also after a reconnect).
+      // Only dispatch when it sets a hold or clears one, so an ordinary snapshot stays a no-op here.
+      if (data.handSizeHold || game.handSizeAlert) {
+        api.dispatch(Actions.handSizeHoldSnapshot({
+          gameId,
+          hold: data.handSizeHold
+            ? { playerId: data.handSizeHold.playerId, handSize: data.handSizeHold.handSize, limit: data.handSizeHold.limit }
+            : undefined,
+          timeReceived: Date.now(),
+        }));
+      }
+
       const update = gameInfoUpdateFrom(data);
       if (update) {
         api.dispatch(Actions.gameInfoUpdated({ gameId, ...update }));

@@ -100,7 +100,7 @@ describe('gameLogNotice event', () => {
     });
     gameLogNotice(data, meta);
     expect(WebClient.instance.response.game.gameLogNotice).toHaveBeenCalledWith(5, 2, Event_GameLogNotice_NoticeType.COMMANDER_ZONE_CHANGE,
-      { cardId: 7, cardName: 'Atraxa', zoneName: 'grave', value: 3, reason: '', sourceCardId: -1, remaining: 0 });
+      { cardId: 7, cardName: 'Atraxa', zoneName: 'grave', value: 3, reason: '', sourceCardId: -1, remaining: 0, limit: 0 });
   });
 
   it('forwards the number of offers still grouped', () => {

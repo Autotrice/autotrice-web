@@ -75,7 +75,6 @@ export function removeStackOrder(game: Enriched.GameEntry, playerId: number, car
   }
 }
 
-const MAX_HAND_SIZE = 7;
 const POISON_LETHAL_THRESHOLD = 10;
 const COMMANDER_DAMAGE_LETHAL_THRESHOLD = 21;
 const COMMANDER_DAMAGE_PREFIX = 'Cmdr dmg: ';
@@ -175,7 +174,7 @@ export function reconcileHandSizeAlert(game: Enriched.GameEntry, playerId: numbe
     return;
   }
   const hand = game.players[playerId]?.zones[ZoneName.HAND];
-  if (!hand || hand.cardCount <= MAX_HAND_SIZE) {
+  if (!hand || hand.cardCount <= game.handSizeAlert.limit) {
     delete game.handSizeAlert;
   } else {
     game.handSizeAlert = { ...game.handSizeAlert, count: hand.cardCount };
