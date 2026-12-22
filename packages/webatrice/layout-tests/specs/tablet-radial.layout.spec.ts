@@ -62,6 +62,17 @@ async function openBoard(page: Page): Promise<Locator> {
   return land;
 }
 
+/**
+ * Taps the land until its pop-out opens. The card data's arrival (awaited in openBoard) and the seat learning the card is
+ * a land are a render apart, and a tap in between is a plain tap; the next one opens the pop-out.
+ */
+async function tapOpen(page: Page, at: { x: number; y: number }, name?: string): Promise<void> {
+  await expect(async () => {
+    await page.touchscreen.tap(at.x, at.y);
+    await expect(popOut(page), name).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
+}
+
 interface PopOutReport {
   names: string[];
   /** Options past the play area's margin, or past the viewport. */
@@ -115,8 +126,7 @@ for (const tablet of TABLETS) {
       const land = await openBoard(page);
       const box = (await land.boundingBox())!;
 
-      await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
-      await expect(popOut(page)).toBeVisible();
+      await tapOpen(page, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
       const report = await popOutReport(page, { left: box.x, top: box.y, width: box.width, height: box.height });
       expect(report.names).toEqual(['Red', 'Green']);
       expect(report.outside, 'options past the play area').toEqual([]);
@@ -160,8 +170,7 @@ for (const tablet of TABLETS) {
         await land.evaluate((el, r) => {
           el.getBoundingClientRect = () => new DOMRect(r.left, r.top, r.width, r.height);
         }, rect);
-        await page.touchscreen.tap(at.x, at.y);
-        await expect(popOut(page), name).toBeVisible();
+        await tapOpen(page, at, name);
         // The pop-out was laid out for the moved rect (its lit frame is drawn 2px around the card), not the real card.
         const frame = (await page.getByTestId('radial-menu-dim').boundingBox())!;
         expect(Math.abs(frame.x + 2 - rect.left), `${name}: frame left`).toBeLessThanOrEqual(1);
