@@ -308,6 +308,30 @@ describe('useArrowDrag', () => {
     expect(opened).toHaveLength(1);
   });
 
+  it.each([
+    ['a move with no button down', () => fireEvent.mouseMove(window, { buttons: 0 })],
+    ['a new press off any card', () => window.dispatchEvent(new Event('pointerdown'))],
+  ])('drops the post-Escape guard when the release was lost, seen by %s', (_label, lose) => {
+    const { result } = setup();
+    press(cardElement(1, ZoneName.TABLE, 10), result);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    fireEvent.mouseMove(window, { buttons: 2 });
+    expect(browserMenu().defaultPrevented).toBe(true);
+    lose();
+    expect(browserMenu().defaultPrevented).toBe(false);
+  });
+
+  it('opens the menu for a macOS Control-click in Firefox (button 2, buttons 1) that jitters before the release', () => {
+    const { result } = setup();
+    const source = cardElement(1, ZoneName.TABLE, 10);
+    const opened = menuOpenings(source);
+    press(source, result);
+    fireEvent.mouseMove(window, { buttons: 1, clientX: 11, clientY: 10 });
+    expect(result.current.sourceKey).not.toBeNull();
+    fireEvent.mouseUp(window, { button: 2, clientX: 11, clientY: 10 });
+    expect(opened).toHaveLength(1);
+  });
+
   it('stops eating the browser menu when the hook unmounts mid-press', () => {
     const { result, unmount } = setup();
     press(cardElement(1, ZoneName.TABLE, 11), result);

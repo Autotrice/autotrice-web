@@ -117,7 +117,8 @@ export function useArrowDrag({ containerRef, cardRegistry, onDrop }: UseArrowDra
   const swallowMenu = useRef<BrowserEventSwallow | null>(null);
 
   // After Escape the button is still down: the guard keeps eating until that release (Windows raises the menu then),
-  // so a cancelled press opens no menu on any OS. Torn down by that release, a blur, the next card press or unmount.
+  // so a cancelled press opens no menu on any OS. Torn down by that release, any sign
+  // that it was lost, the next press or unmount.
   const escapedGuard = useRef<(() => void) | null>(null);
 
   const stopSwallowMenu = useCallback(() => {
@@ -148,7 +149,9 @@ export function useArrowDrag({ containerRef, cardRegistry, onDrop }: UseArrowDra
       if (guard) {
         const teardown = (end: () => void) => {
           window.removeEventListener('mouseup', onUp, true);
-          window.removeEventListener('blur', onBlur);
+          window.removeEventListener('mousemove', onMove, true);
+          window.removeEventListener('pointerdown', onLost, true);
+          window.removeEventListener('blur', onLost);
           escapedGuard.current = null;
           end();
         };
@@ -157,9 +160,17 @@ export function useArrowDrag({ containerRef, cardRegistry, onDrop }: UseArrowDra
             teardown(guard.expire);
           }
         };
-        const onBlur = () => teardown(guard.stop);
+        const onLost = () => teardown(guard.stop);
+        const onMove = (e: MouseEvent) => {
+          if (e.buttons === 0) {
+            onLost();
+          }
+        };
         window.addEventListener('mouseup', onUp, true);
-        window.addEventListener('blur', onBlur);
+        // The release never reached us: the mouse moves with no button down, a new press starts, or the window lost focus.
+        window.addEventListener('mousemove', onMove, true);
+        window.addEventListener('pointerdown', onLost, true);
+        window.addEventListener('blur', onLost);
         escapedGuard.current = () => teardown(guard.stop);
       }
       setDrag(null);
@@ -182,8 +193,9 @@ export function useArrowDrag({ containerRef, cardRegistry, onDrop }: UseArrowDra
     }
 
     const handleMove = (e: MouseEvent) => {
-      if ((e.buttons & 2) === 0) {
-        // The right button is up, yet its release never arrived.
+      if (e.buttons === 0) {
+        // No button is down, yet the release never arrived. Any button counts as held: Firefox on macOS reports a
+        // Control-click as button 2 with buttons 1.
         abandon();
         return;
       }
