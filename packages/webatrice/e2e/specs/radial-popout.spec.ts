@@ -154,6 +154,8 @@ test('left-click mode: a right-drag from a land draws an arrow; a still right-cl
   });
 
   await test.step('a still right-click opens the card menu once, on release', async () => {
+    // The arrow now ends on this card's centre and takes presses itself: wait for it, so the point picked is clear of it.
+    await expect(page.getByTestId(/^arrow-\d+$/)).toHaveCount(1);
     const at = await visiblePointOf(second);
     await page.mouse.move(at.x, at.y);
     await page.mouse.down({ button: 'right' });
