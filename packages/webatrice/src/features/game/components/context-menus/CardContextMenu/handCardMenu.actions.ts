@@ -63,7 +63,7 @@ export function playCardMove(
     // The server keeps the face of a card that is already on the stack, so the move needs no activeFace.
     const castMeta = options.faceDown ? meta : metaForFace(meta, activeFace, options.cardName ?? '');
     const resolved = playFrontCardMove(cardId, castMeta, options);
-    return resolved.to.zone === ZoneName.GRAVE && isAdventureSpellFace(castMeta)
+    return resolved.to.zone === ZoneName.GRAVE && activeFace && isAdventureSpellFace(castMeta)
       ? { ...resolved, to: { zone: ZoneName.EXILE, index: 'end' } }
       : resolved;
   }

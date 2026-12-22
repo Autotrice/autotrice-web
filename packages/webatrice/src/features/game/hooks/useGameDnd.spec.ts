@@ -408,6 +408,21 @@ describe('useGameDnd', () => {
       expect(result.current.faceChooser).toBeNull();
     });
 
+    it('casts a spell face onto the stack when the card was dropped on the battlefield', async () => {
+      mockLookupCard.mockResolvedValue({
+        ...MDFC, layout: 'adventure', faces: [{ name: 'Front', typeLine: 'Creature' }, { name: 'Back', typeLine: 'Sorcery — Adventure' }],
+      });
+      const { result, moveCard } = setup(2n);
+      const target = { zone: 'battlefield', playerId: 2, slot: { row: 1, col: 2 }, grid: { rows: 3, cols: 8 } };
+      act(() => result.current.moveSeatCards(handSource as never, target as never, { x: 1, y: 1 }));
+      await vi.waitFor(() => expect(result.current.faceChooser).not.toBeNull());
+      const back = result.current.faceChooser!.items.find((i) => 'label' in i && i.label === 'Back') as { onClick: () => void };
+      act(() => back.onClick());
+      expect(moveCard.mock.calls[0][0]).toMatchObject({
+        targetZone: 'stack', x: -1, y: 0, cardsToMove: { card: [{ cardId: 5, activeFace: 'Back' }] },
+      });
+    });
+
     describe('from the graveyard (autotrice#2585)', () => {
       const graveSource = { ...handSource, zone: 'graveyard' };
       const dropFromGrave = (target: object) => ({

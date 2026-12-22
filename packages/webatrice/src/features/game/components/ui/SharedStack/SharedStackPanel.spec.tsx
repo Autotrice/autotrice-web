@@ -267,7 +267,9 @@ describe('SharedStackPanel', () => {
     const KNIGHT = twoFaces(
       'adventure', ['Mosswood Dreadknight', 'Creature — Human Knight', '3/2'], ['Dread Whispers', 'Sorcery — Adventure'], { tableRow: 2 },
     );
-    const OMEN = twoFaces('omen', ['Dirgur Island Dragon', 'Creature — Dragon', '4/4'], ['Skimming Strike', 'Instant — Omen'], { tableRow: 2 });
+    const OMEN = twoFaces(
+      'omen', ['Dirgur Island Dragon', 'Creature — Dragon', '4/4'], ['Skimming Strike', 'Instant — Omen'], { tableRow: 2 },
+    );
     const MODAL = twoFaces('modal_dfc', ['Test Mage', 'Creature — Wizard', '2/2'], ['Test Blast', 'Sorcery'], { tableRow: 2 });
     const REVERSED = twoFaces('modal_dfc', ['Test Lesson', 'Sorcery'], ['Test Pupil', 'Creature — Wizard', '1/4'], { tableRow: 2 });
     const SPLIT = twoFaces('split', ['Fire', 'Instant'], ['Ice', 'Instant'], { tableRow: 3 });

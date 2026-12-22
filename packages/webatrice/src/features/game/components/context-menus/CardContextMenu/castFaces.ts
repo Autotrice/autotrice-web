@@ -62,6 +62,12 @@ export function metaForFace<T extends CastFaceMeta & { typeLine?: string; tableR
   return { ...meta, typeLine: face.typeLine, tableRow: undefined, text: face.text ?? meta.text, pt };
 }
 
+/** True when @p activeFace of the card is an instant or sorcery: cast onto the stack, never put onto the battlefield. */
+export function isSpellFace(meta: CastFaceMeta & { typeLine?: string } | undefined, activeFace: string, cardName: string): boolean {
+  const typeLine = metaForFace(meta, activeFace, cardName)?.typeLine ?? '';
+  return !typeLine.includes('//') && /\b(?:Instant|Sorcery)\b/i.test(typeLine);
+}
+
 /** True for the spell half of an Adventure card, which is exiled instead of going to the graveyard when it resolves. */
 export function isAdventureSpellFace(faceMeta: { typeLine?: string } | undefined): boolean {
   const typeLine = faceMeta?.typeLine ?? '';

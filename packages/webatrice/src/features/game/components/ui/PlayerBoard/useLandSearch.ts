@@ -263,7 +263,7 @@ export function useLandSearch({
         const stackNum = Number(stackCardId);
         const stackCard = stackCards.find((sc) => sc.id === stackCardId);
         if (Number.isFinite(stackNum) && stackCard) {
-          const onAdventure = isAdventureSpellFace(
+          const onAdventure = !!stackCard.activeFace && isAdventureSpellFace(
             metaForFace(cardMetaByName.get(stackCard.name), stackCard.activeFace, stackCard.name),
           );
           zoneCommands.moveCards(ZoneName.STACK, [stackNum], { zone: onAdventure ? ZoneName.EXILE : ZoneName.GRAVE });

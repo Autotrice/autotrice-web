@@ -96,7 +96,7 @@ type Props = {
   ) => void;
   onCardActivate?: (card: HandCard, element: HTMLElement) => void;
   /** Double-click on a card; the dialog wires it to "double-click to play" when that preference is on. */
-  onCardDoubleClick?: (card: HandCard) => void;
+  onCardDoubleClick?: (card: HandCard, at: { x: number; y: number }, scope: ZoneViewCardScope) => void;
   onCardMove?: (card: HandCard) => void;
   onEscapeCancel?: () => boolean;
   /** IDs of library cards currently being dragged by the parent. Those
@@ -475,7 +475,9 @@ export default function ZoneViewPanel({
                   selected={selectedIds.has(c.handCard.id)}
                   hidden={draggingCardIds?.has(c.handCard.id)}
                   onPointerDown={onCardPointerDown && ((e) => onCardPointerDown(e, c.handCard))}
-                  onDoubleClick={onCardDoubleClick && (() => onCardDoubleClick(c.handCard))}
+                  onDoubleClick={onCardDoubleClick && ((e) => {
+                    onCardDoubleClick(c.handCard, { x: e.clientX, y: e.clientY }, scopeOf(c.handCard.id));
+                  })}
                   onContextMenu={onCardContextMenu && ((e) => {
                     onCardContextMenu({ x: e.clientX, y: e.clientY }, c.handCard, scopeOf(c.handCard.id));
                   })}
