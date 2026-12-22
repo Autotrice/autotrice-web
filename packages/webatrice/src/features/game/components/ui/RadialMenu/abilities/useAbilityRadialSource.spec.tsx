@@ -14,6 +14,8 @@ const h = vi.hoisted(() => ({
   activateAbility: vi.fn(),
   openPrompt: vi.fn(),
   readOnly: false,
+  locked: false,
+  pushToast: vi.fn(),
   game: { info: { automateCardEffects: true, rulesCapabilities: undefined as unknown } } as unknown,
 }));
 
@@ -23,7 +25,8 @@ vi.mock('react-i18next', () => ({
   }),
 }));
 vi.mock('@app/store', () => ({ useAppSelector: (select: (state: unknown) => unknown) => select({}) }));
-vi.mock('@app/components', () => ({ usePushToast: () => vi.fn() }));
+vi.mock('@app/components', () => ({ usePushToast: () => h.pushToast }));
+vi.mock('../../../../hooks/boardInteractionMode', () => ({ isTargetingStackLocked: (id: number) => id === 7 && h.locked }));
 vi.mock('@autotrice/data', () => ({ games: { Selectors: { getGame: () => h.game } } }));
 vi.mock('../../../CardPreviewPane/CardSupportBadge', () => ({ supportsCardSupportQuery: () => true }));
 vi.mock('../../GameBoardCell/useCardSupportCommands', () => ({ useCardSupportQuery: () => h.query }));
@@ -83,6 +86,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   h.source = null;
   h.readOnly = false;
+  h.locked = false;
 });
 
 describe('useAbilityRadialSource', () => {
@@ -174,5 +178,47 @@ describe('useAbilityRadialSource', () => {
     const prompt = h.openPrompt.mock.calls[0][0] as { xPrompt: { onSubmit: (x: number) => void } };
     prompt.xPrompt.onSubmit(3);
     expect(h.activateAbility.mock.calls[2][0]).toEqual({ cardId: 5, abilityIndex: 2, payCost: true, x: 3 });
+  });
+
+  describe('during a target pick (#712)', () => {
+    it('loads the abilities disabled, with the lock as the reason, and keeps Tap usable', async () => {
+      h.query.mockResolvedValue({ abilities: [ability({ index: 0 }), ability({ index: 1, cost: '2' })], faceNames: [] });
+      h.locked = true;
+      const deferred = setup()!.deferred!;
+      const options = (await deferred.load(ref(5))) as AbilityRadialOption[];
+      expect(options).toHaveLength(2);
+      expect(options.every((o) => o.disabled && o.disabledReason === 'CardMenu.targetingLocked')).toBe(true);
+      const [tap] = deferred.lead!(ref(5));
+      expect(tap.disabled).toBeUndefined();
+      deferred.onCommit(ref(5), tap);
+      expect(onToggleTapped).toHaveBeenCalledOnce();
+    });
+
+    it('sends nothing for an ability picked from a pop-out that opened before the pick began', async () => {
+      h.query.mockResolvedValue({ abilities: [ability({ index: 0, cost: 'T' }), ability({ index: 1, cost: '2 G' })], faceNames: [] });
+      const deferred = setup()!.deferred!;
+      const [tapCost, paid] = (await deferred.load(ref(5))) as AbilityRadialOption[];
+      h.locked = true;
+      deferred.onCommit(ref(5), tapCost);
+      deferred.onCommit(ref(5), paid);
+      expect(h.activateAbility).not.toHaveBeenCalled();
+      expect(h.pushToast).toHaveBeenCalledTimes(2);
+      expect(h.pushToast.mock.calls[0][0]).toBe('CardMenu.targetingLocked');
+      h.locked = false;
+      deferred.onCommit(ref(5), tapCost);
+      expect(h.activateAbility).toHaveBeenCalledOnce();
+    });
+
+    it('sends nothing when the X prompt is answered after a pick began', async () => {
+      h.query.mockResolvedValue({ abilities: [ability({ index: 2, cost: 'X T' })], faceNames: [] });
+      const deferred = setup()!.deferred!;
+      const [withX] = (await deferred.load(ref(5))) as AbilityRadialOption[];
+      deferred.onCommit(ref(5), withX);
+      h.locked = true;
+      const prompt = h.openPrompt.mock.calls[0][0] as { xPrompt: { onSubmit: (x: number) => void } };
+      prompt.xPrompt.onSubmit(3);
+      expect(h.activateAbility).not.toHaveBeenCalled();
+      expect(h.pushToast).toHaveBeenCalledOnce();
+    });
   });
 });

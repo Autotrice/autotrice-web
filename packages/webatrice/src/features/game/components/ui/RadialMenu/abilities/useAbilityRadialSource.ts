@@ -8,6 +8,7 @@ import { useAppSelector } from '@app/store';
 import { usePushToast } from '@app/components';
 
 import { costHasXMana, LOYALTY_ONLY_COST } from '../../../context-menus/SeatCardMenus/useActivateEntries';
+import { isTargetingStackLocked } from '../../../../hooks/boardInteractionMode';
 import { xCostPrompt } from '../../../../hooks/dialogs/seatPrompts';
 import { supportsCardSupportQuery } from '../../../CardPreviewPane/CardSupportBadge';
 import { useActivateAbilityCommands } from '../../GameBoardCell/useActivateAbilityCommands';
@@ -140,7 +141,14 @@ export function useAbilityRadialSource({
             support = await queryCardSupport(gameId, { ...base, faceName: card.name });
           }
           const options = abilityRadialOptions(support?.abilities ?? [], t);
-          return options.length > 0 ? options : null;
+          if (options.length === 0) {
+            return null;
+          }
+          // A target pick in progress locks abilities (#712): they show, but stay disabled until it ends.
+          if (isTargetingStackLocked(gameId)) {
+            return options.map((o) => ({ ...o, disabled: true, disabledReason: t('CardMenu.targetingLocked') }));
+          }
+          return options;
         },
         onCommit: (ref, option) => {
           const card = cardFor(ref);
@@ -152,6 +160,11 @@ export function useAbilityRadialSource({
           if (!card || !ability) {
             return;
           }
+          // The pop-out may have opened before a target pick began: nothing goes on the stack until it ends (#712).
+          if (isTargetingStackLocked(gameId)) {
+            pushToast(t('CardMenu.targetingLocked'), { severity: 'warning', icon: AlertTriangle, sessionScoped: true });
+            return;
+          }
           // A cost beyond tapping is charged by the server only when asked (payCost), as for the context menu.
           if (!abilityHasNonTapCost(ability.cost) || LOYALTY_ONLY_COST.test(ability.cost.trim())) {
             activate(card, ability, false);
@@ -159,7 +172,13 @@ export function useAbilityRadialSource({
             openPrompt(xCostPrompt(t, {
               cardName: card.name,
               abilityText: ability.text || ability.cost || String(ability.index),
-              onSubmit: (x) => activate(card, ability, true, x),
+              onSubmit: (x) => {
+                if (isTargetingStackLocked(gameId)) {
+                  pushToast(t('CardMenu.targetingLocked'), { severity: 'warning', icon: AlertTriangle, sessionScoped: true });
+                  return;
+                }
+                activate(card, ability, true, x);
+              },
             }));
           } else {
             activate(card, ability, true);
@@ -167,6 +186,6 @@ export function useAbilityRadialSource({
         },
       },
     };
-  }, [active, queryCardSupport, gameId, cardFor, cardMetaByName, activate, openPrompt, onToggleTapped, t]);
+  }, [active, queryCardSupport, gameId, cardFor, cardMetaByName, activate, openPrompt, onToggleTapped, pushToast, t]);
   useRegisterRadialSource(source);
 }
