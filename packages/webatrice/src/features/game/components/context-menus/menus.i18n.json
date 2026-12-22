@@ -75,7 +75,8 @@
     "transform": "Token: Transform into \"{name}\"",
     "allTokens": "All tokens",
     "table": "Table",
-    "changeArt": "Change art…"
+    "changeArt": "Change art…",
+    "targetingLocked": "Finish or skip targeting first"
   },
   "PlayerMenu": {
     "setCounter": "Set counter...",

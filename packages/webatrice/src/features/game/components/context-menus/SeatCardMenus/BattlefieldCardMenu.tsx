@@ -8,6 +8,7 @@ import { AlertTriangle } from 'lucide-react';
 import { usePushToast } from '@app/components';
 import { useReportIssue } from '@app/dialogs';
 
+import { isTargetingStackLocked, useIsTargetingStackLocked } from '../../../hooks/boardInteractionMode';
 import { useCombat } from '../../../hooks/useCombat';
 import { useGameId } from '../../ui/GameIdContext';
 import { useGameReadOnly } from '../../ui/GameReadOnlyContext';
@@ -49,6 +50,7 @@ export default function BattlefieldCardMenu() {
   const { openBugReport } = useReportIssue();
   const gameId = useGameId();
   const readOnly = useGameReadOnly();
+  const targetingLocked = useIsTargetingStackLocked(gameId);
   const pushToast = usePushToast();
   const activateAbilityCommands = useActivateAbilityCommands(gameId);
   const automateCardEffects = useAppSelector((state) =>
@@ -116,7 +118,11 @@ export default function BattlefieldCardMenu() {
     const cardName = card.name;
     abilityItems.unshift({
       label: t('CardMenu.castPrepared'),
+      ...(targetingLocked ? { disabled: true, disabledReason: t('CardMenu.targetingLocked') } : {}),
       onClick: () => {
+        if (isTargetingStackLocked(gameId)) {
+          return;
+        }
         activateAbilityCommands.activateAbility(
           { cardId: cardIdNum, abilityIndex: 0, castPrepared: true, payCost: true },
           (result) => {
@@ -142,7 +148,11 @@ export default function BattlefieldCardMenu() {
       if (fetchSpec) {
         abilityItems.push({
           label: t('LandSearchBanner.menuCrackFetch', { target: describeLandSearchTarget(fetchSpec) }),
+          ...(targetingLocked ? { disabled: true, disabledReason: t('CardMenu.targetingLocked') } : {}),
           onClick: () => {
+            if (isTargetingStackLocked(gameId)) {
+              return;
+            }
             landSearch.crackFetchland(card);
             closeSeatCardMenu();
           },

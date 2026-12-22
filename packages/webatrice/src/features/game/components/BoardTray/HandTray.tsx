@@ -10,7 +10,9 @@ import { cx } from '@app/utils';
 import { ContextMenuPopup, type ContextMenuItem } from '../context-menus/ContextMenu/ContextMenu';
 import { usePlayerSeatContext } from '../ui/PlayerBoard/PlayerSeatContext';
 import { useSeatCardFocus } from '../ui/PlayerBoard/useSeatCardFocus';
+import { useGameId } from '../ui/GameIdContext';
 import { useGameViewportContext } from '../ui/GameViewportContext';
+import { useIsTargetingStackLocked } from '../../hooks/boardInteractionMode';
 import { useHorizontalWheelScroll } from '../../hooks/useHorizontalWheelScroll';
 import HandCardTile from '../ui/HandZone/HandCardTile';
 import { handFan } from '../ui/HandZone/handFan';
@@ -117,6 +119,8 @@ function useTrayCardWidth(ref: RefObject<HTMLElement | null>, active: boolean): 
 
 export default function HandTray() {
   const { t } = useTranslation();
+  const gameId = useGameId();
+  const targetingLocked = useIsTargetingStackLocked(gameId);
   const { isCompact, isCoarsePointer } = useGameViewportContext();
   const {
     cardMetaByName,
@@ -230,10 +234,13 @@ export default function HandTray() {
           aria-describedby={keysHintId}
           tabIndex={-1}
           data-fanned={fan ? 'true' : undefined}
+          data-targeting-locked={targetingLocked ? 'true' : undefined}
+          title={targetingLocked ? t('CardMenu.targetingLocked') : undefined}
           className={cx(
             'flex min-h-0 flex-1 items-end overflow-x-auto overflow-y-hidden px-1 pb-1',
             // The fan's overlap replaces the gap; room left and right for the outer cards' turn.
             fan ? 'hand-fan px-4' : 'gap-1.5',
+            targetingLocked && 'opacity-70 cursor-not-allowed',
           )}
         >
           {handDisplayList.map(renderCard)}

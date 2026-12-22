@@ -131,6 +131,8 @@ export interface HandOrZoneCardMenuDeps {
   ownerId: number;
   menuShortcut: MenuShortcutFor;
   canModify: boolean;
+  /** True while an arrow target pick is active; locks Play / Cast entries. */
+  targetingLocked?: boolean;
   commanderRules?: boolean;
   revealTargets: readonly { playerId: number; name: string }[];
   handCards: readonly PlayerCardViewModel[];
@@ -206,12 +208,22 @@ export function resolveHandOrZoneCardMenu(deps: HandOrZoneCardMenuDeps): SeatCar
     ? deps.playFlipsideItem({ id: cardIdNum, name: cardName, scryfallId: clickedCard?.scryfallId ?? '' })
     : undefined;
   const playFlipsideItem = rawFlipside && 'label' in rawFlipside && rawFlipside.onClick
-    ? { ...rawFlipside, onClick: run(rawFlipside.onClick) }
+    ? {
+      ...rawFlipside,
+      onClick: run(() => {
+        if (!deps.targetingLocked) {
+          rawFlipside.onClick?.();
+        }
+      }),
+    }
     : rawFlipside;
   const faces = !zoneView ? deps.castFaces?.(cardName) ?? [] : [];
   const playFaceItems: ContextMenuItem[] = faces.map((face) => ({
     label: deps.t('CardMenu.playFlipside', { name: face.name }),
     onClick: run(() => {
+      if (deps.targetingLocked) {
+        return;
+      }
       const base = deps.cardMeta(cardName);
       // Route and size by the chosen face: drop the front face's cards.xml table row and P/T.
       const meta = base && face.typeLine
@@ -240,12 +252,18 @@ export function resolveHandOrZoneCardMenu(deps: HandOrZoneCardMenuDeps): SeatCar
   };
   const selectInView = (ids: readonly string[]) => deps.setSelectedCardKeys(new Set(ids.map(viewKey)));
   const play = (faceDown: boolean) => run(() => {
+    if (deps.targetingLocked) {
+      return;
+    }
     for (const { card, to } of playCardMoves(targets, deps.cardMeta, { faceDown, playToStack: deps.playToStack })) {
       deps.moveCards?.(zone, [card], to);
     }
   });
   const castFaceDown = !zoneView && hasMorphOrDisguise(deps.cardMeta(cardName))
     ? run(() => {
+      if (deps.targetingLocked) {
+        return;
+      }
       const sorted = [...targets].sort((a, b) => Number(b.id) - Number(a.id));
       for (const c of sorted) {
         deps.moveCards?.(zone, [{ id: Number(c.id), faceDown: true }], { zone: ZoneName.STACK, index: 'end' });
@@ -258,6 +276,7 @@ export function resolveHandOrZoneCardMenu(deps: HandOrZoneCardMenuDeps): SeatCar
     menuShortcut: deps.menuShortcut,
     source: zoneView ? 'zoneView' : 'hand',
     canModify: deps.canModify,
+    targetingLocked: deps.targetingLocked,
     commanderRules: deps.commanderRules,
     revealTargets: deps.revealTargets,
     onPlay: play(false),

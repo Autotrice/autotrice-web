@@ -1,7 +1,10 @@
+import { createElement, type ReactNode } from 'react';
 import { act, renderHook } from '@testing-library/react';
 import type React from 'react';
 
+import { setTargetingMode } from '../../../hooks/boardInteractionMode';
 import type { SeatDropPoint } from '../../../hooks/seatDropPlan';
+import { GameIdProvider } from '../GameIdContext';
 import type { PlayerCardViewModel } from './playerBoard.types';
 import { useSeatDnd, type UseSeatDndArgs } from './useSeatDnd';
 
@@ -73,7 +76,9 @@ function setup(args: Partial<UseSeatDndArgs> = {}) {
     stackPileOptions: { overlapPercent: 33, minOffset: 10, xSpace: 5 },
     ...args,
   };
-  const { result } = renderHook(() => useSeatDnd(props));
+  const wrapper = ({ children }: { children: ReactNode }) =>
+    createElement(GameIdProvider, { value: 1 }, children);
+  const { result } = renderHook(() => useSeatDnd(props), { wrapper });
   return { result, props };
 }
 
@@ -81,6 +86,11 @@ beforeEach(() => {
   dnd.starts.clear();
   dnd.zones.clear();
   dnd.canAct = true;
+  setTargetingMode(1, null);
+});
+
+afterEach(() => {
+  setTargetingMode(1, null);
 });
 
 describe('useSeatDnd', () => {
@@ -286,5 +296,16 @@ describe('useSeatDnd', () => {
         expect(call[3]).toBe(before);
       }
     });
+  });
+
+  it('blocks starting drags from hand, stack, and battlefield while arrow targeting is active', () => {
+    setTargetingMode(1, 'arrow');
+    const { result } = setup();
+    result.current.startSeatCardDrag(press, card(30), 'hand', [card(30)]);
+    result.current.startSeatCardDrag(press, card(50), 'stack', [card(50)]);
+    result.current.startSeatCardDrag(press, card(10), 'battlefield', [card(10)]);
+    expect(dnd.starts.get('seat-1-hand')).not.toHaveBeenCalled();
+    expect(dnd.starts.get('seat-1-stack')).not.toHaveBeenCalled();
+    expect(dnd.starts.get('seat-1-battlefield')).not.toHaveBeenCalled();
   });
 });

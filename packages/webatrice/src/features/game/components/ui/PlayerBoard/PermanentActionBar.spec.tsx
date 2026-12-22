@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { CardAbility } from '@autotrice/sockatrice';
 
+import { setTargetingMode } from '../../../hooks/boardInteractionMode';
 import { ESCAPE_SELECTION, registerEscape } from '../../../hooks/escapeStack';
 import { GameIdProvider } from '../GameIdContext';
 import { GameReadOnlyProvider } from '../GameReadOnlyContext';
@@ -162,6 +163,7 @@ describe('PermanentActionBar', () => {
   });
 
   afterEach(() => {
+    setTargetingMode(1, null);
     mountedCardElements.splice(0).forEach((element) => element.remove());
     escapeUnregisters.splice(0).forEach((unregister) => unregister());
     setWindowSize(JSDOM_SIZE.width, JSDOM_SIZE.height);
@@ -301,5 +303,21 @@ describe('PermanentActionBar', () => {
     const bar = screen.getByTestId('permanent-action-bar');
     expect(parseFloat(bar.style.left)).toBeGreaterThanOrEqual(8);
     expect(parseFloat(bar.style.left)).toBeLessThanOrEqual(800 - 8);
+  });
+
+  it('disables Activate while keeping Tap unlocked during arrow targeting', () => {
+    setTargetingMode(1, 'arrow');
+    abilities = [ability('G')];
+    renderBar();
+
+    const activateBtn = screen.getByRole('button', { name: 'PermanentActionBar.activate' });
+    const tapBtn = screen.getByRole('button', { name: 'PermanentActionBar.tap' });
+    expect(activateBtn).toBeDisabled();
+    expect(activateBtn).toHaveAttribute('title', 'CardMenu.targetingLocked');
+    expect(tapBtn).not.toBeDisabled();
+
+    fireEvent.click(tapBtn);
+    expect(toggleTapped).toHaveBeenCalledOnce();
+    expect(activateAbility).not.toHaveBeenCalled();
   });
 });

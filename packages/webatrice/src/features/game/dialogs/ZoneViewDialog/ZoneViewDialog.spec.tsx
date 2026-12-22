@@ -18,6 +18,7 @@ import { GameSelectionProvider } from '../../components/ui/GameSelectionContext'
 import { GameReadOnlyProvider } from '../../components/ui/GameReadOnlyContext';
 import { ManaCastGateProvider, type ManaCastGateController } from '../../components/ui/ManaCastGateContext';
 import { ActiveSeatDragProvider } from '../../components/ui/SeatDragContext';
+import { setTargetingMode } from '../../hooks/boardInteractionMode';
 import { GamePointerSensor } from '../../hooks/gamePointerSensor';
 import type { ZoneViewTarget } from '../../hooks/dialogs/gameDialogs.types';
 import ZoneViewDialog from './ZoneViewDialog';
@@ -85,6 +86,7 @@ function viewLabels(el: HTMLElement): string[] {
 }
 
 afterEach(() => {
+  setTargetingMode(1, null);
   window.localStorage.clear();
   settingsStore.reset();
 });
@@ -633,6 +635,31 @@ describe('ZoneViewDialog', () => {
         expect.any(Function),
       );
       await waitFor(() => expect(moveCard).toHaveBeenCalled());
+    });
+
+    it('locks double-click off-board casts while keeping viewing and searching unlocked during targeting', async () => {
+      const settings = await getSettings();
+      await act(async () => {
+        settingsStore.setValue(Object.assign(settings, { doubleClickToPlay: true }));
+      });
+      const client = createMockWebClient();
+      const moveCard = vi.mocked(client.request.game.moveCard);
+      renderView(
+        { playerId: 1, zoneName: ZoneName.GRAVE },
+        { name: ZoneName.GRAVE, cards: [OPT, DURESS], cardCount: 2 },
+        { webClient: client, route: '/game/1', cardVisualState: { canActFor: (id) => id === 1 } },
+      );
+
+      act(() => setTargetingMode(1, 'arrow'));
+      const view = panel(GRAVE);
+      expect(view).toHaveAttribute('data-targeting-locked', 'true');
+      fireEvent.doubleClick(viewCards(view)[0]);
+      await Promise.resolve();
+      expect(moveCard).not.toHaveBeenCalled();
+
+      const search = within(view).getByRole('textbox', { name: 'ZoneViewPanel.search' });
+      fireEvent.change(search, { target: { value: 'Dur' } });
+      expect(viewCards(view).map((el) => el.dataset.cardId)).toEqual(['8']);
     });
   });
 });

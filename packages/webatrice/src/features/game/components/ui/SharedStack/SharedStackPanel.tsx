@@ -11,6 +11,7 @@ import { useAppSelector } from '@app/store';
 import { usePreference } from '@app/hooks';
 import { cx } from '@app/utils';
 
+import { isTargetingStackLocked, useIsTargetingStackLocked } from '../../../hooks/boardInteractionMode';
 import {
   SEAT_DROP_PRIORITY,
   seatDragOwner,
@@ -65,6 +66,7 @@ interface SharedStackCardProps {
   showTopBadge: boolean;
   isSelected: boolean;
   canAct: boolean;
+  targetingLocked: boolean;
   meta: SeatCardMeta | undefined;
   ownerLabel: string;
   /** Names of what this stack object currently targets (its outgoing arrows). */
@@ -126,6 +128,7 @@ function SharedStackCard({
   showTopBadge,
   isSelected,
   canAct,
+  targetingLocked,
   meta,
   ownerLabel,
   targets,
@@ -240,7 +243,7 @@ function SharedStackCard({
         }
       }}
       onDoubleClick={() => {
-        if (canAct && !pickingTarget) {
+        if (canAct && !pickingTarget && !targetingLocked) {
           onResolve(item);
         }
       }}
@@ -416,6 +419,7 @@ export default function SharedStackPanel() {
   const { t } = useTranslation();
   const gameId = useGameId();
   const readOnly = useGameReadOnly();
+  const targetingLocked = useIsTargetingStackLocked(gameId);
   const stackCommands = useStackCommands();
   const { tryResolveStackCard } = useClientStackResolver();
   const canActFor = useCanActFor();
@@ -622,7 +626,7 @@ export default function SharedStackPanel() {
   const canActInGame = gameId != null && !readOnly && !isSpectator && started && !localConceded;
 
   const resolveItem = useCallback(async (item: StackSummaryItem, count?: number) => {
-    if (gameId == null || !stackCommands || !canActInGame || !canActFor(item.playerId)) {
+    if (gameId == null || !stackCommands || !canActInGame || !canActFor(item.playerId) || isTargetingStackLocked(gameId)) {
       return;
     }
     let meta = metaByName.get(item.card.name);
@@ -813,6 +817,7 @@ export default function SharedStackPanel() {
                 showTopBadge={isTop && items.length > 1}
                 isSelected={selectedItem?.key === item.key}
                 canAct={!readOnly && canActFor(item.playerId)}
+                targetingLocked={targetingLocked}
                 meta={metaByName.get(item.card.name)}
                 ownerLabel={ownerOf(item)}
                 targets={targetsByKey.get(item.key) ?? NO_TARGETS}
@@ -876,12 +881,14 @@ export default function SharedStackPanel() {
                       <button
                         type="button"
                         data-testid="stack-group-resolve-n"
+                        disabled={targetingLocked}
+                        title={targetingLocked ? t('CardMenu.targetingLocked') : undefined}
                         onClick={() => {
                           void resolveItem(activeTarget, clampBatch(batch, activeGroupCount));
                         }}
                         className={cx(
                           'h-6 flex-1 rounded-ui-sm border border-border-subtle px-1 text-[11px] font-medium text-text-primary',
-                          'hover:bg-bg-elevated',
+                          'hover:bg-bg-elevated disabled:cursor-not-allowed disabled:opacity-50',
                           GAME_FOCUS_RING,
                         )}
                       >
@@ -901,12 +908,14 @@ export default function SharedStackPanel() {
                     <button
                       type="button"
                       data-testid="stack-group-resolve-all"
+                      disabled={targetingLocked}
+                      title={targetingLocked ? t('CardMenu.targetingLocked') : undefined}
                       onClick={() => {
                         void resolveItem(activeTarget, RESOLVE_ALL_COUNT);
                       }}
                       className={cx(
                         'h-6 w-full rounded-ui-sm border border-accent/60 px-1 text-[11px] font-medium text-accent',
-                        'hover:bg-bg-elevated',
+                        'hover:bg-bg-elevated disabled:cursor-not-allowed disabled:opacity-50',
                         GAME_FOCUS_RING,
                       )}
                     >
@@ -953,14 +962,16 @@ export default function SharedStackPanel() {
               <button
                 type="button"
                 data-testid="stack-resolve"
+                disabled={targetingLocked}
                 onClick={() => {
                   void resolveItem(activeTarget);
                 }}
                 aria-label={t('SharedStack.resolveTitle', { card: activeTarget.card.name })}
-                title={t('SharedStack.resolveTitle', { card: activeTarget.card.name })}
+                title={targetingLocked ? t('CardMenu.targetingLocked') : t('SharedStack.resolveTitle', { card: activeTarget.card.name })}
                 className={cx(
                   'flex h-8 w-full items-center justify-center gap-1.5 rounded-ui-sm bg-accent px-2.5',
                   'text-[12px] font-semibold text-bg-base shadow-sm hover:bg-accent/90 board-motion transition-colors',
+                  'disabled:cursor-not-allowed disabled:opacity-50',
                   GAME_FOCUS_RING,
                 )}
               >

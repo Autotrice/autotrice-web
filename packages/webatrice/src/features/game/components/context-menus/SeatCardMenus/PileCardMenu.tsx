@@ -6,6 +6,7 @@ import { usePushToast } from '@app/components';
 import { useTranslation } from 'react-i18next';
 import { AlertTriangle } from 'lucide-react';
 
+import { isTargetingStackLocked, useIsTargetingStackLocked } from '../../../hooks/boardInteractionMode';
 import { makeCardKey } from '../../../utils/CardRegistry/CardRegistryContext';
 import { useActivateAbilityCommands } from '../../ui/GameBoardCell/useActivateAbilityCommands';
 import { useGameId } from '../../ui/GameIdContext';
@@ -45,6 +46,7 @@ export default function PileCardMenu() {
   } = usePlayerSeatContext();
   const gameId = useGameId();
   const readOnly = useGameReadOnly();
+  const targetingLocked = useIsTargetingStackLocked(gameId);
   const pushToast = usePushToast();
   const activateAbilityCommands = useActivateAbilityCommands(gameId);
   const automateCardEffects = useAppSelector((state) =>
@@ -117,11 +119,18 @@ export default function PileCardMenu() {
               .filter((ability) => ability.automated && !costHasXMana(ability.cost))
               .map((ability) => {
                 const unearth = /^unearth\b/i.test(ability.text.trim());
+                const lockProps = targetingLocked && !ability.isManaAbility
+                  ? { disabled: true, disabledReason: t('CardMenu.targetingLocked') }
+                  : {};
                 return {
                   label: t('CardMenu.activateAbility', {
                     text: ability.text || ability.cost || String(ability.index),
                   }),
+                  ...lockProps,
                   onClick: () => {
+                    if (!ability.isManaAbility && isTargetingStackLocked(gameId)) {
+                      return;
+                    }
                     activateAbilityCommands.activateAbility({
                       cardId: cardIdNum,
                       abilityIndex: ability.index,
@@ -158,7 +167,11 @@ export default function PileCardMenu() {
           && isSelf && automateCardEffects && !readOnly && pileCard && !pileCard.faceDown
           ? graveCastAbilities(pileCardText).map((ability) => ({
             label: t(GRAVE_CAST_LABEL_KEYS[ability.kind]),
+            ...(targetingLocked ? { disabled: true, disabledReason: t('CardMenu.targetingLocked') } : {}),
             onClick: () => {
+              if (isTargetingStackLocked(gameId)) {
+                return;
+              }
               zoneCommands.moveCards(ZoneName.GRAVE, [cardIdNum], { zone: ZoneName.STACK });
               close();
             },

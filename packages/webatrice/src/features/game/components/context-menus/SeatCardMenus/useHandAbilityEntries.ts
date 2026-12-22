@@ -6,6 +6,7 @@ import { AlertTriangle } from 'lucide-react';
 import type { CardAbility } from '@autotrice/sockatrice';
 import { usePushToast } from '@app/components';
 
+import { isTargetingStackLocked, useIsTargetingStackLocked } from '../../../hooks/boardInteractionMode';
 import { useActivateAbilityCommands } from '../../ui/GameBoardCell/useActivateAbilityCommands';
 import { formatAbilityCost } from '../../ui/PlayerBoard/useTapActivatedAbility';
 import type { ContextMenuItem } from '../ContextMenu/ContextMenu';
@@ -50,6 +51,7 @@ export function useHandAbilityEntries({
   const { t } = useTranslation();
   const pushToast = usePushToast();
   const commands = useActivateAbilityCommands(gameId);
+  const targetingLocked = useIsTargetingStackLocked(gameId);
 
   const cardId = target?.cardId;
   const name = target?.name ?? '';
@@ -58,6 +60,9 @@ export function useHandAbilityEntries({
 
   const activate = useCallback(
     (id: number, ability: CardAbility) => {
+      if (isTargetingStackLocked(gameId)) {
+        return;
+      }
       commands?.activateAbility(
         {
           cardId: id,
@@ -81,16 +86,20 @@ export function useHandAbilityEntries({
       );
       onDone();
     },
-    [commands, name, onDone, pushToast, t],
+    [commands, gameId, name, onDone, pushToast, t],
   );
 
   return useMemo(() => {
     if (!validTarget || !commands || cardId == null || !abilities) {
       return [];
     }
+    const lockProps = targetingLocked
+      ? { disabled: true, disabledReason: t('CardMenu.targetingLocked') }
+      : {};
     return handAbilities(abilities).map((ability) => ({
       label: formatHandAbilityLabel(ability, t),
+      ...lockProps,
       onClick: () => activate(cardId, ability),
     }));
-  }, [validTarget, commands, cardId, abilities, activate, t]);
+  }, [validTarget, commands, cardId, abilities, activate, targetingLocked, t]);
 }

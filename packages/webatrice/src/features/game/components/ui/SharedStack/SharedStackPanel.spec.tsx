@@ -8,6 +8,7 @@ import { makeCard } from '@autotrice/data/testing';
 import { createMockWebClient, renderWithProviders } from '../../../../../__test-utils__';
 import { lookupCard } from '../../../../../services/cards/catalog/lookup';
 import { buildSeatGameState, cardEl, type SeatGameSpec } from '../../../__test-utils__/seatFixtures';
+import { setTargetingMode } from '../../../hooks/boardInteractionMode';
 import type { GameDialogs } from '../../../hooks/dialogs/gameDialogs.types';
 import { createPendingPointerStore } from '../../../hooks/pendingPointerStore';
 import type { PendingTargetPicker } from '../../../hooks/usePendingTarget';
@@ -32,6 +33,7 @@ const found = (name: string, typeLine: string, extra: Record<string, unknown> = 
   ({ found: true, source: 'scryfall', name, typeLine, printings: [], ...extra }) as Awaited<ReturnType<typeof lookupCard>>;
 
 afterEach(() => {
+  setTargetingMode(1, null);
   vi.mocked(lookupCard).mockImplementation(async (name: string) =>
     ({ found: false, source: 'unknown', name, printings: [] }) as Awaited<ReturnType<typeof lookupCard>>);
 });
@@ -927,5 +929,25 @@ describe('SharedStackPanel', () => {
       expect(panel.style.bottom).toBe('');
       expect(panel).toHaveClass('right-3');
     });
+  });
+
+  it('disables Resolve and blocks double-click resolve while arrow targeting is active', async () => {
+    const { game } = renderStack({
+      localPlayerId: 1,
+      seats: [
+        { playerId: 1, name: 'Alex', stack: [WRATH] },
+        { playerId: 2, name: 'Kess' },
+      ],
+    });
+    act(() => setTargetingMode(1, 'arrow'));
+    const resolveBtn = screen.getByTestId('stack-resolve');
+    expect(resolveBtn).toBeDisabled();
+    expect(resolveBtn).toHaveAttribute('title', 'Finish or skip targeting first');
+
+    fireEvent.click(resolveBtn);
+    fireEvent.doubleClick(cardEl(WRATH.id, 'stack'));
+    await Promise.resolve();
+    expect(game.moveCard).not.toHaveBeenCalled();
+    expect(game.resolveCard).not.toHaveBeenCalled();
   });
 });

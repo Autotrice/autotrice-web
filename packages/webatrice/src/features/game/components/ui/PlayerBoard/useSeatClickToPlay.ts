@@ -3,9 +3,11 @@ import { ZoneName } from '@autotrice/sockatrice';
 import { usePreference } from '@app/hooks';
 import { lookupCard } from '@app/services';
 
+import { isTargetingStackLocked } from '../../../hooks/boardInteractionMode';
 import type { SeatSelection } from '../../../hooks/useSeatSelection';
 import { playCardMove } from '../../context-menus/CardContextMenu/handCardMenu.actions';
 import { isServerAbilityToken } from '../ClientStackResolverContext';
+import { useGameId } from '../GameIdContext';
 import type {
   BattlefieldCardViewModel,
   PlayerCardCommands,
@@ -55,6 +57,7 @@ export function useSeatClickToPlay({
   cardCommands,
   onTapCards,
 }: UseSeatClickToPlayArgs) {
+  const gameId = useGameId();
   const doubleClickToPlay = usePreference('doubleClickToPlay');
   const clickPlaysAllSelected = usePreference('clickPlaysAllSelected');
   const playToStack = usePreference('playToStack');
@@ -147,6 +150,9 @@ export function useSeatClickToPlay({
       if (onTable) {
         toggleTapped(onTable, selected);
       }
+      return;
+    }
+    if (isTargetingStackLocked(gameId)) {
       return;
     }
     const zoneCards = zone === 'hand' ? handDisplayList : stackDisplayList;

@@ -9,6 +9,7 @@ import { shortcuts } from '@app/store';
 import { usePreferences } from '../../../../../hooks/useSettings';
 import { lookupCard } from '../../../../../services/cards/catalog/lookup';
 import type { Preferences } from '../../../../../types';
+import { setTargetingMode } from '../../../hooks/boardInteractionMode';
 import {
   buildSeatGameState, cardEl, chooseMenuPath, menuLabels, openContextMenu, renderSeatCell, type SeatGameSpec,
 } from '../../../__test-utils__/seatFixtures';
@@ -43,6 +44,7 @@ const setPreferences = (patch: Partial<Preferences>) => {
 const handButton = () => screen.getByTitle(/^Hand — /);
 
 afterEach(() => {
+  setTargetingMode(1, null);
   vi.mocked(lookupCard).mockImplementation(async (name: string) =>
     ({ found: false, source: 'unknown', name, printings: [] }) as Awaited<ReturnType<typeof lookupCard>>);
   vi.mocked(usePreferences).mockReturnValue(PREFERENCE_DEFAULTS);
@@ -79,6 +81,17 @@ describe('HandZone', () => {
   it('opens the hand menu from the hand button', () => {
     renderSeatCell(SPEC);
     expect(menuLabels(openContextMenu(handButton())).slice(0, 2)).toEqual(['View hand', 'Sort hand by...']);
+  });
+
+  it('marks the local hand zone as targeting locked while arrow targeting is active', () => {
+    renderSeatCell(SPEC);
+    const zone = screen.getByTestId('hand-zone-1');
+    expect(zone).not.toHaveAttribute('data-targeting-locked');
+    act(() => setTargetingMode(1, 'arrow'));
+    expect(zone).toHaveAttribute('data-targeting-locked', 'true');
+    expect(zone).toHaveAttribute('title', 'Finish or skip targeting first');
+    act(() => setTargetingMode(1, null));
+    expect(zone).not.toHaveAttribute('data-targeting-locked');
   });
 
   it.each([true, false])('menu Play reads playToStack=%s from preferences', async (playToStack) => {

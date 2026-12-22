@@ -114,6 +114,8 @@ type Props = {
   cardOwner?: { playerId: number; zone: string };
   /** Ids of the cards the local player may play now (server play_state); shown as a leading group. */
   playableIds?: ReadonlySet<string>;
+  /** True while an arrow target pick is active; off-board casts are locked while viewing and targeting stay open. */
+  targetingLocked?: boolean;
 };
 
 export default function ZoneViewPanel({
@@ -133,6 +135,7 @@ export default function ZoneViewPanel({
   onSelectedIdsChange,
   cardOwner,
   playableIds,
+  targetingLocked,
 }: Props) {
   const [query, setQuery] = useState('');
   // On a touch screen focusing the search box raises the on-screen keyboard over the cards, so it is only
@@ -335,6 +338,7 @@ export default function ZoneViewPanel({
         {...dialogFocusProps}
         role="dialog"
         aria-labelledby={titleId}
+        data-targeting-locked={targetingLocked ? 'true' : undefined}
         ref={(el) => {
           dialogRef.current = el;
           setRef(dropRef, el);

@@ -7,6 +7,7 @@ import { games } from '@autotrice/data';
 import { useAppSelector } from '@app/store';
 import { usePushToast } from '@app/components';
 
+import { isTargetingStackLocked, useIsTargetingStackLocked } from '../../../hooks/boardInteractionMode';
 import { useActivateAbilityCommands } from '../../ui/GameBoardCell/useActivateAbilityCommands';
 import type { ContextMenuItem } from '../ContextMenu/ContextMenu';
 import { useCardSupportAbilities } from './useCardSupportAbilities';
@@ -38,6 +39,7 @@ export function useCycleEntry({
   const { t } = useTranslation();
   const pushToast = usePushToast();
   const commands = useActivateAbilityCommands(gameId);
+  const targetingLocked = useIsTargetingStackLocked(gameId);
 
   const cardId = target?.cardId;
   const name = target?.name ?? '';
@@ -63,6 +65,9 @@ export function useCycleEntry({
 
   const cycle = useCallback(
     (id: number, ability: CardAbility) => {
+      if (isTargetingStackLocked(gameId)) {
+        return;
+      }
       commands?.activateAbility({
         cardId: id,
         abilityIndex: ability.index,
@@ -83,17 +88,21 @@ export function useCycleEntry({
       });
       onDone();
     },
-    [commands, name, onDone, pushToast, t],
+    [commands, gameId, name, onDone, pushToast, t],
   );
 
   return useMemo(() => {
     if (!validTarget || !commands || cardId == null || !abilities) {
       return [];
     }
+    const lockProps = targetingLocked
+      ? { disabled: true, disabledReason: t('CardMenu.targetingLocked') }
+      : {};
     return cyclingAbilities(abilities).map((ability) => ({
       // Plain Cycling is index 0; TypeCycling lines carry the server's label ("Plainscycling {1}").
       label: ability.index === 0 ? t('CardMenu.cycle') : ability.text || t('CardMenu.cycle'),
+      ...lockProps,
       onClick: () => cycle(cardId, ability),
     }));
-  }, [validTarget, commands, cardId, abilities, cycle, t]);
+  }, [validTarget, commands, cardId, abilities, cycle, targetingLocked, t]);
 }
