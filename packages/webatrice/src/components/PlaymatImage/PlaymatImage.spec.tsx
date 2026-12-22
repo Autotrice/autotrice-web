@@ -2,7 +2,7 @@ import { fireEvent, render, waitFor } from '@testing-library/react';
 import { games } from '@autotrice/data';
 import { CardDTO, resetPlaymatArtForTests, setPlaymatArtFetcher } from '@app/services';
 import { cardDataPreferencesStore } from '@app/hooks';
-import { rememberNameImage, resetNameImagesForTests } from '@app/services';
+import { rememberNameImage, resetArtistsForTests, resetNameImagesForTests } from '@app/services';
 import PlaymatImage from './PlaymatImage';
 
 const ISLAND = '3aeebaf5-8c7d-4636-9e82-8c27447861f7';
@@ -118,4 +118,61 @@ it('fetches uploaded custom playmat art without CardDTO lookup and frames withou
   expect(img.style.transform).toBe('');
   vi.unstubAllGlobals();
   resetPlaymatArtForTests();
+});
+
+describe('artist credit', () => {
+  const stubCard = (card: object | null) => {
+    const fetchMock = vi.fn(async () => ({ ok: !!card, status: card ? 200 : 404, json: async () => card }));
+    vi.stubGlobal('fetch', fetchMock);
+    return fetchMock;
+  };
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('credits the artist of a Scryfall art crop, fetching the card once', async () => {
+    resetArtistsForTests();
+    const fetchMock = stubCard({ id: HOOF, name: 'Hoof', artist: 'Jane Doe' });
+    vi.spyOn(CardDTO, 'get').mockResolvedValue(undefined);
+    const playmatHoof = { ...playmat, cardProviderId: HOOF };
+    const { findByTestId, rerender } = render(<PlaymatImage playmat={playmatHoof} area={{ width: 300, height: 100 }} />);
+    const credit = await findByTestId('playmat-credit');
+    await waitFor(() => expect(credit).toHaveTextContent('PlaymatCredit.withArtist'));
+    expect(credit.className).toContain('pointer-events-none');
+    rerender(<PlaymatImage playmat={playmatHoof} area={{ width: 400, height: 100 }} />);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows only the copyright when the artist cannot be resolved', async () => {
+    resetArtistsForTests();
+    stubCard(null);
+    vi.spyOn(CardDTO, 'get').mockResolvedValue(undefined);
+    const { findByTestId } = render(<PlaymatImage playmat={{ ...playmat, cardProviderId: HOOF }}
+      area={{ width: 300, height: 100 }} />);
+    expect(await findByTestId('playmat-credit')).toHaveTextContent(/^PlaymatCredit.copyright$/);
+  });
+
+  it('shows no credit once the art crop fails over to a full card image', async () => {
+    resetArtistsForTests();
+    stubCard({ id: HOOF, name: 'Hoof', artist: 'Jane Doe' });
+    vi.spyOn(CardDTO, 'get').mockResolvedValue(undefined);
+    const { container, findByTestId, queryByTestId } = render(<PlaymatImage playmat={{ ...playmat, cardProviderId: HOOF }}
+      area={{ width: 300, height: 100 }} />);
+    await findByTestId('playmat-credit');
+    fireEvent.error(container.querySelector('img')!);
+    fireEvent.error(container.querySelector('img')!);
+    expect(container.querySelector('img')!.src).toContain('/large/');
+    expect(queryByTestId('playmat-credit')).toBeNull();
+  });
+
+  it('shows no credit on user-supplied art', async () => {
+    resetPlaymatArtForTests();
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:custom-mat'), revokeObjectURL: vi.fn() }));
+    const customId = 'playmat-0123456789abcdef0123456789abcdef';
+    setPlaymatArtFetcher(vi.fn(async () => ({ kind: 'ok' as const, id: customId, jpeg: new Uint8Array([0xff, 0xd8]) })));
+    const { container, queryByTestId } = render(<PlaymatImage
+      playmat={{ cardName: 'Custom', cardProviderId: customId, params: games.DEFAULT_PLAYMAT_PARAMS }}
+      area={{ width: 600, height: 300 }} />);
+    await waitFor(() => expect(container.querySelector('img')).toHaveAttribute('src', 'blob:custom-mat'));
+    expect(queryByTestId('playmat-credit')).toBeNull();
+    resetPlaymatArtForTests();
+  });
 });
