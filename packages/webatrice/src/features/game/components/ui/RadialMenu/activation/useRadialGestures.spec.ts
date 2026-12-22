@@ -342,6 +342,24 @@ describe('left-click select', () => {
       expect(seen).toHaveBeenCalledTimes(2);
     });
 
+    it('eats only the one follow-up press of a double-click, not a quick third click', () => {
+      const { result, land, plain } = setup('leftClick');
+      const clicked = vi.fn();
+      plain.addEventListener('click', clicked);
+      openOn(result, land);
+      const tap = () => act(() => {
+        fireEvent.pointerDown(plain, { pointerType: 'mouse', button: 0 });
+        fireEvent.pointerUp(plain, { pointerType: 'mouse', button: 0 });
+        fireEvent.click(plain, { button: 0 });
+        now += 100;
+      });
+      tap();
+      tap();
+      expect(clicked).not.toHaveBeenCalled();
+      tap();
+      expect(clicked).toHaveBeenCalledOnce();
+    });
+
     it('also keeps the press and click from window listeners added later (combat picking)', () => {
       const { result, land, plain, isOpen } = setup('leftClick');
       openOn(result, land);
