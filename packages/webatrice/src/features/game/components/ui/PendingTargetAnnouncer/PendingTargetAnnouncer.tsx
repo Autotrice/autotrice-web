@@ -13,7 +13,15 @@ export default function PendingTargetAnnouncer() {
         ? t('PendingTargetAnnouncer.arrowRange', { name, picked: pending.picked, min: pending.min, max: pending.max })
         : t('PendingTargetAnnouncer.arrow', { name });
       const prompt = pending.targets?.promptText?.trim();
-      message = prompt ? t('PendingTargetAnnouncer.arrowWithPrompt', { prompt, details }) : details;
+      const baseMessage = prompt ? t('PendingTargetAnnouncer.arrowWithPrompt', { prompt, details }) : details;
+      const slotCount = pending.slots?.length ?? 0;
+      message = slotCount > 1
+        ? t('PendingTargetAnnouncer.arrowStep', {
+          step: (pending.slotIndex ?? 0) + 1,
+          total: slotCount,
+          details: baseMessage,
+        })
+        : baseMessage;
     } else {
       message = t('PendingTargetAnnouncer.attach', { name });
     }

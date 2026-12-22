@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { ZoneName } from '@autotrice/sockatrice';
-import type { Response_ValidTargets } from '@autotrice/sockatrice/generated';
+import type {
+  Response_ValidTargets,
+  Response_ValidTargets_TargetSlot,
+} from '@autotrice/sockatrice/generated';
 
 import { useValidTargetsCommands } from '../components/ui/GameBoardCell/useValidTargetsCommands';
 import { makeCardKey, makePlayerKey, parseCardKey } from '../utils/CardRegistry/CardRegistryContext';
@@ -83,6 +86,15 @@ export interface ValidTargets {
   targetZones: readonly string[];
   /** Whether the same object may be picked more than once for this targeting clause. */
   allowDuplicateTargets: boolean;
+  /** Whether objects chosen in earlier slots must be excluded for this slot (`TargetUnique$ True`). */
+  targetUnique?: boolean;
+  /** Per-link targeting slots for chained or cast-mode modal spells. */
+  slots?: readonly ValidTargets[];
+}
+
+function clampTargetCounts(rawMin = 1, rawMax = 1): { minTargets: number; maxTargets: number } {
+  const minTargets = Math.max(0, rawMin);
+  return { minTargets, maxTargets: Math.max(minTargets, rawMax) };
 }
 
 /**
@@ -90,18 +102,59 @@ export interface ValidTargets {
  * answer omits them, so both fall back to 1; max never drops below min.
  */
 export function targetCountsFromResponse(resp: Response_ValidTargets): { minTargets: number; maxTargets: number } {
-  const { minTargets: rawMin = 1, maxTargets: rawMax = 1 } = resp as Response_ValidTargets & {
+  const { minTargets, maxTargets } = resp as Response_ValidTargets & {
     minTargets?: number;
     maxTargets?: number;
   };
-  const minTargets = Math.max(0, rawMin);
-  return { minTargets, maxTargets: Math.max(minTargets, rawMax) };
+  return clampTargetCounts(minTargets, maxTargets);
+}
+
+/** Maps a single server TargetSlot to its ValidTargets snapshot. */
+export function validTargetsFromSlot(slot: Response_ValidTargets_TargetSlot): ValidTargets {
+  const { minTargets: rawMin, maxTargets: rawMax } = slot as Response_ValidTargets_TargetSlot & {
+    minTargets?: number;
+    maxTargets?: number;
+  };
+  const { minTargets, maxTargets } = clampTargetCounts(rawMin, rawMax);
+  const cardKeys = new Set<string>();
+  const wardCostsByCardKey = new Map<string, readonly string[]>();
+  for (const c of slot.legalCards ?? []) {
+    const key = makeCardKey(c.playerId, c.zone || ZoneName.TABLE, c.cardId);
+    cardKeys.add(key);
+    if (c.wardCosts && c.wardCosts.length > 0) {
+      wardCostsByCardKey.set(key, [...c.wardCosts]);
+    }
+  }
+  const unknownCardKeys = new Set(
+    (slot.unknownCards ?? []).map((c) => makeCardKey(c.playerId, c.zone || ZoneName.TABLE, c.cardId)),
+  );
+  return {
+    cardKeys,
+    unknownCardKeys,
+    playerKeys: new Set((slot.legalPlayerIds ?? []).map(makePlayerKey)),
+    wardCostsByCardKey,
+    minTargets,
+    maxTargets,
+    promptText: slot.promptText ?? '',
+    targetZones: slot.targetZones ? [...slot.targetZones] : [],
+    allowDuplicateTargets: Boolean(slot.allowDuplicateTargets),
+    targetUnique: Boolean(slot.targetUnique),
+  };
+}
+
+/** Returns true when `key` is in the slot's legal cards, unknown cards, or legal players. */
+export function validTargetsAccepts(targets: ValidTargets, key: string): boolean {
+  return targets.cardKeys.has(key) || targets.unknownCardKeys.has(key) || targets.playerKeys.has(key);
 }
 
 /** Reduces a response to the keys and targeting metadata to highlight and display. Non-OK answers return null. */
 export function validTargetsFromResponse(resp: Response_ValidTargets): ValidTargets | null {
   if (resp.status !== STATUS_OK) {
     return null;
+  }
+  if (resp.targetSlots && resp.targetSlots.length > 0) {
+    const slots = resp.targetSlots.map(validTargetsFromSlot);
+    return { ...slots[0], slots };
   }
   const { minTargets, maxTargets } = targetCountsFromResponse(resp);
   const cardKeys = new Set<string>();
@@ -116,7 +169,7 @@ export function validTargetsFromResponse(resp: Response_ValidTargets): ValidTarg
   const unknownCardKeys = new Set(
     (resp.unknownCards ?? []).map((c) => makeCardKey(c.playerId, c.zone || ZoneName.TABLE, c.cardId)),
   );
-  return {
+  const single: ValidTargets = {
     cardKeys,
     unknownCardKeys,
     playerKeys: new Set((resp.legalPlayerIds ?? []).map(makePlayerKey)),
@@ -126,7 +179,9 @@ export function validTargetsFromResponse(resp: Response_ValidTargets): ValidTarg
     promptText: resp.promptText ?? '',
     targetZones: resp.targetZones ? [...resp.targetZones] : [],
     allowDuplicateTargets: Boolean(resp.allowDuplicateTargets),
+    targetUnique: false,
   };
+  return { ...single, slots: [single] };
 }
 
 function queryableSource(key: string | null, localPlayerId: number | undefined) {

@@ -84,6 +84,8 @@ function pickerStub(pending: PendingTarget | null): PendingTargetPicker {
     startAttach: vi.fn(),
     cancel: vi.fn(),
     clearPicked: vi.fn(),
+    nextSlot: vi.fn(),
+    backSlot: vi.fn(),
     finish: vi.fn(),
     pick: vi.fn(() => false),
     pickArrowAt: vi.fn(() => false),
@@ -520,6 +522,103 @@ describe('ActionRail', () => {
   it('shows no target bar when read-only', () => {
     renderRail({ pending: arrowPick(1), readOnly: true });
     expect(screen.queryByTestId('target-pick-bar')).not.toBeInTheDocument();
+  });
+
+  describe('Multi-slot target stepping', () => {
+    const makeSlot = (promptText: string, min = 1, max = 1, cardKeys: string[] = []): ValidTargets => ({
+      cardKeys: new Set(cardKeys),
+      unknownCardKeys: new Set(),
+      playerKeys: new Set(),
+      wardCostsByCardKey: new Map(),
+      minTargets: min,
+      maxTargets: max,
+      promptText,
+      targetZones: [],
+      allowDuplicateTargets: false,
+      targetUnique: false,
+    });
+
+    it('renders Step label with Next (disabled below min), Clear, and Skip on slot 0', () => {
+      const slot0 = makeSlot('First', 1, 2);
+      const slot1 = makeSlot('Second', 1, 1);
+      const { picker } = renderRail({
+        pending: {
+          kind: 'arrow',
+          source: { playerId: 1, zone: ZoneName.STACK, cardId: 50, name: 'Charm' },
+          min: 1,
+          max: 2,
+          picked: 0,
+          targets: slot0,
+          slots: [slot0, slot1],
+          slotIndex: 0,
+          slotPickedKeys: [new Set(), new Set()],
+        },
+      });
+      expect(screen.getByTestId('target-pick-prompt')).toHaveTextContent('ActionRail.targetStep');
+      expect(screen.queryByTestId('target-pick-back')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('target-pick-done')).not.toBeInTheDocument();
+      expect(screen.getByTestId('target-pick-next')).toBeDisabled();
+      expect(screen.getByTestId('target-pick-clear')).toBeDisabled();
+      fireEvent.click(screen.getByTestId('target-pick-skip'));
+      expect(picker.cancel).toHaveBeenCalledTimes(1);
+    });
+
+    it('enables Back, Next on a middle slot, and invokes backSlot/nextSlot/clearPicked', () => {
+      const slot0 = makeSlot('First', 1, 1);
+      const slot1 = makeSlot('Second', 1, 2);
+      const slot2 = makeSlot('Third', 1, 1);
+      const { picker } = renderRail({
+        pending: {
+          kind: 'arrow',
+          source: { playerId: 1, zone: ZoneName.STACK, cardId: 50, name: 'Charm' },
+          min: 1,
+          max: 2,
+          picked: 1,
+          targets: slot1,
+          slots: [slot0, slot1, slot2],
+          slotIndex: 1,
+          slotPickedKeys: [new Set(['2-table-1']), new Set(['2-table-2']), new Set()],
+        },
+      });
+      const back = screen.getByTestId('target-pick-back');
+      const next = screen.getByTestId('target-pick-next');
+      const clear = screen.getByTestId('target-pick-clear');
+      expect(back).toBeEnabled();
+      expect(next).toBeEnabled();
+      expect(clear).toBeEnabled();
+      expect(screen.queryByTestId('target-pick-done')).not.toBeInTheDocument();
+
+      fireEvent.click(back);
+      expect(picker.backSlot).toHaveBeenCalledTimes(1);
+      fireEvent.click(next);
+      expect(picker.nextSlot).toHaveBeenCalledTimes(1);
+      fireEvent.click(clear);
+      expect(picker.clearPicked).toHaveBeenCalledTimes(1);
+    });
+
+    it('renders Back, Done, and enabled Clear on the last slot even when picked is 0', () => {
+      const slot0 = makeSlot('First', 1, 1);
+      const slot1 = makeSlot('Second', 1, 1);
+      const { picker } = renderRail({
+        pending: {
+          kind: 'arrow',
+          source: { playerId: 1, zone: ZoneName.STACK, cardId: 50, name: 'Charm' },
+          min: 1,
+          max: 1,
+          picked: 0,
+          targets: slot1,
+          slots: [slot0, slot1],
+          slotIndex: 1,
+          slotPickedKeys: [new Set(['2-table-1']), new Set()],
+        },
+      });
+      expect(screen.getByTestId('target-pick-back')).toBeEnabled();
+      expect(screen.queryByTestId('target-pick-next')).not.toBeInTheDocument();
+      expect(screen.getByTestId('target-pick-done')).toBeDisabled();
+      expect(screen.getByTestId('target-pick-clear')).toBeEnabled();
+      fireEvent.click(screen.getByTestId('target-pick-back'));
+      expect(picker.backSlot).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('Off-board target picker strip', () => {

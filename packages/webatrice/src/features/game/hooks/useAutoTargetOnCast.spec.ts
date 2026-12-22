@@ -36,6 +36,7 @@ const response = (
     promptText?: string;
     targetZones?: string[];
     allowDuplicateTargets?: boolean;
+    targetSlots?: object[];
   } = {},
 ) => ({ status, legalCards, unknownCards: [], legalPlayerIds, ...extra }) as unknown as Response_ValidTargets;
 const OK_CARD = response(0, [{ playerId: 2, zone: ZoneName.TABLE, cardId: 20 }]);
@@ -178,6 +179,105 @@ describe('useAutoTargetOnCast', () => {
     answer(0, response(0, [], [], { minTargets: 0, maxTargets: 2 }));
     expect(picker().pending).toBeNull();
     expect(hoisted.pushToast).not.toHaveBeenCalled();
+  });
+
+  describe('multi-slot targetSlots', () => {
+    it('starts on slot 0 when slot 0 is empty (min 0) and slot 1 has legal targets', () => {
+      const { cast, answer, picker } = setup();
+      cast(30, 50, 'Modal Charm');
+      answer(0, response(0, [], [], {
+        targetSlots: [
+          {
+            legalCards: [],
+            unknownCards: [],
+            legalPlayerIds: [],
+            minTargets: 0,
+            maxTargets: 1,
+            promptText: 'Optional first target',
+          },
+          {
+            legalCards: [{ playerId: 2, zone: ZoneName.TABLE, cardId: 20 }],
+            unknownCards: [],
+            legalPlayerIds: [],
+            minTargets: 1,
+            maxTargets: 1,
+            promptText: 'Required second target',
+          },
+        ],
+      }));
+      const pending = picker().pending;
+      expect(pending?.kind).toBe('arrow');
+      if (pending?.kind === 'arrow') {
+        expect(pending.slotIndex).toBe(0);
+        expect(pending.slots).toHaveLength(2);
+        expect(pending.targets?.promptText).toBe('Optional first target');
+      }
+      expect(hoisted.pushToast).not.toHaveBeenCalled();
+    });
+
+    it('emits noLegalTargets toast when no slot has targets and at least one requires a target', () => {
+      const { cast, answer, picker } = setup();
+      cast(30, 50, 'Modal Charm');
+      answer(0, response(0, [], [], {
+        targetSlots: [
+          { legalCards: [], unknownCards: [], legalPlayerIds: [], minTargets: 0, maxTargets: 1 },
+          { legalCards: [], unknownCards: [], legalPlayerIds: [], minTargets: 1, maxTargets: 1 },
+        ],
+      }));
+      expect(picker().pending).toBeNull();
+      expect(hoisted.pushToast).toHaveBeenCalledWith('AutoTargetOnCast.noLegalTargets', {
+        severity: 'info',
+        sessionScoped: true,
+      });
+    });
+
+    it('does not start a pick when every slot has maxTargets 0', () => {
+      const { cast, answer, picker } = setup();
+      cast(30, 50, 'Modal Charm');
+      answer(0, response(0, [], [], {
+        targetSlots: [
+          { legalCards: [{ playerId: 2, zone: ZoneName.TABLE, cardId: 20 }], minTargets: 0, maxTargets: 0 },
+          { legalCards: [{ playerId: 2, zone: ZoneName.TABLE, cardId: 21 }], minTargets: 0, maxTargets: 0 },
+        ],
+      }));
+      expect(picker().pending).toBeNull();
+    });
+
+    it('steps from slot 0 to slot 1 enforcing each active slot legal set', () => {
+      const { cast, answer, picker, game } = setup();
+      cast(30, 50, 'Two-Step');
+      answer(0, response(0, [], [], {
+        targetSlots: [
+          {
+            legalCards: [{ playerId: 2, zone: ZoneName.TABLE, cardId: 20 }],
+            minTargets: 1,
+            maxTargets: 1,
+            promptText: 'Slot A',
+          },
+          {
+            legalCards: [{ playerId: 1, zone: ZoneName.GRAVE, cardId: 33 }],
+            minTargets: 1,
+            maxTargets: 1,
+            promptText: 'Slot B',
+          },
+        ],
+      }));
+      const slotA = addElement({ 'data-card-id': '20', 'data-card-owner': '2', 'data-card-zone': ZoneName.TABLE });
+      const slotB = addElement({ 'data-card-id': '33', 'data-card-owner': '1', 'data-card-zone': ZoneName.GRAVE });
+
+      // Clicking slot B while on slot A does nothing.
+      fireEvent.click(slotB);
+      expect(game.createArrow).not.toHaveBeenCalled();
+
+      // Clicking slot A advances to slot B.
+      fireEvent.click(slotA);
+      expect(picker().pending).toMatchObject({ kind: 'arrow', slotIndex: 1 });
+
+      // Clicking slot B finishes.
+      fireEvent.click(slotB);
+      expect(picker().pending).toBeNull();
+      expect(game.createArrow).toHaveBeenCalledTimes(2);
+    });
   });
 
   it.each([

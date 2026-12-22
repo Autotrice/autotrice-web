@@ -13,7 +13,7 @@ import { makeCardKey } from '../utils/CardRegistry/CardRegistryContext';
 import { useGameAccess } from './useGameAccess';
 import type { PendingTargetPicker } from './usePendingTarget';
 import { arrowTargetKey } from './useArrowDrag';
-import { validTargetsFromResponse } from './useValidTargets';
+import { validTargetsAccepts, validTargetsFromResponse } from './useValidTargets';
 import { useValidTargetsFailure } from './useValidTargetsFailure';
 
 /** Server status: OK. The legal lists are only meaningful for this status. */
@@ -153,7 +153,11 @@ export function useAutoTargetOnCast({ gameId, pendingTarget, dragActive, readOnl
             return;
           }
           const targets = validTargetsFromResponse(resp);
-          if (!targets || targets.maxTargets === 0) {
+          if (!targets) {
+            return;
+          }
+          const slots = targets.slots && targets.slots.length > 0 ? targets.slots : [targets];
+          if (slots.every((s) => s.maxTargets === 0)) {
             return;
           }
           const state = store.getState();
@@ -162,10 +166,11 @@ export function useAutoTargetOnCast({ gameId, pendingTarget, dragActive, readOnl
           if (!zone || !zone.order.includes(cardId)) {
             return;
           }
-          const hasLegal = targets.cardKeys.size + targets.playerKeys.size > 0;
-          const hasUnknown = targets.unknownCardKeys.size > 0;
-          if (!hasLegal && !hasUnknown) {
-            if (targets.minTargets > 0) {
+          const hasAnyTargets = slots.some(
+            (s) => s.cardKeys.size + s.playerKeys.size + s.unknownCardKeys.size > 0,
+          );
+          if (!hasAnyTargets) {
+            if (slots.some((s) => s.minTargets > 0)) {
               const cardName = card?.name || t('AutoTargetOnCast.thisSpell');
               pushToast(t('AutoTargetOnCast.noLegalTargets', { card: cardName }), {
                 severity: 'info',
@@ -190,14 +195,9 @@ export function useAutoTargetOnCast({ gameId, pendingTarget, dragActive, readOnl
           autoStarted.current = makeCardKey(localPlayerId, ZoneName.STACK, cardId);
           // Only the targets the server listed (or could not rule out) take the click, so a click
           // on anything else, such as a land to tap for mana, still does what it normally does.
-          const accepted = new Set<string>([
-            ...targets.cardKeys,
-            ...targets.unknownCardKeys,
-            ...targets.playerKeys,
-          ]);
           pendingRef.current.startArrow(
             { playerId: localPlayerId, zone: ZoneName.STACK, cardId, name: card?.name ?? '' },
-            (target) => accepted.has(arrowTargetKey(target)),
+            (target) => validTargetsAccepts(targets, arrowTargetKey(target)),
             { min: targets.minTargets, max: targets.maxTargets },
             targets,
           );

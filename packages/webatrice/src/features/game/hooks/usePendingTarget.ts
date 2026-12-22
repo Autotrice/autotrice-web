@@ -14,7 +14,7 @@ import { arrowTargetAt, arrowTargetKey } from './useArrowDrag';
 import { setTargetingMode } from './boardInteractionMode';
 import { ESCAPE_TARGETING, registerEscape } from './escapeStack';
 import { useGameAccess } from './useGameAccess';
-import type { ValidTargets } from './useValidTargets';
+import { validTargetsAccepts, type ValidTargets } from './useValidTargets';
 
 export interface PendingTargetSource extends ArrowSource {
   name: string;
@@ -36,8 +36,14 @@ export type PendingTarget =
     max: number;
     /** Targets already sent for this pick. */
     picked: number;
-    /** Server-supplied valid-targets snapshot captured when the pick started. */
+    /** Server-supplied valid-targets snapshot captured when the pick started (always reflects the active slot). */
     targets?: ValidTargets;
+    /** Ordered targeting slots for multi-link or cast-mode modal spells. */
+    slots?: readonly ValidTargets[];
+    /** 0-based index of the currently active slot when `slots.length > 1`. */
+    slotIndex?: number;
+    /** Target keys picked in each slot, enabling `targetUnique` exclusion and Back navigation. */
+    slotPickedKeys?: readonly ReadonlySet<string>[];
   }
   | { kind: 'attach'; source: PendingTargetSource; extraSourceIds: readonly number[] };
 
@@ -58,9 +64,13 @@ export interface PendingTargetPicker {
   ): void;
   startAttach(source: PendingTargetSource, extraSourceIds?: readonly number[]): void;
   cancel(): void;
-  /** Deletes outgoing arrows from the active arrow pick source and resets `picked` to 0. */
+  /** Deletes outgoing arrows from the active arrow pick source and resets `picked` to 0 (and slot 0 for multi-slot). */
   clearPicked?(): void;
-  /** Ends an arrow pick once it has at least its minimum targets; otherwise does nothing. */
+  /** Advances to the next targeting slot once the current slot has at least its minimum targets. */
+  nextSlot?(): void;
+  /** Moves back to the previous targeting slot, restoring its targets and picked count. */
+  backSlot?(): void;
+  /** Ends an arrow pick once it has at least its minimum targets; on an earlier slot, advances to the next slot. */
   finish(): void;
   /** Distinct target keys currently picked (live arrows plus optimistic picks) for the active arrow pick. */
   pickedKeys?: ReadonlySet<string>;
@@ -71,6 +81,98 @@ export interface PendingTargetPicker {
 
 const EMPTY_KEYS: ReadonlySet<string> = new Set();
 const EMPTY_NUMS: ReadonlySet<number> = new Set();
+
+function isMultiSlotArrow(current: Extract<PendingTarget, { kind: 'arrow' }>): boolean {
+  return (current.slots?.length ?? 0) > 1;
+}
+
+function earlierSlotKeys(slotPickedKeys: readonly ReadonlySet<string>[], slotIndex: number): ReadonlySet<string> {
+  if (slotIndex <= 0) {
+    return EMPTY_KEYS;
+  }
+  const excluded = new Set<string>();
+  for (let i = 0; i < slotIndex; i++) {
+    const keys = slotPickedKeys[i];
+    if (!keys) {
+      continue;
+    }
+    for (const key of keys) {
+      excluded.add(key);
+    }
+  }
+  return excluded;
+}
+
+function filterTargetsExcluding(slot: ValidTargets, excluded: ReadonlySet<string>): ValidTargets {
+  if (!slot.targetUnique || excluded.size === 0) {
+    return slot;
+  }
+  const cardKeys = new Set<string>();
+  for (const key of slot.cardKeys) {
+    if (!excluded.has(key)) {
+      cardKeys.add(key);
+    }
+  }
+  const unknownCardKeys = new Set<string>();
+  for (const key of slot.unknownCardKeys) {
+    if (!excluded.has(key)) {
+      unknownCardKeys.add(key);
+    }
+  }
+  const playerKeys = new Set<string>();
+  for (const key of slot.playerKeys) {
+    if (!excluded.has(key)) {
+      playerKeys.add(key);
+    }
+  }
+  const wardCostsByCardKey = new Map<string, readonly string[]>();
+  for (const [key, costs] of slot.wardCostsByCardKey) {
+    if (!excluded.has(key) && cardKeys.has(key)) {
+      wardCostsByCardKey.set(key, costs);
+    }
+  }
+  return {
+    ...slot,
+    cardKeys,
+    unknownCardKeys,
+    playerKeys,
+    wardCostsByCardKey,
+  };
+}
+
+function buildSlotState(
+  slots: readonly ValidTargets[],
+  slotIndex: number,
+  slotPickedKeys: readonly ReadonlySet<string>[],
+) {
+  const rawSlot = slots[slotIndex];
+  const excluded = rawSlot.targetUnique ? earlierSlotKeys(slotPickedKeys, slotIndex) : EMPTY_KEYS;
+  const targets = filterTargetsExcluding(rawSlot, excluded);
+  const min = Math.max(0, rawSlot.minTargets);
+  const max = Math.max(min, rawSlot.maxTargets);
+  const picked = slotPickedKeys[slotIndex]?.size ?? 0;
+  return { targets, min, max, picked, slotIndex, slotPickedKeys, slots };
+}
+
+function acceptsTargetForPending(
+  current: Extract<PendingTarget, { kind: 'arrow' }>,
+  target: ArrowTarget,
+): boolean {
+  if (isMultiSlotArrow(current) && current.targets) {
+    const key = arrowTargetKey(target);
+    const slotIndex = current.slotIndex ?? 0;
+    const rawSlot = current.slots?.[slotIndex];
+    if (rawSlot?.targetUnique && current.slotPickedKeys) {
+      for (let i = 0; i < slotIndex; i++) {
+        if (current.slotPickedKeys[i]?.has(key)) {
+          return false;
+        }
+      }
+    }
+    return validTargetsAccepts(current.targets, key);
+  }
+  return current.accepts ? current.accepts(target) : true;
+}
 
 function isArrowFromSource(arrow: ServerInfo_Arrow, source: ArrowSource): boolean {
   return (
@@ -216,7 +318,11 @@ export function usePendingTarget(gameId: number | undefined): PendingTargetPicke
       }
     }
     const current = pendingRef.current;
-    if (current?.kind === 'arrow' && !(current.targets?.allowDuplicateTargets ?? false)) {
+    if (
+      current?.kind === 'arrow'
+      && !isMultiSlotArrow(current)
+      && !(current.targets?.allowDuplicateTargets ?? false)
+    ) {
       const syncedPicked = pickedKeys.size;
       if (current.picked !== syncedPicked) {
         setPending({ ...current, picked: syncedPicked });
@@ -239,6 +345,74 @@ export function usePendingTarget(gameId: number | undefined): PendingTargetPicke
     const plan = planArrow(source, target, localPlayerId);
     if (plan.kind === 'none') {
       setPending(null);
+      return true;
+    }
+    if (isMultiSlotArrow(current)) {
+      if (!acceptsTargetForPending(current, target)) {
+        return false;
+      }
+      const slots = current.slots!;
+      const slotIndex = current.slotIndex ?? 0;
+      const slotPickedKeys = current.slotPickedKeys ?? slots.map(() => EMPTY_KEYS);
+      const currentSlotKeys = slotPickedKeys[slotIndex] ?? EMPTY_KEYS;
+      const targetKey = arrowTargetKey(target);
+      const allowDuplicates = current.targets?.allowDuplicateTargets ?? false;
+      const arrows = gameId != null && localPlayerId != null
+        ? games.Selectors.getArrows(store.getState(), gameId, localPlayerId)
+        : undefined;
+      const currentLiveMap = liveArrowMapFromEntries(
+        liveArrowEntriesForSource(arrows, source, pendingDeletesRef.current),
+      );
+
+      if (!allowDuplicates && currentSlotKeys.has(targetKey)) {
+        const existingArrowId = currentLiveMap.get(targetKey);
+        if (existingArrowId != null) {
+          targetCommandsFor(source.playerId).deleteArrow(existingArrowId);
+          const nextDeletes = new Set(pendingDeletesRef.current);
+          nextDeletes.add(existingArrowId);
+          setPendingDeletes(nextDeletes);
+          if (optimisticKeysRef.current.has(targetKey)) {
+            const nextOptimistic = new Set(optimisticKeysRef.current);
+            nextOptimistic.delete(targetKey);
+            setOptimisticKeys(nextOptimistic.size === 0 ? EMPTY_KEYS : nextOptimistic);
+          }
+          const nextCurrentSlotKeys = new Set(currentSlotKeys);
+          nextCurrentSlotKeys.delete(targetKey);
+          const nextSlotPickedKeys = slotPickedKeys.map((s, i) => (i === slotIndex ? nextCurrentSlotKeys : s));
+          // Never auto-advance when toggling a target off.
+          setPending({
+            ...current,
+            picked: nextCurrentSlotKeys.size,
+            slotPickedKeys: nextSlotPickedKeys,
+          });
+        }
+        return true;
+      }
+
+      sendArrowPlan(plan, targetCommandsFor);
+      const nextOptimistic = new Set(optimisticKeysRef.current);
+      nextOptimistic.add(targetKey);
+      setOptimisticKeys(nextOptimistic);
+      const nextCurrentSlotKeys = new Set(currentSlotKeys);
+      nextCurrentSlotKeys.add(targetKey);
+      const nextSlotPickedKeys = slotPickedKeys.map((s, i) => (i === slotIndex ? nextCurrentSlotKeys : s));
+      const picked = allowDuplicates ? current.picked + 1 : nextCurrentSlotKeys.size;
+      if (picked >= current.max) {
+        if (slotIndex < slots.length - 1) {
+          setPending({
+            ...current,
+            ...buildSlotState(slots, slotIndex + 1, nextSlotPickedKeys),
+          });
+        } else {
+          setPending(null);
+        }
+      } else {
+        setPending({
+          ...current,
+          picked,
+          slotPickedKeys: nextSlotPickedKeys,
+        });
+      }
       return true;
     }
     const targetKey = arrowTargetKey(target);
@@ -306,7 +480,12 @@ export function usePendingTarget(gameId: number | undefined): PendingTargetPicke
       }
       const target = arrowTargetAt(e.target instanceof Element ? e.target : null);
       const current = pendingRef.current;
-      if (current?.kind === 'arrow' && current.accepts && !(target && current.accepts(target))) {
+      if (
+        current?.kind === 'arrow'
+        && (!target
+          ? Boolean(current.accepts || isMultiSlotArrow(current))
+          : !acceptsTargetForPending(current, target))
+      ) {
         return;
       }
       if (!target) {
@@ -353,6 +532,22 @@ export function usePendingTarget(gameId: number | undefined): PendingTargetPicke
       counts: ArrowTargetCounts = { min: 1, max: 1 },
       targets?: ValidTargets,
     ) => {
+      if (targets?.slots && targets.slots.length > 1) {
+        const slots = targets.slots;
+        const firstActive = slots.findIndex((s) => Math.max(0, s.maxTargets) > 0);
+        if (firstActive === -1) {
+          return;
+        }
+        clearTransient();
+        const slotPickedKeys = slots.map(() => EMPTY_KEYS);
+        setPending({
+          kind: 'arrow',
+          source,
+          accepts,
+          ...buildSlotState(slots, firstActive, slotPickedKeys),
+        });
+        return;
+      }
       const min = Math.max(0, counts.min);
       const max = Math.max(min, counts.max);
       if (max === 0) {
@@ -409,15 +604,67 @@ export function usePendingTarget(gameId: number | undefined): PendingTargetPicke
       if (nextDeletes.size !== pendingDeletesRef.current.size) {
         setPendingDeletes(nextDeletes);
       }
+      if (isMultiSlotArrow(current)) {
+        const slots = current.slots!;
+        const emptySlotKeys = slots.map(() => EMPTY_KEYS);
+        setPending({
+          ...current,
+          ...buildSlotState(slots, 0, emptySlotKeys),
+        });
+        return;
+      }
       if (current.picked !== 0) {
         setPending({ ...current, picked: 0 });
       }
     },
+    nextSlot: () => {
+      const current = pendingRef.current;
+      if (current?.kind !== 'arrow' || !isMultiSlotArrow(current)) {
+        return;
+      }
+      const slots = current.slots!;
+      const slotIndex = current.slotIndex ?? 0;
+      if (current.picked >= current.min && slotIndex < slots.length - 1) {
+        const slotPickedKeys = current.slotPickedKeys ?? slots.map(() => EMPTY_KEYS);
+        setPending({
+          ...current,
+          ...buildSlotState(slots, slotIndex + 1, slotPickedKeys),
+        });
+      }
+    },
+    backSlot: () => {
+      const current = pendingRef.current;
+      if (current?.kind !== 'arrow' || !isMultiSlotArrow(current)) {
+        return;
+      }
+      const slots = current.slots!;
+      const slotIndex = current.slotIndex ?? 0;
+      if (slotIndex > 0) {
+        const slotPickedKeys = current.slotPickedKeys ?? slots.map(() => EMPTY_KEYS);
+        setPending({
+          ...current,
+          ...buildSlotState(slots, slotIndex - 1, slotPickedKeys),
+        });
+      }
+    },
     finish: () => {
       const current = pendingRef.current;
-      if (current?.kind === 'arrow' && current.picked >= current.min) {
-        setPending(null);
+      if (current?.kind !== 'arrow' || current.picked < current.min) {
+        return;
       }
+      if (isMultiSlotArrow(current)) {
+        const slots = current.slots!;
+        const slotIndex = current.slotIndex ?? 0;
+        if (slotIndex < slots.length - 1) {
+          const slotPickedKeys = current.slotPickedKeys ?? slots.map(() => EMPTY_KEYS);
+          setPending({
+            ...current,
+            ...buildSlotState(slots, slotIndex + 1, slotPickedKeys),
+          });
+          return;
+        }
+      }
+      setPending(null);
     },
     pick: (target: ArrowTarget) => resolve(target),
     pickAttachTarget: (target: ArrowTarget) => resolve(target, 'attach'),
@@ -427,7 +674,7 @@ export function usePendingTarget(gameId: number | undefined): PendingTargetPicke
         return false;
       }
       const target = arrowTargetAt(element);
-      if (current.accepts && !(target && current.accepts(target))) {
+      if (!target ? Boolean(current.accepts || isMultiSlotArrow(current)) : !acceptsTargetForPending(current, target)) {
         return false;
       }
       if (target) {

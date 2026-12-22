@@ -18,6 +18,7 @@ import {
   UNKNOWN_TARGET_ATTR,
   useValidTargetOutline,
   useValidTargets,
+  validTargetsAccepts,
   validTargetsFromResponse,
   VALID_TARGET_ATTR,
   WARD_COST_ATTR,
@@ -128,6 +129,67 @@ describe('validTargetsFromResponse', () => {
     expect(t!.promptText).toBe('');
     expect(t!.targetZones).toEqual([]);
     expect(t!.allowDuplicateTargets).toBe(false);
+    expect(t!.targetUnique).toBe(false);
+    expect(t!.slots).toHaveLength(1);
+    expect([...t!.slots![0].cardKeys]).toEqual(['2-table-9', '1-stack-4']);
+  });
+
+  it('parses targetSlots with per-slot metadata and targetUnique, mirroring slot 0 at top level', () => {
+    const t = validTargetsFromResponse({
+      status: 0,
+      targetSlots: [
+        {
+          legalCards: [{ playerId: 2, cardId: 9, zone: 'table', wardCosts: ['{2}'] }],
+          unknownCards: [{ playerId: 2, cardId: 12, zone: 'table' }],
+          legalPlayerIds: [],
+          minTargets: 1,
+          maxTargets: 2,
+          promptText: 'Choose target creature',
+          targetZones: ['table'],
+          allowDuplicateTargets: false,
+          targetUnique: false,
+        },
+        {
+          legalCards: [{ playerId: 1, cardId: 33, zone: 'grave' }],
+          unknownCards: [],
+          legalPlayerIds: [2],
+          minTargets: 1,
+          maxTargets: 1,
+          promptText: 'Choose another target',
+          targetZones: ['grave'],
+          allowDuplicateTargets: true,
+          targetUnique: true,
+        },
+      ],
+    } as never);
+    expect(t!.promptText).toBe('Choose target creature');
+    expect(t!.minTargets).toBe(1);
+    expect(t!.maxTargets).toBe(2);
+    expect(t!.targetUnique).toBe(false);
+    expect([...t!.wardCostsByCardKey.entries()]).toEqual([['2-table-9', ['{2}']]]);
+    expect(t!.slots).toHaveLength(2);
+    expect([...t!.slots![0].cardKeys]).toEqual(['2-table-9']);
+    expect([...t!.slots![0].unknownCardKeys]).toEqual(['2-table-12']);
+    expect([...t!.slots![1].cardKeys]).toEqual(['1-grave-33']);
+    expect([...t!.slots![1].playerKeys]).toEqual(['player:2']);
+    expect(t!.slots![1].promptText).toBe('Choose another target');
+    expect(t!.slots![1].targetZones).toEqual(['grave']);
+    expect(t!.slots![1].allowDuplicateTargets).toBe(true);
+    expect(t!.slots![1].targetUnique).toBe(true);
+  });
+
+  it('validTargetsAccepts checks legal cards, unknown cards, and legal players', () => {
+    const t = validTargetsFromResponse({
+      status: 0,
+      legalCards: [{ playerId: 2, cardId: 9, zone: 'table' }],
+      unknownCards: [{ playerId: 2, cardId: 12, zone: 'table' }],
+      legalPlayerIds: [2],
+    } as never)!;
+    expect(validTargetsAccepts(t, '2-table-9')).toBe(true);
+    expect(validTargetsAccepts(t, '2-table-12')).toBe(true);
+    expect(validTargetsAccepts(t, 'player:2')).toBe(true);
+    expect(validTargetsAccepts(t, '2-table-99')).toBe(false);
+    expect(validTargetsAccepts(t, 'player:1')).toBe(false);
   });
 });
 
