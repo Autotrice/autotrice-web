@@ -183,17 +183,11 @@ describe('layoutArcMenu: round options and chips together', () => {
     expect(layout.options.map((option) => option.kind)).toEqual(['orb', 'chip', 'orb', 'chip']);
     expect(layout.arcAbove).toBe(true);
     expect(layout.chipSide).toBe(1);
-    // The extent holds the card and everything laid out.
-    for (const option of layout.options) {
-      expect(inside(optionRect(option, SIZING), layout.extent)).toBe(true);
-    }
-    expect(inside(CARD, layout.extent)).toBe(true);
   });
 
-  it('is just the card for no options', () => {
+  it('lays out nothing for no options', () => {
     const layout = layoutArcMenu(CARD, [], BOUNDS, SIZING);
     expect(layout.options).toEqual([]);
-    expect(layout.extent).toEqual(CARD);
   });
 });
 
@@ -207,7 +201,6 @@ describe('pickOrb', () => {
       { x: 500, y: 460, kind: 'orb' },
       { x: 440, y: 400, kind: 'orb' },
     ],
-    extent: CARD,
     arcAbove: true,
     chipSide: null,
   };
@@ -315,7 +308,6 @@ describe('leftOrigin', () => {
     const layout: RadialLayout = {
       center: { x: 500, y: 400 },
       options: [{ x: 500, y: 340, kind: 'orb' }],
-      extent: CARD,
       arcAbove: true,
       chipSide: null,
     };

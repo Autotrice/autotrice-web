@@ -1,13 +1,12 @@
-import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
+import { act, cleanup, renderHook } from '@testing-library/react';
 import { SettingDTO } from '@app/services';
-import { APP_USER } from '@app/types';
+import { APP_USER, RADIAL_ACTIVATION_MODES, type RadialActivationMode } from '@app/types';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { getPreferencesSnapshot, getSettings, savePreferences, settingsStore } from '../../../../../../hooks/useSettings';
-import { RADIAL_ACTIVATION_MODES } from './radialModes';
+import { getPreferencesSnapshot, getSettings, settingsStore, useSettings } from '../../../../../../hooks/useSettings';
 import { useRadialGestures } from './useRadialGestures';
 
-// The activation mode is a saved preference (#711): Settings and the in-game Debug toggle read and write the same value.
+// The activation mode is a saved preference (#711), picked in Settings.
 function renderGestures() {
   return renderHook(() => useRadialGestures({
     enabled: true,
@@ -21,6 +20,15 @@ async function loadSettings() {
   await act(async () => {
     await getSettings();
   });
+}
+
+/** What the Settings select does. */
+async function pickInSettings(mode: RadialActivationMode) {
+  const settings = renderHook(() => useSettings());
+  await act(async () => {
+    await settings.result.current.update({ radialActivationMode: mode });
+  });
+  settings.unmount();
 }
 
 describe('useRadialGestures: the saved activation mode', () => {
@@ -55,52 +63,29 @@ describe('useRadialGestures: the saved activation mode', () => {
   it.each(RADIAL_ACTIVATION_MODES)('follows the saved preference when Settings switch it to %s', async (mode) => {
     await loadSettings();
     const { result } = renderGestures();
-    await act(async () => {
-      await savePreferences({ radialActivationMode: mode });
-    });
+    await pickInSettings(mode);
     expect(result.current.mode).toBe(mode);
   });
 
-  it('saves a mode picked in game, so it survives a reload', async () => {
+  it('keeps the picked mode across a reload', async () => {
     await loadSettings();
-    const first = renderGestures();
-    await act(async () => {
-      first.result.current.setMode('hover');
-    });
-    expect(first.result.current.mode).toBe('hover');
-    expect(getPreferencesSnapshot().radialActivationMode).toBe('hover');
-    first.unmount();
-    expect(row?.radialActivationMode).toBe('hover');
+    await pickInSettings('middleDrag');
+    expect(row?.radialActivationMode).toBe('middleDrag');
 
     // A reload: the store reads the row back from storage.
     settingsStore.reset();
     expect(getPreferencesSnapshot().radialActivationMode).toBe('leftClick');
-    await loadSettings();
-    expect(getPreferencesSnapshot().radialActivationMode).toBe('hover');
-    expect(renderGestures().result.current.mode).toBe('hover');
-  });
-
-  it('a later Settings change wins over a mode picked in game', async () => {
-    await loadSettings();
     const { result } = renderGestures();
-    await act(async () => {
-      result.current.setMode('middleDrag');
-    });
-    await act(async () => {
-      await savePreferences({ radialActivationMode: 'off' });
-    });
-    expect(result.current.mode).toBe('off');
+    expect(result.current.mode).toBe('leftClick');
+    await loadSettings();
+    expect(result.current.mode).toBe('middleDrag');
   });
 
-  it('applies a mode picked before the settings have loaded, and saves it over the stored one once they have', async () => {
+  it('falls back to left-click for a stored hover, a mode preview builds had', async () => {
     row = Object.assign(new SettingDTO(APP_USER), { radialActivationMode: 'hover' });
     const { result } = renderGestures();
-    act(() => {
-      result.current.setMode('rightDrag');
-    });
-    expect(result.current.mode).toBe('rightDrag');
     await loadSettings();
-    await waitFor(() => expect(row?.radialActivationMode).toBe('rightDrag'));
-    expect(result.current.mode).toBe('rightDrag');
+    expect(getPreferencesSnapshot().radialActivationMode).toBe('leftClick');
+    expect(result.current.mode).toBe('leftClick');
   });
 });

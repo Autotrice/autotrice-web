@@ -80,7 +80,6 @@ export const userInterfaceSection: SettingsSection = {
               { value: 'leftClick', labelKey: 'SettingsUserInterface.radialActivationMode.leftClick' },
               { value: 'rightDrag', labelKey: 'SettingsUserInterface.radialActivationMode.rightDrag' },
               { value: 'middleDrag', labelKey: 'SettingsUserInterface.radialActivationMode.middleDrag' },
-              { value: 'hover', labelKey: 'SettingsUserInterface.radialActivationMode.hover' },
               { value: 'off', labelKey: 'SettingsUserInterface.radialActivationMode.off' },
             ],
           },

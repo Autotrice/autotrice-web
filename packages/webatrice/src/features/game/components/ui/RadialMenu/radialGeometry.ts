@@ -78,8 +78,6 @@ export interface RadialLayout {
   /** The card centre. */
   center: RadialPoint;
   options: RadialOrbLayout[];
-  /** Smallest rect holding the card and every option (the widest chip box). */
-  extent: RadialRect;
   /** Whether the round options sit above the card (false: below it). */
   arcAbove: boolean;
   /** Which side of the card the chip column is on, or null when there are no chips. */
@@ -191,8 +189,7 @@ export function layoutArcMenu(
     });
   }
 
-  const extent = unionOf([anchor, ...options.map((option) => optionRect(option, sizing))]);
-  return { center, options, extent, arcAbove, chipSide };
+  return { center, options, arcAbove, chipSide };
 }
 
 /** Radius of the round Back button. */

@@ -1,21 +1,11 @@
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Menu as MenuIcon } from 'lucide-react';
-import { Menu, MenuGroup, MenuItem, MenuRadioItem, MenuSeparator, MenuSubmenu, type MenuAnchor } from '@app/components';
+import { Menu, MenuItem, MenuSeparator, type MenuAnchor } from '@app/components';
 import { useMenuShortcut } from '@app/feature-widgets/shortcuts';
 
 import { useGameId } from '../ui/GameIdContext';
-import { useRadialActivationMode } from '../ui/RadialMenu/activation/RadialGestureContext';
-import { RADIAL_ACTIVATION_MODES, type RadialActivationMode } from '../ui/RadialMenu/activation/radialModes';
 import { useGameMenu } from './useGameMenu';
-
-const RADIAL_MODE_LABEL_KEYS: Record<RadialActivationMode, string> = {
-  rightDrag: 'GameMenu.debug.radialModes.rightDrag',
-  leftClick: 'GameMenu.debug.radialModes.leftClick',
-  middleDrag: 'GameMenu.debug.radialModes.middleDrag',
-  hover: 'GameMenu.debug.radialModes.hover',
-  off: 'GameMenu.debug.radialModes.off',
-};
 
 interface GameMenuProps {
   className: string;
@@ -26,8 +16,6 @@ export default function GameMenu({ className }: GameMenuProps) {
   const gameId = useGameId();
   const entries = useGameMenu(gameId);
   const menuShortcut = useMenuShortcut();
-  // In game only (#688): how the radial menu opens. The same saved preference as Settings → User interface (#711).
-  const radialMode = useRadialActivationMode();
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const [anchor, setAnchor] = useState<MenuAnchor | null>(null);
   const close = () => setAnchor(null);
@@ -61,24 +49,6 @@ export default function GameMenu({ className }: GameMenuProps) {
                 {t(`GameMenu.item.${entry.id}`)}
               </MenuItem>
             ),
-          )}
-          {radialMode && (
-            <>
-              <MenuSeparator />
-              <MenuSubmenu label={t('GameMenu.debug.title')}>
-                <MenuGroup label={t('GameMenu.debug.radialMode')}>
-                  {RADIAL_ACTIVATION_MODES.map((mode) => (
-                    <MenuRadioItem
-                      key={mode}
-                      checked={radialMode.mode === mode}
-                      onSelect={() => radialMode.setMode(mode)}
-                    >
-                      {t(RADIAL_MODE_LABEL_KEYS[mode])}
-                    </MenuRadioItem>
-                  ))}
-                </MenuGroup>
-              </MenuSubmenu>
-            </>
           )}
         </Menu>
       )}

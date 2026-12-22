@@ -2,21 +2,18 @@ import { act, fireEvent, renderHook } from '@testing-library/react';
 import { ZoneName } from '@autotrice/sockatrice';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { RADIAL_HOVER_DWELL_MS } from './radialModes';
-
 import type { RadialOption } from '../radialMenu.types';
 import { RADIAL_LOADING_ID, type DeferredRadialOptions, type RadialCardRef, type RadialSource } from './radialSources';
 import { RADIAL_LOAD_TIMEOUT_MS, useRadialGestures } from './useRadialGestures';
 
-// The saved mode (#711) is covered by useRadialGestures.mode.spec.ts; here every test starts from the default, and a
-// mode picked with setMode is never written to the shared settings storage another test would read back.
+// The saved mode (#711) is covered by useRadialGestures.mode.spec.ts; here every test
+// uses the default, left-click.
 vi.mock('@app/hooks', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@app/hooks')>();
   const { PREFERENCE_DEFAULTS } = await import('@app/types');
   return {
     ...actual,
     usePreference: (key: keyof typeof PREFERENCE_DEFAULTS) => PREFERENCE_DEFAULTS[key],
-    savePreferences: async () => {},
   };
 });
 
@@ -279,33 +276,5 @@ describe('a query that never answers', () => {
       vi.advanceTimersByTime(RADIAL_LOAD_TIMEOUT_MS + 10);
     });
     expect(session()?.options.map((o) => o.id)).toEqual(['W', 'U']);
-  });
-});
-
-describe('hover', () => {
-  it('asks nothing on pointer entry or for a card passed over, only once the dwell elapses on a candidate', () => {
-    vi.useFakeTimers();
-    const { result, load, session } = setup();
-    act(() => result.current.setMode('hover'));
-    const over = (el: Element) => act(() => {
-      fireEvent.pointerMove(el, { pointerType: 'mouse', buttons: 0, clientX: CENTER.x, clientY: CENTER.y });
-    });
-    const plain = cardElement(3);
-    const candidate = cardElement(2);
-    over(plain);
-    act(() => {
-      vi.advanceTimersByTime(RADIAL_HOVER_DWELL_MS + 10);
-    });
-    expect(session()).toBeNull();
-    over(candidate);
-    act(() => {
-      vi.advanceTimersByTime(RADIAL_HOVER_DWELL_MS - 50);
-    });
-    expect(load).not.toHaveBeenCalled();
-    act(() => {
-      vi.advanceTimersByTime(60);
-    });
-    expect(load).toHaveBeenCalledTimes(1);
-    expect(session()).not.toBeNull();
   });
 });

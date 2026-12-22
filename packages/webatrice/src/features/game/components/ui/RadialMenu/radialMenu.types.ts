@@ -70,9 +70,7 @@ export interface RadialOpenOptions {
   initial?: RadialStep;
   /**
    * Move keyboard focus to the menu so arrows, Enter and Escape work there (default true). A mode
-   * that opens without a deliberate press, such as hover, should pass false so it never takes focus
-   * from, say, the chat input. A mode that opens inside pointerdown should expect the browser's
-   * mousedown focus change to take focus straight back to the card; the menu stays open (pointer
+   * that opens inside pointerdown should expect the browser's mousedown focus change to take focus straight back to the card; the menu stays open (pointer
    * driven) and simply does not hand focus back on close.
    */
   takeFocus?: boolean;

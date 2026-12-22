@@ -200,7 +200,6 @@ describe('required decision pop-outs', () => {
           options: (card) => (card.cardId === 3 ? [{ id: 'W', label: 'W', icon: null }, { id: 'U', label: 'U', icon: null }] : null),
           onCommit,
         });
-        bridge.current!.setMode('leftClick');
       });
       let claimed = false;
       act(() => {

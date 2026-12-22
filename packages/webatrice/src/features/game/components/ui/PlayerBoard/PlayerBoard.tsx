@@ -40,7 +40,7 @@ function PlayerBoard(props: PlayerSeatProps) {
   const sharedStack = useSharedStackActive();
   const readOnly = useGameReadOnly();
   // Only left-click opens a card's pop-out from a plain click; in every other mode the rail pill stays the visible route.
-  const radialOnClick = useRadialActivationMode()?.mode === 'leftClick';
+  const radialOnClick = useRadialActivationMode() === 'leftClick';
   const {
     DRAW_ANIMATION_MS,
     activeManaChoice,

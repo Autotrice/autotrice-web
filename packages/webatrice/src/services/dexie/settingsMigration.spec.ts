@@ -60,12 +60,16 @@ describe('radialActivationMode (#711)', () => {
     expect(row.radialActivationMode).toBe('leftClick');
   });
 
-  it('keeps a saved mode, and replaces one this build does not know', () => {
-    const saved = migrateSetting({ user: '*app', version: SETTINGS_VERSION, radialActivationMode: 'hover' });
-    expect(saved.radialActivationMode).toBe('hover');
+  it('keeps a saved mode', () => {
+    const saved = migrateSetting({ user: '*app', version: SETTINGS_VERSION, radialActivationMode: 'middleDrag' });
+    expect(saved.radialActivationMode).toBe('middleDrag');
+  });
+
+  // Preview builds had a 'hover' mode, so a stored row can still hold it.
+  it.each(['hover', 'doubleTap'])('replaces a saved mode this build does not have (%s) with left-click', (mode) => {
     type Row = Parameters<typeof migrateSetting>[0];
-    const unknown = { user: '*app', version: SETTINGS_VERSION, radialActivationMode: 'doubleTap' } as unknown as Row;
-    expect(migrateSetting(unknown).radialActivationMode).toBe('leftClick');
+    const row = { user: '*app', version: SETTINGS_VERSION, radialActivationMode: mode } as unknown as Row;
+    expect(migrateSetting(row).radialActivationMode).toBe('leftClick');
   });
 });
 

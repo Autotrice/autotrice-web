@@ -152,7 +152,7 @@ function RadialMenuPopOut<TCard>({ session, controller, label, backLabel }: Radi
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={fade}
-      // Above the hover zoom (z-1400): in hover mode both show, the menu on top (#688).
+      // Above the hover zoom (z-1400): both can show, the menu on top (#688).
       className="pointer-events-none fixed inset-0 z-[1450] outline-none"
     >
       {/* Dims the whole board except the card: one box at the card rect whose shadow covers the viewport. A required
