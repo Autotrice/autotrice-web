@@ -277,41 +277,6 @@ describe('a double-click on a card that only may have abilities', () => {
       expect(fallback).toHaveBeenCalledTimes(settled);
     },
   );
-
-  it('is claimed after the first click tapped the card for its only mana', () => {
-    let options: RadialOption[] | null = [mana('G')];
-    const onCommit = vi.fn(() => {
-      options = null;
-      return undefined;
-    });
-    const hook = renderHook(() => useRadialGestures({ enabled: true, moreLabel: 'More' }));
-    act(() => {
-      hook.result.current.registry.register({
-        options: () => options,
-        onCommit,
-        deferred: { applies: () => true, loadingLabel: 'Loading', load: () => new Promise(() => {}), onCommit: vi.fn() },
-      });
-    });
-    const el = cardElement(2);
-    const clickCard = () => {
-      press(el);
-      act(() => {
-        hook.result.current.claimCardClick({ target: el, clientX: CENTER.x, clientY: CENTER.y });
-      });
-    };
-    clickCard();
-    expect(onCommit).toHaveBeenCalledTimes(1);
-    clickCard();
-    expect(hook.result.current.claimCardDoubleClick({ target: el })).toBe(true);
-    // A later double-click is the player's own.
-    clickCard();
-    clickCard();
-    let claimed = true;
-    act(() => {
-      claimed = hook.result.current.claimCardDoubleClick({ target: el });
-    });
-    expect(claimed).toBe(false);
-  });
 });
 
 describe('cards that do not apply', () => {

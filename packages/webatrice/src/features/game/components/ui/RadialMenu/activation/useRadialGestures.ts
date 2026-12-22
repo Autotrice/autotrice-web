@@ -193,9 +193,6 @@ export function useRadialGestures({
   // Left-click mode: the card the latest primary mouse press landed on. A click opens that card's menu, not whatever
   // card happens to be under the release.
   const leftPressRef = useRef<CardHit | null>(null);
-  // Primary mouse presses so far, and the one whose click acted on a card's only option.
-  const pressCountRef = useRef(0);
-  const actedPressRef = useRef<{ key: string; press: number } | null>(null);
   // The press that dismissed a pop-out from the dimmed board. Its click, double-click and context menu are eaten until
   // a short grace period after it lifts (`until`, null while it is still down).
   // `followed`: the one follow-up press a double-click brings has been eaten; no further press is.
@@ -367,9 +364,7 @@ export function useRadialGestures({
     if (!hit || !resolved) {
       return false;
     }
-    // The first click acted on the card's only option (tapped it for mana): the double-click must not undo that.
-    const acted = actedPressRef.current;
-    if (resolved.primaryCount > 0 || (acted?.key === radialCardKey(hit.card) && pressCountRef.current - acted.press <= 1)) {
+    if (resolved.primaryCount > 0) {
       return true;
     }
     const session = getSession();
@@ -398,7 +393,6 @@ export function useRadialGestures({
     if (resolved && resolved.primaryCount === 1 && !resolved.source.confirmOption?.(resolved.options[0])) {
       const [only] = resolved.options;
       if (!only.disabled) {
-        actedPressRef.current = { key: radialCardKey(hit.card), press: pressCountRef.current };
         openSourceRef.current = resolved.source;
         const next = resolved.source.onCommit(hit.card, only);
         if (next && next.options.length > 0) {
@@ -516,9 +510,6 @@ export function useRadialGestures({
       // Each press starts afresh: a mark left by an earlier press that gave no click (a drag, a right-click) is gone.
       closedByPressRef.current = null;
       leftPressRef.current = primaryMouse ? pressed : null;
-      if (primaryMouse) {
-        pressCountRef.current += 1;
-      }
       // Left-click menus close on a press anywhere but the pop-out. Drag and touch menus end with their release.
       if (session && openedByRef.current === 'click' && !target?.closest(RING_SELECTOR)) {
         if (primaryMouse && pressed && radialCardKey(pressed.card) === radialCardKey(session.card)) {

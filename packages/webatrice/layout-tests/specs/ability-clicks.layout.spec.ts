@@ -1,7 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { CardAbility } from '@autotrice/sockatrice';
 
-import '../harness/fakeRulesServer';
 import { openHarness, settle, type ScryfallStubCard } from '../fixtures/harness';
 
 // What a mouse click and a double-click do to a permanent that may have activated abilities (#733), in the default
@@ -30,6 +29,7 @@ const DRAW: CardAbility = {
 
 const popOut = (page: Page) => page.getByRole('menu', { name: 'Card actions', exact: true });
 const taps = (page: Page) => page.evaluate(() => window.fakeRulesServer.taps.map((tap) => tap.tapped));
+const waiting = (page: Page) => page.evaluate(() => window.fakeRulesServer.waiting());
 const answer = (page: Page, abilities: CardAbility[]) => page.evaluate((list) => window.fakeRulesServer.answer(list), abilities);
 
 /** The board with the card's text known to the client (its pop-out opens), no pop-out up and no query answered. */
@@ -79,6 +79,7 @@ for (const [what, abilities] of [['no ability', []], ['an ability', [DRAW]]] as 
       if (when === 'before the first click') {
         await answer(page, [...abilities]);
       }
+      const waitingBefore = await waiting(page);
       await page.mouse.move(at.x, at.y);
       await page.mouse.down({ clickCount: 1 });
       await page.mouse.up({ clickCount: 1 });
@@ -89,7 +90,7 @@ for (const [what, abilities] of [['no ability', []], ['an ability', [DRAW]]] as 
       await page.mouse.up({ clickCount: 2 });
       await expect(card).toHaveAttribute('style', /rotate\(90deg\)/);
       if (when === 'after the double-click') {
-        expect(await page.evaluate(() => window.fakeRulesServer.waiting())).toBeGreaterThan(0);
+        expect(await waiting(page)).toBeGreaterThan(waitingBefore);
         await answer(page, [...abilities]);
       }
       await settle(page);
