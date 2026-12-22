@@ -45,7 +45,8 @@ export interface DeferredRadialOptions {
   lead?: (card: RadialCardRef) => RadialOption[];
   /**
    * A left click opened the pop-out only for these options, and none of them can be used (none loaded, or all
-   * disabled): the pop-out closes and this does what the click would have done without it (tap or untap the card).
+   * disabled): the pop-out closes and this does what the click would have done without it (tap or untap the card, or
+   * nothing for a player who taps by double-click).
    */
   fallback?: (card: RadialCardRef) => void;
   /** The player picked one of the loaded (or lead) options. */

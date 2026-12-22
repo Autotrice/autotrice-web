@@ -6,6 +6,7 @@ import { ZoneName, type CardAbility } from '@autotrice/sockatrice';
 import { games } from '@autotrice/data';
 import { useAppSelector } from '@app/store';
 import { usePushToast } from '@app/components';
+import { usePreference } from '@app/hooks';
 
 import { costHasXMana, LOYALTY_ONLY_COST } from '../../../context-menus/SeatCardMenus/useActivateEntries';
 import { isTargetingStackLocked } from '../../../../hooks/boardInteractionMode';
@@ -33,8 +34,8 @@ export interface UseAbilityRadialSourceArgs {
   /** The card database entries the seat already holds, by card name. */
   cardMetaByName: ReadonlyMap<string, SeatCardMeta>;
   /**
-   * What a plain click on the card does without the pop-out: tap or untap it (with the selection, as click-to-tap
-   * does). Offered as the pop-out's first chip, and run instead of the pop-out when no ability turns out usable.
+   * Taps or untaps the card (with the selection, as click-to-tap does). Offered as the pop-out's first chip, and run
+   * when no ability turns out usable, for players whose single click taps (double-click to play off).
    */
   onToggleTapped?: (card: BattlefieldCardViewModel) => void;
 }
@@ -61,6 +62,7 @@ export function useAbilityRadialSource({
   const pushToast = usePushToast();
   const { openPrompt } = useGameDialogsContext();
   const queryCardSupport = useCardSupportQuery();
+  const doubleClickToPlay = usePreference('doubleClickToPlay');
   const commands = useActivateAbilityCommands(gameId);
   const automateCardEffects = useAppSelector((state) =>
     gameId != null ? games.Selectors.getGame(state, gameId)?.info.automateCardEffects ?? false : false,
@@ -125,7 +127,7 @@ export function useAbilityRadialSource({
         },
         fallback: (ref) => {
           const card = cardFor(ref);
-          if (card) {
+          if (card && !doubleClickToPlay) {
             onToggleTapped?.(card);
           }
         },
@@ -186,6 +188,6 @@ export function useAbilityRadialSource({
         },
       },
     };
-  }, [active, queryCardSupport, gameId, cardFor, cardMetaByName, activate, openPrompt, onToggleTapped, pushToast, t]);
+  }, [active, queryCardSupport, gameId, cardFor, cardMetaByName, activate, openPrompt, onToggleTapped, doubleClickToPlay, pushToast, t]);
   useRegisterRadialSource(source);
 }

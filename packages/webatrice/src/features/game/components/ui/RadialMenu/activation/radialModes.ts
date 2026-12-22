@@ -12,3 +12,8 @@ export const RADIAL_DRAG_THRESHOLD_PX = 4;
  * (Windows raises contextmenu after mouseup; a lifted finger sends a click).
  */
 export const RADIAL_AFTER_GESTURE_MS = 400;
+
+/** A click with a modifier held selects (Ctrl, Cmd, Shift) or previews (Alt); only one without opens or picks. */
+export function hasClickModifier(event: Pick<MouseEvent, 'shiftKey' | 'altKey' | 'ctrlKey' | 'metaKey'>): boolean {
+  return event.shiftKey || event.altKey || event.ctrlKey || event.metaKey;
+}

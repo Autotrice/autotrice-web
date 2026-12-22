@@ -98,19 +98,22 @@ export interface HarnessOptions {
   hand?: number;
   /** Card data to serve for these cards (oracle text drives mana sources, for one); others are "not found". */
   scryfallCards?: readonly ScryfallStubCard[];
+  /** Put `window.fakeRulesServer` behind the board, so cards with abilities get their pop-out. */
+  cardSupport?: boolean;
 }
 
 export async function openHarness(page: Page, options: HarnessOptions = {}): Promise<void> {
   const {
     players = 4, as = 'player', route = 'game', previewMode = 'image', rail, stack, counters = false, combat, sick = false, grave, hand,
-    scryfallCards,
+    scryfallCards, cardSupport = false,
   } = options;
   await page.route((url) => !LOCAL_HOSTS.has(url.hostname), (route) => stubExternal(route, scryfallCards));
   await page.addInitScript((mode) => {
     window.localStorage.setItem('webatrice.cardPreviewMode', mode);
   }, previewMode);
   const extra = `${rail ? `&rail=${rail}` : ''}${stack ? '&stack=1' : ''}${counters ? '&counters=1' : ''}`
-    + `${combat ? `&combat=${combat}` : ''}` + `${sick ? '&sick=1' : ''}${grave ? `&grave=${grave}` : ''}${hand ? `&hand=${hand}` : ''}`;
+    + `${combat ? `&combat=${combat}` : ''}` + `${sick ? '&sick=1' : ''}${grave ? `&grave=${grave}` : ''}${hand ? `&hand=${hand}` : ''}`
+    + `${cardSupport ? '&support=1' : ''}`;
   await page.goto(`/layout-tests/harness.html?players=${players}&as=${as}&route=${route}${extra}`);
   if (route === 'game') {
     await page.locator('[data-battlefield-owner]').first().waitFor({ timeout: 90_000 });
