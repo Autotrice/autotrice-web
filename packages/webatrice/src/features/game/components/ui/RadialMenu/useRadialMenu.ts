@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { registerEscape } from '../../../hooks/escapeStack';
 import {
   DEFAULT_RADIAL_SIZING,
-  layoutRadialMenu,
+  layoutArcMenu,
   leftOrigin,
   pickOrb,
   rectCenter,
@@ -12,7 +12,9 @@ import {
   type RadialRect,
   type RadialSizing,
 } from './radialGeometry';
+import { pageOptions, RADIAL_MORE_ID } from './radialPaging';
 import type {
+  RadialBoundsGetter,
   RadialMenuController,
   RadialMenuSession,
   RadialOpenOptions,
@@ -28,7 +30,7 @@ export const ESCAPE_RADIAL_MENU = 110;
 
 export interface UseRadialMenuOptions<TCard> {
   provider: RadialOptionsProvider<TCard>;
-  /** Runs once with the picked option when a commit lands on an enabled orb. */
+  /** Runs once with the picked option when a commit lands on an enabled option. */
   onCommit: (card: TCard, option: RadialOption) => void;
   /** Runs once whenever an open menu closes without a pick. */
   onCancel?: (card: TCard) => void;
@@ -37,11 +39,19 @@ export interface UseRadialMenuOptions<TCard> {
    * (the card left the battlefield) cancels the menu.
    */
   isCardPresent?: (card: TCard) => boolean;
+  /** Text of the chip that pages the chip column when it holds more chips than fit. */
+  moreLabel: string;
+  /** The play area to keep the menu inside; the window when absent or when it gives nothing usable. */
+  getBounds?: RadialBoundsGetter;
   sizing?: RadialSizing;
 }
 
-function viewportSize() {
-  return { width: window.innerWidth, height: window.innerHeight };
+function playArea(getBounds: RadialBoundsGetter | undefined): RadialRect {
+  const rect = getBounds?.();
+  if (rect && rect.width > 0 && rect.height > 0) {
+    return rect;
+  }
+  return { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
 }
 
 /**
@@ -53,6 +63,8 @@ export function useRadialMenu<TCard>({
   onCommit,
   onCancel,
   isCardPresent,
+  moreLabel,
+  getBounds,
   sizing = DEFAULT_RADIAL_SIZING,
 }: UseRadialMenuOptions<TCard>): RadialMenuController<TCard> {
   const [session, setSession] = useState<RadialMenuSession<TCard> | null>(null);
@@ -63,8 +75,8 @@ export function useRadialMenu<TCard>({
   // What the last menu would hand focus back to, for an open that follows a close in the same tick
   // (focus is then still on the closing ring).
   const lastReturnFocusRef = useRef<HTMLElement | null>(null);
-  const callbacksRef = useRef({ provider, onCommit, onCancel, isCardPresent, sizing });
-  callbacksRef.current = { provider, onCommit, onCancel, isCardPresent, sizing };
+  const callbacksRef = useRef({ provider, onCommit, onCancel, isCardPresent, moreLabel, getBounds, sizing });
+  callbacksRef.current = { provider, onCommit, onCancel, isCardPresent, moreLabel, getBounds, sizing };
 
   const write = useCallback((next: RadialMenuSession<TCard> | null) => {
     sessionRef.current = next;
@@ -96,16 +108,35 @@ export function useRadialMenu<TCard>({
       cancel();
       return;
     }
+    if (option.id === RADIAL_MORE_ID) {
+      // Paging is the menu's own business: the next chips replace these, and nothing is sent.
+      const shown = pageOptions(current.allOptions, current.page + 1, callbacksRef.current.moreLabel);
+      const layout = layoutArcMenu(
+        current.anchor,
+        shown.options.map((o) => !!o.chip),
+        playArea(callbacksRef.current.getBounds),
+        current.sizing,
+      );
+      write({
+        ...current,
+        options: shown.options,
+        page: shown.page,
+        layout,
+        highlighted: shown.options.findIndex((o) => o.id === RADIAL_MORE_ID),
+      });
+      return;
+    }
     close();
     callbacksRef.current.onCommit(current.card, option);
-  }, [cancel, close]);
+  }, [cancel, close, write]);
 
   const open = useCallback((card: TCard, anchor: RadialRect, openOptions: RadialOpenOptions = {}) => {
-    const options = callbacksRef.current.provider(card);
-    if (!options || options.length === 0) {
+    const allOptions = callbacksRef.current.provider(card);
+    if (!allOptions || allOptions.length === 0) {
       return false;
     }
-    const { sizing: currentSizing } = callbacksRef.current;
+    const { sizing: currentSizing, moreLabel: more, getBounds: bounds } = callbacksRef.current;
+    const { options, page } = pageOptions(allOptions, 0, more);
     // Focus to give back on close. When this open replaces a menu, keep what that one would have
     // restored instead of the replaced menu itself.
     const active = document.activeElement;
@@ -120,7 +151,7 @@ export function useRadialMenu<TCard>({
     lastReturnFocusRef.current = returnFocus;
     // A new open replaces any menu still showing; that one closes as a cancel.
     cancel();
-    const layout = layoutRadialMenu(anchor, options.length, viewportSize(), currentSizing);
+    const layout = layoutArcMenu(anchor, options.map((o) => !!o.chip), playArea(bounds), currentSizing);
     openCountRef.current += 1;
     const { captureElement } = openOptions;
     if (captureElement) {
@@ -132,6 +163,8 @@ export function useRadialMenu<TCard>({
       card,
       anchor,
       options,
+      allOptions,
+      page,
       layout,
       highlighted: null,
       openId: openCountRef.current,
@@ -187,8 +220,13 @@ export function useRadialMenu<TCard>({
     const onResize = () => {
       const current = sessionRef.current;
       if (current) {
-        const layout = layoutRadialMenu(current.anchor, current.options.length, viewportSize(), current.sizing);
-        // The orbs moved under the pointer; let the next move pick again.
+        const layout = layoutArcMenu(
+          current.anchor,
+          current.options.map((o) => !!o.chip),
+          playArea(callbacksRef.current.getBounds),
+          current.sizing,
+        );
+        // The options moved under the pointer; let the next move pick again.
         write({ ...current, layout, highlighted: null });
       }
     };

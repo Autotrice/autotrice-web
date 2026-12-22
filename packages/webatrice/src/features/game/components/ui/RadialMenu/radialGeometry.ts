@@ -1,9 +1,10 @@
 /**
- * Pure geometry for the radial menu: where the orbs sit on their ring, how the ring is kept on screen,
- * and which orb the pointer selects. Nothing here touches the DOM, so every rule is unit-testable.
+ * Pure geometry for the radial menu: round options on a shallow arc above (or below) the card, text chips in a
+ * column beside it, how both are kept inside the play area, and which option the pointer selects. Nothing here
+ * touches the DOM, so every rule is unit-testable.
  *
- * Coordinates are viewport pixels (clientX/clientY), y pointing down. Angles are radians measured
- * clockwise from the positive x axis, which on screen means 0 is "right" and -PI/2 is "up".
+ * Coordinates are viewport pixels (clientX/clientY), y pointing down. The play area is a `RadialRect` handed in by
+ * the caller; the window is only a fallback chosen where the DOM is read.
  */
 
 export interface RadialPoint {
@@ -19,31 +20,19 @@ export interface RadialRect {
   height: number;
 }
 
-export interface RadialViewport {
-  width: number;
-  height: number;
-}
-
 export interface RadialSizing {
-  /** Radius of one orb. */
+  /** Radius of one round option. */
   orbRadius: number;
-  /** Smallest clear gap between two neighbouring orbs. */
+  /** Smallest clear gap between two neighbouring round options. */
   orbGap: number;
-  /** The ring never gets smaller than this. */
-  minRingRadius: number;
-  /**
-   * The ring also grows to reach the anchor's edge (half its longer side plus half an orb), so orbs
-   * sit around the card rather than on its art, but never past this for a huge (zoomed) anchor.
-   */
-  maxAnchorRadius: number;
-  /** Space kept between the outermost orb edge and the viewport edge. */
+  /** Space kept between the options and the edge of the play area. */
   viewportMargin: number;
-  /** Pointer within this distance of the centre selects nothing. */
+  /** Pointer within this distance of the card centre selects nothing. */
   deadZone: number;
-  /** Pointer farther than this from the nearest orb's centre selects nothing. */
+  /** Pointer farther than this from the nearest option's edge selects nothing. */
   captureRadius: number;
   /**
-   * Extra distance the current pick keeps: another orb must be this much nearer than the current one
+   * Extra distance the current pick keeps: another option must be this much nearer than the current one
    * to take over, and the current one stays picked until the pointer leaves its capture radius by
    * this much (or drifts this far into the dead zone).
    */
@@ -52,31 +41,50 @@ export interface RadialSizing {
 
 export const DEFAULT_RADIAL_SIZING: RadialSizing = {
   orbRadius: 22,
-  orbGap: 12,
-  minRingRadius: 72,
-  maxAnchorRadius: 140,
+  orbGap: 8,
   viewportMargin: 8,
   deadZone: 28,
   captureRadius: 56,
   hysteresis: 8,
 };
 
+/** Widest a chip grows; the text wraps to two lines inside it. */
+export const RADIAL_CHIP_WIDTH = 320;
+/** Height of a chip at rest (two lines of text). */
+export const RADIAL_CHIP_HEIGHT = 44;
+/** The chip column shows at most this many entries; beyond it the sixth is a "More" chip. */
+export const RADIAL_MAX_CHIPS = 6;
+const CHIP_GAP = 6;
+/** Radius of the circle the round options are cut from: large, so the arc is only slightly bent. */
+const ARC_RADIUS = 170;
+/** Clear space between the card and the options next to it. */
+const CARD_GAP = 10;
+/** How far the middle of the chip column bows away from the card. */
+const CHIP_BOW = 12;
+
 export interface RadialOrbLayout {
-  /** Orb centre in viewport pixels. */
+  /** Option centre in viewport pixels (for a chip, the centre of its widest box). */
   x: number;
   y: number;
-  angle: number;
+  kind: 'orb' | 'chip';
+  /** Chips only: half the widest box. */
+  halfWidth?: number;
+  halfHeight?: number;
+  /** Chips only: 1 when the column is right of the card, -1 when left of it. */
+  side?: 1 | -1;
 }
 
 export interface RadialLayout {
-  /** Ring centre after clamping; may differ from the requested centre near an edge. */
+  /** The card centre. */
   center: RadialPoint;
-  radius: number;
-  orbs: RadialOrbLayout[];
+  options: RadialOrbLayout[];
+  /** Smallest rect holding the card and every option (the widest chip box). */
+  extent: RadialRect;
+  /** Whether the round options sit above the card (false: below it). */
+  arcAbove: boolean;
+  /** Which side of the card the chip column is on, or null when there are no chips. */
+  chipSide: 1 | -1 | null;
 }
-
-/** The first orb sits straight up; the rest follow clockwise. */
-export const RADIAL_START_ANGLE = -Math.PI / 2;
 
 export function rectCenter(rect: RadialRect): RadialPoint {
   return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
@@ -86,75 +94,113 @@ export function distance(a: RadialPoint, b: RadialPoint): number {
   return Math.hypot(a.x - b.x, a.y - b.y);
 }
 
+function rectRight(rect: RadialRect): number {
+  return rect.left + rect.width;
+}
+
+function rectBottom(rect: RadialRect): number {
+  return rect.top + rect.height;
+}
+
+/** Clamps `value` into [min, max]; when the range is empty, returns `fallback` (the content cannot fit anyway). */
+function clampInto(value: number, min: number, max: number, fallback: number): number {
+  return max < min ? fallback : Math.min(Math.max(value, min), max);
+}
+
+/** The smallest rect holding all of `rects`. */
+function unionOf(rects: readonly RadialRect[]): RadialRect {
+  const left = Math.min(...rects.map((r) => r.left));
+  const top = Math.min(...rects.map((r) => r.top));
+  const right = Math.max(...rects.map(rectRight));
+  const bottom = Math.max(...rects.map(rectBottom));
+  return { left, top, width: right - left, height: bottom - top };
+}
+
+/** The box an option occupies (a chip at its widest). */
+export function optionRect(option: RadialOrbLayout, sizing: Pick<RadialSizing, 'orbRadius'>): RadialRect {
+  const halfWidth = option.halfWidth ?? sizing.orbRadius;
+  const halfHeight = option.halfHeight ?? sizing.orbRadius;
+  return { left: option.x - halfWidth, top: option.y - halfHeight, width: halfWidth * 2, height: halfHeight * 2 };
+}
+
 /**
- * Ring radius for `count` orbs: large enough that neighbouring orbs (the chord between them) keep
- * `orbGap` clear space, and never below `minRingRadius`.
+ * Where the options go around the card. Round options (`wide[i]` false) sit on a shallow arc above the card, or
+ * below it when there is no room above; chips (`wide[i]` true) stack in a column to the right of the card, or to
+ * the left when there is no room on the right. A side without room flips; nothing is ever squeezed. Everything is
+ * kept inside `bounds` (the play area) as far as it fits there.
  */
-export function ringRadius(count: number, sizing: Pick<RadialSizing, 'orbRadius' | 'orbGap' | 'minRingRadius'>): number {
-  if (count < 2) {
-    return sizing.minRingRadius;
-  }
-  const chord = 2 * sizing.orbRadius + sizing.orbGap;
-  const needed = chord / (2 * Math.sin(Math.PI / count));
-  return Math.max(sizing.minRingRadius, needed);
-}
-
-/** Evenly spaced angles, the first straight up, going clockwise. */
-export function orbAngles(count: number, startAngle: number = RADIAL_START_ANGLE): number[] {
-  return Array.from({ length: Math.max(0, count) }, (_, index) => startAngle + (2 * Math.PI * index) / count);
-}
-
-function clampAxis(value: number, extent: number, size: number, margin: number): number {
-  const min = extent + margin;
-  const max = size - extent - margin;
-  if (max < min) {
-    // The ring is bigger than the viewport on this axis: centre it so both ends overflow equally.
-    return size / 2;
-  }
-  return Math.min(Math.max(value, min), max);
-}
-
-/**
- * Moves `center` the least distance needed for a ring of `radius` (plus the orbs themselves and the
- * margin) to fit inside the viewport.
- */
-export function clampCenter(
-  center: RadialPoint,
-  radius: number,
-  viewport: RadialViewport,
-  sizing: Pick<RadialSizing, 'orbRadius' | 'viewportMargin'>,
-): RadialPoint {
-  const extent = radius + sizing.orbRadius;
-  return {
-    x: clampAxis(center.x, extent, viewport.width, sizing.viewportMargin),
-    y: clampAxis(center.y, extent, viewport.height, sizing.viewportMargin),
-  };
-}
-
-/** Ring layout for `count` orbs around the centre of `anchor`, kept inside `viewport`. */
-export function layoutRadialMenu(
+export function layoutArcMenu(
   anchor: RadialRect,
-  count: number,
-  viewport: RadialViewport,
+  wide: readonly boolean[],
+  bounds: RadialRect,
   sizing: RadialSizing = DEFAULT_RADIAL_SIZING,
 ): RadialLayout {
-  const anchorRadius = Math.min(Math.max(anchor.width, anchor.height) / 2 + sizing.orbRadius / 2, sizing.maxAnchorRadius);
-  const radius = Math.max(ringRadius(count, sizing), anchorRadius);
-  const center = clampCenter(rectCenter(anchor), radius, viewport, sizing);
-  const orbs = orbAngles(count).map((angle) => ({
-    x: center.x + radius * Math.cos(angle),
-    y: center.y + radius * Math.sin(angle),
-    angle,
-  }));
-  return { center, radius, orbs };
+  const center = rectCenter(anchor);
+  const options: RadialOrbLayout[] = new Array(wide.length);
+  const round = wide.flatMap((isWide, index) => (isWide ? [] : [index]));
+  const chips = wide.flatMap((isWide, index) => (isWide ? [index] : []));
+  const margin = sizing.viewportMargin;
+  const boundsCenter = rectCenter(bounds);
+  let arcAbove = true;
+  let chipSide: 1 | -1 | null = null;
+
+  if (round.length > 0) {
+    const chord = 2 * sizing.orbRadius + sizing.orbGap;
+    const step = 2 * Math.asin(Math.min(1, chord / (2 * ARC_RADIUS)));
+    const reach = CARD_GAP + sizing.orbRadius;
+    arcAbove = anchor.top - reach - sizing.orbRadius >= bounds.top + margin;
+    const dir = arcAbove ? -1 : 1;
+    const apexY = arcAbove ? anchor.top - reach : rectBottom(anchor) + reach;
+    const half = ((round.length - 1) * step) / 2;
+    const span = ARC_RADIUS * Math.sin(half) + sizing.orbRadius;
+    const cx = clampInto(center.x, bounds.left + margin + span, rectRight(bounds) - margin - span, boundsCenter.x);
+    round.forEach((index, k) => {
+      const angle = -half + k * step;
+      options[index] = {
+        x: cx + ARC_RADIUS * Math.sin(angle),
+        // The arc's ends bend back toward the card.
+        y: apexY - dir * ARC_RADIUS * (1 - Math.cos(angle)),
+        kind: 'orb',
+      };
+    });
+  }
+
+  if (chips.length > 0) {
+    const pitch = RADIAL_CHIP_HEIGHT + CHIP_GAP;
+    const total = chips.length * pitch - CHIP_GAP;
+    const need = CHIP_BOW + RADIAL_CHIP_WIDTH;
+    const rightRoom = rectRight(bounds) - margin - (rectRight(anchor) + CARD_GAP);
+    const leftRoom = anchor.left - CARD_GAP - (bounds.left + margin);
+    const side: 1 | -1 = rightRoom >= need || (leftRoom < need && rightRoom >= leftRoom) ? 1 : -1;
+    chipSide = side;
+    const edge = side === 1 ? rectRight(anchor) + CARD_GAP : anchor.left - CARD_GAP;
+    const top = clampInto(center.y - total / 2, bounds.top + margin, rectBottom(bounds) - total - margin, bounds.top + margin);
+    const mid = (chips.length - 1) / 2;
+    chips.forEach((index, k) => {
+      const t = mid === 0 ? 0 : (k - mid) / mid;
+      const x = edge + side * (CHIP_BOW * (1 - t * t) + RADIAL_CHIP_WIDTH / 2);
+      options[index] = {
+        // A column wider than the room that is left stays inside the play area rather than overflowing it.
+        x: clampInto(x, bounds.left + margin + RADIAL_CHIP_WIDTH / 2, rectRight(bounds) - margin - RADIAL_CHIP_WIDTH / 2, x),
+        y: top + k * pitch + RADIAL_CHIP_HEIGHT / 2,
+        kind: 'chip',
+        halfWidth: RADIAL_CHIP_WIDTH / 2,
+        halfHeight: RADIAL_CHIP_HEIGHT / 2,
+        side,
+      };
+    });
+  }
+
+  const extent = unionOf([anchor, ...options.map((option) => optionRect(option, sizing))]);
+  return { center, options, extent, arcAbove, chipSide };
 }
 
 /**
- * The orb the pointer selects, or null.
+ * The option the pointer selects, or null.
  *
  * - Inside the dead zone nothing is selected (the current pick survives a shallow dip of `hysteresis`).
- * - Otherwise the nearest orb within `captureRadius` wins, but the current pick holds until another
- *   orb is nearer by more than `hysteresis`, and holds out to `captureRadius + hysteresis`.
+ * - Otherwise the nearest option within `captureRadius` wins, but the current pick holds until another
+ *   option is nearer by more than `hysteresis`, and holds out to `captureRadius + hysteresis`.
  *
  * `current` is the index selected before this move, or null.
  */
@@ -164,10 +210,15 @@ export function pickOrb(
   current: number | null,
   sizing: Pick<RadialSizing, 'deadZone' | 'captureRadius' | 'hysteresis'> = DEFAULT_RADIAL_SIZING,
 ): number | null {
-  if (layout.orbs.length === 0) {
+  if (layout.options.length === 0) {
     return null;
   }
-  const held = current !== null && current >= 0 && current < layout.orbs.length ? current : null;
+  const held = current !== null && current >= 0 && current < layout.options.length ? current : null;
+  // A chip is picked by its box, a round option by its centre.
+  const reachOf = (option: RadialOrbLayout) => Math.hypot(
+    Math.max(Math.abs(pointer.x - option.x) - (option.halfWidth ?? 0), 0),
+    Math.max(Math.abs(pointer.y - option.y) - (option.halfHeight ?? 0), 0),
+  );
   const fromCenter = distance(pointer, layout.center);
   const deadZone = held === null ? sizing.deadZone : sizing.deadZone - sizing.hysteresis;
   if (fromCenter < deadZone) {
@@ -176,8 +227,8 @@ export function pickOrb(
 
   let nearest = 0;
   let nearestDistance = Infinity;
-  layout.orbs.forEach((orb, index) => {
-    const d = distance(pointer, orb);
+  layout.options.forEach((orb, index) => {
+    const d = reachOf(orb);
     if (d < nearestDistance) {
       nearest = index;
       nearestDistance = d;
@@ -185,7 +236,7 @@ export function pickOrb(
   });
 
   if (held !== null) {
-    const heldDistance = distance(pointer, layout.orbs[held]);
+    const heldDistance = reachOf(layout.options[held]);
     const heldInRange = heldDistance <= sizing.captureRadius + sizing.hysteresis;
     const challengerWins = nearest !== held
       && nearestDistance <= sizing.captureRadius
@@ -199,16 +250,16 @@ export function pickOrb(
 
 /**
  * Whether the pointer has travelled out of the dead zone around where the gesture started. Until it
- * has, nothing may be picked: clamping can move the ring centre so that an orb sits right next to
- * the press point, and a release without moving must still cancel.
+ * has, nothing may be picked: an option can sit right next to the press point, and a release without
+ * moving must still cancel.
  */
 export function leftOrigin(point: RadialPoint, origin: RadialPoint, deadZone: number): boolean {
   return distance(point, origin) >= deadZone;
 }
 
 /**
- * Keyboard step through `count` orbs: +1 is clockwise, -1 counter-clockwise, wrapping. From no pick,
- * +1 lands on the first orb and -1 on the last.
+ * Keyboard step through `count` options: +1 is forward, -1 back, wrapping. From no pick,
+ * +1 lands on the first option and -1 on the last.
  */
 export function stepOrb(current: number | null, count: number, step: 1 | -1): number | null {
   if (count <= 0) {

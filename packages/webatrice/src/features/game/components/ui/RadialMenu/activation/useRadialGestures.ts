@@ -3,8 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as R
 import { arrowCardAt } from '../../../../hooks/useArrowDrag';
 import { LONG_PRESS_MS, TOUCH_SLOP_PX } from '../../../../hooks/touchGesture';
 import { openHoldContextMenu } from '../../../../hooks/useTouchContextMenu';
-import { distance, type RadialPoint, type RadialRect } from '../radialGeometry';
-import type { RadialMenuController, RadialOption } from '../radialMenu.types';
+import type { RadialPoint, RadialRect } from '../radialGeometry';
+import type { RadialBoundsGetter, RadialMenuController, RadialOption } from '../radialMenu.types';
 import { useRadialMenu } from '../useRadialMenu';
 import {
   DEFAULT_RADIAL_ACTIVATION_MODE,
@@ -140,6 +140,10 @@ export interface UseRadialGesturesArgs {
   closeBigPreview?: () => void;
   /** Touch: a hold that opens the menu ends the card press, so it can no longer become a card drag. */
   cancelPointerPresses?: () => void;
+  /** Text of the chip that pages a chip column longer than six. */
+  moreLabel: string;
+  /** The play area the pop-out stays inside (the battlefield, not the hand tray or turn bar); the window when absent. */
+  getBounds?: RadialBoundsGetter;
 }
 
 export interface RadialGestures {
@@ -173,6 +177,8 @@ export function useRadialGestures({
   isBlocked,
   closeBigPreview,
   cancelPointerPresses,
+  moreLabel,
+  getBounds,
 }: UseRadialGesturesArgs): RadialGestures {
   const [mode, setModeState] = useState<RadialActivationMode>(DEFAULT_RADIAL_ACTIVATION_MODE);
   const [registry] = useState(createRadialSourceRegistry);
@@ -194,7 +200,7 @@ export function useRadialGestures({
     `[data-card-id="${CSS.escape(String(card.cardId))}"][data-card-owner="${CSS.escape(String(card.playerId))}"]`
     + `[data-card-zone="${CSS.escape(card.zone)}"]`,
   ), []);
-  const controller = useRadialMenu<RadialCardRef>({ provider, onCommit, isCardPresent });
+  const controller = useRadialMenu<RadialCardRef>({ provider, onCommit, isCardPresent, moreLabel, getBounds });
   const { open, move, commit, cancel, getSession } = controller;
 
   const live = useRef({ mode, enabled, isBlocked, closeBigPreview, cancelPointerPresses });
@@ -212,6 +218,10 @@ export function useRadialGestures({
   // Left-click mode: the card the latest primary mouse press landed on. A click opens that card's menu, not whatever
   // card happens to be under the release.
   const leftPressRef = useRef<CardHit | null>(null);
+  // The press that dismissed a pop-out from the dimmed board. Its click, double-click and context menu are eaten until
+  // a short grace period after it lifts (`until`, null while it is still down).
+  // `followed`: the one follow-up press a double-click brings has been eaten; no further press is.
+  const dismissPressRef = useRef<{ pointerId: number; until: number | null; followed: boolean } | null>(null);
 
   const active = useCallback((want?: RadialActivationMode) => {
     const { enabled: on, mode: current, isBlocked: blocked } = live.current;
@@ -364,8 +374,17 @@ export function useRadialGestures({
       closedByPressRef.current = null;
       return true;
     }
+    // A card with a single option has nothing to choose: the click acts on it and no menu opens.
+    const resolved = registry.resolve(hit.card);
+    if (resolved && resolved.options.length === 1) {
+      const [only] = resolved.options;
+      if (!only.disabled) {
+        resolved.source.onCommit(hit.card, only);
+      }
+      return true;
+    }
     return openAt(hit, 'click', pointOf(event), true);
-  }, [active, openAt]);
+  }, [active, openAt, registry]);
 
   // ---- Touch: hold, then drag ------------------------------------------------------------------------------------
 
@@ -380,6 +399,81 @@ export function useRadialGestures({
 
   const ownsTouchPress = useCallback((event: PointerEvent) => touchRef.current?.pointerId === event.pointerId, []);
 
+  // ---- The dimmed board is modal ---------------------------------------------------------------------------------
+
+  // A left-click or hover pop-out dims the rest of the board, so a press there only dismisses it: it must not also tap a
+  // land, play a hand card, declare an attacker, open another pop-out or start a drag. These listeners are added once,
+  // on mount, so they run before window capture listeners added later (combat picking adds its own when armed), and
+  // stopImmediatePropagation keeps the press and its click from those too. A press on the menu's own card is left to
+  // the listeners below (the click mode's re-click guard, the hovered card's context menu).
+  const dismissLive = useRef({ getSession, cancel });
+  dismissLive.current = { getSession, cancel };
+  useEffect(() => {
+    const eat = (event: Event) => {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    };
+    const guardActive = () => {
+      const guard = dismissPressRef.current;
+      if (guard && guard.until !== null && performance.now() > guard.until) {
+        dismissPressRef.current = null;
+      }
+      return dismissPressRef.current !== null;
+    };
+    const onDown = (event: PointerEvent) => {
+      const session = dismissLive.current.getSession();
+      const target = event.target instanceof Element ? event.target : null;
+      const by = openedByRef.current;
+      const pressed = cardAt(target);
+      const ownCard = !!session && !!pressed && radialCardKey(pressed.card) === radialCardKey(session.card);
+      if (session && (by === 'click' || by === 'hover') && !target?.closest(RING_SELECTOR) && !ownCard) {
+        eat(event);
+        leftPressRef.current = null;
+        closedByPressRef.current = null;
+        dismissPressRef.current = { pointerId: event.pointerId, until: null, followed: false };
+        dismissLive.current.cancel();
+        return;
+      }
+      const guard = guardActive() ? dismissPressRef.current : null;
+      if (guard && guard.until === null && guard.pointerId !== event.pointerId) {
+        // Another finger while the dismissing one is still down: the guard stays for that finger's click.
+        return;
+      }
+      // The second press of a double-click is still part of the dismissal; any press after it is the player's own.
+      if (guard && guard.until !== null && !guard.followed) {
+        eat(event);
+        dismissPressRef.current = { pointerId: event.pointerId, until: null, followed: true };
+        return;
+      }
+      dismissPressRef.current = null;
+    };
+    const onLift = (event: PointerEvent) => {
+      const guard = dismissPressRef.current;
+      if (guard && guard.pointerId === event.pointerId && guard.until === null) {
+        guard.until = performance.now() + RADIAL_AFTER_GESTURE_MS;
+      }
+    };
+    const onFollowUp = (event: Event) => {
+      if (guardActive() && !sentByRadial.has(event)) {
+        eat(event);
+      }
+    };
+    window.addEventListener('pointerdown', onDown, true);
+    window.addEventListener('pointerup', onLift, true);
+    window.addEventListener('pointercancel', onLift, true);
+    window.addEventListener('click', onFollowUp, true);
+    window.addEventListener('dblclick', onFollowUp, true);
+    window.addEventListener('contextmenu', onFollowUp, true);
+    return () => {
+      window.removeEventListener('pointerdown', onDown, true);
+      window.removeEventListener('pointerup', onLift, true);
+      window.removeEventListener('pointercancel', onLift, true);
+      window.removeEventListener('click', onFollowUp, true);
+      window.removeEventListener('dblclick', onFollowUp, true);
+      window.removeEventListener('contextmenu', onFollowUp, true);
+    };
+  }, []);
+
   // ---- Window listeners ------------------------------------------------------------------------------------------
 
   useEffect(() => {
@@ -391,7 +485,7 @@ export function useRadialGestures({
       // Each press starts afresh: a mark left by an earlier press that gave no click (a drag, a right-click) is gone.
       closedByPressRef.current = null;
       leftPressRef.current = primaryMouse ? pressed : null;
-      // Left-click and hover menus close on a press anywhere but the ring. Drag and touch menus end with their release.
+      // Left-click and hover menus close on a press anywhere but the pop-out. Drag and touch menus end with their release.
       if (session && (openedByRef.current === 'click' || openedByRef.current === 'hover') && !target?.closest(RING_SELECTOR)) {
         if (primaryMouse && pressed && radialCardKey(pressed.card) === radialCardKey(session.card)) {
           closedByPressRef.current = radialCardKey(session.card);
@@ -468,8 +562,11 @@ export function useRadialGestures({
       if (session && (openedByRef.current === 'click' || openedByRef.current === 'hover')) {
         move(point);
         if (openedByRef.current === 'hover') {
-          const reach = session.layout.radius + session.sizing.orbRadius + RADIAL_HOVER_RING_MARGIN_PX;
-          if (!inRect(point, session.anchor) && distance(point, session.layout.center) > reach) {
+          // Hovering the card, the options, or the gap between them keeps the menu; leaving that area closes it.
+          const { left, top, width, height } = session.layout.extent;
+          const margin = RADIAL_HOVER_RING_MARGIN_PX;
+          const area = { left: left - margin, top: top - margin, width: width + 2 * margin, height: height + 2 * margin };
+          if (!inRect(point, session.anchor) && !inRect(point, area)) {
             cancel();
           }
         }
@@ -585,6 +682,7 @@ export function useRadialGestures({
     hoverSpentRef.current = null;
     closedByPressRef.current = null;
     leftPressRef.current = null;
+    dismissPressRef.current = null;
     cancel();
     openedByRef.current = null;
   }, [endDrag, endTouch, cancel]);
