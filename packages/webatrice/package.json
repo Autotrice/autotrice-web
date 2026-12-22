@@ -19,7 +19,7 @@
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "test:integration:coverage": "npm run test:integration -- --coverage",
     "test:layout": "playwright test -c layout-tests/playwright.config.ts",
-    "test:layout:tablet": "playwright test -c layout-tests/playwright.config.ts specs/tablet\\.layout\\.spec specs/tablet-radial\\.layout\\.spec",
+    "test:layout:tablet": "playwright test -c layout-tests/playwright.config.ts specs/tablet\\.layout\\.spec specs/tablet-radial\\.layout\\.spec specs/ability-clicks\\.layout\\.spec",
     "test:rules-e2e": "npm --prefix ../.. run build && playwright test -c rules-e2e/playwright.config.ts",
     "test:e2e:up": "docker compose --env-file ../../.env.e2e --env-file .env.e2e -f ../../docker/servatrice/docker-compose.e2e.yml up -d",
     "test:e2e:down": "docker compose --env-file ../../.env.e2e --env-file .env.e2e -f ../../docker/servatrice/docker-compose.e2e.yml down -v",

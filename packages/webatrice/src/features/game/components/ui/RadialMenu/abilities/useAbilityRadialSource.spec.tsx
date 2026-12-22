@@ -15,6 +15,7 @@ const h = vi.hoisted(() => ({
   openPrompt: vi.fn(),
   readOnly: false,
   locked: false,
+  doubleClickToPlay: false,
   pushToast: vi.fn(),
   game: { info: { automateCardEffects: true, rulesCapabilities: undefined as unknown } } as unknown,
 }));
@@ -25,6 +26,7 @@ vi.mock('react-i18next', () => ({
   }),
 }));
 vi.mock('@app/store', () => ({ useAppSelector: (select: (state: unknown) => unknown) => select({}) }));
+vi.mock('@app/hooks', () => ({ usePreference: () => h.doubleClickToPlay }));
 vi.mock('@app/components', () => ({ usePushToast: () => h.pushToast }));
 vi.mock('../../../../hooks/boardInteractionMode', () => ({ isTargetingStackLocked: (id: number) => id === 7 && h.locked }));
 vi.mock('@autotrice/data', () => ({ games: { Selectors: { getGame: () => h.game } } }));
@@ -87,6 +89,7 @@ beforeEach(() => {
   h.source = null;
   h.readOnly = false;
   h.locked = false;
+  h.doubleClickToPlay = false;
 });
 
 describe('useAbilityRadialSource', () => {
@@ -158,6 +161,16 @@ describe('useAbilityRadialSource', () => {
     const deferred = setup()!.deferred!;
     deferred.fallback!(ref(11));
     expect(onToggleTapped).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: '11', tapped: true }));
+  });
+
+  it('falls back to nothing when a double-click taps: the click only selected the card', () => {
+    h.doubleClickToPlay = true;
+    const deferred = setup()!.deferred!;
+    deferred.fallback!(ref(5));
+    expect(onToggleTapped).not.toHaveBeenCalled();
+    // The Tap chip still taps.
+    deferred.onCommit(ref(5), deferred.lead!(ref(5))[0]);
+    expect(onToggleTapped).toHaveBeenCalledTimes(1);
   });
 
   it('commits with the same activateAbility command as the context menu', async () => {

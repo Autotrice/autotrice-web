@@ -95,10 +95,10 @@ describe('options that arrive after the pop-out opens', () => {
     expect(load).toHaveBeenCalledTimes(1);
   });
 
-  it('only checks whether a card applies on a press, never loading', () => {
+  it('asks nothing for a double-click, which it leaves to tap the card', () => {
     const { result, load } = setup();
     const card = cardElement(2);
-    expect(result.current.ownsCardClick({ target: card })).toBe(true);
+    expect(result.current.claimCardDoubleClick({ target: card })).toBe(false);
     expect(load).not.toHaveBeenCalled();
   });
 
@@ -241,11 +241,84 @@ describe('a Tap/Untap lead option and the plain-click fallback', () => {
   });
 });
 
+describe('a double-click on a card that only may have abilities', () => {
+  const press = (el: Element) => act(() => {
+    fireEvent.pointerDown(el, { pointerType: 'mouse', button: 0 });
+  });
+
+  it.each(['before the second press', 'between the second click and the double-click', 'after the double-click'])(
+    'is left to tap the card and leaves no pop-out, with the answer arriving %s',
+    async (when) => {
+      const fallback = vi.fn();
+      const { result, click, answer, session, pending } = setup(null, { fallback });
+      const el = cardElement(2);
+      press(el);
+      click(el);
+      if (when === 'before the second press') {
+        await answer(0, null);
+      }
+      const settled = fallback.mock.calls.length;
+      press(el);
+      click(el);
+      if (when === 'between the second click and the double-click') {
+        await answer(0, null);
+      }
+      let claimed = true;
+      act(() => {
+        claimed = result.current.claimCardDoubleClick({ target: el });
+      });
+      expect(claimed).toBe(false);
+      expect(session()).toBeNull();
+      for (let i = 0; i < pending.length; i++) {
+        await answer(i, [chip('a')]);
+      }
+      expect(session()).toBeNull();
+      // Nothing beyond what the first click's own answer did: a late answer never acts on top of the double-click.
+      expect(fallback).toHaveBeenCalledTimes(settled);
+    },
+  );
+
+  it('is claimed after the first click tapped the card for its only mana', () => {
+    let options: RadialOption[] | null = [mana('G')];
+    const onCommit = vi.fn(() => {
+      options = null;
+      return undefined;
+    });
+    const hook = renderHook(() => useRadialGestures({ enabled: true, moreLabel: 'More' }));
+    act(() => {
+      hook.result.current.registry.register({
+        options: () => options,
+        onCommit,
+        deferred: { applies: () => true, loadingLabel: 'Loading', load: () => new Promise(() => {}), onCommit: vi.fn() },
+      });
+    });
+    const el = cardElement(2);
+    const clickCard = () => {
+      press(el);
+      act(() => {
+        hook.result.current.claimCardClick({ target: el, clientX: CENTER.x, clientY: CENTER.y });
+      });
+    };
+    clickCard();
+    expect(onCommit).toHaveBeenCalledTimes(1);
+    clickCard();
+    expect(hook.result.current.claimCardDoubleClick({ target: el })).toBe(true);
+    // A later double-click is the player's own.
+    clickCard();
+    clickCard();
+    let claimed = true;
+    act(() => {
+      claimed = hook.result.current.claimCardDoubleClick({ target: el });
+    });
+    expect(claimed).toBe(false);
+  });
+});
+
 describe('cards that do not apply', () => {
   it('are not claimed on a click or a press, and nothing is asked', () => {
     const { result, load, session } = setup();
     const plain = cardElement(3);
-    expect(result.current.ownsCardClick({ target: plain })).toBe(false);
+    expect(result.current.claimCardDoubleClick({ target: plain })).toBe(false);
     let claimed = true;
     act(() => {
       claimed = result.current.claimCardClick({ target: plain, clientX: CENTER.x, clientY: CENTER.y });

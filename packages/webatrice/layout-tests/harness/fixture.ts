@@ -15,6 +15,7 @@ import {
   makeUser,
   makeZoneEntry,
 } from '@autotrice/data/testing';
+import { CARD_SUPPORT_QUERY_BIT } from '../../src/features/game/components/CardPreviewPane/CardSupportBadge';
 
 type Row = 0 | 1 | 2;
 interface Perm { name: string; row: Row; tapped?: boolean; pt?: string; counters?: number; copies?: number }
@@ -260,6 +261,8 @@ export interface LayoutGameOptions {
   grave?: number;
   /** Give the local player this many hand cards (default: the seven in the seat spec). */
   hand?: number;
+  /** A rules server that answers card support queries, so ability cards get their pop-out. */
+  cardSupport?: boolean;
 }
 
 const NAMED_SIX: [string, number][] = [
@@ -287,7 +290,10 @@ function addNamedCounters(players: Record<number, PlayerEntry>): void {
 }
 
 export function buildLayoutGame(
-  { players: n, spectator, commander = false, stack = false, rail, counters = false, sick = false, grave, hand }: LayoutGameOptions,
+  {
+    players: n, spectator, commander = false, stack = false, rail, counters = false, sick = false, grave, hand,
+    cardSupport = false,
+  }: LayoutGameOptions,
 ): GameEntry {
   nextCardId = 1000;
   const seated = SEATS.slice(0, n);
@@ -340,7 +346,8 @@ export function buildLayoutGame(
       gameId: 1, roomId: 1, description: 'Commander · layout check',
       started: true, maxPlayers: n, playerCount: n, spectatorsAllowed: true, spectatorsCount: spectator ? 1 : 0,
       commanderRules: commander,
-      automateCardEffects: stack || rail != null || sick,
+      automateCardEffects: stack || rail != null || sick || cardSupport,
+      ...(cardSupport ? { rulesCapabilities: 1n << CARD_SUPPORT_QUERY_BIT } : {}),
     }),
     hostId: 1,
     localPlayerId: localId,

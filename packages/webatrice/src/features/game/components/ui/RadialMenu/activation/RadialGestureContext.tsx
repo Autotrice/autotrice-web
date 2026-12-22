@@ -24,7 +24,7 @@ import { useRadialGestures, type RadialGestures, type UseRadialGesturesArgs } fr
  * What card surfaces and menus need. Leaves out the open menu's session, which changes on every highlight: seats
  * consume this, and must not re-render while a menu is being dragged around.
  */
-export type RadialGestureApi = Pick<RadialGestures, 'mode' | 'registry' | 'claimCardClick' | 'ownsCardClick'>;
+export type RadialGestureApi = Pick<RadialGestures, 'mode' | 'registry' | 'claimCardClick' | 'claimCardDoubleClick'>;
 
 const RadialGestureContext = createContext<RadialGestureApi | null>(null);
 
@@ -58,10 +58,10 @@ export function RadialGestureProvider({ blocked, bridge, children, ...args }: Ra
       bridge.current = null;
     };
   }, [bridge, value]);
-  const { mode, registry, claimCardClick, ownsCardClick } = value;
+  const { mode, registry, claimCardClick, claimCardDoubleClick } = value;
   const api = useMemo<RadialGestureApi>(
-    () => ({ mode, registry, claimCardClick, ownsCardClick }),
-    [mode, registry, claimCardClick, ownsCardClick],
+    () => ({ mode, registry, claimCardClick, claimCardDoubleClick }),
+    [mode, registry, claimCardClick, claimCardDoubleClick],
   );
   const [decisionStore] = useState(createRequiredDecisionStore);
   const { open, dismiss, session } = value.controller;

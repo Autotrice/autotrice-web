@@ -406,6 +406,55 @@ for (const { mode, open, pick, cancel } of MODE_GESTURES) {
   });
 }
 
+// Default mode and default settings (#734): a click with Ctrl or Cmd selects, as it does on a card without a pop-out.
+for (const modifier of ['Control', 'Meta'] as const) {
+  test(`left-click mode: ${modifier}-clicks select both lands and open no pop-out`, async ({ newContext }) => {
+    test.setTimeout(240_000);
+    const { page, game } = await soloTaigaGame(newContext);
+    const [first, second] = [game.cardsOnBoard().nth(0), game.cardsOnBoard().nth(1)];
+    const pool = await readPool(page);
+    const modifiedClick = async (land: Locator) => {
+      await page.keyboard.down(modifier);
+      await clickCard(page, land);
+      await page.keyboard.up(modifier);
+      await expect(popOut(page)).toHaveCount(0);
+    };
+
+    await test.step('two modified clicks select both', async () => {
+      await modifiedClick(first);
+      await expect(first).toHaveAttribute('data-selected', 'true');
+      await modifiedClick(second);
+      await expect(first).toHaveAttribute('data-selected', 'true');
+      await expect(second).toHaveAttribute('data-selected', 'true');
+    });
+
+    await test.step('a third takes one out again', async () => {
+      await modifiedClick(second);
+      await expect(second).not.toHaveAttribute('data-selected', 'true');
+      await expect(first).toHaveAttribute('data-selected', 'true');
+    });
+
+    await test.step('after a plain click opened a pop-out, a modified click closes it and still selects', async () => {
+      await clickCard(page, first);
+      await expect(popOut(page)).toBeVisible();
+      await modifiedClick(second);
+      await expect(first).toHaveAttribute('data-selected', 'true');
+      await expect(second).toHaveAttribute('data-selected', 'true');
+    });
+
+    await test.step('the server moves both, and neither was tapped for mana', async () => {
+      await expectPool(page, pool);
+      await expectTapped(first, false);
+      await expectTapped(second, false);
+      await game.moveViaCardMenu(second, 'grave');
+      await expect(game.cardsOnBoard()).toHaveCount(0, { timeout: 15_000 });
+      await expect.poll(() => game.zoneStackCount('grave')).toBe(2);
+    });
+
+    await game.leaveGame();
+  });
+}
+
 test('touch, left-click mode: a tap opens the pop-out and a tap on a colour picks it', async ({ newContext }) => {
   test.setTimeout(240_000);
   const { page, game } = await soloTaigaGame(newContext, { hasTouch: true });
