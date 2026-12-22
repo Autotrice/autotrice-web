@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import type { CardAbility } from '@autotrice/sockatrice';
 
+import { setTargetingMode } from '../../../hooks/boardInteractionMode';
 import { catalogT } from '../../../__test-utils__/catalogT';
 import menuText from '../menus.i18n.json';
 import { formatHandAbilityLabel, handAbilities, useHandAbilityEntries } from './useHandAbilityEntries';
@@ -80,6 +81,27 @@ describe('handAbilities', () => {
       { cardId: 7, abilityIndex: 2, zone: 'hand', abilityKey: 'G:1:9:AB', payCost: true },
       expect.any(Function),
     );
+  });
+
+  it('disables hand ability entries and guards invocation while arrow targeting is active', () => {
+    setTargetingMode(1, 'arrow');
+    try {
+      handList = [ability({ index: 2, text: 'Ninjutsu', cost: '1 U', zone: 'hand' })];
+      activateAbility.mockClear();
+      const { result } = renderHook(() =>
+        useHandAbilityEntries({ gameId: 1, enabled: true, target: { cardId: 7, name: 'Card' }, onDone: () => {} }),
+      );
+      const item = result.current[0];
+      expect(item).toMatchObject({ disabled: true, disabledReason: 'CardMenu.targetingLocked' });
+      act(() => {
+        if ('onClick' in item) {
+          item.onClick?.();
+        }
+      });
+      expect(activateAbility).not.toHaveBeenCalled();
+    } finally {
+      setTargetingMode(1, null);
+    }
   });
 });
 

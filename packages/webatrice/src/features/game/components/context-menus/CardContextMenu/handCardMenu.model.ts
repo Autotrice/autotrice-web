@@ -18,6 +18,8 @@ export interface BuildHandOrZoneCardMenuArgs {
   menuShortcut: MenuShortcutFor;
   source: 'hand' | 'zoneView';
   canModify: boolean;
+  /** True while an arrow target pick is active; locks Play / Cast entries. */
+  targetingLocked?: boolean;
   commanderRules?: boolean;
   revealTargets: readonly { playerId: number; name: string }[];
   onPlay: () => void;
@@ -71,14 +73,20 @@ export function buildHandOrZoneCardMenu(args: BuildHandOrZoneCardMenuArgs): Cont
     ];
   }
 
+  const lockProps = args.targetingLocked
+    ? { disabled: true, disabledReason: args.t('CardMenu.targetingLocked') }
+    : {};
+  const lockItem = (item: ContextMenuItem): ContextMenuItem =>
+    args.targetingLocked && 'label' in item ? { ...item, ...lockProps } : item;
+
   return [
-    { label: args.t('CardMenu.play'), ...hints('game.playCard'), onClick: args.onPlay },
-    { label: args.t('CardMenu.playFaceDown'), ...hints('game.playCardFaceDown'), onClick: args.onPlayFaceDown },
+    { label: args.t('CardMenu.play'), ...hints('game.playCard'), ...lockProps, onClick: args.onPlay },
+    { label: args.t('CardMenu.playFaceDown'), ...hints('game.playCardFaceDown'), ...lockProps, onClick: args.onPlayFaceDown },
     ...(inHand && args.onCastFaceDown
-      ? [{ label: args.t('CardMenu.castFaceDown'), onClick: args.onCastFaceDown }]
+      ? [{ label: args.t('CardMenu.castFaceDown'), ...lockProps, onClick: args.onCastFaceDown }]
       : []),
-    ...(inHand && args.playFaceItems ? args.playFaceItems : []),
-    ...(inHand && args.playFlipsideItem ? [args.playFlipsideItem] : []),
+    ...(inHand && args.playFaceItems ? args.playFaceItems.map(lockItem) : []),
+    ...(inHand && args.playFlipsideItem ? [lockItem(args.playFlipsideItem)] : []),
     {
       label: args.t('CardMenu.revealTo'),
       submenu: [

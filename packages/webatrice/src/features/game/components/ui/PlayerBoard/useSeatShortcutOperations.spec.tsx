@@ -2,10 +2,12 @@ import { act, renderHook } from '@testing-library/react';
 import { useState, type ReactNode } from 'react';
 import { ZoneName } from '@autotrice/sockatrice';
 
+import { setTargetingMode } from '../../../hooks/boardInteractionMode';
 import { NOOP_GAME_DIALOGS_ACTIONS, type GameDialogs } from '../../../hooks/dialogs/gameDialogs.types';
 import type { SeatSelection } from '../../../hooks/useSeatSelection';
 import { makeCardKey } from '../../../utils/CardRegistry/CardRegistryContext';
 import { GameDialogsProvider } from '../GameDialogsContext';
+import { GameIdProvider } from '../GameIdContext';
 import { SEAT_SHORTCUT_ACTIONS, SeatShortcutsProvider, createSeatShortcutRegistry } from '../SeatShortcutsContext';
 import type {
   BattlefieldCardViewModel,
@@ -112,9 +114,11 @@ function setup({
     startArrow: vi.fn(),
   };
   const wrapper = ({ children }: { children: ReactNode }) => (
-    <GameDialogsProvider value={dialogs as unknown as GameDialogs}>
-      <SeatShortcutsProvider registry={registry}>{children}</SeatShortcutsProvider>
-    </GameDialogsProvider>
+    <GameIdProvider value={1}>
+      <GameDialogsProvider value={dialogs as unknown as GameDialogs}>
+        <SeatShortcutsProvider registry={registry}>{children}</SeatShortcutsProvider>
+      </GameDialogsProvider>
+    </GameIdProvider>
   );
   renderHook(() => {
     const [lastTokenState, setLastToken] = useState(lastToken);
@@ -426,5 +430,18 @@ describe('useSeatShortcutOperations', () => {
     expect(cardCommands.setPT).toHaveBeenLastCalledWith([{ cardId: 10, pt: '4/2' }, { cardId: 12, pt: '2/0' }]);
     run('game.flowT');
     expect(cardCommands.setPT).toHaveBeenLastCalledWith([{ cardId: 10, pt: '2/4' }, { cardId: 12, pt: '0/2' }]);
+  });
+
+  it('guards playCard, playCardFaceDown, and moveBottomToPlay while arrow targeting is active', () => {
+    setTargetingMode(1, 'arrow');
+    try {
+      const { run, zoneCommands } = setup({ selection: { zone: 'hand', ids: new Set(['4']) } });
+      run('game.playCard');
+      run('game.playCardFaceDown');
+      run('game.moveBottomToPlay');
+      expect(zoneCommands.moveCards).not.toHaveBeenCalled();
+    } finally {
+      setTargetingMode(1, null);
+    }
   });
 });

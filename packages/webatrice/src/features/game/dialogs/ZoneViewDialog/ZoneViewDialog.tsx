@@ -23,6 +23,7 @@ import {
   useSeatDragSource,
   useSeatDropZone,
 } from '../../components/ui/SeatDragContext';
+import { isTargetingStackLocked, useIsTargetingStackLocked } from '../../hooks/boardInteractionMode';
 import type { ZoneViewTarget } from '../../hooks/dialogs/gameDialogs.types';
 import { autoPlayCard } from '../../hooks/playCard';
 import {
@@ -67,6 +68,7 @@ function ZoneViewDialog({ view, handleClose }: ZoneViewDialogProps) {
   const { t } = useTranslation();
   const readOnly = useGameReadOnly();
   const gameId = useGameId();
+  const targetingLocked = useIsTargetingStackLocked(gameId);
   const { playerId, zoneName } = view;
   const { cards, count, title, isLocal } = useZoneViewDialog(gameId, view);
   const playableIds = useLocalPlayableIds(gameId, playerId, zoneName);
@@ -99,9 +101,9 @@ function ZoneViewDialog({ view, handleClose }: ZoneViewDialogProps) {
     seatPlayerId: playerId,
     zone: seatZone ?? 'library',
     canMoveFor: canActFor,
-    disabled: readOnly || !isLocal || seatZone == null,
+    disabled: readOnly || !isLocal || seatZone == null || targetingLocked,
   });
-  const onCardPointerDown = !readOnly && isLocal && seatZone != null
+  const onCardPointerDown = !readOnly && isLocal && seatZone != null && !targetingLocked
     ? (e: React.PointerEvent<HTMLElement>, card: { id: string; name?: string }) => startDrag(e, [{ id: card.id, name: card.name }])
     : undefined;
 
@@ -233,7 +235,7 @@ function ZoneViewDialog({ view, handleClose }: ZoneViewDialogProps) {
   const onCardDoubleClick = !readOnly && isLocal && canActFor(playerId)
     && doubleClickToPlay && zoneName !== ZoneName.DECK
     ? (card: { id: string; name: string }) => {
-      if (gameId == null) {
+      if (gameId == null || isTargetingStackLocked(gameId)) {
         return;
       }
       const cardId = Number(card.id);
@@ -380,6 +382,7 @@ function ZoneViewDialog({ view, handleClose }: ZoneViewDialogProps) {
       onSelectedIdsChange={setSelectedIds}
       cardOwner={{ playerId, zone: zoneName }}
       playableIds={playableIds}
+      targetingLocked={targetingLocked}
     />
   );
 }

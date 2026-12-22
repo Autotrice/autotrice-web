@@ -4,7 +4,7 @@ import { useForkRef } from '@mui/material/utils';
 import { SEAT_DROP_PRIORITY, type SeatDragSource, type FixedSeatZone } from '../../../hooks/seatDropPlan';
 import type { SeatSelection, SeatSelectionApi } from '../../../hooks/useSeatSelection';
 import { layoutVerticalPile, verticalPileDropIndex, type VerticalPileOptions } from '../VerticalPile/verticalPile';
-import { getBoardMode, modeClaimsCardPress } from '../../../hooks/boardInteractionMode';
+import { getBoardMode, isTargetingStackLocked, modeClaimsCardPress } from '../../../hooks/boardInteractionMode';
 import { useGameId } from '../GameIdContext';
 import { useCanActFor } from '../CardVisualStateContext';
 import { useActiveSeatDrag, useSeatDragSource, useSeatDropZone, type SeatDragStart } from '../SeatDragContext';
@@ -237,7 +237,12 @@ export function useSeatDnd({
     // While the active board mode owns the press (a defender is armed, or an attack is picked for
     // blocking), a press on the local player's own battlefield card only feeds that pick: no drag,
     // selection change or click-to-play tap. A drag elsewhere never cancels a pending target pick.
+    // While an arrow target pick is active, also block starting drags from hand or stack so spells
+    // and lands cannot be cast mid-target.
     if (zone === 'battlefield' && modeClaimsCardPress(getBoardMode(gameId), card.ownerPlayerId ?? seatId)) {
+      return;
+    }
+    if ((zone === 'hand' || zone === 'stack') && isTargetingStackLocked(gameId)) {
       return;
     }
     const start = seatDragSources[zone];

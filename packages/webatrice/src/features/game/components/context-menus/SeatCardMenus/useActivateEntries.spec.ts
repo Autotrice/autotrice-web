@@ -2,6 +2,7 @@ import { renderHook } from '@testing-library/react';
 
 import type { CardAbility } from '@autotrice/sockatrice';
 
+import { setTargetingMode } from '../../../hooks/boardInteractionMode';
 import type { PromptState } from '../../../hooks/dialogs/gameDialogs.types';
 import { abilitiesForZone } from './useCardSupportAbilities';
 import { costHasXMana, useActivateEntries } from './useActivateEntries';
@@ -164,5 +165,21 @@ describe('useActivateEntries payCost', () => {
 
     expect(openPrompt).not.toHaveBeenCalled();
     expect(activateAbility.mock.calls[0][0]).toEqual({ cardId: 5, abilityIndex: 1 });
+  });
+
+  it('disables non-mana Activate entries and guards invocation while arrow targeting is active', () => {
+    setTargetingMode(1, 'arrow');
+    try {
+      abilities = [ability('T')];
+      const items = entries();
+      expect(items[0]).toMatchObject({
+        disabled: true,
+        disabledReason: 'CardMenu.targetingLocked',
+      });
+      items[0].onClick?.();
+      expect(activateAbility).not.toHaveBeenCalled();
+    } finally {
+      setTargetingMode(1, null);
+    }
   });
 });

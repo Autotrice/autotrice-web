@@ -1,11 +1,13 @@
-import { StrictMode } from 'react';
+import { createElement, StrictMode, type ReactNode } from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { ZoneName } from '@autotrice/sockatrice';
 
 import { getSettings, settingsStore } from '../../../../../hooks/useSettings';
 import { lookupCard } from '../../../../../services/cards/catalog/lookup';
 import type { Preferences } from '../../../../../types';
+import { setTargetingMode } from '../../../hooks/boardInteractionMode';
 import { tableRowToGridY } from '../../battlefield/Battlefield/cardPlacement';
+import { GameIdProvider } from '../GameIdContext';
 import type {
   BattlefieldCardViewModel,
   PlayerCardCommands,
@@ -48,6 +50,12 @@ function setup(args: Partial<Parameters<typeof useSeatClickToPlay>[0]> = {}, str
   const zoneCommands = { moveCards: vi.fn() } as unknown as PlayerZoneCommands;
   const cardCommands = { setTapped: vi.fn(), resolve: vi.fn() } as unknown as PlayerCardCommands;
   const setCardMetaByName = vi.fn();
+  const wrapper = ({ children }: { children: ReactNode }) =>
+    createElement(
+      GameIdProvider,
+      { value: 1 },
+      strict ? createElement(StrictMode, null, children) : children,
+    );
   const { result, unmount } = renderHook(() => useSeatClickToPlay({
     canAct: true,
     selection: null,
@@ -59,7 +67,7 @@ function setup(args: Partial<Parameters<typeof useSeatClickToPlay>[0]> = {}, str
     zoneCommands,
     cardCommands,
     ...args,
-  }), { wrapper: strict ? StrictMode : undefined });
+  }), { wrapper });
   return {
     result, unmount, moveCards: vi.mocked(zoneCommands.moveCards), setTapped: vi.mocked(cardCommands.setTapped), setCardMetaByName,
     resolve: vi.mocked(cardCommands.resolve),
@@ -81,6 +89,7 @@ describe('useSeatClickToPlay', () => {
 
   afterEach(() => {
     settingsStore.reset();
+    setTargetingMode(1, null);
   });
 
   it('plays on a double-click by default, and not on a single click', async () => {
@@ -263,6 +272,19 @@ describe('useSeatClickToPlay', () => {
       await setPreferences({ clickPlaysAllSelected: false });
       result.current.onCardDoubleClick('battlefield', onTable(40, false), click);
       expect(setTapped).toHaveBeenLastCalledWith([40], true);
+    });
+
+    it('keeps battlefield tapping unlocked while locking hand plays (including lands) and stack resolves during targeting', async () => {
+      setTargetingMode(1, 'arrow');
+      const { result, moveCards, resolve, setTapped } = setup();
+      result.current.onCardDoubleClick('hand', FOREST, click);
+      result.current.onCardDoubleClick('hand', SHOCK, click);
+      result.current.onCardDoubleClick('stack', SHOCK, click);
+      result.current.onCardDoubleClick('battlefield', onTable(40, false), click);
+      await Promise.resolve();
+      expect(moveCards).not.toHaveBeenCalled();
+      expect(resolve).not.toHaveBeenCalled();
+      expect(setTapped).toHaveBeenCalledWith([40], true);
     });
   });
 });
