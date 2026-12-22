@@ -4,7 +4,7 @@ import { ZoneName } from '@autotrice/sockatrice';
 
 import { cx } from '@app/utils';
 
-import { usePromptCountdown, useServerPrompt } from '../../dialogs/ServerPromptDialog/useServerPrompt';
+import { useServerPrompt } from '../../dialogs/ServerPromptDialog/useServerPrompt';
 import { useCombat } from '../../hooks/useCombat';
 import CombatBar, { useCombatBarVisible } from '../combat/CombatBar';
 import CommanderReturnBanner from '../TurnBar/CommanderReturnBanner';
@@ -25,38 +25,16 @@ import { GAME_FOCUS_RING } from '../ui/focusRing';
 import OffBoardTargetStrip from '../ui/OffBoardTargetStrip/OffBoardTargetStrip';
 import { usePendingTargetContext } from '../ui/PendingTargetContext';
 
-/** The responder already has the floating prompt panel; this chip keeps the primary slot honest while it is open. */
-function PromptResponderChip() {
-  const { t } = useTranslation();
-  const { prompt, timeReceived } = useServerPrompt();
-  const secondsLeft = usePromptCountdown(prompt?.secondsLeft, timeReceived);
-  if (prompt == null) {
-    return null;
-  }
-  const label = prompt.sourceCardName
-    ? t('ActionRail.answeringCard', { card: prompt.sourceCardName })
-    : t('ActionRail.answering');
-  return (
-    <span
-      data-testid="action-rail-answering"
-      className={cx(
-        'pointer-events-auto flex items-center gap-2 rounded-ui-md border border-accent/70 bg-bg-surface/95',
-        'px-2.5 py-1.5 text-[12px] font-medium text-text-primary shadow-lg',
-      )}
-    >
-      <span className="truncate max-w-[440px]" title={label}>{label}</span>
-      {secondsLeft != null && <span className="text-text-muted">{t('ServerPromptBanner.secondsLeft', { count: secondsLeft })}</span>}
-    </span>
-  );
-}
-
 const PICK_BUTTON_CLASS = cx(
   'flex h-7 items-center rounded-ui-sm bg-accent/15 px-2.5 text-[12px] font-medium text-text-primary coarse:h-10 coarse:px-3.5',
   'hover:bg-accent/25 board-motion transition-colors disabled:opacity-50',
   GAME_FOCUS_RING,
 );
 
-/** Controls for an active arrow pick: prompt text, progress (multi/optional), off-board toggle/strip, Back/Next/Done, Clear, and Skip. */
+/**
+ * Controls for an active arrow pick: prompt text, progress (multi/optional), off-board toggle (opens the centre
+ * pop-up), Back/Next/Done, Clear, and Skip.
+ */
 function TargetPickBar({ pick }: { pick: Extract<PendingTarget, { kind: 'arrow' }> }) {
   const { t } = useTranslation();
   const gameId = useGameId();
@@ -107,6 +85,7 @@ function TargetPickBar({ pick }: { pick: Extract<PendingTarget, { kind: 'arrow' 
         <OffBoardTargetStrip
           pick={pick}
           groups={offBoard.groups}
+          resetKey={stripKey}
           onClose={() => setStripState({ sourceKey: stripKey, open: false })}
         />
       )}
@@ -225,7 +204,8 @@ export default function ActionRail() {
   const arrowPick = pending?.kind === 'arrow' ? pending : null;
   let primary = null;
   if (hasPrompt) {
-    const promptItem = canAnswer && !readOnly ? <PromptResponderChip /> : <ServerPromptBanner inline />;
+    // The responder has the centre prompt pop-up (and its chip); everyone else keeps the waiting banner.
+    const promptItem = canAnswer && !readOnly ? null : <ServerPromptBanner inline />;
     const showBlock = blockPanelDue && combatVisible && !readOnly;
     primary = showBlock || showDock
       ? (
@@ -246,7 +226,9 @@ export default function ActionRail() {
   // Server-triggered / queued items wait behind an open prompt; player-initiated ones stay answerable.
   // Only decisions count: a convenience such as Undo mana (pendingCount 0) is never "waiting", and a
   // decision always beats it to the slot, so the shown item is a decision whenever any is counted.
-  const waitingCount = readOnly ? 0 : showDock ? Math.max(0, dockCount - 1) : dockCount;
+  // While the local player's prompt pop-up is open it carries the count (header and chip) instead.
+  const popupCarriesWaiting = hasPrompt && canAnswer && !readOnly;
+  const waitingCount = readOnly || popupCarriesWaiting ? 0 : showDock ? Math.max(0, dockCount - 1) : dockCount;
 
   return (
     <div

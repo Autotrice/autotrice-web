@@ -237,7 +237,7 @@ describe('ActionRail', () => {
     expect(primary().children).toHaveLength(1);
     a.unmount();
     renderRail({ combat: true, prompt: 'self' });
-    expect(screen.getByTestId('action-rail-answering')).toBeInTheDocument();
+    expect(screen.queryByTestId('action-rail-answering')).not.toBeInTheDocument();
     expect(screen.queryByTestId('combat-bar')).not.toBeInTheDocument();
   });
 
@@ -371,38 +371,61 @@ describe('ActionRail', () => {
 
     it('is not counted behind an open server prompt', () => {
       renderRail({ prompt: 'self', extra: pill });
-      expect(screen.getByTestId('action-rail-answering')).toBeInTheDocument();
+      expect(screen.queryByTestId('action-rail-answering')).not.toBeInTheDocument();
       expect(screen.queryByTestId('action-rail-waiting')).not.toBeInTheDocument();
     });
   });
 
   it('counts a queued server-triggered dialog behind an open server prompt too', () => {
-    renderRail({ prompt: 'self', decisions: [{ label: 'reveal', order: 5, interactive: false, pendingCount: 3 }] });
-    expect(screen.getByTestId('action-rail-answering')).toBeInTheDocument();
+    renderRail({
+      prompt: 'self',
+      extra: <ServerPromptDialog />,
+      decisions: [{ label: 'reveal', order: 5, interactive: false, pendingCount: 3 }],
+    });
+    expect(screen.queryByTestId('action-rail-answering')).not.toBeInTheDocument();
     expect(screen.queryByTestId('decision-reveal')).not.toBeInTheDocument();
-    expect(screen.getByTestId('action-rail-waiting')).toBeInTheDocument();
+    expect(screen.getByTestId('server-prompt-waiting')).toHaveAttribute('data-count', '3');
+    expect(screen.queryByTestId('action-rail-waiting')).not.toBeInTheDocument();
   });
 
   it('makes the server prompt the single primary decision and queues non-player-initiated docked decisions behind it', () => {
-    renderRail({ prompt: 'self', decisions: [{ label: 'a' }, { label: 'b' }] });
-    expect(screen.getByTestId('action-rail-answering')).toBeInTheDocument();
+    renderRail({ prompt: 'self', extra: <ServerPromptDialog />, decisions: [{ label: 'a' }, { label: 'b' }] });
+    expect(screen.queryByTestId('action-rail-answering')).not.toBeInTheDocument();
     expect(screen.queryByTestId('decision-a')).not.toBeInTheDocument();
     expect(screen.queryByTestId('decision-b')).not.toBeInTheDocument();
-    expect(screen.getByTestId('action-rail-waiting')).toHaveTextContent('ActionRail.moreWaiting');
+    expect(screen.getByTestId('server-prompt-waiting')).toHaveTextContent('+2 waiting');
+    expect(screen.queryByTestId('action-rail-waiting')).not.toBeInTheDocument();
+  });
+
+  it('keeps the waiting count in the rail when the local prompt pop-up is not there to carry it', () => {
+    renderRail({ prompt: 'other', decisions: [{ label: 'a', order: 0 }, { label: 'b', order: 1 }] });
+    expect(screen.getByTestId('action-rail-waiting')).toHaveAttribute('data-count', '2');
+  });
+
+  it('shows the countdown and waiting count on the minimised prompt chip', () => {
+    renderRail({
+      prompt: 'self',
+      extra: <ServerPromptDialog />,
+      decisions: [{ label: 'a', order: 0, interactive: false, pendingCount: 2 }],
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'MinimisablePopup.viewBoard' }));
+    expect(screen.getByTestId('popup-chip-detail')).toHaveTextContent('+2 waiting');
+    expect(screen.queryByTestId('action-rail-answering')).not.toBeInTheDocument();
   });
 
   it('keeps player-initiated decisions visible alongside an open server prompt while queued items wait', () => {
     renderRail({
       prompt: 'self',
+      extra: <ServerPromptDialog />,
       decisions: [
         { label: 'reveal', order: 0, interactive: false },
         { label: 'tap', order: 1, playerInitiated: true },
       ],
     });
-    expect(screen.getByTestId('action-rail-answering')).toBeInTheDocument();
+    expect(screen.queryByTestId('action-rail-answering')).not.toBeInTheDocument();
     expect(within(screen.getByTestId('decision-dock')).getByTestId('decision-tap')).toBeInTheDocument();
     expect(screen.queryByTestId('decision-reveal')).not.toBeInTheDocument();
-    expect(screen.getByTestId('action-rail-waiting')).toHaveTextContent('ActionRail.moreWaiting');
+    expect(screen.getByTestId('server-prompt-waiting')).toHaveTextContent('+1 waiting');
 
     cleanup();
     renderRail({
@@ -453,7 +476,7 @@ describe('ActionRail', () => {
     });
 
     expect(screen.getByTestId('server-prompt-unless-pay')).toBeInTheDocument();
-    expect(screen.getByTestId('action-rail-answering')).toBeInTheDocument();
+    expect(screen.queryByTestId('action-rail-answering')).not.toBeInTheDocument();
     const dock = screen.getByTestId('decision-dock');
     expect(within(dock).getByTestId('mana-choice-dialog')).toBeInTheDocument();
     expect(screen.queryByTestId('action-rail-waiting')).not.toBeInTheDocument();
@@ -779,6 +802,50 @@ describe('ActionRail', () => {
       );
 
       expect(screen.getByTestId('offboard-target-strip')).toBeInTheDocument();
+    });
+
+    it('renders the pop-up outside the rail; View board minimises it to a chip and the chip restores it', () => {
+      renderRail({ seats, pending: pickWithTargets(50, [makeCardKey(1, ZoneName.GRAVE, 10)]) });
+      const dialog = screen.getByRole('dialog');
+      expect(dialog).toHaveAttribute('data-testid', 'offboard-target-strip');
+      expect(screen.getByTestId('action-rail')).not.toContainElement(dialog);
+      expect(dialog).toHaveTextContent('OffBoardTargetStrip.title');
+
+      fireEvent.click(screen.getByRole('button', { name: 'MinimisablePopup.viewBoard' }));
+      expect(dialog.parentElement).toHaveStyle({ display: 'none' });
+      const chip = screen.getByTestId('popup-minimised-chip');
+      expect(chip).toHaveTextContent('OffBoardTargetStrip.chip');
+      // The pick is still active: the rail's bar and toggle remain.
+      expect(screen.getByTestId('target-pick-bar')).toBeInTheDocument();
+
+      fireEvent.click(chip);
+      expect(screen.queryByTestId('popup-minimised-chip')).toBeNull();
+      expect(dialog.parentElement).not.toHaveStyle({ display: 'none' });
+    });
+
+    it('removes the pop-up and its chip when the pick ends', () => {
+      const preloadedState = buildSeatGameState({ localPlayerId: 1, seats });
+      const tree = (picker: ReturnType<typeof pickerStub>) => (
+        <GameIdProvider value={1}>
+          <GameReadOnlyProvider value={false}>
+            <PendingTargetProvider value={picker}>
+              <DecisionDockProvider>
+                <ActionRail />
+              </DecisionDockProvider>
+            </PendingTargetProvider>
+          </GameReadOnlyProvider>
+        </GameIdProvider>
+      );
+      const { rerender } = renderWithProviders(
+        tree(pickerStub(pickWithTargets(50, [makeCardKey(1, ZoneName.GRAVE, 10)]))),
+        { preloadedState, webClient: createMockWebClient() },
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'MinimisablePopup.viewBoard' }));
+      expect(screen.getByTestId('popup-minimised-chip')).toBeInTheDocument();
+
+      rerender(tree(pickerStub(null)));
+      expect(screen.queryByTestId('offboard-target-strip')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('popup-minimised-chip')).toBeNull();
     });
   });
 });

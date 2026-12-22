@@ -1,15 +1,19 @@
 import { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
 import { games, type Enriched } from '@autotrice/data';
 import { useAppDispatch, useAppSelector } from '@app/store';
 import { cx } from '@app/utils';
 
+import PromptCard from '../../dialogs/ServerPromptDialog/PromptCard';
+import { PROMPT_BUTTON, PROMPT_PRIMARY_BUTTON } from '../../dialogs/ServerPromptDialog/promptStyles';
 import { usePromptCountdown } from '../../dialogs/ServerPromptDialog/useServerPrompt';
 import { useLocalIdentity } from '../../hooks/useLocalIdentity';
 import { useRewindVoteCommands } from '../ui/GameBoardCell/useRewindVoteCommands';
 import { useGameId } from '../ui/GameIdContext';
 import { useGameReadOnly } from '../ui/GameReadOnlyContext';
+import { MinimisedChip, usePopupMinimise, ViewBoardButton } from '../ui/MinimisablePopup/MinimisablePopup';
 import { GAME_FOCUS_RING } from '../ui/focusRing';
 
 /** How long the outcome of a finished rewind request stays on screen. */
@@ -24,9 +28,14 @@ const PILL_BUTTON = cx(
   GAME_FOCUS_RING,
 );
 
+/** Above the off-board target pop-up (1.5) and below the server prompt (2), which needs an answer first. */
+const REWIND_VOTE_LAYER = 1.75;
+
 /**
- * The rewind approval flow in the action rail. The requester sees who is being waited on, a countdown and a
- * withdraw button; an asked player gets approve and deny; everyone sees how the request ended, briefly.
+ * The rewind approval flow. The requester sees, in the action rail, who is being waited on, a countdown and a
+ * withdraw button; an asked player gets approve and deny in a centre pop-up (View board hides it to a chip);
+ * everyone sees in the rail how the request ended, briefly. The store has no "already voted" state: the
+ * approval stays until the request resolves.
  */
 export default function RewindVoteBanner() {
   const { t } = useTranslation();
@@ -66,68 +75,106 @@ export default function RewindVoteBanner() {
   if (!isRequester && !approval && !outcome) {
     return null;
   }
+  const showRail = isRequester || outcome != null;
   return (
-    <div
-      role="status"
-      aria-live="polite"
-      aria-label={t('RewindVoteBanner.label')}
-      data-testid="rewind-vote"
-      className="pointer-events-none flex flex-col items-start gap-1.5"
-    >
-      {isRequester && request && (
-        <span data-testid="rewind-waiting" className={PILL}>
-          <span className="max-w-[440px] truncate">
-            {t('RewindVoteBanner.waiting', { names: request.approverPlayerIds.map(nameOf).join(', ') })}
-          </span>
-          {requestSeconds != null && (
-            <span className="text-text-muted">{t('RewindVoteBanner.secondsLeft', { count: requestSeconds })}</span>
-          )}
-          <button
-            type="button"
-            data-testid="rewind-withdraw"
-            className={PILL_BUTTON}
-            onClick={() => commands.withdraw()}
-          >
-            {t('RewindVoteBanner.withdraw')}
-          </button>
-        </span>
-      )}
+    <>
       {approval && (
-        <span data-testid="rewind-approval" role="alertdialog" aria-label={t('RewindVoteBanner.label')} className={PILL}>
-          <span className="max-w-[440px]">
-            {approval.targetLabel
-              ? t('RewindVoteBanner.asked', {
-                player: nameOf(approval.requesterPlayerId), target: approval.targetLabel, count: approval.actionCount,
-              })
-              : t('RewindVoteBanner.askedGeneric', { player: nameOf(approval.requesterPlayerId), count: approval.actionCount })}
-          </span>
-          {approvalSeconds != null && (
-            <span className="text-text-muted">{t('RewindVoteBanner.secondsLeft', { count: approvalSeconds })}</span>
+        <RewindApprovalPopup
+          title={t('RewindVoteBanner.label')}
+          text={approval.targetLabel
+            ? t('RewindVoteBanner.asked', {
+              player: nameOf(approval.requesterPlayerId), target: approval.targetLabel, count: approval.actionCount,
+            })
+            : t('RewindVoteBanner.askedGeneric', { player: nameOf(approval.requesterPlayerId), count: approval.actionCount })}
+          resetKey={`rewind:${approval.requestId}`}
+          seconds={approvalSeconds}
+          onApprove={() => commands.approve()}
+          onDeny={() => commands.deny()}
+        />
+      )}
+      {showRail && (
+        <div
+          role="status"
+          aria-live="polite"
+          aria-label={t('RewindVoteBanner.label')}
+          data-testid="rewind-vote"
+          className="pointer-events-none flex flex-col items-start gap-1.5"
+        >
+          {isRequester && request && (
+            <span data-testid="rewind-waiting" className={PILL}>
+              <span className="max-w-[440px] truncate">
+                {t('RewindVoteBanner.waiting', { names: request.approverPlayerIds.map(nameOf).join(', ') })}
+              </span>
+              {requestSeconds != null && (
+                <span className="text-text-muted">{t('RewindVoteBanner.secondsLeft', { count: requestSeconds })}</span>
+              )}
+              <button
+                type="button"
+                data-testid="rewind-withdraw"
+                className={PILL_BUTTON}
+                onClick={() => commands.withdraw()}
+              >
+                {t('RewindVoteBanner.withdraw')}
+              </button>
+            </span>
           )}
-          <button
-            type="button"
-            data-testid="rewind-approve"
-            className={PILL_BUTTON}
-            onClick={() => commands.approve()}
-          >
-            {t('RewindVoteBanner.approve')}
-          </button>
-          <button
-            type="button"
-            data-testid="rewind-deny"
-            className={PILL_BUTTON}
-            onClick={() => commands.deny()}
-          >
-            {t('RewindVoteBanner.deny')}
-          </button>
-        </span>
+          {outcome && (
+            <span data-testid="rewind-outcome" className={PILL}>
+              <span className="pr-2">{outcomeText(outcome, nameOf, t)}</span>
+            </span>
+          )}
+        </div>
       )}
-      {outcome && (
-        <span data-testid="rewind-outcome" className={PILL}>
-          <span className="pr-2">{outcomeText(outcome, nameOf, t)}</span>
-        </span>
-      )}
-    </div>
+    </>
+  );
+}
+
+function RewindApprovalPopup({ title, text, resetKey, seconds, onApprove, onDeny }: {
+  title: string;
+  text: string;
+  resetKey: string;
+  seconds: number | undefined;
+  onApprove: () => void;
+  onDeny: () => void;
+}) {
+  const { t } = useTranslation();
+  const popup = usePopupMinimise(resetKey, { layer: REWIND_VOTE_LAYER });
+  const secondsText = seconds != null ? t('RewindVoteBanner.secondsLeft', { count: seconds }) : undefined;
+  return createPortal(
+    <>
+      {popup.minimised && <MinimisedChip title={title} detail={secondsText} onRestore={popup.restore} />}
+      <div
+        className={`pointer-events-none fixed inset-0 ${popup.raised ? 'z-[1110]' : 'z-[1095]'} flex items-center justify-center p-6`}
+        style={popup.minimised ? { display: 'none' } : undefined}
+      >
+        <PromptCard
+          title={title}
+          badge={(
+            <div className="flex items-center gap-2">
+              {secondsText && <span className="text-xs text-text-muted tabular-nums">{secondsText}</span>}
+              <ViewBoardButton onClick={popup.minimise} />
+            </div>
+          )}
+          panelRef={popup.panelRef}
+          focusable
+          testId="rewind-approval"
+          className="max-w-md"
+          footer={(
+            <>
+              <button type="button" data-testid="rewind-deny" className={PROMPT_BUTTON} onClick={onDeny}>
+                {t('RewindVoteBanner.deny')}
+              </button>
+              <button type="button" data-testid="rewind-approve" className={PROMPT_PRIMARY_BUTTON} onClick={onApprove}>
+                {t('RewindVoteBanner.approve')}
+              </button>
+            </>
+          )}
+        >
+          <p className="text-[13px] text-text-secondary">{text}</p>
+        </PromptCard>
+      </div>
+    </>,
+    document.body,
   );
 }
 

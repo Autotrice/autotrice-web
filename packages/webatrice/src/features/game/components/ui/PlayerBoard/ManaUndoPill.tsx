@@ -17,7 +17,7 @@ export interface ManaUndoPillProps {
  * command as the battlefield menu's "Undo mana" entry, just without the menu.
  *
  * It is a convenience, not a decision: it registers with no pending count, so any
- * mana, tap-ability or dig-reveal dialog wins the single slot and the pill never
+ * mana or tap-ability dialog wins the single slot and the pill never
  * shows up in the rail's "N more waiting" count.
  */
 export default function ManaUndoPill({ cardName, onUndo }: ManaUndoPillProps) {

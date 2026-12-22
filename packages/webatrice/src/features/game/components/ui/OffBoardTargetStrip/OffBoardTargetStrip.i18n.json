@@ -1,6 +1,8 @@
 {
   "OffBoardTargetStrip": {
     "label": "Off-board targets",
+    "title": "Off-board targets ({count})",
+    "chip": "Targets in other zones ({count})",
     "close": "Hide off-board targets",
     "yourGraveyard": "Your Graveyard",
     "yourExile": "Your Exile",
