@@ -1,7 +1,7 @@
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { SettingDTO } from '@app/services';
 import { APP_USER } from '@app/types';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { getPreferencesSnapshot, getSettings, savePreferences, settingsStore } from '../../../../../../hooks/useSettings';
 import { RADIAL_ACTIVATION_MODES } from './radialModes';
@@ -24,16 +24,24 @@ async function loadSettings() {
 }
 
 describe('useRadialGestures: the saved activation mode', () => {
-  beforeEach(async () => {
-    // Start every test from a stored row with the default, whatever an earlier test saved.
-    settingsStore.reset();
-    await getSettings();
-    await savePreferences({ radialActivationMode: 'leftClick' });
+  // The stored row. The suite's Dexie is a stub that keeps nothing, so the reload tests need one that does; it copies
+  // on the way in and out, as IndexedDB does.
+  let row: Partial<SettingDTO> | undefined;
+
+  beforeEach(() => {
+    row = undefined;
+    vi.spyOn(SettingDTO, 'get').mockImplementation((async () =>
+      row && Object.assign(new SettingDTO(APP_USER), structuredClone(row))) as unknown as typeof SettingDTO.get);
+    vi.spyOn(SettingDTO.prototype, 'save').mockImplementation((async function save(this: SettingDTO) {
+      row = structuredClone({ ...this });
+    }) as unknown as SettingDTO['save']);
     settingsStore.reset();
   });
 
   afterEach(() => {
+    cleanup();
     settingsStore.reset();
+    vi.restoreAllMocks();
   });
 
   it('is left-click by default, before and after the settings load', async () => {
@@ -62,10 +70,11 @@ describe('useRadialGestures: the saved activation mode', () => {
     expect(first.result.current.mode).toBe('hover');
     expect(getPreferencesSnapshot().radialActivationMode).toBe('hover');
     first.unmount();
-    await waitFor(async () => expect((await SettingDTO.get(APP_USER))?.radialActivationMode).toBe('hover'));
+    expect(row?.radialActivationMode).toBe('hover');
 
     // A reload: the store reads the row back from storage.
     settingsStore.reset();
+    expect(getPreferencesSnapshot().radialActivationMode).toBe('leftClick');
     await loadSettings();
     expect(getPreferencesSnapshot().radialActivationMode).toBe('hover');
     expect(renderGestures().result.current.mode).toBe('hover');
@@ -83,11 +92,15 @@ describe('useRadialGestures: the saved activation mode', () => {
     expect(result.current.mode).toBe('off');
   });
 
-  it('still applies a mode picked before the settings have loaded', () => {
+  it('applies a mode picked before the settings have loaded, and saves it over the stored one once they have', async () => {
+    row = Object.assign(new SettingDTO(APP_USER), { radialActivationMode: 'hover' });
     const { result } = renderGestures();
     act(() => {
       result.current.setMode('rightDrag');
     });
+    expect(result.current.mode).toBe('rightDrag');
+    await loadSettings();
+    await waitFor(() => expect(row?.radialActivationMode).toBe('rightDrag'));
     expect(result.current.mode).toBe('rightDrag');
   });
 });

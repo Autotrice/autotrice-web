@@ -16,7 +16,7 @@ vi.mock('@app/hooks', async (importOriginal) => {
   return {
     ...actual,
     usePreference: (key: keyof typeof PREFERENCE_DEFAULTS) => PREFERENCE_DEFAULTS[key],
-    savePreferences: async () => false,
+    savePreferences: async () => {},
   };
 });
 

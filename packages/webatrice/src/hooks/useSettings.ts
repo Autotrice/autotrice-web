@@ -48,19 +48,12 @@ export function useSettings(): SettingsHook {
 
 export const getSettings = (): Promise<SettingDTO> => store.whenReady();
 
-/**
- * Saves preferences from outside a settings screen, without a hook. Resolves false, saving nothing, while the settings
- * have not loaded yet.
- */
-export async function savePreferences(patch: Partial<Preferences>): Promise<boolean> {
-  const current = store.peek();
-  if (!current) {
-    return false;
-  }
+/** Saves preferences from outside a settings screen, without a hook, once the settings have loaded. */
+export async function savePreferences(patch: Partial<Preferences>): Promise<void> {
+  const current = store.peek() ?? await store.whenReady();
   Object.assign(current, patch);
   store.setValue(current);
   await current.save();
-  return true;
 }
 
 export function usePreferences(): Preferences {
