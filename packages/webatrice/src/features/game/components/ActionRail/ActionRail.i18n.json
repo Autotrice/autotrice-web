@@ -11,6 +11,9 @@
     "targetProgressUpTo": "{picked} / up to {max}",
     "targetDone": "Done",
     "targetClear": "Clear",
-    "targetSkip": "Skip"
+    "targetSkip": "Skip",
+    "offBoardGraveyard": "{count} in Graveyard",
+    "offBoardExile": "{count} in Exile",
+    "offBoardBoth": "{count} in Graveyard / Exile"
   }
 }

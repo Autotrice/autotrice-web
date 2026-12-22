@@ -1,6 +1,7 @@
 import { create } from '@bufbuild/protobuf';
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { Phase } from '@autotrice/data';
+import { makeCard } from '@autotrice/data/testing';
 import { ZoneName, type GameCommands } from '@autotrice/sockatrice';
 import {
   ServerInfo_CombatSchema,
@@ -13,6 +14,7 @@ import { buildSeatGameState } from '../../__test-utils__/seatFixtures';
 import { createPendingPointerStore } from '../../hooks/pendingPointerStore';
 import type { PendingTarget, PendingTargetPicker } from '../../hooks/usePendingTarget';
 import type { ValidTargets } from '../../hooks/useValidTargets';
+import { makeCardKey } from '../../utils/CardRegistry/CardRegistryContext';
 import ServerPromptDialog from '../../dialogs/ServerPromptDialog/ServerPromptDialog';
 import { GameIdProvider } from '../ui/GameIdContext';
 import { GameReadOnlyProvider } from '../ui/GameReadOnlyContext';
@@ -32,6 +34,13 @@ interface RailOptions {
   readOnly?: boolean;
   defending?: boolean;
   pending?: PendingTarget | null;
+  seats?: Array<{
+    playerId: number;
+    name: string;
+    table?: ReturnType<typeof makeCard>[];
+    grave?: ReturnType<typeof makeCard>[];
+    exile?: ReturnType<typeof makeCard>[];
+  }>;
   decisions?: Array<{
     label: string;
     order?: number;
@@ -85,7 +94,7 @@ function pickerStub(pending: PendingTarget | null): PendingTargetPicker {
 function renderRail(opts: RailOptions = {}) {
   const preloadedState = buildSeatGameState({
     localPlayerId: 1,
-    seats: [{ playerId: 1, name: 'Alice' }, { playerId: 2, name: 'Bob' }],
+    seats: opts.seats ?? [{ playerId: 1, name: 'Alice' }, { playerId: 2, name: 'Bob' }],
   });
   const game = preloadedState.games.games[1];
   game.started = true;
@@ -511,5 +520,124 @@ describe('ActionRail', () => {
   it('shows no target bar when read-only', () => {
     renderRail({ pending: arrowPick(1), readOnly: true });
     expect(screen.queryByTestId('target-pick-bar')).not.toBeInTheDocument();
+  });
+
+  describe('Off-board target picker strip', () => {
+    const seats = [
+      {
+        playerId: 1,
+        name: 'Alice',
+        table: [makeCard({ id: 101, name: 'Grizzly Bears' })],
+        grave: [makeCard({ id: 10, name: 'Snapcaster Mage' })],
+        exile: [makeCard({ id: 11, name: 'Eternal Scourge' })],
+      },
+      { playerId: 2, name: 'Bob' },
+    ];
+
+    const pickWithTargets = (
+      cardId: number,
+      cardKeys: string[],
+      min = 1,
+      max = 1,
+    ): PendingTarget => ({
+      kind: 'arrow',
+      source: { playerId: 1, zone: ZoneName.STACK, cardId, name: 'Spell' },
+      min,
+      max,
+      picked: 0,
+      targets: {
+        cardKeys: new Set(cardKeys),
+        unknownCardKeys: new Set(),
+        playerKeys: new Set(),
+        wardCostsByCardKey: new Map(),
+        minTargets: min,
+        maxTargets: max,
+        promptText: '',
+        targetZones: [],
+        allowDuplicateTargets: false,
+      },
+    });
+
+    it('auto-opens when only graveyard targets exist and toggles closed/open', () => {
+      renderRail({
+        seats,
+        pending: pickWithTargets(50, [makeCardKey(1, ZoneName.GRAVE, 10)]),
+      });
+      const toggle = screen.getByTestId('target-pick-offboard-toggle');
+      expect(toggle).toHaveTextContent('ActionRail.offBoardGraveyard');
+      expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      expect(screen.getByTestId('offboard-target-strip')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByTestId('offboard-target-strip-close'));
+      expect(screen.queryByTestId('offboard-target-strip')).not.toBeInTheDocument();
+      expect(toggle).toHaveAttribute('aria-expanded', 'false');
+
+      fireEvent.click(toggle);
+      expect(screen.getByTestId('offboard-target-strip')).toBeInTheDocument();
+      expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('starts collapsed when on-board targets also exist and shows Graveyard / Exile label', () => {
+      renderRail({
+        seats,
+        pending: pickWithTargets(50, [
+          makeCardKey(1, ZoneName.TABLE, 101),
+          makeCardKey(1, ZoneName.GRAVE, 10),
+          makeCardKey(1, ZoneName.EXILE, 11),
+        ]),
+      });
+      const toggle = screen.getByTestId('target-pick-offboard-toggle');
+      expect(toggle).toHaveTextContent('ActionRail.offBoardBoth');
+      expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.queryByTestId('offboard-target-strip')).not.toBeInTheDocument();
+
+      fireEvent.click(toggle);
+      expect(screen.getByTestId('offboard-target-strip')).toBeInTheDocument();
+    });
+
+    it('shows exile-only label when only exile targets exist', () => {
+      renderRail({
+        seats,
+        pending: pickWithTargets(50, [makeCardKey(1, ZoneName.EXILE, 11)]),
+      });
+      expect(screen.getByTestId('target-pick-offboard-toggle')).toHaveTextContent('ActionRail.offBoardExile');
+      expect(screen.getByTestId('offboard-target-strip')).toBeInTheDocument();
+    });
+
+    it('resets open/collapsed state to autoOpen when a new pick source starts', () => {
+      const preloadedState = buildSeatGameState({ localPlayerId: 1, seats });
+      const firstPicker = pickerStub(pickWithTargets(50, [makeCardKey(1, ZoneName.GRAVE, 10)]));
+      const { rerender } = renderWithProviders(
+        <GameIdProvider value={1}>
+          <GameReadOnlyProvider value={false}>
+            <PendingTargetProvider value={firstPicker}>
+              <DecisionDockProvider>
+                <ActionRail />
+              </DecisionDockProvider>
+            </PendingTargetProvider>
+          </GameReadOnlyProvider>
+        </GameIdProvider>,
+        { preloadedState, webClient: createMockWebClient() },
+      );
+
+      expect(screen.getByTestId('offboard-target-strip')).toBeInTheDocument();
+      fireEvent.click(screen.getByTestId('offboard-target-strip-close'));
+      expect(screen.queryByTestId('offboard-target-strip')).not.toBeInTheDocument();
+
+      const secondPicker = pickerStub(pickWithTargets(51, [makeCardKey(1, ZoneName.GRAVE, 10)]));
+      rerender(
+        <GameIdProvider value={1}>
+          <GameReadOnlyProvider value={false}>
+            <PendingTargetProvider value={secondPicker}>
+              <DecisionDockProvider>
+                <ActionRail />
+              </DecisionDockProvider>
+            </PendingTargetProvider>
+          </GameReadOnlyProvider>
+        </GameIdProvider>,
+      );
+
+      expect(screen.getByTestId('offboard-target-strip')).toBeInTheDocument();
+    });
   });
 });

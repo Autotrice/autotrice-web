@@ -8,10 +8,14 @@ import { cardImageUrlByIdOrExactName } from '@app/services';
 import { useArtPacks } from '@app/hooks';
 
 import { anchorOf, useCardPreviewActions } from '../CardPreviewContext';
+import { useGameId } from '../GameIdContext';
+import { useOptionalPendingTargetContext } from '../PendingTargetContext';
 import { usePlayerSeatContext } from '../PlayerBoard/PlayerSeatContext';
 import { useSeatPiles } from './useSeatPiles';
 import CommandZonePile from './CommandZonePile';
 import { INFO_GAP_EM } from '../seatFit';
+import { useGameAccess } from '../../../hooks/useGameAccess';
+import { playerZoneKey, useOffBoardTargets } from '../../../hooks/useOffBoardTargets';
 
 const PILE_ROW_STYLE = { gap: `${INFO_GAP_EM}em` };
 import {
@@ -42,6 +46,8 @@ const LargeZoneBox = forwardRef<
     count: number;
     /** Cards the local player may play from this pile now; shows a badge when above 0. */
     playableCount?: number;
+    /** Legal/unknown target cards in this pile during an active arrow pick; shows a badge + ring when above 0. */
+    targetCount?: number;
     /** Top card of the pile — its art fills the box so the zone visually
      *  represents what's on top of the physical pile. Null when empty. */
     topCard?: { name: string; scryfallId: string } | null;
@@ -63,6 +69,7 @@ const LargeZoneBox = forwardRef<
           label,
           count,
           playableCount = 0,
+          targetCount = 0,
           topCard,
           onPointerDown,
           arrowAnchorPlayerId,
@@ -81,6 +88,7 @@ const LargeZoneBox = forwardRef<
               ref={ref}
               data-pile-count={count}
               data-drag-source
+              data-valid-target-zone={targetCount > 0 ? 'true' : undefined}
               data-arrow-anchor-owner={
                 arrowAnchorPlayerId != null ? String(arrowAnchorPlayerId) : undefined
               }
@@ -88,7 +96,11 @@ const LargeZoneBox = forwardRef<
               {...pileProps}
               onPointerDown={onPointerDown}
               onMouseEnter={topCard ? () => setHoveredCard(topCard) : undefined}
-              className={`relative rounded-md border border-border-subtle bg-bg-base/60 overflow-hidden select-none ${GAME_FOCUS_RING}`}
+              className={[
+                'relative rounded-md border bg-bg-base/60 overflow-hidden select-none',
+                targetCount > 0 ? 'border-accent ring-2 ring-accent/80' : 'border-border-subtle',
+                GAME_FOCUS_RING,
+              ].join(' ')}
               style={{
                 width: '100%',
                 height: CARD_WIDTH,
@@ -125,6 +137,19 @@ const LargeZoneBox = forwardRef<
                   {count}
                 </span>
               </div>
+              {targetCount > 0 && (
+                <span
+                  data-target-count={targetCount}
+                  title={t('ZoneStack.targetTitle', { count: targetCount })}
+                  aria-label={t('ZoneStack.targetTitle', { count: targetCount })}
+                  className={[
+                    'absolute top-1 left-1 rounded-full bg-accent px-1.5',
+                    'text-xs font-bold text-on-accent pointer-events-none shadow',
+                  ].join(' ')}
+                >
+                  {t('ZoneStack.targetBadge', { count: targetCount })}
+                </span>
+              )}
               {playableCount > 0 && (
                 <span
                   data-playable-count={playableCount}
@@ -303,6 +328,14 @@ export default function ZoneStack() {
 }
 
 function SeatPiles({ playerId, library, graveyard, exile }: { playerId: number } & ReturnType<typeof useSeatPiles>) {
+  const gameId = useGameId();
+  const { localPlayerId } = useGameAccess(gameId);
+  const pendingTarget = useOptionalPendingTargetContext();
+  const arrowTargets = pendingTarget?.pending?.kind === 'arrow' ? (pendingTarget.pending.targets ?? null) : null;
+  const offBoard = useOffBoardTargets(gameId, arrowTargets, localPlayerId);
+  const graveyardTargetCount = offBoard.countByPlayerZone.get(playerZoneKey(playerId, ZoneName.GRAVE)) ?? 0;
+  const exileTargetCount = offBoard.countByPlayerZone.get(playerZoneKey(playerId, ZoneName.EXILE)) ?? 0;
+
   return (
     <>
       <CommandZonePile />
@@ -325,6 +358,7 @@ function SeatPiles({ playerId, library, graveyard, exile }: { playerId: number }
             label={graveyard.zoneLabel}
             count={graveyard.count}
             playableCount={graveyard.playableCount}
+            targetCount={graveyardTargetCount}
             topCard={graveyard.topCard}
             arrowAnchorPlayerId={playerId}
             arrowAnchorZone={graveyard.arrowAnchorZone}
@@ -340,6 +374,7 @@ function SeatPiles({ playerId, library, graveyard, exile }: { playerId: number }
             label={exile.zoneLabel}
             count={exile.count}
             playableCount={exile.playableCount}
+            targetCount={exileTargetCount}
             topCard={exile.topCard}
             arrowAnchorPlayerId={playerId}
             arrowAnchorZone={exile.arrowAnchorZone}
