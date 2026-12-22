@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 
+import { savePreferences, usePreference } from '@app/hooks';
+
 import { arrowCardAt } from '../../../../hooks/useArrowDrag';
 import { LONG_PRESS_MS, TOUCH_SLOP_PX } from '../../../../hooks/touchGesture';
 import { openHoldContextMenu } from '../../../../hooks/useTouchContextMenu';
@@ -16,6 +18,7 @@ import { asRadialStep } from '../radialPaging';
 import { useRadialMenu } from '../useRadialMenu';
 import {
   DEFAULT_RADIAL_ACTIVATION_MODE,
+  isRadialActivationMode,
   RADIAL_AFTER_GESTURE_MS,
   RADIAL_DRAG_THRESHOLD_PX,
   RADIAL_HOVER_DWELL_MS,
@@ -192,7 +195,14 @@ export function useRadialGestures({
   moreLabel,
   getBounds,
 }: UseRadialGesturesArgs): RadialGestures {
-  const [mode, setModeState] = useState<RadialActivationMode>(DEFAULT_RADIAL_ACTIVATION_MODE);
+  // The saved preference (#711). A mode picked in game (the Debug toggle) applies at once and is saved; it gives way
+  // as soon as the saved value changes, from that save landing or from Settings.
+  const savedMode = usePreference('radialActivationMode');
+  const [pickedMode, setPickedMode] = useState<RadialActivationMode | null>(null);
+  useEffect(() => {
+    setPickedMode(null);
+  }, [savedMode]);
+  const mode = pickedMode ?? (isRadialActivationMode(savedMode) ? savedMode : DEFAULT_RADIAL_ACTIVATION_MODE);
   const [registry] = useState(createRadialSourceRegistry);
   // The source that offered the open menu's options, so a commit goes back to it.
   const openSourceRef = useRef<RadialSource | null>(null);
@@ -767,7 +777,10 @@ export function useRadialGestures({
 
   const setMode = useCallback((next: RadialActivationMode) => {
     reset();
-    setModeState(next);
+    setPickedMode(next);
+    savePreferences({ radialActivationMode: next }).catch(() => {
+      // Not saved (storage unavailable): the pick still holds for this game.
+    });
   }, [reset]);
 
   useEffect(() => {

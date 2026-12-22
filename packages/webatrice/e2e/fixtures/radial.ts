@@ -54,7 +54,7 @@ export async function expectTapped(card: Locator, tapped: boolean): Promise<void
   }
 }
 
-/** Game menu → Debug → "Radial menu opens on" → mode. The toggle is session state, in game only. */
+/** Game menu → Debug → "Radial menu opens on" → mode. The toggle saves the same preference as Settings (#711). */
 export async function setRadialMode(page: Page, game: GamePage, mode: RadialMode): Promise<void> {
   const menuName = t('GameMenu.button');
   await game.selectDockTab('players');

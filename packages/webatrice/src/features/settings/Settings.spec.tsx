@@ -127,6 +127,24 @@ describe('Settings', { timeout: 40_000 }, () => {
     expect(getPreferencesSnapshot().closeEmptyCardView).toBe(false);
   });
 
+  it('offers every card pop-out mode, left-click first and by default, and saves the pick (#711)', async () => {
+    await renderSettings();
+
+    const select = screen.getByLabelText(/SettingsUserInterface\.radialActivationMode\.label/) as HTMLSelectElement;
+    expect(within(select).getAllByRole('option').map((o) => o.getAttribute('value'))).toEqual([
+      'leftClick', 'rightDrag', 'middleDrag', 'hover', 'off',
+    ]);
+    expect(select.value).toBe('leftClick');
+
+    for (const mode of ['rightDrag', 'middleDrag', 'hover', 'off', 'leftClick'] as const) {
+      await act(async () => {
+        fireEvent.change(select, { target: { value: mode } });
+      });
+      expect(getPreferencesSnapshot().radialActivationMode).toBe(mode);
+      expect((await getSettings()).radialActivationMode).toBe(mode);
+    }
+  });
+
   it('toggles automatic cost payment and saves it', async () => {
     await renderSettings();
 
