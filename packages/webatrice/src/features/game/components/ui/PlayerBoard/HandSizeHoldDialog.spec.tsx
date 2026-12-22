@@ -4,6 +4,7 @@ import { games } from '@autotrice/data';
 import { createMockWebClient, renderWithProviders } from '../../../../../__test-utils__';
 import { buildSeatGameState, type SeatGameSpec } from '../../../__test-utils__/seatFixtures';
 import { GameIdProvider } from '../GameIdContext';
+import { registerEscape } from '../../../hooks/escapeStack';
 import HandSizeHoldDialog from './HandSizeHoldDialog';
 
 const SPEC: SeatGameSpec = {
@@ -14,7 +15,7 @@ const SPEC: SeatGameSpec = {
   ],
 };
 
-function renderDialog(hold: { playerId: number; count: number; limit: number } | undefined, handCount = 9) {
+function renderDialog(hold: { playerId: number; count: number; limit?: number } | undefined, handCount = 9) {
   const preloadedState = buildSeatGameState(SPEC);
   const game = preloadedState.games.games[1];
   game.started = true;
@@ -67,6 +68,55 @@ describe('HandSizeHoldDialog', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByTestId('hand-size-hold-chip')).toHaveTextContent('discard 2 cards');
     expect(games.Selectors.getHandSizeAlert(store.getState(), 1)).toBeDefined();
+  });
+
+  it('Escape goes to a higher-priority layer first and minimises only when nothing else claims it', () => {
+    renderDialog({ playerId: 1, count: 9, limit: 7 });
+    const claim = vi.fn(() => true);
+    const unregister = registerEscape(80, claim);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(claim).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+    unregister();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByTestId('hand-size-hold-chip')).toBeInTheDocument();
+  });
+
+  it('does not take Escape while minimised', () => {
+    renderDialog({ playerId: 1, count: 9, limit: 7 });
+    fireEvent.click(screen.getByRole('button', { name: 'View board' }));
+    const lower = vi.fn(() => true);
+    const unregister = registerEscape(1, lower);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(lower).toHaveBeenCalledTimes(1);
+    unregister();
+  });
+
+  it('words itself without the limit or the discard count when the limit is unknown', () => {
+    renderDialog({ playerId: 1, count: 9 });
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveTextContent('You hold 9 cards, over your hand size limit. Discard down to continue.');
+    expect(dialog).not.toHaveTextContent('limit of');
+    fireEvent.click(screen.getByRole('button', { name: 'View board' }));
+    expect(screen.getByTestId('hand-size-hold-chip')).toHaveTextContent('Hand size: discard down');
+  });
+
+  it('disables Keep after the first click so it cannot double-fire, and re-enables on a new notice', () => {
+    const { webClient, store } = renderDialog({ playerId: 1, count: 9, limit: 7 });
+    const keep = screen.getByRole('button', { name: 'Keep 9' });
+    fireEvent.click(keep);
+    fireEvent.click(keep);
+    expect(webClient.request.game.keepHandSize).toHaveBeenCalledTimes(1);
+    expect(keep).toBeDisabled();
+
+    act(() => {
+      store.dispatch(games.Actions.handSizeHoldSnapshot({
+        gameId: 1, hold: { playerId: 1, handSize: 9, limit: 7 }, timeReceived: 2000,
+      }));
+    });
+    expect(screen.getByRole('button', { name: 'Keep 9' })).toBeEnabled();
   });
 
   it('counts the hand live and closes when the hold clears', () => {

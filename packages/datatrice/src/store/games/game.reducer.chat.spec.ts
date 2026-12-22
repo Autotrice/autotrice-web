@@ -391,6 +391,23 @@ describe('hand size hold', () => {
   });
 });
 
+describe('hand size hold without a limit', () => {
+  it('stores no limit when the server did not send one, and the snapshot path does the same', () => {
+    let state = gamesReducer(baseState(), notice(Event_GameLogNotice_NoticeType.HAND_SIZE_EXCEEDED, { value: 9 }));
+    expect(state.games[1].handSizeAlert?.limit).toBeUndefined();
+    state = gamesReducer(state, Actions.handSizeHoldSnapshot({
+      gameId: 1, hold: { playerId: 1, handSize: 10, limit: 0 }, timeReceived: 5,
+    }));
+    expect(state.games[1].handSizeAlert).toEqual({ playerId: 1, count: 10, limit: undefined, timeReceived: 5 });
+  });
+
+  it('does not reconcile an unknown limit as 0: the hold survives a hand count change', () => {
+    let state = gamesReducer(baseState(), notice(Event_GameLogNotice_NoticeType.HAND_SIZE_EXCEEDED, { value: 9 }));
+    state = gamesReducer(state, Actions.zoneCardCountAdjusted({ gameId: 1, playerId: 1, zoneName: 'hand', delta: -1 }));
+    expect(state.games[1].handSizeAlert).toBeDefined();
+  });
+});
+
 describe('alert and offer dismissers', () => {
   it('dismisses saga sacrifices, commander returns and dig reveals', () => {
     let state = baseState({

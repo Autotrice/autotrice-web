@@ -174,7 +174,7 @@ export function reconcileHandSizeAlert(game: Enriched.GameEntry, playerId: numbe
     return;
   }
   const hand = game.players[playerId]?.zones[ZoneName.HAND];
-  if (!hand || hand.cardCount <= game.handSizeAlert.limit) {
+  if (!hand || (game.handSizeAlert.limit != null && hand.cardCount <= game.handSizeAlert.limit)) {
     delete game.handSizeAlert;
   } else {
     game.handSizeAlert = { ...game.handSizeAlert, count: hand.cardCount };

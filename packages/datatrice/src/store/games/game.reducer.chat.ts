@@ -86,6 +86,14 @@ import {
 export const TRIGGER_OFFERED_NOTICE_TYPE = Event_GameLogNotice_NoticeType.TRIGGER_OFFERED;
 
 /** A notice with card_id -1 has no card (an SBA overflow, or a card the player can't see): drop the name. */
+/**
+ * Proto2 `optional sint32 limit` reads as 0 when the server omitted it, and no real hand-size maximum is 0, so a
+ * non-positive limit means "not sent": undefined, never a limit of 0.
+ */
+function sentHandLimit(limit: number | undefined): number | undefined {
+  return limit != null && limit > 0 ? limit : undefined;
+}
+
 function noticeCardName(details: { cardId: number; cardName: string } | undefined): string {
   return details && details.cardId >= 0 ? details.cardName : '';
 }
@@ -184,9 +192,9 @@ export const chatReducers = {
         break;
       case Event_GameLogNotice_NoticeType.HAND_SIZE_EXCEEDED: {
         const count = details?.value ?? 0;
-        const limit = details?.limit ?? 0;
+        const limit = sentHandLimit(details?.limit);
         game.handSizeAlert = { playerId, count, limit, timeReceived: time };
-        pushEventMessage(game, playerId, formatHandSizeExceeded(game, playerId, count, limit), time);
+        pushEventMessage(game, playerId, formatHandSizeExceeded(game, playerId, count, limit ?? 0), time);
         break;
       }
       case Event_GameLogNotice_NoticeType.HAND_SIZE_KEPT: {
@@ -194,7 +202,7 @@ export const chatReducers = {
         if (game.handSizeAlert?.playerId === playerId) {
           delete game.handSizeAlert;
         }
-        pushEventMessage(game, playerId, formatHandSizeKept(game, playerId, details?.value ?? 0, details?.limit ?? 0), time);
+        pushEventMessage(game, playerId, formatHandSizeKept(game, playerId, details?.value ?? 0, sentHandLimit(details?.limit) ?? 0), time);
         break;
       }
       case Event_GameLogNotice_NoticeType.GAME_END_EFFECT: {
@@ -619,12 +627,12 @@ export const chatReducers = {
       return;
     }
     if (hold) {
-      game.handSizeAlert = { playerId: hold.playerId, count: hold.handSize, limit: hold.limit, timeReceived };
+      game.handSizeAlert = { playerId: hold.playerId, count: hold.handSize, limit: sentHandLimit(hold.limit), timeReceived };
     } else {
       delete game.handSizeAlert;
     }
   }) as CaseReducer<
     GamesState,
-    PayloadAction<{ gameId: number; hold?: { playerId: number; handSize: number; limit: number }; timeReceived: number }>
+    PayloadAction<{ gameId: number; hold?: { playerId: number; handSize: number; limit?: number }; timeReceived: number }>
   >,
 };

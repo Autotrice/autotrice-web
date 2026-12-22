@@ -218,8 +218,8 @@ export interface HandSizeAlert {
   playerId: number;
   /** Cards in hand: the server's figure, then kept live from the hand zone's count. */
   count: number;
-  /** The server's maximum hand size. */
-  limit: number;
+  /** The server's maximum hand size; undefined when the server did not send it. */
+  limit?: number;
   timeReceived: number;
 }
 

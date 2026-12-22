@@ -5,6 +5,8 @@
     "note": "The turn will not pass until your hand fits.",
     "keep": "Keep {count}",
     "viewBoard": "View board",
-    "chip": "Hand size: discard {over, plural, one {1 card} other {# cards}}"
+    "bodyNoLimit": "You hold {count, plural, one {1 card} other {# cards}}, over your hand size limit. Discard down to continue.",
+    "chip": "Hand size: discard {over, plural, one {1 card} other {# cards}}",
+    "chipNoLimit": "Hand size: discard down"
   }
 }

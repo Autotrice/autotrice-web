@@ -11,6 +11,7 @@ import {
 } from '@autotrice/data/testing';
 
 import { makeReduxWebClientHookWrapper } from '../../../../__test-utils__/makeHookWrapper';
+import { setHandSizeHoldMinimised, useHandSizeHoldMinimised } from '../../hooks/handSizeHoldStore';
 import { usePhaseBar } from './usePhaseBar';
 
 const hoisted = vi.hoisted(() => ({ pushToast: vi.fn() }));
@@ -117,6 +118,26 @@ describe('usePhaseBar', () => {
 
     expect(webClient.request.game.nextTurn).toHaveBeenCalledWith(1);
     expect(webClient.request.game.drawCards).toHaveBeenCalledWith(1, { number: 1 });
+  });
+
+  it('handlePass and handlePassAndUntap do nothing while the local hand-size hold is active, and restore the dialog', () => {
+    const gamesState = stateWith();
+    gamesState.games[1].handSizeAlert = { playerId: 1, count: 9, limit: 7, timeReceived: 1000 };
+    setHandSizeHoldMinimised(1, 1000, true);
+    const { result, webClient } = setup({ gamesState });
+    const minimised = renderHook(() => useHandSizeHoldMinimised(1, 1000));
+    expect(minimised.result.current).toBe(true);
+
+    act(() => {
+      result.current.handlePass();
+    });
+    expect(minimised.result.current).toBe(false);
+    act(() => {
+      expect(result.current.handlePassAndUntap('wrap-request')).toBeUndefined();
+    });
+
+    expect(webClient.request.game.nextTurn).not.toHaveBeenCalled();
+    expect(webClient.request.game.setCardAttr).not.toHaveBeenCalled();
   });
 
   it('handlePassAndUntap forwards and returns the caller request ID', () => {

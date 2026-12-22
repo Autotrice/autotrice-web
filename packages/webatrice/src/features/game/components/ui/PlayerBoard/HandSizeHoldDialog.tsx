@@ -11,12 +11,20 @@ import { useGameId } from '../GameIdContext';
 import { useGameReadOnly } from '../GameReadOnlyContext';
 import { useHandSizeCommands } from '../GameBoardCell/useHandSizeCommands';
 import { GAME_FOCUS_RING } from '../focusRing';
+import { registerEscape } from '../../../hooks/escapeStack';
+import { setHandSizeHoldMinimised, useHandSizeHoldMinimised } from '../../../hooks/handSizeHoldStore';
 
 const BTN = cx(
   'rounded-ui-sm border border-border-subtle bg-bg-base px-3 py-1 text-[12px] font-semibold text-text-primary',
   'hover:border-accent hover:bg-bg-elevated coarse:min-h-10',
   GAME_FOCUS_RING,
 );
+
+/**
+ * Escape priority: below every other game layer (selection is the lowest at 20), so the dialog minimises only
+ * when nothing else claimed the key.
+ */
+const ESCAPE_HAND_SIZE_HOLD = 10;
 
 /**
  * Forced pop-up for the local player while the server holds the turn at cleanup because their hand is over the
@@ -41,34 +49,49 @@ export default function HandSizeHoldDialog() {
     return null;
   }
   const count = handCount ?? alert.count;
-  if (count <= alert.limit) {
+  if (alert.limit != null && count <= alert.limit) {
     return null;
   }
-  // Keyed on the hold so a later turn's hold opens expanded again; the hold closing unmounts this entirely.
-  return <HandSizeHold count={count} limit={alert.limit} />;
+  // Keyed on the notice so a later hold opens expanded again; the hold closing unmounts this entirely.
+  return (
+    <HandSizeHold key={alert.timeReceived} gameId={gameId} timeReceived={alert.timeReceived} count={count} limit={alert.limit} />
+  );
 }
 
-function HandSizeHold({ count, limit }: { count: number; limit: number }) {
+function HandSizeHold({
+  gameId,
+  timeReceived,
+  count,
+  limit,
+}: {
+  gameId: number;
+  timeReceived: number;
+  count: number;
+  limit: number | undefined;
+}) {
   const { t } = useTranslation();
   const commands = useHandSizeCommands();
-  const [minimized, setMinimized] = useState(false);
-  const over = count - limit;
+  const minimized = useHandSizeHoldMinimised(gameId, timeReceived);
+  const [keepSent, setKeepSent] = useState(false);
+  const over = limit != null ? count - limit : undefined;
+  const setMinimized = (next: boolean) => setHandSizeHoldMinimised(gameId, timeReceived, next);
 
+  // The minimised flag lives outside this component so a blocked pass can restore it; drop it when the hold ends.
+  useEffect(() => () => setHandSizeHoldMinimised(gameId, timeReceived, false), [gameId, timeReceived]);
+
+  // Escape minimises only when no higher layer (drag, overlay, target pick, arrow) claimed it first.
   useEffect(() => {
     if (minimized) {
       return undefined;
     }
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !event.defaultPrevented) {
-        setMinimized(true);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [minimized]);
+    return registerEscape(ESCAPE_HAND_SIZE_HOLD, () => {
+      setHandSizeHoldMinimised(gameId, timeReceived, true);
+      return true;
+    });
+  }, [minimized, gameId, timeReceived]);
 
   if (minimized) {
-    const label = t('HandSizeHoldDialog.chip', { over });
+    const label = over != null ? t('HandSizeHoldDialog.chip', { over }) : t('HandSizeHoldDialog.chipNoLimit');
     return (
       <div className="pointer-events-none absolute inset-x-0 bottom-28 z-30 flex justify-center">
         <button
@@ -109,7 +132,9 @@ function HandSizeHold({ count, limit }: { count: number; limit: number }) {
           {t('HandSizeHoldDialog.title')}
         </h2>
         <p id="hand-size-hold-body" className="text-[13px] text-text-primary">
-          {t('HandSizeHoldDialog.body', { count, over, limit })}
+          {over != null
+            ? t('HandSizeHoldDialog.body', { count, over, limit })
+            : t('HandSizeHoldDialog.bodyNoLimit', { count })}
         </p>
         <p className="text-[11px] text-text-muted">{t('HandSizeHoldDialog.note')}</p>
         <div className="flex justify-end gap-2">
@@ -120,7 +145,11 @@ function HandSizeHold({ count, limit }: { count: number; limit: number }) {
             type="button"
             data-testid="hand-size-hold-keep"
             className={cx(BTN, 'border-status-warning/70')}
-            onClick={() => commands?.keepHandSize()}
+            disabled={keepSent}
+            onClick={() => {
+              setKeepSent(true);
+              commands?.keepHandSize();
+            }}
           >
             {t('HandSizeHoldDialog.keep', { count })}
           </button>
