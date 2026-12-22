@@ -4694,6 +4694,28 @@
     "justTap": "Just tap",
     "skipAll": "Skip all"
   },
+  "AbilityRadial": {
+    "loading": "Loading",
+    "tap": "Tap",
+    "untap": "Untap",
+    "chip": "{cost}: {text}"
+  },
+  "RadialMenu": {
+    "label": "Card actions",
+    "more": "More",
+    "back": "Back"
+  },
+  "RequiredDecision": {
+    "saga": "Sacrifice {card}?"
+  },
+  "LandRadialMana": {
+    "withEffects": "{option} ({effects})",
+    "amountOf": "{amount} {mana}",
+    "xOf": "X {mana} from counters",
+    "xAny": "X mana in any combination, from counters",
+    "captionMana": "{card} · mana {index} of {total}",
+    "captionX": "{card} · choose X"
+  },
   "SeatCard": {
     "faceDown": "Face-down card {id}",
     "tapped": "tapped",
@@ -7070,6 +7092,14 @@
     "payCostsAutomatically": {
       "label": "Pay costs automatically",
       "description": "When you cast a spell or activate an ability, the client pays its cost from your mana pool for you. Off, you confirm every payment in the cost dialog instead, and tapping a land uses the plain tap rather than the server's mana ability."
+    },
+    "radialActivationMode": {
+      "label": "Card pop-out opens on",
+      "description": "How the pop-out of choices on a card (such as which color a land taps for) opens. Off uses the mana choice dialog instead.",
+      "leftClick": "Left-click",
+      "rightDrag": "Right-click and drag",
+      "middleDrag": "Middle-click and drag",
+      "off": "Off (mana choice dialog)"
     },
     "showDragSelectionCount": {
       "label": "Show selection count during drag selection"

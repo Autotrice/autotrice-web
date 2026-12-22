@@ -34,12 +34,17 @@ export function useUndoToPoint(gameId: number | undefined, commands: UndoHistory
     const targetIds = games.Selectors.getResolveHistory(startState, gameId)
       .filter((entry) => entry.id >= toRecordId).map((entry) => entry.id);
     const total = targetIds.length;
+    // The log is bounded and may be trimmed or replaced during the round trip: keep the tail message itself so
+    // only notices appended after the send are attributed to this request (a late stale notice is not ours).
+    const messagesAtSend = games.Selectors.getMessages(startState, gameId);
+    const messageAnchor = messagesAtSend[messagesAtSend.length - 1];
     setResult(null);
 
     const settle = (code?: number) => {
       const state = store.getState();
       const remaining = new Set(games.Selectors.getResolveHistory(state, gameId).map((entry) => entry.id));
-      const undone = targetIds.filter((id) => !remaining.has(id)).length;
+      // Clamped: a bounded history may have dropped old ids, which must never report more undone than the range.
+      const undone = Math.min(total, targetIds.filter((id) => !remaining.has(id)).length);
       if (code === Response_ResponseCode.RespFunctionNotAllowed) {
         setResult({ status: 'refused' });
         return;
@@ -53,10 +58,15 @@ export function useUndoToPoint(gameId: number | undefined, commands: UndoHistory
         setResult(null);
         return;
       }
-      const blocking = [...games.Selectors.getMessages(state, gameId)]
+      const messages = games.Selectors.getMessages(state, gameId);
+      const anchorAt = messageAnchor === undefined ? -1 : messages.indexOf(messageAnchor);
+      // Once the anchor is trimmed away, the send time is the only way left to tell old notices from new ones.
+      const afterSend = anchorAt >= 0
+        ? messages.slice(anchorAt + 1)
+        : messages.filter((message) => message.timeReceived >= startedAt);
+      const blocking = [...afterSend]
         .reverse()
-        .find((message) => message.descriptor?.kind === 'undoResolveFailed' && message.playerId === localPlayerId
-          && message.timeReceived >= startedAt);
+        .find((message) => message.descriptor?.kind === 'undoResolveFailed' && message.playerId === localPlayerId);
       if (blocking?.descriptor?.kind === 'undoResolveFailed' && undone < total) {
         setResult({
           status: 'partial',

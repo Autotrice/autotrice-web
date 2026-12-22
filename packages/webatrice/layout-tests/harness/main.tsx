@@ -1,13 +1,13 @@
 import '../../src/polyfills';
 
-import { Suspense, useEffect } from 'react';
+import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import { create } from '@bufbuild/protobuf';
 import { rooms } from '@autotrice/data';
 import { Event_RoomSaySchema } from '@autotrice/sockatrice/generated';
 import { createRoot } from 'react-dom/client';
 import { StyledEngineProvider } from '@mui/material/styles';
 
-import { DatatriceProvider, WebClientProvider } from '@autotrice/data/react';
+import { DatatriceProvider, useWebClient, WebClientProvider } from '@autotrice/data/react';
 import { makeUser } from '@autotrice/data/testing';
 import { extensions, useAppDispatch } from '@app/store';
 import { AppThemeProvider } from '@app/components';
@@ -17,6 +17,7 @@ import AppShell from '../../src/AppShell';
 import { connected31State, connectedWithRoomsState } from '../../src/__test-utils__/storeFixtures';
 import { buildLayoutGame } from './fixture';
 import { applyCombatFixture, type CombatMode } from './combatFixture';
+import { installFakeRulesServer } from './fakeRulesServer';
 import { setCachedDraft } from '../../src/features/decks/deckEditorCache';
 
 import '../../src/i18n';
@@ -35,6 +36,7 @@ const combatMode: CombatMode | undefined = combatParam === 'attack' || combatPar
 const sick = query.get('sick') === '1';
 const graveParam = query.get('grave');
 const handParam = query.get('hand');
+const cardSupport = query.get('support') === '1';
 const chatPeers = ['mainman879', 'Bobby4261789', 'Jsiggy54', 'GolbogDoomslay'];
 
 Object.defineProperty(window, 'onbeforeunload', { configurable: true, get: () => null, set: () => undefined });
@@ -49,6 +51,7 @@ const built = buildLayoutGame({
   players, spectator, commander: commander || rail != null, stack, rail, counters, sick,
   grave: graveParam ? Number(graveParam) : undefined,
   hand: handParam ? Number(handParam) : undefined,
+  cardSupport,
 });
 const combatGame = combatMode && !spectator ? applyCombatFixture(built, combatMode) : built;
 // lobby=1: the same seats before the game starts, so the route shows the pre-game lobby instead of the board.
@@ -102,6 +105,13 @@ window.layoutHarness = {
   say: () => undefined,
 };
 
+/** With support=1, puts the fake rules server behind the client's game commands before anything on the board can send one. */
+function WithRulesServer({ children }: { children: ReactNode }) {
+  const client = useWebClient();
+  useState(() => (cardSupport ? installFakeRulesServer(client) : null));
+  return children;
+}
+
 function RoomActions() {
   const dispatch = useAppDispatch();
   useEffect(() => {
@@ -115,14 +125,16 @@ function RoomActions() {
 createRoot(document.getElementById('root')!).render(
   <DatatriceProvider extensions={extensions} preloadedState={state as never} additionalMiddleware={[keepSession as never]}>
     <WebClientProvider config={CLIENT_CONFIG} options={CLIENT_OPTIONS}>
-      <StyledEngineProvider injectFirst>
-        <AppThemeProvider>
-          <Suspense fallback="loading">
-            <RoomActions />
-            <AppShell />
-          </Suspense>
-        </AppThemeProvider>
-      </StyledEngineProvider>
+      <WithRulesServer>
+        <StyledEngineProvider injectFirst>
+          <AppThemeProvider>
+            <Suspense fallback="loading">
+              <RoomActions />
+              <AppShell />
+            </Suspense>
+          </AppThemeProvider>
+        </StyledEngineProvider>
+      </WithRulesServer>
     </WebClientProvider>
   </DatatriceProvider>,
 );

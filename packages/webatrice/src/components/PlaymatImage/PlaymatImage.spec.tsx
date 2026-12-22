@@ -7,6 +7,16 @@ import PlaymatImage from './PlaymatImage';
 
 const ISLAND = '3aeebaf5-8c7d-4636-9e82-8c27447861f7';
 const playmat = { cardName: 'Island', cardProviderId: 'preferred', params: games.DEFAULT_PLAYMAT_PARAMS };
+// Every art crop asks Scryfall for its artist. Without this the tests ask the real one, and a failed request pauses the
+// shared scheduler for 30 seconds, so the credit tests time out whenever the network does. Assigned rather than stubbed,
+// so it is still there after vi.unstubAllGlobals().
+const realFetch = globalThis.fetch;
+beforeAll(() => {
+  globalThis.fetch = vi.fn(async () => new Response(null, { status: 404 }));
+});
+afterAll(() => {
+  globalThis.fetch = realFetch;
+});
 beforeEach(async () => {
   resetNameImagesForTests();
   rememberNameImage('Island', ISLAND);

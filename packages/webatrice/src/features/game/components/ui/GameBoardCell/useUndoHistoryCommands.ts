@@ -8,8 +8,6 @@ export interface UndoToRecordOptions {
 }
 
 export interface UndoHistoryCommands {
-  /** Undoes the latest resolve record only. */
-  undoLatest(): void;
   /** Undoes every resolve record with id >= toRecordId, newest first; the server may stop early at a blocked one. */
   undoToRecord(toRecordId: number, options: UndoToRecordOptions): void;
   undoDraw(): void;
@@ -24,7 +22,6 @@ export function useUndoHistoryCommands(gameId: number | undefined): UndoHistoryC
       return undefined;
     }
     return {
-      undoLatest: () => webClient.request.game.undoResolve(gameId),
       undoToRecord: (toRecordId, options) => webClient.request.game.undoResolve(gameId, toRecordId, options),
       undoDraw: () => webClient.request.game.undoDraw(gameId),
       undoMana: () => webClient.request.game.undoMana(gameId),

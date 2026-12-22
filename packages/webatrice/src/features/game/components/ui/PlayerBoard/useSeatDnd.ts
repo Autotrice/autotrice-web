@@ -121,6 +121,22 @@ export function useSeatDnd({
     return order.slice(Math.min(start, end), Math.max(start, end) + 1);
   };
 
+  /** Ctrl/Cmd toggle shared by the single-card press path and a multi-selection group release. */
+  const toggleCardInSelection = (zone: Selection['zone'], cardId: string, current: Selection) => {
+    const nextIds = new Set(current.ids);
+    if (nextIds.has(cardId)) {
+      nextIds.delete(cardId);
+    } else {
+      nextIds.add(cardId);
+    }
+    if (nextIds.size === 0) {
+      setSelection(null);
+    } else {
+      setSelection({ zone, ids: nextIds });
+    }
+    selectionAnchor.current = { zone, id: cardId };
+  };
+
   const releaseCardPress = (zone: DragSourceZone, card: HandCard, e: PointerEvent) => {
     const clickedCardId = card.id;
     const clickedCardIdNum = Number(clickedCardId);
@@ -153,18 +169,7 @@ export function useSeatDnd({
       if (range) {
         setSelection({ zone, ids: new Set(range) });
       } else if (isCtrl && selection && selection.zone === zone) {
-        const nextIds = new Set(selection.ids);
-        if (nextIds.has(clickedCardId)) {
-          nextIds.delete(clickedCardId);
-        } else {
-          nextIds.add(clickedCardId);
-        }
-        if (nextIds.size === 0) {
-          setSelection(null);
-        } else {
-          setSelection({ zone, ids: nextIds });
-        }
-        selectionAnchor.current = { zone, id: clickedCardId };
+        toggleCardInSelection(zone, clickedCardId, selection);
       } else {
         setSelection({
           zone,
@@ -253,7 +258,15 @@ export function useSeatDnd({
     if (group && selection) {
       start(e, withPrintedPT(group, zone), group.length === 1
         ? (up) => releaseCardPress(zone, card, up)
-        : (up) => onCardClick?.(zone, card, up, selection));
+        // A release in place keeps the whole group for a plain click, and toggles
+        // just the pressed card on Ctrl/Cmd, as the single-card path does. A real
+        // drag never reaches here: it hands the group to the drag source instead.
+        : (up) => {
+          if (up.ctrlKey || up.metaKey) {
+            toggleCardInSelection(zone, card.id, selection);
+          }
+          onCardClick?.(zone, card, up, selection);
+        });
     } else {
       start(e, withPrintedPT([card], zone), (up) => releaseCardPress(zone, card, up));
     }

@@ -1,4 +1,13 @@
-import { PREFERENCE_DEFAULTS, PreferenceKey, Preferences, SETTINGS_VERSION, Setting, ThemeMode, ThemeName } from '@app/types';
+import {
+  isRadialActivationMode,
+  PREFERENCE_DEFAULTS,
+  PreferenceKey,
+  Preferences,
+  SETTINGS_VERSION,
+  Setting,
+  ThemeMode,
+  ThemeName,
+} from '@app/types';
 import { LANGUAGE_STORAGE_KEY, resolveSupportedLanguage } from '@app/utils';
 
 import { LEGACY_PLAYMAT_SETTINGS_KEY, parsePlaymatSettings } from './playmatSettings';
@@ -80,6 +89,10 @@ function browserLanguage(): string | undefined {
 }
 
 function hasDefaultType(key: PreferenceKey, value: unknown): boolean {
+  if (key === 'radialActivationMode') {
+    // A row saved before the setting existed (#711), or holding a mode this build does not know, gets the default.
+    return isRadialActivationMode(value);
+  }
   if (key === 'playmatSettings') {
     return value != null && typeof value === 'object' && !Array.isArray(value);
   }

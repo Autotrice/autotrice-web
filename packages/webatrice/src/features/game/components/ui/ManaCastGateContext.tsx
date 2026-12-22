@@ -39,6 +39,8 @@ import {
   type KickerOptions,
 } from './PlayerBoard/kickerOptions';
 import { seatCardMetaFromLookup, type SeatCardMeta } from './PlayerBoard/useSeatCardMetadata';
+import { PayCostColorsContext, manaColorsThatHelp } from './RadialMenu/lands/payCostColors';
+import { parseManaCostPips } from './SeatCard/manaIndicators';
 
 const MANA_KEY_BY_WIRE: Readonly<Record<string, ManaPoolKey>> = {
   w: 'W',
@@ -1593,9 +1595,26 @@ export function ManaCastGateProvider({
     }
   }, [serverPayCost, serverPoolKey, refreshServerPayCost]);
 
+  // The radial menu dims colours the open cost can't use.
+  const pendingFaces = pending?.faces;
+  const pendingTax = pending?.commanderTax ?? 0;
+  const serverCost = serverPayCost?.plan?.cost;
+  const payCostColors = useMemo(() => {
+    if (pendingFaces && cardStillPresent) {
+      const costs = pendingFaces.filter((face) => !face.isLand).map((face) => parseManaCostPips(face.manaCost));
+      return manaColorsThatHelp(costs, liveSnapshot.pool, pendingTax);
+    }
+    if (serverCost != null && stackCardStillPresent) {
+      return manaColorsThatHelp([parseManaCostPips(serverCost)], serverSnapshot.pool);
+    }
+    return null;
+  }, [pendingFaces, pendingTax, cardStillPresent, liveSnapshot.pool, serverCost, stackCardStillPresent, serverSnapshot.pool]);
+
   return (
     <ManaCastGateContext.Provider value={gate}>
-      {children}
+      <PayCostColorsContext.Provider value={payCostColors}>
+        {children}
+      </PayCostColorsContext.Provider>
       {pending && cardStillPresent && (
         <CastManaDialog
           key={pending.cardId}

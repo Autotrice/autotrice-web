@@ -30,6 +30,7 @@ import { PlayerSeatProvider } from './PlayerSeatContext';
 import SeatDragGhostCards from './SeatDragGhostCards';
 import { usePlayerSeat, type PlayerSeatProps } from './usePlayerSeat';
 import { useGameReadOnly } from '../GameReadOnlyContext';
+import { useRadialActivationMode } from '../RadialMenu/activation/RadialGestureContext';
 import { MARQUEE_BORDER, MARQUEE_FILL } from '../seatColors/seatColors';
 
 function PlayerBoard(props: PlayerSeatProps) {
@@ -38,10 +39,13 @@ function PlayerBoard(props: PlayerSeatProps) {
   const trayHost = useBoardTrayHost();
   const sharedStack = useSharedStackActive();
   const readOnly = useGameReadOnly();
+  // Only left-click opens a card's pop-out from a plain click; in every other mode the rail pill stays the visible route.
+  const radialOnClick = useRadialActivationMode() === 'leftClick';
   const {
     DRAW_ANIMATION_MS,
     activeManaChoice,
     activeTapAbilityChoice,
+    battlefieldDisplayList,
     boxRef,
     cardMetaByName,
     chooseManaColor,
@@ -166,9 +170,14 @@ function PlayerBoard(props: PlayerSeatProps) {
 
         <PermanentActionBar />
 
-        {/* The undo entry sits with the mana choice surface: the dialog wins the
-          dock while a choice is open, and the pill takes over once it closes. */}
-        {isSelf && !readOnly && lastServerMana && (
+        {/* Undo lives in the tapped card's pop-out. The pill stays wherever a click on the card cannot offer it: the
+          radial menu is not in left-click mode, the card has left the battlefield (a sacrificed Treasure), or another
+          seat owns it (the pop-out only serves this seat's own cards). It sits with the mana choice
+          surface: the dialog wins the dock while a choice is open, and the pill takes over once it closes. */}
+        {isSelf && !readOnly && lastServerMana
+        && !(radialOnClick && battlefieldDisplayList.some(
+          (c) => c.id === lastServerMana.cardId && (c.ownerPlayerId ?? playerId) === playerId,
+        )) && (
           <ManaUndoPill cardName={lastServerMana.cardName} onUndo={undoServerMana} />
         )}
 
