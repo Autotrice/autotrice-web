@@ -7,6 +7,7 @@ import { registerAndJoinFirstRoom } from '../fixtures/flows';
 import { t } from '../fixtures/i18n';
 import {
   centerOf,
+  clickCard,
   expectPool,
   expectTapped,
   poolCount,
@@ -16,6 +17,7 @@ import {
   setRadialMode,
   type Point,
   type PoolColor,
+  visiblePointOf,
 } from '../fixtures/radial';
 import { randomSuffix } from '../fixtures/users';
 import { GamePage } from '../pages';
@@ -72,7 +74,7 @@ async function readPool(page: Page): Promise<Record<PoolColor, number>> {
 
 /** Left-click mode (the default): a click on the land opens its pop-out, a click on an option taps for it. */
 async function tapForColor(page: Page, land: Locator, color: PoolColor): Promise<void> {
-  await land.click();
+  await clickCard(page, land);
   await expect(popOut(page)).toBeVisible();
   await popOutOption(page, color).click();
   await expect(popOut(page)).toBeHidden();
@@ -85,8 +87,8 @@ test('arrows are still drawn from a land: right-drag in left-click mode, "Draw a
   const [first, second] = [game.cardsOnBoard().nth(0), game.cardsOnBoard().nth(1)];
 
   await test.step('left-click mode: a right-button drag from the land to the other one draws an arrow', async () => {
-    const from = await centerOf(first);
-    const to = await centerOf(second);
+    const from = await visiblePointOf(first);
+    const to = await visiblePointOf(second);
     await page.mouse.move(from.x, from.y);
     await page.mouse.down({ button: 'right' });
     await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 4 });
@@ -100,13 +102,14 @@ test('arrows are still drawn from a land: right-drag in left-click mode, "Draw a
   await test.step('right-drag mode: the right drag is the pop-out\'s, and the land\'s menu still starts an arrow', async () => {
     await setRadialMode(page, game, 'rightDrag');
     // A still right-click is still the card's context menu.
-    await second.click({ button: 'right' });
+    const at = await visiblePointOf(second);
+    await page.mouse.click(at.x, at.y, { button: 'right' });
     const cardMenu = page.getByRole('menu', { name: 'Taiga' });
     await expect(cardMenu).toBeVisible();
     await expect(popOut(page)).toBeHidden();
     await cardMenu.getByRole('menuitem', { name: t('CardMenu.drawArrow'), exact: true }).click();
     await expect(cardMenu).toBeHidden();
-    await first.click();
+    await clickCard(page, first);
     await expect(game.logLine(`${me} points from their Taiga to their Taiga.`)).toHaveCount(2, { timeout: 15_000 });
   });
 
@@ -127,7 +130,7 @@ test('a middle-button hold on a land shows the big preview, never a tap', async 
   const pool = await readPool(page);
 
   await test.step('left-click mode: the hold shows the preview until release', async () => {
-    const at = await centerOf(land);
+    const at = await visiblePointOf(land);
     await page.mouse.move(at.x, at.y);
     await page.mouse.down({ button: 'middle' });
     await expect(bigPreview).toBeVisible();
@@ -137,7 +140,7 @@ test('a middle-button hold on a land shows the big preview, never a tap', async 
 
   await test.step('middle-drag mode: a still hold is the preview; moving swaps it for the pop-out', async () => {
     await setRadialMode(page, game, 'middleDrag');
-    const at = await centerOf(land);
+    const at = await visiblePointOf(land);
     await page.mouse.move(at.x, at.y);
     await page.mouse.down({ button: 'middle' });
     await expect(bigPreview).toBeVisible();
@@ -179,21 +182,21 @@ test('a click or double-click on a dimmed card only closes the pop-out: it does 
   };
 
   const openOnFirst = async () => {
-    await opened.click();
+    await clickCard(page, opened);
     await expect(popOut(page)).toBeVisible();
     await expect(popOutDim(page)).toHaveAttribute('data-dimming', 'true');
   };
 
   await test.step('a click on the other land, dimmed: the pop-out closes and no pop-out opens on that land', async () => {
     await openOnFirst();
-    await dimmed.click();
+    await clickCard(page, dimmed);
     // Without the modal guard this click would open the dimmed land's own pop-out (or tap it, with the menu off).
     await afterDismissal();
   });
 
   await test.step('a double-click on the other land: still nothing (the second press is part of the dismissal)', async () => {
     await openOnFirst();
-    await dimmed.dblclick();
+    await clickCard(page, dimmed, { clickCount: 2 });
     await afterDismissal();
   });
 
@@ -237,7 +240,7 @@ test.describe('touch', () => {
     });
 
     await test.step('a hold released where it started opens the card menu, not a tap', async () => {
-      const at = await centerOf(other);
+      const at = await visiblePointOf(other);
       await touch('touchStart', at);
       await expect(popOut(page)).toBeVisible();
       await touch('touchEnd');
@@ -249,7 +252,7 @@ test.describe('touch', () => {
     });
 
     await test.step('hold, drag onto Green, lift', async () => {
-      const at = await centerOf(land);
+      const at = await visiblePointOf(land);
       await touch('touchStart', at);
       await expect(popOut(page)).toBeVisible();
       const green = popOutOption(page, 'Green');
