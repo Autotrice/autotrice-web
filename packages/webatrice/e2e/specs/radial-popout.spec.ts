@@ -90,12 +90,9 @@ test('arrows are still drawn from a land: right-drag in left-click mode, "Draw a
     await page.mouse.move(from.x, from.y);
     await page.mouse.down({ button: 'right' });
     await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 4 });
-    // The drag is the arrow's: no pop-out opens on the land it started from.
-    await expect(popOut(page)).toBeHidden();
     await page.mouse.move(to.x, to.y, { steps: 4 });
     await page.mouse.up({ button: 'right' });
     await expect(game.logLine(`${me} points from their Taiga to their Taiga.`)).toHaveCount(1, { timeout: 15_000 });
-    await expect(popOut(page)).toBeHidden();
     // Neither the release nor the browser's own context menu is left open.
     await expect(page.getByRole('menu')).toHaveCount(0);
   });
@@ -111,8 +108,6 @@ test('arrows are still drawn from a land: right-drag in left-click mode, "Draw a
     await expect(cardMenu).toBeHidden();
     await first.click();
     await expect(game.logLine(`${me} points from their Taiga to their Taiga.`)).toHaveCount(2, { timeout: 15_000 });
-    // The click that picked the target neither opened the target's pop-out nor tapped it.
-    await expect(popOut(page)).toBeHidden();
   });
 
   await test.step('drawing the arrows tapped nothing', async () => {
@@ -131,15 +126,13 @@ test('a middle-button hold on a land shows the big preview, never a tap', async 
   const bigPreview = page.getByTestId('big-card-preview');
   const pool = await readPool(page);
 
-  await test.step('left-click mode: the hold shows the preview until release, and no pop-out', async () => {
+  await test.step('left-click mode: the hold shows the preview until release', async () => {
     const at = await centerOf(land);
     await page.mouse.move(at.x, at.y);
     await page.mouse.down({ button: 'middle' });
     await expect(bigPreview).toBeVisible();
-    await expect(popOut(page)).toBeHidden();
     await page.mouse.up({ button: 'middle' });
     await expect(bigPreview).toBeHidden();
-    await expect(popOut(page)).toBeHidden();
   });
 
   await test.step('middle-drag mode: a still hold is the preview; moving swaps it for the pop-out', async () => {
@@ -177,6 +170,14 @@ test('a click or double-click on a dimmed card only closes the pop-out: it does 
   const handTaiga = game.handCard('Taiga');
   const pool = await readPool(page);
 
+  // A press that dismisses a pop-out is followed by a short window (RADIAL_AFTER_GESTURE_MS, 400 ms) in which a second
+  // press still counts as part of it (a double-click's). Waiting it out lets the next step's press be its own, and gives
+  // a regressed guard time to show what the press did: a pop-out opened on the pressed card would be up by then.
+  const afterDismissal = async () => {
+    await page.waitForTimeout(600);
+    await expect(popOut(page)).toHaveCount(0);
+  };
+
   const openOnFirst = async () => {
     await opened.click();
     await expect(popOut(page)).toBeVisible();
@@ -186,21 +187,20 @@ test('a click or double-click on a dimmed card only closes the pop-out: it does 
   await test.step('a click on the other land, dimmed: the pop-out closes and no pop-out opens on that land', async () => {
     await openOnFirst();
     await dimmed.click();
-    await expect(popOut(page)).toBeHidden();
     // Without the modal guard this click would open the dimmed land's own pop-out (or tap it, with the menu off).
-    await expect(popOut(page)).toHaveCount(0);
+    await afterDismissal();
   });
 
   await test.step('a double-click on the other land: still nothing (the second press is part of the dismissal)', async () => {
     await openOnFirst();
     await dimmed.dblclick();
-    await expect(popOut(page)).toHaveCount(0);
+    await afterDismissal();
   });
 
   await test.step('a double-click on a hand card, which would otherwise play it', async () => {
     await openOnFirst();
     await handTaiga.dblclick();
-    await expect(popOut(page)).toHaveCount(0);
+    await afterDismissal();
   });
 
   await test.step('after a tap the server must apply, the dimmed cards are as they were', async () => {

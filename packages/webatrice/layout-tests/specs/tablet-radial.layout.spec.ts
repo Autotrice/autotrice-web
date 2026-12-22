@@ -131,7 +131,7 @@ for (const tablet of TABLETS) {
 
       // A tap on the dimmed board away from the card and the options (the board's bottom-left corner).
       const board = (await page.locator('[data-game-board]').boundingBox())!;
-      await page.touchscreen.tap(board.x + 4, board.y + board.height - 4);
+      await page.touchscreen.tap(Math.max(board.x, 0) + 4, Math.min(board.y + board.height, tablet.height) - 4);
       await expect(popOut(page)).toHaveCount(0);
     });
 
