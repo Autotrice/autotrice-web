@@ -147,8 +147,9 @@ export interface RadialMenuController<TCard> {
   cancel: () => void;
   /**
    * Swaps the options of the first step for `options` once an answer that was awaited arrives (activated abilities).
-   * Ignored unless the menu opened as `openId` is still showing its first step, so a card that closed, changed or moved
-   * on before the answer arrived never gets a late one. No options closes the menu.
+   * Ignored unless the menu opened as `openId` is still open, so a card that closed, changed or moved on before
+   * the answer arrived never gets a late one. If a later step is showing, it is left alone and Back returns to the new
+   * first step. No options closes the menu (on the first step).
    */
   replaceOptions: (openId: number, options: RadialOption[]) => void;
   /** Closes whatever is showing, required or not (the question was answered elsewhere). */

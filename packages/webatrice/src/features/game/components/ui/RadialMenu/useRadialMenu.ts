@@ -282,7 +282,15 @@ export function useRadialMenu<TCard>({
 
   const replaceOptions = useCallback((openId: number, next: RadialOption[]) => {
     const current = sessionRef.current;
-    if (!current || current.openId !== openId || current.history.length > 0) {
+    if (!current || current.openId !== openId) {
+      return;
+    }
+    if (current.history.length > 0) {
+      // A later step is showing: it stays as it is, and the first step Back returns to gets the answer.
+      if (next.length > 0) {
+        const [first, ...later] = current.history;
+        write({ ...current, history: [{ ...first, allOptions: next, page: 0 }, ...later] });
+      }
       return;
     }
     if (next.length === 0) {
