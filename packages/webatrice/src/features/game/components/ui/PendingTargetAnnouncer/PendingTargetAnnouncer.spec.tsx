@@ -86,6 +86,23 @@ describe('PendingTargetAnnouncer', () => {
     expect(text).toContain('1 chosen');
   });
 
+  it('includes step progress when multiple slots are active', () => {
+    const slot0 = makeTargets('Choose a creature');
+    const slot1 = makeTargets('Choose a card in a graveyard');
+    const text = renderAnnouncer({
+      kind: 'arrow',
+      source: { playerId: 1, zone: ZoneName.STACK, cardId: 1, name: 'Charm' },
+      min: 1,
+      max: 1,
+      picked: 0,
+      targets: slot1,
+      slots: [slot0, slot1],
+      slotIndex: 1,
+    });
+    expect(text).toContain('Step 2 of 2');
+    expect(text).toContain('Choose a card in a graveyard');
+  });
+
   it('announces attach picks', () => {
     expect(renderAnnouncer({
       kind: 'attach',

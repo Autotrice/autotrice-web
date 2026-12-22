@@ -56,17 +56,22 @@ const PICK_BUTTON_CLASS = cx(
   GAME_FOCUS_RING,
 );
 
-/** Controls for an active arrow pick: prompt text, progress (multi/optional), off-board toggle/strip, Done, Clear, and Skip. */
+/** Controls for an active arrow pick: prompt text, progress (multi/optional), off-board toggle/strip, Back/Next/Done, Clear, and Skip. */
 function TargetPickBar({ pick }: { pick: Extract<PendingTarget, { kind: 'arrow' }> }) {
   const { t } = useTranslation();
   const gameId = useGameId();
   const { localPlayerId } = useGameAccess(gameId);
-  const { finish, cancel, clearPicked } = usePendingTargetContext();
+  const { finish, cancel, clearPicked, nextSlot, backSlot } = usePendingTargetContext();
   const offBoard = useOffBoardTargets(gameId, pick.targets ?? null, localPlayerId);
+  const slotCount = pick.slots?.length ?? 0;
+  const isMultiSlot = slotCount > 1;
+  const slotIndex = pick.slotIndex ?? 0;
+  const isLastSlot = !isMultiSlot || slotIndex >= slotCount - 1;
   const sourceKey = makeCardKey(pick.source.playerId, pick.source.zone, pick.source.cardId);
+  const stripKey = isMultiSlot ? `${sourceKey}:${slotIndex}` : sourceKey;
   const [stripState, setStripState] = useState<{ sourceKey: string; open: boolean } | null>(null);
   const stripOpen = offBoard.totalCount > 0
-    && (stripState?.sourceKey === sourceKey ? stripState.open : offBoard.autoOpen);
+    && (stripState?.sourceKey === stripKey ? stripState.open : offBoard.autoOpen);
 
   const hasGrave = offBoard.groups.some((g) => g.zone === ZoneName.GRAVE);
   const hasExile = offBoard.groups.some((g) => g.zone === ZoneName.EXILE);
@@ -79,26 +84,30 @@ function TargetPickBar({ pick }: { pick: Extract<PendingTarget, { kind: 'arrow' 
   const isSingle = pick.min === 1 && pick.max === 1;
   const promptText = pick.targets?.promptText?.trim() ?? '';
   const card = pick.source.name;
-  let label: string;
+  let baseLabel: string;
   if (promptText) {
-    label = card ? t('ActionRail.targetPrompt', { card, prompt: promptText }) : promptText;
+    baseLabel = card ? t('ActionRail.targetPrompt', { card, prompt: promptText }) : promptText;
   } else if (isSingle) {
-    label = t('ActionRail.targetSingle', { card });
+    baseLabel = t('ActionRail.targetSingle', { card });
   } else {
-    label = t('ActionRail.targetPick', { card });
+    baseLabel = t('ActionRail.targetPick', { card });
   }
+  const label = isMultiSlot
+    ? t('ActionRail.targetStep', { step: slotIndex + 1, total: slotCount, prompt: baseLabel })
+    : baseLabel;
   const progress = !isSingle
     ? (pick.min === 0
       ? t('ActionRail.targetProgressUpTo', { picked: pick.picked, max: pick.max })
       : t('ActionRail.targetProgress', { picked: pick.picked, max: pick.max }))
     : null;
+  const clearDisabled = isMultiSlot ? pick.picked === 0 && slotIndex === 0 : pick.picked === 0;
   return (
     <div className="pointer-events-none flex min-w-0 max-w-full flex-col items-start gap-1.5">
       {stripOpen && (
         <OffBoardTargetStrip
           pick={pick}
           groups={offBoard.groups}
-          onClose={() => setStripState({ sourceKey, open: false })}
+          onClose={() => setStripState({ sourceKey: stripKey, open: false })}
         />
       )}
       <span
@@ -125,32 +134,53 @@ function TargetPickBar({ pick }: { pick: Extract<PendingTarget, { kind: 'arrow' 
               PICK_BUTTON_CLASS,
               stripOpen && 'bg-accent/30 ring-1 ring-accent/70',
             )}
-            onClick={() => setStripState({ sourceKey, open: !stripOpen })}
+            onClick={() => setStripState({ sourceKey: stripKey, open: !stripOpen })}
           >
             {offBoardLabel}
           </button>
         )}
-        {!isSingle && (
-          <>
-            <button
-              type="button"
-              data-testid="target-pick-done"
-              className={PICK_BUTTON_CLASS}
-              disabled={pick.picked < pick.min}
-              onClick={finish}
-            >
-              {t('ActionRail.targetDone')}
-            </button>
-            <button
-              type="button"
-              data-testid="target-pick-clear"
-              className={PICK_BUTTON_CLASS}
-              disabled={pick.picked === 0}
-              onClick={clearPicked}
-            >
-              {t('ActionRail.targetClear')}
-            </button>
-          </>
+        {isMultiSlot && slotIndex > 0 && (
+          <button
+            type="button"
+            data-testid="target-pick-back"
+            className={PICK_BUTTON_CLASS}
+            onClick={backSlot}
+          >
+            {t('ActionRail.targetBack')}
+          </button>
+        )}
+        {isMultiSlot && !isLastSlot && (
+          <button
+            type="button"
+            data-testid="target-pick-next"
+            className={PICK_BUTTON_CLASS}
+            disabled={pick.picked < pick.min}
+            onClick={nextSlot ?? finish}
+          >
+            {t('ActionRail.targetNext')}
+          </button>
+        )}
+        {(isMultiSlot ? isLastSlot : !isSingle) && (
+          <button
+            type="button"
+            data-testid="target-pick-done"
+            className={PICK_BUTTON_CLASS}
+            disabled={pick.picked < pick.min}
+            onClick={finish}
+          >
+            {t('ActionRail.targetDone')}
+          </button>
+        )}
+        {(isMultiSlot || !isSingle) && (
+          <button
+            type="button"
+            data-testid="target-pick-clear"
+            className={PICK_BUTTON_CLASS}
+            disabled={clearDisabled}
+            onClick={clearPicked}
+          >
+            {t('ActionRail.targetClear')}
+          </button>
         )}
         <button type="button" data-testid="target-pick-skip" className={PICK_BUTTON_CLASS} onClick={cancel}>
           {t('ActionRail.targetSkip')}
