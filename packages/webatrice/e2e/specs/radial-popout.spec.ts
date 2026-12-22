@@ -1,0 +1,313 @@
+import { resolve } from 'node:path';
+
+import type { BrowserContext, BrowserContextOptions, Locator, Page } from '@playwright/test';
+
+import { expect, test } from '../fixtures/test';
+import { registerAndJoinFirstRoom } from '../fixtures/flows';
+import { t } from '../fixtures/i18n';
+import {
+  centerOf,
+  clickCard,
+  expectPool,
+  expectTapped,
+  poolCount,
+  popOut,
+  popOutDim,
+  popOutOption,
+  setRadialMode,
+  type Point,
+  type PoolColor,
+  visiblePointOf,
+} from '../fixtures/radial';
+import { randomSuffix } from '../fixtures/users';
+import { GamePage } from '../pages';
+
+// The card pop-out (#686, #704) on a dual land in a real browser against Servatrice: what the jsdom suites
+// (radialActivationModes.spec.tsx and friends) cannot show (#690). Arrows drawn from a land, the big preview on a
+// middle-button hold, a press on the dimmed board that must only close the pop-out, and a real touch long-press.
+// The land is Taiga ({T}: Add {R} or {G}.), from the e2e Scryfall fixtures, so it opens a pop-out with two options.
+//
+// Every "nothing happened" check is followed by a tap the server must apply, then checked again: the server applies a
+// seat's commands in order, so a stray tap or play sent by the press under test would have landed by then.
+
+const TAIGA_DECK = resolve(__dirname, '..', 'fixtures', 'decks', 'taiga-60.cod');
+
+interface SoloTaigaGame {
+  page: Page;
+  game: GamePage;
+  me: string;
+}
+
+/** A one-player game with two untapped Taigas on the battlefield and `inHand` more in hand. */
+async function soloTaigaGame(
+  newContext: (options?: BrowserContextOptions) => Promise<BrowserContext>,
+  { inHand = 0, ...options }: BrowserContextOptions & { inHand?: number } = {},
+): Promise<SoloTaigaGame> {
+  // Reduced motion: no pop-out animation, so an option's position read once it shows is where it stays.
+  const page = await (await newContext({ reducedMotion: 'reduce', ...options })).newPage();
+  const session = await registerAndJoinFirstRoom(page);
+  await session.rooms.createGame(`popout-${randomSuffix()}`, { maxPlayers: 1 });
+  const game = new GamePage(page);
+  await game.loadDeck(TAIGA_DECK);
+  await game.setReady();
+  await game.waitForBoard();
+  for (let i = 1; i <= 2; i++) {
+    await game.drawCard();
+    await game.playCardFromHand('Taiga');
+    await expect(game.cardsOnBoard()).toHaveCount(i, { timeout: 15_000 });
+  }
+  for (let i = 1; i <= inHand; i++) {
+    await game.drawCard();
+    await expect(handCards(game)).toHaveCount(i, { timeout: 15_000 });
+  }
+  await page.mouse.move(0, 0);
+  return { page, game, me: session.user.username };
+}
+
+function handCards(game: GamePage): Locator {
+  return game.localTray.locator('[data-card][data-zone="hand"]');
+}
+
+async function readPool(page: Page): Promise<Record<PoolColor, number>> {
+  return { Red: await poolCount(page, 'Red'), Green: await poolCount(page, 'Green') };
+}
+
+/** Left-click mode (the default): a click on the land opens its pop-out, a click on an option taps for it. */
+async function tapForColor(page: Page, land: Locator, color: PoolColor): Promise<void> {
+  await clickCard(page, land);
+  await expect(popOut(page)).toBeVisible();
+  await popOutOption(page, color).click();
+  await expect(popOut(page)).toBeHidden();
+  await expectTapped(land, true);
+}
+
+test('right-drag mode: "Draw arrow..." from a land\'s right-click menu draws an arrow', async ({ newContext, browserName }) => {
+  test.setTimeout(240_000);
+  // Firefox and WebKit: in CI the pick that "Draw arrow..." starts here was sometimes gone before the click on the target
+  // (the click then selected the card), and a later left-click did not open the pop-out. Not understood yet; noted in
+  // the #690 PR. Chromium only until it is.
+  test.skip(browserName !== 'chromium', 'Draw-arrow pick after a right-drag-mode right-click is unreliable here');
+  const { page, game, me } = await soloTaigaGame(newContext);
+  const [first, second] = [game.cardsOnBoard().nth(0), game.cardsOnBoard().nth(1)];
+
+  await test.step('the right-click opens the card menu, not the pop-out', async () => {
+    await setRadialMode(page, game, 'rightDrag');
+    const at = await visiblePointOf(second);
+    await page.mouse.click(at.x, at.y, { button: 'right' });
+    const cardMenu = page.getByRole('menu', { name: 'Taiga' });
+    await expect(cardMenu).toBeVisible();
+    await expect(popOut(page)).toHaveCount(0);
+    await cardMenu.getByRole('menuitem', { name: t('CardMenu.drawArrow'), exact: true }).click();
+    await expect(cardMenu).toBeHidden();
+  });
+
+  await test.step('a click on the other land picks it as the target', async () => {
+    await clickCard(page, first);
+    await expect(game.logLine(`${me} points from their Taiga to their Taiga.`)).toHaveCount(1, { timeout: 15_000 });
+    await expectTapped(second, false);
+    // The click that picked the target opened no pop-out on it (it is a pick, not a left-click-mode click).
+    await expect(popOut(page)).toHaveCount(0);
+  });
+
+  await test.step('drawing the arrow tapped nothing (checked after a right-drag tap the server must apply)', async () => {
+    const pool = await readPool(page);
+    const at = await visiblePointOf(second);
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.down({ button: 'right' });
+    await page.mouse.move(at.x + 12, at.y, { steps: 3 });
+    await expect(popOut(page)).toBeVisible();
+    const green = popOutOption(page, 'Green');
+    const target = await centerOf(green);
+    await page.mouse.move(target.x, target.y, { steps: 4 });
+    await expect(green).toHaveAttribute('data-highlighted', 'true');
+    await page.mouse.up({ button: 'right' });
+    await expect(popOut(page)).toHaveCount(0);
+    await expectTapped(second, true);
+    await expectPool(page, { Red: pool.Red, Green: pool.Green + 1 });
+    await expectTapped(first, false);
+  });
+
+  await game.leaveGame();
+});
+
+// KNOWN BUG, pinned as it is today so this spec goes red once it is fixed (then assert the arrow instead): in left-click
+// mode a right-button drag from a land opens the land's card menu at the press and draws no arrow, on Linux in every
+// engine. The browser raises contextmenu when the right button goes down; useArrowDrag only eats the one that follows the
+// release (as on Windows), and only right-drag mode's radial gesture eats the press-time one.
+test('left-click mode: a right-drag from a land opens its card menu at the press, no arrow (known bug)', async ({ newContext }) => {
+  test.skip(process.platform === 'win32', 'Windows raises contextmenu after the release, where useArrowDrag eats it');
+  test.setTimeout(120_000);
+  const { page, game, me } = await soloTaigaGame(newContext);
+  const [first, second] = [game.cardsOnBoard().nth(0), game.cardsOnBoard().nth(1)];
+  const from = await visiblePointOf(first);
+  const to = await visiblePointOf(second);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down({ button: 'right' });
+  const cardMenu = page.getByRole('menu', { name: 'Taiga' });
+  await expect(cardMenu).toBeVisible();
+  await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 4 });
+  await page.mouse.move(to.x, to.y, { steps: 4 });
+  await page.mouse.up({ button: 'right' });
+  await page.keyboard.press('Escape');
+  await expect(cardMenu).toBeHidden();
+  // No arrow, checked after a tap the server must apply (an arrow command sent before it would have been logged first).
+  await tapForColor(page, second, 'Green');
+  await expect(game.logLine(`${me} points from their Taiga to their Taiga.`)).toHaveCount(0);
+  await expectTapped(first, false);
+  await game.leaveGame();
+});
+
+test('a middle-button hold on a land shows the big preview, never a tap', async ({ newContext }) => {
+  test.setTimeout(240_000);
+  const { page, game } = await soloTaigaGame(newContext);
+  const land = game.cardsOnBoard().nth(0);
+  const bigPreview = page.getByTestId('big-card-preview');
+  const pool = await readPool(page);
+
+  await test.step('left-click mode: the hold shows the preview until release', async () => {
+    const at = await visiblePointOf(land);
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.down({ button: 'middle' });
+    await expect(bigPreview).toBeVisible();
+    await page.mouse.up({ button: 'middle' });
+    await expect(bigPreview).toBeHidden();
+  });
+
+  await test.step('middle-drag mode: a still hold is the preview; moving swaps it for the pop-out', async () => {
+    await setRadialMode(page, game, 'middleDrag');
+    const at = await visiblePointOf(land);
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.down({ button: 'middle' });
+    await expect(bigPreview).toBeVisible();
+    await expect(popOut(page)).toBeHidden();
+    await page.mouse.move(at.x + 12, at.y, { steps: 3 });
+    await expect(popOut(page)).toBeVisible();
+    await expect(bigPreview).toBeHidden();
+    // Back to the press point and release there: nothing is highlighted, so nothing is picked.
+    await page.mouse.move(at.x, at.y, { steps: 3 });
+    await expect(popOut(page).locator('[data-highlighted]')).toHaveCount(0);
+    await page.mouse.up({ button: 'middle' });
+    await expect(popOut(page)).toBeHidden();
+    await expect(bigPreview).toBeHidden();
+  });
+
+  await test.step('neither hold tapped the land or added mana', async () => {
+    await setRadialMode(page, game, 'leftClick');
+    await tapForColor(page, game.cardsOnBoard().nth(1), 'Red');
+    await expectPool(page, { Red: pool.Red + 1, Green: pool.Green });
+    await expectTapped(land, false);
+  });
+
+  await game.leaveGame();
+});
+
+test('a click or double-click on a dimmed card only closes the pop-out: it does not tap or play that card', async ({ newContext }) => {
+  test.setTimeout(240_000);
+  const { page, game } = await soloTaigaGame(newContext, { inHand: 1 });
+  const [opened, dimmed] = [game.cardsOnBoard().nth(0), game.cardsOnBoard().nth(1)];
+  const handTaiga = game.handCard('Taiga');
+  const pool = await readPool(page);
+
+  // A press that dismisses a pop-out is followed by a short window (RADIAL_AFTER_GESTURE_MS, 400 ms) in which a second
+  // press still counts as part of it (a double-click's). Waiting it out lets the next step's press be its own, and gives
+  // a regressed guard time to show what the press did: a pop-out opened on the pressed card would be up by then.
+  const afterDismissal = async () => {
+    await page.waitForTimeout(600);
+    await expect(popOut(page)).toHaveCount(0);
+  };
+
+  const openOnFirst = async () => {
+    await clickCard(page, opened);
+    await expect(popOut(page)).toBeVisible();
+    await expect(popOutDim(page)).toHaveAttribute('data-dimming', 'true');
+  };
+
+  await test.step('a click on the other land, dimmed: the pop-out closes and no pop-out opens on that land', async () => {
+    await openOnFirst();
+    await clickCard(page, dimmed);
+    // Without the modal guard this click would open the dimmed land's own pop-out (or tap it, with the menu off).
+    await afterDismissal();
+  });
+
+  await test.step('a double-click on the other land: still nothing (the second press is part of the dismissal)', async () => {
+    await openOnFirst();
+    await clickCard(page, dimmed, { clickCount: 2 });
+    await afterDismissal();
+  });
+
+  await test.step('a double-click on a hand card, which would otherwise play it', async () => {
+    await openOnFirst();
+    await handTaiga.dblclick();
+    await afterDismissal();
+  });
+
+  await test.step('after a tap the server must apply, the dimmed cards are as they were', async () => {
+    await tapForColor(page, opened, 'Red');
+    await expectPool(page, { Red: pool.Red + 1, Green: pool.Green });
+    await expectTapped(dimmed, false);
+    await expect(handCards(game)).toHaveCount(1);
+    await expect(game.cardsOnBoard()).toHaveCount(2);
+  });
+
+  await test.step('control: once the pop-out is gone the same double-click plays the hand card', async () => {
+    await handTaiga.dblclick();
+    await expect(game.cardsOnBoard()).toHaveCount(3, { timeout: 15_000 });
+    await expect(handCards(game)).toHaveCount(0);
+  });
+
+  await game.leaveGame();
+});
+
+test.describe('touch', () => {
+  // Real touch input (CDP Input.dispatchTouchEvent), so the browser itself makes the pointer, touch and click events.
+  test.skip(({ browserName }) => browserName !== 'chromium', 'Touch input is dispatched through the Chrome DevTools Protocol');
+
+  test('left-click mode: a long press opens the pop-out, dragging onto a colour and lifting taps for it', async ({ newContext }) => {
+    test.setTimeout(240_000);
+    const { page, game } = await soloTaigaGame(newContext, { hasTouch: true });
+    const land = game.cardsOnBoard().nth(0);
+    const other = game.cardsOnBoard().nth(1);
+    const pool = await readPool(page);
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', at?: Point) => cdp.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: at ? [{ x: at.x, y: at.y, id: 1, radiusX: 6, radiusY: 6, force: 0.5 }] : [],
+    });
+
+    await test.step('a hold released where it started opens the card menu, not a tap', async () => {
+      const at = await visiblePointOf(other);
+      await touch('touchStart', at);
+      await expect(popOut(page)).toBeVisible();
+      await touch('touchEnd');
+      await expect(popOut(page)).toBeHidden();
+      const cardMenu = page.getByRole('menu', { name: 'Taiga' });
+      await expect(cardMenu).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(cardMenu).toBeHidden();
+    });
+
+    await test.step('hold, drag onto Green, lift', async () => {
+      const at = await visiblePointOf(land);
+      await touch('touchStart', at);
+      await expect(popOut(page)).toBeVisible();
+      const green = popOutOption(page, 'Green');
+      const target = await centerOf(green);
+      for (let step = 1; step <= 4; step++) {
+        await touch('touchMove', { x: at.x + (target.x - at.x) * step / 4, y: at.y + (target.y - at.y) * step / 4 });
+      }
+      await expect(green).toHaveAttribute('data-highlighted', 'true');
+      await touch('touchEnd');
+      await expect(popOut(page)).toBeHidden();
+      await expectTapped(land, true);
+      await expectPool(page, { Red: pool.Red, Green: pool.Green + 1 });
+      // The lift's click landed on nothing: no card menu, no second pop-out.
+      await expect(page.getByRole('menu')).toHaveCount(0);
+    });
+
+    await test.step('the first hold tapped nothing', async () => {
+      await expectTapped(other, false);
+    });
+
+    await game.leaveGame();
+  });
+});
