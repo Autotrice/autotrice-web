@@ -1,13 +1,10 @@
-/**
- * How the radial menu opens. A session-only debug choice while the modes are tried out (#688); `off`
- * keeps today's behaviour (the mana choice dialog), so the default gesture can be compared against it.
- */
-export type RadialActivationMode = 'rightDrag' | 'leftClick' | 'middleDrag' | 'hover' | 'off';
-
-/** Menu order of the debug toggle. */
-export const RADIAL_ACTIVATION_MODES: readonly RadialActivationMode[] = ['rightDrag', 'leftClick', 'middleDrag', 'hover', 'off'];
-
-export const DEFAULT_RADIAL_ACTIVATION_MODE: RadialActivationMode = 'leftClick';
+// How the menu opens is a saved preference (#711); the type, list and default live with the other settings.
+export {
+  DEFAULT_RADIAL_ACTIVATION_MODE,
+  RADIAL_ACTIVATION_MODES,
+  isRadialActivationMode,
+  type RadialActivationMode,
+} from '@app/types';
 
 /**
  * Movement (|dx| + |dy|) that turns a right or middle press into the radial gesture. Same budget as

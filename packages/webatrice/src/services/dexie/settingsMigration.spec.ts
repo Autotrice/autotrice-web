@@ -54,6 +54,21 @@ describe('migrateSetting', () => {
   });
 });
 
+describe('radialActivationMode (#711)', () => {
+  it('gives a row saved before the setting existed the left-click default', () => {
+    const row = migrateSetting({ user: '*app', version: SETTINGS_VERSION });
+    expect(row.radialActivationMode).toBe('leftClick');
+  });
+
+  it('keeps a saved mode, and replaces one this build does not know', () => {
+    const saved = migrateSetting({ user: '*app', version: SETTINGS_VERSION, radialActivationMode: 'hover' });
+    expect(saved.radialActivationMode).toBe('hover');
+    type Row = Parameters<typeof migrateSetting>[0];
+    const unknown = { user: '*app', version: SETTINGS_VERSION, radialActivationMode: 'doubleTap' } as unknown as Row;
+    expect(migrateSetting(unknown).radialActivationMode).toBe('leftClick');
+  });
+});
+
 describe('fillPreferenceDefaults', () => {
   it('fills every preference key', () => {
     const row: Record<string, unknown> = {};

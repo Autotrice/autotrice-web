@@ -76,6 +76,8 @@ export class Setting {
   autoTargetOnCast: boolean;
   /** Pay a cast or activation's cost automatically; off keeps every payment behind the cost dialogs. */
   payCostsAutomatically: boolean;
+  /** How a card's pop-out (the radial menu) opens; `off` keeps the mana choice dialog. */
+  radialActivationMode: RadialActivationMode;
   showTotalSelectionCount: boolean;
   keepGameChatFocus: boolean;
 
@@ -229,6 +231,18 @@ export enum PlayBadgeMode {
   All = 'all',
 }
 
+/** How the card pop-out (radial menu) opens (#686, #711). `off` keeps the mana choice dialog instead. */
+export type RadialActivationMode = 'leftClick' | 'rightDrag' | 'middleDrag' | 'hover' | 'off';
+
+/** Every mode, in the order the Settings select and the in-game Debug toggle list them. */
+export const RADIAL_ACTIVATION_MODES: readonly RadialActivationMode[] = ['leftClick', 'rightDrag', 'middleDrag', 'hover', 'off'];
+
+export const DEFAULT_RADIAL_ACTIVATION_MODE: RadialActivationMode = 'leftClick';
+
+export function isRadialActivationMode(value: unknown): value is RadialActivationMode {
+  return (RADIAL_ACTIVATION_MODES as readonly unknown[]).includes(value);
+}
+
 export enum CommanderSpellbookIntegration {
   Disabled = 'disabled',
   Enabled = 'enabled',
@@ -319,6 +333,7 @@ export const PREFERENCE_DEFAULTS: Readonly<Preferences> = Object.freeze({
   showDragSelectionCount: true,
   autoTargetOnCast: true,
   payCostsAutomatically: true,
+  radialActivationMode: DEFAULT_RADIAL_ACTIVATION_MODE,
   showTotalSelectionCount: true,
   keepGameChatFocus: false,
 

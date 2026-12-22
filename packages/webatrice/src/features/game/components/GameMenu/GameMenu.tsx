@@ -26,7 +26,7 @@ export default function GameMenu({ className }: GameMenuProps) {
   const gameId = useGameId();
   const entries = useGameMenu(gameId);
   const menuShortcut = useMenuShortcut();
-  // Debug-only, in game only (#688): how the radial menu opens. Session state; nothing is saved.
+  // In game only (#688): how the radial menu opens. The same saved preference as Settings → User interface (#711).
   const radialMode = useRadialActivationMode();
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const [anchor, setAnchor] = useState<MenuAnchor | null>(null);

@@ -48,6 +48,14 @@ export function useSettings(): SettingsHook {
 
 export const getSettings = (): Promise<SettingDTO> => store.whenReady();
 
+/** Saves preferences from outside a settings screen, without a hook, once the settings have loaded. */
+export async function savePreferences(patch: Partial<Preferences>): Promise<void> {
+  const current = store.peek() ?? await store.whenReady();
+  Object.assign(current, patch);
+  store.setValue(current);
+  await current.save();
+}
+
 export function usePreferences(): Preferences {
   const state = useSharedStore(store);
   return useMemo(

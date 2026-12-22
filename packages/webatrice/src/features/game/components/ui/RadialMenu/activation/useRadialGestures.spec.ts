@@ -9,6 +9,18 @@ import { DEFAULT_RADIAL_ACTIVATION_MODE, RADIAL_HOVER_DWELL_MS, type RadialActiv
 import type { RadialCardRef, RadialSource } from './radialSources';
 import { useRadialGestures, type UseRadialGesturesArgs } from './useRadialGestures';
 
+// The saved mode (#711) is covered by useRadialGestures.mode.spec.ts; here every test starts from the default, and a
+// mode picked with setMode is never written to the shared settings storage another test would read back.
+vi.mock('@app/hooks', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@app/hooks')>();
+  const { PREFERENCE_DEFAULTS } = await import('@app/types');
+  return {
+    ...actual,
+    usePreference: (key: keyof typeof PREFERENCE_DEFAULTS) => PREFERENCE_DEFAULTS[key],
+    savePreferences: async () => {},
+  };
+});
+
 const ANCHOR = { left: 450, top: 300, width: 100, height: 100 };
 const CENTER = { x: 500, y: 350 };
 const LAND_ID = 10;
