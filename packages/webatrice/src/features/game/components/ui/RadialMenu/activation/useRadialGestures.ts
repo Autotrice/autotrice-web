@@ -391,7 +391,7 @@ export function useRadialGestures({
     }
     // A card with a single option has nothing to choose: the click acts on it and no menu opens.
     const resolved = registry.resolve(hit.card);
-    if (resolved && resolved.options.length === 1) {
+    if (resolved && resolved.options.length === 1 && !resolved.source.confirmOption?.(resolved.options[0])) {
       const [only] = resolved.options;
       if (!only.disabled) {
         openSourceRef.current = resolved.source;
