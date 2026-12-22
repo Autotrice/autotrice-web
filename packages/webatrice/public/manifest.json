@@ -1,6 +1,6 @@
 {
-  "short_name": "Webatrice",
-  "name": "Webatrice",
+  "short_name": "Autotrice",
+  "name": "Autotrice: an unofficial web client for Cockatrice-compatible servers",
   "icons": [
     {
       "src": "favicon.ico",

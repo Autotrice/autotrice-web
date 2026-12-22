@@ -223,6 +223,9 @@ const Login = () => {
                 </span>
               )}
             </footer>
+            <p className="max-w-prose text-[11px] leading-snug text-text-muted">
+              {t('Login.legal.fanContent')} {t('Login.legal.unofficial')}
+            </p>
           </div>
         </div>
 

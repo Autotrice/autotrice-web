@@ -1,6 +1,6 @@
 import { Info } from 'lucide-react';
 
-import { AppVersionControl, BuildCommitControl, RecentCommitsControl } from '../controls/AboutControls';
+import { AppVersionControl, BuildCommitControl, LegalNoticeControl, RecentCommitsControl } from '../controls/AboutControls';
 import { SettingsSectionId, type SettingsSection } from '../registry';
 
 export const aboutSection: SettingsSection = {
@@ -29,6 +29,18 @@ export const aboutSection: SettingsSection = {
           labelKey: 'SettingsAbout.recentCommits.label',
           descriptionKey: 'SettingsAbout.recentCommits.description',
           control: { kind: 'custom', component: RecentCommitsControl },
+        },
+      ],
+    },
+    {
+      id: 'about.legal',
+      titleKey: 'SettingsAbout.group.legal',
+      entries: [
+        {
+          id: 'legalNotice',
+          labelKey: 'SettingsAbout.legal.label',
+          descriptionKey: 'SettingsAbout.legal.description',
+          control: { kind: 'custom', component: LegalNoticeControl },
         },
       ],
     },

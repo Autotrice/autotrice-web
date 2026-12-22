@@ -56,7 +56,7 @@
     },
     "notificationsEnabled": {
       "label": "Mark the browser tab when something happens in your game",
-      "description": "While Webatrice is in a background tab, its title is marked until you come back."
+      "description": "While Autotrice is in a background tab, its title is marked until you come back."
     },
     "spectatorNotificationsEnabled": {
       "label": "Also mark the tab for game events while you are spectating"
@@ -72,7 +72,7 @@
     },
     "browserNotifications": {
       "label": "Desktop notifications",
-      "description": "Lets Webatrice show system notifications while its tab is in the background. Without them, notifications appear inside the page.",
+      "description": "Lets Autotrice show system notifications while its tab is in the background. Without them, notifications appear inside the page.",
       "status": {
         "granted": "Allowed",
         "denied": "Blocked. Allow notifications for this site in your browser settings.",
