@@ -55,7 +55,7 @@ const READ_ONLY_COMMANDS: PlayerBoardCommands = {
     createToken: async () => {},
   },
   counter: { increment: noop, set: noop, setCardCounters: noop, flipCoin: noop },
-  target: { attach: noop, unattach: noop, createArrow: noop, playAndCreateArrow: noop, clearOwnArrows: noop },
+  target: { attach: noop, unattach: noop, createArrow: noop, deleteArrow: noop, playAndCreateArrow: noop, clearOwnArrows: noop },
 };
 
 export interface GameBoardCellProps {

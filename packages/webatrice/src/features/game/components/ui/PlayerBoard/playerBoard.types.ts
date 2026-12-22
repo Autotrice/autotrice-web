@@ -309,6 +309,7 @@ export interface PlayerTargetCommands {
   attach(sourceCardId: number, target: { playerId: number; cardId: number }): void;
   unattach(sourceCardId: number): void;
   createArrow(sourceCardId: number, sourceZone: string, target: ArrowTarget, color?: ColorRGBA): void;
+  deleteArrow(arrowId: number): void;
   playAndCreateArrow(handCardId: number, target: ArrowTarget, color?: ColorRGBA): void;
   clearOwnArrows(): void;
 }

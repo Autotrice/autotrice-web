@@ -175,7 +175,10 @@ export function GameBoard({ gameId: boardGameId, footer, onLeave }: GameBoardPro
   const prefetchedTargets = pendingArrow && pendingArrowKey === arrows.arrowSourceKey
     ? (pendingArrow.targets ?? null)
     : null;
-  useValidTargetOutline(useValidTargets(gameId, arrows.arrowSourceKey, prefetchedTargets));
+  useValidTargetOutline(
+    useValidTargets(gameId, arrows.arrowSourceKey, prefetchedTargets),
+    arrows.pendingTarget.pickedKeys,
+  );
   useBlockPageZoom(gameRef);
   useTouchContextMenu(gameRef);
   const { width: sidebarWidth, setWidth: setSidebarWidth } = useSidebarWidth();

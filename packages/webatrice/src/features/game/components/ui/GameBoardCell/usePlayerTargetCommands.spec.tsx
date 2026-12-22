@@ -52,6 +52,12 @@ describe('usePlayerTargetCommands', () => {
     });
   });
 
+  it('deletes a single arrow by id', () => {
+    const { commands, game } = renderTargets();
+    commands().deleteArrow(42);
+    expect(game.deleteArrow).toHaveBeenCalledExactlyOnceWith(1, { arrowId: 42 });
+  });
+
   it('clears only this player\'s arrows, as they are when the command runs', () => {
     const { commands, game, store } = renderTargets();
     act(() => {

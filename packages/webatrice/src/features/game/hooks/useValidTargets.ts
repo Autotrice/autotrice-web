@@ -11,6 +11,55 @@ import { useValidTargetsFailure } from './useValidTargetsFailure';
 
 /** The attribute the outline CSS keys off. Set on cards and players the server says are legal. */
 export const VALID_TARGET_ATTR = 'data-valid-target';
+/** Set on cards whose legality the server could not prove or rule out. */
+export const UNKNOWN_TARGET_ATTR = 'data-unknown-target';
+/** Set on cards and players currently picked during a pending target selection. */
+export const SELECTED_TARGET_ATTR = 'data-selected-target';
+/** Set on legal cards that carry a Ward cost. */
+export const WARD_TARGET_ATTR = 'data-ward-target';
+/** Human-readable Ward cost label displayed via CSS `::after` on warded legal targets. */
+export const WARD_COST_ATTR = 'data-ward-cost';
+
+const ALL_TARGET_ATTRS = [
+  VALID_TARGET_ATTR,
+  UNKNOWN_TARGET_ATTR,
+  SELECTED_TARGET_ATTR,
+  WARD_TARGET_ATTR,
+  WARD_COST_ATTR,
+] as const;
+
+function elementsForCardKey(key: string): NodeListOf<Element> | null {
+  const card = parseCardKey(key);
+  if (!card) {
+    return null;
+  }
+  return document.querySelectorAll(
+    `[data-card-id="${card.cardId}"][data-card-owner="${card.playerId}"][data-card-zone="${CSS.escape(card.zone)}"]`,
+  );
+}
+
+function elementsForPlayerKey(key: string): NodeListOf<Element> | null {
+  if (!key.startsWith('player:')) {
+    return null;
+  }
+  return document.querySelectorAll(
+    `[data-arrow-target-player-id="${CSS.escape(key.slice('player:'.length))}"]`,
+  );
+}
+
+function elementsForTargetKey(key: string): NodeListOf<Element> | null {
+  return key.startsWith('player:') ? elementsForPlayerKey(key) : elementsForCardKey(key);
+}
+
+function clearTargetAttrs(el: Element): void {
+  for (const attr of ALL_TARGET_ATTRS) {
+    el.removeAttribute(attr);
+  }
+}
+
+function formatWardCost(costs: readonly string[]): string {
+  return `Ward ${costs.join(', ')}`;
+}
 
 /** Server status: OK. The legal lists are only meaningful for this status. */
 const STATUS_OK = 0;
@@ -182,29 +231,86 @@ export function useValidTargets(
   return usePrefetched ? prefetched : result;
 }
 
-/** Marks the legal cards and players in the DOM (see `.valid-target-outline` in index.css). */
-export function useValidTargetOutline(targets: ValidTargets | null): void {
+/** Marks legal, unknown, warded, and currently selected targets in the DOM and stays synced as nodes mount. */
+export function useValidTargetOutline(
+  targets: ValidTargets | null,
+  pickedKeys?: ReadonlySet<string>,
+): void {
+  const hasPicked = (pickedKeys?.size ?? 0) > 0;
   useEffect(() => {
-    if (!targets) {
+    if (!targets && !hasPicked) {
       return undefined;
     }
-    const marked: Element[] = [];
-    for (const key of targets.cardKeys) {
-      const card = parseCardKey(key);
-      if (card) {
-        document
-          .querySelectorAll(
-            `[data-card-id="${card.cardId}"][data-card-owner="${card.playerId}"][data-card-zone="${CSS.escape(card.zone)}"]`,
-          )
-          .forEach((el) => marked.push(el));
+    const marked = new Set<Element>();
+    const apply = () => {
+      marked.forEach(clearTargetAttrs);
+      marked.clear();
+
+      if (targets) {
+        for (const key of targets.cardKeys) {
+          elementsForCardKey(key)?.forEach((el) => {
+            el.setAttribute(VALID_TARGET_ATTR, '');
+            marked.add(el);
+          });
+        }
+        for (const key of targets.playerKeys) {
+          elementsForPlayerKey(key)?.forEach((el) => {
+            el.setAttribute(VALID_TARGET_ATTR, '');
+            marked.add(el);
+          });
+        }
+        for (const key of targets.unknownCardKeys) {
+          elementsForCardKey(key)?.forEach((el) => {
+            el.setAttribute(UNKNOWN_TARGET_ATTR, '');
+            marked.add(el);
+          });
+        }
+        for (const [key, costs] of targets.wardCostsByCardKey) {
+          if (!targets.cardKeys.has(key) || costs.length === 0) {
+            continue;
+          }
+          const label = formatWardCost(costs);
+          elementsForCardKey(key)?.forEach((el) => {
+            el.setAttribute(WARD_TARGET_ATTR, '');
+            el.setAttribute(WARD_COST_ATTR, label);
+            marked.add(el);
+          });
+        }
       }
-    }
-    for (const key of targets.playerKeys) {
-      document
-        .querySelectorAll(`[data-arrow-target-player-id="${CSS.escape(key.slice('player:'.length))}"]`)
-        .forEach((el) => marked.push(el));
-    }
-    marked.forEach((el) => el.setAttribute(VALID_TARGET_ATTR, ''));
-    return () => marked.forEach((el) => el.removeAttribute(VALID_TARGET_ATTR));
-  }, [targets]);
+
+      if (pickedKeys) {
+        for (const key of pickedKeys) {
+          elementsForTargetKey(key)?.forEach((el) => {
+            el.setAttribute(SELECTED_TARGET_ATTR, '');
+            marked.add(el);
+          });
+        }
+      }
+    };
+
+    let rafId: number | null = null;
+    const scheduleApply = () => {
+      if (rafId != null) {
+        return;
+      }
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        apply();
+      });
+    };
+
+    apply();
+    const observer = new MutationObserver(scheduleApply);
+    observer.observe(document.body, { childList: true, subtree: true });
+
+    return () => {
+      observer.disconnect();
+      if (rafId != null) {
+        window.cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      marked.forEach(clearTargetAttrs);
+      marked.clear();
+    };
+  }, [targets, pickedKeys, hasPicked]);
 }
