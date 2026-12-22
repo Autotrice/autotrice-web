@@ -13,7 +13,6 @@ const baseValues = (overrides: Partial<RegisterFormValues> = {}): RegisterFormVa
     passwordConfirm: 'password1',
     email: '',
     emailConfirm: '',
-    realName: '',
     country: '',
     selectedHost: host,
     ...overrides,

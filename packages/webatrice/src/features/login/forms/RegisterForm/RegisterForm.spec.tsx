@@ -53,7 +53,7 @@ describe('RegisterForm', () => {
     expect(screen.getByLabelText('Common.label.confirmPassword')).toBeTruthy();
     expect(screen.getByLabelText('Common.label.email')).toBeTruthy();
     expect(screen.getByLabelText('Common.label.confirmEmail')).toBeTruthy();
-    expect(screen.getByLabelText('Common.label.realName')).toBeTruthy();
+    expect(screen.queryByLabelText('Common.label.realName')).toBeNull();
     expect(
       screen.getByRole('button', { name: 'RegisterForm.label.register' }),
     ).toBeTruthy();
@@ -142,7 +142,7 @@ describe('RegisterForm', () => {
       passwordConfirm: 'password1',
       email: '',
       emailConfirm: '',
-      realName: '',
+
       country: '',
       selectedHost: makeHost({ id: 1 }),
     });

@@ -139,7 +139,7 @@ describe('useLogin', () => {
   it('sends lowercase country codes during registration', () => {
     const { result, webClient } = setup(disconnectedState);
     act(() => result.current.handleRegistrationDialogSubmit({
-      userName: 'user', password: 'pw', passwordConfirm: 'pw', email: '', emailConfirm: '', realName: '',
+      userName: 'user', password: 'pw', passwordConfirm: 'pw', email: '', emailConfirm: '',
       country: 'US', selectedHost: makeHost(),
     }));
     expect(webClient.request.authentication.register).toHaveBeenCalledWith(expect.objectContaining({ country: 'us' }));
@@ -241,13 +241,12 @@ describe('useLogin', () => {
         password: 'pw',
         email: 'a@b.com',
         country: 'US',
-        realName: 'Real Name',
         selectedHost: makeHost() as any,
       } as any);
     });
 
     const call = vi.mocked(webClient.request.authentication.register).mock.calls[0][0];
-    expect(call).toMatchObject({ userName: 'newcomer', email: 'a@b.com' });
+    expect(call).toMatchObject({ userName: 'newcomer', email: 'a@b.com', realName: '' });
   });
 
   it('handleAccountActivationDialogSubmit is a no-op until pending activation context is set', () => {
@@ -271,7 +270,6 @@ describe('useLogin', () => {
           password: 'secret',
           email: 'a@b.com',
           country: 'US',
-          realName: '',
           selectedHost: makeHost() as any,
         } as any);
       });

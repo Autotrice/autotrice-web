@@ -22,7 +22,6 @@ export const buildRegisterFormSchema = (t: TFunction, emailRequired: boolean) =>
       emailConfirm: emailRequired
         ? z.string().trim().min(1, required)
         : z.string().trim().optional(),
-      realName: z.string().trim().optional(),
       country: z.string().optional(),
       selectedHost: z.custom<HostDTO>((v) => v !== undefined && v !== null, {
         message: required,

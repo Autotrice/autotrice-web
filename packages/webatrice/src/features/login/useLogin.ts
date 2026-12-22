@@ -265,7 +265,7 @@ export function useLogin(): Login {
   const handleRegistrationDialogSubmit = (registerForm: RegisterFormValues) => {
     rememberLoginRef.current = registerForm;
     registrationAttempt.submitted(registerForm);
-    const { userName, password, email, country, realName, selectedHost } = registerForm;
+    const { userName, password, email, country, selectedHost } = registerForm;
 
     webClient.request.authentication.register({
       ...getHostPort(selectedHost),
@@ -273,7 +273,8 @@ export function useLogin(): Login {
       password,
       email,
       country: country.toLowerCase(),
-      realName,
+      // Protocol still carries a real-name field; this client never collects one.
+      realName: '',
     });
   };
 

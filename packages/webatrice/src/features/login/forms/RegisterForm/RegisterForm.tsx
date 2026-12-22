@@ -60,7 +60,6 @@ const RegisterForm = ({ onSubmit }: RegisterFormProps) => {
       passwordConfirm: '',
       email: '',
       emailConfirm: '',
-      realName: '',
       country: '',
       selectedHost: undefined as unknown as HostDTO,
     },
@@ -118,7 +117,6 @@ const RegisterForm = ({ onSubmit }: RegisterFormProps) => {
       ...values,
       userName: values.userName?.trim(),
       email: values.email?.trim(),
-      realName: values.realName?.trim(),
     });
   });
 
@@ -189,21 +187,6 @@ const RegisterForm = ({ onSubmit }: RegisterFormProps) => {
           </div>
         </div>
         <div className="RegisterForm-column">
-          <div className="RegisterForm-item">
-            <Controller
-              name="realName"
-              control={control}
-              render={({ field, fieldState }) => (
-                <InputField
-                  {...field}
-                  value={field.value ?? ''}
-                  label={t('Common.label.realName')}
-                  error={fieldState.error?.message}
-                  touched={fieldState.isTouched}
-                />
-              )}
-            />
-          </div>
           <div className="RegisterForm-item">
             <Controller
               name="email"
