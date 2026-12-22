@@ -249,7 +249,8 @@ export function useRadialGestures({
   const leftPressRef = useRef<CardHit | null>(null);
   // The press that dismissed a pop-out from the dimmed board. Its click, double-click and context menu are eaten until
   // a short grace period after it lifts (`until`, null while it is still down).
-  const dismissPressRef = useRef<{ pointerId: number; until: number | null } | null>(null);
+  // `followed`: the one follow-up press a double-click brings has been eaten; no further press is.
+  const dismissPressRef = useRef<{ pointerId: number; until: number | null; followed: boolean } | null>(null);
 
   const active = useCallback((want?: RadialActivationMode) => {
     const { enabled: on, mode: current, isBlocked: blocked } = live.current;
@@ -506,14 +507,19 @@ export function useRadialGestures({
         eat(event);
         leftPressRef.current = null;
         closedByPressRef.current = null;
-        dismissPressRef.current = { pointerId: event.pointerId, until: null };
+        dismissPressRef.current = { pointerId: event.pointerId, until: null, followed: false };
         dismissLive.current.cancel();
         return;
       }
-      // A press that is still part of the dismissal (the second click of a double-click) is eaten too.
-      if (guardActive() && dismissPressRef.current?.until !== null) {
+      const guard = guardActive() ? dismissPressRef.current : null;
+      if (guard && guard.until === null && guard.pointerId !== event.pointerId) {
+        // Another finger while the dismissing one is still down: the guard stays for that finger's click.
+        return;
+      }
+      // The second press of a double-click is still part of the dismissal; any press after it is the player's own.
+      if (guard && guard.until !== null && !guard.followed) {
         eat(event);
-        dismissPressRef.current = { pointerId: event.pointerId, until: null };
+        dismissPressRef.current = { pointerId: event.pointerId, until: null, followed: true };
         return;
       }
       dismissPressRef.current = null;
