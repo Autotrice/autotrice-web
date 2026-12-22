@@ -376,7 +376,12 @@ describe('left-click select', () => {
       expect(seen).toHaveBeenCalledTimes(2);
 
       // Right after a plain press dismissed one, too: it is a selecting click, not that press's double-click.
+      act(() => {
+        fireEvent.pointerDown(land, { pointerType: 'mouse', button: 0 });
+        fireEvent.pointerUp(land, { pointerType: 'mouse', button: 0 });
+      });
       openOn(result, land);
+      expect(isOpen()).toBe(true);
       click({});
       expect(seen).toHaveBeenCalledTimes(2);
       now += 100;

@@ -428,15 +428,16 @@ for (const modifier of ['Control', 'Meta'] as const) {
       await expect(second).toHaveAttribute('data-selected', 'true');
     });
 
-    await test.step('a third takes one out again', async () => {
-      await modifiedClick(second);
+    await test.step('Escape clears the selection', async () => {
+      await page.keyboard.press('Escape');
+      await expect(first).not.toHaveAttribute('data-selected', 'true');
       await expect(second).not.toHaveAttribute('data-selected', 'true');
-      await expect(first).toHaveAttribute('data-selected', 'true');
     });
 
     await test.step('after a plain click opened a pop-out, a modified click closes it and still selects', async () => {
       await clickCard(page, first);
       await expect(popOut(page)).toBeVisible();
+      await expect(second).not.toHaveAttribute('data-selected', 'true');
       await modifiedClick(second);
       await expect(first).toHaveAttribute('data-selected', 'true');
       await expect(second).toHaveAttribute('data-selected', 'true');
