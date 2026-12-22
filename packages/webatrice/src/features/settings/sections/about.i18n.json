@@ -13,6 +13,11 @@
       "label": "Build",
       "description": "The source commit this copy of Webatrice was built from.",
       "unknown": "Unknown"
+    },
+    "recentCommits": {
+      "label": "Recent changes",
+      "description": "The latest commits in the copy you are running, newest first. A change listed here has been deployed.",
+      "none": "No commit history in this build"
     }
   }
 }

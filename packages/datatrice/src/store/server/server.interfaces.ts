@@ -183,6 +183,8 @@ export interface ServerStateInfo {
   supportsPlaymatArt?: boolean;
   /** ART-PACKS: the folder of the server's art packs ([artpacks] url), or empty when it announces none. */
   artPacksUrl?: string;
+  /** Admins may seat test players in games ([game] allow_test_players, Autotrice/autotrice#2325). */
+  supportsTestPlayers?: boolean;
 }
 
 export interface ServerStateLogs {

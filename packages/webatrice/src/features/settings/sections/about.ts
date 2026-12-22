@@ -1,6 +1,6 @@
 import { Info } from 'lucide-react';
 
-import { AppVersionControl, BuildCommitControl } from '../controls/AboutControls';
+import { AppVersionControl, BuildCommitControl, RecentCommitsControl } from '../controls/AboutControls';
 import { SettingsSectionId, type SettingsSection } from '../registry';
 
 export const aboutSection: SettingsSection = {
@@ -23,6 +23,12 @@ export const aboutSection: SettingsSection = {
           labelKey: 'SettingsAbout.commit.label',
           descriptionKey: 'SettingsAbout.commit.description',
           control: { kind: 'custom', component: BuildCommitControl },
+        },
+        {
+          id: 'recentCommits',
+          labelKey: 'SettingsAbout.recentCommits.label',
+          descriptionKey: 'SettingsAbout.recentCommits.description',
+          control: { kind: 'custom', component: RecentCommitsControl },
         },
       ],
     },

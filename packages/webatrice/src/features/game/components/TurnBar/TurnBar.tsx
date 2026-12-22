@@ -21,6 +21,7 @@ import CommanderStatus from './CommanderStatus';
 import TurnQueueStatus from './TurnQueueStatus';
 import EffectsStatus from './EffectsStatus';
 import MatchStatus from './MatchStatus';
+import SeatSwitcher from '../TestPlayers/SeatSwitcher';
 import { useTurnBar } from './useTurnBar';
 import type { WaitingOnDetail } from './waitingOn';
 
@@ -117,6 +118,7 @@ export default function TurnBar() {
             {formatElapsed(elapsedSeconds)}
           </span>
         )}
+        <SeatSwitcher />
       </div>
       {!readOnly && waitingOn && (
         <span

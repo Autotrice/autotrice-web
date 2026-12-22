@@ -51,7 +51,7 @@ import RollDieDialog from './dialogs/RollDieDialog/RollDieDialog';
 import ZoneViewDialog from './dialogs/ZoneViewDialog/ZoneViewDialog';
 import { useGame } from './hooks/useGame';
 import { ESCAPE_OVERLAY, registerEscape } from './hooks/escapeStack';
-import { CardRegistryContext } from './utils/CardRegistry/CardRegistryContext';
+import { CardRegistryContext, makeCardKey } from './utils/CardRegistry/CardRegistryContext';
 import { keepFocusOnBoardPress } from './utils/keepChatFocus';
 import { CardVisualStateProvider } from './components/ui/CardVisualStateContext';
 import { PendingTargetProvider } from './components/ui/PendingTargetContext';
@@ -170,7 +170,17 @@ export function GameBoard({ gameId: boardGameId, footer, onLeave }: GameBoardPro
     manaCastGate,
   } = g;
 
-  useValidTargetOutline(useValidTargets(gameId, arrows.arrowSourceKey));
+  const pendingArrow = arrows.pendingTarget.pending?.kind === 'arrow' ? arrows.pendingTarget.pending : null;
+  const pendingArrowKey = pendingArrow
+    ? makeCardKey(pendingArrow.source.playerId, pendingArrow.source.zone, pendingArrow.source.cardId)
+    : null;
+  const prefetchedTargets = pendingArrow && pendingArrowKey === arrows.arrowSourceKey
+    ? (pendingArrow.targets ?? null)
+    : null;
+  useValidTargetOutline(
+    useValidTargets(gameId, arrows.arrowSourceKey, prefetchedTargets),
+    arrows.pendingTarget.pickedKeys,
+  );
   useBlockPageZoom(gameRef);
   // The radial menu's gestures live in RadialGestureProvider; the board's own listeners reach them through this.
   const radial = useRef<RadialGestures | null>(null);

@@ -5,6 +5,8 @@
     "exile": "Exile",
     "playableBadge": "{count} playable",
     "playableTitle": "{count, plural, one {# card} other {# cards}} you may play now",
+    "targetBadge": "{count, plural, one {# target} other {# targets}}",
+    "targetTitle": "{count, plural, one {# valid target} other {# valid targets}} in this zone",
     "pile": "{zone}, {count, plural, one {# card} other {# cards}}",
     "pileWithTop": "{zone}, {count, plural, one {# card} other {# cards}}, top: {top}",
     "hand": "Hand, {count, plural, one {# card} other {# cards}}",

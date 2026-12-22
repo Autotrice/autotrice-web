@@ -13,13 +13,26 @@ export interface PromptResponseResult {
  * options the server listed; `amount` is used by DIVIDE prompts; `text` is the typed answer of a PICK_TEXT
  * prompt (a card name).
  */
-export function promptResponse(gameId: number, params: PromptResponseParams, result?: PromptResponseResult): void {
+export function promptResponse(
+  gameId: number,
+  params: PromptResponseParams,
+  result?: PromptResponseResult,
+  // The seat answering (Autotrice/autotrice#2325): a test player's id answers as it, null as the user's own seat;
+  // undefined answers as the game's current acting seat.
+  actingPlayerId?: number | null,
+): void {
   const message = create(Command_PromptResponseSchema, params);
+  const acting = actingPlayerId !== undefined ? { actingPlayerId } : {};
   if (!result) {
-    WebClient.instance.protobuf.sendGameCommand(gameId, Command_PromptResponse_ext, message);
+    if (actingPlayerId !== undefined) {
+      WebClient.instance.protobuf.sendGameCommand(gameId, Command_PromptResponse_ext, message, acting);
+    } else {
+      WebClient.instance.protobuf.sendGameCommand(gameId, Command_PromptResponse_ext, message);
+    }
     return;
   }
   WebClient.instance.protobuf.sendGameCommand(gameId, Command_PromptResponse_ext, message, {
+    ...acting,
     onSuccess: () => result.onAccepted?.(),
     onError: (responseCode) => result.onRefused?.(responseCode),
   });

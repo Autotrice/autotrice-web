@@ -8,6 +8,7 @@ import { ZoneName } from '@autotrice/sockatrice';
 import { usePushToast } from '@app/components';
 import { cx } from '@app/utils';
 
+import { isTargetingStackLocked, useIsTargetingStackLocked } from '../../../hooks/boardInteractionMode';
 import { useCombat } from '../../../hooks/useCombat';
 import { useCombatPick } from '../../../hooks/useCombatPick';
 import { activatableAbilities } from '../../context-menus/SeatCardMenus/useActivateEntries';
@@ -106,6 +107,7 @@ export default function PermanentActionBar() {
 function PermanentActionBarForCard({ card }: { card: BattlefieldCardViewModel }) {
   const { t } = useTranslation();
   const gameId = useGameId();
+  const targetingLocked = useIsTargetingStackLocked(gameId);
   const {
     canAct,
     cardMetaByName,
@@ -217,6 +219,9 @@ function PermanentActionBarForCard({ card }: { card: BattlefieldCardViewModel })
   };
 
   const activate = () => {
+    if (isTargetingStackLocked(gameId)) {
+      return;
+    }
     const ability = activatable.length === 1 ? activatable[0] : undefined;
     if (!ability || !activateAbilityCommands) {
       openCardMenu();
@@ -297,13 +302,14 @@ function PermanentActionBarForCard({ card }: { card: BattlefieldCardViewModel })
       {actions.map((action) => {
         const Icon = ACTION_ICONS[action.kind];
         const label = labelFor(action);
+        const lockedByTargeting = action.kind === 'activate' && targetingLocked;
         return (
           <button
             key={action.kind}
             type="button"
             aria-label={label}
-            title={label}
-            disabled={action.disabled}
+            title={lockedByTargeting ? t('CardMenu.targetingLocked') : label}
+            disabled={action.disabled || lockedByTargeting}
             onClick={() => runAction(action)}
             className={ACTION_BUTTON_CLASS}
           >

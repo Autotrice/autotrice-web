@@ -64,3 +64,41 @@ export function BuildCommitControl({ id, labelId, describedBy }: CustomControlPr
     </div>
   );
 }
+
+/** The build's last commits (#650), so a user can tell whether a recent change has been deployed. */
+export function RecentCommitsControl({ id, labelId, describedBy }: CustomControlProps) {
+  const { t } = useTranslation();
+  const commits = useBuildInfo()?.recentCommits ?? [];
+
+  return (
+    <div
+      id={id}
+      className="min-w-0 text-[12px] text-text-secondary"
+      role="group"
+      aria-labelledby={labelId}
+      aria-describedby={describedBy}
+    >
+      {commits.length ? (
+        <ol className="flex flex-col gap-1">
+          {commits.map((commit) => (
+            <li key={commit.sha} className="flex min-w-0 items-baseline gap-2">
+              <a
+                className={`${linkClass} shrink-0 font-mono`}
+                href={commitUrl(commit.sha)}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={commit.sha}
+              >
+                {shortCommit(commit.sha)}
+              </a>
+              <span className="min-w-0 truncate" title={commit.subject}>{commit.subject}</span>
+              {commit.date && <span className="ml-auto shrink-0 tabular-nums text-text-muted">{commit.date}</span>}
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <span className="text-text-muted">{t('SettingsAbout.recentCommits.none')}</span>
+      )}
+    </div>
+  );
+}

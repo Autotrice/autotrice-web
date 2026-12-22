@@ -2,8 +2,12 @@ import { create, fromBinary, hasExtension, getExtension, setExtension, toBinary 
 import type { GenExtension } from '@bufbuild/protobuf/codegenv2';
 
 import {
+  Command_AddTestPlayer_ext,
   Command_Judge_ext,
   Command_JudgeSchema,
+  Command_KickFromGame_ext,
+  Command_LeaveGame_ext,
+  Command_RemoveTestPlayer_ext,
   CommandContainerSchema,
   GameCommandSchema,
   SessionCommandSchema,
@@ -57,6 +61,16 @@ export interface GameCommandEntry<V = unknown> {
 
 export const DEFAULT_COMMAND_TIMEOUT_MS = 18_000;
 
+// Game commands the server only takes from the sender's own seat (Autotrice/autotrice#2325): a container carrying
+// one of them must not name a test player in acting_player_id, or the server refuses the whole container.
+const OWN_SEAT_ONLY_COMMANDS: ReadonlySet<GenExtension<GameCommand, unknown>> = new Set<GenExtension<GameCommand, unknown>>([
+  Command_LeaveGame_ext,
+  Command_KickFromGame_ext,
+  Command_Judge_ext,
+  Command_AddTestPlayer_ext,
+  Command_RemoveTestPlayer_ext,
+] as GenExtension<GameCommand, unknown>[]);
+
 export const LATENCY_STATS_INTERVAL_MS = 1000;
 
 export type LatencyStatsListener = (stats: LatencyStats, samplesMs: number[]) => void;
@@ -73,6 +87,9 @@ export class ProtobufService {
   private pendingCommands = new Map<number, PendingCommand>();
   private latency = new LatencyTracker();
   private lastLatencyEmitAt: number | null = null;
+  // Admin test players (Autotrice/autotrice#2325): the seat each game's commands act as, when it is not the
+  // sender's own. Absent: the sender's own seat.
+  private actingPlayers = new Map<number, number>();
 
   constructor(
     private transport: SocketTransport,
@@ -96,6 +113,20 @@ export class ProtobufService {
         console.error('Command reset callback failed:', error);
       }
     }
+  }
+
+  /** Acts as `playerId` (a test player the user controls) in this game; undefined acts as the user's own seat. */
+  public setActingPlayer(gameId: number, playerId: number | undefined): void {
+    if (playerId === undefined) {
+      this.actingPlayers.delete(gameId);
+    } else {
+      this.actingPlayers.set(gameId, playerId);
+    }
+  }
+
+  /** The test player this game's commands act as, or undefined for the user's own seat. */
+  public getActingPlayer(gameId: number): number | undefined {
+    return this.actingPlayers.get(gameId);
   }
 
   public sendGameCommand<V, R = unknown>(
@@ -130,6 +161,12 @@ export class ProtobufService {
       : 'GameCommand[batch]';
 
     const cmd = create(CommandContainerSchema, { gameId, gameCommand });
+    // An explicit actingPlayerId (null: the own seat) wins over the game's current acting seat.
+    const acting = options?.actingPlayerId !== undefined ? options.actingPlayerId : this.actingPlayers.get(gameId);
+    const ownSeatOnly = entries.some((entry) => entry.judgeTargetId !== undefined || OWN_SEAT_ONLY_COMMANDS.has(entry.ext));
+    if (acting != null && !ownSeatOnly) {
+      cmd.actingPlayerId = acting;
+    }
     this.dispatchCommand(typeName, cmd, options);
   }
 

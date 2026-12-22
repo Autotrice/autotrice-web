@@ -71,7 +71,11 @@ export interface GameEntry {
   info: ServerInfo_Game;
 
   hostId: number;
+  // The seat the UI shows and acts as: the user's own, or a test player they act as (Autotrice/autotrice#2325).
   localPlayerId: number;
+  // Admin test players: the user's own seat while acting as a test player (then localPlayerId is that test
+  // player's), absent otherwise. Mirrors Sockatrice's acting seat, reported through actingPlayerChanged.
+  ownPlayerId?: number;
   spectator: boolean;
   judge: boolean;
   resuming: boolean;
@@ -239,6 +243,10 @@ export interface ResolveHistoryEntry {
   groupSize: number;
   /** A server step entry: a rewind point at the start of a step (controllerPlayerId is -1). */
   isStep: boolean;
+  /** The card a single-card entry names; absent when the entry covers several cards or the card is hidden from the viewer. */
+  cardName?: string;
+  /** The printing id (a Scryfall id) of that card; absent under the same conditions as `cardName`. */
+  cardProviderId?: string;
 }
 
 /** The pending rewind request (`Event_RewindRequested`), with the local arrival time that anchors its countdown. */

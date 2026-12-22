@@ -557,6 +557,13 @@ describe('Game commands — delegate to WebClient.instance.protobuf.sendGameComm
     );
   });
 
+  it('promptResponse answers as the seat it names (Autotrice/autotrice#2325)', () => {
+    promptResponse(gameId, { promptId: 4, option: [0] }, undefined, 3);
+    expect(WebClient.instance.protobuf.sendGameCommand).toHaveBeenCalledWith(
+      gameId, Command_PromptResponse_ext, expect.objectContaining({ promptId: 4 }), { actingPlayerId: 3 },
+    );
+  });
+
   it('promptResponse sends a typed answer and reports a refusal', () => {
     const onRefused = vi.fn();
     promptResponse(gameId, { promptId: 4, text: 'Sol Ring' }, { onRefused });

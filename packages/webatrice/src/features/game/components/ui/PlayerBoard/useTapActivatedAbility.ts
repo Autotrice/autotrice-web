@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CardAbility, GameCommands } from '@autotrice/sockatrice';
 
+import { isTargetingStackLocked } from '../../../hooks/boardInteractionMode';
 import { activatableAbilities } from '../../context-menus/SeatCardMenus/useActivateEntries';
 import type { ActivateAbilityCommands } from '../GameBoardCell/useActivateAbilityCommands';
 import type { QueryCardSupportFn } from '../GameBoardCell/useCardSupportCommands';
@@ -86,7 +87,14 @@ export function useTapActivatedAbility({
 
   const onTapCards = useCallback(
     (tappedCards: readonly BattlefieldCardViewModel[], claimedIds?: ReadonlySet<string>) => {
-      if (!isSelf || !enabled || !queryCardSupport || gameId == null || tappedCards.length === 0) {
+      if (
+        !isSelf
+        || !enabled
+        || !queryCardSupport
+        || gameId == null
+        || tappedCards.length === 0
+        || isTargetingStackLocked(gameId)
+      ) {
         return;
       }
       for (const card of tappedCards) {
@@ -127,6 +135,9 @@ export function useTapActivatedAbility({
       if (!activeChoice) {
         return;
       }
+      if (isTargetingStackLocked(gameId ?? undefined)) {
+        return;
+      }
       const ability = activeChoice.abilities.find((a) => a.index === abilityIndex);
       if (ability && activateAbilityCommands) {
         const payCost = abilityHasNonTapCost(ability.cost);
@@ -147,7 +158,7 @@ export function useTapActivatedAbility({
       }
       setQueue((prev) => prev.slice(1));
     },
-    [activeChoice, activateAbilityCommands, onActivateFailed],
+    [activeChoice, activateAbilityCommands, gameId, onActivateFailed],
   );
 
   const dismissTapAbilityChoice = useCallback(() => {

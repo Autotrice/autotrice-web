@@ -7,6 +7,8 @@ import { ZoneName } from '@autotrice/sockatrice';
 import { Menu, isContextMenuKey, type MenuAnchor } from '@app/components';
 import { usePreference } from '@app/hooks';
 
+import { useIsTargetingStackLocked } from '../../../hooks/boardInteractionMode';
+import { useGameId } from '../GameIdContext';
 import ContextMenuEntries from '../../context-menus/ContextMenu/ContextMenuEntries';
 import { usePlayerSeatContext } from '../PlayerBoard/PlayerSeatContext';
 import { useHorizontalWheelScroll } from '../../../hooks/useHorizontalWheelScroll';
@@ -51,6 +53,8 @@ export default function HandZone() {
   const keysHintId = useId();
   useHorizontalWheelScroll(handRef);
   const { t } = useTranslation();
+  const gameId = useGameId();
+  const targetingLocked = useIsTargetingStackLocked(gameId) && isSelf;
   const [handMenuAnchor, setHandMenuAnchor] = useState<MenuAnchor | null>(null);
   const handButtonRef = useRef<HTMLButtonElement>(null);
   const openHandMenuBelow = (button: HTMLElement) =>
@@ -237,6 +241,8 @@ export default function HandZone() {
         testId={`hand-zone-${playerId}`}
         label={handLabel}
         describedBy={isSelf ? keysHintId : undefined}
+        targetingLocked={targetingLocked}
+        lockedTitle={targetingLocked ? t('CardMenu.targetingLocked') : undefined}
       />
     );
   }
@@ -282,6 +288,8 @@ export default function HandZone() {
         data-testid={`hand-zone-${playerId}`}
         data-flight-zone={ZoneName.HAND}
         data-flight-owner={playerId}
+        data-targeting-locked={targetingLocked ? 'true' : undefined}
+        title={targetingLocked ? t('CardMenu.targetingLocked') : undefined}
         role={isSelf ? 'listbox' : 'group'}
         aria-multiselectable={isSelf || undefined}
         aria-orientation={isSelf ? 'horizontal' : undefined}
@@ -291,7 +299,7 @@ export default function HandZone() {
         // to short-circuit the CSS spec's promotion of the other
         // axis to `auto` — that's what was spawning a phantom
         // vertical scrollbar even though cards fit exactly.
-        className='w-full flex items-center overflow-x-auto overflow-y-hidden'
+        className={`w-full flex items-center overflow-x-auto overflow-y-hidden${targetingLocked ? ' opacity-70 cursor-not-allowed' : ''}`}
         tabIndex={-1}
         style={{ height: isSelf ? `calc(${CARD_HEIGHT} + 16px)` : CARD_HEIGHT }}
         // Own hand slides UP on hover (top half of card floats
@@ -364,6 +372,8 @@ interface VerticalHandProps {
   testId: string;
   label: string;
   describedBy?: string;
+  targetingLocked?: boolean;
+  lockedTitle?: string;
 }
 
 function VerticalHand({
@@ -379,6 +389,8 @@ function VerticalHand({
   testId,
   label,
   describedBy,
+  targetingLocked,
+  lockedTitle,
 }: VerticalHandProps) {
   const sizeRef = useRef<HTMLDivElement>(null);
   const ref = useForkRef(zoneRef, sizeRef);
@@ -407,12 +419,14 @@ function VerticalHand({
       <div
         ref={ref}
         data-testid={testId}
+        data-targeting-locked={targetingLocked ? 'true' : undefined}
+        title={lockedTitle}
         role={describedBy ? 'listbox' : 'group'}
         aria-multiselectable={describedBy ? true : undefined}
         aria-orientation={describedBy ? 'vertical' : undefined}
         aria-label={label}
         aria-describedby={describedBy}
-        className="absolute inset-x-0 bottom-0 top-16"
+        className={`absolute inset-x-0 bottom-0 top-16${targetingLocked ? ' opacity-70 cursor-not-allowed' : ''}`}
       >
         {positions.map((pos, i) => {
           const key = cardKey(i);

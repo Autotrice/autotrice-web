@@ -390,7 +390,8 @@
     "player": {
       "unknown": "Unknown player",
       "server": "The server",
-      "number": "Player {id}"
+      "number": "Player {id}",
+      "testPlayer": "{name} [test player]"
     },
     "card": {
       "unknown": "a card",

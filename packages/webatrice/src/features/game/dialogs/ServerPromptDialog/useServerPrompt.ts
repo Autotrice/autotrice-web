@@ -2,11 +2,15 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { games } from '@autotrice/data';
 import { useAppSelector } from '@app/store';
+import type { PromptResponseParams } from '@autotrice/sockatrice/generated';
 import { useWebClient } from '@autotrice/data/react';
 
 import { useLocalIdentity } from '../../hooks/useLocalIdentity';
+import { useTestPlayers } from '../../hooks/useTestPlayers';
 import { useGameId } from '../../components/ui/GameIdContext';
 import { useGameReadOnly } from '../../components/ui/GameReadOnlyContext';
+
+interface PromptResponseResult { onAccepted?: () => void; onRefused?: (responseCode: number) => void }
 
 /** The server prompt a card resolve is waiting on, plus who may answer it and the commands to do so. */
 export function useServerPrompt() {
@@ -18,8 +22,19 @@ export function useServerPrompt() {
   const prompt = state?.prompt;
   const timeReceived = state?.timeReceived ?? 0;
 
-  const isResponder = prompt != null && localPlayerId != null && prompt.responderPlayerId === localPlayerId;
-  const isCaster = prompt != null && localPlayerId != null && prompt.casterPlayerId === localPlayerId;
+  // Admin test players (Autotrice/autotrice#2325): the admin answers for every test player they control, whichever
+  // seat they act as at the moment, and the answer is sent as that test player.
+  const { controls: controlsTestPlayer, actingPlayerId, ownPlayerId } = useTestPlayers(gameId);
+  const mine = (playerId: number) => (localPlayerId != null && playerId === localPlayerId)
+    || (ownPlayerId != null && playerId === ownPlayerId) || controlsTestPlayer(playerId);
+  const isResponder = prompt != null && mine(prompt.responderPlayerId);
+  const isCaster = prompt != null && mine(prompt.casterPlayerId);
+  // The seat the answer or cancel is sent as: the responder or caster when it is one of the user's, else the own seat.
+  const answerSeat = prompt == null ? null : isResponder ? prompt.responderPlayerId : isCaster ? prompt.casterPlayerId : null;
+  const responder = useAppSelector((s) =>
+    gameId != null && prompt != null ? games.Selectors.getPlayer(s, gameId, prompt.responderPlayerId) : undefined);
+  // Set when the responder is a test player: the dialog says whom the admin answers for.
+  const testPlayerName = responder?.properties.testPlayer ? responder.properties.userInfo?.name ?? '' : undefined;
   // The server lets the responder or a judge answer; only they are sent the options.
   const canAnswer = !readOnly && prompt != null && (isResponder || (isJudge && prompt.options.length > 0));
   const canCancel = !readOnly && prompt != null && (isResponder || isCaster || isJudge);
@@ -29,16 +44,25 @@ export function useServerPrompt() {
       return undefined;
     }
     const promptId = prompt.promptId;
-    return {
-      answer: (option: number[], amount?: number[]) =>
-        webClient.request.game.promptResponse(gameId, { promptId, option, ...(amount ? { amount } : {}) }),
-      answerText: (text: string, result: { onAccepted?: () => void; onRefused?: (responseCode: number) => void }) =>
-        webClient.request.game.promptResponse(gameId, { promptId, text }, result),
-      cancel: () => webClient.request.game.promptResponse(gameId, { promptId, cancel: true }),
+    // Name the seat only when it is not the one commands act as anyway (the shown seat, localPlayerId).
+    const seat = answerSeat === localPlayerId || (answerSeat === null && actingPlayerId === undefined) ? undefined : answerSeat;
+    const send = (params: PromptResponseParams, result?: PromptResponseResult) => {
+      if (seat !== undefined) {
+        webClient.request.game.promptResponse(gameId, params, result, seat);
+      } else if (result) {
+        webClient.request.game.promptResponse(gameId, params, result);
+      } else {
+        webClient.request.game.promptResponse(gameId, params);
+      }
     };
-  }, [gameId, prompt, webClient]);
+    return {
+      answer: (option: number[], amount?: number[]) => send({ promptId, option, ...(amount ? { amount } : {}) }),
+      answerText: (text: string, result: PromptResponseResult) => send({ promptId, text }, result),
+      cancel: () => send({ promptId, cancel: true }),
+    };
+  }, [gameId, prompt, webClient, answerSeat, localPlayerId, actingPlayerId]);
 
-  return { gameId, prompt, timeReceived, canAnswer, canCancel, commands };
+  return { gameId, prompt, timeReceived, canAnswer, canCancel, commands, testPlayerName };
 }
 
 /** Whole seconds left before the server abandons the prompt, or undefined when it reports no deadline. */

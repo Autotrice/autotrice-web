@@ -123,6 +123,7 @@ export class SessionResponseImpl implements WebsocketTypes.ISessionResponse {
     serverIconHash?: string,
     supportsPlaymatArt?: boolean,
     artPacksUrl?: string,
+    supportsTestPlayers?: boolean,
   ): void {
     this.store.dispatch(
       ServerActions.updateInfo({
@@ -136,6 +137,7 @@ export class SessionResponseImpl implements WebsocketTypes.ISessionResponse {
           serverIconHash,
           supportsPlaymatArt,
           artPacksUrl,
+          supportsTestPlayers,
         },
       }),
     );

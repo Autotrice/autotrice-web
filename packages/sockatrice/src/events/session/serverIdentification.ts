@@ -33,6 +33,8 @@ export async function serverIdentification(info: Event_ServerIdentification): Pr
   const supportsPlaymatArt = info.supportsPlaymatArt ?? false;
   // Where the server's art packs are ([artpacks] url); empty when it announces none.
   const artPacksUrl = info.artPacksUrl ?? '';
+  // Admins may seat test players ([game] allow_test_players, Autotrice/autotrice#2325); off unless announced.
+  const supportsTestPlayers = info.supportsTestPlayers ?? false;
   const response = WebClient.instance.response;
 
   if (protocolVersion !== WebClient.instance.protocolVersion) {
@@ -146,5 +148,6 @@ export async function serverIdentification(info: Event_ServerIdentification): Pr
     serverIconHash,
     supportsPlaymatArt,
     artPacksUrl,
+    supportsTestPlayers,
   );
 }

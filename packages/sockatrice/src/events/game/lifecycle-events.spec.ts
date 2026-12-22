@@ -9,6 +9,7 @@ import { gameHostChanged } from './gameHostChanged';
 import { joinGame } from './joinGame';
 import { kicked } from './kicked';
 import { leaveGame } from './leaveGame';
+import { gameStateChanged } from './gameStateChanged';
 
 const meta = { gameId: 5, playerId: 2, context: null, secondsElapsed: 0, forcedByJudge: 0 };
 
@@ -39,6 +40,20 @@ describe('leaveGame event', () => {
     leaveGame(data, meta);
     expect(WebClient.instance.response.game.playerLeft).toHaveBeenCalledWith(5, 2, 1);
   });
+
+  it('acts as the own seat again when the test player acted as leaves', () => {
+    vi.mocked(WebClient.instance.protobuf.getActingPlayer).mockReturnValueOnce(2);
+    leaveGame({ reason: 1 }, meta);
+    expect(WebClient.instance.protobuf.setActingPlayer).toHaveBeenCalledWith(5, undefined);
+    expect(WebClient.instance.response.game.actingPlayerChanged).toHaveBeenCalledWith(5, undefined);
+  });
+
+  it('keeps the acting seat when another player leaves', () => {
+    vi.mocked(WebClient.instance.protobuf.getActingPlayer).mockReturnValueOnce(4);
+    leaveGame({ reason: 1 }, meta);
+    expect(WebClient.instance.protobuf.setActingPlayer).not.toHaveBeenCalled();
+    expect(WebClient.instance.response.game.actingPlayerChanged).not.toHaveBeenCalled();
+  });
 });
 
 describe('gameClosed event', () => {
@@ -65,5 +80,23 @@ describe('kicked event', () => {
     const badMeta = { ...meta, gameId: 0 };
     kicked({}, badMeta);
     expect(WebClient.instance.response.game.kicked).toHaveBeenCalledWith(0);
+  });
+});
+
+describe('gameStateChanged event and the acting seat (Autotrice/autotrice#2325)', () => {
+  const snapshot = (...ids: number[]) =>
+    ({ playerList: ids.map((playerId) => ({ properties: { playerId } })) }) as never;
+
+  it('acts as the own seat again when the snapshot lacks the acting test player', () => {
+    vi.mocked(WebClient.instance.protobuf.getActingPlayer).mockReturnValueOnce(7);
+    gameStateChanged(snapshot(1, 2), meta);
+    expect(WebClient.instance.protobuf.setActingPlayer).toHaveBeenCalledWith(5, undefined);
+    expect(WebClient.instance.response.game.actingPlayerChanged).toHaveBeenCalledWith(5, undefined);
+  });
+
+  it('keeps the acting seat while the snapshot has it', () => {
+    vi.mocked(WebClient.instance.protobuf.getActingPlayer).mockReturnValueOnce(2);
+    gameStateChanged(snapshot(1, 2), meta);
+    expect(WebClient.instance.protobuf.setActingPlayer).not.toHaveBeenCalled();
   });
 });

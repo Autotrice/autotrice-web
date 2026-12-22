@@ -206,4 +206,20 @@ describe('buildHandOrZoneCardMenu', () => {
 
     expect(tree(buildHandOrZoneCardMenu(makeArgs()))).not.toContain('Select Same Name');
   });
+
+  it('disables Play, Play Face Down, Cast Face Down, face plays, and flipside plays while targeting is locked', () => {
+    const items = buildHandOrZoneCardMenu(makeArgs({
+      targetingLocked: true,
+      onCastFaceDown: vi.fn(),
+      playFaceItems: [{ label: 'Play "Back"', onClick: vi.fn() }],
+    }));
+    for (const label of ['Play', 'Play Face Down', 'Cast Face Down (Morph/Disguise)', 'Play "Back"']) {
+      expect(find(items, label)).toMatchObject({
+        disabled: true,
+        disabledReason: 'Finish or skip targeting first',
+      });
+    }
+    expect(find(items, 'Move to').disabled).toBeUndefined();
+    expect(find(items, 'Draw arrow...').disabled).toBeUndefined();
+  });
 });

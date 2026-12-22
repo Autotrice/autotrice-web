@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ZoneName } from '@autotrice/sockatrice';
 
 import { cx } from '@app/utils';
 
@@ -13,11 +14,15 @@ import ServerPromptBanner from '../TurnBar/ServerPromptBanner';
 import RewindVoteBanner from '../TurnBar/RewindVoteBanner';
 import UndoResolveBanner from '../TurnBar/UndoResolveBanner';
 import { setPromptMode } from '../../hooks/boardInteractionMode';
+import { useGameAccess } from '../../hooks/useGameAccess';
+import { useOffBoardTargets } from '../../hooks/useOffBoardTargets';
 import type { PendingTarget } from '../../hooks/usePendingTarget';
+import { makeCardKey } from '../../utils/CardRegistry/CardRegistryContext';
 import { useGameId } from '../ui/GameIdContext';
 import { useGameReadOnly } from '../ui/GameReadOnlyContext';
 import { DecisionDockHost, useDecisionDock } from './DecisionDock';
 import { GAME_FOCUS_RING } from '../ui/focusRing';
+import OffBoardTargetStrip from '../ui/OffBoardTargetStrip/OffBoardTargetStrip';
 import { usePendingTargetContext } from '../ui/PendingTargetContext';
 
 /** The responder already has the floating prompt panel; this chip keeps the primary slot honest while it is open. */
@@ -51,31 +56,137 @@ const PICK_BUTTON_CLASS = cx(
   GAME_FOCUS_RING,
 );
 
-/** Controls for a multi-target arrow pick: its progress, Done once the minimum is in, and Skip. */
+/** Controls for an active arrow pick: prompt text, progress (multi/optional), off-board toggle/strip, Back/Next/Done, Clear, and Skip. */
 function TargetPickBar({ pick }: { pick: Extract<PendingTarget, { kind: 'arrow' }> }) {
   const { t } = useTranslation();
-  const { finish, cancel } = usePendingTargetContext();
+  const gameId = useGameId();
+  const { localPlayerId } = useGameAccess(gameId);
+  const { finish, cancel, clearPicked, nextSlot, backSlot } = usePendingTargetContext();
+  const offBoard = useOffBoardTargets(gameId, pick.targets ?? null, localPlayerId);
+  const slotCount = pick.slots?.length ?? 0;
+  const isMultiSlot = slotCount > 1;
+  const slotIndex = pick.slotIndex ?? 0;
+  const isLastSlot = !isMultiSlot || slotIndex >= slotCount - 1;
+  const sourceKey = makeCardKey(pick.source.playerId, pick.source.zone, pick.source.cardId);
+  const stripKey = isMultiSlot ? `${sourceKey}:${slotIndex}` : sourceKey;
+  const [stripState, setStripState] = useState<{ sourceKey: string; open: boolean } | null>(null);
+  const stripOpen = offBoard.totalCount > 0
+    && (stripState?.sourceKey === stripKey ? stripState.open : offBoard.autoOpen);
+
+  const hasGrave = offBoard.groups.some((g) => g.zone === ZoneName.GRAVE);
+  const hasExile = offBoard.groups.some((g) => g.zone === ZoneName.EXILE);
+  const offBoardLabel = hasGrave && hasExile
+    ? t('ActionRail.offBoardBoth', { count: offBoard.totalCount })
+    : hasExile
+      ? t('ActionRail.offBoardExile', { count: offBoard.totalCount })
+      : t('ActionRail.offBoardGraveyard', { count: offBoard.totalCount });
+
+  const isSingle = pick.min === 1 && pick.max === 1;
+  const promptText = pick.targets?.promptText?.trim() ?? '';
+  const card = pick.source.name;
+  let baseLabel: string;
+  if (promptText) {
+    baseLabel = card ? t('ActionRail.targetPrompt', { card, prompt: promptText }) : promptText;
+  } else if (isSingle) {
+    baseLabel = t('ActionRail.targetSingle', { card });
+  } else {
+    baseLabel = t('ActionRail.targetPick', { card });
+  }
+  const label = isMultiSlot
+    ? t('ActionRail.targetStep', { step: slotIndex + 1, total: slotCount, prompt: baseLabel })
+    : baseLabel;
+  const progress = !isSingle
+    ? (pick.min === 0
+      ? t('ActionRail.targetProgressUpTo', { picked: pick.picked, max: pick.max })
+      : t('ActionRail.targetProgress', { picked: pick.picked, max: pick.max }))
+    : null;
+  const clearDisabled = isMultiSlot ? pick.picked === 0 && slotIndex === 0 : pick.picked === 0;
   return (
-    <span
-      data-testid="target-pick-bar"
-      className="pointer-events-auto flex items-center gap-1 rounded-ui-md border border-accent/70 bg-bg-surface/95 p-1 shadow-lg"
-    >
-      <span className="flex h-7 items-center px-2 text-[12px] font-medium text-text-primary">
-        {t('ActionRail.targetPick', { card: pick.source.name, picked: pick.picked, min: pick.min, max: pick.max })}
-      </span>
-      <button
-        type="button"
-        data-testid="target-pick-done"
-        className={PICK_BUTTON_CLASS}
-        disabled={pick.picked < pick.min}
-        onClick={finish}
+    <div className="pointer-events-none flex min-w-0 max-w-full flex-col items-start gap-1.5">
+      {stripOpen && (
+        <OffBoardTargetStrip
+          pick={pick}
+          groups={offBoard.groups}
+          onClose={() => setStripState({ sourceKey: stripKey, open: false })}
+        />
+      )}
+      <span
+        data-testid="target-pick-bar"
+        className={cx(
+          'pointer-events-auto flex flex-wrap items-center gap-1 rounded-ui-md',
+          'border border-accent/70 bg-bg-surface/95 p-1 shadow-lg',
+        )}
       >
-        {t('ActionRail.targetDone')}
-      </button>
-      <button type="button" data-testid="target-pick-skip" className={PICK_BUTTON_CLASS} onClick={cancel}>
-        {t('ActionRail.targetSkip')}
-      </button>
-    </span>
+        <span className="flex h-7 items-center gap-2 px-2 text-[12px] font-medium text-text-primary">
+          <span data-testid="target-pick-prompt" className="truncate max-w-[440px]" title={label}>{label}</span>
+          {progress && (
+            <span data-testid="target-pick-progress" className="shrink-0 text-text-muted tabular-nums">
+              {progress}
+            </span>
+          )}
+        </span>
+        {offBoard.totalCount > 0 && (
+          <button
+            type="button"
+            data-testid="target-pick-offboard-toggle"
+            aria-expanded={stripOpen}
+            className={cx(
+              PICK_BUTTON_CLASS,
+              stripOpen && 'bg-accent/30 ring-1 ring-accent/70',
+            )}
+            onClick={() => setStripState({ sourceKey: stripKey, open: !stripOpen })}
+          >
+            {offBoardLabel}
+          </button>
+        )}
+        {isMultiSlot && slotIndex > 0 && (
+          <button
+            type="button"
+            data-testid="target-pick-back"
+            className={PICK_BUTTON_CLASS}
+            onClick={backSlot}
+          >
+            {t('ActionRail.targetBack')}
+          </button>
+        )}
+        {isMultiSlot && !isLastSlot && (
+          <button
+            type="button"
+            data-testid="target-pick-next"
+            className={PICK_BUTTON_CLASS}
+            disabled={pick.picked < pick.min}
+            onClick={nextSlot ?? finish}
+          >
+            {t('ActionRail.targetNext')}
+          </button>
+        )}
+        {(isMultiSlot ? isLastSlot : !isSingle) && (
+          <button
+            type="button"
+            data-testid="target-pick-done"
+            className={PICK_BUTTON_CLASS}
+            disabled={pick.picked < pick.min}
+            onClick={finish}
+          >
+            {t('ActionRail.targetDone')}
+          </button>
+        )}
+        {(isMultiSlot || !isSingle) && (
+          <button
+            type="button"
+            data-testid="target-pick-clear"
+            className={PICK_BUTTON_CLASS}
+            disabled={clearDisabled}
+            onClick={clearPicked}
+          >
+            {t('ActionRail.targetClear')}
+          </button>
+        )}
+        <button type="button" data-testid="target-pick-skip" className={PICK_BUTTON_CLASS} onClick={cancel}>
+          {t('ActionRail.targetSkip')}
+        </button>
+      </span>
+    </div>
   );
 }
 
@@ -128,7 +239,7 @@ export default function ActionRail() {
   const playerDecisionDue = !readOnly && (dock?.hasPlayerInitiated ?? false);
   const showDock = hasPrompt ? playerDecisionDue : dockSize > 0;
   const { pending } = usePendingTargetContext();
-  const arrowPick = pending?.kind === 'arrow' && pending.max > 1 ? pending : null;
+  const arrowPick = pending?.kind === 'arrow' ? pending : null;
   let primary = null;
   if (hasPrompt) {
     const promptItem = canAnswer && !readOnly ? <PromptResponderChip /> : <ServerPromptBanner inline />;

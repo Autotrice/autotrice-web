@@ -5,6 +5,7 @@ import { AlertTriangle } from 'lucide-react';
 import type { CardAbility } from '@autotrice/sockatrice';
 import { usePushToast } from '@app/components';
 
+import { isTargetingStackLocked, useIsTargetingStackLocked } from '../../../hooks/boardInteractionMode';
 import { useActivateAbilityCommands } from '../../ui/GameBoardCell/useActivateAbilityCommands';
 import { useGameDialogsContext } from '../../ui/GameDialogsContext';
 import { abilityHasNonTapCost } from '../../ui/PlayerBoard/useTapActivatedAbility';
@@ -88,6 +89,7 @@ export function useActivateEntries({
   const { t } = useTranslation();
   const pushToast = usePushToast();
   const commands = useActivateAbilityCommands(gameId);
+  const targetingLocked = useIsTargetingStackLocked(gameId);
   const { openPrompt } = useGameDialogsContext();
 
   const name = target && !target.faceDown && Number.isFinite(target.cardId) ? target.name : '';
@@ -99,6 +101,9 @@ export function useActivateEntries({
 
   const activate = useCallback(
     (cardId: number, ability: CardAbility, payCost: boolean, x?: number) => {
+      if (isTargetingStackLocked(gameId)) {
+        return;
+      }
       commands?.activateAbility({
         cardId,
         abilityIndex: ability.index,
@@ -121,11 +126,14 @@ export function useActivateEntries({
       });
       onDone();
     },
-    [commands, name, onDone, pushToast, t],
+    [commands, gameId, name, onDone, pushToast, t],
   );
 
   const askXThenActivate = useCallback(
     (cardId: number, ability: CardAbility) => {
+      if (isTargetingStackLocked(gameId)) {
+        return;
+      }
       onDone();
       openPrompt(xCostPrompt(t, {
         cardName: name,
@@ -133,30 +141,38 @@ export function useActivateEntries({
         onSubmit: (x) => activate(cardId, ability, true, x),
       }));
     },
-    [activate, name, onDone, openPrompt, t],
+    [activate, gameId, name, onDone, openPrompt, t],
   );
 
   return useMemo(() => {
     if (!enabled || !target || !abilities) {
       return [];
     }
+    const lockProps = targetingLocked
+      ? { disabled: true, disabledReason: t('CardMenu.targetingLocked') }
+      : {};
     return activatableAbilities(abilities).flatMap((ability) => {
       const text = ability.text || ability.cost || String(ability.index);
       // A cost beyond tapping is charged by the server only when asked (payCost), as for hand and cycle entries.
       if (!abilityHasNonTapCost(ability.cost) || LOYALTY_ONLY_COST.test(ability.cost.trim())) {
-        return [{ label: t('CardMenu.activateAbility', { text }), onClick: () => activate(target.cardId, ability, false) }];
+        return [{
+          label: t('CardMenu.activateAbility', { text }),
+          ...lockProps,
+          onClick: () => activate(target.cardId, ability, false),
+        }];
       }
       // With X in the mana cost the server needs the value: ask for it before sending (Command_ActivateAbility.x).
       const payCost = costHasXMana(ability.cost)
         ? () => askXThenActivate(target.cardId, ability)
         : () => activate(target.cardId, ability, true);
       return [
-        { label: t('CardMenu.activateAbility', { text }), onClick: payCost },
+        { label: t('CardMenu.activateAbility', { text }), ...lockProps, onClick: payCost },
         {
           label: t('CardMenu.activateAbilityUnpaid', { text }),
+          ...lockProps,
           onClick: () => activate(target.cardId, ability, false),
         },
       ];
     });
-  }, [enabled, target, abilities, activate, askXThenActivate, t]);
+  }, [enabled, target, abilities, activate, askXThenActivate, targetingLocked, t]);
 }

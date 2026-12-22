@@ -4,6 +4,7 @@ import {
   describeBuild,
   formatVersion,
   parseBuildInfo,
+  parseRecentCommits,
   releaseNotesUrl,
   resetBuildInfoCache,
   useBuildInfo,
@@ -13,7 +14,7 @@ import {
 
 const SHA = 'adfdc6a5d46f6f967474408318511f2ef5fb0664';
 const info = (patch: Partial<BuildInfo>): BuildInfo => ({
-  commit: SHA, version: null, channel: null, codename: null, releaseTag: null, ...patch,
+  commit: SHA, version: null, channel: null, codename: null, releaseTag: null, recentCommits: [], ...patch,
 });
 
 describe('build info formatting', () => {
@@ -48,6 +49,28 @@ describe('build info formatting', () => {
     expect(parseBuildInfo({ commit: SHA, version: null, channel: 'weird', codename: '' })).toEqual(info({}));
     expect(parseBuildInfo({})).toBeNull();
     expect(parseBuildInfo('nope')).toBeNull();
+  });
+
+  test('parses the recent commits (#650) defensively', () => {
+    const other = 'B'.repeat(40);
+    expect(parseBuildInfo({
+      commit: SHA,
+      recentCommits: [
+        { sha: SHA, date: '2026-12-21', subject: 'feat: one' },
+        { sha: other, date: 'yesterday', subject: ' fix: two ' },
+        { sha: 'abc', subject: 'short sha' },
+        { sha: SHA, subject: '' },
+        null,
+        'junk',
+      ],
+    })?.recentCommits).toEqual([
+      { sha: SHA, date: '2026-12-21', subject: 'feat: one' },
+      { sha: 'b'.repeat(40), date: null, subject: 'fix: two' },
+    ]);
+    expect(parseBuildInfo({ commit: SHA })?.recentCommits).toEqual([]);
+    expect(parseRecentCommits({ sha: SHA })).toEqual([]);
+    const many = Array.from({ length: 50 }, () => ({ sha: SHA, subject: 'x' }));
+    expect(parseRecentCommits(many)).toHaveLength(20);
   });
 });
 

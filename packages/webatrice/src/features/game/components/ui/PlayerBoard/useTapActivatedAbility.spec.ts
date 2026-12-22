@@ -2,6 +2,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { CardAbility, CardSupport } from '@autotrice/sockatrice';
 
+import { setTargetingMode } from '../../../hooks/boardInteractionMode';
 import type { ActivateAbilityCommands } from '../GameBoardCell/useActivateAbilityCommands';
 import type { BattlefieldCardViewModel } from './playerBoard.types';
 import {
@@ -192,5 +193,27 @@ describe('useTapActivatedAbility', () => {
       );
     });
     expect(queryCardSupport).not.toHaveBeenCalled();
+  });
+
+  it('does not query or invoke non-mana tap-activated abilities while arrow targeting is active', () => {
+    setTargetingMode(7, 'arrow');
+    try {
+      const queryCardSupport = vi.fn();
+      const activateAbility = vi.fn();
+      const { result } = renderHook(() => useTapActivatedAbility({
+        isSelf: true,
+        enabled: true,
+        gameId: 7,
+        queryCardSupport,
+        activateAbilityCommands: { activateAbility },
+      }));
+      act(() => {
+        result.current.onTapCards([makeCard('10', 'Test Keeper')]);
+      });
+      expect(queryCardSupport).not.toHaveBeenCalled();
+      expect(activateAbility).not.toHaveBeenCalled();
+    } finally {
+      setTargetingMode(7, null);
+    }
   });
 });

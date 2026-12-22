@@ -89,6 +89,12 @@ describe('gameJoined', () => {
     gameJoined(data);
     expect(WebClient.instance.response.session.gameJoined).toHaveBeenCalledWith(data);
   });
+
+  it('starts the joined game at the own seat (no test player acted as)', () => {
+    const data = create(Event_GameJoinedSchema, { playerId: 1, gameInfo: { gameId: 9 } });
+    gameJoined(data);
+    expect(WebClient.instance.protobuf.setActingPlayer).toHaveBeenCalledWith(9, undefined);
+  });
 });
 
 describe('notifyUser', () => {
@@ -420,7 +426,7 @@ describe('serverIdentification', () => {
     expect(SessionCmds.updateStatus).toHaveBeenCalledWith(StatusEnum.LOGGING_IN, 'Logging In...');
     expect(SessionCmds.login).toHaveBeenCalledWith(expect.objectContaining({ userName: 'alice' }), 'pw');
     expect(WebClient.instance.response.session.updateInfo).toHaveBeenCalledWith(
-      'TestServer', '1.0', false, undefined, false, false, '', false, '',
+      'TestServer', '1.0', false, undefined, false, false, '', false, '', false,
     );
   });
 
@@ -540,7 +546,7 @@ describe('serverIdentification', () => {
     serverIdentification(makeInfo());
     expect(WebClient.instance.serverSupportsPasswordHash).toBe(true);
     expect(WebClient.instance.response.session.updateInfo).toHaveBeenCalledWith(
-      'TestServer', '1.0', true, undefined, false, false, '', false, '',
+      'TestServer', '1.0', true, undefined, false, false, '', false, '', false,
     );
   });
 
@@ -575,7 +581,7 @@ describe('serverIdentification', () => {
       serverIdentification(makeInfo({ serverOptions: 1 }));
       expect(WebClient.instance.serverSupportsPasswordHash).toBe(true);
       expect(WebClient.instance.response.session.updateInfo).toHaveBeenCalledWith(
-        'TestServer', '1.0', true, undefined, false, false, '', false, '',
+        'TestServer', '1.0', true, undefined, false, false, '', false, '', false,
       );
     });
   });
@@ -584,7 +590,15 @@ describe('serverIdentification', () => {
     (consumePendingOptions as Mock).mockReturnValue(makeLoginOptions());
     serverIdentification(makeInfo({ artPacksUrl: 'https://game.example/art-packs/' }));
     expect(WebClient.instance.response.session.updateInfo).toHaveBeenLastCalledWith(
-      'TestServer', '1.0', false, undefined, false, false, '', false, 'https://game.example/art-packs/',
+      'TestServer', '1.0', false, undefined, false, false, '', false, 'https://game.example/art-packs/', false,
+    );
+  });
+
+  it('passes on whether admins may seat test players (Autotrice/autotrice#2325)', () => {
+    (consumePendingOptions as Mock).mockReturnValue(makeLoginOptions());
+    serverIdentification(makeInfo({ supportsTestPlayers: true }));
+    expect(WebClient.instance.response.session.updateInfo).toHaveBeenLastCalledWith(
+      'TestServer', '1.0', false, undefined, false, false, '', false, '', true,
     );
   });
 
@@ -592,12 +606,12 @@ describe('serverIdentification', () => {
     (consumePendingOptions as Mock).mockReturnValue(makeLoginOptions());
     serverIdentification(makeInfo({ supportsCardEffectAutomation: false }));
     expect(WebClient.instance.response.session.updateInfo).toHaveBeenLastCalledWith(
-      'TestServer', '1.0', false, false, false, false, '', false, '',
+      'TestServer', '1.0', false, false, false, false, '', false, '', false,
     );
     (consumePendingOptions as Mock).mockReturnValue(makeLoginOptions());
     serverIdentification(makeInfo({ supportsCardEffectAutomation: true }));
     expect(WebClient.instance.response.session.updateInfo).toHaveBeenLastCalledWith(
-      'TestServer', '1.0', false, true, false, false, '', false, '',
+      'TestServer', '1.0', false, true, false, false, '', false, '', false,
     );
   });
 
@@ -605,7 +619,7 @@ describe('serverIdentification', () => {
     (consumePendingOptions as Mock).mockReturnValue(makeLoginOptions());
     serverIdentification(makeInfo({ supportsProxyArt: true }));
     expect(WebClient.instance.response.session.updateInfo).toHaveBeenLastCalledWith(
-      'TestServer', '1.0', false, undefined, true, false, '', false, '',
+      'TestServer', '1.0', false, undefined, true, false, '', false, '', false,
     );
   });
 
@@ -622,6 +636,7 @@ describe('serverIdentification', () => {
       '',
       true,
       '',
+      false,
     );
   });
 
@@ -638,6 +653,7 @@ describe('serverIdentification', () => {
       'abc123',
       false,
       '',
+      false,
     );
   });
 
@@ -645,7 +661,7 @@ describe('serverIdentification', () => {
     (consumePendingOptions as Mock).mockReturnValue(makeLoginOptions());
     serverIdentification(makeInfo());
     expect(WebClient.instance.response.session.updateInfo).toHaveBeenCalledWith(
-      'TestServer', '1.0', false, undefined, false, false, '', false, '',
+      'TestServer', '1.0', false, undefined, false, false, '', false, '', false,
     );
   });
 

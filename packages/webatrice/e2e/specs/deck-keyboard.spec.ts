@@ -15,8 +15,7 @@ import { navRailLink } from '../pages';
 // pinned 3.0 release the spec stops after the save.
 const SERVER_IS_3_1 = /master|3\.1/.test(process.env.SERVATRICE_IMAGE ?? '');
 
-test('create, fill, save and share a deck with the keyboard only', async ({ browserName, page }) => {
-  test.fixme(browserName === 'webkit', 'Fails only in WebKit: Autotrice/autotrice-web#585');
+test('create, fill, save and share a deck with the keyboard only', async ({ page }) => {
   test.setTimeout(120_000);
   await registerAndReachRooms(page);
   await navRailLink(page, 'Decks').click();

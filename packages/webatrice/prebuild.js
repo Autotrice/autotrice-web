@@ -2,6 +2,7 @@ const fse = require('fs-extra');
 const path = require('path');
 const util = require('util');
 const exec = util.promisify(require('child_process').exec);
+const { getRecentCommits } = require('./scripts/recent-commits.cjs');
 
 const ROOT_DIR = './src';
 const PUBLIC_DIR = './public';
@@ -32,11 +33,18 @@ const i18nOnly = process.argv.indexOf('-i18nOnly') > -1;
 // version is the semantic version, a pre-release (X.Y.Z-beta.N, X.Y.Z-dev.N) between prod releases, or null where
 // none applies (local builds, branch previews). The release workflow passes it in AUTOTRICE_VERSION; Cloudflare
 // Pages builds of develop and main compute it from git. Deploying to prod rewrites it to X.Y.Z with the codename.
+// recentCommits (#650) lists the build's last commits ({ sha, date, subject }, newest first) so the client can show
+// what changed; it is empty without git metadata and short in a shallow clone.
 async function createVersionFile() {
   try {
     const commit = await getCommitHash();
     await fse.outputFile(versionFile, `${commit}\n`);
-    await fse.outputFile(buildInfoFile, `${JSON.stringify({ commit, ...(await getAppVersion()), codename: null }, null, 2)}\n`);
+    await fse.outputFile(buildInfoFile, `${JSON.stringify({
+      commit,
+      ...(await getAppVersion()),
+      codename: null,
+      recentCommits: await getRecentCommits({ cwd: __dirname }),
+    }, null, 2)}\n`);
   } catch (e) {
     console.error(e);
     process.exitCode = 1;

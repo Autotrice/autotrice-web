@@ -1,6 +1,7 @@
 import { create } from '@bufbuild/protobuf';
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { Phase } from '@autotrice/data';
+import { makeCard } from '@autotrice/data/testing';
 import { ZoneName, type GameCommands } from '@autotrice/sockatrice';
 import {
   ServerInfo_CombatSchema,
@@ -12,6 +13,8 @@ import { createMockWebClient, renderWithProviders } from '../../../../__test-uti
 import { buildSeatGameState } from '../../__test-utils__/seatFixtures';
 import { createPendingPointerStore } from '../../hooks/pendingPointerStore';
 import type { PendingTarget, PendingTargetPicker } from '../../hooks/usePendingTarget';
+import type { ValidTargets } from '../../hooks/useValidTargets';
+import { makeCardKey } from '../../utils/CardRegistry/CardRegistryContext';
 import ServerPromptDialog from '../../dialogs/ServerPromptDialog/ServerPromptDialog';
 import { GameIdProvider } from '../ui/GameIdContext';
 import { GameReadOnlyProvider } from '../ui/GameReadOnlyContext';
@@ -31,6 +34,13 @@ interface RailOptions {
   readOnly?: boolean;
   defending?: boolean;
   pending?: PendingTarget | null;
+  seats?: Array<{
+    playerId: number;
+    name: string;
+    table?: ReturnType<typeof makeCard>[];
+    grave?: ReturnType<typeof makeCard>[];
+    exile?: ReturnType<typeof makeCard>[];
+  }>;
   decisions?: Array<{
     label: string;
     order?: number;
@@ -73,6 +83,9 @@ function pickerStub(pending: PendingTarget | null): PendingTargetPicker {
     startArrow: vi.fn(),
     startAttach: vi.fn(),
     cancel: vi.fn(),
+    clearPicked: vi.fn(),
+    nextSlot: vi.fn(),
+    backSlot: vi.fn(),
     finish: vi.fn(),
     pick: vi.fn(() => false),
     pickArrowAt: vi.fn(() => false),
@@ -83,7 +96,7 @@ function pickerStub(pending: PendingTarget | null): PendingTargetPicker {
 function renderRail(opts: RailOptions = {}) {
   const preloadedState = buildSeatGameState({
     localPlayerId: 1,
-    seats: [{ playerId: 1, name: 'Alice' }, { playerId: 2, name: 'Bob' }],
+    seats: opts.seats ?? [{ playerId: 1, name: 'Alice' }, { playerId: 2, name: 'Bob' }],
   });
   const game = preloadedState.games.games[1];
   game.started = true;
@@ -142,13 +155,34 @@ function renderRail(opts: RailOptions = {}) {
 
 const primary = () => screen.getByTestId('action-rail-primary');
 
-const arrowPick = (picked: number, min = 2, max = 3): PendingTarget => ({
-  kind: 'arrow',
-  source: { playerId: 1, zone: ZoneName.STACK, cardId: 50, name: 'Bolt' },
-  min,
-  max,
-  picked,
-});
+const arrowPick = (
+  picked: number,
+  min = 2,
+  max = 3,
+  promptText = '',
+): PendingTarget => {
+  const targets: ValidTargets | undefined = promptText
+    ? {
+      cardKeys: new Set(),
+      unknownCardKeys: new Set(),
+      playerKeys: new Set(),
+      wardCostsByCardKey: new Map(),
+      minTargets: min,
+      maxTargets: max,
+      promptText,
+      targetZones: [],
+      allowDuplicateTargets: false,
+    }
+    : undefined;
+  return {
+    kind: 'arrow',
+    source: { playerId: 1, zone: ZoneName.STACK, cardId: 50, name: 'Bolt' },
+    min,
+    max,
+    picked,
+    ...(targets ? { targets } : {}),
+  };
+};
 
 const NONE_MANA = { w: 0, u: 0, b: 0, r: 0, g: 0, c: 0 };
 
@@ -436,29 +470,273 @@ describe('ActionRail', () => {
     expect(onChoose).toHaveBeenCalledWith(0);
   });
 
-  it('shows a multi-target pick with Done disabled below the minimum', () => {
+  it('shows a multi-target pick with Done disabled below the minimum and Clear disabled at zero', () => {
     renderRail({ pending: arrowPick(1) });
     expect(screen.getByTestId('target-pick-bar')).toBeInTheDocument();
     expect(screen.getByTestId('target-pick-done')).toBeDisabled();
+    expect(screen.getByTestId('target-pick-clear')).toBeEnabled();
+    expect(screen.getByTestId('target-pick-progress')).toHaveTextContent('ActionRail.targetProgress');
+    cleanup();
+    renderRail({ pending: arrowPick(0) });
+    expect(screen.getByTestId('target-pick-clear')).toBeDisabled();
   });
 
-  it('enables Done at the minimum, finishes on Done and cancels on Skip', () => {
+  it('enables Done at the minimum, finishes on Done, clears on Clear, and cancels on Skip', () => {
     const { picker } = renderRail({ pending: arrowPick(2) });
     const done = screen.getByTestId('target-pick-done');
     expect(done).toBeEnabled();
     fireEvent.click(done);
     expect(picker.finish).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByTestId('target-pick-clear'));
+    expect(picker.clearPicked).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByTestId('target-pick-skip'));
     expect(picker.cancel).toHaveBeenCalledTimes(1);
   });
 
-  it('shows no target bar for a single-target pick', () => {
+  it('shows a single-target pick with prompt text and Skip only', () => {
+    const { picker } = renderRail({ pending: arrowPick(0, 1, 1, 'Choose target creature') });
+    expect(screen.getByTestId('target-pick-bar')).toBeInTheDocument();
+    expect(screen.getByTestId('target-pick-prompt')).toHaveTextContent('ActionRail.targetPrompt');
+    expect(screen.queryByTestId('target-pick-done')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('target-pick-clear')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('target-pick-progress')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('target-pick-skip'));
+    expect(picker.cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('falls back to i18n prompt when promptText is empty on a single-target pick', () => {
     renderRail({ pending: arrowPick(0, 1, 1) });
-    expect(screen.queryByTestId('target-pick-bar')).not.toBeInTheDocument();
+    expect(screen.getByTestId('target-pick-prompt')).toHaveTextContent('ActionRail.targetSingle');
+  });
+
+  it('shows optional targets (min 0) with up-to progress, Done, Clear, and Skip', () => {
+    renderRail({ pending: arrowPick(0, 0, 3, 'Choose up to 3 creatures') });
+    expect(screen.getByTestId('target-pick-bar')).toBeInTheDocument();
+    expect(screen.getByTestId('target-pick-prompt')).toHaveTextContent('ActionRail.targetPrompt');
+    expect(screen.getByTestId('target-pick-progress')).toHaveTextContent('ActionRail.targetProgressUpTo');
+    expect(screen.getByTestId('target-pick-done')).toBeEnabled();
+    expect(screen.getByTestId('target-pick-clear')).toBeDisabled();
+    expect(screen.getByTestId('target-pick-skip')).toBeEnabled();
   });
 
   it('shows no target bar when read-only', () => {
     renderRail({ pending: arrowPick(1), readOnly: true });
     expect(screen.queryByTestId('target-pick-bar')).not.toBeInTheDocument();
+  });
+
+  describe('Multi-slot target stepping', () => {
+    const makeSlot = (promptText: string, min = 1, max = 1, cardKeys: string[] = []): ValidTargets => ({
+      cardKeys: new Set(cardKeys),
+      unknownCardKeys: new Set(),
+      playerKeys: new Set(),
+      wardCostsByCardKey: new Map(),
+      minTargets: min,
+      maxTargets: max,
+      promptText,
+      targetZones: [],
+      allowDuplicateTargets: false,
+      targetUnique: false,
+    });
+
+    it('renders Step label with Next (disabled below min), Clear, and Skip on slot 0', () => {
+      const slot0 = makeSlot('First', 1, 2);
+      const slot1 = makeSlot('Second', 1, 1);
+      const { picker } = renderRail({
+        pending: {
+          kind: 'arrow',
+          source: { playerId: 1, zone: ZoneName.STACK, cardId: 50, name: 'Charm' },
+          min: 1,
+          max: 2,
+          picked: 0,
+          targets: slot0,
+          slots: [slot0, slot1],
+          slotIndex: 0,
+          slotPickedKeys: [new Set(), new Set()],
+        },
+      });
+      expect(screen.getByTestId('target-pick-prompt')).toHaveTextContent('ActionRail.targetStep');
+      expect(screen.queryByTestId('target-pick-back')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('target-pick-done')).not.toBeInTheDocument();
+      expect(screen.getByTestId('target-pick-next')).toBeDisabled();
+      expect(screen.getByTestId('target-pick-clear')).toBeDisabled();
+      fireEvent.click(screen.getByTestId('target-pick-skip'));
+      expect(picker.cancel).toHaveBeenCalledTimes(1);
+    });
+
+    it('enables Back, Next on a middle slot, and invokes backSlot/nextSlot/clearPicked', () => {
+      const slot0 = makeSlot('First', 1, 1);
+      const slot1 = makeSlot('Second', 1, 2);
+      const slot2 = makeSlot('Third', 1, 1);
+      const { picker } = renderRail({
+        pending: {
+          kind: 'arrow',
+          source: { playerId: 1, zone: ZoneName.STACK, cardId: 50, name: 'Charm' },
+          min: 1,
+          max: 2,
+          picked: 1,
+          targets: slot1,
+          slots: [slot0, slot1, slot2],
+          slotIndex: 1,
+          slotPickedKeys: [new Set(['2-table-1']), new Set(['2-table-2']), new Set()],
+        },
+      });
+      const back = screen.getByTestId('target-pick-back');
+      const next = screen.getByTestId('target-pick-next');
+      const clear = screen.getByTestId('target-pick-clear');
+      expect(back).toBeEnabled();
+      expect(next).toBeEnabled();
+      expect(clear).toBeEnabled();
+      expect(screen.queryByTestId('target-pick-done')).not.toBeInTheDocument();
+
+      fireEvent.click(back);
+      expect(picker.backSlot).toHaveBeenCalledTimes(1);
+      fireEvent.click(next);
+      expect(picker.nextSlot).toHaveBeenCalledTimes(1);
+      fireEvent.click(clear);
+      expect(picker.clearPicked).toHaveBeenCalledTimes(1);
+    });
+
+    it('renders Back, Done, and enabled Clear on the last slot even when picked is 0', () => {
+      const slot0 = makeSlot('First', 1, 1);
+      const slot1 = makeSlot('Second', 1, 1);
+      const { picker } = renderRail({
+        pending: {
+          kind: 'arrow',
+          source: { playerId: 1, zone: ZoneName.STACK, cardId: 50, name: 'Charm' },
+          min: 1,
+          max: 1,
+          picked: 0,
+          targets: slot1,
+          slots: [slot0, slot1],
+          slotIndex: 1,
+          slotPickedKeys: [new Set(['2-table-1']), new Set()],
+        },
+      });
+      expect(screen.getByTestId('target-pick-back')).toBeEnabled();
+      expect(screen.queryByTestId('target-pick-next')).not.toBeInTheDocument();
+      expect(screen.getByTestId('target-pick-done')).toBeDisabled();
+      expect(screen.getByTestId('target-pick-clear')).toBeEnabled();
+      fireEvent.click(screen.getByTestId('target-pick-back'));
+      expect(picker.backSlot).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('Off-board target picker strip', () => {
+    const seats = [
+      {
+        playerId: 1,
+        name: 'Alice',
+        table: [makeCard({ id: 101, name: 'Grizzly Bears' })],
+        grave: [makeCard({ id: 10, name: 'Snapcaster Mage' })],
+        exile: [makeCard({ id: 11, name: 'Eternal Scourge' })],
+      },
+      { playerId: 2, name: 'Bob' },
+    ];
+
+    const pickWithTargets = (
+      cardId: number,
+      cardKeys: string[],
+      min = 1,
+      max = 1,
+    ): PendingTarget => ({
+      kind: 'arrow',
+      source: { playerId: 1, zone: ZoneName.STACK, cardId, name: 'Spell' },
+      min,
+      max,
+      picked: 0,
+      targets: {
+        cardKeys: new Set(cardKeys),
+        unknownCardKeys: new Set(),
+        playerKeys: new Set(),
+        wardCostsByCardKey: new Map(),
+        minTargets: min,
+        maxTargets: max,
+        promptText: '',
+        targetZones: [],
+        allowDuplicateTargets: false,
+      },
+    });
+
+    it('auto-opens when only graveyard targets exist and toggles closed/open', () => {
+      renderRail({
+        seats,
+        pending: pickWithTargets(50, [makeCardKey(1, ZoneName.GRAVE, 10)]),
+      });
+      const toggle = screen.getByTestId('target-pick-offboard-toggle');
+      expect(toggle).toHaveTextContent('ActionRail.offBoardGraveyard');
+      expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      expect(screen.getByTestId('offboard-target-strip')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByTestId('offboard-target-strip-close'));
+      expect(screen.queryByTestId('offboard-target-strip')).not.toBeInTheDocument();
+      expect(toggle).toHaveAttribute('aria-expanded', 'false');
+
+      fireEvent.click(toggle);
+      expect(screen.getByTestId('offboard-target-strip')).toBeInTheDocument();
+      expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('starts collapsed when on-board targets also exist and shows Graveyard / Exile label', () => {
+      renderRail({
+        seats,
+        pending: pickWithTargets(50, [
+          makeCardKey(1, ZoneName.TABLE, 101),
+          makeCardKey(1, ZoneName.GRAVE, 10),
+          makeCardKey(1, ZoneName.EXILE, 11),
+        ]),
+      });
+      const toggle = screen.getByTestId('target-pick-offboard-toggle');
+      expect(toggle).toHaveTextContent('ActionRail.offBoardBoth');
+      expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.queryByTestId('offboard-target-strip')).not.toBeInTheDocument();
+
+      fireEvent.click(toggle);
+      expect(screen.getByTestId('offboard-target-strip')).toBeInTheDocument();
+    });
+
+    it('shows exile-only label when only exile targets exist', () => {
+      renderRail({
+        seats,
+        pending: pickWithTargets(50, [makeCardKey(1, ZoneName.EXILE, 11)]),
+      });
+      expect(screen.getByTestId('target-pick-offboard-toggle')).toHaveTextContent('ActionRail.offBoardExile');
+      expect(screen.getByTestId('offboard-target-strip')).toBeInTheDocument();
+    });
+
+    it('resets open/collapsed state to autoOpen when a new pick source starts', () => {
+      const preloadedState = buildSeatGameState({ localPlayerId: 1, seats });
+      const firstPicker = pickerStub(pickWithTargets(50, [makeCardKey(1, ZoneName.GRAVE, 10)]));
+      const { rerender } = renderWithProviders(
+        <GameIdProvider value={1}>
+          <GameReadOnlyProvider value={false}>
+            <PendingTargetProvider value={firstPicker}>
+              <DecisionDockProvider>
+                <ActionRail />
+              </DecisionDockProvider>
+            </PendingTargetProvider>
+          </GameReadOnlyProvider>
+        </GameIdProvider>,
+        { preloadedState, webClient: createMockWebClient() },
+      );
+
+      expect(screen.getByTestId('offboard-target-strip')).toBeInTheDocument();
+      fireEvent.click(screen.getByTestId('offboard-target-strip-close'));
+      expect(screen.queryByTestId('offboard-target-strip')).not.toBeInTheDocument();
+
+      const secondPicker = pickerStub(pickWithTargets(51, [makeCardKey(1, ZoneName.GRAVE, 10)]));
+      rerender(
+        <GameIdProvider value={1}>
+          <GameReadOnlyProvider value={false}>
+            <PendingTargetProvider value={secondPicker}>
+              <DecisionDockProvider>
+                <ActionRail />
+              </DecisionDockProvider>
+            </PendingTargetProvider>
+          </GameReadOnlyProvider>
+        </GameIdProvider>,
+      );
+
+      expect(screen.getByTestId('offboard-target-strip')).toBeInTheDocument();
+    });
   });
 });

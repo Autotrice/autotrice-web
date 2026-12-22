@@ -183,7 +183,7 @@ describe('activation failures', () => {
     });
     expect(getWebClient().serverSupportsPasswordHash).toBe(true);
     expect(getMockResponse().session.updateInfo).toHaveBeenCalledExactlyOnceWith(
-      'TestServer', '2.8.0', true, undefined, false, false, '', false, '',
+      'TestServer', '2.8.0', true, undefined, false, false, '', false, '', false,
     );
     const { value } = findLastSessionCommand(Data.Command_RequestPasswordSalt_ext);
     expect({ ...value }).toEqual({ $typeName: value.$typeName, userName: 'alice' });
