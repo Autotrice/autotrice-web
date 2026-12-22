@@ -506,6 +506,27 @@ describe('left-click is the default', () => {
     expect(hook.result.current.controller.session).toBeNull();
   });
 
+  it('opens the menu for a lone option its source marks confirm-only, and commits nothing on the click', () => {
+    const onCommit = vi.fn();
+    const undo: RadialOption = { id: 'undo-mana', label: 'Undo', icon: 'u', chip: true };
+    const hook = renderHook(() => useRadialGestures({ enabled: true, moreLabel: 'More' }));
+    act(() => {
+      hook.result.current.registry.register({
+        options: () => [undo],
+        onCommit,
+        confirmOption: (option) => option.id === 'undo-mana',
+      });
+    });
+    const card = cardElement(LAND_ID);
+    let claimed = false;
+    act(() => {
+      claimed = hook.result.current.claimCardClick({ target: card, clientX: CENTER.x, clientY: CENTER.y });
+    });
+    expect(claimed).toBe(true);
+    expect(onCommit).not.toHaveBeenCalled();
+    expect(hook.result.current.controller.session?.options).toEqual([undo]);
+  });
+
   it('claims the click but sends nothing for a single disabled option', () => {
     const onCommit = vi.fn();
     const hook = renderHook(() => useRadialGestures({ enabled: true, moreLabel: 'More' }));

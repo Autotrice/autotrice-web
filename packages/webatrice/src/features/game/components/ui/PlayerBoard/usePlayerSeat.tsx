@@ -68,7 +68,7 @@ import { AlertTriangle } from 'lucide-react';
 import { useTapActivatedAbility } from './useTapActivatedAbility';
 import { useSagaOffers } from './useSagaOffers';
 import { useLandSearch } from './useLandSearch';
-import { useLandRadialMana } from '../RadialMenu/lands';
+import { createManaRadialSource, useLandRadialMana } from '../RadialMenu/lands';
 import { useRegisterRadialSource } from '../RadialMenu/activation/RadialGestureContext';
 import type { RadialCardRef, RadialSource } from '../RadialMenu/activation/radialSources';
 
@@ -237,6 +237,10 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     queryCardSupport,
     landManaContext,
   );
+  const manaStepKey = useAppSelector((state) => {
+    const game = gameId != null ? games.Selectors.getGame(state, gameId) : undefined;
+    return `${game?.turnNumber ?? ''}:${game?.activePlayerId ?? ''}:${game?.activePhase ?? ''}`;
+  });
   const serverMana = useMemo<ServerManaCommands | null>(
     () => (isSelf && automateCardEffects && !readOnly && manaCommands
       ? { ...manaCommands, tapByHand: (cardIds) => cardCommands.setTapped(cardIds, true) }
@@ -267,6 +271,8 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     onSay,
     serverMana,
     serverManaSources,
+    stepKey: manaStepKey,
+    battlefield: zones.battlefield.cards,
   });
   const { showCardInfo } = useCardPreviewActions();
   const relatedViewItemsFor = (cardName: string): ContextMenuItem[] =>
@@ -628,19 +634,16 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     const cardFor = (ref: RadialCardRef) => (ref.zone === ZoneName.TABLE && ref.playerId === playerId
       ? radialBattlefield.current.find((c) => Number(c.id) === ref.cardId && (c.ownerPlayerId ?? playerId) === playerId)
       : undefined);
-    return {
-      options: (ref) => {
-        const card = cardFor(ref);
-        return card ? landRadialMana.provider(card) : null;
-      },
-      onCommit: (ref, option) => {
-        const card = cardFor(ref);
-        if (card) {
-          landRadialMana.onCommit(card, option);
-        }
-      },
-    };
-  }, [landRadialMana, playerId]);
+    // Also the Undo chip, on the one card the server can still undo mana for (#702).
+    return createManaRadialSource({
+      cardFor,
+      landRadialMana,
+      lastServerMana,
+      undoServerMana,
+      canUndo: isSelf && !readOnly,
+      t,
+    });
+  }, [landRadialMana, playerId, lastServerMana, undoServerMana, isSelf, readOnly, t]);
   useRegisterRadialSource(landRadialSource);
 
   const { onCardClick, onCardDoubleClick, onCardActivate } = useSeatClickToPlay({
