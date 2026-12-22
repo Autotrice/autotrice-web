@@ -792,6 +792,8 @@ export function useRadialGestures({
   const resetRef = useRef(reset);
   resetRef.current = reset;
   useEffect(() => () => resetRef.current(), []);
+  // The mode can also change from Settings or another open game: whatever the old mode had in progress ends.
+  useEffect(() => resetRef.current(), [mode]);
 
   // A menu that closed (commit, cancel, Escape) is no longer anyone's.
   const isOpen = controller.session !== null;
