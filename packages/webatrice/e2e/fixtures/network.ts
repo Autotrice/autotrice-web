@@ -115,7 +115,7 @@ const KNOWN_GAME_SERVERS = new Set([
   ...(JSON.parse(PUBLIC_SERVERS) as { servers: { host: string }[] }).servers.map(({ host }) => hostnameOf(host)),
 ]);
 
-const SCRYFALL_IMAGE_HOSTS = new Set(['cards.scryfall.io', 'backs.scryfall.io']);
+const SCRYFALL_IMAGE_HOSTS = new Set(['cards.scryfall.io']);
 
 function stubFor(url: URL, method: string, postData: string | null): Parameters<Route['fulfill']>[0] | null {
   if (url.hostname === 'api.scryfall.com' && url.pathname === '/cards/collection') {

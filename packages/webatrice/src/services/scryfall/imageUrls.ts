@@ -1,9 +1,11 @@
 import { ScryfallImageSize } from '@autotrice/data';
 
 import { cleanScryfallName, isScryfallId, scryfallCardUrl } from './client';
+import cardBackUrl from './cardback.svg';
 import { peekNameImageId, requestNameImage } from './nameImages';
 
-export const CARD_BACK_URL = 'https://backs.scryfall.io/normal/0/a/0aeebaf5-8c7d-4636-9e82-8c27447861f7.jpg';
+/** Cockatrice's own card back (GPL-2.0), bundled so no third-party artwork or logo is hot-linked. */
+export const CARD_BACK_URL: string = cardBackUrl;
 
 /** A transparent 1x1 gif, drawn while a card's picture is still being looked up by name. */
 export const PENDING_CARD_IMAGE_URL = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
