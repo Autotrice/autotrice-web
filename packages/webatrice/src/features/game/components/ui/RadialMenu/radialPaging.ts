@@ -1,5 +1,10 @@
 import { RADIAL_MAX_CHIPS } from './radialGeometry';
-import type { RadialOption } from './radialMenu.types';
+import type { RadialOffer, RadialOption, RadialStep } from './radialMenu.types';
+
+/** An offer as a step: a plain list of options has no caption. */
+export function asRadialStep(offer: RadialOffer): RadialStep {
+  return Array.isArray(offer) ? { options: offer } : offer;
+}
 
 /** Id of the chip that pages to the next set of chips. */
 export const RADIAL_MORE_ID = '__more';

@@ -4,8 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ESCAPE_SELECTION, registerEscape } from '../../../hooks/escapeStack';
 import RadialMenu from './RadialMenu';
-import { DEFAULT_RADIAL_SIZING, RADIAL_CHIP_WIDTH, layoutArcMenu, rectCenter } from './radialGeometry';
-import type { RadialMenuController, RadialOption } from './radialMenu.types';
+import { DEFAULT_RADIAL_SIZING, RADIAL_BACK_RADIUS, RADIAL_CHIP_WIDTH, layoutArcMenu, rectCenter } from './radialGeometry';
+import type { RadialCommitResult, RadialMenuController, RadialOption, RadialStep } from './radialMenu.types';
 import { useRadialMenu, type UseRadialMenuOptions } from './useRadialMenu';
 
 interface TestCard {
@@ -488,5 +488,249 @@ describe('RadialMenu pop-out', () => {
       window.dispatchEvent(new Event('resize'));
     });
     expect(screen.getByRole('menu')).toHaveAttribute('data-chips', 'left');
+  });
+});
+
+describe('RadialMenu follow-up steps', () => {
+  const SECOND: RadialStep = {
+    caption: 'Fire-Lit Thicket · mana 2 of 2',
+    options: [
+      { id: 'second-R', label: 'Second R', icon: <span>R</span> },
+      { id: 'second-G', label: 'Second G', icon: <span>G</span> },
+    ],
+  };
+  const names = () => screen.getAllByRole('menuitem').map((item) => item.getAttribute('aria-label'));
+  const back = () => screen.queryByTestId('radial-menu-back');
+  const click = (name: string) => fireEvent.click(screen.getByRole('menuitem', { name }));
+
+  /** W asks a second mana; every other pick (and the second mana) is the last answer and is "sent". */
+  function stepped(props: Partial<UseRadialMenuOptions<TestCard>> = {}) {
+    const send = vi.fn();
+    const onCommit = vi.fn((_card: TestCard, option: RadialOption): RadialCommitResult => {
+      if (option.id === 'W') {
+        return SECOND;
+      }
+      send(option.id);
+      return undefined;
+    });
+    return { ...setup({ onCommit, ...props }), send, onCommit };
+  }
+
+  it('swaps the options for the next step on the same card and sends nothing yet', () => {
+    const { send, onCommit } = stepped();
+    open();
+    const dim = screen.getByTestId('radial-menu-dim');
+    click('Add W');
+    expect(onCommit).toHaveBeenCalledTimes(1);
+    expect(send).not.toHaveBeenCalled();
+    expect(names()).toEqual(['Second R', 'Second G']);
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+    // The same pop-out, on the same card: the dim and ring did not remount.
+    expect(screen.getByTestId('radial-menu-dim')).toBe(dim);
+    expect(controller.session?.openId).toBe(1);
+  });
+
+  it('shows what is being asked above the options from the second step on, and sends the last answer once', () => {
+    const { send } = stepped();
+    open();
+    expect(screen.queryByTestId('radial-menu-step-caption')).not.toBeInTheDocument();
+    click('Add W');
+    expect(screen.getByTestId('radial-menu-step-caption')).toHaveTextContent('Fire-Lit Thicket · mana 2 of 2');
+    click('Second G');
+    expect(send).toHaveBeenCalledExactlyOnceWith('second-G');
+  });
+
+  it('closes after the last step', async () => {
+    stepped();
+    open();
+    click('Add W');
+    click('Second R');
+    await expectClosed();
+  });
+
+  it('shows a Back button from step two on, and not on the first step', () => {
+    stepped();
+    open();
+    expect(back()).not.toBeInTheDocument();
+    click('Add W');
+    expect(back()).toBeInTheDocument();
+    expect(back()).toHaveAccessibleName('Back');
+  });
+
+  it('goes back one step with the Back button, sending nothing, and the first step has no Back again', () => {
+    const { send } = stepped();
+    open();
+    click('Add W');
+    fireEvent.click(back()!);
+    expect(names()).toEqual(['Add W', 'Add U', 'Add B']);
+    expect(back()).not.toBeInTheDocument();
+    expect(send).not.toHaveBeenCalled();
+    // The pop-out is still open: pick something else and it goes through.
+    click('Add U');
+    expect(send).toHaveBeenCalledExactlyOnceWith('U');
+  });
+
+  it('goes back one step with Backspace, and ignores Backspace on the first step', () => {
+    const { send } = stepped();
+    open();
+    fireEvent.keyDown(document.body, { key: 'Backspace' });
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+    click('Add W');
+    fireEvent.keyDown(document.body, { key: 'Backspace' });
+    expect(names()).toEqual(['Add W', 'Add U', 'Add B']);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('leaves Backspace alone in a text field', () => {
+    stepped();
+    open();
+    click('Add W');
+    const input = document.createElement('input');
+    document.body.appendChild(input);
+    fireEvent.keyDown(input, { key: 'Backspace' });
+    expect(names()).toEqual(['Second R', 'Second G']);
+    input.remove();
+  });
+
+  it('goes back one step at a time through three steps', () => {
+    const third: RadialStep = { caption: 'Third', options: [{ id: 'third', label: 'Third', icon: null }] };
+    const onCommit = vi.fn((_card: TestCard, option: RadialOption): RadialCommitResult => {
+      if (option.id === 'W') {
+        return { ...SECOND, options: [{ id: 'second-R', label: 'Second R', icon: null }] };
+      }
+      return option.id === 'second-R' ? third : undefined;
+    });
+    setup({ onCommit });
+    open();
+    click('Add W');
+    click('Second R');
+    expect(names()).toEqual(['Third']);
+    fireEvent.keyDown(document.body, { key: 'Backspace' });
+    expect(names()).toEqual(['Second R']);
+    expect(screen.getByTestId('radial-menu-step-caption')).toHaveTextContent('Fire-Lit Thicket · mana 2 of 2');
+    fireEvent.keyDown(document.body, { key: 'Backspace' });
+    expect(names()).toEqual(['Add W', 'Add U', 'Add B']);
+  });
+
+  it('cancels everything on Escape mid-way and sends nothing', async () => {
+    const { send, onCancel } = stepped();
+    open();
+    click('Add W');
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    await expectClosed();
+    expect(onCancel).toHaveBeenCalledExactlyOnceWith(LAND);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('cancels from the global Escape layer mid-way too', async () => {
+    const { send, onCancel } = stepped();
+    open();
+    click('Add W');
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    await expectClosed();
+    expect(onCancel).toHaveBeenCalledOnce();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('cancels mid-way when the card leaves the battlefield', async () => {
+    let present = true;
+    const { send, onCancel } = stepped({ isCardPresent: () => present });
+    open();
+    click('Add W');
+    present = false;
+    act(() => controller.highlight(0));
+    await expectClosed();
+    expect(onCancel).toHaveBeenCalledOnce();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('can open straight on a step, with nothing to go back to', () => {
+    const { send } = stepped();
+    act(() => {
+      controller.open(LAND, ANCHOR, { initial: SECOND });
+    });
+    expect(names()).toEqual(['Second R', 'Second G']);
+    expect(screen.getByTestId('radial-menu-step-caption')).toBeInTheDocument();
+    expect(back()).not.toBeInTheDocument();
+    click('Second R');
+    expect(send).toHaveBeenCalledExactlyOnceWith('second-R');
+  });
+
+  it('commits steps from the keyboard: Enter on the highlighted option, and Back on Backspace', () => {
+    const { send } = stepped();
+    open();
+    act(() => controller.highlight(0));
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Enter' });
+    expect(names()).toEqual(['Second R', 'Second G']);
+    expect(controller.session?.highlighted).toBeNull();
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'ArrowRight' });
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Enter' });
+    expect(send).toHaveBeenCalledExactlyOnceWith('second-R');
+  });
+
+  it('keeps a long step to six chips with More, and Back still restores the step before', () => {
+    const many: RadialStep = {
+      caption: 'Sacrifice for mana',
+      options: Array.from({ length: 8 }, (_, i) => ({ id: `c${i}`, label: `Creature ${i + 1}`, icon: null, chip: true })),
+    };
+    const send = vi.fn();
+    const onCommit = vi.fn((_card: TestCard, option: RadialOption): RadialCommitResult => {
+      if (option.id === 'W') {
+        return many;
+      }
+      send(option.id);
+      return undefined;
+    });
+    setup({ onCommit });
+    open();
+    click('Add W');
+    expect(names()).toEqual(['Creature 1', 'Creature 2', 'Creature 3', 'Creature 4', 'Creature 5', 'More']);
+    click('More');
+    expect(names()).toEqual(['Creature 6', 'Creature 7', 'Creature 8', 'More']);
+    expect(send).not.toHaveBeenCalled();
+    fireEvent.keyDown(document.body, { key: 'Backspace' });
+    expect(names()).toEqual(['Add W', 'Add U', 'Add B']);
+  });
+
+  describe('Back button placement', () => {
+    const styleOf = (el: HTMLElement) => ({ left: parseFloat(el.style.left), top: parseFloat(el.style.top) });
+
+    it('sits beside the card, level with its centre, on the side the chips do not use', () => {
+      stepped();
+      open({ id: 'creature', colors: ['W'], abilities: ['Ability'] });
+      click('Add W');
+      // Second-step options are round, so the chips are gone and Back takes the left.
+      const button = back()!;
+      expect(button).toHaveAttribute('data-side', 'left');
+      const { left, top } = styleOf(button);
+      expect(top + RADIAL_BACK_RADIUS).toBe(rectCenter(ANCHOR).y);
+      expect(left + 2 * RADIAL_BACK_RADIUS).toBeLessThan(ANCHOR.left);
+    });
+
+    it('keeps to the opposite side from the chip column of a chip step', () => {
+      const chipStep: RadialStep = { options: [{ id: 'a', label: 'Do a thing', icon: null, chip: true }] };
+      setup({ onCommit: (_card, option) => (option.id === 'W' ? chipStep : undefined) });
+      open();
+      click('Add W');
+      expect(screen.getByTestId('radial-menu')).toHaveAttribute('data-chips', 'right');
+      expect(back()).toHaveAttribute('data-side', 'left');
+    });
+
+    it('stays inside a short play area, where a window or the hand tray would hide a button below it', () => {
+      const bounds = { left: 0, top: 200, width: 1000, height: 140 };
+      stepped({ getBounds: () => bounds });
+      open();
+      click('Add W');
+      const { top } = styleOf(back()!);
+      expect(top + 2 * RADIAL_BACK_RADIUS).toBeLessThanOrEqual(bounds.top + bounds.height);
+      expect(top).toBeGreaterThanOrEqual(bounds.top);
+    });
+
+    it('flips to the right when the left has no room', () => {
+      stepped({ getBounds: () => ({ left: 440, top: 0, width: 1000, height: 800 }) });
+      open();
+      click('Add W');
+      expect(back()).toHaveAttribute('data-side', 'right');
+    });
   });
 });

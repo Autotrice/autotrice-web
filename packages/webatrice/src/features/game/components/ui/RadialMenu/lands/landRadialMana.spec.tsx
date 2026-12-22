@@ -8,6 +8,7 @@ import type { SeatCardMeta } from '../../PlayerBoard/useSeatCardMetadata';
 import { parseManaCostPips, type LandManaContext, type ManaColorCode } from '../../SeatCard/manaIndicators';
 import { landManaPickOf, landManaRadialOptions, type LandManaRadialOption } from './landManaOptions';
 import { manaColorsThatHelp } from './payCostColors';
+import type { RadialOption, RadialStep } from '../radialMenu.types';
 import { useLandRadialMana } from './useLandRadialMana';
 
 const MANA_COUNTERS: Partial<Record<ManaSymbol, { id: number; count: number }>> = {
@@ -40,6 +41,11 @@ const metas = new Map<string, SeatCardMeta>([
     typeLine: 'Land',
     text: '{T}: Add {C}.\n{T}, Remove X storage counters from Any Storage: Add X mana of any one color.',
   }],
+  ['Sunken Ruins', { typeLine: 'Land', text: '{T}: Add {U}{U}, {U}{B}, or {B}{B}.' }],
+  ['Combo Storage', {
+    typeLine: 'Land',
+    text: '{T}, Remove X storage counters from Combo Storage: Add X mana in any combination of {B} and/or {G}.',
+  }],
   ['Ashnod\'s Altar', { typeLine: 'Artifact', text: 'Sacrifice a creature: Add {C}{C}.' }],
 ]);
 
@@ -49,7 +55,9 @@ const pain = makeCard('3', 'Caves of Koilos');
 const forest = makeCard('4', 'Forest');
 const storage = makeCard('5', 'Any Storage', { counters: [{ id: 50, value: 3, counterType: 'storage' }] });
 const altar = makeCard('6', 'Ashnod\'s Altar');
-const own = [dual, tri, pain, forest, storage, altar];
+const filter = makeCard('7', 'Sunken Ruins');
+const combo = makeCard('8', 'Combo Storage', { counters: [{ id: 80, value: 3, counterType: 'storage' }] });
+const own = [dual, tri, pain, forest, storage, altar, filter, combo];
 const landManaContext: LandManaContext = { cardMetaByName: metas, ownBattlefield: own, ownPlayerId: 1 };
 
 interface OrbArgs {
@@ -164,11 +172,34 @@ describe('committing a radial pick', () => {
       });
       return { mana, radial };
     });
+    // Commits an option of the card's first step, returning the step it asks next.
     const commit = (card: BattlefieldCardViewModel, id: string) => {
       const option = result.current.radial.provider(card)!.find((o) => o.id === id)!;
-      act(() => result.current.radial.onCommit(card, option));
+      let next: RadialStep | undefined;
+      act(() => {
+        next = result.current.radial.onCommit(card, option) as RadialStep | undefined;
+      });
+      return next;
     };
-    return { result, counterCommands, tapByHand, commit };
+    // Commits one option per step, in order, as a player clicking through the pop-out would.
+    const walk = (card: BattlefieldCardViewModel, ids: string[]) => {
+      let options: readonly RadialOption[] = result.current.radial.provider(card)!;
+      const steps: Array<RadialStep | undefined> = [];
+      for (const id of ids) {
+        const option = options.find((o) => o.id === id);
+        if (!option) {
+          throw new Error(`no option ${id} among ${options.map((o) => o.id).join(', ')}`);
+        }
+        let next: RadialStep | undefined;
+        act(() => {
+          next = result.current.radial.onCommit(card, option) as RadialStep | undefined;
+        });
+        steps.push(next);
+        options = next ? next.options : [];
+      }
+      return steps;
+    };
+    return { result, counterCommands, tapByHand, commit, walk };
   }
 
   function makeServer() {
@@ -195,14 +226,11 @@ describe('committing a radial pick', () => {
     expect(counterCommands.increment).not.toHaveBeenCalledWith(99, -1);
   });
 
-  it('still asks X in the dock after a storage pick, for the picked colour only', () => {
+  it('asks X as a step after a storage pick, not in the dock', () => {
     const { result, counterCommands, commit } = setup();
-    commit(storage, '0:X:G');
+    const next = commit(storage, '0:X:G');
+    expect(next?.options.map((o) => o.id)).toEqual(['0:x0', '0:x1', '0:x2', '0:x3']);
     expect(counterCommands.increment).not.toHaveBeenCalled();
-    expect(result.current.mana.activeManaChoice?.x?.max).toBe(3);
-    expect(result.current.mana.activeManaChoice?.options).toEqual(['G']);
-    act(() => result.current.mana.chooseManaX(2));
-    expect(counterCommands.increment).toHaveBeenCalledWith(5, 2);
     expect(result.current.mana.activeManaChoice).toBeNull();
   });
 
@@ -212,7 +240,7 @@ describe('committing a radial pick', () => {
     commit(pain, '0:W');
     expect(server.tapForMana).toHaveBeenCalledWith(3, -1, undefined, expect.any(Function));
     expect(tapByHand).not.toHaveBeenCalled();
-    const onResult = server.tapForMana.mock.calls[0][3];
+    const onResult = vi.mocked(server.tapForMana).mock.calls[0][3];
     act(() => onResult({
       status: 'needsChoice',
       abilityIndex: 0,
@@ -232,9 +260,128 @@ describe('committing a radial pick', () => {
     const server = makeServer();
     const { result, commit } = setup(server);
     commit(dual, '0:W');
-    const onResult = server.tapForMana.mock.calls[0][3];
+    const onResult = vi.mocked(server.tapForMana).mock.calls[0][3];
     act(() => onResult({ status: 'needsChoice', abilityIndex: 0, options: [], amount: 1, sacrificeCandidates: [4] }));
     expect(result.current.mana.activeManaChoice?.sacrifice?.candidates).toEqual([{ cardId: 4, name: 'Forest' }]);
     expect(server.tapForMana).toHaveBeenCalledTimes(1);
+  });
+
+  describe('follow-up steps', () => {
+    /** The commands the dock path sends for the same answers: the pop-out must send exactly these. */
+    function dockPath(card: BattlefieldCardViewModel, serverMana: ServerManaCommands | null = null) {
+      const counterCommands = makeCounterCommands();
+      const { result } = renderHook(() => useLandTapMana({
+        isSelf: true,
+        manaCounters: MANA_COUNTERS,
+        lifeCounter: { id: 99, value: 20 },
+        counterCommands,
+        landManaContext,
+        serverMana,
+      }));
+      return { result, counterCommands, card };
+    }
+    const argsOf = (calls: unknown[][]) => calls.map((call) => call.filter((arg) => typeof arg !== 'function'));
+
+    it('captions the first step of a filter land with the mana being asked', () => {
+      const { result } = setup();
+      const step = result.current.radial.step(filter)!;
+      expect(step.options.map((o) => o.id)).toEqual(['0:mana1:U', '0:mana1:B']);
+      expect(step.caption).toBe('LandRadialMana.captionMana');
+      // A card that asks nothing more has no caption.
+      expect(result.current.radial.step(dual)!.caption).toBeUndefined();
+    });
+
+    it('asks a filter land\'s second mana in the pop-out and sends nothing before it is answered', () => {
+      const { result, counterCommands, tapByHand, walk } = setup();
+      const [second] = walk(filter, ['0:mana1:U']);
+      expect(second?.caption).toBe('LandRadialMana.captionMana');
+      expect(second?.options.map((o) => o.id)).toEqual(['0:mana2:U', '0:mana2:B']);
+      expect(counterCommands.increment).not.toHaveBeenCalled();
+      expect(tapByHand).not.toHaveBeenCalled();
+      expect(result.current.mana.activeManaChoice).toBeNull();
+    });
+
+    it('adds what the dock\'s slots add for the same two picks, and taps the land', () => {
+      for (const picks of [['U', 'B'], ['U', 'U'], ['B', 'B']]) {
+        const pop = setup();
+        pop.walk(filter, [`0:mana1:${picks[0]}`, `0:mana2:${picks[1]}`]);
+        const dock = dockPath(filter);
+        act(() => dock.result.current.onTapCards([filter]));
+        act(() => dock.result.current.chooseManaColor(picks[0] as ManaColorCode));
+        act(() => dock.result.current.chooseManaColor(picks[1] as ManaColorCode));
+        expect(vi.mocked(pop.counterCommands.increment).mock.calls).toEqual(vi.mocked(dock.counterCommands.increment).mock.calls);
+        expect(pop.counterCommands.increment).toHaveBeenCalled();
+        expect(pop.tapByHand).toHaveBeenCalledWith([7]);
+        expect(pop.result.current.mana.activeManaChoice).toBeNull();
+      }
+    });
+
+    it('sends a filter land\'s tap to the server once, then its two picks as the dock does', () => {
+      const server = makeServer();
+      const pop = setup(server);
+      pop.walk(filter, ['0:mana1:U']);
+      expect(server.tapForMana).not.toHaveBeenCalled();
+      pop.walk(filter, ['0:mana1:U', '0:mana2:B']);
+      expect(server.tapForMana).toHaveBeenCalledTimes(1);
+      const answer = { status: 'needsChoice', abilityIndex: 0, options: ['U', 'B'], amount: 2 } as const;
+      act(() => vi.mocked(server.tapForMana).mock.calls[0][3](answer));
+
+      const dockServer = makeServer();
+      const dock = dockPath(filter, dockServer);
+      act(() => dock.result.current.onTapCards([filter]));
+      act(() => vi.mocked(dockServer.tapForMana).mock.calls[0][3](answer));
+      act(() => dock.result.current.chooseManaColor('U'));
+      act(() => dock.result.current.chooseManaColor('B'));
+
+      expect(server.tapForMana).toHaveBeenCalledTimes(2);
+      expect(argsOf(vi.mocked(server.tapForMana).mock.calls)).toEqual(argsOf(vi.mocked(dockServer.tapForMana).mock.calls));
+      expect(server.tapForMana).toHaveBeenLastCalledWith(7, 0, ['U', 'B'], expect.any(Function));
+      expect(pop.result.current.mana.activeManaChoice).toBeNull();
+    });
+
+    it('asks X of a storage land in the pop-out and adds what the dock adds for the same answers', () => {
+      const pop = setup();
+      const steps = pop.walk(storage, ['0:X:G', '0:x2']);
+      expect(steps[1]).toBeUndefined();
+      const dock = dockPath(storage);
+      act(() => dock.result.current.tapForPick(storage, { color: 'G', entryIndex: 0 }));
+      act(() => dock.result.current.chooseManaX(2));
+      expect(vi.mocked(pop.counterCommands.increment).mock.calls).toEqual(vi.mocked(dock.counterCommands.increment).mock.calls);
+      expect(pop.counterCommands.increment).toHaveBeenCalledWith(5, 2);
+      expect(vi.mocked(pop.counterCommands.setCardCounters).mock.calls).toEqual(vi.mocked(dock.counterCommands.setCardCounters).mock.calls);
+      expect(pop.counterCommands.setCardCounters).toHaveBeenCalledTimes(1);
+      expect(pop.result.current.mana.activeManaChoice).toBeNull();
+    });
+
+    it('captions X and sends nothing until it is answered; X of 0 only taps the land', () => {
+      const pop = setup();
+      const [step] = pop.walk(storage, ['0:X:G']);
+      expect(step?.caption).toBe('LandRadialMana.captionX');
+      expect(pop.counterCommands.increment).not.toHaveBeenCalled();
+      expect(pop.counterCommands.setCardCounters).not.toHaveBeenCalled();
+      pop.walk(storage, ['0:X:G', '0:x0']);
+      expect(pop.counterCommands.increment).not.toHaveBeenCalled();
+      expect(pop.counterCommands.setCardCounters).not.toHaveBeenCalled();
+      expect(pop.tapByHand).toHaveBeenCalledWith([5]);
+    });
+
+    it('asks X then a colour per mana for X split among colours, and sends what the dock sends', () => {
+      const pop = setup();
+      const steps = pop.walk(combo, ['0:X', '0:x2', '0:mana1:B']);
+      expect(steps[0]?.caption).toBe('LandRadialMana.captionX');
+      expect(steps[1]?.caption).toBe('LandRadialMana.captionMana');
+      expect(steps[2]?.caption).toBe('LandRadialMana.captionMana');
+      expect(pop.counterCommands.increment).not.toHaveBeenCalled();
+      pop.walk(combo, ['0:X', '0:x2', '0:mana1:B', '0:mana2:G']);
+
+      const dock = dockPath(combo);
+      act(() => dock.result.current.onTapCards([combo]));
+      act(() => dock.result.current.chooseManaX(2));
+      act(() => dock.result.current.chooseManaColor('B'));
+      act(() => dock.result.current.chooseManaColor('G'));
+      expect(vi.mocked(pop.counterCommands.increment).mock.calls).toEqual(vi.mocked(dock.counterCommands.increment).mock.calls);
+      expect(vi.mocked(pop.counterCommands.setCardCounters).mock.calls).toEqual(vi.mocked(dock.counterCommands.setCardCounters).mock.calls);
+      expect(pop.counterCommands.setCardCounters).toHaveBeenCalledTimes(2);
+    });
   });
 });

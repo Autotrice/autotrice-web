@@ -4,6 +4,7 @@ import { registerEscape } from '../../../hooks/escapeStack';
 import {
   DEFAULT_RADIAL_SIZING,
   layoutArcMenu,
+  layoutStepChrome,
   leftOrigin,
   pickOrb,
   rectCenter,
@@ -12,9 +13,10 @@ import {
   type RadialRect,
   type RadialSizing,
 } from './radialGeometry';
-import { pageOptions, RADIAL_MORE_ID } from './radialPaging';
+import { asRadialStep, pageOptions, RADIAL_MORE_ID } from './radialPaging';
 import type {
   RadialBoundsGetter,
+  RadialCommitResult,
   RadialMenuController,
   RadialMenuSession,
   RadialOpenOptions,
@@ -30,8 +32,11 @@ export const ESCAPE_RADIAL_MENU = 110;
 
 export interface UseRadialMenuOptions<TCard> {
   provider: RadialOptionsProvider<TCard>;
-  /** Runs once with the picked option when a commit lands on an enabled option. */
-  onCommit: (card: TCard, option: RadialOption) => void;
+  /**
+   * Runs once with the picked option when a commit lands on an enabled option. Returning a step keeps the pop-out
+   * open on the same card with those options (Back returns to this step); returning nothing closes it.
+   */
+  onCommit: (card: TCard, option: RadialOption) => RadialCommitResult;
   /** Runs once whenever an open menu closes without a pick. */
   onCancel?: (card: TCard) => void;
   /**
@@ -52,6 +57,26 @@ function playArea(getBounds: RadialBoundsGetter | undefined): RadialRect {
     return rect;
   }
   return { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+}
+
+/** Whether a key press is meant for a text field (Backspace there deletes a character, not a step). */
+function isEditable(target: EventTarget | null): boolean {
+  return target instanceof HTMLElement
+    && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
+}
+
+/** The layout of one step's options, and where its caption and Back button go. */
+function composeStep(
+  anchor: RadialRect,
+  options: readonly RadialOption[],
+  caption: string | null,
+  canGoBack: boolean,
+  bounds: RadialRect,
+  sizing: RadialSizing,
+) {
+  const layout = layoutArcMenu(anchor, options.map((o) => !!o.chip), bounds, sizing);
+  const chrome = layoutStepChrome(anchor, layout, bounds, { caption: !!caption, back: canGoBack }, sizing);
+  return { layout, chrome };
 }
 
 /**
@@ -111,9 +136,11 @@ export function useRadialMenu<TCard>({
     if (option.id === RADIAL_MORE_ID) {
       // Paging is the menu's own business: the next chips replace these, and nothing is sent.
       const shown = pageOptions(current.allOptions, current.page + 1, callbacksRef.current.moreLabel);
-      const layout = layoutArcMenu(
+      const { layout, chrome } = composeStep(
         current.anchor,
-        shown.options.map((o) => !!o.chip),
+        shown.options,
+        current.caption,
+        current.history.length > 0,
         playArea(callbacksRef.current.getBounds),
         current.sizing,
       );
@@ -122,19 +149,80 @@ export function useRadialMenu<TCard>({
         options: shown.options,
         page: shown.page,
         layout,
+        chrome,
         highlighted: shown.options.findIndex((o) => o.id === RADIAL_MORE_ID),
       });
       return;
     }
-    close();
-    callbacksRef.current.onCommit(current.card, option);
+    // The commit runs with the menu still open: a step it returns replaces the options on the same card.
+    const next = callbacksRef.current.onCommit(current.card, option);
+    if (next && next.options.length > 0 && sessionRef.current === current) {
+      // The press that opened a drag menu is over; what comes next is answered by clicking, so its capture no longer counts.
+      captureCleanupRef.current?.();
+      captureCleanupRef.current = null;
+      const { moreLabel: more, getBounds: bounds } = callbacksRef.current;
+      const shown = pageOptions(next.options, 0, more);
+      const caption = next.caption ?? null;
+      const history = [...current.history, { allOptions: current.allOptions, caption: current.caption, page: current.page }];
+      const { layout, chrome } = composeStep(current.anchor, shown.options, caption, true, playArea(bounds), current.sizing);
+      write({
+        ...current,
+        options: shown.options,
+        allOptions: next.options,
+        page: shown.page,
+        caption,
+        history,
+        layout,
+        chrome,
+        highlighted: null,
+        armed: true,
+      });
+      return;
+    }
+    if (sessionRef.current === current) {
+      close();
+    }
   }, [cancel, close, write]);
 
+  const back = useCallback(() => {
+    const current = sessionRef.current;
+    const frame = current?.history[current.history.length - 1];
+    if (!current || !frame) {
+      return;
+    }
+    const { moreLabel: more, getBounds: bounds } = callbacksRef.current;
+    const shown = pageOptions(frame.allOptions, frame.page, more);
+    const history = current.history.slice(0, -1);
+    const { layout, chrome } = composeStep(
+      current.anchor,
+      shown.options,
+      frame.caption,
+      history.length > 0,
+      playArea(bounds),
+      current.sizing,
+    );
+    write({
+      ...current,
+      options: shown.options,
+      allOptions: frame.allOptions,
+      page: shown.page,
+      caption: frame.caption,
+      history,
+      layout,
+      chrome,
+      highlighted: null,
+      armed: true,
+    });
+  }, [write]);
+
   const open = useCallback((card: TCard, anchor: RadialRect, openOptions: RadialOpenOptions = {}) => {
-    const allOptions = callbacksRef.current.provider(card);
-    if (!allOptions || allOptions.length === 0) {
+    const offer = openOptions.initial ?? callbacksRef.current.provider(card);
+    const first = offer ? asRadialStep(offer) : null;
+    const allOptions = first?.options;
+    if (!first || !allOptions || allOptions.length === 0) {
       return false;
     }
+    const caption = first.caption ?? null;
     const { sizing: currentSizing, moreLabel: more, getBounds: bounds } = callbacksRef.current;
     const { options, page } = pageOptions(allOptions, 0, more);
     // Focus to give back on close. When this open replaces a menu, keep what that one would have
@@ -151,7 +239,7 @@ export function useRadialMenu<TCard>({
     lastReturnFocusRef.current = returnFocus;
     // A new open replaces any menu still showing; that one closes as a cancel.
     cancel();
-    const layout = layoutArcMenu(anchor, options.map((o) => !!o.chip), playArea(bounds), currentSizing);
+    const { layout, chrome } = composeStep(anchor, options, caption, false, playArea(bounds), currentSizing);
     openCountRef.current += 1;
     const { captureElement } = openOptions;
     if (captureElement) {
@@ -166,6 +254,9 @@ export function useRadialMenu<TCard>({
       allOptions,
       page,
       layout,
+      caption,
+      history: [],
+      chrome,
       highlighted: null,
       openId: openCountRef.current,
       sizing: currentSizing,
@@ -220,24 +311,41 @@ export function useRadialMenu<TCard>({
     const onResize = () => {
       const current = sessionRef.current;
       if (current) {
-        const layout = layoutArcMenu(
+        const { layout, chrome } = composeStep(
           current.anchor,
-          current.options.map((o) => !!o.chip),
+          current.options,
+          current.caption,
+          current.history.length > 0,
           playArea(callbacksRef.current.getBounds),
           current.sizing,
         );
         // The options moved under the pointer; let the next move pick again.
-        write({ ...current, layout, highlighted: null });
+        write({ ...current, layout, chrome, highlighted: null });
+      }
+    };
+    // Backspace goes back one step, wherever focus is (a click on the card pulls it back there), except in a text field.
+    const onKeyDown = (event: KeyboardEvent) => {
+      const current = sessionRef.current;
+      if (
+        event.key === 'Backspace'
+        && !event.altKey && !event.ctrlKey && !event.metaKey
+        && current && current.history.length > 0
+        && !isEditable(event.target)
+      ) {
+        event.preventDefault();
+        back();
       }
     };
     window.addEventListener('blur', onBlur);
     window.addEventListener('resize', onResize);
+    window.addEventListener('keydown', onKeyDown);
     return () => {
       unregisterEscape();
       window.removeEventListener('blur', onBlur);
       window.removeEventListener('resize', onResize);
+      window.removeEventListener('keydown', onKeyDown);
     };
-  }, [isOpen, cancel, write]);
+  }, [isOpen, cancel, back, write]);
 
   // The card left the battlefield (or whatever the owner decides): cancel.
   useEffect(() => {
@@ -257,7 +365,7 @@ export function useRadialMenu<TCard>({
   const getSession = useCallback(() => sessionRef.current, []);
 
   return useMemo(
-    () => ({ session, open, move, highlight, step, commit, cancel, getSession }),
-    [session, open, move, highlight, step, commit, cancel, getSession],
+    () => ({ session, open, move, highlight, step, commit, back, cancel, getSession }),
+    [session, open, move, highlight, step, commit, back, cancel, getSession],
   );
 }

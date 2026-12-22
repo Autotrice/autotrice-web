@@ -3,13 +3,15 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useIsPresent, useReducedMotionConfig } from 'motion/react';
 import { cx } from '@app/utils';
 
-import { RADIAL_CHIP_HEIGHT, RADIAL_CHIP_WIDTH } from './radialGeometry';
+import { RADIAL_BACK_RADIUS, RADIAL_CAPTION_WIDTH, RADIAL_CHIP_HEIGHT, RADIAL_CHIP_WIDTH } from './radialGeometry';
 import type { RadialMenuController, RadialMenuSession } from './radialMenu.types';
 
 export interface RadialMenuProps<TCard> {
   controller: RadialMenuController<TCard>;
   /** Accessible name of the menu, e.g. "Tap for mana". */
   label: string;
+  /** Accessible name of the Back button shown from the second step on. */
+  backLabel?: string;
 }
 
 /** Scale of the highlighted round option. */
@@ -21,11 +23,13 @@ const HIGHLIGHT_SCALE = 1.25;
  * gesture that drives it lives elsewhere; this only shows `controller.session` and offers keyboard and click access
  * to the same lifecycle.
  */
-export default function RadialMenu<TCard>({ controller, label }: RadialMenuProps<TCard>) {
+export default function RadialMenu<TCard>({ controller, label, backLabel = 'Back' }: RadialMenuProps<TCard>) {
   const { session } = controller;
   return createPortal(
     <AnimatePresence>
-      {session && <RadialMenuPopOut key={session.openId} session={session} controller={controller} label={label} />}
+      {session && (
+        <RadialMenuPopOut key={session.openId} session={session} controller={controller} label={label} backLabel={backLabel} />
+      )}
     </AnimatePresence>,
     document.body,
   );
@@ -35,15 +39,17 @@ interface RadialMenuPopOutProps<TCard> {
   session: RadialMenuSession<TCard>;
   controller: RadialMenuController<TCard>;
   label: string;
+  backLabel: string;
 }
 
-function RadialMenuPopOut<TCard>({ session, controller, label }: RadialMenuPopOutProps<TCard>) {
+function RadialMenuPopOut<TCard>({ session, controller, label, backLabel }: RadialMenuPopOutProps<TCard>) {
   const reduceMotion = useReducedMotionConfig() ?? false;
   // False while the exit animation runs; a closing ring must not act on a menu that opened after it.
   const isPresent = useIsPresent();
   const menuRef = useRef<HTMLDivElement>(null);
   const idPrefix = useId();
-  const { layout, options, highlighted, sizing, takeFocus, returnFocus, anchor } = session;
+  const { layout, options, highlighted, sizing, takeFocus, returnFocus, anchor, chrome } = session;
+  const stepCaption = session.caption;
   const transition = reduceMotion ? { duration: 0 } : { type: 'spring' as const, stiffness: 520, damping: 32 };
 
   // Hand focus back, but only if it is still on this menu (or was dropped to body): a menu that
@@ -174,6 +180,57 @@ function RadialMenuPopOut<TCard>({ session, controller, label }: RadialMenuPopOu
         >
           {caption}
         </div>
+      )}
+
+      {stepCaption && chrome.caption && (
+        <div
+          data-testid="radial-menu-step-caption"
+          className={cx(
+            'absolute -translate-x-1/2 -translate-y-full truncate rounded-md border border-accent/60',
+            'bg-bg-surface px-2.5 py-1 text-center text-xs font-semibold text-text-primary shadow-glow',
+          )}
+          style={{ left: chrome.caption.x, top: chrome.caption.bottom, maxWidth: RADIAL_CAPTION_WIDTH }}
+        >
+          {stepCaption}
+        </div>
+      )}
+
+      {chrome.back && (
+        <button
+          type="button"
+          aria-label={backLabel}
+          title={backLabel}
+          data-testid="radial-menu-back"
+          data-side={chrome.backSide === 1 ? 'right' : 'left'}
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={isPresent ? () => controller.back() : undefined}
+          style={{
+            position: 'absolute',
+            left: chrome.back.x - RADIAL_BACK_RADIUS,
+            top: chrome.back.y - RADIAL_BACK_RADIUS,
+            width: RADIAL_BACK_RADIUS * 2,
+            height: RADIAL_BACK_RADIUS * 2,
+          }}
+          className={cx(
+            isPresent ? 'pointer-events-auto' : 'pointer-events-none',
+            'flex cursor-pointer items-center justify-center rounded-full border-2 border-border-strong bg-bg-surface',
+            'text-text-primary shadow-glow board-motion transition-colors hover:border-accent hover:bg-bg-elevated',
+          )}
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            width="18"
+            height="18"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M15 5 8 12l7 7" />
+          </svg>
+        </button>
       )}
 
       {options.map((option, index) => {

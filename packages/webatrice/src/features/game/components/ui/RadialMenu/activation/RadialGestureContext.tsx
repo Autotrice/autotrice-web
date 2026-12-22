@@ -62,7 +62,7 @@ export function RadialGestureProvider({ blocked, bridge, children, ...args }: Ra
   return (
     <RadialGestureContext.Provider value={api}>
       {children}
-      <RadialMenu controller={value.controller} label={t('RadialMenu.label')} />
+      <RadialMenu controller={value.controller} label={t('RadialMenu.label')} backLabel={t('RadialMenu.back')} />
     </RadialGestureContext.Provider>
   );
 }

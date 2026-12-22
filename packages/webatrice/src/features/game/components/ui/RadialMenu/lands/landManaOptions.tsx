@@ -14,7 +14,7 @@ import {
   type ManaColorCode,
 } from '../../SeatCard/manaIndicators';
 import { shownFaceName } from '../../../context-menus/CardContextMenu/castFaces';
-import type { RadialOption } from '../radialMenu.types';
+import type { RadialOption, RadialStep } from '../radialMenu.types';
 
 /** What the lands provider reads besides the card. */
 export interface LandManaRadialContext {
@@ -34,7 +34,17 @@ export interface LandManaRadialContext {
 /** An option of the lands provider: a colour from one of the card's mana abilities. */
 export interface LandManaRadialOption extends RadialOption {
   pick: LandManaPick;
+  /**
+   * The follow-up this option still needs before it can tap (the second mana of a filter land, X of a storage land).
+   * Absent when the option is the last answer. The pick of the last answer carries everything asked on the way.
+   */
+  next?: () => RadialStep;
+  /** The caption of the step this option is first offered in, for options that are themselves a follow-up question. */
+  stepCaption?: string;
 }
+
+/** X values past this many show as a column of chips (paged) instead of round options on the arc. */
+const MAX_ROUND_X_VALUES = 9;
 
 const ICON_SIZE = 30;
 
@@ -57,14 +67,72 @@ function pipRow(colors: readonly ManaColorCode[]) {
   );
 }
 
+interface FollowUpArgs {
+  t: TFunction;
+  entryIndex: number;
+  /** The card's name, for the caption. */
+  cardName: string;
+  dim: (colors: readonly ManaColorCode[]) => boolean;
+}
+
+/**
+ * One mana of a combination ("one pick per mana", a filter land's two mana or X mana split among colours): which
+ * colour is the `picked.length + 1`-th of `amount`. The last pick carries every colour picked, which is what the dock's
+ * per-mana slots would hold. `x` is the X an earlier step chose, carried through.
+ */
+function manaStep(
+  args: FollowUpArgs & { colors: readonly ManaColorCode[]; amount: number; picked: readonly ManaColorCode[]; x?: number },
+): RadialStep {
+  const { t, entryIndex, cardName, dim, colors, amount, picked, x } = args;
+  const index = picked.length + 1;
+  const options: LandManaRadialOption[] = colors.map((color) => {
+    const picks = [...picked, color];
+    return {
+      id: `${entryIndex}:mana${index}:${color}`,
+      label: colorName(t, color),
+      icon: pipRow([color]),
+      dimmed: dim([color]),
+      pick: { color: picks[0], entryIndex, picks, ...(x !== undefined ? { x } : {}) },
+      ...(picks.length < amount ? { next: () => manaStep({ ...args, picked: picks }) } : {}),
+    };
+  });
+  return { options, caption: t('LandRadialMana.captionMana', { card: cardName, index, total: amount }) };
+}
+
+/**
+ * X of a storage land: 0 to `max`. `chosen` is the colour picked before (null when the mana may be split among
+ * `colors`, which asks one colour per mana after X).
+ */
+function xStep(
+  args: FollowUpArgs & { colors: readonly ManaColorCode[]; max: number; chosen: ManaColorCode | null },
+): RadialStep {
+  const { t, entryIndex, cardName, colors, max, chosen } = args;
+  const chips = max + 1 > MAX_ROUND_X_VALUES;
+  const options: LandManaRadialOption[] = Array.from({ length: max + 1 }, (_, value) => ({
+    id: `${entryIndex}:x${value}`,
+    label: t('ManaChoiceDialog.chooseXValue', { value }),
+    icon: chips ? null : <span className="text-base font-bold tabular-nums text-text-primary">{value}</span>,
+    ...(chips ? { chip: true } : {}),
+    pick: { color: chosen ?? colors[0], entryIndex, x: value },
+    ...(chosen === null && value > 0 && colors.length > 1
+      ? { next: () => manaStep({ ...args, amount: value, picked: [], x: value }) }
+      : {}),
+  }));
+  return { options, caption: t('LandRadialMana.captionX', { card: cardName }) };
+}
+
 /**
  * The options a mana source offers in the radial menu: one per (ability, colour), from the same client data the dock's
  * colour pick uses (`resolveTapManaEntries`). The commit sends the pick through `useLandTapMana`'s `tapForPick`,
  * which goes to the server first where the server handles the tap, exactly as a click would.
  *
- * Null (no menu, the gesture taps directly) when there is nothing to pick: a single option, a tapped or face-down
- * card, a card not ours, or a source whose choice the client cannot lay out (production only the server knows, a
- * sacrifice cost, mana split one pick per mana).
+ * An option that needs more answers (X of a storage land, one colour per mana of a filter land) carries `next`, the
+ * step asked after it; the tap goes out only when the last one is answered.
+ *
+ * Null (no menu, the gesture taps directly) when there is nothing to pick: a single option that asks nothing more, a
+ * tapped or face-down card, a card not ours, or a source whose choice only the server can lay out (production only the
+ * server knows, a sacrifice cost or a spend choice: their candidates arrive with the server's answer to the tap, so
+ * they stay in the dock).
  */
 export function landManaRadialOptions(
   card: BattlefieldCardViewModel,
@@ -109,7 +177,9 @@ export function landManaRadialOptions(
       continue;
     }
     if (entry.counterMana) {
-      // Storage land: X is still asked in the dock after the pick.
+      // Storage land: X is asked next, in the pop-out (and, when X may be split among colours, a colour per mana).
+      const base = { t, entryIndex, cardName: entry.sourceName, dim };
+      const max = entry.counterMana.maxX;
       if (entry.counterMana.combination) {
         options.push({
           id: `${entryIndex}:X`,
@@ -117,6 +187,7 @@ export function landManaRadialOptions(
           icon: <ManaSymbol token="X" size={ICON_SIZE} />,
           dimmed: dim(prod.options),
           pick: { color: prod.options[0], entryIndex },
+          next: () => xStep({ ...base, colors: prod.options, max, chosen: null }),
         });
       } else {
         for (const color of prod.options) {
@@ -126,6 +197,7 @@ export function landManaRadialOptions(
             icon: pipRow([color]),
             dimmed: dim([color]),
             pick: { color, entryIndex },
+            next: () => xStep({ ...base, colors: prod.options, max, chosen: color }),
           });
         }
       }
@@ -144,8 +216,18 @@ export function landManaRadialOptions(
       continue;
     }
     if (prod.combination && prod.amount > 1 && prod.options.length > 1) {
-      // One pick per mana (filter lands): the dock asks for each.
-      return null;
+      // One pick per mana (filter lands): the first mana is this step, the others follow in the pop-out.
+      const step = manaStep({
+        t,
+        entryIndex,
+        cardName: entry.sourceName,
+        dim,
+        colors: prod.options,
+        amount: prod.amount,
+        picked: [],
+      });
+      options.push(...(step.options as LandManaRadialOption[]).map((option) => ({ ...option, stepCaption: step.caption })));
+      continue;
     }
     for (const color of prod.options) {
       const name = colorName(t, color);
@@ -158,7 +240,14 @@ export function landManaRadialOptions(
       });
     }
   }
-  return options.length > 1 ? options : null;
+  // A single option still opens the pop-out when it asks more (a storage land's X).
+  return options.length > 1 || (options.length === 1 && options[0].next) ? options : null;
+}
+
+/** What the first step of `landManaRadialOptions` is asking, when all of its options answer the same question. */
+export function landManaRadialCaption(options: readonly LandManaRadialOption[]): string | undefined {
+  const captions = new Set(options.map((option) => option.stepCaption));
+  return captions.size === 1 ? [...captions][0] : undefined;
 }
 
 /** The pick behind an option of `landManaRadialOptions`. */

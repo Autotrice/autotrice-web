@@ -2,7 +2,8 @@ import { RotateCcw } from 'lucide-react';
 import type { TFunction } from 'i18next';
 
 import type { BattlefieldCardViewModel } from '../../PlayerBoard/playerBoard.types';
-import type { RadialOption } from '../radialMenu.types';
+import { asRadialStep } from '../radialPaging';
+import type { RadialCommitResult, RadialOption } from '../radialMenu.types';
 import type { RadialCardRef, RadialSource } from '../activation/radialSources';
 import type { LandRadialMana } from './useLandRadialMana';
 
@@ -45,11 +46,11 @@ export function createManaRadialSource({
       if (!card) {
         return null;
       }
-      const orbs = landRadialMana.provider(card);
+      const offer = landRadialMana.step(card);
       // Only while the card is still tapped: once it untaps, that mana is no longer this card's to take back, and a
       // single-colour land goes back to tapping on one click.
       if (!canUndo || !lastServerMana || lastServerMana.cardId !== card.id || !card.tapped) {
-        return orbs;
+        return offer;
       }
       const undo: RadialOption = {
         id: UNDO_MANA_OPTION_ID,
@@ -57,9 +58,11 @@ export function createManaRadialSource({
         icon: <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />,
         chip: true,
       };
-      return [...(orbs ?? []), undo];
+      // Appended to the land's step, so its caption stays.
+      const first = offer ? asRadialStep(offer) : { options: [] };
+      return { ...first, options: [...first.options, undo] };
     },
-    onCommit: (ref, option) => {
+    onCommit: (ref, option): RadialCommitResult => {
       const card = cardFor(ref);
       if (!card) {
         return;
@@ -68,7 +71,8 @@ export function createManaRadialSource({
         undoServerMana();
         return;
       }
-      landRadialMana.onCommit(card, option);
+      // A filter or storage land answers with its next step: hand it back so the pop-out asks it.
+      return landRadialMana.onCommit(card, option);
     },
     // An undo is never one stray click: a card whose only option is Undo still opens the menu.
     confirmOption: (option) => option.id === UNDO_MANA_OPTION_ID,

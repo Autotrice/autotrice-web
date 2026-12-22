@@ -4,7 +4,14 @@ import { arrowCardAt } from '../../../../hooks/useArrowDrag';
 import { LONG_PRESS_MS, TOUCH_SLOP_PX } from '../../../../hooks/touchGesture';
 import { openHoldContextMenu } from '../../../../hooks/useTouchContextMenu';
 import type { RadialPoint, RadialRect } from '../radialGeometry';
-import type { RadialBoundsGetter, RadialMenuController, RadialOption } from '../radialMenu.types';
+import type {
+  RadialBoundsGetter,
+  RadialCommitResult,
+  RadialMenuController,
+  RadialOffer,
+  RadialOption,
+  RadialStep,
+} from '../radialMenu.types';
 import { useRadialMenu } from '../useRadialMenu';
 import {
   DEFAULT_RADIAL_ACTIVATION_MODE,
@@ -184,16 +191,26 @@ export function useRadialGestures({
   const [registry] = useState(createRadialSourceRegistry);
   // The source that offered the open menu's options, so a commit goes back to it.
   const openSourceRef = useRef<RadialSource | null>(null);
+  const openedByRef = useRef<OpenedBy | null>(null);
 
-  const provider = useCallback((card: RadialCardRef): RadialOption[] | null => {
+  const provider = useCallback((card: RadialCardRef): RadialOffer | null => {
     const resolved = registry.resolve(card);
     if (resolved) {
       openSourceRef.current = resolved.source;
     }
-    return resolved?.options ?? null;
+    if (!resolved) {
+      return null;
+    }
+    return resolved.caption ? { options: resolved.options, caption: resolved.caption } : resolved.options;
   }, [registry]);
-  const onCommit = useCallback((card: RadialCardRef, option: RadialOption) => {
-    openSourceRef.current?.onCommit(card, option);
+  // A step returned by a commit is asked in the same pop-out, and a press-and-release menu that asks more is answered
+  // by clicking from then on: it behaves as a left-click menu (closes on a press outside it).
+  const onCommit = useCallback((card: RadialCardRef, option: RadialOption): RadialCommitResult => {
+    const next = openSourceRef.current?.onCommit(card, option);
+    if (next && next.options.length > 0) {
+      openedByRef.current = 'click';
+    }
+    return next;
   }, []);
   // The card left the board (or turned face down and lost its options): the menu goes.
   const isCardPresent = useCallback((card: RadialCardRef) => !!document.querySelector(
@@ -206,7 +223,6 @@ export function useRadialGestures({
   const live = useRef({ mode, enabled, isBlocked, closeBigPreview, cancelPointerPresses });
   live.current = { mode, enabled, isBlocked, closeBigPreview, cancelPointerPresses };
 
-  const openedByRef = useRef<OpenedBy | null>(null);
   const dragRef = useRef<DragPress | null>(null);
   const touchRef = useRef<TouchPress | null>(null);
   const dwellRef = useRef<Dwell | null>(null);
@@ -228,8 +244,8 @@ export function useRadialGestures({
     return on && current !== 'off' && (want === undefined || current === want) && !blocked?.();
   }, []);
 
-  const openAt = useCallback((hit: CardHit, by: OpenedBy, pointer: RadialPoint, takeFocus: boolean) => {
-    const opened = open(hit.card, rectOf(hit.element), { pointer, takeFocus });
+  const openAt = useCallback((hit: CardHit, by: OpenedBy, pointer: RadialPoint, takeFocus: boolean, initial?: RadialStep) => {
+    const opened = open(hit.card, rectOf(hit.element), { pointer, takeFocus, ...(initial ? { initial } : {}) });
     openedByRef.current = opened ? by : null;
     return opened;
   }, [open]);
@@ -379,7 +395,12 @@ export function useRadialGestures({
     if (resolved && resolved.options.length === 1 && !resolved.source.confirmOption?.(resolved.options[0])) {
       const [only] = resolved.options;
       if (!only.disabled) {
-        resolved.source.onCommit(hit.card, only);
+        openSourceRef.current = resolved.source;
+        const next = resolved.source.onCommit(hit.card, only);
+        if (next && next.options.length > 0) {
+          // The only option asks more (an X): the pop-out opens on that, with nothing to go back to.
+          openAt(hit, 'click', pointOf(event), true, next);
+        }
       }
       return true;
     }
