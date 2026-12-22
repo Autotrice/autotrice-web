@@ -1,0 +1,4 @@
+The card back in this directory (`cardback.svg`) is copied unchanged from the Cockatrice
+desktop client's `cockatrice/resources/cardback.svg` (https://github.com/Cockatrice/Cockatrice), which is
+distributed under the GNU General Public License version 2 — the licence Webatrice is also
+distributed under (see LICENSE at the repository root).

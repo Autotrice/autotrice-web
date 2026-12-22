@@ -1,10 +1,15 @@
 import { ScryfallImageSize } from '@autotrice/data';
 
 import { cleanScryfallName, isScryfallId, scryfallCardUrl } from './client';
-import cardBackUrl from './cardback.svg';
+import cardBackUrl from './cardback.svg?inline';
 import { peekNameImageId, requestNameImage } from './nameImages';
 
-/** Cockatrice's own card back (GPL-2.0), bundled so no third-party artwork or logo is hot-linked. */
+/**
+ * Cockatrice's own card back (GPL-2.0), bundled so no third-party artwork or logo is hot-linked.
+ * Imported inline (a data URL inside the JS bundle) rather than as a separate hashed asset: the
+ * service worker does not precache SVG assets, so an offline player, or a deploy that changed the
+ * file, showed a broken hand/library image until the card back was fetched again.
+ */
 export const CARD_BACK_URL: string = cardBackUrl;
 
 /** A transparent 1x1 gif, drawn while a card's picture is still being looked up by name. */
