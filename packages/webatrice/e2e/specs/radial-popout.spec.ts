@@ -81,7 +81,7 @@ async function tapForColor(page: Page, land: Locator, color: PoolColor): Promise
   await expectTapped(land, true);
 }
 
-test('right-drag mode: a still right-click opens the land\'s menu, and its "Draw arrow..." draws an arrow', async ({ newContext, browserName }) => {
+test('right-drag mode: "Draw arrow..." from a land\'s right-click menu draws an arrow', async ({ newContext, browserName }) => {
   test.setTimeout(240_000);
   // Firefox and WebKit: in CI the pick that "Draw arrow..." starts here was sometimes gone before the click on the target
   // (the click then selected the card), and a later left-click did not open the pop-out. Not understood yet; noted in
