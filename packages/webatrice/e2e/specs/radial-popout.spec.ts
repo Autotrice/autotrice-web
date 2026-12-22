@@ -104,6 +104,7 @@ test('right-drag mode: a still right-click opens the land\'s menu, and its "Draw
   await test.step('a click on the other land picks it as the target', async () => {
     await clickCard(page, first);
     await expect(game.logLine(`${me} points from their Taiga to their Taiga.`)).toHaveCount(1, { timeout: 15_000 });
+    await expectTapped(second, false);
     // The click that picked the target opened no pop-out on it (it is a pick, not a left-click-mode click).
     await expect(popOut(page)).toHaveCount(0);
   });
@@ -129,11 +130,12 @@ test('right-drag mode: a still right-click opens the land\'s menu, and its "Draw
   await game.leaveGame();
 });
 
-test('left-click mode: a right-button drag from a land to another card draws an arrow', async ({ newContext }) => {
-  // Known failure on Linux, in every engine: the browser raises contextmenu when the right button goes down, the land's
-  // card menu opens at the press, and no arrow is drawn. useArrowDrag only eats the contextmenu that follows the
-  // release (Windows). In right-drag mode the radial gesture eats the press-time one itself. Remove this line when fixed.
-  test.fail(true, 'right-drag arrows open the card menu on press where contextmenu fires on mousedown');
+// KNOWN BUG, pinned as it is today so this spec goes red once it is fixed (then assert the arrow instead): in left-click
+// mode a right-button drag from a land opens the land's card menu at the press and draws no arrow, on Linux in every
+// engine. The browser raises contextmenu when the right button goes down; useArrowDrag only eats the one that follows the
+// release (as on Windows), and only right-drag mode's radial gesture eats the press-time one.
+test('left-click mode: a right-drag from a land opens its card menu at the press, no arrow (known bug)', async ({ newContext }) => {
+  test.skip(process.platform === 'win32', 'Windows raises contextmenu after the release, where useArrowDrag eats it');
   test.setTimeout(120_000);
   const { page, game, me } = await soloTaigaGame(newContext);
   const [first, second] = [game.cardsOnBoard().nth(0), game.cardsOnBoard().nth(1)];
@@ -141,14 +143,17 @@ test('left-click mode: a right-button drag from a land to another card draws an 
   const to = await visiblePointOf(second);
   await page.mouse.move(from.x, from.y);
   await page.mouse.down({ button: 'right' });
+  const cardMenu = page.getByRole('menu', { name: 'Taiga' });
+  await expect(cardMenu).toBeVisible();
   await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 4 });
   await page.mouse.move(to.x, to.y, { steps: 4 });
   await page.mouse.up({ button: 'right' });
-  await expect(game.logLine(`${me} points from their Taiga to their Taiga.`)).toHaveCount(1, { timeout: 15_000 });
-  // Neither the press nor the release left a menu open.
-  await expect(page.getByRole('menu')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(cardMenu).toBeHidden();
+  // No arrow, checked after a tap the server must apply (an arrow command sent before it would have been logged first).
+  await tapForColor(page, second, 'Green');
+  await expect(game.logLine(`${me} points from their Taiga to their Taiga.`)).toHaveCount(0);
   await expectTapped(first, false);
-  await expectTapped(second, false);
   await game.leaveGame();
 });
 

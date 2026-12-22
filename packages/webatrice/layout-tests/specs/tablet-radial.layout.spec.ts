@@ -66,10 +66,10 @@ async function openBoard(page: Page): Promise<Locator> {
  * Taps the land until its pop-out opens. The card data's arrival (awaited in openBoard) and the seat learning the card is
  * a land are a render apart, and a tap in between is a plain tap; the next one opens the pop-out.
  */
-async function tapOpen(page: Page, at: { x: number; y: number }, name?: string): Promise<void> {
+async function tapOpen(page: Page, at: { x: number; y: number }): Promise<void> {
   await expect(async () => {
     await page.touchscreen.tap(at.x, at.y);
-    await expect(popOut(page), name).toBeVisible({ timeout: 2_000 });
+    await expect(popOut(page)).toBeVisible({ timeout: 2_000 });
   }).toPass({ timeout: 20_000 });
 }
 
@@ -165,12 +165,17 @@ for (const tablet of TABLETS) {
         'bottom-left': { left, top: bottom },
         'left': { left, top: (top + bottom) / 2 },
       };
+      // The first open may need a second tap (see tapOpen); every later one must open on a single tap.
+      await tapOpen(page, at);
+      await page.keyboard.press('Escape');
+      await expect(popOut(page)).toHaveCount(0);
       for (const [name, spot] of Object.entries(spots)) {
         const rect = { ...spot, width: box.width, height: box.height };
         await land.evaluate((el, r) => {
           el.getBoundingClientRect = () => new DOMRect(r.left, r.top, r.width, r.height);
         }, rect);
-        await tapOpen(page, at, name);
+        await page.touchscreen.tap(at.x, at.y);
+        await expect(popOut(page), name).toBeVisible();
         // The pop-out was laid out for the moved rect (its lit frame is drawn 2px around the card), not the real card.
         const frame = (await page.getByTestId('radial-menu-dim').boundingBox())!;
         expect(Math.abs(frame.x + 2 - rect.left), `${name}: frame left`).toBeLessThanOrEqual(1);
