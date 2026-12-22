@@ -84,6 +84,12 @@ describe('GameResponseImpl', () => {
     }
   });
 
+  it('actingPlayerChanged dispatches the actingPlayerChanged action', () => {
+    const { impl, dispatch } = setup();
+    impl.actingPlayerChanged(7, 3);
+    expect(dispatch).toHaveBeenCalledWith(GameActions.actingPlayerChanged({ gameId: 7, playerId: 3 }));
+  });
+
   it('playerPropertiesChanged dispatches the playerPropertiesChanged action', () => {
     const { impl, dispatch } = setup();
     const properties = create(ServerInfo_PlayerPropertiesSchema, { playerId: 3 });

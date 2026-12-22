@@ -5,10 +5,14 @@ import { phaseLabel } from '@app/utils';
 import { translatedLog } from './logTranslation';
 
 export function createLogContext(t: TFunction) {
-  const playerName = (player: LogPlayer) => player.name ?? (
+  const baseName = (player: LogPlayer) => player.name ?? (
     player.id === undefined ? t('GameLog.player.unknown')
       : player.id < 0 ? t('GameLog.player.server') : t('GameLog.player.number', { id: player.id })
   );
+  // An admin's test player (Autotrice/autotrice#2325) is marked in every log line that names it.
+  const playerName = (player: LogPlayer) => player.testPlayer
+    ? t('GameLog.player.testPlayer', { name: baseName(player) })
+    : baseName(player);
   const c = (name: string | undefined | null): LogSegment => name
     ? { text: name, kind: 'card' } : { text: t('GameLog.card.unknown'), kind: 'plain' };
   const zones: Record<string, string> = {

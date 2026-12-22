@@ -71,7 +71,11 @@ export interface GameEntry {
   info: ServerInfo_Game;
 
   hostId: number;
+  // The seat the UI shows and acts as: the user's own, or a test player they act as (Autotrice/autotrice#2325).
   localPlayerId: number;
+  // Admin test players: the user's own seat while acting as a test player (then localPlayerId is that test
+  // player's), absent otherwise. Mirrors Sockatrice's acting seat, reported through actingPlayerChanged.
+  ownPlayerId?: number;
   spectator: boolean;
   judge: boolean;
   resuming: boolean;

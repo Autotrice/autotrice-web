@@ -65,6 +65,14 @@ describe('Initialisation', () => {
     expect(legacy.info.artPacksUrl).toBe('');
   });
 
+  it('updateInfo stores whether admins may seat test players, false when unreported', () => {
+    const state = makeServerState();
+    const on = serverReducer(state, Actions.updateInfo({ info: { name: 'S', version: '1', supportsTestPlayers: true } }));
+    expect(on.info.supportsTestPlayers).toBe(true);
+    const legacy = serverReducer(on, Actions.updateInfo({ info: { name: 'S', version: '1' } }));
+    expect(legacy.info.supportsTestPlayers).toBe(false);
+  });
+
   it('updateInfo and serverIcon manage server icon state and clear on hash change or clear', () => {
     const state = makeServerState();
     const withHash = serverReducer(

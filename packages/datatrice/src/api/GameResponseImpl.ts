@@ -60,6 +60,10 @@ export class GameResponseImpl implements WebsocketTypes.IGameResponse {
     this.store.dispatch(GameActions.playerLeft({ gameId, playerId, reason, timeReceived: Date.now() }));
   }
 
+  actingPlayerChanged(gameId: number, playerId: number | undefined): void {
+    this.store.dispatch(GameActions.actingPlayerChanged({ gameId, playerId }));
+  }
+
   playerPropertiesChanged(gameId: number, playerId: number, properties: ServerInfo_PlayerProperties, isDeckSelect?: boolean): void {
     this.store.dispatch(GameActions.playerPropertiesChanged({ gameId, playerId, properties, isDeckSelect }));
   }

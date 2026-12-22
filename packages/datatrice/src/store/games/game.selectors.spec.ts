@@ -261,6 +261,16 @@ describe('Selectors', () => {
     expect(Selectors.getLocalPlayerId(rootState(state), 1)).toBe(42);
   });
 
+  it('getOwnPlayerId and getActingTestPlayerId → the own seat and the test player acted as', () => {
+    const own = makeState({ games: { 1: makeGameEntry({ localPlayerId: 1 }) } });
+    expect(Selectors.getOwnPlayerId(rootState(own), 1)).toBe(1);
+    expect(Selectors.getActingTestPlayerId(rootState(own), 1)).toBeUndefined();
+    const acting = makeState({ games: { 1: makeGameEntry({ localPlayerId: 2, ownPlayerId: 1 }) } });
+    expect(Selectors.getOwnPlayerId(rootState(acting), 1)).toBe(1);
+    expect(Selectors.getActingTestPlayerId(rootState(acting), 1)).toBe(2);
+    expect(Selectors.getOwnPlayerId(rootState(acting), 999)).toBeUndefined();
+  });
+
   it('getLocalPlayer → returns the player matching localPlayerId', () => {
     const state = makeState({ games: { 1: makeGameEntry({ localPlayerId: 1 }) } });
     const result = Selectors.getLocalPlayer(rootState(state), 1);

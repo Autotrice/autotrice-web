@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   CheckCircle2,
@@ -43,6 +43,9 @@ import TurnOrderDialog from './dialogs/TurnOrderDialog/TurnOrderDialog';
 import { PrereleaseEventPanel } from './prerelease/PrereleaseEventPanel';
 import { DraftEventPanel } from './draft/DraftEventPanel';
 import { playerName } from './utils/playerName';
+import { useTestPlayers } from './hooks/useTestPlayers';
+import TestPlayersPanel from './components/TestPlayers/TestPlayersPanel';
+import { testPlayerErrorMessage } from './components/TestPlayers/testPlayerErrors';
 
 export default function GameLobby({ gameId }: { gameId: number }) {
   const { t } = useTranslation();
@@ -85,6 +88,19 @@ export default function GameLobby({ gameId }: { gameId: number }) {
   const deckView = useLobbyDeckView(gameId);
   const [infoOpen, setInfoOpen] = useState(false);
   const [turnOrderOpen, setTurnOrderOpen] = useState(false);
+  const testPlayers = useTestPlayers(gameId);
+  const [testPlayerError, setTestPlayerError] = useState<string | null>(null);
+  // The lobby always acts as the own seat: drop any test player still acted as from a game in progress.
+  const actingTestPlayer = game?.ownPlayerId !== undefined;
+  useEffect(() => {
+    if (actingTestPlayer) {
+      testPlayers.commands.setActingPlayer(undefined);
+    }
+  }, [actingTestPlayer, testPlayers.commands]);
+  const removeTestPlayer = (playerId: number) => {
+    setTestPlayerError(null);
+    testPlayers.remove(playerId, { onFailure: (responseCode) => setTestPlayerError(testPlayerErrorMessage(responseCode, t)) });
+  };
 
   const myBracket = myPickedDeckId != null ? bracketByDeckId.get(myPickedDeckId) : undefined;
   const myDeckName =
@@ -166,6 +182,7 @@ export default function GameLobby({ gameId }: { gameId: number }) {
                 </div>
                 {seatedPlayers.map((p) => {
                   const isLocalPlayer = p.properties.playerId === game.localPlayerId;
+                  const myTestPlayer = !game.started && testPlayers.controls(p.properties.playerId);
                   return (
                     <PlayerRow
                       key={p.properties.playerId}
@@ -184,15 +201,32 @@ export default function GameLobby({ gameId }: { gameId: number }) {
                         isLocalPlayer && !!p.properties.deckHash ? myDeckName : undefined
                       }
                       status={eventLobby ? t('GameLobby.player.inEvent') : undefined}
-                      showKick={isHost && !isLocalPlayer}
+                      showKick={isHost && !isLocalPlayer && !myTestPlayer}
                       onKick={() => kickPlayer(p.properties.playerId)}
+                      testPlayer={!!p.properties.testPlayer}
+                      onRemove={myTestPlayer ? () => removeTestPlayer(p.properties.playerId) : undefined}
                     />
                   );
                 })}
                 {Array.from({ length: emptySeats }).map((_, i) => (
                   <EmptySeat key={`empty-${i}`} />
                 ))}
+                {testPlayerError && (
+                  <div role="alert" className="flex items-start gap-2 text-xs text-danger">
+                    <AlertTriangle size={12} className="shrink-0 mt-0.5" aria-hidden />
+                    <span>{testPlayerError}</span>
+                  </div>
+                )}
               </div>
+
+              {!game.started && !eventLobby && (
+                <TestPlayersPanel
+                  gameId={gameId}
+                  decks={myDecks}
+                  decksLoaded={!!backendDecks}
+                  seatsLeft={emptySeats}
+                />
+              )}
 
               {eventLobby && <PrereleaseEventPanel gameId={gameId} />}
               {draftLobby && <DraftEventPanel gameId={gameId} />}

@@ -26,7 +26,8 @@ export type {
 export const EVENT_PLAYER_ID_SYSTEM = -1;
 
 export function logPlayer(game: Enriched.GameEntry, id: number): LogPlayer {
-  return { id, name: id < 0 ? undefined : game.players[id]?.properties.userInfo?.name };
+  const properties = id < 0 ? undefined : game.players[id]?.properties;
+  return { id, name: properties?.userInfo?.name, ...(properties?.testPlayer ? { testPlayer: true as const } : {}) };
 }
 
 function entry<K extends LogKind>(kind: K, params: LogParamsByKind[K]): LogEntry {

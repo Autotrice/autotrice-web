@@ -2,6 +2,7 @@ import { Crown, CheckCircle2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Avatar } from '@app/components';
 import BracketBadge from './BracketBadge';
+import TestPlayerBadge from '../TestPlayers/TestPlayerBadge';
 
 export default function PlayerRow({
   playerName,
@@ -13,6 +14,8 @@ export default function PlayerRow({
   status,
   showKick,
   onKick,
+  testPlayer = false,
+  onRemove,
 }: {
   playerName: string;
   isHost: boolean;
@@ -31,6 +34,10 @@ export default function PlayerRow({
   status?: string;
   showKick: boolean;
   onKick: () => void;
+  /** An admin's test player (Autotrice/autotrice#2325): badged for everyone. */
+  testPlayer?: boolean;
+  /** Set for a test player the user controls before the start: removes it. */
+  onRemove?: () => void;
 }) {
   const { t } = useTranslation();
   return (
@@ -47,6 +54,7 @@ export default function PlayerRow({
         <div className="flex items-center gap-2 min-w-0">
           <span className="text-base font-semibold text-text-primary truncate">{playerName}</span>
           {isHost && <Crown size={14} className="text-warning shrink-0" aria-label={t('PlayerList.host')} />}
+          {testPlayer && <TestPlayerBadge />}
           {ready && (
             <CheckCircle2
               size={18}
@@ -85,6 +93,20 @@ export default function PlayerRow({
           )}
         </div>
       </div>
+      {onRemove && (
+        <button
+          type="button"
+          onClick={onRemove}
+          data-testid="remove-test-player"
+          className={[
+            'text-xs px-2 py-1 rounded text-text-muted hover:text-danger',
+            'hover:bg-red-500/10 border border-transparent hover:border-red-500/40 board-motion transition-colors',
+          ].join(' ')}
+          aria-label={t('TestPlayers.removeNamed', { name: playerName })}
+        >
+          {t('TestPlayers.remove')}
+        </button>
+      )}
       {showKick && (
         <button
           type="button"

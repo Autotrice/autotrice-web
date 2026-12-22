@@ -116,6 +116,7 @@ export interface ISessionResponse {
     serverIconHash?: string,
     supportsPlaymatArt?: boolean,
     artPacksUrl?: string,
+    supportsTestPlayers?: boolean,
   ): void;
   updateStatus(state: StatusEnum, description: string): void;
   updateConnectionHealth?(missedPongs: number, silentForMs: number): void;
@@ -247,6 +248,11 @@ export interface IGameResponse {
   gameStateChanged(gameId: number, data: Event_GameStateChanged): void;
   playerJoined(gameId: number, playerProperties: ServerInfo_PlayerProperties): void;
   playerLeft(gameId: number, playerId: number, reason: number): void;
+  /**
+   * Admin test players (Autotrice/autotrice#2325): the seat this client's game commands now act as. `playerId` is a
+   * test player the user controls, or undefined for the user's own seat.
+   */
+  actingPlayerChanged?(gameId: number, playerId: number | undefined): void;
   playerPropertiesChanged(gameId: number, playerId: number, properties: ServerInfo_PlayerProperties, isDeckSelect?: boolean): void;
   gameClosed(gameId: number): void;
   gameHostChanged(gameId: number, hostId: number): void;
