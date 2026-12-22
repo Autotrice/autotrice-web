@@ -4,7 +4,8 @@ import { ZoneName } from '@autotrice/sockatrice';
 
 import type { BattlefieldCardViewModel } from '../../PlayerBoard/playerBoard.types';
 import type { RadialCardRef } from '../activation/radialSources';
-import type { RadialOption } from '../radialMenu.types';
+import { asRadialStep } from '../radialPaging';
+import type { RadialOffer, RadialOption } from '../radialMenu.types';
 import { createManaRadialSource, UNDO_MANA_OPTION_ID, type ManaRadialSourceArgs } from './manaRadialSource';
 
 const t = ((key: string, values?: Record<string, unknown>) => (values ? `${key}${JSON.stringify(values)}` : key)) as unknown as TFunction;
@@ -15,6 +16,8 @@ const forest = card('4', 'Forest');
 const ring = card('5', 'Sol Ring');
 const board = [forest, ring];
 const ref = (cardId: number): RadialCardRef => ({ playerId: 1, zone: ZoneName.TABLE, cardId });
+/** The options of an offer, whether it is a plain list or a step. */
+const optionsOf = (offer: RadialOffer | null) => (offer ? asRadialStep(offer).options : null);
 const orbs: RadialOption[] = [
   { id: 'G', label: 'Add G', icon: 'G' },
   { id: 'C', label: 'Add C', icon: 'C' },
@@ -23,10 +26,11 @@ const orbs: RadialOption[] = [
 function setup(extra: Partial<ManaRadialSourceArgs> = {}) {
   const undoServerMana = vi.fn();
   const provider = vi.fn((c: BattlefieldCardViewModel) => (c.id === '4' ? orbs : null));
+  const step = vi.fn((c: BattlefieldCardViewModel) => (c.id === '4' ? { options: orbs, caption: 'pick' } : null));
   const landOnCommit = vi.fn();
   const source = createManaRadialSource({
     cardFor: (r) => board.find((c) => Number(c.id) === r.cardId),
-    landRadialMana: { provider, onCommit: landOnCommit },
+    landRadialMana: { provider, step, onCommit: landOnCommit },
     lastServerMana: { cardId: '5', cardName: 'Sol Ring' },
     undoServerMana,
     canUndo: true,
@@ -39,14 +43,14 @@ function setup(extra: Partial<ManaRadialSourceArgs> = {}) {
 describe('createManaRadialSource', () => {
   it('offers Undo as a chip on the card whose mana can be undone, with the pill\'s wording', () => {
     const { source } = setup();
-    expect(source.options(ref(5))).toEqual([
+    expect(optionsOf(source.options(ref(5)))).toEqual([
       expect.objectContaining({ id: UNDO_MANA_OPTION_ID, chip: true, label: 'PlayerBoard.undoMana{"card":"Sol Ring"}' }),
     ]);
   });
 
   it('offers nothing on other cards (each card undoes only its own mana)', () => {
     const { source } = setup();
-    expect(source.options(ref(4))).toEqual(orbs);
+    expect(source.options(ref(4))).toEqual({ options: orbs, caption: 'pick' });
     expect(source.options(ref(99))).toBeNull();
   });
 
@@ -57,20 +61,28 @@ describe('createManaRadialSource', () => {
 
   it('shows colour orbs and Undo together on one card', () => {
     const { source } = setup({ lastServerMana: { cardId: '4', cardName: 'Forest' } });
-    const options = source.options(ref(4));
+    const options = optionsOf(source.options(ref(4)));
     expect(options?.map((o) => o.id)).toEqual(['G', 'C', UNDO_MANA_OPTION_ID]);
     expect(options?.filter((o) => o.chip).map((o) => o.id)).toEqual([UNDO_MANA_OPTION_ID]);
   });
 
   it('commits Undo with the same undo command the pill runs, and colours to the land commit', () => {
     const { source, undoServerMana, landOnCommit } = setup({ lastServerMana: { cardId: '4', cardName: 'Forest' } });
-    const [green, , undo] = source.options(ref(4))!;
+    const [green, , undo] = optionsOf(source.options(ref(4)))!;
     source.onCommit(ref(4), undo);
     expect(undoServerMana).toHaveBeenCalledTimes(1);
     expect(landOnCommit).not.toHaveBeenCalled();
     source.onCommit(ref(4), green);
     expect(landOnCommit).toHaveBeenCalledWith(forest, green);
     expect(undoServerMana).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the first step\'s caption next to the Undo chip, and hands back the next step a pick asks', () => {
+    const next = { options: [{ id: 'x', label: 'X', icon: null }] };
+    const { source, landOnCommit } = setup({ lastServerMana: { cardId: '4', cardName: 'Forest' } });
+    expect(source.options(ref(4))).toMatchObject({ caption: 'pick' });
+    landOnCommit.mockReturnValueOnce(next);
+    expect(source.onCommit(ref(4), orbs[0])).toBe(next);
   });
 
   it('marks only the undo option as confirm-only', () => {
