@@ -33,7 +33,7 @@ interface Pending {
   resolve: (options: RadialOption[] | null) => void;
 }
 
-function setup(primary: RadialOption[] | null = null) {
+function setup(primary: RadialOption[] | null = null, extra: Partial<DeferredRadialOptions> = {}) {
   const pending: Pending[] = [];
   const load = vi.fn(() => new Promise<RadialOption[] | null>((resolve) => pending.push({ resolve })));
   const deferredCommit = vi.fn();
@@ -43,6 +43,7 @@ function setup(primary: RadialOption[] | null = null) {
     loadingLabel: 'Loading',
     load,
     onCommit: deferredCommit,
+    ...extra,
   };
   const source: RadialSource = {
     options: (card) => (card.cardId === 1 ? primary : null),
@@ -172,6 +173,62 @@ describe('options that arrive after the pop-out opens', () => {
     const ids = session()?.options.map((o) => o.id) ?? [];
     expect(ids).toEqual(['1', '2', '3', '4', '5', '__more']);
     expect(session()?.allOptions).toHaveLength(8);
+  });
+});
+
+describe('a Tap/Untap lead option and the plain-click fallback', () => {
+  const tapChip = chip('tap');
+  const withTap = () => {
+    const fallback = vi.fn();
+    return { fallback, ...setup(null, { lead: () => [tapChip], fallback }) };
+  };
+  const disabled = (id: string): RadialOption => ({ ...chip(id), disabled: true });
+
+  it('shows Tap at once, keeps it ahead of the loaded abilities, and sends it to the deferred source', async () => {
+    const { click, answer, session, result, deferredCommit, fallback } = withTap();
+    click(cardElement(2));
+    expect(session()?.options.map((o) => o.id)).toEqual(['tap', RADIAL_LOADING_ID]);
+    await answer(0, [chip('a')]);
+    expect(session()?.options.map((o) => o.id)).toEqual(['tap', 'a']);
+    act(() => {
+      result.current.controller.highlight(0);
+      result.current.controller.commit();
+    });
+    expect(deferredCommit).toHaveBeenCalledExactlyOnceWith({ playerId: 1, zone: ZoneName.TABLE, cardId: 2 }, tapChip);
+    expect(fallback).not.toHaveBeenCalled();
+  });
+
+  it('Tap can be picked before the answer arrives, and the late answer is ignored', async () => {
+    const { click, answer, session, result, deferredCommit } = withTap();
+    click(cardElement(2));
+    act(() => {
+      result.current.controller.highlight(0);
+      result.current.controller.commit();
+    });
+    expect(deferredCommit).toHaveBeenCalledTimes(1);
+    await answer(0, [chip('a')]);
+    expect(session()).toBeNull();
+  });
+
+  it.each([
+    ['no abilities', null],
+    ['only abilities the server cannot run', [disabled('a'), disabled('b')]],
+  ])('a click on a card with %s closes the pop-out and acts as a plain click', async (_name, options) => {
+    const { click, answer, session, fallback, deferredCommit } = withTap();
+    click(cardElement(2));
+    await answer(0, options);
+    expect(session()).toBeNull();
+    expect(fallback).toHaveBeenCalledExactlyOnceWith({ playerId: 1, zone: ZoneName.TABLE, cardId: 2 });
+    expect(deferredCommit).not.toHaveBeenCalled();
+  });
+
+  it('does not fall back when the card has its own options (mana orbs)', async () => {
+    const fallback = vi.fn();
+    const land = setup([mana('W'), mana('U')], { lead: () => [tapChip], fallback });
+    land.click(cardElement(1));
+    await land.answer(0, [disabled('a')]);
+    expect(land.session()?.options.map((o) => o.id)).toEqual(['W', 'U', 'tap', 'a']);
+    expect(fallback).not.toHaveBeenCalled();
   });
 });
 

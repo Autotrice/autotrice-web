@@ -205,7 +205,8 @@ export function useRadialGestures({
   const provider = useCallback((card: RadialCardRef): RadialOffer | null => {
     const resolved = registry.resolve(card);
     openResolvedRef.current = resolved;
-    deferredIdsRef.current = new Set();
+    // The deferred source's lead options (Tap/Untap) commit to it, like the options it loads.
+    deferredIdsRef.current = new Set(resolved?.lead?.map((o) => o.id) ?? []);
     if (resolved) {
       openSourceRef.current = resolved.source;
     }
@@ -263,7 +264,11 @@ export function useRadialGestures({
     if (opened && !initial && resolved?.deferred && session) {
       // The query fires here, once, for this card: never per rendered card and never before the pop-out opens.
       const { deferred, options } = resolved;
-      const primary = options.slice(0, resolved.primaryCount);
+      const lead = resolved.lead ?? [];
+      const primary = [...options.slice(0, resolved.primaryCount), ...lead];
+      // Opened by a left click only for the deferred options: if none of them turns out usable, the click acts as a
+      // plain click (taps or untaps) rather than leaving a pop-out of nothing.
+      const clickFallback = by === 'click' && resolved.primaryCount === 0;
       const { openId } = session;
       // A query that never answers is dropped after a while: the loading chip goes (the pop-out closes if it held only that).
       let settled = false;
@@ -284,14 +289,21 @@ export function useRadialGestures({
         settled = true;
         const step = offer ? asRadialStep(offer) : null;
         const extra = step?.options ?? [];
-        if (getSession()?.openId === openId) {
-          deferredIdsRef.current = new Set(extra.map((o) => o.id));
-          replaceOptions(openId, [...primary, ...extra]);
+        const current = getSession();
+        if (current?.openId !== openId) {
+          return;
         }
+        if (clickFallback && current.history.length === 0 && extra.every((o) => o.disabled)) {
+          cancel();
+          deferred.fallback?.(hit.card);
+          return;
+        }
+        deferredIdsRef.current = new Set([...lead, ...extra].map((o) => o.id));
+        replaceOptions(openId, [...primary, ...extra]);
       });
     }
     return opened;
-  }, [open, getSession, replaceOptions]);
+  }, [open, getSession, replaceOptions, cancel]);
 
   // ---- Right / middle drag (mouse) -------------------------------------------------------------------------------
 

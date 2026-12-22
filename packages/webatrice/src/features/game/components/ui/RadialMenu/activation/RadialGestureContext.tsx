@@ -112,6 +112,8 @@ export function useRegisterRadialSource(source: RadialSource | null): void {
           return sourceRef.current?.deferred?.loadingLabel ?? '';
         },
         load: async (card: RadialCardRef) => sourceRef.current?.deferred?.load(card) ?? null,
+        lead: (card: RadialCardRef) => sourceRef.current?.deferred?.lead?.(card) ?? [],
+        fallback: (card: RadialCardRef) => sourceRef.current?.deferred?.fallback?.(card),
         onCommit: (card: RadialCardRef, option: RadialOption) => sourceRef.current?.deferred?.onCommit(card, option),
       } } : {}),
       onCommit: (card, option) => sourceRef.current?.onCommit(card, option),

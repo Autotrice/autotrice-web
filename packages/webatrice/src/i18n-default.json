@@ -4649,6 +4649,8 @@
   },
   "AbilityRadial": {
     "loading": "Loading",
+    "tap": "Tap",
+    "untap": "Untap",
     "chip": "{cost}: {text}"
   },
   "RadialMenu": {

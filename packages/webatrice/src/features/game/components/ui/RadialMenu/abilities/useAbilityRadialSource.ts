@@ -31,7 +31,15 @@ export interface UseAbilityRadialSourceArgs {
   battlefield: readonly (BattlefieldCardViewModel & { ownerPlayerId?: number })[];
   /** The card database entries the seat already holds, by card name. */
   cardMetaByName: ReadonlyMap<string, SeatCardMeta>;
+  /**
+   * What a plain click on the card does without the pop-out: tap or untap it (with the selection, as click-to-tap
+   * does). Offered as the pop-out's first chip, and run instead of the pop-out when no ability turns out usable.
+   */
+  onToggleTapped?: (card: BattlefieldCardViewModel) => void;
 }
+
+/** Id of the Tap/Untap chip, the first in an ability pop-out. */
+export const TAP_TOGGLE_OPTION_ID = 'ability:__tap';
 
 /**
  * Offers a permanent's activated abilities in its pop-out as text chips. The list comes from the same server query
@@ -39,7 +47,13 @@ export interface UseAbilityRadialSourceArgs {
  * never per rendered card; a pick sends the same `activateAbility` command as the menu's "Activate:" entry.
  * An X in the cost is asked with the existing X prompt, and a mode choice arrives from the server after the command.
  */
-export function useAbilityRadialSource({ playerId, enabled, battlefield, cardMetaByName }: UseAbilityRadialSourceArgs): void {
+export function useAbilityRadialSource({
+  playerId,
+  enabled,
+  battlefield,
+  cardMetaByName,
+  onToggleTapped,
+}: UseAbilityRadialSourceArgs): void {
   const { t } = useTranslation();
   const gameId = useGameId();
   const readOnly = useGameReadOnly();
@@ -95,6 +109,25 @@ export function useAbilityRadialSource({ playerId, enabled, battlefield, cardMet
           return !!card && !card.faceDown && mayHaveActivatedAbility(cardMetaByName.get(card.name));
         },
         loadingLabel: t('AbilityRadial.loading'),
+        // Tapping by click must stay possible on a card the pop-out claims (Prodigal Sorcerer, Equipment, a planeswalker).
+        lead: (ref) => {
+          const card = cardFor(ref);
+          if (!card || !onToggleTapped) {
+            return [];
+          }
+          return [{
+            id: TAP_TOGGLE_OPTION_ID,
+            label: t(card.tapped ? 'AbilityRadial.untap' : 'AbilityRadial.tap'),
+            icon: null,
+            chip: true,
+          }];
+        },
+        fallback: (ref) => {
+          const card = cardFor(ref);
+          if (card) {
+            onToggleTapped?.(card);
+          }
+        },
         load: async (ref) => {
           const card = cardFor(ref);
           if (!card || card.faceDown) {
@@ -111,6 +144,10 @@ export function useAbilityRadialSource({ playerId, enabled, battlefield, cardMet
         },
         onCommit: (ref, option) => {
           const card = cardFor(ref);
+          if (card && option.id === TAP_TOGGLE_OPTION_ID) {
+            onToggleTapped?.(card);
+            return;
+          }
           const ability = (option as AbilityRadialOption).ability;
           if (!card || !ability) {
             return;
@@ -130,6 +167,6 @@ export function useAbilityRadialSource({ playerId, enabled, battlefield, cardMet
         },
       },
     };
-  }, [active, queryCardSupport, gameId, cardFor, cardMetaByName, activate, openPrompt, t]);
+  }, [active, queryCardSupport, gameId, cardFor, cardMetaByName, activate, openPrompt, onToggleTapped, t]);
   useRegisterRadialSource(source);
 }

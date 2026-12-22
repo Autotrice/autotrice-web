@@ -40,7 +40,7 @@ vi.mock('../activation/RadialGestureContext', () => ({
 }));
 vi.mock('../../../../hooks/dialogs/seatPrompts', () => ({ xCostPrompt: (_t: unknown, args: unknown) => ({ xPrompt: args }) }));
 
-import { useAbilityRadialSource } from './useAbilityRadialSource';
+import { TAP_TOGGLE_OPTION_ID, useAbilityRadialSource } from './useAbilityRadialSource';
 
 const ability = (over: Partial<CardAbility>): CardAbility => ({
   index: 0, text: 'Draw a card.', cost: '2 T', isManaAbility: false, isCycling: false, zone: 'table', abilityKey: '',
@@ -57,8 +57,11 @@ const metas = new Map<string, SeatCardMeta>([
 ]);
 const ref = (cardId: number, playerId = 1) => ({ playerId, zone: ZoneName.TABLE, cardId });
 
+const onToggleTapped = vi.fn();
+
 function setup(enabled = true, extra: BattlefieldCardViewModel[] = []) {
   renderHook(() => useAbilityRadialSource({
+    onToggleTapped,
     playerId: 1,
     enabled,
     battlefield: [
@@ -68,6 +71,7 @@ function setup(enabled = true, extra: BattlefieldCardViewModel[] = []) {
       card('8'),
       card('9', { name: 'Forest' }),
       card('10', { name: 'Unknown' }),
+      card('11', { name: 'Card 5', tapped: true }),
       ...extra,
     ],
     cardMetaByName: metas,
@@ -131,6 +135,25 @@ describe('useAbilityRadialSource', () => {
   it('has nothing for a card with no abilities', async () => {
     h.query.mockResolvedValue({ abilities: [], faceNames: [] });
     expect(await setup()!.deferred!.load(ref(5))).toBeNull();
+  });
+
+  it('leads with Tap (Untap on a tapped card), which taps as a plain click does', () => {
+    const deferred = setup()!.deferred!;
+    const [tap] = deferred.lead!(ref(5));
+    expect(tap).toMatchObject({ id: TAP_TOGGLE_OPTION_ID, label: 'AbilityRadial.tap', chip: true });
+    expect(tap.disabled).toBeUndefined();
+    expect(deferred.lead!(ref(11))[0].label).toBe('AbilityRadial.untap');
+    expect(deferred.lead!(ref(99))).toEqual([]);
+    deferred.onCommit(ref(5), tap);
+    expect(onToggleTapped).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: '5' }));
+    expect(h.activateAbility).not.toHaveBeenCalled();
+    expect(h.query).not.toHaveBeenCalled();
+  });
+
+  it('falls back to the plain click\'s tap or untap', () => {
+    const deferred = setup()!.deferred!;
+    deferred.fallback!(ref(11));
+    expect(onToggleTapped).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: '11', tapped: true }));
   });
 
   it('commits with the same activateAbility command as the context menu', async () => {

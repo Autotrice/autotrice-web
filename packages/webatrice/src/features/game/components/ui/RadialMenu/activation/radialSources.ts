@@ -38,7 +38,17 @@ export interface DeferredRadialOptions {
   loadingLabel: string;
   /** Asks for the options; null (or none) when the card has nothing. Called only after the pop-out has opened. */
   load: (card: RadialCardRef) => Promise<RadialOffer | null>;
-  /** The player picked one of the loaded options. */
+  /**
+   * Options shown at once, ahead of the loading chip, and kept when the answer arrives (Tap/Untap). They commit to
+   * this `onCommit`. Cheap and query-free, like `applies`.
+   */
+  lead?: (card: RadialCardRef) => RadialOption[];
+  /**
+   * A left click opened the pop-out only for these options, and none of them can be used (none loaded, or all
+   * disabled): the pop-out closes and this does what the click would have done without it (tap or untap the card).
+   */
+  fallback?: (card: RadialCardRef) => void;
+  /** The player picked one of the loaded (or lead) options. */
   onCommit: (card: RadialCardRef, option: RadialOption) => RadialCommitResult;
 }
 
@@ -50,8 +60,10 @@ export interface ResolvedRadialSource {
   options: RadialOption[];
   /** What the first step asks, when the source says. */
   caption?: string;
-  /** How many of `options` are real (the rest is the loading chip). */
+  /** How many of `options` are the first source's own (the deferred source's lead options and loading chip follow). */
   primaryCount: number;
+  /** The deferred source's lead options, between the primary ones and the loading chip. */
+  lead?: RadialOption[];
   /** Options still to load for this card; the loading chip is last in `options`. */
   deferred?: DeferredRadialOptions;
 }
@@ -102,10 +114,12 @@ export function createRadialSourceRegistry(): RadialSourceRegistry {
         chip: true,
         disabled: true,
       };
+      const lead = deferred.lead?.(card) ?? [];
+      const withLead = lead.length > 0 ? { lead } : {};
       if (primary) {
-        return { ...primary, options: [...primary.options, loading], deferred };
+        return { ...primary, options: [...primary.options, ...lead, loading], deferred, ...withLead };
       }
-      return { source: deferredSource, options: [loading], primaryCount: 0, deferred };
+      return { source: deferredSource, options: [...lead, loading], primaryCount: 0, deferred, ...withLead };
     },
   };
 }
