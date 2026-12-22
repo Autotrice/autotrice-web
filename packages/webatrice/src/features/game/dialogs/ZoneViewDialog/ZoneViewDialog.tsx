@@ -92,7 +92,7 @@ function ZoneViewDialog({ view, handleClose }: ZoneViewDialogProps) {
   // The graveyard card menu lists the faces a card can be cast as (PileCardMenu).
   const menuOffersFaces = useAppSelector((state) => {
     const info = gameId != null ? games.Selectors.getGame(state, gameId)?.info : undefined;
-    return zoneName === ZoneName.GRAVE && !!info?.automateCardEffects && supportsActiveFace(info.rulesCapabilities);
+    return zoneName === ZoneName.GRAVE && supportsActiveFace(info?.rulesCapabilities);
   });
   const viewKey = `${view.numberCards ?? -1}:${view.isReversed ?? false}`;
   const shown = useRef({ viewKey, count: cards.length });

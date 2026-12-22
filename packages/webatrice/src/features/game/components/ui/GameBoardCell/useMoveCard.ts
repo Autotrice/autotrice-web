@@ -31,6 +31,8 @@ export function moveAsFace(params: MoveCardParams, play: FacePlay | undefined): 
     return {
       ...params,
       cardsToMove: { ...params.cardsToMove, card: [{ cardId, activeFace: play.activeFace }] },
+      // A spell goes onto its caster's stack, also when it was dropped on another player's battlefield.
+      targetPlayerId: params.startPlayerId,
       targetZone: ZoneName.STACK,
       x: -1,
       y: 0,

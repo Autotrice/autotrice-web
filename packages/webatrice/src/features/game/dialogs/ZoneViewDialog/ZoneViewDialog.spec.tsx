@@ -541,7 +541,7 @@ describe('ZoneViewDialog', () => {
       const client = createMockWebClient();
       const openSeatCardMenu = vi.fn();
       const preloadedState = stateWith({ name: ZoneName.GRAVE, cards: [OPT], cardCount: 1 });
-      Object.assign(preloadedState.games.games[1].info, { automateCardEffects: true, rulesCapabilities: 2n });
+      Object.assign(preloadedState.games.games[1].info, { rulesCapabilities: 2n });
       renderWithProviders(<ZoneViewDialog view={graveyardView()} handleClose={() => undefined} />, {
         preloadedState, webClient: client, cardVisualState: { canActFor: () => true }, gameDialogs: { openSeatCardMenu },
       });

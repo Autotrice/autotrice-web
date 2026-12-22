@@ -517,9 +517,12 @@ describe('PileCardMenu', () => {
       ],
     }));
 
-    it('offers each face of an own graveyard card and sends the chosen one to the stack', async () => {
+    it.each([
+      ['on', AUTOMATED_SPEC],
+      ['off', SPEC],
+    ])('offers each face of an own graveyard card and sends the chosen one, automation %s', async (_label, spec) => {
       adventure();
-      const { game } = renderMenu({ spec: AUTOMATED_SPEC, mutateState: withFaceSupport });
+      const { game } = renderMenu({ spec, mutateState: withFaceSupport });
       await waitFor(() => expect(faceLabels()).toEqual(['Play "Mosswood Dreadknight"', 'Play "Dread Whispers"']));
       chooseMenuPath('Play "Dread Whispers"');
       expect(vi.mocked(game.moveCard).mock.calls.map(([, params]) => params)).toEqual([
