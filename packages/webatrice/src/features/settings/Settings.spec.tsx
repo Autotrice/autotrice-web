@@ -132,11 +132,11 @@ describe('Settings', { timeout: 40_000 }, () => {
 
     const select = screen.getByLabelText(/SettingsUserInterface\.radialActivationMode\.label/) as HTMLSelectElement;
     expect(within(select).getAllByRole('option').map((o) => o.getAttribute('value'))).toEqual([
-      'leftClick', 'rightDrag', 'middleDrag', 'hover', 'off',
+      'leftClick', 'rightDrag', 'middleDrag', 'off',
     ]);
     expect(select.value).toBe('leftClick');
 
-    for (const mode of ['rightDrag', 'middleDrag', 'hover', 'off', 'leftClick'] as const) {
+    for (const mode of ['rightDrag', 'middleDrag', 'off', 'leftClick'] as const) {
       await act(async () => {
         fireEvent.change(select, { target: { value: mode } });
       });

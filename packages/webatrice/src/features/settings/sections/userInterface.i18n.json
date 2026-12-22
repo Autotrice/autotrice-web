@@ -46,7 +46,6 @@
       "leftClick": "Left-click",
       "rightDrag": "Right-click and drag",
       "middleDrag": "Middle-click and drag",
-      "hover": "Hover",
       "off": "Off (mana choice dialog)"
     },
     "showDragSelectionCount": {

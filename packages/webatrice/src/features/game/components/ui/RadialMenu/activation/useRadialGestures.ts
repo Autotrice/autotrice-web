@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 
-import { savePreferences, usePreference } from '@app/hooks';
+import { usePreference } from '@app/hooks';
 
 import { arrowCardAt } from '../../../../hooks/useArrowDrag';
 import { LONG_PRESS_MS, TOUCH_SLOP_PX } from '../../../../hooks/touchGesture';
@@ -17,16 +17,7 @@ import type {
 } from '../radialMenu.types';
 import { asRadialStep } from '../radialPaging';
 import { useRadialMenu } from '../useRadialMenu';
-import {
-  DEFAULT_RADIAL_ACTIVATION_MODE,
-  isRadialActivationMode,
-  RADIAL_AFTER_GESTURE_MS,
-  RADIAL_DRAG_THRESHOLD_PX,
-  RADIAL_HOVER_DWELL_MS,
-  RADIAL_HOVER_RING_MARGIN_PX,
-  RADIAL_HOVER_SLOP_PX,
-  type RadialActivationMode,
-} from './radialModes';
+import { RADIAL_AFTER_GESTURE_MS, RADIAL_DRAG_THRESHOLD_PX, type RadialActivationMode } from './radialModes';
 import {
   createRadialSourceRegistry,
   radialCardKey,
@@ -56,10 +47,6 @@ function cardAt(target: EventTarget | null): CardHit | null {
 function rectOf(element: Element): RadialRect {
   const { left, top, width, height } = element.getBoundingClientRect();
   return { left, top, width, height };
-}
-
-function inRect(point: RadialPoint, rect: RadialRect): boolean {
-  return point.x >= rect.left && point.x <= rect.left + rect.width && point.y >= rect.top && point.y <= rect.top + rect.height;
 }
 
 const pointOf = (event: { clientX: number; clientY: number }): RadialPoint => ({ x: event.clientX, y: event.clientY });
@@ -100,14 +87,7 @@ const holdPoint = (press: TouchPress) => ({
   screenY: press.screen.y,
 });
 
-interface Dwell {
-  key: string;
-  hit: CardHit;
-  start: RadialPoint;
-  timer: ReturnType<typeof setTimeout>;
-}
-
-type OpenedBy = 'drag' | 'touch' | 'click' | 'hover';
+type OpenedBy = 'drag' | 'touch' | 'click';
 
 export interface UseRadialGesturesArgs {
   /** False on a read-only board (replay, spectating a closed game): no gesture opens the menu. */
@@ -126,7 +106,6 @@ export interface UseRadialGesturesArgs {
 
 export interface RadialGestures {
   mode: RadialActivationMode;
-  setMode: (mode: RadialActivationMode) => void;
   registry: RadialSourceRegistry;
   controller: RadialMenuController<RadialCardRef>;
   /**
@@ -158,14 +137,7 @@ export function useRadialGestures({
   moreLabel,
   getBounds,
 }: UseRadialGesturesArgs): RadialGestures {
-  // The saved preference (#711). A mode picked in game (the Debug toggle) applies at once and is saved; it gives way
-  // as soon as the saved value changes, from that save landing or from Settings.
-  const savedMode = usePreference('radialActivationMode');
-  const [pickedMode, setPickedMode] = useState<RadialActivationMode | null>(null);
-  useEffect(() => {
-    setPickedMode(null);
-  }, [savedMode]);
-  const mode = pickedMode ?? (isRadialActivationMode(savedMode) ? savedMode : DEFAULT_RADIAL_ACTIVATION_MODE);
+  const mode = usePreference('radialActivationMode');
   const [registry] = useState(createRadialSourceRegistry);
   // The source that offered the open menu's options, so a commit goes back to it.
   const openSourceRef = useRef<RadialSource | null>(null);
@@ -211,9 +183,6 @@ export function useRadialGestures({
 
   const dragRef = useRef<DragPress | null>(null);
   const touchRef = useRef<TouchPress | null>(null);
-  const dwellRef = useRef<Dwell | null>(null);
-  // Hover mode: the card whose menu last opened; it opens again only once the pointer has left it.
-  const hoverSpentRef = useRef<string | null>(null);
   // Left-click mode: the card whose open menu a press on it just closed, so that press's click does not reopen it.
   // Like `leftPressRef`, it belongs to the latest primary press only.
   const closedByPressRef = useRef<string | null>(null);
@@ -440,11 +409,11 @@ export function useRadialGestures({
 
   // ---- The dimmed board is modal ---------------------------------------------------------------------------------
 
-  // A left-click or hover pop-out dims the rest of the board, so a press there only dismisses it: it must not also tap a
+  // A left-click pop-out dims the rest of the board, so a press there only dismisses it: it must not also tap a
   // land, play a hand card, declare an attacker, open another pop-out or start a drag. These listeners are added once,
   // on mount, so they run before window capture listeners added later (combat picking adds its own when armed), and
   // stopImmediatePropagation keeps the press and its click from those too. A press on the menu's own card is left to
-  // the listeners below (the click mode's re-click guard, the hovered card's context menu).
+  // the listeners below (the re-click guard, the card's own context menu).
   const dismissLive = useRef({ getSession, cancel });
   dismissLive.current = { getSession, cancel };
   useEffect(() => {
@@ -465,7 +434,7 @@ export function useRadialGestures({
       const by = openedByRef.current;
       const pressed = cardAt(target);
       const ownCard = !!session && !!pressed && radialCardKey(pressed.card) === radialCardKey(session.card);
-      if (session && !session.required && (by === 'click' || by === 'hover') && !target?.closest(RING_SELECTOR) && !ownCard) {
+      if (session && !session.required && by === 'click' && !target?.closest(RING_SELECTOR) && !ownCard) {
         eat(event);
         leftPressRef.current = null;
         closedByPressRef.current = null;
@@ -524,8 +493,8 @@ export function useRadialGestures({
       // Each press starts afresh: a mark left by an earlier press that gave no click (a drag, a right-click) is gone.
       closedByPressRef.current = null;
       leftPressRef.current = primaryMouse ? pressed : null;
-      // Left-click and hover menus close on a press anywhere but the pop-out. Drag and touch menus end with their release.
-      if (session && (openedByRef.current === 'click' || openedByRef.current === 'hover') && !target?.closest(RING_SELECTOR)) {
+      // Left-click menus close on a press anywhere but the pop-out. Drag and touch menus end with their release.
+      if (session && openedByRef.current === 'click' && !target?.closest(RING_SELECTOR)) {
         if (primaryMouse && pressed && radialCardKey(pressed.card) === radialCardKey(session.card)) {
           closedByPressRef.current = radialCardKey(session.card);
         }
@@ -597,63 +566,9 @@ export function useRadialGestures({
       if (event.pointerType === 'touch') {
         return;
       }
-      const session = getSession();
-      if (session && (openedByRef.current === 'click' || openedByRef.current === 'hover')) {
+      if (getSession() && openedByRef.current === 'click') {
         move(point);
-        if (openedByRef.current === 'hover') {
-          // Hovering the card, the options, or the gap between them keeps the menu; leaving that area closes it.
-          const { left, top, width, height } = session.layout.extent;
-          const margin = RADIAL_HOVER_RING_MARGIN_PX;
-          const area = { left: left - margin, top: top - margin, width: width + 2 * margin, height: height + 2 * margin };
-          if (!inRect(point, session.anchor) && !inRect(point, area)) {
-            cancel();
-          }
-        }
-        return;
       }
-      hoverMove(event, point, session != null);
-    };
-
-    const hoverMove = (event: PointerEvent, point: RadialPoint, menuOpen: boolean) => {
-      const hit = event.buttons === 0 && !menuOpen && !dragRef.current && live.current.mode === 'hover'
-        ? cardAt(event.target)
-        : null;
-      const key = hit ? radialCardKey(hit.card) : null;
-      if (hoverSpentRef.current !== null && key !== hoverSpentRef.current) {
-        hoverSpentRef.current = null;
-      }
-      const dwell = dwellRef.current;
-      if (!hit || !key || key === hoverSpentRef.current) {
-        if (dwell) {
-          clearTimeout(dwell.timer);
-          dwellRef.current = null;
-        }
-        return;
-      }
-      if (dwell && dwell.key === key && travelled(point, dwell.start) <= RADIAL_HOVER_SLOP_PX) {
-        return;
-      }
-      if (dwell) {
-        clearTimeout(dwell.timer);
-      }
-      const next: Dwell = {
-        key,
-        hit,
-        start: point,
-        timer: setTimeout(() => {
-          if (dwellRef.current !== next) {
-            return;
-          }
-          dwellRef.current = null;
-          if (!active('hover') || !next.hit.element.isConnected || getSession()) {
-            return;
-          }
-          if (openAt(next.hit, 'hover', next.start, false)) {
-            hoverSpentRef.current = key;
-          }
-        }, RADIAL_HOVER_DWELL_MS),
-      };
-      dwellRef.current = next;
     };
 
     const onPointerUp = (event: PointerEvent) => {
@@ -714,25 +629,12 @@ export function useRadialGestures({
   const reset = useCallback(() => {
     endDrag()?.swallowMenu?.stop();
     endTouch()?.swallowMenu.stop();
-    if (dwellRef.current) {
-      clearTimeout(dwellRef.current.timer);
-      dwellRef.current = null;
-    }
-    hoverSpentRef.current = null;
     closedByPressRef.current = null;
     leftPressRef.current = null;
     dismissPressRef.current = null;
     cancel();
     openedByRef.current = null;
   }, [endDrag, endTouch, cancel]);
-
-  const setMode = useCallback((next: RadialActivationMode) => {
-    reset();
-    setPickedMode(next);
-    savePreferences({ radialActivationMode: next }).catch(() => {
-      // Not saved (storage unavailable): the pick still holds for this game.
-    });
-  }, [reset]);
 
   useEffect(() => {
     if (!enabled) {
@@ -743,7 +645,7 @@ export function useRadialGestures({
   const resetRef = useRef(reset);
   resetRef.current = reset;
   useEffect(() => () => resetRef.current(), []);
-  // The mode can also change from Settings or another open game: whatever the old mode had in progress ends.
+  // The mode changed in Settings: whatever the old mode had in progress ends.
   useEffect(() => resetRef.current(), [mode]);
 
   // A menu that closed (commit, cancel, Escape) is no longer anyone's.
@@ -756,12 +658,11 @@ export function useRadialGestures({
 
   return useMemo(() => ({
     mode,
-    setMode,
     registry,
     controller,
     handleBoardMouseDown,
     claimCardClick,
     ownsCardClick,
     ownsTouchPress,
-  }), [mode, setMode, registry, controller, handleBoardMouseDown, claimCardClick, ownsCardClick, ownsTouchPress]);
+  }), [mode, registry, controller, handleBoardMouseDown, claimCardClick, ownsCardClick, ownsTouchPress]);
 }

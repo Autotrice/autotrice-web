@@ -232,10 +232,10 @@ export enum PlayBadgeMode {
 }
 
 /** How the card pop-out (radial menu) opens (#686, #711). `off` keeps the mana choice dialog instead. */
-export type RadialActivationMode = 'leftClick' | 'rightDrag' | 'middleDrag' | 'hover' | 'off';
+export type RadialActivationMode = 'leftClick' | 'rightDrag' | 'middleDrag' | 'off';
 
-/** Every mode, in the order the Settings select and the in-game Debug toggle list them. */
-export const RADIAL_ACTIVATION_MODES: readonly RadialActivationMode[] = ['leftClick', 'rightDrag', 'middleDrag', 'hover', 'off'];
+/** Every mode, in the order the Settings select lists them. */
+export const RADIAL_ACTIVATION_MODES: readonly RadialActivationMode[] = ['leftClick', 'rightDrag', 'middleDrag', 'off'];
 
 export const DEFAULT_RADIAL_ACTIVATION_MODE: RadialActivationMode = 'leftClick';
 

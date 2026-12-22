@@ -1,12 +1,12 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
-import type { GamePage } from '../pages';
+import { navRailLink } from '../pages/Sidebar';
 import { t } from './i18n';
 
-// Helpers for the card pop-out (#686, #704): the in-game debug toggle that picks how it opens, the pop-out and its
+// Helpers for the card pop-out (#686, #704): the setting that picks how it opens, the pop-out and its
 // options, and the mana pool its land options add to. Every wait is on a locator or an attribute, never on a timer.
 
-export type RadialMode = 'rightDrag' | 'leftClick' | 'middleDrag' | 'hover' | 'off';
+export type RadialMode = 'rightDrag' | 'leftClick' | 'middleDrag' | 'off';
 
 /** Mana pool colours as the pool and the pop-out's options name them. */
 export type PoolColor = 'Red' | 'Green';
@@ -54,24 +54,15 @@ export async function expectTapped(card: Locator, tapped: boolean): Promise<void
   }
 }
 
-/** Game menu → Debug → "Radial menu opens on" → mode. The toggle saves the same preference as Settings (#711). */
-export async function setRadialMode(page: Page, game: GamePage, mode: RadialMode): Promise<void> {
-  const menuName = t('GameMenu.button');
-  await game.selectDockTab('players');
-  await game.rightPanel.getByRole('button', { name: menuName, exact: true }).click();
-  const menu = page.getByRole('menu', { name: menuName, exact: true });
-  await expect(menu).toBeVisible();
-  const radio = page.getByRole('menuitemradio', { name: t(`GameMenu.debug.radialModes.${mode}`), exact: true });
-  await menu.getByRole('menuitem', { name: t('GameMenu.debug.title'), exact: true }).hover();
-  await expect(radio).toBeVisible();
-  await radio.click();
-  await expect(radio).toHaveAttribute('aria-checked', 'true');
-  // A radio item keeps the menu open; Escape closes the submenu, then the menu.
-  await expect(async () => {
-    await page.keyboard.press('Escape');
-    await expect(page.getByRole('menu')).toHaveCount(0, { timeout: 1_000 });
-  }).toPass({ timeout: 10_000 });
-  await game.selectDockTab('log');
+/** Settings → User Interface → "Card pop-out opens on" (#711). Leaves the page on Settings. */
+export async function setRadialMode(page: Page, mode: RadialMode): Promise<void> {
+  await navRailLink(page, t('NavRail.place.settings')).click();
+  await page.getByRole('navigation', { name: t('Settings.jumpTo') })
+    .getByRole('button', { name: t('Settings.section.userInterface') }).click();
+  const select = page.getByRole('combobox', { name: t('SettingsUserInterface.radialActivationMode.label'), exact: true });
+  await expect(select).toHaveValue('leftClick');
+  await select.selectOption({ label: t(`SettingsUserInterface.radialActivationMode.${mode}`) });
+  await expect(select).toHaveValue(mode);
 }
 
 export async function centerOf(locator: Locator): Promise<Point> {

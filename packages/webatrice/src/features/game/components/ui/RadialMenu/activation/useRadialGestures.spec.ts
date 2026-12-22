@@ -1,25 +1,31 @@
 import { act, fireEvent, renderHook } from '@testing-library/react';
+import { DEFAULT_RADIAL_ACTIVATION_MODE, type RadialActivationMode } from '@app/types';
 import { ZoneName } from '@autotrice/sockatrice';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LONG_PRESS_MS } from '../../../../hooks/touchGesture';
 import { DEFAULT_RADIAL_SIZING, layoutArcMenu } from '../radialGeometry';
 import type { RadialOption, RadialStep } from '../radialMenu.types';
-import { DEFAULT_RADIAL_ACTIVATION_MODE, RADIAL_HOVER_DWELL_MS, type RadialActivationMode } from './radialModes';
 import type { RadialCardRef, RadialSource } from './radialSources';
 import { useRadialGestures, type UseRadialGesturesArgs } from './useRadialGestures';
 
-// The saved mode (#711) is covered by useRadialGestures.mode.spec.ts; here every test starts from the default, and a
-// mode picked with setMode is never written to the shared settings storage another test would read back.
+// The saved mode (#711) is covered by useRadialGestures.mode.spec.ts; here the preference is
+// a plain value, reset after each test, and `setMode` changes it as Settings would.
+const saved = vi.hoisted(() => ({ mode: undefined as string | undefined }));
 vi.mock('@app/hooks', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@app/hooks')>();
   const { PREFERENCE_DEFAULTS } = await import('@app/types');
   return {
     ...actual,
-    usePreference: (key: keyof typeof PREFERENCE_DEFAULTS) => PREFERENCE_DEFAULTS[key],
-    savePreferences: async () => {},
+    usePreference: (key: keyof typeof PREFERENCE_DEFAULTS) =>
+      (key === 'radialActivationMode' && saved.mode) || PREFERENCE_DEFAULTS[key],
   };
 });
+
+function setMode(hook: { rerender: () => void }, mode: RadialActivationMode) {
+  saved.mode = mode;
+  hook.rerender();
+}
 
 const ANCHOR = { left: 450, top: 300, width: 100, height: 100 };
 const CENTER = { x: 500, y: 350 };
@@ -62,8 +68,8 @@ function setup(mode: RadialActivationMode = 'rightDrag', args: Partial<UseRadial
   const hook = renderHook(() => useRadialGestures({ enabled: true, closeBigPreview, cancelPointerPresses, moreLabel: 'More', ...args }));
   act(() => {
     hook.result.current.registry.register(source);
-    hook.result.current.setMode(mode);
   });
+  setMode(hook, mode);
   const land = cardElement(LAND_ID);
   const plain = cardElement(PLAIN_ID);
   const isOpen = () => hook.result.current.controller.session !== null;
@@ -101,6 +107,7 @@ function nativeContextMenu(target: Element) {
 }
 
 afterEach(() => {
+  saved.mode = undefined;
   added.splice(0).forEach((el) => el.remove());
   // Ends any after-gesture guard still eating contextmenu or click events.
   fireEvent.pointerDown(window);
@@ -452,7 +459,7 @@ describe('left-click select', () => {
     expect(result.current.controller.session?.card).toEqual(LAND_REF);
   });
 
-  it.each(['rightDrag', 'middleDrag', 'hover', 'off'] as const)('claims no left press and click in %s', (mode) => {
+  it.each(['rightDrag', 'middleDrag', 'off'] as const)('claims no left press and click in %s', (mode) => {
     const { result, land, isOpen } = setup(mode);
     act(() => {
       fireEvent.pointerDown(land, { pointerType: 'mouse', button: 0 });
@@ -475,14 +482,15 @@ describe('left-click select', () => {
 describe('left-click is the default', () => {
   it('starts in left-click mode, with the drag modes still selectable', () => {
     expect(DEFAULT_RADIAL_ACTIVATION_MODE).toBe('leftClick');
-    const { result } = renderHook(() => useRadialGestures({ enabled: true, moreLabel: 'More' }));
+    const hook = renderHook(() => useRadialGestures({ enabled: true, moreLabel: 'More' }));
+    const { result } = hook;
     expect(result.current.mode).toBe('leftClick');
     act(() => {
       result.current.registry.register({ options: () => OPTIONS, onCommit: vi.fn() });
     });
     const card = cardElement(LAND_ID);
     expect(result.current.ownsCardClick({ target: card })).toBe(true);
-    act(() => result.current.setMode('rightDrag'));
+    setMode(hook, 'rightDrag');
     expect(result.current.mode).toBe('rightDrag');
     expect(result.current.ownsCardClick({ target: card })).toBe(false);
   });
@@ -572,68 +580,6 @@ describe('play area bounds', () => {
   });
 });
 
-describe('hover', () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-  });
-
-  const hover = (target: Element, x: number, y: number) => act(() => {
-    fireEvent.pointerMove(target, { pointerType: 'mouse', buttons: 0, clientX: x, clientY: y });
-  });
-
-  it('opens after the pointer rests on a card, stays while it is on the card or pop-out, closes when it leaves', () => {
-    const { result, land, plain, isOpen } = setup('hover');
-
-    hover(plain, CENTER.x, CENTER.y);
-    act(() => {
-      vi.advanceTimersByTime(RADIAL_HOVER_DWELL_MS + 10);
-    });
-    expect(isOpen()).toBe(false);
-
-    hover(land, CENTER.x, CENTER.y);
-    act(() => {
-      vi.advanceTimersByTime(RADIAL_HOVER_DWELL_MS - 50);
-    });
-    expect(isOpen()).toBe(false);
-    act(() => {
-      vi.advanceTimersByTime(60);
-    });
-    expect(isOpen()).toBe(true);
-    // It never takes focus from, say, the chat input.
-    expect(result.current.controller.session?.takeFocus).toBe(false);
-
-    hover(document.body, ORB.x, ORB.y);
-    expect(result.current.controller.session?.highlighted).toBe(0);
-    hover(document.body, CENTER.x + 600, CENTER.y + 400);
-    expect(isOpen()).toBe(false);
-  });
-
-  it('does not reopen on the same card until the pointer has left it', () => {
-    const { land, isOpen } = setup('hover');
-
-    hover(land, CENTER.x, CENTER.y);
-    act(() => {
-      vi.advanceTimersByTime(RADIAL_HOVER_DWELL_MS + 10);
-    });
-    act(() => {
-      fireEvent.keyDown(window, { key: 'Escape' });
-    });
-    expect(isOpen()).toBe(false);
-    hover(land, CENTER.x + 10, CENTER.y);
-    act(() => {
-      vi.advanceTimersByTime(RADIAL_HOVER_DWELL_MS + 10);
-    });
-    expect(isOpen()).toBe(false);
-
-    hover(document.body, 5, 5);
-    hover(land, CENTER.x, CENTER.y);
-    act(() => {
-      vi.advanceTimersByTime(RADIAL_HOVER_DWELL_MS + 10);
-    });
-    expect(isOpen()).toBe(true);
-  });
-});
-
 describe('touch (every mode but off)', () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -647,7 +593,7 @@ describe('touch (every mode but off)', () => {
     vi.advanceTimersByTime(LONG_PRESS_MS + 10);
   });
 
-  it.each(['rightDrag', 'leftClick', 'middleDrag', 'hover'] as const)(
+  it.each(['rightDrag', 'leftClick', 'middleDrag'] as const)(
     'in %s, a long press and drag opens the menu and the lift commits',
     (mode) => {
       const { result, land, onCommit, cancelPointerPresses, isOpen } = setup(mode);
@@ -716,13 +662,13 @@ describe('gating', () => {
   });
 
   it('switching mode live closes an open menu and applies at once', () => {
-    const { result, land, isOpen } = setup('leftClick');
+    const { result, rerender, land, isOpen } = setup('leftClick');
 
     act(() => {
       result.current.claimCardClick({ target: land, clientX: CENTER.x, clientY: CENTER.y });
     });
     expect(isOpen()).toBe(true);
-    act(() => result.current.setMode('rightDrag'));
+    setMode({ rerender }, 'rightDrag');
     expect(isOpen()).toBe(false);
     expect(press(result, 2, land)).toBe(true);
   });
@@ -750,8 +696,8 @@ describe('follow-up steps', () => {
     const hook = renderHook(() => useRadialGestures({ enabled: true, moreLabel: 'More' }));
     act(() => {
       hook.result.current.registry.register({ options: (card) => (card.cardId === LAND_ID ? OPTIONS : null), onCommit });
-      hook.result.current.setMode(mode);
     });
+    setMode(hook, mode);
     const land = cardElement(LAND_ID);
     const session = () => hook.result.current.controller.session;
     return { ...hook, onCommit, send, land, session };

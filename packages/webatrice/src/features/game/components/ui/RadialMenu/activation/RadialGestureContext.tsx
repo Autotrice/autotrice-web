@@ -24,7 +24,7 @@ import { useRadialGestures, type RadialGestures, type UseRadialGesturesArgs } fr
  * What card surfaces and menus need. Leaves out the open menu's session, which changes on every highlight: seats
  * consume this, and must not re-render while a menu is being dragged around.
  */
-export type RadialGestureApi = Pick<RadialGestures, 'mode' | 'setMode' | 'registry' | 'claimCardClick' | 'ownsCardClick'>;
+export type RadialGestureApi = Pick<RadialGestures, 'mode' | 'registry' | 'claimCardClick' | 'ownsCardClick'>;
 
 const RadialGestureContext = createContext<RadialGestureApi | null>(null);
 
@@ -58,10 +58,10 @@ export function RadialGestureProvider({ blocked, bridge, children, ...args }: Ra
       bridge.current = null;
     };
   }, [bridge, value]);
-  const { mode, setMode, registry, claimCardClick, ownsCardClick } = value;
+  const { mode, registry, claimCardClick, ownsCardClick } = value;
   const api = useMemo<RadialGestureApi>(
-    () => ({ mode, setMode, registry, claimCardClick, ownsCardClick }),
-    [mode, setMode, registry, claimCardClick, ownsCardClick],
+    () => ({ mode, registry, claimCardClick, ownsCardClick }),
+    [mode, registry, claimCardClick, ownsCardClick],
   );
   const [decisionStore] = useState(createRequiredDecisionStore);
   const { open, dismiss, session } = value.controller;
@@ -82,20 +82,9 @@ export function useRadialGestureContext(): RadialGestureApi | null {
   return useContext(RadialGestureContext);
 }
 
-export interface RadialActivationModeState {
-  mode: RadialActivationMode;
-  setMode: (mode: RadialActivationMode) => void;
-  /** True outside `off`: a card with options opens the radial menu rather than today's dialog. */
-  radialEnabled: boolean;
-}
-
-/** The debug toggle's current mode; null outside a game (nothing to toggle). */
-export function useRadialActivationMode(): RadialActivationModeState | null {
-  const gestures = useContext(RadialGestureContext);
-  if (!gestures) {
-    return null;
-  }
-  return { mode: gestures.mode, setMode: gestures.setMode, radialEnabled: gestures.mode !== 'off' };
+/** The gesture that opens the pop-out; null outside a game. */
+export function useRadialActivationMode(): RadialActivationMode | null {
+  return useContext(RadialGestureContext)?.mode ?? null;
 }
 
 /**

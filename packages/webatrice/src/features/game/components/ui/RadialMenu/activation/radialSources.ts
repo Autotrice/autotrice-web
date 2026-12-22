@@ -11,7 +11,7 @@ export interface RadialCardRef {
 
 /**
  * Something that offers radial options for cards: lands (#689) first, activated abilities later.
- * `options` runs on demand only (a press, a click, a dwell), never per rendered card.
+ * `options` runs on demand only (a press or a click), never per rendered card.
  */
 export interface RadialSource {
   /** Orbs for this card, or null (or empty) when this source has nothing for it. */
