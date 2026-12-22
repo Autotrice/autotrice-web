@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as R
 import { arrowCardAt } from '../../../../hooks/useArrowDrag';
 import { LONG_PRESS_MS, TOUCH_SLOP_PX } from '../../../../hooks/touchGesture';
 import { openHoldContextMenu } from '../../../../hooks/useTouchContextMenu';
+import { dispatchContextMenu, isGestureEvent, swallowBrowserEvent } from '../../../../hooks/swallowBrowserEvent';
 import type { RadialPoint, RadialRect } from '../radialGeometry';
 import type {
   RadialBoundsGetter,
@@ -62,45 +63,7 @@ const pointOf = (event: { clientX: number; clientY: number }): RadialPoint => ({
 
 const travelled = (a: RadialPoint, b: RadialPoint) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 
-/** `contextmenu` events this module sent itself; every other one is the browser's. */
-const sentByRadial = new WeakSet<Event>();
-
-/**
- * Eats the browser's own events of `type` (capture phase, before React sees them) until the returned stop runs, the
- * next press starts, or (once `expire` is called) a short grace period passes.
- */
-function swallow(type: 'contextmenu' | 'click') {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const eat = (event: Event) => {
-    if (!sentByRadial.has(event)) {
-      event.preventDefault();
-      event.stopPropagation();
-      if (type === 'click') {
-        stop();
-      }
-    }
-  };
-  const onPress = (event: Event) => {
-    // A press during the grace period starts something new; this guard is done.
-    if (timer !== undefined && event.type === 'pointerdown') {
-      stop();
-    }
-  };
-  function stop() {
-    clearTimeout(timer);
-    window.removeEventListener(type, eat, true);
-    window.removeEventListener('pointerdown', onPress, true);
-  }
-  window.addEventListener(type, eat, true);
-  window.addEventListener('pointerdown', onPress, true);
-  return {
-    stop,
-    expire: () => {
-      clearTimeout(timer);
-      timer = setTimeout(stop, RADIAL_AFTER_GESTURE_MS);
-    },
-  };
-}
+const swallow = (type: 'contextmenu' | 'click') => swallowBrowserEvent(type, RADIAL_AFTER_GESTURE_MS);
 
 /** The radial gesture of a right or middle press (mouse). */
 interface DragPress {
@@ -368,19 +331,7 @@ export function useRadialGestures({
     } else if (press.button === 2 && press.target.isConnected) {
       // A right-click that never moved is still a right-click: open the card's context menu. The browser's own
       // contextmenu (on press on Linux and macOS, after release on Windows) is eaten, so it opens exactly once.
-      const menu = new MouseEvent('contextmenu', {
-        bubbles: true,
-        cancelable: true,
-        composed: true,
-        view: window,
-        button: 2,
-        clientX: press.start.x,
-        clientY: press.start.y,
-        screenX: press.screen.x,
-        screenY: press.screen.y,
-      });
-      sentByRadial.add(menu);
-      press.target.dispatchEvent(menu);
+      dispatchContextMenu(press.target, press.start, press.screen);
     }
     press.swallowMenu?.expire();
   }, [endDrag, commit]);
@@ -532,7 +483,7 @@ export function useRadialGestures({
       }
     };
     const onFollowUp = (event: Event) => {
-      if (guardActive() && !sentByRadial.has(event)) {
+      if (guardActive() && !isGestureEvent(event)) {
         eat(event);
       }
     };

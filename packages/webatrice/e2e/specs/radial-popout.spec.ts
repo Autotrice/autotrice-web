@@ -130,30 +130,41 @@ test('right-drag mode: "Draw arrow..." from a land\'s right-click menu draws an 
   await game.leaveGame();
 });
 
-// KNOWN BUG, pinned as it is today so this spec goes red once it is fixed (then assert the arrow instead): in left-click
-// mode a right-button drag from a land opens the land's card menu at the press and draws no arrow, on Linux in every
-// engine. The browser raises contextmenu when the right button goes down; useArrowDrag only eats the one that follows the
-// release (as on Windows), and only right-drag mode's radial gesture eats the press-time one.
-test('left-click mode: a right-drag from a land opens its card menu at the press, no arrow (known bug)', async ({ newContext }) => {
-  test.skip(process.platform === 'win32', 'Windows raises contextmenu after the release, where useArrowDrag eats it');
+// Left-click mode: a right-button drag from a land draws an arrow and opens no menu, on every OS (#725). Linux and macOS
+// raise contextmenu when the right button goes down; useArrowDrag eats it at the press and opens the card menu itself
+// only for a right-click that never moved.
+test('left-click mode: a right-drag from a land draws an arrow; a still right-click opens the card menu', async ({ newContext }) => {
   test.setTimeout(120_000);
   const { page, game, me } = await soloTaigaGame(newContext);
   const [first, second] = [game.cardsOnBoard().nth(0), game.cardsOnBoard().nth(1)];
-  const from = await visiblePointOf(first);
-  const to = await visiblePointOf(second);
-  await page.mouse.move(from.x, from.y);
-  await page.mouse.down({ button: 'right' });
   const cardMenu = page.getByRole('menu', { name: 'Taiga' });
-  await expect(cardMenu).toBeVisible();
-  await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 4 });
-  await page.mouse.move(to.x, to.y, { steps: 4 });
-  await page.mouse.up({ button: 'right' });
-  await page.keyboard.press('Escape');
-  await expect(cardMenu).toBeHidden();
-  // No arrow, checked after a tap the server must apply (an arrow command sent before it would have been logged first).
-  await tapForColor(page, second, 'Green');
-  await expect(game.logLine(`${me} points from their Taiga to their Taiga.`)).toHaveCount(0);
-  await expectTapped(first, false);
+
+  await test.step('the right-drag draws the arrow', async () => {
+    const from = await visiblePointOf(first);
+    const to = await visiblePointOf(second);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down({ button: 'right' });
+    await expect(cardMenu).toHaveCount(0);
+    await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 4 });
+    await page.mouse.move(to.x, to.y, { steps: 4 });
+    await page.mouse.up({ button: 'right' });
+    await expect(game.logLine(`${me} points from their Taiga to their Taiga.`)).toHaveCount(1, { timeout: 15_000 });
+    await expect(cardMenu).toHaveCount(0);
+    await expectTapped(first, false);
+  });
+
+  await test.step('a still right-click opens the card menu once, on release', async () => {
+    const at = await visiblePointOf(second);
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.down({ button: 'right' });
+    await expect(cardMenu).toHaveCount(0);
+    await page.mouse.up({ button: 'right' });
+    await expect(cardMenu).toBeVisible();
+    await expect(cardMenu).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await expect(cardMenu).toBeHidden();
+  });
+
   await game.leaveGame();
 });
 
