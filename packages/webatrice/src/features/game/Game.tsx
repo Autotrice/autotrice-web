@@ -233,8 +233,9 @@ export function GameBoard({ gameId: boardGameId, footer, onLeave }: GameBoardPro
       setDockDrawerOpen,
       toggleDockDrawer,
       openDock,
+      dockInsetPx: viewportInfo.isCompact ? 0 : (dock.collapsed ? 44 : sidebarWidth + 8),
     }),
-    [viewportInfo, dockDrawerOpen, toggleDockDrawer, openDock],
+    [viewportInfo, dockDrawerOpen, toggleDockDrawer, openDock, dock.collapsed, sidebarWidth],
   );
 
   const defaultMobileSeatId = useMemo(() => {
