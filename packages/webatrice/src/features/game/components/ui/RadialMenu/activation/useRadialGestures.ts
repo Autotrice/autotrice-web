@@ -447,7 +447,7 @@ export function useRadialGestures({
       const by = openedByRef.current;
       const pressed = cardAt(target);
       const ownCard = !!session && !!pressed && radialCardKey(pressed.card) === radialCardKey(session.card);
-      if (session && (by === 'click' || by === 'hover') && !target?.closest(RING_SELECTOR) && !ownCard) {
+      if (session && !session.required && (by === 'click' || by === 'hover') && !target?.closest(RING_SELECTOR) && !ownCard) {
         eat(event);
         leftPressRef.current = null;
         closedByPressRef.current = null;
