@@ -161,6 +161,33 @@ describe('useSeatClickToPlay', () => {
     expect(moveCards).toHaveBeenNthCalledWith(2, ZoneName.STACK, [32], { zone: ZoneName.TABLE, index: 'end', row: tableRowToGridY(2) });
   });
 
+  it('resolves each selected stack card as the face it was cast as (autotrice#2585)', async () => {
+    const name = 'Mosswood Dreadknight';
+    const meta = new Map<string, SeatCardMeta>([[name, {
+      typeLine: 'Creature — Human Knight // Sorcery — Adventure',
+      tableRow: 2,
+      layout: 'adventure',
+      faces: [
+        { name, typeLine: 'Creature — Human Knight', power: '3', toughness: '2' },
+        { name: 'Dread Whispers', typeLine: 'Sorcery — Adventure' },
+      ],
+    }]]);
+    const spell = { ...card(35, name), activeFace: 'Dread Whispers' };
+    const creature = { ...card(34, name), activeFace: name };
+    const { result, moveCards } = setup({
+      stackDisplayList: [creature, spell],
+      cardMetaByName: meta,
+      selection: { zone: 'stack', ids: new Set(['34', '35']) },
+    });
+    await setPreferences({ clickPlaysAllSelected: true });
+    result.current.onCardDoubleClick('stack', spell, click);
+    await waitFor(() => expect(moveCards).toHaveBeenCalledTimes(2));
+    expect(moveCards).toHaveBeenNthCalledWith(1, ZoneName.STACK, [35], { zone: ZoneName.EXILE, index: 'end' });
+    expect(moveCards).toHaveBeenNthCalledWith(
+      2, ZoneName.STACK, [{ id: 34, pt: '3/2' }], { zone: ZoneName.TABLE, index: 'end', row: tableRowToGridY(2) },
+    );
+  });
+
   it('resolves an activated ability on the stack instead of playing it as its creature source (webatrice #120)', async () => {
     const ability: PlayerCardViewModel = {
       ...card(33, 'Grizzly Bears'),

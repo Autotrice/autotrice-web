@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ZoneName } from '@autotrice/sockatrice';
 
+import { isAdventureSpellFace, metaForFace } from '../../context-menus/CardContextMenu/castFaces';
 import { tableRowToGridY } from '../../battlefield/Battlefield/cardPlacement';
 import type { QueryCardSupportFn } from '../GameBoardCell/useCardSupportCommands';
 import { isCardSupportedByServer } from '../SeatCard/clientCardRules';
@@ -159,7 +160,7 @@ export function useLandSearch({
         continue;
       }
       seenStackIdsRef.current.add(sc.id);
-      const spec = resolveLandRampSpellSpec(sc.name, cardMetaByName.get(sc.name));
+      const spec = resolveLandRampSpellSpec(sc.name, metaForFace(cardMetaByName.get(sc.name), sc.activeFace, sc.name));
       if (spec) {
         if (canCheckServer && queryCardSupport && gameId != null) {
           const stackCardId = sc.id;
@@ -242,7 +243,10 @@ export function useLandSearch({
 
   const startRampFromStack = useCallback(
     (stackCard: PlayerCardViewModel, replaceActive = false) => {
-      const spec = resolveLandRampSpellSpec(stackCard.name, cardMetaByName.get(stackCard.name));
+      const spec = resolveLandRampSpellSpec(
+        stackCard.name,
+        metaForFace(cardMetaByName.get(stackCard.name), stackCard.activeFace, stackCard.name),
+      );
       if (!spec) {
         return;
       }
@@ -257,13 +261,17 @@ export function useLandSearch({
       zoneCommands.clearLibraryDump?.();
       if (stackCardId) {
         const stackNum = Number(stackCardId);
-        if (Number.isFinite(stackNum) && stackCards.some((sc) => sc.id === stackCardId)) {
-          zoneCommands.moveCards(ZoneName.STACK, [stackNum], { zone: ZoneName.GRAVE });
+        const stackCard = stackCards.find((sc) => sc.id === stackCardId);
+        if (Number.isFinite(stackNum) && stackCard) {
+          const onAdventure = isAdventureSpellFace(
+            metaForFace(cardMetaByName.get(stackCard.name), stackCard.activeFace, stackCard.name),
+          );
+          zoneCommands.moveCards(ZoneName.STACK, [stackNum], { zone: onAdventure ? ZoneName.EXILE : ZoneName.GRAVE });
         }
       }
       closeActivePrompt();
     },
-    [zoneCommands, stackCards, closeActivePrompt],
+    [zoneCommands, stackCards, cardMetaByName, closeActivePrompt],
   );
 
   const confirmLandSearch = useCallback(

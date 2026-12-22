@@ -256,6 +256,106 @@ describe('SharedStackPanel', () => {
     expect(game.resolveCard).toHaveBeenCalledTimes(1);
   });
 
+  describe('cast face (autotrice#2585)', () => {
+    const twoFaces = (layout: string, front: [string, string, string?], back: [string, string, string?], extra = {}) => {
+      const face = ([name, typeLine, pt]: [string, string, string?]) => ({
+        name, typeLine, ...(pt ? { power: pt.split('/')[0], toughness: pt.split('/')[1] } : {}),
+      });
+      return found(`${front[0]} // ${back[0]}`, `${front[1]} // ${back[1]}`, { layout, faces: [face(front), face(back)], ...extra });
+    };
+    // cards.xml files a "Creature // Sorcery" card under creatures (row 2).
+    const KNIGHT = twoFaces(
+      'adventure', ['Mosswood Dreadknight', 'Creature — Human Knight', '3/2'], ['Dread Whispers', 'Sorcery — Adventure'], { tableRow: 2 },
+    );
+    const OMEN = twoFaces('omen', ['Dirgur Island Dragon', 'Creature — Dragon', '4/4'], ['Skimming Strike', 'Instant — Omen'], { tableRow: 2 });
+    const MODAL = twoFaces('modal_dfc', ['Test Mage', 'Creature — Wizard', '2/2'], ['Test Blast', 'Sorcery'], { tableRow: 2 });
+    const REVERSED = twoFaces('modal_dfc', ['Test Lesson', 'Sorcery'], ['Test Pupil', 'Creature — Wizard', '1/4'], { tableRow: 2 });
+    const SPLIT = twoFaces('split', ['Fire', 'Instant'], ['Ice', 'Instant'], { tableRow: 3 });
+    const AFTERMATH = twoFaces('split', ['Dusk', 'Sorcery'], ['Dawn', 'Sorcery'], { tableRow: 3 });
+    const XML_ONLY = found('Mosswood Dreadknight // Dread Whispers', 'Creature — Human Knight // Sorcery — Adventure', { tableRow: 2 });
+
+    const stackOf = async (
+      meta: ReturnType<typeof found>,
+      activeFaces: readonly string[],
+      { automate = true, over = {} }: { automate?: boolean; over?: object } = {},
+    ) => {
+      vi.mocked(lookupCard).mockResolvedValue(meta);
+      const stack = activeFaces.map((activeFace, i) => makeCard({ id: 90 + i, name: meta.name, activeFace, ...over }));
+      const { game } = renderStack({
+        localPlayerId: 1, automateCardEffects: automate, seats: [{ playerId: 1, name: 'Alex', stack }],
+      });
+      await waitFor(() => expect(lookupCard).toHaveBeenCalledWith(meta.name));
+      await act(async () => {});
+      return game;
+    };
+
+    it.each([
+      ['Adventure', KNIGHT, 'Dread Whispers'],
+      ['Adventure known from cards.xml only', XML_ONLY, 'Dread Whispers'],
+      ['Omen', OMEN, 'Skimming Strike'],
+      ['modal back', MODAL, 'Test Blast'],
+      ['modal front', REVERSED, 'Test Lesson'],
+      ['split', SPLIT, 'Ice'],
+      ['aftermath', AFTERMATH, 'Dawn'],
+    ])('resolves the %s spell face on the server and moves nothing itself', async (_label, meta, face) => {
+      const game = await stackOf(meta, [face]);
+      fireEvent.click(screen.getByTestId('stack-resolve'));
+      await waitFor(() => expect(game.resolveCard).toHaveBeenCalledWith(1, { cardId: 90 }));
+      expect(game.moveCard).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['Adventure', KNIGHT, 'Mosswood Dreadknight', '3/2'],
+      ['Omen', OMEN, 'Dirgur Island Dragon', '4/4'],
+      ['modal front', MODAL, 'Test Mage', '2/2'],
+      ['modal back', REVERSED, 'Test Pupil', '1/4'],
+    ])('puts the %s permanent face onto the battlefield with its own P/T', async (_label, meta, face, pt) => {
+      const game = await stackOf(meta, [face]);
+      fireEvent.click(screen.getByTestId('stack-resolve'));
+      await waitFor(() => expect(game.moveCard).toHaveBeenCalledTimes(1));
+      expect(vi.mocked(game.moveCard).mock.calls[0][1]).toMatchObject({
+        targetZone: ZoneName.TABLE, y: 0, cardsToMove: { card: [{ cardId: 90, pt }] },
+      });
+      expect(game.resolveCard).not.toHaveBeenCalled();
+    });
+
+    it('treats an Adventure card without a face as its creature', async () => {
+      const game = await stackOf(KNIGHT, ['']);
+      fireEvent.click(screen.getByTestId('stack-resolve'));
+      await waitFor(() => expect(game.moveCard).toHaveBeenCalledTimes(1));
+      expect(vi.mocked(game.moveCard).mock.calls[0][1]).toMatchObject({ targetZone: ZoneName.TABLE });
+    });
+
+    it('resolves a copy of the Adventure spell on the server', async () => {
+      const game = await stackOf(KNIGHT, ['Dread Whispers'], { over: { destroyOnZoneChange: true } });
+      fireEvent.click(screen.getByTestId('stack-resolve'));
+      await waitFor(() => expect(game.resolveCard).toHaveBeenCalledWith(1, { cardId: 90 }));
+      expect(game.moveCard).not.toHaveBeenCalled();
+    });
+
+    it('routes two stack objects of one card each by its own face', async () => {
+      const game = await stackOf(KNIGHT, ['Mosswood Dreadknight', 'Dread Whispers']);
+      fireEvent.doubleClick(cardEl(91, 'stack'));
+      await waitFor(() => expect(game.resolveCard).toHaveBeenCalledWith(1, { cardId: 91 }));
+      expect(game.moveCard).not.toHaveBeenCalled();
+      fireEvent.doubleClick(cardEl(90, 'stack'));
+      await waitFor(() => expect(game.moveCard).toHaveBeenCalledTimes(1));
+      expect(game.resolveCard).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['Adventure', KNIGHT, 'Dread Whispers', ZoneName.EXILE],
+      ['Omen', OMEN, 'Skimming Strike', ZoneName.GRAVE],
+      ['split', SPLIT, 'Ice', ZoneName.GRAVE],
+    ])('with automation off, moves a resolved %s spell off the stack, never onto the battlefield', async (_label, meta, face, zone) => {
+      const game = await stackOf(meta, [face], { automate: false });
+      fireEvent.click(screen.getByTestId('stack-resolve'));
+      await waitFor(() => expect(game.moveCard).toHaveBeenCalledTimes(1));
+      expect(vi.mocked(game.moveCard).mock.calls[0][1]).toMatchObject({ startZone: ZoneName.STACK, targetZone: zone });
+      expect(game.resolveCard).not.toHaveBeenCalled();
+    });
+  });
+
   it('dispatches resolveCard for a server-offered trigger token even when its card name is a creature', async () => {
     vi.mocked(lookupCard).mockImplementation(async (name: string) =>
       found(name, 'Creature — Elemental', { power: '2', toughness: '2' }));

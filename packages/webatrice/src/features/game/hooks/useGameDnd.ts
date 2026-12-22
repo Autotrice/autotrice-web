@@ -27,6 +27,7 @@ import { noteCardDrop } from '../components/ui/CardFlights/cardFlightStore';
 import {
   castableFaceNames,
   faceChoiceCardId,
+  graveCastFaceNames,
   supportsActiveFace,
   withActiveFace,
 } from '../components/context-menus/CardContextMenu/castFaces';
@@ -171,24 +172,27 @@ export function useGameDnd({
     [gameId, webClient, moveCard, judgeTarget],
   );
 
-  // A drop of one face-up hand card onto the stack or battlefield offers its faces when it has more than
-  // one castable face and the server honors active_face. Any failure, or a dismissed popup, plays the front face.
+  // A drop of one face-up hand card onto the stack or battlefield, or of a graveyard card onto the stack, offers its
+  // faces when it has more than one castable face and the server honors active_face. Any failure, or a dismissed popup, plays the front face.
   const offerFaces = useCallback(
     async (source: SeatDragSource, params: MoveCardParams, anchor: { x: number; y: number }): Promise<boolean> => {
       const state = store.getState();
       if (!gameId || !supportsActiveFace(games.Selectors.getGame(state, gameId)?.info.rulesCapabilities)) {
         return false;
       }
-      const cardId = faceChoiceCardId(params, ZoneName.HAND, [ZoneName.STACK, ZoneName.TABLE]);
+      const fromGrave = source.zone === 'graveyard';
+      const zoneName = fromGrave ? ZoneName.GRAVE : ZoneName.HAND;
+      const cardId = faceChoiceCardId(params, zoneName, fromGrave ? [ZoneName.STACK] : [ZoneName.STACK, ZoneName.TABLE]);
       const name = cardId == null
         ? undefined
-        : games.Selectors.getZone(state, gameId, params.startPlayerId, ZoneName.HAND)?.byId[cardId]?.name;
+        : games.Selectors.getZone(state, gameId, params.startPlayerId, zoneName)?.byId[cardId]?.name;
       if (!name) {
         return false;
       }
       let faces: string[];
       try {
-        faces = castableFaceNames(await lookupCard(name));
+        const meta = await lookupCard(name);
+        faces = fromGrave ? graveCastFaceNames(meta) : castableFaceNames(meta);
       } catch {
         return false;
       }
@@ -238,7 +242,7 @@ export function useGameDnd({
           }
         }
         const plan = planSeatMove(source, target, { judge: isJudge, playToStack });
-        const single = anchor && source.zone === 'hand' && plan.length === 1 ? plan[0] : undefined;
+        const single = anchor && (source.zone === 'hand' || source.zone === 'graveyard') && plan.length === 1 ? plan[0] : undefined;
         if (single) {
           void offerFaces(source, single, anchor).then((offered) => {
             if (!offered) {

@@ -35,7 +35,7 @@ import { TOUCH_PAN_Y } from '../../../hooks/touchGesture';
 import { usePendingTargetContext } from '../PendingTargetContext';
 import { seatCardMetaFromLookup, type SeatCardMeta } from '../PlayerBoard/useSeatCardMetadata';
 import { CARD_CORNER_RADIUS } from '../SeatCard/cardSize';
-import { shownFaceName } from '../../context-menus/CardContextMenu/castFaces';
+import { metaForFace, shownFaceName } from '../../context-menus/CardContextMenu/castFaces';
 import Card from '../SeatCard/SeatCard';
 import { useActiveSeatDrag, useSeatDragSource, useSeatDropZone } from '../SeatDragContext';
 import { verticalPileDropIndex } from '../VerticalPile/verticalPile';
@@ -118,7 +118,8 @@ function isServerResolvedStackCard(
   if (isStackTriggerOffer(card) || isServerAbilityToken(card) || isAuraStackCard(meta, card.activeFace)) {
     return true;
   }
-  return !(meta && (meta.tableRow != null || meta.typeLine) && resolveCardTableRow(meta) !== 3);
+  const cast = metaForFace(meta, card.activeFace, card.name);
+  return !(cast && (cast.tableRow != null || cast.typeLine) && resolveCardTableRow(cast) !== 3);
 }
 
 function SharedStackCard({
@@ -648,8 +649,9 @@ export default function SharedStackPanel() {
           name: item.card.name,
           scryfallId: item.card.scryfallId ?? '',
           annotation: item.card.annotation,
+          ...(item.card.activeFace ? { activeFace: item.card.activeFace } : {}),
         },
-        meta,
+        metaForFace(meta, item.card.activeFace, item.card.name),
       );
       if (handled) {
         return;
@@ -659,7 +661,12 @@ export default function SharedStackPanel() {
       stackCommands.resolveCard(item.cardId, count);
       return;
     }
-    const play = playCardMove(item.cardId, meta, { faceDown: Boolean(item.card.faceDown), fromStack: true });
+    const play = playCardMove(item.cardId, meta, {
+      faceDown: Boolean(item.card.faceDown),
+      fromStack: true,
+      activeFace: item.card.activeFace,
+      cardName: item.card.name,
+    });
     const cardEntry = typeof play.card === 'number'
       ? { cardId: play.card }
       : {

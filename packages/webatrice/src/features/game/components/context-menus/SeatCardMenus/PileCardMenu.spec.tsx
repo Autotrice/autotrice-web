@@ -65,6 +65,7 @@ function renderMenu({
   cardId = '41',
   cardName = 'Opt',
   setupGame,
+  mutateState,
 }: {
   spec?: SeatGameSpec;
   playerId?: number;
@@ -72,6 +73,7 @@ function renderMenu({
   cardId?: string;
   cardName?: string;
   setupGame?: (game: ReturnType<typeof createMockWebClient>['request']['game']) => void;
+  mutateState?: (state: ReturnType<typeof buildSeatGameState>) => void;
 } = {}) {
   return renderSeatCell(spec, playerId, {
     gameDialogs: {
@@ -88,6 +90,7 @@ function renderMenu({
       },
     },
     setupGame,
+    mutateState,
   });
 }
 
@@ -495,5 +498,45 @@ describe('PileCardMenu', () => {
     await waitFor(() => expect(lookupCard).toHaveBeenCalledWith('Opt'));
     await flushSupport();
     expect(castLabels()).toEqual([]);
+  });
+
+  describe('casting a chosen face (autotrice#2585)', () => {
+    const faceLabels = () => menuLabels(openMenus()[0]).filter((label) => label.startsWith('Play "'));
+    const withFaceSupport = (state: ReturnType<typeof buildSeatGameState>) => {
+      state.games.games[1].info.rulesCapabilities = 2n;
+    };
+    const adventure = () => vi.mocked(lookupCard).mockImplementation(async (name) => ({
+      ...unknownCard(name),
+      found: true,
+      source: 'scryfall',
+      layout: 'adventure',
+      typeLine: 'Creature — Human Knight // Sorcery — Adventure',
+      faces: [
+        { name: 'Mosswood Dreadknight', typeLine: 'Creature — Human Knight' },
+        { name: 'Dread Whispers', typeLine: 'Sorcery — Adventure' },
+      ],
+    }));
+
+    it('offers each face of an own graveyard card and sends the chosen one to the stack', async () => {
+      adventure();
+      const { game } = renderMenu({ spec: AUTOMATED_SPEC, mutateState: withFaceSupport });
+      await waitFor(() => expect(faceLabels()).toEqual(['Play "Mosswood Dreadknight"', 'Play "Dread Whispers"']));
+      chooseMenuPath('Play "Dread Whispers"');
+      expect(vi.mocked(game.moveCard).mock.calls.map(([, params]) => params)).toEqual([
+        expect.objectContaining({
+          startZone: 'grave',
+          targetZone: ZoneName.STACK,
+          cardsToMove: { card: [{ cardId: 41, activeFace: 'Dread Whispers' }] },
+        }),
+      ]);
+    });
+
+    it('offers no faces when the server does not honor active_face', async () => {
+      adventure();
+      renderMenu({ spec: AUTOMATED_SPEC });
+      await waitFor(() => expect(lookupCard).toHaveBeenCalledWith('Opt'));
+      await flushSupport();
+      expect(faceLabels()).toEqual([]);
+    });
   });
 });
