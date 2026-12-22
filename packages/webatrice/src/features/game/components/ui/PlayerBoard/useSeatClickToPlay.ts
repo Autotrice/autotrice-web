@@ -169,6 +169,12 @@ export function useSeatClickToPlay({
 
   return {
     doubleClickToPlay,
+    /** A plain click's tap or untap of a battlefield card (and the selection with it), with no radial menu involved. */
+    toggleTapped: (card: BattlefieldCardViewModel) => {
+      if (canAct) {
+        toggleTapped(card, selection);
+      }
+    },
     onCardActivate: (zone: ClickToPlayZone, card: PlayerCardViewModel) => {
       void clickToPlay(zone, card, NO_MODIFIERS, selection);
     },

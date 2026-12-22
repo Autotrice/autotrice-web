@@ -13,6 +13,7 @@ import {
 import { useTranslation } from 'react-i18next';
 
 import RadialMenu from '../RadialMenu';
+import type { RadialOption } from '../radialMenu.types';
 import type { RadialActivationMode } from './radialModes';
 import RequiredDecisionPopOuts from './RequiredDecisionPopOuts';
 import { createRequiredDecisionStore, RequiredDecisionContext } from './requiredDecisions';
@@ -114,6 +115,16 @@ export function useRegisterRadialSource(source: RadialSource | null): void {
     }
     return registry.register({
       options: (card: RadialCardRef) => sourceRef.current?.options(card) ?? null,
+      ...(offering ? { deferred: {
+        applies: (card: RadialCardRef) => sourceRef.current?.deferred?.applies(card) ?? false,
+        get loadingLabel() {
+          return sourceRef.current?.deferred?.loadingLabel ?? '';
+        },
+        load: async (card: RadialCardRef) => sourceRef.current?.deferred?.load(card) ?? null,
+        lead: (card: RadialCardRef) => sourceRef.current?.deferred?.lead?.(card) ?? [],
+        fallback: (card: RadialCardRef) => sourceRef.current?.deferred?.fallback?.(card),
+        onCommit: (card: RadialCardRef, option: RadialOption) => sourceRef.current?.deferred?.onCommit(card, option),
+      } } : {}),
       onCommit: (card, option) => sourceRef.current?.onCommit(card, option),
       confirmOption: (option) => sourceRef.current?.confirmOption?.(option) ?? false,
     });

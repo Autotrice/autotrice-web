@@ -69,6 +69,7 @@ import { useTapActivatedAbility } from './useTapActivatedAbility';
 import { useSagaOffers } from './useSagaOffers';
 import { useLandSearch } from './useLandSearch';
 import { createManaRadialSource, useLandRadialMana } from '../RadialMenu/lands';
+import { useAbilityRadialSource } from '../RadialMenu/abilities/useAbilityRadialSource';
 import { useRegisterRadialSource } from '../RadialMenu/activation/RadialGestureContext';
 import type { RadialCardRef, RadialSource } from '../RadialMenu/activation/radialSources';
 
@@ -645,8 +646,18 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     });
   }, [landRadialMana, playerId, lastServerMana, undoServerMana, isSelf, readOnly, t]);
   useRegisterRadialSource(landRadialSource);
+  // Set below, once click-to-tap exists: the ability pop-out's Tap/Untap chip runs the same tap a plain click does.
+  const toggleTappedRef = useRef<((card: BattlefieldCardViewModel) => void) | null>(null);
+  const onAbilityToggleTapped = useCallback((card: BattlefieldCardViewModel) => toggleTappedRef.current?.(card), []);
+  useAbilityRadialSource({
+    playerId,
+    enabled: isSelf && model.permissions.canAct,
+    battlefield: battlefieldDisplayList,
+    cardMetaByName,
+    onToggleTapped: onAbilityToggleTapped,
+  });
 
-  const { onCardClick, onCardDoubleClick, onCardActivate } = useSeatClickToPlay({
+  const { onCardClick, onCardDoubleClick, onCardActivate, toggleTapped } = useSeatClickToPlay({
     canAct: model.permissions.canAct,
     selection,
     handDisplayList,
@@ -658,6 +669,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     cardCommands,
     onTapCards,
   });
+  toggleTappedRef.current = toggleTapped;
 
   const activateCard = (
     zone: SeatSelectionZone,

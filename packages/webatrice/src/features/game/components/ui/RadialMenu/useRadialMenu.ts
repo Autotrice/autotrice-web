@@ -280,6 +280,21 @@ export function useRadialMenu<TCard>({
     return true;
   }, [cancel, dismiss, write]);
 
+  const replaceOptions = useCallback((openId: number, next: RadialOption[]) => {
+    const current = sessionRef.current;
+    if (!current || current.openId !== openId || current.history.length > 0) {
+      return;
+    }
+    if (next.length === 0) {
+      cancel();
+      return;
+    }
+    const { moreLabel: more, getBounds: bounds } = callbacksRef.current;
+    const shown = pageOptions(next, 0, more);
+    const { layout, chrome } = composeStep(current.anchor, shown.options, current.caption, false, playArea(bounds), current.sizing);
+    write({ ...current, options: shown.options, allOptions: next, page: shown.page, layout, chrome, highlighted: null });
+  }, [cancel, write]);
+
   const move = useCallback((point: RadialPoint) => {
     const current = sessionRef.current;
     if (!current) {
@@ -382,7 +397,7 @@ export function useRadialMenu<TCard>({
   const getSession = useCallback(() => sessionRef.current, []);
 
   return useMemo(
-    () => ({ session, open, move, highlight, step, commit, back, cancel, dismiss, getSession }),
-    [session, open, move, highlight, step, commit, back, cancel, dismiss, getSession],
+    () => ({ session, open, move, highlight, step, commit, back, cancel, dismiss, replaceOptions, getSession }),
+    [session, open, move, highlight, step, commit, back, cancel, dismiss, replaceOptions, getSession],
   );
 }
