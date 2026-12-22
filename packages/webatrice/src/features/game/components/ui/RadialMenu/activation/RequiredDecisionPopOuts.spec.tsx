@@ -6,7 +6,6 @@ import { games } from '@autotrice/data';
 import { createMockWebClient } from '../../../../../../__test-utils__';
 import { renderWithProviders, testI18n } from '../../../../../../__test-utils__/renderWithProviders';
 import { buildSeatGameState } from '../../../../__test-utils__/seatFixtures';
-import CommanderReturnBanner from '../../../TurnBar/CommanderReturnBanner';
 import SagaSacrificeBanner from '../../../TurnBar/SagaSacrificeBanner';
 import sagaText from '../../../TurnBar/SagaSacrificeBanner.i18n.json';
 import requiredText from './RequiredDecisionPopOuts.i18n.json';
@@ -14,8 +13,6 @@ import { GameIdProvider } from '../../GameIdContext';
 import { RadialGestureProvider } from './RadialGestureContext';
 import type { RadialGestures } from './useRadialGestures';
 
-const COMMANDER = { zoneName: 'grave', cardId: 7, position: 0, cardName: 'Atraxa' };
-const SECOND_COMMANDER = { zoneName: 'exile', cardId: 8, position: 0, cardName: 'Tymna' };
 const SAGA = { cardId: 9, cardName: 'The Bath Song', chapters: 3 };
 
 const added: HTMLElement[] = [];
@@ -53,19 +50,16 @@ function removeCard(el: HTMLElement) {
 }
 
 interface Options {
-  commanderReturns?: typeof COMMANDER[];
   sagaSacrifices?: typeof SAGA[];
 }
 
-function setup({ commanderReturns = [], sagaSacrifices = [] }: Options = {}) {
+function setup({ sagaSacrifices = [] }: Options = {}) {
   const preloadedState = buildSeatGameState({
     localPlayerId: 1,
     seats: [{ playerId: 1, name: 'Alice' }, { playerId: 2, name: 'Bob' }],
     automateCardEffects: true,
   });
   const game = preloadedState.games.games[1];
-  game.info.commanderRules = true;
-  game.commanderReturns = commanderReturns;
   game.sagaSacrifices = sagaSacrifices;
   const webClient = createMockWebClient();
   const bridge = { current: null as RadialGestures | null };
@@ -73,7 +67,6 @@ function setup({ commanderReturns = [], sagaSacrifices = [] }: Options = {}) {
     <MotionConfig reducedMotion="always">
       <GameIdProvider value={1}>
         <RadialGestureProvider enabled blocked={false} bridge={bridge}>
-          <CommanderReturnBanner inline />
           <SagaSacrificeBanner inline />
         </RadialGestureProvider>
       </GameIdProvider>
@@ -110,17 +103,17 @@ describe('required decision pop-outs', () => {
 
   describe('opened programmatically', () => {
     it('shows the question as the caption, the answers as chips, with no Back button', () => {
-      addCard('grave', 7);
-      setup({ commanderReturns: [COMMANDER] });
-      expect(screen.getByTestId('radial-menu-step-caption')).toHaveTextContent('Return Atraxa to the command zone?');
+      addCard('table', 9);
+      setup({ sagaSacrifices: [SAGA] });
+      expect(screen.getByTestId('radial-menu-step-caption')).toHaveTextContent('Sacrifice The Bath Song?');
       expect(screen.getAllByRole('menuitem').map((item) => item.getAttribute('data-chip'))).toEqual(['true', 'true']);
       expect(screen.queryByTestId('radial-menu-back')).not.toBeInTheDocument();
       expect(screen.getByTestId('radial-menu-dim')).toBeInTheDocument();
     });
 
     it('does not dim the board, or take clicks outside its chips, until it is used', () => {
-      addCard('grave', 7);
-      setup({ commanderReturns: [COMMANDER] });
+      addCard('table', 9);
+      setup({ sagaSacrifices: [SAGA] });
       const dim = screen.getByTestId('radial-menu-dim');
       expect(dim).toHaveAttribute('data-dimming', 'false');
       expect(dim).toHaveClass('ring-accent');
@@ -135,8 +128,8 @@ describe('required decision pop-outs', () => {
     });
 
     it('dims while a chip is hovered and stops when the pointer leaves it', () => {
-      addCard('grave', 7);
-      setup({ commanderReturns: [COMMANDER] });
+      addCard('table', 9);
+      setup({ sagaSacrifices: [SAGA] });
       const first = screen.getAllByRole('menuitem')[0];
       fireEvent.pointerEnter(first);
       expect(screen.getByTestId('radial-menu-dim')).toHaveAttribute('data-dimming', 'true');
@@ -146,33 +139,33 @@ describe('required decision pop-outs', () => {
     });
 
     it('dims while the keyboard has a chip highlighted', () => {
-      addCard('grave', 7);
-      setup({ commanderReturns: [COMMANDER] });
+      addCard('table', 9);
+      setup({ sagaSacrifices: [SAGA] });
       fireEvent.keyDown(screen.getByRole('menu'), { key: 'ArrowDown' });
       expect(screen.getByTestId('radial-menu-dim')).toHaveAttribute('data-dimming', 'true');
     });
 
     it('finds a card element that mounts on the next frame, and keeps the rail item until then', async () => {
-      setup({ commanderReturns: [COMMANDER] });
-      expect(screen.getByTestId('commander-return')).toBeInTheDocument();
-      addCard('grave', 7);
+      setup({ sagaSacrifices: [SAGA] });
+      expect(screen.getByTestId('saga-sacrifice')).toBeInTheDocument();
+      addCard('table', 9);
       await waitFor(() => expect(screen.getByRole('menu')).toBeInTheDocument());
-      expect(screen.queryByTestId('commander-return')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('saga-sacrifice')).not.toBeInTheDocument();
     });
 
     it('retries the lookup only once per pending set', async () => {
       const raf = vi.spyOn(window, 'requestAnimationFrame');
-      setup({ commanderReturns: [COMMANDER] });
+      setup({ sagaSacrifices: [SAGA] });
       await act(async () => {
         await new Promise((resolve) => setTimeout(resolve, 80));
       });
       expect(raf).toHaveBeenCalledTimes(1);
-      expect(screen.getByTestId('commander-return')).toBeInTheDocument();
+      expect(screen.getByTestId('saga-sacrifice')).toBeInTheDocument();
     });
 
     it('ignores Escape, an outside press and the window losing focus', () => {
-      addCard('grave', 7);
-      setup({ commanderReturns: [COMMANDER] });
+      addCard('table', 9);
+      setup({ sagaSacrifices: [SAGA] });
       fireEvent.keyDown(document.body, { key: 'Escape' });
       fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
       fireEvent.pointerDown(document.body);
@@ -181,12 +174,12 @@ describe('required decision pop-outs', () => {
         window.dispatchEvent(new Event('blur'));
       });
       expect(screen.getByRole('menu')).toBeInTheDocument();
-      expect(screen.queryByTestId('commander-return')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('saga-sacrifice')).not.toBeInTheDocument();
     });
 
     it('is not replaced or closed by a gesture on another card', () => {
-      addCard('grave', 7);
-      const { bridge } = setup({ commanderReturns: [COMMANDER] });
+      addCard('table', 9);
+      const { bridge } = setup({ sagaSacrifices: [SAGA] });
       let opened = true;
       act(() => {
         opened = bridge.current!.controller.open({ playerId: 1, zone: 'table', cardId: 3 }, { left: 0, top: 0, width: 50, height: 50 }, {
@@ -196,109 +189,46 @@ describe('required decision pop-outs', () => {
       });
       expect(opened).toBe(false);
       expect(screen.getAllByRole('menu')).toHaveLength(1);
-      expect(screen.getByTestId('radial-menu-step-caption')).toHaveTextContent('Atraxa');
-    });
-  });
-
-  describe('commander return', () => {
-    it('opens on the card and hides the rail item, then sends the rail command', async () => {
-      addCard('grave', 7);
-      const { game } = setup({ commanderReturns: [COMMANDER] });
-      expect(screen.queryByTestId('commander-return')).not.toBeInTheDocument();
-      fireEvent.click(chip(/Return Atraxa to command zone/));
-      expect(game.moveCard).toHaveBeenCalledWith(1, expect.objectContaining({
-        startPlayerId: 1,
-        startZone: 'grave',
-        cardsToMove: { card: [{ cardId: 7 }] },
-        targetPlayerId: 1,
-        targetZone: 'command',
-      }));
-      await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
-    });
-
-    it('dismisses the offer from the second chip, as the rail does', async () => {
-      addCard('grave', 7);
-      const { game, store } = setup({ commanderReturns: [COMMANDER] });
-      fireEvent.click(chip(/Leave Atraxa where it is/));
-      expect(game.moveCard).not.toHaveBeenCalled();
-      expect(store.getState().games.games[1].commanderReturns).toEqual([]);
-      await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
-    });
-
-    it('keeps the rail item when the card has no element on screen', () => {
-      setup({ commanderReturns: [COMMANDER] });
-      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
-      expect(screen.getByTestId('commander-return')).toBeInTheDocument();
-    });
-
-    it('falls back to the rail item when the anchor disappears', async () => {
-      const card = addCard('grave', 7);
-      setup({ commanderReturns: [COMMANDER] });
-      expect(screen.getByRole('menu')).toBeInTheDocument();
-      removeCard(card);
-      await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
-      expect(screen.getByTestId('commander-return')).toBeInTheDocument();
-    });
-
-    it('re-checks the anchor when the observed card element goes away', async () => {
-      const card = addCard('grave', 7);
-      setup({ commanderReturns: [COMMANDER] });
-      act(() => {
-        card.remove();
-        resizeCallbacks.forEach((callback) => callback());
-      });
-      await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
-      expect(screen.getByTestId('commander-return')).toBeInTheDocument();
-    });
-
-    it('closes when the decision is resolved elsewhere, and the rail stays empty', async () => {
-      addCard('grave', 7);
-      const { store } = setup({ commanderReturns: [COMMANDER] });
-      expect(screen.getByRole('menu')).toBeInTheDocument();
-      act(() => {
-        store.dispatch(games.Actions.commanderReturnDismissed({ gameId: 1, zoneName: 'grave', cardId: 7 }));
-      });
-      await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
-      expect(screen.queryByTestId('commander-return')).not.toBeInTheDocument();
+      expect(screen.getByTestId('radial-menu-step-caption')).toHaveTextContent('The Bath Song');
     });
   });
 
   describe('while a gesture pop-out is open', () => {
     it('waits on the rail without cancelling it, then opens once it closes', async () => {
-      const { bridge } = setup({ commanderReturns: [COMMANDER] });
-      // The player's own menu is open first; the commander's card is not on screen yet.
+      const { bridge } = setup({ sagaSacrifices: [SAGA] });
+      // The player's own menu is open first; the Saga is not on screen yet.
       addCard('table', 3);
       act(() => {
         bridge.current!.controller.open({ playerId: 1, zone: 'table', cardId: 3 }, { left: 0, top: 0, width: 50, height: 50 }, {
           initial: { options: [{ id: 'x', label: 'Mine', icon: null }] },
         });
       });
-      addCard('grave', 7);
+      addCard('table', 9);
       act(() => {
         window.dispatchEvent(new Event('resize'));
       });
       expect(screen.getAllByRole('menu')).toHaveLength(1);
       expect(screen.getByRole('menuitem', { name: 'Mine' })).toBeInTheDocument();
-      expect(screen.getByTestId('commander-return')).toBeInTheDocument();
+      expect(screen.getByTestId('saga-sacrifice')).toBeInTheDocument();
       act(() => bridge.current!.controller.cancel());
-      await waitFor(() => expect(screen.getByTestId('radial-menu-step-caption')).toHaveTextContent('Atraxa'));
-      expect(screen.queryByTestId('commander-return')).not.toBeInTheDocument();
+      await waitFor(() => expect(screen.getByTestId('radial-menu-step-caption')).toHaveTextContent('The Bath Song'));
+      expect(screen.queryByTestId('saga-sacrifice')).not.toBeInTheDocument();
     });
   });
 
   describe('which element is the anchor', () => {
     it('skips a copy of the card that has no size', () => {
-      addHiddenCopy('grave', 7);
-      addCard('grave', 7);
-      setup({ commanderReturns: [COMMANDER] });
+      addHiddenCopy('table', 9);
+      addCard('table', 9);
+      setup({ sagaSacrifices: [SAGA] });
       expect(screen.getByTestId('radial-menu-dim').style.left).toBe('298px');
     });
 
     it('does not open on a card that exists only as a hidden copy', () => {
-      addHiddenCopy('grave', 7);
-      setup({ commanderReturns: [COMMANDER] });
+      addHiddenCopy('table', 9);
+      setup({ sagaSacrifices: [SAGA] });
       expect(screen.queryByRole('menu')).not.toBeInTheDocument();
-      expect(screen.getByTestId('commander-return')).toBeInTheDocument();
+      expect(screen.getByTestId('saga-sacrifice')).toBeInTheDocument();
     });
   });
 
@@ -348,32 +278,14 @@ describe('required decision pop-outs', () => {
   });
 
   describe('several decisions', () => {
-    it('shows them one at a time in the rail order, the rest staying on the rail', async () => {
-      addCard('grave', 7);
-      addCard('exile', 8);
-      addCard('table', 9);
-      setup({ commanderReturns: [COMMANDER, SECOND_COMMANDER], sagaSacrifices: [SAGA] });
-      expect(screen.getAllByRole('menu')).toHaveLength(1);
-      expect(screen.getByTestId('radial-menu-step-caption')).toHaveTextContent('Atraxa');
-      // The rail lists the ones not asked yet.
-      expect(screen.getAllByTestId('commander-return')).toHaveLength(1);
-      expect(screen.getByTestId('saga-sacrifice')).toBeInTheDocument();
-
-      fireEvent.click(chip(/Leave Atraxa where it is/));
-      await waitFor(() => expect(screen.getByTestId('radial-menu-step-caption')).toHaveTextContent('Tymna'));
-      fireEvent.click(chip(/Leave Tymna where it is/));
-      await waitFor(() => expect(screen.getByTestId('radial-menu-step-caption')).toHaveTextContent('The Bath Song'));
-      expect(screen.queryByTestId('saga-sacrifice')).not.toBeInTheDocument();
-    });
-
     it('does not ask again for a decision answered but not yet gone from the store', async () => {
-      addCard('grave', 7);
-      const { game } = setup({ commanderReturns: [COMMANDER] });
-      fireEvent.click(chip(/Return Atraxa to command zone/));
+      addCard('table', 9);
+      const { game } = setup({ sagaSacrifices: [SAGA] });
+      fireEvent.click(chip(/Sacrifice The Bath Song \(final chapter done\)/));
       expect(game.moveCard).toHaveBeenCalledTimes(1);
       await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
       // Still pending in the store (the server has not answered): neither surface offers it again straight away.
-      expect(screen.queryByTestId('commander-return')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('saga-sacrifice')).not.toBeInTheDocument();
       expect(screen.queryByRole('menu')).not.toBeInTheDocument();
       expect(game.moveCard).toHaveBeenCalledTimes(1);
     });
@@ -381,17 +293,17 @@ describe('required decision pop-outs', () => {
     it('brings the rail item back only if the offer is still pending after 3 seconds', async () => {
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
       try {
-        addCard('grave', 7);
-        const { game } = setup({ commanderReturns: [COMMANDER] });
-        fireEvent.click(chip(/Return Atraxa to command zone/));
+        addCard('table', 9);
+        const { game } = setup({ sagaSacrifices: [SAGA] });
+        fireEvent.click(chip(/Sacrifice The Bath Song \(final chapter done\)/));
         act(() => {
           vi.advanceTimersByTime(2900);
         });
-        expect(screen.queryByTestId('commander-return')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('saga-sacrifice')).not.toBeInTheDocument();
         act(() => {
           vi.advanceTimersByTime(200);
         });
-        expect(screen.getByTestId('commander-return')).toBeInTheDocument();
+        expect(screen.getByTestId('saga-sacrifice')).toBeInTheDocument();
         expect(game.moveCard).toHaveBeenCalledTimes(1);
       } finally {
         vi.useRealTimers();

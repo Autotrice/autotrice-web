@@ -1,24 +1,21 @@
 import { memo, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { Crown } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { games, type Enriched } from '@autotrice/data';
 import { useAppDispatch, useAppSelector } from '@app/store';
 
 import { useLocalIdentity } from '../../../../hooks/useLocalIdentity';
-import { useCommanderCommands, useSagaSacrificeCommand } from '../../GameBoardCell/useCommanderCommands';
+import { useSagaSacrificeCommand } from '../../GameBoardCell/useCommanderCommands';
 import { useGameId } from '../../GameIdContext';
 import { useGameReadOnly } from '../../GameReadOnlyContext';
 import type { RadialRect } from '../radialGeometry';
 import type { RadialMenuController, RadialOption, RadialStep } from '../radialMenu.types';
 import {
-  commanderDecisionKey,
   sagaDecisionKey,
   type RequiredDecisionStore,
 } from './requiredDecisions';
 import type { RadialCardRef } from './radialSources';
 
-const NO_RETURNS: readonly Enriched.CommanderReturnOffer[] = [];
 const NO_SAGAS: readonly Enriched.SagaSacrificeOffer[] = [];
 const NO_KEYS: ReadonlySet<string> = new Set();
 const YES = 'yes';
@@ -76,7 +73,7 @@ export interface RequiredDecisionPopOutsProps {
 }
 
 /**
- * Shows the local player's pending commander-return and Saga-sacrifice questions as required pop-outs on the card they
+ * Shows the local player's pending Saga-sacrifice questions as required pop-outs on the card they
  * are about, one at a time. The questions are read from the game store (nothing is copied), and a question whose card
  * has no element on screen (hidden zone, collapsed pile, another view) is left to the action rail. The rail hides an
  * item only while its pop-out is showing (`store`). Renders nothing itself.
@@ -87,23 +84,12 @@ function RequiredDecisionPopOuts({ store, open, dismiss, busy }: RequiredDecisio
   const readOnly = useGameReadOnly();
   const dispatch = useAppDispatch();
   const { localPlayerId, isSpectator } = useLocalIdentity();
-  const commands = useCommanderCommands(localPlayerId);
   const sacrifice = useSagaSacrificeCommand(localPlayerId);
   const game = useAppSelector((state) => (gameId != null ? games.Selectors.getGame(state, gameId) : undefined));
-  const returns = useAppSelector((state) =>
-    gameId != null ? games.Selectors.getCommanderReturns(state, gameId) : NO_RETURNS,
-  );
   const sagas = useAppSelector((state) =>
     gameId != null ? games.Selectors.getSagaSacrifices(state, gameId) : NO_SAGAS,
   );
-  const commanderRules = game?.info.commanderRules ?? false;
   const automated = game?.info.automateCardEffects ?? false;
-  const started = game?.started ?? false;
-  const conceded = useAppSelector((state) =>
-    gameId != null && localPlayerId != null
-      ? games.Selectors.getPlayer(state, gameId, localPlayerId)?.properties.conceded ?? false
-      : false,
-  );
 
   // The same gates the rail's banners apply, so a question never shows in both places or neither.
   const decisions = useMemo<Decision[]>(() => {
@@ -111,33 +97,6 @@ function RequiredDecisionPopOuts({ store, open, dismiss, busy }: RequiredDecisio
       return [];
     }
     const list: Decision[] = [];
-    if (commanderRules && started && !conceded && commands) {
-      for (const offer of returns) {
-        list.push({
-          key: commanderDecisionKey(offer),
-          card: { playerId: localPlayerId, zone: offer.zoneName, cardId: offer.cardId },
-          step: {
-            caption: t('RequiredDecision.commander', { card: offer.cardName }),
-            options: [
-              {
-                id: YES,
-                chip: true,
-                label: t('CommanderStatus.return', { card: offer.cardName }),
-                icon: <Crown className="h-3.5 w-3.5 text-accent" aria-hidden="true" />,
-              },
-              { id: NO, chip: true, label: t('CommanderStatus.dismiss', { card: offer.cardName }), icon: null },
-            ],
-          },
-          answer: (optionId) => {
-            if (optionId === YES) {
-              commands.returnCommander(offer);
-            } else {
-              dispatch(games.Actions.commanderReturnDismissed({ gameId, zoneName: offer.zoneName, cardId: offer.cardId }));
-            }
-          },
-        });
-      }
-    }
     if (automated && sacrifice) {
       for (const offer of sagas) {
         list.push({
@@ -162,8 +121,7 @@ function RequiredDecisionPopOuts({ store, open, dismiss, busy }: RequiredDecisio
     }
     return list;
   }, [
-    gameId, localPlayerId, readOnly, isSpectator, commanderRules, started, conceded, commands, returns,
-    automated, sacrifice, sagas, dispatch, t,
+    gameId, localPlayerId, readOnly, isSpectator, automated, sacrifice, sagas, dispatch, t,
   ]);
 
   // Answered here but not yet gone from the store (the server has not confirmed): never asked twice. This only

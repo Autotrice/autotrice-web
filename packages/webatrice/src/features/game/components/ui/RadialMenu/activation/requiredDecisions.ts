@@ -44,5 +44,4 @@ export function useRequiredPopOutKeys(): ReadonlySet<string> {
   return useSyncExternalStore(store?.subscribe ?? noopSubscribe, store?.getSnapshot ?? noneSnapshot);
 }
 
-export const commanderDecisionKey = (offer: Enriched.CommanderReturnOffer) => `commander:${offer.zoneName}:${offer.cardId}`;
 export const sagaDecisionKey = (offer: Enriched.SagaSacrificeOffer) => `saga:${offer.cardId}`;

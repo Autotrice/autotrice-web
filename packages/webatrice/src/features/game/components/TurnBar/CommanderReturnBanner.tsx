@@ -10,7 +10,6 @@ import { useGameId } from '../ui/GameIdContext';
 import { useGameReadOnly } from '../ui/GameReadOnlyContext';
 import { useCommanderCommands } from '../ui/GameBoardCell/useCommanderCommands';
 import { GAME_FOCUS_RING } from '../ui/focusRing';
-import { commanderDecisionKey, useRequiredPopOutKeys } from '../ui/RadialMenu/activation/requiredDecisions';
 
 const EMPTY_RETURNS: readonly Enriched.CommanderReturnOffer[] = [];
 
@@ -37,12 +36,9 @@ export default function CommanderReturnBanner({ inline = false }: { inline?: boo
       ? games.Selectors.getPlayer(state, gameId, localPlayerId)?.properties.conceded ?? false
       : false,
   );
-  const allReturns = useAppSelector((state) =>
+  const returns = useAppSelector((state) =>
     gameId != null ? games.Selectors.getCommanderReturns(state, gameId) : EMPTY_RETURNS,
   );
-  // An offer asked as a pop-out on its card is not repeated here.
-  const inPopOut = useRequiredPopOutKeys();
-  const returns = inPopOut.size === 0 ? allReturns : allReturns.filter((offer) => !inPopOut.has(commanderDecisionKey(offer)));
 
   if (gameId == null || !commanderRules || readOnly || isSpectator || !started || localConceded || !commands || returns.length === 0) {
     return null;
