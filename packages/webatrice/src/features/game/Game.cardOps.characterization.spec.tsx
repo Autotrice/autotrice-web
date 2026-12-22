@@ -87,7 +87,9 @@ const SPEC: SeatGameSpec = {
   ],
 };
 
-const OWN_ARROW = makeArrow({ id: 7, startPlayerId: 1, startCardId: 10, targetPlayerId: 2, targetCardId: 20 });
+// Ogre already points at its own Wall. (Pointing it at Bear would turn the arrow tests' Ogre → Bear pick into a
+// toggle-off since #715.)
+const OWN_ARROW = makeArrow({ id: 7, startPlayerId: 1, startCardId: 10, targetPlayerId: 1, targetCardId: 12 });
 
 function renderGame(spec: SeatGameSpec = SPEC) {
   const webClient = createMockWebClient();
@@ -680,6 +682,16 @@ describe('arrows and attachments', () => {
         fireEvent.click(cardEl(BEAR.id, 'battlefield'));
       });
       expect(wire(game)).toEqual([arrowTo(10, { targetPlayerId: 2, targetZone: ZoneName.TABLE, targetCardId: 20 })]);
+    });
+
+    it('removes the arrow instead when the source already points at the clicked card (#715)', () => {
+      const { game } = renderGame();
+      openContextMenu(cardEl(OGRE.id, 'battlefield'));
+      chooseMenuPath('Draw arrow...');
+      act(() => {
+        fireEvent.click(cardEl(WALL.id, 'battlefield'));
+      });
+      expect(wire(game)).toEqual([['deleteArrow', { arrowId: OWN_ARROW.id }]]);
     });
 
     it('sends the target card\'s own zone, as the right-button drag does', () => {
