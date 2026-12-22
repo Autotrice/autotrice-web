@@ -76,6 +76,13 @@ export interface RadialOpenOptions {
    * driven) and simply does not hand focus back on close.
    */
   takeFocus?: boolean;
+  /**
+   * A required answer (a question the server asked): Escape, window blur, outside presses and any other menu's open or
+   * cancel leave it showing; only `dismiss` (or a pick) closes it. It never shows a Back button of its own.
+   */
+  required?: boolean;
+  /** Receives the pick instead of the controller's `onCommit` (a required answer has no gesture source to ask). */
+  onPick?: (option: RadialOption) => RadialCommitResult;
 }
 
 /** What an earlier step showed, kept so Back can restore it. */
@@ -113,6 +120,10 @@ export interface RadialMenuSession<TCard> {
   /** The pointer has left the dead zone around `origin` (or the keyboard has picked). */
   armed: boolean;
   takeFocus: boolean;
+  /** Opened as a required answer; see `RadialOpenOptions.required`. */
+  required: boolean;
+  /** Handles a pick in place of the controller's `onCommit`, or null. */
+  onPick: ((option: RadialOption) => RadialCommitResult) | null;
   /** Focus goes back here when the menu closes: what had focus before the first of a run of opens. */
   returnFocus: HTMLElement | null;
 }
@@ -132,7 +143,7 @@ export interface RadialMenuController<TCard> {
   commit: () => void;
   /** Goes back one step (the Back button, Backspace); does nothing on the first step. */
   back: () => void;
-  /** Closes without picking anything. */
+  /** Closes without picking anything. A required pop-out ignores it; see `dismiss`. */
   cancel: () => void;
   /**
    * Swaps the options of the first step for `options` once an answer that was awaited arrives (activated abilities).
@@ -140,6 +151,8 @@ export interface RadialMenuController<TCard> {
    * on before the answer arrived never gets a late one. No options closes the menu.
    */
   replaceOptions: (openId: number, options: RadialOption[]) => void;
+  /** Closes whatever is showing, required or not (the question was answered elsewhere). */
+  dismiss: () => void;
   /** The session as of now, before React renders it (for gesture listeners reading it between renders). */
   getSession: () => RadialMenuSession<TCard> | null;
 }

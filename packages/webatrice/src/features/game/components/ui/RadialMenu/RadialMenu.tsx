@@ -102,6 +102,10 @@ function RadialMenuPopOut<TCard>({ session, controller, label, backLabel }: Radi
         controller.commit();
         break;
       case 'Escape':
+        if (session.required) {
+          // Ignored here: let it reach the board's Escape layers.
+          return;
+        }
         controller.cancel();
         break;
       case 'Tab':
@@ -151,17 +155,19 @@ function RadialMenuPopOut<TCard>({ session, controller, label, backLabel }: Radi
       // Above the hover zoom (z-1400): in hover mode both show, the menu on top (#688).
       className="pointer-events-none fixed inset-0 z-[1450] outline-none"
     >
-      {/* Dims the whole board except the card: one box at the card rect whose shadow covers the viewport. */}
+      {/* Dims the whole board except the card: one box at the card rect whose shadow covers the viewport. A required
+          answer dims only while it is being used (an option highlighted), so play on the board goes on around it. */}
       <div
         aria-hidden="true"
         data-testid="radial-menu-dim"
+        data-dimming={session.required && highlighted === null ? 'false' : 'true'}
         className="absolute rounded-md ring-2 ring-accent"
         style={{
           left: anchor.left - 2,
           top: anchor.top - 2,
           width: anchor.width + 4,
           height: anchor.height + 4,
-          boxShadow: '0 0 0 200vmax rgba(4, 6, 12, 0.62)',
+          boxShadow: session.required && highlighted === null ? undefined : '0 0 0 200vmax rgba(4, 6, 12, 0.62)',
         }}
       />
 
@@ -248,6 +254,7 @@ function RadialMenuPopOut<TCard>({ session, controller, label, backLabel }: Radi
           title: reason ?? option.label,
           onPointerDown: (event: PointerEvent<HTMLDivElement>) => event.stopPropagation(),
           onPointerEnter: isPresent ? () => controller.highlight(index) : undefined,
+          onPointerLeave: isPresent && session.required ? () => controller.highlight(null) : undefined,
           onClick: isPresent ? () => {
             controller.highlight(index);
             controller.commit();

@@ -460,8 +460,9 @@ export function useRadialGestures({
       }
       return true;
     }
-    return openAt(hit, 'click', pointOf(event), true);
-  }, [active, openAt, registry]);
+    // While a required pop-out is up no other menu opens; the click is still the menu's, so it must not tap the card.
+    return openAt(hit, 'click', pointOf(event), true) || (!!resolved && !!getSession()?.required);
+  }, [active, openAt, registry, getSession]);
 
   // ---- Touch: hold, then drag ------------------------------------------------------------------------------------
 
@@ -503,7 +504,7 @@ export function useRadialGestures({
       const by = openedByRef.current;
       const pressed = cardAt(target);
       const ownCard = !!session && !!pressed && radialCardKey(pressed.card) === radialCardKey(session.card);
-      if (session && (by === 'click' || by === 'hover') && !target?.closest(RING_SELECTOR) && !ownCard) {
+      if (session && !session.required && (by === 'click' || by === 'hover') && !target?.closest(RING_SELECTOR) && !ownCard) {
         eat(event);
         leftPressRef.current = null;
         closedByPressRef.current = null;

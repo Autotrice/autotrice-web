@@ -4658,6 +4658,9 @@
     "more": "More",
     "back": "Back"
   },
+  "RequiredDecision": {
+    "saga": "Sacrifice {card}?"
+  },
   "LandRadialMana": {
     "withEffects": "{option} ({effects})",
     "amountOf": "{amount} {mana}",
