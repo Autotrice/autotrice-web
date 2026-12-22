@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { ZoneName } from '@autotrice/sockatrice';
 
 import { rgbaToCss, type ColorRGBA } from '@app/types';
@@ -79,6 +79,25 @@ function exceedsThreshold(drag: ArrowDragState, e: MouseEvent): boolean {
   return drag.moved || Math.abs(e.clientX - drag.startX) + Math.abs(e.clientY - drag.startY) > ARROW_DRAG_THRESHOLD_PX;
 }
 
+/**
+ * The capture-phase contextmenu listener installed on the right-button press.
+ * Linux and macOS raise contextmenu at press time, so it has to exist before
+ * the press handler returns; it removes itself once it has swallowed that
+ * event. `swallowed` then tells mouseup whether to reopen the menu at release.
+ */
+interface PressMenuGuard {
+  cardEl: HTMLElement | null;
+  swallowed: boolean;
+  listener: ((ev: MouseEvent) => void) | null;
+}
+
+function releasePressMenuGuard(guard: PressMenuGuard | null): void {
+  if (guard?.listener) {
+    window.removeEventListener('contextmenu', guard.listener, true);
+    guard.listener = null;
+  }
+}
+
 function elementFor(cardRegistry: CardRegistry, key: string): HTMLElement | null {
   const registered = cardRegistry.get(key);
   if (registered) {
@@ -103,12 +122,17 @@ function elementFor(cardRegistry: CardRegistry, key: string): HTMLElement | null
 export function useArrowDrag({ containerRef, cardRegistry, onDrop }: UseArrowDragArgs): ArrowDrag {
   const [drag, setDrag] = useState<ArrowDragState | null>(null);
   const [targetKey, setTargetKey] = useState<string | null>(null);
+  const pressMenuRef = useRef<PressMenuGuard | null>(null);
 
   useEffect(() => {
     if (!drag) {
       return undefined;
     }
     return registerEscape(ESCAPE_ARROW, () => {
+      // Escape cancels the press entirely: drop the press-time swallow and
+      // dispatch no menu on release.
+      releasePressMenuGuard(pressMenuRef.current);
+      pressMenuRef.current = null;
       setDrag(null);
       setTargetKey(null);
       return true;
@@ -141,22 +165,44 @@ export function useArrowDrag({ containerRef, cardRegistry, onDrop }: UseArrowDra
       if (e.button !== 2) {
         return;
       }
+      const pressMenu = pressMenuRef.current;
+      pressMenuRef.current = null;
+      // Remove the press-time swallow before dispatching anything: the card's
+      // own menu handler must receive the synthetic event below untouched.
+      releasePressMenuGuard(pressMenu);
       setDrag(null);
       setTargetKey(null);
       if (!exceedsThreshold(drag, e)) {
+        // On Linux/macOS the contextmenu came at press time and was already
+        // swallowed; reopen the card menu at the release point instead.
+        if (pressMenu?.swallowed && pressMenu.cardEl) {
+          pressMenu.cardEl.dispatchEvent(
+            new MouseEvent('contextmenu', {
+              bubbles: true,
+              cancelable: true,
+              button: 2,
+              clientX: e.clientX,
+              clientY: e.clientY,
+            }),
+          );
+        }
         return;
       }
-      // Any real drag suppresses the contextmenu event that follows mouseup.
-      // Capture phase + stopPropagation keep it from React's delegated root
-      // listener, which would open the card menu.
-      window.addEventListener(
-        'contextmenu',
-        (ev) => {
-          ev.preventDefault();
-          ev.stopPropagation();
-        },
-        { once: true, capture: true },
-      );
+      // Windows raises contextmenu after mouseup: swallow that one unless the
+      // press-time event (Linux/macOS) was already swallowed, which would
+      // otherwise leave a lingering one-shot swallow behind.
+      if (!pressMenu?.swallowed) {
+        // Capture phase + stopPropagation keep it from React's delegated root
+        // listener, which would open the card menu.
+        window.addEventListener(
+          'contextmenu',
+          (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+          },
+          { once: true, capture: true },
+        );
+      }
       const target = arrowTargetAt(document.elementFromPoint(e.clientX, e.clientY));
       if (target) {
         onDrop(drag.source, target, arrowColorForModifiers(drag), {
@@ -183,6 +229,24 @@ export function useArrowDrag({ containerRef, cardRegistry, onDrop }: UseArrowDra
     if (!source) {
       return;
     }
+    releasePressMenuGuard(pressMenuRef.current);
+    const pressMenu: PressMenuGuard = {
+      cardEl: (e.target as Element).closest<HTMLElement>(CARD_SELECTOR),
+      swallowed: false,
+      listener: null,
+    };
+    // Installed synchronously (not from an effect): Linux and macOS raise
+    // contextmenu on the press itself, before React could commit an effect,
+    // and it would otherwise reach the card's onContextMenu and open the menu
+    // before any arrow is drawn.
+    pressMenu.listener = (ev: MouseEvent) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      pressMenu.swallowed = true;
+      releasePressMenuGuard(pressMenu);
+    };
+    window.addEventListener('contextmenu', pressMenu.listener, true);
+    pressMenuRef.current = pressMenu;
     setDrag({
       source,
       startX: e.clientX,

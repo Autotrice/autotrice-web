@@ -70,6 +70,12 @@ describe('useArrowDrag', () => {
     });
   }
 
+  function cardMenus(card: HTMLElement): MouseEvent[] {
+    const menus: MouseEvent[] = [];
+    card.addEventListener('contextmenu', (e) => menus.push(e as MouseEvent));
+    return menus;
+  }
+
   it('hands a drag released over a target to onDrop, coloured by the modifier held as the drag started', () => {
     const { result, onDrop } = setup();
     const source = cardElement(1, ZoneName.TABLE, 10);
@@ -129,18 +135,97 @@ describe('useArrowDrag', () => {
     );
   });
 
-  it('leaves a press that never moves to the context menu', () => {
+  it('leaves a press that never moves to the native context menu (Windows order)', () => {
     const { result, onDrop } = setup();
     const source = cardElement(1, ZoneName.TABLE, 10);
-    Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: () => source });
+    const menus = cardMenus(source);
 
     press(source, result);
     fireEvent.mouseUp(window, { button: 2, clientX: 11, clientY: 11 });
 
     expect(onDrop).not.toHaveBeenCalled();
+    // Windows raises contextmenu after release; nothing to reopen synthetically.
+    expect(menus).toHaveLength(0);
     const menu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
-    window.dispatchEvent(menu);
+    source.dispatchEvent(menu);
     expect(menu.defaultPrevented).toBe(false);
+    expect(menus).toHaveLength(1);
+  });
+
+  it('swallows the press-time context menu and reopens it at release (Linux order)', () => {
+    const { result, onDrop } = setup();
+    const source = cardElement(1, ZoneName.TABLE, 10);
+    const menus = cardMenus(source);
+
+    press(source, result);
+    const pressMenu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    source.dispatchEvent(pressMenu);
+
+    expect(pressMenu.defaultPrevented).toBe(true);
+    expect(menus).toHaveLength(0);
+
+    fireEvent.mouseUp(window, { button: 2, clientX: 12, clientY: 12 });
+
+    expect(onDrop).not.toHaveBeenCalled();
+    expect(menus).toHaveLength(1);
+    expect(menus[0].defaultPrevented).toBe(false);
+    expect(menus[0].button).toBe(2);
+    expect(menus[0].clientX).toBe(12);
+    expect(menus[0].clientY).toBe(12);
+  });
+
+  it('drops a drag after a press-time context menu without leaving a swallow behind (Linux order)', () => {
+    const { result, onDrop } = setup();
+    const source = cardElement(1, ZoneName.TABLE, 10);
+    const target = cardElement(2, ZoneName.TABLE, 20);
+    Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: () => target });
+
+    press(source, result);
+    const pressMenu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    source.dispatchEvent(pressMenu);
+    expect(pressMenu.defaultPrevented).toBe(true);
+
+    fireEvent.mouseMove(window, { clientX: 40, clientY: 40 });
+    fireEvent.mouseUp(window, { button: 2, clientX: 40, clientY: 40 });
+
+    expect(onDrop).toHaveBeenCalledTimes(1);
+    const later = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    window.dispatchEvent(later);
+    expect(later.defaultPrevented).toBe(false);
+  });
+
+  it('swallows the post-release context menu after a drag (Windows order)', () => {
+    const { result, onDrop } = setup();
+    const source = cardElement(1, ZoneName.TABLE, 10);
+    const target = cardElement(2, ZoneName.TABLE, 20);
+    Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: () => target });
+
+    press(source, result);
+    fireEvent.mouseMove(window, { clientX: 40, clientY: 40 });
+    fireEvent.mouseUp(window, { button: 2, clientX: 40, clientY: 40 });
+
+    expect(onDrop).toHaveBeenCalledTimes(1);
+    const postRelease = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    window.dispatchEvent(postRelease);
+    expect(postRelease.defaultPrevented).toBe(true);
+  });
+
+  it('cancels the press on Escape without reopening the menu', () => {
+    const { result, onDrop } = setup();
+    const source = cardElement(1, ZoneName.TABLE, 10);
+    const menus = cardMenus(source);
+
+    press(source, result);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(result.current.sourceKey).toBeNull();
+
+    const menu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    source.dispatchEvent(menu);
+    expect(menu.defaultPrevented).toBe(false);
+
+    fireEvent.mouseUp(window, { button: 2, clientX: 12, clientY: 12 });
+    expect(menus).toHaveLength(1);
+    expect(onDrop).not.toHaveBeenCalled();
   });
 
   it('ignores a left press, a press off any card, and is cancelled by Escape', () => {
