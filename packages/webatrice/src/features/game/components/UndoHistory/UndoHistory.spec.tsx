@@ -22,6 +22,14 @@ const entry = (
 });
 const step = (id: number, phase: number, over: Partial<Enriched.ResolveHistoryEntry> = {}) =>
   entry(id, 'Step', { kind: 'step', isStep: true, controllerPlayerId: -1, phase, ...over });
+const notice = (cardName: string, reason: string, timeReceived: number, playerId = 1) =>
+  games.Actions.gameLogNotice({
+    gameId: 1,
+    playerId,
+    noticeType: Event_GameLogNotice_NoticeType.UNDO_RESOLVE_FAILED,
+    details: { cardId: -1, cardName, zoneName: '', value: 0, reason },
+    timeReceived,
+  });
 
 function renderHistory(history: Enriched.ResolveHistoryEntry[], { automate = true }: { automate?: boolean } = {}) {
   const preloadedState = buildSeatGameState(SPEC);
@@ -232,6 +240,77 @@ describe('UndoHistory tab', () => {
     expect(screen.getByTestId('undo-history-result')).toHaveTextContent(/Undid 1 of 3; stopped at Opt: cannot undo/);
   });
 
+  it('ignores a notice that predates the request even when its time is after the send', () => {
+    const { webClient, store } = renderHistory([entry(1, 'A'), entry(2, 'B'), entry(3, 'C')]);
+    act(() => {
+      store.dispatch(notice('Stale', 'stale reason', Date.now() + 60_000));
+    });
+    vi.mocked(webClient.request.game.undoResolve).mockImplementationOnce((_g, _to, options) => {
+      act(() => {
+        store.dispatch(games.Actions.resolveHistoryChanged({ gameId: 1, entries: [entry(1, 'A'), entry(3, 'C')] }));
+      });
+      options?.onSuccess?.();
+    });
+    pick(1);
+    fireEvent.click(button());
+    const result = screen.getByTestId('undo-history-result');
+    expect(result).toHaveTextContent(/Undid 1 of 2; the server did not undo the rest/);
+    expect(result).not.toHaveTextContent('Stale');
+  });
+
+  it('lets the last failure notice that arrives during the request supply the block', () => {
+    const { webClient, store } = renderHistory([entry(1, 'A'), entry(2, 'B'), entry(3, 'C'), entry(4, 'D')]);
+    vi.mocked(webClient.request.game.undoResolve).mockImplementationOnce((_g, _to, options) => {
+      act(() => {
+        store.dispatch(games.Actions.resolveHistoryChanged({ gameId: 1, entries: [entry(1, 'A'), entry(4, 'D')] }));
+        store.dispatch(notice('First', 'first reason', Date.now() + 5));
+        store.dispatch(notice('Second', 'second reason', Date.now() + 6));
+      });
+      options?.onSuccess?.();
+    });
+    pick(1);
+    fireEvent.click(button());
+    expect(screen.getByTestId('undo-history-result'))
+      .toHaveTextContent(/Undid 2 of 3; stopped at Second: second reason/);
+  });
+
+  it('reports failed, not done, when an error response came with a history that dropped every target', () => {
+    const { webClient, store } = renderHistory([entry(1, 'A'), entry(2, 'B'), entry(3, 'C')]);
+    vi.mocked(webClient.request.game.undoResolve).mockImplementationOnce((_g, _to, options) => {
+      act(() => {
+        store.dispatch(games.Actions.resolveHistoryChanged({ gameId: 1, entries: [entry(1, 'A')] }));
+      });
+      options?.onError?.(Response_ResponseCode.RespInvalidCommand, {} as never);
+    });
+    pick(1);
+    fireEvent.click(button());
+    expect(screen.getByTestId('undo-history-result'))
+      .toHaveTextContent(/Undid 2 of 2; the server did not undo the rest/);
+  });
+
+  it('never reports more undone than the picked range holds', () => {
+    const { webClient, store } = renderHistory([entry(1, 'A'), entry(2, 'B'), entry(3, 'C'), entry(4, 'D')]);
+    vi.mocked(webClient.request.game.undoResolve).mockImplementationOnce((_g, _to, options) => {
+      act(() => {
+        store.dispatch(games.Actions.resolveHistoryChanged({ gameId: 1, entries: [entry(1, 'A'), entry(2, 'B'), entry(3, 'C')] }));
+        store.dispatch(notice('C', 'blocked', Date.now() + 5));
+      });
+      options?.onSuccess?.();
+    });
+    pick(2);
+    fireEvent.click(button());
+    // Picking B rewinds to just after it: C and D, two entries at most.
+    const text = screen.getByTestId('undo-history-result').textContent ?? '';
+    expect(text).toMatch(/Undid 1 of 2; stopped at C: blocked/);
+    expect(Number(/Undid (\d+)/.exec(text)?.[1])).toBeLessThanOrEqual(2);
+  });
+
+  it('sizes its controls for a touch pointer', () => {
+    renderHistory([entry(1, 'A')]);
+    expect(button()).toHaveClass('h-7', 'coarse:h-10');
+    expect(screen.getAllByRole('button', { name: 'Collapse' })[0]).toHaveClass('h-5', 'w-5', 'coarse:h-10', 'coarse:w-10');
+  });
+
   describe('card art', () => {
     const IDS: Record<string, string> = {
       'Lightning Bolt': '11111111-1111-4111-8111-111111111111',
@@ -295,6 +374,14 @@ describe('UndoHistory tab', () => {
     it('gives a hidden entry no art even when its label would parse', () => {
       renderHistory([entry(1, 'Cast a card', { kind: 'action', cardName: undefined, cardProviderId: undefined })]);
       expect(screen.getByTestId('undo-row-1')).toHaveAttribute('data-art', 'default');
+    });
+
+    it('renders no card name and no art for an entry the server sent without cardName', () => {
+      renderHistory([entry(1, 'Cast a card', { kind: 'action', cardName: undefined, cardProviderId: undefined })]);
+      const row = screen.getByTestId('undo-row-1');
+      expect(row).toHaveTextContent('Cast a card');
+      expect(row).toHaveAttribute('data-art', 'default');
+      expect(screen.queryByTestId('undo-art-1')).not.toBeInTheDocument();
     });
   });
 });

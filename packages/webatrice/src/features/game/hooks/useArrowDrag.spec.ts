@@ -56,7 +56,7 @@ describe('arrow hit-testing', () => {
 });
 
 const mouseDown = (button: number, target: Element) =>
-  ({ button, target, clientX: 10, clientY: 10, screenX: 110, screenY: 210 }) as unknown as React.MouseEvent<HTMLDivElement>;
+  ({ button, target, clientX: 10, clientY: 10 }) as unknown as React.MouseEvent<HTMLDivElement>;
 
 describe('useArrowDrag', () => {
   function setup() {
@@ -158,8 +158,7 @@ describe('useArrowDrag', () => {
 
       expect(onDrop).not.toHaveBeenCalled();
       expect(opened).toHaveLength(1);
-      expect(opened[0]).toMatchObject({ button: 2, clientX: 10, clientY: 10 });
-      vi.advanceTimersByTime(400);
+      expect(opened[0]).toMatchObject({ button: 2, clientX: 11, clientY: 11 });
       expect(browserMenu(source).defaultPrevented).toBe(false);
     } finally {
       vi.useRealTimers();
@@ -204,6 +203,8 @@ describe('useArrowDrag', () => {
       { ctrlKey: false, altKey: false, shiftKey: false },
     );
     expect(opened).toHaveLength(0);
+    // The press's menu was the only one; the player's next one is not eaten.
+    expect(browserMenu(source).defaultPrevented).toBe(false);
   });
 
   it('opens the menu on the card\'s current element when a re-render replaced the pressed one', () => {

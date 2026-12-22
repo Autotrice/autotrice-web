@@ -53,8 +53,6 @@ interface ArrowDragState extends ArrowModifiers {
   moved: boolean;
   /** What the press landed on, for the context menu a still right-click opens. */
   target: Element;
-  screenX: number;
-  screenY: number;
 }
 
 export interface ArrowDragPreview {
@@ -224,8 +222,13 @@ export function useArrowDrag({ containerRef, cardRegistry, onDrop }: UseArrowDra
       }
       setDrag(null);
       setTargetKey(null);
-      // Covers the Windows contextmenu that follows this release; the press-time one (Linux, macOS) is already eaten.
-      swallowMenu.current?.expire();
+      // Windows raises its contextmenu after this release: keep eating for that one. Where the press already raised it
+      // (Linux, macOS) none follows, so nothing may be left behind to eat the player's next menu.
+      if (swallowMenu.current?.hasEaten()) {
+        swallowMenu.current.stop();
+      } else {
+        swallowMenu.current?.expire();
+      }
       swallowMenu.current = null;
       if (!movedRef.current && !exceedsThreshold(drag, e)) {
         // A right-click that never moved is still a right-click: open the card's context menu. If a re-render replaced
@@ -234,7 +237,7 @@ export function useArrowDrag({ containerRef, cardRegistry, onDrop }: UseArrowDra
           ? drag.target
           : elementFor(cardRegistry, makeCardKey(drag.source.playerId, drag.source.zone, drag.source.cardId));
         if (at) {
-          dispatchContextMenu(at, { x: drag.startX, y: drag.startY }, { x: drag.screenX, y: drag.screenY });
+          dispatchContextMenu(at, { x: e.clientX, y: e.clientY }, { x: e.screenX, y: e.screenY });
         }
         return;
       }
@@ -271,8 +274,6 @@ export function useArrowDrag({ containerRef, cardRegistry, onDrop }: UseArrowDra
     setDrag({
       source,
       target: e.target as Element,
-      screenX: e.screenX,
-      screenY: e.screenY,
       startX: e.clientX,
       startY: e.clientY,
       currentX: e.clientX,

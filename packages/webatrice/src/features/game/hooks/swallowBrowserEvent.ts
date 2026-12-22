@@ -16,6 +16,8 @@ export interface BrowserEventSwallow {
   stop: () => void;
   /** Keeps eating for `graceMs` more, for the browser's follow-up event, then stops. */
   expire: () => void;
+  /** Whether it has eaten one yet. */
+  hasEaten: () => boolean;
 }
 
 /**
@@ -24,8 +26,10 @@ export interface BrowserEventSwallow {
  */
 export function swallowBrowserEvent(type: 'contextmenu' | 'click', graceMs: number): BrowserEventSwallow {
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let eaten = false;
   const eat = (event: Event) => {
     if (!sentByGesture.has(event)) {
+      eaten = true;
       event.preventDefault();
       event.stopPropagation();
       if (type === 'click') {
@@ -52,6 +56,7 @@ export function swallowBrowserEvent(type: 'contextmenu' | 'click', graceMs: numb
       clearTimeout(timer);
       timer = setTimeout(stop, graceMs);
     },
+    hasEaten: () => eaten,
   };
 }
 
