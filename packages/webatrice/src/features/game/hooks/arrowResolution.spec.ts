@@ -66,6 +66,7 @@ describe('sendArrowPlan', () => {
       attach: vi.fn(),
       unattach: vi.fn(),
       createArrow: vi.fn(),
+      deleteArrow: vi.fn(),
       playAndCreateArrow: vi.fn(),
       clearOwnArrows: vi.fn(),
     } satisfies PlayerTargetCommands;
