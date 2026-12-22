@@ -82,6 +82,15 @@ export interface PendingTargetPicker {
 const EMPTY_KEYS: ReadonlySet<string> = new Set();
 const EMPTY_NUMS: ReadonlySet<number> = new Set();
 
+/**
+ * A spell's targeting pick (one that carries the server's valid targets) counts each target once, so
+ * clicking an already-targeted card takes the arrow back off. A free-form pick (the menu's "Draw
+ * arrow..." or its shortcut) carries no targets and always draws a new arrow, as on desktop.
+ */
+function picksDistinctTargets(targets: ValidTargets | undefined): boolean {
+  return targets != null && !targets.allowDuplicateTargets;
+}
+
 function isMultiSlotArrow(current: Extract<PendingTarget, { kind: 'arrow' }>): boolean {
   return (current.slots?.length ?? 0) > 1;
 }
@@ -275,8 +284,10 @@ export function usePendingTarget(gameId: number | undefined): PendingTargetPicke
     [liveArrows, arrowSource, pendingDeletes],
   );
   const liveArrowMap = useMemo(() => liveArrowMapFromEntries(liveEntries), [liveEntries]);
+  // Only a spell's targeting pick marks its picked targets; a free-form pick draws a new arrow on any click.
+  const spellPick = pending?.kind === 'arrow' && pending.targets != null;
   const pickedKeys = useMemo<ReadonlySet<string>>(() => {
-    if (!arrowSource || (liveArrowMap.size === 0 && optimisticKeys.size === 0)) {
+    if (!arrowSource || !spellPick || (liveArrowMap.size === 0 && optimisticKeys.size === 0)) {
       return EMPTY_KEYS;
     }
     const keys = new Set<string>(liveArrowMap.keys());
@@ -284,7 +295,7 @@ export function usePendingTarget(gameId: number | undefined): PendingTargetPicke
       keys.add(key);
     }
     return keys;
-  }, [arrowSource, liveArrowMap, optimisticKeys]);
+  }, [arrowSource, spellPick, liveArrowMap, optimisticKeys]);
 
   // Reconcile optimistic adds/deletes with server echoes and keep picked synced when duplicates are disallowed.
   useEffect(() => {
@@ -321,7 +332,7 @@ export function usePendingTarget(gameId: number | undefined): PendingTargetPicke
     if (
       current?.kind === 'arrow'
       && !isMultiSlotArrow(current)
-      && !(current.targets?.allowDuplicateTargets ?? false)
+      && picksDistinctTargets(current.targets)
     ) {
       const syncedPicked = pickedKeys.size;
       if (current.picked !== syncedPicked) {
@@ -416,8 +427,7 @@ export function usePendingTarget(gameId: number | undefined): PendingTargetPicke
       return true;
     }
     const targetKey = arrowTargetKey(target);
-    const allowDuplicates = current.targets?.allowDuplicateTargets ?? false;
-    if (!allowDuplicates) {
+    if (picksDistinctTargets(current.targets)) {
       const arrows = gameId != null && localPlayerId != null
         ? games.Selectors.getArrows(store.getState(), gameId, localPlayerId)
         : undefined;
@@ -554,7 +564,7 @@ export function usePendingTarget(gameId: number | undefined): PendingTargetPicke
         return;
       }
       clearTransient();
-      const existingPicked = !(targets?.allowDuplicateTargets ?? false) && gameId != null && localPlayerId != null
+      const existingPicked = picksDistinctTargets(targets) && gameId != null && localPlayerId != null
         ? liveArrowMapFromEntries(
           liveArrowEntriesForSource(games.Selectors.getArrows(store.getState(), gameId, localPlayerId), source, EMPTY_NUMS),
         ).size
