@@ -408,6 +408,61 @@ describe('useGameDnd', () => {
       expect(result.current.faceChooser).toBeNull();
     });
 
+    it('casts a spell face onto the stack when the card was dropped on the battlefield', async () => {
+      mockLookupCard.mockResolvedValue({
+        ...MDFC, layout: 'adventure', faces: [{ name: 'Front', typeLine: 'Creature' }, { name: 'Back', typeLine: 'Sorcery — Adventure' }],
+      });
+      const { result, moveCard } = setup(2n);
+      const target = { zone: 'battlefield', playerId: 2, slot: { row: 1, col: 2 }, grid: { rows: 3, cols: 8 } };
+      act(() => result.current.moveSeatCards(handSource as never, target as never, { x: 1, y: 1 }));
+      await vi.waitFor(() => expect(result.current.faceChooser).not.toBeNull());
+      const back = result.current.faceChooser!.items.find((i) => 'label' in i && i.label === 'Back') as { onClick: () => void };
+      act(() => back.onClick());
+      expect(moveCard.mock.calls[0][0]).toMatchObject({
+        targetZone: 'stack', x: -1, y: 0, cardsToMove: { card: [{ cardId: 5, activeFace: 'Back' }] },
+      });
+    });
+
+    describe('from the graveyard (autotrice#2585)', () => {
+      const graveSource = { ...handSource, zone: 'graveyard' };
+      const dropFromGrave = (target: object) => ({
+        ...drop(),
+        active: { id: 'g', data: { current: graveSource }, rect: { current: { initial: null } } },
+        over: { id: 'z', data: { current: { kind: 'seat-drop', seatPlayerId: 2, priority: 40, resolve: () => target } } },
+      }) as unknown as DragEndEvent;
+      const setupGrave = () => {
+        const utils = setup(2n);
+        const { zones } = (mockState.current as { games: { games: Record<number, { players: Record<number, { zones: object }> }> } })
+          .games.games[42].players[2];
+        Object.assign(zones, { grave: { byId: { 5: { name: 'Front // Back' } } } });
+        return utils;
+      };
+
+      it('offers the faces on the stack and sends the chosen one', async () => {
+        mockLookupCard.mockResolvedValue({ ...MDFC, layout: 'adventure' });
+        const { result, moveCard } = setupGrave();
+        result.current.handleDragEnd(dropFromGrave({ zone: 'stack' }));
+        await vi.waitFor(() => expect(result.current.faceChooser).not.toBeNull());
+        const back = result.current.faceChooser!.items.find((i) => 'label' in i && i.label === 'Back') as { onClick: () => void };
+        act(() => back.onClick());
+        expect(moveCard).toHaveBeenCalledTimes(1);
+        expect(moveCard.mock.calls[0][0]).toMatchObject({
+          startZone: 'grave', targetZone: 'stack', cardsToMove: { card: [{ cardId: 5, activeFace: 'Back' }] },
+        });
+      });
+
+      it('asks nothing when the card is put straight onto the battlefield', async () => {
+        mockLookupCard.mockResolvedValue({ ...MDFC, layout: 'adventure' });
+        const { result, moveCard } = setupGrave();
+        result.current.handleDragEnd(dropFromGrave({
+          zone: 'battlefield', playerId: 2, slot: { row: 0, col: 0 }, grid: { rows: 3, cols: 8 },
+        }));
+        await vi.waitFor(() => expect(moveCard).toHaveBeenCalledTimes(1));
+        expect(result.current.faceChooser).toBeNull();
+        expect(moveCard.mock.calls[0][0].cardsToMove.card).toEqual([{ cardId: 5 }]);
+      });
+    });
+
     it('plays the front face, once, when the popup is dismissed', async () => {
       mockLookupCard.mockResolvedValue(MDFC);
       const { result, moveCard } = setup(2n);

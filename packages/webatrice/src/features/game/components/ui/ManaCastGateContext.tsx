@@ -8,6 +8,7 @@ import { usePreference } from '@app/hooks';
 import { lookupCard } from '@app/services';
 import { useAppSelector, type RootState } from '@app/store';
 
+import { isSpellFace } from '../context-menus/CardContextMenu/castFaces';
 import { hasMorphOrDisguise } from '../context-menus/CardContextMenu/handCardMenu.actions';
 import { useManaCommands } from './GameBoardCell/useManaCommands';
 import { useIncrementCounterFor } from './GameBoardCell/usePlayerCounterCommands';
@@ -163,6 +164,8 @@ export interface MoveCommitCallbacks {
 export interface FacePlay {
   activeFace: string;
   asLand: boolean;
+  /** An instant or sorcery face: a play aimed at the battlefield goes onto the stack instead. */
+  asSpell?: boolean;
 }
 
 export type GateCommitFn = (callbacks?: MoveCommitCallbacks, play?: FacePlay) => void;
@@ -194,6 +197,8 @@ interface PendingCast {
   cardId: number;
   cardName: string;
   faces: readonly CastableFaceCost[];
+  /** Labels of the faces that are instants or sorceries: those are always cast onto the stack. */
+  spellFaces?: readonly string[];
   commanderTax: number;
   faceDown?: boolean;
   kickerOptions?: KickerOptions | null;
@@ -272,6 +277,11 @@ export function useManaCastGate(): ManaCastGate | null {
 
 function isCastSourceZone(zoneName: string): boolean {
   return zoneName === ZoneName.HAND || !isBuiltinZone(zoneName);
+}
+
+/** True when the picked face is an instant or sorcery and the play was aimed at the battlefield. */
+function castsAsSpell(pending: PendingCast, face: CastableFaceCost | undefined): boolean {
+  return !!face && !pending.faceDown && pending.targetZone === ZoneName.TABLE && !!pending.spellFaces?.includes(face.label);
 }
 
 function isCastTargetZone(zoneName: string): boolean {
@@ -967,6 +977,7 @@ export function useManaCastGateController({
         cardId: args.cardId,
         cardName: args.cardName,
         faces,
+        spellFaces: faces.map((f) => f.label).filter((label) => isSpellFace(meta, label, args.cardName)),
         commanderTax,
         kickerOptions: textKickerOptions,
         kickerManaCosts: textKickerManaCosts,
@@ -1133,12 +1144,13 @@ export function useManaCastGateController({
       }
       const current = pending;
       setPending(null);
+      const asSpell = castsAsSpell(current, face);
       commitWithPayment({
         playerId: current.playerId,
         cardId: current.cardId,
         cardName: current.cardName,
         startZone: current.startZone,
-        targetZone: current.targetZone,
+        targetZone: asSpell ? ZoneName.STACK : current.targetZone,
         commit: current.commit,
         mode: 'chosen',
         spend,
@@ -1147,7 +1159,7 @@ export function useManaCastGateController({
         kickerChoice,
         needsServerPay,
         x,
-        ...(face && !current.faceDown ? { play: { activeFace: face.label, asLand: false } } : {}),
+        ...(face && !current.faceDown ? { play: { activeFace: face.label, asLand: false, ...(asSpell ? { asSpell } : {}) } } : {}),
       });
     },
     [pending, commitWithPayment],
@@ -1159,7 +1171,8 @@ export function useManaCastGateController({
     }
     const current = pending;
     setPending(null);
-    const play = face && !current.faceDown ? { activeFace: face.label, asLand: false } : undefined;
+    const asSpell = castsAsSpell(current, face);
+    const play = face && !current.faceDown ? { activeFace: face.label, asLand: false, ...(asSpell ? { asSpell } : {}) } : undefined;
     if (current.faceDown) {
       current.commit(undefined, play);
       return;
@@ -1169,7 +1182,7 @@ export function useManaCastGateController({
       cardId: current.cardId,
       cardName: current.cardName,
       startZone: current.startZone,
-      targetZone: current.targetZone,
+      targetZone: asSpell ? ZoneName.STACK : current.targetZone,
       commit: current.commit,
       play,
     });

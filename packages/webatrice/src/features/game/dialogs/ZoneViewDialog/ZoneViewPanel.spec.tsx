@@ -345,7 +345,7 @@ describe('ZoneViewPanel', () => {
 
       fireEvent.doubleClick(cell);
       expect(onCardDoubleClick).toHaveBeenCalledTimes(1);
-      expect(onCardDoubleClick).toHaveBeenCalledWith(BEARS);
+      expect(onCardDoubleClick).toHaveBeenCalledWith(BEARS, { x: 0, y: 0 }, expect.objectContaining({ shownIds: expect.any(Array) }));
 
       fireEvent.contextMenu(cell);
       expect(onCardContextMenu).toHaveBeenCalledWith(expect.anything(), BEARS, { shownIds: ['1', '3', '2'], columnIds: ['1'] });

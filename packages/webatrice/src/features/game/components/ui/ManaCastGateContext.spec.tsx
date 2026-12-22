@@ -57,6 +57,15 @@ const META = new Map<string, SeatCardMeta>([
   }],
   ['Goldvein Hydra', { typeLine: 'Creature — Hydra', manaCost: '{X}{G}' }],
   ['Genesis Hydra', { typeLine: 'Creature — Plant Hydra', manaCost: '{X}{G}{G}' }],
+  ['Mosswood Dreadknight', {
+    typeLine: 'Creature — Human Knight // Sorcery — Adventure',
+    manaCost: '{1}{B}',
+    layout: 'adventure',
+    faces: [
+      { name: 'Mosswood Dreadknight', manaCost: '{1}{B}', typeLine: 'Creature — Human Knight' },
+      { name: 'Dread Whispers', manaCost: '{1}{B}', typeLine: 'Sorcery — Adventure' },
+    ],
+  }],
   // A modal DFC whose back face is a land (I-006).
   ['Test Monk', {
     typeLine: 'Creature — Human Monk // Land',
@@ -134,6 +143,7 @@ function setup({
           makeCard({ id: 23, name: 'Goldvein Hydra' }),
           makeCard({ id: 24, name: 'Genesis Hydra' }),
           makeCard({ id: 25, name: 'Ornithopter' }),
+          makeCard({ id: 26, name: 'Mosswood Dreadknight' }),
         ],
         stack: [makeCard({ id: 20, name: 'Cultivate' })],
         grave: [makeCard({ id: 21, name: 'Sol Ring' })],
@@ -535,6 +545,18 @@ describe('ManaCastGateContext', () => {
       expect.any(Function),
     );
     expect(incCounter).toHaveBeenCalledWith(1, { counterId: MANA_COUNTER_IDS.g, delta: -2 }, expect.any(Object));
+  });
+
+  it.each([
+    ['Dread Whispers', { activeFace: 'Dread Whispers', asLand: false, asSpell: true }],
+    ['Mosswood Dreadknight', { activeFace: 'Mosswood Dreadknight', asLand: false }],
+  ])('marks %s picked for a play aimed at the battlefield with the zone it belongs in (autotrice#2585)', (face, play) => {
+    const { gate } = setup({ mana: { b: 2 } });
+    const commit = vi.fn();
+    act(() => gate().gateMove(move({ cardsToMove: { card: [{ cardId: 26 }] }, targetZone: ZoneName.TABLE }), commit));
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${face}`) }));
+    fireEvent.click(screen.getByRole('button', { name: 'CastManaDialog.castFree' }));
+    expect(commit.mock.calls[0][1]).toEqual(play);
   });
 
   describe('modal card played as its land face (I-006)', () => {

@@ -2,6 +2,9 @@ import {
   castableFaceNames,
   faceBasePT,
   faceChoiceCardId,
+  graveCastFaceNames,
+  isAdventureSpellFace,
+  metaForFace,
   shownFaceName,
   supportsActiveFace,
   withActiveFace,
@@ -44,6 +47,55 @@ describe('faceBasePT', () => {
     expect(faceBasePT(mdfcMeta, 'Pinnacle Monk')).toBe('2/2');
     expect(faceBasePT(mdfcMeta, 'Mystic Peak')).toBeUndefined();
     expect(faceBasePT(mdfcMeta, 'Unknown')).toBe('2/2');
+  });
+});
+
+describe('metaForFace', () => {
+  const adventure = {
+    typeLine: 'Creature — Knight // Sorcery — Adventure',
+    tableRow: 2,
+    pt: '3/2',
+    text: 'both',
+    faces: [
+      { name: 'Knight', typeLine: 'Creature — Knight', power: '3', toughness: '2', text: 'front' },
+      { name: 'Errand', typeLine: 'Sorcery — Adventure', text: 'back' },
+    ],
+  };
+
+  it('reads the type line, text and P/T of the cast face and drops the whole card\'s table row', () => {
+    expect(metaForFace(adventure, 'errand', 'Knight'))
+      .toMatchObject({ typeLine: 'Sorcery — Adventure', text: 'back', tableRow: undefined, pt: undefined });
+    expect(metaForFace(adventure, 'Knight', 'Knight'))
+      .toMatchObject({ typeLine: 'Creature — Knight', text: 'front', tableRow: undefined, pt: '3/2' });
+  });
+
+  it('leaves the data alone without a face, or with one the card does not have', () => {
+    expect(metaForFace(adventure, undefined, 'Knight')).toBe(adventure);
+    expect(metaForFace(adventure, 'Other', 'Knight')).toBe(adventure);
+    expect(metaForFace(undefined, 'Errand', 'Knight')).toBeUndefined();
+  });
+
+  it('splits the name and type line when there are no face records', () => {
+    const { faces: _faces, ...xml } = adventure;
+    expect(metaForFace(xml, 'Errand', 'Knight // Errand')).toMatchObject({ typeLine: 'Sorcery — Adventure', pt: undefined });
+    expect(metaForFace(xml, 'Knight', 'Knight // Errand')).toMatchObject({ typeLine: 'Creature — Knight', pt: '3/2' });
+  });
+
+  it('knows the Adventure half from the creature half and from a card with no known face', () => {
+    expect(isAdventureSpellFace(metaForFace(adventure, 'Errand', 'Knight'))).toBe(true);
+    expect(isAdventureSpellFace(metaForFace(adventure, 'Knight', 'Knight'))).toBe(false);
+    expect(isAdventureSpellFace(adventure)).toBe(false);
+    expect(isAdventureSpellFace({ typeLine: 'Instant — Omen' })).toBe(false);
+  });
+});
+
+describe('graveCastFaceNames', () => {
+  it('lists the castable faces, and nothing when only one is a spell', () => {
+    expect(graveCastFaceNames({ layout: 'split', faces })).toEqual(['Front', 'Back']);
+    expect(graveCastFaceNames({
+      layout: 'modal_dfc', faces: [{ name: 'Front', typeLine: 'Sorcery' }, { name: 'Back', typeLine: 'Land' }],
+    })).toEqual([]);
+    expect(graveCastFaceNames({ layout: 'transform', faces })).toEqual([]);
   });
 });
 

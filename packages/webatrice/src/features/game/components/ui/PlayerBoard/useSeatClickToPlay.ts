@@ -119,6 +119,7 @@ export function useSeatClickToPlay({
       playToStack: zone === 'hand' && playToStack,
       fromStack: zone === 'stack',
       cardName: card.name,
+      ...(zone === 'stack' ? { activeFace: card.activeFace } : {}),
     });
     zoneCommands.moveCards(from, [play.card], play.to);
   };

@@ -2,10 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useForkRef } from '@mui/material/utils';
 import { ZoneName, isBuiltinZone } from '@autotrice/sockatrice';
+import { games } from '@autotrice/data';
 import { useWebClient } from '@autotrice/data/react';
 
 import { usePreference, useSettings } from '@app/hooks';
+import { lookupCard } from '@app/services';
+import { useAppSelector } from '@app/store';
 
+import { graveCastFaceNames, supportsActiveFace } from '../../components/context-menus/CardContextMenu/castFaces';
 import { useCanActFor } from '../../components/ui/CardVisualStateContext';
 import { useGameReadOnly } from '../../components/ui/GameReadOnlyContext';
 import { useManaCastGate } from '../../components/ui/ManaCastGateContext';
@@ -85,6 +89,11 @@ function ZoneViewDialog({ view, handleClose }: ZoneViewDialogProps) {
   const invertVerticalCoordinate = settings?.invertVerticalCoordinate ?? false;
   const webClient = useWebClient();
   const manaCastGate = useManaCastGate();
+  // The graveyard card menu lists the faces a card can be cast as (PileCardMenu).
+  const menuOffersFaces = useAppSelector((state) => {
+    const info = gameId != null ? games.Selectors.getGame(state, gameId)?.info : undefined;
+    return zoneName === ZoneName.GRAVE && supportsActiveFace(info?.rulesCapabilities);
+  });
   const viewKey = `${view.numberCards ?? -1}:${view.isReversed ?? false}`;
   const shown = useRef({ viewKey, count: cards.length });
   useEffect(() => {
@@ -234,7 +243,7 @@ function ZoneViewDialog({ view, handleClose }: ZoneViewDialogProps) {
   // than card id, so it keeps its own move controls.
   const onCardDoubleClick = !readOnly && isLocal && canActFor(playerId)
     && doubleClickToPlay && zoneName !== ZoneName.DECK
-    ? (card: { id: string; name: string }) => {
+    ? (card: { id: string; name: string }, at: { x: number; y: number }, scope: ZoneViewCardScope) => {
       if (gameId == null || isTargetingStackLocked(gameId)) {
         return;
       }
@@ -254,14 +263,28 @@ function ZoneViewDialog({ view, handleClose }: ZoneViewDialogProps) {
           playToStack,
         });
       };
-      if (manaCastGate) {
-        manaCastGate.gateCardPlay(
-          { startPlayerId: playerId, startZone: zoneName, cardId, cardName: card.name, faceDown: false },
-          run,
-        );
-      } else {
-        run();
+      const play = () => {
+        if (manaCastGate) {
+          manaCastGate.gateCardPlay(
+            { startPlayerId: playerId, startZone: zoneName, cardId, cardName: card.name, faceDown: false },
+            run,
+          );
+        } else {
+          run();
+        }
+      };
+      if (!menuOffersFaces) {
+        play();
+        return;
       }
+      // A card with several castable faces is not played as its front face unasked: its menu lists the faces.
+      void lookupCard(card.name).catch(() => undefined).then((meta) => {
+        if (graveCastFaceNames(meta).length > 0) {
+          onCardContextMenu?.(at, card, scope);
+        } else {
+          play();
+        }
+      });
     }
     : undefined;
 
