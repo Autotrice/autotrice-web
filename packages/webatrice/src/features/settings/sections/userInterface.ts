@@ -1,25 +1,11 @@
 import { MousePointerClick } from 'lucide-react';
 
 import { ANIMATION_PREFERENCE_KEYS } from '@app/hooks';
-import {
-  CommanderSpellbookIntegration,
-  PlayBadgeMode,
-  RADIAL_ACTIVATION_MODES,
-  type PreferenceKey,
-  type RadialActivationMode,
-} from '@app/types';
+import { CommanderSpellbookIntegration, PlayBadgeMode, type PreferenceKey } from '@app/types';
 
 import { AnimationButtons, animationToggle } from '../controls/AnimationControls';
 import NotificationPermissionControl from '../controls/NotificationPermissionControl';
 import { SettingsSectionId, type SettingsSection } from '../registry';
-
-export const RADIAL_MODE_LABEL_KEYS: Readonly<Record<RadialActivationMode, string>> = {
-  leftClick: 'SettingsUserInterface.radialActivationMode.leftClick',
-  rightDrag: 'SettingsUserInterface.radialActivationMode.rightDrag',
-  middleDrag: 'SettingsUserInterface.radialActivationMode.middleDrag',
-  hover: 'SettingsUserInterface.radialActivationMode.hover',
-  off: 'SettingsUserInterface.radialActivationMode.off',
-};
 
 const ANIMATION_CHOICE_KEYS: readonly PreferenceKey[] = [...ANIMATION_PREFERENCE_KEYS, 'animationsChosen'];
 
@@ -90,7 +76,13 @@ export const userInterfaceSection: SettingsSection = {
           control: {
             kind: 'select',
             key: 'radialActivationMode',
-            options: RADIAL_ACTIVATION_MODES.map((mode) => ({ value: mode, labelKey: RADIAL_MODE_LABEL_KEYS[mode] })),
+            options: [
+              { value: 'leftClick', labelKey: 'SettingsUserInterface.radialActivationMode.leftClick' },
+              { value: 'rightDrag', labelKey: 'SettingsUserInterface.radialActivationMode.rightDrag' },
+              { value: 'middleDrag', labelKey: 'SettingsUserInterface.radialActivationMode.middleDrag' },
+              { value: 'hover', labelKey: 'SettingsUserInterface.radialActivationMode.hover' },
+              { value: 'off', labelKey: 'SettingsUserInterface.radialActivationMode.off' },
+            ],
           },
         },
         {
