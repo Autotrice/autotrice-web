@@ -9,6 +9,7 @@ import { playCardMove } from '../../context-menus/CardContextMenu/handCardMenu.a
 import { isServerAbilityToken } from '../ClientStackResolverContext';
 import { useGameId } from '../GameIdContext';
 import { useRadialGestureContext } from '../RadialMenu/activation/RadialGestureContext';
+import { hasClickModifier } from '../RadialMenu/activation/radialModes';
 import type {
   BattlefieldCardViewModel,
   PlayerCardCommands,
@@ -185,14 +186,15 @@ export function useSeatClickToPlay({
       void clickToPlay(zone, card, NO_MODIFIERS, selection);
     },
     onCardDoubleClick: (zone: ClickToPlayZone, card: PlayerCardViewModel, e: ClickModifiers) => {
-      // Left-click radial mode: a click on a card with options opens its menu, so a double-click never taps it.
-      const point = zone === 'battlefield' ? clickPoint(e) : null;
-      if (point && radial?.ownsCardClick(point)) {
+      if (!doubleClickToPlay) {
         return;
       }
-      if (doubleClickToPlay) {
-        void clickToPlay(zone, card, e, selection);
+      // Left-click radial mode: a card with mana options is tapped through its menu, so a double-click never taps it.
+      const point = zone === 'battlefield' && !hasClickModifier(e) ? clickPoint(e) : null;
+      if (point && radial?.claimCardDoubleClick(point)) {
+        return;
       }
+      void clickToPlay(zone, card, e, selection);
     },
     onCardClick: (
       zone: ClickToPlayZone,
@@ -200,8 +202,9 @@ export function useSeatClickToPlay({
       e: ClickModifiers,
       selectionBefore: SeatSelection | null,
     ) => {
-      // Left-click radial mode: the click opens the card's radial menu instead of tapping it.
-      const point = zone === 'battlefield' ? clickPoint(e) : null;
+      // Left-click radial mode: the click opens the card's radial menu instead of tapping it. With a modifier held it is
+      // a selecting click, as in every other mode.
+      const point = zone === 'battlefield' && !hasClickModifier(e) ? clickPoint(e) : null;
       if (point && radial?.claimCardClick(point)) {
         return;
       }

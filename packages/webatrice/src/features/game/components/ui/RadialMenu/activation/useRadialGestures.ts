@@ -17,7 +17,7 @@ import type {
 } from '../radialMenu.types';
 import { asRadialStep } from '../radialPaging';
 import { useRadialMenu } from '../useRadialMenu';
-import { RADIAL_AFTER_GESTURE_MS, RADIAL_DRAG_THRESHOLD_PX, type RadialActivationMode } from './radialModes';
+import { hasClickModifier, RADIAL_AFTER_GESTURE_MS, RADIAL_DRAG_THRESHOLD_PX, type RadialActivationMode } from './radialModes';
 import {
   createRadialSourceRegistry,
   radialCardKey,
@@ -118,8 +118,12 @@ export interface RadialGestures {
    * the menu (or closes it, when the press just closed that card's menu) and returns true: the click must not tap.
    */
   claimCardClick: (event: { target: EventTarget | null; clientX: number; clientY: number }) => boolean;
-  /** True when, in left-click mode, a click on this card belongs to the menu (a double-click must not tap it either). */
-  ownsCardClick: (event: { target: EventTarget | null }) => boolean;
+  /**
+   * A double-click on a battlefield card, for players who tap by double-click. In left-click mode a card with options
+   * of its own (mana) keeps it: true, and it must not tap. On a card that only may have abilities to load it is the tap:
+   * false, and any menu its two clicks opened is closed, so it taps once whenever the server's answer arrives.
+   */
+  claimCardDoubleClick: (event: { target: EventTarget | null }) => boolean;
   /** For useTouchContextMenu: true for a touch press the radial gesture took (it opens the context menu itself). */
   ownsTouchPress: (event: PointerEvent) => boolean;
 }
@@ -209,8 +213,8 @@ export function useRadialGestures({
       const { deferred, options } = resolved;
       const lead = resolved.lead ?? [];
       const primary = [...options.slice(0, resolved.primaryCount), ...lead];
-      // Opened by a left click only for the deferred options: if none of them turns out usable, the click acts as a
-      // plain click (taps or untaps) rather than leaving a pop-out of nothing.
+      // Opened by a left click only for the deferred options: if none of them turns out usable, the pop-out closes and
+      // the source does what a plain click does (nothing more, when the player taps by double-click).
       const clickFallback = by === 'click' && resolved.primaryCount === 0;
       const { openId } = session;
       // A query that never answers is dropped after a while: the loading chip goes (the pop-out closes if it held only that).
@@ -354,13 +358,21 @@ export function useRadialGestures({
 
   // ---- Left-click select -----------------------------------------------------------------------------------------
 
-  const ownsCardClick = useCallback((event: { target: EventTarget | null }) => {
-    if (!active('leftClick')) {
+  const claimCardDoubleClick = useCallback((event: { target: EventTarget | null }) => {
+    const hit = active('leftClick') ? cardAt(event.target) : null;
+    const resolved = hit && registry.resolve(hit.card);
+    if (!hit || !resolved) {
       return false;
     }
-    const hit = cardAt(event.target);
-    return !!hit && !!registry.resolve(hit.card);
-  }, [active, registry]);
+    if (resolved.primaryCount > 0) {
+      return true;
+    }
+    const session = getSession();
+    if (session && !session.required && radialCardKey(session.card) === radialCardKey(hit.card)) {
+      cancel();
+    }
+    return false;
+  }, [active, registry, getSession, cancel]);
 
   const claimCardClick = useCallback((event: { target: EventTarget | null; clientX: number; clientY: number }) => {
     if (!active('leftClick')) {
@@ -429,6 +441,11 @@ export function useRadialGestures({
       return dismissPressRef.current !== null;
     };
     const onDown = (event: PointerEvent) => {
+      if (event.button === 0 && hasClickModifier(event)) {
+        // A selecting click is never just a dismissal: it reaches the board, and the listener below closes the pop-out.
+        dismissPressRef.current = null;
+        return;
+      }
       const session = dismissLive.current.getSession();
       const target = event.target instanceof Element ? event.target : null;
       const by = openedByRef.current;
@@ -662,7 +679,7 @@ export function useRadialGestures({
     controller,
     handleBoardMouseDown,
     claimCardClick,
-    ownsCardClick,
+    claimCardDoubleClick,
     ownsTouchPress,
-  }), [mode, registry, controller, handleBoardMouseDown, claimCardClick, ownsCardClick, ownsTouchPress]);
+  }), [mode, registry, controller, handleBoardMouseDown, claimCardClick, claimCardDoubleClick, ownsTouchPress]);
 }

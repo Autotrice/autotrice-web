@@ -220,7 +220,7 @@ describe('off', () => {
     expect(press(result, 2, land)).toBe(false);
     expect(press(result, 1, land)).toBe(false);
     expect(result.current.claimCardClick({ target: land, clientX: CENTER.x, clientY: CENTER.y })).toBe(false);
-    expect(result.current.ownsCardClick({ target: land })).toBe(false);
+    expect(result.current.claimCardDoubleClick({ target: land })).toBe(false);
     vi.useFakeTimers();
     fireEvent.pointerDown(land, { pointerType: 'touch', isPrimary: true, pointerId: 3, clientX: CENTER.x, clientY: CENTER.y });
     act(() => {
@@ -258,8 +258,8 @@ describe('left-click select', () => {
     const { result, land, plain, onCommit, isOpen } = setup('leftClick');
 
     expect(result.current.claimCardClick({ target: plain, clientX: CENTER.x, clientY: CENTER.y })).toBe(false);
-    expect(result.current.ownsCardClick({ target: plain })).toBe(false);
-    expect(result.current.ownsCardClick({ target: land })).toBe(true);
+    expect(result.current.claimCardDoubleClick({ target: plain })).toBe(false);
+    expect(result.current.claimCardDoubleClick({ target: land })).toBe(true);
     let claimed = false;
     act(() => {
       claimed = result.current.claimCardClick({ target: land, clientX: CENTER.x, clientY: CENTER.y });
@@ -359,6 +359,34 @@ describe('left-click select', () => {
         fireEvent.click(plain, { button: 0 });
       });
       expect(seen).toHaveBeenCalledTimes(2);
+    });
+
+    it.each(['ctrlKey', 'metaKey', 'shiftKey', 'altKey'] as const)('a %s press closes the pop-out and reaches the card', (key) => {
+      const { result, land, plain, isOpen } = setup('leftClick');
+      const seen = vi.fn();
+      (['pointerdown', 'click'] as const).forEach((type) => plain.addEventListener(type, seen));
+      const click = (init: object) => act(() => {
+        fireEvent.pointerDown(plain, { pointerType: 'mouse', button: 0, ...init });
+        fireEvent.pointerUp(plain, { pointerType: 'mouse', button: 0, ...init });
+        fireEvent.click(plain, { button: 0, ...init });
+      });
+      openOn(result, land);
+      click({ [key]: true });
+      expect(isOpen()).toBe(false);
+      expect(seen).toHaveBeenCalledTimes(2);
+
+      // Right after a plain press dismissed one, too: it is a selecting click, not that press's double-click.
+      act(() => {
+        fireEvent.pointerDown(land, { pointerType: 'mouse', button: 0 });
+        fireEvent.pointerUp(land, { pointerType: 'mouse', button: 0 });
+      });
+      openOn(result, land);
+      expect(isOpen()).toBe(true);
+      click({});
+      expect(seen).toHaveBeenCalledTimes(2);
+      now += 100;
+      click({ [key]: true });
+      expect(seen).toHaveBeenCalledTimes(4);
     });
 
     it('eats only the one follow-up press of a double-click, not a quick third click', () => {
@@ -475,7 +503,7 @@ describe('left-click select', () => {
   it('claims no clicks in other modes', () => {
     const { result, land } = setup('rightDrag');
     expect(result.current.claimCardClick({ target: land, clientX: CENTER.x, clientY: CENTER.y })).toBe(false);
-    expect(result.current.ownsCardClick({ target: land })).toBe(false);
+    expect(result.current.claimCardDoubleClick({ target: land })).toBe(false);
   });
 });
 
@@ -489,10 +517,10 @@ describe('left-click is the default', () => {
       result.current.registry.register({ options: () => OPTIONS, onCommit: vi.fn() });
     });
     const card = cardElement(LAND_ID);
-    expect(result.current.ownsCardClick({ target: card })).toBe(true);
+    expect(result.current.claimCardDoubleClick({ target: card })).toBe(true);
     setMode(hook, 'rightDrag');
     expect(result.current.mode).toBe('rightDrag');
-    expect(result.current.ownsCardClick({ target: card })).toBe(false);
+    expect(result.current.claimCardDoubleClick({ target: card })).toBe(false);
   });
 
   it('opens the pop-out on a click and sends nothing when it is cancelled', () => {
