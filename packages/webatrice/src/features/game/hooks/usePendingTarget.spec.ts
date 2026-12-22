@@ -327,7 +327,7 @@ describe('usePendingTarget', () => {
   it('clearPicked deletes only outgoing arrows from the active source and resets picked to 0', () => {
     const { picker, game, store } = renderPicker();
     act(() => {
-      picker().startArrow(BOLT, undefined, { min: 2, max: 3 });
+      picker().startArrow(BOLT, undefined, { min: 2, max: 3 }, spellTargets(2, 3, { cards: ['2-table-21'] }));
       picker().pick({ kind: 'card', playerId: 2, zone: ZoneName.TABLE, cardId: 21 });
       // Server echoes the arrow for card 21, plus an unrelated arrow from card 99.
       store.dispatch(games.Actions.arrowCreated({
