@@ -41,7 +41,7 @@ const SYMBOL_SVG =
   '</svg>';
 
 type ScryfallFixture = { id: string; name: string; set?: string; collector_number?: string };
-const SCRYFALL_CARDS: ScryfallFixture[] = ['forest.json', 'castle-ardenvale.json', 'human-token.json'].map((file) =>
+const SCRYFALL_CARDS: ScryfallFixture[] = ['forest.json', 'castle-ardenvale.json', 'human-token.json', 'taiga.json'].map((file) =>
   JSON.parse(readFileSync(resolve(__dirname, 'scryfall', file), 'utf8')),
 );
 
