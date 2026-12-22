@@ -285,64 +285,110 @@ describe('left-click select', () => {
     expect(isOpen()).toBe(false);
   });
 
-  it('a press on the dimmed board only dismisses: the card under it gets no press, click or context menu', () => {
-    const { result, land, plain, onCommit, isOpen } = setup('leftClick');
-    const seen = vi.fn();
-    (['pointerdown', 'click', 'contextmenu'] as const).forEach((type) => plain.addEventListener(type, seen));
-
-    act(() => {
+  describe('a press on the dimmed board only dismisses', () => {
+    let now = 1000;
+    beforeEach(() => {
+      now = 1000;
+      vi.spyOn(performance, 'now').mockImplementation(() => now);
+    });
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+    const openOn = (result: Result, land: Element) => act(() => {
       result.current.claimCardClick({ target: land, clientX: CENTER.x, clientY: CENTER.y });
     });
-    expect(isOpen()).toBe(true);
-    let notPrevented = true;
-    act(() => {
-      notPrevented = fireEvent.pointerDown(plain, { pointerType: 'mouse', button: 0 });
-      fireEvent.pointerUp(plain, { pointerType: 'mouse', button: 0 });
-      fireEvent.click(plain, { button: 0 });
-    });
-    expect(isOpen()).toBe(false);
-    expect(notPrevented).toBe(false);
-    expect(seen).not.toHaveBeenCalled();
-    expect(onCommit).not.toHaveBeenCalled();
 
-    // A right press on the dim does not open the card menu under it either.
-    act(() => {
-      result.current.claimCardClick({ target: land, clientX: CENTER.x, clientY: CENTER.y });
-    });
-    act(() => {
-      fireEvent.pointerDown(plain, { pointerType: 'mouse', button: 2 });
-      fireEvent.pointerUp(plain, { pointerType: 'mouse', button: 2 });
-      fireEvent.contextMenu(plain);
-    });
-    expect(isOpen()).toBe(false);
-    expect(seen).not.toHaveBeenCalled();
+    it('the card under it gets no press, click, double-click or context menu', () => {
+      const { result, land, plain, onCommit, isOpen } = setup('leftClick');
+      const seen = vi.fn();
+      (['pointerdown', 'click', 'dblclick', 'contextmenu'] as const).forEach((type) => plain.addEventListener(type, seen));
 
-    // The next press, with no pop-out up, reaches the card as normal.
-    act(() => {
-      fireEvent.pointerDown(plain, { pointerType: 'mouse', button: 0 });
-      fireEvent.click(plain, { button: 0 });
-    });
-    expect(seen).toHaveBeenCalledTimes(2);
-  });
+      openOn(result, land);
+      expect(isOpen()).toBe(true);
+      let notPrevented = true;
+      act(() => {
+        notPrevented = fireEvent.pointerDown(plain, { pointerType: 'mouse', button: 0 });
+        fireEvent.pointerUp(plain, { pointerType: 'mouse', button: 0 });
+        fireEvent.click(plain, { button: 0 });
+        // The second click of a fast double-click is part of the dismissal too.
+        now += 100;
+        fireEvent.pointerDown(plain, { pointerType: 'mouse', button: 0 });
+        fireEvent.pointerUp(plain, { pointerType: 'mouse', button: 0 });
+        fireEvent.click(plain, { button: 0 });
+        fireEvent.dblClick(plain, { button: 0 });
+      });
+      expect(isOpen()).toBe(false);
+      expect(notPrevented).toBe(false);
+      expect(seen).not.toHaveBeenCalled();
+      expect(onCommit).not.toHaveBeenCalled();
 
-  it('a dismissing press whose click never comes does not eat the click of the next press', () => {
-    const { result, land, plain } = setup('leftClick');
-    const clicked = vi.fn();
-    plain.addEventListener('click', clicked);
+      // A right press on the dim does not open the card menu under it either.
+      now += 1000;
+      openOn(result, land);
+      act(() => {
+        fireEvent.pointerDown(plain, { pointerType: 'mouse', button: 2 });
+        fireEvent.pointerUp(plain, { pointerType: 'mouse', button: 2 });
+        fireEvent.contextMenu(plain);
+      });
+      expect(isOpen()).toBe(false);
+      expect(seen).not.toHaveBeenCalled();
 
-    act(() => {
-      result.current.claimCardClick({ target: land, clientX: CENTER.x, clientY: CENTER.y });
+      // Once the grace period is over, with no pop-out up, a press reaches the card as normal.
+      now += 1000;
+      act(() => {
+        fireEvent.pointerDown(plain, { pointerType: 'mouse', button: 0 });
+        fireEvent.click(plain, { button: 0 });
+      });
+      expect(seen).toHaveBeenCalledTimes(2);
     });
-    act(() => {
-      // Pressed on the dim and dragged off: the release lands elsewhere and no click is sent.
-      fireEvent.pointerDown(plain, { pointerType: 'mouse', button: 0 });
-      fireEvent.pointerCancel(plain, { pointerType: 'mouse' });
+
+    it('also keeps the press and click from window listeners added later (combat picking)', () => {
+      const { result, land, plain, isOpen } = setup('leftClick');
+      openOn(result, land);
+      const combat = vi.fn();
+      window.addEventListener('pointerdown', combat, true);
+      window.addEventListener('click', combat, true);
+      act(() => {
+        fireEvent.pointerDown(plain, { pointerType: 'mouse', button: 0 });
+        fireEvent.pointerUp(plain, { pointerType: 'mouse', button: 0 });
+        fireEvent.click(plain, { button: 0 });
+      });
+      window.removeEventListener('pointerdown', combat, true);
+      window.removeEventListener('click', combat, true);
+      expect(isOpen()).toBe(false);
+      expect(combat).not.toHaveBeenCalled();
     });
-    act(() => {
-      fireEvent.pointerDown(plain, { pointerType: 'mouse', button: 0 });
-      fireEvent.click(plain, { button: 0 });
+
+    it('a cancelled dismissing press stops eating once its grace period is over', () => {
+      const { result, land, plain } = setup('leftClick');
+      const clicked = vi.fn();
+      plain.addEventListener('click', clicked);
+      openOn(result, land);
+      act(() => {
+        // Pressed on the dim, then the browser took the pointer (a pan): no release and no click.
+        fireEvent.pointerDown(plain, { pointerType: 'mouse', button: 0 });
+        fireEvent.pointerCancel(plain, { pointerType: 'mouse' });
+      });
+      now += 1000;
+      act(() => {
+        fireEvent.click(plain, { button: 0 });
+      });
+      expect(clicked).toHaveBeenCalledOnce();
     });
-    expect(clicked).toHaveBeenCalledOnce();
+
+    it('leaves a right press on the menu\'s own card its context menu', () => {
+      const { result, land, isOpen } = setup('leftClick');
+      const menu = vi.fn();
+      land.addEventListener('contextmenu', menu);
+      openOn(result, land);
+      act(() => {
+        fireEvent.pointerDown(land, { pointerType: 'mouse', button: 2 });
+        fireEvent.pointerUp(land, { pointerType: 'mouse', button: 2 });
+        fireEvent.contextMenu(land);
+      });
+      expect(isOpen()).toBe(false);
+      expect(menu).toHaveBeenCalledOnce();
+    });
   });
 
   it('opens the pressed card\'s menu, and only a left press on the card spends the next click', () => {
