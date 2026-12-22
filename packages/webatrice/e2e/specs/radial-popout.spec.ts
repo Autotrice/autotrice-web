@@ -14,6 +14,7 @@ import {
   popOut,
   popOutDim,
   popOutOption,
+  type RadialMode,
   setRadialMode,
   type Point,
   type PoolColor,
@@ -24,7 +25,8 @@ import { GamePage } from '../pages';
 
 // The card pop-out (#686, #704) on a dual land in a real browser against Servatrice: what the jsdom suites
 // (radialActivationModes.spec.tsx and friends) cannot show (#690). Arrows drawn from a land, the big preview on a
-// middle-button hold, a press on the dimmed board that must only close the pop-out, and a real touch long-press.
+// middle-button hold, a press on the dimmed board that must only close the pop-out, a real touch long-press, and each
+// colour picked with each mode's own gesture, checked by the mana the server adds.
 // The land is Taiga ({T}: Add {R} or {G}.), from the e2e Scryfall fixtures, so it opens a pop-out with two options.
 //
 // Every "nothing happened" check is followed by a tap the server must apply, then checked again: the server applies a
@@ -267,6 +269,139 @@ test('a click or double-click on a dimmed card only closes the pop-out: it does 
     await expect(game.cardsOnBoard()).toHaveCount(3, { timeout: 15_000 });
     await expect(handCards(game)).toHaveCount(0);
   });
+
+  await game.leaveGame();
+});
+
+/** One activation mode's own gesture, as a player makes it. Each starts with no button down and no pop-out. */
+interface ModeGesture {
+  mode: Exclude<RadialMode, 'off'>;
+  /** Opens the land's pop-out, checking that nothing short of the mode's gesture does. */
+  open: (page: Page, at: Point) => Promise<void>;
+  /** With the option highlighted under the pointer: picks it. */
+  pick: (page: Page) => Promise<void>;
+  /** Closes the open pop-out without picking. */
+  cancel: (page: Page, at: Point) => Promise<void>;
+}
+
+/** Press on the land, drag past the threshold to open, release on an option to pick or back at the press to cancel. */
+function dragGesture(mode: 'rightDrag' | 'middleDrag', button: 'right' | 'middle'): ModeGesture {
+  return {
+    mode,
+    open: async (page, at) => {
+      await page.mouse.move(at.x, at.y);
+      await page.mouse.down({ button });
+      await expect(popOut(page)).toHaveCount(0);
+      await page.mouse.move(at.x + 12, at.y, { steps: 3 });
+    },
+    pick: (page) => page.mouse.up({ button }),
+    cancel: async (page, at) => {
+      await page.mouse.move(at.x, at.y, { steps: 3 });
+      await expect(popOut(page).locator('[data-highlighted]')).toHaveCount(0);
+      await page.mouse.up({ button });
+    },
+  };
+}
+
+const clickToPick = async (page: Page) => {
+  await page.mouse.down();
+  await page.mouse.up();
+};
+
+const MODE_GESTURES: ModeGesture[] = [
+  {
+    mode: 'leftClick',
+    open: async (page, at) => {
+      await page.mouse.move(at.x, at.y);
+      await page.mouse.down();
+      await expect(popOut(page)).toHaveCount(0);
+      await page.mouse.up();
+    },
+    pick: clickToPick,
+    cancel: (page) => page.keyboard.press('Escape'),
+  },
+  dragGesture('rightDrag', 'right'),
+  dragGesture('middleDrag', 'middle'),
+  {
+    mode: 'hover',
+    // No button at all: resting on the card opens it, and moving well away closes it.
+    open: (page, at) => page.mouse.move(at.x, at.y),
+    pick: clickToPick,
+    cancel: (page) => page.mouse.move(0, 0, { steps: 4 }),
+  },
+];
+
+for (const { mode, open, pick, cancel } of MODE_GESTURES) {
+  test(`${mode} mode: cancelling adds nothing, and each colour of a dual land can be picked`, async ({ newContext }) => {
+    test.setTimeout(240_000);
+    const { page, game } = await soloTaigaGame(newContext);
+    const [first, second] = [game.cardsOnBoard().nth(0), game.cardsOnBoard().nth(1)];
+    const pool = await readPool(page);
+    await setRadialMode(page, game, mode);
+
+    const openOn = async (land: Locator): Promise<Point> => {
+      // From off the board, so hover mode sees the pointer arrive on the card.
+      await page.mouse.move(0, 0);
+      const at = await visiblePointOf(land);
+      await open(page, at);
+      await expect(popOut(page)).toBeVisible();
+      await expect(popOut(page).getByRole('menuitem')).toHaveCount(2);
+      return at;
+    };
+
+    const pickColor = async (land: Locator, color: PoolColor) => {
+      await openOn(land);
+      const option = popOutOption(page, color);
+      const target = await centerOf(option);
+      await page.mouse.move(target.x, target.y, { steps: 6 });
+      await expect(option).toHaveAttribute('data-highlighted', 'true');
+      await pick(page);
+      await expect(popOut(page)).toHaveCount(0);
+      await expectTapped(land, true);
+    };
+
+    await test.step('cancel', async () => {
+      const at = await openOn(first);
+      await cancel(page, at);
+      await expect(popOut(page)).toHaveCount(0);
+      await expect(page.getByRole('menu')).toHaveCount(0);
+    });
+
+    await test.step('Red', async () => {
+      await pickColor(second, 'Red');
+      await expectPool(page, { Red: pool.Red + 1, Green: pool.Green });
+      // The server applies commands in order: a tap sent by the cancelled gesture would show by now.
+      await expectTapped(first, false);
+    });
+
+    await test.step('Green', async () => {
+      await pickColor(first, 'Green');
+      await expectPool(page, { Red: pool.Red + 1, Green: pool.Green + 1 });
+    });
+
+    await game.leaveGame();
+  });
+}
+
+test('touch, left-click mode: a tap opens the pop-out and a tap on a colour picks it', async ({ newContext, browserName }) => {
+  test.skip(browserName === 'firefox', 'Firefox has no touch emulation');
+  test.setTimeout(240_000);
+  const { page, game } = await soloTaigaGame(newContext, { hasTouch: true });
+  const pool = await readPool(page);
+  const tapFor = async (land: Locator, color: PoolColor) => {
+    const at = await visiblePointOf(land);
+    await page.touchscreen.tap(at.x, at.y);
+    await expect(popOut(page)).toBeVisible();
+    const target = await centerOf(popOutOption(page, color));
+    await page.touchscreen.tap(target.x, target.y);
+    await expect(popOut(page)).toHaveCount(0);
+    await expectTapped(land, true);
+  };
+
+  await tapFor(game.cardsOnBoard().nth(1), 'Red');
+  await expectPool(page, { Red: pool.Red + 1, Green: pool.Green });
+  await tapFor(game.cardsOnBoard().nth(0), 'Green');
+  await expectPool(page, { Red: pool.Red + 1, Green: pool.Green + 1 });
 
   await game.leaveGame();
 });
