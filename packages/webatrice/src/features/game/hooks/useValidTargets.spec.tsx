@@ -52,7 +52,11 @@ function setup(aimingKey: string | null, { readOnly = false } = {}) {
       </I18nextProvider>
     </Provider>
   );
-  const hook = renderHook(({ key }) => useValidTargets(1, key), { wrapper, initialProps: { key: aimingKey } });
+  const hook = renderHook(
+    ({ key, prefetched }: { key: string | null; prefetched?: ReturnType<typeof validTargetsFromResponse> }) =>
+      useValidTargets(1, key, prefetched),
+    { wrapper, initialProps: { key: aimingKey, prefetched: undefined } },
+  );
   return { query, ...hook };
 }
 
@@ -92,9 +96,50 @@ describe('validTargetsFromResponse', () => {
   it('highlights nothing for a non-OK status', () => {
     expect(validTargetsFromResponse({ ...okResponse, status: 2, minTargets: 2, maxTargets: 3 } as never)).toBeNull();
   });
+
+  it('captures unknown cards, ward costs, prompt text, target zones, and allowDuplicateTargets', () => {
+    const t = validTargetsFromResponse({
+      status: 0,
+      legalCards: [
+        { playerId: 2, cardId: 9, zone: 'table', wardCosts: ['{2}', 'Pay 3 life'] },
+        { playerId: 1, cardId: 4, zone: 'stack', wardCosts: [] },
+      ],
+      unknownCards: [{ playerId: 2, cardId: 12 }],
+      legalPlayerIds: [2],
+      promptText: 'Choose target creature',
+      targetZones: ['table', 'grave'],
+      allowDuplicateTargets: true,
+    } as never);
+    expect([...t!.unknownCardKeys]).toEqual(['2-table-12']);
+    expect([...t!.wardCostsByCardKey.entries()]).toEqual([['2-table-9', ['{2}', 'Pay 3 life']]]);
+    expect(t!.promptText).toBe('Choose target creature');
+    expect(t!.targetZones).toEqual(['table', 'grave']);
+    expect(t!.allowDuplicateTargets).toBe(true);
+  });
+
+  it('uses backwards-safe defaults when optional metadata fields are omitted', () => {
+    const t = validTargetsFromResponse(okResponse as never);
+    expect(t!.unknownCardKeys.size).toBe(0);
+    expect(t!.wardCostsByCardKey.size).toBe(0);
+    expect(t!.promptText).toBe('');
+    expect(t!.targetZones).toEqual([]);
+    expect(t!.allowDuplicateTargets).toBe(false);
+  });
 });
 
 describe('useValidTargets', () => {
+  it('returns prefetched valid targets without firing a duplicate RPC when aiming', () => {
+    const prefetched = validTargetsFromResponse({
+      ...okResponse,
+      promptText: 'Choose target spell',
+    } as never)!;
+    const { query, result, rerender } = setup('1-stack-4');
+    query.mockClear();
+    rerender({ key: '1-stack-4', prefetched });
+    expect(query).not.toHaveBeenCalled();
+    expect(result.current).toBe(prefetched);
+    expect(result.current?.promptText).toBe('Choose target spell');
+  });
   it('does not query when nothing is being aimed or hovered', () => {
     const { query, result } = setup(null);
     expect(query).not.toHaveBeenCalled();

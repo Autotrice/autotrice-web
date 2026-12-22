@@ -51,27 +51,61 @@ const PICK_BUTTON_CLASS = cx(
   GAME_FOCUS_RING,
 );
 
-/** Controls for a multi-target arrow pick: its progress, Done once the minimum is in, and Skip. */
+/** Controls for an active arrow pick: prompt text, progress (multi/optional), Done, Clear, and Skip. */
 function TargetPickBar({ pick }: { pick: Extract<PendingTarget, { kind: 'arrow' }> }) {
   const { t } = useTranslation();
-  const { finish, cancel } = usePendingTargetContext();
+  const { finish, cancel, clearPicked } = usePendingTargetContext();
+  const isSingle = pick.min === 1 && pick.max === 1;
+  const promptText = pick.targets?.promptText?.trim() ?? '';
+  const card = pick.source.name;
+  let label: string;
+  if (promptText) {
+    label = card ? t('ActionRail.targetPrompt', { card, prompt: promptText }) : promptText;
+  } else if (isSingle) {
+    label = t('ActionRail.targetSingle', { card });
+  } else {
+    label = t('ActionRail.targetPick', { card });
+  }
+  const progress = !isSingle
+    ? (pick.min === 0
+      ? t('ActionRail.targetProgressUpTo', { picked: pick.picked, max: pick.max })
+      : t('ActionRail.targetProgress', { picked: pick.picked, max: pick.max }))
+    : null;
   return (
     <span
       data-testid="target-pick-bar"
       className="pointer-events-auto flex items-center gap-1 rounded-ui-md border border-accent/70 bg-bg-surface/95 p-1 shadow-lg"
     >
-      <span className="flex h-7 items-center px-2 text-[12px] font-medium text-text-primary">
-        {t('ActionRail.targetPick', { card: pick.source.name, picked: pick.picked, min: pick.min, max: pick.max })}
+      <span className="flex h-7 items-center gap-2 px-2 text-[12px] font-medium text-text-primary">
+        <span data-testid="target-pick-prompt" className="truncate max-w-[440px]" title={label}>{label}</span>
+        {progress && (
+          <span data-testid="target-pick-progress" className="shrink-0 text-text-muted tabular-nums">
+            {progress}
+          </span>
+        )}
       </span>
-      <button
-        type="button"
-        data-testid="target-pick-done"
-        className={PICK_BUTTON_CLASS}
-        disabled={pick.picked < pick.min}
-        onClick={finish}
-      >
-        {t('ActionRail.targetDone')}
-      </button>
+      {!isSingle && (
+        <>
+          <button
+            type="button"
+            data-testid="target-pick-done"
+            className={PICK_BUTTON_CLASS}
+            disabled={pick.picked < pick.min}
+            onClick={finish}
+          >
+            {t('ActionRail.targetDone')}
+          </button>
+          <button
+            type="button"
+            data-testid="target-pick-clear"
+            className={PICK_BUTTON_CLASS}
+            disabled={pick.picked === 0}
+            onClick={clearPicked}
+          >
+            {t('ActionRail.targetClear')}
+          </button>
+        </>
+      )}
       <button type="button" data-testid="target-pick-skip" className={PICK_BUTTON_CLASS} onClick={cancel}>
         {t('ActionRail.targetSkip')}
       </button>
@@ -128,7 +162,7 @@ export default function ActionRail() {
   const playerDecisionDue = !readOnly && (dock?.hasPlayerInitiated ?? false);
   const showDock = hasPrompt ? playerDecisionDue : dockSize > 0;
   const { pending } = usePendingTargetContext();
-  const arrowPick = pending?.kind === 'arrow' && pending.max > 1 ? pending : null;
+  const arrowPick = pending?.kind === 'arrow' ? pending : null;
   let primary = null;
   if (hasPrompt) {
     const promptItem = canAnswer && !readOnly ? <PromptResponderChip /> : <ServerPromptBanner inline />;

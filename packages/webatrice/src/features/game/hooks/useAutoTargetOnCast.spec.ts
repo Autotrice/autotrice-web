@@ -29,8 +29,15 @@ const response = (
   status: number,
   legalCards: object[] = [],
   legalPlayerIds: number[] = [],
-  counts: { minTargets?: number; maxTargets?: number } = {},
-) => ({ status, legalCards, unknownCards: [], legalPlayerIds, ...counts }) as unknown as Response_ValidTargets;
+  extra: {
+    minTargets?: number;
+    maxTargets?: number;
+    unknownCards?: object[];
+    promptText?: string;
+    targetZones?: string[];
+    allowDuplicateTargets?: boolean;
+  } = {},
+) => ({ status, legalCards, unknownCards: [], legalPlayerIds, ...extra }) as unknown as Response_ValidTargets;
 const OK_CARD = response(0, [{ playerId: 2, zone: ZoneName.TABLE, cardId: 20 }]);
 
 const added: HTMLElement[] = [];
@@ -119,6 +126,58 @@ describe('useAutoTargetOnCast', () => {
     cast(30, 50, 'Bolt');
     answer(0, response(0, [], [2]));
     expect(picker().pending?.source.cardId).toBe(50);
+  });
+
+  it('starts targeting when only unknown cards are present and accepts them', () => {
+    const { cast, answer, picker, game } = setup();
+    cast(30, 50, 'Bolt');
+    answer(0, response(0, [], [], { unknownCards: [{ playerId: 2, zone: ZoneName.TABLE, cardId: 25 }] }));
+    const pending = picker().pending;
+    expect(pending).toMatchObject({
+      kind: 'arrow',
+      source: { cardId: 50 },
+    });
+    expect(pending?.kind === 'arrow' && pending.targets?.unknownCardKeys.has('2-table-25')).toBe(true);
+    const unknownEl = addElement({ 'data-card-id': '25', 'data-card-owner': '2', 'data-card-zone': ZoneName.TABLE });
+    fireEvent.click(unknownEl);
+    expect(game.createArrow).toHaveBeenCalledTimes(1);
+  });
+
+  it('attaches the ValidTargets snapshot to the pending arrow pick', () => {
+    const { cast, answer, picker } = setup();
+    cast(30, 50, 'Bolt');
+    answer(0, response(0, [{ playerId: 2, zone: ZoneName.TABLE, cardId: 20, wardCosts: ['{2}'] }], [], {
+      promptText: 'Choose target creature',
+      targetZones: [ZoneName.TABLE],
+      allowDuplicateTargets: true,
+    }));
+    const pending = picker().pending;
+    expect(pending?.kind).toBe('arrow');
+    if (pending?.kind === 'arrow') {
+      expect(pending.targets?.promptText).toBe('Choose target creature');
+      expect(pending.targets?.targetZones).toEqual([ZoneName.TABLE]);
+      expect(pending.targets?.allowDuplicateTargets).toBe(true);
+      expect(pending.targets?.wardCostsByCardKey.get('2-table-20')).toEqual(['{2}']);
+    }
+  });
+
+  it('shows an advisory info toast when STATUS_OK has minTargets > 0 and no legal or unknown targets', () => {
+    const { cast, answer, picker } = setup();
+    cast(30, 50, 'Bolt');
+    answer(0, response(0, [], [], { minTargets: 1, maxTargets: 1 }));
+    expect(picker().pending).toBeNull();
+    expect(hoisted.pushToast).toHaveBeenCalledWith('AutoTargetOnCast.noLegalTargets', {
+      severity: 'info',
+      sessionScoped: true,
+    });
+  });
+
+  it('does not show the no-legal-targets toast when minTargets is 0', () => {
+    const { cast, answer, picker } = setup();
+    cast(30, 50, 'Bolt');
+    answer(0, response(0, [], [], { minTargets: 0, maxTargets: 2 }));
+    expect(picker().pending).toBeNull();
+    expect(hoisted.pushToast).not.toHaveBeenCalled();
   });
 
   it.each([

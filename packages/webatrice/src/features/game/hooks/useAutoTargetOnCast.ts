@@ -1,17 +1,19 @@
 import { useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { shallowEqual, useStore } from 'react-redux';
 
 import { ZoneName } from '@autotrice/sockatrice';
 import { games } from '@autotrice/data';
+import { usePushToast } from '@app/components';
 import { usePreference } from '@app/hooks';
 import { useAppSelector, type RootState } from '@app/store';
 
 import { useValidTargetsCommands } from '../components/ui/GameBoardCell/useValidTargetsCommands';
-import { makeCardKey, makePlayerKey } from '../utils/CardRegistry/CardRegistryContext';
+import { makeCardKey } from '../utils/CardRegistry/CardRegistryContext';
 import { useGameAccess } from './useGameAccess';
 import type { PendingTargetPicker } from './usePendingTarget';
 import { arrowTargetKey } from './useArrowDrag';
-import { targetCountsFromResponse } from './useValidTargets';
+import { validTargetsFromResponse } from './useValidTargets';
 import { useValidTargetsFailure } from './useValidTargetsFailure';
 
 /** Server status: OK. The legal lists are only meaningful for this status. */
@@ -62,6 +64,8 @@ function usePointerHeld() {
  * stack when the game (or seat) is first seen are ignored.
  */
 export function useAutoTargetOnCast({ gameId, pendingTarget, dragActive, readOnly }: UseAutoTargetOnCastArgs): void {
+  const { t } = useTranslation();
+  const pushToast = usePushToast();
   const preference = usePreference('autoTargetOnCast');
   const { localPlayerId, canAct } = useGameAccess(gameId);
   const store = useStore<RootState>();
@@ -148,17 +152,26 @@ export function useAutoTargetOnCast({ gameId, pendingTarget, dragActive, readOnl
             reportOnce(resp.status);
             return;
           }
-          const { minTargets, maxTargets } = targetCountsFromResponse(resp);
-          if (maxTargets === 0) {
-            return;
-          }
-          if (resp.legalCards.length + resp.legalPlayerIds.length === 0) {
+          const targets = validTargetsFromResponse(resp);
+          if (!targets || targets.maxTargets === 0) {
             return;
           }
           const state = store.getState();
           const zone = games.Selectors.getZone(state, gameId, localPlayerId, ZoneName.STACK);
           const card = zone?.byId[cardId];
           if (!zone || !zone.order.includes(cardId)) {
+            return;
+          }
+          const hasLegal = targets.cardKeys.size + targets.playerKeys.size > 0;
+          const hasUnknown = targets.unknownCardKeys.size > 0;
+          if (!hasLegal && !hasUnknown) {
+            if (targets.minTargets > 0) {
+              const cardName = card?.name || t('AutoTargetOnCast.thisSpell');
+              pushToast(t('AutoTargetOnCast.noLegalTargets', { card: cardName }), {
+                severity: 'info',
+                sessionScoped: true,
+              });
+            }
             return;
           }
           if (pendingRef.current.pending || dragRef.current || pointerHeld.current) {
@@ -178,14 +191,15 @@ export function useAutoTargetOnCast({ gameId, pendingTarget, dragActive, readOnl
           // Only the targets the server listed (or could not rule out) take the click, so a click
           // on anything else, such as a land to tap for mana, still does what it normally does.
           const accepted = new Set<string>([
-            ...[...resp.legalCards, ...resp.unknownCards].map((c) =>
-              makeCardKey(c.playerId, c.zone || ZoneName.TABLE, c.cardId)),
-            ...resp.legalPlayerIds.map(makePlayerKey),
+            ...targets.cardKeys,
+            ...targets.unknownCardKeys,
+            ...targets.playerKeys,
           ]);
           pendingRef.current.startArrow(
             { playerId: localPlayerId, zone: ZoneName.STACK, cardId, name: card?.name ?? '' },
             (target) => accepted.has(arrowTargetKey(target)),
-            { min: minTargets, max: maxTargets },
+            { min: targets.minTargets, max: targets.maxTargets },
+            targets,
           );
         },
         () => {
@@ -196,7 +210,7 @@ export function useAutoTargetOnCast({ gameId, pendingTarget, dragActive, readOnl
         },
       );
     }
-  }, [order, gameId, localPlayerId, enabled, queryValidTargets, reportFailure, store, pointerHeld]);
+  }, [order, gameId, localPlayerId, enabled, queryValidTargets, reportFailure, store, pointerHeld, pushToast, t]);
 
   const pending = pendingTarget.pending;
   const pendingKey = pending
