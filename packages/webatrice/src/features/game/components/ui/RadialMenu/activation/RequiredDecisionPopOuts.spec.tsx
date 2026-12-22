@@ -10,6 +10,7 @@ import SagaSacrificeBanner from '../../../TurnBar/SagaSacrificeBanner';
 import sagaText from '../../../TurnBar/SagaSacrificeBanner.i18n.json';
 import requiredText from './RequiredDecisionPopOuts.i18n.json';
 import { GameIdProvider } from '../../GameIdContext';
+import { ESCAPE_SELECTION, registerEscape } from '../../../../hooks/escapeStack';
 import { RadialGestureProvider } from './RadialGestureContext';
 import type { RadialGestures } from './useRadialGestures';
 
@@ -175,6 +176,45 @@ describe('required decision pop-outs', () => {
       });
       expect(screen.getByRole('menu')).toBeInTheDocument();
       expect(screen.queryByTestId('saga-sacrifice')).not.toBeInTheDocument();
+    });
+
+    it('lets Escape reach the layers below it', () => {
+      addCard('table', 9);
+      setup({ sagaSacrifices: [SAGA] });
+      const lower = vi.fn(() => true);
+      const unregister = registerEscape(ESCAPE_SELECTION, lower);
+      fireEvent.keyDown(document.body, { key: 'Escape' });
+      fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+      unregister();
+      expect(lower).toHaveBeenCalledTimes(2);
+      expect(screen.getByRole('menu')).toBeInTheDocument();
+    });
+
+    it('a left click on a card with a pop-out of its own does nothing while it is up (no tap)', () => {
+      addCard('table', 9);
+      const land = addCard('table', 3);
+      const { bridge } = setup({ sagaSacrifices: [SAGA] });
+      const onCommit = vi.fn();
+      act(() => {
+        bridge.current!.registry.register({
+          options: (card) => (card.cardId === 3 ? [{ id: 'W', label: 'W', icon: null }, { id: 'U', label: 'U', icon: null }] : null),
+          onCommit,
+        });
+        bridge.current!.setMode('leftClick');
+      });
+      let claimed = false;
+      act(() => {
+        claimed = bridge.current!.claimCardClick({ target: land, clientX: 350, clientY: 350 });
+      });
+      expect(claimed).toBe(true);
+      expect(onCommit).not.toHaveBeenCalled();
+      expect(screen.getByTestId('radial-menu-step-caption')).toHaveTextContent('The Bath Song');
+      // A card with no pop-out of its own still taps on a click.
+      const creature = addCard('table', 4);
+      act(() => {
+        claimed = bridge.current!.claimCardClick({ target: creature, clientX: 350, clientY: 350 });
+      });
+      expect(claimed).toBe(false);
     });
 
     it('is not replaced or closed by a gesture on another card', () => {

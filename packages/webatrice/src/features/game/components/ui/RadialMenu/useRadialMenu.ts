@@ -316,6 +316,11 @@ export function useRadialMenu<TCard>({
       return undefined;
     }
     const unregisterEscape = registerEscape(ESCAPE_RADIAL_MENU, () => {
+      // A required pop-out ignores Escape, so Escape goes on to the layer below it (a selection, a target pick, the
+      // dock) instead of stopping here.
+      if (sessionRef.current?.required) {
+        return false;
+      }
       cancel();
       return true;
     });

@@ -102,6 +102,10 @@ function RadialMenuPopOut<TCard>({ session, controller, label, backLabel }: Radi
         controller.commit();
         break;
       case 'Escape':
+        if (session.required) {
+          // Ignored here: let it reach the board's Escape layers.
+          return;
+        }
         controller.cancel();
         break;
       case 'Tab':
