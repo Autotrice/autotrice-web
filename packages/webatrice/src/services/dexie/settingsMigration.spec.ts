@@ -54,6 +54,25 @@ describe('migrateSetting', () => {
   });
 });
 
+describe('radialActivationMode (#711)', () => {
+  it('gives a row saved before the setting existed the left-click default', () => {
+    const row = migrateSetting({ user: '*app', version: SETTINGS_VERSION });
+    expect(row.radialActivationMode).toBe('leftClick');
+  });
+
+  it('keeps a saved mode', () => {
+    const saved = migrateSetting({ user: '*app', version: SETTINGS_VERSION, radialActivationMode: 'middleDrag' });
+    expect(saved.radialActivationMode).toBe('middleDrag');
+  });
+
+  // Preview builds had a 'hover' mode, so a stored row can still hold it.
+  it.each(['hover', 'doubleTap'])('replaces a saved mode this build does not have (%s) with left-click', (mode) => {
+    type Row = Parameters<typeof migrateSetting>[0];
+    const row = { user: '*app', version: SETTINGS_VERSION, radialActivationMode: mode } as unknown as Row;
+    expect(migrateSetting(row).radialActivationMode).toBe('leftClick');
+  });
+});
+
 describe('fillPreferenceDefaults', () => {
   it('fills every preference key', () => {
     const row: Record<string, unknown> = {};

@@ -1,0 +1,86 @@
+import { useCallback, useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import type { BattlefieldCardViewModel } from '../../PlayerBoard/playerBoard.types';
+import type { LandManaPick } from '../../PlayerBoard/useLandTapMana';
+import type { LandManaContext } from '../../SeatCard/manaIndicators';
+import type { RadialCommitResult, RadialOption, RadialStep } from '../radialMenu.types';
+import { landManaPickOf, landManaRadialCaption, landManaRadialOptions, type LandManaRadialOption } from './landManaOptions';
+import { usePayCostHelpfulColors } from './payCostColors';
+
+export interface UseLandRadialManaArgs {
+  /** The seat is the local player's and they may act. */
+  canAct: boolean;
+  /** A mana choice is waiting in the dock (`pendingManaChoiceCount > 0`): the menu stays closed until it is answered. */
+  manaChoicePending: boolean;
+  landManaContext: LandManaContext;
+  /** `useLandTapMana().tapForPick`: taps for the pick, returning the ids the server taps. */
+  tapForPick: (card: BattlefieldCardViewModel, pick: LandManaPick) => readonly string[];
+  /** Taps cards by hand (the ordinary setTapped), for the ones the server does not tap. */
+  tapByHand: (cardIds: number[]) => void;
+}
+
+/** What a seat hands the radial menu for mana sources: `useRadialMenu({ ...landRadialMana })`. */
+export interface LandRadialMana {
+  /** The options for a card, or null when it has no menu. */
+  provider: (card: BattlefieldCardViewModel) => RadialOption[] | null;
+  /** The same, with the caption of the first step when its options all ask the same question. */
+  step: (card: BattlefieldCardViewModel) => RadialStep | null;
+  /** A pick that needs more answers returns the next step; the last answer taps the card. */
+  onCommit: (card: BattlefieldCardViewModel, option: RadialOption) => RadialCommitResult;
+}
+
+/**
+ * The lands provider and its commit, ready for the radial menu: the orbs come from `landManaRadialOptions` (dimmed
+ * against the open pay-cost panel), and a pick taps the card through `tapForPick`, the dock's own path, so cost
+ * payment, logging and undo work unchanged. The second mana of a filter land and the X of a storage land are asked as
+ * further steps of the pop-out, so nothing is sent until the last is answered. A sacrifice or spend choice is the
+ * server's to offer once the tap is sent, so it still goes to the dock.
+ */
+export function useLandRadialMana({
+  canAct,
+  manaChoicePending,
+  landManaContext,
+  tapForPick,
+  tapByHand,
+}: UseLandRadialManaArgs): LandRadialMana {
+  const { t } = useTranslation();
+  const helpfulColors = usePayCostHelpfulColors();
+
+  const provider = useCallback(
+    (card: BattlefieldCardViewModel) => landManaRadialOptions(card, { canAct, manaChoicePending, landManaContext, helpfulColors, t }),
+    [canAct, manaChoicePending, landManaContext, helpfulColors, t],
+  );
+
+  const step = useCallback(
+    (card: BattlefieldCardViewModel): RadialStep | null => {
+      const options = provider(card) as LandManaRadialOption[] | null;
+      if (!options) {
+        return null;
+      }
+      const caption = landManaRadialCaption(options);
+      return caption ? { options, caption } : { options };
+    },
+    [provider],
+  );
+
+  const onCommit = useCallback(
+    (card: BattlefieldCardViewModel, option: RadialOption): RadialCommitResult => {
+      const next = (option as LandManaRadialOption).next;
+      if (next) {
+        return next();
+      }
+      const pick = landManaPickOf(option);
+      if (!pick || !canAct || card.tapped) {
+        return;
+      }
+      const byServer = tapForPick(card, pick);
+      if (!byServer.includes(card.id)) {
+        tapByHand([Number(card.id)]);
+      }
+    },
+    [canAct, tapForPick, tapByHand],
+  );
+
+  return useMemo(() => ({ provider, step, onCommit }), [provider, step, onCommit]);
+}

@@ -381,10 +381,72 @@ describe('useLandTapMana', () => {
       });
       answer(server, 0, { status: 'done', amount: 1, restrictionNotTracked: false });
       expect(counterCommands.increment).not.toHaveBeenCalled();
-      expect(result.current.lastServerMana).toEqual({ cardName: 'Forest' });
+      expect(result.current.lastServerMana).toEqual({ cardId: '1', cardName: 'Forest' });
       act(() => result.current.undoServerMana());
       expect(server.undoMana).toHaveBeenCalledTimes(1);
       expect(result.current.lastServerMana).toBeNull();
+    });
+
+    describe('the undo record ends when it is no longer the last thing done', () => {
+      type Props = {
+        pool: typeof MANA_COUNTERS;
+        stepKey: string;
+        battlefield: BattlefieldCardViewModel[];
+      };
+      const pool = (g: number, w = 0) => ({ ...MANA_COUNTERS, G: { id: 5, count: g }, W: { id: 1, count: w } });
+
+      function setupUndo() {
+        const server = makeServer();
+        const forest = makeCard('1', 'Forest');
+        const hook = renderHook((props: Props) => useLandTapMana({
+          isSelf: true,
+          manaCounters: props.pool,
+          counterCommands: makeCounterCommands(),
+          landManaContext: { cardMetaByName, ownBattlefield: [] },
+          serverMana: server,
+          stepKey: props.stepKey,
+          battlefield: props.battlefield,
+        }), { initialProps: { pool: pool(0), stepKey: '1:1:main1', battlefield: [forest] } });
+        act(() => {
+          hook.result.current.onTapCards([forest]);
+        });
+        // The answer comes before the board shows the tap; then the tap and the mana arrive.
+        answer(server, 0, { status: 'done', amount: 1, restrictionNotTracked: false });
+        const tapped = { pool: pool(1), stepKey: '1:1:main1', battlefield: [{ ...forest, tapped: true }] };
+        hook.rerender(tapped);
+        expect(hook.result.current.lastServerMana).toEqual({ cardId: '1', cardName: 'Forest' });
+        return { ...hook, forest, tapped };
+      }
+
+      it('keeps it while the card stays tapped and the mana floats, and when more mana is added', () => {
+        const { result, rerender, tapped } = setupUndo();
+        rerender({ ...tapped, pool: pool(1, 1) });
+        expect(result.current.lastServerMana).not.toBeNull();
+      });
+
+      it('ends it when the card untaps', () => {
+        const { result, rerender, tapped, forest } = setupUndo();
+        rerender({ ...tapped, battlefield: [forest] });
+        expect(result.current.lastServerMana).toBeNull();
+      });
+
+      it('ends it on a new phase or turn', () => {
+        const { result, rerender, tapped } = setupUndo();
+        rerender({ ...tapped, stepKey: '1:1:main2' });
+        expect(result.current.lastServerMana).toBeNull();
+      });
+
+      it('ends it when mana is spent or the pool empties', () => {
+        const { result, rerender, tapped } = setupUndo();
+        rerender({ ...tapped, pool: pool(0) });
+        expect(result.current.lastServerMana).toBeNull();
+      });
+
+      it('keeps it when a card that left the battlefield is gone from the board (a sacrificed Treasure)', () => {
+        const { result, rerender, tapped } = setupUndo();
+        rerender({ ...tapped, battlefield: [] });
+        expect(result.current.lastServerMana).not.toBeNull();
+      });
     });
 
     it('shows the server options and sends the pick back to the server', () => {

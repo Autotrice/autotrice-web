@@ -902,7 +902,7 @@ describe('arrows and attachments', () => {
         fireEvent.mouseDown(source, { button: 2, clientX: 10, clientY: 10 });
       });
       act(() => {
-        fireEvent.mouseMove(window, { clientX: 40, clientY: 40, ...modifiers });
+        fireEvent.mouseMove(window, { buttons: 2, clientX: 40, clientY: 40, ...modifiers });
       });
       act(() => {
         fireEvent.mouseUp(window, { button: 2, clientX: 40, clientY: 40, ...modifiers });
