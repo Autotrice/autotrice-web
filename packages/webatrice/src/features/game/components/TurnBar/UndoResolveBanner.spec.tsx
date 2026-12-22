@@ -1,10 +1,10 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 import { games } from '@autotrice/data';
 
 import { createMockWebClient, renderWithProviders } from '../../../../__test-utils__';
 import { buildSeatGameState, type SeatGameSpec } from '../../__test-utils__/seatFixtures';
 import { GameIdProvider } from '../ui/GameIdContext';
-import UndoResolveBanner from './UndoResolveBanner';
+import UndoResolveBanner, { UNDO_CHIP_MS } from './UndoResolveBanner';
 
 const SPEC: SeatGameSpec = {
   localPlayerId: 1,
@@ -37,7 +37,11 @@ function renderBanner(options: {
   game.info.automateCardEffects = automateCardEffects;
   game.players[1].properties.conceded = localConceded;
   game.lastResolve = lastResolve;
-  game.partialReminder = partialReminder;
+  // The reducer sets the reminder together with a partial lastResolve.
+  game.partialReminder = partialReminder
+    ?? (lastResolve?.partialWarning
+      ? { cardName: lastResolve.cardName, playerId: lastResolve.playerId, warning: lastResolve.partialWarning }
+      : undefined);
   const webClient = createMockWebClient();
   const utils = renderWithProviders(
     <GameIdProvider value={1}><UndoResolveBanner /></GameIdProvider>,
@@ -113,8 +117,123 @@ describe('UndoResolveBanner', () => {
     expect(screen.getByTestId('partial-resolve-warning'))
       .toHaveTextContent('Partially resolved Test Opt — finish by hand: Scry 2.');
     expect(screen.getByTestId('undo-resolve')).toHaveTextContent('Undo resolve: Test Trigger');
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss resolve warning' }));
+    expect(games.Selectors.getPartialReminder(store.getState(), 1)).toBeUndefined();
+    expect(games.Selectors.getLastResolve(store.getState(), 1)).toBeDefined();
+    expect(screen.getByTestId('undo-resolve')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss undo resolve' }));
     expect(games.Selectors.getLastResolve(store.getState(), 1)).toBeUndefined();
-    expect(games.Selectors.getPartialReminder(store.getState(), 1)).toBeUndefined();
+  });
+
+  it('keeps the warning when the undo chip is dismissed, and the chip when the warning is dismissed', () => {
+    const first = renderBanner({ lastResolve: { cardName: 'Test Opt', playerId: 1, partialWarning: 'finish by hand' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss undo resolve' }));
+    expect(screen.getByTestId('partial-resolve-warning')).toBeInTheDocument();
+    expect(games.Selectors.getPartialReminder(first.store.getState(), 1)).toBeDefined();
+    first.unmount();
+
+    const second = renderBanner({ lastResolve: { cardName: 'Test Opt', playerId: 1, partialWarning: 'finish by hand' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss resolve warning' }));
+    expect(screen.queryByTestId('partial-resolve-warning')).not.toBeInTheDocument();
+    expect(screen.getByTestId('undo-resolve')).toBeInTheDocument();
+    expect(games.Selectors.getLastResolve(second.store.getState(), 1)).toBeDefined();
+  });
+
+  describe('undo chip timer', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it('disappears by itself after about 7 seconds but leaves the store alone', () => {
+      const { store } = renderBanner();
+      act(() => {
+        vi.advanceTimersByTime(UNDO_CHIP_MS - 100);
+      });
+      expect(screen.getByTestId('undo-resolve')).toBeInTheDocument();
+      act(() => {
+        vi.advanceTimersByTime(200);
+      });
+      expect(screen.queryByTestId('undo-resolve')).not.toBeInTheDocument();
+      expect(games.Selectors.getLastResolve(store.getState(), 1)).toBeDefined();
+    });
+
+    it('pauses while hovered and while focused, then runs the full time again', () => {
+      renderBanner();
+      const chip = screen.getByTestId('undo-resolve-chip');
+      fireEvent.mouseEnter(chip);
+      act(() => {
+        vi.advanceTimersByTime(UNDO_CHIP_MS * 3);
+      });
+      expect(screen.getByTestId('undo-resolve')).toBeInTheDocument();
+      fireEvent.mouseLeave(chip);
+      fireEvent.focus(screen.getByTestId('undo-resolve'));
+      act(() => {
+        vi.advanceTimersByTime(UNDO_CHIP_MS * 3);
+      });
+      expect(screen.getByTestId('undo-resolve')).toBeInTheDocument();
+      fireEvent.blur(screen.getByTestId('undo-resolve'));
+      act(() => {
+        vi.advanceTimersByTime(UNDO_CHIP_MS + 10);
+      });
+      expect(screen.queryByTestId('undo-resolve')).not.toBeInTheDocument();
+    });
+
+    it('resumes with the remaining time (at least 2 s) after a pause instead of restarting', () => {
+      renderBanner();
+      const chip = screen.getByTestId('undo-resolve-chip');
+      act(() => {
+        vi.advanceTimersByTime(3000);
+      });
+      fireEvent.mouseEnter(chip);
+      act(() => {
+        vi.advanceTimersByTime(20000);
+      });
+      fireEvent.mouseLeave(chip);
+      act(() => {
+        vi.advanceTimersByTime(UNDO_CHIP_MS - 3000 - 100);
+      });
+      expect(screen.getByTestId('undo-resolve')).toBeInTheDocument();
+      act(() => {
+        vi.advanceTimersByTime(200);
+      });
+      expect(screen.queryByTestId('undo-resolve')).not.toBeInTheDocument();
+    });
+
+    it('gives at least 2 s after resuming late in the countdown', () => {
+      renderBanner();
+      const chip = screen.getByTestId('undo-resolve-chip');
+      act(() => {
+        vi.advanceTimersByTime(UNDO_CHIP_MS - 500);
+      });
+      fireEvent.mouseEnter(chip);
+      fireEvent.mouseLeave(chip);
+      act(() => {
+        vi.advanceTimersByTime(1900);
+      });
+      expect(screen.getByTestId('undo-resolve')).toBeInTheDocument();
+    });
+
+    it('is not clickable while fading and does not fade while hovered', () => {
+      renderBanner();
+      const chip = screen.getByTestId('undo-resolve-chip');
+      expect(chip).toHaveClass('pointer-events-auto');
+      act(() => {
+        vi.advanceTimersByTime(UNDO_CHIP_MS - 300);
+      });
+      expect(chip).toHaveAttribute('data-fading', 'true');
+      expect(chip).toHaveClass('pointer-events-none');
+      expect(chip).not.toHaveClass('pointer-events-auto');
+      fireEvent.mouseEnter(chip);
+      expect(chip).not.toHaveAttribute('data-fading');
+      expect(chip).toHaveClass('pointer-events-auto');
+    });
+
+    it('keeps the partial-resolve warning past the timer', () => {
+      renderBanner({ lastResolve: { cardName: 'Test Opt', playerId: 1, partialWarning: 'finish by hand' } });
+      act(() => {
+        vi.advanceTimersByTime(UNDO_CHIP_MS * 2);
+      });
+      expect(screen.queryByTestId('undo-resolve')).not.toBeInTheDocument();
+      expect(screen.getByTestId('partial-resolve-warning')).toBeInTheDocument();
+    });
   });
 });

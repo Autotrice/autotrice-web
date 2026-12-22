@@ -8,7 +8,7 @@ interface Box { left: number; top: number; right: number; bottom: number }
 const overlaps = (a: Box, b: Box) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
 
 for (const combat of ['attack', 'block'] as const) {
-  test(`combat=${combat} at 1280x720: the combat bar and its panel cover no land, card, stack or seat board`, async ({ page }) => {
+  test(`combat=${combat} at 1280x720: the combat bar and its panel cover no hand or stack`, async ({ page }) => {
     await page.setViewportSize(VIEWPORT);
     await openHarness(page, { players: 4, combat });
     await settle(page);
@@ -26,7 +26,7 @@ for (const combat of ['attack', 'block'] as const) {
       const board = document.querySelector('[data-game-board]');
       const barBox = box(bar);
       const covered = [
-        ...document.querySelectorAll('[data-testid="shared-stack"], .game__tray, .game__board-grid > *, [data-card]'),
+        ...document.querySelectorAll('[data-testid="shared-stack"], .game__tray'),
       ].filter((el) => !bar.contains(el))
         .map((el) => {
           const data = (el as HTMLElement).dataset;

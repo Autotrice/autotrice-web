@@ -210,6 +210,21 @@ describe('ActionRail', () => {
     expect(screen.getByTestId('action-rail-secondary').children).toHaveLength(0);
   });
 
+  it('floats over the board: absolute, content-width and never a flex sibling taking board space', () => {
+    renderRail({ combat: true });
+    const rail = screen.getByTestId('action-rail');
+    expect(rail).toHaveClass('absolute', 'pointer-events-none', 'w-max');
+    expect(rail).not.toHaveClass('shrink-0');
+    expect(rail).not.toHaveClass('w-full');
+    expect(rail.className).not.toMatch(/(^|\s)(relative|static)(\s|$)/);
+  });
+
+  it('renders nothing in either slot when empty', () => {
+    renderRail({ combat: false, readOnly: true });
+    expect(screen.getByTestId('action-rail-primary')).toBeEmptyDOMElement();
+    expect(screen.getByTestId('action-rail-secondary')).toBeEmptyDOMElement();
+  });
+
   it('shows combat controls in the primary slot', () => {
     renderRail({ combat: true });
     expect(screen.getByTestId('combat-bar')).toBeInTheDocument();
@@ -246,6 +261,33 @@ describe('ActionRail', () => {
     expect(screen.queryByTestId('decision-later')).not.toBeInTheDocument();
     expect(screen.getByTestId('action-rail-waiting')).toHaveTextContent('ActionRail.moreWaiting');
     expect(primary().children).toHaveLength(2);
+  });
+
+  it('keeps a docked decision clickable inside the pointer-events-none rail', () => {
+    const onClick = vi.fn();
+    renderRail({
+      extra: (
+        <DecisionDockItem>
+          <button type="button" data-testid="decision-button" onClick={onClick}>Answer</button>
+        </DecisionDockItem>
+      ),
+    });
+    const button = screen.getByTestId('decision-button');
+    fireEvent.click(button);
+    expect(onClick).toHaveBeenCalledTimes(1);
+    // pointer-events inherits: the nearest ancestor that sets it must be auto, not the rail's none.
+    const rail = screen.getByTestId('action-rail');
+    expect(rail).toHaveClass('pointer-events-none');
+    let node: HTMLElement | null = button;
+    let nearest = '';
+    while (node && node !== rail) {
+      nearest = /pointer-events-(auto|none)/.exec(node.className)?.[0] ?? '';
+      if (nearest) {
+        break;
+      }
+      node = node.parentElement;
+    }
+    expect(nearest).toBe('pointer-events-auto');
   });
 
   it('shows a single docked decision without a waiting indicator', () => {

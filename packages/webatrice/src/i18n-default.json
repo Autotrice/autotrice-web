@@ -4106,7 +4106,8 @@
     "undoGeneric": "Undo last resolve",
     "partialWarning": "Partially resolved {card} — {warning}",
     "partialWarningGeneric": "Partially resolved — {warning}",
-    "dismiss": "Dismiss undo resolve"
+    "dismiss": "Dismiss undo resolve",
+    "dismissWarning": "Dismiss resolve warning"
   },
   "UndoHistory": {
     "willUndo": "Will be undone",
@@ -4169,8 +4170,12 @@
     "addBlocker": "Add blocker",
     "pickedHint": "Click one of your creatures to block {name}",
     "pickHint": "Pick an attacker, then click your creature (or select creatures first, then pick)",
+    "moreBlockers": "{count, plural, one {Show # more blocker} other {Show # more blockers}}",
+    "blockersMenu": "Blockers",
     "removeBlocker": "Remove blocker {name}",
     "taking": "Taking {amount} if nothing changes",
+    "takingShort": "Taking {amount}",
+    "takingShortUnknown": "Taking {amount}+",
     "takingUnknown": "Taking at least {amount} if nothing changes (some power unknown)",
     "noBlocks": "No blocks",
     "also": "Also: {name} attacks {defender}"

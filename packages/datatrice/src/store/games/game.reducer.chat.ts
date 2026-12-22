@@ -552,9 +552,7 @@ export const chatReducers = {
   lastResolveDismissed: ((state, action) => {
     const game = state.games[action.payload.gameId];
     if (game) {
-      if (game.lastResolve?.partialWarning) {
-        delete game.partialReminder;
-      }
+      // The undo chip only; a partial-resolve reminder is dismissed separately (partialReminderDismissed).
       delete game.lastResolve;
     }
   }) as CaseReducer<GamesState, PayloadAction<{ gameId: number }>>,

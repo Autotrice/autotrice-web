@@ -121,11 +121,14 @@ export default function AttackSummary() {
   };
 
   return (
-    <span data-testid="attack-summary" className="flex basis-full flex-wrap items-center gap-1 px-1">
-      <span className="flex flex-col px-1 text-[12px] text-text-primary" aria-label={t('AttackSummary.label')}>
+    <span data-testid="attack-summary" className="flex basis-full items-center gap-1 px-1">
+      <span className="flex min-w-0 flex-1 flex-col px-1 text-[12px] text-text-primary" aria-label={t('AttackSummary.label')}>
         {groups.length === 0
           ? <span className="text-text-muted">{t('AttackSummary.noAttacks')}</span>
-          : groups.map((g) => <span key={g.key} data-testid="attack-summary-row">{describe(g)}</span>)}
+          : groups.map((g) => {
+            const text = describe(g);
+            return <span key={g.key} data-testid="attack-summary-row" title={text} className="block truncate">{text}</span>;
+          })}
       </span>
       <button
         type="button"

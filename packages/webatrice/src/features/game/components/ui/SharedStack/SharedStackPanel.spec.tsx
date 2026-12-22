@@ -973,7 +973,7 @@ describe('SharedStackPanel', () => {
         expect(panel).toHaveClass(token);
       }
       expect(panel).not.toHaveClass('top-3');
-      expect(STACK_PANEL_ANCHOR).toContain('var(--action-rail-h');
+      expect(STACK_PANEL_ANCHOR).not.toContain('--action-rail-h');
     });
 
     it('scrolls the newest spell\'s name to the top of the list when the list is taller than the panel', () => {
