@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ZoneName } from '@autotrice/sockatrice';
 
 import { cx } from '@app/utils';
 
@@ -13,11 +14,15 @@ import ServerPromptBanner from '../TurnBar/ServerPromptBanner';
 import RewindVoteBanner from '../TurnBar/RewindVoteBanner';
 import UndoResolveBanner from '../TurnBar/UndoResolveBanner';
 import { setPromptMode } from '../../hooks/boardInteractionMode';
+import { useGameAccess } from '../../hooks/useGameAccess';
+import { useOffBoardTargets } from '../../hooks/useOffBoardTargets';
 import type { PendingTarget } from '../../hooks/usePendingTarget';
+import { makeCardKey } from '../../utils/CardRegistry/CardRegistryContext';
 import { useGameId } from '../ui/GameIdContext';
 import { useGameReadOnly } from '../ui/GameReadOnlyContext';
 import { DecisionDockHost, useDecisionDock } from './DecisionDock';
 import { GAME_FOCUS_RING } from '../ui/focusRing';
+import OffBoardTargetStrip from '../ui/OffBoardTargetStrip/OffBoardTargetStrip';
 import { usePendingTargetContext } from '../ui/PendingTargetContext';
 
 /** The responder already has the floating prompt panel; this chip keeps the primary slot honest while it is open. */
@@ -51,10 +56,26 @@ const PICK_BUTTON_CLASS = cx(
   GAME_FOCUS_RING,
 );
 
-/** Controls for an active arrow pick: prompt text, progress (multi/optional), Done, Clear, and Skip. */
+/** Controls for an active arrow pick: prompt text, progress (multi/optional), off-board toggle/strip, Done, Clear, and Skip. */
 function TargetPickBar({ pick }: { pick: Extract<PendingTarget, { kind: 'arrow' }> }) {
   const { t } = useTranslation();
+  const gameId = useGameId();
+  const { localPlayerId } = useGameAccess(gameId);
   const { finish, cancel, clearPicked } = usePendingTargetContext();
+  const offBoard = useOffBoardTargets(gameId, pick.targets ?? null, localPlayerId);
+  const sourceKey = makeCardKey(pick.source.playerId, pick.source.zone, pick.source.cardId);
+  const [stripState, setStripState] = useState<{ sourceKey: string; open: boolean } | null>(null);
+  const stripOpen = offBoard.totalCount > 0
+    && (stripState?.sourceKey === sourceKey ? stripState.open : offBoard.autoOpen);
+
+  const hasGrave = offBoard.groups.some((g) => g.zone === ZoneName.GRAVE);
+  const hasExile = offBoard.groups.some((g) => g.zone === ZoneName.EXILE);
+  const offBoardLabel = hasGrave && hasExile
+    ? t('ActionRail.offBoardBoth', { count: offBoard.totalCount })
+    : hasExile
+      ? t('ActionRail.offBoardExile', { count: offBoard.totalCount })
+      : t('ActionRail.offBoardGraveyard', { count: offBoard.totalCount });
+
   const isSingle = pick.min === 1 && pick.max === 1;
   const promptText = pick.targets?.promptText?.trim() ?? '';
   const card = pick.source.name;
@@ -72,44 +93,70 @@ function TargetPickBar({ pick }: { pick: Extract<PendingTarget, { kind: 'arrow' 
       : t('ActionRail.targetProgress', { picked: pick.picked, max: pick.max }))
     : null;
   return (
-    <span
-      data-testid="target-pick-bar"
-      className="pointer-events-auto flex items-center gap-1 rounded-ui-md border border-accent/70 bg-bg-surface/95 p-1 shadow-lg"
-    >
-      <span className="flex h-7 items-center gap-2 px-2 text-[12px] font-medium text-text-primary">
-        <span data-testid="target-pick-prompt" className="truncate max-w-[440px]" title={label}>{label}</span>
-        {progress && (
-          <span data-testid="target-pick-progress" className="shrink-0 text-text-muted tabular-nums">
-            {progress}
-          </span>
-        )}
-      </span>
-      {!isSingle && (
-        <>
-          <button
-            type="button"
-            data-testid="target-pick-done"
-            className={PICK_BUTTON_CLASS}
-            disabled={pick.picked < pick.min}
-            onClick={finish}
-          >
-            {t('ActionRail.targetDone')}
-          </button>
-          <button
-            type="button"
-            data-testid="target-pick-clear"
-            className={PICK_BUTTON_CLASS}
-            disabled={pick.picked === 0}
-            onClick={clearPicked}
-          >
-            {t('ActionRail.targetClear')}
-          </button>
-        </>
+    <div className="pointer-events-none flex min-w-0 max-w-full flex-col items-start gap-1.5">
+      {stripOpen && (
+        <OffBoardTargetStrip
+          pick={pick}
+          groups={offBoard.groups}
+          onClose={() => setStripState({ sourceKey, open: false })}
+        />
       )}
-      <button type="button" data-testid="target-pick-skip" className={PICK_BUTTON_CLASS} onClick={cancel}>
-        {t('ActionRail.targetSkip')}
-      </button>
-    </span>
+      <span
+        data-testid="target-pick-bar"
+        className={cx(
+          'pointer-events-auto flex flex-wrap items-center gap-1 rounded-ui-md',
+          'border border-accent/70 bg-bg-surface/95 p-1 shadow-lg',
+        )}
+      >
+        <span className="flex h-7 items-center gap-2 px-2 text-[12px] font-medium text-text-primary">
+          <span data-testid="target-pick-prompt" className="truncate max-w-[440px]" title={label}>{label}</span>
+          {progress && (
+            <span data-testid="target-pick-progress" className="shrink-0 text-text-muted tabular-nums">
+              {progress}
+            </span>
+          )}
+        </span>
+        {offBoard.totalCount > 0 && (
+          <button
+            type="button"
+            data-testid="target-pick-offboard-toggle"
+            aria-expanded={stripOpen}
+            className={cx(
+              PICK_BUTTON_CLASS,
+              stripOpen && 'bg-accent/30 ring-1 ring-accent/70',
+            )}
+            onClick={() => setStripState({ sourceKey, open: !stripOpen })}
+          >
+            {offBoardLabel}
+          </button>
+        )}
+        {!isSingle && (
+          <>
+            <button
+              type="button"
+              data-testid="target-pick-done"
+              className={PICK_BUTTON_CLASS}
+              disabled={pick.picked < pick.min}
+              onClick={finish}
+            >
+              {t('ActionRail.targetDone')}
+            </button>
+            <button
+              type="button"
+              data-testid="target-pick-clear"
+              className={PICK_BUTTON_CLASS}
+              disabled={pick.picked === 0}
+              onClick={clearPicked}
+            >
+              {t('ActionRail.targetClear')}
+            </button>
+          </>
+        )}
+        <button type="button" data-testid="target-pick-skip" className={PICK_BUTTON_CLASS} onClick={cancel}>
+          {t('ActionRail.targetSkip')}
+        </button>
+      </span>
+    </div>
   );
 }
 
