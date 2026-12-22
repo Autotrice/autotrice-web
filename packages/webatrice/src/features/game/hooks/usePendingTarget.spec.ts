@@ -521,7 +521,9 @@ describe('usePendingTarget', () => {
     fireEvent.click(cardElement(2, ZoneName.TABLE, 21));
 
     expect(game.deleteArrow).not.toHaveBeenCalled();
-    expect(vi.mocked(game.createArrow).mock.calls).toEqual([arrow(10, { targetPlayerId: 2, targetZone: ZoneName.TABLE, targetCardId: 21 })]);
+    expect(vi.mocked(game.createArrow).mock.calls).toEqual([
+      arrow(10, { targetPlayerId: 2, targetZone: ZoneName.TABLE, targetCardId: 21 }),
+    ]);
     expect(picker().pending).toBeNull();
   });
 
