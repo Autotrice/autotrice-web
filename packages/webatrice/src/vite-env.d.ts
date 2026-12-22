@@ -18,6 +18,8 @@ interface Window {
   Cockatrice?: {
     env?: {
       RR_GA_KEY?: string;
+      RR_DONATE_URL?: string;
+      RR_SOURCE_URL?: string;
     };
     browserSupport?: {
       missingRequired: string[];

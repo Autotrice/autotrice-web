@@ -1858,6 +1858,22 @@
       "replays.toggleFastForward": "Toggle fast forward"
     }
   },
+  "OfficialMagicLinks": {
+    "title": "Official Magic: The Gathering links",
+    "subtitle": "Autotrice is unofficial. These go to Wizards of the Coast's own sites.",
+    "home": "Magic home",
+    "products": "Products and upcoming releases",
+    "secretLair": "Secret Lair",
+    "storeLocator": "Find a local game store",
+    "upcoming": "Upcoming sets",
+    "upcomingSet": "{name} — {date}"
+  },
+  "SiteLinks": {
+    "label": "Site links",
+    "donate": "Support the server",
+    "donateHint": "Donations cover hosting costs. Nothing is unlocked by donating.",
+    "source": "Source code (GPL)"
+  },
   "UserGamesDialog": {
     "menu": {
       "showGames": "Show this user's games",

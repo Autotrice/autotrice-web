@@ -99,3 +99,14 @@ Don't edit generated outputs by hand:
 - Verify `typecheck`, `lint`, `i18n:check`, and Vitest specs before opening a PR.
 - Commits and PRs must not include AI `Co-authored-by` or `Generated with` attribution lines (enforced by [.github/workflows/no-agent-attribution.yml](.github/workflows/no-agent-attribution.yml)).
 - Licensed under [GPLv2](LICENSE), forked from [Cockatrice/Webatrice](https://github.com/Cockatrice/Webatrice).
+
+## Site links (deploy-time settings)
+
+Two optional settings in `window.Cockatrice.env` (`packages/webatrice/public/env.js`, overwritten at deploy time from Actions variables of the same name in `.github/workflows/deploy.yml`) control a small, low-emphasis row of links on the login page and the lobby. Both must be `https://` URLs; anything else is ignored.
+
+| Setting | Effect |
+| --- | --- |
+| `RR_DONATE_URL` | When set (for example `https://example.org/donate`), shows a "Support the server" link. Unset or invalid: no link at all. Donating never unlocks anything and nothing prompts for it. |
+| `RR_SOURCE_URL` | Target of the "Source code (GPL)" link. Defaults to `https://github.com/Autotrice/autotrice-web`. |
+
+The lobby also has a collapsed "Official Magic: The Gathering links" panel: plain links to Wizards of the Coast's own sites plus up to five upcoming sets from Scryfall's `/sets` (cached for 24 hours). It carries no affiliate parameters and no Wizards artwork or logos.
