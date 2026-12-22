@@ -483,6 +483,10 @@
       "hours": "{count}h ago"
     }
   },
+  "PlaymatCredit": {
+    "withArtist": "Art: {artist} · © Wizards of the Coast",
+    "copyright": "© Wizards of the Coast"
+  },
   "PlaymatUpload": {
     "title": "Upload custom playmat",
     "nameLabel": "Playmat name",
