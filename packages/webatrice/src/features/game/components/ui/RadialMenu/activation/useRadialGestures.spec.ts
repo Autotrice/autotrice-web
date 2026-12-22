@@ -285,6 +285,66 @@ describe('left-click select', () => {
     expect(isOpen()).toBe(false);
   });
 
+  it('a press on the dimmed board only dismisses: the card under it gets no press, click or context menu', () => {
+    const { result, land, plain, onCommit, isOpen } = setup('leftClick');
+    const seen = vi.fn();
+    (['pointerdown', 'click', 'contextmenu'] as const).forEach((type) => plain.addEventListener(type, seen));
+
+    act(() => {
+      result.current.claimCardClick({ target: land, clientX: CENTER.x, clientY: CENTER.y });
+    });
+    expect(isOpen()).toBe(true);
+    let notPrevented = true;
+    act(() => {
+      notPrevented = fireEvent.pointerDown(plain, { pointerType: 'mouse', button: 0 });
+      fireEvent.pointerUp(plain, { pointerType: 'mouse', button: 0 });
+      fireEvent.click(plain, { button: 0 });
+    });
+    expect(isOpen()).toBe(false);
+    expect(notPrevented).toBe(false);
+    expect(seen).not.toHaveBeenCalled();
+    expect(onCommit).not.toHaveBeenCalled();
+
+    // A right press on the dim does not open the card menu under it either.
+    act(() => {
+      result.current.claimCardClick({ target: land, clientX: CENTER.x, clientY: CENTER.y });
+    });
+    act(() => {
+      fireEvent.pointerDown(plain, { pointerType: 'mouse', button: 2 });
+      fireEvent.pointerUp(plain, { pointerType: 'mouse', button: 2 });
+      fireEvent.contextMenu(plain);
+    });
+    expect(isOpen()).toBe(false);
+    expect(seen).not.toHaveBeenCalled();
+
+    // The next press, with no pop-out up, reaches the card as normal.
+    act(() => {
+      fireEvent.pointerDown(plain, { pointerType: 'mouse', button: 0 });
+      fireEvent.click(plain, { button: 0 });
+    });
+    expect(seen).toHaveBeenCalledTimes(2);
+  });
+
+  it('a dismissing press whose click never comes does not eat the click of the next press', () => {
+    const { result, land, plain } = setup('leftClick');
+    const clicked = vi.fn();
+    plain.addEventListener('click', clicked);
+
+    act(() => {
+      result.current.claimCardClick({ target: land, clientX: CENTER.x, clientY: CENTER.y });
+    });
+    act(() => {
+      // Pressed on the dim and dragged off: the release lands elsewhere and no click is sent.
+      fireEvent.pointerDown(plain, { pointerType: 'mouse', button: 0 });
+      fireEvent.pointerCancel(plain, { pointerType: 'mouse' });
+    });
+    act(() => {
+      fireEvent.pointerDown(plain, { pointerType: 'mouse', button: 0 });
+      fireEvent.click(plain, { button: 0 });
+    });
+    expect(clicked).toHaveBeenCalledOnce();
+  });
+
   it('opens the pressed card\'s menu, and only a left press on the card spends the next click', () => {
     const { result, land, plain, isOpen } = setup('leftClick');
     const click = { target: land, clientX: CENTER.x, clientY: CENTER.y };
