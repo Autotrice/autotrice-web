@@ -116,7 +116,7 @@ const RegisterForm = ({ onSubmit }: RegisterFormProps) => {
     onSubmit({
       ...values,
       userName: values.userName?.trim(),
-      email: values.email?.trim(),
+      email: values.email?.trim() ?? '',
     });
   });
 
@@ -195,7 +195,8 @@ const RegisterForm = ({ onSubmit }: RegisterFormProps) => {
                 <InputField
                   {...field}
                   value={field.value ?? ''}
-                  label={t('Common.label.email')}
+                  label={emailRequired ? t('Common.label.email') : t('RegisterForm.label.emailOptional')}
+                  helperText={emailRequired ? undefined : t('RegisterForm.helper.emailOptional')}
                   type="email"
                   error={fieldState.error?.message}
                   touched={fieldState.isTouched}

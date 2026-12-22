@@ -60,6 +60,35 @@ describe('buildRegisterFormSchema — email not required', () => {
     }
   });
 
+  test('accepts omitted email fields', () => {
+    const { email: _e, emailConfirm: _c, ...rest } = baseValues();
+    expect(schema.safeParse(rest).success).toBe(true);
+  });
+
+  test('accepts whitespace-only email fields as blank', () => {
+    expect(schema.safeParse(baseValues({ email: '  ', emailConfirm: ' ' })).success).toBe(true);
+  });
+
+  test('rejects an email with a blank confirmation', () => {
+    const result = schema.safeParse(baseValues({ email: 'a@b.com', emailConfirm: '' }));
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues.some((i) => i.path.includes('emailConfirm'))).toBe(true);
+    }
+  });
+
+  test('rejects a confirmation with a blank email', () => {
+    const result = schema.safeParse(baseValues({ email: '', emailConfirm: 'a@b.com' }));
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues.some((i) => i.path.includes('emailConfirm'))).toBe(true);
+    }
+  });
+
+  test('accepts matching valid emails', () => {
+    expect(schema.safeParse(baseValues({ email: 'a@b.com', emailConfirm: 'a@b.com' })).success).toBe(true);
+  });
+
   test('rejects mismatched email confirmation when an email is entered', () => {
     const result = schema.safeParse(baseValues({ email: 'a@b.com', emailConfirm: 'c@d.com' }));
     expect(result.success).toBe(false);
@@ -72,9 +101,13 @@ describe('buildRegisterFormSchema — email not required', () => {
 describe('buildRegisterFormSchema — email required', () => {
   const schema = buildRegisterFormSchema(t, true);
 
-  test('rejects an empty email when required', () => {
+  test('rejects an empty email when required, naming the server requirement', () => {
     const result = schema.safeParse(baseValues({ email: '', emailConfirm: '' }));
     expect(result.success).toBe(false);
+    if (!result.success) {
+      const issue = result.error.issues.find((i) => i.path.includes('email'));
+      expect(issue?.message).toBe('RegisterForm.validation.emailRequired');
+    }
   });
 
   test('rejects a malformed email when required', () => {

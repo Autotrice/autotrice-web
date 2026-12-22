@@ -249,6 +249,23 @@ describe('useLogin', () => {
     expect(call).toMatchObject({ userName: 'newcomer', email: 'a@b.com', realName: '' });
   });
 
+  it('registers with an empty email string when the email is left blank', () => {
+    const { result, webClient } = setup(disconnectedState);
+
+    act(() => {
+      result.current.handleRegistrationDialogSubmit({
+        userName: 'newcomer',
+        password: 'pw',
+        email: undefined,
+        country: 'US',
+        selectedHost: makeHost() as any,
+      } as any);
+    });
+
+    const call = vi.mocked(webClient.request.authentication.register).mock.calls[0][0];
+    expect(call.email).toBe('');
+  });
+
   it('handleAccountActivationDialogSubmit is a no-op until pending activation context is set', () => {
     const { result, webClient } = setup(disconnectedState);
 

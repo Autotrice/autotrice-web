@@ -51,7 +51,7 @@ describe('RegisterForm', () => {
     expect(screen.getByLabelText('Common.label.username')).toBeTruthy();
     expect(screen.getByLabelText('Common.label.password')).toBeTruthy();
     expect(screen.getByLabelText('Common.label.confirmPassword')).toBeTruthy();
-    expect(screen.getByLabelText('Common.label.email')).toBeTruthy();
+    expect(screen.getByLabelText('RegisterForm.label.emailOptional')).toBeTruthy();
     expect(screen.getByLabelText('Common.label.confirmEmail')).toBeTruthy();
     expect(screen.queryByLabelText('Common.label.realName')).toBeNull();
     expect(
@@ -125,6 +125,41 @@ describe('RegisterForm', () => {
       },
     });
     expect(screen.getByText('Server says no')).toBeTruthy();
+  });
+
+  test('labels the email field optional and shows the recovery helper text', () => {
+    renderWithProviders(<RegisterForm onSubmit={vi.fn()} />, { preloadedState: disconnectedState });
+    expect(screen.getByLabelText('RegisterForm.label.emailOptional')).toBeTruthy();
+    expect(screen.getByText('RegisterForm.helper.emailOptional')).toBeTruthy();
+  });
+
+  test('submits with a blank email', async () => {
+    const onSubmit = vi.fn();
+    renderWithProviders(<RegisterForm onSubmit={onSubmit} />, { preloadedState: disconnectedState });
+    fillRequired();
+    fireEvent.click(screen.getByRole('button', { name: 'RegisterForm.label.register' }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    expect(onSubmit.mock.calls[0][0].email).toBe('');
+  });
+
+  test('when the server says an email is required, shows an inline error on the email field', async () => {
+    registrationAttempt.open();
+    registrationAttempt.submitted({
+      userName: 'alice',
+      password: 'password1',
+      passwordConfirm: 'password1',
+      email: '',
+      emailConfirm: '',
+      country: '',
+      selectedHost: hoisted.host,
+    });
+    registrationAttempt.emailRequired();
+
+    renderWithProviders(<RegisterForm onSubmit={vi.fn()} />, { preloadedState: disconnectedState });
+
+    expect(await screen.findByText('RegisterForm.validation.emailRequired')).toBeTruthy();
+    expect(screen.getByLabelText('Common.label.email')).toBeTruthy();
+    expect(screen.queryByText('RegisterForm.helper.emailOptional')).toBeNull();
   });
 
   // NOTE: the REGISTRATION_REQUIRES_EMAIL → email-required path is not covered

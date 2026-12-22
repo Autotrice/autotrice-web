@@ -271,7 +271,7 @@ export function useLogin(): Login {
       ...getHostPort(selectedHost),
       userName,
       password,
-      email,
+      email: email ?? '',
       country: country.toLowerCase(),
       // Protocol still carries a real-name field; this client never collects one.
       realName: '',

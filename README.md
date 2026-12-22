@@ -102,7 +102,7 @@ Don't edit generated outputs by hand:
 
 ## Privacy notes for operators
 
-- **Registration data.** When a user registers, the client sends the username, the password (hashed where the server supports it), an email address (only if the server requires or the user supplies one) and an optional country. It does not ask for or send a real name; the protocol field is sent empty.
+- **Registration data.** When a user registers, the client sends the username, the password (hashed where the server supports it), an optional email address and an optional country. Email is optional by default (it is only used to recover a forgotten password); if your server requires one, the form says so and asks for it on the next attempt. Guests can still sign in with just a username. It does not ask for or send a real name; the protocol field is sent empty.
 - **Analytics are off by default.** No analytics script loads unless you set `RR_GA_KEY` (a Google Analytics 4 measurement id) in `public/env.js` at deploy time. Even then the client skips analytics for browsers that send Do Not Track or Global Privacy Control.
 - **If you set `RR_GA_KEY`** you are responsible for publishing a privacy notice and obtaining consent where the law requires it (for example under the GDPR/ePrivacy rules or CCPA/CPRA).
 - Account data is stored by the server you connect to, not by this client; the server operator is responsible for it.
