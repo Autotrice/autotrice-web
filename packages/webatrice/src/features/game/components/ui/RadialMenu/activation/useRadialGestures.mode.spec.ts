@@ -1,4 +1,6 @@
-import { act, renderHook } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { SettingDTO } from '@app/services';
+import { APP_USER } from '@app/types';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { getPreferencesSnapshot, getSettings, savePreferences, settingsStore } from '../../../../../../hooks/useSettings';
@@ -60,6 +62,7 @@ describe('useRadialGestures: the saved activation mode', () => {
     expect(first.result.current.mode).toBe('hover');
     expect(getPreferencesSnapshot().radialActivationMode).toBe('hover');
     first.unmount();
+    await waitFor(async () => expect((await SettingDTO.get(APP_USER))?.radialActivationMode).toBe('hover'));
 
     // A reload: the store reads the row back from storage.
     settingsStore.reset();
