@@ -237,6 +237,10 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     queryCardSupport,
     landManaContext,
   );
+  const manaStepKey = useAppSelector((state) => {
+    const game = gameId != null ? games.Selectors.getGame(state, gameId) : undefined;
+    return `${game?.turnNumber ?? ''}:${game?.activePlayerId ?? ''}:${game?.activePhase ?? ''}`;
+  });
   const serverMana = useMemo<ServerManaCommands | null>(
     () => (isSelf && automateCardEffects && !readOnly && manaCommands
       ? { ...manaCommands, tapByHand: (cardIds) => cardCommands.setTapped(cardIds, true) }
@@ -267,6 +271,8 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     onSay,
     serverMana,
     serverManaSources,
+    stepKey: manaStepKey,
+    battlefield: zones.battlefield.cards,
   });
   const { showCardInfo } = useCardPreviewActions();
   const relatedViewItemsFor = (cardName: string): ContextMenuItem[] =>

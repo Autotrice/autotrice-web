@@ -46,7 +46,9 @@ export function createManaRadialSource({
         return null;
       }
       const orbs = landRadialMana.provider(card);
-      if (!canUndo || !lastServerMana || lastServerMana.cardId !== card.id) {
+      // Only while the card is still tapped: once it untaps, that mana is no longer this card's to take back, and a
+      // single-colour land goes back to tapping on one click.
+      if (!canUndo || !lastServerMana || lastServerMana.cardId !== card.id || !card.tapped) {
         return orbs;
       }
       const undo: RadialOption = {

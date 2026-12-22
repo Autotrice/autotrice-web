@@ -9,11 +9,13 @@ import { createManaRadialSource, UNDO_MANA_OPTION_ID, type ManaRadialSourceArgs 
 
 const t = ((key: string, values?: Record<string, unknown>) => (values ? `${key}${JSON.stringify(values)}` : key)) as unknown as TFunction;
 
-const card = (id: string, name: string): BattlefieldCardViewModel =>
-  ({ id, name, scryfallId: '', slot: { row: 2, col: 0 }, subSlot: 0, tapped: false });
+// Tapped: the server just tapped them for mana.
+const card = (id: string, name: string, tapped = true): BattlefieldCardViewModel =>
+  ({ id, name, scryfallId: '', slot: { row: 2, col: 0 }, subSlot: 0, tapped });
 const forest = card('4', 'Forest');
 const ring = card('5', 'Sol Ring');
-const board = [forest, ring];
+const plains = card('6', 'Plains', false);
+const board = [forest, ring, plains];
 const ref = (cardId: number): RadialCardRef => ({ playerId: 1, zone: ZoneName.TABLE, cardId });
 const orbs: RadialOption[] = [
   { id: 'G', label: 'Add G', icon: 'G' },
@@ -71,6 +73,12 @@ describe('createManaRadialSource', () => {
     source.onCommit(ref(4), green);
     expect(landOnCommit).toHaveBeenCalledWith(forest, green);
     expect(undoServerMana).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers no Undo once the card has untapped, so a single-colour land taps on one click again', () => {
+    // A stale record on a Plains that has since untapped: the land's own (single) option is all that is left.
+    const { source } = setup({ lastServerMana: { cardId: '6', cardName: 'Plains' } });
+    expect(source.options(ref(6))).toBeNull();
   });
 
   it('marks only the undo option as confirm-only', () => {

@@ -169,6 +169,13 @@ export interface UseLandTapManaArgs {
    * by name, with the key of the granted ability ('' for a printed one).
    */
   serverManaSources?: ReadonlyMap<string, string>;
+  /**
+   * Changes whenever the turn, the active player or the phase changes (a mana pool empties between steps). The undo
+   * record goes with it.
+   */
+  stepKey?: string;
+  /** This seat's battlefield, to see the undoable card untap. */
+  battlefield?: readonly Pick<BattlefieldCardViewModel, 'id' | 'tapped'>[];
 }
 
 export function useLandTapMana({
@@ -180,6 +187,8 @@ export function useLandTapMana({
   onSay,
   serverMana,
   serverManaSources,
+  stepKey,
+  battlefield,
 }: UseLandTapManaArgs) {
   // Off, tapping a land keeps the client heuristic (and taps by hand) instead of asking the server.
   const payCostsAutomatically = usePreference('payCostsAutomatically');
@@ -220,6 +229,12 @@ export function useLandTapMana({
     const now = poolCountsKey.split(',').map(Number);
     const last = lastPoolCountsRef.current;
     lastPoolCountsRef.current = now;
+    // Mana left the pool (spent on something, emptied, undone): the last tap is no longer the thing to undo. The total,
+    // not each colour: a filter land pays from the pool and adds more in the same tap.
+    const total = (counts: number[]) => counts.reduce((sum, n) => sum + (n || 0), 0);
+    if (total(now) < total(last)) {
+      setLastServerMana(null);
+    }
     setPoolNotes((prev) => {
       let changed = false;
       const next = { ...prev };
@@ -869,6 +884,33 @@ export function useLandTapMana({
     tapSkippedByHand(queue);
     setQueue([]);
   }, [queue, tapSkippedByHand]);
+
+  // The undo record lasts only while it is still the last thing done with that mana: a new step or turn ends it, and so
+  // does the card untapping. A card that left the battlefield (a sacrificed Treasure) keeps it.
+  const lastStepKeyRef = useRef(stepKey);
+  useEffect(() => {
+    if (lastStepKeyRef.current !== stepKey) {
+      lastStepKeyRef.current = stepKey;
+      setLastServerMana(null);
+    }
+  }, [stepKey]);
+  // The server's answer can come before the tap reaches the board, so only a tapped card that then untaps clears it.
+  const seenTappedRef = useRef<string | null>(null);
+  const undoCard = lastServerMana ? battlefield?.find((c) => c.id === lastServerMana.cardId) : undefined;
+  const undoCardTapped = undoCard ? undoCard.tapped : null;
+  useEffect(() => {
+    const cardId = lastServerMana?.cardId ?? null;
+    if (cardId === null) {
+      seenTappedRef.current = null;
+      return;
+    }
+    if (undoCardTapped === true) {
+      seenTappedRef.current = cardId;
+    } else if (undoCardTapped === false && seenTappedRef.current === cardId) {
+      seenTappedRef.current = null;
+      setLastServerMana(null);
+    }
+  }, [lastServerMana, undoCardTapped]);
 
   const undoServerMana = useCallback(() => {
     serverMana?.undoMana();
