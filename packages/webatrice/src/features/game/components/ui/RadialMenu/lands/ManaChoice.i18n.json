@@ -2,9 +2,6 @@
   "ManaChoice": {
     "title": "Add mana from {card}",
     "titleMany": "Add {amount} mana from {card}",
-    "titleX": "Add variable mana from {card}",
-    "choose": "Choose a mana color to add to your pool",
-    "chooseMany": "Choose a color to add {amount} mana to your pool",
     "slots": "{card} · pick a color for each mana ({picked}/{amount})",
     "chooseX": "Choose X, from 0 to {max}",
     "chooseXValue": "Add {value} mana",
@@ -20,7 +17,6 @@
     "unpick": "Undo last pick",
     "skip": "Skip",
     "skipAll": "Skip all",
-    "tapAbilityTitle": "Activate {card}",
     "tapAbilityChoose": "{card} · activate a tap ability or just tap?",
     "justTap": "Just tap"
   }

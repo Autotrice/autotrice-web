@@ -1,7 +1,6 @@
-// The mana and tap-ability questions, asked in the card pop-out. These replace the ManaChoiceDialog and
-// TapAbilityChoiceDialog specs: every behaviour those checked is checked here through the real pop-out layer, except
-// the ones named in the final test (the dialog's own minimise chip, its focus ring and its rail placement), which no
-// longer exist because the question is a required pop-out on the card.
+// The mana and tap-ability questions, asked in the card pop-out through the real pop-out layer: answering by click and
+// key, Skip and Skip all, never skipped by Escape, anchoring when the card is not on screen, and the hand size pop-up
+// due at the same time. The question is a required pop-out on the card, with no minimise chip of its own.
 
 import { useState } from 'react';
 import { act, fireEvent, screen } from '@testing-library/react';

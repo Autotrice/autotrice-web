@@ -62,7 +62,7 @@ export function useDecisionDock(): DecisionDockContextValue | null {
 
 /**
  * Registers a floating surface (the cost panel) as the dock's top decision without rendering into
- * it: the dialog that would otherwise own the slot (the mana choice) queues behind it and stays
+ * it: the decision that would otherwise own the slot queues behind it and stays
  * counted by the rail's "N more waiting" chip.
  */
 export function useDecisionDockClaim({
@@ -93,7 +93,7 @@ export function useDecisionDockClaim({
 }
 
 /**
- * Keyboard priority: the floating cost panel owns the keys over the docked mana choice. The same
+ * Keyboard priority: the floating cost panel owns the keys over a mana or tap-ability question in a card's pop-out. The same
  * number is the surface's Escape priority: both sit above the card selection (20) but below
  * combat (40), a drag (60), targeting (80) and an overlay (100), so an open overlay or drag still
  * owns Escape.
@@ -221,7 +221,7 @@ export function useTopSurfaceKeys(
 }
 
 /**
- * Collects floating decisions (mana choice, tap-ability choice, ...) so the ActionRail can
+ * Collects floating decisions (such as the mana undo pill) so the ActionRail can
  * show at most ONE of them in its primary slot. Items register themselves and portal into the rail's
  * host; the rest wait in the queue behind it.
  */
