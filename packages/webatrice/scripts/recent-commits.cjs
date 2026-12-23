@@ -8,9 +8,9 @@ const FIELD = '\x1f';
 const RECORD = '\x1e';
 const SHA_PATTERN = /^[0-9a-f]{40}$/;
 
-/** `git log` arguments printing sha, committer date and subject, one record per commit. */
+/** `git log` arguments printing sha, committer time (ISO 8601 with its UTC offset) and subject, one record per commit. */
 function gitLogArgs(count = RECENT_COMMIT_COUNT) {
-  return ['log', `-n${count}`, `--format=%H${FIELD}%cs${FIELD}%s${RECORD}`];
+  return ['log', `-n${count}`, `--format=%H${FIELD}%cI${FIELD}%s${RECORD}`];
 }
 
 /** Parses gitLogArgs output into `{ sha, date, subject }` records, dropping anything malformed. */

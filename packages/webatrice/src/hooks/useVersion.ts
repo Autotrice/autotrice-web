@@ -5,7 +5,7 @@ export type ReleaseChannel = 'prod' | 'beta' | 'dev';
 /** One of the build's most recent commits (#650), as prebuild.js reads it from git. */
 export interface BuildCommit {
   sha: string;
-  /** Committer date, `YYYY-MM-DD`; null when unknown. */
+  /** Committer time, ISO 8601 with a UTC offset (`YYYY-MM-DD` alone in older builds); null when unknown. */
   date: string | null;
   subject: string;
 }
@@ -34,7 +34,7 @@ const text = (value: unknown): string | null => (typeof value === 'string' && va
 
 const MAX_RECENT_COMMITS = 20;
 const SHA_PATTERN = /^[0-9a-f]{40}$/;
-const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:Z|[+-]\d{2}:\d{2}))?$/;
 
 export function parseRecentCommits(value: unknown): BuildCommit[] {
   if (!Array.isArray(value)) {
@@ -50,7 +50,7 @@ export function parseRecentCommits(value: unknown): BuildCommit[] {
     const subject = text(raw.subject);
     const date = text(raw.date);
     if (sha && SHA_PATTERN.test(sha) && subject) {
-      commits.push({ sha, subject, date: date && DATE_PATTERN.test(date) ? date : null });
+      commits.push({ sha, subject, date: date && DATE_PATTERN.test(date) && !Number.isNaN(Date.parse(date)) ? date : null });
     }
     if (commits.length === MAX_RECENT_COMMITS) {
       break;

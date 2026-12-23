@@ -56,16 +56,20 @@ describe('build info formatting', () => {
     expect(parseBuildInfo({
       commit: SHA,
       recentCommits: [
-        { sha: SHA, date: '2026-12-21', subject: 'feat: one' },
+        { sha: SHA, date: '2026-12-21T10:29:00-06:00', subject: 'feat: one' },
         { sha: other, date: 'yesterday', subject: ' fix: two ' },
+        { sha: SHA, date: '2026-12-20', subject: 'feat: date only' },
+        { sha: SHA, date: '2026-13-45T10:29:00Z', subject: 'fix: no such day' },
         { sha: 'abc', subject: 'short sha' },
         { sha: SHA, subject: '' },
         null,
         'junk',
       ],
     })?.recentCommits).toEqual([
-      { sha: SHA, date: '2026-12-21', subject: 'feat: one' },
+      { sha: SHA, date: '2026-12-21T10:29:00-06:00', subject: 'feat: one' },
       { sha: 'b'.repeat(40), date: null, subject: 'fix: two' },
+      { sha: SHA, date: '2026-12-20', subject: 'feat: date only' },
+      { sha: SHA, date: null, subject: 'fix: no such day' },
     ]);
     expect(parseBuildInfo({ commit: SHA })?.recentCommits).toEqual([]);
     expect(parseRecentCommits({ sha: SHA })).toEqual([]);
