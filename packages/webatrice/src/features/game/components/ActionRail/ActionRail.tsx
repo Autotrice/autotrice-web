@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ZoneName } from '@autotrice/sockatrice';
 
@@ -214,6 +214,22 @@ export default function ActionRail() {
   const blockPanelDue = canBlock && blockableAttacks.length > 0;
 
   const hasPrompt = prompt != null && commands != null;
+  const railRef = useRef<HTMLDivElement>(null);
+  // Publish the rail's height on the board: on a phone the shared stack panel sits above the rail (Game.css).
+  useEffect(() => {
+    const rail = railRef.current;
+    const board = rail?.parentElement;
+    if (!rail || !board || typeof ResizeObserver === 'undefined') {
+      return undefined;
+    }
+    const observer = new ResizeObserver(() => board.style.setProperty('--action-rail-h', `${rail.offsetHeight}px`));
+    observer.observe(rail);
+    return () => {
+      observer.disconnect();
+      board.style.removeProperty('--action-rail-h');
+    };
+  }, []);
+
   const gameId = useGameId();
   useEffect(() => {
     setPromptMode(gameId, hasPrompt && canAnswer);
@@ -250,14 +266,16 @@ export default function ActionRail() {
 
   return (
     <div
+      ref={railRef}
       role="region"
       aria-label={t('ActionRail.label')}
       data-testid="action-rail"
       className={cx(
         // Floats over the board's bottom edge, directly above the hand tray (a sibling of the board, so the hand is
-        // never covered). Only as wide as its content; its cap and its place beside the shared stack panel depend on the
-        // board's width (.action-rail in Game.css). Only the items take pointer events. wrap-reverse stacks lines upward: the primary slot (combat, decisions) is first, so it owns
-        // the bottom line; passive chips sit beside it when they fit, else wrap to a line above it, never below.
+        // never covered). Only as wide as its content; its cap and how it clears the shared stack panel depend on the
+        // width (.action-rail in Game.css). Only the items take pointer events. wrap-reverse stacks lines upward: the
+        // primary slot (combat, decisions) is first, so it owns the bottom line; passive chips sit beside it when they
+        // fit, else wrap to a line above it, never below.
         'action-rail pointer-events-none absolute bottom-1.5 left-1/2 z-20 flex w-max',
         '-translate-x-1/2 flex-wrap-reverse items-end justify-center gap-x-2 gap-y-1.5',
       )}

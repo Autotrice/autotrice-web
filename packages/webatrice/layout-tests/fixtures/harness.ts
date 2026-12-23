@@ -88,7 +88,10 @@ export interface HarnessOptions {
   stack?: boolean;
   /** Load the named-counter fixture (a six-counter creature and a loyalty walker). */
   counters?: boolean;
-  /** Combat state: attack (declaring attackers, three declared) or block (four attacks on Alex and Kess, one blocked) or unblocked (the same, none blocked). */
+  /**
+   * Combat state: attack (declaring attackers, three declared), block (four attacks on Alex and Kess, one blocked) or
+   * unblocked (the same, none blocked).
+   */
   combat?: 'attack' | 'block' | 'unblocked';
   /** Mark every battlefield card summoning sick. */
   sick?: boolean;

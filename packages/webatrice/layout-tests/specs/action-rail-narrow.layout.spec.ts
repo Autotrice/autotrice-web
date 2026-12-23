@@ -30,7 +30,8 @@ const unusable = (page: Page, scope: string) => page.getByTestId(scope).evaluate
       [box.left + box.width / 2, box.top + 3], [box.left + box.width / 2, box.bottom - 3],
     ];
     const missed = points.map(([x, y]) => document.elementFromPoint(x, y)).filter((hit) => !button.contains(hit));
-    const inside = box.width > 0 && box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight;
+    const inside = box.width > 0 && box.left >= 0 && box.top >= 0
+      && box.right <= innerWidth && box.bottom <= innerHeight;
     return inside && missed.length === 0 ? [] : [`${describe(button)} under ${missed.map(describe).join(', ')}`];
   });
 });
@@ -49,7 +50,7 @@ for (const viewport of VIEWPORTS) {
         test(`combat=${combat}${stack ? ' with the stack panel' : ''}: the confirm buttons can be tapped`, async ({ page }, testInfo) => {
           await openHarness(page, { players: 4, combat, stack });
           await settle(page);
-          await testInfo.attach('screen', { body: await page.screenshot({ path: testInfo.outputPath('screen.png') }), contentType: 'image/png' });
+          await page.screenshot({ path: testInfo.outputPath('screen.png') });
           for (const id of buttons) {
             await expect(page.getByTestId(id)).toBeInViewport({ ratio: 1 });
             await page.getByTestId(id).click({ trial: true });
@@ -67,7 +68,7 @@ for (const viewport of VIEWPORTS) {
         await page.getByRole('menuitem', { name: /arrow/i }).first().click();
         await expect(page.getByTestId('target-pick-bar')).toBeVisible();
         await settle(page);
-        await testInfo.attach('screen', { body: await page.screenshot({ path: testInfo.outputPath('screen.png') }), contentType: 'image/png' });
+        await page.screenshot({ path: testInfo.outputPath('screen.png') });
         expect(await unusable(page, 'target-pick-bar')).toEqual([]);
         if (stack) {
           expect(await overlap(page, 'action-rail', 'shared-stack')).toBe(false);
