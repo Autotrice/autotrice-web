@@ -9,9 +9,9 @@
       "reloadConfigHint": "Re-read the server's configuration file.",
       "shutdownServerHint": "Warn everyone and stop the server after a delay.",
       "serverIcon": "Default server icon",
-      "serverIconHint": "Shown in the browser tab and for unloaded cards when a player hasn't set a custom icon.",
+      "serverIconHint": "Shown in the browser tab and for unloaded cards, and as the logo in the app.",
       "serverIconUnsupported": "This server version does not support custom server icons.",
-      "serverIconReset": "Reset to built-in logo",
+      "serverIconReset": "Reset to built-in icon",
       "adminOnly": "Only administrators can use the server functions."
     },
     "moderator": {

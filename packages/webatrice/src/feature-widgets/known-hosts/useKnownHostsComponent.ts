@@ -9,7 +9,7 @@ import { useWebClient } from '@autotrice/data/react';
 import {
   HostDTO,
   clearCachedServerIcon,
-  getAppIconSnapshot,
+  getAppIcon,
   loadCachedServerIcon,
   saveCachedServerIcon,
   serverIconScope,
@@ -293,7 +293,7 @@ function showProbedServerIcon(scope: string, icon: { hash: string; dataUrl?: str
   // this server's current one, else none (what is on screen may be another server's).
   const cached = loadCachedServerIcon(scope);
   if (cached && cached.hash === icon.hash) {
-    if (getAppIconSnapshot().serverSrc !== cached.url) {
+    if (getAppIcon() !== cached.url) {
       saveCachedServerIcon(scope, cached.hash, cached.url);
       setServerDefaultIcon(cached.url);
     }

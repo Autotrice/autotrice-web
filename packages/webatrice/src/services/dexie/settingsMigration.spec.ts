@@ -264,3 +264,15 @@ describe('v5: colour theme', () => {
     expect(PREFERENCE_DEFAULTS.themeName).toBe(ThemeName.Graphite);
   });
 });
+
+describe('v10: the player\'s own icon is gone', () => {
+  it('clears a saved custom icon and keeps the other settings', () => {
+    const saved = {
+      user: '*app', version: 9, customIcon: 'data:image/png;base64,AQI=', themeName: ThemeName.Carbon,
+    };
+    const row = migrateSetting(saved);
+    expect(row).not.toHaveProperty('customIcon');
+    expect(row.themeName).toBe(ThemeName.Carbon);
+    expect(row.version).toBe(SETTINGS_VERSION);
+  });
+});

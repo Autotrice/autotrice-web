@@ -2266,9 +2266,9 @@
       "reloadConfigHint": "Re-read the server's configuration file.",
       "shutdownServerHint": "Warn everyone and stop the server after a delay.",
       "serverIcon": "Default server icon",
-      "serverIconHint": "Shown in the browser tab and for unloaded cards when a player hasn't set a custom icon.",
+      "serverIconHint": "Shown in the browser tab and for unloaded cards, and as the logo in the app.",
       "serverIconUnsupported": "This server version does not support custom server icons.",
-      "serverIconReset": "Reset to built-in logo",
+      "serverIconReset": "Reset to built-in icon",
       "adminOnly": "Only administrators can use the server functions."
     },
     "moderator": {
@@ -6672,8 +6672,7 @@
       "cardCounters": "Card counters",
       "menus": "Menu settings",
       "cardPrintings": "Card printings",
-      "zoneBackgrounds": "Zone backgrounds",
-      "appIcon": "App & card icon"
+      "zoneBackgrounds": "Zone backgrounds"
     },
     "themeName": {
       "label": "Current theme",
@@ -6849,16 +6848,6 @@
       "clearLabel": "Clear the {zone} background",
       "change": "Change",
       "chooseLabel": "Choose the {zone} background"
-    },
-    "appIcon": {
-      "label": "Custom browser & card icon",
-      "description": "Replaces the browser tab icon and unloaded card placeholder image for you locally.",
-      "reset": "Reset to server default",
-      "source": {
-        "user": "Using your custom icon",
-        "server": "Using the server default icon",
-        "builtin": "Using the built-in Cockatrice logo"
-      }
     }
   },
   "SettingsCardSources": {
