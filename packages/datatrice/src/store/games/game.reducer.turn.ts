@@ -21,7 +21,10 @@ export const turnReducers = {
     if (!game) {
       return;
     }
-    if (game.activePlayerId !== action.payload.activePlayerId) {
+    // The hold ends with the turn. The server can end it without a kept notice, and the same player can take the
+    // next turn, so a new turn number clears it as well as a new active player.
+    const { turnNumber } = action.payload;
+    if (game.activePlayerId !== action.payload.activePlayerId || (turnNumber !== undefined && turnNumber !== game.turnNumber)) {
       delete game.handSizeAlert;
     }
     game.activePlayerId = action.payload.activePlayerId;

@@ -216,6 +216,16 @@ describe('translated game-log descriptors', () => {
     expect(one.text).toBe('Merged 1 offer of Watcher (3 total).');
   });
 
+  it('words the hand size lines without a number when the server sent no limit', async () => {
+    const instance = await translator();
+    expect(formatLogDescriptor({ kind: 'handSizeExceeded', params: { actor, count: 9 } }, instance.t).text)
+      .toBe('Alice ends the turn with 9 cards in hand and must discard down.');
+    expect(formatLogDescriptor({ kind: 'handSizeKept', params: { actor, count: 9 } }, instance.t).text)
+      .toBe('Alice keeps 9 cards in hand.');
+    expect(formatLogDescriptor({ kind: 'handSizeExceeded', params: { actor, count: 2, limit: 0 } }, instance.t).text)
+      .toBe('Alice ends the turn with 2 cards in hand and must discard down to 0.');
+  });
+
   it('highlights the mulligan actor and renders the count as a number segment', async () => {
     const instance = await translator();
     const result = formatLogDescriptor({ kind: 'mulligan', params: { actor, number: 7 } }, instance.t);

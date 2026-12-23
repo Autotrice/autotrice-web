@@ -34,19 +34,30 @@ describe('turn reducers', () => {
   const game = (overrides: Parameters<typeof makeGameEntry>[0] = {}) =>
     makeState({ games: { 1: makeGameEntry({ activePlayerId: 1, ...overrides }) } });
 
-  it('activePlayerSet updates the player and turn, clearing the hand-size alert only on a player change', () => {
-    let state = game({ handSizeAlert: { playerId: 1, count: 8, timeReceived: 0 } });
+  it('activePlayerSet updates the player and turn, clearing the hand-size alert on a player change', () => {
+    const alert = { playerId: 1, count: 8, limit: 7, timeReceived: 0 };
+    let state = game({ turnNumber: 2, handSizeAlert: alert });
 
     state = gamesReducer(state, Actions.activePlayerSet({ gameId: 1, activePlayerId: 1, turnNumber: 2 }));
-    expect(state.games[1].activePlayerId).toBe(1);
     expect(state.games[1].turnNumber).toBe(2);
-    // Same player: the alert is still relevant.
+    // Same player, same turn: the alert is still relevant.
     expect(state.games[1].handSizeAlert).toBeDefined();
+
+    // Same player, no turn number (an older server): keep it.
+    state = gamesReducer(state, Actions.activePlayerSet({ gameId: 1, activePlayerId: 1 }));
+    expect(state.games[1].handSizeAlert).toBeDefined();
+
+    // Same player, a new turn (an extra turn): the hold ended with the old one.
+    state = gamesReducer(state, Actions.activePlayerSet({ gameId: 1, activePlayerId: 1, turnNumber: 3 }));
+    expect(state.games[1].turnNumber).toBe(3);
+    expect(state.games[1].handSizeAlert).toBeUndefined();
+
+    state = { ...state, games: { 1: { ...state.games[1], handSizeAlert: alert } } };
 
     state = gamesReducer(state, Actions.activePlayerSet({ gameId: 1, activePlayerId: 2 }));
     expect(state.games[1].activePlayerId).toBe(2);
     // No number from an older server: keep the last one.
-    expect(state.games[1].turnNumber).toBe(2);
+    expect(state.games[1].turnNumber).toBe(3);
     expect(state.games[1].handSizeAlert).toBeUndefined();
   });
 

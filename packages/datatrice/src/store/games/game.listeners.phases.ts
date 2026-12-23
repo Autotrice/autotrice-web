@@ -1,4 +1,7 @@
+import { isFieldSet } from '@bufbuild/protobuf';
 import type { ListenerMiddlewareInstance } from '@reduxjs/toolkit';
+
+import { Event_GameStateChangedSchema, HandSizeHoldSchema } from '@autotrice/sockatrice/generated';
 
 import { GamesState } from './game.interfaces';
 import { Actions } from './game.actions';
@@ -28,6 +31,25 @@ export function registerPhasesListeners(mw: ListenerMiddlewareInstance<unknown>)
         carryForwardResyncState(game.players, players);
         const order = data.playerList.map((p) => p.properties.playerId);
         api.dispatch(Actions.gamePlayersReplaced({ gameId, players, order }));
+      }
+
+      // A hold in the event sets it. A missing hold clears it only on a full snapshot (the player list or the
+      // started flag is present: a join or reconnect), because the server leaves the hold out of partial events.
+      // The hold ends on its own through the kept notice, the turn passing, or the hand fitting the limit.
+      const isFullSnapshot = data.playerList?.length > 0 || isFieldSet(data, Event_GameStateChangedSchema.field.gameStarted);
+      if (data.handSizeHold || (isFullSnapshot && game.handSizeAlert)) {
+        api.dispatch(Actions.handSizeHoldSnapshot({
+          gameId,
+          hold: data.handSizeHold
+            ? {
+              playerId: data.handSizeHold.playerId,
+              handSize: data.handSizeHold.handSize,
+              // Proto2 optional: unset reads as 0, which is also a real limit.
+              limit: isFieldSet(data.handSizeHold, HandSizeHoldSchema.field.limit) ? data.handSizeHold.limit : undefined,
+            }
+            : undefined,
+          timeReceived: Date.now(),
+        }));
       }
 
       const update = gameInfoUpdateFrom(data);

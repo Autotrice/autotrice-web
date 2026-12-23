@@ -2813,9 +2813,9 @@ describe('2K: Log-only actions', () => {
   it('GAME_LOG_NOTICE HAND_SIZE_EXCEEDED → names the hand size from the details', () => {
     const result = gamesReducer(makeState(), Actions.gameLogNotice({
       gameId: 1, playerId: 1, noticeType: Event_GameLogNotice_NoticeType.HAND_SIZE_EXCEEDED,
-      details: { cardId: -1, cardName: '', zoneName: '', value: 9 },
+      details: { cardId: -1, cardName: '', zoneName: '', value: 9, limit: 7 },
     }));
-    expect(result.games[1].messages[0].message).toMatch(/ ends the turn with 9 cards in hand and discards down to 7\.$/);
+    expect(result.games[1].messages[0].message).toMatch(/ ends the turn with 9 cards in hand and must discard down to 7\.$/);
   });
 
   it.each([
@@ -4042,9 +4042,9 @@ describe('undo resolve and reconnect resume state', () => {
       gameId: 1,
       playerId: 1,
       noticeType: Event_GameLogNotice_NoticeType.HAND_SIZE_EXCEEDED,
-      details: { cardId: -1, cardName: '', zoneName: '', value: 9, reason: '' },
+      details: { cardId: -1, cardName: '', zoneName: '', value: 9, reason: '', limit: 7 },
     }));
-    expect(withHandAlert.games[1].handSizeAlert).toMatchObject({ playerId: 1, count: 9 });
+    expect(withHandAlert.games[1].handSizeAlert).toMatchObject({ playerId: 1, count: 9, limit: 7 });
 
     const afterOneDiscard = gamesReducer(withHandAlert, Actions.zoneCardCountAdjusted({
       gameId: 1,

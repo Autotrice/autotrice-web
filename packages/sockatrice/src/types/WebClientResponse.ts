@@ -241,6 +241,8 @@ export interface GameLogNoticeDetails {
   revealedCards?: { id: number; name: string; providerId: string }[];
   /** OFFER_GROUP_STOPPED: how many offers are still grouped after this one. */
   remaining?: number;
+  /** HAND_SIZE_EXCEEDED / HAND_SIZE_KEPT: the player's maximum hand size (`value` is the hand size). */
+  limit?: number;
 }
 
 export interface IGameResponse {

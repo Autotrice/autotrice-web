@@ -8,6 +8,7 @@ import { CardAttribute } from '@autotrice/sockatrice/generated';
 import { Phase } from '@autotrice/data';
 import { useGameAffordances } from '../../hooks/useGameAffordances';
 import { useGameCommandFailure } from '../../hooks/useGameCommandFailure';
+import { useHandSizeHoldGuard } from '../../hooks/useHandSizeHoldGuard';
 import { serverRunsTurnStart } from './phaseActions';
 
 export interface PhaseBar {
@@ -31,6 +32,7 @@ export function usePhaseBar(gameId: number | undefined): PhaseBar {
   const store = useStore<RootState>();
   const { canPassTurn, canReverseTurn, canAdvancePhase } = useGameAffordances(gameId);
   const reportFailure = useGameCommandFailure();
+  const passBlockedByHandSizeHold = useHandSizeHoldGuard(gameId);
   const activePhase = useAppSelector((state) =>
     gameId != null ? games.Selectors.getActivePhase(state, gameId) : undefined,
   );
@@ -67,7 +69,7 @@ export function usePhaseBar(gameId: number | undefined): PhaseBar {
   };
 
   const sendPass = (...correlation: [requestId?: RequestId]): RequestId | undefined => {
-    if (!canPassTurn || gameId == null) {
+    if (!canPassTurn || gameId == null || passBlockedByHandSizeHold()) {
       return;
     }
     webClient.request.game.nextTurn(gameId, ...correlation);
@@ -103,7 +105,7 @@ export function usePhaseBar(gameId: number | undefined): PhaseBar {
   };
 
   const handlePassAndUntap = (...correlation: [requestId?: RequestId]): RequestId | undefined => {
-    if (!canPassTurn || gameId == null) {
+    if (!canPassTurn || gameId == null || passBlockedByHandSizeHold()) {
       return;
     }
     const requestId = sendPass(...correlation);
