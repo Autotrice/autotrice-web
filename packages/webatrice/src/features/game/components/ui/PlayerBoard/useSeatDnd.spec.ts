@@ -78,8 +78,8 @@ function setup(args: Partial<UseSeatDndArgs> = {}) {
   };
   const wrapper = ({ children }: { children: ReactNode }) =>
     createElement(GameIdProvider, { value: 1 }, children);
-  const { result } = renderHook(() => useSeatDnd(props), { wrapper });
-  return { result, props };
+  const { result, rerender } = renderHook(() => useSeatDnd(props), { wrapper });
+  return { result, props, rerender };
 }
 
 beforeEach(() => {
@@ -348,6 +348,40 @@ describe('useSeatDnd', () => {
       pressCard(result, 20, 'battlefield');
       pressCard(result, 21, 'battlefield', { shiftKey: true });
       expect(props.setSelection).toHaveBeenLastCalledWith({ zone: 'battlefield', ids: new Set(['21']) });
+    });
+
+    it('shrinks a multi-selection on Shift-click of a card already in it, ranging from the anchor', () => {
+      const { result, props } = setup({ selection: { zone: 'hand', ids: new Set(['30', '31', '32']) } });
+      pressCard(result, 30, 'hand');
+      pressCard(result, 31, 'hand', { shiftKey: true });
+      expect(props.setSelection).toHaveBeenLastCalledWith({ zone: 'hand', ids: new Set(['30', '31']) });
+    });
+
+    it('still drags the whole group when a Shift press on one of its cards moves past the threshold', () => {
+      const { result } = setup({ selection: { zone: 'hand', ids: new Set(['30', '31']) } });
+      result.current.startSeatCardDrag(press, card(31), 'hand', HAND);
+      expect(dnd.starts.get('seat-1-hand')).toHaveBeenCalledWith(press, [card(30), card(31)], expect.any(Function));
+    });
+
+    it('forgets the anchor once the selection is cleared', () => {
+      const { result, props, rerender } = setup();
+      pressCard(result, 30, 'hand');
+      props.selection = { zone: 'hand', ids: new Set(['30']) };
+      rerender();
+      props.selection = null;
+      rerender();
+      pressCard(result, 32, 'hand', { shiftKey: true });
+      expect(props.setSelection).toHaveBeenLastCalledWith({ zone: 'hand', ids: new Set(['32']) });
+    });
+
+    it('ranges from the first selected card when the anchor card has left the zone', () => {
+      const { result, props, rerender } = setup();
+      pressCard(result, 30, 'hand');
+      props.selection = { zone: 'hand', ids: new Set(['31']) };
+      props.handDisplayList = [card(31), card(32)];
+      rerender();
+      pressCard(result, 32, 'hand', { shiftKey: true });
+      expect(props.setSelection).toHaveBeenLastCalledWith({ zone: 'hand', ids: new Set(['31', '32']) });
     });
 
     it('hands onCardClick the selection from before each Shift press', () => {

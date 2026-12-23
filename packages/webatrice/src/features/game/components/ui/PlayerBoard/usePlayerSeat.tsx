@@ -488,7 +488,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     startArrow: startTableArrow,
     onTapCards,
   });
-  const handOps = useHandCardOps({ cards: zones.hand.cards, selection, cardMetaByName, zoneCommands });
+  const handOps = useHandCardOps({ cards: zones.hand.cards, selection, cardMetaByName, zoneCommands, setSelection });
   // Displayed counts mirror Cockatrice desktop: read straight from the
   // server-authoritative `zone.cardCount` and DON'T decrement while a
   // card is under the cursor mid-drag. The desktop client also shows

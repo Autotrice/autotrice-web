@@ -146,7 +146,7 @@ function setup({
       startAttach: props.startAttach,
       startArrow: props.startArrow,
     });
-    const handOps = useHandCardOps({ cards: HAND, selection, cardMetaByName: CARD_META, zoneCommands });
+    const handOps = useHandCardOps({ cards: HAND, selection, cardMetaByName: CARD_META, zoneCommands, setSelection: props.setSelection });
     const libraryOps = useLibraryOps({ deckCount, openCountPrompt: props.openCountPrompt, zoneCommands });
     useSeatShortcutOperations({
       seatId: 1,
@@ -319,6 +319,78 @@ describe('useSeatShortcutOperations', () => {
     expect(props.setSelection).toHaveBeenLastCalledWith(selected(10, 11));
     run('game.selectAllBattlefield');
     expect(props.setSelection).toHaveBeenLastCalledWith(selected(10, 11, 12));
+  });
+
+  describe('select all (Ctrl+A)', () => {
+    const handSelection: SeatSelection = { zone: 'hand', ids: new Set(['30']) };
+    const handIds = new Set(HAND.map((c) => c.id));
+    let handZone: HTMLElement;
+    let outside: HTMLElement;
+    beforeEach(() => {
+      handZone = document.createElement('div');
+      handZone.setAttribute('data-testid', 'hand-zone-1');
+      handZone.tabIndex = 0;
+      outside = document.createElement('button');
+      document.body.append(handZone, outside);
+    });
+    afterEach(() => {
+      handZone.remove();
+      outside.remove();
+    });
+
+    it('selects the whole hand when the selection is in the hand', () => {
+      const { run, props } = setup({ selection: handSelection });
+      run('game.selectAllBattlefield');
+      expect(props.setSelection).toHaveBeenCalledExactlyOnceWith({ zone: 'hand', ids: handIds });
+    });
+
+    it('selects the whole hand when focus is inside it, even with nothing selected', () => {
+      const { run, props } = setup();
+      handZone.focus();
+      run('game.selectAllBattlefield');
+      expect(props.setSelection).toHaveBeenCalledExactlyOnceWith({ zone: 'hand', ids: handIds });
+    });
+
+    it('selects the whole hand when the pointer is over it', () => {
+      const { run, props } = setup();
+      const query = vi.spyOn(document, 'querySelector').mockImplementation((selector: string) =>
+        selector.endsWith(':hover') ? handZone : null);
+      run('game.selectAllBattlefield');
+      query.mockRestore();
+      expect(props.setSelection).toHaveBeenCalledExactlyOnceWith({ zone: 'hand', ids: handIds });
+    });
+
+    it('ignores another player\'s hand under the pointer or holding focus, including id 10 for seat 1', () => {
+      const { run, props } = setup({ selection: null });
+      handZone.setAttribute('data-testid', 'hand-zone-10');
+      handZone.focus();
+      const query = vi.spyOn(document, 'querySelector').mockImplementation((selector: string) =>
+        selector === '[data-testid="hand-zone-10"]:hover' ? handZone : null);
+      run('game.selectAllBattlefield');
+      query.mockRestore();
+      handZone.setAttribute('data-testid', 'hand-zone-2');
+      run('game.selectAllBattlefield');
+      expect(props.setSelection).toHaveBeenNthCalledWith(1, selected(10, 11, 12));
+      expect(props.setSelection).toHaveBeenNthCalledWith(2, selected(10, 11, 12));
+    });
+
+    it('ignores a hover left stuck by a tap on a device without hover', () => {
+      const { run, props } = setup();
+      vi.stubGlobal('matchMedia', () => ({ matches: false }));
+      const query = vi.spyOn(document, 'querySelector').mockImplementation((selector: string) =>
+        selector.endsWith(':hover') ? handZone : null);
+      run('game.selectAllBattlefield');
+      query.mockRestore();
+      vi.unstubAllGlobals();
+      expect(props.setSelection).toHaveBeenCalledExactlyOnceWith(selected(10, 11, 12));
+    });
+
+    it('selects the battlefield when neither the selection, focus nor pointer is in the hand', () => {
+      const { run, props } = setup({ selection: selected(10) });
+      outside.focus();
+      run('game.selectAllBattlefield');
+      expect(props.setSelection).toHaveBeenCalledExactlyOnceWith(selected(10, 11, 12));
+    });
   });
 
   it('starts the attach and draw-arrow picks from the selection', () => {
