@@ -113,11 +113,11 @@ function TargetPickBar({ pick }: { pick: Extract<PendingTarget, { kind: 'arrow' 
       <span
         data-testid="target-pick-bar"
         className={cx(
-          'pointer-events-auto flex flex-wrap items-center gap-1 rounded-ui-md',
+          'pointer-events-auto flex max-w-full flex-wrap items-center gap-1 rounded-ui-md',
           'border border-accent/70 bg-bg-surface/95 p-1 shadow-lg',
         )}
       >
-        <span className="flex h-7 items-center gap-2 px-2 text-[12px] font-medium text-text-primary">
+        <span className="flex h-7 min-w-0 max-w-full items-center gap-2 px-2 text-[12px] font-medium text-text-primary">
           <span data-testid="target-pick-prompt" className="truncate max-w-[440px]" title={label}>{label}</span>
           {progress && (
             <span data-testid="target-pick-progress" className="shrink-0 text-text-muted tabular-nums">
@@ -255,11 +255,10 @@ export default function ActionRail() {
       data-testid="action-rail"
       className={cx(
         // Floats over the board's bottom edge, directly above the hand tray (a sibling of the board, so the hand is
-        // never covered). Only as wide as its content, capped so it never reaches under the shared stack panel
-        // (172px + margin at the board's right edge, mirrored on the left to stay centred); only the items take
-        // pointer events. wrap-reverse stacks lines upward: the primary slot (combat, decisions) is first, so it owns
+        // never covered). Only as wide as its content; its cap and its place beside the shared stack panel depend on the
+        // board's width (.action-rail in Game.css). Only the items take pointer events. wrap-reverse stacks lines upward: the primary slot (combat, decisions) is first, so it owns
         // the bottom line; passive chips sit beside it when they fit, else wrap to a line above it, never below.
-        'action-rail pointer-events-none absolute bottom-1.5 left-1/2 z-20 flex w-max max-w-[min(calc(100%-23rem),60rem)]',
+        'action-rail pointer-events-none absolute bottom-1.5 left-1/2 z-20 flex w-max',
         '-translate-x-1/2 flex-wrap-reverse items-end justify-center gap-x-2 gap-y-1.5',
       )}
     >

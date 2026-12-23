@@ -1,5 +1,7 @@
+import { create } from '@bufbuild/protobuf';
 import { act, fireEvent, screen } from '@testing-library/react';
 import { games } from '@autotrice/data';
+import { Event_GameLogNotice_NoticeType, Event_GameLogNoticeSchema } from '@autotrice/sockatrice/generated';
 
 import { createMockWebClient, renderWithProviders } from '../../../../__test-utils__';
 import { buildSeatGameState, type SeatGameSpec } from '../../__test-utils__/seatFixtures';
@@ -225,6 +227,30 @@ describe('UndoResolveBanner', () => {
       fireEvent.mouseEnter(chip);
       expect(chip).not.toHaveAttribute('data-fading');
       expect(chip).toHaveClass('pointer-events-auto');
+    });
+
+    it.each([
+      ['hovered', (chip: HTMLElement) => fireEvent.mouseEnter(chip)],
+      ['focused', () => fireEvent.focus(screen.getByTestId('undo-resolve'))],
+    ])('times out the next chip after one was dismissed while %s', (_how, pause) => {
+      const { store } = renderBanner();
+      pause(screen.getByTestId('undo-resolve-chip'));
+      fireEvent.click(screen.getByRole('button', { name: 'Dismiss undo resolve' }));
+      expect(screen.queryByTestId('undo-resolve')).not.toBeInTheDocument();
+      act(() => {
+        store.dispatch(games.Actions.gameLogNotice({
+          gameId: 1,
+          playerId: 1,
+          noticeType: Event_GameLogNotice_NoticeType.CARD_RESOLVED,
+          details: create(Event_GameLogNoticeSchema, { cardName: 'Test Opt' }),
+          timeReceived: 1000,
+        }));
+      });
+      expect(screen.getByTestId('undo-resolve')).toBeInTheDocument();
+      act(() => {
+        vi.advanceTimersByTime(UNDO_CHIP_MS + 10);
+      });
+      expect(screen.queryByTestId('undo-resolve')).not.toBeInTheDocument();
     });
 
     it('keeps the partial-resolve warning past the timer', () => {

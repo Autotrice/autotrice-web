@@ -237,6 +237,27 @@
   display: none;
 }
 
+/* Up to 60rem, and on a wide board short of 23rem: the stack panel (172px plus margins) on the right, mirrored on the
+   left. A narrower board has no such room to spare, so there the rail takes up to 36rem (the combat card's cap). */
+.action-rail {
+  max-width: min(max(100% - 23rem, min(100% - 0.75rem, 36rem)), 60rem);
+}
+
+/* With the stack panel up, the rail always stays clear of it: centred on wide screens, else in the space on its left. */
+.game__board:has(> [data-testid='shared-stack']) > .action-rail {
+  max-width: min(100% - 23rem, 60rem);
+}
+
+@media (max-width: 1279px) {
+  .game__board:has(> [data-testid='shared-stack']) > .action-rail {
+    left: 0.375rem;
+    right: 12rem;
+    width: auto;
+    max-width: none;
+    transform: none;
+  }
+}
+
 /* A card that a zone-change flight is landing on stays hidden until the flight ends
    (CardFlightLayer), so the copy in the air is the only one seen. */
 [data-flight-landing] {

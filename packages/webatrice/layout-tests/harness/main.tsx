@@ -32,7 +32,8 @@ const railParam = query.get('rail');
 const rail = railParam === '1' ? 1 : railParam === '2' ? 2 : undefined;
 const counters = query.get('counters') === '1';
 const combatParam = query.get('combat');
-const combatMode: CombatMode | undefined = combatParam === 'attack' || combatParam === 'block' ? combatParam : undefined;
+const combatMode: CombatMode | undefined = combatParam === 'attack' || combatParam === 'block' || combatParam === 'unblocked'
+  ? combatParam : undefined;
 const sick = query.get('sick') === '1';
 const graveParam = query.get('grave');
 const handParam = query.get('hand');

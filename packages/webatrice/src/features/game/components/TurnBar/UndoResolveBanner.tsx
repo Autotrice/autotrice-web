@@ -86,9 +86,16 @@ export default function UndoResolveBanner({ inline = false }: { inline?: boolean
       remainingRef.current = Math.max(UNDO_MIN_RESUME_MS, remaining - (Date.now() - startedAt));
     };
   }, [timerKey, paused, expired]);
-  const showUndo = canUndo && expired !== lastResolve;
+  const enabled = gameId != null && automateCardEffects && started;
+  const showUndo = enabled && canUndo && expired !== lastResolve;
+  // A chip removed while hovered or focused sends no leave or blur, so the pause ends with it.
+  useEffect(() => {
+    if (!showUndo) {
+      setPaused(false);
+    }
+  }, [showUndo]);
 
-  if (gameId == null || !automateCardEffects || !started || (!showUndo && !hasPartialWarning)) {
+  if (!enabled || (!showUndo && !hasPartialWarning)) {
     return null;
   }
 
