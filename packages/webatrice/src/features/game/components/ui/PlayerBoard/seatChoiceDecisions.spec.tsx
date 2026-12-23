@@ -17,7 +17,7 @@ import manaText from '../RadialMenu/lands/ManaChoice.i18n.json';
 import HandSizeHoldDialog from './HandSizeHoldDialog';
 import type { ManaChoiceRequest } from './useLandTapMana';
 import type { TapAbilityChoiceRequest } from './useTapActivatedAbility';
-import { useSeatChoiceDecisions, type ManaChoiceHandlers, type TapAbilityHandlers } from './seatChoiceDecisions';
+import { slotRowsFor, useSeatChoiceDecisions, type ManaChoiceHandlers, type TapAbilityHandlers } from './seatChoiceDecisions';
 
 const added: HTMLElement[] = [];
 const BRIDGE = { current: null };
@@ -114,6 +114,13 @@ const color = (c: string) => item(NAMES[c]);
 const caption = () => screen.getAllByTestId('radial-menu-step-caption').at(-1)!;
 
 const FOUNTAIN: ManaChoiceRequest = { cardId: '10', cardName: 'Hallowed Fountain', options: ['W', 'U'], amount: 1 };
+
+describe('slotRowsFor', () => {
+  it('fits nine colour slots to a caption row and wraps the tenth', () => {
+    expect(slotRowsFor(9)).toBe(1);
+    expect(slotRowsFor(10)).toBe(2);
+  });
+});
 
 describe('mana and tap-ability questions in the card pop-out', () => {
   beforeEach(() => {

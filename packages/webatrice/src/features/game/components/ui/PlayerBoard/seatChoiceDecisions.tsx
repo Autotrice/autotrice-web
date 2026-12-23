@@ -70,8 +70,11 @@ function effectsOf(
 
 const toPip = (color: ManaColorCode): ManaCostPip => (color === 'C' ? { kind: 'colorless' } : { kind: 'color', color });
 
-/** Slots (24px, 4px apart) that fit one row of the 288px caption. */
-const SLOTS_PER_ROW = 10;
+/** Slots (24px, 4px apart) per caption row: about 266px is usable (288px less padding and border), so 9 fit (248px), not 10 (276px). */
+const SLOTS_PER_ROW = 9;
+
+/** How many rows `amount` colour slots wrap to in the caption. */
+export const slotRowsFor = (amount: number) => Math.max(1, Math.ceil(amount / SLOTS_PER_ROW));
 
 /** The picks so far, in order, with an empty place for each mana still to pick. Not clickable. */
 function pickSlots(picks: readonly ManaColorCode[], amount: number, label: string) {
@@ -157,7 +160,7 @@ export function manaChoiceStep(choice: ManaChoiceRequest, remaining: number, t: 
         : t('ManaChoice.title', { card });
     if (perMana) {
       captionExtra = pickSlots(picks, choice.amount, caption);
-      captionExtraRows = Math.ceil(choice.amount / SLOTS_PER_ROW);
+      captionExtraRows = slotRowsFor(choice.amount);
     }
     for (const color of choice.options) {
       const name = colorName(t, color);
