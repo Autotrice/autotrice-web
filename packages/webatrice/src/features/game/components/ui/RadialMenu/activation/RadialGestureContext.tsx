@@ -118,6 +118,7 @@ export function useRegisterRadialSource(source: RadialSource | null): void {
       options: (card: RadialCardRef) => sourceRef.current?.options(card) ?? null,
       ...(offering ? { deferred: {
         applies: (card: RadialCardRef) => sourceRef.current?.deferred?.applies(card) ?? false,
+        asksOnTap: (card: RadialCardRef) => sourceRef.current?.deferred?.asksOnTap?.(card) ?? true,
         get loadingLabel() {
           return sourceRef.current?.deferred?.loadingLabel ?? '';
         },
