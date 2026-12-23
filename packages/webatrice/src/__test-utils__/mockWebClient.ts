@@ -113,6 +113,7 @@ export function createMockWebClient() {
         resolveCard: vi.fn(),
         payCost: vi.fn(),
         activateAbility: vi.fn(),
+        tapForMana: vi.fn(),
         queryCardSupport: vi.fn(() => Promise.resolve(null)),
         undoResolve: vi.fn(),
         keepHandSize: vi.fn(),

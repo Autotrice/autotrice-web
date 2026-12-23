@@ -1,0 +1,277 @@
+// Guard for "same action, same result": tapping an untapped card from every entry point asks the same question on the
+// same card and sends the same commands, in every radial activation mode. A row that differs between entry points or
+// modes fails here; the double click is the one entry point that deliberately differs and is pinned on its own.
+
+import { act, fireEvent, screen, within } from '@testing-library/react';
+import { makeCard } from '@autotrice/data/testing';
+
+import { PREFERENCE_DEFAULTS } from '@app/types';
+import { usePreference } from '../../hooks/useSettings';
+import { lookupCard, lookupCards, lookupCardsCached } from '../../services/cards/catalog/lookup';
+import { createMockWebClient, renderWithProviders } from '../../__test-utils__';
+import {
+  buildSeatGameState,
+  cardEl,
+  chooseMenuPath,
+  openContextMenu,
+  type SeatGameSpec,
+} from './__test-utils__/seatFixtures';
+import { type SeatShortcutRegistry } from './components/ui/SeatShortcutsContext';
+import Game from './Game';
+
+const captured = vi.hoisted(() => ({ registry: null as SeatShortcutRegistry | null }));
+
+vi.mock('./components/ui/SeatShortcutsContext', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./components/ui/SeatShortcutsContext')>();
+  return {
+    ...actual,
+    createSeatShortcutRegistry: () => {
+      const registry = actual.createSeatShortcutRegistry();
+      captured.registry = registry;
+      return registry;
+    },
+  };
+});
+
+vi.mock('../../hooks/useSettings');
+
+vi.mock('../../services/cards/catalog/lookup', () => ({
+  lookupCard: vi.fn(),
+  lookupCards: vi.fn(),
+  lookupCardsCached: vi.fn(),
+  lookupCardsByIds: vi.fn(async () => new Map()),
+  fetchAllPrintings: vi.fn(async () => []),
+}));
+
+vi.mock('../../services/dexie/DexieDTOs/CardDTO', () => ({
+  CardDTO: { get: vi.fn(async () => ({ tablerow: { value: '1' }, prop: { value: { pt: { value: '2/2' } } } })) },
+}));
+
+interface Row {
+  name: string;
+  typeLine: string;
+  text?: string;
+  abilities?: Array<{ cost: string; text: string }>;
+  /** What the player is asked on the card, before anything is sent (null: nothing, the card taps at once). */
+  asks: string[] | null;
+  /** The commands sent by the tap alone. */
+  sends: string[];
+}
+
+const TAP_ASK = ['AbilityRadial.tap', 'AbilityRadial.chip'];
+
+const ROWS: Row[] = [
+  { name: 'Hallowed Fountain', asks: ['White', 'Blue'], sends: [], typeLine: 'Land — Plains Island' },
+  { name: 'Forest', asks: null, sends: ['tapForMana'], typeLine: 'Basic Land — Forest' },
+  {
+    name: 'Any Storage', asks: ['White', 'Blue', 'Black', 'Red', 'Green', 'Colorless'], sends: [],
+    typeLine: 'Land',
+    text: '{T}: Add {C}.\n{T}, Remove X storage counters from Any Storage: Add X mana of any one color.',
+  },
+  { name: 'Sol Ring', asks: null, sends: ['tapForMana'], typeLine: 'Artifact', text: '{T}: Add {C}{C}.' },
+  { name: 'Mystic Server', asks: null, sends: ['tapForMana'], typeLine: 'Artifact', text: '{T}: Add one mana of any type that a land you control could produce.' },
+  { name: 'Ashnod\'s Altar', asks: null, sends: ['tapForMana'], typeLine: 'Artifact', text: 'Sacrifice a creature: Add {C}{C}.' },
+  {
+    name: 'Prodigal Pyromancer', asks: TAP_ASK, sends: [],
+    typeLine: 'Creature — Human Wizard',
+    text: '{T}: Deal 1 damage to any target.',
+    abilities: [{ cost: 'T', text: 'Deal 1 damage to any target.' }],
+  },
+  {
+    name: 'Utility Land', asks: TAP_ASK, sends: [],
+    typeLine: 'Land',
+    text: '{T}: Add {C}.\n{T}: Draw a card.',
+    abilities: [{ cost: 'T', text: 'Draw a card.' }],
+  },
+  { name: 'Grizzly Bears', asks: null, sends: ['setCardAttr'], typeLine: 'Creature — Bear', text: '' },
+];
+
+const MODES = ['leftClick', 'rightDrag', 'middleDrag', 'off'] as const;
+type Mode = (typeof MODES)[number];
+
+type Entry = 'click' | 'shortcut' | 'contextMenu' | 'actionBar' | 'doubleClick';
+
+const CARD_ID = 10;
+
+function spec(row: Row): SeatGameSpec {
+  return {
+    localPlayerId: 1,
+    automateCardEffects: true,
+    server31: true,
+    seats: [
+      { playerId: 1, table: [makeCard({ id: CARD_ID, name: row.name, x: 0, y: 0 })], deckCount: 40 },
+      { playerId: 2, table: [], handCount: 5, deckCount: 33 },
+    ],
+  };
+}
+
+function setPrefs(mode: Mode, doubleClickToPlay: boolean) {
+  vi.mocked(usePreference).mockImplementation(((key: keyof typeof PREFERENCE_DEFAULTS) => {
+    if (key === 'radialActivationMode') {
+      return mode;
+    }
+    if (key === 'doubleClickToPlay') {
+      return doubleClickToPlay;
+    }
+    return PREFERENCE_DEFAULTS[key];
+  }) as typeof usePreference);
+}
+
+async function settle() {
+  for (let i = 0; i < 4; i++) {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+  }
+}
+
+function select(el: Element) {
+  act(() => {
+    fireEvent.pointerDown(el, { button: 0, clientX: 50, clientY: 50 });
+  });
+  act(() => {
+    fireEvent.pointerUp(window, { button: 0, clientX: 50, clientY: 50, ctrlKey: true });
+  });
+}
+
+function plainClick(el: Element) {
+  act(() => {
+    fireEvent.pointerDown(el, { button: 0, clientX: 50, clientY: 50 });
+  });
+  act(() => {
+    fireEvent.pointerUp(window, { button: 0, clientX: 50, clientY: 50 });
+  });
+}
+
+function sent(game: ReturnType<typeof createMockWebClient>['request']['game']) {
+  return Object.entries(game)
+    .filter(([method]) => !['queryValidTargets', 'queryCardSupport'].includes(method))
+    .flatMap(([method, fn]) =>
+      vi.isMockFunction(fn)
+        ? fn.mock.calls.map(([, params], index) => ({ order: fn.mock.invocationCallOrder[index], call: [method, params] }))
+        : [])
+    .sort((a, b) => a.order - b.order)
+    .map(({ call }) => call);
+}
+
+/** What the player is asked on the card: the menu's options (null when none is open). */
+function question(): string[] | null {
+  const menu = screen.queryByRole('menu');
+  if (!menu) {
+    return null;
+  }
+  return screen.queryAllByRole('menuitem').map((item) => item.getAttribute('aria-label') ?? item.textContent ?? '');
+}
+
+async function run(row: Row, mode: Mode, entry: Entry, after?: () => Promise<void> | void) {
+  setPrefs(mode, entry !== 'click');
+  const webClient = createMockWebClient();
+  const lookup = (async (inputs: Array<string | { name: string }>) =>
+    new Map(inputs.map((i) => {
+      const name = typeof i === 'string' ? i : i.name;
+      const r = ROWS.find((x) => x.name === name);
+      return [name, r
+        ? { found: true, source: 'scryfall', name, typeLine: r.typeLine, text: r.text, printings: [] }
+        : { found: false, source: 'unknown', name, printings: [] }];
+    }))) as never;
+  vi.mocked(lookupCards).mockImplementation(lookup);
+  vi.mocked(lookupCard).mockImplementation((async (name: string) => (await lookup([name])).get(name)) as never);
+  vi.mocked(lookupCardsCached).mockImplementation(lookup);
+  vi.mocked(webClient.request.game.queryCardSupport).mockImplementation((async (_id: number, args: { cardName: string }) => {
+    const found = ROWS.find((x) => x.name === args.cardName);
+    return {
+      status: 'automated',
+      reasons: [],
+      summary: '',
+      faceNames: [],
+      altCosts: [],
+      abilities: (found?.abilities ?? []).map((a, index) => ({
+        index, text: a.text, cost: a.cost, isManaAbility: false, isCycling: false, zone: 'table', abilityKey: '', automated: true, reason: '',
+      })),
+    };
+  }) as never);
+  const preloadedState = buildSeatGameState(spec(row));
+  preloadedState.games!.games![1]!.info.rulesCapabilities = 1n << 10n;
+  const utils = renderWithProviders(<Game />, { preloadedState, webClient });
+  await settle();
+  const el = cardEl(CARD_ID, 'battlefield');
+  if (entry === 'click') {
+    plainClick(el);
+  } else if (entry === 'doubleClick') {
+    plainClick(el);
+    act(() => {
+      fireEvent.doubleClick(el, { clientX: 50, clientY: 50 });
+    });
+  } else if (entry === 'contextMenu') {
+    openContextMenu(el);
+    chooseMenuPath('Tap / Untap');
+  } else if (entry === 'shortcut') {
+    select(el);
+    act(() => {
+      captured.registry!.run('game.tapCard');
+    });
+  } else {
+    select(el);
+    act(() => {
+      const bar = screen.getByRole('toolbar');
+      fireEvent.click(within(bar).getByRole('button', { name: 'PermanentActionBar.tap' }));
+    });
+  }
+  await settle();
+  await after?.();
+  const outcome = { question: question(), wire: sent(webClient.request.game) };
+  utils.unmount();
+  return outcome;
+}
+
+afterEach(() => {
+  captured.registry = null;
+  vi.mocked(usePreference).mockImplementation(
+    ((key: keyof typeof PREFERENCE_DEFAULTS) => PREFERENCE_DEFAULTS[key]) as typeof usePreference,
+  );
+});
+
+const ENTRIES: Entry[] = ['click', 'doubleClick', 'contextMenu', 'shortcut', 'actionBar'];
+
+describe('tapping an untapped card gives one result from every entry point and every activation mode', () => {
+  for (const row of ROWS) {
+    it(`${row.name}`, async () => {
+      for (const mode of MODES) {
+        for (const entry of ENTRIES) {
+          const outcome = await run(row, mode, entry);
+          expect({ row: row.name, mode, entry, question: outcome.question, wire: outcome.wire.map((c) => c[0]) }).toEqual({
+            row: row.name, mode, entry, question: row.asks, wire: row.sends,
+          });
+        }
+      }
+    }, 600000);
+  }
+});
+
+describe('the question asked for a tap', () => {
+  it('sends nothing on Escape, and the card stays untapped', async () => {
+    const row = ROWS[0];
+    for (const entry of ['contextMenu', 'shortcut', 'actionBar'] as Entry[]) {
+      const outcome = await run(row, 'off', entry, async () => {
+        act(() => {
+          fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+        });
+        await settle();
+      });
+      expect(outcome).toEqual({ question: null, wire: [] });
+    }
+  }, 120000);
+
+  it('taps for the picked colour only after the pick', async () => {
+    const row = ROWS[0];
+    for (const entry of ['contextMenu', 'shortcut', 'actionBar'] as Entry[]) {
+      const outcome = await run(row, 'rightDrag', entry, async () => {
+        act(() => {
+          fireEvent.click(screen.getByRole('menuitem', { name: 'White' }));
+        });
+        await settle();
+      });
+      expect(outcome.wire.map((c) => c[0])).toEqual(['tapForMana']);
+    }
+  }, 120000);
+});

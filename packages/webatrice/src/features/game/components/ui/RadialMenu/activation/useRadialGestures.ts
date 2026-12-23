@@ -433,13 +433,15 @@ export function useRadialGestures({
     if (!on || blocked?.() || menuTapRef.current) {
       return false;
     }
-    const element = [...document.querySelectorAll(
+    const candidates = [...document.querySelectorAll(
       `[data-card-id="${CSS.escape(String(card.cardId))}"][data-card-owner="${CSS.escape(String(card.playerId))}"]`
       + `[data-card-zone="${CSS.escape(card.zone)}"]`,
-    )].find((el) => {
+    )].filter((el) => el.isConnected && !el.closest(RING_SELECTOR));
+    // A laid-out copy is the one to point at; a copy with no layout still answers (the menu anchors where it can).
+    const element = candidates.find((el) => {
       const { width, height } = el.getBoundingClientRect();
-      return el.isConnected && width > 0 && height > 0 && !el.closest(RING_SELECTOR);
-    });
+      return width > 0 && height > 0;
+    }) ?? candidates[0];
     if (!element || getSession()?.required) {
       return false;
     }
