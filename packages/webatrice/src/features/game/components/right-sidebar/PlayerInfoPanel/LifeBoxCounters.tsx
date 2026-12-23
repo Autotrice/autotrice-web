@@ -1,6 +1,6 @@
 import {
   useEffect, useLayoutEffect, useRef, useState,
-  type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent, type ReactNode, type RefObject,
+  type CSSProperties, type MouseEvent, type ReactNode, type RefObject,
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -218,13 +218,6 @@ export default function LifeBoxCounters({
   }, [open]);
 
   const stop = (e: MouseEvent) => e.stopPropagation();
-  // React events bubble through the portal to the life box, which turns Enter/arrows into life edits.
-  // Escape is left alone: the escape stack listens on window.
-  const stopKey = (e: ReactKeyboardEvent) => {
-    if (e.key !== 'Escape') {
-      e.stopPropagation();
-    }
-  };
   const counterLabel = (name: string) => {
     const key = KNOWN_COUNTER_LABEL_KEYS[name.toLowerCase()];
     return key ? t(key) : name;
@@ -274,7 +267,6 @@ export default function LifeBoxCounters({
       role="dialog"
       aria-label={t('LifeBoxCounters.open', { name })}
       data-testid="lifebox-counters-popout"
-      onKeyDown={stopKey}
       className={cx(
         'fixed z-[60] flex flex-col gap-[0.5em] overflow-y-auto rounded-ui border border-border-subtle',
         'bg-bg-surface p-[0.5em] text-text-primary shadow-lg',
@@ -390,7 +382,7 @@ export default function LifeBoxCounters({
   if (active.length === 0) {
     // Nothing to show: no strip (takes no height), just a corner toggle so the pop-out stays reachable.
     return (
-      <div onClick={stop} onContextMenu={stop} onKeyDown={stopKey} data-testid="lifebox-summary">
+      <div onClick={stop} onContextMenu={stop} data-testid="lifebox-summary">
         <button
           {...toggleProps}
           className={cx(
@@ -410,7 +402,6 @@ export default function LifeBoxCounters({
       className="pointer-events-auto relative z-10 flex items-stretch divide-x divide-white/15 bg-bg-base/35 text-[0.72em]"
       onClick={stop}
       onContextMenu={stop}
-      onKeyDown={stopKey}
       data-testid="lifebox-summary"
     >
       {shown.map((s) => (

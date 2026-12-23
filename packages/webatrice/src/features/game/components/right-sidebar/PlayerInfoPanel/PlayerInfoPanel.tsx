@@ -423,6 +423,10 @@ export default function PlayerInfoPanel() {
             aria-valuenow={isSelf ? life : undefined}
             title={isSelf ? t('PlayerInfoPanel.lifeHint') : undefined}
             onKeyDown={(e) => {
+              // Keys from the counter strip and its portalled pop-out bubble here; only the life box's own keys edit life.
+              if (e.target !== e.currentTarget) {
+                return;
+              }
               if (e.key === 'Enter' && NO_MODIFIERS(e) && pickArrowAt(e.currentTarget)) {
                 e.preventDefault();
                 return;
