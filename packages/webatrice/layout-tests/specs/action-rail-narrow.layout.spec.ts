@@ -87,3 +87,91 @@ for (const viewport of VIEWPORTS) {
     }
   });
 }
+
+const TABLET_COLLAPSE_VIEWPORTS = [
+  { name: 'iPad Air portrait', width: 820, height: 1180 },
+  { name: 'iPad Air landscape', width: 1180, height: 820 },
+];
+
+test.describe('tablet combat bar collapse', () => {
+  for (const viewport of TABLET_COLLAPSE_VIEWPORTS) {
+    test.describe(`${viewport.name} ${viewport.width}x${viewport.height}`, () => {
+      test.use({ viewport: { width: viewport.width, height: viewport.height }, hasTouch: true });
+
+      for (const combat of ['attack', 'block'] as const) {
+        test(`combat=${combat}: collapse toggle is touch-sized and clears bottom-row lands`, async ({ page }) => {
+          await openHarness(page, { players: 4, combat, stack: true });
+          await settle(page);
+
+          const bar = page.getByTestId('combat-bar');
+          const toggle = page.getByTestId('combat-collapse-toggle');
+          const expandedToggleBox = (await toggle.boundingBox())!;
+          expect(expandedToggleBox.width).toBeGreaterThanOrEqual(40);
+          expect(expandedToggleBox.height).toBeGreaterThanOrEqual(40);
+          expect(await unusable(page, 'combat-collapse-toggle')).toEqual([]);
+
+          await toggle.click();
+          await expect(bar).toHaveAttribute('data-collapsed', 'true');
+          await expect(page.getByTestId('combat-bar-detail')).toBeHidden();
+          await expect(page.getByTestId('combat-collapsed-summary')).toBeVisible();
+
+          const collapsedToggleBox = (await page.getByTestId('combat-collapse-toggle').boundingBox())!;
+          expect(collapsedToggleBox.height).toBeGreaterThanOrEqual(40);
+          const collapsedBarBox = (await bar.boundingBox())!;
+          expect(collapsedBarBox.height).toBeLessThanOrEqual(54);
+
+          await expectStackClear(page);
+          expect(await overlap(page, 'combat-bar', 'board-tray-seat')).toBe(false);
+
+          const landCheck = await page.evaluate(() => {
+            const railEl = document.querySelector('[data-testid="action-rail"]')!;
+            const ownCards = [...document.querySelectorAll('[data-card][data-zone="battlefield"][data-card-owner="1"]')];
+            const cardMetrics = ownCards.map((el) => {
+              const r = el.getBoundingClientRect();
+              return { el, r, cy: r.top + r.height / 2 };
+            });
+            const maxCy = Math.max(...cardMetrics.map((m) => m.cy));
+            const bottomRow = cardMetrics.filter((m) => m.cy >= maxCy - Math.max(m.r.height * 0.45, 24));
+            const blockedByRail: string[] = [];
+            const describe = (el: Element | null) => (el as HTMLElement | null)?.dataset.testid ?? el?.className ?? 'nothing';
+            for (const { el, r } of bottomRow) {
+              const xs = [0.2, 0.35, 0.5, 0.65, 0.8].map((t) => r.left + r.width * t);
+              const ys = [0.2, 0.35, 0.5, 0.65, 0.8].map((t) => r.top + r.height * t);
+              let hasClearPoint = false;
+              let hitRail = false;
+              const hits = new Set<string>();
+              for (const x of xs) {
+                for (const y of ys) {
+                  const hit = document.elementFromPoint(x, y);
+                  if (el.contains(hit)) {
+                    hasClearPoint = true;
+                    break;
+                  }
+                  if (railEl.contains(hit)) {
+                    hitRail = true;
+                  }
+                  hits.add(describe(hit));
+                }
+                if (hasClearPoint) {
+                  break;
+                }
+              }
+              if (!hasClearPoint && hitRail) {
+                const label = el.getAttribute('aria-label') ?? el.getAttribute('data-card-id') ?? 'card';
+                blockedByRail.push(`${label} covered by ${[...hits].join(', ')}`);
+              }
+            }
+            return { bottomRowCount: bottomRow.length, blockedByRail };
+          });
+
+          expect(landCheck.bottomRowCount, 'found Alex bottom-row lands').toBeGreaterThanOrEqual(6);
+          expect(landCheck.blockedByRail, 'bottom-row lands stay tappable when collapsed').toEqual([]);
+
+          await page.getByTestId('combat-collapse-toggle').click();
+          await expect(bar).not.toHaveAttribute('data-collapsed');
+          await expect(page.getByTestId('combat-bar-detail')).toBeVisible();
+        });
+      }
+    });
+  }
+});
