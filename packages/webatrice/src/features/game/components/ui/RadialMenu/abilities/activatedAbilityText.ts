@@ -14,6 +14,9 @@ const COST_PART = new RegExp(
 /** Keyword abilities the server activates from the battlefield, written without a colon. */
 const COSTED_KEYWORD = /^\s*(?:equip|fortify|reconfigure|crew|saddle|station|outlast|level up|boast)\b/i;
 
+/** Costed keywords whose cost taps the card itself (outlast is "{cost}, {T}"). */
+const TAP_KEYWORD = /^\s*outlast\b/i;
+
 /** Whether one line of rules text is a non-mana activated ability (`cost: effect`, or a costed keyword). */
 function lineIsActivatedAbility(line: string): boolean {
   if (COSTED_KEYWORD.test(line)) {
@@ -37,10 +40,22 @@ function lineIsActivatedAbility(line: string): boolean {
  * candidate. Every face of a multi-face card counts, since the showing face is not always the one the text is under.
  */
 export function mayHaveActivatedAbility(meta: SeatCardMeta | undefined): boolean {
+  return someLine(meta, lineIsActivatedAbility);
+}
+
+/**
+ * The same guess for an ability that taps the permanent itself (`{T}` in its cost): the only kind that makes "tap this
+ * card" a choice. Equipment or a "{2}: ..." permanent has none, so tapping it asks nothing.
+ */
+export function mayHaveTapAbility(meta: SeatCardMeta | undefined): boolean {
+  return someLine(meta, (line) => lineIsActivatedAbility(line)
+    && (TAP_KEYWORD.test(line) || /\{T\}/i.test(line.slice(0, Math.max(line.indexOf(':'), 0)))));
+}
+
+function someLine(meta: SeatCardMeta | undefined, test: (line: string) => boolean): boolean {
   if (!meta) {
     return false;
   }
   const texts = [meta.text, ...(meta.faces?.map((face) => face.text) ?? [])];
-  return texts.some((text) => !!text
-    && stripReminderAndQuotedText(text).split('\n').some(lineIsActivatedAbility));
+  return texts.some((text) => !!text && stripReminderAndQuotedText(text).split('\n').some(test));
 }
