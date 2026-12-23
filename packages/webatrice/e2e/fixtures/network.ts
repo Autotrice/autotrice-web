@@ -35,11 +35,6 @@ const CARD_IMAGE_SVG =
   '<rect x="20" y="20" width="448" height="640" rx="12" fill="none" stroke="#8a8aa3" stroke-width="4"/>' +
   '</svg>';
 
-const SYMBOL_SVG =
-  '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">' +
-  '<circle cx="50" cy="50" r="50" fill="#c9c5bd"/>' +
-  '</svg>';
-
 type ScryfallFixture = { id: string; name: string; set?: string; collector_number?: string };
 const SCRYFALL_CARDS: ScryfallFixture[] = ['forest.json', 'castle-ardenvale.json', 'human-token.json', 'taiga.json'].map((file) =>
   JSON.parse(readFileSync(resolve(__dirname, 'scryfall', file), 'utf8')),
@@ -160,9 +155,6 @@ function stubFor(url: URL, method: string, postData: string | null): Parameters<
   }
   if (url.hostname === 'fonts.googleapis.com') {
     return { status: 200, contentType: 'text/css', body: '' };
-  }
-  if (url.hostname === 'svgs.scryfall.io') {
-    return { status: 200, contentType: 'image/svg+xml', body: SYMBOL_SVG };
   }
   if (SCRYFALL_IMAGE_HOSTS.has(url.hostname)) {
     return { status: 200, contentType: 'image/svg+xml', body: CARD_IMAGE_SVG };
