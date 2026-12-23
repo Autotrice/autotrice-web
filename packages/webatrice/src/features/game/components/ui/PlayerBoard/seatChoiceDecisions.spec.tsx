@@ -10,6 +10,7 @@ import { renderWithProviders, testI18n } from '../../../../../__test-utils__/ren
 import { buildSeatGameState } from '../../../__test-utils__/seatFixtures';
 import { DecisionDockProvider, useDecisionDockClaim } from '../../ActionRail/DecisionDock';
 import { GameIdProvider } from '../GameIdContext';
+import { PendingTargetProvider } from '../PendingTargetContext';
 import { RadialGestureProvider } from '../RadialMenu/activation/RadialGestureContext';
 import landText from '../RadialMenu/lands/LandRadialMana.i18n.json';
 import manaText from '../RadialMenu/lands/ManaChoice.i18n.json';
@@ -69,34 +70,38 @@ function CostPanel() {
   return null;
 }
 
-function Harness({ props, costPanel = false }: { props: Props; costPanel?: boolean }) {
+function Harness({ props, costPanel = false, picking = false }: { props: Props; costPanel?: boolean; picking?: boolean }) {
   return (
     <MotionConfig reducedMotion="always">
-      <GameIdProvider value={1}>
-        <DecisionDockProvider>
-          <RadialGestureProvider enabled blocked={false} bridge={BRIDGE}>
-            <Seat {...props} />
-            {costPanel && <CostPanel />}
-          </RadialGestureProvider>
-        </DecisionDockProvider>
-      </GameIdProvider>
+      <PendingTargetProvider value={picking ? ({ pending: { kind: 'test' } } as never) : null}>
+        <GameIdProvider value={1}>
+          <DecisionDockProvider>
+            <RadialGestureProvider enabled blocked={false} bridge={BRIDGE}>
+              <Seat {...props} />
+              {costPanel && <CostPanel />}
+            </RadialGestureProvider>
+          </DecisionDockProvider>
+        </GameIdProvider>
+      </PendingTargetProvider>
     </MotionConfig>
   );
 }
 
-function setup(props: Props, costPanel = false) {
+function setup(props: Props, costPanel = false, picking = false) {
   const preloadedState = buildSeatGameState({
     localPlayerId: 1,
     seats: [{ playerId: 1, name: 'Alice' }, { playerId: 2, name: 'Bob' }],
     automateCardEffects: true,
   });
-  const utils = renderWithProviders(<Harness props={props} costPanel={costPanel} />, {
+  const utils = renderWithProviders(<Harness props={props} costPanel={costPanel} picking={picking} />, {
     preloadedState,
     webClient: createMockWebClient(),
   });
   return {
     ...utils,
-    update: (next: Props, panel = costPanel) => utils.rerender(<Harness props={next} costPanel={panel} />),
+    update: (next: Props, panel = costPanel, pick = picking) => utils.rerender(
+      <Harness props={next} costPanel={panel} picking={pick} />,
+    ),
   };
 }
 
@@ -410,6 +415,62 @@ describe('mana and tap-ability questions in the card pop-out', () => {
     expect(caption()).toHaveTextContent('1/2');
     key('g');
     expect(handlers.onChoose).toHaveBeenCalledWith('G');
+  });
+
+  it('is hidden while a target pick is pending, answers nothing, and returns once the pick ends', () => {
+    const handlers = manaHandlers();
+    const view = setup({ mana: FOUNTAIN, handlers }, false, true);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    key('w');
+    expect(handlers.onChoose).not.toHaveBeenCalled();
+    view.update({ mana: FOUNTAIN, handlers }, false, false);
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+    view.update({ mana: FOUNTAIN, handlers }, false, true);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    view.update({ mana: FOUNTAIN, handlers }, false, false);
+    key('w');
+    expect(handlers.onChoose).toHaveBeenCalledWith('W');
+  });
+
+  it('holds a tap ability question behind the cost panel and returns it afterwards', () => {
+    const th = tapHandlers();
+    const tap: TapAbilityChoiceRequest = {
+      cardId: 10, cardName: 'Ability Card',
+      abilities: [{
+        index: 0, text: 'Draw', cost: 'T', isManaAbility: false, isCycling: false,
+        zone: 'table', abilityKey: '', automated: true, reason: '',
+      }],
+    };
+    const view = setup({ tap, tapHandlers: th }, true);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    key('s');
+    expect(th.onDismiss).not.toHaveBeenCalled();
+    view.update({ tap, tapHandlers: th }, false);
+    expect(caption()).toHaveTextContent('Ability Card');
+  });
+
+  it('after a colour pick the seat moves on and the same question is never shown twice', async () => {
+    const handlers = manaHandlers();
+    const later = () => act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    const first: ManaChoiceRequest = {
+      cardId: '10', cardName: 'Combo Storage', options: ['B', 'G'], amount: 2, combination: true, picks: [],
+    };
+    const view = setup({ mana: first, handlers });
+    fireEvent.click(color('B'));
+    // The seat takes the pick in the same step: the next request carries it.
+    view.update({ mana: { ...first, picks: ['B'] }, handlers });
+    await later();
+    expect(screen.getAllByRole('menu')).toHaveLength(1);
+    expect(within(caption()).getAllByTestId(/^mana-slot-/).map((s) => s.getAttribute('data-color') ?? 'empty'))
+      .toEqual(['B', 'empty']);
+    fireEvent.click(color('G'));
+    view.update({ mana: null, handlers });
+    await later();
+    await later();
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(handlers.onChoose.mock.calls).toEqual([['B'], ['G']]);
   });
 
   describe('when the source card is not on screen', () => {
