@@ -2,7 +2,7 @@
   "name": "webatrice-mono-repo",
   "version": "0.0.0",
   "private": true,
-  "license": "GPL-2.0-or-later",
+  "license": "GPL-2.0-only",
   "packageManager": "npm@10.9.4",
   "workspaces": [
     "packages/*"

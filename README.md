@@ -98,7 +98,7 @@ Don't edit generated outputs by hand:
 - Title the PR, and write commit subjects, as [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): summary`, for example `feat(game): show the opening hand dialog` or `fix(decks): keep foil on import`. PRs are squash-merged, so the title becomes the commit, and release versions are derived from these commits. See [docs/releasing.md](docs/releasing.md#commit-messages).
 - Verify `typecheck`, `lint`, `i18n:check`, and Vitest specs before opening a PR.
 - Commits and PRs must not include AI `Co-authored-by` or `Generated with` attribution lines (enforced by [.github/workflows/no-agent-attribution.yml](.github/workflows/no-agent-attribution.yml)).
-- Licensed under GPL-2.0-or-later (see [LICENSE](LICENSE)). Autotrice Web is a fork of [tasogare-digitalily/webatrice](https://github.com/tasogare-digitalily/webatrice), itself derived from [Cockatrice/Webatrice](https://github.com/Cockatrice/Webatrice).
+- Licensed under GPL-2.0-only (see [LICENSE](LICENSE)). Autotrice Web is a fork of [tasogare-digitalily/webatrice](https://github.com/tasogare-digitalily/webatrice), itself derived from [Cockatrice/Webatrice](https://github.com/Cockatrice/Webatrice).
 
 ## Legal
 
