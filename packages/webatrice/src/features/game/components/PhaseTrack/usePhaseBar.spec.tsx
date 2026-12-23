@@ -11,7 +11,7 @@ import {
 } from '@autotrice/data/testing';
 
 import { makeReduxWebClientHookWrapper } from '../../../../__test-utils__/makeHookWrapper';
-import { setHandSizeHoldMinimised, useHandSizeHoldMinimised } from '../../hooks/handSizeHoldStore';
+import { getHandSizeHoldRestoreRequests } from '../../hooks/handSizeHoldStore';
 import { usePhaseBar } from './usePhaseBar';
 
 const hoisted = vi.hoisted(() => ({ pushToast: vi.fn() }));
@@ -123,15 +123,13 @@ describe('usePhaseBar', () => {
   it('handlePass and handlePassAndUntap do nothing while the local hand-size hold is active, and restore the dialog', () => {
     const gamesState = stateWith();
     gamesState.games[1].handSizeAlert = { playerId: 1, count: 9, limit: 7, timeReceived: 1000 };
-    setHandSizeHoldMinimised(1, 1000, true);
+    const before = getHandSizeHoldRestoreRequests(1);
     const { result, webClient } = setup({ gamesState });
-    const minimised = renderHook(() => useHandSizeHoldMinimised(1, 1000));
-    expect(minimised.result.current).toBe(true);
 
     act(() => {
       result.current.handlePass();
     });
-    expect(minimised.result.current).toBe(false);
+    expect(getHandSizeHoldRestoreRequests(1)).toBe(before + 1);
     act(() => {
       expect(result.current.handlePassAndUntap('wrap-request')).toBeUndefined();
     });

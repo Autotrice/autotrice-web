@@ -84,7 +84,7 @@ import {
   type SeatShortcutRegistry,
 } from '../components/ui/SeatShortcutsContext';
 import { useGameShortcuts } from './useGameShortcuts';
-import { isHandSizeHoldMinimised, setHandSizeHoldMinimised } from './handSizeHoldStore';
+import { getHandSizeHoldRestoreRequests } from './handSizeHoldStore';
 
 interface SetupOpts {
   started?: boolean;
@@ -287,14 +287,14 @@ describe('useGameShortcuts', () => {
   });
 
   it('does not send nextTurn again while the local player is held at cleanup, and restores the dialog', () => {
-    setHandSizeHoldMinimised(1, 1000, true);
+    const before = getHandSizeHoldRestoreRequests(1);
     const { webClient } = setup({ handSizeHold: true });
 
     fire('game.endTurn');
     fire('game.endTurn');
 
     expect(webClient.request.game.nextTurn).not.toHaveBeenCalled();
-    expect(isHandSizeHoldMinimised(1, 1000)).toBe(false);
+    expect(getHandSizeHoldRestoreRequests(1)).toBe(before + 2);
   });
 
   it('still sends the draw and warns when the library is empty', () => {

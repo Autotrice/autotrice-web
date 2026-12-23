@@ -4,7 +4,8 @@ import { games } from '@autotrice/data';
 import { createMockWebClient, renderWithProviders } from '../../../../../__test-utils__';
 import { buildSeatGameState, type SeatGameSpec } from '../../../__test-utils__/seatFixtures';
 import { GameIdProvider } from '../GameIdContext';
-import { registerEscape } from '../../../hooks/escapeStack';
+import { ESCAPE_SELECTION, registerEscape } from '../../../hooks/escapeStack';
+import { requestHandSizeHoldRestore } from '../../../hooks/handSizeHoldStore';
 import HandSizeHoldDialog from './HandSizeHoldDialog';
 
 const SPEC: SeatGameSpec = {
@@ -45,7 +46,7 @@ describe('HandSizeHoldDialog', () => {
   it('shows nothing when another player is held, or when there is no hold', () => {
     const other = renderDialog({ playerId: 2, count: 9, limit: 7 });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('hand-size-hold-chip')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('popup-minimised-chip')).not.toBeInTheDocument();
     other.unmount();
     renderDialog(undefined);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -59,14 +60,14 @@ describe('HandSizeHoldDialog', () => {
 
   it('View board and Escape minimise to a chip that restores on click, without clearing the hold', () => {
     const { store } = renderDialog({ playerId: 1, count: 9, limit: 7 });
-    fireEvent.click(screen.getByRole('button', { name: 'View board' }));
+    fireEvent.click(screen.getByRole('button', { name: 'MinimisablePopup.viewBoard' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByTestId('hand-size-hold-chip'));
+    fireEvent.click(screen.getByTestId('popup-minimised-chip'));
     expect(screen.getByRole('dialog')).toBeInTheDocument();
 
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.getByTestId('hand-size-hold-chip')).toHaveTextContent('discard 2 cards');
+    expect(screen.getByTestId('popup-minimised-chip')).toHaveTextContent('discard 2 cards');
     expect(games.Selectors.getHandSizeAlert(store.getState(), 1)).toBeDefined();
   });
 
@@ -81,17 +82,40 @@ describe('HandSizeHoldDialog', () => {
     unregister();
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.getByTestId('hand-size-hold-chip')).toBeInTheDocument();
+    expect(screen.getByTestId('popup-minimised-chip')).toBeInTheDocument();
   });
 
-  it('does not take Escape while minimised', () => {
+  it('Escape on the chip restores the pop-up, but anything above it takes the key first', () => {
     renderDialog({ playerId: 1, count: 9, limit: 7 });
-    fireEvent.click(screen.getByRole('button', { name: 'View board' }));
-    const lower = vi.fn(() => true);
-    const unregister = registerEscape(1, lower);
+    fireEvent.click(screen.getByRole('button', { name: 'MinimisablePopup.viewBoard' }));
+    const higher = vi.fn(() => true);
+    const unregister = registerEscape(ESCAPE_SELECTION, higher);
     fireEvent.keyDown(window, { key: 'Escape' });
-    expect(lower).toHaveBeenCalledTimes(1);
+    expect(higher).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     unregister();
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('restores when a blocked pass asks for it', () => {
+    renderDialog({ playerId: 1, count: 9, limit: 7 });
+    fireEvent.click(screen.getByRole('button', { name: 'MinimisablePopup.viewBoard' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    act(() => {
+      requestHandSizeHoldRestore(1);
+    });
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.queryByTestId('popup-minimised-chip')).not.toBeInTheDocument();
+  });
+
+  it('lets clicks through to the hand while open and has no dimming backdrop', () => {
+    renderDialog({ playerId: 1, count: 9, limit: 7 });
+    const wrapper = screen.getByTestId('hand-size-hold-dialog');
+    expect(wrapper).toHaveClass('pointer-events-none');
+    expect(wrapper.className).not.toMatch(/bg-/);
+    expect(screen.getByRole('dialog')).toHaveClass('pointer-events-auto');
   });
 
   it('words itself without the limit or the discard count when the limit is unknown', () => {
@@ -99,8 +123,8 @@ describe('HandSizeHoldDialog', () => {
     const dialog = screen.getByRole('dialog');
     expect(dialog).toHaveTextContent('You hold 9 cards, over your hand size limit. Discard down to continue.');
     expect(dialog).not.toHaveTextContent('limit of');
-    fireEvent.click(screen.getByRole('button', { name: 'View board' }));
-    expect(screen.getByTestId('hand-size-hold-chip')).toHaveTextContent('Hand size: discard down');
+    fireEvent.click(screen.getByRole('button', { name: 'MinimisablePopup.viewBoard' }));
+    expect(screen.getByTestId('popup-minimised-chip')).toHaveTextContent('Hand size: discard down');
   });
 
   it('disables Keep after the first click so it cannot double-fire, and re-enables on a new notice', () => {

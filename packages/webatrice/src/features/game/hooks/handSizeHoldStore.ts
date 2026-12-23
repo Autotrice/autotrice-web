@@ -1,14 +1,12 @@
 import { useSyncExternalStore } from 'react';
 
 /**
- * Which hand-size hold the local player minimised, as the hold's `timeReceived` per game. Keyed on the notice's
- * time so a new notice (a later turn's hold) opens expanded again without any reset. Shared so a blocked
- * pass-turn can restore the dialog from outside it.
+ * Restore requests for the hand-size hold pop-up, counted per game. The pop-up's minimise state belongs to the
+ * shared `usePopupMinimise`; a blocked pass-turn cannot reach it from outside, so it bumps this counter and the
+ * pop-up restores itself when the count changes.
  */
-const minimisedByGame = new Map<number, number>();
+const requestsByGame = new Map<number, number>();
 const listeners = new Set<() => void>();
-
-const notify = () => listeners.forEach((listener) => listener());
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
@@ -17,25 +15,15 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
-export function setHandSizeHoldMinimised(gameId: number, timeReceived: number, minimised: boolean): void {
-  const current = minimisedByGame.get(gameId);
-  if (minimised) {
-    if (current === timeReceived) {
-      return;
-    }
-    minimisedByGame.set(gameId, timeReceived);
-  } else if (current !== undefined) {
-    minimisedByGame.delete(gameId);
-  } else {
-    return;
-  }
-  notify();
+export function requestHandSizeHoldRestore(gameId: number): void {
+  requestsByGame.set(gameId, (requestsByGame.get(gameId) ?? 0) + 1);
+  listeners.forEach((listener) => listener());
 }
 
-export function isHandSizeHoldMinimised(gameId: number, timeReceived: number): boolean {
-  return minimisedByGame.get(gameId) === timeReceived;
+export function getHandSizeHoldRestoreRequests(gameId: number): number {
+  return requestsByGame.get(gameId) ?? 0;
 }
 
-export function useHandSizeHoldMinimised(gameId: number, timeReceived: number): boolean {
-  return useSyncExternalStore(subscribe, () => isHandSizeHoldMinimised(gameId, timeReceived));
+export function useHandSizeHoldRestoreRequests(gameId: number): number {
+  return useSyncExternalStore(subscribe, () => getHandSizeHoldRestoreRequests(gameId));
 }

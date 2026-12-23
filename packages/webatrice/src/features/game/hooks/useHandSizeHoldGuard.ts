@@ -3,12 +3,12 @@ import { useStore } from 'react-redux';
 import { games } from '@autotrice/data';
 import type { RootState } from '@app/store';
 
-import { setHandSizeHoldMinimised } from './handSizeHoldStore';
+import { requestHandSizeHoldRestore } from './handSizeHoldStore';
 
 /**
  * Gate for every client path that sends `nextTurn`. While the server holds the local player's turn at cleanup
  * (`handSizeAlert`), another pass is a repeat the server would only answer again with the same hold, so the
- * returned function swallows it, restores the dialog if it was minimised, and returns true. Reads the store at
+ * returned function swallows it, asks the pop-up to restore if it was minimised, and returns true. Reads the store at
  * call time, so a held key's repeats see the live hold.
  */
 export function useHandSizeHoldGuard(gameId: number | undefined): () => boolean {
@@ -22,7 +22,7 @@ export function useHandSizeHoldGuard(gameId: number | undefined): () => boolean 
     if (!alert || alert.playerId !== games.Selectors.getLocalPlayerId(state, gameId)) {
       return false;
     }
-    setHandSizeHoldMinimised(gameId, alert.timeReceived, false);
+    requestHandSizeHoldRestore(gameId);
     return true;
   }, [store, gameId]);
 }
