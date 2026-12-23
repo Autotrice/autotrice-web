@@ -323,15 +323,15 @@ function RadialMenuPopOut<TCard>({ session, controller, label, backLabel }: Radi
             <span
               data-testid="radial-menu-chip-text"
               className="min-w-0 flex-1 break-words text-xs text-text-primary"
-              // Two lines at rest; the highlighted chip shows all of its text.
+              // One line at rest; the highlighted chip shows all of its text.
               style={isActive ? undefined : {
                 display: '-webkit-box',
                 WebkitBoxOrient: 'vertical',
-                WebkitLineClamp: 2,
+                WebkitLineClamp: 1,
                 overflow: 'hidden',
               }}
             >
-              {reason ?? option.label}
+              {reason ?? option.text ?? option.label}
             </span>
           </motion.div>
         );

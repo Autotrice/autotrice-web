@@ -400,13 +400,13 @@ describe('RadialMenu pop-out', () => {
     expect(screen.getByRole('menu')).toHaveAttribute('data-chips', 'right');
   });
 
-  it('wraps a chip to two lines at rest and shows all of it when highlighted, never abbreviating', () => {
+  it('keeps a chip to one line at rest and shows all of it when highlighted, never abbreviating', () => {
     const long = 'Whenever a creature enters under your control, you may pay {2}. If you do, draw a card and lose 1 life.';
     setup();
     open({ id: 'creature', colors: [], abilities: [long, 'Short'] });
     const text = () => screen.getAllByTestId('radial-menu-chip-text')[0];
     expect(text()).toHaveTextContent(long);
-    expect(text().style.webkitLineClamp).toBe('2');
+    expect(text().style.webkitLineClamp).toBe('1');
     expect(screen.getAllByRole('menuitem')[0].style.maxWidth).toBe(`${RADIAL_CHIP_WIDTH}px`);
     act(() => controller.highlight(0));
     expect(text()).toHaveTextContent(long);

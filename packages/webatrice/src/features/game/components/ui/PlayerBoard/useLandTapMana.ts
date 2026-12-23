@@ -771,6 +771,23 @@ export function useLandTapMana({
     [serverMana, isSelf, payCostsAutomatically, routesToServer, tapByClient, sendServerTap, serverManaSources],
   );
 
+  /**
+   * Taps one card for mana on the server whatever the client thinks it makes: the ability pop-out's chip for a mana
+   * ability with a sacrifice cost (Ashnod's Altar). Sent as `onTapCards` sends it (ability -1, every mana ability the
+   * card has is weighed), so the server's `needs_choice` + `sacrifice_candidates` opens the sacrifice picker. Returns
+   * false when the server is not tapping for this seat (automation or payment off), and nothing is sent.
+   */
+  const tapServerMana = useCallback(
+    (card: BattlefieldCardViewModel, abilityKey?: string): boolean => {
+      if (!serverMana || !isSelf || !payCostsAutomatically || card.faceDown || !Number.isFinite(Number(card.id))) {
+        return false;
+      }
+      sendServerTap(serverMana, card, -1, undefined, undefined, abilityKey || serverManaSources?.get(card.name));
+      return true;
+    },
+    [serverMana, isSelf, payCostsAutomatically, sendServerTap, serverManaSources],
+  );
+
   const activeChoice = queue[0] ?? null;
 
   // A server choice the player skips leaves the land tapped with no mana, as a skipped client choice does.
@@ -1010,6 +1027,7 @@ export function useLandTapMana({
   return {
     onTapCards,
     tapForPick,
+    tapServerMana,
     activeManaChoice: activeChoice,
     pendingManaChoiceCount: queue.length,
     chooseManaColor,
