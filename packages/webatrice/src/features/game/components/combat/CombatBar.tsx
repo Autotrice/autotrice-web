@@ -135,7 +135,10 @@ export default function CombatBar({ inline = false }: { inline?: boolean }) {
         )}
         <span ref={setHeaderSlot} data-testid="combat-header-slot" className="ml-auto flex items-center gap-1" />
       </span>
-      <span data-testid="combat-bar-detail" className="flex min-h-0 min-w-0 flex-col overflow-y-auto max-sm:shrink-0 max-sm:overflow-y-visible">
+      <span
+        data-testid="combat-bar-detail"
+        className="flex min-h-0 min-w-0 flex-col overflow-y-auto max-sm:shrink-0 max-sm:overflow-y-visible"
+      >
         {refusal && (
           <span
             role="alert"
