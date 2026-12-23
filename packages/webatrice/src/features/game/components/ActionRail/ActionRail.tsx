@@ -8,7 +8,6 @@ import { useServerPrompt } from '../../dialogs/ServerPromptDialog/useServerPromp
 import { useCombat } from '../../hooks/useCombat';
 import CombatBar, { useCombatBarVisible } from '../combat/CombatBar';
 import CommanderReturnBanner from '../TurnBar/CommanderReturnBanner';
-import HandSizeBanner from '../TurnBar/HandSizeBanner';
 import SagaSacrificeBanner from '../TurnBar/SagaSacrificeBanner';
 import ServerPromptBanner from '../TurnBar/ServerPromptBanner';
 import RewindVoteBanner from '../TurnBar/RewindVoteBanner';
@@ -290,7 +289,6 @@ export default function ActionRail() {
       >
         <CommanderReturnBanner inline />
         <SagaSacrificeBanner inline />
-        <HandSizeBanner inline />
         <UndoResolveBanner inline />
         <RewindVoteBanner />
       </div>

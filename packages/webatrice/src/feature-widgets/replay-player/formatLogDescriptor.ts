@@ -246,7 +246,22 @@ function renderPoisonLethal(params: LogParamsByKind['poisonLethal'], context: Lo
 
 function renderHandSizeExceeded(params: LogParamsByKind['handSizeExceeded'], context: LogContext): FormattedLog | null {
   const { playerName, line } = context;
-  return line('GameLog.handSizeExceeded.message', { actor: p(playerName(params.actor)), count: n(params.count) });
+  if (params.limit == null) {
+    return line('GameLog.handSizeExceeded.noLimit', { actor: p(playerName(params.actor)), count: n(params.count) });
+  }
+  return line('GameLog.handSizeExceeded.message', {
+    actor: p(playerName(params.actor)), count: n(params.count), limit: n(params.limit),
+  });
+}
+
+function renderHandSizeKept(params: LogParamsByKind['handSizeKept'], context: LogContext): FormattedLog | null {
+  const { playerName, line } = context;
+  if (params.limit == null) {
+    return line('GameLog.handSizeKept.noLimit', { actor: p(playerName(params.actor)), count: n(params.count) });
+  }
+  return line('GameLog.handSizeKept.message', {
+    actor: p(playerName(params.actor)), count: n(params.count), limit: n(params.limit),
+  });
 }
 
 function renderGameEndEffect(params: LogParamsByKind['gameEndEffect'], context: LogContext): FormattedLog | null {
@@ -939,6 +954,7 @@ export function formatLogDescriptor(entry: LogDescriptor, t: TFunction): Formatt
     case 'lifeLethal': return renderLifeLethal(entry.params, context)!;
     case 'poisonLethal': return renderPoisonLethal(entry.params, context)!;
     case 'handSizeExceeded': return renderHandSizeExceeded(entry.params, context)!;
+    case 'handSizeKept': return renderHandSizeKept(entry.params, context)!;
     case 'gameEndEffect': return renderGameEndEffect(entry.params, context)!;
     case 'commanderZoneChange': return renderCommanderZoneChange(entry.params, context)!;
     case 'commanderPairing': return renderCommanderPairing(entry.params, context)!;

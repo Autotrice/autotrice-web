@@ -23,6 +23,7 @@ import ManaChoiceDialog from './ManaChoiceDialog';
 import ManaUndoPill from './ManaUndoPill';
 import TapAbilityChoiceDialog from './TapAbilityChoiceDialog';
 import SagaOffersBanner from './SagaOffersBanner';
+import HandSizeHoldDialog from './HandSizeHoldDialog';
 import LandSearchBanner from './LandSearchBanner';
 import MobileSelectionActionBar from './MobileSelectionActionBar';
 import PermanentActionBar from './PermanentActionBar';
@@ -204,6 +205,8 @@ function PlayerBoard(props: PlayerSeatProps) {
             onDismissAll={dismissAllTapAbilityChoices}
           />
         )}
+
+        {isSelf && <HandSizeHoldDialog />}
 
         <SagaOffersBanner
           transforms={saga.transforms}

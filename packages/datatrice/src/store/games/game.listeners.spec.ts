@@ -8,9 +8,13 @@ import {
 } from '@reduxjs/toolkit';
 import {
   Event_CreateArrowSchema,
+  Event_GameStateChangedSchema,
   Event_MoveCardSchema,
   Event_SetCounterSchema,
+  HandSizeHoldSchema,
   ServerInfo_ArrowSchema,
+  ServerInfo_PlayerSchema,
+  ServerInfo_PlayerPropertiesSchema,
 } from '@autotrice/sockatrice/generated';
 
 import { gamesReducer } from './game.reducer';
@@ -152,5 +156,42 @@ describe('game listeners dispatch the matching reducers', () => {
     const recording = makeRecordingStore(scriptedState());
     expect(recording.effects(Actions.gameSay({ gameId: 1, playerId: 1, message: 'hello', timeReceived: 1 }))).toEqual([]);
     expect(recording.effects(Actions.gameInfoUpdated({ gameId: 1, activePhase: 2 }))).toEqual([]);
+  });
+});
+
+describe('the hand size hold on game state events', () => {
+  const held = () => makeState({
+    games: {
+      1: makeGameEntry({
+        started: true,
+        players: { 1: makePlayerEntry({ properties: makePlayerProperties({ playerId: 1 }) }) },
+        handSizeAlert: { playerId: 1, count: 9, limit: 7, timeReceived: 1 },
+      }),
+    },
+  });
+  const stateChanged = (init: MessageInitShape<typeof Event_GameStateChangedSchema>) =>
+    Actions.gameStateChanged({ gameId: 1, data: create(Event_GameStateChangedSchema, init) });
+
+  it('keeps the hold through a partial event that carries no hold', () => {
+    const recording = makeRecordingStore(held());
+    recording.effects(stateChanged({ activePhase: 3 }));
+    expect(recording.games().games[1].handSizeAlert).toBeDefined();
+  });
+
+  it('clears the hold on a full snapshot without one', () => {
+    const recording = makeRecordingStore(held());
+    recording.effects(stateChanged({
+      gameStarted: true,
+      playerList: [create(ServerInfo_PlayerSchema, { properties: create(ServerInfo_PlayerPropertiesSchema, { playerId: 1 }) })],
+    }));
+    expect(recording.games().games[1].handSizeAlert).toBeUndefined();
+  });
+
+  it('sets the hold from an event, and a hold limit of 0 is a real limit', () => {
+    const recording = makeRecordingStore(held());
+    recording.effects(stateChanged({ handSizeHold: create(HandSizeHoldSchema, { playerId: 1, handSize: 3, limit: 0 }) }));
+    expect(recording.games().games[1].handSizeAlert).toMatchObject({ count: 3, limit: 0 });
+    recording.effects(stateChanged({ handSizeHold: create(HandSizeHoldSchema, { playerId: 1, handSize: 3 }) }));
+    expect(recording.games().games[1].handSizeAlert?.limit).toBeUndefined();
   });
 });

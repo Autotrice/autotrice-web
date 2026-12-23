@@ -426,7 +426,19 @@ function renderPoisonLethal(params: LogParamsByKind['poisonLethal']): LegacyLogT
 
 function renderHandSizeExceeded(params: LogParamsByKind['handSizeExceeded']): LegacyLogText | null {
 
-  return L`${p(playerName(params.actor))} ends the turn with ${n(params.count)} cards in hand and discards down to 7.`;
+  if (params.limit == null) {
+    return L`${p(playerName(params.actor))} ends the turn with ${n(params.count)} cards in hand and must discard down.`;
+  }
+  return L`${p(playerName(params.actor))} ends the turn with ${n(params.count)} cards in hand and must discard down to ${n(params.limit)}.`;
+
+}
+
+function renderHandSizeKept(params: LogParamsByKind['handSizeKept']): LegacyLogText | null {
+
+  if (params.limit == null) {
+    return L`${p(playerName(params.actor))} keeps ${n(params.count)} cards in hand.`;
+  }
+  return L`${p(playerName(params.actor))} keeps ${n(params.count)} cards in hand (limit ${n(params.limit)}).`;
 
 }
 
@@ -1020,6 +1032,7 @@ export function renderLegacyLog(entry: LogDescriptor): LegacyLogText {
     case 'lifeLethal': return renderLifeLethal(entry.params)!;
     case 'poisonLethal': return renderPoisonLethal(entry.params)!;
     case 'handSizeExceeded': return renderHandSizeExceeded(entry.params)!;
+    case 'handSizeKept': return renderHandSizeKept(entry.params)!;
     case 'gameEndEffect': return renderGameEndEffect(entry.params)!;
     case 'commanderZoneChange': return renderCommanderZoneChange(entry.params)!;
     case 'commanderPairing': return renderCommanderPairing(entry.params)!;

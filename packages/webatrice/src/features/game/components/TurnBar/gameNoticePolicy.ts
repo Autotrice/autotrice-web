@@ -14,7 +14,7 @@ export interface NoticePolicyEntry {
 /**
  * Single declarative routing table for server `Event_GameLogNotice` events:
  * - `lethal`: Tier 1 persistent crimson board banner + seat badge (LethalAlertBanner)
- * - `prompt`: Tier 2 sticky bottom-left action tray (CommanderReturnBanner / HandSizeBanner / UndoResolveBanner)
+ * - `prompt`: Tier 2 sticky bottom-left action tray (CommanderReturnBanner / UndoResolveBanner)
  * - `toast`:  Tier 3 ephemeral feedback toast (GameNoticeHost via ToastProvider)
  * - `log`:    Tier 4 game log only (or paired with a low-profile Undo pill)
  */
