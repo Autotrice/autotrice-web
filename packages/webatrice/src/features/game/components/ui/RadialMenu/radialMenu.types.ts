@@ -26,6 +26,8 @@ export interface RadialOption {
   chip?: boolean;
   /** What a chip shows in place of its label (cost symbols drawn as symbols); the label stays its accessible name. */
   text?: ReactNode;
+  /** The key that answers this option, exposed as its aria-keyshortcuts (the keys are handled by the asker, not the menu). */
+  keyShortcut?: string;
 }
 
 /**

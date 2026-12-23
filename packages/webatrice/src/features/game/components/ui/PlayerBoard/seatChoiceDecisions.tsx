@@ -21,6 +21,9 @@ export const SKIP = 'skip';
 export const SKIP_ALL = 'skipAll';
 export const UNPICK = 'unpick';
 export const JUST_TAP = 'justTap';
+/** The key that skips a mana question or taps without the ability; bare, so no colour letter or digit collides. */
+const SKIP_KEY = 's';
+const isSkipKey = (e: KeyboardEvent) => e.key.toLowerCase() === SKIP_KEY && !e.shiftKey;
 const COLOR = 'color:';
 const X = 'x:';
 const SPEND = 'spend:';
@@ -102,7 +105,7 @@ const skipChip = (t: TFunction, remaining: number): RadialOption[] => [
   ...(remaining > 1
     ? [{ id: SKIP_ALL, chip: true, label: t('ManaChoice.skipAll'), icon: null } satisfies RadialOption]
     : []),
-  { id: SKIP, chip: true, label: t('ManaChoice.skip'), icon: null },
+  { id: SKIP, chip: true, label: t('ManaChoice.skip'), icon: null, keyShortcut: SKIP_KEY.toUpperCase() },
 ];
 
 /** The pop-out step of the mana choice at the head of the queue. Derived from the request alone. */
@@ -181,6 +184,9 @@ export interface ManaChoiceHandlers {
 function manaChoiceKey(choice: ManaChoiceRequest, e: KeyboardEvent): string | null {
   if (e.altKey || e.ctrlKey || e.metaKey) {
     return null;
+  }
+  if (isSkipKey(e)) {
+    return SKIP;
   }
   const num = /^\d$/.test(e.key) ? Number(e.key) : null;
   if (choice.x) {
@@ -272,7 +278,7 @@ export function tapAbilityDecision(
       ...(remaining > 1
         ? [{ id: SKIP_ALL, chip: true, label: t('ManaChoice.skipAll'), icon: null } satisfies RadialOption]
         : []),
-      { id: JUST_TAP, chip: true, label: t('ManaChoice.justTap'), icon: null },
+      { id: JUST_TAP, chip: true, label: t('ManaChoice.justTap'), icon: null, keyShortcut: SKIP_KEY.toUpperCase() },
     ],
   };
   return {
@@ -281,6 +287,9 @@ export function tapAbilityDecision(
     boardPlayerId: playerId,
     step,
     keyOption: (e) => {
+      if (!e.altKey && !e.ctrlKey && !e.metaKey && isSkipKey(e)) {
+        return JUST_TAP;
+      }
       const num = /^\d$/.test(e.key) && !e.altKey && !e.ctrlKey && !e.metaKey ? Number(e.key) : null;
       const ability = num !== null && num >= 1 ? choice.abilities[num - 1] : undefined;
       return ability ? `${ABILITY}${ability.index}` : null;

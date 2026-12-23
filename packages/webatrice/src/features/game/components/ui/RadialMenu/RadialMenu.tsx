@@ -249,6 +249,7 @@ function RadialMenuPopOut<TCard>({ session, controller, label, backLabel }: Radi
           id: optionId(index),
           'aria-label': reason ? `${option.label} (${reason})` : option.label,
           'aria-disabled': option.disabled || undefined,
+          'aria-keyshortcuts': option.keyShortcut,
           'data-highlighted': isActive || undefined,
           'data-dimmed': option.dimmed || undefined,
           'data-chip': isChip || undefined,

@@ -94,6 +94,11 @@ const ALTAR_TWO: Row = {
   asks: null, sends: ['tapForMana'],
 };
 
+const PINGER_TWO: Row = {
+  name: 'Prodigal Sorcerer', typeLine: 'Creature — Human Wizard', text: '{T}: Deal 1 damage to any target.',
+  abilities: [{ cost: 'T', text: 'Deal 1 damage to any target.' }], asks: TAP_ASK, sends: [],
+};
+
 const MODES = ['leftClick', 'rightDrag', 'middleDrag', 'off'] as const;
 type Mode = (typeof MODES)[number];
 
@@ -177,7 +182,7 @@ async function mount(mode: Mode, doubleClickToPlay: boolean, ...rows: Row[]) {
   const lookup = (async (inputs: Array<string | { name: string }>) =>
     new Map(inputs.map((i) => {
       const name = typeof i === 'string' ? i : i.name;
-      const r = [...ROWS, ALTAR_TWO].find((x) => x.name === name);
+      const r = [...ROWS, ALTAR_TWO, PINGER_TWO].find((x) => x.name === name);
       return [name, r
         ? { found: true, source: 'scryfall', name, typeLine: r.typeLine, text: r.text, printings: [] }
         : { found: false, source: 'unknown', name, printings: [] }];
@@ -186,7 +191,7 @@ async function mount(mode: Mode, doubleClickToPlay: boolean, ...rows: Row[]) {
   vi.mocked(lookupCard).mockImplementation((async (name: string) => (await lookup([name])).get(name)) as never);
   vi.mocked(lookupCardsCached).mockImplementation(lookup as never);
   vi.mocked(webClient.request.game.queryCardSupport).mockImplementation((async (_id: number, args: { cardName: string }) => {
-    const found = [...ROWS, ALTAR_TWO].find((x) => x.name === args.cardName);
+    const found = [...ROWS, ALTAR_TWO, PINGER_TWO].find((x) => x.name === args.cardName);
     return {
       status: 'automated',
       reasons: [],
@@ -287,6 +292,97 @@ describe('the question asked for a tap', () => {
       });
       expect(outcome.wire.map((c) => c[0])).toEqual(['tapForMana']);
     }
+  }, 120000);
+});
+
+describe('a question the server asks is answered by keys alone', () => {
+  beforeAll(() => {
+    testI18n.addResourceBundle('en-US', 'translation', manaText, true, true);
+  });
+
+  const press = (k: string) => act(() => {
+    fireEvent.keyDown(document.body, { key: k });
+  });
+  const caption = () => screen.getAllByTestId('radial-menu-step-caption').at(-1)!;
+  const names = () => sent(createdClient!.request.game).map((c) => c[0]);
+  let createdClient: ReturnType<typeof createMockWebClient> | null = null;
+
+  /** Taps the altar by the shortcut and has the server ask which colour. */
+  async function askColour() {
+    const { webClient, utils } = await mount('leftClick', true, ROWS[5]);
+    createdClient = webClient;
+    select(cardEl(CARD_ID, 'battlefield'));
+    act(() => {
+      captured.registry!.run('game.tapCard');
+    });
+    await settle();
+    act(() => {
+      (vi.mocked(webClient.request.game.tapForMana).mock.calls[0][2] as (result: unknown) => void)({
+        status: 'needsChoice', abilityIndex: 0, options: ['W', 'U'], amount: 1,
+      });
+    });
+    await settle();
+    expect(caption()).toHaveTextContent('Ashnod\'s Altar');
+    return { webClient, utils };
+  }
+
+  it('taps by the shortcut and answers the colour with its letter', async () => {
+    const { webClient, utils } = await askColour();
+    press('Escape');
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+    press('u');
+    await settle();
+    const calls = vi.mocked(webClient.request.game.tapForMana).mock.calls;
+    expect(calls).toHaveLength(2);
+    expect(JSON.stringify(calls[1][1])).toMatch(/U/);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    utils.unmount();
+  }, 120000);
+
+  it('taps by the shortcut and skips the colour with S, sending nothing more', async () => {
+    const { webClient, utils } = await askColour();
+    const before = names();
+    press('s');
+    await settle();
+    expect(vi.mocked(webClient.request.game.tapForMana)).toHaveBeenCalledTimes(1);
+    expect(names().slice(before.length)).toEqual(['setCardAttr']);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    utils.unmount();
+  }, 120000);
+
+  async function askAbilities() {
+    const { webClient, utils } = await mount('leftClick', true, ROWS[6], PINGER_TWO);
+    createdClient = webClient;
+    select(cardEl(CARD_ID, 'battlefield'));
+    act(() => {
+      fireEvent.pointerDown(cardEl(CARD_ID + 1, 'battlefield'), { button: 0, clientX: 60, clientY: 60 });
+    });
+    act(() => {
+      fireEvent.pointerUp(window, { button: 0, clientX: 60, clientY: 60, ctrlKey: true });
+    });
+    act(() => {
+      captured.registry!.run('game.tapCard');
+    });
+    await settle();
+    expect(screen.getByRole('menu')).toHaveTextContent('Prodigal Pyromancer');
+    return { webClient, utils };
+  }
+
+  it('answers a tap ability question by its number, then the next card\'s by S (just tap)', async () => {
+    const { webClient, utils } = await askAbilities();
+    const game = webClient.request.game;
+    press('Escape');
+    expect(screen.getByRole('menu')).toHaveTextContent('Prodigal Pyromancer');
+    expect(screen.getByRole('menuitem', { name: 'Just tap' })).toHaveAttribute('aria-keyshortcuts', 'S');
+    press('1');
+    await settle();
+    expect(vi.mocked(game.activateAbility)).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('menu')).toHaveTextContent('Prodigal Sorcerer');
+    press('s');
+    await settle();
+    expect(vi.mocked(game.activateAbility)).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    utils.unmount();
   }, 120000);
 });
 

@@ -278,6 +278,32 @@ describe('mana and tap-ability questions in the card pop-out', () => {
     expect(caption()).toHaveTextContent('0 to 3');
   });
 
+  it('S skips a mana question and Just taps a tap ability, never with a modifier or a colour clash', () => {
+    const handlers = manaHandlers();
+    const view = setup({ mana: FOUNTAIN, remaining: 2, handlers });
+    expect(item('Skip')).toHaveAttribute('aria-keyshortcuts', 'S');
+    key('s', { ctrlKey: true });
+    key('s', { altKey: true });
+    key('s', { metaKey: true });
+    key('S', { shiftKey: true });
+    expect(handlers.onDismiss).not.toHaveBeenCalled();
+    key('s');
+    expect(handlers.onDismiss).toHaveBeenCalledTimes(1);
+    expect(handlers.onDismissAll).not.toHaveBeenCalled();
+    view.unmount();
+    const th = tapHandlers();
+    setup({ tap: { cardId: 10, cardName: 'Ability Card', abilities: [{
+      index: 0, text: 'Draw', cost: 'T', isManaAbility: false, isCycling: false,
+      zone: 'table', abilityKey: '', automated: true, reason: '',
+    }] }, tapHandlers: th });
+    expect(item('Just tap')).toHaveAttribute('aria-keyshortcuts', 'S');
+    key('Escape');
+    expect(th.onDismiss).not.toHaveBeenCalled();
+    key('s');
+    expect(th.onDismiss).toHaveBeenCalledTimes(1);
+    expect(th.onChoose).not.toHaveBeenCalled();
+  });
+
   it('is never skipped by Escape, a press elsewhere, or a key meant for the page', () => {
     const handlers = manaHandlers();
     setup({ mana: FOUNTAIN, remaining: 2, handlers });
