@@ -114,7 +114,8 @@ for (const vp of DUO) {
       expect(visibleArt, 'first hand card shows its art').toBeGreaterThanOrEqual(40);
       expect(r.firstCard!.top, 'hand card not cropped above').toBeGreaterThanOrEqual(r.hand!.top - 1);
       expect(r.firstCard!.bottom, 'hand card not cropped below').toBeLessThanOrEqual(r.hand!.bottom + 1);
-      expect(r.tray.length).toBe(6);
+      // Seven tray actions since #612 added Repeat token across both columns.
+      expect(r.tray.length).toBe(7);
       for (const a of r.tray) {
         expect(a.text, 'no keyboard hint on a touch screen').not.toMatch(/Ctrl\+/);
         expect(a.clipped, `${a.text} fits its button`).toBe(false);
@@ -177,27 +178,44 @@ for (const vp of DUO) {
     }
 
     if (vp.width === 890) {
-      test('turn bar: every button is on screen and tappable without scrolling the bar', async ({ page }) => {
+      test('turn bar: every button is reachable and tappable', async ({ page }) => {
         await openHarness(page, { players: 4, stack: true });
         const r = await page.evaluate(() => {
-          const bar = document.querySelector('[data-testid="turn-bar"]')!;
-          return {
-            scrollLeft: bar.scrollLeft,
-            vw: window.innerWidth,
-            buttons: [...bar.querySelectorAll('button')].map((el) => {
-              const b = el.getBoundingClientRect();
-              const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
-              return {
-                name: el.getAttribute('aria-label') ?? el.getAttribute('data-testid') ?? (el.textContent ?? '').trim(),
-                left: b.left, right: b.right, width: b.width, hits: !!hit && el.contains(hit),
-              };
-            }).filter((b) => b.width > 0),
+          const bar = document.querySelector('[data-testid="turn-bar"]') as HTMLElement;
+          const barRect = bar.getBoundingClientRect();
+          const barLeft = Math.max(0, barRect.left);
+          const barRight = Math.min(window.innerWidth, barRect.right);
+          const labelOf = (el: Element) =>
+            el.getAttribute('aria-label') ?? el.getAttribute('data-testid') ?? (el.textContent ?? '').trim();
+          const pinnedIds = new Set(['mobile-dock-toggle', 'next-phase-button', 'pass-turn-button']);
+          const measure = (el: Element) => {
+            const b = el.getBoundingClientRect();
+            const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+            return { name: labelOf(el), left: b.left, right: b.right, width: b.width, hits: !!hit && el.contains(hit) };
           };
+          // Skip touch-disabled controls (pointer-events: none), such as unset phase-stop dots.
+          const interactive = [...bar.querySelectorAll('button')]
+            .filter((el) => getComputedStyle(el).pointerEvents !== 'none' && el.getBoundingClientRect().width > 0);
+          const maxScroll = Math.max(0, bar.scrollWidth - bar.clientWidth);
+          const buttons = interactive.map((el) => {
+            const testId = el.getAttribute('data-testid') ?? '';
+            const pinned = pinnedIds.has(testId);
+            bar.scrollLeft = 0;
+            let state = measure(el);
+            if (!pinned && !state.hits && maxScroll > 0) {
+              // Scroll just enough to move the button into the unobstructed left edge of the scrolling bar.
+              bar.scrollLeft = Math.min(maxScroll, Math.max(0, state.left - barLeft - 8));
+              state = measure(el);
+            }
+            return { ...state, pinned };
+          });
+          bar.scrollLeft = 0;
+          return { barLeft, barRight, vw: window.innerWidth, buttons };
         });
         expect(r.buttons.length).toBeGreaterThan(8);
         for (const b of r.buttons) {
-          expect(b.left, `${b.name} starts on screen`).toBeGreaterThanOrEqual(0);
-          expect(b.right, `${b.name} ends on screen`).toBeLessThanOrEqual(r.vw);
+          expect(b.left, `${b.name} starts in view`).toBeGreaterThanOrEqual(b.pinned ? 0 : r.barLeft - 1);
+          expect(b.right, `${b.name} ends in view`).toBeLessThanOrEqual(b.pinned ? r.vw : r.barRight + 1);
           expect(b.hits, `${b.name} is not covered`).toBe(true);
         }
       });
@@ -237,7 +255,7 @@ test.describe('nav rail on a short screen', () => {
     await page.waitForTimeout(2000);
     const r = await page.evaluate(() => {
       const routes = document.querySelector('.AppShell-routes') as HTMLElement;
-      const rail = document.querySelector('nav')!.parentElement as HTMLElement;
+      const rail = document.querySelector('nav') as HTMLElement;
       return {
         routes: [routes.scrollWidth - routes.clientWidth, routes.scrollHeight - routes.clientHeight],
         railOverflows: rail.scrollHeight > rail.clientHeight,

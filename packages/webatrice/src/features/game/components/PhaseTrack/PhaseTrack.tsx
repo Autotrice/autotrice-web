@@ -373,14 +373,18 @@ export default function PhaseTrack() {
     <div
       className={cx(
         'flex min-w-0 flex-1 items-center [container-type:inline-size]',
-        inCombat ? 'min-w-[min(27rem,50%)]' : 'min-w-[min(18rem,40%)]',
+        // Touch screens already scroll the turn bar horizontally; disable inline-size containment (which collapses
+        // fit-content to 0) and keep the wrapper at least as wide as its 40px touch buttons so they cannot overlap
+        // adjacent turn-bar chips.
+        'coarse:[container-type:normal]',
+        inCombat ? 'min-w-[min(27rem,50%)] coarse:min-w-fit' : 'min-w-[min(18rem,40%)] coarse:min-w-fit',
       )}
     >
       <nav
         data-testid="phase-bar"
         aria-label={t('PhaseTrack.label')}
         className={cx(
-          'flex min-w-0 shrink items-center gap-[2px] rounded-ui border border-border-subtle bg-bg-sunken p-[3px]',
+          'flex min-w-0 shrink coarse:shrink-0 items-center gap-[2px] rounded-ui border border-border-subtle bg-bg-sunken p-[3px]',
           inCombat ? '[@container(max-width:431px)]:overflow-x-auto' : '[@container(max-width:287px)]:overflow-x-auto',
           'board-motion transition-colors',
         )}
