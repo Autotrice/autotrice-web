@@ -29,8 +29,8 @@ describe('Named counters in the seat', () => {
     fireEvent.click(screen.getByTestId('lifebox-counters-toggle'));
     const pop = within(screen.getByTestId('lifebox-counters-popout'));
     expect(pop.getByText('Other counters')).toBeInTheDocument();
-    expect(pop.getByText('energy')).toBeInTheDocument();
-    fireEvent.click(pop.getByRole('button', { name: 'Add one to energy' }));
+    expect(pop.getByText('Energy')).toBeInTheDocument();
+    fireEvent.click(pop.getByRole('button', { name: 'Add one to Energy' }));
     expect(vi.mocked(game.incCounter).mock.calls.map(([, params]) => params)).toEqual([{ counterId: 40, delta: 1 }]);
   });
 
@@ -38,7 +38,7 @@ describe('Named counters in the seat', () => {
     withEnergy(2);
     fireEvent.click(screen.getByTestId('lifebox-counters-toggle'));
     const pop = within(screen.getByTestId('lifebox-counters-popout'));
-    expect(pop.getByText('energy')).toBeInTheDocument();
+    expect(pop.getByText('Energy')).toBeInTheDocument();
     expect(pop.queryByRole('button', { name: /Add one to/ })).not.toBeInTheDocument();
   });
 });

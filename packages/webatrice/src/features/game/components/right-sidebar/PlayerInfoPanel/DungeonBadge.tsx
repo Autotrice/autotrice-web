@@ -5,6 +5,7 @@ import { Castle, Compass, X } from 'lucide-react';
 
 import { cx } from '@app/utils';
 
+import { ESCAPE_OVERLAY, registerEscape } from '../../../hooks/escapeStack';
 import { COMMAND_ZONE } from '../../ui/GameBoardCell/useCommanderCommands';
 import { GAME_FOCUS_RING } from '../../ui/focusRing';
 import { usePlayerSeatContext } from '../../ui/PlayerBoard/PlayerSeatContext';
@@ -50,22 +51,20 @@ export default function DungeonBadge({ initiative }: { initiative: boolean }) {
     if (!open) {
       return undefined;
     }
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setOpen(false);
-        buttonRef.current?.focus();
-      }
-    };
+    const unregisterEscape = registerEscape(ESCAPE_OVERLAY, () => {
+      setOpen(false);
+      buttonRef.current?.focus();
+      return true;
+    });
     const onDown = (e: PointerEvent) => {
       const n = e.target as Node;
       if (!popRef.current?.contains(n) && !buttonRef.current?.contains(n)) {
         setOpen(false);
       }
     };
-    document.addEventListener('keydown', onKey);
     document.addEventListener('pointerdown', onDown, true);
     return () => {
-      document.removeEventListener('keydown', onKey);
+      unregisterEscape();
       document.removeEventListener('pointerdown', onDown, true);
     };
   }, [open]);

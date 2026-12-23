@@ -4428,6 +4428,10 @@
     "yes": "Yes",
     "no": "No",
     "none": "None",
+    "energy": "Energy",
+    "experience": "Experience",
+    "ticket": "Ticket",
+    "rad": "Rad",
     "editHint": "Click a value to set it; − and + step by 1 (Shift for 5)."
   },
   "MechanicIndicators": {

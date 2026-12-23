@@ -1,4 +1,5 @@
-import { screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { create } from '@bufbuild/protobuf';
 import { ServerInfo_CounterSchema } from '@autotrice/sockatrice/generated';
 
@@ -51,17 +52,16 @@ function renderSeat(counters: Record<number, [string, number]>, commanderRules =
 }
 
 describe('LifeBoxCounters strip', () => {
-  it('uses the themed danger fill and dark text below shade 20', () => {
+  it('uses the themed danger fill and dark text below shade 40', () => {
     renderSeat({ 22: ['poison', 4] });
     const cell = screen.getByTestId('commander-counter-poison');
     expect(cell.style.backgroundColor).toContain('var(--status-danger-bg)');
     expect(cell).not.toHaveClass('text-white');
   });
 
-  it('switches to white text from shade 20 and adds the lethal ring at 50', () => {
-    renderSeat({ 22: ['poison', 7] });
-    expect(screen.getByTestId('commander-counter-poison')).toHaveClass('text-white');
-    expect(screen.getByTestId('commander-counter-poison')).not.toHaveClass('ring-white');
+  it('keeps the themed text on a partly transparent fill so it stays readable on light palettes', () => {
+    renderSeat({ 22: ['poison', 9] });
+    expect(screen.getByTestId('commander-counter-poison')).not.toHaveClass('text-white');
   });
 
   it('marks lethal poison with a white ring', () => {
@@ -71,7 +71,9 @@ describe('LifeBoxCounters strip', () => {
 
   it('shades commander damage on the damage ramp', () => {
     renderSeat({ 20: ['Cmdr dmg: Kenrith (Bob)', 20] });
-    expect(screen.getByTestId('commander-counter-damage')).toHaveClass('text-white');
+    expect(screen.getByTestId('commander-counter-damage').style.backgroundColor).toContain('var(--status-danger-bg)');
+    renderSeat({ 21: ['Cmdr dmg: Kenrith (Bob)', 21] });
+    expect(screen.getAllByTestId('commander-counter-damage')[1]).toHaveClass('text-white');
   });
 
   it('hides the strip when no counters are active, keeping only the pop-out toggle', () => {
@@ -89,5 +91,41 @@ describe('LifeBoxCounters strip', () => {
     const ids = Array.from(screen.getByTestId('lifebox-summary').querySelectorAll('[data-testid^="commander-counter-"]'))
       .map((n) => n.getAttribute('data-testid'));
     expect(ids).toEqual(['commander-counter-damage', 'commander-counter-poison']);
+  });
+});
+
+describe('LifeBoxCounters named counters and keys', () => {
+  it('shows known named counters with their translated label', () => {
+    renderSeat({ 30: ['ENERGY', 3] });
+    expect(screen.getByTitle('Energy: 3')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('lifebox-counters-toggle'));
+    expect(screen.getByRole('button', { name: 'Set Energy (currently 3)' })).toBeInTheDocument();
+    expect(screen.queryByText('ENERGY')).not.toBeInTheDocument();
+  });
+
+  it('keeps the raw name for unknown named counters', () => {
+    renderSeat({ 30: ['Charge', 2] });
+    expect(screen.getByTitle('Charge: 2')).toBeInTheDocument();
+  });
+
+  it('does not let keys from the toggle or pop-out reach the life box', async () => {
+    const user = userEvent.setup();
+    const { game } = renderSeat({ 30: ['rad', 1] });
+    const toggle = screen.getByTestId('lifebox-counters-toggle');
+    toggle.focus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByTestId('lifebox-counters-popout')).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByTestId('lifebox-counters-popout'), { key: 'ArrowUp' });
+    fireEvent.keyDown(toggle, { key: 'ArrowUp' });
+    expect(game.incCounter).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog', { name: /life/i })).not.toBeInTheDocument();
+  });
+
+  it('closes the pop-out on Escape and returns focus to the toggle', () => {
+    renderSeat({ 30: ['rad', 1] });
+    fireEvent.click(screen.getByTestId('lifebox-counters-toggle'));
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(screen.queryByTestId('lifebox-counters-popout')).not.toBeInTheDocument();
+    expect(screen.getByTestId('lifebox-counters-toggle')).toHaveFocus();
   });
 });

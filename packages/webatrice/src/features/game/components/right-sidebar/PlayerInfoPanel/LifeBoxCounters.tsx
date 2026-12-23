@@ -1,5 +1,6 @@
 import {
-  useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode, type RefObject,
+  useEffect, useLayoutEffect, useRef, useState,
+  type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent, type ReactNode, type RefObject,
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -7,6 +8,7 @@ import { Biohazard, ChessKing, ChevronDown, Compass, Hash, Swords, X } from 'luc
 
 import { cx } from '@app/utils';
 
+import { ESCAPE_OVERLAY, registerEscape } from '../../../hooks/escapeStack';
 import type { CommanderCounterViewModel } from '../../ui/PlayerBoard/playerBoard.types';
 import { usePlayerSeatContext } from '../../ui/PlayerBoard/PlayerSeatContext';
 import { GAME_FOCUS_RING } from '../../ui/focusRing';
@@ -19,7 +21,8 @@ const SHADE_POINTS = {
   poison: [[0, 0], [1, 1], [4, 10], [7, 20], [9, 35], [10, 50]],
 } as const;
 const SHADE_MAX = 50;
-const SHADE_WHITE_TEXT = 20;
+/** White text only where the fill is near opaque: from shade 40 (80%) the blend over a white surface keeps >= 4.5:1. */
+const SHADE_WHITE_TEXT = 40;
 
 /** Shade 0-50 for a commander-damage (single biggest source) or poison (total) count, interpolated linearly. */
 export function counterShade(kind: 'damage' | 'poison', n: number): number {
@@ -42,11 +45,19 @@ export function counterShade(kind: 'damage' | 'poison', n: number): number {
 }
 
 const shadeBg = (shade: number): CSSProperties => ({ backgroundColor: `rgb(var(--status-danger-bg) / ${shade / SHADE_MAX})` });
-/** Class for a shaded cell: white text from shade 20, white inner ring and bold at lethal; `base` is the unshaded text. */
+/** Class for a shaded cell: white text from shade 40, white inner ring and bold at lethal; `base` is the unshaded text. */
 const shadeClass = (shade: number, base: string) => (shade >= SHADE_MAX
   ? 'text-white ring-1 ring-inset ring-white font-extrabold'
   : shade >= SHADE_WHITE_TEXT ? 'text-white' : base);
 const POP_WIDTH_EM = 17;
+
+/** Known player counters get a short human label; anything else keeps its server name. */
+const KNOWN_COUNTER_LABEL_KEYS: Record<string, string> = {
+  energy: 'LifeBoxCounters.energy',
+  experience: 'LifeBoxCounters.experience',
+  ticket: 'LifeBoxCounters.ticket',
+  rad: 'LifeBoxCounters.rad',
+};
 
 /** "Kenrith, the Returned King (Alex)" -> "Alex". */
 function damageOwner(target: string): string {
@@ -188,27 +199,36 @@ export default function LifeBoxCounters({
     if (!open) {
       return undefined;
     }
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setOpen(false);
-        toggleRef.current?.focus();
-      }
-    };
+    const unregisterEscape = registerEscape(ESCAPE_OVERLAY, () => {
+      setOpen(false);
+      toggleRef.current?.focus();
+      return true;
+    });
     const onDown = (e: PointerEvent) => {
       const n = e.target as Node;
       if (!popRef.current?.contains(n) && !toggleRef.current?.contains(n)) {
         setOpen(false);
       }
     };
-    document.addEventListener('keydown', onKey);
     document.addEventListener('pointerdown', onDown, true);
     return () => {
-      document.removeEventListener('keydown', onKey);
+      unregisterEscape();
       document.removeEventListener('pointerdown', onDown, true);
     };
   }, [open]);
 
   const stop = (e: MouseEvent) => e.stopPropagation();
+  // React events bubble through the portal to the life box, which turns Enter/arrows into life edits.
+  // Escape is left alone: the escape stack listens on window.
+  const stopKey = (e: ReactKeyboardEvent) => {
+    if (e.key !== 'Escape') {
+      e.stopPropagation();
+    }
+  };
+  const counterLabel = (name: string) => {
+    const key = KNOWN_COUNTER_LABEL_KEYS[name.toLowerCase()];
+    return key ? t(key) : name;
+  };
   const editable = (c: CommanderCounterViewModel, label: string) => (isSelf ? {
     onStep: (delta: number) => counterCommands.increment(c.id, delta),
     onSet: () => openCounterPrompt({ counterId: c.id, label, currentValue: c.count }),
@@ -232,7 +252,9 @@ export default function LifeBoxCounters({
         testId: 'commander-counter-damage',
       },
     ] : []),
-    ...heldNamed.map((c) => ({ key: c.id, icon: <Hash size="1em" aria-hidden />, value: c.count, title: `${c.name}: ${c.count}` })),
+    ...heldNamed.map((c) => ({
+      key: c.id, icon: <Hash size="1em" aria-hidden />, value: c.count, title: `${counterLabel(c.name)}: ${c.count}`,
+    })),
   ];
   const slotStyle = (s: Slot): CSSProperties | undefined => ((s.shade ?? 0) > 0 ? shadeBg(s.shade ?? 0) : undefined);
   const toggleProps = {
@@ -252,6 +274,7 @@ export default function LifeBoxCounters({
       role="dialog"
       aria-label={t('LifeBoxCounters.open', { name })}
       data-testid="lifebox-counters-popout"
+      onKeyDown={stopKey}
       className={cx(
         'fixed z-[60] flex flex-col gap-[0.5em] overflow-y-auto rounded-ui border border-border-subtle',
         'bg-bg-surface p-[0.5em] text-text-primary shadow-lg',
@@ -339,12 +362,12 @@ export default function LifeBoxCounters({
             <CounterRow
               key={c.id}
               icon={<Hash size="1em" />}
-              label={c.name}
+              label={counterLabel(c.name)}
               value={c.count}
               zero={c.count === 0}
               {...(isSelf ? {
                 onStep: (delta: number) => counterCommands.increment(c.id, delta),
-                onSet: () => openCounterPrompt({ counterId: c.id, label: c.name, currentValue: c.count }),
+                onSet: () => openCounterPrompt({ counterId: c.id, label: counterLabel(c.name), currentValue: c.count }),
               } : {})}
             />
           ))}
@@ -367,7 +390,7 @@ export default function LifeBoxCounters({
   if (active.length === 0) {
     // Nothing to show: no strip (takes no height), just a corner toggle so the pop-out stays reachable.
     return (
-      <div onClick={stop} onContextMenu={stop} data-testid="lifebox-summary">
+      <div onClick={stop} onContextMenu={stop} onKeyDown={stopKey} data-testid="lifebox-summary">
         <button
           {...toggleProps}
           className={cx(
@@ -387,6 +410,7 @@ export default function LifeBoxCounters({
       className="pointer-events-auto relative z-10 flex items-stretch divide-x divide-white/15 bg-bg-base/35 text-[0.72em]"
       onClick={stop}
       onContextMenu={stop}
+      onKeyDown={stopKey}
       data-testid="lifebox-summary"
     >
       {shown.map((s) => (
