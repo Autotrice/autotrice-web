@@ -48,10 +48,10 @@ export const DEFAULT_RADIAL_SIZING: RadialSizing = {
   hysteresis: 8,
 };
 
-/** Widest a chip grows; the text wraps to two lines inside it. */
+/** Widest a chip grows; longer text is cut to one line at rest and shown in full while highlighted. */
 export const RADIAL_CHIP_WIDTH = 320;
-/** Height of a chip at rest (two lines of text). */
-export const RADIAL_CHIP_HEIGHT = 44;
+/** Height of a chip at rest (one line of text). */
+export const RADIAL_CHIP_HEIGHT = 34;
 /** The chip column shows at most this many entries; beyond it the sixth is a "More" chip. */
 export const RADIAL_MAX_CHIPS = 6;
 const CHIP_GAP = 6;
@@ -60,7 +60,7 @@ const ARC_RADIUS = 170;
 /** Clear space between the card and the options next to it. */
 const CARD_GAP = 10;
 /** How far the middle of the chip column bows away from the card. */
-const CHIP_BOW = 12;
+const CHIP_BOW = 22;
 
 export interface RadialOrbLayout {
   /** Option centre in viewport pixels (for a chip, the centre of its widest box). */

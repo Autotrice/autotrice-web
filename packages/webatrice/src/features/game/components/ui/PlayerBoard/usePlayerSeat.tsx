@@ -251,6 +251,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
   const {
     onTapCards: onLandTapCards,
     tapForPick,
+    tapServerMana,
     lastServerMana,
     undoServerMana,
     activeManaChoice,
@@ -655,6 +656,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     battlefield: battlefieldDisplayList,
     cardMetaByName,
     onToggleTapped: onAbilityToggleTapped,
+    onTapForMana: tapServerMana,
   });
 
   const { onCardClick, onCardDoubleClick, onCardActivate, toggleTapped } = useSeatClickToPlay({

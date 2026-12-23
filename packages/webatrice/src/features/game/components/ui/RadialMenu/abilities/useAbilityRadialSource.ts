@@ -1,11 +1,11 @@
-import { useCallback, useMemo } from 'react';
+import { createElement, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AlertTriangle } from 'lucide-react';
 
 import { ZoneName, type CardAbility } from '@autotrice/sockatrice';
 import { games } from '@autotrice/data';
 import { useAppSelector } from '@app/store';
-import { usePushToast } from '@app/components';
+import { ManaSymbol, usePushToast } from '@app/components';
 import { usePreference } from '@app/hooks';
 
 import { costHasXMana, LOYALTY_ONLY_COST } from '../../../context-menus/SeatCardMenus/useActivateEntries';
@@ -23,7 +23,7 @@ import { useRegisterRadialSource } from '../activation/RadialGestureContext';
 import type { RadialCardRef, RadialSource } from '../activation/radialSources';
 import type { SeatCardMeta } from '../../PlayerBoard/useSeatCardMetadata';
 import { mayHaveActivatedAbility } from './activatedAbilityText';
-import { abilityRadialOptions, type AbilityRadialOption } from './abilityRadialOptions';
+import { abilityRadialOptions, isSacrificeManaAbility, type AbilityRadialOption } from './abilityRadialOptions';
 
 export interface UseAbilityRadialSourceArgs {
   playerId: number;
@@ -38,6 +38,12 @@ export interface UseAbilityRadialSourceArgs {
    * when no ability turns out usable, for players whose single click taps (double-click to play off).
    */
   onToggleTapped?: (card: BattlefieldCardViewModel) => void;
+  /**
+   * `useLandTapMana().tapServerMana`: sends Command_TapForMana for the card (the server's sacrifice answer opens the
+   * existing picker) and returns false when the server is not tapping for this seat. Absent: a mana ability with a
+   * sacrifice cost is not offered, as the server refuses it on activateAbility.
+   */
+  onTapForMana?: (card: BattlefieldCardViewModel, abilityKey?: string) => boolean;
 }
 
 /** Id of the Tap/Untap chip, the first in an ability pop-out. */
@@ -55,6 +61,7 @@ export function useAbilityRadialSource({
   battlefield,
   cardMetaByName,
   onToggleTapped,
+  onTapForMana,
 }: UseAbilityRadialSourceArgs): void {
   const { t } = useTranslation();
   const gameId = useGameId();
@@ -121,8 +128,8 @@ export function useAbilityRadialSource({
           return [{
             id: TAP_TOGGLE_OPTION_ID,
             label: t(card.tapped ? 'AbilityRadial.untap' : 'AbilityRadial.tap'),
-            icon: null,
-            chip: true,
+            // A round option on the arc, like a land's mana: the abilities fan out beside the card under it.
+            icon: createElement(ManaSymbol, { token: card.tapped ? '{Q}' : '{T}', size: 30 }),
           }];
         },
         fallback: (ref) => {
@@ -142,7 +149,7 @@ export function useAbilityRadialSource({
           if (support && support.abilities.length === 0 && support.faceNames.length > 1) {
             support = await queryCardSupport(gameId, { ...base, faceName: card.name });
           }
-          const options = abilityRadialOptions(support?.abilities ?? [], t);
+          const options = abilityRadialOptions(support?.abilities ?? [], t, !!onTapForMana, card.tapped);
           if (options.length === 0) {
             return null;
           }
@@ -167,6 +174,17 @@ export function useAbilityRadialSource({
             pushToast(t('CardMenu.targetingLocked'), { severity: 'warning', icon: AlertTriangle, sessionScoped: true });
             return;
           }
+          // A mana ability with a sacrifice cost is a tap for mana, not an activation: the server asks what to sacrifice.
+          if (isSacrificeManaAbility(ability)) {
+            if (!onTapForMana?.(card, ability.abilityKey || `A:${ability.index}`)) {
+              pushToast(t('CardMenu.activateFailed', { card: card.name }), {
+                severity: 'warning',
+                icon: AlertTriangle,
+                sessionScoped: true,
+              });
+            }
+            return;
+          }
           // A cost beyond tapping is charged by the server only when asked (payCost), as for the context menu.
           if (!abilityHasNonTapCost(ability.cost) || LOYALTY_ONLY_COST.test(ability.cost.trim())) {
             activate(card, ability, false);
@@ -188,6 +206,9 @@ export function useAbilityRadialSource({
         },
       },
     };
-  }, [active, queryCardSupport, gameId, cardFor, cardMetaByName, activate, openPrompt, onToggleTapped, doubleClickToPlay, pushToast, t]);
+  }, [
+    active, queryCardSupport, gameId, cardFor, cardMetaByName, activate, openPrompt, onToggleTapped, onTapForMana,
+    doubleClickToPlay, pushToast, t,
+  ]);
   useRegisterRadialSource(source);
 }

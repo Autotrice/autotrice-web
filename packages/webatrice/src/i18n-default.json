@@ -3675,8 +3675,6 @@
   },
   "ActionRail": {
     "label": "Game actions",
-    "answering": "Answer the prompt",
-    "answeringCard": "Answer the prompt for {card}",
     "moreWaiting": "{count} more waiting",
     "targetSingle": "Choose a target for {card}",
     "targetPick": "Choose targets for {card}",
@@ -4516,6 +4514,12 @@
     "button": "Hand — {count, plural, one {# card} other {# cards}}",
     "menu": "Hand"
   },
+  "MinimisablePopup": {
+    "viewBoard": "View board",
+    "viewBoardHint": "Hide this to see the whole board (Esc)",
+    "restore": "Restore",
+    "restoreLabel": "Show \"{title}\" again (Esc)"
+  },
   "MobileSeatSwitcher": {
     "label": "Switch player board",
     "you": "You",
@@ -4525,6 +4529,8 @@
   },
   "OffBoardTargetStrip": {
     "label": "Off-board targets",
+    "title": "Off-board targets ({count})",
+    "chip": "Targets in other zones ({count})",
     "close": "Hide off-board targets",
     "yourGraveyard": "Your Graveyard",
     "yourExile": "Your Exile",
@@ -5085,6 +5091,7 @@
     "titleGeneric": "Your choice",
     "step": "Question {step} of {count}",
     "secondsLeft": "{count, plural, one {# second left} other {# seconds left}}",
+    "waiting": "+{count} waiting",
     "chooseRange": "Choose {min}–{max} ({count} selected)",
     "submit": "Confirm",
     "nameCardLabel": "Card name",

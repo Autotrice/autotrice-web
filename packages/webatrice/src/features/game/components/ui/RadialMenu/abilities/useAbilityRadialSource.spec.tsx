@@ -27,7 +27,12 @@ vi.mock('react-i18next', () => ({
 }));
 vi.mock('@app/store', () => ({ useAppSelector: (select: (state: unknown) => unknown) => select({}) }));
 vi.mock('@app/hooks', () => ({ usePreference: () => h.doubleClickToPlay }));
-vi.mock('@app/components', () => ({ usePushToast: () => h.pushToast }));
+vi.mock('@app/components', () => ({
+  usePushToast: () => h.pushToast,
+  ManaSymbol: () => null,
+  ManaSymbols: () => null,
+  SymbolText: () => null,
+}));
 vi.mock('../../../../hooks/boardInteractionMode', () => ({ isTargetingStackLocked: (id: number) => id === 7 && h.locked }));
 vi.mock('@autotrice/data', () => ({ games: { Selectors: { getGame: () => h.game } } }));
 vi.mock('../../../CardPreviewPane/CardSupportBadge', () => ({ supportsCardSupportQuery: () => true }));
@@ -45,6 +50,7 @@ vi.mock('../activation/RadialGestureContext', () => ({
 }));
 vi.mock('../../../../hooks/dialogs/seatPrompts', () => ({ xCostPrompt: (_t: unknown, args: unknown) => ({ xPrompt: args }) }));
 
+import { abilityRadialOptions } from './abilityRadialOptions';
 import { TAP_TOGGLE_OPTION_ID, useAbilityRadialSource } from './useAbilityRadialSource';
 
 const ability = (over: Partial<CardAbility>): CardAbility => ({
@@ -64,9 +70,12 @@ const ref = (cardId: number, playerId = 1) => ({ playerId, zone: ZoneName.TABLE,
 
 const onToggleTapped = vi.fn();
 
-function setup(enabled = true, extra: BattlefieldCardViewModel[] = []) {
+const onTapForMana = vi.fn(() => true);
+
+function setup(enabled = true, extra: BattlefieldCardViewModel[] = [], tapForMana: typeof onTapForMana | null = onTapForMana) {
   renderHook(() => useAbilityRadialSource({
     onToggleTapped,
+    ...(tapForMana ? { onTapForMana: tapForMana } : {}),
     playerId: 1,
     enabled,
     battlefield: [
@@ -135,8 +144,76 @@ describe('useAbilityRadialSource', () => {
     expect(options.map((o) => o.ability.index)).toEqual([0, 4]);
     expect(options.every((o) => o.chip)).toBe(true);
     expect(options[0].label).toContain('Draw a card.');
+    // The chip draws its text itself, so cost symbols show as symbols; the label stays the accessible name.
+    expect(options[0].text).toBeTruthy();
     expect(options[0].disabled).toBeUndefined();
     expect(options[1]).toMatchObject({ disabled: true, disabledReason: 'Too complex' });
+  });
+
+  // What the server sends for Ashnod's Altar (server_rules_capabilities.cpp listAbilities): a mana ability is never automated.
+  const altar = (over: Partial<CardAbility> = {}) => ability({
+    index: 0, cost: 'Sac<1/Creature>', text: 'Add {C}{C}.', isManaAbility: true, automated: false,
+    reason: 'a mana ability: tap it for mana instead', ...over,
+  });
+
+  it('lists a sacrifice-cost mana ability as an enabled chip and taps it for mana, not activates it', async () => {
+    h.query.mockResolvedValue({ abilities: [altar({ abilityKey: 'altar' })], faceNames: [] });
+    const deferred = setup()!.deferred!;
+    const options = (await deferred.load(ref(5))) as AbilityRadialOption[];
+    expect(options.map((o) => o.ability.index)).toEqual([0]);
+    expect(options[0].disabled).toBeUndefined();
+    expect(options[0].disabledReason).toBeUndefined();
+    deferred.onCommit(ref(5), options[0]);
+    expect(onTapForMana).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: '5' }), 'altar');
+    expect(h.activateAbility).not.toHaveBeenCalled();
+  });
+
+  it('taps a printed sacrifice mana ability by its own source key and warns when the server is not tapping', async () => {
+    h.query.mockResolvedValue({ abilities: [altar()], faceNames: [] });
+    onTapForMana.mockReturnValueOnce(false);
+    const deferred = setup()!.deferred!;
+    const options = (await deferred.load(ref(5))) as AbilityRadialOption[];
+    deferred.onCommit(ref(5), options[0]);
+    expect(onTapForMana).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: '5' }), 'A:0');
+    expect(h.pushToast).toHaveBeenCalled();
+    expect(h.activateAbility).not.toHaveBeenCalled();
+  });
+
+  it('addresses the sacrifice ability of a card that also has a plain tap ability by its own index', async () => {
+    h.query.mockResolvedValue({ abilities: [
+      ability({ index: 0, cost: 'T', text: 'Add {C}.', isManaAbility: true }),
+      altar({ index: 1 }),
+    ], faceNames: [] });
+    const deferred = setup()!.deferred!;
+    const options = (await deferred.load(ref(5))) as AbilityRadialOption[];
+    expect(options.map((o) => o.ability.index)).toEqual([1]);
+    deferred.onCommit(ref(5), options[0]);
+    expect(onTapForMana).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: '5' }), 'A:1');
+  });
+
+  it('disables a sacrifice mana chip whose cost also taps when the card is tapped, not one that only sacrifices', async () => {
+    h.query.mockResolvedValue({ abilities: [
+      altar({ index: 0, cost: 'T Sac<1/Creature>' }),
+      altar({ index: 1 }),
+    ], faceNames: [] });
+    const deferred = setup()!.deferred!;
+    const tapped = (await deferred.load(ref(11))) as AbilityRadialOption[];
+    expect(tapped.map((o) => !!o.disabled)).toEqual([true, false]);
+    const untapped = (await deferred.load(ref(5))) as AbilityRadialOption[];
+    expect(untapped.map((o) => !!o.disabled)).toEqual([false, false]);
+  });
+
+  it('does not offer a sacrifice mana ability when nothing can tap for mana', async () => {
+    h.query.mockResolvedValue({ abilities: [altar()], faceNames: [] });
+    expect(await setup(true, [], null)!.deferred!.load(ref(5))).toBeNull();
+  });
+
+  it('leaves a plain tap mana ability to the arc', async () => {
+    h.query.mockResolvedValue({ abilities: [
+      ability({ index: 0, cost: 'T', text: 'Add {G}.', isManaAbility: true }),
+      ability({ index: 1, cost: '1 T', text: 'Add {G}{G}.', isManaAbility: true }),
+    ], faceNames: [] });
+    expect(await setup()!.deferred!.load(ref(5))).toBeNull();
   });
 
   it('has nothing for a card with no abilities', async () => {
@@ -144,10 +221,25 @@ describe('useAbilityRadialSource', () => {
     expect(await setup()!.deferred!.load(ref(5))).toBeNull();
   });
 
+  it('draws a symbols-only cost as an icon and keeps any other cost in the label', () => {
+    const [sym, word] = abilityRadialOptions(
+      [
+        ability({ index: 0, cost: '2 G', text: 'Add one mana.' }),
+        ability({ index: 1, cost: 'Sacrifice a creature', text: 'Draw a card.' }),
+      ],
+      ((k: string, v?: Record<string, string>) => (v ? `${v.cost} ${v.text}` : k)) as never,
+    );
+    expect(sym.icon).not.toBeNull();
+    expect(sym.label).toBe('{2}{G} Add one mana.');
+    expect(word.icon).toBeNull();
+    expect(word.label).toContain('Sacrifice');
+  });
+
   it('leads with Tap (Untap on a tapped card), which taps as a plain click does', () => {
     const deferred = setup()!.deferred!;
     const [tap] = deferred.lead!(ref(5));
-    expect(tap).toMatchObject({ id: TAP_TOGGLE_OPTION_ID, label: 'AbilityRadial.tap', chip: true });
+    expect(tap).toMatchObject({ id: TAP_TOGGLE_OPTION_ID, label: 'AbilityRadial.tap' });
+    expect(tap.chip).toBeUndefined();
     expect(tap.disabled).toBeUndefined();
     expect(deferred.lead!(ref(11))[0].label).toBe('AbilityRadial.untap');
     expect(deferred.lead!(ref(99))).toEqual([]);
