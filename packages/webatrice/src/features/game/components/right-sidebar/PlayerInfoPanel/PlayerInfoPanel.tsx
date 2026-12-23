@@ -121,22 +121,12 @@ export function ManaPip({
       {hasSymbolSvg ? (
         <ManaSymbols cost={`{${symbol}}`} size="100%" className="absolute inset-0" />
       ) : (
-        // Solid tinted disc for symbols without a Scryfall SVG (e.g.
+        // Solid tinted disc for symbols without a bundled SVG (e.g.
         // "O" = Cockatrice's Other/storm). Full-opacity fill with a
-        // subtle dark ring reads as "physical pip" without needing
-        // the ManaSymbols SVG underneath.
+        // subtle dark ring reads as "physical pip".
         <div
           className="absolute inset-0 rounded-full pointer-events-none border border-over-art-backdrop/50"
           style={{ backgroundColor: tint }}
-        />
-      )}
-      {/* 50% color wash sitting on top of the pip. Skipped for pips
-          that already have a full-opacity disc (see above) so their
-          color isn't washed out to 50%. */}
-      {hasSymbolSvg && (
-        <div
-          className="absolute inset-0 rounded-full pointer-events-none"
-          style={{ backgroundColor: tint, opacity: 0.5 }}
         />
       )}
       {!clickable && <span className="sr-only">{label}</span>}
