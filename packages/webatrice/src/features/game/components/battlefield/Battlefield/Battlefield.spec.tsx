@@ -9,6 +9,8 @@ import {
 } from '@autotrice/sockatrice/generated';
 import { makeCard } from '@autotrice/data/testing';
 
+import { STACK_OFFSET_PX } from './battlefieldLayout';
+import { setArmedDefender } from '../../../hooks/combatPickStore';
 import { setBoardPick } from '../../../hooks/boardPickStore';
 import { getSettings, settingsStore } from '../../../../../hooks/useSettings';
 import { createCardPreviewStore } from '../../ui/CardPreviewContext';
@@ -38,6 +40,38 @@ const SPEC: SeatGameSpec = {
 };
 
 describe('Battlefield', () => {
+  it('puts each pick badge on its own card\'s exposed left strip when three cards share a slot', () => {
+    const stacked = [0, 1, 2].map((sub) => makeCard({ id: 30 + sub, name: `Goblin ${sub}`, x: sub, y: 0 }));
+    renderSeatCell({ ...SPEC, seats: [{ playerId: 1, table: stacked }, SPEC.seats[1]] });
+    act(() => setBoardPick(1, { owner: 1, cards: new Map(stacked.map((c, i) => [c.id, i + 1])) }));
+    const lefts = stacked.map((c) => parseFloat(cardEl(c.id, 'battlefield').style.left));
+    // Each later card sits one stack offset to the right and on top: the strip left of it belongs to the card below.
+    expect(lefts[1] - lefts[0]).toBe(STACK_OFFSET_PX);
+    expect(lefts[2] - lefts[1]).toBe(STACK_OFFSET_PX);
+    stacked.forEach((c, i) => {
+      const badge = cardEl(c.id, 'battlefield').querySelector('[data-testid="board-pick-badge"]')!;
+      expect(badge).toHaveTextContent(String(i + 1));
+      expect(badge.className).toMatch(/\bleft-0\b.*\btop-1\/2\b/);
+      expect(badge.className).toMatch(/\bh-5\b.*\bmin-w-5\b/);
+    });
+    act(() => setBoardPick(1, null));
+  });
+
+  it('lets an open board pick outrank the armed attack hints, which return when the question ends', () => {
+    const GOBLIN = makeCard({ id: 12, name: 'Goblin', x: 1, y: 0, pt: '2/2' });
+    renderSeatCell({ ...SPEC, automateCardEffects: true, seats: [{ playerId: 1, table: [BOLT, GOBLIN] }, SPEC.seats[1]] });
+    act(() => setArmedDefender(1, { playerId: 2, owner: 1 }));
+    expect(cardEl(GOBLIN.id, 'battlefield')).toHaveAttribute('data-combat-hint', 'legal');
+    expect(cardEl(BOLT.id, 'battlefield')).toHaveAttribute('data-combat-hint', 'dim');
+    act(() => setBoardPick(1, { owner: 1, cards: new Map([[BOLT.id, 1]]) }));
+    expect(cardEl(BOLT.id, 'battlefield')).toHaveAttribute('data-combat-hint', 'legal');
+    expect(cardEl(GOBLIN.id, 'battlefield')).toHaveAttribute('data-combat-hint', 'dim');
+    act(() => setBoardPick(1, null));
+    expect(cardEl(GOBLIN.id, 'battlefield')).toHaveAttribute('data-combat-hint', 'legal');
+    expect(cardEl(BOLT.id, 'battlefield')).toHaveAttribute('data-combat-hint', 'dim');
+    act(() => setArmedDefender(1, null));
+  });
+
   it('outlines and numbers the cards a board pick offers and dims the rest', () => {
     renderSeatCell(SPEC);
     act(() => setBoardPick(1, { owner: 1, cards: new Map([[OGRE.id, 2]]) }));
@@ -46,6 +80,8 @@ describe('Battlefield', () => {
     expect(cardEl(OGRE.id, 'battlefield')).toHaveTextContent('2');
     expect(cardEl(BOLT.id, 'battlefield')).toHaveAttribute('data-combat-hint', 'dim');
     expect(cardEl(BOLT.id, 'battlefield')).not.toHaveAttribute('data-board-pick');
+    expect(cardEl(BOLT.id, 'battlefield').style.opacity).toBe('0.4');
+    expect(cardEl(OGRE.id, 'battlefield').style.opacity).toBe('1');
     act(() => setBoardPick(1, null));
     expect(cardEl(BOLT.id, 'battlefield')).not.toHaveAttribute('data-combat-hint');
   });

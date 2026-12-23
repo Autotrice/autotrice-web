@@ -636,8 +636,10 @@ export default function Battlefield() {
                     <span
                       data-testid="board-pick-badge"
                       aria-hidden="true"
-                      className={'pointer-events-none absolute left-1 top-1 z-10 flex h-6 min-w-6 items-center justify-center rounded-full '
-                        + 'bg-accent px-1 text-sm font-bold tabular-nums text-on-accent shadow'}
+                      // On the card's left edge, mid-height: the strip a card under a stacked cell still shows (24px
+                      // across), clear of the name at the top and the P/T and counters at the bottom.
+                      className={'pointer-events-none absolute left-0 top-1/2 z-10 flex h-5 min-w-5 -translate-y-1/2 '
+                        + 'items-center justify-center rounded-full bg-accent text-xs font-bold tabular-nums text-on-accent shadow'}
                     >
                       {hint.badge}
                     </span>

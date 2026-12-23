@@ -2,7 +2,7 @@
 // key, Skip and Skip all, never skipped by Escape, anchoring when the card is not on screen, and the hand size pop-up
 // due at the same time. The question is a required pop-out on the card, with no minimise chip of its own.
 
-import { act, fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { MotionConfig } from 'motion/react';
 
 import { getBoardPick } from '../../../hooks/boardPickStore';
@@ -775,6 +775,54 @@ describe('sacrifice cost picked on the board', () => {
     expect([...getBoardPick(1)!.cards.keys()]).toEqual([21]);
     fireEvent.click(item('Elf'));
     expect(handlers.onChooseSacrifice).toHaveBeenCalledWith(23);
+  });
+
+  it('keeps presses on an eligible card from starting a drag or an arrow, and leaves other cards alone', () => {
+    addCard(21);
+    const other = addCard(30);
+    const reached = vi.fn();
+    document.body.addEventListener('pointerdown', reached);
+    document.body.addEventListener('mousedown', reached);
+    setup({ mana: ALTAR });
+    fireEvent.pointerDown(added.find((el) => el.getAttribute('data-card-id') === '21')!);
+    fireEvent.mouseDown(added.find((el) => el.getAttribute('data-card-id') === '21')!);
+    expect(reached).not.toHaveBeenCalled();
+    fireEvent.pointerDown(other);
+    fireEvent.mouseDown(other);
+    expect(reached).toHaveBeenCalledTimes(2);
+    document.body.removeEventListener('pointerdown', reached);
+    document.body.removeEventListener('mousedown', reached);
+  });
+
+  it('answers at most once, however often the card is clicked', () => {
+    const handlers = manaHandlers();
+    const card = addCard(21);
+    setup({ mana: ALTAR, handlers });
+    fireEvent.click(card);
+    fireEvent.click(card);
+    expect(handlers.onChooseSacrifice).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not highlight or answer while a target pick or the cost panel has the question held back', () => {
+    const handlers = manaHandlers();
+    const card = addCard(21);
+    setup({ mana: ALTAR, handlers }, false, true);
+    expect(getBoardPick(1)).toBeNull();
+    fireEvent.click(card);
+    expect(handlers.onChooseSacrifice).not.toHaveBeenCalled();
+  });
+
+  it('looks the candidates up again when a card leaves the table', async () => {
+    const handlers = manaHandlers();
+    addCard(21);
+    const leaving = addCard(22);
+    addCard(23);
+    setup({ mana: ALTAR, handlers });
+    expect([...getBoardPick(1)!.cards.keys()]).toEqual([21, 22, 23]);
+    act(() => leaving.remove());
+    await waitFor(() => expect([...getBoardPick(1)!.cards.keys()]).toEqual([21, 23]));
+    fireEvent.click(item('Goblin'));
+    expect(handlers.onChooseSacrifice).toHaveBeenCalledWith(22);
   });
 
   it('clears the board highlight when the question is gone', () => {

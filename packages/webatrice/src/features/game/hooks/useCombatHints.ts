@@ -39,6 +39,9 @@ export function useCombatHints(): (card: HintCard & { id: number }, ownerId: num
   const { armed, blockPick } = useCombatPick();
   const boardPick = useBoardPick(gameId);
   return useCallback((card, ownerId) => {
+    // An open board pick outranks combat: while the question waits, only its cards are live, so an armed attack or
+    // block click on one of them answers the question instead (the pick swallows the press). The combat hints are
+    // back as soon as the question ends and the pick is cleared.
     if (boardPick) {
       const eligible = ownerId === boardPick.owner && boardPick.cards.has(card.id);
       return eligible ? { dim: false, outline: true, badge: boardPick.cards.get(card.id) } : { dim: true, outline: false };

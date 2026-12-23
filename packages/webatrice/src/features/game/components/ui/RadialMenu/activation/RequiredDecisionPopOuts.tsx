@@ -22,6 +22,10 @@ import { useSeatDecisionList, type SeatDecision, type SeatDecisionStore } from '
 
 type BoardPickItems = readonly { optionId: string; cardId: number; badge?: number }[];
 
+const onBoardItems = (pick: NonNullable<SeatDecision['boardPick']>): BoardPickItems =>
+  pick.items.filter((item) => findCardElement({ playerId: pick.owner, zone: 'table', cardId: item.cardId }));
+const onBoardSig = (pick: NonNullable<SeatDecision['boardPick']>) => onBoardItems(pick).map((item) => item.optionId).join('|');
+
 const NO_SAGAS: readonly Enriched.SagaSacrificeOffer[] = [];
 const NO_KEYS: ReadonlySet<string> = new Set();
 const YES = 'yes';
@@ -223,6 +227,10 @@ function RequiredDecisionPopOuts({ store, seatStore = null, open, dismiss, busy 
 
   const decisionsRef = useRef(decisions);
   decisionsRef.current = decisions;
+  const busyRef = useRef(busy);
+  busyRef.current = busy;
+  const seatBlockedRef = useRef(seatBlocked);
+  seatBlockedRef.current = seatBlocked;
   const shownRef = useRef<Shown | null>(null);
   const retriedRef = useRef('');
   const [anchorElement, setAnchorElement] = useState<Element | null>(null);
@@ -285,9 +293,7 @@ function RequiredDecisionPopOuts({ store, seatStore = null, open, dismiss, busy 
     const { decision, element } = target;
     // A candidate with an element on screen is picked there; one without (a collapsed pile, another view) stays a chip.
     const pick = decision.seat?.boardPick;
-    const onBoard: BoardPickItems = pick
-      ? pick.items.filter((item) => findCardElement({ playerId: pick.owner, zone: 'table', cardId: item.cardId }))
-      : [];
+    const onBoard: BoardPickItems = pick ? onBoardItems(pick) : [];
     const sig = onBoard.map((item) => item.optionId).join('|');
     if (
       current && current.key === decision.key && current.element === target.element && sameRect(current.rect, rect)
@@ -358,30 +364,81 @@ function RequiredDecisionPopOuts({ store, seatStore = null, open, dismiss, busy 
       return undefined;
     }
     const { seat, items } = boardItems;
+    // At most one answer per opened pick: a second press before the queue has moved on does nothing. A question the
+    // seat ignored comes back as a new pick (the layout bump below), which starts a fresh count.
+    let answeredOnce = false;
     setBoardPick(gameId, { owner: pick.owner, cards: new Map(items.map((item) => [item.cardId, item.badge])) });
-    const onClick = (e: MouseEvent) => {
-      const card = e.button === 0 && e.target instanceof Element ? e.target.closest('[data-card-id]') : null;
+    const eligibleAt = (e: Event) => {
+      const card = e.target instanceof Element ? e.target.closest('[data-card-id]') : null;
       if (!card || card.closest('[data-radial-menu]')) {
-        return;
+        return undefined;
       }
       if (card.getAttribute('data-card-owner') !== String(pick.owner) || card.getAttribute('data-card-zone') !== 'table') {
-        return;
+        return undefined;
       }
-      const item = items.find((candidate) => String(candidate.cardId) === card.getAttribute('data-card-id'));
+      return items.find((candidate) => String(candidate.cardId) === card.getAttribute('data-card-id'));
+    };
+    // The press that would start a drag, an arrow or a tap never reaches an eligible card: the click is its answer.
+    const swallowPress = (e: Event) => {
+      if (eligibleAt(e)) {
+        e.stopPropagation();
+      }
+    };
+    const onClick = (e: MouseEvent) => {
+      const item = e.button === 0 ? eligibleAt(e) : undefined;
       if (!item) {
         return;
       }
       e.preventDefault();
       e.stopPropagation();
+      if (answeredOnce || busyRef.current || seatBlockedRef.current) {
+        return;
+      }
+      answeredOnce = true;
       seat.answer(item.optionId);
       graceTimers.current.push(setTimeout(bumpLayout, 0));
     };
+    const presses = ['pointerdown', 'mousedown', 'touchstart', 'dblclick'] as const;
+    presses.forEach((type) => window.addEventListener(type, swallowPress, { capture: true }));
     window.addEventListener('click', onClick, { capture: true });
     return () => {
+      presses.forEach((type) => window.removeEventListener(type, swallowPress, { capture: true }));
       window.removeEventListener('click', onClick, { capture: true });
       setBoardPick(gameId, null);
     };
   }, [boardItems, gameId]);
+
+  // A card leaving the table (or a candidate's card arriving) changes which candidates are picked on the board: look
+  // the pop-out up again. Only child-list changes are watched, and the lookup runs once per frame.
+  const watchingPick = boardItems !== null;
+  useEffect(() => {
+    if (!watchingPick || typeof MutationObserver === 'undefined') {
+      return undefined;
+    }
+    let frame = 0;
+    const recheck = () => {
+      frame = 0;
+      const current = shownRef.current;
+      const seat = decisionsRef.current.find((decision) => decision.key === current?.key)?.seat;
+      const pick = seat?.boardPick;
+      if (!current || !pick) {
+        return;
+      }
+      if (onBoardSig(pick) !== current.sig) {
+        bumpLayout();
+      }
+    };
+    const observer = new MutationObserver(() => {
+      if (frame === 0) {
+        frame = requestAnimationFrame(recheck);
+      }
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [watchingPick]);
 
   // The anchor going away (or moving) re-checks the lookup; it may find the card's new element or fall back to the rail.
   useEffect(() => {
