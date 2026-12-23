@@ -1232,10 +1232,12 @@
       "message": "{actor} has 10 or more poison counters."
     },
     "handSizeExceeded": {
-      "message": "{actor} ends the turn with {count} cards in hand and must discard down to {limit}."
+      "message": "{actor} ends the turn with {count} cards in hand and must discard down to {limit}.",
+      "noLimit": "{actor} ends the turn with {count} cards in hand and must discard down."
     },
     "handSizeKept": {
-      "message": "{actor} keeps {count} cards in hand (limit {limit})."
+      "message": "{actor} keeps {count} cards in hand (limit {limit}).",
+      "noLimit": "{actor} keeps {count} cards in hand."
     },
     "gameEndEffect": {
       "loses": "{actor} loses the game (from {card}).",

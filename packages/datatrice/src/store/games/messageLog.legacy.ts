@@ -426,12 +426,18 @@ function renderPoisonLethal(params: LogParamsByKind['poisonLethal']): LegacyLogT
 
 function renderHandSizeExceeded(params: LogParamsByKind['handSizeExceeded']): LegacyLogText | null {
 
+  if (params.limit == null) {
+    return L`${p(playerName(params.actor))} ends the turn with ${n(params.count)} cards in hand and must discard down.`;
+  }
   return L`${p(playerName(params.actor))} ends the turn with ${n(params.count)} cards in hand and must discard down to ${n(params.limit)}.`;
 
 }
 
 function renderHandSizeKept(params: LogParamsByKind['handSizeKept']): LegacyLogText | null {
 
+  if (params.limit == null) {
+    return L`${p(playerName(params.actor))} keeps ${n(params.count)} cards in hand.`;
+  }
   return L`${p(playerName(params.actor))} keeps ${n(params.count)} cards in hand (limit ${n(params.limit)}).`;
 
 }

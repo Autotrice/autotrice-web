@@ -50,9 +50,10 @@ export interface LogParamsByKind {
   commanderDamageLethal: ActorParams;
   lifeLethal: ActorParams;
   poisonLethal: ActorParams;
-  handSizeExceeded: ActorParams & { count: number; limit: number };
+  /** `limit` is absent when the server did not send it (older servers and replays). */
+  handSizeExceeded: ActorParams & { count: number; limit?: number };
   /** The held player overrode the cleanup hand-size hold and keeps `count` cards (over `limit`). */
-  handSizeKept: ActorParams & { count: number; limit: number };
+  handSizeKept: ActorParams & { count: number; limit?: number };
   /** A LosesGame/WinsGame effect named the player; `cardName` is its source. Nothing ends: a concede is offered. */
   gameEndEffect: CardParams & { outcome: 'loses' | 'wins' };
   commanderZoneChange: CardParams & { zoneName: string };

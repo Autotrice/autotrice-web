@@ -392,19 +392,36 @@ describe('hand size hold', () => {
 });
 
 describe('hand size hold without a limit', () => {
-  it('stores no limit when the server did not send one, and the snapshot path does the same', () => {
+  it('stores no limit when the server did not send one, and words the log without a number', () => {
     let state = gamesReducer(baseState(), notice(Event_GameLogNotice_NoticeType.HAND_SIZE_EXCEEDED, { value: 9 }));
     expect(state.games[1].handSizeAlert?.limit).toBeUndefined();
-    state = gamesReducer(state, Actions.handSizeHoldSnapshot({
-      gameId: 1, hold: { playerId: 1, handSize: 10, limit: 0 }, timeReceived: 5,
-    }));
-    expect(state.games[1].handSizeAlert).toEqual({ playerId: 1, count: 10, limit: undefined, timeReceived: 5 });
+    expect(lastMessage(state)?.message).toBe('Alice ends the turn with 9 cards in hand and must discard down.');
+    state = gamesReducer(state, notice(Event_GameLogNotice_NoticeType.HAND_SIZE_KEPT, { value: 9 }));
+    expect(lastMessage(state)?.message).toBe('Alice keeps 9 cards in hand.');
   });
 
   it('does not reconcile an unknown limit as 0: the hold survives a hand count change', () => {
     let state = gamesReducer(baseState(), notice(Event_GameLogNotice_NoticeType.HAND_SIZE_EXCEEDED, { value: 9 }));
     state = gamesReducer(state, Actions.zoneCardCountAdjusted({ gameId: 1, playerId: 1, zoneName: 'hand', delta: -1 }));
     expect(state.games[1].handSizeAlert).toBeDefined();
+  });
+});
+
+describe('hand size hold with a limit of 0', () => {
+  it('keeps a real limit of 0 from the notice and the snapshot, and clears when the hand is empty', () => {
+    let state = gamesReducer(baseState(), notice(Event_GameLogNotice_NoticeType.HAND_SIZE_EXCEEDED, { value: 2, limit: 0 }));
+    expect(state.games[1].handSizeAlert?.limit).toBe(0);
+    expect(lastMessage(state)?.message).toContain('must discard down to 0.');
+    state = gamesReducer(state, Actions.handSizeHoldSnapshot({
+      gameId: 1, hold: { playerId: 1, handSize: 2, limit: 0 }, timeReceived: 5,
+    }));
+    expect(state.games[1].handSizeAlert).toEqual({ playerId: 1, count: 2, limit: 0, timeReceived: 5 });
+
+    state = gamesReducer(state, Actions.zoneCardCountAdjusted({ gameId: 1, playerId: 1, zoneName: 'hand', delta: 2 }));
+    state = gamesReducer(state, Actions.zoneCardCountAdjusted({ gameId: 1, playerId: 1, zoneName: 'hand', delta: -1 }));
+    expect(state.games[1].handSizeAlert).toMatchObject({ count: 1, limit: 0 });
+    state = gamesReducer(state, Actions.zoneCardCountAdjusted({ gameId: 1, playerId: 1, zoneName: 'hand', delta: -1 }));
+    expect(state.games[1].handSizeAlert).toBeUndefined();
   });
 });
 

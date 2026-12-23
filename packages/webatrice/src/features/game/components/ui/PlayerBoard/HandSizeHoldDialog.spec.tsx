@@ -55,7 +55,7 @@ describe('HandSizeHoldDialog', () => {
   it('Keep sends the override command', () => {
     const { webClient } = renderDialog({ playerId: 1, count: 9, limit: 7 });
     fireEvent.click(screen.getByRole('button', { name: 'Keep 9' }));
-    expect(webClient.request.game.keepHandSize).toHaveBeenCalledWith(1);
+    expect(webClient.request.game.keepHandSize).toHaveBeenCalledWith(1, expect.objectContaining({ onError: expect.any(Function) }));
   });
 
   it('View board and Escape minimise to a chip that restores on click, without clearing the hold', () => {
@@ -127,7 +127,7 @@ describe('HandSizeHoldDialog', () => {
     expect(screen.getByTestId('popup-minimised-chip')).toHaveTextContent('Hand size: discard down');
   });
 
-  it('disables Keep after the first click so it cannot double-fire, and re-enables on a new notice', () => {
+  it('disables Keep after the first click so it cannot double-fire, and re-enables for the next hold', () => {
     const { webClient, store } = renderDialog({ playerId: 1, count: 9, limit: 7 });
     const keep = screen.getByRole('button', { name: 'Keep 9' });
     fireEvent.click(keep);
@@ -136,11 +136,42 @@ describe('HandSizeHoldDialog', () => {
     expect(keep).toBeDisabled();
 
     act(() => {
+      store.dispatch(games.Actions.gameInfoUpdated({ gameId: 1, turnNumber: 5 }));
       store.dispatch(games.Actions.handSizeHoldSnapshot({
         gameId: 1, hold: { playerId: 1, handSize: 9, limit: 7 }, timeReceived: 2000,
       }));
     });
     expect(screen.getByRole('button', { name: 'Keep 9' })).toBeEnabled();
+  });
+
+  it('re-enables Keep when the server refuses it', () => {
+    const { webClient } = renderDialog({ playerId: 1, count: 9, limit: 7 });
+    fireEvent.click(screen.getByRole('button', { name: 'Keep 9' }));
+    expect(screen.getByRole('button', { name: 'Keep 9' })).toBeDisabled();
+    const options = vi.mocked(webClient.request.game.keepHandSize).mock.calls[0][1];
+    act(() => {
+      options?.onError?.(-1, {} as never, undefined as never);
+    });
+    expect(screen.getByRole('button', { name: 'Keep 9' })).toBeEnabled();
+  });
+
+  it('keeps a minimised pop-up minimised when the same hold is announced again, and reopens it for a new turn', () => {
+    const { store } = renderDialog({ playerId: 1, count: 9, limit: 7 });
+    fireEvent.click(screen.getByRole('button', { name: 'MinimisablePopup.viewBoard' }));
+    act(() => {
+      store.dispatch(games.Actions.handSizeHoldSnapshot({
+        gameId: 1, hold: { playerId: 1, handSize: 9, limit: 7 }, timeReceived: 2000,
+      }));
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByTestId('popup-minimised-chip')).toBeInTheDocument();
+    act(() => {
+      store.dispatch(games.Actions.gameInfoUpdated({ gameId: 1, turnNumber: 6 }));
+      store.dispatch(games.Actions.handSizeHoldSnapshot({
+        gameId: 1, hold: { playerId: 1, handSize: 9, limit: 7 }, timeReceived: 3000,
+      }));
+    });
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
   it('counts the hand live and closes when the hold clears', () => {

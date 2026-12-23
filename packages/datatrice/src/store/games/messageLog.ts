@@ -193,11 +193,11 @@ export function formatPoisonLethal(game: Enriched.GameEntry, playerId: number): 
   return entry('poisonLethal', { actor: logPlayer(game, playerId) });
 }
 
-export function formatHandSizeExceeded(game: Enriched.GameEntry, playerId: number, count: number, limit: number): LogEntry {
+export function formatHandSizeExceeded(game: Enriched.GameEntry, playerId: number, count: number, limit?: number): LogEntry {
   return entry('handSizeExceeded', { actor: logPlayer(game, playerId), count, limit });
 }
 
-export function formatHandSizeKept(game: Enriched.GameEntry, playerId: number, count: number, limit: number): LogEntry {
+export function formatHandSizeKept(game: Enriched.GameEntry, playerId: number, count: number, limit?: number): LogEntry {
   return entry('handSizeKept', { actor: logPlayer(game, playerId), count, limit });
 }
 

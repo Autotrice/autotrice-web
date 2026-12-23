@@ -246,6 +246,9 @@ function renderPoisonLethal(params: LogParamsByKind['poisonLethal'], context: Lo
 
 function renderHandSizeExceeded(params: LogParamsByKind['handSizeExceeded'], context: LogContext): FormattedLog | null {
   const { playerName, line } = context;
+  if (params.limit == null) {
+    return line('GameLog.handSizeExceeded.noLimit', { actor: p(playerName(params.actor)), count: n(params.count) });
+  }
   return line('GameLog.handSizeExceeded.message', {
     actor: p(playerName(params.actor)), count: n(params.count), limit: n(params.limit),
   });
@@ -253,6 +256,9 @@ function renderHandSizeExceeded(params: LogParamsByKind['handSizeExceeded'], con
 
 function renderHandSizeKept(params: LogParamsByKind['handSizeKept'], context: LogContext): FormattedLog | null {
   const { playerName, line } = context;
+  if (params.limit == null) {
+    return line('GameLog.handSizeKept.noLimit', { actor: p(playerName(params.actor)), count: n(params.count) });
+  }
   return line('GameLog.handSizeKept.message', {
     actor: p(playerName(params.actor)), count: n(params.count), limit: n(params.limit),
   });

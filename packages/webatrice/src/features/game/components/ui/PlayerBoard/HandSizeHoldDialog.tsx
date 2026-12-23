@@ -44,33 +44,40 @@ export default function HandSizeHoldDialog() {
       : undefined,
   );
 
+  const turnNumber = useAppSelector((state) =>
+    gameId != null ? games.Selectors.getTurnNumber(state, gameId) : undefined,
+  );
+
   if (gameId == null || readOnly || isSpectator || !alert || alert.playerId !== localPlayerId) {
     return null;
   }
   const count = handCount ?? alert.count;
+
   if (alert.limit != null && count <= alert.limit) {
     return null;
   }
-  // Keyed on the notice so a later hold opens expanded again; the hold closing unmounts this entirely.
+  // Keyed on the hold (whose turn), not the notice time: a re-announce of the same hold keeps a minimised pop-up
+  // minimised, and a new turn's hold opens expanded. The hold closing unmounts this entirely.
+  const holdKey = `${alert.playerId}:${turnNumber ?? 0}`;
   return (
-    <HandSizeHold key={alert.timeReceived} gameId={gameId} timeReceived={alert.timeReceived} count={count} limit={alert.limit} />
+    <HandSizeHold key={holdKey} gameId={gameId} holdKey={holdKey} count={count} limit={alert.limit} />
   );
 }
 
 function HandSizeHold({
   gameId,
-  timeReceived,
+  holdKey,
   count,
   limit,
 }: {
   gameId: number;
-  timeReceived: number;
+  holdKey: string;
   count: number;
   limit: number | undefined;
 }) {
   const { t } = useTranslation();
   const commands = useHandSizeCommands();
-  const popup = usePopupMinimise(timeReceived, { layer: HAND_SIZE_HOLD_LAYER });
+  const popup = usePopupMinimise(holdKey, { layer: HAND_SIZE_HOLD_LAYER });
   const [keepSent, setKeepSent] = useState(false);
   const over = limit != null ? count - limit : undefined;
 
@@ -113,7 +120,7 @@ function HandSizeHold({
               disabled={keepSent}
               onClick={() => {
                 setKeepSent(true);
-                commands?.keepHandSize();
+                commands?.keepHandSize(() => setKeepSent(false));
               }}
             >
               {t('HandSizeHoldDialog.keep', { count })}
