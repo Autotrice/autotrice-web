@@ -120,6 +120,26 @@ describe('usePhaseBar', () => {
     expect(webClient.request.game.drawCards).toHaveBeenCalledWith(1, { number: 1 });
   });
 
+  it('sends the pass again once a refused Keep has cleared the local hold', () => {
+    const gamesState = stateWith();
+    gamesState.games[1].handSizeAlert = { playerId: 1, count: 9, limit: 7, timeReceived: 1000 };
+    const { result, webClient, store } = setup({ gamesState });
+
+    act(() => {
+      result.current.handlePass();
+    });
+    expect(webClient.request.game.nextTurn).not.toHaveBeenCalled();
+
+    // What HandSizeHoldDialog dispatches when the server refuses Command_KeepHandSize.
+    act(() => {
+      store.dispatch(games.Actions.handSizeHoldSnapshot({ gameId: 1, hold: undefined, timeReceived: 2000 }));
+    });
+    act(() => {
+      result.current.handlePass();
+    });
+    expect(webClient.request.game.nextTurn).toHaveBeenCalledWith(1);
+  });
+
   it('handlePass and handlePassAndUntap do nothing while the local hand-size hold is active, and restore the dialog', () => {
     const gamesState = stateWith();
     gamesState.games[1].handSizeAlert = { playerId: 1, count: 9, limit: 7, timeReceived: 1000 };
