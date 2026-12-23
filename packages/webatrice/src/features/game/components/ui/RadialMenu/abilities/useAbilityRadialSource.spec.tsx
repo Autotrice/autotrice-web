@@ -168,15 +168,39 @@ describe('useAbilityRadialSource', () => {
     expect(h.activateAbility).not.toHaveBeenCalled();
   });
 
-  it('taps a printed sacrifice mana ability without a key and warns when the server is not tapping', async () => {
+  it('taps a printed sacrifice mana ability by its own source key and warns when the server is not tapping', async () => {
     h.query.mockResolvedValue({ abilities: [altar()], faceNames: [] });
     onTapForMana.mockReturnValueOnce(false);
     const deferred = setup()!.deferred!;
     const options = (await deferred.load(ref(5))) as AbilityRadialOption[];
     deferred.onCommit(ref(5), options[0]);
-    expect(onTapForMana).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: '5' }), undefined);
+    expect(onTapForMana).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: '5' }), 'A:0');
     expect(h.pushToast).toHaveBeenCalled();
     expect(h.activateAbility).not.toHaveBeenCalled();
+  });
+
+  it('addresses the sacrifice ability of a card that also has a plain tap ability by its own index', async () => {
+    h.query.mockResolvedValue({ abilities: [
+      ability({ index: 0, cost: 'T', text: 'Add {C}.', isManaAbility: true }),
+      altar({ index: 1 }),
+    ], faceNames: [] });
+    const deferred = setup()!.deferred!;
+    const options = (await deferred.load(ref(5))) as AbilityRadialOption[];
+    expect(options.map((o) => o.ability.index)).toEqual([1]);
+    deferred.onCommit(ref(5), options[0]);
+    expect(onTapForMana).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: '5' }), 'A:1');
+  });
+
+  it('disables a sacrifice mana chip whose cost also taps when the card is tapped, not one that only sacrifices', async () => {
+    h.query.mockResolvedValue({ abilities: [
+      altar({ index: 0, cost: 'T Sac<1/Creature>' }),
+      altar({ index: 1 }),
+    ], faceNames: [] });
+    const deferred = setup()!.deferred!;
+    const tapped = (await deferred.load(ref(11))) as AbilityRadialOption[];
+    expect(tapped.map((o) => !!o.disabled)).toEqual([true, false]);
+    const untapped = (await deferred.load(ref(5))) as AbilityRadialOption[];
+    expect(untapped.map((o) => !!o.disabled)).toEqual([false, false]);
   });
 
   it('does not offer a sacrifice mana ability when nothing can tap for mana', async () => {

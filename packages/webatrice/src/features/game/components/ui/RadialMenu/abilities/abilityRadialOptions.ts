@@ -6,7 +6,7 @@ import type { CardAbility } from '@autotrice/sockatrice';
 import { ManaSymbols, SymbolText } from '@app/components';
 
 import { abilitiesForZone } from '../../../context-menus/SeatCardMenus/useCardSupportAbilities';
-import { abilityHasNonTapCost, formatAbilityCost } from '../../PlayerBoard/useTapActivatedAbility';
+import { abilityCostRequiresTap, abilityHasNonTapCost, formatAbilityCost } from '../../PlayerBoard/useTapActivatedAbility';
 import type { RadialOption } from '../radialMenu.types';
 
 /** A chip for one activated ability, carrying the server's entry so a commit sends the same command as the context menu. */
@@ -42,6 +42,7 @@ export function abilityRadialOptions(
   abilities: readonly CardAbility[],
   t: TFunction,
   withSacrificeMana = false,
+  cardTapped = false,
 ): AbilityRadialOption[] {
   return listedAbilities(abilities, withSacrificeMana).map((ability) => {
     const text = ability.text || ability.cost || String(ability.index);
@@ -57,7 +58,8 @@ export function abilityRadialOptions(
       ability,
       // The server refuses a mana ability on activateAbility ("tap it for mana instead"), but a sacrifice one commits
       // through tapForMana, which it does run: that chip stays enabled.
-      ...(ability.automated || isSacrificeManaAbility(ability)
+      // A sacrifice cost alone is payable on a tapped card; with a {T} in the cost it is not, as on the mana arc.
+      ...(ability.automated || (isSacrificeManaAbility(ability) && !(cardTapped && abilityCostRequiresTap(ability.cost)))
         ? {}
         : { disabled: true, ...(ability.reason ? { disabledReason: ability.reason } : {}) }),
     };

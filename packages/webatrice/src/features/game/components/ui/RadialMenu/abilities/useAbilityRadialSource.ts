@@ -149,7 +149,7 @@ export function useAbilityRadialSource({
           if (support && support.abilities.length === 0 && support.faceNames.length > 1) {
             support = await queryCardSupport(gameId, { ...base, faceName: card.name });
           }
-          const options = abilityRadialOptions(support?.abilities ?? [], t, !!onTapForMana);
+          const options = abilityRadialOptions(support?.abilities ?? [], t, !!onTapForMana, card.tapped);
           if (options.length === 0) {
             return null;
           }
@@ -176,7 +176,7 @@ export function useAbilityRadialSource({
           }
           // A mana ability with a sacrifice cost is a tap for mana, not an activation: the server asks what to sacrifice.
           if (isSacrificeManaAbility(ability)) {
-            if (!onTapForMana?.(card, ability.abilityKey || undefined)) {
+            if (!onTapForMana?.(card, ability.abilityKey || `A:${ability.index}`)) {
               pushToast(t('CardMenu.activateFailed', { card: card.name }), {
                 severity: 'warning',
                 icon: AlertTriangle,
@@ -206,6 +206,9 @@ export function useAbilityRadialSource({
         },
       },
     };
-  }, [active, queryCardSupport, gameId, cardFor, cardMetaByName, activate, openPrompt, onToggleTapped, onTapForMana, doubleClickToPlay, pushToast, t]);
+  }, [
+    active, queryCardSupport, gameId, cardFor, cardMetaByName, activate, openPrompt, onToggleTapped, onTapForMana,
+    doubleClickToPlay, pushToast, t,
+  ]);
   useRegisterRadialSource(source);
 }
