@@ -103,6 +103,10 @@
       "dark": "Dark",
       "system": "System"
     },
+    "disableSeasonalEffects": {
+      "label": "Disable seasonal effects",
+      "description": "Turns off decorations such as the snow in December and January. They are also off when your system asks for reduced motion."
+    },
     "invertVerticalCoordinate": {
       "label": "Invert vertical coordinate",
       "description": "Flip the battlefield rows top to bottom, so lands sit at the top of your side."
