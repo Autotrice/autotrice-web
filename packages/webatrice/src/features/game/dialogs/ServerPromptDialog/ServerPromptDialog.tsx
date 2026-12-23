@@ -184,7 +184,7 @@ function ServerPromptPanel({ timeReceived, canCancel }: { timeReceived: number; 
         />
       )}
       <div
-        className="fixed inset-0 z-[1100] flex items-center justify-center p-6 pointer-events-none"
+        className={`fixed inset-0 ${popup.raised ? 'z-[1115]' : 'z-[1100]'} flex items-center justify-center p-6 pointer-events-none`}
         style={popup.minimised ? { display: 'none' } : undefined}
         onPointerDown={(e) => e.stopPropagation()}
       >
