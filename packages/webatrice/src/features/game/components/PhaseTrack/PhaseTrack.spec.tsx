@@ -175,7 +175,14 @@ describe('PhaseTrack', () => {
     const { track } = renderTrack();
     const label = (name: string) => within(within(track).getByRole('button', { name })).getByText(name);
     expect(label('Upkeep')).not.toHaveClass('hidden');
-    expect(label('Draw')).toHaveClass('hidden');
+    expect(label('Draw')).toHaveClass('hidden', 'coarse:[@media(min-width:1280px)]:inline');
+  });
+
+  it('uses the wider coarse viewport breakpoint for non-current combat phase labels', () => {
+    const { track } = renderTrack({ activePhase: Phase.DeclareAttackers });
+    const label = (name: string) => within(within(track).getByRole('button', { name })).getByText(name);
+    expect(label('Attack')).not.toHaveClass('hidden');
+    expect(label('Block')).toHaveClass('hidden', 'coarse:[@media(min-width:1536px)]:inline');
   });
 
   it('changes phase from the keyboard', async () => {
