@@ -105,7 +105,7 @@ function BlockerChips({ blockers, localPlayerId, nameOf, onRemove }: {
           {`+${rest.length}`}
         </button>
       )}
-      {anchor && (
+      {anchor && rest.length > 0 && (
         <Menu
           anchor={anchor}
           label={t('BlockPanel.blockersMenu')}

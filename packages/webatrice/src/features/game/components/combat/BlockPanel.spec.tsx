@@ -133,6 +133,20 @@ describe('BlockPanel', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 
+  it('closes the blockers menu when the list drops to one blocker while it is open', () => {
+    const game = renderPanel([atk(3, 1, [{ playerId: 1, cardId: 7 }, { playerId: 1, cardId: 11 }])]);
+    fireEvent.click(screen.getByTestId('block-blockers-more'));
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+    act(() => {
+      game.store.dispatch(games.Actions.combatChanged({
+        gameId: 1,
+        combat: create(ServerInfo_CombatSchema, { attackersConfirmed: true, attack: [atk(3, 1, [{ playerId: 1, cardId: 7 }])] }),
+      }));
+    });
+    expect(screen.queryByTestId('block-blockers-more')).not.toBeInTheDocument();
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
   it('opens the hint as a popover on click, closing on Escape and on an outside click', async () => {
     renderPanel([atk(3, 1)]);
     const hint = 'Pick an attacker, then click your creature (or select creatures first, then pick)';
