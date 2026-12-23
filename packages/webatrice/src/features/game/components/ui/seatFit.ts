@@ -9,7 +9,8 @@ import { MANA_COLORS } from '../right-sidebar/PlayerInfoPanel/manaColors';
 export const CARD_SCALE_MIN = 0.5;
 export const CARD_SCALE_MAX = 2.5;
 
-export const SEAT_BORDER_PX = 2;
+// Active seats render border-2 (2px top + 2px bottom, and 2px left + 2px right).
+export const SEAT_BORDER_PX = 4;
 
 export const INFO_FONT_MIN_PX = 10;
 export const INFO_FONT_MAX_PX = 14;

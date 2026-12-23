@@ -113,6 +113,7 @@ export async function openHarness(page: Page, options: HarnessOptions = {}): Pro
   await page.route((url) => !LOCAL_HOSTS.has(url.hostname), (route) => stubExternal(route, scryfallCards));
   await page.addInitScript((mode) => {
     window.localStorage.setItem('webatrice.cardPreviewMode', mode);
+    window.sessionStorage.setItem('webatrice.startupTipsShown', '1');
   }, previewMode);
   const extra = `${rail ? `&rail=${rail}` : ''}${stack ? '&stack=1' : ''}${counters ? '&counters=1' : ''}`
     + `${combat ? `&combat=${combat}` : ''}` + `${sick ? '&sick=1' : ''}${grave ? `&grave=${grave}` : ''}${hand ? `&hand=${hand}` : ''}`
