@@ -22,7 +22,7 @@ import { abilityHasNonTapCost } from '../../PlayerBoard/useTapActivatedAbility';
 import { useRegisterRadialSource } from '../activation/RadialGestureContext';
 import type { RadialCardRef, RadialSource } from '../activation/radialSources';
 import type { SeatCardMeta } from '../../PlayerBoard/useSeatCardMetadata';
-import { mayHaveActivatedAbility } from './activatedAbilityText';
+import { mayHaveActivatedAbility, mayHaveTapAbility } from './activatedAbilityText';
 import { abilityRadialOptions, isSacrificeManaAbility, type AbilityRadialOption } from './abilityRadialOptions';
 
 export interface UseAbilityRadialSourceArgs {
@@ -117,6 +117,10 @@ export function useAbilityRadialSource({
           const card = cardFor(ref);
           // Only a card whose text reads like an activated ability: a click on anything else is left alone.
           return !!card && !card.faceDown && mayHaveActivatedAbility(cardMetaByName.get(card.name));
+        },
+        asksOnTap: (ref) => {
+          const card = cardFor(ref);
+          return !!card && mayHaveTapAbility(cardMetaByName.get(card.name));
         },
         loadingLabel: t('AbilityRadial.loading'),
         // Tapping by click must stay possible on a card the pop-out claims (Prodigal Sorcerer, Equipment, a planeswalker).

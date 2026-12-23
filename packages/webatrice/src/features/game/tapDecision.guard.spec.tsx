@@ -1,6 +1,6 @@
 // Guard for "same action, same result": tapping an untapped card from every entry point asks the same question on the
 // same card and sends the same commands, in every radial activation mode. A row that differs between entry points or
-// modes fails here; the double click is the one entry point that deliberately differs and is pinned on its own.
+// modes fails here. A plain click on a card whose abilities do not tap it is the one deliberate difference, pinned on its own.
 
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { makeCard } from '@autotrice/data/testing';
@@ -92,6 +92,11 @@ const ROWS: Row[] = [
 const ALTAR_TWO: Row = {
   name: 'Phyrexian Altar', typeLine: 'Artifact', text: 'Sacrifice a creature: Add one mana of any color.',
   asks: null, sends: ['tapForMana'],
+};
+
+/** Its only ability does not tap it, so tapping it is no choice. */
+const PETAL: Row = {
+  name: 'Lotus Petal', typeLine: 'Artifact', text: '{2}: Draw a card.', asks: null, sends: ['setCardAttr'],
 };
 
 const PINGER_TWO: Row = {
@@ -207,7 +212,7 @@ async function mount(mode: Mode, doubleClickToPlay: boolean, ...rows: Row[]) {
   const lookup = (async (inputs: Array<string | { name: string }>) =>
     new Map(inputs.map((i) => {
       const name = typeof i === 'string' ? i : i.name;
-      const r = [...ROWS, ALTAR_TWO, PINGER_TWO].find((x) => x.name === name);
+      const r = [...ROWS, ALTAR_TWO, PINGER_TWO, PETAL].find((x) => x.name === name);
       return [name, r
         ? { found: true, source: 'scryfall', name, typeLine: r.typeLine, text: r.text, printings: [] }
         : { found: false, source: 'unknown', name, printings: [] }];
@@ -216,7 +221,7 @@ async function mount(mode: Mode, doubleClickToPlay: boolean, ...rows: Row[]) {
   vi.mocked(lookupCard).mockImplementation((async (name: string) => (await lookup([name])).get(name)) as never);
   vi.mocked(lookupCardsCached).mockImplementation(lookup as never);
   vi.mocked(webClient.request.game.queryCardSupport).mockImplementation((async (_id: number, args: { cardName: string }) => {
-    const found = [...ROWS, ALTAR_TWO, PINGER_TWO].find((x) => x.name === args.cardName);
+    const found = [...ROWS, ALTAR_TWO, PINGER_TWO, PETAL].find((x) => x.name === args.cardName);
     return {
       status: 'automated',
       reasons: [],
@@ -247,6 +252,15 @@ async function run(row: Row, mode: Mode, entry: Entry, after?: () => Promise<voi
 
 async function runEntry(row: Row, mode: Mode, entry: Entry, after?: () => Promise<void> | void) {
   const { webClient, utils } = await mount(mode, entry !== 'click', row);
+  tapBy(entry);
+  await settle();
+  await after?.();
+  const outcome = { question: question(), wire: sent(webClient.request.game) };
+  utils.unmount();
+  return outcome;
+}
+
+function tapBy(entry: Entry) {
   const el = cardEl(CARD_ID, 'battlefield');
   if (entry === 'click') {
     plainClick(el);
@@ -269,11 +283,6 @@ async function runEntry(row: Row, mode: Mode, entry: Entry, after?: () => Promis
       fireEvent.click(barTapButton(entry));
     });
   }
-  await settle();
-  await after?.();
-  const outcome = { question: question(), wire: sent(webClient.request.game) };
-  utils.unmount();
-  return outcome;
 }
 
 afterEach(() => {
@@ -299,6 +308,37 @@ describe('tapping an untapped card gives one result from every entry point and e
       }
     }, 600000);
   }
+});
+
+describe('a card whose only ability does not tap it', () => {
+  it('taps once and asks nothing, before and after the server lists the ability, from every entry point but a click', async () => {
+    for (const mode of MODES) {
+      for (const entry of ENTRIES.filter((e) => e !== 'click')) {
+        const restore = entry === 'mobileBar' ? stubCoarsePointer() : null;
+        const { webClient, utils } = await mount(mode, true, PETAL);
+        const answers: Array<(support: unknown) => void> = [];
+        vi.mocked(webClient.request.game.queryCardSupport).mockImplementation((() =>
+          new Promise((resolve) => answers.push(resolve))) as never);
+        tapBy(entry);
+        await settle();
+        const outcome = () => ({ mode, entry, question: question(), wire: sent(webClient.request.game).map((c) => c[0]) });
+        const expected = { mode, entry, question: null, wire: ['setCardAttr'] };
+        expect(outcome()).toEqual(expected);
+        expect(answers.length).toBeGreaterThan(0);
+        act(() => answers.forEach((answer) => answer({
+          status: 'automated', reasons: [], summary: '', faceNames: [], altCosts: [],
+          abilities: [{
+            index: 0, text: 'Draw a card.', cost: '2', isManaAbility: false, isCycling: false,
+            zone: 'table', abilityKey: '', automated: true, reason: '',
+          }],
+        })));
+        await settle();
+        expect(outcome()).toEqual(expected);
+        utils.unmount();
+        restore?.();
+      }
+    }
+  }, 600000);
 });
 
 describe('with card automation off, every entry point asks before it taps, as a click does', () => {

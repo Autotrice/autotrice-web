@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { mayHaveActivatedAbility } from './activatedAbilityText';
+import { mayHaveActivatedAbility, mayHaveTapAbility } from './activatedAbilityText';
 
 const text = (value: string) => mayHaveActivatedAbility({ typeLine: 'Artifact', text: value });
 
@@ -25,5 +25,24 @@ describe('mayHaveActivatedAbility', () => {
     expect(text('Equip {2}')).toBe(true);
     expect(text('Crew 3')).toBe(true);
     expect(mayHaveActivatedAbility({ typeLine: 'Creature', text: 'Flying', faces: [{ name: 'B', text: '{T}: Scry 1.' }] })).toBe(true);
+  });
+});
+
+describe('mayHaveTapAbility', () => {
+  const tap = (value: string) => mayHaveTapAbility({ typeLine: 'Artifact', text: value });
+
+  it('is true only for a non-mana ability whose cost taps the permanent', () => {
+    expect(tap('{T}: Scry 1.')).toBe(true);
+    expect(tap('{2}, {T}, Sacrifice this artifact: Draw a card.')).toBe(true);
+    expect(tap('Outlast {W}')).toBe(true);
+    expect(mayHaveTapAbility({ typeLine: 'Creature', text: 'Flying', faces: [{ name: 'B', text: '{T}: Scry 1.' }] })).toBe(true);
+  });
+
+  it('is false for other costs, mana abilities, and a {T} outside the cost', () => {
+    expect(mayHaveTapAbility(undefined)).toBe(false);
+    expect(tap('{2}: Draw a card.')).toBe(false);
+    expect(tap('Equip {2}')).toBe(false);
+    expect(tap('{T}: Add {C}.\n{2}: Draw a card.')).toBe(false);
+    expect(tap('Equipped creature has "{T}: Draw a card."\nEquip {1}')).toBe(false);
   });
 });
