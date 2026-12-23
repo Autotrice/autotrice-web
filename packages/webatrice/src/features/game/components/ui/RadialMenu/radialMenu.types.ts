@@ -21,9 +21,11 @@ export interface RadialOption {
   dimmed?: boolean;
   /**
    * Drawn as a text chip in a column beside the card (an activated ability) instead of a round option on the arc.
-   * The label is shown in full, never abbreviated: two lines at rest, all of it while highlighted.
+   * The label is shown in full, never abbreviated: one line at rest, all of it while highlighted.
    */
   chip?: boolean;
+  /** What a chip shows in place of its label (cost symbols drawn as symbols); the label stays its accessible name. */
+  text?: ReactNode;
 }
 
 /**

@@ -748,6 +748,36 @@ describe('useLandTapMana', () => {
       expect(result.current.activeManaChoice).toBeNull();
     });
 
+    it('taps one named mana ability of a card with two (plain tap and sacrifice) and keeps one callback identity', () => {
+      const first = makeServer();
+      const second = makeServer();
+      const props = (server: ServerManaCommands) => ({
+        isSelf: true,
+        manaCounters: MANA_COUNTERS,
+        counterCommands: makeCounterCommands(),
+        landManaContext: { cardMetaByName, ownBattlefield: [{ id: '9', name: 'Ashnod\'s Altar' }] },
+        serverMana: server,
+      });
+      const { result, rerender } = renderHook(({ server }) => useLandTapMana(props(server)), {
+        initialProps: { server: first as ServerManaCommands },
+      });
+      const tapServerMana = result.current.tapServerMana;
+      let sent = false;
+      act(() => {
+        sent = tapServerMana(makeCard('9', 'Ashnod\'s Altar'), 'A:1');
+      });
+      expect(sent).toBe(true);
+      // Index -1 weighs every mana ability; the key picks the card's second one (the sacrifice) alone.
+      expect(first.tapForMana).toHaveBeenCalledWith(9, -1, undefined, expect.any(Function), undefined, 'A:1');
+
+      rerender({ server: second });
+      expect(result.current.tapServerMana).toBe(tapServerMana);
+      act(() => {
+        tapServerMana(makeCard('9', 'Ashnod\'s Altar'), 'A:1');
+      });
+      expect(second.tapForMana).toHaveBeenCalledWith(9, -1, undefined, expect.any(Function), undefined, 'A:1');
+    });
+
     it('sends a Treasure to the server instead of only tapping it (cockatrice-commander#1199)', () => {
       const treasure: SeatCardMeta = {
         typeLine: 'Token Artifact — Treasure',

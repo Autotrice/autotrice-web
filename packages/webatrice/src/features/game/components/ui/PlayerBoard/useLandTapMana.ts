@@ -771,6 +771,26 @@ export function useLandTapMana({
     [serverMana, isSelf, payCostsAutomatically, routesToServer, tapByClient, sendServerTap, serverManaSources],
   );
 
+  // Read through a ref so the callback keeps one identity: the ability pop-out registers a radial source keyed on it,
+  // and this hook's inputs (the server commands, the mana sources) change on unrelated renders of a big board.
+  const serverTapInputsRef = useRef({ serverMana, isSelf, payCostsAutomatically, serverManaSources });
+  serverTapInputsRef.current = { serverMana, isSelf, payCostsAutomatically, serverManaSources };
+  /**
+   * Taps one card for mana on the server whatever the client thinks it makes: the ability pop-out's chip for a mana
+   * ability with a sacrifice cost (Ashnod's Altar). Sent as `onTapCards` sends it (ability -1) unless `abilityKey`
+   * names one (a printed ability is `A:<index>`, the server's own source key), which the server then runs alone; its
+   * `needs_choice` + `sacrifice_candidates` opens the sacrifice picker. Returns false when the server is not tapping
+   * for this seat (automation or payment off), and nothing is sent.
+   */
+  const tapServerMana = useCallback((card: BattlefieldCardViewModel, abilityKey?: string): boolean => {
+    const { serverMana: server, isSelf: self, payCostsAutomatically: pay, serverManaSources: sources } = serverTapInputsRef.current;
+    if (!server || !self || !pay || card.faceDown || !Number.isFinite(Number(card.id))) {
+      return false;
+    }
+    sendServerTapRef.current(server, card, -1, undefined, undefined, abilityKey || sources?.get(card.name));
+    return true;
+  }, []);
+
   const activeChoice = queue[0] ?? null;
 
   // A server choice the player skips leaves the land tapped with no mana, as a skipped client choice does.
@@ -1010,6 +1030,7 @@ export function useLandTapMana({
   return {
     onTapCards,
     tapForPick,
+    tapServerMana,
     activeManaChoice: activeChoice,
     pendingManaChoiceCount: queue.length,
     chooseManaColor,
