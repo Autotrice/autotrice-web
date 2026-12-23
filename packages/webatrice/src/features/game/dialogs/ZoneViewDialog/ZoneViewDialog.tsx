@@ -39,7 +39,7 @@ import {
   type SeatZone,
 } from '../../hooks/seatDropPlan';
 import { makeCardKey } from '../../utils/CardRegistry/CardRegistryContext';
-import { EMPTY_SELECTION } from '../../utils/selection';
+import { EMPTY_SELECTION, applySelectionClick } from '../../utils/selection';
 import ZoneRevealPanel from './ZoneRevealPanel';
 import ZoneViewPanel, { type ZoneViewCardScope } from './ZoneViewPanel';
 import { useZoneViewDialog } from './useZoneViewDialog';
@@ -172,30 +172,15 @@ function ZoneViewDialog({ view, handleClose }: ZoneViewDialogProps) {
     cardId: string,
     modifiers: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean },
   ) => {
-    if (modifiers.shiftKey && cards.length > 0) {
-      const ids = cards.map((c) => c.id);
-      const anchor = selectionAnchorRef.current ?? ids.find((id) => selectedIds.has(id)) ?? cardId;
-      const from = ids.indexOf(anchor);
-      const to = ids.indexOf(cardId);
-      if (to >= 0) {
-        const [lo, hi] = from < 0 ? [to, to] : [Math.min(from, to), Math.max(from, to)];
-        setSelectedIds(new Set(ids.slice(lo, hi + 1)));
-      }
-      return;
-    }
-    if (modifiers.ctrlKey || modifiers.metaKey) {
-      selectionAnchorRef.current = cardId;
-      const next = new Set(selectedIds);
-      if (next.has(cardId)) {
-        next.delete(cardId);
-      } else {
-        next.add(cardId);
-      }
-      setSelectedIds(next);
-      return;
-    }
-    selectionAnchorRef.current = cardId;
-    setSelectedIds(new Set([cardId]));
+    const result = applySelectionClick(
+      cards.map((c) => c.id),
+      selectedIds,
+      selectionAnchorRef.current,
+      cardId,
+      { shift: modifiers.shiftKey, toggle: modifiers.ctrlKey || modifiers.metaKey },
+    );
+    selectionAnchorRef.current = result.anchor;
+    setSelectedIds(result.ids);
   };
 
   const onOrderedCardPointerDown = !readOnly && isLocal && seatZone != null
@@ -371,6 +356,7 @@ function ZoneViewDialog({ view, handleClose }: ZoneViewDialogProps) {
           setSelectedIds(new Set());
           selectionAnchorRef.current = null;
         } : undefined}
+        onSelectAll={!readOnly && isLocal ? () => setSelectedIds(new Set(cards.map((c) => c.id))) : undefined}
         dropRef={panelDropRef}
         draggingCardIds={draggingCardIds}
         cardInteraction={orderedCardProps}

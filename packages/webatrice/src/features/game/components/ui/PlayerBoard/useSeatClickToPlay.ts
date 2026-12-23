@@ -209,6 +209,10 @@ export function useSeatClickToPlay({
       if (point && radial?.claimCardClick(point)) {
         return;
       }
+      // Shift and Ctrl/Cmd clicks in the hand extend or toggle the selection (see useSeatDnd); they never cast.
+      if (zone === 'hand' && (e.shiftKey || e.ctrlKey || e.metaKey)) {
+        return;
+      }
       if (!doubleClickToPlay) {
         void clickToPlay(zone, card, e, selectionBefore);
       }

@@ -457,6 +457,15 @@ describe('ZoneViewDialog', () => {
       expect(cards[0].style.boxShadow).toBe('');
     });
 
+    it('selects every card of the ordered view on Ctrl+A', () => {
+      const { view } = renderTopView();
+      const v = view();
+      const cards = viewCards(v);
+      fireEvent.click(cards[1]);
+      fireEvent.keyDown(cards[1], { key: 'a', ctrlKey: true });
+      expect(cards.every((c) => c.style.boxShadow !== '')).toBe(true);
+    });
+
     it('supports Ctrl-click toggle, Shift-click range, empty-space clear, and ordered multi-card bottom move', () => {
       const { moveCard, view } = renderTopView();
       const v = view();

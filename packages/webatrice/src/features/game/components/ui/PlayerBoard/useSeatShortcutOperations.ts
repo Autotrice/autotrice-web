@@ -67,6 +67,13 @@ type SeatShortcutDialogs = Pick<GameDialogsActions, 'handleRequestChooseMulligan
 
 type SeatShortcut = (seat: SeatShortcutSeat & SeatShortcutDialogs) => void;
 
+// Exact id, so seat 1 never matches seat 10 or another player's hand.
+const handZoneOf = (seatId: number) => `[data-testid="hand-zone-${seatId}"]`;
+const focusIsInHand = (seatId: number) => document.activeElement?.closest(handZoneOf(seatId)) != null;
+// :hover sticks after a tap on a touch screen, so it only counts on a device with a real hover.
+const hasRealHover = () => typeof window.matchMedia !== 'function' || window.matchMedia('(hover: hover)').matches;
+const pointerIsOverHand = (seatId: number) => hasRealHover() && document.querySelector(`${handZoneOf(seatId)}:hover`) != null;
+
 const onSelection = (op: (ops: BattlefieldCardOps) => void): SeatShortcut => ({ cardOps }) => {
   const ops = cardOps.forSelection();
   if (ops) {
@@ -154,7 +161,15 @@ const seatShortcuts = (t: TFunction): Record<SeatShortcutActionId, SeatShortcut>
   'game.decT': onSelection((ops) => ops.changePT(0, -1)),
   'game.incPT': onSelection((ops) => ops.changePT(1, 1)),
   'game.decPT': onSelection((ops) => ops.changePT(-1, -1)),
-  'game.selectAllBattlefield': (seat) => seat.cardOps.selectAll(),
+  'game.selectAllBattlefield': (seat) => {
+    // The hand when the selection is already there or the keyboard / pointer is in it; otherwise the battlefield.
+    const inHand = seat.selection?.zone === 'hand' || focusIsInHand(seat.seatId) || pointerIsOverHand(seat.seatId);
+    if (inHand) {
+      seat.handOps.selectAll();
+    } else {
+      seat.cardOps.selectAll();
+    }
+  },
   'game.selectRowBattlefield': onSelection((ops) => ops.selectRow()),
   'game.selectColumnBattlefield': onSelection((ops) => ops.selectColumn()),
   'game.addCounterA': onSelection((ops) => ops.stepCounter(0, 1)),

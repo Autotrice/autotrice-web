@@ -117,6 +117,14 @@ describe('useSeatClickToPlay', () => {
     await waitFor(() => expect(moveCards).toHaveBeenCalledTimes(1));
   });
 
+  it.each(['shiftKey', 'ctrlKey', 'metaKey'] as const)('does not cast a hand card on a %s click with click-to-play on', async (key) => {
+    const { result, moveCards } = setup();
+    await setPreferences({ doubleClickToPlay: false });
+    result.current.onCardClick('hand', FOREST, { ...click, [key]: true }, null);
+    await Promise.resolve();
+    expect(moveCards).not.toHaveBeenCalled();
+  });
+
   it('still plays with Alt held alongside another modifier, as desktop compares the whole set', async () => {
     const { result, moveCards } = setup();
     result.current.onCardDoubleClick('hand', SHOCK, { ...click, altKey: true, shiftKey: true });
