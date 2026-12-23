@@ -22,7 +22,6 @@ import ZoneBackground from '../ui/ZoneBackground/ZoneBackground';
 import { GAME_FOCUS_RING } from '../ui/focusRing';
 import type { PlayerCardViewModel } from '../ui/PlayerBoard/playerBoard.types';
 import TrayActions from './TrayActions';
-import TrayPiles from './TrayPiles';
 
 const HEADER_BUTTON_CLASS = cx(
   'inline-flex h-6 items-center gap-1 rounded-ui-sm px-2 text-[11.5px] font-medium text-text-secondary',
@@ -246,7 +245,6 @@ export default function HandTray() {
           {handDisplayList.map(renderCard)}
         </div>
       </section>
-      <TrayPiles />
       <TrayActions />
     </div>
   );

@@ -3704,7 +3704,6 @@
     "handHeading": "Your hand · {count}",
     "sort": "Sort",
     "reveal": "Reveal",
-    "sideboard": "Sideboard",
     "actions": "Quick actions",
     "action": {
       "untapAll": "Untap all",
@@ -4400,22 +4399,36 @@
     "bottomLibrary": "Bottom of library"
   },
   "CommanderCounters": {
-    "label": "Commander counters",
-    "poisonGroupLabel": "Poison counters",
     "monarch": "Monarch",
     "initiative": "Initiative",
     "poison": "Poison",
-    "poisonShort": "Psn",
     "tax": "Tax ({card})",
-    "taxShort": "Tax",
     "damage": "Damage from {source}",
     "poisonTitle": "Poison counters: {count} (10 is lethal)",
-    "taxTitle": "Commander tax for {card}: {count}",
     "damageTitle": "Commander damage from {source}: {count} (21 from one commander is lethal)",
-    "titleEditable": "{description}. Click to set, Shift-click ± for 5",
     "increment": "Add one to {counter}",
     "decrement": "Remove one from {counter}",
     "set": "Set {counter} (currently {count})"
+  },
+  "DungeonBadge": {
+    "open": "{name}: dungeon progress",
+    "initiativeOnly": "Holds the initiative and has not entered a room yet.",
+    "otherDungeon": "Current room: {room}",
+    "noRoom": "No room yet.",
+    "close": "Close"
+  },
+  "LifeBoxCounters": {
+    "open": "All counters for {name}",
+    "close": "Close",
+    "summaryTitle": "{name}: all counters and commander damage",
+    "status": "Status",
+    "mana": "Mana pool",
+    "damage": "Commander damage taken",
+    "other": "Other counters",
+    "yes": "Yes",
+    "no": "No",
+    "none": "None",
+    "editHint": "Click a value to set it; − and + step by 1 (Shift for 5)."
   },
   "MechanicIndicators": {
     "label": "Ring and dungeon progress",
@@ -4434,7 +4447,6 @@
     "manaPool": "Mana pool",
     "manaRestrictionNotTracked": "The server cannot track this mana's restriction; it may only be usable for some spells.",
     "playerMenu": "{name}'s player menu",
-    "commander": "Commander: {name}",
     "yourTurn": "Your turn",
     "activeTurn": "Active turn",
     "disconnected": "Disconnected",
@@ -4455,14 +4467,6 @@
       "C": "Colorless",
       "O": "Other"
     }
-  },
-  "PlayerNamedCounters": {
-    "label": "Named counters",
-    "title": "{name}: {count}",
-    "energy": "Energy",
-    "experience": "Experience",
-    "ticket": "Ticket",
-    "rad": "Rad"
   },
   "PlayerList": {
     "empty": "no players",

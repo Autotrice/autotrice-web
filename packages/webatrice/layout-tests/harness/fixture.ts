@@ -1,3 +1,4 @@
+/* eslint-disable max-len -- preview avatars are inline base64 and scenario tables */
 import { create } from '@bufbuild/protobuf';
 import {
   ServerInfo_CardCounterSchema, ServerInfo_CombatSchema, ServerInfo_PromptSchema, colorSchema,
@@ -179,15 +180,84 @@ const deckListFor = (commander: string) =>
   + `<zone name="commander"><card number="1" name="${escapeXml(commander)}"/></zone>`
   + '<zone name="main"><card number="99" name="Forest"/></zone></cockatrice_deck>';
 
+// PREVIEW ONLY: tiny avatars for Alex (local) and Tomo so both the picture and the fallback show.
+const b64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const PREVIEW_AVATARS: Record<number, Uint8Array> = {
+  1: b64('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'),
+  3: b64('iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAQklEQVR4nGP4deISVnTHJgorIlU9w6gFoxYMAQuoZRAu9aMWjFowFCyglkG41I9aMGrBULCAWgbhUj9qwagFQ8ACAPwUDHnzXmncAAAAAElFTkSuQmCC'),
+};
+
 const COUNTER_NAMES = ['life', 'w', 'u', 'b', 'r', 'g', 'x', 'storm'];
 
-function buildPlayer(s: SeatSpec, localId: number, commander: boolean, seated: SeatSpec[]): PlayerEntry {
+// PREVIEW ONLY: ?mana=1 gives each seat a few non-zero mana values.
+const PREVIEW_MANA: Record<number, Record<string, number>> = { 1: { w: 2, g: 3 }, 2: { u: 1, b: 2 }, 3: { r: 4 } };
+
+export type LayoutScenario = 'typical' | 'early';
+
+// PREVIEW ONLY: ?typical=1 (mid-game pod) and ?early=1 (turn 2-3) reshape the seats into what a normal game looks like.
+const TYPICAL_LIFE: Record<number, number> = { 1: 40, 2: 36, 3: 31, 4: 38 };
+const TYPICAL_HAND: Record<number, number> = { 1: 5, 2: 4, 3: 3, 4: 6 };
+const TYPICAL_GRAVE: Record<number, number> = { 1: 7, 2: 5, 3: 4, 4: 6 };
+const TYPICAL_EXILE: Record<number, number> = { 1: 1, 2: 0, 3: 0, 4: 2 };
+const TYPICAL_MANA: Record<number, Record<string, number>> = { 1: { g: 2, w: 1 } };
+const cycle = (names: string[], n: number) => (names.length === 0 ? [] : Array.from({ length: n }, (_, i) => names[i % names.length]));
+const distinctLands = (perms: Perm[], n: number): Perm[] => {
+  const lands = perms.filter((p) => p.row === 2);
+  const seen = new Set<string>();
+  const out: Perm[] = [];
+  for (const p of lands) {
+    if (!seen.has(p.name) && out.length < n) {
+      seen.add(p.name);
+      out.push(p);
+    }
+  }
+  for (const p of lands) {
+    if (out.length < n && !out.includes(p)) {
+      out.push(p);
+    }
+  }
+  return out;
+};
+function scenarioSpec(s: SeatSpec, scn: LayoutScenario): SeatSpec {
+  if (scn === 'early') {
+    const board = [...distinctLands(s.perms, 3), ...s.perms.filter((p) => p.row === 0 && p.name !== s.commander).slice(0, s.id % 2)];
+    return {
+      ...s, life: 40, perms: board.map((p) => ({ ...p, tapped: false, counters: undefined, copies: 1 })), attachments: [],
+      hand: s.hand && cycle(s.hand, 7), handCount: s.id === 2 ? 6 : 7, deck: 99 - 7 - 3 - (s.id % 2),
+      grave: [], exile: [],
+    };
+  }
+  const board = [
+    ...distinctLands(s.perms, 5), ...s.perms.filter((p) => p.row === 1).slice(0, 2),
+    ...s.perms.filter((p) => p.row === 0).slice(0, 3).map((p) => ({ ...p, copies: 1 })),
+  ];
+  return {
+    ...s, life: TYPICAL_LIFE[s.id] ?? s.life, perms: board,
+    hand: s.hand && cycle(s.hand, TYPICAL_HAND[1]), handCount: TYPICAL_HAND[s.id] ?? s.handCount,
+    grave: cycle(s.grave.length ? s.grave : ['Ponder'], TYPICAL_GRAVE[s.id] ?? s.grave.length),
+    exile: cycle(s.exile.length ? s.exile : ['Sol Ring'], TYPICAL_EXILE[s.id] ?? 0),
+  };
+}
+function scenarioDamage(scn: LayoutScenario, to: number, from: number): number {
+  return scn === 'typical' && ((to === 1 && from === 2) || (to === 3 && from === 2)) ? (to === 1 ? 6 : 9) : 0;
+}
+
+/** PREVIEW ONLY: ?counters=demo gives each seat a different mix of statuses and counters (see buildPlayer). */
+const DEMO_POISON: Record<number, number> = { 2: 7, 4: 2 };
+/** PREVIEW ONLY: ?demodmg=N&demopoison=N force seat 2 (the top opponent) to those counts. */
+const demoQuery = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search);
+const DEMO_FORCE_DMG = demoQuery?.get('demodmg') ?? null;
+const DEMO_FORCE_POISON = demoQuery?.get('demopoison') ?? null;
+/** Commander damage taken by seat, keyed by the dealing seat. */
+const DEMO_DAMAGE: Record<number, Record<number, number>> = { 3: { 2: 18, 4: 9 }, 4: { 2: 21 } };
+
+function buildPlayer(s: SeatSpec, localId: number, commander: boolean, seated: SeatSpec[], dmgSources = 0, mana = false, scn?: LayoutScenario, demo = false): PlayerEntry {
   const counters: PlayerEntry['counters'] = {};
   COUNTER_NAMES.forEach((name, i) => {
     counters[i] = makeCounter({
       id: i,
       name,
-      count: i === 0 ? s.life : 0,
+      count: i === 0 ? s.life : scn ? (scn === 'typical' ? (TYPICAL_MANA[s.id]?.[name] ?? 0) : 0) : mana ? (PREVIEW_MANA[s.id]?.[name] ?? 0) : 0,
       counterColor: create(colorSchema, { r: 200, g: 200, b: 200, a: 255 }),
     });
   });
@@ -207,15 +277,23 @@ function buildPlayer(s: SeatSpec, localId: number, commander: boolean, seated: S
   };
   if (commander) {
     const commandCards = commanderOnTable ? [] : listCards([s.commander]);
+    if (demo && s.id === 3) {
+      // PREVIEW ONLY: Tomo holds the initiative and is mid-Undercity (room 5, Arena).
+      commandCards.push(makeCard({
+        id: nextCardId++,
+        name: 'Undercity',
+        counterList: [create(ServerInfo_CardCounterSchema, { id: 1, value: 5, counterType: 'room' })],
+      }));
+    }
     zones.command = makeZoneEntry({ name: 'command', type: 0, cards: commandCards, cardCount: commandCards.length });
     let nextCounterId = COUNTER_NAMES.length;
     counters[nextCounterId] = makeCounter({
-      id: nextCounterId, name: 'poison', count: s.id === 1 ? 1 : s.id === 3 ? 3 : 0,
+      id: nextCounterId, name: 'poison', count: demo ? (s.id === 2 && DEMO_FORCE_POISON != null ? Number(DEMO_FORCE_POISON) : (DEMO_POISON[s.id] ?? 0)) : scn ? 0 : s.id === 1 ? 2 : s.id === 2 ? 7 : s.id === 3 ? 3 : s.id === 4 ? 1 : 0, // PREVIEW ONLY: richer poison
       counterColor: create(colorSchema, { r: 150, g: 220, b: 90, a: 255 }),
     });
     nextCounterId++;
     counters[nextCounterId] = makeCounter({
-      id: nextCounterId, name: `Tax: ${s.commander}`, count: s.id === 1 ? 2 : s.id === 2 ? 4 : 0,
+      id: nextCounterId, name: `Tax: ${s.commander}`, count: demo ? 0 : scn ? (scn === 'typical' && s.id === 3 ? 2 : 0) : s.id === 1 ? 2 : s.id === 2 ? 4 : s.id === 3 ? 6 : 2, // PREVIEW ONLY: tax on every seat
       counterColor: create(colorSchema, { r: 200, g: 170, b: 255, a: 255 }),
     });
     nextCounterId++;
@@ -223,7 +301,9 @@ function buildPlayer(s: SeatSpec, localId: number, commander: boolean, seated: S
       if (opp.id === s.id) {
         continue;
       }
-      const dmg = s.id === 1 && opp.id === 4 ? 8 : s.id === 1 && opp.id === 2 ? 5 : s.id === 2 && opp.id === 1 ? 6 : 0;
+      // PREVIEW ONLY: every seat takes damage from every opponent, one value is the lethal 15.
+      const dmg = demo ? (s.id === 2 && DEMO_FORCE_DMG != null && opp.id === 1 ? Number(DEMO_FORCE_DMG) : (DEMO_DAMAGE[s.id]?.[opp.id] ?? 0)) : scn ? scenarioDamage(scn, s.id, opp.id) : s.id === 1 && opp.id === 4 ? 8 : s.id === 1 && opp.id === 2 ? 5 : s.id === 2 && opp.id === 1 ? 6
+        : s.id === 3 && opp.id === 2 ? 15 : 1 + ((s.id * 3 + opp.id * 5) % 9);
       counters[nextCounterId] = makeCounter({
         id: nextCounterId,
         name: `Cmdr dmg: ${opp.commander} (${opp.user})`,
@@ -232,14 +312,30 @@ function buildPlayer(s: SeatSpec, localId: number, commander: boolean, seated: S
       });
       nextCounterId++;
     }
+    if (demo && s.id === 4) {
+      counters[nextCounterId] = makeCounter({
+        id: nextCounterId, name: 'energy', count: 5, counterColor: create(colorSchema, { r: 255, g: 220, b: 80, a: 255 }),
+      });
+      nextCounterId++;
+    }
+    // PREVIEW ONLY: ?dmgsources=N pads commander-damage sources with synthetic opposing commanders.
+    for (let k = seated.length; k <= dmgSources; k++) {
+      counters[nextCounterId] = makeCounter({
+        id: nextCounterId,
+        name: `Cmdr dmg: Guest Commander ${k} (Guest${k})`,
+        count: 1 + ((s.id * 2 + k * 3) % 11),
+        counterColor: create(colorSchema, { r: 255, g: 120, b: 120, a: 255 }),
+      });
+      nextCounterId++;
+    }
   }
   return makePlayerEntry({
     properties: makePlayerProperties({
       playerId: s.id,
-      userInfo: makeUser({ name: s.user }),
+      userInfo: makeUser({ name: s.user, avatarBmp: PREVIEW_AVATARS[s.id] ?? new Uint8Array() }),
       pingSeconds: 1,
       readyStart: true,
-      ...(commander ? { monarch: s.id === 2, initiative: s.id === 1 } : {}),
+      ...(commander ? (demo ? { monarch: s.id === 2, initiative: s.id === 3, citysBlessing: s.id === 1 } : scn ? { monarch: scn === 'typical' && s.id === 2, initiative: false } : { monarch: s.id === 2, initiative: s.id === 1 }) : {}),
     }),
     deckList: deckListFor(s.commander),
     counters,
@@ -263,6 +359,14 @@ export interface LayoutGameOptions {
   hand?: number;
   /** A rules server that answers card support queries, so ability cards get their pop-out. */
   cardSupport?: boolean;
+  /** PREVIEW ONLY: total commander-damage sources per seat (pads beyond the real opponents). */
+  dmgSources?: number;
+  /** PREVIEW ONLY: non-zero mana values on every seat. */
+  mana?: boolean;
+  /** PREVIEW ONLY: seats carry 0/1/2/3 active life-tile counters. */
+  counterDemo?: boolean;
+  /** PREVIEW ONLY: a normal-looking game instead of the maxed fixture. */
+  scenario?: LayoutScenario;
 }
 
 const NAMED_SIX: [string, number][] = [
@@ -292,14 +396,15 @@ function addNamedCounters(players: Record<number, PlayerEntry>): void {
 export function buildLayoutGame(
   {
     players: n, spectator, commander = false, stack = false, rail, counters = false, sick = false, grave, hand,
-    cardSupport = false,
+    cardSupport = false, dmgSources, mana, scenario, counterDemo,
   }: LayoutGameOptions,
 ): GameEntry {
   nextCardId = 1000;
   const seated = SEATS.slice(0, n);
   const localId = spectator ? -1 : 1;
   const players: Record<number, PlayerEntry> = {};
-  for (const s of seated) {
+  for (const base of seated) {
+    const s = scenario ? scenarioSpec(base, scenario) : base;
     const spec = s.id === 1
       ? {
         ...s,
@@ -310,7 +415,7 @@ export function buildLayoutGame(
         }),
       }
       : s;
-    players[s.id] = buildPlayer(spec, localId, commander, seated);
+    players[s.id] = buildPlayer(spec, localId, commander, seated, dmgSources, mana, scenario, counterDemo);
   }
   if (counters) {
     addNamedCounters(players);

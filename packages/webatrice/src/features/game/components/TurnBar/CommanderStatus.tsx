@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { ChevronDown, Compass, Crown, Landmark } from 'lucide-react';
+import { ChessKing, ChevronDown, Compass, Landmark } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { games } from '@autotrice/data';
@@ -75,7 +75,7 @@ export default function CommanderStatus() {
     ? [
       {
         key: 'monarch',
-        Icon: Crown,
+        Icon: ChessKing,
         holder: monarch,
         designation: Command_SetDesignation_Designation.MONARCH,
         name: t('CommanderStatus.monarch'),
@@ -157,7 +157,7 @@ export default function CommanderStatus() {
           onClick={(event) => setMenuAnchor({ rect: event.currentTarget.getBoundingClientRect(), placement: 'below' })}
         >
           {commanderRules
-            ? <Crown className="h-3.5 w-3.5 shrink-0 text-accent" aria-hidden="true" />
+            ? <ChessKing className="h-3.5 w-3.5 shrink-0 text-accent" aria-hidden="true" />
             : <Landmark className="h-3.5 w-3.5 shrink-0 text-accent" aria-hidden="true" />}
           <ChevronDown className="h-3 w-3 shrink-0 text-text-muted" aria-hidden="true" />
         </button>

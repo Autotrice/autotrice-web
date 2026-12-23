@@ -673,6 +673,8 @@ describe('ServerPromptDialog', () => {
         },
       );
 
+      // The real card is shown first; jsdom never loads it, so fall back to the drawn map for these assertions.
+      fireEvent.error(screen.getByTestId('undercity-panel-art'));
       expect(screen.getByTestId('undercity-prompt-section')).toBeInTheDocument();
       expect(screen.getByTestId('undercity-current-1')).toBeInTheDocument();
       expect(screen.getAllByText('Put two +1/+1 counters on target creature.')).toHaveLength(2);
@@ -721,6 +723,7 @@ describe('ServerPromptDialog', () => {
         },
       );
 
+      fireEvent.error(screen.getByTestId('undercity-panel-art'));
       const trapRoom = screen.getByTestId('undercity-map-room-4');
       const stashRoom = screen.getByTestId('undercity-map-room-6');
       const mapChoiceForge = screen.getByTestId('undercity-map-choice-2');
@@ -749,6 +752,47 @@ describe('ServerPromptDialog', () => {
       expect(mapChoiceForge).toHaveClass('border-accent', 'bg-accent/15');
       expect(trapRoom).toHaveClass('border-accent/45');
       expect(stashRoom).toHaveClass('opacity-75');
+    });
+
+    it('lets the player pick a legal room on the real card and sends the same response', () => {
+      const game = renderPrompt(
+        {
+          kind: ServerInfo_Prompt_Kind.PICK_MODE,
+          min: 1,
+          max: 1,
+          text: 'Venture into the Undercity',
+          options: [
+            { label: 'Forge \u2014 Put two +1/+1 counters on target creature.', group: 'dungeon:undercity' },
+            { label: 'Lost Well \u2014 Scry 2.', group: 'dungeon:undercity' },
+          ],
+        },
+        {
+          mutateState: (state) => {
+            state.games.games[1].players[1].zones.command = {
+              name: 'command',
+              type: ServerInfo_Zone_ZoneType.PublicZone,
+              withCoords: false,
+              cardCount: 1,
+              order: [901],
+              byId: {
+                901: create(ServerInfo_CardSchema, { id: 901, name: 'Undercity', providerId: '', annotation: 'Room: Secret Entrance' }),
+              },
+              alwaysRevealTopCard: false,
+              alwaysLookAtTopCard: false,
+            };
+          },
+        },
+      );
+
+      expect(screen.getByTestId('undercity-hotspot-1')).toHaveAttribute('data-active', 'true');
+      expect(screen.getByTestId('undercity-hotspot-2')).toHaveAttribute('data-choosable', 'true');
+      expect(screen.getByTestId('undercity-hotspot-4')).not.toHaveAttribute('data-choosable');
+      const well = screen.getByTestId('undercity-hotspot-3');
+      expect(well.tagName).toBe('BUTTON');
+      fireEvent.click(well);
+      expect(well).toHaveAttribute('aria-pressed', 'true');
+      fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+      expect(game.promptResponse).toHaveBeenCalledWith(1, { promptId: 7, option: [1] });
     });
   });
 });

@@ -53,6 +53,10 @@ const built = buildLayoutGame({
   grave: graveParam ? Number(graveParam) : undefined,
   hand: handParam ? Number(handParam) : undefined,
   cardSupport,
+  dmgSources: query.get('dmgsources') ? Number(query.get('dmgsources')) : undefined, // PREVIEW ONLY
+  mana: query.get('mana') === '1', // PREVIEW ONLY
+  counterDemo: query.get('counters') === 'demo', // PREVIEW ONLY
+  scenario: query.get('typical') === '1' ? 'typical' : query.get('early') === '1' ? 'early' : undefined, // PREVIEW ONLY
 });
 const combatGame = combatMode && !spectator ? applyCombatFixture(built, combatMode) : built;
 // lobby=1: the same seats before the game starts, so the route shows the pre-game lobby instead of the board.
