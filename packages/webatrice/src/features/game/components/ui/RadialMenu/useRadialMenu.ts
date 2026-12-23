@@ -1,8 +1,10 @@
+import type { ReactNode } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { registerEscape } from '../../../hooks/escapeStack';
 import {
   DEFAULT_RADIAL_SIZING,
+  estimateCaptionLines,
   layoutArcMenu,
   layoutStepChrome,
   leftOrigin,
@@ -65,6 +67,11 @@ function isEditable(target: EventTarget | null): boolean {
     && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
 }
 
+/** Rows of caption extras a step shows (one when it sets `captionExtra` without a count), or 0. */
+function extraRowsOf(step: { captionExtra?: ReactNode; captionExtraRows?: number }): number {
+  return step.captionExtra ? Math.max(1, step.captionExtraRows ?? 1) : 0;
+}
+
 /** The layout of one step's options, and where its caption and Back button go. */
 function composeStep(
   anchor: RadialRect,
@@ -73,9 +80,16 @@ function composeStep(
   canGoBack: boolean,
   bounds: RadialRect,
   sizing: RadialSizing,
+  captionExtraRows = 0,
 ) {
   const layout = layoutArcMenu(anchor, options.map((o) => !!o.chip), bounds, sizing);
-  const chrome = layoutStepChrome(anchor, layout, bounds, { caption: !!caption, back: canGoBack }, sizing);
+  const chrome = layoutStepChrome(
+    anchor,
+    layout,
+    bounds,
+    { caption: !!caption, back: canGoBack, captionExtraRows, captionLines: estimateCaptionLines(caption ?? '') },
+    sizing,
+  );
   return { layout, chrome };
 }
 
@@ -150,6 +164,7 @@ export function useRadialMenu<TCard>({
         current.history.length > 0,
         playArea(callbacksRef.current.getBounds),
         current.sizing,
+        extraRowsOf(current),
       );
       write({
         ...current,
@@ -170,14 +185,30 @@ export function useRadialMenu<TCard>({
       const { moreLabel: more, getBounds: bounds } = callbacksRef.current;
       const shown = pageOptions(next.options, 0, more);
       const caption = next.caption ?? null;
-      const history = [...current.history, { allOptions: current.allOptions, caption: current.caption, page: current.page }];
-      const { layout, chrome } = composeStep(current.anchor, shown.options, caption, true, playArea(bounds), current.sizing);
+      const history = [...current.history, {
+        allOptions: current.allOptions,
+        caption: current.caption,
+        captionExtra: current.captionExtra,
+        captionExtraRows: current.captionExtraRows,
+        page: current.page,
+      }];
+      const { layout, chrome } = composeStep(
+        current.anchor,
+        shown.options,
+        caption,
+        true,
+        playArea(bounds),
+        current.sizing,
+        extraRowsOf(next),
+      );
       write({
         ...current,
         options: shown.options,
         allOptions: next.options,
         page: shown.page,
         caption,
+        captionExtra: next.captionExtra,
+        captionExtraRows: next.captionExtraRows,
         history,
         layout,
         chrome,
@@ -207,6 +238,7 @@ export function useRadialMenu<TCard>({
       history.length > 0,
       playArea(bounds),
       current.sizing,
+      extraRowsOf(frame),
     );
     write({
       ...current,
@@ -214,6 +246,8 @@ export function useRadialMenu<TCard>({
       allOptions: frame.allOptions,
       page: shown.page,
       caption: frame.caption,
+      captionExtra: frame.captionExtra,
+      captionExtraRows: frame.captionExtraRows,
       history,
       layout,
       chrome,
@@ -249,7 +283,7 @@ export function useRadialMenu<TCard>({
     lastReturnFocusRef.current = returnFocus;
     // A new open replaces any menu still showing; that one closes as a cancel.
     dismiss();
-    const { layout, chrome } = composeStep(anchor, options, caption, false, playArea(bounds), currentSizing);
+    const { layout, chrome } = composeStep(anchor, options, caption, false, playArea(bounds), currentSizing, extraRowsOf(first));
     openCountRef.current += 1;
     const { captureElement } = openOptions;
     if (captureElement) {
@@ -265,6 +299,8 @@ export function useRadialMenu<TCard>({
       page,
       layout,
       caption,
+      captionExtra: first.captionExtra,
+      captionExtraRows: first.captionExtraRows,
       history: [],
       chrome,
       highlighted: null,
@@ -299,7 +335,15 @@ export function useRadialMenu<TCard>({
     }
     const { moreLabel: more, getBounds: bounds } = callbacksRef.current;
     const shown = pageOptions(next, 0, more);
-    const { layout, chrome } = composeStep(current.anchor, shown.options, current.caption, false, playArea(bounds), current.sizing);
+    const { layout, chrome } = composeStep(
+      current.anchor,
+      shown.options,
+      current.caption,
+      false,
+      playArea(bounds),
+      current.sizing,
+      extraRowsOf(current),
+    );
     write({ ...current, options: shown.options, allOptions: next, page: shown.page, layout, chrome, highlighted: null });
   }, [cancel, write]);
 
@@ -358,6 +402,7 @@ export function useRadialMenu<TCard>({
           current.history.length > 0,
           playArea(callbacksRef.current.getBounds),
           current.sizing,
+          extraRowsOf(current),
         );
         // The options moved under the pointer; let the next move pick again.
         write({ ...current, layout, chrome, highlighted: null });

@@ -92,7 +92,7 @@ describe('landManaRadialOptions', () => {
   it('labels the damage of a pain land on its coloured orbs only', () => {
     const options = orbs(pain)!;
     expect(picks(options)).toEqual(['W', 'B', 'C']);
-    const damage = 'ManaChoiceDialog.dealsDamage{"amount":1}';
+    const damage = 'ManaChoice.dealsDamage{"amount":1}';
     expect(options[0].label).toBe(`LandRadialMana.withEffects${JSON.stringify({ option: 'PlayerInfoPanel.mana.W', effects: damage })}`);
     expect(options[2].label).toBe('PlayerInfoPanel.mana.C');
   });

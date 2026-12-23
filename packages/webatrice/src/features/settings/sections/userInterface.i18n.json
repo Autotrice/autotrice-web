@@ -42,11 +42,11 @@
     },
     "radialActivationMode": {
       "label": "Card pop-out opens on",
-      "description": "How the pop-out of choices on a card (such as which color a land taps for) opens. Off uses the mana choice dialog instead.",
+      "description": "How the pop-out of choices on a card (such as which color a land taps for) opens. The choices are asked on the card in every mode; this only sets how you open the extras.",
       "leftClick": "Left-click",
       "rightDrag": "Right-click and drag",
       "middleDrag": "Middle-click and drag",
-      "off": "Off (mana choice dialog)"
+      "off": "Off"
     },
     "showDragSelectionCount": {
       "label": "Show selection count during drag selection"

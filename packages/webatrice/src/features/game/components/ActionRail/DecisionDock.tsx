@@ -35,6 +35,8 @@ interface DecisionDockContextValue {
   size: number;
   /** True when at least one player-initiated interactive choice is registered. */
   hasPlayerInitiated: boolean;
+  /** A floating surface that outranks every question (the cost panel, order below 0) is open. */
+  costPanelOpen: boolean;
 }
 
 function beatsEntry(candidate: DecisionDockEntry, current: DecisionDockEntry): boolean {
@@ -60,7 +62,7 @@ export function useDecisionDock(): DecisionDockContextValue | null {
 
 /**
  * Registers a floating surface (the cost panel) as the dock's top decision without rendering into
- * it: the dialog that would otherwise own the slot (the mana choice) queues behind it and stays
+ * it: the decision that would otherwise own the slot queues behind it and stays
  * counted by the rail's "N more waiting" chip.
  */
 export function useDecisionDockClaim({
@@ -91,13 +93,13 @@ export function useDecisionDockClaim({
 }
 
 /**
- * Keyboard priority: the floating cost panel owns the keys over the docked mana choice. The same
+ * Keyboard priority: the floating cost panel owns the keys over a mana or tap-ability question in a card's pop-out. The same
  * number is the surface's Escape priority: both sit above the card selection (20) but below
  * combat (40), a drag (60), targeting (80) and an overlay (100), so an open overlay or drag still
  * owns Escape.
  */
 export const KEY_SURFACE_COST_PANEL = 30;
-/** Keyboard priority: the docked mana choice. */
+/** Keyboard priority: a question asked in a card's pop-out (mana choice, tap ability). */
 export const KEY_SURFACE_MANA_CHOICE = 25;
 
 interface KeySurfaceEntry {
@@ -219,7 +221,7 @@ export function useTopSurfaceKeys(
 }
 
 /**
- * Collects floating decisions (mana choice, tap-ability choice, ...) so the ActionRail can
+ * Collects floating decisions (such as the mana undo pill) so the ActionRail can
  * show at most ONE of them in its primary slot. Items register themselves and portal into the rail's
  * host; the rest wait in the queue behind it.
  */
@@ -255,11 +257,12 @@ export function DecisionDockProvider({ children }: { children: ReactNode }) {
 
   const count = useMemo(() => entries.reduce((total, entry) => total + entry.pendingCount, 0), [entries]);
   const hasPlayerInitiated = useMemo(() => entries.some((entry) => entry.playerInitiated), [entries]);
+  const costPanelOpen = useMemo(() => entries.some((entry) => entry.order < 0), [entries]);
   const size = entries.length;
 
   const value = useMemo<DecisionDockContextValue>(
-    () => ({ hostElement, setHostElement, register, activeId, count, size, hasPlayerInitiated }),
-    [hostElement, register, activeId, count, size, hasPlayerInitiated],
+    () => ({ hostElement, setHostElement, register, activeId, count, size, hasPlayerInitiated, costPanelOpen }),
+    [hostElement, register, activeId, count, size, hasPlayerInitiated, costPanelOpen],
   );
 
   return <DecisionDockContext.Provider value={value}>{children}</DecisionDockContext.Provider>;

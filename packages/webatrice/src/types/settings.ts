@@ -76,7 +76,7 @@ export class Setting {
   autoTargetOnCast: boolean;
   /** Pay a cast or activation's cost automatically; off keeps every payment behind the cost dialogs. */
   payCostsAutomatically: boolean;
-  /** How a card's pop-out (the radial menu) opens; `off` keeps the mana choice dialog. */
+  /** How a card's pop-out (the radial menu) opens by hand; choices are asked on the card in every mode. */
   radialActivationMode: RadialActivationMode;
   showTotalSelectionCount: boolean;
   keepGameChatFocus: boolean;
@@ -231,7 +231,10 @@ export enum PlayBadgeMode {
   All = 'all',
 }
 
-/** How the card pop-out (radial menu) opens (#686, #711). `off` keeps the mana choice dialog instead. */
+/**
+ * How the card pop-out (radial menu) opens (#686, #711). The mode only controls how the player opens it by hand:
+ * mana and tap-ability choices are asked in it whatever the mode.
+ */
 export type RadialActivationMode = 'leftClick' | 'rightDrag' | 'middleDrag' | 'off';
 
 /** Every mode, in the order the Settings select lists them. */

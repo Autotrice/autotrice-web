@@ -19,10 +19,8 @@ import ServerPromptDialog from '../../dialogs/ServerPromptDialog/ServerPromptDia
 import { GameIdProvider } from '../ui/GameIdContext';
 import { GameReadOnlyProvider } from '../ui/GameReadOnlyContext';
 import { PendingTargetProvider } from '../ui/PendingTargetContext';
-import ManaChoiceDialog from '../ui/PlayerBoard/ManaChoiceDialog';
 import ManaUndoPill from '../ui/PlayerBoard/ManaUndoPill';
 import PayCostDialog from '../ui/PlayerBoard/PayCostDialog';
-import TapAbilityChoiceDialog from '../ui/PlayerBoard/TapAbilityChoiceDialog';
 import ActionRail from './ActionRail';
 import { DecisionDockItem, DecisionDockProvider } from './DecisionDock';
 
@@ -203,6 +201,15 @@ const PAY_PLAN: GameCommands.PayCostPlan = {
   adjustments: [],
 };
 
+/** Stands in for a floating question that owns the dock slot and counts its queue. */
+function QueuedChoice({ count }: { count: number }) {
+  return (
+    <DecisionDockItem order={0} pendingCount={count} playerInitiated>
+      <span data-testid="mana-choice-dialog" />
+    </DecisionDockItem>
+  );
+}
+
 describe('ActionRail', () => {
   it('has no items in either slot when nothing is pending (zero height via CSS)', () => {
     renderRail({ combat: false, readOnly: true });
@@ -308,13 +315,7 @@ describe('ActionRail', () => {
       extra: (
         <>
           <PayCostDialog cardName="Swords" plan={PAY_PLAN} onConfirm={vi.fn()} onCancel={vi.fn()} />
-          <ManaChoiceDialog
-            choice={{ cardId: '10', cardName: 'Hallowed Fountain', options: ['W', 'U'], amount: 1 }}
-            remainingCount={2}
-            onChoose={vi.fn()}
-            onDismiss={vi.fn()}
-            onDismissAll={vi.fn()}
-          />
+          <QueuedChoice count={2} />
         </>
       ),
     });
@@ -325,13 +326,7 @@ describe('ActionRail', () => {
 
   describe('Undo mana pill (#630)', () => {
     const manaChoice = (
-      <ManaChoiceDialog
-        choice={{ cardId: '10', cardName: 'Ornithopter of Paradise', options: ['W', 'U', 'B', 'R', 'G'], amount: 1 }}
-        remainingCount={1}
-        onChoose={vi.fn()}
-        onDismiss={vi.fn()}
-        onDismissAll={vi.fn()}
-      />
+      <QueuedChoice count={1} />
     );
     const pill = <ManaUndoPill cardName="Sol Ring" onUndo={vi.fn()} />;
 
@@ -452,121 +447,6 @@ describe('ActionRail', () => {
     expect(screen.getByTestId('server-prompt-banner')).toBeInTheDocument();
     expect(screen.queryByTestId('decision-mana')).not.toBeInTheDocument();
     expect(screen.queryByTestId('action-rail-waiting')).not.toBeInTheDocument();
-  });
-
-  it('holds the mana choice back during an arrow pick and shows it when the pick ends', () => {
-    const onChoose = vi.fn();
-    const mana = (
-      <ManaChoiceDialog
-        choice={{ cardId: '10', cardName: 'Hallowed Fountain', options: ['W', 'U'], amount: 1 }}
-        remainingCount={1}
-        onChoose={onChoose}
-        onDismiss={vi.fn()}
-        onDismissAll={vi.fn()}
-      />
-    );
-    renderRail({ pending: arrowPick(1), extra: mana });
-    expect(screen.getByTestId('target-pick-bar')).toBeInTheDocument();
-    expect(screen.queryByTestId('mana-choice-dialog')).not.toBeInTheDocument();
-    fireEvent.keyDown(window, { key: 'w' });
-    expect(onChoose).not.toHaveBeenCalled();
-    cleanup();
-
-    // The pick over, the rail mounts its decision slot and the same choice opens (it is not left hidden).
-    renderRail({ extra: mana });
-    expect(screen.getByTestId('mana-choice-dialog')).toBeVisible();
-    fireEvent.keyDown(window, { key: 'w' });
-    expect(onChoose).toHaveBeenCalledWith('W');
-  });
-
-  it('shows ManaChoiceDialog in front of an UNLESS_PAY server prompt, centred and out of the rail', () => {
-    const onChoose = vi.fn();
-    const onDismiss = vi.fn();
-    const { webClient } = renderRail({
-      prompt: 'self',
-      promptKind: ServerInfo_Prompt_Kind.UNLESS_PAY,
-      promptText: 'Pay 1, or opponent draws a card?',
-      extra: (
-        <>
-          <ServerPromptDialog />
-          <ManaChoiceDialog
-            choice={{ cardId: '10', cardName: 'Hallowed Fountain', options: ['W', 'U'], amount: 1 }}
-            remainingCount={1}
-            onChoose={onChoose}
-            onDismiss={onDismiss}
-            onDismissAll={vi.fn()}
-          />
-        </>
-      ),
-    });
-
-    // The mana choice is the front pop-up: the prompt it may be paying for waits as a chip.
-    expect(screen.getByTestId('server-prompt-unless-pay')).not.toBeVisible();
-    expect(screen.getAllByTestId('popup-minimised-chip')).toHaveLength(1);
-    expect(screen.queryByTestId('action-rail-answering')).not.toBeInTheDocument();
-    const mana = screen.getByTestId('mana-choice-dialog');
-    expect(within(screen.getByTestId('action-rail')).queryByTestId('mana-choice-dialog')).not.toBeInTheDocument();
-    expect(within(screen.getByTestId('decision-dock')).queryByTestId('mana-choice-dialog')).not.toBeInTheDocument();
-    expect(mana.parentElement).toHaveClass('fixed', 'inset-0', 'items-center', 'justify-center');
-    expect(screen.queryByTestId('action-rail-waiting')).not.toBeInTheDocument();
-
-    fireEvent.click(within(mana).getByRole('button', { name: 'Blue' }));
-    expect(onChoose).toHaveBeenCalledWith('U');
-
-    fireEvent.keyDown(window, { key: 'w' });
-    expect(onChoose).toHaveBeenCalledWith('W');
-
-    // Escape minimises the front pop-up; it neither skips the pick nor answers the prompt.
-    fireEvent.keyDown(window, { key: 'Escape' });
-    expect(onDismiss).not.toHaveBeenCalled();
-    expect(webClient.request.game.promptResponse).not.toHaveBeenCalled();
-    expect(screen.getByTestId('mana-choice-dialog')).not.toBeVisible();
-    // Nothing is in front of the prompt now, so it is back, and the mana choice waits on its chip.
-    expect(screen.getByTestId('server-prompt-unless-pay')).toBeVisible();
-    expect(screen.getAllByTestId('popup-minimised-chip')).toHaveLength(1);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Pay 1' }));
-    expect(webClient.request.game.promptResponse).toHaveBeenCalledWith(1, { promptId: 7, option: [0] });
-  });
-
-  it('keeps TapAbilityChoiceDialog visible and answerable when opened while a server prompt is open', () => {
-    const onChoose = vi.fn();
-    renderRail({
-      prompt: 'self',
-      promptKind: ServerInfo_Prompt_Kind.UNLESS_PAY,
-      promptText: 'Pay 1, or opponent draws a card?',
-      extra: (
-        <>
-          <ServerPromptDialog />
-          <TapAbilityChoiceDialog
-            choice={{
-              cardId: 42,
-              cardName: 'Test Keeper',
-              abilities: [{
-                index: 0,
-                text: 'Add {G}.',
-                cost: 'T',
-                isManaAbility: false,
-                isCycling: false,
-                zone: 'table',
-                abilityKey: '',
-                automated: true,
-                reason: '',
-              }],
-            }}
-            remainingCount={1}
-            onChoose={onChoose}
-            onDismiss={vi.fn()}
-            onDismissAll={vi.fn()}
-          />
-        </>
-      ),
-    });
-
-    const dock = screen.getByTestId('decision-dock');
-    expect(within(dock).getByTestId('tap-ability-choice-dialog')).toBeInTheDocument();
-    fireEvent.click(within(dock).getByText('Add {G}.'));
-    expect(onChoose).toHaveBeenCalledWith(0);
   });
 
   it('shows a multi-target pick with Done disabled below the minimum and Clear disabled at zero', () => {

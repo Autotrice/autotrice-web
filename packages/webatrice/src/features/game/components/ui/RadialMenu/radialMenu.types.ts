@@ -26,6 +26,8 @@ export interface RadialOption {
   chip?: boolean;
   /** What a chip shows in place of its label (cost symbols drawn as symbols); the label stays its accessible name. */
   text?: ReactNode;
+  /** The key that answers this option, exposed as its aria-keyshortcuts (the keys are handled by the asker, not the menu). */
+  keyShortcut?: string;
 }
 
 /**
@@ -36,6 +38,10 @@ export interface RadialStep {
   options: RadialOption[];
   /** Says what is being asked ("Fire-Lit Thicket · mana 2 of 2"); shown above the options. */
   caption?: string;
+  /** Drawn under the caption (the picks so far of a one-colour-per-mana choice); never clickable. */
+  captionExtra?: ReactNode;
+  /** How many rows of slots `captionExtra` wraps to (1 when unset); the caption reserves room for them. */
+  captionExtraRows?: number;
 }
 
 /** What a provider or source offers for a card: just options, or options with the caption of the first step. */
@@ -89,6 +95,8 @@ export interface RadialOpenOptions {
 export interface RadialStepFrame {
   allOptions: RadialOption[];
   caption: string | null;
+  captionExtra?: ReactNode;
+  captionExtraRows?: number;
   page: number;
 }
 
@@ -106,6 +114,10 @@ export interface RadialMenuSession<TCard> {
   layout: RadialLayout;
   /** What is being asked on this step, or null. */
   caption: string | null;
+  /** See `RadialStep.captionExtra`. */
+  captionExtra?: ReactNode;
+  /** See `RadialStep.captionExtraRows`. */
+  captionExtraRows?: number;
   /** The steps before this one, oldest first; Back pops the last. Empty on the first step. */
   history: RadialStepFrame[];
   /** Where the caption and the Back button go (see `layoutStepChrome`). */

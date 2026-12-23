@@ -180,7 +180,7 @@ function TargetPickBar({ pick }: { pick: Extract<PendingTarget, { kind: 'arrow' 
  * space, so the board is the same size with or without items. The first slot shows the active primary item
  * (server prompt, else the first docked decision, else combat controls); the second holds passive
  * chips (undo, commander return, partial-resolve warning, reminders). Urgent defender blocks
- * (`blockPanelDue`) and player-initiated interactive decisions (`ManaChoiceDialog`, `TapAbilityChoiceDialog`)
+ * (`blockPanelDue`) and player-initiated interactive decisions
  * stay visible next to an open prompt so the player can still assign blocks or float mana for it;
  * server-triggered or queued dock items wait behind the prompt with an "N more waiting" count. It is only as
  * wide as its content and shows nothing while every item renders nothing. A read-only view

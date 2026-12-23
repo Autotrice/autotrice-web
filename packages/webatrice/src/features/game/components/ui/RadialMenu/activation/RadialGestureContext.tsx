@@ -17,6 +17,7 @@ import type { RadialOption } from '../radialMenu.types';
 import type { RadialActivationMode } from './radialModes';
 import RequiredDecisionPopOuts from './RequiredDecisionPopOuts';
 import { createRequiredDecisionStore, RequiredDecisionContext } from './requiredDecisions';
+import { createSeatDecisionStore, SeatDecisionContext } from './seatDecisions';
 import type { RadialCardRef, RadialSource } from './radialSources';
 import { useRadialGestures, type RadialGestures, type UseRadialGesturesArgs } from './useRadialGestures';
 
@@ -24,7 +25,9 @@ import { useRadialGestures, type RadialGestures, type UseRadialGesturesArgs } fr
  * What card surfaces and menus need. Leaves out the open menu's session, which changes on every highlight: seats
  * consume this, and must not re-render while a menu is being dragged around.
  */
-export type RadialGestureApi = Pick<RadialGestures, 'mode' | 'registry' | 'claimCardClick' | 'claimCardDoubleClick'>;
+export type RadialGestureApi = Pick<RadialGestures, 'mode' | 'registry' | 'claimCardClick' | 'claimCardDoubleClick' | 'requestTap'
+  | 'isMenuTap'
+>;
 
 const RadialGestureContext = createContext<RadialGestureApi | null>(null);
 
@@ -58,19 +61,28 @@ export function RadialGestureProvider({ blocked, bridge, children, ...args }: Ra
       bridge.current = null;
     };
   }, [bridge, value]);
-  const { mode, registry, claimCardClick, claimCardDoubleClick } = value;
+  const { mode, registry, claimCardClick, claimCardDoubleClick, requestTap, isMenuTap } = value;
   const api = useMemo<RadialGestureApi>(
-    () => ({ mode, registry, claimCardClick, claimCardDoubleClick }),
-    [mode, registry, claimCardClick, claimCardDoubleClick],
+    () => ({ mode, registry, claimCardClick, claimCardDoubleClick, requestTap, isMenuTap }),
+    [mode, registry, claimCardClick, claimCardDoubleClick, requestTap, isMenuTap],
   );
   const [decisionStore] = useState(createRequiredDecisionStore);
+  const [seatStore] = useState(createSeatDecisionStore);
   const { open, dismiss, session } = value.controller;
   const gestureMenuOpen = session !== null && !session.required;
   return (
     <RadialGestureContext.Provider value={api}>
       <RequiredDecisionContext.Provider value={decisionStore}>
-        {children}
-        <RequiredDecisionPopOuts store={decisionStore} open={open} dismiss={dismiss} busy={gestureMenuOpen} />
+        <SeatDecisionContext.Provider value={seatStore}>
+          {children}
+        </SeatDecisionContext.Provider>
+        <RequiredDecisionPopOuts
+          store={decisionStore}
+          seatStore={seatStore}
+          open={open}
+          dismiss={dismiss}
+          busy={gestureMenuOpen}
+        />
       </RequiredDecisionContext.Provider>
       <RadialMenu controller={value.controller} label={t('RadialMenu.label')} backLabel={t('RadialMenu.back')} />
     </RadialGestureContext.Provider>

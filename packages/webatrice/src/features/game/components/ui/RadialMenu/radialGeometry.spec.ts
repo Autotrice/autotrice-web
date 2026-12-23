@@ -2,11 +2,16 @@ import { describe, expect, it } from 'vitest';
 
 import {
   RADIAL_BACK_RADIUS,
+  RADIAL_CAPTION_EXTRA_ROW_HEIGHT,
   RADIAL_CAPTION_HEIGHT,
+  RADIAL_CAPTION_LINE_HEIGHT,
+  RADIAL_CAPTION_MAX_LINES,
+  RADIAL_CAPTION_WIDTH,
   RADIAL_CHIP_HEIGHT,
   RADIAL_CHIP_WIDTH,
   RADIAL_MAX_CHIPS,
   distance,
+  estimateCaptionLines,
   layoutArcMenu,
   layoutStepChrome,
   leftOrigin,
@@ -390,6 +395,68 @@ describe('layoutStepChrome', () => {
     expect(arc.layout.arcAbove).toBe(true);
     expect(arc.caption!.bottom).toBeLessThan(orbTop - 8);
     expect(arc.caption!.bottom).toBeGreaterThan(orbTop - 60);
+  });
+
+  it('reserves the height of the caption extras at the top edge when it fits neither above nor below', () => {
+    const nearTop = { left: 450, top: 20, width: 100, height: 100 };
+    const squat: RadialRect = { ...BOUNDS, height: 150 };
+    const layout = layoutArcMenu(nearTop, [false, false], squat, SIZING);
+    const place = (captionExtraRows?: number) =>
+      layoutStepChrome(nearTop, layout, squat, { caption: true, back: false, captionExtraRows }, SIZING).caption!.bottom;
+    const floor = BOUNDS.top + SIZING.viewportMargin + RADIAL_CAPTION_HEIGHT;
+    expect(place()).toBe(place(0));
+    expect(place()).toBe(floor);
+    expect(place(1)).toBe(floor + RADIAL_CAPTION_EXTRA_ROW_HEIGHT);
+    expect(place(2)).toBe(floor + 2 * RADIAL_CAPTION_EXTRA_ROW_HEIGHT);
+  });
+
+  it('estimates wrapped caption lines from text length, at most two', () => {
+    expect(estimateCaptionLines('Pick a colour')).toBe(1);
+    expect(estimateCaptionLines('Fire-Lit Thicket · pick a color for each mana (2/3)')).toBe(2);
+    expect(estimateCaptionLines('x'.repeat(500))).toBe(RADIAL_CAPTION_MAX_LINES);
+  });
+
+  it('reserves the height of extra wrapped caption lines near the top edge', () => {
+    const nearTop = { left: 450, top: 20, width: 100, height: 100 };
+    const layout = layoutArcMenu(nearTop, [false, false], { ...BOUNDS, top: 0 }, SIZING);
+    // Far from the top there is room above, so the line count changes nothing there.
+    const high = { left: 450, top: 500, width: 100, height: 100 };
+    const highLayout = layoutArcMenu(high, [false, false], BOUNDS, SIZING);
+    const at = (lines: number) =>
+      layoutStepChrome(high, highLayout, BOUNDS, { caption: true, back: false, captionLines: lines }, SIZING).caption!;
+    expect(at(2).bottom).toBe(at(1).bottom);
+    expect(at(2).below).toBe(false);
+    // Near the top, below placement is as tall as the wrapped text.
+    const tall = (lines: number) =>
+      layoutStepChrome(nearTop, layout, BOUNDS, { caption: true, back: false, captionLines: lines }, SIZING).caption!;
+    expect(tall(2).bottom - tall(2).top).toBe(RADIAL_CAPTION_HEIGHT + RADIAL_CAPTION_LINE_HEIGHT);
+    expect(tall(1).bottom - tall(1).top).toBe(RADIAL_CAPTION_HEIGHT);
+  });
+
+  it('puts the caption below the card and options, clear of chips and Back, when there is no room above', () => {
+    const nearTop = { left: 450, top: 20, width: 100, height: 100 };
+    const result = chrome(nearTop, [false, false, true, true], BOUNDS);
+    const caption = result.caption!;
+    expect(caption.below).toBe(true);
+    const box = {
+      left: caption.x - RADIAL_CAPTION_WIDTH / 2,
+      top: caption.top,
+      width: RADIAL_CAPTION_WIDTH,
+      height: caption.bottom - caption.top,
+    };
+    const overlaps = (a: RadialRect, b: RadialRect) =>
+      a.left < b.left + b.width && b.left < a.left + a.width && a.top < b.top + b.height && b.top < a.top + a.height;
+    result.layout.options.forEach((option) => expect(overlaps(box, optionRect(option, SIZING))).toBe(false));
+    expect(overlaps(box, nearTop)).toBe(false);
+    const r = RADIAL_BACK_RADIUS;
+    const back = { left: result.back!.x - r, top: result.back!.y - r, width: 2 * r, height: 2 * r };
+    expect(overlaps(box, back)).toBe(false);
+  });
+
+  it('keeps the caption above when it fits, even with extras', () => {
+    const result = chrome(CARD, [true, true], BOUNDS);
+    expect(result.caption!.below).toBe(false);
+    expect(result.caption!.bottom).toBe(result.caption!.top + RADIAL_CAPTION_HEIGHT);
   });
 
   it('sits above an arc that is below the card, over the card, and stays inside the area', () => {

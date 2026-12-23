@@ -11,7 +11,7 @@ import { registerEscape } from '../../../hooks/escapeStack';
 import { GAME_FOCUS_RING } from '../focusRing';
 
 /**
- * Escape priority of an open centre pop-up: just above the card selection (20) and below the docked mana choice
+ * Escape priority of an open centre pop-up: just above the card selection (20) and below the card pop-out question
  * (25), the cost panel (30), combat picks (40), arrows, targeting and overlays, so anything the player is actively
  * doing with Escape closes first. Escape only minimises; it never answers or dismisses the prompt.
  */

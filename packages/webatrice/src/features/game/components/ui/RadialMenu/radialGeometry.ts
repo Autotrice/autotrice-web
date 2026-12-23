@@ -194,9 +194,28 @@ export function layoutArcMenu(
 
 /** Radius of the round Back button. */
 export const RADIAL_BACK_RADIUS = 20;
-/** Height reserved for the step caption (one line). */
+/** Height reserved for a one-line step caption. */
 export const RADIAL_CAPTION_HEIGHT = 24;
-/** Widest the step caption grows; longer text is cut with an ellipsis. */
+/** Height each further wrapped line of the caption text adds. */
+export const RADIAL_CAPTION_LINE_HEIGHT = 16;
+/** The caption text wraps to at most this many lines, then is clamped. */
+export const RADIAL_CAPTION_MAX_LINES = 2;
+/** Average width of one caption character (`text-xs`, semibold), for the line estimate. */
+const CAPTION_CHAR_WIDTH = 7;
+/** Width the caption text has inside its box (the box less padding and border). */
+const CAPTION_TEXT_WIDTH = 266;
+
+/**
+ * How many lines the caption text wraps to (1 to 2). An estimate from text length against the box width (the
+ * geometry cannot measure the DOM); it errs toward wrapping, so a caption is given room rather than clipped.
+ */
+export function estimateCaptionLines(text: string): number {
+  const lines = Math.ceil((text.length * CAPTION_CHAR_WIDTH) / CAPTION_TEXT_WIDTH);
+  return Math.min(RADIAL_CAPTION_MAX_LINES, Math.max(1, lines));
+}
+/** Height one row of `captionExtra` adds to the caption box: an `h-6` slot row plus the `mt-1` above it. */
+export const RADIAL_CAPTION_EXTRA_ROW_HEIGHT = 28;
+/** Widest the step caption grows; longer text wraps (see `estimateCaptionLines`). */
 export const RADIAL_CAPTION_WIDTH = 288;
 /** Room kept for the highlighted round option's label, which sits just above an arc that is above the card. */
 const ORB_LABEL_ROOM = 34;
@@ -207,21 +226,31 @@ export interface RadialStepChrome {
   back: RadialPoint | null;
   /** Which side of the card the Back button is on (-1 left, 1 right), or null without one. */
   backSide: 1 | -1 | null;
-  /** The caption: its horizontal centre and the y of its bottom edge, or null without one. */
-  caption: { x: number; bottom: number } | null;
+  /**
+   * The caption: its horizontal centre, the y of its bottom edge and of its top edge, and whether it sits below
+   * the card and options (because there is no room above), or null without one.
+   */
+  caption: { x: number; bottom: number; top: number; below: boolean } | null;
 }
 
 /**
  * Where the caption and the Back button of a follow-up step go. The caption sits just above the arc and chips
  * (above the highlighted option's label when the arc is above the card), kept inside `bounds`. The Back button sits
  * beside the card, level with its centre, on the side the chip column does not use, and flips to the other side when
- * that one has no room, so a short window or the hand tray cannot hide it.
+ * that one has no room, so a short window or the hand tray cannot hide it. When the caption (its wrapped text plus
+ * extra rows) does not fit above, it goes below the card and every option instead, so it never covers either.
  */
 export function layoutStepChrome(
   anchor: RadialRect,
   layout: RadialLayout,
   bounds: RadialRect,
-  { caption, back }: { caption: boolean; back: boolean },
+  { caption, back, captionExtraRows = 0, captionLines = 1 }: {
+    caption: boolean;
+    back: boolean;
+    captionExtraRows?: number;
+    /** Lines the caption text wraps to (see `estimateCaptionLines`). */
+    captionLines?: number;
+  },
   sizing: RadialSizing = DEFAULT_RADIAL_SIZING,
 ): RadialStepChrome {
   const margin = sizing.viewportMargin;
@@ -258,11 +287,24 @@ export function layoutStepChrome(
     }
     const box = unionOf(rects);
     const wantBottom = box.top - (hasArc && layout.arcAbove ? ORB_LABEL_ROOM + 6 : 8);
+    const height = RADIAL_CAPTION_HEIGHT
+      + (Math.min(RADIAL_CAPTION_MAX_LINES, Math.max(1, captionLines)) - 1) * RADIAL_CAPTION_LINE_HEIGHT
+      + Math.max(0, captionExtraRows) * RADIAL_CAPTION_EXTRA_ROW_HEIGHT;
     const half = RADIAL_CAPTION_WIDTH / 2;
-    captionPoint = {
-      x: clampInto(box.left + box.width / 2, bounds.left + margin + half, rectRight(bounds) - margin - half, rectCenter(bounds).x),
-      bottom: Math.max(wantBottom, bounds.top + margin + RADIAL_CAPTION_HEIGHT),
-    };
+    const x = clampInto(box.left + box.width / 2, bounds.left + margin + half, rectRight(bounds) - margin - half, rectCenter(bounds).x);
+    const floor = bounds.top + margin + height;
+    let bottom = Math.max(wantBottom, floor);
+    let below = false;
+    if (wantBottom < floor) {
+      // No room above: try under the card and all options (plus the highlighted label's room under a lower arc).
+      const all = unionOf([...layout.options.map((option) => optionRect(option, sizing)), anchor]);
+      const top = rectBottom(all) + (hasArc && !layout.arcAbove ? ORB_LABEL_ROOM + 6 : 8);
+      if (top + height <= rectBottom(bounds) - margin) {
+        below = true;
+        bottom = top + height;
+      }
+    }
+    captionPoint = { x, bottom, top: bottom - height, below };
   }
   return { back: backPoint, backSide, caption: captionPoint };
 }

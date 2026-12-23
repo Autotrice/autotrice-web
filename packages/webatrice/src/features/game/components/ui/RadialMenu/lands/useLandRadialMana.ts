@@ -11,7 +11,7 @@ import { usePayCostHelpfulColors } from './payCostColors';
 export interface UseLandRadialManaArgs {
   /** The seat is the local player's and they may act. */
   canAct: boolean;
-  /** A mana choice is waiting in the dock (`pendingManaChoiceCount > 0`): the menu stays closed until it is answered. */
+  /** A mana choice is waiting in its pop-out (`pendingManaChoiceCount > 0`): the menu stays closed until it is answered. */
   manaChoicePending: boolean;
   landManaContext: LandManaContext;
   /** `useLandTapMana().tapForPick`: taps for the pick, returning the ids the server taps. */
@@ -35,7 +35,7 @@ export interface LandRadialMana {
  * against the open pay-cost panel), and a pick taps the card through `tapForPick`, the dock's own path, so cost
  * payment, logging and undo work unchanged. The second mana of a filter land and the X of a storage land are asked as
  * further steps of the pop-out, so nothing is sent until the last is answered. A sacrifice or spend choice is the
- * server's to offer once the tap is sent, so it still goes to the dock.
+ * server's to offer once the tap is sent, so it is asked in the pop-out then.
  */
 export function useLandRadialMana({
   canAct,

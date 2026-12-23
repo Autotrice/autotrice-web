@@ -124,6 +124,17 @@ export interface RadialGestures {
    * false, and any menu its two clicks opened is closed, so it taps once whenever the server's answer arrives.
    */
   claimCardDoubleClick: (event: { target: EventTarget | null }) => boolean;
+  /**
+   * The one decision point for "the local player wants to tap this untapped card", whichever way they asked (click,
+   * shortcut, context menu, action bar). Whatever the activation mode: a card with something to choose (mana colours,
+   * tap abilities) opens the same menu a left click opens, and nothing is tapped until a pick; Escape closes it with
+   * nothing done. A card with a single option acts on it. True when the menu took the tap over; false when there is
+   * nothing to choose (or a pop-out is already waiting for an answer): the caller taps at once. `tapNow` is what the
+   * menu does when it finds nothing usable after all (the abilities it loaded were none).
+   */
+  requestTap: (card: RadialCardRef, tapNow: () => void) => boolean;
+  /** True while the menu itself is tapping the card (its Tap chip, or its fallback): the tap asks nothing more. */
+  isMenuTap: () => boolean;
   /** For useTouchContextMenu: true for a touch press the radial gesture took (it opens the context menu itself). */
   ownsTouchPress: (event: PointerEvent) => boolean;
 }
@@ -149,6 +160,7 @@ export function useRadialGestures({
   // What the last open resolved, and the ids of the options its deferred source loaded (they commit to that source).
   const openResolvedRef = useRef<ResolvedRadialSource | null>(null);
   const deferredIdsRef = useRef<Set<string>>(new Set());
+  const menuTapRef = useRef(false);
 
   const provider = useCallback((card: RadialCardRef): RadialOffer | null => {
     const resolved = registry.resolve(card);
@@ -166,9 +178,16 @@ export function useRadialGestures({
   // A step returned by a commit is asked in the same pop-out, and a press-and-release menu that asks more is answered
   // by clicking from then on: it behaves as a left-click menu (closes on a press outside it).
   const onCommit = useCallback((card: RadialCardRef, option: RadialOption): RadialCommitResult => {
-    const next = deferredIdsRef.current.has(option.id)
-      ? openResolvedRef.current?.deferred?.onCommit(card, option)
-      : openSourceRef.current?.onCommit(card, option);
+    // The menu's own Tap chip taps through the same entry points: that tap must not ask again.
+    menuTapRef.current = true;
+    let next: RadialCommitResult;
+    try {
+      next = deferredIdsRef.current.has(option.id)
+        ? openResolvedRef.current?.deferred?.onCommit(card, option)
+        : openSourceRef.current?.onCommit(card, option);
+    } finally {
+      menuTapRef.current = false;
+    }
     if (next && next.options.length > 0) {
       openedByRef.current = 'click';
     }
@@ -203,7 +222,14 @@ export function useRadialGestures({
     return on && current !== 'off' && (want === undefined || current === want) && !blocked?.();
   }, []);
 
-  const openAt = useCallback((hit: CardHit, by: OpenedBy, pointer: RadialPoint, takeFocus: boolean, initial?: RadialStep) => {
+  const openAt = useCallback((
+    hit: CardHit,
+    by: OpenedBy,
+    pointer: RadialPoint,
+    takeFocus: boolean,
+    initial?: RadialStep,
+    tapNow?: () => void,
+  ) => {
     const opened = open(hit.card, rectOf(hit.element), { pointer, takeFocus, ...(initial ? { initial } : {}) });
     openedByRef.current = opened ? by : null;
     const resolved = openResolvedRef.current;
@@ -242,7 +268,16 @@ export function useRadialGestures({
         }
         if (clickFallback && current.history.length === 0 && extra.every((o) => o.disabled)) {
           cancel();
-          deferred.fallback?.(hit.card);
+          menuTapRef.current = true;
+          try {
+            if (tapNow) {
+              tapNow();
+            } else {
+              deferred.fallback?.(hit.card);
+            }
+          } finally {
+            menuTapRef.current = false;
+          }
           return;
         }
         deferredIdsRef.current = new Set([...lead, ...extra].map((o) => o.id));
@@ -374,6 +409,57 @@ export function useRadialGestures({
     return false;
   }, [active, registry, getSession, cancel]);
 
+  /** What a click on a card does when it has options: act on a single one, else open the menu. False: nothing to offer. */
+  const startTapMenu = useCallback((hit: CardHit, pointer: RadialPoint, tapNow?: () => void): boolean => {
+    // A card with a single option has nothing to choose: the pick acts on it and no menu opens.
+    const resolved = registry.resolve(hit.card);
+    if (resolved && resolved.primaryCount === 1 && !resolved.source.confirmOption?.(resolved.options[0])) {
+      const [only] = resolved.options;
+      if (!only.disabled) {
+        openSourceRef.current = resolved.source;
+        const next = resolved.source.onCommit(hit.card, only);
+        if (next && next.options.length > 0) {
+          // The only option asks more (an X): the pop-out opens on that, with nothing to go back to.
+          openAt(hit, 'click', pointer, true, next);
+        }
+      }
+      return true;
+    }
+    return openAt(hit, 'click', pointer, true, undefined, tapNow);
+  }, [openAt, registry]);
+
+  /**
+   * What tapping a card does with the radial layer: the click's own answer, shared by the click and every other way of
+   * tapping so they cannot differ. True: handled here (a menu opened, a single option acted on, or a required pop-out is
+   * open on another card and a card with options is not tapped behind it). False: the card has nothing to offer.
+   */
+  const handleTap = useCallback((hit: CardHit, pointer: RadialPoint, tapNow?: () => void): boolean =>
+    startTapMenu(hit, pointer, tapNow) || (!!registry.resolve(hit.card) && !!getSession()?.required),
+  [startTapMenu, registry, getSession]);
+
+  const requestTap = useCallback((card: RadialCardRef, tapNow: () => void): boolean => {
+    const { enabled: on, isBlocked: blocked } = live.current;
+    if (!on || blocked?.() || menuTapRef.current) {
+      return false;
+    }
+    const candidates = [...document.querySelectorAll(
+      `[data-card-id="${CSS.escape(String(card.cardId))}"][data-card-owner="${CSS.escape(String(card.playerId))}"]`
+      + `[data-card-zone="${CSS.escape(card.zone)}"]`,
+    )].filter((el) => el.isConnected && !el.closest(RING_SELECTOR));
+    // A laid-out copy is the one to point at; a copy with no layout still answers (the menu anchors where it can).
+    const element = candidates.find((el) => {
+      const { width, height } = el.getBoundingClientRect();
+      return width > 0 && height > 0;
+    }) ?? candidates[0];
+    if (!element) {
+      return false;
+    }
+    const { left, top, width, height } = element.getBoundingClientRect();
+    return handleTap({ card, element }, { x: left + width / 2, y: top + height / 2 }, tapNow);
+  }, [handleTap]);
+
+  const isMenuTap = useCallback(() => menuTapRef.current, []);
+
   const claimCardClick = useCallback((event: { target: EventTarget | null; clientX: number; clientY: number }) => {
     if (!active('leftClick')) {
       return false;
@@ -388,23 +474,8 @@ export function useRadialGestures({
       closedByPressRef.current = null;
       return true;
     }
-    // A card with a single option has nothing to choose: the click acts on it and no menu opens.
-    const resolved = registry.resolve(hit.card);
-    if (resolved && resolved.primaryCount === 1 && !resolved.source.confirmOption?.(resolved.options[0])) {
-      const [only] = resolved.options;
-      if (!only.disabled) {
-        openSourceRef.current = resolved.source;
-        const next = resolved.source.onCommit(hit.card, only);
-        if (next && next.options.length > 0) {
-          // The only option asks more (an X): the pop-out opens on that, with nothing to go back to.
-          openAt(hit, 'click', pointOf(event), true, next);
-        }
-      }
-      return true;
-    }
-    // While a required pop-out is up no other menu opens; the click is still the menu's, so it must not tap the card.
-    return openAt(hit, 'click', pointOf(event), true) || (!!resolved && !!getSession()?.required);
-  }, [active, openAt, registry, getSession]);
+    return handleTap(hit, pointOf(event));
+  }, [active, handleTap]);
 
   // ---- Touch: hold, then drag ------------------------------------------------------------------------------------
 
@@ -680,6 +751,8 @@ export function useRadialGestures({
     handleBoardMouseDown,
     claimCardClick,
     claimCardDoubleClick,
+    requestTap,
+    isMenuTap,
     ownsTouchPress,
-  }), [mode, registry, controller, handleBoardMouseDown, claimCardClick, claimCardDoubleClick, ownsTouchPress]);
+  }), [mode, registry, controller, handleBoardMouseDown, claimCardClick, claimCardDoubleClick, requestTap, isMenuTap, ownsTouchPress]);
 }

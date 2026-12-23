@@ -492,6 +492,28 @@ describe('RadialMenu pop-out', () => {
 });
 
 describe('RadialMenu follow-up steps', () => {
+  it('keeps the caption extras through a re-layout and through Back', () => {
+    const FIRST: RadialStep = {
+      caption: 'Pick',
+      captionExtra: <span data-testid="extra">slots</span>,
+      options: [{ id: 'W', label: 'Add W', icon: <span>W</span> }],
+    };
+    const NEXT: RadialStep = { caption: 'Next', options: [{ id: 'X', label: 'Add X', icon: <span>X</span> }] };
+    let bounds = { left: 0, top: 0, width: 1000, height: 800 };
+    setup({ getBounds: () => bounds, onCommit: () => NEXT, provider: () => FIRST });
+    open();
+    expect(screen.getByTestId('extra')).toBeInTheDocument();
+    bounds = { left: 0, top: 0, width: 900, height: 800 };
+    act(() => {
+      window.dispatchEvent(new Event('resize'));
+    });
+    expect(screen.getByTestId('extra')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Add W' }));
+    expect(screen.queryByTestId('extra')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('radial-menu-back'));
+    expect(screen.getByTestId('extra')).toBeInTheDocument();
+  });
+
   const SECOND: RadialStep = {
     caption: 'Fire-Lit Thicket · mana 2 of 2',
     options: [
