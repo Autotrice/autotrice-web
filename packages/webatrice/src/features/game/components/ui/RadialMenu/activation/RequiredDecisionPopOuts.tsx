@@ -6,6 +6,8 @@ import { useAppDispatch, useAppSelector } from '@app/store';
 
 import { useLocalIdentity } from '../../../../hooks/useLocalIdentity';
 import { useSagaSacrificeCommand } from '../../GameBoardCell/useCommanderCommands';
+import { KEY_SURFACE_MANA_CHOICE, useDecisionDock, useTopSurfaceKeys } from '../../../ActionRail/DecisionDock';
+import { useOptionalPendingTargetContext } from '../../PendingTargetContext';
 import { useGameId } from '../../GameIdContext';
 import { useGameReadOnly } from '../../GameReadOnlyContext';
 import type { RadialRect } from '../radialGeometry';
@@ -15,6 +17,7 @@ import {
   type RequiredDecisionStore,
 } from './requiredDecisions';
 import type { RadialCardRef } from './radialSources';
+import { useSeatDecisionList, type SeatDecision, type SeatDecisionStore } from './seatDecisions';
 
 const NO_SAGAS: readonly Enriched.SagaSacrificeOffer[] = [];
 const NO_KEYS: ReadonlySet<string> = new Set();
@@ -28,6 +31,8 @@ interface Decision {
   step: RadialStep;
   /** Runs the same command (or dismissal) as the rail's button for this answer. */
   answer: (optionId: string) => void;
+  /** Asked by the local seat from its own queue: always answerable, never held back after an answer. */
+  seat?: SeatDecision;
 }
 
 interface Shown {
@@ -55,6 +60,41 @@ function findCardElement(card: RadialCardRef): Element | null {
   return usable.find((element) => element.closest('[data-testid="game-container"]')) ?? usable[0] ?? null;
 }
 
+const inViewport = (rect: RadialRect) =>
+  rect.left < window.innerWidth && rect.top < window.innerHeight && rect.left + rect.width > 0 && rect.top + rect.height > 0;
+
+/**
+ * Where a seat's question shows, so it is never unanswerable: its card (scrolled into view when it is on the board
+ * but off screen), else the player's board (the card is in a hidden or collapsed zone), else the game's container,
+ * else the middle of the window.
+ */
+function seatAnchor(decision: SeatDecision): { element: Element | null; rect: RadialRect } {
+  const card = findCardElement(decision.card);
+  if (card) {
+    if (!inViewport(rectOf(card)) && typeof card.scrollIntoView === 'function') {
+      card.scrollIntoView({ block: 'center', inline: 'center' });
+    }
+    return { element: card, rect: rectOf(card) };
+  }
+  const board = document.querySelector(`[data-player-seat="${CSS.escape(String(decision.boardPlayerId))}"]`)
+    ?? document.querySelector('[data-testid="game-container"]');
+  const boardRect = board ? rectOf(board) : null;
+  if (board && boardRect && boardRect.width > 0 && boardRect.height > 0) {
+    // The menu is drawn around a card-sized box in the middle of the board.
+    const size = Math.min(120, boardRect.width, boardRect.height);
+    return {
+      element: board,
+      rect: {
+        left: boardRect.left + (boardRect.width - size) / 2,
+        top: boardRect.top + (boardRect.height - size) / 2,
+        width: size,
+        height: size,
+      },
+    };
+  }
+  return { element: null, rect: { left: window.innerWidth / 2 - 40, top: window.innerHeight / 2 - 60, width: 80, height: 120 } };
+}
+
 function rectOf(element: Element): RadialRect {
   const { left, top, width, height } = element.getBoundingClientRect();
   return { left, top, width, height };
@@ -65,6 +105,8 @@ const sameRect = (a: RadialRect, b: RadialRect) =>
 
 export interface RequiredDecisionPopOutsProps {
   store: RequiredDecisionStore;
+  /** The local seat's own questions (mana choices, tap abilities), asked on the card whatever the activation mode. */
+  seatStore?: SeatDecisionStore | null;
   /** The stable half of the radial controller: this never re-renders while a menu is dragged around. */
   open: RadialMenuController<RadialCardRef>['open'];
   dismiss: RadialMenuController<RadialCardRef>['dismiss'];
@@ -78,7 +120,7 @@ export interface RequiredDecisionPopOutsProps {
  * has no element on screen (hidden zone, collapsed pile, another view) is left to the action rail. The rail hides an
  * item only while its pop-out is showing (`store`). Renders nothing itself.
  */
-function RequiredDecisionPopOuts({ store, open, dismiss, busy }: RequiredDecisionPopOutsProps) {
+function RequiredDecisionPopOuts({ store, seatStore = null, open, dismiss, busy }: RequiredDecisionPopOutsProps) {
   const { t } = useTranslation();
   const gameId = useGameId();
   const readOnly = useGameReadOnly();
@@ -90,13 +132,20 @@ function RequiredDecisionPopOuts({ store, open, dismiss, busy }: RequiredDecisio
     gameId != null ? games.Selectors.getSagaSacrifices(state, gameId) : NO_SAGAS,
   );
   const automated = game?.info.automateCardEffects ?? false;
+  const seatDecisions = useSeatDecisionList(seatStore);
+  const dock = useDecisionDock();
+  const picking = useOptionalPendingTargetContext()?.pending != null;
+  // The cost panel goes first, and a target or arrow pick hides the question until it ends.
+  const seatBlocked = picking || (dock?.costPanelOpen ?? false);
 
   // The same gates the rail's banners apply, so a question never shows in both places or neither.
   const decisions = useMemo<Decision[]>(() => {
     if (gameId == null || localPlayerId == null || readOnly || isSpectator) {
       return [];
     }
-    const list: Decision[] = [];
+    const list: Decision[] = seatDecisions.map((seat) => ({
+      key: seat.key, card: seat.card, step: seat.step, answer: seat.answer, seat,
+    }));
     if (automated && sacrifice) {
       for (const offer of sagas) {
         list.push({
@@ -121,7 +170,7 @@ function RequiredDecisionPopOuts({ store, open, dismiss, busy }: RequiredDecisio
     }
     return list;
   }, [
-    gameId, localPlayerId, readOnly, isSpectator, automated, sacrifice, sagas, dispatch, t,
+    gameId, localPlayerId, readOnly, isSpectator, automated, sacrifice, sagas, dispatch, t, seatDecisions,
   ]);
 
   // Answered here but not yet gone from the store (the server has not confirmed): never asked twice. This only
@@ -181,9 +230,19 @@ function RequiredDecisionPopOuts({ store, open, dismiss, busy }: RequiredDecisio
       return undefined;
     }
     let target: { decision: Decision; element: Element } | null = null;
+    let targetRect: RadialRect | null = null;
     for (const decision of decisions) {
       if (answered.has(decision.key)) {
         continue;
+      }
+      if (decision.seat) {
+        if (seatBlocked) {
+          continue;
+        }
+        const anchor = seatAnchor(decision.seat);
+        target = { decision, element: anchor.element ?? document.body };
+        targetRect = anchor.rect;
+        break;
       }
       const element = findCardElement(decision.card);
       if (element?.isConnected) {
@@ -212,7 +271,7 @@ function RequiredDecisionPopOuts({ store, open, dismiss, busy }: RequiredDecisio
       const frame = requestAnimationFrame(bumpLayout);
       return () => cancelAnimationFrame(frame);
     }
-    const rect = rectOf(target.element);
+    const rect = targetRect ?? rectOf(target.element);
     if (current && current.key === target.decision.key && current.element === target.element && sameRect(current.rect, rect)) {
       return;
     }
@@ -223,6 +282,11 @@ function RequiredDecisionPopOuts({ store, open, dismiss, busy }: RequiredDecisio
       takeFocus: false,
       onPick: (option: RadialOption) => {
         shownRef.current = null;
+        if (decision.seat) {
+          // Re-derived from the seat's queue: the answer changes it, and the next question is a new key.
+          decision.answer(option.id);
+          return;
+        }
         setAnswered((previous) => new Set(previous).add(decision.key));
         setHeld((previous) => new Set(previous).add(decision.key));
         graceTimers.current.push(setTimeout(() => {
@@ -238,7 +302,22 @@ function RequiredDecisionPopOuts({ store, open, dismiss, busy }: RequiredDecisio
     shownRef.current = opened ? { key: decision.key, element, rect } : null;
     setShowingKey(opened ? decision.key : null);
     setAnchorElement(opened ? element : null);
-  }, [decisions, answered, layoutVersion, open, dismiss, busy]);
+  }, [decisions, answered, layoutVersion, open, dismiss, busy, seatBlocked]);
+
+  // The dialog's keys: colour letters, digits and Backspace answer the shown question.
+  const shownSeat = decisions.find((decision) => decision.key === showingKey)?.seat;
+  useTopSurfaceKeys(
+    KEY_SURFACE_MANA_CHOICE,
+    (e) => {
+      const id = shownSeat?.keyOption?.(e) ?? null;
+      if (id === null || !shownSeat) {
+        return false;
+      }
+      shownSeat.answer(id);
+      return true;
+    },
+    shownSeat !== undefined,
+  );
 
   // The anchor going away (or moving) re-checks the lookup; it may find the card's new element or fall back to the rail.
   useEffect(() => {

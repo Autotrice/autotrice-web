@@ -4599,28 +4599,6 @@
     "failToFind": "Fail to find (shuffle)",
     "entersTappedTag": "(tapped)"
   },
-  "ManaChoiceDialog": {
-    "title": "Add mana from {card}",
-    "titleMany": "Add {amount} mana from {card}",
-    "titleX": "Add variable mana from {card}",
-    "choose": "Choose a mana color to add to your pool",
-    "chooseMany": "Choose a color to add {amount} mana to your pool",
-    "slots": "Pick a color for each mana ({picked}/{amount})",
-    "confirm": "Press Enter to confirm",
-    "chooseX": "Choose X, from 0 to {max}",
-    "chooseXValue": "Add {value} mana",
-    "dealsDamage": "Deals {amount} damage",
-    "payLife": "Pay {amount} life",
-    "triggersDamage": "Triggers {amount} damage",
-    "sacrificesSelf": "Sacrifices permanent",
-    "skip": "Skip",
-    "skipAll": "Skip all",
-    "sacrificesOther": "Sacrifice: {what}",
-    "chooseSacrifice": "Choose what to sacrifice ({what})",
-    "permanent": "permanent",
-    "chooseSpend": "Choose which mana pays its cost",
-    "payWith": "Pay with {mana}"
-  },
   "MobileSelectionActionBar": {
     "label": "Selected card actions",
     "selectedCount": "{count} cards selected",
@@ -4700,13 +4678,6 @@
     "label": "Saga choices",
     "transform": "Transform {card} into {name}"
   },
-  "TapAbilityChoiceDialog": {
-    "title": "Activate {card}",
-    "chooseOne": "Activate this tap ability or just tap?",
-    "chooseMany": "Choose which tap ability to activate",
-    "justTap": "Just tap",
-    "skipAll": "Skip all"
-  },
   "AbilityRadial": {
     "loading": "Loading",
     "tap": "Tap",
@@ -4728,6 +4699,31 @@
     "xAny": "X mana in any combination, from counters",
     "captionMana": "{card} · mana {index} of {total}",
     "captionX": "{card} · choose X"
+  },
+  "ManaChoice": {
+    "title": "Add mana from {card}",
+    "titleMany": "Add {amount} mana from {card}",
+    "titleX": "Add variable mana from {card}",
+    "choose": "Choose a mana color to add to your pool",
+    "chooseMany": "Choose a color to add {amount} mana to your pool",
+    "slots": "{card} · pick a color for each mana ({picked}/{amount})",
+    "chooseX": "Choose X, from 0 to {max}",
+    "chooseXValue": "Add {value} mana",
+    "dealsDamage": "Deals {amount} damage",
+    "payLife": "Pay {amount} life",
+    "triggersDamage": "Triggers {amount} damage",
+    "sacrificesSelf": "Sacrifices permanent",
+    "sacrificesOther": "Sacrifice: {what}",
+    "chooseSacrifice": "{card} · choose what to sacrifice ({what})",
+    "permanent": "permanent",
+    "chooseSpend": "{card} · choose which mana pays its cost",
+    "payWith": "Pay with {mana}",
+    "unpick": "Undo last pick",
+    "skip": "Skip",
+    "skipAll": "Skip all",
+    "tapAbilityTitle": "Activate {card}",
+    "tapAbilityChoose": "{card} · activate a tap ability or just tap?",
+    "justTap": "Just tap"
   },
   "SeatCard": {
     "faceDown": "Face-down card {id}",
@@ -7109,11 +7105,11 @@
     },
     "radialActivationMode": {
       "label": "Card pop-out opens on",
-      "description": "How the pop-out of choices on a card (such as which color a land taps for) opens. Off uses the mana choice dialog instead.",
+      "description": "How the pop-out of choices on a card (such as which color a land taps for) opens. The choices are asked on the card in every mode; this only sets how you open the extras.",
       "leftClick": "Left-click",
       "rightDrag": "Right-click and drag",
       "middleDrag": "Middle-click and drag",
-      "off": "Off (mana choice dialog)"
+      "off": "Off"
     },
     "showDragSelectionCount": {
       "label": "Show selection count during drag selection"

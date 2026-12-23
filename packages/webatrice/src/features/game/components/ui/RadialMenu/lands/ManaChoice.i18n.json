@@ -1,24 +1,27 @@
 {
-  "ManaChoiceDialog": {
+  "ManaChoice": {
     "title": "Add mana from {card}",
     "titleMany": "Add {amount} mana from {card}",
     "titleX": "Add variable mana from {card}",
     "choose": "Choose a mana color to add to your pool",
     "chooseMany": "Choose a color to add {amount} mana to your pool",
-    "slots": "Pick a color for each mana ({picked}/{amount})",
-    "confirm": "Press Enter to confirm",
+    "slots": "{card} · pick a color for each mana ({picked}/{amount})",
     "chooseX": "Choose X, from 0 to {max}",
     "chooseXValue": "Add {value} mana",
     "dealsDamage": "Deals {amount} damage",
     "payLife": "Pay {amount} life",
     "triggersDamage": "Triggers {amount} damage",
     "sacrificesSelf": "Sacrifices permanent",
+    "sacrificesOther": "Sacrifice: {what}",
+    "chooseSacrifice": "{card} · choose what to sacrifice ({what})",
+    "permanent": "permanent",
+    "chooseSpend": "{card} · choose which mana pays its cost",
+    "payWith": "Pay with {mana}",
+    "unpick": "Undo last pick",
     "skip": "Skip",
     "skipAll": "Skip all",
-    "sacrificesOther": "Sacrifice: {what}",
-    "chooseSacrifice": "Choose what to sacrifice ({what})",
-    "permanent": "permanent",
-    "chooseSpend": "Choose which mana pays its cost",
-    "payWith": "Pay with {mana}"
+    "tapAbilityTitle": "Activate {card}",
+    "tapAbilityChoose": "{card} · activate a tap ability or just tap?",
+    "justTap": "Just tap"
   }
 }

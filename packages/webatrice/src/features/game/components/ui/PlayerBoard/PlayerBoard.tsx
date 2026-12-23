@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import type { DrawFlight } from './useDrawFlights';
 import { useTranslation } from 'react-i18next';
@@ -19,15 +20,14 @@ import { useSharedStackActive } from '../SharedStack/SharedStackContext';
 import StackColumn from '../StackColumn/StackColumn';
 import type { PlayerCardViewModel } from './playerBoard.types';
 import PendingTargetArrows from './PendingTargetArrows';
-import ManaChoiceDialog from './ManaChoiceDialog';
 import ManaUndoPill from './ManaUndoPill';
-import TapAbilityChoiceDialog from './TapAbilityChoiceDialog';
 import SagaOffersBanner from './SagaOffersBanner';
 import LandSearchBanner from './LandSearchBanner';
 import MobileSelectionActionBar from './MobileSelectionActionBar';
 import PermanentActionBar from './PermanentActionBar';
 import { PlayerSeatProvider } from './PlayerSeatContext';
 import SeatDragGhostCards from './SeatDragGhostCards';
+import { useSeatChoiceDecisions } from './seatChoiceDecisions';
 import { usePlayerSeat, type PlayerSeatProps } from './usePlayerSeat';
 import { useGameReadOnly } from '../GameReadOnlyContext';
 import { useRadialActivationMode } from '../RadialMenu/activation/RadialGestureContext';
@@ -76,6 +76,31 @@ function PlayerBoard(props: PlayerSeatProps) {
     seatPending,
     undoServerMana,
   } = controller;
+
+  const manaHandlers = useMemo(() => ({
+    onChoose: chooseManaColor,
+    onUnpick: unpickManaColor,
+    onChooseX: chooseManaX,
+    onChooseSacrifice: chooseSacrifice,
+    onChooseSpend: chooseSpend,
+    onDismiss: dismissManaChoice,
+    onDismissAll: dismissAllManaChoices,
+  }), [
+    chooseManaColor, unpickManaColor, chooseManaX, chooseSacrifice, chooseSpend, dismissManaChoice,
+    dismissAllManaChoices,
+  ]);
+  const tapAbilityHandlers = useMemo(() => ({
+    onChoose: chooseTapAbility,
+    onDismiss: dismissTapAbilityChoice,
+    onDismissAll: dismissAllTapAbilityChoices,
+  }), [chooseTapAbility, dismissTapAbilityChoice, dismissAllTapAbilityChoices]);
+  // Mana choices and tap-ability questions are asked in a pop-out on the card, in every activation mode.
+  useSeatChoiceDecisions({
+    enabled: isSelf && !readOnly,
+    playerId,
+    mana: { choice: activeManaChoice, remaining: pendingManaChoiceCount, handlers: manaHandlers },
+    tapAbility: { choice: activeTapAbilityChoice, remaining: pendingTapAbilityChoiceCount, handlers: tapAbilityHandlers },
+  });
 
   return (
     <PlayerSeatProvider value={controller}>
@@ -179,30 +204,6 @@ function PlayerBoard(props: PlayerSeatProps) {
           (c) => c.id === lastServerMana.cardId && (c.ownerPlayerId ?? playerId) === playerId,
         )) && (
           <ManaUndoPill cardName={lastServerMana.cardName} onUndo={undoServerMana} />
-        )}
-
-        {activeManaChoice && (
-          <ManaChoiceDialog
-            choice={activeManaChoice}
-            remainingCount={pendingManaChoiceCount}
-            onChoose={chooseManaColor}
-            onUnpick={unpickManaColor}
-            onChooseX={chooseManaX}
-            onChooseSacrifice={chooseSacrifice}
-            onChooseSpend={chooseSpend}
-            onDismiss={dismissManaChoice}
-            onDismissAll={dismissAllManaChoices}
-          />
-        )}
-
-        {activeTapAbilityChoice && (
-          <TapAbilityChoiceDialog
-            choice={activeTapAbilityChoice}
-            remainingCount={pendingTapAbilityChoiceCount}
-            onChoose={chooseTapAbility}
-            onDismiss={dismissTapAbilityChoice}
-            onDismissAll={dismissAllTapAbilityChoices}
-          />
         )}
 
         <SagaOffersBanner

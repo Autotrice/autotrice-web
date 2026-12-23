@@ -35,6 +35,8 @@ interface DecisionDockContextValue {
   size: number;
   /** True when at least one player-initiated interactive choice is registered. */
   hasPlayerInitiated: boolean;
+  /** A floating surface that outranks every question (the cost panel, order below 0) is open. */
+  costPanelOpen: boolean;
 }
 
 function beatsEntry(candidate: DecisionDockEntry, current: DecisionDockEntry): boolean {
@@ -97,7 +99,7 @@ export function useDecisionDockClaim({
  * owns Escape.
  */
 export const KEY_SURFACE_COST_PANEL = 30;
-/** Keyboard priority: the docked mana choice. */
+/** Keyboard priority: a question asked in a card's pop-out (mana choice, tap ability). */
 export const KEY_SURFACE_MANA_CHOICE = 25;
 
 interface KeySurfaceEntry {
@@ -255,11 +257,12 @@ export function DecisionDockProvider({ children }: { children: ReactNode }) {
 
   const count = useMemo(() => entries.reduce((total, entry) => total + entry.pendingCount, 0), [entries]);
   const hasPlayerInitiated = useMemo(() => entries.some((entry) => entry.playerInitiated), [entries]);
+  const costPanelOpen = useMemo(() => entries.some((entry) => entry.order < 0), [entries]);
   const size = entries.length;
 
   const value = useMemo<DecisionDockContextValue>(
-    () => ({ hostElement, setHostElement, register, activeId, count, size, hasPlayerInitiated }),
-    [hostElement, register, activeId, count, size, hasPlayerInitiated],
+    () => ({ hostElement, setHostElement, register, activeId, count, size, hasPlayerInitiated, costPanelOpen }),
+    [hostElement, register, activeId, count, size, hasPlayerInitiated, costPanelOpen],
   );
 
   return <DecisionDockContext.Provider value={value}>{children}</DecisionDockContext.Provider>;

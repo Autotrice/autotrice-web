@@ -20,7 +20,7 @@ import type { RadialOption, RadialStep } from '../radialMenu.types';
 export interface LandManaRadialContext {
   /** The seat is the local player's and they may act (not a spectator, not a replay). */
   canAct: boolean;
-  /** A mana choice is waiting in the dock: no menu until it is answered, so the two never stack. */
+  /** A mana choice is waiting in its pop-out: no menu until it is answered, so the two never stack. */
   manaChoicePending?: boolean;
   landManaContext: LandManaContext;
   /**
@@ -48,7 +48,7 @@ const MAX_ROUND_X_VALUES = 9;
 
 const ICON_SIZE = 30;
 
-function colorName(t: TFunction, color: ManaColorCode): string {
+export function colorName(t: TFunction, color: ManaColorCode): string {
   switch (color) {
     case 'W': return t('PlayerInfoPanel.mana.W');
     case 'U': return t('PlayerInfoPanel.mana.U');
@@ -59,7 +59,7 @@ function colorName(t: TFunction, color: ManaColorCode): string {
   }
 }
 
-function pipRow(colors: readonly ManaColorCode[]) {
+export function pipRow(colors: readonly ManaColorCode[]) {
   return (
     <span className="flex items-center gap-px">
       {colors.map((color) => <ManaSymbol key={color} token={color} size={colors.length > 1 ? 16 : ICON_SIZE} />)}
@@ -110,7 +110,7 @@ function xStep(
   const chips = max + 1 > MAX_ROUND_X_VALUES;
   const options: LandManaRadialOption[] = Array.from({ length: max + 1 }, (_, value) => ({
     id: `${entryIndex}:x${value}`,
-    label: t('ManaChoiceDialog.chooseXValue', { value }),
+    label: t('ManaChoice.chooseXValue', { value }),
     icon: chips ? null : <span className="text-base font-bold tabular-nums text-text-primary">{value}</span>,
     ...(chips ? { chip: true } : {}),
     pick: { color: chosen ?? colors[0], entryIndex, x: value },
@@ -132,7 +132,7 @@ function xStep(
  * Null (no menu, the gesture taps directly) when there is nothing to pick: a single option that asks nothing more, a
  * tapped or face-down card, a card not ours, or a source whose choice only the server can lay out (production only the
  * server knows, a sacrifice cost or a spend choice: their candidates arrive with the server's answer to the tap, so
- * they stay in the dock).
+ * they are asked in the pop-out once the tap is sent).
  */
 export function landManaRadialOptions(
   card: BattlefieldCardViewModel,
@@ -151,7 +151,7 @@ export function landManaRadialOptions(
     || hasSacrificeManaAbility(card, meta)
     || hasSelfSacrificeManaAbility(card, meta)
   ) {
-    // The server decides what these make (or asks what to sacrifice first); the dock keeps the whole choice.
+    // The server decides what these make (or asks what to sacrifice first); the pop-out asks the whole choice once the tap is sent.
     return null;
   }
   const sideEffect = resolveLandTapSideEffect(shownFaceName(card), meta);
@@ -160,9 +160,9 @@ export function landManaRadialOptions(
     const effects: string[] = [];
     if (sideEffect?.lifeLossAmount) {
       if (sideEffect.lifeLossOn === 'any') {
-        effects.push(t('ManaChoiceDialog.triggersDamage', { amount: sideEffect.lifeLossAmount }));
+        effects.push(t('ManaChoice.triggersDamage', { amount: sideEffect.lifeLossAmount }));
       } else if (sideEffect.lifeLossOn === 'colored' && color !== 'C') {
-        effects.push(t('ManaChoiceDialog.dealsDamage', { amount: sideEffect.lifeLossAmount }));
+        effects.push(t('ManaChoice.dealsDamage', { amount: sideEffect.lifeLossAmount }));
       }
     }
     return effects.length > 0 ? t('LandRadialMana.withEffects', { option: label, effects: effects.join(', ') }) : label;

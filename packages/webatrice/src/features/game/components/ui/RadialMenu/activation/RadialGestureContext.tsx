@@ -17,6 +17,7 @@ import type { RadialOption } from '../radialMenu.types';
 import type { RadialActivationMode } from './radialModes';
 import RequiredDecisionPopOuts from './RequiredDecisionPopOuts';
 import { createRequiredDecisionStore, RequiredDecisionContext } from './requiredDecisions';
+import { createSeatDecisionStore, SeatDecisionContext } from './seatDecisions';
 import type { RadialCardRef, RadialSource } from './radialSources';
 import { useRadialGestures, type RadialGestures, type UseRadialGesturesArgs } from './useRadialGestures';
 
@@ -64,13 +65,22 @@ export function RadialGestureProvider({ blocked, bridge, children, ...args }: Ra
     [mode, registry, claimCardClick, claimCardDoubleClick],
   );
   const [decisionStore] = useState(createRequiredDecisionStore);
+  const [seatStore] = useState(createSeatDecisionStore);
   const { open, dismiss, session } = value.controller;
   const gestureMenuOpen = session !== null && !session.required;
   return (
     <RadialGestureContext.Provider value={api}>
       <RequiredDecisionContext.Provider value={decisionStore}>
-        {children}
-        <RequiredDecisionPopOuts store={decisionStore} open={open} dismiss={dismiss} busy={gestureMenuOpen} />
+        <SeatDecisionContext.Provider value={seatStore}>
+          {children}
+        </SeatDecisionContext.Provider>
+        <RequiredDecisionPopOuts
+          store={decisionStore}
+          seatStore={seatStore}
+          open={open}
+          dismiss={dismiss}
+          busy={gestureMenuOpen}
+        />
       </RequiredDecisionContext.Provider>
       <RadialMenu controller={value.controller} label={t('RadialMenu.label')} backLabel={t('RadialMenu.back')} />
     </RadialGestureContext.Provider>
