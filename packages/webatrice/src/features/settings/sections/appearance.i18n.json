@@ -9,8 +9,7 @@
       "cardCounters": "Card counters",
       "menus": "Menu settings",
       "cardPrintings": "Card printings",
-      "zoneBackgrounds": "Zone backgrounds",
-      "appIcon": "App & card icon"
+      "zoneBackgrounds": "Zone backgrounds"
     },
     "themeName": {
       "label": "Current theme",
@@ -182,16 +181,6 @@
       "clearLabel": "Clear the {zone} background",
       "change": "Change",
       "chooseLabel": "Choose the {zone} background"
-    },
-    "appIcon": {
-      "label": "Custom browser & card icon",
-      "description": "Replaces the browser tab icon and unloaded card placeholder image for you locally.",
-      "reset": "Reset to server default",
-      "source": {
-        "user": "Using your custom icon",
-        "server": "Using the server default icon",
-        "builtin": "Using the built-in Cockatrice logo"
-      }
     }
   }
 }

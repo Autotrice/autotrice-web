@@ -70,6 +70,10 @@ const MIGRATIONS: Record<number, (row: SettingRow) => void> = {
       row.screenAnimation = false;
     }
   },
+  // Players can no longer set their own icon (#757): drop the image they saved.
+  10: (row) => {
+    delete (row as { customIcon?: unknown }).customIcon;
+  },
 };
 
 function legacyLanguageChoice(): string | undefined {

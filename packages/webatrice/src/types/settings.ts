@@ -25,7 +25,6 @@ export class Setting {
   themeName: ThemeName;
   /** How strongly the neon themes glow; the other themes ignore it. */
   neonGlow: NeonGlow;
-  customIcon: string;
   playmatSettings: PlaymatSettings;
 
   showShortcutsInMenus: boolean;
@@ -288,8 +287,6 @@ export const PREFERENCE_DEFAULTS: Readonly<Preferences> = Object.freeze({
   themeName: ThemeName.Graphite,
   neonGlow: NeonGlow.Medium,
 
-  customIcon: '',
-
   showShortcutsInMenus: true,
 
   zoneBackgrounds: Object.freeze({}),
@@ -381,4 +378,4 @@ export const PREFERENCE_DEFAULTS: Readonly<Preferences> = Object.freeze({
   customSoundTheme: Object.freeze({}),
 });
 
-export const SETTINGS_VERSION = 9;
+export const SETTINGS_VERSION = 10;

@@ -7,12 +7,12 @@ export interface AppLogoProps {
 }
 
 /**
- * The site's logo: the icon the server's admin configured (or the player's own custom icon) when there is one, else
- * the built-in Autotrice logo. The same icon the browser tab and the card placeholder use (#397), so changing it on
- * Administration changes it everywhere. A broken icon falls back to the built-in logo.
+ * The site's logo: the icon the server's admin configured when there is one, else the built-in one. The same icon the
+ * browser tab and the card placeholder use (#397), so changing it on Administration changes it everywhere. A broken
+ * icon falls back to the built-in one.
  */
 export default function AppLogo({ className }: AppLogoProps) {
-  const { src } = useAppIcon();
+  const src = useAppIcon();
   const [errored, setErrored] = useState(false);
   useEffect(() => {
     setErrored(false);
