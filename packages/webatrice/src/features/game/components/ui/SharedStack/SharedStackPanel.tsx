@@ -399,7 +399,7 @@ function SharedStackCard({
 
 /**
  * Where the stack panel (and its empty drop hint) sits until it is dragged: the bottom-right of the board (the floating
- * action rail is capped narrower so it never reaches under it).
+ * action rail is kept clear of it; on a phone it sits above the rail, see .action-rail in Game.css).
  * The local seat holds the bottom row, so the panel covers the empty end of your own
  * battlefield instead of an opponent's seat, the seat tabs on a phone-sized board, or their zone buttons.
  */

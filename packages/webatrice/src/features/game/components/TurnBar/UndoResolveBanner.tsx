@@ -86,9 +86,16 @@ export default function UndoResolveBanner({ inline = false }: { inline?: boolean
       remainingRef.current = Math.max(UNDO_MIN_RESUME_MS, remaining - (Date.now() - startedAt));
     };
   }, [timerKey, paused, expired]);
-  const showUndo = canUndo && expired !== lastResolve;
+  const enabled = gameId != null && automateCardEffects && started;
+  const showUndo = enabled && canUndo && expired !== lastResolve;
+  // A chip removed while hovered or focused sends no leave or blur, so the pause ends with it.
+  useEffect(() => {
+    if (!showUndo) {
+      setPaused(false);
+    }
+  }, [showUndo]);
 
-  if (gameId == null || !automateCardEffects || !started || (!showUndo && !hasPartialWarning)) {
+  if (!enabled || (!showUndo && !hasPartialWarning)) {
     return null;
   }
 
@@ -148,7 +155,7 @@ export default function UndoResolveBanner({ inline = false }: { inline?: boolean
             fading && !paused ? 'pointer-events-none' : 'pointer-events-auto',
             'flex items-center gap-0.5 rounded-full border border-accent/70 bg-bg-surface/95',
             'py-0.5 pl-1 pr-0.5 opacity-90 shadow-lg backdrop-blur-sm hover:opacity-100 focus-within:opacity-100',
-            'motion-safe:transition-opacity motion-safe:duration-[400ms]',
+            'board-motion motion-safe:transition-opacity motion-safe:duration-[400ms]',
             fading && !paused && '!opacity-0',
           )}
         >
