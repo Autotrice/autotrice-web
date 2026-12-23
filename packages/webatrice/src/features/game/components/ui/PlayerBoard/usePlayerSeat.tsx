@@ -70,7 +70,7 @@ import { useSagaOffers } from './useSagaOffers';
 import { useLandSearch } from './useLandSearch';
 import { createManaRadialSource, useLandRadialMana } from '../RadialMenu/lands';
 import { useAbilityRadialSource } from '../RadialMenu/abilities/useAbilityRadialSource';
-import { useRegisterRadialSource } from '../RadialMenu/activation/RadialGestureContext';
+import { useRadialGestureContext, useRegisterRadialSource } from '../RadialMenu/activation/RadialGestureContext';
 import type { RadialCardRef, RadialSource } from '../RadialMenu/activation/radialSources';
 
 const NO_CARD_IDS: readonly number[] = [];
@@ -430,13 +430,42 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     cardMetaByName,
     cardCommands,
   });
+  const radialGestures = useRadialGestureContext();
+  // The one decision point for tapping an untapped card, whichever entry point asked (click, shortcut, context menu,
+  // action bars, selection bar). One card with something to choose opens the same menu a click opens and is not
+  // tapped until a pick (the returned id marks it handled, so the caller sends nothing). Several cards tap together
+  // and are asked afterwards, one pop-out each. Automation off keeps the manual tap.
   const onTapCards = useCallback(
     (tappedCards: readonly BattlefieldCardViewModel[]): readonly string[] => {
+      const tapPlain = (cards: readonly BattlefieldCardViewModel[]) => onLandTapCards(cards);
+      if (radialGestures?.isMenuTap()) {
+        // The menu's own Tap chip (or its fallback): the plain tap the player chose, asking nothing more.
+        return tapPlain(tappedCards);
+      }
+      const [only] = tappedCards;
+      const id = only ? Number(only.id) : NaN;
+      if (
+        radialGestures && isSelf && !readOnly && automateCardEffects && tappedCards.length === 1
+        && Number.isFinite(id) && !only.tapped && !only.faceDown
+      ) {
+        const tapNow = () => {
+          const handled = new Set(tapPlain([only]));
+          if (!handled.has(only.id)) {
+            cardCommands.setTapped([id], true);
+          }
+        };
+        if (radialGestures.requestTap({ playerId, zone: ZoneName.TABLE, cardId: id }, tapNow)) {
+          return [only.id];
+        }
+      }
       const byServer = onLandTapCards(tappedCards);
       onTapActivatedAbilityCards(tappedCards, new Set(byServer));
       return byServer;
     },
-    [onLandTapCards, onTapActivatedAbilityCards],
+    [
+      onLandTapCards, onTapActivatedAbilityCards, radialGestures, isSelf, readOnly, automateCardEffects, playerId,
+      cardCommands,
+    ],
   );
   const { registerResolver } = useClientStackResolver();
   useEffect(() => {
