@@ -5,6 +5,7 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { MotionConfig } from 'motion/react';
 
+import { getBoardPick } from '../../../hooks/boardPickStore';
 import { createMockWebClient } from '../../../../../__test-utils__';
 import { renderWithProviders, testI18n } from '../../../../../__test-utils__/renderWithProviders';
 import { buildSeatGameState } from '../../../__test-utils__/seatFixtures';
@@ -32,6 +33,7 @@ function addCard(cardId: number, owner = 1) {
   });
   document.body.appendChild(el);
   added.push(el);
+  return el;
 }
 
 const manaHandlers = () => ({
@@ -681,5 +683,105 @@ describe('mana and tap-ability questions in the card pop-out', () => {
         expect(th.onDismiss).not.toHaveBeenCalled();
       });
     });
+  });
+});
+
+describe('sacrifice cost picked on the board', () => {
+  const ALTAR: ManaChoiceRequest = {
+    cardId: '10',
+    cardName: 'Ashnod\'s Altar',
+    options: [],
+    amount: 2,
+    sacrifice: {
+      candidates: [{ cardId: 21, name: 'Goblin' }, { cardId: 22, name: 'Goblin' }, { cardId: 23, name: 'Elf' }],
+      cost: 'Creature',
+    },
+  };
+
+  beforeEach(() => {
+    testI18n.addResourceBundle('en-US', 'translation', { ...manaText, ...landText }, true, true);
+    vi.stubGlobal('ResizeObserver', class {
+      observe() {}
+      disconnect() {}
+    });
+    addCard(10);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    while (added.length > 0) {
+      added.pop()?.remove();
+    }
+  });
+
+  it('answers with the clicked card, telling two same-named tokens apart', () => {
+    const handlers = manaHandlers();
+    addCard(21);
+    const second = addCard(22);
+    addCard(23);
+    setup({ mana: ALTAR, handlers });
+    fireEvent.click(second);
+    expect(handlers.onChooseSacrifice).toHaveBeenCalledTimes(1);
+    expect(handlers.onChooseSacrifice).toHaveBeenCalledWith(22);
+  });
+
+  it('keeps only the caption and Skip in the pop-out, and numbers the eligible cards in the digit order', () => {
+    addCard(21);
+    addCard(22);
+    addCard(23);
+    setup({ mana: ALTAR });
+    expect(caption()).toHaveTextContent(/sacrifice/i);
+    expect(screen.getAllByRole('menuitem').map((chip) => chip.textContent)).toEqual(['Skip']);
+    const pick = getBoardPick(1)!;
+    expect(pick.owner).toBe(1);
+    expect([...pick.cards]).toEqual([[21, 1], [22, 2], [23, 3]]);
+  });
+
+  it('ignores a click on a card that is not eligible, or on another player\'s card, or the source', () => {
+    const handlers = manaHandlers();
+    addCard(21);
+    const other = addCard(30);
+    const theirs = addCard(21, 2);
+    const source = addCard(10);
+    setup({ mana: ALTAR, handlers });
+    fireEvent.click(other);
+    fireEvent.click(theirs);
+    fireEvent.click(source);
+    fireEvent.click(document.body);
+    expect(handlers.onChooseSacrifice).not.toHaveBeenCalled();
+    expect(handlers.onDismiss).not.toHaveBeenCalled();
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+  });
+
+  it('answers by digit and skips with S, but not with Escape', () => {
+    const handlers = manaHandlers();
+    addCard(21);
+    addCard(22);
+    addCard(23);
+    setup({ mana: ALTAR, handlers });
+    key('Escape');
+    expect(handlers.onDismiss).not.toHaveBeenCalled();
+    key('2');
+    expect(handlers.onChooseSacrifice).toHaveBeenCalledWith(22);
+    key('s');
+    expect(handlers.onDismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it('falls back to a chip for a candidate with no element on screen', () => {
+    const handlers = manaHandlers();
+    addCard(21);
+    setup({ mana: ALTAR, handlers });
+    expect(screen.getAllByRole('menuitem').map((chip) => chip.textContent)).toEqual(['Goblin', 'Elf', 'Skip']);
+    expect([...getBoardPick(1)!.cards.keys()]).toEqual([21]);
+    fireEvent.click(item('Elf'));
+    expect(handlers.onChooseSacrifice).toHaveBeenCalledWith(23);
+  });
+
+  it('clears the board highlight when the question is gone', () => {
+    addCard(21);
+    const view = setup({ mana: ALTAR });
+    expect(getBoardPick(1)).not.toBeNull();
+    view.update({ mana: null });
+    expect(getBoardPick(1)).toBeNull();
   });
 });

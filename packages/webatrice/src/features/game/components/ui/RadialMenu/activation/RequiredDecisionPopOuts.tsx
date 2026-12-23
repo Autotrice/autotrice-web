@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { games, type Enriched } from '@autotrice/data';
 import { useAppDispatch, useAppSelector } from '@app/store';
 
+import { setBoardPick } from '../../../../hooks/boardPickStore';
 import { useLocalIdentity } from '../../../../hooks/useLocalIdentity';
 import { useSagaSacrificeCommand } from '../../GameBoardCell/useCommanderCommands';
 import { KEY_SURFACE_MANA_CHOICE, useDecisionDock, useTopSurfaceKeys } from '../../../ActionRail/DecisionDock';
@@ -18,6 +19,8 @@ import {
 } from './requiredDecisions';
 import type { RadialCardRef } from './radialSources';
 import { useSeatDecisionList, type SeatDecision, type SeatDecisionStore } from './seatDecisions';
+
+type BoardPickItems = readonly { optionId: string; cardId: number; badge?: number }[];
 
 const NO_SAGAS: readonly Enriched.SagaSacrificeOffer[] = [];
 const NO_KEYS: ReadonlySet<string> = new Set();
@@ -41,6 +44,8 @@ interface Shown {
   rect: RadialRect;
   /** The step it was opened with: a changed step for the same question (Skip all appearing) reopens it. */
   step: RadialStep;
+  /** The board-pick options that were left off the pop-out; a different set reopens it. */
+  sig: string;
 }
 
 /** How long an answered decision stays off the rail before it may come back (the command failed if it is still pending). */
@@ -222,6 +227,8 @@ function RequiredDecisionPopOuts({ store, seatStore = null, open, dismiss, busy 
   const retriedRef = useRef('');
   const [anchorElement, setAnchorElement] = useState<Element | null>(null);
   const [showingKey, setShowingKey] = useState<string | null>(null);
+  // The options of the shown seat question that are answered by clicking their card on the board.
+  const [boardItems, setBoardItems] = useState<{ seat: SeatDecision; items: BoardPickItems } | null>(null);
   useEffect(() => {
     store.set(showingKey === null ? [...held] : [showingKey, ...held]);
   }, [store, showingKey, held]);
@@ -260,6 +267,7 @@ function RequiredDecisionPopOuts({ store, seatStore = null, open, dismiss, busy 
       }
       setShowingKey(null);
       setAnchorElement(null);
+      setBoardItems(null);
       // A card element that mounts just after its decision arrives is found on the next frame (once per pending set).
       const pending = decisions.filter((decision) => !answered.has(decision.key)).map((decision) => decision.key).join('|');
       if (pending === '') {
@@ -274,18 +282,28 @@ function RequiredDecisionPopOuts({ store, seatStore = null, open, dismiss, busy 
       return () => cancelAnimationFrame(frame);
     }
     const rect = targetRect ?? rectOf(target.element);
+    const { decision, element } = target;
+    // A candidate with an element on screen is picked there; one without (a collapsed pile, another view) stays a chip.
+    const pick = decision.seat?.boardPick;
+    const onBoard: BoardPickItems = pick
+      ? pick.items.filter((item) => findCardElement({ playerId: pick.owner, zone: 'table', cardId: item.cardId }))
+      : [];
+    const sig = onBoard.map((item) => item.optionId).join('|');
     if (
-      current && current.key === target.decision.key && current.element === target.element && sameRect(current.rect, rect)
-      && (!target.decision.seat || current.step === target.decision.step)
+      current && current.key === decision.key && current.element === target.element && sameRect(current.rect, rect)
+      && (!decision.seat || (current.step === decision.step && current.sig === sig))
     ) {
       return;
     }
-    const { decision, element } = target;
+    const hidden = new Set(onBoard.map((item) => item.optionId));
+    const initial = hidden.size > 0
+      ? { ...decision.step, options: decision.step.options.filter((option) => !hidden.has(option.id)) }
+      : decision.step;
     if (current) {
       dismiss();
     }
     const opened = open(decision.card, rect, {
-      initial: decision.step,
+      initial,
       required: true,
       takeFocus: false,
       onPick: (option: RadialOption) => {
@@ -311,8 +329,9 @@ function RequiredDecisionPopOuts({ store, seatStore = null, open, dismiss, busy 
         decision.answer(option.id);
       },
     });
-    shownRef.current = opened ? { key: decision.key, element, rect, step: decision.step } : null;
+    shownRef.current = opened ? { key: decision.key, element, rect, step: decision.step, sig } : null;
     setShowingKey(opened ? decision.key : null);
+    setBoardItems(opened && decision.seat && onBoard.length > 0 ? { seat: decision.seat, items: onBoard } : null);
     setAnchorElement(opened ? element : null);
   }, [decisions, answered, layoutVersion, open, dismiss, busy, seatBlocked]);
 
@@ -330,6 +349,39 @@ function RequiredDecisionPopOuts({ store, seatStore = null, open, dismiss, busy 
     },
     shownSeat !== undefined,
   );
+
+  // The eligible cards are outlined and numbered on the board (the combat hints), every other card dimmed, and a click
+  // on an eligible card answers. Any other click is left alone: it never answers or cancels the question.
+  useEffect(() => {
+    const pick = boardItems?.seat.boardPick;
+    if (!boardItems || !pick) {
+      return undefined;
+    }
+    const { seat, items } = boardItems;
+    setBoardPick(gameId, { owner: pick.owner, cards: new Map(items.map((item) => [item.cardId, item.badge])) });
+    const onClick = (e: MouseEvent) => {
+      const card = e.button === 0 && e.target instanceof Element ? e.target.closest('[data-card-id]') : null;
+      if (!card || card.closest('[data-radial-menu]')) {
+        return;
+      }
+      if (card.getAttribute('data-card-owner') !== String(pick.owner) || card.getAttribute('data-card-zone') !== 'table') {
+        return;
+      }
+      const item = items.find((candidate) => String(candidate.cardId) === card.getAttribute('data-card-id'));
+      if (!item) {
+        return;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      seat.answer(item.optionId);
+      graceTimers.current.push(setTimeout(bumpLayout, 0));
+    };
+    window.addEventListener('click', onClick, { capture: true });
+    return () => {
+      window.removeEventListener('click', onClick, { capture: true });
+      setBoardPick(gameId, null);
+    };
+  }, [boardItems, gameId]);
 
   // The anchor going away (or moving) re-checks the lookup; it may find the card's new element or fall back to the rail.
   useEffect(() => {

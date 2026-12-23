@@ -492,6 +492,7 @@ export default function Battlefield() {
                   data-slot-col={c.slot.col}
                   data-selected={selected || undefined}
                   data-combat-hint={hint ? (hint.dim ? 'dim' : 'legal') : undefined}
+                  data-board-pick={hint?.badge != null ? hint.badge : undefined}
                   title={hint?.reason}
                   // Arrow interaction: the useGameArrowInteractions hook
                   // hit-tests via `data-card-owner` + `data-card-zone`
@@ -631,6 +632,16 @@ export default function Battlefield() {
                     attachedNames={links?.attachedNames}
                     attachedToName={links?.attachedToName}
                   />
+                  {hint?.badge != null && (
+                    <span
+                      data-testid="board-pick-badge"
+                      aria-hidden="true"
+                      className={'pointer-events-none absolute left-1 top-1 z-10 flex h-6 min-w-6 items-center justify-center rounded-full '
+                        + 'bg-accent px-1 text-sm font-bold tabular-nums text-on-accent shadow'}
+                    >
+                      {hint.badge}
+                    </span>
+                  )}
                 </div>
               );
             });

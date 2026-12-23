@@ -9,6 +9,7 @@ import {
 } from '@autotrice/sockatrice/generated';
 import { makeCard } from '@autotrice/data/testing';
 
+import { setBoardPick } from '../../../hooks/boardPickStore';
 import { getSettings, settingsStore } from '../../../../../hooks/useSettings';
 import { createCardPreviewStore } from '../../ui/CardPreviewContext';
 import {
@@ -37,6 +38,18 @@ const SPEC: SeatGameSpec = {
 };
 
 describe('Battlefield', () => {
+  it('outlines and numbers the cards a board pick offers and dims the rest', () => {
+    renderSeatCell(SPEC);
+    act(() => setBoardPick(1, { owner: 1, cards: new Map([[OGRE.id, 2]]) }));
+    expect(cardEl(OGRE.id, 'battlefield')).toHaveAttribute('data-board-pick', '2');
+    expect(cardEl(OGRE.id, 'battlefield')).toHaveAttribute('data-combat-hint', 'legal');
+    expect(cardEl(OGRE.id, 'battlefield')).toHaveTextContent('2');
+    expect(cardEl(BOLT.id, 'battlefield')).toHaveAttribute('data-combat-hint', 'dim');
+    expect(cardEl(BOLT.id, 'battlefield')).not.toHaveAttribute('data-board-pick');
+    act(() => setBoardPick(1, null));
+    expect(cardEl(BOLT.id, 'battlefield')).not.toHaveAttribute('data-combat-hint');
+  });
+
   it('renders the owner\'s board with each card addressable on the wire and tapped cards turned', () => {
     renderSeatCell(SPEC);
     expect(battlefieldEl(1)).toBeInTheDocument();
