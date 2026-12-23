@@ -37,6 +37,7 @@ export class Setting {
   autoRotateSidewaysLayoutCards: boolean;
   scaleCards: boolean;
   roundCardCorners: boolean;
+  disableSeasonalEffects: boolean;
   maxFontSizeForCards: number;
 
   verticalCardOverlapPercent: number;
@@ -297,6 +298,7 @@ export const PREFERENCE_DEFAULTS: Readonly<Preferences> = Object.freeze({
   autoRotateSidewaysLayoutCards: true,
   scaleCards: true,
   roundCardCorners: true,
+  disableSeasonalEffects: false,
   maxFontSizeForCards: 12,
 
   verticalCardOverlapPercent: 33,
