@@ -70,6 +70,9 @@ function effectsOf(
 
 const toPip = (color: ManaColorCode): ManaCostPip => (color === 'C' ? { kind: 'colorless' } : { kind: 'color', color });
 
+/** Slots (24px, 4px apart) that fit one row of the 288px caption. */
+const SLOTS_PER_ROW = 10;
+
 /** The picks so far, in order, with an empty place for each mana still to pick. Not clickable. */
 function pickSlots(picks: readonly ManaColorCode[], amount: number, label: string) {
   return (
@@ -115,6 +118,7 @@ export function manaChoiceStep(choice: ManaChoiceRequest, remaining: number, t: 
   const options: RadialOption[] = [];
   let caption: string;
   let captionExtra: RadialStep['captionExtra'];
+  let captionExtraRows: number | undefined;
   if (choice.spend) {
     caption = t('ManaChoice.chooseSpend', { card });
     for (const letters of choice.spend.options) {
@@ -153,6 +157,7 @@ export function manaChoiceStep(choice: ManaChoiceRequest, remaining: number, t: 
         : t('ManaChoice.title', { card });
     if (perMana) {
       captionExtra = pickSlots(picks, choice.amount, caption);
+      captionExtraRows = Math.ceil(choice.amount / SLOTS_PER_ROW);
     }
     for (const color of choice.options) {
       const name = colorName(t, color);
@@ -167,7 +172,7 @@ export function manaChoiceStep(choice: ManaChoiceRequest, remaining: number, t: 
       options.push({ id: UNPICK, chip: true, label: t('ManaChoice.unpick'), icon: null });
     }
   }
-  return { options: [...options, ...skipChip(t, remaining)], caption, ...(captionExtra ? { captionExtra } : {}) };
+  return { options: [...options, ...skipChip(t, remaining)], caption, ...(captionExtra ? { captionExtra, captionExtraRows } : {}) };
 }
 
 export interface ManaChoiceHandlers {

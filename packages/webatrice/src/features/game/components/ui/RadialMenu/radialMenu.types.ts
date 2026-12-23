@@ -40,6 +40,8 @@ export interface RadialStep {
   caption?: string;
   /** Drawn under the caption (the picks so far of a one-colour-per-mana choice); never clickable. */
   captionExtra?: ReactNode;
+  /** How many rows of slots `captionExtra` wraps to (1 when unset); the caption reserves room for them. */
+  captionExtraRows?: number;
 }
 
 /** What a provider or source offers for a card: just options, or options with the caption of the first step. */
@@ -93,6 +95,8 @@ export interface RadialOpenOptions {
 export interface RadialStepFrame {
   allOptions: RadialOption[];
   caption: string | null;
+  captionExtra?: ReactNode;
+  captionExtraRows?: number;
   page: number;
 }
 
@@ -112,6 +116,8 @@ export interface RadialMenuSession<TCard> {
   caption: string | null;
   /** See `RadialStep.captionExtra`. */
   captionExtra?: ReactNode;
+  /** See `RadialStep.captionExtraRows`. */
+  captionExtraRows?: number;
   /** The steps before this one, oldest first; Back pops the last. Empty on the first step. */
   history: RadialStepFrame[];
   /** Where the caption and the Back button go (see `layoutStepChrome`). */

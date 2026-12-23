@@ -435,7 +435,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
   // action bars, selection bar). One card with something to choose opens the same menu a click opens and is not
   // tapped until a pick (the returned id marks it handled, so the caller sends nothing). Several cards tap together
   // and are asked afterwards, one pop-out each. With automation off the same decision runs: a land with several
-  // colours asks first whichever way it is tapped, as the click always did (develop tapped by shortcut first, then asked).
+  // colours asks first whichever way it is tapped, as the click always did.
   const onTapCards = useCallback(
     (tappedCards: readonly BattlefieldCardViewModel[]): readonly string[] => {
       const tapPlain = (cards: readonly BattlefieldCardViewModel[]) => onLandTapCards(cards);

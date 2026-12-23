@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   RADIAL_BACK_RADIUS,
+  RADIAL_CAPTION_EXTRA_ROW_HEIGHT,
   RADIAL_CAPTION_HEIGHT,
   RADIAL_CHIP_HEIGHT,
   RADIAL_CHIP_WIDTH,
@@ -390,6 +391,18 @@ describe('layoutStepChrome', () => {
     expect(arc.layout.arcAbove).toBe(true);
     expect(arc.caption!.bottom).toBeLessThan(orbTop - 8);
     expect(arc.caption!.bottom).toBeGreaterThan(orbTop - 60);
+  });
+
+  it('reserves the height of the caption extras near the top edge, and moves nothing without them', () => {
+    const nearTop = { left: 450, top: 20, width: 100, height: 100 };
+    const layout = layoutArcMenu(nearTop, [false, false], BOUNDS, SIZING);
+    const place = (captionExtraRows?: number) =>
+      layoutStepChrome(nearTop, layout, BOUNDS, { caption: true, back: false, captionExtraRows }, SIZING).caption!.bottom;
+    const floor = BOUNDS.top + SIZING.viewportMargin + RADIAL_CAPTION_HEIGHT;
+    expect(place()).toBe(place(0));
+    expect(place()).toBe(floor);
+    expect(place(1)).toBe(floor + RADIAL_CAPTION_EXTRA_ROW_HEIGHT);
+    expect(place(2)).toBe(floor + 2 * RADIAL_CAPTION_EXTRA_ROW_HEIGHT);
   });
 
   it('sits above an arc that is below the card, over the card, and stays inside the area', () => {

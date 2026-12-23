@@ -196,6 +196,8 @@ export function layoutArcMenu(
 export const RADIAL_BACK_RADIUS = 20;
 /** Height reserved for the step caption (one line). */
 export const RADIAL_CAPTION_HEIGHT = 24;
+/** Height one row of `captionExtra` adds to the caption box: an `h-6` slot row plus the `mt-1` above it. */
+export const RADIAL_CAPTION_EXTRA_ROW_HEIGHT = 28;
 /** Widest the step caption grows; longer text is cut with an ellipsis. */
 export const RADIAL_CAPTION_WIDTH = 288;
 /** Room kept for the highlighted round option's label, which sits just above an arc that is above the card. */
@@ -221,7 +223,7 @@ export function layoutStepChrome(
   anchor: RadialRect,
   layout: RadialLayout,
   bounds: RadialRect,
-  { caption, back }: { caption: boolean; back: boolean },
+  { caption, back, captionExtraRows = 0 }: { caption: boolean; back: boolean; captionExtraRows?: number },
   sizing: RadialSizing = DEFAULT_RADIAL_SIZING,
 ): RadialStepChrome {
   const margin = sizing.viewportMargin;
@@ -261,7 +263,10 @@ export function layoutStepChrome(
     const half = RADIAL_CAPTION_WIDTH / 2;
     captionPoint = {
       x: clampInto(box.left + box.width / 2, bounds.left + margin + half, rectRight(bounds) - margin - half, rectCenter(bounds).x),
-      bottom: Math.max(wantBottom, bounds.top + margin + RADIAL_CAPTION_HEIGHT),
+      bottom: Math.max(
+        wantBottom,
+        bounds.top + margin + RADIAL_CAPTION_HEIGHT + Math.max(0, captionExtraRows) * RADIAL_CAPTION_EXTRA_ROW_HEIGHT,
+      ),
     };
   }
   return { back: backPoint, backSide, caption: captionPoint };
