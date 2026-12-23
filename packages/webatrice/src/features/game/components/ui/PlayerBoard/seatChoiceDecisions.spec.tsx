@@ -2,7 +2,7 @@
 // key, Skip and Skip all, never skipped by Escape, anchoring when the card is not on screen, and the hand size pop-up
 // due at the same time. The question is a required pop-out on the card, with no minimise chip of its own.
 
-import { act, fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import { MotionConfig } from 'motion/react';
 
 import { createMockWebClient } from '../../../../../__test-utils__';
@@ -249,6 +249,33 @@ describe('mana and tap-ability questions in the card pop-out', () => {
     view.update({ mana: { ...request, picks: ['B', 'G'] }, handlers });
     key('b');
     expect(handlers.onChoose).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the colours picked so far in order, with empty places for the rest, and nothing to click', () => {
+    const request: ManaChoiceRequest = {
+      cardId: '10', cardName: 'Combo Storage', options: ['B', 'G'], amount: 3, combination: true, picks: ['G', 'B'],
+    };
+    const view = setup({ mana: request });
+    const group = within(caption()).getByRole('group');
+    expect(group).toHaveAccessibleName(/Combo Storage.*2\/3/);
+    const slots = within(group).getAllByTestId(/^mana-slot-/);
+    expect(slots.map((slot) => slot.getAttribute('data-color') ?? 'empty')).toEqual(['G', 'B', 'empty']);
+    expect(within(group).queryAllByRole('button')).toHaveLength(0);
+    expect(screen.getAllByRole('menuitem').filter((i) => group.contains(i))).toHaveLength(0);
+    view.update({ mana: { ...request, picks: ['G', 'B', 'G'] } });
+    expect(within(caption()).getByRole('group')).toHaveAccessibleName(/3\/3/);
+  });
+
+  it('shows no slots for a choice that is not one colour per mana', () => {
+    setup({ mana: FOUNTAIN });
+    expect(within(caption()).queryByRole('group')).not.toBeInTheDocument();
+    expect(screen.queryAllByTestId(/^mana-slot-/)).toHaveLength(0);
+  });
+
+  it('names the card in the X caption', () => {
+    setup({ mana: { cardId: '10', cardName: 'Gemstone Mine', options: [], amount: 1, x: { max: 3, available: 3 } } });
+    expect(caption()).toHaveTextContent('Gemstone Mine');
+    expect(caption()).toHaveTextContent('0 to 3');
   });
 
   it('is never skipped by Escape, a press elsewhere, or a key meant for the page', () => {

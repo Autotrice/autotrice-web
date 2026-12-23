@@ -198,6 +198,7 @@ function RadialMenuPopOut<TCard>({ session, controller, label, backLabel }: Radi
           style={{ left: chrome.caption.x, top: chrome.caption.bottom, maxWidth: RADIAL_CAPTION_WIDTH }}
         >
           {stepCaption}
+          {session.captionExtra}
         </div>
       )}
 

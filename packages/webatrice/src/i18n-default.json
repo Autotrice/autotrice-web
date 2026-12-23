@@ -4713,7 +4713,7 @@
     "title": "Add mana from {card}",
     "titleMany": "Add {amount} mana from {card}",
     "slots": "{card} · pick a color for each mana ({picked}/{amount})",
-    "chooseX": "Choose X, from 0 to {max}",
+    "chooseX": "{card} · choose X, from 0 to {max}",
     "chooseXValue": "Add {value} mana",
     "dealsDamage": "Deals {amount} damage",
     "payLife": "Pay {amount} life",

@@ -36,6 +36,8 @@ export interface RadialStep {
   options: RadialOption[];
   /** Says what is being asked ("Fire-Lit Thicket · mana 2 of 2"); shown above the options. */
   caption?: string;
+  /** Drawn under the caption (the picks so far of a one-colour-per-mana choice); never clickable. */
+  captionExtra?: ReactNode;
 }
 
 /** What a provider or source offers for a card: just options, or options with the caption of the first step. */
@@ -106,6 +108,8 @@ export interface RadialMenuSession<TCard> {
   layout: RadialLayout;
   /** What is being asked on this step, or null. */
   caption: string | null;
+  /** See `RadialStep.captionExtra`. */
+  captionExtra?: ReactNode;
   /** The steps before this one, oldest first; Back pops the last. Empty on the first step. */
   history: RadialStepFrame[];
   /** Where the caption and the Back button go (see `layoutStepChrome`). */

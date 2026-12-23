@@ -2,11 +2,14 @@ import { useMemo } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 
+import { cx } from '@app/utils';
+
 
 import type { RadialOption, RadialStep } from '../RadialMenu/radialMenu.types';
 import { objectKey, useRegisterSeatDecisions, type SeatDecision } from '../RadialMenu/activation/seatDecisions';
 import { colorName, pipRow } from '../RadialMenu/lands/landManaOptions';
-import type { ManaColorCode } from '../SeatCard/manaIndicators';
+import { ManaPipCircle } from '../SeatCard/ManaIndicator';
+import type { ManaColorCode, ManaCostPip } from '../SeatCard/manaIndicators';
 import {
   isPerManaChoice,
   type ManaChoiceOptionDetail,
@@ -62,6 +65,39 @@ function effectsOf(
   return effects;
 }
 
+const toPip = (color: ManaColorCode): ManaCostPip => (color === 'C' ? { kind: 'colorless' } : { kind: 'color', color });
+
+/** The picks so far, in order, with an empty place for each mana still to pick. Not clickable. */
+function pickSlots(picks: readonly ManaColorCode[], amount: number, label: string) {
+  return (
+    <span role="group" aria-label={label} className="mt-1 flex flex-wrap items-center justify-center gap-1">
+      {Array.from({ length: amount }, (_, index) => {
+        const pick = picks[index];
+        return pick ? (
+          <span
+            key={index}
+            data-testid={`mana-slot-${index}`}
+            data-color={pick}
+            className="flex h-6 w-6 items-center justify-center rounded-full border border-accent/60 bg-bg-elevated"
+          >
+            <ManaPipCircle pip={toPip(pick)} size={18} />
+          </span>
+        ) : (
+          <span
+            key={index}
+            data-testid={`mana-slot-${index}`}
+            data-empty="true"
+            className={cx(
+              'h-6 w-6 rounded-full border border-dashed bg-bg-sunken',
+              index === picks.length ? 'border-accent/60' : 'border-border-subtle',
+            )}
+          />
+        );
+      })}
+    </span>
+  );
+}
+
 const skipChip = (t: TFunction, remaining: number): RadialOption[] => [
   ...(remaining > 1
     ? [{ id: SKIP_ALL, chip: true, label: t('ManaChoice.skipAll'), icon: null } satisfies RadialOption]
@@ -75,6 +111,7 @@ export function manaChoiceStep(choice: ManaChoiceRequest, remaining: number, t: 
   const picks = choice.picks ?? [];
   const options: RadialOption[] = [];
   let caption: string;
+  let captionExtra: RadialStep['captionExtra'];
   if (choice.spend) {
     caption = t('ManaChoice.chooseSpend', { card });
     for (const letters of choice.spend.options) {
@@ -94,7 +131,7 @@ export function manaChoiceStep(choice: ManaChoiceRequest, remaining: number, t: 
       options.push({ id: `${SACRIFICE}${candidate.cardId}`, chip: true, label: candidate.name, icon: null });
     }
   } else if (choice.x) {
-    caption = t('ManaChoice.chooseX', { max: choice.x.max });
+    caption = t('ManaChoice.chooseX', { card, max: choice.x.max });
     const chips = choice.x.max + 1 > MAX_ROUND_X_VALUES;
     for (let value = 0; value <= choice.x.max; value += 1) {
       options.push({
@@ -111,6 +148,9 @@ export function manaChoiceStep(choice: ManaChoiceRequest, remaining: number, t: 
       : choice.amount > 1
         ? t('ManaChoice.titleMany', { card, amount: choice.amount })
         : t('ManaChoice.title', { card });
+    if (perMana) {
+      captionExtra = pickSlots(picks, choice.amount, caption);
+    }
     for (const color of choice.options) {
       const name = colorName(t, color);
       const effects = effectsOf(t, color, choice.optionDetails?.find((d) => d.color === color), choice.sideEffect);
@@ -124,7 +164,7 @@ export function manaChoiceStep(choice: ManaChoiceRequest, remaining: number, t: 
       options.push({ id: UNPICK, chip: true, label: t('ManaChoice.unpick'), icon: null });
     }
   }
-  return { options: [...options, ...skipChip(t, remaining)], caption };
+  return { options: [...options, ...skipChip(t, remaining)], caption, ...(captionExtra ? { captionExtra } : {}) };
 }
 
 export interface ManaChoiceHandlers {
