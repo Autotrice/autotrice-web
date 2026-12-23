@@ -219,7 +219,7 @@ export function useTopSurfaceKeys(
 }
 
 /**
- * Collects floating decisions (mana choice, tap-ability choice, dig reveal, ...) so the ActionRail can
+ * Collects floating decisions (mana choice, tap-ability choice, ...) so the ActionRail can
  * show at most ONE of them in its primary slot. Items register themselves and portal into the rail's
  * host; the rest wait in the queue behind it.
  */

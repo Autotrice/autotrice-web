@@ -1,5 +1,5 @@
 import { create } from '@bufbuild/protobuf';
-import { fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 import { ZoneName } from '@autotrice/sockatrice';
 import {
   ServerInfo_CardSchema,
@@ -8,6 +8,7 @@ import {
   ServerInfo_Zone_ZoneType,
 } from '@autotrice/sockatrice/generated';
 
+import { games } from '@autotrice/data';
 import { createMockWebClient, renderWithProviders } from '../../../../__test-utils__';
 import { buildSeatGameState } from '../../__test-utils__/seatFixtures';
 import ServerPromptBanner from '../../components/TurnBar/ServerPromptBanner';
@@ -48,9 +49,94 @@ function renderPrompt(
   return webClient.request.game;
 }
 
+function renderPromptWithStore(init: PromptInit) {
+  const preloadedState = buildSeatGameState({
+    localPlayerId: 1,
+    seats: [{ playerId: 1, name: 'Alice' }, { playerId: 2, name: 'Bob' }],
+  });
+  preloadedState.games.games[1].serverPrompt = {
+    prompt: create(ServerInfo_PromptSchema, {
+      promptId: 7, casterPlayerId: 1, responderPlayerId: 1, sourceCardName: 'Test Charm', ...init,
+    }),
+    timeReceived: Date.now(),
+  };
+  return renderWithProviders(
+    <GameIdProvider value={1}><ServerPromptDialog /></GameIdProvider>,
+    { preloadedState, webClient: createMockWebClient() },
+  );
+}
+
 const options = (...labels: string[]) => labels.map((label) => ({ label }));
 
 describe('ServerPromptDialog', () => {
+  describe('View board', () => {
+    const confirm = { kind: ServerInfo_Prompt_Kind.CONFIRM, text: 'Pay 2?', options: options('Yes', 'No') };
+
+    it('minimises to a chip, keeps the prompt pending, and the chip restores it', () => {
+      const game = renderPrompt(confirm);
+      fireEvent.click(screen.getByRole('button', { name: 'MinimisablePopup.viewBoard' }));
+      const dialog = screen.getByRole('dialog', { hidden: true, name: 'Test Charm: your choice' });
+      expect(dialog.parentElement).toHaveStyle({ display: 'none' });
+      expect(screen.getByTestId('popup-minimised-chip')).toHaveTextContent('Test Charm: your choice');
+      expect(game.promptResponse).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByTestId('popup-minimised-chip'));
+      expect(screen.queryByTestId('popup-minimised-chip')).toBeNull();
+      expect(screen.getByRole('dialog', { name: 'Test Charm: your choice' })).toHaveFocus();
+    });
+
+    it('keeps the countdown on the minimised chip', () => {
+      renderPrompt({ ...confirm, secondsLeft: 90 });
+      expect(screen.getByTestId('server-prompt-countdown')).toHaveTextContent('90 seconds left');
+      fireEvent.click(screen.getByRole('button', { name: 'MinimisablePopup.viewBoard' }));
+      expect(screen.getByTestId('popup-chip-detail')).toHaveTextContent('90 seconds left');
+    });
+
+    it('Escape minimises a required prompt without answering or cancelling it, and again restores it', () => {
+      const game = renderPrompt(confirm);
+      fireEvent.keyDown(window, { key: 'Escape' });
+      expect(screen.getByTestId('popup-minimised-chip')).toBeInTheDocument();
+      expect(game.promptResponse).not.toHaveBeenCalled();
+      fireEvent.keyDown(window, { key: 'Escape' });
+      expect(screen.queryByTestId('popup-minimised-chip')).toBeNull();
+      expect(game.promptResponse).not.toHaveBeenCalled();
+    });
+
+    it('reopens when a later step of the same prompt arrives', () => {
+      const multi = { ...confirm, step: 1, stepCount: 2 };
+      const preloaded = renderPromptWithStore(multi);
+      fireEvent.click(screen.getByRole('button', { name: 'MinimisablePopup.viewBoard' }));
+      expect(screen.getByTestId('popup-minimised-chip')).toBeInTheDocument();
+      act(() => {
+        preloaded.store.dispatch(games.Actions.serverPromptReceived({
+          gameId: 1,
+          prompt: create(ServerInfo_PromptSchema, {
+            promptId: 7, casterPlayerId: 1, responderPlayerId: 1, sourceCardName: 'Test Charm', ...multi, step: 2,
+          }),
+          timeReceived: Date.now(),
+        }));
+      });
+      expect(screen.queryByTestId('popup-minimised-chip')).toBeNull();
+      expect(screen.getByRole('dialog', { name: 'Test Charm: your choice' })).toBeVisible();
+    });
+
+    it('reopens when a new prompt arrives', () => {
+      const preloaded = renderPromptWithStore(confirm);
+      fireEvent.click(screen.getByRole('button', { name: 'MinimisablePopup.viewBoard' }));
+      expect(screen.getByTestId('popup-minimised-chip')).toBeInTheDocument();
+      act(() => {
+        preloaded.store.dispatch(games.Actions.serverPromptReceived({
+          gameId: 1,
+          prompt: create(ServerInfo_PromptSchema, {
+            promptId: 8, casterPlayerId: 1, responderPlayerId: 1, sourceCardName: 'Other Charm', ...confirm,
+          }),
+          timeReceived: Date.now(),
+        }));
+      });
+      expect(screen.queryByTestId('popup-minimised-chip')).toBeNull();
+      expect(screen.getByRole('dialog', { name: 'Other Charm: your choice' })).toBeVisible();
+    });
+  });
+
   it('answers a CONFIRM with the index of the clicked option', () => {
     const game = renderPrompt({ kind: ServerInfo_Prompt_Kind.CONFIRM, text: 'Pay 2?', options: options('Yes', 'No') });
     expect(screen.getByText('Pay 2?')).toBeInTheDocument();
