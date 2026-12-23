@@ -120,8 +120,8 @@ export interface RadialGestures {
   claimCardClick: (event: { target: EventTarget | null; clientX: number; clientY: number }) => boolean;
   /**
    * A double-click on a battlefield card, for players who tap by double-click. In left-click mode a card with options
-   * of its own (mana) keeps it: true, and it must not tap. On a card that only may have abilities to load it is the tap:
-   * false, and any menu its two clicks opened is closed, so it taps once whenever the server's answer arrives.
+   * of its own (mana) keeps it: true, and it must not tap. On a card that only may have abilities to load it is a request
+   * to tap: false, and any menu its two clicks opened is closed; `requestTap` then decides whether the tap asks first.
    */
   claimCardDoubleClick: (event: { target: EventTarget | null }) => boolean;
   /**
@@ -393,6 +393,14 @@ export function useRadialGestures({
 
   // ---- Left-click select -----------------------------------------------------------------------------------------
 
+  /** Closes the pop-out a gesture opened on this card; a required question stays. */
+  const closeOwnMenu = useCallback((card: RadialCardRef) => {
+    const session = getSession();
+    if (session && !session.required && radialCardKey(session.card) === radialCardKey(card)) {
+      cancel();
+    }
+  }, [getSession, cancel]);
+
   const claimCardDoubleClick = useCallback((event: { target: EventTarget | null }) => {
     const hit = active('leftClick') ? cardAt(event.target) : null;
     const resolved = hit && registry.resolve(hit.card);
@@ -402,12 +410,9 @@ export function useRadialGestures({
     if (resolved.primaryCount > 0) {
       return true;
     }
-    const session = getSession();
-    if (session && !session.required && radialCardKey(session.card) === radialCardKey(hit.card)) {
-      cancel();
-    }
+    closeOwnMenu(hit.card);
     return false;
-  }, [active, registry, getSession, cancel]);
+  }, [active, registry, closeOwnMenu]);
 
   /** What a click on a card does when it has options: act on a single one, else open the menu. False: nothing to offer. */
   const startTapMenu = useCallback((hit: CardHit, pointer: RadialPoint, tapNow?: () => void): boolean => {
@@ -445,6 +450,8 @@ export function useRadialGestures({
     // Only abilities that do not tap the card: nothing to choose, so the tap never waits for the server's list.
     const resolved = registry.resolve(card);
     if (resolved?.primaryCount === 0 && resolved.deferred?.asksOnTap?.(card) === false) {
+      // Its own pop-out (opened by a click) goes: its Tap chip or its fallback would undo this tap.
+      closeOwnMenu(card);
       return false;
     }
     const candidates = [...document.querySelectorAll(
@@ -461,7 +468,7 @@ export function useRadialGestures({
     }
     const { left, top, width, height } = element.getBoundingClientRect();
     return handleTap({ card, element }, { x: left + width / 2, y: top + height / 2 }, tapNow);
-  }, [handleTap, registry]);
+  }, [handleTap, registry, closeOwnMenu]);
 
   const isMenuTap = useCallback(() => menuTapRef.current, []);
 

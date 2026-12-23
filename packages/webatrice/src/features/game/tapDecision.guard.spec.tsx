@@ -1,6 +1,7 @@
 // Guard for "same action, same result": tapping an untapped card from every entry point asks the same question on the
 // same card and sends the same commands, in every radial activation mode. A row that differs between entry points or
-// modes fails here. A plain click on a card whose abilities do not tap it is the one deliberate difference, pinned on its own.
+// modes fails here. The one deliberate difference: in left-click mode a plain click on a card
+// whose abilities do not tap it opens their pop-out (see ability-clicks.layout.spec.ts).
 
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { makeCard } from '@autotrice/data/testing';
@@ -339,6 +340,32 @@ describe('a card whose only ability does not tap it', () => {
       }
     }
   }, 600000);
+});
+
+describe('a tap by shortcut while the click\'s own pop-out is open on the card', () => {
+  for (const doubleClickToPlay of [true, false]) {
+    it(`closes the pop-out and taps once, whatever the server answers (double-click to play ${doubleClickToPlay})`, async () => {
+      const { webClient, utils } = await mount('leftClick', doubleClickToPlay, PETAL);
+      const answers: Array<(support: unknown) => void> = [];
+      vi.mocked(webClient.request.game.queryCardSupport).mockImplementation((() =>
+        new Promise((resolve) => answers.push(resolve))) as never);
+      plainClick(cardEl(CARD_ID, 'battlefield'));
+      await settle();
+      expect(question()).not.toBeNull();
+      act(() => {
+        captured.registry!.run('game.tapCard');
+      });
+      await settle();
+      expect(question()).toBeNull();
+      act(() => answers.forEach((answer) => answer({
+        status: 'automated', reasons: [], summary: '', faceNames: [], altCosts: [], abilities: [],
+      })));
+      await settle();
+      expect(question()).toBeNull();
+      expect(sent(webClient.request.game).map((c) => c[0])).toEqual(['setCardAttr']);
+      utils.unmount();
+    }, 120000);
+  }
 });
 
 describe('with card automation off, every entry point asks before it taps, as a click does', () => {
