@@ -34,6 +34,12 @@ export interface RadialSource {
 export interface DeferredRadialOptions {
   /** Cheap and query-free: could this card have options once loaded? Runs on every press, so it must not ask the server. */
   applies: (card: RadialCardRef) => boolean;
+  /**
+   * Whether tapping the card may be a choice (it may have an ability that taps it). False: a request to tap it (a
+   * double-click, a shortcut, a menu) taps at once instead of opening the pop-out. Absent: it always asks. Cheap and
+   * query-free, like `applies`.
+   */
+  asksOnTap?: (card: RadialCardRef) => boolean;
   /** Text of the disabled chip shown until the answer arrives. */
   loadingLabel: string;
   /** Asks for the options; null (or none) when the card has nothing. Called only after the pop-out has opened. */
