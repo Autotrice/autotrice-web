@@ -86,8 +86,9 @@ export default function CombatBar({ inline = false }: { inline?: boolean }) {
       data-testid="combat-bar"
       className={cx(
         // Sizes to its content (one row of buttons where the width allows) up to a cap; the header row with the
-        // confirm buttons stays put and only the detail panels below it scroll.
-        'pointer-events-auto flex max-h-[min(12rem,35vh)] w-max min-w-0 max-w-[min(100%,36rem)] flex-col overflow-hidden',
+        // confirm buttons stays put and only the detail panels below it scroll. The bar itself scrolls only when the
+        // header alone is too tall (many defenders on a phone).
+        'pointer-events-auto flex max-h-[min(12rem,35vh)] w-max min-w-0 max-w-[min(100%,36rem)] flex-col overflow-x-hidden overflow-y-auto',
         'rounded-ui-md border border-red-500/70',
         'bg-bg-surface/95 p-0.5 shadow-lg backdrop-blur-sm',
       )}

@@ -59,7 +59,7 @@ describe('CombatBar', () => {
   it('sizes to its content up to a rem cap, keeping the header row outside the scrolling detail', () => {
     renderBar({ combat: ATTACK });
     const bar = screen.getByTestId('combat-bar');
-    expect(bar).toHaveClass('w-max', 'flex-col', 'overflow-hidden');
+    expect(bar).toHaveClass('w-max', 'flex-col', 'overflow-x-hidden', 'overflow-y-auto');
     expect(bar.className).toContain('max-h-[min(12rem,35vh)]');
     expect(screen.getByTestId('combat-bar-detail')).toHaveClass('overflow-y-auto');
     expect(bar.firstElementChild).toContainElement(screen.getByTestId('combat-confirm'));
