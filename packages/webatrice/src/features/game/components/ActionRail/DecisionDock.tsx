@@ -338,5 +338,6 @@ export function DecisionDockItem({
   if (!dock.hostElement || dock.activeId !== id) {
     return null;
   }
-  return createPortal(<div className="w-full min-w-0">{children}</div>, dock.hostElement);
+  // The rail ignores pointer events itself; every docked item must take them back.
+  return createPortal(<div className="pointer-events-auto w-full min-w-0">{children}</div>, dock.hostElement);
 }

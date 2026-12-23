@@ -56,6 +56,15 @@ describe('CombatBar', () => {
     expect(screen.queryByTestId('combat-bar')).not.toBeInTheDocument();
   });
 
+  it('sizes to its content up to a rem cap, keeping the header row outside the scrolling detail', () => {
+    renderBar({ combat: ATTACK });
+    const bar = screen.getByTestId('combat-bar');
+    expect(bar).toHaveClass('w-max', 'flex-col', 'overflow-hidden');
+    expect(bar.className).toContain('max-h-[min(12rem,35vh)]');
+    expect(screen.getByTestId('combat-bar-detail')).toHaveClass('overflow-y-auto');
+    expect(bar.firstElementChild).toContainElement(screen.getByTestId('combat-confirm'));
+  });
+
   it('confirms the attackers for the active player', () => {
     const { game } = renderBar({ combat: ATTACK });
     expect(screen.getByTestId('combat-attacker-count')).toHaveTextContent('1 attacker');
@@ -108,6 +117,15 @@ describe('CombatBar', () => {
         { step: Command_ConfirmCombat_Step.BLOCKERS, unconfirm: false, force: false },
         { onSuccess: expect.any(Function) },
       );
+    });
+
+    it('shows the damage summary and the help icon in the header row, not the detail area', () => {
+      blockStep(ON_ME);
+      const header = screen.getByTestId('combat-bar').firstElementChild!;
+      expect(header).toContainElement(screen.getByTestId('block-taking'));
+      expect(header).toContainElement(screen.getByTestId('block-hint'));
+      expect(screen.getByTestId('combat-bar-detail')).not.toContainElement(screen.getByTestId('block-taking'));
+      expect(screen.getByTestId('block-taking')).toHaveTextContent('Taking');
     });
 
     it('offers to undo confirmed blocks', () => {

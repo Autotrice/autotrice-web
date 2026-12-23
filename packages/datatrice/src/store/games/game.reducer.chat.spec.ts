@@ -429,7 +429,7 @@ describe('alert and offer dismissers', () => {
     expect(state.games[1].gameEndEffects).toBeUndefined();
   });
 
-  it('lastResolveDismissed clears a partial reminder too', () => {
+  it('lastResolveDismissed leaves the partial reminder, and partialReminderDismissed leaves lastResolve', () => {
     const state = baseState({
       lastResolve: { cardName: 'Opt', playerId: 1, partialWarning: 'finish by hand' },
       partialReminder: { cardName: 'Opt', playerId: 1, warning: 'finish by hand' },
@@ -438,7 +438,11 @@ describe('alert and offer dismissers', () => {
     const result = gamesReducer(state, Actions.lastResolveDismissed({ gameId: 1 }));
 
     expect(result.games[1].lastResolve).toBeUndefined();
-    expect(result.games[1].partialReminder).toBeUndefined();
+    expect(result.games[1].partialReminder).toEqual({ cardName: 'Opt', playerId: 1, warning: 'finish by hand' });
+
+    const other = gamesReducer(state, Actions.partialReminderDismissed({ gameId: 1 }));
+    expect(other.games[1].partialReminder).toBeUndefined();
+    expect(other.games[1].lastResolve).toEqual(state.games[1].lastResolve);
   });
 
   it('ignores dismissals for an unknown game', () => {

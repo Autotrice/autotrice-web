@@ -232,7 +232,7 @@
   }
 }
 
-/* Docked action rail: no height at all while neither slot has an item. */
+/* Floating action rail (absolute over the board, above the hand): nothing at all while neither slot has an item. */
 .action-rail:not(:has(.action-rail__slot > *)) {
   display: none;
 }

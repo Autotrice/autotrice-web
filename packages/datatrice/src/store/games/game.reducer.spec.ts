@@ -3936,10 +3936,10 @@ describe('undo resolve and reconnect resume state', () => {
     expect(afterPartialUndo.games[1].lastResolve).toBeUndefined();
     expect(afterPartialUndo.games[1].partialReminder).toBeUndefined();
 
-    // Dismissing lastResolve when it holds a partialWarning also clears partialReminder.
+    // Dismissing lastResolve (the undo chip) leaves the partialReminder.
     const afterPartialDismiss = gamesReducer(afterPartial, Actions.lastResolveDismissed({ gameId: 1 }));
     expect(afterPartialDismiss.games[1].lastResolve).toBeUndefined();
-    expect(afterPartialDismiss.games[1].partialReminder).toBeUndefined();
+    expect(afterPartialDismiss.games[1].partialReminder).toEqual(afterPartial.games[1].partialReminder);
   });
 
   it('gameJoined with resuming=true preserves existing chat messages and board state in-place', () => {

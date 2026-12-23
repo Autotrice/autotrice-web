@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ZoneName } from '@autotrice/sockatrice';
 
@@ -191,13 +191,14 @@ function TargetPickBar({ pick }: { pick: Extract<PendingTarget, { kind: 'arrow' 
 }
 
 /**
- * The docked strip between the board and the hand tray. The left slot shows the active primary item
- * (server prompt, else the first docked decision, else combat controls); the right slot holds compact
- * secondary pills (undo, commander return, partial-resolve warning, reminders). Urgent defender blocks
+ * The strip floating above the local player's hand, overlaying the board's bottom edge: it takes no layout
+ * space, so the board is the same size with or without items. The first slot shows the active primary item
+ * (server prompt, else the first docked decision, else combat controls); the second holds passive
+ * chips (undo, commander return, partial-resolve warning, reminders). Urgent defender blocks
  * (`blockPanelDue`) and player-initiated interactive decisions (`ManaChoiceDialog`, `TapAbilityChoiceDialog`)
  * stay visible next to an open prompt so the player can still assign blocks or float mana for it;
- * server-triggered or queued dock items wait behind the prompt with an "N more waiting" count. It never
- * overlays a battlefield card and has no height while every item renders nothing. A read-only view
+ * server-triggered or queued dock items wait behind the prompt with an "N more waiting" count. It is only as
+ * wide as its content and shows nothing while every item renders nothing. A read-only view
  * (spectator or replay) shows no action buttons.
  */
 export default function ActionRail() {
@@ -211,24 +212,6 @@ export default function ActionRail() {
   const { canBlock, blockableAttacks } = useCombat();
   // A defender who can block keeps the block panel even while a prompt shows: blocks are timed to the step.
   const blockPanelDue = canBlock && blockableAttacks.length > 0;
-  const railRef = useRef<HTMLDivElement>(null);
-
-  // Publish the rail's height on the board so floating panels (the shared stack) stop above it.
-  useEffect(() => {
-    const el = railRef.current;
-    const board = el?.parentElement;
-    if (!el || !board || typeof ResizeObserver === 'undefined') {
-      return undefined;
-    }
-    const publish = () => board.style.setProperty('--action-rail-h', `${el.getBoundingClientRect().height}px`);
-    publish();
-    const observer = new ResizeObserver(publish);
-    observer.observe(el);
-    return () => {
-      observer.disconnect();
-      board.style.removeProperty('--action-rail-h');
-    };
-  }, []);
 
   const hasPrompt = prompt != null && commands != null;
   const gameId = useGameId();
@@ -267,16 +250,20 @@ export default function ActionRail() {
 
   return (
     <div
-      ref={railRef}
       role="region"
       aria-label={t('ActionRail.label')}
       data-testid="action-rail"
       className={cx(
-        'action-rail pointer-events-none z-20 flex shrink-0 flex-wrap items-start justify-between gap-x-3 gap-y-1.5',
-        'px-3 py-1.5 max-sm:flex-col max-sm:items-stretch',
+        // Floats over the board's bottom edge, directly above the hand tray (a sibling of the board, so the hand is
+        // never covered). Only as wide as its content, capped so it never reaches under the shared stack panel
+        // (172px + margin at the board's right edge, mirrored on the left to stay centred); only the items take
+        // pointer events. wrap-reverse stacks lines upward: the primary slot (combat, decisions) is first, so it owns
+        // the bottom line; passive chips sit beside it when they fit, else wrap to a line above it, never below.
+        'action-rail pointer-events-none absolute bottom-1.5 left-1/2 z-20 flex w-max max-w-[min(calc(100%-23rem),60rem)]',
+        '-translate-x-1/2 flex-wrap-reverse items-end justify-center gap-x-2 gap-y-1.5',
       )}
     >
-      <div data-testid="action-rail-primary" className="action-rail__slot flex min-w-0 flex-wrap items-start gap-2">
+      <div data-testid="action-rail-primary" className="action-rail__slot flex min-w-0 flex-wrap-reverse items-end justify-center gap-2">
         {primary}
         {waitingCount > 0 && (
           <span
@@ -293,7 +280,7 @@ export default function ActionRail() {
       </div>
       <div
         data-testid="action-rail-secondary"
-        className="action-rail__slot flex min-w-0 flex-wrap items-start justify-end gap-2 max-sm:justify-start"
+        className="action-rail__slot contents"
       >
         <CommanderReturnBanner inline />
         <SagaSacrificeBanner inline />
