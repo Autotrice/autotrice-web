@@ -29,6 +29,34 @@ describe('usePopupMinimise', () => {
     expect(screen.getByRole('dialog')).toHaveFocus();
   });
 
+  it('moves focus to the chip when the pop-up that held focus is minimised', () => {
+    render(<Harness resetKey="a" />);
+    const viewBoard = screen.getByRole('button', { name: /viewBoard/ });
+    viewBoard.focus();
+    fireEvent.click(viewBoard);
+    expect(screen.getByTestId('popup-minimised-chip')).toHaveFocus();
+  });
+
+  it('leaves focus alone when the pop-up did not hold it', () => {
+    render(<Harness resetKey="a" />);
+    const outside = document.createElement('input');
+    document.body.appendChild(outside);
+    fireEvent.click(screen.getByRole('button', { name: /viewBoard/ }));
+    outside.focus();
+    expect(screen.getByTestId('popup-minimised-chip')).not.toHaveFocus();
+    expect(outside).toHaveFocus();
+    outside.remove();
+  });
+
+  it('opens again after the pop-up had nothing to show (disabled)', () => {
+    const { rerender } = render(<Harness resetKey="a" />);
+    fireEvent.click(screen.getByRole('button', { name: /viewBoard/ }));
+    expect(screen.getByTestId('popup-minimised-chip')).toBeInTheDocument();
+    rerender(<Harness resetKey="a" enabled={false} />);
+    rerender(<Harness resetKey="a" />);
+    expect(screen.queryByTestId('popup-minimised-chip')).toBeNull();
+  });
+
   it('toggles with Escape', () => {
     render(<Harness resetKey="a" />);
     fireEvent.keyDown(window, { key: 'Escape' });

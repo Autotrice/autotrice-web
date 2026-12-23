@@ -46,7 +46,14 @@ function TargetPickBar({ pick }: { pick: Extract<PendingTarget, { kind: 'arrow' 
   const slotIndex = pick.slotIndex ?? 0;
   const isLastSlot = !isMultiSlot || slotIndex >= slotCount - 1;
   const sourceKey = makeCardKey(pick.source.playerId, pick.source.zone, pick.source.cardId);
-  const stripKey = isMultiSlot ? `${sourceKey}:${slotIndex}` : sourceKey;
+  // A new aim replaces the pick without unmounting this bar (the same source can be aimed again directly), so
+  // each new set of valid targets counts as a new aim and its pop-up opens afresh, not minimised or closed.
+  const [aim, setAim] = useState({ targets: pick.targets, count: 0 });
+  if (aim.targets !== pick.targets) {
+    setAim({ targets: pick.targets, count: aim.count + 1 });
+  }
+  const aimKey = `${sourceKey}#${aim.count}`;
+  const stripKey = isMultiSlot ? `${aimKey}:${slotIndex}` : aimKey;
   const [stripState, setStripState] = useState<{ sourceKey: string; open: boolean } | null>(null);
   const stripOpen = offBoard.totalCount > 0
     && (stripState?.sourceKey === stripKey ? stripState.open : offBoard.autoOpen);

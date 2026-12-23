@@ -73,6 +73,9 @@ function hasOpenAbove(layer: number): boolean {
   return false;
 }
 
+// Set when the user minimises a pop-up that held focus: the chip it renders next takes that focus.
+let chipFocusRequested = false;
+
 const TEXT_ENTRY = 'input, textarea, [contenteditable=""], [contenteditable="true"]';
 
 /** Focus the pop-up, unless the player is typing somewhere else (chat) or focus is already inside it. */
@@ -108,12 +111,24 @@ export function usePopupMinimise(resetKey: string | number, { layer = 0, enabled
     return () => setOpenLayer(id, null);
   }, [id, layer, userMinimised, enabled]);
 
-  const minimise = useCallback(() => setMinimisedKey(resetKey), [resetKey]);
+  const minimise = useCallback(() => {
+    const panel = panelRef.current;
+    chipFocusRequested = !!panel && panel.contains(document.activeElement);
+    setMinimisedKey(resetKey);
+  }, [resetKey]);
   const restore = useCallback(() => {
     forceFocus.current = true;
     setMinimisedKey(null);
     setRaisedKey(resetKey);
   }, [resetKey]);
+
+  // A pop-up with nothing to show forgets that the player hid it, so its next content opens in front.
+  useEffect(() => {
+    if (!enabled) {
+      setMinimisedKey(null);
+      setRaisedKey(null);
+    }
+  }, [enabled]);
 
   // Escape minimises the front-most pop-up first: a raised one, then the higher layer.
   useEffect(() => {
@@ -138,6 +153,8 @@ export function usePopupMinimise(resetKey: string | number, { layer = 0, enabled
     if (!minimised) {
       focusPanel(panelRef.current, forceFocus.current);
       forceFocus.current = false;
+    } else {
+      chipFocusRequested = false;
     }
   }, [minimised]);
 
@@ -183,9 +200,17 @@ function getChipHost(): HTMLDivElement {
  */
 export function MinimisedChip({ title, detail, onRestore }: { title: string; detail?: string; onRestore: () => void }) {
   const { t } = useTranslation();
+  const buttonRef = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    if (chipFocusRequested) {
+      chipFocusRequested = false;
+      buttonRef.current?.focus();
+    }
+  }, []);
   return createPortal(
     <button
       type="button"
+      ref={buttonRef}
       data-testid="popup-minimised-chip"
       aria-label={t('MinimisablePopup.restoreLabel', { title })}
       onClick={onRestore}

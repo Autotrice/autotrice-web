@@ -823,6 +823,29 @@ describe('ActionRail', () => {
       expect(dialog.parentElement).not.toHaveStyle({ display: 'none' });
     });
 
+    it('opens the pop-up again when the same source is aimed anew after minimising', () => {
+      const preloadedState = buildSeatGameState({ localPlayerId: 1, seats });
+      const tree = (picker: ReturnType<typeof pickerStub>) => (
+        <GameIdProvider value={1}>
+          <GameReadOnlyProvider value={false}>
+            <PendingTargetProvider value={picker}>
+              <DecisionDockProvider>
+                <ActionRail />
+              </DecisionDockProvider>
+            </PendingTargetProvider>
+          </GameReadOnlyProvider>
+        </GameIdProvider>
+      );
+      const aim = () => pickerStub(pickWithTargets(50, [makeCardKey(1, ZoneName.GRAVE, 10)]));
+      const { rerender } = renderWithProviders(tree(aim()), { preloadedState, webClient: createMockWebClient() });
+      fireEvent.click(screen.getByRole('button', { name: 'MinimisablePopup.viewBoard' }));
+      expect(screen.getByTestId('popup-minimised-chip')).toBeInTheDocument();
+
+      rerender(tree(aim()));
+      expect(screen.queryByTestId('popup-minimised-chip')).toBeNull();
+      expect(screen.getByTestId('offboard-target-strip')).toBeVisible();
+    });
+
     it('removes the pop-up and its chip when the pick ends', () => {
       const preloadedState = buildSeatGameState({ localPlayerId: 1, seats });
       const tree = (picker: ReturnType<typeof pickerStub>) => (

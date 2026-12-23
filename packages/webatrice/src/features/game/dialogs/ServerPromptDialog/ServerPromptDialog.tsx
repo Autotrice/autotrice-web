@@ -87,7 +87,7 @@ function PromptChip({ title, secondsLeft, timeReceived, waitingCount, onRestore 
   const detail = [
     left != null ? t('ServerPromptDialog.secondsLeft', { count: left }) : null,
     waitingCount > 0 ? t('ServerPromptDialog.waiting', { count: waitingCount }) : null,
-  ].filter(Boolean).join(' · ') || undefined;
+  ].filter(Boolean).join(' Â· ') || undefined;
   return <MinimisedChip title={title} detail={detail} onRestore={onRestore} />;
 }
 
