@@ -22,7 +22,8 @@ const COMBAT = [
 /** Each button of `scope` (itself included) that is outside the viewport, cut off by an ancestor, or under something else. */
 const unusable = (page: Page, scope: string) => page.getByTestId(scope).evaluate((root) => {
   // Rows below the header scroll; a row scrolled out of view is reachable, so only the header and the bar count.
-  const buttons = [root, ...root.querySelectorAll('button')].filter((el) => el.tagName === 'BUTTON').filter((b) => !b.closest('[data-testid="combat-bar-detail"]'));
+  const buttons = [root, ...root.querySelectorAll('button')]
+    .filter((el) => el.tagName === 'BUTTON' && !el.closest('[data-testid="combat-bar-detail"]'));
   const describe = (el: Element | null) => (el as HTMLElement | null)?.dataset.testid ?? el?.className ?? 'nothing';
   return buttons.flatMap((button) => {
     const box = button.getBoundingClientRect();
