@@ -434,7 +434,8 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
   // The one decision point for tapping an untapped card, whichever entry point asked (click, shortcut, context menu,
   // action bars, selection bar). One card with something to choose opens the same menu a click opens and is not
   // tapped until a pick (the returned id marks it handled, so the caller sends nothing). Several cards tap together
-  // and are asked afterwards, one pop-out each. Automation off keeps the manual tap.
+  // and are asked afterwards, one pop-out each. With automation off the same decision runs: a land with several
+  // colours asks first whichever way it is tapped, as the click always did (develop tapped by shortcut first, then asked).
   const onTapCards = useCallback(
     (tappedCards: readonly BattlefieldCardViewModel[]): readonly string[] => {
       const tapPlain = (cards: readonly BattlefieldCardViewModel[]) => onLandTapCards(cards);
@@ -445,7 +446,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
       const [only] = tappedCards;
       const id = only ? Number(only.id) : NaN;
       if (
-        radialGestures && isSelf && !readOnly && automateCardEffects && tappedCards.length === 1
+        radialGestures && isSelf && !readOnly && tappedCards.length === 1
         && Number.isFinite(id) && !only.tapped && !only.faceDown
       ) {
         const tapNow = () => {
@@ -463,7 +464,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
       return byServer;
     },
     [
-      onLandTapCards, onTapActivatedAbilityCards, radialGestures, isSelf, readOnly, automateCardEffects, playerId,
+      onLandTapCards, onTapActivatedAbilityCards, radialGestures, isSelf, readOnly, playerId,
       cardCommands,
     ],
   );

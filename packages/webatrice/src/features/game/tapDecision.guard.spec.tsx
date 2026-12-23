@@ -106,10 +106,13 @@ type Entry = 'click' | 'shortcut' | 'contextMenu' | 'actionBar' | 'doubleClick';
 
 const CARD_ID = 10;
 
+/** The game's card automation setting for the rows under test. */
+let automation = true;
+
 function spec(...rows: Row[]): SeatGameSpec {
   return {
     localPlayerId: 1,
-    automateCardEffects: true,
+    automateCardEffects: automation,
     server31: true,
     seats: [
       { playerId: 1, table: rows.map((row, index) => makeCard({ id: CARD_ID + index, name: row.name, x: index, y: 0 })), deckCount: 40 },
@@ -244,6 +247,7 @@ async function run(row: Row, mode: Mode, entry: Entry, after?: () => Promise<voi
 }
 
 afterEach(() => {
+  automation = true;
   captured.registry = null;
   vi.mocked(usePreference).mockImplementation(
     ((key: keyof typeof PREFERENCE_DEFAULTS) => PREFERENCE_DEFAULTS[key]) as typeof usePreference,
@@ -265,6 +269,42 @@ describe('tapping an untapped card gives one result from every entry point and e
       }
     }, 600000);
   }
+});
+
+describe('with card automation off, every entry point asks before it taps, as a click does', () => {
+  // Manual play: no server tap and no ability questions, but a land with several colours still asks on the card first.
+  const OFF_ROWS: Array<{ row: Row; asks: string[] | null; wire: string[] }> = [
+    { row: ROWS[0], asks: ['White', 'Blue'], wire: [] },
+    { row: ROWS[1], asks: null, wire: ['incCounter', 'setCardAttr'] },
+    { row: ROWS[8], asks: null, wire: ['setCardAttr'] },
+  ];
+
+  for (const { row, asks, wire } of OFF_ROWS) {
+    it(`${row.name}`, async () => {
+      automation = false;
+      for (const mode of ['leftClick', 'rightDrag'] as const) {
+        for (const entry of ENTRIES) {
+          const outcome = await run(row, mode, entry);
+          expect({ mode, entry, question: outcome.question, wire: outcome.wire.map((c) => c[0]) })
+            .toEqual({ mode, entry, question: asks, wire });
+        }
+      }
+    }, 600000);
+  }
+
+  it('taps for the picked colour only after the pick, from every entry point', async () => {
+    automation = false;
+    for (const entry of ['click', 'contextMenu', 'shortcut', 'actionBar'] as Entry[]) {
+      const outcome = await run(ROWS[0], 'leftClick', entry, async () => {
+        expect(question()).toEqual(['White', 'Blue']);
+        act(() => {
+          fireEvent.click(screen.getByRole('menuitem', { name: 'White' }));
+        });
+        await settle();
+      });
+      expect({ entry, wire: outcome.wire.map((c) => c[0]) }).toEqual({ entry, wire: ['incCounter', 'setCardAttr'] });
+    }
+  }, 300000);
 });
 
 describe('the question asked for a tap', () => {
