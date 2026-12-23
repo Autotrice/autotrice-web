@@ -18,6 +18,15 @@ export interface SeatDecision {
   boardPlayerId: number;
   /** Letter and number keys answering the pop-out; return the option id the key means, or null. */
   keyOption?: (event: KeyboardEvent) => string | null;
+  /**
+   * Options that are answered by clicking a permanent on the board instead: each shows as a number badge on its card
+   * while the card has an element on screen, and stays a chip in the pop-out while it has none.
+   */
+  boardPick?: {
+    /** The player whose battlefield holds the cards. */
+    owner: number;
+    items: readonly { optionId: string; cardId: number; badge?: number }[];
+  };
 }
 
 const NONE: readonly SeatDecision[] = [];

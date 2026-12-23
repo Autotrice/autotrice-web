@@ -235,6 +235,18 @@ export function manaChoiceDecision(
     card: { playerId, zone: 'table', cardId: Number(choice.cardId) },
     boardPlayerId: playerId,
     step: manaChoiceStep(choice, remaining, t),
+    ...(choice.sacrifice
+      ? {
+        boardPick: {
+          owner: playerId,
+          items: choice.sacrifice.candidates.map((candidate, index) => ({
+            optionId: `${SACRIFICE}${candidate.cardId}`,
+            cardId: candidate.cardId,
+            ...(index < 9 ? { badge: index + 1 } : {}),
+          })),
+        },
+      }
+      : {}),
     keyOption: (e) => manaChoiceKey(choice, e),
     answer: (id) => {
       if (id === SKIP) {
