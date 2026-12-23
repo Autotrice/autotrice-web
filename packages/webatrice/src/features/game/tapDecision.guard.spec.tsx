@@ -102,9 +102,31 @@ const PINGER_TWO: Row = {
 const MODES = ['leftClick', 'rightDrag', 'middleDrag', 'off'] as const;
 type Mode = (typeof MODES)[number];
 
-type Entry = 'click' | 'shortcut' | 'contextMenu' | 'actionBar' | 'doubleClick';
+type Entry = 'click' | 'shortcut' | 'contextMenu' | 'actionBar' | 'mobileBar' | 'doubleClick';
 
 const CARD_ID = 10;
+
+/** A touch device: the selection bar at the bottom replaces the desktop action bar. */
+function stubCoarsePointer() {
+  const original = window.matchMedia;
+  window.matchMedia = ((query: string) => ({
+    media: query,
+    matches: query === '(pointer: coarse)',
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+    addListener: () => undefined,
+    removeListener: () => undefined,
+  })) as unknown as typeof window.matchMedia;
+  return () => {
+    window.matchMedia = original;
+  };
+}
+
+/** The bar's Tap button: the desktop bar's, or on a touch device the selection bar's. */
+function barTapButton(entry: Entry) {
+  const name = entry === 'mobileBar' ? 'MobileSelectionActionBar.tap' : 'PermanentActionBar.tap';
+  return within(screen.getByRole('toolbar')).getByRole('button', { name });
+}
 
 /** The game's card automation setting for the rows under test. */
 let automation = true;
@@ -215,6 +237,15 @@ async function mount(mode: Mode, doubleClickToPlay: boolean, ...rows: Row[]) {
 }
 
 async function run(row: Row, mode: Mode, entry: Entry, after?: () => Promise<void> | void) {
+  const restoreMedia = entry === 'mobileBar' ? stubCoarsePointer() : null;
+  try {
+    return await runEntry(row, mode, entry, after);
+  } finally {
+    restoreMedia?.();
+  }
+}
+
+async function runEntry(row: Row, mode: Mode, entry: Entry, after?: () => Promise<void> | void) {
   const { webClient, utils } = await mount(mode, entry !== 'click', row);
   const el = cardEl(CARD_ID, 'battlefield');
   if (entry === 'click') {
@@ -235,8 +266,7 @@ async function run(row: Row, mode: Mode, entry: Entry, after?: () => Promise<voi
   } else {
     select(el);
     act(() => {
-      const bar = screen.getByRole('toolbar');
-      fireEvent.click(within(bar).getByRole('button', { name: 'PermanentActionBar.tap' }));
+      fireEvent.click(barTapButton(entry));
     });
   }
   await settle();
@@ -254,7 +284,7 @@ afterEach(() => {
   );
 });
 
-const ENTRIES: Entry[] = ['click', 'doubleClick', 'contextMenu', 'shortcut', 'actionBar'];
+const ENTRIES: Entry[] = ['click', 'doubleClick', 'contextMenu', 'shortcut', 'actionBar', 'mobileBar'];
 
 describe('tapping an untapped card gives one result from every entry point and every activation mode', () => {
   for (const row of ROWS) {
@@ -305,6 +335,127 @@ describe('with card automation off, every entry point asks before it taps, as a 
       expect({ entry, wire: outcome.wire.map((c) => c[0]) }).toEqual({ entry, wire: ['incCounter', 'setCardAttr'] });
     }
   }, 300000);
+});
+
+describe('several selected cards tapped from any entry point ask each question once, in order', () => {
+  beforeAll(() => {
+    testI18n.addResourceBundle('en-US', 'translation', manaText, true, true);
+  });
+
+  const menuText = () => screen.queryByRole('menu')?.textContent ?? null;
+
+  // The desktop action bar acts on a single selected card only, so it has no several-card row.
+  for (const entry of ['shortcut', 'contextMenu', 'mobileBar'] as Entry[]) {
+    it(`a mana question, then a tap ability question (${entry})`, async () => {
+      const restore = entry === 'mobileBar' ? stubCoarsePointer() : null;
+      try {
+        const { webClient, utils } = await mount('leftClick', true, ROWS[5], ROWS[6]);
+        const game = webClient.request.game;
+        select(cardEl(CARD_ID, 'battlefield'));
+        act(() => {
+          fireEvent.pointerDown(cardEl(CARD_ID + 1, 'battlefield'), { button: 0, clientX: 60, clientY: 60 });
+        });
+        act(() => {
+          fireEvent.pointerUp(window, { button: 0, clientX: 60, clientY: 60, ctrlKey: true });
+        });
+        if (entry === 'shortcut') {
+          act(() => {
+            captured.registry!.run('game.tapCard');
+          });
+        } else if (entry === 'contextMenu') {
+          openContextMenu(cardEl(CARD_ID, 'battlefield'));
+          chooseMenuPath('Tap / Untap');
+        } else {
+          act(() => {
+            fireEvent.click(barTapButton(entry));
+          });
+        }
+        await settle();
+        // Nothing is asked until the server asks which colour; the altar's tap is out, the other card waits behind it.
+        const taps = vi.mocked(game.tapForMana).mock.calls;
+        expect(taps).toHaveLength(1);
+        act(() => {
+          (taps[0][2] as (result: unknown) => void)({
+            status: 'needsChoice', abilityIndex: 0, options: ['W', 'U'], amount: 1,
+          });
+        });
+        await settle();
+        expect(menuText()).toContain('Ashnod\'s Altar');
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Blue' }));
+        await settle();
+        expect(vi.mocked(game.tapForMana)).toHaveBeenCalledTimes(2);
+        expect(menuText()).toContain('Prodigal Pyromancer');
+        expect(menuText()).not.toContain('Ashnod');
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Just tap' }));
+        await settle();
+        expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+        expect(vi.mocked(game.activateAbility)).not.toHaveBeenCalled();
+        utils.unmount();
+      } finally {
+        restore?.();
+      }
+    }, 120000);
+  }
+});
+
+describe('a permanent with nothing to choose', () => {
+  it('shows no menu at all when tapped, not even a loading one, from every entry point', async () => {
+    for (const row of [ROWS[8], ROWS[1], ROWS[3]]) {
+      for (const mode of ['leftClick', 'rightDrag'] as const) {
+        for (const entry of ['click', 'shortcut', 'contextMenu', 'actionBar', 'mobileBar'] as Entry[]) {
+          const restore = entry === 'mobileBar' ? stubCoarsePointer() : null;
+          const { webClient, utils } = await mount(mode, entry !== 'click', row);
+          const el = cardEl(CARD_ID, 'battlefield');
+          const seen: Array<string | null> = [];
+          const observer = new MutationObserver(() => {
+            seen.push(screen.queryByRole('menu')?.textContent ?? null);
+          });
+          observer.observe(document.body, { childList: true, subtree: true });
+          if (entry === 'click') {
+            plainClick(el);
+          } else if (entry === 'contextMenu') {
+            openContextMenu(el);
+            chooseMenuPath('Tap / Untap');
+          } else {
+            select(el);
+            act(() => {
+              if (entry === 'shortcut') {
+                captured.registry!.run('game.tapCard');
+              } else {
+                fireEvent.click(barTapButton(entry));
+              }
+            });
+          }
+          expect({ row: row.name, mode, entry, menu: screen.queryByRole('menu') }).toEqual({
+            row: row.name, mode, entry, menu: null,
+          });
+          await settle();
+          observer.disconnect();
+          expect({ row: row.name, mode, entry, menus: seen.filter((text) => text !== null && !/Tap \/ Untap/.test(text)) })
+            .toEqual({ row: row.name, mode, entry, menus: [] });
+          expect({ row: row.name, mode, entry, sentCount: sent(webClient.request.game).length > 0 }).toEqual({
+            row: row.name, mode, entry, sentCount: true,
+          });
+          utils.unmount();
+          restore?.();
+        }
+      }
+    }
+  }, 600000);
+});
+
+describe('the menu\'s own Tap chip', () => {
+  it('taps plainly and asks nothing more', async () => {
+    const outcome = await run(ROWS[6], 'leftClick', 'click', async () => {
+      expect(question()).toEqual(TAP_ASK);
+      act(() => {
+        fireEvent.click(screen.getByRole('menuitem', { name: 'AbilityRadial.tap' }));
+      });
+      await settle();
+    });
+    expect(outcome.question).toBeNull();
+    expect(outcome.wire.map((c) => c[0])).toEqual(['setCardAttr']);
+  }, 120000);
 });
 
 describe('the question asked for a tap', () => {
