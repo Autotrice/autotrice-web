@@ -4084,6 +4084,8 @@
     "waitingOnPlayer": "Waiting on {name}",
     "waitingOnUnnamed": "Waiting",
     "waitingOnPrompt": "to answer a prompt",
+    "waitingOnPromptCard": "to answer a prompt for {card}",
+    "waitingOnPlayers": "Waiting on {count} players",
     "waitingOnAttackers": "to declare attackers",
     "waitingOnBlockers": "to declare blockers",
     "waitingOnBlockersLocked": "to declare blockers ({confirmed}/{total} locked)",
