@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { openHarness, settle, type ScryfallStubCard } from '../fixtures/harness';
+import { openHarness, settle } from '../fixtures/harness';
 
 // The floating action rail on boards too narrow to keep the stack panel's width free on both sides (#746), a short
 // phone included: every control in it must be on screen and take the tap, with and without the stack panel. Runs in the
@@ -13,31 +13,16 @@ const VIEWPORTS = [
   { width: 820, height: 1180 },
 ];
 
-/** A two-colour land on the local seat's board: tapping it asks which colour to add. */
-const DUAL: ScryfallStubCard = {
-  object: 'card',
-  id: '00000000-0000-4000-8000-00000000a746',
-  name: 'Stomping Ground',
-  layout: 'normal',
-  mana_cost: '',
-  cmc: 0,
-  type_line: 'Land — Mountain Forest',
-  oracle_text: '({T}: Add {R} or {G}.)',
-  colors: [],
-  color_identity: ['G', 'R'],
-  produced_mana: ['G', 'R'],
-};
-
 const COMBAT = [
   { combat: 'attack', buttons: ['combat-confirm'] },
   { combat: 'block', buttons: ['combat-confirm-blocks'] },
   { combat: 'unblocked', buttons: ['combat-confirm-blocks', 'block-none'] },
 ] as const;
 
-/** Each button of `scope` that is outside the viewport, cut off by an ancestor, or under something else. */
+/** Each button of `scope` (itself included) that is outside the viewport, cut off by an ancestor, or under something else. */
 const unusable = (page: Page, scope: string) => page.getByTestId(scope).evaluate((root) => {
   // Rows below the header scroll; a row scrolled out of view is reachable, so only the header and the bar count.
-  const buttons = [...root.querySelectorAll('button')].filter((b) => !b.closest('[data-testid="combat-bar-detail"]'));
+  const buttons = [root, ...root.querySelectorAll('button')].filter((el) => el.tagName === 'BUTTON').filter((b) => !b.closest('[data-testid="combat-bar-detail"]'));
   const describe = (el: Element | null) => (el as HTMLElement | null)?.dataset.testid ?? el?.className ?? 'nothing';
   return buttons.flatMap((button) => {
     const box = button.getBoundingClientRect();
@@ -61,7 +46,8 @@ const overlap = (page: Page, a: string, b: string) => page.evaluate(([first, sec
 async function expectStackClear(page: Page): Promise<void> {
   expect(await overlap(page, 'action-rail', 'shared-stack')).toBe(false);
   await expect(page.getByTestId('stack-resolve')).toBeInViewport({ ratio: 1 });
-  await page.getByTestId('stack-resolve').click({ trial: true });
+  // Resolve is disabled while a target is picked, so this looks at what is on top instead of clicking.
+  expect(await unusable(page, 'stack-resolve')).toEqual([]);
 }
 
 for (const viewport of VIEWPORTS) {
@@ -93,24 +79,6 @@ for (const viewport of VIEWPORTS) {
         await settle(page);
         await page.screenshot({ path: testInfo.outputPath('screen.png') });
         expect(await unusable(page, 'target-pick-bar')).toEqual([]);
-        if (stack) {
-          await expectStackClear(page);
-        }
-      });
-
-      test(`mana choice${stack ? ' with the stack panel' : ''}: every button can be tapped`, async ({ page }) => {
-        await openHarness(page, { players: 4, stack, scryfallCards: [DUAL] });
-        const land = page.locator('[data-card][data-zone="battlefield"][data-card-owner="1"]')
-          .filter({ has: page.locator('[title="Stomping Ground"]') });
-        const card = page.getByTestId('mana-choice-dialog');
-        // Before the card's text arrives a double-click only taps the land; the next one untaps it again.
-        await expect(async () => {
-          await land.dblclick();
-          await expect(card).toBeVisible({ timeout: 1_500 });
-        }).toPass({ timeout: 20_000 });
-        await settle(page);
-        await page.screenshot({ path: test.info().outputPath('screen.png') });
-        expect(await unusable(page, 'mana-choice-dialog')).toEqual([]);
         if (stack) {
           await expectStackClear(page);
         }

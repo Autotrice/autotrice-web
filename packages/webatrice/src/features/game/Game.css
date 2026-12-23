@@ -271,7 +271,9 @@
 
   .game__board > [data-testid^='shared-stack'] {
     bottom: calc(0.75rem + var(--action-rail-h, 0px));
-    /* The floor keeps Resolve, at the panel's bottom, above the rail when a short screen has little room left. */
+    /* The floor keeps Resolve, at the panel's bottom, above the rail when a short screen has little room left; controls
+       taller than that scroll. */
+    overflow-y: auto;
     max-height: max(9rem, min(50% - 24px, 100% - 1.5rem - var(--action-rail-h, 0px)));
   }
 }
