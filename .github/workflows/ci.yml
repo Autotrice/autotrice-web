@@ -2,6 +2,7 @@ name: CI
 
 # "CI Success" is required to merge into develop. A PR opened by a workflow's own token starts no run:
 # dispatch this workflow on its branch instead, and the result counts for the PR.
+# Jobs a PR can't affect are skipped, and a skipped job counts as passed. A run started by hand compares with main.
 on:
   pull_request:
     branches:
@@ -38,6 +39,8 @@ jobs:
         id: filter
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d  # v4.0.3
         with:
+          # Without this, a `!` pattern matches every file outside it, and nothing is ever skipped.
+          predicate-quantifier: some-with-excludes
           filters: |
             sockatrice:
               - 'packages/sockatrice/**'
@@ -45,8 +48,9 @@ jobs:
               - 'packages/datatrice/**'
             webatrice:
               - 'packages/webatrice/**'
+            # A submodule update shows up as the folder's own path.
             proto:
-              - 'vendor/cockatrice/libcockatrice_protocol/**'
+              - 'vendor/cockatrice'
               - 'packages/sockatrice/buf.gen.*'
             root:
               - 'tsconfig.base.json'
@@ -54,11 +58,17 @@ jobs:
               - 'package.json'
               - 'package-lock.json'
               - '.npmrc'
+              - '.env.e2e'
+              - 'docker/**'
               - '.github/**'
               - '!.github/instructions/**'
             nonDocs:
               - '**'
               - '!**/*.md'
+              - '!docs/**'
+              - '!architecture/**'
+              - '!.claude/**'
+              - '!LICENSE'
             changesetTouched:
               - added|modified: '.changeset/*.md'
 
@@ -86,7 +96,8 @@ jobs:
   typecheck:
     name: Typecheck (Node ${{ matrix.node_version }})
     needs: [changes]
-    if: needs.changes.outputs.documentation_only == 'false'
+    # A changeset on its own counts as documentation, but it still has to be validated here.
+    if: needs.changes.outputs.documentation_only == 'false' || needs.changes.outputs.changesetTouched == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
