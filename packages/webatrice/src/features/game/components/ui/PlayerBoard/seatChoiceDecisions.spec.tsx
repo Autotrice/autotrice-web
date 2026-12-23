@@ -392,7 +392,7 @@ describe('mana and tap-ability questions in the card pop-out', () => {
   });
 
   describe('with the hand size pop-up due at the same time', () => {
-    function setupBoth(handlers: ManaChoiceHandlers) {
+    function setupBoth(handlers: ManaChoiceHandlers, tap?: TapAbilityChoiceRequest, th?: TapAbilityHandlers) {
       const preloadedState = buildSeatGameState({
         localPlayerId: 1,
         seats: [{ playerId: 1, name: 'Alice' }, { playerId: 2, name: 'Bob' }],
@@ -408,7 +408,7 @@ describe('mana and tap-ability questions in the card pop-out', () => {
           <GameIdProvider value={1}>
             <DecisionDockProvider>
               <RadialGestureProvider enabled blocked={false} bridge={BRIDGE}>
-                <Seat mana={FOUNTAIN} handlers={handlers} />
+                <Seat mana={tap ? null : FOUNTAIN} tap={tap ?? null} handlers={handlers} tapHandlers={th} />
                 <HandSizeHoldDialog />
               </RadialGestureProvider>
             </DecisionDockProvider>
@@ -438,6 +438,65 @@ describe('mana and tap-ability questions in the card pop-out', () => {
       expect(handlers.onChoose).toHaveBeenCalledWith('W');
       expect(webClient.request.game.keepHandSize).not.toHaveBeenCalled();
       expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
+
+    it('View board minimises only the hand size pop-up; the mana question stays and can still be answered', () => {
+      const handlers = manaHandlers();
+      const webClient = setupBoth(handlers);
+      fireEvent.click(screen.getByRole('button', { name: 'MinimisablePopup.viewBoard' }));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(screen.getByTestId('popup-minimised-chip')).toBeInTheDocument();
+      expect(screen.getByRole('menu')).toBeInTheDocument();
+      expect(handlers.onDismiss).not.toHaveBeenCalled();
+      expect(handlers.onDismissAll).not.toHaveBeenCalled();
+      fireEvent.click(color('U'));
+      expect(handlers.onChoose).toHaveBeenCalledWith('U');
+      expect(webClient.request.game.keepHandSize).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByTestId('popup-minimised-chip'));
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
+
+    it('answers the hand size pop-up while the mana question is open, and the question stays', () => {
+      const handlers = manaHandlers();
+      const webClient = setupBoth(handlers);
+      fireEvent.click(screen.getByRole('button', { name: 'Keep 9' }));
+      expect(webClient.request.game.keepHandSize).toHaveBeenCalledTimes(1);
+      expect(screen.getByRole('menu')).toBeInTheDocument();
+      expect(handlers.onChoose).not.toHaveBeenCalled();
+      expect(handlers.onDismiss).not.toHaveBeenCalled();
+    });
+
+    describe('with a tap ability question', () => {
+      const ABILITY = {
+        index: 0, text: 'Pull missing counters', cost: 'T', isManaAbility: false, isCycling: false,
+        zone: 'table', abilityKey: '', automated: true, reason: '',
+      };
+      const TAP: TapAbilityChoiceRequest = { cardId: 10, cardName: 'Ability Card', abilities: [ABILITY] };
+
+      it('shows both, and Escape neither skips the question nor closes the pop-up', () => {
+        const th = tapHandlers();
+        setupBoth(manaHandlers(), TAP, th);
+        expect(screen.getByRole('dialog')).toHaveTextContent('Hand size');
+        expect(screen.getByRole('menu')).toBeInTheDocument();
+        key('Escape');
+        key('Escape');
+        expect(screen.getByRole('menu')).toBeInTheDocument();
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
+        expect(th.onDismiss).not.toHaveBeenCalled();
+        expect(th.onDismissAll).not.toHaveBeenCalled();
+        expect(th.onChoose).not.toHaveBeenCalled();
+      });
+
+      it('answers the ability, and keeps the hand size hold answerable', () => {
+        const th = tapHandlers();
+        const webClient = setupBoth(manaHandlers(), TAP, th);
+        fireEvent.click(item('{T}: Pull missing counters'));
+        expect(th.onChoose).toHaveBeenCalledWith(0);
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Keep 9' }));
+        expect(webClient.request.game.keepHandSize).toHaveBeenCalledTimes(1);
+        expect(th.onDismiss).not.toHaveBeenCalled();
+      });
     });
   });
 });
