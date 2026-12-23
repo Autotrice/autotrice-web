@@ -1,6 +1,9 @@
+import type { ComponentProps } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { DecisionDockProvider, useDecisionDock } from '../../ActionRail/DecisionDock';
+import {
+  DecisionDockHost, DecisionDockProvider, KEY_SURFACE_COST_PANEL, useDecisionDock, useTopSurfaceKeys,
+} from '../../ActionRail/DecisionDock';
 import { GameReadOnlyProvider } from '../GameReadOnlyContext';
 import type { ManaColorCode } from '../SeatCard/manaIndicators';
 import ManaChoiceDialog from './ManaChoiceDialog';
@@ -40,11 +43,203 @@ describe('ManaChoiceDialog', () => {
     fireEvent.keyDown(window, { key: 'w' });
     expect(onChoose).toHaveBeenCalledWith('W');
 
-    fireEvent.keyDown(window, { key: 'Escape' });
-    expect(onDismiss).toHaveBeenCalledTimes(1);
-
     fireEvent.click(screen.getByRole('button', { name: 'ManaChoiceDialog.skipAll' }));
     expect(onDismissAll).toHaveBeenCalledTimes(1);
+    expect(onDismiss).not.toHaveBeenCalled();
+  });
+
+  describe('centre pop-up', () => {
+    const choice = { cardId: '10', cardName: 'Hallowed Fountain', options: ['W', 'U'] as ManaColorCode[], amount: 1 };
+    const renderDialog = (overrides: Partial<ComponentProps<typeof ManaChoiceDialog>> = {}) => {
+      const props = {
+        choice,
+        remainingCount: 1,
+        onChoose: vi.fn(),
+        onDismiss: vi.fn(),
+        onDismissAll: vi.fn(),
+        ...overrides,
+      };
+      const view = render(
+        <DecisionDockProvider>
+          <div data-testid="rail"><DecisionDockHost /></div>
+          <ManaChoiceDialog {...props} />
+        </DecisionDockProvider>,
+      );
+      return { props, ...view };
+    };
+
+    it('opens centred on the board, labelled by its title, and not in the rail', () => {
+      renderDialog();
+      const dialog = screen.getByRole('dialog', { name: 'ManaChoiceDialog.title' });
+      expect(dialog).toBeInTheDocument();
+      expect(screen.getByTestId('rail')).not.toContainElement(dialog);
+      expect(screen.getByTestId('decision-dock')).toBeEmptyDOMElement();
+      expect(dialog.parentElement).toHaveClass('fixed', 'inset-0', 'items-center', 'justify-center');
+      expect(dialog.parentElement?.parentElement).toBe(document.body);
+    });
+
+    it('minimises to a chip with View board and restores from the chip, answering nothing', () => {
+      const { props } = renderDialog();
+      fireEvent.click(screen.getByRole('button', { name: /MinimisablePopup.viewBoard/ }));
+      expect(screen.getByTestId('mana-choice-dialog')).not.toBeVisible();
+      const chip = screen.getByTestId('popup-minimised-chip');
+      fireEvent.click(chip);
+      expect(screen.queryByTestId('popup-minimised-chip')).not.toBeInTheDocument();
+      expect(screen.getByTestId('mana-choice-dialog')).toBeInTheDocument();
+      expect(props.onChoose).not.toHaveBeenCalled();
+      expect(props.onDismiss).not.toHaveBeenCalled();
+      expect(props.onDismissAll).not.toHaveBeenCalled();
+    });
+
+    it('minimises on Escape without skipping, restores on the next Escape, and leaves keys to the board while hidden', () => {
+      const { props } = renderDialog();
+      fireEvent.keyDown(window, { key: 'Escape' });
+      expect(screen.getByTestId('mana-choice-dialog')).not.toBeVisible();
+      expect(screen.getByTestId('popup-minimised-chip')).toBeInTheDocument();
+      expect(props.onDismiss).not.toHaveBeenCalled();
+      expect(props.onDismissAll).not.toHaveBeenCalled();
+
+      fireEvent.keyDown(window, { key: 'w' });
+      fireEvent.keyDown(window, { key: '1' });
+      expect(props.onChoose).not.toHaveBeenCalled();
+
+      fireEvent.keyDown(window, { key: 'Escape' });
+      expect(screen.getByTestId('mana-choice-dialog')).toBeVisible();
+      fireEvent.keyDown(window, { key: '2' });
+      expect(props.onChoose).toHaveBeenCalledWith('U');
+    });
+
+    it('is skipped only by its own Skip button: a click around it does nothing', () => {
+      const { props } = renderDialog();
+      const dialog = screen.getByTestId('mana-choice-dialog');
+      fireEvent.mouseDown(dialog.parentElement as HTMLElement);
+      fireEvent.pointerDown(dialog.parentElement as HTMLElement);
+      fireEvent.click(dialog.parentElement as HTMLElement);
+      fireEvent.mouseDown(document.body);
+      fireEvent.click(document.body);
+      expect(props.onDismiss).not.toHaveBeenCalled();
+      expect(props.onDismissAll).not.toHaveBeenCalled();
+      expect(screen.getByTestId('mana-choice-dialog')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'ManaChoiceDialog.skip' }));
+      expect(props.onDismiss).toHaveBeenCalledTimes(1);
+    });
+
+    it('picks the same colours by click and by key as before, and focuses the first option', () => {
+      const { props } = renderDialog();
+      expect(screen.getByRole('button', { name: 'PlayerInfoPanel.mana.W' })).toHaveFocus();
+      fireEvent.click(screen.getByRole('button', { name: 'PlayerInfoPanel.mana.U' }));
+      expect(props.onChoose).toHaveBeenLastCalledWith('U');
+      fireEvent.keyDown(window, { key: '1' });
+      expect(props.onChoose).toHaveBeenLastCalledWith('W');
+    });
+
+    it('keeps a minimise across a higher surface taking the keys and giving them back', () => {
+      function CostPanelStandIn() {
+        useTopSurfaceKeys(KEY_SURFACE_COST_PANEL, () => false);
+        return null;
+      }
+      const tree = (costPanel: boolean) => (
+        <DecisionDockProvider>
+          <DecisionDockHost />
+          {costPanel && <CostPanelStandIn />}
+          <ManaChoiceDialog
+            choice={choice}
+            remainingCount={1}
+            onChoose={vi.fn()}
+            onDismiss={vi.fn()}
+            onDismissAll={vi.fn()}
+          />
+        </DecisionDockProvider>
+      );
+      const { rerender } = render(tree(false));
+      fireEvent.keyDown(window, { key: 'Escape' });
+      expect(screen.getByTestId('mana-choice-dialog')).not.toBeVisible();
+
+      rerender(tree(true));
+      expect(screen.queryByTestId('mana-choice-dialog')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('popup-minimised-chip')).not.toBeInTheDocument();
+
+      rerender(tree(false));
+      expect(screen.getByTestId('mana-choice-dialog')).not.toBeVisible();
+      expect(screen.getByTestId('popup-minimised-chip')).toBeInTheDocument();
+    });
+
+    it('does not let presses in the pop-up reach the seat that contains it (selection, marquee)', () => {
+      const onSeatPointerDown = vi.fn();
+      const { props } = (() => {
+        const p = { onChoose: vi.fn(), onDismiss: vi.fn(), onDismissAll: vi.fn() };
+        render(
+          <DecisionDockProvider>
+            <DecisionDockHost />
+            <div onPointerDown={onSeatPointerDown}>
+              <ManaChoiceDialog choice={choice} remainingCount={2} {...p} />
+            </div>
+          </DecisionDockProvider>,
+        );
+        return { props: p };
+      })();
+      fireEvent.pointerDown(screen.getByRole('button', { name: 'PlayerInfoPanel.mana.U' }));
+      fireEvent.pointerDown(screen.getByRole('button', { name: 'ManaChoiceDialog.skip' }));
+      fireEvent.pointerDown(screen.getByRole('button', { name: /MinimisablePopup.viewBoard/ }));
+      expect(onSeatPointerDown).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: /MinimisablePopup.viewBoard/ }));
+      fireEvent.pointerDown(screen.getByTestId('popup-minimised-chip'));
+      expect(onSeatPointerDown).not.toHaveBeenCalled();
+      expect(props.onChoose).not.toHaveBeenCalled();
+    });
+
+    it('waits while the rail is not showing decisions, then opens, and never claims to be modal', () => {
+      const props = { choice, remainingCount: 1, onChoose: vi.fn(), onDismiss: vi.fn(), onDismissAll: vi.fn() };
+      const tree = (withRail: boolean) => (
+        <DecisionDockProvider>
+          {withRail && <DecisionDockHost />}
+          <ManaChoiceDialog {...props} />
+        </DecisionDockProvider>
+      );
+      const { rerender } = render(tree(false));
+      expect(screen.queryByTestId('mana-choice-dialog')).not.toBeInTheDocument();
+      fireEvent.keyDown(window, { key: 'w' });
+      expect(props.onChoose).not.toHaveBeenCalled();
+
+      rerender(tree(true));
+      const dialog = screen.getByRole('dialog', { name: 'ManaChoiceDialog.title' });
+      expect(dialog).toBeVisible();
+      expect(dialog).not.toHaveAttribute('aria-modal');
+      fireEvent.keyDown(window, { key: 'w' });
+      expect(props.onChoose).toHaveBeenCalledWith('W');
+    });
+
+    it('opens a new choice un-minimised, and closes pop-up and chip when the choice ends', () => {
+      const onChoose = vi.fn();
+      const next = { cardId: '11', cardName: 'Breeding Pool', options: ['G', 'U'] as ManaColorCode[], amount: 1 };
+      const tree = (c: typeof choice | null) => (
+        <DecisionDockProvider>
+          <DecisionDockHost />
+          {c && (
+            <ManaChoiceDialog
+              choice={c}
+              remainingCount={2}
+              onChoose={onChoose}
+              onDismiss={vi.fn()}
+              onDismissAll={vi.fn()}
+            />
+          )}
+        </DecisionDockProvider>
+      );
+      const { rerender } = render(tree(choice));
+      fireEvent.click(screen.getByRole('button', { name: /MinimisablePopup.viewBoard/ }));
+      expect(screen.getByTestId('popup-minimised-chip')).toBeInTheDocument();
+
+      rerender(tree(next));
+      expect(screen.queryByTestId('popup-minimised-chip')).not.toBeInTheDocument();
+      expect(screen.getByTestId('mana-choice-dialog')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: /MinimisablePopup.viewBoard/ }));
+      rerender(tree(null));
+      expect(screen.queryByTestId('popup-minimised-chip')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('mana-choice-dialog')).not.toBeInTheDocument();
+    });
   });
 
   it('shows secondary effects underneath only the options they apply to', () => {
@@ -300,7 +495,9 @@ describe('ManaChoiceDialog', () => {
     fireEvent.keyDown(window, { key: 'Backspace' });
     expect(onUnpick).toHaveBeenCalledTimes(1);
 
+    // Escape minimises the pop-up; it never skips the pick.
     fireEvent.keyDown(window, { key: 'Escape' });
-    expect(onDismiss).toHaveBeenCalledTimes(1);
+    expect(onDismiss).not.toHaveBeenCalled();
+    expect(screen.getByTestId('popup-minimised-chip')).toBeInTheDocument();
   });
 });
