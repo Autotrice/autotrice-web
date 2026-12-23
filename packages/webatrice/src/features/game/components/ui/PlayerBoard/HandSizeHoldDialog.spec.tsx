@@ -144,15 +144,16 @@ describe('HandSizeHoldDialog', () => {
     expect(screen.getByRole('button', { name: 'Keep 9' })).toBeEnabled();
   });
 
-  it('re-enables Keep when the server refuses it', () => {
-    const { webClient } = renderDialog({ playerId: 1, count: 9, limit: 7 });
+  it('drops the hold when the server refuses Keep, so the pop-up closes and passes go through', () => {
+    const { webClient, store } = renderDialog({ playerId: 1, count: 9, limit: 7 });
     fireEvent.click(screen.getByRole('button', { name: 'Keep 9' }));
     expect(screen.getByRole('button', { name: 'Keep 9' })).toBeDisabled();
     const options = vi.mocked(webClient.request.game.keepHandSize).mock.calls[0][1];
     act(() => {
       options?.onError?.(-1, {} as never, undefined as never);
     });
-    expect(screen.getByRole('button', { name: 'Keep 9' })).toBeEnabled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(games.Selectors.getHandSizeAlert(store.getState(), 1)).toBeUndefined();
   });
 
   it('keeps a minimised pop-up minimised when the same hold is announced again, and reopens it for a new turn', () => {

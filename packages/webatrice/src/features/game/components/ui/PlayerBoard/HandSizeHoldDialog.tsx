@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
 import { games } from '@autotrice/data';
-import { useAppSelector } from '@app/store';
+import { useAppDispatch, useAppSelector } from '@app/store';
 import { cx } from '@app/utils';
 
 import { useLocalIdentity } from '../../../hooks/useLocalIdentity';
@@ -77,6 +77,7 @@ function HandSizeHold({
 }) {
   const { t } = useTranslation();
   const commands = useHandSizeCommands();
+  const dispatch = useAppDispatch();
   const popup = usePopupMinimise(holdKey, { layer: HAND_SIZE_HOLD_LAYER });
   const [keepSent, setKeepSent] = useState(false);
   const over = limit != null ? count - limit : undefined;
@@ -120,7 +121,12 @@ function HandSizeHold({
               disabled={keepSent}
               onClick={() => {
                 setKeepSent(true);
-                commands?.keepHandSize(() => setKeepSent(false));
+                commands?.keepHandSize(() => {
+                  // The server holds nothing (it ended the hold itself): drop the local copy so passes go through.
+                  // If it does still hold, the next pass is refused and announces it again.
+                  setKeepSent(false);
+                  dispatch(games.Actions.handSizeHoldSnapshot({ gameId, hold: undefined, timeReceived: Date.now() }));
+                });
               }}
             >
               {t('HandSizeHoldDialog.keep', { count })}
