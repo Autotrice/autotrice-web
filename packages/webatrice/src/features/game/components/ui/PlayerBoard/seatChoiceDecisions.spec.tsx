@@ -2,7 +2,6 @@
 // key, Skip and Skip all, never skipped by Escape, anchoring when the card is not on screen, and the hand size pop-up
 // due at the same time. The question is a required pop-out on the card, with no minimise chip of its own.
 
-import { useState } from 'react';
 import { act, fireEvent, screen } from '@testing-library/react';
 import { MotionConfig } from 'motion/react';
 
@@ -289,7 +288,8 @@ describe('mana and tap-ability questions in the card pop-out', () => {
     it('reopens an ignored tap ability pick the same way', async () => {
       const th = tapHandlers();
       const abilities = [
-        { index: 0, text: 'Pull missing counters', cost: 'T', isManaAbility: false, isCycling: false, zone: 'table', abilityKey: '', automated: true, reason: '' },
+        { index: 0, text: 'Pull missing counters', cost: 'T', isManaAbility: false, isCycling: false,
+          zone: 'table', abilityKey: '', automated: true, reason: '' },
       ];
       setup({ tap: { cardId: 10, cardName: 'Ability Card', abilities }, tapHandlers: th });
       fireEvent.click(item('{T}: Pull missing counters'));
@@ -412,8 +412,10 @@ describe('mana and tap-ability questions in the card pop-out', () => {
 
   describe('tap abilities', () => {
     const ABILITIES = [
-      { index: 0, text: 'Pull missing counters', cost: 'T', isManaAbility: false, isCycling: false, zone: 'table', abilityKey: '', automated: true, reason: '' },
-      { index: 2, text: 'Draw and move counters', cost: 'U T', isManaAbility: false, isCycling: false, zone: 'table', abilityKey: '', automated: true, reason: '' },
+      { index: 0, text: 'Pull missing counters', cost: 'T', isManaAbility: false, isCycling: false,
+        zone: 'table', abilityKey: '', automated: true, reason: '' },
+      { index: 2, text: 'Draw and move counters', cost: 'U T', isManaAbility: false, isCycling: false,
+        zone: 'table', abilityKey: '', automated: true, reason: '' },
     ];
 
     it('lists the abilities with cost and text, and activates by click or number key', () => {

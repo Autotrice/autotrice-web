@@ -71,7 +71,8 @@ const ROWS: Row[] = [
     text: '{T}: Add {C}.\n{T}, Remove X storage counters from Any Storage: Add X mana of any one color.',
   },
   { name: 'Sol Ring', asks: null, sends: ['tapForMana'], typeLine: 'Artifact', text: '{T}: Add {C}{C}.' },
-  { name: 'Mystic Server', asks: null, sends: ['tapForMana'], typeLine: 'Artifact', text: '{T}: Add one mana of any type that a land you control could produce.' },
+  { name: 'Mystic Server', asks: null, sends: ['tapForMana'], typeLine: 'Artifact',
+    text: '{T}: Add one mana of any type that a land you control could produce.' },
   { name: 'Ashnod\'s Altar', asks: null, sends: ['tapForMana'], typeLine: 'Artifact', text: 'Sacrifice a creature: Add {C}{C}.' },
   {
     name: 'Prodigal Pyromancer', asks: TAP_ASK, sends: [],
@@ -89,7 +90,8 @@ const ROWS: Row[] = [
 ];
 
 const ALTAR_TWO: Row = {
-  name: 'Phyrexian Altar', typeLine: 'Artifact', text: 'Sacrifice a creature: Add one mana of any color.', asks: null, sends: ['tapForMana'],
+  name: 'Phyrexian Altar', typeLine: 'Artifact', text: 'Sacrifice a creature: Add one mana of any color.',
+  asks: null, sends: ['tapForMana'],
 };
 
 const MODES = ['leftClick', 'rightDrag', 'middleDrag', 'off'] as const;
@@ -179,10 +181,10 @@ async function mount(mode: Mode, doubleClickToPlay: boolean, ...rows: Row[]) {
       return [name, r
         ? { found: true, source: 'scryfall', name, typeLine: r.typeLine, text: r.text, printings: [] }
         : { found: false, source: 'unknown', name, printings: [] }];
-    }))) as never;
-  vi.mocked(lookupCards).mockImplementation(lookup);
+    })));
+  vi.mocked(lookupCards).mockImplementation(lookup as never);
   vi.mocked(lookupCard).mockImplementation((async (name: string) => (await lookup([name])).get(name)) as never);
-  vi.mocked(lookupCardsCached).mockImplementation(lookup);
+  vi.mocked(lookupCardsCached).mockImplementation(lookup as never);
   vi.mocked(webClient.request.game.queryCardSupport).mockImplementation((async (_id: number, args: { cardName: string }) => {
     const found = [...ROWS, ALTAR_TWO].find((x) => x.name === args.cardName);
     return {
@@ -192,7 +194,8 @@ async function mount(mode: Mode, doubleClickToPlay: boolean, ...rows: Row[]) {
       faceNames: [],
       altCosts: [],
       abilities: (found?.abilities ?? []).map((a, index) => ({
-        index, text: a.text, cost: a.cost, isManaAbility: false, isCycling: false, zone: 'table', abilityKey: '', automated: true, reason: '',
+        index, text: a.text, cost: a.cost, isManaAbility: false, isCycling: false,
+        zone: 'table', abilityKey: '', automated: true, reason: '',
       })),
     };
   }) as never);
