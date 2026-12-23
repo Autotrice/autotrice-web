@@ -66,6 +66,9 @@ export function BuildCommitControl({ id, labelId, describedBy }: CustomControlPr
   );
 }
 
+const COMMIT_TIME: Intl.DateTimeFormatOptions = { dateStyle: 'medium', timeStyle: 'short' };
+const COMMIT_TIME_FULL: Intl.DateTimeFormatOptions = { dateStyle: 'full', timeStyle: 'long' };
+
 /** A commit's date and time in the viewer's time zone. A bare date (older builds) has no time to convert. */
 function CommitTime({ date }: { date: string }) {
   const { i18n } = useTranslation();
@@ -76,12 +79,8 @@ function CommitTime({ date }: { date: string }) {
   const locale = toBcp47(i18n.language) || undefined;
   const time = new Date(date);
   return (
-    <time
-      className={className}
-      dateTime={date}
-      title={time.toLocaleString(locale, { dateStyle: 'full', timeStyle: 'long' })}
-    >
-      {time.toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' })}
+    <time className={className} dateTime={date} title={time.toLocaleString(locale, COMMIT_TIME_FULL)}>
+      {time.toLocaleString(locale, COMMIT_TIME)}
     </time>
   );
 }
