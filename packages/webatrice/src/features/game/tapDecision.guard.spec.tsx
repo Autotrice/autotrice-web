@@ -17,6 +17,8 @@ import {
   type SeatGameSpec,
 } from './__test-utils__/seatFixtures';
 import { type SeatShortcutRegistry } from './components/ui/SeatShortcutsContext';
+import manaText from './components/ui/RadialMenu/lands/ManaChoice.i18n.json';
+import { testI18n } from '../../__test-utils__/renderWithProviders';
 import Game from './Game';
 
 const captured = vi.hoisted(() => ({ registry: null as SeatShortcutRegistry | null }));
@@ -86,6 +88,10 @@ const ROWS: Row[] = [
   { name: 'Grizzly Bears', asks: null, sends: ['setCardAttr'], typeLine: 'Creature — Bear', text: '' },
 ];
 
+const ALTAR_TWO: Row = {
+  name: 'Phyrexian Altar', typeLine: 'Artifact', text: 'Sacrifice a creature: Add one mana of any color.', asks: null, sends: ['tapForMana'],
+};
+
 const MODES = ['leftClick', 'rightDrag', 'middleDrag', 'off'] as const;
 type Mode = (typeof MODES)[number];
 
@@ -93,13 +99,13 @@ type Entry = 'click' | 'shortcut' | 'contextMenu' | 'actionBar' | 'doubleClick';
 
 const CARD_ID = 10;
 
-function spec(row: Row): SeatGameSpec {
+function spec(...rows: Row[]): SeatGameSpec {
   return {
     localPlayerId: 1,
     automateCardEffects: true,
     server31: true,
     seats: [
-      { playerId: 1, table: [makeCard({ id: CARD_ID, name: row.name, x: 0, y: 0 })], deckCount: 40 },
+      { playerId: 1, table: rows.map((row, index) => makeCard({ id: CARD_ID + index, name: row.name, x: index, y: 0 })), deckCount: 40 },
       { playerId: 2, table: [], handCount: 5, deckCount: 33 },
     ],
   };
@@ -163,13 +169,13 @@ function question(): string[] | null {
   return screen.queryAllByRole('menuitem').map((item) => item.getAttribute('aria-label') ?? item.textContent ?? '');
 }
 
-async function run(row: Row, mode: Mode, entry: Entry, after?: () => Promise<void> | void) {
-  setPrefs(mode, entry !== 'click');
+async function mount(mode: Mode, doubleClickToPlay: boolean, ...rows: Row[]) {
+  setPrefs(mode, doubleClickToPlay);
   const webClient = createMockWebClient();
   const lookup = (async (inputs: Array<string | { name: string }>) =>
     new Map(inputs.map((i) => {
       const name = typeof i === 'string' ? i : i.name;
-      const r = ROWS.find((x) => x.name === name);
+      const r = [...ROWS, ALTAR_TWO].find((x) => x.name === name);
       return [name, r
         ? { found: true, source: 'scryfall', name, typeLine: r.typeLine, text: r.text, printings: [] }
         : { found: false, source: 'unknown', name, printings: [] }];
@@ -178,7 +184,7 @@ async function run(row: Row, mode: Mode, entry: Entry, after?: () => Promise<voi
   vi.mocked(lookupCard).mockImplementation((async (name: string) => (await lookup([name])).get(name)) as never);
   vi.mocked(lookupCardsCached).mockImplementation(lookup);
   vi.mocked(webClient.request.game.queryCardSupport).mockImplementation((async (_id: number, args: { cardName: string }) => {
-    const found = ROWS.find((x) => x.name === args.cardName);
+    const found = [...ROWS, ALTAR_TWO].find((x) => x.name === args.cardName);
     return {
       status: 'automated',
       reasons: [],
@@ -190,10 +196,15 @@ async function run(row: Row, mode: Mode, entry: Entry, after?: () => Promise<voi
       })),
     };
   }) as never);
-  const preloadedState = buildSeatGameState(spec(row));
+  const preloadedState = buildSeatGameState(spec(...rows));
   preloadedState.games!.games![1]!.info.rulesCapabilities = 1n << 10n;
   const utils = renderWithProviders(<Game />, { preloadedState, webClient });
   await settle();
+  return { webClient, utils };
+}
+
+async function run(row: Row, mode: Mode, entry: Entry, after?: () => Promise<void> | void) {
+  const { webClient, utils } = await mount(mode, entry !== 'click', row);
   const el = cardEl(CARD_ID, 'battlefield');
   if (entry === 'click') {
     plainClick(el);
@@ -274,4 +285,51 @@ describe('the question asked for a tap', () => {
       expect(outcome.wire.map((c) => c[0])).toEqual(['tapForMana']);
     }
   }, 120000);
+});
+
+describe('several cards tapped together, and questions only the server can ask', () => {
+  beforeAll(() => {
+    testI18n.addResourceBundle('en-US', 'translation', manaText, true, true);
+  });
+
+  type OnResult = (result: unknown) => void;
+  const resultOf = (game: { tapForMana: unknown }, call: number) =>
+    (vi.mocked(game.tapForMana as (...args: unknown[]) => void).mock.calls[call][2]) as OnResult;
+  const caption = () => screen.getAllByTestId('radial-menu-step-caption').at(-1)!;
+
+  for (const mode of MODES) {
+    it(`taps both cards at once, then asks the sacrifice of each on its own turn (${mode})`, async () => {
+      const { webClient, utils } = await mount(mode, true, ROWS[5], ALTAR_TWO);
+      select(cardEl(CARD_ID, 'battlefield'));
+      act(() => {
+        fireEvent.pointerDown(cardEl(CARD_ID + 1, 'battlefield'), { button: 0, clientX: 60, clientY: 60 });
+      });
+      act(() => {
+        fireEvent.pointerUp(window, { button: 0, clientX: 60, clientY: 60, ctrlKey: true });
+      });
+      act(() => {
+        captured.registry!.run('game.tapCard');
+      });
+      await settle();
+      const game = webClient.request.game;
+      expect(vi.mocked(game.tapForMana)).toHaveBeenCalledTimes(2);
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+      const ask = (call: number) => act(() => {
+        resultOf(game, call)({ status: 'needsChoice', abilityIndex: 0, options: [], amount: 1, sacrificeCandidates: [99] });
+      });
+      ask(0);
+      ask(1);
+      await settle();
+      expect(caption()).toHaveTextContent('Ashnod\'s Altar');
+      expect(screen.getByRole('menuitem', { name: 'Skip all' })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Skip' }));
+      await settle();
+      expect(caption()).toHaveTextContent('Phyrexian Altar');
+      expect(screen.queryByRole('menuitem', { name: 'Skip all' })).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Skip' }));
+      await settle();
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+      utils.unmount();
+    }, 120000);
+  }
 });

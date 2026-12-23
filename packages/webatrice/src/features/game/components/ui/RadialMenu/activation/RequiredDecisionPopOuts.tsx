@@ -39,6 +39,8 @@ interface Shown {
   key: string;
   element: Element;
   rect: RadialRect;
+  /** The step it was opened with: a changed step for the same question (Skip all appearing) reopens it. */
+  step: RadialStep;
 }
 
 /** How long an answered decision stays off the rail before it may come back (the command failed if it is still pending). */
@@ -272,10 +274,16 @@ function RequiredDecisionPopOuts({ store, seatStore = null, open, dismiss, busy 
       return () => cancelAnimationFrame(frame);
     }
     const rect = targetRect ?? rectOf(target.element);
-    if (current && current.key === target.decision.key && current.element === target.element && sameRect(current.rect, rect)) {
+    if (
+      current && current.key === target.decision.key && current.element === target.element && sameRect(current.rect, rect)
+      && (!target.decision.seat || current.step === target.decision.step)
+    ) {
       return;
     }
     const { decision, element } = target;
+    if (current) {
+      dismiss();
+    }
     const opened = open(decision.card, rect, {
       initial: decision.step,
       required: true,
@@ -299,7 +307,7 @@ function RequiredDecisionPopOuts({ store, seatStore = null, open, dismiss, busy 
         decision.answer(option.id);
       },
     });
-    shownRef.current = opened ? { key: decision.key, element, rect } : null;
+    shownRef.current = opened ? { key: decision.key, element, rect, step: decision.step } : null;
     setShowingKey(opened ? decision.key : null);
     setAnchorElement(opened ? element : null);
   }, [decisions, answered, layoutVersion, open, dismiss, busy, seatBlocked]);
