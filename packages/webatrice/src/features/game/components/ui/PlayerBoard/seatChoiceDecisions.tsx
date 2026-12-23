@@ -97,8 +97,8 @@ function pickSlots(picks: readonly ManaColorCode[], amount: number, label: strin
             data-testid={`mana-slot-${index}`}
             data-empty="true"
             className={cx(
-              'h-6 w-6 rounded-full border border-dashed bg-bg-sunken',
-              index === picks.length ? 'border-accent/60' : 'border-border-subtle',
+              'h-6 w-6 rounded-full border-2 border-dashed bg-bg-elevated',
+              index === picks.length ? 'border-accent' : 'border-border-strong',
             )}
           />
         );

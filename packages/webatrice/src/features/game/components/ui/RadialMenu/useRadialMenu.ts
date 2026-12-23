@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { registerEscape } from '../../../hooks/escapeStack';
 import {
   DEFAULT_RADIAL_SIZING,
+  estimateCaptionLines,
   layoutArcMenu,
   layoutStepChrome,
   leftOrigin,
@@ -82,7 +83,13 @@ function composeStep(
   captionExtraRows = 0,
 ) {
   const layout = layoutArcMenu(anchor, options.map((o) => !!o.chip), bounds, sizing);
-  const chrome = layoutStepChrome(anchor, layout, bounds, { caption: !!caption, back: canGoBack, captionExtraRows }, sizing);
+  const chrome = layoutStepChrome(
+    anchor,
+    layout,
+    bounds,
+    { caption: !!caption, back: canGoBack, captionExtraRows, captionLines: estimateCaptionLines(caption ?? '') },
+    sizing,
+  );
   return { layout, chrome };
 }
 

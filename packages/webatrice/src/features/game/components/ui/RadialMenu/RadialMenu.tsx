@@ -3,7 +3,13 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useIsPresent, useReducedMotionConfig } from 'motion/react';
 import { cx } from '@app/utils';
 
-import { RADIAL_BACK_RADIUS, RADIAL_CAPTION_WIDTH, RADIAL_CHIP_HEIGHT, RADIAL_CHIP_WIDTH } from './radialGeometry';
+import {
+  RADIAL_BACK_RADIUS,
+  RADIAL_CAPTION_MAX_LINES,
+  RADIAL_CAPTION_WIDTH,
+  RADIAL_CHIP_HEIGHT,
+  RADIAL_CHIP_WIDTH,
+} from './radialGeometry';
 import type { RadialMenuController, RadialMenuSession } from './radialMenu.types';
 
 export interface RadialMenuProps<TCard> {
@@ -192,12 +198,24 @@ function RadialMenuPopOut<TCard>({ session, controller, label, backLabel }: Radi
         <div
           data-testid="radial-menu-step-caption"
           className={cx(
-            'absolute -translate-x-1/2 -translate-y-full truncate rounded-md border border-accent/60',
+            'absolute -translate-x-1/2 rounded-md border border-accent/60',
             'bg-bg-surface px-2.5 py-1 text-center text-xs font-semibold text-text-primary shadow-glow',
+            !chrome.caption.below && '-translate-y-full',
           )}
-          style={{ left: chrome.caption.x, top: chrome.caption.bottom, maxWidth: RADIAL_CAPTION_WIDTH }}
+          data-caption-placement={chrome.caption.below ? 'below' : 'above'}
+          style={{
+            left: chrome.caption.x,
+            top: chrome.caption.below ? chrome.caption.top : chrome.caption.bottom,
+            maxWidth: RADIAL_CAPTION_WIDTH,
+          }}
         >
-          {stepCaption}
+          {/* Wraps to two lines, then is cut: the geometry reserves room for that many. */}
+          <span
+            className="block break-words"
+            style={{ display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: RADIAL_CAPTION_MAX_LINES, overflow: 'hidden' }}
+          >
+            {stepCaption}
+          </span>
           {session.captionExtra}
         </div>
       )}
