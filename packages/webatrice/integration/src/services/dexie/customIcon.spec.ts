@@ -1,3 +1,4 @@
+import { createElement } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 import { SettingDTO, resetAppIconStoreForTests, setServerDefaultIcon } from '@app/services';
@@ -24,7 +25,7 @@ it('clears a custom icon saved before #757 and shows the default or the server i
   await getSettings();
   expect(await SettingDTO.get('*app')).not.toHaveProperty('customIcon');
 
-  render(<AppLogo />);
+  render(createElement(AppLogo));
   expect(screen.getByTestId('app-logo')).toHaveAttribute('src', Images.Logo);
   act(() => setServerDefaultIcon(SERVER_ICON));
   expect(screen.getByTestId('app-logo')).toHaveAttribute('src', SERVER_ICON);
