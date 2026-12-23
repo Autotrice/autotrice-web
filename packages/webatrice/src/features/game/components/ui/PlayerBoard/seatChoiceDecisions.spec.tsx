@@ -266,6 +266,52 @@ describe('mana and tap-ability questions in the card pop-out', () => {
     expect(handlers.onChoose).not.toHaveBeenCalled();
   });
 
+  describe('an answer the seat ignores', () => {
+    const later = () => act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+
+    it('reopens the question that is still pending after a click, and not one that was answered', async () => {
+      const handlers = manaHandlers();
+      const view = setup({ mana: FOUNTAIN, remaining: 2, handlers });
+      fireEvent.click(color('U'));
+      expect(handlers.onChoose).toHaveBeenCalledWith('U');
+      await later();
+      expect(screen.getByRole('menu')).toBeInTheDocument();
+      expect(handlers.onChoose).toHaveBeenCalledTimes(1);
+
+      // This time the seat takes the answer: its queue moves on in the same step, and nothing reopens.
+      fireEvent.click(color('W'));
+      view.update({ mana: null, handlers });
+      await later();
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    });
+
+    it('reopens an ignored tap ability pick the same way', async () => {
+      const th = tapHandlers();
+      const abilities = [
+        { index: 0, text: 'Pull missing counters', cost: 'T', isManaAbility: false, isCycling: false, zone: 'table', abilityKey: '', automated: true, reason: '' },
+      ];
+      setup({ tap: { cardId: 10, cardName: 'Ability Card', abilities }, tapHandlers: th });
+      fireEvent.click(item('{T}: Pull missing counters'));
+      expect(th.onChoose).toHaveBeenCalledWith(0);
+      await later();
+      expect(screen.getByRole('menu')).toBeInTheDocument();
+    });
+
+    it('keeps the question showing after an ignored key, and closes it once the seat takes the answer', async () => {
+      const handlers = manaHandlers();
+      const view = setup({ mana: FOUNTAIN, remaining: 2, handlers });
+      key('u');
+      expect(handlers.onChoose).toHaveBeenCalledWith('U');
+      await later();
+      expect(screen.getByRole('menu')).toBeInTheDocument();
+      view.update({ mana: null, handlers });
+      await later();
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    });
+  });
+
   it('ignores letter keys typed into a text field and modified keys', () => {
     const handlers = manaHandlers();
     setup({ mana: FOUNTAIN, handlers });
@@ -322,6 +368,21 @@ describe('mana and tap-ability questions in the card pop-out', () => {
       expect(screen.getByRole('menu')).toBeInTheDocument();
       fireEvent.click(color('W'));
       expect(handlers.onChoose).toHaveBeenCalledWith('W');
+    });
+
+    it('a question whose card has left the board can be skipped, and the one behind it is then asked on its card', () => {
+      addCard(11);
+      added.shift()?.remove();
+      const handlers = manaHandlers();
+      const gone: ManaChoiceRequest = { ...FOUNTAIN, cardId: '10' };
+      const next: ManaChoiceRequest = { cardId: '11', cardName: 'Watery Grave', options: ['U', 'B'], amount: 1 };
+      const view = setup({ mana: gone, remaining: 2, handlers });
+      expect(caption()).toHaveTextContent('Hallowed Fountain');
+      fireEvent.click(item('Skip'));
+      expect(handlers.onDismiss).toHaveBeenCalledTimes(1);
+      view.update({ mana: next, remaining: 1, handlers });
+      expect(caption()).toHaveTextContent('Watery Grave');
+      expect(screen.getAllByRole('menu')).toHaveLength(1);
     });
 
     it('anchors to the player\'s board element when there is one', () => {

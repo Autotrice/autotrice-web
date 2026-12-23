@@ -333,3 +333,86 @@ describe('several cards tapped together, and questions only the server can ask',
     }, 120000);
   }
 });
+
+describe('a required question is open on another card', () => {
+  beforeAll(() => {
+    testI18n.addResourceBundle('en-US', 'translation', manaText, true, true);
+  });
+
+  // Not a land: a land's colours are not offered while a mana question is pending (`manaChoicePending`), so a click on it taps too.
+  const CHOICE_ROW = ROWS[6];
+  const BEARS_ROW = ROWS[8];
+  const CHOICE_ID = CARD_ID + 1;
+  const BEARS_ID = CARD_ID + 2;
+  const caption = () => screen.getAllByTestId('radial-menu-step-caption').at(-1)!;
+
+  /** Taps the altar, whose sacrifice question the server raises: a required pop-out is then open on it. */
+  async function openRequired(mode: Mode, entry: string) {
+    const { webClient, utils } = await mount(mode, entry !== 'click', ROWS[5], CHOICE_ROW, BEARS_ROW);
+    select(cardEl(CARD_ID, 'battlefield'));
+    act(() => {
+      captured.registry!.run('game.tapCard');
+    });
+    await settle();
+    const game = webClient.request.game;
+    act(() => {
+      (vi.mocked(game.tapForMana).mock.calls[0][2] as (result: unknown) => void)({
+        status: 'needsChoice', abilityIndex: 0, options: [], amount: 1, sacrificeCandidates: [99],
+      });
+    });
+    await settle();
+    expect(caption()).toHaveTextContent('Ashnod\'s Altar');
+    return { game, utils };
+  }
+
+  const ENTRY_POINTS = ['click', 'contextMenu', 'shortcut', 'actionBar'] as const;
+
+  function tapCard(entry: (typeof ENTRY_POINTS)[number], cardId: number) {
+    const el = cardEl(cardId, 'battlefield');
+    if (entry === 'click') {
+      plainClick(el);
+    } else if (entry === 'contextMenu') {
+      openContextMenu(el);
+      chooseMenuPath('Tap / Untap');
+    } else {
+      // The altar stays selected after its tap (the mock server never untaps it): deselect it, then select the card.
+      select(cardEl(CARD_ID, 'battlefield'));
+      select(el);
+      if (entry === 'shortcut') {
+        act(() => {
+          captured.registry!.run('game.tapCard');
+        });
+      } else {
+        act(() => {
+          fireEvent.click(within(screen.getByRole('toolbar')).getByRole('button', { name: 'PermanentActionBar.tap' }));
+        });
+      }
+    }
+  }
+
+  for (const mode of MODES) {
+    it(`a card with a choice sends nothing and the open question stays, from every entry point (${mode})`, async () => {
+      for (const entry of ENTRY_POINTS) {
+        const { game, utils } = await openRequired(mode, entry);
+        const before = sent(game).length;
+        tapCard(entry, CHOICE_ID);
+        await settle();
+        expect({ entry, extra: sent(game).slice(before).map((c) => c[0]) }).toEqual({ entry, extra: [] });
+        expect(caption()).toHaveTextContent('Ashnod\'s Altar');
+        utils.unmount();
+      }
+    }, 600000);
+
+    it(`a card with nothing to choose still taps while the question is open (${mode})`, async () => {
+      for (const entry of ENTRY_POINTS) {
+        const { game, utils } = await openRequired(mode, entry);
+        const before = sent(game).length;
+        tapCard(entry, BEARS_ID);
+        await settle();
+        expect({ entry, extra: sent(game).slice(before).map((c) => c[0]) }).toEqual({ entry, extra: ['setCardAttr'] });
+        expect(caption()).toHaveTextContent('Ashnod\'s Altar');
+        utils.unmount();
+      }
+    }, 600000);
+  }
+});

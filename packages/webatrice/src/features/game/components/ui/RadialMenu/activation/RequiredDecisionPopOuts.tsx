@@ -293,6 +293,10 @@ function RequiredDecisionPopOuts({ store, seatStore = null, open, dismiss, busy 
         if (decision.seat) {
           // Re-derived from the seat's queue: the answer changes it, and the next question is a new key.
           decision.answer(option.id);
+          // An answer the seat ignored (a target pick has the stack locked) leaves the same question pending with its
+          // pop-out closed. Every seat answer changes its queue at once, so after the seat has re-rendered a question
+          // still pending is looked up again and reopens; an answered one is gone and nothing reopens.
+          graceTimers.current.push(setTimeout(bumpLayout, 0));
           return;
         }
         setAnswered((previous) => new Set(previous).add(decision.key));

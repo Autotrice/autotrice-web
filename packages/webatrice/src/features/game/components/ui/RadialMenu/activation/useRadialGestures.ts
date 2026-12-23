@@ -428,6 +428,15 @@ export function useRadialGestures({
     return openAt(hit, 'click', pointer, true, undefined, tapNow);
   }, [openAt, registry]);
 
+  /**
+   * What tapping a card does with the radial layer: the click's own answer, shared by the click and every other way of
+   * tapping so they cannot differ. True: handled here (a menu opened, a single option acted on, or a required pop-out is
+   * open on another card and a card with options is not tapped behind it). False: the card has nothing to offer.
+   */
+  const handleTap = useCallback((hit: CardHit, pointer: RadialPoint, tapNow?: () => void): boolean =>
+    startTapMenu(hit, pointer, tapNow) || (!!registry.resolve(hit.card) && !!getSession()?.required),
+  [startTapMenu, registry, getSession]);
+
   const requestTap = useCallback((card: RadialCardRef, tapNow: () => void): boolean => {
     const { enabled: on, isBlocked: blocked } = live.current;
     if (!on || blocked?.() || menuTapRef.current) {
@@ -442,12 +451,12 @@ export function useRadialGestures({
       const { width, height } = el.getBoundingClientRect();
       return width > 0 && height > 0;
     }) ?? candidates[0];
-    if (!element || getSession()?.required) {
+    if (!element) {
       return false;
     }
     const { left, top, width, height } = element.getBoundingClientRect();
-    return startTapMenu({ card, element }, { x: left + width / 2, y: top + height / 2 }, tapNow);
-  }, [startTapMenu, getSession]);
+    return handleTap({ card, element }, { x: left + width / 2, y: top + height / 2 }, tapNow);
+  }, [handleTap]);
 
   const isMenuTap = useCallback(() => menuTapRef.current, []);
 
@@ -465,8 +474,8 @@ export function useRadialGestures({
       closedByPressRef.current = null;
       return true;
     }
-    return startTapMenu(hit, pointOf(event)) || (!!registry.resolve(hit.card) && !!getSession()?.required);
-  }, [active, startTapMenu, registry, getSession]);
+    return handleTap(hit, pointOf(event));
+  }, [active, handleTap]);
 
   // ---- Touch: hold, then drag ------------------------------------------------------------------------------------
 
