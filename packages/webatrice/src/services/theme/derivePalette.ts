@@ -4,6 +4,8 @@ import { PALETTES, type ColorScheme, type Palette } from './palettes';
 
 const WHITE = '#FFFFFF';
 const BLACK = '#000000';
+/** Fixed deep red fill for danger shading; the same on every theme so white text always reads on it. */
+const STATUS_DANGER_BG = '#B4232A';
 
 type Rgb = readonly [number, number, number];
 type Hsl = readonly [number, number, number];
@@ -438,6 +440,7 @@ export function derivePalette(seed: PaletteSeed, scheme: ColorScheme, style: Pal
     'text-muted': textMuted,
     'text-disabled': textDisabled,
     'status-danger': statusDanger,
+    'status-danger-bg': STATUS_DANGER_BG,
     'status-success': statusSuccess,
     'status-warning': statusWarning,
     'seat-flash-gain': ref['seat-flash-gain'],

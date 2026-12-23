@@ -13,6 +13,7 @@ import { cx } from '@app/utils';
 
 import { COMMAND_ZONE } from '../../components/ui/GameBoardCell/useCommanderCommands';
 import { useGameId } from '../../components/ui/GameIdContext';
+import UndercityCardMap from '../../components/ui/Undercity/UndercityCardMap';
 import UndercityMap, { type UndercityChoiceRoom } from '../../components/ui/Undercity/UndercityMap';
 import {
   UNDERCITY_CARD_NAME,
@@ -51,6 +52,7 @@ export default function UndercityPromptSection({
   const gameId = useGameId();
   const artPacks = useArtPacks();
   const [showCard, setShowCard] = useState(true);
+  const [artFailed, setArtFailed] = useState(false);
 
   const commandZone = useAppSelector((state) => (
     gameId != null
@@ -104,6 +106,38 @@ export default function UndercityPromptSection({
     const { roomName } = parseDungeonOptionLabel(prompt.options[hoveredOption].label);
     return roomIdFromName(roomName);
   }, [hoveredOption, prompt.options]);
+
+  const cardSrc = cardImageUrlByIdOrExactName(
+    { name: UNDERCITY_CARD_NAME, scryfallId: activeCard?.providerId ?? '' },
+    ScryfallImageSize.Large,
+    artPacks,
+  );
+  const optionByRoom = new Map<UndercityRoomId, number>(choices.map((c) => [c.roomId, c.optionIndex]));
+
+  if (!artFailed) {
+    return (
+      <div
+        className="flex flex-col gap-2 rounded-ui border border-accent/40 bg-bg-sunken/70 p-2.5"
+        data-testid="undercity-prompt-section"
+      >
+        <span className="text-xs font-semibold text-accent">{t('ServerPromptDialog.undercityMapHint')}</span>
+        <UndercityCardMap
+          src={cardSrc}
+          currentRoom={currentRoom}
+          choosable={choices.map((c) => c.roomId)}
+          selectedRooms={choices.filter((c) => c.selected).map((c) => c.roomId)}
+          onChoose={(roomId) => {
+            const index = optionByRoom.get(roomId);
+            if (index != null) {
+              onToggleOption(index);
+            }
+          }}
+          onHoverRoom={onHoverRoom}
+          onError={() => setArtFailed(true)}
+        />
+      </div>
+    );
+  }
 
   return (
     <div
