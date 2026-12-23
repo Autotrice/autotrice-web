@@ -1,12 +1,16 @@
-import { getScryfallSymbolUrl } from '@app/services';
-
 import { isManaToken, manaCostTokens } from './manaTokens';
+import { getManaSymbolUrl } from './manaSymbolUrls';
 
 export function ManaSymbol({ token, size }: { token: string; size: number | string }) {
+  const src = getManaSymbolUrl(token);
+  if (!src) {
+    // No bundled picture for this code ({E}, {CHAOS}, ...): show the code itself, no request.
+    return <span className="inline-block align-text-bottom">{token}</span>;
+  }
   // Size via CSS style, not HTML width/height attrs, so em/rem/% work.
   return (
     <img
-      src={getScryfallSymbolUrl(token)}
+      src={src}
       alt={token}
       style={{ width: size, height: size }}
       className="inline-block align-text-bottom"

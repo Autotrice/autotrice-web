@@ -67,11 +67,6 @@ export function getScryfallUrl(
   return null;
 }
 
-export function getScryfallSymbolUrl(symbol: string): string {
-  const inner = /^\{[^}]+\}$/.test(symbol) ? symbol.slice(1, -1) : symbol;
-  return `https://svgs.scryfall.io/card-symbols/${inner.replace(/\//g, '')}.svg`;
-}
-
 export function getScryfallUrlByIdOrExactName(
   card: { scryfallId?: string; name: string },
   size: ScryfallImageSize,

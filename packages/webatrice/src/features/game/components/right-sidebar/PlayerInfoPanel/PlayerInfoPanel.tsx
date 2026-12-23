@@ -79,12 +79,10 @@ export function ManaPip({
 }) {
   const clickable = !!onIncrement || !!onDecrement;
   const restrictionId = useId();
-  // Standard MTG mana symbols Scryfall has SVGs for at
-  // https://svgs.scryfall.io/card-symbols/<X>.svg. The "Other" pool
-  // slot (O → Cockatrice's `storm` counter) isn't a real mana symbol
-  // and 404s from Scryfall; render a solid tinted circle for those
-  // instead so we don't ship a broken-image icon.
-  const hasScryfallSvg = /^[WUBRGCX]$/.test(symbol);
+  // Standard MTG mana symbols we bundle an SVG for (ManaSymbols/symbols). The "Other" pool
+  // slot (O → Cockatrice's `storm` counter) isn't a real mana symbol and has no picture;
+  // render a solid tinted circle for those instead so we don't ship a broken-image icon.
+  const hasSymbolSvg = /^[WUBRGCX]$/.test(symbol);
   // Pip size dropped from fancy's 2.75em to 2em so the 3-wide grid
   // fits inside the compact info column without widening it.
   return (
@@ -120,7 +118,7 @@ export function ManaPip({
           : undefined
       }
     >
-      {hasScryfallSvg ? (
+      {hasSymbolSvg ? (
         <ManaSymbols cost={`{${symbol}}`} size="100%" className="absolute inset-0" />
       ) : (
         // Solid tinted disc for symbols without a Scryfall SVG (e.g.
@@ -135,7 +133,7 @@ export function ManaPip({
       {/* 50% color wash sitting on top of the pip. Skipped for pips
           that already have a full-opacity disc (see above) so their
           color isn't washed out to 50%. */}
-      {hasScryfallSvg && (
+      {hasSymbolSvg && (
         <div
           className="absolute inset-0 rounded-full pointer-events-none"
           style={{ backgroundColor: tint, opacity: 0.5 }}

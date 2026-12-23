@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
 
+import { getManaSymbolUrl } from './manaSymbolUrls';
 import { ManaSymbols, SymbolText } from './ManaSymbols';
 
 describe('ManaSymbols', () => {
@@ -7,11 +8,20 @@ describe('ManaSymbols', () => {
     render(<ManaSymbols cost="{2}{W/U}" size={11} className="extra" />);
     const symbols = screen.getAllByRole('img');
     expect(symbols.map((img) => img.getAttribute('src'))).toEqual([
-      'https://svgs.scryfall.io/card-symbols/2.svg',
-      'https://svgs.scryfall.io/card-symbols/WU.svg',
+      getManaSymbolUrl('{2}'),
+      getManaSymbolUrl('{W/U}'),
     ]);
+    for (const img of symbols) {
+      expect(img.getAttribute('src')).toMatch(/^data:image\/svg\+xml/);
+    }
     expect(symbols[0]).toHaveStyle({ width: '11px', height: '11px' });
     expect(symbols[0].parentElement).toHaveClass('extra');
+  });
+
+  it('shows the code as text, with no image, for a symbol it has no picture of', () => {
+    const { container } = render(<ManaSymbols cost="{E}" />);
+    expect(screen.queryByRole('img')).toBeNull();
+    expect(container.textContent).toBe('{E}');
   });
 
   it('renders nothing for an empty cost', () => {
