@@ -14,14 +14,33 @@ const BY_CODE: ReadonlyMap<string, string> = new Map(
   Object.entries(SYMBOL_URLS).map(([path, url]) => [path.slice('./symbols/'.length, -'.svg'.length), url]),
 );
 
+/** Codes whose file name is plain ASCII: Scryfall writes {½} and {∞}. */
+const FILE_ALIAS: Readonly<Record<string, string>> = { '½': 'HALF', '∞': 'INF' };
+
 /**
- * The bundled picture for a mana token such as `{W}`, `{2}`, `{W/U}`, `{2/W}`, `{W/U/P}`, `{C/W}`,
- * `{T}`, `{Q}`, `{S}` or `{X}` (braces optional, case ignored), or null when there is none, in
- * which case the caller shows the code as text.
+ * Width / height of the symbols that are not square (the million is a stadium shape, its SVG
+ * viewBox is 1907 x 600); every other symbol is square. A test keeps this in step with the SVGs.
  */
-export function getManaSymbolUrl(token: string): string | null {
+const WIDE_ASPECT: Readonly<Record<string, number>> = { '1000000': 1907 / 600 };
+
+function codeOf(token: string): string {
   const inner = /^\{[^}]+\}$/.test(token) ? token.slice(1, -1) : token;
   const code = inner.toUpperCase().replace(/\//g, '');
+  return FILE_ALIAS[code] ?? code;
+}
+
+/** Width / height of the bundled picture for a token: 1 for the round symbols, more for the wide ones. */
+export function getManaSymbolAspect(token: string): number {
+  return WIDE_ASPECT[codeOf(token)] ?? 1;
+}
+
+/**
+ * The bundled picture for a mana token such as `{W}`, `{2}`, `{W/U}`, `{2/W}`, `{W/U/P}`, `{C/W}`,
+ * `{T}`, `{Q}`, `{S}`, `{X}`, `{½}`, `{HW}`, `{100}` or `{∞}` (braces optional, case
+ * ignored), or null when there is none, in which case the caller shows the code as text.
+ */
+export function getManaSymbolUrl(token: string): string | null {
+  const code = codeOf(token);
   const exact = BY_CODE.get(code);
   if (exact) {
     return exact;

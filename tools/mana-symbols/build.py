@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerates the 68 mana-symbol SVGs in packages/webatrice/src/components/ManaSymbols/symbols/.
+"""Regenerates the 74 mana-symbol SVGs in packages/webatrice/src/components/ManaSymbols/symbols/.
 
 Usage (from the repository root, after `npm ci`):
 
@@ -7,7 +7,7 @@ Usage (from the repository root, after `npm ci`):
 
 Needs Python 3 and fontTools (`pip install fonttools`). The five colour glyphs come from
 Cockatrice's GPL mana SVGs in ./cockatrice; everything else is drawn here. Numbers and letters
-(0-20, X, Y, Z and the "2" of 2/colour hybrids) are converted to outlines from Inter Black
+(0-20, 100, 1000000, the half sign, X, Y, Z and the "2" of 2/colour hybrids) are converted to outlines from Inter Black
 (SIL Open Font License 1.1, @fontsource/inter), so the output has no <text> and needs no font.
 """
 import argparse, math, pathlib, re
@@ -62,10 +62,10 @@ def sy(c): return S(D_(c) + G[c], c)
 
 # ---------- numbers and letters as outlines ----------
 FF = TTFont(args.font); GS = FF.getGlyphSet(); CM = FF.getBestCmap(); UPM = FF["head"].unitsPerEm
-def tpath(t, size, cy, fill, extra=""):
+def tpath(t, size, cy, fill, extra="", cx=300):
     names = [CM[ord(ch)] for ch in str(t)]
     adv = sum(FF["hmtx"][n][0] for n in names); k = size / UPM
-    x = 300 - adv*k/2; base = cy + size*0.36; pen = SVGPathPen(GS, ntos=lambda v: f"{v:.1f}")
+    x = cx - adv*k/2; base = cy + size*0.36; pen = SVGPathPen(GS, ntos=lambda v: f"{v:.1f}")
     for n in names:
         GS[n].draw(TransformPen(pen, (k, 0, 0, -k, x, base))); x += FF["hmtx"][n][0]*k
     return f'<path d="{pen.getCommands()}" fill="{fill}"{extra}/>'
@@ -109,13 +109,45 @@ def hybp(a, b):
     return S(body, f"{a}/{b}/P", clip)
 
 # ---------- snow ----------
-def snow():
-    L, sw = 215, 46
-    arm = f'<path d="M300 300 V{300-L}"/><path d="M{300-78:.1f} {300-L-30:.1f} L300 {300-L+25:.1f} L{300+78:.1f} {300-L-30:.1f}" stroke-width="38"/>'
-    y = 300 - L*.52; arm += f'<path d="M{300-70:.1f} {y-48:.1f} L300 {y:.1f} L{300+70:.1f} {y-48:.1f}" stroke-width="36"/>'
+def hexp(r, rot=0):
+    return " ".join(f"{300+r*math.cos(math.radians(a+rot)):.1f},{300+r*math.sin(math.radians(a+rot)):.1f}" for a in range(0, 360, 60))
+def snow_art(L=225, sw=42, V=(), tip="plain", centre="dot", col=SNOWG, cr_=None):
+    """V: list of (t, bl, bw) V-branches at fraction t of L, branch length bl (px), width bw"""
+    cap = "butt" if tip in ("plain", "diamond", "arrow") else "round"
+    armL = L
+    arm = f'<path d="M300 300 V{300-armL:.1f}"/>'
+    for t, bl, bw in V:
+        y = 300 - L*t
+        arm += f'<path d="M{300-bl*.866:.1f} {y-bl*.5:.1f} L300 {y:.1f} L{300+bl*.866:.1f} {y-bl*.5:.1f}" stroke-width="{bw}" stroke-linecap="round"/>'
     g = "".join(f'<g transform="rotate({k*60} 300 300)">{arm}</g>' for k in range(6))
-    hexa = " ".join(f"{300+62*math.cos(math.radians(a)):.1f},{300+62*math.sin(math.radians(a)):.1f}" for a in range(0, 360, 60))
-    return S(disc(SNOWD) + f'<g fill="none" stroke="{SNOWG}" stroke-width="{sw}" stroke-linecap="round" stroke-linejoin="round">{g}</g><polygon points="{hexa}" fill="{SNOWG}"/>', "Snow")
+    c = ""
+    if centre == "hex": c = f'<polygon points="{hexp(cr_ or 62)}" fill="{col}"/>'
+    elif centre == "dot": c = f'<circle cx="300" cy="300" r="{cr_ or 44}" fill="{col}"/>'
+    return (f'<g fill="none" stroke="{col}" stroke-width="{sw}" stroke-linecap="{cap}" stroke-linejoin="round">{g}</g>' + c)
+def V1(L, bw): return [(.58, .30*L, bw)]
+# One V-branch per arm, flat tips, dot centre.
+def snow(): return S(disc(SNOWD) + snow_art(L=225, sw=42, V=V1(225, 36), tip="plain", centre="dot"), "Snow")
+
+
+# ---------- extra symbols (Scryfall codes {1/2}, {HW}, {HR}, {100}, {1000000}, {INFINITY}) ----------
+def adv_of(t, size): return sum(FF["hmtx"][CM[ord(ch)]][0] for ch in str(t)) * size / UPM
+def fit(t, width): return min(380*0.78, 380 * width / adv_of(t, 380))
+def half_symbol(c):
+    k = f"h{c}"; hd = "M300 5 A295 295 0 0 0 300 595 Z"
+    clip = f'<clipPath id="{k}"><rect x="0" y="0" width="300" height="600"/></clipPath>'
+    return S(f'<path d="{hd}" fill="{DISC[c]}"/><g clip-path="url(#{k})">{G[c]}</g>'
+             f'<path d="{hd}" fill="none" stroke="{INK}" stroke-width="10" stroke-linejoin="round"/>', f"Half {c}", clip)
+def lemniscate(a=190, ky=1.45, w=70, n=120):
+    pts = []
+    for i in range(n):
+        t = 2*math.pi*i/n; d = 1 + math.sin(t)**2
+        pts.append(f"{300 + a*math.cos(t)/d:.1f} {300 + ky*a*math.sin(t)*math.cos(t)/d:.1f}")
+    return f'<path d="M{" L".join(pts)} Z" fill="none" stroke="{GL["C"]}" stroke-width="{w}" stroke-linejoin="round"/>'
+def wide(n):
+    t = str(n); size = 330; pad = 175; W = round(adv_of(t, size) + 2*pad)
+    body = (f'<rect x="5" y="5" width="{W-10}" height="590" rx="295" fill="{DISC["C"]}" stroke="{INK}" stroke-width="10"/>'
+            + tpath(t, size, 300, GL["C"], cx=W/2))
+    return (f'<svg {NS} viewBox="0 0 {W} 600" width="{W}" height="600" role="img" aria-label="{t}"><title>{t}</title>' + body + '</svg>')
 
 # ---------- tap / untap arrows ----------
 def head(x, y, ang, L, W):
@@ -148,6 +180,11 @@ for p in PAIRS: files[p] = hyb(p[0], p[1])
 for c in "WUBRG": files["C" + c] = hyb("C", c)
 for c in "WUBRG": files[c + "P"] = phy(c)
 for p in PAIRS: files[p + "P"] = hybp(p[0], p[1])
+files["HALF"] = S(D_("C") + tpath("\u00bd", 340, 300, GL["C"]), "1/2")
+for c in "WR": files["H" + c] = half_symbol(c)
+files["100"] = S(D_("C") + num(100, fit(100, 430), GL["C"]), "100")
+files["1000000"] = wide(1000000)
+files["INF"] = S(D_("C") + lemniscate(), "Infinity")
 files["S"] = snow(); files["T"] = arrow(False); files["Q"] = arrow(True)
 
 out = pathlib.Path(args.out); out.mkdir(parents=True, exist_ok=True)

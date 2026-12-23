@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 
-import { getManaSymbolUrl } from './manaSymbolUrls';
+import { getManaSymbolAspect, getManaSymbolUrl } from './manaSymbolUrls';
 import { ManaSymbols, SymbolText } from './ManaSymbols';
 
 describe('ManaSymbols', () => {
@@ -16,6 +16,21 @@ describe('ManaSymbols', () => {
     }
     expect(symbols[0]).toHaveStyle({ width: '11px', height: '11px' });
     expect(symbols[0].parentElement).toHaveClass('extra');
+  });
+
+  it('keeps the height of the wide symbol and widens it to its natural ratio', () => {
+    render(<ManaSymbols cost="{1000000}{100}{∞}" size={20} />);
+    const [million, hundred, infinity] = screen.getAllByRole('img');
+    expect(million).toHaveStyle({ width: `${20 * getManaSymbolAspect('{1000000}')}px`, height: '20px' });
+    expect(hundred).toHaveStyle({ width: '20px', height: '20px' });
+    expect(infinity).toHaveStyle({ width: '20px', height: '20px' });
+    expect(million.getAttribute('src')).toBe(getManaSymbolUrl('{1000000}'));
+  });
+
+  it('scales the wide symbol from a CSS size too', () => {
+    render(<ManaSymbols cost="{1000000}" size="1.5em" />);
+    expect(screen.getByRole('img')).toHaveStyle({ height: '1.5em' });
+    expect(screen.getByRole('img').style.width).toMatch(/^calc\(/);
   });
 
   it('shows the code as text, with no image, for a symbol it has no picture of', () => {
