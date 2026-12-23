@@ -1,20 +1,35 @@
 import { useSyncExternalStore } from 'react';
 
-import { usePreference, usePrefersReducedMotion } from '@app/hooks';
+import { LoadingState, usePrefersReducedMotion, useSettings } from '@app/hooks';
 
 import { seasonalEffectFor } from './season';
 import Snowfall from './Snowfall';
 
-/** Looks at the date again whenever the tab is shown, so a tab left open doesn't outlast the season. */
-function subscribeToTabShown(onChange: () => void): () => void {
+/** Looks at the date again at midnight and whenever the tab is shown, so an open tab doesn't outlast the season. */
+function subscribeToDate(onChange: () => void): () => void {
+  let timer: ReturnType<typeof setTimeout>;
+  const waitForMidnight = () => {
+    const now = new Date();
+    const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    timer = setTimeout(() => {
+      onChange();
+      waitForMidnight();
+    }, midnight.getTime() - now.getTime() + 1000);
+  };
+  waitForMidnight();
   document.addEventListener('visibilitychange', onChange);
-  return () => document.removeEventListener('visibilitychange', onChange);
+  return () => {
+    clearTimeout(timer);
+    document.removeEventListener('visibilitychange', onChange);
+  };
 }
 
 /** Decoration for the time of year, unless the user turned it off or their system asks for less motion. */
 export default function SeasonalEffects() {
-  const effect = useSyncExternalStore(subscribeToTabShown, () => seasonalEffectFor(new Date()));
-  const disabled = usePreference('disableSeasonalEffects');
+  const effect = useSyncExternalStore(subscribeToDate, () => seasonalEffectFor(new Date()));
+  // Waits for the saved settings: until then a user who turned this off would see it for a moment.
+  const { status, value: settings } = useSettings();
+  const wanted = status === LoadingState.READY && !settings?.disableSeasonalEffects;
   const reducedMotion = usePrefersReducedMotion();
-  return effect === 'snow' && !disabled && !reducedMotion ? <Snowfall /> : null;
+  return effect === 'snow' && wanted && !reducedMotion ? <Snowfall /> : null;
 }

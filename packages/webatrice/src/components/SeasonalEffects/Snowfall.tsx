@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 
-import { advanceFlake, createFlake, flakeCount, flakeX, type Snowflake } from './snowfall';
+import { advanceFlake, createFlake, flakeCount, flakeX, type Snowflake } from './flakes';
 
 /** 30 frames a second is smooth enough for slow flakes and leaves time for a large board. */
 const FRAME_MS = 1000 / 30;
@@ -39,10 +39,26 @@ function startSnowfall(canvas: HTMLCanvasElement): () => void {
   let frame = 0;
   let last = 0;
 
+  const paint = () => {
+    const sprite = document.documentElement.dataset.theme === 'light' ? sprites.light : sprites.dark;
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    for (const flake of flakes) {
+      context.globalAlpha = flake.opacity;
+      const size = flake.radius * 2;
+      context.drawImage(sprite!, flakeX(flake) - flake.radius, flake.y - flake.radius, size, size);
+    }
+  };
+
+  // Keeps the flakes it has and paints at once, so dragging a window edge doesn't flicker.
   const resize = () => {
     canvas.width = window.innerWidth;
     canvas.height = window.innerHeight;
-    flakes = Array.from({ length: flakeCount(canvas.width, canvas.height) }, () => createFlake(canvas.width, canvas.height));
+    const count = flakeCount(canvas.width, canvas.height);
+    flakes = flakes.slice(0, count);
+    while (flakes.length < count) {
+      flakes.push(createFlake(canvas.width, canvas.height));
+    }
+    paint();
   };
 
   const draw = (now: number) => {
@@ -52,15 +68,9 @@ function startSnowfall(canvas: HTMLCanvasElement): () => void {
       return;
     }
     last = now;
-    const { width, height } = canvas;
-    const sprite = document.documentElement.dataset.theme === 'light' ? sprites.light : sprites.dark;
-    context.clearRect(0, 0, width, height);
-    for (const flake of flakes) {
-      advanceFlake(flake, Math.min(elapsed, MAX_STEP_MS) / 1000, width, height);
-      context.globalAlpha = flake.opacity;
-      const size = flake.radius * 2;
-      context.drawImage(sprite!, flakeX(flake) - flake.radius, flake.y - flake.radius, size, size);
-    }
+    const seconds = Math.min(elapsed, MAX_STEP_MS) / 1000;
+    flakes.forEach((flake) => advanceFlake(flake, seconds, canvas.width, canvas.height));
+    paint();
   };
 
   const stop = () => cancelAnimationFrame(frame);
@@ -83,14 +93,14 @@ function startSnowfall(canvas: HTMLCanvasElement): () => void {
   };
 }
 
-/** Snow over the whole page. It takes no clicks and stays under dialogs, menus and notifications. */
+/** Snow over the page. It takes no clicks, and z-15 keeps it under everything that floats: those layers start at z-20. */
 export default function Snowfall() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   useEffect(() => (canvasRef.current ? startSnowfall(canvasRef.current) : undefined), []);
   return (
     <canvas
       ref={canvasRef}
-      className="pointer-events-none fixed inset-0 z-[1050]"
+      className="pointer-events-none fixed inset-0 z-[15]"
       data-testid="snowfall"
       aria-hidden
     />

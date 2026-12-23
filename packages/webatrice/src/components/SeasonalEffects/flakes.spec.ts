@@ -1,5 +1,5 @@
 import { seasonalEffectFor } from './season';
-import { advanceFlake, createFlake, flakeCount } from './snowfall';
+import { advanceFlake, createFlake, flakeCount } from './flakes';
 
 describe('seasonalEffectFor', () => {
   test.each([
