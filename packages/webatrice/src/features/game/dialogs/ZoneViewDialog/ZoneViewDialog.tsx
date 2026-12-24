@@ -11,7 +11,7 @@ import { useGameReadOnly } from '../../components/ui/GameReadOnlyContext';
 import { useManaCastGate } from '../../components/ui/ManaCastGateContext';
 import { useGameDialogsContext } from '../../components/ui/GameDialogsContext';
 import { useGameId } from '../../components/ui/GameIdContext';
-import { useLocalPlayableIds } from '../../utils/playPermissions';
+import { useCastableReasonLabels, useLocalPlayableIds } from '../../utils/playPermissions';
 import { useGameSelectionState } from '../../components/ui/GameSelectionContext';
 import { usePendingTargetContext } from '../../components/ui/PendingTargetContext';
 import { useKeyboardMove } from '../../components/ui/KeyboardMoveContext';
@@ -68,8 +68,15 @@ function ZoneViewDialog({ view, handleClose }: ZoneViewDialogProps) {
   const readOnly = useGameReadOnly();
   const gameId = useGameId();
   const { playerId, zoneName } = view;
-  const { cards, count, title, isLocal } = useZoneViewDialog(gameId, view);
+  const { cards: zoneCards, count, title, isLocal } = useZoneViewDialog(gameId, view);
   const playableIds = useLocalPlayableIds(gameId, playerId, zoneName);
+  const reasonLabels = useCastableReasonLabels(gameId, playerId, zoneName);
+  // The castable popup lists only the cards the server says may be cast now; any other view lists the zone.
+  const castableOnly = view.castableOnly === true;
+  const cards = useMemo(
+    () => (castableOnly ? zoneCards.filter((c) => playableIds.has(c.id)) : zoneCards),
+    [castableOnly, zoneCards, playableIds],
+  );
   const ordered = isOrderedView(view);
   const seatZone = useMemo<SeatZone | undefined>(
     () => SEAT_ZONE[zoneName] ?? (isBuiltinZone(zoneName) ? undefined : { kind: 'custom', name: zoneName }),
@@ -88,10 +95,10 @@ function ZoneViewDialog({ view, handleClose }: ZoneViewDialogProps) {
   useEffect(() => {
     const previous = shown.current;
     shown.current = { viewKey, count: cards.length };
-    if (closeEmptyCardView && previous.viewKey === viewKey && previous.count > 0 && cards.length === 0) {
+    if ((closeEmptyCardView || castableOnly) && previous.viewKey === viewKey && previous.count > 0 && cards.length === 0) {
       handleClose(offersShuffleOnClose(view) && readShuffleOnClose());
     }
-  }, [cards.length, closeEmptyCardView, handleClose, view, viewKey]);
+  }, [cards.length, castableOnly, closeEmptyCardView, handleClose, view, viewKey]);
 
   const canActFor = useCanActFor();
   const viewId = `zone-view-${playerId}-${zoneName}`;
@@ -380,6 +387,7 @@ function ZoneViewDialog({ view, handleClose }: ZoneViewDialogProps) {
       onSelectedIdsChange={setSelectedIds}
       cardOwner={{ playerId, zone: zoneName }}
       playableIds={playableIds}
+      reasonLabels={reasonLabels}
     />
   );
 }

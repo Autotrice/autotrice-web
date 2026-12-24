@@ -27,6 +27,7 @@ import {
   makeUser,
   renderWithProviders,
 } from '../../../__test-utils__';
+import { BoardTrayHostProvider } from '../components/BoardTray/BoardTrayContext';
 import GameBoardCell from '../components/ui/GameBoardCell/GameBoardCell';
 import type { BoardCell } from '../hooks/useGameBoardLayout';
 import { ReplayRewindProvider } from '../components/ui/ReplayRewindContext';
@@ -173,12 +174,15 @@ export function renderSeatCell(
     rewindCount,
     mutateState,
     setupGame,
+    trayHost,
     ...options
   }: Omit<Parameters<typeof renderWithProviders>[1], 'preloadedState' | 'webClient'> & {
     rewindCount?: () => number;
     /** Stub game commands before the first render (e.g. what the server answers to a query). */
     setupGame?: (game: ReturnType<typeof createMockWebClient>['request']['game']) => void;
     mutateState?: (state: ReturnType<typeof buildSeatGameState>) => void;
+    /** Render the local seat's hand and piles in the board tray, portaled into this element. */
+    trayHost?: HTMLElement;
   } = {},
 ) {
   const preloadedState = buildSeatGameState(spec);
@@ -187,8 +191,9 @@ export function renderSeatCell(
   setupGame?.(webClient.request.game);
   const isLocal = playerId === spec.localPlayerId;
   const canAct = isLocal || !!spec.judge;
-  const cell: BoardCell = { playerId, isLocal, mirrored: !isLocal, canAct, showHand: isLocal, row: 0, col: 0 };
-  const board = createElement(GameBoardCell, { cell, totalPlayers: spec.seats.length });
+  const cell: BoardCell = { playerId, isLocal, mirrored: !isLocal, canAct, showHand: isLocal && !trayHost, row: 0, col: 0 };
+  const seat = createElement(GameBoardCell, { cell, totalPlayers: spec.seats.length });
+  const board = trayHost ? createElement(BoardTrayHostProvider, { host: trayHost, children: seat }) : seat;
   const utils = renderWithProviders(
     rewindCount ? createElement(ReplayRewindProvider, { value: rewindCount }, board) : board,
     { ...options, preloadedState, webClient },

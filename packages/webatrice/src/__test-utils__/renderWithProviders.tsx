@@ -44,6 +44,7 @@ import { GameDialogsProvider } from '../features/game/components/ui/GameDialogsC
 import { LobbyDeckStateProvider } from '../features/game/components/lobby/LobbyDeckStateProvider';
 import { NOOP_GAME_DIALOGS_ACTIONS, type GameDialogs } from '../features/game/hooks/useGameDialogs';
 import { createMockWebClient } from './mockWebClient';
+import castableReasonText from '../features/game/utils/CastableReason.i18n.json';
 import zoneViewTitles from '../features/game/dialogs/ZoneViewDialog/useZoneViewDialog.i18n.json';
 import incomingRevealTitles from '../features/game/dialogs/IncomingRevealDialog/IncomingRevealDialog.i18n.json';
 import playerInfoLabels from '../features/game/components/right-sidebar/PlayerInfoPanel/PlayerInfoPanel.i18n.json';
@@ -153,6 +154,7 @@ testI18n.use(ICU).use(initReactI18next).init({
     'en-US': {
       translation: {
         ...zoneViewTitles,
+        ...castableReasonText,
         ...incomingRevealTitles,
         ...playerInfoLabels,
         ...commanderCountersText,

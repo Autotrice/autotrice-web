@@ -4901,6 +4901,7 @@
   },
   "ZoneViewTitle": {
     "zone": "{zone} — {player}",
+    "castable": "Castable from {zone} — {player}",
     "library": "{player}'s library",
     "top": "Top {count} cards — {player}",
     "bottom": "Bottom {count} cards — {player}"
@@ -5185,6 +5186,22 @@
       "fastForwardSpeed": "Fast forward speed",
       "skipEmptySections": "Skip empty sections"
     }
+  },
+  "CastableReason": {
+    "mayPlay": "May play",
+    "impulse": "Impulse",
+    "flashback": "Flashback",
+    "escape": "Escape",
+    "retrace": "Retrace",
+    "jumpStart": "Jump-start",
+    "disturb": "Disturb",
+    "foretell": "Foretold",
+    "warp": "Warp",
+    "adventure": "Adventure",
+    "plot": "Plot",
+    "suspend": "Suspend",
+    "harmonize": "Harmonize",
+    "mayhem": "Mayhem"
   },
   "Login": {
     "header": {

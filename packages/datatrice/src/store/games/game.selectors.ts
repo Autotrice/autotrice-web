@@ -1,8 +1,16 @@
 import { ZoneName } from '@autotrice/sockatrice';
+import { isFieldSet } from '@bufbuild/protobuf';
 import { createSelector, lruMemoize } from '@reduxjs/toolkit';
 import { dequal } from 'dequal';
 import { Enriched } from '../../types';
-import { ServerInfo_Card, ServerInfo_Combat, ServerInfo_Combat_Attack } from '@autotrice/sockatrice/generated';
+import {
+  ServerInfo_Card,
+  ServerInfo_Combat,
+  ServerInfo_Combat_Attack,
+  ServerInfo_PlayPermissionSchema,
+  ServerInfo_PlayState,
+  type ServerInfo_PlayPermission_Reason,
+} from '@autotrice/sockatrice/generated';
 import { GamesState, IncomingReveal } from './game.interfaces';
 import { type Playmat, playmatFromParams } from './playmat';
 
@@ -119,6 +127,54 @@ function buildAttachments(
 // output reference is what we're stabilizing here.
 const selectAllAttachments = lruMemoize(buildAttachments, { resultEqualityCheck: dequal });
 
+// Cards in the local player's exile and graveyard that the server's play_state lists as castable now, each with
+// the reason the server gave (absent from an older server: the card is still castable, there is just no badge).
+export interface CastableZoneCard {
+  zoneName: typeof ZoneName.EXILE | typeof ZoneName.GRAVE;
+  cardId: number;
+  reason: ServerInfo_PlayPermission_Reason | undefined;
+  card: ServerInfo_Card;
+}
+
+const EMPTY_CASTABLE: readonly CastableZoneCard[] = [];
+
+function buildCastableZoneCards(
+  playState: ServerInfo_PlayState | undefined,
+  localPlayerId: number | undefined,
+  zones: { [zoneName: string]: Enriched.ZoneEntry } | undefined,
+): readonly CastableZoneCard[] {
+  if (!playState || localPlayerId == null || !zones) {
+    return EMPTY_CASTABLE;
+  }
+  const found = new Map<string, CastableZoneCard>();
+  for (const p of playState.permissions) {
+    if (p.cardPlayerId !== localPlayerId || p.cardId < 0) {
+      continue;
+    }
+    if (p.zone !== ZoneName.EXILE && p.zone !== ZoneName.GRAVE) {
+      continue;
+    }
+    const card = zones[p.zone]?.byId[p.cardId];
+    if (!card) {
+      continue;
+    }
+    const key = `${p.zone}:${p.cardId}`;
+    // proto2 enum: an unset field reads as the first value, so ask whether the server set it
+    const reason = isFieldSet(p, ServerInfo_PlayPermissionSchema.field.reason) ? p.reason : undefined;
+    const earlier = found.get(key);
+    if (!earlier || (earlier.reason === undefined && reason !== undefined)) {
+      found.set(key, { zoneName: p.zone, cardId: p.cardId, reason, card });
+    }
+  }
+  return found.size ? [...found.values()] : EMPTY_CASTABLE;
+}
+
+const castableEqual = (a: readonly CastableZoneCard[], b: readonly CastableZoneCard[]): boolean =>
+  a.length === b.length &&
+  a.every((c, i) => c.zoneName === b[i].zoneName && c.cardId === b[i].cardId && c.reason === b[i].reason && c.card === b[i].card);
+
+const selectCastableZoneCards = lruMemoize(buildCastableZoneCards, { resultEqualityCheck: castableEqual });
+
 const selectPlaymat = lruMemoize(playmatFromParams, { maxSize: 32, resultEqualityCheck: dequal });
 
 function playmatOf(player: Enriched.PlayerEntry | undefined): Playmat | null {
@@ -181,6 +237,12 @@ export const Selectors = {
 
   getLocalPlayerId: ({ games }: State, gameId: number): number | undefined =>
     games.games[gameId]?.localPlayerId,
+
+  getCastableZoneCards: ({ games }: State, gameId: number): readonly CastableZoneCard[] => {
+    const game = games.games[gameId];
+    const local = game?.players[game.localPlayerId];
+    return selectCastableZoneCards(local?.properties.playState, game?.localPlayerId, local?.zones);
+  },
 
   getLocalPlayer: (state: State, gameId: number): Enriched.PlayerEntry | undefined => {
     const game = state.games.games[gameId];
