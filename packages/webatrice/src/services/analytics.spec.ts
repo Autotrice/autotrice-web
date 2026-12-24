@@ -36,6 +36,35 @@ describe('analytics', () => {
       expect(window.dataLayer?.some(entry => Array.isArray(entry) && entry[0] === 'js')).toBe(true);
     });
 
+    describe.each([
+      ['Do Not Track', 'doNotTrack', '1'],
+      ['Global Privacy Control', 'globalPrivacyControl', true],
+    ])('when the browser sends %s', (_label, prop, value) => {
+      afterEach(() => {
+        delete (navigator as any)[prop];
+      });
+
+      it('does not load analytics even though a key is set', () => {
+        Object.defineProperty(navigator, prop, { value, configurable: true });
+        setKey('G-C62JKV3X8Q');
+
+        initAnalytics();
+
+        expect(window.gtag).toBeUndefined();
+        expect(gtagScripts()).toHaveLength(0);
+      });
+    });
+
+    it('still loads when DNT is explicitly 0', () => {
+      Object.defineProperty(navigator, 'doNotTrack', { value: '0', configurable: true });
+      setKey('G-C62JKV3X8Q');
+
+      initAnalytics();
+      delete (navigator as any).doNotTrack;
+
+      expect(typeof window.gtag).toBe('function');
+    });
+
     it('no-ops when no key is set (empty string)', () => {
       setKey('');
 

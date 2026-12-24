@@ -42,7 +42,6 @@ export function useEditUser(onDone: () => void): EditUser {
     setProfile({
       email: userInfo.email ?? '',
       country: (userInfo.country ?? '').toUpperCase(),
-      realName: userInfo.realName ?? '',
     });
   }, server.Types.GET_USER_INFO);
 
@@ -62,7 +61,7 @@ export function useEditUser(onDone: () => void): EditUser {
     };
   }, [webClient]);
 
-  const submit = ({ email, country, realName, passwordCheck }: EditUserFormValues) => {
+  const submit = ({ email, country, passwordCheck }: EditUserFormValues) => {
     if (!profile || pending) {
       return;
     }
@@ -74,7 +73,7 @@ export function useEditUser(onDone: () => void): EditUser {
     setPending(true);
     setError(null);
     webClient.request.session.accountEdit(
-      { realName, country: country.toLowerCase(), ...emailEdit },
+      { country: country.toLowerCase(), ...emailEdit },
       () => {
         if (!request.isCurrent(requestId)) {
           return;

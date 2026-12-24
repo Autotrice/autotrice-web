@@ -30,7 +30,7 @@ const EditUserForm = ({ profile, supportsPasswordHash, pending, error, submit, h
   const values = useMemo(
     () => ({ ...profile, passwordCheck: '' }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- profile is rebuilt every render; key on its fields
-    [profile.email, profile.country, profile.realName],
+    [profile.email, profile.country],
   );
 
   const { control, handleSubmit, watch, formState: { isSubmitted } } = useForm<EditUserFormValues>({
@@ -77,19 +77,6 @@ const EditUserForm = ({ profile, supportsPasswordHash, pending, error, submit, h
         control={control}
         render={({ field }) => (
           <CountryDropdown value={field.value} onChange={field.onChange} onBlur={field.onBlur} name={field.name} />
-        )}
-      />
-      <Controller
-        name="realName"
-        control={control}
-        render={({ field, fieldState }) => (
-          <InputField
-            {...field}
-            label={t('Common.label.realName')}
-            autoComplete="name"
-            error={fieldState.error?.message}
-            touched={fieldState.isTouched || isSubmitted}
-          />
         )}
       />
       {error && <Typography color="error" role="alert">{error}</Typography>}
