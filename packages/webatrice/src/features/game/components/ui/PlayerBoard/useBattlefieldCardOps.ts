@@ -67,6 +67,8 @@ export interface UseBattlefieldCardOpsArgs {
    * server (tap for mana taps them itself); those are left out of setTapped.
    */
   onTapCards?: (cards: readonly BattlefieldCardViewModel[]) => readonly string[] | void;
+  /** Called with the cards being untapped, so a pending pop-out can be closed before the late answer re-taps. */
+  onUntapCards?: (cards: readonly BattlefieldCardViewModel[]) => void;
 }
 
 export interface BattlefieldCardOps {
@@ -128,6 +130,7 @@ export function useBattlefieldCardOps({
   startAttach,
   startArrow,
   onTapCards,
+  onUntapCards,
 }: UseBattlefieldCardOpsArgs): BattlefieldCardActions {
   const {
     openAnnotationPrompt, openPTPrompt, openCardCounterPrompt, openAddCountersPrompt, openMoveXFromTopPrompt, openTokenCountPrompt,
@@ -175,6 +178,10 @@ export function useBattlefieldCardOps({
             const group = targetCards.filter((c) => Boolean(c.tapped) === tapped);
             if (cardIdsOf(group).length === 0) {
               continue;
+            }
+            if (tapped) {
+              // Untapping: close any pending pop-out so a late server answer cannot re-tap.
+              onUntapCards?.(group);
             }
             const byServer = new Set(
               tapped ? [] : (onTapCards?.(group.filter((c) => Number.isFinite(Number(c.id)))) || []),

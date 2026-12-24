@@ -468,6 +468,20 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
       cardCommands,
     ],
   );
+  const onUntapCards = useCallback(
+    (untappedCards: readonly BattlefieldCardViewModel[]): void => {
+      if (!radialGestures || !isSelf || readOnly) {
+        return;
+      }
+      for (const c of untappedCards) {
+        const id = Number(c.id);
+        if (Number.isFinite(id)) {
+          radialGestures.closeOwnMenu({ playerId, zone: ZoneName.TABLE, cardId: id });
+        }
+      }
+    },
+    [radialGestures, isSelf, readOnly, playerId],
+  );
   const { registerResolver } = useClientStackResolver();
   useEffect(() => {
     if (!isSelf) {
@@ -517,6 +531,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     startAttach,
     startArrow: startTableArrow,
     onTapCards,
+    onUntapCards,
   });
   const handOps = useHandCardOps({ cards: zones.hand.cards, selection, cardMetaByName, zoneCommands, setSelection });
   // Displayed counts mirror Cockatrice desktop: read straight from the
