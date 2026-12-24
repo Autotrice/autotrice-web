@@ -123,7 +123,8 @@ export function useDeckMigration() {
   const root = useAppSelector(server.Selectors.getBackendDecks)?.root;
   const isConnected = useAppSelector(server.Selectors.getIsConnected);
   const userLevel = useAppSelector(server.Selectors.getUser)?.userLevel ?? 0;
-  const canStoreDecks = isConnected && (userLevel & ServerInfo_User_UserLevelFlag.IsRegistered) !== 0;
+  // A guest's decks go to this browser's guest deck store (Sockatrice routes the deck commands there).
+  const canStoreDecks = isConnected && ((userLevel & ServerInfo_User_UserLevelFlag.IsRegistered) !== 0 || webClient.localDecks != null);
 
   const [stage, setStage] = useState<MigrationStage>('source');
   const [sources, setSources] = useState<ClassifiedSources | null>(null);

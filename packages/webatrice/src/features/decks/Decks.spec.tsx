@@ -16,10 +16,11 @@ import { useNavigate } from 'react-router-dom';
 
 import { ShortcutProvider } from '@app/feature-widgets/shortcuts';
 
-import { renderWithProviders, connected31State, connectedState, disconnectedState } from '../../__test-utils__';
+import { createMockWebClient, renderWithProviders, connected31State, connectedState, disconnectedState } from '../../__test-utils__';
 import { testI18n } from '../../__test-utils__/renderWithProviders';
 import Decks from './Decks';
 import decksText from './Decks.i18n.json';
+import { GuestDecksNotice } from './components/list/DeckListStates';
 import { DECK_DRAG_TYPE } from './components/list/DeckTile';
 import toolbarText from './components/list/DeckGridToolbar.i18n.json';
 import type { DecksLocationState } from './deckShortcuts';
@@ -852,5 +853,55 @@ describe('Decks drag to folder', () => {
 
     dropOnFolder('Cube', dragDeck('Delta'));
     expect(screen.queryByText('2 selected')).toBeNull();
+  });
+});
+
+describe('Decks for a guest (decks kept in this browser)', () => {
+  const storage = create(Response_DeckListSchema, {
+    root: create(ServerInfo_DeckStorage_FolderSchema, {
+      items: [
+        create(ServerInfo_DeckStorage_TreeItemSchema, {
+          id: 2_000_000_001, name: 'Burn', file: create(ServerInfo_DeckStorage_FileSchema, { creationTime: 1 }),
+        }),
+      ],
+    }),
+  });
+
+  function renderGuest(localDecks: unknown = {}) {
+    const webClient = createMockWebClient();
+    Object.assign(webClient, { localDecks });
+    const rendered = renderWithProviders(<Decks />, { preloadedState: connected31State, webClient: webClient as never });
+    act(() => {
+      rendered.store.dispatch(server.Actions.backendDecks({ deckList: storage }));
+    });
+    return rendered;
+  }
+
+  it('says the decks live only in this browser, with export as the backup', () => {
+    renderGuest();
+    const notice = screen.getByTestId('guest-decks-notice');
+    expect(notice).toHaveTextContent('Decks.guest.title');
+    // jsdom has no IndexedDB, so the page says the decks last only for this tab.
+    expect(notice).toHaveTextContent('Decks.guest.memory');
+  });
+
+  it('names clearing site data and other devices when the browser keeps the decks', () => {
+    renderWithProviders(<GuestDecksNotice />);
+    expect(screen.getByTestId('guest-decks-notice')).toHaveTextContent('Decks.guest.body');
+  });
+
+  it('hides history, sharing and public decks, keeping download', () => {
+    renderGuest();
+    fireEvent.click(screen.getByRole('button', { name: 'DeckActionsMenu.more' }));
+    expect(screen.getByRole('menuitem', { name: 'DeckActionsMenu.download' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'DeckActionsMenu.history' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: 'DeckActionsMenu.share' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: /DeckActionsMenu.make/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /DeckShareLinks.open/ })).toBeNull();
+  });
+
+  it('shows no guest notice for a session using server storage', () => {
+    renderGuest(null);
+    expect(screen.queryByTestId('guest-decks-notice')).toBeNull();
   });
 });

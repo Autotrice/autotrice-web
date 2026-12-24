@@ -19,7 +19,13 @@ const invalidated = new Set<string>();
 const listeners = new Set<(scope: string, deckId: number) => void>();
 const key = (scope: string, deckId: number) => JSON.stringify([scope, deckId]);
 
+/** Guest decks live in this browser whatever the server or guest name, so they share one summary scope. */
+export const GUEST_DECK_SUMMARY_SCOPE = JSON.stringify(['guest-decks']);
+
 export function deckSummaryScope(state: RootState, client: WebClient): string | null {
+  if (client.localDecks) {
+    return server.Selectors.getIsConnected(state) ? GUEST_DECK_SUMMARY_SCOPE : null;
+  }
   const host = recentDeckScope(client.socket?.connectedEndpoint);
   const user = server.Selectors.getUser(state)?.name;
   return server.Selectors.getIsConnected(state) && host && user ? JSON.stringify([host, user]) : null;
