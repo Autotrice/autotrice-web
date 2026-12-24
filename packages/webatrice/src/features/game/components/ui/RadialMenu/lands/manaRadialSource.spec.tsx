@@ -32,7 +32,7 @@ function setup(extra: Partial<ManaRadialSourceArgs> = {}) {
   const landOnCommit = vi.fn();
   const source = createManaRadialSource({
     cardFor: (r) => board.find((c) => Number(c.id) === r.cardId),
-    landRadialMana: { provider, step, onCommit: landOnCommit },
+    landRadialMana: { provider, step, sole: () => null, onCommit: landOnCommit },
     lastServerMana: { cardId: '5', cardName: 'Sol Ring' },
     undoServerMana,
     canUndo: true,
