@@ -17,13 +17,12 @@ test('edit profile and change password, then log in with the new password', asyn
 
   await page.getByRole('button', { name: /^edit$/i }).click();
   const edit = page.getByRole('dialog', { name: /edit user profile/i });
-  await edit.getByLabel(/real name/i).fill('E2E Tester');
+  await expect(edit.getByLabel(/real name/i)).toHaveCount(0);
   await edit.getByLabel(/^email$/i).fill(`${user.username}@example.com`);
   await edit.getByLabel(/current password/i).fill(user.password);
   await edit.getByRole('button', { name: /^ok$/i }).click();
   await expect(page.getByText('User information updated.')).toBeVisible();
   await expect(edit).toBeHidden();
-  await expect(page.getByText('Real Name: E2E Tester')).toBeVisible();
 
   const newPassword = 'password456';
   await page.getByRole('button', { name: /change password/i }).click();
