@@ -17,13 +17,12 @@ const FILE_ERROR_KEYS = {
 export type IconPickerResult = boolean | void | Promise<boolean | void>;
 
 export interface IconPickerProps {
-  /** Currently active image source (empty falls back to the built-in Cockatrice logo). */
+  /** Currently active image source (empty falls back to the built-in icon). */
   previewSrc: string;
   disabled?: boolean;
   canReset: boolean;
   busy?: boolean;
   error?: string | null;
-  statusLabel?: string;
   resetLabel?: string;
   labelId?: string;
   onPickFile: (payload: { dataUrl: string; pngBytes: Uint8Array }) => IconPickerResult;
@@ -37,7 +36,6 @@ export default function IconPicker({
   canReset,
   busy = false,
   error = null,
-  statusLabel,
   resetLabel,
   labelId,
   onPickFile,
@@ -133,8 +131,6 @@ export default function IconPicker({
           </div>
           <span className="text-[11px] text-text-muted">{t('IconPicker.previewCard')}</span>
         </div>
-
-        {statusLabel && <span className="text-[12px] text-text-muted">{statusLabel}</span>}
       </div>
 
       <div className="flex flex-wrap items-center gap-2">

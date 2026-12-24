@@ -28,7 +28,7 @@ export const aboutSection: SettingsSection = {
           id: 'recentCommits',
           labelKey: 'SettingsAbout.recentCommits.label',
           descriptionKey: 'SettingsAbout.recentCommits.description',
-          control: { kind: 'custom', component: RecentCommitsControl },
+          control: { kind: 'custom', component: RecentCommitsControl, layout: 'block' },
         },
       ],
     },

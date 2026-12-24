@@ -55,7 +55,7 @@ Full rationale lives in [Autotrice `docs/rules-design-approach.md`](https://gith
 ### 5. Non-blocking board layout
 
 - Commander is designed for 3+ player pods (including the 3+ player focus/spotlight layout).
-- Persistent status and action banners (`CommanderReturnBanner`, `HandSizeBanner`, `CombatBar`, `UndoResolveBanner`, `ServerPromptBanner`) sit in the docked bottom tray so they do not cover the battlefield.
+- Persistent status and action banners (`CommanderReturnBanner`, `CombatBar`, `UndoResolveBanner`, `ServerPromptBanner`) sit in the docked bottom tray so they do not cover the battlefield.
 - Interactive pickers and overlays (`ServerPromptDialog`, `FloatingPromptStack`, `CastManaDialog`, draggable `SharedStackPanel`) are non-modal floating panels shown only when needed (and responder-only for prompts), keeping manual board actions reachable underneath.
 - Phase/step offers and prompts appear only when something relevant applies or the player has set a stop for that phase; stops never block the active player from advancing.
 

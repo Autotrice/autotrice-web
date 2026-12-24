@@ -17,7 +17,7 @@ import { usePlayerSeatContext } from './PlayerSeatContext';
  */
 export default function MobileSelectionActionBar() {
   const { t } = useTranslation();
-  const { isCompact, isCoarsePointer, setDockDrawerOpen, openDock } = useGameViewportContext();
+  const { isCompact, isCoarsePointer, setDockDrawerOpen, openDock, dockInsetPx } = useGameViewportContext();
   const { setHoveredCard, showCardInfo, openBigPreview } = useCardPreviewActions();
   const {
     battlefieldDisplayList,
@@ -108,6 +108,8 @@ export default function MobileSelectionActionBar() {
       aria-label={t('MobileSelectionActionBar.label')}
       data-testid="mobile-selection-bar"
       onPointerDown={(e) => e.stopPropagation()}
+      // On docked layouts keep the bar inside the board column so it never covers the dock's Leave button (#732).
+      style={dockInsetPx && dockInsetPx > 0 ? { right: `${dockInsetPx + 8}px` } : undefined}
       className={cx(
         'fixed inset-x-2 bottom-2 z-[310] flex items-center gap-1.5 overflow-x-auto',
         'rounded-xl border border-border-strong bg-bg-surface/95 px-2.5 py-1.5 shadow-glow backdrop-blur-md',

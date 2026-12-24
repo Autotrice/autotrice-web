@@ -14,6 +14,7 @@ export interface ScryfallCard {
   collector_number?: string;
   image_uris?: { small?: string; normal?: string; large?: string };
   oracle_text?: string;
+  artist?: string;
   legalities?: Record<string, string>;
   /** Present on multi-faced cards (transform, modal_dfc,
    *  reversible_card, split, adventure, flip). Front-face is [0],
@@ -28,6 +29,7 @@ export interface ScryfallCard {
     power?: string;
     toughness?: string;
     oracle_text?: string;
+    artist?: string;
     image_uris?: { small?: string; normal?: string };
   }>;
   all_parts?: Array<{

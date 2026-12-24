@@ -43,6 +43,19 @@ function renderPicker() {
   return { ...utils, picker };
 }
 
+/** The server's valid-targets snapshot a spell's targeting pick carries; a free-form pick has none. */
+const spellTargets = (min: number, max: number, keys: { cards?: string[]; players?: string[] } = {}): ValidTargets => ({
+  cardKeys: new Set(keys.cards ?? []),
+  unknownCardKeys: new Set(),
+  playerKeys: new Set(keys.players ?? []),
+  wardCostsByCardKey: new Map(),
+  minTargets: min,
+  maxTargets: max,
+  promptText: '',
+  targetZones: [ZoneName.TABLE],
+  allowDuplicateTargets: false,
+});
+
 const arrow = (startCardId: number, target: object, startZone: string = ZoneName.TABLE) =>
   [1, { startPlayerId: 1, startZone, startCardId, ...target, arrowColor: ArrowColor.RED, deleteInPhase: Phase.FirstMain }];
 
@@ -314,7 +327,7 @@ describe('usePendingTarget', () => {
   it('clearPicked deletes only outgoing arrows from the active source and resets picked to 0', () => {
     const { picker, game, store } = renderPicker();
     act(() => {
-      picker().startArrow(BOLT, undefined, { min: 2, max: 3 });
+      picker().startArrow(BOLT, undefined, { min: 2, max: 3 }, spellTargets(2, 3, { cards: ['2-table-21'] }));
       picker().pick({ kind: 'card', playerId: 2, zone: ZoneName.TABLE, cardId: 21 });
       // Server echoes the arrow for card 21, plus an unrelated arrow from card 99.
       store.dispatch(games.Actions.arrowCreated({
@@ -378,7 +391,7 @@ describe('usePendingTarget', () => {
           },
         } as never,
       }));
-      picker().startArrow(BOLT, undefined, { min: 1, max: 1 });
+      picker().startArrow(BOLT, undefined, { min: 1, max: 1 }, spellTargets(1, 1, { cards: ['2-table-21'] }));
     });
 
     expect(picker().pending).toMatchObject({ kind: 'arrow', picked: 1 });
@@ -407,7 +420,7 @@ describe('usePendingTarget', () => {
   it('ignores rapid duplicate clicks before the server echoes createArrow', () => {
     const { picker, game, store } = renderPicker();
     const target = cardElement(2, ZoneName.TABLE, 21);
-    act(() => picker().startArrow(BOLT, undefined, { min: 1, max: 3 }));
+    act(() => picker().startArrow(BOLT, undefined, { min: 1, max: 3 }, spellTargets(1, 3, { cards: ['2-table-21'] })));
 
     fireEvent.click(target);
     fireEvent.click(target);
@@ -483,11 +496,42 @@ describe('usePendingTarget', () => {
     expect(game.deleteArrow).not.toHaveBeenCalled();
   });
 
+  it('a free-form pick with no spell targets draws another arrow to an already-targeted card', () => {
+    const { picker, game, store } = renderPicker();
+    act(() => {
+      store.dispatch(games.Actions.arrowCreated({
+        gameId: 1,
+        playerId: 1,
+        data: {
+          arrowInfo: {
+            id: 601,
+            startPlayerId: 1,
+            startZone: ZoneName.TABLE,
+            startCardId: 10,
+            targetPlayerId: 2,
+            targetZone: ZoneName.TABLE,
+            targetCardId: 21,
+          },
+        } as never,
+      }));
+      picker().startArrow(BOLT);
+    });
+    expect(picker().pending).toMatchObject({ kind: 'arrow', picked: 0 });
+
+    fireEvent.click(cardElement(2, ZoneName.TABLE, 21));
+
+    expect(game.deleteArrow).not.toHaveBeenCalled();
+    expect(vi.mocked(game.createArrow).mock.calls).toEqual([
+      arrow(10, { targetPlayerId: 2, targetZone: ZoneName.TABLE, targetCardId: 21 }),
+    ]);
+    expect(picker().pending).toBeNull();
+  });
+
   it('tracks and toggles off a player target using player arrowTargetKey', () => {
     const { picker, game, store } = renderPicker();
     const life = addElement({ 'data-arrow-target-kind': 'player', 'data-arrow-target-player-id': '2' });
     act(() => {
-      picker().startArrow(BOLT, undefined, { min: 1, max: 2 });
+      picker().startArrow(BOLT, undefined, { min: 1, max: 2 }, spellTargets(1, 2, { players: ['player:2'] }));
     });
 
     fireEvent.click(life);

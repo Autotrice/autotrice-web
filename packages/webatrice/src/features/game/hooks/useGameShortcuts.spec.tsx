@@ -84,6 +84,7 @@ import {
   type SeatShortcutRegistry,
 } from '../components/ui/SeatShortcutsContext';
 import { useGameShortcuts } from './useGameShortcuts';
+import { getHandSizeHoldRestoreRequests } from './handSizeHoldStore';
 
 interface SetupOpts {
   started?: boolean;
@@ -95,6 +96,8 @@ interface SetupOpts {
   tableCards?: ReturnType<typeof makeCard>[];
   deckCount?: number;
   handCount?: number;
+  /** The server holds the local player's turn at cleanup for a hand over the limit. */
+  handSizeHold?: boolean;
   seatShortcuts?: SeatShortcutRegistry;
 }
 
@@ -110,6 +113,7 @@ function setup(opts: SetupOpts = {}) {
     tableCards = [],
     deckCount = 40,
     handCount = 0,
+    handSizeHold = false,
     seatShortcuts = createSeatShortcutRegistry(),
   } = opts;
 
@@ -136,6 +140,9 @@ function setup(opts: SetupOpts = {}) {
       }),
     },
   });
+  if (handSizeHold) {
+    game.handSizeAlert = { playerId: localPlayerId, count: 9, limit: 7, timeReceived: 1000 };
+  }
   const gamesState: GamesState = {
     games: { 1: { ...game, info: { ...game.info, gameId: 1 } } },
     pings: {},
@@ -277,6 +284,17 @@ describe('useGameShortcuts', () => {
 
     expect(webClient.request.game.drawCards).toHaveBeenCalledWith(1, { number: 1 }, expect.anything());
     expect(webClient.request.game.nextTurn).toHaveBeenCalledWith(1);
+  });
+
+  it('does not send nextTurn again while the local player is held at cleanup, and restores the dialog', () => {
+    const before = getHandSizeHoldRestoreRequests(1);
+    const { webClient } = setup({ handSizeHold: true });
+
+    fire('game.endTurn');
+    fire('game.endTurn');
+
+    expect(webClient.request.game.nextTurn).not.toHaveBeenCalled();
+    expect(getHandSizeHoldRestoreRequests(1)).toBe(before + 2);
   });
 
   it('still sends the draw and warns when the library is empty', () => {

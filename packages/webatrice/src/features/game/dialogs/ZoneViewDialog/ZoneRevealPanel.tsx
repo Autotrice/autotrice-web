@@ -14,6 +14,7 @@ import { CARD_WIDTH } from '../../components/ui/SeatCard/cardSize';
 import { PanelResizeHandle } from '../shared/PanelResizeHandle';
 import { cardPanelWidth, readCardWidthPx, useFloatingPanelGeometry } from '../shared/useFloatingPanelGeometry';
 import { ZoneCardCell } from '../shared/ZoneCardCell';
+import { isSelectAllKey } from '../../utils/selection';
 import type { LibraryViewMove } from './libraryMoves';
 
 type HandCard = { id: string; name: string; scryfallId: string };
@@ -42,6 +43,8 @@ export interface ZoneRevealPanelProps {
     card: HandCard,
   ) => void;
   onClearSelection?: () => void;
+  /** Ctrl/Cmd+A inside the view: select every card shown. Omit for a read-only view. */
+  onSelectAll?: () => void;
   dropRef?: Ref<HTMLDivElement>;
   /** IDs of cards currently mid-drag from the dialog. Rendered at
    *  opacity 0 so the drag ghost is the only visible copy. */
@@ -85,6 +88,7 @@ export default function ZoneRevealPanel({
   onCardPointerDown,
   onCardClick,
   onClearSelection,
+  onSelectAll,
   dropRef,
   draggingCardIds,
   cardInteraction,
@@ -136,6 +140,14 @@ export default function ZoneRevealPanel({
       <div
         role="dialog"
         aria-label={title}
+        onKeyDown={(e) => {
+          if (isSelectAllKey(e)) {
+            // Never the board's select-all behind a view, even when this one is read only.
+            e.preventDefault();
+            e.stopPropagation();
+            onSelectAll?.();
+          }
+        }}
         ref={(el) => {
           panelRef.current = el;
           setRef(dropRef, el);

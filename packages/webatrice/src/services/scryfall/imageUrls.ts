@@ -1,9 +1,16 @@
 import { ScryfallImageSize } from '@autotrice/data';
 
 import { cleanScryfallName, isScryfallId, scryfallCardUrl } from './client';
+import cardBackUrl from './cardback.svg?inline';
 import { peekNameImageId, requestNameImage } from './nameImages';
 
-export const CARD_BACK_URL = 'https://backs.scryfall.io/normal/0/a/0aeebaf5-8c7d-4636-9e82-8c27447861f7.jpg';
+/**
+ * Cockatrice's own card back (GPL-2.0), bundled so no third-party artwork or logo is hot-linked.
+ * Imported inline (a data URL inside the JS bundle) rather than as a separate hashed asset: the
+ * service worker does not precache SVG assets, so an offline player, or a deploy that changed the
+ * file, showed a broken hand/library image until the card back was fetched again.
+ */
+export const CARD_BACK_URL: string = cardBackUrl;
 
 /** A transparent 1x1 gif, drawn while a card's picture is still being looked up by name. */
 export const PENDING_CARD_IMAGE_URL = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
@@ -58,11 +65,6 @@ export function getScryfallUrl(
     return getScryfallUrlByName(card.name, size);
   }
   return null;
-}
-
-export function getScryfallSymbolUrl(symbol: string): string {
-  const inner = /^\{[^}]+\}$/.test(symbol) ? symbol.slice(1, -1) : symbol;
-  return `https://svgs.scryfall.io/card-symbols/${inner.replace(/\//g, '')}.svg`;
 }
 
 export function getScryfallUrlByIdOrExactName(

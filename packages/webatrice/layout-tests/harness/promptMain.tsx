@@ -2,7 +2,9 @@ import '../../src/polyfills';
 
 import { Suspense } from 'react';
 import { create } from '@bufbuild/protobuf';
-import { ServerInfo_Prompt_Kind, ServerInfo_PromptSchema } from '@autotrice/sockatrice/generated';
+import {
+  ServerInfo_CardCounterSchema, ServerInfo_CardSchema, ServerInfo_Prompt_Kind, ServerInfo_PromptSchema,
+} from '@autotrice/sockatrice/generated';
 import { createRoot } from 'react-dom/client';
 import { StyledEngineProvider } from '@mui/material/styles';
 
@@ -21,7 +23,19 @@ import '../../src/index.css';
 // A server prompt with `options` PICK_MODE choices (default 300), mounted on its own so the pinned-footer
 // layout can be measured without the rest of the game UI.
 const count = Number(new URLSearchParams(window.location.search).get('options') ?? 300);
-const game = buildLayoutGame({ players: 2, spectator: false });
+const venture = new URLSearchParams(window.location.search).get('prompt') === 'venture';
+const game = buildLayoutGame({ players: 2, spectator: false, commander: venture });
+if (venture) {
+  // PREVIEW ONLY: the local player is in Arena (room 5); the server offers Archives and Catacombs next.
+  const cmd = game.players[1].zones.command;
+  const card = create(ServerInfo_CardSchema, {
+    id: 901, name: 'Undercity', providerId: '',
+    counterList: [create(ServerInfo_CardCounterSchema, { id: 1, value: 5, counterType: 'room' })],
+  });
+  cmd.byId[901] = card;
+  cmd.order = [...cmd.order, 901];
+  cmd.cardCount = cmd.order.length;
+}
 game.serverPrompt = {
   prompt: create(ServerInfo_PromptSchema, {
     promptId: 7,
@@ -31,8 +45,13 @@ game.serverPrompt = {
     min: 1,
     max: 1,
     sourceCardName: 'Layout Check',
-    text: 'Choose a creature type',
-    options: Array.from({ length: count }, (_, index) => ({ label: `Type ${index}` })),
+    text: venture ? 'Venture into the Undercity' : 'Choose a creature type',
+    options: venture
+      ? [
+        { label: 'Archives \u2014 Draw a card.', group: 'dungeon:undercity' },
+        { label: 'Catacombs \u2014 Create a 4/1 black Skeleton creature token with menace.', group: 'dungeon:undercity' },
+      ]
+      : Array.from({ length: count }, (_, index) => ({ label: `Type ${index}` })),
   }),
   timeReceived: Date.now(),
 };

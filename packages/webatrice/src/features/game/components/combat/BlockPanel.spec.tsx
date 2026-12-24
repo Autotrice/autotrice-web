@@ -16,7 +16,7 @@ vi.mock('../../../../services/cards/catalog/lookup', async () =>
 const SPEC: SeatGameSpec = {
   localPlayerId: 1,
   seats: [
-    { playerId: 1, name: 'Alice', table: [makeCard({ id: 7, name: 'Wall', pt: '0/4' })] },
+    { playerId: 1, name: 'Alice', table: [makeCard({ id: 7, name: 'Wall', pt: '0/4' }), makeCard({ id: 11, name: 'Rat', pt: '1/1' })] },
     { playerId: 2, name: 'Bob', table: [
       makeCard({ id: 3, name: 'Atraxa', pt: '4/4' }),
       makeCard({ id: 4, name: 'Bear', pt: '2/2' }),
@@ -80,25 +80,87 @@ describe('BlockPanel', () => {
 
   it('sums the power of unblocked attacks', () => {
     renderPanel([atk(3, 1), atk(4, 1, [{ playerId: 1, cardId: 7 }])]);
-    expect(screen.getByTestId('block-taking')).toHaveTextContent('Taking 4 if nothing changes');
+    expect(screen.getByTestId('block-taking')).toHaveTextContent('Taking 4');
   });
 
   it('tracks a P/T change made after the combat started', () => {
     const game = renderPanel([atk(3, 1)]);
     expect(screen.getByTestId('block-row-pick')).toHaveTextContent('4 power');
-    expect(screen.getByTestId('block-taking')).toHaveTextContent('Taking 4 if nothing changes');
+    expect(screen.getByTestId('block-taking')).toHaveTextContent('Taking 4');
     act(() => {
       game.store.dispatch(games.Actions.cardFieldsUpdated({
         gameId: 1, playerId: 2, zoneName: 'table', cardId: 3, fields: { pt: '6/6' },
       }));
     });
     expect(screen.getByTestId('block-row-pick')).toHaveTextContent('6 power');
-    expect(screen.getByTestId('block-taking')).toHaveTextContent('Taking 6 if nothing changes');
+    expect(screen.getByTestId('block-taking')).toHaveTextContent('Taking 6');
   });
 
   it('says so when some power is unknown', () => {
     renderPanel([atk(3, 1), atk(5, 1)]);
-    expect(screen.getByTestId('block-taking')).toHaveTextContent('Taking at least 4');
+    expect(screen.getByTestId('block-taking')).toHaveTextContent('Taking 4+');
+  });
+
+  it('keeps help, summary and rows compact: one non-wrapping row per attacker, the hint as an icon tooltip', () => {
+    renderPanel([atk(3, 1, [{ playerId: 1, cardId: 7 }]), atk(4, 1)]);
+    expect(screen.getByTestId('block-taking')).toHaveAttribute('title', 'Taking 2 if nothing changes');
+    expect(screen.getByTestId('block-hint')).toHaveAttribute(
+      'aria-label', 'Pick an attacker, then click your creature (or select creatures first, then pick)',
+    );
+    for (const row of screen.getAllByTestId('block-row')) {
+      expect(row).toHaveClass('flex-nowrap');
+    }
+    expect(screen.getByTestId('block-blocker-chip').parentElement).toHaveAttribute('title', 'Wall');
+    expect(screen.getByTestId('block-rows')).toHaveClass('overflow-y-auto');
+    expect(screen.queryByText('Attacks on you')).not.toBeInTheDocument();
+    fireEvent.click(screen.getAllByTestId('block-row-pick')[1]);
+    expect(screen.getByTestId('block-hint')).toHaveAttribute('aria-label', 'Click one of your creatures to block Bear');
+  });
+
+  it('collapses extra blockers into a +N menu where each one is still removable', () => {
+    const game = renderPanel([atk(3, 1, [{ playerId: 1, cardId: 7 }, { playerId: 1, cardId: 11 }])]);
+    expect(screen.getAllByTestId('block-blocker-chip')).toHaveLength(1);
+    const more = screen.getByTestId('block-blockers-more');
+    expect(more).toHaveTextContent('+1');
+    fireEvent.click(more);
+    const items = screen.getAllByRole('menuitem');
+    expect(items.map((i) => i.textContent)).toEqual(['Remove blocker Wall', 'Remove blocker Rat']);
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    fireEvent.click(more);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove blocker Rat' }));
+    expect(game.declareBlocker).toHaveBeenCalledWith(1, expect.objectContaining({ cardId: 11 }));
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  it('closes the blockers menu when the list drops to one blocker while it is open', () => {
+    const game = renderPanel([atk(3, 1, [{ playerId: 1, cardId: 7 }, { playerId: 1, cardId: 11 }])]);
+    fireEvent.click(screen.getByTestId('block-blockers-more'));
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+    act(() => {
+      game.store.dispatch(games.Actions.combatChanged({
+        gameId: 1,
+        combat: create(ServerInfo_CombatSchema, { attackersConfirmed: true, attack: [atk(3, 1, [{ playerId: 1, cardId: 7 }])] }),
+      }));
+    });
+    expect(screen.queryByTestId('block-blockers-more')).not.toBeInTheDocument();
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  it('opens the hint as a popover on click, closing on Escape and on an outside click', async () => {
+    renderPanel([atk(3, 1)]);
+    const hint = 'Pick an attacker, then click your creature (or select creatures first, then pick)';
+    fireEvent.click(screen.getByTestId('block-hint'));
+    expect(screen.getByTestId('block-hint-text')).toHaveTextContent(hint);
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    expect(screen.queryByTestId('block-hint-text')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('block-hint'));
+    expect(screen.getByTestId('block-hint-text')).toBeInTheDocument();
+    await act(async () => {
+      await new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
+    });
+    fireEvent.mouseDown(document.body);
+    expect(screen.queryByTestId('block-hint-text')).not.toBeInTheDocument();
   });
 
   it('picks an attack row and unpicks it on a second click', () => {

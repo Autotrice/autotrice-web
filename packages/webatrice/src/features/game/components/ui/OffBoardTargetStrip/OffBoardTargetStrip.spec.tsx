@@ -9,6 +9,7 @@ import { createPendingPointerStore } from '../../../hooks/pendingPointerStore';
 import type { OffBoardTargetGroup } from '../../../hooks/useOffBoardTargets';
 import type { PendingTarget, PendingTargetPicker } from '../../../hooks/usePendingTarget';
 import { makeCardKey } from '../../../utils/CardRegistry/CardRegistryContext';
+import DigRevealDialog from '../../../dialogs/DigRevealDialog/DigRevealDialog';
 import { createCardPreviewStore } from '../CardPreviewContext';
 import { GameIdProvider } from '../GameIdContext';
 import { PendingTargetProvider } from '../PendingTargetContext';
@@ -109,7 +110,7 @@ function renderStrip(opts: { withArrowTo?: { playerId: number; zone: string; car
   const view = renderWithProviders(
     <GameIdProvider value={1}>
       <PendingTargetProvider value={picker}>
-        <OffBoardTargetStrip pick={PICK} groups={GROUPS} onClose={onClose} />
+        <OffBoardTargetStrip pick={PICK} groups={GROUPS} onClose={onClose} resetKey="k" />
       </PendingTargetProvider>
     </GameIdProvider>,
     { preloadedState, previewStore },
@@ -117,7 +118,58 @@ function renderStrip(opts: { withArrowTo?: { playerId: number; zone: string; car
   return { ...view, picker, previewStore, onClose };
 }
 
+describe('OffBoardTargetStrip layering', () => {
+  it('does not hide a dig reveal once its groups are empty (no phantom layer, no stray chip)', () => {
+    const preloadedState = buildSeatGameState({
+      localPlayerId: 1,
+      seats: [{ playerId: 1, name: 'Alice' }, { playerId: 2, name: 'Bob' }],
+    });
+    preloadedState.games.games[1].digReveal = {
+      playerId: 2, cards: [{ id: 1, name: 'Forest', providerId: '' }], foundId: 1, foundZone: 'hand', timeReceived: 0,
+    };
+    const tree = (groups: OffBoardTargetGroup[]) => (
+      <GameIdProvider value={1}>
+        <PendingTargetProvider value={pickerStub()}>
+          <DigRevealDialog />
+          <OffBoardTargetStrip pick={PICK} groups={groups} onClose={vi.fn()} resetKey="k" />
+        </PendingTargetProvider>
+      </GameIdProvider>
+    );
+    const { rerender } = renderWithProviders(tree(GROUPS), { preloadedState, previewStore: createCardPreviewStore() });
+    expect(screen.getByTestId('dig-reveal-dialog').parentElement).toHaveStyle({ display: 'none' });
+    expect(screen.getAllByTestId('popup-minimised-chip')).toHaveLength(1);
+
+    rerender(tree([]));
+    expect(screen.queryByTestId('offboard-target-strip')).toBeNull();
+    expect(screen.getByTestId('dig-reveal-dialog').parentElement).not.toHaveStyle({ display: 'none' });
+    expect(screen.queryByTestId('popup-minimised-chip')).toBeNull();
+  });
+});
+
 describe('OffBoardTargetStrip', () => {
+  it('renders as a dialog portalled outside the render container, titled with the count', () => {
+    const { container } = renderStrip();
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toBe(screen.getByTestId('offboard-target-strip'));
+    expect(container).not.toContainElement(dialog);
+    expect(dialog).toHaveTextContent('OffBoardTargetStrip.title');
+  });
+
+  it('View board minimises to a chip, the board-side pick still works, and the chip restores', () => {
+    const { picker } = renderStrip();
+    fireEvent.click(screen.getByRole('button', { name: 'MinimisablePopup.viewBoard' }));
+    expect(screen.getByTestId('offboard-target-strip').parentElement).toHaveStyle({ display: 'none' });
+    const chip = screen.getByTestId('popup-minimised-chip');
+    expect(chip).toHaveTextContent('OffBoardTargetStrip.chip');
+    fireEvent.click(chip);
+    expect(screen.queryByTestId('popup-minimised-chip')).toBeNull();
+    expect(screen.getByTestId('offboard-target-strip').parentElement).not.toHaveStyle({ display: 'none' });
+    fireEvent.click(screen.getByTestId(`offboard-target-card-${makeCardKey(2, ZoneName.EXILE, 20)}`));
+    expect(picker.pick).toHaveBeenCalledWith({
+      kind: 'card', playerId: 2, zone: ZoneName.EXILE, cardId: 20,
+    });
+  });
+
   it('renders group headers, card tiles, unknown badge, and calls pick on click', () => {
     const { picker, previewStore, onClose } = renderStrip();
 

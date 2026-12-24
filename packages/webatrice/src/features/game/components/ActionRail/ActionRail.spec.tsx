@@ -19,10 +19,8 @@ import ServerPromptDialog from '../../dialogs/ServerPromptDialog/ServerPromptDia
 import { GameIdProvider } from '../ui/GameIdContext';
 import { GameReadOnlyProvider } from '../ui/GameReadOnlyContext';
 import { PendingTargetProvider } from '../ui/PendingTargetContext';
-import ManaChoiceDialog from '../ui/PlayerBoard/ManaChoiceDialog';
 import ManaUndoPill from '../ui/PlayerBoard/ManaUndoPill';
 import PayCostDialog from '../ui/PlayerBoard/PayCostDialog';
-import TapAbilityChoiceDialog from '../ui/PlayerBoard/TapAbilityChoiceDialog';
 import ActionRail from './ActionRail';
 import { DecisionDockItem, DecisionDockProvider } from './DecisionDock';
 
@@ -203,11 +201,35 @@ const PAY_PLAN: GameCommands.PayCostPlan = {
   adjustments: [],
 };
 
+/** Stands in for a floating question that owns the dock slot and counts its queue. */
+function QueuedChoice({ count }: { count: number }) {
+  return (
+    <DecisionDockItem order={0} pendingCount={count} playerInitiated>
+      <span data-testid="mana-choice-dialog" />
+    </DecisionDockItem>
+  );
+}
+
 describe('ActionRail', () => {
   it('has no items in either slot when nothing is pending (zero height via CSS)', () => {
     renderRail({ combat: false, readOnly: true });
     expect(primary().children).toHaveLength(0);
     expect(screen.getByTestId('action-rail-secondary').children).toHaveLength(0);
+  });
+
+  it('floats over the board: absolute, content-width and never a flex sibling taking board space', () => {
+    renderRail({ combat: true });
+    const rail = screen.getByTestId('action-rail');
+    expect(rail).toHaveClass('absolute', 'pointer-events-none', 'w-max');
+    expect(rail).not.toHaveClass('shrink-0');
+    expect(rail).not.toHaveClass('w-full');
+    expect(rail.className).not.toMatch(/(^|\s)(relative|static)(\s|$)/);
+  });
+
+  it('renders nothing in either slot when empty', () => {
+    renderRail({ combat: false, readOnly: true });
+    expect(screen.getByTestId('action-rail-primary')).toBeEmptyDOMElement();
+    expect(screen.getByTestId('action-rail-secondary')).toBeEmptyDOMElement();
   });
 
   it('shows combat controls in the primary slot', () => {
@@ -222,7 +244,7 @@ describe('ActionRail', () => {
     expect(primary().children).toHaveLength(1);
     a.unmount();
     renderRail({ combat: true, prompt: 'self' });
-    expect(screen.getByTestId('action-rail-answering')).toBeInTheDocument();
+    expect(screen.queryByTestId('action-rail-answering')).not.toBeInTheDocument();
     expect(screen.queryByTestId('combat-bar')).not.toBeInTheDocument();
   });
 
@@ -248,6 +270,33 @@ describe('ActionRail', () => {
     expect(primary().children).toHaveLength(2);
   });
 
+  it('keeps a docked decision clickable inside the pointer-events-none rail', () => {
+    const onClick = vi.fn();
+    renderRail({
+      extra: (
+        <DecisionDockItem>
+          <button type="button" data-testid="decision-button" onClick={onClick}>Answer</button>
+        </DecisionDockItem>
+      ),
+    });
+    const button = screen.getByTestId('decision-button');
+    fireEvent.click(button);
+    expect(onClick).toHaveBeenCalledTimes(1);
+    // pointer-events inherits: the nearest ancestor that sets it must be auto, not the rail's none.
+    const rail = screen.getByTestId('action-rail');
+    expect(rail).toHaveClass('pointer-events-none');
+    let node: HTMLElement | null = button;
+    let nearest = '';
+    while (node && node !== rail) {
+      nearest = /pointer-events-(auto|none)/.exec(node.className)?.[0] ?? '';
+      if (nearest) {
+        break;
+      }
+      node = node.parentElement;
+    }
+    expect(nearest).toBe('pointer-events-auto');
+  });
+
   it('shows a single docked decision without a waiting indicator', () => {
     renderRail({ decisions: [{ label: 'only' }] });
     expect(screen.getByTestId('decision-only')).toBeInTheDocument();
@@ -266,13 +315,7 @@ describe('ActionRail', () => {
       extra: (
         <>
           <PayCostDialog cardName="Swords" plan={PAY_PLAN} onConfirm={vi.fn()} onCancel={vi.fn()} />
-          <ManaChoiceDialog
-            choice={{ cardId: '10', cardName: 'Hallowed Fountain', options: ['W', 'U'], amount: 1 }}
-            remainingCount={2}
-            onChoose={vi.fn()}
-            onDismiss={vi.fn()}
-            onDismissAll={vi.fn()}
-          />
+          <QueuedChoice count={2} />
         </>
       ),
     });
@@ -283,13 +326,7 @@ describe('ActionRail', () => {
 
   describe('Undo mana pill (#630)', () => {
     const manaChoice = (
-      <ManaChoiceDialog
-        choice={{ cardId: '10', cardName: 'Ornithopter of Paradise', options: ['W', 'U', 'B', 'R', 'G'], amount: 1 }}
-        remainingCount={1}
-        onChoose={vi.fn()}
-        onDismiss={vi.fn()}
-        onDismissAll={vi.fn()}
-      />
+      <QueuedChoice count={1} />
     );
     const pill = <ManaUndoPill cardName="Sol Ring" onUndo={vi.fn()} />;
 
@@ -329,38 +366,61 @@ describe('ActionRail', () => {
 
     it('is not counted behind an open server prompt', () => {
       renderRail({ prompt: 'self', extra: pill });
-      expect(screen.getByTestId('action-rail-answering')).toBeInTheDocument();
+      expect(screen.queryByTestId('action-rail-answering')).not.toBeInTheDocument();
       expect(screen.queryByTestId('action-rail-waiting')).not.toBeInTheDocument();
     });
   });
 
   it('counts a queued server-triggered dialog behind an open server prompt too', () => {
-    renderRail({ prompt: 'self', decisions: [{ label: 'reveal', order: 5, interactive: false, pendingCount: 3 }] });
-    expect(screen.getByTestId('action-rail-answering')).toBeInTheDocument();
+    renderRail({
+      prompt: 'self',
+      extra: <ServerPromptDialog />,
+      decisions: [{ label: 'reveal', order: 5, interactive: false, pendingCount: 3 }],
+    });
+    expect(screen.queryByTestId('action-rail-answering')).not.toBeInTheDocument();
     expect(screen.queryByTestId('decision-reveal')).not.toBeInTheDocument();
-    expect(screen.getByTestId('action-rail-waiting')).toBeInTheDocument();
+    expect(screen.getByTestId('server-prompt-waiting')).toHaveAttribute('data-count', '3');
+    expect(screen.queryByTestId('action-rail-waiting')).not.toBeInTheDocument();
   });
 
   it('makes the server prompt the single primary decision and queues non-player-initiated docked decisions behind it', () => {
-    renderRail({ prompt: 'self', decisions: [{ label: 'a' }, { label: 'b' }] });
-    expect(screen.getByTestId('action-rail-answering')).toBeInTheDocument();
+    renderRail({ prompt: 'self', extra: <ServerPromptDialog />, decisions: [{ label: 'a' }, { label: 'b' }] });
+    expect(screen.queryByTestId('action-rail-answering')).not.toBeInTheDocument();
     expect(screen.queryByTestId('decision-a')).not.toBeInTheDocument();
     expect(screen.queryByTestId('decision-b')).not.toBeInTheDocument();
-    expect(screen.getByTestId('action-rail-waiting')).toHaveTextContent('ActionRail.moreWaiting');
+    expect(screen.getByTestId('server-prompt-waiting')).toHaveTextContent('+2 waiting');
+    expect(screen.queryByTestId('action-rail-waiting')).not.toBeInTheDocument();
+  });
+
+  it('keeps the waiting count in the rail when the local prompt pop-up is not there to carry it', () => {
+    renderRail({ prompt: 'other', decisions: [{ label: 'a', order: 0 }, { label: 'b', order: 1 }] });
+    expect(screen.getByTestId('action-rail-waiting')).toHaveAttribute('data-count', '2');
+  });
+
+  it('shows the countdown and waiting count on the minimised prompt chip', () => {
+    renderRail({
+      prompt: 'self',
+      extra: <ServerPromptDialog />,
+      decisions: [{ label: 'a', order: 0, interactive: false, pendingCount: 2 }],
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'MinimisablePopup.viewBoard' }));
+    expect(screen.getByTestId('popup-chip-detail')).toHaveTextContent('+2 waiting');
+    expect(screen.queryByTestId('action-rail-answering')).not.toBeInTheDocument();
   });
 
   it('keeps player-initiated decisions visible alongside an open server prompt while queued items wait', () => {
     renderRail({
       prompt: 'self',
+      extra: <ServerPromptDialog />,
       decisions: [
         { label: 'reveal', order: 0, interactive: false },
         { label: 'tap', order: 1, playerInitiated: true },
       ],
     });
-    expect(screen.getByTestId('action-rail-answering')).toBeInTheDocument();
+    expect(screen.queryByTestId('action-rail-answering')).not.toBeInTheDocument();
     expect(within(screen.getByTestId('decision-dock')).getByTestId('decision-tap')).toBeInTheDocument();
     expect(screen.queryByTestId('decision-reveal')).not.toBeInTheDocument();
-    expect(screen.getByTestId('action-rail-waiting')).toHaveTextContent('ActionRail.moreWaiting');
+    expect(screen.getByTestId('server-prompt-waiting')).toHaveTextContent('+1 waiting');
 
     cleanup();
     renderRail({
@@ -387,87 +447,6 @@ describe('ActionRail', () => {
     expect(screen.getByTestId('server-prompt-banner')).toBeInTheDocument();
     expect(screen.queryByTestId('decision-mana')).not.toBeInTheDocument();
     expect(screen.queryByTestId('action-rail-waiting')).not.toBeInTheDocument();
-  });
-
-  it('keeps ManaChoiceDialog visible and answerable when opened while an UNLESS_PAY server prompt is open', () => {
-    const onChoose = vi.fn();
-    const onDismiss = vi.fn();
-    const { webClient } = renderRail({
-      prompt: 'self',
-      promptKind: ServerInfo_Prompt_Kind.UNLESS_PAY,
-      promptText: 'Pay 1, or opponent draws a card?',
-      extra: (
-        <>
-          <ServerPromptDialog />
-          <ManaChoiceDialog
-            choice={{ cardId: '10', cardName: 'Hallowed Fountain', options: ['W', 'U'], amount: 1 }}
-            remainingCount={1}
-            onChoose={onChoose}
-            onDismiss={onDismiss}
-            onDismissAll={vi.fn()}
-          />
-        </>
-      ),
-    });
-
-    expect(screen.getByTestId('server-prompt-unless-pay')).toBeInTheDocument();
-    expect(screen.getByTestId('action-rail-answering')).toBeInTheDocument();
-    const dock = screen.getByTestId('decision-dock');
-    expect(within(dock).getByTestId('mana-choice-dialog')).toBeInTheDocument();
-    expect(screen.queryByTestId('action-rail-waiting')).not.toBeInTheDocument();
-
-    fireEvent.click(within(dock).getByRole('button', { name: 'Blue' }));
-    expect(onChoose).toHaveBeenCalledWith('U');
-
-    fireEvent.keyDown(window, { key: 'w' });
-    expect(onChoose).toHaveBeenCalledWith('W');
-
-    fireEvent.keyDown(window, { key: 'Escape' });
-    expect(onDismiss).toHaveBeenCalledTimes(1);
-    expect(webClient.request.game.promptResponse).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Pay 1' }));
-    expect(webClient.request.game.promptResponse).toHaveBeenCalledWith(1, { promptId: 7, option: [0] });
-  });
-
-  it('keeps TapAbilityChoiceDialog visible and answerable when opened while a server prompt is open', () => {
-    const onChoose = vi.fn();
-    renderRail({
-      prompt: 'self',
-      promptKind: ServerInfo_Prompt_Kind.UNLESS_PAY,
-      promptText: 'Pay 1, or opponent draws a card?',
-      extra: (
-        <>
-          <ServerPromptDialog />
-          <TapAbilityChoiceDialog
-            choice={{
-              cardId: 42,
-              cardName: 'Test Keeper',
-              abilities: [{
-                index: 0,
-                text: 'Add {G}.',
-                cost: 'T',
-                isManaAbility: false,
-                isCycling: false,
-                zone: 'table',
-                abilityKey: '',
-                automated: true,
-                reason: '',
-              }],
-            }}
-            remainingCount={1}
-            onChoose={onChoose}
-            onDismiss={vi.fn()}
-            onDismissAll={vi.fn()}
-          />
-        </>
-      ),
-    });
-
-    const dock = screen.getByTestId('decision-dock');
-    expect(within(dock).getByTestId('tap-ability-choice-dialog')).toBeInTheDocument();
-    fireEvent.click(within(dock).getByText('Add {G}.'));
-    expect(onChoose).toHaveBeenCalledWith(0);
   });
 
   it('shows a multi-target pick with Done disabled below the minimum and Clear disabled at zero', () => {
@@ -737,6 +716,73 @@ describe('ActionRail', () => {
       );
 
       expect(screen.getByTestId('offboard-target-strip')).toBeInTheDocument();
+    });
+
+    it('renders the pop-up outside the rail; View board minimises it to a chip and the chip restores it', () => {
+      renderRail({ seats, pending: pickWithTargets(50, [makeCardKey(1, ZoneName.GRAVE, 10)]) });
+      const dialog = screen.getByRole('dialog');
+      expect(dialog).toHaveAttribute('data-testid', 'offboard-target-strip');
+      expect(screen.getByTestId('action-rail')).not.toContainElement(dialog);
+      expect(dialog).toHaveTextContent('OffBoardTargetStrip.title');
+
+      fireEvent.click(screen.getByRole('button', { name: 'MinimisablePopup.viewBoard' }));
+      expect(dialog.parentElement).toHaveStyle({ display: 'none' });
+      const chip = screen.getByTestId('popup-minimised-chip');
+      expect(chip).toHaveTextContent('OffBoardTargetStrip.chip');
+      // The pick is still active: the rail's bar and toggle remain.
+      expect(screen.getByTestId('target-pick-bar')).toBeInTheDocument();
+
+      fireEvent.click(chip);
+      expect(screen.queryByTestId('popup-minimised-chip')).toBeNull();
+      expect(dialog.parentElement).not.toHaveStyle({ display: 'none' });
+    });
+
+    it('opens the pop-up again when the same source is aimed anew after minimising', () => {
+      const preloadedState = buildSeatGameState({ localPlayerId: 1, seats });
+      const tree = (picker: ReturnType<typeof pickerStub>) => (
+        <GameIdProvider value={1}>
+          <GameReadOnlyProvider value={false}>
+            <PendingTargetProvider value={picker}>
+              <DecisionDockProvider>
+                <ActionRail />
+              </DecisionDockProvider>
+            </PendingTargetProvider>
+          </GameReadOnlyProvider>
+        </GameIdProvider>
+      );
+      const aim = () => pickerStub(pickWithTargets(50, [makeCardKey(1, ZoneName.GRAVE, 10)]));
+      const { rerender } = renderWithProviders(tree(aim()), { preloadedState, webClient: createMockWebClient() });
+      fireEvent.click(screen.getByRole('button', { name: 'MinimisablePopup.viewBoard' }));
+      expect(screen.getByTestId('popup-minimised-chip')).toBeInTheDocument();
+
+      rerender(tree(aim()));
+      expect(screen.queryByTestId('popup-minimised-chip')).toBeNull();
+      expect(screen.getByTestId('offboard-target-strip')).toBeVisible();
+    });
+
+    it('removes the pop-up and its chip when the pick ends', () => {
+      const preloadedState = buildSeatGameState({ localPlayerId: 1, seats });
+      const tree = (picker: ReturnType<typeof pickerStub>) => (
+        <GameIdProvider value={1}>
+          <GameReadOnlyProvider value={false}>
+            <PendingTargetProvider value={picker}>
+              <DecisionDockProvider>
+                <ActionRail />
+              </DecisionDockProvider>
+            </PendingTargetProvider>
+          </GameReadOnlyProvider>
+        </GameIdProvider>
+      );
+      const { rerender } = renderWithProviders(
+        tree(pickerStub(pickWithTargets(50, [makeCardKey(1, ZoneName.GRAVE, 10)]))),
+        { preloadedState, webClient: createMockWebClient() },
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'MinimisablePopup.viewBoard' }));
+      expect(screen.getByTestId('popup-minimised-chip')).toBeInTheDocument();
+
+      rerender(tree(pickerStub(null)));
+      expect(screen.queryByTestId('offboard-target-strip')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('popup-minimised-chip')).toBeNull();
     });
   });
 });

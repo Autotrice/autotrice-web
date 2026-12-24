@@ -60,6 +60,11 @@ vi.mock('dexie', () => {
   return { default: FakeDexie, __esModule: true };
 });
 
+// jsdom has no canvas: without this, everything that draws (the seasonal snow, for one) logs "Not implemented".
+if (typeof HTMLCanvasElement !== 'undefined') {
+  HTMLCanvasElement.prototype.getContext = (() => null) as typeof HTMLCanvasElement.prototype.getContext;
+}
+
 // See .github/instructions/webatrice-testing.instructions.md#mocking-footguns.
 afterEach(() => {
   vi.clearAllMocks();

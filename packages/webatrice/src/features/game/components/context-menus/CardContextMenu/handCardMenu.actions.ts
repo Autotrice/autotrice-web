@@ -2,6 +2,7 @@
 import { ZoneName, type ZoneNameValue } from '@autotrice/sockatrice';
 import type { TFunction } from 'i18next';
 
+import type { LookupCardFace } from '../../../../../services/cards/catalog/types';
 import type { SeatCardMenuState } from '../../../hooks/dialogs/gameDialogs.types';
 import type { SeatSelection } from '../../../hooks/useSeatSelection';
 import { makeCardKey, parseCardKey } from '../../../utils/CardRegistry/CardRegistryContext';
@@ -22,12 +23,14 @@ import type {
 import { COMMAND_ZONE } from '../../ui/GameBoardCell/useCommanderCommands';
 import { moveSelectedCards } from '../../ui/PlayerBoard/selectionMoves';
 import type { ContextMenuItem, MenuShortcutFor } from '../ContextMenu/ContextMenu';
+import { isAdventureSpellFace, metaForFace } from './castFaces';
 import { buildHandOrZoneCardMenu } from './handCardMenu.model';
 
 export interface PlayCardMeta extends PlayedCardMeta, CardPlacementMeta {
   typeLine: string;
   text?: string;
-  faces?: readonly { text?: string }[];
+  layout?: string;
+  faces?: readonly LookupCardFace[];
   /** The card's colour identity codes (W/U/B/R/G), used by Copy. */
   colors?: readonly string[];
 }
@@ -50,12 +53,20 @@ export function playCardMove(
     faceDown?: boolean;
     playToStack?: boolean;
     fromStack?: boolean;
-    /** Face the card is cast or played as; omitted plays the front face. */
+    /** Face the card is cast or played as; omitted plays the front face. From the stack: the face it was cast as. */
     activeFace?: string;
     /** The card's name: a basic land is a land by name when its metadata has not loaded. */
     cardName?: string;
   } = {},
 ): { card: SeatMoveCard; to: SeatMoveDestination } {
+  if (options.fromStack) {
+    // The server keeps the face of a card that is already on the stack, so the move needs no activeFace.
+    const castMeta = options.faceDown ? meta : metaForFace(meta, activeFace, options.cardName ?? '');
+    const resolved = playFrontCardMove(cardId, castMeta, options);
+    return resolved.to.zone === ZoneName.GRAVE && activeFace && isAdventureSpellFace(castMeta)
+      ? { ...resolved, to: { zone: ZoneName.EXILE, index: 'end' } }
+      : resolved;
+  }
   const move = playFrontCardMove(cardId, meta, options);
   if (!activeFace || options.faceDown || move.to.zone === ZoneName.GRAVE) {
     return move;

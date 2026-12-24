@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import type { DrawFlight } from './useDrawFlights';
 import { useTranslation } from 'react-i18next';
@@ -19,17 +20,18 @@ import { useSharedStackActive } from '../SharedStack/SharedStackContext';
 import StackColumn from '../StackColumn/StackColumn';
 import type { PlayerCardViewModel } from './playerBoard.types';
 import PendingTargetArrows from './PendingTargetArrows';
-import ManaChoiceDialog from './ManaChoiceDialog';
 import ManaUndoPill from './ManaUndoPill';
-import TapAbilityChoiceDialog from './TapAbilityChoiceDialog';
 import SagaOffersBanner from './SagaOffersBanner';
+import HandSizeHoldDialog from './HandSizeHoldDialog';
 import LandSearchBanner from './LandSearchBanner';
 import MobileSelectionActionBar from './MobileSelectionActionBar';
 import PermanentActionBar from './PermanentActionBar';
 import { PlayerSeatProvider } from './PlayerSeatContext';
 import SeatDragGhostCards from './SeatDragGhostCards';
+import { useSeatChoiceDecisions } from './seatChoiceDecisions';
 import { usePlayerSeat, type PlayerSeatProps } from './usePlayerSeat';
 import { useGameReadOnly } from '../GameReadOnlyContext';
+import { useRadialActivationMode } from '../RadialMenu/activation/RadialGestureContext';
 import { MARQUEE_BORDER, MARQUEE_FILL } from '../seatColors/seatColors';
 
 function PlayerBoard(props: PlayerSeatProps) {
@@ -38,10 +40,13 @@ function PlayerBoard(props: PlayerSeatProps) {
   const trayHost = useBoardTrayHost();
   const sharedStack = useSharedStackActive();
   const readOnly = useGameReadOnly();
+  // Only left-click opens a card's pop-out from a plain click; in every other mode the rail pill stays the visible route.
+  const radialOnClick = useRadialActivationMode() === 'leftClick';
   const {
     DRAW_ANIMATION_MS,
     activeManaChoice,
     activeTapAbilityChoice,
+    battlefieldDisplayList,
     boxRef,
     cardMetaByName,
     chooseManaColor,
@@ -72,6 +77,31 @@ function PlayerBoard(props: PlayerSeatProps) {
     seatPending,
     undoServerMana,
   } = controller;
+
+  const manaHandlers = useMemo(() => ({
+    onChoose: chooseManaColor,
+    onUnpick: unpickManaColor,
+    onChooseX: chooseManaX,
+    onChooseSacrifice: chooseSacrifice,
+    onChooseSpend: chooseSpend,
+    onDismiss: dismissManaChoice,
+    onDismissAll: dismissAllManaChoices,
+  }), [
+    chooseManaColor, unpickManaColor, chooseManaX, chooseSacrifice, chooseSpend, dismissManaChoice,
+    dismissAllManaChoices,
+  ]);
+  const tapAbilityHandlers = useMemo(() => ({
+    onChoose: chooseTapAbility,
+    onDismiss: dismissTapAbilityChoice,
+    onDismissAll: dismissAllTapAbilityChoices,
+  }), [chooseTapAbility, dismissTapAbilityChoice, dismissAllTapAbilityChoices]);
+  // Mana choices and tap-ability questions are asked in a pop-out on the card, in every activation mode.
+  useSeatChoiceDecisions({
+    enabled: isSelf && !readOnly,
+    playerId,
+    mana: { choice: activeManaChoice, remaining: pendingManaChoiceCount, handlers: manaHandlers },
+    tapAbility: { choice: activeTapAbilityChoice, remaining: pendingTapAbilityChoiceCount, handlers: tapAbilityHandlers },
+  });
 
   return (
     <PlayerSeatProvider value={controller}>
@@ -166,35 +196,18 @@ function PlayerBoard(props: PlayerSeatProps) {
 
         <PermanentActionBar />
 
-        {/* The undo entry sits with the mana choice surface: the dialog wins the
-          dock while a choice is open, and the pill takes over once it closes. */}
-        {isSelf && !readOnly && lastServerMana && (
+        {/* Undo lives in the tapped card's pop-out. The pill stays wherever a click on the card cannot offer it: the
+          radial menu is not in left-click mode, the card has left the battlefield (a sacrificed Treasure), or another
+          seat owns it (the pop-out only serves this seat's own cards). It sits with the mana choice
+          surface: the dialog wins the dock while a choice is open, and the pill takes over once it closes. */}
+        {isSelf && !readOnly && lastServerMana
+        && !(radialOnClick && battlefieldDisplayList.some(
+          (c) => c.id === lastServerMana.cardId && (c.ownerPlayerId ?? playerId) === playerId,
+        )) && (
           <ManaUndoPill cardName={lastServerMana.cardName} onUndo={undoServerMana} />
         )}
 
-        {activeManaChoice && (
-          <ManaChoiceDialog
-            choice={activeManaChoice}
-            remainingCount={pendingManaChoiceCount}
-            onChoose={chooseManaColor}
-            onUnpick={unpickManaColor}
-            onChooseX={chooseManaX}
-            onChooseSacrifice={chooseSacrifice}
-            onChooseSpend={chooseSpend}
-            onDismiss={dismissManaChoice}
-            onDismissAll={dismissAllManaChoices}
-          />
-        )}
-
-        {activeTapAbilityChoice && (
-          <TapAbilityChoiceDialog
-            choice={activeTapAbilityChoice}
-            remainingCount={pendingTapAbilityChoiceCount}
-            onChoose={chooseTapAbility}
-            onDismiss={dismissTapAbilityChoice}
-            onDismissAll={dismissAllTapAbilityChoices}
-          />
-        )}
+        {isSelf && <HandSizeHoldDialog />}
 
         <SagaOffersBanner
           transforms={saga.transforms}

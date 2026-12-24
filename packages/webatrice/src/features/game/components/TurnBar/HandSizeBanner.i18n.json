@@ -1,7 +1,0 @@
-{
-  "HandSizeBanner": {
-    "label": "Hand size reminder",
-    "discard": "End step: discard {discardCount, plural, one {1 card} other {# cards}} ({count}/7 in hand)",
-    "dismiss": "Dismiss hand size reminder"
-  }
-}

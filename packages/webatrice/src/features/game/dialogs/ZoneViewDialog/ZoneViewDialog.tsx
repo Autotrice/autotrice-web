@@ -2,10 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useForkRef } from '@mui/material/utils';
 import { ZoneName, isBuiltinZone } from '@autotrice/sockatrice';
+import { games } from '@autotrice/data';
 import { useWebClient } from '@autotrice/data/react';
 
 import { usePreference, useSettings } from '@app/hooks';
+import { lookupCard } from '@app/services';
+import { useAppSelector } from '@app/store';
 
+import { graveCastFaceNames, supportsActiveFace } from '../../components/context-menus/CardContextMenu/castFaces';
 import { useCanActFor } from '../../components/ui/CardVisualStateContext';
 import { useGameReadOnly } from '../../components/ui/GameReadOnlyContext';
 import { useManaCastGate } from '../../components/ui/ManaCastGateContext';
@@ -35,7 +39,7 @@ import {
   type SeatZone,
 } from '../../hooks/seatDropPlan';
 import { makeCardKey } from '../../utils/CardRegistry/CardRegistryContext';
-import { EMPTY_SELECTION } from '../../utils/selection';
+import { EMPTY_SELECTION, applySelectionClick } from '../../utils/selection';
 import ZoneRevealPanel from './ZoneRevealPanel';
 import ZoneViewPanel, { type ZoneViewCardScope } from './ZoneViewPanel';
 import { useZoneViewDialog } from './useZoneViewDialog';
@@ -85,6 +89,11 @@ function ZoneViewDialog({ view, handleClose }: ZoneViewDialogProps) {
   const invertVerticalCoordinate = settings?.invertVerticalCoordinate ?? false;
   const webClient = useWebClient();
   const manaCastGate = useManaCastGate();
+  // The graveyard card menu lists the faces a card can be cast as (PileCardMenu).
+  const menuOffersFaces = useAppSelector((state) => {
+    const info = gameId != null ? games.Selectors.getGame(state, gameId)?.info : undefined;
+    return zoneName === ZoneName.GRAVE && supportsActiveFace(info?.rulesCapabilities);
+  });
   const viewKey = `${view.numberCards ?? -1}:${view.isReversed ?? false}`;
   const shown = useRef({ viewKey, count: cards.length });
   useEffect(() => {
@@ -163,30 +172,15 @@ function ZoneViewDialog({ view, handleClose }: ZoneViewDialogProps) {
     cardId: string,
     modifiers: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean },
   ) => {
-    if (modifiers.shiftKey && cards.length > 0) {
-      const ids = cards.map((c) => c.id);
-      const anchor = selectionAnchorRef.current ?? ids.find((id) => selectedIds.has(id)) ?? cardId;
-      const from = ids.indexOf(anchor);
-      const to = ids.indexOf(cardId);
-      if (to >= 0) {
-        const [lo, hi] = from < 0 ? [to, to] : [Math.min(from, to), Math.max(from, to)];
-        setSelectedIds(new Set(ids.slice(lo, hi + 1)));
-      }
-      return;
-    }
-    if (modifiers.ctrlKey || modifiers.metaKey) {
-      selectionAnchorRef.current = cardId;
-      const next = new Set(selectedIds);
-      if (next.has(cardId)) {
-        next.delete(cardId);
-      } else {
-        next.add(cardId);
-      }
-      setSelectedIds(next);
-      return;
-    }
-    selectionAnchorRef.current = cardId;
-    setSelectedIds(new Set([cardId]));
+    const result = applySelectionClick(
+      cards.map((c) => c.id),
+      selectedIds,
+      selectionAnchorRef.current,
+      cardId,
+      { shift: modifiers.shiftKey, toggle: modifiers.ctrlKey || modifiers.metaKey },
+    );
+    selectionAnchorRef.current = result.anchor;
+    setSelectedIds(result.ids);
   };
 
   const onOrderedCardPointerDown = !readOnly && isLocal && seatZone != null
@@ -234,7 +228,7 @@ function ZoneViewDialog({ view, handleClose }: ZoneViewDialogProps) {
   // than card id, so it keeps its own move controls.
   const onCardDoubleClick = !readOnly && isLocal && canActFor(playerId)
     && doubleClickToPlay && zoneName !== ZoneName.DECK
-    ? (card: { id: string; name: string }) => {
+    ? (card: { id: string; name: string }, at: { x: number; y: number }, scope: ZoneViewCardScope) => {
       if (gameId == null || isTargetingStackLocked(gameId)) {
         return;
       }
@@ -254,14 +248,28 @@ function ZoneViewDialog({ view, handleClose }: ZoneViewDialogProps) {
           playToStack,
         });
       };
-      if (manaCastGate) {
-        manaCastGate.gateCardPlay(
-          { startPlayerId: playerId, startZone: zoneName, cardId, cardName: card.name, faceDown: false },
-          run,
-        );
-      } else {
-        run();
+      const play = () => {
+        if (manaCastGate) {
+          manaCastGate.gateCardPlay(
+            { startPlayerId: playerId, startZone: zoneName, cardId, cardName: card.name, faceDown: false },
+            run,
+          );
+        } else {
+          run();
+        }
+      };
+      if (!menuOffersFaces) {
+        play();
+        return;
       }
+      // A card with several castable faces is not played as its front face unasked: its menu lists the faces.
+      void lookupCard(card.name).catch(() => undefined).then((meta) => {
+        if (graveCastFaceNames(meta).length > 0) {
+          onCardContextMenu?.(at, card, scope);
+        } else {
+          play();
+        }
+      });
     }
     : undefined;
 
@@ -348,6 +356,7 @@ function ZoneViewDialog({ view, handleClose }: ZoneViewDialogProps) {
           setSelectedIds(new Set());
           selectionAnchorRef.current = null;
         } : undefined}
+        onSelectAll={!readOnly && isLocal ? () => setSelectedIds(new Set(cards.map((c) => c.id))) : undefined}
         dropRef={panelDropRef}
         draggingCardIds={draggingCardIds}
         cardInteraction={orderedCardProps}
