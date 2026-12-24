@@ -191,6 +191,23 @@ describe('useLogin', () => {
     expect(call.hashedPassword).toBe('hp');
   });
 
+  it('a guest login sends no saved hash and leaves the saved credentials alone', () => {
+    const { result, webClient, store, hostsUpdate } = setup(disconnectedState);
+    const host = makeHost({ id: 3, hashedPassword: 'hp', remember: true } as any);
+
+    act(() => {
+      result.current.handleLogin({ userName: 'visitor', password: '', remember: false, guest: true, selectedHost: host } as any);
+    });
+    const call = vi.mocked(webClient.request.authentication.login).mock.calls[0][0];
+    expect(call).toMatchObject({ userName: 'visitor', password: '' });
+    expect(call.hashedPassword).toBeUndefined();
+
+    act(() => {
+      store.dispatch(server.Actions.loginSuccessful({ options: {} as any }));
+    });
+    expect(hostsUpdate).not.toHaveBeenCalled();
+  });
+
   it('RESET_PASSWORD_REQUESTED closes the request dialog and opens the reset dialog', () => {
     const { result, store } = setup(disconnectedState);
 

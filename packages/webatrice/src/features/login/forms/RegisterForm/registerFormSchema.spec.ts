@@ -18,25 +18,27 @@ const baseValues = (overrides: Partial<RegisterFormValues> = {}): RegisterFormVa
     ...overrides,
   }) as RegisterFormValues;
 
-describe('buildRegisterFormSchema — email not required', () => {
+const valid = (overrides: Partial<RegisterFormValues> = {}) => baseValues({ email: 'a@b.com', emailConfirm: 'a@b.com', ...overrides });
+
+describe('buildRegisterFormSchema', () => {
   const schema = buildRegisterFormSchema(t, false);
 
   test('accepts a valid payload', () => {
-    expect(schema.safeParse(baseValues()).success).toBe(true);
+    expect(schema.safeParse(valid()).success).toBe(true);
   });
 
   test('rejects an empty userName', () => {
-    const result = schema.safeParse(baseValues({ userName: '' }));
+    const result = schema.safeParse(valid({ userName: '' }));
     expect(result.success).toBe(false);
   });
 
   test('rejects a password shorter than 8 chars', () => {
-    const result = schema.safeParse(baseValues({ password: 'short', passwordConfirm: 'short' }));
+    const result = schema.safeParse(valid({ password: 'short', passwordConfirm: 'short' }));
     expect(result.success).toBe(false);
   });
 
   test('rejects mismatched password confirmation', () => {
-    const result = schema.safeParse(baseValues({ passwordConfirm: 'different1' }));
+    const result = schema.safeParse(valid({ passwordConfirm: 'different1' }));
     expect(result.success).toBe(false);
     if (!result.success) {
       expect(result.error.issues.some((i) => i.path.includes('passwordConfirm'))).toBe(true);
@@ -44,53 +46,40 @@ describe('buildRegisterFormSchema — email not required', () => {
   });
 
   test('rejects a missing selectedHost', () => {
-    const result = schema.safeParse(baseValues({ selectedHost: undefined as any }));
+    const result = schema.safeParse(valid({ selectedHost: undefined as any }));
     expect(result.success).toBe(false);
   });
 
-  test('allows empty email when email is not required', () => {
-    expect(schema.safeParse(baseValues({ email: '', emailConfirm: '' })).success).toBe(true);
+  test('requires an email, with the generic required message', () => {
+    const result = schema.safeParse(baseValues({ email: '', emailConfirm: '' }));
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues.find((i) => i.path.includes('email'))?.message).toBe('Common.validation.required');
+    }
   });
 
-  test('rejects a malformed email even before the server marks email as required', () => {
-    const result = schema.safeParse(baseValues({ email: 'not-an-email', emailConfirm: 'not-an-email' }));
+  test('treats a whitespace-only email as blank', () => {
+    expect(schema.safeParse(baseValues({ email: '  ', emailConfirm: ' ' })).success).toBe(false);
+  });
+
+  test('rejects a malformed email', () => {
+    const result = schema.safeParse(valid({ email: 'not-an-email', emailConfirm: 'not-an-email' }));
     expect(result.success).toBe(false);
     if (!result.success) {
       expect(result.error.issues.some((i) => i.path.includes('email'))).toBe(true);
     }
   });
 
-  test('accepts omitted email fields', () => {
-    const { email: _e, emailConfirm: _c, ...rest } = baseValues();
-    expect(schema.safeParse(rest).success).toBe(true);
-  });
-
-  test('accepts whitespace-only email fields as blank', () => {
-    expect(schema.safeParse(baseValues({ email: '  ', emailConfirm: ' ' })).success).toBe(true);
-  });
-
   test('rejects an email with a blank confirmation', () => {
-    const result = schema.safeParse(baseValues({ email: 'a@b.com', emailConfirm: '' }));
+    const result = schema.safeParse(valid({ emailConfirm: '' }));
     expect(result.success).toBe(false);
     if (!result.success) {
       expect(result.error.issues.some((i) => i.path.includes('emailConfirm'))).toBe(true);
     }
   });
 
-  test('rejects a confirmation with a blank email', () => {
-    const result = schema.safeParse(baseValues({ email: '', emailConfirm: 'a@b.com' }));
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(result.error.issues.some((i) => i.path.includes('emailConfirm'))).toBe(true);
-    }
-  });
-
-  test('accepts matching valid emails', () => {
-    expect(schema.safeParse(baseValues({ email: 'a@b.com', emailConfirm: 'a@b.com' })).success).toBe(true);
-  });
-
-  test('rejects mismatched email confirmation when an email is entered', () => {
-    const result = schema.safeParse(baseValues({ email: 'a@b.com', emailConfirm: 'c@d.com' }));
+  test('rejects mismatched email confirmation', () => {
+    const result = schema.safeParse(valid({ emailConfirm: 'c@d.com' }));
     expect(result.success).toBe(false);
     if (!result.success) {
       expect(result.error.issues.some((i) => i.path.includes('emailConfirm'))).toBe(true);
@@ -98,7 +87,7 @@ describe('buildRegisterFormSchema — email not required', () => {
   });
 });
 
-describe('buildRegisterFormSchema — email required', () => {
+describe('buildRegisterFormSchema — after the server refused for want of an email', () => {
   const schema = buildRegisterFormSchema(t, true);
 
   test('rejects an empty email when required, naming the server requirement', () => {

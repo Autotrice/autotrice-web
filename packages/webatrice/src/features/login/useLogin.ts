@@ -247,7 +247,8 @@ export function useLogin(): Login {
 
   useReduxEffect<{ options: WebsocketTypes.LoginSuccessContext }>(({ payload: { options } }) => {
     const loginForm = rememberLoginRef.current;
-    if (loginForm && 'remember' in loginForm) {
+    // A guest login leaves any saved credentials for this server alone.
+    if (loginForm && 'remember' in loginForm && !loginForm.guest) {
       persistLoginCredentials(options.hashedPassword, loginForm, knownHosts.update);
     }
     rememberLoginRef.current = null;

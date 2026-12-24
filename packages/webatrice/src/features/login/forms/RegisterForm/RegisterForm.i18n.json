@@ -1,8 +1,7 @@
 {
   "RegisterForm": {
     "label": {
-      "register": "Register",
-      "emailOptional": "Email (optional)"
+      "register": "Register"
     },
     "validation": {
       "invalidEmail": "Enter a valid email address",
@@ -12,7 +11,7 @@
       "registerSuccess": "Registration Successful!"
     },
     "helper": {
-      "emailOptional": "Optional. Only used to recover your account if you forget your password."
+      "email": "Used to activate your account and to recover it if you forget your password. Just want to play? Play as a guest from the login page: no account or email needed."
     }
   }
 }
