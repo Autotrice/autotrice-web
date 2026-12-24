@@ -74,6 +74,14 @@ const MIGRATIONS: Record<number, (row: SettingRow) => void> = {
   10: (row) => {
     delete (row as { customIcon?: unknown }).customIcon;
   },
+  // The crown and the initiative changing hands: off for a user who had turned every animation off.
+  11: (row) => {
+    if (row.animationsChosen && !row.tapAnimation && !row.arrowDrawAnimation && !row.lifeCounterAnimations
+      && !row.battlefieldFlash && !row.zoneChangeAnimation && !row.combatAnimation && !row.stackAnimation
+      && !row.screenAnimation) {
+      row.designationAnimation = false;
+    }
+  },
 };
 
 function legacyLanguageChoice(): string | undefined {

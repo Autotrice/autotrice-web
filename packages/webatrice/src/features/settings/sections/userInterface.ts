@@ -229,6 +229,15 @@ export const userInterfaceSection: SettingsSection = {
             keys: ['screenAnimation', 'animationsChosen'],
           },
         },
+        {
+          id: 'designationAnimation',
+          labelKey: 'SettingsUserInterface.designationAnimation.label',
+          control: {
+            kind: 'custom',
+            component: animationToggle('designationAnimation'),
+            keys: ['designationAnimation', 'animationsChosen'],
+          },
+        },
       ],
     },
     {

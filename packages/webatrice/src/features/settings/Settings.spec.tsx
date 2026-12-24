@@ -217,6 +217,7 @@ describe('Settings', { timeout: 40_000 }, () => {
       combatAnimation: true,
       stackAnimation: true,
       screenAnimation: true,
+      designationAnimation: true,
     });
   });
 
@@ -224,7 +225,7 @@ describe('Settings', { timeout: 40_000 }, () => {
     await renderSettings();
     const switches = () => [
       'tapAnimation', 'arrowDrawAnimation', 'lifeCounterAnimations', 'battlefieldFlash', 'zoneChangeAnimation', 'combatAnimation',
-      'stackAnimation', 'screenAnimation',
+      'stackAnimation', 'screenAnimation', 'designationAnimation',
     ]
       .map((key) => screen.getByRole('switch', { name: new RegExp(`SettingsUserInterface\\.${key}\\.label`) }));
 

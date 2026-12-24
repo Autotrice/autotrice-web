@@ -89,6 +89,7 @@ export class Setting {
   combatAnimation: boolean;
   stackAnimation: boolean;
   screenAnimation: boolean;
+  designationAnimation: boolean;
   animationsChosen: boolean;
 
   openDeckInNewTab: boolean;
@@ -347,6 +348,7 @@ export const PREFERENCE_DEFAULTS: Readonly<Preferences> = Object.freeze({
   combatAnimation: true,
   stackAnimation: true,
   screenAnimation: true,
+  designationAnimation: true,
   animationsChosen: false,
 
   openDeckInNewTab: false,
@@ -383,4 +385,4 @@ export const PREFERENCE_DEFAULTS: Readonly<Preferences> = Object.freeze({
   customSoundTheme: Object.freeze({}),
 });
 
-export const SETTINGS_VERSION = 10;
+export const SETTINGS_VERSION = 11;

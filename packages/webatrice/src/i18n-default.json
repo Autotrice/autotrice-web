@@ -7239,6 +7239,9 @@
     },
     "screenAnimation": {
       "label": "Screens, dialogs, and the start and end of a game"
+    },
+    "designationAnimation": {
+      "label": "The monarch's crown and the initiative moving between players"
     }
   },
   "AppUpdateNotice": {

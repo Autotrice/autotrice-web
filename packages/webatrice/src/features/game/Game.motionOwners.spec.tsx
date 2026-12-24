@@ -48,6 +48,7 @@ async function setPolicy(disabled: boolean, scaleCards = true) {
     animationsChosen: true, tapAnimation: !disabled, arrowDrawAnimation: !disabled,
     lifeCounterAnimations: !disabled, battlefieldFlash: !disabled, zoneChangeAnimation: !disabled,
     combatAnimation: !disabled, stackAnimation: !disabled, screenAnimation: !disabled,
+    designationAnimation: !disabled,
     scaleCards,
   })));
 }
