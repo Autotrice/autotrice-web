@@ -16,7 +16,6 @@
       "password": "Password",
       "passwordAgain": "Password Again",
       "port": "Port",
-      "realName": "Real Name",
       "saveChanges": "Save Changes",
       "token": "Token",
       "username": "Username",
@@ -5591,13 +5590,18 @@
   },
   "RegisterForm": {
     "label": {
-      "register": "Register"
+      "register": "Register",
+      "emailOptional": "Email (optional)"
     },
     "validation": {
-      "invalidEmail": "Enter a valid email address"
+      "invalidEmail": "Enter a valid email address",
+      "emailRequired": "This server requires an email address to register."
     },
     "toast": {
       "registerSuccess": "Registration Successful!"
+    },
+    "helper": {
+      "emailOptional": "Optional. Only used to recover your account if you forget your password."
     }
   },
   "RequestPasswordResetForm": {
