@@ -17,7 +17,9 @@
     "refusedCard": "{card} refused: {reason}",
     "declareAnyway": "Declare anyway",
     "dismissRefusal": "Dismiss",
-    "issuesTitle": "Not checked:"
+    "issuesTitle": "Not checked:",
+    "collapse": "Collapse combat bar",
+    "expand": "Expand combat bar"
   },
   "CombatDamage": {
     "deal": "Deal damage",

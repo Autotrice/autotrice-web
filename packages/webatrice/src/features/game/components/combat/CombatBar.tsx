@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Shield, Swords, X } from 'lucide-react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { ChevronDown, ChevronUp, Shield, Swords, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { games, Phase } from '@autotrice/data';
@@ -63,6 +63,11 @@ export default function CombatBar({ inline = false }: { inline?: boolean }) {
     gameId != null ? games.Selectors.getGame(state, gameId)?.activePhase : undefined,
   );
   const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null);
+  const [collapsed, setCollapsed] = useState(false);
+  const detailId = useId();
+  const toggleRef = useRef<HTMLButtonElement | null>(null);
+  const restoreFocusRef = useRef(false);
+  const prevRefusalRef = useRef(refusal);
 
   const attackerCount = combat?.attack.length ?? 0;
   const blockerCount = combat?.attack.reduce((n, a) => n + a.blocker.length, 0) ?? 0;
@@ -70,6 +75,33 @@ export default function CombatBar({ inline = false }: { inline?: boolean }) {
   const blocksConfirmed = combat?.blockersConfirmed ?? false;
   const mayDeclare = enabled && canDeclare && phase === Phase.DeclareAttackers;
   const visible = combatBarVisible({ gameId, attackerCount, confirmed, mayDeclare, hasRefusal: refusal != null, canDealDamage });
+
+  // Reset to expanded whenever the bar hides or the game/combat step changes.
+  useEffect(() => {
+    setCollapsed(false);
+  }, [visible, gameId, phase]);
+
+  // Auto-expand when a new server refusal arrives so the alert and retry button are never hidden.
+  useEffect(() => {
+    if (refusal != null && refusal !== prevRefusalRef.current) {
+      setCollapsed(false);
+    }
+    prevRefusalRef.current = refusal;
+  }, [refusal]);
+
+  // Keep keyboard focus on the toggle button across the expand/collapse swap.
+  useEffect(() => {
+    if (restoreFocusRef.current) {
+      restoreFocusRef.current = false;
+      toggleRef.current?.focus();
+    }
+  }, [collapsed]);
+
+  const handleToggleCollapse = () => {
+    restoreFocusRef.current = document.activeElement === toggleRef.current;
+    setCollapsed((prev) => !prev);
+  };
+
   if (!visible) {
     return null;
   }
@@ -84,6 +116,7 @@ export default function CombatBar({ inline = false }: { inline?: boolean }) {
   const pill = (
     <span
       data-testid="combat-bar"
+      data-collapsed={collapsed ? 'true' : undefined}
       className={cx(
         // Sizes to its content (one row of buttons where the width allows) up to a cap; the header row with the
         // confirm buttons stays put and only the detail panels below it scroll. On a phone the header alone can
@@ -93,7 +126,7 @@ export default function CombatBar({ inline = false }: { inline?: boolean }) {
         'bg-bg-surface/95 p-0.5 shadow-lg backdrop-blur-sm',
       )}
     >
-      <span className="flex shrink-0 flex-wrap items-center gap-x-1 gap-y-0.5">
+      <span hidden={collapsed} className={cx('flex shrink-0 flex-wrap items-center gap-x-1 gap-y-0.5', collapsed && 'hidden')}>
         <span className="flex h-7 items-center gap-1.5 px-2 text-[12px] font-medium text-text-primary">
           <Swords className="h-3.5 w-3.5 text-red-400" aria-hidden="true" />
           <span data-testid="combat-attacker-count">{t('CombatBar.attackers', { count: attackerCount })}</span>
@@ -134,10 +167,61 @@ export default function CombatBar({ inline = false }: { inline?: boolean }) {
           </button>
         )}
         <span ref={setHeaderSlot} data-testid="combat-header-slot" className="ml-auto flex items-center gap-1" />
+        {!collapsed && (
+          <button
+            ref={toggleRef}
+            type="button"
+            data-testid="combat-collapse-toggle"
+            aria-expanded
+            aria-controls={detailId}
+            aria-label={t('CombatBar.collapse')}
+            title={t('CombatBar.collapse')}
+            className={cx(
+              'flex h-6 w-6 shrink-0 items-center justify-center rounded-ui-sm text-text-muted',
+              'hover:bg-accent/15 hover:text-text-primary board-motion transition-colors coarse:h-10 coarse:w-10',
+              GAME_FOCUS_RING,
+            )}
+            onClick={handleToggleCollapse}
+          >
+            <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        )}
       </span>
+      {collapsed && (
+        <button
+          ref={toggleRef}
+          type="button"
+          data-testid="combat-collapse-toggle"
+          aria-expanded={false}
+          aria-controls={detailId}
+          aria-label={t('CombatBar.expand')}
+          title={t('CombatBar.expand')}
+          className={cx(
+            'flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-ui-sm px-2 text-[12px] font-medium text-text-primary',
+            'hover:bg-accent/15 board-motion transition-colors coarse:h-10 coarse:px-3',
+            GAME_FOCUS_RING,
+          )}
+          onClick={handleToggleCollapse}
+        >
+          {showBlocks
+            ? <Shield className="h-3.5 w-3.5 shrink-0 text-blue-400" aria-hidden="true" />
+            : <Swords className="h-3.5 w-3.5 shrink-0 text-red-400" aria-hidden="true" />}
+          <span data-testid="combat-collapsed-summary">
+            {showBlocks
+              ? t('CombatBar.blockers', { count: blockerCount })
+              : t('CombatBar.attackers', { count: attackerCount })}
+          </span>
+          <ChevronUp className="h-3.5 w-3.5 shrink-0 text-text-muted" aria-hidden="true" />
+        </button>
+      )}
       <span
+        id={detailId}
         data-testid="combat-bar-detail"
-        className="flex min-h-0 min-w-0 flex-col overflow-y-auto max-sm:shrink-0 max-sm:overflow-y-visible"
+        hidden={collapsed}
+        className={cx(
+          'flex min-h-0 min-w-0 flex-col overflow-y-auto max-sm:shrink-0 max-sm:overflow-y-visible',
+          collapsed && 'hidden',
+        )}
       >
         {refusal && (
           <span
