@@ -75,18 +75,19 @@ describe('Account (integration)', () => {
           }),
         })));
       });
-      expect(screen.getByLabelText('Common.label.realName')).toHaveValue('Fresh');
-      fireEvent.change(screen.getByLabelText('Common.label.realName'), { target: { value: 'Alice Liddell' } });
+      expect(screen.queryByLabelText('Common.label.realName')).not.toBeInTheDocument();
+      expect(screen.getByLabelText('Common.label.email')).toHaveValue('fresh@example.com');
+      fireEvent.change(screen.getByLabelText('Common.label.email'), { target: { value: 'alice@example.com' } });
       await confirm();
 
       const edit = findLastSessionCommand(Command_AccountEdit_ext);
-      expect(edit.value.realName).toBe('Alice Liddell');
+      expect(edit.value.realName).toBe('');
       expect(edit.value.country).toBe('de');
-      expect(edit.value.email).toBe('fresh@example.com');
+      expect(edit.value.email).toBe('alice@example.com');
       respond(edit.cmdId, Response_ResponseCode.RespOk);
 
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-      expect(server.Selectors.getUser(store.getState())?.realName).toBe('Alice Liddell');
+      expect(server.Selectors.getUser(store.getState())?.email).toBe('alice@example.com');
       expect(server.Selectors.getUserInfoByName(store.getState(), 'alice')).toBeUndefined();
     });
 

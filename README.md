@@ -110,3 +110,10 @@ Two optional settings in `window.Cockatrice.env` (`packages/webatrice/public/env
 | `RR_SOURCE_URL` | Target of the "Source code (GPL)" link. Defaults to `https://github.com/Autotrice/autotrice-web`. |
 
 The lobby also has a collapsed "Official Magic: The Gathering links" panel: plain links to Wizards of the Coast's own sites plus up to five upcoming sets from Scryfall's `/sets` (cached for 24 hours). It carries no affiliate parameters and no Wizards artwork or logos.
+
+## Privacy notes for operators
+
+- **Registration data.** When a user registers, the client sends the username, the password (hashed where the server supports it), an optional email address and an optional country. Email is optional by default (it is only used to recover a forgotten password); if your server requires one, the form says so and asks for it on the next attempt. Guests can still sign in with just a username. It does not ask for or send a real name; the protocol field is sent empty.
+- **Analytics are off by default.** No analytics script loads unless you set `RR_GA_KEY` (a Google Analytics 4 measurement id) in `public/env.js` at deploy time. Even then the client skips analytics for browsers that send Do Not Track or Global Privacy Control.
+- **If you set `RR_GA_KEY`** you are responsible for publishing a privacy notice and obtaining consent where the law requires it (for example under the GDPR/ePrivacy rules or CCPA/CPRA).
+- Account data is stored by the server you connect to, not by this client; the server operator is responsible for it.

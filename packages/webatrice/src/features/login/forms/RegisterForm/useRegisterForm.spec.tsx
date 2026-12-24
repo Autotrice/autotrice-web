@@ -34,7 +34,6 @@ const SUBMITTED: RegisterFormValues = {
   passwordConfirm: 'testtest',
   email: '',
   emailConfirm: '',
-  realName: '',
   country: '',
   selectedHost: { id: 1 } as HostDTO,
 };
