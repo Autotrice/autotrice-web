@@ -444,13 +444,17 @@ describe('board pick keyboard and contextmenu', () => {
 
     // Track whether a card-level keydown listener fires (it should NOT — propagation stopped)
     let cardListenerFired = false;
-    card.addEventListener('keydown', () => { cardListenerFired = true; });
+    card.addEventListener('keydown', () => {
+      cardListenerFired = true;
+    });
 
     const event = new KeyboardEvent('keydown', {
       key: 'Enter', bubbles: true, cancelable: true,
     });
     // Dispatch on the card element so eligibleAt(e) finds it via e.target.closest('[data-card-id]')
-    act(() => { card.dispatchEvent(event); });
+    act(() => {
+      card.dispatchEvent(event);
+    });
 
     expect(answer).toHaveBeenCalledWith('opt-a');
     expect(event.defaultPrevented).toBe(true);
@@ -464,12 +468,16 @@ describe('board pick keyboard and contextmenu', () => {
     setupBoardPick(decision);
 
     let cardListenerFired = false;
-    card.addEventListener('keydown', () => { cardListenerFired = true; });
+    card.addEventListener('keydown', () => {
+      cardListenerFired = true;
+    });
 
     const event = new KeyboardEvent('keydown', {
       key: ' ', bubbles: true, cancelable: true,
     });
-    act(() => { card.dispatchEvent(event); });
+    act(() => {
+      card.dispatchEvent(event);
+    });
 
     expect(answer).toHaveBeenCalledWith('opt-b');
     expect(event.defaultPrevented).toBe(true);
@@ -482,12 +490,16 @@ describe('board pick keyboard and contextmenu', () => {
     setupBoardPick(decision);
 
     let cardListenerFired = false;
-    card.addEventListener('contextmenu', () => { cardListenerFired = true; });
+    card.addEventListener('contextmenu', () => {
+      cardListenerFired = true;
+    });
 
     const event = new MouseEvent('contextmenu', {
       bubbles: true, cancelable: true,
     });
-    act(() => { card.dispatchEvent(event); });
+    act(() => {
+      card.dispatchEvent(event);
+    });
 
     expect(event.defaultPrevented).toBe(true);
     expect(cardListenerFired).toBe(false);
@@ -502,7 +514,9 @@ describe('board pick keyboard and contextmenu', () => {
     const event = new KeyboardEvent('keydown', {
       key: 'Enter', bubbles: true, cancelable: true, shiftKey: true,
     });
-    act(() => { card.dispatchEvent(event); });
+    act(() => {
+      card.dispatchEvent(event);
+    });
 
     expect(answer).not.toHaveBeenCalled();
     expect(event.defaultPrevented).toBe(false);
@@ -514,12 +528,16 @@ describe('board pick keyboard and contextmenu', () => {
     setupBoardPick(decision);
 
     let cardListenerFired = false;
-    card.addEventListener('keydown', () => { cardListenerFired = true; });
+    card.addEventListener('keydown', () => {
+      cardListenerFired = true;
+    });
 
     const event = new KeyboardEvent('keydown', {
       key: 'ContextMenu', bubbles: true, cancelable: true,
     });
-    act(() => { card.dispatchEvent(event); });
+    act(() => {
+      card.dispatchEvent(event);
+    });
 
     expect(event.defaultPrevented).toBe(true);
     expect(cardListenerFired).toBe(false);
@@ -531,12 +549,16 @@ describe('board pick keyboard and contextmenu', () => {
     setupBoardPick(decision);
 
     let cardListenerFired = false;
-    card.addEventListener('keydown', () => { cardListenerFired = true; });
+    card.addEventListener('keydown', () => {
+      cardListenerFired = true;
+    });
 
     const event = new KeyboardEvent('keydown', {
       key: 'F10', bubbles: true, cancelable: true, shiftKey: true,
     });
-    act(() => { card.dispatchEvent(event); });
+    act(() => {
+      card.dispatchEvent(event);
+    });
 
     expect(event.defaultPrevented).toBe(true);
     expect(cardListenerFired).toBe(false);
@@ -550,12 +572,16 @@ describe('board pick keyboard and contextmenu', () => {
     setupBoardPick(decision);
 
     let cardListenerFired = false;
-    otherCard.addEventListener('keydown', () => { cardListenerFired = true; });
+    otherCard.addEventListener('keydown', () => {
+      cardListenerFired = true;
+    });
 
     const event = new KeyboardEvent('keydown', {
       key: 'Enter', bubbles: true, cancelable: true,
     });
-    act(() => { otherCard.dispatchEvent(event); });
+    act(() => {
+      otherCard.dispatchEvent(event);
+    });
 
     expect(answer).not.toHaveBeenCalled();
     expect(event.defaultPrevented).toBe(false);
@@ -568,12 +594,16 @@ describe('board pick keyboard and contextmenu', () => {
     setupBoardPick(decision);
 
     let cardListenerFired = false;
-    otherCard.addEventListener('contextmenu', () => { cardListenerFired = true; });
+    otherCard.addEventListener('contextmenu', () => {
+      cardListenerFired = true;
+    });
 
     const event = new MouseEvent('contextmenu', {
       bubbles: true, cancelable: true,
     });
-    act(() => { otherCard.dispatchEvent(event); });
+    act(() => {
+      otherCard.dispatchEvent(event);
+    });
 
     expect(event.defaultPrevented).toBe(false);
     expect(cardListenerFired).toBe(true);

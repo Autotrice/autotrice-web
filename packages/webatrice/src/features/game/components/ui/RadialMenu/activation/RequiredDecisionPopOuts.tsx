@@ -412,8 +412,8 @@ function RequiredDecisionPopOuts({ store, seatStore = null, open, dismiss, busy 
         }
         return;
       }
-      // Ignore modified Enter/Space so e.g. Shift+Enter isn't treated as a plain pick.
-      if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) {
+      // Ignore modified Enter/Space or held key repeats so e.g. Shift+Enter or holding Enter won't trigger a pick.
+      if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || e.repeat) {
         return;
       }
       const item = eligibleAt(e);
