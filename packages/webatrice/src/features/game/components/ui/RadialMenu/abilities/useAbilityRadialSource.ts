@@ -7,6 +7,7 @@ import { games } from '@autotrice/data';
 import { useAppSelector } from '@app/store';
 import { ManaSymbol, usePushToast } from '@app/components';
 import { usePreference } from '@app/hooks';
+import { abilityTextInWords } from '@app/utils';
 
 import { costHasXMana, LOYALTY_ONLY_COST } from '../../../context-menus/SeatCardMenus/useActivateEntries';
 import { isTargetingStackLocked } from '../../../../hooks/boardInteractionMode';
@@ -21,6 +22,7 @@ import type { BattlefieldCardViewModel } from '../../PlayerBoard/playerBoard.typ
 import { abilityHasNonTapCost } from '../../PlayerBoard/useTapActivatedAbility';
 import { useRegisterRadialSource } from '../activation/RadialGestureContext';
 import type { RadialCardRef, RadialSource } from '../activation/radialSources';
+import type { RadialOption } from '../radialMenu.types';
 import type { SeatCardMeta } from '../../PlayerBoard/useSeatCardMetadata';
 import { mayHaveActivatedAbility, mayHaveTapAbility } from './activatedAbilityText';
 import { abilityRadialOptions, isSacrificeManaAbility, type AbilityRadialOption } from './abilityRadialOptions';
@@ -38,6 +40,11 @@ export interface UseAbilityRadialSourceArgs {
    * when no ability turns out usable, for players whose single click taps (double-click to play off).
    */
   onToggleTapped?: (card: BattlefieldCardViewModel) => void;
+  /**
+   * What tapping the card gives when that is one kind of mana (Command Beacon's {C}): the Tap option shows it instead
+   * of a bare tap symbol. Read when the pop-out opens; its pick is still `onToggleTapped`.
+   */
+  soleManaOf?: (card: BattlefieldCardViewModel) => RadialOption | null;
   /**
    * `useLandTapMana().tapServerMana`: sends Command_TapForMana for the card (the server's sacrifice answer opens the
    * existing picker) and returns false when the server is not tapping for this seat. Absent: a mana ability with a
@@ -61,6 +68,7 @@ export function useAbilityRadialSource({
   battlefield,
   cardMetaByName,
   onToggleTapped,
+  soleManaOf,
   onTapForMana,
 }: UseAbilityRadialSourceArgs): void {
   const { t } = useTranslation();
@@ -129,6 +137,15 @@ export function useAbilityRadialSource({
           if (!card || !onToggleTapped) {
             return [];
           }
+          const mana = card.tapped ? null : soleManaOf?.(card);
+          if (mana) {
+            return [{
+              id: TAP_TOGGLE_OPTION_ID,
+              label: t('AbilityRadial.tapForMana', { mana: mana.label }),
+              icon: mana.icon,
+              ...(mana.dimmed ? { dimmed: true } : {}),
+            }];
+          }
           return [{
             id: TAP_TOGGLE_OPTION_ID,
             label: t(card.tapped ? 'AbilityRadial.untap' : 'AbilityRadial.tap'),
@@ -153,7 +170,7 @@ export function useAbilityRadialSource({
           if (support && support.abilities.length === 0 && support.faceNames.length > 1) {
             support = await queryCardSupport(gameId, { ...base, faceName: card.name });
           }
-          const options = abilityRadialOptions(support?.abilities ?? [], t, !!onTapForMana, card.tapped);
+          const options = abilityRadialOptions(support?.abilities ?? [], t, !!onTapForMana, card.tapped, card.name);
           if (options.length === 0) {
             return null;
           }
@@ -195,7 +212,7 @@ export function useAbilityRadialSource({
           } else if (costHasXMana(ability.cost)) {
             openPrompt(xCostPrompt(t, {
               cardName: card.name,
-              abilityText: ability.text || ability.cost || String(ability.index),
+              abilityText: abilityTextInWords(ability, t, card.name) || String(ability.index),
               onSubmit: (x) => {
                 if (isTargetingStackLocked(gameId)) {
                   pushToast(t('CardMenu.targetingLocked'), { severity: 'warning', icon: AlertTriangle, sessionScoped: true });
@@ -211,8 +228,8 @@ export function useAbilityRadialSource({
       },
     };
   }, [
-    active, queryCardSupport, gameId, cardFor, cardMetaByName, activate, openPrompt, onToggleTapped, onTapForMana,
-    doubleClickToPlay, pushToast, t,
+    active, queryCardSupport, gameId, cardFor, cardMetaByName, activate, openPrompt, onToggleTapped, soleManaOf,
+    onTapForMana, doubleClickToPlay, pushToast, t,
   ]);
   useRegisterRadialSource(source);
 }

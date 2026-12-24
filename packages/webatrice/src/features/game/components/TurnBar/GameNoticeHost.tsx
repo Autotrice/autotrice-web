@@ -6,7 +6,7 @@ import { games } from '@autotrice/data';
 import { Event_GameLogNotice_NoticeType } from '@autotrice/sockatrice/generated';
 import { usePushToast } from '@app/components';
 import { useReduxEffect } from '@app/hooks';
-import { phaseLabel } from '@app/utils';
+import { costTextInWords, phaseLabel } from '@app/utils';
 import type { RootState } from '@app/store';
 
 import { useGameId } from '../ui/GameIdContext';
@@ -56,7 +56,7 @@ export default function GameNoticeHost(): null {
     const actorName = games.Selectors.getPlayer(state, gameId, playerId)?.properties.userInfo?.name
       ?? t('GameLog.player.number', { id: playerId });
     const cardName = details?.cardName ?? '';
-    const reason = details?.reason ?? '';
+    const reason = costTextInWords(details?.reason ?? '', t, cardName);
     const severity = policy.toastSeverity ?? 'info';
 
     switch (noticeType) {

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { GripHorizontal, X } from 'lucide-react';
-import { cx } from '@app/utils';
+import { useTranslation } from 'react-i18next';
+import { costTextInWords, cx } from '@app/utils';
 
 import { FloatingPromptItem, useFloatingPromptDragHandle } from '../FloatingPromptStack';
 import { ManaPipCircle } from '../SeatCard/ManaIndicator';
@@ -314,6 +315,7 @@ export interface CostPanelKickerLabels {
 }
 
 export interface CostPanelKickerProps {
+  cardName: string;
   options: KickerOptions | null | undefined;
   choice: KickerChoice;
   onChange: (choice: KickerChoice) => void;
@@ -327,6 +329,7 @@ export interface CostPanelKickerProps {
 
 /** Alternative cost, kicker, multikicker and buyback toggles. */
 export function CostPanelKickerControls({
+  cardName,
   options,
   choice,
   onChange,
@@ -336,6 +339,7 @@ export function CostPanelKickerControls({
   altCostRefusedLabel,
   altCostLabelTestId,
 }: CostPanelKickerProps) {
+  const { t } = useTranslation();
   const showAltCost = !hidden && Boolean(options?.altCost);
   const showKicker = !hidden && Boolean(options && (options.kicker || options.multikicker || options.buyback));
   if (!showAltCost && !showKicker) {
@@ -355,7 +359,7 @@ export function CostPanelKickerControls({
         </label>
       )}
       {showAltCost && options?.altCostLabel && (
-        <p data-testid={altCostLabelTestId} className="text-xs text-text-muted">{options.altCostLabel}</p>
+        <p data-testid={altCostLabelTestId} className="text-xs text-text-muted">{costTextInWords(options.altCostLabel, t, cardName)}</p>
       )}
       {showAltCost && altCostRefused && (
         <p role="status" data-testid="pay-cost-alt-refused" className="text-xs text-text-muted">

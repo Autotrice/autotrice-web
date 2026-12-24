@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 
 import { games } from '@autotrice/data';
 import { useAppSelector } from '@app/store';
-import type { PromptResponseParams } from '@autotrice/sockatrice/generated';
+import { costTextInWords } from '@app/utils';
+import type { PromptResponseParams, ServerInfo_Prompt } from '@autotrice/sockatrice/generated';
 import { useWebClient } from '@autotrice/data/react';
 
 import { useLocalIdentity } from '../../hooks/useLocalIdentity';
@@ -12,14 +15,28 @@ import { useGameReadOnly } from '../../components/ui/GameReadOnlyContext';
 
 interface PromptResponseResult { onAccepted?: () => void; onRefused?: (responseCode: number) => void }
 
+/** The prompt with the raw costs in its question and answers ("Cast it for PayLife<2>") put in words. */
+function promptInWords(prompt: ServerInfo_Prompt, t: TFunction): ServerInfo_Prompt {
+  const source = prompt.sourceCardName || undefined;
+  return {
+    ...prompt,
+    text: costTextInWords(prompt.text, t, source),
+    options: prompt.options.map((option) => (option.label.includes('<')
+      ? { ...option, label: costTextInWords(option.label, t, option.card?.name || source) }
+      : option)),
+  };
+}
+
 /** The server prompt a card resolve is waiting on, plus who may answer it and the commands to do so. */
 export function useServerPrompt() {
+  const { t } = useTranslation();
   const gameId = useGameId();
   const webClient = useWebClient();
   const readOnly = useGameReadOnly();
   const { localPlayerId, isJudge } = useLocalIdentity();
   const state = useAppSelector((s) => (gameId != null ? games.Selectors.getServerPrompt(s, gameId) : undefined));
-  const prompt = state?.prompt;
+  const rawPrompt = state?.prompt;
+  const prompt = useMemo(() => (rawPrompt == null ? rawPrompt : promptInWords(rawPrompt, t)), [rawPrompt, t]);
   const timeReceived = state?.timeReceived ?? 0;
 
   // Admin test players (Autotrice/autotrice#2325): the admin answers for every test player they control, whichever

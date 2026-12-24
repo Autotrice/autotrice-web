@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { GameCommands } from '@autotrice/sockatrice';
+import { costTextInWords } from '@app/utils';
 
 import {
   KEY_SURFACE_COST_PANEL,
@@ -207,7 +208,7 @@ export default function PayCostDialog({
       <p className="mt-1 text-xs text-text-muted">
         {shown && (
           <>
-            {t('PayCostDialog.cost')}: <span data-testid="pay-cost-cost">{shown.cost}</span>
+            {t('PayCostDialog.cost')}: <span data-testid="pay-cost-cost">{costTextInWords(shown.cost, t, cardName)}</span>
             {shown.altCostPaid && (
               <span data-testid="pay-cost-alt-paid">{` (${t('PayCostDialog.altCostPaid')})`}</span>
             )}
@@ -221,6 +222,7 @@ export default function PayCostDialog({
       </CostPanelStatus>
 
       <CostPanelKickerControls
+        cardName={cardName}
         options={kickerOptions}
         choice={choice}
         onChange={(next) => onKickerChange?.(next)}
@@ -339,7 +341,7 @@ export function CastRefusedPanel({ cardName, reason, onReturn, onKeep }: CastRef
       )}
     >
       <CostPanelStatus tone="warn">
-        <span data-testid="cast-refused-reason">{reason}</span>
+        <span data-testid="cast-refused-reason">{costTextInWords(reason, t, cardName)}</span>
       </CostPanelStatus>
       <p className="mt-2 text-xs text-text-muted">
         {onReturn ? t('PayCostDialog.castRefusedHint') : t('PayCostDialog.castRefusedUnwatchedHint')}

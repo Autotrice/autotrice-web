@@ -6,6 +6,7 @@ import { ZoneName, type CardAbility } from '@autotrice/sockatrice';
 import { games } from '@autotrice/data';
 import { useAppSelector } from '@app/store';
 import { usePushToast } from '@app/components';
+import { costTextInWords } from '@app/utils';
 
 import { isTargetingStackLocked, useIsTargetingStackLocked } from '../../../hooks/boardInteractionMode';
 import { useActivateAbilityCommands } from '../../ui/GameBoardCell/useActivateAbilityCommands';
@@ -100,9 +101,9 @@ export function useCycleEntry({
       : {};
     return cyclingAbilities(abilities).map((ability) => ({
       // Plain Cycling is index 0; TypeCycling lines carry the server's label ("Plainscycling {1}").
-      label: ability.index === 0 ? t('CardMenu.cycle') : ability.text || t('CardMenu.cycle'),
+      label: ability.index === 0 ? t('CardMenu.cycle') : costTextInWords(ability.text, t, name) || t('CardMenu.cycle'),
       ...lockProps,
       onClick: () => cycle(cardId, ability),
     }));
-  }, [validTarget, commands, cardId, abilities, cycle, targetingLocked, t]);
+  }, [validTarget, commands, cardId, abilities, cycle, name, targetingLocked, t]);
 }

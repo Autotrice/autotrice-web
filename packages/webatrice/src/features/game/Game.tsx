@@ -66,6 +66,7 @@ import { FloatingPromptStackProvider } from './components/ui/FloatingPromptStack
 import CardFlightLayer from './components/ui/CardFlights/CardFlightLayer';
 import CombatFxLayer from './components/combat/fx/CombatFxLayer';
 import StackFxLayer from './components/stackFx/StackFxLayer';
+import DesignationFxLayer from './components/designationFx/DesignationFxLayer';
 import GameMoments from './components/GameMoments/GameMoments';
 import { DecisionDockProvider } from './components/ActionRail/DecisionDock';
 import { GameViewportProvider, type GameViewportContextValue } from './components/ui/GameViewportContext';
@@ -462,6 +463,7 @@ export function GameBoard({ gameId: boardGameId, footer, onLeave }: GameBoardPro
                                                         <CardFlightLayer />
                                                         <CombatFxLayer />
                                                         <StackFxLayer />
+                                                        <DesignationFxLayer />
                                                       </div>
 
                                                       {layout.bottomHand && (

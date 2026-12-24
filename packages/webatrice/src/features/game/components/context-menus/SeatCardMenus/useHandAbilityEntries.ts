@@ -5,10 +5,10 @@ import { AlertTriangle } from 'lucide-react';
 
 import type { CardAbility } from '@autotrice/sockatrice';
 import { usePushToast } from '@app/components';
+import { abilityTextInWords, formatAbilityCost } from '@app/utils';
 
 import { isTargetingStackLocked, useIsTargetingStackLocked } from '../../../hooks/boardInteractionMode';
 import { useActivateAbilityCommands } from '../../ui/GameBoardCell/useActivateAbilityCommands';
-import { formatAbilityCost } from '../../ui/PlayerBoard/useTapActivatedAbility';
 import type { ContextMenuItem } from '../ContextMenu/ContextMenu';
 import { abilitiesForZone, useCardSupportAbilities } from './useCardSupportAbilities';
 
@@ -18,17 +18,21 @@ export function handAbilities(abilities: readonly CardAbility[]): CardAbility[] 
 }
 
 /** Concise menu label for a hand ability (e.g. `"Suspend 2 ({1}{W})"` instead of the full reminder sentence). */
-export function formatHandAbilityLabel(ability: Pick<CardAbility, 'text' | 'cost' | 'index'>, t: TFunction): string {
+export function formatHandAbilityLabel(
+  ability: Pick<CardAbility, 'text' | 'cost' | 'index'>,
+  t: TFunction,
+  cardName?: string,
+): string {
   const trimmed = ability.text.trim();
   const suspendMatch = /^(Suspend\s+\d+)\b/.exec(trimmed);
   if (suspendMatch) {
-    const cost = formatAbilityCost(ability.cost);
+    const cost = formatAbilityCost(ability.cost, t, cardName);
     return cost ? t('CardMenu.handAbilityWithCost', { name: suspendMatch[1], cost }) : suspendMatch[1];
   }
   if (/^Ninjutsu$/i.test(trimmed) && ability.cost.trim() !== '') {
-    return t('CardMenu.handAbilityWithCost', { name: trimmed, cost: formatAbilityCost(ability.cost) });
+    return t('CardMenu.handAbilityWithCost', { name: trimmed, cost: formatAbilityCost(ability.cost, t, cardName) });
   }
-  return trimmed || ability.cost || String(ability.index);
+  return abilityTextInWords({ text: trimmed, cost: ability.cost }, t, cardName) || String(ability.index);
 }
 
 /**
@@ -97,9 +101,9 @@ export function useHandAbilityEntries({
       ? { disabled: true, disabledReason: t('CardMenu.targetingLocked') }
       : {};
     return handAbilities(abilities).map((ability) => ({
-      label: formatHandAbilityLabel(ability, t),
+      label: formatHandAbilityLabel(ability, t, name),
       ...lockProps,
       onClick: () => activate(cardId, ability),
     }));
-  }, [validTarget, commands, cardId, abilities, activate, targetingLocked, t]);
+  }, [validTarget, commands, cardId, abilities, activate, name, targetingLocked, t]);
 }

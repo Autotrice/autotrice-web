@@ -3,6 +3,7 @@ import ICU from 'i18next-icu';
 import { CardAttribute } from '@autotrice/sockatrice/generated';
 import type { LogDescriptor } from '@autotrice/data';
 import logText from './formatLogDescriptor.i18n.json';
+import costText from '../../utils/costWords.i18n.json';
 import phaseText from '../../utils/phaseLabels.i18n.json';
 import { phaseLabel } from '@app/utils';
 import { formatLogDescriptor } from './formatLogDescriptor';
@@ -102,8 +103,10 @@ const cases: [LogDescriptor, string][] = [
   [{ kind: 'manaAdded', params: { actor, cardName: 'Forest', count: 1, reason: 'G' } }, 'Alice tapped Forest for mana: G'],
   [{ kind: 'cycled', params: { actor, cardName: 'Forest', count: 1 } }, 'Alice cycled Forest and drew a card.'],
   [{ kind: 'altCostPaid', params: { actor, cardName: 'Force', cost: 'PayLife<1>' } },
-    'Alice cast Force for its alternative cost (PayLife<1>).'],
+    'Alice cast Force for its alternative cost (Pay 1 life).'],
   [{ kind: 'altCostPaid', params: { actor, cardName: 'Force', cost: '' } }, 'Alice cast Force for its alternative cost.'],
+  [{ kind: 'resolveRefused', params: { actor, cardName: 'Bolt', reason: 'cannot pay Sac<1/CARDNAME>' } },
+    'Bolt wasn\'t resolved: cannot pay sacrifice Bolt'],
   [{ kind: 'manaRefused', params: { actor, cardName: 'Forest', reason: 'already tapped' } },
     'Forest wasn\'t tapped for mana: already tapped'],
   [{ kind: 'manaUndone', params: { actor, cardName: 'Forest' } }, 'Alice undid tapping Forest for mana.'],
@@ -191,7 +194,7 @@ const cases: [LogDescriptor, string][] = [
 async function translator() {
   const instance = i18next.createInstance().use(ICU);
   await instance.init({
-    lng: 'en', resources: { en: { translation: { ...logText, ...phaseText } } }, interpolation: { escapeValue: false },
+    lng: 'en', resources: { en: { translation: { ...logText, ...phaseText, ...costText } } }, interpolation: { escapeValue: false },
   });
   return instance;
 }
