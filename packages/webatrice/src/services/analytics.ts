@@ -25,8 +25,26 @@ export function isTrackingOptedOut(): boolean {
   if (typeof navigator === 'undefined') {
     return false;
   }
-  const nav = navigator as Navigator & { globalPrivacyControl?: boolean };
-  return nav.doNotTrack === '1' || nav.globalPrivacyControl === true;
+
+  const isDntEnabled = (value: unknown): boolean => {
+    if (value === undefined || value === null) {
+      return false;
+    }
+    const s = String(value).toLowerCase();
+    return s === '1' || s === 'yes';
+  };
+
+  const nav = navigator as Navigator & { globalPrivacyControl?: boolean; msDoNotTrack?: string };
+  if (isDntEnabled(nav.doNotTrack) || isDntEnabled(nav.msDoNotTrack)) {
+    return true;
+  }
+  if (typeof window !== 'undefined') {
+    const win = window as Window & { doNotTrack?: string };
+    if (isDntEnabled(win.doNotTrack)) {
+      return true;
+    }
+  }
+  return nav.globalPrivacyControl === true;
 }
 
 export type AnalyticsEventName =

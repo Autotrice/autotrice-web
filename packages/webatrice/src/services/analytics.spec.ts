@@ -37,7 +37,7 @@ describe('analytics', () => {
     });
 
     describe.each([
-      ['Do Not Track', 'doNotTrack', '1'],
+      ['Do Not Track (navigator)', 'doNotTrack', '1'],
       ['Global Privacy Control', 'globalPrivacyControl', true],
     ])('when the browser sends %s', (_label, prop, value) => {
       afterEach(() => {
@@ -63,6 +63,39 @@ describe('analytics', () => {
       delete (navigator as any).doNotTrack;
 
       expect(typeof window.gtag).toBe('function');
+    });
+
+    it('respects navigator.doNotTrack = "yes" (case-insensitive)', () => {
+      Object.defineProperty(navigator, 'doNotTrack', { value: 'YES', configurable: true });
+      setKey('G-C62JKV3X8Q');
+
+      initAnalytics();
+      delete (navigator as any).doNotTrack;
+
+      expect(window.gtag).toBeUndefined();
+      expect(gtagScripts()).toHaveLength(0);
+    });
+
+    it('respects navigator.msDoNotTrack = "1"', () => {
+      Object.defineProperty(navigator, 'msDoNotTrack', { value: '1', configurable: true });
+      setKey('G-C62JKV3X8Q');
+
+      initAnalytics();
+      delete (navigator as any).msDoNotTrack;
+
+      expect(window.gtag).toBeUndefined();
+      expect(gtagScripts()).toHaveLength(0);
+    });
+
+    it('respects window.doNotTrack = "yes"', () => {
+      Object.defineProperty(window, 'doNotTrack', { value: 'yes', configurable: true });
+      setKey('G-C62JKV3X8Q');
+
+      initAnalytics();
+      delete (window as any).doNotTrack;
+
+      expect(window.gtag).toBeUndefined();
+      expect(gtagScripts()).toHaveLength(0);
     });
 
     it('no-ops when no key is set (empty string)', () => {
