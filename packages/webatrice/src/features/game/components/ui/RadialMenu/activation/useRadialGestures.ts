@@ -769,5 +769,8 @@ export function useRadialGestures({
     isMenuTap,
     ownsTouchPress,
     closeOwnMenu,
-  }), [mode, registry, controller, handleBoardMouseDown, claimCardClick, claimCardDoubleClick, requestTap, isMenuTap, ownsTouchPress, closeOwnMenu]);
+  }), [
+    mode, registry, controller, handleBoardMouseDown, claimCardClick,
+    claimCardDoubleClick, requestTap, isMenuTap, ownsTouchPress, closeOwnMenu,
+  ]);
 }

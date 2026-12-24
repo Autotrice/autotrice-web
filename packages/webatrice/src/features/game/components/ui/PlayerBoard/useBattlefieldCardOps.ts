@@ -328,6 +328,7 @@ export function useBattlefieldCardOps({
     cards, selection, setSelection, cardMetaByName, tokenMetaByName, deckCount, lifeControl, cardCommands, counterCommands,
     targetCommands, zoneCommands, openAnnotationPrompt, openPTPrompt, openCardCounterPrompt, openAddCountersPrompt,
     openMoveXFromTopPrompt, openDamagePrompt,
-    openTokenCountPrompt, setLastToken, startAttach, startArrow, annotateTokens, onTapCards, notifyTokenShortfall,
+    openTokenCountPrompt, setLastToken, startAttach, startArrow, annotateTokens, onTapCards, onUntapCards,
+    notifyTokenShortfall,
   ]);
 }
