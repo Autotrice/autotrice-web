@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, Shield, Swords, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -6,6 +6,7 @@ import { games, Phase } from '@autotrice/data';
 import { useAppSelector } from '@app/store';
 import { cx } from '@app/utils';
 
+import { setArmedDefender, setBlockPick } from '../../hooks/combatPickStore';
 import { useCombat } from '../../hooks/useCombat';
 import AttackSummary from './AttackSummary';
 import BlockPanel from './BlockPanel';
@@ -69,6 +70,9 @@ export default function CombatBar({ inline = false }: { inline?: boolean }) {
   const restoreFocusRef = useRef(false);
   const prevRefusalRef = useRef(refusal);
 
+  // Auto-expand when a damage action fails so the error is never hidden (#773).
+  const handleDamageFailed = useCallback(() => { setCollapsed(false); }, []);
+
   const attackerCount = combat?.attack.length ?? 0;
   const blockerCount = combat?.attack.reduce((n, a) => n + a.blocker.length, 0) ?? 0;
   const confirmed = combat?.attackersConfirmed ?? false;
@@ -99,6 +103,11 @@ export default function CombatBar({ inline = false }: { inline?: boolean }) {
 
   const handleToggleCollapse = () => {
     restoreFocusRef.current = document.activeElement === toggleRef.current;
+    // Clear combat picks when collapsing so clicks go to the board, not combat (#773).
+    if (!collapsed) {
+      setArmedDefender(gameId, null);
+      setBlockPick(gameId, null);
+    }
     setCollapsed((prev) => !prev);
   };
 
@@ -194,7 +203,9 @@ export default function CombatBar({ inline = false }: { inline?: boolean }) {
           data-testid="combat-collapse-toggle"
           aria-expanded={false}
           aria-controls={detailId}
-          aria-label={t('CombatBar.expand')}
+          aria-label={showBlocks
+            ? t('CombatBar.expandWithCount', { count: t('CombatBar.blockers', { count: blockerCount }) })
+            : t('CombatBar.expandWithCount', { count: t('CombatBar.attackers', { count: attackerCount }) })}
           title={t('CombatBar.expand')}
           className={cx(
             'flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-ui-sm px-2 text-[12px] font-medium text-text-primary',
@@ -255,7 +266,7 @@ export default function CombatBar({ inline = false }: { inline?: boolean }) {
         )}
         <AttackSummary />
         <BlockPanel />
-        <CombatDamagePanel />
+        <CombatDamagePanel onDamageFailed={handleDamageFailed} />
         {issues.length > 0 && (
           <span className="flex basis-full flex-col px-2 pb-0.5 text-[12px] text-amber-200">
             <span>{t('CombatBar.issuesTitle')}</span>

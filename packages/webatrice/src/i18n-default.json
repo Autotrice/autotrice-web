@@ -4199,7 +4199,8 @@
     "dismissRefusal": "Dismiss",
     "issuesTitle": "Not checked:",
     "collapse": "Collapse combat bar",
-    "expand": "Expand combat bar"
+    "expand": "Expand combat bar",
+    "expandWithCount": "Expand combat bar, {count}"
   },
   "CombatDamage": {
     "deal": "Deal damage",
