@@ -1,0 +1,104 @@
+// Every place that shows a cost shows it in a card's words, never as the script's raw text (#787).
+
+import { screen } from '@testing-library/react';
+import type { CardAbility, GameCommands } from '@autotrice/sockatrice';
+import { describe, expect, it, vi } from 'vitest';
+
+import { renderWithProviders, testI18n } from '../../../../../__test-utils__/renderWithProviders';
+import { formatHandAbilityLabel } from '../../context-menus/SeatCardMenus/useHandAbilityEntries';
+import { abilityRadialOptions } from '../RadialMenu/abilities/abilityRadialOptions';
+import radialText from '../RadialMenu/abilities/AbilityRadial.i18n.json';
+import landText from '../RadialMenu/lands/LandRadialMana.i18n.json';
+import manaText from '../RadialMenu/lands/ManaChoice.i18n.json';
+import CastManaDialog from './CastManaDialog';
+import { EMPTY_MANA_POOL } from './manaPayment';
+import PayCostDialog from './PayCostDialog';
+import { manaChoiceDecision, tapAbilityDecision } from './seatChoiceDecisions';
+
+testI18n.addResourceBundle('en-US', 'translation', { ...radialText, ...landText, ...manaText }, true, true);
+const t = testI18n.t;
+
+const NONE = { w: 0, u: 0, b: 0, r: 0, g: 0, c: 0 };
+const plan: GameCommands.PayCostPlan = {
+  status: 'forced', paid: false, cost: '1 B Discard<1/Card>', baseCost: '3 B Discard<1/Card>', commanderTax: 0,
+  pool: { ...NONE, b: 2 }, spend: { ...NONE, b: 2 }, life: 0, shortfall: 0, reasons: [], issues: [], sources: [],
+  needsTap: false, adjustments: [{ cardId: 9, cardName: 'Medallion', raise: false }],
+};
+const ability = (over: Partial<CardAbility> = {}): CardAbility => ({
+  index: 1, text: 'Put your commander into your hand.', cost: 'T Sac<1/CARDNAME>', isManaAbility: false, isCycling: false,
+  zone: 'table', abilityKey: '', automated: true, reason: '', ...over,
+});
+
+describe('costs in words where they are shown', () => {
+  it.each([
+    [ability(), '{T}, Sacrifice Command Beacon: Put your commander into your hand.'],
+    [ability({ text: '' }), '{T}, Sacrifice Command Beacon'],
+    [ability({ text: 'T Sac<1/CARDNAME>: ChangeZone' }), '{T}, Sacrifice Command Beacon: Change zone'],
+  ])('labels the pop-out chip and the tap question the same way (%#)', (entry, words) => {
+    expect(abilityRadialOptions([entry], t, false, false, 'Command Beacon')[0].label).toBe(words);
+    const handlers = { onChoose: vi.fn(), onDismiss: vi.fn(), onDismissAll: vi.fn() };
+    const choice = { cardId: 5, cardName: 'Command Beacon', abilities: [entry] };
+    const label = tapAbilityDecision(choice, 1, 1, handlers, t).step.options[0].label;
+    expect(label).toBe(words);
+  });
+
+  it('words the reason a chip is disabled', () => {
+    const [option] = abilityRadialOptions(
+      [ability({ automated: false, reason: 'cannot pay Exert<1/CARDNAME>' })], t, false, false, 'Command Beacon',
+    );
+    expect(option.disabledReason).toBe('cannot pay exert Command Beacon');
+  });
+
+  it('words a hand ability', () => {
+    expect(formatHandAbilityLabel(ability({ text: 'Ninjutsu', cost: '1 U PayLife<1>' }), t, 'Yuriko'))
+      .toBe('Ninjutsu ({1}{U}, Pay 1 life)');
+  });
+
+  it('words what a mana ability sacrifices', () => {
+    const handlers = {
+      onChoose: vi.fn(), onUnpick: vi.fn(), onChooseX: vi.fn(), onChooseSacrifice: vi.fn(), onChooseSpend: vi.fn(),
+      onDismiss: vi.fn(), onDismissAll: vi.fn(),
+    };
+    const base = { cardId: '5', cardName: 'Altar', options: ['B' as const], amount: 1 };
+    const pick = manaChoiceDecision(
+      { ...base, sacrifice: { candidates: [{ cardId: 1, name: 'Bear' }], cost: 'Creature.Other' } }, 1, 1, handlers, t,
+    );
+    expect(pick.step.caption).toBe('Altar · choose what to sacrifice (another creature)');
+    const color = manaChoiceDecision(
+      { ...base, options: ['B', 'G'], optionDetails: [{ color: 'B', sacrificeCost: 'Artifact;Creature' }] }, 1, 1, handlers, t,
+    );
+    expect(color.step.options[0].label).toContain('Sacrifice: artifact or creature');
+  });
+
+  it('words the cost and the alternative cost in the pay panel', () => {
+    renderWithProviders(
+      <PayCostDialog
+        cardName="Snuff Out"
+        plan={plan}
+        kickerOptions={{ kicker: false, multikicker: false, buyback: false, altCost: true, altCostLabel: 'Alternative cost: PayLife<4>' }}
+        onConfirm={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    expect(screen.getByTestId('pay-cost-cost')).toHaveTextContent('1 B, Discard a card');
+    expect(screen.getByTestId('pay-cost-alt-label')).toHaveTextContent('Alternative cost: Pay 4 life');
+  });
+
+  it('shows only the mana as symbols in the cast panel, and the rest in words', () => {
+    renderWithProviders(
+      <CastManaDialog
+        cardName="Snuff Out"
+        faces={[{ label: 'Snuff Out', manaCost: '{3}{B}', isLand: false }]}
+        commanderTax={0}
+        pool={{ ...EMPTY_MANA_POOL, B: 2 }}
+        serverPlan={plan}
+        onPayAndCast={vi.fn()}
+        onCastFree={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    expect(screen.getByTestId('cast-mana-cost').children).toHaveLength(2);
+    expect(screen.getByTestId('cast-mana-cost-parts')).toHaveTextContent('Discard a card');
+    expect(screen.getByTestId('cast-mana-base-cost')).toHaveTextContent('3 B, Discard a card');
+  });
+});

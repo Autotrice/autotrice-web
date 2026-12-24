@@ -3,6 +3,7 @@ import { ZoneName, type ZoneNameValue } from '@autotrice/sockatrice';
 import { games } from '@autotrice/data';
 import { useAppSelector } from '@app/store';
 import { usePushToast } from '@app/components';
+import { abilityTextInWords } from '@app/utils';
 import { useTranslation } from 'react-i18next';
 import { AlertTriangle } from 'lucide-react';
 
@@ -128,7 +129,7 @@ export default function PileCardMenu() {
                   : {};
                 return {
                   label: t('CardMenu.activateAbility', {
-                    text: ability.text || ability.cost || String(ability.index),
+                    text: abilityTextInWords(ability, t, pileCardMenu.cardName) || String(ability.index),
                   }),
                   ...lockProps,
                   onClick: () => {

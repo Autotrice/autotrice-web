@@ -4,6 +4,7 @@ import { AlertTriangle } from 'lucide-react';
 
 import type { CardAbility } from '@autotrice/sockatrice';
 import { usePushToast } from '@app/components';
+import { abilityTextInWords } from '@app/utils';
 
 import { isTargetingStackLocked, useIsTargetingStackLocked } from '../../../hooks/boardInteractionMode';
 import { useActivateAbilityCommands } from '../../ui/GameBoardCell/useActivateAbilityCommands';
@@ -137,7 +138,7 @@ export function useActivateEntries({
       onDone();
       openPrompt(xCostPrompt(t, {
         cardName: name,
-        abilityText: ability.text || ability.cost || String(ability.index),
+        abilityText: abilityTextInWords(ability, t, name) || String(ability.index),
         onSubmit: (x) => activate(cardId, ability, true, x),
       }));
     },
@@ -152,7 +153,7 @@ export function useActivateEntries({
       ? { disabled: true, disabledReason: t('CardMenu.targetingLocked') }
       : {};
     return activatableAbilities(abilities).flatMap((ability) => {
-      const text = ability.text || ability.cost || String(ability.index);
+      const text = abilityTextInWords(ability, t, name) || String(ability.index);
       // A cost beyond tapping is charged by the server only when asked (payCost), as for hand and cycle entries.
       if (!abilityHasNonTapCost(ability.cost) || LOYALTY_ONLY_COST.test(ability.cost.trim())) {
         return [{
@@ -174,5 +175,5 @@ export function useActivateEntries({
         },
       ];
     });
-  }, [enabled, target, abilities, activate, askXThenActivate, targetingLocked, t]);
+  }, [enabled, target, abilities, activate, askXThenActivate, name, targetingLocked, t]);
 }

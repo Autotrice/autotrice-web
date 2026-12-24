@@ -34,7 +34,9 @@ vi.mock('@app/components', () => ({
   SymbolText: () => null,
 }));
 vi.mock('../../../../hooks/boardInteractionMode', () => ({ isTargetingStackLocked: (id: number) => id === 7 && h.locked }));
-vi.mock('@autotrice/data', () => ({ games: { Selectors: { getGame: () => h.game } } }));
+vi.mock('@autotrice/data', async (importOriginal) => ({
+  ...(await importOriginal<object>()), games: { Selectors: { getGame: () => h.game } },
+}));
 vi.mock('../../../CardPreviewPane/CardSupportBadge', () => ({ supportsCardSupportQuery: () => true }));
 vi.mock('../../GameBoardCell/useCardSupportCommands', () => ({ useCardSupportQuery: () => h.query }));
 vi.mock('../../GameBoardCell/useActivateAbilityCommands', () => ({

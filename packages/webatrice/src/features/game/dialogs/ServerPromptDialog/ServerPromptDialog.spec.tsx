@@ -183,6 +183,17 @@ describe('ServerPromptDialog', () => {
     expect(game.promptResponse).toHaveBeenCalledWith(1, { promptId: 7, option: [0] });
   });
 
+  it('puts a raw cost in the question and the answers in words, and still answers by position', () => {
+    const game = renderPrompt({
+      kind: ServerInfo_Prompt_Kind.UNLESS_PAY,
+      text: 'Pay Discard<1/Card>, or the effect of Test Tithe happens?',
+      options: options('Pay Discard<1/Card>', 'Don\'t pay'),
+    });
+    expect(screen.getByText('Discard a card, or the effect of Test Tithe happens?')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Discard a card' }));
+    expect(game.promptResponse).toHaveBeenCalledWith(1, { promptId: 7, option: [0] });
+  });
+
   it('answers decline as option 1 for an UNLESS_PAY prompt', () => {
     const game = renderPrompt({
       kind: ServerInfo_Prompt_Kind.UNLESS_PAY,

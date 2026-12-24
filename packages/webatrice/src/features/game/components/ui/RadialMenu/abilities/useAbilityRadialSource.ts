@@ -7,6 +7,7 @@ import { games } from '@autotrice/data';
 import { useAppSelector } from '@app/store';
 import { ManaSymbol, usePushToast } from '@app/components';
 import { usePreference } from '@app/hooks';
+import { abilityTextInWords } from '@app/utils';
 
 import { costHasXMana, LOYALTY_ONLY_COST } from '../../../context-menus/SeatCardMenus/useActivateEntries';
 import { isTargetingStackLocked } from '../../../../hooks/boardInteractionMode';
@@ -153,7 +154,7 @@ export function useAbilityRadialSource({
           if (support && support.abilities.length === 0 && support.faceNames.length > 1) {
             support = await queryCardSupport(gameId, { ...base, faceName: card.name });
           }
-          const options = abilityRadialOptions(support?.abilities ?? [], t, !!onTapForMana, card.tapped);
+          const options = abilityRadialOptions(support?.abilities ?? [], t, !!onTapForMana, card.tapped, card.name);
           if (options.length === 0) {
             return null;
           }
@@ -195,7 +196,7 @@ export function useAbilityRadialSource({
           } else if (costHasXMana(ability.cost)) {
             openPrompt(xCostPrompt(t, {
               cardName: card.name,
-              abilityText: ability.text || ability.cost || String(ability.index),
+              abilityText: abilityTextInWords(ability, t, card.name) || String(ability.index),
               onSubmit: (x) => {
                 if (isTargetingStackLocked(gameId)) {
                   pushToast(t('CardMenu.targetingLocked'), { severity: 'warning', icon: AlertTriangle, sessionScoped: true });

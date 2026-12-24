@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { GameCommands } from '@autotrice/sockatrice';
-import { cx } from '@app/utils';
+import { costManaTokens, costPartsInWords, costTextInWords, cx } from '@app/utils';
 import { parseManaCostPips } from '../SeatCard/manaIndicators';
 import { GAME_FOCUS_RING } from '../focusRing';
 import { planHasX } from './usePayCost';
@@ -287,8 +287,9 @@ export default function CastManaDialog({
       : (hasServerCost && serverPlan?.xPaid != null ? serverPlan.xPaid : validation.xValue))
     : null;
   const displayPips = hasServerCost && serverPlan
-    ? parseManaCostPips(normalizeServerCost(serverPlan.cost))
+    ? parseManaCostPips(normalizeServerCost(costManaTokens(serverPlan.cost)))
     : plan.pips;
+  const displayParts = hasServerCost && serverPlan ? costPartsInWords(serverPlan.cost, t, cardName) : '';
   const shownTax = hasServerCost && serverPlan ? serverPlan.commanderTax : effectiveTax;
   const baseCostChanged = Boolean(
     hasServerCost
@@ -424,9 +425,10 @@ export default function CastManaDialog({
             <span className="inline-flex items-center gap-0.5" data-testid="cast-mana-cost">
               <CostPanelPips pips={displayPips} />
             </span>
+            {displayParts && <span data-testid="cast-mana-cost-parts">{displayParts}</span>}
             {baseCostChanged && serverPlan && (
               <span data-testid="cast-mana-base-cost" className="line-through opacity-60">
-                {serverPlan.baseCost}
+                {costTextInWords(serverPlan.baseCost, t, cardName)}
               </span>
             )}
             {shownTax > 0 && (
@@ -453,6 +455,7 @@ export default function CastManaDialog({
 
       {!activeFace.isLand && (
         <CostPanelKickerControls
+          cardName={cardName}
           options={kickerOptions}
           choice={kickerChoice}
           onChange={setKickerChoice}

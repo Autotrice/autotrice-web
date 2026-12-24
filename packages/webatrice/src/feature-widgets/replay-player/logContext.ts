@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next';
 import type { LogParamsByKind, LogPlayer, LogSegment } from '@autotrice/data';
 import { ZoneName } from '@autotrice/sockatrice';
-import { phaseLabel } from '@app/utils';
+import { costTextInWords, phaseLabel } from '@app/utils';
 import { translatedLog } from './logTranslation';
 
 export function createLogContext(t: TFunction) {
@@ -49,7 +49,13 @@ export function createLogContext(t: TFunction) {
   return {
     playerName, c, zoneLabelReveal, zoneLabelBare, displayCounterName, fromContext,
     phaseName: (phase: number) => phaseLabel(t, phase, 'log'),
-    line: (key: string, values?: Record<string, string | LogSegment>) => translatedLog(t, key, values),
+    // The server's reasons and costs may hold a card script's raw cost parts: every line shows them in words.
+    line: (key: string, values: Record<string, string | LogSegment> = {}) => {
+      const card = typeof values.card === 'object' && values.card.kind === 'card' ? values.card.text : undefined;
+      return translatedLog(t, key, Object.fromEntries(Object.entries(values).map(
+        ([name, value]) => [name, typeof value === 'string' ? costTextInWords(value, t, card) : value],
+      )));
+    },
     label: (key: string, values?: Record<string, string | number>) => t(`GameLog.${key}`, values),
   };
 }
