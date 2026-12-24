@@ -23,31 +23,6 @@ export function abilityHasNonTapCost(cost: string): boolean {
   return cost.split(/\s+/).some((tok) => tok !== '' && tok !== 'T');
 }
 
-/** Formats a Forge Cost$ string for display (e.g. `"U T"` → `"{U}, {T}"`, `"2 G T"` → `"{2}{G}, {T}"`). */
-export function formatAbilityCost(cost: string): string {
-  const tokens = cost.split(/\s+/).filter(Boolean);
-  if (tokens.length === 0) {
-    return '';
-  }
-  const mana: string[] = [];
-  const other: string[] = [];
-  for (const tok of tokens) {
-    if (tok === 'T') {
-      other.push('{T}');
-    } else if (/^(\d+|X|[WUBRGC]|[WUBRG2]\/[WUBRGP]|S)$/.test(tok)) {
-      mana.push(`{${tok}}`);
-    } else {
-      other.push(tok);
-    }
-  }
-  const parts: string[] = [];
-  if (mana.length > 0) {
-    parts.push(mana.join(''));
-  }
-  parts.push(...other);
-  return parts.join(', ');
-}
-
 /** Automated non-mana, non-cycling activated abilities whose cost includes `{T}`. */
 export function tapActivatedAbilities(abilities: readonly CardAbility[]): CardAbility[] {
   return activatableAbilities(abilities).filter((ability) => abilityCostRequiresTap(ability.cost));

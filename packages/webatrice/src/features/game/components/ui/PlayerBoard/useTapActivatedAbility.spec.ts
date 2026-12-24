@@ -6,7 +6,6 @@ import { setTargetingMode } from '../../../hooks/boardInteractionMode';
 import type { ActivateAbilityCommands } from '../GameBoardCell/useActivateAbilityCommands';
 import type { BattlefieldCardViewModel } from './playerBoard.types';
 import {
-  formatAbilityCost,
   tapActivatedAbilities,
   useTapActivatedAbility,
 } from './useTapActivatedAbility';
@@ -60,12 +59,6 @@ describe('useTapActivatedAbility', () => {
       makeAbility({ index: 5, cost: 'SubCounter<1/TIME>', text: 'Time counter cost' }),
     ];
     expect(tapActivatedAbilities(abilities).map((a) => a.index)).toEqual([0, 1]);
-  });
-
-  it('formats Forge Cost$ strings into readable cost labels', () => {
-    expect(formatAbilityCost('T')).toBe('{T}');
-    expect(formatAbilityCost('U T')).toBe('{U}, {T}');
-    expect(formatAbilityCost('2 G T')).toBe('{2}{G}, {T}');
   });
 
   it('prompts on tap when a permanent has server-automated tap abilities and activates the chosen one', async () => {

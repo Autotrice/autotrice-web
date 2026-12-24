@@ -95,6 +95,7 @@ import zoneLabelText from '../features/game/dialogs/shared/zoneLabels.i18n.json'
 import editTokensText from '../feature-widgets/card-import/EditTokens.i18n.json';
 import deckSharingText from '../features/decks/DeckSharing.i18n.json';
 import deckHistoryText from '../features/decks/dialogs/DeckHistoryDialog.i18n.json';
+import costWordsText from '../utils/costWords.i18n.json';
 import gamePhaseText from '../utils/phaseLabels.i18n.json';
 import tallyText from '../features/game/components/TallyOverlay/TallyOverlay.i18n.json';
 
@@ -192,6 +193,7 @@ testI18n.use(ICU).use(initReactI18next).init({
         },
         ReadOnlyDeck: { cardCount: deckSharingText.ReadOnlyDeck.cardCount },
         ...deckHistoryText,
+        ...costWordsText,
         ...gamePhaseText,
         ...moveTopUntilText,
         ...handZoneText,

@@ -4,9 +4,10 @@ import { createElement } from 'react';
 import type { CardAbility } from '@autotrice/sockatrice';
 
 import { ManaSymbols, SymbolText } from '@app/components';
+import { abilityEffectInWords, costTextInWords, formatAbilityCost } from '@app/utils';
 
 import { abilitiesForZone } from '../../../context-menus/SeatCardMenus/useCardSupportAbilities';
-import { abilityCostRequiresTap, abilityHasNonTapCost, formatAbilityCost } from '../../PlayerBoard/useTapActivatedAbility';
+import { abilityCostRequiresTap, abilityHasNonTapCost } from '../../PlayerBoard/useTapActivatedAbility';
 import type { RadialOption } from '../radialMenu.types';
 
 /** A chip for one activated ability, carrying the server's entry so a commit sends the same command as the context menu. */
@@ -43,10 +44,11 @@ export function abilityRadialOptions(
   t: TFunction,
   withSacrificeMana = false,
   cardTapped = false,
+  cardName?: string,
 ): AbilityRadialOption[] {
   return listedAbilities(abilities, withSacrificeMana).map((ability) => {
-    const text = ability.text || ability.cost || String(ability.index);
-    const cost = formatAbilityCost(ability.cost);
+    const cost = formatAbilityCost(ability.cost, t, cardName);
+    const text = abilityEffectInWords(ability, t, cardName) || cost || String(ability.index);
     const label = cost && ability.text ? t('AbilityRadial.chip', { cost, text }) : text;
     const symbolCost = !!ability.text && SYMBOLS_ONLY.test(cost);
     return {
@@ -61,7 +63,7 @@ export function abilityRadialOptions(
       // A sacrifice cost alone is payable on a tapped card; with a {T} in the cost it is not, as on the mana arc.
       ...(ability.automated || (isSacrificeManaAbility(ability) && !(cardTapped && abilityCostRequiresTap(ability.cost)))
         ? {}
-        : { disabled: true, ...(ability.reason ? { disabledReason: ability.reason } : {}) }),
+        : { disabled: true, ...(ability.reason ? { disabledReason: costTextInWords(ability.reason, t, cardName) } : {}) }),
     };
   });
 }

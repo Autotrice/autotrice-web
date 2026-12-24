@@ -8,6 +8,15 @@ export {
 export type { ChatFilterVerdicts, PrivateConversation, PrivateMessageFilter, RoomChatFilter, RoomChatLine } from './chatFilters';
 export { ALL_MENTION, findChatAlert, highlightStyle, parseHighlightWords, parseMention, segmentText, tokenizeChat } from './chatHighlight';
 export type { ChatAlertContext, ChatAlertKind, ChatHighlight, Mention, TextSegment, TextSegmentKind } from './chatHighlight';
+export {
+  abilityEffectInWords,
+  abilityTextInWords,
+  costManaTokens,
+  costPartsInWords,
+  costSelectorInWords,
+  costTextInWords,
+  formatAbilityCost,
+} from './costWords';
 export { cx } from './cx';
 export type { CxArg } from './cx';
 export { DefaultHosts, getHostKey, getHostPort } from './HostService';

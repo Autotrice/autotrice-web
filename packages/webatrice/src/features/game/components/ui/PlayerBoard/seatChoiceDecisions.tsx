@@ -2,8 +2,7 @@ import { useMemo } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 
-import { cx } from '@app/utils';
-
+import { abilityEffectInWords, costSelectorInWords, cx, formatAbilityCost } from '@app/utils';
 
 import type { RadialOption, RadialStep } from '../RadialMenu/radialMenu.types';
 import { objectKey, useRegisterSeatDecisions, type SeatDecision } from '../RadialMenu/activation/seatDecisions';
@@ -15,7 +14,7 @@ import {
   type ManaChoiceOptionDetail,
   type ManaChoiceRequest,
 } from './useLandTapMana';
-import { formatAbilityCost, type TapAbilityChoiceRequest } from './useTapActivatedAbility';
+import type { TapAbilityChoiceRequest } from './useTapActivatedAbility';
 
 export const SKIP = 'skip';
 export const SKIP_ALL = 'skipAll';
@@ -38,6 +37,7 @@ function effectsOf(
   color: ManaColorCode,
   detail: ManaChoiceOptionDetail | undefined,
   sideEffect: ManaChoiceRequest['sideEffect'],
+  cardName: string,
 ): string[] {
   const effects: string[] = [];
   if (detail) {
@@ -54,7 +54,7 @@ function effectsOf(
       effects.push(t('ManaChoice.sacrificesSelf'));
     }
     if (detail.sacrificeCost) {
-      effects.push(t('ManaChoice.sacrificesOther', { what: detail.sacrificeCost }));
+      effects.push(t('ManaChoice.sacrificesOther', { what: costSelectorInWords(detail.sacrificeCost, t, cardName) }));
     }
     return effects;
   }
@@ -136,7 +136,8 @@ export function manaChoiceStep(choice: ManaChoiceRequest, remaining: number, t: 
       });
     }
   } else if (choice.sacrifice) {
-    caption = t('ManaChoice.chooseSacrifice', { card, what: choice.sacrifice.cost ?? t('ManaChoice.permanent') });
+    const what = choice.sacrifice.cost ? costSelectorInWords(choice.sacrifice.cost, t, card) : t('ManaChoice.permanent');
+    caption = t('ManaChoice.chooseSacrifice', { card, what });
     for (const candidate of choice.sacrifice.candidates) {
       options.push({ id: `${SACRIFICE}${candidate.cardId}`, chip: true, label: candidate.name, icon: null });
     }
@@ -164,7 +165,7 @@ export function manaChoiceStep(choice: ManaChoiceRequest, remaining: number, t: 
     }
     for (const color of choice.options) {
       const name = colorName(t, color);
-      const effects = effectsOf(t, color, choice.optionDetails?.find((d) => d.color === color), choice.sideEffect);
+      const effects = effectsOf(t, color, choice.optionDetails?.find((d) => d.color === color), choice.sideEffect, choice.cardName);
       options.push({
         id: `${COLOR}${color}`,
         label: effects.length > 0 ? t('LandRadialMana.withEffects', { option: name, effects: effects.join(', ') }) : name,
@@ -282,12 +283,12 @@ export function tapAbilityDecision(
   t: TFunction,
 ): SeatDecision {
   const options: RadialOption[] = choice.abilities.map((ability) => {
-    const cost = formatAbilityCost(ability.cost);
-    const description = ability.text || cost || String(ability.index);
+    const cost = formatAbilityCost(ability.cost, t, choice.cardName);
+    const effect = abilityEffectInWords(ability, t, choice.cardName);
     return {
       id: `${ABILITY}${ability.index}`,
       chip: true,
-      label: cost ? `${cost}: ${description}` : description,
+      label: [cost, effect].filter(Boolean).join(': ') || String(ability.index),
       icon: null,
     };
   });
