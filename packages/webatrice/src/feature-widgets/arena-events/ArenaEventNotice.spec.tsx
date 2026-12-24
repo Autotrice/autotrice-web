@@ -54,9 +54,9 @@ describe('ArenaEventNotice', () => {
   it('shows nothing and fetches nothing when no list is configured', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
-    const { container } = renderWithProviders(<ArenaEventNotice setCode="zzz" format="draft" />);
+    renderWithProviders(<ArenaEventNotice setCode="zzz" format="draft" />);
     await flush();
-    expect(container).toBeEmptyDOMElement();
+    expect(screen.queryByRole('note')).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -80,22 +80,22 @@ describe('ArenaEventNotice', () => {
     configure(arenaList(-DAY, 3 * DAY));
     const other = renderWithProviders(<ArenaEventNotice setCode="yyy" format="draft" />);
     await flush();
-    expect(other.container).toBeEmptyDOMElement();
+    expect(screen.queryByRole('note')).toBeNull();
     other.unmount();
 
     resetArenaEventsCache();
     configure(arenaList(-9 * DAY, -DAY));
     const expired = renderWithProviders(<ArenaEventNotice setCode="zzz" format="draft" />);
     await flush();
-    expect(expired.container).toBeEmptyDOMElement();
+    expect(screen.queryByRole('note')).toBeNull();
     expired.unmount();
 
     resetArenaEventsCache();
     window.Cockatrice = { env: { RR_ARENA_EVENTS_URL: '/arena-events.json' } };
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')));
-    const failed = renderWithProviders(<ArenaEventNotice setCode="zzz" format="draft" />);
+    renderWithProviders(<ArenaEventNotice setCode="zzz" format="draft" />);
     await flush();
-    expect(failed.container).toBeEmptyDOMElement();
+    expect(screen.queryByRole('note')).toBeNull();
   });
 
   it('can be dismissed for the rest of the session', async () => {

@@ -82,7 +82,7 @@ describe('GameLobby — Draft Commander', () => {
       expect(screen.getByRole('link', { name: /ArenaEventNotice\.link/ }))
         .toHaveAttribute('href', 'https://magic.wizards.com/en/news/mtg-arena/example');
       await waitFor(() => expect(screen.getByRole('button', { name: 'DraftEventPanel.start' })).toBeEnabled());
-      expect(screen.getByRole('combobox')).toBeEnabled();
+      expect(screen.getByRole('combobox', { name: 'DraftEventPanel.set' })).toBeEnabled();
       expect(screen.getByRole('radio', { name: 'DraftEventPanel.sourceSet' })).toBeEnabled();
       expect(screen.getByRole('radio', { name: 'DraftEventPanel.sourceCube' })).toBeEnabled();
     } finally {
