@@ -7,8 +7,13 @@ import {
   type DeckShareCreateParams,
 } from '../../generated';
 import type { RequestId } from '../../types/RequestId';
+import { refuseForGuestDecks } from './localDecks';
 
 export function deckShareCreate(params: DeckShareCreateParams, ...correlation: [requestId?: RequestId]): void {
+  if (WebClient.instance.localDecks) {
+    refuseForGuestDecks('deckShareCreate', params.folderPath ?? '', correlation);
+    return;
+  }
   WebClient.instance.protobuf.sendSessionCommand(
     Command_DeckShareCreate_ext,
     create(Command_DeckShareCreateSchema, params),

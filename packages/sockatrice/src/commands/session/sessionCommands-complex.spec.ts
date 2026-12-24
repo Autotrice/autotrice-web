@@ -179,6 +179,16 @@ describe('login', () => {
     expect(SessionIndexMocks.updateStatus).toHaveBeenCalledWith(StatusEnum.LOGGED_IN, 'Logged in.');
   });
 
+  it('onSuccess switches deck storage to the guest store for an unregistered user only', () => {
+    login(makeLoginOpts(), '');
+    invokeOnSuccess({ buddyList: [], ignoreList: [], userInfo: { name: 'guest', userLevel: 1 } }, { responseCode: 0 });
+    expect(WebClient.instance.localDecksActive).toBe(true);
+
+    login(makeLoginOpts(), 'pw');
+    invokeOnSuccess({ buddyList: [], ignoreList: [], userInfo: { name: 'alice', userLevel: 3 } }, { responseCode: 0 });
+    expect(WebClient.instance.localDecksActive).toBe(false);
+  });
+
   it('onSuccess does NOT pass plaintext password to loginSuccessful', () => {
     login(makeLoginOpts(), 'secret');
     const loginResp = { buddyList: [], ignoreList: [], userInfo: { name: 'alice' } };
