@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { MotionConfig } from 'motion/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { games } from '@autotrice/data';
@@ -13,6 +13,7 @@ import { GameIdProvider } from '../../GameIdContext';
 import { ESCAPE_SELECTION, registerEscape } from '../../../../hooks/escapeStack';
 import { RadialGestureProvider } from './RadialGestureContext';
 import type { RadialGestures } from './useRadialGestures';
+import { useRegisterSeatDecisions, type SeatDecision } from './seatDecisions';
 
 const SAGA = { cardId: 9, cardName: 'The Bath Song', chapters: 3 };
 
@@ -356,5 +357,225 @@ describe('required decision pop-outs', () => {
       expect(screen.queryByTestId('saga-sacrifice')).not.toBeInTheDocument();
       expect(game.moveCard).toHaveBeenCalledTimes(1);
     });
+  });
+});
+
+
+describe('board pick keyboard and contextmenu', () => {
+  let resizeCallbacks: Array<() => void>;
+
+  beforeEach(() => {
+    testI18n.addResourceBundle('en-US', 'translation', { ...sagaText, ...requiredText }, true, true);
+    resizeCallbacks = [];
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(callback: (entries: unknown[]) => void) {
+        resizeCallbacks.push(() => callback([]));
+      }
+      observe() {}
+      disconnect() {}
+    });
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+    while (added.length > 0) {
+      added.pop()?.remove();
+    }
+  });
+
+  /** Renders the provider tree with a child that registers a SeatDecision. */
+  function setupBoardPick(decision: SeatDecision) {
+    const preloadedState = buildSeatGameState({
+      localPlayerId: 1,
+      seats: [{ playerId: 1, name: 'Alice' }, { playerId: 2, name: 'Bob' }],
+      automateCardEffects: true,
+    });
+    const webClient = createMockWebClient();
+    const bridge = { current: null as RadialGestures | null };
+
+    function DecisionRegistrar() {
+      useRegisterSeatDecisions([decision], true);
+      return null;
+    }
+
+    renderWithProviders(
+      <MotionConfig reducedMotion="always">
+        <GameIdProvider value={1}>
+          <RadialGestureProvider enabled blocked={false} bridge={bridge}>
+            <DecisionRegistrar />
+          </RadialGestureProvider>
+        </GameIdProvider>
+      </MotionConfig>,
+      { preloadedState, webClient },
+    );
+  }
+
+  /** Build a SeatDecision with boardPick for card `cardId` on the local player's table. */
+  function makeBoardPickDecision(
+    cardId: number,
+    optionId = 'pick-1',
+    answerFn?: (optionId: string) => void,
+  ): SeatDecision {
+    return {
+      key: `bp-${cardId}`,
+      card: { playerId: 1, zone: 'table', cardId },
+      step: {
+        caption: 'Pick a card',
+        options: [
+          { id: optionId, label: 'Pick', icon: null },
+          { id: 'skip', label: 'Skip', chip: true, icon: null },
+        ],
+      },
+      answer: answerFn ?? (() => {}),
+      boardPlayerId: 1,
+      boardPick: {
+        owner: 1,
+        items: [{ optionId, cardId }],
+      },
+    };
+  }
+
+  it('Enter on a focused outlined card calls answer, prevents default, and stops propagation', () => {
+    const answer = vi.fn();
+    const decision = makeBoardPickDecision(42, 'opt-a', answer);
+    const card = addCard('table', 42);
+    setupBoardPick(decision);
+
+    // Track whether a card-level keydown listener fires (it should NOT — propagation stopped)
+    let cardListenerFired = false;
+    card.addEventListener('keydown', () => { cardListenerFired = true; });
+
+    const event = new KeyboardEvent('keydown', {
+      key: 'Enter', bubbles: true, cancelable: true,
+    });
+    // Dispatch on the card element so eligibleAt(e) finds it via e.target.closest('[data-card-id]')
+    act(() => { card.dispatchEvent(event); });
+
+    expect(answer).toHaveBeenCalledWith('opt-a');
+    expect(event.defaultPrevented).toBe(true);
+    expect(cardListenerFired).toBe(false);
+  });
+
+  it('Space on a focused outlined card calls answer and stops propagation', () => {
+    const answer = vi.fn();
+    const decision = makeBoardPickDecision(43, 'opt-b', answer);
+    const card = addCard('table', 43);
+    setupBoardPick(decision);
+
+    let cardListenerFired = false;
+    card.addEventListener('keydown', () => { cardListenerFired = true; });
+
+    const event = new KeyboardEvent('keydown', {
+      key: ' ', bubbles: true, cancelable: true,
+    });
+    act(() => { card.dispatchEvent(event); });
+
+    expect(answer).toHaveBeenCalledWith('opt-b');
+    expect(event.defaultPrevented).toBe(true);
+    expect(cardListenerFired).toBe(false);
+  });
+
+  it('right-clicking (contextmenu) on an outlined card prevents default and stops propagation', () => {
+    const decision = makeBoardPickDecision(44, 'opt-c');
+    const card = addCard('table', 44);
+    setupBoardPick(decision);
+
+    let cardListenerFired = false;
+    card.addEventListener('contextmenu', () => { cardListenerFired = true; });
+
+    const event = new MouseEvent('contextmenu', {
+      bubbles: true, cancelable: true,
+    });
+    act(() => { card.dispatchEvent(event); });
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(cardListenerFired).toBe(false);
+  });
+
+  it('Shift+Enter (modified key) does NOT call answer', () => {
+    const answer = vi.fn();
+    const decision = makeBoardPickDecision(45, 'opt-d', answer);
+    const card = addCard('table', 45);
+    setupBoardPick(decision);
+
+    const event = new KeyboardEvent('keydown', {
+      key: 'Enter', bubbles: true, cancelable: true, shiftKey: true,
+    });
+    act(() => { card.dispatchEvent(event); });
+
+    expect(answer).not.toHaveBeenCalled();
+    expect(event.defaultPrevented).toBe(false);
+  });
+
+  it('ContextMenu key on an outlined card prevents default and stops propagation', () => {
+    const decision = makeBoardPickDecision(46, 'opt-e');
+    const card = addCard('table', 46);
+    setupBoardPick(decision);
+
+    let cardListenerFired = false;
+    card.addEventListener('keydown', () => { cardListenerFired = true; });
+
+    const event = new KeyboardEvent('keydown', {
+      key: 'ContextMenu', bubbles: true, cancelable: true,
+    });
+    act(() => { card.dispatchEvent(event); });
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(cardListenerFired).toBe(false);
+  });
+
+  it('Shift+F10 on an outlined card prevents default and stops propagation', () => {
+    const decision = makeBoardPickDecision(47, 'opt-f');
+    const card = addCard('table', 47);
+    setupBoardPick(decision);
+
+    let cardListenerFired = false;
+    card.addEventListener('keydown', () => { cardListenerFired = true; });
+
+    const event = new KeyboardEvent('keydown', {
+      key: 'F10', bubbles: true, cancelable: true, shiftKey: true,
+    });
+    act(() => { card.dispatchEvent(event); });
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(cardListenerFired).toBe(false);
+  });
+
+  it('Enter on a NON-outlined card is NOT swallowed', () => {
+    const answer = vi.fn();
+    // Decision for cardId 48, but we dispatch on cardId 99 (not in boardPick.items)
+    const decision = makeBoardPickDecision(48, 'opt-g', answer);
+    const otherCard = addCard('table', 99);
+    setupBoardPick(decision);
+
+    let cardListenerFired = false;
+    otherCard.addEventListener('keydown', () => { cardListenerFired = true; });
+
+    const event = new KeyboardEvent('keydown', {
+      key: 'Enter', bubbles: true, cancelable: true,
+    });
+    act(() => { otherCard.dispatchEvent(event); });
+
+    expect(answer).not.toHaveBeenCalled();
+    expect(event.defaultPrevented).toBe(false);
+    expect(cardListenerFired).toBe(true);
+  });
+
+  it('contextmenu on a NON-outlined card is NOT swallowed', () => {
+    const decision = makeBoardPickDecision(50, 'opt-h');
+    const otherCard = addCard('table', 100);
+    setupBoardPick(decision);
+
+    let cardListenerFired = false;
+    otherCard.addEventListener('contextmenu', () => { cardListenerFired = true; });
+
+    const event = new MouseEvent('contextmenu', {
+      bubbles: true, cancelable: true,
+    });
+    act(() => { otherCard.dispatchEvent(event); });
+
+    expect(event.defaultPrevented).toBe(false);
+    expect(cardListenerFired).toBe(true);
   });
 });
