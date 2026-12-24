@@ -78,7 +78,7 @@ type(scope): summary
 ## Branches
 
 - `develop` is the integration branch: work lands there first, and its pushes run Web Tests and deploy the dev site (the Cloudflare Pages production branch). A PR into `develop` runs CI by itself, and its `CI Success` check has to pass before the merge. A PR that was moved to `develop` from another base starts no run: push to it, or run `gh workflow run ci.yml --ref <branch>`.
-- `main` is the stable line and the release trigger: move `develop` into `main` manually or on a cadence, and each move cuts a release.
+- `main` is the stable line and the release trigger: each move of `develop` into `main` cuts a release. Every second Monday, `merge-to-main.yml` tags the newest tested commit on `develop` (`main-YYYY-MM-DD`) and opens the PR for it; merge that PR with a merge commit. Run the workflow by hand for a move in between.
 - `prod-*` tags are the production releases, promoted from a stage-tested release.
 
 ## Pipeline
