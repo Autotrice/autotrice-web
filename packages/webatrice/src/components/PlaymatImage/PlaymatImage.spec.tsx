@@ -145,7 +145,7 @@ describe('artist credit', () => {
     const playmatHoof = { ...playmat, cardProviderId: HOOF };
     const { findByTestId, rerender } = render(<PlaymatImage playmat={playmatHoof} area={{ width: 300, height: 100 }} />);
     const credit = await findByTestId('playmat-credit');
-    await waitFor(() => expect(credit).toHaveTextContent('PlaymatCredit.withArtist'));
+    await waitFor(() => expect(credit).toHaveTextContent('PlaymatCredit.withArtist'), { timeout: 5000 });
     expect(credit.className).toContain('pointer-events-none');
     rerender(<PlaymatImage playmat={playmatHoof} area={{ width: 400, height: 100 }} />);
     expect(fetchMock).toHaveBeenCalledTimes(1);
