@@ -25,7 +25,7 @@ interface CardImageProps {
 /**
  * `<img>` with a built-in fallback. Renders the source URL like a
  * normal `<img>`; on a network / decoding error, swaps to a card-shaped
- * placeholder featuring the cockatrice logo centered above the card
+ * placeholder featuring the app icon centered above the card
  * name (if provided). Prevents the browser's broken-image icon from
  * ever appearing inside a card slot.
  *
@@ -34,7 +34,7 @@ interface CardImageProps {
  * caller already knows there's no image URL to try.
  */
 export default function CardImage({ src, name, className, style, draggable, onError, onLoad }: CardImageProps) {
-  const { src: appIconSrc } = useAppIcon();
+  const appIconSrc = useAppIcon();
   const [errored, setErrored] = useState(false);
   const [fallbackErrored, setFallbackErrored] = useState(false);
 

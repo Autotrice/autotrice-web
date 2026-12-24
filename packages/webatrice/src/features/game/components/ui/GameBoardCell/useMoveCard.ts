@@ -14,7 +14,8 @@ import { useGameCommandFailure } from '../../../hooks/useGameCommandFailure';
 
 /**
  * The move with its single card played as @p play's face. A land face is the turn's land play: it goes onto the
- * battlefield (land row) even when the move was aimed at the stack.
+ * battlefield (land row) even when the move was aimed at the stack. An instant or sorcery face is the reverse: it is
+ * cast onto the stack even when the move was aimed at the battlefield.
  */
 export function moveAsFace(params: MoveCardParams, play: FacePlay | undefined): MoveCardParams {
   const cards = params.cardsToMove?.card ?? [];
@@ -24,6 +25,18 @@ export function moveAsFace(params: MoveCardParams, play: FacePlay | undefined): 
   const moved = withActiveFace(params, play.activeFace);
   if (play.asLand && params.targetZone !== ZoneName.TABLE) {
     return { ...moved, targetZone: ZoneName.TABLE, x: 0, y: tableRowToGridY(0) };
+  }
+  if (play.asSpell && params.targetZone === ZoneName.TABLE) {
+    const { cardId } = cards[0];
+    return {
+      ...params,
+      cardsToMove: { ...params.cardsToMove, card: [{ cardId, activeFace: play.activeFace }] },
+      // A spell goes onto its caster's stack, also when it was dropped on another player's battlefield.
+      targetPlayerId: params.startPlayerId,
+      targetZone: ZoneName.STACK,
+      x: -1,
+      y: 0,
+    } as MoveCardParams;
   }
   return moved;
 }
@@ -162,9 +175,11 @@ export function useMoveCard(
       const free = targetZone === ZoneName.TABLE && moved.freeX != null && moved.freeY != null
         ? { freeX: moved.freeX, freeY: moved.freeY }
         : { freeX: -1, freeY: -1 };
+      const activeFace = games.activeFaceAfterMove(sourceCard, startZone, targetZone);
       const optimisticCard = leavingBattlefield
         ? {
           ...sourceCard,
+          activeFace,
           x, y,
           tapped: false,
           attacking: false,
@@ -176,7 +191,7 @@ export function useMoveCard(
           counterList: [],
           ...free,
         }
-        : { ...sourceCard, x, y, ...(moved.faceDown ? { faceDown: true } : {}), ...free };
+        : { ...sourceCard, activeFace, x, y, ...(moved.faceDown ? { faceDown: true } : {}), ...free };
       const opKey = games.moveOpKey(startPlayerId, cardId);
 
       if (sameZone && isPositionalReorderZone) {

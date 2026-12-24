@@ -68,6 +68,10 @@ import { AlertTriangle } from 'lucide-react';
 import { useTapActivatedAbility } from './useTapActivatedAbility';
 import { useSagaOffers } from './useSagaOffers';
 import { useLandSearch } from './useLandSearch';
+import { createManaRadialSource, useLandRadialMana } from '../RadialMenu/lands';
+import { useAbilityRadialSource } from '../RadialMenu/abilities/useAbilityRadialSource';
+import { useRadialGestureContext, useRegisterRadialSource } from '../RadialMenu/activation/RadialGestureContext';
+import type { RadialCardRef, RadialSource } from '../RadialMenu/activation/radialSources';
 
 const NO_CARD_IDS: readonly number[] = [];
 
@@ -234,6 +238,10 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     queryCardSupport,
     landManaContext,
   );
+  const manaStepKey = useAppSelector((state) => {
+    const game = gameId != null ? games.Selectors.getGame(state, gameId) : undefined;
+    return `${game?.turnNumber ?? ''}:${game?.activePlayerId ?? ''}:${game?.activePhase ?? ''}`;
+  });
   const serverMana = useMemo<ServerManaCommands | null>(
     () => (isSelf && automateCardEffects && !readOnly && manaCommands
       ? { ...manaCommands, tapByHand: (cardIds) => cardCommands.setTapped(cardIds, true) }
@@ -242,6 +250,8 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
   );
   const {
     onTapCards: onLandTapCards,
+    tapForPick,
+    tapServerMana,
     lastServerMana,
     undoServerMana,
     activeManaChoice,
@@ -263,6 +273,8 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     onSay,
     serverMana,
     serverManaSources,
+    stepKey: manaStepKey,
+    battlefield: zones.battlefield.cards,
   });
   const { showCardInfo } = useCardPreviewActions();
   const relatedViewItemsFor = (cardName: string): ContextMenuItem[] =>
@@ -418,13 +430,43 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     cardMetaByName,
     cardCommands,
   });
+  const radialGestures = useRadialGestureContext();
+  // The one decision point for tapping an untapped card, whichever entry point asked (click, shortcut, context menu,
+  // action bars, selection bar). One card with something to choose opens the same menu a click opens and is not
+  // tapped until a pick (the returned id marks it handled, so the caller sends nothing). Several cards tap together
+  // and are asked afterwards, one pop-out each. With automation off the same decision runs: a land with several
+  // colours asks first whichever way it is tapped, as the click always did.
   const onTapCards = useCallback(
     (tappedCards: readonly BattlefieldCardViewModel[]): readonly string[] => {
+      const tapPlain = (cards: readonly BattlefieldCardViewModel[]) => onLandTapCards(cards);
+      if (radialGestures?.isMenuTap()) {
+        // The menu's own Tap chip (or its fallback): the plain tap the player chose, asking nothing more.
+        return tapPlain(tappedCards);
+      }
+      const [only] = tappedCards;
+      const id = only ? Number(only.id) : NaN;
+      if (
+        radialGestures && isSelf && !readOnly && tappedCards.length === 1
+        && Number.isFinite(id) && !only.tapped && !only.faceDown
+      ) {
+        const tapNow = () => {
+          const handled = new Set(tapPlain([only]));
+          if (!handled.has(only.id)) {
+            cardCommands.setTapped([id], true);
+          }
+        };
+        if (radialGestures.requestTap({ playerId, zone: ZoneName.TABLE, cardId: id }, tapNow)) {
+          return [only.id];
+        }
+      }
       const byServer = onLandTapCards(tappedCards);
       onTapActivatedAbilityCards(tappedCards, new Set(byServer));
       return byServer;
     },
-    [onLandTapCards, onTapActivatedAbilityCards],
+    [
+      onLandTapCards, onTapActivatedAbilityCards, radialGestures, isSelf, readOnly, playerId,
+      cardCommands,
+    ],
   );
   const { registerResolver } = useClientStackResolver();
   useEffect(() => {
@@ -476,7 +518,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     startArrow: startTableArrow,
     onTapCards,
   });
-  const handOps = useHandCardOps({ cards: zones.hand.cards, selection, cardMetaByName, zoneCommands });
+  const handOps = useHandCardOps({ cards: zones.hand.cards, selection, cardMetaByName, zoneCommands, setSelection });
   // Displayed counts mirror Cockatrice desktop: read straight from the
   // server-authoritative `zone.cardCount` and DON'T decrement while a
   // card is under the cursor mid-drag. The desktop client also shows
@@ -607,7 +649,47 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     targetCommands,
   });
 
-  const { onCardClick, onCardDoubleClick, onCardActivate } = useSeatClickToPlay({
+  // Radial menu (#686): orbs for a mana source's colours, and the tap for the one picked.
+  const tapLandsByHand = useCallback((cardIds: number[]) => cardCommands.setTapped(cardIds, true), [cardCommands]);
+  const landRadialMana = useLandRadialMana({
+    canAct: isSelf && model.permissions.canAct,
+    manaChoicePending: pendingManaChoiceCount > 0,
+    landManaContext,
+    tapForPick,
+    tapByHand: tapLandsByHand,
+  });
+  // Offer them to the board's radial gestures (#688), for this seat's own battlefield cards only: the gesture layer
+  // reads a card from its DOM attributes, and another seat's card (an attached child fanned here) is its owner's.
+  const radialBattlefield = useRef(battlefieldDisplayList);
+  radialBattlefield.current = battlefieldDisplayList;
+  const landRadialSource = useMemo<RadialSource>(() => {
+    const cardFor = (ref: RadialCardRef) => (ref.zone === ZoneName.TABLE && ref.playerId === playerId
+      ? radialBattlefield.current.find((c) => Number(c.id) === ref.cardId && (c.ownerPlayerId ?? playerId) === playerId)
+      : undefined);
+    // Also the Undo chip, on the one card the server can still undo mana for (#702).
+    return createManaRadialSource({
+      cardFor,
+      landRadialMana,
+      lastServerMana,
+      undoServerMana,
+      canUndo: isSelf && !readOnly,
+      t,
+    });
+  }, [landRadialMana, playerId, lastServerMana, undoServerMana, isSelf, readOnly, t]);
+  useRegisterRadialSource(landRadialSource);
+  // Set below, once click-to-tap exists: the ability pop-out's Tap/Untap chip runs the same tap a plain click does.
+  const toggleTappedRef = useRef<((card: BattlefieldCardViewModel) => void) | null>(null);
+  const onAbilityToggleTapped = useCallback((card: BattlefieldCardViewModel) => toggleTappedRef.current?.(card), []);
+  useAbilityRadialSource({
+    playerId,
+    enabled: isSelf && model.permissions.canAct,
+    battlefield: battlefieldDisplayList,
+    cardMetaByName,
+    onToggleTapped: onAbilityToggleTapped,
+    onTapForMana: tapServerMana,
+  });
+
+  const { onCardClick, onCardDoubleClick, onCardActivate, toggleTapped } = useSeatClickToPlay({
     canAct: model.permissions.canAct,
     selection,
     handDisplayList,
@@ -619,6 +701,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     cardCommands,
     onTapCards,
   });
+  toggleTappedRef.current = toggleTapped;
 
   const activateCard = (
     zone: SeatSelectionZone,
@@ -751,6 +834,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     isDragging,
     isSelf,
     landManaContext,
+    landRadialMana,
     landSearch,
     lastServerMana,
     lastToken,

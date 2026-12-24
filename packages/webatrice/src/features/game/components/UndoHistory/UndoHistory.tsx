@@ -25,7 +25,7 @@ import UndoRowShell from './UndoRowShell';
 import { useUndoToPoint, type UndoToPointResult } from './useUndoToPoint';
 
 const ACTION_BUTTON = cx(
-  'flex h-7 shrink-0 items-center gap-1 rounded-ui-sm border border-border-strong px-3 text-[12px] font-medium',
+  'flex h-7 shrink-0 items-center gap-1 rounded-ui-sm border border-border-strong px-3 text-[12px] font-medium coarse:h-10',
   'text-text-primary hover:bg-bg-elevated disabled:cursor-not-allowed disabled:opacity-50 board-motion transition-colors',
   GAME_FOCUS_RING,
 );
@@ -400,7 +400,10 @@ function ToggleChevron({ open, label, onToggle, disabled }: {
       aria-label={label}
       aria-expanded={open}
       disabled={disabled}
-      className={cx('flex h-5 w-5 shrink-0 items-center justify-center rounded-ui-sm hover:bg-bg-elevated', GAME_FOCUS_RING)}
+      className={cx(
+        'flex h-5 w-5 shrink-0 items-center justify-center rounded-ui-sm hover:bg-bg-elevated coarse:h-10 coarse:w-10',
+        GAME_FOCUS_RING,
+      )}
       onClick={onToggle}
     >
       <ChevronRight className={cx('h-3.5 w-3.5 board-motion transition-transform', open && 'rotate-90')} aria-hidden="true" />

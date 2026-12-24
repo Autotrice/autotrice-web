@@ -34,6 +34,8 @@ export interface Game extends CurrentGame {
   gameRef: RefObject<HTMLDivElement>;
   cardRegistry: CardRegistry;
   sensors: ReturnType<typeof useSensors>;
+  /** Ends every card press that has not become a drag yet (the radial menu took the gesture). */
+  cancelPointerPresses: () => void;
   previewStore: CardPreviewStore;
   seatShortcuts: SeatShortcutRegistry;
   selectedCardKeys: ReadonlySet<string>;
@@ -78,6 +80,11 @@ export function useGame({ gameId: boardGameId, readOnly = false }: UseGameOption
   // keyboard sensor never activated. The keyboard moves cards through the
   // card menu's "Move to" and the zone shortcuts instead.
   const sensors = useSensors(useSensor(GamePointerSensor, { activationDistance: 0, instances: pointerSensors }));
+  const cancelPointerPresses = useCallback(() => {
+    for (const sensor of [...pointerSensors]) {
+      sensor.cancelPress();
+    }
+  }, [pointerSensors]);
   const previewStore = useMemo(() => createCardPreviewStore(), []);
   const seatShortcuts = useMemo(() => createSeatShortcutRegistry(), []);
   const selection = useGameSelection();
@@ -178,6 +185,7 @@ export function useGame({ gameId: boardGameId, readOnly = false }: UseGameOption
     gameRef,
     cardRegistry,
     sensors: readOnly ? NO_SENSORS : sensors,
+    cancelPointerPresses,
     previewStore,
     seatShortcuts,
     selectedCardKeys: selection.selectedCardKeys,

@@ -5,6 +5,8 @@ import { Timer, X } from 'lucide-react';
 
 import { ServerInfo_Prompt_Kind, type ServerInfo_Prompt } from '@autotrice/sockatrice/generated';
 
+import { useDecisionDock } from '../../components/ActionRail/DecisionDock';
+import { MinimisedChip, usePopupMinimise, ViewBoardButton } from '../../components/ui/MinimisablePopup/MinimisablePopup';
 import { PanelResizeHandle } from '../shared/PanelResizeHandle';
 import { cardPanelWidth, readCardWidthPx, useFloatingPanelGeometry } from '../shared/useFloatingPanelGeometry';
 import CardPickBody from './CardPickBody';
@@ -24,6 +26,8 @@ import { usePromptCountdown, useServerPrompt } from './useServerPrompt';
 /** Where a prompt's resized size and dragged position are stored: card prompts and compact ones apart (#629). */
 export const STORAGE_KEY = 'webatrice.serverPrompt';
 export const CARDS_STORAGE_KEY = 'webatrice.serverPromptCards';
+/** Above the dig reveal (layer 1): a prompt that needs an answer shows in front of it. */
+const SERVER_PROMPT_LAYER = 2;
 const MIN_SIZE = { w: 320, h: 160 };
 /** Width of a yes/no, mode or amount prompt, and the narrowest a card prompt opens (at a 16px root font). */
 const COMPACT_W = 520;
@@ -55,11 +59,42 @@ export default function ServerPromptDialog() {
   return <ServerPromptPanel key={prompt.promptId} timeReceived={timeReceived} canCancel={canCancel} />;
 }
 
+/** The ticking countdown lives in its own leaf, so the once-a-second re-render never reaches the prompt body. */
+function PromptCountdown({ secondsLeft, timeReceived }: { secondsLeft: number; timeReceived: number }) {
+  const { t } = useTranslation();
+  const left = usePromptCountdown(secondsLeft, timeReceived);
+  if (left == null) {
+    return null;
+  }
+  return (
+    <span className="flex items-center gap-1 text-xs text-text-muted" data-testid="server-prompt-countdown">
+      <Timer size={14} aria-hidden="true" />
+      {t('ServerPromptDialog.secondsLeft', { count: left })}
+    </span>
+  );
+}
+
+/** The minimised prompt's chip, with the countdown ticking in this leaf and the waiting count passed in. */
+function PromptChip({ title, secondsLeft, timeReceived, waitingCount, onRestore }: {
+  title: string;
+  secondsLeft: number;
+  timeReceived: number;
+  waitingCount: number;
+  onRestore: () => void;
+}) {
+  const { t } = useTranslation();
+  const left = usePromptCountdown(secondsLeft, timeReceived);
+  const detail = [
+    left != null ? t('ServerPromptDialog.secondsLeft', { count: left }) : null,
+    waitingCount > 0 ? t('ServerPromptDialog.waiting', { count: waitingCount }) : null,
+  ].filter(Boolean).join(' · ') || undefined;
+  return <MinimisedChip title={title} detail={detail} onRestore={onRestore} />;
+}
+
 function ServerPromptPanel({ timeReceived, canCancel }: { timeReceived: number; canCancel: boolean }) {
   const { t } = useTranslation();
   const { prompt, commands, testPlayerName } = useServerPrompt();
   const [footer, setFooter] = useState<HTMLElement | null>(null);
-  const secondsLeft = usePromptCountdown(prompt?.secondsLeft, timeReceived);
   const { panelRef, panelStyle, dragging, onHeaderPointerDown, pinPosition } = useFloatingPanelGeometry({
     storageKey: prompt && promptCardColumns(prompt) > 0 ? CARDS_STORAGE_KEY : STORAGE_KEY,
     minSize: MIN_SIZE,
@@ -75,6 +110,14 @@ function ServerPromptPanel({ timeReceived, canCancel }: { timeReceived: number; 
       }),
     },
     openKey: prompt?.promptId,
+  });
+  // A multi-step prompt keeps its id and moves `step` on (each step is a new question), so the key carries both.
+  // Decisions queued behind this prompt: the dock's player-initiated item stays visible beside it, the rest wait.
+  const dock = useDecisionDock();
+  const waitingCount = dock == null ? 0 : dock.hasPlayerInitiated ? Math.max(0, dock.count - 1) : dock.count;
+  const popup = usePopupMinimise(prompt ? `${prompt.promptId}:${prompt.step}` : '', {
+    layer: SERVER_PROMPT_LAYER,
+    enabled: prompt != null && commands != null,
   });
   if (prompt == null || commands == null) {
     return null;
@@ -130,80 +173,97 @@ function ServerPromptPanel({ timeReceived, canCancel }: { timeReceived: number; 
   }
 
   return createPortal(
-    <div
-      className="fixed inset-0 z-[1100] flex items-center justify-center p-6 pointer-events-none"
-      onPointerDown={(e) => e.stopPropagation()}
-    >
+    <>
+      {popup.minimised && (
+        <PromptChip
+          title={title}
+          secondsLeft={prompt.secondsLeft}
+          timeReceived={timeReceived}
+          waitingCount={waitingCount}
+          onRestore={popup.restore}
+        />
+      )}
       <div
-        role="dialog"
-        aria-label={title}
-        ref={panelRef}
-        className={[
-          'bg-bg-surface border border-border-subtle rounded-lg shadow-glow',
-          'relative flex flex-col pointer-events-auto resize overflow-hidden',
-        ].join(' ')}
-        style={panelStyle}
+        className={`fixed inset-0 ${popup.raised ? 'z-[1115]' : 'z-[1100]'} flex items-center justify-center p-6 pointer-events-none`}
+        style={popup.minimised ? { display: 'none' } : undefined}
+        onPointerDown={(e) => e.stopPropagation()}
       >
         <div
-          onPointerDown={onHeaderPointerDown}
+          role="dialog"
+          aria-label={title}
+          ref={(el) => {
+            panelRef.current = el;
+            popup.panelRef.current = el;
+          }}
+          tabIndex={-1}
           className={[
-            'px-4 py-3 border-b border-border-subtle flex items-center gap-3 shrink-0 select-none',
-            dragging ? 'cursor-grabbing' : 'cursor-grab',
+            'bg-bg-surface border border-border-subtle rounded-lg shadow-glow',
+            'relative flex flex-col pointer-events-auto resize overflow-hidden focus:outline-none',
           ].join(' ')}
+          style={panelStyle}
         >
-          <div className="min-w-0 flex-1">
-            <h2 className="font-modern text-base font-semibold text-text-primary truncate">{title}</h2>
-            {testPlayerName !== undefined && (
-              <p className="text-xs font-semibold text-warning mt-0.5" data-testid="server-prompt-test-player">
-                {t('TestPlayers.answeringAs', { name: testPlayerName })}
-              </p>
+          <div
+            onPointerDown={onHeaderPointerDown}
+            className={[
+              'px-4 py-3 border-b border-border-subtle flex items-center gap-3 shrink-0 select-none',
+              dragging ? 'cursor-grabbing' : 'cursor-grab',
+            ].join(' ')}
+          >
+            <div className="min-w-0 flex-1">
+              <h2 className="font-modern text-base font-semibold text-text-primary truncate">{title}</h2>
+              {testPlayerName !== undefined && (
+                <p className="text-xs font-semibold text-warning mt-0.5" data-testid="server-prompt-test-player">
+                  {t('TestPlayers.answeringAs', { name: testPlayerName })}
+                </p>
+              )}
+              {prompt.stepCount > 1 && (
+                <p className="text-xs text-text-muted mt-0.5">
+                  {t('ServerPromptDialog.step', { step: prompt.step, count: prompt.stepCount })}
+                </p>
+              )}
+            </div>
+            <PromptCountdown secondsLeft={prompt.secondsLeft} timeReceived={timeReceived} />
+            {waitingCount > 0 && (
+              <span className="text-xs text-text-muted tabular-nums" data-testid="server-prompt-waiting" data-count={waitingCount}>
+                {t('ServerPromptDialog.waiting', { count: waitingCount })}
+              </span>
             )}
-            {prompt.stepCount > 1 && (
-              <p className="text-xs text-text-muted mt-0.5">
-                {t('ServerPromptDialog.step', { step: prompt.step, count: prompt.stepCount })}
-              </p>
+            <ViewBoardButton onClick={popup.minimise} />
+            {canCancel && (
+              <button
+                type="button"
+                onClick={commands.cancel}
+                className="p-1 rounded hover:bg-bg-elevated text-text-muted hover:text-text-primary"
+                aria-label={t('Common.action.cancel')}
+              >
+                <X size={18} />
+              </button>
             )}
           </div>
-          {secondsLeft != null && (
-            <span className="flex items-center gap-1 text-xs text-text-muted" data-testid="server-prompt-countdown">
-              <Timer size={14} aria-hidden="true" />
-              {t('ServerPromptDialog.secondsLeft', { count: secondsLeft })}
-            </span>
-          )}
-          {canCancel && (
-            <button
-              type="button"
-              onClick={commands.cancel}
-              className="p-1 rounded hover:bg-bg-elevated text-text-muted hover:text-text-primary"
-              aria-label={t('Common.action.cancel')}
-            >
-              <X size={18} />
-            </button>
-          )}
-        </div>
 
-        <PromptFooterContext.Provider value={footer}>
-          <div className="flex-1 min-h-0 overflow-auto p-4 flex flex-col gap-3" data-testid="server-prompt-scroll">
-            {prompt.text && <p className="text-sm text-text-primary">{prompt.text}</p>}
-            <PromptCardArt prompt={prompt} />
-            {body}
+          <PromptFooterContext.Provider value={footer}>
+            <div className="flex-1 min-h-0 overflow-auto p-4 flex flex-col gap-3" data-testid="server-prompt-scroll">
+              {prompt.text && <p className="text-sm text-text-primary">{prompt.text}</p>}
+              <PromptCardArt prompt={prompt} />
+              {body}
+            </div>
+          </PromptFooterContext.Provider>
+
+          <div
+            className="px-4 py-3 coarse:pr-12 border-t border-border-subtle flex flex-wrap items-center justify-end gap-2 shrink-0"
+            data-testid="server-prompt-footer"
+          >
+            {canCancel && (
+              <button type="button" className={PROMPT_BUTTON} onClick={commands.cancel}>
+                {t('Common.action.cancel')}
+              </button>
+            )}
+            <div ref={setFooter} className="contents" />
           </div>
-        </PromptFooterContext.Provider>
-
-        <div
-          className="px-4 py-3 coarse:pr-12 border-t border-border-subtle flex flex-wrap items-center justify-end gap-2 shrink-0"
-          data-testid="server-prompt-footer"
-        >
-          {canCancel && (
-            <button type="button" className={PROMPT_BUTTON} onClick={commands.cancel}>
-              {t('Common.action.cancel')}
-            </button>
-          )}
-          <div ref={setFooter} className="contents" />
+          <PanelResizeHandle panelRef={panelRef} minSize={MIN_SIZE} onResizeStart={pinPosition} />
         </div>
-        <PanelResizeHandle panelRef={panelRef} minSize={MIN_SIZE} onResizeStart={pinPosition} />
       </div>
-    </div>,
+    </>,
     document.body,
   );
 }

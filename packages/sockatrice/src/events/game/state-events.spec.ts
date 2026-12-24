@@ -100,7 +100,16 @@ describe('gameLogNotice event', () => {
     });
     gameLogNotice(data, meta);
     expect(WebClient.instance.response.game.gameLogNotice).toHaveBeenCalledWith(5, 2, Event_GameLogNotice_NoticeType.COMMANDER_ZONE_CHANGE,
-      { cardId: 7, cardName: 'Atraxa', zoneName: 'grave', value: 3, reason: '', sourceCardId: -1, remaining: 0 });
+      { cardId: 7, cardName: 'Atraxa', zoneName: 'grave', value: 3, reason: '', sourceCardId: -1, remaining: 0, limit: undefined });
+  });
+
+  it('forwards a set limit, including a real limit of 0, and nothing when it was not sent', () => {
+    const type = Event_GameLogNotice_NoticeType.HAND_SIZE_EXCEEDED;
+    gameLogNotice(create(Event_GameLogNoticeSchema, { noticeType: type, value: 2, limit: 0 }), meta);
+    expect(WebClient.instance.response.game.gameLogNotice).toHaveBeenLastCalledWith(5, 2, type, expect.objectContaining({ limit: 0 }));
+    gameLogNotice(create(Event_GameLogNoticeSchema, { noticeType: type, value: 2 }), meta);
+    expect(WebClient.instance.response.game.gameLogNotice)
+      .toHaveBeenLastCalledWith(5, 2, type, expect.objectContaining({ limit: undefined }));
   });
 
   it('forwards the number of offers still grouped', () => {

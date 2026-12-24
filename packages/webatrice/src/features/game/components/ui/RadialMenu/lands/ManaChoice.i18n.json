@@ -1,0 +1,23 @@
+{
+  "ManaChoice": {
+    "title": "Add mana from {card}",
+    "titleMany": "Add {amount} mana from {card}",
+    "slots": "{card} · pick a color for each mana ({picked}/{amount})",
+    "chooseX": "{card} · choose X, from 0 to {max}",
+    "chooseXValue": "Add {value} mana",
+    "dealsDamage": "Deals {amount} damage",
+    "payLife": "Pay {amount} life",
+    "triggersDamage": "Triggers {amount} damage",
+    "sacrificesSelf": "Sacrifices permanent",
+    "sacrificesOther": "Sacrifice: {what}",
+    "chooseSacrifice": "{card} · choose what to sacrifice ({what})",
+    "permanent": "permanent",
+    "chooseSpend": "{card} · choose which mana pays its cost",
+    "payWith": "Pay with {mana}",
+    "unpick": "Undo last pick",
+    "skip": "Skip",
+    "skipAll": "Skip all",
+    "tapAbilityChoose": "{card} · activate a tap ability or just tap?",
+    "justTap": "Just tap"
+  }
+}

@@ -17,6 +17,9 @@ import type {
 import type { SeatCardMeta } from './useSeatCardMetadata';
 import { useSeatClickToPlay } from './useSeatClickToPlay';
 
+const radial = vi.hoisted(() => ({ api: null as unknown }));
+vi.mock('../RadialMenu/activation/RadialGestureContext', () => ({ useRadialGestureContext: () => radial.api }));
+
 vi.mock('../../../../../services/cards/catalog/lookup', async () =>
   (await import('../../../__test-utils__/unknownCardCatalog')).unknownCardCatalog());
 
@@ -114,6 +117,14 @@ describe('useSeatClickToPlay', () => {
     await waitFor(() => expect(moveCards).toHaveBeenCalledTimes(1));
   });
 
+  it.each(['shiftKey', 'ctrlKey', 'metaKey'] as const)('does not cast a hand card on a %s click with click-to-play on', async (key) => {
+    const { result, moveCards } = setup();
+    await setPreferences({ doubleClickToPlay: false });
+    result.current.onCardClick('hand', FOREST, { ...click, [key]: true }, null);
+    await Promise.resolve();
+    expect(moveCards).not.toHaveBeenCalled();
+  });
+
   it('still plays with Alt held alongside another modifier, as desktop compares the whole set', async () => {
     const { result, moveCards } = setup();
     result.current.onCardDoubleClick('hand', SHOCK, { ...click, altKey: true, shiftKey: true });
@@ -159,6 +170,33 @@ describe('useSeatClickToPlay', () => {
     await waitFor(() => expect(moveCards).toHaveBeenCalledTimes(2));
     expect(moveCards).toHaveBeenNthCalledWith(1, ZoneName.STACK, [31], { zone: ZoneName.GRAVE, index: 'end' });
     expect(moveCards).toHaveBeenNthCalledWith(2, ZoneName.STACK, [32], { zone: ZoneName.TABLE, index: 'end', row: tableRowToGridY(2) });
+  });
+
+  it('resolves each selected stack card as the face it was cast as (autotrice#2585)', async () => {
+    const name = 'Mosswood Dreadknight';
+    const meta = new Map<string, SeatCardMeta>([[name, {
+      typeLine: 'Creature — Human Knight // Sorcery — Adventure',
+      tableRow: 2,
+      layout: 'adventure',
+      faces: [
+        { name, typeLine: 'Creature — Human Knight', power: '3', toughness: '2' },
+        { name: 'Dread Whispers', typeLine: 'Sorcery — Adventure' },
+      ],
+    }]]);
+    const spell = { ...card(35, name), activeFace: 'Dread Whispers' };
+    const creature = { ...card(34, name), activeFace: name };
+    const { result, moveCards } = setup({
+      stackDisplayList: [creature, spell],
+      cardMetaByName: meta,
+      selection: { zone: 'stack', ids: new Set(['34', '35']) },
+    });
+    await setPreferences({ clickPlaysAllSelected: true });
+    result.current.onCardDoubleClick('stack', spell, click);
+    await waitFor(() => expect(moveCards).toHaveBeenCalledTimes(2));
+    expect(moveCards).toHaveBeenNthCalledWith(1, ZoneName.STACK, [35], { zone: ZoneName.EXILE, index: 'end' });
+    expect(moveCards).toHaveBeenNthCalledWith(
+      2, ZoneName.STACK, [{ id: 34, pt: '3/2' }], { zone: ZoneName.TABLE, index: 'end', row: tableRowToGridY(2) },
+    );
   });
 
   it('resolves an activated ability on the stack instead of playing it as its creature source (webatrice #120)', async () => {
@@ -285,6 +323,52 @@ describe('useSeatClickToPlay', () => {
       expect(moveCards).not.toHaveBeenCalled();
       expect(resolve).not.toHaveBeenCalled();
       expect(setTapped).toHaveBeenCalledWith([40], true);
+    });
+  });
+
+  describe('with the left-click pop-out', () => {
+    const at = { target: document.createElement('div'), clientX: 5, clientY: 5 };
+    const claims = (claimed: boolean) => {
+      const api = { claimCardClick: vi.fn(() => claimed), claimCardDoubleClick: vi.fn(() => claimed) };
+      radial.api = api;
+      return api;
+    };
+    afterEach(() => {
+      radial.api = null;
+    });
+
+    it('taps nothing when the pop-out claims the click or double-click', async () => {
+      const api = claims(true);
+      await setPreferences({ doubleClickToPlay: false });
+      const { result, setTapped } = setup();
+      result.current.onCardClick('battlefield', onTable(40, false), { ...click, ...at }, null);
+      expect(api.claimCardClick).toHaveBeenCalledTimes(1);
+      result.current.onCardDoubleClick('battlefield', onTable(40, false), { ...click, ...at });
+      expect(api.claimCardDoubleClick).not.toHaveBeenCalled();
+      await setPreferences({ doubleClickToPlay: true });
+      result.current.onCardDoubleClick('battlefield', onTable(40, false), { ...click, ...at });
+      expect(api.claimCardDoubleClick).toHaveBeenCalledTimes(1);
+      expect(setTapped).not.toHaveBeenCalled();
+    });
+
+    it('taps once on a double-click the pop-out leaves alone', async () => {
+      claims(false);
+      await setPreferences({ doubleClickToPlay: true });
+      const { result, setTapped } = setup();
+      result.current.onCardClick('battlefield', onTable(40, false), { ...click, ...at }, null);
+      expect(setTapped).not.toHaveBeenCalled();
+      result.current.onCardDoubleClick('battlefield', onTable(40, false), { ...click, ...at });
+      expect(setTapped).toHaveBeenCalledExactlyOnceWith([40], true);
+    });
+
+    it.each(['ctrlKey', 'metaKey', 'shiftKey', 'altKey'] as const)('never offers it a click with %s', async (key) => {
+      const api = claims(true);
+      await setPreferences({ doubleClickToPlay: true });
+      const { result } = setup();
+      result.current.onCardClick('battlefield', onTable(40, false), { ...click, ...at, [key]: true }, null);
+      result.current.onCardDoubleClick('battlefield', onTable(40, false), { ...click, ...at, [key]: true });
+      expect(api.claimCardClick).not.toHaveBeenCalled();
+      expect(api.claimCardDoubleClick).not.toHaveBeenCalled();
     });
   });
 });

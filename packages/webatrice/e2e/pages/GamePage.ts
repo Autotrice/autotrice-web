@@ -14,8 +14,8 @@ import { t } from '../fixtures/i18n';
 //       - `right-panel`, `spectating-tag` (GameDock.tsx: the right dock,
 //         tabs `[data-dock-tab]` "log" (Chat & log), "players" (with the
 //         game menu) and "spectators")
-//       - `board-tray-seat` (BoardTray.tsx: the local hand, with its
-//         Library / Graveyard / Exile piles and quick actions)
+//       - `board-tray-seat` (BoardTray.tsx: the local hand and quick
+//         actions; the piles are in the seat sidebar, not the tray)
 //       - `.game__board-grid`, `.game__board-cell`,
 //         `.game__board-cell--mirrored` (GameBoardCell.tsx)
 //   • Per-seat rendering is PlayerBoard and its regions. It does NOT emit
@@ -24,9 +24,9 @@ import { t } from '../fixtures/i18n';
 //         absent ONLY on the local seat (useGameBoardLayout guarantees
 //         `mirrored=false` iff local seat, in every N-player layout).
 //       - Zone piles (Library / Graveyard / Exile) expose a translated
-//         accessible name containing the count and optional top card. The
-//         local seat's piles live in the tray, opponents' inside their
-//         `.game__board-cell`; they are the entry point for the pile
+//         accessible name containing the count and optional top card. Every
+//         seat's piles live in its sidebar (PlayerInfoPanel > ZoneStack),
+//         inside its `.game__board-cell`; they are the entry point for the pile
 //         context menu (right-click) and drag-to-move (pointerdown).
 //       - Battlefield scroll container is `[data-battlefield-owner]`;
 //         cards are `[data-card][data-zone="battlefield"]`, and (tray)
@@ -135,7 +135,7 @@ export class GamePage {
   }
 
   // The tray under the board: the card preview pane, then the local
-  // seat's hand, piles and quick actions (portalled into `localTray`).
+  // seat's hand and quick actions (portalled into `localTray`).
   get tray(): Locator {
     return this.page.getByTestId('board-tray');
   }
@@ -231,7 +231,7 @@ export class GamePage {
 
   // ---- Zones / cards / popups ----
 
-  zoneStack(zoneName: PileZone, board: Locator = this.localTray): Locator {
+  zoneStack(zoneName: PileZone, board: Locator = this.localBoard): Locator {
     const zone = t(PILE_LABEL_KEYS[zoneName]);
     return board.getByLabel(new RegExp(`^${escapeRegex(zone)},`)).first();
   }
@@ -254,7 +254,7 @@ export class GamePage {
     return board.locator('[data-card][data-zone="battlefield"]');
   }
 
-  async zoneStackCount(zoneName: PileZone, board: Locator = this.localTray): Promise<number> {
+  async zoneStackCount(zoneName: PileZone, board: Locator = this.localBoard): Promise<number> {
     return Number(await this.zoneStack(zoneName, board).getAttribute('data-pile-count'));
   }
 

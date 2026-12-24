@@ -26,10 +26,12 @@ import { useTurnBar } from './useTurnBar';
 import type { WaitingOnDetail } from './waitingOn';
 
 /** The short action line after "Waiting on ...". */
-function waitingOnDetailText(detail: WaitingOnDetail, t: TFunction): string {
+function waitingOnDetailText(detail: WaitingOnDetail, t: TFunction, cardName?: string): string {
   switch (detail.kind) {
     case 'prompt':
-      return t('TurnBar.waitingOnPrompt');
+      return cardName
+        ? t('TurnBar.waitingOnPromptCard', { card: cardName })
+        : t('TurnBar.waitingOnPrompt');
     case 'attackers':
       return t('TurnBar.waitingOnAttackers');
     case 'blockers':
@@ -48,7 +50,7 @@ export default function TurnBar() {
   const gameId = useGameId();
   const readOnly = useGameReadOnly();
   const {
-    activePlayerName, isLocalTurn, elapsedSeconds, stack, waitingOn, waitingOnPlayerName,
+    activePlayerName, isLocalTurn, elapsedSeconds, stack, waitingOn, waitingOnPlayerName, waitingOnPlayerNames,
     landPlays, canPassTurn, handlePass,
   } = useTurnBar(gameId ?? undefined);
   const { setHoveredCard, showCardInfo } = useCardPreviewActions();
@@ -66,11 +68,16 @@ export default function TurnBar() {
   const waitingOnLabel = waitingOn
     ? waitingOn.local
       ? t('TurnBar.waitingOnYou')
-      : waitingOnPlayerName
-        ? t('TurnBar.waitingOnPlayer', { name: waitingOnPlayerName })
-        : t('TurnBar.waitingOnUnnamed')
+      : waitingOnPlayerNames.length > 2
+        ? t('TurnBar.waitingOnPlayers', { count: waitingOnPlayerNames.length })
+        : waitingOnPlayerName
+          ? t('TurnBar.waitingOnPlayer', { name: waitingOnPlayerNames.join(', ') })
+          : t('TurnBar.waitingOnUnnamed')
     : undefined;
-  const waitingOnDetail = waitingOn ? waitingOnDetailText(waitingOn.detail, t) : undefined;
+  const waitingOnTitleLabel = waitingOnPlayerNames.length > 1
+    ? t('TurnBar.waitingOnPlayer', { name: waitingOnPlayerNames.join(', ') })
+    : waitingOnLabel;
+  const waitingOnDetail = waitingOn ? waitingOnDetailText(waitingOn.detail, t, waitingOn.cardName) : undefined;
 
   return (
     <div
@@ -125,7 +132,7 @@ export default function TurnBar() {
           data-testid="waiting-on"
           data-waiting-kind={waitingOn.kind}
           data-local={waitingOn.local ? 'true' : 'false'}
-          title={`${waitingOnLabel} ${waitingOnDetail}`}
+          title={`${waitingOnTitleLabel} ${waitingOnDetail}`}
           className={cx(
             'flex h-7 min-w-0 max-w-[240px] shrink-0 items-center gap-1 rounded-ui-sm border px-2',
             'text-[11px] font-medium coarse:h-10 board-motion transition-colors',

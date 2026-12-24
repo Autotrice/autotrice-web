@@ -35,6 +35,27 @@ const TRAY_ROW_CLASS = cx(
   GAME_FOCUS_RING,
 );
 
+/**
+ * Commander tax as a solid badge on the command-zone pile: the crown alone at 0, crown + "+N" once cast.
+ * Crown is reserved for commander (monarch uses ChessKing).
+ */
+function TaxBadge({ tax }: { tax: number }) {
+  return (
+    <span
+      data-testid="command-tax-badge"
+      className={cx(
+        'pointer-events-none relative z-10 inline-flex shrink-0 items-center gap-[0.15em] rounded-ui-sm px-[0.3em] py-[0.1em]',
+        'font-bold leading-none tabular-nums',
+        tax > 0 ? 'bg-accent text-text-on-accent' : 'bg-bg-base/90 text-accent',
+      )}
+      aria-hidden
+    >
+      <Crown size="1em" className="shrink-0" />
+      {tax > 0 && <span className="text-[0.9em]">+{tax}</span>}
+    </span>
+  );
+}
+
 const RAIL_TILE_HEIGHT = `clamp(2.05em, calc(${CARD_WIDTH} * 0.42), 3.4em)`;
 
 /**
@@ -213,7 +234,8 @@ export default function CommandZonePile({ compact = false }: { compact?: boolean
     />
   );
 
-  const empty = cards.length === 0 && !showUndercity && (
+  // The dungeon tracker lives in the initiative compass pop-out on the sidebar; only the tray (compact) still shows it.
+  const empty = cards.length === 0 && !(compact && showUndercity) && (
     <div
       role="button"
       tabIndex={0}
@@ -230,13 +252,13 @@ export default function CommandZonePile({ compact = false }: { compact?: boolean
         ? TRAY_ROW_CLASS
         : cx(
           'flex w-full items-center justify-center gap-1 rounded-md border border-dashed border-accent/50 px-1.5',
-          'text-[0.8em] text-text-muted select-none',
+          'text-text-muted select-none',
           GAME_FOCUS_RING,
         )}
       style={compact ? undefined : { height: RAIL_TILE_HEIGHT }}
     >
       <Crown size={compact ? 13 : '1em'} className="shrink-0 text-accent" aria-hidden />
-      <span className={compact ? 'flex-1 truncate text-left' : 'truncate'}>{zoneLabel}</span>
+      <span className={compact ? 'flex-1 truncate text-left' : 'truncate text-[0.8em]'}>{zoneLabel}</span>
       {compact && <span className="font-semibold tabular-nums text-text-primary">0</span>}
     </div>
   );
@@ -253,9 +275,8 @@ export default function CommandZonePile({ compact = false }: { compact?: boolean
         {empty}
         {commanders.map((card) => (
           <div key={card.id} {...tileProps(card)} className={TRAY_ROW_CLASS}>
-            <Crown size={13} className="shrink-0 text-accent" aria-hidden />
             <span className="flex-1 truncate text-left">{card.name}</span>
-            <span className="font-semibold tabular-nums text-text-primary">+{taxFor(card.name)}</span>
+            <TaxBadge tax={taxFor(card.name)} />
           </div>
         ))}
         {commandObjects.map((card) => (
@@ -279,7 +300,7 @@ export default function CommandZonePile({ compact = false }: { compact?: boolean
       className="grid shrink-0"
       style={{
         gap: `${INFO_GAP_EM}em`,
-        gridTemplateColumns: `repeat(${Math.max(1, cards.length + (showUndercity ? 1 : 0))}, minmax(0, 1fr))`,
+        gridTemplateColumns: `repeat(${Math.max(1, cards.length)}, minmax(0, 1fr))`,
       }}
     >
       {empty}
@@ -308,28 +329,13 @@ export default function CommandZonePile({ compact = false }: { compact?: boolean
               className="pointer-events-none absolute inset-0 bg-gradient-to-r from-bg-base/85 via-bg-base/55 to-bg-base/80"
               aria-hidden
             />
-            <Crown
-              size="0.95em"
-              className="pointer-events-none relative z-10 shrink-0 text-accent"
-              style={{ filter: 'drop-shadow(0 0 2px rgb(0 0 0 / 0.8))' }}
-              aria-hidden
-            />
             <span
               className="pointer-events-none relative z-10 min-w-0 flex-1 truncate text-[0.78em] font-medium text-over-art-text"
               style={{ textShadow: OVER_ART_SHADOW }}
             >
               {card.name.split(',')[0]}
             </span>
-            <span
-              className={cx(
-                'pointer-events-none relative z-10 shrink-0 font-modern text-[0.95em] font-bold leading-none',
-                'tabular-nums text-over-art-text',
-              )}
-              style={{ textShadow: OVER_ART_SHADOW }}
-              aria-hidden
-            >
-              +{taxFor(card.name)}
-            </span>
+            <TaxBadge tax={taxFor(card.name)} />
           </div>
         );
       })}
@@ -350,7 +356,6 @@ export default function CommandZonePile({ compact = false }: { compact?: boolean
           </span>
         </div>
       ))}
-      <UndercityTracker />
       {popup}
     </div>
   );

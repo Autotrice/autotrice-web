@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
-import { getAppIconSnapshot, subscribeAppIcon, type AppIconSnapshot } from '@app/services';
+import { getAppIcon, subscribeAppIcon } from '@app/services';
 
-export function useAppIcon(): AppIconSnapshot {
-  return useSyncExternalStore(subscribeAppIcon, getAppIconSnapshot);
+export function useAppIcon(): string {
+  return useSyncExternalStore(subscribeAppIcon, getAppIcon);
 }

@@ -9,6 +9,7 @@ import { useGameId } from '../ui/GameIdContext';
 import { useGameReadOnly } from '../ui/GameReadOnlyContext';
 import { useSagaSacrificeCommand } from '../ui/GameBoardCell/useCommanderCommands';
 import { GAME_FOCUS_RING } from '../ui/focusRing';
+import { sagaDecisionKey, useRequiredPopOutKeys } from '../ui/RadialMenu/activation/requiredDecisions';
 
 /**
  * Bottom-tray pills for Sagas the server says are finished (SBA_SAGA_SACRIFICE). The server never
@@ -24,9 +25,12 @@ export default function SagaSacrificeBanner({ inline = false }: { inline?: boole
   const automated = useAppSelector((state) =>
     gameId != null ? games.Selectors.getGame(state, gameId)?.info.automateCardEffects ?? false : false,
   );
-  const offers = useAppSelector((state) =>
+  const allOffers = useAppSelector((state) =>
     gameId != null ? games.Selectors.getSagaSacrifices(state, gameId) : [],
   );
+  // An offer asked as a pop-out on the Saga is not repeated here.
+  const inPopOut = useRequiredPopOutKeys();
+  const offers = inPopOut.size === 0 ? allOffers : allOffers.filter((offer) => !inPopOut.has(sagaDecisionKey(offer)));
 
   if (gameId == null || localPlayerId == null || !sacrifice || !automated || readOnly || isSpectator || offers.length === 0) {
     return null;

@@ -16,6 +16,8 @@ import { ZoneCardCell } from '../shared/ZoneCardCell';
 import { ZoneCardGroups, zoneCardColumns, zoneCardGapPx } from '../shared/ZoneCardGroups';
 import { PileViewToggle, ZoneViewSortControls } from '../shared/ZoneViewControls';
 import { readShuffleOnClose, writeShuffleOnClose } from '../shared/zoneViewPreferences';
+import { SEAT_DRAG_THRESHOLD_PX } from '../../components/ui/SeatDragContext';
+import { applySelectionClick, isSelectAllKey } from '../../utils/selection';
 import { GAME_FOCUS_RING } from '../../components/ui/focusRing';
 import { cardLabel } from '../../components/ui/SeatCard/cardLabel';
 import { useCardFocus } from '../../components/ui/SeatCard/useCardFocus';
@@ -96,7 +98,7 @@ type Props = {
   ) => void;
   onCardActivate?: (card: HandCard, element: HTMLElement) => void;
   /** Double-click on a card; the dialog wires it to "double-click to play" when that preference is on. */
-  onCardDoubleClick?: (card: HandCard) => void;
+  onCardDoubleClick?: (card: HandCard, at: { x: number; y: number }, scope: ZoneViewCardScope) => void;
   onCardMove?: (card: HandCard) => void;
   onEscapeCancel?: () => boolean;
   /** IDs of library cards currently being dragged by the parent. Those
@@ -309,6 +311,21 @@ export default function ZoneViewPanel({
     shownIds,
     columnIds: groups.find((g) => g.cards.some((c) => c.handCard.id === cardId))?.cards.map((c) => c.handCard.id) ?? [],
   });
+  const anchorRef = useRef<string | null>(null);
+  const pressStartRef = useRef<{ x: number; y: number } | null>(null);
+  const clickCard = (e: React.MouseEvent<HTMLElement>, cardId: string) => {
+    const start = pressStartRef.current;
+    pressStartRef.current = null;
+    if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > SEAT_DRAG_THRESHOLD_PX) {
+      return;
+    }
+    const result = applySelectionClick(shownIds, selectedIds, anchorRef.current, cardId, {
+      shift: e.shiftKey,
+      toggle: e.ctrlKey || e.metaKey,
+    });
+    anchorRef.current = result.anchor;
+    onSelectedIdsChange(result.ids);
+  };
   const { cardProps } = useCardFocus<HandCard>({
     zone: cardOwner?.zone ?? '',
     cards: groups.flatMap((g) => g.cards.map((c) => c.handCard)),
@@ -336,6 +353,18 @@ export default function ZoneViewPanel({
     >
       <div
         {...dialogFocusProps}
+        onKeyDown={(e) => {
+          if (isSelectAllKey(e)) {
+            // Never the board's select-all behind a view, even when this one is read only.
+            e.preventDefault();
+            e.stopPropagation();
+            if (onCardPointerDown) {
+              onSelectedIdsChange(new Set(shownIds));
+            }
+            return;
+          }
+          dialogFocusProps.onKeyDown(e);
+        }}
         role="dialog"
         aria-labelledby={titleId}
         data-targeting-locked={targetingLocked ? 'true' : undefined}
@@ -474,8 +503,14 @@ export default function ZoneViewPanel({
                   className="shrink-0"
                   selected={selectedIds.has(c.handCard.id)}
                   hidden={draggingCardIds?.has(c.handCard.id)}
-                  onPointerDown={onCardPointerDown && ((e) => onCardPointerDown(e, c.handCard))}
-                  onDoubleClick={onCardDoubleClick && (() => onCardDoubleClick(c.handCard))}
+                  onPointerDown={onCardPointerDown && ((e) => {
+                    pressStartRef.current = { x: e.clientX, y: e.clientY };
+                    onCardPointerDown(e, c.handCard);
+                  })}
+                  onClick={onCardPointerDown && ((e) => clickCard(e, c.handCard.id))}
+                  onDoubleClick={onCardDoubleClick && ((e) => {
+                    onCardDoubleClick(c.handCard, { x: e.clientX, y: e.clientY }, scopeOf(c.handCard.id));
+                  })}
                   onContextMenu={onCardContextMenu && ((e) => {
                     onCardContextMenu({ x: e.clientX, y: e.clientY }, c.handCard, scopeOf(c.handCard.id));
                   })}

@@ -33,7 +33,7 @@ import { makeHost, makeKnownHostsHook } from './__mocks__/useKnownHosts';
 import { LoadingState } from '@app/hooks';
 
 import {
-  getAppIconSnapshot,
+  getAppIcon,
   loadCachedServerIcon,
   resetAppIconStoreForTests,
   saveCachedServerIcon,
@@ -362,7 +362,7 @@ describe('useKnownHostsComponent', () => {
           serverIcon: { hash: 'new', dataUrl: icon },
         }));
       });
-      expect(getAppIconSnapshot().serverSrc).toBe(icon);
+      expect(getAppIcon()).toBe(icon);
       expect(loadCachedServerIcon(hostScope())).toEqual({ hash: 'new', url: icon });
     });
 
@@ -373,7 +373,7 @@ describe('useKnownHostsComponent', () => {
         setServerDefaultIcon('data:image/png;base64,b3RoZXI=');
         store.dispatch(server.Actions.testConnectionSuccessful({ supportsHashedPassword: false }));
       });
-      expect(getAppIconSnapshot().serverSrc).toBe('');
+      expect(getAppIcon()).toBe('');
       expect(loadCachedServerIcon(hostScope())).toEqual({ hash: 'old', url: icon });
     });
 
@@ -385,7 +385,7 @@ describe('useKnownHostsComponent', () => {
           serverIcon: { hash: 'new', dataUrl: icon },
         }));
       });
-      expect(getAppIconSnapshot().serverSrc).toBe('');
+      expect(getAppIcon()).toBe('');
     });
 
     it('shows the cached icon when the probe reports the same hash', () => {
@@ -398,7 +398,7 @@ describe('useKnownHostsComponent', () => {
         setServerDefaultIcon('');
         store.dispatch(server.Actions.testConnectionSuccessful({ supportsHashedPassword: false, serverIcon: { hash: 'same' } }));
       });
-      expect(getAppIconSnapshot().serverSrc).toBe(icon);
+      expect(getAppIcon()).toBe(icon);
     });
 
     it('hides another server icon when this hash is not cached and the fetch failed', () => {
@@ -407,7 +407,7 @@ describe('useKnownHostsComponent', () => {
         setServerDefaultIcon('data:image/png;base64,b3RoZXI=');
         store.dispatch(server.Actions.testConnectionSuccessful({ supportsHashedPassword: false, serverIcon: { hash: 'abc' } }));
       });
-      expect(getAppIconSnapshot().serverSrc).toBe('');
+      expect(getAppIcon()).toBe('');
     });
 
     it('hides the icon when the server cannot be reached', () => {
@@ -416,7 +416,7 @@ describe('useKnownHostsComponent', () => {
         setServerDefaultIcon('data:image/png;base64,b3RoZXI=');
         store.dispatch(server.Actions.testConnectionFailed());
       });
-      expect(getAppIconSnapshot().serverSrc).toBe('');
+      expect(getAppIcon()).toBe('');
     });
 
     it('drops the cached icon when the server reports it has none', () => {
@@ -426,7 +426,7 @@ describe('useKnownHostsComponent', () => {
         setServerDefaultIcon(icon);
         store.dispatch(server.Actions.testConnectionSuccessful({ supportsHashedPassword: false, serverIcon: { hash: '' } }));
       });
-      expect(getAppIconSnapshot().serverSrc).toBe('');
+      expect(getAppIcon()).toBe('');
       expect(loadCachedServerIcon(hostScope())).toBeNull();
     });
   });

@@ -22,23 +22,23 @@ const SHA_B = 'b'.repeat(40);
 
 describe('recent commits (#650)', () => {
   it('parses git log records, newest first', () => {
-    const stdout = `${SHA_A}\x1f2026-12-21\x1ffeat: one\x1e\n${SHA_B}\x1f2026-12-20\x1ffix: two\x1e\n`;
+    const stdout = `${SHA_A}\x1f2026-12-21T10:29:00-06:00\x1ffeat: one\x1e\n${SHA_B}\x1f2026-12-20T23:05:00+00:00\x1ffix: two\x1e\n`;
     expect(parseGitLog(stdout)).toEqual([
-      { sha: SHA_A, date: '2026-12-21', subject: 'feat: one' },
-      { sha: SHA_B, date: '2026-12-20', subject: 'fix: two' },
+      { sha: SHA_A, date: '2026-12-21T10:29:00-06:00', subject: 'feat: one' },
+      { sha: SHA_B, date: '2026-12-20T23:05:00+00:00', subject: 'fix: two' },
     ]);
   });
 
   it('drops malformed records and caps long subjects', () => {
     const long = 'x'.repeat(500);
-    const stdout = `nope\x1f2026-12-21\x1fbad sha\x1e${SHA_A}\x1f\x1f\x1e${SHA_B}\x1f\x1f${long}\x1e`;
+    const stdout = `nope\x1f2026-12-21T10:29:00-06:00\x1fbad sha\x1e${SHA_A}\x1f\x1f\x1e${SHA_B}\x1f\x1f${long}\x1e`;
     expect(parseGitLog(stdout)).toEqual([{ sha: SHA_B, date: null, subject: 'x'.repeat(200) }]);
     expect(parseGitLog('')).toEqual([]);
     expect(parseGitLog(undefined)).toEqual([]);
   });
 
   it('asks git for the requested number of commits', () => {
-    expect(gitLogArgs(3)).toEqual(['log', '-n3', '--format=%H\x1f%cs\x1f%s\x1e']);
+    expect(gitLogArgs(3)).toEqual(['log', '-n3', '--format=%H\x1f%cI\x1f%s\x1e']);
   });
 
   it('yields an empty list when git fails or is missing', async () => {
@@ -59,7 +59,7 @@ describe('recent commits (#650)', () => {
       } else if (args[0] === 'fetch') {
         cb(null, '');
       } else {
-        cb(null, `${SHA_A}\x1f2026-12-21\x1ffeat: one\x1e`);
+        cb(null, `${SHA_A}\x1f2026-12-21T10:29:00-06:00\x1ffeat: one\x1e`);
       }
     };
     await expect(getRecentCommits({ run, count: 5, env: { CF_PAGES: '1' } })).resolves.toHaveLength(1);
@@ -79,7 +79,7 @@ describe('recent commits (#650)', () => {
       } else if (args[0] === 'fetch') {
         cb(new Error('no network'), '');
       } else {
-        cb(null, `${SHA_A}\x1f2026-12-21\x1ffeat: one\x1e`);
+        cb(null, `${SHA_A}\x1f2026-12-21T10:29:00-06:00\x1ffeat: one\x1e`);
       }
     };
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -108,5 +108,6 @@ describe('recent commits (#650)', () => {
     expect(commits.length).toBeGreaterThanOrEqual(1);
     expect(commits.length).toBeLessThanOrEqual(2);
     expect(commits[0].sha).toMatch(/^[0-9a-f]{40}$/);
+    expect(commits[0].date).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:Z|[+-]\d{2}:\d{2})$/);
   });
 });

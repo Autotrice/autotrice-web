@@ -73,6 +73,44 @@ describe('RewindVoteBanner', () => {
     expect(webClient.request.game.rewindVote).toHaveBeenLastCalledWith(1, Command_RewindVote_Vote.DENY);
   });
 
+  it('shows a voter the approval as a centre pop-up that minimises to a chip, restores, and votes', () => {
+    const { store, webClient, container } = renderBanner(2);
+    act(() => {
+      store.dispatch(games.Actions.rewindRequested({ gameId: 1, data: requested, timeReceived: Date.now() }));
+      store.dispatch(games.Actions.rewindApprovalAsked({ gameId: 1, data: asked }));
+    });
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toBe(screen.getByTestId('rewind-approval'));
+    expect(container).not.toContainElement(dialog);
+    expect(screen.queryByTestId('rewind-vote')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'MinimisablePopup.viewBoard' }));
+    expect(dialog.parentElement).toHaveStyle({ display: 'none' });
+    const chip = screen.getByTestId('popup-minimised-chip');
+    expect(chip).toHaveTextContent(/\d+s/);
+    expect(webClient.request.game.rewindVote).not.toHaveBeenCalled();
+    fireEvent.click(chip);
+    expect(screen.queryByTestId('popup-minimised-chip')).toBeNull();
+
+    // Escape minimises and never votes.
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.getByTestId('popup-minimised-chip')).toBeInTheDocument();
+    expect(webClient.request.game.rewindVote).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('popup-minimised-chip'));
+    fireEvent.click(screen.getByTestId('rewind-approve'));
+    expect(webClient.request.game.rewindVote).toHaveBeenLastCalledWith(1, Command_RewindVote_Vote.APPROVE);
+  });
+
+  it('shows the proposer only the passive rail status, no pop-up', () => {
+    const { store } = renderBanner(1);
+    act(() => {
+      store.dispatch(games.Actions.rewindRequested({ gameId: 1, data: requested, timeReceived: Date.now() }));
+    });
+    expect(screen.getByTestId('rewind-waiting')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByTestId('popup-minimised-chip')).toBeNull();
+  });
+
   it('still gives a judge who plays the approve and deny prompt, and no waiting banner when the judge is the requester', () => {
     const { store } = renderBanner(2, true);
     act(() => {

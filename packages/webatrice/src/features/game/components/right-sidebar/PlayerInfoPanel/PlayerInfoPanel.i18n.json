@@ -5,7 +5,6 @@
     "manaPool": "Mana pool",
     "manaRestrictionNotTracked": "The server cannot track this mana's restriction; it may only be usable for some spells.",
     "playerMenu": "{name}'s player menu",
-    "commander": "Commander: {name}",
     "yourTurn": "Your turn",
     "activeTurn": "Active turn",
     "disconnected": "Disconnected",
