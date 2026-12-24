@@ -4,7 +4,7 @@ import Routes from './AppShellRoutes';
 
 import './AppShell.css';
 
-import { GameLinkJoinHost, RouteErrorBoundary, StartupTipsHost, ToastProvider } from '@app/components';
+import { GameLinkJoinHost, RouteErrorBoundary, SeasonalEffects, StartupTipsHost, ToastProvider } from '@app/components';
 import { ReportIssueProvider, ReportUserProvider } from '@app/dialogs';
 import {
   useAdminLockSession,
@@ -88,6 +88,7 @@ function AppShell() {
     <ToastProvider>
       <div className="AppShell">
         <SiteTierStripe />
+        <SeasonalEffects />
         <Router initialEntries={initialEntries}>
           <ShortcutProvider>
             <FeatureDetection />

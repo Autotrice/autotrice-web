@@ -345,7 +345,7 @@ describe('ZoneViewPanel', () => {
 
       fireEvent.doubleClick(cell);
       expect(onCardDoubleClick).toHaveBeenCalledTimes(1);
-      expect(onCardDoubleClick).toHaveBeenCalledWith(BEARS);
+      expect(onCardDoubleClick).toHaveBeenCalledWith(BEARS, { x: 0, y: 0 }, expect.objectContaining({ shownIds: expect.any(Array) }));
 
       fireEvent.contextMenu(cell);
       expect(onCardContextMenu).toHaveBeenCalledWith(expect.anything(), BEARS, { shownIds: ['1', '3', '2'], columnIds: ['1'] });
@@ -524,5 +524,87 @@ describe('zoneViewStorageKey', () => {
     expect(zoneViewStorageKey(undefined)).toBe('webatrice.searchLibrary');
     expect(zoneViewStorageKey('grave')).toBe('webatrice.searchLibrary.grave');
     expect(zoneViewStorageKey('sb')).toBe('webatrice.searchLibrary.sb');
+  });
+
+  describe('click selection', () => {
+    const card = (id: string) => dialog().querySelector<HTMLElement>(`[data-card][data-card-id="${id}"]`)!;
+    const selected = () => cardIds().filter((id) => card(id!).getAttribute('aria-selected') === 'true');
+    const interactive = { onCardPointerDown: () => undefined };
+
+    it('selects one card on click, toggles with ctrl, and selects a range with shift', async () => {
+      await renderPanel(interactive);
+      const order = cardIds() as string[];
+      fireEvent.click(card(order[0]));
+      expect(selected()).toEqual([order[0]]);
+      fireEvent.click(card(order[2]), { ctrlKey: true });
+      expect(selected()).toEqual([order[0], order[2]]);
+      fireEvent.click(card(order[2]), { ctrlKey: true });
+      expect(selected()).toEqual([order[0]]);
+      fireEvent.click(card(order[0]));
+      fireEvent.click(card(order[2]), { shiftKey: true });
+      expect(selected()).toEqual(order);
+      fireEvent.click(card(order[1]), { shiftKey: true });
+      expect(selected()).toEqual([order[0], order[1]]);
+    });
+
+    it('does not range from a card whose selection was cleared', async () => {
+      await renderPanel(interactive);
+      const order = cardIds() as string[];
+      fireEvent.click(card(order[0]));
+      fireEvent.click(card(order[0]), { ctrlKey: true });
+      expect(selected()).toEqual([]);
+      fireEvent.click(card(order[2]), { shiftKey: true });
+      expect(selected()).toEqual([order[2]]);
+    });
+
+    it('does not select a card that was dragged rather than clicked', async () => {
+      await renderPanel(interactive);
+      const first = card(cardIds()[0]!);
+      fireEvent.pointerDown(first, { clientX: 10, clientY: 10 });
+      fireEvent.click(first, { clientX: 80, clientY: 10 });
+      expect(selected()).toEqual([]);
+    });
+
+    it('leaves a click to a pending target pick that captures it first', async () => {
+      await renderPanel(interactive);
+      const pick = (e: MouseEvent) => e.stopPropagation();
+      window.addEventListener('click', pick, { capture: true });
+      try {
+        fireEvent.click(card(cardIds()[0]!));
+      } finally {
+        window.removeEventListener('click', pick, { capture: true });
+      }
+      expect(selected()).toEqual([]);
+    });
+
+    it('selects every shown card on Ctrl+A, but leaves the search box to the browser', async () => {
+      await renderPanel(interactive);
+      const toBoard = vi.fn();
+      window.addEventListener('keydown', toBoard);
+      try {
+        expect(fireEvent.keyDown(within(dialog()).getByRole('textbox'), { key: 'a', ctrlKey: true })).toBe(true);
+        expect(selected()).toEqual([]);
+        expect(toBoard).toHaveBeenCalledTimes(1);
+        fireEvent.keyDown(card(cardIds()[0]!), { key: 'a', ctrlKey: true });
+        expect(selected()).toEqual(cardIds());
+        expect(toBoard).toHaveBeenCalledTimes(1);
+      } finally {
+        window.removeEventListener('keydown', toBoard);
+      }
+    });
+
+    it('does not select when the panel is read only, nor pass Ctrl+A on to the board', async () => {
+      await renderPanel();
+      const toBoard = vi.fn();
+      window.addEventListener('keydown', toBoard);
+      try {
+        fireEvent.click(card(cardIds()[0]!));
+        fireEvent.keyDown(card(cardIds()[0]!), { key: 'a', ctrlKey: true });
+      } finally {
+        window.removeEventListener('keydown', toBoard);
+      }
+      expect(selected()).toEqual([]);
+      expect(toBoard).not.toHaveBeenCalled();
+    });
   });
 });

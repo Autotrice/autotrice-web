@@ -163,7 +163,8 @@ describe('CommandZonePile', () => {
   it('still treats a commander with a zero tax counter as castable', () => {
     renderWithCommandZone(1, { taxCounters: [{ name: 'Tax: Atraxa', count: 0 }] });
     const tile = screen.getByRole('button', { name: 'Atraxa, commander tax 0' });
-    expect(within(tile).getByText('+0')).toBeInTheDocument();
+    expect(within(tile).queryByText('+0')).not.toBeInTheDocument();
+    expect(within(tile).getByTestId('command-tax-badge')).toBeInTheDocument();
     fireEvent.contextMenu(tile);
     expect(screen.getByRole('menuitem', { name: 'Cast (to stack)' })).toBeInTheDocument();
   });
@@ -190,7 +191,7 @@ describe('CommandZonePile', () => {
     expect(openZoneView).toHaveBeenCalledWith({ playerId: 1, zoneName: 'command' });
   });
 
-  it('filters Undercity out of commander tax tiles and renders per-player UndercityTracker', () => {
+  it('filters Undercity out of commander tax tiles and leaves the tracker to the sidebar dungeon badge', () => {
     renderWithCommandZone(1, {
       cards: [
         { id: 99, name: 'Atraxa' },
@@ -199,11 +200,13 @@ describe('CommandZonePile', () => {
     });
     expect(screen.getByRole('button', { name: 'Atraxa, commander tax 2' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Undercity, commander tax/ })).not.toBeInTheDocument();
-    expect(screen.getByTestId('undercity-tracker-1')).toBeInTheDocument();
+    expect(screen.queryByTestId('undercity-tracker-1')).not.toBeInTheDocument();
+    expect(screen.getByTestId('seat-dungeon-badge')).toBeInTheDocument();
   });
 
-  it('hides UndercityTracker when the player has no Undercity, initiative, or completed dungeons', () => {
+  it('shows no dungeon badge when the player has no Undercity, initiative, or completed dungeons', () => {
     renderWithCommandZone(2, { cards: [{ id: 99, name: 'Atraxa' }] });
-    expect(screen.queryByTestId('undercity-tracker-2')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('seat-dungeon-badge')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('seat-initiative-badge')).not.toBeInTheDocument();
   });
 });

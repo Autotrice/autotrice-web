@@ -16,6 +16,7 @@ import { usePhaseBar } from '../components/PhaseTrack/usePhaseBar';
 import { useCurrentGame } from './useCurrentGame';
 import { useGameAffordances } from './useGameAffordances';
 import { useGameCommandFailure } from './useGameCommandFailure';
+import { useHandSizeHoldGuard } from './useHandSizeHoldGuard';
 import { SAY_MACRO_ACTIONS } from '../components/battlefield/Battlefield/sayMenu';
 import { ROTATE_CLOCKWISE, ROTATE_COUNTERCLOCKWISE, type RotationStep } from './useGameBoardLayout';
 
@@ -71,6 +72,7 @@ export function useGameShortcuts({
   } = useGameAffordances(gameId);
   const inGame = hasLiveGame && isStarted;
   const { handlePhaseClick, handleReverseTurn } = usePhaseBar(gameId);
+  const passBlockedByHandSizeHold = useHandSizeHoldGuard(gameId);
   const nextPhaseAction = useNextPhaseAction(gameId);
   const messageMacros = useMessageMacros();
   const { t } = useTranslation();
@@ -128,7 +130,7 @@ export function useGameShortcuts({
   useShortcut(
     'game.endTurn',
     () => {
-      if (!canPassTurn || gameId == null) {
+      if (!canPassTurn || gameId == null || passBlockedByHandSizeHold()) {
         return;
       }
       webClient.request.game.nextTurn(gameId);

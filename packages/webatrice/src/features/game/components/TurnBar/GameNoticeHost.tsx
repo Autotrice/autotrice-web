@@ -1,5 +1,5 @@
 import { useStore } from 'react-redux';
-import { AlertTriangle, Crown, Hand, RotateCcw } from 'lucide-react';
+import { AlertTriangle, ChessKing, Hand, RotateCcw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { games } from '@autotrice/data';
@@ -86,7 +86,7 @@ export default function GameNoticeHost(): null {
       case Event_GameLogNotice_NoticeType.MONARCH_DRAW:
         pushToast(t('GameNoticeHost.monarchDraw', { actor: actorName }), {
           severity,
-          icon: Crown,
+          icon: ChessKing,
           sessionScoped: true,
         });
         break;

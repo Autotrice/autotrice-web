@@ -11,6 +11,7 @@ export {
   moveOpKey,
   attrOpKey,
 } from './optimistic';
+export { activeFaceAfterMove } from './cardMove';
 export { classifyLogTone, logTone } from './messageLog';
 export type { LogTone, LogSegment, LogSegmentKind, LogEntry, LogDescriptor, LogKind, LogParamsByKind, LogPlayer } from './messageLog';
 export type { AttachedChild } from './game.selectors';

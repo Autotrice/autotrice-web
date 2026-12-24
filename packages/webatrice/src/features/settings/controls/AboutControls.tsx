@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { ExternalLink } from 'lucide-react';
 
 import { commitUrl, formatVersion, releaseNotesUrl, shortCommit, useBuildInfo } from '@app/hooks';
+import { toBcp47 } from '@app/utils';
 
 import type { CustomControlProps } from '../registry';
 
@@ -65,6 +66,25 @@ export function BuildCommitControl({ id, labelId, describedBy }: CustomControlPr
   );
 }
 
+const COMMIT_TIME: Intl.DateTimeFormatOptions = { dateStyle: 'medium', timeStyle: 'short' };
+const COMMIT_TIME_FULL: Intl.DateTimeFormatOptions = { dateStyle: 'full', timeStyle: 'long' };
+
+/** A commit's date and time in the viewer's time zone. A bare date (older builds) has no time to convert. */
+function CommitTime({ date }: { date: string }) {
+  const { i18n } = useTranslation();
+  const className = 'ml-auto shrink-0 tabular-nums text-text-muted';
+  if (!date.includes('T')) {
+    return <time className={className} dateTime={date}>{date}</time>;
+  }
+  const locale = toBcp47(i18n.language) || undefined;
+  const time = new Date(date);
+  return (
+    <time className={className} dateTime={date} title={time.toLocaleString(locale, COMMIT_TIME_FULL)}>
+      {time.toLocaleString(locale, COMMIT_TIME)}
+    </time>
+  );
+}
+
 /** The build's last commits (#650), so a user can tell whether a recent change has been deployed. */
 export function RecentCommitsControl({ id, labelId, describedBy }: CustomControlProps) {
   const { t } = useTranslation();
@@ -92,7 +112,7 @@ export function RecentCommitsControl({ id, labelId, describedBy }: CustomControl
                 {shortCommit(commit.sha)}
               </a>
               <span className="min-w-0 truncate" title={commit.subject}>{commit.subject}</span>
-              {commit.date && <span className="ml-auto shrink-0 tabular-nums text-text-muted">{commit.date}</span>}
+              {commit.date && <CommitTime date={commit.date} />}
             </li>
           ))}
         </ol>

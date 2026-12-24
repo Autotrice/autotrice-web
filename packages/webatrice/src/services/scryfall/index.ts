@@ -28,5 +28,11 @@ export {
   getScryfallUrlById,
   getScryfallUrlByIdOrExactName,
   getScryfallUrlByName,
-  getScryfallSymbolUrl,
 } from './imageUrls';
+export {
+  parseArtCropUrl,
+  peekArtist,
+  requestArtist,
+  resetArtistsForTests,
+  type ArtCropSource,
+} from './artistCredit';

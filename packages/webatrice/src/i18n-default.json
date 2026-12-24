@@ -483,6 +483,10 @@
       "hours": "{count}h ago"
     }
   },
+  "PlaymatCredit": {
+    "withArtist": "Art: {artist} · © Wizards of the Coast",
+    "copyright": "© Wizards of the Coast"
+  },
   "PlaymatUpload": {
     "title": "Upload custom playmat",
     "nameLabel": "Playmat name",
@@ -1228,7 +1232,12 @@
       "message": "{actor} has 10 or more poison counters."
     },
     "handSizeExceeded": {
-      "message": "{actor} ends the turn with {count} cards in hand and discards down to 7."
+      "message": "{actor} ends the turn with {count} cards in hand and must discard down to {limit}.",
+      "noLimit": "{actor} ends the turn with {count} cards in hand and must discard down."
+    },
+    "handSizeKept": {
+      "message": "{actor} keeps {count} cards in hand (limit {limit}).",
+      "noLimit": "{actor} keeps {count} cards in hand."
     },
     "gameEndEffect": {
       "loses": "{actor} loses the game (from {card}).",
@@ -2257,9 +2266,9 @@
       "reloadConfigHint": "Re-read the server's configuration file.",
       "shutdownServerHint": "Warn everyone and stop the server after a delay.",
       "serverIcon": "Default server icon",
-      "serverIconHint": "Shown in the browser tab and for unloaded cards when a player hasn't set a custom icon.",
+      "serverIconHint": "Shown in the browser tab and for unloaded cards, and as the logo in the app.",
       "serverIconUnsupported": "This server version does not support custom server icons.",
-      "serverIconReset": "Reset to built-in logo",
+      "serverIconReset": "Reset to built-in icon",
       "adminOnly": "Only administrators can use the server functions."
     },
     "moderator": {
@@ -3671,8 +3680,6 @@
   },
   "ActionRail": {
     "label": "Game actions",
-    "answering": "Answer the prompt",
-    "answeringCard": "Answer the prompt for {card}",
     "moreWaiting": "{count} more waiting",
     "targetSingle": "Choose a target for {card}",
     "targetPick": "Choose targets for {card}",
@@ -3697,7 +3704,6 @@
     "handHeading": "Your hand · {count}",
     "sort": "Sort",
     "reveal": "Reveal",
-    "sideboard": "Sideboard",
     "actions": "Quick actions",
     "action": {
       "untapAll": "Untap all",
@@ -3976,11 +3982,6 @@
     "resolveUndone": "{actor} undid the resolution of {card}.",
     "phaseStop": "{actor} stopped at {phase}."
   },
-  "HandSizeBanner": {
-    "label": "Hand size reminder",
-    "discard": "End step: discard {discardCount, plural, one {1 card} other {# cards}} ({count}/7 in hand)",
-    "dismiss": "Dismiss hand size reminder"
-  },
   "LethalAlertBanner": {
     "label": "Lethal game state alerts",
     "concede": "Concede",
@@ -4082,6 +4083,8 @@
     "waitingOnPlayer": "Waiting on {name}",
     "waitingOnUnnamed": "Waiting",
     "waitingOnPrompt": "to answer a prompt",
+    "waitingOnPromptCard": "to answer a prompt for {card}",
+    "waitingOnPlayers": "Waiting on {count} players",
     "waitingOnAttackers": "to declare attackers",
     "waitingOnBlockers": "to declare blockers",
     "waitingOnBlockersLocked": "to declare blockers ({confirmed}/{total} locked)",
@@ -4102,7 +4105,8 @@
     "undoGeneric": "Undo last resolve",
     "partialWarning": "Partially resolved {card} — {warning}",
     "partialWarningGeneric": "Partially resolved — {warning}",
-    "dismiss": "Dismiss undo resolve"
+    "dismiss": "Dismiss undo resolve",
+    "dismissWarning": "Dismiss resolve warning"
   },
   "UndoHistory": {
     "willUndo": "Will be undone",
@@ -4165,8 +4169,12 @@
     "addBlocker": "Add blocker",
     "pickedHint": "Click one of your creatures to block {name}",
     "pickHint": "Pick an attacker, then click your creature (or select creatures first, then pick)",
+    "moreBlockers": "{count, plural, one {Show # more blocker} other {Show # more blockers}}",
+    "blockersMenu": "Blockers",
     "removeBlocker": "Remove blocker {name}",
     "taking": "Taking {amount} if nothing changes",
+    "takingShort": "Taking {amount}",
+    "takingShortUnknown": "Taking {amount}+",
     "takingUnknown": "Taking at least {amount} if nothing changes (some power unknown)",
     "noBlocks": "No blocks",
     "also": "Also: {name} attacks {defender}"
@@ -4189,7 +4197,9 @@
     "refusedCard": "{card} refused: {reason}",
     "declareAnyway": "Declare anyway",
     "dismissRefusal": "Dismiss",
-    "issuesTitle": "Not checked:"
+    "issuesTitle": "Not checked:",
+    "collapse": "Collapse combat bar",
+    "expand": "Expand combat bar"
   },
   "CombatDamage": {
     "deal": "Deal damage",
@@ -4391,22 +4401,40 @@
     "bottomLibrary": "Bottom of library"
   },
   "CommanderCounters": {
-    "label": "Commander counters",
-    "poisonGroupLabel": "Poison counters",
     "monarch": "Monarch",
     "initiative": "Initiative",
     "poison": "Poison",
-    "poisonShort": "Psn",
     "tax": "Tax ({card})",
-    "taxShort": "Tax",
     "damage": "Damage from {source}",
     "poisonTitle": "Poison counters: {count} (10 is lethal)",
-    "taxTitle": "Commander tax for {card}: {count}",
     "damageTitle": "Commander damage from {source}: {count} (21 from one commander is lethal)",
-    "titleEditable": "{description}. Click to set, Shift-click ± for 5",
     "increment": "Add one to {counter}",
     "decrement": "Remove one from {counter}",
     "set": "Set {counter} (currently {count})"
+  },
+  "DungeonBadge": {
+    "open": "{name}: dungeon progress",
+    "initiativeOnly": "Holds the initiative and has not entered a room yet.",
+    "otherDungeon": "Current room: {room}",
+    "noRoom": "No room yet.",
+    "close": "Close"
+  },
+  "LifeBoxCounters": {
+    "open": "All counters for {name}",
+    "close": "Close",
+    "summaryTitle": "{name}: all counters and commander damage",
+    "status": "Status",
+    "mana": "Mana pool",
+    "damage": "Commander damage taken",
+    "other": "Other counters",
+    "yes": "Yes",
+    "no": "No",
+    "none": "None",
+    "energy": "Energy",
+    "experience": "Experience",
+    "ticket": "Ticket",
+    "rad": "Rad",
+    "editHint": "Click a value to set it; − and + step by 1 (Shift for 5)."
   },
   "MechanicIndicators": {
     "label": "Ring and dungeon progress",
@@ -4425,7 +4453,6 @@
     "manaPool": "Mana pool",
     "manaRestrictionNotTracked": "The server cannot track this mana's restriction; it may only be usable for some spells.",
     "playerMenu": "{name}'s player menu",
-    "commander": "Commander: {name}",
     "yourTurn": "Your turn",
     "activeTurn": "Active turn",
     "disconnected": "Disconnected",
@@ -4446,14 +4473,6 @@
       "C": "Colorless",
       "O": "Other"
     }
-  },
-  "PlayerNamedCounters": {
-    "label": "Named counters",
-    "title": "{name}: {count}",
-    "energy": "Energy",
-    "experience": "Experience",
-    "ticket": "Ticket",
-    "rad": "Rad"
   },
   "PlayerList": {
     "empty": "no players",
@@ -4507,6 +4526,12 @@
     "button": "Hand — {count, plural, one {# card} other {# cards}}",
     "menu": "Hand"
   },
+  "MinimisablePopup": {
+    "viewBoard": "View board",
+    "viewBoardHint": "Hide this to see the whole board (Esc)",
+    "restore": "Restore",
+    "restoreLabel": "Show \"{title}\" again (Esc)"
+  },
   "MobileSeatSwitcher": {
     "label": "Switch player board",
     "you": "You",
@@ -4516,6 +4541,8 @@
   },
   "OffBoardTargetStrip": {
     "label": "Off-board targets",
+    "title": "Off-board targets ({count})",
+    "chip": "Targets in other zones ({count})",
     "close": "Hide off-board targets",
     "yourGraveyard": "Your Graveyard",
     "yourExile": "Your Exile",
@@ -4562,6 +4589,15 @@
     "payAndCast": "Pay & Cast",
     "payReducedAndCast": "Pay reduced & Cast"
   },
+  "HandSizeHoldDialog": {
+    "title": "Hand size",
+    "body": "You hold {count, plural, one {1 card} other {# cards}}, {over} over the limit of {limit}. Discard {over} to continue.",
+    "note": "The turn will not pass until your hand fits.",
+    "keep": "Keep {count}",
+    "bodyNoLimit": "You hold {count, plural, one {1 card} other {# cards}}, over your hand size limit. Discard down to continue.",
+    "chip": "Hand size: discard {over, plural, one {1 card} other {# cards}}",
+    "chipNoLimit": "Hand size: discard down"
+  },
   "LandSearchBanner": {
     "label": "Land search",
     "dismiss": "Dismiss",
@@ -4581,28 +4617,6 @@
     "confirmSplit": "Confirm & Shuffle",
     "failToFind": "Fail to find (shuffle)",
     "entersTappedTag": "(tapped)"
-  },
-  "ManaChoiceDialog": {
-    "title": "Add mana from {card}",
-    "titleMany": "Add {amount} mana from {card}",
-    "titleX": "Add variable mana from {card}",
-    "choose": "Choose a mana color to add to your pool",
-    "chooseMany": "Choose a color to add {amount} mana to your pool",
-    "slots": "Pick a color for each mana ({picked}/{amount})",
-    "confirm": "Press Enter to confirm",
-    "chooseX": "Choose X, from 0 to {max}",
-    "chooseXValue": "Add {value} mana",
-    "dealsDamage": "Deals {amount} damage",
-    "payLife": "Pay {amount} life",
-    "triggersDamage": "Triggers {amount} damage",
-    "sacrificesSelf": "Sacrifices permanent",
-    "skip": "Skip",
-    "skipAll": "Skip all",
-    "sacrificesOther": "Sacrifice: {what}",
-    "chooseSacrifice": "Choose what to sacrifice ({what})",
-    "permanent": "permanent",
-    "chooseSpend": "Choose which mana pays its cost",
-    "payWith": "Pay with {mana}"
   },
   "MobileSelectionActionBar": {
     "label": "Selected card actions",
@@ -4683,12 +4697,48 @@
     "label": "Saga choices",
     "transform": "Transform {card} into {name}"
   },
-  "TapAbilityChoiceDialog": {
-    "title": "Activate {card}",
-    "chooseOne": "Activate this tap ability or just tap?",
-    "chooseMany": "Choose which tap ability to activate",
-    "justTap": "Just tap",
-    "skipAll": "Skip all"
+  "AbilityRadial": {
+    "loading": "Loading",
+    "tap": "Tap",
+    "untap": "Untap",
+    "chip": "{cost}: {text}"
+  },
+  "RadialMenu": {
+    "label": "Card actions",
+    "more": "More",
+    "back": "Back"
+  },
+  "RequiredDecision": {
+    "saga": "Sacrifice {card}?"
+  },
+  "LandRadialMana": {
+    "withEffects": "{option} ({effects})",
+    "amountOf": "{amount} {mana}",
+    "xOf": "X {mana} from counters",
+    "xAny": "X mana in any combination, from counters",
+    "captionMana": "{card} · mana {index} of {total}",
+    "captionX": "{card} · choose X"
+  },
+  "ManaChoice": {
+    "title": "Add mana from {card}",
+    "titleMany": "Add {amount} mana from {card}",
+    "slots": "{card} · pick a color for each mana ({picked}/{amount})",
+    "chooseX": "{card} · choose X, from 0 to {max}",
+    "chooseXValue": "Add {value} mana",
+    "dealsDamage": "Deals {amount} damage",
+    "payLife": "Pay {amount} life",
+    "triggersDamage": "Triggers {amount} damage",
+    "sacrificesSelf": "Sacrifices permanent",
+    "sacrificesOther": "Sacrifice: {what}",
+    "chooseSacrifice": "{card} · choose what to sacrifice ({what})",
+    "permanent": "permanent",
+    "chooseSpend": "{card} · choose which mana pays its cost",
+    "payWith": "Pay with {mana}",
+    "unpick": "Undo last pick",
+    "skip": "Skip",
+    "skipAll": "Skip all",
+    "tapAbilityChoose": "{card} · activate a tap ability or just tap?",
+    "justTap": "Just tap"
   },
   "SeatCard": {
     "faceDown": "Face-down card {id}",
@@ -5054,6 +5104,7 @@
     "titleGeneric": "Your choice",
     "step": "Question {step} of {count}",
     "secondsLeft": "{count, plural, one {# second left} other {# seconds left}}",
+    "waiting": "+{count} waiting",
     "chooseRange": "Choose {min}–{max} ({count} selected)",
     "submit": "Confirm",
     "nameCardLabel": "Card name",
@@ -6634,8 +6685,7 @@
       "cardCounters": "Card counters",
       "menus": "Menu settings",
       "cardPrintings": "Card printings",
-      "zoneBackgrounds": "Zone backgrounds",
-      "appIcon": "App & card icon"
+      "zoneBackgrounds": "Zone backgrounds"
     },
     "themeName": {
       "label": "Current theme",
@@ -6728,6 +6778,10 @@
       "dark": "Dark",
       "system": "System"
     },
+    "disableSeasonalEffects": {
+      "label": "Disable seasonal effects",
+      "description": "Turns off decorations such as the snow in December and January. They are also off when your system asks for reduced motion."
+    },
     "invertVerticalCoordinate": {
       "label": "Invert vertical coordinate",
       "description": "Flip the battlefield rows top to bottom, so lands sit at the top of your side."
@@ -6807,16 +6861,6 @@
       "clearLabel": "Clear the {zone} background",
       "change": "Change",
       "chooseLabel": "Choose the {zone} background"
-    },
-    "appIcon": {
-      "label": "Custom browser & card icon",
-      "description": "Replaces the browser tab icon and unloaded card placeholder image for you locally.",
-      "reset": "Reset to server default",
-      "source": {
-        "user": "Using your custom icon",
-        "server": "Using the server default icon",
-        "builtin": "Using the built-in Cockatrice logo"
-      }
     }
   },
   "SettingsCardSources": {
@@ -7077,6 +7121,14 @@
     "payCostsAutomatically": {
       "label": "Pay costs automatically",
       "description": "When you cast a spell or activate an ability, the client pays its cost from your mana pool for you. Off, you confirm every payment in the cost dialog instead, and tapping a land uses the plain tap rather than the server's mana ability."
+    },
+    "radialActivationMode": {
+      "label": "Card pop-out opens on",
+      "description": "How the pop-out of choices on a card (such as which color a land taps for) opens. The choices are asked on the card in every mode; this only sets how you open the extras.",
+      "leftClick": "Left-click",
+      "rightDrag": "Right-click and drag",
+      "middleDrag": "Middle-click and drag",
+      "off": "Off"
     },
     "showDragSelectionCount": {
       "label": "Show selection count during drag selection"

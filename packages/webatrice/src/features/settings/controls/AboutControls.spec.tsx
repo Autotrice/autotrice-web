@@ -10,7 +10,7 @@ vi.mock('@app/hooks', async (importOriginal) => ({
 }));
 
 vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
+  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en_US' } }),
 }));
 
 const SHA = 'adfdc6a5d46f6f967474408318511f2ef5fb0664';
@@ -65,6 +65,24 @@ describe('About controls', () => {
     expect(screen.getByRole('link', { name: 'bbbbbbb' }))
       .toHaveAttribute('href', `https://github.com/Autotrice/autotrice-web/commit/${other}`);
     expect(screen.queryByText('SettingsAbout.recentCommits.none')).not.toBeInTheDocument();
+  });
+
+  test('shows when each commit was made in the time zone of the viewer', () => {
+    const date = '2026-12-21T23:30:00-06:00';
+    const format = vi.spyOn(Date.prototype, 'toLocaleString');
+    buildInfo.current = {
+      commit: SHA, version: null, channel: null, codename: null, releaseTag: null,
+      recentCommits: [{ sha: SHA, date, subject: 'feat: show recent commits' }],
+    };
+    render(<RecentCommitsControl id="r" labelId="r-label" disabled={false} />);
+    // No timeZone option: the browser's own zone applies.
+    expect(format.mock.calls.every(([, options]) => options?.timeZone === undefined)).toBe(true);
+    format.mockRestore();
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const shown = new Date(date).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone: zone });
+    const time = screen.getByText((_text, element) => element?.tagName === 'TIME' && element.textContent === shown);
+    expect(time).toHaveAttribute('dateTime', date);
+    expect(time.getAttribute('title')).toMatch(/2026/);
   });
 
   test('says so when the build has no commit history', () => {

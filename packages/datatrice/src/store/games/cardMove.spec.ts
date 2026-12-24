@@ -106,6 +106,23 @@ describe('buildMovedCard', () => {
     expect(buildMovedCard(resolveMoveIdentity(hand, data), data)).toMatchObject({ name: 'Bolt (alt)', providerId: 'bolt-2' });
   });
 
+  it.each([
+    ['stack', 'table', 'Dread Whispers'],
+    ['table', 'table', 'Dread Whispers'],
+    ['stack', 'stack', 'Dread Whispers'],
+    ['stack', 'rfg', ''],
+    ['stack', 'hand', ''],
+    ['table', 'grave', ''],
+    ['rfg', 'stack', ''],
+    ['grave', 'stack', ''],
+  ])('from %s to %s leaves the active face as "%s" (autotrice#2585)', (startZone, targetZone, activeFace) => {
+    const zone = makeZoneEntry({
+      name: startZone, cards: [makeCard({ id: 11, name: 'Mosswood Dreadknight', activeFace: 'Dread Whispers' })], cardCount: 1,
+    });
+    const data = move({ cardId: 11, startZone, targetZone });
+    expect(buildMovedCard(resolveMoveIdentity(zone, data), data).activeFace).toBe(activeFace);
+  });
+
   it('builds a blank card the client never held', () => {
     const data = move({ cardId: 99, startZone: 'deck', targetZone: 'hand', cardName: 'Opt', faceDown: true });
     expect(buildMovedCard(resolveMoveIdentity(viewedDeck, data), data)).toMatchObject({

@@ -13,6 +13,7 @@ import { useGameId } from '../../ui/GameIdContext';
 import { useGameReadOnly } from '../../ui/GameReadOnlyContext';
 import { faceDownCloneSource } from '../../ui/PlayerBoard/battlefieldSelectionOps';
 import { usePlayerSeatContext } from '../../ui/PlayerBoard/PlayerSeatContext';
+import { graveCastFaceNames, supportsActiveFace } from '../CardContextMenu/castFaces';
 import { ContextMenuPopup, type ContextMenuItem } from '../ContextMenu/ContextMenu';
 import { graveCastAbilities, type GraveCastAbility } from './graveCastEntries';
 import { costHasXMana } from './useActivateEntries';
@@ -51,6 +52,9 @@ export default function PileCardMenu() {
   const activateAbilityCommands = useActivateAbilityCommands(gameId);
   const automateCardEffects = useAppSelector((state) =>
     gameId != null ? games.Selectors.getGame(state, gameId)?.info.automateCardEffects ?? false : false,
+  );
+  const rulesCapabilities = useAppSelector((state) =>
+    gameId != null ? games.Selectors.getGame(state, gameId)?.info.rulesCapabilities : undefined,
   );
   // Grave/exile activations belong to the local player's own face-up card, queried by name: the
   // card-id shortcut is only for the asker's hand, never a pile.
@@ -162,20 +166,29 @@ export default function PileCardMenu() {
         // Flashback, Escape, Harmonize and Mayhem are casts, not activations (the server casts them
         // by moving the card from the graveyard to the stack), so each entry sends the same plain
         // move as Move to -> Stack: no pay_cost, ability index or unearth. Only the local player's
-        // own face-up graveyard card is offered them, and only with automation on.
+        // own face-up graveyard card is offered them, and the keyword casts only with automation on.
+        // A card with several castable faces (Adventure, split, modal) also gets one entry per face, and that move
+        // names the face: without one the server reads the spell as the card's front face.
+        const graveCastItem = (label: string, activeFace?: string): ContextMenuItem => ({
+          label,
+          ...(targetingLocked ? { disabled: true, disabledReason: t('CardMenu.targetingLocked') } : {}),
+          onClick: () => {
+            if (isTargetingStackLocked(gameId)) {
+              return;
+            }
+            const card = activeFace ? { id: cardIdNum, activeFace } : cardIdNum;
+            zoneCommands.moveCards(ZoneName.GRAVE, [card], { zone: ZoneName.STACK });
+            close();
+          },
+        });
         const graveCastItems: ContextMenuItem[] = numeric && zoneCommands && pileZone === 'grave'
-          && isSelf && automateCardEffects && !readOnly && pileCard && !pileCard.faceDown
-          ? graveCastAbilities(pileCardText).map((ability) => ({
-            label: t(GRAVE_CAST_LABEL_KEYS[ability.kind]),
-            ...(targetingLocked ? { disabled: true, disabledReason: t('CardMenu.targetingLocked') } : {}),
-            onClick: () => {
-              if (isTargetingStackLocked(gameId)) {
-                return;
-              }
-              zoneCommands.moveCards(ZoneName.GRAVE, [cardIdNum], { zone: ZoneName.STACK });
-              close();
-            },
-          }))
+          && isSelf && !readOnly && pileCard && !pileCard.faceDown
+          ? [
+            ...(automateCardEffects ? graveCastAbilities(pileCardText) : [])
+              .map((ability) => graveCastItem(t(GRAVE_CAST_LABEL_KEYS[ability.kind]))),
+            ...(supportsActiveFace(rulesCapabilities) ? graveCastFaceNames(cardMetaByName.get(pileCard.name)) : [])
+              .map((name) => graveCastItem(t('CardMenu.playFlipside', { name }), name)),
+          ]
           : [];
         const items: ContextMenuItem[] = [
           ...graveCastItems,

@@ -4,6 +4,7 @@
     "titleGeneric": "Your choice",
     "step": "Question {step} of {count}",
     "secondsLeft": "{count, plural, one {# second left} other {# seconds left}}",
+    "waiting": "+{count} waiting",
     "chooseRange": "Choose {min}–{max} ({count} selected)",
     "submit": "Confirm",
     "nameCardLabel": "Card name",

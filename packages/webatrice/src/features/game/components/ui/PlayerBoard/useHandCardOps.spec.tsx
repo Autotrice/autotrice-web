@@ -54,6 +54,15 @@ describe('useHandCardOps', () => {
     ]);
   });
 
+  it('selects every card in the hand, and nothing for an empty hand', () => {
+    const setSelection = vi.fn();
+    setup({ setSelection }).ops.selectAll();
+    expect(setSelection).toHaveBeenCalledExactlyOnceWith({ zone: 'hand', ids: new Set(['30', '31', '32']) });
+    const empty = vi.fn();
+    setup({ cards: [], setSelection: empty }).ops.selectAll();
+    expect(empty).not.toHaveBeenCalled();
+  });
+
   it('moves the selection in one command', () => {
     const { ops, moveCards } = setup();
     ops.forSelection()!.move({ zone: ZoneName.EXILE });

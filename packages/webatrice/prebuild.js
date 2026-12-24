@@ -33,7 +33,7 @@ const i18nOnly = process.argv.indexOf('-i18nOnly') > -1;
 // version is the semantic version, a pre-release (X.Y.Z-beta.N, X.Y.Z-dev.N) between prod releases, or null where
 // none applies (local builds, branch previews). The release workflow passes it in AUTOTRICE_VERSION; Cloudflare
 // Pages builds of develop and main compute it from git. Deploying to prod rewrites it to X.Y.Z with the codename.
-// recentCommits (#650) lists the build's last commits ({ sha, date, subject }, newest first) so the client can show
+// recentCommits (#650) lists the build's last commits ({ sha, date, subject }, newest first; date is ISO 8601) so the client can show
 // what changed; it is empty without git metadata and short in a shallow clone.
 async function createVersionFile() {
   try {

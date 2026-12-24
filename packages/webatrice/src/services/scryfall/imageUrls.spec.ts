@@ -2,13 +2,13 @@ import { ScryfallImageSize } from '@autotrice/data';
 import * as nameImages from './nameImages';
 import { rememberNameImage, resetNameImagesForTests } from './nameImages';
 import {
+  CARD_BACK_URL,
   PENDING_CARD_IMAGE_URL,
   getScryfallUrlByExactName,
   getScryfallUrlById,
   getScryfallUrlByIdOrExactName,
   getScryfallUrlByName,
   getScryfallUrl,
-  getScryfallSymbolUrl,
 } from './imageUrls';
 
 describe('Scryfall image URLs', () => {
@@ -126,15 +126,6 @@ describe('Scryfall image URLs', () => {
     });
   });
 
-  describe('getScryfallSymbolUrl', () => {
-    it('maps bare symbols and braced tokens to the Scryfall CDN, dropping hybrid slashes', () => {
-      expect(getScryfallSymbolUrl('W')).toBe('https://svgs.scryfall.io/card-symbols/W.svg');
-      expect(getScryfallSymbolUrl('{2}')).toBe('https://svgs.scryfall.io/card-symbols/2.svg');
-      expect(getScryfallSymbolUrl('{W/U}')).toBe('https://svgs.scryfall.io/card-symbols/WU.svg');
-      expect(getScryfallSymbolUrl('{2/W}')).toBe('https://svgs.scryfall.io/card-symbols/2W.svg');
-    });
-  });
-
   describe('getScryfallUrlByExactName', () => {
     it('is the placeholder while the name resolves, then the CDN picture', () => {
       const id = '0aeebaf5-8c7d-4636-9e82-8c27447861f7';
@@ -153,6 +144,29 @@ describe('Scryfall image URLs', () => {
       );
       expect(getScryfallUrlByIdOrExactName({ scryfallId: '', name: 'Soldier Token' }, ScryfallImageSize.Png)).toBe(
         PENDING_CARD_IMAGE_URL,
+      );
+    });
+  });
+
+  describe('card back and placeholder', () => {
+    it('inlines the card back as an svg data URL instead of a separate asset', () => {
+      expect(CARD_BACK_URL.startsWith('data:image/svg+xml')).toBe(true);
+      expect(CARD_BACK_URL).not.toContain('assets/');
+    });
+
+    it('decodes to a non-empty svg document', () => {
+      const match = /^data:image\/svg\+xml(;[^,]*)?,(.*)$/s.exec(CARD_BACK_URL);
+      expect(match).not.toBeNull();
+      const [, meta = '', payload] = match!;
+      const svg = meta.includes('base64') ? atob(payload) : decodeURIComponent(payload);
+      expect(svg.trim().length).toBeGreaterThan(0);
+      const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
+      expect(doc.documentElement.tagName.toLowerCase()).toBe('svg');
+    });
+
+    it('keeps the pending placeholder a transparent 1x1 gif', () => {
+      expect(PENDING_CARD_IMAGE_URL).toBe(
+        'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
       );
     });
   });

@@ -1,8 +1,6 @@
 {
   "ActionRail": {
     "label": "Game actions",
-    "answering": "Answer the prompt",
-    "answeringCard": "Answer the prompt for {card}",
     "moreWaiting": "{count} more waiting",
     "targetSingle": "Choose a target for {card}",
     "targetPick": "Choose targets for {card}",

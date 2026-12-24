@@ -15,7 +15,7 @@ name: Release
 #     Promoting to prod (promote.yml) pushes `prod-X.Y.Z`.
 #
 # Runs after Web Tests because that is the workflow that runs on every main
-# push (CI is dispatch-only). No workflow_dispatch: recovery from a failed
+# push (CI runs on PRs into develop). No workflow_dispatch: recovery from a failed
 # publish is "Re-run all jobs" in the Actions UI.
 
 on:

@@ -136,6 +136,26 @@ describe('MobileSelectionActionBar', () => {
     expect(openDock).toHaveBeenCalledOnce();
   });
 
+  it('keeps clear of the docked sidebar on a coarse-pointer desktop viewport (#732)', () => {
+    renderBar({
+      viewport: { ...DESKTOP_VIEWPORT, isCoarsePointer: true, dockInsetPx: 296 },
+    });
+
+    expect(screen.getByTestId('mobile-selection-bar').style.right).toBe('304px');
+  });
+
+  it('keeps inset-x-2 on compact viewports, where the dock is a drawer (#732)', () => {
+    renderBar({ viewport: { ...MOBILE_VIEWPORT, dockInsetPx: 0 } });
+
+    expect(screen.getByTestId('mobile-selection-bar').style.right).toBe('');
+  });
+
+  it('renders without an inline right when the provider omits dockInsetPx (#732)', () => {
+    renderBar({ viewport: MOBILE_VIEWPORT });
+
+    expect(screen.getByTestId('mobile-selection-bar').style.right).toBe('');
+  });
+
   it.each([
     ['unfolded foldable', 890, 626],
     ['foldable upright', 626, 790],

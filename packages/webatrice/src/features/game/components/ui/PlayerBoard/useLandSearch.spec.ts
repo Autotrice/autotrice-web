@@ -146,6 +146,42 @@ describe('useLandSearch', () => {
     expect(cmds.zoneCommands.shuffleLibrary).toHaveBeenCalled();
   });
 
+  it('offers the land search for the Adventure half only, and exiles that spell afterwards', () => {
+    const cmds = makeCommands();
+    const name = 'Beanstalk Giant';
+    const text = 'Search your library for a basic land card, put it onto the battlefield, then shuffle.';
+    const baseProps: UseLandSearchArgs = {
+      isSelf: true,
+      hydrated: true,
+      playerId: 1,
+      battlefieldCards: [],
+      stackCards: [{ id: '80', name, scryfallId: '', activeFace: name }],
+      revealedLibraryCards: [{ id: '3', name: 'Forest', scryfallId: '' }],
+      cardMetaByName: new Map<string, SeatCardMeta>([...cardMetaByName, [name, {
+        typeLine: 'Creature — Giant // Sorcery — Adventure',
+        text: `Giant text\n//\n${text}`,
+        layout: 'adventure',
+        faces: [
+          { name, typeLine: 'Creature — Giant', text: 'Giant text' },
+          { name: 'Fertile Footsteps', typeLine: 'Sorcery — Adventure', text },
+        ],
+      }]]),
+      ...cmds,
+    };
+    const { result, rerender } = renderHook((props: UseLandSearchArgs) => useLandSearch(props), { initialProps: baseProps });
+    expect(result.current.activePrompt).toBeNull();
+
+    const spell = { id: '81', name, scryfallId: '', activeFace: 'Fertile Footsteps' };
+    rerender({ ...baseProps, stackCards: [spell] });
+    expect(result.current.activePrompt).toMatchObject({ kind: 'confirm_ramp', stackCardId: '81' });
+    act(() => result.current.startRampFromStack(spell, true));
+    const prompt = result.current.activePrompt!;
+    if (prompt.kind === 'search_library') {
+      act(() => result.current.confirmLandSearch(prompt.spec, ['3'], [], '81'));
+    }
+    expect(cmds.zoneCommands.moveCards).toHaveBeenLastCalledWith(ZoneName.STACK, [81], { zone: ZoneName.EXILE });
+  });
+
   it('does not queue confirm_fetch on cold-cache tap when server reports automated or tap ability', async () => {
     const flush = () => act(async () => {
       await new Promise((r) => setTimeout(r, 0));

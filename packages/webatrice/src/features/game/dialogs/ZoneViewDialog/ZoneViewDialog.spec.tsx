@@ -13,6 +13,7 @@ import type { ServerInfo_Card } from '@autotrice/sockatrice/generated';
 import { ServerInfo_Zone_ZoneType } from '@autotrice/sockatrice/generated';
 
 import { createMockWebClient, makeStoreState, makeUser, renderWithProviders } from '../../../../__test-utils__';
+import { lookupCard } from '../../../../services/cards/catalog/lookup';
 import { getSettings, settingsStore } from '../../../../hooks/useSettings';
 import { GameSelectionProvider } from '../../components/ui/GameSelectionContext';
 import { GameReadOnlyProvider } from '../../components/ui/GameReadOnlyContext';
@@ -456,6 +457,15 @@ describe('ZoneViewDialog', () => {
       expect(cards[0].style.boxShadow).toBe('');
     });
 
+    it('selects every card of the ordered view on Ctrl+A', () => {
+      const { view } = renderTopView();
+      const v = view();
+      const cards = viewCards(v);
+      fireEvent.click(cards[1]);
+      fireEvent.keyDown(cards[1], { key: 'a', ctrlKey: true });
+      expect(cards.every((c) => c.style.boxShadow !== '')).toBe(true);
+    });
+
     it('supports Ctrl-click toggle, Shift-click range, empty-space clear, and ordered multi-card bottom move', () => {
       const { moveCard, view } = renderTopView();
       const v = view();
@@ -528,6 +538,32 @@ describe('ZoneViewDialog', () => {
         }),
         undefined,
       ));
+    });
+
+    it.each([
+      ['opens the menu that lists the faces of an Adventure card (autotrice#2585)', 'adventure', true],
+      ['plays a one-face card straight away when the server knows faces', 'normal', false],
+    ])('%s', async (_label, layout, opensMenu) => {
+      vi.mocked(lookupCard).mockResolvedValue({
+        found: true, source: 'scryfall', name: 'Opt', printings: [], layout, faces: [{ name: 'Front' }, { name: 'Back' }],
+      });
+      const client = createMockWebClient();
+      const openSeatCardMenu = vi.fn();
+      const preloadedState = stateWith({ name: ZoneName.GRAVE, cards: [OPT], cardCount: 1 });
+      Object.assign(preloadedState.games.games[1].info, { rulesCapabilities: 2n });
+      renderWithProviders(<ZoneViewDialog view={graveyardView()} handleClose={() => undefined} />, {
+        preloadedState, webClient: client, cardVisualState: { canActFor: () => true }, gameDialogs: { openSeatCardMenu },
+      });
+
+      fireEvent.doubleClick(viewCards(panel(GRAVE))[0]);
+
+      const { moveCard } = client.request.game;
+      await waitFor(() => expect(opensMenu ? openSeatCardMenu : moveCard).toHaveBeenCalledTimes(1));
+      expect(opensMenu ? moveCard : openSeatCardMenu).not.toHaveBeenCalled();
+      if (opensMenu) {
+        expect(openSeatCardMenu).toHaveBeenCalledWith(expect.objectContaining({ kind: 'pile', zone: ZoneName.GRAVE, cardId: '7' }));
+      }
+      vi.mocked(lookupCard).mockReset();
     });
 
     it('sends nothing when double-click to play is off', async () => {

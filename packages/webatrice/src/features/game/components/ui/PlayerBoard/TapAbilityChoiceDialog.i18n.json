@@ -1,9 +1,0 @@
-{
-  "TapAbilityChoiceDialog": {
-    "title": "Activate {card}",
-    "chooseOne": "Activate this tap ability or just tap?",
-    "chooseMany": "Choose which tap ability to activate",
-    "justTap": "Just tap",
-    "skipAll": "Skip all"
-  }
-}

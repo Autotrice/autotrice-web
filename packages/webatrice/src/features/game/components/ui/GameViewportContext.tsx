@@ -8,6 +8,12 @@ export interface GameViewportContextValue extends GameViewportInfo {
   toggleDockDrawer: () => void;
   /** Opens the dock (drawer on compact viewports, or uncollapses the sidebar on desktop). */
   openDock?: () => void;
+  /**
+   * Horizontal space the docked sidebar takes on non-compact viewports, resizer included, so
+   * floating board chrome can stay clear of it. 0 (or omitted) on compact viewports, where the
+   * dock is a slide-over drawer instead.
+   */
+  dockInsetPx?: number;
 }
 
 const DEFAULT_VALUE: GameViewportContextValue = {

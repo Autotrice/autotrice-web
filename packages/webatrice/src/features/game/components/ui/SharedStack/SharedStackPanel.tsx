@@ -35,7 +35,7 @@ import { TOUCH_PAN_Y } from '../../../hooks/touchGesture';
 import { usePendingTargetContext } from '../PendingTargetContext';
 import { seatCardMetaFromLookup, type SeatCardMeta } from '../PlayerBoard/useSeatCardMetadata';
 import { CARD_CORNER_RADIUS } from '../SeatCard/cardSize';
-import { shownFaceName } from '../../context-menus/CardContextMenu/castFaces';
+import { metaForFace, shownFaceName } from '../../context-menus/CardContextMenu/castFaces';
 import Card from '../SeatCard/SeatCard';
 import { useActiveSeatDrag, useSeatDragSource, useSeatDropZone } from '../SeatDragContext';
 import { verticalPileDropIndex } from '../VerticalPile/verticalPile';
@@ -118,7 +118,8 @@ function isServerResolvedStackCard(
   if (isStackTriggerOffer(card) || isServerAbilityToken(card) || isAuraStackCard(meta, card.activeFace)) {
     return true;
   }
-  return !(meta && (meta.tableRow != null || meta.typeLine) && resolveCardTableRow(meta) !== 3);
+  const cast = metaForFace(meta, card.activeFace, card.name);
+  return !(cast && (cast.tableRow != null || cast.typeLine) && resolveCardTableRow(cast) !== 3);
 }
 
 function SharedStackCard({
@@ -397,18 +398,19 @@ function SharedStackCard({
 }
 
 /**
- * Where the stack panel (and its empty drop hint) sits until it is dragged: the bottom-right of the board, above
- * the action rail. The local seat holds the bottom row, so the panel covers the empty end of your own battlefield
- * instead of an opponent's seat, the seat tabs on a phone-sized board, or their zone buttons.
+ * Where the stack panel (and its empty drop hint) sits until it is dragged: the bottom-right of the board (the floating
+ * action rail is kept clear of it; on a phone it sits above the rail, see .action-rail in Game.css).
+ * The local seat holds the bottom row, so the panel covers the empty end of your own
+ * battlefield instead of an opponent's seat, the seat tabs on a phone-sized board, or their zone buttons.
  */
 /** The stack list's top padding (py-2), kept above the newest spell when the list scrolls to it. */
 const STACK_LIST_PAD_PX = 8;
-export const STACK_PANEL_ANCHOR = 'right-3 bottom-[calc(0.75rem+var(--action-rail-h,0px))]';
+export const STACK_PANEL_ANCHOR = 'right-3 bottom-3';
 /**
  * The panel's tallest: its top stops 12px below the board's middle, inside the bottom row of every layout (a
  * two-player board splits 50/50, the focus layout gives the bottom row 56%). The list inside scrolls past that.
  */
-export const STACK_PANEL_MAX_HEIGHT = 'max-h-[calc(50%-24px-var(--action-rail-h,0px))]';
+export const STACK_PANEL_MAX_HEIGHT = 'max-h-[calc(50%-24px)]';
 
 /**
  * Shared MTG stack display floating at the bottom-right of the game board. Shows all players'
@@ -648,8 +650,9 @@ export default function SharedStackPanel() {
           name: item.card.name,
           scryfallId: item.card.scryfallId ?? '',
           annotation: item.card.annotation,
+          ...(item.card.activeFace ? { activeFace: item.card.activeFace } : {}),
         },
-        meta,
+        metaForFace(meta, item.card.activeFace, item.card.name),
       );
       if (handled) {
         return;
@@ -659,7 +662,12 @@ export default function SharedStackPanel() {
       stackCommands.resolveCard(item.cardId, count);
       return;
     }
-    const play = playCardMove(item.cardId, meta, { faceDown: Boolean(item.card.faceDown), fromStack: true });
+    const play = playCardMove(item.cardId, meta, {
+      faceDown: Boolean(item.card.faceDown),
+      fromStack: true,
+      activeFace: item.card.activeFace,
+      cardName: item.card.name,
+    });
     const cardEntry = typeof play.card === 'number'
       ? { cardId: play.card }
       : {
