@@ -26,7 +26,7 @@ import { useRadialGestures, type RadialGestures, type UseRadialGesturesArgs } fr
  * consume this, and must not re-render while a menu is being dragged around.
  */
 export type RadialGestureApi = Pick<RadialGestures, 'mode' | 'registry' | 'claimCardClick' | 'claimCardDoubleClick' | 'requestTap'
-  | 'isMenuTap'
+  | 'isMenuTap' | 'closeOwnMenu'
 >;
 
 const RadialGestureContext = createContext<RadialGestureApi | null>(null);
@@ -61,10 +61,10 @@ export function RadialGestureProvider({ blocked, bridge, children, ...args }: Ra
       bridge.current = null;
     };
   }, [bridge, value]);
-  const { mode, registry, claimCardClick, claimCardDoubleClick, requestTap, isMenuTap } = value;
+  const { mode, registry, claimCardClick, claimCardDoubleClick, requestTap, isMenuTap, closeOwnMenu } = value;
   const api = useMemo<RadialGestureApi>(
-    () => ({ mode, registry, claimCardClick, claimCardDoubleClick, requestTap, isMenuTap }),
-    [mode, registry, claimCardClick, claimCardDoubleClick, requestTap, isMenuTap],
+    () => ({ mode, registry, claimCardClick, claimCardDoubleClick, requestTap, isMenuTap, closeOwnMenu }),
+    [mode, registry, claimCardClick, claimCardDoubleClick, requestTap, isMenuTap, closeOwnMenu],
   );
   const [decisionStore] = useState(createRequiredDecisionStore);
   const [seatStore] = useState(createSeatDecisionStore);

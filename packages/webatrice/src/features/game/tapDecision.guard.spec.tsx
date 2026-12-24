@@ -208,6 +208,10 @@ function question(): string[] | null {
 }
 
 async function mount(mode: Mode, doubleClickToPlay: boolean, ...rows: Row[]) {
+  return mountWithTapped(mode, doubleClickToPlay, false, ...rows);
+}
+
+async function mountWithTapped(mode: Mode, doubleClickToPlay: boolean, tapped: boolean, ...rows: Row[]) {
   setPrefs(mode, doubleClickToPlay);
   const webClient = createMockWebClient();
   const lookup = (async (inputs: Array<string | { name: string }>) =>
@@ -237,6 +241,12 @@ async function mount(mode: Mode, doubleClickToPlay: boolean, ...rows: Row[]) {
   }) as never);
   const preloadedState = buildSeatGameState(spec(...rows));
   preloadedState.games!.games![1]!.info.rulesCapabilities = 1n << 10n;
+  if (tapped) {
+    const card = preloadedState.games!.games![1]!.players![1]!.zones!.table!.byId![CARD_ID];
+    if (card) {
+      card.tapped = true;
+    }
+  }
   const utils = renderWithProviders(<Game />, { preloadedState, webClient });
   await settle();
   return { webClient, utils };
@@ -363,6 +373,40 @@ describe('a tap by shortcut while the click\'s own pop-out is open on the card',
       await settle();
       expect(question()).toBeNull();
       expect(sent(webClient.request.game).map((c) => c[0])).toEqual(['setCardAttr']);
+      utils.unmount();
+    }, 120000);
+  }
+});
+
+describe('untapping by shortcut while the click\'s own pop-out is open on a tapped card', () => {
+  for (const doubleClickToPlay of [true, false]) {
+    it(`closes the pop-out and untaps once, whatever the server answers (double-click to play ${doubleClickToPlay})`, async () => {
+      const { webClient, utils } = await mountWithTapped('leftClick', doubleClickToPlay, true, PETAL);
+
+      const answers: Array<(support: unknown) => void> = [];
+      vi.mocked(webClient.request.game.queryCardSupport).mockImplementation((() =>
+        new Promise((resolve) => answers.push(resolve))) as never);
+
+      plainClick(cardEl(CARD_ID, 'battlefield'));
+      await settle();
+      expect(question()).not.toBeNull();
+
+      act(() => {
+        captured.registry!.run('game.tapCard');
+      });
+      await settle();
+      expect(question()).toBeNull();
+
+      act(() => answers.forEach((answer) => answer({
+        status: 'automated', reasons: [], summary: '', faceNames: [], altCosts: [], abilities: [],
+      })));
+      await settle();
+      expect(question()).toBeNull();
+
+      // The shortcut should have sent setCardAttr exactly once (to untap), and NOT re-tapped.
+      const calls = sent(webClient.request.game).filter((c) => c[0] === 'setCardAttr');
+      expect(calls.length).toBe(1);
+
       utils.unmount();
     }, 120000);
   }

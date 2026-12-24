@@ -137,6 +137,8 @@ export interface RadialGestures {
   isMenuTap: () => boolean;
   /** For useTouchContextMenu: true for a touch press the radial gesture took (it opens the context menu itself). */
   ownsTouchPress: (event: PointerEvent) => boolean;
+  /** Closes the pop-out a gesture opened on this card; a required question stays. */
+  closeOwnMenu: (card: RadialCardRef) => void;
 }
 
 /**
@@ -766,5 +768,9 @@ export function useRadialGestures({
     requestTap,
     isMenuTap,
     ownsTouchPress,
-  }), [mode, registry, controller, handleBoardMouseDown, claimCardClick, claimCardDoubleClick, requestTap, isMenuTap, ownsTouchPress]);
+    closeOwnMenu,
+  }), [
+    mode, registry, controller, handleBoardMouseDown, claimCardClick,
+    claimCardDoubleClick, requestTap, isMenuTap, ownsTouchPress, closeOwnMenu,
+  ]);
 }
