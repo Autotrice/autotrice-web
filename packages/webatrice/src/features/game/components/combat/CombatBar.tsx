@@ -71,7 +71,9 @@ export default function CombatBar({ inline = false }: { inline?: boolean }) {
   const prevRefusalRef = useRef(refusal);
 
   // Auto-expand when a damage action fails so the error is never hidden (#773).
-  const handleDamageFailed = useCallback(() => { setCollapsed(false); }, []);
+  const handleDamageFailed = useCallback(() => {
+    setCollapsed(false);
+  }, []);
 
   const attackerCount = combat?.attack.length ?? 0;
   const blockerCount = combat?.attack.reduce((n, a) => n + a.blocker.length, 0) ?? 0;
