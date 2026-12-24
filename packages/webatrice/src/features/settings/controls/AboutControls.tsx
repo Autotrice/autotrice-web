@@ -122,3 +122,20 @@ export function RecentCommitsControl({ id, labelId, describedBy }: CustomControl
     </div>
   );
 }
+
+/** The Wizards of the Coast Fan Content Policy notice and the unofficial-project disclaimer. */
+export function LegalNoticeControl({ id, labelId, describedBy }: CustomControlProps) {
+  const { t } = useTranslation();
+  return (
+    <div
+      id={id}
+      className="space-y-1 text-[13px] text-text-secondary"
+      role="group"
+      aria-labelledby={labelId}
+      aria-describedby={describedBy}
+    >
+      <p>{t('SettingsAbout.legal.fanContent')}</p>
+      <p>{t('SettingsAbout.legal.unofficial')}</p>
+    </div>
+  );
+}

@@ -20,7 +20,7 @@ export { expect } from '@playwright/test';
 function closeStartupTipsOnSight(): void {
   const close = () => {
     for (const dialog of document.querySelectorAll('[role="dialog"]')) {
-      if (dialog.textContent?.includes('Welcome to Webatrice')) {
+      if (dialog.textContent?.includes('Welcome to Autotrice')) {
         [...dialog.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Got it')?.click();
       }
     }

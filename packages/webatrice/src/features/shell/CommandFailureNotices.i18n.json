@@ -3,7 +3,7 @@
     "createGame": {
       "title": "Could not create game",
       "serverError": "Server error.",
-      "notAllowed": "The server refused this game. Your client may be out of date or missing a feature the game requires (reload webatrice and try again), or, if automated card effects are on, the server has no card scripts configured, so create it with card effects off."
+      "notAllowed": "The server refused this game. Your client may be out of date or missing a feature the game requires (reload Autotrice and try again), or, if automated card effects are on, the server has no card scripts configured, so create it with card effects off."
     },
     "deckUpload": {
       "title": "Could not save deck",

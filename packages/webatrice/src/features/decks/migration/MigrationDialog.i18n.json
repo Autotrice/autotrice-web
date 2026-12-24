@@ -46,7 +46,7 @@
       "keepBoth": "Keep both",
       "replays": "Import {count, plural, one {# replay} other {# replays}} into this browser",
       "customSets": "Import {count, plural, one {# custom set file} other {# custom set files}} into this browser's card database",
-      "cardDatabase": "Not needed: {files}. Webatrice gets its card data from Scryfall.",
+      "cardDatabase": "Not needed: {files}. Autotrice gets its card data from Scryfall.",
       "import": "{count, plural, =0 {Import} one {Import # deck} other {Import # decks}}",
       "options": "Import options",
       "ignored": "{count, plural, one {# line wasn't read} other {# lines weren't read}}"

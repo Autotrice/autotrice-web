@@ -12,7 +12,7 @@
     },
     "customSoundTheme": {
       "label": "Custom sound theme",
-      "description": "Import your own .wav files for the sounds Webatrice plays. Each file must be named after a sound, like tap_card.wav, and be at most 1 MB.",
+      "description": "Import your own .wav files for the sounds Autotrice plays. Each file must be named after a sound, like tap_card.wav, and be at most 1 MB.",
       "import": "Import .wav files",
       "fileLabel": "Import sound files",
       "clearAll": "Clear all",

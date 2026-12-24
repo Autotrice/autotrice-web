@@ -1,7 +1,14 @@
 {
   "SettingsAbout": {
     "group": {
-      "build": "This version"
+      "build": "This version",
+      "legal": "Legal"
+    },
+    "legal": {
+      "label": "Fan content notice",
+      "description": "Required disclosure for this unofficial project.",
+      "fanContent": "Autotrice is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.",
+      "unofficial": "Autotrice is an unofficial fan project, not affiliated with or endorsed by Wizards of the Coast or the Cockatrice project. Card data and images are provided by Scryfall."
     },
     "version": {
       "label": "Version",
@@ -11,7 +18,7 @@
     },
     "commit": {
       "label": "Build",
-      "description": "The source commit this copy of Webatrice was built from.",
+      "description": "The source commit this copy of Autotrice was built from.",
       "unknown": "Unknown"
     },
     "recentCommits": {

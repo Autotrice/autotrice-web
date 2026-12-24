@@ -18,7 +18,7 @@
     },
     "notifyAboutMissingFeatures": {
       "label": "Notify if a feature supported by the server is missing in my client",
-      "description": "Shown once per server each time you open Webatrice."
+      "description": "Shown once per server each time you open Autotrice."
     },
     "startupTab": {
       "label": "Startup tab",
@@ -38,7 +38,7 @@
       "placeholder": "Room name"
     },
     "showStartupTips": {
-      "label": "Show tips when Webatrice starts",
+      "label": "Show tips when Autotrice starts",
       "description": "A short reminder of the card menu, dragging cards and where the keyboard shortcuts are."
     }
   }

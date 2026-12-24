@@ -9,7 +9,7 @@
     "clearFailed": "Could not clear. Try again.",
     "usage": {
       "label": "Storage used",
-      "description": "Webatrice keeps cards, settings and caches in this browser. The browser's own estimate.",
+      "description": "Autotrice keeps cards, settings and caches in this browser. The browser's own estimate.",
       "value": "{used} of {quota}",
       "unavailable": "This browser does not report its storage use."
     },
