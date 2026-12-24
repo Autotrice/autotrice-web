@@ -5,6 +5,7 @@ import { create } from '@bufbuild/protobuf';
 import { Loader2, PackageOpen, Play, RotateCw, Sparkles } from 'lucide-react';
 
 import { Button } from '@app/components';
+import { ArenaEventNotice } from '@app/feature-widgets/arena-events';
 import { getScryfallUrlById } from '@app/services';
 import { games, ScryfallImageSize } from '@autotrice/data';
 import { useWebClient } from '@autotrice/data/react';
@@ -342,6 +343,13 @@ export function DraftEventPanel({ gameId }: { gameId: number }) {
               <Button size="sm" icon={<Play size={13} aria-hidden />} onClick={startDraft} disabled={starting || !setCode}>
                 {t('DraftEventPanel.start')}
               </Button>
+              <div className="basis-full">
+                <ArenaEventNotice
+                  setCode={setCode}
+                  setName={sets?.find((set) => set.code === setCode)?.name}
+                  format="draft"
+                />
+              </div>
             </div>
           ) : (
             <div className="space-y-2">

@@ -54,3 +54,4 @@ export { BRACKET_TONE, bracketToneClass } from './bracketTone';
 export type { BracketTone } from './bracketTone';
 export { formatAccountAge, formatUserLevel } from './accountDetails';
 export * from './foilFinish';
+export { WIZARDS_STORE_LOCATOR_URL } from './officialLinks';

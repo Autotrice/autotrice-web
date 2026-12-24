@@ -75,6 +75,7 @@ export default defineConfig({
       '@app/feature-widgets/shortcuts': srcPath('feature-widgets/shortcuts/index.ts'),
       '@app/feature-widgets/user-games': srcPath('feature-widgets/user-games/index.ts'),
       '@app/feature-widgets/game-invite': srcPath('feature-widgets/game-invite/index.ts'),
+      '@app/feature-widgets/arena-events': srcPath('feature-widgets/arena-events/index.ts'),
       '@app/feature-widgets/site-links': srcPath('feature-widgets/site-links/index.ts'),
       '@app/store': srcPath('store/index.ts'),
       '@app/types': srcPath('types/index.ts'),

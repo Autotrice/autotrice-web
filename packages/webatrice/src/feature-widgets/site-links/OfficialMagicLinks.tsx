@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { WIZARDS_STORE_LOCATOR_URL } from '@app/utils';
+
 import { fetchScryfallSets, upcomingSets, type ScryfallSetSummary } from '../../services/scryfall/sets';
 
 export const MAGIC_PRODUCTS_URL = 'https://magic.wizards.com/en/products';
@@ -9,7 +11,7 @@ const FIXED_LINKS = [
   { key: 'home', url: 'https://magic.wizards.com/' },
   { key: 'products', url: MAGIC_PRODUCTS_URL },
   { key: 'secretLair', url: 'https://secretlair.wizards.com/' },
-  { key: 'storeLocator', url: 'https://locator.wizards.com/' },
+  { key: 'storeLocator', url: WIZARDS_STORE_LOCATOR_URL },
 ] as const;
 
 const LINK_LABEL_KEYS = {

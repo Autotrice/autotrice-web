@@ -5,6 +5,7 @@ import { create } from '@bufbuild/protobuf';
 import { ArrowRight, Eye, Loader2, PackageOpen, Pencil, Play } from 'lucide-react';
 
 import { Button } from '@app/components';
+import { LocalPrereleaseLink } from '@app/feature-widgets/arena-events';
 import { games } from '@autotrice/data';
 import { useWebClient } from '@autotrice/data/react';
 import type { PrereleasePoolEntry } from '@autotrice/sockatrice';
@@ -357,6 +358,9 @@ export function PrereleaseEventPanel({ gameId }: { gameId: number }) {
           <p className="text-xs text-text-muted">{draftEvent
             ? (draftComplete ? t('PrereleaseEventPanel.draftDone') : t('PrereleaseEventPanel.draftFirst'))
             : t('PrereleaseEventPanel.outsideDeck')}</p>
+        )}
+        {round === 0 && !finished && !draftEvent && !sealedCommander && (
+          <p><LocalPrereleaseLink /></p>
         )}
         <div className="flex flex-wrap items-center justify-center gap-2">
           {!finished && !draftEvent && (
