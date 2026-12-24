@@ -56,7 +56,9 @@ export function login(options: ConnectTarget & LoginParams, password?: string): 
     onSuccess: (resp) => {
       const { buddyList, ignoreList, userInfo, missingFeatures } = resp;
       // Guests have no server deck storage; their decks live in clientOptions.localDeckStorage when supplied.
-      WebClient.instance.localDecksActive = ((userInfo?.userLevel ?? 0) & ServerInfo_User_UserLevelFlag.IsRegistered) === 0;
+      // Without user info we can't tell, so keep server storage rather than show a registered user an empty list.
+      WebClient.instance.localDecksActive = userInfo != null
+        && (userInfo.userLevel & ServerInfo_User_UserLevelFlag.IsRegistered) === 0;
 
       WebClient.instance.response.session.updateBuddyList(buddyList);
       WebClient.instance.response.session.updateIgnoreList(ignoreList);

@@ -189,6 +189,13 @@ describe('login', () => {
     expect(WebClient.instance.localDecksActive).toBe(false);
   });
 
+  it('onSuccess keeps server deck storage when the response has no user info', () => {
+    WebClient.instance.localDecksActive = true;
+    login(makeLoginOpts(), 'pw');
+    invokeOnSuccess({ buddyList: [], ignoreList: [] }, { responseCode: 0 });
+    expect(WebClient.instance.localDecksActive).toBe(false);
+  });
+
   it('onSuccess does NOT pass plaintext password to loginSuccessful', () => {
     login(makeLoginOpts(), 'secret');
     const loginResp = { buddyList: [], ignoreList: [], userInfo: { name: 'alice' } };
