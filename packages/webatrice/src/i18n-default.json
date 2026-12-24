@@ -4715,6 +4715,7 @@
   "AbilityRadial": {
     "loading": "Loading",
     "tap": "Tap",
+    "tapForMana": "Tap: {mana}",
     "untap": "Untap",
     "chip": "{cost}: {text}"
   },

@@ -5,7 +5,13 @@ import type { BattlefieldCardViewModel } from '../../PlayerBoard/playerBoard.typ
 import type { LandManaPick } from '../../PlayerBoard/useLandTapMana';
 import type { LandManaContext } from '../../SeatCard/manaIndicators';
 import type { RadialCommitResult, RadialOption, RadialStep } from '../radialMenu.types';
-import { landManaPickOf, landManaRadialCaption, landManaRadialOptions, type LandManaRadialOption } from './landManaOptions';
+import {
+  landManaPickOf,
+  landManaRadialCaption,
+  landManaRadialOptions,
+  soleManaOption,
+  type LandManaRadialOption,
+} from './landManaOptions';
 import { usePayCostHelpfulColors } from './payCostColors';
 
 export interface UseLandRadialManaArgs {
@@ -26,6 +32,8 @@ export interface LandRadialMana {
   provider: (card: BattlefieldCardViewModel) => RadialOption[] | null;
   /** The same, with the caption of the first step when its options all ask the same question. */
   step: (card: BattlefieldCardViewModel) => RadialStep | null;
+  /** What a tap gives when there is nothing to pick (`soleManaOption`), for the Tap option of the ability pop-out. */
+  sole: (card: BattlefieldCardViewModel) => RadialOption | null;
   /** A pick that needs more answers returns the next step; the last answer taps the card. */
   onCommit: (card: BattlefieldCardViewModel, option: RadialOption) => RadialCommitResult;
 }
@@ -49,6 +57,11 @@ export function useLandRadialMana({
 
   const provider = useCallback(
     (card: BattlefieldCardViewModel) => landManaRadialOptions(card, { canAct, manaChoicePending, landManaContext, helpfulColors, t }),
+    [canAct, manaChoicePending, landManaContext, helpfulColors, t],
+  );
+
+  const sole = useCallback(
+    (card: BattlefieldCardViewModel) => soleManaOption(card, { canAct, manaChoicePending, landManaContext, helpfulColors, t }),
     [canAct, manaChoicePending, landManaContext, helpfulColors, t],
   );
 
@@ -82,5 +95,5 @@ export function useLandRadialMana({
     [canAct, tapForPick, tapByHand],
   );
 
-  return useMemo(() => ({ provider, step, onCommit }), [provider, step, onCommit]);
+  return useMemo(() => ({ provider, step, sole, onCommit }), [provider, step, sole, onCommit]);
 }
