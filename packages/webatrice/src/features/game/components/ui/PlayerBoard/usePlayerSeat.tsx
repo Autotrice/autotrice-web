@@ -695,12 +695,17 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
   // Set below, once click-to-tap exists: the ability pop-out's Tap/Untap chip runs the same tap a plain click does.
   const toggleTappedRef = useRef<((card: BattlefieldCardViewModel) => void) | null>(null);
   const onAbilityToggleTapped = useCallback((card: BattlefieldCardViewModel) => toggleTappedRef.current?.(card), []);
+  // Through a ref, like the tap: the ability source keeps one identity while the board and the pool change.
+  const soleManaRef = useRef(landRadialMana.sole);
+  soleManaRef.current = landRadialMana.sole;
+  const soleManaOf = useCallback((card: BattlefieldCardViewModel) => soleManaRef.current(card), []);
   useAbilityRadialSource({
     playerId,
     enabled: isSelf && model.permissions.canAct,
     battlefield: battlefieldDisplayList,
     cardMetaByName,
     onToggleTapped: onAbilityToggleTapped,
+    soleManaOf,
     onTapForMana: tapServerMana,
   });
 

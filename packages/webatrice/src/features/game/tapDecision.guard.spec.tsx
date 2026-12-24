@@ -18,6 +18,7 @@ import {
   type SeatGameSpec,
 } from './__test-utils__/seatFixtures';
 import { type SeatShortcutRegistry } from './components/ui/SeatShortcutsContext';
+import abilityText from './components/ui/RadialMenu/abilities/AbilityRadial.i18n.json';
 import manaText from './components/ui/RadialMenu/lands/ManaChoice.i18n.json';
 import { testI18n } from '../../__test-utils__/renderWithProviders';
 import Game from './Game';
@@ -82,7 +83,8 @@ const ROWS: Row[] = [
     abilities: [{ cost: 'T', text: 'Deal 1 damage to any target.' }],
   },
   {
-    name: 'Utility Land', asks: TAP_ASK, sends: [],
+    // Its one mana is no choice of its own, but the pop-out its other ability opens says what the tap gives.
+    name: 'Utility Land', asks: ['AbilityRadial.tapForMana', 'AbilityRadial.chip'], sends: [],
     typeLine: 'Land',
     text: '{T}: Add {C}.\n{T}: Draw a card.',
     abilities: [{ cost: 'T', text: 'Draw a card.' }],
@@ -816,4 +818,42 @@ describe('a required question is open on another card', () => {
       }
     }, 600000);
   }
+});
+
+describe('a land with one mana ability and another ability', () => {
+  const utilityLand = ROWS.find((row) => row.name === 'Utility Land')!;
+
+  beforeAll(() => {
+    testI18n.addResourceBundle('en-US', 'translation', abilityText, true, true);
+  });
+
+  it('names the mana on its Tap option, and taps for it once by a click or by keys', async () => {
+    const tapOption = () => screen.getByRole('menuitem', { name: 'Tap: Colorless' });
+    const picks = {
+      pointer: () => {
+        act(() => {
+          fireEvent.click(tapOption());
+        });
+      },
+      keys: () => {
+        act(() => {
+          fireEvent.keyDown(screen.getByRole('menu'), { key: 'ArrowRight' });
+        });
+        expect(tapOption()).toHaveAttribute('data-highlighted', 'true');
+        act(() => {
+          fireEvent.keyDown(screen.getByRole('menu'), { key: 'Enter' });
+        });
+      },
+    };
+    for (const entry of ['click', 'shortcut', 'mobileBar'] as Entry[]) {
+      for (const pick of Object.values(picks)) {
+        const outcome = await run(utilityLand, 'leftClick', entry, async () => {
+          pick();
+          await settle();
+        });
+        expect(outcome.question).toBeNull();
+        expect(outcome.wire.map((c) => c[0])).toEqual(['tapForMana']);
+      }
+    }
+  }, 120000);
 });

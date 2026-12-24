@@ -2,6 +2,7 @@ export {
   landManaPickOf,
   landManaRadialCaption,
   landManaRadialOptions,
+  soleManaOption,
   type LandManaRadialContext,
   type LandManaRadialOption,
 } from './landManaOptions';
