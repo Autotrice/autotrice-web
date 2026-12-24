@@ -13,6 +13,7 @@ import { useAppSelector } from '@app/store';
 
 import type { BoardCell } from '../../../hooks/useGameBoardLayout';
 import { avatarSrc } from '../../../utils/avatarSrc';
+import { quickUndoTarget } from '../../UndoHistory/quickUndoTarget';
 import { useGameId } from '../GameIdContext';
 import { useCreatureGate } from './creatureGate';
 import { isHiddenZone } from '../../../utils/zones';
@@ -429,6 +430,10 @@ export function usePlayerSeatViewModel(cell: BoardCell, totalPlayers: number): P
   const lastResolve = useAppSelector((state) =>
     gameId != null ? games.Selectors.getLastResolve(state, gameId) : undefined,
   );
+  const resolveHistory = useAppSelector((state) =>
+    gameId != null ? games.Selectors.getResolveHistory(state, gameId) : undefined,
+  );
+  const quickUndoSpell = resolveHistory ? quickUndoTarget(resolveHistory).spell : undefined;
   const selectRevealTargets = useMemo(() => lruMemoize(
     (seatedPlayers: PlayerEntry[] | undefined) =>
       (seatedPlayers ?? [])
@@ -505,10 +510,11 @@ export function usePlayerSeatViewModel(cell: BoardCell, totalPlayers: number): P
   const citysBlessing = player?.properties.citysBlessing ?? false;
   const dungeonsCompletedCount = player?.properties.dungeonsCompletedCount ?? 0;
   const completedDungeons = player?.properties.completedDungeons;
+  // After a killing spell the newest entry is its state-based one; the quick undo then reverts the spell too, so name it.
   const undoResolveCardName =
     isLocal && automateCardEffects && lastResolve != null
       && (lastResolve.playerId === localPlayerId || isJudge)
-      ? lastResolve.cardName
+      ? quickUndoSpell?.cardName ?? lastResolve.cardName
       : undefined;
 
   const seat = useMemo(
