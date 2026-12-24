@@ -398,12 +398,54 @@ function RequiredDecisionPopOuts({ store, seatStore = null, open, dismiss, busy 
       seat.answer(item.optionId);
       graceTimers.current.push(setTimeout(bumpLayout, 0));
     };
+    // Enter and Space on a focused outlined card pick it for the sacrifice question instead of activating/tapping it.
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' && e.key !== ' ') {
+        // Also suppress keyboard context-menu keys (ContextMenu key or Shift+F10) on an outlined card.
+        const isCtxMenuKey = e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey);
+        if (isCtxMenuKey) {
+          const item = eligibleAt(e);
+          if (item) {
+            e.preventDefault();
+            e.stopPropagation();
+          }
+        }
+        return;
+      }
+      // Ignore modified Enter/Space or held key repeats so e.g. Shift+Enter or holding Enter won't trigger a pick.
+      if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || e.repeat) {
+        return;
+      }
+      const item = eligibleAt(e);
+      if (!item) {
+        return;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      if (answeredOnce || busyRef.current || seatBlockedRef.current) {
+        return;
+      }
+      answeredOnce = true;
+      seat.answer(item.optionId);
+      graceTimers.current.push(setTimeout(bumpLayout, 0));
+    };
+    // Right-click on an outlined card is suppressed so the context menu does not open while a pick question is active.
+    const onContextMenu = (e: MouseEvent) => {
+      if (eligibleAt(e)) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
     const presses = ['pointerdown', 'mousedown', 'touchstart', 'dblclick'] as const;
     presses.forEach((type) => window.addEventListener(type, swallowPress, { capture: true }));
     window.addEventListener('click', onClick, { capture: true });
+    window.addEventListener('keydown', onKeyDown, { capture: true });
+    window.addEventListener('contextmenu', onContextMenu, { capture: true });
     return () => {
       presses.forEach((type) => window.removeEventListener(type, swallowPress, { capture: true }));
       window.removeEventListener('click', onClick, { capture: true });
+      window.removeEventListener('keydown', onKeyDown, { capture: true });
+      window.removeEventListener('contextmenu', onContextMenu, { capture: true });
       setBoardPick(gameId, null);
     };
   }, [boardItems, gameId]);
