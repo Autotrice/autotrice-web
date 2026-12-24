@@ -13,7 +13,7 @@ export {
 } from './optimistic';
 export { classifyLogTone, logTone } from './messageLog';
 export type { LogTone, LogSegment, LogSegmentKind, LogEntry, LogDescriptor, LogKind, LogParamsByKind, LogPlayer } from './messageLog';
-export type { AttachedChild } from './game.selectors';
+export type { AttachedChild, ExiledTuck } from './game.selectors';
 export * from './game.interfaces';
 export { DEFAULT_PLAYMAT_PARAMS, clampPlaymatParams, playmatFromParams } from './playmat';
 export type { Playmat, PlaymatParams } from './playmat';

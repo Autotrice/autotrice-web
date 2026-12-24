@@ -225,6 +225,70 @@ describe('Battlefield', () => {
     });
   });
 
+  describe('exiled cards tucked under their exiler', () => {
+    const host = makeCard({ id: 30, name: 'Banisher', x: 0, y: 0 });
+    const own = makeCard({ id: 40, name: 'Old Friend', exiledByPlayerId: 1, exiledByCardId: 30, exiledUntilLeaves: true });
+    const foes = makeCard({ id: 41, name: 'Their Bear', exiledByPlayerId: 1, exiledByCardId: 30 });
+    const hidden = makeCard({ id: 42, name: 'Secret', faceDown: true, exiledByPlayerId: 1, exiledByCardId: 30 });
+    const plain = makeCard({ id: 43, name: 'Plain Exile' });
+    const tucked = (id: number) => document.querySelector<HTMLElement>(`[data-tucked-exile][data-card-id="${id}"]`);
+
+    const withTucks = (extra: Partial<SeatGameSpec> = {}): SeatGameSpec => ({
+      localPlayerId: 1,
+      seats: [
+        { playerId: 1, table: [host], exile: [own, hidden, plain] },
+        { playerId: 2, table: [], exile: [foes] },
+      ],
+      ...extra,
+    });
+
+    it('draws each exiled card, from any player\'s exile, inside its exiler and addressed to its own exile zone', () => {
+      renderSeatCell(withTucks());
+      expect(cardEl(host.id, 'battlefield')).toContainElement(tucked(own.id));
+      expect(cardEl(host.id, 'battlefield')).toContainElement(tucked(foes.id));
+      expect(tucked(own.id)).toHaveAttribute('data-card-owner', '1');
+      expect(tucked(foes.id)).toHaveAttribute('data-card-owner', '2');
+      expect(tucked(foes.id)).toHaveAttribute('data-card-zone', ZoneName.EXILE);
+      expect(tucked(plain.id)).toBeNull();
+    });
+
+    it('leaves the board layout and the exile count alone', () => {
+      const bare = renderSeatCell({ ...withTucks(), seats: [{ playerId: 1, table: [host], exile: [plain] }, { playerId: 2, table: [] }] });
+      const bareStyle = cardEl(host.id, 'battlefield').getAttribute('style');
+      bare.unmount();
+      renderSeatCell(withTucks());
+      expect(cardEl(host.id, 'battlefield').getAttribute('style')).toBe(bareStyle);
+      // The exile pile still counts every card it holds.
+      expect(document.querySelector('[data-pile-count="3"]')).toHaveAttribute('title', expect.stringContaining('Exile'));
+    });
+
+    it('shows the card on hover', () => {
+      const previewStore = createCardPreviewStore();
+      renderSeatCell(withTucks(), 1, { previewStore });
+      act(() => {
+        fireEvent.mouseEnter(tucked(own.id)!.querySelector('.seat-card')!);
+      });
+      expect(previewStore.getPreviewCard()).toMatchObject({ name: 'Old Friend' });
+    });
+
+    it('keeps a face-down card hidden', () => {
+      const previewStore = createCardPreviewStore();
+      renderSeatCell(withTucks(), 1, { previewStore });
+      act(() => {
+        fireEvent.mouseEnter(tucked(hidden.id)!.querySelector('.seat-card')!);
+      });
+      expect(previewStore.getPreviewCard()).toBeNull();
+      expect(tucked(hidden.id)).toHaveAttribute('aria-label', 'Face-down card, exiled under Banisher');
+      expect(tucked(hidden.id)).not.toHaveTextContent('Secret');
+      expect(tucked(own.id)).toHaveAttribute('aria-label', 'Old Friend, exiled under Banisher');
+    });
+
+    it('draws nothing once the exiler has left the battlefield', () => {
+      renderSeatCell({ ...withTucks(), seats: [{ playerId: 1, table: [], exile: [own] }, { playerId: 2, table: [] }] });
+      expect(tucked(own.id)).toBeNull();
+    });
+  });
+
   describe('table background', () => {
     const island = { cardName: 'Island', cardProviderId: 'uuid-1', params: { marginPctL: 0, marginPctR: 0, verticalOffset: 0, zoom: 1 } };
     const playmat = create(ServerInfo_PlayerProperties_PlaymatParamsSchema, { cardName: 'Forest', cardProviderId: 'uuid-2', zoom: 1 });

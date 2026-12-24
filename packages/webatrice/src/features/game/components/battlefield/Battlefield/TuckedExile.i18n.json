@@ -1,0 +1,6 @@
+{
+  "TuckedExile": {
+    "label": "{name}, exiled under {host}",
+    "faceDownLabel": "Face-down card, exiled under {host}"
+  }
+}

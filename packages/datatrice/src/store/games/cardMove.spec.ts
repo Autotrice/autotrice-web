@@ -106,6 +106,19 @@ describe('buildMovedCard', () => {
     expect(buildMovedCard(resolveMoveIdentity(hand, data), data)).toMatchObject({ name: 'Bolt (alt)', providerId: 'bolt-2' });
   });
 
+  it('drops the exiled-by link when the card leaves exile, and keeps it for a move within exile', () => {
+    const held = makeCard({ id: 30, name: 'Banished', exiledByPlayerId: 2, exiledByCardId: 7, exiledUntilLeaves: true });
+    const exile = makeZoneEntry({ name: 'exile', cards: [held], cardCount: 1 });
+    const out = move({ cardId: 30, startZone: 'exile', targetZone: 'hand' });
+    expect(buildMovedCard(resolveMoveIdentity(exile, out), out)).toMatchObject({
+      exiledByPlayerId: -1, exiledByCardId: -1, exiledUntilLeaves: false,
+    });
+    const within = move({ cardId: 30, startZone: 'exile', targetZone: 'exile', startPlayerId: 1, targetPlayerId: 1 });
+    expect(buildMovedCard(resolveMoveIdentity(exile, within), within)).toMatchObject({
+      exiledByPlayerId: 2, exiledByCardId: 7, exiledUntilLeaves: true,
+    });
+  });
+
   it('builds a blank card the client never held', () => {
     const data = move({ cardId: 99, startZone: 'deck', targetZone: 'hand', cardName: 'Opt', faceDown: true });
     expect(buildMovedCard(resolveMoveIdentity(viewedDeck, data), data)).toMatchObject({

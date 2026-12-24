@@ -249,6 +249,10 @@ describe('cardAttrFields', () => {
     [CardAttribute.AttrHasHaste, '0', { hasHaste: false }],
     [CardAttribute.AttrPhasedOut, '1', { phasedOut: true }],
     [CardAttribute.AttrPhasedOut, '0', { phasedOut: false }],
+    [CardAttribute.AttrExiledBy, '2:7:1', { exiledByPlayerId: 2, exiledByCardId: 7, exiledUntilLeaves: true }],
+    [CardAttribute.AttrExiledBy, '0:12:0', { exiledByPlayerId: 0, exiledByCardId: 12, exiledUntilLeaves: false }],
+    [CardAttribute.AttrExiledBy, '', { exiledByPlayerId: -1, exiledByCardId: -1, exiledUntilLeaves: false }],
+    [CardAttribute.AttrExiledBy, 'junk', { exiledByPlayerId: -1, exiledByCardId: -1, exiledUntilLeaves: false }],
     [CardAttribute.AttrNone, '1', undefined],
   ])('maps attribute %s = %j to %o', (attribute, value, fields) => {
     expect(cardAttrFields(attribute, value)).toEqual(fields);

@@ -324,6 +324,18 @@ export function parseDamage(attrValue: string): number {
   return Number.isFinite(n) && n > 0 ? n : 0;
 }
 
+export const NOT_EXILED_BY = { exiledByPlayerId: -1, exiledByCardId: -1, exiledUntilLeaves: false } as const;
+
+// EXILED-BY travels as "<player id>:<card id>:<1 if it returns when that permanent leaves, else 0>"; empty (or
+// anything unreadable) means no permanent holds the card any more.
+export function parseExiledBy(attrValue: string): Pick<ServerInfo_Card, 'exiledByPlayerId' | 'exiledByCardId' | 'exiledUntilLeaves'> {
+  const match = /^(\d+):(\d+):([01])$/.exec(attrValue);
+  if (!match) {
+    return { ...NOT_EXILED_BY };
+  }
+  return { exiledByPlayerId: Number(match[1]), exiledByCardId: Number(match[2]), exiledUntilLeaves: match[3] === '1' };
+}
+
 export function cardAttrFields(attribute: CardAttribute, attrValue: string): Partial<ServerInfo_Card> | undefined {
   switch (attribute) {
     case CardAttribute.AttrTapped:
@@ -350,6 +362,8 @@ export function cardAttrFields(attribute: CardAttribute, attrValue: string): Par
       return { summoningSick: attrValue === '1' };
     case CardAttribute.AttrHasHaste:
       return { hasHaste: attrValue === '1' };
+    case CardAttribute.AttrExiledBy:
+      return parseExiledBy(attrValue);
     default:
       return undefined;
   }

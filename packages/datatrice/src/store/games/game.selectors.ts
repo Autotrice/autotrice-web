@@ -20,6 +20,7 @@ const EMPTY_LETHAL_ALERTS: readonly Enriched.LethalAlert[] = [];
 const EMPTY_GAME_END_EFFECTS: readonly Enriched.GameEndEffect[] = [];
 const EMPTY_PINGS: { [playerId: number]: number } = {};
 const EMPTY_ATTACHMENTS: ReadonlyMap<number, AttachedChild[]> = new Map();
+const EMPTY_TUCKED: ReadonlyMap<number, ExiledTuck[]> = new Map();
 const EMPTY_PLAYERS: Enriched.PlayerEntry[] = [];
 
 // Seated, in-play players in seat (join) order: a port of Cockatrice's
@@ -52,6 +53,14 @@ const selectSeatedPlayers = lruMemoize(seatedPlayersOf, { resultEqualityCheck: s
 export interface AttachedChild {
   card: ServerInfo_Card;
   ownerPlayerId: number;
+}
+
+// A card in exile held by a permanent on the battlefield (EXILED-BY). It stays in its owner's exile zone; the client only
+// draws it a second time, tucked under the host. `ownerPlayerId` is the exile zone's player, not the host's.
+export interface ExiledTuck {
+  card: ServerInfo_Card;
+  ownerPlayerId: number;
+  untilLeaves: boolean;
 }
 
 const zoneCardsCache = new WeakMap<Enriched.ZoneEntry, ServerInfo_Card[]>();
@@ -118,6 +127,45 @@ function buildAttachments(
 // columns a stable reference to skip on. The scan reruns on every mutation (cheap); only the
 // output reference is what we're stabilizing here.
 const selectAllAttachments = lruMemoize(buildAttachments, { resultEqualityCheck: dequal });
+
+type TuckedResult = ReadonlyMap<number, ReadonlyMap<number, ExiledTuck[]>>;
+
+// Tucked exiled cards by host player, then host card id. A link whose host is not on that player's battlefield is
+// dropped (the host just left and the clear has not arrived yet). Stabilized like the attachment index above.
+function buildTucked(players: { [playerId: number]: Enriched.PlayerEntry }): TuckedResult {
+  const result = new Map<number, Map<number, ExiledTuck[]>>();
+  const playerIds = Object.keys(players).map(Number).sort((a, b) => a - b);
+  for (const ownerPlayerId of playerIds) {
+    const exileZone = players[ownerPlayerId]?.zones[ZoneName.EXILE];
+    if (!exileZone) {
+      continue;
+    }
+    for (const card of materializeZoneCards(exileZone)) {
+      const hostPlayerId = card.exiledByPlayerId;
+      const hostCardId = card.exiledByCardId;
+      if (hostPlayerId == null || hostCardId == null || hostPlayerId < 0 || hostCardId < 0) {
+        continue;
+      }
+      if (!players[hostPlayerId]?.zones[ZoneName.TABLE]?.byId[hostCardId]) {
+        continue;
+      }
+      let byHostCard = result.get(hostPlayerId);
+      if (!byHostCard) {
+        byHostCard = new Map<number, ExiledTuck[]>();
+        result.set(hostPlayerId, byHostCard);
+      }
+      let bucket = byHostCard.get(hostCardId);
+      if (!bucket) {
+        bucket = [];
+        byHostCard.set(hostCardId, bucket);
+      }
+      bucket.push({ card, ownerPlayerId, untilLeaves: card.exiledUntilLeaves });
+    }
+  }
+  return result;
+}
+
+const selectAllTucked = lruMemoize(buildTucked, { resultEqualityCheck: dequal });
 
 const selectPlaymat = lruMemoize(playmatFromParams, { maxSize: 32, resultEqualityCheck: dequal });
 
@@ -228,6 +276,19 @@ export const Selectors = {
     }
     const all = selectAllAttachments(game.players);
     return all.get(parentPlayerId) ?? EMPTY_ATTACHMENTS;
+  },
+
+  /** Exiled cards tucked under each battlefield card of `hostPlayerId`, keyed by host card id; cards may come from any player's exile. */
+  getTuckedExiledByHost: (
+    { games }: State,
+    gameId: number,
+    hostPlayerId: number,
+  ): ReadonlyMap<number, ExiledTuck[]> => {
+    const game = games.games[gameId];
+    if (!game) {
+      return EMPTY_TUCKED;
+    }
+    return selectAllTucked(game.players).get(hostPlayerId) ?? EMPTY_TUCKED;
   },
 
   getCounters: ({ games }: State, gameId: number, playerId: number) =>

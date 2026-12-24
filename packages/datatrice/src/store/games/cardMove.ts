@@ -3,7 +3,7 @@ import { Enriched } from '../../types';
 import { Event_MoveCard, ServerInfo_Card, ServerInfo_CardSchema } from '@autotrice/sockatrice/generated';
 import { cloneWith } from '../../common';
 import type { GamesState } from './game.interfaces';
-import { buildEmptyCard, resetCardState } from './game.reducer.helpers';
+import { buildEmptyCard, NOT_EXILED_BY, resetCardState } from './game.reducer.helpers';
 import { formatCardMoved, formatCardUndoneDraw, type LogEntry } from './messageLog';
 
 export interface MoveIdentity {
@@ -49,6 +49,8 @@ export function buildMovedCard(move: MoveIdentity, data: Event_MoveCard): Server
       x, y, faceDown, freeX, freeY, foil,
       providerId: newCardProviderId || sourceCard.providerId,
       counterList: [...sourceCard.counterList],
+      // The exiling permanent holds the card only while it stays in exile; the server sends a fresh link if it is exiled again.
+      ...(move.crossesZones ? NOT_EXILED_BY : null),
     })
     : cloneWith(ServerInfo_CardSchema, buildEmptyCard(move.newCardId, cardName, x, y, faceDown, newCardProviderId), {
       freeX, freeY, foil,
