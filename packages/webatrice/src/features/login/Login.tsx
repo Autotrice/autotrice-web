@@ -15,6 +15,7 @@ import RequestPasswordResetDialog from './dialogs/RequestPasswordResetDialog/Req
 import ResetPasswordDialog from './dialogs/ResetPasswordDialog/ResetPasswordDialog';
 import AccountActivationDialog from './dialogs/AccountActivationDialog/AccountActivationDialog';
 import LoginForm from './forms/LoginForm/LoginForm';
+import { SiteLinks } from '@app/feature-widgets/site-links';
 import { useLogin } from './useLogin';
 import { useStartupDestination } from './startupDestination';
 
@@ -223,6 +224,7 @@ const Login = () => {
                 </span>
               )}
             </footer>
+            <SiteLinks />
           </div>
         </div>
 

@@ -116,6 +116,8 @@ Create two GitHub environments, `stage` and `prod`, each with:
 | `RR_DEPLOY_HOST` | secret | Droplet host |
 | `SITE_URL` | variable | Public URL, used by the smoke test |
 | `RR_GA_KEY` | variable | Google Analytics id (optional) |
+| `RR_DONATE_URL` | variable | https URL of a donation page (optional; shows a "Support the server" link) |
+| `RR_SOURCE_URL` | variable | https URL of the source code (optional; defaults to the GitHub repo) |
 
 Then:
 

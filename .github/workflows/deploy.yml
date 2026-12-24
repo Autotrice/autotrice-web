@@ -114,8 +114,14 @@ jobs:
       - name: Generate runtime GA config
         env:
           RR_GA_KEY: ${{ vars.RR_GA_KEY }}
+          RR_DONATE_URL: ${{ vars.RR_DONATE_URL }}
+          RR_SOURCE_URL: ${{ vars.RR_SOURCE_URL }}
         run: |
-          printf 'window.Cockatrice = window.Cockatrice || {};\nwindow.Cockatrice.env = { RR_GA_KEY: "%s" };\n' "$RR_GA_KEY" > build/env.js
+          # Optional link settings: keep only plain https URLs (the app re-validates them).
+          link_ok() { printf '%s' "$1" | grep -Eq '^https://[^" \\<>]+$'; }
+          link_ok "$RR_DONATE_URL" || RR_DONATE_URL=""
+          link_ok "$RR_SOURCE_URL" || RR_SOURCE_URL=""
+          printf 'window.Cockatrice = window.Cockatrice || {};\nwindow.Cockatrice.env = { RR_GA_KEY: "%s", RR_DONATE_URL: "%s", RR_SOURCE_URL: "%s" };\n' "$RR_GA_KEY" "$RR_DONATE_URL" "$RR_SOURCE_URL" > build/env.js
           if [ -n "$RR_GA_KEY" ]; then
             echo "GA enabled for this environment" >> "$GITHUB_STEP_SUMMARY"
           else
