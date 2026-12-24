@@ -27,7 +27,9 @@ export function isTrackingOptedOut(): boolean {
   }
 
   const isDntEnabled = (value: unknown): boolean => {
-    if (value === undefined || value === null) return false;
+    if (value === undefined || value === null) {
+      return false;
+    }
     const s = String(value).toLowerCase();
     return s === '1' || s === 'yes';
   };
