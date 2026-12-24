@@ -6,6 +6,8 @@ export interface ZoneViewTarget {
   zoneName: string;
   numberCards?: number;
   isReversed?: boolean;
+  /** List only the cards the local player may cast now (the exile and graveyard castable popup). */
+  castableOnly?: boolean;
 }
 
 export type SeatCardMenuState =

@@ -1,6 +1,7 @@
 import { type ReactNode } from 'react';
 import { DndContext, useSensor, useSensors } from '@dnd-kit/core';
 import { ZoneName } from '@autotrice/sockatrice';
+import { create } from '@bufbuild/protobuf';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import {
   makeCard,
@@ -10,7 +11,11 @@ import {
   makeZoneEntry,
 } from '@autotrice/data/testing';
 import type { ServerInfo_Card } from '@autotrice/sockatrice/generated';
-import { ServerInfo_Zone_ZoneType } from '@autotrice/sockatrice/generated';
+import {
+  ServerInfo_PlayPermission_Reason,
+  ServerInfo_PlayStateSchema,
+  ServerInfo_Zone_ZoneType,
+} from '@autotrice/sockatrice/generated';
 
 import { createMockWebClient, makeStoreState, makeUser, renderWithProviders } from '../../../../__test-utils__';
 import { getSettings, settingsStore } from '../../../../hooks/useSettings';
@@ -33,6 +38,8 @@ type ZoneSpec = {
   cards?: ServerInfo_Card[];
   cardCount: number;
   revealedCards?: ServerInfo_Card[];
+  /** The local player's play_state permissions (card ids in this zone, with the reason if the server sent one). */
+  castable?: Array<{ cardId: number; reason?: ServerInfo_PlayPermission_Reason }>;
 };
 
 function stateWith(zone: ZoneSpec) {
@@ -44,7 +51,17 @@ function stateWith(zone: ZoneSpec) {
     });
     entry.revealedCards = zone.revealedCards;
     return makePlayerEntry({
-      properties: makePlayerProperties({ playerId, userInfo: makeUser({ name }) }),
+      properties: makePlayerProperties({
+        playerId,
+        userInfo: makeUser({ name }),
+        ...(playerId === 1 && zone.castable
+          ? {
+            playState: create(ServerInfo_PlayStateSchema, {
+              permissions: zone.castable.map((c) => ({ cardPlayerId: 1, zone: zone.name, ...c })),
+            }),
+          }
+          : {}),
+      }),
       zones: { [zone.name]: entry },
     });
   };
@@ -634,6 +651,66 @@ describe('ZoneViewDialog', () => {
         expect.any(Function),
       );
       await waitFor(() => expect(moveCard).toHaveBeenCalled());
+    });
+  });
+
+  describe('castable-only view', () => {
+    const CASTABLE_VIEW = { playerId: 1, zoneName: ZoneName.EXILE, castableOnly: true } satisfies ZoneViewTarget;
+    const EXILE_ZONE = {
+      name: ZoneName.EXILE,
+      cards: [OPT, DURESS],
+      cardCount: 2,
+      castable: [{ cardId: 7, reason: ServerInfo_PlayPermission_Reason.FORETELL }],
+    } satisfies ZoneSpec;
+
+    it('lists only the cards the server says may be cast, each with its reason badge', () => {
+      renderView(CASTABLE_VIEW, EXILE_ZONE);
+      const el = panel(/^Castable from Exile/);
+      expect(viewCards(el).map((c) => c.dataset.cardId)).toEqual(['7']);
+      expect(within(el).getByText('Foretold')).toBeInTheDocument();
+      expect(within(el).queryByText('Duress')).not.toBeInTheDocument();
+    });
+
+    it('lists the whole zone in the normal view, still badging the castable card', () => {
+      renderView({ playerId: 1, zoneName: ZoneName.EXILE }, EXILE_ZONE);
+      const el = panel(/^Exile/);
+      expect(viewCards(el).map((c) => c.dataset.cardId).sort()).toEqual(['7', '8']);
+      expect(within(el).getAllByText('Foretold')).toHaveLength(1);
+    });
+
+    it('shows a castable card without a reason (older server) with no badge', () => {
+      renderView(CASTABLE_VIEW, { ...EXILE_ZONE, castable: [{ cardId: 8 }] });
+      const el = panel(/^Castable from Exile/);
+      expect(viewCards(el).map((c) => c.dataset.cardId)).toEqual(['8']);
+      expect(el.querySelector('[data-card-badge]')).toBeNull();
+    });
+
+    it('casts a card with a double-click exactly as the normal zone view does', async () => {
+      const client = createMockWebClient();
+      const moveCard = vi.mocked(client.request.game.moveCard);
+      renderView(
+        CASTABLE_VIEW,
+        EXILE_ZONE,
+        { webClient: client, cardVisualState: { canActFor: (id) => id === 1 } },
+      );
+
+      fireEvent.doubleClick(viewCards(panel(/^Castable from Exile/))[0]);
+
+      await waitFor(() => expect(moveCard).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({
+          startZone: ZoneName.EXILE,
+          cardsToMove: { card: [{ cardId: 7, faceDown: false }] },
+          targetZone: ZoneName.TABLE,
+        }),
+        undefined,
+      ));
+    });
+
+    it('closes itself once no card is castable any more', () => {
+      const first = renderView(CASTABLE_VIEW, EXILE_ZONE);
+      first.rerender(<ZoneViewDialog view={CASTABLE_VIEW} handleClose={first.handleClose} />);
+      expect(first.handleClose).not.toHaveBeenCalled();
     });
   });
 });

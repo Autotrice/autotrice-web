@@ -1,0 +1,18 @@
+{
+  "CastableReason": {
+    "mayPlay": "May play",
+    "impulse": "Impulse",
+    "flashback": "Flashback",
+    "escape": "Escape",
+    "retrace": "Retrace",
+    "jumpStart": "Jump-start",
+    "disturb": "Disturb",
+    "foretell": "Foretold",
+    "warp": "Warp",
+    "adventure": "Adventure",
+    "plot": "Plot",
+    "suspend": "Suspend",
+    "harmonize": "Harmonize",
+    "mayhem": "Mayhem"
+  }
+}

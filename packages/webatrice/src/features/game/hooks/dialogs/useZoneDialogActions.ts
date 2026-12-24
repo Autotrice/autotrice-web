@@ -58,7 +58,8 @@ export function useZoneDialogActions({
     const game = readGame();
     const sameZone = (v: ZoneViewTarget) => v.playerId === view.playerId && v.zoneName === view.zoneName;
     const open = zoneViews.find(sameZone);
-    if (open && open.numberCards === view.numberCards && open.isReversed === view.isReversed) {
+    if (open && open.numberCards === view.numberCards && open.isReversed === view.isReversed &&
+      (open.castableOnly ?? false) === (view.castableOnly ?? false)) {
       return;
     }
     if (open) {

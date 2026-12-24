@@ -17,6 +17,9 @@ import { useIsReplay } from '../../hooks/useIsReplay';
 
 const ICON: Record<PileName, LucideIcon> = { library: Layers, graveyard: Skull, exile: Sparkles };
 
+// Static ring (no animation, so nothing to switch off for reduced motion) on a pile that holds a castable card.
+const CASTABLE_ROW_CLASS = 'border-accent/60 ring-2 ring-accent/60 shadow-glow text-text-primary';
+
 const ROW_BASE_CLASS = cx(
   'flex min-h-0 w-full items-center gap-2 rounded-ui-sm border border-border-subtle bg-bg-sunken px-2',
   'text-[12px] text-text-secondary hover:border-accent/60 board-motion transition-colors select-none',
@@ -24,6 +27,7 @@ const ROW_BASE_CLASS = cx(
 );
 
 function PileRow({ pile, playerId, compactHeight }: { pile: SeatPile; playerId: number; compactHeight: boolean }) {
+  const { t } = useTranslation();
   const { setHoveredCard } = useCardPreviewActions();
   const Icon = ICON[pile.name];
   return (
@@ -31,14 +35,15 @@ function PileRow({ pile, playerId, compactHeight }: { pile: SeatPile; playerId: 
       <div
         ref={pile.ref}
         data-pile-count={pile.count}
+        data-castable-count={pile.castableCount > 0 ? pile.castableCount : undefined}
         data-drag-source
         data-arrow-anchor-owner={pile.arrowAnchorZone ? String(playerId) : undefined}
         data-arrow-anchor-zone={pile.arrowAnchorZone}
         {...pile.pileProps}
         onPointerDown={pile.onPointerDown}
         onMouseEnter={pile.topCard ? () => setHoveredCard(pile.topCard) : undefined}
-        title={pile.label}
-        className={cx(ROW_BASE_CLASS, compactHeight ? 'h-[32px]' : 'h-[40px]')}
+        title={pile.castableCount > 0 ? `${pile.label}. ${t('ZoneStack.playableTitle', { count: pile.castableCount })}` : pile.label}
+        className={cx(ROW_BASE_CLASS, compactHeight ? 'h-[32px]' : 'h-[40px]', pile.castableCount > 0 && CASTABLE_ROW_CLASS)}
         style={{
           cursor: pile.onPointerDown ? 'grab' : pile.pileProps.onClick ? 'pointer' : undefined,
           touchAction: pile.onPointerDown ? 'none' : undefined,
