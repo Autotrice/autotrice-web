@@ -12,6 +12,13 @@ const FIXED_LINKS = [
   { key: 'storeLocator', url: 'https://locator.wizards.com/' },
 ] as const;
 
+const LINK_LABEL_KEYS = {
+  home: 'OfficialMagicLinks.home',
+  products: 'OfficialMagicLinks.products',
+  secretLair: 'OfficialMagicLinks.secretLair',
+  storeLocator: 'OfficialMagicLinks.storeLocator',
+} as const;
+
 const LINK_CLASS = [
   'rounded-ui text-text-secondary underline-offset-2 hover:text-text-primary hover:underline',
   'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
@@ -62,7 +69,7 @@ export default function OfficialMagicLinks() {
           {FIXED_LINKS.map(({ key, url }) => (
             <li key={key}>
               <a className={LINK_CLASS} href={url} target="_blank" rel="noopener noreferrer">
-                {t(`OfficialMagicLinks.${key}`)}
+                {t(LINK_LABEL_KEYS[key])}
               </a>
             </li>
           ))}
