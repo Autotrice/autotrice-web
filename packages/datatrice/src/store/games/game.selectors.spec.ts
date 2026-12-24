@@ -790,6 +790,54 @@ describe('Selectors', () => {
     });
   });
 
+  describe('getTuckedExiledByHost', () => {
+    const zone = (name: string, cards: ReturnType<typeof makeCard>[]) =>
+      makeZoneEntry({ name, withCoords: name === ZoneName.TABLE, cardCount: cards.length, cards });
+
+    function tuckState(exile1: ReturnType<typeof makeCard>[], exile2: ReturnType<typeof makeCard>[], table1 = [makeCard({ id: 5 })]) {
+      return makeState({
+        games: {
+          1: makeGameEntry({
+            players: {
+              1: makePlayerEntry({
+                zones: { [ZoneName.TABLE]: zone(ZoneName.TABLE, table1), [ZoneName.EXILE]: zone(ZoneName.EXILE, exile1) },
+              }),
+              2: makePlayerEntry({ zones: { [ZoneName.EXILE]: zone(ZoneName.EXILE, exile2) } }),
+            },
+          }),
+        },
+      });
+    }
+
+    it('groups exiled cards of any player by the host card, with the exile zone owner', () => {
+      const mine = makeCard({ id: 10, exiledByPlayerId: 1, exiledByCardId: 5, exiledUntilLeaves: true });
+      const theirs = makeCard({ id: 11, exiledByPlayerId: 1, exiledByCardId: 5 });
+      const result = Selectors.getTuckedExiledByHost(rootState(tuckState([mine], [theirs])), 1, 1);
+      expect(result.get(5)).toEqual([
+        { card: mine, ownerPlayerId: 1, untilLeaves: true },
+        { card: theirs, ownerPlayerId: 2, untilLeaves: false },
+      ]);
+    });
+
+    it('ignores unlinked cards, other hosts and hosts that are not on the battlefield', () => {
+      const plain = makeCard({ id: 10 });
+      const gone = makeCard({ id: 11, exiledByPlayerId: 1, exiledByCardId: 99 });
+      const state = rootState(tuckState([plain, gone], []));
+      expect(Selectors.getTuckedExiledByHost(state, 1, 1).size).toBe(0);
+      expect(Selectors.getTuckedExiledByHost(state, 1, 2).size).toBe(0);
+      expect(Selectors.getTuckedExiledByHost(rootState(makeState({ games: {} })), 1, 1).size).toBe(0);
+    });
+
+    it('keeps its reference when an unrelated card changes', () => {
+      const held = makeCard({ id: 10, exiledByPlayerId: 1, exiledByCardId: 5 });
+      const before = Selectors.getTuckedExiledByHost(rootState(tuckState([held], [])), 1, 1);
+      const after = Selectors.getTuckedExiledByHost(
+        rootState(tuckState([held], [], [makeCard({ id: 5, tapped: true })])), 1, 1,
+      );
+      expect(after).toBe(before);
+    });
+  });
+
   it('getActiveGameIds → returns numeric array of gameIds', () => {
     const state = makeState({
       games: {

@@ -3975,6 +3975,10 @@
     "partialWarningGeneric": "Partially resolved — {warning}",
     "dismiss": "Dismiss undo resolve"
   },
+  "TuckedExile": {
+    "label": "{name}, exiled under {host}",
+    "faceDownLabel": "Face-down card, exiled under {host}"
+  },
   "AttackSummary": {
     "label": "Attack summary",
     "noAttacks": "No attackers declared",

@@ -43,6 +43,7 @@ import { pxToFree } from './freeformLayout';
 import { useBattlefieldLayout } from './useBattlefieldLayout';
 import { cardMetaFor } from './tokenScriptMeta';
 import { attachmentLinks } from './attachmentLinks';
+import TuckedExile from './TuckedExile';
 import { useFreeformFlagSync, usePlayerFreeform } from './useFreeformFlag';
 import { useHighlightedAbilitySource } from '../../ui/abilitySourceHighlight';
 import {
@@ -52,6 +53,8 @@ import {
   SELECTED_DOESNT_UNTAP_RING,
   SELECTED_RING,
 } from '../../ui/seatColors/seatColors';
+
+const NO_TUCKED: ReadonlyMap<number, never[]> = new Map();
 
 /**
  * Non-interactive overlay: dashed outline at every snap slot + the divider
@@ -181,6 +184,10 @@ export default function Battlefield() {
   // The marker is automation information: show it only in games with card effects automated.
   const automateCardEffects = useAppSelector((state) =>
     gameId != null ? games.Selectors.getGame(state, gameId)?.info.automateCardEffects ?? false : false,
+  );
+  // Exiled cards held by a permanent of this board (from any player's exile), drawn tucked under it.
+  const tuckedByHost = useAppSelector((state) =>
+    gameId != null ? games.Selectors.getTuckedExiledByHost(state, gameId, playerId) : NO_TUCKED,
   );
   const playmat = usePlayerPlaymat(playerId, isSelf);
   const abilitySourceCardId = useHighlightedAbilitySource(playerId);
@@ -482,6 +489,7 @@ export default function Battlefield() {
             (cardIdNum === attachPending.sourceCardId ||
               attachExtraSourceIds.includes(cardIdNum));
               const links = attachmentLinksById.get(c.id);
+              const tucks = (c.ownerPlayerId ?? playerId) === playerId ? tuckedByHost.get(cardIdNum) : undefined;
               return (
                 <div
                   key={c.id}
@@ -631,6 +639,7 @@ export default function Battlefield() {
                     attachedNames={links?.attachedNames}
                     attachedToName={links?.attachedToName}
                   />
+                  {tucks && <TuckedExile tucks={tucks} hostName={shownFaceName(c)} />}
                 </div>
               );
             });

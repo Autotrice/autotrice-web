@@ -49,6 +49,7 @@ import incomingRevealTitles from '../features/game/dialogs/IncomingRevealDialog/
 import playerInfoLabels from '../features/game/components/right-sidebar/PlayerInfoPanel/PlayerInfoPanel.i18n.json';
 import commanderCountersText from '../features/game/components/right-sidebar/PlayerInfoPanel/CommanderCounters.i18n.json';
 import mechanicIndicatorsText from '../features/game/components/right-sidebar/PlayerInfoPanel/MechanicIndicators.i18n.json';
+import tuckedExileText from '../features/game/components/battlefield/Battlefield/TuckedExile.i18n.json';
 import turnQueueStatusText from '../features/game/components/TurnBar/TurnQueueStatus.i18n.json';
 import effectsStatusText from '../features/game/components/TurnBar/EffectsStatus.i18n.json';
 import commanderStatusText from '../features/game/components/TurnBar/CommanderStatus.i18n.json';
@@ -158,6 +159,7 @@ testI18n.use(ICU).use(initReactI18next).init({
         ...commanderCountersText,
         ...mechanicIndicatorsText,
         ...turnQueueStatusText,
+        ...tuckedExileText,
         ...effectsStatusText,
         ...commanderStatusText,
         ...rollOffOverlayText,
