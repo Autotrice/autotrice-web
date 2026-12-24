@@ -12,6 +12,7 @@ export const ANIMATION_PREFERENCE_KEYS = [
   'combatAnimation',
   'stackAnimation',
   'screenAnimation',
+  'designationAnimation',
 ] as const;
 export type AnimationPreferenceKey = (typeof ANIMATION_PREFERENCE_KEYS)[number];
 
@@ -74,6 +75,7 @@ export function useBoardAnimations(): boolean {
     combatAnimation: usePreference('combatAnimation'),
     stackAnimation: usePreference('stackAnimation'),
     screenAnimation: usePreference('screenAnimation'),
+    designationAnimation: usePreference('designationAnimation'),
   };
   return boardAnimationsAllowed(preferences, usePrefersReducedMotion());
 }
