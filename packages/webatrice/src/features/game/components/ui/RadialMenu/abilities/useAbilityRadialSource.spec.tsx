@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { BattlefieldCardViewModel } from '../../PlayerBoard/playerBoard.types';
 import type { RadialSource } from '../activation/radialSources';
+import type { RadialOption } from '../radialMenu.types';
 import type { SeatCardMeta } from '../../PlayerBoard/useSeatCardMetadata';
 import type { AbilityRadialOption } from './abilityRadialOptions';
 
@@ -73,10 +74,12 @@ const ref = (cardId: number, playerId = 1) => ({ playerId, zone: ZoneName.TABLE,
 const onToggleTapped = vi.fn();
 
 const onTapForMana = vi.fn(() => true);
+const soleManaOf = vi.fn((): RadialOption | null => null);
 
 function setup(enabled = true, extra: BattlefieldCardViewModel[] = [], tapForMana: typeof onTapForMana | null = onTapForMana) {
   renderHook(() => useAbilityRadialSource({
     onToggleTapped,
+    soleManaOf,
     ...(tapForMana ? { onTapForMana: tapForMana } : {}),
     playerId: 1,
     enabled,
@@ -249,6 +252,22 @@ describe('useAbilityRadialSource', () => {
     expect(onToggleTapped).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: '5' }));
     expect(h.activateAbility).not.toHaveBeenCalled();
     expect(h.query).not.toHaveBeenCalled();
+  });
+
+  it('shows the one mana a tap gives on the Tap option, which still taps as a plain click does', () => {
+    const deferred = setup()!.deferred!;
+    soleManaOf.mockReturnValueOnce({ id: '0:C', label: 'Colorless', icon: 'pip' });
+    const [tap] = deferred.lead!(ref(5));
+    expect(tap).toEqual({ id: TAP_TOGGLE_OPTION_ID, label: 'AbilityRadial.tapForMana|Colorless', icon: 'pip' });
+    deferred.onCommit(ref(5), tap);
+    expect(onToggleTapped).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: '5' }));
+    expect(onTapForMana).not.toHaveBeenCalled();
+  });
+
+  it('keeps Untap on a tapped card whatever it taps for', () => {
+    soleManaOf.mockReturnValue({ id: '0:C', label: 'Colorless', icon: 'pip' });
+    expect(setup()!.deferred!.lead!(ref(11))[0].label).toBe('AbilityRadial.untap');
+    soleManaOf.mockReset().mockReturnValue(null);
   });
 
   it('falls back to the plain click\'s tap or untap', () => {

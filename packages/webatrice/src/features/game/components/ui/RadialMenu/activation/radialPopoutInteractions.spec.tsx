@@ -92,7 +92,7 @@ describe('Undo and abilities on the same land', () => {
 
   function undoSource(undoServerMana: () => void) {
     // No mana to add (the land is tapped): Undo is the only thing the mana source offers.
-    const landRadialMana: LandRadialMana = { provider: () => null, step: () => null, onCommit: () => undefined };
+    const landRadialMana: LandRadialMana = { provider: () => null, step: () => null, sole: () => null, onCommit: () => undefined };
     return createManaRadialSource({
       cardFor: (ref: RadialCardRef) => (ref.cardId === LAND_ID ? land : undefined),
       landRadialMana,

@@ -122,19 +122,18 @@ function xStep(
 }
 
 /**
- * The options a mana source offers in the radial menu: one per (ability, colour), from the same client data the dock's
+ * Every option a tap of this mana source has, even when it is only one: one per (ability, colour), from the same client data the dock's
  * colour pick uses (`resolveTapManaEntries`). The commit sends the pick through `useLandTapMana`'s `tapForPick`,
  * which goes to the server first where the server handles the tap, exactly as a click would.
  *
  * An option that needs more answers (X of a storage land, one colour per mana of a filter land) carries `next`, the
  * step asked after it; the tap goes out only when the last one is answered.
  *
- * Null (no menu, the gesture taps directly) when there is nothing to pick: a single option that asks nothing more, a
- * tapped or face-down card, a card not ours, or a source whose choice only the server can lay out (production only the
- * server knows, a sacrifice cost or a spend choice: their candidates arrive with the server's answer to the tap, so
- * they are asked in the pop-out once the tap is sent).
+ * Null for a tapped or face-down card, a card not ours, or a source whose choice only the server can lay out
+ * (production only the server knows, a sacrifice cost or a spend choice: their candidates arrive with the server's
+ * answer to the tap, so they are asked in the pop-out once the tap is sent).
  */
-export function landManaRadialOptions(
+function manaTapOptions(
   card: BattlefieldCardViewModel,
   { canAct, manaChoicePending, landManaContext, helpfulColors, t }: LandManaRadialContext,
 ): LandManaRadialOption[] | null {
@@ -240,8 +239,28 @@ export function landManaRadialOptions(
       });
     }
   }
-  // A single option still opens the pop-out when it asks more (a storage land's X).
-  return options.length > 1 || (options.length === 1 && options[0].next) ? options : null;
+  return options;
+}
+
+/** Whether there is something to pick: several options, or a single one that asks more (a storage land's X). */
+const isManaChoice = (options: readonly LandManaRadialOption[]) => options.length > 1 || !!options[0]?.next;
+
+/**
+ * The options a mana source offers in the radial menu (`manaTapOptions`), or null when there is nothing to pick: no
+ * menu, and the gesture taps directly (a basic land, a mana rock).
+ */
+export function landManaRadialOptions(card: BattlefieldCardViewModel, context: LandManaRadialContext): LandManaRadialOption[] | null {
+  const options = manaTapOptions(card, context);
+  return options && isManaChoice(options) ? options : null;
+}
+
+/**
+ * The one thing tapping this card for mana gives, when there is nothing to pick (`{T}: Add {C}.`). It opens no menu of
+ * its own; a pop-out opened for the card's other abilities shows it on its Tap option. Null otherwise.
+ */
+export function soleManaOption(card: BattlefieldCardViewModel, context: LandManaRadialContext): LandManaRadialOption | null {
+  const options = manaTapOptions(card, context);
+  return options?.length === 1 && !isManaChoice(options) ? options[0] : null;
 }
 
 /** What the first step of `landManaRadialOptions` is asking, when all of its options answer the same question. */

@@ -6,7 +6,7 @@ import type { BattlefieldCardViewModel, ManaSymbol, PlayerCounterCommands } from
 import { useLandTapMana, type ServerManaCommands } from '../../PlayerBoard/useLandTapMana';
 import type { SeatCardMeta } from '../../PlayerBoard/useSeatCardMetadata';
 import { parseManaCostPips, type LandManaContext, type ManaColorCode } from '../../SeatCard/manaIndicators';
-import { landManaPickOf, landManaRadialOptions, type LandManaRadialOption } from './landManaOptions';
+import { landManaPickOf, landManaRadialOptions, soleManaOption, type LandManaRadialOption } from './landManaOptions';
 import { manaColorsThatHelp } from './payCostColors';
 import type { RadialOption, RadialStep } from '../radialMenu.types';
 import { useLandRadialMana } from './useLandRadialMana';
@@ -46,6 +46,11 @@ const metas = new Map<string, SeatCardMeta>([
     typeLine: 'Land',
     text: '{T}, Remove X storage counters from Combo Storage: Add X mana in any combination of {B} and/or {G}.',
   }],
+  ['Command Beacon', {
+    typeLine: 'Land',
+    text: '{T}: Add {C}.\n{T}, Sacrifice Command Beacon: Put your commander into your hand from the command zone.',
+  }],
+  ['Sol Ring', { typeLine: 'Artifact', text: '{T}: Add {C}{C}.' }],
   ['Ashnod\'s Altar', { typeLine: 'Artifact', text: 'Sacrifice a creature: Add {C}{C}.' }],
 ]);
 
@@ -57,7 +62,9 @@ const storage = makeCard('5', 'Any Storage', { counters: [{ id: 50, value: 3, co
 const altar = makeCard('6', 'Ashnod\'s Altar');
 const filter = makeCard('7', 'Sunken Ruins');
 const combo = makeCard('8', 'Combo Storage', { counters: [{ id: 80, value: 3, counterType: 'storage' }] });
-const own = [dual, tri, pain, forest, storage, altar, filter, combo];
+const beacon = makeCard('9', 'Command Beacon');
+const ring = makeCard('10', 'Sol Ring');
+const own = [dual, tri, pain, forest, storage, altar, filter, combo, beacon, ring];
 const landManaContext: LandManaContext = { cardMetaByName: metas, ownBattlefield: own, ownPlayerId: 1 };
 
 interface OrbArgs {
@@ -130,6 +137,40 @@ describe('landManaRadialOptions', () => {
     const options = orbs(dual, { helpfulColors: new Set(['U']) })!;
     expect(options.map((o) => [o.pick.color, !!o.dimmed, !!o.disabled])).toEqual([['W', true, false], ['U', false, false]]);
     expect(orbs(dual, { helpfulColors: null })!.some((o) => o.dimmed)).toBe(false);
+  });
+});
+
+describe('soleManaOption', () => {
+  const sole = (card: BattlefieldCardViewModel, extra: OrbArgs = {}) =>
+    soleManaOption(card, { canAct: true, landManaContext, t, ...extra });
+
+  it('names the one mana a land with another ability taps for, which still opens no mana menu of its own', () => {
+    expect(sole(beacon)).toMatchObject({ label: 'PlayerInfoPanel.mana.C', pick: { color: 'C' } });
+    expect(orbs(beacon)).toBeNull();
+  });
+
+  it('names a single colour and an amount', () => {
+    expect(sole(forest)?.label).toBe('PlayerInfoPanel.mana.G');
+    expect(sole(ring)?.label).toBe(`LandRadialMana.amountOf${JSON.stringify({ amount: 2, mana: 'PlayerInfoPanel.mana.C' })}`);
+    expect(orbs(ring)).toBeNull();
+  });
+
+  it('is null when there is a choice, or nothing the client can name', () => {
+    for (const card of [dual, pain, filter, storage, combo, altar]) {
+      expect(sole(card)).toBeNull();
+    }
+  });
+
+  it('is null for a tapped or face-down card, an opponent\'s, or a seat that may not act', () => {
+    expect(sole({ ...beacon, tapped: true })).toBeNull();
+    expect(sole({ ...beacon, faceDown: true })).toBeNull();
+    expect(sole(makeCard('99', 'Command Beacon'))).toBeNull();
+    expect(sole(beacon, { canAct: false })).toBeNull();
+  });
+
+  it('is dimmed when the open cost cannot use it', () => {
+    expect(sole(beacon, { helpfulColors: new Set(['U']) })?.dimmed).toBe(true);
+    expect(sole(beacon, { helpfulColors: null })?.dimmed).toBe(false);
   });
 });
 
