@@ -196,6 +196,69 @@ describe('layoutArcMenu: round options and chips together', () => {
   });
 });
 
+describe('layoutArcMenu: a board too narrow for the chips beside the card (#749)', () => {
+  const phone: RadialRect = { left: 0, top: 0, width: 300, height: 400 };
+  const wide = [false, false, false, false, false, true, true];
+  const overlapping = (layout: RadialLayout) => {
+    const boxes = layout.options.map((option) => optionRect(option, SIZING));
+    const orbs = boxes.filter((_, i) => !wide[i]);
+    return boxes.filter((_, i) => wide[i]).filter((chip) => orbs.some((orb) =>
+      chip.left < orb.left + orb.width && orb.left < chip.left + chip.width
+      && chip.top < orb.top + orb.height && orb.top < chip.top + chip.height));
+  };
+  const inside = (layout: RadialLayout) => layout.options.map((option) => optionRect(option, SIZING))
+    .every((box) => box.top >= phone.top && box.top + box.height <= phone.top + phone.height);
+
+  const boxesOf = (layout: RadialLayout, chip: boolean) =>
+    layout.options.filter((_, i) => wide[i] === chip).map((option) => optionRect(option, SIZING));
+  const top = (boxes: RadialRect[]) => Math.min(...boxes.map((box) => box.top));
+  const bottom = (boxes: RadialRect[]) => Math.max(...boxes.map((box) => box.top + box.height));
+  const chipsBeside = (card: RadialRect) => layoutArcMenu(card, [true, true], phone, SIZING).options;
+
+  it('lifts an arc above the card clear of the chips, which stay beside the card', () => {
+    const card = { left: 120, top: 250, width: 40, height: 56 };
+    const layout = layoutArcMenu(card, wide, phone, SIZING);
+    expect(layout.arcAbove).toBe(true);
+    expect(overlapping(layout)).toEqual([]);
+    expect(inside(layout)).toBe(true);
+    expect(layout.options.filter((_, i) => wide[i])).toEqual(chipsBeside(card));
+    expect(bottom(boxesOf(layout, false))).toBeLessThanOrEqual(top(boxesOf(layout, true)));
+  });
+
+  it('pushes an arc below the card down past the chips', () => {
+    const card = { left: 120, top: 30, width: 40, height: 56 };
+    const layout = layoutArcMenu(card, wide, phone, SIZING);
+    expect(layout.arcAbove).toBe(false);
+    expect(overlapping(layout)).toEqual([]);
+    expect(inside(layout)).toBe(true);
+    expect(layout.options.filter((_, i) => wide[i])).toEqual(chipsBeside(card));
+    expect(top(boxesOf(layout, false))).toBeGreaterThanOrEqual(bottom(boxesOf(layout, true)));
+  });
+
+  it('moves the chips below the arc when the arc has no room to move and none is above it', () => {
+    const layout = layoutArcMenu({ left: 120, top: 80, width: 40, height: 56 }, wide, phone, SIZING);
+    expect(layout.arcAbove).toBe(true);
+    expect(overlapping(layout)).toEqual([]);
+    expect(inside(layout)).toBe(true);
+    expect(top(boxesOf(layout, true))).toBeGreaterThanOrEqual(bottom(boxesOf(layout, false)));
+  });
+});
+
+describe('layoutStepChrome: an arc short of the label room above it (#749)', () => {
+  const card = { left: 450, top: 160, width: 100, height: 140 };
+  const layout = layoutArcMenu(card, [false, false, false], BOUNDS, SIZING);
+  const arcTop = Math.min(...layout.options.map((option) => option.y - SIZING.orbRadius));
+
+  it('keeps the caption above the arc rather than under the card', () => {
+    const height = arcTop - SIZING.viewportMargin - 8;
+    const rows = Math.floor((height - RADIAL_CAPTION_HEIGHT) / RADIAL_CAPTION_EXTRA_ROW_HEIGHT);
+    const { caption } = layoutStepChrome(card, layout, BOUNDS, { caption: true, back: false, captionExtraRows: rows }, SIZING);
+    expect(caption!.below).toBe(false);
+    expect(caption!.bottom).toBeLessThanOrEqual(arcTop - 8);
+    expect(caption!.top).toBe(BOUNDS.top + SIZING.viewportMargin);
+  });
+});
+
 describe('pickOrb', () => {
   // Four round options at up, right, down, left of (500, 400), 60 away.
   const layout: RadialLayout = {

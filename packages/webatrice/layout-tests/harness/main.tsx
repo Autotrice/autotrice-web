@@ -58,6 +58,10 @@ const built = buildLayoutGame({
   counterDemo: query.get('counters') === 'demo', // PREVIEW ONLY
   scenario: query.get('typical') === '1' ? 'typical' : query.get('early') === '1' ? 'early' : undefined, // PREVIEW ONLY
 });
+// manual=1: card automation off, so mana choices are the client's own.
+if (query.get('manual') === '1') {
+  built.info = { ...built.info, automateCardEffects: false };
+}
 const combatGame = combatMode && !spectator ? applyCombatFixture(built, combatMode) : built;
 // lobby=1: the same seats before the game starts, so the route shows the pre-game lobby instead of the board.
 const game = query.get('lobby') === '1'
