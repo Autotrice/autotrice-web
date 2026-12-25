@@ -9,7 +9,7 @@ import type { QueryCardSupportFn } from '../GameBoardCell/useCardSupportCommands
  * Every table in the rule files that is looked up by card name goes through `clientRuleFor`, which
  * returns nothing when
  *  - the game has automation off (automation-off games automate nothing, client helpers included), or
- *  - the game has automation on and the server reported the card as fully supported (`automated`).
+ *  - the game has automation on and the server reported the card as supported (`automated` or `partial`).
  *
  * So the client rule and the server rule can never both act, and a server slice that covers a card
  * silences the client rule with no name list to edit. Manual play is untouched: the rule files'
@@ -41,7 +41,9 @@ function notify(): void {
 }
 
 export function isCardSupportedByServer(support: CardSupport | null): boolean {
-  return support?.status === 'automated';
+  // A 'partial' card still has its effects run by the server (only a keyword is unautomated), so the
+  // client must not run its own handling for it as well.
+  return support?.status === 'automated' || support?.status === 'partial';
 }
 
 /** Sets the game the gate answers for. Idempotent; call it from render. Pass null to reset. */
