@@ -112,10 +112,6 @@ function ZoneViewDialog({ view, handleClose }: ZoneViewDialogProps) {
     canMoveFor: canActFor,
     disabled: readOnly || !isLocal || seatZone == null || targetingLocked,
   });
-  const onCardPointerDown = !readOnly && isLocal && seatZone != null && !targetingLocked
-    ? (e: React.PointerEvent<HTMLElement>, card: { id: string; name?: string }) => startDrag(e, [{ id: card.id, name: card.name }])
-    : undefined;
-
   const activeDrag = useActiveSeatDrag();
   const draggingCardIds = activeDrag?.seatPlayerId === playerId && seatZoneName(activeDrag.zone) === zoneName
     ? new Set(activeDrag.cards.map((c) => c.id))
@@ -164,6 +160,13 @@ function ZoneViewDialog({ view, handleClose }: ZoneViewDialogProps) {
   const panelDropRef = useForkRef(panelRef, dropRef);
 
   const { selectedIds, setSelectedIds } = useZoneViewSelection(playerId, zoneName, cards);
+  // A drag or keyboard move of a selected card takes the whole selection, in view order, as the hand does.
+  const movedWith = (card: { id: string; name?: string }) =>
+    selectedIds.has(card.id) ? cards.filter((c) => selectedIds.has(c.id)) : [card];
+  const dragCardsOf = (card: { id: string; name?: string }) => movedWith(card).map((c) => ({ id: c.id, name: c.name }));
+  const onCardPointerDown = !readOnly && isLocal && seatZone != null && !targetingLocked
+    ? (e: React.PointerEvent<HTMLElement>, card: { id: string; name?: string }) => startDrag(e, dragCardsOf(card))
+    : undefined;
   const selectionAnchorRef = useRef<string | null>(null);
   const suppressNextClickRef = useRef(false);
   const dragPointerStartRef = useRef<{ x: number; y: number } | null>(null);
@@ -186,7 +189,7 @@ function ZoneViewDialog({ view, handleClose }: ZoneViewDialogProps) {
   const onOrderedCardPointerDown = !readOnly && isLocal && seatZone != null
     ? (e: React.PointerEvent<HTMLElement>, card: { id: string; name?: string }) => {
       dragPointerStartRef.current = { x: e.clientX, y: e.clientY };
-      startDrag(e, [{ id: card.id, name: card.name }], (up) => {
+      startDrag(e, dragCardsOf(card), (up) => {
         suppressNextClickRef.current = true;
         window.setTimeout(() => {
           suppressNextClickRef.current = false;
@@ -215,9 +218,8 @@ function ZoneViewDialog({ view, handleClose }: ZoneViewDialogProps) {
   const requestKeyboardMove = useKeyboardMove();
   const onCardMove = !readOnly && isLocal && seatZone != null && requestKeyboardMove && canActFor(playerId)
     ? (card: { id: string; name: string }) => {
-      const moved = selectedIds.has(card.id) ? cards.filter((c) => selectedIds.has(c.id)) : [card];
       requestKeyboardMove({
-        source: { kind: 'seat', seatPlayerId: playerId, zone: seatZone, cards: moved.map((c) => ({ id: c.id })) },
+        source: { kind: 'seat', seatPlayerId: playerId, zone: seatZone, cards: movedWith(card).map((c) => ({ id: c.id })) },
         name: card.name,
       });
     }
