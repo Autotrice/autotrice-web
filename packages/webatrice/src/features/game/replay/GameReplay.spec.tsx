@@ -466,7 +466,7 @@ describe('GameBoard in read-only mode', () => {
       { preloadedState: boardState(true), webClient, gameId: undefined },
     );
     vi.clearAllMocks();
-    fireEvent.click(screen.getByText('GameDock.sideboard').closest('button')!);
+    fireEvent.click(screen.getByRole('button', { name: 'Sideboard' }));
     expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(2);
     expect(allRequestSpies(webClient).filter((spy) => spy.mock.calls.length > 0)).toEqual([]);
   });
