@@ -128,6 +128,8 @@ function RadialMenuPopOut<TCard>({ session, controller, label, backLabel }: Radi
   };
 
   const optionId = (index: number) => `${idPrefix}-option-${index}`;
+  // An open question leaves the board undimmed until it is used or pointed out.
+  const quiet = session.required && !session.pointedOut && highlighted === null;
   const active = highlighted === null ? undefined : options[highlighted];
   // A chip carries its own text; only a round option needs its name spelled out.
   const caption = active && !active.chip
@@ -162,18 +164,18 @@ function RadialMenuPopOut<TCard>({ session, controller, label, backLabel }: Radi
       className="pointer-events-none fixed inset-0 z-[1450] outline-none"
     >
       {/* Dims the whole board except the card: one box at the card rect whose shadow covers the viewport. A required
-          answer dims only while it is being used (an option highlighted), so play on the board goes on around it. */}
+          answer dims only while it is being used (an option highlighted) or pointed out, so play goes on around it. */}
       <div
         aria-hidden="true"
         data-testid="radial-menu-dim"
-        data-dimming={session.required && highlighted === null ? 'false' : 'true'}
+        data-dimming={quiet ? 'false' : 'true'}
         className="absolute rounded-md ring-2 ring-accent"
         style={{
           left: anchor.left - 2,
           top: anchor.top - 2,
           width: anchor.width + 4,
           height: anchor.height + 4,
-          boxShadow: session.required && highlighted === null ? undefined : '0 0 0 200vmax rgba(4, 6, 12, 0.62)',
+          boxShadow: quiet ? undefined : '0 0 0 200vmax rgba(4, 6, 12, 0.62)',
         }}
       />
 
