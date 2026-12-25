@@ -1,6 +1,9 @@
 import type { CardAltCost } from '@autotrice/sockatrice';
 import type { QueryCardSupportFn } from '../GameBoardCell/useCardSupportCommands';
 
+/** Extra costs paid through `kicks` that are not called kicker. `extra`: rules text without a keyword (Taste of Paradise). */
+export type ExtraCostName = 'squad' | 'replicate' | 'offspring' | 'extra';
+
 /** Optional additional costs a spell offers when it is paid for (server: Command_PayCost `kicks` / `buyback`). */
 export interface KickerOptions {
   /** Kicker: pay once or not at all. */
@@ -8,6 +11,10 @@ export interface KickerOptions {
   /** Multikicker: pay any number of times. */
   multikicker: boolean;
   buyback: boolean;
+  /** Another extra cost the server counts in `kicks`: offspring behaves like kicker, the others like multikicker. */
+  extraCost?: ExtraCostName;
+  /** The server waits to hear how often the extra cost is paid, so "not at all" is sent as `kicks: 0`. */
+  sendsZeroKicks?: boolean;
   /**
    * The server advertises an alternative cost it can charge (Response_CardSupport.alt_costs; paid with
    * Command_PayCost `alt_cost`); the server still refuses when its condition does not hold.
@@ -26,10 +33,41 @@ export function kickerOptionsFromText(text: string | undefined): KickerOptions |
   const kicker = /(^|\n)\s*Kicker\b/i.test(stripped);
   const multikicker = /(^|\n)\s*Multikicker\b/i.test(stripped);
   const buyback = /(^|\n)\s*Buyback\b/i.test(stripped);
-  if (!kicker && !multikicker && !buyback) {
+  const extra = extraCostFromText(stripped);
+  if (!kicker && !multikicker && !buyback && !extra) {
     return null;
   }
-  return { kicker, multikicker, buyback };
+  if (!extra) {
+    return { kicker, multikicker, buyback };
+  }
+  // A squad cost that is not mana stays manual on the server, which then only accepts `kicks: 0`: nothing to choose.
+  return {
+    kicker: kicker || (extra.mana != null && extra.name === 'offspring'),
+    multikicker: multikicker || (extra.mana != null && extra.name !== 'offspring'),
+    buyback,
+    extraCost: extra.name,
+    sendsZeroKicks: true,
+  };
+}
+
+/** Squad, offspring, replicate, or "You may pay {cost} any number of times"; `mana` only when the cost is just mana. */
+function extraCostFromText(stripped: string): { name: ExtraCostName; mana?: string } | null {
+  const keyword = /(?:^|\n)\s*(Squad|Offspring|Replicate)(?:\s+((?:\{[^}]+\})+)\s*(?=\n|$)|\s*\u2014)/i.exec(stripped);
+  if (keyword) {
+    return { name: keyword[1].toLowerCase() as ExtraCostName, ...(keyword[2] ? { mana: keyword[2] } : {}) };
+  }
+  const repeated = /\bas an additional cost to cast this spell, you may pay ((?:\{[^}]+\})+) any number of times/i.exec(stripped);
+  return repeated ? { name: 'extra', mana: repeated[1] } : null;
+}
+
+/** Whether the options leave the player anything to pick. */
+export function offersKickerChoice(options: KickerOptions | null | undefined): boolean {
+  return Boolean(options && (options.kicker || options.multikicker || options.buyback || options.altCost));
+}
+
+/** The choice a spell starts with: nothing extra paid, said out loud where the server waits to hear it. */
+export function initialKickerChoice(options: KickerOptions | null | undefined): KickerChoice {
+  return options?.sendsZeroKicks ? DECLINED_KICKER_CHOICE : NO_KICKER_CHOICE;
 }
 
 /**
@@ -80,9 +118,12 @@ export interface KickerChoice {
   buyback: boolean;
   /** Pay the alternative cost instead of the mana cost. Absent or false: the normal cost. */
   altCost?: boolean;
+  /** Send `kicks` even when it is 0 (see `KickerOptions.sendsZeroKicks`). */
+  sendsZeroKicks?: boolean;
 }
 
 export const NO_KICKER_CHOICE: KickerChoice = { kicks: 0, buyback: false };
+const DECLINED_KICKER_CHOICE: KickerChoice = { kicks: 0, buyback: false, sendsZeroKicks: true };
 
 export interface KickerManaCosts {
   kicker?: string;
@@ -112,7 +153,9 @@ export function kickerManaCostsFromText(text: string | undefined): KickerManaCos
   const kickerMatch = /(?:^|\n)\s*Kicker\s+((?:\{[^}]+\})+)\s*(?:\n|$)/i.exec(stripped);
   const multikickerMatch = /(?:^|\n)\s*Multikicker\s+((?:\{[^}]+\})+)\s*(?:\n|$)/i.exec(stripped);
   const buybackMatch = /(?:^|\n)\s*Buyback\s+((?:\{[^}]+\})+)\s*(?:\n|$)/i.exec(stripped);
+  const extra = extraCostFromText(stripped);
   return {
+    ...(extra?.mana ? { [extra.name === 'offspring' ? 'kicker' : 'multikicker']: extra.mana } : {}),
     ...(kickerMatch ? { kicker: kickerMatch[1] } : {}),
     ...(multikickerMatch ? { multikicker: multikickerMatch[1] } : {}),
     ...(buybackMatch ? { buyback: buybackMatch[1] } : {}),
@@ -139,7 +182,7 @@ export function kickerParams(choice: KickerChoice | undefined): { kicks?: number
     return {};
   }
   return {
-    ...(choice.kicks > 0 ? { kicks: choice.kicks } : {}),
+    ...(choice.kicks > 0 || choice.sendsZeroKicks ? { kicks: choice.kicks } : {}),
     ...(choice.buyback ? { buyback: true } : {}),
     ...(choice.altCost ? { altCost: true } : {}),
   };

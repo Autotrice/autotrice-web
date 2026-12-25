@@ -16,7 +16,7 @@ import {
   type ManaPoolKey,
 } from './manaPayment';
 import {
-  NO_KICKER_CHOICE,
+  initialKickerChoice,
   hasActiveKickerChoice,
   type KickerChoice,
   type KickerManaCosts,
@@ -124,8 +124,11 @@ export default function CastManaDialog({
 }: CastManaDialogProps) {
   const { t } = useTranslation();
   const [faceIndex, setFaceIndex] = useState(0);
-  const [kickerChoice, setKickerChoice] = useState<KickerChoice>(NO_KICKER_CHOICE);
+  const [kickerChoice, setKickerChoice] = useState<KickerChoice>(() => initialKickerChoice(kickerOptions));
   const [localX, setLocalX] = useState<number | null>(null);
+  // Read when the card or face changes only: options that arrive later must not undo a choice already made.
+  const kickerOptionsRef = useRef(kickerOptions);
+  kickerOptionsRef.current = kickerOptions;
   const primaryRef = useRef<HTMLButtonElement | null>(null);
 
   const chosenFace: CastableFaceCost | undefined = faces.length > 1
@@ -139,7 +142,7 @@ export default function CastManaDialog({
   const typedX = serverX !== undefined ? serverX : localX;
 
   useEffect(() => {
-    setKickerChoice(NO_KICKER_CHOICE);
+    setKickerChoice(initialKickerChoice(kickerOptionsRef.current));
     setLocalX(null);
   }, [cardName, faceIndex]);
 
@@ -373,7 +376,7 @@ export default function CastManaDialog({
                 onPlayLand(activeFace);
               } else if (activeFace.isLand) {
                 onPayAndCast(EMPTY_MANA_POOL, 0, ...(chosenFace ? [chosenFace] : []));
-              } else if (hasActiveKickerChoice(kickerChoice)) {
+              } else if (hasActiveKickerChoice(kickerChoice) || kickerChoice.sendsZeroKicks) {
                 if (resolvedX != null) {
                   onPayAndCast(spend, life, chosenFace, kickerChoice, needsServerPay, resolvedX);
                 } else {

@@ -7,7 +7,7 @@
     "dismiss": "Dismiss",
     "guest": {
       "title": "Your decks are saved in this browser",
-      "body": "You're playing as a guest, so your decks are kept only in this browser on this device. Clearing this site's data deletes them, and they won't follow you to another device or browser. Download your decks (.cod) to keep a backup, or register an account to store them on the server.",
+      "body": "You're playing as a guest, so your decks are kept only in this browser on this device. Clearing this site's data deletes them, and they won't follow you to another device or browser. To keep them on the server, download your decks (.cod) first, then register an account and import them there.",
       "memory": "This browser isn't letting the site store data, so your decks last only until you close this tab. Download your decks (.cod) to keep them."
     },
     "list": {

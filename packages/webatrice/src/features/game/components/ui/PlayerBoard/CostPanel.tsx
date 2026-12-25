@@ -327,6 +327,14 @@ export interface CostPanelKickerProps {
   altCostLabelTestId?: string;
 }
 
+/** What the choice is called when the extra cost is not kicker. */
+const EXTRA_COST_KEYS = {
+  squad: 'PayCostDialog.squad',
+  replicate: 'PayCostDialog.replicate',
+  offspring: 'PayCostDialog.offspring',
+  extra: 'PayCostDialog.extraCost',
+} as const;
+
 /** Alternative cost, kicker, multikicker and buyback toggles. */
 export function CostPanelKickerControls({
   cardName,
@@ -345,6 +353,7 @@ export function CostPanelKickerControls({
   if (!showAltCost && !showKicker) {
     return null;
   }
+  const extraLabel = options?.extraCost ? t(EXTRA_COST_KEYS[options.extraCost]) : null;
   const setKicks = (kicks: number) => onChange({ ...choice, kicks: Math.max(0, kicks) });
   return (
     <div className="mt-2.5 flex flex-col gap-1.5 text-xs text-text-secondary">
@@ -371,25 +380,25 @@ export function CostPanelKickerControls({
           {options.kicker && (
             <label className="flex items-center gap-2">
               <input type="checkbox" checked={choice.kicks > 0} onChange={(e) => setKicks(e.target.checked ? 1 : 0)} />
-              {labels.kick}
+              {extraLabel ?? labels.kick}
             </label>
           )}
           {options.multikicker && (
             <div className="flex items-center gap-2">
-              <span>{labels.multikick}</span>
+              <span>{extraLabel ?? labels.multikick}</span>
               <button
                 type="button"
-                aria-label={labels.fewerKicks}
+                aria-label={extraLabel ? t('PayCostDialog.fewerTimes') : labels.fewerKicks}
                 disabled={choice.kicks <= 0}
                 onClick={() => setKicks(choice.kicks - 1)}
                 className={`rounded px-1 ${GAME_FOCUS_RING} disabled:opacity-40`}
               >
                 -
               </button>
-              <span aria-label={labels.kickCount} className="min-w-[1ch] font-semibold tabular-nums">{choice.kicks}</span>
+              <span aria-label={extraLabel ?? labels.kickCount} className="min-w-[1ch] font-semibold tabular-nums">{choice.kicks}</span>
               <button
                 type="button"
-                aria-label={labels.moreKicks}
+                aria-label={extraLabel ? t('PayCostDialog.moreTimes') : labels.moreKicks}
                 onClick={() => setKicks(choice.kicks + 1)}
                 className={`rounded px-1 ${GAME_FOCUS_RING}`}
               >
