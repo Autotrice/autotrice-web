@@ -195,8 +195,8 @@ const RegisterForm = ({ onSubmit }: RegisterFormProps) => {
                 <InputField
                   {...field}
                   value={field.value ?? ''}
-                  label={emailRequired ? t('Common.label.email') : t('RegisterForm.label.emailOptional')}
-                  helperText={emailRequired ? undefined : t('RegisterForm.helper.emailOptional')}
+                  label={t('Common.label.email')}
+                  helperText={t('RegisterForm.helper.email')}
                   type="email"
                   error={fieldState.error?.message}
                   touched={fieldState.isTouched}

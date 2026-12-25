@@ -30,6 +30,7 @@ import { RoomEvents } from './events/room';
 import { SessionEvents } from './events/session';
 import type { ClientConfig } from './types/ClientConfig';
 import type { ClientOptions } from './types/ClientOptions';
+import type { LocalDeckStorage } from './types/LocalDeckStorage';
 import type { ConnectTarget } from './types/WebClientConfig';
 import type { IWebClientResponse, ProbedServerIcon } from './types/WebClientResponse';
 import type { ReplayEventOptions } from './types/WebSocketConfig';
@@ -81,6 +82,8 @@ export class WebClient {
   socket: WebSocketService;
   status: StatusEnum;
   serverSupportsPasswordHash = false;
+  /** Set at login: the session belongs to a guest, so deck storage is answered by `clientOptions.localDeckStorage`. */
+  localDecksActive = false;
   private testSocket: WebSocket | null = null;
   private clearTestTimer: (() => void) | undefined;
   private disposed = false;
@@ -310,9 +313,17 @@ export class WebClient {
     this.socket.disconnect();
   }
 
+  /** The guest deck store while a guest is logged in and the consumer supplied one; `null` means use the server. */
+  public get localDecks(): LocalDeckStorage | null {
+    return this.localDecksActive ? this.clientOptions.localDeckStorage ?? null : null;
+  }
+
   public updateStatus(status: StatusEnum): void {
     this.status = status;
 
+    if (status === StatusEnum.DISCONNECTED) {
+      this.localDecksActive = false;
+    }
     if (status === StatusEnum.DISCONNECTED || status === StatusEnum.RECONNECTING) {
       this.protobuf.resetCommands();
       clearCardSupportCache();

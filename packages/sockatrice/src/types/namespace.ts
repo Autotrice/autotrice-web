@@ -25,3 +25,4 @@ export * from './CommandFailure';
 export type { RequestId } from './RequestId';
 export * from './LatencyStats';
 export * from './UsernameRules';
+export type { LocalDeckRecord, LocalDeckRefusal, LocalDeckStorage, LocalDeckWriteResult } from './LocalDeckStorage';

@@ -58,6 +58,7 @@ import { useDeckImageWarmer } from './hooks/useDeckImageWarmer';
 import { useDeckLegality } from './hooks/useDeckLegality';
 import { useDeckPricing } from './hooks/useDeckPricing';
 import { useDeckShareCreate, useDeckSharingSupported } from './hooks/useDeckSharing';
+import { useGuestDecks } from './hooks/useGuestDecks';
 import { useBracketCache } from './hooks/useBracketCache';
 import { useInspectorPreview } from './hooks/useInspectorPreview';
 import { useDeckEditorLayout } from './hooks/useDeckEditorLayout';
@@ -99,7 +100,8 @@ const DeckEditor = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const isConnected = useAppSelector(server.Selectors.getIsConnected);
-  const sharingSupported = useDeckSharingSupported();
+  const guestDecks = useGuestDecks();
+  const sharingSupported = useDeckSharingSupported() && !guestDecks;
   const share = useDeckShareCreate();
   const [shareOpen, setShareOpen] = useState(false);
   const [shareRefusal, setShareRefusal] = useState<string | null>(null);

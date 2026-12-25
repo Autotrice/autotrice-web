@@ -269,7 +269,7 @@ export default function GameLobby({ gameId }: { gameId: number }) {
                         <Loader2 size={11} className="board-motion animate-spin text-text-muted ml-auto" />
                       )}
                     </div>
-                    {!backendDecks && !isRegistered ? (
+                    {!backendDecks && !isRegistered && webClient.localDecks == null ? (
                       <div className="px-4 py-6 text-sm text-text-muted text-center" data-testid="lobby-decks-guest">
                         {t('GameLobby.decks.guest')}
                       </div>

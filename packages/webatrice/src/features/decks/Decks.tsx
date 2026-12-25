@@ -9,12 +9,13 @@ import { AlertDialog } from '@app/dialogs';
 import { ShortcutScope, useShortcut } from '@app/feature-widgets/shortcuts';
 import { Layout } from '@app/feature-wrappers/layout';
 import { useAppSelector } from '@app/store';
+import { guestDeckStore } from '@app/services';
 import { RouteEnum } from '@app/types';
 import { useDeckEditorRoutePrefetch } from '../../RoutePrefetch';
 
 import type { DeckActions, DeckStorageEditKind } from './components/list/DeckActionsMenu';
 import { DeckGridToolbar } from './components/list/DeckGridToolbar';
-import { DeckListEmpty, DeckListError, DeckListLoading, DeckStorageError } from './components/list/DeckListStates';
+import { DeckListEmpty, DeckListError, DeckListLoading, DeckStorageError, GuestDecksNotice } from './components/list/DeckListStates';
 import { DeckStorageSidebar } from './components/list/DeckStorageSidebar';
 import { useDeckAutomationCounts } from './cardSupport/useDeckAutomationCounts';
 import { DeckListRow, DeckTile } from './components/list/DeckTile';
@@ -43,6 +44,7 @@ import { useDeckList } from './hooks/useDeckList';
 import { useDeckListViewMode } from './hooks/useDeckListViewMode';
 import { useDeckShareCreate, useDeckSharingSupported, useDeckVisibility } from './hooks/useDeckSharing';
 import { useDeckShareLinks } from './hooks/useDeckShareLinks';
+import { useGuestDecks } from './hooks/useGuestDecks';
 import { dragHasFiles, fromDataTransfer, type SourceFile } from './migration/fileSources';
 import { MigrationDialog } from './migration/MigrationDialog';
 
@@ -214,7 +216,9 @@ function Decks() {
     clearSelection();
   };
 
-  const sharingSupported = useDeckSharingSupported();
+  // A guest's decks are kept in this browser: no history, share links or public decks.
+  const guestDecks = useGuestDecks();
+  const sharingSupported = useDeckSharingSupported() && !guestDecks;
   const share = useDeckShareCreate();
   const visibility = useDeckVisibility();
   const [shareTarget, setShareTarget] = useState<{ deckIds: number[] } | { folderPath: string } | null>(null);
@@ -328,7 +332,7 @@ function Decks() {
   const deckActions = ({ deck }: DeckTileView): DeckActions => ({
     onOpen: () => openDeckById(deck.id),
     onEdit: (kind) => setPendingEdit({ kind, deck }),
-    onHistory: list.isConnected ? () => setHistoryDeck(deck) : undefined,
+    onHistory: list.isConnected && !guestDecks ? () => setHistoryDeck(deck) : undefined,
     editDisabledReason: !list.isConnected
       ? t('Decks.grid.disconnected')
       : list.documents.has(deck.id) ? undefined : t('Decks.grid.stillLoading'),
@@ -448,6 +452,7 @@ function Decks() {
           <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-12 pt-4">
             <div ref={listRef} className="focus:outline-none">
               {list.loading && !list.listError && <DeckListLoading />}
+              {guestDecks && <GuestDecksNotice persistent={guestDeckStore().kind !== 'memory'} />}
               {list.loading && list.listError && <DeckListError message={list.listError} onRetry={list.refresh} />}
               {list.storageError && <DeckStorageError message={list.storageError} onDismiss={list.dismissStorageError} />}
               {!list.loading && noDecks && folder.path === '' && (
@@ -456,6 +461,7 @@ function Decks() {
                   onMigrate={() => openMigration()}
                   onImport={() => setImportOpen(true)}
                   disabled={!list.isConnected}
+                  guest={guestDecks}
                 />
               )}
               {!list.loading && noDecks && folder.path !== '' && (

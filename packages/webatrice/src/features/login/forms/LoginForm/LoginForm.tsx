@@ -1,8 +1,8 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { useForm, Controller, type UseFormReturn } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
-import { ArrowRight, Check, Loader2, X } from 'lucide-react';
+import { ArrowRight, Check, Loader2, UserRound, X } from 'lucide-react';
 
 import { Button } from '@app/components';
 import { KnownHosts, useKnownHosts } from '@app/feature-widgets/known-hosts';
@@ -151,6 +151,12 @@ const LoginFormBody = ({
     onSubmit({ ...values, userName: values.userName?.trim() });
   });
 
+  const guestHintId = useId();
+  // A guest (unregistered) login is a username with a blank password: the whole game, no account or email.
+  const playAsGuest = handleSubmit((values) => {
+    onSubmit({ ...values, userName: values.userName?.trim(), password: '', remember: false, guest: true });
+  });
+
   const progress = useLoginProgress({
     hasServer: Boolean(formHost),
     submitting: disableSubmitButton,
@@ -259,6 +265,23 @@ const LoginFormBody = ({
       >
         {t(PHASE_KEYS[progress.phase])}
       </Button>
+
+      {!passwordRequired && (
+        <div className="mt-3 flex flex-col items-center gap-1 text-center">
+          <Button
+            type="button"
+            variant="secondary"
+            className="w-full"
+            disabled={loginDisabled}
+            icon={<UserRound size={16} aria-hidden />}
+            onClick={() => void playAsGuest()}
+            aria-describedby={guestHintId}
+          >
+            {t('LoginForm.label.playAsGuest')}
+          </Button>
+          <p id={guestHintId} className="text-[12px] text-text-muted">{t('LoginForm.label.playAsGuestHint')}</p>
+        </div>
+      )}
 
       <ol
         aria-label={t('LoginForm.steps.label')}

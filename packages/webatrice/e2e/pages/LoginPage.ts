@@ -114,10 +114,11 @@ export class LoginPage {
     await dialog.getByLabel(/^password$/i).fill(password);
     await dialog.getByLabel(/confirm password/i).fill(password);
 
-    if (options.email) {
-      await dialog.getByLabel(/^email$/i).fill(options.email);
-      await dialog.getByLabel(/confirm email/i).fill(options.email);
-    }
+    // The register form requires an email. The e2e Servatrice sends no mail
+    // (requireemailactivation=false), so a per-user address is enough.
+    const email = options.email ?? `${username}@example.test`;
+    await dialog.getByLabel(/^email$/i).fill(email);
+    await dialog.getByLabel(/confirm email/i).fill(email);
 
     // RegisterForm mounts its own KnownHosts widget, but the "selected
     // host" state is shared through useKnownHostsComponent — whatever
