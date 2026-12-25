@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { RotateCcw, Upload } from 'lucide-react';
 
 import { Images } from '@app/images';
+import { APP_TITLE } from '@app/hooks';
 import { prepareIconFromFile, validateIconUrl } from '@app/services';
 
 import { Button, TextInput } from '../ds';
@@ -110,7 +111,7 @@ export default function IconPicker({
               onError={() => setPreviewErrored(true)}
               className="h-4 w-4 shrink-0 rounded-[2px] object-contain"
             />
-            <span>Webatrice</span>
+            <span>{APP_TITLE}</span>
           </div>
           <span className="text-[11px] text-text-muted">{t('IconPicker.previewTab')}</span>
         </div>

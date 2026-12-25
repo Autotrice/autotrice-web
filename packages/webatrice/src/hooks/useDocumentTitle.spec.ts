@@ -7,9 +7,9 @@ describe('useDocumentTitle', () => {
     const { rerender } = renderHook(({ title }) => useDocumentTitle(title), {
       initialProps: { title: 'Room Main' as string | null },
     });
-    expect(document.title).toBe('Room Main · Webatrice');
+    expect(document.title).toBe('Room Main · Autotrice');
 
     rerender({ title: null });
-    expect(document.title).toBe('Webatrice');
+    expect(document.title).toBe('Autotrice');
   });
 });
