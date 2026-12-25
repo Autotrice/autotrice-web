@@ -79,10 +79,18 @@ describe('createManaRadialSource', () => {
     expect(undoServerMana).toHaveBeenCalledTimes(1);
   });
 
-  it('offers no Undo once the card has untapped, so a single-colour land taps on one click again', () => {
-    // A stale record on a Plains that has since untapped: the land's own (single) option is all that is left.
+  it('keeps Undo on a source that never tapped (Ashnod\'s Altar), as long as the server holds the record', () => {
+    // The hook drops the record when a tapped card untaps, so a record on an untapped card is a source that does not tap.
+    const { source } = setup({ lastServerMana: { cardId: '6', cardName: 'Ashnod\'s Altar' } });
+    expect(optionsOf(source.options(ref(6)))?.map((o) => o.id)).toEqual([UNDO_MANA_OPTION_ID]);
+  });
+
+  it('keeps Undo out of the way of a tap request only while its card is untapped', () => {
     const { source } = setup({ lastServerMana: { cardId: '6', cardName: 'Plains' } });
-    expect(source.options(ref(6))).toBeNull();
+    const undo: RadialOption = { id: UNDO_MANA_OPTION_ID, label: '', icon: null };
+    expect(source.asideFromTap?.(ref(6), undo)).toBe(true);
+    expect(source.asideFromTap?.(ref(5), undo)).toBe(false);
+    expect(source.asideFromTap?.(ref(6), orbs[0])).toBe(false);
   });
 
   it('keeps the first step\'s caption next to the Undo chip, and hands back the next step a pick asks', () => {
