@@ -35,6 +35,8 @@ export async function serverIdentification(info: Event_ServerIdentification): Pr
   const artPacksUrl = info.artPacksUrl ?? '';
   // Admins may seat test players ([game] allow_test_players, Autotrice/autotrice#2325); off unless announced.
   const supportsTestPlayers = info.supportsTestPlayers ?? false;
+  // The flower a released server is named after; empty for any other build.
+  const codename = info.serverCodename ?? '';
   const response = WebClient.instance.response;
 
   if (protocolVersion !== WebClient.instance.protocolVersion) {
@@ -149,5 +151,6 @@ export async function serverIdentification(info: Event_ServerIdentification): Pr
     supportsPlaymatArt,
     artPacksUrl,
     supportsTestPlayers,
+    codename,
   );
 }

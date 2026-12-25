@@ -117,6 +117,7 @@ export interface ISessionResponse {
     supportsPlaymatArt?: boolean,
     artPacksUrl?: string,
     supportsTestPlayers?: boolean,
+    codename?: string,
   ): void;
   updateStatus(state: StatusEnum, description: string): void;
   updateConnectionHealth?(missedPongs: number, silentForMs: number): void;

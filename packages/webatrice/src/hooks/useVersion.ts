@@ -76,12 +76,16 @@ export function parseBuildInfo(json: unknown): BuildInfo | null {
   return info.commit || info.version ? info : null;
 }
 
-/** `v1.4.0 (Azurite)`, `v1.4.0-beta.12`, `v1.4.0-dev.37`; null without a version. */
-export function formatVersion(info: BuildInfo | null): string | null {
+/**
+ * `v1.4.0 (Azurite)`, `v1.4.0-beta.12`, `v1.4.0-dev.37`; null without a version. With the flower the connected
+ * server's release is named after, a named release shows both: `v1.4.0 (Azurite - Acacia)`.
+ */
+export function formatVersion(info: BuildInfo | null, serverCodename = ''): string | null {
   if (!info?.version) {
     return null;
   }
-  return info.codename ? `v${info.version} (${info.codename})` : `v${info.version}`;
+  const name = info.codename && serverCodename ? `${info.codename} - ${serverCodename}` : info.codename;
+  return name ? `v${info.version} (${name})` : `v${info.version}`;
 }
 
 export function shortCommit(commit: string | null): string | null {

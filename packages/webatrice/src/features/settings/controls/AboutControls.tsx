@@ -1,6 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import { ExternalLink } from 'lucide-react';
 
+import { server } from '@autotrice/data';
+import { useAppSelector } from '@app/store';
 import { commitUrl, formatVersion, releaseNotesUrl, shortCommit, useBuildInfo } from '@app/hooks';
 import { toBcp47 } from '@app/utils';
 
@@ -8,11 +10,13 @@ import type { CustomControlProps } from '../registry';
 
 const linkClass = 'inline-flex items-center gap-1 text-text-primary underline-offset-2 hover:underline';
 
-/** The app version (#552) and a link to its release notes. */
+/** The app version (#552) and a link to its release notes, then the connected server's version. */
 export function AppVersionControl({ id, labelId, describedBy }: CustomControlProps) {
   const { t } = useTranslation();
   const info = useBuildInfo();
-  const version = formatVersion(info);
+  const serverVersion = useAppSelector(server.Selectors.getVersion);
+  const serverCodename = useAppSelector(server.Selectors.getCodename);
+  const version = formatVersion(info, serverCodename);
   const notes = releaseNotesUrl(info);
 
   return (
@@ -29,6 +33,14 @@ export function AppVersionControl({ id, labelId, describedBy }: CustomControlPro
           {t('SettingsAbout.version.releaseNotes')}
           <ExternalLink size={12} aria-hidden />
         </a>
+      )}
+      {serverVersion && (
+        <span className="tabular-nums">
+          {/* The flower is part of the name above when this build has a mineral to go with it. */}
+          {t('SettingsAbout.version.server', {
+            version: serverCodename && !info?.codename ? `${serverVersion} (${serverCodename})` : serverVersion,
+          })}
+        </span>
       )}
     </div>
   );

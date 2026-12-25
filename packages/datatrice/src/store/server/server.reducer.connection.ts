@@ -170,6 +170,7 @@ export const connectionReducers = {
       supportsPlaymatArt,
       artPacksUrl,
       supportsTestPlayers,
+      codename,
     } = action.payload.info;
     state.info.name = name;
     state.info.version = version;
@@ -181,6 +182,7 @@ export const connectionReducers = {
     state.info.supportsPlaymatArt = supportsPlaymatArt ?? false;
     state.info.artPacksUrl = artPacksUrl ?? '';
     state.info.supportsTestPlayers = supportsTestPlayers ?? false;
+    state.info.codename = codename ?? '';
     if (state.info.serverIcon && state.info.serverIcon.hash !== state.info.serverIconHash) {
       state.info.serverIcon = null;
     }
@@ -188,7 +190,7 @@ export const connectionReducers = {
   info: {
     name: string; version: string; supportsPasswordHash?: boolean; supportsCardEffectAutomation?: boolean;
     supportsProxyArt?: boolean; supportsServerIcon?: boolean; serverIconHash?: string; supportsPlaymatArt?: boolean;
-    artPacksUrl?: string; supportsTestPlayers?: boolean;
+    artPacksUrl?: string; supportsTestPlayers?: boolean; codename?: string;
   }
 }>>,
 
