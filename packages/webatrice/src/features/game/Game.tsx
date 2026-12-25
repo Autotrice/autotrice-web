@@ -50,6 +50,7 @@ import GameInfoDialog from './dialogs/GameInfoDialog/GameInfoDialog';
 import RollDieDialog from './dialogs/RollDieDialog/RollDieDialog';
 import ZoneViewDialog from './dialogs/ZoneViewDialog/ZoneViewDialog';
 import { useGame } from './hooks/useGame';
+import { useIsReplay } from './hooks/useIsReplay';
 import { ESCAPE_OVERLAY, registerEscape } from './hooks/escapeStack';
 import { CardRegistryContext, makeCardKey } from './utils/CardRegistry/CardRegistryContext';
 import { keepFocusOnBoardPress } from './utils/keepChatFocus';
@@ -281,6 +282,7 @@ export function GameBoard({ gameId: boardGameId, footer, onLeave }: GameBoardPro
 
   // Dialog/confirm-opening actions and the view rotation, surfaced by the sidebar. Provided
   // via context so RightPanel (which doesn't use them) needn't forward them.
+  const isReplay = useIsReplay(gameId ?? undefined);
   const dialogActions = useMemo(
     () => (readOnly
       ? {
@@ -288,7 +290,8 @@ export function GameBoard({ gameId: boardGameId, footer, onLeave }: GameBoardPro
         onRequestConcede: noop,
         onRequestUnconcede: noop,
         onRequestGameInfo: noop,
-        onRequestViewSideboard: noop,
+        // Views the recorded sideboard; a read-only view sends no command.
+        onRequestViewSideboard: isReplay ? dialogs.openViewSideboard : noop,
         onRequestLeave: onLeave ?? noop,
         onRotateView: rotateView,
       }
@@ -303,6 +306,7 @@ export function GameBoard({ gameId: boardGameId, footer, onLeave }: GameBoardPro
       }),
     [
       readOnly,
+      isReplay,
       onLeave,
       dialogs.openRollDie,
       dialogs.openConcede,
