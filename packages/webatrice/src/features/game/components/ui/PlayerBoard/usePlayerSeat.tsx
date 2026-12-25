@@ -7,6 +7,7 @@ import { useBoardAnimations, usePreference } from '@app/hooks';
 import { useTranslation } from 'react-i18next';
 
 import { useMoveTopUntil } from '../../../hooks/useMoveTopUntil';
+import { boardCardKey, type BoardCardRef } from '../../../utils/boardCardKey';
 import { useSeatSelection, type SeatSelectionZone } from '../../../hooks/useSeatSelection';
 import {
   SEAT_CARD_HEIGHT_PX as CARD_H_PX_BASE,
@@ -401,8 +402,9 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     [startPendingAttach, playerId],
   );
   const startTableArrow = useCallback(
-    (sourceCardId: number, sourceCardName: string) => startDrawArrow({ sourceCardId, sourceCardName, sourceZone: ZoneName.TABLE }),
-    [startDrawArrow],
+    (sourceCardId: number, sourceCardName: string, ownerPlayerId?: number) =>
+      startPendingArrow({ playerId: ownerPlayerId ?? playerId, zone: ZoneName.TABLE, cardId: sourceCardId, name: sourceCardName }),
+    [startPendingArrow, playerId],
   );
   const landSearch = useLandSearch({
     isSelf,
@@ -500,7 +502,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     });
   }, [isSelf, registerResolver, cardMetaByName, landSearch]);
   const battlefieldTarget = (card: { id: string; ownerPlayerId?: number }): ArrowTarget => {
-    const onTable = zones.battlefield.cards.find((c) => c.id === card.id);
+    const onTable = zones.battlefield.cards.find((c) => boardCardKey(c, playerId) === boardCardKey(card, playerId));
     return {
       kind: 'card',
       playerId: card.ownerPlayerId ?? onTable?.ownerPlayerId ?? playerId,
@@ -512,6 +514,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
   const resolveAttachPress = (card: { id: string; ownerPlayerId?: number }) =>
     attachPicking && pickAttachTarget(battlefieldTarget(card));
   const cardOps = useBattlefieldCardOps({
+    playerId,
     cards: battlefieldDisplayList,
     selection,
     setSelection,
@@ -666,7 +669,6 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
 
   // Radial menu (#686): orbs for a mana source's colours, and the tap for the one picked.
   const tapLandsByHand = useCallback((cardIds: number[]) => cardCommands.setTapped(cardIds, true), [cardCommands]);
-  // By owner and id, not `selection.ids`: an opponent's card attached here can have the id of one of this seat's own.
   const othersSelectedWith = useCallback(
     (card: BattlefieldCardViewModel) => {
       const isOwnSelected = (c: BattlefieldCardViewModel) => (c.ownerPlayerId ?? playerId) === playerId
@@ -722,6 +724,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
   });
 
   const { onCardClick, onCardDoubleClick, onCardActivate, toggleTapped } = useSeatClickToPlay({
+    playerId,
     canAct: model.permissions.canAct,
     selection,
     handDisplayList,
@@ -751,8 +754,8 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     }
     onCardActivate(zone, card);
   };
-  const openCardMenuAt = (zone: SeatSelectionZone, card: { id: string }, rect: DOMRect) =>
-    openSeatCardMenu({ kind: zone, playerId: menuOwnerId, cardId: card.id, x: rect.left, y: rect.bottom });
+  const openCardMenuAt = (zone: SeatSelectionZone, card: BoardCardRef, rect: DOMRect) =>
+    openSeatCardMenu({ kind: zone, playerId: menuOwnerId, cardId: boardCardKey(card, playerId), x: rect.left, y: rect.bottom });
 
   const {
     startPileDrag,

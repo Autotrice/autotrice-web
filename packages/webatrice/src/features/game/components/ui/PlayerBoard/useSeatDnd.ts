@@ -2,6 +2,7 @@ import { useEffect, useRef, type RefObject } from 'react';
 import { useForkRef } from '@mui/material/utils';
 
 import { SEAT_DROP_PRIORITY, type SeatDragSource, type FixedSeatZone } from '../../../hooks/seatDropPlan';
+import { boardCardKey } from '../../../utils/boardCardKey';
 import type { SeatSelection, SeatSelectionApi } from '../../../hooks/useSeatSelection';
 import { layoutVerticalPile, verticalPileDropIndex, type VerticalPileOptions } from '../VerticalPile/verticalPile';
 import { getBoardMode, isTargetingStackLocked, modeClaimsCardPress } from '../../../hooks/boardInteractionMode';
@@ -90,8 +91,8 @@ export function useSeatDnd({
   /** True if this specific card is currently part of an active drag.
    *  Only returns true after the pointer has moved past the threshold —
    *  a click that never becomes a drag doesn't hide its source. */
-  const isDragging = (id: string, zone: DragSourceZone) =>
-    seatDrag?.zone === zone && seatDrag.cards.some((c) => c.id === id);
+  const isDragging = (key: string, zone: DragSourceZone) =>
+    seatDrag?.zone === zone && seatDrag.cards.some((c) => boardCardKey(c, seatId) === key);
 
   /**
    * Where a Shift-click range starts: the card the last plain or Ctrl/Cmd press
@@ -163,8 +164,8 @@ export function useSeatDnd({
   };
 
   const releaseCardPress = (zone: DragSourceZone, card: HandCard, e: PointerEvent) => {
-    const clickedCardId = card.id;
-    const clickedCardIdNum = Number(clickedCardId);
+    const clickedCardKey = boardCardKey(card, seatId);
+    const clickedCardIdNum = Number(card.id);
     if (zone === 'battlefield' && Number.isFinite(clickedCardIdNum) && resolveAttachPress(card)) {
       return;
     }
@@ -188,17 +189,17 @@ export function useSeatDnd({
       // Shift extends the selection to a range over the zone's display order,
       // anchored on the last pressed card. Without a same-zone anchor (or an
       // ordered list, as on the battlefield) it falls back to a plain press.
-      const range = e.shiftKey && !isCtrl ? shiftRange(zone, clickedCardId) : null;
+      const range = e.shiftKey && !isCtrl ? shiftRange(zone, clickedCardKey) : null;
       if (range) {
         setSelection({ zone, ids: new Set(range) });
       } else if (isCtrl && selection && selection.zone === zone) {
-        toggleCardInSelection(zone, clickedCardId, selection);
+        toggleCardInSelection(zone, clickedCardKey, selection);
       } else {
         setSelection({
           zone,
-          ids: new Set([clickedCardId]),
+          ids: new Set([clickedCardKey]),
         });
-        selectionAnchor.current = { zone, id: clickedCardId };
+        selectionAnchor.current = { zone, id: clickedCardKey };
       }
       onCardClick?.(zone, card, e, selection);
     }
@@ -246,11 +247,11 @@ export function useSeatDnd({
   };
 
   const movedGroup = (card: HandCard, zone: Selection['zone'], zoneCards: readonly HandCard[]): readonly HandCard[] | null => {
-    if (!selection || selection.zone !== zone || !selection.ids.has(card.id)) {
+    if (!selection || selection.zone !== zone || !selection.ids.has(boardCardKey(card, seatId))) {
       return null;
     }
     const ownerOf = (c: HandCard) => c.ownerPlayerId ?? seatId;
-    return zoneCards.filter((c) => selection.ids.has(c.id) && ownerOf(c) === ownerOf(card));
+    return zoneCards.filter((c) => selection.ids.has(boardCardKey(c, seatId)) && ownerOf(c) === ownerOf(card));
   };
 
   const startSeatCardDrag = (
@@ -285,12 +286,12 @@ export function useSeatDnd({
         // just the pressed card on Ctrl/Cmd, as the single-card path does. A real
         // drag never reaches here: it hands the group to the drag source instead.
         : (up) => {
-          const range = up.shiftKey && !up.ctrlKey && !up.metaKey ? shiftRange(zone, card.id) : null;
+          const range = up.shiftKey && !up.ctrlKey && !up.metaKey ? shiftRange(zone, boardCardKey(card, seatId)) : null;
           if (range) {
             // Shift on a card already in the group re-ranges from the anchor, so the range can shrink.
             setSelection({ zone, ids: new Set(range) });
           } else if (up.ctrlKey || up.metaKey) {
-            toggleCardInSelection(zone, card.id, selection);
+            toggleCardInSelection(zone, boardCardKey(card, seatId), selection);
           }
           onCardClick?.(zone, card, up, selection);
         });

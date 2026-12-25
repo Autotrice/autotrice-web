@@ -47,6 +47,7 @@ const battlefield = (...ids: string[]): SeatSelection => ({ zone: 'battlefield',
 
 function setup(args: Partial<UseBattlefieldCardOpsArgs> = {}) {
   const props: UseBattlefieldCardOpsArgs = {
+    playerId: 1,
     cards: BOARD,
     selection: battlefield('10', '11'),
     setSelection: vi.fn(),
@@ -97,6 +98,35 @@ describe('useBattlefieldCardOps', () => {
       [[11], true], [[10], false],
       [[12], true],
     ]);
+  });
+
+  describe('with another player\'s card attached here that has the id of an own card', () => {
+    const theirs = bf('12', { ownerPlayerId: 2, name: 'Their Aura' });
+    const cards = [...BOARD, theirs];
+
+    it('never moves or taps the own card for theirs', () => {
+      const { ops, props } = setup({ cards, selection: battlefield('10', '2:12') });
+      ops.forCard('2:12')!.move({ zone: ZoneName.GRAVE });
+      ops.forSelection()!.toggleTapped();
+      expect(vi.mocked(props.zoneCommands.moveCards).mock.calls).toEqual([
+        [ZoneName.TABLE, [10], { zone: ZoneName.GRAVE, reversed: false }],
+      ]);
+      expect(vi.mocked(props.cardCommands.setTapped).mock.calls).toEqual([[[10], false]]);
+    });
+
+    it('clones their card, and draws an arrow from it as theirs', () => {
+      const { ops, props } = setup({ cards, selection: null });
+      ops.forCard('2:12')!.clone();
+      ops.forCard('2:12')!.drawArrow();
+      expect(props.cardCommands.clone).toHaveBeenCalledWith(expect.objectContaining({ name: 'Their Aura' }));
+      expect(props.startArrow).toHaveBeenCalledWith(12, 'Their Aura', 2);
+    });
+
+    it('selects both cards when selecting all', () => {
+      const { ops, props } = setup({ cards });
+      ops.selectAll();
+      expect(props.setSelection).toHaveBeenCalledWith({ zone: 'battlefield', ids: new Set(['10', '11', '12', '2:12']) });
+    });
   });
 
   it('leaves the cards the server taps for mana out of setTapped', () => {

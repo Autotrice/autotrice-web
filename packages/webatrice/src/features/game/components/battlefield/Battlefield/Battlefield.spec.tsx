@@ -95,6 +95,32 @@ describe('Battlefield', () => {
     expect(cardEl(BOLT.id, 'battlefield').style.transform).toBe('');
   });
 
+  describe('with an opponent\'s card attached here that has the id of an own card', () => {
+    const theirs = makeCard({
+      id: OGRE.id, name: 'Their Aura', attachCardId: BOLT.id, attachPlayerId: 1, attachZone: ZoneName.TABLE,
+    });
+    const shared: SeatGameSpec = { ...SPEC, seats: [{ playerId: 1, table: [BOLT, OGRE] }, { playerId: 2, table: [theirs] }] };
+    const shown = (owner: number) => document.querySelector<HTMLElement>(
+      `[data-card][data-zone="battlefield"][data-card-id="${OGRE.id}"][data-card-owner="${owner}"]`,
+    )!;
+
+    it.each([[1, 2], [2, 1]])('selects only the card asked for (player %i\'s)', (pressed, other) => {
+      renderSeatCell(shared);
+      fireEvent.keyDown(shown(pressed), { key: ' ' });
+      expect(shown(pressed)).toHaveAttribute('data-selected', 'true');
+      expect(shown(pressed)).toHaveAttribute('aria-selected', 'true');
+      expect(shown(other)).not.toHaveAttribute('data-selected');
+      expect(shown(other)).toHaveAttribute('aria-selected', 'false');
+    });
+
+    it('opens the card menu for the opponent\'s card, not the own one', () => {
+      const openSeatCardMenu = vi.fn();
+      renderSeatCell(shared, 1, { gameDialogs: { openSeatCardMenu } });
+      fireEvent.contextMenu(shown(2), { clientX: 1, clientY: 2 });
+      expect(openSeatCardMenu).toHaveBeenCalledWith({ kind: 'battlefield', playerId: 1, cardId: '2:11', x: 1, y: 2 });
+    });
+  });
+
   it('names the host and the attached cards in the hover preview', () => {
     const previewStore = createCardPreviewStore();
     const host = makeCard({ id: 30, name: 'Bear', x: 0, y: 0 });

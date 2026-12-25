@@ -1,3 +1,4 @@
+import { boardCardKey } from '../../../utils/boardCardKey';
 import type { BattlefieldCardViewModel } from '../../ui/PlayerBoard/playerBoard.types';
 
 export interface AttachmentLink {
@@ -11,7 +12,7 @@ export interface AttachmentLink {
 const byName = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'base' });
 
 /**
- * Names the attachments around each card on one seat's battlefield display list: the permanents
+ * Keyed by `boardCardKey`. Names the attachments around each card on one seat's battlefield display list: the permanents
  * attached to it, and for an attached card its host.
  *
  * The display list already holds this player's cards plus foreign cards attached to them, so a
@@ -22,7 +23,7 @@ export function attachmentLinks(
   cards: readonly BattlefieldCardViewModel[],
   playerId: number,
 ): Map<string, AttachmentLink> {
-  const byId = new Map(cards.map((card) => [card.id, card]));
+  const byKey = new Map(cards.map((card) => [boardCardKey(card, playerId), card]));
   const attachedNamesByHost = new Map<string, string[]>();
   for (const card of cards) {
     if (card.attachTargetCardId == null || card.attachTargetPlayerId !== playerId) {
@@ -34,13 +35,14 @@ export function attachmentLinks(
 
   const links = new Map<string, AttachmentLink>();
   for (const card of cards) {
-    const attachedNames = [...(attachedNamesByHost.get(card.id) ?? [])].sort(byName);
+    const key = boardCardKey(card, playerId);
+    const attachedNames = [...(attachedNamesByHost.get(key) ?? [])].sort(byName);
     const attachedHere = card.attachTargetCardId != null && card.attachTargetPlayerId === playerId;
     if (attachedNames.length === 0 && !attachedHere) {
       continue;
     }
-    const host = attachedHere ? byId.get(String(card.attachTargetCardId)) : undefined;
-    links.set(card.id, {
+    const host = attachedHere ? byKey.get(String(card.attachTargetCardId)) : undefined;
+    links.set(key, {
       attachedNames,
       ...(host ? { attachedToName: host.name } : {}),
     });

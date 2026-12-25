@@ -22,6 +22,7 @@ import {
 } from '../../ui/SeatCard/landSearchRules';
 import { isLethalDamage } from '../../ui/SeatCard/damage';
 import { changeArtStore } from '../../../dialogs/ChangeArtDialog/changeArtStore';
+import { boardCardKey, isOwnBoardCard } from '../../../utils/boardCardKey';
 import { useActivateEntries } from './useActivateEntries';
 import { buildCardContextMenu, buildOpponentCardMenu } from '../CardContextMenu/cardContextMenu.model';
 import { faceBasePT } from '../CardContextMenu/castFaces';
@@ -43,6 +44,7 @@ export default function BattlefieldCardMenu() {
     relatedViewItemsFor,
     seat,
     menuShortcut,
+    playerId,
     tokenMetaByName,
   } = usePlayerSeatContext();
   const annotateTokens = usePreference('annotateTokens');
@@ -56,11 +58,13 @@ export default function BattlefieldCardMenu() {
   const automateCardEffects = useAppSelector((state) =>
     gameId != null ? games.Selectors.getGame(state, gameId)?.info.automateCardEffects ?? false : false,
   );
-  const card = cardContextMenu ? battlefieldDisplayList.find((bc) => bc.id === cardContextMenu.cardId) : undefined;
-  const cardIdNum = Number(cardContextMenu?.cardId);
+  const card = cardContextMenu ? battlefieldDisplayList.find((bc) => boardCardKey(bc, playerId) === cardContextMenu.cardId) : undefined;
+  // Another player's card attached here gets no id: sent from this board, it would name one of this player's cards.
+  const ownCard = card && isOwnBoardCard(card, playerId) ? card : undefined;
+  const cardIdNum = ownCard ? Number(ownCard.id) : NaN;
   const activateTarget = useMemo(
-    () => (card ? { cardId: cardIdNum, name: card.name, faceDown: card.faceDown ?? false } : undefined),
-    [card, cardIdNum],
+    () => (ownCard ? { cardId: cardIdNum, name: ownCard.name, faceDown: ownCard.faceDown ?? false } : undefined),
+    [ownCard, cardIdNum],
   );
   const supportTokens = useCardSupportTokens(card && !card.faceDown ? card.name : undefined);
   const activateEntries = useActivateEntries({
@@ -142,7 +146,8 @@ export default function BattlefieldCardMenu() {
       },
     });
   }
-  if (isSelf && card && !card.faceDown) {
+  if (isSelf && ownCard && !ownCard.faceDown) {
+    const card = ownCard;
     if (activateEntries.length === 0) {
       const fetchSpec = resolveFetchlandSpec(card.name, cardMetaByName.get(card.name));
       if (fetchSpec) {
@@ -226,7 +231,8 @@ export default function BattlefieldCardMenu() {
     closeSeatCardMenu();
   };
 
-  const items = isSelf
+  // Another player's card attached here gets the menu it has on its own board.
+  const items = isSelf && (!card || ownCard)
     ? buildCardContextMenu({
       t,
       menuShortcut,
@@ -243,7 +249,7 @@ export default function BattlefieldCardMenu() {
       onClone: run((o) => o.clone()),
       onCopy: run((o) => o.copy()),
       onSetAnnotation: run((o) => o.promptAnnotation()),
-      onChangeArt: card && !readOnly && gameId != null
+      onChangeArt: card && Number.isFinite(cardIdNum) && !readOnly && gameId != null
         ? () => {
           changeArtStore.open({
             gameId, zone: ZoneName.TABLE, cardId: cardIdNum, cardName: card.name, providerId: card.scryfallId ?? '',

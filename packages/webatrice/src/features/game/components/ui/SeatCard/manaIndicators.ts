@@ -1,3 +1,4 @@
+import { isOwnBoardCard, isSameBoardCard } from '../../../utils/boardCardKey';
 import type { CustomZoneViewModel, SeatDeckCard } from '../PlayerBoard/playerBoard.types';
 import type { SeatCardMeta } from '../PlayerBoard/useSeatCardMetadata';
 import { basicLandTypeLine } from './basicLandTypes';
@@ -47,6 +48,7 @@ export interface TapManaProduction {
 
 export interface LandBoardCard {
   id?: string;
+  ownerPlayerId?: number;
   name: string;
   activeFace?: string;
   annotation?: string;
@@ -474,7 +476,8 @@ export interface LandTapSideEffect {
 }
 
 function attachedAurasOf(card: LandBoardCard, ctx: LandManaContext): LandBoardCard[] {
-  if (card.id == null) {
+  // An attachment names its host by id among this player's own cards.
+  if (card.id == null || !isOwnBoardCard(card, ctx.ownPlayerId)) {
     return [];
   }
   return ctx.ownBattlefield.filter((other) => {
@@ -705,6 +708,7 @@ function countOwnPermanentsByType(
   typeRegex: RegExp,
   selfCard?: LandBoardCard,
   selfMeta?: SeatCardMeta,
+  playerId?: number,
 ): number {
   let count = 0;
   let sawSelf = false;
@@ -712,7 +716,7 @@ function countOwnPermanentsByType(
     if (perm.faceDown) {
       continue;
     }
-    if (selfCard?.id != null && perm.id === selfCard.id) {
+    if (selfCard && isSameBoardCard(perm, selfCard, playerId)) {
       sawSelf = true;
     }
     const face = getActiveFaceMeta(boardCardFaceName(perm), metaMap.get(perm.name));
@@ -909,7 +913,7 @@ function resolveLandManaInternal(
         if (ownCard.faceDown) {
           continue;
         }
-        if (card.id != null && ownCard.id === card.id) {
+        if (isSameBoardCard(ownCard, card, ctx.ownPlayerId)) {
           continue;
         }
         if (OWN_LAND_TYPES.test(getActiveFaceMeta(boardCardFaceName(ownCard), ctx.cardMetaByName.get(ownCard.name))?.text ?? '')) {
@@ -1130,7 +1134,7 @@ function resolveNonLandMana(
 
   // 2. Sanctum Weaver — adds X mana of any one color, where X is enchantments you control.
   if (/add x mana of any one color,\s*where x is the number of enchantments you control/i.test(combined)) {
-    const count = countOwnPermanentsByType(ctx.ownBattlefield, ctx.cardMetaByName, /\bEnchantment\b/i, card, meta);
+    const count = countOwnPermanentsByType(ctx.ownBattlefield, ctx.cardMetaByName, /\bEnchantment\b/i, card, meta, ctx.ownPlayerId);
     const indicator: LandManaIndicator = {
       colors: WUBRG_ORDER,
       dynamic: true,

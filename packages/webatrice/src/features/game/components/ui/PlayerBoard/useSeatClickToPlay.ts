@@ -5,6 +5,7 @@ import { lookupCard } from '@app/services';
 
 import { isTargetingStackLocked } from '../../../hooks/boardInteractionMode';
 import type { SeatSelection } from '../../../hooks/useSeatSelection';
+import { boardCardKey, isOwnBoardCard } from '../../../utils/boardCardKey';
 import { playCardMove } from '../../context-menus/CardContextMenu/handCardMenu.actions';
 import { isServerAbilityToken } from '../ClientStackResolverContext';
 import { useGameId } from '../GameIdContext';
@@ -42,6 +43,8 @@ function isAltOnly({ shiftKey, altKey, ctrlKey, metaKey }: ClickModifiers): bool
 }
 
 interface UseSeatClickToPlayArgs {
+  /** The player whose board this is. */
+  playerId: number;
   canAct: boolean;
   selection: SeatSelection | null;
   handDisplayList: readonly PlayerCardViewModel[];
@@ -56,6 +59,7 @@ interface UseSeatClickToPlayArgs {
 }
 
 export function useSeatClickToPlay({
+  playerId,
   canAct,
   selection,
   handDisplayList,
@@ -130,12 +134,13 @@ export function useSeatClickToPlay({
     zoneCards: readonly T[],
     selected: SeatSelection | null,
   ): T[] =>
-      selected?.zone === zone && selected.ids.has(card.id)
-        ? zoneCards.filter((c) => selected.ids.has(c.id))
+      selected?.zone === zone && selected.ids.has(boardCardKey(card, playerId))
+        ? zoneCards.filter((c) => selected.ids.has(boardCardKey(c, playerId)))
         : [card];
 
   const toggleTapped = (card: BattlefieldCardViewModel, selected: SeatSelection | null) => {
-    const targets = targetsOf('battlefield', card, battlefieldDisplayList, selected);
+    // Another player's card attached here is not tapped from this board: its id would name one of this player's cards.
+    const targets = targetsOf('battlefield', card, battlefieldDisplayList, selected).filter((c) => isOwnBoardCard(c, playerId));
     const tapAll = targets.some((c) => !c.tapped);
     const changing = targets.filter((c) => c.tapped !== tapAll && Number.isFinite(Number(c.id)));
     if (changing.length === 0) {
@@ -158,7 +163,7 @@ export function useSeatClickToPlay({
       return;
     }
     if (zone === 'battlefield') {
-      const onTable = battlefieldDisplayList.find((c) => c.id === card.id);
+      const onTable = battlefieldDisplayList.find((c) => boardCardKey(c, playerId) === boardCardKey(card, playerId));
       if (onTable) {
         toggleTapped(onTable, selected);
       }

@@ -123,6 +123,7 @@ function setup({
   renderHook(() => {
     const [lastTokenState, setLastToken] = useState(lastToken);
     const cardOps = useBattlefieldCardOps({
+      playerId: 1,
       cards: BOARD,
       selection,
       setSelection: props.setSelection,

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
+import { boardCardKey } from '../../../utils/boardCardKey';
 import { useCardScale } from '../../ui/CardScaleContext';
 import type { BattlefieldCardViewModel } from '../../ui/PlayerBoard/playerBoard.types';
 import {
@@ -144,7 +145,7 @@ export function useBattlefieldLayout({ cards, playerId, mirrored, freeform = fal
   }, [maxColsInAnyRow]);
 
   // Absolute (x, y) render position for every battlefield card, keyed by
-  // BattlefieldCard.id. Parents get shifted right + down to make room for
+  // boardCardKey. Parents get shifted right + down to make room for
   // their children; children fan diagonally left/up-under from the
   // parent. Skipped attached cards resolve normally (as if unattached)
   // if their parent isn't present on this battlefield — cross-player
@@ -171,7 +172,7 @@ export function useBattlefieldLayout({ cards, playerId, mirrored, freeform = fal
         battlefieldLayout,
       );
       const numChildren = attachedChildrenByParent.get(Number(c.id))?.length ?? 0;
-      positions.set(c.id, {
+      positions.set(boardCardKey(c, playerId), {
         x: origin.x + numChildren * STACK_OFFSET_PX,
         y: origin.y + (numChildren > 0 ? 15 * scale : 0),
       });
@@ -200,7 +201,7 @@ export function useBattlefieldLayout({ cards, playerId, mirrored, freeform = fal
           cellWidths,
           battlefieldLayout,
         );
-        positions.set(c.id, { x: origin.x, y: origin.y });
+        positions.set(boardCardKey(c, playerId), { x: origin.x, y: origin.y });
         continue;
       }
       const siblings = attachedChildrenByParent.get(c.attachTargetCardId) ?? [];
@@ -212,14 +213,14 @@ export function useBattlefieldLayout({ cards, playerId, mirrored, freeform = fal
       // this the child would stick to its original row when the parent
       // is elsewhere (see the "col matches but row doesn't" bug).
       const parent = cards.find(
-        (bc) => Number(bc.id) === c.attachTargetCardId,
+        (bc) => boardCardKey(bc, playerId) === String(c.attachTargetCardId),
       );
       const parentRow = parent?.slot.row ?? c.slot.row;
       const displayRow = mirrored
         ? BATTLEFIELD_ROWS - 1 - parentRow
         : parentRow;
       const rowY = rowTopY(displayRow, battlefieldLayout);
-      positions.set(c.id, {
+      positions.set(boardCardKey(c, playerId), {
         x: parentPos.x - (idx + 1) * STACK_OFFSET_PX,
         y: rowY + 5 * scale,
       });

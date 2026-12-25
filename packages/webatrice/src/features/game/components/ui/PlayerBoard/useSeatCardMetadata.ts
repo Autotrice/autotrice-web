@@ -406,12 +406,14 @@ export function useSeatCardMetadata({
     if (!isUnprintedToken(c)) {
       return undefined;
     }
-    const known = tokenIdentities.current.get(c.id);
+    // By owner too: another player's attached token can have the id of one of this board's own.
+    const cardKey = `${c.ownerPlayerId ?? ''}:${c.id}`;
+    const known = tokenIdentities.current.get(cardKey);
     if (known && known.name === c.name) {
       return known;
     }
     const identity: TokenIdentity = { name: c.name, pt: c.pt ?? '', color: c.color ?? '', annotation: c.annotation ?? '' };
-    tokenIdentities.current.set(c.id, identity);
+    tokenIdentities.current.set(cardKey, identity);
     return identity;
   }, []);
   useEffect(() => {
