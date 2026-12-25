@@ -35,7 +35,7 @@ describe('StackCardMenu', () => {
     const { game } = renderMenu(1, 50, { ...SPEC, automateCardEffects: true });
     expect(menuLabels(openMenus()[0])[0]).toBe('Resolve');
     chooseMenuPath('Resolve');
-    expect(game.resolveCard).toHaveBeenCalledWith(1, { cardId: 50 });
+    expect(game.resolveCard).toHaveBeenCalledWith(1, { cardId: 50 }, expect.anything());
   });
 
   it('offers Resolve on a trigger-offer token on the owner stack', () => {
@@ -47,7 +47,7 @@ describe('StackCardMenu', () => {
     const { game } = renderMenu(1, 60, spec);
     expect(menuLabels(openMenus()[0])[0]).toBe('Resolve');
     chooseMenuPath('Resolve');
-    expect(game.resolveCard).toHaveBeenCalledWith(1, { cardId: 60 });
+    expect(game.resolveCard).toHaveBeenCalledWith(1, { cardId: 60 }, expect.anything());
   });
 
   it('treats a server ability token as a plain server Resolve, never a name-keyed client resolver', () => {
@@ -62,7 +62,7 @@ describe('StackCardMenu', () => {
     const { game } = renderMenu(1, 70, spec);
     expect(menuLabels(openMenus()[0])[0]).toBe('Resolve');
     chooseMenuPath('Resolve');
-    expect(game.resolveCard).toHaveBeenCalledWith(1, { cardId: 70 });
+    expect(game.resolveCard).toHaveBeenCalledWith(1, { cardId: 70 }, expect.anything());
   });
 
   it('hides Resolve when the game does not automate card effects', () => {

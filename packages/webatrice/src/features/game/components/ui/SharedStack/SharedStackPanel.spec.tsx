@@ -157,7 +157,7 @@ describe('SharedStackPanel', () => {
     expect(cardEl(COUNTERSPELL.id, 'stack')).toHaveAttribute('data-card-owner', '2');
 
     fireEvent.click(screen.getByTestId('stack-resolve'));
-    await waitFor(() => expect(game.resolveCard).toHaveBeenCalledWith(1, { cardId: WRATH.id }));
+    await waitFor(() => expect(game.resolveCard).toHaveBeenCalledWith(1, { cardId: WRATH.id }, expect.anything()));
     expect(game.moveCard).not.toHaveBeenCalled();
   });
 
@@ -198,7 +198,7 @@ describe('SharedStackPanel', () => {
 
     fireEvent.click(screen.getByTestId('stack-resolve'));
     await waitFor(() => expect(game.resolveCard).toHaveBeenCalledTimes(1));
-    expect(game.resolveCard).toHaveBeenLastCalledWith(1, { cardId: aura.id });
+    expect(game.resolveCard).toHaveBeenLastCalledWith(1, { cardId: aura.id }, expect.anything());
     expect(game.moveCard).not.toHaveBeenCalled();
 
     fireEvent.doubleClick(cardEl(aura.id, 'stack'));
@@ -247,7 +247,7 @@ describe('SharedStackPanel', () => {
     await act(async () => {});
 
     fireEvent.click(screen.getByTestId('stack-resolve'));
-    await waitFor(() => expect(game.resolveCard).toHaveBeenCalledWith(1, { cardId: backAuraCast.id }));
+    await waitFor(() => expect(game.resolveCard).toHaveBeenCalledWith(1, { cardId: backAuraCast.id }, expect.anything()));
     expect(game.moveCard).not.toHaveBeenCalled();
 
     fireEvent.click(cardEl(frontCast.id, 'stack'));
@@ -302,7 +302,7 @@ describe('SharedStackPanel', () => {
     ])('resolves the %s spell face on the server and moves nothing itself', async (_label, meta, face) => {
       const game = await stackOf(meta, [face]);
       fireEvent.click(screen.getByTestId('stack-resolve'));
-      await waitFor(() => expect(game.resolveCard).toHaveBeenCalledWith(1, { cardId: 90 }));
+      await waitFor(() => expect(game.resolveCard).toHaveBeenCalledWith(1, { cardId: 90 }, expect.anything()));
       expect(game.moveCard).not.toHaveBeenCalled();
     });
 
@@ -331,14 +331,14 @@ describe('SharedStackPanel', () => {
     it('resolves a copy of the Adventure spell on the server', async () => {
       const game = await stackOf(KNIGHT, ['Dread Whispers'], { over: { destroyOnZoneChange: true } });
       fireEvent.click(screen.getByTestId('stack-resolve'));
-      await waitFor(() => expect(game.resolveCard).toHaveBeenCalledWith(1, { cardId: 90 }));
+      await waitFor(() => expect(game.resolveCard).toHaveBeenCalledWith(1, { cardId: 90 }, expect.anything()));
       expect(game.moveCard).not.toHaveBeenCalled();
     });
 
     it('routes two stack objects of one card each by its own face', async () => {
       const game = await stackOf(KNIGHT, ['Mosswood Dreadknight', 'Dread Whispers']);
       fireEvent.doubleClick(cardEl(91, 'stack'));
-      await waitFor(() => expect(game.resolveCard).toHaveBeenCalledWith(1, { cardId: 91 }));
+      await waitFor(() => expect(game.resolveCard).toHaveBeenCalledWith(1, { cardId: 91 }, expect.anything()));
       expect(game.moveCard).not.toHaveBeenCalled();
       fireEvent.doubleClick(cardEl(90, 'stack'));
       await waitFor(() => expect(game.moveCard).toHaveBeenCalledTimes(1));
@@ -376,7 +376,7 @@ describe('SharedStackPanel', () => {
     await act(async () => {});
 
     fireEvent.click(screen.getByTestId('stack-resolve'));
-    await waitFor(() => expect(game.resolveCard).toHaveBeenCalledWith(1, { cardId: 77 }));
+    await waitFor(() => expect(game.resolveCard).toHaveBeenCalledWith(1, { cardId: 77 }, expect.anything()));
     expect(game.moveCard).not.toHaveBeenCalled();
   });
 
@@ -398,7 +398,7 @@ describe('SharedStackPanel', () => {
     await act(async () => {});
 
     fireEvent.click(screen.getByTestId('stack-resolve'));
-    await waitFor(() => expect(game.resolveCard).toHaveBeenCalledWith(1, { cardId: 78 }));
+    await waitFor(() => expect(game.resolveCard).toHaveBeenCalledWith(1, { cardId: 78 }, expect.anything()));
     expect(game.moveCard).not.toHaveBeenCalled();
   });
 
@@ -425,22 +425,108 @@ describe('SharedStackPanel', () => {
     expect(screen.getByTestId('shared-stack').getAttribute('aria-label')).toContain('30');
 
     fireEvent.click(screen.getByTestId('stack-resolve'));
-    await waitFor(() => expect(game.resolveCard).toHaveBeenLastCalledWith(1, { cardId: 90 }));
+    await waitFor(() => expect(game.resolveCard).toHaveBeenLastCalledWith(1, { cardId: 90 }, expect.anything()));
 
     fireEvent.click(screen.getByTestId('stack-group-resolve-n'));
-    await waitFor(() => expect(game.resolveCard).toHaveBeenLastCalledWith(1, { cardId: 90, count: 5 }));
+    await waitFor(() => expect(game.resolveCard).toHaveBeenLastCalledWith(1, { cardId: 90, count: 5 }, expect.anything()));
 
     fireEvent.change(screen.getByTestId('stack-group-batch'), { target: { value: '99' } });
     fireEvent.click(screen.getByTestId('stack-group-resolve-n'));
-    await waitFor(() => expect(game.resolveCard).toHaveBeenLastCalledWith(1, { cardId: 90, count: 30 }));
+    await waitFor(() => expect(game.resolveCard).toHaveBeenLastCalledWith(1, { cardId: 90, count: 30 }, expect.anything()));
 
     fireEvent.click(screen.getByTestId('stack-group-resolve-all'));
-    await waitFor(() => expect(game.resolveCard).toHaveBeenLastCalledWith(1, { cardId: 90, count: 0 }));
+    await waitFor(() => expect(game.resolveCard).toHaveBeenLastCalledWith(1, { cardId: 90, count: 0 }, expect.anything()));
 
     expect(screen.queryByTestId('stack-group-detail')).toBeNull();
     fireEvent.click(screen.getByTestId('stack-group-expand'));
     expect(screen.getByTestId('stack-group-detail').textContent).toContain('Treasure watcher');
     expect(screen.getByTestId('stack-group-detail').textContent).toContain('create a Treasure.');
+  });
+
+  describe('while a resolve request is on its way', () => {
+    const GROUP = makeCard({
+      id: 90,
+      name: 'Treasure watcher',
+      destroyOnZoneChange: true,
+      offerCount: 30,
+      annotation: 'Trigger: create a Treasure. x30',
+    });
+    const OTHER = makeCard({
+      id: 91,
+      name: 'Soulherder',
+      destroyOnZoneChange: true,
+      annotation: 'Trigger: return a creature.',
+    });
+
+    const renderUnanswered = async (stack = [GROUP]) => {
+      const { game } = renderStack({
+        localPlayerId: 1,
+        automateCardEffects: true,
+        seats: [{ playerId: 1, name: 'Alex', stack }],
+      });
+      vi.mocked(game.resolveCard).mockImplementation(() => {});
+      await act(async () => {});
+      return game;
+    };
+
+    const press = async (el: HTMLElement) => {
+      await act(async () => {
+        fireEvent.click(el);
+      });
+    };
+
+    it('ignores a second press of Resolve and a double-click on the card, then takes the next one', async () => {
+      const game = await renderUnanswered();
+      await press(screen.getByTestId('stack-resolve'));
+      await press(screen.getByTestId('stack-resolve'));
+      await act(async () => {
+        fireEvent.doubleClick(cardEl(90, 'stack'));
+      });
+      expect(game.resolveCard).toHaveBeenCalledTimes(1);
+
+      vi.mocked(game.resolveCard).mock.calls[0][2]?.onSuccess?.();
+      await press(screen.getByTestId('stack-resolve'));
+      expect(game.resolveCard).toHaveBeenCalledTimes(2);
+    });
+
+    it('still sends a deliberate "resolve all", once', async () => {
+      const game = await renderUnanswered();
+      await press(screen.getByTestId('stack-resolve'));
+      await press(screen.getByTestId('stack-group-resolve-all'));
+      await press(screen.getByTestId('stack-group-resolve-all'));
+      expect(game.resolveCard).toHaveBeenCalledTimes(2);
+      expect(game.resolveCard).toHaveBeenLastCalledWith(1, { cardId: 90, count: 0 }, expect.anything());
+    });
+
+    it('ignores a repeat in the trigger list but resolves another trigger straight away', async () => {
+      const game = await renderUnanswered([GROUP, OTHER]);
+      const [first, second] = screen.getAllByTestId('stack-trigger-resolve');
+      await press(first);
+      await press(first);
+      expect(game.resolveCard).toHaveBeenCalledTimes(1);
+      await press(second);
+      expect(game.resolveCard).toHaveBeenCalledTimes(2);
+      const ids = vi.mocked(game.resolveCard).mock.calls.map(([, params]) => params.cardId);
+      expect(new Set(ids)).toEqual(new Set([90, 91]));
+    });
+
+    it('ignores a second press while the card data is still being looked up', async () => {
+      let finishLookup = () => {};
+      vi.mocked(lookupCard).mockImplementation((name: string) => new Promise((resolve) => {
+        const previous = finishLookup;
+        finishLookup = () => {
+          previous();
+          resolve(found(name, 'Creature'));
+        };
+      }));
+      const game = await renderUnanswered();
+      vi.mocked(game.resolveCard).mockImplementation((_gameId, _params, options) => options?.onSuccess?.());
+      await press(screen.getByTestId('stack-resolve'));
+      await press(screen.getByTestId('stack-resolve'));
+      expect(game.resolveCard).not.toHaveBeenCalled();
+      await act(async () => finishLookup());
+      expect(game.resolveCard).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('shows a plain trigger badge and a merge button, but no group count or resolve controls, for a single offer', async () => {
@@ -741,7 +827,7 @@ describe('SharedStackPanel', () => {
     expect(screen.getByTestId('stack-resolve')).toHaveTextContent('Resolve Arcane Denial');
 
     fireEvent.click(screen.getByTestId('stack-resolve'));
-    await waitFor(() => expect(game.resolveCard).toHaveBeenCalledWith(1, { cardId: arcaneDenial.id }));
+    await waitFor(() => expect(game.resolveCard).toHaveBeenCalledWith(1, { cardId: arcaneDenial.id }, expect.anything()));
   });
 
   it('resets selection back to the new top spell when a counterspell is cast onto the stack', async () => {
@@ -776,7 +862,7 @@ describe('SharedStackPanel', () => {
     expect(cardEl(beastWithin.id, 'stack')).toHaveAttribute('aria-selected', 'false');
 
     fireEvent.click(screen.getByTestId('stack-resolve'));
-    await waitFor(() => expect(game.resolveCard).toHaveBeenCalledWith(1, { cardId: arcaneDenial.id }));
+    await waitFor(() => expect(game.resolveCard).toHaveBeenCalledWith(1, { cardId: arcaneDenial.id }, expect.anything()));
   });
 
   describe('simultaneous trigger list', () => {
@@ -804,7 +890,7 @@ describe('SharedStackPanel', () => {
 
       // The buried first item, not the top of the stack.
       fireEvent.click(rows[0].querySelector('[data-testid="stack-trigger-resolve"]') as HTMLElement);
-      await waitFor(() => expect(game.resolveCard).toHaveBeenCalledWith(1, { cardId: 81 }));
+      await waitFor(() => expect(game.resolveCard).toHaveBeenCalledWith(1, { cardId: 81 }, expect.anything()));
       expect(game.resolveCard).toHaveBeenCalledTimes(1);
     });
 

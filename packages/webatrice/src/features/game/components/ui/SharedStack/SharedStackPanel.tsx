@@ -499,6 +499,7 @@ export default function SharedStackPanel() {
   const panelRef = useRef<HTMLElement | null>(null);
   const dragOffsetRef = useRef<{ x: number; y: number } | null>(null);
   const mountedRef = useRef(true);
+  const resolveLookupsRef = useRef(new Set<string>());
 
   useEffect(() => {
     if (!draggingPanel) {
@@ -633,7 +634,17 @@ export default function SharedStackPanel() {
     }
     let meta = metaByName.get(item.card.name);
     if (!meta && item.card.name) {
-      meta = seatCardMetaFromLookup(await lookupCard(item.card.name));
+      // A second press during the lookup would send its own request once the lookup is done.
+      const lookupKey = `${item.key}:${count ?? 1}`;
+      if (resolveLookupsRef.current.has(lookupKey)) {
+        return;
+      }
+      resolveLookupsRef.current.add(lookupKey);
+      try {
+        meta = seatCardMetaFromLookup(await lookupCard(item.card.name));
+      } finally {
+        resolveLookupsRef.current.delete(lookupKey);
+      }
       if (!mountedRef.current) {
         return;
       }
