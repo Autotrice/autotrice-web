@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 
-export const APP_TITLE = 'Webatrice';
+export const APP_TITLE = 'Autotrice';
 
 export function useDocumentTitle(title: string | null): void {
   useEffect(() => {
