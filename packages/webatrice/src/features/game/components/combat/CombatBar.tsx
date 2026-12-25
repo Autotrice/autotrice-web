@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { ChevronDown, ChevronUp, Shield, Swords, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -6,7 +6,13 @@ import { games, Phase } from '@autotrice/data';
 import { useAppSelector } from '@app/store';
 import { cx } from '@app/utils';
 
-import { setArmedDefender, setBlockPick } from '../../hooks/combatPickStore';
+import {
+  getArmedDefender,
+  getBlockPick,
+  setArmedDefender,
+  setBlockPick,
+  subscribeArmedDefender,
+} from '../../hooks/combatPickStore';
 import { useCombat } from '../../hooks/useCombat';
 import AttackSummary from './AttackSummary';
 import BlockPanel from './BlockPanel';
@@ -65,6 +71,8 @@ export default function CombatBar({ inline = false }: { inline?: boolean }) {
   );
   const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null);
   const [collapsed, setCollapsed] = useState(false);
+  const armed = useSyncExternalStore(subscribeArmedDefender, () => getArmedDefender(gameId));
+  const blockPick = useSyncExternalStore(subscribeArmedDefender, () => getBlockPick(gameId));
   const detailId = useId();
   const toggleRef = useRef<HTMLButtonElement | null>(null);
   const restoreFocusRef = useRef(false);
@@ -94,6 +102,14 @@ export default function CombatBar({ inline = false }: { inline?: boolean }) {
     }
     prevRefusalRef.current = refusal;
   }, [refusal]);
+
+  // A pick can start from outside the bar (the selected permanent's action bar): open it, so a pick that
+  // takes board clicks is never hidden (#773). Collapsing clears both picks, so it does not reopen itself.
+  useEffect(() => {
+    if (armed || blockPick) {
+      setCollapsed(false);
+    }
+  }, [armed, blockPick]);
 
   // Keep keyboard focus on the toggle button across the expand/collapse swap.
   useEffect(() => {
