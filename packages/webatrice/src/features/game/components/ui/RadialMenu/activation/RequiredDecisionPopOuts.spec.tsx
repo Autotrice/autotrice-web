@@ -191,44 +191,46 @@ describe('required decision pop-outs', () => {
       expect(screen.getByRole('menu')).toBeInTheDocument();
     });
 
-    it('a left click on a card with a pop-out of its own does nothing while it is up (no tap)', () => {
+    /** A land with two colours, so a click on it has something to ask. */
+    function registerLand(bridge: { current: RadialGestures | null }, cardId: number) {
+      act(() => {
+        bridge.current!.registry.register({
+          options: (card) => (card.cardId === cardId ? [{ id: 'W', label: 'W', icon: null }, { id: 'U', label: 'U', icon: null }] : null),
+          onCommit: vi.fn(),
+        });
+      });
+    }
+
+    it('gives way to the pop-out of another card, waits on the rail, then comes back', async () => {
       addCard('table', 9);
       const land = addCard('table', 3);
       const { bridge } = setup({ sagaSacrifices: [SAGA] });
-      const onCommit = vi.fn();
-      act(() => {
-        bridge.current!.registry.register({
-          options: (card) => (card.cardId === 3 ? [{ id: 'W', label: 'W', icon: null }, { id: 'U', label: 'U', icon: null }] : null),
-          onCommit,
-        });
-      });
+      registerLand(bridge, 3);
       let claimed = false;
       act(() => {
         claimed = bridge.current!.claimCardClick({ target: land, clientX: 350, clientY: 350 });
       });
       expect(claimed).toBe(true);
-      expect(onCommit).not.toHaveBeenCalled();
-      expect(screen.getByTestId('radial-menu-step-caption')).toHaveTextContent('The Bath Song');
-      // A card with no pop-out of its own still taps on a click.
+      expect(screen.getByRole('menuitem', { name: 'W' })).toBeInTheDocument();
+      await waitFor(() => expect(screen.queryByTestId('radial-menu-step-caption')).not.toBeInTheDocument());
+      expect(screen.getByTestId('saga-sacrifice')).toBeInTheDocument();
+
+      act(() => {
+        bridge.current!.controller.cancel();
+      });
+      await waitFor(() => expect(screen.getByTestId('radial-menu-step-caption')).toHaveTextContent('The Bath Song'));
+      await waitFor(() => expect(screen.queryByTestId('saga-sacrifice')).not.toBeInTheDocument());
+    });
+
+    it('leaves a click on a card with nothing to ask to the board', () => {
+      addCard('table', 9);
       const creature = addCard('table', 4);
+      const { bridge } = setup({ sagaSacrifices: [SAGA] });
+      let claimed = true;
       act(() => {
         claimed = bridge.current!.claimCardClick({ target: creature, clientX: 350, clientY: 350 });
       });
       expect(claimed).toBe(false);
-    });
-
-    it('is not replaced or closed by a gesture on another card', () => {
-      addCard('table', 9);
-      const { bridge } = setup({ sagaSacrifices: [SAGA] });
-      let opened = true;
-      act(() => {
-        opened = bridge.current!.controller.open({ playerId: 1, zone: 'table', cardId: 3 }, { left: 0, top: 0, width: 50, height: 50 }, {
-          initial: { options: [{ id: 'x', label: 'Other', icon: null }] },
-        });
-        bridge.current!.controller.cancel();
-      });
-      expect(opened).toBe(false);
-      expect(screen.getAllByRole('menu')).toHaveLength(1);
       expect(screen.getByTestId('radial-menu-step-caption')).toHaveTextContent('The Bath Song');
     });
   });
@@ -314,6 +316,39 @@ describe('required decision pop-outs', () => {
         store.dispatch(games.Actions.sagaSacrificeDismissed({ gameId: 1, cardId: 9 }));
       });
       await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
+    });
+  });
+
+  describe('when the board moves under it', () => {
+    const moveTo = (el: HTMLElement, left: number) => {
+      el.getBoundingClientRect = () => ({
+        left, top: 300, width: 100, height: 140, right: left + 100, bottom: 440, x: left, y: 300, toJSON: () => ({}),
+      });
+    };
+    const ringLeft = () => screen.getByTestId('radial-menu-dim').style.left;
+
+    it('follows the Saga when a container scrolls', async () => {
+      // The periodic check never fires here: the scroll itself moves the pop-out.
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      try {
+        const card = addCard('table', 9);
+        setup({ sagaSacrifices: [SAGA] });
+        expect(ringLeft()).toBe('298px');
+        moveTo(card, 500);
+        act(() => {
+          fireEvent.scroll(document.body);
+        });
+        await waitFor(() => expect(ringLeft()).toBe('498px'));
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('follows the Saga when a reflow moves it without resizing it', async () => {
+      const card = addCard('table', 9);
+      setup({ sagaSacrifices: [SAGA] });
+      moveTo(card, 500);
+      await waitFor(() => expect(ringLeft()).toBe('498px'));
     });
   });
 
@@ -409,7 +444,27 @@ describe('board pick keyboard and contextmenu', () => {
       </MotionConfig>,
       { preloadedState, webClient },
     );
+    return bridge;
   }
+
+  it('a seat question, unlike a Saga one, is not replaced by the pop-out of another card', () => {
+    addCard('table', 9);
+    const bridge = setupBoardPick({
+      key: 'seat:9',
+      card: { playerId: 1, zone: 'table', cardId: 9 },
+      step: { caption: 'Pick a colour', options: [{ id: 'W', label: 'W', icon: null }] },
+      answer: vi.fn(),
+      boardPlayerId: 1,
+    });
+    let opened = true;
+    act(() => {
+      opened = bridge.current!.controller.open({ playerId: 1, zone: 'table', cardId: 3 }, { left: 0, top: 0, width: 50, height: 50 }, {
+        initial: { options: [{ id: 'x', label: 'Other', icon: null }] },
+      });
+    });
+    expect(opened).toBe(false);
+    expect(screen.getByTestId('radial-menu-step-caption')).toHaveTextContent('Pick a colour');
+  });
 
   /** Build a SeatDecision with boardPick for card `cardId` on the local player's table. */
   function makeBoardPickDecision(

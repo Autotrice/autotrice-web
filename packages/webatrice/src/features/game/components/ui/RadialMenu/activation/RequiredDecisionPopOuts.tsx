@@ -54,6 +54,8 @@ interface Shown {
 
 /** How long an answered decision stays off the rail before it may come back (the command failed if it is still pending). */
 const ANSWER_GRACE_MS = 3000;
+/** How often a shown Saga pop-out checks that its card has not moved (no event reports a plain reflow). */
+const FOLLOW_INTERVAL_MS = 250;
 
 /**
  * The card's element on this board: connected, laid out (a hidden copy has no size), not inside a pop-out, and
@@ -242,8 +244,13 @@ function RequiredDecisionPopOuts({ store, seatStore = null, open, dismiss, busy 
   }, [store, showingKey, held]);
 
   useEffect(() => {
-    // A menu the player opened is never interrupted: the question stays on the rail until it closes.
-    if (busy && !shownRef.current) {
+    // A menu the player opened is never interrupted: the question stays on the rail until it closes. One that replaced
+    // a yielding question (a Saga's) sends that question back to the rail.
+    if (busy) {
+      shownRef.current = null;
+      setShowingKey(null);
+      setAnchorElement(null);
+      setBoardItems(null);
       return undefined;
     }
     let target: { decision: Decision; element: Element } | null = null;
@@ -311,6 +318,8 @@ function RequiredDecisionPopOuts({ store, seatStore = null, open, dismiss, busy 
     const opened = open(decision.card, rect, {
       initial,
       required: true,
+      // A Saga's question must not block play that is still allowed: another card's pop-out replaces it.
+      yields: !decision.seat,
       takeFocus: false,
       onPick: (option: RadialOption) => {
         shownRef.current = null;
@@ -496,6 +505,27 @@ function RequiredDecisionPopOuts({ store, seatStore = null, open, dismiss, busy 
     observer.observe(anchorElement);
     return () => observer.disconnect();
   }, [anchorElement]);
+
+  // A Saga's card can move without being resized (a scroll, a reflow, a layout animation): the pop-out follows it.
+  // Seat questions are left alone: looking theirs up again may scroll the card back into view.
+  const followed = shownSeat ? null : anchorElement;
+  useEffect(() => {
+    if (!followed) {
+      return undefined;
+    }
+    const check = () => {
+      const current = shownRef.current;
+      if (current && (!followed.isConnected || !sameRect(current.rect, rectOf(followed)))) {
+        bumpLayout();
+      }
+    };
+    window.addEventListener('scroll', check, { capture: true, passive: true });
+    const timer = setInterval(check, FOLLOW_INTERVAL_MS);
+    return () => {
+      window.removeEventListener('scroll', check, { capture: true });
+      clearInterval(timer);
+    };
+  }, [followed]);
 
   // Leaving the game closes the pop-out and gives the rail its items back.
   useEffect(() => () => {
