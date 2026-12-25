@@ -110,7 +110,8 @@ export function createMockWebClient() {
         moveCard: vi.fn(),
         moveCardAndShuffle: vi.fn(),
         queryValidTargets: vi.fn(),
-        resolveCard: vi.fn(),
+        // Answers at once: a resolve control ignores repeats until the server has answered.
+        resolveCard: vi.fn((_gameId: number, _params: unknown, options?: { onSuccess?: () => void }) => options?.onSuccess?.()),
         payCost: vi.fn(),
         activateAbility: vi.fn(),
         tapForMana: vi.fn(),

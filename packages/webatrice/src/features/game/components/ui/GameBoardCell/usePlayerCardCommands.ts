@@ -19,6 +19,7 @@ import { useGameCommandFailure } from '../../../hooks/useGameCommandFailure';
 import { useGameId } from '../GameIdContext';
 import { useGameReadOnly } from '../GameReadOnlyContext';
 import type { PlayerCardCommands } from '../PlayerBoard/playerBoard.types';
+import { sendResolveOnce } from './sendResolveOnce';
 
 export function usePlayerCardCommands(playerId: number, isLocal: boolean): PlayerCardCommands | undefined {
   const gameId = useGameId();
@@ -79,7 +80,7 @@ export function usePlayerCardCommands(playerId: number, isLocal: boolean): Playe
 
     const commands: PlayerCardCommands = {
       setTapped,
-      resolve: (cardId) => game.resolveCard(gameId, { cardId }),
+      resolve: (cardId) => sendResolveOnce(game, gameId, cardId),
       undoResolve: () => game.undoResolve(gameId),
       untapAll: () => {
         const zone = games.Selectors.getZone(store.getState(), gameId, playerId, ZoneName.TABLE);

@@ -376,7 +376,15 @@ describe('Game commands — delegate to WebClient.instance.protobuf.sendGameComm
   it('resolveCard sends Command_ResolveCard', () => {
     resolveCard(gameId, { cardId: 9 });
     expect(WebClient.instance.protobuf.sendGameCommand).toHaveBeenCalledWith(
-      gameId, Command_ResolveCard_ext, expect.objectContaining({ cardId: 9 })
+      gameId, Command_ResolveCard_ext, expect.objectContaining({ cardId: 9 }), undefined
+    );
+  });
+
+  it('resolveCard passes its callbacks on', () => {
+    const options = { onSuccess: vi.fn(), onError: vi.fn() };
+    resolveCard(gameId, { cardId: 9, count: 0 }, options);
+    expect(WebClient.instance.protobuf.sendGameCommand).toHaveBeenCalledWith(
+      gameId, Command_ResolveCard_ext, expect.objectContaining({ cardId: 9, count: 0 }), options
     );
   });
 
