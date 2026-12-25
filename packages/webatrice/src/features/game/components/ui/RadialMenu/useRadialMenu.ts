@@ -257,7 +257,7 @@ export function useRadialMenu<TCard>({
   }, [write]);
 
   const open = useCallback((card: TCard, anchor: RadialRect, openOptions: RadialOpenOptions = {}) => {
-    if (sessionRef.current?.required && !openOptions.required) {
+    if (sessionRef.current?.required && !sessionRef.current.yields && !openOptions.required) {
       return false;
     }
     const offer = openOptions.initial ?? callbacksRef.current.provider(card);
@@ -310,6 +310,7 @@ export function useRadialMenu<TCard>({
       armed: false,
       takeFocus: openOptions.takeFocus ?? true,
       required: openOptions.required ?? false,
+      yields: openOptions.yields ?? false,
       onPick: openOptions.onPick ?? null,
       returnFocus,
     });

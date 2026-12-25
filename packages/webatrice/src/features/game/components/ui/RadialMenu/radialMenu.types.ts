@@ -87,6 +87,8 @@ export interface RadialOpenOptions {
    * cancel leave it showing; only `dismiss` (or a pick) closes it. It never shows a Back button of its own.
    */
   required?: boolean;
+  /** A required answer that another menu may still replace; its owner asks it again afterwards. */
+  yields?: boolean;
   /** Receives the pick instead of the controller's `onCommit` (a required answer has no gesture source to ask). */
   onPick?: (option: RadialOption) => RadialCommitResult;
 }
@@ -134,6 +136,8 @@ export interface RadialMenuSession<TCard> {
   takeFocus: boolean;
   /** Opened as a required answer; see `RadialOpenOptions.required`. */
   required: boolean;
+  /** See `RadialOpenOptions.yields`. */
+  yields: boolean;
   /** Handles a pick in place of the controller's `onCommit`, or null. */
   onPick: ((option: RadialOption) => RadialCommitResult) | null;
   /** Focus goes back here when the menu closes: what had focus before the first of a run of opens. */
