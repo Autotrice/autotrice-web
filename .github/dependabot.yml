@@ -2,14 +2,20 @@ version: 2
 updates:
   - package-ecosystem: github-actions
     directory: "/"
+    target-branch: develop
     schedule:
       interval: weekly
     groups:
       all-actions:
         patterns: ["*"]
+    ignore:
+      # v2 needs Changesets CLI v3 and renames inputs and outputs release.yml uses; the repo is on CLI v2.
+      - dependency-name: "changesets/action"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: npm
     directory: "/"
+    target-branch: develop
     schedule:
       interval: weekly
     groups:
