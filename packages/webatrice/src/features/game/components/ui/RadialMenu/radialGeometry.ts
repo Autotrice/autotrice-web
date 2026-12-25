@@ -121,10 +121,54 @@ export function optionRect(option: RadialOrbLayout, sizing: Pick<RadialSizing, '
   return { left: option.x - halfWidth, top: option.y - halfHeight, width: halfWidth * 2, height: halfHeight * 2 };
 }
 
+const intersects = (a: RadialRect, b: RadialRect) =>
+  a.left < rectRight(b) && b.left < rectRight(a) && a.top < rectBottom(b) && b.top < rectBottom(a);
+
+/**
+ * On a board too narrow to hold the chip column beside the card, the column is pulled in over the arc of round
+ * options and hides some of them. The arc then moves clear of the column, away from the card: the column stays where
+ * it is, near the card and off the bottom of the board, where the stack panel is. An arc with no room to move leaves
+ * the column to go above or below it instead; with room for neither, both stay.
+ */
+function clearRoundOptions(
+  options: RadialOrbLayout[],
+  round: readonly number[],
+  chips: readonly number[],
+  arcAbove: boolean,
+  bounds: RadialRect,
+  sizing: RadialSizing,
+): void {
+  if (round.length === 0) {
+    return;
+  }
+  const orbs = round.map((index) => optionRect(options[index], sizing));
+  const boxes = chips.map((index) => optionRect(options[index], sizing));
+  if (!boxes.some((box) => orbs.some((orb) => intersects(box, orb)))) {
+    return;
+  }
+  const arc = unionOf(orbs);
+  const column = unionOf(boxes);
+  const fits = (rect: RadialRect, top: number) =>
+    top >= bounds.top + sizing.viewportMargin && top + rect.height <= rectBottom(bounds) - sizing.viewportMargin;
+  const move = (indexes: readonly number[], dy: number) => indexes.forEach((index) => {
+    options[index].y += dy;
+  });
+  const arcTop = arcAbove ? column.top - CHIP_GAP - arc.height : rectBottom(column) + CHIP_GAP;
+  if (fits(arc, arcTop)) {
+    move(round, arcTop - arc.top);
+    return;
+  }
+  const columnTop = [arc.top - CHIP_GAP - column.height, rectBottom(arc) + CHIP_GAP].find((top) => fits(column, top));
+  if (columnTop !== undefined) {
+    move(chips, columnTop - column.top);
+  }
+}
+
 /**
  * Where the options go around the card. Round options (`wide[i]` false) sit on a shallow arc above the card, or
  * below it when there is no room above; chips (`wide[i]` true) stack in a column to the right of the card, or to
- * the left when there is no room on the right. A side without room flips; nothing is ever squeezed. Everything is
+ * the left when there is no room on the right. A side without room flips; nothing is ever squeezed. A column that
+ * would cover round options is cleared of them (see `clearRoundOptions`). Everything is
  * kept inside `bounds` (the play area) as far as it fits there.
  */
 export function layoutArcMenu(
@@ -187,6 +231,7 @@ export function layoutArcMenu(
         side,
       };
     });
+    clearRoundOptions(options, round, chips, arcAbove, bounds, sizing);
   }
 
   return { center, options, arcAbove, chipSide };
@@ -295,7 +340,9 @@ export function layoutStepChrome(
     const floor = bounds.top + margin + height;
     let bottom = Math.max(wantBottom, floor);
     let below = false;
-    if (wantBottom < floor) {
+    // Short of room only for the highlighted label under it, the caption still sits above the arc: below the card it
+    // would cover the bottom of the board, where the stack panel's Resolve is.
+    if (wantBottom < floor && floor > box.top - 8) {
       // No room above: try under the card and all options (plus the highlighted label's room under a lower arc).
       const all = unionOf([...layout.options.map((option) => optionRect(option, sizing)), anchor]);
       const top = rectBottom(all) + (hasArc && !layout.arcAbove ? ORB_LABEL_ROOM + 6 : 8);
