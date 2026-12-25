@@ -1,10 +1,14 @@
 import { useMemo } from 'react';
+import { useStore } from 'react-redux';
 
-import type { Enriched } from '@autotrice/data';
+import { games, type Enriched } from '@autotrice/data';
 import { useWebClient } from '@autotrice/data/react';
 import { ZoneName } from '@autotrice/sockatrice';
 import type { Command_SetDesignation_Designation, MoveCardParams } from '@autotrice/sockatrice/generated';
 
+import type { RootState } from '@app/store';
+
+import { quickUndoTarget } from '../../UndoHistory/quickUndoTarget';
 import { useGameId } from '../GameIdContext';
 
 // The command zone's wire name. Servatrice creates it only in Commander-rules games, so it
@@ -52,12 +56,21 @@ export function useCommanderCommands(localPlayerId: number | undefined): Command
 export function useUndoResolveCommand(): (() => void) | undefined {
   const gameId = useGameId();
   const webClient = useWebClient();
+  const store = useStore<RootState>();
   return useMemo(() => {
     if (gameId == null) {
       return undefined;
     }
-    return () => webClient.request.game.undoResolve(gameId);
-  }, [gameId, webClient]);
+    return () => {
+      const { toRecordId } = quickUndoTarget(games.Selectors.getResolveHistory(store.getState(), gameId));
+      // A plain undo sends no record id, as before.
+      if (toRecordId === undefined) {
+        webClient.request.game.undoResolve(gameId);
+      } else {
+        webClient.request.game.undoResolve(gameId, toRecordId);
+      }
+    };
+  }, [gameId, webClient, store]);
 }
 
 export interface SharedStackCommands {

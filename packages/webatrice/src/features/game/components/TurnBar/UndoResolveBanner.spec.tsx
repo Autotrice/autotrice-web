@@ -1,6 +1,6 @@
 import { create } from '@bufbuild/protobuf';
 import { act, fireEvent, screen } from '@testing-library/react';
-import { games } from '@autotrice/data';
+import { games, type Enriched } from '@autotrice/data';
 import { Event_GameLogNotice_NoticeType, Event_GameLogNoticeSchema } from '@autotrice/sockatrice/generated';
 
 import { createMockWebClient, renderWithProviders } from '../../../../__test-utils__';
@@ -23,6 +23,7 @@ function renderBanner(options: {
   judge?: boolean;
   lastResolve?: { cardName: string; playerId: number; partialWarning?: string } | undefined;
   partialReminder?: { cardName: string; playerId: number; warning: string } | undefined;
+  resolveHistory?: Enriched.ResolveHistoryEntry[];
 } = {}) {
   const {
     automateCardEffects = true,
@@ -39,6 +40,7 @@ function renderBanner(options: {
   game.info.automateCardEffects = automateCardEffects;
   game.players[1].properties.conceded = localConceded;
   game.lastResolve = lastResolve;
+  game.resolveHistory = options.resolveHistory ?? [];
   // The reducer sets the reminder together with a partial lastResolve.
   game.partialReminder = partialReminder
     ?? (lastResolve?.partialWarning
@@ -76,6 +78,16 @@ describe('UndoResolveBanner', () => {
     expect(screen.getByTestId('undo-resolve')).toHaveTextContent('Undo resolve: Test Bargain');
     fireEvent.click(screen.getByTestId('undo-resolve'));
     expect(second.game.undoResolve).toHaveBeenCalledWith(1);
+  });
+
+  it('undoes the spell together with the deaths it caused when state-based entries follow it', () => {
+    const entry = (id: number, kind: Enriched.ResolveHistoryEntry['kind']): Enriched.ResolveHistoryEntry => ({
+      id, label: kind, kind, controllerPlayerId: 1, turn: 5, phase: 4, activePlayerId: 1, groupId: 0, groupSize: 1,
+      isStep: false,
+    });
+    const { game } = renderBanner({ resolveHistory: [entry(1, 'action'), entry(2, 'spell'), entry(3, 'stateBased')] });
+    fireEvent.click(screen.getByTestId('undo-resolve'));
+    expect(game.undoResolve).toHaveBeenCalledWith(1, 2);
   });
 
   it('dismisses the banner locally without calling undoResolve', () => {
