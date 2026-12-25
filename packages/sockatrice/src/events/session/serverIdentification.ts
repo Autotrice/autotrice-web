@@ -36,7 +36,7 @@ export async function serverIdentification(info: Event_ServerIdentification): Pr
   // Admins may seat test players ([game] allow_test_players, Autotrice/autotrice#2325); off unless announced.
   const supportsTestPlayers = info.supportsTestPlayers ?? false;
   // The flower a released server is named after; empty for any other build.
-  const codename = info.serverCodename ?? '';
+  const codename = info.serverCodename;
   const response = WebClient.instance.response;
 
   if (protocolVersion !== WebClient.instance.protocolVersion) {
