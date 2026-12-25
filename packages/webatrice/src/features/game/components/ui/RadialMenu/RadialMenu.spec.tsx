@@ -252,7 +252,7 @@ describe('RadialMenu', () => {
   });
 
   it('stays open when the press moves focus back to the card', () => {
-    const { onCommit } = setup();
+    setup();
     open();
     act(() => screen.getByRole('button', { name: 'outside' }).focus());
     expect(controller.session).not.toBeNull();
