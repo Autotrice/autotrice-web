@@ -3,7 +3,7 @@ import { vi } from 'vitest';
 vi.mock('./client', () => ({ fetchCardById: vi.fn() }));
 
 import { fetchCardById } from './client';
-import { parseArtCropUrl, peekArtist, requestArtist, resetArtistsForTests } from './artistCredit';
+import { parseArtCropUrl, peekArtist, requestArtist, resetArtistsForTests, subscribeArtists } from './artistCredit';
 
 const ID = '276f5cee-a501-4658-bd4d-7a044bf1ccbc';
 const fetchCard = vi.mocked(fetchCardById);
@@ -43,6 +43,16 @@ describe('requestArtist', () => {
       card_faces: [{ artist: 'Front Artist' }, { name: 'B' }] });
     expect(await requestArtist({ id: ID, face: 'front' })).toBe('Front Artist');
     expect(await requestArtist({ id: ID, face: 'back' })).toBe('Card Artist');
+  });
+
+  it('tells subscribers once the artist can be read', async () => {
+    fetchCard.mockResolvedValue({ id: ID, name: 'X', artist: 'Jane Doe' });
+    const seen: unknown[] = [];
+    const unsubscribe = subscribeArtists(() => seen.push(peekArtist({ id: ID, face: 'front' })));
+    await requestArtist({ id: ID, face: 'front' });
+    unsubscribe();
+    await requestArtist({ id: ID, face: 'back' });
+    expect(seen).toEqual(['Jane Doe']);
   });
 
   it('resolves to null when the card is unknown or the request fails', async () => {
