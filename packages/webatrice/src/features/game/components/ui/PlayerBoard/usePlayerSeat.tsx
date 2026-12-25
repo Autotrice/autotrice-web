@@ -854,7 +854,6 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     isDragging,
     isSelf,
     landManaContext,
-    landRadialMana,
     landSearch,
     lastServerMana,
     lastToken,

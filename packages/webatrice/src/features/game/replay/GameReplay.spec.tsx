@@ -459,6 +459,18 @@ describe('GameBoard in read-only mode', () => {
     expect(allRequestSpies(webClient).filter((spy) => spy.mock.calls.length > 0)).toEqual([]);
   });
 
+  it('opens every recorded sideboard from the dock and sends no command', () => {
+    const webClient = createMockWebClient();
+    renderWithProviders(
+      <GameReadOnlyProvider value><GameBoard gameId={REPLAY_GAME_ID} /></GameReadOnlyProvider>,
+      { preloadedState: boardState(true), webClient, gameId: undefined },
+    );
+    vi.clearAllMocks();
+    fireEvent.click(screen.getByRole('button', { name: 'Sideboard' }));
+    expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(2);
+    expect(allRequestSpies(webClient).filter((spy) => spy.mock.calls.length > 0)).toEqual([]);
+  });
+
   it('keeps the deck pile non-interactive outside a replay', () => {
     const { container } = renderWithProviders(
       <GameReadOnlyProvider value><GameBoard gameId={REPLAY_GAME_ID} /></GameReadOnlyProvider>,

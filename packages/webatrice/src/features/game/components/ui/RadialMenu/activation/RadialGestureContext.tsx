@@ -116,7 +116,7 @@ export function useRegisterRadialSource(source: RadialSource | null): void {
     }
     return registry.register({
       options: (card: RadialCardRef) => sourceRef.current?.options(card) ?? null,
-      ...(offering ? { deferred: {
+      deferred: {
         applies: (card: RadialCardRef) => sourceRef.current?.deferred?.applies(card) ?? false,
         asksOnTap: (card: RadialCardRef) => sourceRef.current?.deferred?.asksOnTap?.(card) ?? true,
         get loadingLabel() {
@@ -126,7 +126,7 @@ export function useRegisterRadialSource(source: RadialSource | null): void {
         lead: (card: RadialCardRef) => sourceRef.current?.deferred?.lead?.(card) ?? [],
         fallback: (card: RadialCardRef) => sourceRef.current?.deferred?.fallback?.(card),
         onCommit: (card: RadialCardRef, option: RadialOption) => sourceRef.current?.deferred?.onCommit(card, option),
-      } } : {}),
+      },
       onCommit: (card, option) => sourceRef.current?.onCommit(card, option),
       confirmOption: (option) => sourceRef.current?.confirmOption?.(option) ?? false,
     });

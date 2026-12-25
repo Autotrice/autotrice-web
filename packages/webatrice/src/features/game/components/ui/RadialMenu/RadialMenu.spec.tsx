@@ -184,26 +184,6 @@ describe('RadialMenu', () => {
     await expectClosed();
   });
 
-  it('cancels when the gesture loses pointer capture, but not after a commit', async () => {
-    const { onCancel, onCommit } = setup();
-    const capture = document.createElement('div');
-    open(LAND, { captureElement: capture });
-    act(() => {
-      capture.dispatchEvent(new Event('lostpointercapture'));
-    });
-    expect(onCancel).toHaveBeenCalledTimes(1);
-    await expectClosed();
-
-    open(LAND, { captureElement: capture });
-    act(() => controller.move(layout.options[0]));
-    act(() => controller.commit());
-    act(() => {
-      capture.dispatchEvent(new Event('lostpointercapture'));
-    });
-    expect(onCommit).toHaveBeenCalledTimes(1);
-    expect(onCancel).toHaveBeenCalledTimes(1);
-  });
-
   it('cancels when the card leaves the battlefield', async () => {
     let present = true;
     const { onCancel, rerender, onCommit } = setup({ isCardPresent: () => present });
@@ -236,6 +216,14 @@ describe('RadialMenu', () => {
     act(() => controller.cancel());
     await expectClosed();
     expect(outside).toHaveFocus();
+  });
+
+  it('dims the board around a required answer once it is pointed out', () => {
+    setup();
+    open(LAND, { required: true });
+    expect(screen.getByTestId('radial-menu-dim')).toHaveAttribute('data-dimming', 'false');
+    act(() => controller.pointOut());
+    expect(screen.getByTestId('radial-menu-dim')).toHaveAttribute('data-dimming', 'true');
   });
 
   it('leaves focus alone when opened with takeFocus false, and Escape still cancels', async () => {

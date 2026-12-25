@@ -65,11 +65,6 @@ export type RadialOptionsProvider<TCard> = (card: TCard) => RadialOffer | null;
 /** Optional extras for `open`. */
 export interface RadialOpenOptions {
   /**
-   * The element holding pointer capture for the gesture that opened the menu. The menu cancels when
-   * it loses capture (unless a commit or cancel already closed it).
-   */
-  captureElement?: Element | null;
-  /**
    * Where the gesture started (the press point). Nothing is picked until the pointer has moved out of
    * the dead zone around it. Defaults to the anchor centre.
    */
@@ -138,6 +133,8 @@ export interface RadialMenuSession<TCard> {
   required: boolean;
   /** See `RadialOpenOptions.yields`. */
   yields: boolean;
+  /** A tap was refused because this required answer is still open: the rest of the board dims to point at it. */
+  pointedOut: boolean;
   /** Handles a pick in place of the controller's `onCommit`, or null. */
   onPick: ((option: RadialOption) => RadialCommitResult) | null;
   /** Focus goes back here when the menu closes: what had focus before the first of a run of opens. */
@@ -168,6 +165,8 @@ export interface RadialMenuController<TCard> {
    * first step. No options closes the menu (on the first step).
    */
   replaceOptions: (openId: number, options: RadialOption[]) => void;
+  /** Points at the open required answer (the board dims around its card) after a tap it holds back. */
+  pointOut: () => void;
   /** Closes whatever is showing, required or not (the question was answered elsewhere). */
   dismiss: () => void;
   /** The session as of now, before React renders it (for gesture listeners reading it between renders). */

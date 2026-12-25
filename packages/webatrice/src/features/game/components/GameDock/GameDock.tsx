@@ -24,6 +24,7 @@ import { useGameReadOnly } from '../ui/GameReadOnlyContext';
 import { useLocalIdentity } from '../../hooks/useLocalIdentity';
 import { useGameAffordances } from '../../hooks/useGameAffordances';
 import { useElementWidth } from '../../hooks/useElementWidth';
+import { useIsReplay } from '../../hooks/useIsReplay';
 import type { DockTab } from '../../hooks/useDockState';
 import { GAME_FOCUS_RING } from '../ui/focusRing';
 
@@ -53,6 +54,7 @@ export default function GameDock({ collapsed, tab, onCollapse, onSelectTab }: Ga
   const gameId = useGameId();
   const { isSpectator } = useLocalIdentity();
   const readOnly = useGameReadOnly();
+  const isReplay = useIsReplay(gameId ?? undefined);
   const { onRequestConcede, onRequestUnconcede, onRequestGameInfo, onRequestViewSideboard, onRequestLeave } = useGameDialogActions();
   const { openBugReport } = useReportIssue();
   const { canConcede, canUnconcede } = useGameAffordances(gameId ?? undefined);
@@ -296,7 +298,7 @@ export default function GameDock({ collapsed, tab, onCollapse, onSelectTab }: Ga
             {t('GameDock.rejoin')}
           </Button>
         )}
-        {!readOnly && !isSpectator && (
+        {(isReplay || (!readOnly && !isSpectator)) && (
           <Button
             size="sm"
             className="board-motion"

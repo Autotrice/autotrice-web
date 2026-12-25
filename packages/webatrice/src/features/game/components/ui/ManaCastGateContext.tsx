@@ -29,11 +29,12 @@ import {
   altCostManaFromAdvertised,
   fetchAdvertisedAltCosts,
   hasActiveKickerChoice,
+  initialKickerChoice,
   kickerManaCostsFromText,
   kickerOptionsFromText,
   kickerParams,
   withAdvertisedAltCost,
-  NO_KICKER_CHOICE,
+  offersKickerChoice,
   type KickerChoice,
   type KickerManaCosts,
   type KickerOptions,
@@ -662,8 +663,9 @@ export function useManaCastGateController({
             // paid behind the caster's back: the dialog offers the choice (default: not kicked, normal cost).
             const textOptions = faceDown ? null : kickerOptionsFromText(metaCacheRef.current.get(cardName)?.text);
             const payAuto = (kickerOptions: KickerOptions | null) => {
-              if (kickerOptions) {
-                manaCommands.payCost({ cardId: stackCardId, preview: true }, (result) => {
+              const firstChoice = initialKickerChoice(kickerOptions);
+              if (offersKickerChoice(kickerOptions)) {
+                manaCommands.payCost({ cardId: stackCardId, preview: true, ...kickerParams(firstChoice) }, (result) => {
                   if (!mountedRef.current) {
                     return;
                   }
@@ -677,7 +679,7 @@ export function useManaCastGateController({
                       plan: result.plan,
                       error: null,
                       kickerOptions,
-                      kickerChoice: NO_KICKER_CHOICE,
+                      kickerChoice: firstChoice,
                       hasX: planHasX(result.plan),
                       x: null,
                     });
@@ -687,7 +689,7 @@ export function useManaCastGateController({
                 });
                 return;
               }
-              manaCommands.payCost({ cardId: stackCardId }, (result) => {
+              manaCommands.payCost({ cardId: stackCardId, ...kickerParams(firstChoice) }, (result) => {
                 if (!mountedRef.current || refusedWithNotice(result)) {
                   return;
                 }
@@ -706,7 +708,7 @@ export function useManaCastGateController({
                     plan: result.plan,
                     error: null,
                     kickerOptions: null,
-                    kickerChoice: NO_KICKER_CHOICE,
+                    kickerChoice: firstChoice,
                     hasX: planHasX(result.plan),
                     x: null,
                   });
@@ -747,7 +749,7 @@ export function useManaCastGateController({
                       ? 'unsupportedCommand'
                       : 'refused',
                   kickerOptions: kickerOptions ?? null,
-                  kickerChoice: kickerChoice ?? NO_KICKER_CHOICE,
+                  kickerChoice: kickerChoice ?? initialKickerChoice(kickerOptions),
                   // Keep the X the caster already chose: the panel continues, it does not restart.
                   hasX: (result.status === 'plan' && planHasX(result.plan)) || x != null,
                   x: x ?? null,
@@ -787,7 +789,7 @@ export function useManaCastGateController({
                   plan: result.plan,
                   error: null,
                   kickerOptions: kickerOptions ?? null,
-                  kickerChoice: kickerChoice ?? NO_KICKER_CHOICE,
+                  kickerChoice: kickerChoice ?? initialKickerChoice(kickerOptions),
                   hasX: planHasX(result.plan) || x != null,
                   x: x ?? null,
                 });
@@ -1490,7 +1492,7 @@ export function ManaCastGateProvider({
   const previewFace = activePreviewState?.activeFace ?? (pending && pending.faces.length > 1 && !pending.faces[0]?.isLand
     ? pending.faces[0]?.label
     : undefined);
-  const previewKicker = activePreviewState?.kickerChoice ?? NO_KICKER_CHOICE;
+  const previewKicker = activePreviewState?.kickerChoice ?? initialKickerChoice(pending?.kickerOptions);
   const previewX = activePreviewState?.x ?? null;
 
   useEffect(() => {
@@ -1570,7 +1572,7 @@ export function ManaCastGateProvider({
       setPreviewState((prev) => ({
         cardId: nextCardId,
         activeFace: prev?.cardId === nextCardId ? prev.activeFace : previewFace,
-        kickerChoice: prev?.cardId === nextCardId ? prev.kickerChoice : NO_KICKER_CHOICE,
+        kickerChoice: prev?.cardId === nextCardId ? prev.kickerChoice : initialKickerChoice(pending.kickerOptions),
         x,
       }));
     },

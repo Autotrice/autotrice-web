@@ -101,7 +101,19 @@ export function useZoneDialogActions({
   }, [hasSeat, readGame, readLocalPlayer, openZoneView]);
   const openViewLibrary = useCallback(() => openOwnZoneView(ZoneName.DECK), [openOwnZoneView]);
   const openViewGraveyard = useCallback(() => openOwnZoneView(ZoneName.GRAVE), [openOwnZoneView]);
-  const openViewSideboard = useCallback(() => openOwnZoneView(ZoneName.SIDEBOARD), [openOwnZoneView]);
+  const openViewSideboard = useCallback(() => {
+    const game = readGame();
+    if (!game?.replay) {
+      openOwnZoneView(ZoneName.SIDEBOARD);
+      return;
+    }
+    // A replay has no seat of its own, so it shows every recorded sideboard with cards in it (or one empty one).
+    const recorded = Object.entries(game.players).filter(([, player]) => player.zones[ZoneName.SIDEBOARD]);
+    const filled = recorded.filter(([, player]) => player.zones[ZoneName.SIDEBOARD].cardCount > 0);
+    (filled.length > 0 ? filled : recorded.slice(0, 1)).forEach(([playerId]) => {
+      openZoneView({ playerId: Number(playerId), zoneName: ZoneName.SIDEBOARD });
+    });
+  }, [openOwnZoneView, openZoneView, readGame]);
 
   const handleCloseZoneView = useCallback((playerId: number, zoneName: string, shuffleOnClose?: boolean) => {
     const view = zoneViews.find((v) => v.playerId === playerId && v.zoneName === zoneName);

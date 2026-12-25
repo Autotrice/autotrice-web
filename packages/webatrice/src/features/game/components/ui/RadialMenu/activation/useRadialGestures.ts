@@ -205,7 +205,7 @@ export function useRadialGestures({
     + `[data-card-zone="${CSS.escape(card.zone)}"]`,
   ), []);
   const controller = useRadialMenu<RadialCardRef>({ provider, onCommit, isCardPresent, moreLabel, getBounds });
-  const { open, move, commit, cancel, getSession, replaceOptions } = controller;
+  const { open, move, commit, cancel, getSession, pointOut, replaceOptions } = controller;
 
   const live = useRef({ mode, enabled, isBlocked, closeBigPreview, cancelPointerPresses });
   live.current = { mode, enabled, isBlocked, closeBigPreview, cancelPointerPresses };
@@ -444,9 +444,17 @@ export function useRadialGestures({
    * tapping so they cannot differ. True: handled here (a menu opened, a single option acted on, or a required pop-out is
    * open on another card and a card with options is not tapped behind it). False: the card has nothing to offer.
    */
-  const handleTap = useCallback((hit: CardHit, pointer: RadialPoint, tapNow?: () => void): boolean =>
-    startTapMenu(hit, pointer, tapNow) || (!!registry.resolve(hit.card) && !!getSession()?.required),
-  [startTapMenu, registry, getSession]);
+  const handleTap = useCallback((hit: CardHit, pointer: RadialPoint, tapNow?: () => void): boolean => {
+    if (startTapMenu(hit, pointer, tapNow)) {
+      return true;
+    }
+    if (!registry.resolve(hit.card) || !getSession()?.required) {
+      return false;
+    }
+    // Held back until the open question is answered: show which card is asking.
+    pointOut();
+    return true;
+  }, [startTapMenu, registry, getSession, pointOut]);
 
   const requestTap = useCallback((card: RadialCardRef, tapNow: () => void): boolean => {
     const { enabled: on, isBlocked: blocked } = live.current;

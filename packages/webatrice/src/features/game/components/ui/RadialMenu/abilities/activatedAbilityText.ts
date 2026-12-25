@@ -29,8 +29,8 @@ function lineIsActivatedAbility(line: string): boolean {
   if (!COST_PART.test(line.slice(0, colon))) {
     return false;
   }
-  // "{T}: Add {G}." is a mana ability; those stay on the arc.
-  return !/^\s*add\b/i.test(line.slice(colon + 1));
+  // "{T}: Add {G}." and Bloom Tender's "{T}: For each color among ..., add ..." are mana abilities; those stay on the arc.
+  return !/^\s*(?:for each [^.,]*,\s*)?add\b/i.test(line.slice(colon + 1));
 }
 
 /**

@@ -16,6 +16,7 @@ describe('mayHaveActivatedAbility', () => {
     expect(text('{T}: Add {W} or {B}. Caves deals 1 damage to you.')).toBe(false);
     expect(text('Flying\nWhenever this creature attacks, draw a card.')).toBe(false);
     expect(text('Creatures you control have "{T}: Add {G}."')).toBe(false);
+    expect(text('{T}: For each color among permanents you control, add one mana of that color.')).toBe(false);
   });
 
   it('is true for cost-and-colon abilities, loyalty abilities and costed keywords', () => {

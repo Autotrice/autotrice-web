@@ -110,7 +110,6 @@ export function useRadialMenu<TCard>({
   // Mirrors `session` so commit/move read the latest value synchronously between renders.
   const sessionRef = useRef<RadialMenuSession<TCard> | null>(null);
   const openCountRef = useRef(0);
-  const captureCleanupRef = useRef<(() => void) | null>(null);
   // What the last menu would hand focus back to, for an open that follows a close in the same tick
   // (focus is then still on the closing ring).
   const lastReturnFocusRef = useRef<HTMLElement | null>(null);
@@ -124,8 +123,6 @@ export function useRadialMenu<TCard>({
 
   const close = useCallback(() => {
     const current = sessionRef.current;
-    captureCleanupRef.current?.();
-    captureCleanupRef.current = null;
     write(null);
     return current;
   }, [write]);
@@ -179,9 +176,6 @@ export function useRadialMenu<TCard>({
     // The commit runs with the menu still open: a step it returns replaces the options on the same card.
     const next = current.onPick ? current.onPick(option) : callbacksRef.current.onCommit(current.card, option);
     if (next && next.options.length > 0 && sessionRef.current === current) {
-      // The press that opened a drag menu is over; what comes next is answered by clicking, so its capture no longer counts.
-      captureCleanupRef.current?.();
-      captureCleanupRef.current = null;
       const { moreLabel: more, getBounds: bounds } = callbacksRef.current;
       const shown = pageOptions(next.options, 0, more);
       const caption = next.caption ?? null;
@@ -285,12 +279,6 @@ export function useRadialMenu<TCard>({
     dismiss();
     const { layout, chrome } = composeStep(anchor, options, caption, false, playArea(bounds), currentSizing, extraRowsOf(first));
     openCountRef.current += 1;
-    const { captureElement } = openOptions;
-    if (captureElement) {
-      const onLost = () => cancel();
-      captureElement.addEventListener('lostpointercapture', onLost);
-      captureCleanupRef.current = () => captureElement.removeEventListener('lostpointercapture', onLost);
-    }
     write({
       card,
       anchor,
@@ -311,11 +299,12 @@ export function useRadialMenu<TCard>({
       takeFocus: openOptions.takeFocus ?? true,
       required: openOptions.required ?? false,
       yields: openOptions.yields ?? false,
+      pointedOut: false,
       onPick: openOptions.onPick ?? null,
       returnFocus,
     });
     return true;
-  }, [cancel, dismiss, write]);
+  }, [dismiss, write]);
 
   const replaceOptions = useCallback((openId: number, next: RadialOption[]) => {
     const current = sessionRef.current;
@@ -442,16 +431,17 @@ export function useRadialMenu<TCard>({
     }
   });
 
-  // Unmounting the owner never leaves a capture listener behind.
-  useEffect(() => () => {
-    captureCleanupRef.current?.();
-    captureCleanupRef.current = null;
-  }, []);
+  const pointOut = useCallback(() => {
+    const current = sessionRef.current;
+    if (current?.required && !current.pointedOut) {
+      write({ ...current, pointedOut: true });
+    }
+  }, [write]);
 
   const getSession = useCallback(() => sessionRef.current, []);
 
   return useMemo(
-    () => ({ session, open, move, highlight, step, commit, back, cancel, dismiss, replaceOptions, getSession }),
-    [session, open, move, highlight, step, commit, back, cancel, dismiss, replaceOptions, getSession],
+    () => ({ session, open, move, highlight, step, commit, back, cancel, dismiss, replaceOptions, pointOut, getSession }),
+    [session, open, move, highlight, step, commit, back, cancel, dismiss, replaceOptions, pointOut, getSession],
   );
 }
