@@ -6708,7 +6708,8 @@
       "label": "Version",
       "description": "Include it when you report a problem. Beta and development builds are previews of the next release.",
       "none": "Development build",
-      "releaseNotes": "Release notes"
+      "releaseNotes": "Release notes",
+      "server": "Server {version}"
     },
     "commit": {
       "label": "Build",
