@@ -10,6 +10,7 @@ import { server, type GametypeMap } from '@autotrice/data';
 import type { CreateGameParams, ServerInfo_PartyRuleset } from '@autotrice/sockatrice/generated';
 import { Button, Checkbox, SectionLabel, TextInput, Toggle } from '@app/components';
 import { DialogShell } from '@app/dialogs';
+import { LocalPrereleaseLink } from '@app/feature-widgets/arena-events';
 import { useAppSelector } from '@app/store';
 import { cx } from '@app/utils';
 
@@ -361,6 +362,10 @@ function CreateGameDialog({ isOpen, roomName, gametypeMap, partyRulesets, onCanc
           <Eye size={14} aria-hidden className="mr-1.5 inline align-[-2px] text-text-muted" />
           {summaryText(t, summary, partyRulesetName)}
         </p>
+
+        {summary.prereleaseEvent && !summary.draftEvent && !summary.sealedCommander && (
+          <LocalPrereleaseLink className="self-start" />
+        )}
 
         <div className="rounded-ui border border-border-subtle">
           <button

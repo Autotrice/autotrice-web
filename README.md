@@ -117,6 +117,32 @@ Two optional settings in `window.Cockatrice.env` (`packages/webatrice/public/env
 
 The lobby also has a collapsed "Official Magic: The Gathering links" panel: plain links to Wizards of the Coast's own sites plus up to five upcoming sets from Scryfall's `/sets` (cached for 24 hours). It carries no affiliate parameters and no Wizards artwork or logos.
 
+## MTG Arena event notes (optional, off by default)
+
+When someone sets up a draft (the draft lobby's set picker) or opens a prerelease/sealed kit for a set that has a limited event on MTG Arena right now, the client can show a short, dismissible note such as "Example Set draft is running on MTG Arena until Jan 21, 2030. Play on Arena", linking to Wizards' announcement. An event starting within 7 days is mentioned as upcoming. The note is **advisory only**: nothing is blocked, disabled or changed.
+
+It is **off by default**. Enable it by setting `RR_ARENA_EVENTS_URL` in `window.Cockatrice.env` (`packages/webatrice/public/env.js`, or the Actions variable of the same name in `.github/workflows/deploy.yml`) to either:
+
+- a same-origin path such as `/arena-events.json`, a file your deploy drops next to the app, or
+- an `https://` URL (the host must allow CORS for your site's origin).
+
+Unset or invalid: no note and no network request. The list is fetched once, the first time a set-up screen opens, and kept for the page session; a failed request or a malformed file just means no note. The list is maintained by hand by the operator; the client does not scrape any site.
+
+The file is a JSON array, or `{ "events": [...] }`, of entries like [docs/arena-events.example.json](docs/arena-events.example.json) (fake data):
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `setCode` | yes | The set's code, as Scryfall spells it (`dsk`); compared case-insensitively. |
+| `setName` | no | Shown in the note; defaults to the set's name in the picker. |
+| `format` | yes | `draft`, `sealed`, `cube` or `other`. A note in the draft lobby prefers a `draft` entry, a kit a `sealed` one. |
+| `name` | yes | The event's name (link tooltip). |
+| `start`, `end` | yes | ISO 8601 date-times with a time zone (`2030-01-07T16:00:00Z` or `…-07:00`). Active while `start <= now < end`. |
+| `url` | yes | Wizards' announcement: an `https://` link on `wizards.com` or a subdomain. |
+
+Entries that fail any check are dropped; the rest still apply. Dates are shown in the user's locale.
+
+Prerelease set-up (the Create game dialog's prerelease preset, the prerelease lobby before round 1, and the prerelease kit dialog) also always shows a plain "Find a prerelease at a local store" link to Wizards' store and event locator (`https://locator.wizards.com/`); it needs no configuration.
+
 ## Privacy notes for operators
 
 - **Registration data.** When a user registers, the client sends the username, the password (hashed where the server supports it), an optional email address and an optional country. Email is optional by default (it is only used to recover a forgotten password); if your server requires one, the form says so and asks for it on the next attempt. Guests can still sign in with just a username. It does not ask for or send a real name; the protocol field is sent empty.

@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { PackageOpen, X } from 'lucide-react';
 import type { PrereleasePoolEntry, PrereleasePoolResult } from '@autotrice/sockatrice';
 
+import { ArenaEventNotice, LocalPrereleaseLink } from '@app/feature-widgets/arena-events';
+
 import { BASIC_LANDS, type BasicLandName } from '../prerelease/basicPrintings';
 import {
   boosterKindFor, kitCards, openPrereleaseKit, PACKS_PER_KIT, seededRng, type PrereleaseKit, type SealedCard,
@@ -491,6 +493,10 @@ export function PrereleaseDeckDialog({ open, onClose, onCreate, seed, event, com
                   </select>
                 </label>
               )}
+              {step.kind !== 'error' && step.kind !== 'checking' && (
+                <ArenaEventNotice setCode={setCode} setName={chosen?.name} format="sealed" />
+              )}
+              {step.kind !== 'error' && step.kind !== 'checking' && !commander && <LocalPrereleaseLink />}
               {step.kind !== 'error' && step.kind !== 'checking' && (
                 <label className="block">
                   <span className={LABEL_CLASS}>{t('PrereleaseDeckDialog.packs')}</span>

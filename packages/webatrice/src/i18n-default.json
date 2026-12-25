@@ -698,6 +698,17 @@
       "github": "This server is not taking bug reports. Use the GitHub issue form instead."
     }
   },
+  "ArenaEventNotice": {
+    "active": "{set} {format, select, draft {draft} sealed {sealed} cube {cube} other {event}} is running on MTG Arena until {date}.",
+    "upcoming": "{set} {format, select, draft {draft} sealed {sealed} cube {cube} other {event}} starts on MTG Arena on {date}.",
+    "link": "Play on Arena",
+    "linkHint": "Wizards of the Coast's announcement of {name} (opens in a new tab)",
+    "dismiss": "Dismiss this note"
+  },
+  "LocalPrereleaseLink": {
+    "label": "Find a prerelease at a local store",
+    "hint": "Wizards of the Coast's store and event locator (opens in a new tab)"
+  },
   "CardDatabaseOverview": {
     "summary": "{cards} cards, {sets} sets, {tokens} tokens, {formats} formats loaded.",
     "empty": "No card database loaded yet. Import Oracle's cards.xml to get started.",

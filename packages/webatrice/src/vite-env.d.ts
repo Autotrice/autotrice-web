@@ -20,6 +20,8 @@ interface Window {
       RR_GA_KEY?: string;
       RR_DONATE_URL?: string;
       RR_SOURCE_URL?: string;
+      // Optional MTG Arena limited-events list (feature-widgets/arena-events); unset = off.
+      RR_ARENA_EVENTS_URL?: string;
     };
     browserSupport?: {
       missingRequired: string[];
