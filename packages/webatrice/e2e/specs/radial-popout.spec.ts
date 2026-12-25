@@ -101,10 +101,9 @@ async function highlightOption(page: Page, color: PoolColor): Promise<void> {
 
 test('right-drag mode: "Draw arrow..." from a land\'s right-click menu draws an arrow', async ({ newContext, browserName }) => {
   test.setTimeout(240_000);
-  // Firefox and WebKit: in CI the pick that "Draw arrow..." starts here was sometimes gone before the click on the target
-  // (the click then selected the card), and a later left-click did not open the pop-out. Not understood yet; noted in
-  // the #690 PR. Chromium only until it is.
-  test.skip(browserName !== 'chromium', 'Draw-arrow pick after a right-drag-mode right-click is unreliable here');
+  // WebKit: the pick that "Draw arrow..." starts here was once sometimes gone before the click on the target. Firefox had
+  // the same and no longer does. WebKit has not been checked again: CI runs no WebKit e2e until #791 is fixed.
+  test.skip(browserName === 'webkit', 'Draw-arrow pick not checked on WebKit since it was unreliable there');
   const { page, game, me } = await soloTaigaGame(newContext, { mode: 'rightDrag' });
   const [first, second] = [game.cardsOnBoard().nth(0), game.cardsOnBoard().nth(1)];
 

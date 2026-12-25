@@ -666,12 +666,29 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
 
   // Radial menu (#686): orbs for a mana source's colours, and the tap for the one picked.
   const tapLandsByHand = useCallback((cardIds: number[]) => cardCommands.setTapped(cardIds, true), [cardCommands]);
+  const othersSelectedWith = useCallback(
+    (card: BattlefieldCardViewModel) => (selection?.zone === 'battlefield' && selection.ids.has(card.id)
+      ? battlefieldDisplayList.filter((c) => c.id !== card.id && selection.ids.has(c.id) && !c.tapped && Number.isFinite(Number(c.id)))
+      : []),
+    [selection, battlefieldDisplayList],
+  );
+  // Not `onTapCards`: with one card left it would open that card's own menu while this pick is still being answered.
+  const tapTogether = useCallback((cards: readonly BattlefieldCardViewModel[]) => {
+    const byServer = new Set(onLandTapCards(cards));
+    onTapActivatedAbilityCards(cards, byServer);
+    const byHand = cards.filter((c) => !byServer.has(c.id)).map((c) => Number(c.id));
+    if (byHand.length > 0) {
+      cardCommands.setTapped(byHand, true);
+    }
+  }, [onLandTapCards, onTapActivatedAbilityCards, cardCommands]);
   const landRadialMana = useLandRadialMana({
     canAct: isSelf && model.permissions.canAct,
     manaChoicePending: pendingManaChoiceCount > 0,
     landManaContext,
     tapForPick,
     tapByHand: tapLandsByHand,
+    othersSelectedWith,
+    tapTogether,
   });
   // Offer them to the board's radial gestures (#688), for this seat's own battlefield cards only: the gesture layer
   // reads a card from its DOM attributes, and another seat's card (an attached child fanned here) is its owner's.

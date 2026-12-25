@@ -737,6 +737,27 @@ describe('several cards tapped together, and questions only the server can ask',
   }
 });
 
+describe('a colour picked with several lands selected', () => {
+  it('taps every selected land for that colour', async () => {
+    const { webClient, utils } = await mount('leftClick', true, ROWS[0], ROWS[0]);
+    select(cardEl(CARD_ID, 'battlefield'));
+    select(cardEl(CARD_ID + 1, 'battlefield'));
+    plainClick(cardEl(CARD_ID, 'battlefield'));
+    await settle();
+    expect(question()).toEqual(['White', 'Blue']);
+    expect(sent(webClient.request.game)).toEqual([]);
+    act(() => {
+      fireEvent.click(screen.getByRole('menuitem', { name: 'White' }));
+    });
+    await settle();
+    expect(vi.mocked(webClient.request.game.tapForMana).mock.calls.map(([, params]) => params)).toEqual([
+      expect.objectContaining({ cardId: CARD_ID }),
+      expect.objectContaining({ cardId: CARD_ID + 1 }),
+    ]);
+    utils.unmount();
+  }, 120000);
+});
+
 describe('a required question is open on another card', () => {
   beforeAll(() => {
     testI18n.addResourceBundle('en-US', 'translation', manaText, true, true);

@@ -64,7 +64,8 @@ const filter = makeCard('7', 'Sunken Ruins');
 const combo = makeCard('8', 'Combo Storage', { counters: [{ id: 80, value: 3, counterType: 'storage' }] });
 const beacon = makeCard('9', 'Command Beacon');
 const ring = makeCard('10', 'Sol Ring');
-const own = [dual, tri, pain, forest, storage, altar, filter, combo, beacon, ring];
+const filterTwo = makeCard('11', 'Sunken Ruins');
+const own = [dual, tri, pain, forest, storage, altar, filter, combo, beacon, ring, filterTwo];
 const landManaContext: LandManaContext = { cardMetaByName: metas, ownBattlefield: own, ownPlayerId: 1 };
 
 interface OrbArgs {
@@ -192,7 +193,8 @@ describe('manaColorsThatHelp', () => {
 });
 
 describe('committing a radial pick', () => {
-  function setup(serverMana: ServerManaCommands | null = null) {
+  function setup(serverMana: ServerManaCommands | null = null, selected: readonly BattlefieldCardViewModel[] = []) {
+    const tapTogether = vi.fn();
     const counterCommands = makeCounterCommands();
     const tapByHand = vi.fn();
     const { result } = renderHook(() => {
@@ -210,6 +212,8 @@ describe('committing a radial pick', () => {
         landManaContext,
         tapForPick: mana.tapForPick,
         tapByHand,
+        othersSelectedWith: (card) => selected.filter((c) => c.id !== card.id),
+        tapTogether,
       });
       return { mana, radial };
     });
@@ -240,7 +244,7 @@ describe('committing a radial pick', () => {
       }
       return steps;
     };
-    return { result, counterCommands, tapByHand, commit, walk };
+    return { result, counterCommands, tapByHand, tapTogether, commit, walk };
   }
 
   function makeServer() {
@@ -254,6 +258,40 @@ describe('committing a radial pick', () => {
     expect(counterCommands.increment).toHaveBeenCalledTimes(1);
     expect(tapByHand).toHaveBeenCalledWith([1]);
     expect(result.current.mana.activeManaChoice).toBeNull();
+  });
+
+  describe('with other cards selected', () => {
+    it('taps every selected land that makes the picked colour for it, and the rest without a pick', () => {
+      const { counterCommands, tapByHand, tapTogether, commit } = setup(null, [dual, tri, pain, forest]);
+      commit(dual, '0:W');
+      expect(vi.mocked(counterCommands.increment).mock.calls.filter(([id]) => id === 1)).toEqual([[1, 1], [1, 1], [1, 1]]);
+      expect(tapByHand.mock.calls).toEqual([[[1]], [[2]], [[3]]]);
+      expect(tapTogether).toHaveBeenCalledExactlyOnceWith([forest]);
+    });
+
+    it('leaves a land that cannot make the colour to be asked afterwards', () => {
+      const { tapByHand, tapTogether, commit } = setup(null, [dual, tri]);
+      commit(dual, '0:U');
+      expect(tapByHand.mock.calls).toEqual([[[1]]]);
+      expect(tapTogether).toHaveBeenCalledExactlyOnceWith([tri]);
+    });
+
+    it('gives a second filter land the same two picks, and nothing before the last one', () => {
+      const { counterCommands, tapByHand, tapTogether, commit, walk } = setup(null, [filter, filterTwo, dual]);
+      commit(filter, '0:mana1:U');
+      expect(tapByHand).not.toHaveBeenCalled();
+      expect(tapTogether).not.toHaveBeenCalled();
+      walk(filter, ['0:mana1:U', '0:mana2:B']);
+      expect(tapByHand.mock.calls).toEqual([[[7]], [[11]]]);
+      expect(tapTogether).toHaveBeenCalledExactlyOnceWith([dual]);
+      expect(vi.mocked(counterCommands.increment).mock.calls.filter(([id]) => id === 3)).toHaveLength(2);
+    });
+
+    it('does not carry X over to another storage land', () => {
+      const { tapTogether, walk } = setup(null, [storage, dual]);
+      walk(storage, ['0:X:G', '0:x2']);
+      expect(tapTogether).toHaveBeenCalledExactlyOnceWith([dual]);
+    });
   });
 
   it('pays the pain land\'s damage for a colour, and none for colourless', () => {

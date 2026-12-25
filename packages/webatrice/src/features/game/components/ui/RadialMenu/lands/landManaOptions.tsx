@@ -48,6 +48,9 @@ const MAX_ROUND_X_VALUES = 9;
 
 const ICON_SIZE = 30;
 
+/** Ends the id of an option that adds all its colours at once (a bounce land). */
+const ALL_COLOURS_SUFFIX = ':all';
+
 export function colorName(t: TFunction, color: ManaColorCode): string {
   switch (color) {
     case 'W': return t('PlayerInfoPanel.mana.W');
@@ -206,7 +209,7 @@ function manaTapOptions(
       // Every colour at once (a bounce land): one option, nothing to choose within it.
       const names = prod.options.map((color) => colorName(t, color)).join(' + ');
       options.push({
-        id: `${entryIndex}:all`,
+        id: `${entryIndex}${ALL_COLOURS_SUFFIX}`,
         label: withEffects(prod.amount > 1 ? t('LandRadialMana.amountOf', { amount: prod.amount, mana: names }) : names, null),
         icon: pipRow(prod.options),
         dimmed: dim(prod.options),
@@ -267,6 +270,30 @@ export function soleManaOption(card: BattlefieldCardViewModel, context: LandMana
 export function landManaRadialCaption(options: readonly LandManaRadialOption[]): string | undefined {
   const captions = new Set(options.map((option) => option.stepCaption));
   return captions.size === 1 ? [...captions][0] : undefined;
+}
+
+/**
+ * The pick that taps another selected mana source the way `pick` (made with option `optionId`) tapped the clicked one:
+ * the same answers on a card of the same name, else the same single colour. Null when that source has nothing to pick,
+ * cannot make the colour, or needs an answer of its own (X depends on each card's counters).
+ */
+export function matchingManaPick(
+  options: readonly LandManaRadialOption[] | null,
+  optionId: string,
+  pick: LandManaPick,
+  sameName: boolean,
+): LandManaPick | null {
+  if (!options || pick.x !== undefined) {
+    return null;
+  }
+  if (sameName && options.some((o) => o.pick.entryIndex === pick.entryIndex && o.pick.color === pick.color)) {
+    return pick;
+  }
+  const makesSeveralColours = (id: string) => id.endsWith(ALL_COLOURS_SUFFIX);
+  if (makesSeveralColours(optionId) || (pick.picks?.length ?? 1) > 1) {
+    return null;
+  }
+  return options.find((o) => !o.next && !makesSeveralColours(o.id) && o.pick.color === pick.color)?.pick ?? null;
 }
 
 /** The pick behind an option of `landManaRadialOptions`. */
