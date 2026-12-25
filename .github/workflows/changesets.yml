@@ -88,6 +88,6 @@ jobs:
           prebuild-webatrice: 'false'
 
       - name: Open or update Version Packages PR
-        uses: changesets/action@a45c4d594aa4e2c509dc14a9f2b3b67ba3780d0d  # v1.9.0 (v2 needs Changesets CLI v3; the repo is on CLI v2)
+        uses: changesets/action@8e7ff653316c02f4d48119ea3c54515d9625d65a  # v1.9.0 (v2 needs Changesets CLI v3; the repo is on CLI v2)
         env:
           GITHUB_TOKEN: ${{ secrets.CHANGESETS_TOKEN }}

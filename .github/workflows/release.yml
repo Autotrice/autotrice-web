@@ -116,7 +116,7 @@ jobs:
 
       - name: Publish to GitHub Packages
         id: changesets
-        uses: changesets/action@a45c4d594aa4e2c509dc14a9f2b3b67ba3780d0d  # v1.9.0 (v2 needs Changesets CLI v3; the repo is on CLI v2)
+        uses: changesets/action@8e7ff653316c02f4d48119ea3c54515d9625d65a  # v1.9.0 (v2 needs Changesets CLI v3; the repo is on CLI v2)
         with:
           publish: npx changeset publish
         env:
@@ -235,7 +235,7 @@ jobs:
           subject-path: ${{ steps.meta.outputs.archive }}
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5  # v3.0.6
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3  # v3.1.0
         with:
           tag_name: ${{ steps.meta.outputs.tag }}
           name: ${{ steps.meta.outputs.tag }}
