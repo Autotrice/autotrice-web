@@ -396,6 +396,9 @@ export interface BuildOpponentCardMenuArgs {
 
 export function buildOpponentCardMenu(args: BuildOpponentCardMenuArgs): ContextMenuItem[] {
   return [
+    ...(args.abilityItems && args.abilityItems.length > 0
+      ? [...args.abilityItems, { divider: true } as ContextMenuItem]
+      : []),
     { label: args.t('CardMenu.drawArrow'), ...args.menuShortcut('game.drawArrow'), onClick: args.onDrawArrow },
     { label: args.t('CardMenu.clone'), ...args.menuShortcut('game.cloneCard'), onClick: args.onClone },
     ...(args.onCopy ? [{ label: args.t('CardMenu.copy'), onClick: args.onCopy } as ContextMenuItem] : []),

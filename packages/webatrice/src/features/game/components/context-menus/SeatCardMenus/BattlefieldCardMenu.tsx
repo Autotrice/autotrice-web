@@ -23,9 +23,10 @@ import {
 import { isLethalDamage } from '../../ui/SeatCard/damage';
 import { changeArtStore } from '../../../dialogs/ChangeArtDialog/changeArtStore';
 import { boardCardKey, isOwnBoardCard } from '../../../utils/boardCardKey';
+import { ignoreSearchBanCost } from './ignoreEffectCost';
 import { useActivateEntries } from './useActivateEntries';
 import { buildCardContextMenu, buildOpponentCardMenu } from '../CardContextMenu/cardContextMenu.model';
-import { faceBasePT } from '../CardContextMenu/castFaces';
+import { faceBasePT, metaForFace } from '../CardContextMenu/castFaces';
 import { ContextMenuPopup, type ContextMenuItem } from '../ContextMenu/ContextMenu';
 import { useCardSupportTokens } from './useCardSupportTokens';
 import { buildRelatedActionItems } from '../CardContextMenu/relatedCardActions';
@@ -57,6 +58,9 @@ export default function BattlefieldCardMenu() {
   const activateAbilityCommands = useActivateAbilityCommands(gameId);
   const automateCardEffects = useAppSelector((state) =>
     gameId != null ? games.Selectors.getGame(state, gameId)?.info.automateCardEffects ?? false : false,
+  );
+  const spectator = useAppSelector((state) =>
+    gameId != null ? games.Selectors.getGame(state, gameId)?.spectator ?? false : false,
   );
   const card = cardContextMenu ? battlefieldDisplayList.find((bc) => boardCardKey(bc, playerId) === cardContextMenu.cardId) : undefined;
   // Another player's card attached here gets no id: sent from this board, it would name one of this player's cards.
@@ -142,6 +146,38 @@ export default function BattlefieldCardMenu() {
             }
           },
         );
+        closeSeatCardMenu();
+      },
+    });
+  }
+  // Any player may pay this, so it is also offered on another player's card.
+  const ignoreCost = card && !card.faceDown
+    ? ignoreSearchBanCost(metaForFace(cardMetaByName.get(card.name), card.activeFace, card.name)?.text)
+    : null;
+  if (card && ignoreCost && automateCardEffects && !readOnly && !spectator && activateAbilityCommands) {
+    const cardName = card.name;
+    const params = {
+      cardId: Number(card.id), abilityIndex: 0, playerId: card.ownerPlayerId ?? playerId, ignoreEffect: true,
+    };
+    abilityItems.push({
+      label: t('CardMenu.payToIgnore', { cost: ignoreCost }),
+      ...(targetingLocked ? { disabled: true, disabledReason: t('CardMenu.targetingLocked') } : {}),
+      onClick: () => {
+        if (isTargetingStackLocked(gameId)) {
+          return;
+        }
+        activateAbilityCommands.activateAbility(params, (result) => {
+          if (result.status === 'activated') {
+            pushToast(t('CardMenu.payToIgnoreDone', { card: cardName }), { severity: 'success', sessionScoped: true });
+          } else if (result.status === 'unsupported' || result.failure !== undefined) {
+            // Any other refusal comes with the server's own notice, which says why (not enough mana, already paid).
+            pushToast(t('CardMenu.payToIgnoreFailed', { card: cardName }), {
+              severity: 'warning',
+              icon: AlertTriangle,
+              sessionScoped: true,
+            });
+          }
+        });
         closeSeatCardMenu();
       },
     });

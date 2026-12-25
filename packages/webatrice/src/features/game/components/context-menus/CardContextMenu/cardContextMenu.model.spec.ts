@@ -392,6 +392,12 @@ describe('buildOpponentCardMenu', () => {
       .toEqual(['Select Row [<game.selectRowBattlefield>]', '---', 'Report issue']);
   });
 
+  it('puts the card\'s own actions first', () => {
+    const rows = tree(buildOpponentCardMenu(opponentArgs({ abilityItems: [{ label: 'Pay {2}' }] })));
+    expect(rows.slice(0, 2)).toEqual(['Pay {2}', '---']);
+    expect(tree(buildOpponentCardMenu(opponentArgs({ abilityItems: [] })))).toEqual(tree(buildOpponentCardMenu(opponentArgs())));
+  });
+
   it('wires each row to its handler', () => {
     const args = opponentArgs();
     const menu = buildOpponentCardMenu(args);

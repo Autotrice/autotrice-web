@@ -2,8 +2,9 @@ import { CardAttribute } from '@autotrice/sockatrice/generated';
 import { ZoneName } from '@autotrice/sockatrice';
 import { makeCard } from '@autotrice/data/testing';
 
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import { createMockWebClient, renderWithProviders } from '../../../../../__test-utils__';
+import { lookupCard } from '../../../../../services/cards/catalog/lookup';
 import GameBoardCell from '../../ui/GameBoardCell/GameBoardCell';
 import { GameReadOnlyProvider } from '../../ui/GameReadOnlyContext';
 import { resetClientRules } from '../../ui/SeatCard/clientCardRules';
@@ -419,5 +420,76 @@ describe('BattlefieldCardMenu Cast prepared spell', () => {
       },
     );
     expect(menuLabels(openMenus()[0])).not.toContain('Cast prepared spell');
+  });
+});
+
+describe('BattlefieldCardMenu pay to ignore a search ban', () => {
+  const ENTRY = 'Pay {2} to ignore this effect this turn';
+  const TEXT = 'Players can\'t search libraries. Any player may pay {2} for that player to ignore this effect until end of turn.';
+  const OWN = makeCard({ id: 50, name: 'Leonin Arbiter', x: 0, y: 0 });
+  const THEIRS = makeCard({ id: 51, name: 'Leonin Arbiter', x: 0, y: 0 });
+  const PLAIN = makeCard({ id: 52, name: 'Bear', x: 3, y: 0 });
+  const HIDDEN = makeCard({ id: 53, name: 'Leonin Arbiter', faceDown: true, x: 6, y: 0 });
+  const ARBITER_SPEC: SeatGameSpec = {
+    localPlayerId: 1,
+    automateCardEffects: true,
+    seats: [{ playerId: 1, table: [OWN] }, { playerId: 2, table: [THEIRS, PLAIN, HIDDEN] }],
+  };
+  const unknownCard = vi.mocked(lookupCard).getMockImplementation()!;
+
+  beforeEach(() => {
+    vi.mocked(lookupCard).mockImplementation(async (name) => ({
+      ...await unknownCard(name), ...(name === 'Leonin Arbiter' ? { typeLine: 'Creature \u2014 Cat Cleric', text: TEXT } : {}),
+    }));
+  });
+
+  afterEach(() => {
+    vi.mocked(lookupCard).mockImplementation(unknownCard);
+  });
+
+  async function renderArbiter(playerId: number, cardId: number, spec: Partial<SeatGameSpec> = {}) {
+    const utils = renderMenu(playerId, cardId, { ...ARBITER_SPEC, ...spec });
+    // The card's text arrives after the first render.
+    await waitFor(() => expect(lookupCard).toHaveBeenCalledWith('Leonin Arbiter'));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    return utils;
+  }
+
+  it.each([
+    [1, OWN.id],
+    [2, THEIRS.id],
+  ])('sends the payment for the Arbiter of player %i, naming its controller', async (playerId, cardId) => {
+    const { game, closeSeatCardMenu } = await renderArbiter(playerId, cardId);
+    vi.mocked(game.activateAbility).mockImplementation((_id, _params, onResult) => onResult({ status: 'activated' }));
+    expect(menuLabels(openMenus()[0])[0]).toBe(ENTRY);
+    chooseMenuPath(ENTRY);
+    expect(game.activateAbility).toHaveBeenCalledWith(
+      1, { cardId, abilityIndex: 0, playerId, ignoreEffect: true }, expect.any(Function),
+    );
+    expect(closeSeatCardMenu).toHaveBeenCalled();
+    expect(await screen.findByText('Leonin Arbiter: you ignore its effect until end of turn.')).toBeTruthy();
+  });
+
+  it('says so when the server cannot take the payment, and leaves a refusal to the server\'s notice', async () => {
+    const { game } = await renderArbiter(2, THEIRS.id);
+    vi.mocked(game.activateAbility).mockImplementationOnce((_id, _params, onResult) => onResult({ status: 'refused' }));
+    chooseMenuPath(ENTRY);
+    expect(screen.queryByText(/could not take that payment/)).toBeNull();
+    vi.mocked(game.activateAbility).mockImplementationOnce((_id, _params, onResult) => onResult({ status: 'unsupported' }));
+    chooseMenuPath(ENTRY);
+    expect(await screen.findByText('Leonin Arbiter: the server could not take that payment.')).toBeTruthy();
+  });
+
+  it.each<[string, number, Partial<SeatGameSpec>]>([
+    ['another card', PLAIN.id, {}],
+    ['a face-down card', HIDDEN.id, {}],
+    ['a game without automation', THEIRS.id, { automateCardEffects: false }],
+    ['a spectator', THEIRS.id, { spectator: true }],
+  ])('is not offered for %s', async (_case, cardId, spec) => {
+    await renderArbiter(2, cardId, spec);
+    expect(menuLabels(openMenus()[0])).toContain('Draw arrow...');
+    expect(menuLabels(openMenus()[0])).not.toContain(ENTRY);
   });
 });
