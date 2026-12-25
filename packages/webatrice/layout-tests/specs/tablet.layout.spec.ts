@@ -127,3 +127,63 @@ for (const tablet of TABLETS) {
     }
   });
 }
+
+// Autotrice/autotrice#3025: iPadOS blurs the top of a Home Screen app unless WebKit finds a fixed element to colour the
+// status bar from. These browsers can't show the blur, so this checks the conditions WebKit's fixedContainerEdges reads.
+test.describe('Home Screen app: the top edge iPadOS takes its colour from', () => {
+  test.use({ viewport: { width: 1180, height: 820 } });
+
+  test('is there from the page itself, covers the sampled point and paints nothing', async ({ page }) => {
+    // Only the static page: the element must not wait for the app.
+    await page.route('**/src/index.tsx*', (route) => route.fulfill({ contentType: 'text/javascript', body: '' }));
+    await page.goto('/');
+    const edge = page.locator('.ios-top-edge');
+    await expect(edge, 'not shown in a browser tab').toBeHidden();
+
+    const strip = { x: 0, y: 0, width: 1180, height: 40 };
+    const inTab = await page.screenshot({ clip: strip });
+    const switched = await page.evaluate(() => {
+      // Playwright can't emulate display-mode, so apply the standalone rules to this page.
+      const rules = [...document.styleSheets]
+        .filter((sheet) => sheet.href?.includes('/reset.css'))
+        .flatMap((sheet) => [...sheet.cssRules])
+        .filter((rule): rule is CSSMediaRule => rule instanceof CSSMediaRule)
+        .filter((rule) => rule.conditionText === '(display-mode: standalone)');
+      rules.forEach((rule) => {
+        rule.media.mediaText = 'screen';
+      });
+      return rules.length;
+    });
+    expect(switched, 'the standalone rule was found').toBe(1);
+    await expect(edge).toBeVisible();
+
+    const found = await edge.evaluate((el) => {
+      const style = getComputedStyle(el);
+      const box = el.getBoundingClientRect();
+      const read = {
+        position: style.position,
+        color: style.backgroundColor,
+        opacity: style.opacity,
+        pointerEvents: style.pointerEvents,
+        width: box.width / window.innerWidth,
+        height: box.height,
+      };
+      // A later layer as high as the app's highest (Menu); WebKit's lookup ignores pointer-events, elementFromPoint doesn't.
+      const layer = document.createElement('div');
+      layer.style.cssText = 'position: fixed; inset: 0; z-index: 9999';
+      document.body.append(layer);
+      (el as HTMLElement).style.pointerEvents = 'auto';
+      const onTop = document.elementFromPoint(window.innerWidth / 2, 4) === el;
+      (el as HTMLElement).style.pointerEvents = '';
+      layer.remove();
+      return { ...read, onTop };
+    });
+    expect(found).toMatchObject({
+      position: 'fixed', color: 'rgb(0, 0, 0)', opacity: '1', pointerEvents: 'none', onTop: true,
+    });
+    expect(found.width).toBeGreaterThanOrEqual(0.9);
+    expect(found.height).toBeGreaterThan(10);
+
+    expect((await page.screenshot({ clip: strip })).equals(inTab), 'the page looks the same').toBe(true);
+  });
+});

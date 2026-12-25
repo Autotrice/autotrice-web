@@ -30,6 +30,8 @@
   </head>
   <body>
     <noscript>You need to enable JavaScript to run this app.</noscript>
+    <!-- Paints nothing: iPadOS reads the status bar's colour from it. See .ios-top-edge in reset.css. -->
+    <div class="ios-top-edge" aria-hidden="true"></div>
     <div id="root"></div>
     <!-- Capability preflight, a classic ES5 script so it also runs where the
          bundle cannot parse. It renders the unsupported screen itself, and the
