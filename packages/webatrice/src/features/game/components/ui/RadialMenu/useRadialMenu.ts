@@ -39,8 +39,6 @@ export interface UseRadialMenuOptions<TCard> {
    * open on the same card with those options (Back returns to this step); returning nothing closes it.
    */
   onCommit: (card: TCard, option: RadialOption) => RadialCommitResult;
-  /** Runs once whenever an open menu closes without a pick. */
-  onCancel?: (card: TCard) => void;
   /**
    * Checked after every render of the owning component while the menu is open; returning false
    * (the card left the battlefield) cancels the menu.
@@ -100,7 +98,6 @@ function composeStep(
 export function useRadialMenu<TCard>({
   provider,
   onCommit,
-  onCancel,
   isCardPresent,
   moreLabel,
   getBounds,
@@ -113,26 +110,17 @@ export function useRadialMenu<TCard>({
   // What the last menu would hand focus back to, for an open that follows a close in the same tick
   // (focus is then still on the closing ring).
   const lastReturnFocusRef = useRef<HTMLElement | null>(null);
-  const callbacksRef = useRef({ provider, onCommit, onCancel, isCardPresent, moreLabel, getBounds, sizing });
-  callbacksRef.current = { provider, onCommit, onCancel, isCardPresent, moreLabel, getBounds, sizing };
+  const callbacksRef = useRef({ provider, onCommit, isCardPresent, moreLabel, getBounds, sizing });
+  callbacksRef.current = { provider, onCommit, isCardPresent, moreLabel, getBounds, sizing };
 
   const write = useCallback((next: RadialMenuSession<TCard> | null) => {
     sessionRef.current = next;
     setSession(next);
   }, []);
 
-  const close = useCallback(() => {
-    const current = sessionRef.current;
-    write(null);
-    return current;
-  }, [write]);
-
   const dismiss = useCallback(() => {
-    const closed = close();
-    if (closed) {
-      callbacksRef.current.onCancel?.(closed.card);
-    }
-  }, [close]);
+    write(null);
+  }, [write]);
 
   // A required answer stays until it is picked or dismissed: Escape, blur, gestures and the card check leave it.
   const cancel = useCallback(() => {
@@ -212,9 +200,9 @@ export function useRadialMenu<TCard>({
       return;
     }
     if (sessionRef.current === current) {
-      close();
+      dismiss();
     }
-  }, [cancel, close, write]);
+  }, [cancel, dismiss, write]);
 
   const back = useCallback(() => {
     const current = sessionRef.current;

@@ -50,6 +50,17 @@ const metas = new Map<string, SeatCardMeta>([
     typeLine: 'Land',
     text: '{T}: Add {C}.\n{T}, Sacrifice Command Beacon: Put your commander into your hand from the command zone.',
   }],
+  ['Nykthos, Shrine to Nyx', {
+    typeLine: 'Legendary Land',
+    text: '{T}: Add {C}.\n{2}, {T}: Choose a color. Add an amount of mana of that color equal to your devotion to that color.',
+  }],
+  ['Shimmering Grotto', { typeLine: 'Land', text: '{T}: Add {C}.\n{1}, {T}: Add one mana of any color.' }],
+  ['City of Brass', {
+    typeLine: 'Land',
+    text: 'Whenever City of Brass becomes tapped, it deals 1 damage to you.\n{T}: Add one mana of any color.',
+  }],
+  ['Mystic Gate', { typeLine: 'Land', text: '{T}: Add {C}.\n{W/U}, {T}: Add {W}{W}, {W}{U}, or {U}{U}.' }],
+  ['Horizon Canopy', { typeLine: 'Land', text: '{T}, Pay 1 life: Add {G} or {W}.\n{1}, {T}, Sacrifice Horizon Canopy: Draw a card.' }],
   ['Sol Ring', { typeLine: 'Artifact', text: '{T}: Add {C}{C}.' }],
   ['Ashnod\'s Altar', { typeLine: 'Artifact', text: 'Sacrifice a creature: Add {C}{C}.' }],
 ]);
@@ -64,7 +75,11 @@ const filter = makeCard('7', 'Sunken Ruins');
 const combo = makeCard('8', 'Combo Storage', { counters: [{ id: 80, value: 3, counterType: 'storage' }] });
 const beacon = makeCard('9', 'Command Beacon');
 const ring = makeCard('10', 'Sol Ring');
-const own = [dual, tri, pain, forest, storage, altar, filter, combo, beacon, ring];
+const filterTwo = makeCard('11', 'Sunken Ruins');
+const painTwo = makeCard('12', 'Caves of Koilos');
+const PAID = ['Nykthos, Shrine to Nyx', 'Shimmering Grotto', 'City of Brass', 'Mystic Gate', 'Horizon Canopy']
+  .map((name, index) => makeCard(String(20 + index), name));
+const own = [dual, tri, pain, forest, storage, altar, filter, combo, beacon, ring, filterTwo, painTwo, ...PAID];
 const landManaContext: LandManaContext = { cardMetaByName: metas, ownBattlefield: own, ownPlayerId: 1 };
 
 interface OrbArgs {
@@ -192,7 +207,7 @@ describe('manaColorsThatHelp', () => {
 });
 
 describe('committing a radial pick', () => {
-  function setup(serverMana: ServerManaCommands | null = null) {
+  function setup(serverMana: ServerManaCommands | null = null, selected: readonly BattlefieldCardViewModel[] = []) {
     const counterCommands = makeCounterCommands();
     const tapByHand = vi.fn();
     const { result } = renderHook(() => {
@@ -210,6 +225,7 @@ describe('committing a radial pick', () => {
         landManaContext,
         tapForPick: mana.tapForPick,
         tapByHand,
+        othersSelectedWith: (card) => selected.filter((c) => c.id !== card.id),
       });
       return { mana, radial };
     });
@@ -254,6 +270,68 @@ describe('committing a radial pick', () => {
     expect(counterCommands.increment).toHaveBeenCalledTimes(1);
     expect(tapByHand).toHaveBeenCalledWith([1]);
     expect(result.current.mana.activeManaChoice).toBeNull();
+  });
+
+  describe('with other cards selected', () => {
+    it('taps every selected land that makes the picked colour for free, and leaves the rest untapped', () => {
+      const { counterCommands, tapByHand, commit } = setup(null, [dual, tri, forest]);
+      commit(tri, '0:G');
+      expect(vi.mocked(counterCommands.increment).mock.calls).toEqual([[5, 1], [5, 1]]);
+      expect(tapByHand.mock.calls).toEqual([[[2]], [[4]]]);
+    });
+
+    it('pays no life, damage or mana for the others', () => {
+      const { counterCommands, tapByHand, commit } = setup(null, [dual, pain, painTwo, filter, ...PAID]);
+      commit(dual, '0:W');
+      expect(tapByHand.mock.calls).toEqual([[[1]]]);
+      tapByHand.mockClear();
+      vi.mocked(counterCommands.increment).mockClear();
+      // The clicked painland showed its damage; a second copy is not made to deal it too.
+      commit(pain, '0:W');
+      expect(tapByHand.mock.calls).toEqual([[[3]], [[1]]]);
+      expect(vi.mocked(counterCommands.increment).mock.calls.filter(([id]) => id === 99)).toEqual([[99, -1]]);
+    });
+
+    it('takes a painland\'s free colourless', () => {
+      const { counterCommands, tapByHand, commit } = setup(null, [pain, painTwo, ring]);
+      commit(pain, '0:C');
+      expect(tapByHand.mock.calls).toEqual([[[3]], [[12]], [[10]]]);
+      expect(counterCommands.increment).not.toHaveBeenCalledWith(99, -1);
+    });
+
+    it('asks instead of paying when the server says the colour costs something', () => {
+      const server = makeServer();
+      const { result, commit } = setup(server, [dual, tri]);
+      commit(dual, '0:W');
+      const answer = (call: number) => act(() => vi.mocked(server.tapForMana).mock.calls[call][3]({
+        status: 'needsChoice', abilityIndex: 0, options: ['W', 'R'], amount: 1,
+        detailedOptions: [
+          { abilityIndex: 0, mana: 'W', amount: 1, selfDamage: 0, lifeCost: 0, sacrificesSelf: false, triggerDamage: 1 },
+          { abilityIndex: 0, mana: 'R', amount: 1, selfDamage: 0, lifeCost: 0, sacrificesSelf: false, triggerDamage: 1 },
+        ],
+      }));
+      expect(vi.mocked(server.tapForMana).mock.calls.map(([id]) => id)).toEqual([1, 2]);
+      answer(1);
+      expect(server.tapForMana).toHaveBeenCalledTimes(2);
+      expect(result.current.mana.activeManaChoice?.cardId).toBe('2');
+      answer(0);
+      expect(server.tapForMana).toHaveBeenLastCalledWith(1, 0, ['W'], expect.any(Function));
+    });
+
+    it('gives a second filter land the same two picks, and nothing before the last one', () => {
+      const { counterCommands, tapByHand, commit, walk } = setup(null, [filter, filterTwo, dual]);
+      commit(filter, '0:mana1:U');
+      expect(tapByHand).not.toHaveBeenCalled();
+      walk(filter, ['0:mana1:U', '0:mana2:B']);
+      expect(tapByHand.mock.calls).toEqual([[[7]], [[11]]]);
+      expect(vi.mocked(counterCommands.increment).mock.calls.filter(([id]) => id === 3)).toHaveLength(2);
+    });
+
+    it('does not carry X over to another land', () => {
+      const { tapByHand, walk } = setup(null, [storage, dual]);
+      walk(storage, ['0:X:G', '0:x2']);
+      expect(tapByHand.mock.calls).toEqual([[[5]]]);
+    });
   });
 
   it('pays the pain land\'s damage for a colour, and none for colourless', () => {

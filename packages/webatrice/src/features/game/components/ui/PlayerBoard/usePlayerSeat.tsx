@@ -326,7 +326,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     }),
     [zones.hand.cards, zones.battlefield.cards, zones.stack.cards],
   );
-  const { selection, setSelection, clearAllSelection } = useSeatSelection(playerId, selectableCards);
+  const { selection, setSelection, clearAllSelection, isSelected } = useSeatSelection(playerId, selectableCards);
   const seatId = playerId;
   const activeSeatDrag = useActiveSeatDrag();
   const seatDrag = activeSeatDrag?.seatPlayerId === seatId ? activeSeatDrag : null;
@@ -666,12 +666,24 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
 
   // Radial menu (#686): orbs for a mana source's colours, and the tap for the one picked.
   const tapLandsByHand = useCallback((cardIds: number[]) => cardCommands.setTapped(cardIds, true), [cardCommands]);
+  // By owner and id, not `selection.ids`: an opponent's card attached here can have the id of one of this seat's own.
+  const othersSelectedWith = useCallback(
+    (card: BattlefieldCardViewModel) => {
+      const isOwnSelected = (c: BattlefieldCardViewModel) => (c.ownerPlayerId ?? playerId) === playerId
+        && Number.isFinite(Number(c.id)) && isSelected('battlefield', c);
+      return isOwnSelected(card)
+        ? battlefieldDisplayList.filter((c) => c.id !== card.id && !c.tapped && isOwnSelected(c))
+        : [];
+    },
+    [isSelected, battlefieldDisplayList, playerId],
+  );
   const landRadialMana = useLandRadialMana({
     canAct: isSelf && model.permissions.canAct,
     manaChoicePending: pendingManaChoiceCount > 0,
     landManaContext,
     tapForPick,
     tapByHand: tapLandsByHand,
+    othersSelectedWith,
   });
   // Offer them to the board's radial gestures (#688), for this seat's own battlefield cards only: the gesture layer
   // reads a card from its DOM attributes, and another seat's card (an attached child fanned here) is its owner's.

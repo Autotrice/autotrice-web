@@ -8,6 +8,7 @@ import {
   hasSacrificeManaAbility,
   hasSelfSacrificeManaAbility,
   hasUnmodelledTapMana,
+  makesColorForFree,
   resolveLandTapSideEffect,
   resolveTapManaEntries,
   type LandManaContext,
@@ -34,6 +35,8 @@ export interface LandManaRadialContext {
 /** An option of the lands provider: a colour from one of the card's mana abilities. */
 export interface LandManaRadialOption extends RadialOption {
   pick: LandManaPick;
+  /** Every colour it adds at once (a bounce land); absent when it adds only the picked ones. */
+  makes?: readonly ManaColorCode[];
   /**
    * The follow-up this option still needs before it can tap (the second mana of a filter land, X of a storage land).
    * Absent when the option is the last answer. The pick of the last answer carries everything asked on the way.
@@ -211,6 +214,7 @@ function manaTapOptions(
         icon: pipRow(prod.options),
         dimmed: dim(prod.options),
         pick: { color: prod.options[0], entryIndex },
+        makes: prod.options,
       });
       continue;
     }
@@ -267,6 +271,34 @@ export function soleManaOption(card: BattlefieldCardViewModel, context: LandMana
 export function landManaRadialCaption(options: readonly LandManaRadialOption[]): string | undefined {
   const captions = new Set(options.map((option) => option.stepCaption));
   return captions.size === 1 ? [...captions][0] : undefined;
+}
+
+/**
+ * The pick that taps another selected mana source for what `picked` gave on the clicked one: the same answers on a card
+ * of the same name, else the same single colour. Null (it stays untapped) when that source cannot make the colour, would
+ * pay life, damage or mana for it, or needs an answer of its own (X depends on each card's counters).
+ */
+export function matchingManaPick(
+  other: BattlefieldCardViewModel,
+  options: readonly LandManaRadialOption[],
+  picked: LandManaRadialOption,
+  sameName: boolean,
+  landManaContext: LandManaContext,
+): LandManaPick | null {
+  const { pick } = picked;
+  if (pick.x !== undefined) {
+    return null;
+  }
+  const meta = landManaContext.cardMetaByName.get(other.name);
+  const isFree = (colors: readonly ManaColorCode[]) => colors.every((color) => makesColorForFree(other, meta, color));
+  if (sameName && options.some((o) => o.pick.entryIndex === pick.entryIndex && o.pick.color === pick.color)) {
+    return isFree(picked.makes ?? pick.picks ?? [pick.color]) ? { ...pick, freeOnly: true } : null;
+  }
+  if (picked.makes || (pick.picks?.length ?? 1) > 1) {
+    return null;
+  }
+  const match = options.find((o) => !o.next && (o.makes ?? [o.pick.color]).includes(pick.color));
+  return match && isFree([pick.color]) ? { ...match.pick, freeOnly: true } : null;
 }
 
 /** The pick behind an option of `landManaRadialOptions`. */

@@ -9,6 +9,7 @@ import {
   landManaPickOf,
   landManaRadialCaption,
   landManaRadialOptions,
+  matchingManaPick,
   soleManaOption,
   type LandManaRadialOption,
 } from './landManaOptions';
@@ -24,6 +25,8 @@ export interface UseLandRadialManaArgs {
   tapForPick: (card: BattlefieldCardViewModel, pick: LandManaPick) => readonly string[];
   /** Taps cards by hand (the ordinary setTapped), for the ones the server does not tap. */
   tapByHand: (cardIds: number[]) => void;
+  /** This seat's other untapped cards selected together with this one: a pick also taps those that make its mana for free. */
+  othersSelectedWith: (card: BattlefieldCardViewModel) => readonly BattlefieldCardViewModel[];
 }
 
 /** What a seat hands the radial menu for mana sources: `useRadialMenu({ ...landRadialMana })`. */
@@ -51,6 +54,7 @@ export function useLandRadialMana({
   landManaContext,
   tapForPick,
   tapByHand,
+  othersSelectedWith,
 }: UseLandRadialManaArgs): LandRadialMana {
   const { t } = useTranslation();
   const helpfulColors = usePayCostHelpfulColors();
@@ -87,12 +91,25 @@ export function useLandRadialMana({
       if (!pick || !canAct || card.tapped) {
         return;
       }
-      const byServer = tapForPick(card, pick);
-      if (!byServer.includes(card.id)) {
-        tapByHand([Number(card.id)]);
+      const tapPicked = (picked: BattlefieldCardViewModel, its: LandManaPick) => {
+        if (!tapForPick(picked, its).includes(picked.id)) {
+          tapByHand([Number(picked.id)]);
+        }
+      };
+      // The group as it was when picked: a tap may change the selection.
+      const others = othersSelectedWith(card);
+      tapPicked(card, pick);
+      // Whoever cannot make the same mana, or would pay for it, stays untapped.
+      for (const other of others) {
+        const only = sole(other) as LandManaRadialOption | null;
+        const options = (provider(other) as LandManaRadialOption[] | null) ?? (only ? [only] : []);
+        const match = matchingManaPick(other, options, option as LandManaRadialOption, other.name === card.name, landManaContext);
+        if (match) {
+          tapPicked(other, match);
+        }
       }
     },
-    [canAct, tapForPick, tapByHand],
+    [canAct, provider, sole, tapForPick, tapByHand, othersSelectedWith, landManaContext],
   );
 
   return useMemo(() => ({ provider, step, sole, onCommit }), [provider, step, sole, onCommit]);

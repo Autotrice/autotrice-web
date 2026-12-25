@@ -5,6 +5,8 @@
 
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { makeCard } from '@autotrice/data/testing';
+import { ZoneName } from '@autotrice/sockatrice';
+import type { ServerInfo_Card } from '@autotrice/sockatrice/generated';
 
 import { PREFERENCE_DEFAULTS } from '@app/types';
 import { usePreference } from '../../hooks/useSettings';
@@ -139,6 +141,9 @@ function barTapButton(entry: Entry) {
 /** The game's card automation setting for the rows under test. */
 let automation = true;
 
+/** The opponent's permanents. */
+let opponentTable: ServerInfo_Card[] = [];
+
 function spec(...rows: Row[]): SeatGameSpec {
   return {
     localPlayerId: 1,
@@ -146,7 +151,7 @@ function spec(...rows: Row[]): SeatGameSpec {
     server31: true,
     seats: [
       { playerId: 1, table: rows.map((row, index) => makeCard({ id: CARD_ID + index, name: row.name, x: index, y: 0 })), deckCount: 40 },
-      { playerId: 2, table: [], handCount: 5, deckCount: 33 },
+      { playerId: 2, table: opponentTable, handCount: 5, deckCount: 33 },
     ],
   };
 }
@@ -735,6 +740,53 @@ describe('several cards tapped together, and questions only the server can ask',
       utils.unmount();
     }, 120000);
   }
+});
+
+describe('a colour picked with several lands selected', () => {
+  it('taps every selected land for that colour', async () => {
+    const { webClient, utils } = await mount('leftClick', true, ROWS[0], ROWS[0]);
+    select(cardEl(CARD_ID, 'battlefield'));
+    select(cardEl(CARD_ID + 1, 'battlefield'));
+    plainClick(cardEl(CARD_ID, 'battlefield'));
+    await settle();
+    expect(question()).toEqual(['White', 'Blue']);
+    expect(sent(webClient.request.game)).toEqual([]);
+    act(() => {
+      fireEvent.click(screen.getByRole('menuitem', { name: 'White' }));
+    });
+    await settle();
+    expect(vi.mocked(webClient.request.game.tapForMana).mock.calls.map(([, params]) => params)).toEqual([
+      expect.objectContaining({ cardId: CARD_ID }),
+      expect.objectContaining({ cardId: CARD_ID + 1 }),
+    ]);
+    utils.unmount();
+  }, 120000);
+
+  it('leaves your land alone when the selected card is an opponent\'s attached one with the same id', async () => {
+    opponentTable = [makeCard({
+      id: CARD_ID + 1, name: ROWS[0].name, attachPlayerId: 1, attachZone: ZoneName.TABLE, attachCardId: CARD_ID,
+    })];
+    try {
+      const { webClient, utils } = await mount('leftClick', true, ROWS[0], ROWS[0]);
+      const theirs = document.querySelector(`[data-card][data-card-owner="2"][data-card-id="${CARD_ID + 1}"]`);
+      expect(theirs).not.toBeNull();
+      select(cardEl(CARD_ID, 'battlefield'));
+      select(theirs!);
+      plainClick(cardEl(CARD_ID, 'battlefield'));
+      await settle();
+      expect(question()).toEqual(['White', 'Blue']);
+      act(() => {
+        fireEvent.click(screen.getByRole('menuitem', { name: 'White' }));
+      });
+      await settle();
+      expect(vi.mocked(webClient.request.game.tapForMana).mock.calls.map(([, params]) => params)).toEqual([
+        expect.objectContaining({ cardId: CARD_ID }),
+      ]);
+      utils.unmount();
+    } finally {
+      opponentTable = [];
+    }
+  }, 120000);
 });
 
 describe('a required question is open on another card', () => {
