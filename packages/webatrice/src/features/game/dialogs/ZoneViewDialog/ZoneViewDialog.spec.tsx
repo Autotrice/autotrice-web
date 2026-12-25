@@ -21,6 +21,7 @@ import { ManaCastGateProvider, type ManaCastGateController } from '../../compone
 import { ActiveSeatDragProvider } from '../../components/ui/SeatDragContext';
 import { setTargetingMode } from '../../hooks/boardInteractionMode';
 import { GamePointerSensor } from '../../hooks/gamePointerSensor';
+import { planSeatMove, type SeatDragSource } from '../../hooks/seatDropPlan';
 import type { ZoneViewTarget } from '../../hooks/dialogs/gameDialogs.types';
 import ZoneViewDialog from './ZoneViewDialog';
 
@@ -362,6 +363,71 @@ describe('ZoneViewDialog', () => {
 
     act(() => unmount());
     expect([...keys]).toEqual(['1-table-3']);
+  });
+
+  describe('dragging a selection', () => {
+    function renderDraggable(view: ZoneViewTarget, zone: ZoneSpec) {
+      const dragged: SeatDragSource[] = [];
+      function Wrapper({ children }: { children: ReactNode }) {
+        const sensors = useSensors(useSensor(GamePointerSensor, { activationDistance: 4 }));
+        return (
+          <DndContext sensors={sensors} onDragStart={(e) => dragged.push({ ...(e.active.data.current as SeatDragSource) })}>
+            <ActiveSeatDragProvider value={null}>{children}</ActiveSeatDragProvider>
+          </DndContext>
+        );
+      }
+      renderWithProviders(
+        <Wrapper><ZoneViewDialog view={view} handleClose={() => undefined} /></Wrapper>,
+        { preloadedState: stateWith(zone), cardVisualState: { canActFor: () => true } },
+      );
+      const card = (id: number) => document.querySelector<HTMLElement>(`[data-card][data-card-id="${id}"]`)!;
+      const select = (...ids: number[]) => ids.forEach((id, i) => fireEvent.click(card(id), { ctrlKey: i > 0 }));
+      const drag = (id: number) => {
+        fireEvent.pointerDown(card(id), { button: 0, clientX: 10, clientY: 10 });
+        fireEvent.pointerMove(window, { clientX: 60, clientY: 60 });
+        fireEvent.pointerUp(window, { clientX: 60, clientY: 60 });
+        return dragged[dragged.length - 1];
+      };
+      return { select, drag };
+    }
+
+    const cardsFrom = (first: number) => ['Opt', 'Duress', 'Ponder'].map((name, i) => makeCard({ id: first + i, name }));
+
+    it.each([
+      ['graveyard', { zoneName: ZoneName.GRAVE }, 7],
+      ['exile', { zoneName: ZoneName.EXILE }, 7],
+      ['library search', { zoneName: ZoneName.DECK }, 0],
+      ['top-of-library', { zoneName: ZoneName.DECK, numberCards: 3, isReversed: false }, 0],
+    ])('moves every selected card out of a %s view in one command, in view order', (_label, target, first) => {
+      const cards = cardsFrom(first);
+      const zone = target.zoneName === ZoneName.DECK
+        ? { name: target.zoneName, cardCount: 10, revealedCards: cards }
+        : { name: target.zoneName, cards, cardCount: 3 };
+      const { select, drag } = renderDraggable({ playerId: 1, ...target }, zone);
+
+      select(first + 2, first);
+      const source = drag(first + 2);
+
+      expect(source.cards).toEqual([{ id: String(first), name: 'Opt' }, { id: String(first + 2), name: 'Ponder' }]);
+      const plan = planSeatMove(source, { zone: 'hand', index: 0 });
+      expect(plan).toHaveLength(1);
+      expect(plan[0].cardsToMove).toEqual({ card: [{ cardId: first }, { cardId: first + 2 }] });
+    });
+
+    it.each([
+      ['pile', { zoneName: ZoneName.GRAVE }],
+      ['ordered library', { zoneName: ZoneName.DECK, numberCards: 3, isReversed: false }],
+    ])('drags only a card outside the selection from a %s view', (_label, target) => {
+      const cards = cardsFrom(7);
+      const zone = target.zoneName === ZoneName.DECK
+        ? { name: target.zoneName, cardCount: 10, revealedCards: cards }
+        : { name: target.zoneName, cards, cardCount: 3 };
+      const { select, drag } = renderDraggable({ playerId: 1, ...target }, zone);
+
+      select(7, 8);
+
+      expect(drag(9).cards).toEqual([{ id: '9', name: 'Ponder' }]);
+    });
   });
 
   describe('ordered library view selection and move buttons', () => {
