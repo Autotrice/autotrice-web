@@ -506,6 +506,30 @@ describe('CombatBar', () => {
       expect(screen.getByTestId('combat-damage-confirm')).toBeEnabled();
     });
 
+    it('opens the bar and shows the error when a damage deal fails while collapsed', () => {
+      const { game } = renderBar({
+        phase: Phase.CombatDamage,
+        combat: { ...ATTACK, attackersConfirmed: true, blockersConfirmed: true },
+      });
+      fireEvent.click(screen.getByTestId('combat-damage-preview'));
+      const preview = vi.mocked(game.dealCombatDamage).mock.calls[0][2]!;
+      act(() => preview.onPlan!(create(Response_CombatDamagePlanSchema, { step: 2, canDeal: true })));
+      fireEvent.click(screen.getByTestId('combat-damage-confirm'));
+      const deal = vi.mocked(game.dealCombatDamage).mock.calls[1][2]!;
+      fireEvent.click(screen.getByTestId('combat-collapse-toggle'));
+      expect(screen.getByTestId('combat-bar')).toHaveAttribute('data-collapsed', 'true');
+
+      act(() => deal.onError!(1));
+      expect(screen.getByTestId('combat-bar')).not.toHaveAttribute('data-collapsed');
+      expect(screen.getByTestId('combat-damage-failed')).toBeVisible();
+    });
+
+    it('includes the count in the collapsed button\'s accessible name', () => {
+      renderBar({ combat: ATTACK });
+      fireEvent.click(screen.getByTestId('combat-collapse-toggle'));
+      expect(screen.getByTestId('combat-collapse-toggle')).toHaveAccessibleName('Expand combat bar, 1 attacker');
+    });
+
     it('keeps keyboard focus on the toggle button across collapse and expand', () => {
       renderBar({ combat: ATTACK });
       const collapseButton = screen.getByTestId('combat-collapse-toggle');
