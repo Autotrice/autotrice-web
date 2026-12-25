@@ -183,7 +183,7 @@ export interface UseLandTapManaArgs {
    */
   stepKey?: string;
   /** This seat's battlefield, to see the undoable card untap. */
-  battlefield?: readonly Pick<BattlefieldCardViewModel, 'id' | 'tapped'>[];
+  battlefield?: readonly Pick<BattlefieldCardViewModel, 'id' | 'ownerPlayerId' | 'tapped'>[];
 }
 
 export function useLandTapMana({

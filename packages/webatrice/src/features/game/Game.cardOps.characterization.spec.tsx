@@ -24,6 +24,7 @@ import {
   chooseMenuPath,
   LIFE_COUNTER_ID,
   MANA_COUNTER_IDS,
+  menuLabels,
   openContextMenu,
   pileEl,
   pointerDrag,
@@ -637,6 +638,15 @@ describe('battlefield card menu actions', () => {
     openContextMenu(cardEl(WALL.id, 'battlefield'));
     chooseMenuPath('Unattach');
     expect(wire(game)).toEqual([['attachCard', { startZone: ZoneName.TABLE, cardId: 12 }]]);
+  });
+
+  it('gives an opponent\'s card attached here, with an own card\'s id, its own menu', () => {
+    const theirs = makeCard({ ...BEAR, id: OGRE.id, attachPlayerId: 1, attachZone: ZoneName.TABLE, attachCardId: WALL.id });
+    const { game } = renderGame({ ...SPEC, seats: [SPEC.seats[0], { ...SPEC.seats[1], table: [theirs] }] });
+    const shown = document.querySelector(`[data-battlefield-owner="1"] [data-card-id="${OGRE.id}"][data-card-owner="2"]`)!;
+    expect(menuLabels(openContextMenu(shown))).not.toContain('Tap / Untap');
+    chooseMenuPath('Clone');
+    expect(wire(game)).toEqual([['createToken', clone('Bear', '2/2')]]);
   });
 
   const OPPONENT: Array<[string, { wire?: unknown[]; selected?: string[] }]> = [

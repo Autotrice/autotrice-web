@@ -113,11 +113,11 @@ describe('Battlefield', () => {
       expect(shown(other)).toHaveAttribute('aria-selected', 'false');
     });
 
-    it('opens the opponent\'s card\'s own menu, which cannot tap or move it', () => {
-      renderSeatCell(shared);
-      const labels = menuLabels(openContextMenu(shown(2)));
-      expect(labels).toContain('Clone');
-      expect(labels).not.toContain('Tap / Untap');
+    it('opens the card menu for the opponent\'s card, not the own one', () => {
+      const openSeatCardMenu = vi.fn();
+      renderSeatCell(shared, 1, { gameDialogs: { openSeatCardMenu } });
+      fireEvent.contextMenu(shown(2), { clientX: 1, clientY: 2 });
+      expect(openSeatCardMenu).toHaveBeenCalledWith({ kind: 'battlefield', playerId: 1, cardId: '2:11', x: 1, y: 2 });
     });
   });
 
