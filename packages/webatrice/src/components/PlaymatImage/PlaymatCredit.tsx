@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { cx } from '@app/utils';
-import { parseArtCropUrl, peekArtist, requestArtist } from '@app/services';
+import { parseArtCropUrl, peekArtist, requestArtist, subscribeArtists } from '@app/services';
 
 interface Props { src: string | null; isArtCrop: boolean }
 
@@ -15,27 +15,17 @@ export default function PlaymatCredit({ src, isArtCrop }: Props) {
   const source = isArtCrop ? parseArtCropUrl(src) : undefined;
   const id = source?.id;
   const face = source?.face;
-  const [resolved, setResolved] = useState<{ id: string; face: string; artist: string | null }>();
+  // A subscription, not a state set by our own request: the artist can arrive (asked for by another playmat) between
+  // this render and its effect, and a check in the effect would then never show it.
+  const artist = useSyncExternalStore(subscribeArtists, () => (id && face ? peekArtist({ id, face }) : undefined));
   useEffect(() => {
-    if (!id || !face || peekArtist({ id, face }) !== undefined) {
-      return;
+    if (id && face) {
+      void requestArtist({ id, face });
     }
-    let active = true;
-    void requestArtist({ id, face }).then((artist) => {
-      if (active) {
-        setResolved({ id, face, artist });
-      }
-    });
-    return () => {
-      active = false;
-    };
   }, [id, face]);
   if (!id || !face) {
     return null;
   }
-  const cached = peekArtist({ id, face });
-  const fetched = resolved?.id === id && resolved.face === face ? resolved.artist : null;
-  const artist = cached !== undefined ? cached : fetched;
   return (
     <span
       data-testid="playmat-credit"

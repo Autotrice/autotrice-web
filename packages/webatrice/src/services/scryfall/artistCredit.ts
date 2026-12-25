@@ -21,6 +21,7 @@ export function parseArtCropUrl(url: string | null | undefined): ArtCropSource |
 
 const artists = new Map<string, string | null>();
 const inFlight = new Map<string, Promise<string | null>>();
+const listeners = new Set<() => void>();
 
 function key({ id, face }: ArtCropSource): string {
   return `${id}:${face}`;
@@ -29,6 +30,14 @@ function key({ id, face }: ArtCropSource): string {
 /** The artist if already resolved: a string, null for "looked up, none", undefined for "not asked yet". */
 export function peekArtist(source: ArtCropSource): string | null | undefined {
   return artists.get(key(source));
+}
+
+/** Runs the listener whenever an artist is resolved, whoever asked for it. */
+export function subscribeArtists(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
 }
 
 /** Resolve the artist of the face whose art is shown, falling back to the card-level artist. */
@@ -47,6 +56,7 @@ export function requestArtist(source: ArtCropSource): Promise<string | null> {
     return face?.artist?.trim() || card?.artist?.trim() || null;
   }).then((artist) => {
     artists.set(k, artist);
+    listeners.forEach((listener) => listener());
     return artist;
   }).catch(() => null).finally(() => {
     inFlight.delete(k);

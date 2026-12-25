@@ -34,5 +34,6 @@ export {
   peekArtist,
   requestArtist,
   resetArtistsForTests,
+  subscribeArtists,
   type ArtCropSource,
 } from './artistCredit';
