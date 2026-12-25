@@ -39,6 +39,7 @@ import {
   snapPxToSlot,
   type BattlefieldLayoutOpts,
 } from './battlefieldLayout';
+import { boardCardKey, isOwnBoardCard } from '../../../utils/boardCardKey';
 import { pxToFree } from './freeformLayout';
 import { useBattlefieldLayout } from './useBattlefieldLayout';
 import { cardMetaFor } from './tokenScriptMeta';
@@ -258,13 +259,13 @@ export default function Battlefield() {
     const byRow: BattlefieldCardViewModel[][] = Array.from({ length: BATTLEFIELD_ROWS }, () => []);
     for (const c of battlefieldDisplayList) {
       const parent = isAttached(c) && c.attachTargetPlayerId === playerId
-        ? battlefieldDisplayList.find((p) => p.id === String(c.attachTargetCardId) && !isAttached(p))
+        ? battlefieldDisplayList.find((p) => boardCardKey(p, playerId) === String(c.attachTargetCardId) && !isAttached(p))
         : undefined;
       const wireRow = (parent ?? c).slot.row;
       byRow[handOnTop ? BATTLEFIELD_ROWS - 1 - wireRow : wireRow]?.push(c);
     }
-    const x = (c: BattlefieldCardViewModel) => battlefieldPositions.get(c.id)?.x ?? 0;
-    return byRow.map((row) => row.sort((a, b) => x(a) - x(b)).map((c) => c.id));
+    const x = (c: BattlefieldCardViewModel) => battlefieldPositions.get(boardCardKey(c, playerId))?.x ?? 0;
+    return byRow.map((row) => row.sort((a, b) => x(a) - x(b)).map((c) => boardCardKey(c, playerId)));
   })();
   // Hover-preview attachment names: the permanents fanned under each card and the host of an attached one.
   const attachmentLinksById = useMemo(
@@ -444,16 +445,17 @@ export default function Battlefield() {
               groups.set(key, list);
             }
             return battlefieldDisplayList.map((c) => {
+              const cardKey = boardCardKey(c, playerId);
               // Position resolved from the shared `battlefieldPositions`
               // map above: parents get shifted to accommodate children,
               // attached children fan diagonally under their parent, and
               // free cards fall back to slotOriginPx. See the
               // battlefieldPositions builder for the full algorithm.
-              const origin = battlefieldPositions.get(c.id) ?? {
+              const origin = battlefieldPositions.get(cardKey) ?? {
                 x: 0,
                 y: 0,
               };
-              const dragging = isDragging(c.id, 'battlefield');
+              const dragging = isDragging(cardKey, 'battlefield');
               const hint = hintOf(
                 {
                   ...c,
@@ -467,7 +469,7 @@ export default function Battlefield() {
                 c.ownerPlayerId ?? playerId,
               );
               const selected =
-            selection?.zone === 'battlefield' && selection.ids.has(c.id);
+            selection?.zone === 'battlefield' && selection.ids.has(cardKey);
               // Attach source ring — green while pending so the user
               // can see which cards they're about to attach. Primary
               // source drives the pending arrow anchor; extras (from a
@@ -479,12 +481,13 @@ export default function Battlefield() {
                 && cardIdNum === abilitySourceCardId;
               const isAttachSource =
             attachPending != null &&
+            isOwnBoardCard(c, playerId) &&
             (cardIdNum === attachPending.sourceCardId ||
               attachExtraSourceIds.includes(cardIdNum));
-              const links = attachmentLinksById.get(c.id);
+              const links = attachmentLinksById.get(cardKey);
               return (
                 <div
-                  key={c.id}
+                  key={cardKey}
                   {...cardProps(c)}
                   data-card
                   data-zone="battlefield"
@@ -535,7 +538,7 @@ export default function Battlefield() {
                         openSeatCardMenu({
                           kind: 'battlefield',
                           playerId: menuOwnerId,
-                          cardId: c.id,
+                          cardId: cardKey,
                           x: e.clientX,
                           y: e.clientY,
                         });

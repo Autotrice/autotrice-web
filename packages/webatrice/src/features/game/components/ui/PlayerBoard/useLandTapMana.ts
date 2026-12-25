@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { GameCommands } from '@autotrice/sockatrice';
 import { usePreference } from '@app/hooks';
+import { isOwnBoardCard } from '../../../utils/boardCardKey';
 import { shownFaceName } from '../../context-menus/CardContextMenu/castFaces';
 import {
   resolveLandTapSideEffect,
@@ -1014,7 +1015,9 @@ export function useLandTapMana({
   }, [stepKey]);
   // The server's answer can come before the tap reaches the board, so only a tapped card that then untaps clears it.
   const seenTappedRef = useRef<string | null>(null);
-  const undoCard = lastServerMana ? battlefield?.find((c) => c.id === lastServerMana.cardId) : undefined;
+  const undoCard = lastServerMana
+    ? battlefield?.find((c) => c.id === lastServerMana.cardId && isOwnBoardCard(c, landManaContext.ownPlayerId))
+    : undefined;
   const undoCardTapped = undoCard ? undoCard.tapped : null;
   useEffect(() => {
     const cardId = lastServerMana?.cardId ?? null;

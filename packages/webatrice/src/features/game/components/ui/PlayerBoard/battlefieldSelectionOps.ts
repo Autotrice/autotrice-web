@@ -1,5 +1,6 @@
 
 import type { SeatSelection } from '../../../hooks/useSeatSelection';
+import { boardCardKey, isOwnBoardCard } from '../../../utils/boardCardKey';
 import { applyPTDelta, parsePT } from '../../context-menus/CardContextMenu/cardAttributeEdits';
 import { MAX_COUNTER_VALUE } from './counterLimits';
 import type { BattlefieldCardViewModel, CardCloneSource } from './playerBoard.types';
@@ -14,32 +15,40 @@ type PrintedPT = (cardName: string) => string;
 export function resolveTargets(
   cards: readonly BattlefieldCardViewModel[],
   selection: SeatSelection | null,
-  anchorId?: string,
+  playerId: number,
+  anchorKey?: string,
 ): BattlefieldTargets | null {
   const battlefieldSelection = selection?.zone === 'battlefield' ? selection.ids : null;
-  if (anchorId != null) {
-    const anchor = cards.find((c) => c.id === anchorId);
+  const isSelected = (card: BattlefieldCardViewModel) => !!battlefieldSelection?.has(boardCardKey(card, playerId));
+  if (anchorKey != null) {
+    const anchor = cards.find((c) => boardCardKey(c, playerId) === anchorKey);
     if (!anchor) {
       return null;
     }
-    return battlefieldSelection?.has(anchor.id)
-      ? { cards: cards.filter((c) => battlefieldSelection.has(c.id)), anchor }
+    return isSelected(anchor)
+      ? { cards: cards.filter(isSelected), anchor }
       : { cards: [anchor], anchor };
   }
   if (!battlefieldSelection) {
     return null;
   }
-  const selected = cards.filter((c) => battlefieldSelection.has(c.id));
+  const selected = cards.filter(isSelected);
   return selected.length > 0 ? { cards: selected, anchor: selected[0] } : null;
 }
 
 export function selectionOrAll(
   cards: readonly BattlefieldCardViewModel[],
   selection: SeatSelection | null,
+  playerId: number,
 ): readonly BattlefieldCardViewModel[] {
   return selection?.zone === 'battlefield' && selection.ids.size > 0
-    ? cards.filter((c) => selection.ids.has(c.id))
+    ? cards.filter((c) => selection.ids.has(boardCardKey(c, playerId)))
     : cards;
+}
+
+/** The player's own cards among them: a command names a card on that player's table by its id alone. */
+export function ownCardsOf(cards: readonly BattlefieldCardViewModel[], playerId: number): readonly BattlefieldCardViewModel[] {
+  return cards.filter((c) => isOwnBoardCard(c, playerId));
 }
 
 export function cardIdsOf(cards: readonly BattlefieldCardViewModel[]): number[] {
@@ -144,12 +153,13 @@ export function cloneSource(card: BattlefieldCardViewModel): CardCloneSource {
   };
 }
 
-export function sameSlotIds(
+export function sameSlotKeys(
   cards: readonly BattlefieldCardViewModel[],
   anchor: BattlefieldCardViewModel,
   field: 'row' | 'col',
+  playerId: number,
 ): Set<string> {
-  return new Set(cards.filter((c) => c.slot[field] === anchor.slot[field]).map((c) => c.id));
+  return new Set(cards.filter((c) => c.slot[field] === anchor.slot[field]).map((c) => boardCardKey(c, playerId)));
 }
 
 function withIds(cards: readonly BattlefieldCardViewModel[]): [number, BattlefieldCardViewModel][] {

@@ -73,6 +73,7 @@ describe.each(cases)('placement: $typeLine, database row $tableRow', (fixture) =
       const zone = usePlayerZoneCommands(1)!;
       const tokens = usePlayerCardCommands(1, true)!;
       const clicks = useSeatClickToPlay({
+        playerId: 1,
         canAct: true, selection: null, handDisplayList: [view], stackDisplayList: [view],
         battlefieldDisplayList: [], cardMetaByName: new Map([[card.name, meta]]),
         setCardMetaByName: vi.fn(), zoneCommands: zone, cardCommands: tokens,

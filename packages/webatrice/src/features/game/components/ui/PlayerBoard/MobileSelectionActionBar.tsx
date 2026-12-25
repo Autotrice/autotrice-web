@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Eye, EyeOff, MoreHorizontal, Play, RotateCw, X } from 'lucide-react';
 import { cx } from '@app/utils';
 
+import { boardCardKey } from '../../../utils/boardCardKey';
 import { useCardPreviewActions } from '../CardPreviewContext';
 import { ZOOM_CHROME } from '../BigCardPreview/BigCardPreview';
 import { floatingPreviewLayout } from '../BigCardPreview/previewLayout';
@@ -42,14 +43,15 @@ export default function MobileSelectionActionBar() {
     : selection.zone === 'battlefield'
       ? battlefieldDisplayList
       : stackDisplayList;
-  const selectedCards = zoneCards.filter((c) => selection.ids.has(c.id));
+  const selectedCards = zoneCards.filter((c) => selection.ids.has(boardCardKey(c, menuOwnerId)));
   if (selectedCards.length === 0) {
     return null;
   }
 
   const primary = selectedCards[0];
+  const primaryKey = boardCardKey(primary, menuOwnerId);
   const primaryBf = selection.zone === 'battlefield'
-    ? battlefieldDisplayList.find((c) => c.id === primary.id)
+    ? battlefieldDisplayList.find((c) => boardCardKey(c, menuOwnerId) === primaryKey)
     : undefined;
   const title = selectedCards.length === 1
     ? primary.name
@@ -60,7 +62,7 @@ export default function MobileSelectionActionBar() {
     openSeatCardMenu({
       kind: selection.zone,
       playerId: menuOwnerId,
-      cardId: primary.id,
+      cardId: primaryKey,
       x: Math.max(8, rect.left),
       y: Math.max(8, rect.top - 8),
     });

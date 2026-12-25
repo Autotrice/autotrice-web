@@ -2,6 +2,7 @@ import type { RefObject } from 'react';
 
 import { onTouchTap } from '../../../hooks/touchGesture';
 import { useMarquee, type MarqueeRect } from '../../../hooks/useMarquee';
+import { boardCardKey } from '../../../utils/boardCardKey';
 import type { SeatSelection, SeatSelectionApi } from '../../../hooks/useSeatSelection';
 
 type Selection = SeatSelection;
@@ -136,7 +137,9 @@ export function useSeatMarquee({ playerId, handRef, stackRef, setSelection, clea
         if (disjoint(el.getBoundingClientRect())) {
           return;
         }
-        addHit(key, id, ownerId);
+        const cardOwner = el.dataset.cardOwner;
+        const card = { id, ...(cardOwner ? { ownerPlayerId: Number(cardOwner) } : {}) };
+        addHit(key, boardCardKey(card, Number(ownerId)), ownerId);
       });
     });
 

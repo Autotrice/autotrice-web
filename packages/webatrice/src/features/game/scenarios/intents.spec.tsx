@@ -133,6 +133,7 @@ function gestures(name: string, lookup: ReturnType<typeof dexieToLookup>, target
       const zone = usePlayerZoneCommands(1)!;
       const tokens = usePlayerCardCommands(1, true)!;
       const clicks = useSeatClickToPlay({
+        playerId: 1,
         canAct: true, selection: null, handDisplayList: [view], stackDisplayList: [view],
         battlefieldDisplayList: [], cardMetaByName: new Map([[name, meta]]),
         setCardMetaByName: vi.fn(), zoneCommands: zone, cardCommands: tokens,

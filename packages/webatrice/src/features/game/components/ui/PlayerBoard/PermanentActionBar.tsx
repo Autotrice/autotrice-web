@@ -11,6 +11,7 @@ import { cx } from '@app/utils';
 import { isTargetingStackLocked, useIsTargetingStackLocked } from '../../../hooks/boardInteractionMode';
 import { useCombat } from '../../../hooks/useCombat';
 import { useCombatPick } from '../../../hooks/useCombatPick';
+import { isOwnBoardCard } from '../../../utils/boardCardKey';
 import { activatableAbilities } from '../../context-menus/SeatCardMenus/useActivateEntries';
 import { useAbilityBoardRevision } from '../../context-menus/SeatCardMenus/useAbilityBoardRevision';
 import { useCardSupportAbilities } from '../../context-menus/SeatCardMenus/useCardSupportAbilities';
@@ -90,11 +91,12 @@ function findCardElement(cardId: string, ownerId: number): HTMLElement | null {
  */
 export default function PermanentActionBar() {
   const { isCompact, isCoarsePointer } = useGameViewportContext();
-  const { battlefieldDisplayList, isSelf, selection } = usePlayerSeatContext();
+  const { battlefieldDisplayList, isSelf, menuOwnerId, selection } = usePlayerSeatContext();
   const readOnly = useGameReadOnly();
 
+  // Its actions are for the player's own cards; another player's card attached here has only the card menu.
   const selectedCard = selection?.zone === 'battlefield' && selection.ids.size === 1
-    ? battlefieldDisplayList.find((card) => selection.ids.has(card.id))
+    ? battlefieldDisplayList.find((card) => selection.ids.has(card.id) && isOwnBoardCard(card, menuOwnerId))
     : undefined;
 
   // The mobile bar owns compact and touch layouts; this one is the desktop sibling.

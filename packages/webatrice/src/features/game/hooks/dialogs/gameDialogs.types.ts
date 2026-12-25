@@ -9,6 +9,7 @@ export interface ZoneViewTarget {
 }
 
 export type SeatCardMenuState =
+  // cardId is the card's `boardCardKey` on that player's board: its id, with its owner for another player's card.
   | { kind: 'battlefield' | 'stack' | 'hand'; playerId: number; cardId: string; x: number; y: number }
   | {
     kind: 'pile' | 'zoneView';

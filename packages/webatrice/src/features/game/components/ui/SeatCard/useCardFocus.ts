@@ -12,6 +12,8 @@ export interface CardFocusOptions<C extends { id: string }> {
   orientation: ListOrientation;
   lines?: readonly (readonly string[])[];
   ownerOf: (card: C) => number;
+  /** The card's key in `lines` and `selectedIds`, unique in this list; its id unless given. */
+  keyOf?: (card: C) => string;
   labelOf: (card: C) => string;
   previewOf: (card: C) => PreviewCard | null;
   selectedIds: ReadonlySet<string>;
@@ -61,12 +63,15 @@ export function cardFocusFallback(opener: HTMLElement): HTMLElement | null {
   return tabStopPast(opener, false) ?? null;
 }
 
+const idOf = (card: { id: string }) => card.id;
+
 export function useCardFocus<C extends { id: string }>({
   zone,
   cards,
   orientation,
   lines,
   ownerOf,
+  keyOf = idOf,
   labelOf,
   previewOf,
   selectedIds,
@@ -79,8 +84,8 @@ export function useCardFocus<C extends { id: string }>({
   const { setFocusedCard, openBigPreview, closeBigPreview } = useCardPreviewActions();
   const registry = useCardRegistry();
   const moveSequences = useResolvedBinding('game.moveCardDialog');
-  const keys = lines ? lines.flat() : cards.map((card) => card.id);
-  const byId = new Map(cards.map((card) => [card.id, card] as const));
+  const keys = lines ? lines.flat() : cards.map(keyOf);
+  const byId = new Map(cards.map((card) => [keyOf(card), card] as const));
   const [current, setCurrent] = useState<string | null>(null);
   const tabStop = current != null && byId.has(current)
     ? current
@@ -139,22 +144,23 @@ export function useCardFocus<C extends { id: string }>({
   };
 
   const cardProps = (card: C): CardFocusProps => {
-    const row = rows.getRowProps(card.id);
+    const key = keyOf(card);
+    const row = rows.getRowProps(key);
     const registryKey = makeCardKey(ownerOf(card), zone, Number(card.id));
     return {
       ref: (element) => {
         row.ref(element);
         if (element) {
-          elements.current.set(card.id, element);
+          elements.current.set(key, element);
           registry?.register(registryKey, element);
         } else {
-          elements.current.delete(card.id);
+          elements.current.delete(key);
           registry?.unregister(registryKey);
         }
       },
       tabIndex: row.tabIndex,
       role: 'option',
-      'aria-selected': selectedIds.has(card.id),
+      'aria-selected': selectedIds.has(key),
       'aria-label': labelOf(card),
       onKeyDown: (event) => {
         if (event.target !== event.currentTarget) {
@@ -190,7 +196,7 @@ export function useCardFocus<C extends { id: string }>({
         }
         if (event.key === ' ' && !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey) {
           event.preventDefault();
-          toggle(card.id);
+          toggle(key);
           return;
         }
         row.onKeyDown(event);
@@ -204,7 +210,7 @@ export function useCardFocus<C extends { id: string }>({
         if (event.target !== event.currentTarget) {
           return;
         }
-        setCurrent(card.id);
+        setCurrent(key);
         if (pointerFocus.current) {
           pointerFocus.current = false;
           return;

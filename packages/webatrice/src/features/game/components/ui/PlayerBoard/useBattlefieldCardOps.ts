@@ -4,6 +4,7 @@ import { usePreference } from '@app/hooks';
 import type { LookupResult } from '@app/services';
 
 import type { SeatSelection, SeatSelectionApi } from '../../../hooks/useSeatSelection';
+import { boardCardKey, isOwnBoardCard } from '../../../utils/boardCardKey';
 import { takeTokenBudget } from '../../../hooks/dialogs/tokenSendBudget';
 import { useTokenShortfallNotice } from '../../../hooks/dialogs/useTokenShortfallNotice';
 import { peekSupportTokens } from '../../context-menus/SeatCardMenus/useCardSupportTokens';
@@ -17,10 +18,11 @@ import {
   currentPT,
   faceDownCloneSource,
   incrementAllCounterEntries,
+  ownCardsOf,
   ptDeltaEntries,
   resetPTEntries,
   resolveTargets,
-  sameSlotIds,
+  sameSlotKeys,
   selectionOrAll,
   totalPower,
   type BattlefieldTargets,
@@ -40,6 +42,8 @@ import type { LifeControl, useSeatPrompts } from './useSeatPrompts';
 type SeatPrompts = ReturnType<typeof useSeatPrompts>;
 
 export interface UseBattlefieldCardOpsArgs {
+  /** The player whose board this is. */
+  playerId: number;
   cards: readonly BattlefieldCardViewModel[];
   selection: SeatSelection | null;
   setSelection: SeatSelectionApi['setSelection'];
@@ -61,7 +65,8 @@ export interface UseBattlefieldCardOpsArgs {
   };
   setLastToken: SeatPrompts['setLastToken'];
   startAttach: (sourceCardIds: readonly number[], anchorName: string) => void;
-  startArrow: (sourceCardId: number, sourceCardName: string) => void;
+  /** @p ownerPlayerId is given for another player's card attached here. */
+  startArrow: (sourceCardId: number, sourceCardName: string, ownerPlayerId?: number) => void;
   /**
    * Called for the cards a tap is about to tap, before the tap is sent. Returns the ids it handed to the
    * server (tap for mana taps them itself); those are left out of setTapped.
@@ -107,13 +112,15 @@ export interface BattlefieldCardOps {
 }
 
 export interface BattlefieldCardActions {
-  forCard(cardId: string): BattlefieldCardOps | null;
+  /** @p cardKey is the card's `boardCardKey` on this board. */
+  forCard(cardKey: string): BattlefieldCardOps | null;
   forSelection(): BattlefieldCardOps | null;
   selectAll(): void;
   incrementAllCounters(): void;
 }
 
 export function useBattlefieldCardOps({
+  playerId,
   cards,
   selection,
   setSelection,
@@ -141,6 +148,7 @@ export function useBattlefieldCardOps({
 
   return useMemo(() => {
     const printedPT = (name: string) => cardMetaByName.get(name)?.pt ?? '';
+    const keysOf = (picked: readonly BattlefieldCardViewModel[]) => new Set(picked.map((c) => boardCardKey(c, playerId)));
     const select = (ids: Set<string>) => {
       if (ids.size > 0) {
         setSelection({ zone: 'battlefield', ids });
@@ -156,9 +164,11 @@ export function useBattlefieldCardOps({
       if (!targets) {
         return null;
       }
-      const { cards: targetCards, anchor } = targets;
+      const { cards: shownCards, anchor } = targets;
+      // Another player's card attached here is only read (cloned, counted): its id would name one of this player's cards.
+      const targetCards = ownCardsOf(shownCards, playerId);
       const targetIds = cardIdsOf(targetCards);
-      const anchorId = Number(anchor.id);
+      const anchorId = isOwnBoardCard(anchor, playerId) ? Number(anchor.id) : NaN;
       const anchorNumeric = Number.isFinite(anchorId);
       const each = (send: (cardId: number) => void) => targetIds.forEach(send);
       const setPT = (entries: { cardId: number; pt: string }[]) => {
@@ -211,12 +221,12 @@ export function useBattlefieldCardOps({
         },
         toggleDoesntUntap: () => each((id) => cardCommands.setDoesntUntap(id, !anchor.doesntUntap)),
         togglePhasedOut: () => each((id) => cardCommands.setPhasedOut(id, !anchor.phasedOut)),
-        clone: () => targetCards.forEach((c) => {
+        clone: () => shownCards.forEach((c) => {
           if (Number.isFinite(Number(c.id))) {
             cardCommands.clone(cloneSource(c));
           }
         }),
-        copy: () => targetCards.forEach((c) => {
+        copy: () => shownCards.forEach((c) => {
           if (!Number.isFinite(Number(c.id))) {
             return;
           }
@@ -262,19 +272,21 @@ export function useBattlefieldCardOps({
         drawArrow: () => {
           if (anchorNumeric) {
             startArrow(anchorId, anchor.name);
+          } else if (Number.isFinite(Number(anchor.id))) {
+            startArrow(Number(anchor.id), anchor.name, anchor.ownerPlayerId);
           }
         },
         unattach: () => each((id) => targetCommands.unattach(id)),
         reduceLifeByPower: () => {
-          const total = totalPower(targetCards);
+          const total = totalPower(shownCards);
           if (total > 0) {
             lifeControl?.onDelta(-total);
           }
         },
-        selectRow: () => select(sameSlotIds(cards, anchor, 'row')),
-        selectColumn: () => select(sameSlotIds(cards, anchor, 'col')),
-        selectSameName: () => select(new Set(cards.filter((c) => c.name === anchor.name).map((c) => c.id))),
-        selectAllTapped: () => select(new Set(cards.filter((c) => c.tapped).map((c) => c.id))),
+        selectRow: () => select(sameSlotKeys(cards, anchor, 'row', playerId)),
+        selectColumn: () => select(sameSlotKeys(cards, anchor, 'col', playerId)),
+        selectSameName: () => select(keysOf(cards.filter((c) => c.name === anchor.name))),
+        selectAllTapped: () => select(keysOf(cards.filter((c) => c.tapped))),
         stepCounter: (counterId, step) => setCounters(counterStepEntries(targetCards, counterId, step)),
         promptCounter: (counterId) =>
           prompt((t) => openCardCounterPrompt({ ...t, counterId, currentValue: counterValue(anchor, counterId) })),
@@ -319,13 +331,13 @@ export function useBattlefieldCardOps({
     };
 
     return {
-      forCard: (cardId) => opsFor(resolveTargets(cards, selection, cardId)),
-      forSelection: () => opsFor(resolveTargets(cards, selection)),
-      selectAll: () => select(new Set(cards.map((c) => c.id))),
-      incrementAllCounters: () => setCounters(incrementAllCounterEntries(selectionOrAll(cards, selection))),
+      forCard: (cardKey) => opsFor(resolveTargets(cards, selection, playerId, cardKey)),
+      forSelection: () => opsFor(resolveTargets(cards, selection, playerId)),
+      selectAll: () => select(keysOf(cards)),
+      incrementAllCounters: () => setCounters(incrementAllCounterEntries(ownCardsOf(selectionOrAll(cards, selection, playerId), playerId))),
     };
   }, [
-    cards, selection, setSelection, cardMetaByName, tokenMetaByName, deckCount, lifeControl, cardCommands, counterCommands,
+    playerId, cards, selection, setSelection, cardMetaByName, tokenMetaByName, deckCount, lifeControl, cardCommands, counterCommands,
     targetCommands, zoneCommands, openAnnotationPrompt, openPTPrompt, openCardCounterPrompt, openAddCountersPrompt,
     openMoveXFromTopPrompt, openDamagePrompt,
     openTokenCountPrompt, setLastToken, startAttach, startArrow, annotateTokens, onTapCards, onUntapCards,

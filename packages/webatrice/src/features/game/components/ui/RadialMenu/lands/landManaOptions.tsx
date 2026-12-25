@@ -2,6 +2,7 @@ import type { TFunction } from 'i18next';
 
 import { ManaSymbol } from '@app/components';
 
+import { isSameBoardCard } from '../../../../utils/boardCardKey';
 import type { BattlefieldCardViewModel } from '../../PlayerBoard/playerBoard.types';
 import type { LandManaPick } from '../../PlayerBoard/useLandTapMana';
 import {
@@ -144,7 +145,7 @@ function manaTapOptions(
     return null;
   }
   // Not ours: only the local player's own battlefield is in the context.
-  if (!landManaContext.ownBattlefield.some((own) => own.id === card.id)) {
+  if (!landManaContext.ownBattlefield.some((own) => isSameBoardCard(own, card, landManaContext.ownPlayerId))) {
     return null;
   }
   const meta = landManaContext.cardMetaByName.get(card.name);

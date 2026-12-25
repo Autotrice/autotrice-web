@@ -95,6 +95,32 @@ describe('Battlefield', () => {
     expect(cardEl(BOLT.id, 'battlefield').style.transform).toBe('');
   });
 
+  describe('with an opponent\'s card attached here that has the id of an own card', () => {
+    const theirs = makeCard({
+      id: OGRE.id, name: 'Their Aura', attachCardId: BOLT.id, attachPlayerId: 1, attachZone: ZoneName.TABLE,
+    });
+    const shared: SeatGameSpec = { ...SPEC, seats: [{ playerId: 1, table: [BOLT, OGRE] }, { playerId: 2, table: [theirs] }] };
+    const shown = (owner: number) => document.querySelector<HTMLElement>(
+      `[data-card][data-zone="battlefield"][data-card-id="${OGRE.id}"][data-card-owner="${owner}"]`,
+    )!;
+
+    it.each([[1, 2], [2, 1]])('selects only the card asked for (player %i\'s)', (pressed, other) => {
+      renderSeatCell(shared);
+      fireEvent.keyDown(shown(pressed), { key: ' ' });
+      expect(shown(pressed)).toHaveAttribute('data-selected', 'true');
+      expect(shown(pressed)).toHaveAttribute('aria-selected', 'true');
+      expect(shown(other)).not.toHaveAttribute('data-selected');
+      expect(shown(other)).toHaveAttribute('aria-selected', 'false');
+    });
+
+    it('opens the opponent\'s card\'s own menu, which cannot tap or move it', () => {
+      renderSeatCell(shared);
+      const labels = menuLabels(openContextMenu(shown(2)));
+      expect(labels).toContain('Clone');
+      expect(labels).not.toContain('Tap / Untap');
+    });
+  });
+
   it('names the host and the attached cards in the hover preview', () => {
     const previewStore = createCardPreviewStore();
     const host = makeCard({ id: 30, name: 'Bear', x: 0, y: 0 });
