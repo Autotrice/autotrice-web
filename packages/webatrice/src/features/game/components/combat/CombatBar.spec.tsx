@@ -119,6 +119,14 @@ describe('CombatBar', () => {
       );
     });
 
+    it('drops the attackers confirmed text once the blocks show, to keep the header short', () => {
+      const { unmount } = blockStep(ON_ME);
+      expect(screen.getByTestId('combat-bar')).not.toHaveTextContent('Attackers confirmed');
+      unmount();
+      renderBar({ combat: { ...ATTACK, attackersConfirmed: true } });
+      expect(screen.getByTestId('combat-bar')).toHaveTextContent('Attackers confirmed');
+    });
+
     it('shows the damage summary and the help icon in the header row, not the detail area', () => {
       blockStep(ON_ME);
       const header = screen.getByTestId('combat-bar').firstElementChild!;
