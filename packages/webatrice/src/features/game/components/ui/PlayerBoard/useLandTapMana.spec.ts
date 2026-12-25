@@ -748,6 +748,31 @@ describe('useLandTapMana', () => {
       expect(result.current.activeManaChoice).toBeNull();
     });
 
+    it('names a sacrifice candidate after the own card, not another player\'s attached card with its id', () => {
+      const server = makeServer();
+      const { result } = renderHook(() => useLandTapMana({
+        isSelf: true,
+        manaCounters: MANA_COUNTERS,
+        counterCommands: makeCounterCommands(),
+        landManaContext: {
+          cardMetaByName,
+          ownPlayerId: 1,
+          ownBattlefield: [
+            { id: '9', name: 'Ashnod\'s Altar', ownerPlayerId: 1 },
+            { id: '12', name: 'Grizzly Bears', ownerPlayerId: 1 },
+            { id: '12', name: 'Pacifism', ownerPlayerId: 2, attachTargetCardId: 9, attachTargetPlayerId: 1 },
+          ],
+        },
+        serverMana: server,
+      }));
+      act(() => {
+        result.current.onTapCards([makeCard('9', 'Ashnod\'s Altar')]);
+      });
+      const onResult = server.tapForMana.mock.calls[0][3] as Parameters<ServerManaCommands['tapForMana']>[3];
+      act(() => onResult({ status: 'needsChoice', abilityIndex: 0, options: ['C'], amount: 2, sacrificeCandidates: [12] }));
+      expect(result.current.activeManaChoice?.sacrifice?.candidates).toEqual([{ cardId: 12, name: 'Grizzly Bears' }]);
+    });
+
     it('taps one named mana ability of a card with two (plain tap and sacrifice) and keeps one callback identity', () => {
       const first = makeServer();
       const second = makeServer();

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Eye, EyeOff, MoreHorizontal, Play, RotateCw, X } from 'lucide-react';
 import { cx } from '@app/utils';
 
-import { boardCardKey } from '../../../utils/boardCardKey';
+import { boardCardKey, isOwnBoardCard } from '../../../utils/boardCardKey';
 import { useCardPreviewActions } from '../CardPreviewContext';
 import { ZOOM_CHROME } from '../BigCardPreview/BigCardPreview';
 import { floatingPreviewLayout } from '../BigCardPreview/previewLayout';
@@ -52,6 +52,10 @@ export default function MobileSelectionActionBar() {
   const primaryKey = boardCardKey(primary, menuOwnerId);
   const primaryBf = selection.zone === 'battlefield'
     ? battlefieldDisplayList.find((c) => boardCardKey(c, menuOwnerId) === primaryKey)
+    : undefined;
+  // Tapping acts on the player's own cards only, so another player's attached card alone offers no Tap button.
+  const tapCard = selection.zone === 'battlefield'
+    ? battlefieldDisplayList.find((c) => selection.ids.has(c.id) && isOwnBoardCard(c, menuOwnerId))
     : undefined;
   const title = selectedCards.length === 1
     ? primary.name
@@ -149,7 +153,7 @@ export default function MobileSelectionActionBar() {
           </>
         )}
 
-        {selection.zone === 'battlefield' && isSelf && (
+        {tapCard && isSelf && (
           <button
             type="button"
             onClick={() => cardOps.forSelection()?.toggleTapped()}
@@ -157,7 +161,7 @@ export default function MobileSelectionActionBar() {
           >
             <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
             <span>
-              {primaryBf?.tapped
+              {tapCard.tapped
                 ? t('MobileSelectionActionBar.untap')
                 : t('MobileSelectionActionBar.tap')}
             </span>

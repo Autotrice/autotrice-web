@@ -572,7 +572,8 @@ export function useLandTapMana({
                 // MANA-SAC: the server asks which permanent the cost sacrifices; the colour (if any) is kept.
                 const names = new Map<string, string>();
                 for (const own of landManaContextRef.current.ownBattlefield) {
-                  if (own.id != null) {
+                  // The candidates are this player's cards; another player's attached card can share an id with one.
+                  if (own.id != null && isOwnBoardCard(own, landManaContextRef.current.ownPlayerId)) {
                     names.set(String(own.id), own.name);
                   }
                 }

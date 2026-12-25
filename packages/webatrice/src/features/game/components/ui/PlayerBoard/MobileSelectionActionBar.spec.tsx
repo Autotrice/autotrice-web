@@ -39,6 +39,7 @@ function renderBar({
   viewport = MOBILE_VIEWPORT,
   zone = 'hand' as 'hand' | 'battlefield',
   tapped = false,
+  ownerPlayerId = 1,
 } = {}) {
   const play = vi.fn();
   const toggleTapped = vi.fn();
@@ -58,9 +59,9 @@ function renderBar({
     menuOwnerId: 1,
     cardMetaByName: new Map(),
     handDisplayList: [{ id: '10', name: 'Sol Ring', scryfallId: 'abc' }],
-    battlefieldDisplayList: [{ id: '20', name: 'Forest', scryfallId: 'def', tapped, pt: '2/2', annotation: 'Token' }],
+    battlefieldDisplayList: [{ id: '20', name: 'Forest', scryfallId: 'def', tapped, pt: '2/2', annotation: 'Token', ownerPlayerId }],
     stackDisplayList: [],
-    selection: { zone, ids: new Set([zone === 'hand' ? '10' : '20']) },
+    selection: { zone, ids: new Set([zone === 'hand' ? '10' : ownerPlayerId === 1 ? '20' : `${ownerPlayerId}:20`]) },
     setSelection,
     openSeatCardMenu,
     handOps: { forSelection: () => ({ play, move: vi.fn() }) },
@@ -107,6 +108,14 @@ describe('MobileSelectionActionBar', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'MobileSelectionActionBar.tap' }));
     expect(toggleTapped).toHaveBeenCalledOnce();
+  });
+
+  it('offers no Tap button for an opponent\'s attached card, but still its menu', () => {
+    const { openSeatCardMenu } = renderBar({ zone: 'battlefield', ownerPlayerId: 2 });
+
+    expect(screen.queryByRole('button', { name: 'MobileSelectionActionBar.tap' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'MobileSelectionActionBar.more' }));
+    expect(openSeatCardMenu).toHaveBeenCalledWith(expect.objectContaining({ kind: 'battlefield', cardId: '2:20' }));
   });
 
   it('opens the dock drawer with the card preview on Inspect without deselecting the card (#381)', () => {
