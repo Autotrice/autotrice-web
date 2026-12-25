@@ -1,4 +1,4 @@
-import { createElement, Fragment } from 'react';
+import { createElement, Fragment, type ReactNode } from 'react';
 import { create } from '@bufbuild/protobuf';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { games, Phase } from '@autotrice/data';
@@ -16,6 +16,7 @@ import { GameIdProvider } from '../components/ui/GameIdContext';
 import { GameSelectionProvider } from '../components/ui/GameSelectionContext';
 import { setTargetingMode } from './boardInteractionMode';
 import { getArmedDefender } from './combatPickStore';
+import { useGameSelection, type GameSelection } from './useGameSelection';
 
 const SPEC: SeatGameSpec = {
   localPlayerId: 1,
@@ -38,7 +39,8 @@ function card(owner: number, id: number, zone = 'table') {
   });
 }
 
-function setup(options: { attack?: AttackSpec[]; selected?: string[]; table?: ServerInfo_Card[] } = {}) {
+function setup(options: { attack?: AttackSpec[]; selected?: string[]; table?: ServerInfo_Card[]; liveSelection?: boolean } = {}) {
+  liveSelection = null;
   const preloadedState = buildSeatGameState({
     ...SPEC,
     seats: SPEC.seats.map((seat, index) => (index === 0 && options.table ? { ...seat, table: options.table } : seat)),
@@ -53,22 +55,33 @@ function setup(options: { attack?: AttackSpec[]; selected?: string[]; table?: Se
   }
   const webClient = createMockWebClient();
   const selected = new Set(options.selected ?? []);
+  const content = createElement(Fragment, null,
+    createElement(DefenderChips),
+    card(1, 5), card(1, 6), card(2, 9), card(1, 4, 'hand'),
+    createElement('div', { 'data-testid': 'stray' }),
+    createElement('span', { 'data-testid': 'bob-life', 'data-arrow-target-kind': 'player', 'data-arrow-target-player-id': 2 }),
+    createElement('span', { 'data-testid': 'self-life', 'data-arrow-target-kind': 'player', 'data-arrow-target-player-id': 1 }),
+  );
+  const selectionProvider = options.liveSelection
+    ? createElement(LiveSelectionHost, null, content)
+    : createElement(GameSelectionProvider, {
+      selectedCardKeys: selected,
+      setSelectedCardKeys: () => undefined,
+      children: content,
+    });
   const utils = renderWithProviders(
-    createElement(GameIdProvider, { value: 1 },
-      createElement(GameSelectionProvider, {
-        selectedCardKeys: selected,
-        setSelectedCardKeys: () => undefined,
-        children: createElement(Fragment, null,
-          createElement(DefenderChips),
-          card(1, 5), card(1, 6), card(2, 9), card(1, 4, 'hand'),
-          createElement('div', { 'data-testid': 'stray' }),
-          createElement('span', { 'data-testid': 'bob-life', 'data-arrow-target-kind': 'player', 'data-arrow-target-player-id': 2 }),
-          createElement('span', { 'data-testid': 'self-life', 'data-arrow-target-kind': 'player', 'data-arrow-target-player-id': 1 }),
-        ),
-      })),
+    createElement(GameIdProvider, { value: 1 }, selectionProvider),
     { preloadedState, webClient },
   );
   return { ...utils, declare: vi.mocked(webClient.request.game.declareAttacker) };
+}
+
+let liveSelection: GameSelection | null = null;
+
+function LiveSelectionHost({ children }: { children: ReactNode }) {
+  const selection = useGameSelection();
+  liveSelection = selection;
+  return createElement(GameSelectionProvider, { ...selection, children });
 }
 
 const arm = (id: number) => fireEvent.click(screen.getByTestId(`defender-chip-${id}`));
@@ -96,7 +109,11 @@ describe('useCombatPick', () => {
     const { declare, store } = setup();
     arm(2);
     clickCard(1, 5);
-    expect(declare).toHaveBeenLastCalledWith(1, { cardId: 5, defenderPlayerId: 2, defenderCardId: -1, force: false });
+    expect(declare).toHaveBeenLastCalledWith(
+      1,
+      { cardId: 5, defenderPlayerId: 2, defenderCardId: -1, force: false },
+      { onSuccess: expect.any(Function) },
+    );
     act(() => {
       store.dispatch(games.Actions.combatChanged({
         gameId: 1,
@@ -116,15 +133,27 @@ describe('useCombatPick', () => {
     arm(2);
     clickCard(1, 5);
     expect(declare).toHaveBeenCalledTimes(1);
-    expect(declare).toHaveBeenCalledWith(1, { cardId: 5, defenderPlayerId: 2, defenderCardId: -1, force: false });
+    expect(declare).toHaveBeenCalledWith(
+      1,
+      { cardId: 5, defenderPlayerId: 2, defenderCardId: -1, force: false },
+      { onSuccess: expect.any(Function) },
+    );
   });
 
   it('sends every selected own battlefield card when a chip is clicked', () => {
     const { declare } = setup({ selected: ['1-table-5', '1-table-6', '2-table-9', '1-hand-4'] });
     arm(2);
     expect(declare).toHaveBeenCalledTimes(2);
-    expect(declare).toHaveBeenCalledWith(1, { cardId: 5, defenderPlayerId: 2, defenderCardId: -1, force: false });
-    expect(declare).toHaveBeenCalledWith(1, { cardId: 6, defenderPlayerId: 2, defenderCardId: -1, force: false });
+    expect(declare).toHaveBeenCalledWith(
+      1,
+      { cardId: 5, defenderPlayerId: 2, defenderCardId: -1, force: false },
+      { onSuccess: expect.any(Function) },
+    );
+    expect(declare).toHaveBeenCalledWith(
+      1,
+      { cardId: 6, defenderPlayerId: 2, defenderCardId: -1, force: false },
+      { onSuccess: expect.any(Function) },
+    );
     expect(getArmedDefender(1)).toBeNull();
   });
 
@@ -138,7 +167,11 @@ describe('useCombatPick', () => {
     });
     arm(2);
     expect(declare).toHaveBeenCalledTimes(1);
-    expect(declare).toHaveBeenCalledWith(1, { cardId: 6, defenderPlayerId: 2, defenderCardId: -1, force: false });
+    expect(declare).toHaveBeenCalledWith(
+      1,
+      { cardId: 6, defenderPlayerId: 2, defenderCardId: -1, force: false },
+      { onSuccess: expect.any(Function) },
+    );
     expect(getArmedDefender(1)).toBeNull();
   });
 
@@ -148,7 +181,11 @@ describe('useCombatPick', () => {
       table: [makeCard({ id: 5, name: 'Hasty Bears', summoningSick: true, hasHaste: true })],
     });
     arm(2);
-    expect(declare).toHaveBeenCalledWith(1, { cardId: 5, defenderPlayerId: 2, defenderCardId: -1, force: false });
+    expect(declare).toHaveBeenCalledWith(
+      1,
+      { cardId: 5, defenderPlayerId: 2, defenderCardId: -1, force: false },
+      { onSuccess: expect.any(Function) },
+    );
   });
 
   it('stays armed when every selected creature is summoning sick (#1763)', () => {
@@ -213,7 +250,11 @@ describe('useCombatPick', () => {
     expect(declare).not.toHaveBeenCalled();
     fireEvent.pointerDown(el, { clientX: 10, clientY: 10, button: 0, pointerType: 'touch' });
     fireEvent.click(el, { clientX: 17, clientY: 14 });
-    expect(declare).toHaveBeenCalledWith(1, expect.objectContaining({ cardId: 5, defenderPlayerId: 2 }));
+    expect(declare).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({ cardId: 5, defenderPlayerId: 2 }),
+      { onSuccess: expect.any(Function) },
+    );
   });
 
   it('still treats a finger swipe past the touch slop as a drag', () => {
@@ -237,6 +278,26 @@ describe('useCombatPick', () => {
     });
     expect(armed.defaultPrevented).toBe(true);
     expect(screen.getByTestId('defender-chip-2')).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('disarms combat on Escape before clearing the selection', () => {
+    setup({ liveSelection: true });
+    arm(2);
+    act(() => liveSelection?.setSelectedCardKeys(new Set(['1-table-5'])));
+
+    const first = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true, bubbles: true });
+    act(() => {
+      window.dispatchEvent(first);
+    });
+    expect(first.defaultPrevented).toBe(true);
+    expect(getArmedDefender(1)).toBeNull();
+    expect(liveSelection?.selectedCardKeys.size).toBe(1);
+
+    const second = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true, bubbles: true });
+    act(() => {
+      window.dispatchEvent(second);
+    });
+    expect(liveSelection?.selectedCardKeys.size).toBe(0);
   });
 
   it('disarms when the player can no longer declare', () => {
@@ -306,7 +367,7 @@ describe('useCombatPick', () => {
         defenderPlayerId: 2,
         defenderCardId: 9,
         force: false,
-      });
+      }, { onSuccess: expect.any(Function) });
     } finally {
       if (prevImpl) {
         vi.mocked(lookupCardsCached).mockImplementation(prevImpl);

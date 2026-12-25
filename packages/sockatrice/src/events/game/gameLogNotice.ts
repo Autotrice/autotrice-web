@@ -1,4 +1,5 @@
-import type { Event_GameLogNotice } from '../../generated';
+import { isFieldSet } from '@bufbuild/protobuf';
+import { Event_GameLogNoticeSchema, type Event_GameLogNotice } from '../../generated';
 import type { GameEventMeta } from '../../types/WebSocketConfig';
 import { WebClient } from '../../WebClient';
 
@@ -10,6 +11,9 @@ export function gameLogNotice(data: Event_GameLogNotice, meta: GameEventMeta): v
     value: data.value,
     reason: data.reason,
     sourceCardId: data.sourceCardId,
+    remaining: data.remaining,
+    // Proto2 optional: unset reads as 0, which is also a real limit, so only a present field is passed on.
+    limit: isFieldSet(data, Event_GameLogNoticeSchema.field.limit) ? data.limit : undefined,
     ...(data.revealedCards.length > 0
       ? { revealedCards: data.revealedCards.map((card) => ({ id: card.id, name: card.name, providerId: card.providerId })) }
       : {}),

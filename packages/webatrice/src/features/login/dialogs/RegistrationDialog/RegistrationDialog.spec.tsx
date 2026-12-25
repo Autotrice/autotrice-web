@@ -29,6 +29,13 @@ describe('RegistrationDialog', () => {
     ).toBeTruthy();
   });
 
+  // #629: the panel is the xl size and the two-column form fills it; no fixed-width body inside a wider panel.
+  test('uses the xl dialog size', () => {
+    renderWithProviders(<RegistrationDialog isOpen onSubmit={vi.fn()} />, { preloadedState: disconnectedState });
+    const dialog = screen.getByRole('dialog', { name: 'RegistrationDialog.title' });
+    expect(dialog).toHaveClass('w-full', 'max-w-3xl');
+  });
+
   test('invokes handleClose when the close button is clicked', () => {
     const handleClose = vi.fn();
     renderWithProviders(

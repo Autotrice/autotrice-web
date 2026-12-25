@@ -3,6 +3,8 @@ import { useForkRef } from '@mui/material/utils';
 import { useTranslation } from 'react-i18next';
 import { ZoneName } from '@autotrice/sockatrice';
 
+import { useIsTargetingStackLocked } from '../../../hooks/boardInteractionMode';
+import { useGameId } from '../GameIdContext';
 import { usePlayerSeatContext } from '../PlayerBoard/PlayerSeatContext';
 import { useSeatCardFocus } from '../PlayerBoard/useSeatCardFocus';
 import { cardLabel } from '../SeatCard/cardLabel';
@@ -16,6 +18,8 @@ import { SELECTED_RING } from '../seatColors/seatColors';
 
 export default function StackColumn() {
   const { t } = useTranslation();
+  const gameId = useGameId();
+  const targetingLocked = useIsTargetingStackLocked(gameId);
   const {
     CARD_H_PX,
     CARD_W_PX,
@@ -125,7 +129,12 @@ export default function StackColumn() {
                     y: e.clientY,
                   });
                 }}
-                onDoubleClick={(e) => onCardDoubleClick('stack', c, e)}
+                onDoubleClick={(e) => {
+                  if (!targetingLocked) {
+                    onCardDoubleClick('stack', c, e);
+                  }
+                }}
+                data-targeting-locked={targetingLocked ? 'true' : undefined}
                 className={`absolute hover:z-10 focus-visible:z-10 ${GAME_FOCUS_RING}`}
                 style={{
                   left: pos.x,
@@ -133,7 +142,7 @@ export default function StackColumn() {
                   width: CARD_WIDTH,
                   height: CARD_HEIGHT,
                   touchAction: isSelf ? 'none' : undefined,
-                  cursor: isSelf ? 'grab' : 'default',
+                  cursor: targetingLocked ? 'crosshair' : isSelf ? 'grab' : 'default',
                   boxShadow: selected
                     ? SELECTED_RING
                     : undefined,

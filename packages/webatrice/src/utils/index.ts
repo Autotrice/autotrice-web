@@ -8,6 +8,15 @@ export {
 export type { ChatFilterVerdicts, PrivateConversation, PrivateMessageFilter, RoomChatFilter, RoomChatLine } from './chatFilters';
 export { ALL_MENTION, findChatAlert, highlightStyle, parseHighlightWords, parseMention, segmentText, tokenizeChat } from './chatHighlight';
 export type { ChatAlertContext, ChatAlertKind, ChatHighlight, Mention, TextSegment, TextSegmentKind } from './chatHighlight';
+export {
+  abilityEffectInWords,
+  abilityTextInWords,
+  costManaTokens,
+  costPartsInWords,
+  costSelectorInWords,
+  costTextInWords,
+  formatAbilityCost,
+} from './costWords';
 export { cx } from './cx';
 export type { CxArg } from './cx';
 export { DefaultHosts, getHostKey, getHostPort } from './HostService';
@@ -54,3 +63,4 @@ export { BRACKET_TONE, bracketToneClass } from './bracketTone';
 export type { BracketTone } from './bracketTone';
 export { formatAccountAge, formatUserLevel } from './accountDetails';
 export * from './foilFinish';
+export { WIZARDS_STORE_LOCATOR_URL } from './officialLinks';

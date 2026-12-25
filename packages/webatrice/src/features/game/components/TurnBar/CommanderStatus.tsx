@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { ChevronDown, Compass, Crown, Landmark } from 'lucide-react';
+import { ChessKing, ChevronDown, Compass, Landmark } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { games } from '@autotrice/data';
@@ -16,11 +16,11 @@ import { GAME_FOCUS_RING } from '../ui/focusRing';
 import { ContextMenuPopup, type ContextMenuItem } from '../context-menus/ContextMenu/ContextMenu';
 
 const chipClass = cx(
-  'flex h-7 shrink-0 items-center gap-1 rounded-ui-sm border border-border-subtle bg-bg-elevated px-1.5',
+  'flex h-7 shrink-0 items-center gap-1 rounded-ui-sm border border-border-subtle bg-bg-elevated px-1.5 coarse:h-10',
   'text-[11.5px] text-text-primary',
 );
 const actionClass = cx(
-  'flex h-7 shrink-0 items-center gap-1 rounded-ui-sm border border-accent/50 bg-bg-elevated px-1.5',
+  'flex h-7 shrink-0 items-center gap-1 rounded-ui-sm border border-accent/50 bg-bg-elevated px-1.5 coarse:h-10',
   'text-[11.5px] font-medium text-text-primary hover:border-accent board-motion transition-colors',
   GAME_FOCUS_RING,
 );
@@ -75,7 +75,7 @@ export default function CommanderStatus() {
     ? [
       {
         key: 'monarch',
-        Icon: Crown,
+        Icon: ChessKing,
         holder: monarch,
         designation: Command_SetDesignation_Designation.MONARCH,
         name: t('CommanderStatus.monarch'),
@@ -157,7 +157,7 @@ export default function CommanderStatus() {
           onClick={(event) => setMenuAnchor({ rect: event.currentTarget.getBoundingClientRect(), placement: 'below' })}
         >
           {commanderRules
-            ? <Crown className="h-3.5 w-3.5 shrink-0 text-accent" aria-hidden="true" />
+            ? <ChessKing className="h-3.5 w-3.5 shrink-0 text-accent" aria-hidden="true" />
             : <Landmark className="h-3.5 w-3.5 shrink-0 text-accent" aria-hidden="true" />}
           <ChevronDown className="h-3 w-3 shrink-0 text-text-muted" aria-hidden="true" />
         </button>

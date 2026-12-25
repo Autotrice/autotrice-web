@@ -3,8 +3,7 @@ import { generatePath, Link, NavLink } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Bug, ChevronDown, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 
-import { IconButton } from '@app/components';
-import { Images } from '@app/images';
+import { AppLogo, IconButton } from '@app/components';
 import { DebugLogDialog, useReportIssue } from '@app/dialogs';
 import { RouteEnum } from '@app/types';
 import { CardImportDialog } from '@app/feature-widgets/card-import';
@@ -12,6 +11,7 @@ import { NotificationBell } from '@app/feature-widgets/notifications';
 
 import LatencyStatus from './LatencyStatus';
 import TabList, { useTabFocus, type TabFocus } from './TabList';
+import { SiteTierBadge } from './SiteTierMarker';
 import UnreadBadge from './UnreadBadge';
 import UserMenu from './UserMenu';
 import { CONNECTION_KEYS, useConnectionState } from './hooks/useConnectionState';
@@ -120,9 +120,10 @@ export default function NavRail() {
       <div className="flex flex-col items-center gap-2">
         {!hidden && (
           <NavLink end to={generatePath(RouteEnum.SERVER)} aria-label={t('NavRail.home')} className={`rounded-ui ${focusRing}`}>
-            <img src={Images.Logo} alt="" className="h-[34px] w-[34px] rounded-ui-sm" />
+            <AppLogo className="h-[34px] w-[34px] rounded-ui-sm" />
           </NavLink>
         )}
+        {!hidden && <SiteTierBadge />}
         <IconButton
           id={RAIL_TOGGLE_ID}
           size="sm"

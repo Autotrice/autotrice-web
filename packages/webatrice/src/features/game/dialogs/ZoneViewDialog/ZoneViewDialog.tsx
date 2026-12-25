@@ -2,10 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useForkRef } from '@mui/material/utils';
 import { ZoneName, isBuiltinZone } from '@autotrice/sockatrice';
+import { games } from '@autotrice/data';
 import { useWebClient } from '@autotrice/data/react';
 
 import { usePreference, useSettings } from '@app/hooks';
+import { lookupCard } from '@app/services';
+import { useAppSelector } from '@app/store';
 
+import { graveCastFaceNames, supportsActiveFace } from '../../components/context-menus/CardContextMenu/castFaces';
 import { useCanActFor } from '../../components/ui/CardVisualStateContext';
 import { useGameReadOnly } from '../../components/ui/GameReadOnlyContext';
 import { useManaCastGate } from '../../components/ui/ManaCastGateContext';
@@ -23,6 +27,7 @@ import {
   useSeatDragSource,
   useSeatDropZone,
 } from '../../components/ui/SeatDragContext';
+import { isTargetingStackLocked, useIsTargetingStackLocked } from '../../hooks/boardInteractionMode';
 import type { ZoneViewTarget } from '../../hooks/dialogs/gameDialogs.types';
 import { autoPlayCard } from '../../hooks/playCard';
 import {
@@ -34,7 +39,7 @@ import {
   type SeatZone,
 } from '../../hooks/seatDropPlan';
 import { makeCardKey } from '../../utils/CardRegistry/CardRegistryContext';
-import { EMPTY_SELECTION } from '../../utils/selection';
+import { EMPTY_SELECTION, applySelectionClick } from '../../utils/selection';
 import ZoneRevealPanel from './ZoneRevealPanel';
 import ZoneViewPanel, { type ZoneViewCardScope } from './ZoneViewPanel';
 import { useZoneViewDialog } from './useZoneViewDialog';
@@ -67,6 +72,7 @@ function ZoneViewDialog({ view, handleClose }: ZoneViewDialogProps) {
   const { t } = useTranslation();
   const readOnly = useGameReadOnly();
   const gameId = useGameId();
+  const targetingLocked = useIsTargetingStackLocked(gameId);
   const { playerId, zoneName } = view;
   const { cards, count, title, isLocal } = useZoneViewDialog(gameId, view);
   const playableIds = useLocalPlayableIds(gameId, playerId, zoneName);
@@ -83,6 +89,11 @@ function ZoneViewDialog({ view, handleClose }: ZoneViewDialogProps) {
   const invertVerticalCoordinate = settings?.invertVerticalCoordinate ?? false;
   const webClient = useWebClient();
   const manaCastGate = useManaCastGate();
+  // The graveyard card menu lists the faces a card can be cast as (PileCardMenu).
+  const menuOffersFaces = useAppSelector((state) => {
+    const info = gameId != null ? games.Selectors.getGame(state, gameId)?.info : undefined;
+    return zoneName === ZoneName.GRAVE && supportsActiveFace(info?.rulesCapabilities);
+  });
   const viewKey = `${view.numberCards ?? -1}:${view.isReversed ?? false}`;
   const shown = useRef({ viewKey, count: cards.length });
   useEffect(() => {
@@ -99,12 +110,8 @@ function ZoneViewDialog({ view, handleClose }: ZoneViewDialogProps) {
     seatPlayerId: playerId,
     zone: seatZone ?? 'library',
     canMoveFor: canActFor,
-    disabled: readOnly || !isLocal || seatZone == null,
+    disabled: readOnly || !isLocal || seatZone == null || targetingLocked,
   });
-  const onCardPointerDown = !readOnly && isLocal && seatZone != null
-    ? (e: React.PointerEvent<HTMLElement>, card: { id: string; name?: string }) => startDrag(e, [{ id: card.id, name: card.name }])
-    : undefined;
-
   const activeDrag = useActiveSeatDrag();
   const draggingCardIds = activeDrag?.seatPlayerId === playerId && seatZoneName(activeDrag.zone) === zoneName
     ? new Set(activeDrag.cards.map((c) => c.id))
@@ -153,6 +160,13 @@ function ZoneViewDialog({ view, handleClose }: ZoneViewDialogProps) {
   const panelDropRef = useForkRef(panelRef, dropRef);
 
   const { selectedIds, setSelectedIds } = useZoneViewSelection(playerId, zoneName, cards);
+  // A drag or keyboard move of a selected card takes the whole selection, in view order, as the hand does.
+  const movedWith = (card: { id: string; name?: string }) =>
+    selectedIds.has(card.id) ? cards.filter((c) => selectedIds.has(c.id)) : [card];
+  const dragCardsOf = (card: { id: string; name?: string }) => movedWith(card).map((c) => ({ id: c.id, name: c.name }));
+  const onCardPointerDown = !readOnly && isLocal && seatZone != null && !targetingLocked
+    ? (e: React.PointerEvent<HTMLElement>, card: { id: string; name?: string }) => startDrag(e, dragCardsOf(card))
+    : undefined;
   const selectionAnchorRef = useRef<string | null>(null);
   const suppressNextClickRef = useRef(false);
   const dragPointerStartRef = useRef<{ x: number; y: number } | null>(null);
@@ -161,36 +175,21 @@ function ZoneViewDialog({ view, handleClose }: ZoneViewDialogProps) {
     cardId: string,
     modifiers: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean },
   ) => {
-    if (modifiers.shiftKey && cards.length > 0) {
-      const ids = cards.map((c) => c.id);
-      const anchor = selectionAnchorRef.current ?? ids.find((id) => selectedIds.has(id)) ?? cardId;
-      const from = ids.indexOf(anchor);
-      const to = ids.indexOf(cardId);
-      if (to >= 0) {
-        const [lo, hi] = from < 0 ? [to, to] : [Math.min(from, to), Math.max(from, to)];
-        setSelectedIds(new Set(ids.slice(lo, hi + 1)));
-      }
-      return;
-    }
-    if (modifiers.ctrlKey || modifiers.metaKey) {
-      selectionAnchorRef.current = cardId;
-      const next = new Set(selectedIds);
-      if (next.has(cardId)) {
-        next.delete(cardId);
-      } else {
-        next.add(cardId);
-      }
-      setSelectedIds(next);
-      return;
-    }
-    selectionAnchorRef.current = cardId;
-    setSelectedIds(new Set([cardId]));
+    const result = applySelectionClick(
+      cards.map((c) => c.id),
+      selectedIds,
+      selectionAnchorRef.current,
+      cardId,
+      { shift: modifiers.shiftKey, toggle: modifiers.ctrlKey || modifiers.metaKey },
+    );
+    selectionAnchorRef.current = result.anchor;
+    setSelectedIds(result.ids);
   };
 
   const onOrderedCardPointerDown = !readOnly && isLocal && seatZone != null
     ? (e: React.PointerEvent<HTMLElement>, card: { id: string; name?: string }) => {
       dragPointerStartRef.current = { x: e.clientX, y: e.clientY };
-      startDrag(e, [{ id: card.id, name: card.name }], (up) => {
+      startDrag(e, dragCardsOf(card), (up) => {
         suppressNextClickRef.current = true;
         window.setTimeout(() => {
           suppressNextClickRef.current = false;
@@ -219,9 +218,8 @@ function ZoneViewDialog({ view, handleClose }: ZoneViewDialogProps) {
   const requestKeyboardMove = useKeyboardMove();
   const onCardMove = !readOnly && isLocal && seatZone != null && requestKeyboardMove && canActFor(playerId)
     ? (card: { id: string; name: string }) => {
-      const moved = selectedIds.has(card.id) ? cards.filter((c) => selectedIds.has(c.id)) : [card];
       requestKeyboardMove({
-        source: { kind: 'seat', seatPlayerId: playerId, zone: seatZone, cards: moved.map((c) => ({ id: c.id })) },
+        source: { kind: 'seat', seatPlayerId: playerId, zone: seatZone, cards: movedWith(card).map((c) => ({ id: c.id })) },
         name: card.name,
       });
     }
@@ -232,8 +230,8 @@ function ZoneViewDialog({ view, handleClose }: ZoneViewDialogProps) {
   // than card id, so it keeps its own move controls.
   const onCardDoubleClick = !readOnly && isLocal && canActFor(playerId)
     && doubleClickToPlay && zoneName !== ZoneName.DECK
-    ? (card: { id: string; name: string }) => {
-      if (gameId == null) {
+    ? (card: { id: string; name: string }, at: { x: number; y: number }, scope: ZoneViewCardScope) => {
+      if (gameId == null || isTargetingStackLocked(gameId)) {
         return;
       }
       const cardId = Number(card.id);
@@ -252,14 +250,28 @@ function ZoneViewDialog({ view, handleClose }: ZoneViewDialogProps) {
           playToStack,
         });
       };
-      if (manaCastGate) {
-        manaCastGate.gateCardPlay(
-          { startPlayerId: playerId, startZone: zoneName, cardId, cardName: card.name, faceDown: false },
-          run,
-        );
-      } else {
-        run();
+      const play = () => {
+        if (manaCastGate) {
+          manaCastGate.gateCardPlay(
+            { startPlayerId: playerId, startZone: zoneName, cardId, cardName: card.name, faceDown: false },
+            run,
+          );
+        } else {
+          run();
+        }
+      };
+      if (!menuOffersFaces) {
+        play();
+        return;
       }
+      // A card with several castable faces is not played as its front face unasked: its menu lists the faces.
+      void lookupCard(card.name).catch(() => undefined).then((meta) => {
+        if (graveCastFaceNames(meta).length > 0) {
+          onCardContextMenu?.(at, card, scope);
+        } else {
+          play();
+        }
+      });
     }
     : undefined;
 
@@ -346,6 +358,7 @@ function ZoneViewDialog({ view, handleClose }: ZoneViewDialogProps) {
           setSelectedIds(new Set());
           selectionAnchorRef.current = null;
         } : undefined}
+        onSelectAll={!readOnly && isLocal ? () => setSelectedIds(new Set(cards.map((c) => c.id))) : undefined}
         dropRef={panelDropRef}
         draggingCardIds={draggingCardIds}
         cardInteraction={orderedCardProps}
@@ -380,6 +393,7 @@ function ZoneViewDialog({ view, handleClose }: ZoneViewDialogProps) {
       onSelectedIdsChange={setSelectedIds}
       cardOwner={{ playerId, zone: zoneName }}
       playableIds={playableIds}
+      targetingLocked={targetingLocked}
     />
   );
 }

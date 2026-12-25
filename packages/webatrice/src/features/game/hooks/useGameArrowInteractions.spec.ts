@@ -131,7 +131,7 @@ describe('useGameArrowInteractions', () => {
     });
 
     act(() => {
-      fireMouseEvent('mousemove', { clientX: 30, clientY: 30 });
+      fireMouseEvent('mousemove', { buttons: 2, clientX: 30, clientY: 30 });
     });
 
     act(() => {
@@ -168,7 +168,7 @@ describe('useGameArrowInteractions', () => {
         target: makeCardElement({ playerId: 1, zone: ZoneName.HAND, cardId: 5 }),
       } as unknown as React.MouseEvent<HTMLDivElement>);
     });
-    act(() => fireMouseEvent('mousemove', { clientX: 30, clientY: 30 }));
+    act(() => fireMouseEvent('mousemove', { buttons: 2, clientX: 30, clientY: 30 }));
     act(() => fireMouseEvent('mouseup', { button: 2, clientX: 30, clientY: 30 }));
 
     await waitFor(() => expect(webClient.request.game.createArrow).toHaveBeenCalled());
@@ -204,7 +204,7 @@ describe('useGameArrowInteractions', () => {
         target: makeCardElement({ playerId: 1, zone: ZoneName.HAND, cardId: 5 }),
       } as unknown as React.MouseEvent<HTMLDivElement>);
     });
-    act(() => fireMouseEvent('mousemove', { clientX: 30, clientY: 30 }));
+    act(() => fireMouseEvent('mousemove', { buttons: 2, clientX: 30, clientY: 30 }));
     act(() => fireMouseEvent('mouseup', { button: 2, clientX: 30, clientY: 30 }));
 
     await waitFor(() => expect(webClient.request.game.createArrow).toHaveBeenCalled());
@@ -260,7 +260,7 @@ describe('useGameArrowInteractions', () => {
         target: sameEl,
       } as unknown as React.MouseEvent<HTMLDivElement>);
     });
-    act(() => fireMouseEvent('mousemove', { clientX: 30, clientY: 30 }));
+    act(() => fireMouseEvent('mousemove', { buttons: 2, clientX: 30, clientY: 30 }));
     act(() => fireMouseEvent('mouseup', { button: 2, clientX: 30, clientY: 30 }));
 
     expect(webClient.request.game.createArrow).not.toHaveBeenCalled();
@@ -307,7 +307,7 @@ describe('useGameArrowInteractions', () => {
       const targetEl = makeCardElement({ playerId: 2, zone: ZoneName.TABLE, cardId: 99 });
       const origElementFromPoint = document.elementFromPoint;
       document.elementFromPoint = () => targetEl;
-      act(() => fireMouseEvent('mousemove', { clientX: 11, clientY: 11 }));
+      act(() => fireMouseEvent('mousemove', { buttons: 2, clientX: 11, clientY: 11 }));
       expect(result.current.arrowTargetKey).toBeNull();
       document.elementFromPoint = origElementFromPoint;
     });
@@ -326,7 +326,7 @@ describe('useGameArrowInteractions', () => {
           target: makeCardElement({ playerId: 1, zone: ZoneName.TABLE, cardId: 5 }),
         } as unknown as React.MouseEvent<HTMLDivElement>);
       });
-      act(() => fireMouseEvent('mousemove', { clientX: 30, clientY: 30 }));
+      act(() => fireMouseEvent('mousemove', { buttons: 2, clientX: 30, clientY: 30 }));
 
       expect(result.current.arrowTargetKey).toBe(`2-${ZoneName.TABLE}-99`);
 
@@ -347,7 +347,7 @@ describe('useGameArrowInteractions', () => {
           target: sourceEl,
         } as unknown as React.MouseEvent<HTMLDivElement>);
       });
-      act(() => fireMouseEvent('mousemove', { clientX: 30, clientY: 30 }));
+      act(() => fireMouseEvent('mousemove', { buttons: 2, clientX: 30, clientY: 30 }));
 
       expect(result.current.arrowTargetKey).toBeNull();
 
@@ -368,7 +368,7 @@ describe('useGameArrowInteractions', () => {
           target: makeCardElement({ playerId: 1, zone: ZoneName.TABLE, cardId: 5 }),
         } as unknown as React.MouseEvent<HTMLDivElement>);
       });
-      act(() => fireMouseEvent('mousemove', { clientX: 30, clientY: 30 }));
+      act(() => fireMouseEvent('mousemove', { buttons: 2, clientX: 30, clientY: 30 }));
       expect(result.current.arrowTargetKey).not.toBeNull();
 
       act(() => fireMouseEvent('mouseup', { button: 2, clientX: 30, clientY: 30 }));
@@ -459,7 +459,8 @@ describe('useGameArrowInteractions', () => {
 
     const dialog = document.createElement('div');
     dialog.className = 'MuiDialog-root';
-    dialog.setAttribute('role', 'dialog');
+    // MUI's root is role="presentation"; the stack matches on the class alone.
+    dialog.setAttribute('role', 'presentation');
     document.body.appendChild(dialog);
 
     act(() => {
@@ -487,7 +488,7 @@ describe('useGameArrowInteractions', () => {
           ...modifiers,
         } as unknown as React.MouseEvent<HTMLDivElement>);
       });
-      act(() => fireMouseEvent('mousemove', { clientX: 30, clientY: 30, ...modifiers }));
+      act(() => fireMouseEvent('mousemove', { buttons: 2, clientX: 30, clientY: 30, ...modifiers }));
       act(() => fireMouseEvent('mouseup', { button: 2, clientX: 30, clientY: 30, ...modifiers }));
       document.elementFromPoint = origElementFromPoint;
     }
@@ -556,6 +557,7 @@ describe('useGameArrowInteractions', () => {
       expect(webClient.request.game.declareAttacker).toHaveBeenCalledWith(
         1,
         expect.objectContaining({ cardId: 5, defenderPlayerId: 2 }),
+        { onSuccess: expect.any(Function) },
       );
       expect(webClient.request.game.createArrow).not.toHaveBeenCalled();
     });

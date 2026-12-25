@@ -4,12 +4,15 @@ import { AlertTriangle } from 'lucide-react';
 
 import type { CardAbility } from '@autotrice/sockatrice';
 import { usePushToast } from '@app/components';
+import { abilityTextInWords } from '@app/utils';
 
+import { isTargetingStackLocked, useIsTargetingStackLocked } from '../../../hooks/boardInteractionMode';
 import { useActivateAbilityCommands } from '../../ui/GameBoardCell/useActivateAbilityCommands';
 import { useGameDialogsContext } from '../../ui/GameDialogsContext';
 import { abilityHasNonTapCost } from '../../ui/PlayerBoard/useTapActivatedAbility';
 import { xCostPrompt } from '../../../hooks/dialogs/seatPrompts';
 import type { ContextMenuItem } from '../ContextMenu/ContextMenu';
+import { useAbilityBoardRevision } from './useAbilityBoardRevision';
 import { abilitiesForZone, useCardSupportAbilities } from './useCardSupportAbilities';
 
 export interface ActivateTarget {
@@ -20,7 +23,7 @@ export interface ActivateTarget {
 }
 
 /** A cost that is only one loyalty token (`AddCounter<1/LOYALTY>`, `SubCounter<X/LOYALTY>`): the server always pays it. */
-const LOYALTY_ONLY_COST = /^(?:AddCounter|SubCounter)<[^<>]*\/LOYALTY>$/;
+export const LOYALTY_ONLY_COST = /^(?:AddCounter|SubCounter)<[^<>]*\/LOYALTY>$/;
 
 /**
  * True when a Forge `Cost$` string charges the mana X (`X T`, `2 X`, `X X`), which
@@ -87,13 +90,21 @@ export function useActivateEntries({
   const { t } = useTranslation();
   const pushToast = usePushToast();
   const commands = useActivateAbilityCommands(gameId);
+  const targetingLocked = useIsTargetingStackLocked(gameId);
   const { openPrompt } = useGameDialogsContext();
 
   const name = target && !target.faceDown && Number.isFinite(target.cardId) ? target.name : '';
-  const abilities = useCardSupportAbilities(gameId, enabled, name);
+  // Query by card id so the server also lists abilities the permanent gained (Urza's Saga chapter II),
+  // and refetch when the board changes in a way that can grant or remove one.
+  const cardId = name !== '' ? target?.cardId : undefined;
+  const boardRevision = useAbilityBoardRevision(gameId, cardId, enabled && cardId !== undefined);
+  const abilities = useCardSupportAbilities(gameId, enabled, name, cardId, boardRevision, { keepStale: true });
 
   const activate = useCallback(
     (cardId: number, ability: CardAbility, payCost: boolean, x?: number) => {
+      if (isTargetingStackLocked(gameId)) {
+        return;
+      }
       commands?.activateAbility({
         cardId,
         abilityIndex: ability.index,
@@ -116,42 +127,53 @@ export function useActivateEntries({
       });
       onDone();
     },
-    [commands, name, onDone, pushToast, t],
+    [commands, gameId, name, onDone, pushToast, t],
   );
 
   const askXThenActivate = useCallback(
     (cardId: number, ability: CardAbility) => {
+      if (isTargetingStackLocked(gameId)) {
+        return;
+      }
       onDone();
       openPrompt(xCostPrompt(t, {
         cardName: name,
-        abilityText: ability.text || ability.cost || String(ability.index),
+        abilityText: abilityTextInWords(ability, t, name) || String(ability.index),
         onSubmit: (x) => activate(cardId, ability, true, x),
       }));
     },
-    [activate, name, onDone, openPrompt, t],
+    [activate, gameId, name, onDone, openPrompt, t],
   );
 
   return useMemo(() => {
     if (!enabled || !target || !abilities) {
       return [];
     }
+    const lockProps = targetingLocked
+      ? { disabled: true, disabledReason: t('CardMenu.targetingLocked') }
+      : {};
     return activatableAbilities(abilities).flatMap((ability) => {
-      const text = ability.text || ability.cost || String(ability.index);
+      const text = abilityTextInWords(ability, t, name) || String(ability.index);
       // A cost beyond tapping is charged by the server only when asked (payCost), as for hand and cycle entries.
       if (!abilityHasNonTapCost(ability.cost) || LOYALTY_ONLY_COST.test(ability.cost.trim())) {
-        return [{ label: t('CardMenu.activateAbility', { text }), onClick: () => activate(target.cardId, ability, false) }];
+        return [{
+          label: t('CardMenu.activateAbility', { text }),
+          ...lockProps,
+          onClick: () => activate(target.cardId, ability, false),
+        }];
       }
       // With X in the mana cost the server needs the value: ask for it before sending (Command_ActivateAbility.x).
       const payCost = costHasXMana(ability.cost)
         ? () => askXThenActivate(target.cardId, ability)
         : () => activate(target.cardId, ability, true);
       return [
-        { label: t('CardMenu.activateAbility', { text }), onClick: payCost },
+        { label: t('CardMenu.activateAbility', { text }), ...lockProps, onClick: payCost },
         {
           label: t('CardMenu.activateAbilityUnpaid', { text }),
+          ...lockProps,
           onClick: () => activate(target.cardId, ability, false),
         },
       ];
     });
-  }, [enabled, target, abilities, activate, askXThenActivate, t]);
+  }, [enabled, target, abilities, activate, askXThenActivate, name, targetingLocked, t]);
 }

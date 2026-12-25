@@ -1,11 +1,20 @@
 {
   "ActionRail": {
     "label": "Game actions",
-    "answering": "Answer the prompt",
-    "answeringCard": "Answer the prompt for {card}",
     "moreWaiting": "{count} more waiting",
-    "targetPick": "Choose targets for {card}: {picked} of {min}-{max}",
+    "targetSingle": "Choose a target for {card}",
+    "targetPick": "Choose targets for {card}",
+    "targetPrompt": "{card}: {prompt}",
+    "targetStep": "Step {step} of {total} — {prompt}",
+    "targetBack": "Back",
+    "targetNext": "Next",
+    "targetProgress": "{picked} / {max}",
+    "targetProgressUpTo": "{picked} / up to {max}",
     "targetDone": "Done",
-    "targetSkip": "Skip"
+    "targetClear": "Clear",
+    "targetSkip": "Skip",
+    "offBoardGraveyard": "{count} in Graveyard",
+    "offBoardExile": "{count} in Exile",
+    "offBoardBoth": "{count} in Graveyard / Exile"
   }
 }

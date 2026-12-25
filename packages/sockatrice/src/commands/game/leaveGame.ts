@@ -4,4 +4,6 @@ import { WebClient } from '../../WebClient';
 
 export function leaveGame(gameId: number): void {
   WebClient.instance.protobuf.sendGameCommand(gameId, Command_LeaveGame_ext, create(Command_LeaveGameSchema));
+  // Leaving ends any acting as a test player (Autotrice/autotrice#2325).
+  WebClient.instance.protobuf.setActingPlayer(gameId, undefined);
 }

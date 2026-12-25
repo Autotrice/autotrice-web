@@ -26,6 +26,8 @@ export interface CreateGameForm {
   startingLifeTotal: number;
   shareDecklistsOnLoad: boolean;
   commanderRules: boolean;
+  // The Commander Party ruleset id, or '' for a plain Commander game. Only sent with commanderRules.
+  commanderPartyRuleset: string;
   automateCardEffects: boolean;
   joinAsJudge: boolean;
   gameTypeId: number | null;
@@ -202,6 +204,7 @@ export function defaultCreateGameForm(isRegistered: boolean): CreateGameForm {
     startingLifeTotal: DEFAULT_STARTING_LIFE,
     shareDecklistsOnLoad: false,
     commanderRules: FORCE_ON,
+    commanderPartyRuleset: '',
     automateCardEffects: FORCE_ON,
     joinAsJudge: false,
     gameTypeId: null,
@@ -217,11 +220,17 @@ export function defaultCreateGameForm(isRegistered: boolean): CreateGameForm {
 }
 
 // Toggling commander rules also moves an untouched starting life between 20 and 40; a custom value is left alone.
+// Turning the rules off drops the Commander Party ruleset with them (it only runs on top of Commander rules).
 export function withCommanderRules(form: CreateGameForm, commanderRules: boolean): CreateGameForm {
   const [from, to] = commanderRules
     ? [DEFAULT_STARTING_LIFE, COMMANDER_STARTING_LIFE]
     : [COMMANDER_STARTING_LIFE, DEFAULT_STARTING_LIFE];
-  return { ...form, commanderRules, startingLifeTotal: form.startingLifeTotal === from ? to : form.startingLifeTotal };
+  return {
+    ...form,
+    commanderRules,
+    commanderPartyRuleset: commanderRules ? form.commanderPartyRuleset : '',
+    startingLifeTotal: form.startingLifeTotal === from ? to : form.startingLifeTotal,
+  };
 }
 
 const COMMANDER_NAMES = new Set(['commander', 'edh']);
@@ -352,6 +361,7 @@ export function toCreateGameParams(form: CreateGameForm, isJudge: boolean): Crea
     startingLifeTotal: form.startingLifeTotal,
     shareDecklistsOnLoad: form.shareDecklistsOnLoad,
     commanderRules: FORCE_ON || form.commanderRules,
+    commanderPartyRuleset: (FORCE_ON || form.commanderRules) ? form.commanderPartyRuleset : '',
     // Not forced here: the form clamps this off when the server has no card scripts, which would refuse the game.
     automateCardEffects: form.automateCardEffects,
     prereleaseEvent: form.prereleaseEvent,
@@ -379,6 +389,7 @@ export interface CreateGameSummary {
   spectators: { canTalk: boolean; seeEverything: boolean; needPassword: boolean } | null;
   shareDecklists: boolean;
   commanderRules: boolean;
+  commanderPartyRuleset: string | null;
   automateCardEffects: boolean;
   hostWatches: boolean;
   hostJudges: boolean;
@@ -406,6 +417,8 @@ export function summarizeCreateGame(
       : null,
     shareDecklists: form.shareDecklistsOnLoad,
     commanderRules: form.commanderRules,
+    commanderPartyRuleset:
+      form.commanderRules && form.commanderPartyRuleset !== '' ? form.commanderPartyRuleset : null,
     automateCardEffects: form.automateCardEffects,
     hostWatches: form.joinAsSpectator,
     hostJudges: ctx.isJudge && form.joinAsJudge,

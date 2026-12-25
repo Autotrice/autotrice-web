@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, RotateCcw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -11,9 +12,16 @@ import { useGameId } from '../ui/GameIdContext';
 import { useGameReadOnly } from '../ui/GameReadOnlyContext';
 import { GAME_FOCUS_RING } from '../ui/focusRing';
 
+/** How long the undo chip stays after a resolve, and how much of that is the fade-out. */
+export const UNDO_CHIP_MS = 7000;
+const UNDO_FADE_MS = 400;
+/** After a hover/focus pause, the chip stays at least this long more. */
+const UNDO_MIN_RESUME_MS = 2000;
+
 /**
- * Floating board-bottom prompt allowing the caster (or a judge) to undo the most recent
- * server-resolved spell as a single unit in automated card effects games.
+ * Floating chips for the most recent server-resolved spell in automated card effects games: Undo (caster or
+ * judge) fades away on its own after a few seconds unless hovered or focused, and a partial-resolve warning
+ * stays until dismissed. Whether undo is possible is derived from the store; only the timer is local.
  */
 export default function UndoResolveBanner({ inline = false }: { inline?: boolean }) {
   const { t } = useTranslation();
@@ -44,12 +52,50 @@ export default function UndoResolveBanner({ inline = false }: { inline?: boolean
   const canUndo =
     !readOnly && !isSpectator && !localConceded && undoResolve != null
     && lastResolve != null && (lastResolve.playerId === localPlayerId || isJudge);
-  const lastWarning = lastResolve?.partialWarning?.trim() || '';
-  const reminderWarning = partialReminder?.warning?.trim() || '';
-  const partialWarning = lastWarning || reminderWarning;
-  const partialCardName = lastWarning ? (lastResolve?.cardName ?? '') : (partialReminder?.cardName ?? '');
+  // The warning lives on its own reminder (set with the partial resolve), so dismissing or expiring the undo
+  // chip never takes it away; only the server (undo of that spell, game end) or its own x clears it.
+  const partialWarning = partialReminder?.warning?.trim() || '';
+  const partialCardName = partialReminder?.cardName ?? '';
   const hasPartialWarning = partialWarning.length > 0;
-  if (gameId == null || !automateCardEffects || !started || (!canUndo && !hasPartialWarning)) {
+
+  // Only the visibility timer is local: which resolve the chip last expired for. A newer resolve is a new
+  // object in the store, so its chip shows again.
+  const [expired, setExpired] = useState<object | null>(null);
+  const [fading, setFading] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const timerKey = canUndo ? lastResolve : null;
+  // Time left for the current chip; a pause (hover/focus) keeps what was left instead of restarting.
+  const remainingRef = useRef(UNDO_CHIP_MS);
+  const keyRef = useRef<object | null>(null);
+  useEffect(() => {
+    setFading(false);
+    if (keyRef.current !== timerKey) {
+      keyRef.current = timerKey;
+      remainingRef.current = UNDO_CHIP_MS;
+    }
+    if (timerKey == null || paused || expired === timerKey) {
+      return undefined;
+    }
+    const startedAt = Date.now();
+    const remaining = remainingRef.current;
+    const fade = setTimeout(() => setFading(true), Math.max(0, remaining - UNDO_FADE_MS));
+    const done = setTimeout(() => setExpired(timerKey), remaining);
+    return () => {
+      clearTimeout(fade);
+      clearTimeout(done);
+      remainingRef.current = Math.max(UNDO_MIN_RESUME_MS, remaining - (Date.now() - startedAt));
+    };
+  }, [timerKey, paused, expired]);
+  const enabled = gameId != null && automateCardEffects && started;
+  const showUndo = enabled && canUndo && expired !== lastResolve;
+  // A chip removed while hovered or focused sends no leave or blur, so the pause ends with it.
+  useEffect(() => {
+    if (!showUndo) {
+      setPaused(false);
+    }
+  }, [showUndo]);
+
+  if (!enabled || (!showUndo && !hasPartialWarning)) {
     return null;
   }
 
@@ -59,71 +105,90 @@ export default function UndoResolveBanner({ inline = false }: { inline?: boolean
   const warningLabel = partialCardName
     ? t('UndoResolveBanner.partialWarning', { card: partialCardName, warning: partialWarning })
     : t('UndoResolveBanner.partialWarningGeneric', { warning: partialWarning });
-  const dismissLabel = t('UndoResolveBanner.dismiss');
-  const handleDismiss = () => {
-    if (lastResolve != null) {
-      dispatch(games.Actions.lastResolveDismissed({ gameId }));
-    }
-    if (partialReminder != null) {
-      dispatch(games.Actions.partialReminderDismissed({ gameId }));
-    }
+  const dismissUndo = () => dispatch(games.Actions.lastResolveDismissed({ gameId }));
+  const dismissWarning = () => {
+    dispatch(games.Actions.partialReminderDismissed({ gameId }));
   };
+  const closeClass = cx(
+    'flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-text-muted coarse:h-10 coarse:w-10',
+    'hover:bg-bg-elevated hover:text-text-primary board-motion transition-colors',
+    GAME_FOCUS_RING,
+  );
 
-  const pill = (
-    <span
-      className={cx(
-        'pointer-events-auto flex flex-wrap items-center gap-1 rounded-ui-md border',
-        hasPartialWarning ? 'border-amber-500/70' : 'border-accent/70',
-        'bg-bg-surface/95 p-1 shadow-lg backdrop-blur-sm',
-      )}
-    >
+  const chips = (
+    <>
       {hasPartialWarning && (
         <span
-          data-testid="partial-resolve-warning"
-          title={warningLabel}
           className={cx(
-            'flex min-h-7 max-w-[560px] items-start gap-1.5 rounded-ui-sm',
-            'bg-amber-500/15 px-2.5 py-1 text-[12px] font-medium leading-snug text-amber-200',
+            'pointer-events-auto flex max-w-[560px] items-start gap-1 rounded-ui-md border border-amber-500/70',
+            'bg-bg-surface/95 py-1 pl-2 pr-1 shadow-lg backdrop-blur-sm',
           )}
         >
-          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" aria-hidden="true" />
-          <span className="break-words">{warningLabel}</span>
+          <span
+            data-testid="partial-resolve-warning"
+            title={warningLabel}
+            className="flex items-start gap-1.5 text-[11px] font-medium leading-snug text-amber-200"
+          >
+            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" aria-hidden="true" />
+            <span className="break-words">{warningLabel}</span>
+          </span>
+          <button
+            type="button"
+            className={closeClass}
+            aria-label={t('UndoResolveBanner.dismissWarning')}
+            title={t('UndoResolveBanner.dismissWarning')}
+            onClick={dismissWarning}
+          >
+            ×
+          </button>
         </span>
       )}
-      {canUndo && (
-        <button
-          type="button"
+      {showUndo && (
+        <span
+          data-testid="undo-resolve-chip"
+          data-fading={fading && !paused ? 'true' : undefined}
+          onMouseEnter={() => setPaused(true)}
+          onMouseLeave={() => setPaused(false)}
+          onFocus={() => setPaused(true)}
+          onBlur={() => setPaused(false)}
           className={cx(
-            'flex h-7 max-w-[360px] items-center gap-1.5 rounded-ui-sm bg-accent/15 px-2.5',
-            'text-[12px] font-medium text-text-primary hover:bg-accent/25 board-motion transition-colors',
-            GAME_FOCUS_RING,
+            fading && !paused ? 'pointer-events-none' : 'pointer-events-auto',
+            'flex items-center gap-0.5 rounded-full border border-accent/70 bg-bg-surface/95',
+            'py-0.5 pl-1 pr-0.5 opacity-90 shadow-lg backdrop-blur-sm hover:opacity-100 focus-within:opacity-100',
+            'board-motion motion-safe:transition-opacity motion-safe:duration-[400ms]',
+            fading && !paused && '!opacity-0',
           )}
-          data-testid="undo-resolve"
-          title={label}
-          onClick={undoResolve}
         >
-          <RotateCcw className="h-3.5 w-3.5 shrink-0 text-accent" aria-hidden="true" />
-          <span className="truncate">{label}</span>
-        </button>
+          <button
+            type="button"
+            className={cx(
+              'flex h-6 max-w-[280px] items-center gap-1.5 rounded-full px-2 coarse:h-10',
+              'text-[11px] font-medium text-text-primary hover:bg-accent/25 board-motion transition-colors',
+              GAME_FOCUS_RING,
+            )}
+            data-testid="undo-resolve"
+            title={label}
+            onClick={undoResolve}
+          >
+            <RotateCcw className="h-3 w-3 shrink-0 text-accent" aria-hidden="true" />
+            <span className="truncate">{label}</span>
+          </button>
+          <button
+            type="button"
+            className={closeClass}
+            aria-label={t('UndoResolveBanner.dismiss')}
+            title={t('UndoResolveBanner.dismiss')}
+            onClick={dismissUndo}
+          >
+            ×
+          </button>
+        </span>
       )}
-      <button
-        type="button"
-        className={cx(
-          'flex h-7 w-7 shrink-0 items-center justify-center rounded-ui-sm text-text-muted',
-          'hover:bg-bg-elevated hover:text-text-primary board-motion transition-colors',
-          GAME_FOCUS_RING,
-        )}
-        aria-label={dismissLabel}
-        title={dismissLabel}
-        onClick={handleDismiss}
-      >
-        ×
-      </button>
-    </span>
+    </>
   );
 
   if (inline) {
-    return pill;
+    return chips;
   }
 
   return (
@@ -133,7 +198,7 @@ export default function UndoResolveBanner({ inline = false }: { inline?: boolean
       aria-label={t('UndoResolveBanner.label')}
       className="pointer-events-none absolute bottom-2.5 left-28 right-3 z-20 flex flex-wrap justify-start gap-2 max-sm:left-3"
     >
-      {pill}
+      {chips}
     </div>
   );
 }

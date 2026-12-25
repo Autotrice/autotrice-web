@@ -1,4 +1,4 @@
-import { CircleAlert, ClipboardPaste, FileText, FolderOpen, Loader2, Plus, RefreshCw, X } from 'lucide-react';
+import { CircleAlert, ClipboardPaste, FileText, FolderOpen, HardDrive, Loader2, Plus, RefreshCw, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { Button } from '@app/components';
@@ -76,11 +76,30 @@ export function DeckStorageError({ message, onDismiss }: { message: string; onDi
   );
 }
 
-export function DeckListEmpty({ onCreate, onMigrate, onImport, disabled }: {
+/** Guests' decks live only in this browser: say so plainly, with export as the way to keep a copy. */
+export function GuestDecksNotice({ persistent = true }: { persistent?: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <div
+      role="note"
+      data-testid="guest-decks-notice"
+      className="mb-4 flex items-start gap-2 rounded-ui border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-text-primary"
+    >
+      <HardDrive size={16} className="shrink-0 mt-0.5 text-warning" aria-hidden />
+      <span className="flex-1">
+        <strong className="font-medium">{t('Decks.guest.title')}</strong>{' '}
+        {persistent ? t('Decks.guest.body') : t('Decks.guest.memory')}
+      </span>
+    </div>
+  );
+}
+
+export function DeckListEmpty({ onCreate, onMigrate, onImport, disabled, guest = false }: {
   onCreate: () => void;
   onMigrate: () => void;
   onImport: () => void;
   disabled: boolean;
+  guest?: boolean;
 }) {
   const { t } = useTranslation();
   return (
@@ -90,7 +109,7 @@ export function DeckListEmpty({ onCreate, onMigrate, onImport, disabled }: {
           <FileText size={20} className="text-accent" />
         </div>
         <h2 className="text-text-primary font-medium">{t('Decks.list.emptyTitle')}</h2>
-        <p className="text-sm text-text-muted mt-1 mb-4">{t('Decks.list.emptyBody')}</p>
+        <p className="text-sm text-text-muted mt-1 mb-4">{guest ? t('Decks.list.emptyBodyGuest') : t('Decks.list.emptyBody')}</p>
         <div className="flex flex-wrap justify-center gap-2">
           <Button variant="primary" icon={<FolderOpen size={15} />} onClick={onMigrate}>
             {t('Decks.list.emptyFromDesktop')}

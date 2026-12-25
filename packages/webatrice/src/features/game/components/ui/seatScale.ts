@@ -10,7 +10,13 @@ import { CARD_SCALE_MAX, CARD_SCALE_MIN, SEAT_BORDER_PX } from './seatFit';
 
 export const FIT_MAX_COLUMNS = 7;
 export const INFO_COLUMN_PAD_PX = 21;
-export const INFO_COLUMN_MIN_PX = 112;
+/** Sidebar minimum width: 88px on small viewports (<= ~1375px), 96px from ~1500px. */
+export const INFO_COLUMN_MIN_CSS = 'clamp(88px, 6.4vw, 96px)';
+/** JS twin of {@link INFO_COLUMN_MIN_CSS}, evaluated at the current viewport width. */
+export function infoColumnMinPx(): number {
+  const vw = typeof window === 'undefined' ? 1920 : window.innerWidth;
+  return Math.min(96, Math.max(88, vw * 0.064));
+}
 export const STACK_COLUMN_PAD_PX = 16;
 export const STACK_COLUMN_RATIO = 1.2;
 export const VERTICAL_HAND_RATIO = 1.5;
@@ -18,10 +24,6 @@ export const VERTICAL_HAND_RATIO = 1.5;
 export interface SeatColumnsOptions {
   verticalHand: boolean;
   hasStackColumn?: boolean;
-}
-
-export function battlefieldColumns(slots: readonly BattlefieldSlotFull[]): number {
-  return slots.reduce((most, slot) => Math.max(most, slot.col + 1), 0);
 }
 
 export function battlefieldFitWidth(slots: readonly BattlefieldSlotFull[]): number {
@@ -34,7 +36,7 @@ export function seatChromeWidthPx(scale: number, { verticalHand, hasStackColumn 
   const hand = verticalHand ? SEAT_CARD_WIDTH_PX * VERTICAL_HAND_RATIO * scale : 0;
   const stack = hasStackColumn ? STACK_COLUMN_RATIO * (SEAT_CARD_WIDTH_PX * scale + STACK_COLUMN_PAD_PX) : 0;
   return SEAT_BORDER_PX
-    + Math.max(SEAT_CARD_HEIGHT_PX * scale + INFO_COLUMN_PAD_PX, INFO_COLUMN_MIN_PX)
+    + Math.max(SEAT_CARD_HEIGHT_PX * scale + INFO_COLUMN_PAD_PX, infoColumnMinPx())
     + stack
     + hand;
 }

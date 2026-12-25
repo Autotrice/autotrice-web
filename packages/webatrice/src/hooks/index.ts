@@ -45,6 +45,7 @@ export * from './useActionFeed';
 export * from './useScryfallRateShare';
 export * from './useArtPacks';
 export * from './useCardDataPreferences';
+export * from './useNameImages';
 export * from './useCardOverride';
 export * from './usePlaymatArt';
 export * from './usePlaymatSettings';

@@ -11,7 +11,12 @@ import {
 } from '@autotrice/data/testing';
 
 import { makeReduxWebClientHookWrapper } from '../../../../__test-utils__/makeHookWrapper';
+import { getHandSizeHoldRestoreRequests } from '../../hooks/handSizeHoldStore';
 import { usePhaseBar } from './usePhaseBar';
+
+const hoisted = vi.hoisted(() => ({ pushToast: vi.fn() }));
+
+vi.mock('@app/components', () => ({ usePushToast: () => hoisted.pushToast }));
 
 interface SetupOpts {
   gamesState?: GamesState;
@@ -52,12 +57,12 @@ function stateWith({
 function setup(opts: SetupOpts = {}) {
   const gamesState: GamesState = opts.gamesState ?? stateWith();
   const gameId: number | undefined = 'gameId' in opts ? opts.gameId : 1;
-  const { Wrapper, webClient } = makeReduxWebClientHookWrapper({
+  const { Wrapper, webClient, store } = makeReduxWebClientHookWrapper({
     reducer: combineReducers({ games: games.gamesReducer }),
     preloadedState: { games: gamesState },
   });
   const { result } = renderHook(() => usePhaseBar(gameId), { wrapper: Wrapper });
-  return { result, webClient };
+  return { result, webClient, store };
 }
 
 describe('usePhaseBar', () => {
@@ -86,6 +91,21 @@ describe('usePhaseBar', () => {
     );
   });
 
+  it('restores the previous phase and toasts when setActivePhase is refused', () => {
+    const { result, webClient, store } = setup({ gamesState: stateWith({ activePhase: Phase.FirstMain }) });
+    hoisted.pushToast.mockClear();
+
+    act(() => {
+      result.current.handlePhaseClick(Phase.DeclareAttackers);
+    });
+    expect(store.getState().games.games[1].activePhase).toBe(Phase.DeclareAttackers);
+
+    act(() => vi.mocked(webClient.request.game.setActivePhase).mock.calls[0][2]!.onError!(8, {} as never));
+    expect(store.getState().games.games[1].activePhase).toBe(Phase.FirstMain);
+    expect(hoisted.pushToast).toHaveBeenCalledTimes(1);
+    expect(hoisted.pushToast).toHaveBeenCalledWith(expect.any(String), { severity: 'error', sessionScoped: true });
+  });
+
   it('handlePass dispatches nextTurn and handleDrawOne draws one card', () => {
     const { result, webClient } = setup();
 
@@ -98,6 +118,44 @@ describe('usePhaseBar', () => {
 
     expect(webClient.request.game.nextTurn).toHaveBeenCalledWith(1);
     expect(webClient.request.game.drawCards).toHaveBeenCalledWith(1, { number: 1 });
+  });
+
+  it('sends the pass again once a refused Keep has cleared the local hold', () => {
+    const gamesState = stateWith();
+    gamesState.games[1].handSizeAlert = { playerId: 1, count: 9, limit: 7, timeReceived: 1000 };
+    const { result, webClient, store } = setup({ gamesState });
+
+    act(() => {
+      result.current.handlePass();
+    });
+    expect(webClient.request.game.nextTurn).not.toHaveBeenCalled();
+
+    // What HandSizeHoldDialog dispatches when the server refuses Command_KeepHandSize.
+    act(() => {
+      store.dispatch(games.Actions.handSizeHoldSnapshot({ gameId: 1, hold: undefined, timeReceived: 2000 }));
+    });
+    act(() => {
+      result.current.handlePass();
+    });
+    expect(webClient.request.game.nextTurn).toHaveBeenCalledWith(1);
+  });
+
+  it('handlePass and handlePassAndUntap do nothing while the local hand-size hold is active, and restore the dialog', () => {
+    const gamesState = stateWith();
+    gamesState.games[1].handSizeAlert = { playerId: 1, count: 9, limit: 7, timeReceived: 1000 };
+    const before = getHandSizeHoldRestoreRequests(1);
+    const { result, webClient } = setup({ gamesState });
+
+    act(() => {
+      result.current.handlePass();
+    });
+    expect(getHandSizeHoldRestoreRequests(1)).toBe(before + 1);
+    act(() => {
+      expect(result.current.handlePassAndUntap('wrap-request')).toBeUndefined();
+    });
+
+    expect(webClient.request.game.nextTurn).not.toHaveBeenCalled();
+    expect(webClient.request.game.setCardAttr).not.toHaveBeenCalled();
   });
 
   it('handlePassAndUntap forwards and returns the caller request ID', () => {
@@ -140,6 +198,32 @@ describe('usePhaseBar', () => {
     expect(webClient.request.game.setCardAttr).toHaveBeenCalledWith(1, expect.objectContaining({ cardId: -1 }));
     expect(vi.mocked(webClient.request.game.nextTurn).mock.invocationCallOrder[0])
       .toBeLessThan(vi.mocked(webClient.request.game.setCardAttr).mock.invocationCallOrder[0]);
+  });
+
+  it('handlePassAndUntap leaves the untap to a server that runs the turn start (#2013)', () => {
+    const state = stateWith();
+    state.games[1].info = { ...state.games[1].info, rulesCapabilities: 1n << 11n };
+    const { result, webClient } = setup({ gamesState: state });
+
+    expect(result.current.serverTurnStart).toBe(true);
+    act(() => {
+      result.current.handlePassAndUntap();
+    });
+
+    expect(webClient.request.game.nextTurn).toHaveBeenCalledWith(1);
+    expect(webClient.request.game.setCardAttr).not.toHaveBeenCalled();
+  });
+
+  it('handleUntapAll still untaps on demand when the server runs the turn start', () => {
+    const state = stateWith();
+    state.games[1].info = { ...state.games[1].info, rulesCapabilities: 1n << 11n };
+    const { result, webClient } = setup({ gamesState: state });
+
+    act(() => {
+      result.current.handleUntapAll();
+    });
+
+    expect(webClient.request.game.setCardAttr).toHaveBeenCalledWith(1, expect.objectContaining({ cardId: -1 }));
   });
 
   it('handleReverseTurn sends Command_ReverseTurn, off turn too', () => {

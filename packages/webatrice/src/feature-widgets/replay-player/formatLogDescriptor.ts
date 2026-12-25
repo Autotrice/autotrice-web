@@ -200,6 +200,18 @@ function renderCardsDrawn(params: LogParamsByKind['cardsDrawn'], context: LogCon
 
 }
 
+function renderMulligan(params: LogParamsByKind['mulligan'], context: LogContext): FormattedLog | null {
+  const { playerName, line } = context;
+  const actor = playerName(params.actor);
+  if (params.number === 0) {
+    return line('GameLog.mulligan.noNumber', { actor: p(actor) });
+  }
+  return params.number === 1
+    ? line('GameLog.mulligan.one', { actor: p(actor), number: n(1) })
+    : line('GameLog.mulligan.many', { actor: p(actor), number: n(params.number) });
+
+}
+
 function renderCardUndoneDraw(params: LogParamsByKind['cardUndoneDraw'], context: LogContext): FormattedLog | null {
   const { playerName, c, line } = context;
   const actor = playerName(params.actor);
@@ -234,7 +246,22 @@ function renderPoisonLethal(params: LogParamsByKind['poisonLethal'], context: Lo
 
 function renderHandSizeExceeded(params: LogParamsByKind['handSizeExceeded'], context: LogContext): FormattedLog | null {
   const { playerName, line } = context;
-  return line('GameLog.handSizeExceeded.message', { actor: p(playerName(params.actor)), count: n(params.count) });
+  if (params.limit == null) {
+    return line('GameLog.handSizeExceeded.noLimit', { actor: p(playerName(params.actor)), count: n(params.count) });
+  }
+  return line('GameLog.handSizeExceeded.message', {
+    actor: p(playerName(params.actor)), count: n(params.count), limit: n(params.limit),
+  });
+}
+
+function renderHandSizeKept(params: LogParamsByKind['handSizeKept'], context: LogContext): FormattedLog | null {
+  const { playerName, line } = context;
+  if (params.limit == null) {
+    return line('GameLog.handSizeKept.noLimit', { actor: p(playerName(params.actor)), count: n(params.count) });
+  }
+  return line('GameLog.handSizeKept.message', {
+    actor: p(playerName(params.actor)), count: n(params.count), limit: n(params.limit),
+  });
 }
 
 function renderGameEndEffect(params: LogParamsByKind['gameEndEffect'], context: LogContext): FormattedLog | null {
@@ -448,6 +475,14 @@ function renderOfferGroupStopped(
   return params.reason
     ? line('GameLog.offerGroupStopped.message', values)
     : line('GameLog.offerGroupStopped.noReason', values);
+}
+
+function renderOffersMerged(params: LogParamsByKind['offersMerged'], context: LogContext): FormattedLog | null {
+  const { line, c } = context;
+  const values = { card: c(params.cardName), merged: n(params.merged), remaining: n(params.remaining) };
+  return params.merged === 1
+    ? line('GameLog.offersMerged.one', values)
+    : line('GameLog.offersMerged.message', values);
 }
 
 function renderShortcutDone(params: LogParamsByKind['shortcutDone'], context: LogContext): FormattedLog | null {
@@ -912,12 +947,14 @@ export function formatLogDescriptor(entry: LogDescriptor, t: TFunction): Formatt
     case 'cardCounterChanged': return renderCardCounterChanged(entry.params, context)!;
     case 'counterSet': return renderCounterSet(entry.params, context)!;
     case 'cardsDrawn': return renderCardsDrawn(entry.params, context)!;
+    case 'mulligan': return renderMulligan(entry.params, context)!;
     case 'cardUndoneDraw': return renderCardUndoneDraw(entry.params, context)!;
     case 'undoDrawFailed': return renderUndoDrawFailed(entry.params, context)!;
     case 'commanderDamageLethal': return renderCommanderDamageLethal(entry.params, context)!;
     case 'lifeLethal': return renderLifeLethal(entry.params, context)!;
     case 'poisonLethal': return renderPoisonLethal(entry.params, context)!;
     case 'handSizeExceeded': return renderHandSizeExceeded(entry.params, context)!;
+    case 'handSizeKept': return renderHandSizeKept(entry.params, context)!;
     case 'gameEndEffect': return renderGameEndEffect(entry.params, context)!;
     case 'commanderZoneChange': return renderCommanderZoneChange(entry.params, context)!;
     case 'commanderPairing': return renderCommanderPairing(entry.params, context)!;
@@ -945,6 +982,7 @@ export function formatLogDescriptor(entry: LogDescriptor, t: TFunction): Formatt
     case 'auraAttached': return renderAuraAttached(entry.params, context)!;
     case 'phaseStop': return renderPhaseStop(entry.params, context)!;
     case 'offerGroupStopped': return renderOfferGroupStopped(entry.params, context)!;
+    case 'offersMerged': return renderOffersMerged(entry.params, context)!;
     case 'shortcutDone': return renderShortcutDone(entry.params, context)!;
     case 'shortcutRefused': return renderShortcutRefused(entry.params, context)!;
     case 'undoResolveFailed': return renderUndoResolveFailed(entry.params, context)!;

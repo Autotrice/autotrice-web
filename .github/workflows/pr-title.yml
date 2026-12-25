@@ -1,0 +1,44 @@
+name: PR title
+
+# Feature PRs are squash-merged, so the PR title becomes the commit subject on
+# develop, and release versions are derived from those subjects (#552,
+# docs/releasing.md). This check fails a PR whose title is not a Conventional
+# Commit. Make it a required status check on develop.
+#
+# The develop -> main move is a merge commit and is exempt.
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-title-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  pr-title:
+    name: Conventional PR title
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        if: ${{ !(github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.ref == 'develop') }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/release
+            packages/webatrice/package.json
+          sparse-checkout-cone-mode: false
+
+      - name: Check the title
+        if: ${{ !(github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.ref == 'develop') }}
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: node scripts/release/semver.mjs check-title "$PR_TITLE"
+
+      - name: Test the release version script
+        if: ${{ !(github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.ref == 'develop') }}
+        run: node --test scripts/release/semver.test.mjs scripts/release/codenames.test.mjs

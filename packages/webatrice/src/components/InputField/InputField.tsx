@@ -18,6 +18,8 @@ export interface InputFieldProps
   label: ReactNode;
   error?: string;
   touched?: boolean;
+  /** Hint shown under the input; announced to assistive tech via aria-describedby. */
+  helperText?: ReactNode;
 }
 
 const InputField = ({
@@ -28,6 +30,7 @@ const InputField = ({
   label,
   error,
   touched,
+  helperText,
   className,
   disabled,
   ...rest
@@ -36,6 +39,9 @@ const InputField = ({
   const generatedId = useId();
   const inputId = rest.id ?? generatedId;
   const errorId = `${inputId}-error`;
+  const helperId = `${inputId}-helper`;
+  const describedBy = [showError && errorId, helperText && helperId, rest['aria-describedby']]
+    .filter(Boolean).join(' ') || undefined;
 
   return (
     <div className={['block', className ?? ''].join(' ')}>
@@ -58,7 +64,7 @@ const InputField = ({
         disabled={disabled}
         autoComplete={rest.autoComplete ?? 'off'}
         aria-invalid={showError || undefined}
-        aria-describedby={[showError && errorId, rest['aria-describedby']].filter(Boolean).join(' ') || undefined}
+        aria-describedby={describedBy}
         className={[
           'w-full px-3 py-2 rounded-md text-sm text-text-primary bg-bg-elevated border transition-colors',
           'placeholder:text-text-muted',
@@ -67,6 +73,11 @@ const InputField = ({
           disabled ? 'opacity-60 cursor-not-allowed' : '',
         ].join(' ')}
       />
+      {helperText && (
+        <span id={helperId} className="block mt-1 text-[0.7rem] text-text-muted">
+          {helperText}
+        </span>
+      )}
     </div>
   );
 };

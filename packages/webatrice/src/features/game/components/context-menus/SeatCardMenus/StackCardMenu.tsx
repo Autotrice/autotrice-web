@@ -12,11 +12,13 @@ import PayCostDialog from '../../ui/PlayerBoard/PayCostDialog';
 import { useCardSupportQuery } from '../../ui/GameBoardCell/useCardSupportCommands';
 import { fetchAdvertisedAltCosts, kickerOptionsFromText, withAdvertisedAltCost } from '../../ui/PlayerBoard/kickerOptions';
 import { usePayCost } from '../../ui/PlayerBoard/usePayCost';
+import { faceDownCloneSource } from '../../ui/PlayerBoard/battlefieldSelectionOps';
 import type { SeatMoveDestination } from '../../ui/PlayerBoard/playerBoard.types';
 import { usePlayerSeatContext } from '../../ui/PlayerBoard/PlayerSeatContext';
 import { describeLandSearchTarget, resolveLandRampSpellSpec } from '../../ui/SeatCard/landSearchRules';
 import { useCardSupportTokens } from './useCardSupportTokens';
 import { buildRelatedTokenItems, buildTransformItems } from '../CardContextMenu/relatedCardActions';
+import { metaForFace } from '../CardContextMenu/castFaces';
 import { ContextMenuPopup, type ContextMenuItem } from '../ContextMenu/ContextMenu';
 
 export default function StackCardMenu() {
@@ -120,7 +122,8 @@ export default function StackCardMenu() {
                     if (!Number.isFinite(Number(sc.id))) {
                       continue;
                     }
-                    cardCommands.clone({
+                    // A face-down spell's copy is a nameless face-down 2/2; never send the hidden card (#644).
+                    cardCommands.clone(sc.faceDown ? faceDownCloneSource(0) : {
                       name: sc.name,
                       providerId: sc.scryfallId,
                       color: '',
@@ -194,7 +197,9 @@ export default function StackCardMenu() {
           zoneCommands.moveCards(ZoneName.STACK, targetIds, { reversed: false, ...to });
         };
         // An ability token carries its card's name but is never a spell: no name-keyed resolver applies.
-        const rampSpec = card && !abilityToken ? resolveLandRampSpellSpec(card.name, cardMetaByName.get(card.name)) : null;
+        const rampSpec = card && !abilityToken
+          ? resolveLandRampSpellSpec(card.name, metaForFace(cardMetaByName.get(card.name), card.activeFace, card.name))
+          : null;
         const items: ContextMenuItem[] = [
           ...(rampSpec && card
             ? [{
@@ -275,7 +280,8 @@ export default function StackCardMenu() {
                   if (!Number.isFinite(Number(sc.id))) {
                     continue;
                   }
-                  cardCommands.clone({
+                  // A face-down spell's copy is a nameless face-down 2/2; never send the hidden card (#644).
+                  cardCommands.clone(sc.faceDown ? faceDownCloneSource(0) : {
                     name: sc.name,
                     providerId: sc.scryfallId,
                     color: '',

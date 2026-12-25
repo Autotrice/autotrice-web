@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 
 import { useWebClient } from '@autotrice/data/react';
 import { GameCommands } from '@autotrice/sockatrice';
+import type { MoveCardParams } from '@autotrice/sockatrice/generated';
 
 export interface ManaCommands {
   tapForMana(
@@ -17,6 +18,8 @@ export interface ManaCommands {
   ): void;
   undoMana(): void;
   payCost(params: GameCommands.PayCostParams, onResult: (result: GameCommands.PayCostResult) => void): void;
+  /** Sends a refused cast back off the stack; `onSuccess` runs once the server has moved it. */
+  returnRefusedCast(params: MoveCardParams, onSuccess: () => void): void;
 }
 
 /** Tap-for-mana and pay-cost command port (games with automated card effects). */
@@ -42,6 +45,8 @@ export function useManaCommands(gameId: number | undefined): ManaCommands | unde
         ),
       undoMana: () => webClient.request.game.undoMana(gameId),
       payCost: (params, onResult) => webClient.request.game.payCost(gameId, params, onResult),
+      returnRefusedCast: (params, onSuccess) =>
+        webClient.request.game.moveCard(gameId, params, undefined, { onSuccess }),
     };
   }, [gameId, webClient]);
 }

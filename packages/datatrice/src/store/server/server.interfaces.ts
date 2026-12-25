@@ -25,6 +25,15 @@ import type { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 export type TestConnectionStatus = 'testing' | 'success' | 'failed' | null;
 
+/**
+ * A login probe's result. `serverIcon` is set when the server supports a configured icon: `hash` '' means it has none;
+ * `dataUrl` is set only when the probe fetched the icon (the client's cached hash differed).
+ */
+export interface TestConnectionSuccess {
+  supportsHashedPassword: boolean;
+  serverIcon?: { hash: string; dataUrl?: string };
+}
+
 export type PrivateMessage = Event_UserMessage & { timeReceived: number };
 
 export interface ServerState {
@@ -174,6 +183,8 @@ export interface ServerStateInfo {
   supportsPlaymatArt?: boolean;
   /** ART-PACKS: the folder of the server's art packs ([artpacks] url), or empty when it announces none. */
   artPacksUrl?: string;
+  /** Admins may seat test players in games ([game] allow_test_players, Autotrice/autotrice#2325). */
+  supportsTestPlayers?: boolean;
 }
 
 export interface ServerStateLogs {

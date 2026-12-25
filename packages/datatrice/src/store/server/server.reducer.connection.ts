@@ -2,7 +2,14 @@ import { CaseReducer, PayloadAction } from '@reduxjs/toolkit';
 import { App } from '../../types';
 import { Event_ServerShutdown } from '@autotrice/sockatrice/generated';
 import { WebsocketTypes } from '@autotrice/sockatrice/types';
-import { LoginFailedPayload, ServerConnectionHealth, ServerLatency, ServerState, ServerStateStatus } from './server.interfaces';
+import {
+  LoginFailedPayload,
+  ServerConnectionHealth,
+  ServerLatency,
+  ServerState,
+  ServerStateStatus,
+  TestConnectionSuccess,
+} from './server.interfaces';
 import { initialStaffState } from './server.reducer.staff';
 import { initialReportsState } from './server.reducer.reports';
 
@@ -110,13 +117,13 @@ export const connectionReducers = {
     state.connectUnreachable = false;
   }) as CaseReducer<ServerState>,
 
-  // `supportsHashedPassword` is typed on the action so `useReduxEffect`
+  // `supportsHashedPassword` and `serverIcon` are typed on the action so `useReduxEffect`
   // subscribers (see useKnownHostsComponent) can persist it to the host
   // record in Dexie. It's deliberately not stored in redux state since
   // only the lifecycle matters here; per-host capability lives in Dexie.
   testConnectionSuccessful: ((state, _action) => {
     state.testConnectionStatus = 'success';
-  }) as CaseReducer<ServerState, PayloadAction<{ supportsHashedPassword: boolean }>>,
+  }) as CaseReducer<ServerState, PayloadAction<TestConnectionSuccess>>,
 
   testConnectionFailed: ((state) => {
     state.testConnectionStatus = 'failed';
@@ -162,6 +169,7 @@ export const connectionReducers = {
       serverIconHash,
       supportsPlaymatArt,
       artPacksUrl,
+      supportsTestPlayers,
     } = action.payload.info;
     state.info.name = name;
     state.info.version = version;
@@ -172,6 +180,7 @@ export const connectionReducers = {
     state.info.serverIconHash = serverIconHash ?? '';
     state.info.supportsPlaymatArt = supportsPlaymatArt ?? false;
     state.info.artPacksUrl = artPacksUrl ?? '';
+    state.info.supportsTestPlayers = supportsTestPlayers ?? false;
     if (state.info.serverIcon && state.info.serverIcon.hash !== state.info.serverIconHash) {
       state.info.serverIcon = null;
     }
@@ -179,7 +188,7 @@ export const connectionReducers = {
   info: {
     name: string; version: string; supportsPasswordHash?: boolean; supportsCardEffectAutomation?: boolean;
     supportsProxyArt?: boolean; supportsServerIcon?: boolean; serverIconHash?: string; supportsPlaymatArt?: boolean;
-    artPacksUrl?: string;
+    artPacksUrl?: string; supportsTestPlayers?: boolean;
   }
 }>>,
 

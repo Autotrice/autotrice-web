@@ -8,6 +8,7 @@ import { AlertTriangle } from 'lucide-react';
 import { usePushToast } from '@app/components';
 import { useReportIssue } from '@app/dialogs';
 
+import { isTargetingStackLocked, useIsTargetingStackLocked } from '../../../hooks/boardInteractionMode';
 import { useCombat } from '../../../hooks/useCombat';
 import { useGameId } from '../../ui/GameIdContext';
 import { useGameReadOnly } from '../../ui/GameReadOnlyContext';
@@ -49,6 +50,7 @@ export default function BattlefieldCardMenu() {
   const { openBugReport } = useReportIssue();
   const gameId = useGameId();
   const readOnly = useGameReadOnly();
+  const targetingLocked = useIsTargetingStackLocked(gameId);
   const pushToast = usePushToast();
   const activateAbilityCommands = useActivateAbilityCommands(gameId);
   const automateCardEffects = useAppSelector((state) =>
@@ -116,7 +118,11 @@ export default function BattlefieldCardMenu() {
     const cardName = card.name;
     abilityItems.unshift({
       label: t('CardMenu.castPrepared'),
+      ...(targetingLocked ? { disabled: true, disabledReason: t('CardMenu.targetingLocked') } : {}),
       onClick: () => {
+        if (isTargetingStackLocked(gameId)) {
+          return;
+        }
         activateAbilityCommands.activateAbility(
           { cardId: cardIdNum, abilityIndex: 0, castPrepared: true, payCost: true },
           (result) => {
@@ -142,7 +148,11 @@ export default function BattlefieldCardMenu() {
       if (fetchSpec) {
         abilityItems.push({
           label: t('LandSearchBanner.menuCrackFetch', { target: describeLandSearchTarget(fetchSpec) }),
+          ...(targetingLocked ? { disabled: true, disabledReason: t('CardMenu.targetingLocked') } : {}),
           onClick: () => {
+            if (isTargetingStackLocked(gameId)) {
+              return;
+            }
             landSearch.crackFetchland(card);
             closeSeatCardMenu();
           },
@@ -231,6 +241,7 @@ export default function BattlefieldCardMenu() {
       onPeek: run((o) => o.peek()),
       onSkipUntapping: run((o) => o.toggleDoesntUntap()),
       onClone: run((o) => o.clone()),
+      onCopy: run((o) => o.copy()),
       onSetAnnotation: run((o) => o.promptAnnotation()),
       onChangeArt: card && !readOnly && gameId != null
         ? () => {
@@ -273,7 +284,9 @@ export default function BattlefieldCardMenu() {
       onDrawArrow: run((o) => o.drawArrow()),
       onReduceLifeByPower: run((o) => o.reduceLifeByPower()),
       onSelectAll: selectAll,
+      onSelectAllTapped: run((o) => o.selectAllTapped()),
       onSelectRow: run((o) => o.selectRow()),
+      onSelectSameName: run((o) => o.selectSameName()),
       onAddCardCounter: (counterId) => run((o) => o.stepCounter(counterId, 1))(),
       onRemoveCardCounter: (counterId) => run((o) => o.stepCounter(counterId, -1))(),
       onSetCardCounter: (counterId) => run((o) => o.promptCounter(counterId))(),
@@ -289,6 +302,7 @@ export default function BattlefieldCardMenu() {
       menuShortcut,
       onDrawArrow: run((o) => o.drawArrow()),
       onClone: run((o) => o.clone()),
+      onCopy: run((o) => o.copy()),
       onReduceLifeByPower: run((o) => o.reduceLifeByPower()),
       onSelectAll: selectAll,
       onSelectRow: run((o) => o.selectRow()),

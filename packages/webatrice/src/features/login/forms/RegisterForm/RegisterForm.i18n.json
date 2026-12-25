@@ -4,10 +4,14 @@
       "register": "Register"
     },
     "validation": {
-      "invalidEmail": "Enter a valid email address"
+      "invalidEmail": "Enter a valid email address",
+      "emailRequired": "This server requires an email address to register."
     },
     "toast": {
       "registerSuccess": "Registration Successful!"
+    },
+    "helper": {
+      "email": "Used to activate your account and to recover it if you forget your password. Just want to play? Play as a guest from the login page: no account or email needed."
     }
   }
 }

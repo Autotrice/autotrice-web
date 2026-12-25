@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
-export type DockTab = 'log' | 'players' | 'spectators';
+export type DockTab = 'log' | 'players' | 'spectators' | 'party' | 'history';
 
 export interface DockState {
   collapsed: boolean;
@@ -9,7 +9,7 @@ export interface DockState {
 
 const STORAGE_KEY = 'webatrice.gameDock';
 const DEFAULT_STATE: DockState = { collapsed: false, tab: 'log' };
-const TABS: readonly DockTab[] = ['log', 'players', 'spectators'];
+const TABS: readonly DockTab[] = ['log', 'players', 'spectators', 'party', 'history'];
 
 export function parseDockState(raw: string | null | undefined): DockState {
   if (!raw) {

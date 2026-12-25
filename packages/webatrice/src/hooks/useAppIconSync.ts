@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
 
 import { server } from '@autotrice/data';
 import { useWebClient } from '@autotrice/data/react';
@@ -10,44 +10,45 @@ import {
   saveCachedServerIcon,
   serverIconScope,
   setServerDefaultIcon,
-  setUserCustomIcon,
 } from '@app/services';
 import { useAppSelector } from '@app/store';
 
 import { useAppIcon } from './useAppIcon';
-import { usePreference } from './useSettings';
 
-const DEFAULT_FAVICON_HREF = '/favicon.ico';
-const DEFAULT_APPLE_TOUCH_HREF = 'logo192.png';
-
-function syncHeadIconLinks(href: string, defaultFallback: string, relSelector: string): void {
-  if (typeof document === 'undefined' || !document.head) {
-    return;
-  }
-  const links = document.head.querySelectorAll<HTMLLinkElement>(relSelector);
+/**
+ * Points the page's icon links at the server's icon, or back at the built-in ones index.html declares. Their `type`
+ * and `sizes` describe the built-in files, so they are off while another image is shown.
+ */
+function syncHeadIconLinks(href: string): void {
+  const links = document.head.querySelectorAll<HTMLLinkElement>('link[rel="icon"], link[rel="apple-touch-icon"]');
   links.forEach((link) => {
-    if (!link.dataset.defaultHref) {
-      link.dataset.defaultHref = link.getAttribute('href') ?? defaultFallback;
+    for (const name of ['href', 'type', 'sizes']) {
+      const key = `default-${name}`;
+      if (!link.hasAttribute(`data-${key}`)) {
+        link.setAttribute(`data-${key}`, link.getAttribute(name) ?? '');
+      }
+      const value = href ? (name === 'href' ? href : '') : link.getAttribute(`data-${key}`);
+      if (value) {
+        link.setAttribute(name, value);
+      } else {
+        link.removeAttribute(name);
+      }
     }
-    link.href = href || link.dataset.defaultHref;
   });
 }
 
 export function useAppIconSync(): void {
-  const customIcon = usePreference('customIcon');
   const serverName = useAppSelector(server.Selectors.getName);
   const supportsServerIcon = useAppSelector(server.Selectors.getSupportsServerIcon);
   const serverIconHash = useAppSelector(server.Selectors.getServerIconHash);
   const liveServerIcon = useAppSelector(server.Selectors.getServerIcon);
   const webClient = useWebClient();
   const endpoint = webClient.socket?.connectedEndpoint;
-  const { src, source } = useAppIcon();
+  const src = useAppIcon();
 
-  useEffect(() => {
-    setUserCustomIcon(customIcon ?? '');
-  }, [customIcon]);
-
-  useEffect(() => {
+  // A layout effect so the logo (AppLogo) paints the cached server icon on the first frame, not the built-in icon
+  // and then a swap.
+  useLayoutEffect(() => {
     const scope = endpoint ? serverIconScope(endpoint) : loadLastServerIconScope();
     const cached = loadCachedServerIcon(scope);
     if (cached && (!serverIconHash || cached.hash === serverIconHash)) {
@@ -103,8 +104,6 @@ export function useAppIconSync(): void {
   }, [endpoint, liveServerIcon, serverIconHash, serverName, supportsServerIcon, webClient]);
 
   useEffect(() => {
-    const nextHref = source === 'builtin' ? '' : src;
-    syncHeadIconLinks(nextHref, DEFAULT_FAVICON_HREF, 'link[rel="icon"]');
-    syncHeadIconLinks(nextHref, DEFAULT_APPLE_TOUCH_HREF, 'link[rel="apple-touch-icon"]');
-  }, [source, src]);
+    syncHeadIconLinks(src);
+  }, [src]);
 }

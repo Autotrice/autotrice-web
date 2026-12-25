@@ -378,6 +378,18 @@ function renderCardsDrawn(params: LogParamsByKind['cardsDrawn']): LegacyLogText 
 
 }
 
+function renderMulligan(params: LogParamsByKind['mulligan']): LegacyLogText | null {
+
+  const actor = playerName(params.actor);
+  if (params.number === 0) {
+    return L`${p(actor)} shuffles their deck and draws a new hand.`;
+  }
+  return params.number === 1
+    ? L`${p(actor)} shuffles their deck and draws a new hand of ${n(1)} card.`
+    : L`${p(actor)} shuffles their deck and draws a new hand of ${n(params.number)} cards.`;
+
+}
+
 function renderCardUndoneDraw(params: LogParamsByKind['cardUndoneDraw']): LegacyLogText | null {
 
   const actor = playerName(params.actor);
@@ -414,7 +426,19 @@ function renderPoisonLethal(params: LogParamsByKind['poisonLethal']): LegacyLogT
 
 function renderHandSizeExceeded(params: LogParamsByKind['handSizeExceeded']): LegacyLogText | null {
 
-  return L`${p(playerName(params.actor))} ends the turn with ${n(params.count)} cards in hand and discards down to 7.`;
+  if (params.limit == null) {
+    return L`${p(playerName(params.actor))} ends the turn with ${n(params.count)} cards in hand and must discard down.`;
+  }
+  return L`${p(playerName(params.actor))} ends the turn with ${n(params.count)} cards in hand and must discard down to ${n(params.limit)}.`;
+
+}
+
+function renderHandSizeKept(params: LogParamsByKind['handSizeKept']): LegacyLogText | null {
+
+  if (params.limit == null) {
+    return L`${p(playerName(params.actor))} keeps ${n(params.count)} cards in hand.`;
+  }
+  return L`${p(playerName(params.actor))} keeps ${n(params.count)} cards in hand (limit ${n(params.limit)}).`;
 
 }
 
@@ -579,6 +603,13 @@ function renderOfferGroupStopped(params: LogParamsByKind['offerGroupStopped']): 
   return params.reason
     ? L`${card}: ${n(params.count)} resolved, ${n(params.remaining)} still grouped (${params.reason})`
     : L`${card}: ${n(params.count)} resolved, ${n(params.remaining)} still grouped.`;
+}
+
+function renderOffersMerged(params: LogParamsByKind['offersMerged']): LegacyLogText | null {
+  const card = c(params.cardName);
+  return params.merged === 1
+    ? L`Merged ${n(params.merged)} offer of ${card} (${n(params.remaining)} total).`
+    : L`Merged ${n(params.merged)} offers of ${card} (${n(params.remaining)} total).`;
 }
 
 function renderShortcutDone(params: LogParamsByKind['shortcutDone']): LegacyLogText | null {
@@ -994,12 +1025,14 @@ export function renderLegacyLog(entry: LogDescriptor): LegacyLogText {
     case 'cardCounterChanged': return renderCardCounterChanged(entry.params)!;
     case 'counterSet': return renderCounterSet(entry.params)!;
     case 'cardsDrawn': return renderCardsDrawn(entry.params)!;
+    case 'mulligan': return renderMulligan(entry.params)!;
     case 'cardUndoneDraw': return renderCardUndoneDraw(entry.params)!;
     case 'undoDrawFailed': return renderUndoDrawFailed(entry.params)!;
     case 'commanderDamageLethal': return renderCommanderDamageLethal(entry.params)!;
     case 'lifeLethal': return renderLifeLethal(entry.params)!;
     case 'poisonLethal': return renderPoisonLethal(entry.params)!;
     case 'handSizeExceeded': return renderHandSizeExceeded(entry.params)!;
+    case 'handSizeKept': return renderHandSizeKept(entry.params)!;
     case 'gameEndEffect': return renderGameEndEffect(entry.params)!;
     case 'commanderZoneChange': return renderCommanderZoneChange(entry.params)!;
     case 'commanderPairing': return renderCommanderPairing(entry.params)!;
@@ -1027,6 +1060,7 @@ export function renderLegacyLog(entry: LogDescriptor): LegacyLogText {
     case 'auraAttached': return renderAuraAttached(entry.params)!;
     case 'phaseStop': return renderPhaseStop(entry.params)!;
     case 'offerGroupStopped': return renderOfferGroupStopped(entry.params)!;
+    case 'offersMerged': return renderOffersMerged(entry.params)!;
     case 'shortcutDone': return renderShortcutDone(entry.params)!;
     case 'shortcutRefused': return renderShortcutRefused(entry.params)!;
     case 'undoResolveFailed': return renderUndoResolveFailed(entry.params)!;

@@ -6,6 +6,7 @@ import HomeGames from './components/HomeGames';
 import HomeHero from './components/HomeHero';
 import RecentDecks from './components/RecentDecks';
 import ServerAnnouncement from './components/ServerAnnouncement';
+import { OfficialMagicLinks, SiteLinks } from '@app/feature-widgets/site-links';
 import RoomsList from './RoomsList';
 import { useHome } from './useHome';
 import { useStartupRoom } from './useStartupRoom';
@@ -32,6 +33,8 @@ const Server = () => {
           <ServerAnnouncement message={home.message} />
           <RoomsList rooms={home.roomList} joinedRoomIds={home.joinedRoomIds} onOpen={home.openRoom} />
           {home.buddyCount > 0 && <BuddiesOnline buddies={home.buddiesOnline} buddyCount={home.buddyCount} />}
+          <OfficialMagicLinks />
+          <SiteLinks />
         </div>
       </div>
     </Layout>

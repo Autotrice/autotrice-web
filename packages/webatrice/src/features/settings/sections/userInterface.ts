@@ -70,6 +70,21 @@ export const userInterfaceSection: SettingsSection = {
           control: { kind: 'toggle', key: 'payCostsAutomatically' },
         },
         {
+          id: 'radialActivationMode',
+          labelKey: 'SettingsUserInterface.radialActivationMode.label',
+          descriptionKey: 'SettingsUserInterface.radialActivationMode.description',
+          control: {
+            kind: 'select',
+            key: 'radialActivationMode',
+            options: [
+              { value: 'leftClick', labelKey: 'SettingsUserInterface.radialActivationMode.leftClick' },
+              { value: 'rightDrag', labelKey: 'SettingsUserInterface.radialActivationMode.rightDrag' },
+              { value: 'middleDrag', labelKey: 'SettingsUserInterface.radialActivationMode.middleDrag' },
+              { value: 'off', labelKey: 'SettingsUserInterface.radialActivationMode.off' },
+            ],
+          },
+        },
+        {
           id: 'showDragSelectionCount',
           labelKey: 'SettingsUserInterface.showDragSelectionCount.label',
           control: { kind: 'toggle', key: 'showDragSelectionCount' },
@@ -212,6 +227,15 @@ export const userInterfaceSection: SettingsSection = {
             kind: 'custom',
             component: animationToggle('screenAnimation'),
             keys: ['screenAnimation', 'animationsChosen'],
+          },
+        },
+        {
+          id: 'designationAnimation',
+          labelKey: 'SettingsUserInterface.designationAnimation.label',
+          control: {
+            kind: 'custom',
+            component: animationToggle('designationAnimation'),
+            keys: ['designationAnimation', 'animationsChosen'],
           },
         },
       ],

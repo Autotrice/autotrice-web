@@ -12,7 +12,7 @@ import { act, fireEvent, screen, within } from '@testing-library/react';
 import { Phase } from '@autotrice/data';
 import { makeArrow, makeCard } from '@autotrice/data/testing';
 import { ZoneName } from '@autotrice/sockatrice';
-import { CardAttribute } from '@autotrice/sockatrice/generated';
+import { CardAttribute, Response_ResponseCode } from '@autotrice/sockatrice/generated';
 
 import { ArrowColor, PREFERENCE_DEFAULTS } from '@app/types';
 import { usePreference } from '../../hooks/useSettings';
@@ -33,6 +33,13 @@ import { SEAT_SHORTCUT_ACTIONS, type SeatShortcutActionId, type SeatShortcutRegi
 import Game from './Game';
 
 const captured = vi.hoisted(() => ({ registry: null as SeatShortcutRegistry | null }));
+
+const hoisted = vi.hoisted(() => ({ pushToast: vi.fn() }));
+
+vi.mock('@app/components', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@app/components')>()),
+  usePushToast: () => hoisted.pushToast,
+}));
 
 vi.mock('./components/ui/SeatShortcutsContext', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./components/ui/SeatShortcutsContext')>();
@@ -231,7 +238,7 @@ describe('seat shortcut actions, with Ogre and the face-down Morph selected', ()
     'game.cloneCard': {
       wire: [
         ['createToken', clone('Ogre', '3/3')],
-        ['createToken', clone('Morph', '')],
+        ['createToken', faceDownClone()],
       ],
     },
     'game.revealSelectedToAll': {},
@@ -489,6 +496,11 @@ function clone(name: string, pt: string, y = 0) {
   return { zone: ZoneName.TABLE, cardName: name, cardProviderId: '', color: '', pt, annotation: '', destroyOnZoneChange: true, x: -1, y };
 }
 
+// A copy of a face-down card is a nameless face-down 2/2 (CR 707.2, 708.2): the Morph's name never goes out.
+function faceDownClone(y = 0) {
+  return { ...clone('', '2/2', y), faceDown: true };
+}
+
 describe('battlefield card menu actions', () => {
   const OWN: Array<[string[], { wire?: unknown[]; dialogs?: unknown[]; selected?: string[] }]> = [
     [['Tap / Untap'], {
@@ -501,7 +513,7 @@ describe('battlefield card menu actions', () => {
       wire: [attr(10, CardAttribute.AttrDoesntUntap, '1'), attr(11, CardAttribute.AttrDoesntUntap, '1')],
     }],
     [['Turn Over'], { wire: [['flipCard', { ...table(10), faceDown: true }], ['flipCard', { ...table(11), faceDown: true }]] }],
-    [['Clone'], { wire: [['createToken', clone('Ogre', '3/3')], ['createToken', clone('Morph', '')]] }],
+    [['Clone'], { wire: [['createToken', clone('Ogre', '3/3')], ['createToken', faceDownClone()]] }],
     [['Move to', 'Top of library in random order'], { wire: [TO_LIBRARY_TOP] }],
     [['Move to', 'X cards from the top of library...'], { dialogs: ['Place card X cards from top of library'] }],
     [['Move to', 'Bottom of library in random order'], { wire: [TO_LIBRARY_BOTTOM] }],
@@ -562,6 +574,36 @@ describe('battlefield card menu actions', () => {
     openContextMenu(cardEl(WALL.id, 'battlefield'));
     chooseMenuPath('Clone');
     expect(wire(game)).toEqual([['createToken', { ...clone('Wall', '0/4', 2), annotation: 'note' }]]);
+  });
+
+  it('copies a face-down card as a nameless face-down 2/2, never its real name', () => {
+    const { game } = renderGame();
+    openContextMenu(cardEl(MORPH.id, 'battlefield'));
+    chooseMenuPath('Copy');
+    expect(wire(game)).toEqual([['createToken', faceDownClone()]]);
+  });
+
+  it('keeps a refused move rolled back and toasts the refusal', () => {
+    const { game } = renderGame();
+    hoisted.pushToast.mockClear();
+    openContextMenu(cardEl(OGRE.id, 'battlefield'));
+    chooseMenuPath('Move to', 'Hand');
+    expect(cardEl(OGRE.id, 'hand')).toBeInTheDocument();
+
+    act(() => {
+      vi.mocked(game.moveCard).mock.calls[0][3]!.onError!(Response_ResponseCode.RespFunctionNotAllowed, {} as never);
+    });
+
+    expect(cardEl(OGRE.id, 'battlefield')).toBeInTheDocument();
+    expect(hoisted.pushToast).toHaveBeenCalledTimes(1);
+    expect(hoisted.pushToast).toHaveBeenCalledWith(expect.any(String), { severity: 'error', sessionScoped: true });
+  });
+
+  it('copies a card as a base token without its modified P/T or annotation', () => {
+    const { game } = renderGame();
+    openContextMenu(cardEl(WALL.id, 'battlefield'));
+    chooseMenuPath('Copy');
+    expect(wire(game)).toEqual([['createToken', clone('Wall', '', 2)]]);
   });
 
   it('flips each selected card\'s tapped state', () => {
@@ -860,7 +902,7 @@ describe('arrows and attachments', () => {
         fireEvent.mouseDown(source, { button: 2, clientX: 10, clientY: 10 });
       });
       act(() => {
-        fireEvent.mouseMove(window, { clientX: 40, clientY: 40, ...modifiers });
+        fireEvent.mouseMove(window, { buttons: 2, clientX: 40, clientY: 40, ...modifiers });
       });
       act(() => {
         fireEvent.mouseUp(window, { button: 2, clientX: 40, clientY: 40, ...modifiers });

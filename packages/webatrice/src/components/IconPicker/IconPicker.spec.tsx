@@ -49,6 +49,11 @@ describe('IconPicker', () => {
     }));
   });
 
+  it('previews the browser tab under the app name', () => {
+    renderPicker();
+    expect(screen.getByText('Autotrice')).toBeInTheDocument();
+  });
+
   it('shows the matching error for a wrong file type or size and never calls onPickFile', async () => {
     hoisted.prepareIconFromFile.mockImplementation(hoisted.actualPrepareIconFromFile);
     const { onPickFile } = renderPicker();

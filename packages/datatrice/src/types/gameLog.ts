@@ -1,6 +1,8 @@
 export interface LogPlayer {
   id?: number;
   name?: string;
+  /** An admin's test player (Autotrice/autotrice#2325); the log marks it. */
+  testPlayer?: true;
 }
 
 export type LogTone = 'phase' | 'turn' | 'system' | 'action' | 'warning' | 'danger';
@@ -41,12 +43,17 @@ export interface LogParamsByKind {
   cardCounterChanged: CardParams & { counterId: number; value: number; previousValue: number };
   counterSet: ActorParams & { counterId: number; counterName: string; value: number; previousValue: number };
   cardsDrawn: ActorParams & { count: number };
+  /** A mulligan: the player shuffled and drew a new hand of `number` cards (0 when the count is unknown). */
+  mulligan: ActorParams & { number: number };
   cardUndoneDraw: CardParams;
   undoDrawFailed: ActorParams;
   commanderDamageLethal: ActorParams;
   lifeLethal: ActorParams;
   poisonLethal: ActorParams;
-  handSizeExceeded: ActorParams & { count: number };
+  /** `limit` is absent when the server did not send it (older servers and replays). */
+  handSizeExceeded: ActorParams & { count: number; limit?: number };
+  /** The held player overrode the cleanup hand-size hold and keeps `count` cards (over `limit`). */
+  handSizeKept: ActorParams & { count: number; limit?: number };
   /** A LosesGame/WinsGame effect named the player; `cardName` is its source. Nothing ends: a concede is offered. */
   gameEndEffect: CardParams & { outcome: 'loses' | 'wins' };
   commanderZoneChange: CardParams & { zoneName: string };
@@ -86,9 +93,9 @@ export interface LogParamsByKind {
   altCastExiled: CardParams & { reason: string };
   /** `cardName` left the stack without resolving or being countered, for `zoneName`. */
   spellLeftStack: CardParams & { zoneName: string };
-  /** `cardName` was cast despite a CantBeCast static; `reason` says which static and why. Advisory only: the spell
-   *  stays on the stack. */
-  castRestricted: CardParams & { reason: string };
+  /** `cardName` was cast despite a CantBeCast static; `reason` says which static and why. The client offers to send
+   *  the spell back. `cardId` is the spell the notice is about (absent in older logs). */
+  castRestricted: CardParams & { reason: string; cardId?: number };
   /** `cardName` is the source, `count` how many cards were looked at and `reason` the kind (Scry/Surveil/Dig) and
    *  where they went. Never names a card that stayed hidden. */
   libraryLooked: CardParams & { count: number; reason: string };
@@ -99,6 +106,9 @@ export interface LogParamsByKind {
   /** `cardName` is the grouped offer: `count` members resolved, `remaining` are still grouped on the token and
    *  `reason` why the loop stopped (a refusal, a prompt, a new offer, the token left). */
   offerGroupStopped: CardParams & { count: number; remaining: number; reason: string };
+  /** `cardName` is the surviving offer: `merged` offers were taken into its group, which now holds `remaining`
+   *  members. */
+  offersMerged: CardParams & { merged: number; remaining: number };
   /** `cardName` is the repeated command's card, `count` the iterations that ran and `reason` the stop cause with a
    *  before/after summary. One undo takes the whole run back. */
   shortcutDone: CardParams & { count: number; reason: string };

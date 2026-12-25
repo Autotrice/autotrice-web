@@ -18,13 +18,25 @@ vi.mock('@app/services', async (importOriginal) => {
   return { ...actual, lookupCard: mockLookupCard };
 });
 
+const { mockPushToast } = vi.hoisted(() => ({ mockPushToast: vi.fn() }));
+vi.mock('@app/components', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@app/components')>()),
+  usePushToast: () => mockPushToast,
+}));
+vi.mock('react-i18next', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('react-i18next')>();
+  return { ...actual, useTranslation: () => ({ t: (key: string) => key }) };
+});
+
 import { useGameDnd } from './useGameDnd';
+import { ESCAPE_SELECTION, registerEscape } from './escapeStack';
 
 function makeWebClient() {
   return {
     request: {
       game: {
         moveCard: vi.fn(),
+        dumpZone: vi.fn(),
       },
     },
   } as any;
@@ -49,6 +61,52 @@ describe('useGameDnd', () => {
       result.current.handleDragStart({ active: { id: 1, data: { current: undefined } } } as never);
 
       expect(cancelPendingArrow).toHaveBeenCalledTimes(1);
+    });
+
+    it('holds Escape for the drag sensor until the drag ends', () => {
+      mockUseWebClient.mockReturnValue(makeWebClient());
+      const clearSelection = vi.fn(() => true);
+      const unregisterSelection = registerEscape(ESCAPE_SELECTION, clearSelection);
+      const { result, unmount } = renderHook(() =>
+        useGameDnd({ gameId: 42, judgeTarget: () => undefined, cancelPendingArrow: vi.fn() }));
+      const sensor = vi.fn();
+      const press = () => {
+        const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+        document.body.dispatchEvent(event);
+        return event;
+      };
+
+      try {
+        result.current.handleDragStart({ active: { id: 1, data: { current: undefined } } } as never);
+        window.addEventListener('keydown', sensor);
+        const during = press();
+        expect(sensor).toHaveBeenCalledTimes(1);
+        expect(during.defaultPrevented).toBe(false);
+        expect(clearSelection).not.toHaveBeenCalled();
+
+        result.current.handleDragCancel();
+        expect(press().defaultPrevented).toBe(true);
+        expect(clearSelection).toHaveBeenCalledTimes(1);
+      } finally {
+        window.removeEventListener('keydown', sensor);
+        unmount();
+        unregisterSelection();
+      }
+    });
+
+    it('releases the drag layer on unmount', () => {
+      mockUseWebClient.mockReturnValue(makeWebClient());
+      const clearSelection = vi.fn(() => true);
+      const unregisterSelection = registerEscape(ESCAPE_SELECTION, clearSelection);
+      const { result, unmount } = renderHook(() =>
+        useGameDnd({ gameId: 42, judgeTarget: () => undefined, cancelPendingArrow: vi.fn() }));
+
+      result.current.handleDragStart({ active: { id: 1, data: { current: undefined } } } as never);
+      unmount();
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+
+      expect(clearSelection).toHaveBeenCalledTimes(1);
+      unregisterSelection();
     });
 
     it('lands nothing that is not a seat drag', () => {
@@ -188,6 +246,45 @@ describe('useGameDnd', () => {
       expect(clearSelection).toHaveBeenCalledTimes(1);
     });
 
+    it('re-requests a stale library view and reports a refused refresh', () => {
+      mockState.current = {
+        games: {
+          games: {
+            42: {
+              localPlayerId: 2,
+              players: {
+                2: {
+                  zones: {
+                    deck: { revealedCards: [{ id: 1, name: 'Island' }], revealedIsReversed: false, cardCount: 30 },
+                  },
+                },
+              },
+            },
+          },
+        },
+      };
+      const { result, moveCard } = setupSeat();
+      const webClient = mockUseWebClient.mock.results.at(-1)!.value as ReturnType<typeof makeWebClient>;
+
+      result.current.handleDragEnd(seatDrop(
+        seatSource({ zone: 'library', cards: [{ id: '0' }] }),
+        seatZone('pile', 10),
+      ));
+
+      expect(moveCard).not.toHaveBeenCalled();
+      expect(webClient.request.game.dumpZone).toHaveBeenCalledWith(
+        42,
+        { playerId: 2, zoneName: ZoneName.DECK, numberCards: 1, isReversed: false },
+        expect.any(Function),
+      );
+      const onError = vi.mocked(webClient.request.game.dumpZone).mock.calls[0][2]!;
+      onError(99, {} as never);
+      expect(mockPushToast).toHaveBeenCalledExactlyOnceWith(
+        expect.any(String),
+        { severity: 'error', sessionScoped: true },
+      );
+    });
+
     describe('a click on a battlefield card (#189)', () => {
       const bf = () => seatZone('bf', 50, {
         resolve: () => ({
@@ -309,6 +406,61 @@ describe('useGameDnd', () => {
       expect(moveCard).toHaveBeenCalledTimes(1);
       expect(moveCard.mock.calls[0][0].cardsToMove.card).toEqual([{ cardId: 5, activeFace: 'Back' }]);
       expect(result.current.faceChooser).toBeNull();
+    });
+
+    it('casts a spell face onto the stack when the card was dropped on the battlefield', async () => {
+      mockLookupCard.mockResolvedValue({
+        ...MDFC, layout: 'adventure', faces: [{ name: 'Front', typeLine: 'Creature' }, { name: 'Back', typeLine: 'Sorcery — Adventure' }],
+      });
+      const { result, moveCard } = setup(2n);
+      const target = { zone: 'battlefield', playerId: 2, slot: { row: 1, col: 2 }, grid: { rows: 3, cols: 8 } };
+      act(() => result.current.moveSeatCards(handSource as never, target as never, { x: 1, y: 1 }));
+      await vi.waitFor(() => expect(result.current.faceChooser).not.toBeNull());
+      const back = result.current.faceChooser!.items.find((i) => 'label' in i && i.label === 'Back') as { onClick: () => void };
+      act(() => back.onClick());
+      expect(moveCard.mock.calls[0][0]).toMatchObject({
+        targetZone: 'stack', x: -1, y: 0, cardsToMove: { card: [{ cardId: 5, activeFace: 'Back' }] },
+      });
+    });
+
+    describe('from the graveyard (autotrice#2585)', () => {
+      const graveSource = { ...handSource, zone: 'graveyard' };
+      const dropFromGrave = (target: object) => ({
+        ...drop(),
+        active: { id: 'g', data: { current: graveSource }, rect: { current: { initial: null } } },
+        over: { id: 'z', data: { current: { kind: 'seat-drop', seatPlayerId: 2, priority: 40, resolve: () => target } } },
+      }) as unknown as DragEndEvent;
+      const setupGrave = () => {
+        const utils = setup(2n);
+        const { zones } = (mockState.current as { games: { games: Record<number, { players: Record<number, { zones: object }> }> } })
+          .games.games[42].players[2];
+        Object.assign(zones, { grave: { byId: { 5: { name: 'Front // Back' } } } });
+        return utils;
+      };
+
+      it('offers the faces on the stack and sends the chosen one', async () => {
+        mockLookupCard.mockResolvedValue({ ...MDFC, layout: 'adventure' });
+        const { result, moveCard } = setupGrave();
+        result.current.handleDragEnd(dropFromGrave({ zone: 'stack' }));
+        await vi.waitFor(() => expect(result.current.faceChooser).not.toBeNull());
+        const back = result.current.faceChooser!.items.find((i) => 'label' in i && i.label === 'Back') as { onClick: () => void };
+        act(() => back.onClick());
+        expect(moveCard).toHaveBeenCalledTimes(1);
+        expect(moveCard.mock.calls[0][0]).toMatchObject({
+          startZone: 'grave', targetZone: 'stack', cardsToMove: { card: [{ cardId: 5, activeFace: 'Back' }] },
+        });
+      });
+
+      it('asks nothing when the card is put straight onto the battlefield', async () => {
+        mockLookupCard.mockResolvedValue({ ...MDFC, layout: 'adventure' });
+        const { result, moveCard } = setupGrave();
+        result.current.handleDragEnd(dropFromGrave({
+          zone: 'battlefield', playerId: 2, slot: { row: 0, col: 0 }, grid: { rows: 3, cols: 8 },
+        }));
+        await vi.waitFor(() => expect(moveCard).toHaveBeenCalledTimes(1));
+        expect(result.current.faceChooser).toBeNull();
+        expect(moveCard.mock.calls[0][0].cardsToMove.card).toEqual([{ cardId: 5 }]);
+      });
     });
 
     it('plays the front face, once, when the popup is dismissed', async () => {

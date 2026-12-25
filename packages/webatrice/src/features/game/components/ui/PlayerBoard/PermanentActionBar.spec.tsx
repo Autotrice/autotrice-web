@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { CardAbility } from '@autotrice/sockatrice';
 
+import { setTargetingMode } from '../../../hooks/boardInteractionMode';
+import { ESCAPE_SELECTION, registerEscape } from '../../../hooks/escapeStack';
 import { GameIdProvider } from '../GameIdContext';
 import { GameReadOnlyProvider } from '../GameReadOnlyContext';
 import { GameViewportProvider, type GameViewportContextValue } from '../GameViewportContext';
@@ -30,9 +32,16 @@ vi.mock('../../../hooks/useCombat', () => ({ useCombat: () => combat }));
 vi.mock('../../../hooks/useCombatPick', () => ({
   useCombatPick: () => ({ toggleArm, toggleBlockPick }),
 }));
+const supportQueries: unknown[][] = [];
 vi.mock('../../context-menus/SeatCardMenus/useCardSupportAbilities', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../context-menus/SeatCardMenus/useCardSupportAbilities')>()),
-  useCardSupportAbilities: () => abilities,
+  useCardSupportAbilities: (...args: unknown[]) => {
+    supportQueries.push(args);
+    return abilities;
+  },
+}));
+vi.mock('../../context-menus/SeatCardMenus/useAbilityBoardRevision', () => ({
+  useAbilityBoardRevision: (_gameId: number, cardId: number, enabled: boolean) => (enabled ? `rev-${cardId}` : ''),
 }));
 vi.mock('../GameBoardCell/useActivateAbilityCommands', () => ({
   useActivateAbilityCommands: () => ({ activateAbility }),
@@ -94,6 +103,7 @@ const FOREST = { id: '20', name: 'Forest', scryfallId: 'def', tapped: false };
 const BEAR = { id: '20', name: 'Bear', scryfallId: 'ghi', tapped: false, pt: '2/2' };
 
 const mountedCardElements: HTMLElement[] = [];
+const escapeUnregisters: Array<() => void> = [];
 
 function mountCardElement(rect = { left: 40, top: 300, width: 100, height: 140 }): HTMLElement {
   const element = document.createElement('div');
@@ -149,10 +159,13 @@ describe('PermanentActionBar', () => {
   beforeEach(() => {
     combat = emptyCombat();
     abilities = null;
+    supportQueries.length = 0;
   });
 
   afterEach(() => {
+    setTargetingMode(1, null);
     mountedCardElements.splice(0).forEach((element) => element.remove());
+    escapeUnregisters.splice(0).forEach((unregister) => unregister());
     setWindowSize(JSDOM_SIZE.width, JSDOM_SIZE.height);
   });
 
@@ -208,6 +221,24 @@ describe('PermanentActionBar', () => {
     );
   });
 
+  it('queries the selected card by id with the board revision, so gained abilities are listed', () => {
+    renderBar();
+
+    expect(supportQueries.at(-1)).toEqual([1, true, 'Forest', 20, 'rev-20', { keepStale: true }]);
+  });
+
+  it('sends the ability key of a gained ability, such as Urza\'s Saga chapter II', () => {
+    abilities = [ability('2 T', { index: 0, text: 'Create a Construct token.', abilityKey: 'G:7:0:AB' })];
+    renderBar();
+
+    fireEvent.click(screen.getByRole('button', { name: 'PermanentActionBar.activate' }));
+
+    expect(activateAbility).toHaveBeenCalledWith(
+      { cardId: 20, abilityIndex: 0, zone: 'table', abilityKey: 'G:7:0:AB', payCost: true },
+      expect.any(Function),
+    );
+  });
+
   it('opens the card menu when several abilities are listed', () => {
     abilities = [ability(''), ability('', { index: 2 })];
     renderBar();
@@ -240,6 +271,31 @@ describe('PermanentActionBar', () => {
     expect(screen.queryByTestId('permanent-action-bar')).not.toBeInTheDocument();
   });
 
+  it('consumes Escape while its menu is open, keeping the game selection', () => {
+    combat = { ...emptyCombat(), canDeclare: true, opponents: [{ id: 2, name: 'Bob' }] };
+    const selection = vi.fn(() => true);
+    escapeUnregisters.push(registerEscape(ESCAPE_SELECTION, selection));
+    renderBar({ seat: { battlefieldDisplayList: [BEAR] } });
+    fireEvent.click(screen.getByRole('button', { name: 'PermanentActionBar.attack' }));
+
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    fireEvent(screen.getByTestId('permanent-action-bar'), escape);
+
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(escape.defaultPrevented).toBe(true);
+    expect(selection).not.toHaveBeenCalled();
+  });
+
+  it('leaves Escape to the game stack when no menu is open', () => {
+    const selection = vi.fn(() => true);
+    escapeUnregisters.push(registerEscape(ESCAPE_SELECTION, selection));
+    renderBar();
+
+    fireEvent.keyDown(screen.getByTestId('permanent-action-bar'), { key: 'Escape' });
+
+    expect(selection).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps the bar within the viewport for a card near the right edge', () => {
     setWindowSize(800, 600);
     renderBar({ cardRect: { left: 760, top: 300, width: 100, height: 140 } });
@@ -247,5 +303,21 @@ describe('PermanentActionBar', () => {
     const bar = screen.getByTestId('permanent-action-bar');
     expect(parseFloat(bar.style.left)).toBeGreaterThanOrEqual(8);
     expect(parseFloat(bar.style.left)).toBeLessThanOrEqual(800 - 8);
+  });
+
+  it('disables Activate while keeping Tap unlocked during arrow targeting', () => {
+    setTargetingMode(1, 'arrow');
+    abilities = [ability('G')];
+    renderBar();
+
+    const activateBtn = screen.getByRole('button', { name: 'PermanentActionBar.activate' });
+    const tapBtn = screen.getByRole('button', { name: 'PermanentActionBar.tap' });
+    expect(activateBtn).toBeDisabled();
+    expect(activateBtn).toHaveAttribute('title', 'CardMenu.targetingLocked');
+    expect(tapBtn).not.toBeDisabled();
+
+    fireEvent.click(tapBtn);
+    expect(toggleTapped).toHaveBeenCalledOnce();
+    expect(activateAbility).not.toHaveBeenCalled();
   });
 });

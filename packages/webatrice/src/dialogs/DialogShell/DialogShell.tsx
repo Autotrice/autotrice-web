@@ -1,10 +1,25 @@
-import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useCallback, useId, useLayoutEffect, useRef, type MutableRefObject, type ReactNode, type Ref } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { X } from 'lucide-react';
 
 import { useAnimationPreference, useDialogFocus, useDialogReturnFocus, type ReturnFocusTo } from '@app/hooks';
 import { dialogEnter } from '../../services/motion/screenMotion';
+
+/**
+ * Width caps by size. The panel is `w-full` up to its cap, so on a phone or a portrait tablet it
+ * fills the screen (less the layer's padding), and on a desktop it stops at the cap and the
+ * content fills the panel. Content must not set its own fixed width: a fixed-width body inside a
+ * wider panel leaves an empty strip at the panel's edge (#629).
+ */
+export const DIALOG_SIZES = {
+  sm: 'max-w-sm', // 384px: one or two fields, a short choice
+  md: 'max-w-md', // 448px: single-column forms (sign-in, password reset)
+  lg: 'max-w-xl', // 576px: longer forms and text
+  xl: 'max-w-3xl', // 768px: two-column forms, logs and tables
+} as const;
+
+export type DialogSize = keyof typeof DIALOG_SIZES;
 
 export interface DialogShellProps {
   isOpen: boolean;
@@ -15,12 +30,18 @@ export interface DialogShellProps {
   footer?: ReactNode;
   className?: string;
   contentClassName?: string;
-  /** Tailwind max-width class, e.g. "max-w-lg". Defaults to "max-w-md"
-   *  so login / small-form dialogs sit around 448px wide. Callers who
-   *  want the pre-redo `xs`/`sm`/`md` breakpoints should pass the
-   *  matching Tailwind class. */
-  maxWidth?: string;
+  /** Width cap; see DIALOG_SIZES. Defaults to `md`. */
+  size?: DialogSize;
+  /** A Tailwind max-width class for a cap the sizes don't cover, e.g. "max-w-4xl". Overrides
+   *  `size`. Typed as a `max-w-` class so a bare size such as "xl", which is no Tailwind class
+   *  and leaves the panel at full window width, doesn't compile (57ca2591). */
+  maxWidth?: `max-w-${string}`;
   returnFocusTo?: ReturnFocusTo;
+  /** The dialog panel, for a caller that sizes it (e.g. a stored size for a user-resizable dialog). */
+  panelRef?: Ref<HTMLDivElement>;
+  /** A resize grip for the panel's bottom-right corner (the game's PanelResizeHandle); the footer keeps clear of
+   *  it on a touch screen. */
+  resizeHandle?: ReactNode;
 }
 
 const DialogShell = ({
@@ -32,8 +53,11 @@ const DialogShell = ({
   footer,
   className,
   contentClassName,
-  maxWidth = 'max-w-md',
+  size = 'md',
+  maxWidth,
   returnFocusTo,
+  panelRef,
+  resizeHandle,
 }: DialogShellProps) => {
   const { t } = useTranslation();
   const titleId = useId();
@@ -45,6 +69,16 @@ const DialogShell = ({
     onEscape: handleClose,
     returnFocusTo: returnFocusTo ?? inheritedReturnFocusTo,
   });
+
+  const focusRef = getDialogProps().ref;
+  const dialogRef = useCallback((el: HTMLDivElement | null) => {
+    focusRef(el);
+    if (typeof panelRef === 'function') {
+      panelRef(el);
+    } else if (panelRef) {
+      (panelRef as MutableRefObject<HTMLDivElement | null>).current = el;
+    }
+  }, [focusRef, panelRef]);
 
   const layerRef = useRef<HTMLDivElement>(null);
   const animate = useAnimationPreference('screenAnimation');
@@ -75,6 +109,7 @@ const DialogShell = ({
       />
       <div
         {...getDialogProps()}
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -82,7 +117,7 @@ const DialogShell = ({
         className={[
           'relative z-10 w-full max-h-[90vh] flex flex-col overflow-hidden focus:outline-none',
           'rounded-xl bg-bg-surface border border-border-subtle shadow-glow',
-          maxWidth,
+          maxWidth ?? DIALOG_SIZES[size],
           className ?? '',
         ].join(' ')}
       >
@@ -115,10 +150,16 @@ const DialogShell = ({
           {children}
         </div>
         {footer && (
-          <footer className="shrink-0 flex items-center justify-end gap-2 px-5 py-3 border-t border-border-subtle">
+          <footer
+            className={[
+              'shrink-0 flex items-center justify-end gap-2 px-5 py-3 border-t border-border-subtle',
+              resizeHandle ? 'coarse:pr-12' : '',
+            ].join(' ')}
+          >
             {footer}
           </footer>
         )}
+        {resizeHandle}
       </div>
     </div>,
     document.body,

@@ -17,13 +17,13 @@ import {
   sweepsArrows,
 } from './cardMove';
 import { consumeOptimistic, moveOpKey } from './optimistic';
-import { formatCardPeeked, formatCardsDrawn, formatCardsRevealed } from './messageLog';
+import { formatCardPeeked, formatCardsDrawn, formatCardsRevealed, formatMulligan } from './messageLog';
 
 export function registerZonesListeners(mw: ListenerMiddlewareInstance<unknown>): void {
   mw.startListening({
     actionCreator: Actions.cardMoved,
     effect: (action, api) => {
-      const { gameId, playerId, data, isUndoDraw = false } = action.payload;
+      const { gameId, playerId, data, isUndoDraw = false, isMulligan = false } = action.payload;
       const { startPlayerId, startZone, targetPlayerId, position, x } = data;
 
       const state = api.getState() as { games: GamesState };
@@ -149,7 +149,7 @@ export function registerZonesListeners(mw: ListenerMiddlewareInstance<unknown>):
         api.dispatch(Actions.cardAttachmentReparented({ gameId, ...reparent }));
       }
 
-      const message = cardMovedLogEntry(game, playerId, data, move, isUndoDraw);
+      const message = cardMovedLogEntry(game, playerId, data, move, isUndoDraw, isMulligan);
       if (message) {
         api.dispatch(Actions.gameMessageAppended({ gameId, playerId, message }));
       }
@@ -159,7 +159,7 @@ export function registerZonesListeners(mw: ListenerMiddlewareInstance<unknown>):
   mw.startListening({
     actionCreator: Actions.cardsDrawn,
     effect: (action, api) => {
-      const { gameId, playerId, data } = action.payload;
+      const { gameId, playerId, data, isMulligan = false } = action.payload;
       const { number: drawCount, cards } = data;
       const state = api.getState() as { games: GamesState };
       const game = state.games.games[gameId];
@@ -209,8 +209,14 @@ export function registerZonesListeners(mw: ListenerMiddlewareInstance<unknown>):
       // for Command_DrawCards / Command_Mulligan, not zone→hand drags or reveal-to-hand.
       api.dispatch(Actions.drawBeaconBumped({ gameId, playerId, count: drawCount }));
 
+      // A mulligan's draw is its one log line; the moves and shuffle around it
+      // stay silent (logDrawCards → logMulligan in the desktop client).
       api.dispatch(Actions.gameMessageAppended({
-        gameId, playerId, message: formatCardsDrawn(game, playerId, drawCount),
+        gameId,
+        playerId,
+        message: isMulligan
+          ? formatMulligan(game, playerId, drawCount)
+          : formatCardsDrawn(game, playerId, drawCount),
       }));
     },
   });

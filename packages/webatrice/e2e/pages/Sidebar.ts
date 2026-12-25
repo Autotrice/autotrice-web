@@ -11,5 +11,5 @@ export function navRailLink(page: Page, name: string | RegExp): Locator {
 }
 
 export function homeLink(page: Page): Locator {
-  return page.getByRole('link', { name: /^webatrice home$/i });
+  return page.getByRole('link', { name: /^autotrice home$/i });
 }

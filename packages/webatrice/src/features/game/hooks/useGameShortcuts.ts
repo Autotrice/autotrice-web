@@ -1,6 +1,8 @@
 import { ZoneName } from '@autotrice/sockatrice';
+import { useTranslation } from 'react-i18next';
 import { ShortcutScope, useShortcut, useShortcutGroup } from '@app/feature-widgets/shortcuts';
 import { useMessageMacros } from '@app/hooks';
+import { usePushToast } from '@app/components';
 import { useWebClient } from '@autotrice/data/react';
 import { CardAttribute } from '@autotrice/sockatrice/generated';
 import {
@@ -13,6 +15,8 @@ import { useNextPhaseAction } from '../components/PhaseTrack/useNextPhaseAction'
 import { usePhaseBar } from '../components/PhaseTrack/usePhaseBar';
 import { useCurrentGame } from './useCurrentGame';
 import { useGameAffordances } from './useGameAffordances';
+import { useGameCommandFailure } from './useGameCommandFailure';
+import { useHandSizeHoldGuard } from './useHandSizeHoldGuard';
 import { SAY_MACRO_ACTIONS } from '../components/battlefield/Battlefield/sayMenu';
 import { ROTATE_CLOCKWISE, ROTATE_COUNTERCLOCKWISE, type RotationStep } from './useGameBoardLayout';
 
@@ -21,6 +25,7 @@ interface UseGameShortcutsArgs {
   seatShortcuts: SeatShortcutRegistry;
   onRotateView: (step: RotationStep) => void;
   onRequestConcede: () => void;
+  onRequestChooseMulligan: (initialValue?: number) => void;
   onRequestDrawMultiple: () => void;
   onRequestUndoDraw: () => void;
   onRequestRollDie: () => void;
@@ -40,6 +45,7 @@ export function useGameShortcuts({
   seatShortcuts,
   onRotateView,
   onRequestConcede,
+  onRequestChooseMulligan,
   onRequestDrawMultiple,
   onRequestUndoDraw,
   onRequestRollDie,
@@ -59,14 +65,19 @@ export function useGameShortcuts({
     hasLiveGame,
     isStarted,
     isParticipant,
+    isConceded,
     canPassTurn,
     canAdvancePhase,
     canConcede,
   } = useGameAffordances(gameId);
   const inGame = hasLiveGame && isStarted;
   const { handlePhaseClick, handleReverseTurn } = usePhaseBar(gameId);
+  const passBlockedByHandSizeHold = useHandSizeHoldGuard(gameId);
   const nextPhaseAction = useNextPhaseAction(gameId);
   const messageMacros = useMessageMacros();
+  const { t } = useTranslation();
+  const pushToast = usePushToast();
+  const reportFailure = useGameCommandFailure();
 
   useShortcut(
     'game.untapAll',
@@ -91,7 +102,27 @@ export function useGameShortcuts({
       if (!canPassTurn || gameId == null) {
         return;
       }
-      webClient.request.game.drawCards(gameId, { number: 1 });
+      // The local count only shapes the feedback: the server stays authoritative
+      // for whether the draw happens, so never block the command on it.
+      const libraryCount = game?.players[game.localPlayerId]?.zones[ZoneName.DECK]?.cardCount ?? 0;
+      webClient.request.game.drawCards(gameId, { number: 1 }, {
+        onError: (code, _raw, failure) => reportFailure(failure, code, t('GameCommandFeedback.drawFailed')),
+        onSuccess: () => {
+          if (libraryCount === 0) {
+            pushToast(t('Game.toast.libraryEmpty'), { severity: 'warning' });
+            return;
+          }
+          pushToast(t('Game.toast.drew', { count: 1 }), {
+            severity: 'info',
+            action: {
+              label: t('Game.toast.undoDraw'),
+              onSelect: () => webClient.request.game.undoDraw(gameId, {
+                onError: (code, _raw, failure) => reportFailure(failure, code, t('GameCommandFeedback.undoDrawFailed')),
+              }),
+            },
+          });
+        },
+      });
     },
     { scope: ShortcutScope.GAME, enabled: inGame },
   );
@@ -99,7 +130,7 @@ export function useGameShortcuts({
   useShortcut(
     'game.endTurn',
     () => {
-      if (!canPassTurn || gameId == null) {
+      if (!canPassTurn || gameId == null || passBlockedByHandSizeHold()) {
         return;
       }
       webClient.request.game.nextTurn(gameId);
@@ -127,7 +158,10 @@ export function useGameShortcuts({
       // Wire zone names are lowercase (`ZoneName.DECK === 'deck'`);
       // passing uppercase `'DECK'` here silently no-ops server-side
       // because Servatrice matches zone names case-sensitively.
-      webClient.request.game.shuffle(gameId, { zoneName: ZoneName.DECK, start: 0, end: -1 });
+      webClient.request.game.shuffle(gameId, { zoneName: ZoneName.DECK, start: 0, end: -1 }, {
+        onError: (code, _raw, failure) => reportFailure(failure, code, t('GameCommandFeedback.shuffleFailed')),
+        onSuccess: () => pushToast(t('Game.toast.shuffled'), { severity: 'info' }),
+      });
     },
     { scope: ShortcutScope.GAME, enabled: inGame },
   );
@@ -232,16 +266,17 @@ export function useGameShortcuts({
   );
 
   // Mulligan (Same hand size) — matches Cockatrice's aMulliganSame.
-  // Redraws N cards where N is the current hand size.
+  // Opens the validated mulligan prompt prefilled with the current hand
+  // size instead of firing Command_Mulligan immediately (it can't be undone).
   useShortcut(
     'game.mulliganSameSize',
     () => {
-      if (!isParticipant || gameId == null || game == null) {
+      if (!isParticipant || isConceded || gameId == null || game == null) {
         return;
       }
       const handCount =
         game.players[game.localPlayerId]?.zones[ZoneName.HAND]?.cardCount ?? 0;
-      webClient.request.game.mulligan(gameId, { number: handCount });
+      onRequestChooseMulligan(handCount);
     },
     { scope: ShortcutScope.GAME, enabled: inGame && isParticipant },
   );
@@ -251,13 +286,12 @@ export function useGameShortcuts({
   useShortcut(
     'game.mulliganMinusOne',
     () => {
-      if (!isParticipant || gameId == null || game == null) {
+      if (!isParticipant || isConceded || gameId == null || game == null) {
         return;
       }
       const handCount =
         game.players[game.localPlayerId]?.zones[ZoneName.HAND]?.cardCount ?? 0;
-      const next = Math.max(1, handCount - 1);
-      webClient.request.game.mulligan(gameId, { number: next });
+      onRequestChooseMulligan(Math.max(1, handCount - 1));
     },
     { scope: ShortcutScope.GAME, enabled: inGame && isParticipant },
   );
@@ -333,9 +367,9 @@ export function useGameShortcuts({
   );
 
   // Close Recent View — Esc closes the topmost open zone-view dialog.
-  // The handler returns whether it actually closed anything so we can
-  // let modal / menu-native Esc handlers still run when no zone view is
-  // open (returning `true` swallows the event via preventDefault).
+  // The handler calls preventDefault only when it actually closed a view,
+  // so the escape stack and modal / menu-native Esc handlers still run
+  // when no zone view is open.
   useShortcut(
     'game.closeRecentView',
     (event) => {
@@ -344,7 +378,9 @@ export function useGameShortcuts({
         event.preventDefault();
       }
     },
-    { scope: ShortcutScope.GAME, enabled: hasLiveGame },
+    // preventDefault stays off: the handler prevents only when it closed a view, so the escape stack
+    // (which skips prevented events) still gets Escape when no zone view is open.
+    { scope: ShortcutScope.GAME, enabled: hasLiveGame, preventDefault: false },
   );
 
   // Flip Coin — mirrors Cockatrice's aFlipCoin (Ctrl+Shift+I). Fires

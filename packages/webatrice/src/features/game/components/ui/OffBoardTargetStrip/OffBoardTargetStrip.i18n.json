@@ -1,0 +1,15 @@
+{
+  "OffBoardTargetStrip": {
+    "label": "Off-board targets",
+    "title": "Off-board targets ({count})",
+    "chip": "Targets in other zones ({count})",
+    "close": "Hide off-board targets",
+    "yourGraveyard": "Your Graveyard",
+    "yourExile": "Your Exile",
+    "playerGraveyard": "{name}'s Graveyard",
+    "playerExile": "{name}'s Exile",
+    "unknownBadge": "?",
+    "unknownTitle": "Server could not verify legality — check manually",
+    "selectedTitle": "Already targeted"
+  }
+}

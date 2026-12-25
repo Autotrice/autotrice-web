@@ -2,6 +2,8 @@ import { ZoneName } from '@autotrice/sockatrice';
 import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { usePushToast } from '@app/components';
+import { useGameCommandFailure } from '../useGameCommandFailure';
 import type { GameDialogsActions } from './gameDialogs.types';
 import type { GameDialogEnv } from './gameDialogEnv';
 import type { GameDialogSetters } from './useGameDialogState';
@@ -24,6 +26,8 @@ export interface UseLibraryDialogActionsArgs {
 
 export function useLibraryDialogActions({ env, set }: UseLibraryDialogActionsArgs): LibraryDialogActions {
   const { t } = useTranslation();
+  const pushToast = usePushToast();
+  const reportFailure = useGameCommandFailure();
   const { gameId, webClient, readGame } = env;
   const { setPrompt } = set;
 
@@ -37,18 +41,42 @@ export function useLibraryDialogActions({ env, set }: UseLibraryDialogActionsArg
       initialValue: '1',
       validate: (v) => (/^[1-9]\d*$/.test(v) ? null : t('GamePrompt.validation.positiveInteger')),
       onSubmit: (value) => {
-        webClient.request.game.drawCards(gameId, { number: Number(value) });
+        const game = readGame();
+        const deckCount = game?.players[game.localPlayerId]?.zones[ZoneName.DECK]?.cardCount ?? 0;
+        const number = Number(value);
+        webClient.request.game.drawCards(gameId, { number }, {
+          onError: (code, _raw, failure) => reportFailure(failure, code, t('GameCommandFeedback.drawFailed')),
+          onSuccess: () => {
+            const drawn = Math.min(number, deckCount);
+            if (drawn === 0) {
+              pushToast(t('Game.toast.libraryEmpty'), { severity: 'warning' });
+              return;
+            }
+            pushToast(t('Game.toast.drew', { count: drawn }), {
+              severity: 'info',
+              action: {
+                label: t('Game.toast.undoDraw'),
+                onSelect: () => webClient.request.game.undoDraw(gameId, {
+                  onError: (code, _raw, failure) => reportFailure(failure, code, t('GameCommandFeedback.undoDrawFailed')),
+                }),
+              },
+            });
+          },
+        });
         setPrompt(null);
       },
     });
-  }, [gameId, webClient, setPrompt, t]);
+  }, [gameId, webClient, readGame, reportFailure, pushToast, setPrompt, t]);
 
   const handleRequestUndoDraw = useCallback(() => {
     if (gameId == null) {
       return;
     }
-    webClient.request.game.undoDraw(gameId);
-  }, [gameId, webClient]);
+    webClient.request.game.undoDraw(gameId, {
+      onError: (code, _raw, failure) => reportFailure(failure, code, t('GameCommandFeedback.undoDrawFailed')),
+      onSuccess: () => pushToast(t('Game.toast.drawUndone'), { severity: 'success' }),
+    });
+  }, [gameId, webClient, reportFailure, pushToast, t]);
 
   const handleRequestMoveTopCardToZone = useCallback(
     (targetZone: string, options?: { x?: number }) => {

@@ -87,6 +87,7 @@ Don't edit generated outputs by hand:
 - [docs/rules-design-approach.md](docs/rules-design-approach.md) — client companion to [Autotrice `docs/rules-design-approach.md`](https://github.com/Autotrice/autotrice/blob/commander-rules/docs/rules-design-approach.md)
 - [docs/cockatrice-parity.md](docs/cockatrice-parity.md) — desktop Cockatrice feature parity notes
 - [docs/private-server.md](docs/private-server.md) — private Servatrice deployment notes
+- [docs/labels.md](docs/labels.md) — issue priority labels (`p0:urgent`…`p3:low`) and how agents pick and label work
 - [architecture/](architecture/) — system and protocol flow diagrams
 - [.github/instructions/](.github/instructions/) — workspace instruction guides (`webatrice.instructions.md`, `datatrice.instructions.md`, `sockatrice.instructions.md`)
 - [Autotrice Wiki](https://github.com/Autotrice/autotrice/wiki) — [Roadmap](https://github.com/Autotrice/autotrice/wiki/Roadmap), [Remaining Slices](https://github.com/Autotrice/autotrice/wiki/Remaining-Slices), and [Coverage Overview](https://github.com/Autotrice/autotrice/wiki/Coverage-Overview)
@@ -97,4 +98,55 @@ Don't edit generated outputs by hand:
 - Title the PR, and write commit subjects, as [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): summary`, for example `feat(game): show the opening hand dialog` or `fix(decks): keep foil on import`. PRs are squash-merged, so the title becomes the commit, and release versions are derived from these commits. See [docs/releasing.md](docs/releasing.md#commit-messages).
 - Verify `typecheck`, `lint`, `i18n:check`, and Vitest specs before opening a PR.
 - Commits and PRs must not include AI `Co-authored-by` or `Generated with` attribution lines (enforced by [.github/workflows/no-agent-attribution.yml](.github/workflows/no-agent-attribution.yml)).
-- Licensed under [GPLv2](LICENSE), forked from [Cockatrice/Webatrice](https://github.com/Cockatrice/Webatrice).
+- Licensed under GPL-2.0-only (see [LICENSE](LICENSE)). Autotrice Web is a fork of [tasogare-digitalily/webatrice](https://github.com/tasogare-digitalily/webatrice), itself derived from [Cockatrice/Webatrice](https://github.com/Cockatrice/Webatrice).
+
+## Legal
+
+Autotrice is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.
+
+Autotrice is an unofficial fan project, not affiliated with or endorsed by Wizards of the Coast or the Cockatrice project. Card data and images are provided by Scryfall.
+
+## Site links (deploy-time settings)
+
+Two optional settings in `window.Cockatrice.env` (`packages/webatrice/public/env.js`, overwritten at deploy time from Actions variables of the same name in `.github/workflows/deploy.yml`) control a small, low-emphasis row of links on the login page and the lobby. Both must be `https://` URLs; anything else is ignored.
+
+| Setting | Effect |
+| --- | --- |
+| `RR_DONATE_URL` | When set (for example `https://example.org/donate`), shows a "Support the server" link. Unset or invalid: no link at all. Donating never unlocks anything and nothing prompts for it. |
+| `RR_SOURCE_URL` | Target of the "Source code (GPL)" link. Defaults to `https://github.com/Autotrice/autotrice-web`. |
+
+The lobby also has a collapsed "Official Magic: The Gathering links" panel: plain links to Wizards of the Coast's own sites plus up to five upcoming sets from Scryfall's `/sets` (cached for 24 hours). It carries no affiliate parameters and no Wizards artwork or logos.
+
+## MTG Arena event notes (optional, off by default)
+
+When someone sets up a draft (the draft lobby's set picker) or opens a prerelease/sealed kit for a set that has a limited event on MTG Arena right now, the client can show a short, dismissible note such as "Example Set draft is running on MTG Arena until Jan 21, 2030. Play on Arena", linking to Wizards' announcement. An event starting within 7 days is mentioned as upcoming. The note is **advisory only**: nothing is blocked, disabled or changed.
+
+It is **off by default**. Enable it by setting `RR_ARENA_EVENTS_URL` in `window.Cockatrice.env` (`packages/webatrice/public/env.js`, or the Actions variable of the same name in `.github/workflows/deploy.yml`) to either:
+
+- a same-origin path such as `/arena-events.json`, a file your deploy drops next to the app, or
+- an `https://` URL (the host must allow CORS for your site's origin).
+
+Unset or invalid: no note and no network request. The list is fetched once, the first time a set-up screen opens, and kept for the page session; a failed request or a malformed file just means no note. The list is maintained by hand by the operator; the client does not scrape any site.
+
+The file is a JSON array, or `{ "events": [...] }`, of entries like [docs/arena-events.example.json](docs/arena-events.example.json) (fake data):
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `setCode` | yes | The set's code, as Scryfall spells it (`dsk`); compared case-insensitively. |
+| `setName` | no | Shown in the note; defaults to the set's name in the picker. |
+| `format` | yes | `draft`, `sealed`, `cube` or `other`. A note in the draft lobby prefers a `draft` entry, a kit a `sealed` one. |
+| `name` | yes | The event's name (link tooltip). |
+| `start`, `end` | yes | ISO 8601 date-times with a time zone (`2030-01-07T16:00:00Z` or `…-07:00`). Active while `start <= now < end`. |
+| `url` | yes | Wizards' announcement: an `https://` link on `wizards.com` or a subdomain. |
+
+Entries that fail any check are dropped; the rest still apply. Dates are shown in the user's locale.
+
+Prerelease set-up (the Create game dialog's prerelease preset, the prerelease lobby before round 1, and the prerelease kit dialog) also always shows a plain "Find a prerelease at a local store" link to Wizards' store and event locator (`https://locator.wizards.com/`); it needs no configuration.
+
+## Privacy notes for operators
+
+- **Registration data.** When a user registers, the client sends the username, the password (hashed where the server supports it), an email address and an optional country. The registration form requires the email (used to activate and recover the account). It does not ask for or send a real name; the protocol field is sent empty.
+- **Guests need no account.** Anyone can play without registering: "Play as guest" on the login page signs in with just a username and no password or email. Guests get the whole game, deck building included, but Servatrice gives unregistered users no server deck storage, so a guest's decks are kept only in that browser (IndexedDB database `AutotriceGuestDecks`, or memory for the tab where the browser blocks site storage). They are not sent to your server except as the deck list a guest picks for a game. Clearing site data deletes them; the Decks page tells guests so and offers .cod downloads as a backup. Keep unregistered logins allowed (`authentication/regonly=false`) if you want the game freely playable without email.
+- **Analytics are off by default.** No analytics script loads unless you set `RR_GA_KEY` (a Google Analytics 4 measurement id) in `public/env.js` at deploy time. Even then the client skips analytics for browsers that send Do Not Track or Global Privacy Control.
+- **If you set `RR_GA_KEY`** you are responsible for publishing a privacy notice and obtaining consent where the law requires it (for example under the GDPR/ePrivacy rules or CCPA/CPRA).
+- Account data is stored by the server you connect to, not by this client; the server operator is responsible for it.

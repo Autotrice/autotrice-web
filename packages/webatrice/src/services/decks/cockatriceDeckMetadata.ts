@@ -119,6 +119,10 @@ function readPrerelease(raw: unknown): PrereleasePoolMeta | undefined {
     pool,
     ...(raw.commander === true ? { commander: true } : {}),
     ...(identity !== undefined ? { identity } : {}),
+    ...(typeof raw.deckSize === 'number' && raw.deckSize > 0 ? { deckSize: raw.deckSize } : {}),
+    ...(typeof raw.atLeast === 'boolean' ? { atLeast: raw.atLeast } : {}),
+    ...(typeof raw.singleton === 'boolean' ? { singleton: raw.singleton } : {}),
+    ...(typeof raw.maxCommanders === 'number' && raw.maxCommanders > 0 ? { maxCommanders: raw.maxCommanders } : {}),
   };
 }
 

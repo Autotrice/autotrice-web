@@ -18,7 +18,7 @@ import { GAME_FOCUS_RING } from '../ui/focusRing';
 import { amountKey, assignmentsWith, divisibleAttackers, divisionProblem, type Division } from './damageDivision';
 
 const BUTTON_CLASS = cx(
-  'flex h-7 items-center rounded-ui-sm bg-accent/15 px-2.5 text-[12px] font-medium text-text-primary',
+  'flex h-7 items-center rounded-ui-sm bg-accent/15 px-2.5 text-[12px] font-medium text-text-primary coarse:h-10',
   'hover:bg-accent/25 board-motion transition-colors disabled:opacity-50',
   GAME_FOCUS_RING,
 );
@@ -46,7 +46,7 @@ function formatIssue(t: ReturnType<typeof useTranslation>['t'], severity: Severi
  * preview first and shows the per-player totals and issues; confirming sends the deal. Life totals,
  * counters and damage stay editable by hand the whole time.
  */
-export default function CombatDamagePanel() {
+export default function CombatDamagePanel({ onDamageFailed }: { onDamageFailed?: () => void } = {}) {
   const { t } = useTranslation();
   const gameId = useGameId();
   const { canDealDamage, combat, previewDamage, dealDamage, undoDamage } = useCombat();
@@ -62,6 +62,11 @@ export default function CombatDamagePanel() {
   const [edited, setEdited] = useState(false);
   const [failed, setFailed] = useState(false);
   const [dealt, setDealt] = useState(false);
+
+  const handleFail = () => {
+    setFailed(true);
+    onDamageFailed?.();
+  };
 
   const divisions = useMemo(() => (basePlan ? divisibleAttackers(basePlan, combat) : []), [basePlan, combat]);
   const problems = divisions.map((d) => divisionProblem(d, amounts));
@@ -113,7 +118,7 @@ export default function CombatDamagePanel() {
         setSent(assignments);
         setEdited(false);
       },
-      () => setFailed(true),
+      handleFail,
       assignments,
     );
   };
@@ -205,7 +210,7 @@ export default function CombatDamagePanel() {
                   setPlan(first);
                   setBasePlan(first);
                 },
-                () => setFailed(true),
+                handleFail,
               );
             }}
           >
@@ -227,7 +232,7 @@ export default function CombatDamagePanel() {
                 setDealt(true);
                 dealDamage(() => {
                   setDealt(false);
-                  setFailed(true);
+                  handleFail();
                 }, assignments);
               }}
             >

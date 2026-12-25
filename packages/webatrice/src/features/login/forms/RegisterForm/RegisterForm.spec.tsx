@@ -30,10 +30,12 @@ beforeEach(() => {
   registrationAttempt.close();
 });
 
-const fillRequired = () => {
+const fillRequired = ({ email = 'alice@example.com' }: { email?: string } = {}) => {
   fireEvent.change(screen.getByLabelText('Common.label.username'), {
     target: { value: 'alice' },
   });
+  fireEvent.change(screen.getByLabelText('Common.label.email'), { target: { value: email } });
+  fireEvent.change(screen.getByLabelText('Common.label.confirmEmail'), { target: { value: email } });
   fireEvent.change(screen.getByLabelText('Common.label.password'), {
     target: { value: 'password1' },
   });
@@ -53,7 +55,7 @@ describe('RegisterForm', () => {
     expect(screen.getByLabelText('Common.label.confirmPassword')).toBeTruthy();
     expect(screen.getByLabelText('Common.label.email')).toBeTruthy();
     expect(screen.getByLabelText('Common.label.confirmEmail')).toBeTruthy();
-    expect(screen.getByLabelText('Common.label.realName')).toBeTruthy();
+    expect(screen.queryByLabelText('Common.label.realName')).toBeNull();
     expect(
       screen.getByRole('button', { name: 'RegisterForm.label.register' }),
     ).toBeTruthy();
@@ -127,6 +129,41 @@ describe('RegisterForm', () => {
     expect(screen.getByText('Server says no')).toBeTruthy();
   });
 
+  test('labels the email field as required and points to guest play', () => {
+    renderWithProviders(<RegisterForm onSubmit={vi.fn()} />, { preloadedState: disconnectedState });
+    expect(screen.getByLabelText('Common.label.email')).toBeTruthy();
+    expect(screen.getByText('RegisterForm.helper.email')).toBeTruthy();
+  });
+
+  test('does not submit with a blank email', async () => {
+    const onSubmit = vi.fn();
+    renderWithProviders(<RegisterForm onSubmit={onSubmit} />, { preloadedState: disconnectedState });
+    fillRequired({ email: '' });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'RegisterForm.label.register' }));
+    });
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  test('when the server says an email is required, shows an inline error on the email field', async () => {
+    registrationAttempt.open();
+    registrationAttempt.submitted({
+      userName: 'alice',
+      password: 'password1',
+      passwordConfirm: 'password1',
+      email: '',
+      emailConfirm: '',
+      country: '',
+      selectedHost: hoisted.host,
+    });
+    registrationAttempt.emailRequired();
+
+    renderWithProviders(<RegisterForm onSubmit={vi.fn()} />, { preloadedState: disconnectedState });
+
+    expect(await screen.findByText('RegisterForm.validation.emailRequired')).toBeTruthy();
+    expect(screen.getByLabelText('Common.label.email')).toBeTruthy();
+  });
+
   // NOTE: the REGISTRATION_REQUIRES_EMAIL → email-required path is not covered
   // here because it cannot fire in practice: useRegisterForm recreates
   // `onHostChange` every render, so RegisterForm's `useEffect([formHost,
@@ -142,7 +179,7 @@ describe('RegisterForm', () => {
       passwordConfirm: 'password1',
       email: '',
       emailConfirm: '',
-      realName: '',
+
       country: '',
       selectedHost: makeHost({ id: 1 }),
     });

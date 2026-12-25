@@ -1,6 +1,7 @@
 import type { CaseReducer, PayloadAction } from '@reduxjs/toolkit';
 import type { ServerInfo_Combat } from '@autotrice/sockatrice/generated';
 
+import type { Enriched } from '../../types';
 import { GamesState } from './game.interfaces';
 import { isCombatEmpty } from './game.reducer.helpers';
 
@@ -44,6 +45,19 @@ export const combatReducers = {
       game.effects = [...action.payload.effects];
     }
   }) as CaseReducer<GamesState, PayloadAction<{ gameId: number; effects: string[] }>>,
+
+  // Event_ResolveHistoryChanged carries the whole undoable resolve history (oldest first) after every change.
+  resolveHistoryChanged: ((state, action) => {
+    const game = state.games[action.payload.gameId];
+    if (!game) {
+      return;
+    }
+    if (action.payload.entries.length === 0) {
+      delete game.resolveHistory;
+    } else {
+      game.resolveHistory = [...action.payload.entries];
+    }
+  }) as CaseReducer<GamesState, PayloadAction<{ gameId: number; entries: Enriched.ResolveHistoryEntry[] }>>,
 
   combatRefusalDismissed: ((state, action) => {
     const game = state.games[action.payload.gameId];

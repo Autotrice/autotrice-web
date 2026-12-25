@@ -15,6 +15,8 @@ import { useCardPreviewActions } from '../CardPreviewContext';
 import { usePlayerSeatContext } from '../PlayerBoard/PlayerSeatContext';
 import { GAME_FOCUS_RING } from '../focusRing';
 import { CARD_WIDTH } from '../SeatCard/cardSize';
+import { ESCAPE_OVERLAY, registerEscape } from '../../../hooks/escapeStack';
+import UndercityCardMap from './UndercityCardMap';
 import UndercityMap from './UndercityMap';
 import {
   UNDERCITY_CARD_NAME,
@@ -28,12 +30,13 @@ const RAIL_TILE_HEIGHT = `clamp(2.35em, calc(${CARD_WIDTH} * 0.48), 3.7em)`;
  * Per-player visual Undercity tracker shown in the player's command zone rail/tray.
  * Renders nothing for players who are not in a Commander game or have never taken the initiative.
  */
-export default function UndercityTracker({ compact = false }: { compact?: boolean }) {
+export default function UndercityTracker({ compact = false, panel = false }: { compact?: boolean; panel?: boolean }) {
   const { t } = useTranslation();
   const artPacks = useArtPacks();
   const { playerId, seat, zones } = usePlayerSeatContext();
   const { setHoveredCard } = useCardPreviewActions();
   const [mapOpen, setMapOpen] = useState(false);
+  const [artFailed, setArtFailed] = useState(false);
 
   const commandCards = zones.customZones?.find((z) => z.name === COMMAND_ZONE)?.cards ?? [];
   const state = seat.commanderRules
@@ -42,15 +45,12 @@ export default function UndercityTracker({ compact = false }: { compact?: boolea
 
   useEffect(() => {
     if (!mapOpen) {
-      return;
+      return undefined;
     }
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setMapOpen(false);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return registerEscape(ESCAPE_OVERLAY, () => {
+      setMapOpen(false);
+      return true;
+    });
   }, [mapOpen]);
 
   if (state == null || !state.visible) {
@@ -130,6 +130,41 @@ export default function UndercityTracker({ compact = false }: { compact?: boolea
     </div>,
     document.body,
   );
+
+  if (panel) {
+    // Inline body for the initiative compass pop-out: title, status, then the room map with the current room marked.
+    return (
+      <div className="relative -m-3 flex flex-col gap-2 overflow-hidden rounded-ui p-3" data-testid={`undercity-panel-${playerId}`}>
+        <div className="relative flex min-w-0 items-center gap-2">
+          <Compass className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+          <h2 className="min-w-0 truncate font-modern text-base font-semibold text-text-primary">
+            {t('Undercity.title')}
+          </h2>
+          {state.completedCount > 0 && (
+            <span className="shrink-0 rounded bg-accent/15 px-1.5 py-0.5 text-[11px] font-medium text-accent">
+              {t('Undercity.completedRuns', { count: state.completedCount })}
+            </span>
+          )}
+        </div>
+        <div className="relative text-xs font-medium text-text-secondary">{statusText}</div>
+        <div className="relative">
+          {artFailed ? (
+            <UndercityMap variant="full" currentRoom={state.activeRoom} />
+          ) : (
+            <UndercityCardMap
+              src={cardImageUrlByIdOrExactName(
+                { name: UNDERCITY_CARD_NAME, scryfallId: previewCard.scryfallId },
+                ScryfallImageSize.Large,
+                artPacks,
+              )}
+              currentRoom={state.activeRoom}
+              onError={() => setArtFailed(true)}
+            />
+          )}
+        </div>
+      </div>
+    );
+  }
 
   if (compact) {
     return (

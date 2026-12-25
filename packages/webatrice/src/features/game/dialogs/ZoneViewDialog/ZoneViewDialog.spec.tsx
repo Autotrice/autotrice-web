@@ -13,12 +13,15 @@ import type { ServerInfo_Card } from '@autotrice/sockatrice/generated';
 import { ServerInfo_Zone_ZoneType } from '@autotrice/sockatrice/generated';
 
 import { createMockWebClient, makeStoreState, makeUser, renderWithProviders } from '../../../../__test-utils__';
+import { lookupCard } from '../../../../services/cards/catalog/lookup';
 import { getSettings, settingsStore } from '../../../../hooks/useSettings';
 import { GameSelectionProvider } from '../../components/ui/GameSelectionContext';
 import { GameReadOnlyProvider } from '../../components/ui/GameReadOnlyContext';
 import { ManaCastGateProvider, type ManaCastGateController } from '../../components/ui/ManaCastGateContext';
 import { ActiveSeatDragProvider } from '../../components/ui/SeatDragContext';
+import { setTargetingMode } from '../../hooks/boardInteractionMode';
 import { GamePointerSensor } from '../../hooks/gamePointerSensor';
+import { planSeatMove, type SeatDragSource } from '../../hooks/seatDropPlan';
 import type { ZoneViewTarget } from '../../hooks/dialogs/gameDialogs.types';
 import ZoneViewDialog from './ZoneViewDialog';
 
@@ -85,6 +88,7 @@ function viewLabels(el: HTMLElement): string[] {
 }
 
 afterEach(() => {
+  setTargetingMode(1, null);
   window.localStorage.clear();
   settingsStore.reset();
 });
@@ -146,33 +150,32 @@ describe('ZoneViewDialog', () => {
     });
 
     const dialogHeight = () => panel(GRAVE).style.height;
+    // The cards area: it grows with its cards up to the initial rows (#629).
+    const cardsMaxHeight = () => panel(GRAVE).querySelector<HTMLElement>('.overflow-auto')!.style.maxHeight;
 
-    it('opens at "Maximum initial height for card view window"', () => {
+    it('grows with its cards up to "Maximum initial height for card view window"', () => {
       renderView({ playerId: 1, zoneName: ZoneName.GRAVE }, { name: ZoneName.GRAVE, cards: [OPT], cardCount: 1 });
-      expect(dialogHeight()).toBe('1013px');
+      expect(dialogHeight()).toBe('');
+      // 14 rows of a third of a 12.6rem card, and the area's padding.
+      expect(cardsMaxHeight()).toBe('1045px');
     });
 
     it('follows the setting, and keeps a size the user set instead', async () => {
       const settings = await getSettings();
       settingsStore.setValue(Object.assign(settings, { cardViewInitialRowsMax: 5 }));
       const first = renderView({ playerId: 1, zoneName: ZoneName.GRAVE }, { name: ZoneName.GRAVE, cards: [OPT], cardCount: 1 });
-      expect(dialogHeight()).toBe('408px');
+      expect(cardsMaxHeight()).toBe('440.2px');
       first.unmount();
 
-      window.localStorage.setItem('webatrice.searchLibrarySize', JSON.stringify({ w: 900, h: 640 }));
+      window.localStorage.setItem('webatrice.searchLibrary.grave.v2Size', JSON.stringify({ w: 900, h: 640 }));
       renderView({ playerId: 1, zoneName: ZoneName.GRAVE }, { name: ZoneName.GRAVE, cards: [OPT], cardCount: 1 });
       expect(dialogHeight()).toBe('640px');
+      expect(cardsMaxHeight()).toBe('');
     });
 
-    it('opens no taller than its cards need', () => {
-      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function clientHeight() {
-        return this.classList.contains('overflow-auto') ? 900 : 450;
-      });
-      vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function scrollHeight() {
-        return this.classList.contains('overflow-auto') ? 900 : 450;
-      });
+    it('opens as narrow as its controls allow for a single card, not 1100px (#629)', () => {
       renderView({ playerId: 1, zoneName: ZoneName.GRAVE }, { name: ZoneName.GRAVE, cards: [OPT], cardCount: 1 });
-      expect(dialogHeight()).toBe('450px');
+      expect(panel(GRAVE).style.width).toBe('640px');
     });
 
     it('switches to the expanded height on a title bar double-click', () => {
@@ -221,7 +224,7 @@ describe('ZoneViewDialog', () => {
       const settings = await getSettings();
       settingsStore.setValue(Object.assign(settings, { cardViewInitialRowsMax: 8, cardViewExpandedRowsMax: 5 }));
       renderView({ playerId: 1, zoneName: ZoneName.GRAVE }, { name: ZoneName.GRAVE, cards: [OPT], cardCount: 1 });
-      expect(dialogHeight()).toBe('610px');
+      expect(cardsMaxHeight()).toBe('641.8px');
       const content = panel(GRAVE).querySelector<HTMLElement>('.overflow-auto')!;
       content.getBoundingClientRect = () => new DOMRect(0, 0, 900, 610);
       panel(GRAVE).getBoundingClientRect = () => new DOMRect(0, 0, 900, 610);
@@ -362,6 +365,71 @@ describe('ZoneViewDialog', () => {
     expect([...keys]).toEqual(['1-table-3']);
   });
 
+  describe('dragging a selection', () => {
+    function renderDraggable(view: ZoneViewTarget, zone: ZoneSpec) {
+      const dragged: SeatDragSource[] = [];
+      function Wrapper({ children }: { children: ReactNode }) {
+        const sensors = useSensors(useSensor(GamePointerSensor, { activationDistance: 4 }));
+        return (
+          <DndContext sensors={sensors} onDragStart={(e) => dragged.push({ ...(e.active.data.current as SeatDragSource) })}>
+            <ActiveSeatDragProvider value={null}>{children}</ActiveSeatDragProvider>
+          </DndContext>
+        );
+      }
+      renderWithProviders(
+        <Wrapper><ZoneViewDialog view={view} handleClose={() => undefined} /></Wrapper>,
+        { preloadedState: stateWith(zone), cardVisualState: { canActFor: () => true } },
+      );
+      const card = (id: number) => document.querySelector<HTMLElement>(`[data-card][data-card-id="${id}"]`)!;
+      const select = (...ids: number[]) => ids.forEach((id, i) => fireEvent.click(card(id), { ctrlKey: i > 0 }));
+      const drag = (id: number) => {
+        fireEvent.pointerDown(card(id), { button: 0, clientX: 10, clientY: 10 });
+        fireEvent.pointerMove(window, { clientX: 60, clientY: 60 });
+        fireEvent.pointerUp(window, { clientX: 60, clientY: 60 });
+        return dragged[dragged.length - 1];
+      };
+      return { select, drag };
+    }
+
+    const cardsFrom = (first: number) => ['Opt', 'Duress', 'Ponder'].map((name, i) => makeCard({ id: first + i, name }));
+
+    it.each([
+      ['graveyard', { zoneName: ZoneName.GRAVE }, 7],
+      ['exile', { zoneName: ZoneName.EXILE }, 7],
+      ['library search', { zoneName: ZoneName.DECK }, 0],
+      ['top-of-library', { zoneName: ZoneName.DECK, numberCards: 3, isReversed: false }, 0],
+    ])('moves every selected card out of a %s view in one command, in view order', (_label, target, first) => {
+      const cards = cardsFrom(first);
+      const zone = target.zoneName === ZoneName.DECK
+        ? { name: target.zoneName, cardCount: 10, revealedCards: cards }
+        : { name: target.zoneName, cards, cardCount: 3 };
+      const { select, drag } = renderDraggable({ playerId: 1, ...target }, zone);
+
+      select(first + 2, first);
+      const source = drag(first + 2);
+
+      expect(source.cards).toEqual([{ id: String(first), name: 'Opt' }, { id: String(first + 2), name: 'Ponder' }]);
+      const plan = planSeatMove(source, { zone: 'hand', index: 0 });
+      expect(plan).toHaveLength(1);
+      expect(plan[0].cardsToMove).toEqual({ card: [{ cardId: first }, { cardId: first + 2 }] });
+    });
+
+    it.each([
+      ['pile', { zoneName: ZoneName.GRAVE }],
+      ['ordered library', { zoneName: ZoneName.DECK, numberCards: 3, isReversed: false }],
+    ])('drags only a card outside the selection from a %s view', (_label, target) => {
+      const cards = cardsFrom(7);
+      const zone = target.zoneName === ZoneName.DECK
+        ? { name: target.zoneName, cardCount: 10, revealedCards: cards }
+        : { name: target.zoneName, cards, cardCount: 3 };
+      const { select, drag } = renderDraggable({ playerId: 1, ...target }, zone);
+
+      select(7, 8);
+
+      expect(drag(9).cards).toEqual([{ id: '9', name: 'Ponder' }]);
+    });
+  });
+
   describe('ordered library view selection and move buttons', () => {
     function renderTopView(
       cards = [0, 1, 2].map((id) => makeCard({ id, name: `Card ${id}` })),
@@ -455,6 +523,15 @@ describe('ZoneViewDialog', () => {
       expect(cards[0].style.boxShadow).toBe('');
     });
 
+    it('selects every card of the ordered view on Ctrl+A', () => {
+      const { view } = renderTopView();
+      const v = view();
+      const cards = viewCards(v);
+      fireEvent.click(cards[1]);
+      fireEvent.keyDown(cards[1], { key: 'a', ctrlKey: true });
+      expect(cards.every((c) => c.style.boxShadow !== '')).toBe(true);
+    });
+
     it('supports Ctrl-click toggle, Shift-click range, empty-space clear, and ordered multi-card bottom move', () => {
       const { moveCard, view } = renderTopView();
       const v = view();
@@ -527,6 +604,32 @@ describe('ZoneViewDialog', () => {
         }),
         undefined,
       ));
+    });
+
+    it.each([
+      ['opens the menu that lists the faces of an Adventure card (autotrice#2585)', 'adventure', true],
+      ['plays a one-face card straight away when the server knows faces', 'normal', false],
+    ])('%s', async (_label, layout, opensMenu) => {
+      vi.mocked(lookupCard).mockResolvedValue({
+        found: true, source: 'scryfall', name: 'Opt', printings: [], layout, faces: [{ name: 'Front' }, { name: 'Back' }],
+      });
+      const client = createMockWebClient();
+      const openSeatCardMenu = vi.fn();
+      const preloadedState = stateWith({ name: ZoneName.GRAVE, cards: [OPT], cardCount: 1 });
+      Object.assign(preloadedState.games.games[1].info, { rulesCapabilities: 2n });
+      renderWithProviders(<ZoneViewDialog view={graveyardView()} handleClose={() => undefined} />, {
+        preloadedState, webClient: client, cardVisualState: { canActFor: () => true }, gameDialogs: { openSeatCardMenu },
+      });
+
+      fireEvent.doubleClick(viewCards(panel(GRAVE))[0]);
+
+      const { moveCard } = client.request.game;
+      await waitFor(() => expect(opensMenu ? openSeatCardMenu : moveCard).toHaveBeenCalledTimes(1));
+      expect(opensMenu ? moveCard : openSeatCardMenu).not.toHaveBeenCalled();
+      if (opensMenu) {
+        expect(openSeatCardMenu).toHaveBeenCalledWith(expect.objectContaining({ kind: 'pile', zone: ZoneName.GRAVE, cardId: '7' }));
+      }
+      vi.mocked(lookupCard).mockReset();
     });
 
     it('sends nothing when double-click to play is off', async () => {
@@ -634,6 +737,31 @@ describe('ZoneViewDialog', () => {
         expect.any(Function),
       );
       await waitFor(() => expect(moveCard).toHaveBeenCalled());
+    });
+
+    it('locks double-click off-board casts while keeping viewing and searching unlocked during targeting', async () => {
+      const settings = await getSettings();
+      await act(async () => {
+        settingsStore.setValue(Object.assign(settings, { doubleClickToPlay: true }));
+      });
+      const client = createMockWebClient();
+      const moveCard = vi.mocked(client.request.game.moveCard);
+      renderView(
+        { playerId: 1, zoneName: ZoneName.GRAVE },
+        { name: ZoneName.GRAVE, cards: [OPT, DURESS], cardCount: 2 },
+        { webClient: client, route: '/game/1', cardVisualState: { canActFor: (id) => id === 1 } },
+      );
+
+      act(() => setTargetingMode(1, 'arrow'));
+      const view = panel(GRAVE);
+      expect(view).toHaveAttribute('data-targeting-locked', 'true');
+      fireEvent.doubleClick(viewCards(view)[0]);
+      await Promise.resolve();
+      expect(moveCard).not.toHaveBeenCalled();
+
+      const search = within(view).getByRole('textbox', { name: 'ZoneViewPanel.search' });
+      fireEvent.change(search, { target: { value: 'Dur' } });
+      expect(viewCards(view).map((el) => el.dataset.cardId)).toEqual(['8']);
     });
   });
 });

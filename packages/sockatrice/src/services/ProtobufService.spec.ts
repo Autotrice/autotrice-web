@@ -7,7 +7,7 @@ vi.mock('@bufbuild/protobuf', async (importOriginal) => ({
   setExtension: vi.fn(),
 }));
 
-import { create, fromBinary, hasExtension, getExtension, setExtension, toBinary } from '@bufbuild/protobuf';
+import { create, fromBinary, hasExtension, getExtension, isFieldSet, setExtension, toBinary } from '@bufbuild/protobuf';
 import type { GenExtension } from '@bufbuild/protobuf/codegenv2';
 
 import { ProtobufService, type EventRegistries } from './ProtobufService';
@@ -32,7 +32,11 @@ import type {
   SessionEvent,
 } from '../generated';
 import {
+  Command_AddTestPlayer_ext,
   Command_Judge_ext,
+  Command_KickFromGame_ext,
+  Command_LeaveGame_ext,
+  Command_RemoveTestPlayer_ext,
   CommandContainerSchema,
   ResponseSchema,
   ServerMessageSchema,
@@ -369,6 +373,85 @@ describe('ProtobufService', () => {
     });
   });
 
+  describe('acting as a test player (Autotrice/autotrice#2325)', () => {
+    const lastContainer = (): CommandContainer =>
+      vi.mocked(toBinary).mock.calls.at(-1)![1] as CommandContainer;
+    // The acting seat on the wire, or undefined when the container leaves acting_player_id unset.
+    const sentActing = (): number | undefined => {
+      const container = lastContainer();
+      return isFieldSet(container, CommandContainerSchema.field.actingPlayerId) ? container.actingPlayerId : undefined;
+    };
+
+    it('leaves acting_player_id unset while acting as the own seat', () => {
+      vi.mocked(toBinary).mockClear();
+      const service = makeService();
+      service.sendGameCommand(7, gameExt, {});
+      expect(sentActing()).toBeUndefined();
+    });
+
+    it('sets acting_player_id on every game command for the game it acts in', () => {
+      vi.mocked(toBinary).mockClear();
+      const service = makeService();
+      service.setActingPlayer(7, 4);
+      service.sendGameCommand(7, gameExt, {});
+      expect(sentActing()).toBe(4);
+      service.sendGameCommands(7, [{ ext: gameExt, value: {} }, { ext: gameExt, value: {} }]);
+      expect(sentActing()).toBe(4);
+      // Another game's commands keep the own seat.
+      service.sendGameCommand(8, gameExt, {});
+      expect(sentActing()).toBeUndefined();
+    });
+
+    it('acts as player 0 (a valid id, not falsy-skipped)', () => {
+      vi.mocked(toBinary).mockClear();
+      const service = makeService();
+      service.setActingPlayer(7, 0);
+      service.sendGameCommand(7, gameExt, {});
+      expect(sentActing()).toBe(0);
+    });
+
+    it('goes back to the own seat once cleared', () => {
+      vi.mocked(toBinary).mockClear();
+      const service = makeService();
+      service.setActingPlayer(7, 4);
+      service.setActingPlayer(7, undefined);
+      expect(service.getActingPlayer(7)).toBeUndefined();
+      service.sendGameCommand(7, gameExt, {});
+      expect(sentActing()).toBeUndefined();
+    });
+
+    it('lets a command name its seat: a player id, or null for the own seat', () => {
+      vi.mocked(toBinary).mockClear();
+      const service = makeService();
+      service.sendGameCommand(7, gameExt, {}, { actingPlayerId: 5 });
+      expect(sentActing()).toBe(5);
+      service.setActingPlayer(7, 4);
+      service.sendGameCommand(7, gameExt, {}, { actingPlayerId: null });
+      expect(sentActing()).toBeUndefined();
+    });
+
+    it.each([
+      ['leave game', Command_LeaveGame_ext],
+      ['kick', Command_KickFromGame_ext],
+      ['add test player', Command_AddTestPlayer_ext],
+      ['remove test player', Command_RemoveTestPlayer_ext],
+    ])('always sends %s from the own seat', (_label, ext) => {
+      vi.mocked(toBinary).mockClear();
+      const service = makeService();
+      service.setActingPlayer(7, 4);
+      service.sendGameCommand(7, ext as GenExtension<GameCommand, Record<string, never>>, {});
+      expect(sentActing()).toBeUndefined();
+    });
+
+    it('sends judge-wrapped commands from the own seat', () => {
+      vi.mocked(toBinary).mockClear();
+      const service = makeService();
+      service.setActingPlayer(7, 4);
+      service.sendGameCommand(7, gameExt, {}, { judgeTargetId: 2 });
+      expect(sentActing()).toBeUndefined();
+    });
+  });
+
   describe('sendModeratorCommand', () => {
     it('stores callback and increments cmdId', () => {
       const service = makeService();
@@ -572,6 +655,30 @@ describe('ProtobufService', () => {
       }, {});
 
       expect(handler).toHaveBeenCalledWith(payload, expect.objectContaining({ gameId: 42, playerId: 5 }));
+    });
+
+    it('keeps applying the rest of a container after one handler throws', () => {
+      const failing = vi.fn(() => {
+        throw new Error('boom');
+      });
+      const later = vi.fn();
+      const failingExt = {} as GenExtension<GameEvent, unknown>;
+      const laterExt = {} as GenExtension<GameEvent, unknown>;
+      (gameEvents as any).push([failingExt, failing], [laterExt, later]);
+      const service = makeService();
+      const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      vi.mocked(getExtension).mockReturnValue({});
+      vi.mocked(hasExtension).mockImplementation((_event, ext) => ext === ((_event as { k?: number }).k === 1 ? failingExt : laterExt));
+
+      expect(() => (service as ProtobufInternal).processGameEvent({
+        gameId: 1,
+        eventList: [{ k: 1 }, { k: 2 }],
+      }, {})).not.toThrow();
+
+      expect(failing).toHaveBeenCalledTimes(1);
+      expect(later).toHaveBeenCalledTimes(1);
+      expect(consoleSpy).toHaveBeenCalled();
+      consoleSpy.mockRestore();
     });
 
     it('defaults gameId and playerId to -1 when undefined', () => {

@@ -89,6 +89,12 @@ describe('gameJoined', () => {
     gameJoined(data);
     expect(WebClient.instance.response.session.gameJoined).toHaveBeenCalledWith(data);
   });
+
+  it('starts the joined game at the own seat (no test player acted as)', () => {
+    const data = create(Event_GameJoinedSchema, { playerId: 1, gameInfo: { gameId: 9 } });
+    gameJoined(data);
+    expect(WebClient.instance.protobuf.setActingPlayer).toHaveBeenCalledWith(9, undefined);
+  });
 });
 
 describe('notifyUser', () => {
@@ -385,6 +391,18 @@ describe('serverIdentification', () => {
     expect(WebClient.instance.response.session.updateInfo).not.toHaveBeenCalled();
   });
 
+  it('tolerates an empty identification event and keeps the protocol guard', () => {
+    (SessionCmds.disconnect as Mock).mockClear();
+    (WebClient.instance.response.session.updateInfo as Mock).mockClear();
+    expect(() => serverIdentification(create(Event_ServerIdentificationSchema, {}))).not.toThrow();
+    expect(SessionCmds.updateStatus).toHaveBeenCalledWith(
+      StatusEnum.DISCONNECTED,
+      expect.stringContaining('Protocol version mismatch'),
+    );
+    expect(SessionCmds.disconnect).toHaveBeenCalled();
+    expect(WebClient.instance.response.session.updateInfo).not.toHaveBeenCalled();
+  });
+
   it('disconnects with a user-facing message when pending and reconnect options are missing', () => {
     serverIdentification(makeInfo());
     expect(SessionCmds.updateStatus).toHaveBeenCalledWith(StatusEnum.DISCONNECTED, 'Connection lost — please log in again');
@@ -408,7 +426,7 @@ describe('serverIdentification', () => {
     expect(SessionCmds.updateStatus).toHaveBeenCalledWith(StatusEnum.LOGGING_IN, 'Logging In...');
     expect(SessionCmds.login).toHaveBeenCalledWith(expect.objectContaining({ userName: 'alice' }), 'pw');
     expect(WebClient.instance.response.session.updateInfo).toHaveBeenCalledWith(
-      'TestServer', '1.0', false, undefined, false, false, '', false, '',
+      'TestServer', '1.0', false, undefined, false, false, '', false, '', false,
     );
   });
 
@@ -528,7 +546,7 @@ describe('serverIdentification', () => {
     serverIdentification(makeInfo());
     expect(WebClient.instance.serverSupportsPasswordHash).toBe(true);
     expect(WebClient.instance.response.session.updateInfo).toHaveBeenCalledWith(
-      'TestServer', '1.0', true, undefined, false, false, '', false, '',
+      'TestServer', '1.0', true, undefined, false, false, '', false, '', false,
     );
   });
 
@@ -563,7 +581,7 @@ describe('serverIdentification', () => {
       serverIdentification(makeInfo({ serverOptions: 1 }));
       expect(WebClient.instance.serverSupportsPasswordHash).toBe(true);
       expect(WebClient.instance.response.session.updateInfo).toHaveBeenCalledWith(
-        'TestServer', '1.0', true, undefined, false, false, '', false, '',
+        'TestServer', '1.0', true, undefined, false, false, '', false, '', false,
       );
     });
   });
@@ -572,7 +590,15 @@ describe('serverIdentification', () => {
     (consumePendingOptions as Mock).mockReturnValue(makeLoginOptions());
     serverIdentification(makeInfo({ artPacksUrl: 'https://game.example/art-packs/' }));
     expect(WebClient.instance.response.session.updateInfo).toHaveBeenLastCalledWith(
-      'TestServer', '1.0', false, undefined, false, false, '', false, 'https://game.example/art-packs/',
+      'TestServer', '1.0', false, undefined, false, false, '', false, 'https://game.example/art-packs/', false,
+    );
+  });
+
+  it('passes on whether admins may seat test players (Autotrice/autotrice#2325)', () => {
+    (consumePendingOptions as Mock).mockReturnValue(makeLoginOptions());
+    serverIdentification(makeInfo({ supportsTestPlayers: true }));
+    expect(WebClient.instance.response.session.updateInfo).toHaveBeenLastCalledWith(
+      'TestServer', '1.0', false, undefined, false, false, '', false, '', true,
     );
   });
 
@@ -580,12 +606,12 @@ describe('serverIdentification', () => {
     (consumePendingOptions as Mock).mockReturnValue(makeLoginOptions());
     serverIdentification(makeInfo({ supportsCardEffectAutomation: false }));
     expect(WebClient.instance.response.session.updateInfo).toHaveBeenLastCalledWith(
-      'TestServer', '1.0', false, false, false, false, '', false, '',
+      'TestServer', '1.0', false, false, false, false, '', false, '', false,
     );
     (consumePendingOptions as Mock).mockReturnValue(makeLoginOptions());
     serverIdentification(makeInfo({ supportsCardEffectAutomation: true }));
     expect(WebClient.instance.response.session.updateInfo).toHaveBeenLastCalledWith(
-      'TestServer', '1.0', false, true, false, false, '', false, '',
+      'TestServer', '1.0', false, true, false, false, '', false, '', false,
     );
   });
 
@@ -593,7 +619,7 @@ describe('serverIdentification', () => {
     (consumePendingOptions as Mock).mockReturnValue(makeLoginOptions());
     serverIdentification(makeInfo({ supportsProxyArt: true }));
     expect(WebClient.instance.response.session.updateInfo).toHaveBeenLastCalledWith(
-      'TestServer', '1.0', false, undefined, true, false, '', false, '',
+      'TestServer', '1.0', false, undefined, true, false, '', false, '', false,
     );
   });
 
@@ -609,6 +635,8 @@ describe('serverIdentification', () => {
       false,
       '',
       true,
+      '',
+      false,
     );
   });
 
@@ -624,24 +652,16 @@ describe('serverIdentification', () => {
       true,
       'abc123',
       false,
+      '',
+      false,
     );
-  });
-
-  it('forwards live serverIcon session events', () => {
-    const image = new Uint8Array([0x89, 0x50]);
-    serverIcon(create(Event_ServerIconSchema, { hash: 'h1', image }));
-    expect(WebClient.instance.response.session.serverIcon).toHaveBeenCalledWith({
-      hash: 'h1',
-      image,
-      url: undefined,
-    });
   });
 
   it('always calls updateInfo after successful routing', () => {
     (consumePendingOptions as Mock).mockReturnValue(makeLoginOptions());
     serverIdentification(makeInfo());
     expect(WebClient.instance.response.session.updateInfo).toHaveBeenCalledWith(
-      'TestServer', '1.0', false, undefined, false, false, '', false, '',
+      'TestServer', '1.0', false, undefined, false, false, '', false, '', false,
     );
   });
 
@@ -843,5 +863,46 @@ describe('serverIdentification', () => {
       expect.stringContaining('Unknown Connection Reason: 9999'),
     );
     expect(SessionCmds.disconnect).toHaveBeenCalled();
+  });
+});
+
+describe('serverIcon', () => {
+  it('forwards live serverIcon session events', () => {
+    const image = new Uint8Array([0x89, 0x50]);
+    serverIcon(create(Event_ServerIconSchema, { hash: 'h1', image }));
+    expect(WebClient.instance.response.session.serverIcon).toHaveBeenCalledWith({
+      hash: 'h1',
+      image,
+      url: undefined,
+    });
+  });
+
+  it('forwards a server icon url and drops an empty image', () => {
+    serverIcon(create(Event_ServerIconSchema, { url: 'https://server.example/icon.png' }));
+    expect(WebClient.instance.response.session.serverIcon).toHaveBeenCalledWith({
+      hash: '',
+      image: undefined,
+      url: 'https://server.example/icon.png',
+    });
+  });
+
+  it('tolerates an empty icon event', () => {
+    expect(() => serverIcon(create(Event_ServerIconSchema, {}))).not.toThrow();
+    expect(WebClient.instance.response.session.serverIcon).toHaveBeenCalledWith({
+      hash: '',
+      image: undefined,
+      url: undefined,
+    });
+  });
+
+  it('does nothing when the response has no serverIcon handler', () => {
+    const session = WebClient.instance.response.session as unknown as Record<string, unknown>;
+    const handler = session.serverIcon;
+    session.serverIcon = undefined;
+    try {
+      expect(() => serverIcon(create(Event_ServerIconSchema, {}))).not.toThrow();
+    } finally {
+      session.serverIcon = handler;
+    }
   });
 });

@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 
+import { rememberNameImage, resetNameImagesForTests } from '../../../../services';
 import { postCardPreviewMessage, type CardPreviewMessage } from './cardPreviewChannel';
 import CardPreviewPopupPage from './CardPreviewPopupPage';
 
@@ -14,6 +15,8 @@ vi.mock('./cardPreviewChannel', async (importOriginal) => ({
   },
 }));
 
+afterEach(() => resetNameImagesForTests());
+
 const ID = '0f1a2b3c-4d5e-4f60-8a7b-9c0d1e2f3a4b';
 
 function showCard(card: { name: string; scryfallId?: string; generated?: boolean }) {
@@ -25,12 +28,13 @@ function showCard(card: { name: string; scryfallId?: string; generated?: boolean
 describe('CardPreviewPopupPage image', () => {
   it('shows the chosen printing by Scryfall id', () => {
     expect(showCard({ name: 'Rhino, Warrior Token', scryfallId: ID }))
-      .toBe(`https://api.scryfall.com/cards/${ID}?format=image&version=png`);
+      .toBe(`https://cards.scryfall.io/png/front/${ID[0]}/${ID[1]}/${ID}.png`);
   });
 
-  it('shows a name-only card by its exact name', () => {
+  it('shows a name-only card by its exact name once the name has a printing id', () => {
+    rememberNameImage('Rhino, Warrior Token', ID);
     expect(showCard({ name: 'Rhino, Warrior Token' }))
-      .toBe('https://api.scryfall.com/cards/named?exact=Rhino%2C%20Warrior%20Token&format=image&version=png');
+      .toBe(`https://cards.scryfall.io/png/front/${ID[0]}/${ID[1]}/${ID}.png`);
   });
 
   it('draws a generated token with no art and no by-name lookup', () => {

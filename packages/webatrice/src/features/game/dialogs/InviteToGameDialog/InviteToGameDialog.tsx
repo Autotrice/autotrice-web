@@ -75,7 +75,7 @@ export default function InviteToGameDialog({ isOpen, onlyBuddies, excludeNames, 
   );
 
   return (
-    <DialogShell isOpen={isOpen} handleClose={close} title={t('GameInvite.dialog.title')} maxWidth="max-w-sm">
+    <DialogShell isOpen={isOpen} handleClose={close} title={t('GameInvite.dialog.title')} size="sm">
       <div className="flex flex-col gap-3">
         <input
           type="search"

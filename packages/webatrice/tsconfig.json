@@ -48,6 +48,8 @@
       "@app/feature-widgets/shortcuts": ["./src/feature-widgets/shortcuts/index.ts"],
       "@app/feature-widgets/user-games": ["./src/feature-widgets/user-games/index.ts"],
       "@app/feature-widgets/game-invite": ["./src/feature-widgets/game-invite/index.ts"],
+      "@app/feature-widgets/arena-events": ["./src/feature-widgets/arena-events/index.ts"],
+      "@app/feature-widgets/site-links": ["./src/feature-widgets/site-links/index.ts"],
       "@app/store": ["./src/store/index.ts"],
       "@app/types": ["./src/types/index.ts"],
       "@app/utils": ["./src/utils/index.ts"]

@@ -16,7 +16,7 @@ export function myOpenGame(games: Readonly<Record<number, Enriched.GameEntry>>):
       description: game.info.description,
       seated: Math.max(game.seatOrder.length, Object.keys(game.players).length),
       max: game.info.maxPlayers,
-      hosting: game.hostId === game.localPlayerId,
+      hosting: game.hostId === (game.ownPlayerId ?? game.localPlayerId),
     }))
     .filter((game) => game.seated < game.max)
     .sort((a, b) => Number(b.hosting) - Number(a.hosting) || b.gameId - a.gameId);

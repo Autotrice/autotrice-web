@@ -36,6 +36,27 @@
   --card-width: var(--tray-card-width, calc(var(--card-height) * 72 / 102));
 }
 
+/* Touch screens: a taller tray, so the fanned hand (#577) shows bigger cards. Phones keep their own size below. */
+@media (pointer: coarse) {
+  .game__tray {
+    --tray-h: clamp(160px, 21vh, 220px);
+  }
+}
+
+/* The fanned hand centres while it fits and scrolls from its first card once it does not (safe centring). */
+.hand-fan > :first-child {
+  margin-left: auto;
+}
+
+.hand-fan > :last-child {
+  margin-right: auto;
+}
+
+/* A focused card comes to the front of the fan. */
+.hand-fan-card:focus-visible {
+  z-index: 1;
+}
+
 .game__resizer {
   grid-column: 2;
   grid-row: 1 / span 3;
@@ -45,6 +66,23 @@
   grid-column: 3;
   grid-row: 1 / span 3;
   min-height: 0;
+}
+
+.game__board-viewport {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Zoomed in (#576): the grid is laid out larger than the board and scrolls inside it. */
+.game__board-viewport[data-zoomed] {
+  overflow: auto;
+}
+
+.game__board-viewport[data-zoomed] > .game__board-grid {
+  flex: none;
 }
 
 .game__board-grid {
@@ -128,7 +166,11 @@
   .game {
     grid-template-columns: minmax(0, 1fr);
   }
+}
 
+/* On compact screens, and on touch screens of any size (finger-wide phase buttons need the room), the turn bar
+   scrolls sideways; TurnBar pins Next phase and Pass at its right edge. */
+@media (max-width: 1023px), (pointer: coarse) {
   .game__turnbar {
     overflow-x: auto;
     scrollbar-width: none;
@@ -137,7 +179,9 @@
   .game__turnbar::-webkit-scrollbar {
     display: none;
   }
+}
 
+@media (max-width: 1023px) {
   .game [data-card] {
     -webkit-touch-callout: none;
     touch-action: manipulation;
@@ -188,9 +232,50 @@
   }
 }
 
-/* Docked action rail: no height at all while neither slot has an item. */
+/* Floating action rail (absolute over the board, above the hand): nothing at all while neither slot has an item. */
 .action-rail:not(:has(.action-rail__slot > *)) {
   display: none;
+}
+
+/* Up to 60rem, and on a wide board short of 23rem: the stack panel (172px plus margins) on the right, mirrored on the
+   left. A narrower board has no such room to spare, so there the rail takes up to 36rem (the combat card's cap). */
+.action-rail {
+  max-width: min(max(100% - 23rem, min(100% - 0.75rem, 36rem)), 60rem);
+}
+
+/* An item never outgrows the rail (no specificity, so an item's own smaller cap wins). */
+:where(.action-rail__slot > *) {
+  max-width: 100%;
+}
+
+/* With the stack panel (or its drop hint) up, the rail always stays clear of it: centred on wide screens, in the space on its left on
+   narrower ones, and below it on phones, where the panel moves up by the rail's height (set by ActionRail). */
+.game__board:has(> [data-testid^='shared-stack']) > .action-rail {
+  max-width: min(100% - 23rem, 60rem);
+}
+
+@media (min-width: 560px) and (max-width: 1279px) {
+  .game__board:has(> [data-testid^='shared-stack']) > .action-rail {
+    left: 0.375rem;
+    right: 12rem;
+    width: auto;
+    max-width: none;
+    transform: none;
+  }
+}
+
+@media (max-width: 559.98px) {
+  .game__board:has(> [data-testid^='shared-stack']) > .action-rail {
+    max-width: calc(100% - 0.75rem);
+  }
+
+  .game__board > [data-testid^='shared-stack'] {
+    bottom: calc(0.75rem + var(--action-rail-h, 0px));
+    /* The floor keeps Resolve, at the panel's bottom, above the rail when a short screen has little room left; controls
+       taller than that scroll. */
+    overflow-y: auto;
+    max-height: max(9rem, min(50% - 24px, 100% - 1.5rem - var(--action-rail-h, 0px)));
+  }
 }
 
 /* A card that a zone-change flight is landing on stays hidden until the flight ends

@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 
 import { Phase, games } from '@autotrice/data';
-import type { MenuAnchor } from '@app/components';
+import { TOUCH_ROW_H, type MenuAnchor } from '@app/components';
 import { useAppSelector } from '@app/store';
 import { cx } from '@app/utils';
 
@@ -28,7 +28,11 @@ import { useGameId } from '../ui/GameIdContext';
 import { GAME_FOCUS_RING } from '../ui/focusRing';
 import { usePhaseBar } from './usePhaseBar';
 import { usePhaseStops } from './usePhaseStops';
+import { useDisplayPhase } from './useDisplayPhase';
 import { phaseLabel } from '@app/utils';
+
+// An inactive phase shows only its icon: 27px wide. On touch it gets a finger-wide box (#578).
+const PHASE_TOUCH_W = 'coarse:min-w-10 coarse:justify-center';
 
 type PhaseTone = 'success' | 'info' | 'danger';
 
@@ -79,12 +83,14 @@ export default function PhaseTrack() {
   const { t } = useTranslation();
   const gameId = useGameId();
   const {
-    activePhase,
+    activePhase: realPhase,
     canAdvancePhase,
     handlePhaseClick,
     handleUntapAll,
     handleDrawOne,
   } = usePhaseBar(gameId);
+  // Only the highlight is paced (untap/upkeep/draw arrive in one burst); clicks and logic use realPhase.
+  const activePhase = useDisplayPhase(gameId, realPhase);
 
   const stops = usePhaseStops(gameId);
   const extraPhases = useAppSelector((state) =>
@@ -177,7 +183,7 @@ export default function PhaseTrack() {
             if (!canAdvancePhase) {
               return;
             }
-            const wasAlreadyActive = phase === activePhase;
+            const wasAlreadyActive = phase === realPhase;
             handlePhaseClick(phase);
             if (builtIn === 'untapAll') {
               handleUntapAll();
@@ -191,6 +197,8 @@ export default function PhaseTrack() {
           title={canAdvancePhase ? title : t('PhaseTrack.activePlayerOnly')}
           className={cx(
             'flex h-[26px] shrink-0 items-center gap-1 whitespace-nowrap rounded-ui-sm px-[7px] text-[11.5px] font-medium',
+            TOUCH_ROW_H,
+            PHASE_TOUCH_W,
             'board-motion transition-colors',
             HOLDABLE,
             GAME_FOCUS_RING,
@@ -205,8 +213,8 @@ export default function PhaseTrack() {
               isActive || inPanel
                 ? undefined
                 : inCombat
-                  ? 'hidden [@container(min-width:880px)]:inline'
-                  : 'hidden [@container(min-width:520px)]:inline'
+                  ? 'hidden [@container(min-width:880px)]:inline coarse:[@media(min-width:1536px)]:inline'
+                  : 'hidden [@container(min-width:520px)]:inline coarse:[@media(min-width:1280px)]:inline'
             }
           >
             {label}
@@ -281,6 +289,8 @@ export default function PhaseTrack() {
         }}
         onKeyDown={(e) => {
           if (e.key === 'Escape' && open) {
+            // Handled: the game's Escape stack skips prevented events, so the selection stays.
+            e.preventDefault();
             setHoverOpen(false);
             setFocusOpen(false);
             if (document.activeElement !== triggerRef.current) {
@@ -309,6 +319,8 @@ export default function PhaseTrack() {
             title={canAdvancePhase ? t('PhaseTrack.combatTitle') : t('PhaseTrack.activePlayerOnly')}
             className={cx(
               'flex h-[26px] shrink-0 items-center gap-1 whitespace-nowrap rounded-ui-sm px-[7px] text-[11.5px] font-medium',
+              TOUCH_ROW_H,
+              PHASE_TOUCH_W,
               'board-motion transition-colors',
               HOLDABLE,
               GAME_FOCUS_RING,
@@ -317,7 +329,11 @@ export default function PhaseTrack() {
             )}
           >
             <Swords size={13} aria-hidden />
-            <span className="hidden [@container(min-width:520px)]:inline">{t('PhaseTrack.combat')}</span>
+            <span
+              className="hidden [@container(min-width:520px)]:inline coarse:[@media(min-width:1280px)]:inline"
+            >
+              {t('PhaseTrack.combat')}
+            </span>
             {combatExtraCount > 0 && (
               <span
                 aria-hidden
@@ -344,6 +360,8 @@ export default function PhaseTrack() {
             className={cx(
               'absolute left-0 top-full z-40 flex items-center gap-[2px] rounded-ui border border-border-subtle',
               'bg-bg-sunken p-[3px] shadow-lg max-lg:static [@container(max-width:287px)]:static',
+              // Touch screens scroll the turn bar, which would clip a panel hanging below it, so it goes inline there too.
+              'coarse:static',
             )}
           >
             {entries
@@ -359,14 +377,19 @@ export default function PhaseTrack() {
     <div
       className={cx(
         'flex min-w-0 flex-1 items-center [container-type:inline-size]',
-        inCombat ? 'min-w-[min(27rem,50%)]' : 'min-w-[min(18rem,40%)]',
+        // Touch screens already scroll the turn bar horizontally; disable inline-size containment (which collapses
+        // fit-content to 0) and keep the wrapper at least as wide as its 40px touch buttons so they cannot overlap
+        // adjacent turn-bar chips. Because no container remains there, phase labels use viewport breakpoints on coarse
+        // pointers so wide touch screens still show phase names.
+        'coarse:[container-type:normal]',
+        inCombat ? 'min-w-[min(27rem,50%)] coarse:min-w-fit' : 'min-w-[min(18rem,40%)] coarse:min-w-fit',
       )}
     >
       <nav
         data-testid="phase-bar"
         aria-label={t('PhaseTrack.label')}
         className={cx(
-          'flex min-w-0 shrink items-center gap-[2px] rounded-ui border border-border-subtle bg-bg-sunken p-[3px]',
+          'flex min-w-0 shrink coarse:shrink-0 items-center gap-[2px] rounded-ui border border-border-subtle bg-bg-sunken p-[3px]',
           inCombat ? '[@container(max-width:431px)]:overflow-x-auto' : '[@container(max-width:287px)]:overflow-x-auto',
           'board-motion transition-colors',
         )}

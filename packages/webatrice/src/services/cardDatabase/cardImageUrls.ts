@@ -1,6 +1,6 @@
 import { ScryfallImageSize } from '@autotrice/data';
 
-import { getScryfallUrlByName } from '../scryfall';
+import { getScryfallUrlById, isScryfallId, peekNameImageId, requestNameImage } from '../scryfall';
 import type { CardInSet, CardProperties, XmlNode } from '../dexie/types';
 import { expandPictureUrlTemplate } from './pictureUrlTemplates';
 import { sortBySetPreference, type SetPreferenceMap } from './setPriority';
@@ -48,6 +48,25 @@ export function cardProperties(card: CardImageSubject): Record<string, string> {
   return props;
 }
 
+const SCRYFALL_API_ORIGIN = 'https://api.scryfall.com/';
+const API_CARD_IMAGE = /^https:\/\/api\.scryfall\.com\/cards\/([^/?#]+)\?(.*)$/i;
+
+/**
+ * A Scryfall API image URL for a card id (an unscheduled API hit from an `<img>`) as the same picture on the image
+ * CDN, which is not rate limited. Any other URL is returned as it is.
+ */
+export function cdnPictureUrl(url: string): string {
+  const match = API_CARD_IMAGE.exec(url);
+  if (!match || !isScryfallId(match[1])) {
+    return url;
+  }
+  const params = new URLSearchParams(match[2]);
+  if (params.get('format') !== 'image') {
+    return url;
+  }
+  return getScryfallUrlById(match[1], ScryfallImageSize.Large, params.get('face') === 'back' ? 'back' : 'front');
+}
+
 export function resolvePrintingImageUrls(
   card: CardImageSubject,
   printing: CardInSet | undefined,
@@ -68,8 +87,10 @@ export function resolvePrintingImageUrls(
 
   for (const template of options.templates) {
     const url = expandPictureUrlTemplate(template, { name, props, set, lang: options.lang ?? 'en' });
-    if (url) {
-      urls.push(url);
+    // An API picture that has no CDN form (by multiverse id) is left out: an <img> may not ask api.scryfall.com.
+    const picture = url && cdnPictureUrl(url);
+    if (picture && !picture.startsWith(SCRYFALL_API_ORIGIN)) {
+      urls.push(picture);
     }
   }
   return urls;
@@ -92,7 +113,13 @@ export function resolveCardImageUrls(card: CardImageSubject, options: CardImageO
 
   const name = card.name?.value;
   if (name) {
-    urls.push(getScryfallUrlByName(name, options.fallbackSize ?? ScryfallImageSize.Normal));
+    // Only once the name has an id (a CDN URL): the by-name picture is not asked of Scryfall's API.
+    const id = peekNameImageId(name);
+    if (id) {
+      urls.push(getScryfallUrlById(id, options.fallbackSize ?? ScryfallImageSize.Normal));
+    } else {
+      requestNameImage(name);
+    }
   }
   return [...new Set(urls)];
 }

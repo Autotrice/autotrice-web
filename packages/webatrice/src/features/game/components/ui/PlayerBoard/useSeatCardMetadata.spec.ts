@@ -14,6 +14,7 @@ const catalog = vi.hoisted(() => ({
 vi.mock('@app/hooks', () => ({
   useCardDataPreferences: () => ({ value: catalog.preferences }),
   useArtPacks: () => undefined,
+  useNameImages: () => 0,
 }));
 
 vi.mock('@app/services', async (importOriginal) => ({
@@ -128,8 +129,7 @@ describe('useSeatCardMetadata', () => {
       ],
     });
     expect(images).toEqual([
-      'https://api.scryfall.com/cards/be4a0000-0000-4000-8000-00000000000b?format=image&version=large',
-      'https://api.scryfall.com/cards/named?exact=Maker&format=image&version=large',
+      'https://cards.scryfall.io/large/front/b/e/be4a0000-0000-4000-8000-00000000000b.jpg',
     ]);
     ImageSpy.mockRestore();
   });

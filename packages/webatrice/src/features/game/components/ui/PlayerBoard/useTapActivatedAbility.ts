@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CardAbility, GameCommands } from '@autotrice/sockatrice';
 
+import { isTargetingStackLocked } from '../../../hooks/boardInteractionMode';
 import { activatableAbilities } from '../../context-menus/SeatCardMenus/useActivateEntries';
 import type { ActivateAbilityCommands } from '../GameBoardCell/useActivateAbilityCommands';
 import type { QueryCardSupportFn } from '../GameBoardCell/useCardSupportCommands';
@@ -20,31 +21,6 @@ export function abilityCostRequiresTap(cost: string): boolean {
 /** True when a Forge Cost$ string includes anything beyond tapping (`T`), such as mana. */
 export function abilityHasNonTapCost(cost: string): boolean {
   return cost.split(/\s+/).some((tok) => tok !== '' && tok !== 'T');
-}
-
-/** Formats a Forge Cost$ string for display (e.g. `"U T"` → `"{U}, {T}"`, `"2 G T"` → `"{2}{G}, {T}"`). */
-export function formatAbilityCost(cost: string): string {
-  const tokens = cost.split(/\s+/).filter(Boolean);
-  if (tokens.length === 0) {
-    return '';
-  }
-  const mana: string[] = [];
-  const other: string[] = [];
-  for (const tok of tokens) {
-    if (tok === 'T') {
-      other.push('{T}');
-    } else if (/^(\d+|X|[WUBRGC]|[WUBRG2]\/[WUBRGP]|S)$/.test(tok)) {
-      mana.push(`{${tok}}`);
-    } else {
-      other.push(tok);
-    }
-  }
-  const parts: string[] = [];
-  if (mana.length > 0) {
-    parts.push(mana.join(''));
-  }
-  parts.push(...other);
-  return parts.join(', ');
 }
 
 /** Automated non-mana, non-cycling activated abilities whose cost includes `{T}`. */
@@ -86,7 +62,14 @@ export function useTapActivatedAbility({
 
   const onTapCards = useCallback(
     (tappedCards: readonly BattlefieldCardViewModel[], claimedIds?: ReadonlySet<string>) => {
-      if (!isSelf || !enabled || !queryCardSupport || gameId == null || tappedCards.length === 0) {
+      if (
+        !isSelf
+        || !enabled
+        || !queryCardSupport
+        || gameId == null
+        || tappedCards.length === 0
+        || isTargetingStackLocked(gameId)
+      ) {
         return;
       }
       for (const card of tappedCards) {
@@ -96,9 +79,11 @@ export function useTapActivatedAbility({
         }
         const cardName = card.name;
         void (async () => {
-          let support = await queryCardSupport(gameId, { cardName });
+          // By card id, so the server also lists abilities the permanent gained (Urza's Saga chapter II).
+          // Such answers read live board state and are never cached by name.
+          let support = await queryCardSupport(gameId, { cardName, cardId });
           if (support && support.abilities.length === 0 && support.faceNames.length > 1) {
-            support = await queryCardSupport(gameId, { cardName, faceName: cardName });
+            support = await queryCardSupport(gameId, { cardName, cardId, faceName: cardName });
           }
           if (!mountedRef.current || !support) {
             return;
@@ -125,11 +110,20 @@ export function useTapActivatedAbility({
       if (!activeChoice) {
         return;
       }
+      if (isTargetingStackLocked(gameId ?? undefined)) {
+        return;
+      }
       const ability = activeChoice.abilities.find((a) => a.index === abilityIndex);
       if (ability && activateAbilityCommands) {
         const payCost = abilityHasNonTapCost(ability.cost);
         activateAbilityCommands.activateAbility(
-          { cardId: activeChoice.cardId, abilityIndex: ability.index, ...(payCost ? { payCost: true } : {}) },
+          {
+            cardId: activeChoice.cardId,
+            abilityIndex: ability.index,
+            // A granted ability is known to the server only by its key.
+            ...(ability.abilityKey !== '' ? { abilityKey: ability.abilityKey } : {}),
+            ...(payCost ? { payCost: true } : {}),
+          },
           (result: GameCommands.ActivateAbilityResult) => {
             if (result.status === 'unsupported' || (result.status === 'refused' && result.failure !== undefined)) {
               onActivateFailed?.(activeChoice.cardName);
@@ -139,7 +133,7 @@ export function useTapActivatedAbility({
       }
       setQueue((prev) => prev.slice(1));
     },
-    [activeChoice, activateAbilityCommands, onActivateFailed],
+    [activeChoice, activateAbilityCommands, gameId, onActivateFailed],
   );
 
   const dismissTapAbilityChoice = useCallback(() => {

@@ -55,8 +55,9 @@ export const SUBMENU_OPEN_DELAY = 200;
 export const SUBMENU_CLOSE_DELAY = 300;
 export const TYPEAHEAD_TIMEOUT = 500;
 
+// Touch screens get finger-sized rows (44px); mouse and pen keep the compact ones.
 export const MENU_ITEM_CLASS =
-  'w-full flex items-center gap-2 px-3 py-1.5 text-sm text-left text-text-secondary '
+  'w-full flex items-center gap-2 px-3 py-1.5 coarse:min-h-11 text-sm text-left text-text-secondary '
   + 'hover:text-text-primary hover:bg-bg-elevated focus:text-text-primary focus:bg-bg-elevated '
   + 'focus:outline-none transition-colors '
   + 'aria-disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent';

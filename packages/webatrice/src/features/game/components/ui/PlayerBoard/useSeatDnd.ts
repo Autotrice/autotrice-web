@@ -1,10 +1,10 @@
-import type { RefObject } from 'react';
+import { useEffect, useRef, type RefObject } from 'react';
 import { useForkRef } from '@mui/material/utils';
 
 import { SEAT_DROP_PRIORITY, type SeatDragSource, type FixedSeatZone } from '../../../hooks/seatDropPlan';
 import type { SeatSelection, SeatSelectionApi } from '../../../hooks/useSeatSelection';
 import { layoutVerticalPile, verticalPileDropIndex, type VerticalPileOptions } from '../VerticalPile/verticalPile';
-import { getBoardMode, modeClaimsCardPress } from '../../../hooks/boardInteractionMode';
+import { getBoardMode, isTargetingStackLocked, modeClaimsCardPress } from '../../../hooks/boardInteractionMode';
 import { useGameId } from '../GameIdContext';
 import { useCanActFor } from '../CardVisualStateContext';
 import { useActiveSeatDrag, useSeatDragSource, useSeatDropZone, type SeatDragStart } from '../SeatDragContext';
@@ -93,6 +93,75 @@ export function useSeatDnd({
   const isDragging = (id: string, zone: DragSourceZone) =>
     seatDrag?.zone === zone && seatDrag.cards.some((c) => c.id === id);
 
+  /**
+   * Where a Shift-click range starts: the card the last plain or Ctrl/Cmd press
+   * selected. A Shift press extends from it but does not move it, so repeated
+   * Shift-clicks re-extend from the same card.
+   */
+  const selectionAnchor = useRef<{ zone: Selection['zone']; id: string } | null>(null);
+
+  // An emptied selection, or one that moved to another zone, leaves no anchor behind.
+  useEffect(() => {
+    if (selectionAnchor.current && (!selection || selection.ids.size === 0 || selection.zone !== selectionAnchor.current.zone)) {
+      selectionAnchor.current = null;
+    }
+  }, [selection]);
+
+  /** The ordered display list a Shift-click range can run over; only hand and stack have one. */
+  const orderedZoneIds = (zone: DragSourceZone): readonly string[] | null => {
+    if (zone === 'hand') {
+      return handDisplayList.map((c) => c.id);
+    }
+    if (zone === 'stack') {
+      return stackDisplayList.map((c) => c.id);
+    }
+    return null;
+  };
+
+  /** The inclusive display-order range between two ids, or null when either is not in the list. */
+  const idsBetween = (order: readonly string[], from: string, to: string): string[] | null => {
+    const start = order.indexOf(from);
+    const end = order.indexOf(to);
+    if (start < 0 || end < 0) {
+      return null;
+    }
+    return order.slice(Math.min(start, end), Math.max(start, end) + 1);
+  };
+
+  /**
+   * The ids a Shift press on `cardId` selects, or null when it is not a range press (no ordered list, or
+   * nothing to range from). The anchor is used while its card is still in the zone; otherwise the range
+   * starts at the zone's first selected card.
+   */
+  const shiftRange = (zone: DragSourceZone, cardId: string): string[] | null => {
+    const ordered = orderedZoneIds(zone);
+    if (!ordered) {
+      return null;
+    }
+    const anchor = selectionAnchor.current;
+    let from = anchor?.zone === zone && ordered.includes(anchor.id) ? anchor.id : null;
+    if (from == null && selection?.zone === zone) {
+      from = ordered.find((id) => selection.ids.has(id)) ?? null;
+    }
+    return from == null ? null : idsBetween(ordered, from, cardId);
+  };
+
+  /** Ctrl/Cmd toggle shared by the single-card press path and a multi-selection group release. */
+  const toggleCardInSelection = (zone: Selection['zone'], cardId: string, current: Selection) => {
+    const nextIds = new Set(current.ids);
+    if (nextIds.has(cardId)) {
+      nextIds.delete(cardId);
+    } else {
+      nextIds.add(cardId);
+    }
+    if (nextIds.size === 0) {
+      setSelection(null);
+    } else {
+      setSelection({ zone, ids: nextIds });
+    }
+    selectionAnchor.current = { zone, id: cardId };
+  };
+
   const releaseCardPress = (zone: DragSourceZone, card: HandCard, e: PointerEvent) => {
     const clickedCardId = card.id;
     const clickedCardIdNum = Number(clickedCardId);
@@ -116,23 +185,20 @@ export function useSeatDnd({
       // zone replaces the selection with a new single-card set
       // rooted in the clicked zone. Same-zone Ctrl+Click toggles.
       const isCtrl = e.ctrlKey || e.metaKey;
-      if (isCtrl && selection && selection.zone === zone) {
-        const nextIds = new Set(selection.ids);
-        if (nextIds.has(clickedCardId)) {
-          nextIds.delete(clickedCardId);
-        } else {
-          nextIds.add(clickedCardId);
-        }
-        if (nextIds.size === 0) {
-          setSelection(null);
-        } else {
-          setSelection({ zone, ids: nextIds });
-        }
+      // Shift extends the selection to a range over the zone's display order,
+      // anchored on the last pressed card. Without a same-zone anchor (or an
+      // ordered list, as on the battlefield) it falls back to a plain press.
+      const range = e.shiftKey && !isCtrl ? shiftRange(zone, clickedCardId) : null;
+      if (range) {
+        setSelection({ zone, ids: new Set(range) });
+      } else if (isCtrl && selection && selection.zone === zone) {
+        toggleCardInSelection(zone, clickedCardId, selection);
       } else {
         setSelection({
           zone,
           ids: new Set([clickedCardId]),
         });
+        selectionAnchor.current = { zone, id: clickedCardId };
       }
       onCardClick?.(zone, card, e, selection);
     }
@@ -199,7 +265,12 @@ export function useSeatDnd({
     // While the active board mode owns the press (a defender is armed, or an attack is picked for
     // blocking), a press on the local player's own battlefield card only feeds that pick: no drag,
     // selection change or click-to-play tap. A drag elsewhere never cancels a pending target pick.
+    // While an arrow target pick is active, also block starting drags from hand or stack so spells
+    // and lands cannot be cast mid-target.
     if (zone === 'battlefield' && modeClaimsCardPress(getBoardMode(gameId), card.ownerPlayerId ?? seatId)) {
+      return;
+    }
+    if ((zone === 'hand' || zone === 'stack') && isTargetingStackLocked(gameId)) {
       return;
     }
     const start = seatDragSources[zone];
@@ -210,7 +281,19 @@ export function useSeatDnd({
     if (group && selection) {
       start(e, withPrintedPT(group, zone), group.length === 1
         ? (up) => releaseCardPress(zone, card, up)
-        : (up) => onCardClick?.(zone, card, up, selection));
+        // A release in place keeps the whole group for a plain click, and toggles
+        // just the pressed card on Ctrl/Cmd, as the single-card path does. A real
+        // drag never reaches here: it hands the group to the drag source instead.
+        : (up) => {
+          const range = up.shiftKey && !up.ctrlKey && !up.metaKey ? shiftRange(zone, card.id) : null;
+          if (range) {
+            // Shift on a card already in the group re-ranges from the anchor, so the range can shrink.
+            setSelection({ zone, ids: new Set(range) });
+          } else if (up.ctrlKey || up.metaKey) {
+            toggleCardInSelection(zone, card.id, selection);
+          }
+          onCardClick?.(zone, card, up, selection);
+        });
     } else {
       start(e, withPrintedPT([card], zone), (up) => releaseCardPress(zone, card, up));
     }

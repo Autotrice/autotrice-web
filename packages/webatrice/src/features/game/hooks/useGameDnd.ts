@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useStore } from 'react-redux';
 import { pointerWithin } from '@dnd-kit/core';
 import type { Collision, CollisionDetection, DragEndEvent, DragStartEvent } from '@dnd-kit/core';
@@ -20,14 +20,18 @@ import {
   type SeatDropTarget,
 } from './seatDropPlan';
 import { isStaleLibraryPick, refreshLibraryView } from './libraryViewGuard';
+import { useLibraryViewFailure } from './useLibraryViewFailure';
+import { ESCAPE_DRAG, registerEscape } from './escapeStack';
 import { seatDropPointOf } from '../components/ui/SeatDragContext';
 import { noteCardDrop } from '../components/ui/CardFlights/cardFlightStore';
 import {
   castableFaceNames,
   faceChoiceCardId,
+  graveCastFaceNames,
+  isSpellFace,
   supportsActiveFace,
-  withActiveFace,
 } from '../components/context-menus/CardContextMenu/castFaces';
+import { moveAsFace } from '../components/ui/GameBoardCell/useMoveCard';
 import type { ContextMenuItem } from '../components/context-menus/ContextMenu/ContextMenu';
 
 export interface FaceChooser {
@@ -125,21 +129,33 @@ export function useGameDnd({
 }: UseGameDndArgs): GameDnd {
   const webClient = useWebClient();
   const playToStack = usePreference('playToStack');
+  const reportLibraryViewFailure = useLibraryViewFailure();
   const [activeSeatDrag, setActiveSeatDrag] = useState<SeatDragSource | null>(null);
   useGrabbingCursor(activeSeatDrag !== null);
 
   const store = useStore<RootState>();
   const [faceChooser, setFaceChooser] = useState<FaceChooser | null>(null);
 
+  // While a drag is active it is the top Escape layer. It declines the key and blocks the layers below,
+  // so nothing (the selection, say) consumes it and the drag sensor cancels the drag.
+  const dragEscape = useRef<(() => void) | null>(null);
+  const endDragEscape = useCallback(() => {
+    dragEscape.current?.();
+    dragEscape.current = null;
+  }, []);
+  useEffect(() => endDragEscape, [endDragEscape]);
+
   const handleDragStart = useCallback(
     (event: DragStartEvent) => {
+      endDragEscape();
+      dragEscape.current = registerEscape(ESCAPE_DRAG, () => false, { blocking: true });
       cancelPendingArrow();
       const data = event.active.data.current;
       if (isSeatDragSource(data)) {
         setActiveSeatDrag({ ...data });
       }
     },
-    [cancelPendingArrow],
+    [cancelPendingArrow, endDragEscape],
   );
 
   const sendMove = useCallback(
@@ -157,24 +173,29 @@ export function useGameDnd({
     [gameId, webClient, moveCard, judgeTarget],
   );
 
-  // A drop of one face-up hand card onto the stack or battlefield offers its faces when it has more than
-  // one castable face and the server honors active_face. Any failure, or a dismissed popup, plays the front face.
+  // A drop of one face-up hand card onto the stack or battlefield, or of a graveyard card onto the stack, offers its
+  // faces when it has more than one castable face and the server honors active_face. Any failure, or a dismissed popup,
+  // plays the front face.
   const offerFaces = useCallback(
     async (source: SeatDragSource, params: MoveCardParams, anchor: { x: number; y: number }): Promise<boolean> => {
       const state = store.getState();
       if (!gameId || !supportsActiveFace(games.Selectors.getGame(state, gameId)?.info.rulesCapabilities)) {
         return false;
       }
-      const cardId = faceChoiceCardId(params, ZoneName.HAND, [ZoneName.STACK, ZoneName.TABLE]);
+      const fromGrave = source.zone === 'graveyard';
+      const zoneName = fromGrave ? ZoneName.GRAVE : ZoneName.HAND;
+      const cardId = faceChoiceCardId(params, zoneName, fromGrave ? [ZoneName.STACK] : [ZoneName.STACK, ZoneName.TABLE]);
       const name = cardId == null
         ? undefined
-        : games.Selectors.getZone(state, gameId, params.startPlayerId, ZoneName.HAND)?.byId[cardId]?.name;
+        : games.Selectors.getZone(state, gameId, params.startPlayerId, zoneName)?.byId[cardId]?.name;
       if (!name) {
         return false;
       }
-      let faces: string[];
+      let faces: { name: string; asSpell: boolean }[];
       try {
-        faces = castableFaceNames(await lookupCard(name));
+        const meta = await lookupCard(name);
+        faces = (fromGrave ? graveCastFaceNames(meta) : castableFaceNames(meta))
+          .map((face) => ({ name: face, asSpell: isSpellFace(meta, face, name) }));
       } catch {
         return false;
       }
@@ -182,19 +203,19 @@ export function useGameDnd({
         return false;
       }
       let settled = false;
-      const settle = (face?: string) => {
+      const settle = (face?: { name: string; asSpell: boolean }) => {
         if (settled) {
           return;
         }
         settled = true;
         setFaceChooser(null);
-        sendMove(source, face ? withActiveFace(params, face) : params);
+        sendMove(source, face ? moveAsFace(params, { activeFace: face.name, asLand: false, asSpell: face.asSpell }) : params);
       };
       setFaceChooser({
         label: name,
         anchor,
         dismiss: () => settle(),
-        items: faces.map((face) => ({ label: face, onClick: () => settle(face) })),
+        items: faces.map((face) => ({ label: face.name, onClick: () => settle(face) })),
       });
       return true;
     },
@@ -211,14 +232,21 @@ export function useGameDnd({
           const zone = games.Selectors.getZone(state, gameId, source.seatPlayerId, ZoneName.DECK);
           if (isStaleLibraryPick(zone, source.cards)) {
             if (source.seatPlayerId === games.Selectors.getLocalPlayerId(state, gameId)) {
-              refreshLibraryView(webClient.request.game.dumpZone, gameId, source.seatPlayerId, zone);
+              refreshLibraryView(
+                webClient.request.game.dumpZone,
+                gameId,
+                source.seatPlayerId,
+                zone,
+                reportLibraryViewFailure,
+              );
             }
             clearSelection?.();
             return;
           }
         }
         const plan = planSeatMove(source, target, { judge: isJudge, playToStack });
-        const single = anchor && source.zone === 'hand' && plan.length === 1 ? plan[0] : undefined;
+        const mayChooseFace = source.zone === 'hand' || (source.zone === 'graveyard' && target.zone === 'stack');
+        const single = anchor && mayChooseFace && plan.length === 1 ? plan[0] : undefined;
         if (single) {
           void offerFaces(source, single, anchor).then((offered) => {
             if (!offered) {
@@ -233,7 +261,18 @@ export function useGameDnd({
       }
       clearSelection?.();
     },
-    [gameId, moveCard, clearSelection, isJudge, playToStack, offerFaces, sendMove, store, webClient],
+    [
+      gameId,
+      moveCard,
+      clearSelection,
+      isJudge,
+      playToStack,
+      offerFaces,
+      sendMove,
+      store,
+      webClient,
+      reportLibraryViewFailure,
+    ],
   );
 
   const handleSeatDragEnd = useCallback(
@@ -255,17 +294,21 @@ export function useGameDnd({
     [moveSeatCards, clearSelection],
   );
 
-  const handleDragCancel = useCallback(() => setActiveSeatDrag(null), []);
+  const handleDragCancel = useCallback(() => {
+    endDragEscape();
+    setActiveSeatDrag(null);
+  }, [endDragEscape]);
 
   const handleDragEnd = useCallback(
     (event: DragEndEvent) => {
+      endDragEscape();
       noteCardDrop();
       const seatSource = event.active.data.current;
       if (isSeatDragSource(seatSource)) {
         handleSeatDragEnd(event, { ...seatSource });
       }
     },
-    [handleSeatDragEnd],
+    [handleSeatDragEnd, endDragEscape],
   );
 
   return { handleDragStart, handleDragEnd, handleDragCancel, collisionDetection, activeSeatDrag, moveSeatCards, faceChooser };

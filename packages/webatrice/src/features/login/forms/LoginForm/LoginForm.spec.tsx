@@ -1,4 +1,4 @@
-import { fireEvent, waitFor } from '@testing-library/react';
+import { act, fireEvent, waitFor } from '@testing-library/react';
 
 import { renderWithProviders, createMockWebClient, disconnectedState } from '../../../../__test-utils__';
 import { makeSettingsHook, makeSettings } from '../../../../hooks/__mocks__/useSettings';
@@ -307,5 +307,36 @@ describe('LoginForm — state-aware sign-in button', () => {
     fireEvent.change(getByLabelText('Common.label.username'), { target: { value: 'tester' } });
     fireEvent.click(getByRole('button', { name: 'LoginForm.label.login' }));
     await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ userName: 'tester', password: '' })));
+  });
+
+  test('offers guest play that logs in with a blank password and no saved credentials', async () => {
+    const onSubmit = vi.fn();
+    const { getByLabelText, getByRole, getByText } = renderIn({ testConnectionStatus: 'success' }, { onSubmit });
+    expect(getByText('LoginForm.label.playAsGuestHint')).toBeVisible();
+    fireEvent.change(getByLabelText('Common.label.username'), { target: { value: 'visitor' } });
+    fireEvent.change(getByLabelText('Common.label.password'), { target: { value: 'typed-by-mistake' } });
+    fireEvent.click(getByRole('button', { name: 'LoginForm.label.playAsGuest' }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({
+      userName: 'visitor', password: '', remember: false, guest: true,
+    })));
+  });
+
+  test('guest play still needs a username', async () => {
+    const onSubmit = vi.fn();
+    const { getByRole } = renderIn({ testConnectionStatus: 'success' }, { onSubmit });
+    await act(async () => {
+      fireEvent.click(getByRole('button', { name: 'LoginForm.label.playAsGuest' }));
+    });
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  test('guest play waits for the server test like sign-in', () => {
+    const { getByRole } = renderIn({ testConnectionStatus: 'testing' });
+    expect(getByRole('button', { name: 'LoginForm.label.playAsGuest' })).toBeDisabled();
+  });
+
+  test('hides guest play where the server only accepts registered accounts', () => {
+    const { queryByRole } = renderIn({ testConnectionStatus: 'success' }, { passwordRequired: true });
+    expect(queryByRole('button', { name: 'LoginForm.label.playAsGuest' })).toBeNull();
   });
 });

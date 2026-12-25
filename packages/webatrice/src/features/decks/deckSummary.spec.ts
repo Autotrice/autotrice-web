@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next';
 
-import { artPackIndex, peekArtPacks } from '@app/services';
+import { PENDING_CARD_IMAGE_URL, artPackIndex, peekArtPacks, rememberNameImage, resetNameImagesForTests } from '@app/services';
 import type { ParsedDeck } from '@app/types';
 
 vi.mock('@app/services', async (importOriginal) => ({
@@ -92,6 +92,20 @@ describe('summariesEqual', () => {
 });
 
 describe('deckArtUrl', () => {
+  const ID = '5aeebaf5-8c7d-4636-9e82-8c27447861f7';
+  const crop = `https://cards.scryfall.io/art_crop/front/${ID[0]}/${ID[1]}/${ID}.jpg`;
+  beforeEach(() => {
+    resetNameImagesForTests();
+    for (const name of ['Saruman', 'Sol Ring', 'Atraxa, Grand Unifier']) {
+      rememberNameImage(name, ID);
+    }
+  });
+  afterEach(() => resetNameImagesForTests());
+
+  it('is the placeholder for a name that has no id yet', () => {
+    expect(deckArtUrl({ bannerCard: 'Unknown Card' })).toBe(PENDING_CARD_IMAGE_URL);
+  });
+
   it('shows an art pack printing\'s art for a pinned banner or commander, and the name when no pack knows it', () => {
     const url = 'https://play.example/art-packs/osrs/saruman.jpg';
     vi.mocked(peekArtPacks).mockReturnValue(artPackIndex([{ images: new Map([['osrs-saruman', url]]), printings: [] }]));
@@ -99,20 +113,20 @@ describe('deckArtUrl', () => {
     expect(deckArtUrl({ commanderScryfallId: 'osrs-saruman', commanderName: 'Saruman of Many Colors' })).toBe(url);
     vi.mocked(peekArtPacks).mockReturnValue(undefined);
     expect(deckArtUrl({ commanderScryfallId: 'osrs-saruman', commanderName: 'Saruman' }))
-      .toBe('https://api.scryfall.com/cards/named?exact=Saruman&format=image&version=art_crop');
+      .toBe(crop);
   });
 
   it('prefers the banner card, then the commander printing, then the commander name', () => {
     expect(deckArtUrl({ bannerCard: ' Sol Ring ', commanderScryfallId: 'id' }))
-      .toBe('https://api.scryfall.com/cards/named?exact=Sol%20Ring&format=image&version=art_crop');
+      .toBe(crop);
     expect(deckArtUrl({ commanderScryfallId: 'a7a40000-0000-4000-8000-0000000000aa', commanderName: 'Atraxa' }))
-      .toBe('https://api.scryfall.com/cards/a7a40000-0000-4000-8000-0000000000aa?format=image&version=art_crop');
+      .toBe('https://cards.scryfall.io/art_crop/front/a/7/a7a40000-0000-4000-8000-0000000000aa.jpg');
     expect(deckArtUrl({ commanderName: 'Atraxa, Grand Unifier' }))
-      .toBe('https://api.scryfall.com/cards/named?exact=Atraxa%2C%20Grand%20Unifier&format=image&version=art_crop');
+      .toBe(crop);
     expect(deckArtUrl({ bannerCard: 'Sol Ring', bannerCardProviderId: '0afa0e33-4804-4b00-b625-c2d6b61090fc' }))
-      .toBe('https://api.scryfall.com/cards/0afa0e33-4804-4b00-b625-c2d6b61090fc?format=image&version=art_crop');
+      .toBe('https://cards.scryfall.io/art_crop/front/0/a/0afa0e33-4804-4b00-b625-c2d6b61090fc.jpg');
     expect(deckArtUrl({ bannerCard: 'Sol Ring', bannerCardProviderId: 'not-a-uuid' }))
-      .toBe('https://api.scryfall.com/cards/named?exact=Sol%20Ring&format=image&version=art_crop');
+      .toBe(crop);
     expect(deckArtUrl({ bannerCard: '  ' })).toBeNull();
     expect(deckArtUrl(undefined)).toBeNull();
   });

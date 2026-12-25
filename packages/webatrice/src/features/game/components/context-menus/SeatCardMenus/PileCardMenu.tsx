@@ -3,18 +3,30 @@ import { ZoneName, type ZoneNameValue } from '@autotrice/sockatrice';
 import { games } from '@autotrice/data';
 import { useAppSelector } from '@app/store';
 import { usePushToast } from '@app/components';
+import { abilityTextInWords } from '@app/utils';
 import { useTranslation } from 'react-i18next';
 import { AlertTriangle } from 'lucide-react';
 
+import { isTargetingStackLocked, useIsTargetingStackLocked } from '../../../hooks/boardInteractionMode';
 import { makeCardKey } from '../../../utils/CardRegistry/CardRegistryContext';
 import { useActivateAbilityCommands } from '../../ui/GameBoardCell/useActivateAbilityCommands';
 import { useGameId } from '../../ui/GameIdContext';
 import { useGameReadOnly } from '../../ui/GameReadOnlyContext';
+import { faceDownCloneSource } from '../../ui/PlayerBoard/battlefieldSelectionOps';
 import { usePlayerSeatContext } from '../../ui/PlayerBoard/PlayerSeatContext';
+import { graveCastFaceNames, supportsActiveFace } from '../CardContextMenu/castFaces';
 import { ContextMenuPopup, type ContextMenuItem } from '../ContextMenu/ContextMenu';
-import { graveCastAbilities } from './graveCastEntries';
+import { graveCastAbilities, type GraveCastAbility } from './graveCastEntries';
 import { costHasXMana } from './useActivateEntries';
 import { abilitiesForZone, useCardSupportAbilities } from './useCardSupportAbilities';
+
+// Literal keys so the i18n checker sees each domain; the helper also reports the key.
+const GRAVE_CAST_LABEL_KEYS: Record<GraveCastAbility['kind'], GraveCastAbility['labelKey']> = {
+  flashback: 'CardMenu.castFlashback',
+  escape: 'CardMenu.castEscape',
+  harmonize: 'CardMenu.castHarmonize',
+  mayhem: 'CardMenu.castMayhem',
+};
 
 export default function PileCardMenu() {
   const { t } = useTranslation();
@@ -36,10 +48,14 @@ export default function PileCardMenu() {
   } = usePlayerSeatContext();
   const gameId = useGameId();
   const readOnly = useGameReadOnly();
+  const targetingLocked = useIsTargetingStackLocked(gameId);
   const pushToast = usePushToast();
   const activateAbilityCommands = useActivateAbilityCommands(gameId);
   const automateCardEffects = useAppSelector((state) =>
     gameId != null ? games.Selectors.getGame(state, gameId)?.info.automateCardEffects ?? false : false,
+  );
+  const rulesCapabilities = useAppSelector((state) =>
+    gameId != null ? games.Selectors.getGame(state, gameId)?.info.rulesCapabilities : undefined,
   );
   // Grave/exile activations belong to the local player's own face-up card, queried by name: the
   // card-id shortcut is only for the asker's hand, never a pile.
@@ -108,11 +124,18 @@ export default function PileCardMenu() {
               .filter((ability) => ability.automated && !costHasXMana(ability.cost))
               .map((ability) => {
                 const unearth = /^unearth\b/i.test(ability.text.trim());
+                const lockProps = targetingLocked && !ability.isManaAbility
+                  ? { disabled: true, disabledReason: t('CardMenu.targetingLocked') }
+                  : {};
                 return {
                   label: t('CardMenu.activateAbility', {
-                    text: ability.text || ability.cost || String(ability.index),
+                    text: abilityTextInWords(ability, t, pileCardMenu.cardName) || String(ability.index),
                   }),
+                  ...lockProps,
                   onClick: () => {
+                    if (!ability.isManaAbility && isTargetingStackLocked(gameId)) {
+                      return;
+                    }
                     activateAbilityCommands.activateAbility({
                       cardId: cardIdNum,
                       abilityIndex: ability.index,
@@ -141,20 +164,32 @@ export default function PileCardMenu() {
               });
           })()
           : [];
-        // Flashback and Escape are casts, not activations (the server casts them by moving the card
-        // from the graveyard to the stack), so each entry sends the same plain move as Move to ->
-        // Stack: no pay_cost, ability index or unearth. Only the local player's own face-up
-        // graveyard card is offered them.
+        // Flashback, Escape, Harmonize and Mayhem are casts, not activations (the server casts them
+        // by moving the card from the graveyard to the stack), so each entry sends the same plain
+        // move as Move to -> Stack: no pay_cost, ability index or unearth. Only the local player's
+        // own face-up graveyard card is offered them, and the keyword casts only with automation on.
+        // A card with several castable faces (Adventure, split, modal) also gets one entry per face, and that move
+        // names the face: without one the server reads the spell as the card's front face.
+        const graveCastItem = (label: string, activeFace?: string): ContextMenuItem => ({
+          label,
+          ...(targetingLocked ? { disabled: true, disabledReason: t('CardMenu.targetingLocked') } : {}),
+          onClick: () => {
+            if (isTargetingStackLocked(gameId)) {
+              return;
+            }
+            const card = activeFace ? { id: cardIdNum, activeFace } : cardIdNum;
+            zoneCommands.moveCards(ZoneName.GRAVE, [card], { zone: ZoneName.STACK });
+            close();
+          },
+        });
         const graveCastItems: ContextMenuItem[] = numeric && zoneCommands && pileZone === 'grave'
           && isSelf && !readOnly && pileCard && !pileCard.faceDown
-          ? graveCastAbilities(pileCardText).map((ability) => ({
-            // Literal keys so the i18n checker sees each domain; the helper also reports the key.
-            label: ability.kind === 'flashback' ? t('CardMenu.castFlashback') : t('CardMenu.castEscape'),
-            onClick: () => {
-              zoneCommands.moveCards(ZoneName.GRAVE, [cardIdNum], { zone: ZoneName.STACK });
-              close();
-            },
-          }))
+          ? [
+            ...(automateCardEffects ? graveCastAbilities(pileCardText) : [])
+              .map((ability) => graveCastItem(t(GRAVE_CAST_LABEL_KEYS[ability.kind]))),
+            ...(supportsActiveFace(rulesCapabilities) ? graveCastFaceNames(cardMetaByName.get(pileCard.name)) : [])
+              .map((name) => graveCastItem(t('CardMenu.playFlipside', { name }), name)),
+          ]
           : [];
         const items: ContextMenuItem[] = [
           ...graveCastItems,
@@ -194,7 +229,8 @@ export default function PileCardMenu() {
                 for (const id of cloneIds) {
                   const pileCard = pileCards.find((pc) => pc.id === id);
                   if (pileCard) {
-                    cardCommands.clone({
+                    // A face-down card's copy is a nameless face-down 2/2; never send the hidden card (#644).
+                    cardCommands.clone(pileCard.faceDown ? faceDownCloneSource(0) : {
                       name: pileCard.name,
                       providerId: pileCard.scryfallId,
                       color: '',

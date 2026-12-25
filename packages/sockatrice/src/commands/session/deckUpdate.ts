@@ -4,6 +4,7 @@ import type { CommandFailure } from '../../types/CommandFailure';
 
 import { Command_DeckUpload_ext, Command_DeckUploadSchema, Response_DeckUpload_ext } from '../../generated';
 import { deckUploadedItem } from './deckUploadedItem';
+import { localDeckUpdate } from './localDecks';
 
 export function deckUpdate(
   deckId: number,
@@ -12,6 +13,11 @@ export function deckUpdate(
   colorIdentity?: string,
   onSettled?: (error: { responseCode: number; failure?: CommandFailure } | null) => void,
 ): void {
+  const local = WebClient.instance.localDecks;
+  if (local) {
+    void localDeckUpdate(local, deckId, deckList, colorIdentity, onSettled);
+    return;
+  }
   WebClient.instance.protobuf.sendSessionCommand(
     Command_DeckUpload_ext,
     create(Command_DeckUploadSchema, { deckId, deckList, isPublic, colorIdentity }),

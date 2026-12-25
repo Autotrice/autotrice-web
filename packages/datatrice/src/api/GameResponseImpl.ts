@@ -13,6 +13,9 @@ import {
   Event_FlipCard,
   Event_GameLogNotice_NoticeType,
   Event_GameStateChanged,
+  Event_RewindApprovalAsked,
+  Event_RewindRequested,
+  Event_RewindResolved,
   Event_MoveCard,
   Event_RevealCards,
   Event_RollDie,
@@ -26,6 +29,7 @@ import {
   ServerInfo_Game,
   ServerInfo_PlayerProperties,
   ServerInfo_Prompt,
+  ServerInfo_ResolveHistoryEntry,
   Event_MatchScore,
   Event_PrereleasePairings,
   Event_PrereleaseStandings,
@@ -35,6 +39,7 @@ import {
 import type { WebsocketTypes } from '@autotrice/sockatrice/types';
 
 import { Actions as GameActions } from '../store/games/game.actions';
+import { resolveHistoryFrom } from '../store/games/game.reducer.helpers';
 
 export class GameResponseImpl implements WebsocketTypes.IGameResponse {
   constructor(private store: Store) {}
@@ -53,6 +58,10 @@ export class GameResponseImpl implements WebsocketTypes.IGameResponse {
 
   playerLeft(gameId: number, playerId: number, reason: number): void {
     this.store.dispatch(GameActions.playerLeft({ gameId, playerId, reason, timeReceived: Date.now() }));
+  }
+
+  actingPlayerChanged(gameId: number, playerId: number | undefined): void {
+    this.store.dispatch(GameActions.actingPlayerChanged({ gameId, playerId }));
   }
 
   playerPropertiesChanged(gameId: number, playerId: number, properties: ServerInfo_PlayerProperties, isDeckSelect?: boolean): void {
@@ -83,8 +92,13 @@ export class GameResponseImpl implements WebsocketTypes.IGameResponse {
     this.store.dispatch(GameActions.gameSay({ gameId, playerId, message, timeReceived }));
   }
 
-  cardMoved(gameId: number, playerId: number, data: Event_MoveCard, isUndoDraw?: boolean): void {
-    this.store.dispatch(GameActions.cardMoved({ gameId, playerId, data, isUndoDraw }));
+  cardMoved(
+    gameId: number,
+    playerId: number,
+    data: Event_MoveCard,
+    context?: { isUndoDraw?: boolean; isMulligan?: boolean },
+  ): void {
+    this.store.dispatch(GameActions.cardMoved({ gameId, playerId, data, ...context }));
   }
 
   cardFlipped(gameId: number, playerId: number, data: Event_FlipCard): void {
@@ -142,8 +156,8 @@ export class GameResponseImpl implements WebsocketTypes.IGameResponse {
     this.store.dispatch(GameActions.counterDeleted({ gameId, playerId, data }));
   }
 
-  cardsDrawn(gameId: number, playerId: number, data: Event_DrawCards): void {
-    this.store.dispatch(GameActions.cardsDrawn({ gameId, playerId, data }));
+  cardsDrawn(gameId: number, playerId: number, data: Event_DrawCards, isMulligan?: boolean): void {
+    this.store.dispatch(GameActions.cardsDrawn({ gameId, playerId, data, isMulligan }));
   }
 
   cardsRevealed(gameId: number, playerId: number, data: Event_RevealCards, replayOptions?: WebsocketTypes.ReplayEventOptions): void {
@@ -154,8 +168,8 @@ export class GameResponseImpl implements WebsocketTypes.IGameResponse {
     this.store.dispatch(GameActions.zoneViewRevealed({ gameId, playerId, zoneName, cards, isReversed }));
   }
 
-  zoneShuffled(gameId: number, playerId: number, data: Event_Shuffle): void {
-    this.store.dispatch(GameActions.zoneShuffled({ gameId, playerId, data }));
+  zoneShuffled(gameId: number, playerId: number, data: Event_Shuffle, isMulligan?: boolean): void {
+    this.store.dispatch(GameActions.zoneShuffled({ gameId, playerId, data, isMulligan }));
   }
 
   dieRolled(gameId: number, playerId: number, data: Event_RollDie): void {
@@ -220,6 +234,10 @@ export class GameResponseImpl implements WebsocketTypes.IGameResponse {
     this.store.dispatch(GameActions.stackOrderChanged({ gameId, stackOrder }));
   }
 
+  resolveHistoryChanged(gameId: number, entries: readonly ServerInfo_ResolveHistoryEntry[]): void {
+    this.store.dispatch(GameActions.resolveHistoryChanged({ gameId, entries: resolveHistoryFrom(entries) }));
+  }
+
   prereleasePairings(gameId: number, pairings: Event_PrereleasePairings): void {
     this.store.dispatch(GameActions.prereleasePairings({ gameId, pairings }));
   }
@@ -258,6 +276,18 @@ export class GameResponseImpl implements WebsocketTypes.IGameResponse {
 
   promptClosed(gameId: number, promptId: number): void {
     this.store.dispatch(GameActions.serverPromptClosed({ gameId, promptId }));
+  }
+
+  rewindRequested(gameId: number, data: Event_RewindRequested): void {
+    this.store.dispatch(GameActions.rewindRequested({ gameId, data }));
+  }
+
+  rewindApprovalAsked(gameId: number, data: Event_RewindApprovalAsked): void {
+    this.store.dispatch(GameActions.rewindApprovalAsked({ gameId, data }));
+  }
+
+  rewindResolved(gameId: number, data: Event_RewindResolved): void {
+    this.store.dispatch(GameActions.rewindResolved({ gameId, data }));
   }
 
   replayGameLoaded(gameId: number, gameInfo: ServerInfo_Game): void {

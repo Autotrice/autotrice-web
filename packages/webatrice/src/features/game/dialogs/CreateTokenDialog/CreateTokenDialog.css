@@ -1,7 +1,9 @@
 .create-token-dialog__body {
   display: flex;
   gap: 24px;
-  min-width: min(720px, 100%);
+  /* 720px, or the viewport less the dialog's margins and border on a narrow screen. A percentage would
+     resolve against the shrink-to-fit dialog paper and let the body collapse to its content (#629). */
+  min-width: min(720px, calc(100vw - 66px));
   min-height: 420px;
 }
 
@@ -42,7 +44,8 @@
   min-width: 320px;
 }
 
-@media (max-width: 767px) {
+/* Up to just past a portrait tablet (768px), where 720px plus the dialog margins would scroll sideways. */
+@media (max-width: 800px) {
   .create-token-dialog__body {
     flex-direction: column;
   }

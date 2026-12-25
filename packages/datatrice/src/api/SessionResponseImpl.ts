@@ -73,8 +73,16 @@ export class SessionResponseImpl implements WebsocketTypes.ISessionResponse {
     this.store.dispatch(ServerActions.connectUnreachable());
   }
 
-  testConnectionSuccessful(supportsHashedPassword: boolean): void {
-    this.store.dispatch(ServerActions.testConnectionSuccessful({ supportsHashedPassword }));
+  testConnectionSuccessful(supportsHashedPassword: boolean, serverIcon?: WebsocketTypes.ProbedServerIcon): void {
+    const icon = serverIcon
+      ? {
+        hash: serverIcon.hash,
+        ...(serverIcon.image?.length || serverIcon.url
+          ? { dataUrl: serverIcon.image?.length ? pngBytesToDataUrl(serverIcon.image) : (serverIcon.url ?? '') }
+          : {}),
+      }
+      : undefined;
+    this.store.dispatch(ServerActions.testConnectionSuccessful({ supportsHashedPassword, serverIcon: icon }));
   }
 
   testConnectionFailed(): void {
@@ -115,6 +123,7 @@ export class SessionResponseImpl implements WebsocketTypes.ISessionResponse {
     serverIconHash?: string,
     supportsPlaymatArt?: boolean,
     artPacksUrl?: string,
+    supportsTestPlayers?: boolean,
   ): void {
     this.store.dispatch(
       ServerActions.updateInfo({
@@ -128,6 +137,7 @@ export class SessionResponseImpl implements WebsocketTypes.ISessionResponse {
           serverIconHash,
           supportsPlaymatArt,
           artPacksUrl,
+          supportsTestPlayers,
         },
       }),
     );

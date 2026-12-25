@@ -3,10 +3,9 @@ import { useTranslation } from 'react-i18next';
 import { Link, Navigate } from 'react-router-dom';
 import { Bug, Film, UserPlus } from 'lucide-react';
 
-import { Button, LanguageDropdown } from '@app/components';
+import { AppLogo, Button, LanguageDropdown } from '@app/components';
 import { DebugLogDialog } from '@app/dialogs';
-import { useDocumentTitle, useVersion } from '@app/hooks';
-import { Images } from '@app/images';
+import { formatVersion, shortCommit, useBuildInfo, useDocumentTitle } from '@app/hooks';
 import { Layout } from '@app/feature-wrappers/layout';
 import { useKnownHosts } from '@app/feature-widgets/known-hosts';
 import { RouteEnum } from '@app/types';
@@ -16,7 +15,7 @@ import RequestPasswordResetDialog from './dialogs/RequestPasswordResetDialog/Req
 import ResetPasswordDialog from './dialogs/ResetPasswordDialog/ResetPasswordDialog';
 import AccountActivationDialog from './dialogs/AccountActivationDialog/AccountActivationDialog';
 import LoginForm from './forms/LoginForm/LoginForm';
-import { shortVersion } from './shortVersion';
+import { SiteLinks } from '@app/feature-widgets/site-links';
 import { useLogin } from './useLogin';
 import { useStartupDestination } from './startupDestination';
 
@@ -88,7 +87,8 @@ const Login = () => {
     closeActivateAccountDialog,
   } = useLogin();
   const destination = useStartupDestination(isConnected);
-  const version = useVersion();
+  const buildInfo = useBuildInfo();
+  const version = formatVersion(buildInfo) ?? shortCommit(buildInfo?.commit ?? null);
   const knownHosts = useKnownHosts();
   const serverName = knownHosts.value?.selectedHost?.name;
   const [debugLogOpen, setDebugLogOpen] = useState(false);
@@ -108,7 +108,7 @@ const Login = () => {
             )}
           >
             <div className="flex items-center gap-3">
-              <img src={Images.Logo} alt="" className="h-10 w-10 rounded-ui" />
+              <AppLogo className="h-10 w-10 rounded-ui" />
               <span className="font-display text-[24px] font-semibold tracking-tight text-text-primary">
                 {t('Login.header.brand')}
               </span>
@@ -219,11 +219,15 @@ const Login = () => {
                 {t('Login.footer.reportSubmissions')}
               </Link>
               {version && (
-                <span className="ml-auto tabular-nums" title={version}>
-                  {t('Login.footer.version', { version: shortVersion(version) })}
+                <span className="ml-auto tabular-nums" title={buildInfo?.commit ?? undefined}>
+                  {t('Login.footer.version', { version })}
                 </span>
               )}
             </footer>
+            <p className="max-w-prose text-[11px] leading-snug text-text-muted">
+              {t('Login.legal.fanContent')} {t('Login.legal.unofficial')}
+            </p>
+            <SiteLinks />
           </div>
         </div>
 

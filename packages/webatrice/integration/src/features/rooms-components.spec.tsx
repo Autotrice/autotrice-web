@@ -50,6 +50,7 @@ describe('Rooms components (integration)', () => {
       <CreateGameDialog
         isOpen
         gametypeMap={{}}
+        partyRulesets={[]}
         onCancel={vi.fn()}
         onSubmit={vi.fn()}
       />,

@@ -2,11 +2,32 @@ import { vi } from 'vitest';
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Phase } from '@autotrice/data';
+import { PREFERENCE_DEFAULTS } from '@app/types';
 
 import { createMockWebClient, renderWithProviders } from '../../../../__test-utils__';
 import { buildSeatGameState } from '../../__test-utils__/seatFixtures';
 import { LONG_PRESS_MS } from '../../hooks/useLongPress';
+import { makeSettingsHook } from '../../../../hooks/__mocks__/useSettings';
+import { usePreferences, useSettings } from '../../../../hooks/useSettings';
 import PhaseTrack from './PhaseTrack';
+
+const hoisted = vi.hoisted(() => ({ pushToast: vi.fn() }));
+
+vi.mock('@app/components', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@app/components')>()),
+  usePushToast: () => hoisted.pushToast,
+}));
+vi.mock('../../../../hooks/useSettings');
+
+const update = vi.fn().mockResolvedValue(undefined);
+function savedMask(phaseStopsMask: number | null) {
+  vi.mocked(usePreferences).mockReturnValue({ ...PREFERENCE_DEFAULTS, phaseStopsMask });
+}
+beforeEach(() => {
+  update.mockClear();
+  savedMask(null);
+  vi.mocked(useSettings).mockReturnValue(makeSettingsHook({ update }));
+});
 
 function renderTrack({
   activePlayerId = 1,
@@ -154,7 +175,14 @@ describe('PhaseTrack', () => {
     const { track } = renderTrack();
     const label = (name: string) => within(within(track).getByRole('button', { name })).getByText(name);
     expect(label('Upkeep')).not.toHaveClass('hidden');
-    expect(label('Draw')).toHaveClass('hidden');
+    expect(label('Draw')).toHaveClass('hidden', 'coarse:[@media(min-width:1280px)]:inline');
+  });
+
+  it('uses the wider coarse viewport breakpoint for non-current combat phase labels', () => {
+    const { track } = renderTrack({ activePhase: Phase.DeclareAttackers });
+    const label = (name: string) => within(within(track).getByRole('button', { name })).getByText(name);
+    expect(label('Attack')).not.toHaveClass('hidden');
+    expect(label('Block')).toHaveClass('hidden', 'coarse:[@media(min-width:1536px)]:inline');
   });
 
   it('changes phase from the keyboard', async () => {
@@ -214,14 +242,42 @@ describe('PhaseTrack', () => {
     it('turns a stop off and rolls the toggle back when the server refuses', async () => {
       const user = userEvent.setup();
       const { game, track } = renderTrack({ phaseStops: 1 << Phase.Draw });
+      hoisted.pushToast.mockClear();
       const draw = track.querySelector(`[data-stop-phase="${Phase.Draw}"]`)!;
       await user.click(draw);
       expect(game.setPhaseStops).toHaveBeenCalledWith(1, { phaseMask: 0 }, expect.anything());
       expect(draw).toHaveAttribute('aria-pressed', 'false');
       await act(async () => {
-        vi.mocked(game.setPhaseStops).mock.calls[0][2]?.onError?.(1, {} as never);
+        vi.mocked(game.setPhaseStops).mock.calls[0][2]?.onError?.(8, {} as never);
       });
       expect(track.querySelector(`[data-stop-phase="${Phase.Draw}"]`)).toHaveAttribute('aria-pressed', 'true');
+      expect(hoisted.pushToast).toHaveBeenCalledTimes(1);
+      expect(hoisted.pushToast).toHaveBeenCalledWith(expect.any(String), { severity: 'error', sessionScoped: true });
+    });
+
+    it('saves the mask once the server accepts it, and not before', async () => {
+      const user = userEvent.setup();
+      const { game, track } = renderTrack({ phaseStops: 0 });
+      await user.click(track.querySelector(`[data-stop-phase="${Phase.Draw}"]`)!);
+      expect(update).not.toHaveBeenCalled();
+      await act(async () => {
+        vi.mocked(game.setPhaseStops).mock.calls[0][2]?.onSuccess?.();
+      });
+      expect(update).toHaveBeenCalledWith({ phaseStopsMask: 1 << Phase.Draw });
+    });
+
+    it('sends the saved mask when the game is joined and the server has none', async () => {
+      savedMask(1 << Phase.Upkeep);
+      const { game, track } = renderTrack({ phaseStops: 0 });
+      expect(game.setPhaseStops).toHaveBeenCalledWith(1, { phaseMask: 1 << Phase.Upkeep }, expect.anything());
+      expect(track.querySelector(`[data-stop-phase="${Phase.Upkeep}"]`)).toHaveAttribute('aria-pressed', 'true');
+      expect(game.setPhaseStops).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not resend a saved mask the server already has', async () => {
+      savedMask(1 << Phase.Draw);
+      const { game } = renderTrack({ phaseStops: 1 << Phase.Draw });
+      expect(game.setPhaseStops).not.toHaveBeenCalled();
     });
 
     it('lets a player who is not the active player set stops', async () => {

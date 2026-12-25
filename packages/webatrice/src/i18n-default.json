@@ -16,7 +16,6 @@
       "password": "Password",
       "passwordAgain": "Password Again",
       "port": "Port",
-      "realName": "Real Name",
       "saveChanges": "Save Changes",
       "token": "Token",
       "username": "Username",
@@ -339,7 +338,7 @@
     "returnToLobby": "Return to lobby",
     "chunk": {
       "title": "A new version is available",
-      "message": "Reload to get the latest version of Webatrice and open this page.",
+      "message": "Reload to get the latest version of Autotrice and open this page.",
       "reload": "Reload"
     },
     "route": {
@@ -483,6 +482,10 @@
       "hours": "{count}h ago"
     }
   },
+  "PlaymatCredit": {
+    "withArtist": "Art: {artist} · © Wizards of the Coast",
+    "copyright": "© Wizards of the Coast"
+  },
   "PlaymatUpload": {
     "title": "Upload custom playmat",
     "nameLabel": "Playmat name",
@@ -523,7 +526,7 @@
     }
   },
   "StartupTips": {
-    "title": "Welcome to Webatrice",
+    "title": "Welcome to Autotrice",
     "tip": {
       "contextMenu": "Right-click a card (or press and hold on touch) for its menu.",
       "dragCard": "Drag a card to play it, or onto a target to aim it.",
@@ -694,6 +697,17 @@
       "failed": "The server could not save the report. Try again later, or use the GitHub issue form.",
       "github": "This server is not taking bug reports. Use the GitHub issue form instead."
     }
+  },
+  "ArenaEventNotice": {
+    "active": "{set} {format, select, draft {draft} sealed {sealed} cube {cube} other {event}} is running on MTG Arena until {date}.",
+    "upcoming": "{set} {format, select, draft {draft} sealed {sealed} cube {cube} other {event}} starts on MTG Arena on {date}.",
+    "link": "Play on Arena",
+    "linkHint": "Wizards of the Coast's announcement of {name} (opens in a new tab)",
+    "dismiss": "Dismiss this note"
+  },
+  "LocalPrereleaseLink": {
+    "label": "Find a prerelease at a local store",
+    "hint": "Wizards of the Coast's store and event locator (opens in a new tab)"
   },
   "CardDatabaseOverview": {
     "summary": "{cards} cards, {sets} sets, {tokens} tokens, {formats} formats loaded.",
@@ -1206,6 +1220,11 @@
       "one": "{actor} draws {count} card.",
       "many": "{actor} draws {count} cards."
     },
+    "mulligan": {
+      "one": "{actor} shuffles their deck and draws a new hand of {number} card.",
+      "many": "{actor} shuffles their deck and draws a new hand of {number} cards.",
+      "noNumber": "{actor} shuffles their deck and draws a new hand."
+    },
     "cardUndoneDraw": {
       "named": "{actor} undoes their last draw ({card}).",
       "unknown": "{actor} undoes their last draw."
@@ -1223,7 +1242,12 @@
       "message": "{actor} has 10 or more poison counters."
     },
     "handSizeExceeded": {
-      "message": "{actor} ends the turn with {count} cards in hand and discards down to 7."
+      "message": "{actor} ends the turn with {count} cards in hand and must discard down to {limit}.",
+      "noLimit": "{actor} ends the turn with {count} cards in hand and must discard down."
+    },
+    "handSizeKept": {
+      "message": "{actor} keeps {count} cards in hand (limit {limit}).",
+      "noLimit": "{actor} keeps {count} cards in hand."
     },
     "gameEndEffect": {
       "loses": "{actor} loses the game (from {card}).",
@@ -1317,6 +1341,10 @@
     "offerGroupStopped": {
       "message": "{card}: {count} resolved, {remaining} still grouped ({reason})",
       "noReason": "{card}: {count} resolved, {remaining} still grouped."
+    },
+    "offersMerged": {
+      "message": "Merged {merged} offers of {card} ({remaining} total).",
+      "one": "Merged {merged} offer of {card} ({remaining} total)."
     },
     "shortcutDone": {
       "one": "Shortcut: {card} ran once: {reason} (one undo takes the whole run back)",
@@ -1525,7 +1553,8 @@
     "player": {
       "unknown": "Unknown player",
       "server": "The server",
-      "number": "Player {id}"
+      "number": "Player {id}",
+      "testPlayer": "{name} [test player]"
     },
     "card": {
       "unknown": "a card",
@@ -1848,6 +1877,22 @@
       "replays.toggleFastForward": "Toggle fast forward"
     }
   },
+  "OfficialMagicLinks": {
+    "title": "Official Magic: The Gathering links",
+    "subtitle": "Autotrice is unofficial. These go to Wizards of the Coast's own sites.",
+    "home": "Magic home",
+    "products": "Products and upcoming releases",
+    "secretLair": "Secret Lair",
+    "storeLocator": "Find a local game store",
+    "upcoming": "Upcoming sets",
+    "upcomingSet": "{name} — {date}"
+  },
+  "SiteLinks": {
+    "label": "Site links",
+    "donate": "Support the server",
+    "donateHint": "Donations cover hosting costs. Nothing is unlocked by donating.",
+    "source": "Source code (GPL)"
+  },
   "UserGamesDialog": {
     "menu": {
       "showGames": "Show this user's games",
@@ -1897,7 +1942,7 @@
   },
   "NavRail": {
     "label": "Main navigation",
-    "home": "Webatrice home",
+    "home": "Autotrice home",
     "place": {
       "play": "Play",
       "decks": "Decks",
@@ -1915,6 +1960,17 @@
       "show": "{count, plural, one {Show # open tab in {place}} other {Show # open tabs in {place}}}",
       "hide": "{count, plural, one {Hide # open tab in {place}} other {Hide # open tabs in {place}}}",
       "unread": "Unread inside"
+    }
+  },
+  "SiteTier": {
+    "badge": {
+      "beta": "Beta",
+      "dev": "Dev"
+    },
+    "label": {
+      "beta": "Beta site: a preview of the next release. The released client is at autotrice.com.",
+      "dev": "Development site: work in progress that may be unstable. The released client is at autotrice.com.",
+      "devBranch": "Development preview of the {branch} branch: may be unstable. The released client is at autotrice.com."
     }
   },
   "TopBar": {
@@ -2236,9 +2292,9 @@
       "reloadConfigHint": "Re-read the server's configuration file.",
       "shutdownServerHint": "Warn everyone and stop the server after a delay.",
       "serverIcon": "Default server icon",
-      "serverIconHint": "Shown in the browser tab and for unloaded cards when a player hasn't set a custom icon.",
+      "serverIconHint": "Shown in the browser tab and for unloaded cards, and as the logo in the app.",
       "serverIconUnsupported": "This server version does not support custom server icons.",
-      "serverIconReset": "Reset to built-in logo",
+      "serverIconReset": "Reset to built-in icon",
       "adminOnly": "Only administrators can use the server functions."
     },
     "moderator": {
@@ -2523,8 +2579,13 @@
     "listError": "Failed to load your decks from the server.",
     "retry": "Retry",
     "moveFailed": "Couldn’t move {name}. The original deck is unchanged.",
-    "uploadFailed": "Couldn’t save {name} to the server.",
+    "uploadFailed": "Couldn’t save {name}.",
     "dismiss": "Dismiss",
+    "guest": {
+      "title": "Your decks are saved in this browser",
+      "body": "You're playing as a guest, so your decks are kept only in this browser on this device. Clearing this site's data deletes them, and they won't follow you to another device or browser. To keep them on the server, download your decks (.cod) first, then register an account and import them there.",
+      "memory": "This browser isn't letting the site store data, so your decks last only until you close this tab. Download your decks (.cod) to keep them."
+    },
     "list": {
       "title": "My Decks",
       "viewMode": "View mode",
@@ -2538,6 +2599,7 @@
       "defaultDeckName": "New Deck",
       "loading": "Loading decks…",
       "emptyTitle": "No decks yet",
+      "emptyBodyGuest": "As a guest, your decks are saved in this browser. Bring your decks over from desktop Cockatrice, paste a list from another site, or start a new one.",
       "emptyBody": "Decks are saved to your account on this server. Bring your decks over from desktop Cockatrice, paste a list from another site, or start a new one.",
       "created": "Created {age}",
       "age": {
@@ -2933,6 +2995,7 @@
       "legal": "Sealed deck: {count} cards, all from your pool",
       "short": "Sealed deck: {count} of at least {min} cards",
       "exact": "Sealed Commander: {count} of exactly {size} cards",
+      "minimum": "Sealed Commander: {count} cards ({min}+)",
       "noCommander": "Sealed Commander: mark exactly one commander",
       "notFromPool": "{count, plural, one {# card isn't} other {# cards aren't}} from your pool, or more copies than you opened"
     }
@@ -3442,7 +3505,7 @@
       "keepBoth": "Keep both",
       "replays": "Import {count, plural, one {# replay} other {# replays}} into this browser",
       "customSets": "Import {count, plural, one {# custom set file} other {# custom set files}} into this browser's card database",
-      "cardDatabase": "Not needed: {files}. Webatrice gets its card data from Scryfall.",
+      "cardDatabase": "Not needed: {files}. Autotrice gets its card data from Scryfall.",
       "import": "{count, plural, =0 {Import} one {Import # deck} other {Import # decks}}",
       "options": "Import options",
       "ignored": "{count, plural, one {# line wasn't read} other {# lines weren't read}}"
@@ -3574,8 +3637,16 @@
     },
     "toast": {
       "kicked": "You were kicked from the game",
-      "closed": "The game was closed by the host"
-    }
+      "closed": "The game was closed by the host",
+      "drew": "Drew {count, plural, one {# card} other {# cards}}",
+      "undoDraw": "Undo draw",
+      "drawUndone": "Undid your last draw",
+      "untappedAll": "Untapped {count, plural, one {# permanent} other {# permanents}}",
+      "undoUntap": "Undo untap",
+      "shuffled": "Shuffled your library",
+      "libraryEmpty": "Library is empty"
+    },
+    "fitBoard": "Fit board"
   },
   "GameErrorBoundary": {
     "title": "The game board hit an unexpected error",
@@ -3641,12 +3712,21 @@
   },
   "ActionRail": {
     "label": "Game actions",
-    "answering": "Answer the prompt",
-    "answeringCard": "Answer the prompt for {card}",
     "moreWaiting": "{count} more waiting",
-    "targetPick": "Choose targets for {card}: {picked} of {min}-{max}",
+    "targetSingle": "Choose a target for {card}",
+    "targetPick": "Choose targets for {card}",
+    "targetPrompt": "{card}: {prompt}",
+    "targetStep": "Step {step} of {total} — {prompt}",
+    "targetBack": "Back",
+    "targetNext": "Next",
+    "targetProgress": "{picked} / {max}",
+    "targetProgressUpTo": "{picked} / up to {max}",
     "targetDone": "Done",
-    "targetSkip": "Skip"
+    "targetClear": "Clear",
+    "targetSkip": "Skip",
+    "offBoardGraveyard": "{count} in Graveyard",
+    "offBoardExile": "{count} in Exile",
+    "offBoardBoth": "{count} in Graveyard / Exile"
   },
   "BoardTray": {
     "label": "Hand tray",
@@ -3656,7 +3736,6 @@
     "handHeading": "Your hand · {count}",
     "sort": "Sort",
     "reveal": "Reveal",
-    "sideboard": "Sideboard",
     "actions": "Quick actions",
     "action": {
       "untapAll": "Untap all",
@@ -3664,7 +3743,10 @@
       "shuffle": "Shuffle",
       "drawN": "Draw N",
       "rollDie": "Roll die",
-      "createToken": "Create token"
+      "createToken": "Create token",
+      "repeatToken": "Repeat token",
+      "repeatTokenWait": "Wait a moment before repeating the token",
+      "repeatTokenNamed": "Repeat {name}"
     }
   },
   "CardPreviewPane": {
@@ -3733,13 +3815,43 @@
       }
     }
   },
+  "CommanderParty": {
+    "summaryOnly": "Summary",
+    "chooseHint": "Pick the party card you play this game. It can't be changed once chosen.",
+    "readOnly": "You are watching: the play aid is read-only for you.",
+    "section": {
+      "myCard": "Your party card",
+      "chooseCard": "Choose your party card",
+      "board": "Play aid",
+      "sharedCounters": "Shared counters",
+      "players": "Players"
+    },
+    "board": {
+      "previous": "Previous space",
+      "next": "Next space",
+      "jump": "Jump to",
+      "setup": "How the play aid is set up",
+      "empty": "No space"
+    },
+    "counter": {
+      "minus": "Remove one from {name}",
+      "plus": "Add one to {name}",
+      "takeAll": "Take all"
+    },
+    "status": {
+      "label": "Status of {player}",
+      "none": "No status"
+    }
+  },
   "GameDock": {
     "label": "Game dock",
     "tabs": "Dock panels",
     "tab": {
       "log": "Chat & log",
       "players": "Players",
-      "spectators": "Spectators"
+      "spectators": "Spectators",
+      "party": "Commander Party",
+      "history": "History"
     },
     "players": "Players",
     "spectating": "Spectating",
@@ -3831,6 +3943,33 @@
     "tally": "Tally",
     "selectedCount": "{count, plural, one {# card selected} other {# cards selected}}"
   },
+  "TestPlayers": {
+    "badge": "Test player",
+    "heading": "Test players (admin)",
+    "hint": "Seat a test player you control, playing one of your decks. Switch seats in game to act for it.",
+    "deck": "Deck",
+    "pickDeck": "Choose a deck…",
+    "decksLoading": "Loading your decks…",
+    "noDecks": "No saved decks",
+    "name": "Name (optional)",
+    "namePlaceholder": "Test player",
+    "add": "Add test player",
+    "remove": "Remove",
+    "full": "Every seat is taken.",
+    "actingAs": "Acting as",
+    "actingAsLabel": "Seat you act as",
+    "yourSeat": "You",
+    "option": "{name} (test player)",
+    "answeringAs": "Answering as {name} (test player)",
+    "error": {
+      "notAllowed": "This server doesn't let you seat test players here.",
+      "deckNotFound": "That deck wasn't found in your deck list.",
+      "nameInvalid": "That name is taken or invalid. Try another.",
+      "gameFull": "Every seat is taken.",
+      "generic": "Couldn't update the test players. Try again."
+    },
+    "removeNamed": "Remove test player {name}"
+  },
   "CommanderStatus": {
     "label": "Commander status",
     "monarch": "Monarch",
@@ -3875,11 +4014,6 @@
     "resolveUndone": "{actor} undid the resolution of {card}.",
     "phaseStop": "{actor} stopped at {phase}."
   },
-  "HandSizeBanner": {
-    "label": "Hand size reminder",
-    "discard": "End step: discard {discardCount, plural, one {1 card} other {# cards}} ({count}/7 in hand)",
-    "dismiss": "Dismiss hand size reminder"
-  },
   "LethalAlertBanner": {
     "label": "Lethal game state alerts",
     "concede": "Concede",
@@ -3923,6 +4057,25 @@
   "ReconnectBanner": {
     "reconnecting": "Connection lost — reconnecting to resume game…"
   },
+  "RewindVoteBanner": {
+    "label": "Rewind request",
+    "waiting": "Waiting for {names} to approve",
+    "secondsLeft": "{count}s",
+    "withdraw": "Withdraw",
+    "asked": "{player} asks to rewind to {target}, undoing {count, plural, one {# action} other {# actions}} of yours",
+    "askedGeneric": "{player} asks to rewind, undoing {count, plural, one {# action} other {# actions}} of yours",
+    "approve": "Approve",
+    "deny": "Deny",
+    "outcome": {
+      "approved": "Rewind approved",
+      "denied": "{player} denied the rewind",
+      "deniedUnknown": "The rewind was denied",
+      "timedOut": "The rewind request timed out",
+      "cancelledByAction": "The rewind request was cancelled by a new action",
+      "withdrawn": "The rewind request was withdrawn",
+      "refused": "The rewind was refused; nothing changed"
+    }
+  },
   "SagaSacrificeBanner": {
     "label": "Finished Sagas",
     "sacrifice": "Sacrifice {card} (final chapter done)",
@@ -3957,7 +4110,18 @@
     "landPlays": "Lands {used}/{max}",
     "landPlaysUnlimited": "Lands {used}/∞",
     "landPlaysTitle": "{used} of {max} land plays used",
-    "landPlaysUnlimitedTitle": "{used} land plays used, any number allowed"
+    "landPlaysUnlimitedTitle": "{used} land plays used, any number allowed",
+    "waitingOnYou": "Waiting on you",
+    "waitingOnPlayer": "Waiting on {name}",
+    "waitingOnUnnamed": "Waiting",
+    "waitingOnPrompt": "to answer a prompt",
+    "waitingOnPromptCard": "to answer a prompt for {card}",
+    "waitingOnPlayers": "Waiting on {count} players",
+    "waitingOnAttackers": "to declare attackers",
+    "waitingOnBlockers": "to declare blockers",
+    "waitingOnBlockersLocked": "to declare blockers ({confirmed}/{total} locked)",
+    "waitingOnDamage": "to assign damage",
+    "waitingOnPriority": "for priority"
   },
   "TurnQueueStatus": {
     "label": "Turn queue",
@@ -3973,7 +4137,43 @@
     "undoGeneric": "Undo last resolve",
     "partialWarning": "Partially resolved {card} — {warning}",
     "partialWarningGeneric": "Partially resolved — {warning}",
-    "dismiss": "Dismiss undo resolve"
+    "dismiss": "Dismiss undo resolve",
+    "dismissWarning": "Dismiss resolve warning"
+  },
+  "UndoHistory": {
+    "willUndo": "Will be undone",
+    "empty": "Nothing has happened yet.",
+    "hint": "Click an action to rewind to just after it (the action stays). Click a turn or phase header to rewind to its start.",
+    "turn": "Turn {turn}",
+    "turnCurrent": "current",
+    "turnSummary": "{phases, plural, one {# phase} other {# phases}} · {actions, plural, one {# action} other {# actions}}",
+    "auto": "auto",
+    "autoGroups": "auto · {count, plural, one {# group} other {# groups}}",
+    "triggers": "{count, plural, one {# trigger} other {# triggers}}: {label}",
+    "expand": "Expand",
+    "collapse": "Collapse",
+    "kind": {
+      "combatDamage": "Combat damage",
+      "stateBased": "State-based",
+      "action": "Action"
+    },
+    "system": "system",
+    "nothingSelected": "Nothing selected",
+    "note": "Rewind to {label}: undoes {count, plural, one {# action} other {# actions}}",
+    "noteKeep": "Rewind to just after {label} (it stays): undoes {count, plural, one {# action} other {# actions}}",
+    "undoThis": "Undo this: the newest action, nothing is after it",
+    "undoThisButton": "Undo this",
+    "keepsThis": "Rewind to here: this action stays, everything after it is undone",
+    "rewind": "Rewind",
+    "askRewind": "Ask {names} to rewind",
+    "result": {
+      "refused": "Refused: you can only undo your own resolutions unless you are a judge.",
+      "busy": "Another rewind request is already waiting for an answer.",
+      "failed": "Undid {undone} of {total}; the server did not undo the rest.",
+      "partial": "Undid {undone} of {total}; stopped at {card}: {reason}",
+      "partialGeneric": "Undid {undone} of {total}; stopped: {reason}",
+      "done": "Rewound {count, plural, one {# entry} other {# entries}}."
+    }
   },
   "AttackSummary": {
     "label": "Attack summary",
@@ -4001,8 +4201,12 @@
     "addBlocker": "Add blocker",
     "pickedHint": "Click one of your creatures to block {name}",
     "pickHint": "Pick an attacker, then click your creature (or select creatures first, then pick)",
+    "moreBlockers": "{count, plural, one {Show # more blocker} other {Show # more blockers}}",
+    "blockersMenu": "Blockers",
     "removeBlocker": "Remove blocker {name}",
     "taking": "Taking {amount} if nothing changes",
+    "takingShort": "Taking {amount}",
+    "takingShortUnknown": "Taking {amount}+",
     "takingUnknown": "Taking at least {amount} if nothing changes (some power unknown)",
     "noBlocks": "No blocks",
     "also": "Also: {name} attacks {defender}"
@@ -4025,7 +4229,10 @@
     "refusedCard": "{card} refused: {reason}",
     "declareAnyway": "Declare anyway",
     "dismissRefusal": "Dismiss",
-    "issuesTitle": "Not checked:"
+    "issuesTitle": "Not checked:",
+    "collapse": "Collapse combat bar",
+    "expand": "Expand combat bar",
+    "expandWithCount": "Expand combat bar, {count}"
   },
   "CombatDamage": {
     "deal": "Deal damage",
@@ -4079,6 +4286,7 @@
     "turnFaceUpPaid": "Turn Face Up (pay cost)",
     "peek": "Peek at card face",
     "clone": "Clone",
+    "copy": "Copy",
     "removeFromStack": "Remove from stack",
     "moveTo": "Move to",
     "topLibraryRandom": "Top of library in random order",
@@ -4104,6 +4312,8 @@
     "destroy": "Destroy",
     "reduceLifeByPower": "Reduce life by power",
     "selectAll": "Select All",
+    "selectAllTapped": "Select All Tapped",
+    "selectSameName": "Select Same Name",
     "selectRow": "Select Row",
     "selectColumn": "Select Column",
     "cardCounters": "Card counters",
@@ -4123,6 +4333,8 @@
     "castPrepared": "Cast prepared spell",
     "castFlashback": "Cast with Flashback",
     "castEscape": "Cast with Escape",
+    "castHarmonize": "Cast with Harmonize",
+    "castMayhem": "Cast with Mayhem",
     "handAbilityWithCost": "{name} ({cost})",
     "activateFailed": "{card}: the server could not activate that ability. Play it by hand.",
     "cycle": "Cycle",
@@ -4139,7 +4351,8 @@
     "transform": "Token: Transform into \"{name}\"",
     "allTokens": "All tokens",
     "table": "Table",
-    "changeArt": "Change art…"
+    "changeArt": "Change art…",
+    "targetingLocked": "Finish or skip targeting first"
   },
   "PlayerMenu": {
     "setCounter": "Set counter...",
@@ -4221,18 +4434,40 @@
     "bottomLibrary": "Bottom of library"
   },
   "CommanderCounters": {
-    "label": "Commander counters",
     "monarch": "Monarch",
     "initiative": "Initiative",
     "poison": "Poison",
-    "poisonShort": "Psn",
     "tax": "Tax ({card})",
-    "taxShort": "Tax",
     "damage": "Damage from {source}",
+    "poisonTitle": "Poison counters: {count} (10 is lethal)",
+    "damageTitle": "Commander damage from {source}: {count} (21 from one commander is lethal)",
     "increment": "Add one to {counter}",
     "decrement": "Remove one from {counter}",
-    "set": "Set {counter} (currently {count})",
-    "hint": "{counter} — click to set, Shift-click ± for 5"
+    "set": "Set {counter} (currently {count})"
+  },
+  "DungeonBadge": {
+    "open": "{name}: dungeon progress",
+    "initiativeOnly": "Holds the initiative and has not entered a room yet.",
+    "otherDungeon": "Current room: {room}",
+    "noRoom": "No room yet.",
+    "close": "Close"
+  },
+  "LifeBoxCounters": {
+    "open": "All counters for {name}",
+    "close": "Close",
+    "summaryTitle": "{name}: all counters and commander damage",
+    "status": "Status",
+    "mana": "Mana pool",
+    "damage": "Commander damage taken",
+    "other": "Other counters",
+    "yes": "Yes",
+    "no": "No",
+    "none": "None",
+    "energy": "Energy",
+    "experience": "Experience",
+    "ticket": "Ticket",
+    "rad": "Rad",
+    "editHint": "Click a value to set it; − and + step by 1 (Shift for 5)."
   },
   "MechanicIndicators": {
     "label": "Ring and dungeon progress",
@@ -4251,7 +4486,6 @@
     "manaPool": "Mana pool",
     "manaRestrictionNotTracked": "The server cannot track this mana's restriction; it may only be usable for some spells.",
     "playerMenu": "{name}'s player menu",
-    "commander": "Commander: {name}",
     "yourTurn": "Your turn",
     "activeTurn": "Active turn",
     "disconnected": "Disconnected",
@@ -4325,6 +4559,12 @@
     "button": "Hand — {count, plural, one {# card} other {# cards}}",
     "menu": "Hand"
   },
+  "MinimisablePopup": {
+    "viewBoard": "View board",
+    "viewBoardHint": "Hide this to see the whole board (Esc)",
+    "restore": "Restore",
+    "restoreLabel": "Show \"{title}\" again (Esc)"
+  },
   "MobileSeatSwitcher": {
     "label": "Switch player board",
     "you": "You",
@@ -4332,9 +4572,24 @@
     "hand": "{count} in hand",
     "activeTurn": "Active turn"
   },
+  "OffBoardTargetStrip": {
+    "label": "Off-board targets",
+    "title": "Off-board targets ({count})",
+    "chip": "Targets in other zones ({count})",
+    "close": "Hide off-board targets",
+    "yourGraveyard": "Your Graveyard",
+    "yourExile": "Your Exile",
+    "playerGraveyard": "{name}'s Graveyard",
+    "playerExile": "{name}'s Exile",
+    "unknownBadge": "?",
+    "unknownTitle": "Server could not verify legality — check manually",
+    "selectedTitle": "Already targeted"
+  },
   "PendingTargetAnnouncer": {
     "arrow": "Choose a target for the arrow from {name}: press Enter on a card, or on a player's life. Escape cancels.",
     "arrowRange": "Choose {min} to {max} targets for {name}; {picked} chosen. Press Enter on a card or a player's life. Escape cancels.",
+    "arrowWithPrompt": "{prompt} — {details}",
+    "arrowStep": "Step {step} of {total}: {details}",
     "attach": "Choose a battlefield card to attach {name} to, and press Enter on it. Escape cancels.",
     "thisCard": "this card"
   },
@@ -4367,6 +4622,15 @@
     "payAndCast": "Pay & Cast",
     "payReducedAndCast": "Pay reduced & Cast"
   },
+  "HandSizeHoldDialog": {
+    "title": "Hand size",
+    "body": "You hold {count, plural, one {1 card} other {# cards}}, {over} over the limit of {limit}. Discard {over} to continue.",
+    "note": "The turn will not pass until your hand fits.",
+    "keep": "Keep {count}",
+    "bodyNoLimit": "You hold {count, plural, one {1 card} other {# cards}}, over your hand size limit. Discard down to continue.",
+    "chip": "Hand size: discard {over, plural, one {1 card} other {# cards}}",
+    "chipNoLimit": "Hand size: discard down"
+  },
   "LandSearchBanner": {
     "label": "Land search",
     "dismiss": "Dismiss",
@@ -4386,28 +4650,6 @@
     "confirmSplit": "Confirm & Shuffle",
     "failToFind": "Fail to find (shuffle)",
     "entersTappedTag": "(tapped)"
-  },
-  "ManaChoiceDialog": {
-    "title": "Add mana from {card}",
-    "titleMany": "Add {amount} mana from {card}",
-    "titleX": "Add variable mana from {card}",
-    "choose": "Choose a mana color to add to your pool",
-    "chooseMany": "Choose a color to add {amount} mana to your pool",
-    "slots": "Pick a color for each mana ({picked}/{amount})",
-    "confirm": "Press Enter to confirm",
-    "chooseX": "Choose X, from 0 to {max}",
-    "chooseXValue": "Add {value} mana",
-    "dealsDamage": "Deals {amount} damage",
-    "payLife": "Pay {amount} life",
-    "triggersDamage": "Triggers {amount} damage",
-    "sacrificesSelf": "Sacrifices permanent",
-    "skip": "Skip",
-    "skipAll": "Skip all",
-    "sacrificesOther": "Sacrifice: {what}",
-    "chooseSacrifice": "Choose what to sacrifice ({what})",
-    "permanent": "permanent",
-    "chooseSpend": "Choose which mana pays its cost",
-    "payWith": "Pay with {mana}"
   },
   "MobileSelectionActionBar": {
     "label": "Selected card actions",
@@ -4447,10 +4689,22 @@
     "fewerKicks": "Fewer kicks",
     "moreKicks": "More kicks",
     "kickCount": "Kicks",
+    "squad": "Squad: times paid",
+    "replicate": "Replicate: times paid",
+    "offspring": "Offspring (pay the extra cost)",
+    "extraCost": "Extra cost: times paid",
+    "fewerTimes": "Pay it fewer times",
+    "moreTimes": "Pay it more times",
     "buyback": "Buyback (return it to hand)",
     "altCost": "Alternative cost (instead of the mana cost)",
     "altCostPaid": "alternative cost",
     "altCostRefused": "The server will not accept the alternative cost right now. Paying the normal cost.",
+    "castRefusedTitle": "{card} cannot be cast",
+    "castRefusedHint": "Nothing was paid. Send it back where it was cast from, or keep it on the stack and play it by hand.",
+    "castRefusedReturn": "Send it back",
+    "castRefusedKeep": "Keep it on the stack",
+    "castRefusedOk": "OK",
+    "castRefusedUnwatchedHint": "It is still on the stack. Move it back by hand if it should not be there.",
     "sourcesTitle": "Mana sources",
     "sourceTap": "Tap it",
     "sourceChoose": "Choose",
@@ -4482,12 +4736,49 @@
     "label": "Saga choices",
     "transform": "Transform {card} into {name}"
   },
-  "TapAbilityChoiceDialog": {
-    "title": "Activate {card}",
-    "chooseOne": "Activate this tap ability or just tap?",
-    "chooseMany": "Choose which tap ability to activate",
-    "justTap": "Just tap",
-    "skipAll": "Skip all"
+  "AbilityRadial": {
+    "loading": "Loading",
+    "tap": "Tap",
+    "tapForMana": "Tap: {mana}",
+    "untap": "Untap",
+    "chip": "{cost}: {text}"
+  },
+  "RadialMenu": {
+    "label": "Card actions",
+    "more": "More",
+    "back": "Back"
+  },
+  "RequiredDecision": {
+    "saga": "Sacrifice {card}?"
+  },
+  "LandRadialMana": {
+    "withEffects": "{option} ({effects})",
+    "amountOf": "{amount} {mana}",
+    "xOf": "X {mana} from counters",
+    "xAny": "X mana in any combination, from counters",
+    "captionMana": "{card} · mana {index} of {total}",
+    "captionX": "{card} · choose X"
+  },
+  "ManaChoice": {
+    "title": "Add mana from {card}",
+    "titleMany": "Add {amount} mana from {card}",
+    "slots": "{card} · pick a color for each mana ({picked}/{amount})",
+    "chooseX": "{card} · choose X, from 0 to {max}",
+    "chooseXValue": "Add {value} mana",
+    "dealsDamage": "Deals {amount} damage",
+    "payLife": "Pay {amount} life",
+    "triggersDamage": "Triggers {amount} damage",
+    "sacrificesSelf": "Sacrifices permanent",
+    "sacrificesOther": "Sacrifice: {what}",
+    "chooseSacrifice": "{card} · choose what to sacrifice ({what})",
+    "permanent": "permanent",
+    "chooseSpend": "{card} · choose which mana pays its cost",
+    "payWith": "Pay with {mana}",
+    "unpick": "Undo last pick",
+    "skip": "Skip",
+    "skipAll": "Skip all",
+    "tapAbilityChoose": "{card} · activate a tap ability or just tap?",
+    "justTap": "Just tap"
   },
   "SeatCard": {
     "faceDown": "Face-down card {id}",
@@ -4599,6 +4890,8 @@
     "groupExpand": "Show {count} triggers",
     "groupCollapse": "Hide triggers",
     "groupDetail": "{count} identical triggers: {text}",
+    "mergeOffers": "Merge offers",
+    "mergeOffersTitle": "Merge this offer with the other offers of the same trigger",
     "declineCard": "Decline {card}"
   },
   "StackTriggerList": {
@@ -4669,6 +4962,8 @@
     "exile": "Exile",
     "playableBadge": "{count} playable",
     "playableTitle": "{count, plural, one {# card} other {# cards}} you may play now",
+    "targetBadge": "{count, plural, one {# target} other {# targets}}",
+    "targetTitle": "{count, plural, one {# valid target} other {# valid targets}} in this zone",
     "pile": "{zone}, {count, plural, one {# card} other {# cards}}",
     "pileWithTop": "{zone}, {count, plural, one {# card} other {# cards}}, top: {top}",
     "hand": "Hand, {count, plural, one {# card} other {# cards}}",
@@ -4695,6 +4990,9 @@
     "title": "Create token",
     "search": "Search tokens",
     "noTokens": "No predefined tokens available.",
+    "quantity": "Quantity",
+    "quantityHelper": "Max {max} at a time",
+    "wait": "Wait a moment before creating more tokens",
     "label": {
       "types": "Types"
     },
@@ -4846,6 +5144,7 @@
     "titleGeneric": "Your choice",
     "step": "Question {step} of {count}",
     "secondsLeft": "{count, plural, one {# second left} other {# seconds left}}",
+    "waiting": "+{count} waiting",
     "chooseRange": "Choose {min}–{max} ({count} selected)",
     "submit": "Confirm",
     "nameCardLabel": "Card name",
@@ -4872,6 +5171,7 @@
     "divideProgress": "Divided {sum} of {total}",
     "divideInvalid": "Give each at least {min} and divide exactly {total}.",
     "amountsRange": "Choose {min}–{max} total ({total} selected)",
+    "amountsClamped": "The server asked for at least {min}; only {max} is available.",
     "amountsAvailable": "(up to {max})",
     "decreaseAmount": "Decrease {label}",
     "increaseAmount": "Increase {label}",
@@ -5024,7 +5324,10 @@
       "title": "Create tokens",
       "label": "Number",
       "create": "Create",
-      "invalid": "Enter 1 to {max}"
+      "invalid": "Enter 1 to {max}",
+      "helper": "Max {max} at a time",
+      "wait": "Wait a moment: tokens were just created",
+      "notCreated": "Wait a moment: {count, plural, one {# token was} other {# tokens were}} not created"
     },
     "action": {
       "save": "Save",
@@ -5092,6 +5395,28 @@
       "zeroOrMore": "Enter 0 or more",
       "oneOrMore": "Enter 1 or more"
     }
+  },
+  "AutoTargetOnCast": {
+    "noLegalTargets": "No legal targets for {card}",
+    "thisSpell": "this spell"
+  },
+  "GameCommandFailure": {
+    "notConnected": "You are not connected to the server.",
+    "loginNeeded": "You need to log in again.",
+    "notAllowed": "You are not allowed to do that.",
+    "gameNotStarted": "The game has not started yet.",
+    "generic": "The server refused the command (code {code})."
+  },
+  "GameCommandFeedback": {
+    "drawFailed": "Could not draw a card.",
+    "undoDrawFailed": "Couldn't undo your last draw.",
+    "shuffleFailed": "Could not shuffle your library."
+  },
+  "LibraryViewFailure": {
+    "dumpFailed": "The library view could not be opened."
+  },
+  "ValidTargetsFailure": {
+    "queryFailed": "The legal targets for this spell could not be checked."
   },
   "PrereleaseEventPanel": {
     "heading": "Prerelease event",
@@ -5187,10 +5512,14 @@
     }
   },
   "Login": {
+    "legal": {
+      "fanContent": "Autotrice is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.",
+      "unofficial": "Autotrice is an unofficial fan project, not affiliated with or endorsed by Wizards of the Coast or the Cockatrice project. Card data and images are provided by Scryfall."
+    },
     "header": {
       "title": "Sign in",
-      "brand": "Webatrice",
-      "headline": "Play Magic online, free, with anyone."
+      "brand": "Autotrice",
+      "headline": "An unofficial, free client for playing Magic: The Gathering online."
     },
     "action": {
       "watchReplay": "Watch a replay",
@@ -5200,7 +5529,7 @@
       "watchReplayHint": "No sign-in needed"
     },
     "footer": {
-      "version": "Webatrice {version}",
+      "version": "Autotrice {version}",
       "debugLog": "Debug log",
       "deckSubmissions": "Deck submissions",
       "reportSubmissions": "Bug & gap reports"
@@ -5277,7 +5606,9 @@
       "savePassword": "Save password",
       "savedPassword": "* Saved Password *",
       "showPassword": "Show password",
-      "hidePassword": "Hide password"
+      "hidePassword": "Hide password",
+      "playAsGuest": "Play as guest",
+      "playAsGuestHint": "No account or email needed: enter a username and play. Your decks are saved in this browser."
     },
     "phase": {
       "noServer": "Choose a server to sign in",
@@ -5309,10 +5640,14 @@
       "register": "Register"
     },
     "validation": {
-      "invalidEmail": "Enter a valid email address"
+      "invalidEmail": "Enter a valid email address",
+      "emailRequired": "This server requires an email address to register."
     },
     "toast": {
       "registerSuccess": "Registration Successful!"
+    },
+    "helper": {
+      "email": "Used to activate your account and to recover it if you forget your password. Just want to play? Play as a guest from the login page: no account or email needed."
     }
   },
   "RequestPasswordResetForm": {
@@ -6108,6 +6443,7 @@
       "joinAsSpectator": "Host without playing",
       "shareDecklistsOnLoad": "Share decklists",
       "commanderRules": "Commander rules (command zone, tax, commander damage)",
+      "commanderParty": "Commander Party ruleset",
       "automateCardEffects": "Automate card effects (server runs supported spells)",
       "joinAsJudge": "Join as judge",
       "remember": "Remember as my default"
@@ -6123,11 +6459,15 @@
     "format": {
       "any": "Any"
     },
+    "commanderParty": {
+      "none": "No Commander Party"
+    },
     "summary": {
       "game": "{seats, plural, one {# seat} other {# seats}} for {audience, select, buddies {your buddies} registered {registered players} other {anyone, guests included}}{password, select, yes {, with a password} other {}}, {life} life{hasFormat, select, yes {, {format}} other {}}.",
       "watch": "{allowed, select, no {No one can watch.} other {People can watch{chat, select, yes { and chat} other {}}{seeAll, select, yes {, seeing every hand} other {}}{needPassword, select, yes {, with the password} other {}}.}}",
       "decklists": "Decklists are shared when decks load.",
       "commanderRules": "The server tracks the command zone, commander tax and commander damage.",
+      "commanderParty": "Commander Party: {ruleset}.",
       "automateCardEffects": "The server runs supported spells when you resolve them.",
       "hostWatches": "You host without taking a seat.",
       "hostJudges": "You join as judge.",
@@ -6277,7 +6617,8 @@
       "shortcuts": "Shortcuts",
       "general": "General",
       "cardSources": "Card Sources",
-      "storage": "Storage"
+      "storage": "Storage",
+      "about": "About"
     },
     "blurb": {
       "general": "Language, startup and diagnostics",
@@ -6287,7 +6628,8 @@
       "storage": "What this browser keeps for you",
       "chat": "Mentions, highlights, filters and message macros",
       "sound": "Sound effects and volume",
-      "shortcuts": "Keys for games, decks, rooms and replays"
+      "shortcuts": "Keys for games, decks, rooms and replays",
+      "about": "Version, build and release notes"
     },
     "shortcuts": {
       "title": "Keyboard shortcuts",
@@ -6351,6 +6693,34 @@
       "saveFailed": "Could not save playmat settings. Try again."
     }
   },
+  "SettingsAbout": {
+    "group": {
+      "build": "This version",
+      "legal": "Legal"
+    },
+    "legal": {
+      "label": "Fan content notice",
+      "description": "Required disclosure for this unofficial project.",
+      "fanContent": "Autotrice is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.",
+      "unofficial": "Autotrice is an unofficial fan project, not affiliated with or endorsed by Wizards of the Coast or the Cockatrice project. Card data and images are provided by Scryfall."
+    },
+    "version": {
+      "label": "Version",
+      "description": "Include it when you report a problem. Beta and development builds are previews of the next release.",
+      "none": "Development build",
+      "releaseNotes": "Release notes"
+    },
+    "commit": {
+      "label": "Build",
+      "description": "The source commit this copy of Autotrice was built from.",
+      "unknown": "Unknown"
+    },
+    "recentCommits": {
+      "label": "Recent changes",
+      "description": "The latest commits in the copy you are running, newest first. A change listed here has been deployed.",
+      "none": "No commit history in this build"
+    }
+  },
   "SettingsAppearance": {
     "group": {
       "theme": "Theme settings",
@@ -6361,8 +6731,7 @@
       "cardCounters": "Card counters",
       "menus": "Menu settings",
       "cardPrintings": "Card printings",
-      "zoneBackgrounds": "Zone backgrounds",
-      "appIcon": "App & card icon"
+      "zoneBackgrounds": "Zone backgrounds"
     },
     "themeName": {
       "label": "Current theme",
@@ -6455,6 +6824,10 @@
       "dark": "Dark",
       "system": "System"
     },
+    "disableSeasonalEffects": {
+      "label": "Disable seasonal effects",
+      "description": "Turns off decorations such as the snow in December and January. They are also off when your system asks for reduced motion."
+    },
     "invertVerticalCoordinate": {
       "label": "Invert vertical coordinate",
       "description": "Flip the battlefield rows top to bottom, so lands sit at the top of your side."
@@ -6534,16 +6907,6 @@
       "clearLabel": "Clear the {zone} background",
       "change": "Change",
       "chooseLabel": "Choose the {zone} background"
-    },
-    "appIcon": {
-      "label": "Custom browser & card icon",
-      "description": "Replaces the browser tab icon and unloaded card placeholder image for you locally.",
-      "reset": "Reset to server default",
-      "source": {
-        "user": "Using your custom icon",
-        "server": "Using the server default icon",
-        "builtin": "Using the built-in Cockatrice logo"
-      }
     }
   },
   "SettingsCardSources": {
@@ -6647,7 +7010,7 @@
     },
     "notifyAboutMissingFeatures": {
       "label": "Notify if a feature supported by the server is missing in my client",
-      "description": "Shown once per server each time you open Webatrice."
+      "description": "Shown once per server each time you open Autotrice."
     },
     "startupTab": {
       "label": "Startup tab",
@@ -6667,7 +7030,7 @@
       "placeholder": "Room name"
     },
     "showStartupTips": {
-      "label": "Show tips when Webatrice starts",
+      "label": "Show tips when Autotrice starts",
       "description": "A short reminder of the card menu, dragging cards and where the keyboard shortcuts are."
     }
   },
@@ -6684,7 +7047,7 @@
     },
     "customSoundTheme": {
       "label": "Custom sound theme",
-      "description": "Import your own .wav files for the sounds Webatrice plays. Each file must be named after a sound, like tap_card.wav, and be at most 1 MB.",
+      "description": "Import your own .wav files for the sounds Autotrice plays. Each file must be named after a sound, like tap_card.wav, and be at most 1 MB.",
       "import": "Import .wav files",
       "fileLabel": "Import sound files",
       "clearAll": "Clear all",
@@ -6717,7 +7080,7 @@
     "clearFailed": "Could not clear. Try again.",
     "usage": {
       "label": "Storage used",
-      "description": "Webatrice keeps cards, settings and caches in this browser. The browser's own estimate.",
+      "description": "Autotrice keeps cards, settings and caches in this browser. The browser's own estimate.",
       "value": "{used} of {quota}",
       "unavailable": "This browser does not report its storage use."
     },
@@ -6805,6 +7168,14 @@
       "label": "Pay costs automatically",
       "description": "When you cast a spell or activate an ability, the client pays its cost from your mana pool for you. Off, you confirm every payment in the cost dialog instead, and tapping a land uses the plain tap rather than the server's mana ability."
     },
+    "radialActivationMode": {
+      "label": "Card pop-out opens on",
+      "description": "How the pop-out of choices on a card (such as which color a land taps for) opens. The choices are asked on the card in every mode; this only sets how you open the extras.",
+      "leftClick": "Left-click",
+      "rightDrag": "Right-click and drag",
+      "middleDrag": "Middle-click and drag",
+      "off": "Off"
+    },
     "showDragSelectionCount": {
       "label": "Show selection count during drag selection"
     },
@@ -6821,7 +7192,7 @@
     },
     "notificationsEnabled": {
       "label": "Mark the browser tab when something happens in your game",
-      "description": "While Webatrice is in a background tab, its title is marked until you come back."
+      "description": "While Autotrice is in a background tab, its title is marked until you come back."
     },
     "spectatorNotificationsEnabled": {
       "label": "Also mark the tab for game events while you are spectating"
@@ -6837,7 +7208,7 @@
     },
     "browserNotifications": {
       "label": "Desktop notifications",
-      "description": "Lets Webatrice show system notifications while its tab is in the background. Without them, notifications appear inside the page.",
+      "description": "Lets Autotrice show system notifications while its tab is in the background. Without them, notifications appear inside the page.",
       "status": {
         "granted": "Allowed",
         "denied": "Blocked. Allow notifications for this site in your browser settings.",
@@ -6894,10 +7265,13 @@
     },
     "screenAnimation": {
       "label": "Screens, dialogs, and the start and end of a game"
+    },
+    "designationAnimation": {
+      "label": "The monarch's crown and the initiative moving between players"
     }
   },
   "AppUpdateNotice": {
-    "message": "A new version of Webatrice is available.",
+    "message": "A new version of Autotrice is available.",
     "reload": "Reload"
   },
   "BrowserFeature": {
@@ -6920,7 +7294,7 @@
     "createGame": {
       "title": "Could not create game",
       "serverError": "Server error.",
-      "notAllowed": "The server refused this game. Your client may be out of date or missing a feature the game requires (reload webatrice and try again), or, if automated card effects are on, the server has no card scripts configured, so create it with card effects off."
+      "notAllowed": "The server refused this game. Your client may be out of date or missing a feature the game requires (reload Autotrice and try again), or, if automated card effects are on, the server has no card scripts configured, so create it with card effects off."
     },
     "deckUpload": {
       "title": "Could not save deck",
@@ -6936,7 +7310,7 @@
   },
   "MissingFeaturesNotice": {
     "title": "Information",
-    "message": "This server supports additional features that your client doesn't have.\nThis is most likely not a problem, but this message might mean there is a new version of Webatrice available or this server is running a custom or pre-release version.\n\nTo update your client, reload the page."
+    "message": "This server supports additional features that your client doesn't have.\nThis is most likely not a problem, but this message might mean there is a new version of Autotrice available or this server is running a custom or pre-release version.\n\nTo update your client, reload the page."
   },
   "ServerNotices": {
     "closed": {
@@ -7101,7 +7475,7 @@
     "buddiesOnly": "This game is only open to its creator's buddies.",
     "registeredOnly": "This game is only open to registered users.",
     "ignored": "You are being ignored by the creator of this game.",
-    "notAllowed": "The server refused you joining this game. Your client may be out of date or missing a feature the game requires; reload webatrice and try again.",
+    "notAllowed": "The server refused you joining this game. Your client may be out of date or missing a feature the game requires; reload Autotrice and try again.",
     "failed": "Unable to join the game."
   },
   "ReplayParseError": {
@@ -7131,6 +7505,88 @@
     "gladiator": "Gladiator",
     "future": "Future",
     "prerelease": "Prerelease (sealed)"
+  },
+  "CostWords": {
+    "self": "this card",
+    "that": "that {what}",
+    "one": "{article, select, an {an} other {a}} {what}",
+    "another": "another {what}",
+    "many": "{amount} {what}",
+    "all": "all {what}",
+    "anyNumber": "any number of {what}",
+    "oneOrMore": "one or more {what}",
+    "or": "{left} or {right}",
+    "youControl": "you control",
+    "opponentControls": "an opponent controls",
+    "untapped": "untapped",
+    "tapped": "tapped",
+    "card": "{plural, select, true {cards} other {card}}",
+    "topOfGraveyard": "the top {what} of your graveyard",
+    "lastDrawn": "the last card you drew this turn",
+    "sameColor": "{amount} cards that share a color",
+    "differentNames": "with different names",
+    "sameName": "with the same name",
+    "chosenType": "of the chosen type",
+    "exiledWith": "exiled with {card}",
+    "named": "named {name}",
+    "with": "with {what}",
+    "stat": "with {stat, select, cmc {mana value} power {power} toughness {toughness} totalCMC {total mana value} totalPower {total power} other {{stat}}} {value}{compare, select, GE { or greater} LE { or less} other {}}",
+    "sacrifice": "Sacrifice {what}",
+    "discard": "Discard {what}",
+    "discardHand": "Discard your hand",
+    "discardRandom": "Discard {what} at random",
+    "payLife": "Pay {amount} life",
+    "payLifeText": "Pay {what}",
+    "payEnergy": "Pay {amount} energy",
+    "payMana": "Pay {mana}",
+    "loyaltyAdd": "+{amount}",
+    "loyaltyRemove": "−{amount}",
+    "loyaltyZero": "0",
+    "removeCounter": "Remove {counters} from {what}",
+    "removeCounterAmong": "Remove {counters} from among {what}",
+    "addCounter": "Put {counters} on {what}",
+    "addCounterYou": "Get {counters}",
+    "counter": "{type, select, none {} other {{type} }}{plural, select, true {counters} other {counter}}",
+    "tapThing": "Tap {what}",
+    "untapThing": "Untap {what}",
+    "exile": "Exile {what}",
+    "exileFromGrave": "Exile {what} from your graveyard",
+    "exileFromSameGrave": "Exile {what} from a single graveyard",
+    "exileFromAnyGrave": "Exile {what} from a graveyard",
+    "exileFromHand": "Exile {what} from your hand",
+    "exileFromStack": "Exile {what} from the stack",
+    "exileFromTop": "Exile the top {plural, select, true {{amount} cards} other {card}} of your library",
+    "exileBoardOrGrave": "Exile {what} from the battlefield or your graveyard",
+    "exiledToGrave": "Put {what} from exile into {plural, select, true {their owners'' graveyards} other {its owner''s graveyard}}",
+    "return": "Return {what} to {plural, select, true {their owners'' hands} other {its owner''s hand}}",
+    "toLibrary": "Put {what} from {zone, select, hand {your hand} grave {your graveyard} sameGrave {a single graveyard} other {the battlefield}} on the {position, select, top {top} other {bottom}} of {plural, select, true {their owners'' libraries} other {its owner''s library}}",
+    "reveal": "Reveal {what}",
+    "revealFromHand": "Reveal {what} from your hand",
+    "revealHand": "Reveal your hand",
+    "revealFromExile": "Reveal {what} from exile",
+    "revealChosen": "Reveal the chosen {what}",
+    "revealOrChoose": "Reveal {what} from your hand or choose one you control",
+    "behold": "Behold {what}",
+    "beholdExile": "Behold {what} and exile it",
+    "choose": "Choose {what}",
+    "chooseCreatureType": "Choose a creature type",
+    "draw": "Draw {plural, select, true {{amount} cards} other {a card}}",
+    "drawPlayer": "{who, select, opponent {An opponent} other {That player}} draws {plural, select, true {{amount} cards} other {a card}}",
+    "mill": "Mill {plural, select, true {{amount} cards} other {a card}}",
+    "exert": "Exert {what}",
+    "waterbend": "Waterbend {mana}",
+    "blight": "Blight {amount}",
+    "collectEvidence": "Collect evidence {amount}",
+    "forage": "Forage",
+    "damageYou": "{card} deals {amount} damage to you",
+    "gainLife": "{who, select, opponent {An opponent} each {Another player} other {That player}} gains {amount} life",
+    "gainControl": "Gain control of {what}",
+    "unattach": "Unattach {what}",
+    "flipCoin": "Flip {plural, select, true {{amount} coins} other {a coin}}",
+    "rollDice": "Roll {plural, select, true {{amount} d{sides}} other {a d{sides}}}",
+    "addMana": "Add {mana}",
+    "unknown": "{kind} {what}",
+    "abilityText": "{cost}: {effect}"
   },
   "GameInfo": {
     "restriction": {

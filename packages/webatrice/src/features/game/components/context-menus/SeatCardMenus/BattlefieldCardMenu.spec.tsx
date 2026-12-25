@@ -9,6 +9,7 @@ import { GameReadOnlyProvider } from '../../ui/GameReadOnlyContext';
 import { resetClientRules } from '../../ui/SeatCard/clientCardRules';
 import {
   buildSeatGameState,
+  cardEl,
   chooseMenuPath,
   menuLabels,
   openMenus,
@@ -30,9 +31,9 @@ const SPEC: SeatGameSpec = {
   ],
 };
 
-function renderMenu(playerId: number, cardId: number) {
+function renderMenu(playerId: number, cardId: number, spec: SeatGameSpec = SPEC) {
   const closeSeatCardMenu = vi.fn();
-  const utils = renderSeatCell(SPEC, playerId, {
+  const utils = renderSeatCell(spec, playerId, {
     gameDialogs: { seatCardMenu: { kind: 'battlefield', playerId, cardId: String(cardId), x: 10, y: 10 }, closeSeatCardMenu },
   });
   return { ...utils, closeSeatCardMenu };
@@ -62,6 +63,46 @@ describe('BattlefieldCardMenu', () => {
     const labels = menuLabels(openMenus()[0]);
     expect(labels).toContain('Draw arrow...');
     expect(labels).not.toContain('Tap / Untap');
+  });
+});
+
+describe('BattlefieldCardMenu selection helpers', () => {
+  const OWN_BOLT = makeCard({ id: 60, name: 'Bolt', x: 0, y: 0 });
+  const OWN_TAPPED_BOLT = makeCard({ id: 61, name: 'Bolt', x: 1, y: 0, tapped: true });
+  const OWN_BEAR = makeCard({ id: 62, name: 'Bear', x: 2, y: 0 });
+  const OPP_BEAR = makeCard({ id: 70, name: 'Bear', x: 0, y: 0 });
+  const SELECT_SPEC: SeatGameSpec = {
+    localPlayerId: 1,
+    seats: [
+      { playerId: 1, table: [OWN_BOLT, OWN_TAPPED_BOLT, OWN_BEAR] },
+      { playerId: 2, table: [OPP_BEAR] },
+    ],
+  };
+
+  it('offers both entries on the owner menu and applies them to this seat', () => {
+    const first = renderMenu(1, OWN_BOLT.id, SELECT_SPEC);
+    const labels = menuLabels(openMenus()[0]);
+    expect(labels).toContain('Select All Tapped');
+    expect(labels).toContain('Select Same Name');
+
+    chooseMenuPath('Select Same Name');
+    expect(cardEl(OWN_BOLT.id)).toHaveAttribute('data-selected', 'true');
+    expect(cardEl(OWN_TAPPED_BOLT.id)).toHaveAttribute('data-selected', 'true');
+    expect(cardEl(OWN_BEAR.id)).not.toHaveAttribute('data-selected');
+    first.unmount();
+
+    renderMenu(1, OWN_BOLT.id, SELECT_SPEC);
+    chooseMenuPath('Select All Tapped');
+    expect(cardEl(OWN_BOLT.id)).not.toHaveAttribute('data-selected');
+    expect(cardEl(OWN_TAPPED_BOLT.id)).toHaveAttribute('data-selected', 'true');
+    expect(cardEl(OWN_BEAR.id)).not.toHaveAttribute('data-selected');
+  });
+
+  it('leaves both entries off another player\'s menu', () => {
+    renderMenu(2, OPP_BEAR.id, SELECT_SPEC);
+    const labels = menuLabels(openMenus()[0]);
+    expect(labels).not.toContain('Select All Tapped');
+    expect(labels).not.toContain('Select Same Name');
   });
 });
 
@@ -99,7 +140,32 @@ describe('BattlefieldCardMenu generic Activate entries', () => {
     expect(labels).not.toContain('Activate: Add G.');
     expect(labels).not.toContain('Activate: Destroy target land.');
     expect(labels).toContain('Tap / Untap');
-    expect(game.queryCardSupport).toHaveBeenCalledWith(1, { cardName: 'Bolt' });
+    // The Activate entries ask by card id (gained abilities); the token entries still ask by name.
+    expect(game.queryCardSupport).toHaveBeenCalledWith(1, { cardName: 'Bolt', cardId: BOLT.id });
+  });
+
+  it('lists and activates an ability the permanent gained, sending its key (Urza\'s Saga chapter II)', async () => {
+    const granted = {
+      index: 0, text: 'Create a Construct token.', cost: '2 T', isManaAbility: false, isCycling: false,
+      zone: 'table', abilityKey: 'G:7:0:AB', automated: true, reason: '',
+    };
+    // The server lists a granted ability only for a query that names the card.
+    const { game } = renderSeatCell({ ...SPEC, automateCardEffects: true }, 1, {
+      gameDialogs: {
+        seatCardMenu: { kind: 'battlefield', playerId: 1, cardId: String(BOLT.id), x: 10, y: 10 },
+        closeSeatCardMenu: vi.fn(),
+      },
+      setupGame: (g) => {
+        vi.mocked(g.queryCardSupport).mockImplementation((_id, args) => Promise.resolve(
+          support(args.cardId === BOLT.id ? [granted] : []) as never,
+        ));
+      },
+    });
+    await waitFor(() => expect(menuLabels(openMenus()[0])).toContain('Activate: Create a Construct token.'));
+    chooseMenuPath('Activate: Create a Construct token.');
+    expect(game.activateAbility).toHaveBeenCalledWith(
+      1, { cardId: BOLT.id, abilityIndex: 0, abilityKey: 'G:7:0:AB', payCost: true }, expect.any(Function),
+    );
   });
 
   it('sends the ability index of the chosen entry and closes the menu', async () => {

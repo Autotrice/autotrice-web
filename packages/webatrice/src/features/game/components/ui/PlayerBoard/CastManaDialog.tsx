@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { GameCommands } from '@autotrice/sockatrice';
-import { cx } from '@app/utils';
+import { costManaTokens, costPartsInWords, costTextInWords, cx } from '@app/utils';
 import { parseManaCostPips } from '../SeatCard/manaIndicators';
 import { GAME_FOCUS_RING } from '../focusRing';
 import { planHasX } from './usePayCost';
@@ -16,7 +16,7 @@ import {
   type ManaPoolKey,
 } from './manaPayment';
 import {
-  NO_KICKER_CHOICE,
+  initialKickerChoice,
   hasActiveKickerChoice,
   type KickerChoice,
   type KickerManaCosts,
@@ -124,8 +124,11 @@ export default function CastManaDialog({
 }: CastManaDialogProps) {
   const { t } = useTranslation();
   const [faceIndex, setFaceIndex] = useState(0);
-  const [kickerChoice, setKickerChoice] = useState<KickerChoice>(NO_KICKER_CHOICE);
+  const [kickerChoice, setKickerChoice] = useState<KickerChoice>(() => initialKickerChoice(kickerOptions));
   const [localX, setLocalX] = useState<number | null>(null);
+  // Read when the card or face changes only: options that arrive later must not undo a choice already made.
+  const kickerOptionsRef = useRef(kickerOptions);
+  kickerOptionsRef.current = kickerOptions;
   const primaryRef = useRef<HTMLButtonElement | null>(null);
 
   const chosenFace: CastableFaceCost | undefined = faces.length > 1
@@ -139,7 +142,7 @@ export default function CastManaDialog({
   const typedX = serverX !== undefined ? serverX : localX;
 
   useEffect(() => {
-    setKickerChoice(NO_KICKER_CHOICE);
+    setKickerChoice(initialKickerChoice(kickerOptionsRef.current));
     setLocalX(null);
   }, [cardName, faceIndex]);
 
@@ -287,8 +290,9 @@ export default function CastManaDialog({
       : (hasServerCost && serverPlan?.xPaid != null ? serverPlan.xPaid : validation.xValue))
     : null;
   const displayPips = hasServerCost && serverPlan
-    ? parseManaCostPips(normalizeServerCost(serverPlan.cost))
+    ? parseManaCostPips(normalizeServerCost(costManaTokens(serverPlan.cost)))
     : plan.pips;
+  const displayParts = hasServerCost && serverPlan ? costPartsInWords(serverPlan.cost, t, cardName) : '';
   const shownTax = hasServerCost && serverPlan ? serverPlan.commanderTax : effectiveTax;
   const baseCostChanged = Boolean(
     hasServerCost
@@ -372,7 +376,7 @@ export default function CastManaDialog({
                 onPlayLand(activeFace);
               } else if (activeFace.isLand) {
                 onPayAndCast(EMPTY_MANA_POOL, 0, ...(chosenFace ? [chosenFace] : []));
-              } else if (hasActiveKickerChoice(kickerChoice)) {
+              } else if (hasActiveKickerChoice(kickerChoice) || kickerChoice.sendsZeroKicks) {
                 if (resolvedX != null) {
                   onPayAndCast(spend, life, chosenFace, kickerChoice, needsServerPay, resolvedX);
                 } else {
@@ -424,9 +428,10 @@ export default function CastManaDialog({
             <span className="inline-flex items-center gap-0.5" data-testid="cast-mana-cost">
               <CostPanelPips pips={displayPips} />
             </span>
+            {displayParts && <span data-testid="cast-mana-cost-parts">{displayParts}</span>}
             {baseCostChanged && serverPlan && (
               <span data-testid="cast-mana-base-cost" className="line-through opacity-60">
-                {serverPlan.baseCost}
+                {costTextInWords(serverPlan.baseCost, t, cardName)}
               </span>
             )}
             {shownTax > 0 && (
@@ -453,6 +458,7 @@ export default function CastManaDialog({
 
       {!activeFace.isLand && (
         <CostPanelKickerControls
+          cardName={cardName}
           options={kickerOptions}
           choice={kickerChoice}
           onChange={setKickerChoice}

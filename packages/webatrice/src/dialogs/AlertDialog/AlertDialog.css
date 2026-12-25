@@ -1,3 +1,5 @@
 .alert-dialog__body {
   min-width: 320px;
+  /* Sized to the message, up to a readable line length on a wide screen (#629). */
+  max-width: 36rem;
 }

@@ -10,6 +10,7 @@ import type {
   Event_PrereleasePairings,
   Event_PrereleaseStandings,
   ServerInfo_Combat,
+  ServerInfo_CommanderParty,
   ServerInfo_Counter,
   ServerInfo_Game,
   ServerInfo_PlayerProperties,
@@ -70,7 +71,11 @@ export interface GameEntry {
   info: ServerInfo_Game;
 
   hostId: number;
+  // The seat the UI shows and acts as: the user's own, or a test player they act as (Autotrice/autotrice#2325).
   localPlayerId: number;
+  // Admin test players: the user's own seat while acting as a test player (then localPlayerId is that test
+  // player's), absent otherwise. Mirrors Sockatrice's acting seat, reported through actingPlayerChanged.
+  ownPlayerId?: number;
   spectator: boolean;
   judge: boolean;
   resuming: boolean;
@@ -103,6 +108,8 @@ export interface GameEntry {
   sagaSacrifices?: SagaSacrificeOffer[];
   // Automated card effects: most recent resolved spell on the server that can be undone as a unit.
   lastResolve?: LastResolvedSpell;
+  // Automated card effects: the server's undoable resolve history, oldest first (max 50). Absent when empty.
+  resolveHistory?: ResolveHistoryEntry[];
   // Automated card effects: sticky reminder of the latest partially resolved spell's manual tail;
   // survives subsequent CARD_RESOLVED notices until undone or dismissed.
   partialReminder?: PartialResolveReminder;
@@ -133,6 +140,11 @@ export interface GameEntry {
   // Automated card effects: the server prompt a card resolve is waiting on (full for the responder,
   // options-stripped for everyone else). Absent when nothing is pending.
   serverPrompt?: ServerPromptState;
+  // Automated card effects: the rewind request waiting on other players' approval, the local player's own
+  // approval prompt for it, and how the last one ended. Live-only; absent when nothing is pending.
+  rewindRequest?: RewindRequestState;
+  rewindApproval?: RewindApprovalState;
+  rewindOutcome?: RewindOutcomeState;
   // The local player's own phase stops as a bitmask (bit n = phase n), from the server snapshot. Absent when none.
   phaseStops?: number;
   // EXTRA-TURNS (server snapshot): players of the extra turns still to come, next first. Absent when none.
@@ -141,6 +153,11 @@ export interface GameEntry {
   skipTurnPlayers?: number[];
   // EXTRA-PHASES (server snapshot): additional queued startPhase numbers for the current turn. Absent when none.
   extraPhases?: number[];
+  // Recent active-phase changes in arrival order (cap PHASE_TRAIL_CAP), so a UI can pace steps the server sent in one
+  // burst. Display only; activePhase stays the real, immediate phase. Cleared on a full state sync.
+  phaseTrail?: Array<{ seq: number; phase: number }>;
+  // Last seq handed out to phaseTrail; never reset while the game exists.
+  phaseTrailSeq?: number;
   // Cross-player arrival order for cards currently on any player's stack (bottom to top).
   stackOrder?: StackOrderRef[];
   // Active lethal condition alerts (life <= 0, 10+ poison, 21+ commander damage, empty library draw).
@@ -154,6 +171,9 @@ export interface GameEntry {
   // The latest reveal-until effect (Discover, Cascade, Dig Until): the cards it revealed, for the client to show
   // (cockatrice-commander#636). Dismissed locally.
   digReveal?: DigReveal;
+  // Commander Party: the ruleset and the table's state, replaced whole whenever the
+  // server sends it. Absent in games without a party ruleset.
+  commanderParty?: ServerInfo_CommanderParty;
 }
 
 export interface StackOrderRef {
@@ -196,13 +216,68 @@ export interface DigReveal {
 
 export interface HandSizeAlert {
   playerId: number;
+  /** Cards in hand: the server's figure, then kept live from the hand zone's count. */
   count: number;
+  /** The server's maximum hand size; undefined when the server did not send it. */
+  limit?: number;
   timeReceived: number;
 }
 
 /** A pending server prompt plus the local arrival time, which anchors its seconds_left countdown. */
 export interface ServerPromptState {
   prompt: ServerInfo_Prompt;
+  timeReceived: number;
+}
+
+/** One undoable resolve record the server published (`ServerInfo_ResolveHistoryEntry`). */
+export interface ResolveHistoryEntry {
+  id: number;
+  label: string;
+  kind: 'spell' | 'combatDamage' | 'stateBased' | 'action' | 'step';
+  /** The acting player; -1 for a server step (system). */
+  controllerPlayerId: number;
+  turn: number;
+  phase: number;
+  /** Whose turn it was; -1 when the server did not say. */
+  activePlayerId: number;
+  /** Triggers one event fired together share a non-zero group id; 0 = ungrouped. */
+  groupId: number;
+  /** How many entries share `groupId`. */
+  groupSize: number;
+  /** A server step entry: a rewind point at the start of a step (controllerPlayerId is -1). */
+  isStep: boolean;
+  /** The card a single-card entry names; absent when the entry covers several cards or the card is hidden from the viewer. */
+  cardName?: string;
+  /** The printing id (a Scryfall id) of that card; absent under the same conditions as `cardName`. */
+  cardProviderId?: string;
+}
+
+/** The pending rewind request (`Event_RewindRequested`), with the local arrival time that anchors its countdown. */
+export interface RewindRequestState {
+  requestId: number;
+  requesterPlayerId: number;
+  targetRecordId: number;
+  targetLabel: string;
+  approverPlayerIds: number[];
+  timeoutSeconds: number;
+  timeReceived: number;
+}
+
+/** The local player was asked to approve the pending rewind (`Event_RewindApprovalAsked`). */
+export interface RewindApprovalState {
+  requestId: number;
+  requesterPlayerId: number;
+  targetRecordId: number;
+  targetLabel: string;
+  actionCount: number;
+  timeReceived: number;
+}
+
+/** How the last rewind request ended (`Event_RewindResolved`); shown briefly, then dismissed. */
+export interface RewindOutcomeState {
+  requestId: number;
+  outcome: 'approved' | 'denied' | 'timedOut' | 'cancelledByAction' | 'withdrawn' | 'refused';
+  playerId: number;
   timeReceived: number;
 }
 

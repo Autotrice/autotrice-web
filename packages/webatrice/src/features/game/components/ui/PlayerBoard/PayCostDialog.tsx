@@ -1,7 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { GameCommands } from '@autotrice/sockatrice';
+import { costTextInWords } from '@app/utils';
 
+import {
+  KEY_SURFACE_COST_PANEL,
+  useDecisionDockClaim,
+  useTopSurfaceKeys,
+} from '../../ActionRail/DecisionDock';
+import { useGameReadOnly } from '../GameReadOnlyContext';
 import type { ManaPool, ManaPoolKey } from './manaPayment';
 import type { KickerChoice, KickerOptions } from './kickerOptions';
 import {
@@ -115,8 +122,24 @@ export default function PayCostDialog({
   onCancel,
 }: PayCostDialogProps) {
   const { t } = useTranslation();
+  const readOnly = useGameReadOnly();
   const confirmRef = useRef<HTMLButtonElement | null>(null);
   const [spend, setSpend] = useState<ManaAmounts>(plan?.spend ?? NO_MANA);
+
+  // The open cost panel is the top decision: the mana choice queues behind it in the dock, and the
+  // single keyboard owner sends keys here first (Escape closes this panel, not the mana choice).
+  useDecisionDockClaim({ active: !readOnly });
+  useTopSurfaceKeys(
+    KEY_SURFACE_COST_PANEL,
+    (e) => {
+      if (e.key !== 'Escape') {
+        return false;
+      }
+      onCancel();
+      return true;
+    },
+    !readOnly,
+  );
 
   useEffect(() => {
     setSpend(plan?.spend ?? NO_MANA);
@@ -135,17 +158,9 @@ export default function PayCostDialog({
     }
   }, [plan, overriding]);
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopPropagation();
-        onCancel();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [onCancel]);
+  if (readOnly) {
+    return null;
+  }
 
   const adjust = (key: ManaPoolKey, delta: number) => {
     const wire = key.toLowerCase() as ManaKey;
@@ -193,7 +208,7 @@ export default function PayCostDialog({
       <p className="mt-1 text-xs text-text-muted">
         {shown && (
           <>
-            {t('PayCostDialog.cost')}: <span data-testid="pay-cost-cost">{shown.cost}</span>
+            {t('PayCostDialog.cost')}: <span data-testid="pay-cost-cost">{costTextInWords(shown.cost, t, cardName)}</span>
             {shown.altCostPaid && (
               <span data-testid="pay-cost-alt-paid">{` (${t('PayCostDialog.altCostPaid')})`}</span>
             )}
@@ -207,6 +222,7 @@ export default function PayCostDialog({
       </CostPanelStatus>
 
       <CostPanelKickerControls
+        cardName={cardName}
         options={kickerOptions}
         choice={choice}
         onChange={(next) => onKickerChange?.(next)}
@@ -275,6 +291,61 @@ export default function PayCostDialog({
           )}
         </div>
       )}
+    </CostPanelShell>
+  );
+}
+
+export interface CastRefusedPanelProps {
+  cardName: string;
+  /** Why the server refused the cast, as its CAST_RESTRICTED notice gave it. */
+  reason: string;
+  /**
+   * Send the spell back where it was cast from. Absent when where it came from is unknown (a cast the gate did not
+   * watch): the panel then only says why, and the spell stays on the stack.
+   */
+  onReturn?: () => void;
+  /** Leave it on the stack: manual play always works. Closing the panel does this too. */
+  onKeep: () => void;
+}
+
+/**
+ * A cast the server refused (autotrice#2106): says why, pays nothing, and lets the caster send the spell back where
+ * it was cast from or keep it on the stack.
+ */
+export function CastRefusedPanel({ cardName, reason, onReturn, onKeep }: CastRefusedPanelProps) {
+  const { t } = useTranslation();
+  const primaryRef = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    primaryRef.current?.focus();
+  }, []);
+  const keepLabel = onReturn ? t('PayCostDialog.castRefusedKeep') : t('PayCostDialog.castRefusedOk');
+  return (
+    <CostPanelShell
+      title={t('PayCostDialog.castRefusedTitle', { card: cardName })}
+      testId="cast-refused-panel"
+      cancelLabel={keepLabel}
+      onCancel={onKeep}
+      footer={onReturn ? (
+        <>
+          <button type="button" onClick={onKeep} className={COST_PANEL_BUTTON}>
+            {keepLabel}
+          </button>
+          <button ref={primaryRef} type="button" onClick={onReturn} className={COST_PANEL_PRIMARY}>
+            {t('PayCostDialog.castRefusedReturn')}
+          </button>
+        </>
+      ) : (
+        <button ref={primaryRef} type="button" onClick={onKeep} className={COST_PANEL_PRIMARY}>
+          {keepLabel}
+        </button>
+      )}
+    >
+      <CostPanelStatus tone="warn">
+        <span data-testid="cast-refused-reason">{costTextInWords(reason, t, cardName)}</span>
+      </CostPanelStatus>
+      <p className="mt-2 text-xs text-text-muted">
+        {onReturn ? t('PayCostDialog.castRefusedHint') : t('PayCostDialog.castRefusedUnwatchedHint')}
+      </p>
     </CostPanelShell>
   );
 }

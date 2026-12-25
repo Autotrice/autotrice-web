@@ -26,7 +26,8 @@ export type {
 export const EVENT_PLAYER_ID_SYSTEM = -1;
 
 export function logPlayer(game: Enriched.GameEntry, id: number): LogPlayer {
-  return { id, name: id < 0 ? undefined : game.players[id]?.properties.userInfo?.name };
+  const properties = id < 0 ? undefined : game.players[id]?.properties;
+  return { id, name: properties?.userInfo?.name, ...(properties?.testPlayer ? { testPlayer: true as const } : {}) };
 }
 
 function entry<K extends LogKind>(kind: K, params: LogParamsByKind[K]): LogEntry {
@@ -167,6 +168,11 @@ export function formatCardsDrawn(game: Enriched.GameEntry, playerId: number, cou
   return entry('cardsDrawn', { actor: logPlayer(game, playerId), count });
 }
 
+/** One line for a mulligan: the player shuffled and drew `number` new cards (0 when unknown). */
+export function formatMulligan(game: Enriched.GameEntry, playerId: number, number: number): LogEntry {
+  return entry('mulligan', { actor: logPlayer(game, playerId), number });
+}
+
 export function formatCardUndoneDraw(game: Enriched.GameEntry, playerId: number, cardName: string): LogEntry {
   return entry('cardUndoneDraw', { actor: logPlayer(game, playerId), cardName });
 }
@@ -187,8 +193,12 @@ export function formatPoisonLethal(game: Enriched.GameEntry, playerId: number): 
   return entry('poisonLethal', { actor: logPlayer(game, playerId) });
 }
 
-export function formatHandSizeExceeded(game: Enriched.GameEntry, playerId: number, count: number): LogEntry {
-  return entry('handSizeExceeded', { actor: logPlayer(game, playerId), count });
+export function formatHandSizeExceeded(game: Enriched.GameEntry, playerId: number, count: number, limit?: number): LogEntry {
+  return entry('handSizeExceeded', { actor: logPlayer(game, playerId), count, limit });
+}
+
+export function formatHandSizeKept(game: Enriched.GameEntry, playerId: number, count: number, limit?: number): LogEntry {
+  return entry('handSizeKept', { actor: logPlayer(game, playerId), count, limit });
 }
 
 export function formatGameEndEffect(
@@ -313,9 +323,11 @@ export function formatSpellLeftStack(
 }
 
 export function formatCastRestricted(
-  game: Enriched.GameEntry, playerId: number, cardName: string, reason: string,
+  game: Enriched.GameEntry, playerId: number, cardName: string, reason: string, cardId?: number,
 ): LogEntry {
-  return entry('castRestricted', { actor: logPlayer(game, playerId), cardName, reason });
+  return entry('castRestricted', {
+    actor: logPlayer(game, playerId), cardName, reason, ...(cardId != null && cardId >= 0 ? { cardId } : {}),
+  });
 }
 
 export function formatLibraryLooked(
@@ -338,6 +350,12 @@ export function formatOfferGroupStopped(
   game: Enriched.GameEntry, playerId: number, cardName: string, count: number, remaining: number, reason: string,
 ): LogEntry {
   return entry('offerGroupStopped', { actor: logPlayer(game, playerId), cardName, count, remaining, reason });
+}
+
+export function formatOffersMerged(
+  game: Enriched.GameEntry, playerId: number, cardName: string, merged: number, remaining: number,
+): LogEntry {
+  return entry('offersMerged', { actor: logPlayer(game, playerId), cardName, merged, remaining });
 }
 
 export function formatShortcutDone(
@@ -667,7 +685,8 @@ export function logTone(kind: LogKind): LogTone {
     case 'activePlayerSet': return 'turn';
     case 'commanderDamageLethal': case 'lifeLethal': case 'poisonLethal': case 'emptyLibraryDraw':
       return 'danger';
-    case 'handSizeExceeded': case 'cardPartiallyResolved': case 'resolveRefused': case 'lethalDamage': case 'loyaltyZero':
+    case 'handSizeExceeded': case 'handSizeKept':
+    case 'cardPartiallyResolved': case 'resolveRefused': case 'lethalDamage': case 'loyaltyZero':
     case 'sagaSacrifice': case 'gameEndEffect':
     case 'undoResolveFailed': case 'undoDrawFailed': case 'manaRefused': case 'undoManaFailed': case 'combatRefused':
       return 'warning';

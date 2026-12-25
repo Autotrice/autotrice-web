@@ -65,6 +65,14 @@ describe('Initialisation', () => {
     expect(legacy.info.artPacksUrl).toBe('');
   });
 
+  it('updateInfo stores whether admins may seat test players, false when unreported', () => {
+    const state = makeServerState();
+    const on = serverReducer(state, Actions.updateInfo({ info: { name: 'S', version: '1', supportsTestPlayers: true } }));
+    expect(on.info.supportsTestPlayers).toBe(true);
+    const legacy = serverReducer(on, Actions.updateInfo({ info: { name: 'S', version: '1' } }));
+    expect(legacy.info.supportsTestPlayers).toBe(false);
+  });
+
   it('updateInfo and serverIcon manage server icon state and clear on hash change or clear', () => {
     const state = makeServerState();
     const withHash = serverReducer(
@@ -1280,4 +1288,57 @@ it.each([199, 200])('retains the newest 200 private-chat notices when starting w
   ]);
   expect(result.privateChatNotices.Alice).toHaveLength(200);
   expect(result.messages.Alice).toBeUndefined();
+});
+
+describe('Connection session lifecycle', () => {
+  const { LOGGED_IN, CONNECTED, DISCONNECTED } = WebsocketTypes.StatusEnum;
+
+  it('connect sets identity and connected status; disconnect clears them', () => {
+    let state = makeServerState();
+    state = serverReducer(state, Actions.updateStatus({ status: { state: CONNECTED, description: 'Connected' } }));
+    state = serverReducer(state, Actions.updateUser({ user: makeUser({ name: 'Alice' }) }));
+    expect(state.status.state).toBe(CONNECTED);
+    expect(state.user?.name).toBe('Alice');
+
+    state = serverReducer(state, Actions.updateStatus({ status: { state: DISCONNECTED, description: null } }));
+    state = serverReducer(state, Actions.disconnected());
+    expect(state.user).toBeNull();
+    expect(state.status.state).toBe(DISCONNECTED);
+    expect(state.users).toEqual({});
+    expect(state.messages).toEqual({});
+  });
+
+  it('a login transition bumps the session epoch once, resetting cached session state', () => {
+    let state = makeServerState();
+    state = serverReducer(state, Actions.updateStatus({ status: { state: LOGGED_IN, description: 'in' } }));
+    expect(state.sessionEpoch).toBe(1);
+    state = serverReducer(state, Actions.updateStatus({ status: { state: LOGGED_IN, description: 'in' } }));
+    expect(state.sessionEpoch).toBe(1);
+    state = serverReducer(state, Actions.updateStatus({ status: { state: DISCONNECTED, description: null } }));
+    state = serverReducer(state, Actions.updateStatus({ status: { state: LOGGED_IN, description: 'in' } }));
+    expect(state.sessionEpoch).toBe(2);
+  });
+
+  it('a disconnected status clears a stale connection attempt', () => {
+    let state = serverReducer(makeServerState(), Actions.connectionAttempted());
+    expect(state.status.connectionAttemptMade).toBe(true);
+    state = serverReducer(state, Actions.updateStatus({ status: { state: DISCONNECTED, description: null } }));
+    expect(state.status.connectionAttemptMade).toBe(false);
+  });
+
+  it('disconnect keeps the locale, probe result and last failure for the reconnect screen', () => {
+    const state = makeServerState({
+      locale: 'fr',
+      testConnectionStatus: 'success',
+      connectUnreachable: true,
+      loginFailureCode: 12,
+    });
+
+    const result = serverReducer(state, Actions.disconnected());
+
+    expect(result.locale).toBe('fr');
+    expect(result.testConnectionStatus).toBe('success');
+    expect(result.connectUnreachable).toBe(true);
+    expect(result.loginFailureCode).toBe(12);
+  });
 });

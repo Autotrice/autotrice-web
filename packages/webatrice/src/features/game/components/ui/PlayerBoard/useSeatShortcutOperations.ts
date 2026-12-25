@@ -2,11 +2,15 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { ZoneName } from '@autotrice/sockatrice';
 
+import { isTargetingStackLocked } from '../../../hooks/boardInteractionMode';
 import type { GameDialogsActions } from '../../../hooks/dialogs/gameDialogs.types';
+import { takeTokenBudget } from '../../../hooks/dialogs/tokenSendBudget';
+import { useTokenShortfallNotice } from '../../../hooks/dialogs/useTokenShortfallNotice';
 
 import type { SeatSelection } from '../../../hooks/useSeatSelection';
 import { selectedHiddenZoneCards } from '../../context-menus/CardContextMenu/handCardMenu.actions';
 import { useGameDialogsContext } from '../GameDialogsContext';
+import { useGameId } from '../GameIdContext';
 import {
   SEAT_SHORTCUT_ACTIONS,
   usePublishSeatShortcuts,
@@ -56,9 +60,19 @@ export interface SeatShortcutSeat {
   targetCommands: PlayerTargetCommands;
 }
 
-type SeatShortcutDialogs = Pick<GameDialogsActions, 'handleRequestChooseMulligan' | 'handleRequestSortHandBy' | 'openZoneView'>;
+type SeatShortcutDialogs = Pick<GameDialogsActions, 'handleRequestChooseMulligan' | 'handleRequestSortHandBy' | 'openZoneView'> & {
+  notifyTokenShortfall: (notCreated: number) => void;
+  gameId: number | undefined;
+};
 
 type SeatShortcut = (seat: SeatShortcutSeat & SeatShortcutDialogs) => void;
+
+// Exact id, so seat 1 never matches seat 10 or another player's hand.
+const handZoneOf = (seatId: number) => `[data-testid="hand-zone-${seatId}"]`;
+const focusIsInHand = (seatId: number) => document.activeElement?.closest(handZoneOf(seatId)) != null;
+// :hover sticks after a tap on a touch screen, so it only counts on a device with a real hover.
+const hasRealHover = () => typeof window.matchMedia !== 'function' || window.matchMedia('(hover: hover)').matches;
+const pointerIsOverHand = (seatId: number) => hasRealHover() && document.querySelector(`${handZoneOf(seatId)}:hover`) != null;
 
 const onSelection = (op: (ops: BattlefieldCardOps) => void): SeatShortcut => ({ cardOps }) => {
   const ops = cardOps.forSelection();
@@ -119,8 +133,14 @@ const seatShortcuts = (t: TFunction): Record<SeatShortcutActionId, SeatShortcut>
   'game.viewBottomCards': onLibrary((seat) => seat.openViewLibraryCountPrompt({ isReversed: true, deckSize: seat.deckCount })),
   'game.createToken': (seat) => seat.openCreateTokenDialog(),
   'game.createAnotherToken': (seat) => {
-    if (seat.lastToken) {
+    if (!seat.lastToken) {
+      return;
+    }
+    // A held shortcut repeats fast: spend the shared flood-safe budget, and say so once it is out (#645).
+    if (takeTokenBudget(1) === 1) {
       seat.cardCommands.createToken(seat.lastToken);
+    } else {
+      seat.notifyTokenShortfall(1);
     }
   },
   'game.drawArrow': onSelection((ops) => ops.drawArrow()),
@@ -141,7 +161,15 @@ const seatShortcuts = (t: TFunction): Record<SeatShortcutActionId, SeatShortcut>
   'game.decT': onSelection((ops) => ops.changePT(0, -1)),
   'game.incPT': onSelection((ops) => ops.changePT(1, 1)),
   'game.decPT': onSelection((ops) => ops.changePT(-1, -1)),
-  'game.selectAllBattlefield': (seat) => seat.cardOps.selectAll(),
+  'game.selectAllBattlefield': (seat) => {
+    // The hand when the selection is already there or the keyboard / pointer is in it; otherwise the battlefield.
+    const inHand = seat.selection?.zone === 'hand' || focusIsInHand(seat.seatId) || pointerIsOverHand(seat.seatId);
+    if (inHand) {
+      seat.handOps.selectAll();
+    } else {
+      seat.cardOps.selectAll();
+    }
+  },
   'game.selectRowBattlefield': onSelection((ops) => ops.selectRow()),
   'game.selectColumnBattlefield': onSelection((ops) => ops.selectColumn()),
   'game.addCounterA': onSelection((ops) => ops.stepCounter(0, 1)),
@@ -164,8 +192,16 @@ const seatShortcuts = (t: TFunction): Record<SeatShortcutActionId, SeatShortcut>
     }
   },
   'game.tapCard': onSelection((ops) => ops.toggleTapped()),
-  'game.playCard': (seat) => seat.handOps.forSelection()?.play(false),
-  'game.playCardFaceDown': (seat) => seat.handOps.forSelection()?.play(true),
+  'game.playCard': (seat) => {
+    if (!isTargetingStackLocked(seat.gameId)) {
+      seat.handOps.forSelection()?.play(false);
+    }
+  },
+  'game.playCardFaceDown': (seat) => {
+    if (!isTargetingStackLocked(seat.gameId)) {
+      seat.handOps.forSelection()?.play(true);
+    }
+  },
   'game.createRelatedTokens': onSelection((ops) => ops.createRelatedTokens()),
   'game.moveSelectedToExile': moveSelection({ zone: ZoneName.EXILE }),
   'game.moveSelectedToHand': moveSelection({ zone: ZoneName.HAND }),
@@ -183,7 +219,11 @@ const seatShortcuts = (t: TFunction): Record<SeatShortcutActionId, SeatShortcut>
   'game.moveTopNToExile': ({ libraryOps }) => libraryOps.promptMoveTopCards(ZoneName.EXILE),
   'game.moveTopNToExileFaceDown': ({ libraryOps }) => libraryOps.promptMoveTopCards(ZoneName.EXILE, true),
   'game.moveTopToBottom': ({ libraryOps }) => libraryOps.moveTopCard(ZoneName.DECK, 'end'),
-  'game.moveBottomToPlay': ({ libraryOps }) => libraryOps.moveBottomCard(ZoneName.STACK, 'end'),
+  'game.moveBottomToPlay': ({ libraryOps, gameId }) => {
+    if (!isTargetingStackLocked(gameId)) {
+      libraryOps.moveBottomCard(ZoneName.STACK, 'end');
+    }
+  },
   'game.moveBottomToPlayFaceDown': ({ libraryOps }) => libraryOps.moveBottomCard(ZoneName.TABLE, 'end', true),
   'game.moveBottomToGrave': ({ libraryOps }) => libraryOps.moveBottomCard(ZoneName.GRAVE, 0),
   'game.moveBottomNToGrave': ({ libraryOps }) => libraryOps.promptMoveBottomCards(ZoneName.GRAVE),
@@ -231,9 +271,11 @@ const seatShortcuts = (t: TFunction): Record<SeatShortcutActionId, SeatShortcut>
 
 export function useSeatShortcutOperations(seat: SeatShortcutSeat): void {
   const { t } = useTranslation();
+  const gameId = useGameId();
   const shortcuts = seatShortcuts(t);
   const { handleRequestChooseMulligan, handleRequestSortHandBy, openZoneView } = useGameDialogsContext();
-  const context = { ...seat, handleRequestChooseMulligan, handleRequestSortHandBy, openZoneView };
+  const notifyTokenShortfall = useTokenShortfallNotice();
+  const context = { ...seat, gameId, handleRequestChooseMulligan, handleRequestSortHandBy, openZoneView, notifyTokenShortfall };
   const operations: SeatShortcutOperations = Object.fromEntries(
     SEAT_SHORTCUT_ACTIONS.map((id) => [id, () => shortcuts[id](context)]),
   );

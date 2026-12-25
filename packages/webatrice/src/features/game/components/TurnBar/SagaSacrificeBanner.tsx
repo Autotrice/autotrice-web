@@ -9,6 +9,7 @@ import { useGameId } from '../ui/GameIdContext';
 import { useGameReadOnly } from '../ui/GameReadOnlyContext';
 import { useSagaSacrificeCommand } from '../ui/GameBoardCell/useCommanderCommands';
 import { GAME_FOCUS_RING } from '../ui/focusRing';
+import { sagaDecisionKey, useRequiredPopOutKeys } from '../ui/RadialMenu/activation/requiredDecisions';
 
 /**
  * Bottom-tray pills for Sagas the server says are finished (SBA_SAGA_SACRIFICE). The server never
@@ -24,9 +25,12 @@ export default function SagaSacrificeBanner({ inline = false }: { inline?: boole
   const automated = useAppSelector((state) =>
     gameId != null ? games.Selectors.getGame(state, gameId)?.info.automateCardEffects ?? false : false,
   );
-  const offers = useAppSelector((state) =>
+  const allOffers = useAppSelector((state) =>
     gameId != null ? games.Selectors.getSagaSacrifices(state, gameId) : [],
   );
+  // An offer asked as a pop-out on the Saga is not repeated here.
+  const inPopOut = useRequiredPopOutKeys();
+  const offers = inPopOut.size === 0 ? allOffers : allOffers.filter((offer) => !inPopOut.has(sagaDecisionKey(offer)));
 
   if (gameId == null || localPlayerId == null || !sacrifice || !automated || readOnly || isSpectator || offers.length === 0) {
     return null;
@@ -43,7 +47,7 @@ export default function SagaSacrificeBanner({ inline = false }: { inline?: boole
       <button
         type="button"
         className={cx(
-          'flex h-7 max-w-[380px] items-center gap-1.5 rounded-ui-sm bg-accent/15 px-2.5',
+          'flex h-7 max-w-[380px] items-center gap-1.5 rounded-ui-sm bg-accent/15 px-2.5 coarse:h-10',
           'text-[12px] font-medium text-text-primary hover:bg-accent/25 board-motion transition-colors',
           GAME_FOCUS_RING,
         )}
@@ -55,7 +59,7 @@ export default function SagaSacrificeBanner({ inline = false }: { inline?: boole
       <button
         type="button"
         className={cx(
-          'flex h-7 w-7 shrink-0 items-center justify-center rounded-ui-sm text-text-muted',
+          'flex h-7 w-7 shrink-0 items-center justify-center rounded-ui-sm text-text-muted coarse:h-10 coarse:w-10',
           'hover:bg-bg-elevated hover:text-text-primary board-motion transition-colors',
           GAME_FOCUS_RING,
         )}

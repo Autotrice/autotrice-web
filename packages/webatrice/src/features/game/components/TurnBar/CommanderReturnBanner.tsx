@@ -47,16 +47,18 @@ export default function CommanderReturnBanner({ inline = false }: { inline?: boo
   const pills = returns.map((offer) => (
     <span
       key={`${offer.zoneName}:${offer.cardId}`}
+      data-testid="commander-return-chip"
       className={cx(
-        'pointer-events-auto flex items-center gap-1 rounded-ui-md border border-accent/70',
-        'bg-bg-surface/95 p-1 shadow-lg backdrop-blur-sm',
+        // Passive chip: a small, slightly dimmed pill that never asks for attention and stays until acted on.
+        'pointer-events-auto flex items-center gap-0.5 rounded-full border border-accent/50 py-0.5 pl-1 pr-0.5',
+        'bg-bg-surface/95 opacity-80 shadow-lg backdrop-blur-sm hover:opacity-100 focus-within:opacity-100',
       )}
     >
       <button
         type="button"
         className={cx(
-          'flex h-7 max-w-[380px] items-center gap-1.5 rounded-ui-sm bg-accent/15 px-2.5',
-          'text-[12px] font-medium text-text-primary hover:bg-accent/25 board-motion transition-colors',
+          'flex h-6 max-w-[300px] items-center gap-1.5 rounded-full px-2 coarse:h-10',
+          'text-[11px] font-medium text-text-primary hover:bg-accent/25 board-motion transition-colors',
           GAME_FOCUS_RING,
         )}
         data-testid="commander-return"
@@ -69,7 +71,7 @@ export default function CommanderReturnBanner({ inline = false }: { inline?: boo
       <button
         type="button"
         className={cx(
-          'flex h-7 w-7 shrink-0 items-center justify-center rounded-ui-sm text-text-muted',
+          'flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-text-muted coarse:h-10 coarse:w-10',
           'hover:bg-bg-elevated hover:text-text-primary board-motion transition-colors',
           GAME_FOCUS_RING,
         )}

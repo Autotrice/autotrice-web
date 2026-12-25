@@ -4,7 +4,7 @@ import Routes from './AppShellRoutes';
 
 import './AppShell.css';
 
-import { GameLinkJoinHost, RouteErrorBoundary, StartupTipsHost, ToastProvider } from '@app/components';
+import { GameLinkJoinHost, RouteErrorBoundary, SeasonalEffects, StartupTipsHost, ToastProvider } from '@app/components';
 import { ReportIssueProvider, ReportUserProvider } from '@app/dialogs';
 import {
   useAdminLockSession,
@@ -24,6 +24,7 @@ import { ChatDock } from '@app/feature-widgets/chat-dock';
 import { NotificationCentre } from '@app/feature-widgets/notifications';
 import { useLiveServerEndpoint } from '@app/feature-widgets/known-hosts';
 import { useSyncWidget } from '@app/feature-widgets/sync-widget';
+import { SiteTierStripe } from '@app/feature-wrappers/layout';
 import { DeckShareLinkRedirect } from './features/decks/components/DeckShareLinkRedirect';
 import { LobbyDeckStateProvider } from './features/game/components/lobby/LobbyDeckStateProvider';
 import PrivateMessageNotifier from './features/player/PrivateMessageNotifier';
@@ -86,6 +87,8 @@ function AppShell() {
   return (
     <ToastProvider>
       <div className="AppShell">
+        <SiteTierStripe />
+        <SeasonalEffects />
         <Router initialEntries={initialEntries}>
           <ShortcutProvider>
             <FeatureDetection />

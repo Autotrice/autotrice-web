@@ -1,0 +1,9 @@
+{
+  "ArenaEventNotice": {
+    "active": "{set} {format, select, draft {draft} sealed {sealed} cube {cube} other {event}} is running on MTG Arena until {date}.",
+    "upcoming": "{set} {format, select, draft {draft} sealed {sealed} cube {cube} other {event}} starts on MTG Arena on {date}.",
+    "link": "Play on Arena",
+    "linkHint": "Wizards of the Coast's announcement of {name} (opens in a new tab)",
+    "dismiss": "Dismiss this note"
+  }
+}

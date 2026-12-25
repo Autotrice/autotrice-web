@@ -1,6 +1,8 @@
 export { default as AppThemeProvider } from './AppThemeProvider/AppThemeProvider';
 export { default as Card } from './Card/Card';
 export { default as CardDetails } from './CardDetails/CardDetails';
+export { default as AppLogo } from './AppLogo/AppLogo';
+export type { AppLogoProps } from './AppLogo/AppLogo';
 export { default as CardImage } from './CardImage/CardImage';
 export { default as IconPicker } from './IconPicker/IconPicker';
 export type { IconPickerProps } from './IconPicker/IconPicker';
@@ -48,6 +50,7 @@ export {
   entryTitle,
 } from './Notifications';
 export type { NotifyOptions, NotifyResult } from './Notifications';
+export { default as SeasonalEffects } from './SeasonalEffects/SeasonalEffects';
 export { default as PlaymatImage } from './PlaymatImage/PlaymatImage';
 export { GameLinkButton, GameLinkJoinHost, renderGameLinks, requestGameLinkJoin } from './GameLink';
 export { default as PlaymatCropEditor } from './PlaymatCropEditor/PlaymatCropEditor';

@@ -73,6 +73,11 @@ export const primitiveReducers = {
       return;
     }
     game.players = players;
+    // The test player acted as is gone from the snapshot: show the own seat again (Autotrice/autotrice#2325).
+    if (game.ownPlayerId !== undefined && !players[game.localPlayerId]) {
+      game.localPlayerId = game.ownPlayerId;
+      delete game.ownPlayerId;
+    }
     // Full player replacement (game start/restart/resync) invalidates any pending return offers and alerts.
     delete game.commanderReturns;
     delete game.sagaSacrifices;
@@ -118,7 +123,7 @@ export const primitiveReducers = {
     const {
       gameId, gameStarted, activePlayerId, activePhase, secondsElapsed, reversed, turnNumber, lastResolve, combat, pendingPrompt,
       phaseStops, effects,
-      extraTurnPlayers, skipTurnPlayers, extraPhases,
+      extraTurnPlayers, skipTurnPlayers, extraPhases, commanderParty, stackOrder, resolveHistory,
     } = action.payload;
     const game = state.games[gameId];
     if (!game) {
@@ -136,7 +141,11 @@ export const primitiveReducers = {
         delete game.partialReminder;
         delete game.combat;
         delete game.effects;
+        delete game.resolveHistory;
         delete game.serverPrompt;
+        delete game.rewindRequest;
+        delete game.rewindApproval;
+        delete game.rewindOutcome;
         delete game.phaseStops;
         delete game.extraTurnPlayers;
         delete game.skipTurnPlayers;
@@ -155,6 +164,7 @@ export const primitiveReducers = {
     }
     if (activePhase !== undefined) {
       game.activePhase = activePhase;
+      delete game.phaseTrail;
     }
     if (secondsElapsed !== undefined && !game.replay) {
       game.secondsElapsed = secondsElapsed;
@@ -178,6 +188,13 @@ export const primitiveReducers = {
         delete game.effects;
       } else {
         game.effects = effects;
+      }
+    }
+    if (resolveHistory !== undefined) {
+      if (resolveHistory.length === 0) {
+        delete game.resolveHistory;
+      } else {
+        game.resolveHistory = resolveHistory;
       }
     }
     if (pendingPrompt === null) {
@@ -214,6 +231,19 @@ export const primitiveReducers = {
         game.extraPhases = extraPhases;
       }
     }
+    if (commanderParty === null) {
+      delete game.commanderParty;
+    } else if (commanderParty !== undefined) {
+      // The server sends the ruleset definition and the state together; replace, never merge.
+      game.commanderParty = commanderParty;
+    }
+    if (stackOrder !== undefined) {
+      if (stackOrder.length === 0) {
+        delete game.stackOrder;
+      } else {
+        game.stackOrder = stackOrder.map(({ playerId, cardId }) => ({ playerId, cardId }));
+      }
+    }
   }) as CaseReducer<GamesState, PayloadAction<{
     gameId: number;
     gameStarted?: boolean;
@@ -230,6 +260,9 @@ export const primitiveReducers = {
     extraTurnPlayers?: number[];
     skipTurnPlayers?: number[];
     extraPhases?: number[];
+    commanderParty?: Enriched.GameEntry['commanderParty'] | null;
+    stackOrder?: Enriched.StackOrderRef[];
+    resolveHistory?: Enriched.ResolveHistoryEntry[];
   } & EventTime>>),
 
   gameTimeSynced: withEventTime(((state, action) => {
@@ -407,7 +440,8 @@ export const primitiveReducers = {
   // filter here. See server_card.cpp:70.
   cardFieldsUpdatedBulk: ((state, action) => {
     const { gameId, playerId, zoneName, fields } = action.payload;
-    const zone = state.games[gameId]?.players[playerId]?.zones[zoneName];
+    const game = state.games[gameId];
+    const zone = game?.players[playerId]?.zones[zoneName];
     if (!zone) {
       return;
     }
@@ -417,8 +451,9 @@ export const primitiveReducers = {
       if (!card) {
         continue;
       }
-      // A phased-out permanent does not untap either (server_abstract_player.cpp keeps it tapped).
-      if (isBulkUntap && (card.doesntUntap || card.phasedOut)) {
+      // With automation on a phased-out permanent does not untap either (server_abstract_player.cpp keeps it
+      // tapped); with it off the server untaps every card.
+      if (isBulkUntap && (card.doesntUntap || (card.phasedOut && game.info.automateCardEffects))) {
         continue;
       }
       zone.byId[id] = cloneWith(ServerInfo_CardSchema, card, fields);

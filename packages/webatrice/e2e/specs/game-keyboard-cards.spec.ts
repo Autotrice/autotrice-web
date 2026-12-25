@@ -93,7 +93,7 @@ test('draw, play, tap, point and bin a card with the keyboard only', async ({ ne
   })).toHaveAttribute('aria-current', 'step');
   await page.keyboard.press('Tab');
   await expect(phases.getByRole('button', {
-    name: t('GamePhase.upkeep.short'),
+    name: t('GamePhase.upkeep.short'), exact: true,
   })).toHaveAttribute('aria-current', 'step', { timeout: 15_000 });
   await expect(watcher.logLine('It is now the upkeep step.')).toBeVisible({ timeout: 15_000 });
   await expect(firstCard).toBeFocused();
@@ -135,10 +135,10 @@ test('draw, play, tap, point and bin a card with the keyboard only', async ({ ne
   const graveyardName = t('ZoneStack.pileWithTop', {
     zone: t('ZoneStack.graveyard'), count: 1, top: 'Forest',
   });
-  await expect(game.localTray.getByRole('button', { name: graveyardName })).toBeVisible({ timeout: 15_000 });
+  await expect(game.localBoard.getByRole('button', { name: graveyardName })).toBeVisible({ timeout: 15_000 });
   await expect(watcher.opponentBoard.getByRole('button', { name: graveyardName })).toBeVisible({ timeout: 15_000 });
 
-  const graveyard = game.localTray.getByRole('button', { name: graveyardName });
+  const graveyard = game.localBoard.getByRole('button', { name: graveyardName });
   await page.keyboard.press('Shift+Enter');
   await tabTo(page, graveyard);
   await page.keyboard.press('Enter');
@@ -152,7 +152,7 @@ test('draw, play, tap, point and bin a card with the keyboard only', async ({ ne
   await expect(watcher.opponentBoard.getByRole('button', { name: /^Exile, 1 card/ })).toBeVisible({ timeout: 15_000 });
 
   const watcherPage = hostActive ? joinerPage : hostPage;
-  await watcher.localTray.getByRole('button', { name: /^Library, \d+ cards/ }).focus();
+  await watcher.localBoard.getByRole('button', { name: /^Library, \d+ cards/ }).focus();
   await watcherPage.keyboard.press('Enter');
   await arrowToItem(watcherPage, watcherPage.getByRole('menu', { name: 'Library' }), 'Lend library to...');
   await watcherPage.keyboard.press('ArrowRight');

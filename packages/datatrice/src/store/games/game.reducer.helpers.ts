@@ -13,9 +13,12 @@ import {
   ServerInfo_CardCounterSchema,
   ServerInfo_CardSchema,
   ServerInfo_Combat,
+  ServerInfo_CommanderParty,
   ServerInfo_Counter,
   ServerInfo_Player,
   ServerInfo_Prompt,
+  ServerInfo_ResolveHistoryEntry,
+  ServerInfo_ResolveHistoryEntry_Kind,
 } from '@autotrice/sockatrice/generated';
 import { cloneWith } from '../../common';
 import type { LogDescriptor, LogEntry } from '../../types/gameLog';
@@ -72,7 +75,6 @@ export function removeStackOrder(game: Enriched.GameEntry, playerId: number, car
   }
 }
 
-const MAX_HAND_SIZE = 7;
 const POISON_LETHAL_THRESHOLD = 10;
 const COMMANDER_DAMAGE_LETHAL_THRESHOLD = 21;
 const COMMANDER_DAMAGE_PREFIX = 'Cmdr dmg: ';
@@ -172,7 +174,7 @@ export function reconcileHandSizeAlert(game: Enriched.GameEntry, playerId: numbe
     return;
   }
   const hand = game.players[playerId]?.zones[ZoneName.HAND];
-  if (!hand || hand.cardCount <= MAX_HAND_SIZE) {
+  if (!hand || (game.handSizeAlert.limit != null && hand.cardCount <= game.handSizeAlert.limit)) {
     delete game.handSizeAlert;
   } else {
     game.handSizeAlert = { ...game.handSizeAlert, count: hand.cardCount };
@@ -539,6 +541,12 @@ export interface GameInfoUpdate {
   skipTurnPlayers?: number[];
   /** EXTRA-PHASES: additional queued startPhase numbers for the current turn; [] = none. */
   extraPhases?: number[];
+  /** null = a full-state sync without a Commander Party snapshot. */
+  commanderParty?: ServerInfo_CommanderParty | null;
+  /** The game-wide stack order, bottom to top; [] = none (a full-state sync carries it whenever there is a stack). */
+  stackOrder?: Enriched.StackOrderRef[];
+  /** The undoable resolve history, oldest first; [] = none (every full-state sync reports it). */
+  resolveHistory?: Enriched.ResolveHistoryEntry[];
 }
 
 export function gameInfoUpdateFrom(data: Event_GameStateChanged): GameInfoUpdate | null {
@@ -567,7 +575,7 @@ export function gameInfoUpdateFrom(data: Event_GameStateChanged): GameInfoUpdate
       cardName: data.lastResolveCardName,
       playerId: data.lastResolvePlayerId,
     };
-  } else if (data.playerList?.length > 0 && update.gameStarted === false) {
+  } else if (data.playerList?.length > 0) {
     update.lastResolve = null;
   }
   if (isFieldSet(data, field.combat) && data.combat) {
@@ -606,7 +614,48 @@ export function gameInfoUpdateFrom(data: Event_GameStateChanged): GameInfoUpdate
   if (data.extraPhases?.length > 0 || rulesStateSync) {
     update.extraPhases = [...(data.extraPhases ?? [])];
   }
+  if (data.resolveHistory?.length > 0 || data.playerList?.length > 0) {
+    // A full-state sync lists the players; absent resolve_history there means the history is empty.
+    update.resolveHistory = resolveHistoryFrom(data.resolveHistory ?? []);
+  }
+  if (isFieldSet(data, field.commanderParty) && data.commanderParty) {
+    update.commanderParty = data.commanderParty;
+  } else if (data.playerList?.length > 0) {
+    // A full-state sync lists the players; absent commander_party there means the game has none.
+    update.commanderParty = null;
+  }
+  if (data.stackOrder?.length > 0) {
+    update.stackOrder = data.stackOrder.map(({ playerId, cardId }) => ({ playerId, cardId }));
+  } else if (data.playerList?.length > 0) {
+    update.stackOrder = [];
+  }
   return Object.keys(update).length > 0 ? update : null;
+}
+
+const RESOLVE_HISTORY_KINDS: Record<ServerInfo_ResolveHistoryEntry_Kind, Enriched.ResolveHistoryEntry['kind']> = {
+  [ServerInfo_ResolveHistoryEntry_Kind.SPELL]: 'spell',
+  [ServerInfo_ResolveHistoryEntry_Kind.COMBAT_DAMAGE]: 'combatDamage',
+  [ServerInfo_ResolveHistoryEntry_Kind.STATE_BASED]: 'stateBased',
+  [ServerInfo_ResolveHistoryEntry_Kind.ACTION]: 'action',
+  [ServerInfo_ResolveHistoryEntry_Kind.STEP]: 'step',
+};
+
+/** Plain copies of the server's resolve-history entries, order kept (oldest first). */
+export function resolveHistoryFrom(entries: readonly ServerInfo_ResolveHistoryEntry[]): Enriched.ResolveHistoryEntry[] {
+  return entries.map((entry) => ({
+    id: entry.id,
+    label: entry.label,
+    kind: RESOLVE_HISTORY_KINDS[entry.kind] ?? 'spell',
+    controllerPlayerId: entry.controllerPlayerId,
+    turn: entry.turn,
+    phase: entry.phase,
+    activePlayerId: entry.activePlayerId,
+    groupId: entry.groupId,
+    groupSize: entry.groupSize,
+    isStep: entry.isStep || entry.kind === ServerInfo_ResolveHistoryEntry_Kind.STEP,
+    cardName: entry.cardName || undefined,
+    cardProviderId: entry.cardProviderId || undefined,
+  }));
 }
 
 /** The server sends an empty combat with nothing confirmed to say "no combat". */

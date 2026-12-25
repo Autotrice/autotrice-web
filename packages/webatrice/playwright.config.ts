@@ -39,6 +39,10 @@ export default defineConfig({
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
+    // The production build registers a service worker. Playwright routes the requests of a page that a
+    // service worker controls only in Chromium; in WebKit they bypassed the stubs in e2e/fixtures/network.ts
+    // and reached the real Scryfall (Autotrice/autotrice-web#585). No spec tests the worker itself.
+    serviceWorkers: 'block',
   },
   projects: [
     {

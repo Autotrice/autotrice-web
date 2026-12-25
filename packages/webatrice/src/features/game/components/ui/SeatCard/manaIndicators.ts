@@ -1555,6 +1555,42 @@ export function resolveLandTapSideEffect(
   return null;
 }
 
+/** What may follow "Add ..." without the player paying for it. */
+const FREE_MANA_RIDER = /^(?:spend (?:this|that) mana|activate (?:this ability )?only|(?:when|if) (?:this|that) mana)\b/i;
+
+/**
+ * Whether tapping this card for `color` costs nothing but the tap: every ability that may make it is a plain `{T}: Add`
+ * with no life, damage, mana or other price (a painland's colours, Nykthos and filter lands do not qualify). Errs on
+ * the side of false: wording it does not know counts as a price. It does not say whether the card makes `color` at all.
+ */
+export function makesColorForFree(card: LandBoardCard, meta: SeatCardMeta | undefined, color: ManaColorCode): boolean {
+  const face = getActiveFaceMeta(boardCardFaceName(card), meta);
+  const text = stripReminderAndQuotedText(face?.text ?? '').trim();
+  if (!text) {
+    // No rules text of its own: a basic land type makes its mana for a tap; anything else is unread.
+    return /\b(?:Plains|Island|Swamp|Mountain|Forest|Wastes)\b/.test(face?.typeLine ?? '');
+  }
+  if (/\btapped\b[^.]*\b(?:damage|lose|sacrifice|pay)\b/i.test(text)) {
+    return false;
+  }
+  return text.split('\n').every((line) => {
+    const colon = line.indexOf(':');
+    const effect = line.slice(colon + 1);
+    const added = /\bAdd\b([^.]*)/i.exec(effect)?.[1];
+    if (colon <= 0 || added === undefined) {
+      return true;
+    }
+    const mayMakeIt = added.toUpperCase().includes(`{${color}}`)
+      || (color === 'C' ? /\btypes?\b/i : /\bmana\b/i).test(added);
+    if (!mayMakeIt) {
+      return true;
+    }
+    const riders = effect.replace(/^\s*choose a color[^.]*\./i, '').replace(/^\s*Add\b[^.]*\.?/i, '')
+      .split('.').map((sentence) => sentence.trim()).filter((sentence) => sentence !== '');
+    return line.slice(0, colon).trim().toUpperCase() === '{T}' && riders.every((sentence) => FREE_MANA_RIDER.test(sentence));
+  });
+}
+
 /**
  * Determine the selectable mana colors a land can produce when tapped for mana.
  *

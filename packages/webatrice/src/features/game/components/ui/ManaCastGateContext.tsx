@@ -8,11 +8,12 @@ import { usePreference } from '@app/hooks';
 import { lookupCard } from '@app/services';
 import { useAppSelector, type RootState } from '@app/store';
 
+import { isSpellFace } from '../context-menus/CardContextMenu/castFaces';
 import { hasMorphOrDisguise } from '../context-menus/CardContextMenu/handCardMenu.actions';
 import { useManaCommands } from './GameBoardCell/useManaCommands';
 import { useIncrementCounterFor } from './GameBoardCell/usePlayerCounterCommands';
 import CastManaDialog, { type CastManaPreviewParams } from './PlayerBoard/CastManaDialog';
-import PayCostDialog, { type PayCostError } from './PlayerBoard/PayCostDialog';
+import PayCostDialog, { CastRefusedPanel, type PayCostError } from './PlayerBoard/PayCostDialog';
 import { planHasX } from './PlayerBoard/usePayCost';
 import {
   EMPTY_MANA_POOL,
@@ -28,16 +29,19 @@ import {
   altCostManaFromAdvertised,
   fetchAdvertisedAltCosts,
   hasActiveKickerChoice,
+  initialKickerChoice,
   kickerManaCostsFromText,
   kickerOptionsFromText,
   kickerParams,
   withAdvertisedAltCost,
-  NO_KICKER_CHOICE,
+  offersKickerChoice,
   type KickerChoice,
   type KickerManaCosts,
   type KickerOptions,
 } from './PlayerBoard/kickerOptions';
 import { seatCardMetaFromLookup, type SeatCardMeta } from './PlayerBoard/useSeatCardMetadata';
+import { PayCostColorsContext, manaColorsThatHelp } from './RadialMenu/lands/payCostColors';
+import { parseManaCostPips } from './SeatCard/manaIndicators';
 
 const MANA_KEY_BY_WIRE: Readonly<Record<string, ManaPoolKey>> = {
   w: 'W',
@@ -55,6 +59,7 @@ interface PlayerCounterSnapshot {
   manaCounterIds: Partial<Record<ManaPoolKey, number>>;
   lifeCounter?: { id: number; value: number };
   commanderTaxByCardLower: Map<string, number>;
+  commanderTaxIdByCardLower: Map<string, number>;
 }
 
 function readCounterSnapshot(
@@ -63,6 +68,7 @@ function readCounterSnapshot(
   const pool: ManaPool = { ...EMPTY_MANA_POOL };
   const manaCounterIds: Partial<Record<ManaPoolKey, number>> = {};
   const commanderTaxByCardLower = new Map<string, number>();
+  const commanderTaxIdByCardLower = new Map<string, number>();
   let lifeCounter: { id: number; value: number } | undefined;
 
   for (const c of Object.values(countersMap ?? {})) {
@@ -82,11 +88,65 @@ function readCounterSnapshot(
       const target = trimmed.slice(COMMANDER_TAX_PREFIX.length).trim().toLowerCase();
       if (target) {
         commanderTaxByCardLower.set(target, Math.max(0, c.count));
+        commanderTaxIdByCardLower.set(target, c.id);
       }
     }
   }
 
-  return { pool, manaCounterIds, lifeCounter, commanderTaxByCardLower };
+  return { pool, manaCounterIds, lifeCounter, commanderTaxByCardLower, commanderTaxIdByCardLower };
+}
+
+/**
+ * The reason of the newest CAST_RESTRICTED notice about this cast that came in after @p since (the last log line
+ * before the cast), or null when none did. The server posts it under the caster's id (the player whose stack the spell
+ * is on, whoever owns the zone it came from) when the move to the stack breaks a CantBeCast static, and when it refuses
+ * the automated payment for a cast restriction or for timing; always before the command's answer, so the answer's
+ * callback can read it. A notice that names a card id must name this spell (on the stack, or where it came from);
+ * one without falls back to the card name. Every notice about this cast goes into @p claimed, so the fallback for
+ * casts the gate never saw leaves them alone.
+ */
+export function findCastRestriction(
+  state: RootState,
+  gameId: number,
+  cast: { casterId: number; cardName: string; cardIds: readonly number[] },
+  since: unknown,
+  claimed?: WeakSet<object>,
+): string | null {
+  const messages = games.Selectors.getMessages(state, gameId);
+  let newest: string | null = null;
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const message = messages[i];
+    if (message === since) {
+      break;
+    }
+    const descriptor = message.descriptor;
+    if (message.playerId !== cast.casterId || descriptor?.kind !== 'castRestricted') {
+      continue;
+    }
+    const { cardId, cardName, reason } = descriptor.params;
+    const matches = cardId != null && cardId >= 0 ? cast.cardIds.includes(cardId) : cardName === cast.cardName;
+    if (matches) {
+      claimed?.add(message);
+      newest ??= reason;
+      if (!claimed) {
+        break;
+      }
+    }
+  }
+  return newest;
+}
+
+/**
+ * How long a CAST_RESTRICTED notice about the local player's own cast waits for the gate to claim it before the
+ * fallback shows it. The server posts the notice just before the command's answer, so the gate claims a cast it
+ * watches well within this.
+ */
+export const CAST_REFUSAL_FALLBACK_MS = 500;
+
+/** The last log line now: a later CAST_RESTRICTED notice is about what is sent next. */
+function lastMessage(state: RootState, gameId: number): unknown {
+  const messages = games.Selectors.getMessages(state, gameId);
+  return messages[messages.length - 1];
 }
 
 function toWireMana(pool: ManaPool): GameCommands.PayCostPlan['pool'] {
@@ -105,6 +165,8 @@ export interface MoveCommitCallbacks {
 export interface FacePlay {
   activeFace: string;
   asLand: boolean;
+  /** An instant or sorcery face: a play aimed at the battlefield goes onto the stack instead. */
+  asSpell?: boolean;
 }
 
 export type GateCommitFn = (callbacks?: MoveCommitCallbacks, play?: FacePlay) => void;
@@ -136,6 +198,8 @@ interface PendingCast {
   cardId: number;
   cardName: string;
   faces: readonly CastableFaceCost[];
+  /** Labels of the faces that are instants or sorceries: those are always cast onto the stack. */
+  spellFaces?: readonly string[];
   commanderTax: number;
   faceDown?: boolean;
   kickerOptions?: KickerOptions | null;
@@ -155,6 +219,28 @@ interface ServerPayCostOffer {
   hasX?: boolean;
   x?: number | null;
   altCostRefused?: boolean;
+  /** Where the spell was cast from: a payment the rules refuse sends it back there. */
+  startZone?: string;
+  /** The commander tax before the cast, so a spell sent back to the command zone takes back what the cast added. */
+  commanderTaxBefore?: number;
+}
+
+/**
+ * A cast the server says the rules forbid (a CAST_RESTRICTED notice about it): nothing was paid. The caster picks
+ * whether the spell goes back where it was cast from or stays on the stack (manual play always works).
+ */
+export interface CastRefusal {
+  playerId: number;
+  stackCardId: number;
+  startZone?: string;
+  cardName: string;
+  reason: string;
+  commanderTaxBefore?: number;
+  /**
+   * A refusal the gate did not watch the cast for (a card it could not look up, a multi-card move, ...): where the
+   * spell came from is unknown, so the caster only learns why and moves it back by hand if need be.
+   */
+  unwatched?: boolean;
 }
 
 export interface ManaCastGateController {
@@ -178,6 +264,9 @@ export interface ManaCastGateController {
   chooseServerPayCostX: (x: number) => void;
   refreshServerPayCost: () => void;
   dismissServerPayCost: () => void;
+  castRefusal: CastRefusal | null;
+  returnRefusedCast: () => void;
+  keepRefusedCast: () => void;
   manaCommands: ReturnType<typeof useManaCommands>;
 }
 
@@ -189,6 +278,11 @@ export function useManaCastGate(): ManaCastGate | null {
 
 function isCastSourceZone(zoneName: string): boolean {
   return zoneName === ZoneName.HAND || !isBuiltinZone(zoneName);
+}
+
+/** True when the picked face is an instant or sorcery and the play was aimed at the battlefield. */
+function castsAsSpell(pending: PendingCast, face: CastableFaceCost | undefined): boolean {
+  return !!face && !pending.faceDown && pending.targetZone === ZoneName.TABLE && !!pending.spellFaces?.includes(face.label);
 }
 
 function isCastTargetZone(zoneName: string): boolean {
@@ -239,10 +333,16 @@ export function useManaCastGateController({
   const store = useStore<RootState>();
   const [pending, setPending] = useState<PendingCast | null>(null);
   const [serverPayCost, setServerPayCost] = useState<ServerPayCostOffer | null>(null);
+  // Refusals queue up: a second one waits until the first is answered.
+  const [castRefusals, setCastRefusals] = useState<readonly CastRefusal[]>([]);
+  const castRefusal = castRefusals[0] ?? null;
   const metaCacheRef = useRef<Map<string, SeatCardMeta>>(new Map());
   const queryCardSupport = useCardSupportQuery();
   const inFlightRef = useRef<Set<number>>(new Set());
   const mountedRef = useRef(true);
+  // CAST_RESTRICTED notices a watched cast already answered, and the stack cards a refusal was offered for.
+  const claimedNoticesRef = useRef(new WeakSet<object>());
+  const offeredStackIdsRef = useRef(new Set<number>());
 
   useEffect(() => {
     mountedRef.current = true;
@@ -255,6 +355,8 @@ export function useManaCastGateController({
   useEffect(() => {
     setPending(null);
     setServerPayCost(null);
+    setCastRefusals([]);
+    offeredStackIdsRef.current = new Set();
   }, [gameId, readOnly]);
 
   const deductResources = useCallback(
@@ -280,6 +382,179 @@ export function useManaCastGateController({
     [gameId, store, incrementCounter],
   );
 
+  const commanderTaxOf = useCallback(
+    (playerId: number, cardName: string): number | undefined => {
+      if (gameId == null) {
+        return undefined;
+      }
+      const countersMap = games.Selectors.getPlayer(store.getState(), gameId, playerId)?.counters;
+      return readCounterSnapshot(countersMap).commanderTaxByCardLower.get(cardName.trim().toLowerCase());
+    },
+    [gameId, store],
+  );
+
+  /** A cast the server refused with a CAST_RESTRICTED notice (autotrice#2106): pay nothing, say why, let the caster pick. */
+  const offerCastRefusal = useCallback((refusal: CastRefusal) => {
+    offeredStackIdsRef.current.add(refusal.stackCardId);
+    setServerPayCost((prev) => (prev && prev.cardId === refusal.stackCardId ? null : prev));
+    setCastRefusals((prev) => [...prev.filter((r) => r.stackCardId !== refusal.stackCardId), refusal]);
+  }, []);
+
+  /**
+   * Send the refused spell back where it was cast from, as a cancelled cast. A commander's tax goes back down once the
+   * move succeeded; a spell that already left the stack (countered, resolved) is left alone.
+   */
+  const returnRefusedCast = useCallback(() => {
+    const refusal = castRefusal;
+    setCastRefusals((prev) => prev.slice(1));
+    if (gameId == null || !manaCommands || refusal == null) {
+      return;
+    }
+    const { playerId, stackCardId, startZone, cardName, commanderTaxBefore } = refusal;
+    const stackNow = games.Selectors.getZone(store.getState(), gameId, playerId, ZoneName.STACK);
+    if (!stackNow?.byId[stackCardId]) {
+      return;
+    }
+    const targetZone = startZone ?? ZoneName.HAND;
+    const lowerTax = () => {
+      if (!mountedRef.current || isBuiltinZone(targetZone) || commanderTaxBefore == null || !incrementCounter) {
+        return;
+      }
+      // Casting from the command zone raised the tax (server: COMMANDER_TAX_PER_CAST); the cast did not happen.
+      const countersMap = games.Selectors.getPlayer(store.getState(), gameId, playerId)?.counters;
+      const snapshot = readCounterSnapshot(countersMap);
+      const lower = cardName.trim().toLowerCase();
+      const taxId = snapshot.commanderTaxIdByCardLower.get(lower);
+      const raised = (snapshot.commanderTaxByCardLower.get(lower) ?? 0) - commanderTaxBefore;
+      if (taxId != null && raised > 0) {
+        incrementCounter(playerId, taxId, -raised);
+      }
+    };
+    manaCommands.returnRefusedCast({
+      startPlayerId: playerId,
+      startZone: ZoneName.STACK,
+      cardsToMove: { card: [{ cardId: stackCardId }] },
+      targetPlayerId: playerId,
+      targetZone,
+      // A cast from the top of the library goes back on top.
+      x: targetZone === ZoneName.DECK ? 0 : -1,
+      y: 0,
+      isReversed: false,
+    } as MoveCardParams, lowerTax);
+  }, [castRefusal, gameId, manaCommands, store, incrementCounter]);
+
+  const keepRefusedCast = useCallback(() => {
+    setCastRefusals((prev) => prev.slice(1));
+  }, []);
+
+  // Fallback (autotrice#2106): a CAST_RESTRICTED notice about the local player's own cast that no watched cast claimed
+  // (the cast went around the gate) still opens the refusal panel instead of leaving only a log line. Notices already
+  // in the log when this starts are history and stay there.
+  useEffect(() => {
+    if (gameId == null || readOnly) {
+      return undefined;
+    }
+    const seen = new WeakSet<object>();
+    let lastMessages = games.Selectors.getMessages(store.getState(), gameId);
+    for (const message of lastMessages) {
+      seen.add(message);
+    }
+    const timers = new Set<ReturnType<typeof setTimeout>>();
+    const offerUnclaimed = (message: (typeof lastMessages)[number]) => {
+      const descriptor = message.descriptor;
+      if (!mountedRef.current || claimedNoticesRef.current.has(message) || descriptor?.kind !== 'castRestricted') {
+        return;
+      }
+      const state = store.getState();
+      const playerId = games.Selectors.getLocalPlayerId(state, gameId);
+      if (playerId == null || message.playerId !== playerId) {
+        return;
+      }
+      const { cardId, cardName, reason } = descriptor.params;
+      const hasCardId = cardId != null && cardId >= 0;
+      if (hasCardId) {
+        // Only a spell still on the caster's stack; a face-down cast is never refused over a notice.
+        const card = games.Selectors.getZone(state, gameId, playerId, ZoneName.STACK)?.byId[cardId];
+        if (!card || card.faceDown || offeredStackIdsRef.current.has(cardId)) {
+          return;
+        }
+      }
+      offerCastRefusal({ playerId, stackCardId: hasCardId ? cardId : -1, cardName, reason, unwatched: true });
+    };
+    const unsubscribe = store.subscribe(() => {
+      const messages = games.Selectors.getMessages(store.getState(), gameId);
+      if (messages === lastMessages) {
+        return;
+      }
+      lastMessages = messages;
+      for (let i = messages.length - 1; i >= 0 && !seen.has(messages[i]); i--) {
+        const message = messages[i];
+        seen.add(message);
+        if (message.descriptor?.kind !== 'castRestricted') {
+          continue;
+        }
+        const timer = setTimeout(() => {
+          timers.delete(timer);
+          offerUnclaimed(message);
+        }, CAST_REFUSAL_FALLBACK_MS);
+        timers.add(timer);
+      }
+    });
+    return () => {
+      unsubscribe();
+      timers.forEach(clearTimeout);
+    };
+  }, [gameId, readOnly, store, offerCastRefusal]);
+
+  /**
+   * Commit a cast that pays nothing (a zero-cost spell, or "cast without paying"): a CAST_RESTRICTED notice the move
+   * posts still sends the spell back (autotrice#2106).
+   */
+  const commitWatchingRestriction = useCallback(
+    (args: {
+      playerId: number;
+      cardId: number;
+      cardName: string;
+      startZone?: string;
+      targetZone?: string;
+      commit: GateCommitFn;
+      play?: FacePlay;
+    }) => {
+      const { playerId, cardId, cardName, startZone, targetZone, commit, play } = args;
+      if (gameId == null || targetZone !== ZoneName.STACK) {
+        commit(undefined, play);
+        return;
+      }
+      const stackBefore = games.Selectors.getZone(store.getState(), gameId, playerId, ZoneName.STACK);
+      const existingStackIds = new Set<number>(stackBefore?.order ?? []);
+      const lastMessageBefore = lastMessage(store.getState(), gameId);
+      const commanderTaxBefore = commanderTaxOf(playerId, cardName);
+      commit({
+        onSuccess: () => {
+          if (!mountedRef.current) {
+            return;
+          }
+          const stackNow = games.Selectors.getZone(store.getState(), gameId, playerId, ZoneName.STACK);
+          const stackCardId = findMovedStackCardId(stackNow, existingStackIds, cardId, cardName);
+          if (stackCardId == null) {
+            return;
+          }
+          const why = findCastRestriction(
+            store.getState(),
+            gameId,
+            { casterId: playerId, cardName, cardIds: [stackCardId, cardId] },
+            lastMessageBefore,
+            claimedNoticesRef.current,
+          );
+          if (why != null) {
+            offerCastRefusal({ playerId, stackCardId, startZone, cardName, reason: why, commanderTaxBefore });
+          }
+        },
+      }, play);
+    },
+    [gameId, store, commanderTaxOf, offerCastRefusal],
+  );
+
   /**
    * Execute a cast move and pay its cost:
    * - When casting to `ZoneName.STACK` with `manaCommands` available, commits the move first and then
@@ -294,6 +569,8 @@ export function useManaCastGateController({
       playerId: number;
       cardId: number;
       cardName: string;
+      /** Where the card is cast from: a cast the rules forbid goes back there. */
+      startZone?: string;
       targetZone?: string;
       commit: GateCommitFn;
       mode: 'auto' | 'chosen';
@@ -310,6 +587,7 @@ export function useManaCastGateController({
         playerId,
         cardId,
         cardName,
+        startZone,
         targetZone,
         commit,
         mode,
@@ -330,6 +608,8 @@ export function useManaCastGateController({
 
       const stackBefore = games.Selectors.getZone(store.getState(), gameId, playerId, ZoneName.STACK);
       const existingStackIds = new Set<number>(stackBefore?.order ?? []);
+      const lastMessageBefore = lastMessage(store.getState(), gameId);
+      const commanderTaxBefore = commanderTaxOf(playerId, cardName);
 
       commit({
         onSuccess: () => {
@@ -342,26 +622,64 @@ export function useManaCastGateController({
             deductResources(playerId, spend, life);
             return;
           }
+          const restriction = () => findCastRestriction(
+            store.getState(),
+            gameId,
+            { casterId: playerId, cardName, cardIds: [stackCardId, cardId] },
+            lastMessageBefore,
+            claimedNoticesRef.current,
+          );
+          const refuse = (reason: string) => offerCastRefusal({
+            playerId,
+            stackCardId,
+            startZone,
+            cardName,
+            reason,
+            commanderTaxBefore,
+          });
+          // The move posted CAST_RESTRICTED (a CantBeCast static forbids it): the automated payment would be refused,
+          // so pay nothing and ask whether the spell goes back instead of leaving it on the stack unasked.
+          const restrictedOnMove = faceDown ? null : restriction();
+          if (restrictedOnMove != null) {
+            refuse(restrictedOnMove);
+            return;
+          }
+          // The server refused the payment with a CAST_RESTRICTED notice (a cast restriction, or timing): nothing is
+          // paid or deducted, and the caster picks. A refusal without the notice keeps its old handling.
+          const refusedWithNotice = (result: GameCommands.PayCostResult): boolean => {
+            if (result.status !== 'refused' || result.failure !== undefined) {
+              return false;
+            }
+            const why = restriction();
+            if (why == null) {
+              return false;
+            }
+            refuse(why);
+            return true;
+          };
 
           if (mode === 'auto') {
             // A spell with kicker, multikicker, buyback or an alternative cost the server advertises is not
             // paid behind the caster's back: the dialog offers the choice (default: not kicked, normal cost).
             const textOptions = faceDown ? null : kickerOptionsFromText(metaCacheRef.current.get(cardName)?.text);
             const payAuto = (kickerOptions: KickerOptions | null) => {
-              if (kickerOptions) {
-                manaCommands.payCost({ cardId: stackCardId, preview: true }, (result) => {
+              const firstChoice = initialKickerChoice(kickerOptions);
+              if (offersKickerChoice(kickerOptions)) {
+                manaCommands.payCost({ cardId: stackCardId, preview: true, ...kickerParams(firstChoice) }, (result) => {
                   if (!mountedRef.current) {
                     return;
                   }
                   if (result.status === 'plan') {
                     setServerPayCost({
+                      startZone,
+                      commanderTaxBefore,
                       playerId,
                       cardId: stackCardId,
                       cardName,
                       plan: result.plan,
                       error: null,
                       kickerOptions,
-                      kickerChoice: NO_KICKER_CHOICE,
+                      kickerChoice: firstChoice,
                       hasX: planHasX(result.plan),
                       x: null,
                     });
@@ -371,8 +689,8 @@ export function useManaCastGateController({
                 });
                 return;
               }
-              manaCommands.payCost({ cardId: stackCardId }, (result) => {
-                if (!mountedRef.current) {
+              manaCommands.payCost({ cardId: stackCardId, ...kickerParams(firstChoice) }, (result) => {
+                if (!mountedRef.current || refusedWithNotice(result)) {
                   return;
                 }
                 if (result.status === 'plan') {
@@ -382,13 +700,15 @@ export function useManaCastGateController({
                   // Server did not auto-pay (e.g. cost-modifier static on board, needsChoice, or
                   // unsupported cost): surface the server's authoritative plan in PayCostDialog.
                   setServerPayCost({
+                    startZone,
+                    commanderTaxBefore,
                     playerId,
                     cardId: stackCardId,
                     cardName,
                     plan: result.plan,
                     error: null,
                     kickerOptions: null,
-                    kickerChoice: NO_KICKER_CHOICE,
+                    kickerChoice: firstChoice,
                     hasX: planHasX(result.plan),
                     x: null,
                   });
@@ -417,6 +737,8 @@ export function useManaCastGateController({
                   return;
                 }
                 setServerPayCost({
+                  startZone,
+                  commanderTaxBefore,
                   playerId,
                   cardId: stackCardId,
                   cardName,
@@ -427,7 +749,7 @@ export function useManaCastGateController({
                       ? 'unsupportedCommand'
                       : 'refused',
                   kickerOptions: kickerOptions ?? null,
-                  kickerChoice: kickerChoice ?? NO_KICKER_CHOICE,
+                  kickerChoice: kickerChoice ?? initialKickerChoice(kickerOptions),
                   // Keep the X the caster already chose: the panel continues, it does not restart.
                   hasX: (result.status === 'plan' && planHasX(result.plan)) || x != null,
                   x: x ?? null,
@@ -446,7 +768,7 @@ export function useManaCastGateController({
               ...(x != null ? { x } : {}),
             },
             (result) => {
-              if (!mountedRef.current) {
+              if (!mountedRef.current || refusedWithNotice(result)) {
                 return;
               }
               if (result.status === 'plan' && result.plan.paid) {
@@ -459,13 +781,15 @@ export function useManaCastGateController({
                 && ((result.plan.restrictionRefusals?.length ?? 0) > 0 || hasActiveKickerChoice(kickerChoice))
               ) {
                 setServerPayCost({
+                  startZone,
+                  commanderTaxBefore,
                   playerId,
                   cardId: stackCardId,
                   cardName,
                   plan: result.plan,
                   error: null,
                   kickerOptions: kickerOptions ?? null,
-                  kickerChoice: kickerChoice ?? NO_KICKER_CHOICE,
+                  kickerChoice: kickerChoice ?? initialKickerChoice(kickerOptions),
                   hasX: planHasX(result.plan) || x != null,
                   x: x ?? null,
                 });
@@ -477,6 +801,8 @@ export function useManaCastGateController({
                     return;
                   }
                   setServerPayCost({
+                    startZone,
+                    commanderTaxBefore,
                     playerId,
                     cardId: stackCardId,
                     cardName,
@@ -506,7 +832,7 @@ export function useManaCastGateController({
         },
       }, play);
     },
-    [gameId, manaCommands, store, deductResources, queryCardSupport],
+    [gameId, manaCommands, store, deductResources, queryCardSupport, commanderTaxOf, offerCastRefusal],
   );
 
   const evaluateWithMeta = useCallback(
@@ -536,6 +862,7 @@ export function useManaCastGateController({
             playerId: args.startPlayerId,
             cardId: args.cardId,
             cardName: args.cardName,
+            startZone: args.startZone,
             targetZone: args.targetZone,
             commit,
             mode: 'auto',
@@ -608,6 +935,7 @@ export function useManaCastGateController({
                 playerId: args.startPlayerId,
                 cardId: args.cardId,
                 cardName: args.cardName,
+                startZone: args.startZone,
                 targetZone: args.targetZone,
                 commit,
                 mode: 'auto',
@@ -616,7 +944,14 @@ export function useManaCastGateController({
               });
               return;
             }
-            commit();
+            commitWatchingRestriction({
+              playerId: args.startPlayerId,
+              cardId: args.cardId,
+              cardName: args.cardName,
+              startZone: args.startZone,
+              targetZone: args.targetZone,
+              commit,
+            });
             return;
           }
           if (plan.status === 'auto' && payCostsAutomatically) {
@@ -624,6 +959,7 @@ export function useManaCastGateController({
               playerId: args.startPlayerId,
               cardId: args.cardId,
               cardName: args.cardName,
+              startZone: args.startZone,
               targetZone: args.targetZone,
               commit,
               mode: 'auto',
@@ -643,13 +979,14 @@ export function useManaCastGateController({
         cardId: args.cardId,
         cardName: args.cardName,
         faces,
+        spellFaces: faces.map((f) => f.label).filter((label) => isSpellFace(meta, label, args.cardName)),
         commanderTax,
         kickerOptions: textKickerOptions,
         kickerManaCosts: textKickerManaCosts,
         commit,
       });
     },
-    [gameId, manaCommands, store, commitWithPayment, payCostsAutomatically],
+    [gameId, manaCommands, store, commitWithPayment, commitWatchingRestriction, payCostsAutomatically],
   );
 
   const pendingCardId = pending?.cardId;
@@ -809,11 +1146,13 @@ export function useManaCastGateController({
       }
       const current = pending;
       setPending(null);
+      const asSpell = castsAsSpell(current, face);
       commitWithPayment({
         playerId: current.playerId,
         cardId: current.cardId,
         cardName: current.cardName,
-        targetZone: current.targetZone,
+        startZone: current.startZone,
+        targetZone: asSpell ? ZoneName.STACK : current.targetZone,
         commit: current.commit,
         mode: 'chosen',
         spend,
@@ -822,7 +1161,7 @@ export function useManaCastGateController({
         kickerChoice,
         needsServerPay,
         x,
-        ...(face && !current.faceDown ? { play: { activeFace: face.label, asLand: false } } : {}),
+        ...(face && !current.faceDown ? { play: { activeFace: face.label, asLand: false, ...(asSpell ? { asSpell } : {}) } } : {}),
       });
     },
     [pending, commitWithPayment],
@@ -834,8 +1173,22 @@ export function useManaCastGateController({
     }
     const current = pending;
     setPending(null);
-    current.commit(undefined, face && !current.faceDown ? { activeFace: face.label, asLand: false } : undefined);
-  }, [pending]);
+    const asSpell = castsAsSpell(current, face);
+    const play = face && !current.faceDown ? { activeFace: face.label, asLand: false, ...(asSpell ? { asSpell } : {}) } : undefined;
+    if (current.faceDown) {
+      current.commit(undefined, play);
+      return;
+    }
+    commitWatchingRestriction({
+      playerId: current.playerId,
+      cardId: current.cardId,
+      cardName: current.cardName,
+      startZone: current.startZone,
+      targetZone: asSpell ? ZoneName.STACK : current.targetZone,
+      commit: current.commit,
+      play,
+    });
+  }, [pending, commitWatchingRestriction]);
 
   // A land face picked in the dialog: played as that face onto the battlefield, nothing paid.
   const playLand = useCallback((face: CastableFaceCost) => {
@@ -853,12 +1206,14 @@ export function useManaCastGateController({
 
   const afterServerPayCost = useCallback(
     (offer: ServerPayCostOffer, x: number | null, result: GameCommands.PayCostResult) => {
-      const { playerId, cardId, cardName, kickerOptions, kickerChoice } = offer;
+      const { playerId, cardId, cardName, kickerOptions, kickerChoice, startZone, commanderTaxBefore } = offer;
       const hasX = offer.hasX === true;
       if (result.status === 'plan' && result.plan.paid) {
         setServerPayCost(null);
       } else if (result.status === 'plan') {
         setServerPayCost({
+          startZone,
+          commanderTaxBefore,
           playerId,
           cardId,
           cardName,
@@ -871,6 +1226,8 @@ export function useManaCastGateController({
         });
       } else {
         setServerPayCost({
+          startZone,
+          commanderTaxBefore,
           playerId,
           cardId,
           cardName,
@@ -894,9 +1251,10 @@ export function useManaCastGateController({
       if (!manaCommands || !serverPayCost || serverPayInFlightRef.current) {
         return;
       }
-      const { cardId, kickerChoice } = serverPayCost;
+      const { playerId, cardId, cardName, kickerChoice, startZone, commanderTaxBefore } = serverPayCost;
       const x = serverPayCost.x ?? null;
       const sendX = serverPayCost.hasX === true && x !== null;
+      const lastMessageBefore = gameId != null ? lastMessage(store.getState(), gameId) : undefined;
       serverPayInFlightRef.current = true;
       manaCommands.payCost(
         {
@@ -912,11 +1270,25 @@ export function useManaCastGateController({
           if (!mountedRef.current) {
             return;
           }
+          // Refused with a CAST_RESTRICTED notice (cast restriction or timing): the caster picks (autotrice#2106).
+          if (result.status === 'refused' && result.failure === undefined && gameId != null) {
+            const why = findCastRestriction(
+              store.getState(),
+              gameId,
+              { casterId: playerId, cardName, cardIds: [cardId] },
+              lastMessageBefore,
+              claimedNoticesRef.current,
+            );
+            if (why != null) {
+              offerCastRefusal({ playerId, stackCardId: cardId, startZone, cardName, reason: why, commanderTaxBefore });
+              return;
+            }
+          }
           afterServerPayCost(serverPayCost, x, result);
         },
       );
     },
-    [manaCommands, serverPayCost, afterServerPayCost],
+    [gameId, store, manaCommands, serverPayCost, afterServerPayCost, offerCastRefusal],
   );
 
   const chooseServerKicker = useCallback(
@@ -1005,6 +1377,9 @@ export function useManaCastGateController({
     chooseServerPayCostX,
     refreshServerPayCost,
     dismissServerPayCost,
+    castRefusal,
+    returnRefusedCast,
+    keepRefusedCast,
     manaCommands,
   };
 }
@@ -1030,6 +1405,9 @@ export function ManaCastGateProvider({
     chooseServerPayCostX,
     refreshServerPayCost,
     dismissServerPayCost,
+    castRefusal,
+    returnRefusedCast,
+    keepRefusedCast,
     manaCommands,
   } = controller;
 
@@ -1086,6 +1464,21 @@ export function ManaCastGateProvider({
     }
   }, [serverPayCost, stackCardStillPresent, dismissServerPayCost]);
 
+  // An unwatched refusal says the spell is still on the stack: once it has left (resolved, countered, moved by hand),
+  // the panel has nothing left to say.
+  // Keyed on the refusal itself, so a queued one whose spell is gone too closes after the head does.
+  const goneUnwatchedRefusal = useAppSelector((state) =>
+    gameId != null && castRefusal?.unwatched === true && castRefusal.stackCardId >= 0
+      && games.Selectors.getZone(state, gameId, castRefusal.playerId, ZoneName.STACK)?.byId[castRefusal.stackCardId] == null
+      ? castRefusal
+      : null,
+  );
+  useEffect(() => {
+    if (goneUnwatchedRefusal != null) {
+      keepRefusedCast();
+    }
+  }, [goneUnwatchedRefusal, keepRefusedCast]);
+
   const liveSnapshot = useMemo(() => readCounterSnapshot(countersMap), [countersMap]);
   const livePoolKey = pending != null
     ? `${liveSnapshot.pool.W},${liveSnapshot.pool.U},${liveSnapshot.pool.B},${liveSnapshot.pool.R},`
@@ -1099,7 +1492,7 @@ export function ManaCastGateProvider({
   const previewFace = activePreviewState?.activeFace ?? (pending && pending.faces.length > 1 && !pending.faces[0]?.isLand
     ? pending.faces[0]?.label
     : undefined);
-  const previewKicker = activePreviewState?.kickerChoice ?? NO_KICKER_CHOICE;
+  const previewKicker = activePreviewState?.kickerChoice ?? initialKickerChoice(pending?.kickerOptions);
   const previewX = activePreviewState?.x ?? null;
 
   useEffect(() => {
@@ -1179,7 +1572,7 @@ export function ManaCastGateProvider({
       setPreviewState((prev) => ({
         cardId: nextCardId,
         activeFace: prev?.cardId === nextCardId ? prev.activeFace : previewFace,
-        kickerChoice: prev?.cardId === nextCardId ? prev.kickerChoice : NO_KICKER_CHOICE,
+        kickerChoice: prev?.cardId === nextCardId ? prev.kickerChoice : initialKickerChoice(pending.kickerOptions),
         x,
       }));
     },
@@ -1204,9 +1597,26 @@ export function ManaCastGateProvider({
     }
   }, [serverPayCost, serverPoolKey, refreshServerPayCost]);
 
+  // The radial menu dims colours the open cost can't use.
+  const pendingFaces = pending?.faces;
+  const pendingTax = pending?.commanderTax ?? 0;
+  const serverCost = serverPayCost?.plan?.cost;
+  const payCostColors = useMemo(() => {
+    if (pendingFaces && cardStillPresent) {
+      const costs = pendingFaces.filter((face) => !face.isLand).map((face) => parseManaCostPips(face.manaCost));
+      return manaColorsThatHelp(costs, liveSnapshot.pool, pendingTax);
+    }
+    if (serverCost != null && stackCardStillPresent) {
+      return manaColorsThatHelp([parseManaCostPips(serverCost)], serverSnapshot.pool);
+    }
+    return null;
+  }, [pendingFaces, pendingTax, cardStillPresent, liveSnapshot.pool, serverCost, stackCardStillPresent, serverSnapshot.pool]);
+
   return (
     <ManaCastGateContext.Provider value={gate}>
-      {children}
+      <PayCostColorsContext.Provider value={payCostColors}>
+        {children}
+      </PayCostColorsContext.Provider>
       {pending && cardStillPresent && (
         <CastManaDialog
           key={pending.cardId}
@@ -1242,6 +1652,15 @@ export function ManaCastGateProvider({
           onConfirm={confirmServerPayCost}
           onPayByHand={dismissServerPayCost}
           onCancel={dismissServerPayCost}
+        />
+      )}
+      {castRefusal && (
+        <CastRefusedPanel
+          key={`${castRefusal.stackCardId}:${castRefusal.unwatched ? 'unwatched' : 'watched'}`}
+          cardName={castRefusal.cardName}
+          reason={castRefusal.reason}
+          onReturn={castRefusal.unwatched ? undefined : returnRefusedCast}
+          onKeep={keepRefusedCast}
         />
       )}
     </ManaCastGateContext.Provider>

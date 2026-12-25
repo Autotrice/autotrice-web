@@ -1,0 +1,8 @@
+{
+  "SiteLinks": {
+    "label": "Site links",
+    "donate": "Support the server",
+    "donateHint": "Donations cover hosting costs. Nothing is unlocked by donating.",
+    "source": "Source code (GPL)"
+  }
+}

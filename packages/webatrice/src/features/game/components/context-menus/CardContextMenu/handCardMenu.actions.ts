@@ -2,11 +2,13 @@
 import { ZoneName, type ZoneNameValue } from '@autotrice/sockatrice';
 import type { TFunction } from 'i18next';
 
+import type { LookupCardFace } from '../../../../../services/cards/catalog/types';
 import type { SeatCardMenuState } from '../../../hooks/dialogs/gameDialogs.types';
 import type { SeatSelection } from '../../../hooks/useSeatSelection';
 import { makeCardKey, parseCardKey } from '../../../utils/CardRegistry/CardRegistryContext';
 import {
   resolveCardTableRow,
+  handDragIsLand,
   isLandFrontFace,
   playedCardFields,
   tableRowToGridY,
@@ -21,12 +23,16 @@ import type {
 import { COMMAND_ZONE } from '../../ui/GameBoardCell/useCommanderCommands';
 import { moveSelectedCards } from '../../ui/PlayerBoard/selectionMoves';
 import type { ContextMenuItem, MenuShortcutFor } from '../ContextMenu/ContextMenu';
+import { isAdventureSpellFace, metaForFace } from './castFaces';
 import { buildHandOrZoneCardMenu } from './handCardMenu.model';
 
 export interface PlayCardMeta extends PlayedCardMeta, CardPlacementMeta {
   typeLine: string;
   text?: string;
-  faces?: readonly { text?: string }[];
+  layout?: string;
+  faces?: readonly LookupCardFace[];
+  /** The card's colour identity codes (W/U/B/R/G), used by Copy. */
+  colors?: readonly string[];
 }
 
 const MORPH_LINE = /(?:^|\n)(?:Morph|Megamorph|Disguise)(?:[ \u2014]|$)/;
@@ -47,10 +53,20 @@ export function playCardMove(
     faceDown?: boolean;
     playToStack?: boolean;
     fromStack?: boolean;
-    /** Face the card is cast or played as; omitted plays the front face. */
+    /** Face the card is cast or played as; omitted plays the front face. From the stack: the face it was cast as. */
     activeFace?: string;
+    /** The card's name: a basic land is a land by name when its metadata has not loaded. */
+    cardName?: string;
   } = {},
 ): { card: SeatMoveCard; to: SeatMoveDestination } {
+  if (options.fromStack) {
+    // The server keeps the face of a card that is already on the stack, so the move needs no activeFace.
+    const castMeta = options.faceDown ? meta : metaForFace(meta, activeFace, options.cardName ?? '');
+    const resolved = playFrontCardMove(cardId, castMeta, options);
+    return resolved.to.zone === ZoneName.GRAVE && activeFace && isAdventureSpellFace(castMeta)
+      ? { ...resolved, to: { zone: ZoneName.EXILE, index: 'end' } }
+      : resolved;
+  }
   const move = playFrontCardMove(cardId, meta, options);
   if (!activeFace || options.faceDown || move.to.zone === ZoneName.GRAVE) {
     return move;
@@ -62,19 +78,24 @@ export function playCardMove(
 function playFrontCardMove(
   cardId: number,
   meta: PlayCardMeta | undefined,
-  { faceDown = false, playToStack = false, fromStack = false }: {
+  { faceDown = false, playToStack = false, fromStack = false, cardName }: {
     faceDown?: boolean;
     playToStack?: boolean;
     fromStack?: boolean;
+    cardName?: string;
   } = {},
 ): { card: SeatMoveCard; to: SeatMoveDestination } {
-  const tableRow = resolveCardTableRow(meta);
+  const isLand = handDragIsLand(meta, cardName);
+  // A basic land known only by its name (no row, no type line yet) goes to the land row.
+  const tableRow = isLand && meta?.tableRow == null && !meta?.typeLine ? 0 : resolveCardTableRow(meta);
   if (!faceDown && fromStack && tableRow === 3) {
     return { card: cardId, to: { zone: ZoneName.GRAVE, index: 'end' } };
   }
   // A land play never uses the stack, whatever row the database files the card under (a land creature is
-  // stored in the creature row).
-  if (!faceDown && !fromStack && !isLandFrontFace(meta) && (playToStack ? tableRow !== 0 : tableRow === 3)) {
+  // stored in the creature row). A basic land is a land by its name even before its metadata loads (#2071: an
+  // Island played from the hand menu before its lookup finished was cast onto the stack).
+  if (!faceDown && !fromStack && isLand !== true && !isLandFrontFace(meta, cardName)
+    && (playToStack ? tableRow !== 0 : tableRow === 3)) {
     return { card: cardId, to: { zone: ZoneName.STACK, index: 'end' } };
   }
   const fields = playedCardFields(meta, faceDown);
@@ -91,7 +112,7 @@ export function playCardMoves(
 ): { card: SeatMoveCard; to: SeatMoveDestination }[] {
   return [...cards]
     .sort((a, b) => Number(b.id) - Number(a.id))
-    .map((c) => playCardMove(Number(c.id), cardMeta(c.name), options));
+    .map((c) => playCardMove(Number(c.id), cardMeta(c.name), { ...options, cardName: c.name }));
 }
 
 export function selectedHiddenZoneCards(
@@ -121,6 +142,8 @@ export interface HandOrZoneCardMenuDeps {
   ownerId: number;
   menuShortcut: MenuShortcutFor;
   canModify: boolean;
+  /** True while an arrow target pick is active; locks Play / Cast entries. */
+  targetingLocked?: boolean;
   commanderRules?: boolean;
   revealTargets: readonly { playerId: number; name: string }[];
   handCards: readonly PlayerCardViewModel[];
@@ -196,12 +219,22 @@ export function resolveHandOrZoneCardMenu(deps: HandOrZoneCardMenuDeps): SeatCar
     ? deps.playFlipsideItem({ id: cardIdNum, name: cardName, scryfallId: clickedCard?.scryfallId ?? '' })
     : undefined;
   const playFlipsideItem = rawFlipside && 'label' in rawFlipside && rawFlipside.onClick
-    ? { ...rawFlipside, onClick: run(rawFlipside.onClick) }
+    ? {
+      ...rawFlipside,
+      onClick: run(() => {
+        if (!deps.targetingLocked) {
+          rawFlipside.onClick?.();
+        }
+      }),
+    }
     : rawFlipside;
   const faces = !zoneView ? deps.castFaces?.(cardName) ?? [] : [];
   const playFaceItems: ContextMenuItem[] = faces.map((face) => ({
     label: deps.t('CardMenu.playFlipside', { name: face.name }),
     onClick: run(() => {
+      if (deps.targetingLocked) {
+        return;
+      }
       const base = deps.cardMeta(cardName);
       // Route and size by the chosen face: drop the front face's cards.xml table row and P/T.
       const meta = base && face.typeLine
@@ -211,6 +244,7 @@ export function resolveHandOrZoneCardMenu(deps: HandOrZoneCardMenuDeps): SeatCar
         const { card, to } = playCardMove(Number(c.id), meta, {
           playToStack: deps.playToStack,
           activeFace: face.name,
+          cardName: face.name,
         });
         deps.moveCards?.(zone, [card], to);
       }
@@ -229,12 +263,18 @@ export function resolveHandOrZoneCardMenu(deps: HandOrZoneCardMenuDeps): SeatCar
   };
   const selectInView = (ids: readonly string[]) => deps.setSelectedCardKeys(new Set(ids.map(viewKey)));
   const play = (faceDown: boolean) => run(() => {
+    if (deps.targetingLocked) {
+      return;
+    }
     for (const { card, to } of playCardMoves(targets, deps.cardMeta, { faceDown, playToStack: deps.playToStack })) {
       deps.moveCards?.(zone, [card], to);
     }
   });
   const castFaceDown = !zoneView && hasMorphOrDisguise(deps.cardMeta(cardName))
     ? run(() => {
+      if (deps.targetingLocked) {
+        return;
+      }
       const sorted = [...targets].sort((a, b) => Number(b.id) - Number(a.id));
       for (const c of sorted) {
         deps.moveCards?.(zone, [{ id: Number(c.id), faceDown: true }], { zone: ZoneName.STACK, index: 'end' });
@@ -247,6 +287,7 @@ export function resolveHandOrZoneCardMenu(deps: HandOrZoneCardMenuDeps): SeatCar
     menuShortcut: deps.menuShortcut,
     source: zoneView ? 'zoneView' : 'hand',
     canModify: deps.canModify,
+    targetingLocked: deps.targetingLocked,
     commanderRules: deps.commanderRules,
     revealTargets: deps.revealTargets,
     onPlay: play(false),
@@ -262,6 +303,23 @@ export function resolveHandOrZoneCardMenu(deps: HandOrZoneCardMenuDeps): SeatCar
     onClone: run(() => {
       for (const c of targets) {
         deps.cloneCard?.({ name: c.name, providerId: c.scryfallId, color: '', pt: '', annotation: '', y: 0 });
+      }
+    }),
+    onCopy: run(() => {
+      for (const c of targets) {
+        // A face-down card's identity is hidden: never mint a public token that exposes it.
+        if (c.faceDown) {
+          continue;
+        }
+        const meta = deps.cardMeta(c.name);
+        deps.cloneCard?.({
+          name: c.name,
+          providerId: c.scryfallId,
+          color: meta?.colors?.join('') ?? '',
+          pt: meta?.pt ?? '',
+          annotation: '',
+          y: 0,
+        });
       }
     }),
     onMove: (target) => run(() => {
@@ -297,6 +355,19 @@ export function resolveHandOrZoneCardMenu(deps: HandOrZoneCardMenuDeps): SeatCar
         selectInView(zoneView.viewCardIds);
       } else if (deps.handCards.length > 0) {
         deps.setHandSelection({ zone: 'hand', ids: new Set(deps.handCards.map((c) => c.id)) });
+      }
+    }),
+    onSelectSameName: run(() => {
+      if (zoneView) {
+        const matching = zoneView.viewCardIds.filter((id) => zoneCards.find((c) => c.id === id)?.name === cardName);
+        if (matching.length > 0) {
+          selectInView(matching);
+        }
+      } else {
+        const matching = deps.handCards.filter((c) => c.name === cardName).map((c) => c.id);
+        if (matching.length > 0) {
+          deps.setHandSelection({ zone: 'hand', ids: new Set(matching) });
+        }
       }
     }),
     onSelectColumn: zoneView ? run(() => selectInView(zoneView.columnCardIds)) : undefined,

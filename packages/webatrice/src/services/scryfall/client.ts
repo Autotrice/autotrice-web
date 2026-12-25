@@ -5,7 +5,8 @@ import type { ScryfallCard, ScryfallCardHint, ScryfallIdentifier } from './types
 export const SCRYFALL_API = 'https://api.scryfall.com';
 export const SCRYFALL_COLLECTION_URL = `${SCRYFALL_API}/cards/collection`;
 export const SCRYFALL_COLLECTION_LIMIT = 75;
-export const SCRYFALL_NAMED_RETRY_CAP = 50;
+/** How long a by-name request waits for others to share its `/cards/collection` call. */
+export const SCRYFALL_NAME_BATCH_WINDOW_MS = 25;
 
 const TOKEN_SUFFIX_RE = /\s*\(?\bToken\b\)?\s*$/i;
 const shareCard = createSharedRequestPool<ScryfallCard | null>();
@@ -38,10 +39,6 @@ export function scryfallCardUrl(scryfallId: string): string {
   return `${SCRYFALL_API}/cards/${encodeURIComponent(scryfallId)}`;
 }
 
-export function scryfallNamedUrl(exactName: string): string {
-  return `${SCRYFALL_API}/cards/named?exact=${encodeURIComponent(exactName)}`;
-}
-
 export function scryfallSearchUrl(q: string, params: string): string {
   return `${SCRYFALL_API}/cards/search?q=${encodeURIComponent(q)}&${params}`;
 }
@@ -65,8 +62,28 @@ async function fetchCard(url: string, signal: AbortSignal): Promise<ScryfallCard
   }
 }
 
+let queuedNames: PendingCard[] = [];
+let nameBatchTimer: ReturnType<typeof setTimeout> | undefined;
+
+function sendQueuedNames(): void {
+  const queued = queuedNames;
+  queuedNames = [];
+  nameBatchTimer = undefined;
+  for (const chunk of chunkForCollection(queued)) {
+    void fetchChunk(chunk);
+  }
+}
+
+/**
+ * One card by exact name. Scryfall allows two by-name requests a second, so names asked for within a few
+ * milliseconds of each other (a hand, a stack, a board drawing for the first time) go out as one
+ * `/cards/collection` call of up to 75 names instead of one `/cards/named` call each.
+ */
 export function fetchNamedCard(name: string, signal?: AbortSignal): Promise<ScryfallCard | null> {
-  return shareCard(cardKey({ name }), (sharedSignal) => fetchCard(scryfallNamedUrl(normalizedName(name)), sharedSignal), signal);
+  return shareCard(cardKey({ name }), (sharedSignal) => new Promise((resolve, reject) => {
+    queuedNames.push({ hint: { name }, signal: sharedSignal, resolve, reject });
+    nameBatchTimer ??= setTimeout(sendQueuedNames, SCRYFALL_NAME_BATCH_WINDOW_MS);
+  }), signal);
 }
 
 export function fetchCardById(id: string, signal?: AbortSignal): Promise<ScryfallCard | null> {
@@ -119,16 +136,16 @@ async function fetchChunk(chunk: PendingCard[]): Promise<void> {
     for (const { hint: requested, resolve } of chunk) {
       const hint = scryfallHint(requested);
       const cards = body.data ?? [];
-      const matchesName = (card: ScryfallCard) => {
-        const name = card.name.normalize('NFC').toLowerCase();
-        const requested = normalizedName(hint.name).toLowerCase();
-        return name === requested || name.split(' // ')[0] === requested;
-      };
+      const wanted = normalizedName(hint.name).toLowerCase();
+      const nameOf = (card: ScryfallCard) => card.name.normalize('NFC').toLowerCase();
+      const matchesName = (card: ScryfallCard) => nameOf(card) === wanted || nameOf(card).split(' // ').includes(wanted);
       const exact = hint.scryfallId ? cards.find((card) => card.id === hint.scryfallId)
         : hint.set ? cards.find((card) => card.set?.toLowerCase() === hint.set!.toLowerCase()
           && (!hint.collectorNumber || card.collector_number === hint.collectorNumber)
           && matchesName(card)) : undefined;
-      const byName = hint.scryfallId || hint.set ? undefined : cards.find(matchesName);
+      // The whole name before one face of a split or double-faced card, so "Ice" never takes "Fire // Ice" over a card named Ice.
+      const byName = hint.scryfallId || hint.set ? undefined
+        : cards.find((card) => nameOf(card) === wanted) ?? cards.find(matchesName);
       resolve(exact ?? byName ?? null);
     }
   } catch (error) {

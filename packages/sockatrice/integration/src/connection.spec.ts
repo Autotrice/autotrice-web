@@ -94,7 +94,9 @@ describe('connection lifecycle', () => {
     deliverMessage(serverIdentification());
 
     expect(getWebClient().status).toBe(WebsocketTypes.StatusEnum.LOGGING_IN);
-    expect(getMockResponse().session.updateInfo).toHaveBeenCalledWith('TestServer', '2.8.0', false);
+    expect(getMockResponse().session.updateInfo).toHaveBeenCalledWith(
+      'TestServer', '2.8.0', false, undefined, false, false, '', false, '', false,
+    );
 
     const { value, cmdId } = findLastSessionCommand(Data.Command_Login_ext);
     expect(value.userName).toBe('alice');

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { games, Phase, type Enriched } from '@autotrice/data';
 import { ZoneName } from '@autotrice/sockatrice';
@@ -10,6 +10,7 @@ import {
   clearCombatForceRetry,
   hasCombatForceRetry,
   runCombatForceRetry,
+  syncCombatForceRetries,
   useCombatCommands,
   type CombatCommands,
 } from '../components/ui/GameBoardCell/useCombatCommands';
@@ -126,6 +127,24 @@ export function useCombat(options: UseCombatOptions = {}): CombatApi {
   const players = game?.players;
   const localPlayerId = game?.localPlayerId;
   const isSpectator = game?.spectator ?? false;
+  const turnNumber = game?.turnNumber;
+
+  // A new step, damage step or turn starts a new set of declarations, so the pending force retries
+  // of the old one must not ride along on the next "Declare anyway". The old refusal goes too: with no retry
+  // left its "Declare anyway" would do nothing, and dismissing it re-renders so canForce is read
+  // again. Only a change clears them: a component mounting mid-step (a context menu) must keep a
+  // retry the player is about to pick.
+  const stepKey = `${turnNumber ?? ''}:${activePlayerId ?? ''}:${phase ?? ''}:${combat?.damageStep ?? ''}`;
+  const lastStepKey = useRef(stepKey);
+  useEffect(() => {
+    if (lastStepKey.current !== stepKey) {
+      lastStepKey.current = stepKey;
+      clearCombatForceRetry(gameId);
+      if (gameId != null) {
+        dispatch(games.Actions.combatRefusalDismissed({ gameId }));
+      }
+    }
+  }, [gameId, stepKey, dispatch]);
 
   const enabled = gameId != null && automate && started && !readOnly && !isSpectator && localPlayerId != null;
   const canDeclare = enabled
@@ -239,6 +258,12 @@ export function useCombat(options: UseCombatOptions = {}): CombatApi {
         return { attack, attackerName: card && !card.faceDown ? card.name : '' };
       });
   }, [isDefending, combat, players, localPlayerId]);
+
+  // A force retry only survives while it still matches the server's combat: retries the server has
+  // applied are dropped, and a new turn, phase or damage step drops all of them.
+  useEffect(() => {
+    syncCombatForceRetries(gameId, combat, localPlayerId, stepKey);
+  }, [gameId, combat, localPlayerId, stepKey]);
 
   const canForce = refusal != null && hasCombatForceRetry(gameId);
 

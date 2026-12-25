@@ -25,7 +25,7 @@ const AdminNotesDialog = ({ userName, notes, onSubmit, onCancel }: AdminNotesDia
   });
 
   return (
-    <DialogShell isOpen handleClose={onCancel} title={title} maxWidth="max-w-xl">
+    <DialogShell isOpen handleClose={onCancel} title={title} size="lg">
       <form className="flex flex-col gap-3" onSubmit={handleSubmit((values) => onSubmit(values.notes))}>
         <Controller
           name="notes"

@@ -14,7 +14,9 @@ const EMPTY_OBJECT = {} as Record<string, never>;
 const EMPTY_COMMANDER_RETURNS: Enriched.CommanderReturnOffer[] = [];
 const EMPTY_SAGA_SACRIFICES: Enriched.SagaSacrificeOffer[] = [];
 const EMPTY_PLAYER_IDS: readonly number[] = [];
+const EMPTY_PHASE_TRAIL: readonly { seq: number; phase: number }[] = [];
 const EMPTY_EFFECTS: readonly string[] = [];
+const EMPTY_RESOLVE_HISTORY: readonly Enriched.ResolveHistoryEntry[] = [];
 const EMPTY_STACK_ORDER: readonly Enriched.StackOrderRef[] = [];
 const EMPTY_LETHAL_ALERTS: readonly Enriched.LethalAlert[] = [];
 const EMPTY_GAME_END_EFFECTS: readonly Enriched.GameEndEffect[] = [];
@@ -182,6 +184,18 @@ export const Selectors = {
   getLocalPlayerId: ({ games }: State, gameId: number): number | undefined =>
     games.games[gameId]?.localPlayerId,
 
+  // Admin test players (Autotrice/autotrice#2325): the user's own seat, whichever seat they act as.
+  getOwnPlayerId: ({ games }: State, gameId: number): number | undefined => {
+    const game = games.games[gameId];
+    return game ? game.ownPlayerId ?? game.localPlayerId : undefined;
+  },
+
+  // The test player the user acts as, or undefined while acting as their own seat.
+  getActingTestPlayerId: ({ games }: State, gameId: number): number | undefined => {
+    const game = games.games[gameId];
+    return game?.ownPlayerId !== undefined ? game.localPlayerId : undefined;
+  },
+
   getLocalPlayer: (state: State, gameId: number): Enriched.PlayerEntry | undefined => {
     const game = state.games.games[gameId];
     if (!game) {
@@ -242,6 +256,9 @@ export const Selectors = {
   getActivePhase: ({ games }: State, gameId: number): number | undefined =>
     games.games[gameId]?.activePhase,
 
+  getPhaseTrail: ({ games }: State, gameId: number): readonly { seq: number; phase: number }[] =>
+    games.games[gameId]?.phaseTrail ?? EMPTY_PHASE_TRAIL,
+
   getHostId: ({ games }: State, gameId: number): number | undefined =>
     games.games[gameId]?.hostId,
 
@@ -269,6 +286,10 @@ export const Selectors = {
   getLastResolve: ({ games }: State, gameId: number): Enriched.LastResolvedSpell | undefined =>
     games.games[gameId]?.lastResolve,
 
+  /** The server's undoable resolve history, oldest first (max 50). */
+  getResolveHistory: ({ games }: State, gameId: number): readonly Enriched.ResolveHistoryEntry[] =>
+    games.games[gameId]?.resolveHistory ?? EMPTY_RESOLVE_HISTORY,
+
   getPartialReminder: ({ games }: State, gameId: number): Enriched.PartialResolveReminder | undefined =>
     games.games[gameId]?.partialReminder,
 
@@ -291,6 +312,15 @@ export const Selectors = {
 
   getServerPrompt: ({ games }: State, gameId: number): Enriched.ServerPromptState | undefined =>
     games.games[gameId]?.serverPrompt,
+
+  getRewindRequest: ({ games }: State, gameId: number): Enriched.RewindRequestState | undefined =>
+    games.games[gameId]?.rewindRequest,
+
+  getRewindApproval: ({ games }: State, gameId: number): Enriched.RewindApprovalState | undefined =>
+    games.games[gameId]?.rewindApproval,
+
+  getRewindOutcome: ({ games }: State, gameId: number): Enriched.RewindOutcomeState | undefined =>
+    games.games[gameId]?.rewindOutcome,
 
   getPhaseStops: ({ games }: State, gameId: number): number =>
     games.games[gameId]?.phaseStops ?? 0,

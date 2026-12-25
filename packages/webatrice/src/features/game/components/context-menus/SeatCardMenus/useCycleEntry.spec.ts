@@ -9,6 +9,7 @@ import { makeCard, makeGameEntry, makePlayerEntry, makePlayerProperties, makeZon
 import { createMockWebClient } from '../../../../../__test-utils__/mockWebClient';
 import { makeReduxWebClientHookWrapper } from '../../../../../__test-utils__/makeHookWrapper';
 import { testI18n } from '../../../../../__test-utils__/renderWithProviders';
+import { setTargetingMode } from '../../../hooks/boardInteractionMode';
 import type { ContextMenuItem } from '../ContextMenu/ContextMenu';
 import { cyclingAbilities, useCycleEntry } from './useCycleEntry';
 
@@ -238,5 +239,26 @@ describe('useCycleEntry', () => {
     await Promise.resolve();
     expect(queryMock).not.toHaveBeenCalled();
     expect(result.current).toEqual([]);
+  });
+
+  it('disables cycle entries and guards invocation while arrow targeting is active', async () => {
+    setTargetingMode(1, 'arrow');
+    try {
+      const printed = ability({ index: 0, text: 'Cycling {2}', cost: '2', isCycling: true });
+      const { result, webClient } = setup({
+        target: { cardId: 7, name: 'Astral Drift' },
+        setupMock: (q) => q.mockResolvedValue(support([printed], ['Astral Drift'])),
+      });
+      await waitFor(() => expect(result.current).toHaveLength(1));
+      const item = result.current[0] as Exclude<ContextMenuItem, { divider: true }>;
+      expect(item).toMatchObject({
+        disabled: true,
+        disabledReason: 'Finish or skip targeting first',
+      });
+      act(() => item.onClick?.());
+      expect(webClient.request.game.activateAbility).not.toHaveBeenCalled();
+    } finally {
+      setTargetingMode(1, null);
+    }
   });
 });

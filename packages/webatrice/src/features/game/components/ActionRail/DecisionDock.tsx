@@ -12,6 +12,7 @@ import {
 import { createPortal } from 'react-dom';
 
 import { useGameReadOnly } from '../ui/GameReadOnlyContext';
+import { registerEscape } from '../../hooks/escapeStack';
 
 interface DecisionDockEntry {
   id: string;
@@ -30,11 +31,20 @@ interface DecisionDockContextValue {
   activeId: string | null;
   /** Total decisions waiting in the dock, counting queues behind a single dialog. */
   count: number;
+  /** Registered items, counted or not: a convenience such as Undo mana (pendingCount 0) still needs the slot. */
+  size: number;
   /** True when at least one player-initiated interactive choice is registered. */
   hasPlayerInitiated: boolean;
+  /** A floating surface that outranks every question (the cost panel, order below 0) is open. */
+  costPanelOpen: boolean;
 }
 
 function beatsEntry(candidate: DecisionDockEntry, current: DecisionDockEntry): boolean {
+  // A convenience (pendingCount 0) never takes the slot from a decision.
+  const candidateDecides = candidate.pendingCount > 0;
+  if (candidateDecides !== (current.pendingCount > 0)) {
+    return candidateDecides;
+  }
   if (candidate.playerInitiated !== current.playerInitiated) {
     return candidate.playerInitiated;
   }
@@ -51,7 +61,167 @@ export function useDecisionDock(): DecisionDockContextValue | null {
 }
 
 /**
- * Collects floating decisions (mana choice, tap-ability choice, dig reveal, ...) so the ActionRail can
+ * Registers a floating surface (the cost panel) as the dock's top decision without rendering into
+ * it: the decision that would otherwise own the slot queues behind it and stays
+ * counted by the rail's "N more waiting" chip.
+ */
+export function useDecisionDockClaim({
+  active = true,
+  order = -10,
+  pendingCount = 1,
+  interactive = true,
+  playerInitiated = true,
+}: {
+  active?: boolean;
+  order?: number;
+  pendingCount?: number;
+  interactive?: boolean;
+  playerInitiated?: boolean;
+} = {}): void {
+  const dock = useDecisionDock();
+  const readOnly = useGameReadOnly();
+  const register = dock?.register;
+  const id = useId();
+  const suppressed = readOnly && interactive;
+
+  useEffect(() => {
+    if (!register || suppressed || !active) {
+      return undefined;
+    }
+    return register(id, order, pendingCount, playerInitiated && interactive);
+  }, [register, id, order, pendingCount, playerInitiated, interactive, suppressed, active]);
+}
+
+/**
+ * Keyboard priority: the floating cost panel owns the keys over a mana or tap-ability question in a card's pop-out. The same
+ * number is the surface's Escape priority: both sit above the card selection (20) but below
+ * combat (40), a drag (60), targeting (80) and an overlay (100), so an open overlay or drag still
+ * owns Escape.
+ */
+export const KEY_SURFACE_COST_PANEL = 30;
+/** Keyboard priority: a question asked in a card's pop-out (mana choice, tap ability). */
+export const KEY_SURFACE_MANA_CHOICE = 25;
+
+interface KeySurfaceEntry {
+  seq: number;
+  priority: number;
+  handler: (e: KeyboardEvent) => boolean;
+  setTop: (top: boolean) => void;
+}
+
+const keySurfaces: KeySurfaceEntry[] = [];
+let nextKeySurfaceSeq = 0;
+let keySurfaceListening = false;
+let topKeySurface: KeySurfaceEntry | null = null;
+
+function topKeySurfaceOf(entries: readonly KeySurfaceEntry[]): KeySurfaceEntry | null {
+  let top: KeySurfaceEntry | null = null;
+  for (const entry of entries) {
+    if (!top || entry.priority > top.priority || (entry.priority === top.priority && entry.seq > top.seq)) {
+      top = entry;
+    }
+  }
+  return top;
+}
+
+function refreshTopKeySurface() {
+  const next = topKeySurfaceOf(keySurfaces);
+  if (next === topKeySurface) {
+    return;
+  }
+  const previous = topKeySurface;
+  topKeySurface = next;
+  previous?.setTop(false);
+  next?.setTop(true);
+}
+
+function isTextEntry(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) {
+    return false;
+  }
+  return target.isContentEditable
+    || target.tagName === 'INPUT'
+    || target.tagName === 'TEXTAREA'
+    || target.tagName === 'SELECT';
+}
+
+function onKeySurfaceDown(e: KeyboardEvent) {
+  // Escape belongs to the Escape stack (the top surface registers there), which also defers to
+  // open dialogs and board modes. Keys typed into a text field are never shortcuts.
+  if (e.key === 'Escape' || e.defaultPrevented || isTextEntry(e.target)) {
+    return;
+  }
+  if (topKeySurface?.handler(e)) {
+    e.preventDefault();
+    e.stopPropagation();
+  }
+}
+
+function listenKeySurfaces() {
+  if (!keySurfaceListening) {
+    window.addEventListener('keydown', onKeySurfaceDown, true);
+    keySurfaceListening = true;
+  }
+}
+
+function unlistenKeySurfaces() {
+  if (keySurfaceListening && keySurfaces.length === 0) {
+    window.removeEventListener('keydown', onKeySurfaceDown, true);
+    keySurfaceListening = false;
+  }
+}
+
+/**
+ * One keyboard owner for the game's floating decisions: a single window listener dispatches each
+ * key to the top surface only (highest priority, most recently registered among equals), so a cost
+ * panel and a mana choice can never both answer the same key. Returns whether this surface is top.
+ */
+export function useTopSurfaceKeys(
+  priority: number,
+  handler: (e: KeyboardEvent) => boolean,
+  active = true,
+): boolean {
+  const handlerRef = useRef(handler);
+  handlerRef.current = handler;
+  const [isTop, setIsTop] = useState(false);
+
+  useEffect(() => {
+    if (!active) {
+      return undefined;
+    }
+    const entry: KeySurfaceEntry = {
+      seq: nextKeySurfaceSeq,
+      priority,
+      handler: (e) => handlerRef.current(e),
+      setTop: setIsTop,
+    };
+    nextKeySurfaceSeq += 1;
+    keySurfaces.push(entry);
+    listenKeySurfaces();
+    refreshTopKeySurface();
+    // Escape goes through the shared stack, so an open overlay, drag or selection closes first.
+    // Every surface registers; only the one that is top when the key arrives answers it.
+    const unregisterEscape = registerEscape(priority, (e) => topKeySurface === entry && handlerRef.current(e));
+    return () => {
+      unregisterEscape();
+      const index = keySurfaces.indexOf(entry);
+      if (index !== -1) {
+        keySurfaces.splice(index, 1);
+      }
+      if (topKeySurface === entry) {
+        topKeySurface = null;
+      }
+      setIsTop(false);
+      refreshTopKeySurface();
+      unlistenKeySurfaces();
+    };
+  }, [active, priority]);
+
+  return active && isTop;
+}
+
+/**
+ * Collects floating decisions (such as the mana undo pill) so the ActionRail can
  * show at most ONE of them in its primary slot. Items register themselves and portal into the rail's
  * host; the rest wait in the queue behind it.
  */
@@ -87,10 +257,12 @@ export function DecisionDockProvider({ children }: { children: ReactNode }) {
 
   const count = useMemo(() => entries.reduce((total, entry) => total + entry.pendingCount, 0), [entries]);
   const hasPlayerInitiated = useMemo(() => entries.some((entry) => entry.playerInitiated), [entries]);
+  const costPanelOpen = useMemo(() => entries.some((entry) => entry.order < 0), [entries]);
+  const size = entries.length;
 
   const value = useMemo<DecisionDockContextValue>(
-    () => ({ hostElement, setHostElement, register, activeId, count, hasPlayerInitiated }),
-    [hostElement, register, activeId, count, hasPlayerInitiated],
+    () => ({ hostElement, setHostElement, register, activeId, count, size, hasPlayerInitiated, costPanelOpen }),
+    [hostElement, register, activeId, count, size, hasPlayerInitiated, costPanelOpen],
   );
 
   return <DecisionDockContext.Provider value={value}>{children}</DecisionDockContext.Provider>;
@@ -114,6 +286,8 @@ export interface DecisionDockItemProps {
   /**
    * How many decisions this item represents, including itself. A dialog showing the head of a queue
    * passes the queue length so the rail's "N more waiting" count covers the rest. Defaults to 1.
+   * 0 marks a convenience rather than a decision: it shows only when no decision wants the slot
+   * and is never counted as waiting.
    */
   pendingCount?: number;
   /** Interactive items are hidden in read-only (spectator/replay) views; informational ones stay. */
@@ -150,6 +324,9 @@ export function DecisionDockItem({
   }, [register, id, order, pendingCount, playerInitiated, interactive, suppressed]);
 
   if (!dock) {
+    if (suppressed) {
+      return null;
+    }
     return (
       <div
         className={
@@ -164,5 +341,6 @@ export function DecisionDockItem({
   if (!dock.hostElement || dock.activeId !== id) {
     return null;
   }
-  return createPortal(<div className="w-full min-w-0">{children}</div>, dock.hostElement);
+  // The rail ignores pointer events itself; every docked item must take them back.
+  return createPortal(<div className="pointer-events-auto w-full min-w-0">{children}</div>, dock.hostElement);
 }

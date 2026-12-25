@@ -25,6 +25,16 @@ on:
         required: false
         type: string
         default: ""
+      prod_version:
+        description: "Prod release version (X.Y.Z) to show in the client instead of the build's beta version"
+        required: false
+        type: string
+        default: ""
+      codename:
+        description: "Prod release codename to show next to prod_version"
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -104,12 +114,46 @@ jobs:
       - name: Generate runtime GA config
         env:
           RR_GA_KEY: ${{ vars.RR_GA_KEY }}
+          RR_DONATE_URL: ${{ vars.RR_DONATE_URL }}
+          RR_SOURCE_URL: ${{ vars.RR_SOURCE_URL }}
+          RR_ARENA_EVENTS_URL: ${{ vars.RR_ARENA_EVENTS_URL }}
         run: |
-          printf 'window.Cockatrice = window.Cockatrice || {};\nwindow.Cockatrice.env = { RR_GA_KEY: "%s" };\n' "$RR_GA_KEY" > build/env.js
+          # Optional link settings: keep only plain https URLs (the app re-validates them).
+          link_ok() { printf '%s' "$1" | grep -Eq '^https://[^" \\<>]+$'; }
+          link_ok "$RR_DONATE_URL" || RR_DONATE_URL=""
+          link_ok "$RR_SOURCE_URL" || RR_SOURCE_URL=""
+          # The Arena events list may also be a same-origin path (a file dropped next to the app).
+          link_ok "$RR_ARENA_EVENTS_URL" || printf '%s' "$RR_ARENA_EVENTS_URL" | grep -Eq '^/[^/" \\<>][^" \\<>]*$' || RR_ARENA_EVENTS_URL=""
+          printf 'window.Cockatrice = window.Cockatrice || {};\nwindow.Cockatrice.env = { RR_GA_KEY: "%s", RR_DONATE_URL: "%s", RR_SOURCE_URL: "%s", RR_ARENA_EVENTS_URL: "%s" };\n' "$RR_GA_KEY" "$RR_DONATE_URL" "$RR_SOURCE_URL" "$RR_ARENA_EVENTS_URL" > build/env.js
           if [ -n "$RR_GA_KEY" ]; then
             echo "GA enabled for this environment" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "RR_GA_KEY unset — analytics disabled" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      # The tarball is the stage build and says `X.Y.Z-beta.N`; on prod the
+      # client shows the release it was promoted as. Provenance was checked on
+      # the tarball above, and the smoke test reads version.txt, not this file.
+      - name: Mark the prod version
+        if: ${{ inputs.prod_version != '' }}
+        env:
+          PROD_VERSION: ${{ inputs.prod_version }}
+          CODENAME: ${{ inputs.codename }}
+        run: |
+          set -eu
+          if [ -f build/version.json ]; then
+            # The stage version becomes the release tag whose notes the client links. A display-only file must not
+            # fail the deploy, so a jq error only warns.
+            if jq --arg v "$PROD_VERSION" --arg c "$CODENAME" \
+              '.releaseTag = ("@autotrice/web@" + .version) | .version = $v | .channel = "prod"
+                | .codename = (if $c == "" then null else $c end)' \
+              build/version.json > version.json.new; then
+              mv version.json.new build/version.json
+              echo "Client shows version \`$PROD_VERSION\` ${CODENAME:+($CODENAME)}" >> "$GITHUB_STEP_SUMMARY"
+            else
+              rm -f version.json.new
+              echo "::warning::build/version.json could not be rewritten; the client keeps the stage version"
+            fi
           fi
 
       - name: Read release SHA

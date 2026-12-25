@@ -8,16 +8,18 @@ import { ZoneName } from '@autotrice/sockatrice';
 import { usePushToast } from '@app/components';
 import { cx } from '@app/utils';
 
+import { isTargetingStackLocked, useIsTargetingStackLocked } from '../../../hooks/boardInteractionMode';
 import { useCombat } from '../../../hooks/useCombat';
 import { useCombatPick } from '../../../hooks/useCombatPick';
 import { activatableAbilities } from '../../context-menus/SeatCardMenus/useActivateEntries';
+import { useAbilityBoardRevision } from '../../context-menus/SeatCardMenus/useAbilityBoardRevision';
 import { useCardSupportAbilities } from '../../context-menus/SeatCardMenus/useCardSupportAbilities';
 import { useActivateAbilityCommands } from '../GameBoardCell/useActivateAbilityCommands';
 import { useGameId } from '../GameIdContext';
 import { useGameReadOnly } from '../GameReadOnlyContext';
 import { useGameViewportContext } from '../GameViewportContext';
 import { GAME_FOCUS_RING } from '../focusRing';
-import { isCreatureCard } from '../SeatCard/sagaEffects';
+import { isCreatureCard } from '../SeatCard/cardTypes';
 import { permanentActionsFor, type PermanentAction, type PermanentActionKind } from './permanentActions';
 import { usePlayerSeatContext } from './PlayerSeatContext';
 import { abilityHasNonTapCost } from './useTapActivatedAbility';
@@ -105,6 +107,7 @@ export default function PermanentActionBar() {
 function PermanentActionBarForCard({ card }: { card: BattlefieldCardViewModel }) {
   const { t } = useTranslation();
   const gameId = useGameId();
+  const targetingLocked = useIsTargetingStackLocked(gameId);
   const {
     canAct,
     cardMetaByName,
@@ -114,11 +117,17 @@ function PermanentActionBarForCard({ card }: { card: BattlefieldCardViewModel })
   } = usePlayerSeatContext();
   const combat = useCombat();
   const { toggleArm, toggleBlockPick } = useCombatPick();
+  const abilitiesEnabled = combat.enabled && !card.faceDown;
+  // Refetch when the card gains or loses an ability (Urza's Saga chapter II grants one).
+  const boardRevision = useAbilityBoardRevision(gameId, Number(card.id), abilitiesEnabled);
   const abilities = useCardSupportAbilities(
     gameId,
-    combat.enabled && !card.faceDown,
+    abilitiesEnabled,
     card.name,
     Number(card.id),
+    boardRevision,
+    // Keep the Activate button steady while the list is asked again.
+    { keepStale: true },
   );
   const activateAbilityCommands = useActivateAbilityCommands(gameId);
   const pushToast = usePushToast();
@@ -210,6 +219,9 @@ function PermanentActionBarForCard({ card }: { card: BattlefieldCardViewModel })
   };
 
   const activate = () => {
+    if (isTargetingStackLocked(gameId)) {
+      return;
+    }
     const ability = activatable.length === 1 ? activatable[0] : undefined;
     if (!ability || !activateAbilityCommands) {
       openCardMenu();
@@ -219,6 +231,8 @@ function PermanentActionBarForCard({ card }: { card: BattlefieldCardViewModel })
       cardId: Number(card.id),
       abilityIndex: ability.index,
       zone: 'table',
+      // A granted ability is known to the server only by its key.
+      ...(ability.abilityKey !== '' ? { abilityKey: ability.abilityKey } : {}),
       ...(abilityHasNonTapCost(ability.cost) ? { payCost: true } : {}),
     }, (result) => {
       if (result.status === 'activated') {
@@ -269,7 +283,8 @@ function PermanentActionBarForCard({ card }: { card: BattlefieldCardViewModel })
       data-testid="permanent-action-bar"
       onPointerDown={(event) => event.stopPropagation()}
       onKeyDown={(event) => {
-        if (event.key === 'Escape') {
+        if (event.key === 'Escape' && menu) {
+          event.preventDefault();
           setMenu(null);
         }
       }}
@@ -287,13 +302,14 @@ function PermanentActionBarForCard({ card }: { card: BattlefieldCardViewModel })
       {actions.map((action) => {
         const Icon = ACTION_ICONS[action.kind];
         const label = labelFor(action);
+        const lockedByTargeting = action.kind === 'activate' && targetingLocked;
         return (
           <button
             key={action.kind}
             type="button"
             aria-label={label}
-            title={label}
-            disabled={action.disabled}
+            title={lockedByTargeting ? t('CardMenu.targetingLocked') : label}
+            disabled={action.disabled || lockedByTargeting}
             onClick={() => runAction(action)}
             className={ACTION_BUTTON_CLASS}
           >

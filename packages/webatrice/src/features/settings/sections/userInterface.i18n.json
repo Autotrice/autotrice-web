@@ -40,6 +40,14 @@
       "label": "Pay costs automatically",
       "description": "When you cast a spell or activate an ability, the client pays its cost from your mana pool for you. Off, you confirm every payment in the cost dialog instead, and tapping a land uses the plain tap rather than the server's mana ability."
     },
+    "radialActivationMode": {
+      "label": "Card pop-out opens on",
+      "description": "How the pop-out of choices on a card (such as which color a land taps for) opens. The choices are asked on the card in every mode; this only sets how you open the extras.",
+      "leftClick": "Left-click",
+      "rightDrag": "Right-click and drag",
+      "middleDrag": "Middle-click and drag",
+      "off": "Off"
+    },
     "showDragSelectionCount": {
       "label": "Show selection count during drag selection"
     },
@@ -56,7 +64,7 @@
     },
     "notificationsEnabled": {
       "label": "Mark the browser tab when something happens in your game",
-      "description": "While Webatrice is in a background tab, its title is marked until you come back."
+      "description": "While Autotrice is in a background tab, its title is marked until you come back."
     },
     "spectatorNotificationsEnabled": {
       "label": "Also mark the tab for game events while you are spectating"
@@ -72,7 +80,7 @@
     },
     "browserNotifications": {
       "label": "Desktop notifications",
-      "description": "Lets Webatrice show system notifications while its tab is in the background. Without them, notifications appear inside the page.",
+      "description": "Lets Autotrice show system notifications while its tab is in the background. Without them, notifications appear inside the page.",
       "status": {
         "granted": "Allowed",
         "denied": "Blocked. Allow notifications for this site in your browser settings.",
@@ -129,6 +137,9 @@
     },
     "screenAnimation": {
       "label": "Screens, dialogs, and the start and end of a game"
+    },
+    "designationAnimation": {
+      "label": "The monarch's crown and the initiative moving between players"
     }
   }
 }

@@ -11,6 +11,7 @@ import { useAppSelector } from '@app/store';
 import { usePreference } from '@app/hooks';
 import { cx } from '@app/utils';
 
+import { isTargetingStackLocked, useIsTargetingStackLocked } from '../../../hooks/boardInteractionMode';
 import {
   SEAT_DROP_PRIORITY,
   seatDragOwner,
@@ -34,7 +35,7 @@ import { TOUCH_PAN_Y } from '../../../hooks/touchGesture';
 import { usePendingTargetContext } from '../PendingTargetContext';
 import { seatCardMetaFromLookup, type SeatCardMeta } from '../PlayerBoard/useSeatCardMetadata';
 import { CARD_CORNER_RADIUS } from '../SeatCard/cardSize';
-import { shownFaceName } from '../../context-menus/CardContextMenu/castFaces';
+import { metaForFace, shownFaceName } from '../../context-menus/CardContextMenu/castFaces';
 import Card from '../SeatCard/SeatCard';
 import { useActiveSeatDrag, useSeatDragSource, useSeatDropZone } from '../SeatDragContext';
 import { verticalPileDropIndex } from '../VerticalPile/verticalPile';
@@ -65,6 +66,7 @@ interface SharedStackCardProps {
   showTopBadge: boolean;
   isSelected: boolean;
   canAct: boolean;
+  targetingLocked: boolean;
   meta: SeatCardMeta | undefined;
   ownerLabel: string;
   /** Names of what this stack object currently targets (its outgoing arrows). */
@@ -116,7 +118,8 @@ function isServerResolvedStackCard(
   if (isStackTriggerOffer(card) || isServerAbilityToken(card) || isAuraStackCard(meta, card.activeFace)) {
     return true;
   }
-  return !(meta && (meta.tableRow != null || meta.typeLine) && resolveCardTableRow(meta) !== 3);
+  const cast = metaForFace(meta, card.activeFace, card.name);
+  return !(cast && (cast.tableRow != null || cast.typeLine) && resolveCardTableRow(cast) !== 3);
 }
 
 function SharedStackCard({
@@ -126,6 +129,7 @@ function SharedStackCard({
   showTopBadge,
   isSelected,
   canAct,
+  targetingLocked,
   meta,
   ownerLabel,
   targets,
@@ -240,7 +244,7 @@ function SharedStackCard({
         }
       }}
       onDoubleClick={() => {
-        if (canAct && !pickingTarget) {
+        if (canAct && !pickingTarget && !targetingLocked) {
           onResolve(item);
         }
       }}
@@ -394,18 +398,19 @@ function SharedStackCard({
 }
 
 /**
- * Where the stack panel (and its empty drop hint) sits until it is dragged: the bottom-right of the board, above
- * the action rail. The local seat holds the bottom row, so the panel covers the empty end of your own battlefield
- * instead of an opponent's seat, the seat tabs on a phone-sized board, or their zone buttons.
+ * Where the stack panel (and its empty drop hint) sits until it is dragged: the bottom-right of the board (the floating
+ * action rail is kept clear of it; on a phone it sits above the rail, see .action-rail in Game.css).
+ * The local seat holds the bottom row, so the panel covers the empty end of your own
+ * battlefield instead of an opponent's seat, the seat tabs on a phone-sized board, or their zone buttons.
  */
 /** The stack list's top padding (py-2), kept above the newest spell when the list scrolls to it. */
 const STACK_LIST_PAD_PX = 8;
-export const STACK_PANEL_ANCHOR = 'right-3 bottom-[calc(0.75rem+var(--action-rail-h,0px))]';
+export const STACK_PANEL_ANCHOR = 'right-3 bottom-3';
 /**
  * The panel's tallest: its top stops 12px below the board's middle, inside the bottom row of every layout (a
  * two-player board splits 50/50, the focus layout gives the bottom row 56%). The list inside scrolls past that.
  */
-export const STACK_PANEL_MAX_HEIGHT = 'max-h-[calc(50%-24px-var(--action-rail-h,0px))]';
+export const STACK_PANEL_MAX_HEIGHT = 'max-h-[calc(50%-24px)]';
 
 /**
  * Shared MTG stack display floating at the bottom-right of the game board. Shows all players'
@@ -416,6 +421,7 @@ export default function SharedStackPanel() {
   const { t } = useTranslation();
   const gameId = useGameId();
   const readOnly = useGameReadOnly();
+  const targetingLocked = useIsTargetingStackLocked(gameId);
   const stackCommands = useStackCommands();
   const { tryResolveStackCard } = useClientStackResolver();
   const canActFor = useCanActFor();
@@ -622,7 +628,7 @@ export default function SharedStackPanel() {
   const canActInGame = gameId != null && !readOnly && !isSpectator && started && !localConceded;
 
   const resolveItem = useCallback(async (item: StackSummaryItem, count?: number) => {
-    if (gameId == null || !stackCommands || !canActInGame || !canActFor(item.playerId)) {
+    if (gameId == null || !stackCommands || !canActInGame || !canActFor(item.playerId) || isTargetingStackLocked(gameId)) {
       return;
     }
     let meta = metaByName.get(item.card.name);
@@ -644,8 +650,9 @@ export default function SharedStackPanel() {
           name: item.card.name,
           scryfallId: item.card.scryfallId ?? '',
           annotation: item.card.annotation,
+          ...(item.card.activeFace ? { activeFace: item.card.activeFace } : {}),
         },
-        meta,
+        metaForFace(meta, item.card.activeFace, item.card.name),
       );
       if (handled) {
         return;
@@ -655,7 +662,12 @@ export default function SharedStackPanel() {
       stackCommands.resolveCard(item.cardId, count);
       return;
     }
-    const play = playCardMove(item.cardId, meta, { faceDown: Boolean(item.card.faceDown), fromStack: true });
+    const play = playCardMove(item.cardId, meta, {
+      faceDown: Boolean(item.card.faceDown),
+      fromStack: true,
+      activeFace: item.card.activeFace,
+      cardName: item.card.name,
+    });
     const cardEntry = typeof play.card === 'number'
       ? { cardId: play.card }
       : {
@@ -729,6 +741,15 @@ export default function SharedStackPanel() {
   const canResolveTarget = canActInGame && canActFor(activeTarget.playerId);
   const activeMeta = metaByName.get(activeTarget.card.name);
   const activeGroupCount = groupMemberCount(activeTarget.card);
+  // A trigger offer the local player owns can merge with their other offers of the same trigger, even when
+  // the token holds a single member. Ability offers never merge (server ability tokens carry the source name).
+  const activeCanMergeOffers = canResolveTarget && automateCardEffects
+    && activeTarget.playerId === localPlayerId
+    && isStackTriggerOffer(activeTarget.card)
+    && !isServerAbilityToken(activeTarget.card);
+  const activeHasGroupControls = canResolveTarget && automateCardEffects
+    && isStackTriggerOffer(activeTarget.card)
+    && activeGroupCount > 1;
   const activeIsRemovable = isRemovableStackItem(activeTarget.card);
   const activeIsAutomatedSpell = automateCardEffects
     && !activeTarget.card.faceDown
@@ -804,6 +825,7 @@ export default function SharedStackPanel() {
                 showTopBadge={isTop && items.length > 1}
                 isSelected={selectedItem?.key === item.key}
                 canAct={!readOnly && canActFor(item.playerId)}
+                targetingLocked={targetingLocked}
                 meta={metaByName.get(item.card.name)}
                 ownerLabel={ownerOf(item)}
                 targets={targetsByKey.get(item.key) ?? NO_TARGETS}
@@ -832,75 +854,99 @@ export default function SharedStackPanel() {
                 <span>{activeRefusal.reason}</span>
               </div>
             )}
-            {canResolveTarget && automateCardEffects && isStackTriggerOffer(activeTarget.card) && activeGroupCount > 1 && (
+            {(activeCanMergeOffers || activeHasGroupControls) && (
               <div data-testid="stack-group-controls" className="mb-1.5 flex flex-col gap-1">
-                <button
-                  type="button"
-                  data-testid="stack-group-expand"
-                  aria-expanded={groupExpanded}
-                  onClick={() => setGroupExpanded((v) => !v)}
-                  className={cx(
-                    'flex h-6 w-full items-center justify-center rounded-ui-sm border border-border-subtle',
-                    'px-2 text-[11px] text-text-secondary hover:bg-bg-elevated board-motion transition-colors',
-                    GAME_FOCUS_RING,
-                  )}
-                >
-                  {groupExpanded ? t('SharedStack.groupCollapse') : t('SharedStack.groupExpand', { count: activeGroupCount })}
-                </button>
-                {groupExpanded && (
-                  <div
-                    data-testid="stack-group-detail"
-                    className="rounded-ui-sm border border-border-subtle bg-bg-elevated/60 px-1.5 py-1 text-[11px] text-text-muted"
-                  >
-                    <span className="block truncate font-semibold text-text-primary">{activeTarget.card.name}</span>
-                    <span className="block break-words">
-                      {t('SharedStack.groupDetail', {
-                        count: activeGroupCount,
-                        text: groupDescription(activeTarget.card.annotation),
-                      })}
-                    </span>
-                  </div>
+                {activeHasGroupControls && (
+                  <>
+                    <button
+                      type="button"
+                      data-testid="stack-group-expand"
+                      aria-expanded={groupExpanded}
+                      onClick={() => setGroupExpanded((v) => !v)}
+                      className={cx(
+                        'flex h-6 w-full items-center justify-center rounded-ui-sm border border-border-subtle',
+                        'px-2 text-[11px] text-text-secondary hover:bg-bg-elevated board-motion transition-colors',
+                        GAME_FOCUS_RING,
+                      )}
+                    >
+                      {groupExpanded ? t('SharedStack.groupCollapse') : t('SharedStack.groupExpand', { count: activeGroupCount })}
+                    </button>
+                    {groupExpanded && (
+                      <div
+                        data-testid="stack-group-detail"
+                        className="rounded-ui-sm border border-border-subtle bg-bg-elevated/60 px-1.5 py-1 text-[11px] text-text-muted"
+                      >
+                        <span className="block truncate font-semibold text-text-primary">{activeTarget.card.name}</span>
+                        <span className="block break-words">
+                          {t('SharedStack.groupDetail', {
+                            count: activeGroupCount,
+                            text: groupDescription(activeTarget.card.annotation),
+                          })}
+                        </span>
+                      </div>
+                    )}
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        data-testid="stack-group-resolve-n"
+                        disabled={targetingLocked}
+                        title={targetingLocked ? t('CardMenu.targetingLocked') : undefined}
+                        onClick={() => {
+                          void resolveItem(activeTarget, clampBatch(batch, activeGroupCount));
+                        }}
+                        className={cx(
+                          'h-6 flex-1 rounded-ui-sm border border-border-subtle px-1 text-[11px] font-medium text-text-primary',
+                          'hover:bg-bg-elevated disabled:cursor-not-allowed disabled:opacity-50',
+                          GAME_FOCUS_RING,
+                        )}
+                      >
+                        {t('SharedStack.resolveN', { count: clampBatch(batch, activeGroupCount) })}
+                      </button>
+                      <input
+                        type="number"
+                        data-testid="stack-group-batch"
+                        min={1}
+                        max={activeGroupCount}
+                        value={batch}
+                        aria-label={t('SharedStack.batchLabel')}
+                        onChange={(e) => setBatch(Number(e.target.value))}
+                        className="h-6 w-12 rounded-ui-sm border border-border-subtle bg-bg-base px-1 text-[11px] text-text-primary"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      data-testid="stack-group-resolve-all"
+                      disabled={targetingLocked}
+                      title={targetingLocked ? t('CardMenu.targetingLocked') : undefined}
+                      onClick={() => {
+                        void resolveItem(activeTarget, RESOLVE_ALL_COUNT);
+                      }}
+                      className={cx(
+                        'h-6 w-full rounded-ui-sm border border-accent/60 px-1 text-[11px] font-medium text-accent',
+                        'hover:bg-bg-elevated disabled:cursor-not-allowed disabled:opacity-50',
+                        GAME_FOCUS_RING,
+                      )}
+                    >
+                      {t('SharedStack.resolveAll', { count: activeGroupCount })}
+                    </button>
+                  </>
                 )}
-                <div className="flex items-center gap-1">
+                {activeCanMergeOffers && (
                   <button
                     type="button"
-                    data-testid="stack-group-resolve-n"
-                    onClick={() => {
-                      void resolveItem(activeTarget, clampBatch(batch, activeGroupCount));
-                    }}
+                    data-testid="stack-group-merge"
+                    onClick={() => stackCommands?.mergeOffers(activeTarget.cardId)}
+                    aria-label={t('SharedStack.mergeOffersTitle')}
+                    title={t('SharedStack.mergeOffersTitle')}
                     className={cx(
-                      'h-6 flex-1 rounded-ui-sm border border-border-subtle px-1 text-[11px] font-medium text-text-primary',
-                      'hover:bg-bg-elevated',
+                      'flex h-6 w-full items-center justify-center rounded-ui-sm border border-border-subtle',
+                      'px-2 text-[11px] text-text-secondary hover:bg-bg-elevated board-motion transition-colors',
                       GAME_FOCUS_RING,
                     )}
                   >
-                    {t('SharedStack.resolveN', { count: clampBatch(batch, activeGroupCount) })}
+                    {t('SharedStack.mergeOffers')}
                   </button>
-                  <input
-                    type="number"
-                    data-testid="stack-group-batch"
-                    min={1}
-                    max={activeGroupCount}
-                    value={batch}
-                    aria-label={t('SharedStack.batchLabel')}
-                    onChange={(e) => setBatch(Number(e.target.value))}
-                    className="h-6 w-12 rounded-ui-sm border border-border-subtle bg-bg-base px-1 text-[11px] text-text-primary"
-                  />
-                </div>
-                <button
-                  type="button"
-                  data-testid="stack-group-resolve-all"
-                  onClick={() => {
-                    void resolveItem(activeTarget, RESOLVE_ALL_COUNT);
-                  }}
-                  className={cx(
-                    'h-6 w-full rounded-ui-sm border border-accent/60 px-1 text-[11px] font-medium text-accent',
-                    'hover:bg-bg-elevated',
-                    GAME_FOCUS_RING,
-                  )}
-                >
-                  {t('SharedStack.resolveAll', { count: activeGroupCount })}
-                </button>
+                )}
               </div>
             )}
             {canResolveTarget && activeIsRemovable && (
@@ -924,14 +970,16 @@ export default function SharedStackPanel() {
               <button
                 type="button"
                 data-testid="stack-resolve"
+                disabled={targetingLocked}
                 onClick={() => {
                   void resolveItem(activeTarget);
                 }}
                 aria-label={t('SharedStack.resolveTitle', { card: activeTarget.card.name })}
-                title={t('SharedStack.resolveTitle', { card: activeTarget.card.name })}
+                title={targetingLocked ? t('CardMenu.targetingLocked') : t('SharedStack.resolveTitle', { card: activeTarget.card.name })}
                 className={cx(
                   'flex h-8 w-full items-center justify-center gap-1.5 rounded-ui-sm bg-accent px-2.5',
                   'text-[12px] font-semibold text-bg-base shadow-sm hover:bg-accent/90 board-motion transition-colors',
+                  'disabled:cursor-not-allowed disabled:opacity-50',
                   GAME_FOCUS_RING,
                 )}
               >

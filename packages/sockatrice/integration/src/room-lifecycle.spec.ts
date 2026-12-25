@@ -193,7 +193,7 @@ describe('room lifecycle: create room → join → game starts → leave → cle
       ext: Data.Event_SetActivePlayer_ext,
       value: create(Data.Event_SetActivePlayerSchema, { activePlayerId: 2 }),
     }));
-    expect(getMockResponse().game.activePlayerSet).toHaveBeenCalledWith(77, 2);
+    expect(getMockResponse().game.activePlayerSet).toHaveBeenCalledWith(77, 2, undefined);
 
     deliverMessage(buildGameEventMessage({
       gameId: 77,

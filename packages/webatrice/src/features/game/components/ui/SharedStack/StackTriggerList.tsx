@@ -1,6 +1,6 @@
 import { Check, Layers } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { cx } from '@app/utils';
+import { costTextInWords, cx } from '@app/utils';
 
 import { FloatingPromptItem, useFloatingPromptDragHandle } from '../FloatingPromptStack';
 import { GAME_FOCUS_RING } from '../focusRing';
@@ -60,10 +60,12 @@ export default function StackTriggerList({ rows, onResolve, onHandled }: Props) 
                     {row.chapter}
                   </span>
                 )}
-                <p className="break-words">{row.text}</p>
+                <p className="break-words">{costTextInWords(row.text, t, row.cardName)}</p>
                 {row.manual && (
                   <p data-testid="stack-trigger-manual" className="text-text-muted">
-                    {row.reason ? t('StackTriggerList.refused', { reason: row.reason }) : t('StackTriggerList.manual')}
+                    {row.reason
+                      ? t('StackTriggerList.refused', { reason: costTextInWords(row.reason, t, row.cardName) })
+                      : t('StackTriggerList.manual')}
                   </p>
                 )}
               </div>

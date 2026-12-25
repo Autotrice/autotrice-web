@@ -8,10 +8,12 @@ import { makeCard } from '@autotrice/data/testing';
 import { createMockWebClient, renderWithProviders } from '../../../../../__test-utils__';
 import { lookupCard } from '../../../../../services/cards/catalog/lookup';
 import { buildSeatGameState, cardEl, type SeatGameSpec } from '../../../__test-utils__/seatFixtures';
+import { setTargetingMode } from '../../../hooks/boardInteractionMode';
 import type { GameDialogs } from '../../../hooks/dialogs/gameDialogs.types';
 import { createPendingPointerStore } from '../../../hooks/pendingPointerStore';
 import type { PendingTargetPicker } from '../../../hooks/usePendingTarget';
 import { GameIdProvider } from '../GameIdContext';
+import { GameReadOnlyProvider } from '../GameReadOnlyContext';
 import { PendingTargetProvider } from '../PendingTargetContext';
 import {
   ClientStackResolverProvider,
@@ -31,6 +33,7 @@ const found = (name: string, typeLine: string, extra: Record<string, unknown> = 
   ({ found: true, source: 'scryfall', name, typeLine, printings: [], ...extra }) as Awaited<ReturnType<typeof lookupCard>>;
 
 afterEach(() => {
+  setTargetingMode(1, null);
   vi.mocked(lookupCard).mockImplementation(async (name: string) =>
     ({ found: false, source: 'unknown', name, printings: [] }) as Awaited<ReturnType<typeof lookupCard>>);
 });
@@ -49,12 +52,14 @@ function renderStack(
     clientResolver,
     pendingTarget,
     mutate,
+    readOnly,
   }: {
     mutate?: (state: ReturnType<typeof buildSeatGameState>) => void;
     stackOrder?: { playerId: number; cardId: number }[];
     openSeatCardMenu?: GameDialogs['openSeatCardMenu'];
     clientResolver?: ClientStackResolverFn;
     pendingTarget?: PendingTargetPicker;
+    readOnly?: boolean;
   } = {},
 ) {
   const preloadedState = buildSeatGameState(spec);
@@ -64,12 +69,14 @@ function renderStack(
   mutate?.(preloadedState);
   const webClient = createMockWebClient();
   const body = (
-    <GameIdProvider value={1}>
-      <ClientStackResolverProvider>
-        {clientResolver && <RegisterClientResolver resolver={clientResolver} />}
-        <SharedStackPanel />
-      </ClientStackResolverProvider>
-    </GameIdProvider>
+    <GameReadOnlyProvider value={readOnly ?? false}>
+      <GameIdProvider value={1}>
+        <ClientStackResolverProvider>
+          {clientResolver && <RegisterClientResolver resolver={clientResolver} />}
+          <SharedStackPanel />
+        </ClientStackResolverProvider>
+      </GameIdProvider>
+    </GameReadOnlyProvider>
   );
   const utils = renderWithProviders(
     pendingTarget ? <PendingTargetProvider value={pendingTarget}>{body}</PendingTargetProvider> : body,
@@ -249,6 +256,108 @@ describe('SharedStackPanel', () => {
     expect(game.resolveCard).toHaveBeenCalledTimes(1);
   });
 
+  describe('cast face (autotrice#2585)', () => {
+    const twoFaces = (layout: string, front: [string, string, string?], back: [string, string, string?], extra = {}) => {
+      const face = ([name, typeLine, pt]: [string, string, string?]) => ({
+        name, typeLine, ...(pt ? { power: pt.split('/')[0], toughness: pt.split('/')[1] } : {}),
+      });
+      return found(`${front[0]} // ${back[0]}`, `${front[1]} // ${back[1]}`, { layout, faces: [face(front), face(back)], ...extra });
+    };
+    // cards.xml files a "Creature // Sorcery" card under creatures (row 2).
+    const KNIGHT = twoFaces(
+      'adventure', ['Mosswood Dreadknight', 'Creature — Human Knight', '3/2'], ['Dread Whispers', 'Sorcery — Adventure'], { tableRow: 2 },
+    );
+    const OMEN = twoFaces(
+      'omen', ['Dirgur Island Dragon', 'Creature — Dragon', '4/4'], ['Skimming Strike', 'Instant — Omen'], { tableRow: 2 },
+    );
+    const MODAL = twoFaces('modal_dfc', ['Test Mage', 'Creature — Wizard', '2/2'], ['Test Blast', 'Sorcery'], { tableRow: 2 });
+    const REVERSED = twoFaces('modal_dfc', ['Test Lesson', 'Sorcery'], ['Test Pupil', 'Creature — Wizard', '1/4'], { tableRow: 2 });
+    const SPLIT = twoFaces('split', ['Fire', 'Instant'], ['Ice', 'Instant'], { tableRow: 3 });
+    const AFTERMATH = twoFaces('split', ['Dusk', 'Sorcery'], ['Dawn', 'Sorcery'], { tableRow: 3 });
+    const XML_ONLY = found('Mosswood Dreadknight // Dread Whispers', 'Creature — Human Knight // Sorcery — Adventure', { tableRow: 2 });
+
+    const stackOf = async (
+      meta: ReturnType<typeof found>,
+      activeFaces: readonly string[],
+      { automate = true, over = {} }: { automate?: boolean; over?: object } = {},
+    ) => {
+      vi.mocked(lookupCard).mockResolvedValue(meta);
+      const stack = activeFaces.map((activeFace, i) => makeCard({ id: 90 + i, name: meta.name, activeFace, ...over }));
+      const { game } = renderStack({
+        localPlayerId: 1, automateCardEffects: automate, seats: [{ playerId: 1, name: 'Alex', stack }],
+      });
+      await waitFor(() => expect(lookupCard).toHaveBeenCalledWith(meta.name));
+      await act(async () => {});
+      return game;
+    };
+
+    it.each([
+      ['Adventure', KNIGHT, 'Dread Whispers'],
+      ['Adventure known from cards.xml only', XML_ONLY, 'Dread Whispers'],
+      ['Omen', OMEN, 'Skimming Strike'],
+      ['modal back', MODAL, 'Test Blast'],
+      ['modal front', REVERSED, 'Test Lesson'],
+      ['split', SPLIT, 'Ice'],
+      ['aftermath', AFTERMATH, 'Dawn'],
+    ])('resolves the %s spell face on the server and moves nothing itself', async (_label, meta, face) => {
+      const game = await stackOf(meta, [face]);
+      fireEvent.click(screen.getByTestId('stack-resolve'));
+      await waitFor(() => expect(game.resolveCard).toHaveBeenCalledWith(1, { cardId: 90 }));
+      expect(game.moveCard).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['Adventure', KNIGHT, 'Mosswood Dreadknight', '3/2'],
+      ['Omen', OMEN, 'Dirgur Island Dragon', '4/4'],
+      ['modal front', MODAL, 'Test Mage', '2/2'],
+      ['modal back', REVERSED, 'Test Pupil', '1/4'],
+    ])('puts the %s permanent face onto the battlefield with its own P/T', async (_label, meta, face, pt) => {
+      const game = await stackOf(meta, [face]);
+      fireEvent.click(screen.getByTestId('stack-resolve'));
+      await waitFor(() => expect(game.moveCard).toHaveBeenCalledTimes(1));
+      expect(vi.mocked(game.moveCard).mock.calls[0][1]).toMatchObject({
+        targetZone: ZoneName.TABLE, y: 0, cardsToMove: { card: [{ cardId: 90, pt }] },
+      });
+      expect(game.resolveCard).not.toHaveBeenCalled();
+    });
+
+    it('treats an Adventure card without a face as its creature', async () => {
+      const game = await stackOf(KNIGHT, ['']);
+      fireEvent.click(screen.getByTestId('stack-resolve'));
+      await waitFor(() => expect(game.moveCard).toHaveBeenCalledTimes(1));
+      expect(vi.mocked(game.moveCard).mock.calls[0][1]).toMatchObject({ targetZone: ZoneName.TABLE });
+    });
+
+    it('resolves a copy of the Adventure spell on the server', async () => {
+      const game = await stackOf(KNIGHT, ['Dread Whispers'], { over: { destroyOnZoneChange: true } });
+      fireEvent.click(screen.getByTestId('stack-resolve'));
+      await waitFor(() => expect(game.resolveCard).toHaveBeenCalledWith(1, { cardId: 90 }));
+      expect(game.moveCard).not.toHaveBeenCalled();
+    });
+
+    it('routes two stack objects of one card each by its own face', async () => {
+      const game = await stackOf(KNIGHT, ['Mosswood Dreadknight', 'Dread Whispers']);
+      fireEvent.doubleClick(cardEl(91, 'stack'));
+      await waitFor(() => expect(game.resolveCard).toHaveBeenCalledWith(1, { cardId: 91 }));
+      expect(game.moveCard).not.toHaveBeenCalled();
+      fireEvent.doubleClick(cardEl(90, 'stack'));
+      await waitFor(() => expect(game.moveCard).toHaveBeenCalledTimes(1));
+      expect(game.resolveCard).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['Adventure', KNIGHT, 'Dread Whispers', ZoneName.EXILE],
+      ['Omen', OMEN, 'Skimming Strike', ZoneName.GRAVE],
+      ['split', SPLIT, 'Ice', ZoneName.GRAVE],
+    ])('with automation off, moves a resolved %s spell off the stack, never onto the battlefield', async (_label, meta, face, zone) => {
+      const game = await stackOf(meta, [face], { automate: false });
+      fireEvent.click(screen.getByTestId('stack-resolve'));
+      await waitFor(() => expect(game.moveCard).toHaveBeenCalledTimes(1));
+      expect(vi.mocked(game.moveCard).mock.calls[0][1]).toMatchObject({ startZone: ZoneName.STACK, targetZone: zone });
+      expect(game.resolveCard).not.toHaveBeenCalled();
+    });
+  });
+
   it('dispatches resolveCard for a server-offered trigger token even when its card name is a creature', async () => {
     vi.mocked(lookupCard).mockImplementation(async (name: string) =>
       found(name, 'Creature — Elemental', { power: '2', toughness: '2' }));
@@ -310,6 +419,7 @@ describe('SharedStackPanel', () => {
 
     expect(screen.getByTestId('stack-group-badge').textContent).toBe('x30');
     expect(screen.getByTestId('stack-group-count').textContent).toBe('x30');
+    expect(screen.getByTestId('stack-group-merge')).toBeInTheDocument();
     expect(cardEl(90, 'stack').getAttribute('title')).toBe('Treasure watcher ×30: create a Treasure.');
     expect(cardEl(90, 'stack').getAttribute('aria-label')).toContain('30 grouped triggers');
     expect(screen.getByTestId('shared-stack').getAttribute('aria-label')).toContain('30');
@@ -333,7 +443,7 @@ describe('SharedStackPanel', () => {
     expect(screen.getByTestId('stack-group-detail').textContent).toContain('create a Treasure.');
   });
 
-  it('shows a plain trigger badge with no group count or group controls for a single offer', async () => {
+  it('shows a plain trigger badge and a merge button, but no group count or resolve controls, for a single offer', async () => {
     const single = makeCard({
       id: 91,
       name: 'Soulherder',
@@ -350,8 +460,86 @@ describe('SharedStackPanel', () => {
     expect(screen.getByTestId('stack-trigger-badge').textContent).toContain('Trigger');
     expect(screen.queryByTestId('stack-group-badge')).toBeNull();
     expect(screen.queryByTestId('stack-group-count')).toBeNull();
-    expect(screen.queryByTestId('stack-group-controls')).toBeNull();
+    expect(screen.queryByTestId('stack-group-expand')).toBeNull();
+    expect(screen.queryByTestId('stack-group-resolve-n')).toBeNull();
+    expect(screen.queryByTestId('stack-group-resolve-all')).toBeNull();
+    expect(screen.getByTestId('stack-group-merge')).toBeInTheDocument();
     expect(cardEl(91, 'stack').getAttribute('title')).toBeNull();
+  });
+
+  it('merges a single local trigger offer on click without resolving or moving it', async () => {
+    const offer = makeCard({
+      id: 92,
+      name: 'Watcher',
+      destroyOnZoneChange: true,
+      annotation: 'Trigger: draw a card.',
+    });
+    const { game } = renderStack({
+      localPlayerId: 1,
+      automateCardEffects: true,
+      seats: [{ playerId: 1, name: 'Alex', stack: [offer] }],
+    });
+    await act(async () => {});
+
+    fireEvent.click(screen.getByTestId('stack-group-merge'));
+    await waitFor(() => expect(game.resolveCard).toHaveBeenCalledTimes(1));
+    expect(game.resolveCard).toHaveBeenCalledWith(1, { cardId: 92, merge: true });
+    expect(game.moveCard).not.toHaveBeenCalled();
+  });
+
+  it('hides the merge button on a server ability token', async () => {
+    const ability = makeCard({
+      id: 93,
+      name: 'Test Elder',
+      destroyOnZoneChange: true,
+      abilityToken: true,
+      annotation: 'Trigger: create a token.',
+    });
+    renderStack({
+      localPlayerId: 1,
+      automateCardEffects: true,
+      seats: [{ playerId: 1, name: 'Alex', stack: [ability] }],
+    });
+    await act(async () => {});
+
+    expect(screen.queryByTestId('stack-group-merge')).toBeNull();
+  });
+
+  it('hides the merge button on an opponent-owned trigger offer', async () => {
+    const offer = makeCard({
+      id: 94,
+      name: 'Soulherder',
+      destroyOnZoneChange: true,
+      annotation: 'Trigger: draw a card.',
+    });
+    renderStack({
+      localPlayerId: 1,
+      automateCardEffects: true,
+      seats: [
+        { playerId: 1, name: 'Alex' },
+        { playerId: 2, name: 'Kess', stack: [offer] },
+      ],
+    });
+    await act(async () => {});
+
+    expect(screen.queryByTestId('stack-group-merge')).toBeNull();
+  });
+
+  it('hides the merge button when the game is read-only', async () => {
+    const offer = makeCard({
+      id: 95,
+      name: 'Watcher',
+      destroyOnZoneChange: true,
+      annotation: 'Trigger: draw a card.',
+    });
+    renderStack({
+      localPlayerId: 1,
+      automateCardEffects: true,
+      seats: [{ playerId: 1, name: 'Alex', stack: [offer] }],
+    }, { readOnly: true });
+    await act(async () => {});
+
+    expect(screen.queryByTestId('stack-group-merge')).toBeNull();
   });
 
   it('declines a trigger offer with the Decline button and does not let it be dragged (#119)', async () => {
@@ -785,7 +973,7 @@ describe('SharedStackPanel', () => {
         expect(panel).toHaveClass(token);
       }
       expect(panel).not.toHaveClass('top-3');
-      expect(STACK_PANEL_ANCHOR).toContain('var(--action-rail-h');
+      expect(STACK_PANEL_ANCHOR).not.toContain('--action-rail-h');
     });
 
     it('scrolls the newest spell\'s name to the top of the list when the list is taller than the panel', () => {
@@ -843,5 +1031,25 @@ describe('SharedStackPanel', () => {
       expect(panel.style.bottom).toBe('');
       expect(panel).toHaveClass('right-3');
     });
+  });
+
+  it('disables Resolve and blocks double-click resolve while arrow targeting is active', async () => {
+    const { game } = renderStack({
+      localPlayerId: 1,
+      seats: [
+        { playerId: 1, name: 'Alex', stack: [WRATH] },
+        { playerId: 2, name: 'Kess' },
+      ],
+    });
+    act(() => setTargetingMode(1, 'arrow'));
+    const resolveBtn = screen.getByTestId('stack-resolve');
+    expect(resolveBtn).toBeDisabled();
+    expect(resolveBtn).toHaveAttribute('title', 'Finish or skip targeting first');
+
+    fireEvent.click(resolveBtn);
+    fireEvent.doubleClick(cardEl(WRATH.id, 'stack'));
+    await Promise.resolve();
+    expect(game.moveCard).not.toHaveBeenCalled();
+    expect(game.resolveCard).not.toHaveBeenCalled();
   });
 });

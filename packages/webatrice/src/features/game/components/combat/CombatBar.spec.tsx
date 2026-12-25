@@ -56,6 +56,15 @@ describe('CombatBar', () => {
     expect(screen.queryByTestId('combat-bar')).not.toBeInTheDocument();
   });
 
+  it('sizes to its content up to a rem cap, keeping the header row outside the scrolling detail', () => {
+    renderBar({ combat: ATTACK });
+    const bar = screen.getByTestId('combat-bar');
+    expect(bar).toHaveClass('w-max', 'flex-col', 'overflow-x-hidden', 'overflow-y-auto');
+    expect(bar.className).toContain('max-h-[min(12rem,35vh)]');
+    expect(screen.getByTestId('combat-bar-detail')).toHaveClass('overflow-y-auto');
+    expect(bar.firstElementChild).toContainElement(screen.getByTestId('combat-confirm'));
+  });
+
   it('confirms the attackers for the active player', () => {
     const { game } = renderBar({ combat: ATTACK });
     expect(screen.getByTestId('combat-attacker-count')).toHaveTextContent('1 attacker');
@@ -103,7 +112,20 @@ describe('CombatBar', () => {
       const { game } = blockStep(ON_ME);
       expect(screen.getByTestId('combat-blocker-count')).toHaveTextContent('1 blocker');
       fireEvent.click(screen.getByTestId('combat-confirm-blocks'));
-      expect(game.confirmCombat).toHaveBeenCalledWith(1, { step: Command_ConfirmCombat_Step.BLOCKERS, unconfirm: false, force: false });
+      expect(game.confirmCombat).toHaveBeenCalledWith(
+        1,
+        { step: Command_ConfirmCombat_Step.BLOCKERS, unconfirm: false, force: false },
+        { onSuccess: expect.any(Function) },
+      );
+    });
+
+    it('shows the damage summary and the help icon in the header row, not the detail area', () => {
+      blockStep(ON_ME);
+      const header = screen.getByTestId('combat-bar').firstElementChild!;
+      expect(header).toContainElement(screen.getByTestId('block-taking'));
+      expect(header).toContainElement(screen.getByTestId('block-hint'));
+      expect(screen.getByTestId('combat-bar-detail')).not.toContainElement(screen.getByTestId('block-taking'));
+      expect(screen.getByTestId('block-taking')).toHaveTextContent('Taking');
     });
 
     it('offers to undo confirmed blocks', () => {
@@ -129,7 +151,11 @@ describe('CombatBar', () => {
         expect(screen.getByTestId('combat-blocks-progress')).toHaveTextContent('1 of 2 defenders confirmed');
         expect(screen.getByTestId('combat-confirm-blocks')).toHaveTextContent('Confirm blocks');
         fireEvent.click(screen.getByTestId('combat-confirm-blocks'));
-        expect(game.confirmCombat).toHaveBeenCalledWith(1, { step: Command_ConfirmCombat_Step.BLOCKERS, unconfirm: false, force: false });
+        expect(game.confirmCombat).toHaveBeenCalledWith(
+          1,
+          { step: Command_ConfirmCombat_Step.BLOCKERS, unconfirm: false, force: false },
+          { onSuccess: expect.any(Function) },
+        );
       });
 
       it('the local defender can undo their own confirmation while the other is still deciding', () => {
@@ -176,6 +202,41 @@ describe('CombatBar', () => {
       act(() => {
         store.dispatch(games.Actions.combatRefused({ gameId: 1, playerId: 1, cardName: 'Wall', reason: 'Wall is tapped' }));
       });
+      expect(screen.queryByTestId('combat-force')).not.toBeInTheDocument();
+    });
+
+    it('does not offer to force a refusal from an earlier combat step', () => {
+      const { store } = blockStep(ON_ME);
+      fireEvent.click(screen.getByTestId('combat-confirm-blocks'));
+      act(() => {
+        store.dispatch(games.Actions.combatChanged({
+          gameId: 1,
+          combat: create(ServerInfo_CombatSchema, { ...ON_ME, damageStep: 1 }),
+        }));
+      });
+      act(() => {
+        store.dispatch(games.Actions.combatRefused({ gameId: 1, playerId: 1, cardName: '', reason: 'The step has passed' }));
+      });
+      expect(screen.getByTestId('combat-refusal')).toBeInTheDocument();
+      expect(screen.queryByTestId('combat-force')).not.toBeInTheDocument();
+    });
+
+    it('does not offer to force once the server has accepted the blocks confirmation', () => {
+      const { game, store } = blockStep(ON_ME);
+      fireEvent.click(screen.getByTestId('combat-confirm-blocks'));
+      // The server answers RespOk, which drops the retry, then reports the local blocks confirmed.
+      const [, , options] = vi.mocked(game.confirmCombat).mock.lastCall!;
+      act(() => {
+        options?.onSuccess?.();
+        store.dispatch(games.Actions.combatChanged({
+          gameId: 1,
+          combat: create(ServerInfo_CombatSchema, { ...ON_ME, blockersConfirmedPlayerId: [1] }),
+        }));
+      });
+      act(() => {
+        store.dispatch(games.Actions.combatRefused({ gameId: 1, playerId: 1, cardName: '', reason: 'Blocks are locked' }));
+      });
+      expect(screen.getByTestId('combat-refusal')).toBeInTheDocument();
       expect(screen.queryByTestId('combat-force')).not.toBeInTheDocument();
     });
   });
@@ -307,6 +368,180 @@ describe('CombatBar', () => {
       expect(screen.queryByTestId('combat-damage-preview')).not.toBeInTheDocument();
       fireEvent.click(screen.getByTestId('combat-damage-undo'));
       expect(game.undoResolve).toHaveBeenCalledWith(1);
+    });
+  });
+
+  describe('collapse', () => {
+    const ON_ME = {
+      attackersConfirmed: true,
+      attack: [{ attackerPlayerId: 2, attackerCardId: 3, defenderPlayerId: 1, defenderCardId: -1, blocker: [{ playerId: 1, cardId: 7 }] }],
+    };
+
+    it('collapses during declare attackers to a compact summary and expands back', () => {
+      renderBar({ combat: ATTACK });
+      const bar = screen.getByTestId('combat-bar');
+      expect(bar).not.toHaveAttribute('data-collapsed');
+      expect(screen.getByTestId('combat-bar-detail')).toBeVisible();
+      const collapseButton = screen.getByTestId('combat-collapse-toggle');
+      expect(collapseButton).toHaveAttribute('aria-expanded', 'true');
+
+      fireEvent.click(collapseButton);
+      expect(bar).toHaveAttribute('data-collapsed', 'true');
+      expect(screen.getByTestId('combat-bar-detail')).not.toBeVisible();
+      expect(screen.getByTestId('combat-confirm')).not.toBeVisible();
+      const expandButton = screen.getByTestId('combat-collapse-toggle');
+      expect(expandButton).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.getByTestId('combat-collapsed-summary')).toHaveTextContent('1 attacker');
+
+      fireEvent.click(expandButton);
+      expect(bar).not.toHaveAttribute('data-collapsed');
+      expect(screen.getByTestId('combat-bar-detail')).toBeVisible();
+      expect(screen.getByTestId('combat-confirm')).toBeVisible();
+      expect(screen.queryByTestId('combat-collapsed-summary')).not.toBeInTheDocument();
+    });
+
+    it('collapses during declare blockers showing the blocker count and expands back', () => {
+      renderBar({ activePlayerId: 2, phase: Phase.DeclareBlockers, combat: ON_ME });
+      fireEvent.click(screen.getByTestId('combat-collapse-toggle'));
+      expect(screen.getByTestId('combat-bar')).toHaveAttribute('data-collapsed', 'true');
+      expect(screen.getByTestId('block-panel')).not.toBeVisible();
+      expect(screen.getByTestId('combat-collapsed-summary')).toHaveTextContent('1 blocker');
+
+      fireEvent.click(screen.getByTestId('combat-collapse-toggle'));
+      expect(screen.getByTestId('block-panel')).toBeVisible();
+    });
+
+    it('auto-expands when the combat phase changes', () => {
+      const { store } = renderBar({ combat: ATTACK });
+      fireEvent.click(screen.getByTestId('combat-collapse-toggle'));
+      expect(screen.getByTestId('combat-bar')).toHaveAttribute('data-collapsed', 'true');
+
+      act(() => {
+        store.dispatch(games.Actions.activePhaseSet({ gameId: 1, phase: Phase.DeclareBlockers }));
+      });
+      expect(screen.getByTestId('combat-bar')).not.toHaveAttribute('data-collapsed');
+      expect(screen.getByTestId('combat-bar-detail')).toBeVisible();
+    });
+
+    it('auto-expands when a new server refusal arrives', () => {
+      const { store } = renderBar({ activePlayerId: 2, phase: Phase.DeclareBlockers, combat: ON_ME });
+      fireEvent.click(screen.getByTestId('combat-collapse-toggle'));
+      expect(screen.getByTestId('combat-bar')).toHaveAttribute('data-collapsed', 'true');
+
+      act(() => {
+        store.dispatch(games.Actions.combatRefused({
+          gameId: 1, playerId: 1, cardName: '', reason: 'Serra Angel has menace',
+        }));
+      });
+      expect(screen.getByTestId('combat-bar')).not.toHaveAttribute('data-collapsed');
+      expect(screen.getByTestId('combat-refusal')).toBeVisible();
+      expect(screen.getByTestId('combat-refusal')).toHaveTextContent('menace');
+    });
+
+    it('updates the collapsed summary live without auto-expanding when counts change', () => {
+      const { store } = renderBar({ combat: ATTACK });
+      fireEvent.click(screen.getByTestId('combat-collapse-toggle'));
+      expect(screen.getByTestId('combat-collapsed-summary')).toHaveTextContent('1 attacker');
+
+      act(() => {
+        store.dispatch(games.Actions.combatChanged({
+          gameId: 1,
+          combat: create(ServerInfo_CombatSchema, {
+            attack: [
+              { attackerPlayerId: 1, attackerCardId: 3, defenderPlayerId: 2, defenderCardId: -1 },
+              { attackerPlayerId: 1, attackerCardId: 4, defenderPlayerId: 2, defenderCardId: -1 },
+            ],
+          }),
+        }));
+      });
+      expect(screen.getByTestId('combat-bar')).toHaveAttribute('data-collapsed', 'true');
+      expect(screen.getByTestId('combat-collapsed-summary')).toHaveTextContent('2 attackers');
+    });
+
+    it('resets to expanded after hiding and re-entering combat', () => {
+      const { store } = renderBar({ combat: ATTACK });
+      fireEvent.click(screen.getByTestId('combat-collapse-toggle'));
+      expect(screen.getByTestId('combat-bar')).toHaveAttribute('data-collapsed', 'true');
+
+      act(() => {
+        store.dispatch(games.Actions.combatChanged({
+          gameId: 1,
+          combat: create(ServerInfo_CombatSchema, { attack: [] }),
+        }));
+        store.dispatch(games.Actions.activePhaseSet({ gameId: 1, phase: Phase.SecondMain }));
+      });
+      expect(screen.queryByTestId('combat-bar')).not.toBeInTheDocument();
+
+      act(() => {
+        store.dispatch(games.Actions.activePhaseSet({ gameId: 1, phase: Phase.DeclareAttackers }));
+        store.dispatch(games.Actions.combatChanged({
+          gameId: 1,
+          combat: create(ServerInfo_CombatSchema, ATTACK),
+        }));
+      });
+      expect(screen.getByTestId('combat-bar')).not.toHaveAttribute('data-collapsed');
+      expect(screen.getByTestId('combat-bar-detail')).toBeVisible();
+    });
+
+    it('preserves combat damage preview state across collapse and expand', () => {
+      const { game } = renderBar({
+        activePlayerId: 1,
+        phase: Phase.CombatDamage,
+        combat: { ...ATTACK, attackersConfirmed: true, blockersConfirmed: true },
+      });
+      fireEvent.click(screen.getByTestId('combat-damage-preview'));
+      const handlers = vi.mocked(game.dealCombatDamage).mock.calls[0][2]!;
+      act(() => handlers.onPlan!(create(Response_CombatDamagePlanSchema, {
+        step: 2,
+        canDeal: true,
+        total: [{ playerId: 2, lifeDelta: -5, poisonDelta: 0, commanderDamage: [] }],
+      })));
+      expect(screen.getByTestId('combat-damage-total-2')).toBeVisible();
+
+      fireEvent.click(screen.getByTestId('combat-collapse-toggle'));
+      expect(screen.getByTestId('combat-damage-total-2')).not.toBeVisible();
+
+      fireEvent.click(screen.getByTestId('combat-collapse-toggle'));
+      expect(screen.getByTestId('combat-damage-total-2')).toBeVisible();
+      expect(screen.getByTestId('combat-damage-confirm')).toBeEnabled();
+    });
+
+    it('opens the bar and shows the error when a damage deal fails while collapsed', () => {
+      const { game } = renderBar({
+        phase: Phase.CombatDamage,
+        combat: { ...ATTACK, attackersConfirmed: true, blockersConfirmed: true },
+      });
+      fireEvent.click(screen.getByTestId('combat-damage-preview'));
+      const preview = vi.mocked(game.dealCombatDamage).mock.calls[0][2]!;
+      act(() => preview.onPlan!(create(Response_CombatDamagePlanSchema, { step: 2, canDeal: true })));
+      fireEvent.click(screen.getByTestId('combat-damage-confirm'));
+      const deal = vi.mocked(game.dealCombatDamage).mock.calls[1][2]!;
+      fireEvent.click(screen.getByTestId('combat-collapse-toggle'));
+      expect(screen.getByTestId('combat-bar')).toHaveAttribute('data-collapsed', 'true');
+
+      act(() => deal.onError!(1));
+      expect(screen.getByTestId('combat-bar')).not.toHaveAttribute('data-collapsed');
+      expect(screen.getByTestId('combat-damage-failed')).toBeVisible();
+    });
+
+    it('includes the count in the collapsed button\'s accessible name', () => {
+      renderBar({ combat: ATTACK });
+      fireEvent.click(screen.getByTestId('combat-collapse-toggle'));
+      expect(screen.getByTestId('combat-collapse-toggle')).toHaveAccessibleName('Expand combat bar, 1 attacker');
+    });
+
+    it('keeps keyboard focus on the toggle button across collapse and expand', () => {
+      renderBar({ combat: ATTACK });
+      const collapseButton = screen.getByTestId('combat-collapse-toggle');
+      collapseButton.focus();
+      expect(collapseButton).toHaveFocus();
+
+      fireEvent.click(collapseButton);
+      const expandButton = screen.getByTestId('combat-collapse-toggle');
+      expect(expandButton).toHaveFocus();
+
+      fireEvent.click(expandButton);
+      expect(screen.getByTestId('combat-collapse-toggle')).toHaveFocus();
     });
   });
 });

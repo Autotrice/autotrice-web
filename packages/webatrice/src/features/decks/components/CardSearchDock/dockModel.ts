@@ -54,6 +54,15 @@ export function clampHighlight(index: number, count: number): number {
   return Math.min(count - 1, Math.max(0, index));
 }
 
+export function defaultHighlight(results: readonly { name: string }[], text: string): number {
+  if (results.length === 0) {
+    return -1;
+  }
+  const wanted = text.trim().toLowerCase();
+  const index = results.findIndex((result) => result.name.toLowerCase() === wanted);
+  return index >= 0 ? index : 0;
+}
+
 export function isImeComposition(event: KeyboardEvent): boolean {
   return event.isComposing || event.keyCode === 229;
 }
@@ -112,7 +121,9 @@ export function gameChangerNote({
 
 export function artCropUrl(url: string | undefined): string | undefined {
   if (url && url.includes('cards.scryfall.io')) {
-    return url.replace(/(cards\.scryfall\.io\/)(small|normal|large|png|border_crop)(\/)/i, '$1art_crop$3');
+    return url
+      .replace(/(cards\.scryfall\.io\/)(small|normal|large|png|border_crop)(\/)/i, '$1art_crop$3')
+      .replace(/(cards\.scryfall\.io\/art_crop\/[^?]*)\.png(?=\?|$)/i, '$1.jpg');
   }
   return url;
 }

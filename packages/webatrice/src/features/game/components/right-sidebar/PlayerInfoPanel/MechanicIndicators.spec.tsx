@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import { create } from '@bufbuild/protobuf';
 import { ServerInfo_CardSchema, ServerInfo_CardCounterSchema } from '@autotrice/sockatrice/generated';
 import { makeZoneEntry } from '@autotrice/data/testing';
@@ -125,24 +125,35 @@ function withCompletedDungeons(seatId: number) {
   });
 }
 
-describe('MechanicIndicators in the seat', () => {
+const openPopout = () => fireEvent.click(screen.getByTestId('lifebox-counters-toggle'));
+
+describe('MechanicIndicators in the seat pop-out', () => {
+  it('keeps the indicators out of the life tile until the pop-out opens', () => {
+    withCommandZone(1);
+    expect(screen.queryByTestId('seat-ring-level')).not.toBeInTheDocument();
+  });
+
   it('shows the indicators on the seat that owns the command-zone tokens only', () => {
     withCommandZone(1);
+    openPopout();
     expect(screen.getByTestId('seat-ring-level')).toBeInTheDocument();
   });
 
   it('shows nothing on a seat without them', () => {
     withCommandZone(2);
+    openPopout();
     expect(screen.queryByTestId('seat-ring-level')).not.toBeInTheDocument();
   });
 
   it('shows the completed dungeons chip on the seat that owns them only', () => {
     withCompletedDungeons(1);
+    openPopout();
     expect(screen.getByTestId('seat-dungeons-completed')).toHaveTextContent('Dungeons 1');
   });
 
   it('shows no completed dungeons chip on another seat', () => {
     withCompletedDungeons(2);
+    openPopout();
     expect(screen.queryByTestId('seat-dungeons-completed')).not.toBeInTheDocument();
   });
 });

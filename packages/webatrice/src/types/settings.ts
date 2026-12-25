@@ -25,7 +25,6 @@ export class Setting {
   themeName: ThemeName;
   /** How strongly the neon themes glow; the other themes ignore it. */
   neonGlow: NeonGlow;
-  customIcon: string;
   playmatSettings: PlaymatSettings;
 
   showShortcutsInMenus: boolean;
@@ -38,6 +37,7 @@ export class Setting {
   autoRotateSidewaysLayoutCards: boolean;
   scaleCards: boolean;
   roundCardCorners: boolean;
+  disableSeasonalEffects: boolean;
   maxFontSizeForCards: number;
 
   verticalCardOverlapPercent: number;
@@ -55,6 +55,10 @@ export class Setting {
   leftJustifiedHand: boolean;
   /** The mulligan size chosen last time; the next mulligan prompt starts from it (desktop parity). */
   startingHandSize: number;
+  /** The hand sort last chosen; it is applied again when a game is joined or the page is reloaded. */
+  handSortKey?: 'name' | 'maintype' | 'manacost' | null;
+  /** The phase-stop mask last set (bit n = phase n); re-sent to the server when a game is joined. */
+  phaseStopsMask?: number | null;
 
   invertVerticalCoordinate: boolean;
   /** Place battlefield cards anywhere instead of on the grid; positions are shared with every player. */
@@ -72,6 +76,8 @@ export class Setting {
   autoTargetOnCast: boolean;
   /** Pay a cast or activation's cost automatically; off keeps every payment behind the cost dialogs. */
   payCostsAutomatically: boolean;
+  /** How a card's pop-out (the radial menu) opens by hand; choices are asked on the card in every mode. */
+  radialActivationMode: RadialActivationMode;
   showTotalSelectionCount: boolean;
   keepGameChatFocus: boolean;
 
@@ -83,6 +89,7 @@ export class Setting {
   combatAnimation: boolean;
   stackAnimation: boolean;
   screenAnimation: boolean;
+  designationAnimation: boolean;
   animationsChosen: boolean;
 
   openDeckInNewTab: boolean;
@@ -225,6 +232,21 @@ export enum PlayBadgeMode {
   All = 'all',
 }
 
+/**
+ * How the card pop-out (radial menu) opens (#686, #711). The mode only controls how the player opens it by hand:
+ * mana and tap-ability choices are asked in it whatever the mode.
+ */
+export type RadialActivationMode = 'leftClick' | 'rightDrag' | 'middleDrag' | 'off';
+
+/** Every mode, in the order the Settings select lists them. */
+export const RADIAL_ACTIVATION_MODES: readonly RadialActivationMode[] = ['leftClick', 'rightDrag', 'middleDrag', 'off'];
+
+export const DEFAULT_RADIAL_ACTIVATION_MODE: RadialActivationMode = 'leftClick';
+
+export function isRadialActivationMode(value: unknown): value is RadialActivationMode {
+  return (RADIAL_ACTIVATION_MODES as readonly unknown[]).includes(value);
+}
+
 export enum CommanderSpellbookIntegration {
   Disabled = 'disabled',
   Enabled = 'enabled',
@@ -270,8 +292,6 @@ export const PREFERENCE_DEFAULTS: Readonly<Preferences> = Object.freeze({
   themeName: ThemeName.Graphite,
   neonGlow: NeonGlow.Medium,
 
-  customIcon: '',
-
   showShortcutsInMenus: true,
 
   zoneBackgrounds: Object.freeze({}),
@@ -282,6 +302,7 @@ export const PREFERENCE_DEFAULTS: Readonly<Preferences> = Object.freeze({
   autoRotateSidewaysLayoutCards: true,
   scaleCards: true,
   roundCardCorners: true,
+  disableSeasonalEffects: false,
   maxFontSizeForCards: 12,
 
   verticalCardOverlapPercent: 33,
@@ -298,6 +319,8 @@ export const PREFERENCE_DEFAULTS: Readonly<Preferences> = Object.freeze({
   horizontalHand: true,
   leftJustifiedHand: false,
   startingHandSize: 7,
+  handSortKey: null,
+  phaseStopsMask: null,
 
   invertVerticalCoordinate: false,
   battlefieldFreeform: false,
@@ -313,6 +336,7 @@ export const PREFERENCE_DEFAULTS: Readonly<Preferences> = Object.freeze({
   showDragSelectionCount: true,
   autoTargetOnCast: true,
   payCostsAutomatically: true,
+  radialActivationMode: DEFAULT_RADIAL_ACTIVATION_MODE,
   showTotalSelectionCount: true,
   keepGameChatFocus: false,
 
@@ -324,6 +348,7 @@ export const PREFERENCE_DEFAULTS: Readonly<Preferences> = Object.freeze({
   combatAnimation: true,
   stackAnimation: true,
   screenAnimation: true,
+  designationAnimation: true,
   animationsChosen: false,
 
   openDeckInNewTab: false,
@@ -360,4 +385,4 @@ export const PREFERENCE_DEFAULTS: Readonly<Preferences> = Object.freeze({
   customSoundTheme: Object.freeze({}),
 });
 
-export const SETTINGS_VERSION = 9;
+export const SETTINGS_VERSION = 11;

@@ -23,7 +23,7 @@ import { SEAT_DROP_PRIORITY, seatDragOwner } from '../../../hooks/seatDropPlan';
 import { dragCastsToStack } from '../../ui/SharedStack/castToStack';
 import { useCombatHints } from '../../../hooks/useCombatHints';
 import { hintPT } from '../../../hooks/combatHints';
-import { isCreatureCard } from '../../ui/SeatCard/sagaEffects';
+import { isCreatureCard } from '../../ui/SeatCard/cardTypes';
 import { useHorizontalWheelScroll } from '../../../hooks/useHorizontalWheelScroll';
 import { SeatDropPreview, useActiveSeatDrag, useSeatDropZone } from '../../ui/SeatDragContext';
 import { usePublishBattlefieldGeometry } from '../../ui/BattlefieldGeometryContext';
@@ -492,6 +492,7 @@ export default function Battlefield() {
                   data-slot-col={c.slot.col}
                   data-selected={selected || undefined}
                   data-combat-hint={hint ? (hint.dim ? 'dim' : 'legal') : undefined}
+                  data-board-pick={hint?.badge != null ? hint.badge : undefined}
                   title={hint?.reason}
                   // Arrow interaction: the useGameArrowInteractions hook
                   // hit-tests via `data-card-owner` + `data-card-zone`
@@ -631,6 +632,18 @@ export default function Battlefield() {
                     attachedNames={links?.attachedNames}
                     attachedToName={links?.attachedToName}
                   />
+                  {hint?.badge != null && (
+                    <span
+                      data-testid="board-pick-badge"
+                      aria-hidden="true"
+                      // On the card's left edge, mid-height: the strip a card under a stacked cell still shows (24px
+                      // across), clear of the name at the top and the P/T and counters at the bottom.
+                      className={'pointer-events-none absolute left-0 top-1/2 z-10 flex h-5 min-w-5 -translate-y-1/2 '
+                        + 'items-center justify-center rounded-full bg-accent text-xs font-bold tabular-nums text-on-accent shadow'}
+                    >
+                      {hint.badge}
+                    </span>
+                  )}
                 </div>
               );
             });

@@ -2,10 +2,12 @@ import { act, renderHook } from '@testing-library/react';
 import { useState, type ReactNode } from 'react';
 import { ZoneName } from '@autotrice/sockatrice';
 
+import { setTargetingMode } from '../../../hooks/boardInteractionMode';
 import { NOOP_GAME_DIALOGS_ACTIONS, type GameDialogs } from '../../../hooks/dialogs/gameDialogs.types';
 import type { SeatSelection } from '../../../hooks/useSeatSelection';
 import { makeCardKey } from '../../../utils/CardRegistry/CardRegistryContext';
 import { GameDialogsProvider } from '../GameDialogsContext';
+import { GameIdProvider } from '../GameIdContext';
 import { SEAT_SHORTCUT_ACTIONS, SeatShortcutsProvider, createSeatShortcutRegistry } from '../SeatShortcutsContext';
 import type {
   BattlefieldCardViewModel,
@@ -21,6 +23,10 @@ import { useHandCardOps } from './useHandCardOps';
 import { useLibraryOps } from './useLibraryOps';
 import { useSeatShortcutOperations } from './useSeatShortcutOperations';
 import type { LifeControl } from './useSeatPrompts';
+import { MAX_TOKEN_COUNT } from '../../../hooks/dialogs/tokenSendBudget';
+
+const notice = vi.hoisted(() => vi.fn());
+vi.mock('../../../hooks/dialogs/useTokenShortfallNotice', () => ({ useTokenShortfallNotice: () => notice }));
 
 const bf = (id: number, extra: Partial<BattlefieldCardViewModel> = {}): BattlefieldCardViewModel => ({
   id: String(id),
@@ -108,9 +114,11 @@ function setup({
     startArrow: vi.fn(),
   };
   const wrapper = ({ children }: { children: ReactNode }) => (
-    <GameDialogsProvider value={dialogs as unknown as GameDialogs}>
-      <SeatShortcutsProvider registry={registry}>{children}</SeatShortcutsProvider>
-    </GameDialogsProvider>
+    <GameIdProvider value={1}>
+      <GameDialogsProvider value={dialogs as unknown as GameDialogs}>
+        <SeatShortcutsProvider registry={registry}>{children}</SeatShortcutsProvider>
+      </GameDialogsProvider>
+    </GameIdProvider>
   );
   renderHook(() => {
     const [lastTokenState, setLastToken] = useState(lastToken);
@@ -138,7 +146,7 @@ function setup({
       startAttach: props.startAttach,
       startArrow: props.startArrow,
     });
-    const handOps = useHandCardOps({ cards: HAND, selection, cardMetaByName: CARD_META, zoneCommands });
+    const handOps = useHandCardOps({ cards: HAND, selection, cardMetaByName: CARD_META, zoneCommands, setSelection: props.setSelection });
     const libraryOps = useLibraryOps({ deckCount, openCountPrompt: props.openCountPrompt, zoneCommands });
     useSeatShortcutOperations({
       seatId: 1,
@@ -313,6 +321,78 @@ describe('useSeatShortcutOperations', () => {
     expect(props.setSelection).toHaveBeenLastCalledWith(selected(10, 11, 12));
   });
 
+  describe('select all (Ctrl+A)', () => {
+    const handSelection: SeatSelection = { zone: 'hand', ids: new Set(['30']) };
+    const handIds = new Set(HAND.map((c) => c.id));
+    let handZone: HTMLElement;
+    let outside: HTMLElement;
+    beforeEach(() => {
+      handZone = document.createElement('div');
+      handZone.setAttribute('data-testid', 'hand-zone-1');
+      handZone.tabIndex = 0;
+      outside = document.createElement('button');
+      document.body.append(handZone, outside);
+    });
+    afterEach(() => {
+      handZone.remove();
+      outside.remove();
+    });
+
+    it('selects the whole hand when the selection is in the hand', () => {
+      const { run, props } = setup({ selection: handSelection });
+      run('game.selectAllBattlefield');
+      expect(props.setSelection).toHaveBeenCalledExactlyOnceWith({ zone: 'hand', ids: handIds });
+    });
+
+    it('selects the whole hand when focus is inside it, even with nothing selected', () => {
+      const { run, props } = setup();
+      handZone.focus();
+      run('game.selectAllBattlefield');
+      expect(props.setSelection).toHaveBeenCalledExactlyOnceWith({ zone: 'hand', ids: handIds });
+    });
+
+    it('selects the whole hand when the pointer is over it', () => {
+      const { run, props } = setup();
+      const query = vi.spyOn(document, 'querySelector').mockImplementation((selector: string) =>
+        selector.endsWith(':hover') ? handZone : null);
+      run('game.selectAllBattlefield');
+      query.mockRestore();
+      expect(props.setSelection).toHaveBeenCalledExactlyOnceWith({ zone: 'hand', ids: handIds });
+    });
+
+    it('ignores another player\'s hand under the pointer or holding focus, including id 10 for seat 1', () => {
+      const { run, props } = setup({ selection: null });
+      handZone.setAttribute('data-testid', 'hand-zone-10');
+      handZone.focus();
+      const query = vi.spyOn(document, 'querySelector').mockImplementation((selector: string) =>
+        selector === '[data-testid="hand-zone-10"]:hover' ? handZone : null);
+      run('game.selectAllBattlefield');
+      query.mockRestore();
+      handZone.setAttribute('data-testid', 'hand-zone-2');
+      run('game.selectAllBattlefield');
+      expect(props.setSelection).toHaveBeenNthCalledWith(1, selected(10, 11, 12));
+      expect(props.setSelection).toHaveBeenNthCalledWith(2, selected(10, 11, 12));
+    });
+
+    it('ignores a hover left stuck by a tap on a device without hover', () => {
+      const { run, props } = setup();
+      vi.stubGlobal('matchMedia', () => ({ matches: false }));
+      const query = vi.spyOn(document, 'querySelector').mockImplementation((selector: string) =>
+        selector.endsWith(':hover') ? handZone : null);
+      run('game.selectAllBattlefield');
+      query.mockRestore();
+      vi.unstubAllGlobals();
+      expect(props.setSelection).toHaveBeenCalledExactlyOnceWith(selected(10, 11, 12));
+    });
+
+    it('selects the battlefield when neither the selection, focus nor pointer is in the hand', () => {
+      const { run, props } = setup({ selection: selected(10) });
+      outside.focus();
+      run('game.selectAllBattlefield');
+      expect(props.setSelection).toHaveBeenCalledExactlyOnceWith(selected(10, 11, 12));
+    });
+  });
+
   it('starts the attach and draw-arrow picks from the selection', () => {
     const { run, props } = setup({ selection: selected(10, 11) });
     run('game.attachCard');
@@ -339,6 +419,17 @@ describe('useSeatShortcutOperations', () => {
     expect(full.props.openMoveTopUntilDialog).toHaveBeenCalled();
     expect(full.props.openCounterPrompt).toHaveBeenCalledWith({ counterId: 7, label: 'GameLog.counter.other', currentValue: 0 });
     expect(full.cardCommands.createToken).toHaveBeenCalledWith(token);
+  });
+
+  it('stops a held "Create another token" at the shared flood-safe budget and says so (#645)', () => {
+    notice.mockClear();
+    const token = { name: 'Soldier', color: 'w', pt: '1/1', annotation: '', destroyOnZoneChange: true, faceDown: false };
+    const { run, cardCommands } = setup({ lastToken: token });
+    for (let i = 0; i < MAX_TOKEN_COUNT + 5; i++) {
+      run('game.createAnotherToken');
+    }
+    expect(cardCommands.createToken).toHaveBeenCalledTimes(MAX_TOKEN_COUNT);
+    expect(notice.mock.calls).toEqual(Array.from({ length: 5 }, () => [1]));
   });
 
   it('repeats the token create-all made on "Create another token"', () => {
@@ -411,5 +502,18 @@ describe('useSeatShortcutOperations', () => {
     expect(cardCommands.setPT).toHaveBeenLastCalledWith([{ cardId: 10, pt: '4/2' }, { cardId: 12, pt: '2/0' }]);
     run('game.flowT');
     expect(cardCommands.setPT).toHaveBeenLastCalledWith([{ cardId: 10, pt: '2/4' }, { cardId: 12, pt: '0/2' }]);
+  });
+
+  it('guards playCard, playCardFaceDown, and moveBottomToPlay while arrow targeting is active', () => {
+    setTargetingMode(1, 'arrow');
+    try {
+      const { run, zoneCommands } = setup({ selection: { zone: 'hand', ids: new Set(['4']) } });
+      run('game.playCard');
+      run('game.playCardFaceDown');
+      run('game.moveBottomToPlay');
+      expect(zoneCommands.moveCards).not.toHaveBeenCalled();
+    } finally {
+      setTargetingMode(1, null);
+    }
   });
 });

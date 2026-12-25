@@ -2,6 +2,9 @@ import { CaseReducer, PayloadAction } from '@reduxjs/toolkit';
 import { Event_GameStateChanged } from '@autotrice/sockatrice/generated';
 import { GameCommandFailedPayload, GamesState } from './game.interfaces';
 
+/** How many recent phase changes the trail keeps. */
+export const PHASE_TRAIL_CAP = 10;
+
 export const turnReducers = {
   gameHostChanged: ((state, action) => {
     const { gameId, hostId } = action.payload;
@@ -18,7 +21,10 @@ export const turnReducers = {
     if (!game) {
       return;
     }
-    if (game.activePlayerId !== action.payload.activePlayerId) {
+    // The hold ends with the turn. The server can end it without a kept notice, and the same player can take the
+    // next turn, so a new turn number clears it as well as a new active player.
+    const { turnNumber } = action.payload;
+    if (game.activePlayerId !== action.payload.activePlayerId || (turnNumber !== undefined && turnNumber !== game.turnNumber)) {
       delete game.handSizeAlert;
     }
     game.activePlayerId = action.payload.activePlayerId;
@@ -46,6 +52,11 @@ export const turnReducers = {
     const game = state.games[action.payload.gameId];
     if (!game) {
       return;
+    }
+    if (game.activePhase !== action.payload.phase) {
+      const seq = (game.phaseTrailSeq ?? 0) + 1;
+      game.phaseTrailSeq = seq;
+      game.phaseTrail = [...(game.phaseTrail ?? []), { seq, phase: action.payload.phase }].slice(-PHASE_TRAIL_CAP);
     }
     game.activePhase = action.payload.phase;
   }) as CaseReducer<GamesState, PayloadAction<{ gameId: number; phase: number }>>,

@@ -25,6 +25,7 @@ import {
   formatCommanderPairing,
   formatEmptyLibraryDraw,
   formatHandSizeExceeded,
+  formatHandSizeKept,
   formatGameEndEffect,
   formatLifeLethal,
   formatCardResolved,
@@ -52,6 +53,7 @@ import {
   formatAuraAttached,
   formatPhaseStop,
   formatOfferGroupStopped,
+  formatOffersMerged,
   formatShortcutDone,
   formatShortcutRefused,
   formatUndoResolveFailed,
@@ -110,7 +112,7 @@ export const chatReducers = {
   }) as CaseReducer<GamesState, PayloadAction<{ gameId: number; playerId: number; message: string; timeReceived: number }>>,
 
   zoneShuffled: withEventTime(((state, action) => {
-    const { gameId, playerId, data } = action.payload;
+    const { gameId, playerId, data, isMulligan } = action.payload;
     const game = state.games[gameId];
     if (!game) {
       return;
@@ -126,8 +128,15 @@ export const chatReducers = {
       clearZoneKnownCards(zone);
     }
     invalidateCommanderReturns(game, playerId, data.zoneName);
-    pushEventMessage(game, playerId, formatZoneShuffled(game, playerId), action.payload.timeReceived);
-  }) as CaseReducer<GamesState, PayloadAction<{ gameId: number; playerId: number; data: Event_Shuffle } & EventTime>>),
+    // A mulligan's shuffle is folded into its single mulligan line, so the
+    // state work stays but the shuffle line is skipped (logShuffle).
+    if (!isMulligan) {
+      pushEventMessage(game, playerId, formatZoneShuffled(game, playerId), action.payload.timeReceived);
+    }
+  }) as CaseReducer<
+    GamesState,
+    PayloadAction<{ gameId: number; playerId: number; data: Event_Shuffle; isMulligan?: boolean } & EventTime>
+  >),
 
   zoneDumped: withEventTime(((state, action) => {
     const { gameId, playerId, data } = action.payload;
@@ -175,8 +184,18 @@ export const chatReducers = {
         break;
       case Event_GameLogNotice_NoticeType.HAND_SIZE_EXCEEDED: {
         const count = details?.value ?? 0;
-        game.handSizeAlert = { playerId, count, timeReceived: time };
-        pushEventMessage(game, playerId, formatHandSizeExceeded(game, playerId, count), time);
+        // Undefined when the server did not send it (an older server or replay); a real limit can be 0.
+        const limit = details?.limit;
+        game.handSizeAlert = { playerId, count, limit, timeReceived: time };
+        pushEventMessage(game, playerId, formatHandSizeExceeded(game, playerId, count, limit), time);
+        break;
+      }
+      case Event_GameLogNotice_NoticeType.HAND_SIZE_KEPT: {
+        // The player overrode the hold: the server advances the turn, but the hold is over either way.
+        if (game.handSizeAlert?.playerId === playerId) {
+          delete game.handSizeAlert;
+        }
+        pushEventMessage(game, playerId, formatHandSizeKept(game, playerId, details?.value ?? 0, details?.limit), time);
         break;
       }
       case Event_GameLogNotice_NoticeType.GAME_END_EFFECT: {
@@ -329,7 +348,7 @@ export const chatReducers = {
       case Event_GameLogNotice_NoticeType.CAST_RESTRICTED:
         pushEventMessage(
           game, playerId,
-          formatCastRestricted(game, playerId, noticeCardName(details), details?.reason ?? ''),
+          formatCastRestricted(game, playerId, noticeCardName(details), details?.reason ?? '', details?.cardId),
           time);
         break;
       case Event_GameLogNotice_NoticeType.LIBRARY_LOOKED:
@@ -355,6 +374,13 @@ export const chatReducers = {
           formatOfferGroupStopped(
             game, playerId, noticeCardName(details), details?.value ?? 0, details?.remaining ?? 0,
             details?.reason ?? ''),
+          time);
+        break;
+      case Event_GameLogNotice_NoticeType.OFFERS_MERGED:
+        pushEventMessage(
+          game, playerId,
+          formatOffersMerged(
+            game, playerId, noticeCardName(details), details?.value ?? 0, details?.remaining ?? 0),
           time);
         break;
       case Event_GameLogNotice_NoticeType.SHORTCUT_DONE:
@@ -510,6 +536,7 @@ export const chatReducers = {
     details?: {
       cardId: number; cardName: string; zoneName: string; value: number; reason: string;
       remaining?: number;
+      limit?: number;
       revealedCards?: { id: number; name: string; providerId: string }[];
     };
   } & EventTime>>),
@@ -537,9 +564,7 @@ export const chatReducers = {
   lastResolveDismissed: ((state, action) => {
     const game = state.games[action.payload.gameId];
     if (game) {
-      if (game.lastResolve?.partialWarning) {
-        delete game.partialReminder;
-      }
+      // The undo chip only; a partial-resolve reminder is dismissed separately (partialReminderDismissed).
       delete game.lastResolve;
     }
   }) as CaseReducer<GamesState, PayloadAction<{ gameId: number }>>,
@@ -584,10 +609,23 @@ export const chatReducers = {
     }
   }) as CaseReducer<GamesState, PayloadAction<{ gameId: number }>>,
 
-  handSizeAlertDismissed: ((state, action) => {
-    const game = state.games[action.payload.gameId];
-    if (game) {
+  /**
+   * The state snapshot's `hand_size_hold` (or its absence): the server's authoritative hold, set on join or
+   * reconnect. A snapshot without a hold clears any alert.
+   */
+  handSizeHoldSnapshot: ((state, action) => {
+    const { gameId, hold, timeReceived } = action.payload;
+    const game = state.games[gameId];
+    if (!game) {
+      return;
+    }
+    if (hold) {
+      game.handSizeAlert = { playerId: hold.playerId, count: hold.handSize, limit: hold.limit, timeReceived };
+    } else {
       delete game.handSizeAlert;
     }
-  }) as CaseReducer<GamesState, PayloadAction<{ gameId: number }>>,
+  }) as CaseReducer<
+    GamesState,
+    PayloadAction<{ gameId: number; hold?: { playerId: number; handSize: number; limit?: number }; timeReceived: number }>
+  >,
 };

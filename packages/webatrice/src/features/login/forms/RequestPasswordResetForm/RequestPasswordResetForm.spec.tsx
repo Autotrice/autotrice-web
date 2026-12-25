@@ -43,6 +43,21 @@ describe('RequestPasswordResetForm', () => {
     ).toBeTruthy();
   });
 
+  // #629: the host field takes the same spacing as the other fields, and the "already have a token" button spans
+  // the form like the submit button, so their labels line up.
+  test('spaces the host like the other fields and lines the skip button up with submit', () => {
+    renderWithProviders(
+      <RequestPasswordResetForm onSubmit={vi.fn()} skipTokenRequest={vi.fn()} />,
+      { preloadedState: disconnectedState },
+    );
+    const hostItem = screen.getByTestId('pick-host').parentElement;
+    expect(hostItem).toHaveClass('RequestPasswordResetForm-item');
+    expect(hostItem).not.toHaveClass('selectedHost');
+    const skip = screen.getByRole('button', { name: 'RequestPasswordResetForm.skipRequest' });
+    expect(skip).toHaveClass('RequestPasswordResetForm-skip', 'MuiButton-fullWidth');
+    expect(skip.parentElement).toBe(screen.getByRole('button', { name: 'RequestPasswordResetForm.request' }).parentElement);
+  });
+
   test('does not show the email field until MFA is challenged', () => {
     renderWithProviders(
       <RequestPasswordResetForm onSubmit={vi.fn()} skipTokenRequest={vi.fn()} />,

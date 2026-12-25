@@ -6,6 +6,7 @@ import type { WebClient } from '@autotrice/sockatrice';
 import { Event_DraftStartedSchema, Event_DraftStateSchema } from '@autotrice/sockatrice/generated';
 
 import { connectedWithRoomsState, createMockWebClient, makeStoreState, renderWithProviders } from '../../../__test-utils__';
+import { resetArenaEventsCache } from '../../../feature-widgets/arena-events/arenaEvents';
 import { parseCube } from './DraftEventPanel';
 import GameLobby from '../GameLobby';
 
@@ -61,6 +62,36 @@ const started = (setCode = 'fra') => games.Actions.draftStarted({
 });
 
 describe('GameLobby — Draft Commander', () => {
+  it('notes an Arena event for the picked set without disabling anything', async () => {
+    const now = Date.now();
+    window.Cockatrice = { env: { RR_ARENA_EVENTS_URL: '/arena-events.json' } };
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve([{
+        setCode: 'FRA',
+        format: 'draft',
+        name: 'Fracture Quick Draft',
+        start: new Date(now - 86_400_000).toISOString(),
+        end: new Date(now + 86_400_000).toISOString(),
+        url: 'https://magic.wizards.com/en/news/mtg-arena/example',
+      }]),
+    }));
+    try {
+      renderDraft();
+      expect(await screen.findByRole('note')).toHaveTextContent('ArenaEventNotice.active');
+      expect(screen.getByRole('link', { name: /ArenaEventNotice\.link/ }))
+        .toHaveAttribute('href', 'https://magic.wizards.com/en/news/mtg-arena/example');
+      await waitFor(() => expect(screen.getByRole('button', { name: 'DraftEventPanel.start' })).toBeEnabled());
+      expect(screen.getByRole('combobox', { name: 'DraftEventPanel.set' })).toBeEnabled();
+      expect(screen.getByRole('radio', { name: 'DraftEventPanel.sourceSet' })).toBeEnabled();
+      expect(screen.getByRole('radio', { name: 'DraftEventPanel.sourceCube' })).toBeEnabled();
+    } finally {
+      delete window.Cockatrice;
+      resetArenaEventsCache();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('offers the draft to the host, and waits for them otherwise', async () => {
     const { unmount } = renderDraft();
     expect(screen.getByRole('region', { name: 'DraftEventPanel.heading' })).toBeInTheDocument();

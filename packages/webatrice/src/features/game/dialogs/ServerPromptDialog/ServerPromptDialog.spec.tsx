@@ -1,5 +1,5 @@
 import { create } from '@bufbuild/protobuf';
-import { fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 import { ZoneName } from '@autotrice/sockatrice';
 import {
   ServerInfo_CardSchema,
@@ -8,11 +8,12 @@ import {
   ServerInfo_Zone_ZoneType,
 } from '@autotrice/sockatrice/generated';
 
+import { games } from '@autotrice/data';
 import { createMockWebClient, renderWithProviders } from '../../../../__test-utils__';
 import { buildSeatGameState } from '../../__test-utils__/seatFixtures';
 import ServerPromptBanner from '../../components/TurnBar/ServerPromptBanner';
 import { GameIdProvider } from '../../components/ui/GameIdContext';
-import ServerPromptDialog from './ServerPromptDialog';
+import ServerPromptDialog, { promptCardColumns } from './ServerPromptDialog';
 import { useTypeChoiceOrder } from './useTypeChoiceOrder';
 
 vi.mock('./useTypeChoiceOrder', () => ({ useTypeChoiceOrder: vi.fn(() => new Map<string, number>()) }));
@@ -48,9 +49,94 @@ function renderPrompt(
   return webClient.request.game;
 }
 
+function renderPromptWithStore(init: PromptInit) {
+  const preloadedState = buildSeatGameState({
+    localPlayerId: 1,
+    seats: [{ playerId: 1, name: 'Alice' }, { playerId: 2, name: 'Bob' }],
+  });
+  preloadedState.games.games[1].serverPrompt = {
+    prompt: create(ServerInfo_PromptSchema, {
+      promptId: 7, casterPlayerId: 1, responderPlayerId: 1, sourceCardName: 'Test Charm', ...init,
+    }),
+    timeReceived: Date.now(),
+  };
+  return renderWithProviders(
+    <GameIdProvider value={1}><ServerPromptDialog /></GameIdProvider>,
+    { preloadedState, webClient: createMockWebClient() },
+  );
+}
+
 const options = (...labels: string[]) => labels.map((label) => ({ label }));
 
 describe('ServerPromptDialog', () => {
+  describe('View board', () => {
+    const confirm = { kind: ServerInfo_Prompt_Kind.CONFIRM, text: 'Pay 2?', options: options('Yes', 'No') };
+
+    it('minimises to a chip, keeps the prompt pending, and the chip restores it', () => {
+      const game = renderPrompt(confirm);
+      fireEvent.click(screen.getByRole('button', { name: 'MinimisablePopup.viewBoard' }));
+      const dialog = screen.getByRole('dialog', { hidden: true, name: 'Test Charm: your choice' });
+      expect(dialog.parentElement).toHaveStyle({ display: 'none' });
+      expect(screen.getByTestId('popup-minimised-chip')).toHaveTextContent('Test Charm: your choice');
+      expect(game.promptResponse).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByTestId('popup-minimised-chip'));
+      expect(screen.queryByTestId('popup-minimised-chip')).toBeNull();
+      expect(screen.getByRole('dialog', { name: 'Test Charm: your choice' })).toHaveFocus();
+    });
+
+    it('keeps the countdown on the minimised chip', () => {
+      renderPrompt({ ...confirm, secondsLeft: 90 });
+      expect(screen.getByTestId('server-prompt-countdown')).toHaveTextContent('90 seconds left');
+      fireEvent.click(screen.getByRole('button', { name: 'MinimisablePopup.viewBoard' }));
+      expect(screen.getByTestId('popup-chip-detail')).toHaveTextContent('90 seconds left');
+    });
+
+    it('Escape minimises a required prompt without answering or cancelling it, and again restores it', () => {
+      const game = renderPrompt(confirm);
+      fireEvent.keyDown(window, { key: 'Escape' });
+      expect(screen.getByTestId('popup-minimised-chip')).toBeInTheDocument();
+      expect(game.promptResponse).not.toHaveBeenCalled();
+      fireEvent.keyDown(window, { key: 'Escape' });
+      expect(screen.queryByTestId('popup-minimised-chip')).toBeNull();
+      expect(game.promptResponse).not.toHaveBeenCalled();
+    });
+
+    it('reopens when a later step of the same prompt arrives', () => {
+      const multi = { ...confirm, step: 1, stepCount: 2 };
+      const preloaded = renderPromptWithStore(multi);
+      fireEvent.click(screen.getByRole('button', { name: 'MinimisablePopup.viewBoard' }));
+      expect(screen.getByTestId('popup-minimised-chip')).toBeInTheDocument();
+      act(() => {
+        preloaded.store.dispatch(games.Actions.serverPromptReceived({
+          gameId: 1,
+          prompt: create(ServerInfo_PromptSchema, {
+            promptId: 7, casterPlayerId: 1, responderPlayerId: 1, sourceCardName: 'Test Charm', ...multi, step: 2,
+          }),
+          timeReceived: Date.now(),
+        }));
+      });
+      expect(screen.queryByTestId('popup-minimised-chip')).toBeNull();
+      expect(screen.getByRole('dialog', { name: 'Test Charm: your choice' })).toBeVisible();
+    });
+
+    it('reopens when a new prompt arrives', () => {
+      const preloaded = renderPromptWithStore(confirm);
+      fireEvent.click(screen.getByRole('button', { name: 'MinimisablePopup.viewBoard' }));
+      expect(screen.getByTestId('popup-minimised-chip')).toBeInTheDocument();
+      act(() => {
+        preloaded.store.dispatch(games.Actions.serverPromptReceived({
+          gameId: 1,
+          prompt: create(ServerInfo_PromptSchema, {
+            promptId: 8, casterPlayerId: 1, responderPlayerId: 1, sourceCardName: 'Other Charm', ...confirm,
+          }),
+          timeReceived: Date.now(),
+        }));
+      });
+      expect(screen.queryByTestId('popup-minimised-chip')).toBeNull();
+      expect(screen.getByRole('dialog', { name: 'Other Charm: your choice' })).toBeVisible();
+    });
+  });
+
   it('answers a CONFIRM with the index of the clicked option', () => {
     const game = renderPrompt({ kind: ServerInfo_Prompt_Kind.CONFIRM, text: 'Pay 2?', options: options('Yes', 'No') });
     expect(screen.getByText('Pay 2?')).toBeInTheDocument();
@@ -94,6 +180,17 @@ describe('ServerPromptDialog', () => {
     });
     expect(screen.getByText('Pay 2, or the effect of Test Tithe happens?')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Pay 2' }));
+    expect(game.promptResponse).toHaveBeenCalledWith(1, { promptId: 7, option: [0] });
+  });
+
+  it('puts a raw cost in the question and the answers in words, and still answers by position', () => {
+    const game = renderPrompt({
+      kind: ServerInfo_Prompt_Kind.UNLESS_PAY,
+      text: 'Pay Discard<1/Card>, or the effect of Test Tithe happens?',
+      options: options('Pay Discard<1/Card>', 'Don\'t pay'),
+    });
+    expect(screen.getByText('Discard a card, or the effect of Test Tithe happens?')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Discard a card' }));
     expect(game.promptResponse).toHaveBeenCalledWith(1, { promptId: 7, option: [0] });
   });
 
@@ -342,6 +439,95 @@ describe('ServerPromptDialog', () => {
     expect(game.promptResponse).toHaveBeenCalledWith(1, { promptId: 7, option: [], amount: [2, 1] });
   });
 
+  it('clamps an impossible PICK_AMOUNTS minimum to what the options offer', () => {
+    const game = renderPrompt({
+      kind: ServerInfo_Prompt_Kind.PICK_AMOUNTS,
+      min: 3,
+      max: 5,
+      options: [{ label: 'a', max: 1 }, { label: 'b', max: 1 }],
+    });
+    expect(screen.getByText(/Choose 2–2 total/)).toBeInTheDocument();
+    expect(screen.getByTestId('server-prompt-amounts-clamped'))
+      .toHaveTextContent('The server asked for at least 3; only 2 is available.');
+    const confirm = screen.getByRole('button', { name: 'Confirm' });
+    expect(confirm).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Increase a' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Increase b' }));
+    expect(confirm).toBeEnabled();
+    fireEvent.click(confirm);
+    expect(game.promptResponse).toHaveBeenCalledWith(1, { promptId: 7, option: [], amount: [1, 1] });
+  });
+
+  it('seeds suggested PICK_AMOUNTS within the total cap', () => {
+    renderPrompt({
+      kind: ServerInfo_Prompt_Kind.PICK_AMOUNTS,
+      min: 1,
+      max: 4,
+      options: [{ label: 'a', max: 3, suggested: 2 }, { label: 'b', max: 3, suggested: 2 }],
+    });
+    expect(screen.getByText(/Choose 1–4 total \(4 selected\)/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Confirm' })).toBeEnabled();
+  });
+
+  it('treats a PICK_AMOUNTS max of 0 as no cap so every option reaches its max', () => {
+    const game = renderPrompt({
+      kind: ServerInfo_Prompt_Kind.PICK_AMOUNTS,
+      min: 1,
+      max: 0,
+      options: [{ label: 'a', max: 3 }, { label: 'b', max: 5 }],
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'All' }));
+    expect(screen.getByText(/Choose 1–8 total \(8 selected\)/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Increase a' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Increase b' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    expect(game.promptResponse).toHaveBeenCalledWith(1, { promptId: 7, option: [], amount: [3, 5] });
+  });
+
+  it('keeps PICK_AMOUNTS Confirm disabled at total 0 when the minimum is 1', () => {
+    renderPrompt({
+      kind: ServerInfo_Prompt_Kind.PICK_AMOUNTS,
+      min: 1,
+      max: 5,
+      options: [{ label: 'a', max: 3 }],
+    });
+    const confirm = screen.getByRole('button', { name: 'Confirm' });
+    expect(confirm).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Increase a' }));
+    expect(confirm).toBeEnabled();
+  });
+
+  it('disables PICK_AMOUNTS Increase at the option max and at the remaining room', () => {
+    renderPrompt({
+      kind: ServerInfo_Prompt_Kind.PICK_AMOUNTS,
+      min: 0,
+      max: 2,
+      options: [{ label: 'a', max: 1 }, { label: 'b', max: 5 }],
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Increase a' }));
+    expect(screen.getByRole('button', { name: 'Increase a' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Increase b' }));
+    expect(screen.getByRole('button', { name: 'Increase b' })).toBeDisabled();
+  });
+
+  it('clamps a typed PICK_AMOUNTS value to the remaining room', () => {
+    renderPrompt({
+      kind: ServerInfo_Prompt_Kind.PICK_AMOUNTS,
+      min: 0,
+      max: 3,
+      options: [{ label: 'a', max: 5 }, { label: 'b', max: 5 }],
+    });
+    const inputA = screen.getByLabelText('a');
+    const inputB = screen.getByLabelText('b');
+    fireEvent.change(inputA, { target: { value: '9' } });
+    expect(inputA).toHaveValue(3);
+    fireEvent.change(inputB, { target: { value: '9' } });
+    expect(inputB).toHaveValue(0);
+    fireEvent.change(inputA, { target: { value: '0' } });
+    fireEvent.change(inputB, { target: { value: '9' } });
+    expect(inputB).toHaveValue(3);
+  });
+
   it('shows other players a banner with cancel for the caster instead of the dialog', () => {
     const game = renderPrompt({ kind: ServerInfo_Prompt_Kind.CONFIRM, responderPlayerId: 2 });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -498,6 +684,8 @@ describe('ServerPromptDialog', () => {
         },
       );
 
+      // The real card is shown first; jsdom never loads it, so fall back to the drawn map for these assertions.
+      fireEvent.error(screen.getByTestId('undercity-panel-art'));
       expect(screen.getByTestId('undercity-prompt-section')).toBeInTheDocument();
       expect(screen.getByTestId('undercity-current-1')).toBeInTheDocument();
       expect(screen.getAllByText('Put two +1/+1 counters on target creature.')).toHaveLength(2);
@@ -546,6 +734,7 @@ describe('ServerPromptDialog', () => {
         },
       );
 
+      fireEvent.error(screen.getByTestId('undercity-panel-art'));
       const trapRoom = screen.getByTestId('undercity-map-room-4');
       const stashRoom = screen.getByTestId('undercity-map-room-6');
       const mapChoiceForge = screen.getByTestId('undercity-map-choice-2');
@@ -575,5 +764,120 @@ describe('ServerPromptDialog', () => {
       expect(trapRoom).toHaveClass('border-accent/45');
       expect(stashRoom).toHaveClass('opacity-75');
     });
+
+    it('lets the player pick a legal room on the real card and sends the same response', () => {
+      const game = renderPrompt(
+        {
+          kind: ServerInfo_Prompt_Kind.PICK_MODE,
+          min: 1,
+          max: 1,
+          text: 'Venture into the Undercity',
+          options: [
+            { label: 'Forge \u2014 Put two +1/+1 counters on target creature.', group: 'dungeon:undercity' },
+            { label: 'Lost Well \u2014 Scry 2.', group: 'dungeon:undercity' },
+          ],
+        },
+        {
+          mutateState: (state) => {
+            state.games.games[1].players[1].zones.command = {
+              name: 'command',
+              type: ServerInfo_Zone_ZoneType.PublicZone,
+              withCoords: false,
+              cardCount: 1,
+              order: [901],
+              byId: {
+                901: create(ServerInfo_CardSchema, { id: 901, name: 'Undercity', providerId: '', annotation: 'Room: Secret Entrance' }),
+              },
+              alwaysRevealTopCard: false,
+              alwaysLookAtTopCard: false,
+            };
+          },
+        },
+      );
+
+      expect(screen.getByTestId('undercity-hotspot-1')).toHaveAttribute('data-active', 'true');
+      expect(screen.getByTestId('undercity-hotspot-2')).toHaveAttribute('data-choosable', 'true');
+      expect(screen.getByTestId('undercity-hotspot-4')).not.toHaveAttribute('data-choosable');
+      const well = screen.getByTestId('undercity-hotspot-3');
+      expect(well.tagName).toBe('BUTTON');
+      fireEvent.click(well);
+      expect(well).toHaveAttribute('aria-pressed', 'true');
+      fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+      expect(game.promptResponse).toHaveBeenCalledWith(1, { promptId: 7, option: [1] });
+    });
+  });
+});
+
+// #629: card prompts open wide enough for their cards in one row; the rest stay compact.
+describe('promptCardColumns', () => {
+  const card = (id: number) => ({ card: create(ServerInfo_CardSchema, { id, name: `Card ${id}` }), cardId: id });
+
+  it('counts the card options of a pick or an order', () => {
+    const cards = [card(1), card(2), card(3)];
+    expect(promptCardColumns(create(ServerInfo_PromptSchema, { kind: ServerInfo_Prompt_Kind.PICK_CARDS, options: cards })))
+      .toBe(3);
+    expect(promptCardColumns(create(ServerInfo_PromptSchema, { kind: ServerInfo_Prompt_Kind.ORDER_CARDS, options: cards })))
+      .toBe(3);
+  });
+
+  it('leaves out the player options of a pick', () => {
+    const player = { playerId: 2, cardId: -1, label: 'Bob' };
+    expect(promptCardColumns(create(ServerInfo_PromptSchema, {
+      kind: ServerInfo_Prompt_Kind.PICK_CARDS, options: [card(1), player],
+    }))).toBe(1);
+  });
+
+  it('has none for yes/no, mode and amount prompts', () => {
+    for (const kind of [
+      ServerInfo_Prompt_Kind.CONFIRM,
+      ServerInfo_Prompt_Kind.PICK_MODE,
+      ServerInfo_Prompt_Kind.PICK_AMOUNTS,
+      ServerInfo_Prompt_Kind.DIVIDE,
+    ]) {
+      expect(promptCardColumns(create(ServerInfo_PromptSchema, { kind, options: [card(1), card(2)] }))).toBe(0);
+    }
+  });
+});
+
+describe('ServerPromptDialog sizing', () => {
+  it('lets the height of a prompt follow its content, up to 85vh', () => {
+    renderPrompt({ kind: ServerInfo_Prompt_Kind.CONFIRM, text: 'Shuffle?', options: options('Yes', 'No') });
+    const panel = screen.getByRole('dialog', { name: 'Test Charm: your choice' });
+    expect(panel.style.height).toBe('');
+    expect(panel.style.maxHeight).toBe('85dvh');
+    expect(panel.style.width).toBe('520px');
+    expect(panel).toHaveClass('resize');
+  });
+
+  it('restores the size stored for its kind, clamped to the viewport: card prompts apart from compact ones', () => {
+    window.localStorage.setItem('webatrice.serverPromptCards.v2Size', JSON.stringify({ w: 5000, h: 500 }));
+    window.localStorage.setItem('webatrice.serverPrompt.v2Size', JSON.stringify({ w: 600, h: 200 }));
+    try {
+      renderPrompt({
+        kind: ServerInfo_Prompt_Kind.PICK_CARDS,
+        min: 0,
+        max: 1,
+        options: [{ card: create(ServerInfo_CardSchema, { id: 3, name: 'Forest' }), cardId: 3 }],
+      });
+      const panel = screen.getByRole('dialog', { name: 'Test Charm: your choice' });
+      expect(panel.style.width).toBe(`${window.innerWidth - 32}px`);
+      expect(panel.style.height).toBe('500px');
+      expect(panel.style.maxHeight).toBe('100dvh');
+    } finally {
+      window.localStorage.clear();
+    }
+  });
+
+  it('opens a compact prompt at its own stored size', () => {
+    window.localStorage.setItem('webatrice.serverPromptCards.v2Size', JSON.stringify({ w: 900, h: 500 }));
+    window.localStorage.setItem('webatrice.serverPrompt.v2Size', JSON.stringify({ w: 600, h: 200 }));
+    try {
+      renderPrompt({ kind: ServerInfo_Prompt_Kind.CONFIRM, text: 'Shuffle?', options: options('Yes', 'No') });
+      const panel = screen.getByRole('dialog', { name: 'Test Charm: your choice' });
+      expect(panel.style.width).toBe('600px');
+      expect(panel.style.height).toBe('200px');
+    } finally {
+      window.localStorage.clear();
+    }
   });
 });

@@ -1,6 +1,9 @@
 import { useEffect, useId, useRef, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Bug, Eye, Flag, Info, Layers, LogOut, MessageSquare, PanelRightClose, PanelRightOpen, Users, type LucideIcon } from 'lucide-react';
+import {
+  Bug, Eye, Flag, History, Info, Layers, LogOut, MessageSquare, PanelRightClose, PanelRightOpen, PartyPopper, Users,
+  type LucideIcon,
+} from 'lucide-react';
 
 import { games } from '@autotrice/data';
 import { Button, IconButton } from '@app/components';
@@ -11,14 +14,17 @@ import { cx } from '@app/utils';
 import PlayerList from '../right-sidebar/PlayerList/PlayerList';
 import ChatLog from '../ChatLog/ChatLog';
 import CardPreviewPane from '../CardPreviewPane/CardPreviewPane';
+import CommanderPartyPanel from '../CommanderParty/CommanderPartyPanel';
 import GameInviteControls from '../GameInviteControls/GameInviteControls';
 import GameMenu from '../GameMenu/GameMenu';
+import UndoHistory, { useUndoHistoryAvailable } from '../UndoHistory/UndoHistory';
 import { useGameId } from '../ui/GameIdContext';
 import { useGameDialogActions } from '../ui/GameDialogActionsContext';
 import { useGameReadOnly } from '../ui/GameReadOnlyContext';
 import { useLocalIdentity } from '../../hooks/useLocalIdentity';
 import { useGameAffordances } from '../../hooks/useGameAffordances';
 import { useElementWidth } from '../../hooks/useElementWidth';
+import { useIsReplay } from '../../hooks/useIsReplay';
 import type { DockTab } from '../../hooks/useDockState';
 import { GAME_FOCUS_RING } from '../ui/focusRing';
 
@@ -48,15 +54,30 @@ export default function GameDock({ collapsed, tab, onCollapse, onSelectTab }: Ga
   const gameId = useGameId();
   const { isSpectator } = useLocalIdentity();
   const readOnly = useGameReadOnly();
+  const isReplay = useIsReplay(gameId ?? undefined);
   const { onRequestConcede, onRequestUnconcede, onRequestGameInfo, onRequestViewSideboard, onRequestLeave } = useGameDialogActions();
   const { openBugReport } = useReportIssue();
   const { canConcede, canUnconcede } = useGameAffordances(gameId ?? undefined);
   const players = useAppSelector((state) => (gameId != null ? games.Selectors.getPlayers(state, gameId) : undefined));
+  const party = useAppSelector((state) =>
+    gameId != null ? games.Selectors.getGame(state, gameId)?.commanderParty : undefined,
+  );
+  // The party tab exists only in a Commander Party game; a remembered selection falls back to the log.
+  // The history tab exists only where the rewind controls do (automated effects, started, seated).
+  const historyAvailable = useUndoHistoryAvailable();
+  const tabs: ReadonlyArray<{ id: DockTab; Icon: LucideIcon }> = [
+    ...TABS,
+    ...(party?.rulesetId ? [{ id: 'party' as const, Icon: PartyPopper }] : []),
+    ...(historyAvailable ? [{ id: 'history' as const, Icon: History }] : []),
+  ];
+  const activeTab: DockTab = tabs.some(({ id }) => id === tab) ? tab : 'log';
   const entries = players ? Object.values(players) : [];
   const counts: Record<DockTab, number> = {
     log: 0,
     players: entries.filter((p) => !p.properties.spectator).length,
     spectators: entries.filter((p) => p.properties.spectator).length,
+    party: 0,
+    history: 0,
   };
   const baseId = useId();
   const tabId = (id: DockTab) => `${baseId}-tab-${id}`;
@@ -68,10 +89,10 @@ export default function GameDock({ collapsed, tab, onCollapse, onSelectTab }: Ga
   const focusTabOnExpand = useRef(false);
   useEffect(() => {
     if (!collapsed && focusTabOnExpand.current) {
-      asideRef.current?.querySelector<HTMLElement>(`[data-dock-tab="${tab}"]`)?.focus();
+      asideRef.current?.querySelector<HTMLElement>(`[data-dock-tab="${activeTab}"]`)?.focus();
     }
     focusTabOnExpand.current = false;
-  }, [collapsed, tab]);
+  }, [collapsed, activeTab]);
   const expand = () => {
     focusTabOnExpand.current = true;
     onCollapse(false);
@@ -83,7 +104,7 @@ export default function GameDock({ collapsed, tab, onCollapse, onSelectTab }: Ga
       return;
     }
     e.preventDefault();
-    const next = TABS[(index + delta + TABS.length) % TABS.length].id;
+    const next = tabs[(index + delta + tabs.length) % tabs.length].id;
     onSelectTab(next);
     (e.currentTarget.parentElement?.querySelector<HTMLElement>(`[data-dock-tab="${next}"]`))?.focus();
   };
@@ -104,7 +125,7 @@ export default function GameDock({ collapsed, tab, onCollapse, onSelectTab }: Ga
   );
 
   const panel = (id: DockTab, children: React.ReactNode) => {
-    const shown = !collapsed && tab === id;
+    const shown = !collapsed && activeTab === id;
     return (
       <div
         key={id}
@@ -120,7 +141,7 @@ export default function GameDock({ collapsed, tab, onCollapse, onSelectTab }: Ga
   };
 
   const panelContent: Record<DockTab, React.ReactNode> = {
-    log: <ChatLog onReveal={() => onSelectTab('log')} visible={!collapsed && tab === 'log'} />,
+    log: <ChatLog onReveal={() => onSelectTab('log')} visible={!collapsed && activeTab === 'log'} />,
     players: (
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
         <div className="flex shrink-0 flex-wrap items-center gap-1.5 px-3 py-2">
@@ -139,15 +160,17 @@ export default function GameDock({ collapsed, tab, onCollapse, onSelectTab }: Ga
         <PlayerList kind="spectators" />
       </div>
     ),
+    party: <CommanderPartyPanel />,
+    history: <UndoHistory />,
   };
-  const panels = TABS.map(({ id }) => panel(id, panelContent[id]));
+  const panels = tabs.map(({ id }) => panel(id, panelContent[id]));
 
   const rail = (
     <div className="flex shrink-0 flex-col items-center gap-1 py-1.5">
       <IconButton size="sm" className="board-motion" label={t('GameDock.expand')} onClick={expand}>
         <PanelRightOpen size={15} />
       </IconButton>
-      {TABS.map(({ id, Icon }) => (
+      {tabs.map(({ id, Icon }) => (
         <IconButton
           key={id}
           size="sm"
@@ -189,8 +212,8 @@ export default function GameDock({ collapsed, tab, onCollapse, onSelectTab }: Ga
         aria-label={t('GameDock.tabs')}
         className="flex h-11 shrink-0 items-center gap-1 border-b border-border-subtle px-1.5"
       >
-        {TABS.map(({ id, Icon }, index) => {
-          const on = tab === id;
+        {tabs.map(({ id, Icon }, index) => {
+          const on = activeTab === id;
           return (
             <button
               key={id}
@@ -275,7 +298,7 @@ export default function GameDock({ collapsed, tab, onCollapse, onSelectTab }: Ga
             {t('GameDock.rejoin')}
           </Button>
         )}
-        {!readOnly && !isSpectator && (
+        {(isReplay || (!readOnly && !isSpectator)) && (
           <Button
             size="sm"
             className="board-motion"

@@ -84,6 +84,12 @@ describe('GameResponseImpl', () => {
     }
   });
 
+  it('actingPlayerChanged dispatches the actingPlayerChanged action', () => {
+    const { impl, dispatch } = setup();
+    impl.actingPlayerChanged(7, 3);
+    expect(dispatch).toHaveBeenCalledWith(GameActions.actingPlayerChanged({ gameId: 7, playerId: 3 }));
+  });
+
   it('playerPropertiesChanged dispatches the playerPropertiesChanged action', () => {
     const { impl, dispatch } = setup();
     const properties = create(ServerInfo_PlayerPropertiesSchema, { playerId: 3 });
@@ -140,6 +146,18 @@ describe('GameResponseImpl', () => {
     const data = create(Event_MoveCardSchema, { cardId: 1, startZone: 'hand', targetZone: 'table' });
     impl.cardMoved(7, 3, data);
     expect(dispatch).toHaveBeenCalledWith(GameActions.cardMoved({ gameId: 7, playerId: 3, data }));
+  });
+
+  it('cardMoved forwards the undo-draw and mulligan context flags unchanged', () => {
+    const { impl, dispatch } = setup();
+    const data = create(Event_MoveCardSchema, { cardId: 1, startZone: 'hand', targetZone: 'deck' });
+    impl.cardMoved(7, 3, data, { isMulligan: true });
+    expect(dispatch).toHaveBeenCalledWith(GameActions.cardMoved({ gameId: 7, playerId: 3, data, isMulligan: true }));
+
+    impl.cardMoved(7, 3, data, { isUndoDraw: true, isMulligan: false });
+    expect(dispatch).toHaveBeenCalledWith(
+      GameActions.cardMoved({ gameId: 7, playerId: 3, data, isUndoDraw: true, isMulligan: false }),
+    );
   });
 
   it('cardFlipped dispatches the cardFlipped action', () => {
@@ -235,6 +253,13 @@ describe('GameResponseImpl', () => {
     expect(dispatch).toHaveBeenCalledWith(GameActions.cardsDrawn({ gameId: 7, playerId: 3, data }));
   });
 
+  it('cardsDrawn forwards the mulligan flag unchanged', () => {
+    const { impl, dispatch } = setup();
+    const data = create(Event_DrawCardsSchema, { number: 7 });
+    impl.cardsDrawn(7, 3, data, true);
+    expect(dispatch).toHaveBeenCalledWith(GameActions.cardsDrawn({ gameId: 7, playerId: 3, data, isMulligan: true }));
+  });
+
   it.each([true, false])('cardsRevealed forwards skipRevealWindow=%s to the store', (skipRevealWindow) => {
     const { impl, dispatch } = setup();
     const data = create(Event_RevealCardsSchema, { zoneName: 'hand' });
@@ -266,6 +291,13 @@ describe('GameResponseImpl', () => {
     const data = create(Event_ShuffleSchema, { zoneName: 'deck' });
     impl.zoneShuffled(7, 3, data);
     expect(dispatch).toHaveBeenCalledWith(GameActions.zoneShuffled({ gameId: 7, playerId: 3, data }));
+  });
+
+  it('zoneShuffled forwards the mulligan flag unchanged', () => {
+    const { impl, dispatch } = setup();
+    const data = create(Event_ShuffleSchema, { zoneName: 'deck' });
+    impl.zoneShuffled(7, 3, data, true);
+    expect(dispatch).toHaveBeenCalledWith(GameActions.zoneShuffled({ gameId: 7, playerId: 3, data, isMulligan: true }));
   });
 
   it('dieRolled dispatches the dieRolled action', () => {

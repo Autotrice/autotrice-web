@@ -2,7 +2,10 @@ import { useId, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
+import { server } from '@autotrice/data';
+
 import { LoadingState, useDialogFocus, usePreference, useSettings } from '@app/hooks';
+import { useAppSelector } from '@app/store';
 
 import { Button } from '../ds';
 
@@ -69,23 +72,61 @@ export interface StartupTipsHostProps {
   boardRoute: boolean;
 }
 
-/** Shows the tips at most once per launch; hiding them is local state, not a preference. */
+/** Set once the tips were dismissed in this tab, so a reload (a new deployment) does not show them again. */
+export const STARTUP_TIPS_SHOWN_KEY = 'webatrice.startupTipsShown';
+
+function tabStorage(): Storage | undefined {
+  try {
+    return typeof window === 'undefined' ? undefined : window.sessionStorage;
+  } catch {
+    return undefined;
+  }
+}
+
+// getItem and setItem can throw too (blocked storage); the tips then show once per page load.
+function shownInThisTab(): boolean {
+  try {
+    return tabStorage()?.getItem(STARTUP_TIPS_SHOWN_KEY) != null;
+  } catch {
+    return false;
+  }
+}
+
+function markShownInThisTab() {
+  try {
+    tabStorage()?.setItem(STARTUP_TIPS_SHOWN_KEY, '1');
+  } catch {
+    /* see shownInThisTab */
+  }
+}
+
+/**
+ * Shows the tips once signed in, until they are dismissed in this browser tab: a reload, such as the one a new
+ * deployment brings, does not show them again. Tips hidden by a game screen (a resumed game) come back after it.
+ */
 export const StartupTipsHost = ({ boardRoute }: StartupTipsHostProps) => {
   const showStartupTips = usePreference('showStartupTips');
   const settings = useSettings();
+  const signedIn = useAppSelector(server.Selectors.getIsConnected);
   // Wait for hydration: the default is on, and a flash for someone who turned it off would be wrong.
   const ready = settings.status === LoadingState.READY;
-  const [hidden, setHidden] = useState(false);
+  const [hidden, setHidden] = useState(shownInThisTab);
+  const open = ready && showStartupTips && signedIn && !hidden && !boardRoute;
+
+  const dismiss = () => {
+    setHidden(true);
+    markShownInThisTab();
+  };
 
   const dontShowAgain = () => {
-    setHidden(true);
+    dismiss();
     void settings.update({ showStartupTips: false });
   };
 
   return (
     <StartupTips
-      isOpen={ready && showStartupTips && !hidden && !boardRoute}
-      onDismiss={() => setHidden(true)}
+      isOpen={open}
+      onDismiss={dismiss}
       onDontShowAgain={dontShowAgain}
     />
   );

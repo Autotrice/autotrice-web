@@ -7,6 +7,9 @@ import { useAppDispatch, useAppSelector, type RootState } from '@app/store';
 import { CardAttribute } from '@autotrice/sockatrice/generated';
 import { Phase } from '@autotrice/data';
 import { useGameAffordances } from '../../hooks/useGameAffordances';
+import { useGameCommandFailure } from '../../hooks/useGameCommandFailure';
+import { useHandSizeHoldGuard } from '../../hooks/useHandSizeHoldGuard';
+import { serverRunsTurnStart } from './phaseActions';
 
 export interface PhaseBar {
   activePhase: Phase | undefined;
@@ -19,6 +22,8 @@ export interface PhaseBar {
   handleDrawOne: () => void;
   handlePassAndUntap: (...correlation: [requestId?: RequestId]) => RequestId | undefined;
   handleReverseTurn: () => void;
+  /** The server untaps and draws at the start of the turn itself (see serverRunsTurnStart). */
+  serverTurnStart: boolean;
 }
 
 export function usePhaseBar(gameId: number | undefined): PhaseBar {
@@ -26,8 +31,13 @@ export function usePhaseBar(gameId: number | undefined): PhaseBar {
   const dispatch = useAppDispatch();
   const store = useStore<RootState>();
   const { canPassTurn, canReverseTurn, canAdvancePhase } = useGameAffordances(gameId);
+  const reportFailure = useGameCommandFailure();
+  const passBlockedByHandSizeHold = useHandSizeHoldGuard(gameId);
   const activePhase = useAppSelector((state) =>
     gameId != null ? games.Selectors.getActivePhase(state, gameId) : undefined,
+  );
+  const serverTurnStart = useAppSelector((state) =>
+    serverRunsTurnStart(gameId != null ? games.Selectors.getGame(state, gameId)?.info?.rulesCapabilities : undefined),
   );
 
   /**
@@ -49,8 +59,8 @@ export function usePhaseBar(gameId: number | undefined): PhaseBar {
     webClient.request.game.setActivePhase(gameId, { phase }, {
       // The server's Event_SetActivePhase comes before its response, so the store holds the phase it moved to.
       onSuccess: onAccepted && (() => onAccepted(games.Selectors.getActivePhase(store.getState(), gameId))),
-      onError: (code) => {
-        console.warn(`setActivePhase rejected (${code}); rolling back to phase ${previousPhase}`);
+      onError: (code, _raw, failure) => {
+        reportFailure(failure, code);
         if (previousPhase != null) {
           dispatch(games.Actions.activePhaseSet({ gameId, phase: previousPhase }));
         }
@@ -59,7 +69,7 @@ export function usePhaseBar(gameId: number | undefined): PhaseBar {
   };
 
   const sendPass = (...correlation: [requestId?: RequestId]): RequestId | undefined => {
-    if (!canPassTurn || gameId == null) {
+    if (!canPassTurn || gameId == null || passBlockedByHandSizeHold()) {
       return;
     }
     webClient.request.game.nextTurn(gameId, ...correlation);
@@ -95,11 +105,13 @@ export function usePhaseBar(gameId: number | undefined): PhaseBar {
   };
 
   const handlePassAndUntap = (...correlation: [requestId?: RequestId]): RequestId | undefined => {
-    if (!canPassTurn || gameId == null) {
+    if (!canPassTurn || gameId == null || passBlockedByHandSizeHold()) {
       return;
     }
     const requestId = sendPass(...correlation);
-    sendUntapAll(gameId);
+    if (!serverTurnStart) {
+      sendUntapAll(gameId);
+    }
     return requestId;
   };
 
@@ -121,5 +133,6 @@ export function usePhaseBar(gameId: number | undefined): PhaseBar {
     handleDrawOne,
     handlePassAndUntap,
     handleReverseTurn,
+    serverTurnStart,
   };
 }

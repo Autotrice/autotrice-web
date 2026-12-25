@@ -1,5 +1,6 @@
 vi.mock('../../WebClient');
 
+import { isFieldSet } from '@bufbuild/protobuf';
 import { WebClient } from '../../WebClient';
 import {
   Command_AttachCard_ext,
@@ -39,7 +40,10 @@ import {
   Command_Unconcede_ext,
   Command_SetPlaymat_ext,
   Command_ResolveCard_ext,
+  Command_KeepHandSize_ext,
   Command_UndoResolve_ext,
+  Command_UndoResolveSchema,
+  type Command_UndoResolve,
   Command_DeclareAttacker_ext,
   Command_DeclareBlocker_ext,
   Command_ConfirmCombat_ext,
@@ -48,6 +52,7 @@ import {
   Response_CombatDamagePlan_ext,
   Command_PromptResponse_ext,
   Command_SetDesignation_ext,
+  Command_CommanderParty_ext,
   Response_DeckDownload_ext,
   Response_ResponseCode,
 } from '../../generated';
@@ -84,12 +89,14 @@ import { setCardCounter } from './setCardCounter';
 import { setCounter } from './setCounter';
 import { resolveCard } from './resolveCard';
 import { undoResolve } from './undoResolve';
+import { keepHandSize } from './keepHandSize';
 import { declareAttacker } from './declareAttacker';
 import { declareBlocker } from './declareBlocker';
 import { confirmCombat } from './confirmCombat';
 import { dealCombatDamage } from './dealCombatDamage';
 import { promptResponse } from './promptResponse';
 import { setDesignation } from './setDesignation';
+import { commanderParty } from './commanderParty';
 import { setPlaymat } from './setPlaymat';
 import { setSideboardLock } from './setSideboardLock';
 import { setFreeformBattlefield } from './setFreeformBattlefield';
@@ -190,6 +197,14 @@ describe('Game commands — delegate to WebClient.instance.protobuf.sendGameComm
     drawCards(gameId, { number: 3 });
     expect(WebClient.instance.protobuf.sendGameCommand).toHaveBeenCalledWith(
       gameId, Command_DrawCards_ext, expect.objectContaining({ number: 3 })
+    );
+  });
+
+  it('drawCards forwards command options when given', () => {
+    const onError = vi.fn();
+    drawCards(gameId, { number: 3 }, { onError });
+    expect(WebClient.instance.protobuf.sendGameCommand).toHaveBeenCalledWith(
+      gameId, Command_DrawCards_ext, expect.objectContaining({ number: 3 }), { onError }
     );
   });
 
@@ -379,6 +394,13 @@ describe('Game commands — delegate to WebClient.instance.protobuf.sendGameComm
     );
   });
 
+  it('commanderParty sends Command_CommanderParty', () => {
+    commanderParty(gameId, { action: 3, amount: 1 });
+    expect(WebClient.instance.protobuf.sendGameCommand).toHaveBeenCalledWith(
+      gameId, Command_CommanderParty_ext, expect.objectContaining({ action: 3, amount: 1 })
+    );
+  });
+
   it('setSideboardLock sends Command_SetSideboardLock', () => {
     setSideboardLock(gameId, { locked: true });
     expect(WebClient.instance.protobuf.sendGameCommand).toHaveBeenCalledWith(
@@ -404,6 +426,14 @@ describe('Game commands — delegate to WebClient.instance.protobuf.sendGameComm
     shuffle(gameId, { zoneName: 'hand' });
     expect(WebClient.instance.protobuf.sendGameCommand).toHaveBeenCalledWith(
       gameId, Command_Shuffle_ext, expect.objectContaining({ zoneName: 'hand' })
+    );
+  });
+
+  it('shuffle forwards command options when given', () => {
+    const onError = vi.fn();
+    shuffle(gameId, { zoneName: 'hand' }, { onError });
+    expect(WebClient.instance.protobuf.sendGameCommand).toHaveBeenCalledWith(
+      gameId, Command_Shuffle_ext, expect.objectContaining({ zoneName: 'hand' }), { onError }
     );
   });
 
@@ -433,6 +463,14 @@ describe('Game commands — delegate to WebClient.instance.protobuf.sendGameComm
   it('undoDraw sends Command_UndoDraw with empty object', () => {
     undoDraw(gameId);
     expect(WebClient.instance.protobuf.sendGameCommand).toHaveBeenCalledWith(gameId, Command_UndoDraw_ext, expect.any(Object));
+  });
+
+  it('undoDraw forwards command options when given', () => {
+    const onError = vi.fn();
+    undoDraw(gameId, { onError });
+    expect(WebClient.instance.protobuf.sendGameCommand).toHaveBeenCalledWith(
+      gameId, Command_UndoDraw_ext, expect.any(Object), { onError }
+    );
   });
 
   it('declareAttacker sends the attacker, defender and flags', () => {
@@ -484,6 +522,22 @@ describe('Game commands — delegate to WebClient.instance.protobuf.sendGameComm
     );
   });
 
+  it('declareBlocker, declareAttacker and confirmCombat forward command options when given', () => {
+    const onSuccess = vi.fn();
+    declareBlocker(gameId, { cardId: 5, attackerPlayerId: 1, attackerCardId: 4 }, { onSuccess });
+    expect(WebClient.instance.protobuf.sendGameCommand).toHaveBeenLastCalledWith(
+      gameId, Command_DeclareBlocker_ext, expect.any(Object), { onSuccess }
+    );
+    declareAttacker(gameId, { cardId: 4, defenderPlayerId: 2, defenderCardId: -1 }, { onSuccess });
+    expect(WebClient.instance.protobuf.sendGameCommand).toHaveBeenLastCalledWith(
+      gameId, Command_DeclareAttacker_ext, expect.any(Object), { onSuccess }
+    );
+    confirmCombat(gameId, { step: Command_ConfirmCombat_Step.BLOCKERS }, { onSuccess });
+    expect(WebClient.instance.protobuf.sendGameCommand).toHaveBeenLastCalledWith(
+      gameId, Command_ConfirmCombat_ext, expect.any(Object), { onSuccess }
+    );
+  });
+
   it('confirmCombat sends the blockers step and force flag', () => {
     confirmCombat(gameId, { step: Command_ConfirmCombat_Step.BLOCKERS, force: true });
     expect(WebClient.instance.protobuf.sendGameCommand).toHaveBeenCalledWith(
@@ -505,6 +559,13 @@ describe('Game commands — delegate to WebClient.instance.protobuf.sendGameComm
     );
   });
 
+  it('promptResponse answers as the seat it names (Autotrice/autotrice#2325)', () => {
+    promptResponse(gameId, { promptId: 4, option: [0] }, undefined, 3);
+    expect(WebClient.instance.protobuf.sendGameCommand).toHaveBeenCalledWith(
+      gameId, Command_PromptResponse_ext, expect.objectContaining({ promptId: 4 }), { actingPlayerId: 3 },
+    );
+  });
+
   it('promptResponse sends a typed answer and reports a refusal', () => {
     const onRefused = vi.fn();
     promptResponse(gameId, { promptId: 4, text: 'Sol Ring' }, { onRefused });
@@ -518,9 +579,30 @@ describe('Game commands — delegate to WebClient.instance.protobuf.sendGameComm
     expect(onRefused).toHaveBeenCalledWith(5);
   });
 
+  it('keepHandSize sends Command_KeepHandSize and forwards options', () => {
+    const onSuccess = vi.fn();
+    keepHandSize(gameId, { onSuccess });
+    const call = vi.mocked(WebClient.instance.protobuf.sendGameCommand).mock.calls.at(-1)!;
+    expect(call[0]).toBe(gameId);
+    expect(call[1]).toBe(Command_KeepHandSize_ext);
+    expect(call[3]).toEqual({ onSuccess });
+  });
+
   it('undoResolve sends Command_UndoResolve with empty object', () => {
     undoResolve(gameId);
-    expect(WebClient.instance.protobuf.sendGameCommand).toHaveBeenCalledWith(gameId, Command_UndoResolve_ext, expect.any(Object));
+    const call = vi.mocked(WebClient.instance.protobuf.sendGameCommand).mock.calls.at(-1)!;
+    expect(call[0]).toBe(gameId);
+    expect(call[1]).toBe(Command_UndoResolve_ext);
+    expect(isFieldSet(call[2] as Command_UndoResolve, Command_UndoResolveSchema.field.toRecordId)).toBe(false);
+  });
+
+  it('undoResolve with a record id sends to_record_id and forwards options', () => {
+    const onSuccess = vi.fn();
+    undoResolve(gameId, 7, { onSuccess });
+    const call = vi.mocked(WebClient.instance.protobuf.sendGameCommand).mock.calls.at(-1)!;
+    expect(isFieldSet(call[2] as Command_UndoResolve, Command_UndoResolveSchema.field.toRecordId)).toBe(true);
+    expect((call[2] as Command_UndoResolve).toRecordId).toBe(7);
+    expect(call[3]).toEqual({ onSuccess });
   });
 
   it('unconcede sends Command_Unconcede with empty object', () => {
@@ -553,5 +635,35 @@ describe('Game commands — delegate to WebClient.instance.protobuf.sendGameComm
       expect.objectContaining({ startZone: 'grave', targetZone: 'hand' }),
       { judgeTargetId: 4 },
     );
+  });
+
+  it('drawCards sends the requested count as the only payload field', () => {
+    drawCards(gameId, { number: 5 });
+    const command = vi.mocked(WebClient.instance.protobuf.sendGameCommand).mock.calls.at(-1)![2] as {
+      number: number;
+    };
+    expect(command.number).toBe(5);
+  });
+
+  it('drawCards hands the mapped CommandFailure to the caller on error', () => {
+    const onError = vi.fn();
+    drawCards(gameId, { number: 1 }, { onError });
+    const options = vi.mocked(WebClient.instance.protobuf.sendGameCommand).mock.calls.at(-1)![3] as {
+      onError: (code: number, raw: unknown, failure?: CommandFailure) => void;
+    };
+    options.onError(Response_ResponseCode.RespNotConnected, {}, CommandFailure.Timeout);
+    expect(onError).toHaveBeenCalledWith(Response_ResponseCode.RespNotConnected, {}, CommandFailure.Timeout);
+  });
+
+  it('moveCard sends the card list in selection order', () => {
+    moveCard(gameId, {
+      startZone: 'hand',
+      targetZone: 'table',
+      cardsToMove: { card: [{ cardId: 9 }, { cardId: 4 }] },
+    });
+    const command = vi.mocked(WebClient.instance.protobuf.sendGameCommand).mock.calls.at(-1)![2] as {
+      cardsToMove: { card: Array<{ cardId: number }> };
+    };
+    expect(command.cardsToMove.card.map((c) => c.cardId)).toEqual([9, 4]);
   });
 });

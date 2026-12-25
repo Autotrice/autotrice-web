@@ -3,8 +3,13 @@
     "listError": "Failed to load your decks from the server.",
     "retry": "Retry",
     "moveFailed": "Couldn’t move {name}. The original deck is unchanged.",
-    "uploadFailed": "Couldn’t save {name} to the server.",
+    "uploadFailed": "Couldn’t save {name}.",
     "dismiss": "Dismiss",
+    "guest": {
+      "title": "Your decks are saved in this browser",
+      "body": "You're playing as a guest, so your decks are kept only in this browser on this device. Clearing this site's data deletes them, and they won't follow you to another device or browser. To keep them on the server, download your decks (.cod) first, then register an account and import them there.",
+      "memory": "This browser isn't letting the site store data, so your decks last only until you close this tab. Download your decks (.cod) to keep them."
+    },
     "list": {
       "title": "My Decks",
       "viewMode": "View mode",
@@ -18,6 +23,7 @@
       "defaultDeckName": "New Deck",
       "loading": "Loading decks…",
       "emptyTitle": "No decks yet",
+      "emptyBodyGuest": "As a guest, your decks are saved in this browser. Bring your decks over from desktop Cockatrice, paste a list from another site, or start a new one.",
       "emptyBody": "Decks are saved to your account on this server. Bring your decks over from desktop Cockatrice, paste a list from another site, or start a new one.",
       "created": "Created {age}",
       "age": {

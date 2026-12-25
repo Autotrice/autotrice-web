@@ -12,7 +12,7 @@ import { useGameId } from '../ui/GameIdContext';
 import { GAME_FOCUS_RING } from '../ui/focusRing';
 
 const BUTTON_CLASS = cx(
-  'flex h-7 items-center rounded-ui-sm bg-accent/15 px-2.5 text-[12px] font-medium text-text-primary',
+  'flex h-7 items-center rounded-ui-sm bg-accent/15 px-2.5 text-[12px] font-medium text-text-primary coarse:h-10',
   'hover:bg-accent/25 board-motion transition-colors disabled:opacity-50',
   GAME_FOCUS_RING,
 );
@@ -121,11 +121,14 @@ export default function AttackSummary() {
   };
 
   return (
-    <span data-testid="attack-summary" className="flex basis-full flex-wrap items-center gap-1 px-1">
-      <span className="flex flex-col px-1 text-[12px] text-text-primary" aria-label={t('AttackSummary.label')}>
+    <span data-testid="attack-summary" className="flex basis-full items-center gap-1 px-1">
+      <span className="flex min-w-0 flex-1 flex-col px-1 text-[12px] text-text-primary" aria-label={t('AttackSummary.label')}>
         {groups.length === 0
           ? <span className="text-text-muted">{t('AttackSummary.noAttacks')}</span>
-          : groups.map((g) => <span key={g.key} data-testid="attack-summary-row">{describe(g)}</span>)}
+          : groups.map((g) => {
+            const text = describe(g);
+            return <span key={g.key} data-testid="attack-summary-row" title={text} className="block truncate">{text}</span>;
+          })}
       </span>
       <button
         type="button"

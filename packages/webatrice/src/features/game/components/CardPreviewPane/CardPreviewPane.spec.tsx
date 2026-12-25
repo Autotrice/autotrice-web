@@ -1,5 +1,6 @@
 ﻿import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
+import { rememberNameImage, resetNameImagesForTests } from '../../../../services';
 import { CardPreviewProvider, createCardPreviewStore } from '../ui/CardPreviewContext';
 import CardPreviewPane from './CardPreviewPane';
 
@@ -11,6 +12,8 @@ vi.mock('../CardPreviewPopup/useCardPreviewPopup', () => ({
     return { isOpen: false, toggle: vi.fn() };
   },
 }));
+
+afterEach(() => resetNameImagesForTests());
 
 const ID = '0f1a2b3c-4d5e-4f60-8a7b-9c0d1e2f3a4b';
 // Each detail fetch is memoized for the session by Scryfall id, so specs that stub
@@ -41,7 +44,7 @@ describe('CardPreviewPane', () => {
 
   it('previews the hovered printing by Scryfall id', () => {
     expect(hover({ name: 'Rhino, Warrior Token', scryfallId: ID }))
-      .toBe(`https://api.scryfall.com/cards/${ID}?format=image&version=png`);
+      .toBe(`https://cards.scryfall.io/png/front/${ID[0]}/${ID[1]}/${ID}.png`);
   });
 
   it('sends the popped-out window a generated token as generated, with its P/T', () => {
@@ -49,9 +52,10 @@ describe('CardPreviewPane', () => {
     expect(popup.lastCard).toMatchObject({ name: 'Treasure Token', generated: true, pt: '1/1' });
   });
 
-  it('previews a name-only card by its exact name', () => {
+  it('previews a name-only card by its exact name once the name has a printing id', () => {
+    rememberNameImage('Rhino, Warrior Token', ID);
     expect(hover({ name: 'Rhino, Warrior Token' }))
-      .toBe('https://api.scryfall.com/cards/named?exact=Rhino%2C%20Warrior%20Token&format=image&version=png');
+      .toBe(`https://cards.scryfall.io/png/front/${ID[0]}/${ID[1]}/${ID}.png`);
   });
 
   it('is a labelled region offering the desktop Image, Description and Both views', () => {

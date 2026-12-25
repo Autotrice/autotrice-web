@@ -1,16 +1,5 @@
 import { readLocalStorage, writeLocalStorage } from '../storage';
 
-export type AppIconSource = 'user' | 'server' | 'builtin';
-
-export interface AppIconSnapshot {
-  /** Custom user or server URL/data-URL; empty when falling back to the built-in logo. */
-  src: string;
-  /** Active server default URL/data-URL independent of any user override. */
-  serverSrc: string;
-  source: AppIconSource;
-  isDefault: boolean;
-}
-
 export interface CachedServerIcon {
   hash: string;
   url: string;
@@ -19,41 +8,21 @@ export interface CachedServerIcon {
 const STORAGE_KEY_PREFIX = 'webatrice:serverIcon:';
 const LAST_SCOPE_KEY = 'webatrice:serverIcon:lastScope';
 
-let userCustomIcon = '';
-let serverDefaultIcon = '';
-let snapshot: AppIconSnapshot = { src: '', serverSrc: '', source: 'builtin', isDefault: true };
+let serverIcon = '';
 const listeners = new Set<() => void>();
 
-function recomputeAndNotify(): void {
-  const trimmedUser = userCustomIcon.trim();
-  const trimmedServer = serverDefaultIcon.trim();
-  const source: AppIconSource = trimmedUser ? 'user' : trimmedServer ? 'server' : 'builtin';
-  const src = trimmedUser || trimmedServer || '';
-  const isDefault = source === 'builtin';
-  if (
-    snapshot.src === src
-    && snapshot.serverSrc === trimmedServer
-    && snapshot.source === source
-    && snapshot.isDefault === isDefault
-  ) {
+export function setServerDefaultIcon(src: string): void {
+  const next = src.trim();
+  if (next === serverIcon) {
     return;
   }
-  snapshot = { src, serverSrc: trimmedServer, source, isDefault };
+  serverIcon = next;
   listeners.forEach((listener) => listener());
 }
 
-export function setUserCustomIcon(src: string): void {
-  userCustomIcon = src.trim();
-  recomputeAndNotify();
-}
-
-export function setServerDefaultIcon(src: string): void {
-  serverDefaultIcon = src.trim();
-  recomputeAndNotify();
-}
-
-export function getAppIconSnapshot(): AppIconSnapshot {
-  return snapshot;
+/** The URL or data URL of the icon the server's admin set; empty when the built-in icon applies. */
+export function getAppIcon(): string {
+  return serverIcon;
 }
 
 export function subscribeAppIcon(listener: () => void): () => void {
@@ -64,9 +33,7 @@ export function subscribeAppIcon(listener: () => void): () => void {
 }
 
 export function resetAppIconStoreForTests(): void {
-  userCustomIcon = '';
-  serverDefaultIcon = '';
-  snapshot = { src: '', serverSrc: '', source: 'builtin', isDefault: true };
+  serverIcon = '';
   listeners.clear();
 }
 

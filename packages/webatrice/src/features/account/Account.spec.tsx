@@ -136,9 +136,36 @@ describe('Account', () => {
     renderWithProviders(<Account />, { preloadedState: state });
 
     expect(screen.getByText('Account.details.location {"country":""}')).toBeInTheDocument();
-    expect(screen.getByText('Account.details.realName {"realName":""}')).toBeInTheDocument();
+    // realName line is hidden when there is no real name (user is null)
+    expect(screen.queryByText(/Account\.details\.realName/)).not.toBeInTheDocument();
     expect(screen.getByText('Account.details.userLevel {"userLevel":""}')).toBeInTheDocument();
     expect(screen.getByText('Account.details.accountAge {"accountAge":""}')).toBeInTheDocument();
+  });
+
+  it('hides the real name line when realName is empty', () => {
+    const state = {
+      ...connectedState,
+      server: {
+        ...(connectedState.server as any),
+        user: makeUser({ realName: '' }),
+      },
+    };
+    renderWithProviders(<Account />, { preloadedState: state });
+
+    expect(screen.queryByText(/Account\.details\.realName/)).not.toBeInTheDocument();
+  });
+
+  it('shows the real name line when realName is set', () => {
+    const state = {
+      ...connectedState,
+      server: {
+        ...(connectedState.server as any),
+        user: makeUser({ realName: 'Jane Doe' }),
+      },
+    };
+    renderWithProviders(<Account />, { preloadedState: state });
+
+    expect(screen.getByText(/Account\.details\.realName .*"realName":"Jane Doe"/)).toBeInTheDocument();
   });
 
   it('renders the Edit, Change Password, and Change Avatar action buttons', () => {

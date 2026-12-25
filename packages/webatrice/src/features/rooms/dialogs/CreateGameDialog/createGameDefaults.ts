@@ -22,6 +22,7 @@ type RememberedFields = Omit<
   | 'joinAsJudge'
   | 'gameTypeId'
   | 'commanderRules'
+  | 'commanderPartyRuleset'
   | 'automateCardEffects'
   | 'prereleaseEvent'
   | 'sealedCommander'
@@ -33,6 +34,7 @@ type RememberedFields = Omit<
   | 'commanderPreset'
 > & {
   commanderRules?: boolean;
+  commanderPartyRuleset?: string;
   automateCardEffects?: boolean;
 };
 
@@ -80,6 +82,7 @@ function parseFields(raw: unknown): RememberedFields | undefined {
     joinAsSpectator: value.joinAsSpectator as boolean,
     shareDecklistsOnLoad: value.shareDecklistsOnLoad as boolean,
     ...(typeof value.commanderRules === 'boolean' ? { commanderRules: value.commanderRules } : {}),
+    ...(typeof value.commanderPartyRuleset === 'string' ? { commanderPartyRuleset: value.commanderPartyRuleset } : {}),
     ...(typeof value.automateCardEffects === 'boolean' ? { automateCardEffects: value.automateCardEffects } : {}),
   };
 }
@@ -124,6 +127,7 @@ export function writeCreateGameDefaults(
         joinAsSpectator: form.joinAsSpectator,
         shareDecklistsOnLoad: form.shareDecklistsOnLoad,
         commanderRules: form.commanderRules,
+        commanderPartyRuleset: form.commanderPartyRuleset,
         automateCardEffects: form.automateCardEffects,
       },
       gameTypeName: form.gameTypeId != null ? (gametypeMap[form.gameTypeId] ?? null) : null,

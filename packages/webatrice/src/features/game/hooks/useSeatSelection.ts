@@ -31,6 +31,8 @@ export interface SeatSelectionApi {
   selection: SeatSelection | null;
   setSelection: (next: SeatSelection | null) => void;
   clearAllSelection: () => void;
+  /** Whether this very card is selected, by owner and id: `selection.ids` cannot tell two owners' cards apart. */
+  isSelected: (zone: SeatSelectionZone, card: { id: string; ownerPlayerId?: number }) => boolean;
 }
 
 function haveSameOrderedKeys(previous: ReadonlySet<string>, next: ReadonlySet<string>): boolean {
@@ -98,5 +100,10 @@ export function useSeatSelection(playerId: number, cards: SeatSelectableCards): 
 
   const clearAllSelection = useCallback(() => setSelectedCardKeys(EMPTY_SELECTION), [setSelectedCardKeys]);
 
-  return { selection, setSelection, clearAllSelection };
+  const isSelected = useCallback(
+    (zone: SeatSelectionZone, card: { id: string; ownerPlayerId?: number }) => selectedCardKeys.has(keyOf(zone, card)),
+    [selectedCardKeys, keyOf],
+  );
+
+  return { selection, setSelection, clearAllSelection, isSelected };
 }
