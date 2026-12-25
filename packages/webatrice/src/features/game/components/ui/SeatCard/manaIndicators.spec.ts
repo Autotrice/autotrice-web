@@ -4,6 +4,7 @@ import {
   deriveCommanderColorIdentity,
   hasSacrificeManaAbility,
   hasSelfSacrificeManaAbility,
+  makesColorForFree,
   parseChosenColorAnnotation,
   parseManaCostPips,
   resolveBattlefieldMana,
@@ -416,6 +417,31 @@ describe('resolveLandMana — dynamic lands', () => {
       ),
     ).toEqual(['W', 'U', 'B', 'G']);
     expect(deriveCommanderColorIdentity([], [], meta)).toBeUndefined();
+  });
+});
+
+describe('makesColorForFree', () => {
+  const free = (text: string | undefined, typeLine = 'Land') =>
+    (['W', 'U', 'C'] as const).filter((color) => makesColorForFree({ name: 'Test Land' }, { typeLine, text }, color));
+
+  it.each([
+    ['a basic', '({T}: Add {W}.)', ['W', 'U', 'C'], 'Basic Land — Plains'],
+    ['a painland', '{T}: Add {C}.\n{T}: Add {W} or {U}. Test Land deals 1 damage to you.', ['C']],
+    [
+      'Nykthos',
+      '{T}: Add {C}.\n{2}, {T}: Choose a color. Add an amount of mana of that color equal to your devotion to that color.',
+      ['C'],
+    ],
+    ['Shimmering Grotto', '{T}: Add {C}.\n{1}, {T}: Add one mana of any color.', ['C']],
+    ['Mana Confluence', '{T}, Pay 1 life: Add one mana of any color.', ['C']],
+    ['City of Brass', 'Whenever this land becomes tapped, it deals 1 damage to you.\n{T}: Add one mana of any color.', []],
+    ['Ancient Tomb', '{T}: Add {C}{C}. Test Land deals 2 damage to you.', ['W', 'U']],
+    ['a restricted land', '{T}: Add {C}.\n{T}: Add one mana of any color. Spend this mana only to cast a creature spell.', ['W', 'U', 'C']],
+    ['a shock land', '({T}: Add {W} or {U}.)\nAs this land enters, you may pay 2 life. If you don\'t, it enters tapped.', ['W', 'U', 'C']],
+    ['a card with no text read', undefined, []],
+  ] as [string, string | undefined, string[], string?][])('%s', (_name, text, colors, typeLine) => {
+    // Colours the card does not make at all cost nothing either: the caller only asks about the ones it offers.
+    expect(free(text, typeLine)).toEqual(colors);
   });
 });
 

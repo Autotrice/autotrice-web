@@ -25,10 +25,8 @@ export interface UseLandRadialManaArgs {
   tapForPick: (card: BattlefieldCardViewModel, pick: LandManaPick) => readonly string[];
   /** Taps cards by hand (the ordinary setTapped), for the ones the server does not tap. */
   tapByHand: (cardIds: number[]) => void;
-  /** The other untapped cards selected together with this one: a pick taps them too, as a click on any selected card does. */
+  /** This seat's other untapped cards selected together with this one: a pick also taps those that make its mana for free. */
   othersSelectedWith: (card: BattlefieldCardViewModel) => readonly BattlefieldCardViewModel[];
-  /** Taps several cards without a pick; what they need to know is asked afterwards. */
-  tapTogether: (cards: readonly BattlefieldCardViewModel[]) => void;
 }
 
 /** What a seat hands the radial menu for mana sources: `useRadialMenu({ ...landRadialMana })`. */
@@ -57,7 +55,6 @@ export function useLandRadialMana({
   tapForPick,
   tapByHand,
   othersSelectedWith,
-  tapTogether,
 }: UseLandRadialManaArgs): LandRadialMana {
   const { t } = useTranslation();
   const helpfulColors = usePayCostHelpfulColors();
@@ -102,21 +99,17 @@ export function useLandRadialMana({
       // The group as it was when picked: a tap may change the selection.
       const others = othersSelectedWith(card);
       tapPicked(card, pick);
-      // The rest of the selection makes the same mana where it can.
-      const unanswered: BattlefieldCardViewModel[] = [];
+      // Whoever cannot make the same mana, or would pay for it, stays untapped.
       for (const other of others) {
-        const match = matchingManaPick(provider(other) as LandManaRadialOption[] | null, option.id, pick, other.name === card.name);
+        const only = sole(other) as LandManaRadialOption | null;
+        const options = (provider(other) as LandManaRadialOption[] | null) ?? (only ? [only] : []);
+        const match = matchingManaPick(other, options, option as LandManaRadialOption, other.name === card.name, landManaContext);
         if (match) {
           tapPicked(other, match);
-        } else {
-          unanswered.push(other);
         }
       }
-      if (unanswered.length > 0) {
-        tapTogether(unanswered);
-      }
     },
-    [canAct, provider, tapForPick, tapByHand, othersSelectedWith, tapTogether],
+    [canAct, provider, sole, tapForPick, tapByHand, othersSelectedWith, landManaContext],
   );
 
   return useMemo(() => ({ provider, step, sole, onCommit }), [provider, step, sole, onCommit]);

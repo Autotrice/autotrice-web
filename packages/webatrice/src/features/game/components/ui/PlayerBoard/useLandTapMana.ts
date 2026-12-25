@@ -121,6 +121,8 @@ export interface LandManaPick {
   picks?: readonly ManaColorCode[];
   /** Storage land: the X picked (0..max), as the dock's X picker would answer. */
   x?: number;
+  /** Picked for this card along with another one: only while it costs nothing more; otherwise the player is asked. */
+  freeOnly?: boolean;
 }
 
 /**
@@ -630,8 +632,14 @@ export function useLandTapMana({
               const restriction = resolveManaRestrictionNote(card, meta) ?? undefined;
               // The server does not say whether the mana may be split; the card text does.
               const combination = resolveTapManaProduction(card, meta, landManaContextRef.current)?.combination === true;
+              const costsMore = !!pick?.freeOnly && (pick.picks ?? [pick.color]).some((color) => {
+                const detail = detailByColor.get(color);
+                return !!detail && !!(detail.selfDamage || detail.lifeCost || detail.triggerDamage || detail.sacrificesSelf
+                  || detail.sacrificeCost);
+              });
               if (
                 pick?.picks
+                && !costsMore
                 && combination
                 && result.amount > 1
                 && pick.picks.length === result.amount
@@ -641,7 +649,7 @@ export function useLandTapMana({
                 sendServerTapRef.current(server, card, result.abilityIndex, pick.picks, undefined, key);
                 return;
               }
-              if (pick && options.includes(pick.color) && !(combination && result.amount > 1)) {
+              if (pick && !costsMore && options.includes(pick.color) && !(combination && result.amount > 1)) {
                 // The colour was picked up front: send it back as the dock's pick would (chooseManaColor).
                 const detail = detailByColor.get(pick.color);
                 sendServerTapRef.current(

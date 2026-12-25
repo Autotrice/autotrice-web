@@ -63,6 +63,14 @@ describe('useSeatSelection', () => {
     expect(result.current.two.selection).toBeNull();
   });
 
+  it('tells a selected card from another owner\'s card with the same id', () => {
+    const { result } = renderSeats(new Set([makeCardKey(3, 'table', 99)]));
+
+    expect(result.current.one.isSelected('battlefield', { id: '99', ownerPlayerId: 3 })).toBe(true);
+    expect(result.current.one.isSelected('battlefield', { id: '99', ownerPlayerId: 1 })).toBe(false);
+    expect(result.current.one.isSelected('battlefield', { id: '99' })).toBe(false);
+  });
+
   it('replaces another seat\'s selection, and clearing one seat leaves the others', () => {
     const { result, game } = renderSeats();
 

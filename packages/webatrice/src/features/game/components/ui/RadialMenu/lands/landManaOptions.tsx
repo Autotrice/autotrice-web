@@ -8,6 +8,7 @@ import {
   hasSacrificeManaAbility,
   hasSelfSacrificeManaAbility,
   hasUnmodelledTapMana,
+  makesColorForFree,
   resolveLandTapSideEffect,
   resolveTapManaEntries,
   type LandManaContext,
@@ -34,6 +35,8 @@ export interface LandManaRadialContext {
 /** An option of the lands provider: a colour from one of the card's mana abilities. */
 export interface LandManaRadialOption extends RadialOption {
   pick: LandManaPick;
+  /** Every colour it adds at once (a bounce land); absent when it adds only the picked ones. */
+  makes?: readonly ManaColorCode[];
   /**
    * The follow-up this option still needs before it can tap (the second mana of a filter land, X of a storage land).
    * Absent when the option is the last answer. The pick of the last answer carries everything asked on the way.
@@ -47,9 +50,6 @@ export interface LandManaRadialOption extends RadialOption {
 const MAX_ROUND_X_VALUES = 9;
 
 const ICON_SIZE = 30;
-
-/** Ends the id of an option that adds all its colours at once (a bounce land). */
-const ALL_COLOURS_SUFFIX = ':all';
 
 export function colorName(t: TFunction, color: ManaColorCode): string {
   switch (color) {
@@ -209,11 +209,12 @@ function manaTapOptions(
       // Every colour at once (a bounce land): one option, nothing to choose within it.
       const names = prod.options.map((color) => colorName(t, color)).join(' + ');
       options.push({
-        id: `${entryIndex}${ALL_COLOURS_SUFFIX}`,
+        id: `${entryIndex}:all`,
         label: withEffects(prod.amount > 1 ? t('LandRadialMana.amountOf', { amount: prod.amount, mana: names }) : names, null),
         icon: pipRow(prod.options),
         dimmed: dim(prod.options),
         pick: { color: prod.options[0], entryIndex },
+        makes: prod.options,
       });
       continue;
     }
@@ -273,27 +274,31 @@ export function landManaRadialCaption(options: readonly LandManaRadialOption[]):
 }
 
 /**
- * The pick that taps another selected mana source the way `pick` (made with option `optionId`) tapped the clicked one:
- * the same answers on a card of the same name, else the same single colour. Null when that source has nothing to pick,
- * cannot make the colour, or needs an answer of its own (X depends on each card's counters).
+ * The pick that taps another selected mana source for what `picked` gave on the clicked one: the same answers on a card
+ * of the same name, else the same single colour. Null (it stays untapped) when that source cannot make the colour, would
+ * pay life, damage or mana for it, or needs an answer of its own (X depends on each card's counters).
  */
 export function matchingManaPick(
-  options: readonly LandManaRadialOption[] | null,
-  optionId: string,
-  pick: LandManaPick,
+  other: BattlefieldCardViewModel,
+  options: readonly LandManaRadialOption[],
+  picked: LandManaRadialOption,
   sameName: boolean,
+  landManaContext: LandManaContext,
 ): LandManaPick | null {
-  if (!options || pick.x !== undefined) {
+  const { pick } = picked;
+  if (pick.x !== undefined) {
     return null;
   }
+  const meta = landManaContext.cardMetaByName.get(other.name);
+  const isFree = (colors: readonly ManaColorCode[]) => colors.every((color) => makesColorForFree(other, meta, color));
   if (sameName && options.some((o) => o.pick.entryIndex === pick.entryIndex && o.pick.color === pick.color)) {
-    return pick;
+    return isFree(picked.makes ?? pick.picks ?? [pick.color]) ? { ...pick, freeOnly: true } : null;
   }
-  const makesSeveralColours = (id: string) => id.endsWith(ALL_COLOURS_SUFFIX);
-  if (makesSeveralColours(optionId) || (pick.picks?.length ?? 1) > 1) {
+  if (picked.makes || (pick.picks?.length ?? 1) > 1) {
     return null;
   }
-  return options.find((o) => !o.next && !makesSeveralColours(o.id) && o.pick.color === pick.color)?.pick ?? null;
+  const match = options.find((o) => !o.next && (o.makes ?? [o.pick.color]).includes(pick.color));
+  return match && isFree([pick.color]) ? { ...match.pick, freeOnly: true } : null;
 }
 
 /** The pick behind an option of `landManaRadialOptions`. */

@@ -50,9 +50,8 @@ const layout = layoutArcMenu(ANCHOR, [false, false, false], WINDOW, DEFAULT_RADI
 
 function setup(props: Partial<UseRadialMenuOptions<TestCard>> = {}) {
   const onCommit = vi.fn();
-  const onCancel = vi.fn();
-  const utils = render(<Harness onCommit={onCommit} onCancel={onCancel} {...props} />);
-  return { ...utils, onCommit, onCancel };
+  const utils = render(<Harness onCommit={onCommit} {...props} />);
+  return { ...utils, onCommit };
 }
 
 function open(card: TestCard = LAND, options?: Parameters<RadialMenuController<TestCard>['open']>[2]) {
@@ -104,13 +103,13 @@ describe('RadialMenu', () => {
   });
 
   it('picks nothing until the pointer leaves the press point, even with an orb right there', () => {
-    const { onCommit, onCancel } = setup();
+    const { onCommit } = setup();
     open(LAND, { pointer: layout.options[2] });
     act(() => controller.move(layout.options[2]));
     expect(screen.getAllByRole('menuitem')[2]).not.toHaveAttribute('data-highlighted');
     act(() => controller.commit());
     expect(onCommit).not.toHaveBeenCalled();
-    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(controller.session).toBeNull();
 
     open(LAND, { pointer: layout.options[2] });
     act(() => controller.move(rectCenter(ANCHOR)));
@@ -119,28 +118,27 @@ describe('RadialMenu', () => {
   });
 
   it('commits the highlighted option on release and closes', async () => {
-    const { onCommit, onCancel } = setup();
+    const { onCommit } = setup();
     open();
     act(() => controller.move(layout.options[0]));
     act(() => controller.commit());
     expect(onCommit).toHaveBeenCalledTimes(1);
     expect(onCommit).toHaveBeenCalledWith(LAND, expect.objectContaining({ id: 'W' }));
-    expect(onCancel).not.toHaveBeenCalled();
     await expectClosed();
   });
 
   it('treats a release in the dead zone as a cancel', async () => {
-    const { onCommit, onCancel } = setup();
+    const { onCommit } = setup();
     open();
     act(() => controller.move(rectCenter(ANCHOR)));
     act(() => controller.commit());
     expect(onCommit).not.toHaveBeenCalled();
-    expect(onCancel).toHaveBeenCalledWith(LAND);
+    expect(controller.session).toBeNull();
     await expectClosed();
   });
 
   it('treats a release on a disabled orb as a cancel, after showing why it is disabled', async () => {
-    const { onCommit, onCancel } = setup();
+    const { onCommit } = setup();
     open({ id: 'odd', colors: ['G', 'X'] });
     const twoOrbs = layoutArcMenu(ANCHOR, [false, false], WINDOW);
     act(() => controller.move(twoOrbs.options[1]));
@@ -150,55 +148,60 @@ describe('RadialMenu', () => {
     expect(screen.getByRole('menu')).toHaveTextContent('Not now');
     act(() => controller.commit());
     expect(onCommit).not.toHaveBeenCalled();
-    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(controller.session).toBeNull();
     await expectClosed();
   });
 
   it('cancels on Escape before lower Escape layers run', async () => {
     const lower = vi.fn(() => true);
     const unregister = registerEscape(ESCAPE_SELECTION, lower);
-    const { onCancel } = setup();
+    const { onCommit } = setup();
     open();
     fireEvent.keyDown(document.body, { key: 'Escape' });
-    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(controller.session).toBeNull();
+    expect(onCommit).not.toHaveBeenCalled();
     expect(lower).not.toHaveBeenCalled();
     await expectClosed();
     unregister();
   });
 
   it('cancels on Escape pressed inside the menu', async () => {
-    const { onCancel } = setup();
+    const { onCommit } = setup();
     open();
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
-    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(controller.session).toBeNull();
+    expect(onCommit).not.toHaveBeenCalled();
     await expectClosed();
   });
 
   it('cancels when the window loses focus', async () => {
-    const { onCancel } = setup();
+    const { onCommit } = setup();
     open();
     act(() => {
       window.dispatchEvent(new Event('blur'));
     });
-    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(controller.session).toBeNull();
+    expect(onCommit).not.toHaveBeenCalled();
     await expectClosed();
   });
 
   it('cancels when the card leaves the battlefield', async () => {
     let present = true;
-    const { onCancel, rerender, onCommit } = setup({ isCardPresent: () => present });
+    const { rerender, onCommit } = setup({ isCardPresent: () => present });
     open();
     present = false;
-    rerender(<Harness onCommit={onCommit} onCancel={onCancel} isCardPresent={() => present} />);
-    expect(onCancel).toHaveBeenCalledTimes(1);
+    rerender(<Harness onCommit={onCommit} isCardPresent={() => present} />);
+    expect(controller.session).toBeNull();
+    expect(onCommit).not.toHaveBeenCalled();
     await expectClosed();
   });
 
   it('cancels a menu still open when another opens, and hides the closing one', async () => {
-    const { onCancel } = setup();
+    const { onCommit } = setup();
     open();
     open({ id: 'other', colors: ['R', 'G'] });
-    expect(onCancel).toHaveBeenCalledWith(LAND);
+    expect(controller.session?.card.id).toBe('other');
+    expect(onCommit).not.toHaveBeenCalled();
     // The closing ring may still be animating out, but it is hidden from assistive tech.
     expect(screen.getAllByRole('menu')).toHaveLength(1);
     expect(screen.getAllByRole('menuitem').map((orb) => orb.getAttribute('aria-label')))
@@ -227,30 +230,32 @@ describe('RadialMenu', () => {
   });
 
   it('leaves focus alone when opened with takeFocus false, and Escape still cancels', async () => {
-    const { onCancel } = setup();
+    const { onCommit } = setup();
     const outside = screen.getByRole('button', { name: 'outside' });
     outside.focus();
     open(LAND, { takeFocus: false });
     expect(outside).toHaveFocus();
     fireEvent.keyDown(outside, { key: 'Escape' });
-    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(controller.session).toBeNull();
+    expect(onCommit).not.toHaveBeenCalled();
     await expectClosed();
     expect(outside).toHaveFocus();
   });
 
   it('cancels on Tab and lets focus move on', async () => {
-    const { onCancel } = setup();
+    const { onCommit } = setup();
     open();
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Tab' });
-    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(controller.session).toBeNull();
+    expect(onCommit).not.toHaveBeenCalled();
     await expectClosed();
   });
 
   it('stays open when the press moves focus back to the card', () => {
-    const { onCancel } = setup();
+    const { onCommit } = setup();
     open();
     act(() => screen.getByRole('button', { name: 'outside' }).focus());
-    expect(onCancel).not.toHaveBeenCalled();
+    expect(controller.session).not.toBeNull();
     expect(screen.getByRole('menu')).toBeInTheDocument();
   });
 
@@ -286,11 +291,11 @@ describe('RadialMenu', () => {
   });
 
   it('cancels on Enter with nothing highlighted', () => {
-    const { onCommit, onCancel } = setup();
+    const { onCommit } = setup();
     open();
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Enter' });
     expect(onCommit).not.toHaveBeenCalled();
-    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(controller.session).toBeNull();
   });
 
   it('commits an orb that is clicked', () => {
@@ -301,7 +306,7 @@ describe('RadialMenu', () => {
   });
 
   it('ignores move, commit and cancel while closed', () => {
-    const { onCommit, onCancel } = setup();
+    const { onCommit } = setup();
     act(() => {
       controller.move({ x: 0, y: 0 });
       controller.highlight(1);
@@ -310,7 +315,7 @@ describe('RadialMenu', () => {
       controller.cancel();
     });
     expect(onCommit).not.toHaveBeenCalled();
-    expect(onCancel).not.toHaveBeenCalled();
+    expect(controller.session).toBeNull();
   });
 
   it('gives focus back to where it was when the menu closes', async () => {
@@ -418,7 +423,7 @@ describe('RadialMenu pop-out', () => {
   });
 
   it('shows five chips and a "More" chip past six, and pages through them without sending anything', () => {
-    const { onCommit, onCancel } = setup();
+    const { onCommit } = setup();
     open({ id: 'creature', colors: [], abilities: abilities(12) });
     expect(chipTexts()).toEqual([...abilities(5), 'More']);
 
@@ -433,7 +438,7 @@ describe('RadialMenu pop-out', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'More' }));
     expect(chipTexts()).toEqual([...abilities(5), 'More']);
     expect(onCommit).not.toHaveBeenCalled();
-    expect(onCancel).not.toHaveBeenCalled();
+    expect(controller.session).not.toBeNull();
   });
 
   it('keeps round options when the chips page, and still commits a chip from a later page', () => {
@@ -457,12 +462,12 @@ describe('RadialMenu pop-out', () => {
   });
 
   it('cancels from the keyboard without sending anything, whichever option was highlighted', async () => {
-    const { onCommit, onCancel } = setup();
+    const { onCommit } = setup();
     open();
     act(() => controller.highlight(1));
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
     expect(onCommit).not.toHaveBeenCalled();
-    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(controller.session).toBeNull();
     await expectClosed();
   });
 
@@ -623,34 +628,34 @@ describe('RadialMenu follow-up steps', () => {
   });
 
   it('cancels everything on Escape mid-way and sends nothing', async () => {
-    const { send, onCancel } = stepped();
+    const { send } = stepped();
     open();
     click('Add W');
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
     await expectClosed();
-    expect(onCancel).toHaveBeenCalledExactlyOnceWith(LAND);
+    expect(controller.session).toBeNull();
     expect(send).not.toHaveBeenCalled();
   });
 
   it('cancels from the global Escape layer mid-way too', async () => {
-    const { send, onCancel } = stepped();
+    const { send } = stepped();
     open();
     click('Add W');
     fireEvent.keyDown(document.body, { key: 'Escape' });
     await expectClosed();
-    expect(onCancel).toHaveBeenCalledOnce();
+    expect(controller.session).toBeNull();
     expect(send).not.toHaveBeenCalled();
   });
 
   it('cancels mid-way when the card leaves the battlefield', async () => {
     let present = true;
-    const { send, onCancel } = stepped({ isCardPresent: () => present });
+    const { send } = stepped({ isCardPresent: () => present });
     open();
     click('Add W');
     present = false;
     act(() => controller.highlight(0));
     await expectClosed();
-    expect(onCancel).toHaveBeenCalledOnce();
+    expect(controller.session).toBeNull();
     expect(send).not.toHaveBeenCalled();
   });
 
