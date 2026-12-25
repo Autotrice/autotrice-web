@@ -44,6 +44,10 @@ function cardAt(target: EventTarget | null): CardHit | null {
   return card && element ? { card, element } : null;
 }
 
+/** True when none of the first source's options is about tapping the card (there may be none at all). */
+const noTapChoice = (card: RadialCardRef, { source, options, primaryCount }: ResolvedRadialSource) =>
+  options.slice(0, primaryCount).every((option) => source.asideFromTap?.(card, option));
+
 function rectOf(element: Element): RadialRect {
   const { left, top, width, height } = element.getBoundingClientRect();
   return { left, top, width, height };
@@ -409,7 +413,7 @@ export function useRadialGestures({
     if (!hit || !resolved) {
       return false;
     }
-    if (resolved.primaryCount > 0) {
+    if (!noTapChoice(hit.card, resolved)) {
       return true;
     }
     closeOwnMenu(hit.card);
@@ -449,9 +453,10 @@ export function useRadialGestures({
     if (!on || blocked?.() || menuTapRef.current) {
       return false;
     }
-    // Only abilities that do not tap the card: nothing to choose, so the tap never waits for the server's list.
+    // Nothing that taps the card (abilities that do not, an Undo): nothing to choose, so the tap never waits.
     const resolved = registry.resolve(card);
-    if (resolved?.primaryCount === 0 && resolved.deferred?.asksOnTap?.(card) === false) {
+    if (resolved && noTapChoice(card, resolved)
+      && (resolved.deferred ? resolved.deferred.asksOnTap?.(card) === false : resolved.primaryCount > 0)) {
       // Its own pop-out (opened by a click) goes: its Tap chip or its fallback would undo this tap.
       closeOwnMenu(card);
       return false;

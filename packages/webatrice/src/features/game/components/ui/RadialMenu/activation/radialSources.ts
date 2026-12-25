@@ -25,6 +25,11 @@ export interface RadialSource {
    * the menu instead of committing it (an undo).
    */
   confirmOption?: (option: RadialOption) => boolean;
+  /**
+   * True for an option that is no choice about tapping the card: when a card has only such options, a request to tap it
+   * (a double-click, a shortcut, a menu) taps it instead of opening the menu.
+   */
+  asideFromTap?: (card: RadialCardRef, option: RadialOption) => boolean;
 }
 
 /**

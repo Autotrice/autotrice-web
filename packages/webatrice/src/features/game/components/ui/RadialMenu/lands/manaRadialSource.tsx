@@ -47,9 +47,9 @@ export function createManaRadialSource({
         return null;
       }
       const offer = landRadialMana.step(card);
-      // Only while the card is still tapped: once it untaps, that mana is no longer this card's to take back, and a
-      // single-colour land goes back to tapping on one click.
-      if (!canUndo || !lastServerMana || lastServerMana.cardId !== card.id || !card.tapped) {
+      // Tapped or not: Ashnod's Altar never taps. `useLandTapMana` drops the record when a tapped card untaps, so a
+      // single-colour land still goes back to tapping on one click.
+      if (!canUndo || !lastServerMana || lastServerMana.cardId !== card.id) {
         return offer;
       }
       const undo: RadialOption = {
@@ -76,5 +76,7 @@ export function createManaRadialSource({
     },
     // An undo is never one stray click: a card whose only option is Undo still opens the menu.
     confirmOption: (option) => option.id === UNDO_MANA_OPTION_ID,
+    // Undo on an untapped card is not a way to tap it.
+    asideFromTap: (ref, option) => option.id === UNDO_MANA_OPTION_ID && !cardFor(ref)?.tapped,
   };
 }
