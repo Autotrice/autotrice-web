@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useStore } from 'react-redux';
 import { pointerWithin } from '@dnd-kit/core';
 import type { Collision, CollisionDetection, DragEndEvent, DragStartEvent } from '@dnd-kit/core';
@@ -15,7 +16,9 @@ import {
   isBattlefieldClick,
   isSeatDropZone,
   planSeatMove,
+  seatDragOwner,
   seatDropAccepts,
+  seatZoneName,
   type SeatDragSource,
   type SeatDropTarget,
 } from './seatDropPlan';
@@ -31,6 +34,8 @@ import {
   isSpellFace,
   supportsActiveFace,
 } from '../components/context-menus/CardContextMenu/castFaces';
+import { isPermanentSpellFront } from '../components/battlefield/Battlefield/cardPlacement';
+import { COMMAND_ZONE } from '../components/ui/GameBoardCell/useCommanderCommands';
 import { moveAsFace } from '../components/ui/GameBoardCell/useMoveCard';
 import type { ContextMenuItem } from '../components/context-menus/ContextMenu/ContextMenu';
 
@@ -38,7 +43,7 @@ export interface FaceChooser {
   items: ContextMenuItem[];
   anchor: { x: number; y: number };
   label: string;
-  /** Close without a choice: plays the front face. */
+  /** Close without a choice: plays the front face, or makes the move as it was dropped. */
   dismiss: () => void;
 }
 
@@ -49,9 +54,15 @@ export interface GameDnd {
   collisionDetection: CollisionDetection;
   activeSeatDrag: SeatDragSource | null;
   moveSeatCards: (source: SeatDragSource, target: SeatDropTarget, anchor?: { x: number; y: number }) => void;
-  /** Small popup listing the faces of a multi-face card just dropped from hand; null when none is pending. */
+  /**
+   * Small popup for a card just dropped: the faces of a multi-face card, or stack or battlefield for a permanent from
+   * the graveyard, exile or the command zone. Null when none is pending.
+   */
   faceChooser: FaceChooser | null;
 }
+
+/** Zones other than the hand a permanent can be cast from: a drop from there may be a cast or an effect. */
+const CAST_OR_PUT_ZONES: readonly string[] = [ZoneName.GRAVE, ZoneName.EXILE, COMMAND_ZONE];
 
 export interface UseGameDndArgs {
   gameId: number | undefined;
@@ -127,6 +138,7 @@ export function useGameDnd({
   clearSelection,
   moveCard,
 }: UseGameDndArgs): GameDnd {
+  const { t } = useTranslation();
   const webClient = useWebClient();
   const playToStack = usePreference('playToStack');
   const reportLibraryViewFailure = useLibraryViewFailure();
@@ -173,6 +185,27 @@ export function useGameDnd({
     [gameId, webClient, moveCard, judgeTarget],
   );
 
+  const openChooser = useCallback(
+    (label: string, anchor: { x: number; y: number }, choices: { label: string; run: () => void }[], onDismiss: () => void) => {
+      let settled = false;
+      const settle = (run: () => void) => {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        setFaceChooser(null);
+        run();
+      };
+      setFaceChooser({
+        label,
+        anchor,
+        dismiss: () => settle(onDismiss),
+        items: choices.map((choice) => ({ label: choice.label, onClick: () => settle(choice.run) })),
+      });
+    },
+    [],
+  );
+
   // A drop of one face-up hand card onto the stack or battlefield, or of a graveyard card onto the stack, offers its
   // faces when it has more than one castable face and the server honors active_face. Any failure, or a dismissed popup,
   // plays the front face.
@@ -202,24 +235,59 @@ export function useGameDnd({
       if (faces.length === 0) {
         return false;
       }
-      let settled = false;
-      const settle = (face?: { name: string; asSpell: boolean }) => {
-        if (settled) {
-          return;
-        }
-        settled = true;
-        setFaceChooser(null);
-        sendMove(source, face ? moveAsFace(params, { activeFace: face.name, asLand: false, asSpell: face.asSpell }) : params);
-      };
-      setFaceChooser({
-        label: name,
+      openChooser(
+        name,
         anchor,
-        dismiss: () => settle(),
-        items: faces.map((face) => ({ label: face.name, onClick: () => settle(face) })),
-      });
+        faces.map((face) => ({
+          label: face.name,
+          run: () => sendMove(source, moveAsFace(params, { activeFace: face.name, asLand: false, asSpell: face.asSpell })),
+        })),
+        () => sendMove(source, params),
+      );
       return true;
     },
-    [store, gameId, sendMove],
+    [store, gameId, sendMove, openChooser],
+  );
+
+  // Whether one of a player's own permanents dropped from the graveyard, exile or the command zone onto their
+  // battlefield is a cast or put there by an effect can't be told from the drop, so both are offered. A cast takes the
+  // stack, where the others can respond (autotrice#1731). A failed lookup or a dismissed popup keeps the drop.
+  const offerStack = useCallback(
+    async (source: SeatDragSource, params: MoveCardParams, anchor: { x: number; y: number }): Promise<boolean> => {
+      const zoneName = seatZoneName(source.zone);
+      const cardId = faceChoiceCardId(params, zoneName, [ZoneName.TABLE]);
+      const card = cardId == null || !gameId
+        ? undefined
+        : games.Selectors.getZone(store.getState(), gameId, params.startPlayerId, zoneName)?.byId[cardId];
+      if (!card?.name || card.faceDown) {
+        return false;
+      }
+      const meta = await lookupCard(card.name).catch(() => undefined);
+      const [toStack] = planSeatMove(source, { zone: 'stack', index: -1 });
+      if (!toStack || !isPermanentSpellFront(meta?.faces?.[0]?.typeLine || meta?.typeLine)) {
+        return false;
+      }
+      const cast = () => {
+        if (source.zone !== 'graveyard') {
+          sendMove(source, toStack);
+          return;
+        }
+        void offerFaces(source, toStack, anchor).then((offered) => {
+          if (!offered) {
+            sendMove(source, toStack);
+          }
+        });
+      };
+      const put = () => sendMove(source, params);
+      openChooser(
+        card.name,
+        anchor,
+        [{ label: t('ZoneStack.castCommander'), run: cast }, { label: t('ZoneStack.commanderToBattlefield'), run: put }],
+        put,
+      );
+      return true;
+    },
+    [store, gameId, sendMove, offerFaces, openChooser, t],
   );
 
   const moveSeatCards = useCallback(
@@ -246,9 +314,16 @@ export function useGameDnd({
         }
         const plan = planSeatMove(source, target, { judge: isJudge, playToStack });
         const mayChooseFace = source.zone === 'hand' || (source.zone === 'graveyard' && target.zone === 'stack');
-        const single = anchor && mayChooseFace && plan.length === 1 ? plan[0] : undefined;
+        const mayCast = playToStack
+          && target.zone === 'battlefield'
+          && target.playerId === source.seatPlayerId
+          && seatDragOwner(source) === source.seatPlayerId
+          && source.lenderPlayerId == null
+          && judgeTarget(source.seatPlayerId) == null
+          && CAST_OR_PUT_ZONES.includes(seatZoneName(source.zone));
+        const single = anchor && (mayChooseFace || mayCast) && plan.length === 1 ? plan[0] : undefined;
         if (single) {
-          void offerFaces(source, single, anchor).then((offered) => {
+          void (mayCast ? offerStack : offerFaces)(source, single, anchor).then((offered) => {
             if (!offered) {
               sendMove(source, single);
             }
@@ -268,6 +343,8 @@ export function useGameDnd({
       isJudge,
       playToStack,
       offerFaces,
+      offerStack,
+      judgeTarget,
       sendMove,
       store,
       webClient,
