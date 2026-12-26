@@ -139,7 +139,24 @@ afterEach(() => {
 describe('PileCardMenu', () => {
   it('offers the zone-view card menu: arrow, clone, select all / column', () => {
     renderMenu();
-    expect(menuLabels(openMenus()[0])).toEqual(['Draw arrow...', 'Clone', 'Select All', 'Select Column']);
+    expect(menuLabels(openMenus()[0])).toEqual(['Draw arrow...', 'Clone', 'Copy', 'Select All', 'Select Column']);
+  });
+
+  it('copies a changed card with its printed values only, and a face-down one namelessly', () => {
+    const cards = [
+      makeCard({ id: 42, name: 'Bear', providerId: 'art', pt: '9/9', annotation: 'note' }),
+      makeCard({ id: 43, name: 'Hidden Morph', providerId: 'secret', faceDown: true }),
+    ];
+    const spec: SeatGameSpec = { localPlayerId: 1, seats: [{ playerId: 1, exile: cards }, { playerId: 2 }] };
+    for (const [cardId, sent] of [
+      ['42', { cardName: 'Bear', cardProviderId: 'art', pt: '', annotation: '' }],
+      ['43', { cardName: '', cardProviderId: '', pt: '2/2', annotation: '', faceDown: true }],
+    ] as const) {
+      const { game, unmount } = renderMenu({ spec, zone: ZoneName.EXILE, cardId });
+      chooseMenuPath('Copy');
+      expect(game.createToken).toHaveBeenCalledExactlyOnceWith(1, expect.objectContaining(sent));
+      unmount();
+    }
   });
 
   it('clones the clicked card onto the own battlefield', () => {

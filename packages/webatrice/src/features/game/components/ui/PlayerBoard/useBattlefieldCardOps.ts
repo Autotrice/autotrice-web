@@ -16,9 +16,9 @@ import {
   counterStepEntries,
   counterValue,
   currentPT,
-  faceDownCloneSource,
   incrementAllCounterEntries,
   ownCardsOf,
+  printedCopySource,
   ptDeltaEntries,
   resetPTEntries,
   resolveTargets,
@@ -227,23 +227,9 @@ export function useBattlefieldCardOps({
           }
         }),
         copy: () => shownCards.forEach((c) => {
-          if (!Number.isFinite(Number(c.id))) {
-            return;
+          if (Number.isFinite(Number(c.id))) {
+            cardCommands.clone(printedCopySource(c, (name) => cardMetaByName.get(name), c.slot.row));
           }
-          if (c.faceDown) {
-            // A copy of a face-down permanent is a nameless face-down 2/2; never send the hidden card.
-            cardCommands.clone(faceDownCloneSource(c.slot.row));
-            return;
-          }
-          const meta = cardMetaByName.get(c.name);
-          cardCommands.clone({
-            name: c.name,
-            providerId: c.scryfallId,
-            color: meta?.colors?.join('') ?? '',
-            pt: meta?.pt ?? '',
-            annotation: '',
-            y: c.slot.row,
-          });
         }),
         move: (to) => moveSelectedCards(zoneCommands.moveCards, ZoneName.TABLE, targetCards, to, (name) => cardMetaByName.get(name)),
         promptMoveXFromTop: () => {

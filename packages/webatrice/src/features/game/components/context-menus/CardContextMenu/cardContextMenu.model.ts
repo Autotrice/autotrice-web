@@ -256,7 +256,9 @@ export function buildCardContextMenu(args: BuildCardContextMenuArgs): ContextMen
       : []),
     { divider: true },
     { label: args.t('CardMenu.clone'), ...args.menuShortcut('game.cloneCard'), onClick: args.onClone },
-    ...(args.onCopy ? [{ label: args.t('CardMenu.copy'), onClick: args.onCopy } as ContextMenuItem] : []),
+    ...(args.onCopy ? [{
+      label: args.t('CardMenu.copy'), ...args.menuShortcut('game.copyCard'), onClick: args.onCopy,
+    } as ContextMenuItem] : []),
     {
       label: args.t('CardMenu.moveTo'),
       submenu: [
@@ -401,7 +403,9 @@ export function buildOpponentCardMenu(args: BuildOpponentCardMenuArgs): ContextM
       : []),
     { label: args.t('CardMenu.drawArrow'), ...args.menuShortcut('game.drawArrow'), onClick: args.onDrawArrow },
     { label: args.t('CardMenu.clone'), ...args.menuShortcut('game.cloneCard'), onClick: args.onClone },
-    ...(args.onCopy ? [{ label: args.t('CardMenu.copy'), onClick: args.onCopy } as ContextMenuItem] : []),
+    ...(args.onCopy ? [{
+      label: args.t('CardMenu.copy'), ...args.menuShortcut('game.copyCard'), onClick: args.onCopy,
+    } as ContextMenuItem] : []),
     { divider: true },
     {
       label: args.t('CardMenu.reduceLifeByPower'),

@@ -242,6 +242,7 @@ describe('seat shortcut actions, with Ogre and the face-down Morph selected', ()
         ['createToken', faceDownClone()],
       ],
     },
+    'game.copyCard': { wire: [['createToken', clone('Ogre', '')], ['createToken', faceDownClone()]] },
     'game.revealSelectedToAll': {},
     'game.tapCard': {
       wire: [

@@ -22,7 +22,7 @@ const renderMenu = (playerId: number, cardId: number, spec: SeatGameSpec = SPEC)
 describe('StackCardMenu', () => {
   it('gives the owner desktop\'s stack menu, and moving a card sends it', () => {
     const { game } = renderMenu(1, 50);
-    expect(menuLabels(openMenus()[0]).slice(0, 3)).toEqual(['Play', 'Play Face Down', 'Clone']);
+    expect(menuLabels(openMenus()[0]).slice(0, 4)).toEqual(['Play', 'Play Face Down', 'Clone', 'Copy']);
     chooseMenuPath('Move to', 'Graveyard');
     expect(vi.mocked(game.moveCard).mock.calls[0][1]).toMatchObject({
       startZone: ZoneName.STACK,
@@ -61,6 +61,7 @@ describe('StackCardMenu', () => {
     };
     const { game } = renderMenu(1, 70, spec);
     expect(menuLabels(openMenus()[0])[0]).toBe('Resolve');
+    expect(menuLabels(openMenus()[0])).not.toContain('Copy');
     chooseMenuPath('Resolve');
     expect(game.resolveCard).toHaveBeenCalledWith(1, { cardId: 70 }, expect.anything());
   });
@@ -77,9 +78,21 @@ describe('StackCardMenu', () => {
 
   it('gives another player\'s stack card only the viewer\'s items', () => {
     renderMenu(2, 51);
-    expect(menuLabels(openMenus()[0])).toEqual(['Draw arrow...', 'Clone', 'Select All']);
+    expect(menuLabels(openMenus()[0])).toEqual(['Draw arrow...', 'Clone', 'Copy', 'Select All']);
   });
-  it.each([1, 2])('clones a face-down spell on seat %i\'s stack as a nameless face-down 2/2 (#644)', (playerId) => {
+  it.each([1, 2])('copies a spell on seat %i\'s stack without its annotation or changed P/T', (playerId) => {
+    const stack = [makeCard({ id: 54, name: 'Bear', providerId: 'art', pt: '9/9', annotation: 'note' })];
+    const seats = [1, 2].map((id) => ({ playerId: id, stack: id === playerId ? stack : [] }));
+    const { game } = renderMenu(playerId, 54, { localPlayerId: 1, seats });
+    chooseMenuPath('Copy');
+    expect(game.createToken).toHaveBeenCalledExactlyOnceWith(1, expect.objectContaining({
+      cardName: 'Bear', cardProviderId: 'art', pt: '', annotation: '',
+    }));
+  });
+
+  it.each([
+    [1, 'Clone'], [2, 'Clone'], [1, 'Copy'], [2, 'Copy'],
+  ])('on a face-down spell of seat %i, %s makes a nameless face-down 2/2 (#644)', (playerId, item) => {
     const spec: SeatGameSpec = {
       localPlayerId: 1,
       seats: [
@@ -88,7 +101,7 @@ describe('StackCardMenu', () => {
       ],
     };
     const { game } = renderMenu(playerId, playerId === 1 ? 52 : 53, spec);
-    chooseMenuPath('Clone');
+    chooseMenuPath(item);
     expect(game.createToken).toHaveBeenCalledExactlyOnceWith(1, expect.objectContaining({
       cardName: '', cardProviderId: '', pt: '2/2', faceDown: true,
     }));
