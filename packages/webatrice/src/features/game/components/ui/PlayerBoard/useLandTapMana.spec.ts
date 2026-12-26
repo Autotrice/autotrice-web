@@ -841,6 +841,33 @@ describe('useLandTapMana', () => {
       expect(counterCommands.increment).not.toHaveBeenCalled();
     });
 
+    it('sends a Signet to the server, which pays its {1}, instead of only tapping it (autotrice#4161)', () => {
+      const signet: SeatCardMeta = { typeLine: 'Artifact', text: '{1}, {T}: Add {B}{R}.' };
+      const server = makeServer();
+      const counterCommands = makeCounterCommands();
+      const { result } = renderHook(() => useLandTapMana({
+        isSelf: true,
+        manaCounters: MANA_COUNTERS,
+        counterCommands,
+        landManaContext: { cardMetaByName: new Map(cardMetaByName).set('Rakdos Signet', signet), ownBattlefield: [] },
+        serverMana: server,
+      }));
+      let claimed: readonly string[] = [];
+      act(() => {
+        claimed = result.current.onTapCards([makeCard('41', 'Rakdos Signet')]);
+      });
+      expect(claimed).toEqual(['41']);
+      expect(server.tapForMana).toHaveBeenCalledTimes(1);
+      expect(server.tapForMana).toHaveBeenCalledWith(41, -1, undefined, expect.any(Function));
+
+      const onResult = server.tapForMana.mock.calls[0][3] as Parameters<ServerManaCommands['tapForMana']>[3];
+      act(() => onResult({ status: 'needsChoice', abilityIndex: 0, options: [], amount: 2, spendOptions: ['U', 'G'] }));
+      act(() => result.current.chooseSpend('G'));
+      expect(server.tapForMana).toHaveBeenLastCalledWith(41, 0, undefined, expect.any(Function), undefined, undefined, 'G');
+      expect(server.tapByHand).not.toHaveBeenCalled();
+      expect(counterCommands.increment).not.toHaveBeenCalled();
+    });
+
     it('sends a card without client text to the server when the server says it makes mana (Treasure Token)', () => {
       const server = makeServer();
       const { result } = renderHook(() => useLandTapMana({

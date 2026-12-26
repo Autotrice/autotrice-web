@@ -5,6 +5,7 @@ import { isOwnBoardCard } from '../../../utils/boardCardKey';
 import { shownFaceName } from '../../context-menus/CardContextMenu/castFaces';
 import {
   resolveLandTapSideEffect,
+  hasPaidTapManaAbility,
   hasSacrificeManaAbility,
   hasSelfSacrificeManaAbility,
   hasUnmodelledTapMana,
@@ -735,6 +736,8 @@ export function useLandTapMana({
           || hasSacrificeManaAbility(card, meta)
           // Treasure, Lotus Petal: the ability sacrifices the card itself (cockatrice-commander#1199).
           || hasSelfSacrificeManaAbility(card, meta)
+          // Signets, Cabal Coffers: the ability's own mana cost is paid on the server (autotrice#4161).
+          || hasPaidTapManaAbility(card, meta)
           // No text on the client, but the server's card support lists a mana ability.
           || !!serverManaSources?.has(card.name));
     },
