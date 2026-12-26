@@ -594,9 +594,8 @@ describe('useGameDnd', () => {
         mockLookupCard.mockResolvedValue(BEAR);
         const { result, moveCard } = setupZone(ZoneName.GRAVE);
         move(result, 'graveyard', battlefield(), { cards: [{ id: '5' }, { id: '6' }] });
-        expect(moveCard).toHaveBeenCalledTimes(1);
-        move(result, 'graveyard', battlefield(1)); // refused, as before
-        expect(moveCard).toHaveBeenCalledTimes(1);
+        move(result, 'graveyard', battlefield(1));
+        expect(moveCard).toHaveBeenCalledTimes(2);
 
         const judge = setupZone(ZoneName.GRAVE, { name: 'Bear' }, (owner) => owner);
         const webClient = mockUseWebClient.mock.results.at(-1)!.value as ReturnType<typeof makeWebClient>;

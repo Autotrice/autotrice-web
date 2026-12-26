@@ -327,6 +327,7 @@ export function useGameDnd({
         const plan = planSeatMove(source, target, { judge: isJudge, playToStack });
         const mayChooseFace = source.zone === 'hand' || (source.zone === 'graveyard' && target.zone === 'stack');
         const mayCast = playToStack
+          && source.cards.length === 1
           && target.zone === 'battlefield'
           && target.playerId === source.seatPlayerId
           && seatDragOwner(source) === source.seatPlayerId
