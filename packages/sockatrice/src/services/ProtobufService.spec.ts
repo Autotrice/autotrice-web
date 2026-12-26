@@ -497,7 +497,6 @@ describe('ProtobufService', () => {
       ['rewind vote', Generated.Command_RewindVote_ext, {}],
       ['shortcut proposal', Generated.Command_ProposeShortcut_ext, {}],
       ['shortcut stop', Generated.Command_StopShortcut_ext, {}],
-      ['hand size hold', Generated.Command_KeepHandSize_ext, {}],
       ['phase stops', Generated.Command_SetPhaseStops_ext, {}],
       ['playmat', Generated.Command_SetPlaymat_ext, {}],
       ['freeform flag', Generated.Command_SetFreeformBattlefield_ext, {}],
@@ -513,6 +512,14 @@ describe('ProtobufService', () => {
       send(service, ext, value, { onError });
       expect(toBinary).not.toHaveBeenCalled();
       expect(onError).toHaveBeenCalledWith(-1, expect.any(Object), CommandFailure.NotSent);
+    });
+
+    // The controlled turn's cleanup waits for it, so the server takes it from the controller (Autotrice/autotrice#3770).
+    it('sends the hand size hold answer as the controlled seat', () => {
+      const service = controlling();
+      send(service, Generated.Command_KeepHandSize_ext);
+      expect(toBinary).toHaveBeenCalled();
+      expect(sentActing()).toBe(2);
     });
 
     it('sends those commands again once acting as the own seat', () => {

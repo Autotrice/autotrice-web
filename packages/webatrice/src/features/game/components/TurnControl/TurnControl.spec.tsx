@@ -7,10 +7,12 @@ import { createMockWebClient, renderWithProviders } from '../../../../__test-uti
 import { buildSeatGameState, renderSeatHook, type SeatGameSpec } from '../../__test-utils__/seatFixtures';
 import { useGameAccess } from '../../hooks/useGameAccess';
 import { useGameAffordances } from '../../hooks/useGameAffordances';
+import { useHandSizeHoldGuard } from '../../hooks/useHandSizeHoldGuard';
 import { useGameBoardLayout } from '../../hooks/useGameBoardLayout';
 import MatchStatus from '../TurnBar/MatchStatus';
 import TurnBar from '../TurnBar/TurnBar';
 import { GameIdProvider } from '../ui/GameIdContext';
+import HandSizeHoldDialog from '../ui/PlayerBoard/HandSizeHoldDialog';
 import TurnControlBadge from './TurnControlBadge';
 
 // Turn control (CR 722). Seat 1 is Alice, seat 2 is Bob; it is always Bob's or Alice's turn under the other's control.
@@ -146,5 +148,50 @@ describe('what stays the user\'s own choice (CR 722.5)', () => {
       </>,
     );
     expect(screen.getAllByTestId('turn-control-badge')).toHaveLength(1);
+  });
+});
+
+describe('the hand size hold of a controlled turn', () => {
+  function PassButton({ onPass }: { onPass: (blocked: boolean) => void }) {
+    const blocked = useHandSizeHoldGuard(1);
+    return <button type="button" onClick={() => onPass(blocked())}>pass</button>;
+  }
+
+  function renderHold(spec: SeatGameSpec, mutate: (state: ReturnType<typeof buildSeatGameState>) => void, held: number) {
+    const preloadedState = buildSeatGameState(spec);
+    mutate(preloadedState);
+    const game = preloadedState.games.games[1];
+    game.started = true;
+    game.players[held].zones.hand.cardCount = 9;
+    game.handSizeAlert = { playerId: held, count: 9, limit: 7, timeReceived: 1000 };
+    const webClient = createMockWebClient();
+    const onPass = vi.fn();
+    renderWithProviders(
+      <GameIdProvider value={1}>
+        <HandSizeHoldDialog />
+        <PassButton onPass={onPass} />
+      </GameIdProvider>,
+      { preloadedState, webClient: webClient as never },
+    );
+    return { game: webClient.request.game, onPass };
+  }
+
+  it('lets the controller keep the controlled player\'s hand', () => {
+    const { game } = renderHold(controlling, asController, 2);
+    fireEvent.click(screen.getByTestId('hand-size-hold-keep'));
+    expect(game.keepHandSize).toHaveBeenCalledWith(1, expect.anything());
+  });
+
+  it('brings the minimised pop-up back when the controller tries to pass', () => {
+    const { onPass } = renderHold(controlling, asController, 2);
+    fireEvent.click(screen.getByRole('button', { name: 'MinimisablePopup.viewBoard' }));
+    fireEvent.click(screen.getByRole('button', { name: 'pass' }));
+    expect(onPass).toHaveBeenCalledWith(true);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('asks the controlled player nothing', () => {
+    renderHold(controlled, asControlled, 1);
+    expect(screen.queryByTestId('hand-size-hold-dialog')).toBeNull();
   });
 });
