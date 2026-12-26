@@ -5,6 +5,7 @@ import {
   counterStepEntries,
   currentPT,
   incrementAllCounterEntries,
+  printedCopySource,
   ptDeltaEntries,
   resetPTEntries,
   resolveTargets,
@@ -143,6 +144,30 @@ describe('totalPower', () => {
     ['counts a non-numeric power as 0', [bf('9', { pt: '*/*' })], 0],
   ])('%s', (_, cards, total) => {
     expect(totalPower(cards)).toBe(total);
+  });
+});
+
+describe('printedCopySource', () => {
+  const printed = (name: string) =>
+    ({ 'Card 3': { colors: ['W', 'U'], pt: '1/1' }, Bear: { colors: ['G'], pt: '2/2', scryfallId: 'bear' } })[name];
+
+  it('uses the printed colours and P/T, never what changed on the table', () => {
+    const changed = bf('3', { pt: '9/9', color: 'r', annotation: 'x', counters: [{ id: 0, value: 2 }], tokenScript: 'w_1_1_x' });
+    expect(printedCopySource(changed, printed, 2)).toEqual({
+      name: 'Card 3', providerId: 'p3', color: 'WU', pt: '1/1', annotation: '', y: 2, tokenScript: 'w_1_1_x',
+    });
+  });
+
+  it('copies the original of a permanent that is itself a copy (CR 707.3)', () => {
+    expect(printedCopySource(bf('3', { copyOf: 'Bear', tokenScript: 'w_1_1_x' }), printed)).toEqual({
+      name: 'Bear', providerId: 'bear', color: 'G', pt: '2/2', annotation: '', y: 0,
+    });
+  });
+
+  it('never sends what a face-down card is', () => {
+    expect(printedCopySource(bf('3', { faceDown: true, copyOf: 'Bear', tokenScript: 'w_1_1_x' }), printed, 1)).toEqual({
+      name: '', providerId: '', color: '', pt: '2/2', annotation: '', y: 1, faceDown: true,
+    });
   });
 });
 

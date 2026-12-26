@@ -1730,6 +1730,7 @@
       "game.flipCard": "Flip card face-down",
       "game.unattachCard": "Unattach card",
       "game.cloneCard": "Clone card",
+      "game.copyCard": "Copy card (printed values only)",
       "game.revealSelectedToAll": "Reveal selected cards to all players",
       "game.hideRevealedCard": "Hide revealed card",
       "game.sayMacro1": "Say message macro 1",
