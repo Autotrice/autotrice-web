@@ -11,7 +11,7 @@ import { isTargetingStackLocked, useIsTargetingStackLocked } from '../../../hook
 import { makeCardKey } from '../../../utils/CardRegistry/CardRegistryContext';
 import { useActivateAbilityCommands } from '../../ui/GameBoardCell/useActivateAbilityCommands';
 import { useGameId } from '../../ui/GameIdContext';
-import { useGameReadOnly } from '../../ui/GameReadOnlyContext';
+import { useGameActionsLocked } from '../../ui/GameReadOnlyContext';
 import { faceDownCloneSource } from '../../ui/PlayerBoard/battlefieldSelectionOps';
 import { usePlayerSeatContext } from '../../ui/PlayerBoard/PlayerSeatContext';
 import { graveCastFaceNames, supportsActiveFace } from '../CardContextMenu/castFaces';
@@ -47,7 +47,7 @@ export default function PileCardMenu() {
     zones,
   } = usePlayerSeatContext();
   const gameId = useGameId();
-  const readOnly = useGameReadOnly();
+  const readOnly = useGameActionsLocked();
   const targetingLocked = useIsTargetingStackLocked(gameId);
   const pushToast = usePushToast();
   const activateAbilityCommands = useActivateAbilityCommands(gameId);

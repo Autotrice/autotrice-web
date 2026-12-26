@@ -10,8 +10,9 @@ import { useWebClient } from '@autotrice/data/react';
 
 import { useLocalIdentity } from '../../hooks/useLocalIdentity';
 import { useTestPlayers } from '../../hooks/useTestPlayers';
+import { useTurnControl } from '../../hooks/useTurnControl';
 import { useGameId } from '../../components/ui/GameIdContext';
-import { useGameReadOnly } from '../../components/ui/GameReadOnlyContext';
+import { useGameActionsLocked } from '../../components/ui/GameReadOnlyContext';
 
 interface PromptResponseResult { onAccepted?: () => void; onRefused?: (responseCode: number) => void }
 
@@ -32,7 +33,7 @@ export function useServerPrompt() {
   const { t } = useTranslation();
   const gameId = useGameId();
   const webClient = useWebClient();
-  const readOnly = useGameReadOnly();
+  const readOnly = useGameActionsLocked();
   const { localPlayerId, isJudge } = useLocalIdentity();
   const state = useAppSelector((s) => (gameId != null ? games.Selectors.getServerPrompt(s, gameId) : undefined));
   const rawPrompt = state?.prompt;
@@ -42,8 +43,10 @@ export function useServerPrompt() {
   // Admin test players (Autotrice/autotrice#2325): the admin answers for every test player they control, whichever
   // seat they act as at the moment, and the answer is sent as that test player.
   const { controls: controlsTestPlayer, actingPlayerId, ownPlayerId } = useTestPlayers(gameId);
+  // Likewise for the player whose turn the user controls (CR 722), from either seat.
+  const { controlledPlayerId } = useTurnControl(gameId);
   const mine = (playerId: number) => (localPlayerId != null && playerId === localPlayerId)
-    || (ownPlayerId != null && playerId === ownPlayerId) || controlsTestPlayer(playerId);
+    || (ownPlayerId != null && playerId === ownPlayerId) || playerId === controlledPlayerId || controlsTestPlayer(playerId);
   const isResponder = prompt != null && mine(prompt.responderPlayerId);
   const isCaster = prompt != null && mine(prompt.casterPlayerId);
   // The seat the answer or cancel is sent as: the responder or caster when it is one of the user's, else the own seat.

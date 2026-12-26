@@ -9,7 +9,7 @@ import { cx } from '@app/utils';
 import { useLocalIdentity } from '../../hooks/useLocalIdentity';
 import { useUndoResolveCommand } from '../ui/GameBoardCell/useCommanderCommands';
 import { useGameId } from '../ui/GameIdContext';
-import { useGameReadOnly } from '../ui/GameReadOnlyContext';
+import { useGameActionsLocked } from '../ui/GameReadOnlyContext';
 import { GAME_FOCUS_RING } from '../ui/focusRing';
 
 /** How long the undo chip stays after a resolve, and how much of that is the fade-out. */
@@ -26,7 +26,7 @@ const UNDO_MIN_RESUME_MS = 2000;
 export default function UndoResolveBanner({ inline = false }: { inline?: boolean }) {
   const { t } = useTranslation();
   const gameId = useGameId();
-  const readOnly = useGameReadOnly();
+  const readOnly = useGameActionsLocked();
   const { localPlayerId, isSpectator, isJudge } = useLocalIdentity();
   const undoResolve = useUndoResolveCommand();
   const dispatch = useAppDispatch();

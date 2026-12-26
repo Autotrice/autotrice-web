@@ -7,7 +7,10 @@ export interface TestPlayerCommandCallbacks {
   onFailure?: (responseCode: number) => void;
 }
 
-/** Command port for admin test players (Autotrice/autotrice#2325): add, remove, and pick the seat to act as. */
+/**
+ * Command port for admin test players (Autotrice/autotrice#2325): add, remove, and pick the seat to act as. The seat pick
+ * also serves turn control (CR 722).
+ */
 export function useTestPlayerCommands(gameId: number | undefined) {
   const webClient = useWebClient();
   return useMemo(() => ({
@@ -29,7 +32,7 @@ export function useTestPlayerCommands(gameId: number | undefined) {
         onFailure: (responseCode) => callbacks?.onFailure?.(responseCode),
       });
     },
-    // A test player's id acts as it; undefined acts as the own seat.
+    // A test player's (or controlled player's) id acts as it; undefined acts as the own seat.
     setActingPlayer: (playerId: number | undefined) => {
       if (gameId != null) {
         webClient.request.game.setActingPlayer(gameId, playerId);

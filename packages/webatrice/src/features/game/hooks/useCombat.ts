@@ -15,7 +15,7 @@ import {
   type CombatCommands,
 } from '../components/ui/GameBoardCell/useCombatCommands';
 import { useGameId } from '../components/ui/GameIdContext';
-import { useGameReadOnly } from '../components/ui/GameReadOnlyContext';
+import { useGameActionsLocked } from '../components/ui/GameReadOnlyContext';
 
 export interface CombatOpponent {
   id: number;
@@ -111,7 +111,7 @@ export interface UseCombatOptions {
 
 export function useCombat(options: UseCombatOptions = {}): CombatApi {
   const contextGameId = useGameId();
-  const contextReadOnly = useGameReadOnly();
+  const contextReadOnly = useGameActionsLocked(options.gameId);
   const gameId = options.gameId ?? contextGameId;
   const readOnly = options.readOnly ?? contextReadOnly;
   const commands = useCombatCommands(gameId);

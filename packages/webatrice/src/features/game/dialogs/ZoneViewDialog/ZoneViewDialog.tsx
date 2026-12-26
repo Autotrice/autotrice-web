@@ -11,7 +11,7 @@ import { useAppSelector } from '@app/store';
 
 import { graveCastFaceNames, supportsActiveFace } from '../../components/context-menus/CardContextMenu/castFaces';
 import { useCanActFor } from '../../components/ui/CardVisualStateContext';
-import { useGameReadOnly } from '../../components/ui/GameReadOnlyContext';
+import { useGameActionsLocked } from '../../components/ui/GameReadOnlyContext';
 import { useManaCastGate } from '../../components/ui/ManaCastGateContext';
 import { useGameDialogsContext } from '../../components/ui/GameDialogsContext';
 import { useGameId } from '../../components/ui/GameIdContext';
@@ -70,7 +70,7 @@ const CARD_MENU_KIND: Partial<Record<string, 'pile' | 'zoneView'>> = {
 
 function ZoneViewDialog({ view, handleClose }: ZoneViewDialogProps) {
   const { t } = useTranslation();
-  const readOnly = useGameReadOnly();
+  const readOnly = useGameActionsLocked();
   const gameId = useGameId();
   const targetingLocked = useIsTargetingStackLocked(gameId);
   const { playerId, zoneName } = view;

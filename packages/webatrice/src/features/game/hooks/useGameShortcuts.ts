@@ -19,6 +19,7 @@ import { useGameCommandFailure } from './useGameCommandFailure';
 import { useHandSizeHoldGuard } from './useHandSizeHoldGuard';
 import { SAY_MACRO_ACTIONS } from '../components/battlefield/Battlefield/sayMenu';
 import { ROTATE_CLOCKWISE, ROTATE_COUNTERCLOCKWISE, type RotationStep } from './useGameBoardLayout';
+import { useGameActionsLocked } from '../components/ui/GameReadOnlyContext';
 
 interface UseGameShortcutsArgs {
   gameId: number | undefined;
@@ -71,6 +72,9 @@ export function useGameShortcuts({
     canConcede,
   } = useGameAffordances(gameId);
   const inGame = hasLiveGame && isStarted;
+  // A player whose turn another controls may still concede and leave, but act on nothing else (CR 722).
+  const locked = useGameActionsLocked(gameId);
+  const canPlay = inGame && !locked;
   const { handlePhaseClick, handleReverseTurn } = usePhaseBar(gameId);
   const passBlockedByHandSizeHold = useHandSizeHoldGuard(gameId);
   const nextPhaseAction = useNextPhaseAction(gameId);
@@ -92,7 +96,7 @@ export function useGameShortcuts({
         attrValue: '0',
       });
     },
-    { scope: ShortcutScope.GAME, enabled: inGame },
+    { scope: ShortcutScope.GAME, enabled: canPlay },
   );
 
   useShortcut(
@@ -124,7 +128,7 @@ export function useGameShortcuts({
         },
       });
     },
-    { scope: ShortcutScope.GAME, enabled: inGame },
+    { scope: ShortcutScope.GAME, enabled: canPlay },
   );
 
   useShortcut(
@@ -135,7 +139,7 @@ export function useGameShortcuts({
       }
       webClient.request.game.nextTurn(gameId);
     },
-    { scope: ShortcutScope.GAME, enabled: inGame },
+    { scope: ShortcutScope.GAME, enabled: canPlay },
   );
 
   useShortcut(
@@ -163,7 +167,7 @@ export function useGameShortcuts({
         onSuccess: () => pushToast(t('Game.toast.shuffled'), { severity: 'info' }),
       });
     },
-    { scope: ShortcutScope.GAME, enabled: inGame },
+    { scope: ShortcutScope.GAME, enabled: canPlay },
   );
 
   useShortcut(
@@ -173,7 +177,7 @@ export function useGameShortcuts({
         handlePhaseClick(nextPhase(game.activePhase));
       }
     },
-    { scope: ShortcutScope.GAME, enabled: inGame },
+    { scope: ShortcutScope.GAME, enabled: canPlay },
   );
 
   useShortcut(
@@ -183,15 +187,15 @@ export function useGameShortcuts({
         handlePhaseClick(previousPhase(game.activePhase));
       }
     },
-    { scope: ShortcutScope.GAME, enabled: inGame },
+    { scope: ShortcutScope.GAME, enabled: canPlay },
   );
 
-  useShortcut('game.nextPhaseAction', nextPhaseAction.run, { scope: ShortcutScope.GAME, enabled: inGame });
+  useShortcut('game.nextPhaseAction', nextPhaseAction.run, { scope: ShortcutScope.GAME, enabled: canPlay });
 
   useShortcutGroup(
     PHASE_SHORTCUT_ACTIONS,
     (_actionId, _event, phase) => handlePhaseClick(phase),
-    { scope: ShortcutScope.GAME, enabled: inGame },
+    { scope: ShortcutScope.GAME, enabled: canPlay },
   );
 
   useShortcut('game.rotateViewCW', () => onRotateView(ROTATE_CLOCKWISE), { scope: ShortcutScope.GAME, enabled: hasLiveGame });
@@ -200,7 +204,7 @@ export function useGameShortcuts({
     enabled: hasLiveGame,
   });
 
-  useShortcut('game.reverseTurn', handleReverseTurn, { scope: ShortcutScope.GAME, enabled: inGame });
+  useShortcut('game.reverseTurn', handleReverseTurn, { scope: ShortcutScope.GAME, enabled: canPlay });
 
   // Drawing utilities — dialog-based, so we only gate on participation
   // rather than active player.
@@ -212,7 +216,7 @@ export function useGameShortcuts({
       }
       onRequestDrawMultiple();
     },
-    { scope: ShortcutScope.GAME, enabled: inGame },
+    { scope: ShortcutScope.GAME, enabled: canPlay },
   );
 
   useShortcut(
@@ -223,7 +227,7 @@ export function useGameShortcuts({
       }
       onRequestUndoDraw();
     },
-    { scope: ShortcutScope.GAME, enabled: inGame },
+    { scope: ShortcutScope.GAME, enabled: canPlay },
   );
 
   // Roll die — opens the roll-die dialog. Participation gate: spectators
@@ -236,7 +240,7 @@ export function useGameShortcuts({
       }
       onRequestRollDie();
     },
-    { scope: ShortcutScope.GAME, enabled: inGame && isParticipant },
+    { scope: ShortcutScope.GAME, enabled: canPlay && isParticipant },
   );
 
   // Leave game — mirrors Cockatrice's Ctrl+Q. Opens the confirm dialog
@@ -262,7 +266,7 @@ export function useGameShortcuts({
       }
       onRequestViewSideboard();
     },
-    { scope: ShortcutScope.GAME, enabled: inGame && isParticipant },
+    { scope: ShortcutScope.GAME, enabled: canPlay && isParticipant },
   );
 
   // Mulligan (Same hand size) — matches Cockatrice's aMulliganSame.
@@ -278,7 +282,7 @@ export function useGameShortcuts({
         game.players[game.localPlayerId]?.zones[ZoneName.HAND]?.cardCount ?? 0;
       onRequestChooseMulligan(handCount);
     },
-    { scope: ShortcutScope.GAME, enabled: inGame && isParticipant },
+    { scope: ShortcutScope.GAME, enabled: canPlay && isParticipant },
   );
 
   // Mulligan (Hand size - 1) — mirrors desktop's aMulliganMinusOne;
@@ -293,7 +297,7 @@ export function useGameShortcuts({
         game.players[game.localPlayerId]?.zones[ZoneName.HAND]?.cardCount ?? 0;
       onRequestChooseMulligan(Math.max(1, handCount - 1));
     },
-    { scope: ShortcutScope.GAME, enabled: inGame && isParticipant },
+    { scope: ShortcutScope.GAME, enabled: canPlay && isParticipant },
   );
 
   // Sort Hand by Type — matches Cockatrice's aSortHandByType. Fires
@@ -306,7 +310,7 @@ export function useGameShortcuts({
       }
       onRequestSortHandByType();
     },
-    { scope: ShortcutScope.GAME, enabled: inGame && isParticipant },
+    { scope: ShortcutScope.GAME, enabled: canPlay && isParticipant },
   );
 
   useShortcut(
@@ -317,7 +321,7 @@ export function useGameShortcuts({
       }
       onRequestViewLibrary();
     },
-    { scope: ShortcutScope.GAME, enabled: inGame && isParticipant },
+    { scope: ShortcutScope.GAME, enabled: canPlay && isParticipant },
   );
 
   useShortcut(
@@ -328,7 +332,7 @@ export function useGameShortcuts({
       }
       onRequestViewGraveyard();
     },
-    { scope: ShortcutScope.GAME, enabled: inGame && isParticipant },
+    { scope: ShortcutScope.GAME, enabled: canPlay && isParticipant },
   );
 
   // Top-of-library shortcuts. All operate on the local player's own
@@ -341,7 +345,7 @@ export function useGameShortcuts({
       }
       onRequestPlayTop();
     },
-    { scope: ShortcutScope.GAME, enabled: inGame && isParticipant },
+    { scope: ShortcutScope.GAME, enabled: canPlay && isParticipant },
   );
 
   useShortcut(
@@ -352,7 +356,7 @@ export function useGameShortcuts({
       }
       onRequestMoveTopToGrave();
     },
-    { scope: ShortcutScope.GAME, enabled: inGame && isParticipant },
+    { scope: ShortcutScope.GAME, enabled: canPlay && isParticipant },
   );
 
   useShortcut(
@@ -363,7 +367,7 @@ export function useGameShortcuts({
       }
       onRequestMoveTopNToGrave();
     },
-    { scope: ShortcutScope.GAME, enabled: inGame && isParticipant },
+    { scope: ShortcutScope.GAME, enabled: canPlay && isParticipant },
   );
 
   // Close Recent View — Esc closes the topmost open zone-view dialog.
@@ -395,7 +399,7 @@ export function useGameShortcuts({
       }
       webClient.request.game.rollDie(gameId, { sides: 2, count: 1 });
     },
-    { scope: ShortcutScope.GAME, enabled: inGame && isParticipant },
+    { scope: ShortcutScope.GAME, enabled: canPlay && isParticipant },
   );
 
   useShortcutGroup(

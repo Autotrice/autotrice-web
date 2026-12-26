@@ -11,7 +11,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 
-import { useGameReadOnly } from '../ui/GameReadOnlyContext';
+import { useGameActionsLocked } from '../ui/GameReadOnlyContext';
 import { registerEscape } from '../../hooks/escapeStack';
 
 interface DecisionDockEntry {
@@ -79,7 +79,7 @@ export function useDecisionDockClaim({
   playerInitiated?: boolean;
 } = {}): void {
   const dock = useDecisionDock();
-  const readOnly = useGameReadOnly();
+  const readOnly = useGameActionsLocked();
   const register = dock?.register;
   const id = useId();
   const suppressed = readOnly && interactive;
@@ -311,7 +311,7 @@ export function DecisionDockItem({
   children,
 }: DecisionDockItemProps) {
   const dock = useDecisionDock();
-  const readOnly = useGameReadOnly();
+  const readOnly = useGameActionsLocked();
   const register = dock?.register;
   const id = useId();
   const suppressed = readOnly && interactive;

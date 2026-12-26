@@ -39,7 +39,9 @@ export function useTestPlayers(gameId: number | undefined) {
   const seatOrder = useAppSelector(pick((game) => game.seatOrder));
   const players = useAppSelector(pick((game) => game.players));
   const ownPlayerId = useAppSelector(pick((game) => game.ownPlayerId ?? game.localPlayerId));
-  const actingPlayerId = useAppSelector(pick((game) => (game.ownPlayerId !== undefined ? game.localPlayerId : undefined)));
+  // Not the seat of a player whose turn the user controls (CR 722), which is acted as the same way.
+  const actingPlayerId = useAppSelector((state) =>
+    gameId != null ? games.Selectors.getActingTestPlayerId(state, gameId) : undefined);
   const seated = useAppSelector(pick((game) => !game.spectator && !game.judge && !game.replay)) === true
     && ownPlayerId != null && ownPlayerId >= 0;
   const enabled = supported && isAdmin && seated;

@@ -17,7 +17,7 @@ import { useAbilityBoardRevision } from '../../context-menus/SeatCardMenus/useAb
 import { useCardSupportAbilities } from '../../context-menus/SeatCardMenus/useCardSupportAbilities';
 import { useActivateAbilityCommands } from '../GameBoardCell/useActivateAbilityCommands';
 import { useGameId } from '../GameIdContext';
-import { useGameReadOnly } from '../GameReadOnlyContext';
+import { useGameActionsLocked } from '../GameReadOnlyContext';
 import { useGameViewportContext } from '../GameViewportContext';
 import { GAME_FOCUS_RING } from '../focusRing';
 import { isCreatureCard } from '../SeatCard/cardTypes';
@@ -92,7 +92,7 @@ function findCardElement(cardId: string, ownerId: number): HTMLElement | null {
 export default function PermanentActionBar() {
   const { isCompact, isCoarsePointer } = useGameViewportContext();
   const { battlefieldDisplayList, isSelf, menuOwnerId, selection } = usePlayerSeatContext();
-  const readOnly = useGameReadOnly();
+  const readOnly = useGameActionsLocked();
 
   // Its actions are for the player's own cards; another player's card attached here has only the card menu.
   const selectedCard = selection?.zone === 'battlefield' && selection.ids.size === 1

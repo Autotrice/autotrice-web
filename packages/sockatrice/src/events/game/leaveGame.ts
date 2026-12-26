@@ -5,7 +5,10 @@ import { WebClient } from '../../WebClient';
 
 export function leaveGame(data: Event_Leave, meta: GameEventMeta): void {
   const client = WebClient.instance;
-  // The test player this client acted as left (removed or kicked): act as the user's own seat again.
+  if (client.protobuf.getTurnControlledSeat(meta.gameId) === meta.playerId) {
+    client.protobuf.setTurnControlledSeat(meta.gameId, undefined);
+  }
+  // The seat this client acted as left (a test player, or a controlled player): act as the own seat again.
   if (client.protobuf.getActingPlayer(meta.gameId) === meta.playerId) {
     client.protobuf.setActingPlayer(meta.gameId, undefined);
     client.response.game.actingPlayerChanged?.(meta.gameId, undefined);

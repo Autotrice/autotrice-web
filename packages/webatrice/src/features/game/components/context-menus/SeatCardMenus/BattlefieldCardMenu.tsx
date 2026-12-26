@@ -11,7 +11,7 @@ import { useReportIssue } from '@app/dialogs';
 import { isTargetingStackLocked, useIsTargetingStackLocked } from '../../../hooks/boardInteractionMode';
 import { useCombat } from '../../../hooks/useCombat';
 import { useGameId } from '../../ui/GameIdContext';
-import { useGameReadOnly } from '../../ui/GameReadOnlyContext';
+import { useGameActionsLocked } from '../../ui/GameReadOnlyContext';
 import { useActivateAbilityCommands } from '../../ui/GameBoardCell/useActivateAbilityCommands';
 import { COMMAND_ZONE } from '../../ui/GameBoardCell/useCommanderCommands';
 import type { BattlefieldCardOps } from '../../ui/PlayerBoard/useBattlefieldCardOps';
@@ -52,7 +52,7 @@ export default function BattlefieldCardMenu() {
   const combat = useCombat();
   const { openBugReport } = useReportIssue();
   const gameId = useGameId();
-  const readOnly = useGameReadOnly();
+  const readOnly = useGameActionsLocked();
   const targetingLocked = useIsTargetingStackLocked(gameId);
   const pushToast = usePushToast();
   const activateAbilityCommands = useActivateAbilityCommands(gameId);
