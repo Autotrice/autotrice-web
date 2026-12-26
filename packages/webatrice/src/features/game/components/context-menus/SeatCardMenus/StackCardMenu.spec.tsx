@@ -82,14 +82,17 @@ describe('StackCardMenu', () => {
   });
   it.each([1, 2])('copies a spell on seat %i\'s stack without its annotation or changed P/T', (playerId) => {
     const stack = [makeCard({ id: 54, name: 'Bear', providerId: 'art', pt: '9/9', annotation: 'note' })];
-    const { game } = renderMenu(playerId, 54, { localPlayerId: 1, seats: [1, 2].map((id) => ({ playerId: id, stack: id === playerId ? stack : [] })) });
+    const seats = [1, 2].map((id) => ({ playerId: id, stack: id === playerId ? stack : [] }));
+    const { game } = renderMenu(playerId, 54, { localPlayerId: 1, seats });
     chooseMenuPath('Copy');
     expect(game.createToken).toHaveBeenCalledExactlyOnceWith(1, expect.objectContaining({
       cardName: 'Bear', cardProviderId: 'art', pt: '', annotation: '',
     }));
   });
 
-  it.each([[1, 'Clone'], [2, 'Clone'], [1, 'Copy'], [2, 'Copy']])('on a face-down spell of seat %i, %s makes a nameless face-down 2/2 (#644)', (playerId, item) => {
+  it.each([
+    [1, 'Clone'], [2, 'Clone'], [1, 'Copy'], [2, 'Copy'],
+  ])('on a face-down spell of seat %i, %s makes a nameless face-down 2/2 (#644)', (playerId, item) => {
     const spec: SeatGameSpec = {
       localPlayerId: 1,
       seats: [
