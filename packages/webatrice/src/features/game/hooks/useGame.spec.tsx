@@ -8,6 +8,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { games, type GamesState } from '@autotrice/data';
 import {
   makeCard,
+  makeCounter,
   makeGameEntry,
   makePlayerEntry,
   makePlayerProperties,
@@ -73,6 +74,9 @@ function setup(opts: SetupOpts = {}) {
         [ZoneName.TABLE]: makeZoneEntry({ name: ZoneName.TABLE }),
         ...(commander && { command: makeZoneEntry({ name: 'command', cards: [makeCard({ id: 99, name: commander })], cardCount: 1 }) }),
       },
+      ...(commander && {
+        counters: Object.fromEntries(['w', 'u', 'b', 'r', 'g', 'x'].map((name, i) => [i + 2, makeCounter({ id: i + 2, name, count: 0 })])),
+      }),
     });
   }
   players[8] = makePlayerEntry({
@@ -153,7 +157,9 @@ describe('useGame', () => {
   });
 
   it('charges a dragged commander that is cast, not one that is put onto the battlefield (autotrice#1731)', async () => {
-    mockLookupCard.mockResolvedValue({ name: 'Tom Bombadil', typeLine: 'Legendary Creature — God Bard', manaCost: '{W}{U}{B}{R}{G}' });
+    mockLookupCard.mockResolvedValue({
+      found: true, name: 'Tom Bombadil', typeLine: 'Legendary Creature — God Bard', manaCost: '{W}{U}{B}{R}{G}', printings: [],
+    });
     const { result, webClient } = setup({ commander: 'Tom Bombadil' });
     const game = webClient.request.game;
     const pick = async (index: number) => {
@@ -175,7 +181,8 @@ describe('useGame', () => {
     await pick(1);
     expect(result.current.manaCastGate.pending).toBeNull();
     expect(game.payCost).not.toHaveBeenCalled();
-    expect(vi.mocked(game.moveCard).mock.calls.map((call) => call[1])).toMatchObject([{ startZone: 'command', targetZone: ZoneName.TABLE }]);
+    expect(vi.mocked(game.moveCard).mock.calls.map((call) => call[1]))
+      .toMatchObject([{ startZone: 'command', targetZone: ZoneName.TABLE }]);
   });
 
   // The deck-select open predicate moved into useDeckSelectDialog (so the dialog

@@ -291,7 +291,10 @@ export function useGameDnd({
       openChooser(
         card.name,
         anchor,
-        [{ label: t('ZoneStack.castCommander'), run: cast }, { label: t('ZoneStack.commanderToBattlefield'), run: () => putCard?.(params) }],
+        [
+          { label: t('ZoneStack.castCommander'), run: cast },
+          { label: t('ZoneStack.commanderToBattlefield'), run: () => putCard?.(params) },
+        ],
         () => sendMove(source, params),
       );
       return true;
