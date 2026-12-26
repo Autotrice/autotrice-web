@@ -9,7 +9,7 @@ import { cx, phaseLabel } from '@app/utils';
 import { useLocalIdentity } from '../../hooks/useLocalIdentity';
 import { useUndoHistoryCommands } from '../ui/GameBoardCell/useUndoHistoryCommands';
 import { useGameId } from '../ui/GameIdContext';
-import { useGameReadOnly } from '../ui/GameReadOnlyContext';
+import { useGameActionsLocked } from '../ui/GameReadOnlyContext';
 import { GAME_FOCUS_RING } from '../ui/focusRing';
 import {
   entryCardName,
@@ -43,7 +43,7 @@ type TFn = ReturnType<typeof useTranslation>['t'];
  */
 export function useUndoHistoryAvailable(): boolean {
   const gameId = useGameId();
-  const readOnly = useGameReadOnly();
+  const readOnly = useGameActionsLocked();
   const { isSpectator } = useLocalIdentity();
   const automate = useAppSelector((state) =>
     gameId != null ? games.Selectors.getGame(state, gameId)?.info.automateCardEffects ?? false : false);

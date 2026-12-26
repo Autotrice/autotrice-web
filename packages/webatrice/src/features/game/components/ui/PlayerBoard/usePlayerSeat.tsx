@@ -63,7 +63,7 @@ import { useLandTapMana, type ServerManaCommands } from './useLandTapMana';
 import { useGameId } from '../GameIdContext';
 import { useManaCommands } from '../GameBoardCell/useManaCommands';
 import { useActivateAbilityCommands } from '../GameBoardCell/useActivateAbilityCommands';
-import { useGameReadOnly } from '../GameReadOnlyContext';
+import { useGameActionsLocked } from '../GameReadOnlyContext';
 import { usePushToast } from '@app/components';
 import { AlertTriangle } from 'lucide-react';
 import { useTapActivatedAbility } from './useTapActivatedAbility';
@@ -191,7 +191,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
   );
   // Tap for mana goes to the server first only in games with automated card effects.
   const gameId = useGameId();
-  const readOnly = useGameReadOnly();
+  const readOnly = useGameActionsLocked();
   const manaCommands = useManaCommands(gameId);
   const activateAbilityCommands = useActivateAbilityCommands(gameId);
   const pushToast = usePushToast();

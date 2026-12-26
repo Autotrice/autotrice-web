@@ -17,7 +17,7 @@ import { useActivateAbilityCommands } from '../../GameBoardCell/useActivateAbili
 import { useCardSupportQuery } from '../../GameBoardCell/useCardSupportCommands';
 import { useGameDialogsContext } from '../../GameDialogsContext';
 import { useGameId } from '../../GameIdContext';
-import { useGameReadOnly } from '../../GameReadOnlyContext';
+import { useGameActionsLocked } from '../../GameReadOnlyContext';
 import type { BattlefieldCardViewModel } from '../../PlayerBoard/playerBoard.types';
 import { abilityHasNonTapCost } from '../../PlayerBoard/useTapActivatedAbility';
 import { useRegisterRadialSource } from '../activation/RadialGestureContext';
@@ -73,7 +73,7 @@ export function useAbilityRadialSource({
 }: UseAbilityRadialSourceArgs): void {
   const { t } = useTranslation();
   const gameId = useGameId();
-  const readOnly = useGameReadOnly();
+  const readOnly = useGameActionsLocked();
   const pushToast = usePushToast();
   const { openPrompt } = useGameDialogsContext();
   const queryCardSupport = useCardSupportQuery();

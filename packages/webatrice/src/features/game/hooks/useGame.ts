@@ -28,6 +28,7 @@ import type { BoardLayoutControls } from '../components/ui/BoardLayoutContext';
 import { useGameSelection, type GameSelection } from './useGameSelection';
 import { useGameShortcuts } from './useGameShortcuts';
 import { useGameRotation } from './useGameRotation';
+import { useGameActionsLocked } from '../components/ui/GameReadOnlyContext';
 
 export interface Game extends CurrentGame {
   boardRef: RefObject<HTMLDivElement>;
@@ -65,6 +66,7 @@ export function useGame({ gameId: boardGameId, readOnly = false }: UseGameOption
   const { gameId, game, isSpectator } = current;
 
   useGameLifecycleNavigation(readOnly ? undefined : gameId);
+  const actionsLocked = useGameActionsLocked(gameId) || readOnly;
 
   const boardRef = useRef<HTMLDivElement>(null);
   const gameRef = useRef<HTMLDivElement>(null);
@@ -184,7 +186,7 @@ export function useGame({ gameId: boardGameId, readOnly = false }: UseGameOption
     boardRef,
     gameRef,
     cardRegistry,
-    sensors: readOnly ? NO_SENSORS : sensors,
+    sensors: actionsLocked ? NO_SENSORS : sensors,
     cancelPointerPresses,
     previewStore,
     seatShortcuts,

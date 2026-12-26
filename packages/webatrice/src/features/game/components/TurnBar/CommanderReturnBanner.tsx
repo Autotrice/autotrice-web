@@ -7,7 +7,7 @@ import { cx } from '@app/utils';
 
 import { useLocalIdentity } from '../../hooks/useLocalIdentity';
 import { useGameId } from '../ui/GameIdContext';
-import { useGameReadOnly } from '../ui/GameReadOnlyContext';
+import { useGameActionsLocked } from '../ui/GameReadOnlyContext';
 import { useCommanderCommands } from '../ui/GameBoardCell/useCommanderCommands';
 import { GAME_FOCUS_RING } from '../ui/focusRing';
 
@@ -21,7 +21,7 @@ const EMPTY_RETURNS: readonly Enriched.CommanderReturnOffer[] = [];
 export default function CommanderReturnBanner({ inline = false }: { inline?: boolean }) {
   const { t } = useTranslation();
   const gameId = useGameId();
-  const readOnly = useGameReadOnly();
+  const readOnly = useGameActionsLocked();
   const { localPlayerId, isSpectator } = useLocalIdentity();
   const commands = useCommanderCommands(localPlayerId);
   const dispatch = useAppDispatch();

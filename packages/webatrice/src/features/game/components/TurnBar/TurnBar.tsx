@@ -24,6 +24,7 @@ import MatchStatus from './MatchStatus';
 import SeatSwitcher from '../TestPlayers/SeatSwitcher';
 import { useTurnBar } from './useTurnBar';
 import type { WaitingOnDetail } from './waitingOn';
+import TurnControlStatus from '../TurnControl/TurnControlStatus';
 
 /** The short action line after "Waiting on ...". */
 function waitingOnDetailText(detail: WaitingOnDetail, t: TFunction, cardName?: string): string {
@@ -126,6 +127,7 @@ export default function TurnBar() {
           </span>
         )}
         <SeatSwitcher />
+        <TurnControlStatus />
       </div>
       {!readOnly && waitingOn && (
         <span

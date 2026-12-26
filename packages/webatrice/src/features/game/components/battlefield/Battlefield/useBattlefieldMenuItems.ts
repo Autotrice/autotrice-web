@@ -21,6 +21,8 @@ import type { LifeControl, useSeatPrompts } from '../../ui/PlayerBoard/useSeatPr
 import { buildCustomZonesMenu } from './customZonesMenu';
 import { buildSayMenu } from './sayMenu';
 import { buildTallyMenu } from './tallyMenu';
+import { useTurnControl } from '../../../hooks/useTurnControl';
+import { useGameId } from '../../ui/GameIdContext';
 
 type SeatPrompts = ReturnType<typeof useSeatPrompts>;
 
@@ -79,6 +81,7 @@ export function useBattlefieldMenuItems({
   const { t } = useTranslation();
   const { onRequestRollDie, onRequestGameInfo, onRequestViewSideboard } = useGameDialogActions();
   const { openZoneView } = useGameDialogsContext();
+  const { actingAsControlled } = useTurnControl(useGameId());
   const [tallyType, setTallyType] = useTallyType();
   const tallyMenu = buildTallyMenu(t, tallyType, setTallyType);
   const freeform = usePreference('battlefieldFreeform');
@@ -240,18 +243,21 @@ export function useBattlefieldMenuItems({
       label: t('ZoneLabel.title.rfg'),
       submenu: exileMenuItemsSelf,
     },
-    {
-      label: t('ZoneLabel.title.sb'),
-      submenu: [
-        {
-          // Cockatrice's actViewSideboard opens the same zone-view
-          // dialog that "View library" opens (player_actions.cpp:232-234).
-          label: t('ShortcutsTab.action.game.viewSideboard'),
-          onClick: onRequestViewSideboard,
-          ...menuShortcut('game.viewSideboard'),
-        },
-      ],
-    },
+    // The sideboard of a player whose turn the user controls stays theirs (CR 722.5).
+    ...(actingAsControlled ? [] : [
+      {
+        label: t('ZoneLabel.title.sb'),
+        submenu: [
+          {
+            // Cockatrice's actViewSideboard opens the same zone-view
+            // dialog that "View library" opens (player_actions.cpp:232-234).
+            label: t('ShortcutsTab.action.game.viewSideboard'),
+            onClick: onRequestViewSideboard,
+            ...menuShortcut('game.viewSideboard'),
+          },
+        ],
+      },
+    ]),
     ...buildCustomZonesMenu(t, customZones, (zoneName) => openZoneView({ playerId: seatId, zoneName })),
     { divider: true },
     {

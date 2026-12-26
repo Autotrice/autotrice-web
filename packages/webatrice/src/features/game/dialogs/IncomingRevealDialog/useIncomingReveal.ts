@@ -3,14 +3,14 @@ import { useCallback, useMemo } from 'react';
 import { games } from '@autotrice/data';
 import { useAppDispatch, useAppSelector } from '@app/store';
 
-import { useGameReadOnly } from '../../components/ui/GameReadOnlyContext';
+import { useGameActionsLocked } from '../../components/ui/GameReadOnlyContext';
 
 type HandCard = { id: string; name: string; scryfallId: string };
 
 export function useIncomingReveal() {
   const reveal = useAppSelector(games.Selectors.getIncomingReveal);
   const dispatch = useAppDispatch();
-  const gameReadOnly = useGameReadOnly();
+  const gameReadOnly = useGameActionsLocked(reveal?.gameId);
   const readOnly = gameReadOnly || !reveal?.grantWriteAccess;
 
   const sourceName = useAppSelector((state) =>

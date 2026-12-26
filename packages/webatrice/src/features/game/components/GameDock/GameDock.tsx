@@ -27,6 +27,7 @@ import { useElementWidth } from '../../hooks/useElementWidth';
 import { useIsReplay } from '../../hooks/useIsReplay';
 import type { DockTab } from '../../hooks/useDockState';
 import { GAME_FOCUS_RING } from '../ui/focusRing';
+import { useTurnControl } from '../../hooks/useTurnControl';
 
 const TABS: ReadonlyArray<{ id: DockTab; Icon: LucideIcon }> = [
   { id: 'log', Icon: MessageSquare },
@@ -58,6 +59,7 @@ export default function GameDock({ collapsed, tab, onCollapse, onSelectTab }: Ga
   const { onRequestConcede, onRequestUnconcede, onRequestGameInfo, onRequestViewSideboard, onRequestLeave } = useGameDialogActions();
   const { openBugReport } = useReportIssue();
   const { canConcede, canUnconcede } = useGameAffordances(gameId ?? undefined);
+  const { actingAsControlled } = useTurnControl(gameId ?? undefined);
   const players = useAppSelector((state) => (gameId != null ? games.Selectors.getPlayers(state, gameId) : undefined));
   const party = useAppSelector((state) =>
     gameId != null ? games.Selectors.getGame(state, gameId)?.commanderParty : undefined,
@@ -298,7 +300,7 @@ export default function GameDock({ collapsed, tab, onCollapse, onSelectTab }: Ga
             {t('GameDock.rejoin')}
           </Button>
         )}
-        {(isReplay || (!readOnly && !isSpectator)) && (
+        {(isReplay || (!readOnly && !isSpectator && !actingAsControlled)) && (
           <Button
             size="sm"
             className="board-motion"

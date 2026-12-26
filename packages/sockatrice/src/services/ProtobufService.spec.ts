@@ -8,6 +8,7 @@ vi.mock('@bufbuild/protobuf', async (importOriginal) => ({
 }));
 
 import { create, fromBinary, hasExtension, getExtension, isFieldSet, setExtension, toBinary } from '@bufbuild/protobuf';
+import * as Generated from '../generated';
 import type { GenExtension } from '@bufbuild/protobuf/codegenv2';
 
 import { ProtobufService, type EventRegistries } from './ProtobufService';
@@ -449,6 +450,85 @@ describe('ProtobufService', () => {
       service.setActingPlayer(7, 4);
       service.sendGameCommand(7, gameExt, {}, { judgeTargetId: 2 });
       expect(sentActing()).toBeUndefined();
+    });
+  });
+
+  describe('controlling another player\'s turn (CR 722)', () => {
+    const lastContainer = (): CommandContainer =>
+      vi.mocked(toBinary).mock.calls.at(-1)![1] as CommandContainer;
+    const sentActing = (): number | undefined => {
+      const container = lastContainer();
+      return isFieldSet(container, CommandContainerSchema.field.actingPlayerId) ? container.actingPlayerId : undefined;
+    };
+    // Own seat 1 controls seat 2's turn and acts as it.
+    const controlling = () => {
+      vi.mocked(toBinary).mockClear();
+      const service = makeService();
+      service.setOwnSeat(7, 1);
+      service.setTurnControlledSeat(7, 2);
+      service.setActingPlayer(7, 2);
+      return service;
+    };
+    const send = (service: ReturnType<typeof makeService>, ext: unknown, value: Record<string, unknown> = {}, options = {}) =>
+      service.sendGameCommand(7, ext as GenExtension<GameCommand, Record<string, unknown>>, value, options);
+
+    it('sends in-game commands as the controlled player', () => {
+      const service = controlling();
+      send(service, Generated.Command_NextTurn_ext);
+      expect(sentActing()).toBe(2);
+    });
+
+    it.each([
+      ['chat', Generated.Command_GameSay_ext],
+      ['concede', Generated.Command_Concede_ext],
+      ['unconcede', Generated.Command_Unconcede_ext],
+      ['leave game', Command_LeaveGame_ext],
+    ])('sends %s from the own seat', (_label, ext) => {
+      const service = controlling();
+      send(service, ext);
+      expect(toBinary).toHaveBeenCalled();
+      expect(sentActing()).toBeUndefined();
+    });
+
+    it.each([
+      ['dump zone', Generated.Command_DumpZone_ext, {}],
+      ['draw offer', Generated.Command_OfferDraw_ext, {}],
+      ['draw accept', Generated.Command_AcceptDraw_ext, {}],
+      ['rewind vote', Generated.Command_RewindVote_ext, {}],
+      ['shortcut proposal', Generated.Command_ProposeShortcut_ext, {}],
+      ['shortcut stop', Generated.Command_StopShortcut_ext, {}],
+      ['hand size hold', Generated.Command_KeepHandSize_ext, {}],
+      ['phase stops', Generated.Command_SetPhaseStops_ext, {}],
+      ['playmat', Generated.Command_SetPlaymat_ext, {}],
+      ['freeform flag', Generated.Command_SetFreeformBattlefield_ext, {}],
+      ['card printing', Generated.Command_SetCardPrinting_ext, {}],
+      ['move from sideboard', Generated.Command_MoveCard_ext, { startZone: 'sb', targetZone: 'hand' }],
+      ['move to sideboard', Generated.Command_MoveCard_ext, { startZone: 'hand', targetZone: 'sb' }],
+      ['reveal sideboard', Generated.Command_RevealCards_ext, { zoneName: 'sb' }],
+      ['reveal random sideboard card', Generated.Command_RevealRandomCards_ext, { zoneName: 'sb' }],
+      ['sideboard properties', Generated.Command_ChangeZoneProperties_ext, { zoneName: 'sb' }],
+    ])('does not send a %s the server would refuse, and reports it as not sent', (_label, ext, value) => {
+      const service = controlling();
+      const onError = vi.fn();
+      send(service, ext, value, { onError });
+      expect(toBinary).not.toHaveBeenCalled();
+      expect(onError).toHaveBeenCalledWith(-1, expect.any(Object), CommandFailure.NotSent);
+    });
+
+    it('sends those commands again once acting as the own seat', () => {
+      const service = controlling();
+      service.setActingPlayer(7, undefined);
+      send(service, Generated.Command_OfferDraw_ext);
+      expect(toBinary).toHaveBeenCalled();
+      expect(sentActing()).toBeUndefined();
+    });
+
+    it('does not restrict an admin acting as a test player', () => {
+      vi.mocked(toBinary).mockClear();
+      const service = makeService();
+      service.setActingPlayer(7, 4);
+      send(service, Generated.Command_OfferDraw_ext);
+      expect(sentActing()).toBe(4);
     });
   });
 

@@ -32,7 +32,8 @@ export function usePlaymatSync(): void {
         }
         const gameId = Number(id);
         const local = game.players[game.localPlayerId];
-        if (!local) {
+        // While playing a turn they control (CR 722), the shown seat is not the user's to restyle.
+        if (!local || games.Selectors.getTurnControlledPlayerId(state, gameId) === game.localPlayerId) {
           continue;
         }
         const event = selected?.isDeckSelect && selected.gameId === gameId && selected.playerId === game.localPlayerId

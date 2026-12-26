@@ -9,7 +9,7 @@ import { cx } from '@app/utils';
 
 import { useLocalIdentity } from '../../hooks/useLocalIdentity';
 import { useGameId } from '../ui/GameIdContext';
-import { useGameReadOnly } from '../ui/GameReadOnlyContext';
+import { useGameActionsLocked } from '../ui/GameReadOnlyContext';
 import { GAME_FOCUS_RING } from '../ui/focusRing';
 import { useCommanderPartyCommands } from '../ui/GameBoardCell/useCommanderPartyCommands';
 
@@ -40,7 +40,7 @@ const cardChipClass = 'shrink-0 rounded-full bg-bg-elevated px-1.5 text-[10.5px]
 export default function CommanderPartyPanel() {
   const { t } = useTranslation();
   const gameId = useGameId();
-  const readOnly = useGameReadOnly();
+  const readOnly = useGameActionsLocked();
   const { localPlayerId, isSpectator, isJudge } = useLocalIdentity();
   const commands = useCommanderPartyCommands();
   const [showCardText, setShowCardText] = useState(true);

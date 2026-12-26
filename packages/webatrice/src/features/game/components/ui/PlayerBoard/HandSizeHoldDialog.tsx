@@ -9,11 +9,12 @@ import { cx } from '@app/utils';
 import { useLocalIdentity } from '../../../hooks/useLocalIdentity';
 import PromptCard from '../../../dialogs/ServerPromptDialog/PromptCard';
 import { useGameId } from '../GameIdContext';
-import { useGameReadOnly } from '../GameReadOnlyContext';
+import { useGameActionsLocked } from '../GameReadOnlyContext';
 import { useHandSizeCommands } from '../GameBoardCell/useHandSizeCommands';
 import { GAME_FOCUS_RING } from '../focusRing';
 import { useHandSizeHoldRestoreRequests } from '../../../hooks/handSizeHoldStore';
 import { MinimisedChip, usePopupMinimise, ViewBoardButton } from '../MinimisablePopup/MinimisablePopup';
+import { useTurnControl } from '../../../hooks/useTurnControl';
 
 const BTN = cx(
   'rounded-ui-sm border border-border-subtle bg-bg-base px-3 py-1 text-[12px] font-semibold text-text-primary',
@@ -33,7 +34,9 @@ const HAND_SIZE_HOLD_LAYER = 0.5;
  */
 export default function HandSizeHoldDialog() {
   const gameId = useGameId();
-  const readOnly = useGameReadOnly();
+  const readOnly = useGameActionsLocked();
+  // Holding the turn pass for a hand size choice is that player's own answer.
+  const { actingAsControlled } = useTurnControl(gameId);
   const { localPlayerId, isSpectator } = useLocalIdentity();
   const alert = useAppSelector((state) =>
     gameId != null ? games.Selectors.getHandSizeAlert(state, gameId) : undefined,
@@ -48,7 +51,7 @@ export default function HandSizeHoldDialog() {
     gameId != null ? games.Selectors.getTurnNumber(state, gameId) : undefined,
   );
 
-  if (gameId == null || readOnly || isSpectator || !alert || alert.playerId !== localPlayerId) {
+  if (gameId == null || readOnly || actingAsControlled || isSpectator || !alert || alert.playerId !== localPlayerId) {
     return null;
   }
   const count = handCount ?? alert.count;
