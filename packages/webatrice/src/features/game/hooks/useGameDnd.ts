@@ -74,6 +74,8 @@ export interface UseGameDndArgs {
   cancelPendingArrow: () => void;
   clearSelection?: () => void;
   moveCard?: (params: MoveCardParams) => void;
+  /** Like `moveCard`, for a card the player says is put there and not cast: nothing is charged. */
+  putCard?: (params: MoveCardParams) => void;
 }
 
 function seatCollision(args: Parameters<CollisionDetection>[0], source: SeatDragSource): Collision[] {
@@ -137,6 +139,7 @@ export function useGameDnd({
   cancelPendingArrow,
   clearSelection,
   moveCard,
+  putCard = moveCard,
 }: UseGameDndArgs): GameDnd {
   const { t } = useTranslation();
   const webClient = useWebClient();
@@ -147,6 +150,7 @@ export function useGameDnd({
 
   const store = useStore<RootState>();
   const [faceChooser, setFaceChooser] = useState<FaceChooser | null>(null);
+  const openChooserDismiss = useRef<(() => void) | null>(null);
 
   // While a drag is active it is the top Escape layer. It declines the key and blocks the layers below,
   // so nothing (the selection, say) consumes it and the drag sensor cancels the drag.
@@ -187,19 +191,24 @@ export function useGameDnd({
 
   const openChooser = useCallback(
     (label: string, anchor: { x: number; y: number }, choices: { label: string; run: () => void }[], onDismiss: () => void) => {
+      // A popup still open for an earlier drop is dismissed, so that drop isn't lost.
+      openChooserDismiss.current?.();
       let settled = false;
       const settle = (run: () => void) => {
         if (settled) {
           return;
         }
         settled = true;
+        openChooserDismiss.current = null;
         setFaceChooser(null);
         run();
       };
+      const dismiss = () => settle(onDismiss);
+      openChooserDismiss.current = dismiss;
       setFaceChooser({
         label,
         anchor,
-        dismiss: () => settle(onDismiss),
+        dismiss,
         items: choices.map((choice) => ({ label: choice.label, onClick: () => settle(choice.run) })),
       });
     },
@@ -251,7 +260,8 @@ export function useGameDnd({
 
   // Whether one of a player's own permanents dropped from the graveyard, exile or the command zone onto their
   // battlefield is a cast or put there by an effect can't be told from the drop, so both are offered. A cast takes the
-  // stack, where the others can respond (autotrice#1731). A failed lookup or a dismissed popup keeps the drop.
+  // stack, where the others can respond (autotrice#1731), and "put" skips the payment a commander's move to the
+  // battlefield asks for. A failed lookup or a dismissed popup keeps the drop.
   const offerStack = useCallback(
     async (source: SeatDragSource, params: MoveCardParams, anchor: { x: number; y: number }): Promise<boolean> => {
       const zoneName = seatZoneName(source.zone);
@@ -278,16 +288,15 @@ export function useGameDnd({
           }
         });
       };
-      const put = () => sendMove(source, params);
       openChooser(
         card.name,
         anchor,
-        [{ label: t('ZoneStack.castCommander'), run: cast }, { label: t('ZoneStack.commanderToBattlefield'), run: put }],
-        put,
+        [{ label: t('ZoneStack.castCommander'), run: cast }, { label: t('ZoneStack.commanderToBattlefield'), run: () => putCard?.(params) }],
+        () => sendMove(source, params),
       );
       return true;
     },
-    [store, gameId, sendMove, offerFaces, openChooser, t],
+    [store, gameId, sendMove, putCard, offerFaces, openChooser, t],
   );
 
   const moveSeatCards = useCallback(

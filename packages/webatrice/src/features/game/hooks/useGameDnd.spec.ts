@@ -521,6 +521,31 @@ describe('useGameDnd', () => {
         expect(moveCard.mock.calls[0][0]).toMatchObject({ targetZone: ZoneName.TABLE, x: 6, y: 1 });
       });
 
+      it('puts the card without the cast path, and keeps an earlier drop when a second popup opens', async () => {
+        mockLookupCard.mockResolvedValue(BEAR);
+        const { zones } = (setupZone(ZoneName.EXILE), mockState.current as { games: { games: Record<number, { players: Record<number, {
+          zones: Record<string, { byId: Record<number, object> }>;
+        }> }> } }).games.games[42].players[2];
+        zones[ZoneName.EXILE].byId[6] = { name: 'Bear' };
+        const moveCard = vi.fn();
+        const putCard = vi.fn();
+        const { result } = renderHook(() =>
+          useGameDnd({ gameId: 42, judgeTarget: () => undefined, cancelPendingArrow: vi.fn(), moveCard, putCard }));
+        move(result, 'exile');
+        await vi.waitFor(() => expect(result.current.faceChooser).not.toBeNull());
+        const first = result.current.faceChooser;
+        move(result, 'exile', battlefield(), { cards: [{ id: '6' }] });
+        await vi.waitFor(() => expect(result.current.faceChooser).not.toBe(first));
+        expect(moveCard).toHaveBeenCalledTimes(1);
+        expect(moveCard.mock.calls[0][0]).toMatchObject({ targetZone: ZoneName.TABLE, cardsToMove: { card: [{ cardId: 5 }] } });
+
+        expect(result.current.faceChooser).not.toBeNull();
+        pick(result, 'ZoneStack.commanderToBattlefield');
+        expect(moveCard).toHaveBeenCalledTimes(1);
+        expect(putCard).toHaveBeenCalledTimes(1);
+        expect(putCard.mock.calls[0][0]).toMatchObject({ targetZone: ZoneName.TABLE, cardsToMove: { card: [{ cardId: 6 }] } });
+      });
+
       it('asks for the face next when a graveyard card with several is cast', async () => {
         mockLookupCard.mockResolvedValue({
           ...MDFC, layout: 'adventure', faces: [{ name: 'Front', typeLine: 'Creature' }, { name: 'Back', typeLine: 'Sorcery — Adventure' }],
