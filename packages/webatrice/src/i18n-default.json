@@ -4278,6 +4278,7 @@
   },
   "CardMenu": {
     "tapUntap": "Tap / Untap",
+    "tapWithoutMana": "Tap without mana",
     "skipUntapping": "Skip untapping",
     "phaseOut": "Phase out",
     "reportIssue": "Report issue",

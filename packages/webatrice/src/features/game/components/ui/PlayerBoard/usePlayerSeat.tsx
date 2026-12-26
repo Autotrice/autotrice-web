@@ -251,6 +251,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
   );
   const {
     onTapCards: onLandTapCards,
+    tapsForManaOnServer,
     tapForPick,
     tapServerMana,
     lastServerMana,
@@ -826,6 +827,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     cardMetaByName,
     cardOps,
     chooseManaColor,
+    tapsForManaOnServer,
     unpickManaColor,
     chooseManaX,
     chooseSacrifice,
