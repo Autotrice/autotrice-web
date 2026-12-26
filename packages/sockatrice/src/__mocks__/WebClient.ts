@@ -164,6 +164,7 @@ const game = {
   gameLogNotice: vi.fn(),
   combatChanged: vi.fn(),
   effectsChanged: vi.fn(),
+  cardEffectsChanged: vi.fn(),
   promptRequest: vi.fn(),
   promptClosed: vi.fn(),
   rewindRequested: vi.fn(),

@@ -302,6 +302,9 @@ export function resetCardState(
     color: '',
     annotation: keepAnnotations ? card.annotation : '',
     counterList: [],
+    // The server sends nothing for a card that left: a new object starts with no effects on it.
+    eotBuffs: '',
+    grantedKeywords: [],
   });
 }
 

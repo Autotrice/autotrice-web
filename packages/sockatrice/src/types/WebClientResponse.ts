@@ -246,6 +246,17 @@ export interface GameLogNoticeDetails {
   limit?: number;
 }
 
+/** The whole effect values of one battlefield card: what it has now, not what changed. */
+export interface CardEffectsUpdate {
+  /** Whose battlefield the card is on, and its id there. */
+  playerId: number;
+  cardId: number;
+  /** The until-end-of-turn summary; '' = none. */
+  eotBuffs: string;
+  /** The keywords other cards grant it; [] = none. */
+  grantedKeywords: readonly string[];
+}
+
 export interface IGameResponse {
   clearStore(): void;
   gameStateChanged(gameId: number, data: Event_GameStateChanged): void;
@@ -303,6 +314,8 @@ export interface IGameResponse {
   combatChanged?(gameId: number, combat: ServerInfo_Combat | undefined): void;
   /** cockatrice-commander#1225: the whole list of lasting effects in force, one line each; [] = none. */
   effectsChanged?(gameId: number, effects: string[]): void;
+  /** The whole new effect values of the listed battlefield cards; cards that aren't listed are unchanged. */
+  cardEffectsChanged?(gameId: number, cards: readonly CardEffectsUpdate[]): void;
   /** The server's complete game-wide stack order, bottom to top; [] = the stack is empty. */
   stackChanged?(gameId: number, stackOrder: readonly { playerId: number; cardId: number }[]): void;
   /** The undoable resolve history, complete and oldest first; [] = cleared. */

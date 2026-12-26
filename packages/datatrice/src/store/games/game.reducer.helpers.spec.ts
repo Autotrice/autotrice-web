@@ -193,6 +193,8 @@ describe('resetCardState', () => {
       color: 'r',
       annotation: 'note',
       counterList: [create(ServerInfo_CardCounterSchema, { id: 1, value: 3 })],
+      eotBuffs: '+2/+2',
+      grantedKeywords: ['Flying'],
     });
 
     const result = resetCardState(card);
@@ -204,6 +206,8 @@ describe('resetCardState', () => {
     expect(result.color).toBe('');
     expect(result.annotation).toBe('');
     expect(result.counterList).toEqual([]);
+    expect(result.eotBuffs).toBe('');
+    expect(result.grantedKeywords).toEqual([]);
   });
 
   it('preserves identity/location fields and returns a fresh object', () => {

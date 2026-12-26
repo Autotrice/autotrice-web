@@ -176,6 +176,14 @@ export interface GameEntry {
   commanderParty?: ServerInfo_CommanderParty;
 }
 
+/** The whole effect values of one battlefield card, as the server's card effects event lists them. */
+export interface CardEffectsUpdate {
+  playerId: number;
+  cardId: number;
+  eotBuffs: string;
+  grantedKeywords: readonly string[];
+}
+
 export interface StackOrderRef {
   playerId: number;
   cardId: number;
