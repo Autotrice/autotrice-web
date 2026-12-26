@@ -185,6 +185,7 @@ const seatShortcuts = (t: TFunction): Record<SeatShortcutActionId, SeatShortcut>
   'game.setAnnotation': onSelection((ops) => ops.promptAnnotation()),
   'game.moveSelectedToLibraryBottom': moveSelection({ zone: ZoneName.DECK, reversed: true }),
   'game.cloneCard': onSelection((ops) => ops.clone()),
+  'game.copyCard': onSelection((ops) => ops.copy()),
   'game.revealSelectedToAll': (seat) => {
     const picked = selectedHiddenZoneCards(seat.seatId, seat.selection, seat.selectedCardKeys);
     if (picked) {

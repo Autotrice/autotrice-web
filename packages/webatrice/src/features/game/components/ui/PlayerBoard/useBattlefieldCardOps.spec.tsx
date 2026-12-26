@@ -100,6 +100,14 @@ describe('useBattlefieldCardOps', () => {
     ]);
   });
 
+  it('taps only the untapped targets without asking for their mana', () => {
+    const onTapCards = vi.fn(() => ['11', '12']);
+    const { ops, props } = setup({ onTapCards });
+    ops.forCard('11')!.tapWithoutMana();
+    expect(vi.mocked(props.cardCommands.setTapped).mock.calls).toEqual([[[11], true]]);
+    expect(onTapCards).not.toHaveBeenCalled();
+  });
+
   describe('with another player\'s card attached here that has the id of an own card', () => {
     const theirs = bf('12', { ownerPlayerId: 2, name: 'Their Aura' });
     const cards = [...BOARD, theirs];

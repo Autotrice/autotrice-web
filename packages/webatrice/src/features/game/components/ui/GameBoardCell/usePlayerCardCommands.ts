@@ -165,6 +165,7 @@ export function usePlayerCardCommands(playerId: number, isLocal: boolean): Playe
           annotation: faceDown ? '' : source.annotation,
           destroyOnZoneChange: true,
           ...(faceDown ? { faceDown: true } : {}),
+          ...(source.tokenScript && !faceDown ? { tokenScript: source.tokenScript } : {}),
           x: -1,
           y: source.y,
         });

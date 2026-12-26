@@ -8,6 +8,7 @@ export interface BuildRevealedCardMenuArgs {
   menuShortcut: MenuShortcutFor;
   onHide: () => void;
   onClone: () => void;
+  onCopy: () => void;
   canClone?: boolean;
   onSelectAll: () => void;
   relatedViewItems?: ContextMenuItem[];
@@ -20,6 +21,10 @@ export function buildRevealedCardMenu(args: BuildRevealedCardMenuArgs): ContextM
     {
       label: args.t('CardMenu.clone'), ...args.menuShortcut('game.cloneCard'),
       onClick: args.onClone, disabled: args.canClone === false,
+    },
+    {
+      label: args.t('CardMenu.copy'), ...args.menuShortcut('game.copyCard'),
+      onClick: args.onCopy, disabled: args.canClone === false,
     },
     { divider: true },
     { label: args.t('CardMenu.selectAll'), ...args.menuShortcut('game.selectAllBattlefield'), onClick: args.onSelectAll },

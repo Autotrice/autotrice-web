@@ -107,6 +107,9 @@ describe('IncomingRevealDialog', () => {
     const clone = screen.getByRole('menuitem', { name: /^Clone/ });
     expect(clone).toHaveAttribute('aria-disabled', 'true');
     fireEvent.click(clone);
+    const copy = screen.getByRole('menuitem', { name: /^Copy/ });
+    expect(copy).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(copy);
     chooseMenuPath('Hide');
     fireEvent.click(within(panel).getAllByRole('button', { name: 'Common.action.close' })[0]);
     await act(async () => {});
@@ -114,6 +117,13 @@ describe('IncomingRevealDialog', () => {
     for (const send of Object.values(game)) {
       expect(send).not.toHaveBeenCalled();
     }
+  });
+
+  it('copies a revealed card with its printed values, not its current P/T', () => {
+    const { game } = renderReveal();
+    fireEvent.contextMenu(within(popup()).getByRole('button', { name: 'Forest' }));
+    chooseMenuPath('Copy');
+    expect(game.createToken).toHaveBeenCalledExactlyOnceWith(1, expect.objectContaining({ cardName: 'Forest', pt: '', annotation: '' }));
   });
 
   it('names the sender and the zone and shows every revealed card', () => {

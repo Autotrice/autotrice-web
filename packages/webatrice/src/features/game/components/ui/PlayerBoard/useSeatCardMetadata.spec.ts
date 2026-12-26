@@ -148,6 +148,16 @@ describe('useSeatCardMetadata', () => {
     });
   });
 
+  it('also looks up the original of a copy, but not of a face-down one', async () => {
+    const battlefieldCards = [
+      { ...battlefieldCard(1, 'Clone'), copyOf: 'Bear' },
+      { ...battlefieldCard(2, 'Clone'), copyOf: 'Delver', faceDown: true },
+    ];
+    const { result } = renderMetadata({ battlefieldCards });
+    await waitFor(() => expect(result.current.cardMetaByName.get('Bear')?.pt).toBe('2/2'));
+    expect(catalog.lookupCard).not.toHaveBeenCalledWith('Delver');
+  });
+
   it('retries an empty lookup when the card is seen again, and keeps the retried answer', async () => {
     catalog.lookupCard.mockResolvedValueOnce(record('Ghost'));
     const { result, rerender } = renderHook(

@@ -184,7 +184,7 @@ describe('seat drags on the game DnD coordinator', () => {
     expect(live('pointermove')).toBe(0);
   });
 
-  it('the graveyard view drags its cards onto the battlefield; a drop back on it is a no-op', () => {
+  it('the graveyard view drags its cards onto the battlefield; a drop back on it is a no-op', async () => {
     const game = renderLaidOut();
     openContextMenu(pileEl('Graveyard', 0));
     chooseMenuPath('View graveyard');
@@ -197,7 +197,8 @@ describe('seat drags on the game DnD coordinator', () => {
       expect(ghosts()).toHaveLength(1);
     });
 
-    expect(game.moveCard).toHaveBeenCalledTimes(1);
+    // The card's type is looked up first: a permanent would be offered the stack.
+    await waitFor(() => expect(game.moveCard).toHaveBeenCalledTimes(1));
     expect(vi.mocked(game.moveCard).mock.calls[0][1]).toMatchObject({
       startZone: ZoneName.GRAVE,
       cardsToMove: { card: [{ cardId: DURESS.id }] },

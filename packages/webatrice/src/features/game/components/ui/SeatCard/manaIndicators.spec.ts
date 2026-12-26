@@ -3,6 +3,7 @@ import type { SeatCardMeta } from '../PlayerBoard/useSeatCardMetadata';
 import {
   deriveCommanderColorIdentity,
   hasSacrificeManaAbility,
+  hasPaidTapManaAbility,
   hasSelfSacrificeManaAbility,
   makesColorForFree,
   parseChosenColorAnnotation,
@@ -1001,6 +1002,33 @@ describe('variable-counter mana (storage lands)', () => {
       }]);
     // The X line is not free production: no counter, no mana.
     expect(resolveTapManaEntries({ name: 'Any Storage' }, storageMeta, ctx)).toEqual([]);
+  });
+});
+
+describe('hasPaidTapManaAbility (autotrice#4161)', () => {
+  const card = (text: string, typeLine = 'Artifact'): SeatCardMeta => ({ typeLine, text });
+
+  it.each([
+    ['Rakdos Signet', card('{1}, {T}: Add {B}{R}.')],
+    ['Cabal Coffers', card('{2}, {T}: Add {B} for each Swamp you control.', 'Land')],
+    ['Mystic Gate', card('{T}: Add {C}.\n{W/U}, {T}: Add {W}{W}, {W}{U}, or {U}{U}.', 'Land')],
+  ])('reads the mana cost of %s', (name, meta) => {
+    expect(hasPaidTapManaAbility({ name }, meta)).toBe(true);
+  });
+
+  it.each([
+    ['Sol Ring', card('{T}: Add {C}{C}.')],
+    ['Mind Stone', card('{T}: Add {C}.\n{1}, {T}, Sacrifice this artifact: Draw a card.')],
+    ['Golden Egg', card('{1}, {T}, Sacrifice this artifact: Add one mana of any color.')],
+    ['An X cost', card('{X}, {T}: Add X mana of any one color.')],
+    ['An energy cost', card('{E}, {T}: Add one mana of any color.')],
+    ['A granted ability', card('Lands you control have "{1}, {T}: Add {B}{R}."')],
+  ])('leaves out %s', (name, meta) => {
+    expect(hasPaidTapManaAbility({ name }, meta)).toBe(false);
+  });
+
+  it('leaves out a card with no data', () => {
+    expect(hasPaidTapManaAbility({ name: 'Rakdos Signet' }, undefined)).toBe(false);
   });
 });
 

@@ -12,8 +12,8 @@ import PayCostDialog from '../../ui/PlayerBoard/PayCostDialog';
 import { useCardSupportQuery } from '../../ui/GameBoardCell/useCardSupportCommands';
 import { fetchAdvertisedAltCosts, kickerOptionsFromText, withAdvertisedAltCost } from '../../ui/PlayerBoard/kickerOptions';
 import { usePayCost } from '../../ui/PlayerBoard/usePayCost';
-import { faceDownCloneSource } from '../../ui/PlayerBoard/battlefieldSelectionOps';
-import type { SeatMoveDestination } from '../../ui/PlayerBoard/playerBoard.types';
+import { faceDownCloneSource, printedCopySource } from '../../ui/PlayerBoard/battlefieldSelectionOps';
+import type { CardCloneSource, SeatMoveDestination } from '../../ui/PlayerBoard/playerBoard.types';
 import { usePlayerSeatContext } from '../../ui/PlayerBoard/PlayerSeatContext';
 import { describeLandSearchTarget, resolveLandRampSpellSpec } from '../../ui/SeatCard/landSearchRules';
 import { useCardSupportTokens } from './useCardSupportTokens';
@@ -95,8 +95,36 @@ export default function StackCardMenu() {
         // An ability on the stack is not a card: no copy (Clone), no related-card/token items, no name-keyed resolvers.
         const abilityToken = isServerAbilityToken(card);
         const removable = card != null && (abilityToken || isRemovableStackItem(card));
+        const makeTokens = (sourceOf: (sc: (typeof targets)[number]) => CardCloneSource) => {
+          for (const sc of targets) {
+            if (Number.isFinite(Number(sc.id)) && !isServerAbilityToken(sc)) {
+              cardCommands.clone(sourceOf(sc));
+            }
+          }
+          close();
+        };
+        const cloneItems: ContextMenuItem[] = abilityToken ? [] : [
+          {
+            label: t('CardMenu.clone'),
+            ...menuShortcut('game.cloneCard'),
+            // A face-down spell's copy is a nameless face-down 2/2; never send the hidden card (#644).
+            onClick: () => makeTokens((sc) => (sc.faceDown ? faceDownCloneSource(0) : {
+              name: sc.name,
+              providerId: sc.scryfallId,
+              color: '',
+              pt: '',
+              annotation: sc.annotation ?? '',
+              y: 0,
+            })),
+          },
+          {
+            label: t('CardMenu.copy'),
+            ...menuShortcut('game.copyCard'),
+            onClick: () => makeTokens((sc) => printedCopySource(sc, (name) => cardMetaByName.get(name))),
+          },
+        ];
         if (!isSelf) {
-          // Opponent stack — Draw arrow / Clone / Select All only.
+          // Opponent stack — Draw arrow / Clone / Copy / Select All only.
           const opponentItems: ContextMenuItem[] = [
             {
               label: t('CardMenu.drawArrow'),
@@ -113,29 +141,7 @@ export default function StackCardMenu() {
               },
             },
             { divider: true },
-            ...(abilityToken ? [] : [{
-              label: t('CardMenu.clone'),
-              ...menuShortcut('game.cloneCard'),
-              onClick: () => {
-                if (targets.length > 0) {
-                  for (const sc of targets) {
-                    if (!Number.isFinite(Number(sc.id))) {
-                      continue;
-                    }
-                    // A face-down spell's copy is a nameless face-down 2/2; never send the hidden card (#644).
-                    cardCommands.clone(sc.faceDown ? faceDownCloneSource(0) : {
-                      name: sc.name,
-                      providerId: sc.scryfallId,
-                      color: '',
-                      pt: '',
-                      annotation: sc.annotation ?? '',
-                      y: 0,
-                    });
-                  }
-                }
-                close();
-              },
-            } as ContextMenuItem]),
+            ...cloneItems,
             { divider: true },
             {
               label: t('CardMenu.selectAll'),
@@ -271,29 +277,7 @@ export default function StackCardMenu() {
             },
           } as ContextMenuItem]),
           { divider: true },
-          ...(abilityToken ? [] : [{
-            label: t('CardMenu.clone'),
-            ...menuShortcut('game.cloneCard'),
-            onClick: () => {
-              if (targets.length > 0) {
-                for (const sc of targets) {
-                  if (!Number.isFinite(Number(sc.id))) {
-                    continue;
-                  }
-                  // A face-down spell's copy is a nameless face-down 2/2; never send the hidden card (#644).
-                  cardCommands.clone(sc.faceDown ? faceDownCloneSource(0) : {
-                    name: sc.name,
-                    providerId: sc.scryfallId,
-                    color: '',
-                    pt: '',
-                    annotation: sc.annotation ?? '',
-                    y: 0,
-                  });
-                }
-              }
-              close();
-            },
-          } as ContextMenuItem]),
+          ...cloneItems,
           {
             label: t('CardMenu.moveTo'),
             submenu: [

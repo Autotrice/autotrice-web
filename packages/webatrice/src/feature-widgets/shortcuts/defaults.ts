@@ -175,6 +175,8 @@ export const defaults: Record<ActionId, ShortcutDef> = {
   // batch wire so we loop; optimistic-mock cards (non-numeric id) are
   // skipped, matching the menu path.
   'game.cloneCard': { scope: ShortcutScope.GAME, group: 'gamePlayingArea', sequences: ['Ctrl+KeyJ'] },
+  // Like Clone, but with each card's printed values only (not in Cockatrice).
+  'game.copyCard': { scope: ShortcutScope.GAME, group: 'gamePlayingArea', sequences: ['Ctrl+Alt+KeyJ'] },
   // Create token modal + re-fire. Cockatrice uses Ctrl+T (new tab,
   // hardcoded); rebound to Ctrl+K per the plan.
   'game.createToken': { scope: ShortcutScope.GAME, group: 'gamePlayingArea', sequences: ['Ctrl+KeyK'] },

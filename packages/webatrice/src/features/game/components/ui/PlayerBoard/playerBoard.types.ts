@@ -220,6 +220,8 @@ export interface SeatMoveDestination {
   row?: number;
   reversed?: boolean;
   shuffleMoved?: boolean;
+  /** The card is put there, not cast: no payment is asked for. */
+  notCast?: boolean;
 }
 
 export type RevealSelection = 'zone' | 'random' | { top: number } | { cardIds: readonly number[] };
@@ -250,6 +252,8 @@ export interface CardCloneSource {
   y: number;
   /** A copy of a face-down permanent is a nameless face-down 2/2 (CR 707.2, 708.2): name and providerId stay empty. */
   faceDown?: boolean;
+  /** The server's script for a token: it then makes that very token. */
+  tokenScript?: string;
 }
 
 export interface CreateTokenRequest {

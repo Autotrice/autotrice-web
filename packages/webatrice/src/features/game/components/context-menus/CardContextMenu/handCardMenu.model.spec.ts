@@ -68,7 +68,7 @@ describe('buildHandOrZoneCardMenu', () => {
         "  Cy",
         "---",
         "Clone [<game.cloneCard>]",
-        "Copy",
+        "Copy [<game.copyCard>]",
         "Move to",
         "  Top of library in random order [<game.moveSelectedToLibraryTop>]",
         "  X cards from the top of library...",
@@ -133,7 +133,7 @@ describe('buildHandOrZoneCardMenu', () => {
       'Draw arrow... [<game.drawArrow>]',
       '---',
       'Clone [<game.cloneCard>]',
-      'Copy',
+      'Copy [<game.copyCard>]',
       '---',
       'Select All [<game.selectAllBattlefield>]',
       '---',
@@ -147,18 +147,18 @@ describe('buildHandOrZoneCardMenu', () => {
     const menu = buildHandOrZoneCardMenu(makeArgs({ onCopy }));
     const rows = tree(menu);
     const cloneAt = rows.indexOf('Clone [<game.cloneCard>]');
-    expect(rows.slice(cloneAt, cloneAt + 2)).toEqual(['Clone [<game.cloneCard>]', 'Copy']);
+    expect(rows.slice(cloneAt, cloneAt + 2)).toEqual(['Clone [<game.cloneCard>]', 'Copy [<game.copyCard>]']);
     find(menu, 'Copy').onClick?.();
     expect(onCopy).toHaveBeenCalledTimes(1);
 
     const readOnlyRows = tree(buildHandOrZoneCardMenu(makeArgs({ canModify: false, onCopy })));
     const readOnlyCloneAt = readOnlyRows.indexOf('Clone [<game.cloneCard>]');
-    expect(readOnlyRows.slice(readOnlyCloneAt, readOnlyCloneAt + 2)).toEqual(['Clone [<game.cloneCard>]', 'Copy']);
+    expect(readOnlyRows.slice(readOnlyCloneAt, readOnlyCloneAt + 2)).toEqual(['Clone [<game.cloneCard>]', 'Copy [<game.copyCard>]']);
   });
 
   it('omits Copy when onCopy is undefined', () => {
-    expect(tree(buildHandOrZoneCardMenu(makeArgs({ onCopy: undefined })))).not.toContain('Copy');
-    expect(tree(buildHandOrZoneCardMenu(makeArgs({ canModify: false, onCopy: undefined })))).not.toContain('Copy');
+    expect(tree(buildHandOrZoneCardMenu(makeArgs({ onCopy: undefined })))).not.toContain('Copy [<game.copyCard>]');
+    expect(tree(buildHandOrZoneCardMenu(makeArgs({ canModify: false, onCopy: undefined })))).not.toContain('Copy [<game.copyCard>]');
   });
 
   it('places playFlipsideItem right after Play Face Down in hand and hides it in zone views or read-only mode', () => {

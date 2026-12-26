@@ -271,7 +271,9 @@ export function useSeatCardMetadata({
   // zone views are enriched too, so their card menus offer "View related
   // cards" for an opponent's cards as well.
   useEffect(() => {
-    const visible = [battlefieldCards, ...otherVisibleCards].flat();
+    // A copy's original too: the Copy menu item makes that card.
+    const originals = battlefieldCards.flatMap((c) => (c.copyOf && !c.faceDown ? [{ name: c.copyOf }] : []));
+    const visible = [battlefieldCards, originals, ...otherVisibleCards].flat();
     if (visible.length === 0) {
       return;
     }

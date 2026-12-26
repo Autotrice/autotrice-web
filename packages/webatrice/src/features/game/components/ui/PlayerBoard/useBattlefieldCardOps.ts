@@ -16,9 +16,9 @@ import {
   counterStepEntries,
   counterValue,
   currentPT,
-  faceDownCloneSource,
   incrementAllCounterEntries,
   ownCardsOf,
+  printedCopySource,
   ptDeltaEntries,
   resetPTEntries,
   resolveTargets,
@@ -78,6 +78,8 @@ export interface UseBattlefieldCardOpsArgs {
 
 export interface BattlefieldCardOps {
   toggleTapped(): void;
+  /** Taps the untapped cards without using their mana abilities (`toggleTapped` asks the server for the mana). */
+  tapWithoutMana(): void;
   toggleFaceDown(): void;
   turnFaceUpPaid(): void;
   peek(): void;
@@ -202,6 +204,12 @@ export function useBattlefieldCardOps({
             }
           }
         },
+        tapWithoutMana: () => {
+          const ids = cardIdsOf(targetCards.filter((c) => !c.tapped));
+          if (ids.length > 0) {
+            cardCommands.setTapped(ids, true);
+          }
+        },
         toggleFaceDown: () => each((id) => cardCommands.flip(id, !anchor.faceDown)),
         turnFaceUpPaid: () => {
           for (const c of targetCards) {
@@ -227,23 +235,9 @@ export function useBattlefieldCardOps({
           }
         }),
         copy: () => shownCards.forEach((c) => {
-          if (!Number.isFinite(Number(c.id))) {
-            return;
+          if (Number.isFinite(Number(c.id))) {
+            cardCommands.clone(printedCopySource(c, (name) => cardMetaByName.get(name), c.slot.row));
           }
-          if (c.faceDown) {
-            // A copy of a face-down permanent is a nameless face-down 2/2; never send the hidden card.
-            cardCommands.clone(faceDownCloneSource(c.slot.row));
-            return;
-          }
-          const meta = cardMetaByName.get(c.name);
-          cardCommands.clone({
-            name: c.name,
-            providerId: c.scryfallId,
-            color: meta?.colors?.join('') ?? '',
-            pt: meta?.pt ?? '',
-            annotation: '',
-            y: c.slot.row,
-          });
         }),
         move: (to) => moveSelectedCards(zoneCommands.moveCards, ZoneName.TABLE, targetCards, to, (name) => cardMetaByName.get(name)),
         promptMoveXFromTop: () => {

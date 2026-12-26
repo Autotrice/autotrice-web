@@ -67,6 +67,40 @@ describe('BattlefieldCardMenu', () => {
   });
 });
 
+describe('BattlefieldCardMenu "Tap without mana" (autotrice#4161)', () => {
+  const FOREST = makeCard({ id: 30, name: 'Forest', x: 0, y: 2 });
+  const TAPPED_FOREST = makeCard({ id: 31, name: 'Forest', x: 1, y: 2, tapped: true });
+  const MANA_SPEC: SeatGameSpec = {
+    localPlayerId: 1,
+    automateCardEffects: true,
+    seats: [{ playerId: 1, table: [BOLT, FOREST, TAPPED_FOREST] }, { playerId: 2, table: [] }],
+  };
+
+  it('taps a card that makes mana on the server, without asking for the mana', () => {
+    const { game, closeSeatCardMenu } = renderMenu(1, FOREST.id, MANA_SPEC);
+    chooseMenuPath('Tap without mana');
+    expect(vi.mocked(game.setCardAttr).mock.calls[0][1]).toEqual({
+      zone: ZoneName.TABLE,
+      cardId: FOREST.id,
+      attribute: CardAttribute.AttrTapped,
+      attrValue: '1',
+    });
+    expect(game.tapForMana).not.toHaveBeenCalled();
+    expect(closeSeatCardMenu).toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a card that makes no mana', BOLT.id, MANA_SPEC],
+    ['a tapped card', TAPPED_FOREST.id, MANA_SPEC],
+    ['a game without automated effects', FOREST.id, { ...MANA_SPEC, automateCardEffects: false }],
+  ])('is left out for %s', (_what, cardId, spec) => {
+    renderMenu(1, cardId, spec);
+    const labels = menuLabels(openMenus()[0]);
+    expect(labels).toContain('Tap / Untap');
+    expect(labels).not.toContain('Tap without mana');
+  });
+});
+
 describe('BattlefieldCardMenu selection helpers', () => {
   const OWN_BOLT = makeCard({ id: 60, name: 'Bolt', x: 0, y: 0 });
   const OWN_TAPPED_BOLT = makeCard({ id: 61, name: 'Bolt', x: 1, y: 0, tapped: true });

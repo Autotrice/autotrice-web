@@ -46,6 +46,7 @@ export default function BattlefieldCardMenu() {
     seat,
     menuShortcut,
     playerId,
+    tapsForManaOnServer,
     tokenMetaByName,
   } = usePlayerSeatContext();
   const annotateTokens = usePreference('annotateTokens');
@@ -278,6 +279,9 @@ export default function BattlefieldCardMenu() {
       onTogglePhasedOut: run((o) => o.togglePhasedOut()),
       isAttached: card?.attachTargetCardId != null && card.attachTargetCardId >= 0,
       onTapUntap: run((o) => o.toggleTapped()),
+      onTapWithoutMana: ownCard && !ownCard.tapped && tapsForManaOnServer(ownCard)
+        ? run((o) => o.tapWithoutMana())
+        : undefined,
       onFlip: run((o) => o.toggleFaceDown()),
       onTurnFaceUpPaid: automateCardEffects && !readOnly ? run((o) => o.turnFaceUpPaid()) : undefined,
       onPeek: run((o) => o.peek()),

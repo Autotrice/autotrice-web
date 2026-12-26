@@ -153,6 +153,35 @@ export function cloneSource(card: BattlefieldCardViewModel): CardCloneSource {
   };
 }
 
+export interface PrintedValues {
+  colors?: readonly string[];
+  pt?: string;
+  scryfallId?: string;
+}
+
+/** "Copy": the card's printed values only, never its counters, P/T changes, annotation or attachments. */
+export function printedCopySource(
+  card: { name: string; scryfallId: string; faceDown?: boolean; copyOf?: string; tokenScript?: string },
+  printedValues: (cardName: string) => PrintedValues | undefined,
+  y = 0,
+): CardCloneSource {
+  if (card.faceDown) {
+    return faceDownCloneSource(y);
+  }
+  // A copy of a copy is a copy of the original card (CR 707.3), with that card's art.
+  const name = card.copyOf || card.name;
+  const printed = printedValues(name);
+  return {
+    name,
+    providerId: name === card.name ? card.scryfallId : printed?.scryfallId ?? '',
+    color: printed?.colors?.join('') ?? '',
+    pt: printed?.pt ?? '',
+    annotation: '',
+    y,
+    ...(card.tokenScript && !card.copyOf ? { tokenScript: card.tokenScript } : {}),
+  };
+}
+
 export function sameSlotKeys(
   cards: readonly BattlefieldCardViewModel[],
   anchor: BattlefieldCardViewModel,
