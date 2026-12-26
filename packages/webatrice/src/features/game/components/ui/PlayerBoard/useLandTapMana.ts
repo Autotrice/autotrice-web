@@ -757,12 +757,25 @@ export function useLandTapMana({
         (routesToServer(card) ? toServer : byHand).push(card);
       }
       tapByClient(byHand);
-      for (const card of toServer) {
+      // Free sources first: a Forest tapped together with a Signet makes the mana that pays for the Signet.
+      const onlyPaid = (card: BattlefieldCardViewModel) => {
+        const meta = landManaContext.cardMetaByName.get(card.name);
+        return hasPaidTapManaAbility(card, meta) && resolveTapManaEntries(card, meta, landManaContext).length === 0;
+      };
+      const paid = new Set(toServer.length > 1 ? toServer.filter(onlyPaid) : []);
+      for (const card of [...toServer.filter((c) => !paid.has(c)), ...paid]) {
         sendServerTap(serverMana, card, -1, undefined, undefined, serverManaSources?.get(card.name));
       }
       return toServer.map((card) => card.id);
     },
-    [serverMana, isSelf, payCostsAutomatically, tapByClient, routesToServer, sendServerTap, serverManaSources],
+    [serverMana, isSelf, payCostsAutomatically, tapByClient, routesToServer, sendServerTap, serverManaSources, landManaContext],
+  );
+
+  /** Whether tapping this card asks the server for its mana, so the menu also offers a tap that makes none. */
+  const tapsForManaOnServer = useCallback(
+    (card: BattlefieldCardViewModel): boolean =>
+      !!serverMana && isSelf && payCostsAutomatically && routesToServer(card),
+    [serverMana, isSelf, payCostsAutomatically, routesToServer],
   );
 
   /**
@@ -1044,6 +1057,7 @@ export function useLandTapMana({
 
   return {
     onTapCards,
+    tapsForManaOnServer,
     tapForPick,
     tapServerMana,
     activeManaChoice: activeChoice,

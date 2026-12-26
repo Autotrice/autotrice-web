@@ -21,6 +21,8 @@ export interface BuildCardContextMenuArgs {
   /** "Phase out" / "Phase in": toggles AttrPhasedOut. Works with automation off. */
   onTogglePhasedOut?: () => void;
   onTapUntap: () => void;
+  /** "Tap without mana": present when Tap would ask the server for the card's mana (autotrice#4161). */
+  onTapWithoutMana?: () => void;
   onFlip: () => void;
   /** "Turn Face Up (pay cost)" — Morph/Disguise special action: sends Command_FlipCard with pay_cost = true. */
   onTurnFaceUpPaid?: () => void;
@@ -229,6 +231,9 @@ export function buildCardContextMenu(args: BuildCardContextMenuArgs): ContextMen
       ? [...args.abilityItems, { divider: true } as ContextMenuItem]
       : []),
     { label: args.t('CardMenu.tapUntap'), ...args.menuShortcut('game.tapCard'), onClick: args.onTapUntap },
+    ...(args.onTapWithoutMana
+      ? [{ label: args.t('CardMenu.tapWithoutMana'), onClick: args.onTapWithoutMana } as ContextMenuItem]
+      : []),
     {
       label: args.t('CardMenu.skipUntapping'),
       ...args.menuShortcut('game.doesntUntap'),

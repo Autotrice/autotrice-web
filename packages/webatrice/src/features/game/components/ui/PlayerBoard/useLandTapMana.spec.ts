@@ -868,6 +868,52 @@ describe('useLandTapMana', () => {
       expect(counterCommands.increment).not.toHaveBeenCalled();
     });
 
+    describe('a Signet beside other cards, or refused (autotrice#4161)', () => {
+      function setupSignet() {
+        const signet: SeatCardMeta = { typeLine: 'Artifact', text: '{1}, {T}: Add {B}{R}.' };
+        const server = makeServer();
+        const counterCommands = makeCounterCommands();
+        const { result } = renderHook(() => useLandTapMana({
+          isSelf: true,
+          manaCounters: MANA_COUNTERS,
+          counterCommands,
+          landManaContext: { cardMetaByName: new Map(cardMetaByName).set('Rakdos Signet', signet), ownBattlefield: [] },
+          serverMana: server,
+        }));
+        return { result, server, counterCommands };
+      }
+
+      it('does nothing more when the server refuses for lack of mana', () => {
+        const { result, server, counterCommands } = setupSignet();
+        let claimed: readonly string[] = [];
+        act(() => {
+          claimed = result.current.onTapCards([makeCard('41', 'Rakdos Signet')]);
+        });
+        const onResult = server.tapForMana.mock.calls[0][3] as Parameters<ServerManaCommands['tapForMana']>[3];
+        act(() => onResult({ status: 'refused', reason: 'your pool is 1 mana short of its cost' }));
+        expect(claimed).toEqual(['41']);
+        expect(server.tapForMana).toHaveBeenCalledTimes(1);
+        expect(server.tapByHand).not.toHaveBeenCalled();
+        expect(counterCommands.increment).not.toHaveBeenCalled();
+        expect(result.current.activeManaChoice).toBeNull();
+        expect(result.current.lastServerMana).toBeNull();
+      });
+
+      it('sends free mana sources first when they are tapped together', () => {
+        const { result, server } = setupSignet();
+        act(() => {
+          result.current.onTapCards([makeCard('41', 'Rakdos Signet'), makeCard('1', 'Forest'), makeCard('2', 'Forest')]);
+        });
+        expect(server.tapForMana.mock.calls.map((call) => call[0])).toEqual([1, 2, 41]);
+      });
+
+      it('knows which cards ask the server for mana', () => {
+        const { result } = setupSignet();
+        expect(result.current.tapsForManaOnServer(makeCard('41', 'Rakdos Signet'))).toBe(true);
+        expect(result.current.tapsForManaOnServer(makeCard('4', 'Grizzly Bears'))).toBe(false);
+      });
+    });
+
     it('sends a card without client text to the server when the server says it makes mana (Treasure Token)', () => {
       const server = makeServer();
       const { result } = renderHook(() => useLandTapMana({
