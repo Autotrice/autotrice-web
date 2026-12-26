@@ -90,6 +90,12 @@ export function isLandFrontFace(meta: CardPlacementMeta | undefined, cardName?: 
   return row === 2 ? undefined : false;
 }
 
+/** True when the front face is a permanent that is cast: any permanent type, but not a land. False when unknown. */
+export function isPermanentSpellFront(typeLine: string | undefined): boolean {
+  const front = frontFaceTypeLine(typeLine);
+  return /\b(?:artifact|battle|creature|enchantment|planeswalker)\b/i.test(front) && !isLandType(front);
+}
+
 /**
  * The land flag a hand drag carries. Unknown metadata stays undefined, so the drop keeps its battlefield
  * preview instead of casting to the stack.

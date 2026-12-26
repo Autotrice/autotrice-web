@@ -140,6 +140,7 @@ export function useGame({ gameId: boardGameId, readOnly = false }: UseGameOption
   const dialogs = useGameDialogs({ gameId, isSpectator });
   const manaCastGate = useManaCastGateController({ gameId, readOnly });
   const moveCard = useMoveCard(gameId, manaCastGate.gate);
+  const putCard = useMoveCard(gameId, null);
   const dnd = useGameDnd({
     gameId,
     judgeTarget,
@@ -147,6 +148,7 @@ export function useGame({ gameId: boardGameId, readOnly = false }: UseGameOption
     cancelPendingArrow: arrows.cancelPendingOnDragStart,
     clearSelection: selection.clearSelection,
     moveCard,
+    putCard,
   });
 
   useGameShortcuts({

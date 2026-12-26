@@ -131,7 +131,7 @@ export default function CommandZonePile({ compact = false }: { compact?: boolean
   const zoneLabel = t('ZoneStack.commandZone');
   const viewZone = () => openZoneView({ playerId, zoneName: COMMAND_ZONE });
   const moveTo = (card: PlayerCardViewModel, zone: typeof ZoneName.STACK | typeof ZoneName.TABLE) =>
-    zoneCommands.moveCards(COMMAND_ZONE, [Number(card.id)], { zone, index: 'end' });
+    zoneCommands.moveCards(COMMAND_ZONE, [Number(card.id)], { zone, index: 'end', notCast: zone === ZoneName.TABLE });
   const commanderMenuItems = (card: PlayerCardViewModel): ContextMenuItem[] => [
     { label: t('ZoneStack.castCommander'), onClick: () => moveTo(card, ZoneName.STACK) },
     { label: t('ZoneStack.commanderToBattlefield'), onClick: () => moveTo(card, ZoneName.TABLE) },

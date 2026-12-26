@@ -7,6 +7,8 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 import { games, type GamesState } from '@autotrice/data';
 import {
+  makeCard,
+  makeCounter,
   makeGameEntry,
   makePlayerEntry,
   makePlayerProperties,
@@ -30,6 +32,12 @@ vi.mock('@app/feature-widgets/shortcuts', async (importOriginal) => {
   };
 });
 
+const { mockLookupCard } = vi.hoisted(() => ({ mockLookupCard: vi.fn() }));
+vi.mock('@app/services', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@app/services')>()),
+  lookupCard: mockLookupCard,
+}));
+
 import { useGame } from './useGame';
 
 interface SetupOpts {
@@ -40,6 +48,7 @@ interface SetupOpts {
   started?: boolean;
   readyStart?: boolean;
   includeLocalPlayer?: boolean;
+  commander?: string;
 }
 
 function setup(opts: SetupOpts = {}) {
@@ -51,6 +60,7 @@ function setup(opts: SetupOpts = {}) {
     started = true,
     readyStart = false,
     includeLocalPlayer = true,
+    commander,
   } = opts;
 
   const localPlayerId = 7;
@@ -62,7 +72,11 @@ function setup(opts: SetupOpts = {}) {
         [ZoneName.HAND]: makeZoneEntry({ name: ZoneName.HAND }),
         [ZoneName.DECK]: makeZoneEntry({ name: ZoneName.DECK }),
         [ZoneName.TABLE]: makeZoneEntry({ name: ZoneName.TABLE }),
+        ...(commander && { command: makeZoneEntry({ name: 'command', cards: [makeCard({ id: 99, name: commander })], cardCount: 1 }) }),
       },
+      ...(commander && {
+        counters: Object.fromEntries(['w', 'u', 'b', 'r', 'g', 'x'].map((name, i) => [i + 2, makeCounter({ id: i + 2, name, count: 0 })])),
+      }),
     });
   }
   players[8] = makePlayerEntry({
@@ -78,7 +92,7 @@ function setup(opts: SetupOpts = {}) {
   });
   const withInfo = {
     ...game,
-    info: { ...game.info, gameId: 1, spectatorsOmniscient },
+    info: { ...game.info, gameId: 1, spectatorsOmniscient, automateCardEffects: !!commander },
   };
   const gamesState: GamesState = { games: { 1: withInfo, 2: { ...withInfo, info: { ...withInfo.info, gameId: 2 } } }, pings: {} };
 
@@ -140,6 +154,35 @@ describe('useGame', () => {
     unmount();
     const remounted = renderHook(() => useGame({ gameId: 1 }), { wrapper: Wrapper });
     expect(remounted.result.current.layout.cells.map((cell) => cell.playerId)).toEqual(rotated);
+  });
+
+  it('charges a dragged commander that is cast, not one that is put onto the battlefield (autotrice#1731)', async () => {
+    mockLookupCard.mockResolvedValue({
+      found: true, name: 'Tom Bombadil', typeLine: 'Legendary Creature — God Bard', manaCost: '{W}{U}{B}{R}{G}', printings: [],
+    });
+    const { result, webClient } = setup({ commander: 'Tom Bombadil' });
+    const game = webClient.request.game;
+    const pick = async (index: number) => {
+      act(() => result.current.dnd.moveSeatCards(
+        { seatPlayerId: 7, zone: { kind: 'custom', name: 'command' }, cards: [{ id: '99' }] } as never,
+        { zone: 'battlefield', playerId: 7, slot: { row: 1, col: 2 }, grid: { rows: 3, cols: 8 } } as never,
+        { x: 1, y: 1 },
+      ));
+      await vi.waitFor(() => expect(result.current.dnd.faceChooser).not.toBeNull());
+      const item = result.current.dnd.faceChooser!.items[index] as { onClick: () => void };
+      await act(async () => item.onClick());
+    };
+
+    await pick(0);
+    await vi.waitFor(() => expect(result.current.manaCastGate.pending).not.toBeNull());
+    expect(game.moveCard).not.toHaveBeenCalled();
+    act(() => result.current.manaCastGate.cancel());
+
+    await pick(1);
+    expect(result.current.manaCastGate.pending).toBeNull();
+    expect(game.payCost).not.toHaveBeenCalled();
+    expect(vi.mocked(game.moveCard).mock.calls.map((call) => call[1]))
+      .toMatchObject([{ startZone: 'command', targetZone: ZoneName.TABLE }]);
   });
 
   // The deck-select open predicate moved into useDeckSelectDialog (so the dialog

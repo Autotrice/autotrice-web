@@ -28,6 +28,7 @@ import {
   type ManaCastGate,
   type MoveCommitCallbacks,
 } from './ManaCastGateContext';
+import { usePlayerZoneCommands } from './GameBoardCell/usePlayerZoneCommands';
 import type { SeatCardMeta } from './PlayerBoard/useSeatCardMetadata';
 
 const META = new Map<string, SeatCardMeta>([
@@ -192,8 +193,10 @@ function setup({
   }
 
   let exposedGate: ManaCastGate | null = null;
+  let zoneCommands: ReturnType<typeof usePlayerZoneCommands>;
   function Probe() {
     exposedGate = useManaCastGate();
+    zoneCommands = usePlayerZoneCommands(1);
     return null;
   }
 
@@ -229,6 +232,7 @@ function setup({
   return {
     ...utils,
     gate: () => exposedGate!,
+    zoneCommands: () => zoneCommands!,
     incCounter: vi.mocked(webClient.request.game.incCounter),
     payCost: payCostMock,
     moveCard: vi.mocked(webClient.request.game.moveCard),
@@ -515,6 +519,18 @@ describe('ManaCastGateContext', () => {
     expect(commit).not.toHaveBeenCalled();
     expect(screen.getByTestId('cast-mana-dialog')).toBeInTheDocument();
     expect(screen.getByText('CastManaDialog.commanderTax')).toBeInTheDocument();
+  });
+
+  it('asks for no payment when a commander is put onto the battlefield, not cast', () => {
+    const { zoneCommands, moveCard, payCost } = setup({ commandZoneCards: [{ id: 99, name: 'Tom Bombadil' }], commanderTax: 2 });
+
+    act(() => zoneCommands().moveCards('command', [99], { zone: ZoneName.TABLE, index: 'end' }));
+    expect(screen.getByTestId('cast-mana-dialog')).toBeInTheDocument();
+    expect(moveCard).not.toHaveBeenCalled();
+
+    act(() => zoneCommands().moveCards('command', [99], { zone: ZoneName.TABLE, index: 'end', notCast: true }));
+    expect(moveCard).toHaveBeenCalledOnce();
+    expect(payCost).not.toHaveBeenCalled();
   });
 
   it('prompts CastManaDialog for unbraced XML mana costs and deducts chosen reduced spend when server declines auto-pay', () => {
