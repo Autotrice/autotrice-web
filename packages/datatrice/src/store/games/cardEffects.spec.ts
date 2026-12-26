@@ -73,11 +73,10 @@ describe('live card effects', () => {
     expect(zone(1).byId[10]).toMatchObject({ eotBuffs: '+2/+2', grantedKeywords: [] });
   });
 
-  it('takes the values the server sends after a card is turned face down', () => {
+  it('drops the keywords as soon as a card is turned face down, before the server sends its values', () => {
     const { impl, zone, effects } = setup();
     effects(PUMPED);
     impl.cardFlipped(GAME, 1, create(Event_FlipCardSchema, { zoneName: 'table', cardId: 10, faceDown: true }));
-    effects({ eotBuffs: '+2/+2' });
     expect(zone(1).byId[10]).toMatchObject({ faceDown: true, eotBuffs: '+2/+2', grantedKeywords: [] });
   });
 
