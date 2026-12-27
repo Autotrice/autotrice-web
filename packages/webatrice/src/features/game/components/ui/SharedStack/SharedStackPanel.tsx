@@ -482,6 +482,8 @@ export default function SharedStackPanel() {
     }
     return out;
   }, [players, t]);
+  // The server refuses an opponent's resolve, without a word, while anybody has a question to answer.
+  const questionOpen = useAppSelector((state) => gameId != null && games.Selectors.getServerPrompt(state, gameId) != null);
   const resolveRefusals = useAppSelector((state) =>
     gameId != null ? games.Selectors.getResolveRefusals(state, gameId) : undefined,
   );
@@ -648,6 +650,9 @@ export default function SharedStackPanel() {
       return;
     }
     if (resolvesForController(item)) {
+      if (questionOpen) {
+        return;
+      }
       stackCommands.resolveCard(item.cardId, count, resolveOffer(item.card, item.playerId));
       return;
     }
@@ -720,7 +725,7 @@ export default function SharedStackPanel() {
     stackCommands.moveCard(params, judgeTargetId);
   }, [
     gameId, stackCommands, tryResolveStackCard, canActInGame, canResolveItem, resolvesForController, metaByName, isJudge,
-    localPlayerId, automateCardEffects,
+    localPlayerId, automateCardEffects, questionOpen,
   ]);
 
   const declineItem = useCallback((item: StackSummaryItem) => {
@@ -793,7 +798,10 @@ export default function SharedStackPanel() {
     ? resolveRefusals?.[activeTarget.cardId]
     : undefined;
   // aria-disabled, not disabled: the button keeps its focus through the short wait.
-  const resolveLockProps = resolveLocked ? { 'aria-disabled': true, title: t('SharedStack.resolveLocked') } : undefined;
+  const waitsForAnswer = activeForController && questionOpen;
+  const resolveLockProps = resolveLocked || waitsForAnswer
+    ? { 'aria-disabled': true, title: t(waitsForAnswer ? 'SharedStack.resolveQuestionOpen' : 'SharedStack.resolveLocked') }
+    : undefined;
   const ownerOf = (item: StackSummaryItem) =>
     item.playerName ?? t('GameLog.player.number', { id: item.playerId });
   const resolveTitle = activeForController
@@ -899,6 +907,11 @@ export default function SharedStackPanel() {
                 <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" aria-hidden="true" />
                 <span>{activeRefusal.reason}</span>
               </div>
+            )}
+            {canResolveTarget && waitsForAnswer && (
+              <p role="status" data-testid="stack-resolve-question" className="mb-1.5 text-[11px] leading-snug text-text-secondary">
+                {t('SharedStack.resolveQuestionOpen')}
+              </p>
             )}
             {(activeCanMergeOffers || activeHasGroupControls) && (
               <div data-testid="stack-group-controls" className="mb-1.5 flex flex-col gap-1">

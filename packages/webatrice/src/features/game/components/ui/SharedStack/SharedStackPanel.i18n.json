@@ -8,6 +8,7 @@
     "resolveTitle": "Resolve {card}",
     "resolveFor": "Resolve {name}'s trigger",
     "resolveForTitle": "Resolve {name}'s trigger: {card}",
+    "resolveQuestionOpen": "A question has to be answered first",
     "resolveLocked": "Resolve opens in a moment, so everyone can see what was just played",
     "decline": "Decline",
     "declineTitle": "Decline {card}",

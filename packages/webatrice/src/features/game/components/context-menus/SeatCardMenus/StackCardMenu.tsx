@@ -62,6 +62,9 @@ export default function StackCardMenu() {
       : undefined;
   });
 
+  // The server refuses an opponent's resolve, without a word, while anybody has a question to answer.
+  const questionOpen = useAppSelector((state) => gameId != null && games.Selectors.getServerPrompt(state, gameId) != null);
+
   const manaCommands = useManaCommands(gameId);
   const payCost = usePayCost(automateCardEffects ? manaCommands : undefined);
   const queryCardSupport = useCardSupportQuery();
@@ -147,6 +150,7 @@ export default function StackCardMenu() {
               ? [{
                 label: t('SharedStack.resolveFor', { name: resolvesFor }),
                 ...resolveLockProps,
+                ...(questionOpen ? { disabled: true, disabledReason: t('SharedStack.resolveQuestionOpen') } : {}),
                 onClick: () => {
                   cardCommands.resolve(cardIdNum);
                   close();

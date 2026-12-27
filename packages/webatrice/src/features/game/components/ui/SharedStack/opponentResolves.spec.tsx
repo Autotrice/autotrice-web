@@ -1,7 +1,9 @@
+import { create } from '@bufbuild/protobuf';
 import { combineReducers } from '@reduxjs/toolkit';
 import { act, fireEvent, screen } from '@testing-library/react';
 import { createStore, games } from '@autotrice/data';
 import { ZoneName } from '@autotrice/sockatrice';
+import { ServerInfo_PromptSchema } from '@autotrice/sockatrice/generated';
 import { makeCard } from '@autotrice/data/testing';
 
 import { createMockWebClient, renderWithProviders } from '../../../../../__test-utils__';
@@ -22,6 +24,10 @@ const trigger = (id: number, name: string, extra = {}) =>
   });
 const STAX = trigger(50, 'Smokestack');
 const GROUP = trigger(51, 'Smokestack', { offerCount: 3, annotation: 'Trigger: that player sacrifices a permanent. x3' });
+
+const QUESTION = games.Actions.serverPromptReceived({
+  gameId: 1, prompt: create(ServerInfo_PromptSchema, { promptId: 7 }), timeReceived: 0,
+});
 
 type Ref = { playerId: number; cardId: number; resolverPlayerId?: number };
 const about = (resolverPlayerId?: number, cardId = STAX.id): Ref[] =>
@@ -94,13 +100,45 @@ describe('a trigger of another player that is about me', () => {
     expect(game.resolveCard).toHaveBeenCalledTimes(1);
   });
 
-  it('can be picked when it is not on top', async () => {
+  it('goes away while the server names nobody, because something is above it, and comes back after', async () => {
     const top = trigger(60, 'Rhystic Study');
-    const { game } = await renderPanel([STAX, top], [...about(ME), ...about(undefined, top.id)]);
-    expect(screen.queryByTestId('stack-resolve')).not.toBeInTheDocument();
+    const { store } = await renderPanel();
+    expect(screen.getByTestId('stack-resolve')).toBeInTheDocument();
+    await act(async () => {
+      store.dispatch(games.Actions.cardInsertedIntoZone({ gameId: 1, playerId: KESS, zoneName: ZoneName.STACK, card: top }));
+      store.dispatch(games.Actions.stackOrderChanged({ gameId: 1, stackOrder: [...about(), ...about(undefined, top.id)] }));
+    });
     await press(cardEl(STAX.id, 'stack'));
+    expect(screen.queryByTestId('stack-resolve')).not.toBeInTheDocument();
+    await act(async () => {
+      store.dispatch(games.Actions.cardRemovedFromZone({ gameId: 1, playerId: KESS, zoneName: ZoneName.STACK, cardId: top.id }));
+      store.dispatch(games.Actions.stackOrderChanged({ gameId: 1, stackOrder: about(ME) }));
+    });
+    expect(screen.getByTestId('stack-resolve')).toHaveAccessibleName('Resolve Kess\'s trigger: Smokestack');
+  });
+
+  it('says why it can\'t be resolved while a question is open, and works once it is answered', async () => {
+    const { store, game } = await renderPanel([GROUP], about(ME, GROUP.id));
+    await act(async () => {
+      store.dispatch(QUESTION);
+    });
+    const ids = ['stack-resolve', 'stack-group-resolve-n', 'stack-group-resolve-all'];
+    for (const id of ids) {
+      expect(screen.getByTestId(id)).toHaveAttribute('aria-disabled', 'true');
+      await press(screen.getByTestId(id));
+    }
+    await act(async () => {
+      fireEvent.doubleClick(cardEl(GROUP.id, 'stack'));
+    });
+    expect(screen.getByTestId('stack-resolve-question')).toHaveTextContent('A question has to be answered first');
+    expect(game.resolveCard).not.toHaveBeenCalled();
+
+    await act(async () => {
+      store.dispatch(games.Actions.serverPromptClosed({ gameId: 1, promptId: 7 }));
+    });
+    expect(screen.queryByTestId('stack-resolve-question')).not.toBeInTheDocument();
     await press(screen.getByTestId('stack-resolve'));
-    expect(vi.mocked(game.resolveCard).mock.calls[0][1]).toMatchObject({ cardId: STAX.id, playerId: KESS });
+    expect(game.resolveCard).toHaveBeenCalledTimes(1);
   });
 
   it('gives me nothing else of the controller\'s: no decline, no merge', async () => {
@@ -158,8 +196,11 @@ describe('a trigger of another player that is about me', () => {
 });
 
 describe('the card menu of another player\'s trigger', () => {
-  const renderMenu = (order: Ref[]) => {
+  const renderMenu = (order: Ref[], questionOpen = false) => {
     const { store, webClient } = build([STAX], order);
+    if (questionOpen) {
+      store.dispatch(QUESTION);
+    }
     renderWithProviders(
       <GameBoardCell
         cell={{ playerId: KESS, isLocal: false, mirrored: false, canAct: false, showHand: false, row: 0, col: 0 }}
@@ -178,6 +219,11 @@ describe('the card menu of another player\'s trigger', () => {
       1, { cardId: STAX.id, playerId: KESS, expectedOfferCount: 1 }, expect.anything());
   });
 
+  it('keeps it unavailable while a question is open', () => {
+    renderMenu(about(ME), true);
+    expect(menuLabels(openMenus()[0])[0]).toBe('Resolve Kess\'s trigger (disabled)');
+  });
+
   it('does not otherwise', () => {
     renderMenu(about());
     expect(menuLabels(openMenus()[0]).join()).not.toMatch(/Resolve/);
@@ -185,9 +231,12 @@ describe('the card menu of another player\'s trigger', () => {
 });
 
 describe('my own trigger that is about an opponent', () => {
-  it('is resolved as before, with the count I see', async () => {
-    const { game } = await renderPanel([], [{ playerId: ME, cardId: GROUP.id, resolverPlayerId: KESS }], {
+  it('is resolved as before, with the count I see, also while a question is open', async () => {
+    const { store, game } = await renderPanel([], [{ playerId: ME, cardId: GROUP.id, resolverPlayerId: KESS }], {
       seats: [{ playerId: ME, name: 'Alex', stack: [GROUP] }, { playerId: KESS, name: 'Kess' }],
+    });
+    await act(async () => {
+      store.dispatch(QUESTION);
     });
     const button = screen.getByTestId('stack-resolve');
     expect(button).toHaveAccessibleName('Resolve Smokestack');
