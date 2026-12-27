@@ -580,13 +580,38 @@ export function usePendingTarget(gameId: number | undefined): PendingTargetPicke
       const onComplete = options?.onComplete ?? null;
       if (targets?.slots && targets.slots.length > 1) {
         const slots = targets.slots;
-        const firstActive = slots.findIndex((s) => Math.max(0, s.maxTargets) > 0);
+        const existingEntries = gameId != null && localPlayerId != null
+          ? liveArrowEntriesForSource(
+            games.Selectors.getArrows(store.getState(), gameId, localPlayerId), source, EMPTY_NUMS,
+          )
+          : [];
+        const slotPickedSets = slots.map(() => new Set<string>());
+        for (const entry of existingEntries) {
+          for (let i = 0; i < slots.length; i++) {
+            const slot = slots[i];
+            if (slotPickedSets[i].size >= Math.max(0, slot.maxTargets)) {
+              continue;
+            }
+            if (!validTargetsAccepts(slot, entry.targetKey)) {
+              continue;
+            }
+            if (!slot.allowDuplicateTargets && slotPickedSets[i].has(entry.targetKey)) {
+              continue;
+            }
+            if (slot.targetUnique && slotPickedSets.slice(0, i).some((picked) => picked.has(entry.targetKey))) {
+              continue;
+            }
+            slotPickedSets[i].add(entry.targetKey);
+            break;
+          }
+        }
+        const firstActive = slots.findIndex((s, i) => Math.max(0, s.maxTargets) > slotPickedSets[i].size);
         if (firstActive === -1) {
           return;
         }
         clearTransient();
         completeCallbackRef.current = onComplete;
-        const slotPickedKeys = slots.map(() => EMPTY_KEYS);
+        const slotPickedKeys = slotPickedSets.map((picked) => picked as ReadonlySet<string>);
         setPending({
           kind: 'arrow',
           source,

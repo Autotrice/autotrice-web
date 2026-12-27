@@ -178,4 +178,49 @@ describe('trigger ordering before targeting', () => {
     );
     await waitFor(() => expect(screen.queryByTestId('target-pick-bar')).not.toBeInTheDocument());
   });
+
+  it('resolves a trigger that already has its target without restarting the target pick', async () => {
+    const { store, game } = renderGame();
+    insertOffers(store);
+    await act(async () => {});
+    act(() => {
+      store.dispatch(games.Actions.arrowCreated({
+        gameId: 1,
+        playerId: ME,
+        data: create(Event_CreateArrowSchema, {
+          arrowInfo: create(ServerInfo_ArrowSchema, {
+            id: 7, startPlayerId: ME, startZone: ZoneName.STACK, startCardId: 81,
+            targetPlayerId: 2, targetZone: ZoneName.TABLE, targetCardId: 20,
+          }),
+        }),
+      }));
+    });
+
+    fireEvent.click(resolveButton(screen.getAllByTestId('stack-trigger-row')[0]));
+    await waitFor(() => expect(game.resolveCard).toHaveBeenCalledWith(
+      1, { cardId: 81, expectedOfferCount: 1 }, expect.anything(),
+    ));
+    expect(screen.queryByTestId('target-pick-bar')).not.toBeInTheDocument();
+  });
+
+  it('drops a queued ordered resolve when an opponent puts a new object on the stack', async () => {
+    const { store, game } = renderGame();
+    insertOffers(store);
+    await act(async () => {});
+
+    fireEvent.click(resolveButton(screen.getAllByTestId('stack-trigger-row')[0]));
+    await waitFor(() => expect(screen.getByTestId('target-pick-bar')).toBeInTheDocument());
+
+    act(() => {
+      store.dispatch(games.Actions.cardInsertedIntoZone({
+        gameId: 1, playerId: 2, zoneName: ZoneName.STACK, card: trigger(90, 'Response'),
+      }));
+    });
+    await act(async () => {});
+    fireEvent.click(addTargetElement());
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+    });
+    expect(game.resolveCard).not.toHaveBeenCalled();
+  });
 });

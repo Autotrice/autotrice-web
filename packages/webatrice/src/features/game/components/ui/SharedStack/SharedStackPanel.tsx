@@ -438,7 +438,7 @@ export default function SharedStackPanel() {
   const { pending: pendingTarget, startArrow } = usePendingTargetContext();
   const autoTargetOnCast = usePreference('autoTargetOnCast');
   const orderedPickSeq = useRef(0);
-  const [queuedOrderedResolves, setQueuedOrderedResolves] = useState<TriggerRow[]>([]);
+  const [queuedOrderedResolves, setQueuedOrderedResolves] = useState<Array<{ row: TriggerRow; stackEpoch: number }>>([]);
 
   const seated = useAppSelector((state) =>
     gameId != null ? games.Selectors.getSeatedPlayers(state, gameId) : undefined,
@@ -460,6 +460,17 @@ export default function SharedStackPanel() {
 
   const items = useMemo(() => summarizeStack(seated ?? [], stackOrder), [seated, stackOrder]);
   const memberCount = useMemo(() => stackMemberCount(items), [items]);
+  // An ordered resolve queued while picking targets is dropped if anything new went onto the stack meanwhile.
+  const stackEpochRef = useRef(0);
+  const seenStackKeysRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    const seen = seenStackKeysRef.current;
+    const next = new Set(items.map((item) => item.key));
+    if ([...next].some((key) => !seen.has(key))) {
+      stackEpochRef.current += 1;
+    }
+    seenStackKeysRef.current = next;
+  }, [items]);
   const [batch, setBatch] = useState(DEFAULT_BATCH);
   const [groupExpanded, setGroupExpanded] = useState(false);
   const playToStack = usePreference('playToStack');
@@ -761,6 +772,7 @@ export default function SharedStackPanel() {
       return;
     }
     const seq = ++orderedPickSeq.current;
+    const stackEpoch = stackEpochRef.current;
     queryValidTargets(
       gameId,
       { cardId: row.cardId, zone: ZoneName.STACK },
@@ -781,13 +793,35 @@ export default function SharedStackPanel() {
               (s) => s.cardKeys.size + s.playerKeys.size + s.unknownCardKeys.size > 0,
             );
             if (slots.some((s) => s.maxTargets > 0) && hasAnyTargets) {
+              const existingTargets = Object.values(games.Selectors.getArrows(state, gameId, localPlayerId) ?? {})
+                .filter((arrow) => arrow.startPlayerId === localPlayerId
+                  && arrow.startZone === ZoneName.STACK && arrow.startCardId === row.cardId)
+                .length;
+              const required = slots.reduce((sum, slot) => sum + Math.max(0, slot.minTargets), 0);
+              if (existingTargets >= required) {
+                void resolveItem(row.item);
+                return;
+              }
+              if (stackEpochRef.current !== stackEpoch) {
+                return; // a new object arrived on the stack while the targets were being read
+              }
               startArrow(
                 { playerId: localPlayerId, zone: ZoneName.STACK, cardId: row.cardId, name: row.cardName },
                 (target) => validTargetsAccepts(targets, arrowTargetKey(target)),
                 { min: targets.minTargets, max: targets.maxTargets },
                 targets,
-                { triggerOrdering: true, onComplete: () => setQueuedOrderedResolves((prev) =>
-                  (prev.some((queued) => queued.cardId === row.cardId) ? prev : [...prev, row])) },
+                {
+                  triggerOrdering: true,
+                  onComplete: () => {
+                    if (stackEpochRef.current !== stackEpoch) {
+                      return;
+                    }
+                    setQueuedOrderedResolves((prev) =>
+                      (prev.some((queued) => queued.row.cardId === row.cardId)
+                        ? prev
+                        : [...prev, { row, stackEpoch }]));
+                  },
+                },
               );
               return;
             }
@@ -811,14 +845,17 @@ export default function SharedStackPanel() {
     gameId, localPlayerId, autoTargetOnCast, queryValidTargets, store, startArrow, resolveItem, pendingTarget,
   ]);
 
-  // An ordered trigger whose targets were just picked resolves once Resolve opens again.
+  // An ordered trigger whose targets were just picked resolves once Resolve opens again, unless the stack changed.
   useEffect(() => {
     if (queuedOrderedResolves.length === 0 || gameId == null || targetingLocked || resolveLocked) {
       return;
     }
     const [next, ...rest] = queuedOrderedResolves;
     setQueuedOrderedResolves(rest);
-    const row = triggerRows.find((candidate) => candidate.cardId === next.cardId);
+    if (next.stackEpoch !== stackEpochRef.current) {
+      return;
+    }
+    const row = triggerRows.find((candidate) => candidate.cardId === next.row.cardId);
     if (row) {
       void resolveItem(row.item);
     }
