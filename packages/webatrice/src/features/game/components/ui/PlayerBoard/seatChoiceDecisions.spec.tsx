@@ -38,6 +38,7 @@ function addCard(cardId: number, owner = 1) {
 
 const manaHandlers = () => ({
   onChoose: vi.fn(),
+  onChooseForAll: vi.fn(),
   onUnpick: vi.fn(),
   onChooseX: vi.fn(),
   onChooseSacrifice: vi.fn(),
@@ -154,6 +155,17 @@ describe('mana and tap-ability questions in the card pop-out', () => {
     setup({ mana: FOUNTAIN, remaining: 2, handlers });
     key('w');
     expect(handlers.onChoose).toHaveBeenCalledWith('W');
+  });
+
+  it('offers the same-for-all chip only when the choice carries a valid batch colour', () => {
+    const handlers = manaHandlers();
+    const view = setup({ mana: FOUNTAIN, remaining: 2, handlers });
+    expect(screen.queryByRole('menuitem', { name: 'Use White for all' })).not.toBeInTheDocument();
+
+    view.update({ mana: { ...FOUNTAIN, sameAllColor: 'W' }, remaining: 2, handlers });
+    fireEvent.click(item('Use White for all'));
+    expect(handlers.onChooseForAll).toHaveBeenCalledWith('W');
+    expect(handlers.onChoose).not.toHaveBeenCalled();
   });
 
   it('Skip all calls the dismiss-all handler alone', () => {

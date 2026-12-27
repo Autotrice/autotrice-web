@@ -35,6 +35,8 @@ function makeCounterCommands() {
 const metas = new Map<string, SeatCardMeta>([
   ['Forest', { typeLine: 'Basic Land — Forest' }],
   ['Hallowed Fountain', { typeLine: 'Land — Plains Island' }],
+  ['Watery Grave', { typeLine: 'Land — Island Swamp' }],
+  ['Stomping Ground', { typeLine: 'Land — Mountain Forest' }],
   ['Jetmir\'s Garden', { typeLine: 'Land — Mountain Forest Plains' }],
   ['Caves of Koilos', { typeLine: 'Land', text: '{T}: Add {C}.\n{T}: Add {W} or {B}. Caves of Koilos deals 1 damage to you.' }],
   ['Any Storage', {
@@ -77,9 +79,15 @@ const beacon = makeCard('9', 'Command Beacon');
 const ring = makeCard('10', 'Sol Ring');
 const filterTwo = makeCard('11', 'Sunken Ruins');
 const painTwo = makeCard('12', 'Caves of Koilos');
+const grave = makeCard('13', 'Watery Grave');
+const stomping = makeCard('14', 'Stomping Ground');
+const dualTwo = makeCard('15', 'Hallowed Fountain');
 const PAID = ['Nykthos, Shrine to Nyx', 'Shimmering Grotto', 'City of Brass', 'Mystic Gate', 'Horizon Canopy']
   .map((name, index) => makeCard(String(20 + index), name));
-const own = [dual, tri, pain, forest, storage, altar, filter, combo, beacon, ring, filterTwo, painTwo, ...PAID];
+const own = [
+  dual, tri, pain, forest, storage, altar, filter, combo, beacon, ring, filterTwo, painTwo, grave, stomping, dualTwo,
+  ...PAID,
+];
 const landManaContext: LandManaContext = { cardMetaByName: metas, ownBattlefield: own, ownPlayerId: 1 };
 
 interface OrbArgs {
@@ -224,6 +232,7 @@ describe('committing a radial pick', () => {
         manaChoicePending: false,
         landManaContext,
         tapForPick: mana.tapForPick,
+        tapForChoice: mana.tapForChoice,
         tapByHand,
         othersSelectedWith: (card) => selected.filter((c) => c.id !== card.id),
       });
@@ -273,29 +282,103 @@ describe('committing a radial pick', () => {
   });
 
   describe('with other cards selected', () => {
-    it('taps every selected land that makes the picked colour for free, and leaves the rest untapped', () => {
-      const { counterCommands, tapByHand, commit } = setup(null, [dual, tri, forest]);
-      commit(tri, '0:G');
-      expect(vi.mocked(counterCommands.increment).mock.calls).toEqual([[5, 1], [5, 1]]);
-      expect(tapByHand.mock.calls).toEqual([[[2]], [[4]]]);
-    });
-
-    it('pays no life, damage or mana for the others', () => {
-      const { counterCommands, tapByHand, commit } = setup(null, [dual, pain, painTwo, filter, ...PAID]);
+    it('taps three selected dual lands together and asks each its own colour', () => {
+      const { result, counterCommands, tapByHand, commit } = setup(null, [dual, grave, stomping]);
       commit(dual, '0:W');
-      expect(tapByHand.mock.calls).toEqual([[[1]]]);
-      tapByHand.mockClear();
-      vi.mocked(counterCommands.increment).mockClear();
-      // The clicked painland showed its damage; a second copy is not made to deal it too.
-      commit(pain, '0:W');
-      expect(tapByHand.mock.calls).toEqual([[[3]], [[1]]]);
-      expect(vi.mocked(counterCommands.increment).mock.calls.filter(([id]) => id === 99)).toEqual([[99, -1]]);
+      expect(tapByHand.mock.calls).toEqual([[[1]], [[13]], [[14]]]);
+      expect(vi.mocked(counterCommands.increment).mock.calls).toEqual([[1, 1]]);
+      expect(result.current.mana.pendingManaChoiceCount).toBe(2);
+      expect(result.current.mana.activeManaChoice).toMatchObject({
+        cardId: '13',
+        cardName: 'Watery Grave',
+        options: ['U', 'B'],
+      });
+
+      act(() => result.current.mana.chooseManaColor('U'));
+      expect(counterCommands.increment).toHaveBeenCalledWith(2, 1);
+      expect(result.current.mana.activeManaChoice).toMatchObject({
+        cardId: '14',
+        cardName: 'Stomping Ground',
+        options: ['R', 'G'],
+      });
+
+      act(() => result.current.mana.chooseManaColor('G'));
+      expect(counterCommands.increment).toHaveBeenCalledWith(5, 1);
+      expect(vi.mocked(counterCommands.increment).mock.calls).toEqual([[1, 1], [2, 1], [5, 1]]);
+      expect(result.current.mana.activeManaChoice).toBeNull();
     });
 
-    it('takes a painland\'s free colourless', () => {
-      const { counterCommands, tapByHand, commit } = setup(null, [pain, painTwo, ring]);
+    it('reuses the pick only for a land whose only free colour is the picked one', () => {
+      const matching = setup(null, [tri, forest]);
+      matching.commit(tri, '0:G');
+      expect(matching.tapByHand.mock.calls).toEqual([[[2]], [[4]]]);
+      expect(vi.mocked(matching.counterCommands.increment).mock.calls).toEqual([[5, 1], [5, 1]]);
+      expect(matching.result.current.mana.activeManaChoice).toBeNull();
+
+      const other = setup(null, [dual, forest]);
+      other.commit(dual, '0:W');
+      expect(other.tapByHand.mock.calls).toEqual([[[1]]]);
+      expect(other.result.current.mana.pendingManaChoiceCount).toBe(0);
+    });
+
+    it('asks another selected land that could make the picked colour instead of choosing for it', () => {
+      const { result, counterCommands, tapByHand, commit } = setup(null, [dual, grave]);
+      commit(dual, '0:U');
+      expect(vi.mocked(counterCommands.increment).mock.calls).toEqual([[2, 1]]);
+      expect(tapByHand.mock.calls).toEqual([[[1]], [[13]]]);
+      expect(result.current.mana.activeManaChoice).toMatchObject({ cardId: '13', options: ['U', 'B'] });
+      act(() => result.current.mana.chooseManaColor('B'));
+      expect(vi.mocked(counterCommands.increment).mock.calls).toEqual([[2, 1], [3, 1]]);
+    });
+
+    it('offers the clicked colour for all when every queued land can make it', () => {
+      const { result, counterCommands, tapByHand, commit } = setup(null, [dual, dualTwo, tri]);
+      commit(dual, '0:W');
+      expect(tapByHand.mock.calls).toEqual([[[1]], [[15]], [[2]]]);
+      expect(result.current.mana.pendingManaChoiceCount).toBe(2);
+      expect(result.current.mana.activeManaChoice).toMatchObject({ cardId: '15', sameAllColor: 'W' });
+      act(() => result.current.mana.chooseManaColorForAll('W'));
+      expect(vi.mocked(counterCommands.increment).mock.calls).toEqual([[1, 1], [1, 1], [1, 1]]);
+      expect(result.current.mana.activeManaChoice).toBeNull();
+    });
+
+    it('offers no same-for-all shortcut when one queued land cannot make the suggested colour', () => {
+      const { result, commit } = setup(null, [dual, dualTwo, grave]);
+      commit(dual, '0:W');
+      expect(result.current.mana.pendingManaChoiceCount).toBe(2);
+      expect(result.current.mana.activeManaChoice?.sameAllColor).toBeUndefined();
+    });
+
+    it('pays no life, damage or mana for the others; each is asked its own colour instead', () => {
+      const { result, counterCommands, tapByHand, commit } = setup(null, [dual, pain, painTwo]);
+      commit(dual, '0:W');
+      expect(counterCommands.increment).toHaveBeenCalledWith(1, 1);
+      expect(counterCommands.increment).not.toHaveBeenCalledWith(99, expect.anything());
+      expect(tapByHand.mock.calls).toEqual([[[1]], [[3]], [[12]]]);
+      expect(result.current.mana.pendingManaChoiceCount).toBe(2);
+      act(() => result.current.mana.chooseManaColor('C'));
+      act(() => result.current.mana.chooseManaColor('C'));
+      expect(counterCommands.increment).toHaveBeenCalledWith(6, 1);
+      expect(counterCommands.increment).not.toHaveBeenCalledWith(99, expect.anything());
+    });
+
+    it('pays life only for the clicked painland, not for the other selected land', () => {
+      const { result, counterCommands, commit } = setup(null, [pain, dual]);
+      commit(pain, '0:W');
+      expect(vi.mocked(counterCommands.increment).mock.calls.filter(([id]) => id === 99)).toEqual([[99, -1]]);
+      expect(result.current.mana.pendingManaChoiceCount).toBe(1);
+      expect(result.current.mana.activeManaChoice).toMatchObject({ cardId: '1', options: ['W', 'U'] });
+    });
+
+    it('takes a painland\'s free colourless, asking the second painland and reusing it for the Sol Ring', () => {
+      const { result, counterCommands, tapByHand, commit } = setup(null, [pain, painTwo, ring]);
       commit(pain, '0:C');
       expect(tapByHand.mock.calls).toEqual([[[3]], [[12]], [[10]]]);
+      expect(counterCommands.increment).not.toHaveBeenCalledWith(99, -1);
+      expect(result.current.mana.pendingManaChoiceCount).toBe(1);
+      expect(result.current.mana.activeManaChoice).toMatchObject({ cardId: '12', options: ['W', 'B', 'C'] });
+      act(() => result.current.mana.chooseManaColor('C'));
+      expect(counterCommands.increment).toHaveBeenCalledWith(6, 1);
       expect(counterCommands.increment).not.toHaveBeenCalledWith(99, -1);
     });
 
@@ -318,19 +401,51 @@ describe('committing a radial pick', () => {
       expect(server.tapForMana).toHaveBeenLastCalledWith(1, 0, ['W'], expect.any(Function));
     });
 
-    it('gives a second filter land the same two picks, and nothing before the last one', () => {
-      const { counterCommands, tapByHand, commit, walk } = setup(null, [filter, filterTwo, dual]);
+    it('queues the server\'s colour question for another selected land instead of answering it', () => {
+      const server = makeServer();
+      const { result, commit } = setup(server, [dual, tri]);
+      commit(dual, '0:W');
+      const answer = (call: number, value: unknown) => act(() =>
+        vi.mocked(server.tapForMana).mock.calls[call][3](value as Parameters<Parameters<typeof server.tapForMana>[3]>[0]));
+      expect(vi.mocked(server.tapForMana).mock.calls.map(([id]) => id)).toEqual([1, 2]);
+      answer(0, { status: 'needsChoice', abilityIndex: 0, options: ['W', 'U'], amount: 1 });
+      expect(server.tapForMana).toHaveBeenLastCalledWith(1, 0, ['W'], expect.any(Function));
+      answer(1, { status: 'needsChoice', abilityIndex: 0, options: ['W', 'R', 'G'], amount: 1 });
+      expect(result.current.mana.activeManaChoice).toMatchObject({ cardId: '2', options: ['W', 'R', 'G'] });
+      act(() => result.current.mana.chooseManaColor('R'));
+      expect(server.tapForMana).toHaveBeenLastCalledWith(2, 0, ['R'], expect.any(Function));
+    });
+
+    it('asks a second filter land its own picks and the dual land its own colour', () => {
+      const { result, counterCommands, tapByHand, commit, walk } = setup(null, [filter, filterTwo, dual]);
       commit(filter, '0:mana1:U');
       expect(tapByHand).not.toHaveBeenCalled();
       walk(filter, ['0:mana1:U', '0:mana2:B']);
-      expect(tapByHand.mock.calls).toEqual([[[7]], [[11]]]);
-      expect(vi.mocked(counterCommands.increment).mock.calls.filter(([id]) => id === 3)).toHaveLength(2);
+      expect(tapByHand.mock.calls).toEqual([[[7]], [[11]], [[1]]]);
+      vi.mocked(counterCommands.increment).mockClear();
+      expect(result.current.mana.pendingManaChoiceCount).toBe(2);
+      expect(result.current.mana.activeManaChoice).toMatchObject({
+        cardId: '11',
+        options: ['U', 'B'],
+        amount: 2,
+        combination: true,
+      });
+      act(() => result.current.mana.chooseManaColor('U'));
+      expect(counterCommands.increment).not.toHaveBeenCalled();
+      act(() => result.current.mana.chooseManaColor('B'));
+      expect(counterCommands.increment).toHaveBeenCalledWith(2, 1);
+      expect(counterCommands.increment).toHaveBeenCalledWith(3, 1);
+      expect(result.current.mana.activeManaChoice).toMatchObject({ cardId: '1', options: ['W', 'U'] });
+      act(() => result.current.mana.chooseManaColor('W'));
+      expect(counterCommands.increment).toHaveBeenCalledWith(1, 1);
     });
 
-    it('does not carry X over to another land', () => {
-      const { tapByHand, walk } = setup(null, [storage, dual]);
+    it('does not carry X over to another land; the other land is asked its own colour', () => {
+      const { result, counterCommands, tapByHand, walk } = setup(null, [storage, dual]);
       walk(storage, ['0:X:G', '0:x2']);
-      expect(tapByHand.mock.calls).toEqual([[[5]]]);
+      expect(tapByHand.mock.calls).toEqual([[[5]], [[1]]]);
+      expect(vi.mocked(counterCommands.increment).mock.calls).toEqual([[5, 2]]);
+      expect(result.current.mana.activeManaChoice).toMatchObject({ cardId: '1', options: ['W', 'U'] });
     });
   });
 

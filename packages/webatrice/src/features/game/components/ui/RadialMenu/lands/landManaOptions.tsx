@@ -275,9 +275,9 @@ export function landManaRadialCaption(options: readonly LandManaRadialOption[]):
 }
 
 /**
- * The pick that taps another selected mana source for what `picked` gave on the clicked one: the same answers on a card
- * of the same name, else the same single colour. Null (it stays untapped) when that source cannot make the colour, would
- * pay life, damage or mana for it, or needs an answer of its own (X depends on each card's counters).
+ * The pick that taps another selected single-colour mana source for what `picked` gave on the clicked one: only when it
+ * makes just that colour for free. Null when that source cannot make the colour, would pay life, damage or mana for it,
+ * or needs an answer of its own (multi-colour sources are asked their own colour instead).
  */
 export function matchingManaPick(
   other: BattlefieldCardViewModel,

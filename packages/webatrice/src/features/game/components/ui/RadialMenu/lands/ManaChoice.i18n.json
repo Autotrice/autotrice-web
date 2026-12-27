@@ -15,6 +15,7 @@
     "chooseSpend": "{card} · choose which mana pays its cost",
     "payWith": "Pay with {mana}",
     "unpick": "Undo last pick",
+    "sameColorForAll": "Use {color} for all",
     "skip": "Skip",
     "skipAll": "Skip all",
     "tapAbilityChoose": "{card} · activate a tap ability or just tap?",

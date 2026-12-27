@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { GameCommands } from '@autotrice/sockatrice';
 import { usePreference } from '@app/hooks';
 import { isOwnBoardCard } from '../../../utils/boardCardKey';
@@ -54,6 +54,13 @@ export interface ManaPoolNote {
   notTracked?: boolean;
 }
 
+/** Ties together the choices queued for the other selected lands of one radial multi-land pick. */
+export interface ManaChoiceBatch {
+  id: number;
+  /** The colour picked on the clicked land (or last picked on a queued one), offered as the same-for-all shortcut. */
+  suggestedColor?: ManaColorCode;
+}
+
 export interface ManaChoiceRequest {
   cardId: string;
   cardName: string;
@@ -106,6 +113,10 @@ export interface ManaChoiceRequest {
    * it is sent back with the colour and sacrifice already picked.
    */
   spend?: { options: readonly string[]; choice?: readonly string[]; sacrificeCardId?: number };
+  /** Set on the choices queued for the other selected lands of one radial pick. */
+  batch?: ManaChoiceBatch;
+  /** Derived for the active choice: a colour every remaining choice in its batch can pick for free. */
+  sameAllColor?: ManaColorCode;
 }
 
 const MANA_LETTERS: readonly ManaColorCode[] = ['W', 'U', 'B', 'R', 'G', 'C'];
@@ -141,6 +152,41 @@ export function isPerManaChoice(choice: ManaChoiceRequest): boolean {
     && !choice.spend
     // The X picker already decided how much of one colour a non-combination storage land makes.
     && !choice.xCounter;
+}
+
+/** Whether `choice` can be answered with `color` as a plain, free colour pick (no X, sacrifice, extra cost or split). */
+function acceptsBatchColor(choice: ManaChoiceRequest, color: ManaColorCode): boolean {
+  if (choice.x || choice.xCounter || choice.sacrifice || choice.spend || isPerManaChoice(choice)) {
+    return false;
+  }
+  if (!choice.options.includes(color)) {
+    return false;
+  }
+  const detail = choice.optionDetails?.find((d) => d.color === color);
+  if (detail
+    && (detail.selfDamage || detail.lifeCost || detail.triggerDamage || detail.sacrificesSelf || detail.sacrificeCost)) {
+    return false;
+  }
+  const eff = choice.sideEffect;
+  if (eff?.lifeLossAmount && (eff.lifeLossOn === 'any' || (eff.lifeLossOn === 'colored' && color !== 'C'))) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * The active choice's same-for-all colour: the batch's suggested colour when the active choice and every remaining
+ * choice of that batch can pick it for free, and at least one other choice of the batch is still waiting.
+ */
+function sameAllColorFor(queue: readonly ManaChoiceRequest[]): ManaColorCode | undefined {
+  const active = queue[0];
+  const batch = active?.batch;
+  const color = batch?.suggestedColor;
+  if (!active || !batch || !color || !acceptsBatchColor(active, color)) {
+    return undefined;
+  }
+  const siblings = queue.filter((choice, index) => index > 0 && choice.batch?.id === batch.id);
+  return siblings.length > 0 && siblings.every((choice) => acceptsBatchColor(choice, color)) ? color : undefined;
 }
 
 /**
@@ -293,7 +339,11 @@ export function useLandTapMana({
 
   // The client heuristic: today's behaviour, and the fallback when the server does not model an ability.
   const tapByClient = useCallback(
-    (tappedCards: readonly BattlefieldCardViewModel[], picks?: ReadonlyMap<string, LandManaPick>) => {
+    (
+      tappedCards: readonly BattlefieldCardViewModel[],
+      picks?: ReadonlyMap<string, LandManaPick>,
+      batch?: ManaChoiceBatch,
+    ) => {
       if (!isSelf || !manaCounters || tappedCards.length === 0) {
         return;
       }
@@ -414,6 +464,7 @@ export function useLandTapMana({
                 ...(entry.counterMana.combination ? { combination: true } : {}),
               },
               ...(restriction ? { restriction } : {}),
+              ...(batch ? { batch } : {}),
             });
             continue;
           }
@@ -482,6 +533,7 @@ export function useLandTapMana({
               ...(optionDetails ? { optionDetails } : {}),
               ...(entrySideEffect ? { sideEffect: entrySideEffect } : {}),
               ...(restriction ? { restriction } : {}),
+              ...(batch ? { batch } : {}),
             });
           }
         }
@@ -521,6 +573,8 @@ export function useLandTapMana({
       spend?: string,
       /** Colour picked up front: when the server asks for the colour, answer with it instead of asking the player. */
       pick?: LandManaPick,
+      /** Group for a colour choice queued by the server for another selected land of one radial pick. */
+      batch?: ManaChoiceBatch,
     ) => {
       const dispatch = (idx: number) => {
         const poolBefore = MANA_LETTERS.map((color) => manaCountersRef.current?.[color]?.count ?? 0);
@@ -624,7 +678,7 @@ export function useLandTapMana({
                 // Production the client cannot model gets no guessed wheel; the server decides it.
                 const meta = landManaContextRef.current.cardMetaByName.get(card.name);
                 if (!hasUnmodelledTapMana(card, meta, landManaContextRef.current)) {
-                  tapByClientRef.current([card], pick ? new Map([[card.id, pick]]) : undefined);
+                  tapByClientRef.current([card], pick ? new Map([[card.id, pick]]) : undefined, batch);
                 }
                 return;
               }
@@ -674,12 +728,13 @@ export function useLandTapMana({
                 ...(optionDetails ? { optionDetails } : {}),
                 ...(restriction ? { restriction } : {}),
                 server: { abilityIndex: result.abilityIndex, card, ...(key ? { abilityKey: key } : {}) },
+                ...(batch ? { batch } : {}),
               }));
               return;
             }
             case 'unsupported':
               server.tapByHand([Number(card.id)]);
-              tapByClientRef.current([card], pick ? new Map([[card.id, pick]]) : undefined);
+              tapByClientRef.current([card], pick ? new Map([[card.id, pick]]) : undefined, batch);
               return;
             case 'refused':
               // Older servers do not accept abilityIndex = -1 ("auto"); retry once with ability 0.
@@ -797,6 +852,34 @@ export function useLandTapMana({
     [serverMana, isSelf, payCostsAutomatically, routesToServer, tapByClient, sendServerTap, serverManaSources],
   );
 
+  /**
+   * Taps one card for mana with no colour picked up front, so a land with several colours asks its own choice (in the
+   * pop-out, or from the client heuristic) instead of reusing another land's pick. `batch` groups the choices queued
+   * for one radial multi-land tap so the same colour can be given to all of them at once. Returns the ids the server
+   * taps; the caller taps the rest by hand.
+   */
+  const tapForChoice = useCallback(
+    (card: BattlefieldCardViewModel, batch?: ManaChoiceBatch): readonly string[] => {
+      if (!serverMana || !isSelf || !payCostsAutomatically || !routesToServer(card)) {
+        tapByClient([card], undefined, batch);
+        return [];
+      }
+      sendServerTap(
+        serverMana,
+        card,
+        -1,
+        undefined,
+        undefined,
+        serverManaSources?.get(card.name),
+        undefined,
+        undefined,
+        batch,
+      );
+      return [card.id];
+    },
+    [serverMana, isSelf, payCostsAutomatically, routesToServer, tapByClient, sendServerTap, serverManaSources],
+  );
+
   // Read through a ref so the callback keeps one identity: the ability pop-out registers a radial source keyed on it,
   // and this hook's inputs (the server commands, the mana sources) change on unrelated renders of a big board.
   const serverTapInputsRef = useRef({ serverMana, isSelf, payCostsAutomatically, serverManaSources });
@@ -818,6 +901,11 @@ export function useLandTapMana({
   }, []);
 
   const activeChoice = queue[0] ?? null;
+  const sameAllColor = useMemo(() => sameAllColorFor(queue), [queue]);
+  const activeManaChoice = useMemo(
+    () => (activeChoice && sameAllColor ? { ...activeChoice, sameAllColor } : activeChoice),
+    [activeChoice, sameAllColor],
+  );
 
   // A server choice the player skips leaves the land tapped with no mana, as a skipped client choice does.
   const tapSkippedByHand = useCallback(
@@ -829,6 +917,37 @@ export function useLandTapMana({
       }
     },
     [serverMana],
+  );
+
+  /** Adds the mana (or sends the server tap) for one plain colour pick, leaving the queue alone. */
+  const grantManaColor = useCallback(
+    (choice: ManaChoiceRequest, color: ManaColorCode) => {
+      if (choice.server && serverMana) {
+        const detail = choice.optionDetails?.find((d) => d.color === color);
+        const abilityIndex = detail?.abilityIndex ?? choice.server.abilityIndex;
+        const abilityKey = detail?.abilityKey ?? choice.server.abilityKey;
+        sendServerTap(serverMana, choice.server.card, abilityIndex, [color], undefined, abilityKey);
+        return;
+      }
+      const counter = manaCounters?.[color];
+      if (counter) {
+        counterCommands.increment(counter.id, choice.amount);
+        if (choice.xCounter) {
+          removeXCounters(choice.xCounter);
+        }
+        if (choice.restriction) {
+          addPoolNote([color], { text: choice.restriction });
+        }
+        const eff = choice.sideEffect;
+        if (eff?.lifeLossOn === 'colored' && eff.lifeLossAmount && color !== 'C' && lifeCounter) {
+          counterCommands.increment(lifeCounter.id, -eff.lifeLossAmount);
+        }
+        if (eff?.chatNote) {
+          onSay?.(eff.chatNote);
+        }
+      }
+    },
+    [serverMana, sendServerTap, manaCounters, lifeCounter, counterCommands, onSay, addPoolNote, removeXCounters],
   );
 
   const chooseManaColor = useCallback(
@@ -878,34 +997,49 @@ export function useLandTapMana({
         setQueue((prev) => prev.slice(1));
         return;
       }
-      if (choice.server && serverMana) {
-        const detail = choice.optionDetails?.find((d) => d.color === color);
-        const abilityIndex = detail?.abilityIndex ?? choice.server.abilityIndex;
-        const abilityKey = detail?.abilityKey ?? choice.server.abilityKey;
-        sendServerTap(serverMana, choice.server.card, abilityIndex, [color], undefined, abilityKey);
-        setQueue((prev) => prev.slice(1));
+      grantManaColor(choice, color);
+      setQueue((prev) => {
+        const next = prev.slice(1);
+        // The colour just picked becomes the suggestion for the rest of its multi-land group.
+        return choice.batch
+          ? next.map((entry) => (entry.batch?.id === choice.batch!.id
+            ? { ...entry, batch: { ...entry.batch, suggestedColor: color } }
+            : entry))
+          : next;
+      });
+    },
+    [activeChoice, serverMana, sendServerTap, grantManaColor, manaCounters, lifeCounter, counterCommands, onSay, addPoolNote],
+  );
+
+  /**
+   * The same-for-all shortcut: applies one colour to the active choice and every other waiting choice of its radial
+   * multi-land group. Only offered (and only accepted) when all of them can pick that colour for free.
+   */
+  const chooseManaColorForAll = useCallback(
+    (color: ManaColorCode) => {
+      const choice = activeChoice;
+      const batch = choice?.batch;
+      if (!choice || !batch || sameAllColorFor(queue) !== color) {
         return;
       }
-      const counter = manaCounters?.[color];
-      if (counter) {
-        counterCommands.increment(counter.id, choice.amount);
-        if (choice.xCounter) {
-          removeXCounters(choice.xCounter);
+      const chosen: ManaChoiceRequest[] = [];
+      const rest: ManaChoiceRequest[] = [];
+      queue.forEach((entry, index) => {
+        if ((index === 0 || entry.batch?.id === batch.id) && acceptsBatchColor(entry, color)) {
+          chosen.push(entry);
+        } else {
+          rest.push(entry);
         }
-        if (choice.restriction) {
-          addPoolNote([color], { text: choice.restriction });
-        }
-        const eff = choice.sideEffect;
-        if (eff?.lifeLossOn === 'colored' && eff.lifeLossAmount && color !== 'C' && lifeCounter) {
-          counterCommands.increment(lifeCounter.id, -eff.lifeLossAmount);
-        }
-        if (eff?.chatNote) {
-          onSay?.(eff.chatNote);
-        }
+      });
+      if (chosen.length === 0) {
+        return;
       }
-      setQueue((prev) => prev.slice(1));
+      for (const entry of chosen) {
+        grantManaColor(entry, color);
+      }
+      setQueue(rest);
     },
-    [activeChoice, serverMana, sendServerTap, manaCounters, lifeCounter, counterCommands, onSay, addPoolNote, removeXCounters],
+    [activeChoice, queue, grantManaColor],
   );
 
   /** Combination mana: take back the last pick before the choice resolves. */
@@ -1059,10 +1193,12 @@ export function useLandTapMana({
     onTapCards,
     tapsForManaOnServer,
     tapForPick,
+    tapForChoice,
     tapServerMana,
-    activeManaChoice: activeChoice,
+    activeManaChoice,
     pendingManaChoiceCount: queue.length,
     chooseManaColor,
+    chooseManaColorForAll,
     unpickManaColor,
     chooseManaX,
     chooseSacrifice,
