@@ -10,6 +10,8 @@ import {
 } from '../SeatCard/landSearchRules';
 import { FloatingPromptItem, useFloatingPromptDragHandle } from '../FloatingPromptStack';
 import { GAME_FOCUS_RING } from '../focusRing';
+import { useGameId } from '../GameIdContext';
+import { RESOLVE_LOCKED_CLASS, useIsResolveLocked } from '../SharedStack/resolveLock';
 import { PickerCardChip } from './PickerCardChip';
 import type { BattlefieldCardViewModel, PlayerCardViewModel } from './playerBoard.types';
 import type { LandSearchPrompt } from './useLandSearch';
@@ -211,6 +213,7 @@ export default function LandSearchBanner({
   onDismiss,
 }: LandSearchBannerProps) {
   const { t } = useTranslation();
+  const resolveLocked = useIsResolveLocked(useGameId());
   const { onDragHandlePointerDown, dragging } = useFloatingPromptDragHandle();
 
   if (!prompt) {
@@ -274,7 +277,9 @@ export default function LandSearchBanner({
               </div>
               <button
                 type="button"
-                className={PRIMARY_BTN}
+                className={cx(PRIMARY_BTN, RESOLVE_LOCKED_CLASS)}
+                aria-disabled={resolveLocked || undefined}
+                title={resolveLocked ? t('SharedStack.resolveLocked') : undefined}
                 onClick={() => onStartRamp({ id: prompt.stackCardId, name: prompt.spec.sourceName, scryfallId: '' }, true)}
               >
                 {t('LandSearchBanner.searchLibrary')}
