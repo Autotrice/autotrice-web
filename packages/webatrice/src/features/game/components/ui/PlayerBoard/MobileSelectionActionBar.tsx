@@ -55,7 +55,6 @@ export default function MobileSelectionActionBar() {
   // the bottom of the viewport while it is on screen, whether it holds Play for a hand card or permanent actions.
   useLayoutEffect(() => {
     if (!visible) {
-      setBottomOverlayInset(0);
       return undefined;
     }
     const update = () => {

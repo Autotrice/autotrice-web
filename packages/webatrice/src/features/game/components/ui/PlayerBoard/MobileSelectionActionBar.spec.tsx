@@ -198,6 +198,46 @@ describe('MobileSelectionActionBar', () => {
     expect(store.getBottomOverlayInset()).toBe(0);
   });
 
+  it('keeps the inset when selection moves from another seat to mine (#3097)', () => {
+    setWindowSize(820, 1180);
+    const store = createCardPreviewStore();
+    const viewport: GameViewportContextValue = {
+      ...MOBILE_VIEWPORT,
+      setDockDrawerOpen: vi.fn(),
+      toggleDockDrawer: vi.fn(),
+    };
+    const seat = (ownerPlayerId: number, selected: boolean) => ({
+      isSelf: ownerPlayerId === 1,
+      menuOwnerId: ownerPlayerId,
+      cardMetaByName: new Map(),
+      handDisplayList: [{ id: '10', name: 'Sol Ring', scryfallId: 'abc' }],
+      battlefieldDisplayList: [],
+      stackDisplayList: [],
+      selection: selected ? { zone: 'hand' as const, ids: new Set(['10']) } : null,
+      setSelection: vi.fn(),
+      openSeatCardMenu: vi.fn(),
+      handOps: { forSelection: () => ({ play: vi.fn(), move: vi.fn() }) },
+      cardOps: { forSelection: () => ({ toggleTapped: vi.fn() }) },
+    }) as unknown as Parameters<typeof PlayerSeatProvider>[0]['value'];
+    const tree = (selectedSeat: number) => (
+      <CardPreviewProvider store={store}>
+        <GameViewportProvider value={viewport}>
+          <PlayerSeatProvider value={seat(1, selectedSeat === 1)}>
+            <MobileSelectionActionBar />
+          </PlayerSeatProvider>
+          <PlayerSeatProvider value={seat(2, selectedSeat === 2)}>
+            <MobileSelectionActionBar />
+          </PlayerSeatProvider>
+        </GameViewportProvider>
+      </CardPreviewProvider>
+    );
+    const { rerender } = render(tree(2));
+    expect(store.getBottomOverlayInset()).toBe(SELECTION_BAR_CLEARANCE_PX);
+
+    rerender(tree(1));
+    expect(store.getBottomOverlayInset()).toBe(SELECTION_BAR_CLEARANCE_PX);
+  });
+
   it.each([
     ['unfolded foldable', 890, 626],
     ['foldable upright', 626, 790],
