@@ -38,6 +38,7 @@ import {
   Event_GameLogNotice_ext,
   Event_CombatChanged_ext,
   Event_EffectsChanged_ext,
+  Event_CardEffectsChanged_ext,
   Event_StackChanged_ext,
   Event_ResolveHistoryChanged_ext,
   Event_DrawOffer_ext,
@@ -72,6 +73,7 @@ import { gameHostChanged } from './gameHostChanged';
 import { gameLogNotice } from './gameLogNotice';
 import { combatChanged } from './combatChanged';
 import { effectsChanged } from './effectsChanged';
+import { cardEffectsChanged } from './cardEffectsChanged';
 import { stackChanged } from './stackChanged';
 import { resolveHistoryChanged } from './resolveHistoryChanged';
 import { drawOffer, matchScore, prereleasePairings, prereleaseStandings, prereleaseTradingWindow } from './prereleaseEvents';
@@ -143,6 +145,7 @@ export const GameEvents: GameExtensionRegistry = [
   makeGameEntry(Event_GameLogNotice_ext, gameLogNotice),
   makeGameEntry(Event_CombatChanged_ext, combatChanged),
   makeGameEntry(Event_EffectsChanged_ext, effectsChanged),
+  makeGameEntry(Event_CardEffectsChanged_ext, cardEffectsChanged),
   makeGameEntry(Event_StackChanged_ext, stackChanged),
   makeGameEntry(Event_ResolveHistoryChanged_ext, resolveHistoryChanged),
   makeGameEntry(Event_PrereleasePairings_ext, prereleasePairings),
