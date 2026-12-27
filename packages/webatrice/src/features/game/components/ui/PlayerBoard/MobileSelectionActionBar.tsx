@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { Eye, EyeOff, MoreHorizontal, Play, RotateCw, X } from 'lucide-react';
@@ -6,7 +7,11 @@ import { cx } from '@app/utils';
 import { boardCardKey, isOwnBoardCard } from '../../../utils/boardCardKey';
 import { useCardPreviewActions } from '../CardPreviewContext';
 import { ZOOM_CHROME } from '../BigCardPreview/BigCardPreview';
-import { floatingPreviewLayout } from '../BigCardPreview/previewLayout';
+import {
+  BOTTOM_OVERLAY_GAP_PX,
+  floatingPreviewLayout,
+  SELECTION_BAR_CLEARANCE_PX,
+} from '../BigCardPreview/previewLayout';
 import { useGameViewportContext } from '../GameViewportContext';
 import { GAME_FOCUS_RING } from '../focusRing';
 import { usePlayerSeatContext } from './PlayerSeatContext';
@@ -19,7 +24,7 @@ import { usePlayerSeatContext } from './PlayerSeatContext';
 export default function MobileSelectionActionBar() {
   const { t } = useTranslation();
   const { isCompact, isCoarsePointer, setDockDrawerOpen, openDock, dockInsetPx } = useGameViewportContext();
-  const { setHoveredCard, showCardInfo, openBigPreview } = useCardPreviewActions();
+  const { setHoveredCard, showCardInfo, openBigPreview, setBottomOverlayInset } = useCardPreviewActions();
   const {
     battlefieldDisplayList,
     cardMetaByName,
@@ -33,18 +38,43 @@ export default function MobileSelectionActionBar() {
     setSelection,
     stackDisplayList,
   } = usePlayerSeatContext();
+  const barRef = useRef<HTMLDivElement>(null);
 
-  if ((!isCompact && !isCoarsePointer) || !selection || selection.ids.size === 0) {
-    return null;
-  }
+  const eligible = (isCompact || isCoarsePointer) && !!selection && selection.ids.size > 0;
+  const zoneCards = !eligible || !selection
+    ? []
+    : selection.zone === 'hand'
+      ? handDisplayList
+      : selection.zone === 'battlefield'
+        ? battlefieldDisplayList
+        : stackDisplayList;
+  const selectedCards = zoneCards.filter((c) => selection?.ids.has(boardCardKey(c, menuOwnerId)));
+  const visible = eligible && selectedCards.length > 0;
 
-  const zoneCards = selection.zone === 'hand'
-    ? handDisplayList
-    : selection.zone === 'battlefield'
-      ? battlefieldDisplayList
-      : stackDisplayList;
-  const selectedCards = zoneCards.filter((c) => selection.ids.has(boardCardKey(c, menuOwnerId)));
-  if (selectedCards.length === 0) {
+  // Floating card pop-outs stay above the selected card's action bar (#3097): publish the space the bar takes at
+  // the bottom of the viewport while it is on screen, whether it holds Play for a hand card or permanent actions.
+  useLayoutEffect(() => {
+    if (!visible) {
+      setBottomOverlayInset(0);
+      return undefined;
+    }
+    const update = () => {
+      const rect = barRef.current?.getBoundingClientRect();
+      setBottomOverlayInset(
+        rect && rect.height > 0
+          ? Math.ceil(window.innerHeight - rect.top + BOTTOM_OVERLAY_GAP_PX)
+          : SELECTION_BAR_CLEARANCE_PX,
+      );
+    };
+    update();
+    window.addEventListener('resize', update);
+    return () => {
+      window.removeEventListener('resize', update);
+      setBottomOverlayInset(0);
+    };
+  }, [visible, setBottomOverlayInset]);
+
+  if (!visible) {
     return null;
   }
 
@@ -86,7 +116,7 @@ export default function MobileSelectionActionBar() {
     // Where the card and its rules text fit side by side, float them over the board instead of opening the panel;
     // the next touch closes them. Narrow phones keep the panel, which has room for the text.
     const viewport = { width: window.innerWidth, height: window.innerHeight };
-    if (floatingPreviewLayout(null, viewport, ZOOM_CHROME).textWidth > 0) {
+    if (floatingPreviewLayout(null, viewport, ZOOM_CHROME, SELECTION_BAR_CLEARANCE_PX).textWidth > 0) {
       openBigPreview(preview);
     } else if (openDock) {
       openDock();
@@ -110,6 +140,7 @@ export default function MobileSelectionActionBar() {
 
   return createPortal(
     <div
+      ref={barRef}
       role="toolbar"
       aria-label={t('MobileSelectionActionBar.label')}
       data-testid="mobile-selection-bar"

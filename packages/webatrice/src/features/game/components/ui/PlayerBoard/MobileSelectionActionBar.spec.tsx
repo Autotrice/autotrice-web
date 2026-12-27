@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { CardPreviewProvider, createCardPreviewStore } from '../CardPreviewContext';
+import { SELECTION_BAR_CLEARANCE_PX } from '../BigCardPreview/previewLayout';
 import { GameViewportProvider, type GameViewportContextValue } from '../GameViewportContext';
 import { PlayerSeatProvider } from './PlayerSeatContext';
 import MobileSelectionActionBar from './MobileSelectionActionBar';
@@ -68,7 +69,7 @@ function renderBar({
     cardOps: { forSelection: () => ({ toggleTapped }) },
   } as unknown as Parameters<typeof PlayerSeatProvider>[0]['value'];
 
-  render(
+  const rendered = render(
     <CardPreviewProvider store={store}>
       <GameViewportProvider value={resolvedViewport}>
         <PlayerSeatProvider value={seat}>
@@ -80,7 +81,16 @@ function renderBar({
     </CardPreviewProvider>,
   );
 
-  return { play, toggleTapped, setSelection, openSeatCardMenu, onParentPointerDown, store, viewport: resolvedViewport };
+  return {
+    play,
+    toggleTapped,
+    setSelection,
+    openSeatCardMenu,
+    onParentPointerDown,
+    store,
+    viewport: resolvedViewport,
+    unmount: rendered.unmount,
+  };
 }
 
 describe('MobileSelectionActionBar', () => {
@@ -163,6 +173,29 @@ describe('MobileSelectionActionBar', () => {
     renderBar({ viewport: MOBILE_VIEWPORT });
 
     expect(screen.getByTestId('mobile-selection-bar').style.right).toBe('');
+  });
+
+  it('reserves the bottom space the bar takes so card pop-outs stay clear of Play on iPad (#3097)', () => {
+    setWindowSize(820, 1180);
+    const { store } = renderBar({ zone: 'hand' });
+
+    expect(screen.getByRole('button', { name: 'MobileSelectionActionBar.play' })).toBeInTheDocument();
+    expect(store.getBottomOverlayInset()).toBe(SELECTION_BAR_CLEARANCE_PX);
+  });
+
+  it('releases the reserved bottom space when the selection bar closes (#3097)', () => {
+    const { store, unmount } = renderBar({ zone: 'hand' });
+    expect(store.getBottomOverlayInset()).toBe(SELECTION_BAR_CLEARANCE_PX);
+
+    unmount();
+    expect(store.getBottomOverlayInset()).toBe(0);
+  });
+
+  it('reserves no bottom space while no card is selected (#3097)', () => {
+    const { store } = renderBar({ viewport: DESKTOP_VIEWPORT });
+
+    expect(screen.queryByTestId('mobile-selection-bar')).not.toBeInTheDocument();
+    expect(store.getBottomOverlayInset()).toBe(0);
   });
 
   it.each([

@@ -2,6 +2,7 @@ import { act, render, renderHook, screen } from '@testing-library/react';
 
 import { CardPreviewProvider, createCardPreviewStore, type HoverZoom } from '../CardPreviewContext';
 import { HoverCardZoom } from './HoverCardZoom';
+import { CARD_ASPECT, SELECTION_BAR_CLEARANCE_PX, VIEWPORT_MARGIN } from './previewLayout';
 import { HOVER_ZOOM_DELAY_MS, HOVER_ZOOM_GRACE_MS, useHoverZoomTarget } from './useFloatingPreview';
 
 const anchor = { left: 200, top: 300, right: 272, bottom: 402 };
@@ -134,5 +135,32 @@ describe('HoverCardZoom', () => {
     act(() => store.setHoveredCard(BOLT.card));
     act(() => vi.advanceTimersByTime(HOVER_ZOOM_DELAY_MS * 2));
     expect(screen.queryByTestId('hover-card-zoom')).not.toBeInTheDocument();
+  });
+
+  it('keeps a tapped hand card above the touch selection bar on iPad (#3097)', () => {
+    const originalSize = { width: window.innerWidth, height: window.innerHeight };
+    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 820 });
+    Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: 1180 });
+    try {
+      const store = createCardPreviewStore();
+      render(
+        <CardPreviewProvider store={store}>
+          <HoverCardZoom />
+        </CardPreviewProvider>,
+      );
+      act(() => store.setBottomOverlayInset(SELECTION_BAR_CLEARANCE_PX));
+      act(() => store.setHoveredCard(BOLT.card, { left: 300, top: 1000, right: 380, bottom: 1100 }));
+      act(() => vi.advanceTimersByTime(HOVER_ZOOM_DELAY_MS));
+
+      const zoom = screen.getByTestId('hover-card-zoom');
+      const top = parseFloat(zoom.style.top);
+      const width = parseFloat(zoom.style.width);
+      const bottom = top + width * CARD_ASPECT;
+      expect(bottom).toBeLessThanOrEqual(1180 - SELECTION_BAR_CLEARANCE_PX - VIEWPORT_MARGIN);
+      expect(bottom).toBeLessThan(1180 - 8 - 48);
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: originalSize.width });
+      Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: originalSize.height });
+    }
   });
 });
