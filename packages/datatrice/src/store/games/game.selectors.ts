@@ -2,7 +2,10 @@ import { ZoneName } from '@autotrice/sockatrice';
 import { createSelector, lruMemoize } from '@reduxjs/toolkit';
 import { dequal } from 'dequal';
 import { Enriched } from '../../types';
-import { ServerInfo_Card, ServerInfo_Combat, ServerInfo_Combat_Attack } from '@autotrice/sockatrice/generated';
+import { isFieldSet } from '@bufbuild/protobuf';
+import {
+  ServerInfo_Card, ServerInfo_Combat, ServerInfo_Combat_Attack, ServerInfo_PlayerPropertiesSchema,
+} from '@autotrice/sockatrice/generated';
 import { GamesState, IncomingReveal } from './game.interfaces';
 import { type Playmat, playmatFromParams } from './playmat';
 
@@ -128,6 +131,24 @@ function playmatOf(player: Enriched.PlayerEntry | undefined): Playmat | null {
   return params ? selectPlaymat(params) : null;
 }
 
+// turn_controller_id is optional and 0 is a valid seat, so only a field that is actually set counts.
+function turnControllerOf(game: Enriched.GameEntry, playerId: number): number | undefined {
+  const properties = game.players[playerId]?.properties;
+  return properties && isFieldSet(properties, ServerInfo_PlayerPropertiesSchema.field.turnControllerId)
+    ? properties.turnControllerId
+    : undefined;
+}
+
+// Who controls the turn of the seat the user is shown, when that is someone other than the user: it may then only chat,
+// concede and leave (CR 722). Undefined for spectators and judges, who the rule does not bind.
+export function viewedTurnControllerOf(game: Enriched.GameEntry): number | undefined {
+  if (game.spectator || game.judge) {
+    return undefined;
+  }
+  const controller = turnControllerOf(game, game.localPlayerId);
+  return controller === (game.ownPlayerId ?? game.localPlayerId) ? undefined : controller;
+}
+
 export const Selectors = {
   getGames: ({ games }: State): { [gameId: number]: Enriched.GameEntry } => games.games,
 
@@ -190,10 +211,29 @@ export const Selectors = {
     return game ? game.ownPlayerId ?? game.localPlayerId : undefined;
   },
 
-  // The test player the user acts as, or undefined while acting as their own seat.
+  // The test player the user acts as, or undefined while acting as their own seat or a seat whose turn they control.
   getActingTestPlayerId: ({ games }: State, gameId: number): number | undefined => {
     const game = games.games[gameId];
-    return game?.ownPlayerId !== undefined ? game.localPlayerId : undefined;
+    return game?.ownPlayerId !== undefined && turnControllerOf(game, game.localPlayerId) !== game.ownPlayerId
+      ? game.localPlayerId
+      : undefined;
+  },
+
+  // Turn control (CR 722): the player whose turn the user's own seat controls, if any.
+  getTurnControlledPlayerId: ({ games }: State, gameId: number): number | undefined => {
+    const game = games.games[gameId];
+    if (!game || game.spectator) {
+      return undefined;
+    }
+    const own = game.ownPlayerId ?? game.localPlayerId;
+    return Object.values(game.players)
+      .find((player) => player.properties.playerId !== own && turnControllerOf(game, player.properties.playerId) === own)
+      ?.properties.playerId;
+  },
+
+  getTurnControllerId: ({ games }: State, gameId: number): number | undefined => {
+    const game = games.games[gameId];
+    return game && viewedTurnControllerOf(game);
   },
 
   getLocalPlayer: (state: State, gameId: number): Enriched.PlayerEntry | undefined => {

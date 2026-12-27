@@ -30,7 +30,7 @@ import { PlayerSeatProvider } from './PlayerSeatContext';
 import SeatDragGhostCards from './SeatDragGhostCards';
 import { useSeatChoiceDecisions } from './seatChoiceDecisions';
 import { usePlayerSeat, type PlayerSeatProps } from './usePlayerSeat';
-import { useGameReadOnly } from '../GameReadOnlyContext';
+import { useGameActionsLocked } from '../GameReadOnlyContext';
 import { useRadialActivationMode } from '../RadialMenu/activation/RadialGestureContext';
 import { MARQUEE_BORDER, MARQUEE_FILL } from '../seatColors/seatColors';
 
@@ -39,7 +39,7 @@ function PlayerBoard(props: PlayerSeatProps) {
   const { t } = useTranslation();
   const trayHost = useBoardTrayHost();
   const sharedStack = useSharedStackActive();
-  const readOnly = useGameReadOnly();
+  const readOnly = useGameActionsLocked();
   // Only left-click opens a card's pop-out from a plain click; in every other mode the rail pill stays the visible route.
   const radialOnClick = useRadialActivationMode() === 'leftClick';
   const {

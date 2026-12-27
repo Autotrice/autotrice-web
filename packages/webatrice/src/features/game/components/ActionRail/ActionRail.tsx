@@ -18,7 +18,7 @@ import { useOffBoardTargets } from '../../hooks/useOffBoardTargets';
 import type { PendingTarget } from '../../hooks/usePendingTarget';
 import { makeCardKey } from '../../utils/CardRegistry/CardRegistryContext';
 import { useGameId } from '../ui/GameIdContext';
-import { useGameReadOnly } from '../ui/GameReadOnlyContext';
+import { useGameActionsLocked } from '../ui/GameReadOnlyContext';
 import { DecisionDockHost, useDecisionDock } from './DecisionDock';
 import { GAME_FOCUS_RING } from '../ui/focusRing';
 import OffBoardTargetStrip from '../ui/OffBoardTargetStrip/OffBoardTargetStrip';
@@ -188,7 +188,7 @@ function TargetPickBar({ pick }: { pick: Extract<PendingTarget, { kind: 'arrow' 
  */
 export default function ActionRail() {
   const { t } = useTranslation();
-  const readOnly = useGameReadOnly();
+  const readOnly = useGameActionsLocked();
   const dock = useDecisionDock();
   const dockCount = dock?.count ?? 0;
   const dockSize = dock?.size ?? 0;

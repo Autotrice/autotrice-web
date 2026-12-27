@@ -24,6 +24,7 @@ import PlayerListContextMenu, {
 } from './PlayerListContextMenu';
 import { UserDetailsModal } from './PlayerListDialogs';
 import TestPlayerBadge from '../../TestPlayers/TestPlayerBadge';
+import TurnControlBadge from '../../TurnControl/TurnControlBadge';
 
 export type PlayerListKind = 'all' | 'players' | 'spectators';
 
@@ -242,6 +243,7 @@ function PlayerList({ kind = 'all' }: PlayerListProps) {
                     <UserBadges userLevel={wireUser.userLevel} size={11} />
                   )}
                   {p.properties.testPlayer && <TestPlayerBadge />}
+                  <TurnControlBadge properties={p.properties} />
                   {isActive && (
                     <span
                       data-testid="player-list-active-badge"

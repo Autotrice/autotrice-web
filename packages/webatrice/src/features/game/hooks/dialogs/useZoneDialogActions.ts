@@ -9,8 +9,10 @@ import type { GameDialogSetters } from './useGameDialogState';
 import { readShuffleOnClose } from '../../dialogs/shared/zoneViewPreferences';
 import { offersShuffleOnClose } from '../../dialogs/ZoneViewDialog/zoneViewTarget';
 import { isHiddenZone } from '../../utils/zones';
-import { useGameReadOnly } from '../../components/ui/GameReadOnlyContext';
+import { useGameActionsLocked } from '../../components/ui/GameReadOnlyContext';
 import { useLibraryViewFailure } from '../useLibraryViewFailure';
+import { useStore } from 'react-redux';
+import type { RootState } from '@app/store';
 
 function viewHasZone(game: GameEntry | undefined, view: ZoneViewTarget): boolean {
   return game?.players[view.playerId]?.zones[view.zoneName] != null;
@@ -41,7 +43,8 @@ export function useZoneDialogActions({
   const { gameId, webClient, readGame, readLocalPlayer } = env;
   const { setZoneViews } = set;
   const dispatch = useAppDispatch();
-  const readOnly = useGameReadOnly();
+  const store = useStore<RootState>();
+  const readOnly = useGameActionsLocked(gameId);
   const reportLibraryViewFailure = useLibraryViewFailure();
 
   const sendViewClosed = useCallback((view: ZoneViewTarget, shuffleOnClose?: boolean) => {
@@ -104,7 +107,11 @@ export function useZoneDialogActions({
   const openViewSideboard = useCallback(() => {
     const game = readGame();
     if (!game?.replay) {
-      openOwnZoneView(ZoneName.SIDEBOARD);
+      // The sideboard of a player whose turn the user controls stays theirs (CR 722.5).
+      const controlled = gameId != null ? games.Selectors.getTurnControlledPlayerId(store.getState(), gameId) : undefined;
+      if (controlled === undefined || controlled !== game?.localPlayerId) {
+        openOwnZoneView(ZoneName.SIDEBOARD);
+      }
       return;
     }
     // A replay has no seat of its own, so it shows every recorded sideboard with cards in it (or one empty one).
@@ -113,7 +120,7 @@ export function useZoneDialogActions({
     (filled.length > 0 ? filled : recorded.slice(0, 1)).forEach(([playerId]) => {
       openZoneView({ playerId: Number(playerId), zoneName: ZoneName.SIDEBOARD });
     });
-  }, [openOwnZoneView, openZoneView, readGame]);
+  }, [gameId, store, openOwnZoneView, openZoneView, readGame]);
 
   const handleCloseZoneView = useCallback((playerId: number, zoneName: string, shuffleOnClose?: boolean) => {
     const view = zoneViews.find((v) => v.playerId === playerId && v.zoneName === zoneName);

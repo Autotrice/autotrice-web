@@ -45,7 +45,7 @@ vi.mock('../../GameBoardCell/useActivateAbilityCommands', () => ({
 }));
 vi.mock('../../GameDialogsContext', () => ({ useGameDialogsContext: () => ({ openPrompt: h.openPrompt }) }));
 vi.mock('../../GameIdContext', () => ({ useGameId: () => 7 }));
-vi.mock('../../GameReadOnlyContext', () => ({ useGameReadOnly: () => h.readOnly }));
+vi.mock('../../GameReadOnlyContext', () => ({ useGameReadOnly: () => h.readOnly, useGameActionsLocked: () => h.readOnly }));
 vi.mock('../activation/RadialGestureContext', () => ({
   useRegisterRadialSource: (source: unknown) => {
     h.source = source;

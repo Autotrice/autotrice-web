@@ -9,7 +9,7 @@ import { cx } from '@app/utils';
 import { useLocalIdentity } from '../../../hooks/useLocalIdentity';
 import PromptCard from '../../../dialogs/ServerPromptDialog/PromptCard';
 import { useGameId } from '../GameIdContext';
-import { useGameReadOnly } from '../GameReadOnlyContext';
+import { useGameActionsLocked } from '../GameReadOnlyContext';
 import { useHandSizeCommands } from '../GameBoardCell/useHandSizeCommands';
 import { GAME_FOCUS_RING } from '../focusRing';
 import { useHandSizeHoldRestoreRequests } from '../../../hooks/handSizeHoldStore';
@@ -25,7 +25,8 @@ const BTN = cx(
 const HAND_SIZE_HOLD_LAYER = 0.5;
 
 /**
- * Pop-up for the local player while the server holds the turn at cleanup because their hand is over the limit.
+ * Pop-up for the local player (the seat acted as, so also the controller of a controlled turn, CR 722) while the
+ * server holds the turn at cleanup because their hand is over the limit.
  * The hold itself is the server's (`game.handSizeAlert` mirrors it); this only shows it, counts the hand live as
  * cards are discarded, and offers the override (`Command_KeepHandSize`). It is the shared centre pop-up: "View
  * board" or Escape minimise it to the shared chip and lift nothing, and its wrapper lets clicks through so cards
@@ -33,7 +34,7 @@ const HAND_SIZE_HOLD_LAYER = 0.5;
  */
 export default function HandSizeHoldDialog() {
   const gameId = useGameId();
-  const readOnly = useGameReadOnly();
+  const readOnly = useGameActionsLocked();
   const { localPlayerId, isSpectator } = useLocalIdentity();
   const alert = useAppSelector((state) =>
     gameId != null ? games.Selectors.getHandSizeAlert(state, gameId) : undefined,

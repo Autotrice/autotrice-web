@@ -6,6 +6,7 @@ import { useAppDispatch, useAppSelector, type RootState } from '@app/store';
 import { usePreference, useSettings } from '@app/hooks';
 import { useGameAffordances } from '../../hooks/useGameAffordances';
 import { useGameCommandFailure } from '../../hooks/useGameCommandFailure';
+import { useTurnControl } from '../../hooks/useTurnControl';
 
 export interface PhaseStops {
   /** Bitmask of the local player's stops (bit n = phase n), read from the server snapshot. */
@@ -26,6 +27,9 @@ export function usePhaseStops(gameId: number | undefined): PhaseStops {
   const dispatch = useAppDispatch();
   const store = useStore<RootState>();
   const { isParticipant } = useGameAffordances(gameId);
+  // Phase stops are each player's own preference: never set them for the player whose turn the user controls.
+  const { actingAsControlled } = useTurnControl(gameId);
+  const canSet = isParticipant && !actingAsControlled;
   const reportFailure = useGameCommandFailure();
   const mask = useAppSelector((state) => (gameId != null ? games.Selectors.getPhaseStops(state, gameId) : 0));
   const { update } = useSettings();
@@ -34,7 +38,7 @@ export function usePhaseStops(gameId: number | undefined): PhaseStops {
 
   // Stops are kept per game on the server, so a fresh join starts with none. Send the saved set once per game.
   useEffect(() => {
-    if (!isParticipant || gameId == null || savedMask == null || restoredFor.current === gameId) {
+    if (!canSet || gameId == null || savedMask == null || restoredFor.current === gameId) {
       return;
     }
     restoredFor.current = gameId;
@@ -47,10 +51,10 @@ export function usePhaseStops(gameId: number | undefined): PhaseStops {
         },
       });
     }
-  }, [isParticipant, gameId, savedMask, store, dispatch, webClient]);
+  }, [canSet, gameId, savedMask, store, dispatch, webClient]);
 
   const toggle = (phase: number) => {
-    if (!isParticipant || gameId == null) {
+    if (!canSet || gameId == null) {
       return;
     }
     const previous = games.Selectors.getPhaseStops(store.getState(), gameId);
@@ -70,7 +74,7 @@ export function usePhaseStops(gameId: number | undefined): PhaseStops {
 
   return {
     mask,
-    canSet: isParticipant,
+    canSet,
     isStop: (phase) => (mask & (1 << phase)) !== 0,
     toggle,
   };

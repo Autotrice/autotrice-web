@@ -6,7 +6,7 @@ import { isContextMenuKey, type MenuAnchor } from '@app/components';
 import { ContextMenuPopup, contextMenuAnchor, type ContextMenuItem } from '../../context-menus/ContextMenu/ContextMenu';
 import type { PlayerCardViewModel } from '../PlayerBoard/playerBoard.types';
 import { usePlayerSeatContext } from '../PlayerBoard/PlayerSeatContext';
-import { useGameReadOnly } from '../GameReadOnlyContext';
+import { useGameActionsLocked } from '../GameReadOnlyContext';
 import { useGameDialogsContext } from '../GameDialogsContext';
 import { useGameId } from '../GameIdContext';
 import { useLocalPlayableIds } from '../../../utils/playPermissions';
@@ -76,7 +76,7 @@ function usePile(pile: PileName, count: number, top: { name: string } | null | u
 }
 
 export function useSeatPiles(): Record<PileName, SeatPile> {
-  const readOnly = useGameReadOnly();
+  const readOnly = useGameActionsLocked();
   const { openZoneView } = useGameDialogsContext();
   const {
     seatDrag,

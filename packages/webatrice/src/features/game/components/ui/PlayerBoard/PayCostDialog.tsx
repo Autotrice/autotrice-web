@@ -8,7 +8,7 @@ import {
   useDecisionDockClaim,
   useTopSurfaceKeys,
 } from '../../ActionRail/DecisionDock';
-import { useGameReadOnly } from '../GameReadOnlyContext';
+import { useGameActionsLocked } from '../GameReadOnlyContext';
 import type { ManaPool, ManaPoolKey } from './manaPayment';
 import type { KickerChoice, KickerOptions } from './kickerOptions';
 import {
@@ -122,7 +122,7 @@ export default function PayCostDialog({
   onCancel,
 }: PayCostDialogProps) {
   const { t } = useTranslation();
-  const readOnly = useGameReadOnly();
+  const readOnly = useGameActionsLocked();
   const confirmRef = useRef<HTMLButtonElement | null>(null);
   const [spend, setSpend] = useState<ManaAmounts>(plan?.spend ?? NO_MANA);
 
