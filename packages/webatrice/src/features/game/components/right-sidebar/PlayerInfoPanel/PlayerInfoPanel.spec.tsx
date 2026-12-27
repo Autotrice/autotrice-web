@@ -2,7 +2,12 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { create } from '@bufbuild/protobuf';
 import { games } from '@autotrice/data';
-import { Event_SetCounterSchema } from '@autotrice/sockatrice/generated';
+import {
+  Event_SetCounterSchema,
+  ServerInfo_CardCounterSchema,
+  ServerInfo_CardSchema,
+  ServerInfo_Zone_ZoneType,
+} from '@autotrice/sockatrice/generated';
 
 import { TOUCH_HIT_36 } from '../../ui/touchHit';
 import { getSettings, settingsStore } from '../../../../../hooks/useSettings';
@@ -145,6 +150,90 @@ describe('PlayerInfoPanel', () => {
     it('reads an opponent\'s mana counters as their colour and count', () => {
       renderSeatCell(SPEC, 2);
       expect(within(screen.getByRole('group', { name: 'Mana pool' })).getByTitle('Green')).toHaveTextContent('Green0');
+    });
+  });
+
+  describe('designation badges', () => {
+    function renderDesignations(
+      seatId: number = SPEC.localPlayerId,
+      { monarch = true, blessing = true, initiative = true, room = null }: {
+        monarch?: boolean; blessing?: boolean; initiative?: boolean; room?: number | null;
+      } = {},
+    ) {
+      return renderSeatCell(SPEC, seatId, {
+        mutateState: (state) => {
+          const game = state.games.games[1];
+          game.info.commanderRules = true;
+          const player = game.players[seatId];
+          player.properties.monarch = monarch;
+          player.properties.citysBlessing = blessing;
+          player.properties.initiative = initiative;
+          const cards = room != null
+            ? [create(ServerInfo_CardSchema, {
+              id: 500 + seatId,
+              name: 'Undercity',
+              providerId: '',
+              counterList: [create(ServerInfo_CardCounterSchema, { id: 1, counterType: 'room', value: room })],
+            })]
+            : [];
+          player.zones.command = {
+            name: 'command',
+            type: ServerInfo_Zone_ZoneType.PublicZone,
+            withCoords: false,
+            cardCount: cards.length,
+            order: cards.map((card) => card.id),
+            byId: Object.fromEntries(cards.map((card) => [card.id, card])),
+            alwaysRevealTopCard: false,
+            alwaysLookAtTopCard: false,
+          };
+        },
+      });
+    }
+
+    it('shows city\'s blessing as a readable badge with a visible label and full accessible name', () => {
+      renderDesignations();
+      const badge = within(screen.getByTestId('seat-designations')).getByTestId('seat-blessing-badge');
+      expect(badge).toHaveAttribute('role', 'img');
+      expect(badge).toHaveAccessibleName('City\'s blessing');
+      expect(badge).toHaveAttribute('title', 'City\'s blessing');
+      expect(within(badge).getByText('Blessing')).toBeVisible();
+      expect(badge.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+      expect(badge).toHaveClass('bg-bg-base/95', 'text-[10px]');
+      expect(badge).not.toHaveClass('absolute');
+    });
+
+    it('labels monarch and initiative with visible text, keeping initiative tappable to explain itself', () => {
+      renderDesignations();
+      const monarch = screen.getByTestId('seat-monarch-crown');
+      expect(monarch).toHaveAccessibleName('Monarch');
+      expect(monarch).toHaveAttribute('title', 'Monarch');
+      expect(within(monarch).getByText('Monarch')).toBeVisible();
+
+      const initiative = screen.getByTestId('seat-initiative-badge');
+      expect(initiative.tagName).toBe('BUTTON');
+      expect(initiative).toHaveAccessibleName('Initiative — Alice: dungeon progress');
+      expect(initiative).toHaveAttribute('title', 'Initiative — Alice: dungeon progress');
+      expect(initiative).toHaveAttribute('aria-haspopup', 'dialog');
+      expect(within(initiative).getByText('Initiative')).toBeVisible();
+      expect(initiative).toHaveClass('coarse:min-h-9');
+
+      fireEvent.click(initiative);
+      expect(screen.getByTestId('dungeon-popout')).toBeInTheDocument();
+    });
+
+    it('labels a dungeon badge for a player in a dungeon without the initiative', () => {
+      renderDesignations(2, { monarch: false, blessing: false, initiative: false, room: 3 });
+      const dungeon = screen.getByTestId('seat-dungeon-badge');
+      expect(dungeon).toHaveAccessibleName('Bob: dungeon progress');
+      expect(within(dungeon).getByText('Dungeon')).toBeVisible();
+    });
+
+    it('renders no designation badges when the player holds none', () => {
+      renderDesignations(1, { monarch: false, blessing: false, initiative: false });
+      expect(screen.queryByTestId('seat-monarch-crown')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('seat-blessing-badge')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('seat-initiative-badge')).not.toBeInTheDocument();
+      expect(screen.getByTestId('seat-designations')).toBeEmptyDOMElement();
     });
   });
 

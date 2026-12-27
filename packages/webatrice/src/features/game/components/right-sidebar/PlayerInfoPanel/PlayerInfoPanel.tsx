@@ -9,6 +9,7 @@ import { ContextMenuPopup } from '../../context-menus/ContextMenu/ContextMenu';
 import { usePendingTargetContext } from '../../ui/PendingTargetContext';
 import { makeCardKey, useCardRegistry } from '../../../utils/CardRegistry/CardRegistryContext';
 import { usePlayerSeatContext } from '../../ui/PlayerBoard/PlayerSeatContext';
+import DesignationBadge from './DesignationBadge';
 import DungeonBadge from './DungeonBadge';
 import LifeBoxCounters from './LifeBoxCounters';
 import { useCardPreviewActions } from '../../ui/CardPreviewContext';
@@ -380,21 +381,6 @@ export default function PlayerInfoPanel() {
           </div>
         )}
         <div className="relative" ref={blockRef}>
-          {crownBox && (
-            <ChessKing
-              data-testid="seat-monarch-crown"
-              role="img"
-              aria-label={t('CommanderCounters.monarch')}
-              className="pointer-events-none absolute z-20 fill-current text-amber-400"
-              style={{
-                top: '-0.4em', left: '-0.45em', width: '1.1em', height: '1.1em', transform: 'rotate(-25deg)',
-                filter: 'drop-shadow(0 1px 1.5px rgba(0,0,0,0.85))',
-              }}
-            >
-              <title>{t('CommanderCounters.monarch')}</title>
-            </ChessKing>
-          )}
-          {seat.commanderRules === true && <DungeonBadge initiative={initBadge} />}
           <div
             ref={lifeRef}
             onFocus={() => {
@@ -487,17 +473,6 @@ export default function PlayerInfoPanel() {
                 style={{ textShadow: OVER_ART_SHADOW_NAME }}
               >
                 <span className="min-w-0 truncate">{name}</span>
-                {blessed && (
-                  <Landmark
-                    data-testid="seat-blessing-badge"
-                    role="img"
-                    aria-label={t('CommanderStatus.blessing')}
-                    className="shrink-0 text-amber-400"
-                    style={{ width: '0.8em', height: '0.8em', filter: 'drop-shadow(0 1px 1.5px rgba(0,0,0,0.85))' }}
-                  >
-                    <title>{t('CommanderStatus.blessing')}</title>
-                  </Landmark>
-                )}
               </span>
             </div>
             {/* Life row — centered in the remaining space. The Heart is
@@ -552,6 +527,30 @@ export default function PlayerInfoPanel() {
               </div>
             )}
             <ValueFlashOverlay flash={lifeFlash} kind="change" />
+          </div>
+          <div
+            data-testid="seat-designations"
+            className="mt-[0.3em] flex flex-wrap items-center gap-[0.25em] empty:hidden"
+          >
+            {crownBox && (
+              <DesignationBadge
+                testId="seat-monarch-crown"
+                tone="warning"
+                label={t('PlayerInfoPanel.designations.monarch')}
+                title={t('CommanderCounters.monarch')}
+                icon={<ChessKing className="h-[1.1em] w-[1.1em] shrink-0" aria-hidden />}
+              />
+            )}
+            {seat.commanderRules === true && <DungeonBadge initiative={initBadge} />}
+            {blessed && (
+              <DesignationBadge
+                testId="seat-blessing-badge"
+                tone="warning"
+                label={t('PlayerInfoPanel.designations.blessing')}
+                title={t('CommanderStatus.blessing')}
+                icon={<Landmark className="h-[1.1em] w-[1.1em] shrink-0" aria-hidden />}
+              />
+            )}
           </div>
           <PlayerMenuButton />
         </div>

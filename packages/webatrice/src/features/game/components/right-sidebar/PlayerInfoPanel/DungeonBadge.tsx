@@ -11,6 +11,7 @@ import { GAME_FOCUS_RING } from '../../ui/focusRing';
 import { usePlayerSeatContext } from '../../ui/PlayerBoard/PlayerSeatContext';
 import UndercityTracker from '../../ui/Undercity/UndercityTracker';
 import { getPlayerUndercityState, isDungeonCommandCard, isUndercityCommandCard } from '../../ui/Undercity/undercityData';
+import { designationBadgeClass } from './DesignationBadge';
 
 const POP_WIDTH_PX = 340;
 
@@ -73,8 +74,9 @@ export default function DungeonBadge({ initiative }: { initiative: boolean }) {
     return null;
   }
 
-  const label = initiative ? t('CommanderCounters.initiative') : t('DungeonBadge.open', { name });
-  const title = initiative ? `${t('CommanderCounters.initiative')} — ${t('DungeonBadge.open', { name })}` : label;
+  const visibleLabel = initiative ? t('CommanderCounters.initiative') : t('DungeonBadge.dungeon');
+  const openLabel = t('DungeonBadge.open', { name });
+  const label = initiative ? `${visibleLabel} — ${openLabel}` : openLabel;
 
   let body;
   if (inUndercity || (initiative && !otherDungeon)) {
@@ -141,21 +143,21 @@ export default function DungeonBadge({ initiative }: { initiative: boolean }) {
         type="button"
         data-testid={initiative ? 'seat-initiative-badge' : 'seat-dungeon-badge'}
         aria-label={label}
-        title={title}
+        title={label}
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
         className={cx(
-          'pointer-events-auto absolute z-20 flex items-center justify-center rounded-full bg-bg-base p-[0.2em] shadow',
-          initiative
-            ? 'text-teal-300 ring-1 ring-teal-400/40'
-            : 'text-text-muted opacity-80 ring-1 ring-border-subtle',
-          'hover:opacity-100',
+          designationBadgeClass(initiative ? 'info' : 'muted'),
+          'relative cursor-pointer hover:bg-bg-elevated',
+          'coarse:min-h-9 coarse:px-[0.6em]',
           GAME_FOCUS_RING,
         )}
-        style={{ top: '-0.45em', right: '-0.55em', transform: 'rotate(20deg)', filter: 'drop-shadow(0 1px 1.5px rgba(0,0,0,0.85))' }}
       >
-        {initiative ? <Compass size="1em" aria-hidden /> : <Castle size="0.9em" aria-hidden />}
+        {initiative
+          ? <Compass className="h-[1.1em] w-[1.1em] shrink-0" aria-hidden />
+          : <Castle className="h-[1.1em] w-[1.1em] shrink-0" aria-hidden />}
+        <span className="min-w-0 truncate">{visibleLabel}</span>
       </button>
       {popout}
     </>
