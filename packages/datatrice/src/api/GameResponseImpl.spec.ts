@@ -368,6 +368,13 @@ describe('GameResponseImpl', () => {
     expect(dispatch).toHaveBeenCalledWith(GameActions.combatChanged({ gameId: 7, combat }));
   });
 
+  it('cardEffectsChanged dispatches cardEffectsChanged', () => {
+    const { impl, dispatch } = setup();
+    const cards = [{ playerId: 3, cardId: 10, eotBuffs: '+1/+1', grantedKeywords: ['Flying'] }];
+    impl.cardEffectsChanged(7, cards);
+    expect(dispatch).toHaveBeenCalledWith(GameActions.cardEffectsChanged({ gameId: 7, cards }));
+  });
+
   it('stackChanged dispatches stackOrderChanged with the server order', () => {
     const { impl, dispatch } = setup();
     const stackOrder = [{ playerId: 1, cardId: 10 }, { playerId: 2, cardId: 20 }];

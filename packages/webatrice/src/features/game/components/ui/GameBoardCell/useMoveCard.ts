@@ -189,6 +189,8 @@ export function useMoveCard(
           color: '',
           annotation: targetZone === ZoneName.STACK ? sourceCard.annotation : '',
           counterList: [],
+          eotBuffs: '',
+          grantedKeywords: [],
           ...free,
         }
         : { ...sourceCard, activeFace, x, y, ...(moved.faceDown ? { faceDown: true } : {}), ...free };

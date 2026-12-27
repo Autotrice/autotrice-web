@@ -1,5 +1,5 @@
 vi.mock('../../WebClient');
-import { create, setExtension } from '@bufbuild/protobuf';
+import { create, fromBinary, setExtension, toBinary } from '@bufbuild/protobuf';
 import type { MessageInitShape } from '@bufbuild/protobuf';
 import {
   Context_DeckSelect_ext,
@@ -10,6 +10,8 @@ import {
   Event_GameLogNoticeSchema,
   Event_GameStateChangedSchema,
   Event_CombatChangedSchema,
+  Event_CardEffectsChanged_ext,
+  Event_CardEffectsChangedSchema,
   Event_EffectsChangedSchema,
   Event_PromptClosed_Reason,
   Event_PromptClosedSchema,
@@ -20,8 +22,10 @@ import {
   ServerInfo_PlayerPropertiesSchema,
 } from '../../generated';
 import { WebClient } from '../../WebClient';
+import { GameEvents } from './index';
 import { gameLogNotice } from './gameLogNotice';
 import { combatChanged } from './combatChanged';
+import { cardEffectsChanged } from './cardEffectsChanged';
 import { effectsChanged } from './effectsChanged';
 import { gameStateChanged } from './gameStateChanged';
 import { promptClosed } from './promptClosed';
@@ -230,6 +234,27 @@ describe('effectsChanged event', () => {
   it('tolerates an empty effects list', () => {
     expect(() => effectsChanged(create(Event_EffectsChangedSchema, {}), meta)).not.toThrow();
     expect(WebClient.instance.response.game.effectsChanged).toHaveBeenCalledWith(5, []);
+  });
+});
+
+describe('cardEffectsChanged event', () => {
+  it('forwards the whole new values of every listed card with the game id', () => {
+    // Over the wire: a card with nothing left on it omits both values.
+    const sent = create(Event_CardEffectsChangedSchema, {
+      cards: [
+        { playerId: 0, cardId: 0, eotBuffs: '+2/+2', grantedKeywords: ['Flying', 'Trample'] },
+        { playerId: 2, cardId: 9 },
+      ],
+    });
+    cardEffectsChanged(fromBinary(Event_CardEffectsChangedSchema, toBinary(Event_CardEffectsChangedSchema, sent)), meta);
+    expect(WebClient.instance.response.game.cardEffectsChanged).toHaveBeenCalledWith(5, [
+      { playerId: 0, cardId: 0, eotBuffs: '+2/+2', grantedKeywords: ['Flying', 'Trample'] },
+      { playerId: 2, cardId: 9, eotBuffs: '', grantedKeywords: [] },
+    ]);
+  });
+
+  it('is in the game event registry', () => {
+    expect(GameEvents.map(([ext]) => ext)).toContain(Event_CardEffectsChanged_ext);
   });
 });
 
