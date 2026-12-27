@@ -230,8 +230,8 @@ export class SessionResponseImpl implements WebsocketTypes.ISessionResponse {
     this.store.dispatch(ServerActions.resetPasswordSuccess());
   }
 
-  resetPasswordFailed(): void {
-    this.store.dispatch(ServerActions.resetPasswordFailed());
+  resetPasswordFailed(responseCode?: number): void {
+    this.store.dispatch(ServerActions.resetPasswordFailed(responseCode === undefined ? undefined : { responseCode }));
   }
 
   activationResent(): void {

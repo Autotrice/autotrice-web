@@ -182,6 +182,10 @@ describe('Actions', () => {
 
   it('resetPasswordFailed', () => {
     expect(Actions.resetPasswordFailed()).toEqual({ type: Types.RESET_PASSWORD_FAILED, payload: undefined });
+    expect(Actions.resetPasswordFailed({ responseCode: 40 })).toEqual({
+      type: Types.RESET_PASSWORD_FAILED,
+      payload: { responseCode: 40 },
+    });
   });
 
   it('resetPasswordChallenge', () => {

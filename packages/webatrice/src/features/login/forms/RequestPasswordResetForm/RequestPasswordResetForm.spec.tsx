@@ -23,6 +23,7 @@ vi.mock('@app/feature-widgets/known-hosts', () => ({
 
 import RequestPasswordResetForm from './RequestPasswordResetForm';
 import { server } from '@autotrice/data';
+import { Response_ResponseCode } from '@autotrice/sockatrice/generated';
 
 beforeEach(() => {
   hoisted.host = makeHost({ id: 1, userName: 'preset' });
@@ -141,6 +142,21 @@ describe('RequestPasswordResetForm', () => {
       store.dispatch({ type: server.Types.RESET_PASSWORD_FAILED, payload: {} });
     });
     expect(screen.getByText('RequestPasswordResetForm.error')).toBeTruthy();
+  });
+
+  test('explains that the account has no email from the server response code', () => {
+    const { store } = renderWithProviders(
+      <RequestPasswordResetForm onSubmit={vi.fn()} skipTokenRequest={vi.fn()} />,
+      { preloadedState: disconnectedState },
+    );
+    act(() => {
+      store.dispatch({
+        type: server.Types.RESET_PASSWORD_FAILED,
+        payload: { responseCode: Response_ResponseCode.RespAccountHasNoEmail },
+      });
+    });
+    expect(screen.getByText('RequestPasswordResetForm.noEmail')).toBeTruthy();
+    expect(screen.queryByText('RequestPasswordResetForm.error')).toBeNull();
   });
 
   test('reveals the email field when RESET_PASSWORD_CHALLENGE is dispatched', () => {
