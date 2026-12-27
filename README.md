@@ -84,10 +84,11 @@ Don't edit generated outputs by hand:
 
 ## Documentation & Further Reading
 
-- [docs/rules-design-approach.md](docs/rules-design-approach.md) — client companion to [Autotrice `docs/rules-design-approach.md`](https://github.com/Autotrice/autotrice/blob/commander-rules/docs/rules-design-approach.md)
+- [docs/rules-design-approach.md](docs/rules-design-approach.md) — client companion to [Autotrice `docs/rules-design-approach.md`](https://github.com/Autotrice/autotrice/blob/develop/docs/rules-design-approach.md)
 - [docs/cockatrice-parity.md](docs/cockatrice-parity.md) — desktop Cockatrice feature parity notes
 - [docs/private-server.md](docs/private-server.md) — private Servatrice deployment notes
-- [docs/labels.md](docs/labels.md) — issue priority labels (`p0:urgent`…`p3:low`) and how agents pick and label work
+- [docs/labels.md](docs/labels.md) — issue priority labels (`p0:urgent`…`p4:lowest`) and how agents pick and label work
+- [docs/writing-issues.md](docs/writing-issues.md) — how to write issues: one per general case, not one per card
 - [architecture/](architecture/) — system and protocol flow diagrams
 - [.github/instructions/](.github/instructions/) — workspace instruction guides (`webatrice.instructions.md`, `datatrice.instructions.md`, `sockatrice.instructions.md`)
 - [Autotrice Wiki](https://github.com/Autotrice/autotrice/wiki) — [Roadmap](https://github.com/Autotrice/autotrice/wiki/Roadmap), [Remaining Slices](https://github.com/Autotrice/autotrice/wiki/Remaining-Slices), and [Coverage Overview](https://github.com/Autotrice/autotrice/wiki/Coverage-Overview)
