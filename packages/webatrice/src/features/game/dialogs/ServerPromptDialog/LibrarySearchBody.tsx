@@ -11,7 +11,7 @@ import { PROMPT_BUTTON, PROMPT_PRIMARY_BUTTON } from './promptStyles';
 /** The zone the server lists a library search's candidates from. */
 const LIBRARY_ZONE = 'deck';
 
-/** What the server adds to the label of a card it has no rules for: it is offered, but may not fit the search. */
+/** What the server adds to the label of a card it couldn't check: it is offered, but may not fit the search. */
 const NOT_CHECKED = '(not checked)';
 
 /** A PICK_CARDS prompt whose options are cards in the responder's library (a library search, server SEARCH-S3). */
