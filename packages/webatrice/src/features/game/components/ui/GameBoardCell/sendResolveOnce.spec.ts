@@ -46,6 +46,17 @@ describe('sendResolveOnce', () => {
     expect(resolveCard).toHaveBeenCalledTimes(2);
   });
 
+  it('sends whose trigger it is and the count the player saw, and keeps two players\' cards apart', () => {
+    const { game, resolveCard } = setup();
+    sendResolveOnce(game, 1, 90, undefined, { expectedOfferCount: 3 });
+    sendResolveOnce(game, 1, 90, 0, { playerId: 2, expectedOfferCount: 4 });
+    sendResolveOnce(game, 1, 90, 0, { playerId: 2, expectedOfferCount: 4 });
+    expect(resolveCard.mock.calls.map(([, params]) => params)).toEqual([
+      { cardId: 90, expectedOfferCount: 3 },
+      { cardId: 90, count: 0, playerId: 2, expectedOfferCount: 4 },
+    ]);
+  });
+
   it('keeps cards, games and clients apart', () => {
     const { game, resolveCard } = setup();
     sendResolveOnce(game, 1, 90);

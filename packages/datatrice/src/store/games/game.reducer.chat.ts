@@ -166,6 +166,8 @@ export const chatReducers = {
       return;
     }
     const time = action.payload.timeReceived;
+    // The log names who resolved it. Everything else here stays with the event's player, the controller.
+    const resolvedBy = details?.resolvedByPlayerId ?? playerId;
     switch (noticeType) {
       case Event_GameLogNotice_NoticeType.UNDO_DRAW_FAILED:
         pushEventMessage(game, playerId, formatUndoDrawFailed(game, playerId), action.payload.timeReceived);
@@ -219,7 +221,7 @@ export const chatReducers = {
         if (details?.cardId != null && game.resolveRefusals) {
           delete game.resolveRefusals[details.cardId];
         }
-        pushEventMessage(game, playerId, formatCardResolved(game, playerId, cardName), time);
+        pushEventMessage(game, resolvedBy, formatCardResolved(game, resolvedBy, cardName), time);
         break;
       }
       case Event_GameLogNotice_NoticeType.CARD_PARTIALLY_RESOLVED: {
@@ -230,7 +232,7 @@ export const chatReducers = {
         if (trimmedWarning) {
           game.partialReminder = { cardName, playerId, warning: trimmedWarning };
         }
-        pushEventMessage(game, playerId, formatCardPartiallyResolved(game, playerId, cardName, reason), time);
+        pushEventMessage(game, resolvedBy, formatCardPartiallyResolved(game, resolvedBy, cardName, reason), time);
         break;
       }
       case Event_GameLogNotice_NoticeType.RESOLVE_REFUSED:
@@ -241,7 +243,7 @@ export const chatReducers = {
           };
         }
         pushEventMessage(
-          game, playerId, formatResolveRefused(game, playerId, details?.cardName ?? '', details?.reason ?? ''), time);
+          game, resolvedBy, formatResolveRefused(game, resolvedBy, details?.cardName ?? '', details?.reason ?? ''), time);
         break;
       case TRIGGER_OFFERED_NOTICE_TYPE:
         pushEventMessage(game, playerId, formatTriggerOffered(game, playerId, details?.cardName ?? ''), time);
@@ -370,9 +372,9 @@ export const chatReducers = {
         break;
       case Event_GameLogNotice_NoticeType.OFFER_GROUP_STOPPED:
         pushEventMessage(
-          game, playerId,
+          game, resolvedBy,
           formatOfferGroupStopped(
-            game, playerId, noticeCardName(details), details?.value ?? 0, details?.remaining ?? 0,
+            game, resolvedBy, noticeCardName(details), details?.value ?? 0, details?.remaining ?? 0,
             details?.reason ?? ''),
           time);
         break;
@@ -537,6 +539,7 @@ export const chatReducers = {
       cardId: number; cardName: string; zoneName: string; value: number; reason: string;
       remaining?: number;
       limit?: number;
+      resolvedByPlayerId?: number;
       revealedCards?: { id: number; name: string; providerId: string }[];
     };
   } & EventTime>>),

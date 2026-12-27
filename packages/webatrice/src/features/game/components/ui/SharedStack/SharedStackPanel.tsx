@@ -22,7 +22,7 @@ import {
 import { useLocalIdentity } from '../../../hooks/useLocalIdentity';
 import { resolveCardTableRow } from '../../battlefield/Battlefield/cardPlacement';
 import { playCardMove } from '../../context-menus/CardContextMenu/handCardMenu.actions';
-import { stackMemberCount, summarizeStack, type StackSummaryItem } from '../../TurnBar/stackSummary';
+import { mayResolveForController, stackMemberCount, summarizeStack, type StackSummaryItem } from '../../TurnBar/stackSummary';
 import { useCardPreviewActions } from '../CardPreviewContext';
 import { isServerAbilityToken, useClientStackResolver } from '../ClientStackResolverContext';
 import { useCanActFor, useSetHoveredStackCardKey } from '../CardVisualStateContext';
@@ -44,7 +44,7 @@ import { SELECTED_RING } from '../seatColors/seatColors';
 import { dragCastsToStack } from './castToStack';
 import { isResolveLocked, RESOLVE_LOCKED_CLASS, useIsResolveLocked } from './resolveLock';
 import StackTriggerList from './StackTriggerList';
-import { clampBatch, DEFAULT_BATCH, groupDescription, groupMemberCount, RESOLVE_ALL_COUNT } from './stackGroup';
+import { clampBatch, DEFAULT_BATCH, groupDescription, groupMemberCount, RESOLVE_ALL_COUNT, resolveOffer } from './stackGroup';
 import { buildTriggerRows, type TriggerRow } from './stackTriggers';
 
 const NO_TARGETS: readonly string[] = [];
@@ -67,6 +67,8 @@ interface SharedStackCardProps {
   showTopBadge: boolean;
   isSelected: boolean;
   canAct: boolean;
+  /** May press Resolve: the controller, or the opponent the trigger is about. */
+  canResolve: boolean;
   targetingLocked: boolean;
   meta: SeatCardMeta | undefined;
   ownerLabel: string;
@@ -130,6 +132,7 @@ function SharedStackCard({
   showTopBadge,
   isSelected,
   canAct,
+  canResolve,
   targetingLocked,
   meta,
   ownerLabel,
@@ -245,7 +248,7 @@ function SharedStackCard({
         }
       }}
       onDoubleClick={() => {
-        if (canAct && !pickingTarget && !targetingLocked) {
+        if (canResolve && !pickingTarget && !targetingLocked) {
           onResolve(item);
         }
       }}
@@ -630,9 +633,22 @@ export default function SharedStackPanel() {
 
   const canActInGame = gameId != null && !readOnly && !isSpectator && started && !localConceded;
 
+  const resolvesForController = useCallback(
+    (item: StackSummaryItem) => automateCardEffects && mayResolveForController(item, localPlayerId),
+    [automateCardEffects, localPlayerId],
+  );
+  const canResolveItem = useCallback(
+    (item: StackSummaryItem) => canActFor(item.playerId) || resolvesForController(item),
+    [canActFor, resolvesForController],
+  );
+
   const resolveItem = useCallback(async (item: StackSummaryItem, count?: number) => {
-    if (gameId == null || !stackCommands || !canActInGame || !canActFor(item.playerId)
+    if (gameId == null || !stackCommands || !canActInGame || !canResolveItem(item)
       || isTargetingStackLocked(gameId) || isResolveLocked(gameId)) {
+      return;
+    }
+    if (resolvesForController(item)) {
+      stackCommands.resolveCard(item.cardId, count, resolveOffer(item.card, item.playerId));
       return;
     }
     let meta = metaByName.get(item.card.name);
@@ -674,7 +690,7 @@ export default function SharedStackPanel() {
       }
     }
     if (automateCardEffects && isServerResolvedStackCard(item.card, meta) && !item.card.faceDown && judgeTargetId == null) {
-      stackCommands.resolveCard(item.cardId, count);
+      stackCommands.resolveCard(item.cardId, count, resolveOffer(item.card));
       return;
     }
     const play = playCardMove(item.cardId, meta, {
@@ -702,7 +718,10 @@ export default function SharedStackPanel() {
       isReversed: false,
     } as MoveCardParams;
     stackCommands.moveCard(params, judgeTargetId);
-  }, [gameId, stackCommands, tryResolveStackCard, canActInGame, canActFor, metaByName, isJudge, localPlayerId, automateCardEffects]);
+  }, [
+    gameId, stackCommands, tryResolveStackCard, canActInGame, canResolveItem, resolvesForController, metaByName, isJudge,
+    localPlayerId, automateCardEffects,
+  ]);
 
   const declineItem = useCallback((item: StackSummaryItem) => {
     if (gameId == null || !stackCommands || !canActInGame || !canActFor(item.playerId)) {
@@ -752,8 +771,9 @@ export default function SharedStackPanel() {
 
   const topItem = items[items.length - 1];
   const selectedItem = selectedKey ? items.find((i) => i.key === selectedKey) : undefined;
-  const activeTarget = selectedItem && canActFor(selectedItem.playerId) ? selectedItem : topItem;
-  const canResolveTarget = canActInGame && canActFor(activeTarget.playerId);
+  const activeTarget = selectedItem && canResolveItem(selectedItem) ? selectedItem : topItem;
+  const canResolveTarget = canActInGame && canResolveItem(activeTarget);
+  const activeForController = resolvesForController(activeTarget);
   const activeMeta = metaByName.get(activeTarget.card.name);
   const activeGroupCount = groupMemberCount(activeTarget.card);
   // A trigger offer the local player owns can merge with their other offers of the same trigger, even when
@@ -769,13 +789,16 @@ export default function SharedStackPanel() {
   const activeIsAutomatedSpell = automateCardEffects
     && !activeTarget.card.faceDown
     && isServerResolvedStackCard(activeTarget.card, activeMeta);
-  const activeRefusal = automateCardEffects && activeTarget.playerId === localPlayerId
+  const activeRefusal = automateCardEffects && (activeTarget.playerId === localPlayerId || activeForController)
     ? resolveRefusals?.[activeTarget.cardId]
     : undefined;
   // aria-disabled, not disabled: the button keeps its focus through the short wait.
   const resolveLockProps = resolveLocked ? { 'aria-disabled': true, title: t('SharedStack.resolveLocked') } : undefined;
   const ownerOf = (item: StackSummaryItem) =>
     item.playerName ?? t('GameLog.player.number', { id: item.playerId });
+  const resolveTitle = activeForController
+    ? t('SharedStack.resolveForTitle', { name: ownerOf(activeTarget), card: activeTarget.card.name })
+    : t('SharedStack.resolveTitle', { card: activeTarget.card.name });
 
   return (
     <>
@@ -847,6 +870,7 @@ export default function SharedStackPanel() {
                 showTopBadge={isTop && items.length > 1}
                 isSelected={selectedItem?.key === item.key}
                 canAct={!readOnly && canActFor(item.playerId)}
+                canResolve={!readOnly && canResolveItem(item)}
                 targetingLocked={targetingLocked}
                 meta={metaByName.get(item.card.name)}
                 ownerLabel={ownerOf(item)}
@@ -975,7 +999,7 @@ export default function SharedStackPanel() {
                 )}
               </div>
             )}
-            {canResolveTarget && activeIsRemovable && (
+            {canResolveTarget && activeIsRemovable && canActFor(activeTarget.playerId) && (
               <button
                 type="button"
                 data-testid="stack-decline"
@@ -1000,8 +1024,8 @@ export default function SharedStackPanel() {
                 onClick={() => {
                   void resolveItem(activeTarget);
                 }}
-                aria-label={t('SharedStack.resolveTitle', { card: activeTarget.card.name })}
-                title={targetingLocked ? t('CardMenu.targetingLocked') : t('SharedStack.resolveTitle', { card: activeTarget.card.name })}
+                aria-label={resolveTitle}
+                title={targetingLocked ? t('CardMenu.targetingLocked') : resolveTitle}
                 {...resolveLockProps}
                 className={cx(
                   'flex h-8 w-full items-center justify-center gap-1.5 rounded-ui-sm bg-accent px-2.5',
@@ -1017,9 +1041,11 @@ export default function SharedStackPanel() {
                 <span className="truncate">
                   {activeGroupCount > 1
                     ? t('SharedStack.resolveOne')
-                    : items.length > 1
-                      ? t('SharedStack.resolveTitle', { card: activeTarget.card.name })
-                      : t('SharedStack.resolve')}
+                    : activeForController
+                      ? t('SharedStack.resolveFor', { name: ownerOf(activeTarget) })
+                      : items.length > 1
+                        ? resolveTitle
+                        : t('SharedStack.resolve')}
                 </span>
               </button>
             ) : (

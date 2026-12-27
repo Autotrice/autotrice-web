@@ -116,6 +116,15 @@ describe('gameLogNotice event', () => {
       .toHaveBeenLastCalledWith(5, 2, type, expect.objectContaining({ limit: undefined }));
   });
 
+  it('forwards who resolved a trigger for its controller, and nothing when the controller did', () => {
+    const type = Event_GameLogNotice_NoticeType.CARD_RESOLVED;
+    const details = () => vi.mocked(WebClient.instance.response.game.gameLogNotice!).mock.lastCall?.[3];
+    gameLogNotice(create(Event_GameLogNoticeSchema, { noticeType: type, resolvedByPlayerId: 0 }), meta);
+    expect(details()).toMatchObject({ resolvedByPlayerId: 0 });
+    gameLogNotice(create(Event_GameLogNoticeSchema, { noticeType: type }), meta);
+    expect(details()).not.toHaveProperty('resolvedByPlayerId');
+  });
+
   it('forwards the number of offers still grouped', () => {
     const data = create(Event_GameLogNoticeSchema, {
       noticeType: Event_GameLogNotice_NoticeType.OFFER_GROUP_STOPPED, value: 2, remaining: 3,

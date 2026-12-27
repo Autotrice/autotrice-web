@@ -187,6 +187,8 @@ export interface CardEffectsUpdate {
 export interface StackOrderRef {
   playerId: number;
   cardId: number;
+  /** The opponent this trigger is about, who may resolve it too; absent when only the controller may. */
+  resolverPlayerId?: number;
 }
 
 export type LethalReason = 'life' | 'poison' | 'commanderDamage' | 'emptyLibrary';
@@ -244,6 +246,8 @@ export interface ResolveHistoryEntry {
   kind: 'spell' | 'combatDamage' | 'stateBased' | 'action' | 'step';
   /** The acting player; -1 for a server step (system). */
   controllerPlayerId: number;
+  /** The opponent who resolved it for its controller; absent when the controller did. */
+  resolvedByPlayerId?: number;
   turn: number;
   phase: number;
   /** Whose turn it was; -1 when the server did not say. */
