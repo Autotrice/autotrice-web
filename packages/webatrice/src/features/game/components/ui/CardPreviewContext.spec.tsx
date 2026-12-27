@@ -79,6 +79,23 @@ describe('createCardPreviewStore', () => {
     expect(store.getBigPreviewAnchor()).toBeNull();
   });
 
+  it('tracks the bottom overlay inset, clamped and notifying only on change', () => {
+    const store = createCardPreviewStore();
+    const listener = vi.fn();
+    store.subscribe(listener);
+    expect(store.getBottomOverlayInset()).toBe(0);
+
+    store.setBottomOverlayInset(64);
+    store.setBottomOverlayInset(64.4);
+    expect(store.getBottomOverlayInset()).toBe(64);
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    store.setBottomOverlayInset(-10);
+    store.setBottomOverlayInset(Number.NaN);
+    expect(store.getBottomOverlayInset()).toBe(0);
+    expect(listener).toHaveBeenCalledTimes(2);
+  });
+
   it('publishes each showCardInfo call as a new request', () => {
     const store = createCardPreviewStore();
     const listener = vi.fn();
