@@ -123,6 +123,27 @@ describe('usePendingTarget', () => {
     expect(game.createArrow).not.toHaveBeenCalled();
   });
 
+  it('marks a trigger-ordering pick and calls onComplete only when targets are completed', () => {
+    const { picker } = renderPicker();
+    const onComplete = vi.fn();
+    act(() => picker().startArrow(BOLT, undefined, { min: 1, max: 1 }, undefined, {
+      triggerOrdering: true,
+      onComplete,
+    }));
+    expect(picker().pending).toMatchObject({ kind: 'arrow', triggerOrdering: true });
+
+    fireEvent.click(cardElement(2, ZoneName.TABLE, 21));
+    expect(picker().pending).toBeNull();
+    expect(onComplete).toHaveBeenCalledTimes(1);
+
+    act(() => picker().startArrow(BOLT, undefined, { min: 1, max: 1 }, undefined, {
+      triggerOrdering: true,
+      onComplete,
+    }));
+    act(() => picker().cancel());
+    expect(onComplete).toHaveBeenCalledTimes(1);
+  });
+
   it('does not start a pick that takes no targets', () => {
     const { picker } = renderPicker();
     act(() => picker().startArrow(BOLT, undefined, { min: 0, max: 0 }));

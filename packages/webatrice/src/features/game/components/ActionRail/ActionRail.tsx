@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { games } from '@autotrice/data';
 import { ZoneName } from '@autotrice/sockatrice';
 
+import { useAppSelector } from '@app/store';
 import { cx } from '@app/utils';
 
 import { useServerPrompt } from '../../dialogs/ServerPromptDialog/useServerPrompt';
@@ -23,6 +25,7 @@ import { DecisionDockHost, useDecisionDock } from './DecisionDock';
 import { GAME_FOCUS_RING } from '../ui/focusRing';
 import OffBoardTargetStrip from '../ui/OffBoardTargetStrip/OffBoardTargetStrip';
 import { usePendingTargetContext } from '../ui/PendingTargetContext';
+import { isTriggerOfferCard } from '../ui/SharedStack/stackTriggers';
 
 const PICK_BUTTON_CLASS = cx(
   'flex h-7 items-center rounded-ui-sm bg-accent/15 px-2.5 text-[12px] font-medium text-text-primary coarse:h-10 coarse:px-3.5',
@@ -44,6 +47,21 @@ function TargetPickBar({ pick }: { pick: Extract<PendingTarget, { kind: 'arrow' 
   const isMultiSlot = slotCount > 1;
   const slotIndex = pick.slotIndex ?? 0;
   const isLastSlot = !isMultiSlot || slotIndex >= slotCount - 1;
+  const backToTriggerOrder = useAppSelector((state) => {
+    if (pick.triggerOrdering) {
+      return false;
+    }
+    if (gameId == null || localPlayerId == null || pick.source.playerId !== localPlayerId
+      || pick.source.zone !== ZoneName.STACK) {
+      return false;
+    }
+    const zone = games.Selectors.getZone(state, gameId, localPlayerId, ZoneName.STACK);
+    if (!zone || !zone.order.includes(pick.source.cardId) || !isTriggerOfferCard(zone.byId[pick.source.cardId] ?? {})) {
+      return false;
+    }
+    return zone.order.filter((id) => isTriggerOfferCard(zone.byId[id] ?? {})).length >= 2;
+  });
+  const showBackToOrder = Boolean(pick.triggerOrdering) || backToTriggerOrder;
   const sourceKey = makeCardKey(pick.source.playerId, pick.source.zone, pick.source.cardId);
   // A new aim replaces the pick without unmounting this bar (the same source can be aimed again directly), so
   // each new set of valid targets counts as a new aim and its pop-up opens afresh, not minimised or closed.
@@ -167,9 +185,23 @@ function TargetPickBar({ pick }: { pick: Extract<PendingTarget, { kind: 'arrow' 
             {t('ActionRail.targetClear')}
           </button>
         )}
-        <button type="button" data-testid="target-pick-skip" className={PICK_BUTTON_CLASS} onClick={cancel}>
-          {t('ActionRail.targetSkip')}
-        </button>
+        {showBackToOrder ? (
+          <button
+            type="button"
+            data-testid="target-pick-back-to-order"
+            className={PICK_BUTTON_CLASS}
+            onClick={() => {
+              clearPicked?.();
+              cancel();
+            }}
+          >
+            {t('ActionRail.targetBack')}
+          </button>
+        ) : (
+          <button type="button" data-testid="target-pick-skip" className={PICK_BUTTON_CLASS} onClick={cancel}>
+            {t('ActionRail.targetSkip')}
+          </button>
+        )}
       </span>
     </div>
   );

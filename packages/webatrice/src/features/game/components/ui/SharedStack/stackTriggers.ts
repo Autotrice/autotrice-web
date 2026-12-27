@@ -1,5 +1,10 @@
 import type { StackSummaryItem } from '../../TurnBar/stackSummary';
 
+/** A server-offered trigger: a stack object that is destroyed when it leaves the stack. */
+export function isTriggerOfferCard(card: { destroyOnZoneChange?: boolean; annotation?: string }): boolean {
+  return Boolean(card.destroyOnZoneChange && /^Trigger:/i.test(card.annotation ?? ''));
+}
+
 export interface TriggerRow {
   item: StackSummaryItem;
   cardId: number;

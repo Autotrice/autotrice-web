@@ -457,6 +457,51 @@ describe('useAutoTargetOnCast', () => {
     expect(picker().pending?.source.cardId).toBe(10);
   });
 
+  describe('simultaneous trigger offers', () => {
+    const triggerCard = (id: number, name: string) =>
+      makeCard({ id, name, destroyOnZoneChange: true, annotation: 'Trigger: deal 1 damage to any target.' });
+    const insertTrigger = (store: ReturnType<typeof setup>['store'], id: number, name: string) => {
+      store.dispatch(games.Actions.cardInsertedIntoZone({
+        gameId: 1, playerId: 1, zoneName: ZoneName.STACK, card: triggerCard(id, name),
+      }));
+    };
+
+    it('waits for trigger ordering instead of starting targeting when several triggers arrive together', () => {
+      const { store, calls, picker } = setup();
+      act(() => {
+        insertTrigger(store, 70, 'First Trigger');
+        insertTrigger(store, 71, 'Second Trigger');
+      });
+      expect(calls).toHaveLength(0);
+      expect(picker().pending).toBeNull();
+    });
+
+    it('still starts targeting for a single trigger offer', () => {
+      const { store, calls, answer, picker } = setup();
+      act(() => insertTrigger(store, 70, 'Only Trigger'));
+      expect(calls).toHaveLength(1);
+      answer(0, OK_CARD);
+      expect(picker().pending).toMatchObject({ kind: 'arrow', source: { cardId: 70 } });
+    });
+
+    it('starts targeting for the last deferred trigger once the others leave the stack', () => {
+      const { store, calls, answer, picker } = setup();
+      act(() => {
+        insertTrigger(store, 70, 'First Trigger');
+        insertTrigger(store, 71, 'Second Trigger');
+      });
+      expect(calls).toHaveLength(0);
+      act(() => {
+        store.dispatch(games.Actions.cardRemovedFromZone({
+          gameId: 1, playerId: 1, zoneName: ZoneName.STACK, cardId: 71,
+        }));
+      });
+      expect(calls).toHaveLength(1);
+      answer(0, OK_CARD);
+      expect(picker().pending).toMatchObject({ kind: 'arrow', source: { cardId: 70 } });
+    });
+  });
+
   describe('failure reporting', () => {
     const ERROR_TOAST = { severity: 'error', sessionScoped: true };
 
