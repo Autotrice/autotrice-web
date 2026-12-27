@@ -25,6 +25,8 @@
     "effectPt": "P/T",
     "effectEotBuffs": "Until end of turn",
     "effectGrantedKeywords": "Granted keywords",
+    "effectGoaded": "Goaded by",
+    "effectMustAttack": "Must attack",
     "effectChosen": "Chosen",
     "effectUnlockedDoors": "Unlocked doors",
     "effectCopyOf": "Copy of",

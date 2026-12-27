@@ -254,7 +254,9 @@ describe('IncomingRevealDialog', () => {
       fireEvent.keyDown(island, chord);
 
       if (action === 'turn') {
-        expect(game.nextTurn).toHaveBeenCalledWith(1);
+        expect(game.nextTurn).toHaveBeenCalledWith(
+          1, undefined, expect.objectContaining({ onError: expect.any(Function) }),
+        );
       } else if (action === 'phase') {
         expect(game.setActivePhase).toHaveBeenCalled();
       } else {

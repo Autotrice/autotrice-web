@@ -55,7 +55,7 @@ export const combatReducers = {
     if (!players) {
       return;
     }
-    for (const { playerId, cardId, eotBuffs, grantedKeywords } of cards) {
+    for (const { playerId, cardId, eotBuffs, grantedKeywords, goadedBy, mustAttack } of cards) {
       const table = players[playerId]?.zones[ZoneName.TABLE];
       const card = table?.byId[cardId];
       if (!table || !card) {
@@ -63,8 +63,10 @@ export const combatReducers = {
       }
       table.byId[cardId] = cloneWith(ServerInfo_CardSchema, card, {
         eotBuffs,
-        // A face-down card never lists what it was granted: that could tell what it is.
+        // A face-down card never lists what it was granted or what it must do: that could tell what it is.
         grantedKeywords: card.faceDown ? [] : [...grantedKeywords],
+        goadedBy: card.faceDown ? [] : [...(goadedBy ?? [])],
+        mustAttack: card.faceDown ? false : !!mustAttack,
       });
     }
   }) as CaseReducer<GamesState, PayloadAction<{ gameId: number; cards: readonly Enriched.CardEffectsUpdate[] }>>,

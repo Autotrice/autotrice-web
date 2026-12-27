@@ -182,6 +182,10 @@ export interface CardEffectsUpdate {
   cardId: number;
   eotBuffs: string;
   grantedKeywords: readonly string[];
+  /** Names of the players goading the permanent (#4306); [] = not goaded. */
+  goadedBy?: readonly string[];
+  /** The permanent must attack if able (MustAttack static, MustAttackPlayer$ buff or goad); absent/false = no. */
+  mustAttack?: boolean;
 }
 
 export interface StackOrderRef {

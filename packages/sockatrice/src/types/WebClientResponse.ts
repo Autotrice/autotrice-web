@@ -257,6 +257,10 @@ export interface CardEffectsUpdate {
   eotBuffs: string;
   /** The keywords other cards grant it; [] = none. */
   grantedKeywords: readonly string[];
+  /** The names of the players goading it (#4306); [] = not goaded. */
+  goadedBy?: readonly string[];
+  /** It must attack if able (a MustAttack static, a MustAttackPlayer$ buff or a goad). */
+  mustAttack?: boolean;
 }
 
 export interface IGameResponse {

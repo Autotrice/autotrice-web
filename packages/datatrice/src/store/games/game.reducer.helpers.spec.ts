@@ -197,6 +197,8 @@ describe('resetCardState', () => {
       counterList: [create(ServerInfo_CardCounterSchema, { id: 1, value: 3 })],
       eotBuffs: '+2/+2',
       grantedKeywords: ['Flying'],
+      goadedBy: ['Alice'],
+      mustAttack: true,
     });
 
     const result = resetCardState(card);
@@ -210,6 +212,8 @@ describe('resetCardState', () => {
     expect(result.counterList).toEqual([]);
     expect(result.eotBuffs).toBe('');
     expect(result.grantedKeywords).toEqual([]);
+    expect(result.goadedBy).toEqual([]);
+    expect(result.mustAttack).toBe(false);
   });
 
   it('preserves identity/location fields and returns a fresh object', () => {

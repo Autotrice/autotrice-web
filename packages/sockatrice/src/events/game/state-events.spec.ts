@@ -251,14 +251,20 @@ describe('cardEffectsChanged event', () => {
     // Over the wire: a card with nothing left on it omits both values.
     const sent = create(Event_CardEffectsChangedSchema, {
       cards: [
-        { playerId: 0, cardId: 0, eotBuffs: '+2/+2', grantedKeywords: ['Flying', 'Trample'] },
+        {
+          playerId: 0, cardId: 0, eotBuffs: '+2/+2', grantedKeywords: ['Flying', 'Trample'],
+          goadedBy: ['Alice'], mustAttack: true,
+        },
         { playerId: 2, cardId: 9 },
       ],
     });
     cardEffectsChanged(fromBinary(Event_CardEffectsChangedSchema, toBinary(Event_CardEffectsChangedSchema, sent)), meta);
     expect(WebClient.instance.response.game.cardEffectsChanged).toHaveBeenCalledWith(5, [
-      { playerId: 0, cardId: 0, eotBuffs: '+2/+2', grantedKeywords: ['Flying', 'Trample'] },
-      { playerId: 2, cardId: 9, eotBuffs: '', grantedKeywords: [] },
+      {
+        playerId: 0, cardId: 0, eotBuffs: '+2/+2', grantedKeywords: ['Flying', 'Trample'],
+        goadedBy: ['Alice'], mustAttack: true,
+      },
+      { playerId: 2, cardId: 9, eotBuffs: '', grantedKeywords: [], goadedBy: [], mustAttack: false },
     ]);
   });
 

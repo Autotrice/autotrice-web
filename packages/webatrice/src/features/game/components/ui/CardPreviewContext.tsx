@@ -19,6 +19,10 @@ export interface PreviewCard {
   eotBuffs?: string;
   /** Keywords the server grants the permanent (server `granted_keywords`), e.g. ["Flying"]. */
   grantedKeywords?: string[];
+  /** Names of the players goading the permanent (server `goaded_by`). */
+  goadedBy?: readonly string[];
+  /** The permanent must attack if able (server `must_attack`). */
+  mustAttack?: boolean;
   /** Name of the card this permanent is a copy of (server `copy_of`). */
   copyOf?: string;
   /** The permanent is a token (server `destroy_on_zone_change`), so its art alone may not say so. */

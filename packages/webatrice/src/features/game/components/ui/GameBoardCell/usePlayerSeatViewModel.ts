@@ -246,6 +246,8 @@ export function projectBattlefieldCard(
     counters: card?.counterList,
     eotBuffs: card?.eotBuffs || undefined,
     grantedKeywords: grantedKeywordsOf(card),
+    goadedBy: card && !card.faceDown && card.goadedBy.length > 0 ? [...card.goadedBy] : undefined,
+    mustAttack: card && !card.faceDown && card.mustAttack ? true : undefined,
     copyOf: card?.copyOf || undefined,
     chosen: card && !card.faceDown && card.chosen ? card.chosen : undefined,
     summoningSick: card?.summoningSick && !card.hasHaste ? true : undefined,

@@ -61,6 +61,17 @@ export const CardEffectList = memo(function CardEffectList({ card }: { card?: Pr
       value: card.grantedKeywords.join(', '),
     });
   }
+  if (card.goadedBy?.length) {
+    rows.push({
+      kind: 'goaded',
+      icon: Swords,
+      label: t('CardPreviewPane.effectGoaded'),
+      value: card.goadedBy.join(', '),
+    });
+  }
+  if (card.mustAttack) {
+    rows.push({ kind: 'must-attack', icon: Swords, label: t('CardPreviewPane.effectMustAttack') });
+  }
   if (card.chosen?.trim()) {
     rows.push({ kind: 'chosen', icon: Tag, label: t('CardPreviewPane.effectChosen'), value: card.chosen.trim() });
   }

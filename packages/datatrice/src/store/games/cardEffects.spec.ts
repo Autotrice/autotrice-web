@@ -16,7 +16,7 @@ import { gamesReducer } from './game.reducer';
 
 const GAME = 1;
 const PUMPED = { eotBuffs: '+2/+2', grantedKeywords: ['Flying'] };
-const NONE = { eotBuffs: '', grantedKeywords: [] };
+const NONE = { eotBuffs: '', grantedKeywords: [], goadedBy: [], mustAttack: false };
 
 const seat = (playerId: number, table: ServerInfo_Card[]) => makePlayerEntry({
   properties: makePlayerProperties({ playerId }),
@@ -67,10 +67,22 @@ describe('live card effects', () => {
     expect(store.getState().games).toBe(before);
   });
 
+  it('carries the goaded_by names and the must_attack marker (#4306)', () => {
+    const { zone, effects } = setup();
+    effects({ goadedBy: ['Alice'], mustAttack: true });
+    expect(zone(1).byId[10]).toMatchObject({ goadedBy: ['Alice'], mustAttack: true });
+    effects({ goadedBy: ['Alice', 'Bob'], mustAttack: true });
+    expect(zone(1).byId[10]).toMatchObject({ goadedBy: ['Alice', 'Bob'], mustAttack: true });
+    effects(NONE);
+    expect(zone(1).byId[10]).toMatchObject({ goadedBy: [], mustAttack: false });
+  });
+
   it('never keeps keywords for a face-down card', () => {
     const { zone, effects } = setup([makeCard({ id: 10, faceDown: true })]);
-    effects(PUMPED);
-    expect(zone(1).byId[10]).toMatchObject({ eotBuffs: '+2/+2', grantedKeywords: [] });
+    effects({ ...PUMPED, goadedBy: ['Alice'], mustAttack: true });
+    expect(zone(1).byId[10]).toMatchObject({
+      eotBuffs: '+2/+2', grantedKeywords: [], goadedBy: [], mustAttack: false,
+    });
   });
 
   it('drops the keywords as soon as a card is turned face down, before the server sends its values', () => {
