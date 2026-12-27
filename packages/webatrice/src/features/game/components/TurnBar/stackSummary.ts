@@ -9,6 +9,8 @@ export interface StackSummaryItem {
   playerId: number;
   cardId: number;
   playerName: string | undefined;
+  /** The opponent this trigger is about, who may resolve it too (server resolver_player_id). */
+  resolverPlayerId?: number;
   /** Original owner's display name when the spell on the stack is owned by another player. */
   originalOwnerName?: string;
   card: {
@@ -23,6 +25,14 @@ export interface StackSummaryItem {
     /** Members a grouped trigger offer stands for (server offer_count); absent for a single trigger or a spell. */
     offerCount?: number;
   };
+}
+
+/** True for another player's trigger that the server lets this player resolve, because it is about them. */
+export function mayResolveForController(
+  ref: { playerId: number; resolverPlayerId?: number } | undefined,
+  localPlayerId: number | undefined,
+): boolean {
+  return ref?.resolverPlayerId != null && ref.resolverPlayerId === localPlayerId && ref.playerId !== localPlayerId;
 }
 
 /** How many entries an item stands for: a grouped trigger offer counts as its member count. */
@@ -103,7 +113,7 @@ export function summarizeStack(
     const item = byKey.get(key);
     if (item && !seen.has(key)) {
       seen.add(key);
-      tracked.push(item);
+      tracked.push(ref.resolverPlayerId != null ? { ...item, resolverPlayerId: ref.resolverPlayerId } : item);
     }
   }
   // Spells already on the stack before `stackOrder` began tracking (e.g. after a

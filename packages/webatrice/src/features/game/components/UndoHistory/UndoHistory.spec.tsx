@@ -55,6 +55,15 @@ describe('UndoHistory tab', () => {
     expect(screen.queryByTestId('undo-history-panel')).not.toBeInTheDocument();
   });
 
+  it('names the opponent who resolved a trigger, and still asks its controller before undoing it', () => {
+    renderHistory([entry(1, 'Smokestack', { controllerPlayerId: 2, resolvedByPlayerId: 1 }), entry(2, 'Bolt', { controllerPlayerId: 2 })]);
+    expect(screen.getByTestId('undo-row-1')).toHaveTextContent('Alice');
+    expect(screen.getByTestId('undo-row-1')).not.toHaveTextContent('Bob');
+    expect(screen.getByTestId('undo-row-2')).toHaveTextContent('Bob');
+    pick(2);
+    expect(button()).toHaveTextContent('Ask Bob');
+  });
+
   it('groups turn, phase and entries oldest first, with the active player badge on the turn', () => {
     renderHistory([
       step(1, 1),

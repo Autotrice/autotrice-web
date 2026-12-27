@@ -376,7 +376,7 @@ describe('SharedStackPanel', () => {
     await act(async () => {});
 
     fireEvent.click(screen.getByTestId('stack-resolve'));
-    await waitFor(() => expect(game.resolveCard).toHaveBeenCalledWith(1, { cardId: 77 }, expect.anything()));
+    await waitFor(() => expect(game.resolveCard).toHaveBeenCalledWith(1, { cardId: 77, expectedOfferCount: 1 }, expect.anything()));
     expect(game.moveCard).not.toHaveBeenCalled();
   });
 
@@ -425,17 +425,20 @@ describe('SharedStackPanel', () => {
     expect(screen.getByTestId('shared-stack').getAttribute('aria-label')).toContain('30');
 
     fireEvent.click(screen.getByTestId('stack-resolve'));
-    await waitFor(() => expect(game.resolveCard).toHaveBeenLastCalledWith(1, { cardId: 90 }, expect.anything()));
+    await waitFor(() => expect(game.resolveCard).toHaveBeenLastCalledWith(1, { cardId: 90, expectedOfferCount: 30 }, expect.anything()));
 
     fireEvent.click(screen.getByTestId('stack-group-resolve-n'));
-    await waitFor(() => expect(game.resolveCard).toHaveBeenLastCalledWith(1, { cardId: 90, count: 5 }, expect.anything()));
+    await waitFor(() => expect(game.resolveCard).toHaveBeenLastCalledWith(
+      1, { cardId: 90, count: 5, expectedOfferCount: 30 }, expect.anything()));
 
     fireEvent.change(screen.getByTestId('stack-group-batch'), { target: { value: '99' } });
     fireEvent.click(screen.getByTestId('stack-group-resolve-n'));
-    await waitFor(() => expect(game.resolveCard).toHaveBeenLastCalledWith(1, { cardId: 90, count: 30 }, expect.anything()));
+    await waitFor(() => expect(game.resolveCard).toHaveBeenLastCalledWith(
+      1, { cardId: 90, count: 30, expectedOfferCount: 30 }, expect.anything()));
 
     fireEvent.click(screen.getByTestId('stack-group-resolve-all'));
-    await waitFor(() => expect(game.resolveCard).toHaveBeenLastCalledWith(1, { cardId: 90, count: 0 }, expect.anything()));
+    await waitFor(() => expect(game.resolveCard).toHaveBeenLastCalledWith(
+      1, { cardId: 90, count: 0, expectedOfferCount: 30 }, expect.anything()));
 
     expect(screen.queryByTestId('stack-group-detail')).toBeNull();
     fireEvent.click(screen.getByTestId('stack-group-expand'));
@@ -495,7 +498,7 @@ describe('SharedStackPanel', () => {
       await press(screen.getByTestId('stack-group-resolve-all'));
       await press(screen.getByTestId('stack-group-resolve-all'));
       expect(game.resolveCard).toHaveBeenCalledTimes(2);
-      expect(game.resolveCard).toHaveBeenLastCalledWith(1, { cardId: 90, count: 0 }, expect.anything());
+      expect(game.resolveCard).toHaveBeenLastCalledWith(1, { cardId: 90, count: 0, expectedOfferCount: 30 }, expect.anything());
     });
 
     it('ignores a repeat in the trigger list but resolves another trigger straight away', async () => {
@@ -890,7 +893,7 @@ describe('SharedStackPanel', () => {
 
       // The buried first item, not the top of the stack.
       fireEvent.click(rows[0].querySelector('[data-testid="stack-trigger-resolve"]') as HTMLElement);
-      await waitFor(() => expect(game.resolveCard).toHaveBeenCalledWith(1, { cardId: 81 }, expect.anything()));
+      await waitFor(() => expect(game.resolveCard).toHaveBeenCalledWith(1, { cardId: 81, expectedOfferCount: 1 }, expect.anything()));
       expect(game.resolveCard).toHaveBeenCalledTimes(1);
     });
 

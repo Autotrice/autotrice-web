@@ -6,7 +6,7 @@ import { ZoneName } from '@autotrice/sockatrice';
 import type { Command_SetDesignation_Designation, MoveCardParams } from '@autotrice/sockatrice/generated';
 
 import { useGameId } from '../GameIdContext';
-import { sendResolveOnce } from './sendResolveOnce';
+import { sendResolveOnce, type ResolveOffer } from './sendResolveOnce';
 
 // The command zone's wire name. Servatrice creates it only in Commander-rules games, so it
 // is not one of the protocol's built-in ZoneName values.
@@ -66,7 +66,7 @@ export interface SharedStackCommands {
    * count: absent or 1 resolves one member of a grouped trigger offer, 0 resolves all, N resolves up to N.
    * A repeat of a request the server has not answered yet is ignored.
    */
-  resolveCard: (cardId: number, count?: number) => void;
+  resolveCard: (cardId: number, count?: number, offer?: ResolveOffer) => void;
   /** Takes the other offers of the same trigger into this token's group instead of resolving it. */
   mergeOffers: (cardId: number) => void;
   moveCard: (params: MoveCardParams, judgeTargetId?: number) => void;
@@ -80,7 +80,7 @@ export function useStackCommands(): SharedStackCommands | undefined {
       return undefined;
     }
     return {
-      resolveCard: (cardId, count) => sendResolveOnce(webClient.request.game, gameId, cardId, count),
+      resolveCard: (cardId, count, offer) => sendResolveOnce(webClient.request.game, gameId, cardId, count, offer),
       mergeOffers: (cardId) => webClient.request.game.resolveCard(gameId, { cardId, merge: true }),
       moveCard: (params, judgeTargetId) => webClient.request.game.moveCard(gameId, params, judgeTargetId),
     };

@@ -4,6 +4,7 @@ import { usePreference } from '@app/hooks';
 import { useAppSelector } from '@app/store';
 import { useTranslation } from 'react-i18next';
 
+import { mayResolveForController } from '../../TurnBar/stackSummary';
 import { isRemovableStackItem } from '../../ui/SharedStack/SharedStackPanel';
 import { isServerAbilityToken } from '../../ui/ClientStackResolverContext';
 import { useIsResolveLocked } from '../../ui/SharedStack/resolveLock';
@@ -47,6 +48,22 @@ export default function StackCardMenu() {
   const automateCardEffects = useAppSelector((state) =>
     gameId != null ? games.Selectors.getGame(state, gameId)?.info.automateCardEffects ?? false : false,
   );
+
+  // Who controls the open card, when it is another player's trigger that is about this player.
+  const resolvesFor = useAppSelector((state) => {
+    if (gameId == null || !stackCardMenu || !automateCardEffects) {
+      return undefined;
+    }
+    const ref = games.Selectors.getStackOrder(state, gameId)
+      .find((r) => r.playerId === stackCardMenu.playerId && r.cardId === Number(stackCardMenu.cardId));
+    return ref && mayResolveForController(ref, games.Selectors.getLocalPlayerId(state, gameId))
+      ? games.Selectors.getPlayer(state, gameId, ref.playerId)?.properties.userInfo?.name
+        ?? t('GameLog.player.number', { id: ref.playerId })
+      : undefined;
+  });
+
+  // The server refuses an opponent's resolve, without a word, while anybody has a question to answer.
+  const questionOpen = useAppSelector((state) => gameId != null && games.Selectors.getServerPrompt(state, gameId) != null);
 
   const manaCommands = useManaCommands(gameId);
   const payCost = usePayCost(automateCardEffects ? manaCommands : undefined);
@@ -125,9 +142,21 @@ export default function StackCardMenu() {
             onClick: () => makeTokens((sc) => printedCopySource(sc, (name) => cardMetaByName.get(name))),
           },
         ];
+        const resolveLockProps = resolveLocked ? { disabled: true, disabledReason: t('SharedStack.resolveLocked') } : {};
         if (!isSelf) {
-          // Opponent stack — Draw arrow / Clone / Copy / Select All only.
+          // Opponent stack — Draw arrow / Clone / Copy / Select All only, and Resolve for a trigger about this player.
           const opponentItems: ContextMenuItem[] = [
+            ...(resolvesFor != null && numeric
+              ? [{
+                label: t('SharedStack.resolveFor', { name: resolvesFor }),
+                ...resolveLockProps,
+                ...(questionOpen ? { disabled: true, disabledReason: t('SharedStack.resolveQuestionOpen') } : {}),
+                onClick: () => {
+                  cardCommands.resolve(cardIdNum);
+                  close();
+                },
+              } as ContextMenuItem, { divider: true } as ContextMenuItem]
+              : []),
             {
               label: t('CardMenu.drawArrow'),
               ...menuShortcut('game.drawArrow'),
@@ -208,7 +237,6 @@ export default function StackCardMenu() {
         const rampSpec = card && !abilityToken
           ? resolveLandRampSpellSpec(card.name, metaForFace(cardMetaByName.get(card.name), card.activeFace, card.name))
           : null;
-        const resolveLockProps = resolveLocked ? { disabled: true, disabledReason: t('SharedStack.resolveLocked') } : {};
         const items: ContextMenuItem[] = [
           ...(rampSpec && card
             ? [{

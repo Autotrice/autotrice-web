@@ -52,6 +52,7 @@ interface NoticeDetails {
   reason?: string;
   remaining?: number;
   limit?: number;
+  resolvedByPlayerId?: number;
   revealedCards?: { id: number; name: string; providerId: string }[];
 }
 
@@ -123,6 +124,34 @@ describe('gameLogNotice formats through the message-log helpers', () => {
     expect(lastMessage(result)?.message).toBe(formatCardResolved(state.games[1], 1, 'Lightning Bolt').text);
     expect(lastMessage(result)?.descriptor?.kind).toBe('cardResolved');
     expect(result.games[1].lastResolve).toEqual({ cardName: 'Lightning Bolt', playerId: 1 });
+  });
+
+  it.each([
+    ['CARD_RESOLVED', Event_GameLogNotice_NoticeType.CARD_RESOLVED],
+    ['CARD_PARTIALLY_RESOLVED', Event_GameLogNotice_NoticeType.CARD_PARTIALLY_RESOLVED],
+  ])('%s names the opponent who resolved it, and the controller when they did it themselves', (_name, type) => {
+    const byBob = gamesReducer(baseState(), notice(type, { resolvedByPlayerId: 2 }));
+    expect(lastMessage(byBob)?.message).toMatch(/Bob/);
+    expect(lastMessage(byBob)?.message).not.toMatch(/Alice/);
+    expect(lastMessage(byBob)?.playerId).toBe(2);
+    const byAlice = gamesReducer(baseState(), notice(type));
+    expect(lastMessage(byAlice)?.message).toMatch(/Alice/);
+  });
+
+  // These two lines name the card only; the player goes with the line.
+  it.each([
+    ['RESOLVE_REFUSED', Event_GameLogNotice_NoticeType.RESOLVE_REFUSED],
+    ['OFFER_GROUP_STOPPED', Event_GameLogNotice_NoticeType.OFFER_GROUP_STOPPED],
+  ])('%s belongs to the opponent who resolved it, else to the controller', (_name, type) => {
+    expect(lastMessage(gamesReducer(baseState(), notice(type, { resolvedByPlayerId: 2 })))?.playerId).toBe(2);
+    expect(lastMessage(gamesReducer(baseState(), notice(type)))?.playerId).toBe(1);
+  });
+
+  it('keeps the undo banner and the reminder with the controller when the opponent resolved it', () => {
+    const type = Event_GameLogNotice_NoticeType.CARD_PARTIALLY_RESOLVED;
+    const result = gamesReducer(baseState(), notice(type, { resolvedByPlayerId: 2 }));
+    expect(result.games[1].lastResolve?.playerId).toBe(1);
+    expect(result.games[1].partialReminder?.playerId).toBe(1);
   });
 
   it('PHASE_STOP', () => {

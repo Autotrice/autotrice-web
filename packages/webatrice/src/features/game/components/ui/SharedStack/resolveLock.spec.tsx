@@ -180,7 +180,7 @@ describe('every way to resolve waits for it', () => {
     expect(button).toHaveFocus();
     expect(button.textContent).toBe(label);
     await press(button);
-    expect(game.resolveCard).toHaveBeenCalledExactlyOnceWith(1, { cardId: FIRST.id }, expect.anything());
+    expect(game.resolveCard).toHaveBeenCalledExactlyOnceWith(1, { cardId: FIRST.id, expectedOfferCount: 1 }, expect.anything());
   });
 
   it('a double-click on the card', async () => {

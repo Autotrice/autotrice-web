@@ -242,6 +242,8 @@ export interface GameLogNoticeDetails {
   revealedCards?: { id: number; name: string; providerId: string }[];
   /** OFFER_GROUP_STOPPED: how many offers are still grouped after this one. */
   remaining?: number;
+  /** The opponent who resolved the event player's trigger; absent when its controller did. */
+  resolvedByPlayerId?: number;
   /** HAND_SIZE_EXCEEDED / HAND_SIZE_KEPT: the player's maximum hand size (`value` is the hand size). */
   limit?: number;
 }
@@ -317,7 +319,7 @@ export interface IGameResponse {
   /** The whole new effect values of the listed battlefield cards; cards that aren't listed are unchanged. */
   cardEffectsChanged?(gameId: number, cards: readonly CardEffectsUpdate[]): void;
   /** The server's complete game-wide stack order, bottom to top; [] = the stack is empty. */
-  stackChanged?(gameId: number, stackOrder: readonly { playerId: number; cardId: number }[]): void;
+  stackChanged?(gameId: number, stackOrder: readonly { playerId: number; cardId: number; resolverPlayerId?: number }[]): void;
   /** The undoable resolve history, complete and oldest first; [] = cleared. */
   resolveHistoryChanged?(gameId: number, entries: readonly ServerInfo_ResolveHistoryEntry[]): void;
   /** A card resolve is waiting on an answer (full for the responder, options-stripped for everyone else). */

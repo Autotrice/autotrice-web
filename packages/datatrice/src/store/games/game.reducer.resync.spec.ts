@@ -27,6 +27,14 @@ describe('full-state resync', () => {
     expect(state.games[1].stackOrder).toBeUndefined();
   });
 
+  it('restores who may resolve an entry besides its controller', () => {
+    const update = gameInfoUpdateFrom(create(Event_GameStateChangedSchema, {
+      playerList: [player],
+      stackOrder: [{ playerId: 2, cardId: 7, resolverPlayerId: 1 }, { playerId: 1, cardId: 3 }],
+    }));
+    expect(update?.stackOrder).toStrictEqual([{ playerId: 2, cardId: 7, resolverPlayerId: 1 }, { playerId: 1, cardId: 3 }]);
+  });
+
   it('a partial update without a player list leaves the stack order alone', () => {
     const update = gameInfoUpdateFrom(create(Event_GameStateChangedSchema, { activePhase: 3 }));
     expect(update?.stackOrder).toBeUndefined();
