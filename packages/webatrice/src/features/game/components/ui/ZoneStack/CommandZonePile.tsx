@@ -14,7 +14,7 @@ import { ContextMenuPopup, contextMenuAnchor, type ContextMenuItem } from '../..
 import { anchorOf, useCardPreviewActions } from '../CardPreviewContext';
 import { useCanActFor } from '../CardVisualStateContext';
 import { COMMAND_ZONE } from '../GameBoardCell/useCommanderCommands';
-import { useGameReadOnly } from '../GameReadOnlyContext';
+import { useGameActionsLocked } from '../GameReadOnlyContext';
 import type { PlayerCardViewModel } from '../PlayerBoard/playerBoard.types';
 import { usePlayerSeatContext } from '../PlayerBoard/PlayerSeatContext';
 import { useSeatDragSource, useSeatDropZone } from '../SeatDragContext';
@@ -70,7 +70,7 @@ const RAIL_TILE_HEIGHT = `clamp(2.05em, calc(${CARD_WIDTH} * 0.42), 3.4em)`;
 export default function CommandZonePile({ compact = false }: { compact?: boolean }) {
   const { t } = useTranslation();
   const artPacks = useArtPacks();
-  const readOnly = useGameReadOnly();
+  const readOnly = useGameActionsLocked();
   const canActFor = useCanActFor();
   const {
     commanderCounters,

@@ -10,6 +10,7 @@ import { useGameId } from '../ui/GameIdContext';
 import { useGameReadOnly } from '../ui/GameReadOnlyContext';
 import { useMatchCommands } from '../ui/GameBoardCell/useMatchCommands';
 import { GAME_FOCUS_RING } from '../ui/focusRing';
+import { useTurnControl } from '../../hooks/useTurnControl';
 
 const chipClass = cx(
   'flex h-7 shrink-0 items-center gap-1 rounded-ui-sm border border-border-subtle bg-bg-elevated px-1.5 coarse:h-10',
@@ -34,6 +35,8 @@ export default function MatchStatus() {
   const readOnly = useGameReadOnly();
   const { localPlayerId, isSpectator } = useLocalIdentity();
   const commands = useMatchCommands();
+  // A draw is the user's own choice, not one for the player whose turn they control.
+  const { actingAsControlled, controllerId } = useTurnControl(gameId);
   const game = useAppSelector((state) => (gameId != null ? games.Selectors.getGame(state, gameId) : undefined));
 
   if (!game || game.info.prereleaseEventId < 0) {
@@ -44,7 +47,7 @@ export default function MatchStatus() {
   const offeredBy = game.drawOfferedBy;
   // A sealed Commander pod is one game of up to four: no best-of-3 count, but draw offers work (all must accept).
   const pod = game.info.commanderRules;
-  const canAct = !readOnly && !isSpectator && !decided && commands != null && localPlayerId != null;
+  const canAct = !readOnly && !actingAsControlled && !isSpectator && !decided && commands != null && localPlayerId != null;
   const offererName = offeredBy != null
     ? game.players[offeredBy]?.properties.userInfo?.name ?? t('GameLog.player.number', { id: offeredBy })
     : '';
@@ -78,7 +81,8 @@ export default function MatchStatus() {
       {!decided && offeredBy != null && offeredBy !== localPlayerId && (
         <span className={chipClass} role="status">{t('MatchStatus.theyOffer', { name: offererName })}</span>
       )}
-      {canAct && offeredBy == null && (
+      {/* A controlled player may still accept a draw, but not offer one. */}
+      {canAct && offeredBy == null && controllerId === undefined && (
         <button type="button" className={actionClass} onClick={commands.offerDraw}>
           <Handshake className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           {t('MatchStatus.offerDraw')}

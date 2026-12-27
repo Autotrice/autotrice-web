@@ -30,7 +30,7 @@ import { useStackCommands } from '../GameBoardCell/useCommanderCommands';
 import { useGameDialogsContext } from '../GameDialogsContext';
 import { useGameId } from '../GameIdContext';
 import { makeCardKey } from '../../../utils/CardRegistry/CardRegistryContext';
-import { useGameReadOnly } from '../GameReadOnlyContext';
+import { useGameActionsLocked } from '../GameReadOnlyContext';
 import { TOUCH_PAN_Y } from '../../../hooks/touchGesture';
 import { usePendingTargetContext } from '../PendingTargetContext';
 import { seatCardMetaFromLookup, type SeatCardMeta } from '../PlayerBoard/useSeatCardMetadata';
@@ -420,7 +420,7 @@ export const STACK_PANEL_MAX_HEIGHT = 'max-h-[calc(50%-24px)]';
 export default function SharedStackPanel() {
   const { t } = useTranslation();
   const gameId = useGameId();
-  const readOnly = useGameReadOnly();
+  const readOnly = useGameActionsLocked();
   const targetingLocked = useIsTargetingStackLocked(gameId);
   const stackCommands = useStackCommands();
   const { tryResolveStackCard } = useClientStackResolver();

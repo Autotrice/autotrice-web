@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
 
-import { useGameReadOnly } from '../components/ui/GameReadOnlyContext';
+import { useGameActionsLocked, useGameReadOnly } from '../components/ui/GameReadOnlyContext';
 import { useCurrentGame } from './useCurrentGame';
+import { useTurnControl } from './useTurnControl';
 
 export interface GameAffordances {
   hasLiveGame: boolean;
@@ -18,21 +19,28 @@ export interface GameAffordances {
 
 export function useGameAffordances(gameId: number | undefined): GameAffordances {
   const { game, localPlayer, isSpectator, isJudge, isStarted } = useCurrentGame(gameId);
+  // A player whose turn another controls can still concede, so only the game actions lock for them.
   const readOnly = useGameReadOnly();
+  const locked = useGameActionsLocked(gameId);
+  const { actingAsControlled } = useTurnControl(gameId);
 
   return useMemo<GameAffordances>(() => {
     const hasLiveGame = !readOnly && gameId != null && game != null;
     const isParticipant = hasLiveGame && !isSpectator;
     const isConceded = localPlayer?.properties.conceded ?? false;
+    // Concede is always the user's own, also while acting as the player whose turn they control.
+    const ownConceded = actingAsControlled
+      ? game?.players[game.ownPlayerId ?? game.localPlayerId]?.properties.conceded ?? false
+      : isConceded;
     const canPassTurn =
-      hasLiveGame && isStarted && !isConceded && (isJudge || isParticipant);
+      hasLiveGame && !locked && isStarted && !isConceded && (isJudge || isParticipant);
     const canReverseTurn =
-      hasLiveGame && isStarted && (isJudge || (isParticipant && !isConceded));
+      hasLiveGame && !locked && isStarted && (isJudge || (isParticipant && !isConceded));
     const canAdvancePhase =
-      hasLiveGame && isStarted && (isJudge || game.activePlayerId === game.localPlayerId);
-    const canConcede = isParticipant && !isConceded;
-    const canUnconcede = isParticipant && isConceded;
-    const canRoll = hasLiveGame && (isParticipant || isJudge);
+      hasLiveGame && !locked && isStarted && (isJudge || game.activePlayerId === game.localPlayerId);
+    const canConcede = isParticipant && !ownConceded;
+    const canUnconcede = isParticipant && ownConceded;
+    const canRoll = hasLiveGame && !locked && (isParticipant || isJudge);
 
     return {
       hasLiveGame,
@@ -46,5 +54,5 @@ export function useGameAffordances(gameId: number | undefined): GameAffordances 
       canUnconcede,
       canRoll,
     };
-  }, [readOnly, gameId, game, localPlayer, isSpectator, isJudge, isStarted]);
+  }, [readOnly, locked, actingAsControlled, gameId, game, localPlayer, isSpectator, isJudge, isStarted]);
 }

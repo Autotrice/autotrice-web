@@ -95,6 +95,12 @@ describe('gameJoined', () => {
     gameJoined(data);
     expect(WebClient.instance.protobuf.setActingPlayer).toHaveBeenCalledWith(9, undefined);
   });
+
+  it('remembers the own seat and forgets any turn controlled before (CR 722)', () => {
+    gameJoined(create(Event_GameJoinedSchema, { playerId: 0, gameInfo: { gameId: 9 } }));
+    expect(WebClient.instance.protobuf.setOwnSeat).toHaveBeenCalledWith(9, 0);
+    expect(WebClient.instance.protobuf.setTurnControlledSeat).toHaveBeenCalledWith(9, undefined);
+  });
 });
 
 describe('notifyUser', () => {

@@ -17,13 +17,13 @@ import { resolveCardTableRow, STACK_TABLE_ROW, tableRowToGridY } from '../../bat
 import { readCardPlacement } from '../../battlefield/Battlefield/readCardPlacement';
 import { useGameCommandFailure } from '../../../hooks/useGameCommandFailure';
 import { useGameId } from '../GameIdContext';
-import { useGameReadOnly } from '../GameReadOnlyContext';
+import { useGameActionsLocked } from '../GameReadOnlyContext';
 import type { PlayerCardCommands } from '../PlayerBoard/playerBoard.types';
 import { sendResolveOnce } from './sendResolveOnce';
 
 export function usePlayerCardCommands(playerId: number, isLocal: boolean): PlayerCardCommands | undefined {
   const gameId = useGameId();
-  const readOnly = useGameReadOnly();
+  const readOnly = useGameActionsLocked();
   const webClient = useWebClient();
   const dispatch = useAppDispatch();
   const store = useStore<RootState>();

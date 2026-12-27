@@ -1,0 +1,11 @@
+{
+  "TurnControl": {
+    "badge": "Turn controlled",
+    "badgeTitle": "Another player controls this turn",
+    "controlledBy": "{name} is controlling your turn",
+    "controlling": "You control {name}'s turn",
+    "actAsSelf": "Back to your seat",
+    "ownSeatOnly": "Go back to your seat to vote.",
+    "actAsControlled": "Play as {name}"
+  }
+}

@@ -11,7 +11,7 @@ import PlayerBoard from '../PlayerBoard/PlayerBoard';
 import type { PlayerBoardCommands } from '../PlayerBoard/playerBoard.types';
 import { useBoardLayoutControls } from '../BoardLayoutContext';
 import { GAME_FOCUS_RING } from '../focusRing';
-import { useGameReadOnly } from '../GameReadOnlyContext';
+import { useGameActionsLocked } from '../GameReadOnlyContext';
 import { useSharedStackActive } from '../SharedStack/SharedStackContext';
 import { cardScaleVars, SeatCardScaleProvider } from '../CardScaleContext';
 import { useGameSay } from './useGameSay';
@@ -74,7 +74,7 @@ export interface GameBoardCellProps {
 
 function GameBoardCell({ cell, totalPlayers, mobileHidden = false, mobileSingle = false }: GameBoardCellProps) {
   const { t } = useTranslation();
-  const readOnly = useGameReadOnly();
+  const readOnly = useGameActionsLocked();
   const boardLayout = useBoardLayoutControls();
   const model = usePlayerSeatViewModel(cell, totalPlayers);
   const zone = usePlayerZoneCommands(cell.playerId);

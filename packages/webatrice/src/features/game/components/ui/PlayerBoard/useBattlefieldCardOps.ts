@@ -78,6 +78,8 @@ export interface UseBattlefieldCardOpsArgs {
 
 export interface BattlefieldCardOps {
   toggleTapped(): void;
+  /** Taps the untapped cards without using their mana abilities (`toggleTapped` asks the server for the mana). */
+  tapWithoutMana(): void;
   toggleFaceDown(): void;
   turnFaceUpPaid(): void;
   peek(): void;
@@ -200,6 +202,12 @@ export function useBattlefieldCardOps({
             if (ids.length > 0) {
               cardCommands.setTapped(ids, !tapped);
             }
+          }
+        },
+        tapWithoutMana: () => {
+          const ids = cardIdsOf(targetCards.filter((c) => !c.tapped));
+          if (ids.length > 0) {
+            cardCommands.setTapped(ids, true);
           }
         },
         toggleFaceDown: () => each((id) => cardCommands.flip(id, !anchor.faceDown)),

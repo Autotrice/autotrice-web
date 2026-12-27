@@ -10,7 +10,7 @@ import { cx } from '@app/utils';
 
 import { useLocalIdentity } from '../../hooks/useLocalIdentity';
 import { useGameId } from '../ui/GameIdContext';
-import { useGameReadOnly } from '../ui/GameReadOnlyContext';
+import { useGameActionsLocked } from '../ui/GameReadOnlyContext';
 import { useCommanderCommands } from '../ui/GameBoardCell/useCommanderCommands';
 import { GAME_FOCUS_RING } from '../ui/focusRing';
 import { ContextMenuPopup, type ContextMenuItem } from '../context-menus/ContextMenu/ContextMenu';
@@ -33,7 +33,7 @@ const actionClass = cx(
 export default function CommanderStatus() {
   const { t } = useTranslation();
   const gameId = useGameId();
-  const readOnly = useGameReadOnly();
+  const readOnly = useGameActionsLocked();
   const { localPlayerId, isSpectator } = useLocalIdentity();
   const commands = useCommanderCommands(localPlayerId);
   const menuButtonRef = useRef<HTMLButtonElement>(null);

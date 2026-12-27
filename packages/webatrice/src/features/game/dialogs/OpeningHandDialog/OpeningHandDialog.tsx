@@ -11,7 +11,7 @@ import Card from '../../components/ui/SeatCard/SeatCard';
 import { zoneToSeatCards } from '../../components/ui/GameBoardCell/usePlayerSeatViewModel';
 import { GAME_FOCUS_RING } from '../../components/ui/focusRing';
 import { useGameId } from '../../components/ui/GameIdContext';
-import { useGameReadOnly } from '../../components/ui/GameReadOnlyContext';
+import { useGameActionsLocked } from '../../components/ui/GameReadOnlyContext';
 import { useIsReplay } from '../../hooks/useIsReplay';
 import { PanelResizeHandle } from '../shared/PanelResizeHandle';
 import { useStoredPanelSize } from '../shared/useFloatingPanelGeometry';
@@ -56,7 +56,7 @@ export default function OpeningHandDialog() {
   const { t } = useTranslation();
   const gameId = useGameId();
   const webClient = useWebClient();
-  const readOnly = useGameReadOnly();
+  const readOnly = useGameActionsLocked();
   const isReplay = useIsReplay(gameId);
 
   const game = useAppSelector((state) =>

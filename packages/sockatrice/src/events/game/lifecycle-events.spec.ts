@@ -100,3 +100,63 @@ describe('gameStateChanged event and the acting seat (Autotrice/autotrice#2325)'
     expect(WebClient.instance.protobuf.setActingPlayer).not.toHaveBeenCalled();
   });
 });
+
+describe('gameStateChanged event and turn control (CR 722)', () => {
+  // Seats as [playerId, turnControllerId?].
+  const snapshot = (...seats: [number, number?][]) => ({
+    playerList: seats.map(([playerId, turnControllerId]) => ({
+      properties: create(ServerInfo_PlayerPropertiesSchema, turnControllerId === undefined ? { playerId } : { playerId, turnControllerId }),
+    })),
+  }) as never;
+  const protobuf = () => vi.mocked(WebClient.instance.protobuf);
+  const changed = () => vi.mocked(WebClient.instance.response.game.actingPlayerChanged!);
+
+  it('acts as the controlled player once the own seat controls their turn', () => {
+    protobuf().getOwnSeat.mockReturnValueOnce(1);
+    gameStateChanged(snapshot([1], [2, 1]), meta);
+    expect(protobuf().setTurnControlledSeat).toHaveBeenCalledWith(5, 2);
+    expect(protobuf().setActingPlayer).toHaveBeenCalledWith(5, 2);
+    expect(changed()).toHaveBeenCalledWith(5, 2);
+    // The store can only switch seats once it has the snapshot's players.
+    expect(vi.mocked(WebClient.instance.response.game.gameStateChanged).mock.invocationCallOrder[0])
+      .toBeLessThan(changed().mock.invocationCallOrder[0]);
+  });
+
+  it('works for seat 0', () => {
+    protobuf().getOwnSeat.mockReturnValueOnce(0);
+    gameStateChanged(snapshot([0], [2, 0]), meta);
+    expect(protobuf().setActingPlayer).toHaveBeenCalledWith(5, 2);
+  });
+
+  it('leaves the chosen seat alone while the same control continues', () => {
+    protobuf().getOwnSeat.mockReturnValueOnce(1);
+    protobuf().getTurnControlledSeat.mockReturnValueOnce(2);
+    gameStateChanged(snapshot([1], [2, 1]), meta);
+    expect(protobuf().setActingPlayer).not.toHaveBeenCalled();
+  });
+
+  it('acts as the own seat again once turn_controller_id clears', () => {
+    protobuf().getOwnSeat.mockReturnValueOnce(1);
+    protobuf().getTurnControlledSeat.mockReturnValueOnce(2);
+    protobuf().getActingPlayer.mockReturnValue(2);
+    gameStateChanged(snapshot([1], [2]), meta);
+    expect(protobuf().setTurnControlledSeat).toHaveBeenCalledWith(5, undefined);
+    expect(protobuf().setActingPlayer).toHaveBeenCalledWith(5, undefined);
+    expect(changed()).toHaveBeenCalledWith(5, undefined);
+    protobuf().getActingPlayer.mockReset();
+  });
+
+  it('does not switch for a turn someone else controls', () => {
+    protobuf().getOwnSeat.mockReturnValueOnce(1);
+    gameStateChanged(snapshot([1, 3], [2], [3]), meta);
+    expect(protobuf().setActingPlayer).not.toHaveBeenCalled();
+  });
+
+  it('forgets the controlled seat when that player leaves', () => {
+    protobuf().getTurnControlledSeat.mockReturnValueOnce(2);
+    protobuf().getActingPlayer.mockReturnValueOnce(2);
+    leaveGame({ reason: 1 }, meta);
+    expect(protobuf().setTurnControlledSeat).toHaveBeenCalledWith(5, undefined);
+    expect(protobuf().setActingPlayer).toHaveBeenCalledWith(5, undefined);
+  });
+});
