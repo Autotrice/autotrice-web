@@ -105,7 +105,7 @@ function pulseArrival(gameId: number, key: string): void {
   requestAnimationFrame(() => requestAnimationFrame(pulse));
 }
 
-function gameIdOf(action: unknown): number | undefined {
+export function gameIdOf(action: unknown): number | undefined {
   const payload = (action as { payload?: { gameId?: unknown } }).payload;
   return typeof payload?.gameId === 'number' ? payload.gameId : undefined;
 }

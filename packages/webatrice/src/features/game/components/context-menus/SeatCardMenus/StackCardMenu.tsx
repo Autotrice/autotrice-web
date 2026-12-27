@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 
 import { isRemovableStackItem } from '../../ui/SharedStack/SharedStackPanel';
 import { isServerAbilityToken } from '../../ui/ClientStackResolverContext';
+import { useIsResolveLocked } from '../../ui/SharedStack/resolveLock';
 import { useGameId } from '../../ui/GameIdContext';
 import { useManaCommands } from '../../ui/GameBoardCell/useManaCommands';
 import PayCostDialog from '../../ui/PlayerBoard/PayCostDialog';
@@ -42,6 +43,7 @@ export default function StackCardMenu() {
   } = usePlayerSeatContext();
   const annotateTokens = usePreference('annotateTokens');
   const gameId = useGameId();
+  const resolveLocked = useIsResolveLocked(gameId);
   const automateCardEffects = useAppSelector((state) =>
     gameId != null ? games.Selectors.getGame(state, gameId)?.info.automateCardEffects ?? false : false,
   );
@@ -206,10 +208,12 @@ export default function StackCardMenu() {
         const rampSpec = card && !abilityToken
           ? resolveLandRampSpellSpec(card.name, metaForFace(cardMetaByName.get(card.name), card.activeFace, card.name))
           : null;
+        const resolveLockProps = resolveLocked ? { disabled: true, disabledReason: t('SharedStack.resolveLocked') } : {};
         const items: ContextMenuItem[] = [
           ...(rampSpec && card
             ? [{
               label: t('LandSearchBanner.menuSearchRamp', { target: describeLandSearchTarget(rampSpec) }),
+              ...resolveLockProps,
               onClick: () => {
                 landSearch.startRampFromStack(card);
                 close();
@@ -219,6 +223,7 @@ export default function StackCardMenu() {
           ...(automateCardEffects && !rampSpec && !card?.faceDown && gameId != null && numeric
             ? [{
               label: t('CardMenu.resolve'),
+              ...resolveLockProps,
               onClick: () => {
                 cardCommands.resolve(cardIdNum);
                 close();
