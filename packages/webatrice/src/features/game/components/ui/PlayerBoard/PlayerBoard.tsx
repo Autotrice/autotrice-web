@@ -50,6 +50,7 @@ function PlayerBoard(props: PlayerSeatProps) {
     boxRef,
     cardMetaByName,
     chooseManaColor,
+    chooseManaColorForAll,
     chooseManaX,
     chooseSacrifice,
     chooseSpend,
@@ -80,6 +81,7 @@ function PlayerBoard(props: PlayerSeatProps) {
 
   const manaHandlers = useMemo(() => ({
     onChoose: chooseManaColor,
+    onChooseForAll: chooseManaColorForAll,
     onUnpick: unpickManaColor,
     onChooseX: chooseManaX,
     onChooseSacrifice: chooseSacrifice,
@@ -87,7 +89,7 @@ function PlayerBoard(props: PlayerSeatProps) {
     onDismiss: dismissManaChoice,
     onDismissAll: dismissAllManaChoices,
   }), [
-    chooseManaColor, unpickManaColor, chooseManaX, chooseSacrifice, chooseSpend, dismissManaChoice,
+    chooseManaColor, chooseManaColorForAll, unpickManaColor, chooseManaX, chooseSacrifice, chooseSpend, dismissManaChoice,
     dismissAllManaChoices,
   ]);
   const tapAbilityHandlers = useMemo(() => ({

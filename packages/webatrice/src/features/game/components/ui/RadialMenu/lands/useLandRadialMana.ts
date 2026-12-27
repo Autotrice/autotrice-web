@@ -1,8 +1,8 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { BattlefieldCardViewModel } from '../../PlayerBoard/playerBoard.types';
-import type { LandManaPick } from '../../PlayerBoard/useLandTapMana';
+import type { LandManaPick, ManaChoiceBatch } from '../../PlayerBoard/useLandTapMana';
 import type { LandManaContext } from '../../SeatCard/manaIndicators';
 import type { RadialCommitResult, RadialOption, RadialStep } from '../radialMenu.types';
 import {
@@ -23,9 +23,17 @@ export interface UseLandRadialManaArgs {
   landManaContext: LandManaContext;
   /** `useLandTapMana().tapForPick`: taps for the pick, returning the ids the server taps. */
   tapForPick: (card: BattlefieldCardViewModel, pick: LandManaPick) => readonly string[];
+  /**
+   * `useLandTapMana().tapForChoice`: taps without a pick so another selected multi-colour source asks its own colour
+   * (grouped by `batch` for the same-for-all shortcut), returning the ids the server taps.
+   */
+  tapForChoice: (card: BattlefieldCardViewModel, batch?: ManaChoiceBatch) => readonly string[];
   /** Taps cards by hand (the ordinary setTapped), for the ones the server does not tap. */
   tapByHand: (cardIds: number[]) => void;
-  /** This seat's other untapped cards selected together with this one: a pick also taps those that make its mana for free. */
+  /**
+   * This seat's other untapped cards selected together with this one: a pick also taps those whose only mana is the
+   * picked colour for free, and asks each other multi-colour source its own colour.
+   */
   othersSelectedWith: (card: BattlefieldCardViewModel) => readonly BattlefieldCardViewModel[];
 }
 
@@ -53,11 +61,13 @@ export function useLandRadialMana({
   manaChoicePending,
   landManaContext,
   tapForPick,
+  tapForChoice,
   tapByHand,
   othersSelectedWith,
 }: UseLandRadialManaArgs): LandRadialMana {
   const { t } = useTranslation();
   const helpfulColors = usePayCostHelpfulColors();
+  const batchId = useRef(0);
 
   const provider = useCallback(
     (card: BattlefieldCardViewModel) => landManaRadialOptions(card, { canAct, manaChoicePending, landManaContext, helpfulColors, t }),
@@ -96,20 +106,51 @@ export function useLandRadialMana({
           tapByHand([Number(picked.id)]);
         }
       };
+      const tapForOwnChoice = (picked: BattlefieldCardViewModel, batch?: ManaChoiceBatch) => {
+        if (!tapForChoice(picked, batch).includes(picked.id)) {
+          tapByHand([Number(picked.id)]);
+        }
+      };
       // The group as it was when picked: a tap may change the selection.
       const others = othersSelectedWith(card);
+      const picked = option as LandManaRadialOption;
       tapPicked(card, pick);
-      // Whoever cannot make the same mana, or would pay for it, stays untapped.
+      // Another selected source reuses the pick only when that is its only free colour; each source with a choice of
+      // its own is tapped to ask its own colour instead of being forced to the picked one.
+      const actions: ({ kind: 'pick'; other: BattlefieldCardViewModel; match: LandManaPick }
+        | { kind: 'choice'; other: BattlefieldCardViewModel; options: LandManaRadialOption[] })[] = [];
       for (const other of others) {
+        const options = provider(other) as LandManaRadialOption[] | null;
+        if (options) {
+          actions.push({ kind: 'choice', other, options });
+          continue;
+        }
         const only = sole(other) as LandManaRadialOption | null;
-        const options = (provider(other) as LandManaRadialOption[] | null) ?? (only ? [only] : []);
-        const match = matchingManaPick(other, options, option as LandManaRadialOption, other.name === card.name, landManaContext);
+        if (!only) {
+          continue;
+        }
+        const match = matchingManaPick(other, [only], picked, other.name === card.name, landManaContext);
         if (match) {
-          tapPicked(other, match);
+          actions.push({ kind: 'pick', other, match });
+        }
+      }
+      // The plain single-colour choices of this group share one batch, so the pop-out can offer the picked colour (or
+      // the last one chosen) for all of them at once. Multi-step sources (filter, storage) ask their own steps.
+      const plain = actions.filter((action): action is Extract<typeof action, { kind: 'choice' }> =>
+        action.kind === 'choice' && action.options.every((o) => !o.next));
+      const suggestedColor = !picked.makes && !pick.picks && pick.x === undefined ? pick.color : undefined;
+      const batch: ManaChoiceBatch | undefined = suggestedColor && plain.length > 1
+        ? { id: (batchId.current += 1), suggestedColor }
+        : undefined;
+      for (const action of actions) {
+        if (action.kind === 'pick') {
+          tapPicked(action.other, action.match);
+        } else {
+          tapForOwnChoice(action.other, batch && action.options.every((o) => !o.next) ? batch : undefined);
         }
       }
     },
-    [canAct, provider, sole, tapForPick, tapByHand, othersSelectedWith, landManaContext],
+    [canAct, provider, sole, tapForPick, tapForChoice, tapByHand, othersSelectedWith, landManaContext],
   );
 
   return useMemo(() => ({ provider, step, sole, onCommit }), [provider, step, sole, onCommit]);
