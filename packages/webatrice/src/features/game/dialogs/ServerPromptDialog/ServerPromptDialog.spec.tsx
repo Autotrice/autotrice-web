@@ -555,6 +555,18 @@ describe('ServerPromptDialog', () => {
       expect(game.promptResponse).toHaveBeenCalledWith(1, { promptId: 7, option: [2] });
     });
 
+    it('marks a card the server could not check', () => {
+      const card = { id: 3, name: 'Sisters of the Undead' };
+      const game = renderPrompt({
+        ...search,
+        options: [...library, { label: 'Sisters of the Undead (not checked)', zoneName: 'deck', cardId: 3, card }],
+      });
+      expect(screen.getAllByText('(not checked)')).toHaveLength(1);
+      fireEvent.click(screen.getByLabelText('Sisters of the Undead (not checked)'));
+      fireEvent.click(screen.getByRole('button', { name: 'Take card' }));
+      expect(game.promptResponse).toHaveBeenCalledWith(1, { promptId: 7, option: [3] });
+    });
+
     it('lets the searcher find nothing', () => {
       const game = renderPrompt(search);
       fireEvent.click(screen.getByRole('button', { name: 'Find nothing' }));
