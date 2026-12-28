@@ -15,6 +15,7 @@ import {
   type CombatCommands,
 } from '../components/ui/GameBoardCell/useCombatCommands';
 import { useGameId } from '../components/ui/GameIdContext';
+import { forcedRetryStep } from './forcedRetryOffer';
 import { useGameActionsLocked } from '../components/ui/GameReadOnlyContext';
 
 export interface CombatOpponent {
@@ -127,14 +128,13 @@ export function useCombat(options: UseCombatOptions = {}): CombatApi {
   const players = game?.players;
   const localPlayerId = game?.localPlayerId;
   const isSpectator = game?.spectator ?? false;
-  const turnNumber = game?.turnNumber;
 
   // A new step, damage step or turn starts a new set of declarations, so the pending force retries
   // of the old one must not ride along on the next "Declare anyway". The old refusal goes too: with no retry
   // left its "Declare anyway" would do nothing, and dismissing it re-renders so canForce is read
   // again. Only a change clears them: a component mounting mid-step (a context menu) must keep a
   // retry the player is about to pick.
-  const stepKey = `${turnNumber ?? ''}:${activePlayerId ?? ''}:${phase ?? ''}:${combat?.damageStep ?? ''}`;
+  const stepKey = forcedRetryStep(game);
   const lastStepKey = useRef(stepKey);
   useEffect(() => {
     if (lastStepKey.current !== stepKey) {
