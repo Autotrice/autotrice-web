@@ -645,7 +645,12 @@ export default function Battlefield() {
                     attachedNames={links?.attachedNames}
                     attachedToName={links?.attachedToName}
                   />
-                  {tucks && <TuckedExile tucks={tucks} hostName={shownFaceName(c)} />}
+                  {tucks && (
+                    <TuckedExile
+                      tucks={tucks}
+                      hostName={shownFaceName(c) || t('SeatCard.faceDown', { id: `#${cardIdNum}` })}
+                    />
+                  )}
                   {hint?.badge != null && (
                     <span
                       data-testid="board-pick-badge"

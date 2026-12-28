@@ -362,6 +362,15 @@ describe('Battlefield', () => {
       renderSeatCell({ ...withTucks(), seats: [{ playerId: 1, table: [], exile: [own] }, { playerId: 2, table: [] }] });
       expect(tucked(own.id)).toBeNull();
     });
+
+    it('names a face-down exiler by its card id when its name is hidden', () => {
+      const hiddenHost = makeCard({ id: 30, name: '', faceDown: true, x: 0, y: 0 });
+      renderSeatCell({
+        localPlayerId: 2,
+        seats: [{ playerId: 1, table: [hiddenHost], exile: [own] }, { playerId: 2, table: [], exile: [] }],
+      }, 1);
+      expect(tucked(own.id)).toHaveAttribute('aria-label', 'Old Friend, exiled under Face-down card #30');
+    });
   });
 
   describe('table background', () => {
