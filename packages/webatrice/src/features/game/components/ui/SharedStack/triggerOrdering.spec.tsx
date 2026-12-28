@@ -203,6 +203,17 @@ describe('trigger ordering before targeting', () => {
     expect(screen.queryByTestId('target-pick-bar')).not.toBeInTheDocument();
   });
 
+  it('starts the target pick for an up-to trigger even when no target is required yet', async () => {
+    const { store, game } = renderGame({ ...VALID_TARGET, minTargets: 0, maxTargets: 1 });
+    insertOffers(store);
+    await act(async () => {});
+
+    fireEvent.click(resolveButton(screen.getAllByTestId('stack-trigger-row')[0]));
+    await waitFor(() => expect(screen.getByTestId('target-pick-bar')).toBeInTheDocument());
+    expect(game.queryValidTargets).toHaveBeenCalled();
+    expect(game.resolveCard).not.toHaveBeenCalled();
+  });
+
   it('drops a queued ordered resolve when an opponent puts a new object on the stack', async () => {
     const { store, game } = renderGame();
     insertOffers(store);

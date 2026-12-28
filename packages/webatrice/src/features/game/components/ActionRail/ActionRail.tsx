@@ -195,7 +195,7 @@ function TargetPickBar({ pick }: { pick: Extract<PendingTarget, { kind: 'arrow' 
               cancel();
             }}
           >
-            {t('ActionRail.targetBack')}
+            {t('ActionRail.targetBackToOrder')}
           </button>
         ) : (
           <button type="button" data-testid="target-pick-skip" className={PICK_BUTTON_CLASS} onClick={cancel}>

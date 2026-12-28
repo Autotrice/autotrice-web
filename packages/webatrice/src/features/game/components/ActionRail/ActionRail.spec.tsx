@@ -500,7 +500,7 @@ describe('ActionRail', () => {
     const { picker } = renderRail({ pending: pick });
     expect(screen.queryByTestId('target-pick-skip')).not.toBeInTheDocument();
     const back = screen.getByTestId('target-pick-back-to-order');
-    expect(back).toHaveTextContent('ActionRail.targetBack');
+    expect(back).toHaveTextContent('ActionRail.targetBackToOrder');
     fireEvent.click(back);
     expect(picker.clearPicked).toHaveBeenCalledTimes(1);
     expect(picker.cancel).toHaveBeenCalledTimes(1);

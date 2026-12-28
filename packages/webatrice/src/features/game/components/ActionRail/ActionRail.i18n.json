@@ -7,6 +7,7 @@
     "targetPrompt": "{card}: {prompt}",
     "targetStep": "Step {step} of {total} — {prompt}",
     "targetBack": "Back",
+    "targetBackToOrder": "Back to list",
     "targetNext": "Next",
     "targetProgress": "{picked} / {max}",
     "targetProgressUpTo": "{picked} / up to {max}",

@@ -798,7 +798,7 @@ export default function SharedStackPanel() {
                   && arrow.startZone === ZoneName.STACK && arrow.startCardId === row.cardId)
                 .length;
               const required = slots.reduce((sum, slot) => sum + Math.max(0, slot.minTargets), 0);
-              if (existingTargets >= required) {
+              if (existingTargets > 0 && existingTargets >= required) {
                 void resolveItem(row.item);
                 return;
               }
