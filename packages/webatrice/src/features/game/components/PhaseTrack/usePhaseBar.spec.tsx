@@ -16,8 +16,14 @@ import { getHandSizeHoldRestoreRequests } from '../../hooks/handSizeHoldStore';
 import { usePhaseBar } from './usePhaseBar';
 
 const hoisted = vi.hoisted(() => {
+  interface ToastOptions {
+    action?: { onSelect: () => void };
+  }
   const closeToast = vi.fn();
-  return { closeToast, pushToast: vi.fn((..._args: unknown[]) => ({ key: 'toast', close: closeToast })) };
+  return {
+    closeToast,
+    pushToast: vi.fn((_message: string, _options: ToastOptions) => ({ key: 'toast', close: closeToast })),
+  };
 });
 
 vi.mock('@app/components', () => ({ usePushToast: () => hoisted.pushToast }));
@@ -172,10 +178,7 @@ describe('usePhaseBar', () => {
     type Setup = ReturnType<typeof setup>;
 
     /** The button of the newest toast. */
-    const offer = () => {
-      const [, options] = hoisted.pushToast.mock.calls.at(-1) as [string, { action?: { onSelect: () => void } }];
-      return options.action!;
-    };
+    const offer = () => hoisted.pushToast.mock.calls.at(-1)![1].action!;
     const refusePass = ({ result, webClient, store }: Setup) => {
       act(() => result.current.handlePass());
       act(() => {
@@ -262,6 +265,40 @@ describe('usePhaseBar', () => {
       act(() => action.onSelect());
       expect(ctx.webClient.request.game.nextTurn).toHaveBeenCalledTimes(2);
       expect(ctx.webClient.request.game.nextTurn).toHaveBeenLastCalledWith(1, undefined, expect.objectContaining({ force: true }));
+    });
+
+    it.each<[string, (bar: Setup['result']['current']) => void, number]>([
+      ['pass', (bar) => bar.handlePass(), 2],
+      ['phase change', (bar) => bar.handlePhaseClick(Phase.DeclareAttackers), 1],
+      ['turn reversal', (bar) => bar.handleReverseTurn(), 1],
+    ])('ends as soon as a new %s is sent, before its answer arrives', (_name, send, passes) => {
+      const ctx = inAttackers();
+      const action = refusePass(ctx);
+      act(() => send(ctx.result.current));
+      expect(hoisted.closeToast).toHaveBeenCalledTimes(1);
+
+      act(() => action.onSelect());
+      expect(ctx.webClient.request.game.nextTurn).toHaveBeenCalledTimes(passes);
+    });
+
+    it('is not made for a refused pass while a newer pass is on its way', () => {
+      const ctx = inAttackers();
+      act(() => ctx.result.current.handlePass());
+      act(() => ctx.result.current.handlePass());
+      const [first, second] = vi.mocked(ctx.webClient.request.game.nextTurn).mock.calls;
+      act(() => {
+        ctx.store.dispatch(games.Actions.combatRefused(REFUSAL));
+        first[2]!.onError!(8);
+      });
+      expect(hoisted.pushToast).not.toHaveBeenCalled();
+
+      act(() => {
+        ctx.store.dispatch(games.Actions.combatRefused(REFUSAL));
+        second[2]!.onError!(8);
+      });
+      expect(hoisted.pushToast).toHaveBeenCalledTimes(1);
+      act(() => offer().onSelect());
+      expect(ctx.webClient.request.game.nextTurn).toHaveBeenCalledTimes(3);
     });
 
     it('a second refusal replaces the first offer', () => {

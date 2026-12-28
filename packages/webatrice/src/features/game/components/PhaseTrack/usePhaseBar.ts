@@ -8,7 +8,7 @@ import { usePushToast } from '@app/components';
 import { useAppDispatch, useAppSelector, type RootState } from '@app/store';
 import { CardAttribute } from '@autotrice/sockatrice/generated';
 import { Phase, type Enriched } from '@autotrice/data';
-import { offerForcedRetry } from '../../hooks/forcedRetryOffer';
+import { endForcedRetryOnSend, offerForcedRetry } from '../../hooks/forcedRetryOffer';
 import { useGameAffordances } from '../../hooks/useGameAffordances';
 import { useGameCommandFailure, type ReportGameCommandFailure } from '../../hooks/useGameCommandFailure';
 import { useHandSizeHoldGuard } from '../../hooks/useHandSizeHoldGuard';
@@ -50,13 +50,14 @@ export function usePhaseBar(gameId: number | undefined): PhaseBar {
   /**
    * A refused step or pass: offer "Continue anyway" (force) when the server stopped an unmet attack requirement. A
    * command that never reached the server, or that brought no refusal newer than @p refusalBefore, failed for another
-   * reason.
+   * reason. With a newer pass or phase change on its way (@p isNewest is false), that one's answer decides.
    */
   const refusePhaseChange = (
     gid: number,
     code: number,
     failure: Parameters<ReportGameCommandFailure>[0],
     refusalBefore: Enriched.CombatRefusal | undefined,
+    isNewest: () => boolean,
     retryForced: () => void,
   ) => {
     const refusal = combatRefusalNow(gid);
@@ -65,6 +66,9 @@ export function usePhaseBar(gameId: number | undefined): PhaseBar {
       return;
     }
     dispatch(games.Actions.combatRefusalDismissed({ gameId: gid }));
+    if (!isNewest()) {
+      return;
+    }
     offerForcedRetry(store, gid, retryForced, (accept) =>
       pushToast(t('PhaseTrack.attackRequirementWarning', { reason: refusal.reason }), {
         severity: 'error',
@@ -91,6 +95,7 @@ export function usePhaseBar(gameId: number | undefined): PhaseBar {
     const send = (force: boolean) => {
       const previousPhase = games.Selectors.getActivePhase(store.getState(), gid);
       const refusalBefore = combatRefusalNow(gid);
+      const isNewest = endForcedRetryOnSend(gid);
       dispatch(games.Actions.activePhaseSet({ gameId: gid, phase }));
       webClient.request.game.setActivePhase(gid, force ? { phase, force: true } : { phase }, {
         // The server's Event_SetActivePhase comes before its response, so the store holds the phase it moved to.
@@ -99,7 +104,7 @@ export function usePhaseBar(gameId: number | undefined): PhaseBar {
           if (previousPhase != null) {
             dispatch(games.Actions.activePhaseSet({ gameId: gid, phase: previousPhase }));
           }
-          refusePhaseChange(gid, code, failure, refusalBefore, () => send(true));
+          refusePhaseChange(gid, code, failure, refusalBefore, isNewest, () => send(true));
         },
       });
     };
@@ -113,9 +118,10 @@ export function usePhaseBar(gameId: number | undefined): PhaseBar {
     const gid = gameId;
     const send = (force: boolean) => {
       const refusalBefore = combatRefusalNow(gid);
+      const isNewest = endForcedRetryOnSend(gid);
       webClient.request.game.nextTurn(gid, correlation[0], {
         ...(force ? { force: true } : {}),
-        onError: (code, failure) => refusePhaseChange(gid, code, failure, refusalBefore, () => send(true)),
+        onError: (code, failure) => refusePhaseChange(gid, code, failure, refusalBefore, isNewest, () => send(true)),
       });
     };
     send(false);
@@ -139,6 +145,7 @@ export function usePhaseBar(gameId: number | undefined): PhaseBar {
     if (!canReverseTurn || gameId == null) {
       return;
     }
+    endForcedRetryOnSend(gameId);
     webClient.request.game.reverseTurn(gameId);
   };
 

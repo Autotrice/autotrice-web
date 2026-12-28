@@ -26,11 +26,24 @@ function basisOf(state: RootState, gameId: number): readonly unknown[] | null {
 }
 
 const openOffers = new Map<number, () => void>();
+const commandsSent = new Map<number, number>();
+
+/**
+ * Call when a pass or a phase change is sent: until its answer arrives the store still shows the old turn, so the
+ * game's open offer ends right away. The returned function tells whether it is still the game's newest such command;
+ * the refusal of an older one must not be offered, because the newer one may already have moved the game on.
+ */
+export function endForcedRetryOnSend(gameId: number): () => boolean {
+  openOffers.get(gameId)?.();
+  const sent = (commandsSent.get(gameId) ?? 0) + 1;
+  commandsSent.set(gameId, sent);
+  return () => commandsSent.get(gameId) === sent;
+}
 
 /**
  * Offers to send a refused command again with `force`. @p show draws the offer and gets the function its button calls.
- * The offer closes, and its button does nothing, once what it was made for is over (see basisOf), it was used, or the
- * same game gets a newer offer.
+ * The offer closes, and its button does nothing, once what it was made for is over (see basisOf), it was used, a new
+ * pass or phase change is sent (see endForcedRetryOnSend), or the same game gets a newer offer.
  */
 export function offerForcedRetry(
   store: Pick<Store<RootState>, 'getState' | 'subscribe'>,
