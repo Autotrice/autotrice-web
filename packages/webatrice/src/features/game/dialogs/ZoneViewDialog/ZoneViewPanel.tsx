@@ -116,6 +116,8 @@ type Props = {
   cardOwner?: { playerId: number; zone: string };
   /** Ids of the cards the local player may play now (server play_state); shown as a leading group. */
   playableIds?: ReadonlySet<string>;
+  /** Short reason badge by card id, for the cards the server says may be cast from here. */
+  reasonLabels?: ReadonlyMap<string, string>;
   /** True while an arrow target pick is active; off-board casts are locked while viewing and targeting stay open. */
   targetingLocked?: boolean;
 };
@@ -137,6 +139,7 @@ export default function ZoneViewPanel({
   onSelectedIdsChange,
   cardOwner,
   playableIds,
+  reasonLabels,
   targetingLocked,
 }: Props) {
   const [query, setQuery] = useState('');
@@ -503,6 +506,7 @@ export default function ZoneViewPanel({
                   className="shrink-0"
                   selected={selectedIds.has(c.handCard.id)}
                   hidden={draggingCardIds?.has(c.handCard.id)}
+                  badge={reasonLabels?.get(c.handCard.id)}
                   onPointerDown={onCardPointerDown && ((e) => {
                     pressStartRef.current = { x: e.clientX, y: e.clientY };
                     onCardPointerDown(e, c.handCard);

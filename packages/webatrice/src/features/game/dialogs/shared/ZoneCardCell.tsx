@@ -29,6 +29,8 @@ export interface ZoneCardCellProps {
   cardOwner?: { playerId: number; zone: string };
   selected?: boolean;
   hidden?: boolean;
+  /** Short label pinned to the card's top edge, e.g. why it may be cast from here. */
+  badge?: string;
   onPointerDown?: (e: PointerEvent<HTMLElement>) => void;
   onClick?: (e: MouseEvent<HTMLElement>) => void;
   onDoubleClick?: (e: MouseEvent<HTMLElement>) => void;
@@ -45,6 +47,7 @@ export function ZoneCardCell({
   cardOwner,
   selected,
   hidden,
+  badge,
   onPointerDown,
   onClick,
   onDoubleClick,
@@ -123,6 +126,17 @@ export function ZoneCardCell({
         </div>
       ) : (
         <Card name={card.name} scryfallId={card.scryfallId} counters={card.counters} />
+      )}
+      {badge && (
+        <span
+          data-card-badge
+          className={[
+            'absolute left-1 top-1 z-10 pointer-events-none rounded-ui-sm px-1.5 py-0.5',
+            'bg-accent text-[10px] font-semibold leading-none text-text-on-accent shadow-sm',
+          ].join(' ')}
+        >
+          {badge}
+        </span>
       )}
     </div>
   );
