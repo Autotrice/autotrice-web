@@ -9,7 +9,10 @@ import Typography from '@mui/material/Typography';
 import { InputField } from '@app/components';
 import { KnownHosts } from '@app/feature-widgets/known-hosts';
 import type { HostDTO } from '@app/services';
-import { useRequestPasswordResetForm } from './useRequestPasswordResetForm';
+import {
+  useRequestPasswordResetForm,
+  type RequestPasswordResetError,
+} from './useRequestPasswordResetForm';
 
 import {
   buildRequestPasswordResetFormSchema,
@@ -19,6 +22,11 @@ import './RequestPasswordResetForm.css';
 
 export type { RequestPasswordResetFormValues };
 
+const ERROR_MESSAGE_KEYS: Record<Exclude<RequestPasswordResetError, null>, string> = {
+  failed: 'RequestPasswordResetForm.error',
+  noEmail: 'RequestPasswordResetForm.noEmail',
+};
+
 interface RequestPasswordResetFormProps {
   onSubmit: (values: RequestPasswordResetFormValues) => void;
   skipTokenRequest: (userName: string) => void;
@@ -26,7 +34,7 @@ interface RequestPasswordResetFormProps {
 
 const RequestPasswordResetForm = ({ onSubmit, skipTokenRequest }: RequestPasswordResetFormProps) => {
   const { t } = useTranslation();
-  const { errorMessage, setErrorMessage, isMFA, setIsMFA } = useRequestPasswordResetForm();
+  const { error, setError, isMFA, setIsMFA } = useRequestPasswordResetForm();
 
   const schema = useMemo(() => buildRequestPasswordResetFormSchema(t, isMFA), [t, isMFA]);
 
@@ -50,7 +58,7 @@ const RequestPasswordResetForm = ({ onSubmit, skipTokenRequest }: RequestPasswor
   }, [selectedHost, setValue, setIsMFA]);
 
   const submit = handleSubmit((values) => {
-    setErrorMessage(false);
+    setError(null);
     onSubmit(values);
   });
 
@@ -109,9 +117,9 @@ const RequestPasswordResetForm = ({ onSubmit, skipTokenRequest }: RequestPasswor
           />
         </div>
 
-        {errorMessage && (
+        {error && (
           <div className="RequestPasswordResetForm-item">
-            <Typography color="error">{t('RequestPasswordResetForm.error')}</Typography>
+            <Typography color="error">{t(ERROR_MESSAGE_KEYS[error])}</Typography>
           </div>
         )}
       </div>
