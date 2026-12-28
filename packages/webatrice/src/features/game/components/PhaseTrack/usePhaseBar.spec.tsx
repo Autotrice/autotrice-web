@@ -322,7 +322,7 @@ describe('usePhaseBar', () => {
       act(() => ctx.result.current.handlePass());
       act(() => vi.mocked(ctx.webClient.request.game.nextTurn).mock.lastCall![2]!.onError!(8));
       expect(hoisted.pushToast).toHaveBeenCalledTimes(1);
-      expect(hoisted.pushToast).toHaveBeenCalledWith('GameCommandFailure.generic', { severity: 'error', sessionScoped: true });
+      expect(hoisted.pushToast).toHaveBeenCalledWith('GameCommandFailure.notAllowed', { severity: 'error', sessionScoped: true });
     });
   });
 
