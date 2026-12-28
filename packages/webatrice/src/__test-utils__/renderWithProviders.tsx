@@ -52,6 +52,7 @@ import commanderCountersText from '../features/game/components/right-sidebar/Pla
 import lifeBoxCountersText from '../features/game/components/right-sidebar/PlayerInfoPanel/LifeBoxCounters.i18n.json';
 import dungeonBadgeText from '../features/game/components/right-sidebar/PlayerInfoPanel/DungeonBadge.i18n.json';
 import mechanicIndicatorsText from '../features/game/components/right-sidebar/PlayerInfoPanel/MechanicIndicators.i18n.json';
+import tuckedExileText from '../features/game/components/battlefield/Battlefield/TuckedExile.i18n.json';
 import turnQueueStatusText from '../features/game/components/TurnBar/TurnQueueStatus.i18n.json';
 import effectsStatusText from '../features/game/components/TurnBar/EffectsStatus.i18n.json';
 import commanderStatusText from '../features/game/components/TurnBar/CommanderStatus.i18n.json';
@@ -163,6 +164,7 @@ testI18n.use(ICU).use(initReactI18next).init({
         ...dungeonBadgeText,
         ...mechanicIndicatorsText,
         ...turnQueueStatusText,
+        ...tuckedExileText,
         ...effectsStatusText,
         ...commanderStatusText,
         ...rollOffOverlayText,

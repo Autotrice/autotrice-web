@@ -340,6 +340,18 @@ export function parseDamage(attrValue: string): number {
   return Number.isFinite(n) && n > 0 ? n : 0;
 }
 
+export const NOT_EXILED_BY = { exiledByPlayerId: -1, exiledByCardId: -1, exiledUntilLeaves: false } as const;
+
+// EXILED-BY travels as "<player id>:<card id>:<1 if it returns when that permanent leaves, else 0>"; empty (or
+// anything unreadable) means no permanent holds the card any more.
+export function parseExiledBy(attrValue: string): Pick<ServerInfo_Card, 'exiledByPlayerId' | 'exiledByCardId' | 'exiledUntilLeaves'> {
+  const match = /^(\d+):(\d+):([01])$/.exec(attrValue);
+  if (!match) {
+    return { ...NOT_EXILED_BY };
+  }
+  return { exiledByPlayerId: Number(match[1]), exiledByCardId: Number(match[2]), exiledUntilLeaves: match[3] === '1' };
+}
+
 /**
  * How many triggers an offer stands for. ServerInfo_Card.offer_count comes only with a full state; in between the
  * server says it at the end of the trigger's text (" x3", nothing for a single one).
@@ -377,6 +389,8 @@ export function cardAttrFields(attribute: CardAttribute, attrValue: string): Par
       return { summoningSick: attrValue === '1' };
     case CardAttribute.AttrHasHaste:
       return { hasHaste: attrValue === '1' };
+    case CardAttribute.AttrExiledBy:
+      return parseExiledBy(attrValue);
     default:
       return undefined;
   }

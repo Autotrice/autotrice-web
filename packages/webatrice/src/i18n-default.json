@@ -4190,6 +4190,10 @@
       "done": "Rewound {count, plural, one {# entry} other {# entries}}."
     }
   },
+  "TuckedExile": {
+    "label": "{name}, exiled under {host}",
+    "faceDownLabel": "Face-down card, exiled under {host}"
+  },
   "AttackSummary": {
     "label": "Attack summary",
     "noAttacks": "No attackers declared",
