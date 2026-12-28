@@ -10,6 +10,7 @@ import { useGameActionsLocked } from '../GameReadOnlyContext';
 import { useGameDialogsContext } from '../GameDialogsContext';
 import { useGameId } from '../GameIdContext';
 import { useLocalCastableCards, useLocalPlayableIds } from '../../../utils/playPermissions';
+import { isTargetingStackLocked } from '../../../hooks/boardInteractionMode';
 import { useIsReplay } from '../../../hooks/useIsReplay';
 import { flightPileProps } from '../CardFlights/flightTargets';
 
@@ -151,8 +152,11 @@ export function useSeatPiles(): Record<PileName, SeatPile> {
   };
 
   // While cards in the pile may be cast, opening it lists just those (the zone's menu still opens the whole zone).
+  // During a target pick it lists the whole zone: any card in it may be the target.
   const openPile = (zoneName: string, castableCount: number) =>
-    openZoneView(castableCount > 0 ? { playerId, zoneName, castableOnly: true } : { playerId, zoneName });
+    openZoneView(castableCount > 0 && !isTargetingStackLocked(gameId)
+      ? { playerId, zoneName, castableOnly: true }
+      : { playerId, zoneName });
 
   const pileClickProps = (
     pileName: 'graveyard' | 'exile',

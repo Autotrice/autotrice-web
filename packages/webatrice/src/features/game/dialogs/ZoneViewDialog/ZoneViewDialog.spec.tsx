@@ -835,6 +835,27 @@ describe('ZoneViewDialog', () => {
       ));
     });
 
+    it('lists the whole zone while a target is being picked, and the castable cards again after', () => {
+      const { handleClose } = renderView(CASTABLE_VIEW, EXILE_ZONE);
+      act(() => setTargetingMode(1, 'arrow'));
+      const whole = panel(/^Exile/);
+      expect(viewCards(whole).map((c) => c.dataset.cardId).sort()).toEqual(['7', '8']);
+
+      act(() => setTargetingMode(1, null));
+      expect(viewCards(panel(/^Castable from Exile/)).map((c) => c.dataset.cardId)).toEqual(['7']);
+      expect(handleClose).not.toHaveBeenCalled();
+    });
+
+    it('closes after the pick when no card is castable any more', () => {
+      const { handleClose } = renderView(CASTABLE_VIEW, { ...EXILE_ZONE, castable: [] });
+      act(() => setTargetingMode(1, 'arrow'));
+      expect(viewCards(panel(/^Exile/))).toHaveLength(2);
+      expect(handleClose).not.toHaveBeenCalled();
+
+      act(() => setTargetingMode(1, null));
+      expect(handleClose).toHaveBeenCalledTimes(1);
+    });
+
     it('closes itself once no card is castable any more', () => {
       const first = renderView(CASTABLE_VIEW, EXILE_ZONE);
       first.rerender(<ZoneViewDialog view={CASTABLE_VIEW} handleClose={first.handleClose} />);
