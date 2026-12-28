@@ -26,9 +26,9 @@ export function forgotPasswordChallenge(options: ConnectTarget & ForgotPasswordC
         WebClient.instance.response.session.resetPassword();
         disconnect();
       },
-      onError: () => {
+      onError: (responseCode) => {
         updateStatus(StatusEnum.DISCONNECTED, null);
-        WebClient.instance.response.session.resetPasswordFailed();
+        WebClient.instance.response.session.resetPasswordFailed(responseCode);
         disconnect();
       },
     }

@@ -5690,6 +5690,7 @@
   "RequestPasswordResetForm": {
     "error": "Request password reset failed",
     "mfaEnabled": "Server has multi-factor authentication enabled",
+    "noEmail": "This account has no email address on file, so a reset link cannot be sent. Contact the server operator to reset your password.",
     "request": "Request Reset Token",
     "skipRequest": "I already have a reset token"
   },

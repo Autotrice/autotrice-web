@@ -19,7 +19,7 @@ const SignalActions = {
     'server/registrationUserNameError'
   ),
   resetPassword: createAction('server/resetPassword'),
-  resetPasswordFailed: createAction('server/resetPasswordFailed'),
+  resetPasswordFailed: createAction<{ responseCode?: number } | undefined>('server/resetPasswordFailed'),
   activationResent: createAction('server/activationResent'),
   activationResendFailed: createAction<{ responseCode?: number }>('server/activationResendFailed'),
   resetPasswordChallenge: createAction('server/resetPasswordChallenge'),
