@@ -1,6 +1,7 @@
 {
   "ZoneViewTitle": {
     "zone": "{zone} — {player}",
+    "castable": "Castable from {zone} — {player}",
     "library": "{player}'s library",
     "top": "Top {count} cards — {player}",
     "bottom": "Bottom {count} cards — {player}"

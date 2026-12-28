@@ -31,6 +31,9 @@ export function zoneViewTitle(t: TFunction, view: ZoneViewTarget, playerName: st
       ? t(view.isReversed ? 'ZoneViewTitle.bottom' : 'ZoneViewTitle.top', { count: shownCount, player: playerName })
       : t('ZoneViewTitle.library', { player: playerName });
   }
+  if (view.castableOnly) {
+    return t('ZoneViewTitle.castable', { zone: zoneLabel(t, view.zoneName), player: playerName });
+  }
   return t('ZoneViewTitle.zone', { zone: zoneLabel(t, view.zoneName), player: playerName });
 }
 
