@@ -9,6 +9,7 @@ import { usePreference } from '@app/hooks';
 import { useAppSelector, type RootState } from '@app/store';
 
 import { useValidTargetsCommands } from '../components/ui/GameBoardCell/useValidTargetsCommands';
+import { isTriggerOfferCard } from '../components/ui/SharedStack/stackTriggers';
 import { makeCardKey } from '../utils/CardRegistry/CardRegistryContext';
 import { useGameAccess } from './useGameAccess';
 import type { PendingTargetPicker } from './usePendingTarget';
@@ -94,6 +95,8 @@ export function useAutoTargetOnCast({ gameId, pendingTarget, dragActive, readOnl
   const token = useRef(0);
   const alive = useRef(true);
   const autoStarted = useRef<string | null>(null);
+  // Our trigger offers that waited for the trigger ordering list instead of starting targeting on arrival.
+  const deferredTriggers = useRef<Set<number>>(new Set());
 
   useEffect(() => {
     alive.current = true;
@@ -112,6 +115,7 @@ export function useAutoTargetOnCast({ gameId, pendingTarget, dragActive, readOnl
       seededFor.current = null;
       seen.current = new Set();
       reportedFailures.current = new Set();
+      deferredTriggers.current = new Set();
       token.current += 1;
       return;
     }
@@ -120,16 +124,46 @@ export function useAutoTargetOnCast({ gameId, pendingTarget, dragActive, readOnl
       seededFor.current = seedKey;
       seen.current = new Set<number>(order);
       reportedFailures.current = new Set();
+      deferredTriggers.current = new Set();
       token.current += 1;
       return;
     }
     const current = new Set<number>(order);
     const added = order.filter((id) => !seen.current.has(id));
     seen.current = current;
+    for (const id of deferredTriggers.current) {
+      if (!current.has(id)) {
+        deferredTriggers.current.delete(id);
+      }
+    }
     if (!enabled) {
       return;
     }
-    for (const cardId of added) {
+    const stackZone = games.Selectors.getZone(store.getState(), gameId, localPlayerId, ZoneName.STACK);
+    const offersOnStack = stackZone
+      ? stackZone.order.filter((id) => isTriggerOfferCard(stackZone.byId[id] ?? {}))
+      : [];
+    // Several of our triggers at once are ordered first: their targeting starts from the ordering list.
+    const candidates = added.filter((id) => {
+      const card = stackZone?.byId[id];
+      if (card && isTriggerOfferCard(card)) {
+        if (offersOnStack.length >= 2) {
+          deferredTriggers.current.add(id);
+          return false;
+        }
+        deferredTriggers.current.delete(id);
+      }
+      return true;
+    });
+    // The last deferred trigger still waiting after the others resolved or were declined targets as usual.
+    if (offersOnStack.length === 1) {
+      const only = offersOnStack[0];
+      if (deferredTriggers.current.has(only) && !candidates.includes(only)) {
+        deferredTriggers.current.delete(only);
+        candidates.push(only);
+      }
+    }
+    for (const cardId of candidates) {
       const mine = ++token.current;
       const reportOnce = (responseCode: number) => {
         if (reportedFailures.current.has(cardId)) {
@@ -165,6 +199,13 @@ export function useAutoTargetOnCast({ gameId, pendingTarget, dragActive, readOnl
           const card = zone?.byId[cardId];
           if (!zone || !zone.order.includes(cardId)) {
             return;
+          }
+          if (card && isTriggerOfferCard(card)) {
+            const liveOffers = zone.order.filter((id) => isTriggerOfferCard(zone.byId[id] ?? {}));
+            if (liveOffers.length >= 2) {
+              deferredTriggers.current.add(cardId);
+              return;
+            }
           }
           const hasAnyTargets = slots.some(
             (s) => s.cardKeys.size + s.playerKeys.size + s.unknownCardKeys.size > 0,

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useStore } from 'react-redux';
 import { useForkRef } from '@mui/material/utils';
 import { AlertTriangle, Check, GripHorizontal, Layers, Sparkles, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -7,7 +8,7 @@ import { games } from '@autotrice/data';
 import { ZoneName } from '@autotrice/sockatrice';
 import type { MoveCardParams } from '@autotrice/sockatrice/generated';
 import { lookupCard } from '@app/services';
-import { useAppSelector } from '@app/store';
+import { useAppSelector, type RootState } from '@app/store';
 import { usePreference } from '@app/hooks';
 import { cx } from '@app/utils';
 
@@ -27,6 +28,9 @@ import { useCardPreviewActions } from '../CardPreviewContext';
 import { isServerAbilityToken, useClientStackResolver } from '../ClientStackResolverContext';
 import { useCanActFor, useSetHoveredStackCardKey } from '../CardVisualStateContext';
 import { useStackCommands } from '../GameBoardCell/useCommanderCommands';
+import { useValidTargetsCommands } from '../GameBoardCell/useValidTargetsCommands';
+import { arrowTargetKey } from '../../../hooks/useArrowDrag';
+import { validTargetsAccepts, validTargetsFromResponse } from '../../../hooks/useValidTargets';
 import { useGameDialogsContext } from '../GameDialogsContext';
 import { useGameId } from '../GameIdContext';
 import { makeCardKey } from '../../../utils/CardRegistry/CardRegistryContext';
@@ -45,7 +49,7 @@ import { dragCastsToStack } from './castToStack';
 import { isResolveLocked, RESOLVE_LOCKED_CLASS, useIsResolveLocked } from './resolveLock';
 import StackTriggerList from './StackTriggerList';
 import { clampBatch, DEFAULT_BATCH, groupDescription, groupMemberCount, RESOLVE_ALL_COUNT, resolveOffer } from './stackGroup';
-import { buildTriggerRows, type TriggerRow } from './stackTriggers';
+import { buildTriggerRows, isTriggerOfferCard, type TriggerRow } from './stackTriggers';
 
 const NO_TARGETS: readonly string[] = [];
 const CARD_W = 148;
@@ -79,10 +83,7 @@ interface SharedStackCardProps {
   onDecline: (item: StackSummaryItem) => void;
 }
 
-/** A server-offered trigger: a stack object that is destroyed when it leaves the stack. */
-export function isStackTriggerOffer(card: { destroyOnZoneChange?: boolean; annotation?: string }): boolean {
-  return Boolean(card.destroyOnZoneChange && /^Trigger:/i.test(card.annotation ?? ''));
-}
+export const isStackTriggerOffer = isTriggerOfferCard;
 
 /**
  * A stack object that is not a real card and can be removed in one click: a server ability token, a
@@ -432,6 +433,12 @@ export default function SharedStackPanel() {
   const canActFor = useCanActFor();
   const activeSeatDrag = useActiveSeatDrag();
   const { localPlayerId, isSpectator, isJudge } = useLocalIdentity();
+  const store = useStore<RootState>();
+  const queryValidTargets = useValidTargetsCommands();
+  const { pending: pendingTarget, startArrow } = usePendingTargetContext();
+  const autoTargetOnCast = usePreference('autoTargetOnCast');
+  const orderedPickSeq = useRef(0);
+  const [queuedOrderedResolves, setQueuedOrderedResolves] = useState<Array<{ row: TriggerRow; stackEpoch: number }>>([]);
 
   const seated = useAppSelector((state) =>
     gameId != null ? games.Selectors.getSeatedPlayers(state, gameId) : undefined,
@@ -453,6 +460,17 @@ export default function SharedStackPanel() {
 
   const items = useMemo(() => summarizeStack(seated ?? [], stackOrder), [seated, stackOrder]);
   const memberCount = useMemo(() => stackMemberCount(items), [items]);
+  // An ordered resolve queued while picking targets is dropped if anything new went onto the stack meanwhile.
+  const stackEpochRef = useRef(0);
+  const seenStackKeysRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    const seen = seenStackKeysRef.current;
+    const next = new Set(items.map((item) => item.key));
+    if ([...next].some((key) => !seen.has(key))) {
+      stackEpochRef.current += 1;
+    }
+    seenStackKeysRef.current = next;
+  }, [items]);
   const [batch, setBatch] = useState(DEFAULT_BATCH);
   const [groupExpanded, setGroupExpanded] = useState(false);
   const playToStack = usePreference('playToStack');
@@ -746,8 +764,102 @@ export default function SharedStackPanel() {
   }, [gameId, stackCommands, canActInGame, canActFor]);
 
   const resolveTriggerRow = useCallback((row: TriggerRow) => {
-    void resolveItem(row.item);
-  }, [resolveItem]);
+    if (gameId == null || localPlayerId == null || !autoTargetOnCast) {
+      void resolveItem(row.item);
+      return;
+    }
+    if (isTargetingStackLocked(gameId) || isResolveLocked(gameId) || pendingTarget != null) {
+      return;
+    }
+    const seq = ++orderedPickSeq.current;
+    const stackEpoch = stackEpochRef.current;
+    queryValidTargets(
+      gameId,
+      { cardId: row.cardId, zone: ZoneName.STACK },
+      (resp) => {
+        if (seq !== orderedPickSeq.current) {
+          return;
+        }
+        const state = store.getState();
+        const zone = games.Selectors.getZone(state, gameId, localPlayerId, ZoneName.STACK);
+        if (!zone || !zone.order.includes(row.cardId) || isResolveLocked(gameId) || isTargetingStackLocked(gameId)) {
+          return;
+        }
+        if (resp.status === 0) {
+          const targets = validTargetsFromResponse(resp);
+          if (targets) {
+            const slots = targets.slots && targets.slots.length > 0 ? targets.slots : [targets];
+            const hasAnyTargets = slots.some(
+              (s) => s.cardKeys.size + s.playerKeys.size + s.unknownCardKeys.size > 0,
+            );
+            if (slots.some((s) => s.maxTargets > 0) && hasAnyTargets) {
+              const existingTargets = Object.values(games.Selectors.getArrows(state, gameId, localPlayerId) ?? {})
+                .filter((arrow) => arrow.startPlayerId === localPlayerId
+                  && arrow.startZone === ZoneName.STACK && arrow.startCardId === row.cardId)
+                .length;
+              const required = slots.reduce((sum, slot) => sum + Math.max(0, slot.minTargets), 0);
+              if (existingTargets > 0 && existingTargets >= required) {
+                void resolveItem(row.item);
+                return;
+              }
+              if (stackEpochRef.current !== stackEpoch) {
+                return; // a new object arrived on the stack while the targets were being read
+              }
+              startArrow(
+                { playerId: localPlayerId, zone: ZoneName.STACK, cardId: row.cardId, name: row.cardName },
+                (target) => validTargetsAccepts(targets, arrowTargetKey(target)),
+                { min: targets.minTargets, max: targets.maxTargets },
+                targets,
+                {
+                  triggerOrdering: true,
+                  onComplete: () => {
+                    if (stackEpochRef.current !== stackEpoch) {
+                      return;
+                    }
+                    setQueuedOrderedResolves((prev) =>
+                      (prev.some((queued) => queued.row.cardId === row.cardId)
+                        ? prev
+                        : [...prev, { row, stackEpoch }]));
+                  },
+                },
+              );
+              return;
+            }
+          }
+        }
+        void resolveItem(row.item);
+      },
+      () => {
+        if (seq !== orderedPickSeq.current) {
+          return;
+        }
+        const state = store.getState();
+        const zone = games.Selectors.getZone(state, gameId, localPlayerId, ZoneName.STACK);
+        if (!zone || !zone.order.includes(row.cardId)) {
+          return;
+        }
+        void resolveItem(row.item);
+      },
+    );
+  }, [
+    gameId, localPlayerId, autoTargetOnCast, queryValidTargets, store, startArrow, resolveItem, pendingTarget,
+  ]);
+
+  // An ordered trigger whose targets were just picked resolves once Resolve opens again, unless the stack changed.
+  useEffect(() => {
+    if (queuedOrderedResolves.length === 0 || gameId == null || targetingLocked || resolveLocked) {
+      return;
+    }
+    const [next, ...rest] = queuedOrderedResolves;
+    setQueuedOrderedResolves(rest);
+    if (next.stackEpoch !== stackEpochRef.current) {
+      return;
+    }
+    const row = triggerRows.find((candidate) => candidate.cardId === next.row.cardId);
+    if (row) {
+      void resolveItem(row.item);
+    }
+  }, [queuedOrderedResolves, targetingLocked, resolveLocked, triggerRows, resolveItem, gameId]);
 
   if (gameId == null) {
     return null;

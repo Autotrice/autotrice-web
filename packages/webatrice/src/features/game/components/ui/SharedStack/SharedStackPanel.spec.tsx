@@ -68,6 +68,12 @@ function renderStack(
   }
   mutate?.(preloadedState);
   const webClient = createMockWebClient();
+  // A trigger row asks the server for targets before deciding between targeting and resolving; a plain trigger has none.
+  vi.mocked(webClient.request.game.queryValidTargets).mockImplementation(((
+    _gameId: number, _params: unknown, onResponse: (resp: unknown) => void,
+  ) => {
+    onResponse({ status: 2 });
+  }) as never);
   const body = (
     <GameReadOnlyProvider value={readOnly ?? false}>
       <GameIdProvider value={1}>

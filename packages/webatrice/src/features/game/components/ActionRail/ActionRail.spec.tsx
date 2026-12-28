@@ -488,6 +488,24 @@ describe('ActionRail', () => {
     expect(screen.getByTestId('target-pick-prompt')).toHaveTextContent('ActionRail.targetSingle');
   });
 
+  it('shows Back instead of Skip for a trigger-ordering pick and clears picked targets before cancelling', () => {
+    const pick: PendingTarget = {
+      kind: 'arrow',
+      source: { playerId: 1, zone: ZoneName.STACK, cardId: 50, name: 'Trigger' },
+      min: 1,
+      max: 2,
+      picked: 1,
+      triggerOrdering: true,
+    };
+    const { picker } = renderRail({ pending: pick });
+    expect(screen.queryByTestId('target-pick-skip')).not.toBeInTheDocument();
+    const back = screen.getByTestId('target-pick-back-to-order');
+    expect(back).toHaveTextContent('ActionRail.targetBackToOrder');
+    fireEvent.click(back);
+    expect(picker.clearPicked).toHaveBeenCalledTimes(1);
+    expect(picker.cancel).toHaveBeenCalledTimes(1);
+  });
+
   it('shows optional targets (min 0) with up-to progress, Done, Clear, and Skip', () => {
     renderRail({ pending: arrowPick(0, 0, 3, 'Choose up to 3 creatures') });
     expect(screen.getByTestId('target-pick-bar')).toBeInTheDocument();

@@ -61,6 +61,11 @@ const press = (el: HTMLElement) => act(async () => {
 async function renderPanel(spec: SeatGameSpec = TWO_PLAYERS) {
   const store = buildStore(spec);
   const webClient = createMockWebClient();
+  vi.mocked(webClient.request.game.queryValidTargets).mockImplementation(((
+    _gameId: number, _params: unknown, onResponse: (resp: unknown) => void,
+  ) => {
+    onResponse({ status: 2 });
+  }) as never);
   renderWithProviders(<SharedStackPanel />, {
     store,
     webClient,
