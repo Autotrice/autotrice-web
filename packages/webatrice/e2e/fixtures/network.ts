@@ -35,13 +35,8 @@ const CARD_IMAGE_SVG =
   '<rect x="20" y="20" width="448" height="640" rx="12" fill="none" stroke="#8a8aa3" stroke-width="4"/>' +
   '</svg>';
 
-const SYMBOL_SVG =
-  '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">' +
-  '<circle cx="50" cy="50" r="50" fill="#c9c5bd"/>' +
-  '</svg>';
-
 type ScryfallFixture = { id: string; name: string; set?: string; collector_number?: string };
-const SCRYFALL_CARDS: ScryfallFixture[] = ['forest.json', 'castle-ardenvale.json', 'human-token.json'].map((file) =>
+const SCRYFALL_CARDS: ScryfallFixture[] = ['forest.json', 'castle-ardenvale.json', 'human-token.json', 'taiga.json'].map((file) =>
   JSON.parse(readFileSync(resolve(__dirname, 'scryfall', file), 'utf8')),
 );
 
@@ -115,13 +110,24 @@ const KNOWN_GAME_SERVERS = new Set([
   ...(JSON.parse(PUBLIC_SERVERS) as { servers: { host: string }[] }).servers.map(({ host }) => hostnameOf(host)),
 ]);
 
-const SCRYFALL_IMAGE_HOSTS = new Set(['cards.scryfall.io', 'backs.scryfall.io']);
+const SCRYFALL_IMAGE_HOSTS = new Set(['cards.scryfall.io']);
 
 function stubFor(url: URL, method: string, postData: string | null): Parameters<Route['fulfill']>[0] | null {
   if (url.hostname === 'api.scryfall.com' && url.pathname === '/cards/collection') {
     return method === 'OPTIONS'
       ? { status: 204, headers: SCRYFALL_CORS }
       : { status: 200, contentType: 'application/json', headers: SCRYFALL_CORS, body: scryfallCollection(postData) };
+  }
+  if (url.hostname === 'api.scryfall.com' && url.pathname === '/bulk-data/oracle-cards') {
+    // The Oracle Cards download after login (oracleCatalog.ts) stops at a non-OK reply. An
+    // aborted request would instead pause every Scryfall request for 30 s (scheduler.ts), and
+    // the card lookups the specs rely on would time out. The CORS header keeps the 404 a 404.
+    return {
+      status: 404,
+      contentType: 'application/json',
+      headers: { 'Access-Control-Allow-Origin': '*' },
+      body: SCRYFALL_NOT_FOUND,
+    };
   }
   if (url.hostname === 'api.scryfall.com' && url.pathname === '/cards/autocomplete') {
     return {
@@ -149,9 +155,6 @@ function stubFor(url: URL, method: string, postData: string | null): Parameters<
   }
   if (url.hostname === 'fonts.googleapis.com') {
     return { status: 200, contentType: 'text/css', body: '' };
-  }
-  if (url.hostname === 'svgs.scryfall.io') {
-    return { status: 200, contentType: 'image/svg+xml', body: SYMBOL_SVG };
   }
   if (SCRYFALL_IMAGE_HOSTS.has(url.hostname)) {
     return { status: 200, contentType: 'image/svg+xml', body: CARD_IMAGE_SVG };

@@ -1,9 +1,13 @@
 {
   "Login": {
+    "legal": {
+      "fanContent": "Autotrice is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.",
+      "unofficial": "Autotrice is an unofficial fan project, not affiliated with or endorsed by Wizards of the Coast or the Cockatrice project. Card data and images are provided by Scryfall."
+    },
     "header": {
       "title": "Sign in",
-      "brand": "Webatrice",
-      "headline": "Play Magic online, free, with anyone."
+      "brand": "Autotrice",
+      "headline": "An unofficial, free client for playing Magic: The Gathering online."
     },
     "action": {
       "watchReplay": "Watch a replay",
@@ -13,7 +17,7 @@
       "watchReplayHint": "No sign-in needed"
     },
     "footer": {
-      "version": "Webatrice {version}",
+      "version": "Autotrice {version}",
       "debugLog": "Debug log",
       "deckSubmissions": "Deck submissions",
       "reportSubmissions": "Bug & gap reports"

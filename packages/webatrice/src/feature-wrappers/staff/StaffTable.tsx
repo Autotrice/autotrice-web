@@ -72,6 +72,7 @@ export default function StaffTable<T>({
       ...props,
       onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
         if (event.key === 'Escape' && onEscape) {
+          event.preventDefault();
           event.stopPropagation();
           onEscape();
           return;

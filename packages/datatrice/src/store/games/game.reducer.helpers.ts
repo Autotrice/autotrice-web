@@ -13,9 +13,12 @@ import {
   ServerInfo_CardCounterSchema,
   ServerInfo_CardSchema,
   ServerInfo_Combat,
+  ServerInfo_CommanderParty,
   ServerInfo_Counter,
   ServerInfo_Player,
   ServerInfo_Prompt,
+  ServerInfo_ResolveHistoryEntry,
+  ServerInfo_ResolveHistoryEntry_Kind,
 } from '@autotrice/sockatrice/generated';
 import { cloneWith } from '../../common';
 import type { LogDescriptor, LogEntry } from '../../types/gameLog';
@@ -54,6 +57,15 @@ export function invalidateSagaSacrifices(
   game.sagaSacrifices = game.sagaSacrifices.filter((offer) => offer.cardId !== cardId);
 }
 
+/** Plain copies of the server's stack entries. An unset resolver_player_id reads as -1 (or is missing). */
+export function stackOrderFrom(entries: readonly Enriched.StackOrderRef[]): Enriched.StackOrderRef[] {
+  return entries.map(({ playerId, cardId, resolverPlayerId }) => ({
+    playerId,
+    cardId,
+    ...(resolverPlayerId != null && resolverPlayerId >= 0 ? { resolverPlayerId } : {}),
+  }));
+}
+
 export function pushStackOrder(game: Enriched.GameEntry, playerId: number, cardId: number): void {
   const existing = (game.stackOrder ?? []).filter((entry) => entry.playerId !== playerId || entry.cardId !== cardId);
   existing.push({ playerId, cardId });
@@ -72,7 +84,6 @@ export function removeStackOrder(game: Enriched.GameEntry, playerId: number, car
   }
 }
 
-const MAX_HAND_SIZE = 7;
 const POISON_LETHAL_THRESHOLD = 10;
 const COMMANDER_DAMAGE_LETHAL_THRESHOLD = 21;
 const COMMANDER_DAMAGE_PREFIX = 'Cmdr dmg: ';
@@ -172,7 +183,7 @@ export function reconcileHandSizeAlert(game: Enriched.GameEntry, playerId: numbe
     return;
   }
   const hand = game.players[playerId]?.zones[ZoneName.HAND];
-  if (!hand || hand.cardCount <= MAX_HAND_SIZE) {
+  if (!hand || (game.handSizeAlert.limit != null && hand.cardCount <= game.handSizeAlert.limit)) {
     delete game.handSizeAlert;
   } else {
     game.handSizeAlert = { ...game.handSizeAlert, count: hand.cardCount };
@@ -300,6 +311,11 @@ export function resetCardState(
     color: '',
     annotation: keepAnnotations ? card.annotation : '',
     counterList: [],
+    // The server sends nothing for a card that left: a new object starts with no effects on it.
+    eotBuffs: '',
+    grantedKeywords: [],
+    goadedBy: [],
+    mustAttack: false,
   });
 }
 
@@ -324,6 +340,17 @@ export function parseDamage(attrValue: string): number {
   return Number.isFinite(n) && n > 0 ? n : 0;
 }
 
+/**
+ * How many triggers an offer stands for. ServerInfo_Card.offer_count comes only with a full state; in between the
+ * server says it at the end of the trigger's text (" x3", nothing for a single one).
+ */
+function offerCountFields(annotation: string): Pick<ServerInfo_Card, 'offerCount'> | undefined {
+  if (!/^Trigger:/i.test(annotation)) {
+    return undefined;
+  }
+  return { offerCount: Number(/ x(\d+)$/.exec(annotation)?.[1] ?? 1) };
+}
+
 export function cardAttrFields(attribute: CardAttribute, attrValue: string): Partial<ServerInfo_Card> | undefined {
   switch (attribute) {
     case CardAttribute.AttrTapped:
@@ -337,7 +364,7 @@ export function cardAttrFields(attribute: CardAttribute, attrValue: string): Par
     case CardAttribute.AttrPT:
       return { pt: attrValue };
     case CardAttribute.AttrAnnotation:
-      return { annotation: attrValue };
+      return { annotation: attrValue, ...offerCountFields(attrValue) };
     case CardAttribute.AttrDoesntUntap:
       return { doesntUntap: attrValue === '1' };
     case CardAttribute.AttrActiveFace:
@@ -392,7 +419,7 @@ export function buildTokenCard(data: Event_CreateToken): ServerInfo_Card {
   return create(ServerInfo_CardSchema, {
     id: cardId, name: cardName, x, y, faceDown,
     tapped: false, attacking: false, color, pt, annotation, destroyOnZoneChange,
-    doesntUntap: false, damage: 0, counterList: [],
+    doesntUntap: false, damage: 0, counterList: [], ...offerCountFields(annotation),
     attachPlayerId: -1, attachZone: '', attachCardId: -1, providerId: cardProviderId,
     ...(abilityToken ? { abilityToken, abilitySourceId, abilityIndex } : {}),
     // The server never sets these for a face-down token; drop them here too so none is ever kept.
@@ -539,6 +566,12 @@ export interface GameInfoUpdate {
   skipTurnPlayers?: number[];
   /** EXTRA-PHASES: additional queued startPhase numbers for the current turn; [] = none. */
   extraPhases?: number[];
+  /** null = a full-state sync without a Commander Party snapshot. */
+  commanderParty?: ServerInfo_CommanderParty | null;
+  /** The game-wide stack order, bottom to top; [] = none (a full-state sync carries it whenever there is a stack). */
+  stackOrder?: Enriched.StackOrderRef[];
+  /** The undoable resolve history, oldest first; [] = none (every full-state sync reports it). */
+  resolveHistory?: Enriched.ResolveHistoryEntry[];
 }
 
 export function gameInfoUpdateFrom(data: Event_GameStateChanged): GameInfoUpdate | null {
@@ -567,7 +600,7 @@ export function gameInfoUpdateFrom(data: Event_GameStateChanged): GameInfoUpdate
       cardName: data.lastResolveCardName,
       playerId: data.lastResolvePlayerId,
     };
-  } else if (data.playerList?.length > 0 && update.gameStarted === false) {
+  } else if (data.playerList?.length > 0) {
     update.lastResolve = null;
   }
   if (isFieldSet(data, field.combat) && data.combat) {
@@ -606,7 +639,49 @@ export function gameInfoUpdateFrom(data: Event_GameStateChanged): GameInfoUpdate
   if (data.extraPhases?.length > 0 || rulesStateSync) {
     update.extraPhases = [...(data.extraPhases ?? [])];
   }
+  if (data.resolveHistory?.length > 0 || data.playerList?.length > 0) {
+    // A full-state sync lists the players; absent resolve_history there means the history is empty.
+    update.resolveHistory = resolveHistoryFrom(data.resolveHistory ?? []);
+  }
+  if (isFieldSet(data, field.commanderParty) && data.commanderParty) {
+    update.commanderParty = data.commanderParty;
+  } else if (data.playerList?.length > 0) {
+    // A full-state sync lists the players; absent commander_party there means the game has none.
+    update.commanderParty = null;
+  }
+  if (data.stackOrder?.length > 0) {
+    update.stackOrder = stackOrderFrom(data.stackOrder);
+  } else if (data.playerList?.length > 0) {
+    update.stackOrder = [];
+  }
   return Object.keys(update).length > 0 ? update : null;
+}
+
+const RESOLVE_HISTORY_KINDS: Record<ServerInfo_ResolveHistoryEntry_Kind, Enriched.ResolveHistoryEntry['kind']> = {
+  [ServerInfo_ResolveHistoryEntry_Kind.SPELL]: 'spell',
+  [ServerInfo_ResolveHistoryEntry_Kind.COMBAT_DAMAGE]: 'combatDamage',
+  [ServerInfo_ResolveHistoryEntry_Kind.STATE_BASED]: 'stateBased',
+  [ServerInfo_ResolveHistoryEntry_Kind.ACTION]: 'action',
+  [ServerInfo_ResolveHistoryEntry_Kind.STEP]: 'step',
+};
+
+/** Plain copies of the server's resolve-history entries, order kept (oldest first). */
+export function resolveHistoryFrom(entries: readonly ServerInfo_ResolveHistoryEntry[]): Enriched.ResolveHistoryEntry[] {
+  return entries.map((entry) => ({
+    id: entry.id,
+    label: entry.label,
+    kind: RESOLVE_HISTORY_KINDS[entry.kind] ?? 'spell',
+    controllerPlayerId: entry.controllerPlayerId,
+    ...(entry.resolvedByPlayerId >= 0 ? { resolvedByPlayerId: entry.resolvedByPlayerId } : {}),
+    turn: entry.turn,
+    phase: entry.phase,
+    activePlayerId: entry.activePlayerId,
+    groupId: entry.groupId,
+    groupSize: entry.groupSize,
+    isStep: entry.isStep || entry.kind === ServerInfo_ResolveHistoryEntry_Kind.STEP,
+    cardName: entry.cardName || undefined,
+    cardProviderId: entry.cardProviderId || undefined,
+  }));
 }
 
 /** The server sends an empty combat with nothing confirmed to say "no combat". */

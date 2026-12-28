@@ -24,7 +24,7 @@ const cases = [
     useFlow: (onDone: () => void) => {
       const flow = useEditUser(onDone);
       return { ...flow, submit: () => flow.submit({
-        realName: 'Alice', email: 'alice@example.com', country: 'US', passwordCheck: '',
+        email: 'alice@example.com', country: 'US', passwordCheck: '',
       }) };
     },
     callbacks: (client: WebClient) => {

@@ -92,7 +92,7 @@ const MYTHIC_RATE: Record<BoosterKind, number> = { play: 1 / 7, draft: 1 / 8 };
 /** Non-foil wildcard slot of a Play Booster. */
 const WILDCARD: Weights = { common: 0.5, uncommon: 0.33, rare: 0.14, mythic: 0.03 };
 /** Foil slot (Play Booster foil wildcard, Draft Booster foil that replaces a common). */
-const FOIL: Weights = { common: 0.6, uncommon: 0.3, rare: 0.085, mythic: 0.015 };
+export const FOIL: Weights = { common: 0.6, uncommon: 0.3, rare: 0.085, mythic: 0.015 };
 /** Share of Draft Boosters with a foil in place of a common. */
 const DRAFT_FOIL_RATE = 1 / 3;
 /** Play Booster slot 7 is a common or, sometimes, an uncommon. */

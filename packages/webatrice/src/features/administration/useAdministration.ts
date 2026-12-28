@@ -68,7 +68,7 @@ export function useAdministration(): Administration {
   const describeFailure = useCommandFailureMessage();
   const { isAdmin } = useUserCapabilities();
   const supportsServerIcon = useAppSelector(server.Selectors.getSupportsServerIcon);
-  const { serverSrc: serverIconSrc } = useAppIcon();
+  const serverIconSrc = useAppIcon();
   const [locked, setLocked] = useAdminLock();
   const [shutdownDialogOpen, setShutdownDialogOpen] = useState(false);
   const [notice, setNotice] = useState<AlertDialogNotice | null>(null);

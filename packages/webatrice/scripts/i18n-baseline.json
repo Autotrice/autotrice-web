@@ -2,7 +2,7 @@
   "version": 1,
   "locales": {
     "de": {
-      "count": 309,
+      "count": 308,
       "keys": [
         "AccountActivationDialog.subtitle1",
         "AccountActivationDialog.subtitle2",
@@ -271,7 +271,6 @@
         "Common.label.password",
         "Common.label.passwordAgain",
         "Common.label.port",
-        "Common.label.realName",
         "Common.label.saveChanges",
         "Common.label.token",
         "Common.label.username",
@@ -316,7 +315,7 @@
       ]
     },
     "en_US": {
-      "count": 309,
+      "count": 308,
       "keys": [
         "AccountActivationDialog.subtitle1",
         "AccountActivationDialog.subtitle2",
@@ -585,7 +584,6 @@
         "Common.label.password",
         "Common.label.passwordAgain",
         "Common.label.port",
-        "Common.label.realName",
         "Common.label.saveChanges",
         "Common.label.token",
         "Common.label.username",
@@ -630,7 +628,7 @@
       ]
     },
     "es": {
-      "count": 309,
+      "count": 308,
       "keys": [
         "AccountActivationDialog.subtitle1",
         "AccountActivationDialog.subtitle2",
@@ -899,7 +897,6 @@
         "Common.label.password",
         "Common.label.passwordAgain",
         "Common.label.port",
-        "Common.label.realName",
         "Common.label.saveChanges",
         "Common.label.token",
         "Common.label.username",
@@ -944,7 +941,7 @@
       ]
     },
     "fi": {
-      "count": 309,
+      "count": 308,
       "keys": [
         "AccountActivationDialog.subtitle1",
         "AccountActivationDialog.subtitle2",
@@ -1213,7 +1210,6 @@
         "Common.label.password",
         "Common.label.passwordAgain",
         "Common.label.port",
-        "Common.label.realName",
         "Common.label.saveChanges",
         "Common.label.token",
         "Common.label.username",
@@ -1258,7 +1254,7 @@
       ]
     },
     "fr": {
-      "count": 309,
+      "count": 308,
       "keys": [
         "AccountActivationDialog.subtitle1",
         "AccountActivationDialog.subtitle2",
@@ -1527,7 +1523,6 @@
         "Common.label.password",
         "Common.label.passwordAgain",
         "Common.label.port",
-        "Common.label.realName",
         "Common.label.saveChanges",
         "Common.label.token",
         "Common.label.username",
@@ -1572,7 +1567,7 @@
       ]
     },
     "it": {
-      "count": 309,
+      "count": 308,
       "keys": [
         "AccountActivationDialog.subtitle1",
         "AccountActivationDialog.subtitle2",
@@ -1841,7 +1836,6 @@
         "Common.label.password",
         "Common.label.passwordAgain",
         "Common.label.port",
-        "Common.label.realName",
         "Common.label.saveChanges",
         "Common.label.token",
         "Common.label.username",
@@ -1886,7 +1880,7 @@
       ]
     },
     "nl": {
-      "count": 309,
+      "count": 308,
       "keys": [
         "AccountActivationDialog.subtitle1",
         "AccountActivationDialog.subtitle2",
@@ -2155,7 +2149,6 @@
         "Common.label.password",
         "Common.label.passwordAgain",
         "Common.label.port",
-        "Common.label.realName",
         "Common.label.saveChanges",
         "Common.label.token",
         "Common.label.username",
@@ -2200,7 +2193,7 @@
       ]
     },
     "pl": {
-      "count": 309,
+      "count": 308,
       "keys": [
         "AccountActivationDialog.subtitle1",
         "AccountActivationDialog.subtitle2",
@@ -2469,7 +2462,6 @@
         "Common.label.password",
         "Common.label.passwordAgain",
         "Common.label.port",
-        "Common.label.realName",
         "Common.label.saveChanges",
         "Common.label.token",
         "Common.label.username",
@@ -2514,7 +2506,7 @@
       ]
     },
     "pt_BR": {
-      "count": 309,
+      "count": 308,
       "keys": [
         "AccountActivationDialog.subtitle1",
         "AccountActivationDialog.subtitle2",
@@ -2783,7 +2775,6 @@
         "Common.label.password",
         "Common.label.passwordAgain",
         "Common.label.port",
-        "Common.label.realName",
         "Common.label.saveChanges",
         "Common.label.token",
         "Common.label.username",
@@ -2828,7 +2819,7 @@
       ]
     },
     "ru": {
-      "count": 309,
+      "count": 308,
       "keys": [
         "AccountActivationDialog.subtitle1",
         "AccountActivationDialog.subtitle2",
@@ -3097,7 +3088,6 @@
         "Common.label.password",
         "Common.label.passwordAgain",
         "Common.label.port",
-        "Common.label.realName",
         "Common.label.saveChanges",
         "Common.label.token",
         "Common.label.username",
@@ -3142,7 +3132,7 @@
       ]
     },
     "tok": {
-      "count": 309,
+      "count": 308,
       "keys": [
         "AccountActivationDialog.subtitle1",
         "AccountActivationDialog.subtitle2",
@@ -3411,7 +3401,6 @@
         "Common.label.password",
         "Common.label.passwordAgain",
         "Common.label.port",
-        "Common.label.realName",
         "Common.label.saveChanges",
         "Common.label.token",
         "Common.label.username",
@@ -3456,7 +3445,7 @@
       ]
     },
     "yue": {
-      "count": 309,
+      "count": 308,
       "keys": [
         "AccountActivationDialog.subtitle1",
         "AccountActivationDialog.subtitle2",
@@ -3725,7 +3714,6 @@
         "Common.label.password",
         "Common.label.passwordAgain",
         "Common.label.port",
-        "Common.label.realName",
         "Common.label.saveChanges",
         "Common.label.token",
         "Common.label.username",

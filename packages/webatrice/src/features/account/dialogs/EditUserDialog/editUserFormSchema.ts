@@ -18,7 +18,6 @@ export const buildEditUserFormSchema = (t: TFunction, context: EditUserSchemaCon
     .object({
       email: z.string().trim().max(MAX_NAME_LENGTH, tooLong),
       country: z.string(),
-      realName: z.string().trim().max(MAX_NAME_LENGTH, tooLong),
       passwordCheck: z.string().max(MAX_NAME_LENGTH, tooLong),
     })
     .refine((data) => !needsPasswordCheck(data.email, context) || data.passwordCheck.length > 0, {

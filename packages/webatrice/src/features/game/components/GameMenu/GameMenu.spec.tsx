@@ -78,7 +78,9 @@ describe('GameMenu', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /GameMenu.button/ }));
     fireEvent.click(item('nextTurn'));
-    expect(webClient.request.game.nextTurn).toHaveBeenCalledWith(1);
+    expect(webClient.request.game.nextTurn).toHaveBeenCalledWith(
+      1, undefined, expect.objectContaining({ onError: expect.any(Function) }),
+    );
   });
 
   it('lets a participant off turn pass or reverse the turn, but not change the phase', () => {

@@ -45,8 +45,8 @@ describe('ShortcutsTab', () => {
     expect(within(section('gamePlayerCounters')).getByText(action['game.incManaCounterW'])).toBeInTheDocument();
     expect(within(section('gamePowerToughness')).getByText(action['game.flowP'])).toBeInTheDocument();
     expect(within(section('gamePhases')).getByText(action['game.setPhase10'])).toBeInTheDocument();
-    const tapRow = within(section('gamePlayingArea')).getByText(action['game.tapCard']).closest('div')!.parentElement!;
-    expect(within(tapRow).getByText('ShortcutsTab.noBinding')).toBeInTheDocument();
+    const unboundRow = within(section('gamePlayingArea')).getByText(action['game.playCard']).closest('div')!.parentElement!;
+    expect(within(unboundRow).getByText('ShortcutsTab.noBinding')).toBeInTheDocument();
   });
 
   it('collapses a group from its focusable header button, and every row edits from a focusable button', () => {

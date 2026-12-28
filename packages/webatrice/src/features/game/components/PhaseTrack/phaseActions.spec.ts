@@ -1,6 +1,6 @@
 import { Phase } from '@autotrice/data';
 
-import { nextPhase, nextPhaseActionPlan, previousPhase } from './phaseActions';
+import { nextPhase, nextPhaseActionPlan, previousPhase, serverRunsTurnStart } from './phaseActions';
 
 describe('phaseActions', () => {
   it.each([
@@ -28,5 +28,13 @@ describe('phaseActions', () => {
     [Phase.EndCleanup, 'nextTurn', 'untapAll'],
   ] as const)('plans next phase with action from %i', (current, advance, then) => {
     expect(nextPhaseActionPlan(current)).toEqual({ advance, then });
+  });
+});
+
+describe('serverRunsTurnStart', () => {
+  it('reads rules capability bit 11', () => {
+    expect(serverRunsTurnStart(undefined)).toBe(false);
+    expect(serverRunsTurnStart(1n << 10n)).toBe(false);
+    expect(serverRunsTurnStart((1n << 11n) | 1n)).toBe(true);
   });
 });

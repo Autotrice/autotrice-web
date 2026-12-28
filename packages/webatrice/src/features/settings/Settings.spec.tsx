@@ -29,7 +29,8 @@ async function confirmRestore(button: HTMLElement) {
   });
 }
 
-describe('Settings', () => {
+// Each test renders the whole Settings page; on a loaded CI runner one can pass 15 s (one took 20.5 s), hence the longer limit.
+describe('Settings', { timeout: 40_000 }, () => {
   beforeEach(() => {
     settingsStore.reset();
   });
@@ -47,6 +48,7 @@ describe('Settings', () => {
       'Settings.section.chat',
       'Settings.section.sound',
       'Settings.section.shortcuts',
+      'Settings.section.about',
     ]);
     expect(items[0]).toHaveAttribute('aria-current', 'location');
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
@@ -58,6 +60,7 @@ describe('Settings', () => {
       'Settings.section.chat',
       'Settings.section.sound',
       'Settings.section.shortcuts',
+      'Settings.section.about',
     ]);
   });
 
@@ -122,6 +125,24 @@ describe('Settings', () => {
 
     expect(toggle).not.toBeChecked();
     expect(getPreferencesSnapshot().closeEmptyCardView).toBe(false);
+  });
+
+  it('offers every card pop-out mode, left-click first and by default, and saves the pick (#711)', async () => {
+    await renderSettings();
+
+    const select = screen.getByLabelText(/SettingsUserInterface\.radialActivationMode\.label/) as HTMLSelectElement;
+    expect(within(select).getAllByRole('option').map((o) => o.getAttribute('value'))).toEqual([
+      'leftClick', 'rightDrag', 'middleDrag', 'off',
+    ]);
+    expect(select.value).toBe('leftClick');
+
+    for (const mode of ['rightDrag', 'middleDrag', 'off', 'leftClick'] as const) {
+      await act(async () => {
+        fireEvent.change(select, { target: { value: mode } });
+      });
+      expect(getPreferencesSnapshot().radialActivationMode).toBe(mode);
+      expect((await getSettings()).radialActivationMode).toBe(mode);
+    }
   });
 
   it('toggles automatic cost payment and saves it', async () => {
@@ -196,6 +217,7 @@ describe('Settings', () => {
       combatAnimation: true,
       stackAnimation: true,
       screenAnimation: true,
+      designationAnimation: true,
     });
   });
 
@@ -203,7 +225,7 @@ describe('Settings', () => {
     await renderSettings();
     const switches = () => [
       'tapAnimation', 'arrowDrawAnimation', 'lifeCounterAnimations', 'battlefieldFlash', 'zoneChangeAnimation', 'combatAnimation',
-      'stackAnimation', 'screenAnimation',
+      'stackAnimation', 'screenAnimation', 'designationAnimation',
     ]
       .map((key) => screen.getByRole('switch', { name: new RegExp(`SettingsUserInterface\\.${key}\\.label`) }));
 
@@ -422,7 +444,6 @@ describe('Settings', () => {
     expect(groups).toEqual([
       'SettingsAppearance.group.theme',
       'PlaymatSettings.title',
-      'SettingsAppearance.group.appIcon',
       'SettingsAppearance.group.zoneBackgrounds',
       'SettingsAppearance.group.menus',
       'SettingsAppearance.group.cardPrintings',

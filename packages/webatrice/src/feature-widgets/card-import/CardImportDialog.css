@@ -1,4 +1,5 @@
-.dialog-title {
+/* Scoped: an unscoped .dialog-title reached every MUI dialog title (#629). */
+.CardImportDialog .dialog-title {
   display: flex;
   justify-content: space-between;
   align-items: center;

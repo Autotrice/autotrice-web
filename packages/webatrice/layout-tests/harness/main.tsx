@@ -1,13 +1,13 @@
 import '../../src/polyfills';
 
-import { Suspense, useEffect } from 'react';
+import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import { create } from '@bufbuild/protobuf';
 import { rooms } from '@autotrice/data';
 import { Event_RoomSaySchema } from '@autotrice/sockatrice/generated';
 import { createRoot } from 'react-dom/client';
 import { StyledEngineProvider } from '@mui/material/styles';
 
-import { DatatriceProvider, WebClientProvider } from '@autotrice/data/react';
+import { DatatriceProvider, useWebClient, WebClientProvider } from '@autotrice/data/react';
 import { makeUser } from '@autotrice/data/testing';
 import { extensions, useAppDispatch } from '@app/store';
 import { AppThemeProvider } from '@app/components';
@@ -17,6 +17,7 @@ import AppShell from '../../src/AppShell';
 import { connected31State, connectedWithRoomsState } from '../../src/__test-utils__/storeFixtures';
 import { buildLayoutGame } from './fixture';
 import { applyCombatFixture, type CombatMode } from './combatFixture';
+import { installFakeRulesServer } from './fakeRulesServer';
 import { setCachedDraft } from '../../src/features/decks/deckEditorCache';
 
 import '../../src/i18n';
@@ -31,10 +32,12 @@ const railParam = query.get('rail');
 const rail = railParam === '1' ? 1 : railParam === '2' ? 2 : undefined;
 const counters = query.get('counters') === '1';
 const combatParam = query.get('combat');
-const combatMode: CombatMode | undefined = combatParam === 'attack' || combatParam === 'block' ? combatParam : undefined;
+const combatMode: CombatMode | undefined = combatParam === 'attack' || combatParam === 'block' || combatParam === 'unblocked'
+  ? combatParam : undefined;
 const sick = query.get('sick') === '1';
 const graveParam = query.get('grave');
 const handParam = query.get('hand');
+const cardSupport = query.get('support') === '1';
 const chatPeers = ['mainman879', 'Bobby4261789', 'Jsiggy54', 'GolbogDoomslay'];
 
 Object.defineProperty(window, 'onbeforeunload', { configurable: true, get: () => null, set: () => undefined });
@@ -49,7 +52,16 @@ const built = buildLayoutGame({
   players, spectator, commander: commander || rail != null, stack, rail, counters, sick,
   grave: graveParam ? Number(graveParam) : undefined,
   hand: handParam ? Number(handParam) : undefined,
+  cardSupport,
+  dmgSources: query.get('dmgsources') ? Number(query.get('dmgsources')) : undefined, // PREVIEW ONLY
+  mana: query.get('mana') === '1', // PREVIEW ONLY
+  counterDemo: query.get('counters') === 'demo', // PREVIEW ONLY
+  scenario: query.get('typical') === '1' ? 'typical' : query.get('early') === '1' ? 'early' : undefined, // PREVIEW ONLY
 });
+// manual=1: card automation off, so mana choices are the client's own.
+if (query.get('manual') === '1') {
+  built.info = { ...built.info, automateCardEffects: false };
+}
 const combatGame = combatMode && !spectator ? applyCombatFixture(built, combatMode) : built;
 // lobby=1: the same seats before the game starts, so the route shows the pre-game lobby instead of the board.
 const game = query.get('lobby') === '1'
@@ -102,6 +114,13 @@ window.layoutHarness = {
   say: () => undefined,
 };
 
+/** With support=1, puts the fake rules server behind the client's game commands before anything on the board can send one. */
+function WithRulesServer({ children }: { children: ReactNode }) {
+  const client = useWebClient();
+  useState(() => (cardSupport ? installFakeRulesServer(client) : null));
+  return children;
+}
+
 function RoomActions() {
   const dispatch = useAppDispatch();
   useEffect(() => {
@@ -115,14 +134,16 @@ function RoomActions() {
 createRoot(document.getElementById('root')!).render(
   <DatatriceProvider extensions={extensions} preloadedState={state as never} additionalMiddleware={[keepSession as never]}>
     <WebClientProvider config={CLIENT_CONFIG} options={CLIENT_OPTIONS}>
-      <StyledEngineProvider injectFirst>
-        <AppThemeProvider>
-          <Suspense fallback="loading">
-            <RoomActions />
-            <AppShell />
-          </Suspense>
-        </AppThemeProvider>
-      </StyledEngineProvider>
+      <WithRulesServer>
+        <StyledEngineProvider injectFirst>
+          <AppThemeProvider>
+            <Suspense fallback="loading">
+              <RoomActions />
+              <AppShell />
+            </Suspense>
+          </AppThemeProvider>
+        </StyledEngineProvider>
+      </WithRulesServer>
     </WebClientProvider>
   </DatatriceProvider>,
 );

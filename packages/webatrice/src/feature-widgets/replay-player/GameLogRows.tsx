@@ -85,6 +85,7 @@ const GameLogRowContent = memo(function GameLogRowContent({
             seg.kind === 'card' ? (
               <span
                 key={si}
+                data-testid="log-card-segment"
                 className={SEGMENT_CLASS.card}
                 onMouseEnter={() => onCardHover?.({ name: seg.text })}
                 onMouseLeave={() => onCardHover?.(null)}

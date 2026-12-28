@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 
 import { CardPreviewProvider, createCardPreviewStore } from '../../components/ui/CardPreviewContext';
 import { ZoneCardCell, type PilePlace } from './ZoneCardCell';
-import { ZoneCardGroups } from './ZoneCardGroups';
+import { ZoneCardGroups, zoneCardColumns, zoneCardGapPx } from './ZoneCardGroups';
 import { placeholderMeta, type CardGroup, type EnrichedCard } from './zoneViewSort';
 
 const card = (id: string, name: string) => ({ handCard: { id, name, scryfallId: '' }, meta: placeholderMeta(name) });
@@ -86,5 +86,16 @@ describe('ZoneCardCell', () => {
     expect(actions.openBigPreview).toHaveBeenCalledWith({ name: 'Bears', scryfallId: 'abc' });
     fireEvent.mouseUp(window, { button: 1 });
     expect(actions.closeBigPreview).toHaveBeenCalledTimes(1);
+  });
+});
+
+// #629: zone views and reveals open wide enough for this many cards side by side.
+describe('zoneCardColumns', () => {
+  it('counts a pile per non-empty group in pile view, else the row of the largest group', () => {
+    expect(zoneCardColumns([3, 1, 0, 5], true)).toBe(3);
+    expect(zoneCardColumns([3, 1, 0, 5], false)).toBe(5);
+    expect(zoneCardColumns([], false)).toBe(0);
+    expect(zoneCardGapPx(true)).toBe(12);
+    expect(zoneCardGapPx(false)).toBe(8);
   });
 });

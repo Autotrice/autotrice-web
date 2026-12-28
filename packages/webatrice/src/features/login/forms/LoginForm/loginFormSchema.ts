@@ -8,6 +8,8 @@ export const buildLoginFormSchema = (t: TFunction) =>
     password: z.string(),
     remember: z.boolean(),
     autoConnect: z.boolean(),
+    /** Set by "Play as guest": log in with no password, and leave the saved credentials alone. */
+    guest: z.boolean().optional(),
     selectedHost: z.custom<HostDTO>((v) => v !== undefined && v !== null, {
       message: t('Common.validation.required'),
     }),

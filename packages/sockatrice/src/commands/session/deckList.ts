@@ -1,9 +1,15 @@
 import { create } from '@bufbuild/protobuf';
 import { WebClient } from '../../WebClient';
+import { localDeckList } from './localDecks';
 
 import { Command_DeckList_ext, Command_DeckListSchema, Response_DeckList_ext } from '../../generated';
 
 export function deckList(): void {
+  const local = WebClient.instance.localDecks;
+  if (local) {
+    void localDeckList(local);
+    return;
+  }
   WebClient.instance.protobuf.sendSessionCommand(Command_DeckList_ext, create(Command_DeckListSchema), {
     responseExt: Response_DeckList_ext,
     onSuccess: (response) => {

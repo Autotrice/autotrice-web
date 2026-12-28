@@ -151,6 +151,7 @@ describe('game', () => {
         number: 1,
         cards: expect.arrayContaining([expect.objectContaining({ id: 200, name: 'Mountain' })]),
       }),
+      undefined,
     );
   });
 
@@ -231,8 +232,8 @@ describe('game', () => {
         targetZone: 'table',
         x: 100,
       }),
-      // isUndoDraw — false without a Context_UndoDraw on the surrounding GameEventContext.
-      false,
+      // No GameEventContext flags: no undo draw, no mulligan.
+      undefined,
     );
   });
 
@@ -275,6 +276,34 @@ describe('game', () => {
       1,
       expect.objectContaining({ counterId: 1, value: 17 }),
     );
+  });
+
+  it('combat declarations and rewind votes reach the wire, with and without command options', () => {
+    connectAndLogin();
+    joinGame(42);
+    setupGameState(42);
+    const onSuccess = vi.fn();
+
+    GameCommands.declareAttacker(42, { cardId: 4, defenderPlayerId: 2, defenderCardId: -1 });
+    expect(findLastGameCommand(Data.Command_DeclareAttacker_ext).value).toMatchObject({ cardId: 4, defenderPlayerId: 2 });
+    GameCommands.declareAttacker(42, { cardId: 6, defenderPlayerId: 2, defenderCardId: -1, force: true }, { onSuccess });
+    expect(findLastGameCommand(Data.Command_DeclareAttacker_ext).value).toMatchObject({ cardId: 6, force: true });
+
+    GameCommands.declareBlocker(42, { cardId: 5, attackerPlayerId: 1, attackerCardId: 4 });
+    expect(findLastGameCommand(Data.Command_DeclareBlocker_ext).value).toMatchObject({ cardId: 5, attackerCardId: 4 });
+    GameCommands.declareBlocker(42, { cardId: 7, attackerPlayerId: 1, attackerCardId: 4, force: true }, { onSuccess });
+    expect(findLastGameCommand(Data.Command_DeclareBlocker_ext).value).toMatchObject({ cardId: 7, force: true });
+
+    GameCommands.confirmCombat(42, { step: Data.Command_ConfirmCombat_Step.BLOCKERS });
+    expect(findLastGameCommand(Data.Command_ConfirmCombat_ext).value.step).toBe(Data.Command_ConfirmCombat_Step.BLOCKERS);
+    GameCommands.confirmCombat(42, { step: Data.Command_ConfirmCombat_Step.ATTACKERS, unconfirm: true }, { onSuccess });
+    expect(findLastGameCommand(Data.Command_ConfirmCombat_ext).value).toMatchObject({
+      step: Data.Command_ConfirmCombat_Step.ATTACKERS,
+      unconfirm: true,
+    });
+
+    GameCommands.rewindVote(42, Data.Command_RewindVote_Vote.DENY);
+    expect(findLastGameCommand(Data.Command_RewindVote_ext).value.vote).toBe(Data.Command_RewindVote_Vote.DENY);
   });
 
   it('active turn: draw, play, tap, counter, target, end turn', () => {
@@ -390,7 +419,7 @@ describe('game', () => {
       ext: Data.Event_SetActivePlayer_ext,
       value: create(Data.Event_SetActivePlayerSchema, { activePlayerId: 2 }),
     }));
-    expect(getMockResponse().game.activePlayerSet).toHaveBeenCalledWith(42, 2);
+    expect(getMockResponse().game.activePlayerSet).toHaveBeenCalledWith(42, 2, undefined);
 
     deliverMessage(buildGameEventMessage({
       gameId: 42,
@@ -580,7 +609,7 @@ describe('game', () => {
       value: create(Data.Event_ShuffleSchema, { zoneName: 'deck' }),
     }));
     expect(getMockResponse().game.zoneShuffled).toHaveBeenCalledWith(
-      42, 1, expect.objectContaining({ zoneName: 'deck' }),
+      42, 1, expect.objectContaining({ zoneName: 'deck' }), undefined,
     );
 
     GameCommands.rollDie(42, { sides: 20 });
@@ -825,6 +854,7 @@ describe('game', () => {
       99,
       1,
       expect.objectContaining({ number: 2 }),
+      undefined,
     );
 
     GameCommands.gameSay(99, { message: 'good luck!' });
@@ -858,7 +888,8 @@ describe('game', () => {
       99,
       1,
       expect.objectContaining({ targetZone: 'grave' }),
-      false,
+      // No GameEventContext flags: no undo draw, no mulligan.
+      undefined,
     );
 
     GameCommands.concede(99);

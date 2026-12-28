@@ -38,7 +38,9 @@ import {
   Event_GameLogNotice_ext,
   Event_CombatChanged_ext,
   Event_EffectsChanged_ext,
+  Event_CardEffectsChanged_ext,
   Event_StackChanged_ext,
+  Event_ResolveHistoryChanged_ext,
   Event_DrawOffer_ext,
   Event_MatchScore_ext,
   Event_PrereleasePairings_ext,
@@ -48,6 +50,9 @@ import {
   Event_DraftState_ext,
   Event_PromptRequest_ext,
   Event_PromptClosed_ext,
+  Event_RewindRequested_ext,
+  Event_RewindApprovalAsked_ext,
+  Event_RewindResolved_ext,
 } from '../../generated';
 
 import type { GameEventMeta } from '../../types/WebSocketConfig';
@@ -68,10 +73,13 @@ import { gameHostChanged } from './gameHostChanged';
 import { gameLogNotice } from './gameLogNotice';
 import { combatChanged } from './combatChanged';
 import { effectsChanged } from './effectsChanged';
+import { cardEffectsChanged } from './cardEffectsChanged';
 import { stackChanged } from './stackChanged';
+import { resolveHistoryChanged } from './resolveHistoryChanged';
 import { drawOffer, matchScore, prereleasePairings, prereleaseStandings, prereleaseTradingWindow } from './prereleaseEvents';
 import { draftStarted, draftState } from './draftEvents';
 import { promptClosed } from './promptClosed';
+import { rewindApprovalAsked, rewindRequested, rewindResolved } from './rewindEvents';
 import { promptRequest } from './promptRequest';
 import { gameSay } from './gameSay';
 import { gameStateChanged } from './gameStateChanged';
@@ -137,7 +145,9 @@ export const GameEvents: GameExtensionRegistry = [
   makeGameEntry(Event_GameLogNotice_ext, gameLogNotice),
   makeGameEntry(Event_CombatChanged_ext, combatChanged),
   makeGameEntry(Event_EffectsChanged_ext, effectsChanged),
+  makeGameEntry(Event_CardEffectsChanged_ext, cardEffectsChanged),
   makeGameEntry(Event_StackChanged_ext, stackChanged),
+  makeGameEntry(Event_ResolveHistoryChanged_ext, resolveHistoryChanged),
   makeGameEntry(Event_PrereleasePairings_ext, prereleasePairings),
   makeGameEntry(Event_PrereleaseStandings_ext, prereleaseStandings),
   makeGameEntry(Event_PrereleaseTradingWindow_ext, prereleaseTradingWindow),
@@ -147,4 +157,7 @@ export const GameEvents: GameExtensionRegistry = [
   makeGameEntry(Event_MatchScore_ext, matchScore),
   makeGameEntry(Event_PromptRequest_ext, promptRequest),
   makeGameEntry(Event_PromptClosed_ext, promptClosed),
+  makeGameEntry(Event_RewindRequested_ext, rewindRequested),
+  makeGameEntry(Event_RewindApprovalAsked_ext, rewindApprovalAsked),
+  makeGameEntry(Event_RewindResolved_ext, rewindResolved),
 ];

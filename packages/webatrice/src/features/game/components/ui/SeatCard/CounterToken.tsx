@@ -111,7 +111,8 @@ export const CounterOverflow = memo(function CounterOverflow({
   const label = t('SeatCard.moreCounters', { count: hidden });
   const onKeyDown = (e: KeyboardEvent) => {
     e.stopPropagation();
-    if (e.key === 'Escape') {
+    if (e.key === 'Escape' && open) {
+      e.preventDefault();
       setOpen(false);
     }
   };

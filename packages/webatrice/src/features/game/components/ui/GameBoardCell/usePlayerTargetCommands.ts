@@ -65,6 +65,9 @@ export function useTargetCommandsFor(gameId: number | undefined): TargetCommands
           game.attachCard(id, { startZone: ZoneName.TABLE, cardId: sourceCardId } as AttachCardParams, judgeTarget(playerId));
         },
         createArrow,
+        deleteArrow: (arrowId) => {
+          game.deleteArrow(id, { arrowId });
+        },
         playAndCreateArrow: (handCardId, target, color) => {
           const card = zone(ZoneName.HAND)?.byId[handCardId];
           if (!card) {

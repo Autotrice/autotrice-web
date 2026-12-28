@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { CardSupport } from '@autotrice/sockatrice';
 
-import { clientRuleFor, configureClientRules, resetClientRules } from './clientCardRules';
+import { clientRuleFor, configureClientRules, isCardSupportedByServer, resetClientRules } from './clientCardRules';
 
 const RULE = { id: 'rule' };
 const support = (status: CardSupport['status']): CardSupport => ({
@@ -37,11 +37,27 @@ describe('clientRuleFor', () => {
   });
 
   it('returns the rule when automation is on and the server does not cover the card', async () => {
-    const query = vi.fn().mockResolvedValue(support('partial'));
+    const query = vi.fn().mockResolvedValue(support('manual'));
     configureClientRules({ gameId: 1, automateCardEffects: true, query });
     clientRuleFor('Swan Song', 'swan_song', RULE);
     await flush();
     expect(clientRuleFor('Swan Song', 'swan_song', RULE)).toBe(RULE);
+  });
+
+  it('treats a partial card as server-supported (the server still runs its effects)', async () => {
+    const query = vi.fn().mockResolvedValue(support('partial'));
+    configureClientRules({ gameId: 1, automateCardEffects: true, query });
+    clientRuleFor('Swan Song', 'swan_song', RULE);
+    await flush();
+    expect(clientRuleFor('Swan Song', 'swan_song', RULE)).toBeUndefined();
+  });
+
+  it('isCardSupportedByServer is true for automated and partial only', () => {
+    expect(isCardSupportedByServer(support('automated'))).toBe(true);
+    expect(isCardSupportedByServer(support('partial'))).toBe(true);
+    expect(isCardSupportedByServer(support('manual'))).toBe(false);
+    expect(isCardSupportedByServer(support('no_script'))).toBe(false);
+    expect(isCardSupportedByServer(null)).toBe(false);
   });
 
   it('keeps the rule when the server cannot be asked or the query fails', async () => {

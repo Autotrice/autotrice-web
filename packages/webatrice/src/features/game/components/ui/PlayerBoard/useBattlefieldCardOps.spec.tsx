@@ -10,6 +10,10 @@ import type {
   PlayerZoneCommands,
 } from './playerBoard.types';
 import { useBattlefieldCardOps, type UseBattlefieldCardOpsArgs } from './useBattlefieldCardOps';
+import { MAX_TOKEN_COUNT, takeTokenBudget } from '../../../hooks/dialogs/tokenSendBudget';
+
+const notice = vi.hoisted(() => vi.fn());
+vi.mock('../../../hooks/dialogs/useTokenShortfallNotice', () => ({ useTokenShortfallNotice: () => notice }));
 
 const bf = (id: string, extra: Partial<BattlefieldCardViewModel> = {}): BattlefieldCardViewModel => ({
   id,
@@ -43,6 +47,7 @@ const battlefield = (...ids: string[]): SeatSelection => ({ zone: 'battlefield',
 
 function setup(args: Partial<UseBattlefieldCardOpsArgs> = {}) {
   const props: UseBattlefieldCardOpsArgs = {
+    playerId: 1,
     cards: BOARD,
     selection: battlefield('10', '11'),
     setSelection: vi.fn(),
@@ -93,6 +98,43 @@ describe('useBattlefieldCardOps', () => {
       [[11], true], [[10], false],
       [[12], true],
     ]);
+  });
+
+  it('taps only the untapped targets without asking for their mana', () => {
+    const onTapCards = vi.fn(() => ['11', '12']);
+    const { ops, props } = setup({ onTapCards });
+    ops.forCard('11')!.tapWithoutMana();
+    expect(vi.mocked(props.cardCommands.setTapped).mock.calls).toEqual([[[11], true]]);
+    expect(onTapCards).not.toHaveBeenCalled();
+  });
+
+  describe('with another player\'s card attached here that has the id of an own card', () => {
+    const theirs = bf('12', { ownerPlayerId: 2, name: 'Their Aura' });
+    const cards = [...BOARD, theirs];
+
+    it('never moves or taps the own card for theirs', () => {
+      const { ops, props } = setup({ cards, selection: battlefield('10', '2:12') });
+      ops.forCard('2:12')!.move({ zone: ZoneName.GRAVE });
+      ops.forSelection()!.toggleTapped();
+      expect(vi.mocked(props.zoneCommands.moveCards).mock.calls).toEqual([
+        [ZoneName.TABLE, [10], { zone: ZoneName.GRAVE, reversed: false }],
+      ]);
+      expect(vi.mocked(props.cardCommands.setTapped).mock.calls).toEqual([[[10], false]]);
+    });
+
+    it('clones their card, and draws an arrow from it as theirs', () => {
+      const { ops, props } = setup({ cards, selection: null });
+      ops.forCard('2:12')!.clone();
+      ops.forCard('2:12')!.drawArrow();
+      expect(props.cardCommands.clone).toHaveBeenCalledWith(expect.objectContaining({ name: 'Their Aura' }));
+      expect(props.startArrow).toHaveBeenCalledWith(12, 'Their Aura', 2);
+    });
+
+    it('selects both cards when selecting all', () => {
+      const { ops, props } = setup({ cards });
+      ops.selectAll();
+      expect(props.setSelection).toHaveBeenCalledWith({ zone: 'battlefield', ids: new Set(['10', '11', '12', '2:12']) });
+    });
   });
 
   it('leaves the cards the server taps for mana out of setTapped', () => {
@@ -204,8 +246,44 @@ describe('useBattlefieldCardOps', () => {
     selected.clone();
     selected.reduceLifeByPower();
     expect(vi.mocked(props.targetCommands.unattach).mock.calls).toEqual([[10], [11]]);
-    expect(vi.mocked(props.cardCommands.clone).mock.calls.map(([source]) => source.name)).toEqual(['Card 10', 'Card 11']);
+    expect(vi.mocked(props.cardCommands.clone).mock.calls.map(([source]) => source.name)).toEqual(['Card 10', '']);
     expect(props.lifeControl!.onDelta).toHaveBeenCalledWith(-3);
+  });
+
+  it.each(['copy', 'clone'] as const)('%s on a face-down card makes a nameless face-down 2/2, never the hidden card (#644)', (op) => {
+    const { ops, props } = setup({ selection: battlefield() });
+    ops.forCard('11')![op]();
+    expect(vi.mocked(props.cardCommands.clone).mock.calls).toEqual([[
+      { name: '', providerId: '', color: '', pt: '2/2', annotation: '', y: 0, faceDown: true },
+    ]]);
+    expect(JSON.stringify(vi.mocked(props.cardCommands.clone).mock.calls)).not.toMatch(/Card 11|p11/);
+  });
+
+  it('copies a mixed selection, masking the face-down card and keeping the face-up one\'s meta', () => {
+    const { ops, props } = setup({
+      selection: battlefield('10', '11'),
+      cardMetaByName: new Map([
+        ['Card 10', { typeLine: 'Creature', pt: '5/5', colors: ['r', 'g'] }],
+        ['Card 11', { typeLine: 'Creature', pt: '2/2', colors: ['u'] }],
+      ]),
+    });
+    ops.forSelection()!.copy();
+    expect(vi.mocked(props.cardCommands.clone).mock.calls).toEqual([
+      [{ name: 'Card 10', providerId: 'p10', color: 'rg', pt: '5/5', annotation: '', y: 0 }],
+      [{ name: '', providerId: '', color: '', pt: '2/2', annotation: '', y: 0, faceDown: true }],
+    ]);
+  });
+
+  it('copies a face-up card by name, art and printed P/T', () => {
+    const { ops, props } = setup({
+      cards: [bf('13', { annotation: 'note' })],
+      selection: battlefield(),
+      cardMetaByName: new Map([['Card 13', { typeLine: 'Creature', pt: '4/4', colors: ['g'] }]]),
+    });
+    ops.forCard('13')!.copy();
+    expect(vi.mocked(props.cardCommands.clone).mock.calls).toEqual([[
+      { name: 'Card 13', providerId: 'p13', color: 'g', pt: '4/4', annotation: '', y: 0 },
+    ]]);
   });
 
   it('selects all, a row or a column of the battlefield', () => {
@@ -218,6 +296,25 @@ describe('useBattlefieldCardOps', () => {
       [battlefield('10', '11')],
       [battlefield('10', '12')],
     ]);
+  });
+
+  it('selects every card with the anchor\'s name, or every tapped card, and keeps the selection when nothing matches', () => {
+    const board = [
+      bf('20', { name: 'Grizzly Bears' }),
+      bf('21', { name: 'Grizzly Bears', tapped: true }),
+      bf('22', { name: 'Elf' }),
+    ];
+    const { ops, props } = setup({ cards: board, selection: battlefield('22') });
+    ops.forCard('20')!.selectSameName();
+    ops.forCard('22')!.selectAllTapped();
+    expect(vi.mocked(props.setSelection).mock.calls).toEqual([
+      [battlefield('20', '21')],
+      [battlefield('21')],
+    ]);
+
+    const none = setup({ cards: board.map((c) => ({ ...c, tapped: false })), selection: battlefield('22') });
+    none.ops.forCard('20')!.selectAllTapped();
+    expect(none.props.setSelection).not.toHaveBeenCalled();
   });
 
   it('increments every existing counter on the selection, or on the whole battlefield', () => {
@@ -245,6 +342,17 @@ describe('useBattlefieldCardOps', () => {
     expect(vi.mocked(props.cardCommands.createToken).mock.calls.map(([r]) => r.name)).toEqual(['Soldier', 'Soldier']);
     expect(props.prompts.openTokenCountPrompt).not.toHaveBeenCalled();
     expect(props.setLastToken).toHaveBeenCalledWith(expect.objectContaining({ name: 'Soldier' }));
+  });
+
+  it('sends create-all\'s tokens only within the shared flood-safe budget (#645)', () => {
+    notice.mockClear();
+    takeTokenBudget(MAX_TOKEN_COUNT - 1);
+    const { ops, props } = setup({
+      cardMetaByName: new Map([['Card 10', { typeLine: 'Creature', related: [{ name: 'Soldier', count: '4', origin: 'related' }] }]]),
+    });
+    ops.forSelection()!.createRelatedTokens();
+    expect(vi.mocked(props.cardCommands.createToken).mock.calls.map(([r]) => r.name)).toEqual(['Soldier']);
+    expect(notice).toHaveBeenCalledExactlyOnceWith(3);
   });
 
   it('asks for the count of the one related token create-all runs when it is "x"', () => {

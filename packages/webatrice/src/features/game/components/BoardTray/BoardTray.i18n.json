@@ -7,7 +7,6 @@
     "handHeading": "Your hand · {count}",
     "sort": "Sort",
     "reveal": "Reveal",
-    "sideboard": "Sideboard",
     "actions": "Quick actions",
     "action": {
       "untapAll": "Untap all",
@@ -15,7 +14,10 @@
       "shuffle": "Shuffle",
       "drawN": "Draw N",
       "rollDie": "Roll die",
-      "createToken": "Create token"
+      "createToken": "Create token",
+      "repeatToken": "Repeat token",
+      "repeatTokenWait": "Wait a moment before repeating the token",
+      "repeatTokenNamed": "Repeat {name}"
     }
   }
 }

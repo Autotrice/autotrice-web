@@ -196,6 +196,30 @@ describe('manaPayment — extractCastableCosts', () => {
     ]);
   });
 
+  it('offers only the front face of a transform DFC whose back is a land, but both faces of a modal DFC', () => {
+    const faces = [
+      { name: 'Legion\'s Landing', typeLine: 'Legendary Enchantment', manaCost: '{W}' },
+      { name: 'Adanto, the First Fort', typeLine: 'Legendary Land', manaCost: '' },
+    ];
+    expect(extractCastableCosts('Legion\'s Landing', { layout: 'transform', typeLine: 'x', manaCost: '{W}', faces })).toEqual([
+      { label: 'Legion\'s Landing', manaCost: '{W}', isLand: false },
+    ]);
+    expect(extractCastableCosts('Legion\'s Landing', { layout: 'modal_dfc', typeLine: 'x', manaCost: '{W}', faces })).toEqual([
+      { label: 'Legion\'s Landing', manaCost: '{W}', isLand: false },
+      { label: 'Adanto, the First Fort', manaCost: '', isLand: true },
+    ]);
+  });
+
+  it('does not offer a transform back face even when the card is named exactly as the back face', () => {
+    const faces = [
+      { name: 'Legion\'s Landing', typeLine: 'Legendary Enchantment', manaCost: '{W}' },
+      { name: 'Adanto, the First Fort', typeLine: 'Legendary Land', manaCost: '' },
+    ];
+    expect(extractCastableCosts('Adanto, the First Fort', { layout: 'transform', typeLine: 'x', manaCost: '{W}', faces })).toEqual([
+      { label: 'Legion\'s Landing', manaCost: '{W}', isLand: false },
+    ]);
+  });
+
   it('returns both faces for MDFCs and split/adventure cards', () => {
     const mdfc: SeatCardMeta = {
       typeLine: 'Sorcery // Land',

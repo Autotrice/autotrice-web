@@ -1,15 +1,68 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { ZoneName } from '@autotrice/sockatrice';
-import type { Response_ValidTargets } from '@autotrice/sockatrice/generated';
+import type {
+  Response_ValidTargets,
+  Response_ValidTargets_TargetSlot,
+} from '@autotrice/sockatrice/generated';
 
 import { useValidTargetsCommands } from '../components/ui/GameBoardCell/useValidTargetsCommands';
 import { makeCardKey, makePlayerKey, parseCardKey } from '../utils/CardRegistry/CardRegistryContext';
 import { arrowCardAt } from './useArrowDrag';
 import { useGameAccess } from './useGameAccess';
+import { useValidTargetsFailure } from './useValidTargetsFailure';
 
 /** The attribute the outline CSS keys off. Set on cards and players the server says are legal. */
 export const VALID_TARGET_ATTR = 'data-valid-target';
+/** Set on cards whose legality the server could not prove or rule out. */
+export const UNKNOWN_TARGET_ATTR = 'data-unknown-target';
+/** Set on cards and players currently picked during a pending target selection. */
+export const SELECTED_TARGET_ATTR = 'data-selected-target';
+/** Set on legal cards that carry a Ward cost. */
+export const WARD_TARGET_ATTR = 'data-ward-target';
+/** Human-readable Ward cost label displayed via CSS `::after` on warded legal targets. */
+export const WARD_COST_ATTR = 'data-ward-cost';
+
+const ALL_TARGET_ATTRS = [
+  VALID_TARGET_ATTR,
+  UNKNOWN_TARGET_ATTR,
+  SELECTED_TARGET_ATTR,
+  WARD_TARGET_ATTR,
+  WARD_COST_ATTR,
+] as const;
+
+function elementsForCardKey(key: string): NodeListOf<Element> | null {
+  const card = parseCardKey(key);
+  if (!card) {
+    return null;
+  }
+  return document.querySelectorAll(
+    `[data-card-id="${card.cardId}"][data-card-owner="${card.playerId}"][data-card-zone="${CSS.escape(card.zone)}"]`,
+  );
+}
+
+function elementsForPlayerKey(key: string): NodeListOf<Element> | null {
+  if (!key.startsWith('player:')) {
+    return null;
+  }
+  return document.querySelectorAll(
+    `[data-arrow-target-player-id="${CSS.escape(key.slice('player:'.length))}"]`,
+  );
+}
+
+function elementsForTargetKey(key: string): NodeListOf<Element> | null {
+  return key.startsWith('player:') ? elementsForPlayerKey(key) : elementsForCardKey(key);
+}
+
+function clearTargetAttrs(el: Element): void {
+  for (const attr of ALL_TARGET_ATTRS) {
+    el.removeAttribute(attr);
+  }
+}
+
+function formatWardCost(costs: readonly string[]): string {
+  return `Ward ${costs.join(', ')}`;
+}
 
 /** Server status: OK. The legal lists are only meaningful for this status. */
 const STATUS_OK = 0;
@@ -17,12 +70,31 @@ const STATUS_OK = 0;
 export interface ValidTargets {
   /** makeCardKey() of every card the server lists as a legal target. */
   cardKeys: ReadonlySet<string>;
+  /** makeCardKey() of every card the server could not rule in or out (e.g. Ward, Protection, missing script). */
+  unknownCardKeys: ReadonlySet<string>;
   /** makePlayerKey() of every player the server lists as a legal target. */
   playerKeys: ReadonlySet<string>;
+  /** Formatted Ward costs keyed by makeCardKey(), for opponent-controlled battlefield cards in legal_cards. */
+  wardCostsByCardKey: ReadonlyMap<string, readonly string[]>;
   /** Least number of targets the spell needs. */
   minTargets: number;
   /** Most number of targets it takes. */
   maxTargets: number;
+  /** Human-readable target prompt from the server (empty when absent). */
+  promptText: string;
+  /** Canonical zone names scanned for card targets (empty for player-only targeting). */
+  targetZones: readonly string[];
+  /** Whether the same object may be picked more than once for this targeting clause. */
+  allowDuplicateTargets: boolean;
+  /** Whether objects chosen in earlier slots must be excluded for this slot (`TargetUnique$ True`). */
+  targetUnique?: boolean;
+  /** Per-link targeting slots for chained or cast-mode modal spells. */
+  slots?: readonly ValidTargets[];
+}
+
+function clampTargetCounts(rawMin = 1, rawMax = 1): { minTargets: number; maxTargets: number } {
+  const minTargets = Math.max(0, rawMin);
+  return { minTargets, maxTargets: Math.max(minTargets, rawMax) };
 }
 
 /**
@@ -30,26 +102,86 @@ export interface ValidTargets {
  * answer omits them, so both fall back to 1; max never drops below min.
  */
 export function targetCountsFromResponse(resp: Response_ValidTargets): { minTargets: number; maxTargets: number } {
-  const { minTargets: rawMin = 1, maxTargets: rawMax = 1 } = resp as Response_ValidTargets & {
+  const { minTargets, maxTargets } = resp as Response_ValidTargets & {
     minTargets?: number;
     maxTargets?: number;
   };
-  const minTargets = Math.max(0, rawMin);
-  return { minTargets, maxTargets: Math.max(minTargets, rawMax) };
+  return clampTargetCounts(minTargets, maxTargets);
 }
 
-/** Reduces a response to the keys to highlight. Non-OK answers and unknown cards highlight nothing. */
+/** Maps a single server TargetSlot to its ValidTargets snapshot. */
+export function validTargetsFromSlot(slot: Response_ValidTargets_TargetSlot): ValidTargets {
+  const { minTargets: rawMin, maxTargets: rawMax } = slot as Response_ValidTargets_TargetSlot & {
+    minTargets?: number;
+    maxTargets?: number;
+  };
+  const { minTargets, maxTargets } = clampTargetCounts(rawMin, rawMax);
+  const cardKeys = new Set<string>();
+  const wardCostsByCardKey = new Map<string, readonly string[]>();
+  for (const c of slot.legalCards ?? []) {
+    const key = makeCardKey(c.playerId, c.zone || ZoneName.TABLE, c.cardId);
+    cardKeys.add(key);
+    if (c.wardCosts && c.wardCosts.length > 0) {
+      wardCostsByCardKey.set(key, [...c.wardCosts]);
+    }
+  }
+  const unknownCardKeys = new Set(
+    (slot.unknownCards ?? []).map((c) => makeCardKey(c.playerId, c.zone || ZoneName.TABLE, c.cardId)),
+  );
+  return {
+    cardKeys,
+    unknownCardKeys,
+    playerKeys: new Set((slot.legalPlayerIds ?? []).map(makePlayerKey)),
+    wardCostsByCardKey,
+    minTargets,
+    maxTargets,
+    promptText: slot.promptText ?? '',
+    targetZones: slot.targetZones ? [...slot.targetZones] : [],
+    allowDuplicateTargets: Boolean(slot.allowDuplicateTargets),
+    targetUnique: Boolean(slot.targetUnique),
+  };
+}
+
+/** Returns true when `key` is in the slot's legal cards, unknown cards, or legal players. */
+export function validTargetsAccepts(targets: ValidTargets, key: string): boolean {
+  return targets.cardKeys.has(key) || targets.unknownCardKeys.has(key) || targets.playerKeys.has(key);
+}
+
+/** Reduces a response to the keys and targeting metadata to highlight and display. Non-OK answers return null. */
 export function validTargetsFromResponse(resp: Response_ValidTargets): ValidTargets | null {
   if (resp.status !== STATUS_OK) {
     return null;
   }
+  if (resp.targetSlots && resp.targetSlots.length > 0) {
+    const slots = resp.targetSlots.map(validTargetsFromSlot);
+    return { ...slots[0], slots };
+  }
   const { minTargets, maxTargets } = targetCountsFromResponse(resp);
-  return {
-    cardKeys: new Set(resp.legalCards.map((c) => makeCardKey(c.playerId, c.zone || ZoneName.TABLE, c.cardId))),
-    playerKeys: new Set(resp.legalPlayerIds.map(makePlayerKey)),
+  const cardKeys = new Set<string>();
+  const wardCostsByCardKey = new Map<string, readonly string[]>();
+  for (const c of resp.legalCards ?? []) {
+    const key = makeCardKey(c.playerId, c.zone || ZoneName.TABLE, c.cardId);
+    cardKeys.add(key);
+    if (c.wardCosts && c.wardCosts.length > 0) {
+      wardCostsByCardKey.set(key, [...c.wardCosts]);
+    }
+  }
+  const unknownCardKeys = new Set(
+    (resp.unknownCards ?? []).map((c) => makeCardKey(c.playerId, c.zone || ZoneName.TABLE, c.cardId)),
+  );
+  const single: ValidTargets = {
+    cardKeys,
+    unknownCardKeys,
+    playerKeys: new Set((resp.legalPlayerIds ?? []).map(makePlayerKey)),
+    wardCostsByCardKey,
     minTargets,
     maxTargets,
+    promptText: resp.promptText ?? '',
+    targetZones: resp.targetZones ? [...resp.targetZones] : [],
+    allowDuplicateTargets: Boolean(resp.allowDuplicateTargets),
+    targetUnique: false,
   };
+  return { ...single, slots: [single] };
 }
 
 function queryableSource(key: string | null, localPlayerId: number | undefined) {
@@ -80,21 +212,39 @@ function useHoveredStackKey(): string | null {
  * it) or hovered on the stack, and returns them. Returns null whenever neither is happening, so
  * nothing stays highlighted. Advisory only: nothing here restricts what the player may target.
  */
-export function useValidTargets(gameId: number | undefined, aimingKey: string | null): ValidTargets | null {
+export function useValidTargets(
+  gameId: number | undefined,
+  aimingKey: string | null,
+  prefetched?: ValidTargets | null,
+): ValidTargets | null {
   const queryValidTargets = useValidTargetsCommands();
+  const reportFailure = useValidTargetsFailure();
   const { localPlayerId } = useGameAccess(gameId);
   const hoveredStackKey = useHoveredStackKey();
   const [result, setResult] = useState<ValidTargets | null>(null);
+  // The source whose refusal was already reported, so a repeated error for the same aim does not
+  // stack toasts. Cleared when the source changes or a later answer succeeds.
+  const reportedSource = useRef<string | null>(null);
 
+  const aimedSource = useMemo(() => queryableSource(aimingKey, localPlayerId), [aimingKey, localPlayerId]);
   const source = useMemo(
-    () => queryableSource(aimingKey, localPlayerId) ?? queryableSource(hoveredStackKey, localPlayerId),
-    [aimingKey, hoveredStackKey, localPlayerId],
+    () => aimedSource ?? queryableSource(hoveredStackKey, localPlayerId),
+    [aimedSource, hoveredStackKey, localPlayerId],
   );
   const sourceCardId = source?.cardId;
   const sourceZone = source?.zone;
+  const sourceKey = source ? makeCardKey(source.playerId, source.zone, source.cardId) : null;
+  // Only an arrow dragged or picked from the card is an explicit aim; hover queries are advisory.
+  const explicitAim = aimedSource != null;
+  const usePrefetched = explicitAim && prefetched != null;
 
   useEffect(() => {
-    if (gameId == null || sourceCardId == null || sourceZone == null) {
+    if (usePrefetched) {
+      reportedSource.current = null;
+      setResult(null);
+      return undefined;
+    }
+    if (gameId == null || sourceCardId == null || sourceZone == null || sourceKey == null) {
       setResult(null);
       return undefined;
     }
@@ -103,49 +253,119 @@ export function useValidTargets(gameId: number | undefined, aimingKey: string | 
       gameId,
       { cardId: sourceCardId, zone: sourceZone },
       (resp) => {
-        if (active) {
-          setResult(validTargetsFromResponse(resp));
+        if (!active) {
+          return;
         }
+        if (resp.status === STATUS_OK) {
+          reportedSource.current = null;
+        }
+        setResult(validTargetsFromResponse(resp));
       },
       () => {
-        if (active) {
-          setResult(null);
+        if (!active) {
+          return;
         }
+        setResult(null);
+        if (!explicitAim || reportedSource.current === sourceKey) {
+          return;
+        }
+        reportedSource.current = sourceKey;
+        reportFailure();
       },
     );
     return () => {
       // Invalidate the in-flight answer once the source changes or the aim ends.
       active = false;
       setResult(null);
+      if (reportedSource.current === sourceKey) {
+        reportedSource.current = null;
+      }
     };
-  }, [queryValidTargets, gameId, sourceCardId, sourceZone]);
+  }, [usePrefetched, queryValidTargets, reportFailure, gameId, sourceCardId, sourceZone, sourceKey, explicitAim]);
 
-  return result;
+  return usePrefetched ? prefetched : result;
 }
 
-/** Marks the legal cards and players in the DOM (see `.valid-target-outline` in index.css). */
-export function useValidTargetOutline(targets: ValidTargets | null): void {
+/** Marks legal, unknown, warded, and currently selected targets in the DOM and stays synced as nodes mount. */
+export function useValidTargetOutline(
+  targets: ValidTargets | null,
+  pickedKeys?: ReadonlySet<string>,
+): void {
+  const hasPicked = (pickedKeys?.size ?? 0) > 0;
   useEffect(() => {
-    if (!targets) {
+    if (!targets && !hasPicked) {
       return undefined;
     }
-    const marked: Element[] = [];
-    for (const key of targets.cardKeys) {
-      const card = parseCardKey(key);
-      if (card) {
-        document
-          .querySelectorAll(
-            `[data-card-id="${card.cardId}"][data-card-owner="${card.playerId}"][data-card-zone="${CSS.escape(card.zone)}"]`,
-          )
-          .forEach((el) => marked.push(el));
+    const marked = new Set<Element>();
+    const apply = () => {
+      marked.forEach(clearTargetAttrs);
+      marked.clear();
+
+      if (targets) {
+        for (const key of targets.cardKeys) {
+          elementsForCardKey(key)?.forEach((el) => {
+            el.setAttribute(VALID_TARGET_ATTR, '');
+            marked.add(el);
+          });
+        }
+        for (const key of targets.playerKeys) {
+          elementsForPlayerKey(key)?.forEach((el) => {
+            el.setAttribute(VALID_TARGET_ATTR, '');
+            marked.add(el);
+          });
+        }
+        for (const key of targets.unknownCardKeys) {
+          elementsForCardKey(key)?.forEach((el) => {
+            el.setAttribute(UNKNOWN_TARGET_ATTR, '');
+            marked.add(el);
+          });
+        }
+        for (const [key, costs] of targets.wardCostsByCardKey) {
+          if (!targets.cardKeys.has(key) || costs.length === 0) {
+            continue;
+          }
+          const label = formatWardCost(costs);
+          elementsForCardKey(key)?.forEach((el) => {
+            el.setAttribute(WARD_TARGET_ATTR, '');
+            el.setAttribute(WARD_COST_ATTR, label);
+            marked.add(el);
+          });
+        }
       }
-    }
-    for (const key of targets.playerKeys) {
-      document
-        .querySelectorAll(`[data-arrow-target-player-id="${CSS.escape(key.slice('player:'.length))}"]`)
-        .forEach((el) => marked.push(el));
-    }
-    marked.forEach((el) => el.setAttribute(VALID_TARGET_ATTR, ''));
-    return () => marked.forEach((el) => el.removeAttribute(VALID_TARGET_ATTR));
-  }, [targets]);
+
+      if (pickedKeys) {
+        for (const key of pickedKeys) {
+          elementsForTargetKey(key)?.forEach((el) => {
+            el.setAttribute(SELECTED_TARGET_ATTR, '');
+            marked.add(el);
+          });
+        }
+      }
+    };
+
+    let rafId: number | null = null;
+    const scheduleApply = () => {
+      if (rafId != null) {
+        return;
+      }
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        apply();
+      });
+    };
+
+    apply();
+    const observer = new MutationObserver(scheduleApply);
+    observer.observe(document.body, { childList: true, subtree: true });
+
+    return () => {
+      observer.disconnect();
+      if (rafId != null) {
+        window.cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      marked.forEach(clearTargetAttrs);
+      marked.clear();
+    };
+  }, [targets, pickedKeys, hasPicked]);
 }

@@ -1,3 +1,5 @@
+import { create } from '@bufbuild/protobuf';
+import { ServerInfo_Prompt_Kind, ServerInfo_PromptSchema } from '@autotrice/sockatrice/generated';
 import { fireEvent, screen, within } from '@testing-library/react';
 import { games } from '@autotrice/data';
 import { ShortcutProvider } from '@app/feature-widgets/shortcuts';
@@ -15,7 +17,7 @@ const CARDS = [
   { id: 13, name: 'Lightning Bolt', providerId: '77c6fa74-5543-42ac-9ead-0e890b188e99' },
 ];
 
-function renderDig(foundId: number, readOnly = false) {
+function renderDig(foundId: number, readOnly = false, withPrompt = false) {
   const preloadedState = buildSeatGameState({
     localPlayerId: 1,
     seats: [{ playerId: 1, deckCount: 40 }, { playerId: 2, deckCount: 30 }],
@@ -23,6 +25,15 @@ function renderDig(foundId: number, readOnly = false) {
   preloadedState.games!.games![1]!.digReveal = {
     playerId: 2, cards: CARDS, foundId, foundZone: 'hand', timeReceived: 0,
   };
+  if (withPrompt) {
+    preloadedState.games!.games![1]!.serverPrompt = {
+      prompt: create(ServerInfo_PromptSchema, {
+        promptId: 7, kind: ServerInfo_Prompt_Kind.CONFIRM, casterPlayerId: 1, responderPlayerId: 1,
+        sourceCardName: 'Test Charm', options: [{ label: 'Yes' }, { label: 'No' }],
+      }),
+      timeReceived: Date.now(),
+    };
+  }
   const content = <ShortcutProvider><Game /></ShortcutProvider>;
   return renderWithProviders(
     readOnly ? <GameReadOnlyProvider value>{content}</GameReadOnlyProvider> : content,
@@ -34,11 +45,42 @@ describe('DigRevealDialog', () => {
   it('shows every revealed card, top first, and marks the one found', () => {
     renderDig(13);
     expect(screen.getByRole('heading', { name: 'DigRevealDialog.title' })).toBeInTheDocument();
-    expect(within(screen.getByTestId('decision-dock')).getByTestId('dig-reveal-outcome')).toBeInTheDocument();
     const cells = screen.getAllByTestId('dig-reveal-card');
     expect(cells.map((cell) => cell.textContent)).toEqual(['Forest', 'Grizzly Bears', 'DigRevealDialog.foundBadge']);
     expect(cells.map((cell) => cell.hasAttribute('data-found'))).toEqual([false, false, true]);
     expect(screen.getByTestId('dig-reveal-outcome')).toHaveTextContent('DigRevealDialog.found');
+  });
+
+  it('renders as a dialog in the centre of the screen and not inside the action rail', () => {
+    renderDig(13);
+    const dialog = screen.getByRole('dialog', { name: 'DigRevealDialog.title' });
+    expect(dialog.closest('[data-testid="action-rail-primary"]')).toBeNull();
+    expect(screen.queryByTestId('decision-dock')?.contains(dialog) ?? false).toBe(false);
+    expect(dialog.parentElement).toHaveClass('fixed', 'items-center', 'justify-center');
+  });
+
+  it('View board minimises it to a chip and the chip restores it', () => {
+    const { store } = renderDig(13);
+    fireEvent.click(screen.getByRole('button', { name: 'MinimisablePopup.viewBoard' }));
+    expect(screen.getByTestId('dig-reveal-dialog').parentElement).toHaveStyle({ display: 'none' });
+    const chip = screen.getByTestId('popup-minimised-chip');
+    expect(chip).toHaveTextContent('DigRevealDialog.title');
+    // Still pending, nothing answered or dismissed.
+    expect(games.Selectors.getDigReveal(store.getState(), 1)).toBeDefined();
+    fireEvent.click(chip);
+    expect(screen.queryByTestId('popup-minimised-chip')).toBeNull();
+    expect(screen.getByTestId('dig-reveal-dialog').parentElement).not.toHaveStyle({ display: 'none' });
+    expect(screen.getByTestId('dig-reveal-dialog')).toHaveFocus();
+  });
+
+  it('shows a server prompt in front and the reveal as a chip until restored', () => {
+    renderDig(13, false, true);
+    expect(screen.getByRole('dialog', { name: 'Test Charm: your choice' })).toBeVisible();
+    expect(screen.getByTestId('dig-reveal-dialog').parentElement).toHaveStyle({ display: 'none' });
+    expect(screen.getAllByTestId('popup-minimised-chip')).toHaveLength(1);
+    fireEvent.click(screen.getByTestId('popup-minimised-chip'));
+    expect(screen.getByTestId('dig-reveal-dialog').parentElement).toHaveClass('z-[1110]');
+    expect(screen.getByTestId('dig-reveal-dialog')).toBeVisible();
   });
 
   it('says nothing qualified when the effect found no card', () => {

@@ -1,13 +1,16 @@
 import { Check, Layers } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { cx } from '@app/utils';
+import { costTextInWords, cx } from '@app/utils';
 
 import { FloatingPromptItem, useFloatingPromptDragHandle } from '../FloatingPromptStack';
 import { GAME_FOCUS_RING } from '../focusRing';
+import { RESOLVE_LOCKED_CLASS } from './resolveLock';
 import type { TriggerRow } from './stackTriggers';
 
 interface Props {
   rows: readonly TriggerRow[];
+  /** Resolve is closed for a moment because something new went onto the stack. */
+  resolveLocked?: boolean;
   onResolve: (row: TriggerRow) => void;
   /** Removes the trigger token by hand (the same move off the stack as Decline). */
   onHandled: (row: TriggerRow) => void;
@@ -20,7 +23,7 @@ const BTN = cx(
 );
 
 /** Compact non-modal list of the player's simultaneous triggers: resolve any one, in any order. */
-export default function StackTriggerList({ rows, onResolve, onHandled }: Props) {
+export default function StackTriggerList({ rows, resolveLocked = false, onResolve, onHandled }: Props) {
   const { t } = useTranslation();
   const { onDragHandlePointerDown, dragging } = useFloatingPromptDragHandle();
   if (rows.length < 2) {
@@ -60,10 +63,12 @@ export default function StackTriggerList({ rows, onResolve, onHandled }: Props) 
                     {row.chapter}
                   </span>
                 )}
-                <p className="break-words">{row.text}</p>
+                <p className="break-words">{costTextInWords(row.text, t, row.cardName)}</p>
                 {row.manual && (
                   <p data-testid="stack-trigger-manual" className="text-text-muted">
-                    {row.reason ? t('StackTriggerList.refused', { reason: row.reason }) : t('StackTriggerList.manual')}
+                    {row.reason
+                      ? t('StackTriggerList.refused', { reason: costTextInWords(row.reason, t, row.cardName) })
+                      : t('StackTriggerList.manual')}
                   </p>
                 )}
               </div>
@@ -82,7 +87,9 @@ export default function StackTriggerList({ rows, onResolve, onHandled }: Props) 
                 <button
                   type="button"
                   data-testid="stack-trigger-resolve"
-                  className={BTN}
+                  className={cx(BTN, RESOLVE_LOCKED_CLASS)}
+                  aria-disabled={resolveLocked || undefined}
+                  title={resolveLocked ? t('SharedStack.resolveLocked') : undefined}
                   onClick={() => onResolve(row)}
                   aria-label={t('StackTriggerList.resolveTitle', { card: row.cardName })}
                 >

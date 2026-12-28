@@ -3,6 +3,8 @@
 // arrangement at any size. The free area is the battlefield minus one card, so 0 and 1000 keep the card
 // fully on the board. Y counts from the owner's side like the grid rows, so a mirrored seat flips it.
 
+import { boardCardKey, type BoardCardRef } from '../../../utils/boardCardKey';
+
 export const FREE_SCALE = 1000;
 
 /** A freeform position on the wire: thousandths of the free area. */
@@ -57,7 +59,7 @@ export function pxToFree(px: { x: number; y: number }, area: FreeformArea): Free
  */
 export function applyFreeform(
   gridPositions: ReadonlyMap<string, { x: number; y: number }>,
-  cards: readonly { id: string; freeX?: number; freeY?: number; attachTargetCardId?: number; attachTargetPlayerId?: number }[],
+  cards: readonly (BoardCardRef & { freeX?: number; freeY?: number; attachTargetCardId?: number; attachTargetPlayerId?: number })[],
   playerId: number,
   area: FreeformArea,
 ): Map<string, { x: number; y: number }> {
@@ -66,19 +68,21 @@ export function applyFreeform(
   const isAttachedHere = (c: (typeof cards)[number]) =>
     c.attachTargetCardId != null && c.attachTargetCardId >= 0 && c.attachTargetPlayerId === playerId;
   for (const card of cards) {
-    const grid = gridPositions.get(card.id);
+    const key = boardCardKey(card, playerId);
+    const grid = gridPositions.get(key);
     if (!grid || isAttachedHere(card) || !hasFreePosition(card)) {
       continue;
     }
     const free = freeToPx({ x: card.freeX!, y: card.freeY! }, area);
-    result.set(card.id, free);
-    deltas.set(card.id, { x: free.x - grid.x, y: free.y - grid.y });
+    result.set(key, free);
+    deltas.set(key, { x: free.x - grid.x, y: free.y - grid.y });
   }
   for (const card of cards) {
-    const grid = gridPositions.get(card.id);
+    const key = boardCardKey(card, playerId);
+    const grid = gridPositions.get(key);
     const delta = isAttachedHere(card) ? deltas.get(String(card.attachTargetCardId)) : undefined;
     if (grid && delta) {
-      result.set(card.id, { x: grid.x + delta.x, y: grid.y + delta.y });
+      result.set(key, { x: grid.x + delta.x, y: grid.y + delta.y });
     }
   }
   return result;

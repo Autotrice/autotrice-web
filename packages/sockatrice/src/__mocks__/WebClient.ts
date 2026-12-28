@@ -128,6 +128,7 @@ const room = {
 };
 
 const game = {
+  actingPlayerChanged: vi.fn(),
   clearStore: vi.fn(),
   gameStateChanged: vi.fn(),
   playerJoined: vi.fn(),
@@ -163,8 +164,12 @@ const game = {
   gameLogNotice: vi.fn(),
   combatChanged: vi.fn(),
   effectsChanged: vi.fn(),
+  cardEffectsChanged: vi.fn(),
   promptRequest: vi.fn(),
   promptClosed: vi.fn(),
+  rewindRequested: vi.fn(),
+  rewindApprovalAsked: vi.fn(),
+  rewindResolved: vi.fn(),
   deckSelected: vi.fn(),
   deckSelectFailed: vi.fn(),
   nextTurnAnswered: vi.fn(),
@@ -244,6 +249,12 @@ export const WebClient = {
       sendModeratorCommand: vi.fn(),
       sendDeveloperCommand: vi.fn(),
       resetCommands: vi.fn(),
+      setOwnSeat: vi.fn(),
+      getOwnSeat: vi.fn(),
+      setTurnControlledSeat: vi.fn(),
+      getTurnControlledSeat: vi.fn(),
+      setActingPlayer: vi.fn(),
+      getActingPlayer: vi.fn(),
     },
     response: { session, room, game, admin, moderator, developer },
   },

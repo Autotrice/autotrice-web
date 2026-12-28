@@ -22,11 +22,24 @@ export default function PickAmountsBody({ prompt, onAnswer }: {
   const { t } = useTranslation();
   const maxes = prompt.options.map((opt) => Math.max(0, opt.max ?? 0));
   const totalAvailable = maxes.reduce((sum, m) => sum + m, 0);
-  const minTotal = Math.max(0, prompt.min ?? 0);
+  // max <= 0 means the server sets no total cap; otherwise it also cannot exceed what the options offer.
   const maxTotal = prompt.max > 0 ? Math.min(prompt.max, totalAvailable) : totalAvailable;
+  const serverMin = Math.max(0, prompt.min ?? 0);
+  // The server can ask for more than is available; never show (or require) an impossible range.
+  const minTotal = Math.min(serverMin, maxTotal);
+
+  // Fill in order so the opening total never exceeds maxTotal.
+  const fitToRoom = (values: number[]): number[] => {
+    let remaining = maxTotal;
+    return values.map((value, idx) => {
+      const take = clamp(value, 0, Math.min(maxes[idx], remaining));
+      remaining -= take;
+      return take;
+    });
+  };
 
   const [amounts, setAmounts] = useState<number[]>(() =>
-    prompt.options.map((opt, idx) => clamp(opt.suggested ?? 0, 0, maxes[idx])),
+    fitToRoom(prompt.options.map((opt) => opt.suggested ?? 0)),
   );
 
   const total = amounts.reduce((sum, v) => sum + v, 0);
@@ -38,13 +51,12 @@ export default function PickAmountsBody({ prompt, onAnswer }: {
     setAmounts((prev) => {
       const otherSum = prev.reduce((sum, v, i) => (i === index ? sum : sum + v), 0);
       const cap = Math.min(maxes[index], Math.max(0, maxTotal - otherSum));
-      const clamped = clamp(Math.trunc(Number.isFinite(next) ? next : 0), 0, cap);
-      if (clamped === prev[index]) {
-        return prev;
-      }
+      const wanted = clamp(Math.trunc(Number.isFinite(next) ? next : 0), 0, cap);
       const copy = [...prev];
-      copy[index] = clamped;
-      return copy;
+      copy[index] = wanted;
+      // Lowering one option only frees room, but re-fit so no option can ever sit above its cap.
+      const fitted = fitToRoom(copy);
+      return fitted.every((v, i) => v === prev[i]) ? prev : fitted;
     });
   };
 
@@ -71,6 +83,11 @@ export default function PickAmountsBody({ prompt, onAnswer }: {
       <p className="text-xs text-text-muted">
         {t('ServerPromptDialog.amountsRange', { min: minTotal, max: maxTotal, total })}
       </p>
+      {serverMin > minTotal && (
+        <p className="text-xs text-text-muted" data-testid="server-prompt-amounts-clamped">
+          {t('ServerPromptDialog.amountsClamped', { min: serverMin, max: maxTotal })}
+        </p>
+      )}
 
       <ul className="flex flex-col gap-1.5">
         {prompt.options.map((option, index) => {

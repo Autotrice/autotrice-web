@@ -1,10 +1,23 @@
 import { ScryfallImageSize } from '@autotrice/data';
-import { artPackUrl, getScryfallUrl, getScryfallUrlById, getScryfallUrlByName, peekArtPacks } from '@app/services';
+import { artPackUrl, getScryfallUrl, getScryfallUrlById, peekArtPacks, peekNameImageId, requestNameImage } from '@app/services';
 
 const SCRYFALL_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function isScryfallId(id: string | undefined): id is string {
   return !!id && SCRYFALL_ID.test(id);
+}
+
+function byNameArtCrop(name: string): string[] {
+  if (!name) {
+    return [];
+  }
+  // By name only once the name has an id (a CDN URL); asking for it is how it gets one.
+  const id = peekNameImageId(name);
+  if (id) {
+    return [getScryfallUrlById(id, ScryfallImageSize.ArtCrop)];
+  }
+  requestNameImage(name);
+  return [];
 }
 
 export function playmatArtCropUrls(cardName: string, printingIds: readonly (string | undefined)[]): string[] {
@@ -16,7 +29,7 @@ export function playmatArtCropUrls(cardName: string, printingIds: readonly (stri
   return [
     ...(packArt ? [packArt] : []),
     ...(id ? [getScryfallUrlById(id, ScryfallImageSize.ArtCrop)] : []),
-    ...(name ? [getScryfallUrlByName(name, ScryfallImageSize.ArtCrop)] : []),
+    ...byNameArtCrop(name),
   ];
 }
 

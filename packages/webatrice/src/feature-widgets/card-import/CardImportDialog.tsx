@@ -38,7 +38,7 @@ const CardImportDialog = ({ handleClose, isOpen, initialTab = 'import' }: CardIm
   const viewSets = () => setTab('sets');
 
   return (
-    <Dialog onClose={handleClose} open={isOpen} maxWidth="md" fullWidth>
+    <Dialog className="CardImportDialog" onClose={handleClose} open={isOpen} maxWidth="md" fullWidth>
       <DialogTitle className="dialog-title">
         {t('CardImportDialog.title')}
 

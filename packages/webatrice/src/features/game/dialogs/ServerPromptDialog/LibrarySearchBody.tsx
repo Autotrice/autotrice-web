@@ -11,6 +11,9 @@ import { PROMPT_BUTTON, PROMPT_PRIMARY_BUTTON } from './promptStyles';
 /** The zone the server lists a library search's candidates from. */
 const LIBRARY_ZONE = 'deck';
 
+/** What the server adds to the label of a card it couldn't check: it is offered, but may not fit the search. */
+const NOT_CHECKED = '(not checked)';
+
 /** A PICK_CARDS prompt whose options are cards in the responder's library (a library search, server SEARCH-S3). */
 export function isLibrarySearch(prompt: ServerInfo_Prompt): boolean {
   return prompt.options.length > 0 && prompt.options.every((option) => option.zoneName === LIBRARY_ZONE);
@@ -44,12 +47,17 @@ export default function LibrarySearchBody({ prompt, onAnswer }: {
 
   const entries = useMemo(
     () => prompt.options
-      .map((option, index) => ({
-        index,
-        name: option.card?.name || option.label,
-        scryfallId: option.card?.providerId ?? '',
-        id: String(option.card?.id ?? option.cardId),
-      }))
+      .map((option, index) => {
+        const notChecked = option.label.endsWith(NOT_CHECKED);
+        const label = notChecked ? option.label.slice(0, -NOT_CHECKED.length).trimEnd() : option.label;
+        return {
+          index,
+          notChecked,
+          name: option.card?.name || label,
+          scryfallId: option.card?.providerId ?? '',
+          id: String(option.card?.id ?? option.cardId),
+        };
+      })
       // A look keeps the cards in library order (top first); a search sorts them by name.
       .sort((a, b) => (look ? a.index - b.index : a.name.localeCompare(b.name))),
     [prompt.options, look],
@@ -74,25 +82,27 @@ export default function LibrarySearchBody({ prompt, onAnswer }: {
       </div>
       <div className="flex flex-wrap gap-2">
         {shown.map((entry) => (
-          <ZoneCardCell
-            key={entry.index}
-            card={{ id: entry.id, name: entry.name, scryfallId: entry.scryfallId }}
-            className="shrink-0"
-            selected={selected.includes(entry.index)}
-            interaction={{
-              role: 'button',
-              tabIndex: 0,
-              'aria-label': entry.name,
-              'aria-pressed': selected.includes(entry.index),
-              onClick: () => toggle(entry.index),
-              onKeyDown: (e) => {
-                if (e.key === ' ' || e.key === 'Enter') {
-                  e.preventDefault();
-                  toggle(entry.index);
-                }
-              },
-            }}
-          />
+          <div key={entry.index} className="flex shrink-0 flex-col items-center gap-1">
+            <ZoneCardCell
+              card={{ id: entry.id, name: entry.name, scryfallId: entry.scryfallId }}
+              className="shrink-0"
+              selected={selected.includes(entry.index)}
+              interaction={{
+                role: 'button',
+                tabIndex: 0,
+                'aria-label': entry.notChecked ? `${entry.name} ${NOT_CHECKED}` : entry.name,
+                'aria-pressed': selected.includes(entry.index),
+                onClick: () => toggle(entry.index),
+                onKeyDown: (e) => {
+                  if (e.key === ' ' || e.key === 'Enter') {
+                    e.preventDefault();
+                    toggle(entry.index);
+                  }
+                },
+              }}
+            />
+            {entry.notChecked && <span className="text-xs text-text-muted" aria-hidden="true">{NOT_CHECKED}</span>}
+          </div>
         ))}
       </div>
       {shown.length === 0 && <p className="text-sm text-text-muted">{t('ServerPromptDialog.searchNoMatch')}</p>}

@@ -8,10 +8,12 @@ import {
   cardCounterPrompt,
   expressionPrompt,
   libraryCountPrompt,
+  MAX_TOKEN_COUNT,
   moveXFromTopPrompt,
   powerToughnessPrompt,
   tokenCountPrompt,
 } from '../../../hooks/dialogs/seatPrompts';
+import { isOwnBoardCard } from '../../../utils/boardCardKey';
 import { applyPTSet } from '../../context-menus/CardContextMenu/cardAttributeEdits';
 import { useGameDialogsContext } from '../GameDialogsContext';
 import type {
@@ -21,6 +23,8 @@ import type {
   PlayerCounterCommands,
   PlayerZoneCommands,
 } from './playerBoard.types';
+import { clampTokenCount } from '../../../dialogs/CreateTokenDialog/useCreateTokenDialog';
+import { takeTokenBudget } from '../../../hooks/dialogs/tokenSendBudget';
 import { MAX_COUNTER_VALUE } from './counterLimits';
 import { toRecipient } from './revealRecipient';
 import type { SeatCardMeta } from './useSeatCardMetadata';
@@ -125,7 +129,7 @@ export function useSeatPrompts({
       onSubmit: (value) => {
         const { battlefieldDisplayList: board, cardMetaByName: meta } = ptBaseRef.current;
         const entries = targetIds.map((id) => {
-          const bc = board.find((x) => Number(x.id) === id);
+          const bc = board.find((x) => Number(x.id) === id && isOwnBoardCard(x, seatId));
           const base = bc?.pt || (bc ? meta.get(bc.name)?.pt ?? '' : '');
           return { cardId: id, pt: applyPTSet(base, value) };
         });
@@ -133,7 +137,7 @@ export function useSeatPrompts({
           cardCommands.setPT(entries);
         }
       },
-    })), [openPrompt, cardCommands, t]);
+    })), [openPrompt, cardCommands, seatId, t]);
   const openMoveXFromTopPrompt = useCallback(({ cardIds, cardName, deckSize, fromZone = ZoneName.TABLE }: {
     cardIds: number[];
     cardName: string;
@@ -216,16 +220,21 @@ export function useSeatPrompts({
       tokenName: request.name,
       initial,
       onSubmit: (count) => {
-        for (let i = 0; i < count; i++) {
+        // One command per token: send only what the shared budget grants, or the server floods (#645).
+        const copies = takeTokenBudget(Math.min(count, MAX_TOKEN_COUNT));
+        for (let i = 0; i < copies; i++) {
           cardCommands.createToken(request);
         }
       },
     })), [openPrompt, cardCommands, t]);
   const openCreateTokenDialog = () => openCreateToken({
     initial: lastToken,
-    onSubmit: (token) => {
+    onSubmit: ({ count, ...token }) => {
       setLastToken(token);
-      cardCommands.createToken(token);
+      const copies = takeTokenBudget(clampTokenCount(count ?? 1));
+      for (let i = 0; i < copies; i++) {
+        cardCommands.createToken(token);
+      }
     },
   });
 

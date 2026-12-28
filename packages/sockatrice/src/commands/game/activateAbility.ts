@@ -27,11 +27,16 @@ export interface ActivateAbilityParams {
   playerId?: number;
   /** Cast a copy of the prepare spell of this prepared permanent on the battlefield (zone stays `"table"`). */
   castPrepared?: boolean;
+  /**
+   * Pay the mana this permanent asks for to ignore its effect until end of turn (Leonin Arbiter); set `playerId` to its
+   * controller. Nothing goes on the stack, and the server ignores the other fields.
+   */
+  ignoreEffect?: boolean;
 }
 
 /**
  * What the server did with an activation:
- * - `activated`: an ability token is on the stack (it arrives through ordinary create-token events and an
+ * - `activated`: the server did it. For an ability, its token is on the stack (it arrives through ordinary create-token events and an
  *   ABILITY_ACTIVATED notice); resolving it runs the effect, moving it away declines it.
  * - `unsupported`: the server does not model this ability, or lacks the command or automation; play it by hand.
  * - `refused`: the server understood and said no (face-down, mana ability, bad index, ...); the RESOLVE_REFUSED
@@ -60,6 +65,7 @@ export function activateAbility(
       ...(params.payCost ? { payCost: true } : {}),
       ...(params.x !== undefined ? { x: params.x } : {}),
       ...(params.castPrepared ? { castPrepared: true } : {}),
+      ...(params.ignoreEffect ? { ignoreEffect: true } : {}),
       ...(params.abilityKey !== undefined ? { abilityKey: params.abilityKey } : {}),
       ...(params.playerId !== undefined ? { playerId: params.playerId } : {}),
       ...(params.cycle

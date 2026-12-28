@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { PackageOpen, X } from 'lucide-react';
 import type { PrereleasePoolEntry, PrereleasePoolResult } from '@autotrice/sockatrice';
 
+import { ArenaEventNotice, LocalPrereleaseLink } from '@app/feature-widgets/arena-events';
+
 import { BASIC_LANDS, type BasicLandName } from '../prerelease/basicPrintings';
 import {
   boosterKindFor, kitCards, openPrereleaseKit, PACKS_PER_KIT, seededRng, type PrereleaseKit, type SealedCard,
@@ -11,7 +13,10 @@ import { basicIdentity, canPairCommanders, commanderIdentity, pruneToIdentity } 
 import { eventSetCode, kitFromPoolEntries, kitToPoolEntries } from '../prerelease/eventPool';
 import { defaultBasicPrintings, NO_BASICS, packArt, type BasicCounts } from '../prerelease/sealedBuild';
 import { sealedPoolCod } from '../prerelease/sealedCod';
-import { fetchDraftableSets, fetchPrereleaseSets, fetchSetPool, poolSize, type PrereleaseSet } from '../prerelease/setPool';
+import {
+  commanderSetsFirst, fetchDraftableSets, fetchPrereleaseSets, fetchSetPool, poolSize, type PrereleaseSet,
+} from '../prerelease/setPool';
+import { openCommanderPack } from '../../../feature-widgets/sealed/commanderPack';
 import { SELECT_CHEVRON_BACKGROUND } from '../selectChevron';
 import { DeckDialogFrame } from './DeckDialogFrame';
 import { PackShelf } from './prerelease/PackShelf';
@@ -38,6 +43,7 @@ export interface PrereleaseDeckDialogProps {
 
 export interface SealedCommanderMode {
   deckSize?: number;
+  atLeast?: boolean;
   singleton?: boolean;
   ignoreColorIdentity?: boolean;
   /** Allow any creature as commander (a set whose Commander pack had no legendary creature). */
@@ -127,9 +133,10 @@ export function PrereleaseDeckDialog({ open, onClose, onCreate, seed, event, com
     const controller = new AbortController();
     // Commander sealed may use any draftable set; a plain prerelease kit only exists for expansion and core sets.
     (commander ? fetchDraftableSets : fetchPrereleaseSets)(controller.signal).then((list) => {
-      knownSets.current = list;
-      setSets(list);
-      setSetCode((code) => code || list[0]?.code || '');
+      const ordered = commander ? commanderSetsFirst(list) : list;
+      knownSets.current = ordered;
+      setSets(ordered);
+      setSetCode((code) => code || ordered[0]?.code || '');
     }, (error: unknown) => {
       if (!controller.signal.aborted && (error as { name?: string })?.name !== 'AbortError') {
         setStep((current) => (current.kind === 'checking' || current.kind === 'reveal' ? current : { kind: 'error', reason: 'sets' }));
@@ -276,7 +283,15 @@ export function PrereleaseDeckDialog({ open, onClose, onCreate, seed, event, com
         return;
       }
       const rng = seededRng(seed ?? randomSeed());
-      const kit = openPrereleaseKit(pool, boosterKindFor(chosen.releasedAt), rng, packs);
+      // 20-card Commander boosters for the 6-pack Commander sealed rule set; other limited modes open regular
+      // packs (the shared recipe's own guidance).
+      const kit = commander && packs === PACKS_PER_KIT
+        ? {
+          packs: Array.from({ length: packs }, () =>
+            openCommanderPack({ setCode: chosen.code, pool, rng, ...(chosen.releasedAt ? { releasedAt: chosen.releasedAt } : {}) })),
+          promo: null,
+        }
+        : openPrereleaseKit(pool, boosterKindFor(chosen.releasedAt), rng, packs);
       if (event) {
         // The server keeps the first pool: hand it over before showing a single card.
         const submitted = await event.submit(kitToPoolEntries(kit));
@@ -334,6 +349,14 @@ export function PrereleaseDeckDialog({ open, onClose, onCreate, seed, event, com
       commander: commander !== undefined,
       commanderIndices: [commanderIndex, partnerIndex].filter((i): i is number => i !== null),
       ...(commander?.ignoreColorIdentity === true ? { ignoreIdentity: true } : {}),
+      ...(commander ? {
+        rules: {
+          ...(commander.deckSize !== undefined ? { deckSize: commander.deckSize } : {}),
+          ...(commander.atLeast !== undefined ? { atLeast: commander.atLeast } : {}),
+          ...(commander.singleton !== undefined ? { singleton: commander.singleton } : {}),
+          ...(commander.maxCommanders !== undefined ? { maxCommanders: commander.maxCommanders } : {}),
+        },
+      } : {}),
     }));
     setSaveFailed(!sent);
     if (sent) {
@@ -470,6 +493,10 @@ export function PrereleaseDeckDialog({ open, onClose, onCreate, seed, event, com
                   </select>
                 </label>
               )}
+              {step.kind !== 'error' && step.kind !== 'checking' && (
+                <ArenaEventNotice setCode={setCode} setName={chosen?.name} format="sealed" />
+              )}
+              {step.kind !== 'error' && step.kind !== 'checking' && !commander && <LocalPrereleaseLink />}
               {step.kind !== 'error' && step.kind !== 'checking' && (
                 <label className="block">
                   <span className={LABEL_CLASS}>{t('PrereleaseDeckDialog.packs')}</span>

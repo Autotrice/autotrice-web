@@ -3,7 +3,7 @@ import { create } from '@bufbuild/protobuf';
 import { Event_SetCounterSchema } from '@autotrice/sockatrice/generated';
 import { act } from '@testing-library/react';
 import { games } from '@autotrice/data';
-import { makeCard, makePlayerProperties, makeZoneEntry } from '@autotrice/data/testing';
+import { makeCard, makeCounter, makePlayerProperties, makeZoneEntry } from '@autotrice/data/testing';
 import { renderWithProviders } from '../../../../../__test-utils__';
 import { buildSeatGameState, LIFE_COUNTER_ID, MANA_COUNTER_IDS, type SeatGameSpec } from '../../../__test-utils__/seatFixtures';
 import type { BoardCell } from '../../../hooks/useGameBoardLayout';
@@ -224,6 +224,46 @@ describe('usePlayerSeatViewModel', () => {
       C: { id: MANA_COUNTER_IDS.x, count: 0 },
       O: { id: MANA_COUNTER_IDS.storm, count: 0 },
     });
+  });
+
+  it('projects named player counters sorted case-insensitively, dropping zero counts', () => {
+    const { counters } = renderModel(OPP, {
+      mutate: (state) => {
+        const p = state.games.games[1].players[2];
+        p.counters[MANA_COUNTER_IDS.w] = makeCounter({ id: MANA_COUNTER_IDS.w, name: 'w', count: 2 });
+        p.counters[40] = makeCounter({ id: 40, name: 'energy', count: 3 });
+        p.counters[41] = makeCounter({ id: 41, name: 'Experience', count: 1 });
+        p.counters[42] = makeCounter({ id: 42, name: 'ticket', count: 0 });
+        p.counters[43] = makeCounter({ id: 43, name: 'poison', count: 2 });
+      },
+    }).model();
+    expect(counters.named).toEqual([
+      { id: 40, name: 'energy', count: 3 },
+      { id: 41, name: 'Experience', count: 1 },
+    ]);
+    expect(counters.life).toEqual({ id: LIFE_COUNTER_ID, value: 17 });
+    expect(counters.mana?.W).toEqual({ id: MANA_COUNTER_IDS.w, count: 2 });
+    expect(counters.commander?.map((c) => c.kind)).toEqual(['poison']);
+  });
+
+  it('omits named counters when only life, mana and commander counters exist', () => {
+    const { counters } = renderModel(OPP, {
+      mutate: (state) => {
+        state.games.games[1].players[2].counters[43] = makeCounter({ id: 43, name: 'poison', count: 2 });
+      },
+    }).model();
+    expect(counters).not.toHaveProperty('named');
+  });
+
+  it('ignores blank-named player counters and trims the rest', () => {
+    const { counters } = renderModel(OPP, {
+      mutate: (state) => {
+        const p = state.games.games[1].players[2];
+        p.counters[40] = makeCounter({ id: 40, name: '   ', count: 2 });
+        p.counters[41] = makeCounter({ id: 41, name: ' energy ', count: 2 });
+      },
+    }).model();
+    expect(counters.named).toEqual([{ id: 41, name: 'energy', count: 2 }]);
   });
 
   it('projects the loaded deck list, sideboard included, and nothing when it does not parse', () => {

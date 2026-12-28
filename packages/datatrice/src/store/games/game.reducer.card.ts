@@ -75,6 +75,10 @@ export const cardReducers = {
        *  "X undoes their last draw" log path (mirrors Cockatrice's
        *  logUndoDraw). */
       isUndoDraw?: boolean;
+      /** True when the surrounding GameEventContext carries
+       *  `Context_Mulligan` — the move is part of a mulligan, so it logs
+       *  nothing (mirrors Cockatrice's logMoveCard) but still moves. */
+      isMulligan?: boolean;
     }>
   >,
 
@@ -92,8 +96,8 @@ export const cardReducers = {
       name: cardName || card.name,
       providerId: cardProviderId || card.providerId,
       foil: faceDown ? '' : cardName ? cardFoil : card.foil,
-      // A face-down token must not keep the identity of the face it hid.
-      ...(faceDown ? { tokenScript: '', types: '' } : {}),
+      // A face-down card must not keep the identity of the face it hid, nor keywords or markers that could hint at it.
+      ...(faceDown ? { tokenScript: '', types: '', grantedKeywords: [], goadedBy: [], mustAttack: false } : {}),
     });
   }) as CaseReducer<GamesState, PayloadAction<{ gameId: number; playerId: number; data: Event_FlipCard }>>,
 
@@ -121,7 +125,7 @@ export const cardReducers = {
 
   cardsDrawn: (() => {}) as CaseReducer<
     GamesState,
-    PayloadAction<{ gameId: number; playerId: number; data: Event_DrawCards }>
+    PayloadAction<{ gameId: number; playerId: number; data: Event_DrawCards; isMulligan?: boolean }>
   >,
 
   cardsRevealed: ((state, action) => {
@@ -412,8 +416,30 @@ export const cardReducers = {
     state.incomingReveal = action.payload;
   }) as CaseReducer<GamesState, PayloadAction<IncomingReveal>>,
 
-  // Clear the incoming-reveal notification (dialog closed).
+  // Clear the incoming-reveal notification (dialog closed) and drop the faces
+  // it inserted into the source's hidden zone (cardsRevealed). The source owner
+  // already knows their own deck, so only prune for other players. Keep ids
+  // still referenced by an open zone view or the persistent top reveal.
   incomingRevealDismissed: ((state) => {
+    const reveal = state.incomingReveal;
+    const game = reveal ? state.games[reveal.gameId] : undefined;
+    const zone = reveal ? game?.players[reveal.sourceOwnerId]?.zones[reveal.zoneName] : undefined;
+    if (reveal && game && zone && reveal.sourceOwnerId !== game.localPlayerId) {
+      const keep = new Set<number>((zone.revealedCards ?? []).map((card) => card.id));
+      if (zone.topRevealedCard) {
+        keep.add(zone.topRevealedCard.id);
+      }
+      for (const card of reveal.cards) {
+        if (keep.has(card.id) || !zone.byId[card.id]) {
+          continue;
+        }
+        delete zone.byId[card.id];
+        const index = zone.order.indexOf(card.id);
+        if (index >= 0) {
+          zone.order.splice(index, 1);
+        }
+      }
+    }
     state.incomingReveal = null;
   }) as CaseReducer<GamesState, PayloadAction<void>>,
 };

@@ -2,6 +2,11 @@ import './polyfills';
 
 import '@testing-library/jest-dom/vitest';
 
+import { resetTokenBudget } from './features/game/hooks/dialogs/tokenSendBudget';
+
+// The createToken send budget is module state; start every test with a full one.
+afterEach(() => resetTokenBudget());
+
 // jsdom doesn't provide ResizeObserver; react-window needs it.
 if (typeof globalThis.ResizeObserver === 'undefined') {
   globalThis.ResizeObserver = class {
@@ -54,6 +59,11 @@ vi.mock('dexie', () => {
   }
   return { default: FakeDexie, __esModule: true };
 });
+
+// jsdom has no canvas: without this, everything that draws (the seasonal snow, for one) logs "Not implemented".
+if (typeof HTMLCanvasElement !== 'undefined') {
+  HTMLCanvasElement.prototype.getContext = (() => null) as typeof HTMLCanvasElement.prototype.getContext;
+}
 
 // See .github/instructions/webatrice-testing.instructions.md#mocking-footguns.
 afterEach(() => {

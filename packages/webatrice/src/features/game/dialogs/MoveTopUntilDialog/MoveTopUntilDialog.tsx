@@ -62,7 +62,7 @@ function MoveTopUntilForm({
       handleClose={onCancel}
       title={t('MoveTopUntilDialog.title')}
       description={t('MoveTopUntilDialog.librarySize', { count: Math.max(0, deckSize) })}
-      maxWidth="max-w-sm"
+      size="sm"
       footer={(
         <>
           <button

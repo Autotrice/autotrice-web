@@ -26,6 +26,7 @@ import type {
   PlayerBoardModel,
   PlayerCardViewModel,
   PlayerCounterViewModel,
+  PlayerNamedCounterViewModel,
   SeatDeckCard,
 } from '../PlayerBoard/playerBoard.types';
 
@@ -245,6 +246,8 @@ export function projectBattlefieldCard(
     counters: card?.counterList,
     eotBuffs: card?.eotBuffs || undefined,
     grantedKeywords: grantedKeywordsOf(card),
+    goadedBy: card && !card.faceDown && card.goadedBy.length > 0 ? [...card.goadedBy] : undefined,
+    mustAttack: card && !card.faceDown && card.mustAttack ? true : undefined,
     copyOf: card?.copyOf || undefined,
     chosen: card && !card.faceDown && card.chosen ? card.chosen : undefined,
     summoningSick: card?.summoningSick && !card.hasHaste ? true : undefined,
@@ -342,25 +345,33 @@ function projectCounters(
   const life = counters.find(isLifeCounter);
   const mana: Partial<Record<ManaSymbol, { id: number; count: number }>> = {};
   const commander: CommanderCounterViewModel[] = [];
+  const named: PlayerNamedCounterViewModel[] = [];
   for (const c of counters) {
-    const symbol = MANA_SYMBOL_BY_WIRE_NAME[c.name.trim().toLowerCase()];
+    const name = c.name.trim();
+    const symbol = MANA_SYMBOL_BY_WIRE_NAME[name.toLowerCase()];
     if (symbol) {
       mana[symbol] = { id: c.id, count: c.count };
-    } else {
-      const cmd = classifyCommanderCounter(c);
-      if (cmd) {
-        commander.push(cmd);
-      }
+      continue;
+    }
+    const cmd = classifyCommanderCounter(c);
+    if (cmd) {
+      commander.push(cmd);
+      continue;
+    }
+    if (name && c.count !== 0 && !isLifeCounter(c)) {
+      named.push({ id: c.id, name, count: c.count });
     }
   }
   commander.sort((a, b) =>
     COMMANDER_COUNTER_RANK[a.kind] - COMMANDER_COUNTER_RANK[b.kind]
     || a.name.localeCompare(b.name),
   );
+  named.sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()) || a.id - b.id);
   return {
     life: life ? { id: life.id, value: life.count } : undefined,
     mana,
     ...(commander.length > 0 ? { commander } : {}),
+    ...(named.length > 0 ? { named } : {}),
   };
 }
 

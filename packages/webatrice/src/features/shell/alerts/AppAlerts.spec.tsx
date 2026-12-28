@@ -51,7 +51,7 @@ const roomSay = (name: string, message: string, messageType = Event_RoomSay_Room
 describe('AppAlerts', () => {
   beforeEach(async () => {
     vi.spyOn(document, 'hasFocus').mockReturnValue(true);
-    document.title = 'Webatrice';
+    document.title = 'Autotrice';
     notificationStore.reset();
     settingsStore.reset();
     await getSettings();
@@ -73,7 +73,7 @@ describe('AppAlerts', () => {
       act(() => {
         store.dispatch(games.Actions.activePlayerSet({ gameId: 1, activePlayerId: 1 }));
       });
-      expect(document.title).toBe(`${ATTENTION_MARKER}Webatrice`);
+      expect(document.title).toBe(`${ATTENTION_MARKER}Autotrice`);
 
       hidden.mockReturnValue(false);
       document.dispatchEvent(new Event('visibilitychange'));
@@ -84,7 +84,7 @@ describe('AppAlerts', () => {
       act(() => {
         store.dispatch(games.Actions.activePlayerSet({ gameId: 1, activePlayerId: 1 }));
       });
-      expect(document.title).toBe('Webatrice');
+      expect(document.title).toBe('Autotrice');
     });
 
     it('announces your game is ready when the last seat fills, once', () => {
@@ -186,7 +186,7 @@ describe('AppAlerts', () => {
         store.dispatch(roomSay('otherUser', 'cube draft?'));
       });
 
-      expect(document.title).toBe(`${ATTENTION_MARKER}Webatrice`);
+      expect(document.title).toBe(`${ATTENTION_MARKER}Autotrice`);
       expect(playSound).not.toHaveBeenCalled();
     });
   });

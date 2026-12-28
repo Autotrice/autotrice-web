@@ -27,6 +27,13 @@ export const MAX_IMAGE_HEIGHT = 680;
 export const IMAGE_HEIGHT_SHARE = 0.62;
 export const IMAGE_WIDTH_SHARE = 0.34;
 export const MIN_SHRINK_WITH_TEXT = 0.8;
+/** Gap kept between a floating card pop-out and fixed chrome at the bottom of the viewport. */
+export const BOTTOM_OVERLAY_GAP_PX = 8;
+/**
+ * Space the touch selection bar reserves at the bottom: its bottom inset (8px), height (48px: 34px buttons plus
+ * 12px padding and 2px border) and the gap above it. Used before the bar has been measured.
+ */
+export const SELECTION_BAR_CLEARANCE_PX = 64;
 
 export function preferredImageWidth(viewport: Viewport): number {
   const byHeight = Math.min(viewport.height * IMAGE_HEIGHT_SHARE, MAX_IMAGE_HEIGHT) / CARD_ASPECT;
@@ -52,15 +59,21 @@ export function floatingPreviewLayout(
   anchor: PreviewAnchor | null,
   viewport: Viewport,
   chrome: PreviewChrome,
+  bottomInset = 0,
 ): FloatingPreviewLayout {
-  const maxByHeight = Math.floor((viewport.height - 2 * VIEWPORT_MARGIN - chrome.y) / CARD_ASPECT);
-  const preferred = Math.max(0, Math.min(preferredImageWidth(viewport), maxByHeight));
+  // Lay the pop-out out inside the part of the viewport above fixed bottom chrome (the touch selection bar).
+  const inset = Number.isFinite(bottomInset) ? Math.max(0, bottomInset) : 0;
+  const safe: Viewport = inset > 0
+    ? { width: viewport.width, height: Math.max(0, viewport.height - inset) }
+    : viewport;
+  const maxByHeight = Math.floor((safe.height - 2 * VIEWPORT_MARGIN - chrome.y) / CARD_ASPECT);
+  const preferred = Math.max(0, Math.min(preferredImageWidth(safe), maxByHeight));
   const finish = (left: number, centerY: number, imageWidth: number, textWidth: number): FloatingPreviewLayout => {
     const imageHeight = Math.round(imageWidth * CARD_ASPECT);
     const height = imageHeight + chrome.y;
     return {
       left: Math.round(left),
-      top: Math.round(clamp(centerY - height / 2, VIEWPORT_MARGIN, viewport.height - VIEWPORT_MARGIN - height)),
+      top: Math.round(clamp(centerY - height / 2, VIEWPORT_MARGIN, safe.height - VIEWPORT_MARGIN - height)),
       imageWidth,
       imageHeight,
       textWidth,
@@ -69,7 +82,7 @@ export function floatingPreviewLayout(
 
   if (anchor) {
     const centerY = (anchor.top + anchor.bottom) / 2;
-    const roomRight = viewport.width - VIEWPORT_MARGIN - anchor.right - ANCHOR_GAP;
+    const roomRight = safe.width - VIEWPORT_MARGIN - anchor.right - ANCHOR_GAP;
     const roomLeft = anchor.left - ANCHOR_GAP - VIEWPORT_MARGIN;
     const sides = roomRight >= roomLeft ? (['right', 'left'] as const) : (['left', 'right'] as const);
     const fits = sides.map((side) => ({ side, fit: fitInto(side === 'right' ? roomRight : roomLeft, preferred, chrome) }));
@@ -83,8 +96,8 @@ export function floatingPreviewLayout(
     }
   }
 
-  const fit = fitInto(viewport.width - 2 * VIEWPORT_MARGIN, preferred, chrome)
-    ?? { imageWidth: Math.max(0, Math.floor(viewport.width - 2 * VIEWPORT_MARGIN - chrome.x)), textWidth: 0 };
+  const fit = fitInto(safe.width - 2 * VIEWPORT_MARGIN, preferred, chrome)
+    ?? { imageWidth: Math.max(0, Math.floor(safe.width - 2 * VIEWPORT_MARGIN - chrome.x)), textWidth: 0 };
   const width = fit.imageWidth + chrome.x + fit.textWidth;
-  return finish((viewport.width - width) / 2, viewport.height / 2, fit.imageWidth, fit.textWidth);
+  return finish((safe.width - width) / 2, safe.height / 2, fit.imageWidth, fit.textWidth);
 }

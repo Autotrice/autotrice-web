@@ -59,6 +59,7 @@ export type ActionId =
   | 'game.flipCard'
   | 'game.unattachCard'
   | 'game.cloneCard'
+  | 'game.copyCard'
   | 'game.revealSelectedToAll'
   | 'game.hideRevealedCard'
   | 'game.sayMacro1'

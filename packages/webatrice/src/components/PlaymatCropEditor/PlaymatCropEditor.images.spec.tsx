@@ -1,10 +1,13 @@
 import { fireEvent, render, waitFor } from '@testing-library/react';
 import { games } from '@autotrice/data';
-import { CardDTO } from '@app/services';
+import { CardDTO, rememberNameImage, resetNameImagesForTests } from '@app/services';
 import { cardDataPreferencesStore } from '@app/hooks';
 import PlaymatCropEditor from './PlaymatCropEditor';
 
 it('previews the art crop unrotated, then the configured source rotated, and retries failed image candidates', async () => {
+  const island = '3aeebaf5-8c7d-4636-9e82-8c27447861f7';
+  resetNameImagesForTests();
+  rememberNameImage('Island', island);
   await cardDataPreferencesStore.whenReady();
   cardDataPreferencesStore.setValue({ pictureUrlTemplates: ['https://images.test/!name!.jpg'],
     setPreferences: new Map(), setLongNames: new Map() });
@@ -12,7 +15,7 @@ it('previews the art crop unrotated, then the configured source rotated, and ret
     landscapeOrientation: { value: '1' } } as unknown as CardDTO);
   const { container } = render(<PlaymatCropEditor playmat={{ cardName: 'Island', cardProviderId: '',
     params: games.DEFAULT_PLAYMAT_PARAMS }} onChange={vi.fn()} />);
-  await waitFor(() => expect(container.querySelector('img')!.src).toContain('version=art_crop'));
+  await waitFor(() => expect(container.querySelector('img')!.src).toContain('/art_crop/front/'));
   const art = container.querySelector('img')!;
   Object.defineProperties(art, { naturalWidth: { value: 900 }, naturalHeight: { value: 600 } });
   fireEvent.load(art);
@@ -24,5 +27,5 @@ it('previews the art crop unrotated, then the configured source rotated, and ret
   fireEvent.load(image);
   expect(image.style.transform).toBe('rotate(90deg)');
   fireEvent.error(image);
-  expect(container.querySelector('img')!.src).toContain('/cards/named?exact=Island');
+  expect(container.querySelector('img')!.src).toContain(`large/front/${island[0]}/${island[1]}/${island}.jpg`);
 });

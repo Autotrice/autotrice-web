@@ -1,6 +1,7 @@
 
 import { evalLifeExpression } from '../../components/right-sidebar/PlayerInfoPanel/lifeExpression';
 import type { PromptState } from './gameDialogs.types';
+import { MAX_TOKEN_COUNT, subscribeTokenBudget, tokenBudgetRemaining } from './tokenSendBudget';
 import type { TFunction } from 'i18next';
 
 const INTEGER = /^-?\d+$/;
@@ -196,7 +197,8 @@ export function moveXFromTopPrompt(t: TFunction, { cardName, deckSize, initial, 
   };
 }
 
-export const MAX_TOKENS_PER_PROMPT = 99;
+// The per-submission cap lives with the shared send budget (#645).
+export { MAX_TOKEN_COUNT } from './tokenSendBudget';
 
 export interface TokenCountPromptArgs {
   tokenName: string;
@@ -209,14 +211,21 @@ export function tokenCountPrompt(t: TFunction, { tokenName, initial, onSubmit }:
     title: t('GamePrompt.token.title'),
     label: t('GamePrompt.token.label'),
     description: tokenName,
-    initialValue: String(initial),
+    helperText: t('GamePrompt.token.helper', { max: MAX_TOKEN_COUNT }),
+    initialValue: String(Math.min(Math.max(initial, 1), MAX_TOKEN_COUNT)),
     submitLabel: t('GamePrompt.token.create'),
     type: 'number',
     selectOnFocus: true,
     validate: (value) => {
       const n = parseWhole(value);
-      return n == null || n < 1 || n > MAX_TOKENS_PER_PROMPT ? t('GamePrompt.token.invalid', { max: MAX_TOKENS_PER_PROMPT }) : null;
+      if (n == null || n < 1 || n > MAX_TOKEN_COUNT) {
+        return t('GamePrompt.token.invalid', { max: MAX_TOKEN_COUNT });
+      }
+      // The shared send budget refills over the server's flood window: wait rather than send past it.
+      return n > tokenBudgetRemaining() ? t('GamePrompt.token.wait') : null;
     },
+    // Clear the wait error once the budget refills, without another submit.
+    revalidateOn: subscribeTokenBudget,
     onSubmit: (value) => onSubmit(parseWhole(value)!),
   };
 }

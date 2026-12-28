@@ -8,7 +8,9 @@ export function upgradeScryfallImageSize(url: string | undefined): string | unde
     return url.replace(/([?&])version=[^&]+/i, '$1version=normal');
   }
   if (url.includes('cards.scryfall.io')) {
-    return url.replace(/(cards\.scryfall\.io\/)(small|border_crop|art_crop|png|large)(\/)/i, '$1normal$3');
+    return url
+      .replace(/(cards\.scryfall\.io\/)(small|border_crop|art_crop|png|large)(\/)/i, '$1normal$3')
+      .replace(/(cards\.scryfall\.io\/normal\/[^?]*)\.png(?=\?|$)/i, '$1.jpg');
   }
   return url;
 }

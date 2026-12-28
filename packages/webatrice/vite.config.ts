@@ -75,6 +75,8 @@ export default defineConfig({
       '@app/feature-widgets/shortcuts': srcPath('feature-widgets/shortcuts/index.ts'),
       '@app/feature-widgets/user-games': srcPath('feature-widgets/user-games/index.ts'),
       '@app/feature-widgets/game-invite': srcPath('feature-widgets/game-invite/index.ts'),
+      '@app/feature-widgets/arena-events': srcPath('feature-widgets/arena-events/index.ts'),
+      '@app/feature-widgets/site-links': srcPath('feature-widgets/site-links/index.ts'),
       '@app/store': srcPath('store/index.ts'),
       '@app/types': srcPath('types/index.ts'),
       '@app/utils': srcPath('utils/index.ts'),
@@ -166,6 +168,9 @@ export default defineConfig({
     vmMemoryLimit: '600MB',
     maxWorkers: '75%',
     testTimeout: 15000,
+    // The board-style specs (Game.boardMotion, Game.motionOwners) inject a stylesheet compiled once per run
+    // by this global setup, so their per-file hook is just a file read.
+    globalSetup: ['./src/__test-utils__/boardStyles.ts'],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'html', 'json-summary'],

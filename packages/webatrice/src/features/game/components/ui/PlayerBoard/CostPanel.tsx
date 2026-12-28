@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { GripHorizontal, X } from 'lucide-react';
-import { cx } from '@app/utils';
+import { useTranslation } from 'react-i18next';
+import { costTextInWords, cx } from '@app/utils';
 
 import { FloatingPromptItem, useFloatingPromptDragHandle } from '../FloatingPromptStack';
 import { ManaPipCircle } from '../SeatCard/ManaIndicator';
@@ -314,6 +315,7 @@ export interface CostPanelKickerLabels {
 }
 
 export interface CostPanelKickerProps {
+  cardName: string;
   options: KickerOptions | null | undefined;
   choice: KickerChoice;
   onChange: (choice: KickerChoice) => void;
@@ -325,8 +327,17 @@ export interface CostPanelKickerProps {
   altCostLabelTestId?: string;
 }
 
+/** What the choice is called when the extra cost is not kicker. */
+const EXTRA_COST_KEYS = {
+  squad: 'PayCostDialog.squad',
+  replicate: 'PayCostDialog.replicate',
+  offspring: 'PayCostDialog.offspring',
+  extra: 'PayCostDialog.extraCost',
+} as const;
+
 /** Alternative cost, kicker, multikicker and buyback toggles. */
 export function CostPanelKickerControls({
+  cardName,
   options,
   choice,
   onChange,
@@ -336,11 +347,13 @@ export function CostPanelKickerControls({
   altCostRefusedLabel,
   altCostLabelTestId,
 }: CostPanelKickerProps) {
+  const { t } = useTranslation();
   const showAltCost = !hidden && Boolean(options?.altCost);
   const showKicker = !hidden && Boolean(options && (options.kicker || options.multikicker || options.buyback));
   if (!showAltCost && !showKicker) {
     return null;
   }
+  const extraLabel = options?.extraCost ? t(EXTRA_COST_KEYS[options.extraCost]) : null;
   const setKicks = (kicks: number) => onChange({ ...choice, kicks: Math.max(0, kicks) });
   return (
     <div className="mt-2.5 flex flex-col gap-1.5 text-xs text-text-secondary">
@@ -355,7 +368,7 @@ export function CostPanelKickerControls({
         </label>
       )}
       {showAltCost && options?.altCostLabel && (
-        <p data-testid={altCostLabelTestId} className="text-xs text-text-muted">{options.altCostLabel}</p>
+        <p data-testid={altCostLabelTestId} className="text-xs text-text-muted">{costTextInWords(options.altCostLabel, t, cardName)}</p>
       )}
       {showAltCost && altCostRefused && (
         <p role="status" data-testid="pay-cost-alt-refused" className="text-xs text-text-muted">
@@ -367,25 +380,25 @@ export function CostPanelKickerControls({
           {options.kicker && (
             <label className="flex items-center gap-2">
               <input type="checkbox" checked={choice.kicks > 0} onChange={(e) => setKicks(e.target.checked ? 1 : 0)} />
-              {labels.kick}
+              {extraLabel ?? labels.kick}
             </label>
           )}
           {options.multikicker && (
             <div className="flex items-center gap-2">
-              <span>{labels.multikick}</span>
+              <span>{extraLabel ?? labels.multikick}</span>
               <button
                 type="button"
-                aria-label={labels.fewerKicks}
+                aria-label={extraLabel ? t('PayCostDialog.fewerTimes') : labels.fewerKicks}
                 disabled={choice.kicks <= 0}
                 onClick={() => setKicks(choice.kicks - 1)}
                 className={`rounded px-1 ${GAME_FOCUS_RING} disabled:opacity-40`}
               >
                 -
               </button>
-              <span aria-label={labels.kickCount} className="min-w-[1ch] font-semibold tabular-nums">{choice.kicks}</span>
+              <span aria-label={extraLabel ?? labels.kickCount} className="min-w-[1ch] font-semibold tabular-nums">{choice.kicks}</span>
               <button
                 type="button"
-                aria-label={labels.moreKicks}
+                aria-label={extraLabel ? t('PayCostDialog.moreTimes') : labels.moreKicks}
                 onClick={() => setKicks(choice.kicks + 1)}
                 className={`rounded px-1 ${GAME_FOCUS_RING}`}
               >

@@ -112,6 +112,83 @@ describe('useLandTapMana', () => {
     expect(counterCommands.increment).toHaveBeenCalledTimes(1);
   });
 
+  it('asks each of three dual lands its own colour when they are tapped together', () => {
+    const meta = new Map(cardMetaByName)
+      .set('Watery Grave', { typeLine: 'Land — Island Swamp' })
+      .set('Stomping Ground', { typeLine: 'Land — Mountain Forest' });
+    const counterCommands = makeCounterCommands();
+    const { result } = renderHook(() => useLandTapMana({
+      isSelf: true,
+      manaCounters: MANA_COUNTERS,
+      counterCommands,
+      landManaContext: { cardMetaByName: meta, ownBattlefield: [] },
+    }));
+
+    act(() => {
+      result.current.onTapCards([
+        makeCard('10', 'Hallowed Fountain'),
+        makeCard('11', 'Watery Grave'),
+        makeCard('12', 'Stomping Ground'),
+      ]);
+    });
+
+    expect(counterCommands.increment).not.toHaveBeenCalled();
+    expect(result.current.pendingManaChoiceCount).toBe(3);
+    expect(result.current.activeManaChoice).toMatchObject({ cardId: '10', options: ['W', 'U'] });
+
+    act(() => result.current.chooseManaColor('W'));
+    expect(result.current.activeManaChoice).toMatchObject({ cardId: '11', options: ['U', 'B'] });
+    act(() => result.current.chooseManaColor('U'));
+    expect(result.current.activeManaChoice).toMatchObject({ cardId: '12', options: ['R', 'G'] });
+    act(() => result.current.chooseManaColor('G'));
+
+    expect(vi.mocked(counterCommands.increment).mock.calls).toEqual([[1, 1], [2, 1], [5, 1]]);
+    expect(result.current.activeManaChoice).toBeNull();
+  });
+
+  it('offers the suggested colour for all choices of a radial multi-land batch, only when every land can make it', () => {
+    const meta = new Map(cardMetaByName).set('Watery Grave', { typeLine: 'Land — Island Swamp' });
+    const counterCommands = makeCounterCommands();
+    const { result } = renderHook(() => useLandTapMana({
+      isSelf: true,
+      manaCounters: MANA_COUNTERS,
+      counterCommands,
+      landManaContext: { cardMetaByName: meta, ownBattlefield: [] },
+    }));
+    const batch = { id: 1, suggestedColor: 'W' as const };
+
+    act(() => {
+      result.current.tapForChoice(makeCard('11', 'Hallowed Fountain'), batch);
+      result.current.tapForChoice(makeCard('12', 'Hallowed Fountain'), batch);
+      result.current.tapForChoice(makeCard('13', 'Hallowed Fountain'), batch);
+    });
+    expect(result.current.pendingManaChoiceCount).toBe(3);
+    expect(result.current.activeManaChoice?.sameAllColor).toBe('W');
+
+    // Picking U for the first land makes U the suggestion for the rest of the batch.
+    act(() => result.current.chooseManaColor('U'));
+    expect(result.current.activeManaChoice?.sameAllColor).toBe('U');
+    act(() => result.current.chooseManaColorForAll('U'));
+    expect(vi.mocked(counterCommands.increment).mock.calls).toEqual([[2, 1], [2, 1], [2, 1]]);
+    expect(result.current.activeManaChoice).toBeNull();
+
+    // One land that cannot make the suggested colour removes the shortcut for the whole batch.
+    const mixed = renderHook(() => useLandTapMana({
+      isSelf: true,
+      manaCounters: MANA_COUNTERS,
+      counterCommands: makeCounterCommands(),
+      landManaContext: { cardMetaByName: meta, ownBattlefield: [] },
+    }));
+    act(() => {
+      mixed.result.current.tapForChoice(makeCard('21', 'Hallowed Fountain'), batch);
+      mixed.result.current.tapForChoice(makeCard('22', 'Watery Grave'), batch);
+    });
+    expect(mixed.result.current.pendingManaChoiceCount).toBe(2);
+    expect(mixed.result.current.activeManaChoice?.sameAllColor).toBeUndefined();
+    act(() => mixed.result.current.chooseManaColorForAll('W'));
+    expect(mixed.result.current.pendingManaChoiceCount).toBe(2);
+  });
+
   it('adds basic mana when the card data has not loaded yet', () => {
     const counterCommands = makeCounterCommands();
     const { result } = renderHook(() => useLandTapMana({
@@ -381,10 +458,72 @@ describe('useLandTapMana', () => {
       });
       answer(server, 0, { status: 'done', amount: 1, restrictionNotTracked: false });
       expect(counterCommands.increment).not.toHaveBeenCalled();
-      expect(result.current.lastServerMana).toEqual({ cardName: 'Forest' });
+      expect(result.current.lastServerMana).toEqual({ cardId: '1', cardName: 'Forest' });
       act(() => result.current.undoServerMana());
       expect(server.undoMana).toHaveBeenCalledTimes(1);
       expect(result.current.lastServerMana).toBeNull();
+    });
+
+    describe('the undo record ends when it is no longer the last thing done', () => {
+      type Props = {
+        pool: typeof MANA_COUNTERS;
+        stepKey: string;
+        battlefield: BattlefieldCardViewModel[];
+      };
+      const pool = (g: number, w = 0) => ({ ...MANA_COUNTERS, G: { id: 5, count: g }, W: { id: 1, count: w } });
+
+      function setupUndo() {
+        const server = makeServer();
+        const forest = makeCard('1', 'Forest');
+        const hook = renderHook((props: Props) => useLandTapMana({
+          isSelf: true,
+          manaCounters: props.pool,
+          counterCommands: makeCounterCommands(),
+          landManaContext: { cardMetaByName, ownBattlefield: [] },
+          serverMana: server,
+          stepKey: props.stepKey,
+          battlefield: props.battlefield,
+        }), { initialProps: { pool: pool(0), stepKey: '1:1:main1', battlefield: [forest] } });
+        act(() => {
+          hook.result.current.onTapCards([forest]);
+        });
+        // The answer comes before the board shows the tap; then the tap and the mana arrive.
+        answer(server, 0, { status: 'done', amount: 1, restrictionNotTracked: false });
+        const tapped = { pool: pool(1), stepKey: '1:1:main1', battlefield: [{ ...forest, tapped: true }] };
+        hook.rerender(tapped);
+        expect(hook.result.current.lastServerMana).toEqual({ cardId: '1', cardName: 'Forest' });
+        return { ...hook, forest, tapped };
+      }
+
+      it('keeps it while the card stays tapped and the mana floats, and when more mana is added', () => {
+        const { result, rerender, tapped } = setupUndo();
+        rerender({ ...tapped, pool: pool(1, 1) });
+        expect(result.current.lastServerMana).not.toBeNull();
+      });
+
+      it('ends it when the card untaps', () => {
+        const { result, rerender, tapped, forest } = setupUndo();
+        rerender({ ...tapped, battlefield: [forest] });
+        expect(result.current.lastServerMana).toBeNull();
+      });
+
+      it('ends it on a new phase or turn', () => {
+        const { result, rerender, tapped } = setupUndo();
+        rerender({ ...tapped, stepKey: '1:1:main2' });
+        expect(result.current.lastServerMana).toBeNull();
+      });
+
+      it('ends it when mana is spent or the pool empties', () => {
+        const { result, rerender, tapped } = setupUndo();
+        rerender({ ...tapped, pool: pool(0) });
+        expect(result.current.lastServerMana).toBeNull();
+      });
+
+      it('keeps it when a card that left the battlefield is gone from the board (a sacrificed Treasure)', () => {
+        const { result, rerender, tapped } = setupUndo();
+        rerender({ ...tapped, battlefield: [] });
+        expect(result.current.lastServerMana).not.toBeNull();
+      });
     });
 
     it('shows the server options and sends the pick back to the server', () => {
@@ -399,6 +538,34 @@ describe('useLandTapMana', () => {
       expect(server.tapForMana).toHaveBeenLastCalledWith(2, 0, ['U'], expect.any(Function));
       expect(counterCommands.increment).not.toHaveBeenCalled();
       expect(result.current.activeManaChoice).toBeNull();
+    });
+
+    it('asks each of three dual lands its own colour on the server path', () => {
+      const server = makeServer();
+      const { result, counterCommands } = setupServer(server);
+      act(() => {
+        result.current.onTapCards([
+          makeCard('10', 'Hallowed Fountain'),
+          makeCard('11', 'Hallowed Fountain'),
+          makeCard('12', 'Hallowed Fountain'),
+        ]);
+      });
+      expect(vi.mocked(server.tapForMana).mock.calls.map(([id]) => id)).toEqual([10, 11, 12]);
+      answer(server, 0, { status: 'needsChoice', abilityIndex: 0, options: ['W', 'U'], amount: 1 });
+      answer(server, 1, { status: 'needsChoice', abilityIndex: 0, options: ['W', 'U'], amount: 1 });
+      answer(server, 2, { status: 'needsChoice', abilityIndex: 0, options: ['W', 'U'], amount: 1 });
+      expect(result.current.pendingManaChoiceCount).toBe(3);
+
+      act(() => result.current.chooseManaColor('W'));
+      expect(server.tapForMana).toHaveBeenLastCalledWith(10, 0, ['W'], expect.any(Function));
+      expect(result.current.activeManaChoice).toMatchObject({ cardId: '11' });
+      act(() => result.current.chooseManaColor('U'));
+      expect(server.tapForMana).toHaveBeenLastCalledWith(11, 0, ['U'], expect.any(Function));
+      expect(result.current.activeManaChoice).toMatchObject({ cardId: '12' });
+      act(() => result.current.chooseManaColor('W'));
+      expect(server.tapForMana).toHaveBeenLastCalledWith(12, 0, ['W'], expect.any(Function));
+      expect(result.current.activeManaChoice).toBeNull();
+      expect(counterCommands.increment).not.toHaveBeenCalled();
     });
 
     it('taps by hand, with no mana, when the player skips a server choice', () => {
@@ -686,6 +853,61 @@ describe('useLandTapMana', () => {
       expect(result.current.activeManaChoice).toBeNull();
     });
 
+    it('names a sacrifice candidate after the own card, not another player\'s attached card with its id', () => {
+      const server = makeServer();
+      const { result } = renderHook(() => useLandTapMana({
+        isSelf: true,
+        manaCounters: MANA_COUNTERS,
+        counterCommands: makeCounterCommands(),
+        landManaContext: {
+          cardMetaByName,
+          ownPlayerId: 1,
+          ownBattlefield: [
+            { id: '9', name: 'Ashnod\'s Altar', ownerPlayerId: 1 },
+            { id: '12', name: 'Grizzly Bears', ownerPlayerId: 1 },
+            { id: '12', name: 'Pacifism', ownerPlayerId: 2, attachTargetCardId: 9, attachTargetPlayerId: 1 },
+          ],
+        },
+        serverMana: server,
+      }));
+      act(() => {
+        result.current.onTapCards([makeCard('9', 'Ashnod\'s Altar')]);
+      });
+      const onResult = server.tapForMana.mock.calls[0][3] as Parameters<ServerManaCommands['tapForMana']>[3];
+      act(() => onResult({ status: 'needsChoice', abilityIndex: 0, options: ['C'], amount: 2, sacrificeCandidates: [12] }));
+      expect(result.current.activeManaChoice?.sacrifice?.candidates).toEqual([{ cardId: 12, name: 'Grizzly Bears' }]);
+    });
+
+    it('taps one named mana ability of a card with two (plain tap and sacrifice) and keeps one callback identity', () => {
+      const first = makeServer();
+      const second = makeServer();
+      const props = (server: ServerManaCommands) => ({
+        isSelf: true,
+        manaCounters: MANA_COUNTERS,
+        counterCommands: makeCounterCommands(),
+        landManaContext: { cardMetaByName, ownBattlefield: [{ id: '9', name: 'Ashnod\'s Altar' }] },
+        serverMana: server,
+      });
+      const { result, rerender } = renderHook(({ server }) => useLandTapMana(props(server)), {
+        initialProps: { server: first as ServerManaCommands },
+      });
+      const tapServerMana = result.current.tapServerMana;
+      let sent = false;
+      act(() => {
+        sent = tapServerMana(makeCard('9', 'Ashnod\'s Altar'), 'A:1');
+      });
+      expect(sent).toBe(true);
+      // Index -1 weighs every mana ability; the key picks the card's second one (the sacrifice) alone.
+      expect(first.tapForMana).toHaveBeenCalledWith(9, -1, undefined, expect.any(Function), undefined, 'A:1');
+
+      rerender({ server: second });
+      expect(result.current.tapServerMana).toBe(tapServerMana);
+      act(() => {
+        tapServerMana(makeCard('9', 'Ashnod\'s Altar'), 'A:1');
+      });
+      expect(second.tapForMana).toHaveBeenCalledWith(9, -1, undefined, expect.any(Function), undefined, 'A:1');
+    });
+
     it('sends a Treasure to the server instead of only tapping it (cockatrice-commander#1199)', () => {
       const treasure: SeatCardMeta = {
         typeLine: 'Token Artifact — Treasure',
@@ -722,6 +944,79 @@ describe('useLandTapMana', () => {
       expect(result.current.activeManaChoice?.options).toEqual(['W', 'U', 'B', 'R', 'G']);
       expect(result.current.activeManaChoice?.server).toBeDefined();
       expect(counterCommands.increment).not.toHaveBeenCalled();
+    });
+
+    it('sends a Signet to the server, which pays its {1}, instead of only tapping it (autotrice#4161)', () => {
+      const signet: SeatCardMeta = { typeLine: 'Artifact', text: '{1}, {T}: Add {B}{R}.' };
+      const server = makeServer();
+      const counterCommands = makeCounterCommands();
+      const { result } = renderHook(() => useLandTapMana({
+        isSelf: true,
+        manaCounters: MANA_COUNTERS,
+        counterCommands,
+        landManaContext: { cardMetaByName: new Map(cardMetaByName).set('Rakdos Signet', signet), ownBattlefield: [] },
+        serverMana: server,
+      }));
+      let claimed: readonly string[] = [];
+      act(() => {
+        claimed = result.current.onTapCards([makeCard('41', 'Rakdos Signet')]);
+      });
+      expect(claimed).toEqual(['41']);
+      expect(server.tapForMana).toHaveBeenCalledTimes(1);
+      expect(server.tapForMana).toHaveBeenCalledWith(41, -1, undefined, expect.any(Function));
+
+      const onResult = server.tapForMana.mock.calls[0][3] as Parameters<ServerManaCommands['tapForMana']>[3];
+      act(() => onResult({ status: 'needsChoice', abilityIndex: 0, options: [], amount: 2, spendOptions: ['U', 'G'] }));
+      act(() => result.current.chooseSpend('G'));
+      expect(server.tapForMana).toHaveBeenLastCalledWith(41, 0, undefined, expect.any(Function), undefined, undefined, 'G');
+      expect(server.tapByHand).not.toHaveBeenCalled();
+      expect(counterCommands.increment).not.toHaveBeenCalled();
+    });
+
+    describe('a Signet beside other cards, or refused (autotrice#4161)', () => {
+      function setupSignet() {
+        const signet: SeatCardMeta = { typeLine: 'Artifact', text: '{1}, {T}: Add {B}{R}.' };
+        const server = makeServer();
+        const counterCommands = makeCounterCommands();
+        const { result } = renderHook(() => useLandTapMana({
+          isSelf: true,
+          manaCounters: MANA_COUNTERS,
+          counterCommands,
+          landManaContext: { cardMetaByName: new Map(cardMetaByName).set('Rakdos Signet', signet), ownBattlefield: [] },
+          serverMana: server,
+        }));
+        return { result, server, counterCommands };
+      }
+
+      it('does nothing more when the server refuses for lack of mana', () => {
+        const { result, server, counterCommands } = setupSignet();
+        let claimed: readonly string[] = [];
+        act(() => {
+          claimed = result.current.onTapCards([makeCard('41', 'Rakdos Signet')]);
+        });
+        const onResult = server.tapForMana.mock.calls[0][3] as Parameters<ServerManaCommands['tapForMana']>[3];
+        act(() => onResult({ status: 'refused', reason: 'your pool is 1 mana short of its cost' }));
+        expect(claimed).toEqual(['41']);
+        expect(server.tapForMana).toHaveBeenCalledTimes(1);
+        expect(server.tapByHand).not.toHaveBeenCalled();
+        expect(counterCommands.increment).not.toHaveBeenCalled();
+        expect(result.current.activeManaChoice).toBeNull();
+        expect(result.current.lastServerMana).toBeNull();
+      });
+
+      it('sends free mana sources first when they are tapped together', () => {
+        const { result, server } = setupSignet();
+        act(() => {
+          result.current.onTapCards([makeCard('41', 'Rakdos Signet'), makeCard('1', 'Forest'), makeCard('2', 'Forest')]);
+        });
+        expect(server.tapForMana.mock.calls.map((call) => call[0])).toEqual([1, 2, 41]);
+      });
+
+      it('knows which cards ask the server for mana', () => {
+        const { result } = setupSignet();
+        expect(result.current.tapsForManaOnServer(makeCard('41', 'Rakdos Signet'))).toBe(true);
+        expect(result.current.tapsForManaOnServer(makeCard('4', 'Grizzly Bears'))).toBe(false);
+      });
     });
 
     it('sends a card without client text to the server when the server says it makes mana (Treasure Token)', () => {

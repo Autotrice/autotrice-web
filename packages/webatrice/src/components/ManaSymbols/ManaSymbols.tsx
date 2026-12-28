@@ -1,14 +1,21 @@
-import { getScryfallSymbolUrl } from '@app/services';
-
 import { isManaToken, manaCostTokens } from './manaTokens';
+import { getManaSymbolAspect, getManaSymbolUrl } from './manaSymbolUrls';
 
 export function ManaSymbol({ token, size }: { token: string; size: number | string }) {
-  // Size via CSS style, not HTML width/height attrs, so em/rem/% work.
+  const src = getManaSymbolUrl(token);
+  if (!src) {
+    // No bundled picture for this code ({E}, {CHAOS}, ...): show the code itself, no request.
+    return <span className="inline-block align-text-bottom">{token}</span>;
+  }
+  // Size via CSS style, not HTML width/height attrs, so em/rem/% work. `size` is the height; a wide
+  // symbol (the million) keeps its natural width at that height, the rest are square.
+  const aspect = getManaSymbolAspect(token);
+  const width = aspect === 1 ? size : typeof size === 'number' ? size * aspect : `calc(${size} * ${aspect})`;
   return (
     <img
-      src={getScryfallSymbolUrl(token)}
+      src={src}
       alt={token}
-      style={{ width: size, height: size }}
+      style={{ width, height: size }}
       className="inline-block align-text-bottom"
       draggable={false}
     />

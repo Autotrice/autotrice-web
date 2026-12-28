@@ -10,6 +10,8 @@
     "stopOff": "Stop here: {phase} (off)",
     "stopOn": "Stop here: {phase} (on)",
     "extraPhasesChip": "+{count, plural, one {# extra} other {# extra}}",
-    "extraPhasesTitle": "Queued extra phases: {phases}"
+    "extraPhasesTitle": "Queued extra phases: {phases}",
+    "attackRequirementWarning": "Attack required: {reason}",
+    "continueAnyway": "Continue anyway"
   }
 }

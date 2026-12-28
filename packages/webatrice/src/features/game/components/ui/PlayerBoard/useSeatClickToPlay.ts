@@ -3,9 +3,14 @@ import { ZoneName } from '@autotrice/sockatrice';
 import { usePreference } from '@app/hooks';
 import { lookupCard } from '@app/services';
 
+import { isTargetingStackLocked } from '../../../hooks/boardInteractionMode';
 import type { SeatSelection } from '../../../hooks/useSeatSelection';
+import { boardCardKey, isOwnBoardCard } from '../../../utils/boardCardKey';
 import { playCardMove } from '../../context-menus/CardContextMenu/handCardMenu.actions';
 import { isServerAbilityToken } from '../ClientStackResolverContext';
+import { useGameId } from '../GameIdContext';
+import { useRadialGestureContext } from '../RadialMenu/activation/RadialGestureContext';
+import { hasClickModifier } from '../RadialMenu/activation/radialModes';
 import type {
   BattlefieldCardViewModel,
   PlayerCardCommands,
@@ -25,11 +30,21 @@ export interface ClickModifiers {
 
 const NO_MODIFIERS: ClickModifiers = { shiftKey: false, altKey: false, ctrlKey: false, metaKey: false };
 
+/** The pointer half of a click, when the caller passed the real event (the seat's press release does). */
+type ClickEventLike = Partial<Pick<MouseEvent, 'target' | 'clientX' | 'clientY'>>;
+
+function clickPoint(e: ClickModifiers): { target: EventTarget | null; clientX: number; clientY: number } | null {
+  const { target, clientX, clientY } = e as ClickModifiers & ClickEventLike;
+  return target && clientX !== undefined && clientY !== undefined ? { target, clientX, clientY } : null;
+}
+
 function isAltOnly({ shiftKey, altKey, ctrlKey, metaKey }: ClickModifiers): boolean {
   return altKey && !shiftKey && !ctrlKey && !metaKey;
 }
 
 interface UseSeatClickToPlayArgs {
+  /** The player whose board this is. */
+  playerId: number;
   canAct: boolean;
   selection: SeatSelection | null;
   handDisplayList: readonly PlayerCardViewModel[];
@@ -44,6 +59,7 @@ interface UseSeatClickToPlayArgs {
 }
 
 export function useSeatClickToPlay({
+  playerId,
   canAct,
   selection,
   handDisplayList,
@@ -55,7 +71,9 @@ export function useSeatClickToPlay({
   cardCommands,
   onTapCards,
 }: UseSeatClickToPlayArgs) {
+  const gameId = useGameId();
   const doubleClickToPlay = usePreference('doubleClickToPlay');
+  const radial = useRadialGestureContext();
   const clickPlaysAllSelected = usePreference('clickPlaysAllSelected');
   const playToStack = usePreference('playToStack');
   const mounted = useRef(true);
@@ -100,7 +118,13 @@ export function useSeatClickToPlay({
     if (!mounted.current) {
       return;
     }
-    const play = playCardMove(cardId, meta, { faceDown, playToStack: zone === 'hand' && playToStack, fromStack: zone === 'stack' });
+    const play = playCardMove(cardId, meta, {
+      faceDown,
+      playToStack: zone === 'hand' && playToStack,
+      fromStack: zone === 'stack',
+      cardName: card.name,
+      ...(zone === 'stack' ? { activeFace: card.activeFace } : {}),
+    });
     zoneCommands.moveCards(from, [play.card], play.to);
   };
 
@@ -110,12 +134,13 @@ export function useSeatClickToPlay({
     zoneCards: readonly T[],
     selected: SeatSelection | null,
   ): T[] =>
-      selected?.zone === zone && selected.ids.has(card.id)
-        ? zoneCards.filter((c) => selected.ids.has(c.id))
+      selected?.zone === zone && selected.ids.has(boardCardKey(card, playerId))
+        ? zoneCards.filter((c) => selected.ids.has(boardCardKey(c, playerId)))
         : [card];
 
   const toggleTapped = (card: BattlefieldCardViewModel, selected: SeatSelection | null) => {
-    const targets = targetsOf('battlefield', card, battlefieldDisplayList, selected);
+    // Another player's card attached here is not tapped from this board: its id would name one of this player's cards.
+    const targets = targetsOf('battlefield', card, battlefieldDisplayList, selected).filter((c) => isOwnBoardCard(c, playerId));
     const tapAll = targets.some((c) => !c.tapped);
     const changing = targets.filter((c) => c.tapped !== tapAll && Number.isFinite(Number(c.id)));
     if (changing.length === 0) {
@@ -138,10 +163,13 @@ export function useSeatClickToPlay({
       return;
     }
     if (zone === 'battlefield') {
-      const onTable = battlefieldDisplayList.find((c) => c.id === card.id);
+      const onTable = battlefieldDisplayList.find((c) => boardCardKey(c, playerId) === boardCardKey(card, playerId));
       if (onTable) {
         toggleTapped(onTable, selected);
       }
+      return;
+    }
+    if (isTargetingStackLocked(gameId)) {
       return;
     }
     const zoneCards = zone === 'hand' ? handDisplayList : stackDisplayList;
@@ -154,13 +182,25 @@ export function useSeatClickToPlay({
 
   return {
     doubleClickToPlay,
+    /** A plain click's tap or untap of a battlefield card (and the selection with it), with no radial menu involved. */
+    toggleTapped: (card: BattlefieldCardViewModel) => {
+      if (canAct) {
+        toggleTapped(card, selection);
+      }
+    },
     onCardActivate: (zone: ClickToPlayZone, card: PlayerCardViewModel) => {
       void clickToPlay(zone, card, NO_MODIFIERS, selection);
     },
     onCardDoubleClick: (zone: ClickToPlayZone, card: PlayerCardViewModel, e: ClickModifiers) => {
-      if (doubleClickToPlay) {
-        void clickToPlay(zone, card, e, selection);
+      if (!doubleClickToPlay) {
+        return;
       }
+      // Left-click radial mode: a card with mana options is tapped through its menu, so a double-click never taps it.
+      const point = zone === 'battlefield' && !hasClickModifier(e) ? clickPoint(e) : null;
+      if (point && radial?.claimCardDoubleClick(point)) {
+        return;
+      }
+      void clickToPlay(zone, card, e, selection);
     },
     onCardClick: (
       zone: ClickToPlayZone,
@@ -168,6 +208,16 @@ export function useSeatClickToPlay({
       e: ClickModifiers,
       selectionBefore: SeatSelection | null,
     ) => {
+      // Left-click radial mode: the click opens the card's radial menu instead of tapping it. With a modifier held it is
+      // a selecting click, as in every other mode.
+      const point = zone === 'battlefield' && !hasClickModifier(e) ? clickPoint(e) : null;
+      if (point && radial?.claimCardClick(point)) {
+        return;
+      }
+      // Shift and Ctrl/Cmd clicks in the hand extend or toggle the selection (see useSeatDnd); they never cast.
+      if (zone === 'hand' && (e.shiftKey || e.ctrlKey || e.metaKey)) {
+        return;
+      }
       if (!doubleClickToPlay) {
         void clickToPlay(zone, card, e, selectionBefore);
       }

@@ -88,4 +88,19 @@ describe('sealedLegality in Commander mode', () => {
     expect(result.rows[1]).toEqual({ status: 'legal' });
     expect(result.rows[2]).toEqual({ status: 'illegal', reason: 'offIdentity' });
   });
+
+  it('follows the saved rule set: a 60+ deck with duplicates is legal', () => {
+    const league = { ...commanderPool, deckSize: 60, atLeast: true, singleton: false };
+    const result = sealedLegality([commander, card('Grunt', 2), card('Plains', 58)], league);
+    expect(result.mainCount).toBe(61);
+    expect(result.targetMain).toBe(60);
+    expect(result.atLeast).toBe(true);
+    expect(result.status).toBe('legal');
+  });
+
+  it('allows two commanders only when the saved rule set says so', () => {
+    const pair = [commander, card('Grunt', 1, 'main', { isCommander: true }), card('Plains', 98)];
+    expect(sealedLegality(pair, commanderPool).status).toBe('illegal');
+    expect(sealedLegality(pair, { ...commanderPool, maxCommanders: 2 }).status).toBe('legal');
+  });
 });

@@ -188,6 +188,28 @@ describe('CardSearchDock', () => {
     expect(onHoverPreview).toHaveBeenLastCalledWith(bowmasters, undefined);
   });
 
+  it('defaults the highlight to the exact-name result as the query changes, and keeps a user pick', () => {
+    const { input, onAdd } = renderDock();
+    const rowFor = (name: string) =>
+      within(screen.getByRole('region', { name: 'Search results' }))
+        .getByRole('button', { name: new RegExp(`^${name}`) })
+        .closest('li')!;
+
+    fireEvent.change(input, { target: { value: 'Esper Sentinel' } });
+    expect(rowFor('Esper Sentinel')).toHaveAttribute('aria-current', 'true');
+    expect(rowFor('Orcish Bowmasters')).not.toHaveAttribute('aria-current');
+
+    fireEvent.change(input, { target: { value: 'Esper' } });
+    expect(rowFor('Orcish Bowmasters')).toHaveAttribute('aria-current', 'true');
+    expect(rowFor('Esper Sentinel')).not.toHaveAttribute('aria-current');
+
+    fireEvent.keyDown(input, { key: 'ArrowDown', code: 'ArrowDown' });
+    expect(rowFor('Esper Sentinel')).toHaveAttribute('aria-current', 'true');
+
+    fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' });
+    expect(onAdd).toHaveBeenLastCalledWith('Esper Sentinel', 'main', undefined);
+  });
+
   it('moves the highlight with the arrows, adds with Enter and sends Ctrl+Enter to the sideboard', () => {
     const { input, onAdd, onSelect } = renderDock();
     expect(onSelect).toHaveBeenLastCalledWith('Orcish Bowmasters');

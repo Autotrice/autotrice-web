@@ -1,3 +1,5 @@
+import type { PointerEvent as ReactPointerEvent } from 'react';
+
 export const TOUCH_SLOP_PX = 10;
 /** A finger resting this long without moving is a press-and-hold (a right-click), not a tap. */
 export const LONG_PRESS_MS = 500;
@@ -41,4 +43,23 @@ export function onTouchTap(
   };
   window.addEventListener('pointerup', finish);
   window.addEventListener('pointercancel', finish);
+}
+
+/**
+ * A pointer-down handler that also runs `onTap(element)` when a finger taps the element in place (#574), after
+ * whatever `existing` does (a drag start, say: a drag moves past the slop and never counts as a tap). A mouse or a
+ * pen only gets `existing`.
+ */
+export function withTouchTap<E extends Element>(
+  existing: ((event: ReactPointerEvent<E>) => void) | undefined,
+  onTap: (element: E) => void,
+): (event: ReactPointerEvent<E>) => void {
+  return (event) => {
+    existing?.(event);
+    if (event.pointerType !== 'touch') {
+      return;
+    }
+    const element = event.currentTarget;
+    onTouchTap(event, () => onTap(element));
+  };
 }

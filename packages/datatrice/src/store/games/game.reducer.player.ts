@@ -3,7 +3,7 @@ import { ServerInfo_CardSchema, ServerInfo_PlayerProperties } from '@autotrice/s
 import { Enriched } from '../../types';
 import { cloneWith } from '../../common';
 import { GameCommandFailedPayload, GamesState } from './game.interfaces';
-import { clearPlayerAlerts } from './game.reducer.helpers';
+import { clearPlayerAlerts, removeStackOrder } from './game.reducer.helpers';
 
 // A card left pointing at a seat that no longer exists would render attached to nothing
 // (and keep its child hidden in the parent's lane). Reset it to the explicit detached
@@ -27,7 +27,7 @@ function clearDepartedPlayerReferences(game: Enriched.GameEntry, playerId: numbe
       }
     }
     for (const [arrowIdStr, arrow] of Object.entries(player.arrows)) {
-      if (arrow.targetPlayerId === playerId) {
+      if (arrow.targetPlayerId === playerId || arrow.startPlayerId === playerId) {
         // Delete the map entry only; never mutate the arrow message itself.
         delete player.arrows[Number(arrowIdStr)];
       }
@@ -65,9 +65,15 @@ export const playerReducers = {
     }
     delete game.players[playerId];
     game.seatOrder = game.seatOrder.filter((id) => id !== playerId);
+    // The test player acted as is gone: show and act as the own seat again.
+    if (game.ownPlayerId !== undefined && game.localPlayerId === playerId) {
+      game.localPlayerId = game.ownPlayerId;
+      delete game.ownPlayerId;
+    }
     delete state.pings[gameId][playerId];
     clearPlayerAlerts(game, playerId);
     clearDepartedPlayerReferences(game, playerId);
+    removeStackOrder(game, playerId);
   }) as CaseReducer<GamesState, PayloadAction<{ gameId: number; playerId: number; reason: number; timeReceived: number }>>,
 
   deckSelected: ((state, action) => {
@@ -82,6 +88,28 @@ export const playerReducers = {
   }) as CaseReducer<GamesState, PayloadAction<{ gameId: number; deckList: string; requestId?: string }>>,
 
   deckSelectFailed: (() => {}) as CaseReducer<GamesState, PayloadAction<GameCommandFailedPayload>>,
+
+  // Admin test players (Autotrice/autotrice#2325): the seat the user acts as changed. `playerId` is a test player
+  // they control, or undefined for their own seat. The UI follows localPlayerId, so it becomes the acting seat and
+  // ownPlayerId keeps the user's own.
+  actingPlayerChanged: ((state, action) => {
+    const { gameId, playerId } = action.payload;
+    const game = state.games[gameId];
+    if (!game) {
+      return;
+    }
+    const own = game.ownPlayerId ?? game.localPlayerId;
+    if (playerId === undefined || playerId === own) {
+      game.localPlayerId = own;
+      delete game.ownPlayerId;
+      return;
+    }
+    if (!game.players[playerId]) {
+      return;
+    }
+    game.ownPlayerId = own;
+    game.localPlayerId = playerId;
+  }) as CaseReducer<GamesState, PayloadAction<{ gameId: number; playerId: number | undefined }>>,
 
   playerPropertiesChanged: (() => {}) as CaseReducer<GamesState, PayloadAction<{
     gameId: number;

@@ -4,11 +4,12 @@ import { ZoneName } from '@autotrice/sockatrice';
 import type { GameEntry } from '@autotrice/data';
 
 /**
- * Combat states for the layout harness (`?combat=attack` or `?combat=block`, four players, local seat 1 "Alex").
+ * Combat states for the layout harness (`?combat=attack`, `block` or `unblocked`, four players, local seat 1 "Alex").
  * attack: Alex declares three attackers at two defenders, nothing confirmed yet (defender chips and attack summary).
  * block: Ravi attacks Alex with three creatures and Kess with one; Alex has one block assigned (block panel, the tallest bar).
+ * unblocked: the same attacks with no block assigned (the No blocks button shows).
  */
-export type CombatMode = 'attack' | 'block';
+export type CombatMode = 'attack' | 'block' | 'unblocked';
 
 const PHASE_DECLARE_ATTACKERS = 5;
 const PHASE_DECLARE_BLOCKERS = 6;
@@ -50,7 +51,7 @@ export function applyCombatFixture(game: GameEntry, mode: CombatMode): GameEntry
     attackersConfirmed: true,
     attack: [
       attackOf(4, cardId(game, 4, 'Atraxa, Praetors\' Voice'), 1),
-      attackOf(4, sage, 1, [{ playerId: 1, cardId: cardId(game, 1, 'Eternal Witness') }]),
+      attackOf(4, sage, 1, mode === 'block' ? [{ playerId: 1, cardId: cardId(game, 1, 'Eternal Witness') }] : []),
       attackOf(4, cardId(game, 4, 'Sowing Mycospawn'), 1),
       attackOf(4, cardId(game, 4, 'Livio, Oathsworn Sentinel'), 2),
     ],

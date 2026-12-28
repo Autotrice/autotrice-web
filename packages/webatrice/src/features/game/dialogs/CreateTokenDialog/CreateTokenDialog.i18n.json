@@ -3,6 +3,9 @@
     "title": "Create token",
     "search": "Search tokens",
     "noTokens": "No predefined tokens available.",
+    "quantity": "Quantity",
+    "quantityHelper": "Max {max} at a time",
+    "wait": "Wait a moment before creating more tokens",
     "label": {
       "types": "Types"
     },

@@ -21,9 +21,11 @@ export function isBasicLand(card: Pick<DeckCard, 'name' | 'typeLine'>): boolean 
 export interface SealedLegality extends DeckLegality {
   /** Cards in the main deck, basics included. */
   mainCount: number;
-  /** Main deck size the deck is checked against: 40, or 100 for Commander. */
+  /** Main deck size the deck is checked against: 40, or the Commander rule set's size. */
   targetMain: number;
-  /** Main-deck cards marked as the commander (sealed Commander). */
+  /** The size is a minimum (Commander Limited is 60+), not an exact count. */
+  atLeast: boolean;
+  /** Main-deck cards marked as commanders (sealed Commander). */
   commanderCount: number;
 }
 
@@ -48,13 +50,16 @@ export function openedCounts(cards: readonly DeckCard[], prerelease: PrereleaseP
 /**
  * Sealed deck rules (CR 100.2b): the main deck has at least 40 cards, every non-basic in it comes from the pool,
  * with no more copies than were opened, and basic lands are unlimited. Sideboard rows are the unused pool.
- * A Commander sealed deck (`meta.commander`) is exactly 100 cards with one designated commander and one copy of
- * every non-basic (CR 903.5a, 903.5b); basics stay unlimited.
+ * A Commander sealed deck (`meta.commander`) follows the rule set kept in the meta - size (exact or minimum),
+ * singleton and commander count - with basics unlimited.
  */
 export function sealedLegality(cards: readonly DeckCard[], prerelease: PrereleasePoolMeta | undefined): SealedLegality {
   const opened = openedCounts(cards, prerelease);
   const commander = prerelease?.commander === true;
-  const targetMain = commander ? COMMANDER_DECK_SIZE : SEALED_MIN_MAIN;
+  const targetMain = commander ? (prerelease?.deckSize ?? COMMANDER_DECK_SIZE) : SEALED_MIN_MAIN;
+  const atLeast = commander && prerelease?.atLeast === true;
+  const singleton = commander ? prerelease?.singleton !== false : true;
+  const maxCommanders = commander ? (prerelease?.maxCommanders ?? 1) : 0;
   const inMain = new Map<string, number>();
   let mainCount = 0;
   let commanderCount = 0;
@@ -84,13 +89,14 @@ export function sealedLegality(cards: readonly DeckCard[], prerelease: Prereleas
     if (max === 0) {
       return { status: 'illegal', reason: 'notInPool' };
     }
-    const allowed = commander ? 1 : max;
+    const allowed = commander && singleton ? 1 : max;
     return (inMain.get(card.name) ?? 0) > allowed ? { status: 'illegal', reason: 'tooMany', max: allowed } : { status: 'legal' };
   });
   const illegalCount = rows.filter((r) => r.status === 'illegal').length;
   const sizeWrong = commander
-    ? mainCount !== COMMANDER_DECK_SIZE || commanderCount !== 1
+    ? (atLeast ? mainCount < targetMain : mainCount !== targetMain)
+      || commanderCount < 1 || commanderCount > maxCommanders
     : mainCount < SEALED_MIN_MAIN;
   const status = cards.length === 0 ? 'none' : illegalCount > 0 || sizeWrong ? 'illegal' : 'legal';
-  return { rows, status, illegalCount, unknownCount: 0, mainCount, targetMain, commanderCount };
+  return { rows, status, illegalCount, unknownCount: 0, mainCount, targetMain, atLeast, commanderCount };
 }

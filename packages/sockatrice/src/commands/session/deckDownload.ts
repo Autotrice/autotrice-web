@@ -1,10 +1,16 @@
 import { create } from '@bufbuild/protobuf';
 import { WebClient } from '../../WebClient';
 import type { RequestId } from '../../types/RequestId';
+import { localDeckDownload } from './localDecks';
 
 import { Command_DeckDownload_ext, Command_DeckDownloadSchema, Response_DeckDownload_ext } from '../../generated';
 
 export function deckDownload(deckId: number, ...correlation: [requestId?: RequestId]): void {
+  const local = WebClient.instance.localDecks;
+  if (local) {
+    void localDeckDownload(local, deckId, correlation);
+    return;
+  }
   WebClient.instance.protobuf.sendSessionCommand(
     Command_DeckDownload_ext,
     create(Command_DeckDownloadSchema, { deckId }),

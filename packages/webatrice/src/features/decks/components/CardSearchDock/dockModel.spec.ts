@@ -4,6 +4,7 @@ import {
   artCropUrl,
   clampHighlight,
   deckQuantities,
+  defaultHighlight,
   dockKeyZone,
   gameChangerNote,
   initialDockFilters,
@@ -77,6 +78,29 @@ describe('highlight movement', () => {
   });
 });
 
+describe('defaultHighlight', () => {
+  const results = [{ name: 'Forest' }, { name: 'Foremost' }, { name: 'Esper Sentinel' }];
+
+  it('picks the exact-name result wherever it is', () => {
+    expect(defaultHighlight(results, 'Esper Sentinel')).toBe(2);
+  });
+
+  it('matches case-insensitively after trimming the text', () => {
+    expect(defaultHighlight(results, 'forest')).toBe(0);
+    expect(defaultHighlight(results, '  Esper Sentinel  ')).toBe(2);
+  });
+
+  it('keeps the first of two equal names', () => {
+    expect(defaultHighlight([{ name: 'Island' }, { name: 'Opt' }, { name: 'Island' }], 'Island')).toBe(0);
+  });
+
+  it('falls back to the first result without an exact match, and handles an empty list or text', () => {
+    expect(defaultHighlight(results, 'Fore')).toBe(0);
+    expect(defaultHighlight([], 'Forest')).toBe(-1);
+    expect(defaultHighlight(results, '')).toBe(0);
+  });
+});
+
 describe('dockKeyZone', () => {
   const bindings = { main: ['Enter', 'NumpadEnter'], side: ['Ctrl+Enter'] };
 
@@ -138,6 +162,7 @@ describe('gameChangerNote', () => {
 describe('urls', () => {
   it('asks Scryfall for the art crop of a printing image', () => {
     expect(artCropUrl('https://cards.scryfall.io/normal/front/a/b/ab.jpg?1')).toBe('https://cards.scryfall.io/art_crop/front/a/b/ab.jpg?1');
+    expect(artCropUrl('https://cards.scryfall.io/png/front/a/b/ab.png?1')).toBe('https://cards.scryfall.io/art_crop/front/a/b/ab.jpg?1');
     expect(artCropUrl('https://example.org/card.jpg')).toBe('https://example.org/card.jpg');
   });
 

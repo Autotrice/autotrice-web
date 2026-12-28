@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 
+import { isOwnBoardCard } from '../../../utils/boardCardKey';
 import type { QueryCardSupportFn } from '../GameBoardCell/useCardSupportCommands';
 import { hasRulesText, type LandManaContext } from '../SeatCard/manaIndicators';
 
@@ -15,7 +16,7 @@ export function useServerManaSources(
   gameId: number | undefined,
   enabled: boolean,
   queryCardSupport: QueryCardSupportFn | null,
-  context: Pick<LandManaContext, 'cardMetaByName' | 'ownBattlefield'>,
+  context: Pick<LandManaContext, 'cardMetaByName' | 'ownBattlefield' | 'ownPlayerId'>,
 ): ReadonlyMap<string, string> {
   const [answers, setAnswers] = useState<{ gameId: number | undefined; byName: ReadonlyMap<string, string | null> }>(
     () => ({ gameId, byName: new Map() }),
@@ -26,6 +27,9 @@ export function useServerManaSources(
   const unknown = useMemo(() => {
     const names = new Map<string, number | undefined>();
     for (const card of context.ownBattlefield) {
+      if (!isOwnBoardCard(card, context.ownPlayerId)) {
+        continue; // Another player's attached card: its id would name one of this player's cards.
+      }
       const meta = context.cardMetaByName.get(card.name);
       // Only once the client's own lookup has finished (an entry, even an empty one) and found no text.
       if (!card.faceDown && card.name && meta && !known.has(card.name) && !hasRulesText(card, meta)) {

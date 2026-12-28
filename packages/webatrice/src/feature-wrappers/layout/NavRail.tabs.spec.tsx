@@ -132,14 +132,14 @@ describe('Sidebar tabs: user menu', () => {
     openMenuAndPick('UserMenu.account');
     expect(screen.getByTestId('location')).toHaveTextContent(RouteEnum.ACCOUNT);
     expect(screen.getByRole('link', { name: /UserMenu\.account/ })).toHaveAttribute('aria-current', 'page');
-    expect(document.title).toMatch(/UserMenu\.account · Webatrice$/);
+    expect(document.title).toMatch(/UserMenu\.account · Autotrice$/);
 
     fireEvent.click(screen.getByRole('link', { name: 'NavRail.place.settings' }));
     expect(screen.getByTestId('location')).toHaveTextContent(RouteEnum.SETTINGS);
     expect(screen.getByRole('link', { name: 'NavRail.place.settings' })).toHaveAttribute('aria-current', 'page');
     expect(screen.queryByRole('link', { name: /UserMenu\.account/ })).not.toBeInTheDocument();
     expect(within(strip()).queryByRole('link', { name: /UserMenu\.settings/ })).not.toBeInTheDocument();
-    expect(document.title).toMatch(/UserMenu\.settings · Webatrice$/);
+    expect(document.title).toMatch(/UserMenu\.settings · Autotrice$/);
 
     fireEvent.click(play());
     expect(screen.getByTestId('location')).toHaveTextContent(RouteEnum.SERVER);
@@ -352,11 +352,11 @@ describe('Sidebar tabs: tab titles', () => {
     i18n.addResourceBundle('en-US', 'translation', { UserMenu: { settings: 'Settings' } });
     i18n.addResourceBundle('de', 'translation', { UserMenu: { settings: 'Einstellungen' } });
     await act(() => i18n.changeLanguage('en-US'));
-    expect(document.title).toBe('Settings · Webatrice');
+    expect(document.title).toBe('Settings · Autotrice');
 
     await act(() => i18n.changeLanguage('de'));
 
-    expect(document.title).toBe('Einstellungen · Webatrice');
+    expect(document.title).toBe('Einstellungen · Autotrice');
   });
 });
 
@@ -383,7 +383,7 @@ describe('Sidebar tabs: document title', () => {
 
     renderFresh(<><FreshNavRail /><TitleProbe /></>, { preloadedState: connectedState, route });
 
-    expect(document.title).toBe(`${expected} · Webatrice`);
+    expect(document.title).toBe(`${expected} · Autotrice`);
   });
 });
 
@@ -604,7 +604,7 @@ describe('Sidebar tabs: sticky tabs', () => {
     renderFresh(<><FreshNavRail /><LocationProbe /></>, { preloadedState: connectedState, route: '/deck/5' });
 
     expect(screen.getByTestId('location')).toHaveTextContent(RouteEnum.SERVER);
-    expect(document.title).toMatch(/TopBar\.tab\.lobby · Webatrice$/);
+    expect(document.title).toMatch(/TopBar\.tab\.lobby · Autotrice$/);
     const deckLinks = railTabLinks().filter((link) => /^\/decks?$|^\/deck\//.test(link.getAttribute('href') ?? ''));
     expect(deckLinks).toEqual([]);
     expect(persisted().filter(({ key }) => key === 'decks' || key.startsWith('deck:'))).toEqual([]);

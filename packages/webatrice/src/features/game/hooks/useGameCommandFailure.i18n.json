@@ -1,0 +1,9 @@
+{
+  "GameCommandFailure": {
+    "notConnected": "You are not connected to the server.",
+    "loginNeeded": "You need to log in again.",
+    "notAllowed": "You are not allowed to do that.",
+    "gameNotStarted": "The game has not started yet.",
+    "generic": "The server refused the command (code {code})."
+  }
+}

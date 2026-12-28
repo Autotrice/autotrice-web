@@ -44,7 +44,7 @@ describe('EditUserDialog', () => {
 
     expect(webClient.request.session.getUserInfo).toHaveBeenCalledWith('');
     expect(emailInput().value).toBe('old@example.com');
-    expect((screen.getByLabelText('Common.label.realName') as HTMLInputElement).value).toBe('Alice');
+    expect(screen.queryByLabelText('Common.label.realName')).not.toBeInTheDocument();
   });
 
   it('waits for fresh self info before opening, even with an existing cached profile', () => {
@@ -86,17 +86,15 @@ describe('EditUserDialog', () => {
       store.dispatch(server.Actions.getUserInfo({ userInfo: makeUser({ email: 'later@example.com', realName: 'Later' }) }));
     });
     expect(emailInput()).toHaveValue('draft@example.com');
-    expect(screen.getByLabelText('Common.label.realName')).toHaveValue('Alice');
   });
 
-  it('sends the full record, country lowercased, to servers without password hashing', async () => {
+  it('sends country, never a real name, lowercased, to servers without password hashing', async () => {
     const { accountEdit } = setup();
 
-    fireEvent.change(screen.getByLabelText('Common.label.realName'), { target: { value: 'Alice Smith' } });
     await submit();
 
     expect(accountEdit).toHaveBeenCalledWith(
-      { realName: 'Alice Smith', country: 'us', email: 'old@example.com' },
+      { country: 'us', email: 'old@example.com' },
       expect.any(Function),
       expect.any(Function),
     );
@@ -107,7 +105,7 @@ describe('EditUserDialog', () => {
 
     await submit();
 
-    expect(accountEdit.mock.calls[0][0]).toEqual({ realName: 'Alice', country: 'us' });
+    expect(accountEdit.mock.calls[0][0]).toEqual({ country: 'us' });
     expect(screen.queryByLabelText('EditUserDialog.label.passwordCheck')).not.toBeInTheDocument();
   });
 
@@ -123,7 +121,6 @@ describe('EditUserDialog', () => {
     await submit();
 
     expect(accountEdit.mock.calls[0][0]).toEqual({
-      realName: 'Alice',
       country: 'us',
       email: 'new@example.com',
       passwordCheck: 'secret',
@@ -134,7 +131,7 @@ describe('EditUserDialog', () => {
     const { accountEdit } = setup({ supportsPasswordHash: undefined });
 
     await submit();
-    expect(accountEdit.mock.calls[0][0]).toEqual({ realName: 'Alice', country: 'us' });
+    expect(accountEdit.mock.calls[0][0]).toEqual({ country: 'us' });
 
     fireEvent.change(emailInput(), { target: { value: 'new@example.com' } });
     expect(screen.getByLabelText('EditUserDialog.label.passwordCheck')).toBeInTheDocument();

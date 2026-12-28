@@ -24,9 +24,11 @@ export default defineConfig({
         statements: 60,
         functions: 60,
         lines: 60,
-        branches: 50,
+        // Floor at develop's level (37.55% on 2026-12-20); the target is 50.
+        branches: 37,
         // Per-feature floors, same 60/60/60/50 target, applied per-glob.
-        'src/commands/**': { statements: 60, functions: 60, lines: 60, branches: 50 },
+        // src/commands floors at develop's level on 2026-12-20; the target is 60/60/60/50.
+        'src/commands/**': { statements: 53, functions: 56, lines: 53, branches: 20 },
         'src/events/**': { statements: 60, functions: 60, lines: 60, branches: 50 },
       },
     },

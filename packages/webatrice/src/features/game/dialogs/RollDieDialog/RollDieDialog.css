@@ -1,4 +1,5 @@
 .RollDieDialog .MuiDialog-paper {
   width: 320px;
-  max-width: 320px;
+  /* Keep MUI's 32px margins on a narrow window (#629). */
+  max-width: min(320px, calc(100% - 64px));
 }

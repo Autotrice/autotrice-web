@@ -66,6 +66,7 @@ describe('sendArrowPlan', () => {
       attach: vi.fn(),
       unattach: vi.fn(),
       createArrow: vi.fn(),
+      deleteArrow: vi.fn(),
       playAndCreateArrow: vi.fn(),
       clearOwnArrows: vi.fn(),
     } satisfies PlayerTargetCommands;
@@ -172,8 +173,10 @@ describe('planDragGesture', () => {
   ])('automation off reproduces planArrow: %s', (_, source, target) => {
     for (const annotation of [false, true]) {
       for (const pending of [null, 'arrow', 'attach'] as const) {
+        const expected = planArrow(source, target, 1);
+        const blockedPlay = pending === 'arrow' && expected.kind === 'playThenArrow';
         expect(planDragGesture({ ...base, source, target, automateCardEffects: false, annotation, pending }))
-          .toEqual(planArrow(source, target, 1));
+          .toEqual(blockedPlay ? { kind: 'suppressed' } : expected);
       }
     }
   });
@@ -213,6 +216,25 @@ describe('planDragGesture', () => {
   it.each(['arrow', 'attach'] as const)('resolves a pending %s pick instead of drawing', (pending) => {
     expect(planDragGesture({ ...base, source: TABLE_CARD, target: card(2, ZoneName.TABLE, 20), pending }))
       .toEqual({ kind: 'resolvesPick' });
+  });
+
+  it('suppresses playThenArrow from hand while pending is arrow regardless of automation', () => {
+    for (const automateCardEffects of [false, true]) {
+      expect(planDragGesture({
+        ...base,
+        source: HAND_CARD,
+        target: player(2),
+        automateCardEffects,
+        pending: 'arrow',
+      })).toEqual({ kind: 'suppressed' });
+      expect(planDragGesture({
+        ...base,
+        source: HAND_CARD,
+        target: card(2, ZoneName.TABLE, 20),
+        automateCardEffects,
+        pending: 'arrow',
+      })).toEqual({ kind: 'suppressed' });
+    }
   });
 
   it('returns none for the source card itself in every combination', () => {

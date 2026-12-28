@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { create } from '@bufbuild/protobuf';
 import { server } from '@autotrice/data';
+import { makeGameEntry, makeGameInfo } from '@autotrice/data/testing';
 import {
   Response_DeckListSchema,
   Response_DeckShareCreateSchema,
@@ -15,13 +16,15 @@ import { useNavigate } from 'react-router-dom';
 
 import { ShortcutProvider } from '@app/feature-widgets/shortcuts';
 
-import { renderWithProviders, connected31State, connectedState, disconnectedState } from '../../__test-utils__';
+import { createMockWebClient, renderWithProviders, connected31State, connectedState, disconnectedState } from '../../__test-utils__';
 import { testI18n } from '../../__test-utils__/renderWithProviders';
 import Decks from './Decks';
 import decksText from './Decks.i18n.json';
+import { GuestDecksNotice } from './components/list/DeckListStates';
 import { DECK_DRAG_TYPE } from './components/list/DeckTile';
 import toolbarText from './components/list/DeckGridToolbar.i18n.json';
 import type { DecksLocationState } from './deckShortcuts';
+import { fetchDraftableSets, fetchPrereleaseSets } from './prerelease/setPool';
 
 // The selection bar's copy is the only decks/toolbar text these specs assert on, so load just that subset.
 testI18n.addResourceBundle('en-US', 'translation', {
@@ -36,6 +39,19 @@ const prefetchMocks = vi.hoisted(() => ({
 
 vi.mock('../../RoutePrefetch', () => ({
   useDeckEditorRoutePrefetch: prefetchMocks.hook,
+}));
+
+// The dialog fetches its set list through prerelease/setPool: mock that path with the same
+// functions the specs below assert on, so both the calls and their mocks line up.
+const setPoolMocks = vi.hoisted(() => ({
+  fetchPrereleaseSets: vi.fn(async () => [{ code: 'tst', name: 'Test Set', releasedAt: '2020-01-01' }]),
+  fetchDraftableSets: vi.fn(async () => [{ code: 'tst', name: 'Test Set', releasedAt: '2020-01-01' }]),
+}));
+
+vi.mock('./prerelease/setPool', async (importOriginal) => ({
+  ...await importOriginal<typeof import('./prerelease/setPool')>(),
+  fetchPrereleaseSets: setPoolMocks.fetchPrereleaseSets,
+  fetchDraftableSets: setPoolMocks.fetchDraftableSets,
 }));
 
 // Piece 2 coverage: smoke-test the new MyDecks list. Full RTL
@@ -385,10 +401,178 @@ describe('Decks delete focus', () => {
     expect(webClient.request.session.prereleasePoolGet).toHaveBeenCalledWith(5);
   });
 
+  it('opens the sidebar prerelease kit in Commander mode while in a sealed Commander event', async () => {
+    vi.mocked(fetchDraftableSets).mockClear();
+    vi.mocked(fetchPrereleaseSets).mockClear();
+    const eventLobby = makeGameEntry({ info: makeGameInfo({ gameId: 9, prereleaseEvent: true, sealedCommander: true }) });
+    renderWithProviders(<Decks />, {
+      preloadedState: { ...connectedState, games: { games: { 9: eventLobby }, pings: {} } },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Decks.list.newPrereleaseDeck' }));
+
+    expect(await screen.findByRole('heading', { name: 'PrereleaseDeckDialog.title' })).toBeInTheDocument();
+    expect(fetchDraftableSets).toHaveBeenCalled();
+    expect(fetchPrereleaseSets).not.toHaveBeenCalled();
+  });
+
+  it('opens the sidebar prerelease kit as a plain kit outside a sealed Commander event', async () => {
+    vi.mocked(fetchDraftableSets).mockClear();
+    vi.mocked(fetchPrereleaseSets).mockClear();
+    const eventLobby = makeGameEntry({ info: makeGameInfo({ gameId: 9, prereleaseEvent: true }) });
+    renderWithProviders(<Decks />, {
+      preloadedState: { ...connectedState, games: { games: { 9: eventLobby }, pings: {} } },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Decks.list.newPrereleaseDeck' }));
+
+    expect(await screen.findByRole('heading', { name: 'PrereleaseDeckDialog.title' })).toBeInTheDocument();
+    expect(fetchPrereleaseSets).toHaveBeenCalled();
+    expect(fetchDraftableSets).not.toHaveBeenCalled();
+  });
+
+  it('counts a sealed Commander game even when the user only spectates', async () => {
+    vi.mocked(fetchDraftableSets).mockClear();
+    vi.mocked(fetchPrereleaseSets).mockClear();
+    const watched = makeGameEntry({
+      spectator: true,
+      info: makeGameInfo({ gameId: 9, prereleaseEvent: true, sealedCommander: true }),
+    });
+    renderWithProviders(<Decks />, {
+      preloadedState: { ...connectedState, games: { games: { 9: watched }, pings: {} } },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Decks.list.newPrereleaseDeck' }));
+
+    expect(await screen.findByRole('heading', { name: 'PrereleaseDeckDialog.title' })).toBeInTheDocument();
+    expect(fetchDraftableSets).toHaveBeenCalled();
+    expect(fetchPrereleaseSets).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['an older event is sealed Commander', 4, false],
+    ['the latest event is sealed Commander', 12, true],
+  ] as const)('with several events, any sealed Commander event decides: %s', async (_label, latestId, latestCommander) => {
+    vi.mocked(fetchDraftableSets).mockClear();
+    vi.mocked(fetchPrereleaseSets).mockClear();
+    const older = makeGameEntry({
+      info: makeGameInfo({ gameId: 3, prereleaseEvent: true, sealedCommander: !latestCommander }),
+    });
+    const latest = makeGameEntry({
+      info: makeGameInfo({ gameId: latestId, prereleaseEvent: true, sealedCommander: latestCommander }),
+    });
+    renderWithProviders(<Decks />, {
+      preloadedState: { ...connectedState, games: { games: { 3: older, [latestId]: latest }, pings: {} } },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Decks.list.newPrereleaseDeck' }));
+
+    expect(await screen.findByRole('heading', { name: 'PrereleaseDeckDialog.title' })).toBeInTheDocument();
+    expect(fetchDraftableSets).toHaveBeenCalled();
+    expect(fetchPrereleaseSets).not.toHaveBeenCalled();
+  });
+
+  // The store fallback must not displace the explicit links: each still opens the Commander builder
+  // with no played sealed Commander event in the store. The ?game= lobby is not a prerelease event,
+  // so only the link itself can pick Commander mode.
+  it.each([
+    ['?sealedCommander=1', false, '/decks?sealedCommander=1'],
+    ['?game=<sealed Commander game>', true, '/decks?game=1'],
+  ] as const)('still opens the sidebar prerelease kit in Commander mode from %s', async (_label, withGame, route) => {
+    vi.mocked(fetchDraftableSets).mockClear();
+    vi.mocked(fetchPrereleaseSets).mockClear();
+    const gameEntries = withGame
+      ? { 1: makeGameEntry({ info: makeGameInfo({ gameId: 1, sealedCommander: true }) }) }
+      : {};
+    renderWithProviders(<Decks />, {
+      preloadedState: { ...connectedState, games: { games: gameEntries, pings: {} } },
+      route,
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Decks.list.newPrereleaseDeck' }));
+
+    expect(await screen.findByRole('heading', { name: 'PrereleaseDeckDialog.title' })).toBeInTheDocument();
+    expect(fetchDraftableSets).toHaveBeenCalled();
+    expect(fetchPrereleaseSets).not.toHaveBeenCalled();
+  });
+
   it('ignores a malformed event link', () => {
     const { webClient } = renderWithProviders(<Decks />, { preloadedState: connectedState, route: '/decks?prereleaseEvent=x' });
     expect(screen.queryByRole('heading', { name: 'PrereleaseDeckDialog.title' })).toBeNull();
     expect(webClient.request.session.prereleasePoolGet).not.toHaveBeenCalled();
+  });
+});
+
+describe('Decks prerelease commander mode', () => {
+  interface GameSpec {
+    gameId: number;
+    sealedCommander?: boolean;
+  }
+
+  function renderDecks({ gameSpecs = [], route = '/decks' }: { gameSpecs?: GameSpec[]; route?: string } = {}) {
+    // Start from connectedState and set the game entries on top, so the rest of the games slice
+    // (pings and anything joinedGame reads) stays as the store normally has it.
+    const games = connectedState.games ?? { games: {}, pings: {} };
+    const entries = Object.fromEntries(gameSpecs.map(({ gameId, sealedCommander = false }) => [
+      gameId,
+      makeGameEntry({ info: makeGameInfo({ gameId, sealedCommander }) }),
+    ]));
+    return renderWithProviders(<Decks />, {
+      preloadedState: { ...connectedState, games: { ...games, games: { ...games.games, ...entries } } },
+      route,
+    });
+  }
+
+  function openNewPrerelease() {
+    fireEvent.click(screen.getByRole('button', { name: /Decks.list.newPrereleaseDeck/ }));
+  }
+
+  beforeEach(() => {
+    setPoolMocks.fetchPrereleaseSets.mockClear();
+    setPoolMocks.fetchDraftableSets.mockClear();
+  });
+
+  it('opens the Commander builder from the sidebar while a sealed-Commander event is active', async () => {
+    renderDecks({ gameSpecs: [{ gameId: 1, sealedCommander: true }] });
+    openNewPrerelease();
+    expect(await screen.findByText('PrereleaseDeckDialog.introCommander')).toBeInTheDocument();
+    expect(setPoolMocks.fetchDraftableSets).toHaveBeenCalled();
+    expect(setPoolMocks.fetchPrereleaseSets).not.toHaveBeenCalled();
+  });
+
+  it('opens the normal kit from the sidebar without a sealed-Commander game or params', async () => {
+    renderDecks();
+    openNewPrerelease();
+    expect(await screen.findByText('PrereleaseDeckDialog.intro')).toBeInTheDocument();
+    expect(setPoolMocks.fetchPrereleaseSets).toHaveBeenCalled();
+    expect(setPoolMocks.fetchDraftableSets).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['an older event is sealed Commander', [{ gameId: 1, sealedCommander: true }, { gameId: 2, sealedCommander: false }]],
+    ['a newer event is sealed Commander', [{ gameId: 1, sealedCommander: false }, { gameId: 2, sealedCommander: true }]],
+  ] as const)('opens Commander mode when any sealed-Commander game is in the store: %s', async (_label, gameSpecs) => {
+    renderDecks({ gameSpecs: [...gameSpecs] });
+    openNewPrerelease();
+    expect(await screen.findByText('PrereleaseDeckDialog.introCommander')).toBeInTheDocument();
+    expect(setPoolMocks.fetchDraftableSets).toHaveBeenCalled();
+    expect(setPoolMocks.fetchPrereleaseSets).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['?sealedCommander=1', [], '/decks?sealedCommander=1'],
+    ['?game=<sealed-Commander game>', [{ gameId: 1, sealedCommander: true }], '/decks?game=1'],
+  ] as const)('still opens Commander mode from %s', async (_label, gameSpecs, route) => {
+    renderDecks({ gameSpecs: [...gameSpecs], route });
+    openNewPrerelease();
+    expect(await screen.findByText('PrereleaseDeckDialog.introCommander')).toBeInTheDocument();
+    expect(setPoolMocks.fetchDraftableSets).toHaveBeenCalled();
+    expect(setPoolMocks.fetchPrereleaseSets).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['an event link', '/decks?prereleaseEvent=5'],
+    ['a draft pool link', '/decks?draftPool=5'],
+  ])('does not let the sidebar fallback override %s', async (_label, route) => {
+    renderDecks({ gameSpecs: [{ gameId: 1, sealedCommander: true }], route });
+    expect(await screen.findByText('PrereleaseDeckDialog.intro')).toBeInTheDocument();
+    expect(setPoolMocks.fetchPrereleaseSets).toHaveBeenCalled();
+    expect(setPoolMocks.fetchDraftableSets).not.toHaveBeenCalled();
   });
 });
 
@@ -669,5 +853,55 @@ describe('Decks drag to folder', () => {
 
     dropOnFolder('Cube', dragDeck('Delta'));
     expect(screen.queryByText('2 selected')).toBeNull();
+  });
+});
+
+describe('Decks for a guest (decks kept in this browser)', () => {
+  const storage = create(Response_DeckListSchema, {
+    root: create(ServerInfo_DeckStorage_FolderSchema, {
+      items: [
+        create(ServerInfo_DeckStorage_TreeItemSchema, {
+          id: 2_000_000_001, name: 'Burn', file: create(ServerInfo_DeckStorage_FileSchema, { creationTime: 1 }),
+        }),
+      ],
+    }),
+  });
+
+  function renderGuest(localDecks: unknown = {}) {
+    const webClient = createMockWebClient();
+    Object.assign(webClient, { localDecks });
+    const rendered = renderWithProviders(<Decks />, { preloadedState: connected31State, webClient: webClient as never });
+    act(() => {
+      rendered.store.dispatch(server.Actions.backendDecks({ deckList: storage }));
+    });
+    return rendered;
+  }
+
+  it('says the decks live only in this browser, with export as the backup', () => {
+    renderGuest();
+    const notice = screen.getByTestId('guest-decks-notice');
+    expect(notice).toHaveTextContent('Decks.guest.title');
+    // jsdom has no IndexedDB, so the page says the decks last only for this tab.
+    expect(notice).toHaveTextContent('Decks.guest.memory');
+  });
+
+  it('names clearing site data and other devices when the browser keeps the decks', () => {
+    renderWithProviders(<GuestDecksNotice />);
+    expect(screen.getByTestId('guest-decks-notice')).toHaveTextContent('Decks.guest.body');
+  });
+
+  it('hides history, sharing and public decks, keeping download', () => {
+    renderGuest();
+    fireEvent.click(screen.getByRole('button', { name: 'DeckActionsMenu.more' }));
+    expect(screen.getByRole('menuitem', { name: 'DeckActionsMenu.download' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'DeckActionsMenu.history' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: 'DeckActionsMenu.share' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: /DeckActionsMenu.make/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /DeckShareLinks.open/ })).toBeNull();
+  });
+
+  it('shows no guest notice for a session using server storage', () => {
+    renderGuest(null);
+    expect(screen.queryByTestId('guest-decks-notice')).toBeNull();
   });
 });

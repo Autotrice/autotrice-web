@@ -80,6 +80,13 @@ describe('activateAbility', () => {
     expect(command.unearth).toBeFalsy();
   });
 
+  it('sends ignoreEffect with the permanent and its controller, and leaves it unset otherwise', () => {
+    activateAbility(gameId, { cardId: 15, abilityIndex: 0, playerId: 7, ignoreEffect: true }, () => {});
+    expect(send.mock.calls[0][2]).toEqual(expect.objectContaining({ cardId: 15, playerId: 7, ignoreEffect: true }));
+    activateAbility(gameId, { cardId: 15, abilityIndex: 0 }, () => {});
+    expect(send.mock.calls[1][2].ignoreEffect).toBeFalsy();
+  });
+
   it('sends castPrepared without changing zone away from table', () => {
     activateAbility(gameId, { cardId: 15, abilityIndex: 0, castPrepared: true, payCost: true }, () => {});
     expect(send.mock.calls[0][2]).toEqual(

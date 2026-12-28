@@ -89,6 +89,7 @@ const Room = () => {
         isOpen={createOpen}
         roomName={name}
         gametypeMap={room.gametypeMap}
+        partyRulesets={room.info.commanderPartyRulesets ?? []}
         onCancel={() => setCreateOpen(false)}
         onSubmit={submitCreate}
       />

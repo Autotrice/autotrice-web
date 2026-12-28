@@ -1,0 +1,21 @@
+{
+  "RewindVoteBanner": {
+    "label": "Rewind request",
+    "waiting": "Waiting for {names} to approve",
+    "secondsLeft": "{count}s",
+    "withdraw": "Withdraw",
+    "asked": "{player} asks to rewind to {target}, undoing {count, plural, one {# action} other {# actions}} of yours",
+    "askedGeneric": "{player} asks to rewind, undoing {count, plural, one {# action} other {# actions}} of yours",
+    "approve": "Approve",
+    "deny": "Deny",
+    "outcome": {
+      "approved": "Rewind approved",
+      "denied": "{player} denied the rewind",
+      "deniedUnknown": "The rewind was denied",
+      "timedOut": "The rewind request timed out",
+      "cancelledByAction": "The rewind request was cancelled by a new action",
+      "withdrawn": "The rewind request was withdrawn",
+      "refused": "The rewind was refused; nothing changed"
+    }
+  }
+}

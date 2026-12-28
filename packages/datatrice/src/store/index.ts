@@ -36,6 +36,7 @@ export type {
   ServerConnectionHealth,
   ServerStateReports,
   TestConnectionStatus,
+  TestConnectionSuccess,
 } from './server/server.interfaces';
 export type { CommandFailedPayload, SessionCommandFailedPayload } from './server/server.interfaces';
 export type { JoinRoomFailedPayload, RoomCommandFailedPayload } from './rooms/rooms.interfaces';

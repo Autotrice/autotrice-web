@@ -45,6 +45,7 @@ describe('production board motion wiring', () => {
       ? chooseAnimations(PREFERENCE_DEFAULTS, false, {
         tapAnimation: false, arrowDrawAnimation: false, lifeCounterAnimations: false, battlefieldFlash: false, zoneChangeAnimation: false,
         combatAnimation: false, stackAnimation: false, screenAnimation: false,
+        designationAnimation: false,
       }) : {}));
     await act(async () => {
       renderWithProviders(<AppThemeProvider><Game /></AppThemeProvider>, {

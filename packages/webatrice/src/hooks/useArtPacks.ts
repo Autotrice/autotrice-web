@@ -12,6 +12,7 @@ import {
 } from '@app/services';
 import { useAppSelector } from '@app/store';
 
+import { useNameImages } from './useNameImages';
 import { createSharedStore, useSharedStore } from './useSharedStore';
 
 /** ART-PACKS: the deployment's art packs, loaded once per page (see services/artPacks). */
@@ -54,8 +55,11 @@ export function withProxyArt(
 /**
  * The loaded packs (undefined while they load) with proxy art merged in; a component re-renders when either arrives.
  * PROXY-ART: also lets the store fetch uploads through the signed-in session.
+ * Every component that draws a card picture calls this, so it also subscribes them to names resolving to a picture
+ * (useNameImages): one render per resolved batch.
  */
 export function useArtPacks(): ArtPackIndex | undefined {
+  useNameImages();
   const packs = useSharedStore(artPackStore).value;
   const proxies = useSyncExternalStore(subscribeProxyArt, proxyArtSnapshot, proxyArtSnapshot);
   const client = useContext(WebClientContext);

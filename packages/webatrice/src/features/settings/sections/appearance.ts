@@ -1,6 +1,5 @@
 import { Palette } from 'lucide-react';
 
-import CustomIconEditor from '../controls/CustomIconEditor';
 import ZoneBackgroundsEditor from '../controls/ZoneBackgroundsEditor';
 import { SettingsSectionId, type SettingsSection } from '../registry';
 
@@ -9,18 +8,6 @@ export const appearanceSection: SettingsSection = {
   titleKey: 'Settings.section.appearance',
   icon: Palette,
   groups: [
-    {
-      id: 'appearance.appIcon',
-      titleKey: 'SettingsAppearance.group.appIcon',
-      entries: [
-        {
-          id: 'customIcon',
-          labelKey: 'SettingsAppearance.appIcon.label',
-          descriptionKey: 'SettingsAppearance.appIcon.description',
-          control: { kind: 'custom', component: CustomIconEditor, keys: ['customIcon'], layout: 'block' },
-        },
-      ],
-    },
     {
       id: 'appearance.zoneBackgrounds',
       titleKey: 'SettingsAppearance.group.zoneBackgrounds',

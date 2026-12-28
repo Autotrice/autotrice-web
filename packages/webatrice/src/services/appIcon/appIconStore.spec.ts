@@ -1,12 +1,11 @@
 import {
   clearCachedServerIcon,
-  getAppIconSnapshot,
+  getAppIcon,
   loadCachedServerIcon,
   resetAppIconStoreForTests,
   saveCachedServerIcon,
   serverIconScope,
   setServerDefaultIcon,
-  setUserCustomIcon,
   subscribeAppIcon,
 } from './appIconStore';
 
@@ -16,35 +15,19 @@ describe('appIconStore', () => {
     resetAppIconStoreForTests();
   });
 
-  it('resolves user > server > builtin priority and notifies subscribers on change', () => {
+  it('returns the trimmed server icon, or nothing for the built-in one, and notifies on change only', () => {
     const listener = vi.fn();
     const unsub = subscribeAppIcon(listener);
+    expect(getAppIcon()).toBe('');
 
-    expect(getAppIconSnapshot()).toEqual({ src: '', serverSrc: '', source: 'builtin', isDefault: true });
-
+    setServerDefaultIcon(' https://server.example/icon.png ');
+    expect(getAppIcon()).toBe('https://server.example/icon.png');
     setServerDefaultIcon('https://server.example/icon.png');
-    expect(getAppIconSnapshot()).toEqual({
-      src: 'https://server.example/icon.png',
-      serverSrc: 'https://server.example/icon.png',
-      source: 'server',
-      isDefault: false,
-    });
     expect(listener).toHaveBeenCalledTimes(1);
 
-    setUserCustomIcon('https://user.example/my.png');
-    expect(getAppIconSnapshot()).toEqual({
-      src: 'https://user.example/my.png',
-      serverSrc: 'https://server.example/icon.png',
-      source: 'user',
-      isDefault: false,
-    });
-    expect(listener).toHaveBeenCalledTimes(2);
-
-    setUserCustomIcon('');
-    expect(getAppIconSnapshot().source).toBe('server');
-
     setServerDefaultIcon('');
-    expect(getAppIconSnapshot()).toEqual({ src: '', serverSrc: '', source: 'builtin', isDefault: true });
+    expect(getAppIcon()).toBe('');
+    expect(listener).toHaveBeenCalledTimes(2);
     unsub();
   });
 

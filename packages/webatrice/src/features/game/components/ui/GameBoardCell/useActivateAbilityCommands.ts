@@ -3,6 +3,8 @@ import { useMemo } from 'react';
 import { useWebClient } from '@autotrice/data/react';
 import type { GameCommands } from '@autotrice/sockatrice';
 
+import { isTargetingStackLocked } from '../../../hooks/boardInteractionMode';
+
 export interface ActivateAbilityCommands {
   activateAbility(
     params: GameCommands.ActivateAbilityParams,
@@ -18,7 +20,13 @@ export function useActivateAbilityCommands(gameId: number | undefined): Activate
       return undefined;
     }
     return {
-      activateAbility: (params, onResult) => webClient.request.game.activateAbility(gameId, params, onResult),
+      activateAbility: (params, onResult) => {
+        if (isTargetingStackLocked(gameId)) {
+          onResult({ status: 'refused' });
+          return;
+        }
+        webClient.request.game.activateAbility(gameId, params, onResult);
+      },
     };
   }, [gameId, webClient]);
 }

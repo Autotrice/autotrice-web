@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ScryfallImageSize } from '@autotrice/data';
 
 import {
@@ -15,6 +15,8 @@ import {
   parseArtPack,
 } from './artPacks';
 import { resetProxyArtForTests, setProxyArtFetcher } from '../proxyArt';
+import { PENDING_CARD_IMAGE_URL } from '../scryfall';
+import { rememberNameImage, resetNameImagesForTests } from '../scryfall/nameImages';
 
 const SCRYFALL_ID = '83a0f2eb-2f6d-4aaa-b7a9-ea06d5de7eca';
 
@@ -146,6 +148,15 @@ describe('loadArtPacks', () => {
 
 describe('card image URLs', () => {
   const packs = new Map([['osrs-sol-ring', 'https://play.example/art-packs/osrs/sol-ring.jpg']]);
+  const solUrl = `https://cards.scryfall.io/large/front/8/3/${SCRYFALL_ID}.jpg`;
+
+  beforeEach(() => {
+    resetNameImagesForTests();
+  });
+
+  afterEach(() => {
+    resetNameImagesForTests();
+  });
 
   it('draws a pack printing from its pack', () => {
     expect(cardImageUrlByIdOrExactName({ scryfallId: 'osrs-sol-ring', name: 'Sol Ring' }, ScryfallImageSize.Large, packs))
@@ -160,9 +171,11 @@ describe('card image URLs', () => {
 
   it('falls back to the name for a printing id no pack here knows', () => {
     const url = cardImageUrlByIdOrExactName({ scryfallId: 'osrs-unknown', name: 'Sol Ring' }, ScryfallImageSize.Large, packs);
-    expect(url).not.toContain('osrs-unknown');
-    expect(url).toContain('Sol');
-    expect(cardImageUrlById('osrs-unknown', ScryfallImageSize.Large, 'Sol Ring')).toBe(url);
+    expect(url).toBe(PENDING_CARD_IMAGE_URL);
+    rememberNameImage('Sol Ring', SCRYFALL_ID);
+    expect(cardImageUrlByIdOrExactName({ scryfallId: 'osrs-unknown', name: 'Sol Ring' }, ScryfallImageSize.Large, packs))
+      .toBe(solUrl);
+    expect(cardImageUrlById('osrs-unknown', ScryfallImageSize.Large, 'Sol Ring')).toBe(solUrl);
   });
 
   it('draws a proxy upload by name until it arrives, asking for it, then from its fetched image', async () => {
@@ -171,7 +184,7 @@ describe('card image URLs', () => {
     resetProxyArtForTests();
     setProxyArtFetcher(fetcher);
     const url = cardImageUrlByIdOrExactName({ scryfallId: id, name: 'Sol Ring' }, ScryfallImageSize.Large, packs);
-    expect(url).toContain('Sol');
+    expect(url).toBe(PENDING_CARD_IMAGE_URL);
     expect(fetcher).toHaveBeenCalledWith(id);
     const withUpload = new Map([...packs, [id, 'blob:upload']]);
     expect(cardImageUrlByIdOrExactName({ scryfallId: id, name: 'Sol Ring' }, ScryfallImageSize.Large, withUpload))
@@ -180,9 +193,10 @@ describe('card image URLs', () => {
   });
 
   it('uses the name when there is no id, and before the packs have loaded', () => {
-    expect(cardImageUrlByIdOrExactName({ name: 'Sol Ring' }, ScryfallImageSize.Large, packs)).toContain('Sol');
+    rememberNameImage('Sol Ring', SCRYFALL_ID);
+    expect(cardImageUrlByIdOrExactName({ name: 'Sol Ring' }, ScryfallImageSize.Large, packs)).toBe(solUrl);
     expect(cardImageUrlByIdOrExactName({ scryfallId: 'osrs-sol-ring', name: 'Sol Ring' }, ScryfallImageSize.Large))
-      .toContain('Sol');
+      .toBe(solUrl);
     expect(artPackUrl(undefined, packs)).toBeUndefined();
   });
 });

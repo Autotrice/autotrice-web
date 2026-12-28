@@ -44,6 +44,12 @@ export const themeSection: SettingsSection = {
           descriptionKey: 'SettingsAppearance.themeMode.description',
           control: { kind: 'custom', component: ThemeTiles, keys: ['themeMode'], layout: 'block' },
         },
+        {
+          id: 'disableSeasonalEffects',
+          labelKey: 'SettingsAppearance.disableSeasonalEffects.label',
+          descriptionKey: 'SettingsAppearance.disableSeasonalEffects.description',
+          control: { kind: 'toggle', key: 'disableSeasonalEffects' },
+        },
       ],
     },
   ],

@@ -62,6 +62,7 @@ export default {
         },
         'on-accent': 'rgb(var(--text-on-accent) / <alpha-value>)',
         danger: 'rgb(var(--status-danger) / <alpha-value>)',
+        'danger-bg': 'rgb(var(--status-danger-bg) / <alpha-value>)',
         success: 'rgb(var(--status-success) / <alpha-value>)',
         warning: 'rgb(var(--status-warning) / <alpha-value>)',
         info: 'rgb(var(--status-info) / <alpha-value>)',

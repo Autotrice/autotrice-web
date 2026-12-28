@@ -263,6 +263,48 @@ describe('Selectors', () => {
     expect(Selectors.getLocalPlayerId(rootState(state), 1)).toBe(42);
   });
 
+  it('getOwnPlayerId and getActingTestPlayerId → the own seat and the test player acted as', () => {
+    const own = makeState({ games: { 1: makeGameEntry({ localPlayerId: 1 }) } });
+    expect(Selectors.getOwnPlayerId(rootState(own), 1)).toBe(1);
+    expect(Selectors.getActingTestPlayerId(rootState(own), 1)).toBeUndefined();
+    const acting = makeState({ games: { 1: makeGameEntry({ localPlayerId: 2, ownPlayerId: 1 }) } });
+    expect(Selectors.getOwnPlayerId(rootState(acting), 1)).toBe(1);
+    expect(Selectors.getActingTestPlayerId(rootState(acting), 1)).toBe(2);
+    expect(Selectors.getOwnPlayerId(rootState(acting), 999)).toBeUndefined();
+  });
+
+  it('turn control (CR 722): the seat the own seat controls, and who controls the shown seat', () => {
+    const seats = (controllers: Record<number, number | undefined>) => Object.fromEntries(
+      Object.entries(controllers).map(([id, turnControllerId]) => {
+        const properties = makePlayerProperties({ playerId: Number(id) });
+        if (turnControllerId !== undefined) {
+          properties.turnControllerId = turnControllerId;
+        }
+        return [id, makePlayerEntry({ properties })];
+      }),
+    );
+    const state = (game: Parameters<typeof makeGameEntry>[0]) => rootState(makeState({ games: { 1: makeGameEntry(game) } }));
+
+    const none = state({ localPlayerId: 1, players: seats({ 1: undefined, 2: undefined }) });
+    expect(Selectors.getTurnControlledPlayerId(none, 1)).toBeUndefined();
+    expect(Selectors.getTurnControllerId(none, 1)).toBeUndefined();
+
+    // Seat 0 is a real controller id.
+    const controlled = state({ localPlayerId: 1, players: seats({ 0: undefined, 1: 0 }) });
+    expect(Selectors.getTurnControllerId(controlled, 1)).toBe(0);
+    expect(Selectors.getTurnControlledPlayerId(controlled, 1)).toBeUndefined();
+
+    const controlling = state({ localPlayerId: 2, ownPlayerId: 1, players: seats({ 1: undefined, 2: 1 }) });
+    expect(Selectors.getTurnControlledPlayerId(controlling, 1)).toBe(2);
+    // The controller is not locked out of the seat it controls.
+    expect(Selectors.getTurnControllerId(controlling, 1)).toBeUndefined();
+    // That seat is not a test player being acted as.
+    expect(Selectors.getActingTestPlayerId(controlling, 1)).toBeUndefined();
+
+    const spectating = state({ localPlayerId: 1, spectator: true, players: seats({ 1: 2, 2: undefined }) });
+    expect(Selectors.getTurnControllerId(spectating, 1)).toBeUndefined();
+  });
+
   it('getLocalPlayer → returns the player matching localPlayerId', () => {
     const state = makeState({ games: { 1: makeGameEntry({ localPlayerId: 1 }) } });
     const result = Selectors.getLocalPlayer(rootState(state), 1);

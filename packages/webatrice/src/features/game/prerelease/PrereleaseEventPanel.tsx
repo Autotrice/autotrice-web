@@ -5,8 +5,10 @@ import { create } from '@bufbuild/protobuf';
 import { ArrowRight, Eye, Loader2, PackageOpen, Pencil, Play } from 'lucide-react';
 
 import { Button } from '@app/components';
+import { LocalPrereleaseLink } from '@app/feature-widgets/arena-events';
 import { games } from '@autotrice/data';
 import { useWebClient } from '@autotrice/data/react';
+import type { PrereleasePoolEntry } from '@autotrice/sockatrice';
 import { Response_ResponseCode, ServerInfo_GameSchema } from '@autotrice/sockatrice/generated';
 import { useJoinGame, useNavigateOnGameJoined } from '@app/hooks';
 import { useAppSelector } from '@app/store';
@@ -171,6 +173,8 @@ export function PrereleaseEventPanel({ gameId }: { gameId: number }) {
   const [starting, setStarting] = useState(false);
   const [startRefusal, setStartRefusal] = useState<number | null>(null);
   const [poolText, setPoolText] = useState<string | null>(null);
+  /** The server pool the editor text was built from: its printings are kept for unchanged names. */
+  const poolEntries = useRef<PrereleasePoolEntry[]>([]);
   const [poolState, setPoolState] = useState<'idle' | 'sending' | 'saved' | 'failed'>('idle');
   const joinedRound = useRef(0);
   const activeGameIds = useAppSelector(games.Selectors.getActiveGameIds);
@@ -224,7 +228,13 @@ export function PrereleaseEventPanel({ gameId }: { gameId: number }) {
       return;
     }
     void webClient.request.session.prereleasePoolGet(eventId).then((result) => {
-      setPoolText(result.kind === 'ok' ? result.cards.map((c) => `${c.count ?? 1} ${c.name}`).join('\n') : '');
+      if (result.kind === 'ok') {
+        poolEntries.current = result.cards;
+        setPoolText(result.cards.map((c) => `${c.count ?? 1} ${c.name}`).join('\n'));
+      } else {
+        poolEntries.current = [];
+        setPoolText('');
+      }
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per opened window
   }, [tradingWindow]);
@@ -290,13 +300,17 @@ export function PrereleaseEventPanel({ gameId }: { gameId: number }) {
     if (poolText === null) {
       return;
     }
+    const known = new Map(poolEntries.current.map((entry) => [entry.name, entry]));
     const entries = poolText
       .split('\n')
       .map((line) => line.trim())
       .filter((line) => line !== '')
       .map((line) => {
         const match = /^(\d+)\s+(.+)$/.exec(line);
-        return match ? { count: Number(match[1]), name: match[2].trim() } : { count: 1, name: line };
+        const name = match ? match[2].trim() : line;
+        const count = match ? Number(match[1]) : 1;
+        // Keep the printing of a card that was already in the pool; a traded-in name has none to keep.
+        return { ...(known.get(name) ?? {}), name, count };
       })
       .filter((entry) => entry.name !== '');
     setPoolState('sending');
@@ -344,6 +358,9 @@ export function PrereleaseEventPanel({ gameId }: { gameId: number }) {
           <p className="text-xs text-text-muted">{draftEvent
             ? (draftComplete ? t('PrereleaseEventPanel.draftDone') : t('PrereleaseEventPanel.draftFirst'))
             : t('PrereleaseEventPanel.outsideDeck')}</p>
+        )}
+        {round === 0 && !finished && !draftEvent && !sealedCommander && (
+          <p><LocalPrereleaseLink /></p>
         )}
         <div className="flex flex-wrap items-center justify-center gap-2">
           {!finished && !draftEvent && (

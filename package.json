@@ -2,6 +2,7 @@
   "name": "webatrice-mono-repo",
   "version": "0.0.0",
   "private": true,
+  "license": "GPL-2.0-only",
   "packageManager": "npm@10.9.4",
   "workspaces": [
     "packages/*"
@@ -26,6 +27,7 @@
   },
   "devDependencies": {
     "@changesets/cli": "~2.31.1",
+    "@vitest/coverage-v8": "^5.1.2",
     "husky": "^9.1.7",
     "turbo": "^2.11.14",
     "vitest": "^5.1.2"

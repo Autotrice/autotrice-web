@@ -1,5 +1,7 @@
 import { vi } from 'vitest';
 
+import { PENDING_CARD_IMAGE_URL } from '../scryfall';
+import { rememberNameImage } from '../scryfall/nameImages';
 import {
   getRecentDecks,
   parseRecentDecks,
@@ -80,7 +82,9 @@ describe('recentDeckSnapshot', () => {
 
 describe('recentDeckArtUrl', () => {
   it('uses the banner card, then the commander', () => {
-    expect(recentDeckArtUrl(recentDeckSnapshot(HOST, 'a', 1, source({ bannerCard: 'Sol Ring' }), 0))).toContain('Sol');
+    expect(recentDeckArtUrl(recentDeckSnapshot(HOST, 'a', 1, source({ bannerCard: 'Sol Ring' }), 0))).toBe(PENDING_CARD_IMAGE_URL);
+    rememberNameImage('Sol Ring', SCRYFALL_ID);
+    expect(recentDeckArtUrl(recentDeckSnapshot(HOST, 'a', 1, source({ bannerCard: 'Sol Ring' }), 0))).toContain(SCRYFALL_ID);
     expect(recentDeckArtUrl(recentDeckSnapshot(HOST, 'a', 1, source(), 0))).toContain(SCRYFALL_ID);
     expect(recentDeckArtUrl(recentDeckSnapshot(HOST, 'a', 1, source({ cards: [] }), 0))).toBeNull();
   });

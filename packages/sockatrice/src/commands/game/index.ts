@@ -39,7 +39,7 @@ export { setCounter } from './setCounter';
 export { incCounter } from './incCounter';
 export { delCounter } from './delCounter';
 export { shuffle } from './shuffle';
-export { dumpZone } from './dumpZone';
+export { dumpZone, type DumpZoneOnError } from './dumpZone';
 export { revealCards } from './revealCards';
 export { changeZoneProperties } from './changeZoneProperties';
 export { deckSelect } from './deckSelect';
@@ -51,12 +51,15 @@ export { setPlaymat } from './setPlaymat';
 export { queryValidTargets } from './queryValidTargets';
 export { resolveCard } from './resolveCard';
 export { undoResolve } from './undoResolve';
+export { keepHandSize } from './keepHandSize';
+export { rewindVote } from './rewindVote';
 export { declareAttacker } from './declareAttacker';
 export { declareBlocker } from './declareBlocker';
 export { confirmCombat } from './confirmCombat';
 export { dealCombatDamage } from './dealCombatDamage';
 export { promptResponse } from './promptResponse';
 export { setDesignation } from './setDesignation';
+export { commanderParty } from './commanderParty';
 export { mulligan } from './mulligan';
 export { rollDie } from './rollDie';
 export {
@@ -72,3 +75,10 @@ export { undoMana } from './undoMana';
 export { setPhaseStops } from './setPhaseStops';
 export { setPlayerOrder } from './setPlayerOrder';
 export { queryCardSupport } from './queryCardSupport';
+export {
+  addTestPlayer,
+  removeTestPlayer,
+  setActingPlayer,
+  type AddTestPlayerParams,
+  type TestPlayerCallbacks,
+} from './testPlayers';

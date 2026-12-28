@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import type { GameCommands } from '@autotrice/sockatrice';
 import type { PayCostError } from './PayCostDialog';
-import { kickerParams, NO_KICKER_CHOICE, type KickerChoice, type KickerOptions } from './kickerOptions';
+import { initialKickerChoice, kickerParams, type KickerChoice, type KickerOptions } from './kickerOptions';
 
 /** Pay-cost command port (games with automated card effects). */
 export interface PayCostCommands {
@@ -84,9 +84,10 @@ export function usePayCost(commands: PayCostCommands | undefined) {
       if (!commands) {
         return;
       }
-      commands.payCost({ cardId, preview: true }, (result) => {
+      const kickerChoice = initialKickerChoice(kickerOptions);
+      commands.payCost({ cardId, preview: true, ...kickerParams(kickerChoice) }, (result) => {
         const open = (opts: KickerOptions | null) => setActive(
-          answer(cardId, cardName, { kickerOptions: opts, kickerChoice: NO_KICKER_CHOICE, hasX: false, x: null }, result),
+          answer(cardId, cardName, { kickerOptions: opts, kickerChoice, hasX: false, x: null }, result),
         );
         if (!kickerOptions?.altCost) {
           open(kickerOptions);
@@ -94,10 +95,10 @@ export function usePayCost(commands: PayCostCommands | undefined) {
         }
         // The server advertised the alternative cost; offer it only when a preview with it comes back as the
         // alternative cost (its condition not met is refused).
-        commands.payCost({ cardId, preview: true, altCost: true }, (probe) => {
+        commands.payCost({ cardId, preview: true, ...kickerParams({ ...kickerChoice, altCost: true }) }, (probe) => {
           const ok = probe.status === 'plan' && probe.plan.altCostPaid === true;
           const { altCost: _drop, altCostLabel: _label, ...rest } = kickerOptions;
-          const left = rest.kicker || rest.multikicker || rest.buyback ? rest : null;
+          const left = rest.kicker || rest.multikicker || rest.buyback || rest.sendsZeroKicks ? rest : null;
           open(ok ? kickerOptions : left);
         });
       });

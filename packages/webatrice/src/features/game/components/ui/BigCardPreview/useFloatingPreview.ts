@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 
-import type { HoverZoom, PreviewAnchor } from '../CardPreviewContext';
+import { useBottomOverlayInset, type HoverZoom, type PreviewAnchor } from '../CardPreviewContext';
 import { floatingPreviewLayout, type FloatingPreviewLayout, type PreviewChrome, type Viewport } from './previewLayout';
 
 export const HOVER_ZOOM_DELAY_MS = 400;
@@ -29,8 +29,12 @@ export function useViewport(): Viewport {
 
 export function useFloatingPreviewLayout(anchor: PreviewAnchor | null, chrome: PreviewChrome): FloatingPreviewLayout {
   const viewport = useViewport();
+  const bottomInset = useBottomOverlayInset();
   const { x, y, textWidth } = chrome;
-  return useMemo(() => floatingPreviewLayout(anchor, viewport, { x, y, textWidth }), [anchor, viewport, x, y, textWidth]);
+  return useMemo(
+    () => floatingPreviewLayout(anchor, viewport, { x, y, textWidth }, bottomInset),
+    [anchor, viewport, x, y, textWidth, bottomInset],
+  );
 }
 
 /**

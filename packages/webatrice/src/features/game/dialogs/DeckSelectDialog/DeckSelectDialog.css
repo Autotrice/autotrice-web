@@ -1,6 +1,7 @@
 .DeckSelectDialog .MuiDialog-paper {
   width: 540px;
-  max-width: 540px;
+  /* Keep MUI's 32px margins on a narrow window (#629). */
+  max-width: min(540px, calc(100% - 64px));
 }
 
 .deck-select-dialog__file-row {

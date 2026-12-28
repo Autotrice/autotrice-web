@@ -11,6 +11,7 @@ export interface ZoneViewTarget {
 }
 
 export type SeatCardMenuState =
+  // cardId is the card's `boardCardKey` on that player's board: its id, with its owner for another player's card.
   | { kind: 'battlefield' | 'stack' | 'hand'; playerId: number; cardId: string; x: number; y: number }
   | {
     kind: 'pile' | 'zoneView';
@@ -37,6 +38,11 @@ export interface PromptState {
   selectOnFocus?: boolean;
   preview?: (value: string) => string | null;
   validate?: (value: string) => string | null;
+  /**
+   * Subscribes to whatever @p validate reads besides the value (returns an unsubscribe). While an error shows, each
+   * change re-runs validate, so an error that no longer holds clears on its own.
+   */
+  revalidateOn?: (onChange: () => void) => () => void;
   onSubmit: (value: string) => void;
 }
 
@@ -108,6 +114,7 @@ export interface GameDialogsActions {
     destroyOnZoneChange: boolean;
     faceDown: boolean;
     providerId?: string;
+    count?: number;
   }) => void;
 
   openViewSideboard: () => void;
@@ -132,7 +139,7 @@ export interface GameDialogsActions {
   handleRequestMoveTopCardToZone: (zone: string, options?: { x?: number }) => void;
   handleRequestPlayTop: (faceDown: boolean) => void;
   handleRequestMoveTopNToZone: (zone: string) => void;
-  handleRequestChooseMulligan: () => void;
+  handleRequestChooseMulligan: (initialValue?: number) => void;
   handleRequestSortHandBy: (key: HandSortKey) => void;
 }
 

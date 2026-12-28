@@ -1,10 +1,20 @@
 import { act, fireEvent, screen } from '@testing-library/react';
 import { clone, create } from '@bufbuild/protobuf';
 import { Phase, games } from '@autotrice/data';
-import { ServerInfo_PlayerPropertiesSchema, ServerInfo_PlayStateSchema, type ServerInfo_PlayState } from '@autotrice/sockatrice/generated';
+import {
+  ServerInfo_PlayerPropertiesSchema,
+  ServerInfo_PlayStateSchema,
+  ServerInfo_CombatSchema,
+  ServerInfo_Combat_AttackSchema,
+  ServerInfo_PromptSchema,
+  type ServerInfo_Card,
+  type ServerInfo_PlayState,
+} from '@autotrice/sockatrice/generated';
+import { makeCard } from '@autotrice/data/testing';
 
 import { createMockWebClient, renderWithProviders } from '../../../../__test-utils__';
 import { buildSeatGameState } from '../../__test-utils__/seatFixtures';
+import { GameReadOnlyProvider } from '../ui/GameReadOnlyContext';
 import TurnBar from './TurnBar';
 
 function makePlayState(landsPlayed: number, maxLandPlays?: number): ServerInfo_PlayState {
@@ -20,17 +30,53 @@ function renderTurnBar({
   extraPhases = [] as number[],
   turnNumber,
   playState,
+  promptResponderId,
+  promptCardName,
+  combat,
+  automate = true,
+  started = true,
+  spectator = false,
+  extraSeats = [],
+  stack,
+  readOnly = false,
 }: {
   activePlayerId?: number;
   activePhase?: Phase;
   extraPhases?: number[];
   turnNumber?: number;
   playState?: ServerInfo_PlayState;
+  /** Set a pending server prompt answered by this player. */
+  promptResponderId?: number;
+  promptCardName?: string;
+  /** Server combat state: attackers declared against these defenders. */
+  combat?: {
+    attackerId: number;
+    defenderIds: number[];
+    attackersConfirmed?: boolean;
+    blockersConfirmed?: boolean;
+    confirmedIds?: number[];
+    damageStep?: number;
+  };
+  automate?: boolean;
+  started?: boolean;
+  spectator?: boolean;
+  /** Further seats (ids 3, 4, ...) after Alice and Bob. */
+  extraSeats?: string[];
+  /** Cards on the first seat's stack. */
+  stack?: ServerInfo_Card[];
+  readOnly?: boolean;
 } = {}) {
   const preloadedState = buildSeatGameState({
     localPlayerId: 1,
     activePlayerId,
-    seats: [{ playerId: 1, name: 'Alice' }, { playerId: 2, name: 'Bob' }],
+    automateCardEffects: automate,
+    started,
+    spectator,
+    seats: [
+      { playerId: 1, name: 'Alice', stack },
+      { playerId: 2, name: 'Bob' },
+      ...extraSeats.map((name, i) => ({ playerId: 3 + i, name })),
+    ],
   });
   const game = preloadedState.games!.games![1]!;
   preloadedState.games!.pings = { 1: {} };
@@ -42,8 +88,39 @@ function renderTurnBar({
   if (playState !== undefined) {
     game.players![activePlayerId]!.properties.playState = playState;
   }
+  if (promptResponderId !== undefined) {
+    game.serverPrompt = {
+      prompt: create(ServerInfo_PromptSchema, {
+        promptId: 7,
+        casterPlayerId: 1,
+        responderPlayerId: promptResponderId,
+        ...(promptCardName ? { sourceCardName: promptCardName } : {}),
+      }),
+      timeReceived: Date.now(),
+    };
+  }
+  if (combat) {
+    game.combat = create(ServerInfo_CombatSchema, {
+      attack: combat.defenderIds.map((defenderPlayerId, i) =>
+        create(ServerInfo_Combat_AttackSchema, { attackerPlayerId: combat.attackerId, attackerCardId: 10 + i, defenderPlayerId }),
+      ),
+      attackersConfirmed: combat.attackersConfirmed ?? false,
+      blockersConfirmed: combat.blockersConfirmed ?? false,
+      blockersConfirmedPlayerId: combat.confirmedIds ?? [],
+      damageStep: combat.damageStep ?? 0,
+    });
+  }
   const webClient = createMockWebClient();
-  const utils = renderWithProviders(<TurnBar />, { preloadedState, webClient });
+  const utils = renderWithProviders(
+    readOnly ? (
+      <GameReadOnlyProvider value>
+        <TurnBar />
+      </GameReadOnlyProvider>
+    ) : (
+      <TurnBar />
+    ),
+    { preloadedState, webClient },
+  );
   return { ...utils, game: webClient.request.game };
 }
 
@@ -130,5 +207,155 @@ describe('TurnBar land plays', () => {
     });
 
     expect(screen.getByTestId('land-plays')).toHaveTextContent('Lands 1/1');
+  });
+});
+
+describe('TurnBar waiting-on chip', () => {
+  it('names the player who has to answer a prompt', () => {
+    renderTurnBar({ promptResponderId: 2 });
+    const chip = screen.getByTestId('waiting-on');
+    expect(chip).toHaveTextContent('Waiting on Bob to answer a prompt');
+    expect(chip).toHaveAttribute('data-waiting-kind', 'prompt');
+    expect(chip).toHaveAttribute('data-local', 'false');
+  });
+
+  it('says you when the local player has to answer', () => {
+    renderTurnBar({ promptResponderId: 1 });
+    const chip = screen.getByTestId('waiting-on');
+    expect(chip).toHaveTextContent('Waiting on you to answer a prompt');
+    expect(chip).toHaveAttribute('data-local', 'true');
+  });
+
+  it('names the active player while the stack waits for priority', () => {
+    renderTurnBar({ activePlayerId: 2, stack: [makeCard({ id: 50, name: 'Shock' })] });
+    const chip = screen.getByTestId('waiting-on');
+    expect(chip).toHaveTextContent('Waiting on Bob for priority');
+    expect(chip).toHaveAttribute('data-waiting-kind', 'priority');
+    expect(chip).toHaveAttribute('data-local', 'false');
+  });
+
+  it('says you when the local player holds priority', () => {
+    renderTurnBar({ activePlayerId: 1, stack: [makeCard({ id: 50, name: 'Shock' })] });
+    expect(screen.getByTestId('waiting-on')).toHaveTextContent('Waiting on you for priority');
+  });
+
+  it('names the card a prompt is about, to a viewer who is not the responder', () => {
+    renderTurnBar({ promptResponderId: 2, promptCardName: 'Bolt' });
+    expect(screen.getByTestId('waiting-on')).toHaveTextContent('Waiting on Bob to answer a prompt for Bolt');
+  });
+
+  it('names the card to the responder too', () => {
+    renderTurnBar({ promptResponderId: 1, promptCardName: 'Bolt' });
+    expect(screen.getByTestId('waiting-on')).toHaveTextContent('Waiting on you to answer a prompt for Bolt');
+  });
+
+  it('names the active player in the declare attackers step before any attacker is declared', () => {
+    renderTurnBar({ activePlayerId: 2, activePhase: Phase.DeclareAttackers });
+    expect(screen.getByTestId('waiting-on')).toHaveTextContent('Waiting on Bob to declare attackers');
+  });
+
+  it('does not tell a defender to declare blockers while attackers are unconfirmed', () => {
+    renderTurnBar({
+      activePlayerId: 2,
+      activePhase: Phase.DeclareAttackers,
+      automate: true,
+      combat: { attackerId: 2, defenderIds: [1] },
+    });
+    expect(screen.getByTestId('waiting-on')).toHaveTextContent('Waiting on Bob to declare attackers');
+  });
+
+  it('shows no attackers wait when card automation is off, but keeps the stack wait', () => {
+    const { unmount } = renderTurnBar({ activePlayerId: 2, activePhase: Phase.DeclareAttackers, automate: false });
+    expect(screen.queryByTestId('waiting-on')).toBeNull();
+    unmount();
+    renderTurnBar({
+      activePlayerId: 2,
+      activePhase: Phase.DeclareAttackers,
+      automate: false,
+      stack: [makeCard({ id: 50, name: 'Shock' })],
+    });
+    expect(screen.getByTestId('waiting-on')).toHaveTextContent('Waiting on Bob for priority');
+  });
+
+  it('shows no attackers wait before the game has started', () => {
+    renderTurnBar({ activePlayerId: 2, activePhase: Phase.DeclareAttackers, started: false });
+    expect(screen.queryByTestId('waiting-on')).toBeNull();
+  });
+
+  it('names the active player to a spectator in an automated game', () => {
+    renderTurnBar({ activePlayerId: 2, activePhase: Phase.DeclareAttackers, spectator: true });
+    expect(screen.getByTestId('waiting-on')).toHaveTextContent('Waiting on Bob to declare attackers');
+  });
+
+  it('names a remote attacker who has not confirmed', () => {
+    renderTurnBar({
+      activePlayerId: 2,
+      activePhase: Phase.DeclareAttackers,
+      combat: { attackerId: 2, defenderIds: [1] },
+    });
+    const chip = screen.getByTestId('waiting-on');
+    expect(chip).toHaveTextContent('Waiting on Bob to declare attackers');
+    expect(chip).toHaveAttribute('data-local', 'false');
+  });
+
+  it('names one remote defender who has not locked blocks', () => {
+    renderTurnBar({
+      activePlayerId: 1,
+      activePhase: Phase.DeclareBlockers,
+      combat: { attackerId: 1, defenderIds: [2], attackersConfirmed: true },
+    });
+    expect(screen.getByTestId('waiting-on')).toHaveTextContent('Waiting on Bob to declare blockers');
+  });
+
+  it('names two pending defenders and shows lock progress', () => {
+    renderTurnBar({
+      activePlayerId: 1,
+      activePhase: Phase.DeclareBlockers,
+      extraSeats: ['Cara', 'Dan'],
+      combat: { attackerId: 1, defenderIds: [2, 3, 4], attackersConfirmed: true, confirmedIds: [2] },
+    });
+    expect(screen.getByTestId('waiting-on')).toHaveTextContent('Waiting on Cara, Dan to declare blockers (1/3 locked)');
+  });
+
+  it('counts three pending defenders and lists them in the title', () => {
+    renderTurnBar({
+      activePlayerId: 1,
+      activePhase: Phase.DeclareBlockers,
+      extraSeats: ['Cara', 'Dan'],
+      combat: { attackerId: 1, defenderIds: [2, 3, 4], attackersConfirmed: true },
+    });
+    const chip = screen.getByTestId('waiting-on');
+    expect(chip).toHaveTextContent('Waiting on 3 players to declare blockers (0/3 locked)');
+    expect(chip).toHaveAttribute('title', 'Waiting on Bob, Cara, Dan to declare blockers (0/3 locked)');
+  });
+
+  it('shows nothing once all blocks are locked or in the damage step', () => {
+    const base = { activePlayerId: 1, activePhase: Phase.DeclareBlockers };
+    const { unmount } = renderTurnBar({
+      ...base,
+      combat: { attackerId: 1, defenderIds: [2], attackersConfirmed: true, blockersConfirmed: true },
+    });
+    expect(screen.queryByTestId('waiting-on')).toBeNull();
+    unmount();
+    renderTurnBar({
+      ...base,
+      combat: { attackerId: 1, defenderIds: [2], attackersConfirmed: true, damageStep: 1 },
+    });
+    expect(screen.queryByTestId('waiting-on')).toBeNull();
+  });
+
+  it('keeps the local combat step ahead of a remote one', () => {
+    renderTurnBar({
+      activePlayerId: 1,
+      activePhase: Phase.DeclareAttackers,
+      automate: true,
+      combat: { attackerId: 1, defenderIds: [2] },
+    });
+    expect(screen.getByTestId('waiting-on')).toHaveTextContent('Waiting on you to declare attackers');
+  });
+
+  it('disappears in a read-only game', () => {
+    renderTurnBar({ promptResponderId: 2, readOnly: true });
+    expect(screen.queryByTestId('waiting-on')).toBeNull();
   });
 });

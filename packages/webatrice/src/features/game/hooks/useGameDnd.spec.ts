@@ -18,13 +18,25 @@ vi.mock('@app/services', async (importOriginal) => {
   return { ...actual, lookupCard: mockLookupCard };
 });
 
+const { mockPushToast } = vi.hoisted(() => ({ mockPushToast: vi.fn() }));
+vi.mock('@app/components', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@app/components')>()),
+  usePushToast: () => mockPushToast,
+}));
+vi.mock('react-i18next', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('react-i18next')>();
+  return { ...actual, useTranslation: () => ({ t: (key: string) => key }) };
+});
+
 import { useGameDnd } from './useGameDnd';
+import { ESCAPE_SELECTION, registerEscape } from './escapeStack';
 
 function makeWebClient() {
   return {
     request: {
       game: {
         moveCard: vi.fn(),
+        dumpZone: vi.fn(),
       },
     },
   } as any;
@@ -49,6 +61,52 @@ describe('useGameDnd', () => {
       result.current.handleDragStart({ active: { id: 1, data: { current: undefined } } } as never);
 
       expect(cancelPendingArrow).toHaveBeenCalledTimes(1);
+    });
+
+    it('holds Escape for the drag sensor until the drag ends', () => {
+      mockUseWebClient.mockReturnValue(makeWebClient());
+      const clearSelection = vi.fn(() => true);
+      const unregisterSelection = registerEscape(ESCAPE_SELECTION, clearSelection);
+      const { result, unmount } = renderHook(() =>
+        useGameDnd({ gameId: 42, judgeTarget: () => undefined, cancelPendingArrow: vi.fn() }));
+      const sensor = vi.fn();
+      const press = () => {
+        const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+        document.body.dispatchEvent(event);
+        return event;
+      };
+
+      try {
+        result.current.handleDragStart({ active: { id: 1, data: { current: undefined } } } as never);
+        window.addEventListener('keydown', sensor);
+        const during = press();
+        expect(sensor).toHaveBeenCalledTimes(1);
+        expect(during.defaultPrevented).toBe(false);
+        expect(clearSelection).not.toHaveBeenCalled();
+
+        result.current.handleDragCancel();
+        expect(press().defaultPrevented).toBe(true);
+        expect(clearSelection).toHaveBeenCalledTimes(1);
+      } finally {
+        window.removeEventListener('keydown', sensor);
+        unmount();
+        unregisterSelection();
+      }
+    });
+
+    it('releases the drag layer on unmount', () => {
+      mockUseWebClient.mockReturnValue(makeWebClient());
+      const clearSelection = vi.fn(() => true);
+      const unregisterSelection = registerEscape(ESCAPE_SELECTION, clearSelection);
+      const { result, unmount } = renderHook(() =>
+        useGameDnd({ gameId: 42, judgeTarget: () => undefined, cancelPendingArrow: vi.fn() }));
+
+      result.current.handleDragStart({ active: { id: 1, data: { current: undefined } } } as never);
+      unmount();
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+
+      expect(clearSelection).toHaveBeenCalledTimes(1);
+      unregisterSelection();
     });
 
     it('lands nothing that is not a seat drag', () => {
@@ -188,6 +246,45 @@ describe('useGameDnd', () => {
       expect(clearSelection).toHaveBeenCalledTimes(1);
     });
 
+    it('re-requests a stale library view and reports a refused refresh', () => {
+      mockState.current = {
+        games: {
+          games: {
+            42: {
+              localPlayerId: 2,
+              players: {
+                2: {
+                  zones: {
+                    deck: { revealedCards: [{ id: 1, name: 'Island' }], revealedIsReversed: false, cardCount: 30 },
+                  },
+                },
+              },
+            },
+          },
+        },
+      };
+      const { result, moveCard } = setupSeat();
+      const webClient = mockUseWebClient.mock.results.at(-1)!.value as ReturnType<typeof makeWebClient>;
+
+      result.current.handleDragEnd(seatDrop(
+        seatSource({ zone: 'library', cards: [{ id: '0' }] }),
+        seatZone('pile', 10),
+      ));
+
+      expect(moveCard).not.toHaveBeenCalled();
+      expect(webClient.request.game.dumpZone).toHaveBeenCalledWith(
+        42,
+        { playerId: 2, zoneName: ZoneName.DECK, numberCards: 1, isReversed: false },
+        expect.any(Function),
+      );
+      const onError = vi.mocked(webClient.request.game.dumpZone).mock.calls[0][2]!;
+      onError(99, {} as never);
+      expect(mockPushToast).toHaveBeenCalledExactlyOnceWith(
+        expect.any(String),
+        { severity: 'error', sessionScoped: true },
+      );
+    });
+
     describe('a click on a battlefield card (#189)', () => {
       const bf = () => seatZone('bf', 50, {
         resolve: () => ({
@@ -309,6 +406,203 @@ describe('useGameDnd', () => {
       expect(moveCard).toHaveBeenCalledTimes(1);
       expect(moveCard.mock.calls[0][0].cardsToMove.card).toEqual([{ cardId: 5, activeFace: 'Back' }]);
       expect(result.current.faceChooser).toBeNull();
+    });
+
+    it('casts a spell face onto the stack when the card was dropped on the battlefield', async () => {
+      mockLookupCard.mockResolvedValue({
+        ...MDFC, layout: 'adventure', faces: [{ name: 'Front', typeLine: 'Creature' }, { name: 'Back', typeLine: 'Sorcery — Adventure' }],
+      });
+      const { result, moveCard } = setup(2n);
+      const target = { zone: 'battlefield', playerId: 2, slot: { row: 1, col: 2 }, grid: { rows: 3, cols: 8 } };
+      act(() => result.current.moveSeatCards(handSource as never, target as never, { x: 1, y: 1 }));
+      await vi.waitFor(() => expect(result.current.faceChooser).not.toBeNull());
+      const back = result.current.faceChooser!.items.find((i) => 'label' in i && i.label === 'Back') as { onClick: () => void };
+      act(() => back.onClick());
+      expect(moveCard.mock.calls[0][0]).toMatchObject({
+        targetZone: 'stack', x: -1, y: 0, cardsToMove: { card: [{ cardId: 5, activeFace: 'Back' }] },
+      });
+    });
+
+    describe('from the graveyard (autotrice#2585)', () => {
+      const graveSource = { ...handSource, zone: 'graveyard' };
+      const dropFromGrave = (target: object) => ({
+        ...drop(),
+        active: { id: 'g', data: { current: graveSource }, rect: { current: { initial: null } } },
+        over: { id: 'z', data: { current: { kind: 'seat-drop', seatPlayerId: 2, priority: 40, resolve: () => target } } },
+      }) as unknown as DragEndEvent;
+      const setupGrave = () => {
+        const utils = setup(2n);
+        const { zones } = (mockState.current as { games: { games: Record<number, { players: Record<number, { zones: object }> }> } })
+          .games.games[42].players[2];
+        Object.assign(zones, { grave: { byId: { 5: { name: 'Front // Back' } } } });
+        return utils;
+      };
+
+      it('offers the faces on the stack and sends the chosen one', async () => {
+        mockLookupCard.mockResolvedValue({ ...MDFC, layout: 'adventure' });
+        const { result, moveCard } = setupGrave();
+        result.current.handleDragEnd(dropFromGrave({ zone: 'stack' }));
+        await vi.waitFor(() => expect(result.current.faceChooser).not.toBeNull());
+        const back = result.current.faceChooser!.items.find((i) => 'label' in i && i.label === 'Back') as { onClick: () => void };
+        act(() => back.onClick());
+        expect(moveCard).toHaveBeenCalledTimes(1);
+        expect(moveCard.mock.calls[0][0]).toMatchObject({
+          startZone: 'grave', targetZone: 'stack', cardsToMove: { card: [{ cardId: 5, activeFace: 'Back' }] },
+        });
+      });
+
+      it('asks nothing when the card is put straight onto the battlefield', async () => {
+        mockLookupCard.mockResolvedValue({ ...MDFC, layout: 'adventure' });
+        const { result, moveCard } = setupGrave();
+        result.current.handleDragEnd(dropFromGrave({
+          zone: 'battlefield', playerId: 2, slot: { row: 0, col: 0 }, grid: { rows: 3, cols: 8 },
+        }));
+        await vi.waitFor(() => expect(moveCard).toHaveBeenCalledTimes(1));
+        expect(result.current.faceChooser).toBeNull();
+        expect(moveCard.mock.calls[0][0].cardsToMove.card).toEqual([{ cardId: 5 }]);
+      });
+    });
+
+    describe('a permanent dropped on the battlefield from another zone (autotrice#1731)', () => {
+      const battlefield = (playerId = 2) =>
+        ({ zone: 'battlefield', playerId, slot: { row: 1, col: 2 }, grid: { rows: 3, cols: 8 } });
+      const BEAR = { name: 'Bear', typeLine: 'Creature — Bear' };
+      const setupZone = (wireZone: string, card: object = { name: 'Bear' }, judge?: (owner: number) => number | undefined) => {
+        setup(2n);
+        const { zones } = (mockState.current as { games: { games: Record<number, { players: Record<number, { zones: object }> }> } })
+          .games.games[42].players[2];
+        Object.assign(zones, { [wireZone]: { byId: { 5: card } } });
+        const moveCard = vi.fn();
+        const { result } = renderHook(() =>
+          useGameDnd({ gameId: 42, judgeTarget: judge ?? (() => undefined), cancelPendingArrow: vi.fn(), moveCard }));
+        return { result, moveCard };
+      };
+      const move = (result: ReturnType<typeof setupZone>['result'], zone: unknown, target: object = battlefield(), extra: object = {}) =>
+        act(() => result.current.moveSeatCards({ ...handSource, zone, ...extra } as never, target as never, { x: 1, y: 1 }));
+      const pick = (result: ReturnType<typeof setupZone>['result'], label: string) => {
+        const item = result.current.faceChooser!.items.find((i) => 'label' in i && i.label === label) as { onClick: () => void };
+        act(() => item.onClick());
+      };
+
+      it.each([
+        ['graveyard', ZoneName.GRAVE],
+        ['exile', ZoneName.EXILE],
+        [{ kind: 'custom', name: 'command' }, 'command'],
+      ])('offers the stack and the battlefield from %j', async (zone, wireZone) => {
+        mockLookupCard.mockResolvedValue(BEAR);
+        const { result, moveCard } = setupZone(wireZone);
+        move(result, zone);
+        await vi.waitFor(() => expect(result.current.faceChooser).not.toBeNull());
+        expect(moveCard).not.toHaveBeenCalled();
+        pick(result, 'ZoneStack.castCommander');
+        await vi.waitFor(() => expect(moveCard).toHaveBeenCalledTimes(1));
+        expect(moveCard.mock.calls[0][0]).toMatchObject({
+          startZone: wireZone, targetPlayerId: 2, targetZone: ZoneName.STACK, x: -1, y: 0, cardsToMove: { card: [{ cardId: 5 }] },
+        });
+
+        move(result, zone);
+        await vi.waitFor(() => expect(result.current.faceChooser).not.toBeNull());
+        pick(result, 'ZoneStack.commanderToBattlefield');
+        expect(moveCard).toHaveBeenCalledTimes(2);
+        expect(moveCard.mock.calls[1][0]).toMatchObject({ startZone: wireZone, targetZone: ZoneName.TABLE, x: 6, y: 1 });
+      });
+
+      it('keeps the drop, once, when the popup is dismissed', async () => {
+        mockLookupCard.mockResolvedValue(BEAR);
+        const { result, moveCard } = setupZone(ZoneName.EXILE);
+        move(result, 'exile');
+        await vi.waitFor(() => expect(result.current.faceChooser).not.toBeNull());
+        const { dismiss } = result.current.faceChooser!;
+        act(() => {
+          dismiss();
+          dismiss();
+        });
+        expect(moveCard).toHaveBeenCalledTimes(1);
+        expect(moveCard.mock.calls[0][0]).toMatchObject({ targetZone: ZoneName.TABLE, x: 6, y: 1 });
+      });
+
+      it('puts the card without the cast path, and keeps an earlier drop when a second popup opens', async () => {
+        mockLookupCard.mockResolvedValue(BEAR);
+        const { zones } = (setupZone(ZoneName.EXILE), mockState.current as { games: { games: Record<number, { players: Record<number, {
+          zones: Record<string, { byId: Record<number, object> }>;
+        }> }> } }).games.games[42].players[2];
+        zones[ZoneName.EXILE].byId[6] = { name: 'Bear' };
+        const moveCard = vi.fn();
+        const putCard = vi.fn();
+        const { result } = renderHook(() =>
+          useGameDnd({ gameId: 42, judgeTarget: () => undefined, cancelPendingArrow: vi.fn(), moveCard, putCard }));
+        move(result, 'exile');
+        await vi.waitFor(() => expect(result.current.faceChooser).not.toBeNull());
+        const first = result.current.faceChooser;
+        move(result, 'exile', battlefield(), { cards: [{ id: '6' }] });
+        await vi.waitFor(() => expect(result.current.faceChooser).not.toBe(first));
+        expect(moveCard).toHaveBeenCalledTimes(1);
+        expect(moveCard.mock.calls[0][0]).toMatchObject({ targetZone: ZoneName.TABLE, cardsToMove: { card: [{ cardId: 5 }] } });
+
+        expect(result.current.faceChooser).not.toBeNull();
+        pick(result, 'ZoneStack.commanderToBattlefield');
+        expect(moveCard).toHaveBeenCalledTimes(1);
+        expect(putCard).toHaveBeenCalledTimes(1);
+        expect(putCard.mock.calls[0][0]).toMatchObject({ targetZone: ZoneName.TABLE, cardsToMove: { card: [{ cardId: 6 }] } });
+      });
+
+      it('asks for the face next when a graveyard card with several is cast', async () => {
+        mockLookupCard.mockResolvedValue({
+          ...MDFC, layout: 'adventure', faces: [{ name: 'Front', typeLine: 'Creature' }, { name: 'Back', typeLine: 'Sorcery — Adventure' }],
+        });
+        const { result, moveCard } = setupZone(ZoneName.GRAVE, { name: 'Front // Back' });
+        move(result, 'graveyard');
+        await vi.waitFor(() => expect(result.current.faceChooser).not.toBeNull());
+        pick(result, 'ZoneStack.castCommander');
+        await vi.waitFor(() => expect(result.current.faceChooser).not.toBeNull());
+        pick(result, 'Back');
+        expect(moveCard).toHaveBeenCalledTimes(1);
+        expect(moveCard.mock.calls[0][0]).toMatchObject({
+          targetZone: ZoneName.STACK, cardsToMove: { card: [{ cardId: 5, activeFace: 'Back' }] },
+        });
+      });
+
+      it.each([
+        ['a land', { typeLine: 'Land — Forest' }],
+        ['a land with a spell on its back', { typeLine: 'Land // Creature', faces: [{ name: 'A', typeLine: 'Land' }] }],
+        ['a sorcery', { typeLine: 'Sorcery' }],
+        ['a card without data', undefined],
+      ])('asks nothing for %s', async (_what, meta) => {
+        mockLookupCard.mockResolvedValue(meta);
+        const { result, moveCard } = setupZone(ZoneName.GRAVE);
+        move(result, 'graveyard');
+        await vi.waitFor(() => expect(moveCard).toHaveBeenCalledTimes(1));
+        expect(result.current.faceChooser).toBeNull();
+        expect(moveCard.mock.calls[0][0]).toMatchObject({ targetZone: ZoneName.TABLE });
+      });
+
+      it('keeps the drop when the lookup fails, and asks nothing for a face-down card', async () => {
+        mockLookupCard.mockRejectedValue(new Error('offline'));
+        const failed = setupZone(ZoneName.EXILE);
+        move(failed.result, 'exile');
+        await vi.waitFor(() => expect(failed.moveCard).toHaveBeenCalledTimes(1));
+        expect(failed.result.current.faceChooser).toBeNull();
+
+        mockLookupCard.mockResolvedValue(BEAR);
+        const hidden = setupZone(ZoneName.EXILE, { name: 'Bear', faceDown: true });
+        move(hidden.result, 'exile');
+        await vi.waitFor(() => expect(hidden.moveCard).toHaveBeenCalledTimes(1));
+        expect(hidden.result.current.faceChooser).toBeNull();
+      });
+
+      it('asks nothing for several cards, another player’s battlefield or a judge’s move', () => {
+        mockLookupCard.mockResolvedValue(BEAR);
+        const { result, moveCard } = setupZone(ZoneName.GRAVE);
+        move(result, 'graveyard', battlefield(), { cards: [{ id: '5' }, { id: '6' }] });
+        move(result, 'graveyard', battlefield(1));
+        expect(moveCard).toHaveBeenCalledTimes(2);
+
+        const judge = setupZone(ZoneName.GRAVE, { name: 'Bear' }, (owner) => owner);
+        const webClient = mockUseWebClient.mock.results.at(-1)!.value as ReturnType<typeof makeWebClient>;
+        move(judge.result, 'graveyard');
+        expect(webClient.request.game.moveCard).toHaveBeenCalledTimes(1);
+        expect(mockLookupCard).not.toHaveBeenCalled();
+      });
     });
 
     it('plays the front face, once, when the popup is dismissed', async () => {

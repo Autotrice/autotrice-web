@@ -37,7 +37,7 @@ const MUI_ROOT_IMPORTS = [{
 
 const SCRYFALL_CLIENT_IMPORT = {
   group: ['**/scryfall/client'],
-  message: 'The raw Scryfall client bypasses the card catalog\'s cache, session memo and retry cap. '
+  message: 'The raw Scryfall client bypasses the card catalog\'s cache, session memo and request batching. '
     + 'Look cards up through the catalog (`lookupCard`, `lookupCards`, …) and build image URLs '
     + 'with the `getScryfallUrl*` builders from `@app/services`.',
 };
@@ -288,6 +288,13 @@ export default tseslint.config(
   {
     files: ['scripts/**'],
     languageOptions: { globals: { ...globals.node } },
+  },
+
+  {
+    // CommonJS helpers that prebuild.js (itself CommonJS) requires.
+    files: ['scripts/**/*.cjs'],
+    languageOptions: { sourceType: 'commonjs' },
+    rules: { '@typescript-eslint/no-require-imports': 'off' },
   },
 
   {

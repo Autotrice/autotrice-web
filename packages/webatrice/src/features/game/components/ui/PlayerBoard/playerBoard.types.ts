@@ -60,6 +60,10 @@ export interface BattlefieldCardViewModel extends PlayerCardViewModel {
   /** Server `granted_keywords`: keywords the server grants the permanent, never its
    *  printed ones; undefined when none. */
   grantedKeywords?: readonly string[];
+  /** Server `goaded_by`: names of the players goading the permanent (#4306); undefined when none. */
+  goadedBy?: readonly string[];
+  /** Server `must_attack`: the permanent must attack if able; undefined otherwise. */
+  mustAttack?: boolean;
   /** Server `copy_of`: the card this permanent is a copy of; undefined when it is not a copy. */
   copyOf?: string;
   /** Server `chosen`: the type and/or colour chosen for this permanent by a
@@ -142,10 +146,18 @@ export interface CommanderCounterViewModel {
   count: number;
 }
 
+export interface PlayerNamedCounterViewModel {
+  id: number;
+  name: string;
+  count: number;
+}
+
 export interface PlayerCounterViewModel {
   life: { id: number; value: number } | undefined;
   mana: Partial<Record<ManaSymbol, { id: number; count: number }>> | undefined;
   commander?: readonly CommanderCounterViewModel[];
+  /** Every other named counter the server sends (energy, experience, ticket, rad, ...), sorted by name. */
+  named?: readonly PlayerNamedCounterViewModel[];
 }
 
 export interface PlayerBoardPermissions {
@@ -212,6 +224,8 @@ export interface SeatMoveDestination {
   row?: number;
   reversed?: boolean;
   shuffleMoved?: boolean;
+  /** The card is put there, not cast: no payment is asked for. */
+  notCast?: boolean;
 }
 
 export type RevealSelection = 'zone' | 'random' | { top: number } | { cardIds: readonly number[] };
@@ -240,6 +254,10 @@ export interface CardCloneSource {
   pt: string;
   annotation: string;
   y: number;
+  /** A copy of a face-down permanent is a nameless face-down 2/2 (CR 707.2, 708.2): name and providerId stay empty. */
+  faceDown?: boolean;
+  /** The server's script for a token: it then makes that very token. */
+  tokenScript?: string;
 }
 
 export interface CreateTokenRequest {
@@ -299,6 +317,7 @@ export interface PlayerTargetCommands {
   attach(sourceCardId: number, target: { playerId: number; cardId: number }): void;
   unattach(sourceCardId: number): void;
   createArrow(sourceCardId: number, sourceZone: string, target: ArrowTarget, color?: ColorRGBA): void;
+  deleteArrow(arrowId: number): void;
   playAndCreateArrow(handCardId: number, target: ArrowTarget, color?: ColorRGBA): void;
   clearOwnArrows(): void;
 }

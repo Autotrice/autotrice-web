@@ -1,10 +1,15 @@
 const BASE_REQUEST_SPACING_MS = 100;
+// Scryfall allows these methods 2 requests a second, against 10 a second for the rest
+// (https://scryfall.com/docs/api/rate-limits).
+const SLOW_REQUEST_SPACING_MS = 500;
+const SLOW_METHOD = /\/cards\/(?:search|named|random|collection)(?:[/?#]|$)/;
 const MAX_RETRY_WAIT_MS = 60_000;
 const MAX_RETRIES = 2;
 // Scryfall's rate-limit replies can lack CORS headers, so the browser reports them as a failed
 // fetch rather than a 429. A failure pauses every caller like a 429 does, doubling up to a cap.
-const FAILURE_BACKOFF_MS = 2000;
-const MAX_FAILURE_BACKOFF_MS = 30_000;
+// Scryfall limits access for 30 seconds after a 429, so a shorter pause only retries into it.
+const FAILURE_BACKOFF_MS = 30_000;
+const MAX_FAILURE_BACKOFF_MS = 60_000;
 
 // Scryfall limits requests per address, so every client behind one address shares the
 // budget. The server reports how many clients share this one (ServerInfo_PlayerProperties
@@ -19,8 +24,8 @@ export function setScryfallSharedAddressCount(count: number): void {
   sharedAddressCount = Number.isFinite(count) ? Math.max(1, Math.floor(count)) : 1;
 }
 
-function requestSpacingMs(): number {
-  return BASE_REQUEST_SPACING_MS * sharedAddressCount;
+function requestSpacingMs(slow: boolean): number {
+  return (slow ? SLOW_REQUEST_SPACING_MS : BASE_REQUEST_SPACING_MS) * sharedAddressCount;
 }
 
 export class ScryfallRateLimitError extends Error {
@@ -69,6 +74,7 @@ interface Job {
 export function createScryfallScheduler() {
   const queue: Job[] = [];
   let nextStart = 0;
+  let nextSlowStart = 0;
   let pausedUntil = 0;
   let failureBackoff = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -92,13 +98,17 @@ export function createScryfallScheduler() {
     if (!queue.length) {
       return;
     }
-    const delay = Math.max(nextStart, pausedUntil) - Date.now();
+    const slow = SLOW_METHOD.test(queue[0].url);
+    const delay = Math.max(nextStart, pausedUntil, slow ? nextSlowStart : 0) - Date.now();
     if (delay > 0) {
       timer = setTimeout(pump, delay);
       return;
     }
     const job = queue.shift()!;
-    nextStart = Date.now() + requestSpacingMs();
+    nextStart = Date.now() + requestSpacingMs(false);
+    if (slow) {
+      nextSlowStart = Date.now() + requestSpacingMs(true);
+    }
     void (async () => {
       try {
         const response = await fetch(job.url, job.init);

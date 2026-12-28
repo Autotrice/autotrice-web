@@ -5,6 +5,7 @@ import { games } from '@autotrice/data';
 import { makeReduxWebClientHookWrapper } from '../../../../__test-utils__/makeHookWrapper';
 import { makeDialogTestEnv, makeSetterSpies } from '../../__test-utils__/dialogTestEnv';
 import type { CreateTokenRequest } from './gameDialogs.types';
+import { MAX_TOKEN_COUNT, TOKEN_SEND_WINDOW_MS } from './tokenSendBudget';
 import { useGameLifecycleDialogActions } from './useGameLifecycleDialogActions';
 
 function setup(createTokenRequest: CreateTokenRequest | null = null) {
@@ -45,6 +46,28 @@ describe('useGameLifecycleDialogActions', () => {
     expect(webClient.request.game.createToken).toHaveBeenCalledWith(1, expect.objectContaining({
       zone: 'table', cardName: 'Goblin', targetCardId: -1, cardProviderId: '',
     }));
+  });
+
+  it('sends at most the flood-safe budget, and nothing more until the window refills (#645)', () => {
+    vi.useFakeTimers();
+    try {
+      const { result, webClient } = setup();
+      const goblins = {
+        name: 'Goblin', color: 'r', pt: '1/1', annotation: '', destroyOnZoneChange: true, faceDown: false, count: 50,
+      };
+
+      result.current.handleCreateTokenSubmit(goblins);
+      expect(webClient.request.game.createToken).toHaveBeenCalledTimes(MAX_TOKEN_COUNT);
+
+      result.current.handleCreateTokenSubmit({ ...goblins, count: 3 });
+      expect(webClient.request.game.createToken).toHaveBeenCalledTimes(MAX_TOKEN_COUNT);
+
+      vi.advanceTimersByTime(TOKEN_SEND_WINDOW_MS);
+      result.current.handleCreateTokenSubmit({ ...goblins, count: 3 });
+      expect(webClient.request.game.createToken).toHaveBeenCalledTimes(MAX_TOKEN_COUNT + 3);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('forwards trimmed types to webClient.request.game.createToken unless faceDown', () => {

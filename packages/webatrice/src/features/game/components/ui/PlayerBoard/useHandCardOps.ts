@@ -1,8 +1,10 @@
 import { useMemo } from 'react';
 import { ZoneName } from '@autotrice/sockatrice';
 
+import { isTargetingStackLocked } from '../../../hooks/boardInteractionMode';
 import type { SeatSelection } from '../../../hooks/useSeatSelection';
 import { playCardMoves } from '../../context-menus/CardContextMenu/handCardMenu.actions';
+import { useGameId } from '../GameIdContext';
 import type { PlayerCardViewModel, PlayerZoneCommands, SeatMoveDestination } from './playerBoard.types';
 import { moveSelectedCards } from './selectionMoves';
 import type { SeatCardMeta } from './useSeatCardMetadata';
@@ -13,6 +15,7 @@ export interface UseHandCardOpsArgs {
   selection: SeatSelection | null;
   cardMetaByName: ReadonlyMap<string, SeatCardMeta>;
   zoneCommands: PlayerZoneCommands;
+  setSelection?: (next: SeatSelection | null) => void;
 }
 
 export interface HandCardOps {
@@ -21,12 +24,20 @@ export interface HandCardOps {
 }
 
 export interface HandCardActions {
+  /** Select every card in the hand. */
+  selectAll(): void;
   forSelection(): HandCardOps | null;
 }
 
-export function useHandCardOps({ cards, selection, cardMetaByName, zoneCommands }: UseHandCardOpsArgs): HandCardActions {
+export function useHandCardOps({ cards, selection, cardMetaByName, zoneCommands, setSelection }: UseHandCardOpsArgs): HandCardActions {
+  const gameId = useGameId();
   const playToStack = usePreference('playToStack');
   return useMemo(() => ({
+    selectAll: () => {
+      if (cards.length > 0) {
+        setSelection?.({ zone: 'hand', ids: new Set(cards.map((c) => c.id)) });
+      }
+    },
     forSelection: () => {
       if (selection?.zone !== 'hand') {
         return null;
@@ -39,6 +50,9 @@ export function useHandCardOps({ cards, selection, cardMetaByName, zoneCommands 
       }
       return {
         play: (faceDown) => {
+          if (isTargetingStackLocked(gameId)) {
+            return;
+          }
           for (const { card, to } of playCardMoves(targets, (name) => cardMetaByName.get(name), { faceDown, playToStack })) {
             zoneCommands.moveCards(ZoneName.HAND, [card], to);
           }
@@ -46,5 +60,5 @@ export function useHandCardOps({ cards, selection, cardMetaByName, zoneCommands 
         move: (to) => moveSelectedCards(zoneCommands.moveCards, ZoneName.HAND, targets, to, (name) => cardMetaByName.get(name)),
       };
     },
-  }), [cards, selection, cardMetaByName, zoneCommands, playToStack]);
+  }), [cards, selection, cardMetaByName, zoneCommands, setSelection, playToStack, gameId]);
 }

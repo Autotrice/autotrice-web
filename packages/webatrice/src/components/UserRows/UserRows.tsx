@@ -21,7 +21,7 @@ interface UserRowsProps {
 
 export default function UserRows({ users, empty }: UserRowsProps) {
   return (
-    <div className="flex-1 min-h-0 py-1">
+    <div className="flex min-h-0 flex-1 flex-col py-1">
       {users.length === 0 ? (
         <div className="px-4 py-3 text-xs text-text-muted italic">{empty}</div>
       ) : (

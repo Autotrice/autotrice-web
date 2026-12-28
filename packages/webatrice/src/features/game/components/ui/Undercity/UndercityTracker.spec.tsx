@@ -66,13 +66,15 @@ function renderWithUndercity(
   });
 }
 
-describe('UndercityTracker', () => {
+describe('UndercityTracker in the dungeon pop-out', () => {
   it('renders nothing for a player who has never taken the initiative or entered Undercity', () => {
     renderWithUndercity(2, { initiative: false, room: null, dungeonsCompletedCount: 0 });
-    expect(screen.queryByTestId('undercity-tracker-2')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('seat-dungeon-badge')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('seat-initiative-badge')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('undercity-panel-2')).not.toBeInTheDocument();
   });
 
-  it('tracks the active room uniquely per player and opens the full Undercity map on click', () => {
+  it('tracks the active room uniquely per player in the pop-out opened from the badge', () => {
     const first = renderWithUndercity(1, {
       initiative: true,
       room: 5,
@@ -80,18 +82,17 @@ describe('UndercityTracker', () => {
       dungeonsCompletedCount: 1,
       completedDungeons: ['Undercity'],
     });
-    const tracker = screen.getByTestId('undercity-tracker-1');
-    expect(tracker).toHaveTextContent('Undercity.rooms.5.name');
-    expect(tracker).toHaveTextContent('Undercity.completedBadge');
-    expect(screen.queryByTestId('undercity-tracker-2')).not.toBeInTheDocument();
-
-    fireEvent.click(tracker);
-    const modal = screen.getByTestId('undercity-modal-1');
-    expect(modal).toBeInTheDocument();
+    expect(screen.queryByTestId('undercity-panel-1')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('seat-initiative-badge'));
+    const panel = screen.getByTestId('undercity-panel-1');
+    expect(panel).toHaveTextContent('Undercity.rooms.5.name');
     expect(screen.getByTestId('undercity-current-5')).toBeInTheDocument();
+    expect(screen.queryByTestId('undercity-panel-2')).not.toBeInTheDocument();
     first.unmount();
 
     renderWithUndercity(2, { initiative: false, room: 3, roomAnnotation: 'Room: Lost Well' });
-    expect(screen.getByTestId('undercity-tracker-2')).toHaveTextContent('Undercity.rooms.3.name');
+    fireEvent.click(screen.getByTestId('seat-dungeon-badge'));
+    expect(screen.getByTestId('undercity-panel-2')).toHaveTextContent('Undercity.rooms.3.name');
+    expect(screen.getByTestId('undercity-current-3')).toBeInTheDocument();
   });
 });

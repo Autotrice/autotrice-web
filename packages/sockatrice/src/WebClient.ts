@@ -1,7 +1,13 @@
-import { fromBinary, getExtension, hasExtension, isFieldSet } from '@bufbuild/protobuf';
+import { create, fromBinary, getExtension, hasExtension, isFieldSet, setExtension, toBinary } from '@bufbuild/protobuf';
 
 import {
+  Command_GetServerIcon_ext,
+  Command_GetServerIconSchema,
+  CommandContainerSchema,
   Event_ServerIdentification_ext,
+  Response_GetServerIcon_ext,
+  Response_ResponseCode,
+  SessionCommandSchema,
   GameEventContainerSchema,
   ServerMessageSchema,
   ServerMessage_MessageType,
@@ -24,8 +30,9 @@ import { RoomEvents } from './events/room';
 import { SessionEvents } from './events/session';
 import type { ClientConfig } from './types/ClientConfig';
 import type { ClientOptions } from './types/ClientOptions';
+import type { LocalDeckStorage } from './types/LocalDeckStorage';
 import type { ConnectTarget } from './types/WebClientConfig';
-import type { IWebClientResponse } from './types/WebClientResponse';
+import type { IWebClientResponse, ProbedServerIcon } from './types/WebClientResponse';
 import type { ReplayEventOptions } from './types/WebSocketConfig';
 import { StatusEnum } from './types/StatusEnum';
 import { DEFAULT_COMMAND_TIMEOUT_MS, ProtobufService } from './services/ProtobufService';
@@ -35,6 +42,9 @@ import { terminateSocket } from './utils/terminateSocket';
 import { passwordSaltSupported } from './utils/passwordHasher';
 import { clearReconnectOptions } from './utils/connectionState';
 import { PROTOCOL_VERSION } from './protocol';
+
+/** cmdId of the probe socket's one command (GetServerIcon); the probe socket sends nothing else. */
+const TEST_ICON_CMD_ID = 1n;
 
 export class WebClient {
   private static _instance: WebClient | null = null;
@@ -72,6 +82,8 @@ export class WebClient {
   socket: WebSocketService;
   status: StatusEnum;
   serverSupportsPasswordHash = false;
+  /** Set at login: the session belongs to a guest, so deck storage is answered by `clientOptions.localDeckStorage`. */
+  localDecksActive = false;
   private testSocket: WebSocket | null = null;
   private clearTestTimer: (() => void) | undefined;
   private disposed = false;
@@ -160,7 +172,12 @@ export class WebClient {
     }
   }
 
-  public testConnect(target: ConnectTarget): void {
+  /**
+   * Probes a server without logging in. When the server has a configured icon whose hash differs from
+   * `knownServerIconHash` (the one the client already has cached), the probe also fetches it on the same socket
+   * (GetServerIcon is allowed before login), so the login screen can show the server's icon on a first visit.
+   */
+  public testConnect(target: ConnectTarget, knownServerIconHash?: string): void {
     if (this.disposed) {
       return;
     }
@@ -177,7 +194,12 @@ export class WebClient {
     // Wait for Event_ServerIdentification; resolve bitmask to a boolean.
     // See .github/instructions/sockatrice-transport.instructions.md#webclient-lifecycle.
     let resolved = false;
-    const resolve = (ok: boolean, supportsHashedPassword = false, unreachable = false): void => {
+    const resolve = (
+      ok: boolean,
+      supportsHashedPassword = false,
+      unreachable = false,
+      serverIcon?: ProbedServerIcon,
+    ): void => {
       if (resolved) {
         return;
       }
@@ -187,7 +209,11 @@ export class WebClient {
       // already taken over and we'd race a stale result into its pending-ref.
       if (this.testSocket === socket) {
         if (ok) {
-          this.response.session.testConnectionSuccessful(supportsHashedPassword);
+          if (serverIcon) {
+            this.response.session.testConnectionSuccessful(supportsHashedPassword, serverIcon);
+          } else {
+            this.response.session.testConnectionSuccessful(supportsHashedPassword);
+          }
         } else {
           this.response.session.testConnectionFailed();
           if (unreachable) {
@@ -199,7 +225,16 @@ export class WebClient {
       terminateSocket(socket);
     };
 
-    const resolveUnreachable = (): void => resolve(false, false, true);
+    // Set once identification asked for the icon: the probe then waits for the icon's response. The server was
+    // reached by then, so a timeout, close or error while waiting still reports success, with just the hash.
+    let pendingIcon: { salt: boolean; hash: string } | null = null;
+    const resolveUnreachable = (): void => {
+      if (pendingIcon) {
+        resolve(true, pendingIcon.salt, false, { hash: pendingIcon.hash });
+      } else {
+        resolve(false, false, true);
+      }
+    };
 
     const timeout = setTimeout(resolveUnreachable, this.clientOptions.keepalive);
     this.clearTestTimer = () => clearTimeout(timeout);
@@ -207,6 +242,22 @@ export class WebClient {
     socket.onmessage = (event: MessageEvent) => {
       try {
         const msg = fromBinary(ServerMessageSchema, new Uint8Array(event.data));
+        if (pendingIcon && msg.messageType === ServerMessage_MessageType.RESPONSE && msg.response
+          && msg.response.cmdId === TEST_ICON_CMD_ID) {
+          const { salt, hash } = pendingIcon;
+          const r = msg.response;
+          if (r.responseCode === Response_ResponseCode.RespOk && hasExtension(r, Response_GetServerIcon_ext)) {
+            const icon = getExtension(r, Response_GetServerIcon_ext);
+            resolve(true, salt, false, {
+              hash: icon.hash || hash,
+              image: icon.image?.length ? icon.image : undefined,
+              url: icon.url || undefined,
+            });
+          } else {
+            resolve(true, salt, false, { hash });
+          }
+          return;
+        }
         if (msg.messageType !== ServerMessage_MessageType.SESSION_EVENT) {
           return;
         }
@@ -219,7 +270,24 @@ export class WebClient {
           resolve(false);
           return;
         }
-        resolve(true, passwordSaltSupported(ident.serverOptions));
+        const salt = passwordSaltSupported(ident.serverOptions);
+        if (!ident.supportsServerIcon) {
+          resolve(true, salt);
+          return;
+        }
+        const hash = ident.serverIconHash ?? '';
+        if (!hash || hash === knownServerIconHash) {
+          // No icon (hash ''), or the client already has this one: report the hash, nothing to fetch.
+          resolve(true, salt, false, { hash });
+          return;
+        }
+        pendingIcon = { salt, hash };
+        const sessionCommand = create(SessionCommandSchema);
+        setExtension(sessionCommand, Command_GetServerIcon_ext, create(Command_GetServerIconSchema));
+        socket.send(toBinary(CommandContainerSchema, create(CommandContainerSchema, {
+          cmdId: TEST_ICON_CMD_ID,
+          sessionCommand: [sessionCommand],
+        })));
       } catch {
         resolve(false);
       }
@@ -245,9 +313,17 @@ export class WebClient {
     this.socket.disconnect();
   }
 
+  /** The guest deck store while a guest is logged in and the consumer supplied one; `null` means use the server. */
+  public get localDecks(): LocalDeckStorage | null {
+    return this.localDecksActive ? this.clientOptions.localDeckStorage ?? null : null;
+  }
+
   public updateStatus(status: StatusEnum): void {
     this.status = status;
 
+    if (status === StatusEnum.DISCONNECTED) {
+      this.localDecksActive = false;
+    }
     if (status === StatusEnum.DISCONNECTED || status === StatusEnum.RECONNECTING) {
       this.protobuf.resetCommands();
       clearCardSupportCache();

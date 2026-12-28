@@ -10,7 +10,7 @@ import { useGameId } from '../ui/GameIdContext';
 const NONE: readonly number[] = [];
 
 const chipClass = cx(
-  'flex h-7 shrink-0 items-center gap-1 rounded-ui-sm border border-border-subtle bg-bg-elevated px-1.5',
+  'flex h-7 shrink-0 items-center gap-1 rounded-ui-sm border border-border-subtle bg-bg-elevated px-1.5 coarse:h-10',
   'text-[11.5px] text-text-primary',
 );
 

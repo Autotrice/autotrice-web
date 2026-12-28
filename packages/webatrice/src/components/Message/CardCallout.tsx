@@ -38,6 +38,7 @@ const CardCallout = ({ name }: CardCalloutProps) => {
         onBlur={handlePopoverClose}
         onKeyDown={(event) => {
           if (event.key === 'Escape' && open) {
+            event.preventDefault();
             event.stopPropagation();
             handlePopoverClose();
           }

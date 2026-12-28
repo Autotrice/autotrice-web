@@ -1,7 +1,10 @@
+import { createElement, type ReactNode } from 'react';
 import { renderHook } from '@testing-library/react';
 import { ZoneName } from '@autotrice/sockatrice';
 
+import { setTargetingMode } from '../../../hooks/boardInteractionMode';
 import type { SeatSelection } from '../../../hooks/useSeatSelection';
+import { GameIdProvider } from '../GameIdContext';
 import type { PlayerCardViewModel, PlayerZoneCommands } from './playerBoard.types';
 import { useHandCardOps, type UseHandCardOpsArgs } from './useHandCardOps';
 
@@ -22,11 +25,16 @@ function setup(args: Partial<UseHandCardOpsArgs> = {}) {
     zoneCommands,
     ...args,
   };
-  const { result } = renderHook(() => useHandCardOps(props));
+  const wrapper = ({ children }: { children: ReactNode }) =>
+    createElement(GameIdProvider, { value: 1 }, children);
+  const { result } = renderHook(() => useHandCardOps(props), { wrapper });
   return { ops: result.current, moveCards: vi.mocked(zoneCommands.moveCards) };
 }
 
 describe('useHandCardOps', () => {
+  afterEach(() => {
+    setTargetingMode(1, null);
+  });
   it('plays each selected card where the hand menu\'s Play sends it, highest id first', () => {
     const { ops, moveCards } = setup();
     ops.forSelection()!.play(false);
@@ -44,6 +52,15 @@ describe('useHandCardOps', () => {
       [[{ id: 30, faceDown: true }], ZoneName.TABLE],
       [[30], ZoneName.STACK],
     ]);
+  });
+
+  it('selects every card in the hand, and nothing for an empty hand', () => {
+    const setSelection = vi.fn();
+    setup({ setSelection }).ops.selectAll();
+    expect(setSelection).toHaveBeenCalledExactlyOnceWith({ zone: 'hand', ids: new Set(['30', '31', '32']) });
+    const empty = vi.fn();
+    setup({ cards: [], setSelection: empty }).ops.selectAll();
+    expect(empty).not.toHaveBeenCalled();
   });
 
   it('moves the selection in one command', () => {
@@ -86,5 +103,13 @@ describe('useHandCardOps', () => {
     expect(setup({ selection: null }).ops.forSelection()).toBeNull();
     expect(setup({ selection: { zone: 'battlefield', ids: new Set(['31']) } }).ops.forSelection()).toBeNull();
     expect(setup({ selection: hand('99') }).ops.forSelection()).toBeNull();
+  });
+
+  it('locks play and play face down while arrow targeting is active', () => {
+    setTargetingMode(1, 'arrow');
+    const { ops, moveCards } = setup({ selection: hand('31', '32') });
+    ops.forSelection()!.play(false);
+    ops.forSelection()!.play(true);
+    expect(moveCards).not.toHaveBeenCalled();
   });
 });

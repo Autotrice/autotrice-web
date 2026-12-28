@@ -27,6 +27,7 @@ vi.mock('../../services/cards/catalog/lookup', () => {
 const BOLT = makeCard({ id: 10, name: 'Bolt', x: 3, y: 1 });
 const OGRE = makeCard({ id: 11, name: 'Ogre', x: 0, y: 0 });
 const SHOCK = makeCard({ id: 30, name: 'Shock' });
+const FOREST = makeCard({ id: 31, name: 'Forest' });
 const BEAR = makeCard({ id: 20, name: 'Bear', x: 0, y: 0 });
 
 const SPEC: SeatGameSpec = {
@@ -41,7 +42,7 @@ function renderGame(webClient = createMockWebClient()) {
   return renderWithProviders(<Game />, { preloadedState: buildSeatGameState(SPEC), webClient });
 }
 
-function click(el: Element, init: { ctrlKey?: boolean } = {}) {
+function click(el: Element, init: { ctrlKey?: boolean; shiftKey?: boolean } = {}) {
   act(() => {
     fireEvent.pointerDown(el, { button: 0, clientX: 50, clientY: 50 });
   });
@@ -157,5 +158,24 @@ describe('Game selection across seats', () => {
     renderGame();
     expect(fireEvent.mouseDown(cardEl(BOLT.id, 'battlefield'))).toBe(false);
     expect(fireEvent.mouseDown(screen.getByLabelText('ChatLog.inputLabel'))).toBe(true);
+  });
+});
+
+describe('Game hand range selection', () => {
+  const HAND_SPEC: SeatGameSpec = {
+    localPlayerId: 1,
+    seats: [{ playerId: 1, table: [], hand: [SHOCK, FOREST], deckCount: 40 }],
+  };
+
+  it('extends a hand selection to a range with Shift-click', () => {
+    renderWithProviders(<Game />, {
+      preloadedState: buildSeatGameState(HAND_SPEC),
+      webClient: createMockWebClient(),
+    });
+
+    click(cardEl(SHOCK.id, 'hand'));
+    click(cardEl(FOREST.id, 'hand'), { shiftKey: true });
+
+    expect(selected().sort()).toEqual([`hand:${SHOCK.id}`, `hand:${FOREST.id}`].sort());
   });
 });

@@ -3,7 +3,7 @@
     "returnToLobby": "Return to lobby",
     "chunk": {
       "title": "A new version is available",
-      "message": "Reload to get the latest version of Webatrice and open this page.",
+      "message": "Reload to get the latest version of Autotrice and open this page.",
       "reload": "Reload"
     },
     "route": {

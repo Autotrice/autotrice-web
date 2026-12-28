@@ -131,6 +131,7 @@ describe('useGameDialogs', () => {
     expect(webClient.request.game.dumpZone).toHaveBeenCalledWith(
       1,
       { playerId: 1, zoneName: ZoneName.DECK, numberCards: -1, isReversed: false },
+      expect.any(Function),
     );
   });
 

@@ -56,8 +56,23 @@ describe('shortcut defaults', () => {
     expect(boundTo('Shift+Tab')).toEqual(['game.nextPhaseAction']);
   });
 
-  it('leaves previous phase unbound', () => {
-    expect(defaults['game.prevPhase'].sequences).toEqual([]);
+  it('binds previous phase and the phase jumps, using desktop F6-F10', () => {
+    expect(defaults['game.prevPhase'].sequences).toEqual(['Ctrl+Shift+Space']);
+    expect(defaults['game.setPhase2'].sequences).toEqual(['F6']);
+    expect(defaults['game.setPhase10'].sequences).toEqual(['F10']);
+    for (let i = 0; i <= 10; i += 1) {
+      expect(defaults[`game.setPhase${i}` as ActionId].sequences).toHaveLength(1);
+    }
+  });
+
+  it('binds tap, the hand/exile/library-top moves and the hand/exile views', () => {
+    const ids = [
+      'game.tapCard', 'game.moveSelectedToHand', 'game.moveSelectedToExile',
+      'game.moveSelectedToLibraryTop', 'game.viewHand', 'game.viewExile',
+    ] as ActionId[];
+    for (const id of ids) {
+      expect(defaults[id].sequences).toHaveLength(1);
+    }
   });
 
   it('binds no sequence to two actions of one scope', () => {

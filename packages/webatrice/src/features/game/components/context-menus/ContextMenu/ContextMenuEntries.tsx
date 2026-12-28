@@ -22,7 +22,7 @@ export default function ContextMenuEntries({ items }: { items: readonly ContextM
         const key = itemKey(i);
         if (item.submenu && item.submenu.length > 0) {
           return (
-            <MenuSubmenu key={key} label={item.label} disabled={item.disabled}>
+            <MenuSubmenu key={key} label={item.label} disabled={item.disabled} disabledReason={item.disabledReason}>
               <ContextMenuEntries items={item.submenu} />
             </MenuSubmenu>
           );
@@ -40,6 +40,7 @@ export default function ContextMenuEntries({ items }: { items: readonly ContextM
               onChange={() => item.onClick?.()}
               closeOnSelect
               disabled={disabled}
+              disabledReason={item.disabledReason}
               shortcut={shortcut}
               keyShortcuts={item.keyShortcuts}
               icon={icon}
@@ -53,6 +54,7 @@ export default function ContextMenuEntries({ items }: { items: readonly ContextM
             key={key}
             onSelect={() => item.onClick?.()}
             disabled={disabled}
+            disabledReason={item.disabledReason}
             shortcut={shortcut}
             keyShortcuts={item.keyShortcuts}
             icon={icon}

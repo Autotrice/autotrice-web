@@ -53,6 +53,17 @@ describe('sealedPoolCod', () => {
       expect.arrayContaining(['Grunt', 'Forest', 'Dragon']),
     );
   });
+
+  it('saves the Commander rule set with the pool', () => {
+    const deck = parseCod(sealedPoolCod('Rules', '', kit, 'DSK', {
+      inDeck: new Set(),
+      basics: [],
+      commander: true,
+      commanderIndices: [4],
+      rules: { deckSize: 60, atLeast: true, singleton: false, maxCommanders: 2 },
+    }));
+    expect(deck.meta.prerelease).toMatchObject({ deckSize: 60, atLeast: true, singleton: false, maxCommanders: 2 });
+  });
 });
 
 describe('basic land printings', () => {

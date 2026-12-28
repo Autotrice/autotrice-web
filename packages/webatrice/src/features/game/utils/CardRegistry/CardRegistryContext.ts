@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext } from 'react';
+import { createContext, useContext } from 'react';
 
 export type CardKey = string;
 
@@ -41,23 +41,6 @@ export const CardRegistryContext = createContext<CardRegistry | null>(null);
 
 export function useCardRegistry(): CardRegistry | null {
   return useContext(CardRegistryContext);
-}
-
-export function useRegisterCardRef(key: CardKey | null) {
-  const registry = useCardRegistry();
-  return useCallback(
-    (el: HTMLElement | null) => {
-      if (!registry || key == null) {
-        return;
-      }
-      if (el) {
-        registry.register(key, el);
-      } else {
-        registry.unregister(key);
-      }
-    },
-    [registry, key],
-  );
 }
 
 export function createCardRegistry(): CardRegistry {
