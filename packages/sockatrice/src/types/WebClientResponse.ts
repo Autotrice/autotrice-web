@@ -141,7 +141,7 @@ export interface ISessionResponse {
   resetPasswordChallenge(): void;
   resetPassword(): void;
   resetPasswordSuccess(): void;
-  resetPasswordFailed(): void;
+  resetPasswordFailed(responseCode?: number): void;
   activationResent(): void;
   activationResendFailed(responseCode?: number): void;
   accountPasswordChange(): void;

@@ -577,10 +577,12 @@ describe('forgotPasswordChallenge', () => {
     expect(SessionIndexMocks.disconnect).toHaveBeenCalled();
   });
 
-  it('onError calls resetPasswordFailed and disconnect', () => {
+  it('onError passes the response code to resetPasswordFailed and disconnects', () => {
     forgotPasswordChallenge(makeForgotChallengeOpts());
-    invokeOnError();
-    expect(WebClient.instance.response.session.resetPasswordFailed).toHaveBeenCalled();
+    invokeOnError(Response_ResponseCode.RespAccountHasNoEmail);
+    expect(WebClient.instance.response.session.resetPasswordFailed).toHaveBeenCalledWith(
+      Response_ResponseCode.RespAccountHasNoEmail
+    );
     expect(SessionIndexMocks.disconnect).toHaveBeenCalled();
   });
 });
@@ -612,10 +614,12 @@ describe('forgotPasswordRequest', () => {
     expect(SessionIndexMocks.disconnect).toHaveBeenCalled();
   });
 
-  it('onError calls resetPasswordFailed and disconnect', () => {
+  it('onError passes the response code to resetPasswordFailed and disconnects', () => {
     forgotPasswordRequest(makeForgotRequestOpts());
-    invokeOnError();
-    expect(WebClient.instance.response.session.resetPasswordFailed).toHaveBeenCalled();
+    invokeOnError(Response_ResponseCode.RespAccountHasNoEmail);
+    expect(WebClient.instance.response.session.resetPasswordFailed).toHaveBeenCalledWith(
+      Response_ResponseCode.RespAccountHasNoEmail
+    );
     expect(SessionIndexMocks.disconnect).toHaveBeenCalled();
   });
 });
@@ -647,10 +651,12 @@ describe('forgotPasswordReset', () => {
     expect(SessionIndexMocks.disconnect).toHaveBeenCalled();
   });
 
-  it('onError calls resetPasswordFailed and disconnect', () => {
+  it('onError passes the response code to resetPasswordFailed and disconnects', () => {
     forgotPasswordReset(makeForgotResetOpts(), 'newpw');
-    invokeOnError();
-    expect(WebClient.instance.response.session.resetPasswordFailed).toHaveBeenCalled();
+    invokeOnError(Response_ResponseCode.RespFunctionNotAllowed);
+    expect(WebClient.instance.response.session.resetPasswordFailed).toHaveBeenCalledWith(
+      Response_ResponseCode.RespFunctionNotAllowed
+    );
     expect(SessionIndexMocks.disconnect).toHaveBeenCalled();
   });
 });

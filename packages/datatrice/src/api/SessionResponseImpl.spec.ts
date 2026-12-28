@@ -404,6 +404,12 @@ describe('SessionResponseImpl forwards', () => {
     expect(dispatch).toHaveBeenCalledWith(ServerActions.resetPasswordFailed());
   });
 
+  it('resetPasswordFailed carries the response code', () => {
+    const { impl, dispatch } = setup();
+    impl.resetPasswordFailed(40);
+    expect(dispatch).toHaveBeenCalledWith(ServerActions.resetPasswordFailed({ responseCode: 40 }));
+  });
+
   it('activationResent', () => {
     const { impl, dispatch } = setup();
     impl.activationResent();
