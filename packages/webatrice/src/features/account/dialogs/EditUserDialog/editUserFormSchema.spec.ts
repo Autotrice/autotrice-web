@@ -6,7 +6,6 @@ const t = ((key: string, opts?: Record<string, unknown>) =>
 const values = (overrides: Partial<EditUserFormValues> = {}): EditUserFormValues => ({
   email: 'old@example.com',
   country: 'US',
-  realName: 'Alice',
   passwordCheck: '',
   ...overrides,
 });
@@ -46,7 +45,7 @@ describe('buildEditUserFormSchema', () => {
   });
 
   it('rejects fields longer than Servatrice MAX_NAME_LENGTH', () => {
-    const result = hashedSchema.safeParse(values({ realName: 'x'.repeat(256) }));
+    const result = hashedSchema.safeParse(values({ email: 'x'.repeat(256) }));
     expect(result.success).toBe(false);
     expect(result.error?.issues[0].message).toBe('AccountDialogs.validation.maxChars:255');
   });

@@ -41,7 +41,8 @@ export function useCurrentGame(gameId?: number): CurrentGame {
       localPlayer,
       isSpectator: game.spectator,
       isJudge: game.judge,
-      isHost: !game.spectator && game.hostId === game.localPlayerId,
+      // The own seat, not a test player the user acts as (Autotrice/autotrice#2325).
+      isHost: !game.spectator && game.hostId === (game.ownPlayerId ?? game.localPlayerId),
       isStarted: game.started,
     };
   }, [game, resolvedGameId]);

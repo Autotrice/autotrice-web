@@ -93,7 +93,7 @@ const RequestPasswordResetForm = ({ onSubmit, skipTokenRequest }: RequestPasswor
             <div>{t('RequestPasswordResetForm.mfaEnabled')}</div>
           </div>
         ) : null}
-        <div className="RequestPasswordResetForm-item selectedHost">
+        <div className="RequestPasswordResetForm-item">
           <Controller
             name="selectedHost"
             control={control}
@@ -125,11 +125,14 @@ const RequestPasswordResetForm = ({ onSubmit, skipTokenRequest }: RequestPasswor
         {t('RequestPasswordResetForm.request')}
       </Button>
 
-      <div>
-        <Button color="primary" onClick={() => skipTokenRequest(getValues('userName'))}>
-          {t('RequestPasswordResetForm.skipRequest')}
-        </Button>
-      </div>
+      <Button
+        className="RequestPasswordResetForm-skip"
+        color="primary"
+        fullWidth
+        onClick={() => skipTokenRequest(getValues('userName'))}
+      >
+        {t('RequestPasswordResetForm.skipRequest')}
+      </Button>
     </form>
   );
 };

@@ -13,6 +13,10 @@ import type {
   PlayerCounterCommands,
 } from '../../ui/PlayerBoard/playerBoard.types';
 import { useBattlefieldMenuItems, type UseBattlefieldMenuItemsArgs } from './useBattlefieldMenuItems';
+import { MAX_TOKEN_COUNT, takeTokenBudget } from '../../../hooks/dialogs/tokenSendBudget';
+
+const notice = vi.hoisted(() => vi.fn());
+vi.mock('../../../hooks/dialogs/useTokenShortfallNotice', () => ({ useTokenShortfallNotice: () => notice }));
 
 type Item = Extract<ContextMenuItem, { label: string }>;
 const labels = (items: ContextMenuItem[]) => items.map((i) => ('divider' in i ? '---' : i.label));
@@ -166,6 +170,19 @@ describe('useBattlefieldMenuItems', () => {
     const again = setup({ lastToken: token });
     find(again.battlefieldMenuItems, 'Create another token').onClick!();
     expect(again.cardCommands.createToken).toHaveBeenCalledWith(token);
+  });
+
+  it('disables "Create another token" while the token budget is spent, and never sends past it (#645)', () => {
+    const token = { name: 'Goblin', color: 'r', pt: '1/1', annotation: '', destroyOnZoneChange: true, faceDown: false };
+    notice.mockClear();
+    const before = setup({ lastToken: token });
+    takeTokenBudget(MAX_TOKEN_COUNT);
+    const spent = setup({ lastToken: token });
+    expect(find(spent.battlefieldMenuItems, 'Create another token').disabled).toBe(true);
+
+    find(before.battlefieldMenuItems, 'Create another token').onClick!();
+    expect(before.cardCommands.createToken).not.toHaveBeenCalled();
+    expect(notice).toHaveBeenCalledWith(1);
   });
 
   it('offers Undo resolve in the battlefield menu when undoResolve is available', () => {

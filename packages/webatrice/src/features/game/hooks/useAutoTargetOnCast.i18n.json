@@ -1,0 +1,6 @@
+{
+  "AutoTargetOnCast": {
+    "noLegalTargets": "No legal targets for {card}",
+    "thisSpell": "this spell"
+  }
+}

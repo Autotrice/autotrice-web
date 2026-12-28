@@ -11,6 +11,9 @@ interface CommandOptionsBase {
   onResponse?: (raw: Response) => void;
   judgeTargetId?: number;
   timeoutMs?: number;
+  // Game commands only (Autotrice/autotrice#2325): the seat to act as, overriding the game's current acting seat.
+  // A test player's id acts as it; null acts as the sender's own seat; undefined keeps the current acting seat.
+  actingPlayerId?: number | null;
 }
 
 export interface CommandOptionsWithResponse<R> extends CommandOptionsBase {

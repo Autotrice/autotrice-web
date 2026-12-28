@@ -16,3 +16,4 @@
 .env.production.local
 # ART-PACKS: a deployment's own art packs (docs/private-server.md §4)
 /public/art-packs/
+/public/version.json

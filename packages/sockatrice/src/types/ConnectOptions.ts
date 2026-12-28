@@ -71,6 +71,8 @@ export interface ResendActivationConnectOptions extends ConnectTransport {
  */
 export interface TestConnectionOptions extends ConnectTransport {
   reason: WebSocketConnectReason.TEST_CONNECTION;
+  /** Hash of the server icon the client has cached; the probe fetches the icon only when the server's differs. */
+  knownServerIconHash?: string;
 }
 
 export type WebSocketConnectOptions =

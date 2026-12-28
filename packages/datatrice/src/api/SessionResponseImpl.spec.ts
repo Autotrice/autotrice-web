@@ -171,6 +171,20 @@ describe('SessionResponseImpl forwards', () => {
     expect(dispatch).toHaveBeenCalledWith(ServerActions.testConnectionSuccessful({ supportsHashedPassword: true }));
   });
 
+  it('testConnectionSuccessful passes the probed server icon on, as a data URL when the probe fetched it', () => {
+    const { impl, dispatch } = setup();
+    impl.testConnectionSuccessful(false, { hash: 'abc', image: new Uint8Array([1, 2, 3]) });
+    expect(dispatch).toHaveBeenCalledWith(ServerActions.testConnectionSuccessful({
+      supportsHashedPassword: false,
+      serverIcon: { hash: 'abc', dataUrl: 'data:image/png;base64,AQID' },
+    }));
+    impl.testConnectionSuccessful(false, { hash: 'abc' });
+    expect(dispatch).toHaveBeenLastCalledWith(ServerActions.testConnectionSuccessful({
+      supportsHashedPassword: false,
+      serverIcon: { hash: 'abc' },
+    }));
+  });
+
   it('testConnectionFailed', () => {
     const { impl, dispatch } = setup();
     impl.testConnectionFailed();

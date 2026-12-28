@@ -173,7 +173,7 @@ describe('Game orchestration', () => {
       zoneName: ZoneName.SIDEBOARD,
       numberCards: -1,
       isReversed: false,
-    });
+    }, expect.any(Function));
     expect(screen.getByText('Sideboard — P1')).toBeInTheDocument();
   });
 

@@ -5,8 +5,9 @@ import { usePreference } from '@app/hooks';
 
 import { useFreeformCommands } from '../../ui/GameBoardCell/useFreeformCommands';
 import { useGameId } from '../../ui/GameIdContext';
-import { useGameReadOnly } from '../../ui/GameReadOnlyContext';
+import { useGameActionsLocked } from '../../ui/GameReadOnlyContext';
 import { isFieldFreeform } from './freeformLayout';
+import { useTurnControl } from '../../../hooks/useTurnControl';
 
 /** Whether this player's battlefield is freeform, as the owner announced it. Everyone sees the same value. */
 export function usePlayerFreeform(playerId: number | undefined): boolean {
@@ -25,7 +26,9 @@ export function usePlayerFreeform(playerId: number | undefined): boolean {
 export function useFreeformFlagSync(isSelf: boolean): void {
   const gameId = useGameId();
   const commands = useFreeformCommands(gameId);
-  const readOnly = useGameReadOnly();
+  const readOnly = useGameActionsLocked();
+  // The preference is the user's own: never announce it for the player whose turn they control.
+  const { actingAsControlled } = useTurnControl(gameId);
   const preference = usePreference('battlefieldFreeform');
   const spectator = useAppSelector((state) =>
     gameId == null ? true : games.Selectors.getGame(state, gameId)?.spectator ?? true);
@@ -34,7 +37,7 @@ export function useFreeformFlagSync(isSelf: boolean): void {
   const announced = useAppSelector((state) =>
     gameId == null || localPlayerId == null ? undefined : games.Selectors.getPlayerFreeform(state, gameId, localPlayerId));
   const lastSent = useRef<{ gameId: number; enabled: boolean } | undefined>(undefined);
-  const active = isSelf && !spectator && !readOnly && gameId != null && announced != null;
+  const active = isSelf && !spectator && !readOnly && !actingAsControlled && gameId != null && announced != null;
 
   useEffect(() => {
     if (!active || gameId == null || commands == null || announced === preference) {

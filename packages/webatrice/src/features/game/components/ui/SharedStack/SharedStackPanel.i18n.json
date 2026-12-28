@@ -6,6 +6,10 @@
     "top": "Top",
     "resolve": "Resolve",
     "resolveTitle": "Resolve {card}",
+    "resolveFor": "Resolve {name}'s trigger",
+    "resolveForTitle": "Resolve {name}'s trigger: {card}",
+    "resolveQuestionOpen": "A question has to be answered first",
+    "resolveLocked": "Resolve opens in a moment, so everyone can see what was just played",
     "decline": "Decline",
     "declineTitle": "Decline {card}",
     "waitingOn": "Waiting on {name}",
@@ -23,6 +27,8 @@
     "groupExpand": "Show {count} triggers",
     "groupCollapse": "Hide triggers",
     "groupDetail": "{count} identical triggers: {text}",
+    "mergeOffers": "Merge offers",
+    "mergeOffersTitle": "Merge this offer with the other offers of the same trigger",
     "declineCard": "Decline {card}"
   }
 }

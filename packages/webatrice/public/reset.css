@@ -51,3 +51,28 @@ table {
 	border-collapse: collapse;
 	border-spacing: 0;
 }
+
+/* Since iPadOS 26 the system blurs the top of a Home Screen app (about 40px below the status bar), unless WebKit finds
+   a fixed element there to take a solid colour from: 4px below the middle of the top edge, at least 90% of the
+   viewport wide and more than 10px tall (LocalFrameView::fixedContainerEdges). This is that element. With no text,
+   `background-clip: text` paints nothing, so the page looks the same. Black matches the status bar style in index.html.
+   It lives here, not in the app's own CSS, which loads only after the first frame. */
+.ios-top-edge {
+	display: none;
+}
+@media (display-mode: standalone) {
+	.ios-top-edge {
+		display: block;
+		position: fixed;
+		top: 0;
+		left: 0;
+		right: 0;
+		height: 12px;
+		background-color: #000;
+		-webkit-background-clip: text;
+		background-clip: text;
+		/* Above every menu and dialog: WebKit looks at the topmost element. */
+		z-index: 2147483647;
+		pointer-events: none;
+	}
+}

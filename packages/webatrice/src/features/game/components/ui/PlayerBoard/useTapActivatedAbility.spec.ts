@@ -2,10 +2,10 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { CardAbility, CardSupport } from '@autotrice/sockatrice';
 
+import { setTargetingMode } from '../../../hooks/boardInteractionMode';
 import type { ActivateAbilityCommands } from '../GameBoardCell/useActivateAbilityCommands';
 import type { BattlefieldCardViewModel } from './playerBoard.types';
 import {
-  formatAbilityCost,
   tapActivatedAbilities,
   useTapActivatedAbility,
 } from './useTapActivatedAbility';
@@ -61,12 +61,6 @@ describe('useTapActivatedAbility', () => {
     expect(tapActivatedAbilities(abilities).map((a) => a.index)).toEqual([0, 1]);
   });
 
-  it('formats Forge Cost$ strings into readable cost labels', () => {
-    expect(formatAbilityCost('T')).toBe('{T}');
-    expect(formatAbilityCost('U T')).toBe('{U}, {T}');
-    expect(formatAbilityCost('2 G T')).toBe('{2}{G}, {T}');
-  });
-
   it('prompts on tap when a permanent has server-automated tap abilities and activates the chosen one', async () => {
     const abilities = [
       makeAbility({ index: 0, cost: 'T', text: 'Pull missing counters' }),
@@ -118,6 +112,51 @@ describe('useTapActivatedAbility', () => {
     );
   });
 
+  it('queries by card id and sends the ability key of a gained tap ability, such as Urza\'s Saga chapter II', async () => {
+    const granted = makeAbility({ index: 0, cost: '2 T', text: 'Create a Construct token.', abilityKey: 'G:42:0:AB' });
+    const queryCardSupport = vi.fn().mockResolvedValue(makeSupport([granted]));
+    const activateAbility = vi.fn();
+
+    const { result } = renderHook(() => useTapActivatedAbility({
+      isSelf: true,
+      enabled: true,
+      gameId: 7,
+      queryCardSupport,
+      activateAbilityCommands: { activateAbility },
+    }));
+
+    act(() => {
+      result.current.onTapCards([makeCard('42', 'Urza\'s Saga')]);
+    });
+    await waitFor(() => expect(result.current.activeTapAbilityChoice).not.toBeNull());
+    expect(queryCardSupport).toHaveBeenCalledWith(7, { cardName: 'Urza\'s Saga', cardId: 42 });
+
+    act(() => result.current.chooseTapAbility(0));
+    expect(activateAbility).toHaveBeenCalledWith(
+      { cardId: 42, abilityIndex: 0, abilityKey: 'G:42:0:AB', payCost: true },
+      expect.any(Function),
+    );
+  });
+
+  it('keeps the card id on the multi-face fallback query', async () => {
+    const queryCardSupport = vi.fn()
+      .mockResolvedValueOnce({ ...makeSupport([]), faceNames: ['Front', 'Back'] })
+      .mockResolvedValueOnce(makeSupport([makeAbility()]));
+    const { result } = renderHook(() => useTapActivatedAbility({
+      isSelf: true,
+      enabled: true,
+      gameId: 7,
+      queryCardSupport,
+      activateAbilityCommands: { activateAbility: vi.fn() },
+    }));
+
+    act(() => {
+      result.current.onTapCards([makeCard('9', 'Front')]);
+    });
+    await waitFor(() => expect(result.current.activeTapAbilityChoice).not.toBeNull());
+    expect(queryCardSupport).toHaveBeenNthCalledWith(2, 7, { cardName: 'Front', cardId: 9, faceName: 'Front' });
+  });
+
   it('does nothing when disabled, face-down, or already claimed by mana tap', async () => {
     const queryCardSupport = vi.fn().mockResolvedValue(makeSupport([makeAbility()]));
     const { result } = renderHook(() => useTapActivatedAbility({
@@ -147,5 +186,27 @@ describe('useTapActivatedAbility', () => {
       );
     });
     expect(queryCardSupport).not.toHaveBeenCalled();
+  });
+
+  it('does not query or invoke non-mana tap-activated abilities while arrow targeting is active', () => {
+    setTargetingMode(7, 'arrow');
+    try {
+      const queryCardSupport = vi.fn();
+      const activateAbility = vi.fn();
+      const { result } = renderHook(() => useTapActivatedAbility({
+        isSelf: true,
+        enabled: true,
+        gameId: 7,
+        queryCardSupport,
+        activateAbilityCommands: { activateAbility },
+      }));
+      act(() => {
+        result.current.onTapCards([makeCard('10', 'Test Keeper')]);
+      });
+      expect(queryCardSupport).not.toHaveBeenCalled();
+      expect(activateAbility).not.toHaveBeenCalled();
+    } finally {
+      setTargetingMode(7, null);
+    }
   });
 });

@@ -122,22 +122,23 @@ describe('seat card menu trees', () => {
     renderSeats();
     expect(menuTree(cardEl(BOLT.id, 'battlefield'))).toMatchInlineSnapshot(`
       "
-      Tap / Untap
+      Tap / Untap  ⟨T⟩
       Skip untapping  ⟨Alt+U⟩
       Phase out
       Turn Over  ⟨Alt+F⟩
       ---
       Clone  ⟨Ctrl+J⟩
+      Copy  ⟨Ctrl+Alt+J⟩
       Move to  ▶
-        Top of library in random order
+        Top of library in random order  ⟨Ctrl+Shift+3⟩
         X cards from the top of library...
         Bottom of library in random order  ⟨Ctrl+B⟩
         ---
         Table
-        Hand
+        Hand  ⟨Ctrl+Shift+1⟩
         ---
         Graveyard  ⟨Ctrl+Delete⟩
-        Exile
+        Exile  ⟨Ctrl+Shift+2⟩
       ---
       Attach to card...  ⟨Ctrl+Alt+A⟩
       Draw arrow...  ⟨Alt+A⟩
@@ -164,7 +165,9 @@ describe('seat card menu trees', () => {
       Reduce life by power  ⟨Ctrl+Shift+L⟩
       ---
       Select All  ⟨Ctrl+A⟩
+      Select All Tapped
       Select Row  ⟨Ctrl+Shift+X⟩
+      Select Same Name
       ---
       Card counters  ▶
         Add +1/+1 counter
@@ -233,23 +236,24 @@ describe('seat card menu trees', () => {
     renderSeats();
     expect(menuTree(cardEl(MORPH.id, 'battlefield'))).toMatchInlineSnapshot(`
       "
-      Tap / Untap
+      Tap / Untap  ⟨T⟩
       ✓ Skip untapping  ⟨Alt+U⟩
       Phase out
       Turn Over (face up)  ⟨Alt+F⟩
       Peek at card face  ⟨Alt+L⟩
       ---
       Clone  ⟨Ctrl+J⟩
+      Copy  ⟨Ctrl+Alt+J⟩
       Move to  ▶
-        Top of library in random order
+        Top of library in random order  ⟨Ctrl+Shift+3⟩
         X cards from the top of library...
         Bottom of library in random order  ⟨Ctrl+B⟩
         ---
         Table
-        Hand
+        Hand  ⟨Ctrl+Shift+1⟩
         ---
         Graveyard  ⟨Ctrl+Delete⟩
-        Exile
+        Exile  ⟨Ctrl+Shift+2⟩
       ---
       Attach to card...  ⟨Ctrl+Alt+A⟩
       Draw arrow...  ⟨Alt+A⟩
@@ -275,7 +279,9 @@ describe('seat card menu trees', () => {
       Reduce life by power  ⟨Ctrl+Shift+L⟩
       ---
       Select All  ⟨Ctrl+A⟩
+      Select All Tapped
       Select Row  ⟨Ctrl+Shift+X⟩
+      Select Same Name
       ---
       Card counters  ▶
         Add +1/+1 counter
@@ -344,6 +350,7 @@ describe('seat card menu trees', () => {
       "
       Draw arrow...  ⟨Alt+A⟩
       Clone  ⟨Ctrl+J⟩
+      Copy  ⟨Ctrl+Alt+J⟩
       ---
       Reduce life by power  ⟨Ctrl+Shift+L⟩
       ---
@@ -363,6 +370,7 @@ describe('seat card menu trees', () => {
       Play Face Down
       ---
       Clone  ⟨Ctrl+J⟩
+      Copy  ⟨Ctrl+Alt+J⟩
       Move to  ▶
         Hand
         Table
@@ -387,6 +395,7 @@ describe('seat card menu trees', () => {
       Draw arrow...  ⟨Alt+A⟩
       ---
       Clone  ⟨Ctrl+J⟩
+      Copy  ⟨Ctrl+Alt+J⟩
       ---
       Select All  ⟨Ctrl+A⟩
       "
@@ -403,6 +412,7 @@ describe('seat card menu trees', () => {
       "
       Draw arrow...  ⟨Alt+A⟩
       Clone  ⟨Ctrl+J⟩
+      Copy  ⟨Ctrl+Alt+J⟩
       Select All  ⟨Ctrl+A⟩
       Select Column  ⟨Ctrl+Shift+C⟩
       "
@@ -418,6 +428,7 @@ describe('seat card menu trees', () => {
       "
       Draw arrow...  ⟨Alt+A⟩
       Clone  ⟨Ctrl+J⟩
+      Copy  ⟨Ctrl+Alt+J⟩
       Select All  ⟨Ctrl+A⟩
       Select Column  ⟨Ctrl+Shift+C⟩
       "
@@ -433,6 +444,7 @@ describe('seat card menu trees', () => {
       "
       Draw arrow...  ⟨Alt+A⟩
       Clone  ⟨Ctrl+J⟩
+      Copy  ⟨Ctrl+Alt+J⟩
       Select All  ⟨Ctrl+A⟩
       Select Column  ⟨Ctrl+Shift+C⟩
       "

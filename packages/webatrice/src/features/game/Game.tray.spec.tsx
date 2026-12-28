@@ -37,6 +37,15 @@ function renderBoard(spec: SeatGameSpec = SPEC) {
   return { ...utils, game: webClient.request.game };
 }
 
+/** The local player's (seat 1) pile in the sidebar; opponents render the same piles. */
+function localPile(name: RegExp) {
+  const pile = screen.getAllByRole('button', { name }).find((el) => el.dataset.arrowAnchorOwner === '1');
+  if (!pile) {
+    throw new Error(`no local seat pile matching ${name}`);
+  }
+  return pile;
+}
+
 describe('Game board arrangement', () => {
   it('moves the local hand into the tray and keeps opponents to a hand count', () => {
     renderBoard();
@@ -45,7 +54,8 @@ describe('Game board arrangement', () => {
     expect(within(hand).getAllByTitle(/^(Forest|Shock)$/)).toHaveLength(2);
     expect(screen.queryByTestId('hand-zone-2')).not.toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Hand, 3 cards' })).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'Hand, 2 cards' })).toBeInTheDocument();
+    // The local hand lives in the tray, so the seat sidebar shows no hand tile for it.
+    expect(screen.queryByRole('img', { name: 'Hand, 2 cards' })).not.toBeInTheDocument();
     expect(within(tray).getByRole('button', { name: 'Hand — 2 cards' })).toBeEnabled();
     expect(setProperty).toHaveBeenCalledWith('--tray-card-height', expect.stringMatching(/px$/));
   });
@@ -62,16 +72,20 @@ describe('Game board arrangement', () => {
     expect(game.shuffle).toHaveBeenCalled();
   });
 
-  it('keeps the library, graveyard and exile piles in the tray as menu buttons', () => {
+  it('keeps the library, graveyard and exile piles in the seat sidebar as menu buttons', () => {
     renderBoard();
     const tray = screen.getByTestId('board-tray');
-    const library = within(tray).getByRole('button', { name: /^Library, 12 cards/ });
+    for (const name of [/^Library, /, /^Graveyard, /, /^Exile, /]) {
+      expect(within(tray).queryByRole('button', { name })).not.toBeInTheDocument();
+    }
+    const library = screen.getByRole('button', { name: /^Library, 12 cards/ });
+    expect(tray).not.toContainElement(library);
     fireEvent.contextMenu(library);
     expect(screen.getByRole('menu', { name: 'Library' })).toBeInTheDocument();
-    expect(within(tray).getByRole('button', { name: 'Sideboard, 0 cards' })).toBeInTheDocument();
+    expect(within(tray).queryByRole('button', { name: /^Sideboard/ })).not.toBeInTheDocument();
   });
 
-  it('opens the graveyard and exile views on left-click in the tray (both empty and populated)', () => {
+  it('opens the graveyard and exile views on left-click in the sidebar (both empty and populated)', () => {
     renderBoard({
       ...SPEC,
       seats: [
@@ -83,9 +97,9 @@ describe('Game board arrangement', () => {
         SPEC.seats[1],
       ],
     });
-    const tray = screen.getByTestId('board-tray');
-    const graveyard = within(tray).getByRole('button', { name: /^Graveyard, 1 card/ });
-    const exile = within(tray).getByRole('button', { name: /^Exile, 0 cards/ });
+    const graveyard = localPile(/^Graveyard, 1 card/);
+    const exile = localPile(/^Exile, 0 cards/);
+    expect(screen.getByTestId('board-tray')).not.toContainElement(graveyard);
 
     // Full pointer click sequence on a draggable (non-empty) graveyard opens the view once.
     fireEvent.pointerDown(graveyard, { button: 0, clientX: 20, clientY: 20, isPrimary: true });
@@ -98,7 +112,7 @@ describe('Game board arrangement', () => {
     expect(screen.getByRole('heading', { name: /^Exile — Alice/ })).toBeInTheDocument();
   });
 
-  it('drags the top card out of the tray graveyard without opening the graveyard view', () => {
+  it('drags the top card out of the sidebar graveyard without opening the graveyard view', () => {
     let boxes: ReturnType<typeof layoutBoxes> | undefined;
     try {
       const { game } = renderBoard({
@@ -111,9 +125,8 @@ describe('Game board arrangement', () => {
           SPEC.seats[1],
         ],
       });
-      const tray = screen.getByTestId('board-tray');
-      const graveyard = within(tray).getByRole('button', { name: /^Graveyard, 1 card/ });
-      const hand = within(tray).getByTestId('hand-zone-1');
+      const graveyard = localPile(/^Graveyard, 1 card/);
+      const hand = within(screen.getByTestId('board-tray')).getByTestId('hand-zone-1');
       boxes = layoutBoxes([
         [(el) => el === graveyard, { left: 0, top: 500, width: 110, height: 40 }],
         [(el) => el === hand, { left: 150, top: 500, width: 600, height: 120 }],

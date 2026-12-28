@@ -1,7 +1,7 @@
 export { Types } from './game.types';
 export { gamesReducer } from './game.reducer';
 export { Actions } from './game.actions';
-export { Selectors, seatedPlayersOf } from './game.selectors';
+export { Selectors, seatedPlayersOf, viewedTurnControllerOf } from './game.selectors';
 export { registerGameListeners } from './game.listeners';
 export {
   beginOptimistic,
@@ -11,6 +11,7 @@ export {
   moveOpKey,
   attrOpKey,
 } from './optimistic';
+export { activeFaceAfterMove } from './cardMove';
 export { classifyLogTone, logTone } from './messageLog';
 export type { LogTone, LogSegment, LogSegmentKind, LogEntry, LogDescriptor, LogKind, LogParamsByKind, LogPlayer } from './messageLog';
 export type { AttachedChild, ExiledTuck } from './game.selectors';

@@ -28,12 +28,15 @@ import type { BoardLayoutControls } from '../components/ui/BoardLayoutContext';
 import { useGameSelection, type GameSelection } from './useGameSelection';
 import { useGameShortcuts } from './useGameShortcuts';
 import { useGameRotation } from './useGameRotation';
+import { useGameActionsLocked } from '../components/ui/GameReadOnlyContext';
 
 export interface Game extends CurrentGame {
   boardRef: RefObject<HTMLDivElement>;
   gameRef: RefObject<HTMLDivElement>;
   cardRegistry: CardRegistry;
   sensors: ReturnType<typeof useSensors>;
+  /** Ends every card press that has not become a drag yet (the radial menu took the gesture). */
+  cancelPointerPresses: () => void;
   previewStore: CardPreviewStore;
   seatShortcuts: SeatShortcutRegistry;
   selectedCardKeys: ReadonlySet<string>;
@@ -63,6 +66,7 @@ export function useGame({ gameId: boardGameId, readOnly = false }: UseGameOption
   const { gameId, game, isSpectator } = current;
 
   useGameLifecycleNavigation(readOnly ? undefined : gameId);
+  const actionsLocked = useGameActionsLocked(gameId) || readOnly;
 
   const boardRef = useRef<HTMLDivElement>(null);
   const gameRef = useRef<HTMLDivElement>(null);
@@ -78,6 +82,11 @@ export function useGame({ gameId: boardGameId, readOnly = false }: UseGameOption
   // keyboard sensor never activated. The keyboard moves cards through the
   // card menu's "Move to" and the zone shortcuts instead.
   const sensors = useSensors(useSensor(GamePointerSensor, { activationDistance: 0, instances: pointerSensors }));
+  const cancelPointerPresses = useCallback(() => {
+    for (const sensor of [...pointerSensors]) {
+      sensor.cancelPress();
+    }
+  }, [pointerSensors]);
   const previewStore = useMemo(() => createCardPreviewStore(), []);
   const seatShortcuts = useMemo(() => createSeatShortcutRegistry(), []);
   const selection = useGameSelection();
@@ -133,6 +142,7 @@ export function useGame({ gameId: boardGameId, readOnly = false }: UseGameOption
   const dialogs = useGameDialogs({ gameId, isSpectator });
   const manaCastGate = useManaCastGateController({ gameId, readOnly });
   const moveCard = useMoveCard(gameId, manaCastGate.gate);
+  const putCard = useMoveCard(gameId, null);
   const dnd = useGameDnd({
     gameId,
     judgeTarget,
@@ -140,6 +150,7 @@ export function useGame({ gameId: boardGameId, readOnly = false }: UseGameOption
     cancelPendingArrow: arrows.cancelPendingOnDragStart,
     clearSelection: selection.clearSelection,
     moveCard,
+    putCard,
   });
 
   useGameShortcuts({
@@ -147,6 +158,7 @@ export function useGame({ gameId: boardGameId, readOnly = false }: UseGameOption
     seatShortcuts,
     onRotateView: rotateView,
     onRequestConcede: dialogs.openConcede,
+    onRequestChooseMulligan: dialogs.handleRequestChooseMulligan,
     onRequestDrawMultiple: dialogs.handleRequestDrawN,
     onRequestUndoDraw: dialogs.handleRequestUndoDraw,
     onRequestRollDie: dialogs.openRollDie,
@@ -176,7 +188,8 @@ export function useGame({ gameId: boardGameId, readOnly = false }: UseGameOption
     boardRef,
     gameRef,
     cardRegistry,
-    sensors: readOnly ? NO_SENSORS : sensors,
+    sensors: actionsLocked ? NO_SENSORS : sensors,
+    cancelPointerPresses,
     previewStore,
     seatShortcuts,
     selectedCardKeys: selection.selectedCardKeys,

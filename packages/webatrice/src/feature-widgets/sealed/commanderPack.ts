@@ -1,5 +1,5 @@
 import {
-  PackBuilder, boosterKindFor, type OpenedCard, type Rng, type SealedCard, type SetPool, type Weights, weightedRarity,
+  FOIL, PackBuilder, boosterKindFor, type OpenedCard, type Rng, type SealedCard, type SetPool, weightedRarity,
 } from './collation';
 
 /** The kinds of cards a Commander pack slot draws. */
@@ -34,9 +34,6 @@ export interface CommanderPackContext {
   releasedAt?: string;
 }
 
-const FOIL: Weights = { common: 0.6, uncommon: 0.3, rare: 0.085, mythic: 0.015 };
-
-/** A legend pool this big supports two legend slots in a pack. */
 const LEGENDS_FOR_TWO_SLOTS = 10;
 
 /** Legendary creatures in the pool: the legend slot guarantees every player can find a commander. */
@@ -97,7 +94,7 @@ export function commanderPackRecipe({ setCode, pool }: Omit<CommanderPackContext
   } else {
     slots.push({ role: 'uncommon', count: 1 });
   }
-  slots.push({ role: 'foil', count: 1 }, { role: 'basic', count: 1 });
+  slots.push({ role: 'foil', count: 1 }, pool.basics.length > 0 ? { role: 'basic', count: 1 } : { role: 'common', count: 1 });
   return { setCode, size: 20, slots };
 }
 

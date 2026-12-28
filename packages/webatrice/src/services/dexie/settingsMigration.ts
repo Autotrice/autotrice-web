@@ -1,4 +1,13 @@
-import { PREFERENCE_DEFAULTS, PreferenceKey, Preferences, SETTINGS_VERSION, Setting, ThemeMode, ThemeName } from '@app/types';
+import {
+  isRadialActivationMode,
+  PREFERENCE_DEFAULTS,
+  PreferenceKey,
+  Preferences,
+  SETTINGS_VERSION,
+  Setting,
+  ThemeMode,
+  ThemeName,
+} from '@app/types';
 import { LANGUAGE_STORAGE_KEY, resolveSupportedLanguage } from '@app/utils';
 
 import { LEGACY_PLAYMAT_SETTINGS_KEY, parsePlaymatSettings } from './playmatSettings';
@@ -61,6 +70,18 @@ const MIGRATIONS: Record<number, (row: SettingRow) => void> = {
       row.screenAnimation = false;
     }
   },
+  // Players can no longer set their own icon (#757): drop the image they saved.
+  10: (row) => {
+    delete (row as { customIcon?: unknown }).customIcon;
+  },
+  // The crown and the initiative changing hands: off for a user who had turned every animation off.
+  11: (row) => {
+    if (row.animationsChosen && !row.tapAnimation && !row.arrowDrawAnimation && !row.lifeCounterAnimations
+      && !row.battlefieldFlash && !row.zoneChangeAnimation && !row.combatAnimation && !row.stackAnimation
+      && !row.screenAnimation) {
+      row.designationAnimation = false;
+    }
+  },
 };
 
 function legacyLanguageChoice(): string | undefined {
@@ -80,6 +101,10 @@ function browserLanguage(): string | undefined {
 }
 
 function hasDefaultType(key: PreferenceKey, value: unknown): boolean {
+  if (key === 'radialActivationMode') {
+    // A row saved before the setting existed (#711), or holding a mode this build does not know, gets the default.
+    return isRadialActivationMode(value);
+  }
   if (key === 'playmatSettings') {
     return value != null && typeof value === 'object' && !Array.isArray(value);
   }

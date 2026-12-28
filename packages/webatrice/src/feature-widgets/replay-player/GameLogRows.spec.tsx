@@ -59,6 +59,35 @@ describe('GameLogRows render stability', () => {
     expect(screen.getByText('first').closest('div')).toHaveClass('bg-black/15');
   });
 
+  it('labels a sender with no known name by player number', () => {
+    const message: GameMessage = {
+      kind: 'chat',
+      playerId: 4,
+      message: 'hello',
+      timeReceived: 0,
+    };
+    renderWithProviders(
+      <GameLogRows messages={[message]} players={undefined} stampGameTime={false} />,
+    );
+    expect(screen.getByText('Player 4:')).toBeInTheDocument();
+    expect(screen.getByText('hello')).toBeInTheDocument();
+  });
+
+  it('renders the unknown-card fallback as plain text instead of a hoverable card', () => {
+    const message: GameMessage = {
+      kind: 'event',
+      playerId: 1,
+      message: '',
+      timeReceived: 0,
+      descriptor: { kind: 'cardDestroyed', params: { actor: { id: 1, name: 'Alice' }, cardName: '' } },
+    };
+    const { container } = renderWithProviders(
+      <GameLogRows messages={[message]} players={undefined} stampGameTime={false} />,
+    );
+    expect(container).toHaveTextContent('Alice destroys a card.');
+    expect(screen.queryByTestId('log-card-segment')).toBeNull();
+  });
+
   it('keeps translated row contents subscribed to language changes', async () => {
     const message: GameMessage = {
       kind: 'event',

@@ -8,7 +8,6 @@ import {
   orderLibraryMovesDescending,
   resolveFetchlandSpec,
   resolveLandRampSpellSpec,
-  specForSagaLandSearch,
 } from './landSearchRules';
 
 const fetch = (search: string): SeatCardMeta => ({
@@ -78,12 +77,12 @@ describe('landSearchRules', () => {
     expect(matchesLandSearch({ name: 'Temple Garden' }, meta.get('Temple Garden'), cultivate)).toBe(false);
     expect(matchesLandSearch({ name: 'Command Tower' }, meta.get('Command Tower'), cultivate)).toBe(false);
 
-    const farseek = specForSagaLandSearch('Farseek', 'Plains, Island, Swamp, or Mountain', 'battlefield', true)!;
-    expect(matchesLandSearch({ name: 'Forest' }, meta.get('Forest'), farseek)).toBe(false);
-    expect(matchesLandSearch({ name: 'Plains' }, meta.get('Plains'), farseek)).toBe(true);
-    expect(matchesLandSearch({ name: 'Temple Garden' }, meta.get('Temple Garden'), farseek)).toBe(true);
-    expect(matchesLandSearch({ name: 'Indatha Triome' }, meta.get('Indatha Triome'), farseek)).toBe(true);
-    expect(matchesLandSearch({ name: 'Sol Ring' }, meta.get('Sol Ring'), farseek)).toBe(false);
+    const nonForest = { ...cultivate, basicOnly: false, subtypes: ['Plains', 'Island', 'Swamp', 'Mountain'] };
+    expect(matchesLandSearch({ name: 'Forest' }, meta.get('Forest'), nonForest)).toBe(false);
+    expect(matchesLandSearch({ name: 'Plains' }, meta.get('Plains'), nonForest)).toBe(true);
+    expect(matchesLandSearch({ name: 'Temple Garden' }, meta.get('Temple Garden'), nonForest)).toBe(true);
+    expect(matchesLandSearch({ name: 'Indatha Triome' }, meta.get('Indatha Triome'), nonForest)).toBe(true);
+    expect(matchesLandSearch({ name: 'Sol Ring' }, meta.get('Sol Ring'), nonForest)).toBe(false);
 
     const naturesLore = resolveLandRampSpellSpec('Nature\'s Lore', ramp('a Forest card, put that card onto the battlefield'))!;
     expect(matchesLandSearch({ name: 'Forest' }, meta.get('Forest'), naturesLore)).toBe(true);
@@ -99,11 +98,8 @@ describe('landSearchRules', () => {
       ]).map((m) => m.cardId),
     ).toEqual([12, 3]);
 
-    expect(describeLandSearchTarget(specForSagaLandSearch('Any', 'Plains or Island', 'battlefield', false)!)).toBe('Plains / Island');
-    expect(specForSagaLandSearch('Binding the Old Gods', 'Forest', 'battlefield', true)).toMatchObject({
-      subtypes: ['Forest'],
-      entersTapped: true,
-    });
+    const search = resolveFetchlandSpec('Any Fetch', fetch('a Plains or Island card, put it onto the battlefield'))!;
+    expect(describeLandSearchTarget(search)).toBe('Plains / Island');
   });
 
   it('returns null with full oracle text when server verdict is supported or automation is off', () => {

@@ -18,7 +18,7 @@ describe('buildRevealedCardMenu', () => {
       t,
       menuShortcut,
       onHide: vi.fn(),
-      onClone: vi.fn(),
+      onClone: vi.fn(), onCopy: vi.fn(),
       onSelectAll: vi.fn(),
       relatedViewItems: [{ divider: true }, { label: 'View related cards', submenu: [] }],
     });
@@ -26,6 +26,7 @@ describe('buildRevealedCardMenu', () => {
       'Hide [<game.hideRevealedCard>]',
       '---',
       'Clone [<game.cloneCard>]',
+      'Copy [<game.copyCard>]',
       '---',
       'Select All [<game.selectAllBattlefield>]',
       '---',
@@ -33,15 +34,16 @@ describe('buildRevealedCardMenu', () => {
     ]);
   });
 
-  it('disables Clone when replay commands are unavailable', () => {
+  it('disables Clone and Copy when replay commands are unavailable', () => {
     const menu = buildRevealedCardMenu({
-      t, menuShortcut, onHide: vi.fn(), onClone: vi.fn(), onSelectAll: vi.fn(), canClone: false,
+      t, menuShortcut, onHide: vi.fn(), onClone: vi.fn(), onCopy: vi.fn(), onSelectAll: vi.fn(), canClone: false,
     });
     expect(menu[2]).toMatchObject({ label: 'Clone', disabled: true });
+    expect(menu[3]).toMatchObject({ label: 'Copy', disabled: true });
   });
 
-  it('wires Hide, Clone and Select All', () => {
-    const args = { t, menuShortcut, onHide: vi.fn(), onClone: vi.fn(), onSelectAll: vi.fn() };
+  it('wires Hide, Clone, Copy and Select All', () => {
+    const args = { t, menuShortcut, onHide: vi.fn(), onClone: vi.fn(), onCopy: vi.fn(), onSelectAll: vi.fn() };
     const menu = buildRevealedCardMenu(args);
     for (const item of menu) {
       if (!('divider' in item)) {
@@ -50,6 +52,7 @@ describe('buildRevealedCardMenu', () => {
     }
     expect(args.onHide).toHaveBeenCalledTimes(1);
     expect(args.onClone).toHaveBeenCalledTimes(1);
+    expect(args.onCopy).toHaveBeenCalledTimes(1);
     expect(args.onSelectAll).toHaveBeenCalledTimes(1);
   });
 });

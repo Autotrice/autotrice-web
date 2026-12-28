@@ -30,13 +30,6 @@ const TAN_PHI = Math.tan((PHI_DEG * Math.PI) / 180);
  *  head. Kept identical to the desktop threshold. */
 export const ARROW_MIN_LINE_LENGTH = 30;
 
-/** Local Y offset from the base line to the curve's control point. Also
- *  useful to callers that want to expand the SVG viewBox / hit-testing to
- *  include the curve's bulge. */
-export function arrowControlPointYOffset(lineLength: number): number {
-  return TAN_PHI * lineLength;
-}
-
 interface Point {
   x: number;
   y: number;

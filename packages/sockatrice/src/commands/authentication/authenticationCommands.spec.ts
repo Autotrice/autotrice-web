@@ -53,7 +53,12 @@ describe.each([
 describe('testConnection', () => {
   it('calls WebClient.instance.testConnect with host and port', () => {
     testConnection({ host: HOST, port: PORT });
-    expect(WebClient.instance.testConnect).toHaveBeenCalledWith({ host: HOST, port: PORT });
+    expect(WebClient.instance.testConnect).toHaveBeenCalledWith({ host: HOST, port: PORT }, undefined);
+  });
+
+  it('passes the cached server icon hash on to the probe', () => {
+    testConnection({ host: HOST, port: PORT, knownServerIconHash: 'abc' });
+    expect(WebClient.instance.testConnect).toHaveBeenCalledWith({ host: HOST, port: PORT }, 'abc');
   });
 
   it('does not store pending options', () => {

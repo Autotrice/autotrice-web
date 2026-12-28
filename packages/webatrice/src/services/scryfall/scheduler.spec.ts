@@ -128,10 +128,10 @@ it('treats a failed fetch (a rate limit without CORS headers) as a pause for eve
 
   await vi.advanceTimersByTimeAsync(0);
   expect(starts).toEqual([['first', 0]]);
-  await vi.advanceTimersByTimeAsync(2000);
-  expect(starts).toEqual([['first', 0], ['first', 2000]]);
+  await vi.advanceTimersByTimeAsync(30_000);
+  expect(starts).toEqual([['first', 0], ['first', 30_000]]);
   await vi.advanceTimersByTimeAsync(100);
-  expect(starts).toEqual([['first', 0], ['first', 2000], ['second', 2100]]);
+  expect(starts).toEqual([['first', 0], ['first', 30_000], ['second', 30_100]]);
   await expect(first).resolves.toMatchObject({ status: 200 });
   await expect(second).resolves.toMatchObject({ status: 200 });
 });
@@ -145,7 +145,7 @@ it('gives up on a failed fetch after two retries and does not retry while offlin
 
   const failing = schedule('a');
   const settled = expect(failing).rejects.toThrow('Failed to fetch');
-  await vi.advanceTimersByTimeAsync(2000 + 4000 + 8000);
+  await vi.advanceTimersByTimeAsync(30_000 + 60_000 + 60_000);
   await settled;
   expect(fetchMock).toHaveBeenCalledTimes(3);
 
@@ -188,4 +188,24 @@ it('never speeds up past the base spacing for a nonsensical count', async () => 
   await vi.advanceTimersByTimeAsync(100);
   expect(starts).toEqual([['first', 0], ['second', 100]]);
   await Promise.all([first, second]);
+});
+
+it('spaces the methods Scryfall limits to two a second 500ms apart, and lets the rest through between them', async () => {
+  const starts: Array<[string, number]> = [];
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    starts.push([url, Date.now()]);
+    return new Response('{}');
+  }));
+  const schedule = createScryfallScheduler();
+  const urls = ['/cards/named?exact=A', '/cards/some-id', '/cards/collection', '/cards/search?q=b', '/cards/autocomplete?q=c'];
+  const requests = urls.map((url) => schedule(`https://api.scryfall.com${url}`));
+  await vi.advanceTimersByTimeAsync(1100);
+  expect(starts.map(([url, at]) => [url.slice('https://api.scryfall.com'.length), at])).toEqual([
+    ['/cards/named?exact=A', 0],
+    ['/cards/some-id', 100],
+    ['/cards/collection', 500],
+    ['/cards/search?q=b', 1000],
+    ['/cards/autocomplete?q=c', 1100],
+  ]);
+  await Promise.all(requests);
 });

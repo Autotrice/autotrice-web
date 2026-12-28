@@ -18,7 +18,11 @@ import type {
   Event_GameLogNotice_NoticeType,
   ServerInfo_Combat,
   Event_PromptClosed_Reason,
+  Event_RewindApprovalAsked,
+  Event_RewindRequested,
+  Event_RewindResolved,
   ServerInfo_Prompt,
+  ServerInfo_ResolveHistoryEntry,
   Event_RoomChannelSay,
   Event_RoomSay,
   Event_GameJoined,
@@ -66,7 +70,6 @@ import type {
   Event_MatchScore,
   Event_PrereleasePairings,
   Event_PrereleaseStandings,
-  Event_PrereleaseTradingWindow,
   Event_DraftStarted,
   Event_DraftState,
 } from '../generated';
@@ -91,7 +94,11 @@ export interface ISessionResponse {
   loginFailed(responseCode?: number, usernameRules?: UsernameRules): void;
   connectionFailed(): void;
   connectionUnreachable(): void;
-  testConnectionSuccessful(supportsHashedPassword: boolean): void;
+  /**
+   * The probe reached the server. `serverIcon` is set when the server supports a configured icon: just its hash when
+   * the client already has it or there is none (hash ''), with the image or URL when the probe fetched it.
+   */
+  testConnectionSuccessful(supportsHashedPassword: boolean, serverIcon?: ProbedServerIcon): void;
   testConnectionFailed(): void;
   updateBuddyList(buddyList: ServerInfo_User[]): void;
   addToBuddyList(user: ServerInfo_User): void;
@@ -109,6 +116,8 @@ export interface ISessionResponse {
     serverIconHash?: string,
     supportsPlaymatArt?: boolean,
     artPacksUrl?: string,
+    supportsTestPlayers?: boolean,
+    codename?: string,
   ): void;
   updateStatus(state: StatusEnum, description: string): void;
   updateConnectionHealth?(missedPongs: number, silentForMs: number): void;
@@ -231,6 +240,27 @@ export interface GameLogNoticeDetails {
   sourceCardId?: number;
   /** DIG_UNTIL (cockatrice-commander#636): the revealed cards, top first; the found one has `id === cardId`. */
   revealedCards?: { id: number; name: string; providerId: string }[];
+  /** OFFER_GROUP_STOPPED: how many offers are still grouped after this one. */
+  remaining?: number;
+  /** The opponent who resolved the event player's trigger; absent when its controller did. */
+  resolvedByPlayerId?: number;
+  /** HAND_SIZE_EXCEEDED / HAND_SIZE_KEPT: the player's maximum hand size (`value` is the hand size). */
+  limit?: number;
+}
+
+/** The whole effect values of one battlefield card: what it has now, not what changed. */
+export interface CardEffectsUpdate {
+  /** Whose battlefield the card is on, and its id there. */
+  playerId: number;
+  cardId: number;
+  /** The until-end-of-turn summary; '' = none. */
+  eotBuffs: string;
+  /** The keywords other cards grant it; [] = none. */
+  grantedKeywords: readonly string[];
+  /** The names of the players goading it (#4306); [] = not goaded. */
+  goadedBy?: readonly string[];
+  /** It must attack if able (a MustAttack static, a MustAttackPlayer$ buff or a goad). */
+  mustAttack?: boolean;
 }
 
 export interface IGameResponse {
@@ -238,12 +268,23 @@ export interface IGameResponse {
   gameStateChanged(gameId: number, data: Event_GameStateChanged): void;
   playerJoined(gameId: number, playerProperties: ServerInfo_PlayerProperties): void;
   playerLeft(gameId: number, playerId: number, reason: number): void;
+  /**
+   * Admin test players (Autotrice/autotrice#2325): the seat this client's game commands now act as. `playerId` is a
+   * test player the user controls, or undefined for the user's own seat.
+   */
+  actingPlayerChanged?(gameId: number, playerId: number | undefined): void;
   playerPropertiesChanged(gameId: number, playerId: number, properties: ServerInfo_PlayerProperties, isDeckSelect?: boolean): void;
   gameClosed(gameId: number): void;
   gameHostChanged(gameId: number, hostId: number): void;
   kicked(gameId: number): void;
   gameSay(gameId: number, playerId: number, message: string, timeReceived: number): void;
-  cardMoved(gameId: number, playerId: number, data: Event_MoveCard, isUndoDraw?: boolean): void;
+  /** `context` carries the flags of the surrounding GameEventContext: an undo draw and/or a mulligan. */
+  cardMoved(
+    gameId: number,
+    playerId: number,
+    data: Event_MoveCard,
+    context?: { isUndoDraw?: boolean; isMulligan?: boolean },
+  ): void;
   cardFlipped(gameId: number, playerId: number, data: Event_FlipCard): void;
   cardDestroyed(gameId: number, playerId: number, data: Event_DestroyCard): void;
   cardAttached(gameId: number, playerId: number, data: Event_AttachCard): void;
@@ -256,10 +297,10 @@ export interface IGameResponse {
   counterCreated(gameId: number, playerId: number, data: Event_CreateCounter): void;
   counterSet(gameId: number, playerId: number, data: Event_SetCounter): void;
   counterDeleted(gameId: number, playerId: number, data: Event_DelCounter): void;
-  cardsDrawn(gameId: number, playerId: number, data: Event_DrawCards): void;
+  cardsDrawn(gameId: number, playerId: number, data: Event_DrawCards, isMulligan?: boolean): void;
   cardsRevealed(gameId: number, playerId: number, data: Event_RevealCards, replayOptions?: ReplayEventOptions): void;
   zoneViewRevealed(gameId: number, playerId: number, zoneName: string, cards: ServerInfo_Card[], isReversed: boolean): void;
-  zoneShuffled(gameId: number, playerId: number, data: Event_Shuffle): void;
+  zoneShuffled(gameId: number, playerId: number, data: Event_Shuffle, isMulligan?: boolean): void;
   dieRolled(gameId: number, playerId: number, data: Event_RollDie): void;
   /** @param turnNumber the turn now starting, from 1; undefined from a server that doesn't count turns. */
   activePlayerSet(gameId: number, activePlayerId: number, turnNumber?: number): void;
@@ -279,11 +320,21 @@ export interface IGameResponse {
   combatChanged?(gameId: number, combat: ServerInfo_Combat | undefined): void;
   /** cockatrice-commander#1225: the whole list of lasting effects in force, one line each; [] = none. */
   effectsChanged?(gameId: number, effects: string[]): void;
+  /** The whole new effect values of the listed battlefield cards; cards that aren't listed are unchanged. */
+  cardEffectsChanged?(gameId: number, cards: readonly CardEffectsUpdate[]): void;
   /** The server's complete game-wide stack order, bottom to top; [] = the stack is empty. */
-  stackChanged?(gameId: number, stackOrder: readonly { playerId: number; cardId: number }[]): void;
+  stackChanged?(gameId: number, stackOrder: readonly { playerId: number; cardId: number; resolverPlayerId?: number }[]): void;
+  /** The undoable resolve history, complete and oldest first; [] = cleared. */
+  resolveHistoryChanged?(gameId: number, entries: readonly ServerInfo_ResolveHistoryEntry[]): void;
   /** A card resolve is waiting on an answer (full for the responder, options-stripped for everyone else). */
   promptRequest?(gameId: number, prompt: ServerInfo_Prompt): void;
   promptClosed?(gameId: number, promptId: number, reason: Event_PromptClosed_Reason): void;
+  /** A rewind that holds other players' actions awaits their approval (everyone gets this). */
+  rewindRequested?(gameId: number, data: Event_RewindRequested): void;
+  /** The local player is one of those asked to approve the pending rewind. */
+  rewindApprovalAsked?(gameId: number, data: Event_RewindApprovalAsked): void;
+  /** The pending rewind request ended (approved, denied, timed out, cancelled or withdrawn). */
+  rewindResolved?(gameId: number, data: Event_RewindResolved): void;
   replayGameLoaded?(gameId: number, gameInfo: ServerInfo_Game): void;
   replayGameUnloaded?(gameId: number): void;
   replayGameTimeSynced?(gameId: number, secondsElapsed: number): void;
@@ -400,6 +451,13 @@ cardArtRules?(entries: Response_CardArtRuleEntry[]): void;
 export interface IDeveloperResponse {
   serverStats?(stats: Response_GetServerStats): void;
   commandFailed?(command: DeveloperCommandName, responseCode: number, target: string, failure?: CommandFailure): void;
+}
+
+/** A server's configured icon as the login probe saw it. */
+export interface ProbedServerIcon {
+  hash: string;
+  image?: Uint8Array;
+  url?: string;
 }
 
 export interface IWebClientResponse<

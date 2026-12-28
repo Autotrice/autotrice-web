@@ -9,12 +9,43 @@
  * `window.Cockatrice.env.RR_GA_KEY` (public/env.js, overwritten by
  * .github/workflows/deploy.yml from the RR_GA_KEY variable). It is optional —
  * when absent, `initAnalytics()` is a no-op and `window.gtag` is never defined.
+ * It is also a no-op when the browser sends Do Not Track or Global Privacy Control.
  *
  * Every export is safe to call from any context — SSR, ad-blocked browsers, dev
  * without a key — because they all short-circuit when the key is missing or
  * `window.gtag` isn't a function. Analytics failures never take down
  * user-facing code.
  */
+
+/**
+ * True when the browser asks not to be tracked: Do Not Track or Global Privacy
+ * Control. Either signal keeps the tag from loading at all.
+ */
+export function isTrackingOptedOut(): boolean {
+  if (typeof navigator === 'undefined') {
+    return false;
+  }
+
+  const isDntEnabled = (value: unknown): boolean => {
+    if (value === undefined || value === null) {
+      return false;
+    }
+    const s = String(value).toLowerCase();
+    return s === '1' || s === 'yes';
+  };
+
+  const nav = navigator as Navigator & { globalPrivacyControl?: boolean; msDoNotTrack?: string };
+  if (isDntEnabled(nav.doNotTrack) || isDntEnabled(nav.msDoNotTrack)) {
+    return true;
+  }
+  if (typeof window !== 'undefined') {
+    const win = window as Window & { doNotTrack?: string };
+    if (isDntEnabled(win.doNotTrack)) {
+      return true;
+    }
+  }
+  return nav.globalPrivacyControl === true;
+}
 
 export type AnalyticsEventName =
   | 'deck_opened'
@@ -35,6 +66,9 @@ export function initAnalytics(): void {
 
   const measurementId = window.Cockatrice?.env?.RR_GA_KEY;
   if (!measurementId) {
+    return;
+  }
+  if (isTrackingOptedOut()) {
     return;
   }
 

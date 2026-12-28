@@ -59,7 +59,7 @@ describe('resolveAnimation', () => {
 describe('boardAnimationsAllowed', () => {
   const allOff = {
     tapAnimation: false, arrowDrawAnimation: false, lifeCounterAnimations: false, battlefieldFlash: false, zoneChangeAnimation: false,
-    combatAnimation: false, stackAnimation: false, screenAnimation: false,
+    combatAnimation: false, stackAnimation: false, screenAnimation: false, designationAnimation: false,
   };
 
   it('lets the board move while any animation applies', () => {
@@ -88,6 +88,7 @@ describe('chooseAnimations', () => {
       combatAnimation: false,
       stackAnimation: false,
       screenAnimation: false,
+      designationAnimation: false,
     });
   });
 });

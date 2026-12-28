@@ -9,6 +9,7 @@ import { Event_SetCounterSchema } from '@autotrice/sockatrice/generated';
 import { useAppDispatch, type RootState } from '@app/store';
 
 import { useGameId } from '../GameIdContext';
+import { useGameCommandFailure } from '../../../hooks/useGameCommandFailure';
 import type { PlayerCounterCommands } from '../PlayerBoard/playerBoard.types';
 
 /**
@@ -21,6 +22,7 @@ export function useIncrementCounterFor(
   const webClient = useWebClient();
   const dispatch = useAppDispatch();
   const store = useStore<RootState>();
+  const reportFailure = useGameCommandFailure();
 
   return useMemo(() => {
     if (gameId == null) {
@@ -46,13 +48,13 @@ export function useIncrementCounterFor(
       }
       applyCounter(playerId, counterId, nextValue);
       game.incCounter(gameId, { counterId, delta: appliedDelta }, {
-        onError: (code) => {
-          console.warn(`incCounter rejected (${code}); rolling back counter ${counterId} to ${previousValue}`);
+        onError: (code, _raw, failure) => {
+          reportFailure(failure, code);
           applyCounter(playerId, counterId, previousValue);
         },
       });
     };
-  }, [gameId, webClient, dispatch, store]);
+  }, [gameId, webClient, dispatch, store, reportFailure]);
 }
 
 export function usePlayerCounterCommands(playerId: number): PlayerCounterCommands | undefined {
@@ -60,6 +62,7 @@ export function usePlayerCounterCommands(playerId: number): PlayerCounterCommand
   const webClient = useWebClient();
   const dispatch = useAppDispatch();
   const store = useStore<RootState>();
+  const reportFailure = useGameCommandFailure();
 
   return useMemo(() => {
     if (gameId == null) {
@@ -80,8 +83,8 @@ export function usePlayerCounterCommands(playerId: number): PlayerCounterCommand
         const previousValue = currentCount(counterId);
         applyCounter(counterId, previousValue + delta);
         game.incCounter(gameId, { counterId, delta }, {
-          onError: (code) => {
-            console.warn(`incCounter rejected (${code}); rolling back counter ${counterId} to ${previousValue}`);
+          onError: (code, _raw, failure) => {
+            reportFailure(failure, code);
             applyCounter(counterId, previousValue);
           },
         });
@@ -90,8 +93,8 @@ export function usePlayerCounterCommands(playerId: number): PlayerCounterCommand
         const previousValue = currentCount(counterId);
         applyCounter(counterId, value);
         game.setCounter(gameId, { counterId, value }, {
-          onError: (code) => {
-            console.warn(`setCounter rejected (${code}); rolling back counter ${counterId} to ${previousValue}`);
+          onError: (code, _raw, failure) => {
+            reportFailure(failure, code);
             applyCounter(counterId, previousValue);
           },
         });
@@ -115,5 +118,5 @@ export function usePlayerCounterCommands(playerId: number): PlayerCounterCommand
         game.rollDie(gameId, { sides: 2, count: 1 });
       },
     };
-  }, [gameId, webClient, dispatch, store, playerId]);
+  }, [gameId, webClient, dispatch, store, playerId, reportFailure]);
 }

@@ -5,6 +5,7 @@
     "undoGeneric": "Undo last resolve",
     "partialWarning": "Partially resolved {card} — {warning}",
     "partialWarningGeneric": "Partially resolved — {warning}",
-    "dismiss": "Dismiss undo resolve"
+    "dismiss": "Dismiss undo resolve",
+    "dismissWarning": "Dismiss resolve warning"
   }
 }

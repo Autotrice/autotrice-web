@@ -84,18 +84,23 @@ export class PrereleaseDataError extends Error {
   }
 }
 
-/** Paper sets of @p types released up to today, newest first. */
-export function limitedSets(sets: readonly ScryfallSet[], today: string, types: ReadonlySet<string>): PrereleaseSet[] {
+/** Paper sets of @p types released up to today, newest first (Commander products too when asked). */
+export function limitedSets(
+  sets: readonly ScryfallSet[],
+  today: string,
+  types: ReadonlySet<string>,
+  includeCommander = false,
+): PrereleaseSet[] {
   return sets
-    .filter((s) => types.has(s.set_type) && !s.digital && (s.card_count ?? 0) > 0
+    .filter((s) => (types.has(s.set_type) || (includeCommander && isCommanderLimitedSet(s.code))) && !s.digital && (s.card_count ?? 0) > 0
       && s.released_at !== undefined && s.released_at <= today)
     .sort((a, b) => (b.released_at ?? '').localeCompare(a.released_at ?? ''))
     .map((s) => ({ code: s.code, name: s.name, releasedAt: s.released_at!, ...(s.icon_svg_uri ? { iconSvgUri: s.icon_svg_uri } : {}) }));
 }
 
-/** Paper expansion and core sets released up to today, newest first. */
-export function prereleaseSets(sets: readonly ScryfallSet[], today: string): PrereleaseSet[] {
-  return limitedSets(sets, today, PRERELEASE_SET_TYPES);
+/** Paper expansion and core sets released up to today, newest first (Commander products too when asked). */
+export function prereleaseSets(sets: readonly ScryfallSet[], today: string, includeCommander = false): PrereleaseSet[] {
+  return limitedSets(sets, today, PRERELEASE_SET_TYPES, includeCommander);
 }
 
 /** Paper draftable sets (see DRAFTABLE_SET_TYPES) released up to today, newest first. */
@@ -103,17 +108,26 @@ export function draftableSets(sets: readonly ScryfallSet[], today: string): Prer
   return limitedSets(sets, today, DRAFTABLE_SET_TYPES);
 }
 
-async function fetchSets(signal: AbortSignal | undefined, today: string, types: ReadonlySet<string>): Promise<PrereleaseSet[]> {
+async function fetchSets(
+  signal: AbortSignal | undefined,
+  today: string,
+  types: ReadonlySet<string>,
+  includeCommander = false,
+): Promise<PrereleaseSet[]> {
   const response = await scheduleScryfallRequest(`${SCRYFALL_API}/sets`, { signal });
   if (!response.ok) {
     throw new PrereleaseDataError(`Scryfall /sets returned ${response.status}`);
   }
   const body = await response.json() as ScryfallList<ScryfallSet>;
-  return limitedSets(body.data ?? [], today, types);
+  return limitedSets(body.data ?? [], today, types, includeCommander);
 }
 
-export async function fetchPrereleaseSets(signal?: AbortSignal, today = new Date().toISOString().slice(0, 10)): Promise<PrereleaseSet[]> {
-  return fetchSets(signal, today, PRERELEASE_SET_TYPES);
+export async function fetchPrereleaseSets(
+  signal?: AbortSignal,
+  today = new Date().toISOString().slice(0, 10),
+  includeCommander = false,
+): Promise<PrereleaseSet[]> {
+  return fetchSets(signal, today, PRERELEASE_SET_TYPES, includeCommander);
 }
 
 export async function fetchDraftableSets(signal?: AbortSignal, today = new Date().toISOString().slice(0, 10)): Promise<PrereleaseSet[]> {

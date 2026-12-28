@@ -56,7 +56,7 @@ function OpenDebugLogDialog({ onClose }: Pick<DebugLogDialogProps, 'onClose'>) {
   };
 
   return (
-    <DialogShell isOpen handleClose={close} title={t('DebugLogDialog.title')} maxWidth="max-w-3xl">
+    <DialogShell isOpen handleClose={close} title={t('DebugLogDialog.title')} size="xl">
       <div className="flex flex-col gap-3">
         <textarea
           ref={textRef}

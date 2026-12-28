@@ -1,11 +1,26 @@
 import type { StackSummaryItem } from '../../TurnBar/stackSummary';
+import type { ResolveOffer } from '../GameBoardCell/sendResolveOnce';
 
 /** Default "Resolve N" batch size offered for a group of `members`. */
 export const DEFAULT_BATCH = 5;
 
 /** Members a grouped trigger offer stands for, or 1 when the item is not a group. */
-export function groupMemberCount(card: StackSummaryItem['card']): number {
+export function groupMemberCount(card: Partial<StackSummaryItem['card']>): number {
   return card.offerCount != null && card.offerCount > 1 ? card.offerCount : 1;
+}
+
+/**
+ * What a Resolve says besides the card: how many triggers the player sees in the offer, so that a press that comes
+ * after somebody else's does nothing, and `controllerId` when it is another player's trigger.
+ */
+export function resolveOffer(
+  card: Pick<StackSummaryItem['card'], 'annotation' | 'offerCount'>,
+  controllerId?: number,
+): ResolveOffer {
+  return {
+    ...(controllerId != null ? { playerId: controllerId } : {}),
+    ...(controllerId != null || /^Trigger:/i.test(card.annotation ?? '') ? { expectedOfferCount: groupMemberCount(card) } : {}),
+  };
 }
 
 export function isGroupedOffer(card: StackSummaryItem['card']): boolean {

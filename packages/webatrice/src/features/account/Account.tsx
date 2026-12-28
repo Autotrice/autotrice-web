@@ -86,7 +86,9 @@ const Account = () => {
           <p>{t('Account.details.accountAge', {
             accountAge: user ? formatAccountAge(t, accountageSecs, userLevel, i18n.language) : '',
           })}</p>
-          <p>{t('Account.details.realName', { realName: realName ?? '' })}</p>
+          {realName && (
+            <p>{t('Account.details.realName', { realName })}</p>
+          )}
           <div className="account-details__actions">
             <Button size="small" color="primary" variant="contained" onClick={() => setOpenDialog('edit')}>
               {t('Account.action.edit')}

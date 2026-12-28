@@ -1,7 +1,11 @@
 import type { Enriched } from '@autotrice/data';
-import { ZoneName } from '@autotrice/sockatrice';
+import { ZoneName, type DumpZoneOnError } from '@autotrice/sockatrice';
 
-type DumpZone = (gameId: number, params: { playerId: number; zoneName: string; numberCards: number; isReversed: boolean }) => void;
+type DumpZone = (
+  gameId: number,
+  params: { playerId: number; zoneName: string; numberCards: number; isReversed: boolean },
+  onError?: DumpZoneOnError,
+) => void;
 
 /**
  * Library views address cards by deck position, so a move aimed at a card the view no longer shows at that
@@ -28,12 +32,18 @@ export function refreshLibraryView(
   gameId: number,
   playerId: number,
   zone: Pick<Enriched.ZoneEntry, 'revealedCards' | 'revealedIsReversed' | 'cardCount'> | undefined,
+  onError?: DumpZoneOnError,
 ): void {
   const shown = zone?.revealedCards?.length ?? 0;
-  dumpZone(gameId, {
+  const params = {
     playerId,
     zoneName: ZoneName.DECK,
     numberCards: shown === 0 || shown >= (zone?.cardCount ?? 0) ? -1 : shown,
     isReversed: zone?.revealedIsReversed ?? false,
-  });
+  };
+  if (onError) {
+    dumpZone(gameId, params, onError);
+  } else {
+    dumpZone(gameId, params);
+  }
 }

@@ -61,6 +61,8 @@ export const lifecycleReducers = {
       existing.info = gameInfo;
       existing.hostId = data.hostId;
       existing.localPlayerId = data.playerId;
+      // A rejoin starts at the own seat (Sockatrice forgets the acting test player too).
+      delete existing.ownPlayerId;
       existing.spectator = data.spectator;
       existing.judge = data.judge;
       existing.resuming = true;

@@ -1,7 +1,6 @@
 import type { BattlefieldSlotFull } from '../battlefield/Battlefield/battlefieldLayout';
 import { CARD_SCALE_MIN } from './seatFit';
 import {
-  battlefieldColumns,
   battlefieldFitWidth,
   FIT_MAX_COLUMNS,
   seatCardScale,
@@ -13,11 +12,6 @@ const row = (row: number, columns: number, stacked = 1): BattlefieldSlotFull[] =
   Array.from({ length: columns }, (_, col) => Array.from({ length: stacked }, (__, subSlot) => ({ row, col, subSlot }))).flat();
 
 describe('seatScale', () => {
-  it('counts the columns of the widest row', () => {
-    expect(battlefieldColumns([])).toBe(0);
-    expect(battlefieldColumns([...row(0, 3), ...row(2, 6)])).toBe(6);
-  });
-
   it('fits up to seven columns plus the drop column, and no more', () => {
     const seven = battlefieldFitWidth(row(2, FIT_MAX_COLUMNS));
     expect(seven).toBe(20 + 8 * 72 + 7 * 35 + 15);

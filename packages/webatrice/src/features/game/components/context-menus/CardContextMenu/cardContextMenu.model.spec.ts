@@ -305,6 +305,28 @@ describe('buildCardContextMenu', () => {
     expect(rows.slice(-7)).toEqual(['---', 'View related cards', '  Spark Elemental', '---', 'Token: 1/1 Soldier', '---', 'Report issue']);
   });
 
+  it('offers Select All Tapped after Select All and Select Same Name after Select Row only with their callbacks', () => {
+    const onSelectAllTapped = vi.fn();
+    const onSelectSameName = vi.fn();
+    const menu = buildCardContextMenu(makeArgs({ onSelectAllTapped, onSelectSameName }));
+    const rows = tree(menu);
+    const all = rows.indexOf('Select All [<game.selectAllBattlefield>]');
+    expect(rows.slice(all, all + 4)).toEqual([
+      'Select All [<game.selectAllBattlefield>]',
+      'Select All Tapped',
+      'Select Row [<game.selectRowBattlefield>]',
+      'Select Same Name',
+    ]);
+    find(menu, 'Select All Tapped').onClick!();
+    find(menu, 'Select Same Name').onClick!();
+    expect(onSelectAllTapped).toHaveBeenCalledOnce();
+    expect(onSelectSameName).toHaveBeenCalledOnce();
+
+    const plain = tree(buildCardContextMenu(makeArgs()));
+    expect(plain).not.toContain('Select All Tapped');
+    expect(plain).not.toContain('Select Same Name');
+  });
+
   it('wires each row to its handler, passing the counter slot', () => {
     const args = makeArgs();
     const menu = buildCardContextMenu(args);
@@ -368,6 +390,12 @@ describe('buildOpponentCardMenu', () => {
     ]);
     expect(tree(buildOpponentCardMenu(opponentArgs({ tokenItems: [] }))).slice(-3))
       .toEqual(['Select Row [<game.selectRowBattlefield>]', '---', 'Report issue']);
+  });
+
+  it('puts the card\'s own actions first', () => {
+    const rows = tree(buildOpponentCardMenu(opponentArgs({ abilityItems: [{ label: 'Pay {2}' }] })));
+    expect(rows.slice(0, 2)).toEqual(['Pay {2}', '---']);
+    expect(tree(buildOpponentCardMenu(opponentArgs({ abilityItems: [] })))).toEqual(tree(buildOpponentCardMenu(opponentArgs())));
   });
 
   it('wires each row to its handler', () => {

@@ -2,7 +2,7 @@ import { clone } from '@bufbuild/protobuf';
 
 import { ServerInfo_DeckStorage_TreeItemSchema, type ServerInfo_DeckStorage_TreeItem } from '../../generated';
 
-function storedColorIdentity(colorIdentity: string): string {
+export function storedColorIdentity(colorIdentity: string): string {
   let stored = '';
   for (const color of colorIdentity.toUpperCase()) {
     if ('WUBRG'.includes(color) && !stored.includes(color)) {

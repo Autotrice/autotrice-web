@@ -6,7 +6,7 @@ import { Menu, MenuItem } from '@app/components';
 import { DialogReturnFocusContext, closestList } from '@app/hooks';
 
 import { renderWithProviders } from '../../__test-utils__';
-import DialogShell from './DialogShell';
+import DialogShell, { DIALOG_SIZES } from './DialogShell';
 
 function Opener({ autofocus = false }: { autofocus?: boolean }) {
   const [open, setOpen] = useState(false);
@@ -22,6 +22,37 @@ function Opener({ autofocus = false }: { autofocus?: boolean }) {
 }
 
 describe('DialogShell', () => {
+  // #629: the panel is full width up to a cap from DIALOG_SIZES; the content fills it, with no width of its own.
+  describe('sizing', () => {
+    it('caps the panel at the md size by default and stretches it up to the cap', () => {
+      renderWithProviders(<DialogShell isOpen title="Default">body</DialogShell>);
+      const dialog = screen.getByRole('dialog', { name: 'Default' });
+      expect(dialog).toHaveClass('w-full', 'max-w-md', 'max-h-[90vh]');
+    });
+
+    it.each(Object.entries(DIALOG_SIZES))('maps size %s to %s', (size, cap) => {
+      renderWithProviders(<DialogShell isOpen title="Sized" size={size as keyof typeof DIALOG_SIZES}>body</DialogShell>);
+      const dialog = screen.getByRole('dialog', { name: 'Sized' });
+      expect(dialog).toHaveClass(cap);
+      for (const other of Object.values(DIALOG_SIZES).filter((c) => c !== cap)) {
+        expect(dialog).not.toHaveClass(other);
+      }
+    });
+
+    it('lets a max-w class override the size', () => {
+      renderWithProviders(<DialogShell isOpen title="Wide" size="sm" maxWidth="max-w-4xl">body</DialogShell>);
+      const dialog = screen.getByRole('dialog', { name: 'Wide' });
+      expect(dialog).toHaveClass('max-w-4xl');
+      expect(dialog).not.toHaveClass('max-w-sm');
+    });
+
+    it('gives the content area no width of its own, so it fills the panel', () => {
+      renderWithProviders(<DialogShell isOpen title="Fill">body</DialogShell>);
+      const content = screen.getByRole('dialog', { name: 'Fill' }).querySelector('[data-dialog-content]');
+      expect(content?.className).not.toMatch(/(^|\s)(w-|min-w-|max-w-)/);
+    });
+  });
+
   it('does not leak a dialog form submit to an ancestor form', () => {
     const outerSubmit = vi.fn((e: React.FormEvent) => e.preventDefault());
     const innerSubmit = vi.fn((e: React.FormEvent) => e.preventDefault());

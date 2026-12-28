@@ -5,7 +5,6 @@
     "manaPool": "Mana pool",
     "manaRestrictionNotTracked": "The server cannot track this mana's restriction; it may only be usable for some spells.",
     "playerMenu": "{name}'s player menu",
-    "commander": "Commander: {name}",
     "yourTurn": "Your turn",
     "activeTurn": "Active turn",
     "disconnected": "Disconnected",
@@ -16,6 +15,10 @@
       "poison": "Player reached 10 or more poison counters.",
       "commanderDamage": "Player took 21 or more commander damage from a single commander.",
       "emptyLibrary": "Player attempted to draw from an empty library."
+    },
+    "designations": {
+      "monarch": "Monarch",
+      "blessing": "Blessing"
     },
     "mana": {
       "W": "White",

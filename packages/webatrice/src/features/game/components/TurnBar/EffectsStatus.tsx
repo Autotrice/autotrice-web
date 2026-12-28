@@ -15,13 +15,13 @@ import { groupEffectLines, parseEffectLines, type EffectGroup } from './effectLi
 const NONE: readonly string[] = [];
 
 const chipClass = cx(
-  'flex h-7 shrink-0 items-center gap-1 rounded-ui-sm border border-border-subtle bg-bg-elevated px-1.5',
+  'flex h-7 shrink-0 items-center gap-1 rounded-ui-sm border border-border-subtle bg-bg-elevated px-1.5 coarse:h-10',
   'text-[11.5px] text-text-primary hover:border-accent board-motion transition-colors',
   GAME_FOCUS_RING,
 );
 
 const rowClass = cx(
-  'flex w-full items-start gap-2 px-3 py-1.5 text-left text-sm text-text-secondary',
+  'flex w-full items-start gap-2 px-3 py-1.5 coarse:min-h-11 text-left text-sm text-text-secondary',
   'hover:bg-bg-elevated focus:bg-bg-elevated focus:outline-none',
   'board-motion transition-colors',
 );

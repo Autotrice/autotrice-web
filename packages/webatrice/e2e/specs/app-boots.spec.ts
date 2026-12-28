@@ -19,7 +19,7 @@ test('the app boots and mounts the root', async ({ page }) => {
 
   await page.goto('/');
 
-  // Whichever screen Webatrice settles on (Initialize splash / FeatureDetection
+  // Whichever screen Autotrice settles on (Initialize splash / FeatureDetection
   // redirect / Login), the React tree must mount: the layout chrome attaches
   // a body containing more than the empty <div id="root">.
   const root = page.locator('#root');

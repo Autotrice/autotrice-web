@@ -9,16 +9,44 @@ export interface ScryfallCacheHint {
   scryfallId?: string;
 }
 
+/** Rows imported from Scryfall's bulk Oracle Cards file stay fresh this long. */
+export const SCRYFALL_CATALOG_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
 type ScryfallCacheRecord = LookupResult & { fetchedAt?: number };
 
 export function isScryfallCacheFresh(
   result: ScryfallCacheRecord,
   now = Date.now(),
 ): boolean {
+  const ttl = result.fromCatalog ? SCRYFALL_CATALOG_TTL_MS : SCRYFALL_CACHE_TTL_MS;
   return typeof result.fetchedAt === 'number'
     && Number.isFinite(result.fetchedAt)
     && now - result.fetchedAt >= 0
-    && now - result.fetchedAt < SCRYFALL_CACHE_TTL_MS;
+    && now - result.fetchedAt < ttl;
+}
+
+/**
+ * Writes bulk-catalog rows. Unlike the API writers it throws on failure (so the caller can
+ * leave its sync state unsaved) and never replaces a still-fresh row that an API lookup wrote.
+ */
+export async function bulkPutCatalogRows(results: LookupResult[], fetchedAt = Date.now()): Promise<void> {
+  if (results.length === 0) {
+    return;
+  }
+  const previous = (await dexieService.scryfallCache.bulkGet(results.map((result) => result.name))) as Array<
+    ScryfallCacheRecord | undefined
+  >;
+  const rows: ScryfallCacheRecord[] = [];
+  results.forEach((result, index) => {
+    const old = previous[index];
+    if (old && !old.fromCatalog && isScryfallCacheFresh(old, fetchedAt)) {
+      return;
+    }
+    rows.push({ ...toCacheRecord(old && !old.fromCatalog ? retainPrintings(result, old) : result, fetchedAt), fromCatalog: true });
+  });
+  if (rows.length > 0) {
+    await dexieService.scryfallCache.bulkPut(rows);
+  }
 }
 
 export async function getFromScryfallCache(
@@ -121,9 +149,10 @@ function retainPrintings(result: LookupResult, previous?: LookupResult): LookupR
 }
 
 function toCacheRecord(result: LookupResult, fallbackFetchedAt: number): ScryfallCacheRecord {
+  const { fromCatalog: _fromCatalog, ...rest } = result;
   const fetchedAt = (result as ScryfallCacheRecord).fetchedAt;
   return {
-    ...result,
+    ...rest,
     fetchedAt: typeof fetchedAt === 'number' && Number.isFinite(fetchedAt)
       ? fetchedAt
       : fallbackFetchedAt,

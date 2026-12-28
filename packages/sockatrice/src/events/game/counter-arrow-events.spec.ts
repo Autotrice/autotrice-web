@@ -1,6 +1,8 @@
 vi.mock('../../WebClient');
-import { create } from '@bufbuild/protobuf';
+import { create, setExtension } from '@bufbuild/protobuf';
 import {
+  Context_Mulligan_ext,
+  Context_MulliganSchema,
   Event_ChangeZonePropertiesSchema,
   Event_CreateArrowSchema,
   Event_CreateCounterSchema,
@@ -15,6 +17,7 @@ import {
   Event_SetCardCounterSchema,
   Event_SetCounterSchema,
   Event_ShuffleSchema,
+  GameEventContextSchema,
 } from '../../generated';
 import { WebClient } from '../../WebClient';
 import { changeZoneProperties } from './changeZoneProperties';
@@ -126,10 +129,18 @@ describe('create/set/del counter race ordering', () => {
 });
 
 describe('shuffle event', () => {
-  it('delegates to WebClient.instance.response.game.zoneShuffled with gameId, playerId and data', () => {
+  it('delegates to WebClient.instance.response.game.zoneShuffled with gameId, playerId, data and no mulligan flag', () => {
     const data = create(Event_ShuffleSchema, { zoneName: 'deck' });
     shuffle(data, meta);
-    expect(WebClient.instance.response.game.zoneShuffled).toHaveBeenCalledWith(5, 2, data);
+    expect(WebClient.instance.response.game.zoneShuffled).toHaveBeenCalledWith(5, 2, data, undefined);
+  });
+
+  it('forwards isMulligan=true when the GameEventContext carries Context_Mulligan', () => {
+    const context = create(GameEventContextSchema);
+    setExtension(context, Context_Mulligan_ext, create(Context_MulliganSchema, { number: 7 }));
+    const data = create(Event_ShuffleSchema, { zoneName: 'deck' });
+    shuffle(data, { ...meta, context });
+    expect(WebClient.instance.response.game.zoneShuffled).toHaveBeenCalledWith(5, 2, data, true);
   });
 });
 
@@ -188,6 +199,25 @@ describe('dumpZone event', () => {
   it('delegates to WebClient.instance.response.game.zoneDumped with gameId, playerId and data', () => {
     const data = create(Event_DumpZoneSchema, { zoneName: 'hand' });
     dumpZone(data, meta);
+    expect(WebClient.instance.response.game.zoneDumped).toHaveBeenCalledWith(5, 2, data);
+  });
+
+  it('forwards playerId, zoneName, numberCards and isReversed intact', () => {
+    const data = create(Event_DumpZoneSchema, {
+      zoneOwnerId: 2, zoneName: 'deck', numberCards: 42, isReversed: true,
+    });
+    dumpZone(data, meta);
+    const [gameId, playerId, forwarded] =
+      (WebClient.instance.response.game.zoneDumped as ReturnType<typeof vi.fn>).mock.calls[0];
+    expect(gameId).toBe(5);
+    expect(playerId).toBe(2);
+    expect(forwarded).toBe(data);
+    expect(forwarded).toMatchObject({ zoneOwnerId: 2, zoneName: 'deck', numberCards: 42, isReversed: true });
+  });
+
+  it('tolerates an empty dump payload and keeps meta.gameId', () => {
+    const data = create(Event_DumpZoneSchema, {});
+    expect(() => dumpZone(data, meta)).not.toThrow();
     expect(WebClient.instance.response.game.zoneDumped).toHaveBeenCalledWith(5, 2, data);
   });
 });

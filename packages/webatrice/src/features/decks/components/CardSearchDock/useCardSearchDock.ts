@@ -14,6 +14,7 @@ import type { DeckCard } from '../../types';
 import {
   clampHighlight,
   deckQuantities,
+  defaultHighlight,
   isImeComposition,
   dockKeyZone,
   gameChangerNote,
@@ -110,7 +111,10 @@ export function useCardSearchDock({
   );
   const db = useCardDatabase(composedQuery);
 
-  const highlight = clampHighlight(picked.query === composedQuery ? picked.index : 0, db.results.length);
+  const highlight = clampHighlight(
+    picked.query === composedQuery ? picked.index : defaultHighlight(db.results, text),
+    db.results.length,
+  );
   const setHighlight = useCallback((index: number) => setPicked({ query: composedQuery, index }), [composedQuery]);
 
   const selected = highlight >= 0 ? db.results[highlight] ?? null : null;

@@ -47,7 +47,7 @@ it('shows the new-version message on import failure and reloads only when reques
     { route: '/deck/42' },
   );
   expect(await screen.findByRole('alert')).toHaveTextContent('A new version is available');
-  expect(screen.getByRole('alert')).toHaveTextContent('Reload to get the latest version of Webatrice');
+  expect(screen.getByRole('alert')).toHaveTextContent('Reload to get the latest version of Autotrice');
   expect(reloadRoute).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
   expect(reloadRoute).toHaveBeenCalledTimes(1);

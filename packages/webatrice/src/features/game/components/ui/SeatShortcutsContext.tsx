@@ -48,6 +48,7 @@ export const SEAT_SHORTCUT_ACTIONS = [
   'game.setAnnotation',
   'game.moveSelectedToLibraryBottom',
   'game.cloneCard',
+  'game.copyCard',
   'game.revealSelectedToAll',
   'game.tapCard',
   'game.playCard',

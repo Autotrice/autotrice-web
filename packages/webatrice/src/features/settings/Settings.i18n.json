@@ -27,7 +27,8 @@
       "shortcuts": "Shortcuts",
       "general": "General",
       "cardSources": "Card Sources",
-      "storage": "Storage"
+      "storage": "Storage",
+      "about": "About"
     },
     "blurb": {
       "general": "Language, startup and diagnostics",
@@ -37,7 +38,8 @@
       "storage": "What this browser keeps for you",
       "chat": "Mentions, highlights, filters and message macros",
       "sound": "Sound effects and volume",
-      "shortcuts": "Keys for games, decks, rooms and replays"
+      "shortcuts": "Keys for games, decks, rooms and replays",
+      "about": "Version, build and release notes"
     },
     "shortcuts": {
       "title": "Keyboard shortcuts",

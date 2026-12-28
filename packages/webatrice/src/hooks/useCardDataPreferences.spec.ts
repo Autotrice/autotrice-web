@@ -132,7 +132,8 @@ describe('useCardDataPreferences', () => {
 
     await waitFor(() => expect(result.current[0]).toBe('https://img/M10/Bolt.jpg'));
 
-    expect(result.current[result.current.length - 1]).toContain('api.scryfall.com/cards/named?exact=Bolt');
+    expect(result.current.some((url) => url.includes('/cards/named'))).toBe(false);
+    expect(result.current).toEqual(['https://img/M10/Bolt.jpg']);
 
   });
 

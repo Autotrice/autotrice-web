@@ -12,14 +12,3 @@ export const GameIdProvider = GameIdContext.Provider;
 export function useGameId(): number | undefined {
   return useContext(GameIdContext);
 }
-
-// For board components that only mount inside an active game (Game gates the
-// board on `game && ...`), so they can rely on a defined id like the required
-// `gameId` prop they used to take.
-export function useGameIdRequired(): number {
-  const gameId = useContext(GameIdContext);
-  if (gameId == null) {
-    throw new Error('useGameIdRequired must be used inside an active game (GameIdProvider with a gameId)');
-  }
-  return gameId;
-}

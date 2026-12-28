@@ -12,6 +12,19 @@ export interface ZoneCardGroupsProps {
   cardsRef?: Ref<HTMLDivElement>;
 }
 
+/**
+ * Cards side by side the groups need: one pile per group in the pile view; otherwise each group is a wrapping
+ * row, so its largest group. Panels open wide enough for that many (#629).
+ */
+export function zoneCardColumns(groupSizes: readonly number[], pile: boolean): number {
+  return pile ? groupSizes.filter((n) => n > 0).length : Math.max(0, ...groupSizes);
+}
+
+/** The px gap between those columns: gap-3 between piles, gap-2 between the cards of a row. */
+export function zoneCardGapPx(pile: boolean): number {
+  return pile ? 12 : 8;
+}
+
 export function ZoneCardGroups({ label, groups, pile, renderCell, cardsRef }: ZoneCardGroupsProps): ReactElement {
   return (
     <div

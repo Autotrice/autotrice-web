@@ -14,6 +14,7 @@ const catalog = vi.hoisted(() => ({
 vi.mock('@app/hooks', () => ({
   useCardDataPreferences: () => ({ value: catalog.preferences }),
   useArtPacks: () => undefined,
+  useNameImages: () => 0,
 }));
 
 vi.mock('@app/services', async (importOriginal) => ({
@@ -128,8 +129,7 @@ describe('useSeatCardMetadata', () => {
       ],
     });
     expect(images).toEqual([
-      'https://api.scryfall.com/cards/be4a0000-0000-4000-8000-00000000000b?format=image&version=large',
-      'https://api.scryfall.com/cards/named?exact=Maker&format=image&version=large',
+      'https://cards.scryfall.io/large/front/b/e/be4a0000-0000-4000-8000-00000000000b.jpg',
     ]);
     ImageSpy.mockRestore();
   });
@@ -146,6 +146,16 @@ describe('useSeatCardMetadata', () => {
       power: '2',
       toughness: '2',
     });
+  });
+
+  it('also looks up the original of a copy, but not of a face-down one', async () => {
+    const battlefieldCards = [
+      { ...battlefieldCard(1, 'Clone'), copyOf: 'Bear' },
+      { ...battlefieldCard(2, 'Clone'), copyOf: 'Delver', faceDown: true },
+    ];
+    const { result } = renderMetadata({ battlefieldCards });
+    await waitFor(() => expect(result.current.cardMetaByName.get('Bear')?.pt).toBe('2/2'));
+    expect(catalog.lookupCard).not.toHaveBeenCalledWith('Delver');
   });
 
   it('retries an empty lookup when the card is seen again, and keeps the retried answer', async () => {

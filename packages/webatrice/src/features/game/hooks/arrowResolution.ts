@@ -126,6 +126,9 @@ export function planDragGesture({
     return { kind: 'none' };
   }
   const plan = planArrow(source, target, localPlayerId, canAttack, canBlockAttacker, canAttackCard);
+  if (pending === 'arrow' && plan.kind === 'playThenArrow') {
+    return { kind: 'suppressed' };
+  }
   if (!automateCardEffects) {
     return plan;
   }

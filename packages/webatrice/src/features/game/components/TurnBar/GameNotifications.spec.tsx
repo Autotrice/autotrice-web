@@ -9,7 +9,6 @@ import { GameDialogActionsProvider, type GameDialogActions } from '../ui/GameDia
 import { GameIdProvider } from '../ui/GameIdContext';
 import { GameReadOnlyProvider } from '../ui/GameReadOnlyContext';
 import GameNoticeHost from './GameNoticeHost';
-import HandSizeBanner from './HandSizeBanner';
 import LethalAlertBanner from './LethalAlertBanner';
 
 vi.mock('../../../../services/cards/catalog/lookup', async () =>
@@ -158,25 +157,6 @@ describe('Game notification tiers', () => {
     expect(games.Selectors.getMessages(store.getState(), 1).some(
       (message) => message.message === 'Alice loses the game (from Door of Nothingness).',
     )).toBe(true);
-  });
-
-  it('HandSizeBanner renders discard count for the local player and dismisses cleanly', () => {
-    const preloadedState = buildSeatGameState(SPEC);
-    preloadedState.games.games[1].started = true;
-    preloadedState.games.games[1].handSizeAlert = { playerId: 1, count: 9, timeReceived: 1000 };
-
-    const { store } = renderWithProviders(
-      <GameIdProvider value={1}>
-        <HandSizeBanner />
-      </GameIdProvider>,
-      { preloadedState },
-    );
-
-    expect(screen.getByTestId('hand-size-banner'))
-      .toHaveTextContent('End step: discard 2 cards (9/7 in hand)');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Dismiss hand size reminder' }));
-    expect(games.Selectors.getHandSizeAlert(store.getState(), 1)).toBeUndefined();
   });
 
   it('GameNoticeHost pushes toasts for Tier 3 notices respecting actor scoping and readOnly', () => {

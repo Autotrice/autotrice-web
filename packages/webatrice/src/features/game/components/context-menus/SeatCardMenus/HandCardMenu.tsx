@@ -15,7 +15,8 @@ import { buildRelatedTokenItems, buildTransformItems } from '../CardContextMenu/
 import { ContextMenuPopup, type ContextMenuItem } from '../ContextMenu/ContextMenu';
 import { changeArtStore } from '../../../dialogs/ChangeArtDialog/changeArtStore';
 import { useGameId } from '../../ui/GameIdContext';
-import { useGameReadOnly } from '../../ui/GameReadOnlyContext';
+import { useGameActionsLocked } from '../../ui/GameReadOnlyContext';
+import { useIsTargetingStackLocked } from '../../../hooks/boardInteractionMode';
 import { castableFaceNames, supportsActiveFace } from '../CardContextMenu/castFaces';
 import { refreshLibraryView } from '../../../hooks/libraryViewGuard';
 import { useCycleEntry } from './useCycleEntry';
@@ -59,7 +60,8 @@ export default function HandCardMenu() {
     [zone],
   );
 
-  const readOnly = useGameReadOnly();
+  const readOnly = useGameActionsLocked();
+  const targetingLocked = useIsTargetingStackLocked(gameId);
   const automateCardEffects = useAppSelector((state) =>
     gameId != null ? games.Selectors.getGame(state, gameId)?.info.automateCardEffects ?? false : false,
   );
@@ -92,6 +94,7 @@ export default function HandCardMenu() {
     ownerId: menuOwnerId,
     menuShortcut,
     canModify,
+    targetingLocked,
     commanderRules: seat.commanderRules,
     revealTargets,
     handCards: handDisplayList,

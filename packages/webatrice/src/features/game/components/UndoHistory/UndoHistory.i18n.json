@@ -1,0 +1,37 @@
+{
+  "UndoHistory": {
+    "willUndo": "Will be undone",
+    "empty": "Nothing has happened yet.",
+    "hint": "Click an action to rewind to just after it (the action stays). Click a turn or phase header to rewind to its start.",
+    "turn": "Turn {turn}",
+    "turnCurrent": "current",
+    "turnSummary": "{phases, plural, one {# phase} other {# phases}} · {actions, plural, one {# action} other {# actions}}",
+    "auto": "auto",
+    "autoGroups": "auto · {count, plural, one {# group} other {# groups}}",
+    "triggers": "{count, plural, one {# trigger} other {# triggers}}: {label}",
+    "expand": "Expand",
+    "collapse": "Collapse",
+    "kind": {
+      "combatDamage": "Combat damage",
+      "stateBased": "State-based",
+      "action": "Action"
+    },
+    "system": "system",
+    "nothingSelected": "Nothing selected",
+    "note": "Rewind to {label}: undoes {count, plural, one {# action} other {# actions}}",
+    "noteKeep": "Rewind to just after {label} (it stays): undoes {count, plural, one {# action} other {# actions}}",
+    "undoThis": "Undo this: the newest action, nothing is after it",
+    "undoThisButton": "Undo this",
+    "keepsThis": "Rewind to here: this action stays, everything after it is undone",
+    "rewind": "Rewind",
+    "askRewind": "Ask {names} to rewind",
+    "result": {
+      "refused": "Refused: you can only undo your own resolutions unless you are a judge.",
+      "busy": "Another rewind request is already waiting for an answer.",
+      "failed": "Undid {undone} of {total}; the server did not undo the rest.",
+      "partial": "Undid {undone} of {total}; stopped at {card}: {reason}",
+      "partialGeneric": "Undid {undone} of {total}; stopped: {reason}",
+      "done": "Rewound {count, plural, one {# entry} other {# entries}}."
+    }
+  }
+}

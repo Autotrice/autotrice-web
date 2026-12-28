@@ -7,6 +7,7 @@ import { useBoardAnimations, usePreference } from '@app/hooks';
 import { useTranslation } from 'react-i18next';
 
 import { useMoveTopUntil } from '../../../hooks/useMoveTopUntil';
+import { boardCardKey, type BoardCardRef } from '../../../utils/boardCardKey';
 import { useSeatSelection, type SeatSelectionZone } from '../../../hooks/useSeatSelection';
 import {
   SEAT_CARD_HEIGHT_PX as CARD_H_PX_BASE,
@@ -62,12 +63,16 @@ import { useLandTapMana, type ServerManaCommands } from './useLandTapMana';
 import { useGameId } from '../GameIdContext';
 import { useManaCommands } from '../GameBoardCell/useManaCommands';
 import { useActivateAbilityCommands } from '../GameBoardCell/useActivateAbilityCommands';
-import { useGameReadOnly } from '../GameReadOnlyContext';
+import { useGameActionsLocked } from '../GameReadOnlyContext';
 import { usePushToast } from '@app/components';
 import { AlertTriangle } from 'lucide-react';
 import { useTapActivatedAbility } from './useTapActivatedAbility';
 import { useSagaOffers } from './useSagaOffers';
 import { useLandSearch } from './useLandSearch';
+import { createManaRadialSource, useLandRadialMana } from '../RadialMenu/lands';
+import { useAbilityRadialSource } from '../RadialMenu/abilities/useAbilityRadialSource';
+import { useRadialGestureContext, useRegisterRadialSource } from '../RadialMenu/activation/RadialGestureContext';
+import type { RadialCardRef, RadialSource } from '../RadialMenu/activation/radialSources';
 
 const NO_CARD_IDS: readonly number[] = [];
 
@@ -117,6 +122,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
   );
   const manaCounters = counters.mana;
   const commanderCounters = counters.commander ?? [];
+  const namedCounters = counters.named ?? [];
   const { alwaysRevealTopCard, alwaysLookAtTopCard, topCard: deckTopCard } = zones.library;
   const lifeCounter = counters.life;
   const lifeControl = useMemo(() => lifeCounter && {
@@ -185,7 +191,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
   );
   // Tap for mana goes to the server first only in games with automated card effects.
   const gameId = useGameId();
-  const readOnly = useGameReadOnly();
+  const readOnly = useGameActionsLocked();
   const manaCommands = useManaCommands(gameId);
   const activateAbilityCommands = useActivateAbilityCommands(gameId);
   const pushToast = usePushToast();
@@ -233,6 +239,10 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     queryCardSupport,
     landManaContext,
   );
+  const manaStepKey = useAppSelector((state) => {
+    const game = gameId != null ? games.Selectors.getGame(state, gameId) : undefined;
+    return `${game?.turnNumber ?? ''}:${game?.activePlayerId ?? ''}:${game?.activePhase ?? ''}`;
+  });
   const serverMana = useMemo<ServerManaCommands | null>(
     () => (isSelf && automateCardEffects && !readOnly && manaCommands
       ? { ...manaCommands, tapByHand: (cardIds) => cardCommands.setTapped(cardIds, true) }
@@ -241,11 +251,16 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
   );
   const {
     onTapCards: onLandTapCards,
+    tapsForManaOnServer,
+    tapForPick,
+    tapForChoice,
+    tapServerMana,
     lastServerMana,
     undoServerMana,
     activeManaChoice,
     pendingManaChoiceCount,
     chooseManaColor,
+    chooseManaColorForAll,
     unpickManaColor,
     chooseManaX,
     chooseSacrifice,
@@ -262,6 +277,8 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     onSay,
     serverMana,
     serverManaSources,
+    stepKey: manaStepKey,
+    battlefield: zones.battlefield.cards,
   });
   const { showCardInfo } = useCardPreviewActions();
   const relatedViewItemsFor = (cardName: string): ContextMenuItem[] =>
@@ -313,7 +330,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     }),
     [zones.hand.cards, zones.battlefield.cards, zones.stack.cards],
   );
-  const { selection, setSelection, clearAllSelection } = useSeatSelection(playerId, selectableCards);
+  const { selection, setSelection, clearAllSelection, isSelected } = useSeatSelection(playerId, selectableCards);
   const seatId = playerId;
   const activeSeatDrag = useActiveSeatDrag();
   const seatDrag = activeSeatDrag?.seatPlayerId === seatId ? activeSeatDrag : null;
@@ -388,8 +405,9 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     [startPendingAttach, playerId],
   );
   const startTableArrow = useCallback(
-    (sourceCardId: number, sourceCardName: string) => startDrawArrow({ sourceCardId, sourceCardName, sourceZone: ZoneName.TABLE }),
-    [startDrawArrow],
+    (sourceCardId: number, sourceCardName: string, ownerPlayerId?: number) =>
+      startPendingArrow({ playerId: ownerPlayerId ?? playerId, zone: ZoneName.TABLE, cardId: sourceCardId, name: sourceCardName }),
+    [startPendingArrow, playerId],
   );
   const landSearch = useLandSearch({
     isSelf,
@@ -417,13 +435,57 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     cardMetaByName,
     cardCommands,
   });
+  const radialGestures = useRadialGestureContext();
+  // The one decision point for tapping an untapped card, whichever entry point asked (click, shortcut, context menu,
+  // action bars, selection bar). One card with something to choose opens the same menu a click opens and is not
+  // tapped until a pick (the returned id marks it handled, so the caller sends nothing). Several cards tap together
+  // and are asked afterwards, one pop-out each. With automation off the same decision runs: a land with several
+  // colours asks first whichever way it is tapped, as the click always did.
   const onTapCards = useCallback(
     (tappedCards: readonly BattlefieldCardViewModel[]): readonly string[] => {
+      const tapPlain = (cards: readonly BattlefieldCardViewModel[]) => onLandTapCards(cards);
+      if (radialGestures?.isMenuTap()) {
+        // The menu's own Tap chip (or its fallback): the plain tap the player chose, asking nothing more.
+        return tapPlain(tappedCards);
+      }
+      const [only] = tappedCards;
+      const id = only ? Number(only.id) : NaN;
+      if (
+        radialGestures && isSelf && !readOnly && tappedCards.length === 1
+        && Number.isFinite(id) && !only.tapped && !only.faceDown
+      ) {
+        const tapNow = () => {
+          const handled = new Set(tapPlain([only]));
+          if (!handled.has(only.id)) {
+            cardCommands.setTapped([id], true);
+          }
+        };
+        if (radialGestures.requestTap({ playerId, zone: ZoneName.TABLE, cardId: id }, tapNow)) {
+          return [only.id];
+        }
+      }
       const byServer = onLandTapCards(tappedCards);
       onTapActivatedAbilityCards(tappedCards, new Set(byServer));
       return byServer;
     },
-    [onLandTapCards, onTapActivatedAbilityCards],
+    [
+      onLandTapCards, onTapActivatedAbilityCards, radialGestures, isSelf, readOnly, playerId,
+      cardCommands,
+    ],
+  );
+  const onUntapCards = useCallback(
+    (untappedCards: readonly BattlefieldCardViewModel[]): void => {
+      if (!radialGestures || !isSelf || readOnly) {
+        return;
+      }
+      for (const c of untappedCards) {
+        const id = Number(c.id);
+        if (Number.isFinite(id)) {
+          radialGestures.closeOwnMenu({ playerId, zone: ZoneName.TABLE, cardId: id });
+        }
+      }
+    },
+    [radialGestures, isSelf, readOnly, playerId],
   );
   const { registerResolver } = useClientStackResolver();
   useEffect(() => {
@@ -443,7 +505,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     });
   }, [isSelf, registerResolver, cardMetaByName, landSearch]);
   const battlefieldTarget = (card: { id: string; ownerPlayerId?: number }): ArrowTarget => {
-    const onTable = zones.battlefield.cards.find((c) => c.id === card.id);
+    const onTable = zones.battlefield.cards.find((c) => boardCardKey(c, playerId) === boardCardKey(card, playerId));
     return {
       kind: 'card',
       playerId: card.ownerPlayerId ?? onTable?.ownerPlayerId ?? playerId,
@@ -455,6 +517,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
   const resolveAttachPress = (card: { id: string; ownerPlayerId?: number }) =>
     attachPicking && pickAttachTarget(battlefieldTarget(card));
   const cardOps = useBattlefieldCardOps({
+    playerId,
     cards: battlefieldDisplayList,
     selection,
     setSelection,
@@ -474,8 +537,9 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     startAttach,
     startArrow: startTableArrow,
     onTapCards,
+    onUntapCards,
   });
-  const handOps = useHandCardOps({ cards: zones.hand.cards, selection, cardMetaByName, zoneCommands });
+  const handOps = useHandCardOps({ cards: zones.hand.cards, selection, cardMetaByName, zoneCommands, setSelection });
   // Displayed counts mirror Cockatrice desktop: read straight from the
   // server-authoritative `zone.cardCount` and DON'T decrement while a
   // card is under the cursor mid-drag. The desktop client also shows
@@ -606,7 +670,65 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     targetCommands,
   });
 
-  const { onCardClick, onCardDoubleClick, onCardActivate } = useSeatClickToPlay({
+  // Radial menu (#686): orbs for a mana source's colours, and the tap for the one picked.
+  const tapLandsByHand = useCallback((cardIds: number[]) => cardCommands.setTapped(cardIds, true), [cardCommands]);
+  const othersSelectedWith = useCallback(
+    (card: BattlefieldCardViewModel) => {
+      const isOwnSelected = (c: BattlefieldCardViewModel) => (c.ownerPlayerId ?? playerId) === playerId
+        && Number.isFinite(Number(c.id)) && isSelected('battlefield', c);
+      return isOwnSelected(card)
+        ? battlefieldDisplayList.filter((c) => c.id !== card.id && !c.tapped && isOwnSelected(c))
+        : [];
+    },
+    [isSelected, battlefieldDisplayList, playerId],
+  );
+  const landRadialMana = useLandRadialMana({
+    canAct: isSelf && model.permissions.canAct,
+    manaChoicePending: pendingManaChoiceCount > 0,
+    landManaContext,
+    tapForPick,
+    tapForChoice,
+    tapByHand: tapLandsByHand,
+    othersSelectedWith,
+  });
+  // Offer them to the board's radial gestures (#688), for this seat's own battlefield cards only: the gesture layer
+  // reads a card from its DOM attributes, and another seat's card (an attached child fanned here) is its owner's.
+  const radialBattlefield = useRef(battlefieldDisplayList);
+  radialBattlefield.current = battlefieldDisplayList;
+  const landRadialSource = useMemo<RadialSource>(() => {
+    const cardFor = (ref: RadialCardRef) => (ref.zone === ZoneName.TABLE && ref.playerId === playerId
+      ? radialBattlefield.current.find((c) => Number(c.id) === ref.cardId && (c.ownerPlayerId ?? playerId) === playerId)
+      : undefined);
+    // Also the Undo chip, on the one card the server can still undo mana for (#702).
+    return createManaRadialSource({
+      cardFor,
+      landRadialMana,
+      lastServerMana,
+      undoServerMana,
+      canUndo: isSelf && !readOnly,
+      t,
+    });
+  }, [landRadialMana, playerId, lastServerMana, undoServerMana, isSelf, readOnly, t]);
+  useRegisterRadialSource(landRadialSource);
+  // Set below, once click-to-tap exists: the ability pop-out's Tap/Untap chip runs the same tap a plain click does.
+  const toggleTappedRef = useRef<((card: BattlefieldCardViewModel) => void) | null>(null);
+  const onAbilityToggleTapped = useCallback((card: BattlefieldCardViewModel) => toggleTappedRef.current?.(card), []);
+  // Through a ref, like the tap: the ability source keeps one identity while the board and the pool change.
+  const soleManaRef = useRef(landRadialMana.sole);
+  soleManaRef.current = landRadialMana.sole;
+  const soleManaOf = useCallback((card: BattlefieldCardViewModel) => soleManaRef.current(card), []);
+  useAbilityRadialSource({
+    playerId,
+    enabled: isSelf && model.permissions.canAct,
+    battlefield: battlefieldDisplayList,
+    cardMetaByName,
+    onToggleTapped: onAbilityToggleTapped,
+    soleManaOf,
+    onTapForMana: tapServerMana,
+  });
+
+  const { onCardClick, onCardDoubleClick, onCardActivate, toggleTapped } = useSeatClickToPlay({
+    playerId,
     canAct: model.permissions.canAct,
     selection,
     handDisplayList,
@@ -618,6 +740,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     cardCommands,
     onTapCards,
   });
+  toggleTappedRef.current = toggleTapped;
 
   const activateCard = (
     zone: SeatSelectionZone,
@@ -635,8 +758,8 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     }
     onCardActivate(zone, card);
   };
-  const openCardMenuAt = (zone: SeatSelectionZone, card: { id: string }, rect: DOMRect) =>
-    openSeatCardMenu({ kind: zone, playerId: menuOwnerId, cardId: card.id, x: rect.left, y: rect.bottom });
+  const openCardMenuAt = (zone: SeatSelectionZone, card: BoardCardRef, rect: DOMRect) =>
+    openSeatCardMenu({ kind: zone, playerId: menuOwnerId, cardId: boardCardKey(card, playerId), x: rect.left, y: rect.bottom });
 
   const {
     startPileDrag,
@@ -707,6 +830,8 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     cardMetaByName,
     cardOps,
     chooseManaColor,
+    chooseManaColorForAll,
+    tapsForManaOnServer,
     unpickManaColor,
     chooseManaX,
     chooseSacrifice,
@@ -752,6 +877,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     landManaContext,
     landSearch,
     lastServerMana,
+    lastToken,
     saga,
     libraryMenuItems,
     libraryZoneRef,
@@ -762,6 +888,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     marquee,
     menuOwnerId,
     name,
+    namedCounters,
     onCardDoubleClick,
     onOpenDeckInEditor,
     onPointerDownBox,
@@ -779,6 +906,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     openPTPrompt,
     openRevealTopCardsPrompt,
     openSeatCardMenu,
+    openTokenCountPrompt,
     openViewLibraryCountPrompt,
     openZoneView,
     opponentBattlefieldMenuItems,

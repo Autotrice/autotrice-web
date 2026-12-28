@@ -43,6 +43,16 @@ describe('nextTurn request identity', () => {
     expect(WebClient.instance.response.game.nextTurnFailed).toHaveBeenCalledWith(7, 7, undefined);
   });
 
+  it('carries force for an attack-requirement override and reports refusals to onError (#4306)', () => {
+    const onError = vi.fn();
+    nextTurn(7, 'req', { force: true, onError });
+    const sent = vi.mocked(WebClient.instance.protobuf.sendGameCommand).mock.calls.at(-1)![2];
+    expect(sent).toMatchObject({ force: true });
+    getLastSendOpts().onError(8, {}, CommandFailure.Timeout);
+    expect(onError).toHaveBeenCalledWith(8, CommandFailure.Timeout);
+    expect(WebClient.instance.response.game.nextTurnFailed).toHaveBeenCalledWith(7, 8, CommandFailure.Timeout, 'req');
+  });
+
   it('supports response implementations without next-turn callbacks', () => {
     const game = WebClient.instance.response.game;
     const { nextTurnAnswered, nextTurnFailed } = game;

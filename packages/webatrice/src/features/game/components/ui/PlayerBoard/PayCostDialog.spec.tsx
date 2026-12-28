@@ -1,6 +1,8 @@
+import { useEffect } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { GameCommands } from '@autotrice/sockatrice';
+import { ESCAPE_OVERLAY, registerEscape } from '../../../hooks/escapeStack';
 import PayCostDialog from './PayCostDialog';
 
 const NONE = { w: 0, u: 0, b: 0, r: 0, g: 0, c: 0 };
@@ -262,6 +264,43 @@ describe('PayCostDialog', () => {
       );
       expect(screen.queryByTestId('pay-cost-sources')).not.toBeInTheDocument();
     });
+  });
+});
+
+describe('PayCostDialog Escape ownership', () => {
+  function OverlayEscape() {
+    useEffect(() => registerEscape(ESCAPE_OVERLAY, () => true), []);
+    return null;
+  }
+
+  it('leaves Escape to an open overlay instead of cancelling the payment', () => {
+    const onCancel = vi.fn();
+    render(
+      <>
+        <OverlayEscape />
+        <PayCostDialog cardName="Swords" plan={plan()} onConfirm={vi.fn()} onCancel={onCancel} />
+      </>,
+    );
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+
+    expect(onCancel).not.toHaveBeenCalled();
+    expect(screen.getByTestId('pay-cost-dialog')).toBeInTheDocument();
+  });
+
+  it('leaves Escape to an open MUI dialog', () => {
+    const onCancel = vi.fn();
+    render(<PayCostDialog cardName="Swords" plan={plan()} onConfirm={vi.fn()} onCancel={onCancel} />);
+    const dialog = document.createElement('div');
+    dialog.className = 'MuiDialog-root';
+    document.body.appendChild(dialog);
+    try {
+      fireEvent.keyDown(window, { key: 'Escape' });
+      expect(onCancel).not.toHaveBeenCalled();
+      expect(screen.getByTestId('pay-cost-dialog')).toBeInTheDocument();
+    } finally {
+      dialog.remove();
+    }
   });
 });
 

@@ -37,6 +37,15 @@ export function resolveMoveIdentity(sourceZone: Enriched.ZoneEntry, data: Event_
   };
 }
 
+/**
+ * The face a card shows after a move. It lasts from the stack to the battlefield and while the card stays put; any
+ * other move makes a new object with no face. The server never announces that it cleared one, only a new choice.
+ */
+export function activeFaceAfterMove(card: ServerInfo_Card, startZone: string, targetZone: string): string {
+  const kept = startZone === targetZone || (startZone === ZoneName.STACK && targetZone === ZoneName.TABLE);
+  return kept ? card.activeFace : '';
+}
+
 export function buildMovedCard(move: MoveIdentity, data: Event_MoveCard): ServerInfo_Card {
   const { cardName, x, y, faceDown, newCardProviderId, newCardFoil, freeX, freeY } = data;
   const { sourceCard } = move;
@@ -51,6 +60,7 @@ export function buildMovedCard(move: MoveIdentity, data: Event_MoveCard): Server
       counterList: [...sourceCard.counterList],
       // The exiling permanent holds the card only while it stays in exile; the server sends a fresh link if it is exiled again.
       ...(move.crossesZones ? NOT_EXILED_BY : null),
+      activeFace: activeFaceAfterMove(sourceCard, data.startZone, move.targetZone),
     })
     : cloneWith(ServerInfo_CardSchema, buildEmptyCard(move.newCardId, cardName, x, y, faceDown, newCardProviderId), {
       freeX, freeY, foil,
@@ -190,10 +200,15 @@ export function cardMovedLogEntry(
   data: Event_MoveCard,
   move: MoveIdentity,
   isUndoDraw: boolean,
+  isMulligan = false,
 ): LogEntry | null {
   const knownName = move.sourceCard?.name;
   if (isUndoDraw) {
     return formatCardUndoneDraw(game, playerId, knownName ?? data.cardName);
+  }
+  // A mulligan's move lines are folded into its single mulligan line.
+  if (isMulligan) {
+    return null;
   }
   return formatCardMoved(game, playerId, { ...data, targetZone: move.targetZone }, { resolvedCardName: knownName ?? '' });
 }

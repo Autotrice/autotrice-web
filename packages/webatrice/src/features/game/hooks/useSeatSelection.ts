@@ -3,6 +3,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { ZoneName } from '@autotrice/sockatrice';
 
 import { useGameSelectionState } from '../components/ui/GameSelectionContext';
+import { boardCardKey, type BoardCardRef } from '../utils/boardCardKey';
 import { makeCardKey } from '../utils/CardRegistry/CardRegistryContext';
 import { EMPTY_SELECTION } from '../utils/selection';
 
@@ -10,12 +11,13 @@ export type SeatSelectionZone = 'hand' | 'battlefield' | 'stack';
 
 export interface SeatSelection {
   zone: SeatSelectionZone;
+  /** The selected cards' `boardCardKey`s: a card's id, with its owner for another player's card attached here. */
   ids: Set<string>;
 }
 
 export interface SeatSelectableCards {
   hand: readonly { id: string }[];
-  battlefield: readonly { id: string; ownerPlayerId?: number }[];
+  battlefield: readonly BoardCardRef[];
   stack: readonly { id: string }[];
 }
 
@@ -31,6 +33,8 @@ export interface SeatSelectionApi {
   selection: SeatSelection | null;
   setSelection: (next: SeatSelection | null) => void;
   clearAllSelection: () => void;
+  /** Whether this very card is selected, by owner and id. */
+  isSelected: (zone: SeatSelectionZone, card: BoardCardRef) => boolean;
 }
 
 function haveSameOrderedKeys(previous: ReadonlySet<string>, next: ReadonlySet<string>): boolean {
@@ -53,7 +57,7 @@ export function useSeatSelection(playerId: number, cards: SeatSelectableCards): 
   const setSelectedCardKeys = game?.setSelectedCardKeys ?? setLocalKeys;
 
   const keyOf = useCallback(
-    (zone: SeatSelectionZone, card: { id: string; ownerPlayerId?: number }) =>
+    (zone: SeatSelectionZone, card: BoardCardRef) =>
       makeCardKey(card.ownerPlayerId ?? playerId, SEAT_WIRE_ZONE[zone], Number(card.id)),
     [playerId],
   );
@@ -63,21 +67,21 @@ export function useSeatSelection(playerId: number, cards: SeatSelectableCards): 
       return null;
     }
     for (const zone of SEAT_ZONES) {
-      const ids = cards[zone].filter((card) => selectedCardKeys.has(keyOf(zone, card))).map((card) => card.id);
+      const ids = cards[zone].filter((card) => selectedCardKeys.has(keyOf(zone, card))).map((card) => boardCardKey(card, playerId));
       if (ids.length > 0) {
         return { zone, ids: new Set(ids) };
       }
     }
     return null;
-  }, [selectedCardKeys, cards, keyOf]);
+  }, [selectedCardKeys, cards, keyOf, playerId]);
 
   const setSelection = useCallback(
     (next: SeatSelection | null) => {
       if (next) {
-        const zoneCards: readonly { id: string; ownerPlayerId?: number }[] = cards[next.zone];
-        const byId = new Map(zoneCards.map((card) => [card.id, card] as const));
+        const zoneCards: readonly BoardCardRef[] = cards[next.zone];
+        const byKey = new Map(zoneCards.map((card) => [boardCardKey(card, playerId), card] as const));
         const keys = new Set<string>();
-        next.ids.forEach((id) => keys.add(keyOf(next.zone, byId.get(id) ?? { id })));
+        next.ids.forEach((id) => keys.add(keyOf(next.zone, byKey.get(id) ?? { id })));
         setSelectedCardKeys((previous) => haveSameOrderedKeys(previous, keys) ? previous : keys);
         return;
       }
@@ -93,10 +97,15 @@ export function useSeatSelection(playerId: number, cards: SeatSelectableCards): 
         return kept.size === 0 ? EMPTY_SELECTION : kept;
       });
     },
-    [cards, keyOf, setSelectedCardKeys],
+    [cards, keyOf, playerId, setSelectedCardKeys],
   );
 
   const clearAllSelection = useCallback(() => setSelectedCardKeys(EMPTY_SELECTION), [setSelectedCardKeys]);
 
-  return { selection, setSelection, clearAllSelection };
+  const isSelected = useCallback(
+    (zone: SeatSelectionZone, card: BoardCardRef) => selectedCardKeys.has(keyOf(zone, card)),
+    [selectedCardKeys, keyOf],
+  );
+
+  return { selection, setSelection, clearAllSelection, isSelected };
 }

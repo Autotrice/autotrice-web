@@ -7,7 +7,9 @@
       "savePassword": "Save password",
       "savedPassword": "* Saved Password *",
       "showPassword": "Show password",
-      "hidePassword": "Hide password"
+      "hidePassword": "Hide password",
+      "playAsGuest": "Play as guest",
+      "playAsGuestHint": "No account or email needed: enter a username and play. Your decks are saved in this browser."
     },
     "phase": {
       "noServer": "Choose a server to sign in",

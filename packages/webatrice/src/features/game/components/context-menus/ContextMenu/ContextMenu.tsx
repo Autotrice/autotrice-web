@@ -9,6 +9,7 @@ export type ContextMenuItem =
       label: string;
       onClick?: () => void;
       disabled?: boolean;
+      disabledReason?: string;
       shortcut?: string;
       keyShortcuts?: string;
       submenu?: ContextMenuItem[];

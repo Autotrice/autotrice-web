@@ -1,0 +1,10 @@
+{
+  "DungeonBadge": {
+    "dungeon": "Dungeon",
+    "open": "{name}: dungeon progress",
+    "initiativeOnly": "Holds the initiative and has not entered a room yet.",
+    "otherDungeon": "Current room: {room}",
+    "noRoom": "No room yet.",
+    "close": "Close"
+  }
+}

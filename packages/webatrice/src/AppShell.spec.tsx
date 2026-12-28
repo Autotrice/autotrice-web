@@ -53,6 +53,7 @@ async function setStartupTips(showStartupTips: boolean) {
 
 beforeEach(async () => {
   localStorage.clear();
+  sessionStorage.clear();
   settingsStore.reset();
   await getSettings();
 });

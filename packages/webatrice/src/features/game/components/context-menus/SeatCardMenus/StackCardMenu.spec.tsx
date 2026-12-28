@@ -22,7 +22,7 @@ const renderMenu = (playerId: number, cardId: number, spec: SeatGameSpec = SPEC)
 describe('StackCardMenu', () => {
   it('gives the owner desktop\'s stack menu, and moving a card sends it', () => {
     const { game } = renderMenu(1, 50);
-    expect(menuLabels(openMenus()[0]).slice(0, 3)).toEqual(['Play', 'Play Face Down', 'Clone']);
+    expect(menuLabels(openMenus()[0]).slice(0, 4)).toEqual(['Play', 'Play Face Down', 'Clone', 'Copy']);
     chooseMenuPath('Move to', 'Graveyard');
     expect(vi.mocked(game.moveCard).mock.calls[0][1]).toMatchObject({
       startZone: ZoneName.STACK,
@@ -35,7 +35,7 @@ describe('StackCardMenu', () => {
     const { game } = renderMenu(1, 50, { ...SPEC, automateCardEffects: true });
     expect(menuLabels(openMenus()[0])[0]).toBe('Resolve');
     chooseMenuPath('Resolve');
-    expect(game.resolveCard).toHaveBeenCalledWith(1, { cardId: 50 });
+    expect(game.resolveCard).toHaveBeenCalledWith(1, { cardId: 50 }, expect.anything());
   });
 
   it('offers Resolve on a trigger-offer token on the owner stack', () => {
@@ -47,7 +47,7 @@ describe('StackCardMenu', () => {
     const { game } = renderMenu(1, 60, spec);
     expect(menuLabels(openMenus()[0])[0]).toBe('Resolve');
     chooseMenuPath('Resolve');
-    expect(game.resolveCard).toHaveBeenCalledWith(1, { cardId: 60 });
+    expect(game.resolveCard).toHaveBeenCalledWith(1, { cardId: 60 }, expect.anything());
   });
 
   it('treats a server ability token as a plain server Resolve, never a name-keyed client resolver', () => {
@@ -61,8 +61,9 @@ describe('StackCardMenu', () => {
     };
     const { game } = renderMenu(1, 70, spec);
     expect(menuLabels(openMenus()[0])[0]).toBe('Resolve');
+    expect(menuLabels(openMenus()[0])).not.toContain('Copy');
     chooseMenuPath('Resolve');
-    expect(game.resolveCard).toHaveBeenCalledWith(1, { cardId: 70 });
+    expect(game.resolveCard).toHaveBeenCalledWith(1, { cardId: 70 }, expect.anything());
   });
 
   it('hides Resolve when the game does not automate card effects', () => {
@@ -77,8 +78,36 @@ describe('StackCardMenu', () => {
 
   it('gives another player\'s stack card only the viewer\'s items', () => {
     renderMenu(2, 51);
-    expect(menuLabels(openMenus()[0])).toEqual(['Draw arrow...', 'Clone', 'Select All']);
+    expect(menuLabels(openMenus()[0])).toEqual(['Draw arrow...', 'Clone', 'Copy', 'Select All']);
   });
+  it.each([1, 2])('copies a spell on seat %i\'s stack without its annotation or changed P/T', (playerId) => {
+    const stack = [makeCard({ id: 54, name: 'Bear', providerId: 'art', pt: '9/9', annotation: 'note' })];
+    const seats = [1, 2].map((id) => ({ playerId: id, stack: id === playerId ? stack : [] }));
+    const { game } = renderMenu(playerId, 54, { localPlayerId: 1, seats });
+    chooseMenuPath('Copy');
+    expect(game.createToken).toHaveBeenCalledExactlyOnceWith(1, expect.objectContaining({
+      cardName: 'Bear', cardProviderId: 'art', pt: '', annotation: '',
+    }));
+  });
+
+  it.each([
+    [1, 'Clone'], [2, 'Clone'], [1, 'Copy'], [2, 'Copy'],
+  ])('on a face-down spell of seat %i, %s makes a nameless face-down 2/2 (#644)', (playerId, item) => {
+    const spec: SeatGameSpec = {
+      localPlayerId: 1,
+      seats: [
+        { playerId: 1, stack: [makeCard({ id: 52, name: 'Hidden Morph', providerId: 'secret', faceDown: true })] },
+        { playerId: 2, stack: [makeCard({ id: 53, name: 'Hidden Morph', providerId: 'secret', faceDown: true })] },
+      ],
+    };
+    const { game } = renderMenu(playerId, playerId === 1 ? 52 : 53, spec);
+    chooseMenuPath(item);
+    expect(game.createToken).toHaveBeenCalledExactlyOnceWith(1, expect.objectContaining({
+      cardName: '', cardProviderId: '', pt: '2/2', faceDown: true,
+    }));
+    expect(JSON.stringify(vi.mocked(game.createToken).mock.calls)).not.toMatch(/Hidden Morph|secret/);
+  });
+
   describe('Pay cost', () => {
     const NONE = { w: 0, u: 0, b: 0, r: 0, g: 0, c: 0 };
     const plan = (overrides: Partial<GameCommands.PayCostPlan> = {}): GameCommands.PayCostPlan => ({
@@ -138,6 +167,16 @@ describe('StackCardMenu', () => {
         },
         expect.any(Function),
       );
+    });
+
+    it('closes the panel on Escape through the shared keyboard owner', async () => {
+      const { game } = renderMenu(1, 50, { ...SPEC, automateCardEffects: true });
+      vi.mocked(game.payCost).mockImplementation((_gameId, _params, onResult) => onResult({ status: 'plan', plan: plan() }));
+      chooseMenuPath('Pay cost...');
+      await waitFor(() => expect(screen.getByRole('dialog')).toHaveAttribute('data-cost-panel'));
+      fireEvent.keyDown(window, { key: 'Escape' });
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(game.moveCard).not.toHaveBeenCalled();
     });
 
     it('offers pay by hand inside the shared panel and leaves the spell on the stack', async () => {

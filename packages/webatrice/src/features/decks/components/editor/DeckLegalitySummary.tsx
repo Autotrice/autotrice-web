@@ -17,11 +17,12 @@ export interface DeckLegalitySummaryProps {
   sealedMainCount?: number;
   /** Sealed Commander: the deck size checked (100), and how many main-deck cards are marked commander. */
   sealedTarget?: number;
+  sealedAtLeast?: boolean;
   sealedCommanderCount?: number;
 }
 
 export function DeckLegalitySummary({
-  format, status, illegalCount, unknownCount, loading, sealedMainCount, sealedTarget, sealedCommanderCount,
+  format, status, illegalCount, unknownCount, loading, sealedMainCount, sealedTarget, sealedAtLeast, sealedCommanderCount,
 }: DeckLegalitySummaryProps) {
   const { t } = useTranslation();
   if (sealedMainCount !== undefined && status !== 'none') {
@@ -30,10 +31,12 @@ export function DeckLegalitySummary({
     const commander = sealedCommanderCount !== undefined;
     const text = illegalCount > 0
       ? t('DeckLegality.sealed.notFromPool', { count: illegalCount })
-      : commander && sealedCommanderCount !== 1
+      : commander && sealedCommanderCount < 1
         ? t('DeckLegality.sealed.noCommander')
         : commander
-          ? t('DeckLegality.sealed.exact', { count: sealedMainCount, size: target })
+          ? sealedAtLeast
+            ? t('DeckLegality.sealed.minimum', { count: sealedMainCount, min: target })
+            : t('DeckLegality.sealed.exact', { count: sealedMainCount, size: target })
           : short
             ? t('DeckLegality.sealed.short', { count: sealedMainCount, min: target })
             : t('DeckLegality.sealed.legal', { count: sealedMainCount });

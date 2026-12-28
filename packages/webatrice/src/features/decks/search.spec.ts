@@ -18,6 +18,7 @@ function json(body: unknown, ok = true, status = ok ? 200 : 500): Response {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe('searchCards', () => {
@@ -66,6 +67,8 @@ describe('searchScryfallPage errors', () => {
   });
 
   it('rejects a network failure', async () => {
+    // Offline, so the scheduler gives up at once instead of pausing 30 seconds before a retry.
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
     await expect(searchPage('bolt')).rejects.toMatchObject({ failure: { kind: 'failed' } });
   });

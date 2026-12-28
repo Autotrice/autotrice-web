@@ -247,7 +247,8 @@ export function useLogin(): Login {
 
   useReduxEffect<{ options: WebsocketTypes.LoginSuccessContext }>(({ payload: { options } }) => {
     const loginForm = rememberLoginRef.current;
-    if (loginForm && 'remember' in loginForm) {
+    // A guest login leaves any saved credentials for this server alone.
+    if (loginForm && 'remember' in loginForm && !loginForm.guest) {
       persistLoginCredentials(options.hashedPassword, loginForm, knownHosts.update);
     }
     rememberLoginRef.current = null;
@@ -265,15 +266,16 @@ export function useLogin(): Login {
   const handleRegistrationDialogSubmit = (registerForm: RegisterFormValues) => {
     rememberLoginRef.current = registerForm;
     registrationAttempt.submitted(registerForm);
-    const { userName, password, email, country, realName, selectedHost } = registerForm;
+    const { userName, password, email, country, selectedHost } = registerForm;
 
     webClient.request.authentication.register({
       ...getHostPort(selectedHost),
       userName,
       password,
-      email,
+      email: email ?? '',
       country: country.toLowerCase(),
-      realName,
+      // Protocol still carries a real-name field; this client never collects one.
+      realName: '',
     });
   };
 

@@ -71,12 +71,21 @@ function basicRows(basics: readonly BasicRow[]): ParsedCard[] {
   }));
 }
 
+/** The Commander limited rule set a saved deck is checked against later. */
+export interface SealedDeckRules {
+  deckSize?: number;
+  atLeast?: boolean;
+  singleton?: boolean;
+  maxCommanders?: number;
+}
+
 /** What the kit held, by card name, for checking the deck against later (sealed validation). */
 export function poolMeta(
   setCode: string,
   kit: PrereleaseKit,
   commander = false,
   identity?: string[],
+  rules?: SealedDeckRules,
 ): PrereleasePoolMeta {
   const pool: Record<string, number> = {};
   for (const card of kitCards(kit)) {
@@ -87,6 +96,10 @@ export function poolMeta(
     pool,
     ...(commander ? { commander: true } : {}),
     ...(identity !== undefined ? { identity } : {}),
+    ...(commander && rules?.deckSize !== undefined ? { deckSize: rules.deckSize } : {}),
+    ...(commander && rules?.atLeast !== undefined ? { atLeast: rules.atLeast } : {}),
+    ...(commander && rules?.singleton !== undefined ? { singleton: rules.singleton } : {}),
+    ...(commander && rules?.maxCommanders !== undefined ? { maxCommanders: rules.maxCommanders } : {}),
   };
 }
 
@@ -108,6 +121,8 @@ export function sealedPoolCod(
     ignoreIdentity?: boolean;
     /** Sealed Commander: the pool cards that are the deck's commanders (one, or two for a partner pair). */
     commanderIndices?: number | readonly number[] | null;
+    /** Sealed Commander: the rule set saved with the deck, so later checks use the same limits. */
+    rules?: SealedDeckRules;
   },
 ): string {
   const indices = build?.commanderIndices == null
@@ -120,7 +135,7 @@ export function sealedPoolCod(
       ...defaultMeta(),
       description,
       prerelease: poolMeta(setCode, kit, build?.commander === true,
-        build?.ignoreIdentity === true || indices.length === 0 ? undefined : identity),
+        build?.ignoreIdentity === true || indices.length === 0 ? undefined : identity, build?.rules),
     },
     cards: [...poolRows(kit, build?.inDeck, indices), ...basicRows(build?.basics ?? [])],
     format: PRERELEASE_FORMAT,

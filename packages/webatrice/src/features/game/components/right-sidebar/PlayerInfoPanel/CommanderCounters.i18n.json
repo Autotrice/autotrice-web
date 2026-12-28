@@ -1,16 +1,14 @@
 {
   "CommanderCounters": {
-    "label": "Commander counters",
     "monarch": "Monarch",
     "initiative": "Initiative",
     "poison": "Poison",
-    "poisonShort": "Psn",
     "tax": "Tax ({card})",
-    "taxShort": "Tax",
     "damage": "Damage from {source}",
+    "poisonTitle": "Poison counters: {count} (10 is lethal)",
+    "damageTitle": "Commander damage from {source}: {count} (21 from one commander is lethal)",
     "increment": "Add one to {counter}",
     "decrement": "Remove one from {counter}",
-    "set": "Set {counter} (currently {count})",
-    "hint": "{counter} — click to set, Shift-click ± for 5"
+    "set": "Set {counter} (currently {count})"
   }
 }

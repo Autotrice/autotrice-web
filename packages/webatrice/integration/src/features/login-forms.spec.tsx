@@ -51,6 +51,8 @@ describe('Login forms (integration)', () => {
     fireEvent.change(screen.getByLabelText('Common.label.username'), { target: { value: 'alice' } });
     fireEvent.change(screen.getByLabelText('Common.label.password'), { target: { value: 'password1' } });
     fireEvent.change(screen.getByLabelText('Common.label.confirmPassword'), { target: { value: 'password1' } });
+    fireEvent.change(screen.getByLabelText('Common.label.email'), { target: { value: 'alice@example.com' } });
+    fireEvent.change(screen.getByLabelText('Common.label.confirmEmail'), { target: { value: 'alice@example.com' } });
     fireEvent.click(screen.getByTestId('pick-host'));
     fireEvent.click(screen.getByRole('button', { name: 'RegisterForm.label.register' }));
 

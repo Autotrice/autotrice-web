@@ -1,12 +1,14 @@
 import { fireEvent, screen } from '@testing-library/react';
+import { create as createMessage } from '@bufbuild/protobuf';
 import { renderWithProviders, makeStoreState, makeUser } from '../../../../__test-utils__';
-import { ServerInfo_User_UserLevelFlag } from '@autotrice/sockatrice/generated';
+import { ServerInfo_PartyRulesetSchema, ServerInfo_User_UserLevelFlag } from '@autotrice/sockatrice/generated';
 import CreateGameDialog from './CreateGameDialog';
 import { CREATE_GAME_DEFAULTS_KEY } from './createGameDefaults';
 import { FORCE_ON } from './createGamePresets';
 
 function renderDialog(opts: {
   isJudge?: boolean; isRegistered?: boolean; gametypeMap?: Record<number, string>; supportsCardEffectAutomation?: boolean;
+  partyRulesets?: { rulesetId: string; name: string }[];
 } = {}) {
   const userLevel =
     (opts.isRegistered ? ServerInfo_User_UserLevelFlag.IsRegistered : 0) |
@@ -18,6 +20,7 @@ function renderDialog(opts: {
       isOpen
       roomName="Magic"
       gametypeMap={opts.gametypeMap ?? {}}
+      partyRulesets={opts.partyRulesets?.map((ruleset) => createMessage(ServerInfo_PartyRulesetSchema, ruleset)) ?? []}
       onSubmit={onSubmit}
       onCancel={onCancel}
     />,

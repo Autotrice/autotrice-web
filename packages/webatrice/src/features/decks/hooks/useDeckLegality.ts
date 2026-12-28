@@ -13,6 +13,7 @@ export interface UseDeckLegality extends DeckLegality {
   sealedMainCount?: number;
   /** Sealed Commander: the deck size checked and the commander count, for the sealed summary. */
   sealedTarget?: number;
+  sealedAtLeast?: boolean;
   sealedCommanderCount?: number;
 }
 
@@ -79,11 +80,12 @@ export function useDeckLegality(deck: HydratedDeck | null): UseDeckLegality {
   const result = useMemo(
     () => {
       if (sealed) {
-        const { mainCount, targetMain, commanderCount, ...rest } = sealedLegality(deck?.cards ?? [], prerelease);
+        const { mainCount, targetMain, atLeast, commanderCount, ...rest } = sealedLegality(deck?.cards ?? [], prerelease);
         return {
           ...rest,
           sealedMainCount: mainCount,
           sealedTarget: targetMain,
+          sealedAtLeast: atLeast,
           ...(prerelease?.commander ? { sealedCommanderCount: commanderCount } : {}),
         };
       }

@@ -54,6 +54,25 @@ describe('migrateSetting', () => {
   });
 });
 
+describe('radialActivationMode (#711)', () => {
+  it('gives a row saved before the setting existed the left-click default', () => {
+    const row = migrateSetting({ user: '*app', version: SETTINGS_VERSION });
+    expect(row.radialActivationMode).toBe('leftClick');
+  });
+
+  it('keeps a saved mode', () => {
+    const saved = migrateSetting({ user: '*app', version: SETTINGS_VERSION, radialActivationMode: 'middleDrag' });
+    expect(saved.radialActivationMode).toBe('middleDrag');
+  });
+
+  // Preview builds had a 'hover' mode, so a stored row can still hold it.
+  it.each(['hover', 'doubleTap'])('replaces a saved mode this build does not have (%s) with left-click', (mode) => {
+    type Row = Parameters<typeof migrateSetting>[0];
+    const row = { user: '*app', version: SETTINGS_VERSION, radialActivationMode: mode } as unknown as Row;
+    expect(migrateSetting(row).radialActivationMode).toBe('leftClick');
+  });
+});
+
 describe('fillPreferenceDefaults', () => {
   it('fills every preference key', () => {
     const row: Record<string, unknown> = {};
@@ -126,6 +145,7 @@ describe('v2: theme palette and language', () => {
         combatAnimation: false,
         stackAnimation: false,
         screenAnimation: false,
+        designationAnimation: false,
       });
     });
 
@@ -149,6 +169,17 @@ describe('v2: theme palette and language', () => {
         minPlayersForMultiColumnLayout: 4,
         battlefieldFlash: true,
       });
+    });
+  });
+
+  describe('v11: designation animations', () => {
+    it('keeps designation animations off for a user who had turned every animation off', () => {
+      expect(migrateSetting({
+        user: '*app', version: 10, animationsChosen: true, tapAnimation: false, arrowDrawAnimation: false,
+        lifeCounterAnimations: false, battlefieldFlash: false, zoneChangeAnimation: false, combatAnimation: false,
+        stackAnimation: false, screenAnimation: false,
+      }).designationAnimation).toBe(false);
+      expect(migrateSetting({ user: '*app', version: 10, animationsChosen: true, screenAnimation: true }).designationAnimation).toBe(true);
     });
   });
 
@@ -243,5 +274,17 @@ describe('v5: colour theme', () => {
 
   it('gives a fresh row Graphite', () => {
     expect(PREFERENCE_DEFAULTS.themeName).toBe(ThemeName.Graphite);
+  });
+});
+
+describe('v10: the player\'s own icon is gone', () => {
+  it('clears a saved custom icon and keeps the other settings', () => {
+    const saved = {
+      user: '*app', version: 9, customIcon: 'data:image/png;base64,AQI=', themeName: ThemeName.Carbon,
+    };
+    const row = migrateSetting(saved);
+    expect(row).not.toHaveProperty('customIcon');
+    expect(row.themeName).toBe(ThemeName.Carbon);
+    expect(row.version).toBe(SETTINGS_VERSION);
   });
 });

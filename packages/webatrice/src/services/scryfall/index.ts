@@ -13,11 +13,27 @@ export {
 } from './cardDetail';
 export { cleanScryfallName, isScryfallId } from './client';
 export {
+  getNameImagesVersion,
+  peekNameImageId,
+  rememberNameImage,
+  requestNameImage,
+  resetNameImagesForTests,
+  subscribeNameImages,
+} from './nameImages';
+export {
   CARD_BACK_URL,
+  PENDING_CARD_IMAGE_URL,
   getScryfallUrl,
   getScryfallUrlByExactName,
   getScryfallUrlById,
   getScryfallUrlByIdOrExactName,
   getScryfallUrlByName,
-  getScryfallSymbolUrl,
 } from './imageUrls';
+export {
+  parseArtCropUrl,
+  peekArtist,
+  requestArtist,
+  resetArtistsForTests,
+  subscribeArtists,
+  type ArtCropSource,
+} from './artistCredit';

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { ScryfallImageSize } from '@autotrice/data';
 import { Avatar, CardImage, Chip } from '@app/components';
 import { CARD_BACK_URL, getScryfallUrl } from '@app/services';
+import { useNameImages } from '@app/hooks';
 import { cx } from '@app/utils';
 
 import type { PreviewBoardModel, PreviewCard, PreviewSeat } from './usePreviewBoardModel';
@@ -25,6 +26,7 @@ const PHASE_KEYS = {
 
 
 function PreviewCardTile({ card }: { card: PreviewCard }) {
+  useNameImages();
   const src = card.faceDown ? CARD_BACK_URL : getScryfallUrl(card, ScryfallImageSize.Small);
   return (
     <span

@@ -48,6 +48,8 @@ import zoneViewTitles from '../features/game/dialogs/ZoneViewDialog/useZoneViewD
 import incomingRevealTitles from '../features/game/dialogs/IncomingRevealDialog/IncomingRevealDialog.i18n.json';
 import playerInfoLabels from '../features/game/components/right-sidebar/PlayerInfoPanel/PlayerInfoPanel.i18n.json';
 import commanderCountersText from '../features/game/components/right-sidebar/PlayerInfoPanel/CommanderCounters.i18n.json';
+import lifeBoxCountersText from '../features/game/components/right-sidebar/PlayerInfoPanel/LifeBoxCounters.i18n.json';
+import dungeonBadgeText from '../features/game/components/right-sidebar/PlayerInfoPanel/DungeonBadge.i18n.json';
 import mechanicIndicatorsText from '../features/game/components/right-sidebar/PlayerInfoPanel/MechanicIndicators.i18n.json';
 import tuckedExileText from '../features/game/components/battlefield/Battlefield/TuckedExile.i18n.json';
 import turnQueueStatusText from '../features/game/components/TurnBar/TurnQueueStatus.i18n.json';
@@ -57,15 +59,17 @@ import rollOffOverlayText from '../features/game/components/RollOffOverlay/RollO
 import combatBarText from '../features/game/components/combat/CombatBar.i18n.json';
 import defenderChipsText from '../features/game/components/combat/DefenderChips.i18n.json';
 import serverPromptDialogText from '../features/game/dialogs/ServerPromptDialog/ServerPromptDialog.i18n.json';
+import rewindVoteBannerText from '../features/game/components/TurnBar/RewindVoteBanner.i18n.json';
 import serverPromptBannerText from '../features/game/components/TurnBar/ServerPromptBanner.i18n.json';
 import undoResolveBannerText from '../features/game/components/TurnBar/UndoResolveBanner.i18n.json';
+import undoHistoryText from '../features/game/components/UndoHistory/UndoHistory.i18n.json';
 import attackSummaryText from '../features/game/components/combat/AttackSummary.i18n.json';
 import blockPanelText from '../features/game/components/combat/BlockPanel.i18n.json';
 import combatHintsText from '../features/game/components/combat/CombatHints.i18n.json';
 import reconnectBannerText from '../features/game/components/TurnBar/ReconnectBanner.i18n.json';
 import sharedStackText from '../features/game/components/ui/SharedStack/SharedStackPanel.i18n.json';
 import lethalAlertBannerText from '../features/game/components/TurnBar/LethalAlertBanner.i18n.json';
-import handSizeBannerText from '../features/game/components/TurnBar/HandSizeBanner.i18n.json';
+import handSizeHoldDialogText from '../features/game/components/ui/PlayerBoard/HandSizeHoldDialog.i18n.json';
 import gameNoticeHostText from '../features/game/components/TurnBar/GameNoticeHost.i18n.json';
 import reportIssueDialogText from '../dialogs/ReportIssueDialog/ReportIssueDialog.i18n.json';
 import submitBugReportText from '../dialogs/SubmitBugReportDialog/SubmitBugReportDialog.i18n.json';
@@ -92,6 +96,7 @@ import zoneLabelText from '../features/game/dialogs/shared/zoneLabels.i18n.json'
 import editTokensText from '../feature-widgets/card-import/EditTokens.i18n.json';
 import deckSharingText from '../features/decks/DeckSharing.i18n.json';
 import deckHistoryText from '../features/decks/dialogs/DeckHistoryDialog.i18n.json';
+import costWordsText from '../utils/costWords.i18n.json';
 import gamePhaseText from '../utils/phaseLabels.i18n.json';
 import tallyText from '../features/game/components/TallyOverlay/TallyOverlay.i18n.json';
 
@@ -130,13 +135,9 @@ const NOOP_GAME_DIALOGS: GameDialogs = {
 };
 
 interface CardVisualStateOverride {
-  arrowSourceKey?: string | null;
-  arrowTargetKey?: string | null;
-  selectedCardKeys?: ReadonlySet<string>;
   canActFor?: CanActFor;
 }
 
-const EMPTY_SELECTION: ReadonlySet<string> = new Set();
 const DENY_ALL: CanActFor = () => false;
 
 let defaultWebClient: WebClient | undefined;
@@ -157,6 +158,8 @@ testI18n.use(ICU).use(initReactI18next).init({
         ...incomingRevealTitles,
         ...playerInfoLabels,
         ...commanderCountersText,
+        ...lifeBoxCountersText,
+        ...dungeonBadgeText,
         ...mechanicIndicatorsText,
         ...turnQueueStatusText,
         ...tuckedExileText,
@@ -192,6 +195,7 @@ testI18n.use(ICU).use(initReactI18next).init({
         },
         ReadOnlyDeck: { cardCount: deckSharingText.ReadOnlyDeck.cardCount },
         ...deckHistoryText,
+        ...costWordsText,
         ...gamePhaseText,
         ...moveTopUntilText,
         ...handZoneText,
@@ -200,6 +204,7 @@ testI18n.use(ICU).use(initReactI18next).init({
         ...boardTrayText,
         ...turnBarText,
         ...undoResolveBannerText,
+        ...undoHistoryText,
         ...attackSummaryText,
         ...blockPanelText,
         ...combatHintsText,
@@ -207,9 +212,10 @@ testI18n.use(ICU).use(initReactI18next).init({
         ...defenderChipsText,
         ...serverPromptDialogText,
         ...serverPromptBannerText,
+        ...rewindVoteBannerText,
         ...reconnectBannerText,
         ...lethalAlertBannerText,
-        ...handSizeBannerText,
+        ...handSizeHoldDialogText,
         ...gameNoticeHostText,
         ...reportIssueDialogText,
         ...submitBugReportText,
@@ -279,12 +285,7 @@ export function renderWithProviders(
   const dialogs: GameDialogs = gameDialogs
     ? { ...NOOP_GAME_DIALOGS, ...gameDialogs }
     : NOOP_GAME_DIALOGS;
-  const visualState = {
-    arrowSourceKey: cardVisualState?.arrowSourceKey ?? null,
-    arrowTargetKey: cardVisualState?.arrowTargetKey ?? null,
-    selectedCardKeys: cardVisualState?.selectedCardKeys ?? EMPTY_SELECTION,
-    canActFor: cardVisualState?.canActFor ?? DENY_ALL,
-  };
+  const canActFor = cardVisualState?.canActFor ?? DENY_ALL;
   const completedState = preloadedState?.games
     ? { ...preloadedState, games: { pings: {}, ...preloadedState.games } }
     : preloadedState;
@@ -309,12 +310,7 @@ export function renderWithProviders(
                     >
                       <GameIdProvider value={gameId}>
                         <GamePendingTarget>
-                          <CardVisualStateProvider
-                            arrowSourceKey={visualState.arrowSourceKey}
-                            arrowTargetKey={visualState.arrowTargetKey}
-                            selectedCardKeys={visualState.selectedCardKeys}
-                            canActFor={visualState.canActFor}
-                          >
+                          <CardVisualStateProvider canActFor={canActFor}>
                             <GameDialogActionsProvider value={dialogActions}>
                               <CardPreviewProvider store={previewStore}>
                                 <GameDialogsProvider value={dialogs}>

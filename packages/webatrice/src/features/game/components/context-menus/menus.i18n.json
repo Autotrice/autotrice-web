@@ -1,6 +1,7 @@
 {
   "CardMenu": {
     "tapUntap": "Tap / Untap",
+    "tapWithoutMana": "Tap without mana",
     "skipUntapping": "Skip untapping",
     "phaseOut": "Phase out",
     "reportIssue": "Report issue",
@@ -10,6 +11,7 @@
     "turnFaceUpPaid": "Turn Face Up (pay cost)",
     "peek": "Peek at card face",
     "clone": "Clone",
+    "copy": "Copy",
     "removeFromStack": "Remove from stack",
     "moveTo": "Move to",
     "topLibraryRandom": "Top of library in random order",
@@ -35,6 +37,8 @@
     "destroy": "Destroy",
     "reduceLifeByPower": "Reduce life by power",
     "selectAll": "Select All",
+    "selectAllTapped": "Select All Tapped",
+    "selectSameName": "Select Same Name",
     "selectRow": "Select Row",
     "selectColumn": "Select Column",
     "cardCounters": "Card counters",
@@ -52,8 +56,13 @@
     "activateAbility": "Activate: {text}",
     "activateAbilityUnpaid": "Activate without paying: {text}",
     "castPrepared": "Cast prepared spell",
+    "payToIgnore": "Pay {cost} to ignore this effect this turn",
+    "payToIgnoreDone": "{card}: you ignore its effect until end of turn.",
+    "payToIgnoreFailed": "{card}: the server could not take that payment.",
     "castFlashback": "Cast with Flashback",
     "castEscape": "Cast with Escape",
+    "castHarmonize": "Cast with Harmonize",
+    "castMayhem": "Cast with Mayhem",
     "handAbilityWithCost": "{name} ({cost})",
     "activateFailed": "{card}: the server could not activate that ability. Play it by hand.",
     "cycle": "Cycle",
@@ -70,7 +79,8 @@
     "transform": "Token: Transform into \"{name}\"",
     "allTokens": "All tokens",
     "table": "Table",
-    "changeArt": "Change art…"
+    "changeArt": "Change art…",
+    "targetingLocked": "Finish or skip targeting first"
   },
   "PlayerMenu": {
     "setCounter": "Set counter...",

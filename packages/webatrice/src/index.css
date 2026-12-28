@@ -110,3 +110,48 @@ a {
   outline-offset: 2px;
   border-radius: 6px;
 }
+
+/* Server could not prove legality (e.g. missing script / conditional protection). */
+[data-unknown-target] {
+  outline: 2px dashed rgb(var(--status-warning) / 0.85);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* Legal target carrying a Ward cost: warning tint plus non-blocking corner cost badge.
+   Do not override `position` here: battlefield cards rely on `position: absolute`. */
+[data-ward-target][data-ward-cost] {
+  outline-color: rgb(var(--status-warning) / 0.95);
+}
+
+[data-ward-target][data-ward-cost]::after {
+  content: attr(data-ward-cost);
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 2;
+  max-width: calc(100% - 8px);
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: rgb(var(--bg-sunken) / 0.92);
+  border: 1px solid rgb(var(--status-warning) / 0.9);
+  color: rgb(var(--status-warning));
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+/* Currently chosen target during a pending pick: overrides valid, unknown, and ward outlines. */
+[data-selected-target],
+[data-valid-target][data-selected-target],
+[data-unknown-target][data-selected-target],
+[data-ward-target][data-ward-cost][data-selected-target] {
+  outline: 3px solid var(--color-selection);
+  outline-offset: 2px;
+  border-radius: 6px;
+  box-shadow: 0 0 0 2px var(--color-selection-glow), 0 0 12px var(--color-selection-glow);
+}

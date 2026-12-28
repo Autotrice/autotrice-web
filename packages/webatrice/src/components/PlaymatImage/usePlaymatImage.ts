@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { ScryfallImageSize, type games } from '@autotrice/data';
-import { useCardDataPreferences, useCardImageUrls, useImageCandidates } from '@app/hooks';
+import { useCardDataPreferences, useCardImageUrls, useImageCandidates, useNameImages } from '@app/hooks';
 import {
   CardDTO,
   isPlaymatArtId,
@@ -68,13 +68,16 @@ export function usePlaymatImage({ cardName, cardProviderId }: games.Playmat): Pl
   const preferences = useCardDataPreferences();
   const setPreferences = preferences.value?.setPreferences ?? NO_PREFERENCES;
   const candidates = useCardImageUrls(subject, preferred?.value, ScryfallImageSize.Large);
+  const nameImages = useNameImages();
   const sources = useMemo(() => {
     const firstPrinting = card && sortBySetPreference(printingsOf(card), (printing) => printing.value, setPreferences)[0];
     return playmatImageSources(
       playmatArtCropUrls(cardName, [cardProviderId, firstPrinting?.uuid]),
       playmatFullImageUrls(candidates, cardName, cardProviderId, !!preferred),
     );
-  }, [candidates, card, cardName, cardProviderId, preferred, setPreferences]);
+    // nameImages: the by-name art crop joins the list once its name resolves.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [candidates, card, cardName, cardProviderId, preferred, setPreferences, nameImages]);
   const { src, onError } = useImageCandidates(sources.urls);
   if (customArt) {
     return {

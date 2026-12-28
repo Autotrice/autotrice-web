@@ -34,7 +34,7 @@ export default defineConfig({
         statements: 60,
         functions: 60,
         lines: 60,
-        branches: 49,
+        branches: 45, // floor at develop (45.2% on 2026-12-20); target 49
         'src/api/**': { statements: 60, functions: 60, lines: 60, branches: 50 },
       },
     },

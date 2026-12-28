@@ -1,3 +1,5 @@
+import { settled, startScryfallClock, stopScryfallClock } from '../../__test-utils__/scryfallClock';
+
 import {
   clearScryfallDetailMemo,
   detailTargetKey,
@@ -10,59 +12,80 @@ import {
   type ScryfallDetail,
 } from './cardDetail';
 
+beforeEach(() => {
+  startScryfallClock();
+});
+
 afterEach(() => {
+  stopScryfallClock();
   clearScryfallDetailMemo();
   vi.unstubAllGlobals();
 });
 
+function collectionAnswer(missing: () => string[] = () => []) {
+  return async (url: string, init?: RequestInit) => {
+    if (!url.endsWith('/cards/collection')) {
+      return { ok: true, json: async () => ({ id: 'x', name: 'X' }) };
+    }
+    const names = (JSON.parse(String(init?.body)) as { identifiers: { name: string }[] }).identifiers.map(({ name }) => name);
+    return { ok: true, json: async () => ({ data: names.filter((name) => !missing().includes(name)).map((name) => ({ id: 'x', name })) }) };
+  };
+}
+
+function collectionBodies(fetchMock: { mock: { calls: unknown[][] } }): unknown[] {
+  return fetchMock.mock.calls
+    .filter(([url]) => url === 'https://api.scryfall.com/cards/collection')
+    .map(([, init]) => JSON.parse(String((init as RequestInit).body)));
+}
+
 describe('fetchScryfallDetail', () => {
   it('asks Scryfall once per card and asks again after a miss', async () => {
     let found = false;
-    const fetchMock = vi.fn(async (url: string) => (url.includes('Missing') && !found
-      ? { ok: false, json: async () => ({}) }
-      : { ok: true, json: async () => ({ id: 'x', name: 'X' }) }));
+    const fetchMock = vi.fn(collectionAnswer(() => (found ? [] : ['Missing'])));
     vi.stubGlobal('fetch', fetchMock);
 
-    const first = await fetchScryfallDetail(undefined, 'Sol Ring');
-    expect(await fetchScryfallDetail(undefined, 'sol ring')).toBe(first);
-    await fetchScryfallDetail('83a0f2eb-2f6d-4aaa-b7a9-ea06d5de7eca', 'Sol Ring');
-    await fetchScryfallDetail('83a0f2eb-2f6d-4aaa-b7a9-ea06d5de7eca', 'Sol Ring');
-    expect(await fetchScryfallDetail(undefined, 'Missing')).toBeNull();
+    const first = await settled(fetchScryfallDetail(undefined, 'Sol Ring'));
+    expect(await settled(fetchScryfallDetail(undefined, 'sol ring'))).toBe(first);
+    await settled(fetchScryfallDetail('83a0f2eb-2f6d-4aaa-b7a9-ea06d5de7eca', 'Sol Ring'));
+    await settled(fetchScryfallDetail('83a0f2eb-2f6d-4aaa-b7a9-ea06d5de7eca', 'Sol Ring'));
+    expect(await settled(fetchScryfallDetail(undefined, 'Missing'))).toBeNull();
     found = true;
-    expect(await fetchScryfallDetail(undefined, 'Missing')).not.toBeNull();
+    expect(await settled(fetchScryfallDetail(undefined, 'Missing'))).not.toBeNull();
 
     expect(fetchMock).toHaveBeenCalledTimes(4);
   });
 
-  it('fetches by id when known, else by exact name without a Token suffix', async () => {
-    const fetchMock = vi.fn(async (_url: string) => ({ ok: true, json: async () => ({ id: 'x', name: 'X' }) }));
+  it('fetches by id when known, else by name without a Token suffix in a collection call', async () => {
+    const fetchMock = vi.fn(collectionAnswer());
     vi.stubGlobal('fetch', fetchMock);
 
-    await fetchScryfallDetail('83a0f2eb-2f6d-4aaa-b7a9-ea06d5de7eca', 'Ignored');
-    await fetchScryfallDetail(undefined, 'Soldier Token');
+    await settled(fetchScryfallDetail('83a0f2eb-2f6d-4aaa-b7a9-ea06d5de7eca', 'Ignored'));
+    await settled(fetchScryfallDetail(undefined, 'Soldier Token'));
 
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
       'https://api.scryfall.com/cards/83a0f2eb-2f6d-4aaa-b7a9-ea06d5de7eca',
-      'https://api.scryfall.com/cards/named?exact=Soldier',
+      'https://api.scryfall.com/cards/collection',
     ]);
+    expect(collectionBodies(fetchMock)).toEqual([{ identifiers: [{ name: 'Soldier' }] }]);
   });
 
   it('fetches an art pack printing, which Scryfall cannot know, by name', async () => {
-    const fetchMock = vi.fn(async (_url: string) => ({ ok: true, json: async () => ({ id: 'x', name: 'Sol Ring' }) }));
+    const fetchMock = vi.fn(collectionAnswer());
     vi.stubGlobal('fetch', fetchMock);
 
-    await fetchScryfallDetail('osrs-sol-ring', 'Sol Ring');
+    await settled(fetchScryfallDetail('osrs-sol-ring', 'Sol Ring'));
 
-    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(['https://api.scryfall.com/cards/named?exact=Sol%20Ring']);
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(['https://api.scryfall.com/cards/collection']);
+    expect(collectionBodies(fetchMock)).toEqual([{ identifiers: [{ name: 'Sol Ring' }] }]);
   });
 
   it('uses subscriber-owned abort signals as the only request option', async () => {
-    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => ({ ok: true, json: async () => ({ id: 'x', name: 'X' }) }));
+    const fetchMock = vi.fn(collectionAnswer());
     vi.stubGlobal('fetch', fetchMock);
     const { signal } = new AbortController();
 
-    await fetchScryfallDetail('83a0f2eb-2f6d-4aaa-b7a9-ea06d5de7eca', 'Ignored', signal);
-    await fetchScryfallDetail(undefined, 'Fire // Ice');
+    await settled(fetchScryfallDetail('83a0f2eb-2f6d-4aaa-b7a9-ea06d5de7eca', 'Ignored', signal));
+    await settled(fetchScryfallDetail(undefined, 'Fire // Ice'));
 
     expect(fetchMock).toHaveBeenNthCalledWith(
       1,
@@ -71,25 +94,33 @@ describe('fetchScryfallDetail', () => {
     );
     expect(fetchMock).toHaveBeenNthCalledWith(
       2,
-      `https://api.scryfall.com/cards/named?exact=${encodeURIComponent('Fire // Ice')}`,
-      { signal: expect.any(AbortSignal) },
+      'https://api.scryfall.com/cards/collection',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifiers: [{ name: 'Fire // Ice' }] }),
+        signal: expect.any(AbortSignal),
+      },
     );
     expect(fetchMock.mock.calls[0][1]?.signal).not.toBe(signal);
   });
 
   it('returns null on an HTTP or network failure and rethrows an abort', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false })));
-    expect(await fetchScryfallDetail(undefined, 'X')).toBeNull();
+    expect(await settled(fetchScryfallDetail(undefined, 'X'))).toBeNull();
 
+    // Offline, so the scheduler gives up at once instead of pausing every later request.
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     vi.stubGlobal('fetch', vi.fn(async () => {
       throw new TypeError('offline');
     }));
-    expect(await fetchScryfallDetail(undefined, 'X')).toBeNull();
+    expect(await settled(fetchScryfallDetail(undefined, 'X'))).toBeNull();
+    onLine.mockRestore();
 
     vi.stubGlobal('fetch', vi.fn(async () => {
       throw Object.assign(new Error('aborted'), { name: 'AbortError' });
     }));
-    await expect(fetchScryfallDetail(undefined, 'X')).rejects.toMatchObject({ name: 'AbortError' });
+    await expect(settled(fetchScryfallDetail(undefined, 'X'))).rejects.toMatchObject({ name: 'AbortError' });
   });
 });
 

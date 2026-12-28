@@ -8,14 +8,14 @@ name: Release
 #   - libraries: detection signal is per-package CHANGELOG.md diff vs HEAD~1.
 #     Only `changeset version` writes those files, so a CHANGELOG change is the
 #     precise signal that the package was in the Version PR just merged.
-#   - app: every merge that touches app inputs cuts a new patch release. The
-#     version is derived, never committed: patch = commits since the last
-#     `prod-*` tag, on that tag's major.minor. Promoting to prod opens the next
-#     minor (promote.yml pushes `prod-<major>.<minor+1>.0`), which resets the
-#     patch counter.
+#   - app: every merge that touches app inputs cuts a beta pre-release
+#     `X.Y.Z-beta.N`. The version is derived, never committed: X.Y.Z is the
+#     next semantic version from the conventional commits since the last
+#     `prod-*` tag, N the commit count since it (scripts/release/semver.mjs).
+#     Promoting to prod (promote.yml) pushes `prod-X.Y.Z`.
 #
 # Runs after Web Tests because that is the workflow that runs on every main
-# push (CI is dispatch-only). No workflow_dispatch: recovery from a failed
+# push (CI runs on PRs into develop). No workflow_dispatch: recovery from a failed
 # publish is "Re-run all jobs" in the Actions UI.
 
 on:
@@ -195,37 +195,28 @@ jobs:
         with:
           cache: 'false'
 
+      # Derived version, nothing is committed (docs/releasing.md, #552): the
+      # next semantic version from the conventional commits since the last
+      # `prod-*` tag, as a beta pre-release `X.Y.Z-beta.N` (N = commits since
+      # that tag). Promote turns it into the prod release `X.Y.Z`.
+      - name: Compute release version
+        id: version
+        run: |
+          set -eu
+          node scripts/release/semver.mjs version --channel beta --json > version.out.json
+          VERSION="$(jq -r .version version.out.json)"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          jq -r '"App version `\(.version)` (last prod `\(.lastProd)`, \(.count) commits since, \(.level) bump)"' version.out.json >> "$GITHUB_STEP_SUMMARY"
+
       # VITE_SERVER_URL locks the hosted client to its game server; without it a
       # client served from its own domain looks for the server on that domain.
       - name: Build app
         env:
           VITE_SERVER_URL: ${{ vars.VITE_SERVER_URL }}
+          # prebuild.js writes it into build/version.json for the client to show.
+          AUTOTRICE_VERSION: ${{ steps.version.outputs.version }}
+          AUTOTRICE_CHANNEL: beta
         run: npm run -w @autotrice/web build
-
-      # Derived version, nothing is committed:
-      #   stage build  = <major>.<minor>.<patch> (major.minor of the last
-      #                  prod tag, patch = commits since it)
-      #   prod release = <major>.<minor+1>.0 (promote.yml)
-      - name: Compute release version
-        id: version
-        run: |
-          set -eu
-          LAST_PROD_TAG="$(git tag -l 'prod-*' | sort -V | tail -n 1)"
-          if [ -n "$LAST_PROD_TAG" ]; then
-            LAST_PROD="${LAST_PROD_TAG#prod-}"
-            PATCH="$(git rev-list --count "${LAST_PROD_TAG}..HEAD")"
-          else
-            # Before the first promotion the package version seeds the line, so
-            # the first prod release is its next minor.
-            LAST_PROD="$(node -p "require('./packages/webatrice/package.json').version")"
-            PATCH="$(git rev-list --count HEAD)"
-          fi
-          MAJOR="${LAST_PROD%%.*}"
-          REST="${LAST_PROD#*.}"
-          MINOR="${REST%%.*}"
-          VERSION="${MAJOR}.${MINOR}.${PATCH}"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "App version \`$VERSION\` (last prod \`$LAST_PROD\`, ${PATCH} commits since)" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Build release artifact
         id: meta

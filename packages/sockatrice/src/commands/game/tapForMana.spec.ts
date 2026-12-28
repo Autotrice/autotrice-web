@@ -182,6 +182,57 @@ describe('tapForMana', () => {
     getLastSendOpts().onError(raw.responseCode, raw, CommandFailure.Timeout);
     expect(results).toEqual([{ status: 'refused', reason: '', failure: CommandFailure.Timeout }]);
   });
+
+  it('reports a FunctionNotAllowed refusal as refused when the transport failed', () => {
+    const results = tapAndCapture({ cardId: 3 });
+    const raw = refusal(Response_ResponseCode.RespFunctionNotAllowed, 'no card script');
+    getLastSendOpts().onError(raw.responseCode, raw, CommandFailure.Timeout);
+    expect(results).toEqual([{ status: 'refused', reason: 'no card script', failure: CommandFailure.Timeout }]);
+  });
+
+  it('fills the done defaults when the server sent no amount', () => {
+    const results = tapAndCapture({ cardId: 3 });
+    getLastSendOpts().onSuccess(create(Response_TapForManaSchema));
+    expect(results).toEqual([{ status: 'done', amount: 0, restrictionNotTracked: false }]);
+  });
+
+  it('fills the needsChoice defaults when the server sent no amount', () => {
+    const results = tapAndCapture({ cardId: 3 });
+    // A plain object leaves the optional fields unset, unlike create() (which fills 0).
+    getLastSendOpts().onSuccess({ needsChoice: true, options: ['W'] });
+    expect(results).toEqual([{ status: 'needsChoice', abilityIndex: 0, options: ['W'], amount: 1 }]);
+  });
+
+  it('prefers the response granted ability key, then the request one', () => {
+    const fromRequest = tapAndCapture({ cardId: 3, abilityIndex: 2, abilityKey: 'granted:request' });
+    getLastSendOpts().onSuccess({ needsChoice: true, options: [] });
+    expect(fromRequest[0]).toMatchObject({ abilityKey: 'granted:request', abilityIndex: 2 });
+
+    const fromResponse = tapAndCapture({ cardId: 3, abilityKey: 'granted:request' });
+    getLastSendOpts().onSuccess({ needsChoice: true, options: [], abilityKey: 'granted:response' });
+    expect(fromResponse[0]).toMatchObject({ abilityKey: 'granted:response' });
+  });
+
+  it('falls back through the response, the request and 0 for a detailed option index', () => {
+    const fromResponse = tapAndCapture({ cardId: 3, abilityIndex: 2 });
+    getLastSendOpts().onSuccess({
+      needsChoice: true,
+      options: [],
+      abilityIndex: 1,
+      detailedOptions: [{ mana: 'G', abilityKey: 'granted:opt' }],
+    });
+    expect(fromResponse[0]).toMatchObject({
+      detailedOptions: [expect.objectContaining({ abilityIndex: 1, mana: 'G', amount: 1, abilityKey: 'granted:opt' })],
+    });
+
+    const fromRequest = tapAndCapture({ cardId: 3, abilityIndex: 2 });
+    getLastSendOpts().onSuccess({ needsChoice: true, options: [], detailedOptions: [{}] });
+    expect(fromRequest[0]).toMatchObject({ detailedOptions: [expect.objectContaining({ abilityIndex: 2 })] });
+
+    const fromZero = tapAndCapture({ cardId: 3 });
+    getLastSendOpts().onSuccess({ needsChoice: true, options: [], detailedOptions: [{}] });
+    expect(fromZero[0]).toMatchObject({ detailedOptions: [expect.objectContaining({ abilityIndex: 0 })] });
+  });
 });
 
 describe('undoMana', () => {

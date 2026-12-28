@@ -163,8 +163,3 @@ export function SeatCardScaleProvider({ scale, children }: { scale: number; chil
   const value = useMemo(() => ({ scale }), [scale]);
   return <CardScaleContext.Provider value={value}>{children}</CardScaleContext.Provider>;
 }
-
-export function useCardScaleStyle(): CSSProperties {
-  const { scale } = useCardScale();
-  return useMemo(() => cardScaleVars(scale), [scale]);
-}

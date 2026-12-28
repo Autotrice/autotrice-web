@@ -86,12 +86,22 @@ describe('CounterOverflow', () => {
     expect(button).toHaveAttribute('aria-expanded', 'false');
   });
 
-  it('closes on Escape', () => {
+  const escapeOn = (target: Element) => {
+    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    fireEvent(target, event);
+    return event;
+  };
+
+  it('closes on Escape while open, consuming the key only then', () => {
     render(<CounterOverflow hidden={2} counters={counters} />);
     const button = screen.getByRole('button');
     fireEvent.click(button);
-    fireEvent.keyDown(button, { key: 'Escape' });
+
+    expect(escapeOn(button).defaultPrevented).toBe(true);
     expect(button).toHaveAttribute('aria-expanded', 'false');
+
+    // Panel closed: a second Escape is not consumed.
+    expect(escapeOn(button).defaultPrevented).toBe(false);
   });
 
   it('stops pointer, click and key events from reaching the card', () => {

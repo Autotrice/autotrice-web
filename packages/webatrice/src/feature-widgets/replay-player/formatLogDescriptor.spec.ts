@@ -3,6 +3,7 @@ import ICU from 'i18next-icu';
 import { CardAttribute } from '@autotrice/sockatrice/generated';
 import type { LogDescriptor } from '@autotrice/data';
 import logText from './formatLogDescriptor.i18n.json';
+import costText from '../../utils/costWords.i18n.json';
 import phaseText from '../../utils/phaseLabels.i18n.json';
 import { phaseLabel } from '@app/utils';
 import { formatLogDescriptor } from './formatLogDescriptor';
@@ -29,6 +30,9 @@ const cases: [LogDescriptor, string][] = [
   [{ kind: 'counterSet', params: { actor, counterId: 0, counterName: 'life', value: 19, previousValue: 20 } },
     'Alice sets counter Life to 19 (-1).'],
   [{ kind: 'cardsDrawn', params: { actor, count: 2 } }, 'Alice draws 2 cards.'],
+  [{ kind: 'mulligan', params: { actor, number: 7 } }, 'Alice shuffles their deck and draws a new hand of 7 cards.'],
+  [{ kind: 'mulligan', params: { actor, number: 1 } }, 'Alice shuffles their deck and draws a new hand of 1 card.'],
+  [{ kind: 'mulligan', params: { actor, number: 0 } }, 'Alice shuffles their deck and draws a new hand.'],
   [{ kind: 'cardUndoneDraw', params: card }, 'Alice undoes their last draw (Bolt).'],
   [{ kind: 'undoDrawFailed', params: { actor } }, 'Alice failed to undo their last draw.'],
   [{ kind: 'cardResolved', params: { actor, cardName: 'Lightning Bolt' } }, 'Alice resolved Lightning Bolt'],
@@ -99,8 +103,10 @@ const cases: [LogDescriptor, string][] = [
   [{ kind: 'manaAdded', params: { actor, cardName: 'Forest', count: 1, reason: 'G' } }, 'Alice tapped Forest for mana: G'],
   [{ kind: 'cycled', params: { actor, cardName: 'Forest', count: 1 } }, 'Alice cycled Forest and drew a card.'],
   [{ kind: 'altCostPaid', params: { actor, cardName: 'Force', cost: 'PayLife<1>' } },
-    'Alice cast Force for its alternative cost (PayLife<1>).'],
+    'Alice cast Force for its alternative cost (Pay 1 life).'],
   [{ kind: 'altCostPaid', params: { actor, cardName: 'Force', cost: '' } }, 'Alice cast Force for its alternative cost.'],
+  [{ kind: 'resolveRefused', params: { actor, cardName: 'Bolt', reason: 'cannot pay Sac<1/CARDNAME>' } },
+    'Bolt wasn\'t resolved: cannot pay sacrifice Bolt'],
   [{ kind: 'manaRefused', params: { actor, cardName: 'Forest', reason: 'already tapped' } },
     'Forest wasn\'t tapped for mana: already tapped'],
   [{ kind: 'manaUndone', params: { actor, cardName: 'Forest' } }, 'Alice undid tapping Forest for mana.'],
@@ -173,15 +179,22 @@ const cases: [LogDescriptor, string][] = [
   [{ kind: 'phaseStop', params: { actor, phase: 3 } }, 'Alice has a stop set for the first main phase.'],
   [{ kind: 'offerGroupStopped', params: { actor, cardName: 'Soulherder', count: 2, remaining: 3, reason: 'a refusal' } },
     'Soulherder: 2 resolved, 3 still grouped (a refusal)'],
+  [{ kind: 'offersMerged', params: { actor, cardName: 'Watcher', merged: 2, remaining: 3 } },
+    'Merged 2 offers of Watcher (3 total).'],
   [{ kind: 'shortcutDone', params: { actor, cardName: 'Top', count: 4, reason: 'hit the limit' } },
     'Shortcut: Top ran 4 times: hit the limit (one undo takes the whole run back)'],
   [{ kind: 'shortcutRefused', params: { actor, reason: 'not your turn' } }, 'Shortcut refused: not your turn'],
+  [{ kind: 'cardDestroyed', params: { actor, cardName: '' } }, 'Alice destroys a card.'],
+  [{ kind: 'cardMoved', params: {
+    ...card, cardName: '', sourceOwner: actor, targetOwner: actor, startZone: 'deck', targetZone: 'hand',
+    position: 0, targetPosition: -1, sourceCount: 3, targetCount: 1, faceDown: false,
+  } }, 'Alice moves the top card of their library to their hand.'],
 ];
 
 async function translator() {
   const instance = i18next.createInstance().use(ICU);
   await instance.init({
-    lng: 'en', resources: { en: { translation: { ...logText, ...phaseText } } }, interpolation: { escapeValue: false },
+    lng: 'en', resources: { en: { translation: { ...logText, ...phaseText, ...costText } } }, interpolation: { escapeValue: false },
   });
   return instance;
 }
@@ -192,6 +205,35 @@ describe('translated game-log descriptors', () => {
     const result = formatLogDescriptor(descriptor, instance.t);
     expect(result.text).toBe(expected);
     expect(result.segments.map(segment => segment.text).join('')).toBe(expected);
+  });
+
+  it('highlights the card name in a merge line and uses the singular wording for one merged offer', async () => {
+    const instance = await translator();
+    const plural = formatLogDescriptor(
+      { kind: 'offersMerged', params: { actor, cardName: 'Watcher', merged: 2, remaining: 3 } }, instance.t);
+    expect(plural.text).toBe('Merged 2 offers of Watcher (3 total).');
+    expect(plural.segments.find((segment) => segment.kind === 'card')).toEqual({ kind: 'card', text: 'Watcher' });
+
+    const one = formatLogDescriptor(
+      { kind: 'offersMerged', params: { actor, cardName: 'Watcher', merged: 1, remaining: 3 } }, instance.t);
+    expect(one.text).toBe('Merged 1 offer of Watcher (3 total).');
+  });
+
+  it('words the hand size lines without a number when the server sent no limit', async () => {
+    const instance = await translator();
+    expect(formatLogDescriptor({ kind: 'handSizeExceeded', params: { actor, count: 9 } }, instance.t).text)
+      .toBe('Alice ends the turn with 9 cards in hand and must discard down.');
+    expect(formatLogDescriptor({ kind: 'handSizeKept', params: { actor, count: 9 } }, instance.t).text)
+      .toBe('Alice keeps 9 cards in hand.');
+    expect(formatLogDescriptor({ kind: 'handSizeExceeded', params: { actor, count: 2, limit: 0 } }, instance.t).text)
+      .toBe('Alice ends the turn with 2 cards in hand and must discard down to 0.');
+  });
+
+  it('highlights the mulligan actor and renders the count as a number segment', async () => {
+    const instance = await translator();
+    const result = formatLogDescriptor({ kind: 'mulligan', params: { actor, number: 7 } }, instance.t);
+    expect(result.segments.find((segment) => segment.kind === 'player')).toEqual({ kind: 'player', text: 'Alice' });
+    expect(result.segments.find((segment) => segment.kind === 'number')).toEqual({ kind: 'number', text: '7' });
   });
 
   it('shares every phase name with the phase track and translates unknown phases', async () => {

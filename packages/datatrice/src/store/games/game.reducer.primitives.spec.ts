@@ -436,6 +436,23 @@ describe('stackOrderChanged', () => {
     expect(result.games[1].stackOrder).toEqual(serverOrder);
   });
 
+  it('keeps who may resolve an entry besides its controller, and leaves it out when there is nobody', () => {
+    const state = makeState({ games: { 1: makeGameEntry({}) } });
+    const result = gamesReducer(state, Actions.stackOrderChanged({
+      gameId: 1,
+      stackOrder: [
+        { playerId: 1, cardId: 10, resolverPlayerId: 0 },
+        { playerId: 1, cardId: 11, resolverPlayerId: -1 },
+        { playerId: 1, cardId: 12 },
+      ],
+    }));
+    expect(result.games[1].stackOrder).toStrictEqual([
+      { playerId: 1, cardId: 10, resolverPlayerId: 0 },
+      { playerId: 1, cardId: 11 },
+      { playerId: 1, cardId: 12 },
+    ]);
+  });
+
   it('removes stackOrder when the server sends an empty list', () => {
     const state = makeState({ games: { 1: makeGameEntry({ stackOrder: serverOrder }) } });
     const result = gamesReducer(state, Actions.stackOrderChanged({ gameId: 1, stackOrder: [] }));
@@ -617,11 +634,26 @@ describe('cardFieldsUpdatedBulk', () => {
     expect(afterZone.byId[3]).not.toBe(beforeCards[3]);
   });
 
-  it('leaves phased-out permanents tapped on a bulk untap', () => {
+  it('untaps phased-out permanents on a bulk untap when card effects are not automated', () => {
     const state = stateWithCards([
       makeCard({ id: 1, tapped: true }),
       makeCard({ id: 2, tapped: true, phasedOut: true }),
     ]);
+    const result = gamesReducer(state, Actions.cardFieldsUpdatedBulk({
+      gameId: 1, playerId: 1, zoneName: 'table',
+      fields: { tapped: false },
+    }));
+    const zone = result.games[1].players[1].zones['table'];
+    expect(zone.byId[1].tapped).toBe(false);
+    expect(zone.byId[2].tapped).toBe(false);
+  });
+
+  it('leaves phased-out permanents tapped on a bulk untap when card effects are automated', () => {
+    const state = stateWithCards([
+      makeCard({ id: 1, tapped: true }),
+      makeCard({ id: 2, tapped: true, phasedOut: true }),
+    ]);
+    state.games[1].info.automateCardEffects = true;
     const result = gamesReducer(state, Actions.cardFieldsUpdatedBulk({
       gameId: 1, playerId: 1, zoneName: 'table',
       fields: { tapped: false },

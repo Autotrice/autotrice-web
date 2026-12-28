@@ -52,10 +52,6 @@ export const UNDERCITY_ROOM_EFFECT_KEYS: Record<UndercityRoomId, string> = {
 
 const ROOM_BY_ID = new Map<number, UndercityRoomSpec>(UNDERCITY_ROOMS.map((r) => [r.id, r]));
 
-export function roomSpecById(id: number | null | undefined): UndercityRoomSpec | undefined {
-  return id != null ? ROOM_BY_ID.get(id) : undefined;
-}
-
 export function isDungeonCommandCard(card: Pick<PlayerCardViewModel, 'name' | 'annotation'>): boolean {
   if (card.name === UNDERCITY_CARD_NAME) {
     return true;

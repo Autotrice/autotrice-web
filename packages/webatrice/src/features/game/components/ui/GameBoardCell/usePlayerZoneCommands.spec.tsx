@@ -1,14 +1,28 @@
 import { act } from '@testing-library/react';
 import { ZoneName } from '@autotrice/sockatrice';
 import { makeCard, makeZoneEntry } from '@autotrice/data/testing';
+import { testI18n } from '../../../../../__test-utils__/renderWithProviders';
+import libraryViewMessages from '../../../hooks/useLibraryViewFailure.i18n.json';
 import { renderSeatHook, type SeatGameSpec } from '../../../__test-utils__/seatFixtures';
 import { resolveBattlefieldDropX } from './useMoveCard';
 import { usePlayerZoneCommands } from './usePlayerZoneCommands';
 
+const hoisted = vi.hoisted(() => ({ pushToast: vi.fn() }));
+
+vi.mock('@app/components', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@app/components')>()),
+  usePushToast: () => hoisted.pushToast,
+}));
+
+testI18n.addResourceBundle('en-US', 'translation', libraryViewMessages, true, true);
+
 const SHOCK = makeCard({ id: 30, name: 'Shock' });
 const BOLT = makeCard({ id: 31, name: 'Bolt' });
 const TOKEN = makeCard({ id: 60, name: 'Goblin', x: 0, y: 0, destroyOnZoneChange: true });
-const OGRE = makeCard({ id: 61, name: 'Ogre', x: 0, y: 0, tapped: true, pt: '4/4', annotation: 'note', counterList: [] });
+const OGRE = makeCard({
+  id: 61, name: 'Ogre', x: 0, y: 0, tapped: true, pt: '4/4', annotation: 'note', counterList: [],
+  eotBuffs: '+2/+2', grantedKeywords: ['Flying'],
+});
 
 const SPEC: SeatGameSpec = {
   localPlayerId: 1,
@@ -82,7 +96,9 @@ describe('usePlayerZoneCommands — move', () => {
   it('resets battlefield state on the optimistic copy of a card leaving the table', () => {
     const { commands, zone } = renderZone();
     act(() => commands().move(move({ startZone: ZoneName.TABLE, cardsToMove: { card: [{ cardId: 61 }] } })));
-    expect(zone(1, ZoneName.GRAVE).byId[61]).toMatchObject({ tapped: false, pt: '', annotation: '', counterList: [] });
+    expect(zone(1, ZoneName.GRAVE).byId[61]).toMatchObject({
+      tapped: false, pt: '', annotation: '', counterList: [], eotBuffs: '', grantedKeywords: [],
+    });
   });
 
   it('keeps the annotation when the card leaves the table for the stack', () => {
@@ -218,5 +234,34 @@ describe('usePlayerZoneCommands — library and reveals', () => {
       { zoneName: ZoneName.DECK, start: 0, end: -1 },
       { zoneName: ZoneName.DECK, start: -3, end: -1 },
     ]);
+  });
+
+  it('dumps the library and reports a refused view as one error toast', () => {
+    const { commands, game } = renderZone();
+    commands().dumpLibrary();
+
+    expect(vi.mocked(game.dumpZone).mock.calls[0].slice(0, 2)).toEqual([
+      1,
+      { playerId: 1, zoneName: ZoneName.DECK, numberCards: -1, isReversed: false },
+    ]);
+    const onError = vi.mocked(game.dumpZone).mock.calls[0][2]!;
+    onError(99, {} as never);
+
+    expect(hoisted.pushToast).toHaveBeenCalledExactlyOnceWith(
+      'The library view could not be opened.',
+      { severity: 'error', sessionScoped: true },
+    );
+  });
+
+  it('shows no toast when the dump is not refused', () => {
+    const { commands, game } = renderZone();
+    commands().dumpLibrary({ numberCards: 3, isReversed: true });
+
+    expect(game.dumpZone).toHaveBeenCalledWith(
+      1,
+      { playerId: 1, zoneName: ZoneName.DECK, numberCards: 3, isReversed: true },
+      expect.any(Function),
+    );
+    expect(hoisted.pushToast).not.toHaveBeenCalled();
   });
 });

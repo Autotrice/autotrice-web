@@ -91,6 +91,7 @@ describe('registered sections', () => {
       SettingsSectionId.Chat,
       SettingsSectionId.Sound,
       SettingsSectionId.Shortcuts,
+      SettingsSectionId.About,
     ]);
   });
 });

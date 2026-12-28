@@ -2,7 +2,10 @@ import { ZoneName } from '@autotrice/sockatrice';
 import { createSelector, lruMemoize } from '@reduxjs/toolkit';
 import { dequal } from 'dequal';
 import { Enriched } from '../../types';
-import { ServerInfo_Card, ServerInfo_Combat, ServerInfo_Combat_Attack } from '@autotrice/sockatrice/generated';
+import { isFieldSet } from '@bufbuild/protobuf';
+import {
+  ServerInfo_Card, ServerInfo_Combat, ServerInfo_Combat_Attack, ServerInfo_PlayerPropertiesSchema,
+} from '@autotrice/sockatrice/generated';
 import { GamesState, IncomingReveal } from './game.interfaces';
 import { type Playmat, playmatFromParams } from './playmat';
 
@@ -14,7 +17,9 @@ const EMPTY_OBJECT = {} as Record<string, never>;
 const EMPTY_COMMANDER_RETURNS: Enriched.CommanderReturnOffer[] = [];
 const EMPTY_SAGA_SACRIFICES: Enriched.SagaSacrificeOffer[] = [];
 const EMPTY_PLAYER_IDS: readonly number[] = [];
+const EMPTY_PHASE_TRAIL: readonly { seq: number; phase: number }[] = [];
 const EMPTY_EFFECTS: readonly string[] = [];
+const EMPTY_RESOLVE_HISTORY: readonly Enriched.ResolveHistoryEntry[] = [];
 const EMPTY_STACK_ORDER: readonly Enriched.StackOrderRef[] = [];
 const EMPTY_LETHAL_ALERTS: readonly Enriched.LethalAlert[] = [];
 const EMPTY_GAME_END_EFFECTS: readonly Enriched.GameEndEffect[] = [];
@@ -174,6 +179,24 @@ function playmatOf(player: Enriched.PlayerEntry | undefined): Playmat | null {
   return params ? selectPlaymat(params) : null;
 }
 
+// turn_controller_id is optional and 0 is a valid seat, so only a field that is actually set counts.
+function turnControllerOf(game: Enriched.GameEntry, playerId: number): number | undefined {
+  const properties = game.players[playerId]?.properties;
+  return properties && isFieldSet(properties, ServerInfo_PlayerPropertiesSchema.field.turnControllerId)
+    ? properties.turnControllerId
+    : undefined;
+}
+
+// Who controls the turn of the seat the user is shown, when that is someone other than the user: it may then only chat,
+// concede and leave (CR 722). Undefined for spectators and judges, who the rule does not bind.
+export function viewedTurnControllerOf(game: Enriched.GameEntry): number | undefined {
+  if (game.spectator || game.judge) {
+    return undefined;
+  }
+  const controller = turnControllerOf(game, game.localPlayerId);
+  return controller === (game.ownPlayerId ?? game.localPlayerId) ? undefined : controller;
+}
+
 export const Selectors = {
   getGames: ({ games }: State): { [gameId: number]: Enriched.GameEntry } => games.games,
 
@@ -229,6 +252,37 @@ export const Selectors = {
 
   getLocalPlayerId: ({ games }: State, gameId: number): number | undefined =>
     games.games[gameId]?.localPlayerId,
+
+  // Admin test players (Autotrice/autotrice#2325): the user's own seat, whichever seat they act as.
+  getOwnPlayerId: ({ games }: State, gameId: number): number | undefined => {
+    const game = games.games[gameId];
+    return game ? game.ownPlayerId ?? game.localPlayerId : undefined;
+  },
+
+  // The test player the user acts as, or undefined while acting as their own seat or a seat whose turn they control.
+  getActingTestPlayerId: ({ games }: State, gameId: number): number | undefined => {
+    const game = games.games[gameId];
+    return game?.ownPlayerId !== undefined && turnControllerOf(game, game.localPlayerId) !== game.ownPlayerId
+      ? game.localPlayerId
+      : undefined;
+  },
+
+  // Turn control (CR 722): the player whose turn the user's own seat controls, if any.
+  getTurnControlledPlayerId: ({ games }: State, gameId: number): number | undefined => {
+    const game = games.games[gameId];
+    if (!game || game.spectator) {
+      return undefined;
+    }
+    const own = game.ownPlayerId ?? game.localPlayerId;
+    return Object.values(game.players)
+      .find((player) => player.properties.playerId !== own && turnControllerOf(game, player.properties.playerId) === own)
+      ?.properties.playerId;
+  },
+
+  getTurnControllerId: ({ games }: State, gameId: number): number | undefined => {
+    const game = games.games[gameId];
+    return game && viewedTurnControllerOf(game);
+  },
 
   getLocalPlayer: (state: State, gameId: number): Enriched.PlayerEntry | undefined => {
     const game = state.games.games[gameId];
@@ -303,6 +357,9 @@ export const Selectors = {
   getActivePhase: ({ games }: State, gameId: number): number | undefined =>
     games.games[gameId]?.activePhase,
 
+  getPhaseTrail: ({ games }: State, gameId: number): readonly { seq: number; phase: number }[] =>
+    games.games[gameId]?.phaseTrail ?? EMPTY_PHASE_TRAIL,
+
   getHostId: ({ games }: State, gameId: number): number | undefined =>
     games.games[gameId]?.hostId,
 
@@ -330,6 +387,10 @@ export const Selectors = {
   getLastResolve: ({ games }: State, gameId: number): Enriched.LastResolvedSpell | undefined =>
     games.games[gameId]?.lastResolve,
 
+  /** The server's undoable resolve history, oldest first (max 50). */
+  getResolveHistory: ({ games }: State, gameId: number): readonly Enriched.ResolveHistoryEntry[] =>
+    games.games[gameId]?.resolveHistory ?? EMPTY_RESOLVE_HISTORY,
+
   getPartialReminder: ({ games }: State, gameId: number): Enriched.PartialResolveReminder | undefined =>
     games.games[gameId]?.partialReminder,
 
@@ -352,6 +413,15 @@ export const Selectors = {
 
   getServerPrompt: ({ games }: State, gameId: number): Enriched.ServerPromptState | undefined =>
     games.games[gameId]?.serverPrompt,
+
+  getRewindRequest: ({ games }: State, gameId: number): Enriched.RewindRequestState | undefined =>
+    games.games[gameId]?.rewindRequest,
+
+  getRewindApproval: ({ games }: State, gameId: number): Enriched.RewindApprovalState | undefined =>
+    games.games[gameId]?.rewindApproval,
+
+  getRewindOutcome: ({ games }: State, gameId: number): Enriched.RewindOutcomeState | undefined =>
+    games.games[gameId]?.rewindOutcome,
 
   getPhaseStops: ({ games }: State, gameId: number): number =>
     games.games[gameId]?.phaseStops ?? 0,

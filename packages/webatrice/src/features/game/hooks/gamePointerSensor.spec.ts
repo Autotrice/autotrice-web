@@ -106,15 +106,15 @@ describe('GamePointerSensor', () => {
     const add = vi.spyOn(window, 'addEventListener');
     const remove = vi.spyOn(window, 'removeEventListener');
     start({ activationDistance: 4 });
-    const added = add.mock.calls.map(([type, listener]) => [type, listener]);
+    const added = add.mock.calls.map(([type, listener, options]) => [type, listener, options]);
     expect(added.map(([type]) => type)).toEqual(
       expect.arrayContaining(['pointermove', 'pointerup', 'pointercancel', 'keydown']),
     );
 
     window.dispatchEvent(pointer('pointerup', 100, 100));
 
-    for (const [type, listener] of added) {
-      expect(remove).toHaveBeenCalledWith(type, listener);
+    for (const [type, listener, options] of added) {
+      expect(remove).toHaveBeenCalledWith(...(options === undefined ? [type, listener] : [type, listener, options]));
     }
     vi.restoreAllMocks();
   });
@@ -156,6 +156,32 @@ describe('GamePointerSensor', () => {
       new GamePointerSensor(props);
       return props as unknown as Record<string, ReturnType<typeof vi.fn>>;
     }
+
+    function secondFinger() {
+      const event = pointer('pointerdown', 300, 300);
+      Object.defineProperty(event, 'pointerType', { value: 'touch' });
+      Object.defineProperty(event, 'pointerId', { value: 99 });
+      window.dispatchEvent(event);
+    }
+
+    it('a second finger makes it a pinch: the press is dropped before any drag starts', () => {
+      const props = startTouch({ activationDistance: 4 });
+      secondFinger();
+      window.dispatchEvent(pointer('pointermove', 160, 160));
+      expect(props.onStart).not.toHaveBeenCalled();
+      expect(props.onAbort).toHaveBeenCalledTimes(1);
+      expect(props.onCancel).toHaveBeenCalledTimes(1);
+    });
+
+    it('a second finger cancels a drag already under way, so nothing is dropped', () => {
+      const props = startTouch({ activationDistance: 4 });
+      window.dispatchEvent(pointer('pointermove', 100, 140));
+      expect(props.onStart).toHaveBeenCalledTimes(1);
+      secondFinger();
+      expect(props.onCancel).toHaveBeenCalledTimes(1);
+      window.dispatchEvent(pointer('pointerup', 100, 140));
+      expect(props.onEnd).not.toHaveBeenCalled();
+    });
 
     it('needs more than ten pixels of finger travel to start a seat drag, however small the mouse box is', () => {
       const props = startTouch({ activationDistance: 4 });

@@ -1,4 +1,4 @@
-import { useEffect, type RefObject } from 'react';
+import { useEffect, useRef, type RefObject } from 'react';
 
 import { LONG_PRESS_MS, TOUCH_SLOP_PX } from './touchGesture';
 
@@ -37,14 +37,40 @@ function swallowAfterHold(): void {
   window.addEventListener('pointerdown', stop, true);
 }
 
+export interface HoldPoint {
+  clientX: number;
+  clientY: number;
+  screenX: number;
+  screenY: number;
+}
+
+/**
+ * Opens what a right-click on `target` opens, as a finger's hold does: sends it a `contextmenu` at `point`, and eats
+ * the click from the lift and any late contextmenu the browser raises itself.
+ */
+export function openHoldContextMenu(target: Element, { clientX, clientY, screenX, screenY }: HoldPoint): void {
+  swallowAfterHold();
+  const menu = new MouseEvent('contextmenu', {
+    bubbles: true, cancelable: true, composed: true, view: window, button: 2, clientX, clientY, screenX, screenY,
+  });
+  sentByHold.add(menu);
+  target.dispatchEvent(menu);
+}
+
 /**
  * Press-and-hold as right-click inside `ref`, for touch screens: iPad Safari has no right-click and raises no
  * contextmenu on a long press. A finger that rests for LONG_PRESS_MS without moving past the touch slop sends a
  * `contextmenu` event to what it is on, at the finger, so every menu the board opens on right-click (cards, hand,
  * piles, stack, players) opens on a hold too. Where the browser raises its own contextmenu first (Android), that
- * one is used and none is added. Mouse presses and text fields are left alone.
+ * one is used and none is added. Mouse presses and text fields are left alone, and so is a press `skip` claims (the
+ * radial menu's touch gesture, which opens the context menu itself when the hold lifts without moving).
  */
-export function useTouchContextMenu(ref: RefObject<HTMLElement | null>): void {
+export function useTouchContextMenu(
+  ref: RefObject<HTMLElement | null>,
+  skip?: (event: PointerEvent) => boolean,
+): void {
+  const skipRef = useRef(skip);
+  skipRef.current = skip;
   useEffect(() => {
     const root = ref.current;
     if (!root) {
@@ -60,7 +86,9 @@ export function useTouchContextMenu(ref: RefObject<HTMLElement | null>): void {
     const down = (event: PointerEvent) => {
       clear();
       const target = event.target instanceof Element ? event.target : null;
-      if (event.pointerType !== 'touch' || !event.isPrimary || !target || target.closest(TEXT_FIELD)) {
+      if (
+        event.pointerType !== 'touch' || !event.isPrimary || !target || target.closest(TEXT_FIELD) || skipRef.current?.(event)
+      ) {
         return;
       }
       const { pointerId, clientX, clientY, screenX, screenY } = event;
@@ -69,12 +97,7 @@ export function useTouchContextMenu(ref: RefObject<HTMLElement | null>): void {
         if (!target.isConnected) {
           return;
         }
-        swallowAfterHold();
-        const menu = new MouseEvent('contextmenu', {
-          bubbles: true, cancelable: true, composed: true, view: window, button: 2, clientX, clientY, screenX, screenY,
-        });
-        sentByHold.add(menu);
-        target.dispatchEvent(menu);
+        openHoldContextMenu(target, { clientX, clientY, screenX, screenY });
       }, LONG_PRESS_MS);
       press = { pointerId, clientX, clientY, timer };
     };

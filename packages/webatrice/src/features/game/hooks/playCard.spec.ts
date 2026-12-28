@@ -122,6 +122,19 @@ describe('autoPlayCard — "Play all nonlands onto the stack"', () => {
   });
 });
 
+describe('autoPlayCard — basic land without card data (#2071)', () => {
+  it('plays an Island onto the battlefield, not the stack, when no card data is found', async () => {
+    vi.mocked(CardDTO.get).mockResolvedValue(undefined as never);
+    const { webClient, moveCard } = makeWebClient();
+
+    await expect(autoPlayCard({ ...baseArgs, card: { id: 7, name: 'Island' }, webClient, sourcePlayerId: 1, playToStack: true }))
+      .resolves.toBe(ZoneName.TABLE);
+
+    expect(moveCard).not.toHaveBeenCalledWith(1, expect.objectContaining({ targetZone: ZoneName.STACK }), undefined);
+  });
+
+});
+
 describe('playCardViaTableRow — row placement (card-database policy)', () => {
   it.each([
     ['0', false, ZoneName.TABLE, 2],

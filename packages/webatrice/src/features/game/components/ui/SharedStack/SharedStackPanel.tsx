@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useStore } from 'react-redux';
 import { useForkRef } from '@mui/material/utils';
 import { AlertTriangle, Check, GripHorizontal, Layers, Sparkles, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -7,10 +8,11 @@ import { games } from '@autotrice/data';
 import { ZoneName } from '@autotrice/sockatrice';
 import type { MoveCardParams } from '@autotrice/sockatrice/generated';
 import { lookupCard } from '@app/services';
-import { useAppSelector } from '@app/store';
+import { useAppSelector, type RootState } from '@app/store';
 import { usePreference } from '@app/hooks';
 import { cx } from '@app/utils';
 
+import { isTargetingStackLocked, useIsTargetingStackLocked } from '../../../hooks/boardInteractionMode';
 import {
   SEAT_DROP_PRIORITY,
   seatDragOwner,
@@ -21,29 +23,33 @@ import {
 import { useLocalIdentity } from '../../../hooks/useLocalIdentity';
 import { resolveCardTableRow } from '../../battlefield/Battlefield/cardPlacement';
 import { playCardMove } from '../../context-menus/CardContextMenu/handCardMenu.actions';
-import { stackMemberCount, summarizeStack, type StackSummaryItem } from '../../TurnBar/stackSummary';
+import { mayResolveForController, stackMemberCount, summarizeStack, type StackSummaryItem } from '../../TurnBar/stackSummary';
 import { useCardPreviewActions } from '../CardPreviewContext';
 import { isServerAbilityToken, useClientStackResolver } from '../ClientStackResolverContext';
 import { useCanActFor, useSetHoveredStackCardKey } from '../CardVisualStateContext';
 import { useStackCommands } from '../GameBoardCell/useCommanderCommands';
+import { useValidTargetsCommands } from '../GameBoardCell/useValidTargetsCommands';
+import { arrowTargetKey } from '../../../hooks/useArrowDrag';
+import { validTargetsAccepts, validTargetsFromResponse } from '../../../hooks/useValidTargets';
 import { useGameDialogsContext } from '../GameDialogsContext';
 import { useGameId } from '../GameIdContext';
 import { makeCardKey } from '../../../utils/CardRegistry/CardRegistryContext';
-import { useGameReadOnly } from '../GameReadOnlyContext';
+import { useGameActionsLocked } from '../GameReadOnlyContext';
 import { TOUCH_PAN_Y } from '../../../hooks/touchGesture';
 import { usePendingTargetContext } from '../PendingTargetContext';
 import { seatCardMetaFromLookup, type SeatCardMeta } from '../PlayerBoard/useSeatCardMetadata';
 import { CARD_CORNER_RADIUS } from '../SeatCard/cardSize';
-import { shownFaceName } from '../../context-menus/CardContextMenu/castFaces';
+import { metaForFace, shownFaceName } from '../../context-menus/CardContextMenu/castFaces';
 import Card from '../SeatCard/SeatCard';
 import { useActiveSeatDrag, useSeatDragSource, useSeatDropZone } from '../SeatDragContext';
 import { verticalPileDropIndex } from '../VerticalPile/verticalPile';
 import { GAME_FOCUS_RING } from '../focusRing';
 import { SELECTED_RING } from '../seatColors/seatColors';
 import { dragCastsToStack } from './castToStack';
+import { isResolveLocked, RESOLVE_LOCKED_CLASS, useIsResolveLocked } from './resolveLock';
 import StackTriggerList from './StackTriggerList';
-import { clampBatch, DEFAULT_BATCH, groupDescription, groupMemberCount, RESOLVE_ALL_COUNT } from './stackGroup';
-import { buildTriggerRows, type TriggerRow } from './stackTriggers';
+import { clampBatch, DEFAULT_BATCH, groupDescription, groupMemberCount, RESOLVE_ALL_COUNT, resolveOffer } from './stackGroup';
+import { buildTriggerRows, isTriggerOfferCard, type TriggerRow } from './stackTriggers';
 
 const NO_TARGETS: readonly string[] = [];
 const CARD_W = 148;
@@ -65,6 +71,9 @@ interface SharedStackCardProps {
   showTopBadge: boolean;
   isSelected: boolean;
   canAct: boolean;
+  /** May press Resolve: the controller, or the opponent the trigger is about. */
+  canResolve: boolean;
+  targetingLocked: boolean;
   meta: SeatCardMeta | undefined;
   ownerLabel: string;
   /** Names of what this stack object currently targets (its outgoing arrows). */
@@ -74,10 +83,7 @@ interface SharedStackCardProps {
   onDecline: (item: StackSummaryItem) => void;
 }
 
-/** A server-offered trigger: a stack object that is destroyed when it leaves the stack. */
-export function isStackTriggerOffer(card: { destroyOnZoneChange?: boolean; annotation?: string }): boolean {
-  return Boolean(card.destroyOnZoneChange && /^Trigger:/i.test(card.annotation ?? ''));
-}
+export const isStackTriggerOffer = isTriggerOfferCard;
 
 /**
  * A stack object that is not a real card and can be removed in one click: a server ability token, a
@@ -116,7 +122,8 @@ function isServerResolvedStackCard(
   if (isStackTriggerOffer(card) || isServerAbilityToken(card) || isAuraStackCard(meta, card.activeFace)) {
     return true;
   }
-  return !(meta && (meta.tableRow != null || meta.typeLine) && resolveCardTableRow(meta) !== 3);
+  const cast = metaForFace(meta, card.activeFace, card.name);
+  return !(cast && (cast.tableRow != null || cast.typeLine) && resolveCardTableRow(cast) !== 3);
 }
 
 function SharedStackCard({
@@ -126,6 +133,8 @@ function SharedStackCard({
   showTopBadge,
   isSelected,
   canAct,
+  canResolve,
+  targetingLocked,
   meta,
   ownerLabel,
   targets,
@@ -240,7 +249,7 @@ function SharedStackCard({
         }
       }}
       onDoubleClick={() => {
-        if (canAct && !pickingTarget) {
+        if (canResolve && !pickingTarget && !targetingLocked) {
           onResolve(item);
         }
       }}
@@ -394,18 +403,19 @@ function SharedStackCard({
 }
 
 /**
- * Where the stack panel (and its empty drop hint) sits until it is dragged: the bottom-right of the board, above
- * the action rail. The local seat holds the bottom row, so the panel covers the empty end of your own battlefield
- * instead of an opponent's seat, the seat tabs on a phone-sized board, or their zone buttons.
+ * Where the stack panel (and its empty drop hint) sits until it is dragged: the bottom-right of the board (the floating
+ * action rail is kept clear of it; on a phone it sits above the rail, see .action-rail in Game.css).
+ * The local seat holds the bottom row, so the panel covers the empty end of your own
+ * battlefield instead of an opponent's seat, the seat tabs on a phone-sized board, or their zone buttons.
  */
 /** The stack list's top padding (py-2), kept above the newest spell when the list scrolls to it. */
 const STACK_LIST_PAD_PX = 8;
-export const STACK_PANEL_ANCHOR = 'right-3 bottom-[calc(0.75rem+var(--action-rail-h,0px))]';
+export const STACK_PANEL_ANCHOR = 'right-3 bottom-3';
 /**
  * The panel's tallest: its top stops 12px below the board's middle, inside the bottom row of every layout (a
  * two-player board splits 50/50, the focus layout gives the bottom row 56%). The list inside scrolls past that.
  */
-export const STACK_PANEL_MAX_HEIGHT = 'max-h-[calc(50%-24px-var(--action-rail-h,0px))]';
+export const STACK_PANEL_MAX_HEIGHT = 'max-h-[calc(50%-24px)]';
 
 /**
  * Shared MTG stack display floating at the bottom-right of the game board. Shows all players'
@@ -415,12 +425,20 @@ export const STACK_PANEL_MAX_HEIGHT = 'max-h-[calc(50%-24px-var(--action-rail-h,
 export default function SharedStackPanel() {
   const { t } = useTranslation();
   const gameId = useGameId();
-  const readOnly = useGameReadOnly();
+  const readOnly = useGameActionsLocked();
+  const targetingLocked = useIsTargetingStackLocked(gameId);
+  const resolveLocked = useIsResolveLocked(gameId);
   const stackCommands = useStackCommands();
   const { tryResolveStackCard } = useClientStackResolver();
   const canActFor = useCanActFor();
   const activeSeatDrag = useActiveSeatDrag();
   const { localPlayerId, isSpectator, isJudge } = useLocalIdentity();
+  const store = useStore<RootState>();
+  const queryValidTargets = useValidTargetsCommands();
+  const { pending: pendingTarget, startArrow } = usePendingTargetContext();
+  const autoTargetOnCast = usePreference('autoTargetOnCast');
+  const orderedPickSeq = useRef(0);
+  const [queuedOrderedResolves, setQueuedOrderedResolves] = useState<Array<{ row: TriggerRow; stackEpoch: number }>>([]);
 
   const seated = useAppSelector((state) =>
     gameId != null ? games.Selectors.getSeatedPlayers(state, gameId) : undefined,
@@ -442,6 +460,17 @@ export default function SharedStackPanel() {
 
   const items = useMemo(() => summarizeStack(seated ?? [], stackOrder), [seated, stackOrder]);
   const memberCount = useMemo(() => stackMemberCount(items), [items]);
+  // An ordered resolve queued while picking targets is dropped if anything new went onto the stack meanwhile.
+  const stackEpochRef = useRef(0);
+  const seenStackKeysRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    const seen = seenStackKeysRef.current;
+    const next = new Set(items.map((item) => item.key));
+    if ([...next].some((key) => !seen.has(key))) {
+      stackEpochRef.current += 1;
+    }
+    seenStackKeysRef.current = next;
+  }, [items]);
   const [batch, setBatch] = useState(DEFAULT_BATCH);
   const [groupExpanded, setGroupExpanded] = useState(false);
   const playToStack = usePreference('playToStack');
@@ -471,6 +500,8 @@ export default function SharedStackPanel() {
     }
     return out;
   }, [players, t]);
+  // The server refuses an opponent's resolve, without a word, while anybody has a question to answer.
+  const questionOpen = useAppSelector((state) => gameId != null && games.Selectors.getServerPrompt(state, gameId) != null);
   const resolveRefusals = useAppSelector((state) =>
     gameId != null ? games.Selectors.getResolveRefusals(state, gameId) : undefined,
   );
@@ -493,6 +524,7 @@ export default function SharedStackPanel() {
   const panelRef = useRef<HTMLElement | null>(null);
   const dragOffsetRef = useRef<{ x: number; y: number } | null>(null);
   const mountedRef = useRef(true);
+  const resolveLookupsRef = useRef(new Set<string>());
 
   useEffect(() => {
     if (!draggingPanel) {
@@ -621,14 +653,42 @@ export default function SharedStackPanel() {
 
   const canActInGame = gameId != null && !readOnly && !isSpectator && started && !localConceded;
 
+  const resolvesForController = useCallback(
+    (item: StackSummaryItem) => automateCardEffects && mayResolveForController(item, localPlayerId),
+    [automateCardEffects, localPlayerId],
+  );
+  const canResolveItem = useCallback(
+    (item: StackSummaryItem) => canActFor(item.playerId) || resolvesForController(item),
+    [canActFor, resolvesForController],
+  );
+
   const resolveItem = useCallback(async (item: StackSummaryItem, count?: number) => {
-    if (gameId == null || !stackCommands || !canActInGame || !canActFor(item.playerId)) {
+    if (gameId == null || !stackCommands || !canActInGame || !canResolveItem(item)
+      || isTargetingStackLocked(gameId) || isResolveLocked(gameId)) {
+      return;
+    }
+    if (resolvesForController(item)) {
+      if (questionOpen) {
+        return;
+      }
+      stackCommands.resolveCard(item.cardId, count, resolveOffer(item.card, item.playerId));
       return;
     }
     let meta = metaByName.get(item.card.name);
     if (!meta && item.card.name) {
-      meta = seatCardMetaFromLookup(await lookupCard(item.card.name));
-      if (!mountedRef.current) {
+      // A second press during the lookup would send its own request once the lookup is done.
+      const lookupKey = `${item.key}:${count ?? 1}`;
+      if (resolveLookupsRef.current.has(lookupKey)) {
+        return;
+      }
+      resolveLookupsRef.current.add(lookupKey);
+      try {
+        meta = seatCardMetaFromLookup(await lookupCard(item.card.name));
+      } finally {
+        resolveLookupsRef.current.delete(lookupKey);
+      }
+      // Something new may have gone onto the stack during the lookup.
+      if (!mountedRef.current || isResolveLocked(gameId)) {
         return;
       }
     }
@@ -644,18 +704,24 @@ export default function SharedStackPanel() {
           name: item.card.name,
           scryfallId: item.card.scryfallId ?? '',
           annotation: item.card.annotation,
+          ...(item.card.activeFace ? { activeFace: item.card.activeFace } : {}),
         },
-        meta,
+        metaForFace(meta, item.card.activeFace, item.card.name),
       );
       if (handled) {
         return;
       }
     }
     if (automateCardEffects && isServerResolvedStackCard(item.card, meta) && !item.card.faceDown && judgeTargetId == null) {
-      stackCommands.resolveCard(item.cardId, count);
+      stackCommands.resolveCard(item.cardId, count, resolveOffer(item.card));
       return;
     }
-    const play = playCardMove(item.cardId, meta, { faceDown: Boolean(item.card.faceDown), fromStack: true });
+    const play = playCardMove(item.cardId, meta, {
+      faceDown: Boolean(item.card.faceDown),
+      fromStack: true,
+      activeFace: item.card.activeFace,
+      cardName: item.card.name,
+    });
     const cardEntry = typeof play.card === 'number'
       ? { cardId: play.card }
       : {
@@ -675,7 +741,10 @@ export default function SharedStackPanel() {
       isReversed: false,
     } as MoveCardParams;
     stackCommands.moveCard(params, judgeTargetId);
-  }, [gameId, stackCommands, tryResolveStackCard, canActInGame, canActFor, metaByName, isJudge, localPlayerId, automateCardEffects]);
+  }, [
+    gameId, stackCommands, tryResolveStackCard, canActInGame, canResolveItem, resolvesForController, metaByName, isJudge,
+    localPlayerId, automateCardEffects, questionOpen,
+  ]);
 
   const declineItem = useCallback((item: StackSummaryItem) => {
     if (gameId == null || !stackCommands || !canActInGame || !canActFor(item.playerId)) {
@@ -695,8 +764,102 @@ export default function SharedStackPanel() {
   }, [gameId, stackCommands, canActInGame, canActFor]);
 
   const resolveTriggerRow = useCallback((row: TriggerRow) => {
-    void resolveItem(row.item);
-  }, [resolveItem]);
+    if (gameId == null || localPlayerId == null || !autoTargetOnCast) {
+      void resolveItem(row.item);
+      return;
+    }
+    if (isTargetingStackLocked(gameId) || isResolveLocked(gameId) || pendingTarget != null) {
+      return;
+    }
+    const seq = ++orderedPickSeq.current;
+    const stackEpoch = stackEpochRef.current;
+    queryValidTargets(
+      gameId,
+      { cardId: row.cardId, zone: ZoneName.STACK },
+      (resp) => {
+        if (seq !== orderedPickSeq.current) {
+          return;
+        }
+        const state = store.getState();
+        const zone = games.Selectors.getZone(state, gameId, localPlayerId, ZoneName.STACK);
+        if (!zone || !zone.order.includes(row.cardId) || isResolveLocked(gameId) || isTargetingStackLocked(gameId)) {
+          return;
+        }
+        if (resp.status === 0) {
+          const targets = validTargetsFromResponse(resp);
+          if (targets) {
+            const slots = targets.slots && targets.slots.length > 0 ? targets.slots : [targets];
+            const hasAnyTargets = slots.some(
+              (s) => s.cardKeys.size + s.playerKeys.size + s.unknownCardKeys.size > 0,
+            );
+            if (slots.some((s) => s.maxTargets > 0) && hasAnyTargets) {
+              const existingTargets = Object.values(games.Selectors.getArrows(state, gameId, localPlayerId) ?? {})
+                .filter((arrow) => arrow.startPlayerId === localPlayerId
+                  && arrow.startZone === ZoneName.STACK && arrow.startCardId === row.cardId)
+                .length;
+              const required = slots.reduce((sum, slot) => sum + Math.max(0, slot.minTargets), 0);
+              if (existingTargets > 0 && existingTargets >= required) {
+                void resolveItem(row.item);
+                return;
+              }
+              if (stackEpochRef.current !== stackEpoch) {
+                return; // a new object arrived on the stack while the targets were being read
+              }
+              startArrow(
+                { playerId: localPlayerId, zone: ZoneName.STACK, cardId: row.cardId, name: row.cardName },
+                (target) => validTargetsAccepts(targets, arrowTargetKey(target)),
+                { min: targets.minTargets, max: targets.maxTargets },
+                targets,
+                {
+                  triggerOrdering: true,
+                  onComplete: () => {
+                    if (stackEpochRef.current !== stackEpoch) {
+                      return;
+                    }
+                    setQueuedOrderedResolves((prev) =>
+                      (prev.some((queued) => queued.row.cardId === row.cardId)
+                        ? prev
+                        : [...prev, { row, stackEpoch }]));
+                  },
+                },
+              );
+              return;
+            }
+          }
+        }
+        void resolveItem(row.item);
+      },
+      () => {
+        if (seq !== orderedPickSeq.current) {
+          return;
+        }
+        const state = store.getState();
+        const zone = games.Selectors.getZone(state, gameId, localPlayerId, ZoneName.STACK);
+        if (!zone || !zone.order.includes(row.cardId)) {
+          return;
+        }
+        void resolveItem(row.item);
+      },
+    );
+  }, [
+    gameId, localPlayerId, autoTargetOnCast, queryValidTargets, store, startArrow, resolveItem, pendingTarget,
+  ]);
+
+  // An ordered trigger whose targets were just picked resolves once Resolve opens again, unless the stack changed.
+  useEffect(() => {
+    if (queuedOrderedResolves.length === 0 || gameId == null || targetingLocked || resolveLocked) {
+      return;
+    }
+    const [next, ...rest] = queuedOrderedResolves;
+    setQueuedOrderedResolves(rest);
+    if (next.stackEpoch !== stackEpochRef.current) {
+      return;
+    }
+    const row = triggerRows.find((candidate) => candidate.cardId === next.row.cardId);
+    if (row) {
+      void resolveItem(row.item);
+    }
+  }, [queuedOrderedResolves, targetingLocked, resolveLocked, triggerRows, resolveItem, gameId]);
 
   if (gameId == null) {
     return null;
@@ -725,23 +888,46 @@ export default function SharedStackPanel() {
 
   const topItem = items[items.length - 1];
   const selectedItem = selectedKey ? items.find((i) => i.key === selectedKey) : undefined;
-  const activeTarget = selectedItem && canActFor(selectedItem.playerId) ? selectedItem : topItem;
-  const canResolveTarget = canActInGame && canActFor(activeTarget.playerId);
+  const activeTarget = selectedItem && canResolveItem(selectedItem) ? selectedItem : topItem;
+  const canResolveTarget = canActInGame && canResolveItem(activeTarget);
+  const activeForController = resolvesForController(activeTarget);
   const activeMeta = metaByName.get(activeTarget.card.name);
   const activeGroupCount = groupMemberCount(activeTarget.card);
+  // A trigger offer the local player owns can merge with their other offers of the same trigger, even when
+  // the token holds a single member. Ability offers never merge (server ability tokens carry the source name).
+  const activeCanMergeOffers = canResolveTarget && automateCardEffects
+    && activeTarget.playerId === localPlayerId
+    && isStackTriggerOffer(activeTarget.card)
+    && !isServerAbilityToken(activeTarget.card);
+  const activeHasGroupControls = canResolveTarget && automateCardEffects
+    && isStackTriggerOffer(activeTarget.card)
+    && activeGroupCount > 1;
   const activeIsRemovable = isRemovableStackItem(activeTarget.card);
   const activeIsAutomatedSpell = automateCardEffects
     && !activeTarget.card.faceDown
     && isServerResolvedStackCard(activeTarget.card, activeMeta);
-  const activeRefusal = automateCardEffects && activeTarget.playerId === localPlayerId
+  const activeRefusal = automateCardEffects && (activeTarget.playerId === localPlayerId || activeForController)
     ? resolveRefusals?.[activeTarget.cardId]
+    : undefined;
+  // aria-disabled, not disabled: the button keeps its focus through the short wait.
+  const waitsForAnswer = activeForController && questionOpen;
+  const resolveLockProps = resolveLocked || waitsForAnswer
+    ? { 'aria-disabled': true, title: t(waitsForAnswer ? 'SharedStack.resolveQuestionOpen' : 'SharedStack.resolveLocked') }
     : undefined;
   const ownerOf = (item: StackSummaryItem) =>
     item.playerName ?? t('GameLog.player.number', { id: item.playerId });
+  const resolveTitle = activeForController
+    ? t('SharedStack.resolveForTitle', { name: ownerOf(activeTarget), card: activeTarget.card.name })
+    : t('SharedStack.resolveTitle', { card: activeTarget.card.name });
 
   return (
     <>
-      <StackTriggerList rows={triggerRows} onResolve={resolveTriggerRow} onHandled={(row) => declineItem(row.item)} />
+      <StackTriggerList
+        rows={triggerRows}
+        resolveLocked={resolveLocked}
+        onResolve={resolveTriggerRow}
+        onHandled={(row) => declineItem(row.item)}
+      />
       <aside
         ref={panelRef}
         data-testid="shared-stack"
@@ -804,6 +990,8 @@ export default function SharedStackPanel() {
                 showTopBadge={isTop && items.length > 1}
                 isSelected={selectedItem?.key === item.key}
                 canAct={!readOnly && canActFor(item.playerId)}
+                canResolve={!readOnly && canResolveItem(item)}
+                targetingLocked={targetingLocked}
                 meta={metaByName.get(item.card.name)}
                 ownerLabel={ownerOf(item)}
                 targets={targetsByKey.get(item.key) ?? NO_TARGETS}
@@ -832,78 +1020,111 @@ export default function SharedStackPanel() {
                 <span>{activeRefusal.reason}</span>
               </div>
             )}
-            {canResolveTarget && automateCardEffects && isStackTriggerOffer(activeTarget.card) && activeGroupCount > 1 && (
+            {canResolveTarget && waitsForAnswer && (
+              <p role="status" data-testid="stack-resolve-question" className="mb-1.5 text-[11px] leading-snug text-text-secondary">
+                {t('SharedStack.resolveQuestionOpen')}
+              </p>
+            )}
+            {(activeCanMergeOffers || activeHasGroupControls) && (
               <div data-testid="stack-group-controls" className="mb-1.5 flex flex-col gap-1">
-                <button
-                  type="button"
-                  data-testid="stack-group-expand"
-                  aria-expanded={groupExpanded}
-                  onClick={() => setGroupExpanded((v) => !v)}
-                  className={cx(
-                    'flex h-6 w-full items-center justify-center rounded-ui-sm border border-border-subtle',
-                    'px-2 text-[11px] text-text-secondary hover:bg-bg-elevated board-motion transition-colors',
-                    GAME_FOCUS_RING,
-                  )}
-                >
-                  {groupExpanded ? t('SharedStack.groupCollapse') : t('SharedStack.groupExpand', { count: activeGroupCount })}
-                </button>
-                {groupExpanded && (
-                  <div
-                    data-testid="stack-group-detail"
-                    className="rounded-ui-sm border border-border-subtle bg-bg-elevated/60 px-1.5 py-1 text-[11px] text-text-muted"
-                  >
-                    <span className="block truncate font-semibold text-text-primary">{activeTarget.card.name}</span>
-                    <span className="block break-words">
-                      {t('SharedStack.groupDetail', {
-                        count: activeGroupCount,
-                        text: groupDescription(activeTarget.card.annotation),
-                      })}
-                    </span>
-                  </div>
+                {activeHasGroupControls && (
+                  <>
+                    <button
+                      type="button"
+                      data-testid="stack-group-expand"
+                      aria-expanded={groupExpanded}
+                      onClick={() => setGroupExpanded((v) => !v)}
+                      className={cx(
+                        'flex h-6 w-full items-center justify-center rounded-ui-sm border border-border-subtle',
+                        'px-2 text-[11px] text-text-secondary hover:bg-bg-elevated board-motion transition-colors',
+                        GAME_FOCUS_RING,
+                      )}
+                    >
+                      {groupExpanded ? t('SharedStack.groupCollapse') : t('SharedStack.groupExpand', { count: activeGroupCount })}
+                    </button>
+                    {groupExpanded && (
+                      <div
+                        data-testid="stack-group-detail"
+                        className="rounded-ui-sm border border-border-subtle bg-bg-elevated/60 px-1.5 py-1 text-[11px] text-text-muted"
+                      >
+                        <span className="block truncate font-semibold text-text-primary">{activeTarget.card.name}</span>
+                        <span className="block break-words">
+                          {t('SharedStack.groupDetail', {
+                            count: activeGroupCount,
+                            text: groupDescription(activeTarget.card.annotation),
+                          })}
+                        </span>
+                      </div>
+                    )}
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        data-testid="stack-group-resolve-n"
+                        disabled={targetingLocked}
+                        title={targetingLocked ? t('CardMenu.targetingLocked') : undefined}
+                        {...resolveLockProps}
+                        onClick={() => {
+                          void resolveItem(activeTarget, clampBatch(batch, activeGroupCount));
+                        }}
+                        className={cx(
+                          'h-6 flex-1 rounded-ui-sm border border-border-subtle px-1 text-[11px] font-medium text-text-primary',
+                          'hover:bg-bg-elevated disabled:cursor-not-allowed disabled:opacity-50',
+                          RESOLVE_LOCKED_CLASS,
+                          GAME_FOCUS_RING,
+                        )}
+                      >
+                        {t('SharedStack.resolveN', { count: clampBatch(batch, activeGroupCount) })}
+                      </button>
+                      <input
+                        type="number"
+                        data-testid="stack-group-batch"
+                        min={1}
+                        max={activeGroupCount}
+                        value={batch}
+                        aria-label={t('SharedStack.batchLabel')}
+                        onChange={(e) => setBatch(Number(e.target.value))}
+                        className="h-6 w-12 rounded-ui-sm border border-border-subtle bg-bg-base px-1 text-[11px] text-text-primary"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      data-testid="stack-group-resolve-all"
+                      disabled={targetingLocked}
+                      title={targetingLocked ? t('CardMenu.targetingLocked') : undefined}
+                      {...resolveLockProps}
+                      onClick={() => {
+                        void resolveItem(activeTarget, RESOLVE_ALL_COUNT);
+                      }}
+                      className={cx(
+                        'h-6 w-full rounded-ui-sm border border-accent/60 px-1 text-[11px] font-medium text-accent',
+                        'hover:bg-bg-elevated disabled:cursor-not-allowed disabled:opacity-50',
+                        RESOLVE_LOCKED_CLASS,
+                        GAME_FOCUS_RING,
+                      )}
+                    >
+                      {t('SharedStack.resolveAll', { count: activeGroupCount })}
+                    </button>
+                  </>
                 )}
-                <div className="flex items-center gap-1">
+                {activeCanMergeOffers && (
                   <button
                     type="button"
-                    data-testid="stack-group-resolve-n"
-                    onClick={() => {
-                      void resolveItem(activeTarget, clampBatch(batch, activeGroupCount));
-                    }}
+                    data-testid="stack-group-merge"
+                    onClick={() => stackCommands?.mergeOffers(activeTarget.cardId)}
+                    aria-label={t('SharedStack.mergeOffersTitle')}
+                    title={t('SharedStack.mergeOffersTitle')}
                     className={cx(
-                      'h-6 flex-1 rounded-ui-sm border border-border-subtle px-1 text-[11px] font-medium text-text-primary',
-                      'hover:bg-bg-elevated',
+                      'flex h-6 w-full items-center justify-center rounded-ui-sm border border-border-subtle',
+                      'px-2 text-[11px] text-text-secondary hover:bg-bg-elevated board-motion transition-colors',
                       GAME_FOCUS_RING,
                     )}
                   >
-                    {t('SharedStack.resolveN', { count: clampBatch(batch, activeGroupCount) })}
+                    {t('SharedStack.mergeOffers')}
                   </button>
-                  <input
-                    type="number"
-                    data-testid="stack-group-batch"
-                    min={1}
-                    max={activeGroupCount}
-                    value={batch}
-                    aria-label={t('SharedStack.batchLabel')}
-                    onChange={(e) => setBatch(Number(e.target.value))}
-                    className="h-6 w-12 rounded-ui-sm border border-border-subtle bg-bg-base px-1 text-[11px] text-text-primary"
-                  />
-                </div>
-                <button
-                  type="button"
-                  data-testid="stack-group-resolve-all"
-                  onClick={() => {
-                    void resolveItem(activeTarget, RESOLVE_ALL_COUNT);
-                  }}
-                  className={cx(
-                    'h-6 w-full rounded-ui-sm border border-accent/60 px-1 text-[11px] font-medium text-accent',
-                    'hover:bg-bg-elevated',
-                    GAME_FOCUS_RING,
-                  )}
-                >
-                  {t('SharedStack.resolveAll', { count: activeGroupCount })}
-                </button>
+                )}
               </div>
             )}
-            {canResolveTarget && activeIsRemovable && (
+            {canResolveTarget && activeIsRemovable && canActFor(activeTarget.playerId) && (
               <button
                 type="button"
                 data-testid="stack-decline"
@@ -924,14 +1145,18 @@ export default function SharedStackPanel() {
               <button
                 type="button"
                 data-testid="stack-resolve"
+                disabled={targetingLocked}
                 onClick={() => {
                   void resolveItem(activeTarget);
                 }}
-                aria-label={t('SharedStack.resolveTitle', { card: activeTarget.card.name })}
-                title={t('SharedStack.resolveTitle', { card: activeTarget.card.name })}
+                aria-label={resolveTitle}
+                title={targetingLocked ? t('CardMenu.targetingLocked') : resolveTitle}
+                {...resolveLockProps}
                 className={cx(
                   'flex h-8 w-full items-center justify-center gap-1.5 rounded-ui-sm bg-accent px-2.5',
                   'text-[12px] font-semibold text-bg-base shadow-sm hover:bg-accent/90 board-motion transition-colors',
+                  'disabled:cursor-not-allowed disabled:opacity-50',
+                  RESOLVE_LOCKED_CLASS,
                   GAME_FOCUS_RING,
                 )}
               >
@@ -941,9 +1166,11 @@ export default function SharedStackPanel() {
                 <span className="truncate">
                   {activeGroupCount > 1
                     ? t('SharedStack.resolveOne')
-                    : items.length > 1
-                      ? t('SharedStack.resolveTitle', { card: activeTarget.card.name })
-                      : t('SharedStack.resolve')}
+                    : activeForController
+                      ? t('SharedStack.resolveFor', { name: ownerOf(activeTarget) })
+                      : items.length > 1
+                        ? resolveTitle
+                        : t('SharedStack.resolve')}
                 </span>
               </button>
             ) : (

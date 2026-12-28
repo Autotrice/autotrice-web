@@ -3,6 +3,8 @@
 export interface LookupResult {
   pinnedPrintingId?: string;
   fetchedAt?: number;
+  /** Row came from the bulk Oracle Cards import; fresh for 7 days instead of 24 hours. */
+  fromCatalog?: boolean;
   found: boolean;
   source: 'dexie' | 'scryfall' | 'dexie+scryfall' | 'unknown';
   name: string;

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 
 import { cx } from '@app/utils';
 
@@ -13,6 +13,10 @@ export interface PromptCardProps {
   footer?: ReactNode;
   testId?: string;
   className?: string;
+  /** The dialog element, for a caller that moves focus to it. */
+  panelRef?: Ref<HTMLDivElement>;
+  /** Let script move focus to the dialog (tabIndex -1, no focus ring). Off for the docked decisions. */
+  focusable?: boolean;
 }
 
 /**
@@ -29,17 +33,22 @@ export default function PromptCard({
   footer,
   testId,
   className,
+  panelRef,
+  focusable = false,
 }: PromptCardProps) {
   const label = ariaLabel ?? (typeof title === 'string' ? title : undefined);
   return (
     <div
+      ref={panelRef}
       role="dialog"
+      tabIndex={focusable ? -1 : undefined}
       aria-label={label}
       data-testid={testId}
       onMouseDown={(e) => e.stopPropagation()}
       className={cx(
         'pointer-events-auto flex max-h-[min(70vh,calc(100dvh-8rem))] w-full min-w-0 flex-col overflow-hidden',
         'rounded-lg border border-border-subtle bg-bg-surface/95 text-text-primary shadow-glow backdrop-blur-sm',
+        focusable && 'focus:outline-none',
         className,
       )}
     >

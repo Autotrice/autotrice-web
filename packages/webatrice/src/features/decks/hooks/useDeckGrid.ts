@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { useArtPacks } from '@app/hooks';
+import { useArtPacks, useNameImages } from '@app/hooks';
 import { toBcp47 } from '@app/utils';
 
 import {
@@ -63,9 +63,12 @@ export function useDeckGrid(decks: readonly FlatDeck[], summaries: ReadonlyMap<n
   // The art-pack index loads after the first render: rebuild the tiles when it arrives, or a deck pinned to a pack
   // printing keeps Scryfall's art for that card name.
   const artPacks = useArtPacks();
+  const nameImages = useNameImages();
   const views = useMemo(
     () => decks.map((deck) => deckTileView(deck, summaries.get(deck.id), artPacks)),
-    [decks, summaries, artPacks],
+    // nameImages: a banner card known only by name draws once its name resolves.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [decks, summaries, artPacks, nameImages],
   );
   const options = useMemo(() => deckFilterOptions(views, filters), [views, filters]);
   const locale = toBcp47(i18n.language);

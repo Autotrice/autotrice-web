@@ -9,12 +9,15 @@ import { MARQUEE_BORDER, MARQUEE_FILL } from '../../components/ui/seatColors/sea
 import { onTouchTap } from '../../hooks/touchGesture';
 import { useMarquee } from '../../hooks/useMarquee';
 import { useCardCatalogMeta } from '../shared/useCardCatalogMeta';
-import { clampPanelSize, useFloatingPanelGeometry } from '../shared/useFloatingPanelGeometry';
+import { PanelResizeHandle } from '../shared/PanelResizeHandle';
+import { cardPanelWidth, useFloatingPanelGeometry } from '../shared/useFloatingPanelGeometry';
 import { useZoneViewPreferences } from '../shared/useZoneViewPreferences';
 import { ZoneCardCell } from '../shared/ZoneCardCell';
-import { ZoneCardGroups } from '../shared/ZoneCardGroups';
+import { ZoneCardGroups, zoneCardColumns, zoneCardGapPx } from '../shared/ZoneCardGroups';
 import { PileViewToggle, ZoneViewSortControls } from '../shared/ZoneViewControls';
 import { readShuffleOnClose, writeShuffleOnClose } from '../shared/zoneViewPreferences';
+import { SEAT_DRAG_THRESHOLD_PX } from '../../components/ui/SeatDragContext';
+import { applySelectionClick, isSelectAllKey } from '../../utils/selection';
 import { GAME_FOCUS_RING } from '../../components/ui/focusRing';
 import { cardLabel } from '../../components/ui/SeatCard/cardLabel';
 import { useCardFocus } from '../../components/ui/SeatCard/useCardFocus';
@@ -33,8 +36,22 @@ type HandCard = {
 
 const STORAGE_KEY = 'webatrice.searchLibrary';
 
+/**
+ * Where a zone view's resized size and dragged position are stored, per zone kind: the library keeps the key it
+ * always had, the others get their own (#629). Its group, sort and pile choices stay shared under STORAGE_KEY.
+ */
+export function zoneViewStorageKey(zone: string | undefined): string {
+  return zone == null || zone === '' || zone === 'deck' ? STORAGE_KEY : `${STORAGE_KEY}.${zone}`;
+}
+
 const MIN_SIZE = { w: 400, h: 300 };
+const CARD_VIEW_CARD_WIDTH_REM = 9;
 const CARD_VIEW_CARD_HEIGHT_REM = 12.6;
+/** Narrowest the view opens (at a 16px root font), so the header's toggles and the search and sort row fit. */
+const FIT_MIN_W = 640;
+/** The content's p-4 on both sides, the panel's border and a scrollbar's room. */
+const CONTENT_CHROME_PX = 32 + 2 + 16;
+const CONTENT_PADDING_Y_PX = 32;
 
 function measureCardView(dialog: HTMLElement, content: HTMLElement): { chrome: number; area: number; cardHeightPx: number } {
   const style = window.getComputedStyle(content);
@@ -81,7 +98,7 @@ type Props = {
   ) => void;
   onCardActivate?: (card: HandCard, element: HTMLElement) => void;
   /** Double-click on a card; the dialog wires it to "double-click to play" when that preference is on. */
-  onCardDoubleClick?: (card: HandCard) => void;
+  onCardDoubleClick?: (card: HandCard, at: { x: number; y: number }, scope: ZoneViewCardScope) => void;
   onCardMove?: (card: HandCard) => void;
   onEscapeCancel?: () => boolean;
   /** IDs of library cards currently being dragged by the parent. Those
@@ -99,6 +116,8 @@ type Props = {
   cardOwner?: { playerId: number; zone: string };
   /** Ids of the cards the local player may play now (server play_state); shown as a leading group. */
   playableIds?: ReadonlySet<string>;
+  /** True while an arrow target pick is active; off-board casts are locked while viewing and targeting stay open. */
+  targetingLocked?: boolean;
 };
 
 export default function ZoneViewPanel({
@@ -118,6 +137,7 @@ export default function ZoneViewPanel({
   onSelectedIdsChange,
   cardOwner,
   playableIds,
+  targetingLocked,
 }: Props) {
   const [query, setQuery] = useState('');
   // On a touch screen focusing the search box raises the on-screen keyboard over the cards, so it is only
@@ -139,20 +159,32 @@ export default function ZoneViewPanel({
 
   const contentRef = useRef<HTMLDivElement>(null);
   const cardsRef = useRef<HTMLDivElement>(null);
-  const { panelRef: dialogRef, panelStyle, dragging, onHeaderPointerDown } = useFloatingPanelGeometry({
-    storageKey: STORAGE_KEY,
+  // The groups as last rendered, for the opening width (the layout effect that reads them runs after render).
+  const fitGroupSizesRef = useRef<number[]>([]);
+  const fitPileRef = useRef(false);
+  const {
+    panelRef: dialogRef, panelStyle, dragging, onHeaderPointerDown, fitting, pinPosition,
+  } = useFloatingPanelGeometry({
+    storageKey: zoneViewStorageKey(cardOwner?.zone),
     minSize: MIN_SIZE,
-    initialSize: (el) => {
-      if (!contentRef.current) {
-        return;
-      }
-      const { chrome, cardHeightPx } = measureCardView(el, contentRef.current);
-      const cardsHeight = cardsRef.current?.scrollHeight ?? 0;
-      const rowsHeight = cardViewRowsHeight(cardViewInitialRowsMax, cardHeightPx);
-      const height = chrome + (cardsHeight > 0 ? Math.min(rowsHeight, cardsHeight) : rowsHeight);
-      el.style.height = `${Math.round(clampPanelSize({ w: el.getBoundingClientRect().width, h: height }, MIN_SIZE).h)}px`;
+    // Opens wide enough for its piles or its longest row and as tall as its cards (up to the initial rows
+    // preference and 85vh), instead of always 1100px by the full window height (#629).
+    initialSize: {
+      fitWidth: () => {
+        const rootPx = parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16;
+        const cardWidthPx = CARD_VIEW_CARD_WIDTH_REM * rootPx;
+        return cardPanelWidth({
+          columns: zoneCardColumns(fitGroupSizesRef.current, fitPileRef.current),
+          cardWidthPx,
+          gapPx: zoneCardGapPx(fitPileRef.current),
+          chromePx: CONTENT_CHROME_PX,
+          minW: FIT_MIN_W,
+        });
+      },
     },
   });
+  const rootFontPx = parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16;
+  const initialRowsHeight = cardViewRowsHeight(cardViewInitialRowsMax, CARD_VIEW_CARD_HEIGHT_REM * rootFontPx);
 
   const { t } = useTranslation();
   const titleId = useId();
@@ -273,10 +305,27 @@ export default function ZoneViewPanel({
   const totalShown = groups.reduce((n, g) => n + g.cards.length, 0);
   const shownIds = groups.flatMap((g) => g.cards.map((c) => c.handCard.id));
   const pile = pileView && groupBy !== 'none';
+  fitGroupSizesRef.current = groups.map((g) => g.cards.length);
+  fitPileRef.current = pile;
   const scopeOf = (cardId: string): ZoneViewCardScope => ({
     shownIds,
     columnIds: groups.find((g) => g.cards.some((c) => c.handCard.id === cardId))?.cards.map((c) => c.handCard.id) ?? [],
   });
+  const anchorRef = useRef<string | null>(null);
+  const pressStartRef = useRef<{ x: number; y: number } | null>(null);
+  const clickCard = (e: React.MouseEvent<HTMLElement>, cardId: string) => {
+    const start = pressStartRef.current;
+    pressStartRef.current = null;
+    if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > SEAT_DRAG_THRESHOLD_PX) {
+      return;
+    }
+    const result = applySelectionClick(shownIds, selectedIds, anchorRef.current, cardId, {
+      shift: e.shiftKey,
+      toggle: e.ctrlKey || e.metaKey,
+    });
+    anchorRef.current = result.anchor;
+    onSelectedIdsChange(result.ids);
+  };
   const { cardProps } = useCardFocus<HandCard>({
     zone: cardOwner?.zone ?? '',
     cards: groups.flatMap((g) => g.cards.map((c) => c.handCard)),
@@ -304,8 +353,21 @@ export default function ZoneViewPanel({
     >
       <div
         {...dialogFocusProps}
+        onKeyDown={(e) => {
+          if (isSelectAllKey(e)) {
+            // Never the board's select-all behind a view, even when this one is read only.
+            e.preventDefault();
+            e.stopPropagation();
+            if (onCardPointerDown) {
+              onSelectedIdsChange(new Set(shownIds));
+            }
+            return;
+          }
+          dialogFocusProps.onKeyDown(e);
+        }}
         role="dialog"
         aria-labelledby={titleId}
+        data-targeting-locked={targetingLocked ? 'true' : undefined}
         ref={(el) => {
           dialogRef.current = el;
           setRef(dropRef, el);
@@ -313,8 +375,8 @@ export default function ZoneViewPanel({
         }}
         className={[
           'bg-bg-surface border border-border-subtle rounded-lg',
-          'shadow-glow w-[min(1100px,95vw)] h-[min(85vh,900px)]',
-          'max-w-screen max-h-screen flex flex-col pointer-events-auto resize overflow-hidden',
+          'shadow-glow w-[min(1100px,95vw)]',
+          'relative max-w-screen max-h-screen flex flex-col pointer-events-auto resize overflow-hidden',
         ].join(' ')}
         // Override the shared card-size CSS variables so every card
         // inside the dialog renders bigger than in the play area.
@@ -418,9 +480,12 @@ export default function ZoneViewPanel({
           ref={contentRef}
           onPointerDown={onContentPointerDown}
           className="flex-1 min-h-0 overflow-auto p-4 relative"
+          // Fitting its content, the cards area grows with them up to the initial rows preference; once resized or
+          // expanded, it fills the panel.
+          style={fitting ? { flexBasis: 'auto', maxHeight: initialRowsHeight + CONTENT_PADDING_Y_PX } : undefined}
         >
           {totalShown === 0 ? (
-            <div className="h-full flex items-center justify-center text-text-muted text-sm">
+            <div className="h-full min-h-16 flex items-center justify-center text-text-muted text-sm">
               {t('ZoneViewPanel.noMatch')}
             </div>
           ) : (
@@ -438,8 +503,14 @@ export default function ZoneViewPanel({
                   className="shrink-0"
                   selected={selectedIds.has(c.handCard.id)}
                   hidden={draggingCardIds?.has(c.handCard.id)}
-                  onPointerDown={onCardPointerDown && ((e) => onCardPointerDown(e, c.handCard))}
-                  onDoubleClick={onCardDoubleClick && (() => onCardDoubleClick(c.handCard))}
+                  onPointerDown={onCardPointerDown && ((e) => {
+                    pressStartRef.current = { x: e.clientX, y: e.clientY };
+                    onCardPointerDown(e, c.handCard);
+                  })}
+                  onClick={onCardPointerDown && ((e) => clickCard(e, c.handCard.id))}
+                  onDoubleClick={onCardDoubleClick && ((e) => {
+                    onCardDoubleClick(c.handCard, { x: e.clientX, y: e.clientY }, scopeOf(c.handCard.id));
+                  })}
                   onContextMenu={onCardContextMenu && ((e) => {
                     onCardContextMenu({ x: e.clientX, y: e.clientY }, c.handCard, scopeOf(c.handCard.id));
                   })}
@@ -449,6 +520,7 @@ export default function ZoneViewPanel({
             />
           )}
         </div>
+        <PanelResizeHandle panelRef={dialogRef} minSize={MIN_SIZE} onResizeStart={pinPosition} />
       </div>
 
       {/* Marquee rectangle for in-dialog selection. Fixed position so it

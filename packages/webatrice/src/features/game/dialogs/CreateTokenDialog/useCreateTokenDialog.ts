@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useCardOverride, usePreference } from '@app/hooks';
 import { TokenDTO, dexieService } from '@app/services';
 
+import { MAX_TOKEN_COUNT } from '../../hooks/dialogs/seatPrompts';
 import type { CreateTokenSubmit } from './CreateTokenDialog';
 
 export type ChooserScope = 'all' | 'deck';
@@ -16,6 +17,7 @@ export interface CreateTokenDialogState {
   annotation: string;
   destroyOnZoneChange: boolean;
   faceDown: boolean;
+  count: number;
   error: string | null;
 
   scope: ChooserScope;
@@ -35,6 +37,7 @@ export interface CreateTokenDialogState {
   setAnnotation: (value: string) => void;
   setDestroyOnZoneChange: (value: boolean) => void;
   setFaceDown: (value: boolean) => void;
+  setCount: (value: number) => void;
   handleSubmit: (e?: React.FormEvent<HTMLFormElement>) => void;
 }
 
@@ -47,6 +50,15 @@ export const MAX_NAME_LEN = 255;
 export const MAX_PT_LEN = 255;
 export const MAX_TYPES_LEN = 255;
 export const MAX_ANNOTATION_LEN = 255;
+// Shared with the Repeat token prompt; kept under the server's flood limit (see seatPrompts.ts, #645).
+export { MAX_TOKEN_COUNT };
+
+export function clampTokenCount(value: number): number {
+  if (!Number.isFinite(value)) {
+    return 1;
+  }
+  return Math.min(Math.max(Math.trunc(value), 1), MAX_TOKEN_COUNT);
+}
 
 export interface UseCreateTokenDialogArgs {
   isOpen: boolean;
@@ -92,6 +104,7 @@ export function useCreateTokenDialog({
   const [annotation, setAnnotation] = useState('');
   const [destroyOnZoneChange, setDestroyOnZoneChange] = useState(true);
   const [faceDown, setFaceDown] = useState(false);
+  const [count, setCountState] = useState(1);
   const [error, setError] = useState<string | null>(null);
 
   const [scope, setScope] = useState<ChooserScope>(predefinedTokenNames?.length ? 'deck' : 'all');
@@ -109,6 +122,7 @@ export function useCreateTokenDialog({
       setAnnotation(initial?.annotation ?? '');
       setDestroyOnZoneChange(initial?.destroyOnZoneChange ?? true);
       setFaceDown(initial?.faceDown ?? false);
+      setCountState(1);
       setError(null);
       setSearch('');
       setSelectedTokenName(null);
@@ -176,6 +190,8 @@ export function useCreateTokenDialog({
     }
   };
 
+  const setCount = (value: number) => setCountState(clampTokenCount(value));
+
   const handleSubmit = (e?: React.FormEvent<HTMLFormElement>) => {
     e?.preventDefault();
     if (name.trim().length === 0) {
@@ -195,6 +211,9 @@ export function useCreateTokenDialog({
       payload.types = trimmedTypes;
     }
     payload.providerId = pinnedPrintingId ?? '';
+    if (count > 1) {
+      payload.count = count;
+    }
     onSubmit(payload);
   };
 
@@ -206,6 +225,7 @@ export function useCreateTokenDialog({
     annotation,
     destroyOnZoneChange,
     faceDown,
+    count,
     error,
     scope,
     search,
@@ -222,6 +242,7 @@ export function useCreateTokenDialog({
     setAnnotation,
     setDestroyOnZoneChange,
     setFaceDown,
+    setCount,
     handleSubmit,
   };
 }

@@ -6,6 +6,8 @@ import { useTranslation } from 'react-i18next';
 import type { ContextMenuItem, MenuShortcutFor } from '../../context-menus/ContextMenu/ContextMenu';
 import { MANA_COLORS } from '../../right-sidebar/PlayerInfoPanel/manaColors';
 import { useTallyType } from '../../../hooks/useTallyType';
+import { takeTokenBudget, useTokenBudgetRemaining } from '../../../hooks/dialogs/tokenSendBudget';
+import { useTokenShortfallNotice } from '../../../hooks/dialogs/useTokenShortfallNotice';
 import { useGameDialogActions } from '../../ui/GameDialogActionsContext';
 import { useGameDialogsContext } from '../../ui/GameDialogsContext';
 import type {
@@ -19,6 +21,8 @@ import type { LifeControl, useSeatPrompts } from '../../ui/PlayerBoard/useSeatPr
 import { buildCustomZonesMenu } from './customZonesMenu';
 import { buildSayMenu } from './sayMenu';
 import { buildTallyMenu } from './tallyMenu';
+import { useTurnControl } from '../../../hooks/useTurnControl';
+import { useGameId } from '../../ui/GameIdContext';
 
 type SeatPrompts = ReturnType<typeof useSeatPrompts>;
 
@@ -77,6 +81,7 @@ export function useBattlefieldMenuItems({
   const { t } = useTranslation();
   const { onRequestRollDie, onRequestGameInfo, onRequestViewSideboard } = useGameDialogActions();
   const { openZoneView } = useGameDialogsContext();
+  const { actingAsControlled } = useTurnControl(useGameId());
   const [tallyType, setTallyType] = useTallyType();
   const tallyMenu = buildTallyMenu(t, tallyType, setTallyType);
   const freeform = usePreference('battlefieldFreeform');
@@ -90,6 +95,8 @@ export function useBattlefieldMenuItems({
     },
   };
   const messageMacros = useMessageMacros();
+  const canCreateTokens = useTokenBudgetRemaining() > 0;
+  const notifyTokenShortfall = useTokenShortfallNotice();
 
   // Counters submenu — Cockatrice's AbstractCounter builds a menu per
   // counter with "Set counter..." + ±1..±10 rows (abstract_counter.cpp:36-57).
@@ -236,18 +243,21 @@ export function useBattlefieldMenuItems({
       label: t('ZoneLabel.title.rfg'),
       submenu: exileMenuItemsSelf,
     },
-    {
-      label: t('ZoneLabel.title.sb'),
-      submenu: [
-        {
-          // Cockatrice's actViewSideboard opens the same zone-view
-          // dialog that "View library" opens (player_actions.cpp:232-234).
-          label: t('ShortcutsTab.action.game.viewSideboard'),
-          onClick: onRequestViewSideboard,
-          ...menuShortcut('game.viewSideboard'),
-        },
-      ],
-    },
+    // The sideboard of a player whose turn the user controls stays theirs (CR 722.5).
+    ...(actingAsControlled ? [] : [
+      {
+        label: t('ZoneLabel.title.sb'),
+        submenu: [
+          {
+            // Cockatrice's actViewSideboard opens the same zone-view
+            // dialog that "View library" opens (player_actions.cpp:232-234).
+            label: t('ShortcutsTab.action.game.viewSideboard'),
+            onClick: onRequestViewSideboard,
+            ...menuShortcut('game.viewSideboard'),
+          },
+        ],
+      },
+    ]),
     ...buildCustomZonesMenu(t, customZones, (zoneName) => openZoneView({ playerId: seatId, zoneName })),
     { divider: true },
     {
@@ -322,11 +332,17 @@ export function useBattlefieldMenuItems({
       // "enable" signal (requestEnableAndSetCreateAnotherTokenAction).
       label: t('ShortcutsTab.action.game.createAnotherToken'),
       onClick: () => {
-        if (lastToken) {
+        if (!lastToken) {
+          return;
+        }
+        // Spend the shared flood-safe budget (#645); it is disabled while spent, so this only guards a race.
+        if (takeTokenBudget(1) === 1) {
           cardCommands.createToken(lastToken);
+        } else {
+          notifyTokenShortfall(1);
         }
       },
-      disabled: !lastToken,
+      disabled: !lastToken || !canCreateTokens,
       ...menuShortcut('game.createAnotherToken'),
     },
     {

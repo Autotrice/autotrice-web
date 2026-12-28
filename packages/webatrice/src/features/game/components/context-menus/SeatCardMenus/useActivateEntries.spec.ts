@@ -2,6 +2,7 @@ import { renderHook } from '@testing-library/react';
 
 import type { CardAbility } from '@autotrice/sockatrice';
 
+import { setTargetingMode } from '../../../hooks/boardInteractionMode';
 import type { PromptState } from '../../../hooks/dialogs/gameDialogs.types';
 import { abilitiesForZone } from './useCardSupportAbilities';
 import { costHasXMana, useActivateEntries } from './useActivateEntries';
@@ -15,9 +16,17 @@ vi.mock('../../ui/GameDialogsContext', () => ({ useGameDialogsContext: () => ({ 
 vi.mock('../../ui/GameBoardCell/useActivateAbilityCommands', () => ({
   useActivateAbilityCommands: () => ({ activateAbility }),
 }));
+const supportQueries: unknown[][] = [];
 vi.mock('./useCardSupportAbilities', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./useCardSupportAbilities')>()),
-  useCardSupportAbilities: () => abilities,
+  useCardSupportAbilities: (...args: unknown[]) => {
+    supportQueries.push(args);
+    return abilities;
+  },
+}));
+vi.mock('./useAbilityBoardRevision', () => ({
+  useAbilityBoardRevision: (_gameId: number, cardId: number | undefined, enabled: boolean) =>
+    (enabled ? `rev-${cardId}` : ''),
 }));
 
 function ability(cost: string, over: Partial<CardAbility> = {}): CardAbility {
@@ -90,6 +99,24 @@ describe('useActivateEntries zone', () => {
   });
 });
 
+describe('useActivateEntries gained abilities', () => {
+  it('queries by card id with the board revision, so the list refreshes when the permanent gains an ability', () => {
+    abilities = [];
+    supportQueries.length = 0;
+    entries();
+    expect(supportQueries.at(-1)).toEqual([1, true, 'Survival of the Fittest', 5, 'rev-5', { keepStale: true }]);
+  });
+
+  it('does not query by card id for a face-down permanent', () => {
+    supportQueries.length = 0;
+    renderHook(() => useActivateEntries({
+      gameId: 1, enabled: true, onDone: () => {},
+      target: { cardId: 5, name: 'Survival of the Fittest', faceDown: true },
+    }));
+    expect(supportQueries.at(-1)).toEqual([1, true, '', undefined, '', { keepStale: true }]);
+  });
+});
+
 describe('useActivateEntries payCost', () => {
   beforeEach(() => {
     activateAbility.mockClear();
@@ -138,5 +165,21 @@ describe('useActivateEntries payCost', () => {
 
     expect(openPrompt).not.toHaveBeenCalled();
     expect(activateAbility.mock.calls[0][0]).toEqual({ cardId: 5, abilityIndex: 1 });
+  });
+
+  it('disables non-mana Activate entries and guards invocation while arrow targeting is active', () => {
+    setTargetingMode(1, 'arrow');
+    try {
+      abilities = [ability('T')];
+      const items = entries();
+      expect(items[0]).toMatchObject({
+        disabled: true,
+        disabledReason: 'CardMenu.targetingLocked',
+      });
+      items[0].onClick?.();
+      expect(activateAbility).not.toHaveBeenCalled();
+    } finally {
+      setTargetingMode(1, null);
+    }
   });
 });

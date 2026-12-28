@@ -1,0 +1,7 @@
+{
+  "GameCommandFeedback": {
+    "drawFailed": "Could not draw a card.",
+    "undoDrawFailed": "Couldn't undo your last draw.",
+    "shuffleFailed": "Could not shuffle your library."
+  }
+}

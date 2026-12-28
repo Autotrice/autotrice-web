@@ -14,6 +14,7 @@ vi.mock('../../dexie', () => ({ dexieService: {
 } }));
 vi.mock('../../scryfall/client', () => ({
   scryfallCardUrl: (id: string) => `https://api.scryfall.com/cards/${id}`,
+  isScryfallId: (id: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id),
   fetchCollection: vi.fn(), fetchNamedCard: vi.fn(), fetchPrintings: vi.fn(), SCRYFALL_NAMED_RETRY_CAP: 50,
 }));
 vi.mock('../formatRules', () => ({ getFormatRules: vi.fn().mockResolvedValue(undefined) }));

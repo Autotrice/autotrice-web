@@ -5,6 +5,7 @@ import { CardDTO } from '@app/services';
 
 import { getSettings, settingsStore } from '../../../../../hooks/useSettings';
 import ZoneBackground from './ZoneBackground';
+import { rememberNameImage, resetNameImagesForTests } from '@app/services';
 
 const island = { cardName: 'Island', cardProviderId: 'uuid-1', params: { marginPctL: 0, marginPctR: 0, verticalOffset: 0, zoom: 1 } };
 
@@ -27,6 +28,8 @@ describe('ZoneBackground', () => {
 
   it('draws the zone\'s card art under the zone\'s content', async () => {
     const settings = await getSettings();
+    resetNameImagesForTests();
+    rememberNameImage('Island', '8aeebaf5-8c7d-4636-9e82-8c27447861f7');
     await act(async () => {
       settingsStore.setValue(Object.assign(settings, { zoneBackgrounds: { stack: island } }));
     });
@@ -35,7 +38,7 @@ describe('ZoneBackground', () => {
     expect(background).toHaveStyle({ zIndex: '-1' });
     await waitFor(() => expect(background.querySelector('img')).not.toBeNull());
     expect(background.querySelector('img'))
-      .toHaveAttribute('src', expect.stringContaining('/cards/named?exact=Island&format=image&version=art_crop'));
+      .toHaveAttribute('src', expect.stringContaining('art_crop/front/8/a/8aeebaf5-8c7d-4636-9e82-8c27447861f7.jpg'));
     expect(screen.queryByTestId('zone-background-hand')).not.toBeInTheDocument();
   });
 });

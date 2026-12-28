@@ -11,8 +11,9 @@ import {
   type LookupResult,
   type RelatedCardRef,
   type TokenIdentity,
+  PENDING_CARD_IMAGE_URL,
 } from '@app/services';
-import { useArtPacks, useCardDataPreferences } from '@app/hooks';
+import { useArtPacks, useCardDataPreferences, useNameImages } from '@app/hooks';
 
 import type { FilterableCard } from '../../../utils/cardFilter';
 import { hasCardFacts } from '../SeatCard/basicLandTypes';
@@ -114,6 +115,7 @@ export function useSeatCardMetadata({
 }: UseSeatCardMetadataArgs) {
   const cardDataPreferences = useCardDataPreferences();
   const artPacks = useArtPacks();
+  const nameImages = useNameImages();
   // Preload every image in the viewer's deck the moment we have the deck
   // list, so drawing feels instant instead of waiting on Scryfall. Only for
   // the local player — opponents' hand cards never reveal their face, so
@@ -127,9 +129,13 @@ export function useSeatCardMetadata({
         continue;
       }
       const img = new Image();
-      img.src = deckCardImageUrl(c, artPacks);
+      const url = deckCardImageUrl(c, artPacks);
+      if (url !== PENDING_CARD_IMAGE_URL) {
+        img.src = url;
+      }
     }
-  }, [isSelf, deckCards, artPacks]);
+    // nameImages: a name that resolves since the last pass gets its picture preloaded.
+  }, [isSelf, deckCards, artPacks, nameImages]);
 
   // Prefetch every deck card's metadata (`type_line` for hand
   // double-click auto-routing + `power`/`toughness` for the P/T pill
@@ -265,7 +271,9 @@ export function useSeatCardMetadata({
   // zone views are enriched too, so their card menus offer "View related
   // cards" for an opponent's cards as well.
   useEffect(() => {
-    const visible = [battlefieldCards, ...otherVisibleCards].flat();
+    // A copy's original too: the Copy menu item makes that card.
+    const originals = battlefieldCards.flatMap((c) => (c.copyOf && !c.faceDown ? [{ name: c.copyOf }] : []));
+    const visible = [battlefieldCards, originals, ...otherVisibleCards].flat();
     if (visible.length === 0) {
       return;
     }
@@ -400,12 +408,14 @@ export function useSeatCardMetadata({
     if (!isUnprintedToken(c)) {
       return undefined;
     }
-    const known = tokenIdentities.current.get(c.id);
+    // By owner too: another player's attached token can have the id of one of this board's own.
+    const cardKey = `${c.ownerPlayerId ?? ''}:${c.id}`;
+    const known = tokenIdentities.current.get(cardKey);
     if (known && known.name === c.name) {
       return known;
     }
     const identity: TokenIdentity = { name: c.name, pt: c.pt ?? '', color: c.color ?? '', annotation: c.annotation ?? '' };
-    tokenIdentities.current.set(c.id, identity);
+    tokenIdentities.current.set(cardKey, identity);
     return identity;
   }, []);
   useEffect(() => {

@@ -3,6 +3,32 @@ import { act, renderHook } from '@testing-library/react';
 import { usePromptDialog } from './usePromptDialog';
 
 describe('usePromptDialog', () => {
+  it('re-runs validate while an error shows when revalidateOn fires, clearing an error that no longer holds', () => {
+    let allowed = false;
+    const listeners = new Set<() => void>();
+    const revalidateOn = (onChange: () => void) => {
+      listeners.add(onChange);
+      return () => listeners.delete(onChange);
+    };
+    const validate = () => (allowed ? null : 'wait');
+    const onSubmit = vi.fn();
+    const { result } = renderHook(() => usePromptDialog({ isOpen: true, initialValue: '3', validate, revalidateOn, onSubmit }));
+
+    expect(listeners.size).toBe(0);
+    act(() => result.current.handleSubmit());
+    expect(result.current.error).toBe('wait');
+    expect(listeners.size).toBe(1);
+
+    act(() => listeners.forEach((listener) => listener()));
+    expect(result.current.error).toBe('wait');
+
+    allowed = true;
+    act(() => listeners.forEach((listener) => listener()));
+    expect(result.current.error).toBeNull();
+    expect(listeners.size).toBe(0);
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
   it('seeds value from initialValue and starts with no error', () => {
     const { result } = renderHook(() =>
       usePromptDialog({

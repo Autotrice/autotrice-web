@@ -6,6 +6,7 @@ import {
   Event_GameStateChangedSchema,
   ServerInfo_CardCounterSchema,
   ServerInfo_PlayerSchema,
+  ServerInfo_ResolveHistoryEntrySchema,
   ServerInfo_UserSchema,
 } from '@autotrice/sockatrice/generated';
 import {
@@ -20,6 +21,7 @@ import {
   normalizePlayers,
   pushEventMessage,
   resetCardState,
+  resolveHistoryFrom,
 } from './game.reducer.helpers';
 import { makeCard, makeGameEntry, makePlayerEntry, makePlayerProperties, makeZoneEntry } from '../../testing/fixtures/games';
 
@@ -193,6 +195,10 @@ describe('resetCardState', () => {
       color: 'r',
       annotation: 'note',
       counterList: [create(ServerInfo_CardCounterSchema, { id: 1, value: 3 })],
+      eotBuffs: '+2/+2',
+      grantedKeywords: ['Flying'],
+      goadedBy: ['Alice'],
+      mustAttack: true,
     });
 
     const result = resetCardState(card);
@@ -204,6 +210,10 @@ describe('resetCardState', () => {
     expect(result.color).toBe('');
     expect(result.annotation).toBe('');
     expect(result.counterList).toEqual([]);
+    expect(result.eotBuffs).toBe('');
+    expect(result.grantedKeywords).toEqual([]);
+    expect(result.goadedBy).toEqual([]);
+    expect(result.mustAttack).toBe(false);
   });
 
   it('preserves identity/location fields and returns a fresh object', () => {
@@ -381,5 +391,16 @@ describe('gameInfoUpdateFrom', () => {
       { gameStarted: true, activePlayerId: 2, activePhase: 3, secondsElapsed: 90 }],
   ])('reads %s', (_label, init, update) => {
     expect(gameInfoUpdateFrom(create(Event_GameStateChangedSchema, init))).toEqual(update);
+  });
+});
+
+describe('resolveHistoryFrom', () => {
+  it('carries who resolved an entry only when it was not the controller', () => {
+    const [byOther, byController] = resolveHistoryFrom([
+      create(ServerInfo_ResolveHistoryEntrySchema, { id: 1, controllerPlayerId: 2, resolvedByPlayerId: 0 }),
+      create(ServerInfo_ResolveHistoryEntrySchema, { id: 2, controllerPlayerId: 2 }),
+    ]);
+    expect(byOther.resolvedByPlayerId).toBe(0);
+    expect(byController.resolvedByPlayerId).toBeUndefined();
   });
 });

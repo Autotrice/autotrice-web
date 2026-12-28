@@ -52,6 +52,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 describe('Scryfall request shapes (characterization)', () => {
@@ -142,6 +143,8 @@ describe('fetchGameChangers', () => {
   });
 
   it('reports a network failure', async () => {
+    // Offline, so the scheduler gives up at once instead of pausing 30 seconds before a retry.
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
     expect(await fetchGameChangers()).toEqual({ status: 'unavailable', failure: { kind: 'network' } });
   });

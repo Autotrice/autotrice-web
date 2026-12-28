@@ -215,14 +215,14 @@ export default function UndercityMap({
 
           const body = (
             <>
-              <div className="flex items-center justify-between gap-1">
-                <span className="text-[11.5px] font-semibold text-text-primary leading-tight">
+              <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-1 gap-y-0.5">
+                <span className="min-w-0 text-[11.5px] font-semibold text-text-primary leading-tight">
                   {roomName}
                 </span>
                 {isCurrent && (
                   <span
                     className={cx(
-                      'inline-flex shrink-0 items-center gap-0.5 rounded bg-accent px-1 py-0.2',
+                      'inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded bg-accent px-1 py-0.2',
                       'text-[9.5px] font-bold text-text-on-accent',
                     )}
                     data-testid={`undercity-current-${room.id}`}

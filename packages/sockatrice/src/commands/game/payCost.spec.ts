@@ -221,4 +221,49 @@ describe('payCost', () => {
     expect(results[0]).toMatchObject({ status: 'plan' });
     expect((results[0] as { plan: object }).plan).not.toHaveProperty('xPaid');
   });
+
+  it('keeps xPaid when the server sent 0', () => {
+    const results = payAndCapture({ cardId: 7 });
+    getLastSendOpts().onSuccess(create(Response_PayCostSchema, { status: Response_PayCost_Status.FORCED, xPaid: 0 }));
+    expect((results[0] as { plan: object }).plan).toHaveProperty('xPaid', 0);
+  });
+
+  it('prefers the base cost the server sent over the effective cost', () => {
+    const results = payAndCapture({ cardId: 7 });
+    getLastSendOpts().onSuccess(create(Response_PayCostSchema, { baseCost: '1 W', cost: '3 W' }));
+    expect(results[0]).toMatchObject({ status: 'plan', plan: { baseCost: '1 W', cost: '3 W' } });
+  });
+
+  it('maps adjustments, keeping their defaults', () => {
+    const results = payAndCapture({ cardId: 7 });
+    getLastSendOpts().onSuccess(create(Response_PayCostSchema, {
+      adjustments: [
+        { cardId: 3, cardName: 'Thalia', raise: true },
+        {},
+      ],
+    }));
+    expect((results[0] as { plan: { adjustments: unknown[] } }).plan.adjustments).toEqual([
+      { cardId: 3, cardName: 'Thalia', raise: true },
+      { cardId: -1, cardName: '', raise: false },
+    ]);
+  });
+
+  it('fills the source defaults and reads the kicked and buyback flags', () => {
+    const results = payAndCapture({ cardId: 7 });
+    // A plain object leaves the optional source fields unset, unlike create() (which fills 0).
+    getLastSendOpts().onSuccess({
+      sources: [{}],
+      kicksPaid: 2,
+      buybackPaid: true,
+      reasons: [],
+      issues: [],
+      restrictionRefusals: [],
+      adjustments: [],
+    });
+    const plan = (results[0] as { plan: Record<string, unknown> }).plan;
+    expect(plan.sources).toEqual([
+      { cardId: -1, cardName: '', abilityIndex: 0, produces: '', choose: false, amount: 1 },
+    ]);
+    expect(plan).toMatchObject({ kicksPaid: 2, buybackPaid: true });
+  });
 });

@@ -8,6 +8,7 @@ import {
   toggleListValue,
   type DeckGridFilters,
 } from './deckGrid';
+import { rememberNameImage, resetNameImagesForTests } from '../../services';
 import type { DeckSummary } from './deckSummary';
 import type { FlatDeck } from './deckTree';
 
@@ -17,13 +18,22 @@ const deck = (id: number, name: string, extra: Partial<FlatDeck> = {}): FlatDeck
 
 const filters = (patch: Partial<DeckGridFilters>): DeckGridFilters => ({ ...NO_DECK_FILTERS, ...patch });
 
+const NAME_ID = '6aeebaf5-8c7d-4636-9e82-8c27447861f7';
+beforeEach(() => {
+  resetNameImagesForTests();
+  for (const name of ['Llanowar Elves', 'Atraxa', 'Hatsune Miku']) {
+    rememberNameImage(name, NAME_ID);
+  }
+});
+afterEach(() => resetNameImagesForTests());
+
 describe('deckTileView', () => {
   it('prefers the stored preview over the downloaded file for banner and tags', () => {
     const view = deckTileView(
       deck(1, 'Elves', { bannerCardName: 'Llanowar Elves', tags: ['Tribal'], colorIdentity: 'g' }),
       { bannerCard: 'Forest', tags: ['Old'], format: 'Commander', bracketLevel: 2 },
     );
-    expect(view.artUrl).toContain('Llanowar');
+    expect(view.artUrl).toContain(NAME_ID);
     expect(view.tags).toEqual(['Tribal']);
     expect(view.colours).toBe('G');
     expect(view.format).toBe('commander');
@@ -33,7 +43,7 @@ describe('deckTileView', () => {
   it('falls back to the downloaded file and has no art before either is known', () => {
     expect(deckTileView(deck(1, 'A'), undefined)).toMatchObject({ artUrl: null, tags: [], format: undefined });
     expect(deckTileView(deck(1, 'A'), { commanderName: 'Atraxa', tags: ['Walkers'] }))
-      .toMatchObject({ tags: ['Walkers'], artUrl: expect.stringContaining('Atraxa') });
+      .toMatchObject({ tags: ['Walkers'], artUrl: expect.stringContaining(NAME_ID) });
   });
 });
 
@@ -46,7 +56,7 @@ describe('deckTileView art packs', () => {
     const summary: DeckSummary = { commanderName: 'Hatsune Miku', commanderScryfallId: 'miku-pack-1' };
     expect(deckTileView(deck(1, 'Miku'), summary, packs).artUrl).toBe('https://play.example/art-packs/miku/1.jpg');
     // Before they load it can only fall back to Scryfall's art for the name (the tile is rebuilt when they arrive).
-    expect(deckTileView(deck(1, 'Miku'), summary, undefined).artUrl).toContain('Hatsune');
+    expect(deckTileView(deck(1, 'Miku'), summary, undefined).artUrl).toContain(NAME_ID);
   });
 
   it('shows a banner pinned to a pack printing with the pack\'s art', () => {

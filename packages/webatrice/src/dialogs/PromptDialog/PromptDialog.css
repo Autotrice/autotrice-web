@@ -1,6 +1,7 @@
 .PromptDialog .MuiDialog-paper {
   width: 400px;
-  max-width: 400px;
+  /* Keep MUI's 32px margins on a narrow window (#629). */
+  max-width: min(400px, calc(100% - 64px));
 }
 
 .PromptDialog .PromptDialog__description {

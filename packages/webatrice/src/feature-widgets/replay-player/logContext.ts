@@ -1,19 +1,26 @@
 import type { TFunction } from 'i18next';
 import type { LogParamsByKind, LogPlayer, LogSegment } from '@autotrice/data';
 import { ZoneName } from '@autotrice/sockatrice';
-import { phaseLabel } from '@app/utils';
+import { costTextInWords, phaseLabel } from '@app/utils';
 import { translatedLog } from './logTranslation';
 
 export function createLogContext(t: TFunction) {
-  const playerName = (player: LogPlayer) => player.name ?? (
+  const baseName = (player: LogPlayer) => player.name ?? (
     player.id === undefined ? t('GameLog.player.unknown')
       : player.id < 0 ? t('GameLog.player.server') : t('GameLog.player.number', { id: player.id })
   );
+  // An admin's test player (Autotrice/autotrice#2325) is marked in every log line that names it.
+  const playerName = (player: LogPlayer) => player.testPlayer
+    ? t('GameLog.player.testPlayer', { name: baseName(player) })
+    : baseName(player);
   const c = (name: string | undefined | null): LogSegment => name
     ? { text: name, kind: 'card' } : { text: t('GameLog.card.unknown'), kind: 'plain' };
   const zones: Record<string, string> = {
     table: 'battlefield', hand: 'hand', grave: 'graveyard', rfg: 'exile',
     deck: 'library', sideboard: 'sideboard', stack: 'stack', command: 'command',
+    // The sideboard's wire name is 'sb' (ZoneName.SIDEBOARD); 'sideboard'
+    // stays for descriptors that already spell it out.
+    [ZoneName.SIDEBOARD]: 'sideboard',
   };
   const zoneLabelReveal = (zone: string, owner: boolean) => zones[zone]
     ? t(`GameLog.zone.${zones[zone]}.${owner ? 'own' : 'other'}`) : t('GameLog.zone.custom', { zone });
@@ -42,7 +49,13 @@ export function createLogContext(t: TFunction) {
   return {
     playerName, c, zoneLabelReveal, zoneLabelBare, displayCounterName, fromContext,
     phaseName: (phase: number) => phaseLabel(t, phase, 'log'),
-    line: (key: string, values?: Record<string, string | LogSegment>) => translatedLog(t, key, values),
+    // The server's reasons and costs may hold a card script's raw cost parts: every line shows them in words.
+    line: (key: string, values: Record<string, string | LogSegment> = {}) => {
+      const card = typeof values.card === 'object' && values.card.kind === 'card' ? values.card.text : undefined;
+      return translatedLog(t, key, Object.fromEntries(Object.entries(values).map(
+        ([name, value]) => [name, typeof value === 'string' ? costTextInWords(value, t, card) : value],
+      )));
+    },
     label: (key: string, values?: Record<string, string | number>) => t(`GameLog.${key}`, values),
   };
 }

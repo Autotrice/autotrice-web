@@ -40,8 +40,14 @@ import type { ClientOptions } from './types/ClientOptions';
 import type { IWebClientResponse } from './types/WebClientResponse';
 import type { ConnectTarget } from './types/WebClientConfig';
 import { installMockWebSocketHarness } from './testing/mock-websocket';
-import { create, setExtension, toBinary } from '@bufbuild/protobuf';
+import { create, fromBinary, hasExtension, setExtension, toBinary } from '@bufbuild/protobuf';
 import {
+  CommandContainerSchema,
+  Command_GetServerIcon_ext,
+  Response_GetServerIcon_ext,
+  Response_GetServerIconSchema,
+  Response_ResponseCode,
+  ResponseSchema,
   Event_ServerIdentification_ext,
   Event_ServerIdentification_ServerOptions,
   Event_ServerIdentificationSchema,
@@ -66,12 +72,16 @@ const CLIENT_OPTIONS: ClientOptions = {
 function buildServerIdentificationMessage({
   protocolVersion = PROTOCOL_VERSION,
   serverOptions = 0,
-}: { protocolVersion?: number; serverOptions?: number } = {}): Uint8Array {
+  supportsServerIcon,
+  serverIconHash,
+}: { protocolVersion?: number; serverOptions?: number; supportsServerIcon?: boolean; serverIconHash?: string } = {}): Uint8Array {
   const ident = create(Event_ServerIdentificationSchema, {
     serverName: 'TestServer',
     serverVersion: '2.8.0',
     protocolVersion,
     serverOptions,
+    ...(supportsServerIcon !== undefined ? { supportsServerIcon } : {}),
+    ...(serverIconHash !== undefined ? { serverIconHash } : {}),
   });
   const sessionEvent = create(SessionEventSchema);
   setExtension(sessionEvent, Event_ServerIdentification_ext, ident);
@@ -307,6 +317,75 @@ describe('WebClient', () => {
       wsMockInstance.onmessage({ data: data.buffer });
       expect(mockResponse.session.testConnectionSuccessful).toHaveBeenCalledWith(true);
       expect(wsMockInstance.close).toHaveBeenCalled();
+    });
+
+    describe('server icon (#397)', () => {
+      const ICON = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
+      const iconResponse = (cmdId: bigint, code = Response_ResponseCode.RespOk) => {
+        const response = create(ResponseSchema, { cmdId, responseCode: code });
+        if (code === Response_ResponseCode.RespOk) {
+          setExtension(response, Response_GetServerIcon_ext, create(Response_GetServerIconSchema, { hash: 'abc', image: ICON }));
+        }
+        return toBinary(ServerMessageSchema, create(ServerMessageSchema, {
+          messageType: ServerMessage_MessageType.RESPONSE,
+          response,
+        }));
+      };
+      const identify = (hash: string) =>
+        wsMockInstance.onmessage({
+          data: buildServerIdentificationMessage({ supportsServerIcon: true, serverIconHash: hash }).buffer,
+        } as MessageEvent);
+
+      it('fetches the icon on the probe socket when the cached hash differs, then reports it', () => {
+        client.testConnect(target, 'old');
+        identify('abc');
+        expect(mockResponse.session.testConnectionSuccessful).not.toHaveBeenCalled();
+        expect(wsMockInstance.send).toHaveBeenCalledTimes(1);
+        const sent = fromBinary(CommandContainerSchema, wsMockInstance.send.mock.calls[0][0]);
+        expect(hasExtension(sent.sessionCommand[0], Command_GetServerIcon_ext)).toBe(true);
+        wsMockInstance.onmessage({ data: iconResponse(sent.cmdId).buffer } as MessageEvent);
+        expect(mockResponse.session.testConnectionSuccessful)
+          .toHaveBeenCalledWith(false, { hash: 'abc', image: ICON, url: undefined });
+        expect(wsMockInstance.close).toHaveBeenCalled();
+      });
+
+      it('reports only the hash, fetching nothing, when the cached icon is current', () => {
+        client.testConnect(target, 'abc');
+        identify('abc');
+        expect(wsMockInstance.send).not.toHaveBeenCalled();
+        expect(mockResponse.session.testConnectionSuccessful).toHaveBeenCalledWith(false, { hash: 'abc' });
+      });
+
+      it('reports an empty hash when the server has no icon', () => {
+        client.testConnect(target, 'abc');
+        identify('');
+        expect(wsMockInstance.send).not.toHaveBeenCalled();
+        expect(mockResponse.session.testConnectionSuccessful).toHaveBeenCalledWith(false, { hash: '' });
+      });
+
+      it('still succeeds, with just the hash, when the icon never arrives before the probe timeout', () => {
+        client.testConnect(target);
+        identify('abc');
+        vi.advanceTimersByTime(60_000);
+        expect(mockResponse.session.testConnectionFailed).not.toHaveBeenCalled();
+        expect(mockResponse.session.connectionUnreachable).not.toHaveBeenCalled();
+        expect(mockResponse.session.testConnectionSuccessful).toHaveBeenCalledWith(false, { hash: 'abc' });
+      });
+
+      it('still succeeds, with just the hash, when the server closes while the icon is pending', () => {
+        client.testConnect(target);
+        identify('abc');
+        wsMockInstance.onclose?.();
+        expect(mockResponse.session.testConnectionSuccessful).toHaveBeenCalledWith(false, { hash: 'abc' });
+      });
+
+      it('still succeeds, with just the hash, when fetching the icon fails', () => {
+        client.testConnect(target);
+        identify('abc');
+        const sent = fromBinary(CommandContainerSchema, wsMockInstance.send.mock.calls[0][0]);
+        wsMockInstance.onmessage({ data: iconResponse(sent.cmdId, Response_ResponseCode.RespInternalError).buffer } as MessageEvent);
+        expect(mockResponse.session.testConnectionSuccessful).toHaveBeenCalledWith(false, { hash: 'abc' });
+      });
     });
 
     it('dispatches testConnectionSuccessful with supportsHashedPassword=false for naked-password servers', () => {

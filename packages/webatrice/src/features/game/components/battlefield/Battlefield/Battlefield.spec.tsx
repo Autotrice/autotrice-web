@@ -9,6 +9,9 @@ import {
 } from '@autotrice/sockatrice/generated';
 import { makeCard } from '@autotrice/data/testing';
 
+import { STACK_OFFSET_PX } from './battlefieldLayout';
+import { setArmedDefender } from '../../../hooks/combatPickStore';
+import { setBoardPick } from '../../../hooks/boardPickStore';
 import { getSettings, settingsStore } from '../../../../../hooks/useSettings';
 import { createCardPreviewStore } from '../../ui/CardPreviewContext';
 import {
@@ -37,6 +40,52 @@ const SPEC: SeatGameSpec = {
 };
 
 describe('Battlefield', () => {
+  it('puts each pick badge on its own card\'s exposed left strip when three cards share a slot', () => {
+    const stacked = [0, 1, 2].map((sub) => makeCard({ id: 30 + sub, name: `Goblin ${sub}`, x: sub, y: 0 }));
+    renderSeatCell({ ...SPEC, seats: [{ playerId: 1, table: stacked }, SPEC.seats[1]] });
+    act(() => setBoardPick(1, { owner: 1, cards: new Map(stacked.map((c, i) => [c.id, i + 1])) }));
+    const lefts = stacked.map((c) => parseFloat(cardEl(c.id, 'battlefield').style.left));
+    // Each later card sits one stack offset to the right and on top: the strip left of it belongs to the card below.
+    expect(lefts[1] - lefts[0]).toBe(STACK_OFFSET_PX);
+    expect(lefts[2] - lefts[1]).toBe(STACK_OFFSET_PX);
+    stacked.forEach((c, i) => {
+      const badge = cardEl(c.id, 'battlefield').querySelector('[data-testid="board-pick-badge"]')!;
+      expect(badge).toHaveTextContent(String(i + 1));
+      expect(badge.className).toMatch(/\bleft-0\b.*\btop-1\/2\b/);
+      expect(badge.className).toMatch(/\bh-5\b.*\bmin-w-5\b/);
+    });
+    act(() => setBoardPick(1, null));
+  });
+
+  it('lets an open board pick outrank the armed attack hints, which return when the question ends', () => {
+    const GOBLIN = makeCard({ id: 12, name: 'Goblin', x: 1, y: 0, pt: '2/2' });
+    renderSeatCell({ ...SPEC, automateCardEffects: true, seats: [{ playerId: 1, table: [BOLT, GOBLIN] }, SPEC.seats[1]] });
+    act(() => setArmedDefender(1, { playerId: 2, owner: 1 }));
+    expect(cardEl(GOBLIN.id, 'battlefield')).toHaveAttribute('data-combat-hint', 'legal');
+    expect(cardEl(BOLT.id, 'battlefield')).toHaveAttribute('data-combat-hint', 'dim');
+    act(() => setBoardPick(1, { owner: 1, cards: new Map([[BOLT.id, 1]]) }));
+    expect(cardEl(BOLT.id, 'battlefield')).toHaveAttribute('data-combat-hint', 'legal');
+    expect(cardEl(GOBLIN.id, 'battlefield')).toHaveAttribute('data-combat-hint', 'dim');
+    act(() => setBoardPick(1, null));
+    expect(cardEl(GOBLIN.id, 'battlefield')).toHaveAttribute('data-combat-hint', 'legal');
+    expect(cardEl(BOLT.id, 'battlefield')).toHaveAttribute('data-combat-hint', 'dim');
+    act(() => setArmedDefender(1, null));
+  });
+
+  it('outlines and numbers the cards a board pick offers and dims the rest', () => {
+    renderSeatCell(SPEC);
+    act(() => setBoardPick(1, { owner: 1, cards: new Map([[OGRE.id, 2]]) }));
+    expect(cardEl(OGRE.id, 'battlefield')).toHaveAttribute('data-board-pick', '2');
+    expect(cardEl(OGRE.id, 'battlefield')).toHaveAttribute('data-combat-hint', 'legal');
+    expect(cardEl(OGRE.id, 'battlefield')).toHaveTextContent('2');
+    expect(cardEl(BOLT.id, 'battlefield')).toHaveAttribute('data-combat-hint', 'dim');
+    expect(cardEl(BOLT.id, 'battlefield')).not.toHaveAttribute('data-board-pick');
+    expect(cardEl(BOLT.id, 'battlefield').style.opacity).toBe('0.4');
+    expect(cardEl(OGRE.id, 'battlefield').style.opacity).toBe('1');
+    act(() => setBoardPick(1, null));
+    expect(cardEl(BOLT.id, 'battlefield')).not.toHaveAttribute('data-combat-hint');
+  });
+
   it('renders the owner\'s board with each card addressable on the wire and tapped cards turned', () => {
     renderSeatCell(SPEC);
     expect(battlefieldEl(1)).toBeInTheDocument();
@@ -44,6 +93,32 @@ describe('Battlefield', () => {
     expect(cardEl(BOLT.id, 'battlefield')).toHaveAttribute('data-card-zone', ZoneName.TABLE);
     expect(cardEl(OGRE.id, 'battlefield').style.transform).toBe('rotate(90deg)');
     expect(cardEl(BOLT.id, 'battlefield').style.transform).toBe('');
+  });
+
+  describe('with an opponent\'s card attached here that has the id of an own card', () => {
+    const theirs = makeCard({
+      id: OGRE.id, name: 'Their Aura', attachCardId: BOLT.id, attachPlayerId: 1, attachZone: ZoneName.TABLE,
+    });
+    const shared: SeatGameSpec = { ...SPEC, seats: [{ playerId: 1, table: [BOLT, OGRE] }, { playerId: 2, table: [theirs] }] };
+    const shown = (owner: number) => document.querySelector<HTMLElement>(
+      `[data-card][data-zone="battlefield"][data-card-id="${OGRE.id}"][data-card-owner="${owner}"]`,
+    )!;
+
+    it.each([[1, 2], [2, 1]])('selects only the card asked for (player %i\'s)', (pressed, other) => {
+      renderSeatCell(shared);
+      fireEvent.keyDown(shown(pressed), { key: ' ' });
+      expect(shown(pressed)).toHaveAttribute('data-selected', 'true');
+      expect(shown(pressed)).toHaveAttribute('aria-selected', 'true');
+      expect(shown(other)).not.toHaveAttribute('data-selected');
+      expect(shown(other)).toHaveAttribute('aria-selected', 'false');
+    });
+
+    it('opens the card menu for the opponent\'s card, not the own one', () => {
+      const openSeatCardMenu = vi.fn();
+      renderSeatCell(shared, 1, { gameDialogs: { openSeatCardMenu } });
+      fireEvent.contextMenu(shown(2), { clientX: 1, clientY: 2 });
+      expect(openSeatCardMenu).toHaveBeenCalledWith({ kind: 'battlefield', playerId: 1, cardId: '2:11', x: 1, y: 2 });
+    });
   });
 
   it('names the host and the attached cards in the hover preview', () => {

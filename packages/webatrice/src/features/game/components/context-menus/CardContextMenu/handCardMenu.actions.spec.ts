@@ -191,6 +191,13 @@ describe('resolveHandOrZoneCardMenu', () => {
     expect(vi.mocked(deps.moveCards!).mock.calls.map((call) => call[1])).toEqual([[21], [20]]);
   });
 
+  it('plays an Island to the battlefield, not the stack, before its card metadata has loaded (#2071)', () => {
+    const deps = makeDeps({ playToStack: true, menu: handMenu('10'), cardMeta: () => undefined });
+    click(itemsOf(deps), 'Play');
+    expect(deps.moveCards).toHaveBeenCalledWith(ZoneName.HAND, [10], { zone: ZoneName.TABLE, index: 'end', row: 2 });
+    expect(deps.moveCards).not.toHaveBeenCalledWith(ZoneName.HAND, [10], expect.objectContaining({ zone: ZoneName.STACK }));
+  });
+
   it('honours playToStack for menu Play while lands and face-down cards stay on the table', () => {
     const deps = makeDeps({ playToStack: true, handSelection: { zone: 'hand', ids: new Set(['10', '11']) } });
     click(itemsOf(deps), 'Play');
@@ -240,6 +247,67 @@ describe('resolveHandOrZoneCardMenu', () => {
     });
   });
 
+  it('copies with the printed characteristics, ignoring the live card\'s counters and annotation', () => {
+    const deps = makeDeps({
+      handCards: [{
+        id: '11', name: 'Grizzly Bears', scryfallId: 'sf-11', annotation: '+2/+2 pump', counters: [{ id: 1, value: 2 }],
+      }],
+      cardMeta: () => ({ typeLine: 'Creature — Bear', pt: '2/2', colors: ['G'] }),
+    });
+    click(itemsOf(deps), 'Copy');
+    expect(deps.cloneCard).toHaveBeenCalledWith({
+      name: 'Grizzly Bears', providerId: 'sf-11', color: 'G', pt: '2/2', annotation: '', y: 0,
+    });
+  });
+
+  it('copies every selected card, one command each in selection order', () => {
+    const deps = makeDeps({
+      handSelection: { zone: 'hand', ids: new Set(['10', '11']) },
+      cardMeta: (name) => (name === 'Grizzly Bears'
+        ? { typeLine: 'Creature — Bear', pt: '2/2', colors: ['G'] }
+        : { typeLine: 'Basic Land — Island', colors: ['U'] }),
+    });
+    click(itemsOf(deps), 'Copy');
+    expect(vi.mocked(deps.cloneCard!).mock.calls).toEqual([
+      [{ name: 'Island', providerId: 'sf-10', color: 'U', pt: '', annotation: '', y: 0 }],
+      [{ name: 'Grizzly Bears', providerId: 'sf-11', color: 'G', pt: '2/2', annotation: '', y: 0 }],
+    ]);
+  });
+
+  it('leaves Clone\'s payload unchanged', () => {
+    const deps = makeDeps({
+      handCards: [{
+        id: '11', name: 'Grizzly Bears', scryfallId: 'sf-11', annotation: '+2/+2 pump', counters: [{ id: 1, value: 2 }],
+      }],
+      cardMeta: () => ({ typeLine: 'Creature — Bear', pt: '2/2', colors: ['G'] }),
+    });
+    click(itemsOf(deps), 'Clone');
+    expect(deps.cloneCard).toHaveBeenCalledWith({
+      name: 'Grizzly Bears', providerId: 'sf-11', color: '', pt: '', annotation: '', y: 0,
+    });
+  });
+
+  it('never copies a face-down card, which would expose its hidden identity', () => {
+    const deps = makeDeps({
+      menu: libraryViewMenu('21'),
+      zoneViewCards: [
+        { ...card('20', 'Forest'), faceDown: true },
+        card('21', 'Llanowar Elves'),
+      ],
+      selectedCardKeys: new Set([
+        makeCardKey(OWNER, ZoneName.DECK, 20),
+        makeCardKey(OWNER, ZoneName.DECK, 21),
+      ]),
+      cardMeta: (name) => (name === 'Llanowar Elves'
+        ? { typeLine: 'Creature — Elf Druid', pt: '1/1', colors: ['G'] }
+        : undefined),
+    });
+    click(itemsOf(deps), 'Copy');
+    expect(vi.mocked(deps.cloneCard!).mock.calls).toEqual([
+      [{ name: 'Llanowar Elves', providerId: 'sf-21', color: 'G', pt: '1/1', annotation: '', y: 0 }],
+    ]);
+  });
+
   it('asks how deep before moving into the library', () => {
     const deps = makeDeps({ menu: libraryViewMenu('21') });
     click(itemsOf(deps), 'Move to', 'X cards from the top of library...');
@@ -275,6 +343,29 @@ describe('resolveHandOrZoneCardMenu', () => {
       [new Set([makeCardKey(OWNER, ZoneName.DECK, 20), makeCardKey(OWNER, ZoneName.DECK, 21)])],
       [new Set([makeCardKey(OWNER, ZoneName.DECK, 21)])],
     ]);
+  });
+
+  it('selects every hand card with the clicked card\'s name', () => {
+    const handCards = [card('40', 'Forest'), card('41', 'Forest'), card('42', 'Island')];
+    const deps = makeDeps({ menu: handMenu('40'), handCards });
+    click(itemsOf(deps), 'Select Same Name');
+    expect(deps.setHandSelection).toHaveBeenCalledWith({ zone: 'hand', ids: new Set(['40', '41']) });
+  });
+
+  it('selects only the matching view ids by name, and keeps the selection when nothing matches', () => {
+    const view = makeDeps({
+      menu: libraryViewMenu('20'),
+      zoneViewCards: [card('20', 'Forest'), card('21', 'Forest'), card('22', 'Llanowar Elves')],
+    });
+    click(itemsOf(view), 'Select Same Name');
+    expect(view.setSelectedCardKeys).toHaveBeenCalledWith(new Set([
+      makeCardKey(OWNER, ZoneName.DECK, 20),
+      makeCardKey(OWNER, ZoneName.DECK, 21),
+    ]));
+
+    const none = makeDeps({ menu: libraryViewMenu('21'), zoneViewCards: [card('20', 'Forest')] });
+    click(itemsOf(none), 'Select Same Name');
+    expect(none.setSelectedCardKeys).not.toHaveBeenCalled();
   });
 
   it('asks for related and token items by the clicked card\'s name', () => {
@@ -319,6 +410,18 @@ describe('playCardMove', () => {
     // a land misfiled in the spell row still is a land play
     expect(playCardMove(1, { typeLine: 'Legendary Land', tableRow: 3 }, { playToStack: true }).to)
       .toEqual({ zone: ZoneName.TABLE, index: 'end', row: 1 });
+  });
+
+  it('plays a basic land by its name before its metadata loads, and still casts other cards (#2071)', () => {
+    // a basic land is a land by name, in the land row, with no metadata at all
+    expect(playCardMove(1, undefined, { playToStack: true, cardName: 'Island' }).to)
+      .toEqual({ zone: ZoneName.TABLE, index: 'end', row: 2 });
+    expect(playCardMove(1, undefined, { playToStack: true, cardName: 'Snow-Covered Forest' }).to)
+      .toEqual({ zone: ZoneName.TABLE, index: 'end', row: 2 });
+    // any other card without metadata is still cast, as before
+    expect(playCardMove(1, undefined, { playToStack: true, cardName: 'Unknown Card' }).to.zone).toBe(ZoneName.STACK);
+    // known non-lands still go to the stack
+    expect(playCardMove(1, { typeLine: 'Instant' }, { cardName: 'Island' }).to).toEqual({ zone: ZoneName.STACK, index: 'end' });
   });
 
   it('lands a face-up card with its printed P/T, tapped when cipt', () => {
