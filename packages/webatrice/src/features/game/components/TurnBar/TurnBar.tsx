@@ -43,6 +43,8 @@ function waitingOnDetailText(detail: WaitingOnDetail, t: TFunction, cardName?: s
       return t('TurnBar.waitingOnDamage');
     case 'priority':
       return t('TurnBar.waitingOnPriority');
+    case 'keepHand':
+      return t('TurnBar.waitingOnKeepHand');
   }
 }
 

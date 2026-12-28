@@ -39,6 +39,7 @@ function renderTurnBar({
   extraSeats = [],
   stack,
   readOnly = false,
+  kept = {},
 }: {
   activePlayerId?: number;
   activePhase?: Phase;
@@ -65,6 +66,8 @@ function renderTurnBar({
   /** Cards on the first seat's stack. */
   stack?: ServerInfo_Card[];
   readOnly?: boolean;
+  /** `kept_opening_hand` by player id; a player left out has none, as from an older server. */
+  kept?: Record<number, boolean>;
 } = {}) {
   const preloadedState = buildSeatGameState({
     localPlayerId: 1,
@@ -82,6 +85,9 @@ function renderTurnBar({
   preloadedState.games!.pings = { 1: {} };
   game.activePhase = activePhase;
   game.turnNumber = turnNumber;
+  for (const [playerId, value] of Object.entries(kept)) {
+    game.players![Number(playerId)]!.properties.keptOpeningHand = value;
+  }
   if (extraPhases.length > 0) {
     game.extraPhases = extraPhases;
   }
@@ -352,6 +358,41 @@ describe('TurnBar waiting-on chip', () => {
       combat: { attackerId: 1, defenderIds: [2] },
     });
     expect(screen.getByTestId('waiting-on')).toHaveTextContent('Waiting on you to declare attackers');
+  });
+
+  it('names a player who still has to keep their opening hand until they do', () => {
+    const { store } = renderTurnBar({ turnNumber: 1, kept: { 1: true, 2: false } });
+    const chip = screen.getByTestId('waiting-on');
+    expect(chip).toHaveTextContent('Waiting on Bob to keep or mulligan');
+    expect(chip).toHaveAttribute('data-local', 'false');
+
+    act(() => {
+      store.dispatch(games.Actions.playerPropertiesChanged({
+        gameId: 1, playerId: 2, properties: create(ServerInfo_PlayerPropertiesSchema, { keptOpeningHand: true }),
+      }));
+    });
+    expect(screen.queryByTestId('waiting-on')).toBeNull();
+  });
+
+  it('shows a spectator everyone who still has to keep', () => {
+    renderTurnBar({ turnNumber: 1, spectator: true, extraSeats: ['Carol'], kept: { 1: true, 2: false, 3: false } });
+    expect(screen.getByTestId('waiting-on')).toHaveTextContent('Waiting on Bob, Carol to keep or mulligan');
+  });
+
+  it('says you while the local player still has to keep, and lists the others in the title', () => {
+    renderTurnBar({ turnNumber: 1, kept: { 1: false, 2: false } });
+    const chip = screen.getByTestId('waiting-on');
+    expect(chip).toHaveTextContent('Waiting on you to keep or mulligan');
+    expect(chip).toHaveAttribute('title', 'Waiting on Alice, Bob to keep or mulligan');
+  });
+
+  it.each([
+    ['from a server that does not say who kept', { turnNumber: 1 }],
+    ['after the first turn', { turnNumber: 2, kept: { 1: true, 2: false } }],
+    ['before the game has started', { turnNumber: 1, started: false, kept: { 1: false, 2: false } }],
+  ])('names nobody for an opening hand %s', (_case, options) => {
+    renderTurnBar(options);
+    expect(screen.queryByTestId('waiting-on')).toBeNull();
   });
 
   it('disappears in a read-only game', () => {

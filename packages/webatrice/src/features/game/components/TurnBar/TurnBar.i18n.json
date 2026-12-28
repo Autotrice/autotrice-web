@@ -33,6 +33,7 @@
     "waitingOnBlockers": "to declare blockers",
     "waitingOnBlockersLocked": "to declare blockers ({confirmed}/{total} locked)",
     "waitingOnDamage": "to assign damage",
-    "waitingOnPriority": "for priority"
+    "waitingOnPriority": "for priority",
+    "waitingOnKeepHand": "to keep or mulligan"
   }
 }

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { games } from '@autotrice/data';
 import { useWebClient } from '@autotrice/data/react';
 import { ZoneName } from '@autotrice/sockatrice';
+import { Response_ResponseCode } from '@autotrice/sockatrice/generated';
 import { DialogShell } from '@app/dialogs';
 import { useAppSelector } from '@app/store';
 
@@ -12,10 +13,11 @@ import { zoneToSeatCards } from '../../components/ui/GameBoardCell/usePlayerSeat
 import { GAME_FOCUS_RING } from '../../components/ui/focusRing';
 import { useGameId } from '../../components/ui/GameIdContext';
 import { useGameActionsLocked } from '../../components/ui/GameReadOnlyContext';
+import { useGameCommandFailure } from '../../hooks/useGameCommandFailure';
 import { useIsReplay } from '../../hooks/useIsReplay';
 import { PanelResizeHandle } from '../shared/PanelResizeHandle';
 import { useStoredPanelSize } from '../shared/useFloatingPanelGeometry';
-import { canConfirmDiscard, discardCountFor, handSignature, openingHandView, toggleDiscard } from './openingHand';
+import { canConfirmDiscard, discardCountFor, handSignature, keptOnServer, openingHandView, toggleDiscard } from './openingHand';
 
 const OPENING_HAND_SIZE = 7;
 /** Where the size the user resizes it to is stored (`${key}Size`), as the floating panels store theirs. */
@@ -49,8 +51,8 @@ const FOOTER_ROW = 'flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2
  * keep it or take a free or discard mulligan. A discard mulligan draws a fresh
  * seven and then asks the player to put cards back on the bottom of the
  * library: one after the first discard mulligan, two after the second, and so
- * on. Keeping (or closing it) hides it for the rest of the game; it never shows
- * in a replay, for spectators, or read-only.
+ * on. Keeping (or closing it) tells the server and hides it for the rest of the
+ * game; it never shows in a replay, for spectators, or read-only.
  */
 export default function OpeningHandDialog() {
   const { t } = useTranslation();
@@ -58,6 +60,7 @@ export default function OpeningHandDialog() {
   const webClient = useWebClient();
   const readOnly = useGameActionsLocked();
   const isReplay = useIsReplay(gameId);
+  const reportFailure = useGameCommandFailure();
 
   const game = useAppSelector((state) =>
     (gameId != null ? games.Selectors.getGame(state, gameId) : undefined));
@@ -116,10 +119,9 @@ export default function OpeningHandDialog() {
     hasLocalPlayer,
     rollOffShowing: rollOff != null,
     handSize: cards.length,
-    // No turn number yet means an older server or a reconnect we cannot place:
-    // treat it as past the opening rather than pop the dialog mid-game.
-    turnNumber: game?.turnNumber ?? 2,
-    kept,
+    turnNumber: game?.turnNumber,
+    // The server also counts a first other action as the keep, and still knows it after a reconnect.
+    kept: kept || (keptOnServer(localPlayerId != null ? game?.players[localPlayerId] : undefined) ?? false),
   });
 
   useStoredPanelSize(panelRef, { storageKey: OPENING_HAND_STORAGE_KEY, minSize: MIN_SIZE, active: view !== 'hidden' });
@@ -135,6 +137,14 @@ export default function OpeningHandDialog() {
   const nextDiscardCount = discardCountFor(discardMulligans + 1);
 
   const keep = () => {
+    // Closing without a settled hand (none drawn, a new one on its way, or cards still to put back) keeps nothing yet.
+    if (view === 'choose' && !waiting && !discarding) {
+      webClient.request.game.keepHand(gameId, {
+        // A server older than the command: the keep shows in the player's first action, as before.
+        onResponseCode: { [Response_ResponseCode.RespInvalidCommand]: () => {} },
+        onError: (code, _raw, failure) => reportFailure(failure, code),
+      });
+    }
     setDiscardRequired(null);
     setDiscardMulligans(0);
     setSelected(EMPTY_SELECTION);

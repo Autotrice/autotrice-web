@@ -2,7 +2,7 @@ import { act, fireEvent, screen } from '@testing-library/react';
 import { games } from '@autotrice/data';
 import { makeCard } from '@autotrice/data/testing';
 import { ZoneName } from '@autotrice/sockatrice';
-import type { ServerInfo_Card } from '@autotrice/sockatrice/generated';
+import { Response_ResponseCode, type ServerInfo_Card } from '@autotrice/sockatrice/generated';
 
 import { createMockWebClient, renderWithProviders } from '../../../../__test-utils__';
 import { testI18n } from '../../../../__test-utils__/renderWithProviders';
@@ -25,6 +25,8 @@ interface FixtureOptions {
   replay?: boolean;
   rollOff?: { rolls: { playerId: number; value: number }[]; winnerId?: number };
   turnNumber?: number;
+  /** The local player's `kept_opening_hand`; left out, the server sends none. */
+  serverKept?: boolean;
 }
 
 function fixtureState({
@@ -34,6 +36,7 @@ function fixtureState({
   replay,
   rollOff,
   turnNumber = 1,
+  serverKept,
 }: FixtureOptions = {}) {
   const state = buildSeatGameState({
     localPlayerId: 1,
@@ -52,6 +55,9 @@ function fixtureState({
     game.rollOff = rollOff;
   }
   game.turnNumber = turnNumber;
+  if (serverKept !== undefined) {
+    game.players[1]!.properties.keptOpeningHand = serverKept;
+  }
   return state;
 }
 
@@ -142,6 +148,7 @@ describe('OpeningHandDialog', () => {
     const { game, store } = renderDialog();
     fireEvent.click(screen.getByRole('button', { name: 'Free mulligan' }));
     expect(game.mulligan).toHaveBeenCalledWith(1, { number: 7 });
+    expect(game.keepHand).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Free mulligan' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Keep hand' })).toBeDisabled();
     expect(screen.getByTestId('opening-hand-waiting')).toHaveTextContent('Waiting for the new hand…');
@@ -172,6 +179,39 @@ describe('OpeningHandDialog', () => {
   it('closes on Escape like Keep', () => {
     renderDialog();
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['Keep', () => fireEvent.click(screen.getByRole('button', { name: 'Keep hand' }))],
+    ['closing it', () => fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })],
+  ])('tells the server once that the hand is kept, by %s', (_case, keep) => {
+    const { game } = renderDialog({ serverKept: false });
+    expect(game.keepHand).not.toHaveBeenCalled();
+    keep();
+    expect(game.keepHand).toHaveBeenCalledTimes(1);
+    expect(game.keepHand).toHaveBeenCalledWith(1, expect.anything());
+  });
+
+  it('shows no error when an older server does not know the keep, but reports another refusal', () => {
+    const { game } = renderDialog();
+    fireEvent.click(screen.getByRole('button', { name: 'Keep hand' }));
+    const options = vi.mocked(game.keepHand).mock.calls[0]![1]!;
+    act(() => options.onResponseCode![Response_ResponseCode.RespInvalidCommand]!({} as never));
+    expect(screen.queryByTestId('toast')).not.toBeInTheDocument();
+    act(() => options.onError!(Response_ResponseCode.RespContextError, {} as never));
+    expect(screen.getByTestId('toast')).toBeInTheDocument();
+  });
+
+  it('keeps nothing when it is closed before a hand is drawn', () => {
+    const { game } = renderDialog({ hand: [] });
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(game.keepHand).not.toHaveBeenCalled();
+  });
+
+  it('stays closed after a reconnect when the server says the hand was kept', () => {
+    renderDialog({ serverKept: true });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
@@ -294,6 +334,15 @@ describe('OpeningHandDialog', () => {
       deliverNewHand(store, 100);
 
       expect(discardMulligan(2)).toBeInTheDocument();
+    });
+
+    it('keeps nothing when it is closed with cards still to put back', () => {
+      const { game, store } = renderDialog();
+      fireEvent.click(discardMulligan(1));
+      deliverNewHand(store, 99);
+      fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(game.keepHand).not.toHaveBeenCalled();
     });
 
     it('disables Keep while discarding', () => {

@@ -199,6 +199,21 @@ describe('integration: game lifecycle', () => {
     expect(messages.some(m => m.message === 'Alice has conceded the game.')).toBe(true);
   });
 
+  it('takes who has kept their opening hand from the game state and from playerPropertiesChanged', () => {
+    const { store, response } = seedGame();
+    const kept = (playerId: number) =>
+      games.Selectors.getPlayer(store.getState(), GAME_ID, playerId)?.properties.keptOpeningHand;
+    const playerList = [playerWithZones(1, 'Alice'), playerWithZones(2, 'Bob')];
+    playerList[0].properties!.keptOpeningHand = true;
+    playerList[1].properties!.keptOpeningHand = false;
+    response.game.gameStateChanged(GAME_ID, create(Event_GameStateChangedSchema, { playerList }));
+    expect([kept(1), kept(2)]).toEqual([true, false]);
+
+    response.game.playerPropertiesChanged(GAME_ID, 2, create(ServerInfo_PlayerPropertiesSchema, { keptOpeningHand: true }));
+    expect([kept(1), kept(2)]).toEqual([true, true]);
+    expect(games.Selectors.getPlayer(store.getState(), GAME_ID, 2)?.properties.userInfo?.name).toBe('Bob');
+  });
+
   it('playerPropertiesChanged from a SetPlaymat sets the player\'s playmat without a log line', () => {
     const { store, response } = seedGame();
     const before = games.Selectors.getMessages(store.getState(), GAME_ID).length;
