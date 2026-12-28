@@ -1,7 +1,8 @@
 import { ZoneName } from '@autotrice/sockatrice';
 import { renderHook, act } from '@testing-library/react';
+import { create } from '@bufbuild/protobuf';
 import { combineReducers } from '@reduxjs/toolkit';
-import { CardAttribute } from '@autotrice/sockatrice/generated';
+import { CardAttribute, Event_GameJoinedSchema, ServerInfo_CombatSchema } from '@autotrice/sockatrice/generated';
 import { Phase, games, type GamesState } from '@autotrice/data';
 import {
   makeGameEntry,
@@ -14,7 +15,10 @@ import { makeReduxWebClientHookWrapper } from '../../../../__test-utils__/makeHo
 import { getHandSizeHoldRestoreRequests } from '../../hooks/handSizeHoldStore';
 import { usePhaseBar } from './usePhaseBar';
 
-const hoisted = vi.hoisted(() => ({ pushToast: vi.fn() }));
+const hoisted = vi.hoisted(() => {
+  const closeToast = vi.fn();
+  return { closeToast, pushToast: vi.fn((..._args: unknown[]) => ({ key: 'toast', close: closeToast })) };
+});
 
 vi.mock('@app/components', () => ({ usePushToast: () => hoisted.pushToast }));
 
@@ -161,6 +165,128 @@ describe('usePhaseBar', () => {
     expect(webClient.request.game.nextTurn).toHaveBeenLastCalledWith(
       1, undefined, expect.objectContaining({ force: true, onError: expect.any(Function) }),
     );
+  });
+
+  describe('a "Continue anyway" offer ends with what it was made for (#835)', () => {
+    const REFUSAL = { gameId: 1, playerId: 1, cardName: '', reason: 'Kambal is goaded and must attack if able' };
+    type Setup = ReturnType<typeof setup>;
+
+    /** The button of the newest toast. */
+    const offer = () => {
+      const [, options] = hoisted.pushToast.mock.calls.at(-1) as [string, { action?: { onSelect: () => void } }];
+      return options.action!;
+    };
+    const refusePass = ({ result, webClient, store }: Setup) => {
+      act(() => result.current.handlePass());
+      act(() => {
+        store.dispatch(games.Actions.combatRefused(REFUSAL));
+        vi.mocked(webClient.request.game.nextTurn).mock.lastCall![2]!.onError!(8);
+      });
+      return offer();
+    };
+    const refuseStep = ({ result, webClient, store }: Setup) => {
+      act(() => result.current.handlePhaseClick(Phase.SecondMain));
+      act(() => {
+        store.dispatch(games.Actions.combatRefused(REFUSAL));
+        vi.mocked(webClient.request.game.setActivePhase).mock.lastCall![2]!.onError!(8, {} as never);
+      });
+      return offer();
+    };
+    const inAttackers = () => {
+      const gamesState = stateWith({ activePhase: Phase.DeclareAttackers });
+      gamesState.games[1].turnNumber = 3;
+      return setup({ gamesState });
+    };
+    const game = (store: Setup['store']) => store.getState().games.games[1];
+
+    beforeEach(() => {
+      hoisted.pushToast.mockClear();
+      hoisted.closeToast.mockClear();
+    });
+
+    const ENDINGS: [string, (store: Setup['store']) => void][] = [
+      ['the turn passes', (store) => store.dispatch(games.Actions.activePlayerSet({ gameId: 1, activePlayerId: 2, turnNumber: 4 }))],
+      ['the same player takes the next turn', (store) =>
+        store.dispatch(games.Actions.activePlayerSet({ gameId: 1, activePlayerId: 1, turnNumber: 4 }))],
+      ['the phase changes', (store) => store.dispatch(games.Actions.activePhaseSet({ gameId: 1, phase: Phase.DeclareBlockers }))],
+      ['an attack is declared', (store) => store.dispatch(games.Actions.combatChanged({
+        gameId: 1,
+        combat: create(ServerInfo_CombatSchema, { attack: [{ attackerPlayerId: 1, attackerCardId: 5, defenderPlayerId: 2 }] }),
+      }))],
+      ['a resolve is undone', (store) => store.dispatch(games.Actions.resolveHistoryChanged({ gameId: 1, entries: [] }))],
+      ['the board is sent again', (store) =>
+        store.dispatch(games.Actions.gamePlayersReplaced({ gameId: 1, players: { ...game(store).players }, order: [1] }))],
+      ['the client reconnects to the game', (store) => store.dispatch(games.Actions.gameJoined({
+        data: create(Event_GameJoinedSchema, { gameInfo: { gameId: 1, started: true }, playerId: 1, resuming: true }),
+      }))],
+      ['the player leaves the game', (store) => store.dispatch(games.Actions.gameLeft({ gameId: 1 }))],
+      ['the server refuses something else', (store) =>
+        store.dispatch(games.Actions.combatRefused({ ...REFUSAL, reason: 'Bear is tapped' }))],
+    ];
+
+    it.each(ENDINGS)('closes and sends no pass once %s', (_name, end) => {
+      const ctx = inAttackers();
+      act(() => {
+        ctx.store.dispatch(games.Actions.resolveHistoryChanged({ gameId: 1, entries: [{} as never] }));
+      });
+      const action = refusePass(ctx);
+      expect(hoisted.closeToast).not.toHaveBeenCalled();
+
+      act(() => end(ctx.store));
+      expect(hoisted.closeToast).toHaveBeenCalledTimes(1);
+      act(() => action.onSelect());
+      expect(ctx.webClient.request.game.nextTurn).toHaveBeenCalledTimes(1);
+    });
+
+    it.each(ENDINGS)('closes and forces no step once %s', (_name, end) => {
+      const ctx = inAttackers();
+      act(() => {
+        ctx.store.dispatch(games.Actions.resolveHistoryChanged({ gameId: 1, entries: [{} as never] }));
+      });
+      const action = refuseStep(ctx);
+      act(() => end(ctx.store));
+      expect(hoisted.closeToast).toHaveBeenCalledTimes(1);
+      act(() => action.onSelect());
+      expect(ctx.webClient.request.game.setActivePhase).toHaveBeenCalledTimes(1);
+    });
+
+    it('stays while other things happen in the same step, and forces once', () => {
+      const ctx = inAttackers();
+      const action = refusePass(ctx);
+      act(() => {
+        ctx.store.dispatch(games.Actions.effectsChanged({ gameId: 1, effects: ['Fog'] }));
+      });
+      expect(hoisted.closeToast).not.toHaveBeenCalled();
+
+      act(() => action.onSelect());
+      act(() => action.onSelect());
+      expect(ctx.webClient.request.game.nextTurn).toHaveBeenCalledTimes(2);
+      expect(ctx.webClient.request.game.nextTurn).toHaveBeenLastCalledWith(1, undefined, expect.objectContaining({ force: true }));
+    });
+
+    it('a second refusal replaces the first offer', () => {
+      const ctx = inAttackers();
+      const first = refusePass(ctx);
+      const second = refusePass(ctx);
+      expect(hoisted.pushToast).toHaveBeenCalledTimes(2);
+      expect(hoisted.closeToast).toHaveBeenCalledTimes(1);
+
+      act(() => first.onSelect());
+      expect(ctx.webClient.request.game.nextTurn).toHaveBeenCalledTimes(2);
+      act(() => second.onSelect());
+      expect(ctx.webClient.request.game.nextTurn).toHaveBeenCalledTimes(3);
+    });
+
+    it('a refusal from before the pass is not taken for the reason it failed', () => {
+      const ctx = inAttackers();
+      act(() => {
+        ctx.store.dispatch(games.Actions.combatRefused({ ...REFUSAL, reason: 'Bear is tapped' }));
+      });
+      act(() => ctx.result.current.handlePass());
+      act(() => vi.mocked(ctx.webClient.request.game.nextTurn).mock.lastCall![2]!.onError!(8));
+      expect(hoisted.pushToast).toHaveBeenCalledTimes(1);
+      expect(hoisted.pushToast).toHaveBeenCalledWith('GameCommandFailure.generic', { severity: 'error', sessionScoped: true });
+    });
   });
 
   it('sends the pass again once a refused Keep has cleared the local hold', () => {
