@@ -4,6 +4,7 @@ import { makeCard } from '@autotrice/data/testing';
 import { ZoneName } from '@autotrice/sockatrice';
 import { ServerInfo_PlayPermission_Reason, ServerInfo_PlayStateSchema } from '@autotrice/sockatrice/generated';
 import { renderWithProviders, testI18n } from '../../../../../__test-utils__/renderWithProviders';
+import { setTargetingMode } from '../../../hooks/boardInteractionMode';
 import { createPendingPointerStore } from '../../../hooks/pendingPointerStore';
 import type { PendingTargetPicker } from '../../../hooks/usePendingTarget';
 import { makeCardKey } from '../../../utils/CardRegistry/CardRegistryContext';
@@ -301,6 +302,26 @@ describe('ZoneStack', () => {
       expect(openZoneView).toHaveBeenLastCalledWith({ playerId: 1, zoneName: ZoneName.EXILE, castableOnly: true });
       fireEvent.click(pileEl('Graveyard'));
       expect(openZoneView).toHaveBeenLastCalledWith({ playerId: 1, zoneName: ZoneName.GRAVE });
+    });
+
+    it.each([
+      ['Graveyard', ZoneName.GRAVE],
+      ['Exile', ZoneName.EXILE],
+    ] as const)('opens the whole %s while a target is being picked, and the castable cards again after', (pile, zoneName) => {
+      const openZoneView = vi.fn();
+      renderSeatCell(CASTABLE_SPEC, 1, {
+        gameDialogs: { openZoneView },
+        mutateState: withPlayState([grant('rfg', 50), grant('grave', 40)]),
+      });
+      try {
+        act(() => setTargetingMode(1, 'arrow'));
+        fireEvent.click(pileEl(pile));
+        expect(openZoneView).toHaveBeenLastCalledWith({ playerId: 1, zoneName });
+      } finally {
+        act(() => setTargetingMode(1, null));
+      }
+      fireEvent.click(pileEl(pile));
+      expect(openZoneView).toHaveBeenLastCalledWith({ playerId: 1, zoneName, castableOnly: true });
     });
   });
 });
