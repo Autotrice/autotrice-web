@@ -327,6 +327,23 @@ describe('Battlefield', () => {
       expect(tucked(plain.id)).toBeNull();
     });
 
+    it('draws nothing under another player\'s card attached here that has the id of the exiler', () => {
+      const theirs = makeCard({
+        id: host.id, name: 'Their Pacifism', attachCardId: OGRE.id, attachPlayerId: 1, attachZone: ZoneName.TABLE,
+      });
+      renderSeatCell({
+        localPlayerId: 1,
+        seats: [{ playerId: 1, table: [host, OGRE], exile: [own] }, { playerId: 2, table: [theirs] }],
+      });
+      const shown = (owner: number) => document.querySelector<HTMLElement>(
+        `[data-card][data-zone="battlefield"][data-card-id="${host.id}"][data-card-owner="${owner}"]`,
+      )!;
+      expect(shown(1).querySelectorAll('[data-tucked-exile]')).toHaveLength(1);
+      expect(shown(2)).toBeInTheDocument();
+      expect(shown(2).querySelector('[data-tucked-exile]')).toBeNull();
+      expect(tucked(own.id)).toHaveAttribute('aria-label', 'Old Friend, exiled under Banisher');
+    });
+
     it('leaves the board layout and the exile count alone', () => {
       const bare = renderSeatCell({ ...withTucks(), seats: [{ playerId: 1, table: [host], exile: [plain] }, { playerId: 2, table: [] }] });
       const bareStyle = cardEl(host.id, 'battlefield').getAttribute('style');

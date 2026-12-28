@@ -492,7 +492,8 @@ export default function Battlefield() {
             (cardIdNum === attachPending.sourceCardId ||
               attachExtraSourceIds.includes(cardIdNum));
               const links = attachmentLinksById.get(cardKey);
-              const tucks = tuckedByHost.get(cardIdNum);
+              // Keyed by the id of this player's own card; another player's card attached here can have the same id.
+              const tucks = isOwnBoardCard(c, playerId) ? tuckedByHost.get(cardIdNum) : undefined;
               return (
                 <div
                   key={cardKey}
