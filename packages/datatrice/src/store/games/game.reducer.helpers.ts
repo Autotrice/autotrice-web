@@ -314,6 +314,8 @@ export function resetCardState(
     // The server sends nothing for a card that left: a new object starts with no effects on it.
     eotBuffs: '',
     grantedKeywords: [],
+    goadedBy: [],
+    mustAttack: false,
   });
 }
 

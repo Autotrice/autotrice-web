@@ -92,6 +92,15 @@ describe('CardEffectList', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
+  it('lists the goaded players and the must-attack marker (#4306)', () => {
+    const { container } = render(
+      <CardEffectList card={{ name: 'Kambal', goadedBy: ['Alice', 'Bob'], mustAttack: true }} />,
+    );
+    expect(kinds(container)).toEqual(['goaded', 'must-attack']);
+    expect(row(container, 'goaded')).toHaveTextContent(/CardPreviewPane\.effectGoaded\s*Alice, Bob/);
+    expect(row(container, 'must-attack')).toHaveTextContent('CardPreviewPane.effectMustAttack');
+  });
+
   it('renders the exerted row only when set', () => {
     const shown = render(<CardEffectList card={{ name: 'Bears', exerted: true }} />);
     expect(kinds(shown.container)).toEqual(['exerted']);

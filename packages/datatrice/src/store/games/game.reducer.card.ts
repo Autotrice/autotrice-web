@@ -96,8 +96,8 @@ export const cardReducers = {
       name: cardName || card.name,
       providerId: cardProviderId || card.providerId,
       foil: faceDown ? '' : cardName ? cardFoil : card.foil,
-      // A face-down card must not keep the identity of the face it hid, nor keywords that could hint at it.
-      ...(faceDown ? { tokenScript: '', types: '', grantedKeywords: [] } : {}),
+      // A face-down card must not keep the identity of the face it hid, nor keywords or markers that could hint at it.
+      ...(faceDown ? { tokenScript: '', types: '', grantedKeywords: [], goadedBy: [], mustAttack: false } : {}),
     });
   }) as CaseReducer<GamesState, PayloadAction<{ gameId: number; playerId: number; data: Event_FlipCard }>>,
 

@@ -191,6 +191,8 @@ export function useMoveCard(
           counterList: [],
           eotBuffs: '',
           grantedKeywords: [],
+          goadedBy: [],
+          mustAttack: false,
           ...free,
         }
         : { ...sourceCard, activeFace, x, y, ...(moved.faceDown ? { faceDown: true } : {}), ...free };

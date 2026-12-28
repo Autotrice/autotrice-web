@@ -619,6 +619,8 @@ export default function Battlefield() {
                     counters={c.counters}
                     eotBuffs={c.eotBuffs}
                     grantedKeywords={c.grantedKeywords}
+                    goadedBy={c.goadedBy}
+                    mustAttack={c.mustAttack}
                     cardText={cardMetaFor(c, cardMetaByName)?.text}
                     copyOf={c.copyOf}
                     destroyOnZoneChange={c.destroyOnZoneChange}

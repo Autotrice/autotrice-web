@@ -75,7 +75,7 @@ export function useGameShortcuts({
   // A player whose turn another controls may still concede and leave, but act on nothing else (CR 722).
   const locked = useGameActionsLocked(gameId);
   const canPlay = inGame && !locked;
-  const { handlePhaseClick, handleReverseTurn } = usePhaseBar(gameId);
+  const { handlePhaseClick, handlePass, handleReverseTurn } = usePhaseBar(gameId);
   const passBlockedByHandSizeHold = useHandSizeHoldGuard(gameId);
   const nextPhaseAction = useNextPhaseAction(gameId);
   const messageMacros = useMessageMacros();
@@ -137,7 +137,7 @@ export function useGameShortcuts({
       if (!canPassTurn || gameId == null || passBlockedByHandSizeHold()) {
         return;
       }
-      webClient.request.game.nextTurn(gameId);
+      handlePass();
     },
     { scope: ShortcutScope.GAME, enabled: canPlay },
   );

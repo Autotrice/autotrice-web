@@ -289,7 +289,9 @@ describe('useGameShortcuts', () => {
     fire('game.endTurn');
 
     expect(webClient.request.game.drawCards).toHaveBeenCalledWith(1, { number: 1 }, expect.anything());
-    expect(webClient.request.game.nextTurn).toHaveBeenCalledWith(1);
+    expect(webClient.request.game.nextTurn).toHaveBeenCalledWith(
+      1, undefined, expect.objectContaining({ onError: expect.any(Function) }),
+    );
   });
 
   it('does not send nextTurn again while the local player is held at cleanup, and restores the dialog', () => {

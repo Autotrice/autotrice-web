@@ -60,6 +60,10 @@ export interface BattlefieldCardViewModel extends PlayerCardViewModel {
   /** Server `granted_keywords`: keywords the server grants the permanent, never its
    *  printed ones; undefined when none. */
   grantedKeywords?: readonly string[];
+  /** Server `goaded_by`: names of the players goading the permanent (#4306); undefined when none. */
+  goadedBy?: readonly string[];
+  /** Server `must_attack`: the permanent must attack if able; undefined otherwise. */
+  mustAttack?: boolean;
   /** Server `copy_of`: the card this permanent is a copy of; undefined when it is not a copy. */
   copyOf?: string;
   /** Server `chosen`: the type and/or colour chosen for this permanent by a

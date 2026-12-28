@@ -116,8 +116,51 @@ describe('usePhaseBar', () => {
       result.current.handleDrawOne();
     });
 
-    expect(webClient.request.game.nextTurn).toHaveBeenCalledWith(1);
+    expect(webClient.request.game.nextTurn).toHaveBeenCalledWith(
+      1, undefined, expect.objectContaining({ onError: expect.any(Function) }),
+    );
     expect(webClient.request.game.drawCards).toHaveBeenCalledWith(1, { number: 1 });
+  });
+
+  it('offers Continue anyway when the server stops leaving combat for an unmet attack requirement (#4306)', () => {
+    const { result, webClient, store } = setup({ gamesState: stateWith({ activePhase: Phase.DeclareAttackers }) });
+    hoisted.pushToast.mockClear();
+    act(() => {
+      result.current.handlePhaseClick(Phase.SecondMain);
+    });
+    const refusal = { playerId: 1, cardName: '', reason: 'Kambal is goaded and must attack if able' };
+    act(() => {
+      store.dispatch(games.Actions.combatRefused({ gameId: 1, ...refusal }));
+      vi.mocked(webClient.request.game.setActivePhase).mock.calls[0][2]!.onError!(8, {} as never);
+    });
+    expect(store.getState().games.games[1].activePhase).toBe(Phase.DeclareAttackers);
+    expect(hoisted.pushToast).toHaveBeenCalledTimes(1);
+    const [message, options] = hoisted.pushToast.mock.calls[0];
+    expect(message).toBe('PhaseTrack.attackRequirementWarning');
+    expect(options).toMatchObject({ severity: 'error', sessionScoped: true });
+    act(() => options.action!.onSelect());
+    expect(webClient.request.game.setActivePhase).toHaveBeenLastCalledWith(
+      1, { phase: Phase.SecondMain, force: true }, expect.objectContaining({ onError: expect.any(Function) }),
+    );
+  });
+
+  it('offers Continue anyway when passing the turn is refused for an unmet attack requirement', () => {
+    const { result, webClient, store } = setup({ gamesState: stateWith({ activePhase: Phase.FirstMain }) });
+    hoisted.pushToast.mockClear();
+    act(() => {
+      result.current.handlePass();
+    });
+    act(() => {
+      store.dispatch(games.Actions.combatRefused({
+        gameId: 1, playerId: 1, cardName: '', reason: 'Kambal is goaded and must attack if able',
+      }));
+      vi.mocked(webClient.request.game.nextTurn).mock.calls[0][2]!.onError!(8);
+    });
+    const [, options] = hoisted.pushToast.mock.calls[0];
+    act(() => options.action!.onSelect());
+    expect(webClient.request.game.nextTurn).toHaveBeenLastCalledWith(
+      1, undefined, expect.objectContaining({ force: true, onError: expect.any(Function) }),
+    );
   });
 
   it('sends the pass again once a refused Keep has cleared the local hold', () => {
@@ -137,7 +180,9 @@ describe('usePhaseBar', () => {
     act(() => {
       result.current.handlePass();
     });
-    expect(webClient.request.game.nextTurn).toHaveBeenCalledWith(1);
+    expect(webClient.request.game.nextTurn).toHaveBeenCalledWith(
+      1, undefined, expect.objectContaining({ onError: expect.any(Function) }),
+    );
   });
 
   it('handlePass and handlePassAndUntap do nothing while the local hand-size hold is active, and restore the dialog', () => {
@@ -163,7 +208,9 @@ describe('usePhaseBar', () => {
     act(() => {
       expect(result.current.handlePassAndUntap('wrap-request')).toBe('wrap-request');
     });
-    expect(webClient.request.game.nextTurn).toHaveBeenCalledWith(1, 'wrap-request');
+    expect(webClient.request.game.nextTurn).toHaveBeenCalledWith(
+      1, 'wrap-request', expect.objectContaining({ onError: expect.any(Function) }),
+    );
   });
 
   it('handleUntapAll emits a single bulk setCardAttr with cardId -1', () => {
@@ -194,7 +241,9 @@ describe('usePhaseBar', () => {
       result.current.handleReverseTurn();
     });
 
-    expect(webClient.request.game.nextTurn).toHaveBeenCalledWith(1);
+    expect(webClient.request.game.nextTurn).toHaveBeenCalledWith(
+      1, undefined, expect.objectContaining({ onError: expect.any(Function) }),
+    );
     expect(webClient.request.game.setCardAttr).toHaveBeenCalledWith(1, expect.objectContaining({ cardId: -1 }));
     expect(vi.mocked(webClient.request.game.nextTurn).mock.invocationCallOrder[0])
       .toBeLessThan(vi.mocked(webClient.request.game.setCardAttr).mock.invocationCallOrder[0]);
@@ -210,7 +259,9 @@ describe('usePhaseBar', () => {
       result.current.handlePassAndUntap();
     });
 
-    expect(webClient.request.game.nextTurn).toHaveBeenCalledWith(1);
+    expect(webClient.request.game.nextTurn).toHaveBeenCalledWith(
+      1, undefined, expect.objectContaining({ onError: expect.any(Function) }),
+    );
     expect(webClient.request.game.setCardAttr).not.toHaveBeenCalled();
   });
 

@@ -1,13 +1,15 @@
+import { useTranslation } from 'react-i18next';
 import { useStore } from 'react-redux';
 import { ZoneName } from '@autotrice/sockatrice';
 import type { RequestId } from '@autotrice/sockatrice/types';
 import { useWebClient } from '@autotrice/data/react';
 import { games } from '@autotrice/data';
+import { usePushToast } from '@app/components';
 import { useAppDispatch, useAppSelector, type RootState } from '@app/store';
 import { CardAttribute } from '@autotrice/sockatrice/generated';
 import { Phase } from '@autotrice/data';
 import { useGameAffordances } from '../../hooks/useGameAffordances';
-import { useGameCommandFailure } from '../../hooks/useGameCommandFailure';
+import { useGameCommandFailure, type ReportGameCommandFailure } from '../../hooks/useGameCommandFailure';
 import { useHandSizeHoldGuard } from '../../hooks/useHandSizeHoldGuard';
 import { serverRunsTurnStart } from './phaseActions';
 
@@ -30,6 +32,8 @@ export function usePhaseBar(gameId: number | undefined): PhaseBar {
   const webClient = useWebClient();
   const dispatch = useAppDispatch();
   const store = useStore<RootState>();
+  const { t } = useTranslation();
+  const pushToast = usePushToast();
   const { canPassTurn, canReverseTurn, canAdvancePhase } = useGameAffordances(gameId);
   const reportFailure = useGameCommandFailure();
   const passBlockedByHandSizeHold = useHandSizeHoldGuard(gameId);
@@ -40,6 +44,26 @@ export function usePhaseBar(gameId: number | undefined): PhaseBar {
     serverRunsTurnStart(gameId != null ? games.Selectors.getGame(state, gameId)?.info?.rulesCapabilities : undefined),
   );
 
+  /** A refused step or pass: offer "Continue anyway" (force) when the server stopped an unmet attack requirement. */
+  const refusePhaseChange = (
+    gid: number,
+    code: number,
+    failure: Parameters<ReportGameCommandFailure>[0],
+    retryForced: () => void,
+  ) => {
+    const reason = games.Selectors.getGame(store.getState(), gid)?.combatRefusal?.reason;
+    if (!reason) {
+      reportFailure(failure, code);
+      return;
+    }
+    dispatch(games.Actions.combatRefusalDismissed({ gameId: gid }));
+    pushToast(t('PhaseTrack.attackRequirementWarning', { reason }), {
+      severity: 'error',
+      sessionScoped: true,
+      action: { label: t('PhaseTrack.continueAnyway'), onSelect: retryForced },
+    });
+  };
+
   /**
    * @param onAccepted runs once the server accepts the change, with the phase the server actually moved to: it may
    * differ from @p phase when an extra step (Obeka's additional upkeeps) is inserted ahead of it.
@@ -48,31 +72,42 @@ export function usePhaseBar(gameId: number | undefined): PhaseBar {
     if (!canAdvancePhase || gameId == null) {
       return;
     }
+    const gid = gameId;
     // Optimistic: snapshot the current phase for rollback, dispatch
     // the new phase locally so the tracker highlights immediately,
     // then fire the wire with `onError` to revert if the server
     // rejects. activePhaseSet is a plain field assignment reducer
     // (idempotent), so the server's echo just re-applies the same
     // value on success.
-    const previousPhase = games.Selectors.getActivePhase(store.getState(), gameId);
-    dispatch(games.Actions.activePhaseSet({ gameId, phase }));
-    webClient.request.game.setActivePhase(gameId, { phase }, {
-      // The server's Event_SetActivePhase comes before its response, so the store holds the phase it moved to.
-      onSuccess: onAccepted && (() => onAccepted(games.Selectors.getActivePhase(store.getState(), gameId))),
-      onError: (code, _raw, failure) => {
-        reportFailure(failure, code);
-        if (previousPhase != null) {
-          dispatch(games.Actions.activePhaseSet({ gameId, phase: previousPhase }));
-        }
-      },
-    });
+    const send = (force: boolean) => {
+      const previousPhase = games.Selectors.getActivePhase(store.getState(), gid);
+      dispatch(games.Actions.activePhaseSet({ gameId: gid, phase }));
+      webClient.request.game.setActivePhase(gid, force ? { phase, force: true } : { phase }, {
+        // The server's Event_SetActivePhase comes before its response, so the store holds the phase it moved to.
+        onSuccess: onAccepted && (() => onAccepted(games.Selectors.getActivePhase(store.getState(), gid))),
+        onError: (code, _raw, failure) => {
+          if (previousPhase != null) {
+            dispatch(games.Actions.activePhaseSet({ gameId: gid, phase: previousPhase }));
+          }
+          refusePhaseChange(gid, code, failure, () => send(true));
+        },
+      });
+    };
+    send(false);
   };
 
   const sendPass = (...correlation: [requestId?: RequestId]): RequestId | undefined => {
     if (!canPassTurn || gameId == null || passBlockedByHandSizeHold()) {
       return;
     }
-    webClient.request.game.nextTurn(gameId, ...correlation);
+    const gid = gameId;
+    const send = (force: boolean) => {
+      webClient.request.game.nextTurn(gid, correlation[0], {
+        ...(force ? { force: true } : {}),
+        onError: (code, failure) => refusePhaseChange(gid, code, failure, () => send(true)),
+      });
+    };
+    send(false);
     return correlation[0];
   };
 

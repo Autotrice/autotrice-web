@@ -2,8 +2,8 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import Card from './SeatCard';
 import {
-  ChosenPill, CopyOfChip, EotBuffPill, ExertedBadge, GrantedKeywordChips, PreparedBadge, SuspectedBadge, TokenBadge,
-  UnlockedDoorsPill,
+  ChosenPill, CopyOfChip, EotBuffPill, ExertedBadge, GoadedPill, GrantedKeywordChips, MustAttackBadge, PreparedBadge,
+  SuspectedBadge, TokenBadge, UnlockedDoorsPill,
 } from './CardBadges';
 
 describe('CardBadges', () => {
@@ -71,6 +71,25 @@ describe('CardBadges', () => {
     const { container } = render(<Card name="Grizzly Bears" suspected summoningSick />);
     expect(container.querySelector('[data-suspected]')).toBeInTheDocument();
     expect(container.querySelector('[data-summoning-sick]')).toBeInTheDocument();
+  });
+
+  it('shows the goaded pill with the goader names and the must-attack badge for a face-up permanent (#4306)', () => {
+    const pill = render(<GoadedPill names={['Alice', 'Bob']} />);
+    const el = pill.container.querySelector('[data-goaded-by="Alice, Bob"]');
+    expect(el).toHaveTextContent('SeatCard.goadedBadge');
+    expect(el).toHaveAttribute('title', 'SeatCard.goadedTitle');
+    expect(render(<GoadedPill names={[]} />).container).toBeEmptyDOMElement();
+    const badge = render(<MustAttackBadge />);
+    expect(badge.container.querySelector('[data-must-attack="true"]')).toHaveAttribute('title', 'SeatCard.mustAttackTitle');
+    const card = render(<Card name="Kambal" goadedBy={['Alice']} mustAttack />);
+    expect(card.container.querySelector('[data-goaded-by="Alice"]')).toBeInTheDocument();
+    expect(card.container.querySelector('[data-must-attack="true"]')).toBeInTheDocument();
+    const down = render(<Card name="Kambal" goadedBy={['Alice']} mustAttack faceDown />);
+    expect(down.container.querySelector('[data-goaded-by]')).toBeNull();
+    expect(down.container.querySelector('[data-must-attack]')).toBeNull();
+    const plain = render(<Card name="Kambal" />);
+    expect(plain.container.querySelector('[data-goaded-by]')).toBeNull();
+    expect(plain.container.querySelector('[data-must-attack]')).toBeNull();
   });
 
   it('shows a token badge with a title for a token permanent, but not face-down or for a plain card', () => {
