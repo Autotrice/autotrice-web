@@ -347,4 +347,41 @@ describe('payCost', () => {
       }),
     });
   });
+
+  it('fills autoTap defaults when optional fields are omitted', () => {
+    const results = payAndCapture({ cardId: 7, preview: true, excludedSourceIds: [] });
+    expect(send.mock.calls[0][2].excludedSourceIds).toEqual([]);
+    getLastSendOpts().onSuccess({
+      sources: [],
+      reasons: [],
+      issues: [],
+      restrictionRefusals: [],
+      adjustments: [],
+      autoTap: {
+        steps: [{ choice: [] }],
+        warnings: [],
+      },
+    });
+    const plan = (results[0] as { plan: Record<string, unknown> }).plan;
+    expect(plan.autoTap).toEqual({
+      feasible: false,
+      steps: [
+        {
+          cardId: -1,
+          cardName: '',
+          abilityIndex: 0,
+          choice: [],
+          produced: '',
+          lifeLoss: 0,
+          restricted: false,
+        },
+      ],
+      spend: { w: 0, u: 0, b: 0, r: 0, g: 0, c: 0 },
+      life: 0,
+      tapLifeLoss: 0,
+      excess: { w: 0, u: 0, b: 0, r: 0, g: 0, c: 0 },
+      warnings: [],
+      hasManualOnlySources: false,
+    });
+  });
 });
