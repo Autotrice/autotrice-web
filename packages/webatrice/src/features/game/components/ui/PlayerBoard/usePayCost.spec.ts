@@ -272,4 +272,57 @@ describe('usePayCost alternative cost', () => {
     act(() => hook.result.current.confirm(PLAN.spend, 0));
     expect(hook.result.current.active?.plan).toEqual(refused);
   });
+
+  it('toggles source exclusions, resets them, and sends autoTap steps in confirmAutoTap', () => {
+    const autoTap: GameCommands.PayCostAutoTapPlan = {
+      feasible: true,
+      steps: [
+        { cardId: 5, cardName: 'Forest', abilityIndex: 0, choice: [], produced: 'G', lifeLoss: 0, restricted: false },
+        {
+          cardId: 6,
+          cardName: 'Plains',
+          abilityIndex: 1,
+          abilityKey: 'add-ability:6:1',
+          choice: ['W'],
+          produced: 'W',
+          lifeLoss: 0,
+          restricted: false,
+        },
+      ],
+      spend: { ...NONE, w: 1, g: 1 },
+      life: 0,
+      tapLifeLoss: 0,
+      excess: NONE,
+      warnings: [],
+      hasManualOnlySources: false,
+    };
+    const { payCost, hook } = setup({ status: 'plan', plan: { ...PLAN, status: 'insufficient', autoTap } });
+    act(() => hook.result.current.offer(7, 'Swords'));
+
+    act(() => hook.result.current.toggleExcludeSource(5));
+    expect(hook.result.current.excludedSourceIds).toEqual([5]);
+    expect(payCost).toHaveBeenLastCalledWith(
+      { cardId: 7, preview: true, excludedSourceIds: [5] },
+      expect.any(Function),
+    );
+
+    act(() => hook.result.current.clearExcludedSources());
+    expect(hook.result.current.excludedSourceIds).toEqual([]);
+    expect(payCost).toHaveBeenLastCalledWith({ cardId: 7, preview: true }, expect.any(Function));
+
+    payCost.mockImplementation((_p, onResult) => onResult({ status: 'plan', plan: { ...PLAN, paid: true } }));
+    act(() => hook.result.current.confirmAutoTap(autoTap));
+    expect(payCost).toHaveBeenLastCalledWith(
+      {
+        cardId: 7,
+        payment: autoTap.spend,
+        sources: [
+          { cardId: 5, abilityIndex: 0, choice: [] },
+          { cardId: 6, abilityIndex: 1, abilityKey: 'add-ability:6:1', choice: ['W'] },
+        ],
+      },
+      expect.any(Function),
+    );
+    expect(hook.result.current.active).toBeNull();
+  });
 });

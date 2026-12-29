@@ -47,6 +47,7 @@ import { attachmentLinks } from './attachmentLinks';
 import TuckedExile from './TuckedExile';
 import { useFreeformFlagSync, usePlayerFreeform } from './useFreeformFlag';
 import { useHighlightedAbilitySource } from '../../ui/abilitySourceHighlight';
+import { useAutoTapPreview } from '../../ui/autoTapPreviewHighlight';
 import {
   ABILITY_SOURCE_RING,
   ATTACH_SOURCE_RING,
@@ -192,6 +193,7 @@ export default function Battlefield() {
   );
   const playmat = usePlayerPlaymat(playerId, isSelf);
   const abilitySourceCardId = useHighlightedAbilitySource(playerId);
+  const autoTapPreview = useAutoTapPreview(playerId);
   const justRewound = useJustRewound();
   const tapAnimation = useAnimationPreference('tapAnimation') && !justRewound;
   // FREEFORM: the owner's announced flag, so every viewer draws the same arrangement.
@@ -486,6 +488,9 @@ export default function Battlefield() {
                 abilitySourceCardId != null
                 && (c.ownerPlayerId ?? playerId) === playerId
                 && cardIdNum === abilitySourceCardId;
+              const autoTapEntry = autoTapPreview != null && isOwnBoardCard(c, playerId)
+                ? (autoTapPreview.get(cardIdNum) ?? null)
+                : null;
               const isAttachSource =
             attachPending != null &&
             isOwnBoardCard(c, playerId) &&
@@ -515,11 +520,16 @@ export default function Battlefield() {
                   // server's start/target_zone strings.
                   data-card-owner={c.ownerPlayerId ?? playerId}
                   data-ability-source={isAbilitySource || undefined}
+                  data-auto-tap-preview={autoTapEntry ? (autoTapEntry.lifeLoss > 0 ? 'pain' : 'tap') : undefined}
                   data-card-zone={ZoneName.TABLE}
                   // Hover uses an arbitrary z far above the position-
                   // derived base so a mid-battlefield hover always pops
                   // to the top regardless of Y stacking.
-                  className={`absolute hover:z-[10000] focus-visible:z-[10000] ${GAME_FOCUS_RING}`}
+                  className={`absolute hover:z-[10000] focus-visible:z-[10000] ${GAME_FOCUS_RING}${
+                    autoTapEntry != null
+                      ? (autoTapEntry.lifeLoss > 0 ? ' ring-2 ring-amber-400/90' : ' ring-2 ring-accent/80')
+                      : ''
+                  }`}
                   onPointerDown={(e) =>
                   // Pass the FULL BattlefieldCard object (not a
                   // stripped `{id, name, scryfallId}` projection):
@@ -662,6 +672,25 @@ export default function Battlefield() {
                         + 'items-center justify-center rounded-full bg-accent text-xs font-bold tabular-nums text-on-accent shadow'}
                     >
                       {hint.badge}
+                    </span>
+                  )}
+                  {autoTapEntry != null && (
+                    <span
+                      data-testid={`auto-tap-badge-${cardIdNum}`}
+                      aria-hidden="true"
+                      className={
+                        'pointer-events-none absolute right-1 top-1 z-20 flex items-center gap-1 rounded px-1.5 py-0.5 '
+                        + `text-[10px] font-bold shadow ${
+                          autoTapEntry.lifeLoss > 0
+                            ? 'border border-amber-400/80 bg-amber-950/90 text-amber-200'
+                            : 'border border-accent/70 bg-bg-surface/95 text-accent-bright'
+                        }`
+                      }
+                    >
+                      <span>{autoTapEntry.produced}</span>
+                      {autoTapEntry.lifeLoss > 0 && (
+                        <span>{t('PlayerBoard.autoTapLifeLoss', { amount: autoTapEntry.lifeLoss })}</span>
+                      )}
                     </span>
                   )}
                 </div>

@@ -42,6 +42,7 @@ import {
 import { seatCardMetaFromLookup, type SeatCardMeta } from './PlayerBoard/useSeatCardMetadata';
 import { PayCostColorsContext, manaColorsThatHelp } from './RadialMenu/lands/payCostColors';
 import { parseManaCostPips } from './SeatCard/manaIndicators';
+import { clearAutoTapPreview, setAutoTapPreview } from './autoTapPreviewHighlight';
 
 const MANA_KEY_BY_WIRE: Readonly<Record<string, ManaPoolKey>> = {
   w: 'W',
@@ -153,6 +154,10 @@ function toWireMana(pool: ManaPool): GameCommands.PayCostPlan['pool'] {
   return { w: pool.W, u: pool.U, b: pool.B, r: pool.R, g: pool.G, c: pool.C };
 }
 
+function fromWireMana(pool: GameCommands.PayCostPlan['spend']): ManaPool {
+  return { W: pool.w, U: pool.u, B: pool.b, R: pool.r, G: pool.g, C: pool.c };
+}
+
 export interface MoveCommitCallbacks {
   onSuccess?: () => void;
   onError?: () => void;
@@ -256,10 +261,20 @@ export interface ManaCastGateController {
     needsServerPay?: boolean,
     x?: number | null,
   ) => void;
+  autoTapAndCast: (
+    autoTap: GameCommands.PayCostAutoTapPlan,
+    face?: CastableFaceCost,
+    kickerChoice?: KickerChoice,
+    x?: number | null,
+  ) => void;
   castFree: (face?: CastableFaceCost) => void;
   playLand: (face: CastableFaceCost) => void;
   cancel: () => void;
   confirmServerPayCost: (payment: GameCommands.PayCostPlan['pool'], life: number, force?: boolean) => void;
+  confirmServerAutoTap: (autoTap: GameCommands.PayCostAutoTapPlan) => void;
+  serverExcludedSourceIds: readonly number[];
+  toggleServerExcludeSource: (cardId: number) => void;
+  clearServerExcludedSources: () => void;
   chooseServerKicker: (choice: KickerChoice) => void;
   chooseServerPayCostX: (x: number) => void;
   refreshServerPayCost: () => void;
@@ -333,6 +348,7 @@ export function useManaCastGateController({
   const store = useStore<RootState>();
   const [pending, setPending] = useState<PendingCast | null>(null);
   const [serverPayCost, setServerPayCost] = useState<ServerPayCostOffer | null>(null);
+  const [serverExcludedSourceIds, setServerExcludedSourceIds] = useState<readonly number[]>([]);
   // Refusals queue up: a second one waits until the first is answered.
   const [castRefusals, setCastRefusals] = useState<readonly CastRefusal[]>([]);
   const castRefusal = castRefusals[0] ?? null;
@@ -355,9 +371,15 @@ export function useManaCastGateController({
   useEffect(() => {
     setPending(null);
     setServerPayCost(null);
+    setServerExcludedSourceIds([]);
     setCastRefusals([]);
     offeredStackIdsRef.current = new Set();
   }, [gameId, readOnly]);
+
+  const serverPayCardId = serverPayCost?.cardId;
+  useEffect(() => {
+    setServerExcludedSourceIds([]);
+  }, [serverPayCardId]);
 
   const deductResources = useCallback(
     (playerId: number, spend: ManaPool, life: number) => {
@@ -576,6 +598,7 @@ export function useManaCastGateController({
       mode: 'auto' | 'chosen';
       spend: ManaPool;
       life: number;
+      sources?: GameCommands.PayCostParams['sources'];
       play?: FacePlay;
       faceDown?: boolean;
       kickerOptions?: KickerOptions | null;
@@ -593,6 +616,7 @@ export function useManaCastGateController({
         mode,
         spend,
         life,
+        sources,
         play,
         faceDown,
         kickerOptions,
@@ -763,6 +787,7 @@ export function useManaCastGateController({
             {
               cardId: stackCardId,
               payment: toWireMana(spend),
+              ...(sources && sources.length > 0 ? { sources } : {}),
               ...(life > 0 ? { life } : {}),
               ...kickerParams(kickerChoice),
               ...(x != null ? { x } : {}),
@@ -1167,6 +1192,44 @@ export function useManaCastGateController({
     [pending, commitWithPayment],
   );
 
+  const autoTapAndCast = useCallback(
+    (
+      autoTap: GameCommands.PayCostAutoTapPlan,
+      face?: CastableFaceCost,
+      kickerChoice?: KickerChoice,
+      x?: number | null,
+    ) => {
+      if (!pending) {
+        return;
+      }
+      const current = pending;
+      setPending(null);
+      const asSpell = castsAsSpell(current, face);
+      commitWithPayment({
+        playerId: current.playerId,
+        cardId: current.cardId,
+        cardName: current.cardName,
+        startZone: current.startZone,
+        targetZone: asSpell ? ZoneName.STACK : current.targetZone,
+        commit: current.commit,
+        mode: 'chosen',
+        spend: fromWireMana(autoTap.spend),
+        life: autoTap.life,
+        sources: autoTap.steps.map((step) => ({
+          cardId: step.cardId,
+          abilityIndex: step.abilityIndex,
+          ...(step.abilityKey ? { abilityKey: step.abilityKey } : {}),
+          choice: step.choice,
+        })),
+        kickerOptions: current.kickerOptions,
+        kickerChoice,
+        x,
+        ...(face && !current.faceDown ? { play: { activeFace: face.label, asLand: false, ...(asSpell ? { asSpell } : {}) } } : {}),
+      });
+    },
+    [pending, commitWithPayment],
+  );
+
   const castFree = useCallback((face?: CastableFaceCost) => {
     if (!pending) {
       return;
@@ -1246,8 +1309,12 @@ export function useManaCastGateController({
   // One payment command per answer: a double click must not send the same pay_cost twice.
   const serverPayInFlightRef = useRef(false);
 
-  const confirmServerPayCost = useCallback(
-    (payment: GameCommands.PayCostPlan['pool'], life: number, force = false) => {
+  const sendServerPayment = useCallback(
+    (
+      payment: GameCommands.PayCostPlan['pool'],
+      life: number,
+      options?: { force?: boolean; sources?: GameCommands.PayCostParams['sources'] },
+    ) => {
       if (!manaCommands || !serverPayCost || serverPayInFlightRef.current) {
         return;
       }
@@ -1260,7 +1327,8 @@ export function useManaCastGateController({
         {
           cardId,
           payment,
-          ...(force ? { force: true } : {}),
+          ...(options?.sources && options.sources.length > 0 ? { sources: options.sources } : {}),
+          ...(options?.force ? { force: true } : {}),
           ...(life > 0 ? { life } : {}),
           ...kickerParams(kickerChoice),
           ...(sendX ? { x } : {}),
@@ -1291,6 +1359,27 @@ export function useManaCastGateController({
     [gameId, store, manaCommands, serverPayCost, afterServerPayCost, offerCastRefusal],
   );
 
+  const confirmServerPayCost = useCallback(
+    (payment: GameCommands.PayCostPlan['pool'], life: number, force = false) => {
+      sendServerPayment(payment, life, { force });
+    },
+    [sendServerPayment],
+  );
+
+  const confirmServerAutoTap = useCallback(
+    (autoTap: GameCommands.PayCostAutoTapPlan) => {
+      sendServerPayment(autoTap.spend, autoTap.life, {
+        sources: autoTap.steps.map((step) => ({
+          cardId: step.cardId,
+          abilityIndex: step.abilityIndex,
+          ...(step.abilityKey ? { abilityKey: step.abilityKey } : {}),
+          choice: step.choice,
+        })),
+      });
+    },
+    [sendServerPayment],
+  );
+
   const chooseServerKicker = useCallback(
     (choice: KickerChoice) => {
       if (!manaCommands || !serverPayCost) {
@@ -1299,23 +1388,32 @@ export function useManaCastGateController({
       const { cardId, hasX, x } = serverPayCost;
       const sendX = hasX === true && x != null;
       setServerPayCost((prev) => (prev ? { ...prev, kickerChoice: choice } : prev));
-      manaCommands.payCost({ cardId, preview: true, ...kickerParams(choice), ...(sendX ? { x } : {}) }, (result) => {
-        if (mountedRef.current && result.status === 'plan') {
-          setServerPayCost((prev) => (
-            prev && prev.cardId === cardId
-              ? { ...prev, plan: result.plan, error: null, altCostRefused: false, hasX: prev.hasX === true || planHasX(result.plan) }
-              : prev
-          ));
-        } else if (mountedRef.current && choice.altCost) {
-          setServerPayCost((prev) => (
-            prev && prev.cardId === cardId
-              ? { ...prev, kickerChoice: { ...prev.kickerChoice, altCost: false }, altCostRefused: true }
-              : prev
-          ));
-        }
-      });
+      manaCommands.payCost(
+        {
+          cardId,
+          preview: true,
+          ...kickerParams(choice),
+          ...(sendX ? { x } : {}),
+          ...(serverExcludedSourceIds.length > 0 ? { excludedSourceIds: [...serverExcludedSourceIds] } : {}),
+        },
+        (result) => {
+          if (mountedRef.current && result.status === 'plan') {
+            setServerPayCost((prev) => (
+              prev && prev.cardId === cardId
+                ? { ...prev, plan: result.plan, error: null, altCostRefused: false, hasX: prev.hasX === true || planHasX(result.plan) }
+                : prev
+            ));
+          } else if (mountedRef.current && choice.altCost) {
+            setServerPayCost((prev) => (
+              prev && prev.cardId === cardId
+                ? { ...prev, kickerChoice: { ...prev.kickerChoice, altCost: false }, altCostRefused: true }
+                : prev
+            ));
+          }
+        },
+      );
     },
-    [manaCommands, serverPayCost],
+    [manaCommands, serverPayCost, serverExcludedSourceIds],
   );
 
   const chooseServerPayCostX = useCallback(
@@ -1325,7 +1423,13 @@ export function useManaCastGateController({
       }
       setServerPayCost({ ...serverPayCost, x });
       manaCommands.payCost(
-        { cardId: serverPayCost.cardId, preview: true, ...kickerParams(serverPayCost.kickerChoice), x },
+        {
+          cardId: serverPayCost.cardId,
+          preview: true,
+          ...kickerParams(serverPayCost.kickerChoice),
+          x,
+          ...(serverExcludedSourceIds.length > 0 ? { excludedSourceIds: [...serverExcludedSourceIds] } : {}),
+        },
         (result) => {
           if (!mountedRef.current) {
             return;
@@ -1334,7 +1438,7 @@ export function useManaCastGateController({
         },
       );
     },
-    [manaCommands, serverPayCost, afterServerPayCost],
+    [manaCommands, serverPayCost, serverExcludedSourceIds, afterServerPayCost],
   );
 
   const refreshServerPayCost = useCallback(() => {
@@ -1343,18 +1447,72 @@ export function useManaCastGateController({
     }
     const { cardId, kickerChoice, hasX, x } = serverPayCost;
     const sendX = hasX === true && x != null;
-    manaCommands.payCost({ cardId, preview: true, ...kickerParams(kickerChoice), ...(sendX ? { x } : {}) }, (result) => {
-      if (mountedRef.current && result.status === 'plan') {
-        setServerPayCost((prev) => (
-          prev && prev.cardId === cardId
-            ? { ...prev, plan: result.plan, error: null, hasX: prev.hasX === true || planHasX(result.plan) }
-            : prev
-        ));
+    manaCommands.payCost(
+      {
+        cardId,
+        preview: true,
+        ...kickerParams(kickerChoice),
+        ...(sendX ? { x } : {}),
+        ...(serverExcludedSourceIds.length > 0 ? { excludedSourceIds: [...serverExcludedSourceIds] } : {}),
+      },
+      (result) => {
+        if (mountedRef.current && result.status === 'plan') {
+          setServerPayCost((prev) => (
+            prev && prev.cardId === cardId
+              ? { ...prev, plan: result.plan, error: null, hasX: prev.hasX === true || planHasX(result.plan) }
+              : prev
+          ));
+        }
+      },
+    );
+  }, [manaCommands, serverPayCost, serverExcludedSourceIds]);
+
+  const repreviewServerWithExclusions = useCallback(
+    (nextExcluded: readonly number[]) => {
+      setServerExcludedSourceIds(nextExcluded);
+      if (!manaCommands || !serverPayCost) {
+        return;
       }
-    });
-  }, [manaCommands, serverPayCost]);
+      const { cardId, kickerChoice, hasX, x } = serverPayCost;
+      const sendX = hasX === true && x != null;
+      manaCommands.payCost(
+        {
+          cardId,
+          preview: true,
+          ...kickerParams(kickerChoice),
+          ...(sendX ? { x } : {}),
+          ...(nextExcluded.length > 0 ? { excludedSourceIds: [...nextExcluded] } : {}),
+        },
+        (result) => {
+          if (mountedRef.current && result.status === 'plan') {
+            setServerPayCost((prev) => (
+              prev && prev.cardId === cardId
+                ? { ...prev, plan: result.plan, error: null, hasX: prev.hasX === true || planHasX(result.plan) }
+                : prev
+            ));
+          }
+        },
+      );
+    },
+    [manaCommands, serverPayCost],
+  );
+
+  const toggleServerExcludeSource = useCallback(
+    (cardId: number) => {
+      const nextExcluded = serverExcludedSourceIds.includes(cardId)
+        ? serverExcludedSourceIds.filter((id) => id !== cardId)
+        : [...serverExcludedSourceIds, cardId];
+      repreviewServerWithExclusions(nextExcluded);
+    },
+    [serverExcludedSourceIds, repreviewServerWithExclusions],
+  );
+
+  const clearServerExcludedSources = useCallback(() => {
+    repreviewServerWithExclusions([]);
+  }, [repreviewServerWithExclusions]);
 
   const dismissServerPayCost = useCallback(() => {
+    setServerExcludedSourceIds([]);
     setServerPayCost(null);
   }, []);
 
@@ -1369,10 +1527,15 @@ export function useManaCastGateController({
     pending,
     serverPayCost,
     confirmPayment,
+    autoTapAndCast,
     castFree,
     playLand,
     cancel,
     confirmServerPayCost,
+    confirmServerAutoTap,
+    serverExcludedSourceIds,
+    toggleServerExcludeSource,
+    clearServerExcludedSources,
     chooseServerKicker,
     chooseServerPayCostX,
     refreshServerPayCost,
@@ -1397,10 +1560,15 @@ export function ManaCastGateProvider({
     pending,
     serverPayCost,
     confirmPayment,
+    autoTapAndCast,
     castFree,
     playLand,
     cancel,
     confirmServerPayCost,
+    confirmServerAutoTap,
+    serverExcludedSourceIds,
+    toggleServerExcludeSource,
+    clearServerExcludedSources,
     chooseServerKicker,
     chooseServerPayCostX,
     refreshServerPayCost,
@@ -1411,6 +1579,9 @@ export function ManaCastGateProvider({
     manaCommands,
   } = controller;
 
+  const autoTapMode = usePreference('autoTapMode');
+  const autoTapEnabled = autoTapMode !== 'off';
+  const [pendingExcludedIds, setPendingExcludedIds] = useState<readonly number[]>([]);
   const [previewState, setPreviewState] = useState<{
     cardId: number;
     activeFace?: string;
@@ -1496,6 +1667,20 @@ export function ManaCastGateProvider({
   const previewX = activePreviewState?.x ?? null;
 
   useEffect(() => {
+    setPendingExcludedIds([]);
+  }, [pendingCardId]);
+
+  const togglePendingExcludeSource = useCallback((cardId: number) => {
+    setPendingExcludedIds((prev) => (
+      prev.includes(cardId) ? prev.filter((id) => id !== cardId) : [...prev, cardId]
+    ));
+  }, []);
+
+  const clearPendingExcludedSources = useCallback(() => {
+    setPendingExcludedIds([]);
+  }, []);
+
+  useEffect(() => {
     if (
       pendingCardId == null
       || pendingStartZone == null
@@ -1517,6 +1702,7 @@ export function ManaCastGateProvider({
         ...(previewFace ? { activeFace: previewFace } : {}),
         ...kickerParams(previewKicker),
         ...(previewX != null ? { x: previewX } : {}),
+        ...(pendingExcludedIds.length > 0 ? { excludedSourceIds: [...pendingExcludedIds] } : {}),
       },
       (result) => {
         if (!previewMountedRef.current || previewSeqRef.current !== seq) {
@@ -1540,6 +1726,7 @@ export function ManaCastGateProvider({
     previewKicker,
     previewX,
     livePoolKey,
+    pendingExcludedIds,
   ]);
 
   const handlePreviewChange = useCallback(
@@ -1597,6 +1784,45 @@ export function ManaCastGateProvider({
     }
   }, [serverPayCost, serverPoolKey, refreshServerPayCost]);
 
+  const activePendingPlan = pending && cardStillPresent && !pendingFaceDown && serverPreview?.cardId === pending.cardId
+    ? serverPreview.plan
+    : null;
+  const pendingAutoTapSteps = autoTapEnabled
+    && activePendingPlan
+    && !activePendingPlan.paid
+    && activePendingPlan.autoTap?.feasible
+    && activePendingPlan.autoTap.steps.length > 0
+    ? activePendingPlan.autoTap.steps
+    : null;
+  const serverAutoTapSteps = autoTapEnabled
+    && serverPayCost
+    && stackCardStillPresent
+    && !serverPayCost.error
+    && serverPayCost.plan
+    && !serverPayCost.plan.paid
+    && serverPayCost.plan.status === 'insufficient'
+    && serverPayCost.plan.autoTap?.feasible
+    && serverPayCost.plan.autoTap.steps.length > 0
+    ? serverPayCost.plan.autoTap.steps
+    : null;
+
+  useEffect(() => {
+    if (pending && pendingAutoTapSteps) {
+      setAutoTapPreview(pending.playerId, pendingAutoTapSteps);
+      return () => {
+        clearAutoTapPreview();
+      };
+    }
+    if (serverPayCost && serverAutoTapSteps) {
+      setAutoTapPreview(serverPayCost.playerId, serverAutoTapSteps);
+      return () => {
+        clearAutoTapPreview();
+      };
+    }
+    clearAutoTapPreview();
+    return undefined;
+  }, [pending, pendingAutoTapSteps, serverPayCost, serverAutoTapSteps]);
+
   // The radial menu dims colours the open cost can't use.
   const pendingFaces = pending?.faces;
   const pendingTax = pending?.commanderTax ?? 0;
@@ -1634,6 +1860,11 @@ export function ManaCastGateProvider({
           onPayAndCast={confirmPayment}
           onCastFree={castFree}
           onPlayLand={playLand}
+          autoTapEnabled={autoTapEnabled}
+          excludedSourceIds={pendingExcludedIds}
+          onToggleExcludeSource={togglePendingExcludeSource}
+          onClearExcludedSources={clearPendingExcludedSources}
+          onAutoTapAndCast={autoTapAndCast}
           onCancel={cancel}
         />
       )}
@@ -1651,6 +1882,11 @@ export function ManaCastGateProvider({
           onXChange={chooseServerPayCostX}
           onConfirm={confirmServerPayCost}
           onPayByHand={dismissServerPayCost}
+          autoTapEnabled={autoTapEnabled}
+          excludedSourceIds={serverExcludedSourceIds}
+          onToggleExcludeSource={toggleServerExcludeSource}
+          onClearExcludedSources={clearServerExcludedSources}
+          onAutoTapAndPay={confirmServerAutoTap}
           onCancel={dismissServerPayCost}
         />
       )}

@@ -25,6 +25,7 @@ import {
 import {
   COST_PANEL_BUTTON,
   COST_PANEL_PRIMARY,
+  CostPanelAutoTap,
   CostPanelKickerControls,
   CostPanelLife,
   CostPanelManaGrid,
@@ -95,6 +96,16 @@ export interface CastManaDialogProps {
   onCastFree: (face?: CastableFaceCost) => void;
   /** A land face was chosen: play it as the turn's land, with no cost. Falls back to onPayAndCast when absent. */
   onPlayLand?: (face: CastableFaceCost) => void;
+  autoTapEnabled?: boolean;
+  excludedSourceIds?: readonly number[];
+  onToggleExcludeSource?: (cardId: number) => void;
+  onClearExcludedSources?: () => void;
+  onAutoTapAndCast?: (
+    autoTap: GameCommands.PayCostAutoTapPlan,
+    face?: CastableFaceCost,
+    kickerChoice?: KickerChoice,
+    x?: number | null,
+  ) => void;
   onCancel: () => void;
 }
 
@@ -120,6 +131,11 @@ export default function CastManaDialog({
   onPayAndCast,
   onCastFree,
   onPlayLand,
+  autoTapEnabled = false,
+  excludedSourceIds = [],
+  onToggleExcludeSource,
+  onClearExcludedSources,
+  onAutoTapAndCast,
   onCancel,
 }: CastManaDialogProps) {
   const { t } = useTranslation();
@@ -344,6 +360,19 @@ export default function CastManaDialog({
 
   const hasAnyPayment = totalSelected > 0 || life > 0;
   const canSubmitPayment = activeFace.isLand || needsServerPay || validation.complete || hasAnyPayment;
+  const showAutoTap = Boolean(
+    autoTapEnabled
+    && !activeFace.isLand
+    && !needsServerPay
+    && !validation.complete
+    && serverPlan?.autoTap,
+  );
+  const canAutoTap = Boolean(
+    showAutoTap
+    && serverPlan?.autoTap?.feasible
+    && serverPlan.autoTap.steps.length > 0
+    && onAutoTapAndCast,
+  );
 
   return (
     <CostPanelShell
@@ -364,6 +393,24 @@ export default function CastManaDialog({
               className={COST_PANEL_BUTTON}
             >
               {t('CastManaDialog.castFree')}
+            </button>
+          )}
+
+          {canAutoTap && serverPlan?.autoTap && onAutoTapAndCast && (
+            <button
+              type="button"
+              data-testid="cast-mana-auto-tap"
+              onClick={() => onAutoTapAndCast(
+                serverPlan.autoTap!,
+                chosenFace,
+                hasActiveKickerChoice(kickerChoice) || kickerChoice.sendsZeroKicks ? kickerChoice : undefined,
+                resolvedX,
+              )}
+              className={serverPlan.autoTap.tapLifeLoss > 0
+                ? cx(COST_PANEL_BUTTON, 'border-amber-400/80 text-amber-200 hover:bg-amber-500/15')
+                : COST_PANEL_PRIMARY}
+            >
+              {t('CastManaDialog.autoTapAndCast')}
             </button>
           )}
 
@@ -513,6 +560,24 @@ export default function CastManaDialog({
               decreaseLabel={t('CastManaDialog.decreaseLife')}
               increaseLabel={t('CastManaDialog.increaseLife')}
               testId="cast-mana-life"
+            />
+          )}
+
+          {showAutoTap && (
+            <CostPanelAutoTap
+              autoTap={serverPlan?.autoTap}
+              excludedIds={excludedSourceIds}
+              onToggleExclude={onToggleExcludeSource}
+              onClearExcluded={onClearExcludedSources}
+              labels={{
+                title: t('CastManaDialog.autoTapTitle'),
+                warningsTitle: t('CastManaDialog.autoTapWarnings'),
+                excludeCard: (name) => t('CastManaDialog.autoTapExclude', { card: name }),
+                excludedHint: (count) => t('CastManaDialog.autoTapExcludedHint', { count }),
+                clearExcluded: t('CastManaDialog.autoTapClearExcluded'),
+                manualSourcesHint: t('CastManaDialog.autoTapManualHint'),
+                lifeLossBadge: (amount) => t('CastManaDialog.autoTapLifeLoss', { amount }),
+              }}
             />
           )}
         </div>

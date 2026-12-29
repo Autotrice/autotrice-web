@@ -1608,4 +1608,128 @@ describe('a cast the rules forbid (autotrice#2106)', () => {
 
     expect(screen.queryByTestId('cast-refused-panel')).not.toBeInTheDocument();
   });
+
+  describe('auto-tap integration', () => {
+    const autoTapPlan = (
+      steps: GameCommands.PayCostAutoTapStep[],
+    ): GameCommands.PayCostAutoTapPlan => ({
+      feasible: true,
+      steps,
+      spend: { w: 0, u: 0, b: 0, r: 0, g: 1, c: 2 },
+      life: 0,
+      tapLifeLoss: 0,
+      excess: { w: 0, u: 0, b: 0, r: 0, g: 0, c: 0 },
+      warnings: [],
+      hasManualOnlySources: false,
+    });
+
+    it('autoTapAndCast sends sources + payment in Command_PayCost and re-fires preview on excludedSourceIds', async () => {
+      const firstPlan = makePayCostPlan({
+        status: 'insufficient',
+        paid: false,
+        cost: '2 G',
+        baseCost: '2 G',
+        pool: { w: 0, u: 0, b: 0, r: 0, g: 0, c: 0 },
+        spend: { w: 0, u: 0, b: 0, r: 0, g: 0, c: 0 },
+        shortfall: 3,
+        autoTap: autoTapPlan([
+          { cardId: 101, cardName: 'Forest', abilityIndex: 0, choice: [], produced: 'G', lifeLoss: 0, restricted: false },
+          { cardId: 102, cardName: 'Sol Ring', abilityIndex: 0, choice: [], produced: 'C C', lifeLoss: 0, restricted: false },
+        ]),
+      });
+      const excludedPlan = makePayCostPlan({
+        status: 'insufficient',
+        paid: false,
+        cost: '2 G',
+        baseCost: '2 G',
+        pool: { w: 0, u: 0, b: 0, r: 0, g: 0, c: 0 },
+        spend: { w: 0, u: 0, b: 0, r: 0, g: 0, c: 0 },
+        shortfall: 3,
+        autoTap: autoTapPlan([
+          { cardId: 101, cardName: 'Forest', abilityIndex: 0, choice: [], produced: 'G', lifeLoss: 0, restricted: false },
+          { cardId: 103, cardName: 'Wastes', abilityIndex: 0, choice: [], produced: 'C', lifeLoss: 0, restricted: false },
+          { cardId: 104, cardName: 'Wastes', abilityIndex: 0, choice: [], produced: 'C', lifeLoss: 0, restricted: false },
+        ]),
+      });
+
+      const ctx = setup({
+        mana: {},
+        payCostImpl: (_gameId, params, onResult) => {
+          if (params.preview) {
+            const hasExcluded = (params.excludedSourceIds ?? []).includes(102);
+            onResult({ status: 'plan', plan: hasExcluded ? excludedPlan : firstPlan });
+            return;
+          }
+          onResult({ status: 'plan', plan: makePayCostPlan({ paid: true }) });
+        },
+      });
+      const commit = ctx.commitToStack(12, 301, 'Cultivate');
+
+      act(() => ctx.gate().gateMove(move({ cardsToMove: { card: [{ cardId: 12 }] } }), commit));
+      await waitFor(() => expect(screen.getByTestId('cast-mana-auto-tap')).toBeInTheDocument());
+      expect(screen.getByTestId('cost-panel-auto-tap')).toHaveTextContent('Sol Ring');
+
+      // Exclude Sol Ring (102) -> preview re-fires with excludedSourceIds: [102]
+      fireEvent.click(screen.getByTestId('auto-tap-exclude-102'));
+      await waitFor(() => {
+        expect(ctx.payCost).toHaveBeenCalledWith(
+          1,
+          expect.objectContaining({ cardId: 12, preview: true, excludedSourceIds: [102] }),
+          expect.any(Function),
+        );
+      });
+      await waitFor(() => expect(screen.getByTestId('cost-panel-auto-tap')).toHaveTextContent('Wastes'));
+
+      // Click Auto-tap & Cast -> commits move and sends sources + payment
+      fireEvent.click(screen.getByTestId('cast-mana-auto-tap'));
+      expect(commit).toHaveBeenCalledOnce();
+      expect(ctx.payCost).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({
+          cardId: 301,
+          payment: { w: 0, u: 0, b: 0, r: 0, g: 1, c: 2 },
+          sources: [
+            { cardId: 101, abilityIndex: 0, choice: [] },
+            { cardId: 103, abilityIndex: 0, choice: [] },
+            { cardId: 104, abilityIndex: 0, choice: [] },
+          ],
+        }),
+        expect.any(Function),
+      );
+    });
+
+    it('hides auto-tap UI when autoTapMode is off', async () => {
+      const settings = settingsStore.peek() ?? new SettingDTO('*app');
+      settingsStore.setValue(Object.assign(settings, { autoTapMode: 'off' }));
+      try {
+        const planWithAutoTap = makePayCostPlan({
+          status: 'insufficient',
+          paid: false,
+          cost: '2 G',
+          baseCost: '2 G',
+          pool: { w: 0, u: 0, b: 0, r: 0, g: 0, c: 0 },
+          spend: { w: 0, u: 0, b: 0, r: 0, g: 0, c: 0 },
+          shortfall: 3,
+          autoTap: autoTapPlan([
+            { cardId: 101, cardName: 'Forest', abilityIndex: 0, choice: [], produced: 'G', lifeLoss: 0, restricted: false },
+          ]),
+        });
+        const ctx = setup({
+          mana: {},
+          payCostImpl: (_gameId, _params, onResult) => onResult({ status: 'plan', plan: planWithAutoTap }),
+        });
+        const commit = ctx.commitToStack(12, 301, 'Cultivate');
+
+        act(() => ctx.gate().gateMove(move({ cardsToMove: { card: [{ cardId: 12 }] } }), commit));
+        await waitFor(() => expect(screen.getByTestId('cast-mana-dialog')).toBeInTheDocument());
+        expect(screen.queryByTestId('cost-panel-auto-tap')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('cast-mana-auto-tap')).not.toBeInTheDocument();
+      } finally {
+        const resetSettings = settingsStore.peek();
+        if (resetSettings) {
+          settingsStore.setValue(Object.assign(resetSettings, { autoTapMode: 'ask' }));
+        }
+      }
+    });
+  });
 });

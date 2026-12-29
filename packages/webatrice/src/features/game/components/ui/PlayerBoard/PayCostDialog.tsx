@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { GameCommands } from '@autotrice/sockatrice';
-import { costTextInWords } from '@app/utils';
+import { costTextInWords, cx } from '@app/utils';
 
 import {
   KEY_SURFACE_COST_PANEL,
@@ -14,6 +14,7 @@ import type { KickerChoice, KickerOptions } from './kickerOptions';
 import {
   COST_PANEL_BUTTON,
   COST_PANEL_PRIMARY,
+  CostPanelAutoTap,
   CostPanelKickerControls,
   CostPanelLife,
   CostPanelManaGrid,
@@ -96,6 +97,11 @@ export interface PayCostDialogProps {
   onConfirm: (payment: ManaAmounts, life: number, force?: boolean) => void;
   /** Explicit manual fallback: pay with the board instead of through this panel. Defaults to `onCancel`. */
   onPayByHand?: () => void;
+  autoTapEnabled?: boolean;
+  excludedSourceIds?: readonly number[];
+  onToggleExcludeSource?: (cardId: number) => void;
+  onClearExcludedSources?: () => void;
+  onAutoTapAndPay?: (autoTap: GameCommands.PayCostAutoTapPlan) => void;
   onCancel: () => void;
 }
 
@@ -119,6 +125,11 @@ export default function PayCostDialog({
   onSourceChoose,
   onConfirm,
   onPayByHand,
+  autoTapEnabled = false,
+  excludedSourceIds = [],
+  onToggleExcludeSource,
+  onClearExcludedSources,
+  onAutoTapAndPay,
   onCancel,
 }: PayCostDialogProps) {
   const { t } = useTranslation();
@@ -179,6 +190,19 @@ export default function PayCostDialog({
   const confirmLabel = shown?.status === 'forced' ? t('PayCostDialog.confirm') : t('PayCostDialog.confirmAnyway');
   const pool = toManaPool(shown?.pool);
   const maxPool = addManaPools(pool, toManaPool(restrictedPool));
+  const showAutoTap = Boolean(
+    autoTapEnabled
+    && shown
+    && !shown.paid
+    && shown.status === 'insufficient'
+    && shown.autoTap,
+  );
+  const canAutoTap = Boolean(
+    showAutoTap
+    && shown?.autoTap?.feasible
+    && shown.autoTap.steps.length > 0
+    && onAutoTapAndPay,
+  );
 
   return (
     <CostPanelShell
@@ -191,6 +215,19 @@ export default function PayCostDialog({
           <button type="button" onClick={() => (onPayByHand ?? onCancel)()} className={COST_PANEL_BUTTON}>
             {t('PayCostDialog.payByHand')}
           </button>
+          {canAutoTap && shown?.autoTap && onAutoTapAndPay && (
+            <button
+              type="button"
+              data-testid="pay-cost-auto-tap"
+              disabled={hasX && x === null}
+              onClick={() => onAutoTapAndPay(shown.autoTap!)}
+              className={shown.autoTap.tapLifeLoss > 0
+                ? cx(COST_PANEL_BUTTON, 'border-amber-400/80 text-amber-200 hover:bg-amber-500/15 disabled:opacity-40')
+                : COST_PANEL_PRIMARY}
+            >
+              {t('PayCostDialog.autoTapAndPay')}
+            </button>
+          )}
           {shown && (
             <button
               ref={confirmRef}
@@ -273,6 +310,23 @@ export default function PayCostDialog({
                 tap: t('PayCostDialog.sourceTap'),
                 choose: t('PayCostDialog.sourceChoose'),
                 selected: t('PayCostDialog.sourceSelected'),
+              }}
+            />
+          )}
+          {showAutoTap && (
+            <CostPanelAutoTap
+              autoTap={shown.autoTap}
+              excludedIds={excludedSourceIds}
+              onToggleExclude={onToggleExcludeSource}
+              onClearExcluded={onClearExcludedSources}
+              labels={{
+                title: t('PayCostDialog.autoTapTitle'),
+                warningsTitle: t('PayCostDialog.autoTapWarnings'),
+                excludeCard: (name) => t('PayCostDialog.autoTapExclude', { card: name }),
+                excludedHint: (count) => t('PayCostDialog.autoTapExcludedHint', { count }),
+                clearExcluded: t('PayCostDialog.autoTapClearExcluded'),
+                manualSourcesHint: t('PayCostDialog.autoTapManualHint'),
+                lifeLossBadge: (amount) => t('PayCostDialog.autoTapLifeLoss', { amount }),
               }}
             />
           )}
