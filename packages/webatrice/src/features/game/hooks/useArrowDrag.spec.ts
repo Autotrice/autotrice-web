@@ -3,7 +3,7 @@ import { ZoneName } from '@autotrice/sockatrice';
 import { ArrowColor, rgbaToCss } from '@app/types';
 
 import { createCardRegistry } from '../utils/CardRegistry/CardRegistryContext';
-import { arrowCardAt, arrowTargetAt, useArrowDrag } from './useArrowDrag';
+import { arrowCardAt, arrowTargetAt, useArrowDrag, useArrowDragView } from './useArrowDrag';
 
 const added: HTMLElement[] = [];
 
@@ -62,7 +62,12 @@ describe('useArrowDrag', () => {
   function setup() {
     const onDrop = vi.fn();
     const containerRef = { current: addElement({}) as HTMLDivElement };
-    const { result, unmount } = renderHook(() => useArrowDrag({ containerRef, cardRegistry: createCardRegistry(), onDrop }));
+    const cardRegistry = createCardRegistry();
+    const { result, unmount } = renderHook(() => {
+      const drag = useArrowDrag({ containerRef, cardRegistry, onDrop });
+      const view = useArrowDragView(drag.view);
+      return { ...drag, targetKey: view?.targetKey ?? null, preview: view?.preview ?? null };
+    });
     return { result, onDrop, unmount };
   }
 
