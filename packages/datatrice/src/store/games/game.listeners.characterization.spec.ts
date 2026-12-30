@@ -237,7 +237,7 @@ describe('game listeners: recorder', () => {
 });
 
 describe('game listeners: registration', () => {
-  it('registers exactly one listener for each inbound game event', () => {
+  it('registers exactly one listener for each inbound game event and each game/session end', () => {
     const types: string[] = [];
     const mw = {
       startListening: ({ actionCreator }: { actionCreator: { type: string } }) => {
@@ -261,13 +261,19 @@ describe('game listeners: registration', () => {
       'games/cardMoved',
       'games/cardsDrawn',
       'games/cardsRevealed',
+      'games/clearStore',
       'games/counterSet',
+      'games/gameClosed',
+      'games/gameJoined',
+      'games/gameLeft',
       'games/gameStateChanged',
+      'games/kicked',
       'games/playerJoined',
       'games/playerLeft',
       'games/playerPropertiesChanged',
       'games/tokenCreated',
       'games/turnReversed',
+      'server/disconnected',
     ]);
   });
 });
@@ -1005,9 +1011,9 @@ describe('game listeners: branch recordings', () => {
 
   describe('cardMoved', () => {
     afterEach(() => {
-      consumeOptimistic(moveOpKey(ALICE, 10));
-      consumeOptimistic(moveOpKey(ALICE, 20));
-      consumeOptimistic(moveOpKey(ALICE, 21));
+      consumeOptimistic(moveOpKey(1, ALICE, 10));
+      consumeOptimistic(moveOpKey(1, ALICE, 20));
+      consumeOptimistic(moveOpKey(1, ALICE, 21));
     });
 
     it('migrates an optimistic cross-player move to the server id, keeping client-only fields', () => {
@@ -1018,7 +1024,7 @@ describe('game listeners: branch recordings', () => {
         makeCard({ id: 30, name: 'Gray Ogre', x: 0 }),
         makeCard({ ...bears, x: 3, annotation: 'Owner: Alice' }),
       ]);
-      beginOptimistic(moveOpKey(ALICE, 10), () => {});
+      beginOptimistic(moveOpKey(1, ALICE, 10), () => {});
       const { play, games } = makeRecordingStore(state);
 
       const recorded = play(Actions.cardMoved({
@@ -1089,7 +1095,7 @@ describe('game listeners: branch recordings', () => {
         makeCard({ id: 10, name: 'Grizzly Bears', x: 0 }),
         makeCard({ id: 20, name: 'Lightning Bolt', x: 0 }),
       ]);
-      beginOptimistic(moveOpKey(ALICE, 20), () => {});
+      beginOptimistic(moveOpKey(1, ALICE, 20), () => {});
       const { play } = makeRecordingStore(state);
 
       expect(play(Actions.cardMoved({
@@ -1123,7 +1129,7 @@ describe('game listeners: branch recordings', () => {
     });
 
     it('consumes the optimistic marker of a same-zone reorder and still re-applies it', () => {
-      beginOptimistic(moveOpKey(ALICE, 21), () => {});
+      beginOptimistic(moveOpKey(1, ALICE, 21), () => {});
       const { play } = makeRecordingStore(scriptedState());
 
       expect(play(Actions.cardMoved({
@@ -1143,7 +1149,7 @@ describe('game listeners: branch recordings', () => {
           },
         ]
       `);
-      expect(consumeOptimistic(moveOpKey(ALICE, 21))).toBe(false);
+      expect(consumeOptimistic(moveOpKey(1, ALICE, 21))).toBe(false);
     });
 
     it.each([ZoneName.HAND, ZoneName.STACK, ZoneName.GRAVE, ZoneName.EXILE])('reorders %s in place', (zoneName) => {
@@ -1152,7 +1158,7 @@ describe('game listeners: branch recordings', () => {
         makeCard({ id: 20, name: 'Lightning Bolt' }),
         makeCard({ id: 21, name: 'Island' }),
       ]);
-      beginOptimistic(moveOpKey(ALICE, 21), () => {});
+      beginOptimistic(moveOpKey(1, ALICE, 21), () => {});
       const { play, games } = makeRecordingStore(state);
 
       const recorded = play(Actions.cardMoved({
@@ -1164,7 +1170,7 @@ describe('game listeners: branch recordings', () => {
         cardMovedInSameZone: { card: '#21 Island x=0 y=0', cardId: 21, playerId: ALICE, toIndex: 0, zoneName },
       });
       expect(recorded).not.toContainEqual(expect.objectContaining({ cardMovedBetweenZones: expect.anything() }));
-      expect(consumeOptimistic(moveOpKey(ALICE, 21))).toBe(false);
+      expect(consumeOptimistic(moveOpKey(1, ALICE, 21))).toBe(false);
       expect(games().games[1].players[ALICE].zones[zoneName].order).toEqual([21, 20]);
     });
 

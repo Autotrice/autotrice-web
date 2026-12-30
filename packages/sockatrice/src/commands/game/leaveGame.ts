@@ -4,7 +4,6 @@ import { WebClient } from '../../WebClient';
 
 export function leaveGame(gameId: number): void {
   WebClient.instance.protobuf.sendGameCommand(gameId, Command_LeaveGame_ext, create(Command_LeaveGameSchema));
-  // Leaving ends any acting as another seat (a test player or a controlled player).
-  WebClient.instance.protobuf.setTurnControlledSeat(gameId, undefined);
-  WebClient.instance.protobuf.setActingPlayer(gameId, undefined);
+  // Leaving ends the game's seats: the own seat, and any acting as another (a test player or a controlled player).
+  WebClient.instance.protobuf.clearGameSeats(gameId);
 }

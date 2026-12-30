@@ -28,7 +28,13 @@ vi.mock('./services/ProtobufService', () => ({
   }),
 }));
 
+vi.mock('./commands/game/queryCardSupport', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./commands/game/queryCardSupport')>()),
+  clearCardSupportCache: vi.fn(),
+}));
+
 import { WebClient } from './WebClient';
+import { clearCardSupportCache } from './commands/game/queryCardSupport';
 import { WebSocketService } from './services/WebSocketService';
 import { ProtobufService } from './services/ProtobufService';
 import { StatusEnum } from './types/StatusEnum';
@@ -257,6 +263,12 @@ describe('WebClient', () => {
     it('leaves the static accessor in a thrown state until re-construction', () => {
       WebClient.dispose();
       expect(() => WebClient.instance).toThrow(/not been initialized/);
+    });
+
+    it('clears the module-global card-support cache, so a client for another server starts empty', () => {
+      vi.mocked(clearCardSupportCache).mockClear();
+      WebClient.dispose();
+      expect(clearCardSupportCache).toHaveBeenCalledTimes(1);
     });
 
     it('is a no-op when no instance exists', () => {

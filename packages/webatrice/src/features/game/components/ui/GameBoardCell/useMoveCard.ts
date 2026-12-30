@@ -196,7 +196,7 @@ export function useMoveCard(
           ...free,
         }
         : { ...sourceCard, activeFace, x, y, ...(moved.faceDown ? { faceDown: true } : {}), ...free };
-      const opKey = games.moveOpKey(startPlayerId, cardId);
+      const opKey = games.moveOpKey(gameId, startPlayerId, cardId);
 
       if (sameZone && isPositionalReorderZone) {
         dispatch(games.Actions.cardMovedInSameZone({

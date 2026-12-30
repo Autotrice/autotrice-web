@@ -61,6 +61,10 @@ describe('gameClosed event', () => {
     gameClosed({}, meta);
     expect(WebClient.instance.response.game.gameClosed).toHaveBeenCalledWith(5);
   });
+  it('forgets the closed game\'s seats', () => {
+    gameClosed({}, meta);
+    expect(WebClient.instance.protobuf.clearGameSeats).toHaveBeenCalledWith(5);
+  });
 });
 
 describe('gameHostChanged event', () => {
@@ -74,6 +78,11 @@ describe('kicked event', () => {
   it('delegates to WebClient.instance.response.game.kicked with gameId', () => {
     kicked({}, meta);
     expect(WebClient.instance.response.game.kicked).toHaveBeenCalledWith(5);
+  });
+
+  it('forgets the seats of the game the user was kicked from', () => {
+    kicked({}, meta);
+    expect(WebClient.instance.protobuf.clearGameSeats).toHaveBeenCalledWith(5);
   });
 
   it('still forwards when gameId in meta is zero (malformed but tolerated)', () => {

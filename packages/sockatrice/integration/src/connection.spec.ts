@@ -123,11 +123,11 @@ describe('connection lifecycle', () => {
 
     vi.advanceTimersByTime(5000);
 
-    // Fire onclose the way a real browser would when the connection-attempt
-    // timer closes a still-connecting socket.
-    mock.onclose?.({ code: 1006, reason: '', wasClean: false } as CloseEvent);
-
-    expect(mock.close).toHaveBeenCalled();
+    // The timer gives up the still-connecting socket itself: close() on a
+    // CONNECTING socket is deferred to onopen (terminateSocket), and the
+    // failed-dial outcome is reported without waiting for a browser onclose.
+    expect(mock.close).not.toHaveBeenCalled();
+    expect(mock.onclose).toBeNull();
     expect(getWebClient().status).toBe(WebsocketTypes.StatusEnum.DISCONNECTED);
   });
 

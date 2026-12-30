@@ -8,6 +8,7 @@ import {
 } from '@reduxjs/toolkit';
 import {
   Event_CreateArrowSchema,
+  Event_GameJoinedSchema,
   Event_GameStateChangedSchema,
   Event_MoveCardSchema,
   Event_SetCounterSchema,
@@ -21,6 +22,8 @@ import { gamesReducer } from './game.reducer';
 import { GamesState } from './game.interfaces';
 import { Actions } from './game.actions';
 import { registerGameListeners } from './game.listeners';
+import { Actions as ServerActions } from '../server/server.actions';
+import { beginOptimistic, clearAllOptimistic, isOptimisticPending, moveOpKey } from './optimistic';
 import {
   makeArrow,
   makeCard,
@@ -193,5 +196,64 @@ describe('the hand size hold on game state events', () => {
     expect(recording.games().games[1].handSizeAlert).toMatchObject({ count: 3, limit: 0 });
     recording.effects(stateChanged({ handSizeHold: create(HandSizeHoldSchema, { playerId: 1, handSize: 3 }) }));
     expect(recording.games().games[1].handSizeAlert?.limit).toBeUndefined();
+  });
+});
+
+describe('optimistic ops across games and sessions', () => {
+  afterEach(() => clearAllOptimistic());
+
+  it('applies a server move whose (player, card) only matches a pending move in another game', () => {
+    beginOptimistic(moveOpKey(2, 1, 10), () => {});
+    const recording = makeRecordingStore(scriptedState());
+
+    const effects = recording.effects(Actions.cardMoved({ gameId: 1, playerId: 1, data: move() }));
+
+    expect(effects).toContain('games/cardMovedBetweenZones');
+    expect(recording.games().games[1].players[1].zones.grave.byId[10].name).toBe('Grizzly Bears');
+    expect(isOptimisticPending(moveOpKey(2, 1, 10))).toBe(true);
+  });
+
+  it.each([
+    ['gameLeft', () => Actions.gameLeft({ gameId: 1 })],
+    ['gameClosed', () => Actions.gameClosed({ gameId: 1 })],
+    ['kicked', () => Actions.kicked({ gameId: 1 })],
+    ['gameJoined', () => Actions.gameJoined({ data: create(Event_GameJoinedSchema, { gameInfo: { gameId: 1 }, resuming: true }) })],
+  ])('drops the game\'s pending ops on %s, leaving other games\' ops', (_name, leave) => {
+    beginOptimistic(moveOpKey(1, 1, 10), () => {});
+    beginOptimistic(moveOpKey(2, 1, 10), () => {});
+    const recording = makeRecordingStore(scriptedState());
+
+    recording.store.dispatch(leave());
+
+    expect(isOptimisticPending(moveOpKey(1, 1, 10))).toBe(false);
+    expect(isOptimisticPending(moveOpKey(2, 1, 10))).toBe(true);
+  });
+
+  it.each([
+    ['disconnected', () => ServerActions.disconnected()],
+    ['clearStore', () => Actions.clearStore()],
+  ])('drops every pending op on %s', (_name, end) => {
+    beginOptimistic(moveOpKey(1, 1, 10), () => {});
+    beginOptimistic(moveOpKey(2, 1, 10), () => {});
+    const recording = makeRecordingStore(scriptedState());
+
+    recording.store.dispatch(end());
+
+    expect(isOptimisticPending(moveOpKey(1, 1, 10))).toBe(false);
+    expect(isOptimisticPending(moveOpKey(2, 1, 10))).toBe(false);
+  });
+
+  it('applies the authoritative server move after a disconnect dropped the own move', () => {
+    // The own move was sent, then the session dropped before the server answered.
+    beginOptimistic(moveOpKey(1, 1, 10), () => {});
+    makeRecordingStore(scriptedState()).store.dispatch(ServerActions.disconnected());
+
+    // Rejoined: the board is the server's again, and the server moves the same card.
+    const rejoined = makeRecordingStore(scriptedState());
+    const effects = rejoined.effects(Actions.cardMoved({ gameId: 1, playerId: 1, data: move() }));
+
+    expect(effects).toContain('games/cardMovedBetweenZones');
+    expect(rejoined.games().games[1].players[1].zones.table.byId[10]).toBeUndefined();
+    expect(rejoined.games().games[1].players[1].zones.grave.byId[10].name).toBe('Grizzly Bears');
   });
 });

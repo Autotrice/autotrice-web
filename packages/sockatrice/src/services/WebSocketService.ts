@@ -109,7 +109,17 @@ export class WebSocketService {
     const socket = new WebSocket(url);
     socket.binaryType = 'arraybuffer';
 
-    const connectionTimer = setTimeout(() => socket.close(), this.keepalive);
+    // A dial that never opened is given up with terminateSocket, not close(): close() on a CONNECTING socket
+    // strands a half-open upstream against Servatrice's per-IP cap. terminateSocket leaves the socket to close
+    // itself once it opens, so its own error/close events never come: detach the handlers and run the failed-dial
+    // outcome (onerror, then onclose, as a browser fires them for a failed connect) here.
+    const connectionTimer = setTimeout(() => {
+      const { onerror, onclose } = socket;
+      socket.onopen = socket.onclose = socket.onerror = socket.onmessage = null;
+      terminateSocket(socket);
+      onerror?.call(socket, new Event('error'));
+      onclose?.call(socket, new Event('close') as CloseEvent);
+    }, this.keepalive);
     const clearConnectionTimer = (): void => clearTimeout(connectionTimer);
     this.clearConnectionTimer = clearConnectionTimer;
 

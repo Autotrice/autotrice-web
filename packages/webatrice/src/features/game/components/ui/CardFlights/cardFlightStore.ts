@@ -198,9 +198,10 @@ export const cardFlightMiddleware: Middleware = () => (next) => (action) => {
   if (activeGameId != null && games.Actions.cardMoved.match(action)) {
     const move = flightMoveOf(action.payload);
     // The server confirming a move this client already applied: it flew then (or was dropped).
-    const confirmsOwnMove = move.cardId >= 0 && games.isOptimisticPending(games.moveOpKey(move.startPlayerId, move.cardId));
+    const { gameId } = action.payload;
+    const confirmsOwnMove = move.cardId >= 0 && games.isOptimisticPending(games.moveOpKey(gameId, move.startPlayerId, move.cardId));
     if (!confirmsOwnMove) {
-      queueFlight(action.payload.gameId, move);
+      queueFlight(gameId, move);
     }
   }
   return next(action);

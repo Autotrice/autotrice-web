@@ -94,6 +94,54 @@ describe('ProtobufService', () => {
       expect((service as ProtobufInternal).cmdId).toBe(1);
       expect((service as ProtobufInternal).pendingCommands).toEqual(new Map());
     });
+
+    it('forgets the own, acting and turn-controlled seats of every game', () => {
+      const service = makeService();
+      for (const gameId of [7, 8]) {
+        service.setOwnSeat(gameId, 1);
+        service.setActingPlayer(gameId, 2);
+        service.setTurnControlledSeat(gameId, 3);
+      }
+      service.resetCommands();
+      for (const gameId of [7, 8]) {
+        expect(service.getOwnSeat(gameId)).toBeUndefined();
+        expect(service.getActingPlayer(gameId)).toBeUndefined();
+        expect(service.getTurnControlledSeat(gameId)).toBeUndefined();
+      }
+    });
+  });
+
+  describe('clearGameSeats / clearAllSeats', () => {
+    function seated() {
+      const service = makeService();
+      for (const gameId of [7, 8]) {
+        service.setOwnSeat(gameId, 1);
+        service.setActingPlayer(gameId, 2);
+        service.setTurnControlledSeat(gameId, 3);
+      }
+      return service;
+    }
+
+    it('clearGameSeats forgets all three seats of that game only', () => {
+      const service = seated();
+      service.clearGameSeats(7);
+      expect(service.getOwnSeat(7)).toBeUndefined();
+      expect(service.getActingPlayer(7)).toBeUndefined();
+      expect(service.getTurnControlledSeat(7)).toBeUndefined();
+      expect(service.getOwnSeat(8)).toBe(1);
+      expect(service.getActingPlayer(8)).toBe(2);
+      expect(service.getTurnControlledSeat(8)).toBe(3);
+    });
+
+    it('clearAllSeats forgets all three seats of every game', () => {
+      const service = seated();
+      service.clearAllSeats();
+      for (const gameId of [7, 8]) {
+        expect(service.getOwnSeat(gameId)).toBeUndefined();
+        expect(service.getActingPlayer(gameId)).toBeUndefined();
+        expect(service.getTurnControlledSeat(gameId)).toBeUndefined();
+      }
+    });
   });
 
   describe('sendCommand', () => {

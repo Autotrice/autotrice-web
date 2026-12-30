@@ -281,6 +281,11 @@ describe('Game commands — delegate to WebClient.instance.protobuf.sendGameComm
     expect(WebClient.instance.protobuf.sendGameCommand).toHaveBeenCalledWith(gameId, Command_LeaveGame_ext, expect.any(Object));
   });
 
+  it('leaveGame forgets the left game\'s seats (own, acting and turn-controlled)', () => {
+    leaveGame(gameId);
+    expect(WebClient.instance.protobuf.clearGameSeats).toHaveBeenCalledWith(gameId);
+  });
+
   it('moveCard sends Command_MoveCard', () => {
     moveCard(gameId, { startZone: 'hand', targetZone: 'graveyard' });
     expect(WebClient.instance.protobuf.sendGameCommand).toHaveBeenCalledWith(
