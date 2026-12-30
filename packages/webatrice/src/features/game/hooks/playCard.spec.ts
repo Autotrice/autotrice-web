@@ -1,4 +1,5 @@
 import { ZoneName } from '@autotrice/sockatrice';
+import { Command_MoveCard_Intent } from '@autotrice/sockatrice/generated';
 import { describe, expect, it, vi } from 'vitest';
 
 import { CardDTO } from '../../../services/dexie/DexieDTOs/CardDTO';
@@ -40,6 +41,17 @@ describe('playCardViaTableRow — owner routing + judge wrap', () => {
       }),
       undefined,
     );
+  });
+
+  it('casts a commander played from the command zone straight onto the battlefield, but not a card from hand', async () => {
+    vi.mocked(CardDTO.get).mockResolvedValue({ tablerow: { value: '1' } } as never);
+    const { webClient, moveCard } = makeWebClient();
+
+    await playCardViaTableRow({ ...baseArgs, webClient, sourcePlayerId: 1, sourceZone: 'command' });
+    await playCardViaTableRow({ ...baseArgs, webClient, sourcePlayerId: 1 });
+
+    expect(moveCard.mock.calls[0][1]).toMatchObject({ targetZone: ZoneName.TABLE, intent: Command_MoveCard_Intent.CAST });
+    expect(moveCard.mock.calls[1][1]).not.toHaveProperty('intent');
   });
 
   it('a judge plays a foreign card onto the owner table, wrapped in Command_Judge(target=owner)', async () => {

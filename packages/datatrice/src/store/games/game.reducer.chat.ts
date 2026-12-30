@@ -85,6 +85,7 @@ import {
   formatZoneDumped,
   formatZoneShuffled,
 } from './messageLog';
+import { isMoveNoticeReason } from './moveNotice';
 
 export const TRIGGER_OFFERED_NOTICE_TYPE = Event_GameLogNotice_NoticeType.TRIGGER_OFFERED;
 
@@ -239,7 +240,7 @@ export const chatReducers = {
         break;
       }
       case Event_GameLogNotice_NoticeType.RESOLVE_REFUSED:
-        if (details?.cardId != null) {
+        if (details?.cardId != null && !isMoveNoticeReason(details.reason ?? '')) {
           game.resolveRefusals = {
             ...game.resolveRefusals,
             [details.cardId]: { cardName: details.cardName ?? '', reason: details.reason ?? '' },

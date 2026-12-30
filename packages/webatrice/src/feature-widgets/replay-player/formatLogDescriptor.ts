@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next';
 import { ZoneName } from '@autotrice/sockatrice';
 import { CardAttribute } from '@autotrice/sockatrice/generated';
-import type { LogDescriptor, LogParamsByKind, LogSegment } from '@autotrice/data';
+import { games, type LogDescriptor, type LogParamsByKind, type LogSegment } from '@autotrice/data';
 import { createLogContext, type LogContext } from './logContext';
 import { plain, p, n, type FormattedLog } from './logTranslation';
 
@@ -322,6 +322,11 @@ function renderCardPartiallyResolved(
 
 function renderResolveRefused(params: LogParamsByKind['resolveRefused'], context: LogContext): FormattedLog | null {
   const { line, c } = context;
+  if (games.isMoveNoticeReason(params.reason)) {
+    return params.cardName
+      ? line('GameLog.resolveRefused.move', { card: c(params.cardName), reason: params.reason })
+      : line('GameLog.resolveRefused.moveHidden', { reason: params.reason });
+  }
   return line('GameLog.resolveRefused.message', { card: c(params.cardName), reason: params.reason });
 }
 

@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { ZoneName, type ZoneNameValue } from '@autotrice/sockatrice';
+import { Command_MoveCard_Intent } from '@autotrice/sockatrice/generated';
 
 import type { PlayerZoneCommands, SeatMoveCard, SeatMoveDestination } from './playerBoard.types';
 import type { useSeatPrompts } from './useSeatPrompts';
@@ -16,6 +17,8 @@ export interface UseLibraryOpsArgs {
 
 export interface LibraryOps {
   moveTopCard(to: ZoneNameValue, index: SeatMoveDestination['index'], faceDown?: boolean): void;
+  /** Plots the top card (CR 702.170a) where a permanent lets the player plot from the library. */
+  plotTopCard(): void;
   moveBottomCard(to: ZoneNameValue, index: SeatMoveDestination['index'], faceDown?: boolean): void;
   promptMoveTopCards(to: ZoneNameValue, faceDown?: boolean): void;
   promptMoveBottomCards(to: ZoneNameValue, faceDown?: boolean): void;
@@ -70,6 +73,11 @@ export function useLibraryOps({ deckCount, openCountPrompt, zoneCommands }: UseL
       moveTopCard: (to, index, faceDown) => {
         if (deckCount > 0) {
           zoneCommands.moveCards(ZoneName.DECK, [card(0, faceDown)], { zone: to, index });
+        }
+      },
+      plotTopCard: () => {
+        if (deckCount > 0) {
+          zoneCommands.moveCards(ZoneName.DECK, [0], { zone: ZoneName.EXILE, intent: Command_MoveCard_Intent.PLOT });
         }
       },
       moveBottomCard: (to, index, faceDown) => {

@@ -44,6 +44,7 @@ import type {
 import { useBattlefieldCardOps } from './useBattlefieldCardOps';
 import { useHandCardOps } from './useHandCardOps';
 import { useLibraryOps } from './useLibraryOps';
+import { useSpecialActionOffer } from '../../../hooks/useSpecialActionOffer';
 import { useDrawFlights } from './useDrawFlights';
 import { useSeatCardMetadata } from './useSeatCardMetadata';
 import { useSeatClickToPlay } from './useSeatClickToPlay';
@@ -585,6 +586,11 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     menuShortcut,
     zoneCommands,
   });
+  const specialActionOffer = useSpecialActionOffer({
+    enabled: isSelf,
+    battlefieldCards: zones.battlefield.cards,
+    cardMeta: (cardName) => cardMetaByName.get(cardName),
+  });
   const libraryOps = useLibraryOps({ deckCount, openCountPrompt, zoneCommands });
   const {
     libraryMenuItems,
@@ -605,6 +611,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     onOpenDeckInEditor,
     menuShortcut,
     zoneCommands,
+    plotTop: specialActionOffer('plotTop'),
   });
   const {
     handSize,

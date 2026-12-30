@@ -2,6 +2,7 @@ import { renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { ZoneName } from '@autotrice/sockatrice';
+import { Command_MoveCard_Intent } from '@autotrice/sockatrice/generated';
 
 import { testI18n } from '../../../../../__test-utils__/renderWithProviders';
 import type { ContextMenuItem } from '../../context-menus/ContextMenu/ContextMenu';
@@ -73,6 +74,21 @@ describe('useLibraryMenuItems', () => {
       'Always reveal top card', 'Always look at top card', '---',
       'Top of library...', 'Bottom of library...', '---', 'Open deck in deck editor',
     ]);
+  });
+
+  it('offers Plot top card only when it applies, and sends the plot intent', () => {
+    const top = (items: ContextMenuItem[]) => labels(find(items, 'Top of library...').submenu!);
+    expect(top(setup().items)).not.toContain('Plot top card');
+    expect(top(setup({ plotTop: 'ready', deckCount: 0 }).items)).not.toContain('Plot top card');
+
+    const { items, zoneCommands } = setup({ plotTop: 'ready' });
+    find(items, 'Top of library...', 'Plot top card').onClick!();
+    expect(zoneCommands.moveCards).toHaveBeenCalledWith(
+      ZoneName.DECK, [0], { zone: ZoneName.EXILE, intent: Command_MoveCard_Intent.PLOT });
+
+    expect(find(setup({ plotTop: 'notNow' }).items, 'Top of library...', 'Plot top card')).toMatchObject({
+      disabled: true, disabledReason: 'Only in your main phase while the stack is empty',
+    });
   });
 
   it('draws, views and reveals', () => {

@@ -6,6 +6,7 @@ import { games } from '@autotrice/data';
 import { makeCard, makeCounter, makeZoneEntry } from '@autotrice/data/testing';
 import { ZoneName, type CardAltCost, type GameCommands } from '@autotrice/sockatrice';
 import {
+  Command_MoveCard_Intent,
   Event_GameLogNotice_NoticeType,
   Event_SetCounterSchema,
   ServerInfo_Zone_ZoneType,
@@ -530,8 +531,30 @@ describe('ManaCastGateContext', () => {
 
     act(() => zoneCommands().moveCards('command', [99], { zone: ZoneName.TABLE, index: 'end', notCast: true }));
     expect(moveCard).toHaveBeenCalledOnce();
+    expect(moveCard.mock.calls[0][1]).not.toHaveProperty('intent');
     expect(payCost).not.toHaveBeenCalled();
   });
+
+  it.each([true, false])(
+    'a commander played straight onto the battlefield is cast, one put there is not (automated card effects: %s)',
+    (automateCardEffects) => {
+      const { zoneCommands, moveCard } = setup({
+        automateCardEffects,
+        mana: { w: 1, u: 1, b: 1, r: 1, g: 1 },
+        commandZoneCards: [{ id: 99, name: 'Tom Bombadil' }],
+      });
+
+      act(() => zoneCommands().move(move({
+        startZone: 'command', cardsToMove: { card: [{ cardId: 99 }] }, targetPlayerId: 1, targetZone: ZoneName.TABLE,
+      })));
+      expect(moveCard).toHaveBeenCalledOnce();
+      expect(moveCard.mock.calls[0][1]).toMatchObject({ targetZone: ZoneName.TABLE, intent: Command_MoveCard_Intent.CAST });
+
+      act(() => zoneCommands().moveCards('command', [99], { zone: ZoneName.TABLE, index: 'end', notCast: true }));
+      expect(moveCard).toHaveBeenCalledTimes(2);
+      expect(moveCard.mock.calls[1][1]).not.toHaveProperty('intent');
+    },
+  );
 
   it('prompts CastManaDialog for unbraced XML mana costs and deducts chosen reduced spend when server declines auto-pay', () => {
     const { gate, incCounter, payCost, commitToStack } = setup({

@@ -1273,7 +1273,9 @@
       "message": "{actor} partially resolved {card} — {reason}"
     },
     "resolveRefused": {
-      "message": "{card} wasn't resolved: {reason}"
+      "message": "{card} wasn't resolved: {reason}",
+      "move": "{card}: {reason}",
+      "moveHidden": "Card move: {reason}"
     },
     "lethalDamage": {
       "message": "{card} has lethal damage."
@@ -4008,6 +4010,8 @@
   "GameNoticeHost": {
     "resolveRefused": "{card} wasn't resolved: {reason}",
     "resolveRefusedGeneric": "Spell wasn't resolved: {reason}",
+    "moveNotice": "{card}: {reason}",
+    "moveNoticeHidden": "Card move: {reason}",
     "undoResolveFailed": "Couldn't undo {card}: {reason}",
     "undoResolveFailedGeneric": "Couldn't undo last resolve: {reason}",
     "undoDrawFailed": "Couldn't undo your last draw.",
@@ -4366,6 +4370,12 @@
     "play": "Play",
     "playFaceDown": "Play Face Down",
     "castFaceDown": "Cast Face Down (Morph/Disguise)",
+    "plot": "Plot",
+    "plotTop": "Plot top card",
+    "foretell": "Foretell",
+    "companion": "Put companion into hand",
+    "onlyYourTurn": "Only during your turn",
+    "onlyYourMainPhase": "Only in your main phase while the stack is empty",
     "playFlipside": "Play \"{name}\"",
     "revealTo": "Reveal to...",
     "allPlayers": "All players",

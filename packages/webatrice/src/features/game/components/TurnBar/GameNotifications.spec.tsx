@@ -192,6 +192,22 @@ describe('Game notification tiers', () => {
     });
     expect(screen.getByText('Lightning Bolt wasn\'t resolved: draw an arrow')).toBeInTheDocument();
 
+    // A refused special action is about the move, and a library card stays unnamed.
+    const refuseMove = (cardName: string, reason: string) => act(() => {
+      store.dispatch(games.Actions.gameLogNotice({
+        gameId: 1,
+        playerId: 1,
+        noticeType: Event_GameLogNotice_NoticeType.RESOLVE_REFUSED,
+        details: { cardId: -1, cardName, zoneName: '', value: 0, reason },
+      }));
+    });
+    refuseMove('Shock', 'plot: this card has no plot cost');
+    expect(screen.getByText('Shock: plot: this card has no plot cost')).toBeInTheDocument();
+    refuseMove('', 'foretold: pay {2} by hand (not enough mana)');
+    expect(screen.getByText('Card move: foretold: pay {2} by hand (not enough mana)')).toBeInTheDocument();
+    refuseMove('', 'plot: the top card of the library cannot be plotted');
+    expect(screen.getByText('Card move: plot: the top card of the library cannot be plotted')).toBeInTheDocument();
+
     // MONARCH_DRAW from another player is broadcast to everyone.
     act(() => {
       store.dispatch(games.Actions.gameLogNotice({

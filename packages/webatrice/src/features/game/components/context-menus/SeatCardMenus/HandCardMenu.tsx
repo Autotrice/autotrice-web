@@ -19,6 +19,7 @@ import { useGameActionsLocked } from '../../ui/GameReadOnlyContext';
 import { useIsTargetingStackLocked } from '../../../hooks/boardInteractionMode';
 import { castableFaceNames, supportsActiveFace } from '../CardContextMenu/castFaces';
 import { refreshLibraryView } from '../../../hooks/libraryViewGuard';
+import { useSpecialActionOffer } from '../../../hooks/useSpecialActionOffer';
 import { useCycleEntry } from './useCycleEntry';
 import { useHandAbilityEntries } from './useHandAbilityEntries';
 import { isHiddenZone } from '../../../utils/zones';
@@ -28,6 +29,7 @@ export default function HandCardMenu() {
   const { t } = useTranslation();
   const playToStack = usePreference('playToStack');
   const {
+    battlefieldDisplayList,
     cardCommands,
     cardMetaByName,
     closeSeatCardMenu,
@@ -88,6 +90,12 @@ export default function HandCardMenu() {
     onDone: closeSeatCardMenu,
   });
 
+  const specialAction = useSpecialActionOffer({
+    enabled: isSelf && canModify && !readOnly,
+    battlefieldCards: battlefieldDisplayList,
+    cardMeta: (name) => cardMetaByName.get(name),
+  });
+
   const menu = resolveHandOrZoneCardMenu({
     t,
     menu: handCardMenu ?? zoneViewCardMenu,
@@ -122,6 +130,7 @@ export default function HandCardMenu() {
     },
     promptMoveXFromTop: openMoveXFromTopPrompt,
     startArrow: startDrawArrow,
+    specialAction,
     relatedViewItems: relatedViewItemsFor,
     castFaces: (name) => {
       const meta = cardMetaByName.get(name);

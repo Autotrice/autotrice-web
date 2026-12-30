@@ -1,5 +1,11 @@
 import { act } from '@testing-library/react';
+import { games } from '@autotrice/data';
 import { ZoneName } from '@autotrice/sockatrice';
+import {
+  Command_MoveCard_Intent,
+  Event_GameLogNotice_NoticeType,
+  Response_ResponseCode,
+} from '@autotrice/sockatrice/generated';
 import { makeCard, makeZoneEntry } from '@autotrice/data/testing';
 import { testI18n } from '../../../../../__test-utils__/renderWithProviders';
 import libraryViewMessages from '../../../hooks/useLibraryViewFailure.i18n.json';
@@ -263,5 +269,56 @@ describe('usePlayerZoneCommands — library and reveals', () => {
       expect.any(Function),
     );
     expect(hoisted.pushToast).not.toHaveBeenCalled();
+  });
+});
+
+describe('usePlayerZoneCommands — special actions', () => {
+  const foretell = { zone: ZoneName.EXILE, intent: Command_MoveCard_Intent.FORETELL };
+  const refuse = (store: ReturnType<typeof renderZone>['store'], reason: string) => act(() => {
+    store.dispatch(games.Actions.gameLogNotice({
+      gameId: 1,
+      playerId: 1,
+      noticeType: Event_GameLogNotice_NoticeType.RESOLVE_REFUSED,
+      details: { cardId: 30, cardName: 'Shock', zoneName: 'hand', value: 0, reason },
+    }));
+  });
+
+  it('sends the intent and leaves the card where it is until the server answers', () => {
+    const { commands, zone, game } = renderZone();
+    act(() => commands().moveCards(ZoneName.HAND, [{ id: 30, faceDown: true }], foretell));
+    expect(vi.mocked(game.moveCard).mock.calls[0][1]).toMatchObject({
+      startZone: ZoneName.HAND,
+      targetZone: ZoneName.EXILE,
+      cardsToMove: { card: [{ cardId: 30, faceDown: true }] },
+      intent: Command_MoveCard_Intent.FORETELL,
+    });
+    expect(zone(1, ZoneName.HAND).order).toEqual([30, 31]);
+  });
+
+  it('sends no intent when a card is put into exile by hand', () => {
+    const { commands, game } = renderZone();
+    act(() => {
+      commands().moveCards(ZoneName.HAND, [30], { zone: ZoneName.EXILE });
+      commands().move(move({ targetZone: ZoneName.EXILE, cardsToMove: { card: [{ cardId: 31 }] } }));
+    });
+    for (const [, params] of vi.mocked(game.moveCard).mock.calls) {
+      expect(params).not.toHaveProperty('intent');
+    }
+  });
+
+  it('adds no message of its own to a refusal the server explained', () => {
+    const { commands, game, store } = renderZone();
+    act(() => commands().moveCards(ZoneName.HAND, [{ id: 30, faceDown: true }], foretell));
+    refuse(store, 'foretell: this card has no foretell cost');
+    act(() => vi.mocked(game.moveCard).mock.calls[0][3]!.onError!(Response_ResponseCode.RespContextError, {} as never));
+    expect(hoisted.pushToast).not.toHaveBeenCalled();
+  });
+
+  it('reports a refusal the server did not explain', () => {
+    const { commands, game, store } = renderZone();
+    refuse(store, 'foretell: an earlier refusal');
+    act(() => commands().moveCards(ZoneName.HAND, [{ id: 30, faceDown: true }], foretell));
+    act(() => vi.mocked(game.moveCard).mock.calls[0][3]!.onError!(Response_ResponseCode.RespContextError, {} as never));
+    expect(hoisted.pushToast).toHaveBeenCalledOnce();
   });
 });

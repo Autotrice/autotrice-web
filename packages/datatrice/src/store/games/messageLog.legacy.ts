@@ -2,6 +2,7 @@ import { ZoneName } from '@autotrice/sockatrice';
 import { CardAttribute } from '@autotrice/sockatrice/generated';
 import { App } from '../../types';
 import type { LegacyLogText, LogDescriptor, LogParamsByKind, LogPlayer, LogSegment } from '../../types/gameLog';
+import { isMoveNoticeReason } from './moveNotice';
 
 function playerName(player: LogPlayer): string {
   return player.name ?? (player.id === undefined ? 'Unknown player' : player.id < 0 ? 'The server' : `Player ${player.id}`);
@@ -481,6 +482,9 @@ function renderCardPartiallyResolved(params: LogParamsByKind['cardPartiallyResol
 
 function renderResolveRefused(params: LogParamsByKind['resolveRefused']): LegacyLogText | null {
 
+  if (isMoveNoticeReason(params.reason)) {
+    return params.cardName ? L`${c(params.cardName)}: ${params.reason}` : L`Card move: ${params.reason}`;
+  }
   return L`${c(params.cardName)} wasn't resolved: ${params.reason}`;
 
 }

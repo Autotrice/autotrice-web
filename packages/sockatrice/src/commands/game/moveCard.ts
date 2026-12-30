@@ -1,7 +1,7 @@
-import { create } from '@bufbuild/protobuf';
-import { Command_MoveCard_ext, Command_MoveCardSchema, type MoveCardParams } from '../../generated';
+import { Command_MoveCard_ext, type MoveCardParams } from '../../generated';
 import type { CommandOptionsWithoutResponse } from '../../services/command-options';
 import { WebClient } from '../../WebClient';
+import { moveCardMessage } from './moveCardMessage';
 
 export function moveCard(
   gameId: number,
@@ -12,7 +12,7 @@ export function moveCard(
   WebClient.instance.protobuf.sendGameCommand(
     gameId,
     Command_MoveCard_ext,
-    create(Command_MoveCardSchema, params),
+    moveCardMessage(params),
     { judgeTargetId, ...options },
   );
 }

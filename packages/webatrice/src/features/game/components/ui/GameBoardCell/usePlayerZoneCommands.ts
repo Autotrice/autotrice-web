@@ -75,6 +75,7 @@ export function usePlayerZoneCommands(playerId: number): PlayerZoneCommands | un
         x: to.index === 'end' ? -1 : (to.index ?? 0),
         y: to.row ?? 0,
         ...(to.reversed !== undefined && { isReversed: to.reversed }),
+        ...(to.intent !== undefined && { intent: to.intent }),
       };
       if (to.shuffleMoved && to.zone === ZoneName.DECK && cards.length > 1) {
         const atBottom = to.reversed || to.index === 'end';

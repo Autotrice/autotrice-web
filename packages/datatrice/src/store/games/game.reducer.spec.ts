@@ -2772,6 +2772,19 @@ describe('2K: Log-only actions', () => {
     expect(resolved.games[1].resolveRefusals).toEqual({});
   });
 
+  it('GAME_LOG_NOTICE RESOLVE_REFUSED → a refused special action is about the move, not a spell on the stack', () => {
+    const refuse = (cardName: string, reason: string) => gamesReducer(makeState(), Actions.gameLogNotice({
+      gameId: 1, playerId: 1, noticeType: Event_GameLogNotice_NoticeType.RESOLVE_REFUSED,
+      details: { cardId: 4, cardName, zoneName: 'hand', value: 0, reason },
+    })).games[1];
+    const plot = refuse('Shock', 'plot: this card has no plot cost');
+    expect(plot.messages[0].message).toMatch(/Shock: plot: this card has no plot cost$/);
+    expect(plot.resolveRefusals).toBeUndefined();
+    expect(refuse('', 'plot: the top card of the library cannot be plotted').messages[0].message)
+      .toMatch(/^Card move: plot: the top card of the library cannot be plotted$/);
+    expect(refuse('Shock', 'plotting something else').messages[0].message).toMatch(/wasn't resolved/);
+  });
+
   it('GAME_LOG_NOTICE ABILITY_ACTIVATED (40) → names the source, not a created token', () => {
     const result = gamesReducer(makeState(), Actions.gameLogNotice({
       gameId: 1, playerId: 1, noticeType: Event_GameLogNotice_NoticeType.ABILITY_ACTIVATED,

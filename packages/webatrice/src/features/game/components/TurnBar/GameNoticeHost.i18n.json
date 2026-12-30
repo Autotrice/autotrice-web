@@ -2,6 +2,8 @@
   "GameNoticeHost": {
     "resolveRefused": "{card} wasn't resolved: {reason}",
     "resolveRefusedGeneric": "Spell wasn't resolved: {reason}",
+    "moveNotice": "{card}: {reason}",
+    "moveNoticeHidden": "Card move: {reason}",
     "undoResolveFailed": "Couldn't undo {card}: {reason}",
     "undoResolveFailedGeneric": "Couldn't undo last resolve: {reason}",
     "undoDrawFailed": "Couldn't undo your last draw.",
