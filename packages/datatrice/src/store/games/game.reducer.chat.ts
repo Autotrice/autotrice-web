@@ -1,12 +1,15 @@
 import { withEventTime, type EventTime } from './game.actionTime';
 import { CaseReducer, PayloadAction } from '@reduxjs/toolkit';
+import { ZoneName } from '@autotrice/sockatrice';
 import {
   Event_DumpZone,
   Event_GameLogNotice_NoticeType,
   Event_RollDie,
   Event_Shuffle,
+  ServerInfo_CardSchema,
   ServerInfo_Zone_ZoneType,
 } from '@autotrice/sockatrice/generated';
+import { cloneWith } from '../../common';
 import { GamesState } from './game.interfaces';
 import {
   MAX_GAME_MESSAGES,
@@ -431,9 +434,12 @@ export const chatReducers = {
         pushEventMessage(
           game, playerId, formatEnteredAttacking(game, playerId, details?.cardName ?? '', details?.reason ?? ''), time);
         // The server also sets the attacking attribute; marking here too keeps the board right whatever the order.
-        const token = details && details.cardId >= 0 ? game.players[playerId]?.zones['table']?.byId[details.cardId] : undefined;
-        if (token) {
-          token.attacking = true;
+        // Reassign a fresh clone: Immer can't draft protobuf-es messages, so an in-place write would go untracked.
+        const cardId = details?.cardId ?? -1;
+        const table = game.players[playerId]?.zones[ZoneName.TABLE];
+        const token = cardId >= 0 ? table?.byId[cardId] : undefined;
+        if (table && token) {
+          table.byId[cardId] = cloneWith(ServerInfo_CardSchema, token, { attacking: true });
         }
         break;
       }
