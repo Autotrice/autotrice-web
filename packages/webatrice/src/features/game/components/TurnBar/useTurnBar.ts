@@ -6,6 +6,7 @@ import { games } from '@autotrice/data';
 import { ServerInfo_PlayerPropertiesSchema, ServerInfo_PlayStateSchema } from '@autotrice/sockatrice/generated';
 import { useAppSelector } from '@app/store';
 
+import { isOpeningTurn, keptOnServer } from '../../dialogs/OpeningHandDialog/openingHand';
 import { useCombat } from '../../hooks/useCombat';
 import { useGameClock } from '../ChatLog/useGameClock';
 import { usePhaseBar } from '../PhaseTrack/usePhaseBar';
@@ -21,7 +22,7 @@ export interface TurnBarModel {
   waitingOn: WaitingOn | undefined;
   /** The display name of the player the game is waiting on, when it names one. */
   waitingOnPlayerName: string | undefined;
-  /** Display names of every player the game is waiting on (several defenders may owe blocks). */
+  /** Display names of every player the game is waiting on (several may owe blocks or an opening hand). */
   waitingOnPlayerNames: string[];
   /** The active player's land drops this turn; absent when the server sends no play state. */
   landPlays?: { used: number; max: number };
@@ -57,6 +58,11 @@ export function useTurnBar(gameId: number | undefined): TurnBarModel {
       && (games.Selectors.getGame(state, gameId)?.info.automateCardEffects ?? false)
       && games.Selectors.isStarted(state, gameId),
   );
+  const openingTurn = useAppSelector((state) =>
+    gameId != null
+      && games.Selectors.isStarted(state, gameId)
+      && isOpeningTurn(games.Selectors.getTurnNumber(state, gameId)),
+  );
   const elapsedSeconds = useGameClock(gameId);
   const { canPassTurn, handlePass } = usePhaseBar(gameId);
   const combat = useCombat({ gameId });
@@ -69,6 +75,10 @@ export function useTurnBar(gameId: number | undefined): TurnBarModel {
   const stack = useMemo(() => summarizeStack(seated ?? [], stackOrder), [seated, stackOrder]);
 
   const seatedPlayerIds = useMemo(() => (seated ?? []).map((p) => p.properties.playerId), [seated]);
+  const keepingPlayerIds = useMemo(
+    () => (openingTurn ? (seated ?? []).filter((p) => keptOnServer(p) === false).map((p) => p.properties.playerId) : []),
+    [openingTurn, seated],
+  );
 
   const waitingOn = useMemo(
     () =>
@@ -88,10 +98,14 @@ export function useTurnBar(gameId: number | undefined): TurnBarModel {
           defenderCount: combat.defenderCount,
         },
         stackSize: stack.length,
+        keepingPlayerIds,
         activePlayerId,
         localPlayerId,
       }),
-    [serverPrompt, serverCombat, automatedCombat, activePhase, seatedPlayerIds, combat, stack.length, activePlayerId, localPlayerId],
+    [
+      serverPrompt, serverCombat, automatedCombat, activePhase, seatedPlayerIds, combat, stack.length, keepingPlayerIds,
+      activePlayerId, localPlayerId,
+    ],
   );
   const nameOf = (id: number) =>
     seated?.find((p) => p.properties.playerId === id)?.properties.userInfo?.name ?? t('GameLog.player.number', { id });

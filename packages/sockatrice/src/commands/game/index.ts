@@ -51,6 +51,7 @@ export { setPlaymat } from './setPlaymat';
 export { queryValidTargets } from './queryValidTargets';
 export { resolveCard } from './resolveCard';
 export { undoResolve } from './undoResolve';
+export { keepHand } from './keepHand';
 export { keepHandSize } from './keepHandSize';
 export { rewindVote } from './rewindVote';
 export { declareAttacker } from './declareAttacker';

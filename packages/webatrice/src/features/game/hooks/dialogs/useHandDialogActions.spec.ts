@@ -2,6 +2,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { combineReducers } from '@reduxjs/toolkit';
 import { games } from '@autotrice/data';
 import { makeCard, makeZoneEntry } from '@autotrice/data/testing';
+import { Response_ResponseCode } from '@autotrice/sockatrice/generated';
 import { createElement } from 'react';
 import { I18nextProvider } from 'react-i18next';
 
@@ -16,6 +17,12 @@ import { makeDialogTestEnv, makeDialogTestGame, makeSetterSpies } from '../../__
 import type { HandSortKey, PromptState } from './gameDialogs.types';
 import { useHandDialogActions } from './useHandDialogActions';
 
+const hoisted = vi.hoisted(() => ({ pushToast: vi.fn() }));
+
+vi.mock('@app/components', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@app/components')>()),
+  usePushToast: () => hoisted.pushToast,
+}));
 vi.mock('../../../../hooks/useSettings');
 // Scryfall knows none of these cards, and answers at once instead of through the spaced queue.
 vi.mock('../../../../services/scryfall/scheduler', async (importOriginal) => ({
@@ -91,7 +98,26 @@ describe('useHandDialogActions', () => {
     expect(lastPrompt().validate?.('54')).toBe('Enter an integer between -3 and 53.');
     lastPrompt().onSubmit('-1');
 
-    expect(webClient.request.game.mulligan).toHaveBeenCalledWith(1, { number: 2 });
+    expect(webClient.request.game.mulligan).toHaveBeenCalledWith(1, { number: 2 }, expect.objectContaining({
+      onError: expect.any(Function),
+    }));
+  });
+
+  it('reports a server refusal when a chosen mulligan fails', () => {
+    const { result, webClient, lastPrompt } = setup();
+    hoisted.pushToast.mockClear();
+
+    result.current.handleRequestChooseMulligan();
+    lastPrompt().onSubmit('5');
+    vi.mocked(webClient.request.game.mulligan).mock.calls[0]![2]!.onError!(
+      Response_ResponseCode.RespFunctionNotAllowed,
+      {} as never,
+    );
+
+    expect(hoisted.pushToast).toHaveBeenCalledExactlyOnceWith('GameCommandFailure.notAllowed', {
+      severity: 'error',
+      sessionScoped: true,
+    });
   });
 
   it('opens the mulligan prompt with the remembered starting hand size, still resolving relative sizes against the hand', () => {
@@ -103,7 +129,7 @@ describe('useHandDialogActions', () => {
 
     submit('-1');
     expect(update).toHaveBeenCalledWith({ startingHandSize: 2 });
-    expect(webClient.request.game.mulligan).toHaveBeenCalledWith(1, { number: 2 });
+    expect(webClient.request.game.mulligan).toHaveBeenCalledWith(1, { number: 2 }, expect.anything());
   });
 
   it('remembers the chosen size as the starting hand size before requesting the mulligan', () => {
@@ -113,7 +139,7 @@ describe('useHandDialogActions', () => {
     submit('5');
 
     expect(update).toHaveBeenCalledWith({ startingHandSize: 5 });
-    expect(webClient.request.game.mulligan).toHaveBeenCalledWith(1, { number: 5 });
+    expect(webClient.request.game.mulligan).toHaveBeenCalledWith(1, { number: 5 }, expect.anything());
     expect(update.mock.invocationCallOrder[0])
       .toBeLessThan(vi.mocked(webClient.request.game.mulligan).mock.invocationCallOrder[0]);
   });
@@ -125,7 +151,7 @@ describe('useHandDialogActions', () => {
     submit('-2');
 
     expect(update).toHaveBeenCalledWith({ startingHandSize: 5 });
-    expect(webClient.request.game.mulligan).toHaveBeenCalledWith(1, { number: 5 });
+    expect(webClient.request.game.mulligan).toHaveBeenCalledWith(1, { number: 5 }, expect.anything());
   });
 
   it.each(['abc', '1.5', '54'])('sends and saves nothing for an invalid size %s', (value) => {
@@ -149,7 +175,7 @@ describe('useHandDialogActions', () => {
     expect(webClient.request.game.mulligan).not.toHaveBeenCalled();
 
     submit('5');
-    expect(webClient.request.game.mulligan).toHaveBeenCalledWith(1, { number: 5 });
+    expect(webClient.request.game.mulligan).toHaveBeenCalledWith(1, { number: 5 }, expect.anything());
     expect(set.setPrompt).toHaveBeenLastCalledWith(null);
   });
 

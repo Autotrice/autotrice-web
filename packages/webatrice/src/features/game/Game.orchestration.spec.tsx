@@ -98,11 +98,15 @@ describe('Game orchestration', () => {
     }
 
     it('translates a non-positive input relative to the hand size', () => {
-      expect(choose('-1').mulligan).toHaveBeenCalledWith(1, { number: 6 });
+      expect(choose('-1').mulligan).toHaveBeenCalledWith(1, { number: 6 }, expect.objectContaining({
+        onError: expect.any(Function),
+      }));
     });
 
     it('passes a positive size through', () => {
-      expect(choose('4').mulligan).toHaveBeenCalledWith(1, { number: 4 });
+      expect(choose('4').mulligan).toHaveBeenCalledWith(1, { number: 4 }, expect.objectContaining({
+        onError: expect.any(Function),
+      }));
     });
 
     it('rejects a size outside [-handSize, handSize + deckSize]', () => {

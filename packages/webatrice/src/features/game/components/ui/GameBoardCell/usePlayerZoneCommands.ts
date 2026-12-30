@@ -13,6 +13,7 @@ import type {
   SeatMoveCard,
   SeatMoveDestination,
 } from '../PlayerBoard/playerBoard.types';
+import { useGameCommandFailure } from '../../../hooks/useGameCommandFailure';
 import { useLibraryViewFailure } from '../../../hooks/useLibraryViewFailure';
 import { useMoveCard } from './useMoveCard';
 
@@ -25,6 +26,7 @@ export function usePlayerZoneCommands(playerId: number): PlayerZoneCommands | un
   const moveCard = useMoveCard(gameId);
   const putCard = useMoveCard(gameId, null);
   const reportLibraryViewFailure = useLibraryViewFailure();
+  const reportFailure = useGameCommandFailure();
 
   return useMemo(() => {
     if (gameId == null || !moveCard || !putCard) {
@@ -88,7 +90,9 @@ export function usePlayerZoneCommands(playerId: number): PlayerZoneCommands | un
       moveCards,
       draw: (count) => game.drawCards(gameId, { number: count }),
       undoDraw: () => game.undoDraw(gameId),
-      mulligan: (handSize) => game.mulligan(gameId, { number: handSize }),
+      mulligan: (handSize) => game.mulligan(gameId, { number: handSize }, {
+        onError: (code, _raw, failure) => reportFailure(failure, code),
+      }),
       shuffleLibrary: (range = { start: 0, end: -1 }) =>
         game.shuffle(gameId, { zoneName: ZoneName.DECK, start: range.start, end: range.end }),
       reveal,
@@ -109,5 +113,5 @@ export function usePlayerZoneCommands(playerId: number): PlayerZoneCommands | un
         dispatch(games.Actions.zoneViewCleared({ gameId, playerId, zoneName: ZoneName.DECK }));
       },
     };
-  }, [gameId, webClient, dispatch, moveCard, putCard, playerId, reportLibraryViewFailure]);
+  }, [gameId, webClient, dispatch, moveCard, putCard, playerId, reportLibraryViewFailure, reportFailure]);
 }

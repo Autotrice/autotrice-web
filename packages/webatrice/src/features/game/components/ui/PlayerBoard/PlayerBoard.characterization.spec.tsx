@@ -391,7 +391,9 @@ describe('PlayerBoard characterization — commands from menus and dialogs', () 
 
     openContextMenu(pileEl('Hand', 0));
     chooseMenuPath('Take mulligan (Same hand size)');
-    expect(game.mulligan).toHaveBeenCalledWith(1, { number: 2 });
+    expect(game.mulligan).toHaveBeenCalledWith(1, { number: 2 }, expect.objectContaining({
+      onError: expect.any(Function),
+    }));
   });
 
   it('battlefield menu: untap all uses the cardId=-1 whole-zone sentinel; flip coin is a d2', () => {

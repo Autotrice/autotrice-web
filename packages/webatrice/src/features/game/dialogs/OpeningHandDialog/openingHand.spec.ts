@@ -26,6 +26,7 @@ describe('openingHandView', () => {
     ['the roll-off is showing', { rollOffShowing: true }],
     ['the hand was already kept', { kept: true }],
     ['turn 2', { turnNumber: 2 }],
+    ['the turn is unknown', { turnNumber: undefined }],
   ])('is hidden when %s', (_case, patch) => {
     expect(openingHandView({ ...BASE, ...patch })).toBe('hidden');
   });
