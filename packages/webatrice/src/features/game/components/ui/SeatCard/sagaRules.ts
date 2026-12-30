@@ -153,6 +153,19 @@ export function resolveSagaInfo(
   };
 }
 
+export function sagaBadgesEqual(
+  a: SagaBadgeState | null | undefined,
+  b: SagaBadgeState | null | undefined,
+): boolean {
+  if (a === b) {
+    return true;
+  }
+  if (!a || !b) {
+    return false;
+  }
+  return a.currentLore === b.currentLore && a.finalChapter === b.finalChapter;
+}
+
 export function resolveSagaBadge(
   card: SagaBoardCardLike,
   meta: SeatCardMeta | undefined,

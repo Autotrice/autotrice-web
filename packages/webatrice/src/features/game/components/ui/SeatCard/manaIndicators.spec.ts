@@ -1,14 +1,18 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { SeatCardMeta } from '../PlayerBoard/useSeatCardMetadata';
+import * as landStatics from './landStatics';
 import {
   deriveCommanderColorIdentity,
   hasSacrificeManaAbility,
   hasPaidTapManaAbility,
   hasSelfSacrificeManaAbility,
+  landManaIndicatorsEqual,
   makesColorForFree,
   parseChosenColorAnnotation,
   parseManaCostPips,
+  prepareLandManaBoard,
   resolveBattlefieldMana,
+  resolveBattlefieldManaMap,
   resolveCardManaCost,
   resolveCounterManaAbility,
   resolveLandMana,
@@ -18,6 +22,7 @@ import {
   resolveTapManaEntries,
   resolveTapManaProduction,
   stripReminderAndQuotedText,
+  type LandBoardCard,
   type LandManaContext,
 } from './manaIndicators';
 
@@ -1053,5 +1058,114 @@ describe('mana restrictions', () => {
       land('{T}: Add {C}. You may spend mana as though it were mana of any color.'),
     )).toBeNull();
     expect(resolveManaRestrictionNote({ name: 'Any Card' }, undefined)).toBeNull();
+  });
+});
+
+describe('prepareLandManaBoard & resolveBattlefieldManaMap (#850)', () => {
+  const META: [string, SeatCardMeta][] = [
+    ['Forest', { typeLine: 'Basic Land — Forest' }],
+    ['Island', { typeLine: 'Basic Land — Island' }],
+    ['Hallowed Fountain', { typeLine: 'Land — Plains Island' }],
+    ['Reflecting Pool', { typeLine: 'Land', text: '{T}: Add one mana of any type that a land you control could produce.' }],
+    ['Exotic Orchard', { typeLine: 'Land', text: '{T}: Add one mana of any color that a land an opponent controls could produce.' }],
+    ['Blood Moon', { typeLine: 'Enchantment', text: 'Nonbasic lands are Mountains.' }],
+    ['Urborg, Tomb of Yawgmoth', { typeLine: 'Legendary Land', text: 'Each land is a Swamp in addition to its other land types.' }],
+    ['Utopia Sprawl', {
+      typeLine: 'Enchantment — Aura',
+      text: 'Enchant Forest\nWhenever enchanted Forest is tapped for mana, its controller adds an additional one mana of the chosen color.',
+    }],
+    ['Spreading Seas', { typeLine: 'Enchantment — Aura', text: 'Enchant land\nEnchanted land is an Island.' }],
+    ['Sol Ring', { typeLine: 'Artifact', text: '{T}: Add {C}{C}.' }],
+    ['Fellwar Stone', { typeLine: 'Artifact', text: '{T}: Add one mana of any color that a land an opponent controls could produce.' }],
+    ['Grizzly Bears', { typeLine: 'Creature — Bear', manaCost: '{1}{G}', colors: ['G'] }],
+  ];
+
+  it('runs detectLandModifiers once on a 200-permanent board and matches per-card resolveBattlefieldMana', () => {
+    const ownBattlefield: LandBoardCard[] = [
+      { id: '1', ownerPlayerId: 1, name: 'Forest' },
+      { id: '2', ownerPlayerId: 1, name: 'Hallowed Fountain' },
+      { id: '3', ownerPlayerId: 1, name: 'Reflecting Pool' },
+      { id: '4', ownerPlayerId: 1, name: 'Urborg, Tomb of Yawgmoth' },
+      { id: '5', ownerPlayerId: 1, name: 'Utopia Sprawl', annotation: 'Blue', attachTargetCardId: 1, attachTargetPlayerId: 1 },
+      { id: '6', ownerPlayerId: 1, name: 'Spreading Seas', attachTargetCardId: 2, attachTargetPlayerId: 1 },
+      { id: '7', ownerPlayerId: 1, name: 'Sol Ring' },
+    ];
+    for (let i = 8; i <= 200; i++) {
+      ownBattlefield.push({
+        id: String(i),
+        ownerPlayerId: 1,
+        name: i % 2 === 0 ? 'Forest' : 'Grizzly Bears',
+      });
+    }
+    const ctx = makeCtx(META, { ownBattlefield, ownPlayerId: 1 });
+
+    const spy = vi.spyOn(landStatics, 'landStaticsOf');
+    const resolved = resolveBattlefieldManaMap(ownBattlefield, ctx, (c) => c.id!);
+    const mapCalls = spy.mock.calls.length;
+    spy.mockRestore();
+
+    // detectLandModifiers scans the 200 permanents once, plus attached-aura statics for the 2 enchanted lands
+    // (once on the land itself and once when Reflecting Pool inspects those 2 enchanted lands).
+    expect(mapCalls).toBeLessThanOrEqual(210);
+
+    // Every single permanent matches standalone per-card resolveBattlefieldMana.
+    for (const card of ownBattlefield) {
+      expect(resolved.get(card.id!)).toEqual(
+        resolveBattlefieldMana(card, ctx.cardMetaByName.get(card.name), ctx),
+      );
+    }
+    expect(resolved.get('1')).toEqual({ colors: ['U', 'B', 'G'] });
+    expect(resolved.get('2')).toEqual({ colors: ['U', 'B'], dynamic: true });
+    expect(resolved.get('3')).toEqual({ colors: ['U', 'B', 'G'], dynamic: true });
+    expect(resolved.get('7')).toEqual({ colors: ['C'], amount: 2 });
+    expect(resolved.get('9')).toBeNull();
+  });
+
+  it('matches per-card resolveBattlefieldMana with Blood Moon, Exotic Orchard, and Fellwar Stone while caching opponent colors', () => {
+    const ownBattlefield: LandBoardCard[] = [
+      { id: '1', ownerPlayerId: 1, name: 'Forest' },
+      { id: '2', ownerPlayerId: 1, name: 'Hallowed Fountain' },
+      { id: '3', ownerPlayerId: 1, name: 'Reflecting Pool' },
+      { id: '4', ownerPlayerId: 1, name: 'Exotic Orchard' },
+      { id: '5', ownerPlayerId: 1, name: 'Blood Moon' },
+      { id: '6', ownerPlayerId: 1, name: 'Urborg, Tomb of Yawgmoth' },
+      { id: '7', ownerPlayerId: 1, name: 'Fellwar Stone' },
+      { id: '8', ownerPlayerId: 1, name: 'Utopia Sprawl', annotation: 'White', attachTargetCardId: 1, attachTargetPlayerId: 1 },
+    ];
+    const opponentBattlefield: LandBoardCard[] = [
+      { id: '101', ownerPlayerId: 2, name: 'Island' },
+      { id: '102', ownerPlayerId: 2, name: 'Hallowed Fountain' },
+      { id: '103', ownerPlayerId: 2, name: 'Exotic Orchard' },
+    ];
+    const ctx = makeCtx(META, { ownBattlefield, opponentBattlefield, ownPlayerId: 1 });
+
+    const spy = vi.spyOn(landStatics, 'landStaticsOf');
+    const prepared = prepareLandManaBoard(ctx);
+    const resolved = resolveBattlefieldManaMap(ownBattlefield, ctx, (c) => c.id!);
+    const calls = spy.mock.calls.length;
+    spy.mockRestore();
+
+    // Prepared board + map each run detectLandModifiers once for own board and once for opponent board
+    // (Exotic Orchard + Fellwar Stone share cached opponent colors).
+    expect(calls).toBeLessThan(60);
+
+    for (const card of ownBattlefield) {
+      const expected = resolveBattlefieldMana(card, ctx.cardMetaByName.get(card.name), ctx);
+      expect(resolved.get(card.id!)).toEqual(expected);
+      expect(resolveBattlefieldMana(card, ctx.cardMetaByName.get(card.name), ctx, prepared)).toEqual(expected);
+    }
+    // Under Blood Moon, nonbasic lands become Mountains (R), suppressing Urborg and Exotic Orchard's ability,
+    // while Fellwar Stone still reads opponent's Island (U) and Blood-Moon'd Hallowed Fountain (R).
+    expect(resolved.get('2')).toEqual({ colors: ['R'], dynamic: true });
+    expect(resolved.get('4')).toEqual({ colors: ['R'], dynamic: true });
+    expect(resolved.get('7')).toEqual({ colors: ['U', 'R'], dynamic: true });
+  });
+
+  it('compares LandManaIndicator values structurally', () => {
+    expect(landManaIndicatorsEqual(null, null)).toBe(true);
+    expect(landManaIndicatorsEqual({ colors: ['W', 'U'] }, { colors: ['W', 'U'] })).toBe(true);
+    expect(landManaIndicatorsEqual({ colors: ['W', 'U'], dynamic: true }, { colors: ['W', 'U'] })).toBe(false);
+    expect(landManaIndicatorsEqual({ colors: ['C'], amount: 2 }, { colors: ['C'], amount: 3 })).toBe(false);
+    expect(landManaIndicatorsEqual({ colors: ['W'] }, null)).toBe(false);
   });
 });
