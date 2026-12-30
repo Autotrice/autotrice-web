@@ -64,7 +64,7 @@ export function usePlayerCardCommands(playerId: number, isLocal: boolean): Playe
         }
         const previousTapped = currentCard.tapped;
         patchCard(cardId, { tapped });
-        const opKey = games.attrOpKey(playerId, cardId, CardAttribute.AttrTapped);
+        const opKey = games.attrOpKey(gameId, playerId, cardId, CardAttribute.AttrTapped);
         games.beginOptimistic(opKey, () => patchCard(cardId, { tapped: previousTapped }));
         game.setCardAttr(
           gameId,

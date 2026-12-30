@@ -3,6 +3,7 @@ import type { ListenerMiddlewareInstance } from '@reduxjs/toolkit';
 import { registerArrowsListeners } from './game.listeners.arrows';
 import { registerCardsListeners } from './game.listeners.cards';
 import { registerCountersListeners } from './game.listeners.counters';
+import { registerOptimisticListeners } from './game.listeners.optimistic';
 import { registerPhasesListeners } from './game.listeners.phases';
 import { registerPlayersListeners } from './game.listeners.players';
 import { registerZonesListeners } from './game.listeners.zones';
@@ -14,4 +15,5 @@ export function registerGameListeners(mw: ListenerMiddlewareInstance<unknown>): 
   registerArrowsListeners(mw);
   registerPlayersListeners(mw);
   registerPhasesListeners(mw);
+  registerOptimisticListeners(mw);
 }

@@ -72,7 +72,7 @@ export function registerZonesListeners(mw: ListenerMiddlewareInstance<unknown>):
 
       const movedCard = buildMovedCard(move, data);
       const viewSync = planZoneViewSync(move, sourceZone, targetZoneEntry, data);
-      const optimisticKey = moveOpKey(startPlayerId, move.cardId);
+      const optimisticKey = moveOpKey(gameId, startPlayerId, move.cardId);
 
       if (placement === 'same-zone') {
         consumeOptimistic(optimisticKey);

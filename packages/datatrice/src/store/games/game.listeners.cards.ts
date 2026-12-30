@@ -56,7 +56,7 @@ export function registerCardsListeners(mw: ListenerMiddlewareInstance<unknown>):
         // input = same output) so the optimistic pre-dispatch can be
         // re-applied here safely. Consume any pending marker so the
         // rollback map doesn't leak entries.
-        consumeOptimistic(attrOpKey(playerId, cardId, attribute));
+        consumeOptimistic(attrOpKey(gameId, playerId, cardId, attribute));
         api.dispatch(Actions.cardFieldsUpdated({ gameId, playerId, zoneName, cardId, fields }));
       }
 
