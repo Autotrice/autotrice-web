@@ -119,6 +119,28 @@ describe('gameJoined', () => {
     expect(synced.games[1].seatOrder).toEqual([4]);
   });
 
+  it('a resuming join drops the live-only notices the full state does not carry (web#852)', () => {
+    const live = {
+      resolveRefusals: { 5: { cardId: 5 } },
+      partialReminder: { cardId: 5 },
+      digReveal: { cards: [] },
+      combatRefusal: { reason: 'x' },
+      rollOff: { rolls: [] },
+      rewindRequest: { requesterId: 2 },
+      rewindApproval: { requesterId: 2 },
+      rewindOutcome: { approved: true },
+    } as unknown as Partial<GamesState['games'][number]>;
+    const state = makeState({ games: { 1: makeGameEntry({ started: true, ...live }) } });
+
+    const resumed = gamesReducer(state, Actions.gameJoined({
+      data: joinEvent({ gameInfo: makeGameInfo({ gameId: 1, started: true }), resuming: true, playerId: 2 }),
+    }));
+
+    for (const key of Object.keys(live)) {
+      expect(resumed.games[1], key).not.toHaveProperty(key);
+    }
+  });
+
   it('a non-resuming join replaces an existing entry', () => {
     const state = makeState({
       games: {

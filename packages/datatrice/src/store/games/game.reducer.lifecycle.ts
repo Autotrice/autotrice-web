@@ -45,6 +45,19 @@ function buildReplayGame(gameInfo: ServerInfo_Game, logStart: boolean, timeRecei
   return game;
 }
 
+// Live-only fields of a game that no Event_GameStateChanged carries (web#852). The resume path in
+// gameJoined clears them; gamePlayersReplaced already clears the others it owns.
+const RESUME_CLEARED_FIELDS = [
+  'resolveRefusals',
+  'partialReminder',
+  'digReveal',
+  'combatRefusal',
+  'rollOff',
+  'rewindRequest',
+  'rewindApproval',
+  'rewindOutcome',
+] as const satisfies readonly (keyof Enriched.GameEntry)[];
+
 export const lifecycleReducers = {
   clearStore: ((state) => retainReplayGames(state)) as CaseReducer<GamesState>,
 
@@ -67,6 +80,11 @@ export const lifecycleReducers = {
       existing.judge = data.judge;
       existing.resuming = true;
       existing.started = gameInfo.started;
+      // Notices and prompts the server sends once and leaves out of the full state: anything that
+      // changed while we were away was never sent, so drop them rather than show a stale one.
+      for (const key of RESUME_CLEARED_FIELDS) {
+        delete existing[key];
+      }
       return;
     }
     state.games[gameInfo.gameId] = {
