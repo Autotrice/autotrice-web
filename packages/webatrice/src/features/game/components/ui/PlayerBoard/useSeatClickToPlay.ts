@@ -1,6 +1,6 @@
-import { useEffect, useRef, type Dispatch, type SetStateAction } from 'react';
+import type { Dispatch, SetStateAction } from 'react';
 import { ZoneName } from '@autotrice/sockatrice';
-import { usePreference } from '@app/hooks';
+import { useMountedRef, usePreference } from '@app/hooks';
 import { lookupCard } from '@app/services';
 
 import { isTargetingStackLocked } from '../../../hooks/boardInteractionMode';
@@ -76,13 +76,7 @@ export function useSeatClickToPlay({
   const radial = useRadialGestureContext();
   const clickPlaysAllSelected = usePreference('clickPlaysAllSelected');
   const playToStack = usePreference('playToStack');
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
+  const mounted = useMountedRef();
 
   const metaOf = async (name: string): Promise<SeatCardMeta> => {
     const cached = cardMetaByName.get(name);

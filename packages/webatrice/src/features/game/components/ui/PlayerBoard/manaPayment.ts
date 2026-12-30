@@ -1,3 +1,4 @@
+import { addManaPools } from '../../../utils/wireMana';
 import {
   isLandCard,
   parseManaCostPips,
@@ -204,17 +205,6 @@ function suggestGenericSpend(rem: ManaPool, amount: number): ManaPool {
   return chosen;
 }
 
-function addPools(a: ManaPool, b: ManaPool): ManaPool {
-  return {
-    W: a.W + b.W,
-    U: a.U + b.U,
-    B: a.B + b.B,
-    R: a.R + b.R,
-    G: a.G + b.G,
-    C: a.C + b.C,
-  };
-}
-
 function poolKey(p: ManaPool, life: number): string {
   return `${p.W},${p.U},${p.B},${p.R},${p.G},${p.C}:${life}`;
 }
@@ -385,7 +375,7 @@ export function planManaPayment(
       pips: req.pips,
       commanderTax,
       pool: clonePool(pool),
-      spend: addPools(partialSpend, genericPartial),
+      spend: addManaPools(partialSpend, genericPartial),
       life: 0,
       missingColors,
       shortfall: Math.max(rawShortfall, totalMana(missingColors)),
@@ -403,7 +393,7 @@ export function planManaPayment(
       pips: req.pips,
       commanderTax,
       pool: clonePool(pool),
-      spend: addPools(partialSpend, genericPartial),
+      spend: addManaPools(partialSpend, genericPartial),
       life: 0,
       missingColors,
       shortfall: Math.max(1, rawShortfall),
@@ -431,13 +421,13 @@ export function planManaPayment(
       anyVariableXAmbiguous = true;
     }
     const genSpend = suggestGenericSpend(leaf.rem, leaf.genericNeeded);
-    const fullSpend = addPools(leaf.spend, genSpend);
+    const fullSpend = addManaPools(leaf.spend, genSpend);
     distinctComplete.add(poolKey(fullSpend, leaf.life));
   }
 
   const best = leaves[0];
   const suggestedGeneric = suggestGenericSpend(best.rem, best.genericNeeded);
-  const suggestedSpend = addPools(best.spend, suggestedGeneric);
+  const suggestedSpend = addManaPools(best.spend, suggestedGeneric);
 
   // Strictly unambiguous auto-payment:
   // - single valid payment path

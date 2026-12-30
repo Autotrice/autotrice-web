@@ -16,6 +16,7 @@ import { avatarSrc } from '../../../utils/avatarSrc';
 import { quickUndoTarget } from '../../UndoHistory/quickUndoTarget';
 import { useGameId } from '../GameIdContext';
 import { useCreatureGate } from './creatureGate';
+import { COMMANDER_TAX_PREFIX, MANA_SYMBOL_BY_WIRE, isLifeCounter } from '../../../utils/wireMana';
 import { isHiddenZone } from '../../../utils/zones';
 import type {
   BattlefieldCardViewModel,
@@ -30,22 +31,6 @@ import type {
   PlayerNamedCounterViewModel,
   SeatDeckCard,
 } from '../PlayerBoard/playerBoard.types';
-
-// Life is just a counter named "life" (case-insensitive) in Cockatrice's
-// protocol — no special-cased life field on players.
-function isLifeCounter(c: { name: string }): boolean {
-  return c.name.trim().toLowerCase() === 'life';
-}
-
-const MANA_SYMBOL_BY_WIRE_NAME: Record<string, ManaSymbol> = {
-  w: 'W',
-  u: 'U',
-  b: 'B',
-  r: 'R',
-  g: 'G',
-  x: 'C',
-  storm: 'O',
-};
 
 const EMPTY_CARDS: PlayerCardViewModel[] = [];
 const EMPTY_BATTLEFIELD_CARDS: BattlefieldCardViewModel[] = [];
@@ -294,7 +279,6 @@ export function projectBattlefield(
 // Counters Servatrice creates in Commander-rules games: poison on every player, plus a
 // commander-tax counter per commander and a commander-damage counter per opposing commander.
 const COMMANDER_POISON_NAME = 'poison';
-const COMMANDER_TAX_PREFIX = 'Tax: ';
 const COMMANDER_DAMAGE_PREFIX = 'Cmdr dmg: ';
 
 const COMMANDER_COUNTER_RANK: Record<CommanderCounterKind, number> = {
@@ -349,7 +333,7 @@ function projectCounters(
   const named: PlayerNamedCounterViewModel[] = [];
   for (const c of counters) {
     const name = c.name.trim();
-    const symbol = MANA_SYMBOL_BY_WIRE_NAME[name.toLowerCase()];
+    const symbol = MANA_SYMBOL_BY_WIRE[name.toLowerCase()];
     if (symbol) {
       mana[symbol] = { id: c.id, count: c.count };
       continue;

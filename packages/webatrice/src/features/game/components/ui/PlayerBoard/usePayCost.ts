@@ -1,14 +1,17 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import type { GameCommands } from '@autotrice/sockatrice';
-import { usePreference } from '@app/hooks';
-import { clearAutoTapPreview, setAutoTapPreview } from '../autoTapPreviewHighlight';
+import { useMountedRef, usePreference } from '@app/hooks';
 import type { PayCostError } from './PayCostDialog';
 import { initialKickerChoice, kickerParams, type KickerChoice, type KickerOptions } from './kickerOptions';
+import {
+  autoTapStepsToSources,
+  eligibleAutoTapSteps,
+  useServerPayCostSession,
+  type PayCostCommandPort,
+} from './useServerPayCostSession';
 
 /** Pay-cost command port (games with automated card effects). */
-export interface PayCostCommands {
-  payCost(params: GameCommands.PayCostParams, onResult: (result: GameCommands.PayCostResult) => void): void;
-}
+export type PayCostCommands = PayCostCommandPort;
 
 export interface PayCostOffer {
   cardId: number;
@@ -51,53 +54,36 @@ export function usePayCost(commands: PayCostCommands | undefined, options?: UseP
   const autoTapEnabled = options?.autoTapEnabled ?? (autoTapMode !== 'off');
   const playerId = options?.playerId;
   const [active, setActive] = useState<PayCostOffer | null>(null);
-  const [excludedSourceIds, setExcludedSourceIds] = useState<readonly number[]>([]);
-  const [previewInFlight, setPreviewInFlight] = useState(false);
   // One payment command per answer: a double click must not send the same pay_cost twice.
   const paymentInFlightRef = useRef(false);
-  const previewSeqRef = useRef(0);
-  const mountedRef = useRef(true);
-  const previewOwnerRef = useRef<symbol | null>(null);
-  if (previewOwnerRef.current === null) {
-    previewOwnerRef.current = Symbol('use-pay-cost');
-  }
-  const previewingRef = useRef(false);
+  const mountedRef = useMountedRef();
 
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-      previewSeqRef.current += 1;
-    };
-  }, []);
+  const highlightSteps = useMemo(
+    () => eligibleAutoTapSteps(active?.plan, {
+      enabled: autoTapEnabled && active != null,
+      hasX: active?.hasX,
+      x: active?.x,
+      error: active?.error,
+    }),
+    [autoTapEnabled, active],
+  );
 
-  useEffect(() => {
-    const owner = previewOwnerRef.current!;
-    const xReady = active != null && (!active.hasX || (active.x !== null && active.plan?.xPaid === active.x));
-    if (
-      playerId != null
-      && autoTapEnabled
-      && !previewInFlight
-      && xReady
-      && active?.plan
-      && !active.plan.paid
-      && active.plan.status === 'insufficient'
-      && active.plan.autoTap?.feasible
-      && active.plan.autoTap.steps.length > 0
-    ) {
-      previewingRef.current = true;
-      setAutoTapPreview(playerId, active.plan.autoTap.steps, owner);
-      return () => {
-        previewingRef.current = false;
-        clearAutoTapPreview(owner);
-      };
-    }
-    if (previewingRef.current) {
-      previewingRef.current = false;
-      clearAutoTapPreview(owner);
-    }
-    return undefined;
-  }, [playerId, autoTapEnabled, previewInFlight, active]);
+  const session = useServerPayCostSession({
+    commands,
+    ownerTag: 'use-pay-cost',
+    highlight: { playerId, steps: highlightSteps },
+  });
+  const {
+    excludedSourceIds,
+    previewInFlight,
+    toggleSourceExcluded,
+    clearExcludedSources: clearSessionExcluded,
+    repreview,
+    sendFollowUpPreview,
+    finishPreview,
+    invalidatePreview,
+    reset: resetSession,
+  } = session;
 
   const answer = useCallback(
     (
@@ -139,36 +125,32 @@ export function usePayCost(commands: PayCostCommands | undefined, options?: UseP
       if (!commands) {
         return;
       }
-      const seq = ++previewSeqRef.current;
-      setPreviewInFlight(true);
-      setExcludedSourceIds([]);
+      clearSessionExcluded();
       const kickerChoice = initialKickerChoice(kickerOptions);
-      commands.payCost({ cardId, preview: true, ...kickerParams(kickerChoice) }, (result) => {
-        if (!mountedRef.current || previewSeqRef.current !== seq) {
-          return;
-        }
-        const open = (opts: KickerOptions | null) => {
-          setPreviewInFlight(false);
-          setActive(answer(cardId, cardName, { kickerOptions: opts, kickerChoice, hasX: false, x: null }, result));
-        };
-        if (!kickerOptions?.altCost) {
-          open(kickerOptions);
-          return;
-        }
-        // The server advertised the alternative cost; offer it only when a preview with it comes back as the
-        // alternative cost (its condition not met is refused).
-        commands.payCost({ cardId, preview: true, ...kickerParams({ ...kickerChoice, altCost: true }) }, (probe) => {
-          if (!mountedRef.current || previewSeqRef.current !== seq) {
+      repreview(
+        { cardId, ...kickerParams(kickerChoice) },
+        (result, seq) => {
+          const open = (opts: KickerOptions | null) => {
+            finishPreview(seq);
+            setActive(answer(cardId, cardName, { kickerOptions: opts, kickerChoice, hasX: false, x: null }, result));
+          };
+          if (!kickerOptions?.altCost) {
+            open(kickerOptions);
             return;
           }
-          const ok = probe.status === 'plan' && probe.plan.altCostPaid === true;
-          const { altCost: _drop, altCostLabel: _label, ...rest } = kickerOptions;
-          const left = rest.kicker || rest.multikicker || rest.buyback || rest.sendsZeroKicks ? rest : null;
-          open(ok ? kickerOptions : left);
-        });
-      });
+          // The server advertised the alternative cost; offer it only when a preview with it comes back as the
+          // alternative cost (its condition not met is refused).
+          sendFollowUpPreview(seq, { cardId, ...kickerParams({ ...kickerChoice, altCost: true }) }, (probe) => {
+            const ok = probe.status === 'plan' && probe.plan.altCostPaid === true;
+            const { altCost: _drop, altCostLabel: _label, ...rest } = kickerOptions;
+            const left = rest.kicker || rest.multikicker || rest.buyback || rest.sendsZeroKicks ? rest : null;
+            open(ok ? kickerOptions : left);
+          });
+        },
+        { keepInFlight: Boolean(kickerOptions?.altCost) },
+      );
     },
-    [commands, answer],
+    [commands, clearSessionExcluded, repreview, finishPreview, sendFollowUpPreview, answer],
   );
 
   /** Re-asks the server for a plan priced at this X (nothing changes). */
@@ -177,23 +159,16 @@ export function usePayCost(commands: PayCostCommands | undefined, options?: UseP
       if (!commands || !active) {
         return;
       }
-      const seq = ++previewSeqRef.current;
-      setPreviewInFlight(true);
       const { cardId, cardName, kickerOptions, kickerChoice, hasX } = active;
       setActive({ ...active, x });
-      commands.payCost(
+      repreview(
         {
           cardId,
-          preview: true,
           ...kickerParams(kickerChoice),
           x,
           ...(excludedSourceIds.length > 0 ? { excludedSourceIds: [...excludedSourceIds] } : {}),
         },
         (result) => {
-          if (!mountedRef.current || previewSeqRef.current !== seq) {
-            return;
-          }
-          setPreviewInFlight(false);
           setActive((prev) => (
             prev && prev.cardId === cardId
               ? answer(cardId, cardName, { kickerOptions, kickerChoice, hasX, x }, result)
@@ -202,7 +177,7 @@ export function usePayCost(commands: PayCostCommands | undefined, options?: UseP
         },
       );
     },
-    [commands, active, excludedSourceIds, answer],
+    [commands, active, excludedSourceIds, repreview, answer],
   );
 
   const chooseKicker = useCallback(
@@ -210,23 +185,16 @@ export function usePayCost(commands: PayCostCommands | undefined, options?: UseP
       if (!commands || !active) {
         return;
       }
-      const seq = ++previewSeqRef.current;
-      setPreviewInFlight(true);
       const { cardId, hasX, x } = active;
       setActive((prev) => (prev ? { ...prev, kickerChoice: choice } : prev));
-      commands.payCost(
+      repreview(
         {
           cardId,
-          preview: true,
           ...kickerParams(choice),
           ...(hasX && x !== null ? { x } : {}),
           ...(excludedSourceIds.length > 0 ? { excludedSourceIds: [...excludedSourceIds] } : {}),
         },
         (result) => {
-          if (!mountedRef.current || previewSeqRef.current !== seq) {
-            return;
-          }
-          setPreviewInFlight(false);
           if (result.status === 'plan') {
             setActive((prev) => (
               prev && prev.cardId === cardId
@@ -250,31 +218,23 @@ export function usePayCost(commands: PayCostCommands | undefined, options?: UseP
         },
       );
     },
-    [commands, active, excludedSourceIds],
+    [commands, active, excludedSourceIds, repreview],
   );
 
   const previewWithExclusions = useCallback(
     (nextExcluded: readonly number[]) => {
-      setExcludedSourceIds(nextExcluded);
       if (!commands || !active) {
         return;
       }
-      const seq = ++previewSeqRef.current;
-      setPreviewInFlight(true);
       const { cardId, cardName, kickerOptions, kickerChoice, hasX, x } = active;
-      commands.payCost(
+      repreview(
         {
           cardId,
-          preview: true,
           ...kickerParams(kickerChoice),
           ...(hasX && x !== null ? { x } : {}),
           ...(nextExcluded.length > 0 ? { excludedSourceIds: [...nextExcluded] } : {}),
         },
         (result) => {
-          if (!mountedRef.current || previewSeqRef.current !== seq) {
-            return;
-          }
-          setPreviewInFlight(false);
           setActive((prev) => (
             prev && prev.cardId === cardId
               ? answer(cardId, cardName, { kickerOptions, kickerChoice, hasX, x }, result)
@@ -283,22 +243,21 @@ export function usePayCost(commands: PayCostCommands | undefined, options?: UseP
         },
       );
     },
-    [commands, active, answer],
+    [commands, active, repreview, answer],
   );
 
   const toggleExcludeSource = useCallback(
     (cardId: number) => {
-      const nextExcluded = excludedSourceIds.includes(cardId)
-        ? excludedSourceIds.filter((id) => id !== cardId)
-        : [...excludedSourceIds, cardId];
+      const nextExcluded = toggleSourceExcluded(cardId);
       previewWithExclusions(nextExcluded);
     },
-    [excludedSourceIds, previewWithExclusions],
+    [toggleSourceExcluded, previewWithExclusions],
   );
 
   const clearExcludedSources = useCallback(() => {
-    previewWithExclusions([]);
-  }, [previewWithExclusions]);
+    const nextExcluded = clearSessionExcluded();
+    previewWithExclusions(nextExcluded);
+  }, [clearSessionExcluded, previewWithExclusions]);
 
   /** Picks (or clears, with null) what a suggested source should make; only picked sources are sent. */
   const chooseSource = useCallback((cardId: number, choice: string[] | null) => {
@@ -334,8 +293,7 @@ export function usePayCost(commands: PayCostCommands | undefined, options?: UseP
           ...(source.abilityKey ? { abilityKey: source.abilityKey } : {}),
           choice: sourceChoices[source.cardId],
         }));
-      previewSeqRef.current += 1;
-      setPreviewInFlight(false);
+      invalidatePreview();
       paymentInFlightRef.current = true;
       commands.payCost(
         {
@@ -353,7 +311,7 @@ export function usePayCost(commands: PayCostCommands | undefined, options?: UseP
             return;
           }
           if (result.status === 'plan' && result.plan.paid) {
-            setExcludedSourceIds([]);
+            clearSessionExcluded();
             setActive(null);
           } else {
             setActive(answer(cardId, cardName, { kickerOptions, kickerChoice, hasX, x }, result));
@@ -361,7 +319,7 @@ export function usePayCost(commands: PayCostCommands | undefined, options?: UseP
         },
       );
     },
-    [commands, active, answer],
+    [commands, active, invalidatePreview, mountedRef, clearSessionExcluded, answer],
   );
 
   const confirmAutoTap = useCallback(
@@ -370,14 +328,8 @@ export function usePayCost(commands: PayCostCommands | undefined, options?: UseP
         return;
       }
       const { cardId, cardName, kickerOptions, kickerChoice, hasX, x } = active;
-      const sources = autoTap.steps.map((step) => ({
-        cardId: step.cardId,
-        abilityIndex: step.abilityIndex,
-        ...(step.abilityKey ? { abilityKey: step.abilityKey } : {}),
-        choice: step.choice,
-      }));
-      previewSeqRef.current += 1;
-      setPreviewInFlight(false);
+      const sources = autoTapStepsToSources(autoTap.steps);
+      invalidatePreview();
       paymentInFlightRef.current = true;
       commands.payCost(
         {
@@ -394,7 +346,7 @@ export function usePayCost(commands: PayCostCommands | undefined, options?: UseP
             return;
           }
           if (result.status === 'plan' && result.plan.paid) {
-            setExcludedSourceIds([]);
+            clearSessionExcluded();
             setActive(null);
           } else {
             setActive(answer(cardId, cardName, { kickerOptions, kickerChoice, hasX, x }, result));
@@ -402,15 +354,13 @@ export function usePayCost(commands: PayCostCommands | undefined, options?: UseP
         },
       );
     },
-    [commands, active, answer],
+    [commands, active, invalidatePreview, mountedRef, clearSessionExcluded, answer],
   );
 
   const dismiss = useCallback(() => {
-    previewSeqRef.current += 1;
-    setPreviewInFlight(false);
-    setExcludedSourceIds([]);
+    resetSession();
     setActive(null);
-  }, []);
+  }, [resetSession]);
 
   return {
     active,

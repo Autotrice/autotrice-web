@@ -1,3 +1,4 @@
+import { escapeRegExp } from '@app/utils';
 import { isOwnBoardCard, isSameBoardCard } from '../../../utils/boardCardKey';
 import type { CustomZoneViewModel, SeatDeckCard } from '../PlayerBoard/playerBoard.types';
 import type { SeatCardMeta } from '../PlayerBoard/useSeatCardMetadata';
@@ -1481,10 +1482,6 @@ export function hasPaidTapManaAbility(card: LandBoardCard, meta: SeatCardMeta | 
     // Only mana symbols, then {T}: any other cost part (a sacrifice, a counter) is not this ability.
     return /^(?:\{(?!T\}|Q\}|E\}|X\})[^{}]+\})+,\s*\{T\}$/i.test(cost);
   });
-}
-
-function escapeRegExp(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 /** Whether the client has the rules text of the face showing; false while unread or when the lookup found none. */
