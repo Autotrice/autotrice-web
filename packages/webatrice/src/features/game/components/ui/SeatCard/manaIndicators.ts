@@ -1487,11 +1487,6 @@ function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-/** Whether the client has the rules text of the face showing; false while unread or when the lookup found none. */
-export function hasRulesText(card: LandBoardCard, meta: SeatCardMeta | undefined): boolean {
-  return !!getActiveFaceMeta(boardCardFaceName(card), meta)?.text;
-}
-
 /**
  * The card's "spend this mana only ..." clause, if it has one (Ancient Ziggurat, Delighted Halfling,
  * Cavern of Souls). The pool counters cannot carry restrictions, so the UI shows this beside them.

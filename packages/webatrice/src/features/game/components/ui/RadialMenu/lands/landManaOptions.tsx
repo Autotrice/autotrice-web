@@ -3,6 +3,7 @@ import type { TFunction } from 'i18next';
 import { ManaSymbol } from '@app/components';
 
 import { isSameBoardCard } from '../../../../utils/boardCardKey';
+import { cardMetaFor } from '../../../battlefield/Battlefield/tokenScriptMeta';
 import type { BattlefieldCardViewModel } from '../../PlayerBoard/playerBoard.types';
 import type { LandManaPick } from '../../PlayerBoard/useLandTapMana';
 import {
@@ -148,7 +149,7 @@ function manaTapOptions(
   if (!landManaContext.ownBattlefield.some((own) => isSameBoardCard(own, card, landManaContext.ownPlayerId))) {
     return null;
   }
-  const meta = landManaContext.cardMetaByName.get(card.name);
+  const meta = cardMetaFor(card, landManaContext.cardMetaByName);
   if (
     hasUnmodelledTapMana(card, meta, landManaContext)
     || hasSacrificeManaAbility(card, meta)
@@ -290,7 +291,7 @@ export function matchingManaPick(
   if (pick.x !== undefined) {
     return null;
   }
-  const meta = landManaContext.cardMetaByName.get(other.name);
+  const meta = cardMetaFor(other, landManaContext.cardMetaByName);
   const isFree = (colors: readonly ManaColorCode[]) => colors.every((color) => makesColorForFree(other, meta, color));
   if (sameName && options.some((o) => o.pick.entryIndex === pick.entryIndex && o.pick.color === pick.color)) {
     return isFree(picked.makes ?? pick.picks ?? [pick.color]) ? { ...pick, freeOnly: true } : null;

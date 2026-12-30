@@ -1,19 +1,18 @@
-import { useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import type { CardSupport } from '@autotrice/sockatrice';
 
 import type { QueryCardSupportFn } from '../GameBoardCell/useCardSupportCommands';
 
 /**
- * The one gate for name-keyed client card rules (plan-wave5 section 8.2, DH-W0).
+ * The one gate for legacy client card rules (plan-wave5 section 8.2, DH-W0).
  *
- * Every table in the rule files that is looked up by card name goes through `clientRuleFor`, which
- * returns nothing when
+ * Every client rule lookup goes through `clientRuleFor`, which returns nothing when
  *  - the game has automation off (automation-off games automate nothing, client helpers included), or
  *  - the game has automation on and the server reported the card as supported (`automated` or `partial`).
  *
- * So the client rule and the server rule can never both act, and a server slice that covers a card
- * silences the client rule with no name list to edit. Manual play is untouched: the rule files'
- * callers fall back to their no-rule path, exactly as for a card with no table entry.
+ * Lookups are strictly pure: `clientRuleFor` never triggers network queries or mutates global state.
+ * Callers query server support strictly on demand (effects / user actions) via `queryClientRuleSupport`
+ * or record verdicts obtained from their own `Command_QueryCardSupport` RPC via `recordCardSupport`.
  *
  * Before a game is configured (specs, previews) rules apply as before. While a verdict is still in
  * flight, or when the server cannot be asked, the rule applies (the server has not claimed the card).
@@ -21,7 +20,7 @@ import type { QueryCardSupportFn } from '../GameBoardCell/useCardSupportCommands
 
 type Verdict = 'supported' | 'unsupported' | 'pending';
 
-interface GateContext {
+export interface GateContext {
   gameId: number;
   automateCardEffects: boolean;
   /** Null when the server does not answer Command_QueryCardSupport: every rule stays on. */
@@ -46,7 +45,10 @@ export function isCardSupportedByServer(support: CardSupport | null): boolean {
   return support?.status === 'automated' || support?.status === 'partial';
 }
 
-/** Sets the game the gate answers for. Idempotent; call it from render. Pass null to reset. */
+/**
+ * Sets the game the gate answers for. Idempotent; call from effects or test setup (never during render).
+ * Switching to a different `gameId` (or resetting with `null`) evicts all cached verdicts for the old game.
+ */
 export function configureClientRules(next: GateContext | null, announce = true): void {
   const same = context && next
     && context.gameId === next.gameId
@@ -55,8 +57,9 @@ export function configureClientRules(next: GateContext | null, announce = true):
   if (same || (!context && !next)) {
     return;
   }
+  const gameChanged = (context?.gameId ?? null) !== (next?.gameId ?? null);
   context = next;
-  if (!next) {
+  if (!next || gameChanged) {
     verdicts.clear();
   }
   if (announce) {
@@ -64,9 +67,17 @@ export function configureClientRules(next: GateContext | null, announce = true):
   }
 }
 
-/** Test helper: record a server verdict directly. */
+/** Record a server support verdict for `cardName` in `gameId`. Ignored if a different game is active. */
 export function recordCardSupport(gameId: number, cardName: string, supported: boolean): void {
-  verdicts.set(verdictKey(gameId, cardName), supported ? 'supported' : 'unsupported');
+  if (context && context.gameId !== gameId) {
+    return;
+  }
+  const key = verdictKey(gameId, cardName);
+  const next: Verdict = supported ? 'supported' : 'unsupported';
+  if (verdicts.get(key) === next) {
+    return;
+  }
+  verdicts.set(key, next);
   notify();
 }
 
@@ -76,8 +87,13 @@ export function resetClientRules(): void {
   notify();
 }
 
-function askServer(ctx: GateContext, cardName: string): void {
-  if (!ctx.query) {
+/**
+ * Asks the server on demand whether it covers `cardName` in the active game, once per card.
+ * Call strictly from effects or user actions — never during render or inside `clientRuleFor`.
+ */
+export function queryClientRuleSupport(cardName: string): void {
+  const ctx = context;
+  if (!ctx || !ctx.automateCardEffects || !ctx.query) {
     return;
   }
   const key = verdictKey(ctx.gameId, cardName);
@@ -85,7 +101,11 @@ function askServer(ctx: GateContext, cardName: string): void {
     return;
   }
   verdicts.set(key, 'pending');
-  void ctx.query(ctx.gameId, { cardName }).then((support) => {
+  const targetGameId = ctx.gameId;
+  void ctx.query(targetGameId, { cardName }).then((support) => {
+    if (context?.gameId !== targetGameId) {
+      return;
+    }
     // A failed query leaves the rule on (the server never claimed the card) and may be asked again.
     if (support === null) {
       verdicts.delete(key);
@@ -93,11 +113,15 @@ function askServer(ctx: GateContext, cardName: string): void {
     }
     verdicts.set(key, isCardSupportedByServer(support) ? 'supported' : 'unsupported');
     notify();
+  }).catch(() => {
+    if (context?.gameId === targetGameId) {
+      verdicts.delete(key);
+    }
   });
 }
 
 /**
- * Returns `rule` when the client rule `abilityId` may act for `cardName`, else undefined.
+ * Pure lookup: returns `rule` when the client rule `abilityId` may act for `cardName`, else undefined.
  * `rule` is whatever the caller found in its own table (undefined when the card has no entry).
  * `abilityId` names the rule for readers and for future per-ability verdicts.
  */
@@ -114,27 +138,33 @@ export function clientRuleFor<T>(cardName: string, abilityId: string, rule: T | 
     return undefined;
   }
   const verdict = verdicts.get(verdictKey(ctx.gameId, cardName));
-  if (verdict === undefined) {
-    askServer(ctx, cardName);
-    return rule;
-  }
   return verdict === 'supported' ? undefined : rule;
 }
 
 /**
- * Wires the gate to the game being drawn and re-renders the caller when a server verdict arrives.
- * `canQuery` is false for servers that do not advertise Command_QueryCardSupport.
+ * Wires the gate to the game in an effect (never mutating global state during render) and re-renders
+ * the caller when a server verdict arrives. `canQuery` is false for servers that do not advertise
+ * Command_QueryCardSupport. Pass `enabled = isSelf` so only the local seat configures the gate.
  */
 export function useClientRuleGate(
   gameId: number | null,
   automateCardEffects: boolean,
   query: QueryCardSupportFn | null,
   canQuery: boolean,
+  enabled = true,
 ): void {
-  if (gameId != null) {
-    // Silent: notifying subscribers during render would update other components mid-render.
-    configureClientRules({ gameId, automateCardEffects, query: canQuery ? query : null }, false);
-  }
+  useEffect(() => {
+    if (!enabled || gameId == null) {
+      return undefined;
+    }
+    configureClientRules({ gameId, automateCardEffects, query: canQuery ? query : null });
+    return () => {
+      if (context?.gameId === gameId) {
+        configureClientRules(null);
+      }
+    };
+  }, [enabled, gameId, automateCardEffects, query, canQuery]);
+
   useSyncExternalStore(
     (cb) => {
       listeners.add(cb);
