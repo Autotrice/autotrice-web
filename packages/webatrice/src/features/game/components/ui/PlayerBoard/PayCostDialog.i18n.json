@@ -45,6 +45,14 @@
     "sourcesTitle": "Mana sources",
     "sourceTap": "Tap it",
     "sourceChoose": "Choose",
-    "sourceSelected": "Selected"
+    "sourceSelected": "Selected",
+    "autoTapAndPay": "Auto-tap & Pay",
+    "autoTapTitle": "Suggested auto-tap",
+    "autoTapWarnings": "Auto-tap warnings",
+    "autoTapExclude": "Exclude {card} from auto-tap",
+    "autoTapExcludedHint": "{count, plural, one {# card excluded} other {# cards excluded}}",
+    "autoTapClearExcluded": "Reset",
+    "autoTapManualHint": "You have manual-only mana sources (such as Treasures or filter lands) that you can tap by hand.",
+    "autoTapLifeLoss": "-{amount} life"
   }
 }

@@ -74,11 +74,12 @@ function ZoneViewDialog({ view, handleClose }: ZoneViewDialogProps) {
   const gameId = useGameId();
   const targetingLocked = useIsTargetingStackLocked(gameId);
   const { playerId, zoneName } = view;
-  const { cards: zoneCards, count, title, isLocal } = useZoneViewDialog(gameId, view);
+  // The castable popup lists only the cards the server says may be cast now; any other view lists the zone. During a
+  // target pick the popup lists the whole zone too, since any card in it may be the target.
+  const castableOnly = view.castableOnly === true && !targetingLocked;
+  const { cards: zoneCards, count, title, isLocal } = useZoneViewDialog(gameId, { ...view, castableOnly });
   const playableIds = useLocalPlayableIds(gameId, playerId, zoneName);
   const reasonLabels = useCastableReasonLabels(gameId, playerId, zoneName);
-  // The castable popup lists only the cards the server says may be cast now; any other view lists the zone.
-  const castableOnly = view.castableOnly === true;
   const cards = useMemo(
     () => (castableOnly ? zoneCards.filter((c) => playableIds.has(c.id)) : zoneCards),
     [castableOnly, zoneCards, playableIds],

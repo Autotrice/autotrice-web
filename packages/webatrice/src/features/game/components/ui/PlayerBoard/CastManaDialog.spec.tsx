@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import type { GameCommands } from '@autotrice/sockatrice';
 import CastManaDialog from './CastManaDialog';
 import { EMPTY_MANA_POOL, type ManaPool } from './manaPayment';
 
@@ -468,5 +469,454 @@ describe('CastManaDialog', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'CastManaDialog.payAndCast' }));
     expect(onPayAndCast).toHaveBeenCalledWith(pool({ G: 1, U: 4 }), 0, undefined, undefined, undefined, 4);
+  });
+
+  describe('auto-tap', () => {
+    const autoTapServerPlan = (
+      autoTap: GameCommands.PayCostAutoTapPlan,
+      overrides: Partial<GameCommands.PayCostPlan> = {},
+    ): GameCommands.PayCostPlan => ({
+      status: 'insufficient',
+      paid: false,
+      cost: '2 G',
+      baseCost: '2 G',
+      commanderTax: 0,
+      pool: { w: 0, u: 0, b: 0, r: 0, g: 0, c: 0 },
+      spend: { w: 0, u: 0, b: 0, r: 0, g: 0, c: 0 },
+      life: 0,
+      shortfall: 3,
+      reasons: ['short:G'],
+      issues: [],
+      sources: [],
+      needsTap: false,
+      adjustments: [],
+      autoTap,
+      ...overrides,
+    });
+
+    it('renders CostPanelAutoTap and invokes onAutoTapAndCast when clicking Auto-tap & Cast', () => {
+      const onAutoTapAndCast = vi.fn();
+      const autoTap: GameCommands.PayCostAutoTapPlan = {
+        feasible: true,
+        steps: [
+          { cardId: 101, cardName: 'Forest', abilityIndex: 0, choice: [], produced: 'G', lifeLoss: 0, restricted: false },
+          { cardId: 102, cardName: 'Plains', abilityIndex: 0, choice: [], produced: 'W', lifeLoss: 0, restricted: false },
+        ],
+        spend: { w: 1, u: 0, b: 0, r: 0, g: 1, c: 0 },
+        life: 0,
+        tapLifeLoss: 0,
+        excess: { w: 0, u: 0, b: 0, r: 0, g: 0, c: 0 },
+        warnings: [],
+        hasManualOnlySources: false,
+      };
+
+      render(
+        <CastManaDialog
+          cardName="Cultivate"
+          faces={[{ label: 'Cultivate', manaCost: '{2}{G}', isLand: false }]}
+          commanderTax={0}
+          pool={pool()}
+          serverPlan={autoTapServerPlan(autoTap)}
+          autoTapEnabled
+          onAutoTapAndCast={onAutoTapAndCast}
+          onPayAndCast={vi.fn()}
+          onCastFree={vi.fn()}
+          onCancel={vi.fn()}
+        />,
+      );
+
+      const section = screen.getByTestId('cost-panel-auto-tap');
+      expect(section).toHaveTextContent('Forest');
+      expect(section).toHaveTextContent('Plains');
+      const btn = screen.getByTestId('cast-mana-auto-tap');
+      expect(btn).toHaveTextContent('CastManaDialog.autoTapAndCast');
+      expect(btn.className).toContain('bg-accent');
+      fireEvent.click(btn);
+      expect(onAutoTapAndCast).toHaveBeenCalledWith(autoTap, undefined, undefined, null);
+    });
+
+    it('lets the user exclude a card and reset exclusions', () => {
+      const onToggleExcludeSource = vi.fn();
+      const onClearExcludedSources = vi.fn();
+      const autoTap: GameCommands.PayCostAutoTapPlan = {
+        feasible: true,
+        steps: [
+          { cardId: 101, cardName: 'Forest', abilityIndex: 0, choice: [], produced: 'G', lifeLoss: 0, restricted: false },
+        ],
+        spend: { w: 0, u: 0, b: 0, r: 0, g: 1, c: 0 },
+        life: 0,
+        tapLifeLoss: 0,
+        excess: { w: 0, u: 0, b: 0, r: 0, g: 0, c: 0 },
+        warnings: [],
+        hasManualOnlySources: false,
+      };
+
+      render(
+        <CastManaDialog
+          cardName="Llanowar Elves"
+          faces={[{ label: 'Llanowar Elves', manaCost: '{G}', isLand: false }]}
+          commanderTax={0}
+          pool={pool()}
+          serverPlan={autoTapServerPlan(autoTap)}
+          autoTapEnabled
+          excludedSourceIds={[202]}
+          onToggleExcludeSource={onToggleExcludeSource}
+          onClearExcludedSources={onClearExcludedSources}
+          onAutoTapAndCast={vi.fn()}
+          onPayAndCast={vi.fn()}
+          onCastFree={vi.fn()}
+          onCancel={vi.fn()}
+        />,
+      );
+
+      fireEvent.click(screen.getByTestId('auto-tap-exclude-101'));
+      expect(onToggleExcludeSource).toHaveBeenCalledWith(101);
+
+      const excludedBar = screen.getByTestId('cost-panel-auto-tap-excluded');
+      expect(excludedBar).toHaveTextContent('CastManaDialog.autoTapExcludedHint');
+      fireEvent.click(within(excludedBar).getByRole('button', { name: 'CastManaDialog.autoTapClearExcluded' }));
+      expect(onClearExcludedSources).toHaveBeenCalledOnce();
+    });
+
+    it('renders amber warning styling for painlands and manual-only source hints', () => {
+      const painPlan: GameCommands.PayCostAutoTapPlan = {
+        feasible: true,
+        steps: [
+          { cardId: 105, cardName: 'Llanowar Wastes', abilityIndex: 1, choice: ['G'], produced: 'G', lifeLoss: 1, restricted: false },
+        ],
+        spend: { w: 0, u: 0, b: 0, r: 0, g: 1, c: 0 },
+        life: 0,
+        tapLifeLoss: 1,
+        excess: { w: 0, u: 0, b: 0, r: 0, g: 0, c: 0 },
+        warnings: ['Tapping Llanowar Wastes deals 1 damage'],
+        hasManualOnlySources: false,
+      };
+
+      const { rerender } = render(
+        <CastManaDialog
+          cardName="Llanowar Elves"
+          faces={[{ label: 'Llanowar Elves', manaCost: '{G}', isLand: false }]}
+          commanderTax={0}
+          pool={pool()}
+          serverPlan={autoTapServerPlan(painPlan)}
+          autoTapEnabled
+          onAutoTapAndCast={vi.fn()}
+          onPayAndCast={vi.fn()}
+          onCastFree={vi.fn()}
+          onCancel={vi.fn()}
+        />,
+      );
+
+      expect(screen.getByTestId('cost-panel-auto-tap-warnings')).toHaveTextContent('Tapping Llanowar Wastes deals 1 damage');
+      expect(screen.getByTestId('cast-mana-auto-tap').className).toContain('border-amber-400');
+
+      const manualOnlyPlan: GameCommands.PayCostAutoTapPlan = {
+        feasible: false,
+        steps: [],
+        spend: { w: 0, u: 0, b: 0, r: 0, g: 0, c: 0 },
+        life: 0,
+        tapLifeLoss: 0,
+        excess: { w: 0, u: 0, b: 0, r: 0, g: 0, c: 0 },
+        warnings: [],
+        hasManualOnlySources: true,
+      };
+
+      rerender(
+        <CastManaDialog
+          cardName="Llanowar Elves"
+          faces={[{ label: 'Llanowar Elves', manaCost: '{G}', isLand: false }]}
+          commanderTax={0}
+          pool={pool()}
+          serverPlan={autoTapServerPlan(manualOnlyPlan)}
+          autoTapEnabled
+          onAutoTapAndCast={vi.fn()}
+          onPayAndCast={vi.fn()}
+          onCastFree={vi.fn()}
+          onCancel={vi.fn()}
+        />,
+      );
+
+      expect(screen.queryByTestId('cast-mana-auto-tap')).not.toBeInTheDocument();
+      expect(screen.getByTestId('cost-panel-auto-tap-manual-hint')).toHaveTextContent('CastManaDialog.autoTapManualHint');
+    });
+
+    it('hides Auto-tap & Cast until X is set and matches serverPlan.xPaid', () => {
+      const autoTap: GameCommands.PayCostAutoTapPlan = {
+        feasible: true,
+        steps: [
+          { cardId: 101, cardName: 'Forest', abilityIndex: 0, choice: [], produced: 'G', lifeLoss: 0, restricted: false },
+        ],
+        spend: { w: 0, u: 0, b: 0, r: 0, g: 1, c: 0 },
+        life: 0,
+        tapLifeLoss: 0,
+        excess: { w: 0, u: 0, b: 0, r: 0, g: 0, c: 0 },
+        warnings: [],
+        hasManualOnlySources: false,
+      };
+      const onAutoTapAndCast = vi.fn();
+      const { rerender } = render(
+        <CastManaDialog
+          cardName="Green Sun"
+          faces={[{ label: 'Green Sun', manaCost: '{X}{G}', isLand: false }]}
+          commanderTax={0}
+          pool={pool()}
+          serverPlan={autoTapServerPlan(autoTap, { cost: 'X G', baseCost: 'X G' })}
+          serverX={null}
+          autoTapEnabled
+          onAutoTapAndCast={onAutoTapAndCast}
+          onPayAndCast={vi.fn()}
+          onCastFree={vi.fn()}
+          onCancel={vi.fn()}
+        />,
+      );
+
+      expect(screen.queryByTestId('cast-mana-auto-tap')).not.toBeInTheDocument();
+
+      rerender(
+        <CastManaDialog
+          cardName="Green Sun"
+          faces={[{ label: 'Green Sun', manaCost: '{X}{G}', isLand: false }]}
+          commanderTax={0}
+          pool={pool()}
+          serverPlan={autoTapServerPlan(autoTap, { cost: '1 G', baseCost: 'X G', xPaid: 1 })}
+          serverX={2}
+          autoTapEnabled
+          onAutoTapAndCast={onAutoTapAndCast}
+          onPayAndCast={vi.fn()}
+          onCastFree={vi.fn()}
+          onCancel={vi.fn()}
+        />,
+      );
+
+      expect(screen.queryByTestId('cast-mana-auto-tap')).not.toBeInTheDocument();
+
+      // First verify initial render with X=2 and matching xPaid=2 shows Auto-tap & Cast and calls with x=2.
+      rerender(
+        <CastManaDialog
+          cardName="Green Sun"
+          faces={[{ label: 'Green Sun', manaCost: '{X}{G}', isLand: false }]}
+          commanderTax={0}
+          pool={pool()}
+          serverPlan={autoTapServerPlan(autoTap, { cost: '2 G', baseCost: 'X G', xPaid: 2 })}
+          serverX={2}
+          autoTapEnabled
+          onAutoTapAndCast={onAutoTapAndCast}
+          onPayAndCast={vi.fn()}
+          onCastFree={vi.fn()}
+          onCancel={vi.fn()}
+        />,
+      );
+
+      fireEvent.click(screen.getByTestId('cast-mana-auto-tap'));
+      expect(onAutoTapAndCast).toHaveBeenCalledWith(autoTap, undefined, undefined, 2);
+    });
+
+    it('keeps excluded Reset visible when stale and shows warnings on infeasible plans', () => {
+      const autoTap: GameCommands.PayCostAutoTapPlan = {
+        feasible: true,
+        steps: [
+          { cardId: 101, cardName: 'Forest', abilityIndex: 0, choice: [], produced: 'G', lifeLoss: 0, restricted: false },
+        ],
+        spend: { w: 0, u: 0, b: 0, r: 0, g: 1, c: 0 },
+        life: 0,
+        tapLifeLoss: 0,
+        excess: { w: 0, u: 0, b: 0, r: 0, g: 0, c: 0 },
+        warnings: [],
+        hasManualOnlySources: false,
+      };
+      const { rerender } = render(
+        <CastManaDialog
+          cardName="Cultivate"
+          faces={[{ label: 'Cultivate', manaCost: '{2}{G}', isLand: false }]}
+          commanderTax={0}
+          pool={pool()}
+          serverPlan={autoTapServerPlan(autoTap)}
+          autoTapEnabled
+          autoTapStale
+          excludedSourceIds={[202]}
+          onClearExcludedSources={vi.fn()}
+          onAutoTapAndCast={vi.fn()}
+          onPayAndCast={vi.fn()}
+          onCastFree={vi.fn()}
+          onCancel={vi.fn()}
+        />,
+      );
+
+      expect(screen.queryByTestId('cast-mana-auto-tap')).not.toBeInTheDocument();
+      expect(screen.getByTestId('cost-panel-auto-tap-excluded')).toBeInTheDocument();
+
+      rerender(
+        <CastManaDialog
+          cardName="Cultivate"
+          faces={[{ label: 'Cultivate', manaCost: '{2}{G}', isLand: false }]}
+          commanderTax={0}
+          pool={pool()}
+          serverPlan={autoTapServerPlan({
+            feasible: false,
+            steps: [],
+            spend: { w: 0, u: 0, b: 0, r: 0, g: 0, c: 0 },
+            life: 0,
+            tapLifeLoss: 0,
+            excess: { w: 0, u: 0, b: 0, r: 0, g: 0, c: 0 },
+            warnings: ['Life payment blocked'],
+            hasManualOnlySources: false,
+          })}
+          autoTapEnabled
+          onAutoTapAndCast={vi.fn()}
+          onPayAndCast={vi.fn()}
+          onCastFree={vi.fn()}
+          onCancel={vi.fn()}
+        />,
+      );
+
+      expect(screen.getByTestId('cost-panel-auto-tap-warnings')).toHaveTextContent('Life payment blocked');
+    });
+
+    it('clears auto-tap steps and sends isLandFace when switching to an MDFC land face', () => {
+      const onPreviewChange = vi.fn();
+      const onAutoTapStepsChange = vi.fn();
+      const autoTap: GameCommands.PayCostAutoTapPlan = {
+        feasible: true,
+        steps: [
+          { cardId: 101, cardName: 'Forest', abilityIndex: 0, choice: [], produced: 'G', lifeLoss: 0, restricted: false },
+        ],
+        spend: { w: 0, u: 0, b: 0, r: 0, g: 1, c: 0 },
+        life: 0,
+        tapLifeLoss: 0,
+        excess: { w: 0, u: 0, b: 0, r: 0, g: 0, c: 0 },
+        warnings: [],
+        hasManualOnlySources: false,
+      };
+      render(
+        <CastManaDialog
+          cardName="Agadeem's Awakening // Agadeem, the Undercrypt"
+          faces={[
+            { label: 'Agadeem\'s Awakening', manaCost: '{2}{G}', isLand: false },
+            { label: 'Agadeem, the Undercrypt', manaCost: '', isLand: true },
+          ]}
+          commanderTax={0}
+          pool={pool()}
+          serverPlan={autoTapServerPlan(autoTap)}
+          autoTapEnabled
+          onPreviewChange={onPreviewChange}
+          onAutoTapStepsChange={onAutoTapStepsChange}
+          onAutoTapAndCast={vi.fn()}
+          onPayAndCast={vi.fn()}
+          onCastFree={vi.fn()}
+          onCancel={vi.fn()}
+        />,
+      );
+
+      expect(onAutoTapStepsChange).toHaveBeenLastCalledWith(autoTap.steps);
+      fireEvent.click(screen.getByRole('button', { name: /Agadeem, the Undercrypt/ }));
+
+      expect(onPreviewChange).toHaveBeenLastCalledWith(expect.objectContaining({
+        activeFace: undefined,
+        isLandFace: true,
+      }));
+      expect(onAutoTapStepsChange).toHaveBeenLastCalledWith(null);
+      expect(screen.queryByTestId('cast-mana-auto-tap')).not.toBeInTheDocument();
+    });
+
+    it('focuses Auto-tap & Cast when costless and does not focus it when tapping costs life', () => {
+      const costless: GameCommands.PayCostAutoTapPlan = {
+        feasible: true,
+        steps: [
+          { cardId: 101, cardName: 'Forest', abilityIndex: 0, choice: [], produced: 'G', lifeLoss: 0, restricted: false },
+        ],
+        spend: { w: 0, u: 0, b: 0, r: 0, g: 1, c: 0 },
+        life: 0,
+        tapLifeLoss: 0,
+        excess: { w: 0, u: 0, b: 0, r: 0, g: 0, c: 0 },
+        warnings: [],
+        hasManualOnlySources: false,
+      };
+      const painful: GameCommands.PayCostAutoTapPlan = {
+        ...costless,
+        tapLifeLoss: 1,
+        warnings: ['Deals 1 damage'],
+      };
+      const { rerender } = render(
+        <CastManaDialog
+          cardName="Llanowar Elves"
+          faces={[{ label: 'Llanowar Elves', manaCost: '{G}', isLand: false }]}
+          commanderTax={0}
+          pool={pool()}
+          serverPlan={autoTapServerPlan(costless)}
+          autoTapEnabled
+          onAutoTapAndCast={vi.fn()}
+          onPayAndCast={vi.fn()}
+          onCastFree={vi.fn()}
+          onCancel={vi.fn()}
+        />,
+      );
+      expect(screen.getByTestId('cast-mana-auto-tap')).toHaveFocus();
+
+      rerender(
+        <CastManaDialog
+          cardName="Elvish Mystic"
+          faces={[{ label: 'Elvish Mystic', manaCost: '{G}', isLand: false }]}
+          commanderTax={0}
+          pool={pool()}
+          serverPlan={autoTapServerPlan(painful)}
+          autoTapEnabled
+          onAutoTapAndCast={vi.fn()}
+          onPayAndCast={vi.fn()}
+          onCastFree={vi.fn()}
+          onCancel={vi.fn()}
+        />,
+      );
+      expect(screen.getByTestId('cast-mana-auto-tap')).not.toHaveFocus();
+    });
+
+    it('does not steal focus from the X input when a costless auto-tap preview arrives', () => {
+      const costless: GameCommands.PayCostAutoTapPlan = {
+        feasible: true,
+        steps: [
+          { cardId: 101, cardName: 'Forest', abilityIndex: 0, choice: [], produced: 'G', lifeLoss: 0, restricted: false },
+        ],
+        spend: { w: 0, u: 0, b: 0, r: 0, g: 1, c: 0 },
+        life: 0,
+        tapLifeLoss: 0,
+        excess: { w: 0, u: 0, b: 0, r: 0, g: 0, c: 0 },
+        warnings: [],
+        hasManualOnlySources: false,
+      };
+      const { rerender } = render(
+        <CastManaDialog
+          cardName="Green Sun"
+          faces={[{ label: 'Green Sun', manaCost: '{X}{G}', isLand: false }]}
+          commanderTax={0}
+          pool={pool()}
+          serverX={1}
+          autoTapEnabled
+          onAutoTapAndCast={vi.fn()}
+          onPayAndCast={vi.fn()}
+          onCastFree={vi.fn()}
+          onCancel={vi.fn()}
+        />,
+      );
+      const xInput = screen.getByLabelText('CastManaDialog.xLabel');
+      xInput.focus();
+      expect(xInput).toHaveFocus();
+
+      rerender(
+        <CastManaDialog
+          cardName="Green Sun"
+          faces={[{ label: 'Green Sun', manaCost: '{X}{G}', isLand: false }]}
+          commanderTax={0}
+          pool={pool()}
+          serverPlan={autoTapServerPlan(costless, { cost: '1 G', baseCost: 'X G', xPaid: 1 })}
+          serverX={1}
+          autoTapEnabled
+          onAutoTapAndCast={vi.fn()}
+          onPayAndCast={vi.fn()}
+          onCastFree={vi.fn()}
+          onCancel={vi.fn()}
+        />,
+      );
+      expect(screen.getByTestId('cast-mana-auto-tap')).toBeInTheDocument();
+      expect(xInput).toHaveFocus();
+    });
   });
 });

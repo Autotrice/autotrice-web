@@ -32,6 +32,7 @@ export default function StackCardMenu() {
     isSelf,
     landSearch,
     relatedViewItemsFor,
+    seatId,
     selection,
     startAttach,
     startDrawArrow,
@@ -66,7 +67,9 @@ export default function StackCardMenu() {
   const questionOpen = useAppSelector((state) => gameId != null && games.Selectors.getServerPrompt(state, gameId) != null);
 
   const manaCommands = useManaCommands(gameId);
-  const payCost = usePayCost(automateCardEffects ? manaCommands : undefined);
+  const payCost = usePayCost(automateCardEffects ? manaCommands : undefined, {
+    playerId: isSelf ? seatId : null,
+  });
   const queryCardSupport = useCardSupportQuery();
   const stackCardName = stackCardMenu ? stackDisplayList.find((sc) => sc.id === stackCardMenu.cardId)?.name : undefined;
   const supportTokens = useCardSupportTokens(stackCardName);
@@ -87,6 +90,12 @@ export default function StackCardMenu() {
           onXChange={payCost.chooseX}
           sourcePicks={payCost.active.sourceChoices}
           onSourceChoose={payCost.chooseSource}
+          autoTapEnabled={payCost.autoTapEnabled}
+          autoTapStale={payCost.previewInFlight}
+          excludedSourceIds={payCost.excludedSourceIds}
+          onToggleExcludeSource={payCost.toggleExcludeSource}
+          onClearExcludedSources={payCost.clearExcludedSources}
+          onAutoTapAndPay={payCost.confirmAutoTap}
           onConfirm={payCost.confirm}
           onPayByHand={payCost.dismiss}
           onCancel={payCost.dismiss}

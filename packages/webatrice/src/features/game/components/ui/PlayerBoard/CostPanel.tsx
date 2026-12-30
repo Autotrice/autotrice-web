@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import type { GameCommands } from '@autotrice/sockatrice';
 import { GripHorizontal, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { costTextInWords, cx } from '@app/utils';
@@ -501,6 +502,149 @@ export function CostPanelLife({ label, life, onAdjust, maxLife, decreaseLabel, i
           +2
         </button>
       </div>
+    </div>
+  );
+}
+
+export interface CostPanelAutoTapLabels {
+  title: string;
+  warningsTitle: string;
+  excludeCard: (cardName: string) => string;
+  excludedHint: (count: number) => string;
+  clearExcluded: string;
+  manualSourcesHint: string;
+  lifeLossBadge: (amount: number) => string;
+}
+
+export interface CostPanelAutoTapProps {
+  autoTap: GameCommands.PayCostAutoTapPlan | null | undefined;
+  excludedIds: readonly number[];
+  onToggleExclude?: (cardId: number) => void;
+  onClearExcluded?: () => void;
+  labels: CostPanelAutoTapLabels;
+}
+
+/**
+ * Displays the server's suggested auto-tap steps, per-card exclusion buttons,
+ * painland/restriction warnings, and manual-only source hints.
+ */
+export function CostPanelAutoTap({
+  autoTap,
+  excludedIds,
+  onToggleExclude,
+  onClearExcluded,
+  labels,
+}: CostPanelAutoTapProps) {
+  const showPlan = Boolean(autoTap?.feasible && autoTap.steps.length > 0);
+  const showWarnings = Boolean(autoTap && autoTap.warnings.length > 0);
+  const showExcluded = excludedIds.length > 0;
+  const showManualHint = Boolean(autoTap && !autoTap.feasible && autoTap.hasManualOnlySources);
+  if (!showPlan && !showWarnings && !showExcluded && !showManualHint) {
+    return null;
+  }
+
+  return (
+    <div className="mt-2.5 flex flex-col gap-1.5 text-xs">
+      {showPlan && autoTap && (
+        <div
+          data-testid="cost-panel-auto-tap"
+          className="rounded-md border border-border-subtle bg-bg-elevated/40 px-2.5 py-2"
+        >
+          <p className="font-semibold text-text-primary">{labels.title}</p>
+          <ul className="mt-1.5 flex flex-col gap-1">
+            {autoTap.steps.map((step, index) => (
+              <li
+                key={`${step.cardId}-${index}`}
+                className="flex items-center justify-between gap-2 text-text-secondary"
+              >
+                <span className="min-w-0 truncate text-text-primary">{step.cardName}</span>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  {step.produced && (
+                    <span className="rounded bg-bg-elevated px-1.5 py-0.5 font-semibold tabular-nums text-accent-bright">
+                      {step.produced}
+                    </span>
+                  )}
+                  {step.lifeLoss > 0 && (
+                    <span
+                      className={
+                        'rounded border border-amber-500/40 bg-amber-500/15 '
+                        + 'px-1.5 py-0.5 font-semibold tabular-nums text-amber-200'
+                      }
+                    >
+                      {labels.lifeLossBadge(step.lifeLoss)}
+                    </span>
+                  )}
+                  {onToggleExclude && (
+                    <button
+                      type="button"
+                      data-testid={`auto-tap-exclude-${step.cardId}`}
+                      aria-label={labels.excludeCard(step.cardName)}
+                      onClick={() => onToggleExclude(step.cardId)}
+                      className={cx(
+                        'rounded px-1 text-text-muted hover:bg-bg-elevated hover:text-text-primary',
+                        GAME_FOCUS_RING,
+                      )}
+                    >
+                      {'\u00d7'}
+                    </button>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+          {autoTap.warnings.length > 0 && (
+            <div data-testid="cost-panel-auto-tap-warnings" className="mt-1.5 text-amber-200">
+              <p className="sr-only">{labels.warningsTitle}</p>
+              <ul className="flex flex-col gap-0.5">
+                {autoTap.warnings.map((warning, idx) => (
+                  <li key={`${idx}-${warning}`}>{warning}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
+
+      {!showPlan && showWarnings && autoTap && (
+        <div
+          data-testid="cost-panel-auto-tap-warnings"
+          className="rounded-md border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-amber-200"
+        >
+          <p className="sr-only">{labels.warningsTitle}</p>
+          <ul className="flex flex-col gap-0.5">
+            {autoTap.warnings.map((warning, idx) => (
+              <li key={`${idx}-${warning}`}>{warning}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {showExcluded && (
+        <div
+          data-testid="cost-panel-auto-tap-excluded"
+          className={
+            'flex items-center justify-between gap-2 rounded-md border border-border-subtle '
+            + 'bg-bg-elevated/30 px-2.5 py-1 text-text-muted'
+          }
+        >
+          <span>{labels.excludedHint(excludedIds.length)}</span>
+          {onClearExcluded && (
+            <button
+              type="button"
+              onClick={onClearExcluded}
+              className={cx('font-medium text-accent-bright hover:underline', GAME_FOCUS_RING)}
+            >
+              {labels.clearExcluded}
+            </button>
+          )}
+        </div>
+      )}
+
+      {showManualHint && (
+        <p data-testid="cost-panel-auto-tap-manual-hint" className="text-text-muted">
+          {labels.manualSourcesHint}
+        </p>
+      )}
     </div>
   );
 }
