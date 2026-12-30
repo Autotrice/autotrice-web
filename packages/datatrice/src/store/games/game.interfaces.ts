@@ -20,7 +20,10 @@ export interface IncomingReveal {
   sourceOwnerId: number;
   /** Zone name from the event (e.g. "deck", "hand", "grave"). */
   zoneName: string;
+  /** The cards as they were when revealed. Without write access the window lists these until it is
+   *  closed, whatever happens to the zone afterwards. */
   cards: ServerInfo_Card[];
+  /** The zone was lent: the window lists its live view instead, because its cards can be moved. */
   grantWriteAccess: boolean;
 }
 

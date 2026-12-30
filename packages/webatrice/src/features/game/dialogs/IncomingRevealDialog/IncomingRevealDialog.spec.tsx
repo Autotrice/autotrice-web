@@ -1,9 +1,12 @@
 
 import { act, fireEvent, renderHook, screen, within } from '@testing-library/react';
+import { create, type MessageInitShape } from '@bufbuild/protobuf';
 import { ZoneName } from '@autotrice/sockatrice';
+import { Event_MoveCardSchema, Event_RevealCardsSchema, Event_ShuffleSchema } from '@autotrice/sockatrice/generated';
 import { games } from '@autotrice/data';
 import { makeCard } from '@autotrice/data/testing';
 import { ShortcutProvider } from '@app/feature-widgets/shortcuts';
+import { shortcuts } from '@app/store';
 
 import { createMockWebClient, renderWithProviders } from '../../../../__test-utils__';
 import { catalogT } from '../../__test-utils__/catalogT';
@@ -135,18 +138,16 @@ describe('IncomingRevealDialog', () => {
     expect(within(popup()).getByTitle('Forest')).toBeInTheDocument();
   });
 
-  it.each(['hide', 'close', 'source cleared'])('feeds reveal selection into the count and clears it on %s', async (action) => {
-    const { store } = renderReveal();
+  it.each(['hide', 'close'])('feeds reveal selection into the count and clears it on %s', async (action) => {
+    renderReveal();
     fireEvent.click(within(popup()).getByRole('button', { name: 'Island' }));
     fireEvent.click(within(popup()).getByRole('button', { name: 'Forest' }), { ctrlKey: true });
     expect(selectionCount()).toBe('2');
     if (action === 'hide') {
       fireEvent.contextMenu(within(popup()).getByTitle('Forest'));
       chooseMenuPath('Hide');
-    } else if (action === 'close') {
-      fireEvent.click(within(popup()).getAllByRole('button', { name: 'Common.action.close' })[0]);
     } else {
-      act(() => store.dispatch(games.Actions.zoneViewCleared({ gameId: 1, playerId: 2, zoneName: ZoneName.DECK })));
+      fireEvent.click(within(popup()).getAllByRole('button', { name: 'Common.action.close' })[0]);
     }
     await act(async () => {});
     expect(selectionCount()).toBeNull();
@@ -322,19 +323,151 @@ describe('IncomingRevealDialog', () => {
     });
   });
 
-  it('lists the sender’s live snapshot rather than the first payload', () => {
-    renderReveal({ snapshot: [REVEALED[0]] });
+  it('lists the live snapshot of a lent zone rather than the first payload', () => {
+    renderReveal({ grantWriteAccess: true, snapshot: [REVEALED[0]] });
     expect(within(popup()).getByTitle('Island')).toBeInTheDocument();
     expect(within(popup()).queryByTitle('Forest')).not.toBeInTheDocument();
   });
 
-  it('shows no cards when the snapshot was emptied or never seeded', () => {
-    const { unmount } = renderReveal({ snapshot: [] });
+  it('shows no cards when the snapshot of a lent zone was emptied or never seeded', () => {
+    const { unmount } = renderReveal({ grantWriteAccess: true, snapshot: [] });
     expect(within(popup()).getByText('No cards to show.')).toBeInTheDocument();
     unmount();
 
-    renderReveal({ snapshot: null });
+    renderReveal({ grantWriteAccess: true, snapshot: null });
     expect(within(popup()).getByText('No cards to show.')).toBeInTheDocument();
+  });
+
+  describe('keeps what was revealed until it is closed', () => {
+    const LANDS = [makeCard({ id: 57, name: 'Plains' }), makeCard({ id: 83, name: 'Swamp' })];
+
+    /** Plays the server's own events, so the window sees what a game sends it. */
+    function setup({ localPlayerId = 1 } = {}) {
+      const preloadedState = buildSeatGameState({
+        localPlayerId,
+        seats: [{ playerId: 1, deckCount: 40 }, { playerId: 2, deckCount: 40 }],
+      });
+      const webClient = createMockWebClient();
+      const { store } = renderWithProviders(
+        <ShortcutProvider><Game /></ShortcutProvider>, { preloadedState, webClient, route: '/game/1' },
+      );
+      const deck = () => store.getState().games.games[1].players[2].zones[ZoneName.DECK];
+      const reveal = (cards = LANDS, grantWriteAccess = false) => store.dispatch(games.Actions.cardsRevealed({
+        gameId: 1, playerId: 2, data: create(Event_RevealCardsSchema, { zoneName: ZoneName.DECK, cards, grantWriteAccess }),
+      }));
+      const move = (data: MessageInitShape<typeof Event_MoveCardSchema>) => store.dispatch(games.Actions.cardMoved({
+        gameId: 1, playerId: 2, data: create(Event_MoveCardSchema, { startPlayerId: 2, targetPlayerId: 2, ...data }),
+      }));
+      const shuffle = () => store.dispatch(games.Actions.zoneShuffled({
+        gameId: 1, playerId: 2, data: create(Event_ShuffleSchema, { zoneName: ZoneName.DECK }), timeReceived: 0,
+      }));
+      /** One land onto the battlefield, the other into the hand unseen, then the shuffle (Cultivate). */
+      const cultivate = () => act(() => {
+        reveal();
+        move({
+          startZone: ZoneName.DECK, targetZone: ZoneName.TABLE, position: 12, cardId: 57, newCardId: 57, cardName: 'Plains',
+        });
+        move({ startZone: ZoneName.DECK, targetZone: ZoneName.HAND, position: 30, cardId: -1, newCardId: -1 });
+        shuffle();
+      });
+      return { store, game: webClient.request.game, deck, reveal, move, shuffle, cultivate };
+    }
+
+    function shown(): (string | null)[] {
+      return within(popup()).getAllByRole('button', { pressed: false }).map((tile) => tile.getAttribute('aria-label'));
+    }
+
+    it('after the cards moved and the library was shuffled, which the library itself forgets', () => {
+      const { cultivate, deck } = setup();
+      cultivate();
+
+      expect(shown()).toEqual(['Plains', 'Swamp']);
+      expect(within(popup()).getByText(/^2 cards/)).toBeInTheDocument();
+      expect(deck().revealedCards).toBeUndefined();
+      expect(deck().byId).toEqual({});
+    });
+
+    it('after the only revealed card left the top of the library (explore)', () => {
+      const { reveal, move } = setup();
+      act(() => {
+        reveal([LANDS[0]]);
+        move({ startZone: ZoneName.DECK, targetZone: ZoneName.HAND, position: 0, cardId: -1, newCardId: -1 });
+      });
+      expect(shown()).toEqual(['Plains']);
+    });
+
+    it('a second reveal shows its own cards only', () => {
+      const { cultivate, reveal, shuffle } = setup();
+      cultivate();
+      act(() => {
+        reveal([makeCard({ id: 12, name: 'Island' })]);
+        shuffle();
+      });
+      expect(shown()).toEqual(['Island']);
+    });
+
+    it('an undo that puts the cards back changes nothing and adds no other card', () => {
+      const { cultivate, move } = setup();
+      cultivate();
+      act(() => {
+        move({ startZone: ZoneName.HAND, targetZone: ZoneName.DECK, position: -1, x: 0, cardId: -1, newCardId: -1 });
+        move({
+          startZone: ZoneName.TABLE, targetZone: ZoneName.DECK, x: 1, cardId: 57, newCardId: 57, cardName: 'Plains',
+        });
+        move({ startZone: ZoneName.GRAVE, targetZone: ZoneName.DECK, x: 0, cardId: 90, newCardId: 90, cardName: 'Counterspell' });
+      });
+      expect(shown()).toEqual(['Plains', 'Swamp']);
+    });
+
+    it('stays closed once closed', () => {
+      const { cultivate, shuffle } = setup();
+      cultivate();
+      fireEvent.click(within(popup()).getAllByRole('button', { name: 'Common.action.close' })[0]);
+      act(() => {
+        shuffle();
+      });
+      expect(screen.queryByRole('heading', { name: TITLE })).not.toBeInTheDocument();
+    });
+
+    it('goes away when the player leaves the game', () => {
+      const { cultivate, store } = setup();
+      cultivate();
+      act(() => {
+        store.dispatch(games.Actions.gameLeft({ gameId: 1 }));
+      });
+      expect(store.getState().games.incomingReveal).toBeNull();
+      expect(screen.queryByRole('heading', { name: TITLE })).not.toBeInTheDocument();
+    });
+
+    it('a selected copy never stands for a card of the own library', () => {
+      const { cultivate, game, store } = setup({ localPlayerId: 2 });
+      act(() => {
+        store.dispatch(shortcuts.Actions.setOverride({ actionId: 'game.revealSelectedToAll', sequences: ['Alt+KeyV'] }));
+      });
+      cultivate();
+      fireEvent.click(within(popup()).getByRole('button', { name: 'Plains' }));
+      fireEvent.click(within(popup()).getByRole('button', { name: 'Swamp' }), { ctrlKey: true });
+      expect(selectionCount()).toBe('2');
+      for (const init of [{ code: 'KeyV', altKey: true }, { code: 'Delete', ctrlKey: true }]) {
+        act(() => {
+          window.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }));
+        });
+      }
+      expect(game.revealCards).not.toHaveBeenCalled();
+      expect(game.moveCard).not.toHaveBeenCalled();
+    });
+
+    it('a lent library still drops a card that was moved out', () => {
+      const { reveal, move } = setup();
+      act(() => {
+        reveal(LANDS, true);
+        move({
+          startZone: ZoneName.DECK, targetZone: ZoneName.TABLE, position: 0, cardId: 57, newCardId: 57, cardName: 'Plains',
+        });
+      });
+      expect(within(popup()).queryByTitle('Plains')).not.toBeInTheDocument();
+      expect(within(popup()).getByTitle('Swamp')).toBeInTheDocument();
+    });
   });
 
   it('says it is loading until the catalog answers, then groups by type', async () => {
