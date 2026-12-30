@@ -19,12 +19,19 @@ export function useIncomingReveal() {
       : undefined,
   );
 
+  // A reveal shows what was revealed until the window is closed, even when the cards have moved or the library was
+  // shuffled since. Only a lent zone follows the live view: its cards can be moved, so their positions must be right.
+  const keepsCopy = reveal != null && !reveal.grantWriteAccess;
   const liveCards = useAppSelector((state) =>
-    reveal ? games.Selectors.getRevealedCards(state, reveal.gameId, reveal.sourceOwnerId, reveal.zoneName) : undefined,
+    reveal && !keepsCopy
+      ? games.Selectors.getRevealedCards(state, reveal.gameId, reveal.sourceOwnerId, reveal.zoneName)
+      : undefined,
   );
   const cards = useMemo<HandCard[]>(
-    () => (liveCards ?? []).map((c, i) => ({ id: String(c.id ?? i), name: c.name, scryfallId: c.providerId })),
-    [liveCards],
+    // A kept copy is numbered by its place in the window, never by the id or position of the real card.
+    () => (keepsCopy ? reveal.cards : liveCards ?? [])
+      .map((c, i) => ({ id: String(keepsCopy ? i : c.id ?? i), name: c.name, scryfallId: c.providerId })),
+    [keepsCopy, reveal, liveCards],
   );
 
   const localPlayerId = useAppSelector((state) =>
@@ -50,5 +57,5 @@ export function useIncomingReveal() {
     dispatch(games.Actions.incomingRevealDismissed());
   }, [dispatch, reveal]);
 
-  return { reveal, sourceName, cards, localPlayerId, canDragLent, readOnly, close };
+  return { reveal, sourceName, cards, keepsCopy, localPlayerId, canDragLent, readOnly, close };
 }

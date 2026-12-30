@@ -60,15 +60,24 @@ describe('useIncomingReveal', () => {
     expect(result.current).toMatchObject({ reveal: null, cards: [], canDragLent: false });
   });
 
-  it('names the sender and lists the live snapshot as view cards', () => {
-    const { result } = setup({ snapshot: [ISLAND] });
+  it('names the sender and lists the live snapshot of a lent zone as view cards', () => {
+    const { result } = setup({ grantWriteAccess: true, snapshot: [ISLAND] });
     expect(result.current.sourceName).toBe('Lender');
     expect(result.current.localPlayerId).toBe(1);
     expect(result.current.cards).toEqual([{ id: '0', name: 'Island', scryfallId: 'island-id' }]);
   });
 
-  it('lists no cards for a snapshot that was never seeded', () => {
-    expect(setup({ snapshot: undefined }).result.current.cards).toEqual([]);
+  it('lists no cards for a lent zone that was never seeded', () => {
+    expect(setup({ grantWriteAccess: true, snapshot: undefined }).result.current.cards).toEqual([]);
+  });
+
+  it('lists the revealed cards, numbered by their place, whatever the live snapshot holds', () => {
+    const { result } = setup({ snapshot: [makeCard({ id: 0, name: 'Not revealed' })] });
+    expect(result.current.keepsCopy).toBe(true);
+    expect(result.current.cards).toEqual([
+      { id: '0', name: 'Island', scryfallId: 'island-id' },
+      { id: '1', name: 'Forest', scryfallId: '' },
+    ]);
   });
 
   it('makes a replay reveal read-only even when the recorded event grants write access', () => {

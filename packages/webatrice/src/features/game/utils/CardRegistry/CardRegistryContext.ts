@@ -6,6 +6,12 @@ export function makeCardKey(playerId: number, zone: string, cardId: number): Car
   return `${playerId}-${zone}-${cardId}`;
 }
 
+/**
+ * Zone segment for the cards of a reveal window: a kept copy, numbered by its place in the window. It names no zone of
+ * the game, so a selected copy never stands for the card now at that position or with that id.
+ */
+export const REVEALED_COPY_ZONE = 'revealed-copy';
+
 export function makePlayerKey(playerId: number): CardKey {
   return `player:${playerId}`;
 }
