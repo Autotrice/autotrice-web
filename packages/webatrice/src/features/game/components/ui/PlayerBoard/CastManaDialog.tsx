@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { GameCommands } from '@autotrice/sockatrice';
 import { costManaTokens, costPartsInWords, costTextInWords, cx } from '@app/utils';
+import { fromWireMana } from '../../../utils/wireMana';
 import { parseManaCostPips } from '../SeatCard/manaIndicators';
 import { GAME_FOCUS_RING } from '../focusRing';
 import { planHasX } from './usePayCost';
@@ -53,17 +54,6 @@ function normalizeServerCost(cost: string): string {
 function substituteXInCost(cost: string, x: number): string {
   const replacement = x > 0 ? `{${x}}` : '';
   return cost.replace(/\{X\}|X/gi, replacement);
-}
-
-function fromWireMana(pool: GameCommands.PayCostPlan['spend']): ManaPool {
-  return {
-    W: pool.w,
-    U: pool.u,
-    B: pool.b,
-    R: pool.r,
-    G: pool.g,
-    C: pool.c,
-  };
 }
 
 export interface CastManaPreviewParams {

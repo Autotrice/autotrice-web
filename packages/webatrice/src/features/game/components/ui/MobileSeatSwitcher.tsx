@@ -7,6 +7,7 @@ import { useAppSelector } from '@app/store';
 import { cx } from '@app/utils';
 
 import type { BoardCell } from '../../hooks/useGameBoardLayout';
+import { isLifeCounter } from '../../utils/wireMana';
 import { GAME_FOCUS_RING } from './focusRing';
 
 export interface MobileSeatSwitcherProps {
@@ -47,9 +48,7 @@ export default function MobileSeatSwitcher({
     >
       {cells.map((cell) => {
         const player = players?.[cell.playerId];
-        const lifeCounter = Object.values(player?.counters ?? {}).find(
-          (c) => c.name.trim().toLowerCase() === 'life',
-        );
+        const lifeCounter = Object.values(player?.counters ?? {}).find(isLifeCounter);
         const life = lifeCounter?.count;
         const handCount = player?.zones[ZoneName.HAND]?.cardCount ?? player?.zones[ZoneName.HAND]?.order.length ?? 0;
         const displayName = cell.isLocal

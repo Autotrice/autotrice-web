@@ -8,8 +8,9 @@ import {
   useDecisionDockClaim,
   useTopSurfaceKeys,
 } from '../../ActionRail/DecisionDock';
+import { EMPTY_WIRE_MANA, addManaPools, fromWireMana } from '../../../utils/wireMana';
 import { useGameActionsLocked } from '../GameReadOnlyContext';
-import type { ManaPool, ManaPoolKey } from './manaPayment';
+import type { ManaPoolKey } from './manaPayment';
 import type { KickerChoice, KickerOptions } from './kickerOptions';
 import {
   COST_PANEL_BUTTON,
@@ -27,24 +28,7 @@ import {
 type ManaAmounts = GameCommands.PayCostPlan['pool'];
 type ManaKey = keyof ManaAmounts;
 
-const NO_MANA: ManaAmounts = { w: 0, u: 0, b: 0, r: 0, g: 0, c: 0 };
-
 const total = (m: ManaAmounts) => m.w + m.u + m.b + m.r + m.g + m.c;
-
-function toManaPool(amounts: ManaAmounts | undefined): ManaPool {
-  return {
-    W: amounts?.w ?? 0,
-    U: amounts?.u ?? 0,
-    B: amounts?.b ?? 0,
-    R: amounts?.r ?? 0,
-    G: amounts?.g ?? 0,
-    C: amounts?.c ?? 0,
-  };
-}
-
-function addManaPools(a: ManaPool, b: ManaPool): ManaPool {
-  return { W: a.W + b.W, U: a.U + b.U, B: a.B + b.B, R: a.R + b.R, G: a.G + b.G, C: a.C + b.C };
-}
 
 type PayCostStatus = PayCostError | GameCommands.PayCostPlan['status'];
 
@@ -137,7 +121,7 @@ export default function PayCostDialog({
   const { t } = useTranslation();
   const readOnly = useGameActionsLocked();
   const confirmRef = useRef<HTMLButtonElement | null>(null);
-  const [spend, setSpend] = useState<ManaAmounts>(plan?.spend ?? NO_MANA);
+  const [spend, setSpend] = useState<ManaAmounts>(plan?.spend ?? EMPTY_WIRE_MANA);
 
   // The open cost panel is the top decision: the mana choice queues behind it in the dock, and the
   // single keyboard owner sends keys here first (Escape closes this panel, not the mana choice).
@@ -155,11 +139,11 @@ export default function PayCostDialog({
   );
 
   useEffect(() => {
-    setSpend(plan?.spend ?? NO_MANA);
+    setSpend(plan?.spend ?? EMPTY_WIRE_MANA);
   }, [plan]);
 
   const refusals = plan?.restrictionRefusals ?? [];
-  const restrictedPool = plan?.restrictedPool ?? NO_MANA;
+  const restrictedPool = plan?.restrictedPool ?? EMPTY_WIRE_MANA;
   // The chosen spend needs mana the server will not spend unforced: show why, and replace the confirm by the override.
   const overriding = !error && refusals.length > 0 && !!plan
     && (['w', 'u', 'b', 'r', 'g', 'c'] as ManaKey[]).some((k) => spend[k] > plan.pool[k]);
@@ -190,8 +174,8 @@ export default function PayCostDialog({
   const statusKey = error ?? shown?.status ?? 'refused';
   const statusTone = statusKey === 'forced' || statusKey === 'needsChoice' ? 'info' : 'warn';
   const confirmLabel = shown?.status === 'forced' ? t('PayCostDialog.confirm') : t('PayCostDialog.confirmAnyway');
-  const pool = toManaPool(shown?.pool);
-  const maxPool = addManaPools(pool, toManaPool(restrictedPool));
+  const pool = fromWireMana(shown?.pool);
+  const maxPool = addManaPools(pool, fromWireMana(restrictedPool));
   const xAutoTapReady = !hasX || (x !== null && shown?.xPaid === x);
   const autoTapForPanel = !autoTapStale
     && xAutoTapReady
@@ -303,7 +287,7 @@ export default function PayCostDialog({
           )}
           <CostPanelManaGrid
             pool={pool}
-            spend={toManaPool(spend)}
+            spend={fromWireMana(spend)}
             maxSpend={maxPool}
             onAdjust={adjust}
             labels={{

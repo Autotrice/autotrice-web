@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ZoneName } from '@autotrice/sockatrice';
+import { useMountedRef } from '@app/hooks';
 
 import { isAdventureSpellFace, metaForFace } from '../../context-menus/CardContextMenu/castFaces';
 import { tableRowToGridY } from '../../battlefield/Battlefield/cardPlacement';
@@ -69,13 +70,7 @@ export function useLandSearch({
 }: UseLandSearchArgs) {
   const [promptQueue, setPromptQueue] = useState<LandSearchPrompt[]>([]);
 
-  const mountedRef = useRef(true);
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-    };
-  }, []);
+  const mountedRef = useMountedRef();
 
   const initializedRef = useRef(false);
   const prevTappedRef = useRef<Map<string, boolean>>(new Map());
@@ -205,6 +200,7 @@ export function useLandSearch({
     battlefieldCards,
     stackCards,
     cardMetaByName,
+    mountedRef,
   ]);
 
   const closeActivePrompt = useCallback(() => {
