@@ -259,7 +259,6 @@ describe('game listeners: registration', () => {
       'games/cardDestroyed',
       'games/cardFlipped',
       'games/cardMoved',
-      'games/cardsDrawn',
       'games/cardsRevealed',
       'games/clearStore',
       'games/counterSet',
@@ -744,97 +743,12 @@ describe('game listeners: scripted event stream', () => {
           "own draw",
           [
             "cardsDrawn",
-            {
-              "zoneCardCountAdjusted": {
-                "delta": -2,
-                "playerId": 1,
-                "zoneName": "deck",
-              },
-            },
-            {
-              "topRevealedCardCleared": {
-                "playerId": 1,
-                "zoneName": "deck",
-              },
-            },
-            {
-              "zoneViewTopRemoved": {
-                "count": 2,
-                "playerId": 1,
-                "zoneName": "deck",
-              },
-            },
-            {
-              "cardInsertedIntoZone": {
-                "card": "#50 Swamp",
-                "playerId": 1,
-                "zoneName": "hand",
-              },
-            },
-            {
-              "cardInsertedIntoZone": {
-                "card": "#51 Plains",
-                "playerId": 1,
-                "zoneName": "hand",
-              },
-            },
-            {
-              "drawBeaconBumped": {
-                "count": 2,
-                "playerId": 1,
-              },
-            },
-            {
-              "gameMessageAppended": {
-                "message": "Alice draws 2 cards.",
-                "playerId": 1,
-              },
-            },
           ],
         ],
         [
           "opponent draw",
           [
             "cardsDrawn",
-            {
-              "zoneCardCountAdjusted": {
-                "delta": -1,
-                "playerId": 2,
-                "zoneName": "deck",
-              },
-            },
-            {
-              "topRevealedCardCleared": {
-                "playerId": 2,
-                "zoneName": "deck",
-              },
-            },
-            {
-              "zoneViewTopRemoved": {
-                "count": 1,
-                "playerId": 2,
-                "zoneName": "deck",
-              },
-            },
-            {
-              "zoneCardCountAdjusted": {
-                "delta": 1,
-                "playerId": 2,
-                "zoneName": "hand",
-              },
-            },
-            {
-              "drawBeaconBumped": {
-                "count": 1,
-                "playerId": 2,
-              },
-            },
-            {
-              "gameMessageAppended": {
-                "message": "Bob draws 1 card.",
-                "playerId": 2,
-              },
-            },
           ],
         ],
         [
@@ -1376,23 +1290,25 @@ describe('game listeners: branch recordings', () => {
     it('logs one mulligan line for a mulligan draw of 7 and still grows the hand', () => {
       const { play, games } = makeRecordingStore(scriptedState());
       const handCountBefore = games().games[1].players[ALICE].zones.hand.cardCount;
+      const messagesBefore = games().games[1].messages.length;
 
-      const recorded = play(Actions.cardsDrawn({
+      // The cardsDrawn reducer does the whole draw itself (web#852): no follow-up dispatches.
+      expect(play(Actions.cardsDrawn({
         gameId: 1, playerId: ALICE, isMulligan: true,
         data: create(Event_DrawCardsSchema, { number: 7, cards: [] }),
-      }));
-
-      expect(recorded).toContainEqual({ drawBeaconBumped: { count: 7, playerId: ALICE } });
-      expect(recorded.filter((r) => typeof r === 'object' && r !== null && 'gameMessageAppended' in r)).toEqual([
-        { gameMessageAppended: { message: 'Alice shuffles their deck and draws a new hand of 7 cards.', playerId: ALICE } },
+      }))).toEqual(['cardsDrawn']);
+      expect(games().games[1].messages.slice(messagesBefore).map((m) => m.message)).toEqual([
+        'Alice shuffles their deck and draws a new hand of 7 cards.',
       ]);
+      expect(games().games[1].players[ALICE].drawSeq).toBe(1);
       expect(games().games[1].players[ALICE].zones.hand.cardCount).toBe(handCountBefore + 7);
 
       const plain = makeRecordingStore(scriptedState());
-      expect(plain.play(Actions.cardsDrawn({
+      plain.play(Actions.cardsDrawn({
         gameId: 1, playerId: ALICE,
         data: create(Event_DrawCardsSchema, { number: 7, cards: [] }),
-      }))).toContainEqual({ gameMessageAppended: { message: 'Alice draws 7 cards.', playerId: ALICE } });
+      }));
+      expect(plain.games().games[1].messages.slice(messagesBefore).map((m) => m.message)).toEqual(['Alice draws 7 cards.']);
     });
 
     it('logs nothing for a mulligan shuffle but still clears the known deck', () => {

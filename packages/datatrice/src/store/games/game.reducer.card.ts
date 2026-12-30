@@ -21,7 +21,8 @@ import type { WebsocketTypes } from '@autotrice/sockatrice/types';
 import { cloneWith } from '../../common';
 import { GamesState, IncomingReveal } from './game.interfaces';
 import { invalidateCommanderReturns, pushEventMessage } from './game.reducer.helpers';
-import { formatZonePropertiesChanged } from './messageLog';
+import { formatCardsDrawn, formatMulligan, formatZonePropertiesChanged } from './messageLog';
+import { primitiveReducers } from './game.reducer.primitives';
 
 // Re-index a zone-view (HiddenZone/deck) snapshot so each card's id equals its
 // actual deck position, mirroring Cockatrice's ZoneViewZoneLogic::updateCardIds
@@ -123,10 +124,9 @@ export const cardReducers = {
     PayloadAction<{ gameId: number; playerId: number; data: Event_SetCardCounter }>
   >,
 
-  cardsDrawn: (() => {}) as CaseReducer<
-    GamesState,
-    PayloadAction<{ gameId: number; playerId: number; data: Event_DrawCards; isMulligan?: boolean }>
-  >,
+  // One wire event, one state change: every step of a draw runs here so subscribers see a
+  // single update (web#852), not one per drawn card.
+  cardsDrawn: withEventTime<CardsDrawnPayload>((state, action) => applyCardsDrawn(state, action.payload)),
 
   cardsRevealed: ((state, action) => {
     const { gameId, playerId, data } = action.payload;
@@ -443,3 +443,51 @@ export const cardReducers = {
     state.incomingReveal = null;
   }) as CaseReducer<GamesState, PayloadAction<void>>,
 };
+
+type CardsDrawnPayload = { gameId: number; playerId: number; data: Event_DrawCards; isMulligan?: boolean } & EventTime;
+
+// Runs the existing per-step reducers in order on one draft. A missing game, player or hand
+// changes nothing.
+function applyCardsDrawn(state: GamesState, payload: CardsDrawnPayload): void {
+  const { gameId, playerId, data, isMulligan = false, timeReceived } = payload;
+  const { number: drawCount, cards } = data;
+  const game = state.games[gameId];
+  const player = game?.players[playerId];
+  if (!game || !player || !player.zones[ZoneName.HAND]) {
+    return;
+  }
+  const run = <P>(reducer: CaseReducer<GamesState, PayloadAction<P>>, p: P) =>
+    reducer(state, { type: 'games/cardsDrawn', payload: p });
+
+  // A mulligan's draw is its one log line; the moves and shuffle around it stay silent
+  // (logDrawCards → logMulligan in the desktop client). Built before the draw changes the game.
+  const message = isMulligan ? formatMulligan(game, playerId, drawCount) : formatCardsDrawn(game, playerId, drawCount);
+
+  if (player.zones[ZoneName.DECK]) {
+    run(primitiveReducers.zoneCardCountAdjusted, { gameId, playerId, zoneName: ZoneName.DECK, delta: -drawCount });
+    // Draw removes the top card, so the revealed face on the pile is stale. If auto-reveal is
+    // still on, Servatrice re-emits Event_RevealCards right after this event
+    // (revealTopCardIfNeeded, server_abstract_player.cpp:329-333) and cardsRevealed sets the new
+    // top. If it is off the pile stays cleared, as in Cockatrice.
+    run(cardReducers.topRevealedCardCleared, { gameId, playerId, zoneName: ZoneName.DECK });
+    // A draw also shifts every position in an open library view.
+    run(cardReducers.zoneViewTopRemoved, { gameId, playerId, zoneName: ZoneName.DECK, count: drawCount });
+  }
+
+  for (const card of cards) {
+    run(primitiveReducers.cardInsertedIntoZone, { gameId, playerId, zoneName: ZoneName.HAND, card });
+  }
+
+  // Opponent draws: bump cardCount for hidden slots.
+  // See .github/instructions/datatrice-game.instructions.md#servatrice-game-event-quirks.
+  if (drawCount > cards.length) {
+    run(primitiveReducers.zoneCardCountAdjusted, {
+      gameId, playerId, zoneName: ZoneName.HAND, delta: drawCount - cards.length,
+    });
+  }
+
+  // Draw beacon: only real Event_DrawCards bump it, so the draw animation fires for
+  // Command_DrawCards / Command_Mulligan, not zone→hand drags or reveal-to-hand.
+  run(primitiveReducers.drawBeaconBumped, { gameId, playerId, count: drawCount });
+  run(primitiveReducers.gameMessageAppended.reducer, { gameId, playerId, message, timeReceived });
+}

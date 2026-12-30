@@ -1,4 +1,3 @@
-import { ZoneName } from '@autotrice/sockatrice';
 import { create } from '@bufbuild/protobuf';
 import type { ListenerMiddlewareInstance } from '@reduxjs/toolkit';
 
@@ -17,7 +16,7 @@ import {
   sweepsArrows,
 } from './cardMove';
 import { consumeOptimistic, moveOpKey } from './optimistic';
-import { formatCardPeeked, formatCardsDrawn, formatCardsRevealed, formatMulligan } from './messageLog';
+import { formatCardPeeked, formatCardsRevealed } from './messageLog';
 
 export function registerZonesListeners(mw: ListenerMiddlewareInstance<unknown>): void {
   mw.startListening({
@@ -153,71 +152,6 @@ export function registerZonesListeners(mw: ListenerMiddlewareInstance<unknown>):
       if (message) {
         api.dispatch(Actions.gameMessageAppended({ gameId, playerId, message }));
       }
-    },
-  });
-
-  mw.startListening({
-    actionCreator: Actions.cardsDrawn,
-    effect: (action, api) => {
-      const { gameId, playerId, data, isMulligan = false } = action.payload;
-      const { number: drawCount, cards } = data;
-      const state = api.getState() as { games: GamesState };
-      const game = state.games.games[gameId];
-      const player = game?.players[playerId];
-      const handZone = player?.zones[ZoneName.HAND];
-      if (!game || !player || !handZone) {
-        return;
-      }
-
-      if (player.zones[ZoneName.DECK]) {
-        api.dispatch(Actions.zoneCardCountAdjusted({
-          gameId, playerId, zoneName: ZoneName.DECK, delta: -drawCount,
-        }));
-        // Draw removes the top card — the previously-revealed face on
-        // the pile is now stale. If auto-reveal is still on, Servatrice
-        // re-emits Event_RevealCards immediately after this event (via
-        // revealTopCardIfNeeded, server_abstract_player.cpp:329-333)
-        // and the cardsRevealed reducer will re-populate topRevealedCard
-        // with the new top. If auto-reveal is off, nothing follows and
-        // the pile stays cleared — matches Cockatrice's "keep face on
-        // toggle-off until top changes" behavior.
-        api.dispatch(Actions.topRevealedCardCleared({
-          gameId, playerId, zoneName: ZoneName.DECK,
-        }));
-        // A draw also shifts every position in an open library view.
-        api.dispatch(Actions.zoneViewTopRemoved({
-          gameId, playerId, zoneName: ZoneName.DECK, count: drawCount,
-        }));
-      }
-
-      for (const card of cards) {
-        api.dispatch(Actions.cardInsertedIntoZone({
-          gameId, playerId, zoneName: ZoneName.HAND, card,
-        }));
-      }
-
-      // Opponent draws: bump cardCount for hidden slots.
-      // See .github/instructions/datatrice-game.instructions.md#servatrice-game-event-quirks.
-      if (drawCount > cards.length) {
-        api.dispatch(Actions.zoneCardCountAdjusted({
-          gameId, playerId, zoneName: ZoneName.HAND,
-          delta: drawCount - cards.length,
-        }));
-      }
-
-      // Draw beacon: scoped to real Event_DrawCards so a draw animation only fires
-      // for Command_DrawCards / Command_Mulligan, not zone→hand drags or reveal-to-hand.
-      api.dispatch(Actions.drawBeaconBumped({ gameId, playerId, count: drawCount }));
-
-      // A mulligan's draw is its one log line; the moves and shuffle around it
-      // stay silent (logDrawCards → logMulligan in the desktop client).
-      api.dispatch(Actions.gameMessageAppended({
-        gameId,
-        playerId,
-        message: isMulligan
-          ? formatMulligan(game, playerId, drawCount)
-          : formatCardsDrawn(game, playerId, drawCount),
-      }));
     },
   });
 
