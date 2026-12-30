@@ -269,7 +269,7 @@ export function useCastRefusalWatcher({
     }) => {
       const { playerId, cardId, cardName, startZone, targetZone, commit, play } = args;
       if (gameId == null || targetZone !== ZoneName.STACK) {
-        commit(undefined, play, true);
+        commit(undefined, play);
         return;
       }
       const stackBefore = games.Selectors.getZone(store.getState(), gameId, playerId, ZoneName.STACK);

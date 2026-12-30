@@ -164,7 +164,7 @@ export function usePreCastGate({
       } = args;
       if (gameId == null || !manaCommands || targetZone !== ZoneName.STACK) {
         deductResources(playerId, spend, life);
-        commit(undefined, play, true);
+        commit(undefined, play);
         return;
       }
 

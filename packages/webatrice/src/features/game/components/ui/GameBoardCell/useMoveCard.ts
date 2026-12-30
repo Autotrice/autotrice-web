@@ -43,9 +43,16 @@ export function moveAsFace(params: MoveCardParams, play: FacePlay | undefined): 
   return moved;
 }
 
-/** A commander the cast gate priced on its way straight to the battlefield was cast, so the server raises its tax. */
-export function asGatedCast(params: MoveCardParams, cast: boolean | undefined): MoveCardParams {
-  return cast && params.startZone === COMMAND_ZONE && params.targetZone === ZoneName.TABLE
+/**
+ * A card played from the command zone straight onto its owner's battlefield is cast, so the server raises a commander's
+ * tax. Played as a land it isn't cast. Putting it there without casting it goes through `useMoveCard(gameId, null)`.
+ */
+export function asCastFromCommandZone(params: MoveCardParams, play?: FacePlay): MoveCardParams {
+  return params.intent === undefined
+    && params.startZone === COMMAND_ZONE
+    && params.targetZone === ZoneName.TABLE
+    && params.startPlayerId === params.targetPlayerId
+    && !play?.asLand
     ? { ...params, intent: Command_MoveCard_Intent.CAST }
     : params;
 }
@@ -290,11 +297,12 @@ export function useMoveCard(
       if (manaCastGate) {
         manaCastGate.gateMove(
           baseParams,
-          (callbacks, play, cast) => commitMove(asGatedCast(moveAsFace(baseParams, play), cast), callbacks),
+          (callbacks, play) => commitMove(asCastFromCommandZone(moveAsFace(baseParams, play), play), callbacks),
         );
       } else {
-        commitMove(baseParams);
+        // No gate given (null): the card is put there, not played. No gate around the seat: still a play.
+        commitMove(gateOverride === null ? baseParams : asCastFromCommandZone(baseParams));
       }
     };
-  }, [gameId, webClient, dispatch, store, manaCastGate, reportFailure]);
+  }, [gameId, webClient, dispatch, store, manaCastGate, gateOverride, reportFailure]);
 }
