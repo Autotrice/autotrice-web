@@ -412,15 +412,31 @@ export default function CastManaDialog({
   const autoTapIsPrimary = canAutoTap && (autoTapForPanel?.tapLifeLoss ?? 0) === 0;
   const autoTapCostsLife = canAutoTap && (autoTapForPanel?.tapLifeLoss ?? 0) > 0;
   const activeAutoTapSteps = canAutoTap && autoTapForPanel ? autoTapForPanel.steps : null;
+  const lastFocusedFaceRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (autoTapCostsLife) {
-      if (document.activeElement === primaryRef.current) {
-        (document.activeElement as HTMLElement | null)?.blur?.();
+    const faceKey = `${cardName}\0${faceIndex}`;
+    const isFaceChange = lastFocusedFaceRef.current !== faceKey;
+    if (isFaceChange) {
+      lastFocusedFaceRef.current = faceKey;
+      if (!autoTapCostsLife) {
+        primaryRef.current?.focus();
       }
       return;
     }
-    primaryRef.current?.focus();
+    if (autoTapCostsLife) {
+      if (document.activeElement === primaryRef.current) {
+        primaryRef.current?.blur();
+      }
+      return;
+    }
+    // Never yank focus out of an input (e.g. multi-digit X) when an async preview resolves.
+    const active = document.activeElement;
+    const typingInField = active instanceof HTMLElement
+      && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.tagName === 'SELECT');
+    if (autoTapIsPrimary && !typingInField) {
+      primaryRef.current?.focus();
+    }
   }, [cardName, faceIndex, autoTapIsPrimary, autoTapCostsLife]);
 
   useEffect(() => {

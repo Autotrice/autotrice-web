@@ -868,5 +868,55 @@ describe('CastManaDialog', () => {
       );
       expect(screen.getByTestId('cast-mana-auto-tap')).not.toHaveFocus();
     });
+
+    it('does not steal focus from the X input when a costless auto-tap preview arrives', () => {
+      const costless: GameCommands.PayCostAutoTapPlan = {
+        feasible: true,
+        steps: [
+          { cardId: 101, cardName: 'Forest', abilityIndex: 0, choice: [], produced: 'G', lifeLoss: 0, restricted: false },
+        ],
+        spend: { w: 0, u: 0, b: 0, r: 0, g: 1, c: 0 },
+        life: 0,
+        tapLifeLoss: 0,
+        excess: { w: 0, u: 0, b: 0, r: 0, g: 0, c: 0 },
+        warnings: [],
+        hasManualOnlySources: false,
+      };
+      const { rerender } = render(
+        <CastManaDialog
+          cardName="Green Sun"
+          faces={[{ label: 'Green Sun', manaCost: '{X}{G}', isLand: false }]}
+          commanderTax={0}
+          pool={pool()}
+          serverX={1}
+          autoTapEnabled
+          onAutoTapAndCast={vi.fn()}
+          onPayAndCast={vi.fn()}
+          onCastFree={vi.fn()}
+          onCancel={vi.fn()}
+        />,
+      );
+      const xInput = screen.getByLabelText('CastManaDialog.xLabel');
+      xInput.focus();
+      expect(xInput).toHaveFocus();
+
+      rerender(
+        <CastManaDialog
+          cardName="Green Sun"
+          faces={[{ label: 'Green Sun', manaCost: '{X}{G}', isLand: false }]}
+          commanderTax={0}
+          pool={pool()}
+          serverPlan={autoTapServerPlan(costless, { cost: '1 G', baseCost: 'X G', xPaid: 1 })}
+          serverX={1}
+          autoTapEnabled
+          onAutoTapAndCast={vi.fn()}
+          onPayAndCast={vi.fn()}
+          onCastFree={vi.fn()}
+          onCancel={vi.fn()}
+        />,
+      );
+      expect(screen.getByTestId('cast-mana-auto-tap')).toBeInTheDocument();
+      expect(xInput).toHaveFocus();
+    });
   });
 });
