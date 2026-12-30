@@ -536,9 +536,10 @@ export function CostPanelAutoTap({
   labels,
 }: CostPanelAutoTapProps) {
   const showPlan = Boolean(autoTap?.feasible && autoTap.steps.length > 0);
+  const showWarnings = Boolean(autoTap && autoTap.warnings.length > 0);
   const showExcluded = excludedIds.length > 0;
   const showManualHint = Boolean(autoTap && !autoTap.feasible && autoTap.hasManualOnlySources);
-  if (!showPlan && !showExcluded && !showManualHint) {
+  if (!showPlan && !showWarnings && !showExcluded && !showManualHint) {
     return null;
   }
 
@@ -601,6 +602,20 @@ export function CostPanelAutoTap({
               </ul>
             </div>
           )}
+        </div>
+      )}
+
+      {!showPlan && showWarnings && autoTap && (
+        <div
+          data-testid="cost-panel-auto-tap-warnings"
+          className="rounded-md border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-amber-200"
+        >
+          <p className="sr-only">{labels.warningsTitle}</p>
+          <ul className="flex flex-col gap-0.5">
+            {autoTap.warnings.map((warning, idx) => (
+              <li key={`${idx}-${warning}`}>{warning}</li>
+            ))}
+          </ul>
         </div>
       )}
 

@@ -2,6 +2,7 @@ import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { GameCommands } from '@autotrice/sockatrice';
 import { getSettings, settingsStore } from '../../../../../hooks/useSettings';
+import { clearAutoTapPreview, setAutoTapPreview, useAutoTapPreview } from '../autoTapPreviewHighlight';
 import { usePayCost, type PayCostCommands } from './usePayCost';
 
 const NONE = { w: 0, u: 0, b: 0, r: 0, g: 0, c: 0 };
@@ -324,5 +325,95 @@ describe('usePayCost alternative cost', () => {
       expect.any(Function),
     );
     expect(hook.result.current.active).toBeNull();
+  });
+
+  it('ignores out-of-order preview responses for exclusions, chooseX, and chooseKicker', () => {
+    const callbacks: Array<(r: GameCommands.PayCostResult) => void> = [];
+    const commands: PayCostCommands = {
+      payCost: vi.fn((params, onResult) => {
+        if (callbacks.length === 0 && params.preview && !params.excludedSourceIds?.length && params.x == null) {
+          onResult({
+            status: 'plan',
+            plan: {
+              ...PLAN,
+              status: 'insufficient',
+              cost: 'X W',
+              baseCost: 'X W',
+              autoTap: {
+                feasible: true,
+                steps: [{ cardId: 1, cardName: 'Plains', abilityIndex: 0, choice: [], produced: 'W', lifeLoss: 0, restricted: false }],
+                spend: { ...NONE, w: 1 },
+                life: 0,
+                tapLifeLoss: 0,
+                excess: NONE,
+                warnings: [],
+                hasManualOnlySources: false,
+              },
+            },
+          });
+          callbacks.push(onResult);
+          return;
+        }
+        callbacks.push(onResult);
+      }),
+    };
+    const hook = renderHook(() => usePayCost(commands, { playerId: 1, autoTapEnabled: true }));
+    act(() => hook.result.current.offer(7, 'White Sun'));
+
+    act(() => hook.result.current.toggleExcludeSource(1));
+    act(() => hook.result.current.toggleExcludeSource(2));
+    expect(hook.result.current.previewInFlight).toBe(true);
+    const staleCb = callbacks[1];
+    const latestCb = callbacks[2];
+
+    act(() => {
+      latestCb({
+        status: 'plan',
+        plan: { ...PLAN, status: 'insufficient', cost: '2 W', baseCost: 'X W', xPaid: 2 },
+      });
+    });
+    expect(hook.result.current.previewInFlight).toBe(false);
+    expect(hook.result.current.active?.plan?.xPaid).toBe(2);
+
+    act(() => {
+      staleCb({
+        status: 'plan',
+        plan: { ...PLAN, status: 'insufficient', cost: '9 W', baseCost: 'X W', xPaid: 9 },
+      });
+    });
+    expect(hook.result.current.active?.plan?.xPaid).toBe(2);
+
+    act(() => hook.result.current.chooseX(3));
+    const xCb = callbacks[3];
+    act(() => hook.result.current.dismiss());
+    act(() => {
+      xCb({
+        status: 'plan',
+        plan: { ...PLAN, status: 'insufficient', cost: '3 W', baseCost: 'X W', xPaid: 3 },
+      });
+    });
+    expect(hook.result.current.active).toBeNull();
+  });
+
+  it('does not clear another owner preview on unmount or dismiss', () => {
+    const otherOwner = Symbol('other');
+    act(() => {
+      setAutoTapPreview(
+        1,
+        [{ cardId: 99, cardName: 'Island', abilityIndex: 0, choice: [], produced: 'U', lifeLoss: 0, restricted: false }],
+        otherOwner,
+      );
+    });
+    const previewHook = renderHook(() => useAutoTapPreview(1));
+    const commands: PayCostCommands = {
+      payCost: vi.fn((_params, onResult) => onResult({ status: 'plan', plan: PLAN })),
+    };
+    const hook = renderHook(() => usePayCost(commands, { playerId: 1, autoTapEnabled: true }));
+    act(() => hook.result.current.offer(7, 'Spell'));
+    act(() => hook.result.current.dismiss());
+    hook.unmount();
+
+    expect(previewHook.result.current?.get(99)?.produced).toBe('U');
+    act(() => clearAutoTapPreview());
   });
 });

@@ -1731,5 +1731,214 @@ describe('a cast the rules forbid (autotrice#2106)', () => {
         }
       }
     });
+
+    it('opens PayCostDialog without deducting client counters when autoTapAndCast is unpaid or refused', async () => {
+      const firstPlan = makePayCostPlan({
+        status: 'insufficient',
+        paid: false,
+        cost: '2 G',
+        baseCost: '2 G',
+        pool: { w: 0, u: 0, b: 0, r: 0, g: 0, c: 0 },
+        spend: { w: 0, u: 0, b: 0, r: 0, g: 0, c: 0 },
+        shortfall: 3,
+        autoTap: autoTapPlan([
+          { cardId: 101, cardName: 'Forest', abilityIndex: 0, choice: [], produced: 'G', lifeLoss: 0, restricted: false },
+          { cardId: 102, cardName: 'Sol Ring', abilityIndex: 0, choice: [], produced: 'C C', lifeLoss: 0, restricted: false },
+        ]),
+      });
+      const refreshedPlan = makePayCostPlan({
+        status: 'insufficient',
+        paid: false,
+        cost: '2 G',
+        baseCost: '2 G',
+        pool: { w: 0, u: 0, b: 0, r: 0, g: 0, c: 0 },
+        spend: { w: 0, u: 0, b: 0, r: 0, g: 0, c: 0 },
+        shortfall: 3,
+      });
+
+      const ctx = setup({
+        mana: {},
+        payCostImpl: (_gameId, params, onResult) => {
+          if (params.preview) {
+            onResult({ status: 'plan', plan: params.zone ? firstPlan : refreshedPlan });
+            return;
+          }
+          onResult({ status: 'refused' });
+        },
+      });
+      const { unmount } = ctx;
+      const commit = ctx.commitToStack(12, 301, 'Cultivate');
+
+      act(() => ctx.gate().gateMove(move({ cardsToMove: { card: [{ cardId: 12 }] } }), commit));
+      await waitFor(() => expect(screen.getByTestId('cast-mana-auto-tap')).toBeInTheDocument());
+
+      fireEvent.click(screen.getByTestId('cast-mana-auto-tap'));
+      await waitFor(() => expect(screen.getByTestId('pay-cost-dialog')).toBeInTheDocument());
+      expect(ctx.incCounter).not.toHaveBeenCalled();
+
+      // Also verify unpaid plan response (paid: false without restrictionRefusals) opens PayCostDialog instead of deducting.
+      unmount();
+      const ctxUnpaid = setup({
+        mana: {},
+        payCostImpl: (_gameId, params, onResult) => {
+          if (params.preview) {
+            onResult({ status: 'plan', plan: firstPlan });
+            return;
+          }
+          onResult({ status: 'plan', plan: refreshedPlan });
+        },
+      });
+      const commitUnpaid = ctxUnpaid.commitToStack(12, 302, 'Cultivate');
+      act(() => ctxUnpaid.gate().gateMove(move({ cardsToMove: { card: [{ cardId: 12 }] } }), commitUnpaid));
+      await waitFor(() => expect(screen.getByTestId('cast-mana-auto-tap')).toBeInTheDocument());
+
+      fireEvent.click(screen.getByTestId('cast-mana-auto-tap'));
+      await waitFor(() => expect(screen.getByTestId('pay-cost-dialog')).toBeInTheDocument());
+      expect(ctxUnpaid.incCounter).not.toHaveBeenCalled();
+    });
+
+    it('clears battlefield highlight when switching to an MDFC land face and skips spell preview', async () => {
+      const planWithAutoTap = makePayCostPlan({
+        status: 'insufficient',
+        paid: false,
+        cost: '1 R',
+        baseCost: '1 R',
+        pool: { w: 0, u: 0, b: 0, r: 0, g: 0, c: 0 },
+        spend: { w: 0, u: 0, b: 0, r: 0, g: 0, c: 0 },
+        shortfall: 2,
+        autoTap: autoTapPlan([
+          { cardId: 101, cardName: 'Mountain', abilityIndex: 0, choice: [], produced: 'R', lifeLoss: 0, restricted: false },
+        ]),
+      });
+      const ctx = setup({
+        mana: {},
+        payCostImpl: (_gameId, _params, onResult) => onResult({ status: 'plan', plan: planWithAutoTap }),
+      });
+      const commit = ctx.commitToStack(15, 350, 'Test Monk');
+
+      act(() => ctx.gate().gateMove(move({ cardsToMove: { card: [{ cardId: 15 }] } }), commit));
+      await waitFor(() => expect(screen.getByTestId('cast-mana-auto-tap')).toBeInTheDocument());
+
+      const callsBeforeLand = ctx.payCost.mock.calls.length;
+      fireEvent.click(screen.getByRole('button', { name: /Test Peak/ }));
+
+      await waitFor(() => expect(screen.queryByTestId('cast-mana-auto-tap')).not.toBeInTheDocument());
+      expect(ctx.payCost.mock.calls.length).toBe(callsBeforeLand);
+    });
+
+    it('clears auto-tap UI when Phyrexian life adjustment completes payment', async () => {
+      const planWithAutoTap = makePayCostPlan({
+        status: 'insufficient',
+        paid: false,
+        cost: 'U/P',
+        baseCost: 'U/P',
+        pool: { w: 0, u: 0, b: 0, r: 0, g: 0, c: 0 },
+        spend: { w: 0, u: 0, b: 0, r: 0, g: 0, c: 0 },
+        shortfall: 1,
+        autoTap: autoTapPlan([
+          { cardId: 101, cardName: 'Island', abilityIndex: 0, choice: [], produced: 'U', lifeLoss: 0, restricted: false },
+        ]),
+      });
+      const ctx = setup({
+        mana: {},
+        payCostImpl: (_gameId, _params, onResult) => onResult({ status: 'plan', plan: planWithAutoTap }),
+      });
+      // Inject a Phyrexian spell into hand and metadata cache.
+      ctx.store.dispatch(games.Actions.cardMovedBetweenZones({
+        gameId: 1,
+        fromPlayerId: 1,
+        fromZone: ZoneName.DECK,
+        fromCardId: -1,
+        toPlayerId: 1,
+        toZone: ZoneName.HAND,
+        card: makeCard({ id: 51, name: 'Gitaxian Test' }),
+      }));
+      ctx.store.dispatch(games.Actions.counterSet({
+        gameId: 1,
+        playerId: 1,
+        data: create(Event_SetCounterSchema, { counterId: 1, value: 20 }),
+      }));
+      ctx.gate().registerCardMeta(new Map([['Gitaxian Test', { manaCost: '{U/P}', typeLine: 'Sorcery' }]]));
+      const commit = ctx.commitToStack(51, 351, 'Gitaxian Test');
+
+      act(() => ctx.gate().gateMove(move({ cardsToMove: { card: [{ cardId: 51 }] } }), commit));
+      await waitFor(() => expect(screen.getByTestId('cast-mana-auto-tap')).toBeInTheDocument());
+
+      // Adjust Phyrexian life from 0 to 2 (completes payment manually) -> hides auto-tap.
+      fireEvent.click(screen.getByRole('button', { name: 'CastManaDialog.increaseLife' }));
+      await waitFor(() => expect(screen.queryByTestId('cast-mana-auto-tap')).not.toBeInTheDocument());
+    });
+
+    it('ignores out-of-order serverPayCost exclusion preview responses', async () => {
+      const callbacks: Array<(r: GameCommands.PayCostResult) => void> = [];
+      const firstPlan = makePayCostPlan({
+        status: 'insufficient',
+        paid: false,
+        cost: '2 G',
+        baseCost: '2 G',
+        shortfall: 3,
+        autoTap: autoTapPlan([
+          { cardId: 101, cardName: 'Forest', abilityIndex: 0, choice: [], produced: 'G', lifeLoss: 0, restricted: false },
+          { cardId: 102, cardName: 'Sol Ring', abilityIndex: 0, choice: [], produced: 'C C', lifeLoss: 0, restricted: false },
+        ]),
+      });
+      const stalePlan = makePayCostPlan({
+        status: 'insufficient',
+        paid: false,
+        cost: '2 G',
+        baseCost: '2 G',
+        shortfall: 3,
+        autoTap: autoTapPlan([
+          { cardId: 999, cardName: 'Stale Land', abilityIndex: 0, choice: [], produced: 'G', lifeLoss: 0, restricted: false },
+        ]),
+      });
+      const latestPlan = makePayCostPlan({
+        status: 'insufficient',
+        paid: false,
+        cost: '2 G',
+        baseCost: '2 G',
+        shortfall: 3,
+        autoTap: autoTapPlan([
+          { cardId: 888, cardName: 'Latest Land', abilityIndex: 0, choice: [], produced: 'G', lifeLoss: 0, restricted: false },
+        ]),
+      });
+
+      const ctx = setup({
+        mana: { g: 3 },
+        payCostImpl: (_gameId, params, onResult) => {
+          if (params.preview) {
+            callbacks.push(onResult);
+            return;
+          }
+          onResult({ status: 'plan', plan: firstPlan });
+        },
+      });
+      const commit = ctx.commitToStack(12, 301, 'Cultivate');
+
+      act(() => ctx.gate().gateMove(move({ cardsToMove: { card: [{ cardId: 12 }] } }), commit));
+      await waitFor(() => expect(screen.getByTestId('pay-cost-dialog')).toBeInTheDocument());
+      fireEvent.click(screen.getByTestId('auto-tap-exclude-101'));
+      expect(callbacks).toHaveLength(1);
+      // Trigger a second exclusion preview via pool change while first preview is in flight.
+      act(() => {
+        ctx.store.dispatch(games.Actions.counterSet({
+          gameId: 1,
+          playerId: 1,
+          data: create(Event_SetCounterSchema, { counterId: MANA_COUNTER_IDS.g, value: 4 }),
+        }));
+      });
+      await waitFor(() => expect(callbacks).toHaveLength(2));
+
+      act(() => {
+        callbacks[1]({ status: 'plan', plan: latestPlan });
+      });
+      await waitFor(() => expect(screen.getByTestId('cost-panel-auto-tap')).toHaveTextContent('Latest Land'));
+
+      act(() => {
+        callbacks[0]({ status: 'plan', plan: stalePlan });
+      });
+      expect(screen.getByTestId('cost-panel-auto-tap')).toHaveTextContent('Latest Land');
+      expect(screen.getByTestId('cost-panel-auto-tap')).not.toHaveTextContent('Stale Land');
+    });
   });
 });

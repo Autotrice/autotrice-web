@@ -674,7 +674,7 @@ export default function Battlefield() {
                       {hint.badge}
                     </span>
                   )}
-                  {autoTapEntry != null && (
+                  {autoTapEntry != null && (Boolean(autoTapEntry.produced) || autoTapEntry.lifeLoss > 0) && (
                     <span
                       data-testid={`auto-tap-badge-${cardIdNum}`}
                       aria-hidden="true"
@@ -687,7 +687,7 @@ export default function Battlefield() {
                         }`
                       }
                     >
-                      <span>{autoTapEntry.produced}</span>
+                      {autoTapEntry.produced && <span>{autoTapEntry.produced}</span>}
                       {autoTapEntry.lifeLoss > 0 && (
                         <span>{t('PlayerBoard.autoTapLifeLoss', { amount: autoTapEntry.lifeLoss })}</span>
                       )}

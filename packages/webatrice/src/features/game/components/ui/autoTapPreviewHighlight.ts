@@ -8,6 +8,7 @@ export interface AutoTapCardPreview {
 }
 
 interface AutoTapPreviewState {
+  owner: symbol | null;
   playerId: number;
   steps: readonly GameCommands.PayCostAutoTapStep[];
   byCardId: ReadonlyMap<number, AutoTapCardPreview>;
@@ -53,12 +54,16 @@ function stepsEqual(
  * Publishes the auto-tap preview steps for `playerId`'s battlefield. Uses an external store
  * so only that player's own `Battlefield` re-renders, never opponent seats.
  */
-export function setAutoTapPreview(playerId: number, steps: readonly GameCommands.PayCostAutoTapStep[]): void {
+export function setAutoTapPreview(
+  playerId: number,
+  steps: readonly GameCommands.PayCostAutoTapStep[],
+  owner: symbol | null = null,
+): void {
   if (steps.length === 0) {
-    clearAutoTapPreview();
+    clearAutoTapPreview(owner);
     return;
   }
-  if (current && current.playerId === playerId && stepsEqual(current.steps, steps)) {
+  if (current && current.owner === owner && current.playerId === playerId && stepsEqual(current.steps, steps)) {
     return;
   }
   const byCardId = new Map<number, AutoTapCardPreview>();
@@ -78,12 +83,15 @@ export function setAutoTapPreview(playerId: number, steps: readonly GameCommands
       });
     }
   }
-  current = { playerId, steps: [...steps], byCardId };
+  current = { owner, playerId, steps: [...steps], byCardId };
   emit();
 }
 
-export function clearAutoTapPreview(): void {
+export function clearAutoTapPreview(owner?: symbol | null): void {
   if (current === null) {
+    return;
+  }
+  if (owner !== undefined && current.owner !== owner) {
     return;
   }
   current = null;

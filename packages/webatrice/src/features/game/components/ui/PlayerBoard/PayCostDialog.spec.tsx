@@ -505,5 +505,69 @@ describe('PayCostDialog alternative cost', () => {
       fireEvent.click(screen.getByRole('button', { name: 'PayCostDialog.autoTapClearExcluded' }));
       expect(onClearExcludedSources).toHaveBeenCalledOnce();
     });
+
+    it('hides Auto-tap & Pay when stale or xPaid mismatches while keeping excluded Reset and warnings', () => {
+      const autoTap: GameCommands.PayCostAutoTapPlan = {
+        feasible: true,
+        steps: [
+          { cardId: 5, cardName: 'Forest', abilityIndex: 0, choice: [], produced: 'G', lifeLoss: 0, restricted: false },
+        ],
+        spend: { ...NONE, g: 1 },
+        life: 0,
+        tapLifeLoss: 0,
+        excess: NONE,
+        warnings: [],
+        hasManualOnlySources: false,
+      };
+      const { rerender } = render(
+        <PayCostDialog
+          cardName="Green Sun"
+          plan={plan({ status: 'insufficient', shortfall: 2, spend: NONE, xPaid: 1, autoTap })}
+          hasX
+          x={2}
+          autoTapEnabled
+          excludedSourceIds={[9]}
+          onClearExcludedSources={vi.fn()}
+          onAutoTapAndPay={vi.fn()}
+          onConfirm={vi.fn()}
+          onCancel={vi.fn()}
+        />,
+      );
+      expect(screen.queryByTestId('pay-cost-auto-tap')).not.toBeInTheDocument();
+      expect(screen.getByTestId('cost-panel-auto-tap-excluded')).toBeInTheDocument();
+
+      rerender(
+        <PayCostDialog
+          cardName="Cultivate"
+          plan={plan({ status: 'insufficient', shortfall: 2, spend: NONE, autoTap })}
+          autoTapEnabled
+          autoTapStale
+          excludedSourceIds={[9]}
+          onClearExcludedSources={vi.fn()}
+          onAutoTapAndPay={vi.fn()}
+          onConfirm={vi.fn()}
+          onCancel={vi.fn()}
+        />,
+      );
+      expect(screen.queryByTestId('pay-cost-auto-tap')).not.toBeInTheDocument();
+      expect(screen.getByTestId('cost-panel-auto-tap-excluded')).toBeInTheDocument();
+
+      rerender(
+        <PayCostDialog
+          cardName="Cultivate"
+          plan={plan({
+            status: 'insufficient',
+            shortfall: 2,
+            spend: NONE,
+            autoTap: { ...autoTap, feasible: false, steps: [], warnings: ['No safe tap plan'] },
+          })}
+          autoTapEnabled
+          onAutoTapAndPay={vi.fn()}
+          onConfirm={vi.fn()}
+          onCancel={vi.fn()}
+        />,
+      );
+      expect(screen.getByTestId('cost-panel-auto-tap-warnings')).toHaveTextContent('No safe tap plan');
+    });
   });
 });

@@ -68,8 +68,27 @@ function fromWireMana(pool: GameCommands.PayCostPlan['spend']): ManaPool {
 
 export interface CastManaPreviewParams {
   activeFace?: string;
+  isLandFace?: boolean;
   kickerChoice: KickerChoice;
   x: number | null;
+  paramsKey?: string;
+}
+
+export function castManaPreviewParamsKey(
+  activeFace: string | undefined,
+  isLandFace: boolean,
+  kickerChoice: KickerChoice,
+  x: number | null,
+): string {
+  return [
+    activeFace ?? '',
+    isLandFace ? '1' : '0',
+    kickerChoice.kicks,
+    kickerChoice.buyback ? '1' : '0',
+    kickerChoice.altCost ? '1' : '0',
+    kickerChoice.sendsZeroKicks ? '1' : '0',
+    x ?? '',
+  ].join('|');
 }
 
 export interface CastManaDialogProps {
@@ -81,9 +100,12 @@ export interface CastManaDialogProps {
   kickerOptions?: KickerOptions | null;
   kickerManaCosts?: KickerManaCosts;
   serverPlan?: GameCommands.PayCostPlan | null;
+  autoTapStale?: boolean;
+  serverPreviewParamsKey?: string;
   serverX?: number | null;
   onServerXChange?: (x: number | null) => void;
   onPreviewChange?: (params: CastManaPreviewParams) => void;
+  onAutoTapStepsChange?: (steps: readonly GameCommands.PayCostAutoTapStep[] | null) => void;
   /** @p face is the chosen face (its label) when the card has more than one. */
   onPayAndCast: (
     spend: ManaPool,
@@ -125,9 +147,12 @@ export default function CastManaDialog({
   kickerOptions,
   kickerManaCosts,
   serverPlan = null,
+  autoTapStale = false,
+  serverPreviewParamsKey,
   serverX,
   onServerXChange,
   onPreviewChange,
+  onAutoTapStepsChange,
   onPayAndCast,
   onCastFree,
   onPlayLand,
@@ -162,13 +187,18 @@ export default function CastManaDialog({
     setLocalX(null);
   }, [cardName, faceIndex]);
 
+  const previewFaceLabel = faces.length > 1 && !activeFace.isLand ? activeFace.label : undefined;
+  const localParamsKey = castManaPreviewParamsKey(previewFaceLabel, activeFace.isLand, kickerChoice, typedX);
+
   useEffect(() => {
     onPreviewChange?.({
-      activeFace: faces.length > 1 && !activeFace.isLand ? activeFace.label : undefined,
+      activeFace: previewFaceLabel,
+      isLandFace: activeFace.isLand,
       kickerChoice,
       x: typedX,
+      paramsKey: localParamsKey,
     });
-  }, [onPreviewChange, faces.length, activeFace.isLand, activeFace.label, kickerChoice, typedX]);
+  }, [onPreviewChange, previewFaceLabel, activeFace.isLand, kickerChoice, typedX, localParamsKey]);
 
   const { effectiveManaCost, needsServerPay } = useMemo(() => {
     if (activeFace.isLand) {
@@ -271,10 +301,6 @@ export default function CastManaDialog({
   ]);
 
   useEffect(() => {
-    primaryRef.current?.focus();
-  }, [cardName, faceIndex]);
-
-  useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -360,19 +386,50 @@ export default function CastManaDialog({
 
   const hasAnyPayment = totalSelected > 0 || life > 0;
   const canSubmitPayment = activeFace.isLand || needsServerPay || validation.complete || hasAnyPayment;
+  const previewStale = autoTapStale
+    || (serverPreviewParamsKey !== undefined && serverPreviewParamsKey !== localParamsKey);
+  const xAutoTapReady = !hasX || (typedX != null && serverPlanMatchesX);
+  const autoTapForPanel = !previewStale
+    && xAutoTapReady
+    && serverPlan
+    && !serverPlan.paid
+    && serverPlan.status === 'insufficient'
+    ? serverPlan.autoTap
+    : null;
   const showAutoTap = Boolean(
     autoTapEnabled
     && !activeFace.isLand
     && !needsServerPay
     && !validation.complete
-    && serverPlan?.autoTap,
+    && (autoTapForPanel || excludedSourceIds.length > 0),
   );
   const canAutoTap = Boolean(
     showAutoTap
-    && serverPlan?.autoTap?.feasible
-    && serverPlan.autoTap.steps.length > 0
+    && autoTapForPanel?.feasible
+    && autoTapForPanel.steps.length > 0
     && onAutoTapAndCast,
   );
+  const autoTapIsPrimary = canAutoTap && (autoTapForPanel?.tapLifeLoss ?? 0) === 0;
+  const autoTapCostsLife = canAutoTap && (autoTapForPanel?.tapLifeLoss ?? 0) > 0;
+  const activeAutoTapSteps = canAutoTap && autoTapForPanel ? autoTapForPanel.steps : null;
+
+  useEffect(() => {
+    if (autoTapCostsLife) {
+      if (document.activeElement === primaryRef.current) {
+        (document.activeElement as HTMLElement | null)?.blur?.();
+      }
+      return;
+    }
+    primaryRef.current?.focus();
+  }, [cardName, faceIndex, autoTapIsPrimary, autoTapCostsLife]);
+
+  useEffect(() => {
+    onAutoTapStepsChange?.(activeAutoTapSteps);
+  }, [onAutoTapStepsChange, activeAutoTapSteps]);
+
+  useEffect(() => () => {
+    onAutoTapStepsChange?.(null);
+  }, [onAutoTapStepsChange]);
 
   return (
     <CostPanelShell
@@ -396,17 +453,19 @@ export default function CastManaDialog({
             </button>
           )}
 
-          {canAutoTap && serverPlan?.autoTap && onAutoTapAndCast && (
+          {canAutoTap && autoTapForPanel && onAutoTapAndCast && (
             <button
+              ref={autoTapIsPrimary ? primaryRef : undefined}
+              key={autoTapCostsLife ? 'auto-tap-life' : 'auto-tap-free'}
               type="button"
               data-testid="cast-mana-auto-tap"
               onClick={() => onAutoTapAndCast(
-                serverPlan.autoTap!,
+                autoTapForPanel,
                 chosenFace,
                 hasActiveKickerChoice(kickerChoice) || kickerChoice.sendsZeroKicks ? kickerChoice : undefined,
                 resolvedX,
               )}
-              className={serverPlan.autoTap.tapLifeLoss > 0
+              className={autoTapForPanel.tapLifeLoss > 0
                 ? cx(COST_PANEL_BUTTON, 'border-amber-400/80 text-amber-200 hover:bg-amber-500/15')
                 : COST_PANEL_PRIMARY}
             >
@@ -415,7 +474,7 @@ export default function CastManaDialog({
           )}
 
           <button
-            ref={primaryRef}
+            ref={!canAutoTap ? primaryRef : undefined}
             type="button"
             disabled={!canSubmitPayment}
             onClick={() => {
@@ -565,7 +624,7 @@ export default function CastManaDialog({
 
           {showAutoTap && (
             <CostPanelAutoTap
-              autoTap={serverPlan?.autoTap}
+              autoTap={autoTapForPanel}
               excludedIds={excludedSourceIds}
               onToggleExclude={onToggleExcludeSource}
               onClearExcluded={onClearExcludedSources}

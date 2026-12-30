@@ -98,6 +98,7 @@ export interface PayCostDialogProps {
   /** Explicit manual fallback: pay with the board instead of through this panel. Defaults to `onCancel`. */
   onPayByHand?: () => void;
   autoTapEnabled?: boolean;
+  autoTapStale?: boolean;
   excludedSourceIds?: readonly number[];
   onToggleExcludeSource?: (cardId: number) => void;
   onClearExcludedSources?: () => void;
@@ -126,6 +127,7 @@ export default function PayCostDialog({
   onConfirm,
   onPayByHand,
   autoTapEnabled = false,
+  autoTapStale = false,
   excludedSourceIds = [],
   onToggleExcludeSource,
   onClearExcludedSources,
@@ -190,17 +192,28 @@ export default function PayCostDialog({
   const confirmLabel = shown?.status === 'forced' ? t('PayCostDialog.confirm') : t('PayCostDialog.confirmAnyway');
   const pool = toManaPool(shown?.pool);
   const maxPool = addManaPools(pool, toManaPool(restrictedPool));
+  const xAutoTapReady = !hasX || (x !== null && shown?.xPaid === x);
+  const autoTapForPanel = !autoTapStale
+    && xAutoTapReady
+    && shown
+    && !shown.paid
+    && shown.status === 'insufficient'
+    ? shown.autoTap
+    : null;
   const showAutoTap = Boolean(
     autoTapEnabled
     && shown
     && !shown.paid
     && shown.status === 'insufficient'
-    && shown.autoTap,
+    && (autoTapForPanel || excludedSourceIds.length > 0),
   );
   const canAutoTap = Boolean(
-    showAutoTap
-    && shown?.autoTap?.feasible
-    && shown.autoTap.steps.length > 0
+    autoTapEnabled
+    && shown
+    && !shown.paid
+    && shown.status === 'insufficient'
+    && autoTapForPanel?.feasible
+    && autoTapForPanel.steps.length > 0
     && onAutoTapAndPay,
   );
 
@@ -215,13 +228,13 @@ export default function PayCostDialog({
           <button type="button" onClick={() => (onPayByHand ?? onCancel)()} className={COST_PANEL_BUTTON}>
             {t('PayCostDialog.payByHand')}
           </button>
-          {canAutoTap && shown?.autoTap && onAutoTapAndPay && (
+          {canAutoTap && autoTapForPanel && onAutoTapAndPay && (
             <button
               type="button"
               data-testid="pay-cost-auto-tap"
-              disabled={hasX && x === null}
-              onClick={() => onAutoTapAndPay(shown.autoTap!)}
-              className={shown.autoTap.tapLifeLoss > 0
+              disabled={autoTapStale || (hasX && (x === null || shown?.xPaid !== x))}
+              onClick={() => onAutoTapAndPay(autoTapForPanel)}
+              className={autoTapForPanel.tapLifeLoss > 0
                 ? cx(COST_PANEL_BUTTON, 'border-amber-400/80 text-amber-200 hover:bg-amber-500/15 disabled:opacity-40')
                 : COST_PANEL_PRIMARY}
             >
@@ -315,7 +328,7 @@ export default function PayCostDialog({
           )}
           {showAutoTap && (
             <CostPanelAutoTap
-              autoTap={shown.autoTap}
+              autoTap={autoTapForPanel}
               excludedIds={excludedSourceIds}
               onToggleExclude={onToggleExcludeSource}
               onClearExcluded={onClearExcludedSources}

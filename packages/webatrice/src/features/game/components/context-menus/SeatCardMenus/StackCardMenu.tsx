@@ -91,6 +91,7 @@ export default function StackCardMenu() {
           sourcePicks={payCost.active.sourceChoices}
           onSourceChoose={payCost.chooseSource}
           autoTapEnabled={payCost.autoTapEnabled}
+          autoTapStale={payCost.previewInFlight}
           excludedSourceIds={payCost.excludedSourceIds}
           onToggleExcludeSource={payCost.toggleExcludeSource}
           onClearExcludedSources={payCost.clearExcludedSources}
