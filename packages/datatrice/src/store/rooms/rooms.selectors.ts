@@ -2,6 +2,7 @@ import { createSelector } from '@reduxjs/toolkit';
 import { Enriched } from '../../types';
 import { ServerInfo_User, ServerInfo_User_UserLevelFlag } from '@autotrice/sockatrice/generated';
 import { SortUtil } from '../../common';
+import { shallowArrayEqual } from '../shallowArrayEqual';
 import { GameFilters, RoomsState } from './rooms.interfaces';
 import { ServerState } from '../server/server.interfaces';
 import {
@@ -74,7 +75,9 @@ export const Selectors = {
 
   getJoinedRooms: createSelector(
     [(state: State) => state.rooms.rooms, (state: State) => state.rooms.joinedRoomIds],
-    (rooms, joined) => Object.values(rooms).filter(room => joined[room.info.roomId])
+    (rooms, joined) => Object.values(rooms).filter(room => joined[room.info.roomId]),
+    // A change in a room the user has not joined rebuilds `rooms`; keep the same list then.
+    { memoizeOptions: { resultEqualityCheck: shallowArrayEqual } },
   ),
 
   getJoinedGames: createSelector(

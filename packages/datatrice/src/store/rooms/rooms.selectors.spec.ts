@@ -341,3 +341,17 @@ it('selects the raw join-room error or null', () => {
   expect(Selectors.getJoinRoomError(rootState(makeRoomsState({ joinRoomError: error })))).toBe(error);
   expect(Selectors.getJoinRoomError(rootState(makeRoomsState()))).toBeNull();
 });
+
+describe('Selectors: reference stability on unrelated updates (web#852)', () => {
+  it('getJoinedRooms keeps its array when a room the user has not joined changes', () => {
+    const room1 = makeRoom({ roomId: 1 });
+    const state = makeRoomsState({ rooms: { 1: room1, 2: makeRoom({ roomId: 2 }) }, joinedRoomIds: { 1: true } });
+    const before = Selectors.getJoinedRooms(rootState(state));
+    const next = makeRoomsState({
+      rooms: { 1: room1, 2: makeRoom({ roomId: 2, games: { 9: makeGame({ gameId: 9, roomId: 2 }) } }) },
+      joinedRoomIds: { 1: true },
+    });
+    expect(Selectors.getJoinedRooms(rootState(next))).toBe(before);
+  });
+
+});
