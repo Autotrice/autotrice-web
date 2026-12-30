@@ -180,6 +180,32 @@ describe('game teardown', () => {
   });
 });
 
+describe('the reveal window goes with its game', () => {
+  const gameInfo = create(ServerInfo_GameSchema, { gameId: 1 });
+  const replayInfo = create(ServerInfo_GameSchema, { gameId: 77 });
+  const withReveal = (gameId: number) => makeState({
+    games: { 1: makeGameEntry(), 2: makeGameEntry(), [-1000]: makeGameEntry({ replay: true }) },
+    incomingReveal: { gameId, sourceOwnerId: 2, zoneName: 'deck', cards: [], grantWriteAccess: false },
+  });
+
+  it.each([
+    [1, Actions.gameLeft({ gameId: 1 })],
+    [1, Actions.kicked({ gameId: 1 })],
+    [1, Actions.gameClosed({ gameId: 1 })],
+    [1, Actions.gameJoined({ data: joinEvent({ gameInfo, resuming: false }) })],
+    [-1000, Actions.replayGameUnloaded({ gameId: -1000 })],
+    [-1000, Actions.replayGameLoaded({ gameId: -1000, gameInfo: replayInfo, timeReceived: 5 })],
+  ])('game %s: $type closes it, and leaves the window of another game open', (gameId, action) => {
+    expect(gamesReducer(withReveal(gameId), action).incomingReveal).toBeNull();
+    expect(gamesReducer(withReveal(2), action).incomingReveal).toMatchObject({ gameId: 2 });
+  });
+
+  it('a reconnect that resumes the game keeps it', () => {
+    const resumed = gamesReducer(withReveal(1), Actions.gameJoined({ data: joinEvent({ gameInfo, resuming: true }) }));
+    expect(resumed.incomingReveal).toMatchObject({ gameId: 1 });
+  });
+});
+
 describe('replay lifecycle', () => {
   const replayInfo = create(ServerInfo_GameSchema, { gameId: 77, description: 'Recorded', started: false });
 

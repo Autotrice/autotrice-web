@@ -17,7 +17,7 @@ import { useSeatDragSource } from '../../components/ui/SeatDragContext';
 import { printedCopySource, type PrintedValues } from '../../components/ui/PlayerBoard/battlefieldSelectionOps';
 import type { CardCloneSource } from '../../components/ui/PlayerBoard/playerBoard.types';
 import { useKeyboardMove } from '../../components/ui/KeyboardMoveContext';
-import { makeCardKey } from '../../utils/CardRegistry/CardRegistryContext';
+import { makeCardKey, REVEALED_COPY_ZONE } from '../../utils/CardRegistry/CardRegistryContext';
 import { useCardCatalogMeta } from '../shared/useCardCatalogMeta';
 import { zoneLabel } from '../shared/zoneLabels';
 import { PanelResizeHandle } from '../shared/PanelResizeHandle';
@@ -92,6 +92,7 @@ function IncomingRevealPanel({
   reveal,
   sourceName,
   cards,
+  keepsCopy,
   localPlayerId,
   canDragLent,
   readOnly,
@@ -107,34 +108,38 @@ function IncomingRevealPanel({
   const selection = useGameSelectionState();
   const setSelectedCardKeys = selection?.setSelectedCardKeys;
   const revealKey = useCallback(
-    (id: string) => makeCardKey(reveal.sourceOwnerId, reveal.zoneName, Number(id)),
-    [reveal],
+    (id: string) => makeCardKey(reveal.sourceOwnerId, keepsCopy ? REVEALED_COPY_ZONE : reveal.zoneName, Number(id)),
+    [reveal, keepsCopy],
   );
-  const selectedIds = useMemo(() => new Set(
-    reveal.cards.map((card) => String(card.id)).filter((id) => selection?.selectedCardKeys.has(revealKey(id))),
-  ), [reveal, revealKey, selection?.selectedCardKeys]);
+  const revealedIds = useMemo(
+    () => reveal.cards.map((card, i) => String(keepsCopy ? i : card.id)),
+    [reveal, keepsCopy],
+  );
+  const selectedIds = useMemo(
+    () => new Set(revealedIds.filter((id) => selection?.selectedCardKeys.has(revealKey(id)))),
+    [revealedIds, revealKey, selection?.selectedCardKeys],
+  );
   const setSelectedIds = (next: ReadonlySet<string> | ((prev: ReadonlySet<string>) => ReadonlySet<string>)) => {
     const ids = typeof next === 'function' ? next(selectedIds) : next;
     setSelectedCardKeys?.(new Set([...ids].map(revealKey)));
   };
   useEffect(() => () => {
-    const keys = new Set(reveal.cards.map((card) => revealKey(String(card.id))));
+    const keys = new Set(revealedIds.map(revealKey));
     setSelectedCardKeys?.((prev) => {
       const remaining = new Set([...prev].filter((key) => !keys.has(key)));
       return remaining.size === prev.size ? prev : remaining;
     });
-  }, [reveal, revealKey, setSelectedCardKeys]);
+  }, [revealedIds, revealKey, setSelectedCardKeys]);
   useEffect(() => {
     const liveIds = new Set(cards.map((card) => card.id));
-    const removedKeys = new Set(reveal.cards
-      .filter((card) => !liveIds.has(String(card.id))).map((card) => revealKey(String(card.id))));
+    const removedKeys = new Set(revealedIds.filter((id) => !liveIds.has(id)).map(revealKey));
     if (removedKeys.size > 0) {
       setSelectedCardKeys?.((prev) => {
         const remaining = new Set([...prev].filter((key) => !removedKeys.has(key)));
         return remaining.size === prev.size ? prev : remaining;
       });
     }
-  }, [reveal, cards, revealKey, setSelectedCardKeys]);
+  }, [revealedIds, cards, revealKey, setSelectedCardKeys]);
   const [cardMenu, setCardMenu] = useState<{ x: number; y: number; id: string; name: string } | null>(null);
   const closeCardMenu = useCallback(() => setCardMenu(null), []);
   useEffect(() => {
