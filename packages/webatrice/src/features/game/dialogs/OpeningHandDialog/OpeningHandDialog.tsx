@@ -84,6 +84,9 @@ export default function OpeningHandDialog() {
   const [discardMulligans, setDiscardMulligans] = useState(0);
   const [selected, setSelected] = useState<ReadonlySet<string>>(EMPTY_SELECTION);
   const panelRef = useRef<HTMLDivElement>(null);
+  const seatKey = `${gameId}:${localPlayerId}`;
+  const seatKeyRef = useRef(seatKey);
+  seatKeyRef.current = seatKey;
   const signature = useMemo(() => handSignature(cards.map((card) => card.id)), [cards]);
 
   const started = game?.started ?? false;
@@ -93,7 +96,7 @@ export default function OpeningHandDialog() {
     setDiscardRequired(null);
     setDiscardMulligans(0);
     setSelected(EMPTY_SELECTION);
-  }, [gameId]);
+  }, [gameId, localPlayerId]);
   useEffect(() => {
     if (!started) {
       setKept(false);
@@ -139,10 +142,16 @@ export default function OpeningHandDialog() {
   const keep = () => {
     // Closing without a settled hand (none drawn, a new one on its way, or cards still to put back) keeps nothing yet.
     if (view === 'choose' && !waiting && !discarding) {
+      const sentFor = seatKey;
       webClient.request.game.keepHand(gameId, {
         // A server older than the command: the keep shows in the player's first action, as before.
         onResponseCode: { [Response_ResponseCode.RespInvalidCommand]: () => {} },
-        onError: (code, _raw, failure) => reportFailure(failure, code),
+        onError: (code, _raw, failure) => {
+          reportFailure(failure, code);
+          if (seatKeyRef.current === sentFor) {
+            setKept(false);
+          }
+        },
       });
     }
     setDiscardRequired(null);

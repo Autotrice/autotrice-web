@@ -296,6 +296,14 @@ describe('Game commands — delegate to WebClient.instance.protobuf.sendGameComm
     );
   });
 
+  it('mulligan forwards command options when given', () => {
+    const onError = vi.fn();
+    mulligan(gameId, { number: 7 }, { onError });
+    expect(WebClient.instance.protobuf.sendGameCommand).toHaveBeenCalledWith(
+      gameId, Command_Mulligan_ext, expect.objectContaining({ number: 7 }), { onError }
+    );
+  });
+
   it('nextTurn sends Command_NextTurn with empty object', () => {
     nextTurn(gameId);
     expect(WebClient.instance.protobuf.sendGameCommand).toHaveBeenCalledWith(

@@ -27,6 +27,9 @@ interface FixtureOptions {
   turnNumber?: number;
   /** The local player's `kept_opening_hand`; left out, the server sends none. */
   serverKept?: boolean;
+  /** The second seat's `kept_opening_hand`; left out, the server sends none. */
+  otherServerKept?: boolean;
+  otherHand?: ServerInfo_Card[];
 }
 
 function fixtureState({
@@ -37,12 +40,14 @@ function fixtureState({
   rollOff,
   turnNumber = 1,
   serverKept,
+  otherServerKept,
+  otherHand,
 }: FixtureOptions = {}) {
   const state = buildSeatGameState({
     localPlayerId: 1,
     seats: [
       { playerId: 1, name: 'Alice', hand },
-      { playerId: 2, name: 'Bob', handCount: 7 },
+      { playerId: 2, name: 'Bob', ...(otherHand ? { hand: otherHand } : { handCount: 7 }) },
     ],
     started,
     spectator,
@@ -57,6 +62,9 @@ function fixtureState({
   game.turnNumber = turnNumber;
   if (serverKept !== undefined) {
     game.players[1]!.properties.keptOpeningHand = serverKept;
+  }
+  if (otherServerKept !== undefined) {
+    game.players[2]!.properties.keptOpeningHand = otherServerKept;
   }
   return state;
 }
@@ -199,8 +207,61 @@ describe('OpeningHandDialog', () => {
     const options = vi.mocked(game.keepHand).mock.calls[0]![1]!;
     act(() => options.onResponseCode![Response_ResponseCode.RespInvalidCommand]!({} as never));
     expect(screen.queryByTestId('toast')).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     act(() => options.onError!(Response_ResponseCode.RespContextError, {} as never));
     expect(screen.getByTestId('toast')).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('keeps nothing when it is closed while waiting for a mulligan hand', () => {
+    const { game } = renderDialog();
+    fireEvent.click(screen.getByRole('button', { name: 'Free mulligan' }));
+    expect(screen.getByTestId('opening-hand-waiting')).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(game.keepHand).not.toHaveBeenCalled();
+  });
+
+  it('reopens with fresh state when switching to another seat (test player)', () => {
+    const { store, game } = renderDialog({
+      serverKept: false,
+      otherServerKept: false,
+      otherHand: [makeCard({ id: 200, name: 'Swamp' })],
+    });
+    fireEvent.click(discardMulligan(1));
+    deliverNewHand(store, 99);
+    expect(screen.getByText('0 of 1 chosen')).toBeInTheDocument();
+
+    act(() => {
+      store.dispatch(games.Actions.actingPlayerChanged({ gameId: 1, playerId: 2 }));
+    });
+    expect(screen.getByRole('dialog', { name: 'Opening hand' })).toBeInTheDocument();
+    expect(screen.getByText('Swamp')).toBeInTheDocument();
+    expect(screen.queryByText('0 of 1 chosen')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Keep hand' })).toBeEnabled();
+    expect(game.keepHand).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Keep hand' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(game.keepHand).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      store.dispatch(games.Actions.actingPlayerChanged({ gameId: 1, playerId: undefined }));
+    });
+    expect(screen.getByRole('dialog', { name: 'Opening hand' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Keep hand' })).toBeEnabled();
+  });
+
+  it('does not reopen when a late keep error arrives after switching seats', () => {
+    const { store, game } = renderDialog({ serverKept: false, otherServerKept: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Keep hand' }));
+    const options = vi.mocked(game.keepHand).mock.calls[0]![1]!;
+    act(() => {
+      store.dispatch(games.Actions.actingPlayerChanged({ gameId: 1, playerId: 2 }));
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    act(() => options.onError!(Response_ResponseCode.RespContextError, {} as never));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('keeps nothing when it is closed before a hand is drawn', () => {
