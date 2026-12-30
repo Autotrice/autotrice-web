@@ -1,5 +1,6 @@
 import { ZoneName, type ZoneNameValue } from '@autotrice/sockatrice';
 import type { WebClient } from '@autotrice/sockatrice';
+import { Command_MoveCard_Intent } from '@autotrice/sockatrice/generated';
 import {
   placementForCard,
   isLandFrontFace,
@@ -8,6 +9,7 @@ import {
   STACK_TABLE_ROW,
 } from '../components/battlefield/Battlefield/cardPlacement';
 import { readCardPlacement } from '../components/battlefield/Battlefield/readCardPlacement';
+import { COMMAND_ZONE } from '../components/ui/GameBoardCell/useCommanderCommands';
 import { applyInvertY } from '../components/battlefield/Battlefield/gridMath';
 
 const TABLEROW_LAND = 0;
@@ -68,6 +70,8 @@ export async function playCardViaTableRow({
     x: -1,
     y: wireY,
     isReversed: false,
+    // Played from the command zone, a commander is cast even when it skips the stack: its tax goes up.
+    ...(sourceZone === COMMAND_ZONE && { intent: Command_MoveCard_Intent.CAST }),
   }, judgeTargetId);
   return ZoneName.TABLE;
 }

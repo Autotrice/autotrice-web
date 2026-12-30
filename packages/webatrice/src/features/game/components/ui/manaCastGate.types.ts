@@ -22,7 +22,8 @@ export interface FacePlay {
   asSpell?: boolean;
 }
 
-export type GateCommitFn = (callbacks?: MoveCommitCallbacks, play?: FacePlay) => void;
+/** `cast`: the gate priced the play as a spell (paid, free or cast without paying), wherever it was aimed. */
+export type GateCommitFn = (callbacks?: MoveCommitCallbacks, play?: FacePlay, cast?: boolean) => void;
 
 export interface GateCardPlayArgs {
   startPlayerId: number;

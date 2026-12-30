@@ -26,6 +26,8 @@ export interface BuildHandOrZoneCardMenuArgs {
   onPlayFaceDown: () => void;
   /** "Cast Face Down (Morph/Disguise)" — moves the card from hand to stack face down so server {3} pricing runs. */
   onCastFaceDown?: () => void;
+  /** Foretell and Plot for a card in hand, taking the companion for one in the sideboard. */
+  specialActionItems?: ContextMenuItem[];
   playFlipsideItem?: ContextMenuItem;
   /** One play entry per castable face (modal DFC, adventure, split); replaces the flipside entry. */
   playFaceItems?: ContextMenuItem[];
@@ -86,6 +88,7 @@ export function buildHandOrZoneCardMenu(args: BuildHandOrZoneCardMenuArgs): Cont
       ? [{ label: args.t('CardMenu.castFaceDown'), ...lockProps, onClick: args.onCastFaceDown }]
       : []),
     ...(inHand && args.playFaceItems ? args.playFaceItems.map(lockItem) : []),
+    ...(args.specialActionItems ?? []).map(lockItem),
     ...(inHand && args.playFlipsideItem ? [lockItem(args.playFlipsideItem)] : []),
     {
       label: args.t('CardMenu.revealTo'),

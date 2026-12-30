@@ -1,10 +1,12 @@
 
 import { ZoneName, type ZoneNameValue } from '@autotrice/sockatrice';
+import { Command_MoveCard_Intent } from '@autotrice/sockatrice/generated';
 import type { TFunction } from 'i18next';
 
 import type { LookupCardFace } from '../../../../../services/cards/catalog/types';
 import type { SeatCardMenuState } from '../../../hooks/dialogs/gameDialogs.types';
 import type { SeatSelection } from '../../../hooks/useSeatSelection';
+import { specialActionItem, type SpecialAction, type SpecialActionOffer } from '../../../utils/specialActions';
 import { makeCardKey, parseCardKey } from '../../../utils/CardRegistry/CardRegistryContext';
 import {
   resolveCardTableRow,
@@ -175,6 +177,8 @@ export interface HandOrZoneCardMenuDeps {
   playFlipsideItem?: (card: { id: number; name: string; scryfallId: string }) => ContextMenuItem | undefined;
   /** Faces a card in hand can be cast as (empty for one-face cards); drives the per-face play entries. */
   castFaces?: (cardName: string) => readonly { name: string; typeLine?: string; pt?: string }[];
+  /** Whether a special action is shown for this card, and whether it can be used now. */
+  specialAction?: (action: SpecialAction, cardName: string) => SpecialActionOffer;
   close: () => void;
 }
 
@@ -283,6 +287,35 @@ export function resolveHandOrZoneCardMenu(deps: HandOrZoneCardMenuDeps): SeatCar
     })
     : undefined;
 
+  // Each card is its own action: it is paid for, and refused, on its own.
+  const specialAction = (
+    action: SpecialAction,
+    cards: readonly PlayerCardViewModel[],
+    to: SeatMoveDestination,
+  ): ContextMenuItem[] => {
+    const offer = deps.specialAction?.(action, cardName) ?? 'hidden';
+    return specialActionItem(deps.t, action, offer, run(() => {
+      if (deps.targetingLocked) {
+        return;
+      }
+      const able = cards.filter((c) => deps.specialAction?.(action, c.name) === 'ready');
+      for (const c of able.sort((a, b) => Number(b.id) - Number(a.id))) {
+        const id = Number(c.id);
+        deps.moveCards?.(zone, [action === 'foretell' ? { id, faceDown: true } : id], to);
+      }
+    }));
+  };
+  let specialActionItems: ContextMenuItem[] = [];
+  if (!zoneView) {
+    specialActionItems = [
+      ...specialAction('plot', targets, { zone: ZoneName.EXILE, intent: Command_MoveCard_Intent.PLOT }),
+      ...specialAction('foretell', targets, { zone: ZoneName.EXILE, intent: Command_MoveCard_Intent.FORETELL }),
+    ];
+  } else if (zone === ZoneName.SIDEBOARD && clickedCard) {
+    specialActionItems = specialAction(
+      'companion', [clickedCard], { zone: ZoneName.HAND, intent: Command_MoveCard_Intent.COMPANION });
+  }
+
   const items = buildHandOrZoneCardMenu({
     t: deps.t,
     menuShortcut: deps.menuShortcut,
@@ -294,6 +327,7 @@ export function resolveHandOrZoneCardMenu(deps: HandOrZoneCardMenuDeps): SeatCar
     onPlay: play(false),
     onPlayFaceDown: play(true),
     onCastFaceDown: castFaceDown,
+    specialActionItems,
     playFlipsideItem: playFaceItems.length > 0 ? undefined : playFlipsideItem,
     playFaceItems,
     onReveal: (targetPlayerId) => run(() => {

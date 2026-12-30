@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ZoneName } from '@autotrice/sockatrice';
+import { Command_MoveCard_Intent } from '@autotrice/sockatrice/generated';
 
 import type { PlayerZoneCommands } from '../components/ui/PlayerBoard/playerBoard.types';
 import { isFilterEmpty, matchCard, parseCardFilter, type CardFilter, type FilterableCard } from '../utils/cardFilter';
@@ -17,6 +18,9 @@ export interface UseMoveTopUntilOptions {
   describeCard: (name: string) => FilterableCard;
   moveCards: PlayerZoneCommands['moveCards'] | undefined;
 }
+
+/** The cards are revealed on the stack, not cast. */
+const REVEALED = { zone: ZoneName.STACK, index: 'end', intent: Command_MoveCard_Intent.NONE } as const;
 
 interface LoopState {
   filter: CardFilter;
@@ -70,7 +74,7 @@ export function useMoveTopUntil({
       setLoop(null);
       return;
     }
-    moveCards(ZoneName.DECK, [0], { zone: ZoneName.STACK, index: 'end' });
+    moveCards(ZoneName.DECK, [0], REVEALED);
     if (isMatch) {
       setLoop({ ...loop, remainingHits: remaining });
     }
@@ -88,7 +92,7 @@ export function useMoveTopUntil({
       }
       seenStackIdsRef.current = new Set(stackCards.map((c) => c.id));
       setLoop({ filter: parsed, remainingHits: hits, autoPlay });
-      moveCards(ZoneName.DECK, [0], { zone: ZoneName.STACK, index: 'end' });
+      moveCards(ZoneName.DECK, [0], REVEALED);
     },
     [],
   );
