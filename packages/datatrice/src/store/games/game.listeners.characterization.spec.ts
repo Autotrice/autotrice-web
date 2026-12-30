@@ -264,6 +264,7 @@ describe('game listeners: registration', () => {
       'games/clearStore',
       'games/counterSet',
       'games/gameClosed',
+      'games/gameJoined',
       'games/gameLeft',
       'games/gameStateChanged',
       'games/kicked',

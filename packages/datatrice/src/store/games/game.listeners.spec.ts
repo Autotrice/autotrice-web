@@ -8,6 +8,7 @@ import {
 } from '@reduxjs/toolkit';
 import {
   Event_CreateArrowSchema,
+  Event_GameJoinedSchema,
   Event_GameStateChangedSchema,
   Event_MoveCardSchema,
   Event_SetCounterSchema,
@@ -216,6 +217,7 @@ describe('optimistic ops across games and sessions', () => {
     ['gameLeft', () => Actions.gameLeft({ gameId: 1 })],
     ['gameClosed', () => Actions.gameClosed({ gameId: 1 })],
     ['kicked', () => Actions.kicked({ gameId: 1 })],
+    ['gameJoined', () => Actions.gameJoined({ data: create(Event_GameJoinedSchema, { gameInfo: { gameId: 1 }, resuming: true }) })],
   ])('drops the game\'s pending ops on %s, leaving other games\' ops', (_name, leave) => {
     beginOptimistic(moveOpKey(1, 1, 10), () => {});
     beginOptimistic(moveOpKey(2, 1, 10), () => {});
