@@ -26,6 +26,9 @@ const STATUS_OK = 0;
 const STATUS_NO_TARGETS = 2;
 const MODAL_DIALOG = '.MuiDialog-root';
 
+const isModalDialog = (node: Node) =>
+  node instanceof Element && (node.matches(MODAL_DIALOG) || node.querySelector(MODAL_DIALOG) != null);
+
 export interface UseAutoTargetOnCastArgs {
   gameId: number | undefined;
   pendingTarget: PendingTargetPicker;
@@ -277,12 +280,14 @@ export function useAutoTargetOnCast({ gameId, pendingTarget, dragActive, readOnl
     if (!ownPick) {
       return undefined;
     }
-    const observer = new MutationObserver(() => {
-      if (document.querySelector(MODAL_DIALOG)) {
+    // MUI portals every dialog straight into <body>, so only <body>'s own children are watched: changes deeper in
+    // the page (hovers, tooltips' contents, timers, chat rows) never wake this, and no query runs over the document.
+    const observer = new MutationObserver((records) => {
+      if (records.some((record) => Array.from(record.addedNodes).some(isModalDialog))) {
         pendingRef.current.cancel();
       }
     });
-    observer.observe(document.body, { childList: true, subtree: true });
+    observer.observe(document.body, { childList: true });
     return () => observer.disconnect();
   }, [ownPick]);
 }
