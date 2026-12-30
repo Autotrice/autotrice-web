@@ -57,7 +57,6 @@ import { deriveCommanderColorIdentity, type LandManaContext } from '../SeatCard/
 import { useClientRuleGate } from '../SeatCard/clientCardRules';
 import { supportsCardSupportQuery } from '../../CardPreviewPane/CardSupportBadge';
 import { useCardSupportQuery } from '../GameBoardCell/useCardSupportCommands';
-import { useServerManaSources } from './useServerManaSources';
 import { resolveLandRampSpellSpec } from '../SeatCard/landSearchRules';
 import { useLandTapMana, type ServerManaCommands } from './useLandTapMana';
 import { useGameId } from '../GameIdContext';
@@ -207,7 +206,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
   );
   const canQueryCardSupport = supportsCardSupportQuery(rulesCapabilities);
   // One gate for name-keyed client rules: quiet when automation is off or the server covers the card.
-  useClientRuleGate(gameId, automateCardEffects, queryCardSupport, canQueryCardSupport);
+  useClientRuleGate(gameId, automateCardEffects, queryCardSupport, canQueryCardSupport, isSelf);
   const onTapAbilityFailed = useCallback(
     (cardName: string) => {
       pushToast(t('CardMenu.activateFailed', { card: cardName }), {
@@ -233,12 +232,6 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     activateAbilityCommands,
     onActivateFailed: onTapAbilityFailed,
   });
-  const serverManaSources = useServerManaSources(
-    gameId,
-    isSelf && automateCardEffects && !readOnly && canQueryCardSupport,
-    queryCardSupport,
-    landManaContext,
-  );
   const manaStepKey = useAppSelector((state) => {
     const game = gameId != null ? games.Selectors.getGame(state, gameId) : undefined;
     return `${game?.turnNumber ?? ''}:${game?.activePlayerId ?? ''}:${game?.activePhase ?? ''}`;
@@ -276,7 +269,6 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     landManaContext,
     onSay,
     serverMana,
-    serverManaSources,
     stepKey: manaStepKey,
     battlefield: zones.battlefield.cards,
   });

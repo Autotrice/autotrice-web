@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { GameCommands } from '@autotrice/sockatrice';
 import { usePreference } from '@app/hooks';
 import { isOwnBoardCard } from '../../../utils/boardCardKey';
+import { cardMetaFor } from '../../battlefield/Battlefield/tokenScriptMeta';
 import { shownFaceName } from '../../context-menus/CardContextMenu/castFaces';
 import {
   resolveLandTapSideEffect,
@@ -220,11 +221,6 @@ export interface UseLandTapManaArgs {
   /** Present only for the local player in a game with automated card effects. */
   serverMana?: ServerManaCommands | null;
   /**
-   * Cards the client has no text for that the server says make mana (Treasure Token; cockatrice-commander#1199),
-   * by name, with the key of the granted ability ('' for a printed one).
-   */
-  serverManaSources?: ReadonlyMap<string, string>;
-  /**
    * Changes whenever the turn, the active player or the phase changes (a mana pool empties between steps). The undo
    * record goes with it.
    */
@@ -241,7 +237,6 @@ export function useLandTapMana({
   landManaContext,
   onSay,
   serverMana,
-  serverManaSources,
   stepKey,
   battlefield,
 }: UseLandTapManaArgs) {
@@ -356,7 +351,7 @@ export function useLandTapMana({
         if (card.faceDown) {
           continue;
         }
-        const meta = landManaContext.cardMetaByName.get(card.name);
+        const meta = cardMetaFor(card, landManaContext.cardMetaByName);
         const sideEffect = resolveLandTapSideEffect(shownFaceName(card), meta);
         if (sideEffect?.lifeLossOn === 'any' && sideEffect.lifeLossAmount) {
           totalLifeLoss += sideEffect.lifeLossAmount;
@@ -583,7 +578,7 @@ export function useLandTapMana({
             case 'done': {
               setLastServerMana({ cardId: card.id, cardName: card.name });
               // The server adds bonus mana from Auras itself, or answers 'unsupported' when it can't read one.
-              const meta = landManaContextRef.current.cardMetaByName.get(card.name);
+              const meta = cardMetaFor(card, landManaContextRef.current.cardMetaByName);
               const restriction = resolveManaRestrictionNote(card, meta) ?? undefined;
               if (restriction || result.restrictionNotTracked) {
                 // The counters cannot carry a restriction: keep the card's clause (and the server's
@@ -676,7 +671,7 @@ export function useLandTapMana({
               if (options.length === 0) {
                 server.tapByHand([Number(card.id)]);
                 // Production the client cannot model gets no guessed wheel; the server decides it.
-                const meta = landManaContextRef.current.cardMetaByName.get(card.name);
+                const meta = cardMetaFor(card, landManaContextRef.current.cardMetaByName);
                 if (!hasUnmodelledTapMana(card, meta, landManaContextRef.current)) {
                   tapByClientRef.current([card], pick ? new Map([[card.id, pick]]) : undefined, batch);
                 }
@@ -685,7 +680,7 @@ export function useLandTapMana({
               const optionDetails = detailByColor.size > 0
                 ? options.map((color) => detailByColor.get(color)!)
                 : undefined;
-              const meta = landManaContextRef.current.cardMetaByName.get(card.name);
+              const meta = cardMetaFor(card, landManaContextRef.current.cardMetaByName);
               const restriction = resolveManaRestrictionNote(card, meta) ?? undefined;
               // The server does not say whether the mana may be split; the card text does.
               const combination = resolveTapManaProduction(card, meta, landManaContextRef.current)?.combination === true;
@@ -776,7 +771,7 @@ export function useLandTapMana({
   /** Whether a tap of this card goes to the server first (games with automated card effects). */
   const routesToServer = useCallback(
     (card: BattlefieldCardViewModel): boolean => {
-      const meta = landManaContext.cardMetaByName.get(card.name);
+      const meta = cardMetaFor(card, landManaContext.cardMetaByName);
       const entries = resolveTapManaEntries(card, meta, landManaContext);
       // Variable-counter mana stays on the client: the X picker must run, and the server has no X
       // input for it (it would otherwise take all the counters).
@@ -792,11 +787,9 @@ export function useLandTapMana({
           // Treasure, Lotus Petal: the ability sacrifices the card itself (cockatrice-commander#1199).
           || hasSelfSacrificeManaAbility(card, meta)
           // Signets, Cabal Coffers: the ability's own mana cost is paid on the server (autotrice#4161).
-          || hasPaidTapManaAbility(card, meta)
-          // No text on the client, but the server's card support lists a mana ability.
-          || !!serverManaSources?.has(card.name));
+          || hasPaidTapManaAbility(card, meta));
     },
-    [landManaContext, serverManaSources],
+    [landManaContext],
   );
 
   const onTapCards = useCallback(
@@ -814,16 +807,16 @@ export function useLandTapMana({
       tapByClient(byHand);
       // Free sources first: a Forest tapped together with a Signet makes the mana that pays for the Signet.
       const onlyPaid = (card: BattlefieldCardViewModel) => {
-        const meta = landManaContext.cardMetaByName.get(card.name);
+        const meta = cardMetaFor(card, landManaContext.cardMetaByName);
         return hasPaidTapManaAbility(card, meta) && resolveTapManaEntries(card, meta, landManaContext).length === 0;
       };
       const paid = new Set(toServer.length > 1 ? toServer.filter(onlyPaid) : []);
       for (const card of [...toServer.filter((c) => !paid.has(c)), ...paid]) {
-        sendServerTap(serverMana, card, -1, undefined, undefined, serverManaSources?.get(card.name));
+        sendServerTap(serverMana, card, -1);
       }
       return toServer.map((card) => card.id);
     },
-    [serverMana, isSelf, payCostsAutomatically, tapByClient, routesToServer, sendServerTap, serverManaSources, landManaContext],
+    [serverMana, isSelf, payCostsAutomatically, tapByClient, routesToServer, sendServerTap, landManaContext],
   );
 
   /** Whether tapping this card asks the server for its mana, so the menu also offers a tap that makes none. */
@@ -846,10 +839,10 @@ export function useLandTapMana({
         tapByClient([card], new Map([[card.id, pick]]));
         return [];
       }
-      sendServerTap(serverMana, card, -1, undefined, undefined, serverManaSources?.get(card.name), undefined, pick);
+      sendServerTap(serverMana, card, -1, undefined, undefined, undefined, undefined, pick);
       return [card.id];
     },
-    [serverMana, isSelf, payCostsAutomatically, routesToServer, tapByClient, sendServerTap, serverManaSources],
+    [serverMana, isSelf, payCostsAutomatically, routesToServer, tapByClient, sendServerTap],
   );
 
   /**
@@ -870,20 +863,20 @@ export function useLandTapMana({
         -1,
         undefined,
         undefined,
-        serverManaSources?.get(card.name),
+        undefined,
         undefined,
         undefined,
         batch,
       );
       return [card.id];
     },
-    [serverMana, isSelf, payCostsAutomatically, routesToServer, tapByClient, sendServerTap, serverManaSources],
+    [serverMana, isSelf, payCostsAutomatically, routesToServer, tapByClient, sendServerTap],
   );
 
   // Read through a ref so the callback keeps one identity: the ability pop-out registers a radial source keyed on it,
-  // and this hook's inputs (the server commands, the mana sources) change on unrelated renders of a big board.
-  const serverTapInputsRef = useRef({ serverMana, isSelf, payCostsAutomatically, serverManaSources });
-  serverTapInputsRef.current = { serverMana, isSelf, payCostsAutomatically, serverManaSources };
+  // and this hook's inputs (the server commands) change on unrelated renders of a big board.
+  const serverTapInputsRef = useRef({ serverMana, isSelf, payCostsAutomatically });
+  serverTapInputsRef.current = { serverMana, isSelf, payCostsAutomatically };
   /**
    * Taps one card for mana on the server whatever the client thinks it makes: the ability pop-out's chip for a mana
    * ability with a sacrifice cost (Ashnod's Altar). Sent as `onTapCards` sends it (ability -1) unless `abilityKey`
@@ -892,11 +885,11 @@ export function useLandTapMana({
    * for this seat (automation or payment off), and nothing is sent.
    */
   const tapServerMana = useCallback((card: BattlefieldCardViewModel, abilityKey?: string): boolean => {
-    const { serverMana: server, isSelf: self, payCostsAutomatically: pay, serverManaSources: sources } = serverTapInputsRef.current;
+    const { serverMana: server, isSelf: self, payCostsAutomatically: pay } = serverTapInputsRef.current;
     if (!server || !self || !pay || card.faceDown || !Number.isFinite(Number(card.id))) {
       return false;
     }
-    sendServerTapRef.current(server, card, -1, undefined, undefined, abilityKey || sources?.get(card.name));
+    sendServerTapRef.current(server, card, -1, undefined, undefined, abilityKey);
     return true;
   }, []);
 
