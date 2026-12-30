@@ -1,5 +1,7 @@
 import { render, screen } from '@testing-library/react';
 
+import { connectedState, renderWithProviders } from '../../../__test-utils__';
+
 import { AppVersionControl, BuildCommitControl, RecentCommitsControl } from './AboutControls';
 
 const buildInfo = vi.hoisted(() => ({ current: null as unknown }));
@@ -9,8 +11,12 @@ vi.mock('@app/hooks', async (importOriginal) => ({
   useBuildInfo: () => buildInfo.current,
 }));
 
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en_US' } }),
+vi.mock('react-i18next', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react-i18next')>()),
+  useTranslation: () => ({
+    t: (key: string, args?: { version?: string }) => [key, args?.version].filter(Boolean).join(' '),
+    i18n: { language: 'en_US' },
+  }),
 }));
 
 const SHA = 'adfdc6a5d46f6f967474408318511f2ef5fb0664';
@@ -20,22 +26,48 @@ describe('About controls', () => {
     buildInfo.current = {
       commit: SHA, version: '1.4.0', channel: 'prod', codename: 'Azurite', releaseTag: '@autotrice/web@1.4.0-beta.12',
     };
-    render(<AppVersionControl id="v" labelId="v-label" disabled={false} />);
+    renderWithProviders(<AppVersionControl id="v" labelId="v-label" disabled={false} />);
     expect(screen.getByText('v1.4.0 (Azurite)')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /SettingsAbout\.version\.releaseNotes/ }))
       .toHaveAttribute('href', 'https://github.com/Autotrice/autotrice-web/releases/tag/%40autotrice%2Fweb%401.4.0-beta.12');
   });
 
+  const connectedTo = (version: string, codename: string) => ({ preloadedState: {
+    ...connectedState,
+    server: { ...connectedState.server!, info: { ...connectedState.server!.info, version, codename } },
+  } });
+
+  test('names the web and server releases together', () => {
+    buildInfo.current = { commit: SHA, version: '5.6.0', channel: 'prod', codename: 'Agate', releaseTag: null };
+    renderWithProviders(<AppVersionControl id="v" labelId="v-label" disabled={false} />, connectedTo('3.2.0 (2026-12-25)', 'Acacia'));
+    expect(screen.getByText('v5.6.0 (Agate - Acacia)')).toBeInTheDocument();
+    expect(screen.getByText('SettingsAbout.version.server 3.2.0 (2026-12-25)')).toBeInTheDocument();
+  });
+
+  test('keeps the mineral alone on a server without a release name', () => {
+    buildInfo.current = { commit: SHA, version: '5.6.0', channel: 'prod', codename: 'Agate', releaseTag: null };
+    renderWithProviders(<AppVersionControl id="v" labelId="v-label" disabled={false} />, connectedTo('3.2.0-abc1234 (2026-12-25)', ''));
+    expect(screen.getByText('v5.6.0 (Agate)')).toBeInTheDocument();
+    expect(screen.getByText('SettingsAbout.version.server 3.2.0-abc1234 (2026-12-25)')).toBeInTheDocument();
+  });
+
+  test('names the server on its own line when this build has no mineral', () => {
+    buildInfo.current = { commit: SHA, version: '5.7.0-dev.3', channel: 'dev', codename: null, releaseTag: null };
+    renderWithProviders(<AppVersionControl id="v" labelId="v-label" disabled={false} />, connectedTo('3.2.0 (2026-12-25)', 'Acacia'));
+    expect(screen.getByText('v5.7.0-dev.3')).toBeInTheDocument();
+    expect(screen.getByText('SettingsAbout.version.server 3.2.0 (2026-12-25) (Acacia)')).toBeInTheDocument();
+  });
+
   test('a dev build has no release notes link', () => {
     buildInfo.current = { commit: SHA, version: '1.4.0-dev.3', channel: 'dev', codename: null, releaseTag: null };
-    render(<AppVersionControl id="v" labelId="v-label" disabled={false} />);
+    renderWithProviders(<AppVersionControl id="v" labelId="v-label" disabled={false} />);
     expect(screen.getByText('v1.4.0-dev.3')).toBeInTheDocument();
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 
   test('calls an unversioned build a development build', () => {
     buildInfo.current = { commit: SHA, version: null, channel: null, codename: null, releaseTag: null };
-    render(<AppVersionControl id="v" labelId="v-label" disabled={false} />);
+    renderWithProviders(<AppVersionControl id="v" labelId="v-label" disabled={false} />);
     expect(screen.getByText('SettingsAbout.version.none')).toBeInTheDocument();
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });

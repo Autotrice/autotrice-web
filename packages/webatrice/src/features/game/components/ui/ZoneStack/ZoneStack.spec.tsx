@@ -1,7 +1,10 @@
 import { act, fireEvent, screen } from '@testing-library/react';
+import { create } from '@bufbuild/protobuf';
 import { makeCard } from '@autotrice/data/testing';
 import { ZoneName } from '@autotrice/sockatrice';
+import { ServerInfo_PlayPermission_Reason, ServerInfo_PlayStateSchema } from '@autotrice/sockatrice/generated';
 import { renderWithProviders, testI18n } from '../../../../../__test-utils__/renderWithProviders';
+import { setTargetingMode } from '../../../hooks/boardInteractionMode';
 import { createPendingPointerStore } from '../../../hooks/pendingPointerStore';
 import type { PendingTargetPicker } from '../../../hooks/usePendingTarget';
 import { makeCardKey } from '../../../utils/CardRegistry/CardRegistryContext';
@@ -239,5 +242,86 @@ describe('ZoneStack', () => {
     );
     expect(pileEl('Graveyard')).not.toHaveAttribute('data-valid-target-zone');
     expect(pileEl('Graveyard').querySelector('[data-target-count]')).toBeNull();
+  });
+
+  describe('castable pile highlight', () => {
+    const CASTABLE_SPEC: SeatGameSpec = {
+      localPlayerId: 1,
+      seats: [
+        {
+          playerId: 1,
+          deckCount: 40,
+          grave: [makeCard({ id: 40, name: 'Faithless Looting' }), makeCard({ id: 41, name: 'Opt' })],
+          exile: [makeCard({ id: 50, name: 'Bonecrusher Giant' })],
+        },
+        { playerId: 2, deckCount: 33, grave: [makeCard({ id: 60, name: 'Shock' })], exile: [] },
+      ],
+    };
+    type MutateState = NonNullable<NonNullable<Parameters<typeof renderSeatCell>[2]>['mutateState']>;
+    const withPlayState = (permissions: Array<Record<string, unknown>>): MutateState => (state) => {
+      const player = state.games?.games?.[1]?.players[1];
+      player!.properties.playState = create(ServerInfo_PlayStateSchema, { permissions: permissions as never });
+    };
+    const grant = (zone: string, cardId: number, reason?: ServerInfo_PlayPermission_Reason) =>
+      ({ cardPlayerId: 1, zone, cardId, ...(reason ? { reason } : {}) });
+
+    it('highlights only the local piles that hold a castable card', () => {
+      const view = renderSeatCell(CASTABLE_SPEC, 1, {
+        mutateState: withPlayState([
+          grant('rfg', 50, ServerInfo_PlayPermission_Reason.ADVENTURE),
+          grant('grave', 40),
+          grant('grave', 41),
+        ]),
+      });
+      expect(pileEl('Exile')).toHaveAttribute('data-castable-count', '1');
+      expect(pileEl('Exile').className).toContain('ring-accent');
+      expect(pileEl('Exile').className).not.toContain('animate');
+      expect(pileEl('Graveyard')).toHaveAttribute('data-castable-count', '2');
+      expect(pileEl('Library')).not.toHaveAttribute('data-castable-count');
+      view.unmount();
+
+      renderSeatCell(CASTABLE_SPEC);
+      expect(pileEl('Exile')).not.toHaveAttribute('data-castable-count');
+      expect(pileEl('Graveyard')).not.toHaveAttribute('data-castable-count');
+    });
+
+    it('does not highlight another player\'s piles', () => {
+      renderSeatCell(CASTABLE_SPEC, 2, {
+        mutateState: withPlayState([grant('rfg', 50), grant('grave', 40)]),
+      });
+      expect(pileEl('Graveyard')).not.toHaveAttribute('data-castable-count');
+    });
+
+    it('opens the castable-only view when a highlighted pile is clicked, and the whole zone otherwise', () => {
+      const openZoneView = vi.fn();
+      renderSeatCell(CASTABLE_SPEC, 1, {
+        gameDialogs: { openZoneView },
+        mutateState: withPlayState([grant('rfg', 50, ServerInfo_PlayPermission_Reason.FORETELL)]),
+      });
+      fireEvent.click(pileEl('Exile'));
+      expect(openZoneView).toHaveBeenLastCalledWith({ playerId: 1, zoneName: ZoneName.EXILE, castableOnly: true });
+      fireEvent.click(pileEl('Graveyard'));
+      expect(openZoneView).toHaveBeenLastCalledWith({ playerId: 1, zoneName: ZoneName.GRAVE });
+    });
+
+    it.each([
+      ['Graveyard', ZoneName.GRAVE],
+      ['Exile', ZoneName.EXILE],
+    ] as const)('opens the whole %s while a target is being picked, and the castable cards again after', (pile, zoneName) => {
+      const openZoneView = vi.fn();
+      renderSeatCell(CASTABLE_SPEC, 1, {
+        gameDialogs: { openZoneView },
+        mutateState: withPlayState([grant('rfg', 50), grant('grave', 40)]),
+      });
+      try {
+        act(() => setTargetingMode(1, 'arrow'));
+        fireEvent.click(pileEl(pile));
+        expect(openZoneView).toHaveBeenLastCalledWith({ playerId: 1, zoneName });
+      } finally {
+        act(() => setTargetingMode(1, null));
+      }
+      fireEvent.click(pileEl(pile));
+      expect(openZoneView).toHaveBeenLastCalledWith({ playerId: 1, zoneName, castableOnly: true });
+    });
   });
 });

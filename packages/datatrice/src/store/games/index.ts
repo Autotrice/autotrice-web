@@ -1,7 +1,7 @@
 export { Types } from './game.types';
 export { gamesReducer } from './game.reducer';
 export { Actions } from './game.actions';
-export { Selectors, seatedPlayersOf } from './game.selectors';
+export { Selectors, seatedPlayersOf, viewedTurnControllerOf, type CastableZoneCard } from './game.selectors';
 export { registerGameListeners } from './game.listeners';
 export {
   beginOptimistic,
@@ -14,7 +14,7 @@ export {
 export { activeFaceAfterMove } from './cardMove';
 export { classifyLogTone, logTone } from './messageLog';
 export type { LogTone, LogSegment, LogSegmentKind, LogEntry, LogDescriptor, LogKind, LogParamsByKind, LogPlayer } from './messageLog';
-export type { AttachedChild } from './game.selectors';
+export type { AttachedChild, ExiledTuck } from './game.selectors';
 export * from './game.interfaces';
 export { DEFAULT_PLAYMAT_PARAMS, clampPlaymatParams, playmatFromParams } from './playmat';
 export type { Playmat, PlaymatParams } from './playmat';

@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from 'react';
 
 import { SEAT_WIRE_ZONE, type SeatSelectionZone } from '../../../hooks/useSeatSelection';
+import { boardCardKey } from '../../../utils/boardCardKey';
 import { useCardFocus, type CardFocusOptions } from '../SeatCard/useCardFocus';
 import type { PlayerCardViewModel } from './playerBoard.types';
 import { usePlayerSeatContext } from './PlayerSeatContext';
@@ -18,6 +19,7 @@ export function useSeatCardFocus<C extends PlayerCardViewModel>(zone: SeatSelect
   return useCardFocus<C>({
     zone: SEAT_WIRE_ZONE[zone],
     ownerOf: () => playerId,
+    keyOf: (card) => boardCardKey(card, playerId),
     selectedIds,
     onSelectIds,
     onActivate: (card, element) => activateCard(zone, card, element),

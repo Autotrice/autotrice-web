@@ -24,6 +24,7 @@ export const JUST_TAP = 'justTap';
 const SKIP_KEY = 's';
 const isSkipKey = (e: KeyboardEvent) => e.key.toLowerCase() === SKIP_KEY && !e.shiftKey;
 const COLOR = 'color:';
+const COLOR_ALL = 'colorAll:';
 const X = 'x:';
 const SPEND = 'spend:';
 const SACRIFICE = 'sacrifice:';
@@ -175,12 +176,21 @@ export function manaChoiceStep(choice: ManaChoiceRequest, remaining: number, t: 
     if (perMana && picks.length > 0) {
       options.push({ id: UNPICK, chip: true, label: t('ManaChoice.unpick'), icon: null });
     }
+    if (choice.sameAllColor) {
+      options.push({
+        id: `${COLOR_ALL}${choice.sameAllColor}`,
+        chip: true,
+        label: t('ManaChoice.sameColorForAll', { color: colorName(t, choice.sameAllColor) }),
+        icon: null,
+      });
+    }
   }
   return { options: [...options, ...skipChip(t, remaining)], caption, ...(captionExtra ? { captionExtra, captionExtraRows } : {}) };
 }
 
 export interface ManaChoiceHandlers {
   onChoose: (color: ManaColorCode) => void;
+  onChooseForAll: (color: ManaColorCode) => void;
   onUnpick: () => void;
   onChooseX: (value: number) => void;
   onChooseSacrifice: (cardId: number) => void;
@@ -256,6 +266,8 @@ export function manaChoiceDecision(
         handlers.onDismissAll();
       } else if (id === UNPICK) {
         handlers.onUnpick();
+      } else if (id.startsWith(COLOR_ALL)) {
+        handlers.onChooseForAll(id.slice(COLOR_ALL.length) as ManaColorCode);
       } else if (id.startsWith(COLOR)) {
         handlers.onChoose(id.slice(COLOR.length) as ManaColorCode);
       } else if (id.startsWith(X)) {

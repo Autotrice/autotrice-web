@@ -19,6 +19,10 @@ export interface PreviewCard {
   eotBuffs?: string;
   /** Keywords the server grants the permanent (server `granted_keywords`), e.g. ["Flying"]. */
   grantedKeywords?: string[];
+  /** Names of the players goading the permanent (server `goaded_by`). */
+  goadedBy?: readonly string[];
+  /** The permanent must attack if able (server `must_attack`). */
+  mustAttack?: boolean;
   /** Name of the card this permanent is a copy of (server `copy_of`). */
   copyOf?: string;
   /** The permanent is a token (server `destroy_on_zone_change`), so its art alone may not say so. */
@@ -71,6 +75,11 @@ export interface CardPreviewActions {
   openBigPreview: (card: PreviewCard, anchor?: PreviewAnchor) => void;
   closeBigPreview: () => void;
   showCardInfo: (card: PreviewCard) => void;
+  /**
+   * Space fixed chrome at the bottom of the viewport takes (such as the touch selection bar), so floating card
+   * pop-outs stay above it instead of covering its controls.
+   */
+  setBottomOverlayInset: (px: number) => void;
 }
 
 export interface CardInfoRequest {
@@ -85,6 +94,7 @@ export interface CardPreviewStore extends CardPreviewActions {
   getHoverZoom: () => HoverZoom | null;
   getCardInfoRequest: () => CardInfoRequest | null;
   consumeCardInfoRequest: (request: CardInfoRequest) => void;
+  getBottomOverlayInset: () => number;
 }
 
 export function createCardPreviewStore(): CardPreviewStore {
@@ -94,6 +104,7 @@ export function createCardPreviewStore(): CardPreviewStore {
   let bigAnchor: PreviewAnchor | null = null;
   let hoverZoom: HoverZoom | null = null;
   let infoRequest: CardInfoRequest | null = null;
+  let bottomOverlayInset = 0;
   const listeners = new Set<() => void>();
   const emit = () => listeners.forEach((l) => l());
 
@@ -109,6 +120,14 @@ export function createCardPreviewStore(): CardPreviewStore {
     getBigPreviewAnchor: () => bigAnchor,
     getHoverZoom: () => hoverZoom,
     getCardInfoRequest: () => infoRequest,
+    getBottomOverlayInset: () => bottomOverlayInset,
+    setBottomOverlayInset: (px) => {
+      const next = Number.isFinite(px) ? Math.max(0, Math.round(px)) : 0;
+      if (next !== bottomOverlayInset) {
+        bottomOverlayInset = next;
+        emit();
+      }
+    },
     setHoveredCard: (card, anchor) => {
       const zoom = card && anchor ? { card, anchor } : null;
       if (card !== hovered || zoom != null || hoverZoom != null) {
@@ -167,13 +186,20 @@ const NOOP_ACTIONS: CardPreviewActions = {
   openBigPreview: () => {},
   closeBigPreview: () => {},
   showCardInfo: () => {},
+  setBottomOverlayInset: () => {},
 };
 
 const noSubscription = () => () => {};
 const noCard = () => null;
+const zeroInset = () => 0;
 
 export function useCardPreviewActions(): CardPreviewActions {
   return useContext(CardPreviewContext) ?? NOOP_ACTIONS;
+}
+
+export function useBottomOverlayInset(): number {
+  const store = useContext(CardPreviewContext);
+  return useSyncExternalStore(store?.subscribe ?? noSubscription, store?.getBottomOverlayInset ?? zeroInset, zeroInset);
 }
 
 export function useCardPreview(): PreviewCard | null {

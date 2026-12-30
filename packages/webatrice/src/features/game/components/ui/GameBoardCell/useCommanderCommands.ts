@@ -1,11 +1,16 @@
 import { useMemo } from 'react';
+import { useStore } from 'react-redux';
 
-import type { Enriched } from '@autotrice/data';
+import { games, type Enriched } from '@autotrice/data';
 import { useWebClient } from '@autotrice/data/react';
 import { ZoneName } from '@autotrice/sockatrice';
 import type { Command_SetDesignation_Designation, MoveCardParams } from '@autotrice/sockatrice/generated';
 
+import type { RootState } from '@app/store';
+
+import { quickUndoTarget } from '../../UndoHistory/quickUndoTarget';
 import { useGameId } from '../GameIdContext';
+import { sendResolveOnce, type ResolveOffer } from './sendResolveOnce';
 
 // The command zone's wire name. Servatrice creates it only in Commander-rules games, so it
 // is not one of the protocol's built-in ZoneName values.
@@ -52,17 +57,29 @@ export function useCommanderCommands(localPlayerId: number | undefined): Command
 export function useUndoResolveCommand(): (() => void) | undefined {
   const gameId = useGameId();
   const webClient = useWebClient();
+  const store = useStore<RootState>();
   return useMemo(() => {
     if (gameId == null) {
       return undefined;
     }
-    return () => webClient.request.game.undoResolve(gameId);
-  }, [gameId, webClient]);
+    return () => {
+      const { toRecordId } = quickUndoTarget(games.Selectors.getResolveHistory(store.getState(), gameId));
+      // A plain undo sends no record id, as before.
+      if (toRecordId === undefined) {
+        webClient.request.game.undoResolve(gameId);
+      } else {
+        webClient.request.game.undoResolve(gameId, toRecordId);
+      }
+    };
+  }, [gameId, webClient, store]);
 }
 
 export interface SharedStackCommands {
-  /** count: absent or 1 resolves one member of a grouped trigger offer, 0 resolves all, N resolves up to N. */
-  resolveCard: (cardId: number, count?: number) => void;
+  /**
+   * count: absent or 1 resolves one member of a grouped trigger offer, 0 resolves all, N resolves up to N.
+   * A repeat of a request the server has not answered yet is ignored.
+   */
+  resolveCard: (cardId: number, count?: number, offer?: ResolveOffer) => void;
   /** Takes the other offers of the same trigger into this token's group instead of resolving it. */
   mergeOffers: (cardId: number) => void;
   moveCard: (params: MoveCardParams, judgeTargetId?: number) => void;
@@ -76,8 +93,7 @@ export function useStackCommands(): SharedStackCommands | undefined {
       return undefined;
     }
     return {
-      resolveCard: (cardId, count) =>
-        webClient.request.game.resolveCard(gameId, count == null ? { cardId } : { cardId, count }),
+      resolveCard: (cardId, count, offer) => sendResolveOnce(webClient.request.game, gameId, cardId, count, offer),
       mergeOffers: (cardId) => webClient.request.game.resolveCard(gameId, { cardId, merge: true }),
       moveCard: (params, judgeTargetId) => webClient.request.game.moveCard(gameId, params, judgeTargetId),
     };

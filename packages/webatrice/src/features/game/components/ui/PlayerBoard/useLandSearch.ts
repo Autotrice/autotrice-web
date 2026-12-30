@@ -3,6 +3,7 @@ import { ZoneName } from '@autotrice/sockatrice';
 
 import { isAdventureSpellFace, metaForFace } from '../../context-menus/CardContextMenu/castFaces';
 import { tableRowToGridY } from '../../battlefield/Battlefield/cardPlacement';
+import { isResolveLocked } from '../SharedStack/resolveLock';
 import type { QueryCardSupportFn } from '../GameBoardCell/useCardSupportCommands';
 import { isCardSupportedByServer } from '../SeatCard/clientCardRules';
 import {
@@ -247,12 +248,13 @@ export function useLandSearch({
         stackCard.name,
         metaForFace(cardMetaByName.get(stackCard.name), stackCard.activeFace, stackCard.name),
       );
-      if (!spec) {
+      // Searching for a ramp spell is how it resolves.
+      if (!spec || isResolveLocked(gameId)) {
         return;
       }
       startLandSearch(spec, stackCard.id, replaceActive);
     },
-    [cardMetaByName, startLandSearch],
+    [cardMetaByName, gameId, startLandSearch],
   );
 
   const finishSearchCleanup = useCallback(

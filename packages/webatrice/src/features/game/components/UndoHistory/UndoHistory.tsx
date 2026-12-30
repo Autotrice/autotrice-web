@@ -9,7 +9,7 @@ import { cx, phaseLabel } from '@app/utils';
 import { useLocalIdentity } from '../../hooks/useLocalIdentity';
 import { useUndoHistoryCommands } from '../ui/GameBoardCell/useUndoHistoryCommands';
 import { useGameId } from '../ui/GameIdContext';
-import { useGameReadOnly } from '../ui/GameReadOnlyContext';
+import { useGameActionsLocked } from '../ui/GameReadOnlyContext';
 import { GAME_FOCUS_RING } from '../ui/focusRing';
 import {
   entryCardName,
@@ -43,7 +43,7 @@ type TFn = ReturnType<typeof useTranslation>['t'];
  */
 export function useUndoHistoryAvailable(): boolean {
   const gameId = useGameId();
-  const readOnly = useGameReadOnly();
+  const readOnly = useGameActionsLocked();
   const { isSpectator } = useLocalIdentity();
   const automate = useAppSelector((state) =>
     gameId != null ? games.Selectors.getGame(state, gameId)?.info.automateCardEffects ?? false : false);
@@ -315,6 +315,8 @@ function NodeRow({ node, rangeIds, open, nameOf, onToggle, nextOf, onPick, t }: 
   const [first] = node.entries;
   const label = t('UndoHistory.triggers', { count: node.entries.length, label: entryLabel(first, t) });
   const inRange = rangeIds.has(first.id);
+  // One name stands for the whole group: the opponent's only when they resolved all of it.
+  const actorId = node.entries.every((entry) => resolverOf(entry) === resolverOf(first)) ? resolverOf(first) : first.controllerPlayerId;
   const last = node.entries[node.entries.length - 1];
   const after = nextOf(last.id);
   return (
@@ -324,7 +326,7 @@ function NodeRow({ node, rangeIds, open, nameOf, onToggle, nextOf, onPick, t }: 
         kind={entryCardName(first) ? 'card' : 'other'}
         cardName={entryCardName(first)}
         providerId={first.cardProviderId}
-        actor={first.controllerPlayerId >= 0 ? nameOf(first.controllerPlayerId) : undefined}
+        actor={actorId >= 0 ? nameOf(actorId) : undefined}
         disabled={false}
         inRange={inRange}
         rangeLabel={t('UndoHistory.willUndo')}
@@ -361,7 +363,8 @@ function EntryRow({ entry, inRange, nameOf, nextOf, onPick, t }: {
 }) {
   const after = nextOf(entry.id);
   const label = entryLabel(entry, t);
-  const actor = entry.controllerPlayerId >= 0 ? nameOf(entry.controllerPlayerId) : undefined;
+  const actorId = resolverOf(entry);
+  const actor = actorId >= 0 ? nameOf(actorId) : undefined;
   return (
     <UndoRowShell
       testId={`undo-row-${entry.id}`}
@@ -425,6 +428,9 @@ function PlayerBadge({ name, highlight }: { name: string; highlight: boolean }) 
     </span>
   );
 }
+
+/** Who the entry names: the opponent who resolved it, else its controller (who still has to agree to an undo). */
+const resolverOf = (entry: Enriched.ResolveHistoryEntry) => entry.resolvedByPlayerId ?? entry.controllerPlayerId;
 
 const phaseText = (phase: number, t: TFn) => phaseLabel(t, phase, 'short');
 

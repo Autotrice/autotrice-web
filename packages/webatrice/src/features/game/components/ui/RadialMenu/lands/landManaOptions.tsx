@@ -2,6 +2,7 @@ import type { TFunction } from 'i18next';
 
 import { ManaSymbol } from '@app/components';
 
+import { isSameBoardCard } from '../../../../utils/boardCardKey';
 import type { BattlefieldCardViewModel } from '../../PlayerBoard/playerBoard.types';
 import type { LandManaPick } from '../../PlayerBoard/useLandTapMana';
 import {
@@ -144,7 +145,7 @@ function manaTapOptions(
     return null;
   }
   // Not ours: only the local player's own battlefield is in the context.
-  if (!landManaContext.ownBattlefield.some((own) => own.id === card.id)) {
+  if (!landManaContext.ownBattlefield.some((own) => isSameBoardCard(own, card, landManaContext.ownPlayerId))) {
     return null;
   }
   const meta = landManaContext.cardMetaByName.get(card.name);
@@ -274,9 +275,9 @@ export function landManaRadialCaption(options: readonly LandManaRadialOption[]):
 }
 
 /**
- * The pick that taps another selected mana source for what `picked` gave on the clicked one: the same answers on a card
- * of the same name, else the same single colour. Null (it stays untapped) when that source cannot make the colour, would
- * pay life, damage or mana for it, or needs an answer of its own (X depends on each card's counters).
+ * The pick that taps another selected single-colour mana source for what `picked` gave on the clicked one: only when it
+ * makes just that colour for free. Null when that source cannot make the colour, would pay life, damage or mana for it,
+ * or needs an answer of its own (multi-colour sources are asked their own colour instead).
  */
 export function matchingManaPick(
   other: BattlefieldCardViewModel,

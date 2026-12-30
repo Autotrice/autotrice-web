@@ -5,7 +5,7 @@ import { cx } from '@app/utils';
 
 import { usePlayerSeatContext } from '../ui/PlayerBoard/PlayerSeatContext';
 import { useGameDialogActions } from '../ui/GameDialogActionsContext';
-import { useGameReadOnly } from '../ui/GameReadOnlyContext';
+import { useGameActionsLocked } from '../ui/GameReadOnlyContext';
 import { useGameAffordances } from '../../hooks/useGameAffordances';
 import { useGameId } from '../ui/GameIdContext';
 import { useGameViewportContext } from '../ui/GameViewportContext';
@@ -36,7 +36,7 @@ const ICON: Record<TrayActionId, LucideIcon> = {
 export default function TrayActions() {
   const { t } = useTranslation();
   const gameId = useGameId();
-  const readOnly = useGameReadOnly();
+  const readOnly = useGameActionsLocked();
   const { isCompact, isCoarsePointer } = useGameViewportContext();
   const showKeyHints = !isCompact && !isCoarsePointer;
   const { canRoll } = useGameAffordances(gameId ?? undefined);

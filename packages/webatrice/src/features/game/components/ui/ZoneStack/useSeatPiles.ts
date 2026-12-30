@@ -6,10 +6,11 @@ import { isContextMenuKey, type MenuAnchor } from '@app/components';
 import { ContextMenuPopup, contextMenuAnchor, type ContextMenuItem } from '../../context-menus/ContextMenu/ContextMenu';
 import type { PlayerCardViewModel } from '../PlayerBoard/playerBoard.types';
 import { usePlayerSeatContext } from '../PlayerBoard/PlayerSeatContext';
-import { useGameReadOnly } from '../GameReadOnlyContext';
+import { useGameActionsLocked } from '../GameReadOnlyContext';
 import { useGameDialogsContext } from '../GameDialogsContext';
 import { useGameId } from '../GameIdContext';
-import { useLocalPlayableIds } from '../../../utils/playPermissions';
+import { useLocalCastableCards, useLocalPlayableIds } from '../../../utils/playPermissions';
+import { isTargetingStackLocked } from '../../../hooks/boardInteractionMode';
 import { useIsReplay } from '../../../hooks/useIsReplay';
 import { flightPileProps } from '../CardFlights/flightTargets';
 
@@ -23,6 +24,8 @@ export interface SeatPile {
   count: number;
   /** Cards in this pile the local player may play now (server play_state); 0 for the library. */
   playableCount: number;
+  /** Own cards in this pile the server lists as castable now (exile and graveyard); the pile is highlighted while above 0. */
+  castableCount: number;
   topCard: { name: string; scryfallId: string } | null;
   pileProps: HTMLAttributes<HTMLDivElement>;
   onPointerDown: ((e: React.PointerEvent<HTMLDivElement>) => void) | undefined;
@@ -76,7 +79,7 @@ function usePile(pile: PileName, count: number, top: { name: string } | null | u
 }
 
 export function useSeatPiles(): Record<PileName, SeatPile> {
-  const readOnly = useGameReadOnly();
+  const readOnly = useGameActionsLocked();
   const { openZoneView } = useGameDialogsContext();
   const {
     seatDrag,
@@ -104,6 +107,11 @@ export function useSeatPiles(): Record<PileName, SeatPile> {
   const playableGrave = useLocalPlayableIds(gameId, playerId, ZoneName.GRAVE);
   const playableExileCount = exileDisplayList.filter((c) => playableExile.has(c.id)).length;
   const playableGraveCount = graveDisplayList.filter((c) => playableGrave.has(c.id)).length;
+  const castable = useLocalCastableCards(gameId);
+  const castableIn = (zoneName: string) =>
+    !readOnly && isSelf ? castable.filter((c) => c.zoneName === zoneName).length : 0;
+  const castableGrave = castableIn(ZoneName.GRAVE);
+  const castableExile = castableIn(ZoneName.EXILE);
   const graveyardTopIdx = graveDisplayList.length - 1 - (seatDrag?.zone === 'graveyard' ? 1 : 0);
   const exileTopIdx = exileDisplayList.length - 1 - (seatDrag?.zone === 'exile' ? 1 : 0);
   const graveyardTop = graveyardTopIdx >= 0 ? graveDisplayList[graveyardTopIdx] : null;
@@ -143,10 +151,18 @@ export function useSeatPiles(): Record<PileName, SeatPile> {
     window.addEventListener('pointercancel', clear);
   };
 
+  // While cards in the pile may be cast, opening it lists just those (the zone's menu still opens the whole zone).
+  // During a target pick it lists the whole zone: any card in it may be the target.
+  const openPile = (zoneName: string, castableCount: number) =>
+    openZoneView(castableCount > 0 && !isTargetingStackLocked(gameId)
+      ? { playerId, zoneName, castableOnly: true }
+      : { playerId, zoneName });
+
   const pileClickProps = (
     pileName: 'graveyard' | 'exile',
     zoneName: string,
     canOpen: boolean,
+    castableCount: number,
   ): Pick<HTMLAttributes<HTMLDivElement>, 'onClick'> =>
     canOpen
       ? {
@@ -155,7 +171,7 @@ export function useSeatPiles(): Record<PileName, SeatPile> {
             handledPointerRef.current[pileName] = false;
             return;
           }
-          openZoneView({ playerId, zoneName });
+          openPile(zoneName, castableCount);
         },
       }
       : {};
@@ -164,13 +180,14 @@ export function useSeatPiles(): Record<PileName, SeatPile> {
     pileName: 'graveyard' | 'exile',
     zoneName: string,
     cards: readonly PlayerCardViewModel[],
+    castableCount: number,
   ) =>
     canDrag && cards.length > 0
       ? (e: React.PointerEvent<HTMLDivElement>) => {
         if (e.button === 0) {
           markPointerHandled(pileName);
         }
-        startPileDrag(e, cards[cards.length - 1], pileName, () => openZoneView({ playerId, zoneName }));
+        startPileDrag(e, cards[cards.length - 1], pileName, () => openPile(zoneName, castableCount));
       }
       : undefined;
 
@@ -182,6 +199,7 @@ export function useSeatPiles(): Record<PileName, SeatPile> {
       label: library.label,
       count: displayedDeckCount,
       playableCount: 0,
+      castableCount: 0,
       topCard: deckTopCard ?? null,
       pileProps: {
         ...library.pileProps,
@@ -201,15 +219,16 @@ export function useSeatPiles(): Record<PileName, SeatPile> {
       label: graveyard.label,
       count: displayedGraveyardCount,
       playableCount: playableGraveCount,
+      castableCount: castableGrave,
       topCard: graveyardTop,
       pileProps: {
         ...graveyard.pileProps,
         ...flightPileProps(playerId, ZoneName.GRAVE),
         ...(readOnly
           ? replayViewProps(ZoneName.GRAVE)
-          : pileClickProps('graveyard', ZoneName.GRAVE, isSelf || displayedGraveyardCount > 0)),
+          : pileClickProps('graveyard', ZoneName.GRAVE, isSelf || displayedGraveyardCount > 0, castableGrave)),
       },
-      onPointerDown: pilePointerDown('graveyard', ZoneName.GRAVE, graveDisplayList),
+      onPointerDown: pilePointerDown('graveyard', ZoneName.GRAVE, graveDisplayList, castableGrave),
       arrowAnchorZone: ZoneName.GRAVE,
       popup: graveyard.popup,
     },
@@ -220,15 +239,16 @@ export function useSeatPiles(): Record<PileName, SeatPile> {
       label: exile.label,
       count: displayedExileCount,
       playableCount: playableExileCount,
+      castableCount: castableExile,
       topCard: exileTop,
       pileProps: {
         ...exile.pileProps,
         ...flightPileProps(playerId, ZoneName.EXILE),
         ...(readOnly
           ? replayViewProps(ZoneName.EXILE)
-          : pileClickProps('exile', ZoneName.EXILE, isSelf || displayedExileCount > 0)),
+          : pileClickProps('exile', ZoneName.EXILE, isSelf || displayedExileCount > 0, castableExile)),
       },
-      onPointerDown: pilePointerDown('exile', ZoneName.EXILE, exileDisplayList),
+      onPointerDown: pilePointerDown('exile', ZoneName.EXILE, exileDisplayList, castableExile),
       arrowAnchorZone: ZoneName.EXILE,
       popup: exile.popup,
     },

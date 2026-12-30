@@ -241,6 +241,47 @@ export const PreparedBadge = memo(function PreparedBadge() {
   );
 });
 
+/** Pill naming the players goading a permanent (server `goaded_by`, #4306), e.g. "goaded (by Alice)". */
+export const GoadedPill = memo(function GoadedPill({ names }: { names?: readonly string[] }) {
+  const { t } = useTranslation();
+  const items = (names ?? []).map((name) => name.trim()).filter(Boolean);
+  if (items.length === 0) {
+    return null;
+  }
+  const text = items.join(', ');
+  const label = t('SeatCard.goadedBadge', { names: text });
+  const className = 'inline-block max-w-full truncate rounded border border-status-warning bg-over-art-backdrop '
+    + 'px-1 py-[1px] font-bold leading-none text-over-art-text shadow';
+  return (
+    <span
+      data-goaded-by={text}
+      title={t('SeatCard.goadedTitle', { names: text })}
+      aria-label={t('SeatCard.goadedTitle', { names: text })}
+      className={className}
+      style={{ fontSize: 'calc(var(--card-width, 72px) * 0.13)' }}
+    >
+      {label}
+    </span>
+  );
+});
+
+/** "must attack" badge for a permanent that must attack if able (server `must_attack`, #4306). Informational only. */
+export const MustAttackBadge = memo(function MustAttackBadge() {
+  const { t } = useTranslation();
+  return (
+    <span
+      data-must-attack="true"
+      title={t('SeatCard.mustAttackTitle')}
+      aria-label={t('SeatCard.mustAttackTitle')}
+      role="img"
+      className="inline-block rounded bg-status-warning px-1 py-[1px] font-bold leading-none text-black shadow"
+      style={{ fontSize: 'calc(var(--card-width, 72px) * 0.13)' }}
+    >
+      {t('SeatCard.mustAttackBadge')}
+    </span>
+  );
+});
+
 /** Small "zz" marker for a creature that is summoning sick (server `summoning_sick`, no haste). Informational only. */
 export const SummoningSickMarker = memo(function SummoningSickMarker() {
   const { t } = useTranslation();

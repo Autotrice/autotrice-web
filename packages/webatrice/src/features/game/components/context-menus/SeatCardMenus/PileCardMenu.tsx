@@ -11,8 +11,8 @@ import { isTargetingStackLocked, useIsTargetingStackLocked } from '../../../hook
 import { makeCardKey } from '../../../utils/CardRegistry/CardRegistryContext';
 import { useActivateAbilityCommands } from '../../ui/GameBoardCell/useActivateAbilityCommands';
 import { useGameId } from '../../ui/GameIdContext';
-import { useGameReadOnly } from '../../ui/GameReadOnlyContext';
-import { faceDownCloneSource } from '../../ui/PlayerBoard/battlefieldSelectionOps';
+import { useGameActionsLocked } from '../../ui/GameReadOnlyContext';
+import { faceDownCloneSource, printedCopySource } from '../../ui/PlayerBoard/battlefieldSelectionOps';
 import { usePlayerSeatContext } from '../../ui/PlayerBoard/PlayerSeatContext';
 import { graveCastFaceNames, supportsActiveFace } from '../CardContextMenu/castFaces';
 import { ContextMenuPopup, type ContextMenuItem } from '../ContextMenu/ContextMenu';
@@ -47,7 +47,7 @@ export default function PileCardMenu() {
     zones,
   } = usePlayerSeatContext();
   const gameId = useGameId();
-  const readOnly = useGameReadOnly();
+  const readOnly = useGameActionsLocked();
   const targetingLocked = useIsTargetingStackLocked(gameId);
   const pushToast = usePushToast();
   const activateAbilityCommands = useActivateAbilityCommands(gameId);
@@ -240,6 +240,16 @@ export default function PileCardMenu() {
                     });
                   }
                 }
+              }
+              close();
+            },
+          },
+          {
+            label: t('CardMenu.copy'),
+            ...menuShortcut('game.copyCard'),
+            onClick: () => {
+              for (const pileCard of numeric ? pileCards.filter((pc) => cloneIds.includes(pc.id)) : []) {
+                cardCommands.clone(printedCopySource(pileCard, (name) => cardMetaByName.get(name)));
               }
               close();
             },

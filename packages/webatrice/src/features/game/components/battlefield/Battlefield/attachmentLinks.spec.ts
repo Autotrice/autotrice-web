@@ -51,4 +51,16 @@ describe('attachmentLinks', () => {
     expect(links.get('2')).toEqual({ attachedNames: [] });
     expect(links.get('2')?.attachedToName).toBeUndefined();
   });
+
+  it('keeps an own card apart from another player\'s attached card with the same id', () => {
+    const links = attachmentLinks([
+      card(1, 'Bear', { ownerPlayerId: 7 }),
+      card(2, 'Forest', { ownerPlayerId: 7 }),
+      card(2, 'Their Aura', { ownerPlayerId: 8, ...attachedTo(1, 7) }),
+      card(3, 'Growth', { ownerPlayerId: 7, ...attachedTo(2, 7) }),
+    ], 7);
+    expect(links.get('2')).toEqual({ attachedNames: ['Growth'] });
+    expect(links.get('8:2')).toEqual({ attachedNames: [], attachedToName: 'Bear' });
+    expect(links.get('3')).toEqual({ attachedNames: [], attachedToName: 'Forest' });
+  });
 });

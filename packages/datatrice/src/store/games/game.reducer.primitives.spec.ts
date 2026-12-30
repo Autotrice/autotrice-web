@@ -436,6 +436,23 @@ describe('stackOrderChanged', () => {
     expect(result.games[1].stackOrder).toEqual(serverOrder);
   });
 
+  it('keeps who may resolve an entry besides its controller, and leaves it out when there is nobody', () => {
+    const state = makeState({ games: { 1: makeGameEntry({}) } });
+    const result = gamesReducer(state, Actions.stackOrderChanged({
+      gameId: 1,
+      stackOrder: [
+        { playerId: 1, cardId: 10, resolverPlayerId: 0 },
+        { playerId: 1, cardId: 11, resolverPlayerId: -1 },
+        { playerId: 1, cardId: 12 },
+      ],
+    }));
+    expect(result.games[1].stackOrder).toStrictEqual([
+      { playerId: 1, cardId: 10, resolverPlayerId: 0 },
+      { playerId: 1, cardId: 11 },
+      { playerId: 1, cardId: 12 },
+    ]);
+  });
+
   it('removes stackOrder when the server sends an empty list', () => {
     const state = makeState({ games: { 1: makeGameEntry({ stackOrder: serverOrder }) } });
     const result = gamesReducer(state, Actions.stackOrderChanged({ gameId: 1, stackOrder: [] }));

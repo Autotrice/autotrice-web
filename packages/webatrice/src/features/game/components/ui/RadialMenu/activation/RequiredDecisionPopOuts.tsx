@@ -10,7 +10,7 @@ import { useSagaSacrificeCommand } from '../../GameBoardCell/useCommanderCommand
 import { KEY_SURFACE_MANA_CHOICE, useDecisionDock, useTopSurfaceKeys } from '../../../ActionRail/DecisionDock';
 import { useOptionalPendingTargetContext } from '../../PendingTargetContext';
 import { useGameId } from '../../GameIdContext';
-import { useGameReadOnly } from '../../GameReadOnlyContext';
+import { useGameActionsLocked } from '../../GameReadOnlyContext';
 import type { RadialRect } from '../radialGeometry';
 import type { RadialMenuController, RadialOption, RadialStep } from '../radialMenu.types';
 import {
@@ -136,7 +136,7 @@ export interface RequiredDecisionPopOutsProps {
 function RequiredDecisionPopOuts({ store, seatStore = null, open, dismiss, busy }: RequiredDecisionPopOutsProps) {
   const { t } = useTranslation();
   const gameId = useGameId();
-  const readOnly = useGameReadOnly();
+  const readOnly = useGameActionsLocked();
   const dispatch = useAppDispatch();
   const { localPlayerId, isSpectator } = useLocalIdentity();
   const sacrifice = useSagaSacrificeCommand(localPlayerId);

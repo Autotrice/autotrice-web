@@ -65,6 +65,17 @@ describe('usePlayerCardCommands', () => {
     hoisted.pushToast.mockClear();
   });
 
+  it('ignores a repeated resolve until the server has answered', () => {
+    const { commands, game } = renderCards();
+    vi.mocked(game.resolveCard).mockImplementation(() => {});
+    commands().resolve(50);
+    commands().resolve(50);
+    expect(game.resolveCard).toHaveBeenCalledTimes(1);
+    vi.mocked(game.resolveCard).mock.calls[0][2]?.onSuccess?.();
+    commands().resolve(50);
+    expect(game.resolveCard).toHaveBeenCalledTimes(2);
+  });
+
   it('offers no card commands on a replay board, including Clone', () => {
     let commands: ReturnType<typeof usePlayerCardCommands>;
     function Probe() {

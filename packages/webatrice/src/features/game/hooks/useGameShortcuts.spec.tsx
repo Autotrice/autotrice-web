@@ -98,6 +98,8 @@ interface SetupOpts {
   handCount?: number;
   /** The server holds the local player's turn at cleanup for a hand over the limit. */
   handSizeHold?: boolean;
+  /** Another player controls the local player's turn (CR 722). */
+  turnControllerId?: number;
   seatShortcuts?: SeatShortcutRegistry;
 }
 
@@ -114,6 +116,7 @@ function setup(opts: SetupOpts = {}) {
     deckCount = 40,
     handCount = 0,
     handSizeHold = false,
+    turnControllerId,
     seatShortcuts = createSeatShortcutRegistry(),
   } = opts;
 
@@ -140,6 +143,9 @@ function setup(opts: SetupOpts = {}) {
       }),
     },
   });
+  if (turnControllerId !== undefined) {
+    game.players[localPlayerId].properties.turnControllerId = turnControllerId;
+  }
   if (handSizeHold) {
     game.handSizeAlert = { playerId: localPlayerId, count: 9, limit: 7, timeReceived: 1000 };
   }
@@ -283,7 +289,9 @@ describe('useGameShortcuts', () => {
     fire('game.endTurn');
 
     expect(webClient.request.game.drawCards).toHaveBeenCalledWith(1, { number: 1 }, expect.anything());
-    expect(webClient.request.game.nextTurn).toHaveBeenCalledWith(1);
+    expect(webClient.request.game.nextTurn).toHaveBeenCalledWith(
+      1, undefined, expect.objectContaining({ onError: expect.any(Function) }),
+    );
   });
 
   it('does not send nextTurn again while the local player is held at cleanup, and restores the dialog', () => {
@@ -498,6 +506,17 @@ describe('useGameShortcuts', () => {
     expect(webClient.request.game.shuffle).not.toHaveBeenCalled();
     expect(webClient.request.game.setActivePhase).not.toHaveBeenCalled();
     expect(onRequestConcede).not.toHaveBeenCalled();
+  });
+
+  it('disables every game action while another player controls the turn, but not conceding', () => {
+    const { onRequestConcede } = setup({ turnControllerId: 8 });
+
+    for (const actionId of ['game.untapAll', 'game.drawCard', 'game.endTurn', 'game.shuffleLibrary', 'game.nextPhase',
+      'game.mulliganSameSize', 'game.viewSideboard', 'game.rollDice']) {
+      expect(registrations.get(actionId), actionId).toMatchObject({ enabled: false });
+    }
+    fire('game.concede');
+    expect(onRequestConcede).toHaveBeenCalled();
   });
 
   describe('seat-scoped shortcuts', () => {

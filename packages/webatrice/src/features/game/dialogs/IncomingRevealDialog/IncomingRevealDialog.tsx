@@ -14,6 +14,8 @@ import { useCardPreviewActions } from '../../components/ui/CardPreviewContext';
 import { useGameSelectionState } from '../../components/ui/GameSelectionContext';
 import { usePlayerCardCommands } from '../../components/ui/GameBoardCell/usePlayerCardCommands';
 import { useSeatDragSource } from '../../components/ui/SeatDragContext';
+import { printedCopySource, type PrintedValues } from '../../components/ui/PlayerBoard/battlefieldSelectionOps';
+import type { CardCloneSource } from '../../components/ui/PlayerBoard/playerBoard.types';
 import { useKeyboardMove } from '../../components/ui/KeyboardMoveContext';
 import { makeCardKey } from '../../utils/CardRegistry/CardRegistryContext';
 import { useCardCatalogMeta } from '../shared/useCardCatalogMeta';
@@ -267,6 +269,22 @@ function IncomingRevealPanel({
     };
   };
   const visibleIds = groups.flatMap((g) => g.cards.map((c) => c.handCard.id));
+  const makeTokens = (sourceOf: (card: (typeof cards)[number]) => CardCloneSource) => {
+    const ids = cardMenu && !selectedIds.has(cardMenu.id) ? new Set([cardMenu.id]) : selectedIds;
+    setCardMenu(null);
+    for (const { handCard } of groups.flatMap((g) => g.cards)) {
+      if (ids.has(handCard.id)) {
+        cardCommands?.clone(sourceOf(handCard));
+      }
+    }
+  };
+  const printedValues = (name: string): PrintedValues | undefined => {
+    const meta = metaByName.get(name);
+    return meta && {
+      colors: meta.colors,
+      pt: meta.power != null && meta.toughness != null ? `${meta.power}/${meta.toughness}` : undefined,
+    };
+  };
   const menuItems = cardMenu && buildRevealedCardMenu({
     canClone: cardCommands != null,
     t,
@@ -275,24 +293,10 @@ function IncomingRevealPanel({
       hideCards(selectedIds.has(cardMenu.id) ? [...selectedIds] : [cardMenu.id]);
       setCardMenu(null);
     },
-    onClone: () => {
-      setCardMenu(null);
-      const ids = selectedIds.has(cardMenu.id) ? selectedIds : new Set([cardMenu.id]);
-      for (const g of groups) {
-        for (const c of g.cards) {
-          if (ids.has(c.handCard.id)) {
-            cardCommands?.clone({
-              name: c.handCard.name,
-              providerId: c.handCard.scryfallId,
-              color: '',
-              pt: '',
-              annotation: '',
-              y: 0,
-            });
-          }
-        }
-      }
-    },
+    onClone: () => makeTokens(({ name, scryfallId }) => ({
+      name, providerId: scryfallId, color: '', pt: '', annotation: '', y: 0,
+    })),
+    onCopy: () => makeTokens((card) => printedCopySource(card, printedValues)),
     onSelectAll: () => {
       setSelectedIds(new Set(visibleIds));
       setCardMenu(null);

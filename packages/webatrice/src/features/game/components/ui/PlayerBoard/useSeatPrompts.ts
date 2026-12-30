@@ -13,6 +13,7 @@ import {
   powerToughnessPrompt,
   tokenCountPrompt,
 } from '../../../hooks/dialogs/seatPrompts';
+import { isOwnBoardCard } from '../../../utils/boardCardKey';
 import { applyPTSet } from '../../context-menus/CardContextMenu/cardAttributeEdits';
 import { useGameDialogsContext } from '../GameDialogsContext';
 import type {
@@ -128,7 +129,7 @@ export function useSeatPrompts({
       onSubmit: (value) => {
         const { battlefieldDisplayList: board, cardMetaByName: meta } = ptBaseRef.current;
         const entries = targetIds.map((id) => {
-          const bc = board.find((x) => Number(x.id) === id);
+          const bc = board.find((x) => Number(x.id) === id && isOwnBoardCard(x, seatId));
           const base = bc?.pt || (bc ? meta.get(bc.name)?.pt ?? '' : '');
           return { cardId: id, pt: applyPTSet(base, value) };
         });
@@ -136,7 +137,7 @@ export function useSeatPrompts({
           cardCommands.setPT(entries);
         }
       },
-    })), [openPrompt, cardCommands, t]);
+    })), [openPrompt, cardCommands, seatId, t]);
   const openMoveXFromTopPrompt = useCallback(({ cardIds, cardName, deckSize, fromZone = ZoneName.TABLE }: {
     cardIds: number[];
     cardName: string;

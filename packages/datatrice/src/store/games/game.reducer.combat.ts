@@ -1,6 +1,8 @@
 import type { CaseReducer, PayloadAction } from '@reduxjs/toolkit';
-import type { ServerInfo_Combat } from '@autotrice/sockatrice/generated';
+import { ZoneName } from '@autotrice/sockatrice';
+import { ServerInfo_CardSchema, type ServerInfo_Combat } from '@autotrice/sockatrice/generated';
 
+import { cloneWith } from '../../common';
 import type { Enriched } from '../../types';
 import { GamesState } from './game.interfaces';
 import { isCombatEmpty } from './game.reducer.helpers';
@@ -45,6 +47,29 @@ export const combatReducers = {
       game.effects = [...action.payload.effects];
     }
   }) as CaseReducer<GamesState, PayloadAction<{ gameId: number; effects: string[] }>>,
+
+  // Each listed card carries its whole new values. A card that isn't on that battlefield is skipped.
+  cardEffectsChanged: ((state, action) => {
+    const { gameId, cards } = action.payload;
+    const players = state.games[gameId]?.players;
+    if (!players) {
+      return;
+    }
+    for (const { playerId, cardId, eotBuffs, grantedKeywords, goadedBy, mustAttack } of cards) {
+      const table = players[playerId]?.zones[ZoneName.TABLE];
+      const card = table?.byId[cardId];
+      if (!table || !card) {
+        continue;
+      }
+      table.byId[cardId] = cloneWith(ServerInfo_CardSchema, card, {
+        eotBuffs,
+        // A face-down card never lists what it was granted or what it must do: that could tell what it is.
+        grantedKeywords: card.faceDown ? [] : [...grantedKeywords],
+        goadedBy: card.faceDown ? [] : [...(goadedBy ?? [])],
+        mustAttack: card.faceDown ? false : !!mustAttack,
+      });
+    }
+  }) as CaseReducer<GamesState, PayloadAction<{ gameId: number; cards: readonly Enriched.CardEffectsUpdate[] }>>,
 
   // Event_ResolveHistoryChanged carries the whole undoable resolve history (oldest first) after every change.
   resolveHistoryChanged: ((state, action) => {

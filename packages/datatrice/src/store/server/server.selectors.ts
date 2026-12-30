@@ -37,6 +37,7 @@ export const Selectors = {
   getMessage: ({ server }: State) => server.info.message,
   getName: ({ server }: State) => server.info.name,
   getVersion: ({ server }: State) => server.info.version,
+  getCodename: ({ server }: State) => server.info.codename ?? '',
   getSupportsPasswordHash: ({ server }: State) => server.info.supportsPasswordHash,
   getSupportsCardEffectAutomation: ({ server }: State) => server.info.supportsCardEffectAutomation,
   getSupportsProxyArt: ({ server }: State) => server.info.supportsProxyArt === true,

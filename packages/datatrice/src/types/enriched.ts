@@ -176,9 +176,23 @@ export interface GameEntry {
   commanderParty?: ServerInfo_CommanderParty;
 }
 
+/** The whole effect values of one battlefield card, as the server's card effects event lists them. */
+export interface CardEffectsUpdate {
+  playerId: number;
+  cardId: number;
+  eotBuffs: string;
+  grantedKeywords: readonly string[];
+  /** Names of the players goading the permanent (#4306); [] = not goaded. */
+  goadedBy?: readonly string[];
+  /** The permanent must attack if able (MustAttack static, MustAttackPlayer$ buff or goad); absent/false = no. */
+  mustAttack?: boolean;
+}
+
 export interface StackOrderRef {
   playerId: number;
   cardId: number;
+  /** The opponent this trigger is about, who may resolve it too; absent when only the controller may. */
+  resolverPlayerId?: number;
 }
 
 export type LethalReason = 'life' | 'poison' | 'commanderDamage' | 'emptyLibrary';
@@ -236,6 +250,8 @@ export interface ResolveHistoryEntry {
   kind: 'spell' | 'combatDamage' | 'stateBased' | 'action' | 'step';
   /** The acting player; -1 for a server step (system). */
   controllerPlayerId: number;
+  /** The opponent who resolved it for its controller; absent when the controller did. */
+  resolvedByPlayerId?: number;
   turn: number;
   phase: number;
   /** Whose turn it was; -1 when the server did not say. */

@@ -334,6 +334,11 @@ describe('useLandSearch', () => {
       expect(result.current.activePrompt).toBeNull();
     });
 
+    it('shows no confirm_ramp popup when the server reports the spell partial', async () => {
+      const { result } = await castThreeVisits(vi.fn().mockResolvedValue(support('partial')));
+      expect(result.current.activePrompt).toBeNull();
+    });
+
     it('drops the popup when the spell leaves the stack while the query is pending', async () => {
       let answer: (s: CardSupport) => void = () => {};
       const query = vi.fn().mockReturnValue(new Promise<CardSupport>((r) => {

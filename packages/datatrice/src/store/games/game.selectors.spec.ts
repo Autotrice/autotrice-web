@@ -2,6 +2,8 @@ import { create } from '@bufbuild/protobuf';
 import { ZoneName } from '@autotrice/sockatrice';
 import {
   ServerInfo_PlayerPropertiesSchema,
+  ServerInfo_PlayPermission_Reason,
+  ServerInfo_PlayStateSchema,
   ServerInfo_PlayerProperties_PlaymatParamsSchema,
 } from '@autotrice/sockatrice/generated';
 
@@ -269,6 +271,38 @@ describe('Selectors', () => {
     expect(Selectors.getOwnPlayerId(rootState(acting), 1)).toBe(1);
     expect(Selectors.getActingTestPlayerId(rootState(acting), 1)).toBe(2);
     expect(Selectors.getOwnPlayerId(rootState(acting), 999)).toBeUndefined();
+  });
+
+  it('turn control (CR 722): the seat the own seat controls, and who controls the shown seat', () => {
+    const seats = (controllers: Record<number, number | undefined>) => Object.fromEntries(
+      Object.entries(controllers).map(([id, turnControllerId]) => {
+        const properties = makePlayerProperties({ playerId: Number(id) });
+        if (turnControllerId !== undefined) {
+          properties.turnControllerId = turnControllerId;
+        }
+        return [id, makePlayerEntry({ properties })];
+      }),
+    );
+    const state = (game: Parameters<typeof makeGameEntry>[0]) => rootState(makeState({ games: { 1: makeGameEntry(game) } }));
+
+    const none = state({ localPlayerId: 1, players: seats({ 1: undefined, 2: undefined }) });
+    expect(Selectors.getTurnControlledPlayerId(none, 1)).toBeUndefined();
+    expect(Selectors.getTurnControllerId(none, 1)).toBeUndefined();
+
+    // Seat 0 is a real controller id.
+    const controlled = state({ localPlayerId: 1, players: seats({ 0: undefined, 1: 0 }) });
+    expect(Selectors.getTurnControllerId(controlled, 1)).toBe(0);
+    expect(Selectors.getTurnControlledPlayerId(controlled, 1)).toBeUndefined();
+
+    const controlling = state({ localPlayerId: 2, ownPlayerId: 1, players: seats({ 1: undefined, 2: 1 }) });
+    expect(Selectors.getTurnControlledPlayerId(controlling, 1)).toBe(2);
+    // The controller is not locked out of the seat it controls.
+    expect(Selectors.getTurnControllerId(controlling, 1)).toBeUndefined();
+    // That seat is not a test player being acted as.
+    expect(Selectors.getActingTestPlayerId(controlling, 1)).toBeUndefined();
+
+    const spectating = state({ localPlayerId: 1, spectator: true, players: seats({ 1: 2, 2: undefined }) });
+    expect(Selectors.getTurnControllerId(spectating, 1)).toBeUndefined();
   });
 
   it('getLocalPlayer → returns the player matching localPlayerId', () => {
@@ -800,6 +834,54 @@ describe('Selectors', () => {
     });
   });
 
+  describe('getTuckedExiledByHost', () => {
+    const zone = (name: string, cards: ReturnType<typeof makeCard>[]) =>
+      makeZoneEntry({ name, withCoords: name === ZoneName.TABLE, cardCount: cards.length, cards });
+
+    function tuckState(exile1: ReturnType<typeof makeCard>[], exile2: ReturnType<typeof makeCard>[], table1 = [makeCard({ id: 5 })]) {
+      return makeState({
+        games: {
+          1: makeGameEntry({
+            players: {
+              1: makePlayerEntry({
+                zones: { [ZoneName.TABLE]: zone(ZoneName.TABLE, table1), [ZoneName.EXILE]: zone(ZoneName.EXILE, exile1) },
+              }),
+              2: makePlayerEntry({ zones: { [ZoneName.EXILE]: zone(ZoneName.EXILE, exile2) } }),
+            },
+          }),
+        },
+      });
+    }
+
+    it('groups exiled cards of any player by the host card, with the exile zone owner', () => {
+      const mine = makeCard({ id: 10, exiledByPlayerId: 1, exiledByCardId: 5, exiledUntilLeaves: true });
+      const theirs = makeCard({ id: 11, exiledByPlayerId: 1, exiledByCardId: 5 });
+      const result = Selectors.getTuckedExiledByHost(rootState(tuckState([mine], [theirs])), 1, 1);
+      expect(result.get(5)).toEqual([
+        { card: mine, ownerPlayerId: 1, untilLeaves: true },
+        { card: theirs, ownerPlayerId: 2, untilLeaves: false },
+      ]);
+    });
+
+    it('ignores unlinked cards, other hosts and hosts that are not on the battlefield', () => {
+      const plain = makeCard({ id: 10 });
+      const gone = makeCard({ id: 11, exiledByPlayerId: 1, exiledByCardId: 99 });
+      const state = rootState(tuckState([plain, gone], []));
+      expect(Selectors.getTuckedExiledByHost(state, 1, 1).size).toBe(0);
+      expect(Selectors.getTuckedExiledByHost(state, 1, 2).size).toBe(0);
+      expect(Selectors.getTuckedExiledByHost(rootState(makeState({ games: {} })), 1, 1).size).toBe(0);
+    });
+
+    it('keeps its reference when an unrelated card changes', () => {
+      const held = makeCard({ id: 10, exiledByPlayerId: 1, exiledByCardId: 5 });
+      const before = Selectors.getTuckedExiledByHost(rootState(tuckState([held], [])), 1, 1);
+      const after = Selectors.getTuckedExiledByHost(
+        rootState(tuckState([held], [], [makeCard({ id: 5, tapped: true })])), 1, 1,
+      );
+      expect(after).toBe(before);
+    });
+  });
+
   it('getActiveGameIds → returns numeric array of gameIds', () => {
     const state = makeState({
       games: {
@@ -824,5 +906,78 @@ describe('Selectors', () => {
   it('getActiveGames → returns empty array when no games are active', () => {
     const state = makeState({ games: {} });
     expect(Selectors.getActiveGames(rootState(state))).toHaveLength(0);
+  });
+});
+
+describe('Selectors.getCastableZoneCards', () => {
+  const permission = (zone: string, cardId: number, extra: Record<string, unknown> = {}) =>
+    ({ cardPlayerId: 1, zone, cardId, sourcePlayerId: -1, sourceCardId: -1, ...extra });
+
+  function stateWith(permissions: Record<string, unknown>[], localExtra: Record<string, unknown> = {}) {
+    const playState = create(ServerInfo_PlayStateSchema, { permissions: permissions as never });
+    const player = makePlayerEntry({
+      properties: makePlayerProperties({ playerId: 1, playState }),
+      zones: {
+        rfg: makeZoneEntry({ name: 'rfg', cards: [makeCard({ id: 4, name: 'Bonecrusher Giant' }), makeCard({ id: 5, name: 'Other' })] }),
+        grave: makeZoneEntry({ name: 'grave', cards: [makeCard({ id: 9, name: 'Faithless Looting' })] }),
+        hand: makeZoneEntry({ name: 'hand', cards: [makeCard({ id: 2, name: 'In Hand' })] }),
+      },
+      ...localExtra,
+    });
+    return rootState(makeState({ games: { 1: makeGameEntry({ localPlayerId: 1, players: { 1: player } }) } }));
+  }
+
+  it('lists castable exile and graveyard cards with their reason', () => {
+    const state = stateWith([
+      permission('rfg', 4, { reason: ServerInfo_PlayPermission_Reason.ADVENTURE }),
+      permission('grave', 9, { reason: ServerInfo_PlayPermission_Reason.FLASHBACK }),
+    ]);
+    const result = Selectors.getCastableZoneCards(state, 1);
+    expect(result.map((c) => [c.zoneName, c.cardId, c.reason])).toEqual([
+      [ZoneName.EXILE, 4, ServerInfo_PlayPermission_Reason.ADVENTURE],
+      [ZoneName.GRAVE, 9, ServerInfo_PlayPermission_Reason.FLASHBACK],
+    ]);
+    expect(result[0].card.name).toBe('Bonecrusher Giant');
+  });
+
+  it('leaves the reason undefined when an older server sends none', () => {
+    const result = Selectors.getCastableZoneCards(stateWith([permission('rfg', 5)]), 1);
+    expect(result).toHaveLength(1);
+    expect(result[0].reason).toBeUndefined();
+  });
+
+  it('ignores other zones, other players cards and cards that are not in the zone', () => {
+    const state = stateWith([
+      permission('hand', 2),
+      permission('deck', 3),
+      permission('rfg', 4, { cardPlayerId: 2 }),
+      permission('rfg', 99),
+      permission('rfg', -1),
+    ]);
+    expect(Selectors.getCastableZoneCards(state, 1)).toHaveLength(0);
+  });
+
+  it('keeps the entry that has a reason when a card is listed twice', () => {
+    const state = stateWith([
+      permission('rfg', 4),
+      permission('rfg', 4, { reason: ServerInfo_PlayPermission_Reason.FORETELL }),
+    ]);
+    const result = Selectors.getCastableZoneCards(state, 1);
+    expect(result).toHaveLength(1);
+    expect(result[0].reason).toBe(ServerInfo_PlayPermission_Reason.FORETELL);
+  });
+
+  it('returns an empty list without a play_state or for an unknown game', () => {
+    expect(Selectors.getCastableZoneCards(rootState(makeState()), 1)).toHaveLength(0);
+    expect(Selectors.getCastableZoneCards(rootState(makeState()), 999)).toHaveLength(0);
+  });
+
+  it('returns the same array reference while the castable set is unchanged', () => {
+    const permissions = [permission('rfg', 4, { reason: ServerInfo_PlayPermission_Reason.PLOT })];
+    const state = stateWith(permissions);
+    const first = Selectors.getCastableZoneCards(state, 1);
+    // an unrelated change replaces the game entry but not the castable cards
+    const next = rootState({ ...state.games, games: { 1: { ...state.games.games[1], activePhase: 3 } } });
+    expect(Selectors.getCastableZoneCards(next, 1)).toBe(first);
   });
 });

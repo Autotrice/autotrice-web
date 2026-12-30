@@ -21,6 +21,7 @@ import type {
   SeatMoveDestination,
 } from '../../ui/PlayerBoard/playerBoard.types';
 import { COMMAND_ZONE } from '../../ui/GameBoardCell/useCommanderCommands';
+import { printedCopySource } from '../../ui/PlayerBoard/battlefieldSelectionOps';
 import { moveSelectedCards } from '../../ui/PlayerBoard/selectionMoves';
 import type { ContextMenuItem, MenuShortcutFor } from '../ContextMenu/ContextMenu';
 import { isAdventureSpellFace, metaForFace } from './castFaces';
@@ -311,15 +312,7 @@ export function resolveHandOrZoneCardMenu(deps: HandOrZoneCardMenuDeps): SeatCar
         if (c.faceDown) {
           continue;
         }
-        const meta = deps.cardMeta(c.name);
-        deps.cloneCard?.({
-          name: c.name,
-          providerId: c.scryfallId,
-          color: meta?.colors?.join('') ?? '',
-          pt: meta?.pt ?? '',
-          annotation: '',
-          y: 0,
-        });
+        deps.cloneCard?.(printedCopySource(c, deps.cardMeta));
       }
     }),
     onMove: (target) => run(() => {

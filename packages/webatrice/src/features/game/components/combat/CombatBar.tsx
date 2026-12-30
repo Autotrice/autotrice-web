@@ -148,7 +148,7 @@ export default function CombatBar({ inline = false }: { inline?: boolean }) {
         // Sizes to its content (one row of buttons where the width allows) up to a cap; the header row with the
         // confirm buttons stays put and only the detail panels below it scroll. On a phone the header alone can
         // fill the cap (many defenders), so there the bar scrolls as a whole.
-        'pointer-events-auto flex max-h-[min(12rem,35vh)] w-max min-w-0 max-w-[min(100%,36rem)] flex-col overflow-x-hidden overflow-y-auto',
+        'pointer-events-auto flex max-h-[min(12rem,35vh)] w-max min-w-0 max-w-[min(100%,40rem)] flex-col overflow-x-hidden overflow-y-auto',
         'rounded-ui-md border border-red-500/70',
         'bg-bg-surface/95 p-0.5 shadow-lg backdrop-blur-sm',
       )}
@@ -157,7 +157,8 @@ export default function CombatBar({ inline = false }: { inline?: boolean }) {
         <span className="flex h-7 items-center gap-1.5 px-2 text-[12px] font-medium text-text-primary">
           <Swords className="h-3.5 w-3.5 text-red-400" aria-hidden="true" />
           <span data-testid="combat-attacker-count">{t('CombatBar.attackers', { count: attackerCount })}</span>
-          {confirmed && <span className="text-text-muted">{t('CombatBar.confirmed')}</span>}
+          {/* Blocks need confirmed attackers, so once the blocks show this would only push the header onto a second row. */}
+          {confirmed && !showBlocks && <span className="text-text-muted">{t('CombatBar.confirmed')}</span>}
         </span>
         <DefenderChips />
         {canConfirm && (

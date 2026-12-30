@@ -88,6 +88,28 @@ for (const viewport of VIEWPORTS) {
   });
 }
 
+// A 12.9 inch iPad in landscape, less the status bar: the declare-blockers header used to wrap, so the bar covered an
+// extra row of lands with mostly empty space (#772).
+test.describe('large tablet combat bar header', () => {
+  test.use({ viewport: { width: 1366, height: 992 }, hasTouch: true });
+
+  for (const stack of [false, true]) {
+    test(`combat=unblocked${stack ? ' with the stack panel' : ''}: the header stays on one row`, async ({ page }, testInfo) => {
+      await openHarness(page, { players: 4, combat: 'unblocked', stack });
+      await settle(page);
+      await page.screenshot({ path: testInfo.outputPath('screen.png') });
+      const ids = ['combat-attacker-count', 'combat-blocker-count', 'combat-confirm-blocks', 'block-taking', 'block-none',
+        'block-hint', 'combat-collapse-toggle'];
+      const centres = await Promise.all(ids.map(async (id) => {
+        const box = (await page.getByTestId(id).boundingBox())!;
+        return box.y + box.height / 2;
+      }));
+      expect(Math.max(...centres) - Math.min(...centres), `centres of ${ids.join(', ')}: ${centres.join(', ')}`).toBeLessThan(12);
+      expect(await unusable(page, 'combat-bar')).toEqual([]);
+    });
+  }
+});
+
 const TABLET_COLLAPSE_VIEWPORTS = [
   { name: 'iPad Air portrait', width: 820, height: 1180 },
   { name: 'iPad Air landscape', width: 1180, height: 820 },

@@ -57,6 +57,15 @@ export function invalidateSagaSacrifices(
   game.sagaSacrifices = game.sagaSacrifices.filter((offer) => offer.cardId !== cardId);
 }
 
+/** Plain copies of the server's stack entries. An unset resolver_player_id reads as -1 (or is missing). */
+export function stackOrderFrom(entries: readonly Enriched.StackOrderRef[]): Enriched.StackOrderRef[] {
+  return entries.map(({ playerId, cardId, resolverPlayerId }) => ({
+    playerId,
+    cardId,
+    ...(resolverPlayerId != null && resolverPlayerId >= 0 ? { resolverPlayerId } : {}),
+  }));
+}
+
 export function pushStackOrder(game: Enriched.GameEntry, playerId: number, cardId: number): void {
   const existing = (game.stackOrder ?? []).filter((entry) => entry.playerId !== playerId || entry.cardId !== cardId);
   existing.push({ playerId, cardId });
@@ -302,6 +311,11 @@ export function resetCardState(
     color: '',
     annotation: keepAnnotations ? card.annotation : '',
     counterList: [],
+    // The server sends nothing for a card that left: a new object starts with no effects on it.
+    eotBuffs: '',
+    grantedKeywords: [],
+    goadedBy: [],
+    mustAttack: false,
   });
 }
 
@@ -326,6 +340,29 @@ export function parseDamage(attrValue: string): number {
   return Number.isFinite(n) && n > 0 ? n : 0;
 }
 
+export const NOT_EXILED_BY = { exiledByPlayerId: -1, exiledByCardId: -1, exiledUntilLeaves: false } as const;
+
+// EXILED-BY travels as "<player id>:<card id>:<1 if it returns when that permanent leaves, else 0>"; empty (or
+// anything unreadable) means no permanent holds the card any more.
+export function parseExiledBy(attrValue: string): Pick<ServerInfo_Card, 'exiledByPlayerId' | 'exiledByCardId' | 'exiledUntilLeaves'> {
+  const match = /^(\d+):(\d+):([01])$/.exec(attrValue);
+  if (!match) {
+    return { ...NOT_EXILED_BY };
+  }
+  return { exiledByPlayerId: Number(match[1]), exiledByCardId: Number(match[2]), exiledUntilLeaves: match[3] === '1' };
+}
+
+/**
+ * How many triggers an offer stands for. ServerInfo_Card.offer_count comes only with a full state; in between the
+ * server says it at the end of the trigger's text (" x3", nothing for a single one).
+ */
+function offerCountFields(annotation: string): Pick<ServerInfo_Card, 'offerCount'> | undefined {
+  if (!/^Trigger:/i.test(annotation)) {
+    return undefined;
+  }
+  return { offerCount: Number(/ x(\d+)$/.exec(annotation)?.[1] ?? 1) };
+}
+
 export function cardAttrFields(attribute: CardAttribute, attrValue: string): Partial<ServerInfo_Card> | undefined {
   switch (attribute) {
     case CardAttribute.AttrTapped:
@@ -339,7 +376,7 @@ export function cardAttrFields(attribute: CardAttribute, attrValue: string): Par
     case CardAttribute.AttrPT:
       return { pt: attrValue };
     case CardAttribute.AttrAnnotation:
-      return { annotation: attrValue };
+      return { annotation: attrValue, ...offerCountFields(attrValue) };
     case CardAttribute.AttrDoesntUntap:
       return { doesntUntap: attrValue === '1' };
     case CardAttribute.AttrActiveFace:
@@ -352,6 +389,8 @@ export function cardAttrFields(attribute: CardAttribute, attrValue: string): Par
       return { summoningSick: attrValue === '1' };
     case CardAttribute.AttrHasHaste:
       return { hasHaste: attrValue === '1' };
+    case CardAttribute.AttrExiledBy:
+      return parseExiledBy(attrValue);
     default:
       return undefined;
   }
@@ -394,7 +433,7 @@ export function buildTokenCard(data: Event_CreateToken): ServerInfo_Card {
   return create(ServerInfo_CardSchema, {
     id: cardId, name: cardName, x, y, faceDown,
     tapped: false, attacking: false, color, pt, annotation, destroyOnZoneChange,
-    doesntUntap: false, damage: 0, counterList: [],
+    doesntUntap: false, damage: 0, counterList: [], ...offerCountFields(annotation),
     attachPlayerId: -1, attachZone: '', attachCardId: -1, providerId: cardProviderId,
     ...(abilityToken ? { abilityToken, abilitySourceId, abilityIndex } : {}),
     // The server never sets these for a face-down token; drop them here too so none is ever kept.
@@ -625,7 +664,7 @@ export function gameInfoUpdateFrom(data: Event_GameStateChanged): GameInfoUpdate
     update.commanderParty = null;
   }
   if (data.stackOrder?.length > 0) {
-    update.stackOrder = data.stackOrder.map(({ playerId, cardId }) => ({ playerId, cardId }));
+    update.stackOrder = stackOrderFrom(data.stackOrder);
   } else if (data.playerList?.length > 0) {
     update.stackOrder = [];
   }
@@ -647,6 +686,7 @@ export function resolveHistoryFrom(entries: readonly ServerInfo_ResolveHistoryEn
     label: entry.label,
     kind: RESOLVE_HISTORY_KINDS[entry.kind] ?? 'spell',
     controllerPlayerId: entry.controllerPlayerId,
+    ...(entry.resolvedByPlayerId >= 0 ? { resolvedByPlayerId: entry.resolvedByPlayerId } : {}),
     turn: entry.turn,
     phase: entry.phase,
     activePlayerId: entry.activePlayerId,

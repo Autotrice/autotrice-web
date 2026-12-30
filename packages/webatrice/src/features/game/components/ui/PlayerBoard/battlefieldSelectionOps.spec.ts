@@ -5,10 +5,11 @@ import {
   counterStepEntries,
   currentPT,
   incrementAllCounterEntries,
+  printedCopySource,
   ptDeltaEntries,
   resetPTEntries,
   resolveTargets,
-  sameSlotIds,
+  sameSlotKeys,
   selectionOrAll,
   totalPower,
 } from './battlefieldSelectionOps';
@@ -44,7 +45,7 @@ describe('resolveTargets', () => {
     ['the clicked card alone, when the selection is in another zone', hand('3'), '3', ['3'], '3'],
     ['the selection anchored on its first card, from a shortcut', battlefield('3', '2'), undefined, ['2', '3'], '2'],
   ])('targets %s', (_, selection, anchorId, cardIds, anchor) => {
-    const targets = resolveTargets(BOARD, selection, anchorId);
+    const targets = resolveTargets(BOARD, selection, 1, anchorId);
     expect({ cards: ids(targets?.cards), anchor: targets?.anchor.id }).toEqual({ cards: cardIds, anchor });
   });
 
@@ -53,15 +54,31 @@ describe('resolveTargets', () => {
     ['a shortcut without a battlefield selection', hand('1'), undefined],
     ['a shortcut whose selection left the battlefield', battlefield('9'), undefined],
   ])('is null for %s', (_, selection, anchorId) => {
-    expect(resolveTargets(BOARD, selection, anchorId)).toBeNull();
+    expect(resolveTargets(BOARD, selection, 1, anchorId)).toBeNull();
+  });
+});
+
+describe('another player\'s card attached here with the id of an own card', () => {
+  const THEIRS = bf('3', { ownerPlayerId: 2, name: 'Their Aura' });
+  const SHARED = [bf('1', { ownerPlayerId: 1 }), bf('3', { ownerPlayerId: 1 }), THEIRS];
+
+  it('is a target of its own', () => {
+    expect(resolveTargets(SHARED, null, 1, '2:3')).toEqual({ cards: [THEIRS], anchor: THEIRS });
+    expect(resolveTargets(SHARED, null, 1, '3')).toEqual({ cards: [SHARED[1]], anchor: SHARED[1] });
+    expect(resolveTargets(SHARED, battlefield('1', '3'), 1, '2:3')?.cards).toEqual([THEIRS]);
+  });
+
+  it('is not selected with the own card', () => {
+    expect(resolveTargets(SHARED, battlefield('1', '3'), 1)?.cards).toEqual([SHARED[0], SHARED[1]]);
+    expect(selectionOrAll(SHARED, battlefield('2:3'), 1)).toEqual([THEIRS]);
   });
 });
 
 describe('selectionOrAll', () => {
   it('is the battlefield selection, or the whole battlefield without one', () => {
-    expect(ids(selectionOrAll(BOARD, battlefield('3')))).toEqual(['3']);
-    expect(ids(selectionOrAll(BOARD, battlefield()))).toEqual(['1', '2', '3']);
-    expect(ids(selectionOrAll(BOARD, null))).toEqual(['1', '2', '3']);
+    expect(ids(selectionOrAll(BOARD, battlefield('3'), 1))).toEqual(['3']);
+    expect(ids(selectionOrAll(BOARD, battlefield(), 1))).toEqual(['1', '2', '3']);
+    expect(ids(selectionOrAll(BOARD, null, 1))).toEqual(['1', '2', '3']);
   });
 });
 
@@ -130,7 +147,31 @@ describe('totalPower', () => {
   });
 });
 
-describe('cloneSource and sameSlotIds', () => {
+describe('printedCopySource', () => {
+  const printed = (name: string) =>
+    ({ 'Card 3': { colors: ['W', 'U'], pt: '1/1' }, Bear: { colors: ['G'], pt: '2/2', scryfallId: 'bear' } })[name];
+
+  it('uses the printed colours and P/T, never what changed on the table', () => {
+    const changed = bf('3', { pt: '9/9', color: 'r', annotation: 'x', counters: [{ id: 0, value: 2 }], tokenScript: 'w_1_1_x' });
+    expect(printedCopySource(changed, printed, 2)).toEqual({
+      name: 'Card 3', providerId: 'p3', color: 'WU', pt: '1/1', annotation: '', y: 2, tokenScript: 'w_1_1_x',
+    });
+  });
+
+  it('copies the original of a permanent that is itself a copy (CR 707.3)', () => {
+    expect(printedCopySource(bf('3', { copyOf: 'Bear', tokenScript: 'w_1_1_x' }), printed)).toEqual({
+      name: 'Bear', providerId: 'bear', color: 'G', pt: '2/2', annotation: '', y: 0,
+    });
+  });
+
+  it('never sends what a face-down card is', () => {
+    expect(printedCopySource(bf('3', { faceDown: true, copyOf: 'Bear', tokenScript: 'w_1_1_x' }), printed, 1)).toEqual({
+      name: '', providerId: '', color: '', pt: '2/2', annotation: '', y: 1, faceDown: true,
+    });
+  });
+});
+
+describe('cloneSource and sameSlotKeys', () => {
   it('copies a face-up card onto its own row', () => {
     expect(cloneSource(bf('3', { pt: '0/4', color: 'w', annotation: 'x', slot: { row: 2, col: 1 } }))).toEqual({
       name: 'Card 3', providerId: 'p3', color: 'w', pt: '0/4', annotation: 'x', y: 2,
@@ -145,7 +186,7 @@ describe('cloneSource and sameSlotIds', () => {
 
   it('collects the cards on the anchor\'s row or column', () => {
     const below = bf('4', { slot: { row: 2, col: 4 } });
-    expect(sameSlotIds([...BOARD, below], A, 'row')).toEqual(new Set(['1', '2']));
-    expect(sameSlotIds([...BOARD, below], B, 'col')).toEqual(new Set(['2', '4']));
+    expect(sameSlotKeys([...BOARD, below], A, 'row', 1)).toEqual(new Set(['1', '2']));
+    expect(sameSlotKeys([...BOARD, below], B, 'col', 1)).toEqual(new Set(['2', '4']));
   });
 });

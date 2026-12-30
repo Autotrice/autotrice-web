@@ -21,6 +21,7 @@ import {
   parseOwnerAnnotation,
   pushEventMessage,
   pushStackOrder,
+  stackOrderFrom,
   reconcileHandSizeAlert,
   removeStackOrder,
   setZoneCardOwner,
@@ -112,7 +113,7 @@ export const primitiveReducers = {
     if (stackOrder.length === 0) {
       delete game.stackOrder;
     } else {
-      game.stackOrder = stackOrder.map(({ playerId, cardId }) => ({ playerId, cardId }));
+      game.stackOrder = stackOrderFrom(stackOrder);
     }
   }) as CaseReducer<GamesState, PayloadAction<{
     gameId: number;
@@ -241,7 +242,7 @@ export const primitiveReducers = {
       if (stackOrder.length === 0) {
         delete game.stackOrder;
       } else {
-        game.stackOrder = stackOrder.map(({ playerId, cardId }) => ({ playerId, cardId }));
+        game.stackOrder = stackOrderFrom(stackOrder);
       }
     }
   }) as CaseReducer<GamesState, PayloadAction<{

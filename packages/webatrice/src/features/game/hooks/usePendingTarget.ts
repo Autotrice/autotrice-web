@@ -44,8 +44,17 @@ export type PendingTarget =
     slotIndex?: number;
     /** Target keys picked in each slot, enabling `targetUnique` exclusion and Back navigation. */
     slotPickedKeys?: readonly ReadonlySet<string>[];
+    /** Started from the trigger ordering list, so Back cancels the pick and returns to it. */
+    triggerOrdering?: boolean;
   }
   | { kind: 'attach'; source: PendingTargetSource; extraSourceIds: readonly number[] };
+
+export interface ArrowPickOptions {
+  /** Started from the trigger ordering list, so Back can return to the list. */
+  triggerOrdering?: boolean;
+  /** Called once every required/used target is picked (never on cancel or back). */
+  onComplete?: () => void;
+}
 
 export interface PendingTargetPicker {
   pending: PendingTarget | null;
@@ -61,6 +70,7 @@ export interface PendingTargetPicker {
     accepts?: (target: ArrowTarget) => boolean,
     counts?: ArrowTargetCounts,
     targets?: ValidTargets,
+    options?: ArrowPickOptions,
   ): void;
   startAttach(source: PendingTargetSource, extraSourceIds?: readonly number[]): void;
   cancel(): void;
@@ -244,6 +254,7 @@ export function usePendingTarget(gameId: number | undefined): PendingTargetPicke
   const optimisticKeysRef = useRef<ReadonlySet<string>>(EMPTY_KEYS);
   const [pendingDeletes, setPendingDeletesState] = useState<ReadonlySet<number>>(EMPTY_NUMS);
   const pendingDeletesRef = useRef<ReadonlySet<number>>(EMPTY_NUMS);
+  const completeCallbackRef = useRef<(() => void) | null>(null);
 
   const setOptimisticKeys = useCallback((next: ReadonlySet<string>) => {
     optimisticKeysRef.current = next;
@@ -268,9 +279,23 @@ export function usePendingTarget(gameId: number | undefined): PendingTargetPicke
     pendingRef.current = next;
     setPendingState(next);
     if (next === null) {
+      // Publish the unlock now so a caller's completion callback can resolve straight away.
+      setTargetingMode(gameId, null);
       clearTransient();
     }
-  }, [clearTransient]);
+  }, [clearTransient, gameId]);
+
+  const cancelPending = useCallback(() => {
+    completeCallbackRef.current = null;
+    setPending(null);
+  }, [setPending]);
+
+  const completePending = useCallback(() => {
+    const onComplete = completeCallbackRef.current;
+    completeCallbackRef.current = null;
+    setPending(null);
+    onComplete?.();
+  }, [setPending]);
 
   const liveArrows = useSelector((state: RootState) =>
     gameId != null && localPlayerId != null
@@ -350,12 +375,12 @@ export function usePendingTarget(gameId: number | undefined): PendingTargetPicke
     if (current.kind === 'attach') {
       const plan: ArrowPlan = planAttach(source.playerId, [source.cardId, ...current.extraSourceIds], target);
       sendArrowPlan(plan, targetCommandsFor);
-      setPending(null);
+      cancelPending();
       return true;
     }
     const plan = planArrow(source, target, localPlayerId);
     if (plan.kind === 'none') {
-      setPending(null);
+      cancelPending();
       return true;
     }
     if (isMultiSlotArrow(current)) {
@@ -415,7 +440,7 @@ export function usePendingTarget(gameId: number | undefined): PendingTargetPicke
             ...buildSlotState(slots, slotIndex + 1, nextSlotPickedKeys),
           });
         } else {
-          setPending(null);
+          completePending();
         }
       } else {
         setPending({
@@ -467,7 +492,11 @@ export function usePendingTarget(gameId: number | undefined): PendingTargetPicke
         distinct.add(key);
       }
       const picked = distinct.size;
-      setPending(picked >= current.max ? null : { ...current, picked });
+      if (picked >= current.max) {
+        completePending();
+      } else {
+        setPending({ ...current, picked });
+      }
       return true;
     }
     sendArrowPlan(plan, targetCommandsFor);
@@ -475,9 +504,13 @@ export function usePendingTarget(gameId: number | undefined): PendingTargetPicke
     nextOptimistic.add(targetKey);
     setOptimisticKeys(nextOptimistic);
     const picked = current.picked + 1;
-    setPending(picked >= current.max ? null : { ...current, picked });
+    if (picked >= current.max) {
+      completePending();
+    } else {
+      setPending({ ...current, picked });
+    }
     return true;
-  }, [localPlayerId, gameId, store, targetCommandsFor, setPending, setPendingDeletes, setOptimisticKeys]);
+  }, [localPlayerId, gameId, store, targetCommandsFor, setPending, cancelPending, completePending, setPendingDeletes, setOptimisticKeys]);
 
   const arrowPending = pending?.kind === 'arrow';
   useEffect(() => {
@@ -499,7 +532,7 @@ export function usePendingTarget(gameId: number | undefined): PendingTargetPicke
         return;
       }
       if (!target) {
-        setPending(null);
+        cancelPending();
         return;
       }
       e.preventDefault();
@@ -508,7 +541,7 @@ export function usePendingTarget(gameId: number | undefined): PendingTargetPicke
     };
     window.addEventListener('click', onClick, { capture: true });
     return () => window.removeEventListener('click', onClick, { capture: true });
-  }, [arrowPending, resolve, setPending]);
+  }, [arrowPending, resolve, cancelPending]);
 
   // Publish the pick so combat picks and card presses yield to it (see boardInteractionMode).
   const pendingKind = pending?.kind ?? null;
@@ -524,7 +557,7 @@ export function usePendingTarget(gameId: number | undefined): PendingTargetPicke
       return undefined;
     }
     const unregister = registerEscape(ESCAPE_TARGETING, () => {
-      setPending(null);
+      cancelPending();
       return true;
     });
     const onMove = (e: MouseEvent) => pointer.set({ x: e.clientX, y: e.clientY });
@@ -533,7 +566,7 @@ export function usePendingTarget(gameId: number | undefined): PendingTargetPicke
       unregister();
       window.removeEventListener('mousemove', onMove);
     };
-  }, [active, pointer, setPending]);
+  }, [active, pointer, cancelPending]);
 
   const actions = useMemo(() => ({
     startArrow: (
@@ -541,19 +574,49 @@ export function usePendingTarget(gameId: number | undefined): PendingTargetPicke
       accepts?: (target: ArrowTarget) => boolean,
       counts: ArrowTargetCounts = { min: 1, max: 1 },
       targets?: ValidTargets,
+      options?: ArrowPickOptions,
     ) => {
+      const ordering = options?.triggerOrdering ? { triggerOrdering: true } : {};
+      const onComplete = options?.onComplete ?? null;
       if (targets?.slots && targets.slots.length > 1) {
         const slots = targets.slots;
-        const firstActive = slots.findIndex((s) => Math.max(0, s.maxTargets) > 0);
+        const existingEntries = gameId != null && localPlayerId != null
+          ? liveArrowEntriesForSource(
+            games.Selectors.getArrows(store.getState(), gameId, localPlayerId), source, EMPTY_NUMS,
+          )
+          : [];
+        const slotPickedSets = slots.map(() => new Set<string>());
+        for (const entry of existingEntries) {
+          for (let i = 0; i < slots.length; i++) {
+            const slot = slots[i];
+            if (slotPickedSets[i].size >= Math.max(0, slot.maxTargets)) {
+              continue;
+            }
+            if (!validTargetsAccepts(slot, entry.targetKey)) {
+              continue;
+            }
+            if (!slot.allowDuplicateTargets && slotPickedSets[i].has(entry.targetKey)) {
+              continue;
+            }
+            if (slot.targetUnique && slotPickedSets.slice(0, i).some((picked) => picked.has(entry.targetKey))) {
+              continue;
+            }
+            slotPickedSets[i].add(entry.targetKey);
+            break;
+          }
+        }
+        const firstActive = slots.findIndex((s, i) => Math.max(0, s.maxTargets) > slotPickedSets[i].size);
         if (firstActive === -1) {
           return;
         }
         clearTransient();
-        const slotPickedKeys = slots.map(() => EMPTY_KEYS);
+        completeCallbackRef.current = onComplete;
+        const slotPickedKeys = slotPickedSets.map((picked) => picked as ReadonlySet<string>);
         setPending({
           kind: 'arrow',
           source,
           accepts,
+          ...ordering,
           ...buildSlotState(slots, firstActive, slotPickedKeys),
         });
         return;
@@ -564,6 +627,7 @@ export function usePendingTarget(gameId: number | undefined): PendingTargetPicke
         return;
       }
       clearTransient();
+      completeCallbackRef.current = onComplete;
       const existingPicked = picksDistinctTargets(targets) && gameId != null && localPlayerId != null
         ? liveArrowMapFromEntries(
           liveArrowEntriesForSource(games.Selectors.getArrows(store.getState(), gameId, localPlayerId), source, EMPTY_NUMS),
@@ -576,14 +640,16 @@ export function usePendingTarget(gameId: number | undefined): PendingTargetPicke
         min,
         max,
         picked: existingPicked,
+        ...ordering,
         ...(targets ? { targets } : {}),
       });
     },
     startAttach: (source: PendingTargetSource, extraSourceIds: readonly number[] = []) => {
+      completeCallbackRef.current = null;
       clearTransient();
       setPending({ kind: 'attach', source, extraSourceIds });
     },
-    cancel: () => setPending(null),
+    cancel: cancelPending,
     clearPicked: () => {
       const current = pendingRef.current;
       if (current?.kind !== 'arrow') {
@@ -674,7 +740,7 @@ export function usePendingTarget(gameId: number | undefined): PendingTargetPicke
           return;
         }
       }
-      setPending(null);
+      completePending();
     },
     pick: (target: ArrowTarget) => resolve(target),
     pickAttachTarget: (target: ArrowTarget) => resolve(target, 'attach'),
@@ -690,11 +756,14 @@ export function usePendingTarget(gameId: number | undefined): PendingTargetPicke
       if (target) {
         resolve(target);
       } else {
-        setPending(null);
+        cancelPending();
       }
       return true;
     },
-  }), [resolve, setPending, clearTransient, setOptimisticKeys, setPendingDeletes, gameId, localPlayerId, store, targetCommandsFor]);
+  }), [
+    resolve, setPending, cancelPending, completePending, clearTransient, setOptimisticKeys, setPendingDeletes, gameId,
+    localPlayerId, store, targetCommandsFor,
+  ]);
 
   return useMemo(() => ({ pending, pointer, pickedKeys, ...actions }), [pending, pointer, pickedKeys, actions]);
 }

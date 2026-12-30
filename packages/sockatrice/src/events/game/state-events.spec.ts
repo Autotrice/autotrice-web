@@ -1,5 +1,5 @@
 vi.mock('../../WebClient');
-import { create, setExtension } from '@bufbuild/protobuf';
+import { create, fromBinary, setExtension, toBinary } from '@bufbuild/protobuf';
 import type { MessageInitShape } from '@bufbuild/protobuf';
 import {
   Context_DeckSelect_ext,
@@ -10,6 +10,8 @@ import {
   Event_GameLogNoticeSchema,
   Event_GameStateChangedSchema,
   Event_CombatChangedSchema,
+  Event_CardEffectsChanged_ext,
+  Event_CardEffectsChangedSchema,
   Event_EffectsChangedSchema,
   Event_PromptClosed_Reason,
   Event_PromptClosedSchema,
@@ -20,8 +22,10 @@ import {
   ServerInfo_PlayerPropertiesSchema,
 } from '../../generated';
 import { WebClient } from '../../WebClient';
+import { GameEvents } from './index';
 import { gameLogNotice } from './gameLogNotice';
 import { combatChanged } from './combatChanged';
+import { cardEffectsChanged } from './cardEffectsChanged';
 import { effectsChanged } from './effectsChanged';
 import { gameStateChanged } from './gameStateChanged';
 import { promptClosed } from './promptClosed';
@@ -110,6 +114,15 @@ describe('gameLogNotice event', () => {
     gameLogNotice(create(Event_GameLogNoticeSchema, { noticeType: type, value: 2 }), meta);
     expect(WebClient.instance.response.game.gameLogNotice)
       .toHaveBeenLastCalledWith(5, 2, type, expect.objectContaining({ limit: undefined }));
+  });
+
+  it('forwards who resolved a trigger for its controller, and nothing when the controller did', () => {
+    const type = Event_GameLogNotice_NoticeType.CARD_RESOLVED;
+    const details = () => vi.mocked(WebClient.instance.response.game.gameLogNotice!).mock.lastCall?.[3];
+    gameLogNotice(create(Event_GameLogNoticeSchema, { noticeType: type, resolvedByPlayerId: 0 }), meta);
+    expect(details()).toMatchObject({ resolvedByPlayerId: 0 });
+    gameLogNotice(create(Event_GameLogNoticeSchema, { noticeType: type }), meta);
+    expect(details()).not.toHaveProperty('resolvedByPlayerId');
   });
 
   it('forwards the number of offers still grouped', () => {
@@ -230,6 +243,33 @@ describe('effectsChanged event', () => {
   it('tolerates an empty effects list', () => {
     expect(() => effectsChanged(create(Event_EffectsChangedSchema, {}), meta)).not.toThrow();
     expect(WebClient.instance.response.game.effectsChanged).toHaveBeenCalledWith(5, []);
+  });
+});
+
+describe('cardEffectsChanged event', () => {
+  it('forwards the whole new values of every listed card with the game id', () => {
+    // Over the wire: a card with nothing left on it omits both values.
+    const sent = create(Event_CardEffectsChangedSchema, {
+      cards: [
+        {
+          playerId: 0, cardId: 0, eotBuffs: '+2/+2', grantedKeywords: ['Flying', 'Trample'],
+          goadedBy: ['Alice'], mustAttack: true,
+        },
+        { playerId: 2, cardId: 9 },
+      ],
+    });
+    cardEffectsChanged(fromBinary(Event_CardEffectsChangedSchema, toBinary(Event_CardEffectsChangedSchema, sent)), meta);
+    expect(WebClient.instance.response.game.cardEffectsChanged).toHaveBeenCalledWith(5, [
+      {
+        playerId: 0, cardId: 0, eotBuffs: '+2/+2', grantedKeywords: ['Flying', 'Trample'],
+        goadedBy: ['Alice'], mustAttack: true,
+      },
+      { playerId: 2, cardId: 9, eotBuffs: '', grantedKeywords: [], goadedBy: [], mustAttack: false },
+    ]);
+  });
+
+  it('is in the game event registry', () => {
+    expect(GameEvents.map(([ext]) => ext)).toContain(Event_CardEffectsChanged_ext);
   });
 });
 

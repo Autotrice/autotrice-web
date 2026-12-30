@@ -64,7 +64,7 @@ export function buildHandOrZoneCardMenu(args: BuildHandOrZoneCardMenuArgs): Cont
       { label: args.t('CardMenu.drawArrow'), ...hints('game.drawArrow'), onClick: args.onDrawArrow },
       { divider: true },
       { label: args.t('CardMenu.clone'), ...hints('game.cloneCard'), onClick: args.onClone },
-      ...(args.onCopy ? [{ label: args.t('CardMenu.copy'), onClick: args.onCopy }] : []),
+      ...(args.onCopy ? [{ label: args.t('CardMenu.copy'), ...hints('game.copyCard'), onClick: args.onCopy }] : []),
       { divider: true },
       selectAll,
       ...selectSameName,
@@ -97,7 +97,7 @@ export function buildHandOrZoneCardMenu(args: BuildHandOrZoneCardMenuArgs): Cont
     },
     { divider: true },
     { label: args.t('CardMenu.clone'), ...hints('game.cloneCard'), onClick: args.onClone },
-    ...(args.onCopy ? [{ label: args.t('CardMenu.copy'), onClick: args.onCopy }] : []),
+    ...(args.onCopy ? [{ label: args.t('CardMenu.copy'), ...hints('game.copyCard'), onClick: args.onCopy }] : []),
     {
       label: args.t('CardMenu.moveTo'),
       submenu: [

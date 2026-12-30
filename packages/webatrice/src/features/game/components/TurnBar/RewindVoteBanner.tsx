@@ -15,6 +15,7 @@ import { useGameId } from '../ui/GameIdContext';
 import { useGameReadOnly } from '../ui/GameReadOnlyContext';
 import { MinimisedChip, usePopupMinimise, ViewBoardButton } from '../ui/MinimisablePopup/MinimisablePopup';
 import { GAME_FOCUS_RING } from '../ui/focusRing';
+import { useTurnControl } from '../../hooks/useTurnControl';
 
 /** How long the outcome of a finished rewind request stays on screen. */
 export const REWIND_OUTCOME_MS = 5000;
@@ -42,6 +43,8 @@ export default function RewindVoteBanner() {
   const gameId = useGameId();
   const readOnly = useGameReadOnly();
   const commands = useRewindVoteCommands(gameId ?? undefined);
+  // A rewind vote is the user's own choice: they go back to their seat to cast or withdraw it.
+  const { actingAsControlled } = useTurnControl(gameId ?? undefined);
   const dispatch = useAppDispatch();
   const { localPlayerId, isSpectator, isJudge } = useLocalIdentity();
   const request = useAppSelector((state) => (gameId != null ? games.Selectors.getRewindRequest(state, gameId) : undefined));
@@ -88,6 +91,7 @@ export default function RewindVoteBanner() {
             : t('RewindVoteBanner.askedGeneric', { player: nameOf(approval.requesterPlayerId), count: approval.actionCount })}
           resetKey={`rewind:${approval.requestId}`}
           seconds={approvalSeconds}
+          blocked={actingAsControlled}
           onApprove={() => commands.approve()}
           onDeny={() => commands.deny()}
         />
@@ -112,6 +116,8 @@ export default function RewindVoteBanner() {
                 type="button"
                 data-testid="rewind-withdraw"
                 className={PILL_BUTTON}
+                disabled={actingAsControlled}
+                title={actingAsControlled ? t('TurnControl.ownSeatOnly') : undefined}
                 onClick={() => commands.withdraw()}
               >
                 {t('RewindVoteBanner.withdraw')}
@@ -129,11 +135,12 @@ export default function RewindVoteBanner() {
   );
 }
 
-function RewindApprovalPopup({ title, text, resetKey, seconds, onApprove, onDeny }: {
+function RewindApprovalPopup({ title, text, resetKey, seconds, blocked, onApprove, onDeny }: {
   title: string;
   text: string;
   resetKey: string;
   seconds: number | undefined;
+  blocked: boolean;
   onApprove: () => void;
   onDeny: () => void;
 }) {
@@ -161,16 +168,17 @@ function RewindApprovalPopup({ title, text, resetKey, seconds, onApprove, onDeny
           className="max-w-md"
           footer={(
             <>
-              <button type="button" data-testid="rewind-deny" className={PROMPT_BUTTON} onClick={onDeny}>
+              <button type="button" data-testid="rewind-deny" className={PROMPT_BUTTON} disabled={blocked} onClick={onDeny}>
                 {t('RewindVoteBanner.deny')}
               </button>
-              <button type="button" data-testid="rewind-approve" className={PROMPT_PRIMARY_BUTTON} onClick={onApprove}>
+              <button type="button" data-testid="rewind-approve" className={PROMPT_PRIMARY_BUTTON} disabled={blocked} onClick={onApprove}>
                 {t('RewindVoteBanner.approve')}
               </button>
             </>
           )}
         >
           <p className="text-[13px] text-text-secondary">{text}</p>
+          {blocked && <p className="text-xs text-warning">{t('TurnControl.ownSeatOnly')}</p>}
         </PromptCard>
       </div>
     </>,

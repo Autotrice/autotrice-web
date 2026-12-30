@@ -56,8 +56,8 @@ describe('costs in words where they are shown', () => {
 
   it('words what a mana ability sacrifices', () => {
     const handlers = {
-      onChoose: vi.fn(), onUnpick: vi.fn(), onChooseX: vi.fn(), onChooseSacrifice: vi.fn(), onChooseSpend: vi.fn(),
-      onDismiss: vi.fn(), onDismissAll: vi.fn(),
+      onChoose: vi.fn(), onChooseForAll: vi.fn(), onUnpick: vi.fn(), onChooseX: vi.fn(), onChooseSacrifice: vi.fn(),
+      onChooseSpend: vi.fn(), onDismiss: vi.fn(), onDismissAll: vi.fn(),
     };
     const base = { cardId: '5', cardName: 'Altar', options: ['B' as const], amount: 1 };
     const pick = manaChoiceDecision(

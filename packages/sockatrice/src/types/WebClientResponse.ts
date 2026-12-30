@@ -117,6 +117,7 @@ export interface ISessionResponse {
     supportsPlaymatArt?: boolean,
     artPacksUrl?: string,
     supportsTestPlayers?: boolean,
+    codename?: string,
   ): void;
   updateStatus(state: StatusEnum, description: string): void;
   updateConnectionHealth?(missedPongs: number, silentForMs: number): void;
@@ -140,7 +141,7 @@ export interface ISessionResponse {
   resetPasswordChallenge(): void;
   resetPassword(): void;
   resetPasswordSuccess(): void;
-  resetPasswordFailed(): void;
+  resetPasswordFailed(responseCode?: number): void;
   activationResent(): void;
   activationResendFailed(responseCode?: number): void;
   accountPasswordChange(): void;
@@ -241,8 +242,25 @@ export interface GameLogNoticeDetails {
   revealedCards?: { id: number; name: string; providerId: string }[];
   /** OFFER_GROUP_STOPPED: how many offers are still grouped after this one. */
   remaining?: number;
+  /** The opponent who resolved the event player's trigger; absent when its controller did. */
+  resolvedByPlayerId?: number;
   /** HAND_SIZE_EXCEEDED / HAND_SIZE_KEPT: the player's maximum hand size (`value` is the hand size). */
   limit?: number;
+}
+
+/** The whole effect values of one battlefield card: what it has now, not what changed. */
+export interface CardEffectsUpdate {
+  /** Whose battlefield the card is on, and its id there. */
+  playerId: number;
+  cardId: number;
+  /** The until-end-of-turn summary; '' = none. */
+  eotBuffs: string;
+  /** The keywords other cards grant it; [] = none. */
+  grantedKeywords: readonly string[];
+  /** The names of the players goading it (#4306); [] = not goaded. */
+  goadedBy?: readonly string[];
+  /** It must attack if able (a MustAttack static, a MustAttackPlayer$ buff or a goad). */
+  mustAttack?: boolean;
 }
 
 export interface IGameResponse {
@@ -302,8 +320,10 @@ export interface IGameResponse {
   combatChanged?(gameId: number, combat: ServerInfo_Combat | undefined): void;
   /** cockatrice-commander#1225: the whole list of lasting effects in force, one line each; [] = none. */
   effectsChanged?(gameId: number, effects: string[]): void;
+  /** The whole new effect values of the listed battlefield cards; cards that aren't listed are unchanged. */
+  cardEffectsChanged?(gameId: number, cards: readonly CardEffectsUpdate[]): void;
   /** The server's complete game-wide stack order, bottom to top; [] = the stack is empty. */
-  stackChanged?(gameId: number, stackOrder: readonly { playerId: number; cardId: number }[]): void;
+  stackChanged?(gameId: number, stackOrder: readonly { playerId: number; cardId: number; resolverPlayerId?: number }[]): void;
   /** The undoable resolve history, complete and oldest first; [] = cleared. */
   resolveHistoryChanged?(gameId: number, entries: readonly ServerInfo_ResolveHistoryEntry[]): void;
   /** A card resolve is waiting on an answer (full for the responder, options-stripped for everyone else). */

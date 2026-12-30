@@ -19,7 +19,10 @@ testI18n.addResourceBundle('en-US', 'translation', libraryViewMessages, true, tr
 const SHOCK = makeCard({ id: 30, name: 'Shock' });
 const BOLT = makeCard({ id: 31, name: 'Bolt' });
 const TOKEN = makeCard({ id: 60, name: 'Goblin', x: 0, y: 0, destroyOnZoneChange: true });
-const OGRE = makeCard({ id: 61, name: 'Ogre', x: 0, y: 0, tapped: true, pt: '4/4', annotation: 'note', counterList: [] });
+const OGRE = makeCard({
+  id: 61, name: 'Ogre', x: 0, y: 0, tapped: true, pt: '4/4', annotation: 'note', counterList: [],
+  eotBuffs: '+2/+2', grantedKeywords: ['Flying'],
+});
 
 const SPEC: SeatGameSpec = {
   localPlayerId: 1,
@@ -93,7 +96,9 @@ describe('usePlayerZoneCommands — move', () => {
   it('resets battlefield state on the optimistic copy of a card leaving the table', () => {
     const { commands, zone } = renderZone();
     act(() => commands().move(move({ startZone: ZoneName.TABLE, cardsToMove: { card: [{ cardId: 61 }] } })));
-    expect(zone(1, ZoneName.GRAVE).byId[61]).toMatchObject({ tapped: false, pt: '', annotation: '', counterList: [] });
+    expect(zone(1, ZoneName.GRAVE).byId[61]).toMatchObject({
+      tapped: false, pt: '', annotation: '', counterList: [], eotBuffs: '', grantedKeywords: [],
+    });
   });
 
   it('keeps the annotation when the card leaves the table for the stack', () => {

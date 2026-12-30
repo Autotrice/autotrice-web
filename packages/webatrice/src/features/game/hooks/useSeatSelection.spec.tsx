@@ -41,12 +41,12 @@ describe('useSeatSelection', () => {
     const { result, game } = renderSeats(initial);
     const rendersBeforeSameSelection = game.renders;
 
-    act(() => result.current.one.setSelection({ zone: 'battlefield', ids: new Set(['10', '99']) }));
+    act(() => result.current.one.setSelection({ zone: 'battlefield', ids: new Set(['10', '3:99']) }));
 
     expect(game.keys).toBe(initial);
     expect(game.renders).toBe(rendersBeforeSameSelection);
 
-    act(() => result.current.one.setSelection({ zone: 'battlefield', ids: new Set(['99', '10']) }));
+    act(() => result.current.one.setSelection({ zone: 'battlefield', ids: new Set(['3:99', '10']) }));
 
     expect(game.keys).not.toBe(initial);
     expect([...game.keys]).toEqual([secondKey, firstKey]);
@@ -56,11 +56,26 @@ describe('useSeatSelection', () => {
   it('writes game keys with each card\'s real owner and wire zone', () => {
     const { result, game } = renderSeats();
 
-    act(() => result.current.one.setSelection({ zone: 'battlefield', ids: new Set(['10', '99']) }));
+    act(() => result.current.one.setSelection({ zone: 'battlefield', ids: new Set(['10', '3:99']) }));
 
     expect([...game.keys].sort()).toEqual([makeCardKey(1, 'table', 10), makeCardKey(3, 'table', 99)].sort());
-    expect(result.current.one.selection).toEqual({ zone: 'battlefield', ids: new Set(['10', '99']) });
+    expect(result.current.one.selection).toEqual({ zone: 'battlefield', ids: new Set(['10', '3:99']) });
     expect(result.current.two.selection).toBeNull();
+  });
+
+  it('selects the own card, not another player\'s attached card with the same id', () => {
+    const cards: SeatSelectableCards = {
+      hand: [], stack: [], battlefield: [{ id: '5', ownerPlayerId: 1 }, { id: '5', ownerPlayerId: 3 }],
+    };
+    const { result } = renderHook(() => useSeatSelection(1, cards));
+
+    act(() => result.current.setSelection({ zone: 'battlefield', ids: new Set(['5']) }));
+    expect(result.current.selection).toEqual({ zone: 'battlefield', ids: new Set(['5']) });
+    expect(cards.battlefield.map((card) => result.current.isSelected('battlefield', card))).toEqual([true, false]);
+
+    act(() => result.current.setSelection({ zone: 'battlefield', ids: new Set(['3:5']) }));
+    expect(result.current.selection).toEqual({ zone: 'battlefield', ids: new Set(['3:5']) });
+    expect(cards.battlefield.map((card) => result.current.isSelected('battlefield', card))).toEqual([false, true]);
   });
 
   it('tells a selected card from another owner\'s card with the same id', () => {

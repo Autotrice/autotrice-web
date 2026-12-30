@@ -16,13 +16,16 @@ import { useAppDispatch, type RootState } from '@app/store';
 import { resolveCardTableRow, STACK_TABLE_ROW, tableRowToGridY } from '../../battlefield/Battlefield/cardPlacement';
 import { readCardPlacement } from '../../battlefield/Battlefield/readCardPlacement';
 import { useGameCommandFailure } from '../../../hooks/useGameCommandFailure';
+import { quickUndoTarget } from '../../UndoHistory/quickUndoTarget';
 import { useGameId } from '../GameIdContext';
-import { useGameReadOnly } from '../GameReadOnlyContext';
+import { useGameActionsLocked } from '../GameReadOnlyContext';
 import type { PlayerCardCommands } from '../PlayerBoard/playerBoard.types';
+import { resolveOffer } from '../SharedStack/stackGroup';
+import { sendResolveOnce } from './sendResolveOnce';
 
 export function usePlayerCardCommands(playerId: number, isLocal: boolean): PlayerCardCommands | undefined {
   const gameId = useGameId();
-  const readOnly = useGameReadOnly();
+  const readOnly = useGameActionsLocked();
   const webClient = useWebClient();
   const dispatch = useAppDispatch();
   const store = useStore<RootState>();
@@ -79,8 +82,19 @@ export function usePlayerCardCommands(playerId: number, isLocal: boolean): Playe
 
     const commands: PlayerCardCommands = {
       setTapped,
-      resolve: (cardId) => game.resolveCard(gameId, { cardId }),
-      undoResolve: () => game.undoResolve(gameId),
+      resolve: (cardId) => {
+        const card = games.Selectors.getZone(store.getState(), gameId, playerId, ZoneName.STACK)?.byId[cardId];
+        sendResolveOnce(game, gameId, cardId, undefined, card && resolveOffer(card, isLocal ? undefined : playerId));
+      },
+      undoResolve: () => {
+        const { toRecordId } = quickUndoTarget(games.Selectors.getResolveHistory(store.getState(), gameId));
+        // A plain undo sends no record id, as before.
+        if (toRecordId === undefined) {
+          game.undoResolve(gameId);
+        } else {
+          game.undoResolve(gameId, toRecordId);
+        }
+      },
       untapAll: () => {
         const zone = games.Selectors.getZone(store.getState(), gameId, playerId, ZoneName.TABLE);
         const tappedIds = zone?.order.filter((cardId) => zone.byId[cardId]?.tapped) ?? [];
@@ -164,6 +178,7 @@ export function usePlayerCardCommands(playerId: number, isLocal: boolean): Playe
           annotation: faceDown ? '' : source.annotation,
           destroyOnZoneChange: true,
           ...(faceDown ? { faceDown: true } : {}),
+          ...(source.tokenScript && !faceDown ? { tokenScript: source.tokenScript } : {}),
           x: -1,
           y: source.y,
         });

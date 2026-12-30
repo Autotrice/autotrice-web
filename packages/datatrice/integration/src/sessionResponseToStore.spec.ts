@@ -530,7 +530,7 @@ describe('account auth bridge regressions', () => {
     expect(store.getState().server.info).toEqual({
       name: 'Next', version: '2', message: null, supportsPasswordHash: undefined,
       supportsCardEffectAutomation: undefined, supportsProxyArt: false, supportsServerIcon: false,
-      serverIconHash: '', supportsPlaymatArt: false, artPacksUrl: '', supportsTestPlayers: false,
+      serverIconHash: '', supportsPlaymatArt: false, artPacksUrl: '', supportsTestPlayers: false, codename: '',
     });
   });
 

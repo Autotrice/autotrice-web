@@ -1,6 +1,7 @@
 {
   "CardMenu": {
     "tapUntap": "Tap / Untap",
+    "tapWithoutMana": "Tap without mana",
     "skipUntapping": "Skip untapping",
     "phaseOut": "Phase out",
     "reportIssue": "Report issue",
@@ -55,6 +56,9 @@
     "activateAbility": "Activate: {text}",
     "activateAbilityUnpaid": "Activate without paying: {text}",
     "castPrepared": "Cast prepared spell",
+    "payToIgnore": "Pay {cost} to ignore this effect this turn",
+    "payToIgnoreDone": "{card}: you ignore its effect until end of turn.",
+    "payToIgnoreFailed": "{card}: the server could not take that payment.",
     "castFlashback": "Cast with Flashback",
     "castEscape": "Cast with Escape",
     "castHarmonize": "Cast with Harmonize",

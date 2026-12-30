@@ -45,6 +45,16 @@ describe('useServerManaSources (cockatrice-commander#1199)', () => {
     expect([...result.current]).toEqual([['Treasure Token', '']]);
   });
 
+  it('does not ask about another player\'s attached card, whose id would name an own card', async () => {
+    const query = vi.fn(async () => support(true));
+    const context: LandManaContext = {
+      ...tokenContext, ownPlayerId: 1, ownBattlefield: [{ id: '1', name: 'Treasure Token', ownerPlayerId: 2 }],
+    };
+    renderHook(() => useServerManaSources(7, true, query, context));
+    await act(async () => {});
+    expect(query).not.toHaveBeenCalled();
+  });
+
   it('keeps the key of the mana ability the server names', async () => {
     const query = vi.fn(async () => support(true, 'add-ability:6:1'));
     const { result } = renderHook(() => useServerManaSources(7, true, query, tokenContext));

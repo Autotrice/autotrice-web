@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { CardPreviewProvider, createCardPreviewStore } from '../CardPreviewContext';
+import { SELECTION_BAR_CLEARANCE_PX } from '../BigCardPreview/previewLayout';
 import { GameViewportProvider, type GameViewportContextValue } from '../GameViewportContext';
 import { PlayerSeatProvider } from './PlayerSeatContext';
 import MobileSelectionActionBar from './MobileSelectionActionBar';
@@ -39,6 +40,7 @@ function renderBar({
   viewport = MOBILE_VIEWPORT,
   zone = 'hand' as 'hand' | 'battlefield',
   tapped = false,
+  ownerPlayerId = 1,
 } = {}) {
   const play = vi.fn();
   const toggleTapped = vi.fn();
@@ -58,16 +60,16 @@ function renderBar({
     menuOwnerId: 1,
     cardMetaByName: new Map(),
     handDisplayList: [{ id: '10', name: 'Sol Ring', scryfallId: 'abc' }],
-    battlefieldDisplayList: [{ id: '20', name: 'Forest', scryfallId: 'def', tapped, pt: '2/2', annotation: 'Token' }],
+    battlefieldDisplayList: [{ id: '20', name: 'Forest', scryfallId: 'def', tapped, pt: '2/2', annotation: 'Token', ownerPlayerId }],
     stackDisplayList: [],
-    selection: { zone, ids: new Set([zone === 'hand' ? '10' : '20']) },
+    selection: { zone, ids: new Set([zone === 'hand' ? '10' : ownerPlayerId === 1 ? '20' : `${ownerPlayerId}:20`]) },
     setSelection,
     openSeatCardMenu,
     handOps: { forSelection: () => ({ play, move: vi.fn() }) },
     cardOps: { forSelection: () => ({ toggleTapped }) },
   } as unknown as Parameters<typeof PlayerSeatProvider>[0]['value'];
 
-  render(
+  const rendered = render(
     <CardPreviewProvider store={store}>
       <GameViewportProvider value={resolvedViewport}>
         <PlayerSeatProvider value={seat}>
@@ -79,7 +81,16 @@ function renderBar({
     </CardPreviewProvider>,
   );
 
-  return { play, toggleTapped, setSelection, openSeatCardMenu, onParentPointerDown, store, viewport: resolvedViewport };
+  return {
+    play,
+    toggleTapped,
+    setSelection,
+    openSeatCardMenu,
+    onParentPointerDown,
+    store,
+    viewport: resolvedViewport,
+    unmount: rendered.unmount,
+  };
 }
 
 describe('MobileSelectionActionBar', () => {
@@ -107,6 +118,14 @@ describe('MobileSelectionActionBar', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'MobileSelectionActionBar.tap' }));
     expect(toggleTapped).toHaveBeenCalledOnce();
+  });
+
+  it('offers no Tap button for an opponent\'s attached card, but still its menu', () => {
+    const { openSeatCardMenu } = renderBar({ zone: 'battlefield', ownerPlayerId: 2 });
+
+    expect(screen.queryByRole('button', { name: 'MobileSelectionActionBar.tap' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'MobileSelectionActionBar.more' }));
+    expect(openSeatCardMenu).toHaveBeenCalledWith(expect.objectContaining({ kind: 'battlefield', cardId: '2:20' }));
   });
 
   it('opens the dock drawer with the card preview on Inspect without deselecting the card (#381)', () => {
@@ -154,6 +173,69 @@ describe('MobileSelectionActionBar', () => {
     renderBar({ viewport: MOBILE_VIEWPORT });
 
     expect(screen.getByTestId('mobile-selection-bar').style.right).toBe('');
+  });
+
+  it('reserves the bottom space the bar takes so card pop-outs stay clear of Play on iPad (#3097)', () => {
+    setWindowSize(820, 1180);
+    const { store } = renderBar({ zone: 'hand' });
+
+    expect(screen.getByRole('button', { name: 'MobileSelectionActionBar.play' })).toBeInTheDocument();
+    expect(store.getBottomOverlayInset()).toBe(SELECTION_BAR_CLEARANCE_PX);
+  });
+
+  it('releases the reserved bottom space when the selection bar closes (#3097)', () => {
+    const { store, unmount } = renderBar({ zone: 'hand' });
+    expect(store.getBottomOverlayInset()).toBe(SELECTION_BAR_CLEARANCE_PX);
+
+    unmount();
+    expect(store.getBottomOverlayInset()).toBe(0);
+  });
+
+  it('reserves no bottom space while no card is selected (#3097)', () => {
+    const { store } = renderBar({ viewport: DESKTOP_VIEWPORT });
+
+    expect(screen.queryByTestId('mobile-selection-bar')).not.toBeInTheDocument();
+    expect(store.getBottomOverlayInset()).toBe(0);
+  });
+
+  it('keeps the inset when selection moves from another seat to mine (#3097)', () => {
+    setWindowSize(820, 1180);
+    const store = createCardPreviewStore();
+    const viewport: GameViewportContextValue = {
+      ...MOBILE_VIEWPORT,
+      setDockDrawerOpen: vi.fn(),
+      toggleDockDrawer: vi.fn(),
+    };
+    const seat = (ownerPlayerId: number, selected: boolean) => ({
+      isSelf: ownerPlayerId === 1,
+      menuOwnerId: ownerPlayerId,
+      cardMetaByName: new Map(),
+      handDisplayList: [{ id: '10', name: 'Sol Ring', scryfallId: 'abc' }],
+      battlefieldDisplayList: [],
+      stackDisplayList: [],
+      selection: selected ? { zone: 'hand' as const, ids: new Set(['10']) } : null,
+      setSelection: vi.fn(),
+      openSeatCardMenu: vi.fn(),
+      handOps: { forSelection: () => ({ play: vi.fn(), move: vi.fn() }) },
+      cardOps: { forSelection: () => ({ toggleTapped: vi.fn() }) },
+    }) as unknown as Parameters<typeof PlayerSeatProvider>[0]['value'];
+    const tree = (selectedSeat: number) => (
+      <CardPreviewProvider store={store}>
+        <GameViewportProvider value={viewport}>
+          <PlayerSeatProvider value={seat(1, selectedSeat === 1)}>
+            <MobileSelectionActionBar />
+          </PlayerSeatProvider>
+          <PlayerSeatProvider value={seat(2, selectedSeat === 2)}>
+            <MobileSelectionActionBar />
+          </PlayerSeatProvider>
+        </GameViewportProvider>
+      </CardPreviewProvider>
+    );
+    const { rerender } = render(tree(2));
+    expect(store.getBottomOverlayInset()).toBe(SELECTION_BAR_CLEARANCE_PX);
+
+    rerender(tree(1));
+    expect(store.getBottomOverlayInset()).toBe(SELECTION_BAR_CLEARANCE_PX);
   });
 
   it.each([

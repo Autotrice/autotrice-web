@@ -15,3 +15,4 @@ Releases before the scheme have no codename (`-`).
 | --- | --- | --- |
 | 5.4.0 | - | 2026-12-19 |
 | 5.5.0 | - | 2026-12-19 |
+| 5.6.0 | Agate | 2026-12-25 |

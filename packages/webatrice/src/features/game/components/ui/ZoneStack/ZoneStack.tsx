@@ -46,6 +46,8 @@ const LargeZoneBox = forwardRef<
     count: number;
     /** Cards the local player may play from this pile now; shows a badge when above 0. */
     playableCount?: number;
+    /** Own cards in this pile the server lists as castable now; the pile is highlighted while above 0. */
+    castableCount?: number;
     /** Legal/unknown target cards in this pile during an active arrow pick; shows a badge + ring when above 0. */
     targetCount?: number;
     /** Top card of the pile — its art fills the box so the zone visually
@@ -71,6 +73,7 @@ const LargeZoneBox = forwardRef<
           label,
           count,
           playableCount = 0,
+          castableCount = 0,
           targetCount = 0,
           topCard,
           onPointerDown,
@@ -90,6 +93,7 @@ const LargeZoneBox = forwardRef<
             <div
               ref={ref}
               data-pile-count={count}
+              data-castable-count={castableCount > 0 ? castableCount : undefined}
               data-drag-source
               data-valid-target-zone={targetCount > 0 ? 'true' : undefined}
               data-arrow-anchor-owner={
@@ -102,8 +106,12 @@ const LargeZoneBox = forwardRef<
               className={[
                 'relative rounded-md border bg-bg-base/60 overflow-hidden select-none',
                 targetCount > 0 ? 'border-accent ring-2 ring-accent/80' : 'border-border-subtle',
+                // Static ring (no animation, so nothing to switch off for reduced motion) on a pile holding a castable card.
+                castableCount > 0 && 'border-accent/60 ring-2 ring-accent/60 shadow-glow',
                 GAME_FOCUS_RING,
-              ].join(' ')}
+              ]
+                .filter(Boolean)
+                .join(' ')}
               style={{
                 width: '100%',
                 ...(upright ? { aspectRatio: '72 / 102' } : { height: CARD_WIDTH, minHeight: CARD_WIDTH, flexShrink: 0 }),
@@ -111,9 +119,10 @@ const LargeZoneBox = forwardRef<
                 touchAction: draggable ? 'none' : undefined,
               }}
               title={
-                topCard
+                (topCard
                   ? t('ZoneStack.pileWithTop', { zone: label, count, top: topCard.name })
-                  : t('ZoneStack.pile', { zone: label, count })
+                  : t('ZoneStack.pile', { zone: label, count })) +
+                (castableCount > 0 ? ` ${t('ZoneStack.playableTitle', { count: castableCount })}` : '')
               }
             >
               {topCard && (
@@ -531,6 +540,7 @@ function SeatPiles({ playerId, library, graveyard, exile }: { playerId: number }
               label={graveyard.zoneLabel}
               count={graveyard.count}
               playableCount={graveyard.playableCount}
+              castableCount={graveyard.castableCount}
               targetCount={graveyardTargetCount}
               topCard={graveyard.topCard}
               arrowAnchorPlayerId={playerId}
@@ -548,6 +558,7 @@ function SeatPiles({ playerId, library, graveyard, exile }: { playerId: number }
               label={exile.zoneLabel}
               count={exile.count}
               playableCount={exile.playableCount}
+              castableCount={exile.castableCount}
               targetCount={exileTargetCount}
               topCard={exile.topCard}
               arrowAnchorPlayerId={playerId}

@@ -60,6 +60,7 @@ function setup(args: Partial<Parameters<typeof useSeatClickToPlay>[0]> = {}, str
       strict ? createElement(StrictMode, null, children) : children,
     );
   const { result, unmount } = renderHook(() => useSeatClickToPlay({
+    playerId: 1,
     canAct: true,
     selection: null,
     handDisplayList: [FOREST, SHOCK, BEAR],
@@ -93,6 +94,16 @@ describe('useSeatClickToPlay', () => {
   afterEach(() => {
     settingsStore.reset();
     setTargetingMode(1, null);
+  });
+
+  it('taps only the pressed own card, not another player\'s attached card with its id, and never the reverse', () => {
+    const own = { ...onTable(40, false), ownerPlayerId: 1 };
+    const theirs = { ...onTable(40, false), ownerPlayerId: 2 };
+    const { result, setTapped } = setup({ battlefieldDisplayList: [own, theirs] });
+    result.current.onCardDoubleClick('battlefield', theirs, click);
+    expect(setTapped).not.toHaveBeenCalled();
+    result.current.onCardDoubleClick('battlefield', own, click);
+    expect(setTapped.mock.calls).toEqual([[[40], true]]);
   });
 
   it('plays on a double-click by default, and not on a single click', async () => {

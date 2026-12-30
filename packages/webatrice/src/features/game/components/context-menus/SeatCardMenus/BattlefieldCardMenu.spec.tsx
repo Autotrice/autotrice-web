@@ -2,8 +2,9 @@ import { CardAttribute } from '@autotrice/sockatrice/generated';
 import { ZoneName } from '@autotrice/sockatrice';
 import { makeCard } from '@autotrice/data/testing';
 
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import { createMockWebClient, renderWithProviders } from '../../../../../__test-utils__';
+import { lookupCard } from '../../../../../services/cards/catalog/lookup';
 import GameBoardCell from '../../ui/GameBoardCell/GameBoardCell';
 import { GameReadOnlyProvider } from '../../ui/GameReadOnlyContext';
 import { resetClientRules } from '../../ui/SeatCard/clientCardRules';
@@ -63,6 +64,40 @@ describe('BattlefieldCardMenu', () => {
     const labels = menuLabels(openMenus()[0]);
     expect(labels).toContain('Draw arrow...');
     expect(labels).not.toContain('Tap / Untap');
+  });
+});
+
+describe('BattlefieldCardMenu "Tap without mana" (autotrice#4161)', () => {
+  const FOREST = makeCard({ id: 30, name: 'Forest', x: 0, y: 2 });
+  const TAPPED_FOREST = makeCard({ id: 31, name: 'Forest', x: 1, y: 2, tapped: true });
+  const MANA_SPEC: SeatGameSpec = {
+    localPlayerId: 1,
+    automateCardEffects: true,
+    seats: [{ playerId: 1, table: [BOLT, FOREST, TAPPED_FOREST] }, { playerId: 2, table: [] }],
+  };
+
+  it('taps a card that makes mana on the server, without asking for the mana', () => {
+    const { game, closeSeatCardMenu } = renderMenu(1, FOREST.id, MANA_SPEC);
+    chooseMenuPath('Tap without mana');
+    expect(vi.mocked(game.setCardAttr).mock.calls[0][1]).toEqual({
+      zone: ZoneName.TABLE,
+      cardId: FOREST.id,
+      attribute: CardAttribute.AttrTapped,
+      attrValue: '1',
+    });
+    expect(game.tapForMana).not.toHaveBeenCalled();
+    expect(closeSeatCardMenu).toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a card that makes no mana', BOLT.id, MANA_SPEC],
+    ['a tapped card', TAPPED_FOREST.id, MANA_SPEC],
+    ['a game without automated effects', FOREST.id, { ...MANA_SPEC, automateCardEffects: false }],
+  ])('is left out for %s', (_what, cardId, spec) => {
+    renderMenu(1, cardId, spec);
+    const labels = menuLabels(openMenus()[0]);
+    expect(labels).toContain('Tap / Untap');
+    expect(labels).not.toContain('Tap without mana');
   });
 });
 
@@ -419,5 +454,76 @@ describe('BattlefieldCardMenu Cast prepared spell', () => {
       },
     );
     expect(menuLabels(openMenus()[0])).not.toContain('Cast prepared spell');
+  });
+});
+
+describe('BattlefieldCardMenu pay to ignore a search ban', () => {
+  const ENTRY = 'Pay {2} to ignore this effect this turn';
+  const TEXT = 'Players can\'t search libraries. Any player may pay {2} for that player to ignore this effect until end of turn.';
+  const OWN = makeCard({ id: 50, name: 'Leonin Arbiter', x: 0, y: 0 });
+  const THEIRS = makeCard({ id: 51, name: 'Leonin Arbiter', x: 0, y: 0 });
+  const PLAIN = makeCard({ id: 52, name: 'Bear', x: 3, y: 0 });
+  const HIDDEN = makeCard({ id: 53, name: 'Leonin Arbiter', faceDown: true, x: 6, y: 0 });
+  const ARBITER_SPEC: SeatGameSpec = {
+    localPlayerId: 1,
+    automateCardEffects: true,
+    seats: [{ playerId: 1, table: [OWN] }, { playerId: 2, table: [THEIRS, PLAIN, HIDDEN] }],
+  };
+  const unknownCard = vi.mocked(lookupCard).getMockImplementation()!;
+
+  beforeEach(() => {
+    vi.mocked(lookupCard).mockImplementation(async (name) => ({
+      ...await unknownCard(name), ...(name === 'Leonin Arbiter' ? { typeLine: 'Creature \u2014 Cat Cleric', text: TEXT } : {}),
+    }));
+  });
+
+  afterEach(() => {
+    vi.mocked(lookupCard).mockImplementation(unknownCard);
+  });
+
+  async function renderArbiter(playerId: number, cardId: number, spec: Partial<SeatGameSpec> = {}) {
+    const utils = renderMenu(playerId, cardId, { ...ARBITER_SPEC, ...spec });
+    // The card's text arrives after the first render.
+    await waitFor(() => expect(lookupCard).toHaveBeenCalledWith('Leonin Arbiter'));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    return utils;
+  }
+
+  it.each([
+    [1, OWN.id],
+    [2, THEIRS.id],
+  ])('sends the payment for the Arbiter of player %i, naming its controller', async (playerId, cardId) => {
+    const { game, closeSeatCardMenu } = await renderArbiter(playerId, cardId);
+    vi.mocked(game.activateAbility).mockImplementation((_id, _params, onResult) => onResult({ status: 'activated' }));
+    expect(menuLabels(openMenus()[0])[0]).toBe(ENTRY);
+    chooseMenuPath(ENTRY);
+    expect(game.activateAbility).toHaveBeenCalledWith(
+      1, { cardId, abilityIndex: 0, playerId, ignoreEffect: true }, expect.any(Function),
+    );
+    expect(closeSeatCardMenu).toHaveBeenCalled();
+    expect(await screen.findByText('Leonin Arbiter: you ignore its effect until end of turn.')).toBeTruthy();
+  });
+
+  it('says so when the server cannot take the payment, and leaves a refusal to the server\'s notice', async () => {
+    const { game } = await renderArbiter(2, THEIRS.id);
+    vi.mocked(game.activateAbility).mockImplementationOnce((_id, _params, onResult) => onResult({ status: 'refused' }));
+    chooseMenuPath(ENTRY);
+    expect(screen.queryByText(/could not take that payment/)).toBeNull();
+    vi.mocked(game.activateAbility).mockImplementationOnce((_id, _params, onResult) => onResult({ status: 'unsupported' }));
+    chooseMenuPath(ENTRY);
+    expect(await screen.findByText('Leonin Arbiter: the server could not take that payment.')).toBeTruthy();
+  });
+
+  it.each<[string, number, Partial<SeatGameSpec>]>([
+    ['another card', PLAIN.id, {}],
+    ['a face-down card', HIDDEN.id, {}],
+    ['a game without automation', THEIRS.id, { automateCardEffects: false }],
+    ['a spectator', THEIRS.id, { spectator: true }],
+  ])('is not offered for %s', async (_case, cardId, spec) => {
+    await renderArbiter(2, cardId, spec);
+    expect(menuLabels(openMenus()[0])).toContain('Draw arrow...');
+    expect(menuLabels(openMenus()[0])).not.toContain(ENTRY);
   });
 });

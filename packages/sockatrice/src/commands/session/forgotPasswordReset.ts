@@ -35,9 +35,9 @@ export function forgotPasswordReset(
         WebClient.instance.response.session.resetPasswordSuccess();
         disconnect();
       },
-      onError: () => {
+      onError: (responseCode) => {
         updateStatus(StatusEnum.DISCONNECTED, null);
-        WebClient.instance.response.session.resetPasswordFailed();
+        WebClient.instance.response.session.resetPasswordFailed(responseCode);
         disconnect();
       },
     }

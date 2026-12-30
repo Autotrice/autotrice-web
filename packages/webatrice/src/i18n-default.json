@@ -1730,6 +1730,7 @@
       "game.flipCard": "Flip card face-down",
       "game.unattachCard": "Unattach card",
       "game.cloneCard": "Clone card",
+      "game.copyCard": "Copy card (printed values only)",
       "game.revealSelectedToAll": "Reveal selected cards to all players",
       "game.hideRevealedCard": "Hide revealed card",
       "game.sayMacro1": "Say message macro 1",
@@ -3718,6 +3719,7 @@
     "targetPrompt": "{card}: {prompt}",
     "targetStep": "Step {step} of {total} — {prompt}",
     "targetBack": "Back",
+    "targetBackToOrder": "Back to list",
     "targetNext": "Next",
     "targetProgress": "{picked} / {max}",
     "targetProgressUpTo": "{picked} / up to {max}",
@@ -3775,6 +3777,8 @@
     "effectPt": "P/T",
     "effectEotBuffs": "Until end of turn",
     "effectGrantedKeywords": "Granted keywords",
+    "effectGoaded": "Goaded by",
+    "effectMustAttack": "Must attack",
     "effectChosen": "Chosen",
     "effectUnlockedDoors": "Unlocked doors",
     "effectCopyOf": "Copy of",
@@ -3924,7 +3928,9 @@
     "stopOff": "Stop here: {phase} (off)",
     "stopOn": "Stop here: {phase} (on)",
     "extraPhasesChip": "+{count, plural, one {# extra} other {# extra}}",
-    "extraPhasesTitle": "Queued extra phases: {phases}"
+    "extraPhasesTitle": "Queued extra phases: {phases}",
+    "attackRequirementWarning": "Attack required: {reason}",
+    "continueAnyway": "Continue anyway"
   },
   "RollOffOverlay": {
     "title": "Roll for first turn",
@@ -4140,6 +4146,15 @@
     "dismiss": "Dismiss undo resolve",
     "dismissWarning": "Dismiss resolve warning"
   },
+  "TurnControl": {
+    "badge": "Turn controlled",
+    "badgeTitle": "Another player controls this turn",
+    "controlledBy": "{name} is controlling your turn",
+    "controlling": "You control {name}'s turn",
+    "actAsSelf": "Back to your seat",
+    "ownSeatOnly": "Go back to your seat to vote.",
+    "actAsControlled": "Play as {name}"
+  },
   "UndoHistory": {
     "willUndo": "Will be undone",
     "empty": "Nothing has happened yet.",
@@ -4174,6 +4189,10 @@
       "partialGeneric": "Undid {undone} of {total}; stopped: {reason}",
       "done": "Rewound {count, plural, one {# entry} other {# entries}}."
     }
+  },
+  "TuckedExile": {
+    "label": "{name}, exiled under {host}",
+    "faceDownLabel": "Face-down card, exiled under {host}"
   },
   "AttackSummary": {
     "label": "Attack summary",
@@ -4277,6 +4296,7 @@
   },
   "CardMenu": {
     "tapUntap": "Tap / Untap",
+    "tapWithoutMana": "Tap without mana",
     "skipUntapping": "Skip untapping",
     "phaseOut": "Phase out",
     "reportIssue": "Report issue",
@@ -4331,6 +4351,9 @@
     "activateAbility": "Activate: {text}",
     "activateAbilityUnpaid": "Activate without paying: {text}",
     "castPrepared": "Cast prepared spell",
+    "payToIgnore": "Pay {cost} to ignore this effect this turn",
+    "payToIgnoreDone": "{card}: you ignore its effect until end of turn.",
+    "payToIgnoreFailed": "{card}: the server could not take that payment.",
     "castFlashback": "Cast with Flashback",
     "castEscape": "Cast with Escape",
     "castHarmonize": "Cast with Harmonize",
@@ -4446,6 +4469,7 @@
     "set": "Set {counter} (currently {count})"
   },
   "DungeonBadge": {
+    "dungeon": "Dungeon",
     "open": "{name}: dungeon progress",
     "initiativeOnly": "Holds the initiative and has not entered a room yet.",
     "otherDungeon": "Current room: {room}",
@@ -4496,6 +4520,10 @@
       "poison": "Player reached 10 or more poison counters.",
       "commanderDamage": "Player took 21 or more commander damage from a single commander.",
       "emptyLibrary": "Player attempted to draw from an empty library."
+    },
+    "designations": {
+      "monarch": "Monarch",
+      "blessing": "Blessing"
     },
     "mana": {
       "W": "White",
@@ -4775,6 +4803,7 @@
     "chooseSpend": "{card} · choose which mana pays its cost",
     "payWith": "Pay with {mana}",
     "unpick": "Undo last pick",
+    "sameColorForAll": "Use {color} for all",
     "skip": "Skip",
     "skipAll": "Skip all",
     "tapAbilityChoose": "{card} · activate a tap ability or just tap?",
@@ -4801,6 +4830,10 @@
     "tokenTitle": "Token: it is removed when it leaves the battlefield",
     "chosenTitle": "Chosen: {chosen}",
     "grantedKeywordsTitle": "Granted keywords: {keywords}",
+    "goadedBadge": "goaded (by {names})",
+    "goadedTitle": "Goaded by {names}: attacks each combat if able, and a player other than its goader if able",
+    "mustAttackBadge": "must attack",
+    "mustAttackTitle": "Must attack if able",
     "phasedOutBadge": "Phased out",
     "phasedOutTitle": "Phased out: treated as though it does not exist until it phases in",
     "phasedOut": "phased out",
@@ -4873,6 +4906,10 @@
     "top": "Top",
     "resolve": "Resolve",
     "resolveTitle": "Resolve {card}",
+    "resolveFor": "Resolve {name}'s trigger",
+    "resolveForTitle": "Resolve {name}'s trigger: {card}",
+    "resolveQuestionOpen": "A question has to be answered first",
+    "resolveLocked": "Resolve opens in a moment, so everyone can see what was just played",
     "decline": "Decline",
     "declineTitle": "Decline {card}",
     "waitingOn": "Waiting on {name}",
@@ -5201,6 +5238,7 @@
   },
   "ZoneViewTitle": {
     "zone": "{zone} — {player}",
+    "castable": "Castable from {zone} — {player}",
     "library": "{player}'s library",
     "top": "Top {count} cards — {player}",
     "bottom": "Bottom {count} cards — {player}"
@@ -5511,6 +5549,22 @@
       "skipEmptySections": "Skip empty sections"
     }
   },
+  "CastableReason": {
+    "mayPlay": "May play",
+    "impulse": "Impulse",
+    "flashback": "Flashback",
+    "escape": "Escape",
+    "retrace": "Retrace",
+    "jumpStart": "Jump-start",
+    "disturb": "Disturb",
+    "foretell": "Foretold",
+    "warp": "Warp",
+    "adventure": "Adventure",
+    "plot": "Plot",
+    "suspend": "Suspend",
+    "harmonize": "Harmonize",
+    "mayhem": "Mayhem"
+  },
   "Login": {
     "legal": {
       "fanContent": "Autotrice is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.",
@@ -5653,6 +5707,7 @@
   "RequestPasswordResetForm": {
     "error": "Request password reset failed",
     "mfaEnabled": "Server has multi-factor authentication enabled",
+    "noEmail": "This account has no email address on file, so a reset link cannot be sent. Contact the server operator to reset your password.",
     "request": "Request Reset Token",
     "skipRequest": "I already have a reset token"
   },
@@ -6708,7 +6763,8 @@
       "label": "Version",
       "description": "Include it when you report a problem. Beta and development builds are previews of the next release.",
       "none": "Development build",
-      "releaseNotes": "Release notes"
+      "releaseNotes": "Release notes",
+      "server": "Server {version}"
     },
     "commit": {
       "label": "Build",

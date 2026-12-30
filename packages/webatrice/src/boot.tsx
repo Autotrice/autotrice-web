@@ -12,6 +12,7 @@ import { loadTimingMiddleware } from './store/loadTimingMiddleware';
 import { cardFlightMiddleware } from './features/game/components/ui/CardFlights/cardFlightStore';
 import { combatFxMiddleware } from './features/game/components/combat/fx/CombatFxLayer';
 import { stackFxMiddleware } from './features/game/components/stackFx/StackFxLayer';
+import { resolveLockMiddleware } from './features/game/components/ui/SharedStack/resolveLock';
 import { designationFxMiddleware } from './features/game/components/designationFx/DesignationFxLayer';
 import { gameMomentsMiddleware } from './features/game/components/GameMoments/GameMoments';
 import { AppThemeProvider, UserAvatarProvider } from '@app/components';
@@ -29,7 +30,7 @@ import BootSession, { prepareBootSession } from './BootSession';
 // The game animations read the board before each store change, so they run after the load timer.
 const ADDITIONAL_MIDDLEWARE = [loadTimingMiddleware, cardFlightMiddleware, combatFxMiddleware, stackFxMiddleware,
   designationFxMiddleware,
-  gameMomentsMiddleware];
+  gameMomentsMiddleware, resolveLockMiddleware];
 
 installConsoleCapture();
 debugLog.setHeader([

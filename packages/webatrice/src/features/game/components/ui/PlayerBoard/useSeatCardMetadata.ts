@@ -271,7 +271,9 @@ export function useSeatCardMetadata({
   // zone views are enriched too, so their card menus offer "View related
   // cards" for an opponent's cards as well.
   useEffect(() => {
-    const visible = [battlefieldCards, ...otherVisibleCards].flat();
+    // A copy's original too: the Copy menu item makes that card.
+    const originals = battlefieldCards.flatMap((c) => (c.copyOf && !c.faceDown ? [{ name: c.copyOf }] : []));
+    const visible = [battlefieldCards, originals, ...otherVisibleCards].flat();
     if (visible.length === 0) {
       return;
     }
@@ -406,12 +408,14 @@ export function useSeatCardMetadata({
     if (!isUnprintedToken(c)) {
       return undefined;
     }
-    const known = tokenIdentities.current.get(c.id);
+    // By owner too: another player's attached token can have the id of one of this board's own.
+    const cardKey = `${c.ownerPlayerId ?? ''}:${c.id}`;
+    const known = tokenIdentities.current.get(cardKey);
     if (known && known.name === c.name) {
       return known;
     }
     const identity: TokenIdentity = { name: c.name, pt: c.pt ?? '', color: c.color ?? '', annotation: c.annotation ?? '' };
-    tokenIdentities.current.set(c.id, identity);
+    tokenIdentities.current.set(cardKey, identity);
     return identity;
   }, []);
   useEffect(() => {

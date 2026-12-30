@@ -185,6 +185,8 @@ export interface ServerStateInfo {
   artPacksUrl?: string;
   /** Admins may seat test players in games ([game] allow_test_players, Autotrice/autotrice#2325). */
   supportsTestPlayers?: boolean;
+  /** The flower the server's release is named after, or empty when it isn't running a release. */
+  codename?: string;
 }
 
 export interface ServerStateLogs {

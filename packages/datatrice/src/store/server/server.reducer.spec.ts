@@ -65,6 +65,14 @@ describe('Initialisation', () => {
     expect(legacy.info.artPacksUrl).toBe('');
   });
 
+  it('updateInfo stores the name of the server\'s release, empty when unreported', () => {
+    const state = makeServerState();
+    const on = serverReducer(state, Actions.updateInfo({ info: { name: 'S', version: '1', codename: 'Acacia' } }));
+    expect(on.info.codename).toBe('Acacia');
+    const legacy = serverReducer(on, Actions.updateInfo({ info: { name: 'S', version: '1' } }));
+    expect(legacy.info.codename).toBe('');
+  });
+
   it('updateInfo stores whether admins may seat test players, false when unreported', () => {
     const state = makeServerState();
     const on = serverReducer(state, Actions.updateInfo({ info: { name: 'S', version: '1', supportsTestPlayers: true } }));

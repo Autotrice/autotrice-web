@@ -21,6 +21,8 @@ export interface BuildCardContextMenuArgs {
   /** "Phase out" / "Phase in": toggles AttrPhasedOut. Works with automation off. */
   onTogglePhasedOut?: () => void;
   onTapUntap: () => void;
+  /** "Tap without mana": present when Tap would ask the server for the card's mana (autotrice#4161). */
+  onTapWithoutMana?: () => void;
   onFlip: () => void;
   /** "Turn Face Up (pay cost)" — Morph/Disguise special action: sends Command_FlipCard with pay_cost = true. */
   onTurnFaceUpPaid?: () => void;
@@ -229,6 +231,9 @@ export function buildCardContextMenu(args: BuildCardContextMenuArgs): ContextMen
       ? [...args.abilityItems, { divider: true } as ContextMenuItem]
       : []),
     { label: args.t('CardMenu.tapUntap'), ...args.menuShortcut('game.tapCard'), onClick: args.onTapUntap },
+    ...(args.onTapWithoutMana
+      ? [{ label: args.t('CardMenu.tapWithoutMana'), onClick: args.onTapWithoutMana } as ContextMenuItem]
+      : []),
     {
       label: args.t('CardMenu.skipUntapping'),
       ...args.menuShortcut('game.doesntUntap'),
@@ -256,7 +261,9 @@ export function buildCardContextMenu(args: BuildCardContextMenuArgs): ContextMen
       : []),
     { divider: true },
     { label: args.t('CardMenu.clone'), ...args.menuShortcut('game.cloneCard'), onClick: args.onClone },
-    ...(args.onCopy ? [{ label: args.t('CardMenu.copy'), onClick: args.onCopy } as ContextMenuItem] : []),
+    ...(args.onCopy ? [{
+      label: args.t('CardMenu.copy'), ...args.menuShortcut('game.copyCard'), onClick: args.onCopy,
+    } as ContextMenuItem] : []),
     {
       label: args.t('CardMenu.moveTo'),
       submenu: [
@@ -396,9 +403,14 @@ export interface BuildOpponentCardMenuArgs {
 
 export function buildOpponentCardMenu(args: BuildOpponentCardMenuArgs): ContextMenuItem[] {
   return [
+    ...(args.abilityItems && args.abilityItems.length > 0
+      ? [...args.abilityItems, { divider: true } as ContextMenuItem]
+      : []),
     { label: args.t('CardMenu.drawArrow'), ...args.menuShortcut('game.drawArrow'), onClick: args.onDrawArrow },
     { label: args.t('CardMenu.clone'), ...args.menuShortcut('game.cloneCard'), onClick: args.onClone },
-    ...(args.onCopy ? [{ label: args.t('CardMenu.copy'), onClick: args.onCopy } as ContextMenuItem] : []),
+    ...(args.onCopy ? [{
+      label: args.t('CardMenu.copy'), ...args.menuShortcut('game.copyCard'), onClick: args.onCopy,
+    } as ContextMenuItem] : []),
     { divider: true },
     {
       label: args.t('CardMenu.reduceLifeByPower'),

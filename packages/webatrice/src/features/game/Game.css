@@ -238,9 +238,9 @@
 }
 
 /* Up to 60rem, and on a wide board short of 23rem: the stack panel (172px plus margins) on the right, mirrored on the
-   left. A narrower board has no such room to spare, so there the rail takes up to 36rem (the combat card's cap). */
+   left. A narrower board has no such room to spare, so there the rail takes up to 40rem (the combat card's cap). */
 .action-rail {
-  max-width: min(max(100% - 23rem, min(100% - 0.75rem, 36rem)), 60rem);
+  max-width: min(max(100% - 23rem, min(100% - 0.75rem, 40rem)), 60rem);
 }
 
 /* An item never outgrows the rail (no specificity, so an item's own smaller cap wins). */

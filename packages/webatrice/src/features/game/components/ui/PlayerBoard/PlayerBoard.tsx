@@ -30,7 +30,7 @@ import { PlayerSeatProvider } from './PlayerSeatContext';
 import SeatDragGhostCards from './SeatDragGhostCards';
 import { useSeatChoiceDecisions } from './seatChoiceDecisions';
 import { usePlayerSeat, type PlayerSeatProps } from './usePlayerSeat';
-import { useGameReadOnly } from '../GameReadOnlyContext';
+import { useGameActionsLocked } from '../GameReadOnlyContext';
 import { useRadialActivationMode } from '../RadialMenu/activation/RadialGestureContext';
 import { MARQUEE_BORDER, MARQUEE_FILL } from '../seatColors/seatColors';
 
@@ -39,7 +39,7 @@ function PlayerBoard(props: PlayerSeatProps) {
   const { t } = useTranslation();
   const trayHost = useBoardTrayHost();
   const sharedStack = useSharedStackActive();
-  const readOnly = useGameReadOnly();
+  const readOnly = useGameActionsLocked();
   // Only left-click opens a card's pop-out from a plain click; in every other mode the rail pill stays the visible route.
   const radialOnClick = useRadialActivationMode() === 'leftClick';
   const {
@@ -50,6 +50,7 @@ function PlayerBoard(props: PlayerSeatProps) {
     boxRef,
     cardMetaByName,
     chooseManaColor,
+    chooseManaColorForAll,
     chooseManaX,
     chooseSacrifice,
     chooseSpend,
@@ -80,6 +81,7 @@ function PlayerBoard(props: PlayerSeatProps) {
 
   const manaHandlers = useMemo(() => ({
     onChoose: chooseManaColor,
+    onChooseForAll: chooseManaColorForAll,
     onUnpick: unpickManaColor,
     onChooseX: chooseManaX,
     onChooseSacrifice: chooseSacrifice,
@@ -87,7 +89,7 @@ function PlayerBoard(props: PlayerSeatProps) {
     onDismiss: dismissManaChoice,
     onDismissAll: dismissAllManaChoices,
   }), [
-    chooseManaColor, unpickManaColor, chooseManaX, chooseSacrifice, chooseSpend, dismissManaChoice,
+    chooseManaColor, chooseManaColorForAll, unpickManaColor, chooseManaX, chooseSacrifice, chooseSpend, dismissManaChoice,
     dismissAllManaChoices,
   ]);
   const tapAbilityHandlers = useMemo(() => ({

@@ -743,7 +743,9 @@ describe('several cards tapped together, and questions only the server can ask',
 });
 
 describe('a colour picked with several lands selected', () => {
-  it('taps every selected land for that colour', async () => {
+  type OnResult = (result: unknown) => void;
+
+  it('asks each selected dual land its own colour instead of forcing the picked one on all', async () => {
     const { webClient, utils } = await mount('leftClick', true, ROWS[0], ROWS[0]);
     select(cardEl(CARD_ID, 'battlefield'));
     select(cardEl(CARD_ID + 1, 'battlefield'));
@@ -755,10 +757,74 @@ describe('a colour picked with several lands selected', () => {
       fireEvent.click(screen.getByRole('menuitem', { name: 'White' }));
     });
     await settle();
-    expect(vi.mocked(webClient.request.game.tapForMana).mock.calls.map(([, params]) => params)).toEqual([
-      expect.objectContaining({ cardId: CARD_ID }),
-      expect.objectContaining({ cardId: CARD_ID + 1 }),
+    const game = webClient.request.game;
+    const taps = vi.mocked(game.tapForMana).mock.calls;
+    expect(taps.map(([, params]) => params)).toEqual([
+      expect.objectContaining({ cardId: CARD_ID, choice: [] }),
+      expect.objectContaining({ cardId: CARD_ID + 1, choice: [] }),
     ]);
+    const answer = (call: number, result: unknown) => act(() => {
+      (taps[call][2] as OnResult)(result);
+    });
+    answer(0, { status: 'needsChoice', abilityIndex: 0, options: ['W', 'U'], amount: 1 });
+    await settle();
+    // The clicked land answers with the picked colour.
+    expect(vi.mocked(game.tapForMana).mock.calls[2][1]).toEqual(expect.objectContaining({
+      cardId: CARD_ID,
+      abilityIndex: 0,
+      choice: ['W'],
+    }));
+    // The other land asks its own colour in the pop-out instead of being sent W.
+    answer(1, { status: 'needsChoice', abilityIndex: 0, options: ['W', 'U'], amount: 1 });
+    await settle();
+    expect(screen.getByRole('menuitem', { name: 'White' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Blue' })).toBeInTheDocument();
+    expect(vi.mocked(game.tapForMana)).toHaveBeenCalledTimes(3);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Blue' }));
+    await settle();
+    expect(vi.mocked(game.tapForMana)).toHaveBeenCalledTimes(4);
+    expect(vi.mocked(game.tapForMana).mock.calls[3][1]).toEqual(expect.objectContaining({
+      cardId: CARD_ID + 1,
+      abilityIndex: 0,
+      choice: ['U'],
+    }));
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    utils.unmount();
+  }, 120000);
+
+  it('asks three selected dual lands and offers the clicked colour for all of them', async () => {
+    const { webClient, utils } = await mount('leftClick', true, ROWS[0], ROWS[0], ROWS[0]);
+    select(cardEl(CARD_ID, 'battlefield'));
+    select(cardEl(CARD_ID + 1, 'battlefield'));
+    select(cardEl(CARD_ID + 2, 'battlefield'));
+    plainClick(cardEl(CARD_ID, 'battlefield'));
+    await settle();
+    expect(question()).toEqual(['White', 'Blue']);
+    act(() => {
+      fireEvent.click(screen.getByRole('menuitem', { name: 'White' }));
+    });
+    await settle();
+    const game = webClient.request.game;
+    const taps = vi.mocked(game.tapForMana).mock.calls;
+    expect(taps.map(([, params]) => params.cardId)).toEqual([CARD_ID, CARD_ID + 1, CARD_ID + 2]);
+    const answer = (call: number) => act(() => {
+      (taps[call][2] as OnResult)({ status: 'needsChoice', abilityIndex: 0, options: ['W', 'U'], amount: 1 });
+    });
+    answer(0);
+    answer(1);
+    answer(2);
+    await settle();
+    const uses = () => vi.mocked(game.tapForMana).mock.calls.slice(3).map(([, params]) => [params.cardId, params.choice]);
+    expect(uses()).toEqual([[CARD_ID, ['W']]]);
+    expect(screen.getByRole('menuitem', { name: 'Use White for all' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Use White for all' }));
+    await settle();
+    expect(uses()).toEqual([
+      [CARD_ID, ['W']],
+      [CARD_ID + 1, ['W']],
+      [CARD_ID + 2, ['W']],
+    ]);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
     utils.unmount();
   }, 120000);
 

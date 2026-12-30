@@ -4,16 +4,18 @@ import { usePreference } from '@app/hooks';
 import { useAppSelector } from '@app/store';
 import { useTranslation } from 'react-i18next';
 
+import { mayResolveForController } from '../../TurnBar/stackSummary';
 import { isRemovableStackItem } from '../../ui/SharedStack/SharedStackPanel';
 import { isServerAbilityToken } from '../../ui/ClientStackResolverContext';
+import { useIsResolveLocked } from '../../ui/SharedStack/resolveLock';
 import { useGameId } from '../../ui/GameIdContext';
 import { useManaCommands } from '../../ui/GameBoardCell/useManaCommands';
 import PayCostDialog from '../../ui/PlayerBoard/PayCostDialog';
 import { useCardSupportQuery } from '../../ui/GameBoardCell/useCardSupportCommands';
 import { fetchAdvertisedAltCosts, kickerOptionsFromText, withAdvertisedAltCost } from '../../ui/PlayerBoard/kickerOptions';
 import { usePayCost } from '../../ui/PlayerBoard/usePayCost';
-import { faceDownCloneSource } from '../../ui/PlayerBoard/battlefieldSelectionOps';
-import type { SeatMoveDestination } from '../../ui/PlayerBoard/playerBoard.types';
+import { faceDownCloneSource, printedCopySource } from '../../ui/PlayerBoard/battlefieldSelectionOps';
+import type { CardCloneSource, SeatMoveDestination } from '../../ui/PlayerBoard/playerBoard.types';
 import { usePlayerSeatContext } from '../../ui/PlayerBoard/PlayerSeatContext';
 import { describeLandSearchTarget, resolveLandRampSpellSpec } from '../../ui/SeatCard/landSearchRules';
 import { useCardSupportTokens } from './useCardSupportTokens';
@@ -42,9 +44,26 @@ export default function StackCardMenu() {
   } = usePlayerSeatContext();
   const annotateTokens = usePreference('annotateTokens');
   const gameId = useGameId();
+  const resolveLocked = useIsResolveLocked(gameId);
   const automateCardEffects = useAppSelector((state) =>
     gameId != null ? games.Selectors.getGame(state, gameId)?.info.automateCardEffects ?? false : false,
   );
+
+  // Who controls the open card, when it is another player's trigger that is about this player.
+  const resolvesFor = useAppSelector((state) => {
+    if (gameId == null || !stackCardMenu || !automateCardEffects) {
+      return undefined;
+    }
+    const ref = games.Selectors.getStackOrder(state, gameId)
+      .find((r) => r.playerId === stackCardMenu.playerId && r.cardId === Number(stackCardMenu.cardId));
+    return ref && mayResolveForController(ref, games.Selectors.getLocalPlayerId(state, gameId))
+      ? games.Selectors.getPlayer(state, gameId, ref.playerId)?.properties.userInfo?.name
+        ?? t('GameLog.player.number', { id: ref.playerId })
+      : undefined;
+  });
+
+  // The server refuses an opponent's resolve, without a word, while anybody has a question to answer.
+  const questionOpen = useAppSelector((state) => gameId != null && games.Selectors.getServerPrompt(state, gameId) != null);
 
   const manaCommands = useManaCommands(gameId);
   const payCost = usePayCost(automateCardEffects ? manaCommands : undefined);
@@ -95,9 +114,49 @@ export default function StackCardMenu() {
         // An ability on the stack is not a card: no copy (Clone), no related-card/token items, no name-keyed resolvers.
         const abilityToken = isServerAbilityToken(card);
         const removable = card != null && (abilityToken || isRemovableStackItem(card));
+        const makeTokens = (sourceOf: (sc: (typeof targets)[number]) => CardCloneSource) => {
+          for (const sc of targets) {
+            if (Number.isFinite(Number(sc.id)) && !isServerAbilityToken(sc)) {
+              cardCommands.clone(sourceOf(sc));
+            }
+          }
+          close();
+        };
+        const cloneItems: ContextMenuItem[] = abilityToken ? [] : [
+          {
+            label: t('CardMenu.clone'),
+            ...menuShortcut('game.cloneCard'),
+            // A face-down spell's copy is a nameless face-down 2/2; never send the hidden card (#644).
+            onClick: () => makeTokens((sc) => (sc.faceDown ? faceDownCloneSource(0) : {
+              name: sc.name,
+              providerId: sc.scryfallId,
+              color: '',
+              pt: '',
+              annotation: sc.annotation ?? '',
+              y: 0,
+            })),
+          },
+          {
+            label: t('CardMenu.copy'),
+            ...menuShortcut('game.copyCard'),
+            onClick: () => makeTokens((sc) => printedCopySource(sc, (name) => cardMetaByName.get(name))),
+          },
+        ];
+        const resolveLockProps = resolveLocked ? { disabled: true, disabledReason: t('SharedStack.resolveLocked') } : {};
         if (!isSelf) {
-          // Opponent stack — Draw arrow / Clone / Select All only.
+          // Opponent stack — Draw arrow / Clone / Copy / Select All only, and Resolve for a trigger about this player.
           const opponentItems: ContextMenuItem[] = [
+            ...(resolvesFor != null && numeric
+              ? [{
+                label: t('SharedStack.resolveFor', { name: resolvesFor }),
+                ...resolveLockProps,
+                ...(questionOpen ? { disabled: true, disabledReason: t('SharedStack.resolveQuestionOpen') } : {}),
+                onClick: () => {
+                  cardCommands.resolve(cardIdNum);
+                  close();
+                },
+              } as ContextMenuItem, { divider: true } as ContextMenuItem]
+              : []),
             {
               label: t('CardMenu.drawArrow'),
               ...menuShortcut('game.drawArrow'),
@@ -113,29 +172,7 @@ export default function StackCardMenu() {
               },
             },
             { divider: true },
-            ...(abilityToken ? [] : [{
-              label: t('CardMenu.clone'),
-              ...menuShortcut('game.cloneCard'),
-              onClick: () => {
-                if (targets.length > 0) {
-                  for (const sc of targets) {
-                    if (!Number.isFinite(Number(sc.id))) {
-                      continue;
-                    }
-                    // A face-down spell's copy is a nameless face-down 2/2; never send the hidden card (#644).
-                    cardCommands.clone(sc.faceDown ? faceDownCloneSource(0) : {
-                      name: sc.name,
-                      providerId: sc.scryfallId,
-                      color: '',
-                      pt: '',
-                      annotation: sc.annotation ?? '',
-                      y: 0,
-                    });
-                  }
-                }
-                close();
-              },
-            } as ContextMenuItem]),
+            ...cloneItems,
             { divider: true },
             {
               label: t('CardMenu.selectAll'),
@@ -204,6 +241,7 @@ export default function StackCardMenu() {
           ...(rampSpec && card
             ? [{
               label: t('LandSearchBanner.menuSearchRamp', { target: describeLandSearchTarget(rampSpec) }),
+              ...resolveLockProps,
               onClick: () => {
                 landSearch.startRampFromStack(card);
                 close();
@@ -213,6 +251,7 @@ export default function StackCardMenu() {
           ...(automateCardEffects && !rampSpec && !card?.faceDown && gameId != null && numeric
             ? [{
               label: t('CardMenu.resolve'),
+              ...resolveLockProps,
               onClick: () => {
                 cardCommands.resolve(cardIdNum);
                 close();
@@ -271,29 +310,7 @@ export default function StackCardMenu() {
             },
           } as ContextMenuItem]),
           { divider: true },
-          ...(abilityToken ? [] : [{
-            label: t('CardMenu.clone'),
-            ...menuShortcut('game.cloneCard'),
-            onClick: () => {
-              if (targets.length > 0) {
-                for (const sc of targets) {
-                  if (!Number.isFinite(Number(sc.id))) {
-                    continue;
-                  }
-                  // A face-down spell's copy is a nameless face-down 2/2; never send the hidden card (#644).
-                  cardCommands.clone(sc.faceDown ? faceDownCloneSource(0) : {
-                    name: sc.name,
-                    providerId: sc.scryfallId,
-                    color: '',
-                    pt: '',
-                    annotation: sc.annotation ?? '',
-                    y: 0,
-                  });
-                }
-              }
-              close();
-            },
-          } as ContextMenuItem]),
+          ...cloneItems,
           {
             label: t('CardMenu.moveTo'),
             submenu: [

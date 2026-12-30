@@ -99,6 +99,17 @@ describe('useBattlefieldLayout', () => {
     expect(battlefieldPositions.get('3')).toEqual({ x: parentPos.x - 2 * STACK_OFFSET_PX, y: childY });
   });
 
+  it('places another player\'s attached card and an own card with the same id apart', () => {
+    const host = card(1, 1, 0, { ownerPlayerId: 1 });
+    const own = card(2, 0, 3, { ownerPlayerId: 1 });
+    const theirs = card(2, 0, 0, { ownerPlayerId: 2, attachTargetPlayerId: 1, attachTargetCardId: 1 });
+    const { battlefieldPositions, cellWidths, battlefieldLayout } = renderLayout([host, own, theirs]);
+    expect(battlefieldPositions.get('2')).toEqual(slotOriginPx({ row: 0, col: 3, subSlot: 0 }, cellWidths, battlefieldLayout));
+    expect(battlefieldPositions.get('2:2')).toEqual({
+      x: battlefieldPositions.get('1')!.x - STACK_OFFSET_PX, y: rowTopY(1, battlefieldLayout) + 5,
+    });
+  });
+
   it('lays out a card attached to a card on another board at its own slot', () => {
     const foreign = card(5, 1, 2, { attachTargetPlayerId: 2, attachTargetCardId: 9 });
     const { battlefieldPositions, cellWidths, battlefieldLayout } = renderLayout([foreign]);

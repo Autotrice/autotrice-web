@@ -1,8 +1,17 @@
 import { ZoneName } from '@autotrice/sockatrice';
+import { isFieldSet } from '@bufbuild/protobuf';
 import { createSelector, lruMemoize } from '@reduxjs/toolkit';
 import { dequal } from 'dequal';
 import { Enriched } from '../../types';
-import { ServerInfo_Card, ServerInfo_Combat, ServerInfo_Combat_Attack } from '@autotrice/sockatrice/generated';
+import {
+  ServerInfo_Card,
+  ServerInfo_Combat,
+  ServerInfo_Combat_Attack,
+  ServerInfo_PlayerPropertiesSchema,
+  ServerInfo_PlayPermissionSchema,
+  ServerInfo_PlayState,
+  type ServerInfo_PlayPermission_Reason,
+} from '@autotrice/sockatrice/generated';
 import { GamesState, IncomingReveal } from './game.interfaces';
 import { type Playmat, playmatFromParams } from './playmat';
 
@@ -22,6 +31,7 @@ const EMPTY_LETHAL_ALERTS: readonly Enriched.LethalAlert[] = [];
 const EMPTY_GAME_END_EFFECTS: readonly Enriched.GameEndEffect[] = [];
 const EMPTY_PINGS: { [playerId: number]: number } = {};
 const EMPTY_ATTACHMENTS: ReadonlyMap<number, AttachedChild[]> = new Map();
+const EMPTY_TUCKED: ReadonlyMap<number, ExiledTuck[]> = new Map();
 const EMPTY_PLAYERS: Enriched.PlayerEntry[] = [];
 
 // Seated, in-play players in seat (join) order: a port of Cockatrice's
@@ -54,6 +64,14 @@ const selectSeatedPlayers = lruMemoize(seatedPlayersOf, { resultEqualityCheck: s
 export interface AttachedChild {
   card: ServerInfo_Card;
   ownerPlayerId: number;
+}
+
+// A card in exile held by a permanent on the battlefield (EXILED-BY). It stays in its owner's exile zone; the client only
+// draws it a second time, tucked under the host. `ownerPlayerId` is the exile zone's player, not the host's.
+export interface ExiledTuck {
+  card: ServerInfo_Card;
+  ownerPlayerId: number;
+  untilLeaves: boolean;
 }
 
 const zoneCardsCache = new WeakMap<Enriched.ZoneEntry, ServerInfo_Card[]>();
@@ -121,11 +139,116 @@ function buildAttachments(
 // output reference is what we're stabilizing here.
 const selectAllAttachments = lruMemoize(buildAttachments, { resultEqualityCheck: dequal });
 
+type TuckedResult = ReadonlyMap<number, ReadonlyMap<number, ExiledTuck[]>>;
+
+// Tucked exiled cards by host player, then host card id. A link whose host is not on that player's battlefield is
+// dropped (the host just left and the clear has not arrived yet). Stabilized like the attachment index above.
+function buildTucked(players: { [playerId: number]: Enriched.PlayerEntry }): TuckedResult {
+  const result = new Map<number, Map<number, ExiledTuck[]>>();
+  const playerIds = Object.keys(players).map(Number).sort((a, b) => a - b);
+  for (const ownerPlayerId of playerIds) {
+    const exileZone = players[ownerPlayerId]?.zones[ZoneName.EXILE];
+    if (!exileZone) {
+      continue;
+    }
+    for (const card of materializeZoneCards(exileZone)) {
+      const hostPlayerId = card.exiledByPlayerId;
+      const hostCardId = card.exiledByCardId;
+      if (hostPlayerId == null || hostCardId == null || hostPlayerId < 0 || hostCardId < 0) {
+        continue;
+      }
+      if (!players[hostPlayerId]?.zones[ZoneName.TABLE]?.byId[hostCardId]) {
+        continue;
+      }
+      let byHostCard = result.get(hostPlayerId);
+      if (!byHostCard) {
+        byHostCard = new Map<number, ExiledTuck[]>();
+        result.set(hostPlayerId, byHostCard);
+      }
+      let bucket = byHostCard.get(hostCardId);
+      if (!bucket) {
+        bucket = [];
+        byHostCard.set(hostCardId, bucket);
+      }
+      bucket.push({ card, ownerPlayerId, untilLeaves: card.exiledUntilLeaves });
+    }
+  }
+  return result;
+}
+
+const selectAllTucked = lruMemoize(buildTucked, { resultEqualityCheck: dequal });
+
+// Cards in the local player's exile and graveyard that the server's play_state lists as castable now, each with
+// the reason the server gave (absent from an older server: the card is still castable, there is just no badge).
+export interface CastableZoneCard {
+  zoneName: typeof ZoneName.EXILE | typeof ZoneName.GRAVE;
+  cardId: number;
+  reason: ServerInfo_PlayPermission_Reason | undefined;
+  card: ServerInfo_Card;
+}
+
+const EMPTY_CASTABLE: readonly CastableZoneCard[] = [];
+
+function buildCastableZoneCards(
+  playState: ServerInfo_PlayState | undefined,
+  localPlayerId: number | undefined,
+  zones: { [zoneName: string]: Enriched.ZoneEntry } | undefined,
+): readonly CastableZoneCard[] {
+  if (!playState || localPlayerId == null || !zones) {
+    return EMPTY_CASTABLE;
+  }
+  const found = new Map<string, CastableZoneCard>();
+  for (const p of playState.permissions) {
+    if (p.cardPlayerId !== localPlayerId || p.cardId < 0) {
+      continue;
+    }
+    if (p.zone !== ZoneName.EXILE && p.zone !== ZoneName.GRAVE) {
+      continue;
+    }
+    const card = zones[p.zone]?.byId[p.cardId];
+    if (!card) {
+      continue;
+    }
+    const key = `${p.zone}:${p.cardId}`;
+    // proto2 enum: an unset field reads as the first value, so ask whether the server set it
+    const reason = isFieldSet(p, ServerInfo_PlayPermissionSchema.field.reason) ? p.reason : undefined;
+    const earlier = found.get(key);
+    if (!earlier || (earlier.reason === undefined && reason !== undefined)) {
+      found.set(key, { zoneName: p.zone, cardId: p.cardId, reason, card });
+    }
+  }
+  return found.size ? [...found.values()] : EMPTY_CASTABLE;
+}
+
+const castableEqual = (a: readonly CastableZoneCard[], b: readonly CastableZoneCard[]): boolean =>
+  a.length === b.length &&
+  a.every((c, i) => c.zoneName === b[i].zoneName && c.cardId === b[i].cardId && c.reason === b[i].reason && c.card === b[i].card);
+
+const selectCastableZoneCards = lruMemoize(buildCastableZoneCards, { resultEqualityCheck: castableEqual });
+
 const selectPlaymat = lruMemoize(playmatFromParams, { maxSize: 32, resultEqualityCheck: dequal });
 
 function playmatOf(player: Enriched.PlayerEntry | undefined): Playmat | null {
   const params = player?.properties.playmatParams;
   return params ? selectPlaymat(params) : null;
+}
+
+// turn_controller_id is optional and 0 is a valid seat, so only a field that is actually set counts.
+function turnControllerOf(game: Enriched.GameEntry, playerId: number): number | undefined {
+  const properties = game.players[playerId]?.properties;
+  return properties && isFieldSet(properties, ServerInfo_PlayerPropertiesSchema.field.turnControllerId)
+    ? properties.turnControllerId
+    : undefined;
+}
+
+// Who controls the turn of the seat the user is shown, when that is someone other than the user: it may then only chat,
+// concede and leave (CR 722). Undefined for spectators and judges, who the rule does not bind.
+export function viewedTurnControllerOf(game: Enriched.GameEntry): number | undefined {
+  if (game.spectator || game.judge) {
+    return undefined;
+  }
+  const controller = turnControllerOf(game, game.localPlayerId);
+  return controller === (game.ownPlayerId ?? game.localPlayerId) ? undefined : controller;
 }
 
 export const Selectors = {
@@ -184,16 +307,41 @@ export const Selectors = {
   getLocalPlayerId: ({ games }: State, gameId: number): number | undefined =>
     games.games[gameId]?.localPlayerId,
 
+  getCastableZoneCards: ({ games }: State, gameId: number): readonly CastableZoneCard[] => {
+    const game = games.games[gameId];
+    const local = game?.players[game.localPlayerId];
+    return selectCastableZoneCards(local?.properties.playState, game?.localPlayerId, local?.zones);
+  },
+
   // Admin test players (Autotrice/autotrice#2325): the user's own seat, whichever seat they act as.
   getOwnPlayerId: ({ games }: State, gameId: number): number | undefined => {
     const game = games.games[gameId];
     return game ? game.ownPlayerId ?? game.localPlayerId : undefined;
   },
 
-  // The test player the user acts as, or undefined while acting as their own seat.
+  // The test player the user acts as, or undefined while acting as their own seat or a seat whose turn they control.
   getActingTestPlayerId: ({ games }: State, gameId: number): number | undefined => {
     const game = games.games[gameId];
-    return game?.ownPlayerId !== undefined ? game.localPlayerId : undefined;
+    return game?.ownPlayerId !== undefined && turnControllerOf(game, game.localPlayerId) !== game.ownPlayerId
+      ? game.localPlayerId
+      : undefined;
+  },
+
+  // Turn control (CR 722): the player whose turn the user's own seat controls, if any.
+  getTurnControlledPlayerId: ({ games }: State, gameId: number): number | undefined => {
+    const game = games.games[gameId];
+    if (!game || game.spectator) {
+      return undefined;
+    }
+    const own = game.ownPlayerId ?? game.localPlayerId;
+    return Object.values(game.players)
+      .find((player) => player.properties.playerId !== own && turnControllerOf(game, player.properties.playerId) === own)
+      ?.properties.playerId;
+  },
+
+  getTurnControllerId: ({ games }: State, gameId: number): number | undefined => {
+    const game = games.games[gameId];
+    return game && viewedTurnControllerOf(game);
   },
 
   getLocalPlayer: (state: State, gameId: number): Enriched.PlayerEntry | undefined => {
@@ -242,6 +390,19 @@ export const Selectors = {
     }
     const all = selectAllAttachments(game.players);
     return all.get(parentPlayerId) ?? EMPTY_ATTACHMENTS;
+  },
+
+  /** Exiled cards tucked under each battlefield card of `hostPlayerId`, keyed by host card id; cards may come from any player's exile. */
+  getTuckedExiledByHost: (
+    { games }: State,
+    gameId: number,
+    hostPlayerId: number,
+  ): ReadonlyMap<number, ExiledTuck[]> => {
+    const game = games.games[gameId];
+    if (!game) {
+      return EMPTY_TUCKED;
+    }
+    return selectAllTucked(game.players).get(hostPlayerId) ?? EMPTY_TUCKED;
   },
 
   getCounters: ({ games }: State, gameId: number, playerId: number) =>

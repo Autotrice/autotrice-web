@@ -13,8 +13,8 @@ import { counterColorForId } from './counterColors';
 import { counterRender, normalizeCounterType } from './counterRegistry';
 import { CounterOverflow, CounterToken } from './CounterToken';
 import {
-  AbilityChip, ChosenPill, CopyOfChip, EotBuffPill, ExertedBadge, GrantedKeywordChips, PhasedOutBadge, PreparedBadge,
-  SummoningSickMarker, SuspectedBadge, TokenBadge, UnlockedDoorsPill,
+  AbilityChip, ChosenPill, CopyOfChip, EotBuffPill, ExertedBadge, GoadedPill, GrantedKeywordChips, MustAttackBadge,
+  PhasedOutBadge, PreparedBadge, SummoningSickMarker, SuspectedBadge, TokenBadge, UnlockedDoorsPill,
 } from './CardBadges';
 import { CornerCounter } from './CornerCounter';
 import { setHoveredAbilitySource, type AbilitySourceRef } from '../abilitySourceHighlight';
@@ -67,6 +67,10 @@ interface Props {
   eotBuffs?: string;
   /** Server `granted_keywords`: keywords granted by continuous statics, e.g. ["Flying", "Trample"]. */
   grantedKeywords?: readonly string[];
+  /** Server `goaded_by`: players goading the permanent (#4306); shows a "goaded (by X)" pill. */
+  goadedBy?: readonly string[];
+  /** Server `must_attack`: the permanent must attack if able; shows the "must attack" badge. */
+  mustAttack?: boolean;
   /** The card's own rules text (Scryfall / token script); a granted keyword the card already prints is not shown. */
   cardText?: string;
   /** Server `copy_of`: name of the card this permanent is a copy of; shown as a "Copy of X" chip. */
@@ -119,8 +123,8 @@ interface Props {
 
 function Card({
   name, scryfallId, pt, basePT, annotation, originalOwnerName, id, faceDown, foil,
-  counters, eotBuffs, grantedKeywords, cardText, copyOf, destroyOnZoneChange, chosen, summoningSick, suspected, exerted,
-  prepared, phasedOut,
+  counters, eotBuffs, grantedKeywords, goadedBy, mustAttack, cardText, copyOf, destroyOnZoneChange, chosen, summoningSick,
+  suspected, exerted, prepared, phasedOut,
   unlockedDoors, abilityToken, abilitySource, damage, imageUri, generated, landMana, saga,
   attachedNames, attachedToName,
 }: Props) {
@@ -189,6 +193,8 @@ function Card({
     ...(destroyOnZoneChange ? { token: true } : {}),
     ...(chosen ? { chosen } : {}),
     ...(shownGrantedKeywords?.length ? { grantedKeywords: [...shownGrantedKeywords] } : {}),
+    ...(goadedBy?.length ? { goadedBy: [...goadedBy] } : {}),
+    mustAttack,
     prepared,
     suspected,
     ...(exerted ? { exerted } : {}),
@@ -278,6 +284,10 @@ function Card({
         ...(shownGrantedKeywords?.length
           ? [t('SeatCard.grantedKeywordsTitle', { keywords: shownGrantedKeywords.join(', ') })]
           : []),
+        ...(goadedBy?.length && !faceDown
+          ? [t('SeatCard.goadedTitle', { names: goadedBy.join(', ') })]
+          : []),
+        ...(mustAttack && !faceDown ? [t('SeatCard.mustAttackTitle')] : []),
       ].join('\n')}
       onMouseEnter={(e) => {
         if (abilitySource) {
@@ -434,7 +444,7 @@ function Card({
       {/* Summoning-sick marker: right edge, just under the name pill, over the art (#222). The top corners cover the
           name, the P/T pill owns the bottom-right, and counters stack down the left edge from the same height. */}
       {((summoningSick && !copyOf) || suspected || exerted || prepared || destroyOnZoneChange || chosen
-        || shownGrantedKeywords?.length || unlockedDoors?.length)
+        || shownGrantedKeywords?.length || goadedBy?.length || mustAttack || unlockedDoors?.length)
         && !faceDown && !abilityToken && (
         <div
           className="absolute right-1 flex flex-col items-end gap-0.5 pointer-events-none"
@@ -444,6 +454,8 @@ function Card({
           {destroyOnZoneChange && <TokenBadge />}
           {suspected && <SuspectedBadge />}
           {exerted && <ExertedBadge />}
+          <GoadedPill names={goadedBy} />
+          {mustAttack && <MustAttackBadge />}
           {chosen && <ChosenPill text={chosen} />}
           {unlockedDoors && unlockedDoors.length > 0 && <UnlockedDoorsPill doors={unlockedDoors} />}
           <GrantedKeywordChips keywords={shownGrantedKeywords} />

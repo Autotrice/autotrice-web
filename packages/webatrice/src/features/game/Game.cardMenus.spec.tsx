@@ -128,7 +128,7 @@ describe('seat card menu trees', () => {
       Turn Over  ⟨Alt+F⟩
       ---
       Clone  ⟨Ctrl+J⟩
-      Copy
+      Copy  ⟨Ctrl+Alt+J⟩
       Move to  ▶
         Top of library in random order  ⟨Ctrl+Shift+3⟩
         X cards from the top of library...
@@ -243,7 +243,7 @@ describe('seat card menu trees', () => {
       Peek at card face  ⟨Alt+L⟩
       ---
       Clone  ⟨Ctrl+J⟩
-      Copy
+      Copy  ⟨Ctrl+Alt+J⟩
       Move to  ▶
         Top of library in random order  ⟨Ctrl+Shift+3⟩
         X cards from the top of library...
@@ -350,7 +350,7 @@ describe('seat card menu trees', () => {
       "
       Draw arrow...  ⟨Alt+A⟩
       Clone  ⟨Ctrl+J⟩
-      Copy
+      Copy  ⟨Ctrl+Alt+J⟩
       ---
       Reduce life by power  ⟨Ctrl+Shift+L⟩
       ---
@@ -370,6 +370,7 @@ describe('seat card menu trees', () => {
       Play Face Down
       ---
       Clone  ⟨Ctrl+J⟩
+      Copy  ⟨Ctrl+Alt+J⟩
       Move to  ▶
         Hand
         Table
@@ -394,6 +395,7 @@ describe('seat card menu trees', () => {
       Draw arrow...  ⟨Alt+A⟩
       ---
       Clone  ⟨Ctrl+J⟩
+      Copy  ⟨Ctrl+Alt+J⟩
       ---
       Select All  ⟨Ctrl+A⟩
       "
@@ -410,6 +412,7 @@ describe('seat card menu trees', () => {
       "
       Draw arrow...  ⟨Alt+A⟩
       Clone  ⟨Ctrl+J⟩
+      Copy  ⟨Ctrl+Alt+J⟩
       Select All  ⟨Ctrl+A⟩
       Select Column  ⟨Ctrl+Shift+C⟩
       "
@@ -425,6 +428,7 @@ describe('seat card menu trees', () => {
       "
       Draw arrow...  ⟨Alt+A⟩
       Clone  ⟨Ctrl+J⟩
+      Copy  ⟨Ctrl+Alt+J⟩
       Select All  ⟨Ctrl+A⟩
       Select Column  ⟨Ctrl+Shift+C⟩
       "
@@ -440,6 +444,7 @@ describe('seat card menu trees', () => {
       "
       Draw arrow...  ⟨Alt+A⟩
       Clone  ⟨Ctrl+J⟩
+      Copy  ⟨Ctrl+Alt+J⟩
       Select All  ⟨Ctrl+A⟩
       Select Column  ⟨Ctrl+Shift+C⟩
       "

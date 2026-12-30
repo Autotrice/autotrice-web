@@ -44,6 +44,7 @@ import { GameDialogsProvider } from '../features/game/components/ui/GameDialogsC
 import { LobbyDeckStateProvider } from '../features/game/components/lobby/LobbyDeckStateProvider';
 import { NOOP_GAME_DIALOGS_ACTIONS, type GameDialogs } from '../features/game/hooks/useGameDialogs';
 import { createMockWebClient } from './mockWebClient';
+import castableReasonText from '../features/game/utils/CastableReason.i18n.json';
 import zoneViewTitles from '../features/game/dialogs/ZoneViewDialog/useZoneViewDialog.i18n.json';
 import incomingRevealTitles from '../features/game/dialogs/IncomingRevealDialog/IncomingRevealDialog.i18n.json';
 import playerInfoLabels from '../features/game/components/right-sidebar/PlayerInfoPanel/PlayerInfoPanel.i18n.json';
@@ -51,6 +52,7 @@ import commanderCountersText from '../features/game/components/right-sidebar/Pla
 import lifeBoxCountersText from '../features/game/components/right-sidebar/PlayerInfoPanel/LifeBoxCounters.i18n.json';
 import dungeonBadgeText from '../features/game/components/right-sidebar/PlayerInfoPanel/DungeonBadge.i18n.json';
 import mechanicIndicatorsText from '../features/game/components/right-sidebar/PlayerInfoPanel/MechanicIndicators.i18n.json';
+import tuckedExileText from '../features/game/components/battlefield/Battlefield/TuckedExile.i18n.json';
 import turnQueueStatusText from '../features/game/components/TurnBar/TurnQueueStatus.i18n.json';
 import effectsStatusText from '../features/game/components/TurnBar/EffectsStatus.i18n.json';
 import commanderStatusText from '../features/game/components/TurnBar/CommanderStatus.i18n.json';
@@ -154,6 +156,7 @@ testI18n.use(ICU).use(initReactI18next).init({
     'en-US': {
       translation: {
         ...zoneViewTitles,
+        ...castableReasonText,
         ...incomingRevealTitles,
         ...playerInfoLabels,
         ...commanderCountersText,
@@ -161,6 +164,7 @@ testI18n.use(ICU).use(initReactI18next).init({
         ...dungeonBadgeText,
         ...mechanicIndicatorsText,
         ...turnQueueStatusText,
+        ...tuckedExileText,
         ...effectsStatusText,
         ...commanderStatusText,
         ...rollOffOverlayText,

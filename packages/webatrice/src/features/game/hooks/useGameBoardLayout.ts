@@ -105,6 +105,7 @@ export function useGameBoardLayout(
   const isSpectator = game?.spectator;
   const localPlayerId = game?.localPlayerId;
   const judge = game?.judge;
+  const turnControlled = game !== undefined && games.viewedTurnControllerOf(game) !== undefined;
   const omniscient = game?.info?.spectatorsOmniscient === true;
   return useMemo<GameBoardLayout>(() => {
     if (localPlayerId === undefined || isSpectator === undefined || judge === undefined) {
@@ -116,7 +117,7 @@ export function useGameBoardLayout(
       return EMPTY_LAYOUT;
     }
 
-    const access = { spectator: isSpectator, localPlayerId, judge };
+    const access = { spectator: isSpectator, localPlayerId, judge, turnControlled };
 
     // A seated player always sees their own hand; other hands are revealed only when
     // the server marks the game omniscient (spectators_see_everything). More than one
@@ -217,5 +218,8 @@ export function useGameBoardLayout(
     });
 
     return { cells, columns, rows, mode: 'grid', spotlightPlayerId: null, handMode, bottomHand };
-  }, [players, isSpectator, localPlayerId, judge, omniscient, rotation, minPlayersForMultiColumn, requestedMode, spotlightPlayerId]);
+  }, [
+    players, isSpectator, localPlayerId, judge, turnControlled, omniscient, rotation, minPlayersForMultiColumn, requestedMode,
+    spotlightPlayerId,
+  ]);
 }

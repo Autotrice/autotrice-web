@@ -16,6 +16,10 @@
       "commanderDamage": "Player took 21 or more commander damage from a single commander.",
       "emptyLibrary": "Player attempted to draw from an empty library."
     },
+    "designations": {
+      "monarch": "Monarch",
+      "blessing": "Blessing"
+    },
     "mana": {
       "W": "White",
       "U": "Blue",
