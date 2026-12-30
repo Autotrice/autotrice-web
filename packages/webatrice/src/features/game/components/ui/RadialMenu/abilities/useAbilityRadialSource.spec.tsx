@@ -243,7 +243,7 @@ describe('useAbilityRadialSource', () => {
       expect(deferred.asksOnTap!(ref(8))).toBe(true);
       const options = (await deferred.load(ref(8))) as AbilityRadialOption[];
       expect(options.map((o) => o.ability.index)).toEqual([1]);
-      expect(options[0].label).toBe('AbilityRadial.chip|{R/W}{T}|Add {R}{R}, {R}{W}, or {W}{W}.');
+      expect(options[0].label).toBe('AbilityRadial.chip|{R/W}, {T}|Add {R}{R}, {R}{W}, or {W}{W}.');
       expect(options[0].disabled).toBeUndefined();
       deferred.onCommit(ref(8), options[0]);
       expect(onTapForMana).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: '8' }), 'A:1');

@@ -1057,7 +1057,7 @@ describe('useLandTapMana', () => {
         answer({
           status: 'needsChoice', abilityIndex: 1, options: ['R', 'W'], amount: 2, detailedOptions: [detail(1, 'R', 2), detail(1, 'W', 2)],
         });
-        expect(result.current.activeManaChoice).toMatchObject({ options: ['R', 'W'], amount: 2, combination: true });
+        expect(result.current.activeManaChoice).toMatchObject({ options: ['W', 'R'], amount: 2, combination: true });
         act(() => result.current.chooseManaColor('R'));
         act(() => result.current.chooseManaColor('W'));
         expect(server.tapForMana).toHaveBeenCalledTimes(2);
@@ -1079,7 +1079,7 @@ describe('useLandTapMana', () => {
         act(() => {
           result.current.tapServerMana(prairie, 'A:1');
         });
-        answer({ status: 'unsupported' });
+        answer({ status: 'unsupported', reason: 'not modelled' });
         expect(server.tapByHand).toHaveBeenCalledWith([60]);
         expect(counterCommands.increment).not.toHaveBeenCalled();
         expect(result.current.activeManaChoice).toBeNull();
