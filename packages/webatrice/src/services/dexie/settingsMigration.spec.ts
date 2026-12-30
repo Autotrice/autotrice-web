@@ -73,6 +73,24 @@ describe('radialActivationMode (#711)', () => {
   });
 });
 
+describe('autoTapMode', () => {
+  it('defaults to ask on rows saved before the setting existed', () => {
+    const row = migrateSetting({ user: '*app', version: SETTINGS_VERSION });
+    expect(row.autoTapMode).toBe('ask');
+  });
+
+  it.each(['ask', 'off'] as const)('keeps a valid saved mode (%s)', (mode) => {
+    const saved = migrateSetting({ user: '*app', version: SETTINGS_VERSION, autoTapMode: mode });
+    expect(saved.autoTapMode).toBe(mode);
+  });
+
+  it('replaces an invalid saved mode with ask', () => {
+    type Row = Parameters<typeof migrateSetting>[0];
+    const row = { user: '*app', version: SETTINGS_VERSION, autoTapMode: 'invalid' } as unknown as Row;
+    expect(migrateSetting(row).autoTapMode).toBe('ask');
+  });
+});
+
 describe('fillPreferenceDefaults', () => {
   it('fills every preference key', () => {
     const row: Record<string, unknown> = {};

@@ -76,6 +76,8 @@ export class Setting {
   autoTargetOnCast: boolean;
   /** Pay a cast or activation's cost automatically; off keeps every payment behind the cost dialogs. */
   payCostsAutomatically: boolean;
+  /** Whether the cost panel suggests lands to tap for you ('ask') or hides auto-tap ('off'). */
+  autoTapMode: AutoTapMode;
   /** How a card's pop-out (the radial menu) opens by hand; choices are asked on the card in every mode. */
   radialActivationMode: RadialActivationMode;
   showTotalSelectionCount: boolean;
@@ -232,6 +234,16 @@ export enum PlayBadgeMode {
   All = 'all',
 }
 
+export type AutoTapMode = 'ask' | 'off';
+
+export const AUTO_TAP_MODES: readonly AutoTapMode[] = ['ask', 'off'];
+
+export const DEFAULT_AUTO_TAP_MODE: AutoTapMode = 'ask';
+
+export function isAutoTapMode(value: unknown): value is AutoTapMode {
+  return (AUTO_TAP_MODES as readonly unknown[]).includes(value);
+}
+
 /**
  * How the card pop-out (radial menu) opens (#686, #711). The mode only controls how the player opens it by hand:
  * mana and tap-ability choices are asked in it whatever the mode.
@@ -336,6 +348,7 @@ export const PREFERENCE_DEFAULTS: Readonly<Preferences> = Object.freeze({
   showDragSelectionCount: true,
   autoTargetOnCast: true,
   payCostsAutomatically: true,
+  autoTapMode: DEFAULT_AUTO_TAP_MODE,
   radialActivationMode: DEFAULT_RADIAL_ACTIVATION_MODE,
   showTotalSelectionCount: true,
   keepGameChatFocus: false,

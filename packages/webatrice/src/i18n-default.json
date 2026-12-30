@@ -4648,7 +4648,15 @@
     "castFree": "Put on stack, pay by hand",
     "playLand": "Play land",
     "payAndCast": "Pay & Cast",
-    "payReducedAndCast": "Pay reduced & Cast"
+    "payReducedAndCast": "Pay reduced & Cast",
+    "autoTapAndCast": "Auto-tap & Cast",
+    "autoTapTitle": "Suggested auto-tap",
+    "autoTapWarnings": "Auto-tap warnings",
+    "autoTapExclude": "Exclude {card} from auto-tap",
+    "autoTapExcludedHint": "{count, plural, one {# card excluded} other {# cards excluded}}",
+    "autoTapClearExcluded": "Reset",
+    "autoTapManualHint": "You have manual-only mana sources (such as Treasures or filter lands) that you can tap by hand.",
+    "autoTapLifeLoss": "-{amount} life"
   },
   "HandSizeHoldDialog": {
     "title": "Hand size",
@@ -4736,7 +4744,15 @@
     "sourcesTitle": "Mana sources",
     "sourceTap": "Tap it",
     "sourceChoose": "Choose",
-    "sourceSelected": "Selected"
+    "sourceSelected": "Selected",
+    "autoTapAndPay": "Auto-tap & Pay",
+    "autoTapTitle": "Suggested auto-tap",
+    "autoTapWarnings": "Auto-tap warnings",
+    "autoTapExclude": "Exclude {card} from auto-tap",
+    "autoTapExcludedHint": "{count, plural, one {# card excluded} other {# cards excluded}}",
+    "autoTapClearExcluded": "Reset",
+    "autoTapManualHint": "You have manual-only mana sources (such as Treasures or filter lands) that you can tap by hand.",
+    "autoTapLifeLoss": "-{amount} life"
   },
   "PermanentActionBar": {
     "label": "Permanent actions",
@@ -4758,7 +4774,8 @@
     "playerMenu": "Player \"{name}\"",
     "cardKeys": "Arrow keys move between cards and select; Shift and an arrow extends the selection, Ctrl and an arrow moves without selecting, and Space marks or unmarks a card. Enter plays or taps, M moves to a zone and position you choose, Shift+F10 opens the card menu, hold Z to zoom. Tab is Next phase; F6 moves on to the next control.",
     "you": "You",
-    "undoMana": "Undo mana from {card}"
+    "undoMana": "Undo mana from {card}",
+    "autoTapLifeLoss": "-{amount} life"
   },
   "SagaOffersBanner": {
     "label": "Saga choices",
@@ -7223,6 +7240,12 @@
     "payCostsAutomatically": {
       "label": "Pay costs automatically",
       "description": "When you cast a spell or activate an ability, the client pays its cost from your mana pool for you. Off, you confirm every payment in the cost dialog instead, and tapping a land uses the plain tap rather than the server's mana ability."
+    },
+    "autoTapMode": {
+      "label": "Auto-tap suggestion",
+      "description": "When your mana pool is short, suggest which permanents to tap in the cost dialog and highlight them on the battlefield.",
+      "ask": "Ask in cost dialog",
+      "off": "Off"
     },
     "radialActivationMode": {
       "label": "Card pop-out opens on",
