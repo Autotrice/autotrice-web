@@ -48,6 +48,17 @@ function waitingOnDetailText(detail: WaitingOnDetail, t: TFunction, cardName?: s
   }
 }
 
+// A bar beside the side panel in a 1280px or 1366px window has too little room for everything: the key hints go
+// first (the buttons' aria-keyshortcuts keep them), then the clock, which the chat panel shows too, then the turn
+// number. The "Waiting on ..." line needs the hints' room a little earlier.
+const KEY_HINT = 'font-mono text-[10px] opacity-80 [@container(max-width:999px)]:hidden';
+const KEY_HINT_WHILE_WAITING = '[@container(max-width:1099px)]:hidden';
+const NARROW_BAR_HIDES_CLOCK = '[@container(max-width:899px)]:hidden';
+const NARROW_BAR_HIDES_TURN_NUMBER = '[@container(max-width:699px)]:hidden';
+
+/** Land plays, designations, effects and the layout switch: this strip scrolls when the bar is too narrow for it. */
+const DETAILS_STRIP = 'flex min-w-0 shrink items-center gap-2.5 overflow-x-auto py-0.5 [scrollbar-width:thin] empty:hidden';
+
 export default function TurnBar() {
   const { t } = useTranslation();
   const gameId = useGameId();
@@ -58,8 +69,11 @@ export default function TurnBar() {
   } = useTurnBar(gameId ?? undefined);
   const { setHoveredCard, showCardInfo } = useCardPreviewActions();
   const { isCompact, isMobile, isCoarsePointer, dockDrawerOpen, toggleDockDrawer } = useGameViewportContext();
+  // Compact and touch screens scroll the whole bar. Elsewhere the turn actions keep their room, and the rest gives way.
+  const barScrolls = isCompact || isCoarsePointer;
   // Touch and compact screens have no keyboard to hint at; aria-keyshortcuts still carries them.
-  const showKeyHints = !isCompact && !isCoarsePointer;
+  const showKeyHints = !barScrolls;
+  const keyHintClass = cx(KEY_HINT, waitingOn && KEY_HINT_WHILE_WAITING);
   const boardLayout = useBoardLayoutControls();
   const passKeys = useMenuShortcut()('game.endTurn');
   const nextPhaseKeys = useMenuShortcut()('game.nextPhaseAction');
@@ -88,6 +102,7 @@ export default function TurnBar() {
       data-local-turn={isLocalTurn ? 'true' : undefined}
       className={cx(
         'game__turnbar flex h-11 coarse:h-12 min-w-0 shrink-0 items-center gap-2.5 whitespace-nowrap px-2.5 board-motion transition-colors',
+        !barScrolls && '[container-type:inline-size]',
         isLocalTurn
           ? 'border-b-2 border-b-accent bg-accent/10'
           : 'border-b border-border-subtle bg-bg-surface',
@@ -119,12 +134,18 @@ export default function TurnBar() {
           </span>
         </span>
         {turnNumber !== undefined && (
-          <span data-testid="turn-number" className="shrink-0 text-[10.5px] tabular-nums text-text-muted">
+          <span
+            data-testid="turn-number"
+            className={cx('shrink-0 text-[10.5px] tabular-nums text-text-muted', !barScrolls && NARROW_BAR_HIDES_TURN_NUMBER)}
+          >
             {t('TurnBar.turnNumber', { number: turnNumber })}
           </span>
         )}
         {gameId != null && !readOnly && (
-          <span className="text-[10.5px] tabular-nums text-text-muted" title={t('TurnBar.elapsedTitle')}>
+          <span
+            className={cx('text-[10.5px] tabular-nums text-text-muted', !barScrolls && NARROW_BAR_HIDES_CLOCK)}
+            title={t('TurnBar.elapsedTitle')}
+          >
             {formatElapsed(elapsedSeconds)}
           </span>
         )}
@@ -138,7 +159,8 @@ export default function TurnBar() {
           data-local={waitingOn.local ? 'true' : 'false'}
           title={`${waitingOnTitleLabel} ${waitingOnDetail}`}
           className={cx(
-            'flex h-7 min-w-0 max-w-[240px] shrink-0 items-center gap-1 rounded-ui-sm border px-2',
+            'flex h-7 max-w-[240px] items-center gap-1 rounded-ui-sm border px-2',
+            barScrolls ? 'min-w-0 shrink-0' : 'min-w-0 shrink',
             'text-[11px] font-medium coarse:h-10 board-motion transition-colors',
             waitingOn.local
               ? 'border-accent/55 bg-accent/15 text-text-primary'
@@ -150,61 +172,64 @@ export default function TurnBar() {
         </span>
       )}
       <PhaseTrack />
-      {landPlays && (
-        <span
-          data-testid="land-plays"
-          data-exhausted={landPlays.max >= 0 && landPlays.used >= landPlays.max ? 'true' : undefined}
-          title={
-            landPlays.max >= 0
-              ? t('TurnBar.landPlaysTitle', { used: landPlays.used, max: landPlays.max })
-              : t('TurnBar.landPlaysUnlimitedTitle', { used: landPlays.used })
-          }
-          className={cx(
-            'flex h-7 shrink-0 items-center rounded-ui-sm border px-2 text-[11px] font-medium tabular-nums coarse:h-10',
-            'board-motion transition-colors',
-            landPlays.max >= 0 && landPlays.used >= landPlays.max
-              ? 'border-accent/55 bg-accent/15 text-text-primary'
-              : 'border-border-subtle bg-bg-elevated text-text-secondary',
-          )}
-        >
-          {landPlays.max >= 0
-            ? t('TurnBar.landPlays', { used: landPlays.used, max: landPlays.max })
-            : t('TurnBar.landPlaysUnlimited', { used: landPlays.used })}
-        </span>
-      )}
-      <CommanderStatus />
-      <TurnQueueStatus />
-      <EffectsStatus />
-      <MatchStatus />
-      {boardLayout?.canToggleFocus && (
-        <button
-          type="button"
-          data-testid="board-layout-toggle"
-          aria-pressed={boardLayout.mode === 'focus'}
-          onClick={boardLayout.toggleMode}
-          title={boardLayout.mode === 'focus' ? t('TurnBar.switchToGrid') : t('TurnBar.switchToFocus')}
-          className={cx(
-            'flex h-7 shrink-0 items-center gap-1.5 rounded-ui-sm border border-border-subtle bg-bg-elevated px-2 coarse:h-10 coarse:px-3',
-            'board-motion text-[11px] font-medium text-text-secondary hover:border-accent/60 hover:text-text-primary transition-colors',
-            GAME_FOCUS_RING,
-          )}
-        >
-          {boardLayout.mode === 'focus' ? (
-            <>
-              <PanelBottom className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
-              <span className={isCompact ? 'sr-only' : undefined}>{t('TurnBar.layoutFocus')}</span>
-            </>
-          ) : (
-            <>
-              <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className={isCompact ? 'sr-only' : undefined}>{t('TurnBar.layoutGrid')}</span>
-            </>
-          )}
-        </button>
-      )}
+      <div className={barScrolls ? 'contents' : DETAILS_STRIP}>
+        {landPlays && (
+          <span
+            data-testid="land-plays"
+            data-exhausted={landPlays.max >= 0 && landPlays.used >= landPlays.max ? 'true' : undefined}
+            title={
+              landPlays.max >= 0
+                ? t('TurnBar.landPlaysTitle', { used: landPlays.used, max: landPlays.max })
+                : t('TurnBar.landPlaysUnlimitedTitle', { used: landPlays.used })
+            }
+            className={cx(
+              'flex h-7 shrink-0 items-center rounded-ui-sm border px-2 text-[11px] font-medium tabular-nums coarse:h-10',
+              'board-motion transition-colors',
+              landPlays.max >= 0 && landPlays.used >= landPlays.max
+                ? 'border-accent/55 bg-accent/15 text-text-primary'
+                : 'border-border-subtle bg-bg-elevated text-text-secondary',
+            )}
+          >
+            {landPlays.max >= 0
+              ? t('TurnBar.landPlays', { used: landPlays.used, max: landPlays.max })
+              : t('TurnBar.landPlaysUnlimited', { used: landPlays.used })}
+          </span>
+        )}
+        <CommanderStatus />
+        <TurnQueueStatus />
+        <EffectsStatus />
+        <MatchStatus />
+        {boardLayout?.canToggleFocus && (
+          <button
+            type="button"
+            data-testid="board-layout-toggle"
+            aria-pressed={boardLayout.mode === 'focus'}
+            onClick={boardLayout.toggleMode}
+            title={boardLayout.mode === 'focus' ? t('TurnBar.switchToGrid') : t('TurnBar.switchToFocus')}
+            className={cx(
+              'flex h-7 shrink-0 items-center gap-1.5 rounded-ui-sm border border-border-subtle bg-bg-elevated px-2',
+              'coarse:h-10 coarse:px-3',
+              'board-motion text-[11px] font-medium text-text-secondary hover:border-accent/60 hover:text-text-primary transition-colors',
+              GAME_FOCUS_RING,
+            )}
+          >
+            {boardLayout.mode === 'focus' ? (
+              <>
+                <PanelBottom className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+                <span className={isCompact ? 'sr-only' : undefined}>{t('TurnBar.layoutFocus')}</span>
+              </>
+            ) : (
+              <>
+                <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className={isCompact ? 'sr-only' : undefined}>{t('TurnBar.layoutGrid')}</span>
+              </>
+            )}
+          </button>
+        )}
+      </div>
       {!isCompact && (
         <div
-          className="ml-auto flex min-w-0 items-center gap-1.5 overflow-x-auto"
+          className={cx('ml-auto flex min-w-0 items-center gap-1.5 overflow-x-auto', !barScrolls && 'shrink-[1000000]')}
           role="group"
           aria-label={t('TurnBar.stack')}
         >
@@ -260,11 +285,11 @@ export default function TurnBar() {
         <div
           className={cx(
             'flex shrink-0 items-center gap-1.5',
-            // The bar scrolls sideways on compact and touch screens; the two turn actions stay pinned in view.
-            (isCompact || isCoarsePointer)
+            // Where the bar scrolls sideways, the two turn actions stay pinned in view.
+            barScrolls
               && 'sticky right-0 z-10 ml-auto bg-bg-surface py-1 pl-2 shadow-[-8px_0_8px_-4px_rgb(0_0_0/0.35)]',
             // On your turn the bar is tinted; the pinned patch takes the same tint over its opaque surface.
-            (isCompact || isCoarsePointer) && isLocalTurn
+            barScrolls && isLocalTurn
               && '[background-image:linear-gradient(rgb(var(--accent-primary)/0.1),rgb(var(--accent-primary)/0.1))]',
           )}
         >
@@ -308,7 +333,7 @@ export default function TurnBar() {
                 <StepForward className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span className={isMobile ? 'sr-only' : undefined}>{t('TurnBar.nextPhase')}</span>
                 {showKeyHints && nextPhaseKeys.shortcut && (
-                  <span className="font-mono text-[10px] opacity-80">{nextPhaseKeys.shortcut}</span>
+                  <span className={keyHintClass}>{nextPhaseKeys.shortcut}</span>
                 )}
               </Button>
               <Button
@@ -322,7 +347,7 @@ export default function TurnBar() {
                 className="shrink-0 board-motion"
               >
                 {t('TurnBar.pass')}
-                {showKeyHints && passKeys.shortcut && <span className="font-mono text-[10px] opacity-80">{passKeys.shortcut}</span>}
+                {showKeyHints && passKeys.shortcut && <span className={keyHintClass}>{passKeys.shortcut}</span>}
               </Button>
             </>
           )}

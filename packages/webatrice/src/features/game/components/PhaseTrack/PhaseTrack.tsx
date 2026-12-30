@@ -382,6 +382,8 @@ export default function PhaseTrack() {
         // adjacent turn-bar chips. Because no container remains there, phase labels use viewport breakpoints on coarse
         // pointers so wide touch screens still show phase names.
         'coarse:[container-type:normal]',
+        // In a very narrow turn bar the strip scrolls sooner, so the turn actions keep their room.
+        '[@container(max-width:699px)]:min-w-[12rem]',
         inCombat ? 'min-w-[min(27rem,50%)] coarse:min-w-fit' : 'min-w-[min(18rem,40%)] coarse:min-w-fit',
       )}
     >
