@@ -1019,6 +1019,99 @@ describe('useLandTapMana', () => {
       });
     });
 
+    describe('a filter land, whose paid ability the pop-out lists apart (#872)', () => {
+      const prairie = makeCard('60', 'Rugged Prairie');
+      const prairieMeta: SeatCardMeta = {
+        typeLine: 'Land', text: '{T}: Add {C}.\n{R/W}, {T}: Add {R}{R}, {R}{W}, or {W}{W}.', producedMana: ['C', 'R', 'W'],
+      };
+      const grotto = makeCard('61', 'Shimmering Grotto');
+      const grottoMeta: SeatCardMeta = { typeLine: 'Land', text: '{T}: Add {C}.\n{1}, {T}: Add one mana of any color.' };
+
+      function setupFilter(listsAbilities = true) {
+        const server = makeServer();
+        const counterCommands = makeCounterCommands();
+        const metaByName = new Map(cardMetaByName).set('Rugged Prairie', prairieMeta).set('Shimmering Grotto', grottoMeta);
+        const { result } = renderHook(() => useLandTapMana({
+          isSelf: true,
+          manaCounters: MANA_COUNTERS,
+          counterCommands,
+          landManaContext: { cardMetaByName: metaByName, ownBattlefield: [] },
+          serverMana: server,
+          listsAbilities,
+        }));
+        const answer = (value: Parameters<Parameters<ServerManaCommands['tapForMana']>[3]>[0]) => act(() => {
+          (server.tapForMana.mock.lastCall![3] as Parameters<ServerManaCommands['tapForMana']>[3])(value);
+        });
+        return { result, server, counterCommands, answer };
+      }
+      const detail = (abilityIndex: number, mana: string, amount: number) => ({
+        abilityIndex, mana, amount, selfDamage: 0, lifeCost: 0, sacrificesSelf: false, triggerDamage: 0,
+      });
+
+      it('asks one pick per mana of the paid ability and sends them to that ability', () => {
+        const { result, server, answer } = setupFilter();
+        act(() => {
+          result.current.tapServerMana(prairie, 'A:1');
+        });
+        expect(server.tapForMana).toHaveBeenLastCalledWith(60, -1, undefined, expect.any(Function), undefined, 'A:1');
+        answer({
+          status: 'needsChoice', abilityIndex: 1, options: ['R', 'W'], amount: 2, detailedOptions: [detail(1, 'R', 2), detail(1, 'W', 2)],
+        });
+        expect(result.current.activeManaChoice).toMatchObject({ options: ['R', 'W'], amount: 2, combination: true });
+        act(() => result.current.chooseManaColor('R'));
+        act(() => result.current.chooseManaColor('W'));
+        expect(server.tapForMana).toHaveBeenCalledTimes(2);
+        expect(server.tapForMana).toHaveBeenLastCalledWith(60, 1, ['R', 'W'], expect.any(Function), undefined, 'A:1');
+        // Both halves of {R/W} float: which one pays is asked with the same picks kept.
+        answer({ status: 'needsChoice', abilityIndex: 1, options: [], amount: 2, spendOptions: ['R', 'W'] });
+        act(() => result.current.chooseSpend('W'));
+        expect(server.tapForMana).toHaveBeenLastCalledWith(60, 1, ['R', 'W'], expect.any(Function), undefined, 'A:1', 'W');
+      });
+
+      it('adds nothing when the paid ability cannot be paid, or the server leaves it to the player', () => {
+        const { result, server, counterCommands, answer } = setupFilter();
+        act(() => {
+          result.current.tapServerMana(prairie, 'A:1');
+        });
+        answer({ status: 'refused', reason: 'your pool is 1 mana short of its cost' });
+        expect(server.tapForMana).toHaveBeenCalledTimes(1);
+        expect(server.tapByHand).not.toHaveBeenCalled();
+        act(() => {
+          result.current.tapServerMana(prairie, 'A:1');
+        });
+        answer({ status: 'unsupported' });
+        expect(server.tapByHand).toHaveBeenCalledWith([60]);
+        expect(counterCommands.increment).not.toHaveBeenCalled();
+        expect(result.current.activeManaChoice).toBeNull();
+      });
+
+      it('takes the free ability on a tap that names none, even when the pool could pay the other', () => {
+        const { result, server, answer } = setupFilter();
+        act(() => {
+          result.current.onTapCards([prairie]);
+        });
+        answer({
+          status: 'needsChoice', abilityIndex: 0, options: ['C', 'R', 'W'], amount: 1,
+          detailedOptions: [detail(0, 'C', 1), detail(1, 'R', 2), detail(1, 'W', 2)],
+        });
+        expect(server.tapForMana).toHaveBeenLastCalledWith(60, 0, ['C'], expect.any(Function));
+        expect(result.current.activeManaChoice).toBeNull();
+      });
+
+      it('sets the paid ability apart only where the pop-out can list it', () => {
+        expect(setupFilter().result.current.listsPaidMana(prairie)).toBe(true);
+        expect(setupFilter().result.current.listsPaidMana(grotto)).toBe(true);
+        expect(setupFilter().result.current.listsPaidMana(makeCard('10', 'Hallowed Fountain'))).toBe(false);
+        const { result, answer } = setupFilter(false);
+        expect(result.current.listsPaidMana(prairie)).toBe(false);
+        act(() => {
+          result.current.onTapCards([prairie]);
+        });
+        answer({ status: 'needsChoice', abilityIndex: 0, options: ['C', 'R', 'W'], amount: 1 });
+        expect(result.current.activeManaChoice?.options).toEqual(['W', 'R', 'C']);
+      });
+    });
+
     it('routes a script-made Treasure token via its wire metadata and leaves a Soldier token to manual tap', () => {
       const server = makeServer();
       const { result } = renderHook(() => useLandTapMana({
@@ -1335,8 +1428,8 @@ describe('useLandTapMana', () => {
 
   describe('combination mana (filter lands)', () => {
     const filterMeta: SeatCardMeta = { typeLine: 'Land', text: '{T}: Add {U}{U}, {U}{B}, or {B}{B}.' };
-    const meta = new Map(cardMetaByName).set('Sunken Ruins', filterMeta);
-    const filterCard = makeCard('50', 'Sunken Ruins');
+    const meta = new Map(cardMetaByName).set('Any Filter', filterMeta);
+    const filterCard = makeCard('50', 'Any Filter');
 
     function makeServer() {
       return { tapForMana: vi.fn(), undoMana: vi.fn(), tapByHand: vi.fn() } satisfies ServerManaCommands;

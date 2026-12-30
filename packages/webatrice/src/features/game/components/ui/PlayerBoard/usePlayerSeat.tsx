@@ -253,6 +253,8 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     tapForPick,
     tapForChoice,
     tapServerMana,
+    paidManaApart,
+    listsPaidMana,
     lastServerMana,
     undoServerMana,
     activeManaChoice,
@@ -275,6 +277,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     onSay,
     serverMana,
     stepKey: manaStepKey,
+    listsAbilities: canQueryCardSupport,
     battlefield: zones.battlefield.cards,
   });
   const { showCardInfo } = useCardPreviewActions();
@@ -698,6 +701,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     canAct: isSelf && model.permissions.canAct,
     manaChoicePending: pendingManaChoiceCount > 0,
     landManaContext,
+    paidManaApart,
     tapForPick,
     tapForChoice,
     tapByHand: tapLandsByHand,
@@ -729,6 +733,9 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
   const soleManaRef = useRef(landRadialMana.sole);
   soleManaRef.current = landRadialMana.sole;
   const soleManaOf = useCallback((card: BattlefieldCardViewModel) => soleManaRef.current(card), []);
+  const listsPaidManaRef = useRef(listsPaidMana);
+  listsPaidManaRef.current = listsPaidMana;
+  const listsPaidManaOf = useCallback((card: BattlefieldCardViewModel) => listsPaidManaRef.current(card), []);
   useAbilityRadialSource({
     playerId,
     enabled: isSelf && model.permissions.canAct,
@@ -737,6 +744,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     onToggleTapped: onAbilityToggleTapped,
     soleManaOf,
     onTapForMana: tapServerMana,
+    listsPaidMana: listsPaidManaOf,
   });
 
   const { onCardClick, onCardDoubleClick, onCardActivate, toggleTapped } = useSeatClickToPlay({

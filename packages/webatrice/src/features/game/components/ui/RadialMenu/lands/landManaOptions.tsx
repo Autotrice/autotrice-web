@@ -11,6 +11,7 @@ import {
   hasSelfSacrificeManaAbility,
   hasUnmodelledTapMana,
   makesColorForFree,
+  metaWithoutPaidMana,
   resolveLandTapSideEffect,
   resolveTapManaEntries,
   type LandManaContext,
@@ -26,6 +27,11 @@ export interface LandManaRadialContext {
   /** A mana choice is waiting in its pop-out: no menu until it is answered, so the two never stack. */
   manaChoicePending?: boolean;
   landManaContext: LandManaContext;
+  /**
+   * Abilities that cost mana are listed apart, with their cost (`useLandTapMana().paidManaApart`), so the colours here
+   * are only those the card makes without them.
+   */
+  paidManaApart?: boolean;
   /**
    * The colours that would help pay the cost open in the pay-cost panel; options of other colours are dimmed. Null
    * when no panel is open, or when any colour helps (a generic part is still unpaid).
@@ -140,7 +146,7 @@ function xStep(
  */
 function manaTapOptions(
   card: BattlefieldCardViewModel,
-  { canAct, manaChoicePending, landManaContext, helpfulColors, t }: LandManaRadialContext,
+  { canAct, manaChoicePending, landManaContext, paidManaApart, helpfulColors, t }: LandManaRadialContext,
 ): LandManaRadialOption[] | null {
   if (!canAct || manaChoicePending || card.tapped || card.faceDown || !Number.isFinite(Number(card.id))) {
     return null;
@@ -149,7 +155,8 @@ function manaTapOptions(
   if (!landManaContext.ownBattlefield.some((own) => isSameBoardCard(own, card, landManaContext.ownPlayerId))) {
     return null;
   }
-  const meta = cardMetaFor(card, landManaContext.cardMetaByName);
+  const fullMeta = cardMetaFor(card, landManaContext.cardMetaByName);
+  const meta = (paidManaApart ? metaWithoutPaidMana(card, fullMeta, landManaContext) : null) ?? fullMeta;
   if (
     hasUnmodelledTapMana(card, meta, landManaContext)
     || hasSacrificeManaAbility(card, meta)
