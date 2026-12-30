@@ -1,4 +1,4 @@
-import { useEffect, useRef, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, type RefObject } from 'react';
 import { useForkRef } from '@mui/material/utils';
 
 import { SEAT_DROP_PRIORITY, type SeatDragSource, type FixedSeatZone } from '../../../hooks/seatDropPlan';
@@ -91,8 +91,11 @@ export function useSeatDnd({
   /** True if this specific card is currently part of an active drag.
    *  Only returns true after the pointer has moved past the threshold —
    *  a click that never becomes a drag doesn't hide its source. */
-  const isDragging = (key: string, zone: DragSourceZone) =>
-    seatDrag?.zone === zone && seatDrag.cards.some((c) => boardCardKey(c, seatId) === key);
+  const isDragging = useCallback(
+    (key: string, zone: DragSourceZone) =>
+      seatDrag?.zone === zone && seatDrag.cards.some((c) => boardCardKey(c, seatId) === key),
+    [seatDrag, seatId],
+  );
 
   /**
    * Where a Shift-click range starts: the card the last plain or Ctrl/Cmd press
@@ -254,7 +257,7 @@ export function useSeatDnd({
     return zoneCards.filter((c) => selection.ids.has(boardCardKey(c, seatId)) && ownerOf(c) === ownerOf(card));
   };
 
-  const startSeatCardDrag = (
+  const startSeatCardDragImpl = (
     e: React.PointerEvent<HTMLElement>,
     card: HandCard,
     zone: Selection['zone'],
@@ -299,6 +302,17 @@ export function useSeatDnd({
       start(e, withPrintedPT([card], zone), (up) => releaseCardPress(zone, card, up));
     }
   };
+  const startSeatCardDragRef = useRef(startSeatCardDragImpl);
+  startSeatCardDragRef.current = startSeatCardDragImpl;
+  const startSeatCardDrag = useCallback(
+    (
+      e: React.PointerEvent<HTMLElement>,
+      card: HandCard,
+      zone: Selection['zone'],
+      zoneCards: readonly HandCard[],
+    ) => startSeatCardDragRef.current(e, card, zone, zoneCards),
+    [],
+  );
 
   const keyboardMoveSource = (card: HandCard, zone: Selection['zone'], zoneCards: readonly HandCard[]): SeatDragSource | null => {
     const cards = withPrintedPT(movedGroup(card, zone, zoneCards) ?? [card], zone);

@@ -1019,7 +1019,7 @@ describe('useLandTapMana', () => {
       });
     });
 
-    it('sends a card without client text to the server when the server says it makes mana (Treasure Token)', () => {
+    it('routes a script-made Treasure token via its wire metadata and leaves a Soldier token to manual tap', () => {
       const server = makeServer();
       const { result } = renderHook(() => useLandTapMana({
         isSelf: true,
@@ -1030,11 +1030,20 @@ describe('useLandTapMana', () => {
           ownBattlefield: [],
         },
         serverMana: server,
-        serverManaSources: new Map([['Treasure Token', '']]),
       }));
+      const treasure = makeCard('128', 'Treasure Token', {
+        tokenScript: 'c_a_treasure_sac',
+        types: 'Artifact Treasure',
+        annotation: '{T}, Sacrifice this artifact: Add one mana of any color.',
+      });
+      const soldier = makeCard('129', 'Soldier Token', {
+        tokenScript: 'w_1_1_soldier',
+        types: 'Creature Soldier',
+        pt: '1/1',
+      });
       let claimed: readonly string[] = [];
       act(() => {
-        claimed = result.current.onTapCards([makeCard('128', 'Treasure Token'), makeCard('129', 'Soldier Token')]);
+        claimed = result.current.onTapCards([treasure, soldier]);
       });
       expect(claimed).toEqual(['128']);
       expect(server.tapForMana).toHaveBeenCalledTimes(1);
@@ -1133,26 +1142,22 @@ describe('useLandTapMana', () => {
       return { tapForMana: vi.fn(), undoMana: vi.fn(), tapByHand: vi.fn() } satisfies ServerManaCommands;
     }
 
-    const treasureTokenMeta = new Map(cardMetaByName).set('Treasure Token', { typeLine: '' });
-    const serverManaSources = new Map([['Treasure Token', 'add-ability:6:1']]);
-
     function setupGranted() {
       const server = makeServer();
       const { result } = renderHook(() => useLandTapMana({
         isSelf: true,
         manaCounters: MANA_COUNTERS,
         counterCommands: makeCounterCommands(),
-        landManaContext: { cardMetaByName: treasureTokenMeta, ownBattlefield: [] },
+        landManaContext: { cardMetaByName, ownBattlefield: [] },
         serverMana: server,
-        serverManaSources,
       }));
       return { server, result };
     }
 
-    it('taps a granted mana source by its ability key', () => {
+    it('taps a granted mana source by its explicit ability key via tapServerMana', () => {
       const { server, result } = setupGranted();
       act(() => {
-        result.current.onTapCards([makeCard('128', 'Treasure Token')]);
+        result.current.tapServerMana(makeCard('128', 'Treasure Token'), 'add-ability:6:1');
       });
       expect(server.tapForMana).toHaveBeenCalledWith(
         128, -1, undefined, expect.any(Function), undefined, 'add-ability:6:1',
@@ -1162,7 +1167,7 @@ describe('useLandTapMana', () => {
     it('resends the key the server names for the choice', () => {
       const { server, result } = setupGranted();
       act(() => {
-        result.current.onTapCards([makeCard('128', 'Treasure Token')]);
+        result.current.onTapCards([makeCard('1', 'Forest')]);
       });
       const onResult = server.tapForMana.mock.calls[0][3] as Parameters<ServerManaCommands['tapForMana']>[3];
       act(() => onResult({
@@ -1176,20 +1181,12 @@ describe('useLandTapMana', () => {
       act(() => result.current.chooseManaColor('U'));
 
       expect(server.tapForMana).toHaveBeenLastCalledWith(
-        128, 0, ['U'], expect.any(Function), undefined, 'add-ability:6:2',
+        1, 0, ['U'], expect.any(Function), undefined, 'add-ability:6:2',
       );
     });
 
-    it('keeps the old call for a card the server did not list', () => {
-      const server = makeServer();
-      const { result } = renderHook(() => useLandTapMana({
-        isSelf: true,
-        manaCounters: MANA_COUNTERS,
-        counterCommands: makeCounterCommands(),
-        landManaContext: { cardMetaByName, ownBattlefield: [] },
-        serverMana: server,
-        serverManaSources,
-      }));
+    it('keeps the old call for a card with no granted ability key', () => {
+      const { server, result } = setupGranted();
       act(() => {
         result.current.onTapCards([makeCard('1', 'Forest')]);
       });

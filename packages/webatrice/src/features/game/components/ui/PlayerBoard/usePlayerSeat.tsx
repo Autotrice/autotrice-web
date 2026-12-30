@@ -35,9 +35,11 @@ import { usePileMenus } from '../ZoneStack/usePileMenus';
 import type {
   ArrowTarget,
   BattlefieldCardViewModel,
+  CommanderCounterViewModel,
   PlayerBoardCommands,
   PlayerBoardModel,
   PlayerCardViewModel,
+  PlayerNamedCounterViewModel,
 } from './playerBoard.types';
 import { useBattlefieldCardOps } from './useBattlefieldCardOps';
 import { useHandCardOps } from './useHandCardOps';
@@ -57,7 +59,6 @@ import { deriveCommanderColorIdentity, type LandManaContext } from '../SeatCard/
 import { useClientRuleGate } from '../SeatCard/clientCardRules';
 import { supportsCardSupportQuery } from '../../CardPreviewPane/CardSupportBadge';
 import { useCardSupportQuery } from '../GameBoardCell/useCardSupportCommands';
-import { useServerManaSources } from './useServerManaSources';
 import { resolveLandRampSpellSpec } from '../SeatCard/landSearchRules';
 import { useLandTapMana, type ServerManaCommands } from './useLandTapMana';
 import { useGameId } from '../GameIdContext';
@@ -75,6 +76,8 @@ import { useRadialGestureContext, useRegisterRadialSource } from '../RadialMenu/
 import type { RadialCardRef, RadialSource } from '../RadialMenu/activation/radialSources';
 
 const NO_CARD_IDS: readonly number[] = [];
+const EMPTY_COMMANDER_COUNTERS: readonly CommanderCounterViewModel[] = [];
+const EMPTY_NAMED_COUNTERS: readonly PlayerNamedCounterViewModel[] = [];
 
 export type PlayerSeatProps = {
   model: PlayerBoardModel;
@@ -121,8 +124,8 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
       zones.library.revealedCards, zones.sideboard.revealedCards, zones.customZones, opponentBattlefieldCards],
   );
   const manaCounters = counters.mana;
-  const commanderCounters = counters.commander ?? [];
-  const namedCounters = counters.named ?? [];
+  const commanderCounters = counters.commander ?? EMPTY_COMMANDER_COUNTERS;
+  const namedCounters = counters.named ?? EMPTY_NAMED_COUNTERS;
   const { alwaysRevealTopCard, alwaysLookAtTopCard, topCard: deckTopCard } = zones.library;
   const lifeCounter = counters.life;
   const lifeControl = useMemo(() => lifeCounter && {
@@ -207,7 +210,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
   );
   const canQueryCardSupport = supportsCardSupportQuery(rulesCapabilities);
   // One gate for name-keyed client rules: quiet when automation is off or the server covers the card.
-  useClientRuleGate(gameId, automateCardEffects, queryCardSupport, canQueryCardSupport);
+  useClientRuleGate(gameId, automateCardEffects, queryCardSupport, canQueryCardSupport, isSelf);
   const onTapAbilityFailed = useCallback(
     (cardName: string) => {
       pushToast(t('CardMenu.activateFailed', { card: cardName }), {
@@ -233,12 +236,6 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     activateAbilityCommands,
     onActivateFailed: onTapAbilityFailed,
   });
-  const serverManaSources = useServerManaSources(
-    gameId,
-    isSelf && automateCardEffects && !readOnly && canQueryCardSupport,
-    queryCardSupport,
-    landManaContext,
-  );
   const manaStepKey = useAppSelector((state) => {
     const game = gameId != null ? games.Selectors.getGame(state, gameId) : undefined;
     return `${game?.turnNumber ?? ''}:${game?.activePlayerId ?? ''}:${game?.activePhase ?? ''}`;
@@ -276,21 +273,23 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     landManaContext,
     onSay,
     serverMana,
-    serverManaSources,
     stepKey: manaStepKey,
     battlefield: zones.battlefield.cards,
   });
   const { showCardInfo } = useCardPreviewActions();
-  const relatedViewItemsFor = (cardName: string): ContextMenuItem[] =>
-    buildRelatedViewItems(
-      t,
-      cardMetaByName.get(cardName)?.related ?? [],
-      (name, ref) => (ref ? resolveTokenMeta(tokenMetaByName, ref)?.found : tokenMetaByName.get(name)?.found) ?? false,
-      (ref) => {
-        showCardInfo({ name: ref.name, scryfallId: ref.scryfallId });
-        closeSeatCardMenu();
-      },
-    );
+  const relatedViewItemsFor = useCallback(
+    (cardName: string): ContextMenuItem[] =>
+      buildRelatedViewItems(
+        t,
+        cardMetaByName.get(cardName)?.related ?? [],
+        (name, ref) => (ref ? resolveTokenMeta(tokenMetaByName, ref)?.found : tokenMetaByName.get(name)?.found) ?? false,
+        (ref) => {
+          showCardInfo({ name: ref.name, scryfallId: ref.scryfallId });
+          closeSeatCardMenu();
+        },
+      ),
+    [t, cardMetaByName, tokenMetaByName, showCardInfo, closeSeatCardMenu],
+  );
 
   const deckCount = zones.library.cardCount ?? 0;
 
@@ -307,12 +306,15 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     enabled: useBoardAnimations(),
   });
 
-  const draw = (n: number) => {
-    // Server pops N off the top of the deck and broadcasts
-    // Event_DrawCards; Redux updates hand + deck.cardCount from the
-    // event, and the draw beacon starts the library→hand flights.
-    zoneCommands.draw(n);
-  };
+  const draw = useCallback(
+    (n: number) => {
+      // Server pops N off the top of the deck and broadcasts
+      // Event_DrawCards; Redux updates hand + deck.cardCount from the
+      // event, and the draw beacon starts the library→hand flights.
+      zoneCommands.draw(n);
+    },
+    [zoneCommands],
+  );
 
   const graveyardRef = useRef<HTMLDivElement>(null);
   const exileRef = useRef<HTMLDivElement>(null);
@@ -563,7 +565,10 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     describeCard,
     moveCards: zoneCommands.moveCards,
   });
-  const openMoveTopUntilDialog = () => openMoveTopUntil({ onSubmit: startMoveTopUntil });
+  const openMoveTopUntilDialog = useCallback(
+    () => openMoveTopUntil({ onSubmit: startMoveTopUntil }),
+    [openMoveTopUntil, startMoveTopUntil],
+  );
 
   const {
     graveMenuItemsSelf,
@@ -742,7 +747,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
   });
   toggleTappedRef.current = toggleTapped;
 
-  const activateCard = (
+  const activateCardImpl = (
     zone: SeatSelectionZone,
     card: PlayerCardViewModel & { ownerPlayerId?: number },
     element: HTMLElement,
@@ -758,8 +763,21 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     }
     onCardActivate(zone, card);
   };
-  const openCardMenuAt = (zone: SeatSelectionZone, card: BoardCardRef, rect: DOMRect) =>
-    openSeatCardMenu({ kind: zone, playerId: menuOwnerId, cardId: boardCardKey(card, playerId), x: rect.left, y: rect.bottom });
+  const activateCardRef = useRef(activateCardImpl);
+  activateCardRef.current = activateCardImpl;
+  const activateCard = useCallback(
+    (
+      zone: SeatSelectionZone,
+      card: PlayerCardViewModel & { ownerPlayerId?: number },
+      element: HTMLElement,
+    ) => activateCardRef.current(zone, card, element),
+    [],
+  );
+  const openCardMenuAt = useCallback(
+    (zone: SeatSelectionZone, card: BoardCardRef, rect: DOMRect) =>
+      openSeatCardMenu({ kind: zone, playerId: menuOwnerId, cardId: boardCardKey(card, playerId), x: rect.left, y: rect.bottom }),
+    [openSeatCardMenu, menuOwnerId, playerId],
+  );
 
   const {
     startPileDrag,
@@ -795,15 +813,24 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
   });
 
   const requestKeyboardMove = useKeyboardMove();
-  const moveWithKeyboard = (zone: SeatSelectionZone, card: PlayerCardViewModel & { ownerPlayerId?: number }) => {
+  const moveWithKeyboardImpl = (zone: SeatSelectionZone, card: PlayerCardViewModel & { ownerPlayerId?: number }) => {
     const zoneCards = zone === 'battlefield' ? battlefieldDisplayList : zone === 'hand' ? handDisplayList : stackDisplayList;
     const source = keyboardMoveSource(card, zone, zoneCards);
     if (source && requestKeyboardMove) {
       requestKeyboardMove({ source, name: card.name });
     }
   };
+  const moveWithKeyboardRef = useRef(moveWithKeyboardImpl);
+  moveWithKeyboardRef.current = moveWithKeyboardImpl;
+  const moveWithKeyboard = useCallback(
+    (zone: SeatSelectionZone, card: PlayerCardViewModel & { ownerPlayerId?: number }) =>
+      moveWithKeyboardRef.current(zone, card),
+    [],
+  );
 
-  return {
+  const canAct = model.permissions.canAct;
+
+  return useMemo(() => ({
     moveWithKeyboard,
     CARD_H_PX,
     CARD_W_PX,
@@ -824,7 +851,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     battlefieldMenuItems,
     bottomLibraryItems,
     boxRef,
-    canAct: model.permissions.canAct,
+    canAct,
     cardCommands,
     cardContextMenu,
     cardMetaByName,
@@ -944,7 +971,146 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     zoneCommands,
     zoneViewCardMenu,
     zones,
-  };
+  }), [
+    moveWithKeyboard,
+    CARD_H_PX,
+    CARD_W_PX,
+    DRAW_ANIMATION_MS,
+    alwaysLookAtTopCard,
+    alwaysRevealTopCard,
+    attachExtraSourceIds,
+    activateCard,
+    attachPending,
+    attachPicking,
+    activeManaChoice,
+    activeTapAbilityChoice,
+    chooseTapAbility,
+    dismissAllTapAbilityChoices,
+    dismissTapAbilityChoice,
+    pendingTapAbilityChoiceCount,
+    battlefieldDisplayList,
+    battlefieldMenuItems,
+    bottomLibraryItems,
+    canAct,
+    cardCommands,
+    cardContextMenu,
+    cardMetaByName,
+    cardOps,
+    chooseManaColor,
+    chooseManaColorForAll,
+    tapsForManaOnServer,
+    unpickManaColor,
+    chooseManaX,
+    chooseSacrifice,
+    chooseSpend,
+    closeSeatCardMenu,
+    commanderCounters,
+    counterCommands,
+    deckCards,
+    deckCount,
+    deckTopCard,
+    dismissAllManaChoices,
+    dismissManaChoice,
+    displayedDeckCount,
+    displayedExileCount,
+    displayedGraveyardCount,
+    draw,
+    exileDisplayList,
+    exileMenuItemsOpponent,
+    exileMenuItemsSelf,
+    exileZoneRef,
+    flights,
+    flipHandCardBacks,
+    gameSelection,
+    graveDisplayList,
+    graveMenuItemsOpponent,
+    graveMenuItemsSelf,
+    graveyardZoneRef,
+    handCardMenu,
+    handCount,
+    handDisplayList,
+    handMenuItems,
+    handOps,
+    handOnTop,
+    handPileOptions,
+    handPlacement,
+    handSize,
+    handZoneRef,
+    horizontalHand,
+    isActive,
+    isDragging,
+    isSelf,
+    landManaContext,
+    landSearch,
+    lastServerMana,
+    lastToken,
+    saga,
+    libraryMenuItems,
+    libraryZoneRef,
+    life,
+    lifeControl,
+    manaCounters,
+    manaPoolNotes,
+    marquee,
+    menuOwnerId,
+    name,
+    namedCounters,
+    onCardDoubleClick,
+    onOpenDeckInEditor,
+    onPointerDownBox,
+    openAnnotationPrompt,
+    openCardCounterPrompt,
+    openAddCountersPrompt,
+    openCardMenuAt,
+    openCountPrompt,
+    openCounterPrompt,
+    openCreateTokenDialog,
+    openDrawCardsPrompt,
+    openLifePrompt,
+    openMoveTopUntilDialog,
+    openMoveXFromTopPrompt,
+    openPTPrompt,
+    openRevealTopCardsPrompt,
+    openSeatCardMenu,
+    openTokenCountPrompt,
+    openViewLibraryCountPrompt,
+    openZoneView,
+    opponentBattlefieldMenuItems,
+    pendingManaChoiceCount,
+    pileCardMenu,
+    playerId,
+    relatedViewItemsFor,
+    resolveFaceImageUri,
+    tokenArtFor,
+    revealHandItems,
+    revealTargets,
+    seat,
+    seatDrag,
+    seatGrid,
+    seatId,
+    seatPending,
+    selection,
+    setCardMetaByName,
+    setLife,
+    setSelection,
+    menuShortcut,
+    sortHandItems,
+    stackCardMenu,
+    stackDisplayList,
+    stackPileOptions,
+    stackZoneRef,
+    startAttach,
+    startDrawArrow,
+    startPileDrag,
+    startSeatCardDrag,
+    targetCommands,
+    tokenMetaByName,
+    topLibraryItems,
+    undoServerMana,
+    zoneCommands,
+    zoneViewCardMenu,
+    zones,
+  ]);
 }
 
 export type PlayerSeat = ReturnType<typeof usePlayerSeat>;

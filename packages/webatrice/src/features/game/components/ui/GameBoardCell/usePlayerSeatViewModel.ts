@@ -34,6 +34,7 @@ import type {
 
 const EMPTY_CARDS: PlayerCardViewModel[] = [];
 const EMPTY_BATTLEFIELD_CARDS: BattlefieldCardViewModel[] = [];
+const EMPTY_OPPONENT_CARDS: OpponentBoardCardRef[] = [];
 const EMPTY_DECK: SeatDeckCard[] = [];
 
 type ZoneCards = {
@@ -94,8 +95,10 @@ function opponentBattlefieldCardsOf(
       const card = table.byId[id];
       if (card?.name) {
         cards.push({
+          id: String(id),
           name: card.name,
           ownerPlayerId,
+          activeFace: card.activeFace && !card.faceDown ? card.activeFace : undefined,
           annotation: card.annotation || undefined,
           faceDown: card.faceDown || undefined,
         });
@@ -103,6 +106,49 @@ function opponentBattlefieldCardsOf(
     }
   }
   return cards;
+}
+
+function createOpponentBattlefieldCardsSelector(playerId: number) {
+  let lastOwnerIds: number[] | undefined;
+  let lastTables: (ZoneCards | undefined)[] | undefined;
+  let lastResult: OpponentBoardCardRef[] = EMPTY_OPPONENT_CARDS;
+  const memoized = lruMemoize(
+    (players: Record<number, PlayerEntry> | undefined) => opponentBattlefieldCardsOf(playerId, players),
+    {
+      resultEqualityCheck: (a, b) => a.length === b.length
+        && a.every((entry, i) =>
+          entry.id === b[i].id
+          && entry.ownerPlayerId === b[i].ownerPlayerId
+          && entry.name === b[i].name
+          && entry.activeFace === b[i].activeFace
+          && entry.annotation === b[i].annotation
+          && entry.faceDown === b[i].faceDown),
+    },
+  );
+  return (players: Record<number, PlayerEntry> | undefined): readonly OpponentBoardCardRef[] => {
+    const ownerIds: number[] = [];
+    const tables: (ZoneCards | undefined)[] = [];
+    for (const [ownerIdStr, otherPlayer] of Object.entries(players ?? {})) {
+      const ownerPlayerId = Number(ownerIdStr);
+      if (ownerPlayerId === playerId) {
+        continue;
+      }
+      ownerIds.push(ownerPlayerId);
+      tables.push(otherPlayer.zones[ZoneName.TABLE]);
+    }
+    if (
+      lastOwnerIds
+      && lastTables
+      && ownerIds.length === lastOwnerIds.length
+      && ownerIds.every((id, i) => id === lastOwnerIds![i] && tables[i] === lastTables![i])
+    ) {
+      return lastResult;
+    }
+    lastOwnerIds = ownerIds;
+    lastTables = tables;
+    lastResult = memoized(players);
+    return lastResult;
+  };
 }
 
 function foreignCardsOf(
@@ -474,11 +520,10 @@ export function usePlayerSeatViewModel(cell: BoardCell, totalPlayers: number): P
     gameId != null ? games.Selectors.getPlayers(state, gameId) : undefined,
     playerNamesById,
   ));
-  const selectOpponentBattlefieldCards = useMemo(() => lruMemoize(
-    (players: Record<number, PlayerEntry> | undefined) => opponentBattlefieldCardsOf(playerId, players),
-    { resultEqualityCheck: (a, b) => a.length === b.length
-      && a.every((entry, i) => entry.name === b[i].name && entry.annotation === b[i].annotation && entry.faceDown === b[i].faceDown) },
-  ), [playerId]);
+  const selectOpponentBattlefieldCards = useMemo(
+    () => createOpponentBattlefieldCardsSelector(playerId),
+    [playerId],
+  );
   const opponentBattlefieldCards = useAppSelector((state) => selectOpponentBattlefieldCards(
     gameId != null ? games.Selectors.getPlayers(state, gameId) : undefined,
   ));

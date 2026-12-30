@@ -1,4 +1,4 @@
-import type { Dispatch, SetStateAction } from 'react';
+import { useCallback, useRef, type Dispatch, type SetStateAction } from 'react';
 import { ZoneName } from '@autotrice/sockatrice';
 import { useMountedRef, usePreference } from '@app/hooks';
 import { lookupCard } from '@app/services';
@@ -174,6 +174,34 @@ export function useSeatClickToPlay({
     }
   };
 
+  const onCardActivateImpl = (zone: ClickToPlayZone, card: PlayerCardViewModel) => {
+    void clickToPlay(zone, card, NO_MODIFIERS, selection);
+  };
+  const onCardActivateRef = useRef(onCardActivateImpl);
+  onCardActivateRef.current = onCardActivateImpl;
+  const onCardActivate = useCallback(
+    (zone: ClickToPlayZone, card: PlayerCardViewModel) => onCardActivateRef.current(zone, card),
+    [],
+  );
+
+  const onCardDoubleClickImpl = (zone: ClickToPlayZone, card: PlayerCardViewModel, e: ClickModifiers) => {
+    if (!doubleClickToPlay) {
+      return;
+    }
+    // Left-click radial mode: a card with mana options is tapped through its menu, so a double-click never taps it.
+    const point = zone === 'battlefield' && !hasClickModifier(e) ? clickPoint(e) : null;
+    if (point && radial?.claimCardDoubleClick(point)) {
+      return;
+    }
+    void clickToPlay(zone, card, e, selection);
+  };
+  const onCardDoubleClickRef = useRef(onCardDoubleClickImpl);
+  onCardDoubleClickRef.current = onCardDoubleClickImpl;
+  const onCardDoubleClick = useCallback(
+    (zone: ClickToPlayZone, card: PlayerCardViewModel, e: ClickModifiers) => onCardDoubleClickRef.current(zone, card, e),
+    [],
+  );
+
   return {
     doubleClickToPlay,
     /** A plain click's tap or untap of a battlefield card (and the selection with it), with no radial menu involved. */
@@ -182,20 +210,8 @@ export function useSeatClickToPlay({
         toggleTapped(card, selection);
       }
     },
-    onCardActivate: (zone: ClickToPlayZone, card: PlayerCardViewModel) => {
-      void clickToPlay(zone, card, NO_MODIFIERS, selection);
-    },
-    onCardDoubleClick: (zone: ClickToPlayZone, card: PlayerCardViewModel, e: ClickModifiers) => {
-      if (!doubleClickToPlay) {
-        return;
-      }
-      // Left-click radial mode: a card with mana options is tapped through its menu, so a double-click never taps it.
-      const point = zone === 'battlefield' && !hasClickModifier(e) ? clickPoint(e) : null;
-      if (point && radial?.claimCardDoubleClick(point)) {
-        return;
-      }
-      void clickToPlay(zone, card, e, selection);
-    },
+    onCardActivate,
+    onCardDoubleClick,
     onCardClick: (
       zone: ClickToPlayZone,
       card: PlayerCardViewModel,
