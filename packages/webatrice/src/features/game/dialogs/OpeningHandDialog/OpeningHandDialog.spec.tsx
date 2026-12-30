@@ -184,21 +184,44 @@ describe('OpeningHandDialog', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('closes on Escape like Keep', () => {
+  it('closes on Escape', () => {
     renderDialog();
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it.each([
-    ['Keep', () => fireEvent.click(screen.getByRole('button', { name: 'Keep hand' }))],
-    ['closing it', () => fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })],
-  ])('tells the server once that the hand is kept, by %s', (_case, keep) => {
+  it('tells the server once that the hand is kept, by Keep', () => {
     const { game } = renderDialog({ serverKept: false });
     expect(game.keepHand).not.toHaveBeenCalled();
-    keep();
+    fireEvent.click(screen.getByRole('button', { name: 'Keep hand' }));
     expect(game.keepHand).toHaveBeenCalledTimes(1);
     expect(game.keepHand).toHaveBeenCalledWith(1, expect.anything());
+  });
+
+  it.each([
+    ['Escape', () => fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })],
+    ['the close button', () => fireEvent.click(screen.getByRole('button', { name: 'Common.action.close' }))],
+    ['a click beside it', () => {
+      fireEvent.click(document.querySelector('[data-dialog-backdrop]')!);
+    }],
+  ])('decides nothing when it is closed by %s', (_case, close) => {
+    const { game } = renderDialog({ serverKept: false });
+    close();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(game.keepHand).not.toHaveBeenCalled();
+  });
+
+  it('stays closed for a kept seat after switching seats, also when the server does not say who kept', () => {
+    const { store } = renderDialog({ otherHand: [makeCard({ id: 200, name: 'Swamp' })] });
+    fireEvent.click(screen.getByRole('button', { name: 'Keep hand' }));
+    act(() => {
+      store.dispatch(games.Actions.actingPlayerChanged({ gameId: 1, playerId: 2 }));
+    });
+    expect(screen.getByRole('dialog', { name: 'Opening hand' })).toBeInTheDocument();
+    act(() => {
+      store.dispatch(games.Actions.actingPlayerChanged({ gameId: 1, playerId: undefined }));
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('shows no error when an older server does not know the keep, but reports another refusal', () => {
