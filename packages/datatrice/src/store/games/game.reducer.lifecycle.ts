@@ -53,16 +53,28 @@ const RESUME_CLEARED_FIELDS = [
   'digReveal',
   'combatRefusal',
   'rollOff',
-  'rewindRequest',
-  'rewindApproval',
   'rewindOutcome',
 ] as const satisfies readonly (keyof Enriched.GameEntry)[];
+
+// The server keeps a rewind vote open while a player is disconnected (only leaving ends it) and sends the request
+// and the approval prompt once, so a resume keeps them until the request's own timeout has passed. A vote that ended
+// while we were away only shows until then; answering it gets an error from the server.
+function clearExpiredRewind(game: Enriched.GameEntry, now: number): void {
+  const request = game.rewindRequest;
+  const open = request !== undefined && now - request.timeReceived < request.timeoutSeconds * 1000;
+  if (!open) {
+    delete game.rewindRequest;
+  }
+  if (!open || game.rewindApproval?.requestId !== request.requestId) {
+    delete game.rewindApproval;
+  }
+}
 
 export const lifecycleReducers = {
   clearStore: ((state) => retainReplayGames(state)) as CaseReducer<GamesState>,
 
-  gameJoined: ((state, action) => {
-    const { data } = action.payload;
+  gameJoined: withEventTime(((state, action) => {
+    const { data, timeReceived } = action.payload;
     const gameInfo = data.gameInfo;
     if (!gameInfo) {
       return;
@@ -85,6 +97,7 @@ export const lifecycleReducers = {
       for (const key of RESUME_CLEARED_FIELDS) {
         delete existing[key];
       }
+      clearExpiredRewind(existing, timeReceived);
       return;
     }
     state.games[gameInfo.gameId] = {
@@ -104,7 +117,7 @@ export const lifecycleReducers = {
       messages: [],
     };
     state.pings[gameInfo.gameId] = {};
-  }) as CaseReducer<GamesState, PayloadAction<{ data: Event_GameJoined }>>,
+  }) as CaseReducer<GamesState, PayloadAction<{ data: Event_GameJoined } & EventTime>>),
 
   gameLeft: ((state, action) => {
     delete state.games[action.payload.gameId];

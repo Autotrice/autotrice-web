@@ -119,6 +119,33 @@ describe('gameJoined', () => {
     expect(synced.games[1].seatOrder).toEqual([4]);
   });
 
+  // A rewind vote opened at t=1000 that times out after 60 s, as the server sends it to an asked player.
+  const openVote = (requesterPlayerId: number) => ({
+    rewindRequest: {
+      requestId: 3,
+      requesterPlayerId,
+      targetRecordId: 12,
+      targetLabel: 'Cast Shock',
+      approverPlayerIds: [2],
+      timeoutSeconds: 60,
+      timeReceived: 1000,
+    },
+  });
+  const askedOf = (requestId: number) => ({
+    rewindApproval: {
+      requestId,
+      requesterPlayerId: 4,
+      targetRecordId: 12,
+      targetLabel: 'Cast Shock',
+      actionCount: 1,
+      timeReceived: 1000,
+    },
+  });
+  const resumeAt = (state: GamesState, timeReceived: number) => gamesReducer(state, Actions.gameJoined({
+    data: joinEvent({ gameInfo: makeGameInfo({ gameId: 1, started: true }), resuming: true, playerId: 2 }),
+    timeReceived,
+  }));
+
   it('a resuming join drops the live-only notices the full state does not carry (web#852)', () => {
     const live = {
       resolveRefusals: { 5: { cardId: 5 } },
@@ -126,19 +153,46 @@ describe('gameJoined', () => {
       digReveal: { cards: [] },
       combatRefusal: { reason: 'x' },
       rollOff: { rolls: [] },
-      rewindRequest: { requesterId: 2 },
-      rewindApproval: { requesterId: 2 },
+      ...openVote(4),
+      ...askedOf(3),
       rewindOutcome: { approved: true },
     } as unknown as Partial<GamesState['games'][number]>;
     const state = makeState({ games: { 1: makeGameEntry({ started: true, ...live }) } });
 
-    const resumed = gamesReducer(state, Actions.gameJoined({
-      data: joinEvent({ gameInfo: makeGameInfo({ gameId: 1, started: true }), resuming: true, playerId: 2 }),
-    }));
+    // The vote's 60 s are up: the server has ended it by now.
+    const resumed = resumeAt(state, 61_000);
 
     for (const key of Object.keys(live)) {
       expect(resumed.games[1], key).not.toHaveProperty(key);
     }
+  });
+
+  it('a resuming join keeps the approval prompt of a vote that is still open (web#852)', () => {
+    const state = makeState({ games: { 1: makeGameEntry({ started: true, ...openVote(4), ...askedOf(3) }) } });
+
+    // Back 5 s later: the server still waits for this player's answer and does not ask again.
+    const resumed = resumeAt(state, 6000);
+
+    expect(resumed.games[1].rewindRequest?.requestId).toBe(3);
+    expect(resumed.games[1].rewindApproval?.requestId).toBe(3);
+  });
+
+  it('a resuming join keeps the requester\'s waiting request while the vote is open (web#852)', () => {
+    const state = makeState({ games: { 1: makeGameEntry({ started: true, ...openVote(2) }) } });
+
+    const resumed = resumeAt(state, 60_999);
+
+    expect(resumed.games[1].rewindRequest?.requesterPlayerId).toBe(2);
+    expect(resumed.games[1]).not.toHaveProperty('rewindApproval');
+  });
+
+  it('a resuming join drops an approval prompt that belongs to no open request (web#852)', () => {
+    const state = makeState({ games: { 1: makeGameEntry({ started: true, ...openVote(4), ...askedOf(2) }) } });
+
+    const resumed = resumeAt(state, 6000);
+
+    expect(resumed.games[1].rewindRequest?.requestId).toBe(3);
+    expect(resumed.games[1]).not.toHaveProperty('rewindApproval');
   });
 
   it('a non-resuming join replaces an existing entry', () => {
