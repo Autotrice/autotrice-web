@@ -1085,16 +1085,12 @@ describe('useLandTapMana', () => {
         expect(result.current.activeManaChoice).toBeNull();
       });
 
-      it('takes the free ability on a tap that names none, even when the pool could pay the other', () => {
-        const { result, server, answer } = setupFilter();
+      it('names the free ability on the Tap option, so the pool never pays for the other', () => {
+        const { result, server } = setupFilter();
         act(() => {
           result.current.onTapCards([prairie]);
         });
-        answer({
-          status: 'needsChoice', abilityIndex: 0, options: ['C', 'R', 'W'], amount: 1,
-          detailedOptions: [detail(0, 'C', 1), detail(1, 'R', 2), detail(1, 'W', 2)],
-        });
-        expect(server.tapForMana).toHaveBeenLastCalledWith(60, 0, ['C'], expect.any(Function));
+        expect(server.tapForMana).toHaveBeenCalledExactlyOnceWith(60, 0, undefined, expect.any(Function));
         expect(result.current.activeManaChoice).toBeNull();
       });
 
@@ -1118,6 +1114,8 @@ describe('useLandTapMana', () => {
       const cairns = makeCard('72', 'Graven Cairns');
       const urborg = makeCard('73', 'Urborg, Tomb of Yawgmoth');
       const lantern = makeCard('74', 'Chromatic Lantern');
+      const pyramid = makeCard('75', 'Pyramid of the Pantheon');
+      const beacon = makeCard('76', 'Interplanar Beacon');
       const metas = new Map<string, SeatCardMeta>([
         ['Cabal Coffers', { typeLine: 'Land', text: '{2}, {T}: Add {B} for each Swamp you control.' }],
         ['Shimmering Grotto', { typeLine: 'Land', text: '{T}: Add {C}.\n{1}, {T}: Add one mana of any color.' }],
@@ -1125,6 +1123,12 @@ describe('useLandTapMana', () => {
         ['Urborg, Tomb of Yawgmoth', {
           typeLine: 'Legendary Land', text: 'Each land is a Swamp in addition to its other land types.',
         }],
+        ['Pyramid of the Pantheon', {
+          typeLine: 'Artifact',
+          text: '{2}, {T}: Add one mana of any color. Put a brick counter on this artifact.\n'
+            + '{T}: Add three mana of any one color. Activate only if there are three or more brick counters on this artifact.',
+        }],
+        ['Interplanar Beacon', { typeLine: 'Land', text: '{T}: Add {C}.\n{1}, {T}: Add two mana of different colors.' }],
         ['Chromatic Lantern', {
           typeLine: 'Artifact', text: 'Lands you control have "{T}: Add one mana of any color."\n{T}: Add one mana of any color.',
         }],
@@ -1136,6 +1140,7 @@ describe('useLandTapMana', () => {
 
       function setup(ownBattlefield: BattlefieldCardViewModel[]) {
         const server = makeServer();
+        const onManaNotOffered = vi.fn();
         const counterCommands = makeCounterCommands();
         const { result } = renderHook(() => useLandTapMana({
           isSelf: true,
@@ -1144,11 +1149,12 @@ describe('useLandTapMana', () => {
           landManaContext: { cardMetaByName: metas, ownBattlefield },
           serverMana: server,
           listsAbilities: true,
+          onManaNotOffered,
         }));
         const answer = (value: Parameters<Parameters<ServerManaCommands['tapForMana']>[3]>[0]) => act(() => {
           (server.tapForMana.mock.lastCall![3] as Parameters<ServerManaCommands['tapForMana']>[3])(value);
         });
-        return { result, server, counterCommands, answer };
+        return { result, server, counterCommands, onManaNotOffered, answer };
       }
 
       // The pool is the server's to read: with {2} floating it could take Coffers' own ability on a tap that names none,
@@ -1222,8 +1228,8 @@ describe('useLandTapMana', () => {
         expect(server.tapForMana).toHaveBeenLastCalledWith(72, 2, ['R'], expect.any(Function), undefined, 'G:1:74:Mana');
       });
 
-      it('taps by hand for a granted color the server names only for the paid ability', () => {
-        const { result, server, counterCommands, answer } = setup([grotto, lantern]);
+      it('taps and adds nothing when the server offers the picked mana only from the paid ability', () => {
+        const { result, server, counterCommands, onManaNotOffered, answer } = setup([grotto, lantern]);
         const options = ['C', 'W', 'U', 'B', 'R', 'G'];
         const both = {
           status: 'needsChoice' as const, abilityIndex: 0, options, amount: 1,
@@ -1234,14 +1240,75 @@ describe('useLandTapMana', () => {
         });
         answer(both);
         expect(server.tapForMana).toHaveBeenCalledTimes(1);
-        expect(server.tapByHand).toHaveBeenCalledExactlyOnceWith([71]);
-        expect(counterCommands.increment).toHaveBeenCalledExactlyOnceWith(MANA_COUNTERS.R!.id, 1);
-        // {C} is the land's own free ability, which the server does name.
+        expect(onManaNotOffered).toHaveBeenCalledExactlyOnceWith('Shimmering Grotto');
+        expect(result.current.activeManaChoice).toBeNull();
+        // The Tap option asks, with only what the server offers for free.
+        act(() => {
+          result.current.onTapCards([grotto]);
+        });
+        answer(both);
+        expect(result.current.activeManaChoice?.options).toEqual(['C']);
+        expect(server.tapByHand).not.toHaveBeenCalled();
+        expect(counterCommands.increment).not.toHaveBeenCalled();
+        // {C} is the land's own free ability, named at once.
         act(() => {
           result.current.tapForPick(grotto, { color: 'C', entryIndex: 0 });
         });
-        answer(both);
-        expect(server.tapForMana).toHaveBeenLastCalledWith(71, 0, ['C'], expect.any(Function));
+        expect(server.tapForMana).toHaveBeenLastCalledWith(71, 0, undefined, expect.any(Function));
+      });
+
+      it('leaves a cost question about the paid ability unasked when a free pick was made', () => {
+        const { result, server, onManaNotOffered, answer } = setup([grotto, lantern]);
+        act(() => {
+          result.current.tapForPick(grotto, { color: 'R', entryIndex: 0 });
+        });
+        answer({ status: 'needsChoice', abilityIndex: 1, options: [], amount: 1, spendOptions: ['U', 'B'] });
+        expect(onManaNotOffered).toHaveBeenCalledTimes(1);
+        expect(result.current.activeManaChoice).toBeNull();
+        expect(server.tapByHand).not.toHaveBeenCalled();
+      });
+
+      it.each(['a color', 'the Tap option'])('adds nothing for Pyramid of the Pantheon without its counters, from %s', (from) => {
+        const { result, server, counterCommands, answer } = setup([pyramid]);
+        act(() => {
+          if (from === 'a color') {
+            result.current.tapForPick(pyramid, { color: 'W', entryIndex: 0 });
+          } else {
+            result.current.onTapCards([pyramid]);
+          }
+        });
+        expect(server.tapForMana).toHaveBeenCalledExactlyOnceWith(75, 1, undefined, expect.any(Function));
+        answer({ status: 'refused', reason: 'its condition is not met' });
+        expect(server.tapForMana).toHaveBeenCalledTimes(1);
+        expect(server.tapByHand).not.toHaveBeenCalled();
+        expect(counterCommands.increment).not.toHaveBeenCalled();
+      });
+
+      it('adds the three mana of Pyramid of the Pantheon through the server once it has the counters', () => {
+        const { result, server, answer } = setup([pyramid]);
+        act(() => {
+          result.current.tapForPick(pyramid, { color: 'W', entryIndex: 0 });
+        });
+        const options = ['W', 'U', 'B', 'R', 'G'];
+        answer({
+          status: 'needsChoice', abilityIndex: 1, options, amount: 3, detailedOptions: options.map((mana) => detail(1, mana, 3)),
+        });
+        expect(server.tapForMana).toHaveBeenLastCalledWith(75, 1, ['W'], expect.any(Function));
+      });
+
+      it('asks Interplanar Beacon for two different colors', () => {
+        const { result, server, answer } = setup([beacon]);
+        act(() => {
+          result.current.tapServerMana(beacon, 'A:1');
+        });
+        const options = ['W', 'U', 'B', 'R', 'G'];
+        answer({
+          status: 'needsChoice', abilityIndex: 1, options, amount: 2, detailedOptions: options.map((mana) => detail(1, mana, 2)),
+        });
+        act(() => result.current.chooseManaColor('U'));
+        expect(result.current.activeManaChoice?.options).toEqual(['W', 'B', 'R', 'G']);
+        act(() => result.current.chooseManaColor('R'));
+        expect(server.tapForMana).toHaveBeenLastCalledWith(76, 1, ['U', 'R'], expect.any(Function), undefined, 'A:1');
       });
     });
 

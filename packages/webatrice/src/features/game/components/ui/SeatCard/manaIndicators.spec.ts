@@ -9,7 +9,8 @@ import {
   landManaIndicatorsEqual,
   makesColorForFree,
   manaMaySplit,
-  basicLandTypeFor,
+  freeManaAbilityFor,
+  manaMustDiffer,
   metaWithoutPaidMana,
   paidManaPositions,
   parseChosenColorAnnotation,
@@ -1055,6 +1056,10 @@ describe('abilities that cost mana, apart from the free ones (#872)', () => {
     ['Cascading Cataracts', card('Indestructible\n{T}: Add {C}.\n{5}, {T}: Add five mana in any combination of colors.'), ['C']],
     ['Phyrexian Cost', card('{T}: Add {R}.\n{G/P}, {T}: Add {G}{G}.'), ['R']],
     ['Paid Rock', card('{T}: Add {C}.\n{1}, {T}: Add one mana of any color.', 'Artifact'), ['C']],
+    ['Heap Gate', card(
+      '{T}: Add {C}.\n{1}, {T}: Add one mana of any color.\n{1}, {T}, Tap an untapped Gate you control: Create a Treasure token. '
+      + '(It\'s an artifact with "{T}, Sacrifice this token: Add one mana of any color.")',
+    ), ['C']],
     ['Two Paid', card('{1}, {T}: Add {C}{C}.\n{2}, {T}: Add {R}{R}{R}.', 'Artifact'), []],
   ])('leaves %s the mana it makes without paying', (name, meta, colors) => {
     expect(freeColors(name, meta)).toEqual(colors);
@@ -1077,7 +1082,7 @@ describe('abilities that cost mana, apart from the free ones (#872)', () => {
     expect(freeColors('Cabal Coffers', coffers, ctx)).toEqual(['B']);
   });
 
-  it('knows which basic land type gives a color, and where the paid abilities stand', () => {
+  it('names the ability that makes a color for free, and knows where the paid abilities stand', () => {
     const coffers = card('{2}, {T}: Add {B} for each Swamp you control.');
     const urborg = card('Each land is a Swamp in addition to its other land types.', 'Legendary Land');
     const growth = card('Enchant land\nEnchanted land is a Forest in addition to its other types.', 'Enchantment — Aura');
@@ -1086,9 +1091,27 @@ describe('abilities that cost mana, apart from the free ones (#872)', () => {
       opponentBattlefield: [{ name: 'Urborg, Tomb of Yawgmoth' }],
     });
     const land = { id: '1', name: 'Cabal Coffers' };
-    expect((['W', 'U', 'B', 'R', 'G', 'C'] as const).map((color) => basicLandTypeFor(land, coffers, color, ctx)))
-      .toEqual([null, null, 'Swamp', null, 'Forest', null]);
-    expect(basicLandTypeFor({ id: '9', name: 'Paid Rock' }, card('{T}: Add {C}.', 'Artifact'), 'B', ctx)).toBeNull();
+    expect((['W', 'U', 'B', 'R', 'G', 'C'] as const).map((color) => freeManaAbilityFor(land, coffers, color, ctx)?.abilityKey))
+      .toEqual([undefined, undefined, 'basic:Swamp', undefined, 'basic:Forest', undefined]);
+    // One of the card's own is named by its place, whatever its condition: the server checks that.
+    const pyramid = card(
+      '{2}, {T}: Add one mana of any color. Put a brick counter on this.\n'
+      + '{T}: Add three mana of any one color. Activate only if there are three or more brick counters on this.',
+      'Artifact',
+    );
+    expect(freeManaAbilityFor({ id: '9', name: 'Any Pyramid' }, pyramid, 'W', ctx)).toEqual({ abilityIndex: 1 });
+    const two = card('{T}: Add {G}.\n{T}: Add {G} or {R}.\n{1}, {T}: Add {R}{R}.', 'Artifact');
+    expect(freeManaAbilityFor({ id: '9', name: 'Two Free' }, two, 'R', ctx)).toEqual({ abilityIndex: 1 });
+    expect(freeManaAbilityFor({ id: '9', name: 'Two Free' }, two, 'G', ctx)).toBeNull();
+    // A granted one has a key only the server knows.
+    const lantern = card('Lands you control have "{T}: Add one mana of any color."', 'Artifact');
+    const granted = makeCtx([['Sunken Ruins', ruins], ['Any Lantern', lantern]], {
+      ownBattlefield: [{ id: '1', name: 'Sunken Ruins' }, { id: '2', name: 'Any Lantern' }],
+    });
+    expect(freeManaAbilityFor({ id: '1', name: 'Sunken Ruins' }, ruins, 'B', granted)).toBeNull();
+    expect(freeManaAbilityFor({ id: '1', name: 'Sunken Ruins' }, ruins, 'C', granted)).toEqual({ abilityIndex: 0 });
+    const beacon = card('{T}: Add {C}.\n{1}, {T}: Add two mana of different colors.');
+    expect([1, 2, 3].map((amount) => manaMustDiffer({ name: 'Any Beacon' }, beacon, amount))).toEqual([false, true, false]);
     expect([...paidManaPositions(land, coffers)]).toEqual([0]);
     expect([...paidManaPositions({ name: 'Sunken Ruins' }, ruins)]).toEqual([1]);
     expect([...paidManaPositions({ name: 'Any Land' }, card('{1}, {T}: Draw a card.\n{T}: Add {C}.'))]).toEqual([]);

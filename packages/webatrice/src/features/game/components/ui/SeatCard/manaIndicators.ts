@@ -1613,8 +1613,9 @@ export function metaWithoutPaidMana(
   if (isLandCard(faceName, meta) && losesOwnAbilities(card, typeLine, prepareLandManaBoard(ctx))) {
     return null;
   }
-  const keep = (text: string | undefined) => text?.split('\n')
-    .filter((line) => !isPaidTapManaLine(stripReminderAndQuotedText(line))).join('\n');
+  // Reminder text goes too: a Treasure's "Add one mana of any color" (Heap Gate) is not mana of this card.
+  const keep = (text: string | undefined) => (text === undefined ? undefined
+    : stripReminderAndQuotedText(text).split('\n').filter((line) => !isPaidTapManaLine(line)).join('\n'));
   // `producedMana` lists what every ability makes, the paid ones too.
   const rest: SeatCardMeta = {
     ...meta,
@@ -1627,41 +1628,74 @@ export function metaWithoutPaidMana(
   return makesMore || paid.length > 1 ? rest : null;
 }
 
-/**
- * Where the card's own abilities that cost mana stand among its mana abilities: the `abilityIndex` the server gives
- * their options in an answer to a tap. The server lists a card's own abilities first, in the order of its text, then
- * those of its basic land types and the granted ones.
- */
-export function paidManaPositions(card: LandBoardCard, meta: SeatCardMeta | undefined): ReadonlySet<number> {
+/** The card's own mana abilities in the order of its text, which is the order the server numbers them in. */
+function ownManaAbilityLines(card: LandBoardCard, meta: SeatCardMeta | undefined): string[] {
   const text = getActiveFaceMeta(boardCardFaceName(card), meta)?.text ?? '';
-  const own = stripReminderAndQuotedText(text).split('\n')
+  return stripReminderAndQuotedText(text).split('\n')
     .filter((line) => line.indexOf(':') > 0 && /\bAdd\b/i.test(line.slice(line.indexOf(':') + 1)));
-  return new Set(own.flatMap((line, position) => (isPaidTapManaLine(line) ? [position] : [])));
+}
+
+/** Where the card's abilities that cost mana stand among its mana abilities: the `abilityIndex` of their options. */
+export function paidManaPositions(card: LandBoardCard, meta: SeatCardMeta | undefined): ReadonlySet<number> {
+  return new Set(ownManaAbilityLines(card, meta).flatMap((line, position) => (isPaidTapManaLine(line) ? [position] : [])));
+}
+
+/** The basic land type that lets this land tap for `color`: its own, or one Urborg or an Aura adds. */
+function basicLandTypeFor(typeLine: string, color: ManaColorCode, card: LandBoardCard, board: PreparedLandManaBoard): string | null {
+  const has = isWubrg(color) && (basicTypesToColors(typeLine).includes(color)
+    || board.mods.added.has(color)
+    || attachedAurasFor(card, board).some((aura) => {
+      const types = staticsOf(aura, board.ctx.cardMetaByName).types;
+      return types?.scope === 'enchanted' && types.colors.includes(color);
+    }));
+  const type = has ? Object.keys(BASIC_LAND_COLOR).find((name) => BASIC_LAND_COLOR[name] === color) : undefined;
+  return type ? type[0].toUpperCase() + type.slice(1) : null;
+}
+
+/** Whether a mana ability's effect names `color`, or says it in words that may include it ("any color", "that type"). */
+function mayAddColor(effect: string, color: ManaColorCode): boolean {
+  const added = parseAddedManaFromText(effect);
+  return added.length > 0 ? added.includes(color) : color !== 'C' || /\btypes?\b/i.test(effect);
 }
 
 /**
- * The basic land type that lets this land tap for `color` (its own, or one Urborg or an Aura adds), or null. Not for a
- * land whose types are replaced (Blood Moon), which `metaWithoutPaidMana` leaves alone.
+ * The ability that makes `color` without a mana cost, as the server is told it: by key for a basic land type, by its
+ * place for one of the card's own. The server then runs that ability or refuses it, with the reason, and never
+ * another one. Null when the client can't tell which it is: a granted ability (Chromatic Lantern) has a key only the
+ * server knows, and two abilities may make the same color.
  */
-export function basicLandTypeFor(
+export function freeManaAbilityFor(
   card: LandBoardCard,
   meta: SeatCardMeta | undefined,
   color: ManaColorCode,
   ctx: LandManaContext,
-): string | null {
+): { abilityIndex: number; abilityKey?: string } | null {
   const faceName = boardCardFaceName(card);
-  if (!isWubrg(color) || !isLandCard(faceName, meta)) {
-    return null;
+  if (isLandCard(faceName, meta)) {
+    const board = prepareLandManaBoard(ctx);
+    const type = basicLandTypeFor(getActiveFaceMeta(faceName, meta)?.typeLine ?? '', color, card, board);
+    if (type) {
+      return { abilityIndex: -1, abilityKey: `basic:${type}` };
+    }
+    const granted = board.mods.anyColorAmount > 0
+      || attachedAurasFor(card, board).some((aura) => staticsOf(aura, ctx.cardMetaByName).grant?.scope === 'enchanted');
+    if (granted && color !== 'C') {
+      return null;
+    }
   }
-  const board = prepareLandManaBoard(ctx);
-  const has = basicTypesToColors(getActiveFaceMeta(faceName, meta)?.typeLine ?? '').includes(color)
-    || board.mods.added.has(color)
-    || attachedAurasFor(card, board).some((aura) => {
-      const types = staticsOf(aura, ctx.cardMetaByName).types;
-      return types?.scope === 'enchanted' && types.colors.includes(color);
-    });
-  const type = has ? Object.keys(BASIC_LAND_COLOR).find((name) => BASIC_LAND_COLOR[name] === color) : undefined;
-  return type ? type[0].toUpperCase() + type.slice(1) : null;
+  const own = ownManaAbilityLines(card, meta)
+    .flatMap((line, position) => (extractFreeTapManaEffects(line).some((effect) => mayAddColor(effect, color)) ? [position] : []));
+  return own.length === 1 ? { abilityIndex: own[0] } : null;
+}
+
+const DIFFERENT_COLORS = /\bAdd (\w+) mana of different colors\b/i;
+
+/** Whether `amount` mana from this card must each be another color (Interplanar Beacon). */
+export function manaMustDiffer(card: LandBoardCard, meta: SeatCardMeta | undefined, amount: number): boolean {
+  return amount > 1 && ownManaAbilityLines(card, meta).some((line) => {
+    const count = DIFFERENT_COLORS.exec(line)?.[1];
+    return count !== undefined && parseWordOrInt(count) === amount;
+  });
 }
 
 /**
@@ -1678,6 +1712,9 @@ export function manaMaySplit(
   const text = getActiveFaceMeta(boardCardFaceName(card), meta)?.text;
   if (!text || amount <= 1 || options.length <= 1) {
     return false;
+  }
+  if (manaMustDiffer(card, meta, amount)) {
+    return true;
   }
   return stripReminderAndQuotedText(text).split('\n').some((line) => {
     const effect = line.slice(line.indexOf(':') + 1);

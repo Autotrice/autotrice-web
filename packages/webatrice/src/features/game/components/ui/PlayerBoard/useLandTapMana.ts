@@ -5,7 +5,8 @@ import { isOwnBoardCard } from '../../../utils/boardCardKey';
 import { cardMetaFor } from '../../battlefield/Battlefield/tokenScriptMeta';
 import { shownFaceName } from '../../context-menus/CardContextMenu/castFaces';
 import {
-  basicLandTypeFor,
+  freeManaAbilityFor,
+  manaMustDiffer,
   paidManaPositions,
   resolveLandTapSideEffect,
   hasPaidTapManaAbility,
@@ -77,6 +78,8 @@ export interface ManaChoiceRequest {
   picks?: ManaColorCode[];
   /** The mana may be split among `options`; only then is each mana picked separately. */
   combination?: boolean;
+  /** Each mana must be another color ("two mana of different colors"), so a color picked is not offered again. */
+  distinct?: boolean;
   optionDetails?: readonly ManaChoiceOptionDetail[];
   sideEffect?: LandTapSideEffect;
   /** The producing card's "spend this mana only ..." clause, kept with the pick. */
@@ -150,7 +153,7 @@ export interface LandManaPick {
 export function isPerManaChoice(choice: ManaChoiceRequest): boolean {
   return choice.combination === true
     && choice.amount > 1
-    && choice.options.length > 1
+    && (choice.options.length > 1 || choice.distinct === true)
     && !choice.x
     && !choice.sacrifice
     && !choice.spend
@@ -236,12 +239,6 @@ function unpaidManaOf(card: BattlefieldCardViewModel, ctx: LandManaContext): Unp
   return { colors: MANA_LETTERS.filter((color) => amounts.has(color)), amounts };
 }
 
-/** The server's key for the mana ability a basic land type gives the card, when `color` comes from one. */
-function basicTypeKey(card: BattlefieldCardViewModel, color: ManaColorCode, ctx: LandManaContext): string | undefined {
-  const type = basicLandTypeFor(card, cardMetaFor(card, ctx.cardMetaByName), color, ctx);
-  return type ? `basic:${type}` : undefined;
-}
-
 export interface UseLandTapManaArgs {
   isSelf: boolean;
   manaCounters: Partial<Record<ManaSymbol, { id: number; count: number }>> | undefined;
@@ -258,6 +255,8 @@ export interface UseLandTapManaArgs {
   stepKey?: string;
   /** The server lists a card's abilities (`Command_QueryCardSupport`), so the pop-out can show those that cost mana. */
   listsAbilities?: boolean;
+  /** The server did not offer the free ability that was picked, so nothing was tapped or added. */
+  onManaNotOffered?: (cardName: string) => void;
   /** This seat's battlefield, to see the undoable card untap. */
   battlefield?: readonly Pick<BattlefieldCardViewModel, 'id' | 'ownerPlayerId' | 'tapped'>[];
 }
@@ -272,6 +271,7 @@ export function useLandTapMana({
   serverMana,
   stepKey,
   listsAbilities = false,
+  onManaNotOffered,
   battlefield,
 }: UseLandTapManaArgs) {
   // Off, tapping a land keeps the client heuristic (and taps by hand) instead of asking the server.
@@ -596,6 +596,8 @@ export function useLandTapMana({
   landManaContextRef.current = landManaContext;
   const paidManaApartRef = useRef(paidManaApart);
   paidManaApartRef.current = paidManaApart;
+  const onManaNotOfferedRef = useRef(onManaNotOffered);
+  onManaNotOfferedRef.current = onManaNotOffered;
 
   const sendServerTap = useCallback(
     (
@@ -617,14 +619,18 @@ export function useLandTapMana({
       const unpaidMana = () => (paidManaApartRef.current && abilityIndex < 0 && !abilityKey
         ? unpaidManaOf(card, landManaContextRef.current)
         : null);
-      // The free mana of a basic land type (Cabal Coffers with Urborg) has a key, so the tap names it. Unnamed, the server
-      // could take the paid ability, and without asking when both make the same mana.
+      // A tap for the free mana names its ability, so the server runs that one or refuses it with the reason. Unnamed, the
+      // server could take the paid ability, and without asking when that is the only one it can run.
       const unpaid = unpaidMana();
-      const freeColor = pick ? (pick.picks ? undefined : pick.color) : (unpaid?.colors.length === 1 ? unpaid.colors[0] : undefined);
-      const freeKey = unpaid && freeColor ? basicTypeKey(card, freeColor, landManaContextRef.current) : undefined;
-      if (freeKey) {
-        sendServerTapRef.current(server, card, -1, undefined, undefined, freeKey, undefined, pick, batch);
-        return;
+      if (unpaid) {
+        const board = landManaContextRef.current;
+        const meta = cardMetaFor(card, board.cardMetaByName);
+        const named = (pick ? pick.picks ?? [pick.color] : unpaid.colors).map((color) => freeManaAbilityFor(card, meta, color, board));
+        const [first] = named;
+        if (first && named.every((n) => n && n.abilityIndex === first.abilityIndex && n.abilityKey === first.abilityKey)) {
+          sendServerTapRef.current(server, card, first.abilityIndex, undefined, undefined, first.abilityKey, undefined, pick, batch);
+          return;
+        }
       }
       const dispatch = (idx: number) => {
         const poolBefore = MANA_LETTERS.map((color) => manaCountersRef.current?.[color]?.count ?? 0);
@@ -657,6 +663,18 @@ export function useLandTapMana({
             case 'needsChoice': {
               // Keep the granted ability's key across resends; the server may name it only now.
               const key = result.abilityKey || abilityKey;
+              const board = landManaContextRef.current;
+              const meta = cardMetaFor(card, board.cardMetaByName);
+              // A tap that names no ability is offered every ability the server can run now. The pop-out lists those that cost
+              // mana by themselves, with the cost, so only the others are asked here.
+              const free = unpaidMana();
+              const paidAt = free && free.colors.length > 0 ? paidManaPositions(card, meta) : new Set<number>();
+              if (!key && paidAt.has(result.abilityIndex) && (result.spendOptions?.length || result.sacrificeCandidates?.length)) {
+                onManaNotOfferedRef.current?.(card.name);
+                return;
+              }
+              // Colours the server offers only from a paid ability.
+              const onlyPaid = new Set<ManaColorCode>();
               if (result.spendOptions && result.spendOptions.length > 0) {
                 // cockatrice-commander#1164: the pool can pay the ability's own cost more than one way.
                 setQueue((prev) => prev.concat({
@@ -700,14 +718,6 @@ export function useLandTapMana({
                 }));
                 return;
               }
-              const board = landManaContextRef.current;
-              const meta = cardMetaFor(card, board.cardMetaByName);
-              // A tap that names no ability is offered every ability the pool can pay. The pop-out lists those that cost
-              // mana by themselves, with the cost, so only the others are asked here.
-              const free = unpaidMana();
-              const paidAt = free && free.colors.length > 0 ? paidManaPositions(card, meta) : new Set<number>();
-              // Colours the server names only for a paid ability: it lists the same mana once, for the first ability.
-              const onlyPaid = new Set<ManaColorCode>();
               const detailByColor = new Map<ManaColorCode, ManaChoiceOptionDetail>();
               if (result.detailedOptions) {
                 for (const opt of result.detailedOptions) {
@@ -716,10 +726,12 @@ export function useLandTapMana({
                     continue;
                   }
                   if (!opt.abilityKey && paidAt.has(opt.abilityIndex)) {
-                    const key = basicTypeKey(card, color, board);
-                    if (key && free?.amounts.has(color)) {
-                      detailByColor.set(color, { color, abilityIndex: -1, amount: free.amounts.get(color)!, abilityKey: key });
-                    } else if (opt.amount === free?.amounts.get(color)) {
+                    // The same mana from two abilities is listed once, for the first. One the client can name is still offered.
+                    const amount = free?.amounts.get(color);
+                    const named = amount !== undefined ? freeManaAbilityFor(card, meta, color, board) : null;
+                    if (amount !== undefined && named) {
+                      detailByColor.set(color, { color, amount, ...named });
+                    } else {
                       onlyPaid.add(color);
                     }
                     continue;
@@ -741,13 +753,15 @@ export function useLandTapMana({
                 ? MANA_LETTERS.filter((letter) => detailByColor.has(letter))
                 : MANA_LETTERS.filter((letter) => result.options.includes(letter));
               const unpaidOptions = offered.filter((color) => free?.amounts.has(color));
-              // The free mana of a granted ability (Chromatic Lantern) that the server left out has no key to name it by, so
-              // it is tapped by hand and added here, below.
-              const unnamed = (pick ? pick.picks ?? [pick.color] : free?.colors ?? [])
-                .some((color) => onlyPaid.has(color) && !detailByColor.has(color));
-              const options = unnamed ? [] : unpaidOptions.length > 0 ? unpaidOptions : offered;
+              const options = unpaidOptions.length > 0 ? unpaidOptions : offered;
+              const missing = (color: ManaColorCode) => onlyPaid.has(color) && !detailByColor.has(color);
+              if (pick ? (pick.picks ?? [pick.color]).some(missing) : options.length === 0 && onlyPaid.size > 0) {
+                // The server offers the picked mana only for the paid ability: nothing is tapped, paid or added by hand.
+                onManaNotOfferedRef.current?.(card.name);
+                return;
+              }
               const answer: LandManaPick | undefined = pick
-                ?? (unpaidOptions.length === 1 ? { color: unpaidOptions[0], entryIndex: 0 } : undefined);
+                ?? (unpaidOptions.length === 1 && !free?.colors.some(missing) ? { color: unpaidOptions[0], entryIndex: 0 } : undefined);
               if (options.length === 0) {
                 server.tapByHand([Number(card.id)]);
                 // Production the client cannot model gets no guessed wheel; the server decides it.
@@ -761,6 +775,7 @@ export function useLandTapMana({
                 : undefined;
               const restriction = resolveManaRestrictionNote(card, meta) ?? undefined;
               const combination = manaMaySplit(card, meta, options, result.amount);
+              const distinct = combination && manaMustDiffer(card, meta, result.amount);
               const costsMore = !!pick?.freeOnly && (pick.picks ?? [pick.color]).some((color) => {
                 const detail = detailByColor.get(color);
                 return !!detail && !!(detail.selfDamage || detail.lifeCost || detail.triggerDamage || detail.sacrificesSelf
@@ -798,6 +813,7 @@ export function useLandTapMana({
                 options,
                 amount: result.amount,
                 ...(combination ? { combination: true } : {}),
+                ...(distinct ? { distinct: true } : {}),
                 ...(optionDetails ? { optionDetails } : {}),
                 ...(restriction ? { restriction } : {}),
                 server: { abilityIndex: result.abilityIndex, card, ...(key ? { abilityKey: key } : {}) },
@@ -983,10 +999,17 @@ export function useLandTapMana({
 
   const activeChoice = queue[0] ?? null;
   const sameAllColor = useMemo(() => sameAllColorFor(queue), [queue]);
-  const activeManaChoice = useMemo(
-    () => (activeChoice && sameAllColor ? { ...activeChoice, sameAllColor } : activeChoice),
-    [activeChoice, sameAllColor],
-  );
+  const activeManaChoice = useMemo(() => {
+    if (!activeChoice) {
+      return null;
+    }
+    const { distinct, picks } = activeChoice;
+    return {
+      ...activeChoice,
+      ...(distinct && picks ? { options: activeChoice.options.filter((color) => !picks.includes(color)) } : {}),
+      ...(sameAllColor ? { sameAllColor } : {}),
+    };
+  }, [activeChoice, sameAllColor]);
 
   // A server choice the player skips leaves the land tapped with no mana, as a skipped client choice does.
   const tapSkippedByHand = useCallback(

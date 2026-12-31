@@ -222,6 +222,16 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     },
     [pushToast, t],
   );
+  const onManaNotOffered = useCallback(
+    (cardName: string) => {
+      pushToast(t('CardMenu.manaNotOffered', { card: cardName }), {
+        severity: 'warning',
+        icon: AlertTriangle,
+        sessionScoped: true,
+      });
+    },
+    [pushToast, t],
+  );
   const {
     onTapCards: onTapActivatedAbilityCards,
     activeTapAbilityChoice,
@@ -278,6 +288,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     serverMana,
     stepKey: manaStepKey,
     listsAbilities: canQueryCardSupport,
+    onManaNotOffered,
     battlefield: zones.battlefield.cards,
   });
   const { showCardInfo } = useCardPreviewActions();

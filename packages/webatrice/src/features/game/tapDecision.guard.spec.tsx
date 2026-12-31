@@ -1149,7 +1149,7 @@ describe('a land with an ability that costs mana (#872)', () => {
     ]);
     const [[command, params]] = (await tapWith('AbilityRadial.tapForMana')).wire;
     expect(command).toBe('tapForMana');
-    expect(params).toMatchObject({ cardId: CARD_ID, abilityIndex: -1 });
+    expect(params).toMatchObject({ cardId: CARD_ID, abilityIndex: 0 });
     expect(params).not.toHaveProperty('abilityKey', 'A:1');
   });
 });
