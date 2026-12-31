@@ -5,7 +5,7 @@ import type { CardAbility } from '@autotrice/sockatrice';
 import { setTargetingMode } from '../../../hooks/boardInteractionMode';
 import type { PromptState } from '../../../hooks/dialogs/gameDialogs.types';
 import { abilitiesForZone } from './useCardSupportAbilities';
-import { costHasXMana, useActivateEntries } from './useActivateEntries';
+import { costAsksForX, costHasXMana, maxXForCost, useActivateEntries } from './useActivateEntries';
 
 const activateAbility = vi.fn();
 const openPrompt = vi.fn();
@@ -44,10 +44,10 @@ function ability(cost: string, over: Partial<CardAbility> = {}): CardAbility {
   };
 }
 
-function entries() {
+function entries(counters?: { value: number; counterType?: string }[]) {
   const { result } = renderHook(() => useActivateEntries({
     gameId: 1, enabled: true, onDone: () => {},
-    target: { cardId: 5, name: 'Survival of the Fittest', faceDown: false },
+    target: { cardId: 5, name: 'Survival of the Fittest', faceDown: false, counters },
   }));
   return result.current as { onClick?: () => void }[];
 }
@@ -63,6 +63,26 @@ describe('costHasXMana', () => {
 
   it.each(['T', '2', 'Sac<X/Creature>', 'PayLife<X>'])('is false for %j', (cost) => {
     expect(costHasXMana(cost)).toBe(false);
+  });
+});
+
+describe('costAsksForX', () => {
+  it.each(['X T', 'SubCounter<X/LOYALTY>'])('is true for %j', (cost) => {
+    expect(costAsksForX(cost)).toBe(true);
+  });
+
+  it.each(['T', '2', 'SubCounter<2/LOYALTY>', 'AddCounter<1/LOYALTY>', 'Sac<X/Creature>'])('is false for %j', (cost) => {
+    expect(costAsksForX(cost)).toBe(false);
+  });
+});
+
+describe('maxXForCost', () => {
+  const counters = [{ value: 2, counterType: 'charge' }, { value: 7, counterType: 'loyalty' }];
+
+  it('is the loyalty for a -X ability only', () => {
+    expect(maxXForCost('SubCounter<X/LOYALTY>', counters)).toBe(7);
+    expect(maxXForCost('X T', counters)).toBeUndefined();
+    expect(maxXForCost('SubCounter<X/LOYALTY>', undefined)).toBeUndefined();
   });
 });
 
@@ -133,12 +153,31 @@ describe('useActivateEntries payCost', () => {
     expect(activateAbility.mock.calls[1][0]).toEqual({ cardId: 5, abilityIndex: 1 });
   });
 
-  it.each(['', 'T', 'AddCounter<1/LOYALTY>', 'SubCounter<X/LOYALTY>'])('offers a single entry without payCost for cost %j', (cost) => {
+  it.each(['', 'T', 'AddCounter<1/LOYALTY>', 'SubCounter<2/LOYALTY>'])('offers a single entry without payCost for cost %j', (cost) => {
     abilities = [ability(cost)];
     const items = entries();
     expect(items).toHaveLength(1);
     items[0].onClick?.();
     expect(activateAbility.mock.calls[0][0]).toEqual({ cardId: 5, abilityIndex: 1 });
+  });
+
+  it('asks for X on a -X loyalty ability, then sends it without payCost', () => {
+    abilities = [ability('SubCounter<X/LOYALTY>')];
+    const items = entries();
+    expect(items).toHaveLength(1);
+    items[0].onClick?.();
+
+    expect(activateAbility).not.toHaveBeenCalled();
+    openedPrompt().onSubmit('3');
+    expect(activateAbility.mock.calls[0][0]).toEqual({ cardId: 5, abilityIndex: 1, x: 3 });
+  });
+
+  it('limits the X of a -X ability to the loyalty', () => {
+    abilities = [ability('SubCounter<X/LOYALTY>')];
+    entries([{ value: 4, counterType: 'loyalty' }])[0].onClick?.();
+
+    expect(openedPrompt().validate?.('4')).toBeNull();
+    expect(openedPrompt().validate?.('5')).not.toBeNull();
   });
 
   it('asks for X on the paid entry instead of sending, then sends the chosen x', () => {

@@ -20,7 +20,11 @@ export interface ActivateTarget {
   cardId: number;
   name: string;
   faceDown: boolean;
+  /** The counters on the card; its loyalty limits the X of a -X ability. */
+  counters?: CardCounters;
 }
+
+type CardCounters = readonly { value: number; counterType?: string }[];
 
 /** A cost that is only one loyalty token (`AddCounter<1/LOYALTY>`, `SubCounter<X/LOYALTY>`): the server always pays it. */
 export const LOYALTY_ONLY_COST = /^(?:AddCounter|SubCounter)<[^<>]*\/LOYALTY>$/;
@@ -62,6 +66,23 @@ export function costHasXMana(cost: string): boolean {
     tokens.push(token);
   }
   return tokens.includes('X');
+}
+
+/** A loyalty cost of X counters (`SubCounter<X/LOYALTY>`, "-X"). */
+const LOYALTY_X_COST = /^SubCounter<X\/LOYALTY>$/;
+
+/**
+ * True when the player announces X for this cost (`Command_ActivateAbility.x`): the mana X, or a
+ * loyalty ability's -X. Every place that activates an ability asks for X on it before sending;
+ * without x the server leaves the cost unpaid and can't resolve the ability.
+ */
+export function costAsksForX(cost: string): boolean {
+  return costHasXMana(cost) || LOYALTY_X_COST.test(cost.trim());
+}
+
+/** The most X can be for this cost: the card's loyalty for a -X ability; undefined when nothing here limits it. */
+export function maxXForCost(cost: string, counters: CardCounters | undefined): number | undefined {
+  return LOYALTY_X_COST.test(cost.trim()) ? counters?.find((c) => c.counterType === 'loyalty')?.value : undefined;
 }
 
 /** An ability the server can run as an ability token on the battlefield: not mana or cycling, and activated from the table. */
@@ -131,7 +152,7 @@ export function useActivateEntries({
   );
 
   const askXThenActivate = useCallback(
-    (cardId: number, ability: CardAbility) => {
+    ({ cardId, counters }: ActivateTarget, ability: CardAbility, payCost: boolean) => {
       if (isTargetingStackLocked(gameId)) {
         return;
       }
@@ -139,7 +160,8 @@ export function useActivateEntries({
       openPrompt(xCostPrompt(t, {
         cardName: name,
         abilityText: abilityTextInWords(ability, t, name) || String(ability.index),
-        onSubmit: (x) => activate(cardId, ability, true, x),
+        max: maxXForCost(ability.cost, counters),
+        onSubmit: (x) => activate(cardId, ability, payCost, x),
       }));
     },
     [activate, gameId, name, onDone, openPrompt, t],
@@ -159,12 +181,14 @@ export function useActivateEntries({
         return [{
           label: t('CardMenu.activateAbility', { text }),
           ...lockProps,
-          onClick: () => activate(target.cardId, ability, false),
+          onClick: () => (costAsksForX(ability.cost)
+            ? askXThenActivate(target, ability, false)
+            : activate(target.cardId, ability, false)),
         }];
       }
       // With X in the mana cost the server needs the value: ask for it before sending (Command_ActivateAbility.x).
-      const payCost = costHasXMana(ability.cost)
-        ? () => askXThenActivate(target.cardId, ability)
+      const payCost = costAsksForX(ability.cost)
+        ? () => askXThenActivate(target, ability, true)
         : () => activate(target.cardId, ability, true);
       return [
         { label: t('CardMenu.activateAbility', { text }), ...lockProps, onClick: payCost },
