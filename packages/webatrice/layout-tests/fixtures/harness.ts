@@ -105,12 +105,16 @@ export interface HarnessOptions {
   cardSupport?: boolean;
   /** Turn card automation off, which `stack` and `rail` otherwise turn on: the client then asks mana colours itself. */
   manual?: boolean;
+  /** Fill the turn bar as a real automated game does: turn number, land plays and a lasting effect. */
+  details?: boolean;
+  /** The local player controls the last seat's turn (CR 722) and plays from that seat. */
+  control?: boolean;
 }
 
 export async function openHarness(page: Page, options: HarnessOptions = {}): Promise<void> {
   const {
     players = 4, as = 'player', route = 'game', previewMode = 'image', rail, stack, counters = false, combat, sick = false, grave, hand,
-    scryfallCards, cardSupport = false, manual = false,
+    scryfallCards, cardSupport = false, manual = false, details = false, control = false,
   } = options;
   await page.route((url) => !LOCAL_HOSTS.has(url.hostname), (route) => stubExternal(route, scryfallCards));
   await page.addInitScript((mode) => {
@@ -119,7 +123,7 @@ export async function openHarness(page: Page, options: HarnessOptions = {}): Pro
   }, previewMode);
   const extra = `${rail ? `&rail=${rail}` : ''}${stack ? '&stack=1' : ''}${counters ? '&counters=1' : ''}`
     + `${combat ? `&combat=${combat}` : ''}` + `${sick ? '&sick=1' : ''}${grave ? `&grave=${grave}` : ''}${hand ? `&hand=${hand}` : ''}`
-    + `${cardSupport ? '&support=1' : ''}${manual ? '&manual=1' : ''}`;
+    + `${cardSupport ? '&support=1' : ''}${manual ? '&manual=1' : ''}${details ? '&details=1' : ''}${control ? '&control=1' : ''}`;
   await page.goto(`/layout-tests/harness.html?players=${players}&as=${as}&route=${route}${extra}`);
   if (route === 'game') {
     await page.locator('[data-battlefield-owner]').first().waitFor({ timeout: 90_000 });
