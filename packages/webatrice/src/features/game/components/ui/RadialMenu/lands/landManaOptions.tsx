@@ -7,13 +7,13 @@ import { cardMetaFor } from '../../../battlefield/Battlefield/tokenScriptMeta';
 import type { BattlefieldCardViewModel } from '../../PlayerBoard/playerBoard.types';
 import type { LandManaPick } from '../../PlayerBoard/useLandTapMana';
 import {
+  grantInDoubt,
   hasSacrificeManaAbility,
   hasSelfSacrificeManaAbility,
   hasUnmodelledTapMana,
   landHasPlainMana,
   makesColorForFree,
   manaPickCost,
-  mayHaveGrantedMana,
   metaWithoutPaidMana,
   resolveLandTapSideEffect,
   resolveTapManaEntries,
@@ -166,7 +166,7 @@ function manaTapOptions(
     || hasSacrificeManaAbility(card, meta)
     // A granted ability may make the colors for the tap alone (The World Tree): then nothing need be sacrificed.
     || (hasSelfSacrificeManaAbility(card, meta)
-      && (!landHasPlainMana(card, meta) || mayHaveGrantedMana(card, meta, landManaContext)))
+      && (!landHasPlainMana(card, meta) || grantInDoubt(card, meta, landManaContext)))
   ) {
     // The server decides what these make (or asks what to sacrifice first); the pop-out asks the whole choice once the tap is sent.
     return null;

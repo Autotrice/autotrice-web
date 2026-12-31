@@ -7,6 +7,8 @@ import { shownFaceName } from '../../context-menus/CardContextMenu/castFaces';
 import {
   costlyManaPositions,
   freeManaAbilityFor,
+  grantInDoubt,
+  grantsPlainMana,
   manaMustDiffer,
   mayHaveGrantedMana,
   paidManaPositions,
@@ -632,8 +634,8 @@ export function useLandTapMana({
       // only one it can run, or the first of two that make the same mana, it runs that one without asking. Where that can
       // happen, the tap names the free ability instead, unless a granted one may be there: only the server knows those.
       // A colour picked up front from an ability the server may not be able to run (Blazemire Verge's {R}) names it on
-      // every card: a tap that names none would make the card's other mana (#882). A granted ability may make that colour for
-      // the tap alone (The World Tree), so with one about the server is asked here too.
+      // every card: a tap that names none would make the card's other mana (#882). Not when a granted ability may make that
+      // colour too (The World Tree, Divergent Growth): then the tap names none, and the server's answer has them all.
       const unpaid = unpaidMana();
       const boardNow = landManaContextRef.current;
       const metaNow = cardMetaFor(card, boardNow.cardMetaByName);
@@ -641,9 +643,10 @@ export function useLandTapMana({
         const wanted = pick ? pick.picks ?? [pick.color] : unpaid?.colors ?? [];
         const named = wanted.map((color) => freeManaAbilityFor(card, metaNow, color, boardNow));
         const [first] = named;
+        const doubt = grantInDoubt(card, metaNow, boardNow);
         if (
           first
-          && (first.conditional || (unpaid && first.abilityKey))
+          && ((unpaid && (first.abilityKey || (first.conditional && !first.costsMore))) || (first.conditional && !doubt))
           && named.every((n) => n && n.abilityIndex === first.abilityIndex && n.abilityKey === first.abilityKey)
         ) {
           sendServerTapRef.current(server, card, first.abilityIndex, undefined, undefined, first.abilityKey, undefined, pick, batch);
@@ -740,14 +743,24 @@ export function useLandTapMana({
               }
               const detailByColor = new Map<ManaColorCode, ManaChoiceOptionDetail>();
               const costly = costlyManaPositions(card, meta);
-              // A granted ability that only taps is used before the card's own that costs more (Vivid Creek's counter).
-              const betterThanOwn = (opt: GameCommands.TapForManaOption, own: ManaChoiceOptionDetail | undefined) =>
-                !!own && !own.abilityKey && own.abilityIndex !== undefined && costly.has(own.abilityIndex) && !!opt.abilityKey
-                && !opt.selfDamage && !opt.lifeCost && !opt.sacrificesSelf && !opt.sacrificeCost;
+              // Two abilities that make one colour: the card's own when it costs only the tap, then a granted one known to cost
+              // no more and to leave the mana unrestricted, then the first in the server's order.
+              const rank = (opt: GameCommands.TapForManaOption) => {
+                if (!opt.abilityKey && paidAt.has(opt.abilityIndex)) {
+                  return 0; // never taken itself: it stands for a free one it may hide (below)
+                }
+                if (opt.selfDamage > 0 || opt.lifeCost > 0 || opt.sacrificesSelf || opt.sacrificeCost) {
+                  return 2;
+                }
+                if (opt.abilityKey) {
+                  return grantsPlainMana(opt.abilityKey, board) ? 1 : 2;
+                }
+                return costly.has(opt.abilityIndex) ? 2 : 0;
+              };
               if (result.detailedOptions) {
-                for (const opt of result.detailedOptions) {
+                for (const opt of [...result.detailedOptions].sort((a, b) => rank(a) - rank(b))) {
                   const color = opt.mana as ManaColorCode;
-                  if (!MANA_LETTERS.includes(color) || (detailByColor.has(color) && !betterThanOwn(opt, detailByColor.get(color)))) {
+                  if (!MANA_LETTERS.includes(color) || detailByColor.has(color)) {
                     continue;
                   }
                   if (!opt.abilityKey && paidAt.has(opt.abilityIndex)) {

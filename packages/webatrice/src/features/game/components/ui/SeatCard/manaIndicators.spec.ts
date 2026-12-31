@@ -8,6 +8,7 @@ import {
   hasSelfSacrificeManaAbility,
   landManaIndicatorsEqual,
   makesColorForFree,
+  manaGrantsOffBattlefield,
   manaMaySplit,
   freeManaAbilityFor,
   manaMustDiffer,
@@ -1185,6 +1186,17 @@ describe('abilities that cost mana, apart from the free ones (#872)', () => {
       opponentBattlefield: side ? [] : [other],
     });
     expect(mayHaveGrantedMana({ id: '1', name: 'Any Card' }, card('{T}: Add {C}.', typeLine), ctx)).toBe(granted);
+  });
+
+  it.each([
+    ['Until end of turn, lands you control gain "{T}: Add one mana of any color."', true],
+    ['{T}: Add {C}.\nAs long as Riftstone Portal is in your graveyard, lands you control have "{T}: Add {G} or {W}."', true],
+    ['{2}, Exile Shattered Seraph from your hand: Target land gains "{T}: Add {W}, {U}, or {B}."', true],
+    ['Lands you control have "{T}: Add one mana of any color."', false],
+    ['Destroy target land.', false],
+  ])('finds what may still give lands mana from the graveyard: %s', (text, found) => {
+    const spent = [{ id: '1', name: 'Any Spell' }];
+    expect(manaGrantsOffBattlefield(spent, new Map([['Any Spell', card(text, 'Instant')]]))).toEqual(found ? spent : []);
   });
 
   it('has nothing to set apart on a land that lost its abilities', () => {

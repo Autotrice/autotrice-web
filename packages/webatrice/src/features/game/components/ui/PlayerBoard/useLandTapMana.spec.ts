@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { getSettings, settingsStore } from '../../../../../hooks/useSettings';
 import type { BattlefieldCardViewModel, ManaSymbol, PlayerCounterCommands } from './playerBoard.types';
 import type { SeatCardMeta } from './useSeatCardMetadata';
-import type { ManaColorCode } from '../SeatCard/manaIndicators';
+import { manaGrantsOffBattlefield, type ManaColorCode } from '../SeatCard/manaIndicators';
 import { useLandTapMana, type ServerManaCommands } from './useLandTapMana';
 
 const MANA_COUNTERS: Partial<Record<ManaSymbol, { id: number; count: number }>> = {
@@ -1403,6 +1403,19 @@ describe('useLandTapMana', () => {
         ...Object.entries(texts).map(([name, text]): [string, SeatCardMeta] => [name, { typeLine: 'Land', text }]),
         ['Hallowed Fountain', { typeLine: 'Land — Plains Island' }],
         ['Forest', { typeLine: 'Basic Land — Forest' }],
+        ['Resonating Lute', {
+          typeLine: 'Artifact',
+          text: 'Lands you control have "{T}: Add two mana of any one color. Spend this mana only to cast instant and sorcery spells."\n'
+            + '{T}: Draw a card. Activate only if you have seven or more cards in your hand.',
+        }],
+        ['Discreet Retreat', {
+          typeLine: 'Enchantment — Aura',
+          text: 'Enchant land\nEnchanted land has "{T}: Add two mana of any one color. Spend this mana only to cast outlaw spells or '
+            + 'activate abilities from outlaw sources."',
+        }],
+        ['Divergent Growth', {
+          typeLine: 'Instant', text: 'Until end of turn, lands you control gain "{T}: Add one mana of any color."',
+        }],
         ['The World Tree', {
           typeLine: 'Land',
           text: 'The World Tree enters tapped.\n{T}: Add {G}.\nAs long as you control six or more lands, lands you control have '
@@ -1426,11 +1439,12 @@ describe('useLandTapMana', () => {
       });
       type Answer = Parameters<Parameters<ServerManaCommands['tapForMana']>[3]>[0];
 
-      function pickFrom(name: string, color: ManaColorCode, own: string[] = [], opponent: string[] = []) {
+      function pickFrom(name: string, color: ManaColorCode, own: string[] = [], opponent: string[] = [], graveyard: string[] = []) {
         const server = makeServer();
         const counterCommands = makeCounterCommands();
         const card = makeCard('90', name);
         const attached = { attachTargetCardId: 90 } as Partial<BattlefieldCardViewModel>;
+        const auras = ['Song of the Dryads', 'Discreet Retreat'];
         const { result } = renderHook(() => useLandTapMana({
           isSelf: true,
           manaCounters: MANA_COUNTERS,
@@ -1439,8 +1453,9 @@ describe('useLandTapMana', () => {
             cardMetaByName: metas,
             ownBattlefield: [
               card,
-              ...own.map((other, i) => makeCard(String(91 + i), other, other === 'Song of the Dryads' ? attached : {})),
+              ...own.map((other, i) => makeCard(String(91 + i), other, auras.includes(other) ? attached : {})),
             ],
+            spentGrants: manaGrantsOffBattlefield(graveyard.map((other, i) => makeCard(String(98 + i), other)), metas),
             opponentBattlefield: opponent.map((other, i) => makeCard(String(95 + i), other)),
           },
           serverMana: server,
@@ -1541,6 +1556,42 @@ describe('useLandTapMana', () => {
         nothingAdded();
       });
 
+      describe.each(['Resonating Lute', 'Discreet Retreat'])('with the restricted mana of %s', (grantor) => {
+        const granted = ANY.map((mana) => option(2, mana, { amount: 2, abilityKey: 'G:1:91:AnyMana' }));
+
+        it.each<[string, string[], ReturnType<typeof option>[]]>([
+          ['Blazemire Verge', ['B'], [option(1, 'R')]],
+          ['Vivid Creek', ['U'], ANY.map((mana) => option(1, mana))],
+        ])('keeps the own {R} of %s', (name, [first], own) => {
+          const { server, answer, nothingAdded } = pickFrom(name, 'R', [grantor]);
+          expect(server.tapForMana).toHaveBeenCalledExactlyOnceWith(90, -1, undefined, expect.any(Function));
+          const detailedOptions = [option(0, first), ...own, ...granted];
+          answer({ status: 'needsChoice', abilityIndex: 0, options: detailedOptions.map((o) => o.mana), amount: 1, detailedOptions });
+          expect(server.tapForMana).toHaveBeenLastCalledWith(90, 1, ['R'], expect.any(Function));
+          nothingAdded();
+        });
+
+        it.each(['Blazemire Verge', 'Vivid Creek'])('uses it for the {R} that %s can\'t make itself', (name) => {
+          const { server, answer } = pickFrom(name, 'R', [grantor]);
+          const detailedOptions = [option(0, name === 'Vivid Creek' ? 'U' : 'B'), ...granted];
+          answer({ status: 'needsChoice', abilityIndex: 0, options: detailedOptions.map((o) => o.mana), amount: 1, detailedOptions });
+          expect(server.tapForMana).toHaveBeenLastCalledWith(90, 2, ['R'], expect.any(Function), undefined, 'G:1:91:AnyMana');
+        });
+      });
+
+      it.each<[string, ManaColorCode]>([
+        ['Vivid Creek', 'R'],
+        ['Blazemire Verge', 'R'],
+        ['Abandoned Outpost', 'U'],
+      ])('asks the server for %s {%s} once Divergent Growth was cast', (name, color) => {
+        const { server, answer, nothingAdded } = pickFrom(name, color, [], [], ['Divergent Growth']);
+        expect(server.tapForMana).toHaveBeenCalledExactlyOnceWith(90, -1, undefined, expect.any(Function));
+        const detailedOptions = ANY.map((mana) => option(2, mana, { abilityKey: 'G:1:98:ABMana' }));
+        answer({ status: 'needsChoice', abilityIndex: 2, options: ANY, amount: 1, detailedOptions });
+        expect(server.tapForMana).toHaveBeenLastCalledWith(90, 2, [color], expect.any(Function), undefined, 'G:1:98:ABMana');
+        nothingAdded();
+      });
+
       describe('with The World Tree', () => {
         const KEY = { abilityKey: 'G:1:91:AnyMana' };
         const six = ['The World Tree', 'Forest', 'Forest', 'Forest', 'Forest'];
@@ -1559,6 +1610,13 @@ describe('useLandTapMana', () => {
           expect(server.tapForMana).toHaveBeenLastCalledWith(90, 2, [color], expect.any(Function), undefined, KEY.abilityKey);
           expect(result.current.activeManaChoice).toBeNull();
           nothingAdded();
+        });
+
+        it('keeps the own {R} of Blazemire Verge when it can be used', () => {
+          const { server, answer } = pickFrom('Blazemire Verge', 'R', six);
+          const detailedOptions = [option(0, 'B'), option(1, 'R'), ...ANY.map((mana) => option(2, mana, KEY))];
+          answer({ status: 'needsChoice', abilityIndex: 0, options: detailedOptions.map((o) => o.mana), amount: 1, detailedOptions });
+          expect(server.tapForMana).toHaveBeenLastCalledWith(90, 1, ['R'], expect.any(Function));
         });
 
         it.each<[string, ManaColorCode]>([

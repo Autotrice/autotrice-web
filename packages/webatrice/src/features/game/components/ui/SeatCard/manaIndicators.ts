@@ -70,6 +70,8 @@ export interface LandManaContext {
   cardMetaByName: ReadonlyMap<string, SeatCardMeta>;
   ownBattlefield: readonly LandBoardCard[];
   opponentBattlefield?: readonly LandBoardCard[];
+  /** Cards in this player's graveyard or exile that may still give lands a mana ability (`manaGrantsOffBattlefield`). */
+  spentGrants?: readonly LandBoardCard[];
   commanderColorIdentity?: readonly WubrgColor[];
   ownPlayerId?: number;
 }
@@ -1698,15 +1700,19 @@ export interface FreeManaAbility {
    * land type a newer Aura took away), and the card has other mana. A tap that names no ability then makes that other mana.
    */
   conditional?: boolean;
+  /** It costs more than the tap. */
+  costsMore?: boolean;
 }
 
 /** A cost with mana in it. {T}, {Q} and {E} are not mana. */
 const MANA_IN_COST = /\{(?![TQE]\})[^{}]+\}/i;
 
+const TAP_ONLY = /^\{T\}$/i;
+
 const costOfLine = (line: string) => line.slice(0, line.indexOf(':')).trim();
 
 /** Whether the ability can always be used while the card can be tapped: nothing but {T} in the cost, and no condition. */
-const isPlainTapLine = (line: string) => /^\{T\}$/i.test(costOfLine(line)) && !/\bactivate\b[^.]*\bonly\b/i.test(line);
+const isPlainTapLine = (line: string) => TAP_ONLY.test(costOfLine(line)) && !/\bactivate\b[^.]*\bonly\b/i.test(line);
 
 /**
  * The ability that makes `color` without a mana cost, as the server is told it: by key for a basic land type, by its
@@ -1741,7 +1747,7 @@ export function freeManaAbilityFor(
   }
   const own = lines.flatMap((line, abilityIndex) => (
     /\{T\}/i.test(costOfLine(line)) && !MANA_IN_COST.test(costOfLine(line)) && mayAddColor(line.slice(line.indexOf(':') + 1), color)
-      ? [{ abilityIndex, plain: isPlainTapLine(line) }]
+      ? [{ abilityIndex, plain: isPlainTapLine(line), costsMore: !TAP_ONLY.test(costOfLine(line)) }]
       : []));
   // The one that costs nothing more is what a pick of its color means (Vivid Creek's {U}).
   const plain = own.filter((ability) => ability.plain);
@@ -1749,12 +1755,32 @@ export function freeManaAbilityFor(
   if (!ability || second) {
     return null;
   }
-  return { abilityIndex: ability.abilityIndex, ...(!ability.plain && others ? { conditional: true } : {}) };
+  return {
+    abilityIndex: ability.abilityIndex,
+    ...(!ability.plain && others ? { conditional: true } : {}),
+    ...(ability.costsMore ? { costsMore: true } : {}),
+  };
 }
 
-/** Where the card's mana abilities stand that cost more than the tap or have a condition: the `abilityIndex` of their options. */
+/** Where the card's mana abilities stand that cost more than the tap: the `abilityIndex` of their options. */
 export function costlyManaPositions(card: LandBoardCard, meta: SeatCardMeta | undefined): ReadonlySet<number> {
-  return new Set(ownManaAbilityLines(card, meta).flatMap((line, position) => (isPlainTapLine(line) ? [] : [position])));
+  return new Set(ownManaAbilityLines(card, meta).flatMap((line, position) => (TAP_ONLY.test(costOfLine(line)) ? [] : [position])));
+}
+
+/**
+ * Whether the granted ability with this key (`G:<player>:<card>:<name>`) is known to add mana for the tap alone, with
+ * nothing more to it: the permanent that grants it is on the battlefield, and every mana ability it gives reads
+ * "{T}: Add ..." and ends there. "Spend this mana only ..." (Resonating Lute) is more.
+ */
+export function grantsPlainMana(abilityKey: string, ctx: LandManaContext): boolean {
+  const [, playerId, cardId] = /^G:(-?\d+):(\d+):/.exec(abilityKey) ?? [];
+  const grantors = [...ctx.ownBattlefield, ...(ctx.opponentBattlefield ?? [])].filter((c) => (
+    c.id === cardId && String(c.ownerPlayerId ?? ctx.ownPlayerId ?? playerId) === playerId));
+  return cardId !== undefined && grantors.length > 0 && grantors.every((grantor) => {
+    const text = getActiveFaceMeta(boardCardFaceName(grantor), ctx.cardMetaByName.get(grantor.name))?.text ?? '';
+    const given = [...text.replace(/[“”]/g, '"').matchAll(/"([^"]*)"/g)].map((m) => m[1]).filter((ability) => /\bAdd\b/i.test(ability));
+    return given.length > 0 && given.every((ability) => /^\{T\}: Add [^.]*\.?$/i.test(ability.trim()));
+  });
 }
 
 /** What a color picked up front costs beside the tap, when the client can tell which ability makes it. */
@@ -1773,7 +1799,7 @@ export function manaPickCost(
   ctx: LandManaContext,
 ): ManaPickCost | null {
   const ability = freeManaAbilityFor(card, meta, color, ctx);
-  if (!ability?.conditional || ability.abilityIndex < 0 || mayHaveGrantedMana(card, meta, ctx)) {
+  if (!ability?.conditional || ability.abilityIndex < 0 || grantInDoubt(card, meta, ctx)) {
     return null;
   }
   const line = ownManaAbilityLines(card, meta)[ability.abilityIndex];
@@ -1826,6 +1852,31 @@ export function mayHaveGrantedMana(card: LandBoardCard, meta: SeatCardMeta | und
     });
   };
   return ctx.ownBattlefield.some((c) => grants(c, true)) || (ctx.opponentBattlefield ?? []).some((c) => grants(c, false));
+}
+
+/** "Until end of turn, lands you control gain ..." (Divergent Growth), or a card that says it works from the graveyard. */
+const SPENT_GRANT = /\b(?:lands?|permanents?)\b.*\bgains? "[^"]*\bAdd\b|\bin your graveyard\b.*\blands?\b.*"[^"]*\bAdd\b/i;
+const NO_GRANTS: readonly LandBoardCard[] = [];
+
+/**
+ * Of the cards in this player's graveyard and exile, those that may have given a land a mana ability that still works.
+ * The board doesn't show such a grant, nor when it ended. The same empty list when there is none.
+ */
+export function manaGrantsOffBattlefield(
+  cards: readonly LandBoardCard[],
+  metaMap: ReadonlyMap<string, SeatCardMeta>,
+): readonly LandBoardCard[] {
+  const found = cards.filter((card) => {
+    const meta = metaMap.get(card.name);
+    return !card.faceDown && [meta?.text, ...(meta?.faces?.map((face) => face.text) ?? [])]
+      .some((text) => !!text && text.replace(/[“”]/g, '"').split('\n').some((line) => SPENT_GRANT.test(line)));
+  });
+  return found.length > 0 ? found : NO_GRANTS;
+}
+
+/** Whether the card may have a granted mana ability the client can't be sure of: then a tap goes out as if it knew nothing. */
+export function grantInDoubt(card: LandBoardCard, meta: SeatCardMeta | undefined, ctx: LandManaContext): boolean {
+  return mayHaveGrantedMana(card, meta, ctx) || (!!ctx.spentGrants?.length && isLandCard(boardCardFaceName(card), meta));
 }
 
 const DIFFERENT_COLORS = /\bAdd (\w+) mana of different colors\b/i;
