@@ -53,7 +53,8 @@ function buildReplayGame(gameInfo: ServerInfo_Game, logStart: boolean, timeRecei
 }
 
 // Live-only fields of a game that no Event_GameStateChanged carries (web#852). The resume path in
-// gameJoined clears them; gamePlayersReplaced already clears the others it owns.
+// gameJoined clears them. The last four are notices a mid-game snapshot keeps; the snapshot after a resume
+// arrives while the game is started, so they are cleared here or they would outlive what changed while away.
 const RESUME_CLEARED_FIELDS = [
   'resolveRefusals',
   'partialReminder',
@@ -61,6 +62,10 @@ const RESUME_CLEARED_FIELDS = [
   'combatRefusal',
   'rollOff',
   'rewindOutcome',
+  'commanderReturns',
+  'sagaSacrifices',
+  'lethalAlerts',
+  'gameEndEffects',
 ] as const satisfies readonly (keyof Enriched.GameEntry)[];
 
 // The server keeps a rewind vote open while a player is disconnected (only leaving ends it) and sends the request
