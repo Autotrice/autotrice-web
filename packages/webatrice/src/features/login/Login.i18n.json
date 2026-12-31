@@ -7,7 +7,7 @@
     "header": {
       "title": "Sign in",
       "brand": "Autotrice",
-      "headline": "An unofficial, free client for playing Magic: The Gathering online."
+      "headline": "A free and open-source rules-automated virtual tabletop for Commander and other Magic formats."
     },
     "action": {
       "watchReplay": "Watch a replay",

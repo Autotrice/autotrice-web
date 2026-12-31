@@ -21,6 +21,18 @@ describe('deriveWaitingOn', () => {
     expect(deriveWaitingOn({ stackSize: 0, combat: IDLE_COMBAT, localPlayerId: LOCAL })).toBeUndefined();
   });
 
+  it('waits for the players who still have to keep their opening hand, after everything else', () => {
+    const input = { stackSize: 0, activePlayerId: LOCAL, localPlayerId: LOCAL };
+    expect(deriveWaitingOn({ ...input, keepingPlayerIds: [REMOTE] })).toEqual({
+      kind: 'keepHand', playerId: REMOTE, local: false, detail: { kind: 'keepHand' },
+    });
+    expect(deriveWaitingOn({ ...input, keepingPlayerIds: [LOCAL, REMOTE] })).toEqual({
+      kind: 'keepHand', playerId: LOCAL, playerIds: [LOCAL, REMOTE], local: true, detail: { kind: 'keepHand' },
+    });
+    expect(deriveWaitingOn({ ...input, stackSize: 1, keepingPlayerIds: [REMOTE] })?.kind).toBe('priority');
+    expect(deriveWaitingOn({ ...input, keepingPlayerIds: [] })).toBeUndefined();
+  });
+
   it('puts a server prompt ahead of combat and the stack', () => {
     expect(
       deriveWaitingOn({

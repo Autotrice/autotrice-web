@@ -51,6 +51,7 @@ export { setPlaymat } from './setPlaymat';
 export { queryValidTargets } from './queryValidTargets';
 export { resolveCard } from './resolveCard';
 export { undoResolve } from './undoResolve';
+export { keepHand } from './keepHand';
 export { keepHandSize } from './keepHandSize';
 export { rewindVote } from './rewindVote';
 export { declareAttacker } from './declareAttacker';
@@ -69,7 +70,14 @@ export {
   type TapForManaOption,
   type TapForManaResult,
 } from './tapForMana';
-export { payCost, type PayCostResult, type PayCostPlan, type PayCostParams } from './payCost';
+export {
+  payCost,
+  type PayCostAutoTapPlan,
+  type PayCostAutoTapStep,
+  type PayCostResult,
+  type PayCostPlan,
+  type PayCostParams,
+} from './payCost';
 export { activateAbility, type ActivateAbilityResult, type ActivateAbilityParams } from './activateAbility';
 export { undoMana } from './undoMana';
 export { setPhaseStops } from './setPhaseStops';

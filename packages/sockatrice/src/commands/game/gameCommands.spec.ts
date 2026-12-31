@@ -40,6 +40,7 @@ import {
   Command_Unconcede_ext,
   Command_SetPlaymat_ext,
   Command_ResolveCard_ext,
+  Command_KeepHand_ext,
   Command_KeepHandSize_ext,
   Command_UndoResolve_ext,
   Command_UndoResolveSchema,
@@ -89,6 +90,7 @@ import { setCardCounter } from './setCardCounter';
 import { setCounter } from './setCounter';
 import { resolveCard } from './resolveCard';
 import { undoResolve } from './undoResolve';
+import { keepHand } from './keepHand';
 import { keepHandSize } from './keepHandSize';
 import { declareAttacker } from './declareAttacker';
 import { declareBlocker } from './declareBlocker';
@@ -279,6 +281,11 @@ describe('Game commands — delegate to WebClient.instance.protobuf.sendGameComm
     expect(WebClient.instance.protobuf.sendGameCommand).toHaveBeenCalledWith(gameId, Command_LeaveGame_ext, expect.any(Object));
   });
 
+  it('leaveGame forgets the left game\'s seats (own, acting and turn-controlled)', () => {
+    leaveGame(gameId);
+    expect(WebClient.instance.protobuf.clearGameSeats).toHaveBeenCalledWith(gameId);
+  });
+
   it('moveCard sends Command_MoveCard', () => {
     moveCard(gameId, { startZone: 'hand', targetZone: 'graveyard' });
     expect(WebClient.instance.protobuf.sendGameCommand).toHaveBeenCalledWith(
@@ -291,6 +298,14 @@ describe('Game commands — delegate to WebClient.instance.protobuf.sendGameComm
     mulligan(gameId, { number: 7 });
     expect(WebClient.instance.protobuf.sendGameCommand).toHaveBeenCalledWith(
       gameId, Command_Mulligan_ext, expect.objectContaining({ number: 7 })
+    );
+  });
+
+  it('mulligan forwards command options when given', () => {
+    const onError = vi.fn();
+    mulligan(gameId, { number: 7 }, { onError });
+    expect(WebClient.instance.protobuf.sendGameCommand).toHaveBeenCalledWith(
+      gameId, Command_Mulligan_ext, expect.objectContaining({ number: 7 }), { onError }
     );
   });
 
@@ -585,6 +600,15 @@ describe('Game commands — delegate to WebClient.instance.protobuf.sendGameComm
     };
     options.onError(5);
     expect(onRefused).toHaveBeenCalledWith(5);
+  });
+
+  it('keepHand sends Command_KeepHand and forwards options', () => {
+    const onError = vi.fn();
+    keepHand(gameId, { onError });
+    const call = vi.mocked(WebClient.instance.protobuf.sendGameCommand).mock.calls.at(-1)!;
+    expect(call[0]).toBe(gameId);
+    expect(call[1]).toBe(Command_KeepHand_ext);
+    expect(call[3]).toEqual({ onError });
   });
 
   it('keepHandSize sends Command_KeepHandSize and forwards options', () => {

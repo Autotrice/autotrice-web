@@ -1,4 +1,4 @@
-import { useId, useMemo } from 'react';
+import { memo, useId, useMemo, useRef, type CSSProperties, type ReactNode } from 'react';
 import { useForkRef } from '@mui/material/utils';
 import { useTranslation } from 'react-i18next';
 import { ZoneName } from '@autotrice/sockatrice';
@@ -9,7 +9,7 @@ import { useAnimationPreference, usePreference, useSnapGridVisible } from '@app/
 
 import ContextMenu from '../../context-menus/ContextMenu/ContextMenu';
 import { PlaymatArt, usePlayerPlaymat } from '../../PlayerPlaymat';
-import { usePlayerSeatContext } from '../../ui/PlayerBoard/PlayerSeatContext';
+import { useBattlefieldSeatContext, usePlayerSeatContext } from '../../ui/PlayerBoard/PlayerSeatContext';
 import type { BattlefieldCardViewModel } from '../../ui/PlayerBoard/playerBoard.types';
 import { useSeatCardFocus } from '../../ui/PlayerBoard/useSeatCardFocus';
 import { cardLabel } from '../../ui/SeatCard/cardLabel';
@@ -17,8 +17,12 @@ import { GAME_FOCUS_RING } from '../../ui/focusRing';
 import { CARD_CORNER_RADIUS, CARD_HEIGHT, CARD_WIDTH } from '../../ui/SeatCard/cardSize';
 import { faceBasePT, shownFaceName } from '../../context-menus/CardContextMenu/castFaces';
 import Card from '../../ui/SeatCard/SeatCard';
-import { resolveBattlefieldMana } from '../../ui/SeatCard/manaIndicators';
-import { resolveSagaBadge } from '../../ui/SeatCard/sagaRules';
+import {
+  landManaIndicatorsEqual,
+  resolveBattlefieldManaMap,
+  type LandManaIndicator,
+} from '../../ui/SeatCard/manaIndicators';
+import { resolveSagaBadge, sagaBadgesEqual, type SagaBadgeState } from '../../ui/SeatCard/sagaRules';
 import { SEAT_DROP_PRIORITY, seatDragOwner } from '../../../hooks/seatDropPlan';
 import { dragCastsToStack } from '../../ui/SharedStack/castToStack';
 import { useCombatHints } from '../../../hooks/useCombatHints';
@@ -47,6 +51,7 @@ import { attachmentLinks } from './attachmentLinks';
 import TuckedExile from './TuckedExile';
 import { useFreeformFlagSync, usePlayerFreeform } from './useFreeformFlag';
 import { useHighlightedAbilitySource } from '../../ui/abilitySourceHighlight';
+import { useAutoTapPreview } from '../../ui/autoTapPreviewHighlight';
 import {
   ABILITY_SOURCE_RING,
   ATTACH_SOURCE_RING,
@@ -56,6 +61,38 @@ import {
 } from '../../ui/seatColors/seatColors';
 
 const NO_TUCKED: ReadonlyMap<number, never[]> = new Map();
+
+function isAttached(c: BattlefieldCardViewModel): boolean {
+  return c.attachTargetCardId != null && c.attachTargetCardId >= 0;
+}
+
+/**
+ * Isolates the board's context-menu item list from `BattlefieldContent`: menu items rebuild on
+ * hand/mana/dialog changes, whereas the battlefield grid and its cards only care about board state.
+ */
+function BattlefieldContextMenu({
+  label,
+  wrapperClassName,
+  wrapperStyle,
+  children,
+}: {
+  label: string;
+  wrapperClassName?: string;
+  wrapperStyle?: CSSProperties;
+  children: ReactNode;
+}) {
+  const { isSelf, battlefieldMenuItems, opponentBattlefieldMenuItems } = usePlayerSeatContext();
+  return (
+    <ContextMenu
+      items={isSelf ? battlefieldMenuItems : opponentBattlefieldMenuItems}
+      label={label}
+      wrapperClassName={wrapperClassName}
+      wrapperStyle={wrapperStyle}
+    >
+      {children}
+    </ContextMenu>
+  );
+}
 
 /**
  * Non-interactive overlay: dashed outline at every snap slot + the divider
@@ -151,7 +188,7 @@ function BattlefieldSlotOverlay({
   );
 }
 
-export default function Battlefield() {
+const BattlefieldContent = memo(function BattlefieldContent() {
   const { t } = useTranslation();
   const hintOf = useCombatHints();
   const {
@@ -159,7 +196,6 @@ export default function Battlefield() {
     attachPending,
     attachPicking,
     battlefieldDisplayList,
-    battlefieldMenuItems,
     cardMetaByName,
     handOnTop,
     isDragging,
@@ -170,16 +206,14 @@ export default function Battlefield() {
     name,
     onCardDoubleClick,
     openSeatCardMenu,
-    opponentBattlefieldMenuItems,
     playerId,
     resolveFaceImageUri,
     tokenArtFor,
-    seatGrid,
     seatId,
     selection,
     startSeatCardDrag,
     tokenMetaByName,
-  } = usePlayerSeatContext();
+  } = useBattlefieldSeatContext();
   const keysHintId = useId();
   const gameId = useGameId();
   // The marker is automation information: show it only in games with card effects automated.
@@ -192,6 +226,7 @@ export default function Battlefield() {
   );
   const playmat = usePlayerPlaymat(playerId, isSelf);
   const abilitySourceCardId = useHighlightedAbilitySource(playerId);
+  const autoTapPreview = useAutoTapPreview(playerId);
   const justRewound = useJustRewound();
   const tapAnimation = useAnimationPreference('tapAnimation') && !justRewound;
   // FREEFORM: the owner's announced flag, so every viewer draws the same arrangement.
@@ -261,24 +296,66 @@ export default function Battlefield() {
     return faceBasePT(meta, !c.faceDown ? c.activeFace : undefined);
   };
   const shownPT = (c: BattlefieldCardViewModel) => c.pt || (c.faceDown ? undefined : basePTFor(c));
-  const isAttached = (c: BattlefieldCardViewModel) => c.attachTargetCardId != null && c.attachTargetCardId >= 0;
-  const lines = (() => {
+  const lines = useMemo(() => {
+    const unattachedByKey = new Map<string, BattlefieldCardViewModel>();
+    for (const p of battlefieldDisplayList) {
+      if (!isAttached(p)) {
+        const key = boardCardKey(p, playerId);
+        if (!unattachedByKey.has(key)) {
+          unattachedByKey.set(key, p);
+        }
+      }
+    }
     const byRow: BattlefieldCardViewModel[][] = Array.from({ length: BATTLEFIELD_ROWS }, () => []);
     for (const c of battlefieldDisplayList) {
       const parent = isAttached(c) && c.attachTargetPlayerId === playerId
-        ? battlefieldDisplayList.find((p) => boardCardKey(p, playerId) === String(c.attachTargetCardId) && !isAttached(p))
+        ? unattachedByKey.get(String(c.attachTargetCardId))
         : undefined;
       const wireRow = (parent ?? c).slot.row;
       byRow[handOnTop ? BATTLEFIELD_ROWS - 1 - wireRow : wireRow]?.push(c);
     }
     const x = (c: BattlefieldCardViewModel) => battlefieldPositions.get(boardCardKey(c, playerId))?.x ?? 0;
     return byRow.map((row) => row.sort((a, b) => x(a) - x(b)).map((c) => boardCardKey(c, playerId)));
-  })();
+  }, [battlefieldDisplayList, playerId, handOnTop, battlefieldPositions]);
   // Hover-preview attachment names: the permanents fanned under each card and the host of an attached one.
   const attachmentLinksById = useMemo(
     () => attachmentLinks(battlefieldDisplayList, playerId),
     [battlefieldDisplayList, playerId],
   );
+  const serializedCellWidths = useMemo(
+    () => JSON.stringify(Array.from(cellWidths.entries())),
+    [cellWidths],
+  );
+  const prevManaIndicatorsRef = useRef<Map<string, LandManaIndicator | null>>(new Map());
+  const manaIndicatorByCardKey = useMemo(() => {
+    const prev = prevManaIndicatorsRef.current;
+    const raw = resolveBattlefieldManaMap(
+      battlefieldDisplayList,
+      landManaContext,
+      (c) => boardCardKey(c, playerId),
+      (c) => cardMetaFor(c, cardMetaByName),
+    );
+    const next = new Map<string, LandManaIndicator | null>();
+    for (const [key, value] of raw) {
+      const prior = prev.get(key);
+      next.set(key, prior !== undefined && landManaIndicatorsEqual(prior, value) ? prior : value);
+    }
+    prevManaIndicatorsRef.current = next;
+    return next;
+  }, [battlefieldDisplayList, landManaContext, playerId, cardMetaByName]);
+  const prevSagaBadgesRef = useRef<Map<string, SagaBadgeState | null>>(new Map());
+  const sagaBadgeByCardKey = useMemo(() => {
+    const prev = prevSagaBadgesRef.current;
+    const next = new Map<string, SagaBadgeState | null>();
+    for (const c of battlefieldDisplayList) {
+      const key = boardCardKey(c, playerId);
+      const value = resolveSagaBadge({ ...c, name: shownFaceName(c) }, cardMetaFor(c, cardMetaByName));
+      const prior = prev.get(key);
+      next.set(key, prior !== undefined && sagaBadgesEqual(prior, value) ? prior : value);
+    }
+    prevSagaBadgesRef.current = next;
+    return next;
+  }, [battlefieldDisplayList, playerId, cardMetaByName]);
   // A token the server made from a script has art only when a printing
   // matches its characteristics; otherwise it is drawn as a generated
   // token. Everything else resolves by provider id, then by name.
@@ -324,12 +401,7 @@ export default function Battlefield() {
   useHorizontalWheelScroll(scrollContainerRef);
 
   return (
-    <ContextMenu
-      items={isSelf ? battlefieldMenuItems : opponentBattlefieldMenuItems}
-      label={t('PlayerBoard.playerMenu', { name })}
-      wrapperClassName="min-h-0 relative isolate"
-      wrapperStyle={seatGrid.battlefield}
-    >
+    <>
       {playmat ? <PlaymatArt art={playmat} testId="player-playmat" /> : <ZoneBackground zone="table" />}
       <ValueFlashOverlay flash={damageFlash} kind="damage" />
       {/* Lands divider — spans the full width of the play area,
@@ -386,7 +458,7 @@ export default function Battlefield() {
           // widths when a card is dragged over another player's board.
           // JSON.stringify on a Map returns [], so materialize entries
           // first. Cheap even for a few hundred cards.
-          data-cell-widths={JSON.stringify(Array.from(cellWidths.entries()))}
+          data-cell-widths={serializedCellWidths}
           className="relative"
           // Absolute-positioned children (cards + slot outlines) sit at
           // pixel coordinates computed from cellWidths + rowTopY. The
@@ -438,239 +510,266 @@ export default function Battlefield() {
               )}
             </SeatDropPreview>
           )}
-          {(() => {
-            // Group cards by slot for insertion-order stacking. For
-            // server-authoritative cards `subSlot` carries the true
-            // stack index (from `wire_x % 3`); for the drop-to-ack
-            // window we fall back to the group's insertion index so
-            // multiple optimistic drops on the same slot don't overlap.
-            const groups = new Map<string, string[]>();
-            for (const c of battlefieldDisplayList) {
-              const key = `${c.slot.row},${c.slot.col}`;
-              const list = groups.get(key) ?? [];
-              list.push(c.id);
-              groups.set(key, list);
-            }
-            return battlefieldDisplayList.map((c) => {
-              const cardKey = boardCardKey(c, playerId);
-              // Position resolved from the shared `battlefieldPositions`
-              // map above: parents get shifted to accommodate children,
-              // attached children fan diagonally under their parent, and
-              // free cards fall back to slotOriginPx. See the
-              // battlefieldPositions builder for the full algorithm.
-              const origin = battlefieldPositions.get(cardKey) ?? {
-                x: 0,
-                y: 0,
-              };
-              const dragging = isDragging(cardKey, 'battlefield');
-              const hint = hintOf(
-                {
-                  ...c,
-                  id: Number(c.id),
-                  pt: c.faceDown ? c.pt : hintPT(c.pt, {
-                    creature: isCreatureCard({ name: shownFaceName(c), faceDown: c.faceDown }, cardMetaFor(c, cardMetaByName)),
-                    pt: basePTFor(c),
-                  }),
-                  summoningSick: automateCardEffects && c.summoningSick,
-                },
-                c.ownerPlayerId ?? playerId,
-              );
-              const selected =
+          {battlefieldDisplayList.map((c) => {
+            const cardKey = boardCardKey(c, playerId);
+            // Position resolved from the shared `battlefieldPositions`
+            // map above: parents get shifted to accommodate children,
+            // attached children fan diagonally under their parent, and
+            // free cards fall back to slotOriginPx. See the
+            // battlefieldPositions builder for the full algorithm.
+            const origin = battlefieldPositions.get(cardKey) ?? {
+              x: 0,
+              y: 0,
+            };
+            const dragging = isDragging(cardKey, 'battlefield');
+            const hint = hintOf(
+              {
+                ...c,
+                id: Number(c.id),
+                pt: c.faceDown ? c.pt : hintPT(c.pt, {
+                  creature: isCreatureCard({ name: shownFaceName(c), faceDown: c.faceDown }, cardMetaFor(c, cardMetaByName)),
+                  pt: basePTFor(c),
+                }),
+                summoningSick: automateCardEffects && c.summoningSick,
+              },
+              c.ownerPlayerId ?? playerId,
+            );
+            const selected =
             selection?.zone === 'battlefield' && selection.ids.has(cardKey);
-              // Attach source ring — green while pending so the user
-              // can see which cards they're about to attach. Primary
-              // source drives the pending arrow anchor; extras (from a
-              // multi-selection attach) get the ring too.
-              const cardIdNum = Number(c.id);
-              const isAbilitySource =
-                abilitySourceCardId != null
-                && (c.ownerPlayerId ?? playerId) === playerId
-                && cardIdNum === abilitySourceCardId;
-              const isAttachSource =
+            // Attach source ring — green while pending so the user
+            // can see which cards they're about to attach. Primary
+            // source drives the pending arrow anchor; extras (from a
+            // multi-selection attach) get the ring too.
+            const cardIdNum = Number(c.id);
+            const isAbilitySource =
+              abilitySourceCardId != null
+              && (c.ownerPlayerId ?? playerId) === playerId
+              && cardIdNum === abilitySourceCardId;
+            const autoTapEntry = autoTapPreview != null && isOwnBoardCard(c, playerId)
+              ? (autoTapPreview.get(cardIdNum) ?? null)
+              : null;
+            const isAttachSource =
             attachPending != null &&
             isOwnBoardCard(c, playerId) &&
             (cardIdNum === attachPending.sourceCardId ||
               attachExtraSourceIds.includes(cardIdNum));
-              const links = attachmentLinksById.get(cardKey);
-              // Keyed by the id of this player's own card; another player's card attached here can have the same id.
-              const tucks = isOwnBoardCard(c, playerId) ? tuckedByHost.get(cardIdNum) : undefined;
-              return (
-                <div
-                  key={cardKey}
-                  {...cardProps(c)}
-                  data-card
-                  data-zone="battlefield"
-                  data-card-id={c.id}
-                  data-slot-col={c.slot.col}
-                  data-selected={selected || undefined}
-                  data-combat-hint={hint ? (hint.dim ? 'dim' : 'legal') : undefined}
-                  data-board-pick={hint?.badge != null ? hint.badge : undefined}
-                  title={hint?.reason}
-                  // Arrow interaction: the useGameArrowInteractions hook
-                  // hit-tests via `data-card-owner` + `data-card-zone`
-                  // during right-click-drag, and the GameArrowOverlay
-                  // resolves committed arrow endpoints against the same
-                  // attributes. Zone value is the Cockatrice wire name
-                  // (`ZoneName.TABLE`) so the DOM lookup matches the
-                  // server's start/target_zone strings.
-                  data-card-owner={c.ownerPlayerId ?? playerId}
-                  data-ability-source={isAbilitySource || undefined}
-                  data-card-zone={ZoneName.TABLE}
-                  // Hover uses an arbitrary z far above the position-
-                  // derived base so a mid-battlefield hover always pops
-                  // to the top regardless of Y stacking.
-                  className={`absolute hover:z-[10000] focus-visible:z-[10000] ${GAME_FOCUS_RING}`}
-                  onPointerDown={(e) =>
-                  // Pass the FULL BattlefieldCard object (not a
-                  // stripped `{id, name, scryfallId}` projection):
-                  // the drag ghost casts `drag.cards` back to
-                  // BattlefieldCard to render annotation / PT /
-                  // counters / faceDown / tapped rotation. Since
-                  // BattlefieldCard extends HandCard structurally,
-                  // this widens cleanly at the call site.
-                    startSeatCardDrag(e, c, 'battlefield', battlefieldDisplayList)
-                  }
-                  onContextMenu={
-                    c
-                      ? (e) => {
-                        e.preventDefault();
-                        // Stop the event from bubbling up to the
-                        // battlefield's ContextMenu wrapper — otherwise
-                        // right-clicking a card opens both the card menu
-                        // AND the player menu at the same position.
-                        // Also opens for opponent cards; the menu render
-                        // below branches on isSelf between the full owner
-                        // menu and Cockatrice's minimal opponent menu
-                        // (Draw arrow / Clone / Select / Reduce life by
-                        // power / View related cards — card_menu.cpp:183).
-                        e.stopPropagation();
-                        openSeatCardMenu({
-                          kind: 'battlefield',
-                          playerId: menuOwnerId,
-                          cardId: cardKey,
-                          x: e.clientX,
-                          y: e.clientY,
-                        });
-                      }
-                      : undefined
-                  }
-                  onDoubleClick={(e) => onCardDoubleClick('battlefield', c, e)}
-                  style={{
-                    width: CARD_WIDTH,
-                    height: CARD_HEIGHT,
-                    left: `${origin.x}px`,
-                    top: `${origin.y}px`,
-                    // Position-derived stacking: higher-Y cards render on
-                    // top. This is what makes attached parents (y = base+15)
-                    // sit visually ABOVE their children (y = base+5) — the
-                    // parent's full art shows, children peek out from the
-                    // fan. Ports Cockatrice's `ZValues::tableCardZValue`
-                    // formula from z_values.h:72-75; without it, DOM order
-                    // decides and children played after the parent stomp on
-                    // top of it.
-                    zIndex: Math.round(origin.y * 100) + Math.round(origin.x),
-                    touchAction: isSelf ? 'none' : undefined,
-                    cursor: attachPicking
-                      ? 'crosshair'
-                      : isSelf
-                        ? 'grab'
-                        : 'default',
-                    opacity: dragging ? 0 : hint?.dim || c.phasedOut ? 0.4 : 1,
-                    outline: hint?.outline ? '2px solid rgb(248 113 113 / 0.8)' : undefined,
-                    outlineOffset: hint?.outline ? 1 : undefined,
-                    // Ring priority (outer overrides inner visually):
-                    //   • attach source → green (Cockatrice's arrow color)
-                    //   • marquee-selected → blue
-                    //   • doesntUntap → amber
-                    // (the seat tokens; see seatColors)
-                    // When multiple apply they layer, but attach-source
-                    // takes visual precedence since it's the ephemeral
-                    // "you're mid-flow" cue.
-                    boxShadow: isAbilitySource
-                      ? ABILITY_SOURCE_RING
-                      : isAttachSource
-                        ? ATTACH_SOURCE_RING
-                        : selected
-                          ? c.doesntUntap
-                            ? SELECTED_DOESNT_UNTAP_RING
-                            : SELECTED_RING
-                          : c.doesntUntap
-                            ? DOESNT_UNTAP_RING
-                            : undefined,
-                    borderRadius: CARD_CORNER_RADIUS,
-                    // Tapped cards rotate 90° clockwise in place.
-                    // transform-origin: center keeps the pivot at the
-                    // card's midpoint so it doesn't drift off its slot.
-                    transform: c.tapped ? 'rotate(90deg)' : undefined,
-                    transformOrigin: 'center',
-                    transition: tapAnimation ? 'transform 150ms ease-out' : undefined,
-                  }}
-                >
-                  <Card
-                    name={shownFaceName(c)}
-                    {...battlefieldArt(c)}
-                    id={c.id}
-                    faceDown={c.faceDown}
-                    foil={c.foil}
-                    // Prefer the server's `pt` (initial value from
-                    // `playCard` or an `AttrPT` change); fall back to
-                    // the prefetched base P/T from the Scryfall
-                    // lookup cache so untouched creatures still
-                    // show their printed stats. Face-down cards keep
-                    // whatever PT the server has recorded so a manifested
-                    // creature's stats stay readable (Cockatrice does
-                    // the same).
-                    pt={shownPT(c)}
-                    basePT={basePTFor(c)}
-                    annotation={c.annotation}
-                    originalOwnerName={c.originalOwnerName}
-                    damage={c.damage}
-                    counters={c.counters}
-                    eotBuffs={c.eotBuffs}
-                    grantedKeywords={c.grantedKeywords}
-                    goadedBy={c.goadedBy}
-                    mustAttack={c.mustAttack}
-                    cardText={cardMetaFor(c, cardMetaByName)?.text}
-                    copyOf={c.copyOf}
-                    destroyOnZoneChange={c.destroyOnZoneChange}
-                    chosen={c.chosen}
-                    summoningSick={automateCardEffects && c.summoningSick}
-                    suspected={c.suspected}
-                    exerted={c.exerted}
-                    prepared={c.prepared}
-                    unlockedDoors={c.unlockedDoors}
-                    phasedOut={c.phasedOut}
+            const links = attachmentLinksById.get(cardKey);
+            // Keyed by the id of this player's own card; another player's card attached here can have the same id.
+            const tucks = isOwnBoardCard(c, playerId) ? tuckedByHost.get(cardIdNum) : undefined;
+            return (
+              <div
+                key={cardKey}
+                {...cardProps(c)}
+                data-card
+                data-zone="battlefield"
+                data-card-id={c.id}
+                data-slot-col={c.slot.col}
+                data-selected={selected || undefined}
+                data-combat-hint={hint ? (hint.dim ? 'dim' : 'legal') : undefined}
+                data-board-pick={hint?.badge != null ? hint.badge : undefined}
+                title={hint?.reason}
+                // Arrow interaction: the useGameArrowInteractions hook
+                // hit-tests via `data-card-owner` + `data-card-zone`
+                // during right-click-drag, and the GameArrowOverlay
+                // resolves committed arrow endpoints against the same
+                // attributes. Zone value is the Cockatrice wire name
+                // (`ZoneName.TABLE`) so the DOM lookup matches the
+                // server's start/target_zone strings.
+                data-card-owner={c.ownerPlayerId ?? playerId}
+                data-ability-source={isAbilitySource || undefined}
+                data-auto-tap-preview={autoTapEntry ? (autoTapEntry.lifeLoss > 0 ? 'pain' : 'tap') : undefined}
+                data-card-zone={ZoneName.TABLE}
+                // Hover uses an arbitrary z far above the position-
+                // derived base so a mid-battlefield hover always pops
+                // to the top regardless of Y stacking.
+                className={`absolute hover:z-[10000] focus-visible:z-[10000] ${GAME_FOCUS_RING}${
+                  autoTapEntry != null
+                    ? (autoTapEntry.lifeLoss > 0 ? ' ring-2 ring-amber-400/90' : ' ring-2 ring-accent/80')
+                    : ''
+                }`}
+                onPointerDown={(e) =>
+                // Pass the FULL BattlefieldCard object (not a
+                // stripped `{id, name, scryfallId}` projection):
+                // the drag ghost casts `drag.cards` back to
+                // BattlefieldCard to render annotation / PT /
+                // counters / faceDown / tapped rotation. Since
+                // BattlefieldCard extends HandCard structurally,
+                // this widens cleanly at the call site.
+                  startSeatCardDrag(e, c, 'battlefield', battlefieldDisplayList)
+                }
+                onContextMenu={
+                  c
+                    ? (e) => {
+                      e.preventDefault();
+                      // Stop the event from bubbling up to the
+                      // battlefield's ContextMenu wrapper — otherwise
+                      // right-clicking a card opens both the card menu
+                      // AND the player menu at the same position.
+                      // Also opens for opponent cards; the menu render
+                      // below branches on isSelf between the full owner
+                      // menu and Cockatrice's minimal opponent menu
+                      // (Draw arrow / Clone / Select / Reduce life by
+                      // power / View related cards — card_menu.cpp:183).
+                      e.stopPropagation();
+                      openSeatCardMenu({
+                        kind: 'battlefield',
+                        playerId: menuOwnerId,
+                        cardId: cardKey,
+                        x: e.clientX,
+                        y: e.clientY,
+                      });
+                    }
+                    : undefined
+                }
+                onDoubleClick={(e) => onCardDoubleClick('battlefield', c, e)}
+                style={{
+                  width: CARD_WIDTH,
+                  height: CARD_HEIGHT,
+                  left: `${origin.x}px`,
+                  top: `${origin.y}px`,
+                  // Position-derived stacking: higher-Y cards render on
+                  // top. This is what makes attached parents (y = base+15)
+                  // sit visually ABOVE their children (y = base+5) — the
+                  // parent's full art shows, children peek out from the
+                  // fan. Ports Cockatrice's `ZValues::tableCardZValue`
+                  // formula from z_values.h:72-75; without it, DOM order
+                  // decides and children played after the parent stomp on
+                  // top of it.
+                  zIndex: Math.round(origin.y * 100) + Math.round(origin.x),
+                  touchAction: isSelf ? 'none' : undefined,
+                  cursor: attachPicking
+                    ? 'crosshair'
+                    : isSelf
+                      ? 'grab'
+                      : 'default',
+                  opacity: dragging ? 0 : hint?.dim || c.phasedOut ? 0.4 : 1,
+                  outline: hint?.outline ? '2px solid rgb(248 113 113 / 0.8)' : undefined,
+                  outlineOffset: hint?.outline ? 1 : undefined,
+                  // Ring priority (outer overrides inner visually):
+                  //   • attach source → green (Cockatrice's arrow color)
+                  //   • marquee-selected → blue
+                  //   • doesntUntap → amber
+                  // (the seat tokens; see seatColors)
+                  // When multiple apply they layer, but attach-source
+                  // takes visual precedence since it's the ephemeral
+                  // "you're mid-flow" cue.
+                  boxShadow: isAbilitySource
+                    ? ABILITY_SOURCE_RING
+                    : isAttachSource
+                      ? ATTACH_SOURCE_RING
+                      : selected
+                        ? c.doesntUntap
+                          ? SELECTED_DOESNT_UNTAP_RING
+                          : SELECTED_RING
+                        : c.doesntUntap
+                          ? DOESNT_UNTAP_RING
+                          : undefined,
+                  borderRadius: CARD_CORNER_RADIUS,
+                  // Tapped cards rotate 90° clockwise in place.
+                  // transform-origin: center keeps the pivot at the
+                  // card's midpoint so it doesn't drift off its slot.
+                  transform: c.tapped ? 'rotate(90deg)' : undefined,
+                  transformOrigin: 'center',
+                  transition: tapAnimation ? 'transform 150ms ease-out' : undefined,
+                }}
+              >
+                <Card
+                  name={shownFaceName(c)}
+                  {...battlefieldArt(c)}
+                  id={c.id}
+                  faceDown={c.faceDown}
+                  foil={c.foil}
+                  // Prefer the server's `pt` (initial value from
+                  // `playCard` or an `AttrPT` change); fall back to
+                  // the prefetched base P/T from the Scryfall
+                  // lookup cache so untouched creatures still
+                  // show their printed stats. Face-down cards keep
+                  // whatever PT the server has recorded so a manifested
+                  // creature's stats stay readable (Cockatrice does
+                  // the same).
+                  pt={shownPT(c)}
+                  basePT={basePTFor(c)}
+                  annotation={c.annotation}
+                  originalOwnerName={c.originalOwnerName}
+                  damage={c.damage}
+                  counters={c.counters}
+                  eotBuffs={c.eotBuffs}
+                  grantedKeywords={c.grantedKeywords}
+                  goadedBy={c.goadedBy}
+                  mustAttack={c.mustAttack}
+                  cardText={cardMetaFor(c, cardMetaByName)?.text}
+                  copyOf={c.copyOf}
+                  destroyOnZoneChange={c.destroyOnZoneChange}
+                  chosen={c.chosen}
+                  summoningSick={automateCardEffects && c.summoningSick}
+                  suspected={c.suspected}
+                  exerted={c.exerted}
+                  prepared={c.prepared}
+                  unlockedDoors={c.unlockedDoors}
+                  phasedOut={c.phasedOut}
 
-                    landMana={resolveBattlefieldMana(c, cardMetaFor(c, cardMetaByName), landManaContext)}
-                    saga={resolveSagaBadge({ ...c, name: shownFaceName(c) }, cardMetaFor(c, cardMetaByName))}
-                    attachedNames={links?.attachedNames}
-                    attachedToName={links?.attachedToName}
+                  landMana={manaIndicatorByCardKey.get(cardKey) ?? null}
+                  saga={sagaBadgeByCardKey.get(cardKey) ?? null}
+                  attachedNames={links?.attachedNames}
+                  attachedToName={links?.attachedToName}
+                />
+                {tucks && (
+                  <TuckedExile
+                    tucks={tucks}
+                    hostName={shownFaceName(c) || t('SeatCard.faceDown', { id: `#${cardIdNum}` })}
                   />
-                  {tucks && (
-                    <TuckedExile
-                      tucks={tucks}
-                      hostName={shownFaceName(c) || t('SeatCard.faceDown', { id: `#${cardIdNum}` })}
-                    />
-                  )}
-                  {hint?.badge != null && (
-                    <span
-                      data-testid="board-pick-badge"
-                      aria-hidden="true"
-                      // On the card's left edge, mid-height: the strip a card under a stacked cell still shows (24px
-                      // across), clear of the name at the top and the P/T and counters at the bottom.
-                      className={'pointer-events-none absolute left-0 top-1/2 z-10 flex h-5 min-w-5 -translate-y-1/2 '
-                        + 'items-center justify-center rounded-full bg-accent text-xs font-bold tabular-nums text-on-accent shadow'}
-                    >
-                      {hint.badge}
-                    </span>
-                  )}
-                </div>
-              );
-            });
-          })()}
+                )}
+                {hint?.badge != null && (
+                  <span
+                    data-testid="board-pick-badge"
+                    aria-hidden="true"
+                    // On the card's left edge, mid-height: the strip a card under a stacked cell still shows (24px
+                    // across), clear of the name at the top and the P/T and counters at the bottom.
+                    className={'pointer-events-none absolute left-0 top-1/2 z-10 flex h-5 min-w-5 -translate-y-1/2 '
+                      + 'items-center justify-center rounded-full bg-accent text-xs font-bold tabular-nums text-on-accent shadow'}
+                  >
+                    {hint.badge}
+                  </span>
+                )}
+                {autoTapEntry != null && (Boolean(autoTapEntry.produced) || autoTapEntry.lifeLoss > 0) && (
+                  <span
+                    data-testid={`auto-tap-badge-${cardIdNum}`}
+                    aria-hidden="true"
+                    className={
+                      'pointer-events-none absolute right-1 top-1 z-20 flex items-center gap-1 rounded px-1.5 py-0.5 '
+                      + `text-[10px] font-bold shadow ${
+                        autoTapEntry.lifeLoss > 0
+                          ? 'border border-amber-400/80 bg-amber-950/90 text-amber-200'
+                          : 'border border-accent/70 bg-bg-surface/95 text-accent-bright'
+                      }`
+                    }
+                  >
+                    {autoTapEntry.produced && <span>{autoTapEntry.produced}</span>}
+                    {autoTapEntry.lifeLoss > 0 && (
+                      <span>{t('PlayerBoard.autoTapLifeLoss', { amount: autoTapEntry.lifeLoss })}</span>
+                    )}
+                  </span>
+                )}
+              </div>
+            );
+          })}
         </div>
         <span id={keysHintId} hidden>{t('PlayerBoard.cardKeys')}</span>
       </div>
-    </ContextMenu>
+    </>
   );
-}
+});
+
+export default memo(function Battlefield() {
+  const { t } = useTranslation();
+  const { name, seatGrid } = useBattlefieldSeatContext();
+  return (
+    <BattlefieldContextMenu
+      label={t('PlayerBoard.playerMenu', { name })}
+      wrapperClassName="min-h-0 relative isolate"
+      wrapperStyle={seatGrid.battlefield}
+    >
+      <BattlefieldContent />
+    </BattlefieldContextMenu>
+  );
+});

@@ -13,6 +13,7 @@ import type {
   SeatMoveCard,
   SeatMoveDestination,
 } from '../PlayerBoard/playerBoard.types';
+import { useGameCommandFailure } from '../../../hooks/useGameCommandFailure';
 import { useLibraryViewFailure } from '../../../hooks/useLibraryViewFailure';
 import { useMoveCard } from './useMoveCard';
 
@@ -25,6 +26,7 @@ export function usePlayerZoneCommands(playerId: number): PlayerZoneCommands | un
   const moveCard = useMoveCard(gameId);
   const putCard = useMoveCard(gameId, null);
   const reportLibraryViewFailure = useLibraryViewFailure();
+  const reportFailure = useGameCommandFailure();
 
   return useMemo(() => {
     if (gameId == null || !moveCard || !putCard) {
@@ -73,6 +75,7 @@ export function usePlayerZoneCommands(playerId: number): PlayerZoneCommands | un
         x: to.index === 'end' ? -1 : (to.index ?? 0),
         y: to.row ?? 0,
         ...(to.reversed !== undefined && { isReversed: to.reversed }),
+        ...(to.intent !== undefined && { intent: to.intent }),
       };
       if (to.shuffleMoved && to.zone === ZoneName.DECK && cards.length > 1) {
         const atBottom = to.reversed || to.index === 'end';
@@ -88,7 +91,9 @@ export function usePlayerZoneCommands(playerId: number): PlayerZoneCommands | un
       moveCards,
       draw: (count) => game.drawCards(gameId, { number: count }),
       undoDraw: () => game.undoDraw(gameId),
-      mulligan: (handSize) => game.mulligan(gameId, { number: handSize }),
+      mulligan: (handSize) => game.mulligan(gameId, { number: handSize }, {
+        onError: (code, _raw, failure) => reportFailure(failure, code),
+      }),
       shuffleLibrary: (range = { start: 0, end: -1 }) =>
         game.shuffle(gameId, { zoneName: ZoneName.DECK, start: range.start, end: range.end }),
       reveal,
@@ -109,5 +114,5 @@ export function usePlayerZoneCommands(playerId: number): PlayerZoneCommands | un
         dispatch(games.Actions.zoneViewCleared({ gameId, playerId, zoneName: ZoneName.DECK }));
       },
     };
-  }, [gameId, webClient, dispatch, moveCard, putCard, playerId, reportLibraryViewFailure]);
+  }, [gameId, webClient, dispatch, moveCard, putCard, playerId, reportLibraryViewFailure, reportFailure]);
 }

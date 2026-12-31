@@ -1,6 +1,6 @@
 import { ZoneName } from '@autotrice/sockatrice';
 import { create } from '@bufbuild/protobuf';
-import { Event_SetCounterSchema } from '@autotrice/sockatrice/generated';
+import { Event_SetCounterSchema, ServerInfo_CardCounterSchema } from '@autotrice/sockatrice/generated';
 import { act } from '@testing-library/react';
 import { games } from '@autotrice/data';
 import { makeCard, makeCounter, makePlayerProperties, makeZoneEntry } from '@autotrice/data/testing';
@@ -384,6 +384,43 @@ describe('usePlayerSeatViewModel', () => {
     expect(cards.find((c) => c.id === '11')?.unlockedDoors).toEqual(['Left Door', 'Right Door']);
     expect(cards.find((c) => c.id === '12')?.unlockedDoors).toBeUndefined();
     expect(cards.find((c) => c.id === '13')?.unlockedDoors).toBeUndefined();
+  });
+
+  it('stabilizes opponentBattlefieldCards across opponent taps/P-T/damage/counters and updates on face/annotation', () => {
+    const { store, model, renders } = renderModel(OWN);
+    const initialOpp = model().opponentBattlefieldCards;
+    const initialRenders = renders();
+
+    // Opponent taps, marks damage, changes P/T, and adds counters — none affect land mana resolution.
+    act(() => store.dispatch(games.Actions.cardMovedInSameZone({
+      gameId: 1, playerId: 2, zoneName: ZoneName.TABLE, cardId: BEAR.id, toIndex: 0,
+      card: makeCard({
+        ...BEAR,
+        tapped: true,
+        pt: '5/5',
+        damage: 2,
+        counterList: [create(ServerInfo_CardCounterSchema, { id: 0, value: 3, counterType: '+1/+1' })],
+      }),
+    })));
+    expect(renders()).toBe(initialRenders);
+    expect(model().opponentBattlefieldCards).toBe(initialOpp);
+
+    // Changing activeFace updates opponentBattlefieldCards so DFC land faces stay accurate.
+    act(() => store.dispatch(games.Actions.cardMovedInSameZone({
+      gameId: 1, playerId: 2, zoneName: ZoneName.TABLE, cardId: BEAR.id, toIndex: 0,
+      card: makeCard({ ...BEAR, activeFace: 'Back Land Face' }),
+    })));
+    expect(model().opponentBattlefieldCards).not.toBe(initialOpp);
+    expect(model().opponentBattlefieldCards?.find((c) => c.id === String(BEAR.id))?.activeFace).toBe('Back Land Face');
+
+    const afterFace = model().opponentBattlefieldCards;
+    // Changing annotation or faceDown also updates opponentBattlefieldCards.
+    act(() => store.dispatch(games.Actions.cardMovedInSameZone({
+      gameId: 1, playerId: 2, zoneName: ZoneName.TABLE, cardId: BEAR.id, toIndex: 0,
+      card: makeCard({ ...BEAR, activeFace: 'Back Land Face', annotation: 'Blue' }),
+    })));
+    expect(model().opponentBattlefieldCards).not.toBe(afterFace);
+    expect(model().opponentBattlefieldCards?.find((c) => c.id === String(BEAR.id))?.annotation).toBe('Blue');
   });
 
 });

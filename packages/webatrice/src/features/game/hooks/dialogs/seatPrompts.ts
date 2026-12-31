@@ -97,11 +97,14 @@ export function cardCounterPrompt(t: TFunction, { cardName, counterLetter, curre
 export interface XCostPromptArgs {
   cardName: string;
   abilityText: string;
+  /** The most X can be (the loyalty, for a -X ability); shown in the prompt. Absent: no limit. */
+  max?: number;
   onSubmit: (value: number) => void;
 }
 
-/** "Choose X" for an activation whose advertised cost contains the mana X (Command_ActivateAbility.x). */
-export function xCostPrompt(t: TFunction, { cardName, abilityText, onSubmit }: XCostPromptArgs): PromptState {
+/** "Choose X" for an activation whose cost asks for X (Command_ActivateAbility.x). */
+export function xCostPrompt(t: TFunction, { cardName, abilityText, max, onSubmit }: XCostPromptArgs): PromptState {
+  const range = max !== undefined ? t('GamePrompt.xCost.range', { max }) : undefined;
   return {
     title: t('GamePrompt.xCost.title'),
     label: t('GamePrompt.xCost.label'),
@@ -110,7 +113,10 @@ export function xCostPrompt(t: TFunction, { cardName, abilityText, onSubmit }: X
     submitLabel: t('GamePrompt.action.save'),
     type: 'number',
     selectOnFocus: true,
-    validate: (value) => (WHOLE_NUMBER.test(value.trim()) ? null : t('GamePrompt.xCost.invalid')),
+    ...(range !== undefined ? { helperText: range } : {}),
+    validate: (value) => (WHOLE_NUMBER.test(value.trim()) && (max === undefined || Number(value) <= max)
+      ? null
+      : range ?? t('GamePrompt.xCost.invalid')),
     onSubmit: (value) => onSubmit(Number(value)),
   };
 }

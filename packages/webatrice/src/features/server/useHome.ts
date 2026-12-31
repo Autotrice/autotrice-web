@@ -4,7 +4,7 @@ import { generatePath, useNavigate } from 'react-router-dom';
 import { rooms, server, type Game, type Room } from '@autotrice/data';
 import { useWebClient } from '@autotrice/data/react';
 import { ServerInfo_User_UserLevelFlag, type ServerInfo_Room } from '@autotrice/sockatrice/generated';
-import { usePreference, useReduxEffect } from '@app/hooks';
+import { useNowSeconds, usePreference, useReduxEffect } from '@app/hooks';
 import { useAppSelector } from '@app/store';
 import { RouteEnum, type RoomRouteState } from '@app/types';
 
@@ -92,7 +92,10 @@ export function useHome(): HomeData {
   const buddiesOnline = useMemo(() => onlineBuddies(buddyList, users, buddyGames), [buddyList, users, buddyGames]);
   const usualRoomJoined = Boolean(usualRoom && joinedRoomIds[usualRoom.info.roomId]);
   const usualRoomId = usualRoom?.info.roomId;
-  const usualRoomGames = useAppSelector((state) => rooms.Selectors.getFilteredRoomGames(state, usualRoomId ?? -1));
+  const nowSeconds = useNowSeconds();
+  const usualRoomGames = useAppSelector(
+    (state) => rooms.Selectors.getFilteredRoomGames(state, usualRoomId ?? -1, nowSeconds),
+  );
   const openGames = useMemo(() => {
     if (!usualRoomJoined) {
       return [];

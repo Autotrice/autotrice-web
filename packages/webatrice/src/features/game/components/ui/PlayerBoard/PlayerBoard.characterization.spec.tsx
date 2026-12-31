@@ -133,6 +133,56 @@ describe('PlayerBoard characterization — seats and hidden zones', () => {
     expect(battlefieldEl(1)).toBeInTheDocument();
     expect(battlefieldEl(2)).toBeInTheDocument();
   });
+
+  it('fires zero passive Command_QueryCardSupport RPCs when rendering script-made and metadata-less tokens', async () => {
+    const webClient = createMockWebClient();
+    const preloadedState = buildSeatGameState(
+      twoSeatGame({
+        automateCardEffects: true,
+        seats: [
+          {
+            playerId: 1,
+            table: [
+              makeCard({
+                id: 101,
+                name: 'Treasure Token',
+                x: 0,
+                y: 0,
+                destroyOnZoneChange: true,
+                tokenScript: 'c_a_treasure_sac',
+                types: 'Artifact Treasure',
+                annotation: '{T}, Sacrifice this artifact: Add one mana of any color.',
+              }),
+              makeCard({
+                id: 102,
+                name: 'Soldier Token',
+                x: 1,
+                y: 0,
+                destroyOnZoneChange: true,
+                tokenScript: 'w_1_1_soldier',
+                types: 'Creature Soldier',
+                pt: '1/1',
+              }),
+              makeCard({ id: 103, name: 'Unknown Custom Token', x: 2, y: 0, destroyOnZoneChange: true }),
+            ],
+            hand: [SHOCK],
+            deckCount: 40,
+          },
+          { playerId: 2, table: [BEAR], handCount: 5, deckCount: 33 },
+        ],
+      }),
+    );
+    preloadedState.games!.games![1]!.info.rulesCapabilities = 1n << 10n;
+
+    renderWithProviders(<Game />, { preloadedState, webClient });
+    for (let i = 0; i < 4; i++) {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+    }
+
+    expect(webClient.request.game.queryCardSupport).not.toHaveBeenCalled();
+  });
 });
 
 describe('PlayerBoard characterization — menu trees', () => {
@@ -341,7 +391,9 @@ describe('PlayerBoard characterization — commands from menus and dialogs', () 
 
     openContextMenu(pileEl('Hand', 0));
     chooseMenuPath('Take mulligan (Same hand size)');
-    expect(game.mulligan).toHaveBeenCalledWith(1, { number: 2 });
+    expect(game.mulligan).toHaveBeenCalledWith(1, { number: 2 }, expect.objectContaining({
+      onError: expect.any(Function),
+    }));
   });
 
   it('battlefield menu: untap all uses the cardId=-1 whole-zone sentinel; flip coin is a d2', () => {

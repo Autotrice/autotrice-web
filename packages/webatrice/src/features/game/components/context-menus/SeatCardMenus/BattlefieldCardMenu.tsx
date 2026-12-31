@@ -2,7 +2,7 @@ import { ZoneName } from '@autotrice/sockatrice';
 import { games } from '@autotrice/data';
 import { useAppSelector } from '@app/store';
 import { usePreference } from '@app/hooks';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AlertTriangle } from 'lucide-react';
 import { usePushToast } from '@app/components';
@@ -20,6 +20,7 @@ import {
   describeLandSearchTarget,
   resolveFetchlandSpec,
 } from '../../ui/SeatCard/landSearchRules';
+import { queryClientRuleSupport } from '../../ui/SeatCard/clientCardRules';
 import { isLethalDamage } from '../../ui/SeatCard/damage';
 import { changeArtStore } from '../../../dialogs/ChangeArtDialog/changeArtStore';
 import { boardCardKey, isOwnBoardCard } from '../../../utils/boardCardKey';
@@ -68,7 +69,9 @@ export default function BattlefieldCardMenu() {
   const ownCard = card && isOwnBoardCard(card, playerId) ? card : undefined;
   const cardIdNum = ownCard ? Number(ownCard.id) : NaN;
   const activateTarget = useMemo(
-    () => (ownCard ? { cardId: cardIdNum, name: ownCard.name, faceDown: ownCard.faceDown ?? false } : undefined),
+    () => (ownCard
+      ? { cardId: cardIdNum, name: ownCard.name, faceDown: ownCard.faceDown ?? false, counters: ownCard.counters }
+      : undefined),
     [ownCard, cardIdNum],
   );
   const supportTokens = useCardSupportTokens(card && !card.faceDown ? card.name : undefined);
@@ -78,6 +81,15 @@ export default function BattlefieldCardMenu() {
     target: activateTarget,
     onDone: closeSeatCardMenu,
   });
+  const fetchSpec = cardContextMenu != null && isSelf && automateCardEffects && ownCard && !ownCard.faceDown && activateEntries.length === 0
+    ? resolveFetchlandSpec(ownCard.name, cardMetaByName.get(ownCard.name))
+    : null;
+  const fetchCardName = fetchSpec && ownCard ? ownCard.name : null;
+  useEffect(() => {
+    if (fetchCardName) {
+      queryClientRuleSupport(fetchCardName);
+    }
+  }, [fetchCardName]);
 
   if (!cardContextMenu) {
     return null;
@@ -185,21 +197,18 @@ export default function BattlefieldCardMenu() {
   }
   if (isSelf && ownCard && !ownCard.faceDown) {
     const card = ownCard;
-    if (activateEntries.length === 0) {
-      const fetchSpec = resolveFetchlandSpec(card.name, cardMetaByName.get(card.name));
-      if (fetchSpec) {
-        abilityItems.push({
-          label: t('LandSearchBanner.menuCrackFetch', { target: describeLandSearchTarget(fetchSpec) }),
-          ...(targetingLocked ? { disabled: true, disabledReason: t('CardMenu.targetingLocked') } : {}),
-          onClick: () => {
-            if (isTargetingStackLocked(gameId)) {
-              return;
-            }
-            landSearch.crackFetchland(card);
-            closeSeatCardMenu();
-          },
-        });
-      }
+    if (fetchSpec) {
+      abilityItems.push({
+        label: t('LandSearchBanner.menuCrackFetch', { target: describeLandSearchTarget(fetchSpec) }),
+        ...(targetingLocked ? { disabled: true, disabledReason: t('CardMenu.targetingLocked') } : {}),
+        onClick: () => {
+          if (isTargetingStackLocked(gameId)) {
+            return;
+          }
+          landSearch.crackFetchland(card);
+          closeSeatCardMenu();
+        },
+      });
     }
   }
 

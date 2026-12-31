@@ -24,12 +24,26 @@ export function isSacrificeManaAbility(a: CardAbility): boolean {
 }
 
 /**
- * The abilities a permanent can have activated from the battlefield. Plain mana abilities stay on the arc; a mana
- * ability with a sacrifice cost is listed here, because the arc does not offer it.
+ * A mana ability that costs mana and nothing else but the tap (`RW T`, a filter land; `1 T`). An {X} cost is left out:
+ * a tap for mana has no X.
  */
-export function listedAbilities(abilities: readonly CardAbility[], withSacrificeMana = false): CardAbility[] {
-  return abilitiesForZone(abilities, 'table')
-    .filter((a) => (!a.isManaAbility || (withSacrificeMana && isSacrificeManaAbility(a))) && !a.isCycling);
+export function isPaidManaAbility(a: CardAbility): boolean {
+  const cost = a.cost.split(/\s+/).filter((tok) => tok !== '' && tok !== 'T');
+  return a.isManaAbility && cost.length > 0 && cost.every((tok) => tok !== 'X' && tok !== 'Q' && !tok.includes('<'));
+}
+
+/** Which mana abilities are listed as chips, because the mana arc does not offer them. */
+export interface ListedManaAbilities {
+  /** Those with a sacrifice in the cost. */
+  sacrifice?: boolean;
+  /** Those that cost mana, on a card where they are a choice of their own (`useLandTapMana().listsPaidMana`). */
+  paid?: boolean;
+}
+
+/** The abilities a permanent can have activated from the battlefield. Plain mana abilities stay on the arc. */
+export function listedAbilities(abilities: readonly CardAbility[], mana: ListedManaAbilities = {}): CardAbility[] {
+  return abilitiesForZone(abilities, 'table').filter((a) => !a.isCycling
+    && (!a.isManaAbility || (!!mana.sacrifice && isSacrificeManaAbility(a)) || (!!mana.paid && isPaidManaAbility(a))));
 }
 
 /**
@@ -42,11 +56,11 @@ const SYMBOLS_ONLY = /^(?:\{[^}]+\})+$/;
 export function abilityRadialOptions(
   abilities: readonly CardAbility[],
   t: TFunction,
-  withSacrificeMana = false,
+  mana: ListedManaAbilities = {},
   cardTapped = false,
   cardName?: string,
 ): AbilityRadialOption[] {
-  return listedAbilities(abilities, withSacrificeMana).map((ability) => {
+  return listedAbilities(abilities, mana).map((ability) => {
     const cost = formatAbilityCost(ability.cost, t, cardName);
     const text = abilityEffectInWords(ability, t, cardName) || cost || String(ability.index);
     const label = cost && ability.text ? t('AbilityRadial.chip', { cost, text }) : text;
@@ -58,10 +72,10 @@ export function abilityRadialOptions(
       text: createElement(SymbolText, { text: symbolCost ? text : label, size: 13 }),
       chip: true,
       ability,
-      // The server refuses a mana ability on activateAbility ("tap it for mana instead"), but a sacrifice one commits
-      // through tapForMana, which it does run: that chip stays enabled.
+      // The server refuses a mana ability on activateAbility ("tap it for mana instead"), but the ones listed here
+      // commit through tapForMana, which it does run: those chips stay enabled.
       // A sacrifice cost alone is payable on a tapped card; with a {T} in the cost it is not, as on the mana arc.
-      ...(ability.automated || (isSacrificeManaAbility(ability) && !(cardTapped && abilityCostRequiresTap(ability.cost)))
+      ...(ability.automated || (ability.isManaAbility && !(cardTapped && abilityCostRequiresTap(ability.cost)))
         ? {}
         : { disabled: true, ...(ability.reason ? { disabledReason: costTextInWords(ability.reason, t, cardName) } : {}) }),
     };

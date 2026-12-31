@@ -12,7 +12,7 @@ import GameErrorBoundary from './GameErrorBoundary';
 import { useCurrentGame } from './hooks/useCurrentGame';
 import { useBlockPageZoom } from './hooks/useBlockPageZoom';
 import { useTouchContextMenu } from './hooks/useTouchContextMenu';
-import GameArrowOverlay from './components/arrows/GameArrowOverlay/GameArrowOverlay';
+import GameArrowOverlay, { type GameArrowOverlayProps } from './components/arrows/GameArrowOverlay/GameArrowOverlay';
 import TurnBar from './components/TurnBar/TurnBar';
 import GameNoticeHost from './components/TurnBar/GameNoticeHost';
 import ActionRail from './components/ActionRail/ActionRail';
@@ -50,6 +50,7 @@ import GameInfoDialog from './dialogs/GameInfoDialog/GameInfoDialog';
 import RollDieDialog from './dialogs/RollDieDialog/RollDieDialog';
 import ZoneViewDialog from './dialogs/ZoneViewDialog/ZoneViewDialog';
 import { useGame } from './hooks/useGame';
+import { useArrowDragView, type ArrowDragStore } from './hooks/useArrowDrag';
 import { useIsReplay } from './hooks/useIsReplay';
 import { ESCAPE_OVERLAY, registerEscape } from './hooks/escapeStack';
 import { CardRegistryContext, makeCardKey } from './utils/CardRegistry/CardRegistryContext';
@@ -141,6 +142,12 @@ const READ_ONLY_BOARD_GUARD = {
 };
 
 const noop = () => {};
+
+/** The arrow overlay, subscribed to the live drag so a pointer move redraws the overlay and not the whole board. */
+function LiveGameArrowOverlay({ arrowDrag, ...props }: Omit<GameArrowOverlayProps, 'dragPreview'> & { arrowDrag: ArrowDragStore }) {
+  const view = useArrowDragView(arrowDrag);
+  return <GameArrowOverlay {...props} dragPreview={view?.preview ?? null} />;
+}
 
 export interface GameBoardProps {
   gameId?: number;
@@ -516,10 +523,10 @@ export function GameBoard({ gameId: boardGameId, footer, onLeave }: GameBoardPro
                                                         />
                                                       </div>
 
-                                                      <GameArrowOverlay
+                                                      <LiveGameArrowOverlay
                                                         containerRef={gameRef}
                                                         layoutVersion={arrowLayoutVersion}
-                                                        dragPreview={arrows.dragPreview}
+                                                        arrowDrag={arrows.arrowDrag}
                                                       />
 
                                                       {!readOnly && <DeckSelectDialog />}

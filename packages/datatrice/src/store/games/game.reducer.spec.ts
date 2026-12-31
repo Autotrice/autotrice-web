@@ -1959,7 +1959,7 @@ describe('2I: Zone operations', () => {
     const result = gamesReducer(state, Actions.cardsRevealed({
       gameId: 1,
       playerId: 1,
-      data: { zoneName: 'deck', cards: [{ ...existing, name: 'Revealed Name' }] },
+      data: { zoneName: 'deck', cardId: [], cards: [{ ...existing, name: 'Revealed Name' }] },
     }));
 
     expect(cardsIn(result, 1, 1, 'deck')[0].name).toBe('Revealed Name');
@@ -1986,7 +1986,7 @@ describe('2I: Zone operations', () => {
     const result = gamesReducer(state, Actions.cardsRevealed({
       gameId: 1,
       playerId: 1,
-      data: { zoneName: 'deck', cards: [newCard] },
+      data: { zoneName: 'deck', cardId: [], cards: [newCard] },
     }));
 
     expect(cardsIn(result, 1, 1, 'deck')).toHaveLength(2);
@@ -2013,7 +2013,7 @@ describe('2I: Zone operations', () => {
     const result = gamesReducer(state, Actions.cardsRevealed({
       gameId: 1,
       playerId: 1,
-      data: { zoneName: 'deck', cards: [revealedCard] },
+      data: { zoneName: 'deck', cardId: [], cards: [revealedCard] },
     }));
 
     const stored = cardsIn(result, 1, 1, 'deck')[0];
@@ -2314,7 +2314,7 @@ describe('2I: Zone operations', () => {
     const state = makeState();
     expect(gamesReducer(state, Actions.cardsRevealed({
       gameId: 1, playerId: 1,
-      data: { zoneName: 'nonexistent', cards: [makeCard({ id: 0 })] },
+      data: { zoneName: 'nonexistent', cardId: [], cards: [makeCard({ id: 0 })] },
     }))).toBe(state);
   });
 
@@ -2338,7 +2338,7 @@ describe('2I: Zone operations', () => {
     const revealed = makeCard({ id: 0, name: 'Sol Ring' });
 
     const result = gamesReducer(state, Actions.cardsRevealed({
-      gameId: 1, playerId: 1, data: { zoneName: 'deck', cards: [revealed] },
+      gameId: 1, playerId: 1, data: { zoneName: 'deck', cardId: [], cards: [revealed] },
     }));
 
     expect(result.games[1].players[1].zones['deck'].topRevealedCard?.name).toBe('Sol Ring');
@@ -2363,7 +2363,7 @@ describe('2I: Zone operations', () => {
 
     const result = gamesReducer(state, Actions.cardsRevealed({
       gameId: 1, playerId: 1,
-      data: { zoneName: 'deck', cards: [makeCard({ id: 0, name: 'Forest' })] },
+      data: { zoneName: 'deck', cardId: [], cards: [makeCard({ id: 0, name: 'Forest' })] },
     }));
 
     expect(result.games[1].players[1].zones['deck'].topRevealedCard?.name).toBe('Forest');
@@ -2388,7 +2388,7 @@ describe('2I: Zone operations', () => {
     const result = gamesReducer(state, Actions.cardsRevealed({
       gameId: 1, playerId: 1,
       data: {
-        zoneName: 'deck',
+        zoneName: 'deck', cardId: [],
         cards: [makeCard({ id: 0, name: 'Forest' }), makeCard({ id: 1, name: 'Island' })],
       },
     }));
@@ -2770,6 +2770,19 @@ describe('2K: Log-only actions', () => {
       details: { cardId: 4, cardName: 'Saga', zoneName: '', value: 0, reason: '' },
     }));
     expect(resolved.games[1].resolveRefusals).toEqual({});
+  });
+
+  it('GAME_LOG_NOTICE RESOLVE_REFUSED → a refused special action is about the move, not a spell on the stack', () => {
+    const refuse = (cardName: string, reason: string) => gamesReducer(makeState(), Actions.gameLogNotice({
+      gameId: 1, playerId: 1, noticeType: Event_GameLogNotice_NoticeType.RESOLVE_REFUSED,
+      details: { cardId: 4, cardName, zoneName: 'hand', value: 0, reason },
+    })).games[1];
+    const plot = refuse('Shock', 'plot: this card has no plot cost');
+    expect(plot.messages[0].message).toMatch(/Shock: plot: this card has no plot cost$/);
+    expect(plot.resolveRefusals).toBeUndefined();
+    expect(refuse('', 'plot: the top card of the library cannot be plotted').messages[0].message)
+      .toMatch(/^Card move: plot: the top card of the library cannot be plotted$/);
+    expect(refuse('Shock', 'plotting something else').messages[0].message).toMatch(/wasn't resolved/);
   });
 
   it('GAME_LOG_NOTICE ABILITY_ACTIVATED (40) → names the source, not a created token', () => {
@@ -3609,7 +3622,7 @@ describe('2L: Null-guard / missing entity early-returns', () => {
     const state = makeState();
     expect(gamesReducer(state, Actions.cardAttrChanged({
       gameId: 1, playerId: 1,
-      data: { zoneName: 'hand', cardId: 9999, attribute: 1, attrValue: '1' },
+      data: create(Event_SetCardAttrSchema, { zoneName: 'hand', cardId: 9999, attribute: 1, attrValue: '1' }),
     }))).toBe(state);
   });
 
@@ -3742,21 +3755,21 @@ describe('2L: Null-guard / missing entity early-returns', () => {
   it('CARDS_REVEALED with unknown gameId → state unchanged', () => {
     const state = makeState();
     expect(gamesReducer(state, Actions.cardsRevealed({
-      gameId: UNKNOWN_GAME, playerId: 1, data: { zoneName: 'hand', cards: [] },
+      gameId: UNKNOWN_GAME, playerId: 1, data: { zoneName: 'hand', cardId: [], cards: [] },
     }))).toBe(state);
   });
 
   it('CARDS_REVEALED with unknown playerId → state unchanged', () => {
     const state = makeState();
     expect(gamesReducer(state, Actions.cardsRevealed({
-      gameId: 1, playerId: UNKNOWN_PLAYER, data: { zoneName: 'hand', cards: [] },
+      gameId: 1, playerId: UNKNOWN_PLAYER, data: { zoneName: 'hand', cardId: [], cards: [] },
     }))).toBe(state);
   });
 
   it('CARDS_REVEALED with unknown zone → state unchanged', () => {
     const state = makeState();
     expect(gamesReducer(state, Actions.cardsRevealed({
-      gameId: 1, playerId: 1, data: { zoneName: 'nonexistent', cards: [] },
+      gameId: 1, playerId: 1, data: { zoneName: 'nonexistent', cardId: [], cards: [] },
     }))).toBe(state);
   });
 
@@ -3799,7 +3812,7 @@ describe('malformed input', () => {
       }) },
     });
     const result = gamesReducer(state, Actions.cardsRevealed({
-      gameId: 1, playerId: 1, data: { zoneName: 'hand', cards: [] },
+      gameId: 1, playerId: 1, data: { zoneName: 'hand', cardId: [], cards: [] },
     }));
     expect(cardsIn(result, 1, 1, 'hand')).toEqual([baseCard]);
   });

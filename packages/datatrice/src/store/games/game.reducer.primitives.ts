@@ -23,6 +23,7 @@ import {
   pushStackOrder,
   stackOrderFrom,
   reconcileHandSizeAlert,
+  reconcileLethalAlertsForPlayer,
   removeStackOrder,
   setZoneCardOwner,
 } from './game.reducer.helpers';
@@ -39,6 +40,43 @@ const isPingOnlyUpdate = (properties: ServerInfo_PlayerProperties): boolean =>
   ServerInfo_PlayerPropertiesSchema.fields.every(
     (field) => VOLATILE_PING_FIELDS.has(field) || !isFieldSet(properties, field),
   );
+
+/**
+ * After a mid-game resync, keeps the one-shot notices (offers and alerts) whose card or player the new board
+ * still has, and drops the rest.
+ */
+function keepResyncNotices(game: Enriched.GameEntry): void {
+  const local = game.players[game.localPlayerId];
+  const keepOffer = (zoneName: string, cardId: number, position?: number): boolean => {
+    const zone = local?.zones[zoneName];
+    if (!zone) {
+      return false;
+    }
+    // The library is hidden: the offer holds a position, which must still be in the deck.
+    return zoneName === ZoneName.DECK ? (position ?? 0) < zone.cardCount : zone.byId[cardId] != null;
+  };
+  const commanderReturns = game.commanderReturns?.filter((offer) => keepOffer(offer.zoneName, offer.cardId, offer.position));
+  if (commanderReturns?.length) {
+    game.commanderReturns = commanderReturns;
+  } else {
+    delete game.commanderReturns;
+  }
+  const sagaSacrifices = game.sagaSacrifices?.filter((offer) => keepOffer(ZoneName.TABLE, offer.cardId));
+  if (sagaSacrifices?.length) {
+    game.sagaSacrifices = sagaSacrifices;
+  } else {
+    delete game.sagaSacrifices;
+  }
+  const gameEndEffects = game.gameEndEffects?.filter((effect) => game.players[effect.playerId] != null);
+  if (gameEndEffects?.length) {
+    game.gameEndEffects = gameEndEffects;
+  } else {
+    delete game.gameEndEffects;
+  }
+  for (const playerId of new Set(game.lethalAlerts?.map((alert) => alert.playerId) ?? [])) {
+    reconcileLethalAlertsForPlayer(game, playerId);
+  }
+}
 
 export const primitiveReducers = {
   zoneOrderReplacedLocally: ((state, action) => {
@@ -68,7 +106,7 @@ export const primitiveReducers = {
   }>>,
 
   gamePlayersReplaced: ((state, action) => {
-    const { gameId, players, order } = action.payload;
+    const { gameId, players, order, resync } = action.payload;
     const game = state.games[gameId];
     if (!game) {
       return;
@@ -79,13 +117,20 @@ export const primitiveReducers = {
       game.localPlayerId = game.ownPlayerId;
       delete game.ownPlayerId;
     }
-    // Full player replacement (game start/restart/resync) invalidates any pending return offers and alerts.
-    delete game.commanderReturns;
-    delete game.sagaSacrifices;
+    // The stack order and hand-size hold come back in the same snapshot (gameInfoUpdated, handSizeHoldSnapshot).
     delete game.stackOrder;
-    delete game.lethalAlerts;
-    delete game.gameEndEffects;
     delete game.handSizeAlert;
+    if (resync) {
+      // A resync inside one running game: the server sent these notices once and won't send them again, so keep
+      // the ones the new board still supports.
+      keepResyncNotices(game);
+    } else {
+      // A start or restart: the last game's offers and alerts are over.
+      delete game.commanderReturns;
+      delete game.sagaSacrifices;
+      delete game.lethalAlerts;
+      delete game.gameEndEffects;
+    }
     // Seat order from the server's ordered player list when provided; otherwise
     // fall back to the map's key order (numeric). Keep only ids that are present.
     const ids = order ?? Object.keys(players).map(Number);
@@ -100,6 +145,8 @@ export const primitiveReducers = {
     gameId: number;
     players: { [playerId: number]: Enriched.PlayerEntry };
     order?: number[];
+    /** The snapshot is a resync inside the game that is running, not a start or an end. */
+    resync?: boolean;
   }>>,
 
   // Event_StackChanged carries the server's complete game-wide stack order (bottom to top) after

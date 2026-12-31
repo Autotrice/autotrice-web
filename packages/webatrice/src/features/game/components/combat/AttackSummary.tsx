@@ -7,6 +7,7 @@ import { useAppSelector } from '@app/store';
 import { cx } from '@app/utils';
 
 import { useCombat } from '../../hooks/useCombat';
+import { isLifeCounter } from '../../utils/wireMana';
 import { classifyCommanderCounter } from '../ui/GameBoardCell/usePlayerSeatViewModel';
 import { useGameId } from '../ui/GameIdContext';
 import { GAME_FOCUS_RING } from '../ui/focusRing';
@@ -98,7 +99,7 @@ export default function AttackSummary() {
       });
     } else {
       const counters = Object.values(defender?.counters ?? {});
-      const life = counters.find((c) => c.name.trim().toLowerCase() === 'life');
+      const life = counters.find(isLifeCounter);
       label = life ? t('AttackSummary.defenderPlayer', { name: playerName, life: life.count })
         : t('AttackSummary.defenderPlayerNoLife', { name: playerName });
       if (myName) {

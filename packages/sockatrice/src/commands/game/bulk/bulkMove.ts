@@ -1,8 +1,7 @@
-import { create } from '@bufbuild/protobuf';
-
-import { Command_MoveCard_ext, Command_MoveCardSchema } from '../../../generated';
+import { Command_MoveCard_ext } from '../../../generated';
 import type { GameCommandEntry } from '../../../services/ProtobufService';
 import { WebClient } from '../../../WebClient';
+import { moveCardMessage } from '../moveCardMessage';
 import { moveTargetPlayerId } from './moveTargetPlayerId';
 import { NO_JUDGE, type BulkMoveDestination, type CardLocation, type JudgeTarget } from './types';
 
@@ -31,7 +30,7 @@ export function bulkMove(
   groups.forEach((group) => {
     entries.push({
       ext: Command_MoveCard_ext,
-      value: create(Command_MoveCardSchema, {
+      value: moveCardMessage({
         startPlayerId: group[0].ownerPlayerId,
         startZone: group[0].zone,
         cardsToMove: { card: group.map((t) => ({ cardId: t.card.id })) },

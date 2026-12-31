@@ -1,3 +1,5 @@
+import { escapeRegExp } from '@app/utils';
+
 /** Where a printed keyword's text ends: the line's end or one of these separators. */
 const KEYWORD_END = /[,.;({]/;
 
@@ -23,8 +25,6 @@ export function printedKeywords(text: string | undefined): string[] {
   }
   return keywords;
 }
-
-const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
  * `granted` without the keywords the card's own text already prints, in order.

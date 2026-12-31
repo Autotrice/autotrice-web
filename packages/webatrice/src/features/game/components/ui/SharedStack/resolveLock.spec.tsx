@@ -5,7 +5,12 @@ import { combineReducers } from '@reduxjs/toolkit';
 import { act, fireEvent, screen } from '@testing-library/react';
 import { createStore, games } from '@autotrice/data';
 import { ZoneName } from '@autotrice/sockatrice';
-import { Event_GameLogNotice_NoticeType } from '@autotrice/sockatrice/generated';
+import { create } from '@bufbuild/protobuf';
+import {
+  Event_GameLogNotice_NoticeType,
+  Event_GameStateChangedSchema,
+  ServerInfo_PlayerSchema,
+} from '@autotrice/sockatrice/generated';
 import { makeCard } from '@autotrice/data/testing';
 
 import { createMockWebClient, renderWithProviders } from '../../../../../__test-utils__';
@@ -141,12 +146,20 @@ describe('the lock itself', () => {
   it('is open after a reconnect, also when the snapshot has spells this client had not seen', async () => {
     const store = buildStore(TWO_PLAYERS);
     await arrive(store);
-    const { players } = buildSeatGameState({
-      ...TWO_PLAYERS, seats: [{ playerId: 1, stack: [FIRST, SECOND] }, { playerId: 2 }],
-    }).games.games[1];
-    await act(async () => {
-      store.dispatch(Actions.gamePlayersReplaced({ gameId: 1, players }));
+    const snapshot = create(Event_GameStateChangedSchema, {
+      gameStarted: true,
+      playerList: [
+        create(ServerInfo_PlayerSchema, {
+          properties: { playerId: 1, userInfo: { name: 'Alex' } },
+          zoneList: [{ name: ZoneName.STACK, type: 1, cardCount: 2, cardList: [FIRST, SECOND] }],
+        }),
+        create(ServerInfo_PlayerSchema, { properties: { playerId: 2, userInfo: { name: 'Kess' } } }),
+      ],
     });
+    await act(async () => {
+      store.dispatch(Actions.gameStateChanged({ gameId: 1, data: snapshot }));
+    });
+    expect(games.Selectors.getPlayers(store.getState(), 1)[1]?.zones[ZoneName.STACK]?.order).toEqual([FIRST.id, SECOND.id]);
     expect(isResolveLocked(1)).toBe(false);
   });
 

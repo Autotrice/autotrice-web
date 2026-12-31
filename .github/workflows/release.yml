@@ -235,7 +235,7 @@ jobs:
           subject-path: ${{ steps.meta.outputs.archive }}
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@9f4e577e47828b3cac2364788467c2c2707c8762  # v3.1.1
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5  # v3.1.1
         with:
           tag_name: ${{ steps.meta.outputs.tag }}
           name: ${{ steps.meta.outputs.tag }}

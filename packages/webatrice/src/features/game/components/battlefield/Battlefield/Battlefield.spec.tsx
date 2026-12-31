@@ -12,6 +12,7 @@ import { makeCard } from '@autotrice/data/testing';
 import { STACK_OFFSET_PX } from './battlefieldLayout';
 import { setArmedDefender } from '../../../hooks/combatPickStore';
 import { setBoardPick } from '../../../hooks/boardPickStore';
+import { clearAutoTapPreview, setAutoTapPreview } from '../../ui/autoTapPreviewHighlight';
 import { getSettings, settingsStore } from '../../../../../hooks/useSettings';
 import { createCardPreviewStore } from '../../ui/CardPreviewContext';
 import {
@@ -413,6 +414,49 @@ describe('Battlefield', () => {
       renderSeatCell({ ...SPEC, server31: true, seats: [{ ...SPEC.seats[0], playmat }, SPEC.seats[1]] });
       expect(screen.getByTestId('player-playmat')).toBeInTheDocument();
       expect(screen.queryByTestId('zone-background-table')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('auto-tap preview ring and badge', () => {
+    const forest = makeCard({ id: 50, name: 'Forest', x: 0, y: 0 });
+    const pain = makeCard({ id: 51, name: 'Llanowar Wastes', x: 1, y: 0 });
+    const empty = makeCard({ id: 52, name: 'Weird Source', x: 2, y: 0 });
+
+    afterEach(() => {
+      clearAutoTapPreview();
+    });
+
+    it('renders accent ring for costless steps, amber ring and life-loss badge for painful steps, and skips empty badge', () => {
+      renderSeatCell({
+        localPlayerId: 1,
+        seats: [{ playerId: 1, table: [forest, pain, empty] }],
+      });
+
+      act(() => {
+        setAutoTapPreview(1, [
+          { cardId: 50, cardName: 'Forest', abilityIndex: 0, choice: [], produced: 'G', lifeLoss: 0, restricted: false },
+          { cardId: 51, cardName: 'Llanowar Wastes', abilityIndex: 1, choice: ['B'], produced: 'B', lifeLoss: 1, restricted: false },
+          { cardId: 52, cardName: 'Weird Source', abilityIndex: 0, choice: [], produced: '', lifeLoss: 0, restricted: false },
+        ]);
+      });
+
+      expect(cardEl(50, 'battlefield').className).toContain('ring-accent/80');
+      expect(screen.getByTestId('auto-tap-badge-50')).toHaveTextContent('G');
+
+      expect(cardEl(51, 'battlefield').className).toContain('ring-amber-400/90');
+      expect(screen.getByTestId('auto-tap-badge-51')).toHaveTextContent('B');
+      expect(screen.getByTestId('auto-tap-badge-51')).toHaveTextContent('-1');
+
+      expect(screen.queryByTestId('auto-tap-badge-52')).not.toBeInTheDocument();
+
+      act(() => {
+        setAutoTapPreview(1, [
+          { cardId: 52, cardName: 'Weird Source', abilityIndex: 0, choice: [], produced: '', lifeLoss: 2, restricted: false },
+        ]);
+      });
+      const lifeOnlyBadge = screen.getByTestId('auto-tap-badge-52');
+      expect(lifeOnlyBadge.querySelectorAll('span')).toHaveLength(1);
+      expect(lifeOnlyBadge).toHaveTextContent('-2');
     });
   });
 });

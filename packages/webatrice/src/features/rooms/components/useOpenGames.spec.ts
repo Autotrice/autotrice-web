@@ -1,6 +1,8 @@
 import { act, renderHook } from '@testing-library/react';
 import { combineReducers } from '@reduxjs/toolkit';
-import { GameSortField, SortDirection } from '@autotrice/data';
+import { create } from '@bufbuild/protobuf';
+import { GameSortField, rooms, SortDirection } from '@autotrice/data';
+import { ServerInfo_GameSchema } from '@autotrice/sockatrice/generated';
 
 import { rootReducerMap, type RootState } from '../../../store';
 import { makeReduxHookWrapper } from '../../../__test-utils__/makeHookWrapper';
@@ -8,6 +10,7 @@ import { connectedWithRoomsState } from '../../../__test-utils__';
 import { useOpenGames } from './useOpenGames';
 
 const reducer = combineReducers(rootReducerMap);
+const NOW = 1_800_000_000;
 
 function setup(onActivateGame?: (gameId: number) => void) {
   const { Wrapper, store } = makeReduxHookWrapper(
@@ -15,13 +18,43 @@ function setup(onActivateGame?: (gameId: number) => void) {
     connectedWithRoomsState as RootState,
   );
   const { result } = renderHook(
-    () => useOpenGames({ roomId: 1, onActivateGame }),
+    () => useOpenGames({ roomId: 1, nowSeconds: NOW, onActivateGame }),
     { wrapper: Wrapper },
   );
   return { result, store };
 }
 
 describe('useOpenGames', () => {
+  it('drops a game from the list once the passed clock passes its age limit', () => {
+    const base = connectedWithRoomsState as RootState;
+    const state = {
+      ...base,
+      rooms: {
+        ...base.rooms,
+        rooms: {
+          1: {
+            ...base.rooms.rooms[1],
+            games: {
+              5: { info: create(ServerInfo_GameSchema, { gameId: 5, roomId: 1, maxPlayers: 4, startTime: NOW - 50 }), gameType: '' },
+            },
+          },
+        },
+        gameFilters: { 1: { ...rooms.DEFAULT_GAME_FILTERS, maxGameAgeSeconds: 60 } },
+      },
+    } as RootState;
+    const { Wrapper } = makeReduxHookWrapper(reducer as never, state);
+    const { result, rerender } = renderHook(
+      ({ nowSeconds }) => useOpenGames({ roomId: 1, nowSeconds }),
+      { wrapper: Wrapper, initialProps: { nowSeconds: NOW } },
+    );
+    expect(result.current.gameKeys).toEqual(['5']);
+
+    rerender({ nowSeconds: NOW + 20 });
+
+    expect(result.current.games).toEqual([]);
+    expect(result.current.gameKeys).toEqual([]);
+  });
+
   it('exposes the sort state, games and selected game id for the room', () => {
     const { result } = setup();
 

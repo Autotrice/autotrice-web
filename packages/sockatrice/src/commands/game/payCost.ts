@@ -39,6 +39,28 @@ export interface PayCostAdjustment {
   raise: boolean;
 }
 
+export interface PayCostAutoTapStep {
+  cardId: number;
+  cardName: string;
+  abilityIndex: number;
+  abilityKey?: string;
+  choice: string[];
+  produced: string;
+  lifeLoss: number;
+  restricted: boolean;
+}
+
+export interface PayCostAutoTapPlan {
+  feasible: boolean;
+  steps: PayCostAutoTapStep[];
+  spend: ManaAmounts;
+  life: number;
+  tapLifeLoss: number;
+  excess: ManaAmounts;
+  warnings: string[];
+  hasManualOnlySources: boolean;
+}
+
 export type PayCostPlanStatus = 'forced' | 'needsChoice' | 'insufficient' | 'unsupported';
 
 /** The server's payment plan for a spell on the stack, recomputed from the board on every call. */
@@ -76,6 +98,8 @@ export interface PayCostPlan {
   altCostPaid?: boolean;
   /** The X charged in `cost` (set when the request carried x and the cost has X; a paid response recorded it on the spell). */
   xPaid?: number;
+  /** Server-computed auto-tap plan when the floating pool alone is insufficient. */
+  autoTap?: PayCostAutoTapPlan;
 }
 
 /**
@@ -113,6 +137,8 @@ export interface PayCostParams {
   zone?: string;
   /** Active face name to price for split/adventure/MDFC cards during a zone preview. */
   activeFace?: string;
+  /** Permanent card IDs the caster excluded from the server's auto-tap suggestion (preview only). */
+  excludedSourceIds?: number[];
 }
 
 function amounts(pool: { w?: number; u?: number; b?: number; r?: number; g?: number; c?: number } | undefined): ManaAmounts {
@@ -130,6 +156,28 @@ function statusOf(status: Response_PayCost_Status | undefined): PayCostPlanStatu
     default:
       return 'forced';
   }
+}
+
+function toAutoTapPlan(plan: NonNullable<Response_PayCost['autoTap']>): PayCostAutoTapPlan {
+  return {
+    feasible: plan.feasible ?? false,
+    steps: plan.steps.map((s) => ({
+      cardId: s.cardId ?? -1,
+      cardName: s.cardName ?? '',
+      abilityIndex: s.abilityIndex ?? 0,
+      ...(s.abilityKey ? { abilityKey: s.abilityKey } : {}),
+      choice: [...s.choice],
+      produced: s.produced ?? '',
+      lifeLoss: s.lifeLoss ?? 0,
+      restricted: s.restricted ?? false,
+    })),
+    spend: amounts(plan.spend),
+    life: plan.life ?? 0,
+    tapLifeLoss: plan.tapLifeLoss ?? 0,
+    excess: amounts(plan.excess),
+    warnings: [...plan.warnings],
+    hasManualOnlySources: plan.hasManualOnlySources ?? false,
+  };
 }
 
 export function toPayCostPlan(resp: Response_PayCost): PayCostPlan {
@@ -166,6 +214,7 @@ export function toPayCostPlan(resp: Response_PayCost): PayCostPlan {
     buybackPaid: resp.buybackPaid ?? false,
     altCostPaid: resp.altCostPaid ?? false,
     ...(isFieldSet(resp, Response_PayCostSchema.field.xPaid) ? { xPaid: resp.xPaid } : {}),
+    ...(resp.autoTap ? { autoTap: toAutoTapPlan(resp.autoTap) } : {}),
   };
 }
 
@@ -180,7 +229,7 @@ export function payCost(
   params: PayCostParams,
   onResult: (result: PayCostResult) => void,
 ): void {
-  const { payment, sources, force, zone, activeFace, ...rest } = params;
+  const { payment, sources, excludedSourceIds, force, zone, activeFace, ...rest } = params;
   WebClient.instance.protobuf.sendGameCommand(
     gameId,
     Command_PayCost_ext,
@@ -191,6 +240,7 @@ export function payCost(
       ...(zone ? { zone } : {}),
       ...(activeFace ? { activeFace } : {}),
       ...(payment ? { payment: amounts(payment) } : {}),
+      ...(excludedSourceIds?.length ? { excludedSourceIds: [...excludedSourceIds] } : {}),
       sources: (sources ?? []).map((s) => ({
         cardId: s.cardId,
         abilityIndex: s.abilityIndex ?? 0,

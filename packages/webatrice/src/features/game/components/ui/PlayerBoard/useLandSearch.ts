@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ZoneName } from '@autotrice/sockatrice';
+import { useMountedRef } from '@app/hooks';
 
 import { isAdventureSpellFace, metaForFace } from '../../context-menus/CardContextMenu/castFaces';
 import { tableRowToGridY } from '../../battlefield/Battlefield/cardPlacement';
 import { isResolveLocked } from '../SharedStack/resolveLock';
 import type { QueryCardSupportFn } from '../GameBoardCell/useCardSupportCommands';
-import { isCardSupportedByServer } from '../SeatCard/clientCardRules';
+import { isCardSupportedByServer, recordCardSupport } from '../SeatCard/clientCardRules';
 import {
   orderLibraryMovesDescending,
   resolveFetchlandSpec,
@@ -69,13 +70,7 @@ export function useLandSearch({
 }: UseLandSearchArgs) {
   const [promptQueue, setPromptQueue] = useState<LandSearchPrompt[]>([]);
 
-  const mountedRef = useRef(true);
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-    };
-  }, []);
+  const mountedRef = useMountedRef();
 
   const initializedRef = useRef(false);
   const prevTappedRef = useRef<Map<string, boolean>>(new Map());
@@ -141,6 +136,9 @@ export function useLandSearch({
               if (!mountedRef.current) {
                 return;
               }
+              if (support !== null) {
+                recordCardSupport(gameId, cardName, isCardSupportedByServer(support));
+              }
               if (support === null || (!isCardSupportedByServer(support) && tapActivatedAbilities(support.abilities).length === 0)) {
                 setPromptQueue((prev) => (
                   prev.some((p) => p.kind === 'confirm_fetch' && p.cardId === cardId)
@@ -171,6 +169,9 @@ export function useLandSearch({
             if (!mountedRef.current || !seenStackIdsRef.current.has(stackCardId)) {
               return;
             }
+            if (support !== null) {
+              recordCardSupport(gameId, cardName, isCardSupportedByServer(support));
+            }
             if (support === null || !isCardSupportedByServer(support)) {
               setPromptQueue((prev) => (
                 prev.some((p) => p.kind === 'confirm_ramp' && p.stackCardId === stackCardId)
@@ -199,6 +200,7 @@ export function useLandSearch({
     battlefieldCards,
     stackCards,
     cardMetaByName,
+    mountedRef,
   ]);
 
   const closeActivePrompt = useCallback(() => {

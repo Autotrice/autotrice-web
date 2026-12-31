@@ -4,7 +4,9 @@ import { Event_CreateCounter, Event_DelCounter, Event_SetCounter, ServerInfo_Cou
 import { cloneWith } from '../../common';
 import { Enriched } from '../../types';
 import { GamesState } from './game.interfaces';
-import { reconcileLethalAlertsForPlayer } from './game.reducer.helpers';
+import { withEventTime, type EventTime } from './game.actionTime';
+import { pushEventMessage, reconcileLethalAlertsForPlayer } from './game.reducer.helpers';
+import { formatCounterSet } from './messageLog';
 
 const POISON_LETHAL_THRESHOLD = 10;
 const COMMANDER_DAMAGE_LETHAL_THRESHOLD = 21;
@@ -66,19 +68,22 @@ export const counterReducers = {
     }
   }) as CaseReducer<GamesState, PayloadAction<{ gameId: number; playerId: number; data: Event_CreateCounter }>>,
 
-  counterSet: ((state, action) => {
-    const { gameId, playerId, data } = action.payload;
+  counterSet: withEventTime<{ gameId: number; playerId: number; data: Event_SetCounter } & EventTime>((state, action) => {
+    const { gameId, playerId, data, timeReceived } = action.payload;
     const game = state.games[gameId];
     const player = game?.players[playerId];
     const counter = player?.counters[data.counterId];
     if (!game || !player || !counter) {
       return;
     }
+    // Built before the change, so the line can say what the counter was (web#852: one update per event).
+    const message = formatCounterSet(game, playerId, data, counter.name, counter.count);
     // Reassign a fresh clone; Immer can't draft protobuf-es, so `counter.count = …` in place
     // would go untracked.
     player.counters[data.counterId] = cloneWith(ServerInfo_CounterSchema, counter, { count: data.value });
     reconcileLethalAlertsForPlayer(game, playerId);
-  }) as CaseReducer<GamesState, PayloadAction<{ gameId: number; playerId: number; data: Event_SetCounter }>>,
+    pushEventMessage(game, playerId, message, timeReceived);
+  }),
 
   counterDeleted: ((state, action) => {
     const { gameId, playerId, data } = action.payload;

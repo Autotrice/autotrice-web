@@ -1,4 +1,5 @@
 import {
+  isAutoTapMode,
   isRadialActivationMode,
   PREFERENCE_DEFAULTS,
   PreferenceKey,
@@ -101,6 +102,9 @@ function browserLanguage(): string | undefined {
 }
 
 function hasDefaultType(key: PreferenceKey, value: unknown): boolean {
+  if (key === 'autoTapMode') {
+    return isAutoTapMode(value);
+  }
   if (key === 'radialActivationMode') {
     // A row saved before the setting existed (#711), or holding a mode this build does not know, gets the default.
     return isRadialActivationMode(value);

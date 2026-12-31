@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useAppDispatch, useAppSelector } from '@app/store';
 import { usePreference, useSettings } from '@app/hooks';
 import { lookupCard } from '@app/services';
+import { useGameCommandFailure } from '../useGameCommandFailure';
 import { metadataFromLookup, sortHandCards } from './sortHandCards';
 import { CardDTO } from '../../../../services/dexie/DexieDTOs/CardDTO';
 import type { GameDialogsActions, HandSortKey } from './gameDialogs.types';
@@ -35,6 +36,7 @@ export function useHandDialogActions({
   const sortRestoredFor = useRef<number | null>(null);
   const { gameId, webClient, readGame, readLocalPlayer } = env;
   const { setPrompt } = set;
+  const reportFailure = useGameCommandFailure();
 
   const handleRequestChooseMulligan = useCallback((initialValue?: number) => {
     if (gameId == null) {
@@ -65,11 +67,13 @@ export function useHandDialogActions({
         const input = Number(value);
         const resolved = input < 1 ? handSize + input : input;
         void update({ startingHandSize: resolved });
-        webClient.request.game.mulligan(gameId, { number: resolved });
+        webClient.request.game.mulligan(gameId, { number: resolved }, {
+          onError: (code, _raw, failure) => reportFailure(failure, code),
+        });
         setPrompt(null);
       },
     });
-  }, [gameId, readLocalPlayer, webClient, setPrompt, t, startingHandSize, update]);
+  }, [gameId, readLocalPlayer, webClient, setPrompt, t, startingHandSize, update, reportFailure]);
 
   const sortHandBy = useCallback(
     (key: HandSortKey) => {

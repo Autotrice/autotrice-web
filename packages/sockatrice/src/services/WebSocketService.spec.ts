@@ -130,10 +130,25 @@ describe('WebSocketService', () => {
       expect(mockInstance.binaryType).toBe('arraybuffer');
     });
 
-    it('fires socket.close after keepalive timeout', () => {
+    it('terminates a still-CONNECTING socket at the keepalive timeout instead of close()', () => {
+      mockInstance.readyState = WebSocket.CONNECTING;
       createConnectedService();
       vi.advanceTimersByTime(1000);
-      expect(mockInstance.close).toHaveBeenCalled();
+      // close() on a CONNECTING socket strands a half-open upstream: terminateSocket defers it to onopen.
+      expect(mockInstance.close).not.toHaveBeenCalled();
+      expect(mockInstance.onclose).toBeNull();
+      expect(mockInstance.onerror).toBeNull();
+      mockInstance.onopen?.();
+      expect(mockInstance.close).toHaveBeenCalledTimes(1);
+    });
+
+    it('reports the timed-out dial as failed and unreachable, as a browser close() would', () => {
+      mockInstance.readyState = WebSocket.CONNECTING;
+      createConnectedService();
+      vi.advanceTimersByTime(1000);
+      expect(mockOnStatusChange).toHaveBeenCalledExactlyOnceWith(StatusEnum.DISCONNECTED, 'Connection Failed');
+      expect(mockOnConnectionFailed).toHaveBeenCalledTimes(1);
+      expect(mockOnConnectionUnreachable).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -215,11 +230,10 @@ describe('WebSocketService', () => {
       expect(mockOnConnectionUnreachable).toHaveBeenCalledTimes(1);
     });
 
-    it('fires on the slow-hang path (connect-timer closes the stuck socket → onclose)', () => {
+    it('fires on the slow-hang path (connect-timer gives up the stuck socket)', () => {
+      mockInstance.readyState = WebSocket.CONNECTING;
       createConnectedService();
       vi.advanceTimersByTime(1000);
-      expect(mockInstance.close).toHaveBeenCalled();
-      mockInstance.onclose();
       expect(mockOnConnectionUnreachable).toHaveBeenCalledTimes(1);
     });
 
@@ -418,6 +432,25 @@ describe('WebSocketService', () => {
       const statuses = mockOnStatusChange.mock.calls.map(c => c[0]);
       expect(statuses).not.toContain(StatusEnum.RECONNECTING);
       expect(statuses).toContain(StatusEnum.DISCONNECTED);
+    });
+
+    it('retries again when a reconnect dial times out (terminated, not closed)', () => {
+      const { instances } = installMockWebSocketHarness();
+      const service = new WebSocketService({ ...mockConfig, reconnect });
+      service.connect({ host: 'h', port: '1' });
+      instances[0].onopen();
+      instances[0].onclose();
+      vi.advanceTimersByTime(reconnect.baseDelayMs);
+      const dial = instances[1];
+      dial.readyState = WebSocket.CONNECTING;
+      mockOnStatusChange.mockClear();
+
+      vi.advanceTimersByTime(mockConfig.keepalive);
+
+      expect(dial.close).not.toHaveBeenCalled();
+      expect(mockOnStatusChange).toHaveBeenCalledExactlyOnceWith(StatusEnum.RECONNECTING, 'Reconnecting (attempt 2/3)');
+      expect(mockOnConnectionFailed).not.toHaveBeenCalled();
+      void service;
     });
 
     it('gives up after maxAttempts and emits DISCONNECTED', () => {

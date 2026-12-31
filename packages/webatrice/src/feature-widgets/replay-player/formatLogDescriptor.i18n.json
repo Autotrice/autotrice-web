@@ -115,7 +115,9 @@
       "message": "{actor} partially resolved {card} — {reason}"
     },
     "resolveRefused": {
-      "message": "{card} wasn't resolved: {reason}"
+      "message": "{card} wasn't resolved: {reason}",
+      "move": "{card}: {reason}",
+      "moveHidden": "Card move: {reason}"
     },
     "lethalDamage": {
       "message": "{card} has lethal damage."

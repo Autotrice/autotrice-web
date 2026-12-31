@@ -105,6 +105,13 @@ describe('xCostPrompt', () => {
     prompt.onSubmit('7');
     expect(onSubmit).toHaveBeenCalledWith(7);
   });
+
+  it('shows the maximum and rejects an X above it', () => {
+    const prompt = xCostPrompt(t, { cardName: 'Walker', abilityText: '-X: Exile.', max: 7, onSubmit: vi.fn() });
+
+    expect(prompt.helperText).toBe('Enter 0 to 7');
+    expect(['0', '7', '8'].map((v) => prompt.validate?.(v))).toEqual([null, null, 'Enter 0 to 7']);
+  });
 });
 
 describe('addCountersPrompt', () => {

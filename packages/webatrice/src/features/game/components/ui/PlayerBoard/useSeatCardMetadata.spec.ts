@@ -265,11 +265,34 @@ describe('useSeatCardMetadata', () => {
   });
 
   it('resolves the face image of a transformed card, and nothing for a single-faced or unknown one', async () => {
-    const { result } = renderMetadata({ battlefieldCards: [battlefieldCard(1, 'Delver'), battlefieldCard(2, 'Bear')] });
+    const { result, rerender } = renderMetadata({ battlefieldCards: [battlefieldCard(1, 'Delver'), battlefieldCard(2, 'Bear')] });
     await waitFor(() => expect(result.current.cardMetaByName.has('Delver')).toBe(true));
+    const firstResolver = result.current.resolveFaceImageUri;
+    expect(firstResolver('Insectile Aberration')).toBe('back.jpg');
+    expect(firstResolver('Delver')).toBe('front.jpg');
+    expect(firstResolver('Bear')).toBeUndefined();
+    expect(firstResolver('Unknown')).toBeUndefined();
+
+    // Unrelated re-render without cardMetaByName changes keeps the O(1) resolver reference stable.
+    rerender();
+    expect(result.current.resolveFaceImageUri).toBe(firstResolver);
+  });
+
+  it('respects a direct multi-face entry without an imageUri and resolves exact matches across multiple DFCs', async () => {
+    const noImageDfc = record('Nameless Front', {
+      layout: 'transform',
+      faces: [{ name: 'Nameless Front' }, { name: 'Nameless Back', imageUri: 'nameless-back.jpg' }],
+    });
+    catalog.lookupCard.mockImplementation(async (name: string) =>
+      name === 'Nameless Front' ? noImageDfc : (RECORDS[name] ?? record(name)));
+
+    const { result } = renderMetadata({
+      battlefieldCards: [battlefieldCard(1, 'Delver'), battlefieldCard(2, 'Nameless Front'), battlefieldCard(3, 'Bear')],
+    });
+    await waitFor(() => expect(result.current.cardMetaByName.has('Nameless Front')).toBe(true));
+    expect(result.current.resolveFaceImageUri('Nameless Front')).toBeUndefined();
+    expect(result.current.resolveFaceImageUri('Nameless Back')).toBe('nameless-back.jpg');
     expect(result.current.resolveFaceImageUri('Insectile Aberration')).toBe('back.jpg');
-    expect(result.current.resolveFaceImageUri('Delver')).toBe('front.jpg');
     expect(result.current.resolveFaceImageUri('Bear')).toBeUndefined();
-    expect(result.current.resolveFaceImageUri('Unknown')).toBeUndefined();
   });
 });

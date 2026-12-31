@@ -71,6 +71,8 @@ export class WebClient {
       client.socket.dispose();
       client.retireTestSocket();
       client.protobuf.resetCommands();
+      // The card-support cache is module-global: a client made after dispose() (another server) must not reuse it.
+      clearCardSupportCache();
       client.status = StatusEnum.DISCONNECTED;
       client.response.session.updateStatus(StatusEnum.DISCONNECTED, 'Connection Closed');
     } finally {

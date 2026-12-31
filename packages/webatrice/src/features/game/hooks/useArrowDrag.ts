@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import { ZoneName } from '@autotrice/sockatrice';
 
 import { rgbaToCss, type ColorRGBA } from '@app/types';
@@ -74,11 +74,61 @@ export interface UseArrowDragArgs {
   onDrop: (source: ArrowSource, target: ArrowTarget, color: ColorRGBA, modifiers: ArrowModifiers) => void;
 }
 
-export interface ArrowDrag {
-  sourceKey: string | null;
+/**
+ * What the board shows of a drag in flight: the hovered target and the preview line. It changes on every pointer
+ * move, so it lives outside React state and only the overlay subscribes to it (as `usePendingTarget`'s pointer
+ * store does); the board itself re-renders only when a drag starts or ends.
+ */
+export interface ArrowDragView {
   targetKey: string | null;
   preview: ArrowDragPreview | null;
+}
+
+export interface ArrowDragStore {
+  get(): ArrowDragView | null;
+  subscribe(listener: () => void): () => void;
+}
+
+interface WritableArrowDragStore extends ArrowDragStore {
+  set(view: ArrowDragView | null): void;
+}
+
+function createArrowDragStore(): WritableArrowDragStore {
+  let current: ArrowDragView | null = null;
+  const listeners = new Set<() => void>();
+  return {
+    get: () => current,
+    set: (view) => {
+      if (view === current) {
+        return;
+      }
+      current = view;
+      listeners.forEach((listener) => listener());
+    },
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+}
+
+/** Subscribes to the live drag: the hovered target and preview line, or null when no drag is in flight. */
+export function useArrowDragView(store: ArrowDragStore): ArrowDragView | null {
+  return useSyncExternalStore(store.subscribe, store.get, store.get);
+}
+
+export interface ArrowDrag {
+  /** The pressed card while a drag is in flight. Changes only when a drag starts or ends. */
+  sourceKey: string | null;
+  /** The hovered target and preview line, updated on every pointer move. Read it with `useArrowDragView`. */
+  view: ArrowDragStore;
   handleBoardMouseDown: (e: React.MouseEvent<HTMLDivElement>) => void;
+}
+
+interface ArrowDragLive extends ArrowDragState {
+  targetKey: string | null;
 }
 
 function exceedsThreshold(drag: ArrowDragState, e: MouseEvent): boolean {
@@ -106,9 +156,60 @@ function elementFor(cardRegistry: CardRegistry, key: string): HTMLElement | null
   return null;
 }
 
+const sourceKeyOf = (drag: ArrowDragState) => makeCardKey(drag.source.playerId, drag.source.zone, drag.source.cardId);
+
+function previewFor(
+  drag: ArrowDragLive,
+  containerRef: RefObject<HTMLDivElement>,
+  cardRegistry: CardRegistry,
+): ArrowDragPreview | null {
+  if (!drag.moved) {
+    return null;
+  }
+  const containerRect = containerRef.current?.getBoundingClientRect();
+  const sourceEl = elementFor(cardRegistry, sourceKeyOf(drag));
+  if (!containerRect || !sourceEl) {
+    return null;
+  }
+  const sourceRect = sourceEl.getBoundingClientRect();
+
+  let x2 = drag.currentX - containerRect.left;
+  let y2 = drag.currentY - containerRect.top;
+  const targetEl = drag.targetKey ? elementFor(cardRegistry, drag.targetKey) : null;
+  if (targetEl) {
+    const t = targetEl.getBoundingClientRect();
+    x2 = t.left + t.width / 2 - containerRect.left;
+    y2 = t.top + t.height / 2 - containerRect.top;
+  }
+
+  return {
+    x1: sourceRect.left + sourceRect.width / 2 - containerRect.left,
+    y1: sourceRect.top + sourceRect.height / 2 - containerRect.top,
+    x2,
+    y2,
+    color: rgbaToCss(arrowColorForModifiers(drag)),
+    fullColor: drag.targetKey != null,
+  };
+}
+
 export function useArrowDrag({ containerRef, cardRegistry, onDrop }: UseArrowDragArgs): ArrowDrag {
-  const [drag, setDrag] = useState<ArrowDragState | null>(null);
-  const [targetKey, setTargetKey] = useState<string | null>(null);
+  // The press in flight. Pointer moves update it in place and publish to `view`; React state holds only the source,
+  // so the effects below re-run when a drag starts or ends, never on a move.
+  const dragRef = useRef<ArrowDragLive | null>(null);
+  const [sourceKey, setSourceKey] = useState<string | null>(null);
+  const [view] = useState(createArrowDragStore);
+  const active = sourceKey != null;
+
+  const publish = useCallback((drag: ArrowDragLive | null) => {
+    dragRef.current = drag;
+    view.set(drag ? { targetKey: drag.targetKey, preview: previewFor(drag, containerRef, cardRegistry) } : null);
+  }, [view, containerRef, cardRegistry]);
+
+  const endDrag = useCallback(() => {
+    publish(null);
+    setSourceKey(null);
+  }, [publish]);
+
   // Eats the browser's own contextmenu for the press: Linux and macOS raise it on the press, Windows after the
   // release. A still right-click opens the card menu itself on release, so the menu opens exactly once on every OS
   // and never at the press of a drag.
@@ -125,20 +226,16 @@ export function useArrowDrag({ containerRef, cardRegistry, onDrop }: UseArrowDra
     escapedGuard.current?.();
   }, []);
 
-  // Whether the press ever passed the drag threshold; a drag that comes back to its start is still a drag, not a click.
-  const movedRef = useRef(false);
-
   useEffect(() => stopSwallowMenu, [stopSwallowMenu]);
 
   /** Ends a press whose release never reached us (the window lost focus, a native menu grabbed it): no arrow, no menu. */
   const abandon = useCallback(() => {
     stopSwallowMenu();
-    setDrag(null);
-    setTargetKey(null);
-  }, [stopSwallowMenu]);
+    endDrag();
+  }, [stopSwallowMenu, endDrag]);
 
   useEffect(() => {
-    if (!drag) {
+    if (!active) {
       return undefined;
     }
     return registerEscape(ESCAPE_ARROW, () => {
@@ -171,57 +268,53 @@ export function useArrowDrag({ containerRef, cardRegistry, onDrop }: UseArrowDra
         window.addEventListener('blur', onLost);
         escapedGuard.current = () => teardown(guard.stop);
       }
-      setDrag(null);
-      setTargetKey(null);
+      endDrag();
       return true;
     });
-  }, [drag, stopSwallowMenu]);
+  }, [active, endDrag]);
 
   useEffect(() => {
-    if (!drag) {
+    if (!active) {
       return undefined;
     }
     window.addEventListener('blur', abandon);
     return () => window.removeEventListener('blur', abandon);
-  }, [drag, abandon]);
+  }, [active, abandon]);
 
   useEffect(() => {
-    if (!drag) {
+    if (!active) {
       return undefined;
     }
 
     const handleMove = (e: MouseEvent) => {
+      const drag = dragRef.current;
+      if (!drag) {
+        return;
+      }
       if (e.buttons === 0) {
         // No button is down, yet the release never arrived. Any button counts as held: Firefox on macOS reports a
         // Control-click as button 2 with buttons 1.
         abandon();
         return;
       }
-      if (exceedsThreshold(drag, e)) {
-        movedRef.current = true;
+      const moved = exceedsThreshold(drag, e);
+      let { targetKey } = drag;
+      if (moved) {
+        const target = arrowTargetAt(document.elementFromPoint(e.clientX, e.clientY));
+        const key = target ? arrowTargetKey(target) : null;
+        targetKey = key === sourceKeyOf(drag) ? null : key;
       }
-      setDrag((prev) => {
-        if (!prev) {
-          return prev;
-        }
-        const moved = exceedsThreshold(prev, e);
-        if (moved) {
-          const target = arrowTargetAt(document.elementFromPoint(e.clientX, e.clientY));
-          const key = target ? arrowTargetKey(target) : null;
-          const sourceKey = makeCardKey(prev.source.playerId, prev.source.zone, prev.source.cardId);
-          setTargetKey(key === sourceKey ? null : key);
-        }
-        const modifiers = prev.moved ? {} : { ctrlKey: e.ctrlKey, altKey: e.altKey, shiftKey: e.shiftKey };
-        return { ...prev, currentX: e.clientX, currentY: e.clientY, moved, ...modifiers };
-      });
+      // The modifiers held as the drag first passes the threshold pick its colour.
+      const modifiers = drag.moved ? {} : { ctrlKey: e.ctrlKey, altKey: e.altKey, shiftKey: e.shiftKey };
+      publish({ ...drag, currentX: e.clientX, currentY: e.clientY, moved, targetKey, ...modifiers });
     };
 
     const handleUp = (e: MouseEvent) => {
-      if (e.button !== 2) {
+      const drag = dragRef.current;
+      if (e.button !== 2 || !drag) {
         return;
       }
-      setDrag(null);
-      setTargetKey(null);
+      endDrag();
       // Windows raises its contextmenu after this release: keep eating for that one. Where the press already raised it
       // (Linux, macOS) none follows, so nothing may be left behind to eat the player's next menu.
       if (swallowMenu.current?.hasEaten()) {
@@ -230,12 +323,11 @@ export function useArrowDrag({ containerRef, cardRegistry, onDrop }: UseArrowDra
         swallowMenu.current?.expire();
       }
       swallowMenu.current = null;
-      if (!movedRef.current && !exceedsThreshold(drag, e)) {
+      // A drag that comes back to its start is still a drag, not a click.
+      if (!exceedsThreshold(drag, e)) {
         // A right-click that never moved is still a right-click: open the card's context menu. If a re-render replaced
         // the pressed element, the card's current element opens it.
-        const at = drag.target.isConnected
-          ? drag.target
-          : elementFor(cardRegistry, makeCardKey(drag.source.playerId, drag.source.zone, drag.source.cardId));
+        const at = drag.target.isConnected ? drag.target : elementFor(cardRegistry, sourceKeyOf(drag));
         if (at) {
           dispatchContextMenu(at, { x: e.clientX, y: e.clientY }, { x: e.screenX, y: e.screenY });
         }
@@ -257,7 +349,7 @@ export function useArrowDrag({ containerRef, cardRegistry, onDrop }: UseArrowDra
       window.removeEventListener('mousemove', handleMove);
       window.removeEventListener('mouseup', handleUp);
     };
-  }, [drag, onDrop, abandon, cardRegistry]);
+  }, [active, onDrop, abandon, endDrag, publish, cardRegistry]);
 
   const handleBoardMouseDown = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
     if (e.button !== 2) {
@@ -270,8 +362,7 @@ export function useArrowDrag({ containerRef, cardRegistry, onDrop }: UseArrowDra
     // Synchronously, so the guard is up before Linux's press-time contextmenu arrives.
     stopSwallowMenu();
     swallowMenu.current = swallowBrowserEvent('contextmenu', ARROW_AFTER_RELEASE_MS);
-    movedRef.current = false;
-    setDrag({
+    const drag: ArrowDragLive = {
       source,
       target: e.target as Element,
       startX: e.clientX,
@@ -279,46 +370,14 @@ export function useArrowDrag({ containerRef, cardRegistry, onDrop }: UseArrowDra
       currentX: e.clientX,
       currentY: e.clientY,
       moved: false,
+      targetKey: null,
       ctrlKey: e.ctrlKey,
       altKey: e.altKey,
       shiftKey: e.shiftKey,
-    });
-  }, [stopSwallowMenu]);
-
-  const preview = useMemo<ArrowDragPreview | null>(() => {
-    if (!drag || !drag.moved) {
-      return null;
-    }
-    const containerRect = containerRef.current?.getBoundingClientRect();
-    const sourceEl = elementFor(cardRegistry, makeCardKey(drag.source.playerId, drag.source.zone, drag.source.cardId));
-    if (!containerRect || !sourceEl) {
-      return null;
-    }
-    const sourceRect = sourceEl.getBoundingClientRect();
-
-    let x2 = drag.currentX - containerRect.left;
-    let y2 = drag.currentY - containerRect.top;
-    const targetEl = targetKey ? elementFor(cardRegistry, targetKey) : null;
-    if (targetEl) {
-      const t = targetEl.getBoundingClientRect();
-      x2 = t.left + t.width / 2 - containerRect.left;
-      y2 = t.top + t.height / 2 - containerRect.top;
-    }
-
-    return {
-      x1: sourceRect.left + sourceRect.width / 2 - containerRect.left,
-      y1: sourceRect.top + sourceRect.height / 2 - containerRect.top,
-      x2,
-      y2,
-      color: rgbaToCss(arrowColorForModifiers(drag)),
-      fullColor: targetKey != null,
     };
-  }, [drag, targetKey, cardRegistry, containerRef]);
+    publish(drag);
+    setSourceKey(sourceKeyOf(drag));
+  }, [stopSwallowMenu, publish]);
 
-  return {
-    sourceKey: drag ? makeCardKey(drag.source.playerId, drag.source.zone, drag.source.cardId) : null,
-    targetKey,
-    preview,
-    handleBoardMouseDown,
-  };
+  return useMemo(() => ({ sourceKey, view, handleBoardMouseDown }), [sourceKey, view, handleBoardMouseDown]);
 }

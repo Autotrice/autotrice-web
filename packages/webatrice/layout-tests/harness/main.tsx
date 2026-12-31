@@ -3,7 +3,7 @@ import '../../src/polyfills';
 import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import { create } from '@bufbuild/protobuf';
 import { rooms } from '@autotrice/data';
-import { Event_RoomSaySchema } from '@autotrice/sockatrice/generated';
+import { Event_RoomSaySchema, ServerInfo_PlayStateSchema } from '@autotrice/sockatrice/generated';
 import { createRoot } from 'react-dom/client';
 import { StyledEngineProvider } from '@mui/material/styles';
 
@@ -61,6 +61,21 @@ const built = buildLayoutGame({
 // manual=1: card automation off, so mana choices are the client's own.
 if (query.get('manual') === '1') {
   built.info = { ...built.info, automateCardEffects: false };
+}
+// details=1: the turn bar shows the turn number, the land plays and a lasting effect, as in a real automated game.
+if (query.get('details') === '1') {
+  built.turnNumber = 12;
+  built.effects = ['Disrupt Decorum: Goad all creatures you don\'t control.'];
+  built.players[1]!.properties.playState = create(ServerInfo_PlayStateSchema, { landsPlayed: 0, maxLandPlays: 1 });
+}
+// control=1: the local player controls the last seat's turn (a "Mindslaver" effect) and plays from that seat.
+if (query.get('control') === '1') {
+  const controlled = Object.values(built.players).at(-1)!;
+  controlled.properties.turnControllerId = 1;
+  controlled.properties.userInfo!.name = 'Bartholomew_13';
+  built.ownPlayerId = 1;
+  built.localPlayerId = controlled.properties.playerId;
+  built.activePlayerId = controlled.properties.playerId;
 }
 const combatGame = combatMode && !spectator ? applyCombatFixture(built, combatMode) : built;
 // lobby=1: the same seats before the game starts, so the route shows the pre-game lobby instead of the board.

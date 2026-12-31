@@ -437,6 +437,33 @@ describe('useAutoTargetOnCast', () => {
     expect(picker().pending).toBeNull();
   });
 
+  it('watches only <body>\'s own children for a dialog while its pick is up, not the whole page (#851)', async () => {
+    const observe = vi.spyOn(MutationObserver.prototype, 'observe');
+    const querySelector = vi.spyOn(document, 'querySelector');
+    try {
+      const { cast, answer, picker } = setup();
+      cast(30, 50, 'Bolt');
+      answer(0, OK_CARD);
+      expect(picker().pending).not.toBeNull();
+      const bodyWatches = observe.mock.calls.filter(([node]) => node === document.body);
+      expect(bodyWatches.length).toBeGreaterThan(0);
+      expect(bodyWatches.every(([, options]) => !options?.subtree)).toBe(true);
+
+      // A change deep in the page (a hover, a chat row) runs no document-wide dialog query.
+      const row = addElement({});
+      querySelector.mockClear();
+      await act(async () => {
+        row.appendChild(document.createElement('span'));
+        await Promise.resolve();
+      });
+      expect(querySelector.mock.calls.filter(([selector]) => String(selector).includes('MuiDialog'))).toEqual([]);
+      expect(picker().pending).not.toBeNull();
+    } finally {
+      observe.mockRestore();
+      querySelector.mockRestore();
+    }
+  });
+
   it('cancels its own pick when a modal dialog opens or the card leaves, but not a manual one', async () => {
     const { cast, answer, picker } = setup();
     cast(30, 50, 'Bolt');

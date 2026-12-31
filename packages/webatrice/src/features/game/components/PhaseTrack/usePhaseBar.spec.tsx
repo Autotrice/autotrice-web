@@ -395,7 +395,7 @@ describe('usePhaseBar', () => {
     );
   });
 
-  it('handlePassAndUntap passes the turn, then untaps, even off turn', () => {
+  it('handlePassAndUntap passes the turn, then untaps, also for an active player who left', () => {
     const { result, webClient } = setup({ gamesState: stateWith({ activePlayerId: 2 }) });
 
     expect(result.current.canAdvancePhase).toBe(false);
@@ -410,6 +410,22 @@ describe('usePhaseBar', () => {
     expect(webClient.request.game.setCardAttr).toHaveBeenCalledWith(1, expect.objectContaining({ cardId: -1 }));
     expect(vi.mocked(webClient.request.game.nextTurn).mock.invocationCallOrder[0])
       .toBeLessThan(vi.mocked(webClient.request.game.setCardAttr).mock.invocationCallOrder[0]);
+  });
+
+  it('sends no pass while another, connected player is active (#877)', () => {
+    const state = stateWith({ activePlayerId: 2 });
+    state.games[1].players[2] = makePlayerEntry({ properties: makePlayerProperties({ playerId: 2 }) });
+    state.games[1].info = { ...state.games[1].info, rulesCapabilities: 2n };
+    const { result, webClient } = setup({ gamesState: state });
+
+    expect(result.current.canPassTurn).toBe(false);
+    act(() => {
+      result.current.handlePass();
+      result.current.handlePassAndUntap();
+    });
+
+    expect(webClient.request.game.nextTurn).not.toHaveBeenCalled();
+    expect(webClient.request.game.setCardAttr).not.toHaveBeenCalled();
   });
 
   it('handlePassAndUntap leaves the untap to a server that runs the turn start (#2013)', () => {
@@ -450,7 +466,7 @@ describe('usePhaseBar', () => {
     expect(webClient.request.game.reverseTurn).toHaveBeenCalledWith(1);
   });
 
-  it.each([true, false])('reverse turn exempts a conceded judge: %s', (judge) => {
+  it.each([true, false])('a conceded judge, unlike a conceded player, reverses and passes the turn: %s', (judge) => {
     const state = stateWith();
     state.games[1].judge = judge;
     state.games[1].players[1].properties.conceded = true;
@@ -462,7 +478,7 @@ describe('usePhaseBar', () => {
     });
 
     expect(webClient.request.game.reverseTurn).toHaveBeenCalledTimes(judge ? 1 : 0);
-    expect(webClient.request.game.nextTurn).not.toHaveBeenCalled();
+    expect(webClient.request.game.nextTurn).toHaveBeenCalledTimes(judge ? 1 : 0);
   });
 
   it('handleReverseTurn sends nothing before the game starts', () => {

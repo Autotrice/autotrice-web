@@ -11,6 +11,7 @@ import { makeCard, makeGameEntry, makePlayerEntry, makePlayerProperties, makeZon
 import { ArrowColor } from '@app/types';
 import { makeReduxWebClientHookWrapper } from '../../../__test-utils__/makeHookWrapper';
 import { CardDTO } from '../../../services/dexie/DexieDTOs/CardDTO';
+import { useArrowDragView } from './useArrowDrag';
 import { useGameArrowInteractions } from './useGameArrowInteractions';
 
 vi.mock('../../../services/dexie/DexieDTOs/CardDTO', () => ({
@@ -77,12 +78,15 @@ function setup({
   const cardRegistry = createCardRegistry();
 
   const { result } = renderHook(
-    () =>
-      useGameArrowInteractions({
+    () => {
+      const interactions = useGameArrowInteractions({
         gameId: 1,
         containerRef: boardRef,
         cardRegistry,
-      }),
+      });
+      const view = useArrowDragView(interactions.arrowDrag);
+      return { ...interactions, arrowTargetKey: view?.targetKey ?? null };
+    },
     { wrapper: Wrapper },
   );
 

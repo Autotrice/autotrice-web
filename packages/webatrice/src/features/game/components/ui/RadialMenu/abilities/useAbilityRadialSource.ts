@@ -9,7 +9,7 @@ import { ManaSymbol, usePushToast } from '@app/components';
 import { usePreference } from '@app/hooks';
 import { abilityTextInWords } from '@app/utils';
 
-import { costHasXMana, LOYALTY_ONLY_COST } from '../../../context-menus/SeatCardMenus/useActivateEntries';
+import { costAsksForX, LOYALTY_ONLY_COST, maxXForCost } from '../../../context-menus/SeatCardMenus/useActivateEntries';
 import { isTargetingStackLocked } from '../../../../hooks/boardInteractionMode';
 import { xCostPrompt } from '../../../../hooks/dialogs/seatPrompts';
 import { supportsCardSupportQuery } from '../../../CardPreviewPane/CardSupportBadge';
@@ -25,7 +25,7 @@ import type { RadialCardRef, RadialSource } from '../activation/radialSources';
 import type { RadialOption } from '../radialMenu.types';
 import type { SeatCardMeta } from '../../PlayerBoard/useSeatCardMetadata';
 import { mayHaveActivatedAbility, mayHaveTapAbility } from './activatedAbilityText';
-import { abilityRadialOptions, isSacrificeManaAbility, type AbilityRadialOption } from './abilityRadialOptions';
+import { abilityRadialOptions, type AbilityRadialOption } from './abilityRadialOptions';
 
 export interface UseAbilityRadialSourceArgs {
   playerId: number;
@@ -51,6 +51,11 @@ export interface UseAbilityRadialSourceArgs {
    * sacrifice cost is not offered, as the server refuses it on activateAbility.
    */
   onTapForMana?: (card: BattlefieldCardViewModel, abilityKey?: string) => boolean;
+  /**
+   * `useLandTapMana().listsPaidMana`: the card has mana abilities that cost mana beside others (a filter land, Shimmering
+   * Grotto). They are listed here with their cost and picked like a sacrifice one. Read when the pop-out opens.
+   */
+  listsPaidMana?: (card: BattlefieldCardViewModel) => boolean;
 }
 
 /** Id of the Tap/Untap chip, the first in an ability pop-out. */
@@ -70,6 +75,7 @@ export function useAbilityRadialSource({
   onToggleTapped,
   soleManaOf,
   onTapForMana,
+  listsPaidMana,
 }: UseAbilityRadialSourceArgs): void {
   const { t } = useTranslation();
   const gameId = useGameId();
@@ -124,11 +130,13 @@ export function useAbilityRadialSource({
         applies: (ref) => {
           const card = cardFor(ref);
           // Only a card whose text reads like an activated ability: a click on anything else is left alone.
-          return !!card && !card.faceDown && mayHaveActivatedAbility(cardMetaByName.get(card.name));
+          // Tapped, its mana abilities are no choice, so a click untaps it at once.
+          return !!card && !card.faceDown && (mayHaveActivatedAbility(cardMetaByName.get(card.name))
+            || (!card.tapped && !!listsPaidMana?.(card)));
         },
         asksOnTap: (ref) => {
           const card = cardFor(ref);
-          return !!card && mayHaveTapAbility(cardMetaByName.get(card.name));
+          return !!card && (mayHaveTapAbility(cardMetaByName.get(card.name)) || !!listsPaidMana?.(card));
         },
         loadingLabel: t('AbilityRadial.loading'),
         // Tapping by click must stay possible on a card the pop-out claims (Prodigal Sorcerer, Equipment, a planeswalker).
@@ -170,7 +178,10 @@ export function useAbilityRadialSource({
           if (support && support.abilities.length === 0 && support.faceNames.length > 1) {
             support = await queryCardSupport(gameId, { ...base, faceName: card.name });
           }
-          const options = abilityRadialOptions(support?.abilities ?? [], t, !!onTapForMana, card.tapped, card.name);
+          const options = abilityRadialOptions(support?.abilities ?? [], t, {
+            sacrifice: !!onTapForMana,
+            paid: !!onTapForMana && !!listsPaidMana?.(card),
+          }, card.tapped, card.name);
           if (options.length === 0) {
             return null;
           }
@@ -195,8 +206,8 @@ export function useAbilityRadialSource({
             pushToast(t('CardMenu.targetingLocked'), { severity: 'warning', icon: AlertTriangle, sessionScoped: true });
             return;
           }
-          // A mana ability with a sacrifice cost is a tap for mana, not an activation: the server asks what to sacrifice.
-          if (isSacrificeManaAbility(ability)) {
+          // A mana ability is a tap for mana, not an activation: the server pays its cost, or asks what to sacrifice.
+          if (ability.isManaAbility) {
             if (!onTapForMana?.(card, ability.abilityKey || `A:${ability.index}`)) {
               pushToast(t('CardMenu.activateFailed', { card: card.name }), {
                 severity: 'warning',
@@ -207,29 +218,29 @@ export function useAbilityRadialSource({
             return;
           }
           // A cost beyond tapping is charged by the server only when asked (payCost), as for the context menu.
-          if (!abilityHasNonTapCost(ability.cost) || LOYALTY_ONLY_COST.test(ability.cost.trim())) {
-            activate(card, ability, false);
-          } else if (costHasXMana(ability.cost)) {
+          const payCost = abilityHasNonTapCost(ability.cost) && !LOYALTY_ONLY_COST.test(ability.cost.trim());
+          if (costAsksForX(ability.cost)) {
             openPrompt(xCostPrompt(t, {
               cardName: card.name,
               abilityText: abilityTextInWords(ability, t, card.name) || String(ability.index),
+              max: maxXForCost(ability.cost, card.counters),
               onSubmit: (x) => {
                 if (isTargetingStackLocked(gameId)) {
                   pushToast(t('CardMenu.targetingLocked'), { severity: 'warning', icon: AlertTriangle, sessionScoped: true });
                   return;
                 }
-                activate(card, ability, true, x);
+                activate(card, ability, payCost, x);
               },
             }));
           } else {
-            activate(card, ability, true);
+            activate(card, ability, payCost);
           }
         },
       },
     };
   }, [
     active, queryCardSupport, gameId, cardFor, cardMetaByName, activate, openPrompt, onToggleTapped, soleManaOf,
-    onTapForMana, doubleClickToPlay, pushToast, t,
+    onTapForMana, listsPaidMana, doubleClickToPlay, pushToast, t,
   ]);
   useRegisterRadialSource(source);
 }

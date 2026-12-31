@@ -76,7 +76,7 @@ describe('gameEventSound', () => {
   });
 
   describe('player property updates', () => {
-    const updated = games.Actions.playerPropertiesUpdated.type;
+    const updated = T.PLAYER_PROPERTIES_CHANGED;
     const player = (conceded: boolean) => makePlayerEntry({ properties: makePlayerProperties({ playerId: 1, conceded }) });
 
     it('plays the concede sound on conceding and unconceding', () => {

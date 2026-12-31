@@ -4,5 +4,6 @@ import type { GameEventMeta } from '../../types/WebSocketConfig';
 import { WebClient } from '../../WebClient';
 
 export function gameClosed(_data: Event_GameClosed, meta: GameEventMeta): void {
+  WebClient.instance.protobuf.clearGameSeats(meta.gameId);
   WebClient.instance.response.game.gameClosed(meta.gameId);
 }

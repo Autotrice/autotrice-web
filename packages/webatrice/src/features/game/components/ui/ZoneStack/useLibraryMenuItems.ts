@@ -6,6 +6,7 @@ import { useGameDialogsContext } from '../GameDialogsContext';
 import type { PlayerZoneCommands } from '../PlayerBoard/playerBoard.types';
 import { buildRevealToSubmenu, toRecipient } from '../PlayerBoard/revealRecipient';
 import type { LibraryOps } from '../PlayerBoard/useLibraryOps';
+import { specialActionItem, type SpecialActionOffer } from '../../../utils/specialActions';
 import type { useSeatPrompts } from '../PlayerBoard/useSeatPrompts';
 
 type SeatPrompts = ReturnType<typeof useSeatPrompts>;
@@ -25,6 +26,8 @@ export interface UseLibraryMenuItemsArgs {
   onOpenDeckInEditor: (() => void) | undefined;
   menuShortcut: MenuShortcutFor;
   zoneCommands: PlayerZoneCommands;
+  /** Whether "Plot top card" is shown, and whether it can be used now. */
+  plotTop?: SpecialActionOffer;
 }
 
 export function useLibraryMenuItems({
@@ -42,6 +45,7 @@ export function useLibraryMenuItems({
   onOpenDeckInEditor,
   menuShortcut,
   zoneCommands,
+  plotTop = 'hidden',
 }: UseLibraryMenuItemsArgs) {
   const { t } = useTranslation();
   const { openZoneView } = useGameDialogsContext();
@@ -85,6 +89,7 @@ export function useLibraryMenuItems({
       disabled: deckCount <= 0,
       ...menuShortcut('game.moveTopToPlayFaceDown'),
     },
+    ...(deckCount > 0 ? specialActionItem(t, 'plotTop', plotTop, () => libraryOps.plotTopCard()) : []),
     {
       label: t('ZoneMenu.putTopOnBottom'),
       onClick: () => libraryOps.moveTopCard(ZoneName.DECK, 'end'),

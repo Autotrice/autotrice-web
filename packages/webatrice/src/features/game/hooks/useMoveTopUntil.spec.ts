@@ -1,11 +1,13 @@
 import { act, renderHook } from '@testing-library/react';
 import { ZoneName } from '@autotrice/sockatrice';
+import { Command_MoveCard_Intent } from '@autotrice/sockatrice/generated';
 
 import { useMoveTopUntil, type UseMoveTopUntilOptions } from './useMoveTopUntil';
 
 type Stack = UseMoveTopUntilOptions['stackCards'];
 
-const REVEAL = [ZoneName.DECK, [0], { zone: ZoneName.STACK, index: 'end' }];
+// Revealed on the stack, not cast.
+const REVEAL = [ZoneName.DECK, [0], { zone: ZoneName.STACK, index: 'end', intent: Command_MoveCard_Intent.NONE }];
 const describeCard = (name: string) => ({ name, typeLine: name === 'Bolt' ? 'Instant' : 'Land' });
 
 function setup({ stack = [] as Stack, deckCount = 10, enabled = true } = {}) {

@@ -179,6 +179,8 @@ export class ProtobufService {
     const pending = [...this.pendingCommands.values()];
     this.pendingCommands.clear();
     this.clearLatencyStats();
+    // The session ended: every joined game's seats go with it (a rejoin sets them again from Event_GameJoined).
+    this.clearAllSeats();
 
     for (const command of pending) {
       clearTimeout(command.timer);
@@ -217,6 +219,20 @@ export class ProtobufService {
 
   public getTurnControlledSeat(gameId: number): number | undefined {
     return this.turnControlledSeats.get(gameId);
+  }
+
+  /** Forgets this game's own seat, acting seat and turn-controlled seat (the user left it, was kicked, or it closed). */
+  public clearGameSeats(gameId: number): void {
+    this.actingPlayers.delete(gameId);
+    this.ownSeats.delete(gameId);
+    this.turnControlledSeats.delete(gameId);
+  }
+
+  /** Forgets the seats of every game (the session ended). */
+  public clearAllSeats(): void {
+    this.actingPlayers.clear();
+    this.ownSeats.clear();
+    this.turnControlledSeats.clear();
   }
 
   public sendGameCommand<V, R = unknown>(

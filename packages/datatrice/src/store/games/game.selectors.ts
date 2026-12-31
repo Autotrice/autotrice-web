@@ -2,6 +2,7 @@ import { ZoneName } from '@autotrice/sockatrice';
 import { isFieldSet } from '@bufbuild/protobuf';
 import { createSelector, lruMemoize } from '@reduxjs/toolkit';
 import { dequal } from 'dequal';
+import { shallowArrayEqual } from '../shallowArrayEqual';
 import { Enriched } from '../../types';
 import {
   ServerInfo_Card,
@@ -51,15 +52,12 @@ export function seatedPlayersOf(game: Enriched.GameEntry): Enriched.PlayerEntry[
 // A naive `getSeatedPlayers` would therefore return a new array on every tap /
 // counter / P-T change, re-rendering seat/reveal consumers. Memoize so an
 // unchanged seating returns the PRIOR array by reference. Unlike
-// `selectAllAttachments` (derived data → `dequal`), this returns stored
+// `playmatFromParams` (derived data → `dequal`), this returns stored
 // `PlayerEntry` refs, so a shallow per-element ref check is both correct — Immer
 // reassigns any entry that actually changed, flipping its ref — and far cheaper
 // than deep-walking every zone on each dispatch (the hot path this is meant to
 // relieve). maxSize 1 fits the single on-screen game.
-const seatedPlayersEqual = (a: Enriched.PlayerEntry[], b: Enriched.PlayerEntry[]): boolean =>
-  a.length === b.length && a.every((p, i) => p === b[i]);
-
-const selectSeatedPlayers = lruMemoize(seatedPlayersOf, { resultEqualityCheck: seatedPlayersEqual });
+const selectSeatedPlayers = lruMemoize(seatedPlayersOf, { resultEqualityCheck: shallowArrayEqual });
 
 export interface AttachedChild {
   card: ServerInfo_Card;
@@ -91,17 +89,15 @@ function materializeZoneCards(zone: Enriched.ZoneEntry): ServerInfo_Card[] {
 // `getAttachmentsByParent` feeds React.memo'd battlefield columns. Because reducers
 // clone-and-reassign, Immer hands us a new `game.players` reference on EVERY card mutation,
 // so a naive selector would rebuild and return a new Map on every tap, defeating the memo.
-// We wrap the build in reselect's `lruMemoize` with a `resultEqualityCheck`: the scan reruns
-// when `players` changes (it's cheap), but when the attachment graph is unchanged the PREVIOUS
-// Map is returned by reference, so memoized columns skip. Map identity survives taps / P/T /
-// counter changes (the hot path); a real attach/unattach allocates a fresh Map (rare). maxSize
-// defaults to 1, which fits the single on-screen game — and the per-player calls within one
-// render share the same `players` ref, hitting the input cache.
-type AttachmentsResult = ReadonlyMap<number, ReadonlyMap<number, AttachedChild[]>>;
-
+// The scan reruns when `players` changes (it's cheap), then `reconcileByHost` hands back the
+// PREVIOUS Map of each host seat whose buckets hold the same (ownerPlayerId, card) refs, so
+// one seat attaching an Aura leaves every other seat's Map untouched. Map identity survives
+// taps / P/T / counter changes on cards that are not attached; changing an attached card
+// replaces its bucket (Immer gave it a new ref). Results are kept per game (`perGameCache`),
+// so reading two open games in turn does not throw either one's cache away.
 function buildAttachments(
   players: { [playerId: number]: Enriched.PlayerEntry },
-): AttachmentsResult {
+): Map<number, ReadonlyMap<number, AttachedChild[]>> {
   const result = new Map<number, Map<number, AttachedChild[]>>();
   const playerIds = Object.keys(players).map(Number).sort((a, b) => a - b);
   for (const ownerPlayerId of playerIds) {
@@ -133,17 +129,84 @@ function buildAttachments(
   return result;
 }
 
-// `dequal` deep-compares the rebuilt attachment graph (it handles Maps). When the graph is
-// unchanged, reselect's resultEqualityCheck returns the PRIOR Map, giving memoized battlefield
-// columns a stable reference to skip on. The scan reruns on every mutation (cheap); only the
-// output reference is what we're stabilizing here.
-const selectAllAttachments = lruMemoize(buildAttachments, { resultEqualityCheck: dequal });
+type ByHost<E> = ReadonlyMap<number, ReadonlyMap<number, E[]>>;
 
-type TuckedResult = ReadonlyMap<number, ReadonlyMap<number, ExiledTuck[]>>;
+function bucketsEqual<E>(
+  a: ReadonlyMap<number, E[]>,
+  b: ReadonlyMap<number, E[]>,
+  sameEntry: (x: E, y: E) => boolean,
+): boolean {
+  if (a.size !== b.size) {
+    return false;
+  }
+  const bEntries = b.entries();
+  for (const [key, bucket] of a) {
+    const next = bEntries.next().value;
+    if (!next || next[0] !== key || next[1].length !== bucket.length) {
+      return false;
+    }
+    const other = next[1];
+    if (!bucket.every((entry, i) => sameEntry(entry, other[i]))) {
+      return false;
+    }
+  }
+  return true;
+}
+
+// Swap each host seat's freshly built Map for the previous one when its buckets are unchanged.
+// Returns the previous outer Map when every seat is unchanged.
+function reconcileByHost<E>(
+  previous: ByHost<E> | undefined,
+  next: Map<number, ReadonlyMap<number, E[]>>,
+  sameEntry: (x: E, y: E) => boolean,
+): ByHost<E> {
+  if (!previous) {
+    return next;
+  }
+  let unchanged = previous.size === next.size;
+  for (const [hostId, inner] of next) {
+    const before = previous.get(hostId);
+    if (before && bucketsEqual(before, inner, sameEntry)) {
+      next.set(hostId, before);
+    } else {
+      unchanged = false;
+    }
+  }
+  return unchanged ? previous : next;
+}
+
+const MAX_CACHED_GAMES = 8;
+
+// One cached result per game id, keyed on that game's `players` ref. Bounded so a long session
+// that joins many games does not keep every old board alive.
+function perGameCache<E>(
+  build: (players: { [playerId: number]: Enriched.PlayerEntry }) => Map<number, ReadonlyMap<number, E[]>>,
+  sameEntry: (x: E, y: E) => boolean,
+): (gameId: number, players: { [playerId: number]: Enriched.PlayerEntry }) => ByHost<E> {
+  const cache = new Map<number, { players: { [playerId: number]: Enriched.PlayerEntry }; result: ByHost<E> }>();
+  return (gameId, players) => {
+    const hit = cache.get(gameId);
+    if (hit?.players === players) {
+      return hit.result;
+    }
+    const result = reconcileByHost(hit?.result, build(players), sameEntry);
+    cache.delete(gameId);
+    cache.set(gameId, { players, result });
+    if (cache.size > MAX_CACHED_GAMES) {
+      cache.delete(cache.keys().next().value!);
+    }
+    return result;
+  };
+}
+
+const selectAllAttachments = perGameCache<AttachedChild>(
+  buildAttachments,
+  (a, b) => a.card === b.card && a.ownerPlayerId === b.ownerPlayerId,
+);
 
 // Tucked exiled cards by host player, then host card id. A link whose host is not on that player's battlefield is
 // dropped (the host just left and the clear has not arrived yet). Stabilized like the attachment index above.
-function buildTucked(players: { [playerId: number]: Enriched.PlayerEntry }): TuckedResult {
+function buildTucked(players: { [playerId: number]: Enriched.PlayerEntry }): Map<number, ReadonlyMap<number, ExiledTuck[]>> {
   const result = new Map<number, Map<number, ExiledTuck[]>>();
   const playerIds = Object.keys(players).map(Number).sort((a, b) => a - b);
   for (const ownerPlayerId of playerIds) {
@@ -176,7 +239,10 @@ function buildTucked(players: { [playerId: number]: Enriched.PlayerEntry }): Tuc
   return result;
 }
 
-const selectAllTucked = lruMemoize(buildTucked, { resultEqualityCheck: dequal });
+const selectAllTucked = perGameCache<ExiledTuck>(
+  buildTucked,
+  (a, b) => a.card === b.card && a.ownerPlayerId === b.ownerPlayerId && a.untilLeaves === b.untilLeaves,
+);
 
 // Cards in the local player's exile and graveyard that the server's play_state lists as castable now, each with
 // the reason the server gave (absent from an older server: the card is still castable, there is just no badge).
@@ -251,6 +317,9 @@ export function viewedTurnControllerOf(game: Enriched.GameEntry): number | undef
   return controller === (game.ownPlayerId ?? game.localPlayerId) ? undefined : controller;
 }
 
+/** `ping_seconds` of a seat with no client. */
+const DISCONNECTED_PING = -1;
+
 export const Selectors = {
   getGames: ({ games }: State): { [gameId: number]: Enriched.GameEntry } => games.games,
 
@@ -288,6 +357,22 @@ export const Selectors = {
 
   getPlayerPing: ({ games }: State, gameId: number, playerId: number): number =>
     games.pings?.[gameId]?.[playerId] ?? 0,
+
+  /**
+   * Nobody is connected to play the active player's turn, so any seated player may pass it: that player dropped and kept
+   * their seat (the server reports a ping of -1), or left. A test player's turn is played by its controller's client.
+   */
+  isActiveSeatUnattended: ({ games }: State, gameId: number): boolean => {
+    const game = games.games[gameId];
+    if (!game) {
+      return false;
+    }
+    let seat = game.players[game.activePlayerId];
+    if (seat?.properties.testPlayer) {
+      seat = game.players[seat.properties.testPlayerControllerId];
+    }
+    return !seat || games.pings?.[gameId]?.[seat.properties.playerId] === DISCONNECTED_PING;
+  },
 
   getPlayerPlaymat: ({ games }: State, gameId: number, playerId: number): Playmat | null =>
     playmatOf(games.games[gameId]?.players[playerId]),
@@ -388,7 +473,7 @@ export const Selectors = {
     if (!game) {
       return EMPTY_ATTACHMENTS;
     }
-    const all = selectAllAttachments(game.players);
+    const all = selectAllAttachments(gameId, game.players);
     return all.get(parentPlayerId) ?? EMPTY_ATTACHMENTS;
   },
 
@@ -402,7 +487,7 @@ export const Selectors = {
     if (!game) {
       return EMPTY_TUCKED;
     }
-    return selectAllTucked(game.players).get(hostPlayerId) ?? EMPTY_TUCKED;
+    return selectAllTucked(gameId, game.players).get(hostPlayerId) ?? EMPTY_TUCKED;
   },
 
   getCounters: ({ games }: State, gameId: number, playerId: number) =>
@@ -528,13 +613,17 @@ export const Selectors = {
   ): number =>
     games.games[gameId]?.players[playerId]?.zones[zoneName]?.cardOwners?.[cardId] ?? playerId,
 
+  // `games.games` gets a new ref on every event in any game, so both keep the previous array
+  // while the list itself is unchanged.
   getActiveGameIds: createSelector(
     [({ games }: State) => games.games],
-    (games) => Object.keys(games).map(Number).filter((id) => !games[id].replay)
+    (games) => Object.keys(games).map(Number).filter((id) => !games[id].replay),
+    { memoizeOptions: { resultEqualityCheck: shallowArrayEqual } },
   ),
 
   getActiveGames: createSelector(
     [({ games }: State) => games.games],
-    (games): Enriched.GameEntry[] => Object.values(games).filter((game) => !game.replay)
+    (games): Enriched.GameEntry[] => Object.values(games).filter((game) => !game.replay),
+    { memoizeOptions: { resultEqualityCheck: shallowArrayEqual } },
   ),
 };

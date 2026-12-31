@@ -3,16 +3,22 @@ import type { TFunction } from 'i18next';
 import { ManaSymbol } from '@app/components';
 
 import { isSameBoardCard } from '../../../../utils/boardCardKey';
+import { cardMetaFor } from '../../../battlefield/Battlefield/tokenScriptMeta';
 import type { BattlefieldCardViewModel } from '../../PlayerBoard/playerBoard.types';
 import type { LandManaPick } from '../../PlayerBoard/useLandTapMana';
 import {
+  grantInDoubt,
   hasSacrificeManaAbility,
   hasSelfSacrificeManaAbility,
   hasUnmodelledTapMana,
+  landHasPlainMana,
   makesColorForFree,
+  manaPickCost,
+  metaWithoutPaidMana,
   resolveLandTapSideEffect,
   resolveTapManaEntries,
   type LandManaContext,
+  type ManaPickCost,
   type ManaColorCode,
 } from '../../SeatCard/manaIndicators';
 import { shownFaceName } from '../../../context-menus/CardContextMenu/castFaces';
@@ -25,6 +31,11 @@ export interface LandManaRadialContext {
   /** A mana choice is waiting in its pop-out: no menu until it is answered, so the two never stack. */
   manaChoicePending?: boolean;
   landManaContext: LandManaContext;
+  /**
+   * Abilities that cost mana are listed apart, with their cost (`useLandTapMana().paidManaApart`), so the colours here
+   * are only those the card makes without them.
+   */
+  paidManaApart?: boolean;
   /**
    * The colours that would help pay the cost open in the pay-cost panel; options of other colours are dimmed. Null
    * when no panel is open, or when any colour helps (a generic part is still unpaid).
@@ -139,7 +150,7 @@ function xStep(
  */
 function manaTapOptions(
   card: BattlefieldCardViewModel,
-  { canAct, manaChoicePending, landManaContext, helpfulColors, t }: LandManaRadialContext,
+  { canAct, manaChoicePending, landManaContext, paidManaApart, helpfulColors, t }: LandManaRadialContext,
 ): LandManaRadialOption[] | null {
   if (!canAct || manaChoicePending || card.tapped || card.faceDown || !Number.isFinite(Number(card.id))) {
     return null;
@@ -148,18 +159,21 @@ function manaTapOptions(
   if (!landManaContext.ownBattlefield.some((own) => isSameBoardCard(own, card, landManaContext.ownPlayerId))) {
     return null;
   }
-  const meta = landManaContext.cardMetaByName.get(card.name);
+  const fullMeta = cardMetaFor(card, landManaContext.cardMetaByName);
+  const meta = (paidManaApart ? metaWithoutPaidMana(card, fullMeta, landManaContext) : null) ?? fullMeta;
   if (
     hasUnmodelledTapMana(card, meta, landManaContext)
     || hasSacrificeManaAbility(card, meta)
-    || hasSelfSacrificeManaAbility(card, meta)
+    // A granted ability may make the colors for the tap alone (The World Tree): then nothing need be sacrificed.
+    || (hasSelfSacrificeManaAbility(card, meta)
+      && (!landHasPlainMana(card, meta) || grantInDoubt(card, meta, landManaContext)))
   ) {
     // The server decides what these make (or asks what to sacrifice first); the pop-out asks the whole choice once the tap is sent.
     return null;
   }
   const sideEffect = resolveLandTapSideEffect(shownFaceName(card), meta);
   const dim = (colors: readonly ManaColorCode[]) => !!helpfulColors && !colors.some((c) => helpfulColors.has(c));
-  const withEffects = (label: string, color: ManaColorCode | null) => {
+  const withEffects = (label: string, color: ManaColorCode | null, cost?: ManaPickCost | null) => {
     const effects: string[] = [];
     if (sideEffect?.lifeLossAmount) {
       if (sideEffect.lifeLossOn === 'any') {
@@ -167,6 +181,15 @@ function manaTapOptions(
       } else if (sideEffect.lifeLossOn === 'colored' && color !== 'C') {
         effects.push(t('ManaChoice.dealsDamage', { amount: sideEffect.lifeLossAmount }));
       }
+    }
+    if (cost?.life && sideEffect?.lifeLossOn !== 'colored') {
+      effects.push(t('ManaChoice.payLife', { amount: cost.life }));
+    }
+    if (cost?.energy) {
+      effects.push(t('ManaChoice.payEnergy', { amount: cost.energy }));
+    }
+    if (cost?.sacrificesSelf) {
+      effects.push(t('ManaChoice.sacrificesSelf'));
     }
     return effects.length > 0 ? t('LandRadialMana.withEffects', { option: label, effects: effects.join(', ') }) : label;
   };
@@ -233,14 +256,22 @@ function manaTapOptions(
       options.push(...(step.options as LandManaRadialOption[]).map((option) => ({ ...option, stepCaption: step.caption })));
       continue;
     }
+    const costs = new Map(prod.options.map((color) => [color, manaPickCost(card, fullMeta, color, landManaContext)]));
     for (const color of prod.options) {
-      const name = colorName(t, color);
+      const cost = costs.get(color);
+      const makes = cost?.makes;
+      if (makes?.slice(0, makes.indexOf(color)).some((earlier) => costs.get(earlier)?.makes)) {
+        // Added together with an earlier one ("Add {W}{B}."): one option for both.
+        continue;
+      }
+      const name = (makes ?? [color]).map((made) => colorName(t, made)).join(' + ');
       options.push({
         id: `${entryIndex}:${color}`,
-        label: withEffects(prod.amount > 1 ? t('LandRadialMana.amountOf', { amount: prod.amount, mana: name }) : name, color),
-        icon: pipRow([color]),
-        dimmed: dim([color]),
-        pick: { color, entryIndex },
+        label: withEffects(prod.amount > 1 ? t('LandRadialMana.amountOf', { amount: prod.amount, mana: name }) : name, color, cost),
+        icon: pipRow(makes ?? [color]),
+        dimmed: dim(makes ?? [color]),
+        pick: { color, entryIndex, ...(makes ? { makes } : {}) },
+        ...(makes ? { makes } : {}),
       });
     }
   }
@@ -290,7 +321,7 @@ export function matchingManaPick(
   if (pick.x !== undefined) {
     return null;
   }
-  const meta = landManaContext.cardMetaByName.get(other.name);
+  const meta = cardMetaFor(other, landManaContext.cardMetaByName);
   const isFree = (colors: readonly ManaColorCode[]) => colors.every((color) => makesColorForFree(other, meta, color));
   if (sameName && options.some((o) => o.pick.entryIndex === pick.entryIndex && o.pick.color === pick.color)) {
     return isFree(picked.makes ?? pick.picks ?? [pick.color]) ? { ...pick, freeOnly: true } : null;

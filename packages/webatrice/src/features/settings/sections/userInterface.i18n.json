@@ -40,6 +40,12 @@
       "label": "Pay costs automatically",
       "description": "When you cast a spell or activate an ability, the client pays its cost from your mana pool for you. Off, you confirm every payment in the cost dialog instead, and tapping a land uses the plain tap rather than the server's mana ability."
     },
+    "autoTapMode": {
+      "label": "Auto-tap suggestion",
+      "description": "When your mana pool is short, suggest which permanents to tap in the cost dialog and highlight them on the battlefield.",
+      "ask": "Ask in cost dialog",
+      "off": "Off"
+    },
     "radialActivationMode": {
       "label": "Card pop-out opens on",
       "description": "How the pop-out of choices on a card (such as which color a land taps for) opens. The choices are asked on the card in every mode; this only sets how you open the extras.",

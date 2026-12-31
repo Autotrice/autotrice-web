@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { games } from '@autotrice/data';
 import { useWebClient } from '@autotrice/data/react';
 import { ZoneName } from '@autotrice/sockatrice';
+import { Response_ResponseCode } from '@autotrice/sockatrice/generated';
 import { DialogShell } from '@app/dialogs';
 import { useAppSelector } from '@app/store';
 
@@ -12,16 +13,18 @@ import { zoneToSeatCards } from '../../components/ui/GameBoardCell/usePlayerSeat
 import { GAME_FOCUS_RING } from '../../components/ui/focusRing';
 import { useGameId } from '../../components/ui/GameIdContext';
 import { useGameActionsLocked } from '../../components/ui/GameReadOnlyContext';
+import { useGameCommandFailure } from '../../hooks/useGameCommandFailure';
 import { useIsReplay } from '../../hooks/useIsReplay';
 import { PanelResizeHandle } from '../shared/PanelResizeHandle';
 import { useStoredPanelSize } from '../shared/useFloatingPanelGeometry';
-import { canConfirmDiscard, discardCountFor, handSignature, openingHandView, toggleDiscard } from './openingHand';
+import { canConfirmDiscard, discardCountFor, handSignature, keptOnServer, openingHandView, toggleDiscard } from './openingHand';
 
 const OPENING_HAND_SIZE = 7;
 /** Where the size the user resizes it to is stored (`${key}Size`), as the floating panels store theirs. */
 export const OPENING_HAND_STORAGE_KEY = 'webatrice.openingHand';
 const MIN_SIZE = { w: 360, h: 240 };
 const EMPTY_SELECTION: ReadonlySet<string> = new Set();
+const NO_SEATS: ReadonlySet<string> = new Set();
 
 const PRIMARY_BUTTON =
   'whitespace-nowrap px-3 py-1.5 rounded-md text-sm font-semibold bg-accent text-on-accent hover:bg-accent-hover '
@@ -49,8 +52,8 @@ const FOOTER_ROW = 'flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2
  * keep it or take a free or discard mulligan. A discard mulligan draws a fresh
  * seven and then asks the player to put cards back on the bottom of the
  * library: one after the first discard mulligan, two after the second, and so
- * on. Keeping (or closing it) hides it for the rest of the game; it never shows
- * in a replay, for spectators, or read-only.
+ * on. Only Keep tells the server; closing it decides nothing. Either hides it for
+ * that seat for the rest of the game; it never shows in a replay, for spectators, or read-only.
  */
 export default function OpeningHandDialog() {
   const { t } = useTranslation();
@@ -58,6 +61,7 @@ export default function OpeningHandDialog() {
   const webClient = useWebClient();
   const readOnly = useGameActionsLocked();
   const isReplay = useIsReplay(gameId);
+  const reportFailure = useGameCommandFailure();
 
   const game = useAppSelector((state) =>
     (gameId != null ? games.Selectors.getGame(state, gameId) : undefined));
@@ -71,7 +75,8 @@ export default function OpeningHandDialog() {
       : undefined));
   const cards = useMemo(() => zoneToSeatCards(handZone), [handZone]);
 
-  const [kept, setKept] = useState(false);
+  // The seats it was kept or closed for (an admin can act as test players too).
+  const [closedSeats, setClosedSeats] = useState(NO_SEATS);
   // The hand signature when a mulligan was sent: the buttons stay disabled
   // until the server replaces the hand with one whose signature differs.
   const [awaiting, setAwaiting] = useState<string | null>(null);
@@ -81,19 +86,19 @@ export default function OpeningHandDialog() {
   const [discardMulligans, setDiscardMulligans] = useState(0);
   const [selected, setSelected] = useState<ReadonlySet<string>>(EMPTY_SELECTION);
   const panelRef = useRef<HTMLDivElement>(null);
+  const seatKey = `${gameId}:${localPlayerId}`;
   const signature = useMemo(() => handSignature(cards.map((card) => card.id)), [cards]);
 
   const started = game?.started ?? false;
   useEffect(() => {
-    setKept(false);
     setAwaiting(null);
     setDiscardRequired(null);
     setDiscardMulligans(0);
     setSelected(EMPTY_SELECTION);
-  }, [gameId]);
+  }, [gameId, localPlayerId]);
   useEffect(() => {
     if (!started) {
-      setKept(false);
+      setClosedSeats(NO_SEATS);
       setAwaiting(null);
       setDiscardRequired(null);
       setDiscardMulligans(0);
@@ -116,10 +121,9 @@ export default function OpeningHandDialog() {
     hasLocalPlayer,
     rollOffShowing: rollOff != null,
     handSize: cards.length,
-    // No turn number yet means an older server or a reconnect we cannot place:
-    // treat it as past the opening rather than pop the dialog mid-game.
-    turnNumber: game?.turnNumber ?? 2,
-    kept,
+    turnNumber: game?.turnNumber,
+    // The server also counts a first other action as the keep, and still knows it after a reconnect.
+    kept: closedSeats.has(seatKey) || (keptOnServer(localPlayerId != null ? game?.players[localPlayerId] : undefined) ?? false),
   });
 
   useStoredPanelSize(panelRef, { storageKey: OPENING_HAND_STORAGE_KEY, minSize: MIN_SIZE, active: view !== 'hidden' });
@@ -134,11 +138,22 @@ export default function OpeningHandDialog() {
   const required = discardRequired ?? 0;
   const nextDiscardCount = discardCountFor(discardMulligans + 1);
 
-  const keep = () => {
+  const close = () => {
     setDiscardRequired(null);
     setDiscardMulligans(0);
     setSelected(EMPTY_SELECTION);
-    setKept(true);
+    setClosedSeats((seats) => new Set(seats).add(seatKey));
+  };
+  const keep = () => {
+    webClient.request.game.keepHand(gameId, {
+      // A server older than the command: the keep shows in the player's first action, as before.
+      onResponseCode: { [Response_ResponseCode.RespInvalidCommand]: () => {} },
+      onError: (code, _raw, failure) => {
+        reportFailure(failure, code);
+        setClosedSeats((seats) => new Set([...seats].filter((seat) => seat !== seatKey)));
+      },
+    });
+    close();
   };
   const drawInitial = () => webClient.request.game.drawCards(gameId, { number: OPENING_HAND_SIZE });
   const mulligan = () => {
@@ -181,7 +196,7 @@ export default function OpeningHandDialog() {
   return (
     <DialogShell
       isOpen
-      handleClose={keep}
+      handleClose={close}
       title={t('OpeningHandDialog.title')}
       description={t('OpeningHandDialog.description')}
       maxWidth={OPENING_HAND_MAX_WIDTH}
@@ -189,7 +204,7 @@ export default function OpeningHandDialog() {
       resizeHandle={<PanelResizeHandle panelRef={panelRef} minSize={MIN_SIZE} centred />}
       footer={<div className={FOOTER_ROW}>{view === 'draw' ? (
         <>
-          <button type="button" onClick={keep} className={SECONDARY_BUTTON}>
+          <button type="button" onClick={close} className={SECONDARY_BUTTON}>
             {t('OpeningHandDialog.close')}
           </button>
           <button type="button" onClick={drawInitial} className={PRIMARY_BUTTON}>

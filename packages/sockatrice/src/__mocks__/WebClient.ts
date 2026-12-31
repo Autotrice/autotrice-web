@@ -255,6 +255,8 @@ export const WebClient = {
       getTurnControlledSeat: vi.fn(),
       setActingPlayer: vi.fn(),
       getActingPlayer: vi.fn(),
+      clearGameSeats: vi.fn(),
+      clearAllSeats: vi.fn(),
     },
     response: { session, room, game, admin, moderator, developer },
   },

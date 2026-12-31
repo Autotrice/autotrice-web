@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { ZoneName } from '@autotrice/sockatrice';
 import { games } from '@autotrice/data';
 import { usePreference } from '@app/hooks';
@@ -18,6 +19,7 @@ import { faceDownCloneSource, printedCopySource } from '../../ui/PlayerBoard/bat
 import type { CardCloneSource, SeatMoveDestination } from '../../ui/PlayerBoard/playerBoard.types';
 import { usePlayerSeatContext } from '../../ui/PlayerBoard/PlayerSeatContext';
 import { describeLandSearchTarget, resolveLandRampSpellSpec } from '../../ui/SeatCard/landSearchRules';
+import { queryClientRuleSupport } from '../../ui/SeatCard/clientCardRules';
 import { useCardSupportTokens } from './useCardSupportTokens';
 import { buildRelatedTokenItems, buildTransformItems } from '../CardContextMenu/relatedCardActions';
 import { metaForFace } from '../CardContextMenu/castFaces';
@@ -32,6 +34,7 @@ export default function StackCardMenu() {
     isSelf,
     landSearch,
     relatedViewItemsFor,
+    seatId,
     selection,
     startAttach,
     startDrawArrow,
@@ -66,10 +69,23 @@ export default function StackCardMenu() {
   const questionOpen = useAppSelector((state) => gameId != null && games.Selectors.getServerPrompt(state, gameId) != null);
 
   const manaCommands = useManaCommands(gameId);
-  const payCost = usePayCost(automateCardEffects ? manaCommands : undefined);
+  const payCost = usePayCost(automateCardEffects ? manaCommands : undefined, {
+    playerId: isSelf ? seatId : null,
+  });
   const queryCardSupport = useCardSupportQuery();
-  const stackCardName = stackCardMenu ? stackDisplayList.find((sc) => sc.id === stackCardMenu.cardId)?.name : undefined;
+  const stackCard = stackCardMenu ? stackDisplayList.find((sc) => sc.id === stackCardMenu.cardId) : undefined;
+  const stackCardName = stackCard?.name;
   const supportTokens = useCardSupportTokens(stackCardName);
+  // An ability token carries its card's name but is never a spell: no client land-ramp rule applies.
+  const ownRampSpec = stackCardMenu != null && isSelf && automateCardEffects && stackCard && !isServerAbilityToken(stackCard)
+    ? resolveLandRampSpellSpec(stackCard.name, metaForFace(cardMetaByName.get(stackCard.name), stackCard.activeFace, stackCard.name))
+    : null;
+  const rampCardName = ownRampSpec && stackCard ? stackCard.name : null;
+  useEffect(() => {
+    if (rampCardName) {
+      queryClientRuleSupport(rampCardName);
+    }
+  }, [rampCardName]);
 
   return (
     <>
@@ -87,6 +103,12 @@ export default function StackCardMenu() {
           onXChange={payCost.chooseX}
           sourcePicks={payCost.active.sourceChoices}
           onSourceChoose={payCost.chooseSource}
+          autoTapEnabled={payCost.autoTapEnabled}
+          autoTapStale={payCost.previewInFlight}
+          excludedSourceIds={payCost.excludedSourceIds}
+          onToggleExcludeSource={payCost.toggleExcludeSource}
+          onClearExcludedSources={payCost.clearExcludedSources}
+          onAutoTapAndPay={payCost.confirmAutoTap}
           onConfirm={payCost.confirm}
           onPayByHand={payCost.dismiss}
           onCancel={payCost.dismiss}
@@ -233,10 +255,7 @@ export default function StackCardMenu() {
           }
           zoneCommands.moveCards(ZoneName.STACK, targetIds, { reversed: false, ...to });
         };
-        // An ability token carries its card's name but is never a spell: no name-keyed resolver applies.
-        const rampSpec = card && !abilityToken
-          ? resolveLandRampSpellSpec(card.name, metaForFace(cardMetaByName.get(card.name), card.activeFace, card.name))
-          : null;
+        const rampSpec = ownRampSpec;
         const items: ContextMenuItem[] = [
           ...(rampSpec && card
             ? [{

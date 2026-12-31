@@ -4,7 +4,7 @@ import { SEAT_WIRE_ZONE, type SeatSelectionZone } from '../../../hooks/useSeatSe
 import { boardCardKey } from '../../../utils/boardCardKey';
 import { useCardFocus, type CardFocusOptions } from '../SeatCard/useCardFocus';
 import type { PlayerCardViewModel } from './playerBoard.types';
-import { usePlayerSeatContext } from './PlayerSeatContext';
+import { useSeatCardFocusContext } from './PlayerSeatContext';
 
 const NO_IDS: ReadonlySet<string> = new Set();
 
@@ -13,7 +13,7 @@ export type SeatCardFocusOptions<C extends PlayerCardViewModel> =
   & { ownerOf?: CardFocusOptions<C>['ownerOf'] };
 
 export function useSeatCardFocus<C extends PlayerCardViewModel>(zone: SeatSelectionZone, options: SeatCardFocusOptions<C>) {
-  const { playerId, selection, setSelection, activateCard, openCardMenuAt, moveWithKeyboard } = usePlayerSeatContext();
+  const { playerId, selection, setSelection, activateCard, openCardMenuAt, moveWithKeyboard } = useSeatCardFocusContext();
   const onSelectIds = useCallback((ids: Set<string>) => setSelection({ zone, ids }), [setSelection, zone]);
   const selectedIds = useMemo(() => (selection?.zone === zone ? selection.ids : NO_IDS), [selection, zone]);
   return useCardFocus<C>({

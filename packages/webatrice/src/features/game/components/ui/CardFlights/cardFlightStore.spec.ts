@@ -86,11 +86,19 @@ describe('cardFlightMiddleware', () => {
   });
 
   it('skips the server confirming a move this client already applied', () => {
-    const key = games.moveOpKey(1, 7);
+    const key = games.moveOpKey(1, 1, 7);
     games.beginOptimistic(key, () => undefined);
     runMiddleware(serverMove());
     games.consumeOptimistic(key);
     expect(takeFlightRequests()).toHaveLength(0);
+  });
+
+  it('flies a server move whose (player, card) only matches a pending move in another game', () => {
+    const key = games.moveOpKey(2, 1, 7);
+    games.beginOptimistic(key, () => undefined);
+    runMiddleware(serverMove());
+    games.consumeOptimistic(key);
+    expect(takeFlightRequests()).toHaveLength(1);
   });
 });
 

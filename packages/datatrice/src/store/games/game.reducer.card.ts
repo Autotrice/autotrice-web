@@ -1,18 +1,20 @@
 import { ZoneName } from '@autotrice/sockatrice';
 import { withEventTime, type EventTime } from './game.actionTime';
 import { CaseReducer, PayloadAction } from '@reduxjs/toolkit';
-import { clone, isFieldSet } from '@bufbuild/protobuf';
+import { clone, create, isFieldSet } from '@bufbuild/protobuf';
 import {
   Event_AttachCard,
   Event_ChangeZoneProperties,
   Event_ChangeZonePropertiesSchema,
   Event_CreateToken,
+  Event_DeleteArrowSchema,
   Event_DestroyCard,
   Event_DrawCards,
   Event_FlipCard,
   Event_MoveCard,
   Event_RevealCards,
   Event_SetCardAttr,
+  Event_SetCardAttrSchema,
   Event_SetCardCounter,
   ServerInfo_Card,
   ServerInfo_CardSchema,
@@ -20,8 +22,58 @@ import {
 import type { WebsocketTypes } from '@autotrice/sockatrice/types';
 import { cloneWith } from '../../common';
 import { GamesState, IncomingReveal } from './game.interfaces';
-import { invalidateCommanderReturns, pushEventMessage } from './game.reducer.helpers';
-import { formatZonePropertiesChanged } from './messageLog';
+import {
+  buildTokenCard,
+  cardAttachFields,
+  cardAttrFields,
+  invalidateCommanderReturns,
+  mergeCardCounter,
+  pushEventMessage,
+  stepRunner,
+} from './game.reducer.helpers';
+import {
+  formatCardAttached,
+  formatCardAttrChanged,
+  formatCardAttrChangedBulk,
+  formatCardCounterChanged,
+  formatCardDestroyed,
+  formatCardFlipped,
+  formatCardPeeked,
+  formatCardsDrawn,
+  formatCardsRevealed,
+  formatMulligan,
+  formatTokenCreated,
+  formatZonePropertiesChanged,
+  type LogEntry,
+} from './messageLog';
+import { primitiveReducers } from './game.reducer.primitives';
+import { arrowReducers } from './game.reducer.arrow';
+import {
+  arrowsTouchingCard,
+  buildMovedCard,
+  cardMovedLogEntry,
+  planAttachmentReparent,
+  planMovePlacement,
+  planOptimisticReconcile,
+  planZoneViewSync,
+  resolveMoveIdentity,
+  sweepsArrows,
+} from './cardMove';
+import { isOptimisticPending, moveOpKey } from './optimistic';
+
+/** Appends one log line to the game, as gameMessageAppended does. */
+export function appendGameLog(
+  state: GamesState,
+  gameId: number,
+  playerId: number,
+  message: string | LogEntry | null | undefined,
+  timeReceived: number,
+): void {
+  const game = state.games[gameId];
+  if (game) {
+    pushEventMessage(game, playerId, message, timeReceived);
+  }
+}
 
 // Re-index a zone-view (HiddenZone/deck) snapshot so each card's id equals its
 // actual deck position, mirroring Cockatrice's ZoneViewZoneLogic::updateCardIds
@@ -64,26 +116,11 @@ function deckPositionToRevealIndex(
 }
 
 export const cardReducers = {
-  cardMoved: (() => {}) as CaseReducer<
-    GamesState,
-    PayloadAction<{
-      gameId: number;
-      playerId: number;
-      data: Event_MoveCard;
-      /** True when the surrounding GameEventContext carries
-       *  `Context_UndoDraw` — flips the listener into the
-       *  "X undoes their last draw" log path (mirrors Cockatrice's
-       *  logUndoDraw). */
-      isUndoDraw?: boolean;
-      /** True when the surrounding GameEventContext carries
-       *  `Context_Mulligan` — the move is part of a mulligan, so it logs
-       *  nothing (mirrors Cockatrice's logMoveCard) but still moves. */
-      isMulligan?: boolean;
-    }>
-  >,
+  // Every step of a move (zones, open views, arrows, attachments, log) runs here on one draft.
+  cardMoved: withEventTime<CardMovedPayload>((state, action) => applyCardMoved(state, action.payload)),
 
-  cardFlipped: ((state, action) => {
-    const { gameId, playerId, data } = action.payload;
+  cardFlipped: withEventTime<CardEventPayload<Event_FlipCard>>((state, action) => {
+    const { gameId, playerId, data, timeReceived } = action.payload;
     const { zoneName, cardId, cardName, faceDown, cardProviderId, cardFoil } = data;
     const game = state.games[gameId];
     const zone = game?.players[playerId]?.zones[zoneName];
@@ -91,6 +128,8 @@ export const cardReducers = {
     if (!game || !zone || !card) {
       return;
     }
+    // Built before the flip: the line names the face the card showed.
+    const message = formatCardFlipped(game, playerId, data, card.name);
     zone.byId[cardId] = cloneWith(ServerInfo_CardSchema, card, {
       faceDown,
       name: cardName || card.name,
@@ -99,73 +138,27 @@ export const cardReducers = {
       // A face-down card must not keep the identity of the face it hid, nor keywords or markers that could hint at it.
       ...(faceDown ? { tokenScript: '', types: '', grantedKeywords: [], goadedBy: [], mustAttack: false } : {}),
     });
-  }) as CaseReducer<GamesState, PayloadAction<{ gameId: number; playerId: number; data: Event_FlipCard }>>,
+    appendGameLog(state, gameId, playerId, message, timeReceived);
+  }),
 
-  cardDestroyed: (() => {}) as CaseReducer<
-    GamesState,
-    PayloadAction<{ gameId: number; playerId: number; data: Event_DestroyCard }>
-  >,
+  cardDestroyed: withEventTime<CardEventPayload<Event_DestroyCard>>((state, action) => applyCardDestroyed(state, action.payload)),
 
-  cardAttached: (() => {}) as CaseReducer<
-    GamesState,
-    PayloadAction<{ gameId: number; playerId: number; data: Event_AttachCard }>
-  >,
+  cardAttached: withEventTime<CardEventPayload<Event_AttachCard>>((state, action) => applyCardAttached(state, action.payload)),
 
-  tokenCreated: (() => {}) as CaseReducer<
-    GamesState,
-    PayloadAction<{ gameId: number; playerId: number; data: Event_CreateToken }>
-  >,
+  tokenCreated: withEventTime<CardEventPayload<Event_CreateToken>>((state, action) => applyTokenCreated(state, action.payload)),
 
-  cardAttrChanged: (() => {}) as CaseReducer<GamesState, PayloadAction<{ gameId: number; playerId: number; data: Event_SetCardAttr }>>,
+  cardAttrChanged: withEventTime<CardEventPayload<Event_SetCardAttr>>((state, action) => applyCardAttrChanged(state, action.payload)),
 
-  cardCounterChanged: (() => {}) as CaseReducer<
-    GamesState,
-    PayloadAction<{ gameId: number; playerId: number; data: Event_SetCardCounter }>
-  >,
+  cardCounterChanged: withEventTime<CardEventPayload<Event_SetCardCounter>>(
+    (state, action) => applyCardCounterChanged(state, action.payload),
+  ),
 
-  cardsDrawn: (() => {}) as CaseReducer<
-    GamesState,
-    PayloadAction<{ gameId: number; playerId: number; data: Event_DrawCards; isMulligan?: boolean }>
-  >,
+  // One wire event, one state change: every step of a draw runs here so subscribers see a
+  // single update (web#852), not one per drawn card.
+  cardsDrawn: withEventTime<CardsDrawnPayload>((state, action) => applyCardsDrawn(state, action.payload)),
 
-  cardsRevealed: ((state, action) => {
-    const { gameId, playerId, data } = action.payload;
-    const { zoneName, cards } = data;
-    const zone = state.games[gameId]?.players[playerId]?.zones[zoneName];
-    if (!zone) {
-      return;
-    }
-
-    for (const revealedCard of cards) {
-      if (!zone.byId[revealedCard.id]) {
-        zone.order.push(revealedCard.id);
-      }
-      zone.byId[revealedCard.id] = clone(ServerInfo_CardSchema, revealedCard);
-    }
-
-    // Detect Servatrice's auto-reveal from revealTopCardIfNeeded
-    // (server_abstract_player.cpp:553-580) and populate the persistent
-    // topRevealedCard slot. Both auto-reveals AND cmdRevealCards's
-    // "Reveal top N=1" path emit `cards.length === 1` with
-    // `card_id === [0]` — indistinguishable on the wire — so the only
-    // reliable signal is the zone-property flag already being on for
-    // this zone (which auto-reveals require and cmdRevealCards
-    // doesn't). Order is safe because Cockatrice's server enqueues
-    // Event_ChangeZoneProperties BEFORE the auto-reveal event
-    // (server_player.cpp:576-583), so the flag is up-to-date by the
-    // time this reducer runs.
-    const isAutoTopReveal =
-      cards.length === 1 &&
-      (zone.alwaysRevealTopCard || zone.alwaysLookAtTopCard);
-    if (isAutoTopReveal) {
-      zone.topRevealedCard = clone(ServerInfo_CardSchema, cards[0]);
-    }
-  }) as CaseReducer<GamesState, PayloadAction<{
-    gameId: number;
-    playerId: number;
-    data: Event_RevealCards;
-    replayOptions?: WebsocketTypes.ReplayEventOptions;
-  }>>,
+  // The reveal, its log lines and the reveal window all land in one state change (web#852).
+  cardsRevealed: withEventTime<CardsRevealedPayload>((state, action) => applyCardsRevealed(state, action.payload)),
 
   zoneViewRevealed: ((state, action) => {
     const { gameId, playerId, zoneName, cards, isReversed } = action.payload;
@@ -443,3 +436,392 @@ export const cardReducers = {
     state.incomingReveal = null;
   }) as CaseReducer<GamesState, PayloadAction<void>>,
 };
+
+type CardsDrawnPayload = { gameId: number; playerId: number; data: Event_DrawCards; isMulligan?: boolean } & EventTime;
+
+// Runs the existing per-step reducers in order on one draft. A missing game, player or hand
+// changes nothing.
+function applyCardsDrawn(state: GamesState, payload: CardsDrawnPayload): void {
+  const { gameId, playerId, data, isMulligan = false, timeReceived } = payload;
+  const { number: drawCount, cards } = data;
+  const game = state.games[gameId];
+  const player = game?.players[playerId];
+  if (!game || !player || !player.zones[ZoneName.HAND]) {
+    return;
+  }
+  const run = <P>(reducer: CaseReducer<GamesState, PayloadAction<P>>, p: P) =>
+    reducer(state, { type: 'games/cardsDrawn', payload: p });
+
+  // A mulligan's draw is its one log line; the moves and shuffle around it stay silent
+  // (logDrawCards → logMulligan in the desktop client). Built before the draw changes the game.
+  const message = isMulligan ? formatMulligan(game, playerId, drawCount) : formatCardsDrawn(game, playerId, drawCount);
+
+  if (player.zones[ZoneName.DECK]) {
+    run(primitiveReducers.zoneCardCountAdjusted, { gameId, playerId, zoneName: ZoneName.DECK, delta: -drawCount });
+    // Draw removes the top card, so the revealed face on the pile is stale. If auto-reveal is
+    // still on, Servatrice re-emits Event_RevealCards right after this event
+    // (revealTopCardIfNeeded, server_abstract_player.cpp:329-333) and cardsRevealed sets the new
+    // top. If it is off the pile stays cleared, as in Cockatrice.
+    run(cardReducers.topRevealedCardCleared, { gameId, playerId, zoneName: ZoneName.DECK });
+    // A draw also shifts every position in an open library view.
+    run(cardReducers.zoneViewTopRemoved, { gameId, playerId, zoneName: ZoneName.DECK, count: drawCount });
+  }
+
+  for (const card of cards) {
+    run(primitiveReducers.cardInsertedIntoZone, { gameId, playerId, zoneName: ZoneName.HAND, card });
+  }
+
+  // Opponent draws: bump cardCount for hidden slots.
+  // See .github/instructions/datatrice-game.instructions.md#servatrice-game-event-quirks.
+  if (drawCount > cards.length) {
+    run(primitiveReducers.zoneCardCountAdjusted, {
+      gameId, playerId, zoneName: ZoneName.HAND, delta: drawCount - cards.length,
+    });
+  }
+
+  // Draw beacon: only real Event_DrawCards bump it, so the draw animation fires for
+  // Command_DrawCards / Command_Mulligan, not zone→hand drags or reveal-to-hand.
+  run(primitiveReducers.drawBeaconBumped, { gameId, playerId, count: drawCount });
+  run(primitiveReducers.gameMessageAppended.reducer, { gameId, playerId, message, timeReceived });
+}
+
+type CardEventPayload<D> = { gameId: number; playerId: number; data: D } & EventTime;
+
+export type CardMovedPayload = {
+  gameId: number;
+  playerId: number;
+  data: Event_MoveCard;
+  /** True when the surrounding GameEventContext carries `Context_UndoDraw`: the move logs
+   *  "X undoes their last draw" (mirrors Cockatrice's logUndoDraw). */
+  isUndoDraw?: boolean;
+  /** True when the surrounding GameEventContext carries `Context_Mulligan`: the move is part of
+   *  a mulligan, so it logs nothing (mirrors Cockatrice's logMoveCard) but still moves. */
+  isMulligan?: boolean;
+} & EventTime;
+
+type CardsRevealedPayload = {
+  gameId: number;
+  playerId: number;
+  data: Event_RevealCards;
+  replayOptions?: WebsocketTypes.ReplayEventOptions;
+} & EventTime;
+
+/**
+ * The optimistic-op key a server move confirms, or null when the move confirms none. Read on the
+ * state before the move: the reducer checks it with isOptimisticPending and the cardMoved listener
+ * consumes it afterwards (web#866), so a pending key is seen before the move is applied and
+ * consumed once.
+ */
+export function moveOptimisticKey(games: GamesState, payload: Pick<CardMovedPayload, 'gameId' | 'data'>): string | null {
+  const { gameId, data } = payload;
+  const game = games.games[gameId];
+  const sourceZone = game?.players[data.startPlayerId]?.zones[data.startZone];
+  const targetZoneEntry = game?.players[data.targetPlayerId]?.zones[data.targetZone || data.startZone];
+  if (!sourceZone || !targetZoneEntry) {
+    return null;
+  }
+  const move = resolveMoveIdentity(sourceZone, data);
+  if (move.hidden) {
+    return null;
+  }
+  const placement = planMovePlacement(move, sourceZone, data);
+  if (placement === 'same-zone' || (placement === 'between-zones' && move.cardId >= 0)) {
+    return moveOpKey(gameId, data.startPlayerId, move.cardId);
+  }
+  return null;
+}
+
+function applyCardMoved(state: GamesState, payload: CardMovedPayload): void {
+  const { gameId, playerId, data, isUndoDraw = false, isMulligan = false, timeReceived } = payload;
+  const { startPlayerId, startZone, targetPlayerId, position, x } = data;
+  const game = state.games[gameId];
+  const sourceZone = game?.players[startPlayerId]?.zones[startZone];
+  const targetZoneEntry = game?.players[targetPlayerId]?.zones[data.targetZone || startZone];
+  if (!game || !sourceZone || !targetZoneEntry) {
+    return;
+  }
+  const run = stepRunner(state, 'games/cardMoved');
+
+  const move = resolveMoveIdentity(sourceZone, data);
+  const { targetZone } = move;
+  const placement = planMovePlacement(move, sourceZone, data);
+  // Everything below that reads the board before the move is planned here, before any step runs.
+  const viewSync = planZoneViewSync(move, sourceZone, targetZoneEntry, data);
+
+  if (move.hidden) {
+    // A hidden card has no Server_Card to log by name, so only the counts (or the open view)
+    // change. Undo-draw still logs: "X undoes their last draw" needs no name, and an opponent's
+    // hand → deck is hidden on both ends. A reorder inside an open view stays unlogged.
+    // See datatrice-game.instructions.md#servatrice-game-event-quirks.
+    const message = isUndoDraw && placement !== 'view-reorder'
+      ? cardMovedLogEntry(game, playerId, data, move, true)
+      : null;
+    if (placement === 'view-reorder') {
+      run(cardReducers.zoneViewCardReordered, {
+        gameId, playerId: startPlayerId, zoneName: startZone, fromPosition: position, toPosition: x,
+      });
+    }
+    if (placement === 'count-transfer') {
+      run(primitiveReducers.zoneCardCountAdjusted, { gameId, playerId: startPlayerId, zoneName: startZone, delta: -1 });
+      run(primitiveReducers.zoneCardCountAdjusted, { gameId, playerId: targetPlayerId, zoneName: targetZone, delta: 1 });
+      // The card left an open library view without its identity being sent (a server effect or
+      // another client moved it): drop it from the view so the remaining ids stay true positions.
+      if (viewSync.removeAt !== undefined) {
+        run(cardReducers.zoneViewCardRemoved, {
+          gameId, playerId: startPlayerId, zoneName: startZone, position: viewSync.removeAt,
+        });
+      }
+    }
+    appendGameLog(state, gameId, playerId, message, timeReceived);
+    return;
+  }
+
+  // Built from the board before the move, as the desktop client logs it.
+  const message = cardMovedLogEntry(game, playerId, data, move, isUndoDraw, isMulligan);
+  const movedCard = buildMovedCard(move, data);
+  const optimisticKey = moveOptimisticKey(state, payload);
+
+  if (placement === 'view-reorder') {
+    run(cardReducers.zoneViewCardReordered, {
+      gameId, playerId: startPlayerId, zoneName: startZone, fromPosition: position, toPosition: x,
+    });
+  }
+  if (placement === 'same-zone') {
+    run(primitiveReducers.cardMovedInSameZone, {
+      gameId, playerId: startPlayerId, zoneName: startZone, cardId: move.cardId, toIndex: x, card: movedCard,
+    });
+  } else if (placement === 'between-zones') {
+    // This client already moved the card optimistically: reconcile it in the target zone instead
+    // of moving it again.
+    const confirmsOptimistic = optimisticKey !== null && isOptimisticPending(optimisticKey);
+    if (!confirmsOptimistic) {
+      run(primitiveReducers.cardMovedBetweenZones, {
+        gameId,
+        fromPlayerId: startPlayerId,
+        fromZone: startZone,
+        fromCardId: move.cardId,
+        toPlayerId: targetPlayerId,
+        toZone: targetZone,
+        card: movedCard,
+      });
+    } else {
+      const targetZoneNow = game.players[targetPlayerId]?.zones[targetZone];
+      const reconcile = planOptimisticReconcile(targetZoneNow, move.cardId, movedCard);
+      if (reconcile?.kind === 'migrate') {
+        const migratedOwner = targetZoneNow?.cardOwners?.[move.cardId];
+        run(primitiveReducers.cardRemovedFromZone, {
+          gameId, playerId: targetPlayerId, zoneName: targetZone, cardId: move.cardId,
+        });
+        run(primitiveReducers.cardInsertedIntoZone, {
+          gameId,
+          playerId: targetPlayerId,
+          zoneName: targetZone,
+          card: reconcile.card,
+          ...(migratedOwner !== undefined ? { ownerPlayerId: migratedOwner } : {}),
+        });
+      } else if (reconcile?.kind === 'patch') {
+        run(primitiveReducers.cardFieldsUpdated, {
+          gameId, playerId: targetPlayerId, zoneName: targetZone, cardId: movedCard.id, fields: reconcile.fields,
+        });
+      }
+    }
+  }
+
+  if (viewSync.removeAt !== undefined) {
+    run(cardReducers.zoneViewCardRemoved, {
+      gameId, playerId: startPlayerId, zoneName: startZone, position: viewSync.removeAt,
+    });
+  }
+  if (viewSync.clearTop) {
+    run(cardReducers.topRevealedCardCleared, { gameId, playerId: startPlayerId, zoneName: startZone });
+  }
+  if (viewSync.insertAt !== undefined) {
+    run(cardReducers.zoneViewCardInserted, {
+      gameId, playerId: targetPlayerId, zoneName: targetZone, position: viewSync.insertAt, card: movedCard,
+    });
+  }
+
+  if (sweepsArrows(move)) {
+    // Read after the move, as the arrows that still touch the card's old place.
+    for (const { ownerPlayerId, arrowId } of arrowsTouchingCard(state, gameId, startPlayerId, startZone, move.cardId)) {
+      run(arrowReducers.arrowDeleted, {
+        gameId, playerId: ownerPlayerId, data: create(Event_DeleteArrowSchema, { arrowId }),
+      });
+    }
+  }
+
+  const reparent = planAttachmentReparent(move, data);
+  if (reparent) {
+    run(primitiveReducers.cardAttachmentReparented, { gameId, ...reparent });
+  }
+
+  appendGameLog(state, gameId, playerId, message, timeReceived);
+}
+
+function applyCardAttrChanged(state: GamesState, payload: CardEventPayload<Event_SetCardAttr>): void {
+  const { gameId, playerId, data, timeReceived } = payload;
+  const { zoneName, cardId, attribute, attrValue } = data;
+  const game = state.games[gameId];
+  const zone = game?.players[playerId]?.zones[zoneName];
+  if (!game) {
+    return;
+  }
+  const run = stepRunner(state, 'games/cardAttrChanged');
+  const fields = cardAttrFields(attribute, attrValue);
+
+  if (!isFieldSet(data, Event_SetCardAttrSchema.field.cardId)) {
+    // Cockatrice bulk sentinel: server omits card_id when applying to every card in the zone.
+    if (!zone) {
+      return;
+    }
+    const bulkMessage = formatCardAttrChangedBulk(game, playerId, data);
+    if (fields) {
+      run(primitiveReducers.cardFieldsUpdatedBulk, { gameId, playerId, zoneName, fields });
+    }
+    appendGameLog(state, gameId, playerId, bulkMessage, timeReceived);
+    return;
+  }
+
+  const card = zone?.byId[cardId];
+  if (!card) {
+    return;
+  }
+  const message = formatCardAttrChanged(game, playerId, data, card.name);
+  if (fields) {
+    // cardFieldsUpdated is idempotent (same input, same output), so the optimistic pre-dispatch
+    // can be applied again here. The cardAttrChanged listener consumes the pending marker.
+    run(primitiveReducers.cardFieldsUpdated, { gameId, playerId, zoneName, cardId, fields });
+  }
+  appendGameLog(state, gameId, playerId, message, timeReceived);
+}
+
+function applyCardAttached(state: GamesState, payload: CardEventPayload<Event_AttachCard>): void {
+  const { gameId, playerId, data, timeReceived } = payload;
+  const { startZone, cardId } = data;
+  const game = state.games[gameId];
+  const card = game?.players[playerId]?.zones[startZone]?.byId[cardId];
+  if (!game || !card) {
+    return;
+  }
+  const message = formatCardAttached(game, playerId, data, card.name);
+  stepRunner(state, 'games/cardAttached')(primitiveReducers.cardFieldsUpdated, {
+    gameId, playerId, zoneName: startZone, cardId, fields: cardAttachFields(data),
+  });
+  appendGameLog(state, gameId, playerId, message, timeReceived);
+}
+
+function applyCardDestroyed(state: GamesState, payload: CardEventPayload<Event_DestroyCard>): void {
+  const { gameId, playerId, data, timeReceived } = payload;
+  const { zoneName, cardId } = data;
+  const game = state.games[gameId];
+  const zone = game?.players[playerId]?.zones[zoneName];
+  if (!game || !zone) {
+    return;
+  }
+  // An ability token only stands for an ability that left the stack; nothing was destroyed.
+  // Built before the card leaves, so it can name it.
+  const message = data.abilityToken ? null : formatCardDestroyed(game, playerId, zone.byId[cardId]?.name);
+  stepRunner(state, 'games/cardDestroyed')(primitiveReducers.cardRemovedFromZone, { gameId, playerId, zoneName, cardId });
+  appendGameLog(state, gameId, playerId, message, timeReceived);
+}
+
+function applyTokenCreated(state: GamesState, payload: CardEventPayload<Event_CreateToken>): void {
+  const { gameId, playerId, data, timeReceived } = payload;
+  const { zoneName } = data;
+  const game = state.games[gameId];
+  const zone = game?.players[playerId]?.zones[zoneName];
+  if (!game || !zone) {
+    return;
+  }
+  // An ability on the stack is not a token the player created; ABILITY_ACTIVATED logs it instead.
+  const message = data.abilityToken ? null : formatTokenCreated(game, playerId, data);
+  stepRunner(state, 'games/tokenCreated')(primitiveReducers.cardInsertedIntoZone, {
+    gameId, playerId, zoneName, card: buildTokenCard(data),
+  });
+  appendGameLog(state, gameId, playerId, message, timeReceived);
+}
+
+function applyCardCounterChanged(state: GamesState, payload: CardEventPayload<Event_SetCardCounter>): void {
+  const { gameId, playerId, data, timeReceived } = payload;
+  const { zoneName, cardId, counterId, counterValue, counterType } = data;
+  const game = state.games[gameId];
+  const card = game?.players[playerId]?.zones[zoneName]?.byId[cardId];
+  if (!game || !card) {
+    return;
+  }
+  const previousValue = card.counterList.find((c) => c.id === counterId)?.value ?? 0;
+  const message = formatCardCounterChanged(game, playerId, data, card.name, previousValue);
+  stepRunner(state, 'games/cardCounterChanged')(primitiveReducers.cardFieldsUpdated, {
+    gameId, playerId, zoneName, cardId, fields: { counterList: mergeCardCounter(card.counterList, counterId, counterValue, counterType) },
+  });
+  appendGameLog(state, gameId, playerId, message, timeReceived);
+}
+
+function applyCardsRevealed(state: GamesState, payload: CardsRevealedPayload): void {
+  const { gameId, playerId, data, replayOptions, timeReceived } = payload;
+  const { zoneName, cards } = data;
+  const game = state.games[gameId];
+  const zone = game?.players[playerId]?.zones[zoneName];
+  // An unknown player or zone changes nothing: no cards to store and no zone to name in the log.
+  if (!game || !zone) {
+    return;
+  }
+
+  // Detect Servatrice's auto-reveal from revealTopCardIfNeeded (server_abstract_player.cpp:553-580).
+  // Both auto-reveals AND cmdRevealCards's "Reveal top N=1" path emit `cards.length === 1` with
+  // `card_id === [0]`, indistinguishable on the wire, so the only reliable signal is the
+  // zone-property flag already being on for this zone (which auto-reveals require and
+  // cmdRevealCards doesn't). Order is safe because Cockatrice's server enqueues
+  // Event_ChangeZoneProperties BEFORE the auto-reveal event (server_player.cpp:576-583).
+  const isAutoTopReveal = cards.length === 1 && Boolean(zone.alwaysRevealTopCard || zone.alwaysLookAtTopCard);
+
+  for (const revealedCard of cards) {
+    if (!zone.byId[revealedCard.id]) {
+      zone.order.push(revealedCard.id);
+    }
+    zone.byId[revealedCard.id] = clone(ServerInfo_CardSchema, revealedCard);
+  }
+  // Auto-reveals render on the pile via zone.topRevealedCard, not via the popup (desktop UX).
+  if (isAutoTopReveal) {
+    zone.topRevealedCard = clone(ServerInfo_CardSchema, cards[0]);
+  }
+
+  // The log line goes to every recipient (source, target, spectators), except for auto-reveals:
+  // the zonePropertiesChanged log already announced those, and re-logging every top card would
+  // spam the chat on every draw. Built after the reveal, so it can name the revealed cards.
+  if (!isAutoTopReveal) {
+    appendGameLog(state, gameId, playerId, formatCardsRevealed(game, playerId, data), timeReceived);
+  }
+
+  // Spectator-side Event_RevealCards has an empty `cards[]` (the server sends the summary via
+  // eventOthers): nothing to display for those.
+  if (cards.length === 0 || isAutoTopReveal) {
+    return;
+  }
+  // A peek (any card flagged faceDown) answers an `actPeek`. Cockatrice suppresses the receiver
+  // dialog for peeks (player_event_handler.cpp:474-484) and logs one line per peeked card.
+  if (cards.some((c) => c.faceDown)) {
+    for (const card of cards) {
+      if (card.faceDown) {
+        appendGameLog(state, gameId, playerId, formatCardPeeked(game, playerId, card.id, card.name), timeReceived);
+      }
+    }
+    return;
+  }
+  // Seed the source's zone.revealedCards on this client too, so zoneViewCardRemoved /
+  // zoneViewCardReordered keep the reveal snapshot in sync when anyone moves cards out of the
+  // source zone. isReversed=false: Event_RevealCards carries no direction and reveals are always
+  // top-first (server_abstract_player.cpp:1532).
+  const run = stepRunner(state, 'games/cardsRevealed');
+  run(cardReducers.zoneViewRevealed, { gameId, playerId, zoneName, cards, isReversed: false });
+  if (game.replay && replayOptions?.skipRevealWindow) {
+    return;
+  }
+  run(cardReducers.incomingRevealShown, {
+    gameId,
+    sourceOwnerId: playerId,
+    zoneName,
+    cards,
+    grantWriteAccess: data.grantWriteAccess,
+  });
+}

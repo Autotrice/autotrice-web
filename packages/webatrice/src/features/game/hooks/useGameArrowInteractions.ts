@@ -1,4 +1,4 @@
-import { RefObject, useCallback } from 'react';
+import { RefObject, useCallback, useMemo } from 'react';
 import { games } from '@autotrice/data';
 
 import { useAppSelector } from '@app/store';
@@ -7,7 +7,7 @@ import type { ArrowTarget } from '../components/ui/PlayerBoard/playerBoard.types
 import { useTargetCommandsFor } from '../components/ui/GameBoardCell/usePlayerTargetCommands';
 import { makeCardKey, type CardRegistry } from '../utils/CardRegistry/CardRegistryContext';
 import { planDragGesture, sendArrowPlan, type ArrowModifiers, type ArrowSource } from './arrowResolution';
-import { useArrowDrag, type ArrowDragPreview } from './useArrowDrag';
+import { useArrowDrag, type ArrowDragPreview, type ArrowDragStore } from './useArrowDrag';
 import { useAutoTargetOnCast } from './useAutoTargetOnCast';
 import { useCombat } from './useCombat';
 import { useGameAccess } from './useGameAccess';
@@ -17,13 +17,17 @@ export type { ArrowDragPreview };
 
 export interface GameArrowInteractions {
   arrowSourceKey: string | null;
-  arrowTargetKey: string | null;
-  dragPreview: ArrowDragPreview | null;
+  /** The live drag's hovered target and preview line. Subscribe with `useArrowDragView` where it is drawn. */
+  arrowDrag: ArrowDragStore;
   pendingTarget: PendingTargetPicker;
   pending: boolean;
   handleBoardMouseDown: (e: React.MouseEvent<HTMLDivElement>) => void;
   cancelPendingOnDragStart: () => void;
 }
+
+// Starting a drag (a hand card, a stack card, a panel) must not drop a pending arrow or target pick;
+// Esc, a click on empty board or a pick ends it.
+const keepPendingOnDragStart = () => undefined;
 
 export interface UseGameArrowInteractionsArgs {
   gameId: number | undefined;
@@ -87,17 +91,15 @@ export function useGameArrowInteractions({
   const drag = useArrowDrag({ containerRef, cardRegistry, onDrop });
   useAutoTargetOnCast({ gameId, pendingTarget, dragActive: drag.sourceKey != null, readOnly });
 
-  return {
-    arrowSourceKey: pending
-      ? makeCardKey(pending.source.playerId, pending.source.zone, pending.source.cardId)
-      : drag.sourceKey,
-    arrowTargetKey: drag.targetKey,
-    dragPreview: drag.preview,
+  const arrowSourceKey = pending
+    ? makeCardKey(pending.source.playerId, pending.source.zone, pending.source.cardId)
+    : drag.sourceKey;
+  return useMemo(() => ({
+    arrowSourceKey,
+    arrowDrag: drag.view,
     pendingTarget,
     pending: pending != null,
     handleBoardMouseDown: drag.handleBoardMouseDown,
-    // Starting a drag (a hand card, a stack card, a panel) must not drop a pending arrow or target pick;
-    // Esc, a click on empty board or a pick ends it.
-    cancelPendingOnDragStart: () => undefined,
-  };
+    cancelPendingOnDragStart: keepPendingOnDragStart,
+  }), [arrowSourceKey, drag.view, pendingTarget, pending, drag.handleBoardMouseDown]);
 }

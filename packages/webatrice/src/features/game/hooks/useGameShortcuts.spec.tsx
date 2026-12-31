@@ -96,6 +96,8 @@ interface SetupOpts {
   tableCards?: ReturnType<typeof makeCard>[];
   deckCount?: number;
   handCount?: number;
+  /** Ping of a second seat (player 8); -1 when that player dropped. Absent: no such seat. */
+  opponentPing?: number;
   /** The server holds the local player's turn at cleanup for a hand over the limit. */
   handSizeHold?: boolean;
   /** Another player controls the local player's turn (CR 722). */
@@ -115,6 +117,7 @@ function setup(opts: SetupOpts = {}) {
     tableCards = [],
     deckCount = 40,
     handCount = 0,
+    opponentPing,
     handSizeHold = false,
     turnControllerId,
     seatShortcuts = createSeatShortcutRegistry(),
@@ -143,6 +146,9 @@ function setup(opts: SetupOpts = {}) {
       }),
     },
   });
+  if (opponentPing !== undefined) {
+    game.players[8] = makePlayerEntry({ properties: makePlayerProperties({ playerId: 8, pingSeconds: opponentPing }) });
+  }
   if (turnControllerId !== undefined) {
     game.players[localPlayerId].properties.turnControllerId = turnControllerId;
   }
@@ -150,8 +156,8 @@ function setup(opts: SetupOpts = {}) {
     game.handSizeAlert = { playerId: localPlayerId, count: 9, limit: 7, timeReceived: 1000 };
   }
   const gamesState: GamesState = {
-    games: { 1: { ...game, info: { ...game.info, gameId: 1 } } },
-    pings: {},
+    games: { 1: { ...game, info: { ...game.info, gameId: 1, rulesCapabilities: 2n } } },
+    pings: opponentPing === undefined ? {} : { 1: { [localPlayerId]: 0, 8: opponentPing } },
   };
 
   const { Wrapper, webClient } = makeReduxWebClientHookWrapper({
@@ -406,6 +412,22 @@ describe('useGameShortcuts', () => {
     const offTurn = setup({ activePlayerId: 8 });
     fire('game.setPhase4');
     expect(offTurn.webClient.request.game.setActivePhase).not.toHaveBeenCalled();
+  });
+
+  it('off turn, draws but passes no turn, unless the active player dropped (#877)', () => {
+    const offTurn = setup({ activePlayerId: 8, opponentPing: 2 });
+    fire('game.endTurn');
+    fire('game.drawCard');
+    fire('game.drawMultipleCards');
+    fire('game.undoDraw');
+    expect(offTurn.webClient.request.game.nextTurn).not.toHaveBeenCalled();
+    expect(offTurn.webClient.request.game.drawCards).toHaveBeenCalledTimes(1);
+    expect(offTurn.onRequestDrawMultiple).toHaveBeenCalledTimes(1);
+    expect(offTurn.onRequestUndoDraw).toHaveBeenCalledTimes(1);
+
+    const dropped = setup({ activePlayerId: 8, opponentPing: -1 });
+    fire('game.endTurn');
+    expect(dropped.webClient.request.game.nextTurn).toHaveBeenCalledTimes(1);
   });
 
   it('steps back one phase, wrapping Untap to End', () => {

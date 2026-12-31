@@ -4,12 +4,14 @@ import { useStore } from 'react-redux';
 import { games, type ZoneEntry } from '@autotrice/data';
 import { useWebClient } from '@autotrice/data/react';
 import { ZoneName } from '@autotrice/sockatrice';
-import type { MoveCardParams } from '@autotrice/sockatrice/generated';
+import { Command_MoveCard_Intent, Response_ResponseCode, type MoveCardParams } from '@autotrice/sockatrice/generated';
 import { useAppDispatch, type RootState } from '@app/store';
 import { tableRowToGridY } from '../../battlefield/Battlefield/cardPlacement';
 import { withActiveFace } from '../../context-menus/CardContextMenu/castFaces';
 import { useManaCastGate, type FacePlay, type ManaCastGate, type MoveCommitCallbacks } from '../ManaCastGateContext';
 import { queueOwnFlight } from '../CardFlights/cardFlightStore';
+import { isSpecialActionIntent } from '../../../utils/specialActions';
+import { COMMAND_ZONE } from './useCommanderCommands';
 import { useGameCommandFailure } from '../../../hooks/useGameCommandFailure';
 
 /**
@@ -39,6 +41,20 @@ export function moveAsFace(params: MoveCardParams, play: FacePlay | undefined): 
     } as MoveCardParams;
   }
   return moved;
+}
+
+/**
+ * A card played from the command zone straight onto its owner's battlefield is cast, so the server raises a commander's
+ * tax. Played as a land it isn't cast. Putting it there without casting it goes through `useMoveCard(gameId, null)`.
+ */
+export function asCastFromCommandZone(params: MoveCardParams, play?: FacePlay): MoveCardParams {
+  return params.intent === undefined
+    && params.startZone === COMMAND_ZONE
+    && params.targetZone === ZoneName.TABLE
+    && params.startPlayerId === params.targetPlayerId
+    && !play?.asLand
+    ? { ...params, intent: Command_MoveCard_Intent.CAST }
+    : params;
 }
 
 export function resolveBattlefieldDropX(params: MoveCardParams, targetBattlefield: ZoneEntry): number {
@@ -116,6 +132,22 @@ export function useMoveCard(
     const game = webClient.request.game;
 
     const commitMove = (baseParams: MoveCardParams, callbacks?: MoveCommitCallbacks) => {
+      if (isSpecialActionIntent(baseParams.intent)) {
+        // The server decides whether the action applies: nothing moves until it says yes, and a refusal comes with a
+        // notice that says why. Only a failure without one needs a message of its own.
+        const before = games.Selectors.getMessages(store.getState(), gameId).at(-1);
+        game.moveCard(gameId, baseParams, undefined, {
+          onError: (responseCode, _raw, failure) => {
+            const messages = games.Selectors.getMessages(store.getState(), gameId);
+            const explained = messages.slice(before ? messages.lastIndexOf(before) + 1 : 0)
+              .some((message) => message.descriptor?.kind === 'resolveRefused');
+            if (failure || responseCode !== Response_ResponseCode.RespContextError || !explained) {
+              reportFailure(failure, responseCode);
+            }
+          },
+        });
+        return;
+      }
       let params = baseParams;
       if (baseParams.targetZone === ZoneName.TABLE) {
         const targetBattlefield = games.Selectors.getZone(
@@ -196,7 +228,7 @@ export function useMoveCard(
           ...free,
         }
         : { ...sourceCard, activeFace, x, y, ...(moved.faceDown ? { faceDown: true } : {}), ...free };
-      const opKey = games.moveOpKey(startPlayerId, cardId);
+      const opKey = games.moveOpKey(gameId, startPlayerId, cardId);
 
       if (sameZone && isPositionalReorderZone) {
         dispatch(games.Actions.cardMovedInSameZone({
@@ -263,10 +295,14 @@ export function useMoveCard(
 
     return (baseParams: MoveCardParams) => {
       if (manaCastGate) {
-        manaCastGate.gateMove(baseParams, (callbacks, play) => commitMove(moveAsFace(baseParams, play), callbacks));
+        manaCastGate.gateMove(
+          baseParams,
+          (callbacks, play) => commitMove(asCastFromCommandZone(moveAsFace(baseParams, play), play), callbacks),
+        );
       } else {
-        commitMove(baseParams);
+        // No gate given (null): the card is put there, not played. No gate around the seat: still a play.
+        commitMove(gateOverride === null ? baseParams : asCastFromCommandZone(baseParams));
       }
     };
-  }, [gameId, webClient, dispatch, store, manaCastGate, reportFailure]);
+  }, [gameId, webClient, dispatch, store, manaCastGate, gateOverride, reportFailure]);
 }

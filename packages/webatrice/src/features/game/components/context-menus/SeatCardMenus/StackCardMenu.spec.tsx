@@ -174,8 +174,11 @@ describe('StackCardMenu', () => {
       vi.mocked(game.payCost).mockImplementation((_gameId, _params, onResult) => onResult({ status: 'plan', plan: plan() }));
       chooseMenuPath('Pay cost...');
       await waitFor(() => expect(screen.getByRole('dialog')).toHaveAttribute('data-cost-panel'));
-      fireEvent.keyDown(window, { key: 'Escape' });
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      // useTopSurfaceKeys registers on the Escape stack in useEffect; wait for it to handle Escape under heavy CI load.
+      await waitFor(() => {
+        fireEvent.keyDown(window, { key: 'Escape' });
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      });
       expect(game.moveCard).not.toHaveBeenCalled();
     });
 

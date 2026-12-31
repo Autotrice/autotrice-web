@@ -1,7 +1,7 @@
 /**
  * What the game is waiting on, derived only from state the client already has: a pending server
- * prompt, the local player's combat affordances, other players' pending combat steps, or a non-empty
- * stack waiting for priority.
+ * prompt, the local player's combat affordances, other players' pending combat steps, a non-empty
+ * stack waiting for priority, or players who still have to keep their opening hand.
  */
 
 import { Phase } from '@autotrice/data';
@@ -13,13 +13,14 @@ export type WaitingOnDetail =
   /** Blockers confirmed out of defenders, only carried when more than one player is defending. */
   | { kind: 'blockers'; confirmed?: number; total?: number }
   | { kind: 'damage' }
-  | { kind: 'priority' };
+  | { kind: 'priority' }
+  | { kind: 'keepHand' };
 
 export interface WaitingOn {
-  kind: 'prompt' | 'combat' | 'priority';
+  kind: 'prompt' | 'combat' | 'priority' | 'keepHand';
   /** The player the game is waiting on, when the state names one. */
   playerId?: number;
-  /** Every player the game is waiting on when several defenders have not locked blocks (includes playerId). */
+  /** Every player the game is waiting on when there are several, for blocks or opening hands (includes playerId). */
   playerIds?: number[];
   /** The card a pending server prompt is about; only on prompts. */
   cardName?: string;
@@ -62,6 +63,8 @@ export interface WaitingOnInput {
   combat?: WaitingOnCombat | undefined;
   /** How many cards are on the stack. */
   stackSize: number;
+  /** Players who still have to keep their opening hand. */
+  keepingPlayerIds?: readonly number[] | undefined;
   /** The active player, the priority holder the server names. */
   activePlayerId?: number | undefined;
   localPlayerId?: number | undefined;
@@ -84,6 +87,7 @@ export function deriveWaitingOn({
   activePhase,
   seatedPlayerIds,
   stackSize,
+  keepingPlayerIds = [],
   activePlayerId,
   localPlayerId,
 }: WaitingOnInput): WaitingOn | undefined {
@@ -128,6 +132,15 @@ export function deriveWaitingOn({
       ...(isValidId(activePlayerId) ? { playerId: activePlayerId } : {}),
       local: isLocal(activePlayerId, localPlayerId),
       detail: { kind: 'priority' },
+    };
+  }
+  if (keepingPlayerIds.length > 0) {
+    return {
+      kind: 'keepHand',
+      playerId: keepingPlayerIds[0]!,
+      ...(keepingPlayerIds.length > 1 ? { playerIds: [...keepingPlayerIds] } : {}),
+      local: keepingPlayerIds.some((id) => isLocal(id, localPlayerId)),
+      detail: { kind: 'keepHand' },
     };
   }
   return undefined;

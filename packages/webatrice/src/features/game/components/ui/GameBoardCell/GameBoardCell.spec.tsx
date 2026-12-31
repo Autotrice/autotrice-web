@@ -295,7 +295,9 @@ describe('GameBoardCell — library, zone and reveal commands', () => {
     commands().zone.shuffleLibrary({ start: -3, end: -1 });
 
     expect(game.drawCards).toHaveBeenCalledWith(1, { number: 3 });
-    expect(game.mulligan).toHaveBeenCalledWith(1, { number: 6 });
+    expect(game.mulligan).toHaveBeenCalledWith(1, { number: 6 }, expect.objectContaining({
+      onError: expect.any(Function),
+    }));
     expect(game.undoDraw).toHaveBeenCalledWith(1);
     expect(vi.mocked(game.shuffle).mock.calls.map(([, p]) => p)).toEqual([
       { zoneName: ZoneName.DECK, start: 0, end: -1 },

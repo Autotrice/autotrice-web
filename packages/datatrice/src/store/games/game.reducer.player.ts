@@ -3,7 +3,10 @@ import { ServerInfo_CardSchema, ServerInfo_PlayerProperties } from '@autotrice/s
 import { Enriched } from '../../types';
 import { cloneWith } from '../../common';
 import { GameCommandFailedPayload, GamesState } from './game.interfaces';
-import { clearPlayerAlerts, removeStackOrder } from './game.reducer.helpers';
+import { withEventTime, type EventTime } from './game.actionTime';
+import { clearPlayerAlerts, pushEventMessage, removeStackOrder, stepRunner } from './game.reducer.helpers';
+import { primitiveReducers } from './game.reducer.primitives';
+import { diffPlayerProperties, formatLeaveMessage, formatPlayerJoined, formatPropertyDiff } from './messageLog';
 
 // A card left pointing at a seat that no longer exists would render attached to nothing
 // (and keep its child hidden in the parent's lane). Reset it to the explicit detached
@@ -36,8 +39,8 @@ function clearDepartedPlayerReferences(game: Enriched.GameEntry, playerId: numbe
 }
 
 export const playerReducers = {
-  playerJoined: ((state, action) => {
-    const { gameId, playerProperties } = action.payload;
+  playerJoined: withEventTime<{ gameId: number; playerProperties: ServerInfo_PlayerProperties } & EventTime>((state, action) => {
+    const { gameId, playerProperties, timeReceived } = action.payload;
     const game = state.games[gameId];
     if (!game) {
       return;
@@ -55,14 +58,19 @@ export const playerReducers = {
     game.seatOrder = game.seatOrder.filter((id) => id !== playerProperties.playerId);
     game.seatOrder.push(playerProperties.playerId);
     state.pings[gameId][playerProperties.playerId] = playerProperties.pingSeconds;
-  }) as CaseReducer<GamesState, PayloadAction<{ gameId: number; playerProperties: ServerInfo_PlayerProperties }>>,
+    // Logged after the seat is added, so the line can name the new player (web#852: one update per event).
+    pushEventMessage(game, playerProperties.playerId, formatPlayerJoined(game, playerProperties.playerId), timeReceived);
+  }),
 
-  playerLeft: ((state, action) => {
-    const { gameId, playerId } = action.payload;
+  playerLeft: withEventTime<{ gameId: number; playerId: number; reason: number } & EventTime>((state, action) => {
+    const { gameId, playerId, reason, timeReceived } = action.payload;
     const game = state.games[gameId];
-    if (!game?.players[playerId]) {
+    const player = game?.players[playerId];
+    if (!game || !player) {
       return;
     }
+    // Built before the seat is deleted: the line names the player who left.
+    const message = formatLeaveMessage({ id: playerId, name: player.properties.userInfo?.name }, reason);
     delete game.players[playerId];
     game.seatOrder = game.seatOrder.filter((id) => id !== playerId);
     // The test player acted as is gone: show and act as the own seat again.
@@ -74,7 +82,8 @@ export const playerReducers = {
     clearPlayerAlerts(game, playerId);
     clearDepartedPlayerReferences(game, playerId);
     removeStackOrder(game, playerId);
-  }) as CaseReducer<GamesState, PayloadAction<{ gameId: number; playerId: number; reason: number; timeReceived: number }>>,
+    pushEventMessage(game, playerId, message, timeReceived);
+  }),
 
   deckSelected: ((state, action) => {
     const { gameId, deckList } = action.payload;
@@ -111,12 +120,29 @@ export const playerReducers = {
     game.localPlayerId = playerId;
   }) as CaseReducer<GamesState, PayloadAction<{ gameId: number; playerId: number | undefined }>>,
 
-  playerPropertiesChanged: (() => {}) as CaseReducer<GamesState, PayloadAction<{
+  // Applies the properties and logs what changed in one reducer, so the event notifies subscribers once (web#852).
+  playerPropertiesChanged: withEventTime<{
     gameId: number;
     playerId: number;
     properties: ServerInfo_PlayerProperties;
     isDeckSelect?: boolean;
-  }>>,
+  } & EventTime>((state, action) => {
+    const { gameId, playerId, properties, timeReceived } = action.payload;
+    const game = state.games[gameId];
+    const player = game?.players[playerId];
+    if (!game || !player) {
+      return;
+    }
+    const previous = { ...player.properties };
+    stepRunner(state, action.type)(primitiveReducers.playerPropertiesUpdated, { gameId, playerId, properties });
+    const nextPlayer = game.players[playerId];
+    if (!nextPlayer) {
+      return;
+    }
+    for (const message of formatPropertyDiff(game, playerId, diffPlayerProperties(previous, nextPlayer.properties))) {
+      pushEventMessage(game, playerId, message, timeReceived);
+    }
+  }),
 
   // The server's seating order changed (host/judge reorder or shuffle before the game starts).
   // Names are the wire identity: map each to its player, ignore unknown names and repeats, and

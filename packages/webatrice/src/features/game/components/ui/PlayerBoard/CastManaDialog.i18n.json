@@ -26,6 +26,14 @@
     "castFree": "Put on stack, pay by hand",
     "playLand": "Play land",
     "payAndCast": "Pay & Cast",
-    "payReducedAndCast": "Pay reduced & Cast"
+    "payReducedAndCast": "Pay reduced & Cast",
+    "autoTapAndCast": "Auto-tap & Cast",
+    "autoTapTitle": "Suggested auto-tap",
+    "autoTapWarnings": "Auto-tap warnings",
+    "autoTapExclude": "Exclude {card} from auto-tap",
+    "autoTapExcludedHint": "{count, plural, one {# card excluded} other {# cards excluded}}",
+    "autoTapClearExcluded": "Reset",
+    "autoTapManualHint": "You have manual-only mana sources (such as Treasures or filter lands) that you can tap by hand.",
+    "autoTapLifeLoss": "-{amount} life"
   }
 }

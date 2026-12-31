@@ -70,6 +70,19 @@ export const userInterfaceSection: SettingsSection = {
           control: { kind: 'toggle', key: 'payCostsAutomatically' },
         },
         {
+          id: 'autoTapMode',
+          labelKey: 'SettingsUserInterface.autoTapMode.label',
+          descriptionKey: 'SettingsUserInterface.autoTapMode.description',
+          control: {
+            kind: 'select',
+            key: 'autoTapMode',
+            options: [
+              { value: 'ask', labelKey: 'SettingsUserInterface.autoTapMode.ask' },
+              { value: 'off', labelKey: 'SettingsUserInterface.autoTapMode.off' },
+            ],
+          },
+        },
+        {
           id: 'radialActivationMode',
           labelKey: 'SettingsUserInterface.radialActivationMode.label',
           descriptionKey: 'SettingsUserInterface.radialActivationMode.description',

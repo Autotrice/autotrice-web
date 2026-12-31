@@ -266,4 +266,122 @@ describe('payCost', () => {
     ]);
     expect(plan).toMatchObject({ kicksPaid: 2, buybackPaid: true });
   });
+
+  it('sends excludedSourceIds when provided', () => {
+    payCost(gameId, { cardId: 7, preview: true, excludedSourceIds: [11, 22] }, () => {});
+    expect(send.mock.calls[0][2].excludedSourceIds).toEqual([11, 22]);
+  });
+
+  it('decodes autoTap plan when present and leaves it absent otherwise', () => {
+    const withoutAutoTap = payAndCapture({ cardId: 7, preview: true });
+    getLastSendOpts().onSuccess(create(Response_PayCostSchema, { status: Response_PayCost_Status.INSUFFICIENT }));
+    expect((withoutAutoTap[0] as { plan: object }).plan).not.toHaveProperty('autoTap');
+
+    const withAutoTap = payAndCapture({ cardId: 7, preview: true });
+    getLastSendOpts().onSuccess(create(Response_PayCostSchema, {
+      status: Response_PayCost_Status.INSUFFICIENT,
+      autoTap: {
+        feasible: true,
+        steps: [
+          {
+            cardId: 5,
+            cardName: 'Forest',
+            abilityIndex: 0,
+            choice: [],
+            produced: 'G',
+            lifeLoss: 0,
+            restricted: false,
+          },
+          {
+            cardId: 6,
+            cardName: 'Llanowar Wastes',
+            abilityIndex: 1,
+            abilityKey: 'add-ability:6:1',
+            choice: ['B'],
+            produced: 'B',
+            lifeLoss: 1,
+            restricted: true,
+          },
+        ],
+        spend: { b: 1, g: 1 },
+        life: 0,
+        tapLifeLoss: 1,
+        excess: { c: 0 },
+        warnings: ['Tapping Llanowar Wastes deals 1 damage'],
+        hasManualOnlySources: true,
+      },
+    }));
+    expect(withAutoTap[0]).toEqual({
+      status: 'plan',
+      plan: expect.objectContaining({
+        autoTap: {
+          feasible: true,
+          steps: [
+            {
+              cardId: 5,
+              cardName: 'Forest',
+              abilityIndex: 0,
+              choice: [],
+              produced: 'G',
+              lifeLoss: 0,
+              restricted: false,
+            },
+            {
+              cardId: 6,
+              cardName: 'Llanowar Wastes',
+              abilityIndex: 1,
+              abilityKey: 'add-ability:6:1',
+              choice: ['B'],
+              produced: 'B',
+              lifeLoss: 1,
+              restricted: true,
+            },
+          ],
+          spend: { w: 0, u: 0, b: 1, r: 0, g: 1, c: 0 },
+          life: 0,
+          tapLifeLoss: 1,
+          excess: { w: 0, u: 0, b: 0, r: 0, g: 0, c: 0 },
+          warnings: ['Tapping Llanowar Wastes deals 1 damage'],
+          hasManualOnlySources: true,
+        },
+      }),
+    });
+  });
+
+  it('fills autoTap defaults when optional fields are omitted', () => {
+    const results = payAndCapture({ cardId: 7, preview: true, excludedSourceIds: [] });
+    expect(send.mock.calls[0][2].excludedSourceIds).toEqual([]);
+    getLastSendOpts().onSuccess({
+      sources: [],
+      reasons: [],
+      issues: [],
+      restrictionRefusals: [],
+      adjustments: [],
+      autoTap: {
+        steps: [{ choice: [] }],
+        warnings: [],
+      },
+    });
+    const plan = (results[0] as { plan: Record<string, unknown> }).plan;
+    expect(plan.autoTap).toEqual({
+      feasible: false,
+      steps: [
+        {
+          cardId: -1,
+          cardName: '',
+          abilityIndex: 0,
+          choice: [],
+          produced: '',
+          lifeLoss: 0,
+          restricted: false,
+        },
+      ],
+      spend: { w: 0, u: 0, b: 0, r: 0, g: 0, c: 0 },
+      life: 0,
+      tapLifeLoss: 0,
+      excess: { w: 0, u: 0, b: 0, r: 0, g: 0, c: 0 },
+      warnings: [],
+      hasManualOnlySources: false,
+    });
+  });
 });

@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import type { CardAbility, GameCommands } from '@autotrice/sockatrice';
+import { useMountedRef } from '@app/hooks';
 
 import { isTargetingStackLocked } from '../../../hooks/boardInteractionMode';
 import { activatableAbilities } from '../../context-menus/SeatCardMenus/useActivateEntries';
@@ -52,13 +53,7 @@ export function useTapActivatedAbility({
   onActivateFailed,
 }: UseTapActivatedAbilityArgs) {
   const [queue, setQueue] = useState<TapAbilityChoiceRequest[]>([]);
-  const mountedRef = useRef(true);
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-    };
-  }, []);
+  const mountedRef = useMountedRef();
 
   const onTapCards = useCallback(
     (tappedCards: readonly BattlefieldCardViewModel[], claimedIds?: ReadonlySet<string>) => {
@@ -100,7 +95,7 @@ export function useTapActivatedAbility({
         })();
       }
     },
-    [isSelf, enabled, queryCardSupport, gameId],
+    [isSelf, enabled, queryCardSupport, gameId, mountedRef],
   );
 
   const activeChoice = queue[0] ?? null;

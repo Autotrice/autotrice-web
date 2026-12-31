@@ -1273,7 +1273,9 @@
       "message": "{actor} partially resolved {card} — {reason}"
     },
     "resolveRefused": {
-      "message": "{card} wasn't resolved: {reason}"
+      "message": "{card} wasn't resolved: {reason}",
+      "move": "{card}: {reason}",
+      "moveHidden": "Card move: {reason}"
     },
     "lethalDamage": {
       "message": "{card} has lethal damage."
@@ -4008,6 +4010,8 @@
   "GameNoticeHost": {
     "resolveRefused": "{card} wasn't resolved: {reason}",
     "resolveRefusedGeneric": "Spell wasn't resolved: {reason}",
+    "moveNotice": "{card}: {reason}",
+    "moveNoticeHidden": "Card move: {reason}",
     "undoResolveFailed": "Couldn't undo {card}: {reason}",
     "undoResolveFailedGeneric": "Couldn't undo last resolve: {reason}",
     "undoDrawFailed": "Couldn't undo your last draw.",
@@ -4103,6 +4107,7 @@
     "stackItem": "{card} on the stack ({name})",
     "pass": "Pass turn",
     "passDisabled": "You cannot pass the turn right now",
+    "passOnlyActive": "Only the active player ({name}) can pass the turn",
     "nextPhase": "Next phase",
     "nextPhaseTitle": "Advance to the next phase",
     "nextPhaseExtraTitle": "Advance to the next phase ({count, plural, one {# extra phase queued} other {# extra phases queued}})",
@@ -4127,7 +4132,8 @@
     "waitingOnBlockers": "to declare blockers",
     "waitingOnBlockersLocked": "to declare blockers ({confirmed}/{total} locked)",
     "waitingOnDamage": "to assign damage",
-    "waitingOnPriority": "for priority"
+    "waitingOnPriority": "for priority",
+    "waitingOnKeepHand": "to keep or mulligan"
   },
   "TurnQueueStatus": {
     "label": "Turn queue",
@@ -4360,11 +4366,18 @@
     "castMayhem": "Cast with Mayhem",
     "handAbilityWithCost": "{name} ({cost})",
     "activateFailed": "{card}: the server could not activate that ability. Play it by hand.",
+    "manaNotOffered": "{card}: the server did not offer that mana. Nothing was tapped or added.",
     "cycle": "Cycle",
     "cycleFailed": "{card}: the server could not cycle it. Discard it and draw by hand.",
     "play": "Play",
     "playFaceDown": "Play Face Down",
     "castFaceDown": "Cast Face Down (Morph/Disguise)",
+    "plot": "Plot",
+    "plotTop": "Plot top card",
+    "foretell": "Foretell",
+    "companion": "Put companion into hand",
+    "onlyYourTurn": "Only during your turn",
+    "onlyYourMainPhase": "Only in your main phase while the stack is empty",
     "playFlipside": "Play \"{name}\"",
     "revealTo": "Reveal to...",
     "allPlayers": "All players",
@@ -4648,7 +4661,15 @@
     "castFree": "Put on stack, pay by hand",
     "playLand": "Play land",
     "payAndCast": "Pay & Cast",
-    "payReducedAndCast": "Pay reduced & Cast"
+    "payReducedAndCast": "Pay reduced & Cast",
+    "autoTapAndCast": "Auto-tap & Cast",
+    "autoTapTitle": "Suggested auto-tap",
+    "autoTapWarnings": "Auto-tap warnings",
+    "autoTapExclude": "Exclude {card} from auto-tap",
+    "autoTapExcludedHint": "{count, plural, one {# card excluded} other {# cards excluded}}",
+    "autoTapClearExcluded": "Reset",
+    "autoTapManualHint": "You have manual-only mana sources (such as Treasures or filter lands) that you can tap by hand.",
+    "autoTapLifeLoss": "-{amount} life"
   },
   "HandSizeHoldDialog": {
     "title": "Hand size",
@@ -4736,7 +4757,15 @@
     "sourcesTitle": "Mana sources",
     "sourceTap": "Tap it",
     "sourceChoose": "Choose",
-    "sourceSelected": "Selected"
+    "sourceSelected": "Selected",
+    "autoTapAndPay": "Auto-tap & Pay",
+    "autoTapTitle": "Suggested auto-tap",
+    "autoTapWarnings": "Auto-tap warnings",
+    "autoTapExclude": "Exclude {card} from auto-tap",
+    "autoTapExcludedHint": "{count, plural, one {# card excluded} other {# cards excluded}}",
+    "autoTapClearExcluded": "Reset",
+    "autoTapManualHint": "You have manual-only mana sources (such as Treasures or filter lands) that you can tap by hand.",
+    "autoTapLifeLoss": "-{amount} life"
   },
   "PermanentActionBar": {
     "label": "Permanent actions",
@@ -4758,7 +4787,8 @@
     "playerMenu": "Player \"{name}\"",
     "cardKeys": "Arrow keys move between cards and select; Shift and an arrow extends the selection, Ctrl and an arrow moves without selecting, and Space marks or unmarks a card. Enter plays or taps, M moves to a zone and position you choose, Shift+F10 opens the card menu, hold Z to zoom. Tab is Next phase; F6 moves on to the next control.",
     "you": "You",
-    "undoMana": "Undo mana from {card}"
+    "undoMana": "Undo mana from {card}",
+    "autoTapLifeLoss": "-{amount} life"
   },
   "SagaOffersBanner": {
     "label": "Saga choices",
@@ -4795,6 +4825,7 @@
     "chooseXValue": "Add {value} mana",
     "dealsDamage": "Deals {amount} damage",
     "payLife": "Pay {amount} life",
+    "payEnergy": "Pay {amount} energy",
     "triggersDamage": "Triggers {amount} damage",
     "sacrificesSelf": "Sacrifices permanent",
     "sacrificesOther": "Sacrifice: {what}",
@@ -5401,7 +5432,8 @@
       "title": "Choose X",
       "label": "X value",
       "description": "{ability} ({card})",
-      "invalid": "Enter 0 or more"
+      "invalid": "Enter 0 or more",
+      "range": "Enter 0 to {max}"
     },
     "library": {
       "numberOfCards": "Number of cards",
@@ -5573,7 +5605,7 @@
     "header": {
       "title": "Sign in",
       "brand": "Autotrice",
-      "headline": "An unofficial, free client for playing Magic: The Gathering online."
+      "headline": "A free and open-source rules-automated virtual tabletop for Commander and other Magic formats."
     },
     "action": {
       "watchReplay": "Watch a replay",
@@ -7223,6 +7255,12 @@
     "payCostsAutomatically": {
       "label": "Pay costs automatically",
       "description": "When you cast a spell or activate an ability, the client pays its cost from your mana pool for you. Off, you confirm every payment in the cost dialog instead, and tapping a land uses the plain tap rather than the server's mana ability."
+    },
+    "autoTapMode": {
+      "label": "Auto-tap suggestion",
+      "description": "When your mana pool is short, suggest which permanents to tap in the cost dialog and highlight them on the battlefield.",
+      "ask": "Ask in cost dialog",
+      "off": "Off"
     },
     "radialActivationMode": {
       "label": "Card pop-out opens on",

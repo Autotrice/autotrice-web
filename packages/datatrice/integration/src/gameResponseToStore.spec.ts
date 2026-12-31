@@ -199,6 +199,21 @@ describe('integration: game lifecycle', () => {
     expect(messages.some(m => m.message === 'Alice has conceded the game.')).toBe(true);
   });
 
+  it('takes who has kept their opening hand from the game state and from playerPropertiesChanged', () => {
+    const { store, response } = seedGame();
+    const kept = (playerId: number) =>
+      games.Selectors.getPlayer(store.getState(), GAME_ID, playerId)?.properties.keptOpeningHand;
+    const playerList = [playerWithZones(1, 'Alice'), playerWithZones(2, 'Bob')];
+    playerList[0].properties!.keptOpeningHand = true;
+    playerList[1].properties!.keptOpeningHand = false;
+    response.game.gameStateChanged(GAME_ID, create(Event_GameStateChangedSchema, { playerList }));
+    expect([kept(1), kept(2)]).toEqual([true, false]);
+
+    response.game.playerPropertiesChanged(GAME_ID, 2, create(ServerInfo_PlayerPropertiesSchema, { keptOpeningHand: true }));
+    expect([kept(1), kept(2)]).toEqual([true, true]);
+    expect(games.Selectors.getPlayer(store.getState(), GAME_ID, 2)?.properties.userInfo?.name).toBe('Bob');
+  });
+
   it('playerPropertiesChanged from a SetPlaymat sets the player\'s playmat without a log line', () => {
     const { store, response } = seedGame();
     const before = games.Selectors.getMessages(store.getState(), GAME_ID).length;
@@ -726,5 +741,137 @@ describe('integration: counters, arrows, turn state', () => {
       targetPlayerId: 1, targetZone: 'table', position: -1, x: 0, y: 0,
       newCardId: -1, faceDown: false, newCardProviderId: '',
     }))).not.toThrow();
+  });
+});
+
+// --- one store update per event (web#852) --------------------------------
+
+function token(cardId: number, cardName: string, playerZone = 'table') {
+  return create(Event_CreateTokenSchema, {
+    zoneName: playerZone, cardId, cardName, color: '', pt: '1/1',
+    annotation: '', destroyOnZoneChange: false, x: 0, y: 0, cardProviderId: '', faceDown: false,
+  });
+}
+
+// Counts the store notifications one call to the response bridge causes.
+function notificationsOf(store: Store, deliver: () => void): number {
+  let count = 0;
+  const unsubscribe = store.subscribe(() => {
+    count += 1;
+  });
+  try {
+    deliver();
+  } finally {
+    unsubscribe();
+  }
+  return count;
+}
+
+describe('integration: each game event is one store update', () => {
+  it('applies every card, counter, arrow, player and turn event in one update', () => {
+    const { store, response } = seedGame();
+    response.game.tokenCreated(GAME_ID, 1, token(10, 'Bear'));
+    response.game.tokenCreated(GAME_ID, 1, token(11, 'Aura'));
+    response.game.counterCreated(GAME_ID, 1, create(Event_CreateCounterSchema, {
+      counterInfo: create(ServerInfo_CounterSchema, { id: 1, name: 'Life', count: 20, radius: 1 }),
+    }));
+    response.game.cardsDrawn(GAME_ID, 1, create(Event_DrawCardsSchema, { number: 1, cards: [tableCard(12, 'Elf')] }));
+
+    const events: Array<[string, () => void]> = [
+      ['tokenCreated', () => response.game.tokenCreated(GAME_ID, 1, token(13, 'Goblin'))],
+      ['cardMoved', () => response.game.cardMoved(GAME_ID, 1, create(Event_MoveCardSchema, {
+        cardId: 12, cardName: 'Elf', startPlayerId: 1, startZone: 'hand', targetPlayerId: 1, targetZone: 'table',
+        position: -1, x: 1, y: 0, newCardId: -1, faceDown: false, newCardProviderId: '',
+      }))],
+      ['cardAttrChanged', () => response.game.cardAttrChanged(GAME_ID, 1, create(Event_SetCardAttrSchema, {
+        zoneName: 'table', cardId: 10, attribute: CardAttribute.AttrTapped, attrValue: '1',
+      }))],
+      ['cardFlipped', () => response.game.cardFlipped(GAME_ID, 1, create(Event_FlipCardSchema, {
+        zoneName: 'table', cardId: 13, cardName: 'Goblin', faceDown: true, cardProviderId: '',
+      }))],
+      ['cardCounterChanged', () => response.game.cardCounterChanged(GAME_ID, 1, create(Event_SetCardCounterSchema, {
+        zoneName: 'table', cardId: 10, counterId: 1, counterValue: 2,
+      }))],
+      ['cardAttached', () => response.game.cardAttached(GAME_ID, 1, create(Event_AttachCardSchema, {
+        startZone: 'table', cardId: 11, targetPlayerId: 1, targetZone: 'table', targetCardId: 10,
+      }))],
+      ['cardDestroyed', () => response.game.cardDestroyed(GAME_ID, 1, create(Event_DestroyCardSchema, {
+        zoneName: 'table', cardId: 13,
+      }))],
+      ['cardsRevealed', () => response.game.cardsRevealed(GAME_ID, 1, create(Event_RevealCardsSchema, {
+        zoneName: 'hand', cards: [tableCard(14, 'Mountain')],
+      }))],
+      ['counterSet', () => response.game.counterSet(GAME_ID, 1, create(Event_SetCounterSchema, { counterId: 1, value: 17 }))],
+      ['arrowCreated', () => response.game.arrowCreated(GAME_ID, 1, create(Event_CreateArrowSchema, {
+        arrowInfo: create(ServerInfo_ArrowSchema, {
+          id: 1, startPlayerId: 1, startZone: 'table', startCardId: 10,
+          targetPlayerId: 1, targetZone: 'table', targetCardId: 12,
+        }),
+      }))],
+      ['playerJoined', () => response.game.playerJoined(GAME_ID, create(ServerInfo_PlayerPropertiesSchema, {
+        playerId: 3, userInfo: { name: 'Carol' },
+      }))],
+      ['playerPropertiesChanged', () => response.game.playerPropertiesChanged(GAME_ID, 3, create(ServerInfo_PlayerPropertiesSchema, {
+        playerId: 3, conceded: true,
+      }))],
+      ['playerLeft', () => response.game.playerLeft(GAME_ID, 3, 3)],
+      ['activePlayerSet', () => response.game.activePlayerSet(GAME_ID, 2)],
+      ['activePhaseSet', () => response.game.activePhaseSet(GAME_ID, 3)],
+      ['turnReversed', () => response.game.turnReversed(GAME_ID, true, 2)],
+      ['gameStateChanged', () => response.game.gameStateChanged(GAME_ID, create(Event_GameStateChangedSchema, {
+        playerList: [playerWithZones(1, 'Alice'), playerWithZones(2, 'Bob')],
+        gameStarted: true, activePlayerId: 1, activePhase: 0, secondsElapsed: 5,
+      }))],
+    ];
+
+    const counts = events.map(([name, deliver]) => [name, notificationsOf(store, deliver)]);
+    expect(counts).toEqual(events.map(([name]) => [name, 1]));
+    // Each event really applied: the last ones left their mark on the store.
+    const state = store.getState();
+    expect(games.Selectors.isReversed(state, GAME_ID)).toBe(true);
+    expect(games.Selectors.getPlayer(state, GAME_ID, 3)).toBeUndefined();
+    expect(games.Selectors.getMessages(state, GAME_ID).some(m => m.message === 'Carol has joined the game.')).toBe(true);
+  });
+
+  it('leaves the store untouched for an event whose game, player, zone or card is unknown', () => {
+    const { store, response } = seedGame();
+    const state = store.getState();
+    const move = (overrides: Record<string, unknown>) => create(Event_MoveCardSchema, {
+      cardId: 999, cardName: '', startPlayerId: 1, startZone: 'hand', targetPlayerId: 1, targetZone: 'table',
+      position: -1, x: 0, y: 0, newCardId: -1, faceDown: false, newCardProviderId: '', ...overrides,
+    });
+
+    response.game.cardMoved(9999, 1, move({}));
+    response.game.cardMoved(GAME_ID, 7, move({ startPlayerId: 7 }));
+    response.game.cardMoved(GAME_ID, 1, move({ startZone: 'nowhere' }));
+    response.game.cardAttrChanged(9999, 1, create(Event_SetCardAttrSchema, {
+      zoneName: 'table', cardId: 10, attribute: CardAttribute.AttrTapped, attrValue: '1',
+    }));
+    response.game.cardAttrChanged(GAME_ID, 1, create(Event_SetCardAttrSchema, {
+      zoneName: 'nowhere', cardId: 10, attribute: CardAttribute.AttrTapped, attrValue: '1',
+    }));
+    response.game.cardDestroyed(GAME_ID, 1, create(Event_DestroyCardSchema, { zoneName: 'nowhere', cardId: 1 }));
+    response.game.cardDestroyed(GAME_ID, 7, create(Event_DestroyCardSchema, { zoneName: 'table', cardId: 1 }));
+    response.game.cardFlipped(GAME_ID, 1, create(Event_FlipCardSchema, {
+      zoneName: 'nowhere', cardId: 1, cardName: '', faceDown: true, cardProviderId: '',
+    }));
+    response.game.cardCounterChanged(GAME_ID, 1, create(Event_SetCardCounterSchema, {
+      zoneName: 'nowhere', cardId: 1, counterId: 1, counterValue: 1,
+    }));
+    response.game.cardAttached(9999, 1, create(Event_AttachCardSchema, {
+      startZone: 'table', cardId: 1, targetPlayerId: 1, targetZone: 'table', targetCardId: 2,
+    }));
+    response.game.cardsRevealed(GAME_ID, 1, create(Event_RevealCardsSchema, { zoneName: 'nowhere', cards: [] }));
+    response.game.tokenCreated(9999, 1, token(50, 'Ghost'));
+    response.game.tokenCreated(GAME_ID, 7, token(50, 'Ghost'));
+    response.game.counterSet(GAME_ID, 1, create(Event_SetCounterSchema, { counterId: 99, value: 1 }));
+    response.game.counterSet(9999, 1, create(Event_SetCounterSchema, { counterId: 1, value: 1 }));
+    response.game.playerLeft(9999, 2, 3);
+    response.game.playerPropertiesChanged(9999, 1, create(ServerInfo_PlayerPropertiesSchema, { playerId: 1, conceded: true }));
+    response.game.activePhaseSet(9999, 3);
+    response.game.turnReversed(9999, true, 2);
+    response.game.gameStateChanged(9999, create(Event_GameStateChangedSchema, { gameStarted: true }));
+
+    expect(store.getState().games).toEqual(state.games);
   });
 });

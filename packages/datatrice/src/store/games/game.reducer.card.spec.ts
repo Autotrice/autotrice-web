@@ -74,12 +74,17 @@ describe('incomingRevealDismissed prunes the source hidden zone', () => {
   });
 
   it('keeps an id still referenced by the open zone view', () => {
-    const deck = makeZoneEntry({
-      name: 'deck',
-      cardCount: 30,
-      revealedCards: [makeCard({ id: REVEALED.id, name: 'Island' })],
-    });
-    let state = reveal(baseState(1, deck));
+    let state = reveal(baseState());
+    // The reveal seeds the view with positional ids, so open a view that still shows the card.
+    const players = state.games[1].players;
+    const deck = { ...deckOf(state), revealedCards: [makeCard({ id: REVEALED.id, name: 'Island' })] };
+    state = {
+      ...state,
+      games: {
+        ...state.games,
+        1: { ...state.games[1], players: { ...players, 2: { ...players[2], zones: { ...players[2].zones, deck } } } },
+      },
+    };
     state = gamesReducer(state, show());
     state = gamesReducer(state, Actions.incomingRevealDismissed());
 

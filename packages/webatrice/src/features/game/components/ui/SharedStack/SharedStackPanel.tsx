@@ -9,7 +9,7 @@ import { ZoneName } from '@autotrice/sockatrice';
 import type { MoveCardParams } from '@autotrice/sockatrice/generated';
 import { lookupCard } from '@app/services';
 import { useAppSelector, type RootState } from '@app/store';
-import { usePreference } from '@app/hooks';
+import { useMountedRef, usePreference } from '@app/hooks';
 import { cx } from '@app/utils';
 
 import { isTargetingStackLocked, useIsTargetingStackLocked } from '../../../hooks/boardInteractionMode';
@@ -523,7 +523,7 @@ export default function SharedStackPanel() {
   const [draggingPanel, setDraggingPanel] = useState(false);
   const panelRef = useRef<HTMLElement | null>(null);
   const dragOffsetRef = useRef<{ x: number; y: number } | null>(null);
-  const mountedRef = useRef(true);
+  const mountedRef = useMountedRef();
   const resolveLookupsRef = useRef(new Set<string>());
 
   useEffect(() => {
@@ -573,12 +573,6 @@ export default function SharedStackPanel() {
     setPanelPos({ x: elRect.left - pRect.left, y: elRect.top - pRect.top });
     setDraggingPanel(true);
   };
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-    };
-  }, []);
 
   // Load card metadata for spells currently on the stack so Resolve knows whether a card is an
   // instant/sorcery (server Forge resolution) vs. a permanent (enters the battlefield with P/T).
@@ -743,7 +737,7 @@ export default function SharedStackPanel() {
     stackCommands.moveCard(params, judgeTargetId);
   }, [
     gameId, stackCommands, tryResolveStackCard, canActInGame, canResolveItem, resolvesForController, metaByName, isJudge,
-    localPlayerId, automateCardEffects, questionOpen,
+    localPlayerId, automateCardEffects, questionOpen, mountedRef,
   ]);
 
   const declineItem = useCallback((item: StackSummaryItem) => {

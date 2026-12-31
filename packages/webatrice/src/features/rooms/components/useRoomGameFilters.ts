@@ -11,11 +11,12 @@ export interface RoomGameFilters {
   clear: () => void;
 }
 
-export function useRoomGameFilters(roomId: number): RoomGameFilters {
+// `nowSeconds` is the room view's clock for the game-age filter, the same one the game list uses.
+export function useRoomGameFilters(roomId: number, nowSeconds: number): RoomGameFilters {
   const dispatch = useAppDispatch();
   const filters = useAppSelector((state) => rooms.Selectors.getGameFilters(state, roomId));
   const isActive = useAppSelector((state) => rooms.Selectors.isGameFilterActive(state, roomId));
-  const counts = useAppSelector((state) => rooms.Selectors.getRoomGameCounts(state, roomId));
+  const counts = useAppSelector((state) => rooms.Selectors.getRoomGameCounts(state, roomId, nowSeconds));
 
   const update = useCallback((patch: Partial<GameFilters>) => {
     dispatch(rooms.Actions.setGameFilters({ roomId, filters: { ...filters, ...patch } }));

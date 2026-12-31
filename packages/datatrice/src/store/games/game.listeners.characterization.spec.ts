@@ -4,7 +4,6 @@ import {
   configureStore,
   createListenerMiddleware,
   type ListenerMiddlewareInstance,
-  type Middleware,
   type UnknownAction,
 } from '@reduxjs/toolkit';
 import {
@@ -125,20 +124,27 @@ function scriptedState(): GamesState {
   });
 }
 
-type Recorded = Record<string, unknown> | string;
-
 const CARD_DEFAULTS = create(ServerInfo_CardSchema) as unknown as Record<string, unknown>;
 
 function describeCard(card: ServerInfo_Card): string {
   const parts = [`#${card.id} ${card.name}`.trim()];
   for (const [key, value] of Object.entries(card)) {
-    const isPosition = key === 'x' || key === 'y';
+    // x is always shown (0 is a real column); y only off the first row, to keep snapshot lines short.
+    const isPosition = key === 'x';
+    const isFirstRow = key === 'y' && value === 0;
     const isEmptyDefaultArray = Array.isArray(value) && value.length === 0
       && Array.isArray(CARD_DEFAULTS[key]) && (CARD_DEFAULTS[key] as unknown[]).length === 0;
-    if (key === '$typeName' || key === 'id' || key === 'name' || (!isPosition && (value === CARD_DEFAULTS[key] || isEmptyDefaultArray))) {
+    const isDefault = !isPosition && (value === CARD_DEFAULTS[key] || isEmptyDefaultArray);
+    if (key === '$typeName' || key === 'id' || key === 'name' || isFirstRow || isDefault) {
       continue;
     }
-    if (key === 'counterList') {
+    if (key === 'attachPlayerId' || key === 'attachZone' || key === 'attachCardId') {
+      // One `on=player/zone/card` field keeps an attach change on one snapshot line.
+      const attach = `on=${card.attachPlayerId}/${card.attachZone}/${card.attachCardId}`;
+      if (!parts.includes(attach)) {
+        parts.push(attach);
+      }
+    } else if (key === 'counterList') {
       const counters = (value as ServerInfo_Card['counterList']).map((c) => `${c.id}:${c.value}`);
       if (counters.length) {
         parts.push(`counters=${counters.join(',')}`);
@@ -179,38 +185,106 @@ function compact(value: unknown): unknown {
   return value;
 }
 
-function describeAction(action: UnknownAction): Recorded {
-  const type = action.type.replace(/^games\//, '');
-  const payload = compact(action.payload ?? {}) as Record<string, unknown>;
-  return Object.keys(payload).length ? { [type]: payload } : type;
+// Flattens the compacted store into `path → value` leaves. Cards compact to one string, and the
+// game log is left out (play() reports new log lines on their own).
+function flatten(value: unknown, path: string, out: Map<string, string>): void {
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    const entries = Object.entries(value);
+    if (entries.length === 0) {
+      out.set(path, '{}');
+    }
+    for (const [key, field] of entries) {
+      if (key !== 'messages') {
+        flatten(field, path ? `${path}.${key}` : key, out);
+      }
+    }
+    return;
+  }
+  out.set(path, JSON.stringify(value));
 }
+
+function leaves(games: GamesState): Map<string, string> {
+  const out = new Map<string, string>();
+  flatten(compact(games), '', out);
+  return out;
+}
+
+// What one event did to the store: its new log lines and every changed state leaf. It records the
+// result, not the actions dispatched to get there, so it reads the same however the event is
+// applied (web#852 moved the follow-up dispatches into the event reducers).
+type Played = { log: string[]; changes: string[] };
 
 function makeRecordingStore(state: GamesState) {
   const mw = createListenerMiddleware();
   registerGameListeners(mw);
-  const recorded: Recorded[] = [];
-  const recorder: Middleware = () => (next) => (action) => {
-    recorded.push(describeAction(action as UnknownAction));
-    return next(action);
-  };
   const store = configureStore({
     preloadedState: { games: state },
     reducer: { games: gamesReducer },
     middleware: (getDefault) => getDefault({ serializableCheck: false, immutableCheck: false })
-      .prepend(recorder, mw.middleware),
+      .prepend(mw.middleware),
+  });
+  let notifications = 0;
+  store.subscribe(() => {
+    notifications += 1;
   });
   return {
     store,
-    play(action: UnknownAction): Recorded[] {
-      recorded.length = 0;
+    play(action: UnknownAction): Played {
+      const before = store.getState().games;
+      const beforeLeaves = leaves(before);
+      const logBefore = Object.fromEntries(Object.entries(before.games).map(([id, g]) => [id, g.messages.length]));
+      notifications = 0;
       store.dispatch(action);
-      return [action.type.replace(/^games\//, ''), ...recorded.slice(1)];
+      const after = store.getState().games;
+      const afterLeaves = leaves(after);
+      const changes: string[] = [];
+      for (const key of new Set([...beforeLeaves.keys(), ...afterLeaves.keys()])) {
+        const was = beforeLeaves.get(key);
+        const now = afterLeaves.get(key);
+        if (was !== now) {
+          changes.push(`${key}: ${was ?? '∅'} → ${now ?? '∅'}`);
+        }
+      }
+      const log = Object.entries(after.games).flatMap(([id, g]) => g.messages
+        .slice(logBefore[id] ?? 0)
+        .map((m) => `${m.playerId}: ${m.message}`));
+      return { log, changes: changes.sort() };
+    },
+    // Store notifications the last play() caused.
+    notifications(): number {
+      return notifications;
     },
     games(): GamesState {
       return store.getState().games;
     },
   };
 }
+
+const UNCHANGED: Played = { log: [], changes: [] };
+
+// Store protobufs and event payloads are shared, never written: a reducer that writes one through a
+// local variable (outside the Immer draft) throws on a frozen object. Typed lint can't see such writes.
+function deepFreeze<T>(value: T, seen = new WeakSet<object>()): T {
+  if (value === null || typeof value !== 'object' || ArrayBuffer.isView(value) || seen.has(value)) {
+    return value;
+  }
+  seen.add(value);
+  for (const key of Reflect.ownKeys(value)) {
+    deepFreeze((value as Record<PropertyKey, unknown>)[key], seen);
+  }
+  return Object.freeze(value);
+}
+
+const REGISTERED_TYPES = [
+  'games/cardAttrChanged',
+  'games/cardMoved',
+  'games/clearStore',
+  'games/gameClosed',
+  'games/gameJoined',
+  'games/gameLeft',
+  'games/kicked',
+  'server/disconnected',
+];
 
 function move(init: MessageInitShape<typeof Event_MoveCardSchema>) {
   return create(Event_MoveCardSchema, {
@@ -220,24 +294,8 @@ function move(init: MessageInitShape<typeof Event_MoveCardSchema>) {
   });
 }
 
-describe('game listeners: recorder', () => {
-  it.each([
-    ['untap', { tapped: false }],
-    ['clear annotation', { annotation: '' }],
-    ['remove counters', { counterList: [] }],
-  ])('distinguishes %s from an omitted patch field', (_label, fields) => {
-    const payload = { gameId: 1, playerId: ALICE, zoneName: 'table', cardId: 10 };
-    const recorded = describeAction(Actions.cardFieldsUpdated({ ...payload, fields }));
-
-    expect(recorded).toEqual({
-      cardFieldsUpdated: { playerId: ALICE, zoneName: 'table', cardId: 10, fields },
-    });
-    expect(recorded).not.toEqual(describeAction(Actions.cardFieldsUpdated({ ...payload, fields: {} })));
-  });
-});
-
 describe('game listeners: registration', () => {
-  it('registers exactly one listener for each inbound game event', () => {
+  it('registers exactly one listener for each inbound game event and each game/session end', () => {
     const types: string[] = [];
     const mw = {
       startListening: ({ actionCreator }: { actionCreator: { type: string } }) => {
@@ -249,38 +307,31 @@ describe('game listeners: registration', () => {
     registerGameListeners(mw);
 
     expect(new Set(types).size).toBe(types.length);
-    expect([...types].sort()).toEqual([
-      'games/activePhaseSet',
-      'games/activePlayerSet',
-      'games/arrowCreated',
-      'games/cardAttached',
-      'games/cardAttrChanged',
-      'games/cardCounterChanged',
-      'games/cardDestroyed',
-      'games/cardFlipped',
-      'games/cardMoved',
-      'games/cardsDrawn',
-      'games/cardsRevealed',
-      'games/counterSet',
-      'games/gameStateChanged',
-      'games/playerJoined',
-      'games/playerLeft',
-      'games/playerPropertiesChanged',
-      'games/tokenCreated',
-      'games/turnReversed',
-    ]);
+    // Event reducers apply and log their own events (web#852). Listeners remain only to settle an
+    // optimistic marker and to roll pending markers back when a game or session ends.
+    expect([...types].sort()).toEqual(REGISTERED_TYPES);
   });
 });
 
 describe('game listeners: scripted event stream', () => {
-  it('records the dispatched action sequence for every listener, in stream order', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ now: 1000, toFake: ['Date'] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function streamState(): GamesState {
     const state = scriptedState();
     state.games[1].players[BOB].arrows[4] = makeArrow({
       id: 4, startPlayerId: BOB, startZone: 'table', startCardId: 30,
       targetPlayerId: ALICE, targetZone: 'table', targetCardId: 11,
     });
-    const { play } = makeRecordingStore(state);
-    const stream: Array<[string, UnknownAction]> = [
+    return state;
+  }
+
+  function scriptedStream(): Array<[string, UnknownAction]> {
+    return [
       ['hand → stack', Actions.cardMoved({
         gameId: 1, playerId: ALICE,
         data: move({ cardId: 20, startZone: 'hand', targetZone: 'stack', x: 0 }),
@@ -396,602 +447,453 @@ describe('game listeners: scripted event stream', () => {
       })],
       ['spectator leaves', Actions.playerLeft({ gameId: 1, playerId: 3, reason: 1, timeReceived: 0 })],
     ];
+  }
 
-    const recording = stream.map(([label, action]) => [label, play(action)]);
+  // Every inbound event is one store update: subscribers (selectors, React) run once per event,
+  // not once per follow-up dispatch (web#852).
+  it('notifies subscribers once per event', () => {
+    const { play, notifications } = makeRecordingStore(streamState());
+
+    const counts = scriptedStream().map(([label, action]) => {
+      play(action);
+      return [label, notifications()];
+    });
+
+    expect(counts.filter(([, count]) => count !== 1)).toEqual([]);
+  });
+
+  it('writes neither the stored state nor an event payload', () => {
+    const { store } = makeRecordingStore(deepFreeze(streamState()));
+
+    for (const [label, action] of scriptedStream()) {
+      expect(() => store.dispatch(deepFreeze(action)), label).not.toThrow();
+    }
+  });
+
+  it('records the state change and log of every event, in stream order', () => {
+    const { play } = makeRecordingStore(streamState());
+    const recording = scriptedStream().map(([label, action]) => [label, play(action)]);
 
     expect(recording).toMatchInlineSnapshot(`
       [
         [
           "hand → stack",
-          [
-            "cardMoved",
-            {
-              "cardMovedBetweenZones": {
-                "card": "#20 Lightning Bolt x=0 y=0",
-                "fromCardId": 20,
-                "fromPlayerId": 1,
-                "fromZone": "hand",
-                "toPlayerId": 1,
-                "toZone": "stack",
-              },
-            },
-            {
-              "gameMessageAppended": {
-                "message": "Alice plays Lightning Bolt from their hand.",
-                "playerId": 1,
-              },
-            },
-          ],
+          {
+            "changes": [
+              "games.1.players.1.zones.hand.byId.20: "#20 Lightning Bolt x=0" → ∅",
+              "games.1.players.1.zones.hand.cardCount: 3 → 2",
+              "games.1.players.1.zones.hand.order: [20,21,22] → [21,22]",
+              "games.1.players.1.zones.stack.byId.20: ∅ → "#20 Lightning Bolt x=0"",
+              "games.1.players.1.zones.stack.byId: {} → ∅",
+              "games.1.players.1.zones.stack.cardCount: 0 → 1",
+              "games.1.players.1.zones.stack.order: [] → [20]",
+              "games.1.stackOrder: ∅ → [{"playerId":1,"cardId":20}]",
+            ],
+            "log": [
+              "1: Alice plays Lightning Bolt from their hand.",
+            ],
+          },
         ],
         [
           "table → grave sweeps arrows and resets state",
-          [
-            "cardMoved",
-            {
-              "cardMovedBetweenZones": {
-                "card": "#10 Grizzly Bears x=0 y=0",
-                "fromCardId": 10,
-                "fromPlayerId": 1,
-                "fromZone": "table",
-                "toPlayerId": 1,
-                "toZone": "grave",
-              },
-            },
-            {
-              "arrowDeleted": {
-                "data": {
-                  "arrowId": 1,
-                },
-                "playerId": 1,
-              },
-            },
-            {
-              "arrowDeleted": {
-                "data": {
-                  "arrowId": 2,
-                },
-                "playerId": 2,
-              },
-            },
-            {
-              "gameMessageAppended": {
-                "message": "Alice puts Grizzly Bears from play into their graveyard.",
-                "playerId": 1,
-              },
-            },
-          ],
+          {
+            "changes": [
+              "games.1.players.1.arrows.1.arrowColor.a: 255 → ∅",
+              "games.1.players.1.arrows.1.arrowColor.b: 0 → ∅",
+              "games.1.players.1.arrows.1.arrowColor.g: 0 → ∅",
+              "games.1.players.1.arrows.1.arrowColor.r: 255 → ∅",
+              "games.1.players.1.arrows.1.id: 1 → ∅",
+              "games.1.players.1.arrows.1.startCardId: 10 → ∅",
+              "games.1.players.1.arrows.1.startPlayerId: 1 → ∅",
+              "games.1.players.1.arrows.1.startZone: "table" → ∅",
+              "games.1.players.1.arrows.1.targetCardId: 30 → ∅",
+              "games.1.players.1.arrows.1.targetPlayerId: 2 → ∅",
+              "games.1.players.1.arrows.1.targetZone: "table" → ∅",
+              "games.1.players.1.arrows: ∅ → {}",
+              "games.1.players.1.zones.grave.byId.10: ∅ → "#10 Grizzly Bears x=0"",
+              "games.1.players.1.zones.grave.byId: {} → ∅",
+              "games.1.players.1.zones.grave.cardCount: 0 → 1",
+              "games.1.players.1.zones.grave.order: [] → [10]",
+              "games.1.players.1.zones.table.byId.10: "#10 Grizzly Bears x=0" → ∅",
+              "games.1.players.1.zones.table.cardCount: 2 → 1",
+              "games.1.players.1.zones.table.order: [10,11] → [11]",
+              "games.1.players.2.arrows.2.arrowColor.a: 255 → ∅",
+              "games.1.players.2.arrows.2.arrowColor.b: 0 → ∅",
+              "games.1.players.2.arrows.2.arrowColor.g: 0 → ∅",
+              "games.1.players.2.arrows.2.arrowColor.r: 255 → ∅",
+              "games.1.players.2.arrows.2.id: 2 → ∅",
+              "games.1.players.2.arrows.2.startCardId: 30 → ∅",
+              "games.1.players.2.arrows.2.startPlayerId: 2 → ∅",
+              "games.1.players.2.arrows.2.startZone: "table" → ∅",
+              "games.1.players.2.arrows.2.targetCardId: 10 → ∅",
+              "games.1.players.2.arrows.2.targetPlayerId: 1 → ∅",
+              "games.1.players.2.arrows.2.targetZone: "table" → ∅",
+            ],
+            "log": [
+              "1: Alice puts Grizzly Bears from play into their graveyard.",
+            ],
+          },
         ],
         [
           "hidden opponent hand → deck",
-          [
-            "cardMoved",
-            {
-              "zoneCardCountAdjusted": {
-                "delta": -1,
-                "playerId": 2,
-                "zoneName": "hand",
-              },
-            },
-            {
-              "zoneCardCountAdjusted": {
-                "delta": 1,
-                "playerId": 2,
-                "zoneName": "deck",
-              },
-            },
-          ],
+          {
+            "changes": [
+              "games.1.players.2.zones.deck.cardCount: 40 → 41",
+              "games.1.players.2.zones.hand.cardCount: 7 → 6",
+            ],
+            "log": [],
+          },
         ],
         [
           "same-zone hand reorder",
-          [
-            "cardMoved",
-            {
-              "cardMovedInSameZone": {
-                "card": "#21 Island x=1 y=0",
-                "cardId": 21,
-                "playerId": 1,
-                "toIndex": 1,
-                "zoneName": "hand",
-              },
-            },
-          ],
+          {
+            "changes": [
+              "games.1.players.1.zones.hand.byId.21: "#21 Island x=0" → "#21 Island x=1"",
+              "games.1.players.1.zones.hand.order: [21,22] → [22,21]",
+            ],
+            "log": [],
+          },
         ],
         [
           "cross-player table → table with a new id",
-          [
-            "cardMoved",
-            {
-              "cardMovedBetweenZones": {
-                "card": "#40 Gray Ogre x=6 y=0",
-                "fromCardId": 30,
-                "fromPlayerId": 2,
-                "fromZone": "table",
-                "toPlayerId": 1,
-                "toZone": "table",
-              },
-            },
-            {
-              "arrowDeleted": {
-                "data": {
-                  "arrowId": 4,
-                },
-                "playerId": 2,
-              },
-            },
-            {
-              "cardAttachmentReparented": {
-                "fromCardId": 30,
-                "fromPlayerId": 2,
-                "toCardId": 40,
-                "toPlayerId": 1,
-              },
-            },
-            {
-              "gameMessageAppended": {
-                "message": "Bob gives Alice control over Gray Ogre.",
-                "playerId": 2,
-              },
-            },
-          ],
+          {
+            "changes": [
+              "games.1.players.1.zones.table.byId.40: ∅ → "#40 Gray Ogre x=6"",
+              "games.1.players.1.zones.table.cardCount: 1 → 2",
+              "games.1.players.1.zones.table.cardOwners.40: ∅ → 2",
+              "games.1.players.1.zones.table.order: [11] → [11,40]",
+              "games.1.players.2.arrows.4.arrowColor.a: 255 → ∅",
+              "games.1.players.2.arrows.4.arrowColor.b: 0 → ∅",
+              "games.1.players.2.arrows.4.arrowColor.g: 0 → ∅",
+              "games.1.players.2.arrows.4.arrowColor.r: 255 → ∅",
+              "games.1.players.2.arrows.4.id: 4 → ∅",
+              "games.1.players.2.arrows.4.startCardId: 30 → ∅",
+              "games.1.players.2.arrows.4.startPlayerId: 2 → ∅",
+              "games.1.players.2.arrows.4.startZone: "table" → ∅",
+              "games.1.players.2.arrows.4.targetCardId: 11 → ∅",
+              "games.1.players.2.arrows.4.targetPlayerId: 1 → ∅",
+              "games.1.players.2.arrows.4.targetZone: "table" → ∅",
+              "games.1.players.2.arrows: ∅ → {}",
+              "games.1.players.2.zones.table.byId.30: "#30 Gray Ogre x=0" → ∅",
+              "games.1.players.2.zones.table.byId: ∅ → {}",
+              "games.1.players.2.zones.table.cardCount: 1 → 0",
+              "games.1.players.2.zones.table.order: [30] → []",
+            ],
+            "log": [
+              "2: Bob gives Alice control over Gray Ogre.",
+            ],
+          },
         ],
         [
           "undo draw of a known card",
-          [
-            "cardMoved",
-            {
-              "cardMovedBetweenZones": {
-                "card": "#22 Forest x=0 y=0",
-                "fromCardId": 22,
-                "fromPlayerId": 1,
-                "fromZone": "hand",
-                "toPlayerId": 1,
-                "toZone": "deck",
-              },
-            },
-            {
-              "gameMessageAppended": {
-                "message": "Alice undoes their last draw (Forest).",
-                "playerId": 1,
-              },
-            },
-          ],
+          {
+            "changes": [
+              "games.1.players.1.zones.deck.byId.22: ∅ → "#22 Forest x=0"",
+              "games.1.players.1.zones.deck.byId: {} → ∅",
+              "games.1.players.1.zones.deck.cardCount: 30 → 31",
+              "games.1.players.1.zones.deck.order: [] → [22]",
+              "games.1.players.1.zones.hand.byId.22: "#22 Forest x=0" → ∅",
+              "games.1.players.1.zones.hand.cardCount: 2 → 1",
+              "games.1.players.1.zones.hand.order: [22,21] → [21]",
+            ],
+            "log": [
+              "1: Alice undoes their last draw (Forest).",
+            ],
+          },
         ],
         [
           "game state changed",
-          [
-            "gameStateChanged",
-            {
-              "gameInfoUpdated": {
-                "activePhase": 4,
-                "secondsElapsed": 90,
-              },
-            },
-          ],
+          {
+            "changes": [
+              "games.1.activePhase: 2 → 4",
+              "games.1.secondsElapsed: 0 → 90",
+              "games.1.secondsElapsedAt: ∅ → 1000",
+            ],
+            "log": [],
+          },
         ],
         [
           "tap one card",
-          [
-            "cardAttrChanged",
-            {
-              "cardFieldsUpdated": {
-                "cardId": 40,
-                "fields": {
-                  "tapped": true,
-                },
-                "playerId": 1,
-                "zoneName": "table",
-              },
-            },
-            {
-              "gameMessageAppended": {
-                "message": "Alice taps Gray Ogre.",
-                "playerId": 1,
-              },
-            },
-          ],
+          {
+            "changes": [
+              "games.1.players.1.zones.table.byId.40: "#40 Gray Ogre x=6" → "#40 Gray Ogre x=6 tapped"",
+            ],
+            "log": [
+              "1: Alice taps Gray Ogre.",
+            ],
+          },
         ],
         [
           "untap the zone (no card id)",
-          [
-            "cardAttrChanged",
-            {
-              "cardFieldsUpdatedBulk": {
-                "fields": {
-                  "tapped": false,
-                },
-                "playerId": 1,
-                "zoneName": "table",
-              },
-            },
-            {
-              "gameMessageAppended": {
-                "message": "Alice untaps their permanents.",
-                "playerId": 1,
-              },
-            },
-          ],
+          {
+            "changes": [
+              "games.1.players.1.zones.table.byId.40: "#40 Gray Ogre x=6 tapped" → "#40 Gray Ogre x=6"",
+            ],
+            "log": [
+              "1: Alice untaps their permanents.",
+            ],
+          },
         ],
         [
           "add a card counter",
-          [
-            "cardCounterChanged",
-            {
-              "cardFieldsUpdated": {
-                "cardId": 40,
-                "fields": {
-                  "counterList": [
-                    {
-                      "id": 1,
-                      "value": 2,
-                    },
-                  ],
-                },
-                "playerId": 1,
-                "zoneName": "table",
-              },
-            },
-            {
-              "gameMessageAppended": {
-                "message": "Alice places 2 counter(s) on Gray Ogre (now 2).",
-                "playerId": 1,
-              },
-            },
-          ],
+          {
+            "changes": [
+              "games.1.players.1.zones.table.byId.40: "#40 Gray Ogre x=6" → "#40 Gray Ogre counters=1:2 x=6"",
+            ],
+            "log": [
+              "1: Alice places 2 counter(s) on Gray Ogre (now 2).",
+            ],
+          },
         ],
         [
           "remove a card counter",
-          [
-            "cardCounterChanged",
-            {
-              "cardFieldsUpdated": {
-                "cardId": 40,
-                "fields": {
-                  "counterList": [],
-                },
-                "playerId": 1,
-                "zoneName": "table",
-              },
-            },
-            {
-              "gameMessageAppended": {
-                "message": "Alice removes 2 counter(s) from Gray Ogre (now 0).",
-                "playerId": 1,
-              },
-            },
-          ],
+          {
+            "changes": [
+              "games.1.players.1.zones.table.byId.40: "#40 Gray Ogre counters=1:2 x=6" → "#40 Gray Ogre x=6"",
+            ],
+            "log": [
+              "1: Alice removes 2 counter(s) from Gray Ogre (now 0).",
+            ],
+          },
         ],
         [
           "opponent reveals their hand to us",
-          [
-            "cardsRevealed",
-            {
-              "zoneViewRevealed": {
-                "cards": [
-                  "#5 Shock",
-                ],
-                "isReversed": false,
-                "playerId": 2,
-                "zoneName": "hand",
-              },
-            },
-            {
-              "incomingRevealShown": {
-                "cards": [
-                  "#5 Shock",
-                ],
-                "grantWriteAccess": false,
-                "sourceOwnerId": 2,
-                "zoneName": "hand",
-              },
-            },
-          ],
+          {
+            "changes": [
+              "games.1.players.2.zones.hand.byId.5: ∅ → "#5 Shock"",
+              "games.1.players.2.zones.hand.byId: {} → ∅",
+              "games.1.players.2.zones.hand.order: [] → [5]",
+              "games.1.players.2.zones.hand.revealedCards: ∅ → ["#0 Shock"]",
+              "games.1.players.2.zones.hand.revealedIsReversed: ∅ → false",
+              "incomingReveal.cards: ∅ → ["#5 Shock"]",
+              "incomingReveal.grantWriteAccess: ∅ → false",
+              "incomingReveal.sourceOwnerId: ∅ → 2",
+              "incomingReveal.zoneName: ∅ → "hand"",
+              "incomingReveal: null → ∅",
+            ],
+            "log": [],
+          },
         ],
         [
           "attach",
-          [
-            "cardAttached",
-            {
-              "cardFieldsUpdated": {
-                "cardId": 11,
-                "fields": {
-                  "attachCardId": 40,
-                  "attachPlayerId": 1,
-                  "attachZone": "table",
-                },
-                "playerId": 1,
-                "zoneName": "table",
-              },
-            },
-            {
-              "gameMessageAppended": {
-                "message": "Alice attaches Bonesplitter to Alice's Gray Ogre.",
-                "playerId": 1,
-              },
-            },
-          ],
+          {
+            "changes": [
+              "games.1.players.1.zones.table.byId.11: "#11 Bonesplitter x=3 on=1/table/10" → "#11 Bonesplitter x=3 on=1/table/40"",
+            ],
+            "log": [
+              "1: Alice attaches Bonesplitter to Alice's Gray Ogre.",
+            ],
+          },
         ],
         [
           "unattach",
-          [
-            "cardAttached",
-            {
-              "cardFieldsUpdated": {
-                "cardId": 11,
-                "fields": {
-                  "attachCardId": -1,
-                  "attachPlayerId": -1,
-                  "attachZone": "",
-                },
-                "playerId": 1,
-                "zoneName": "table",
-              },
-            },
-            {
-              "gameMessageAppended": {
-                "message": "Alice unattaches Bonesplitter.",
-                "playerId": 1,
-              },
-            },
-          ],
+          {
+            "changes": [
+              "games.1.players.1.zones.table.byId.11: "#11 Bonesplitter x=3 on=1/table/40" → "#11 Bonesplitter x=3"",
+            ],
+            "log": [
+              "1: Alice unattaches Bonesplitter.",
+            ],
+          },
         ],
         [
           "own draw",
-          [
-            "cardsDrawn",
-            {
-              "zoneCardCountAdjusted": {
-                "delta": -2,
-                "playerId": 1,
-                "zoneName": "deck",
-              },
-            },
-            {
-              "topRevealedCardCleared": {
-                "playerId": 1,
-                "zoneName": "deck",
-              },
-            },
-            {
-              "zoneViewTopRemoved": {
-                "count": 2,
-                "playerId": 1,
-                "zoneName": "deck",
-              },
-            },
-            {
-              "cardInsertedIntoZone": {
-                "card": "#50 Swamp",
-                "playerId": 1,
-                "zoneName": "hand",
-              },
-            },
-            {
-              "cardInsertedIntoZone": {
-                "card": "#51 Plains",
-                "playerId": 1,
-                "zoneName": "hand",
-              },
-            },
-            {
-              "drawBeaconBumped": {
-                "count": 2,
-                "playerId": 1,
-              },
-            },
-            {
-              "gameMessageAppended": {
-                "message": "Alice draws 2 cards.",
-                "playerId": 1,
-              },
-            },
-          ],
+          {
+            "changes": [
+              "games.1.players.1.drawSeq: 0 → 1",
+              "games.1.players.1.lastDrawCount: 0 → 2",
+              "games.1.players.1.zones.deck.cardCount: 31 → 29",
+              "games.1.players.1.zones.hand.byId.50: ∅ → "#50 Swamp"",
+              "games.1.players.1.zones.hand.byId.51: ∅ → "#51 Plains"",
+              "games.1.players.1.zones.hand.cardCount: 1 → 3",
+              "games.1.players.1.zones.hand.order: [21] → [21,50,51]",
+            ],
+            "log": [
+              "1: Alice draws 2 cards.",
+            ],
+          },
         ],
         [
           "opponent draw",
-          [
-            "cardsDrawn",
-            {
-              "zoneCardCountAdjusted": {
-                "delta": -1,
-                "playerId": 2,
-                "zoneName": "deck",
-              },
-            },
-            {
-              "topRevealedCardCleared": {
-                "playerId": 2,
-                "zoneName": "deck",
-              },
-            },
-            {
-              "zoneViewTopRemoved": {
-                "count": 1,
-                "playerId": 2,
-                "zoneName": "deck",
-              },
-            },
-            {
-              "zoneCardCountAdjusted": {
-                "delta": 1,
-                "playerId": 2,
-                "zoneName": "hand",
-              },
-            },
-            {
-              "drawBeaconBumped": {
-                "count": 1,
-                "playerId": 2,
-              },
-            },
-            {
-              "gameMessageAppended": {
-                "message": "Bob draws 1 card.",
-                "playerId": 2,
-              },
-            },
-          ],
+          {
+            "changes": [
+              "games.1.players.2.drawSeq: 0 → 1",
+              "games.1.players.2.lastDrawCount: 0 → 1",
+              "games.1.players.2.zones.deck.cardCount: 41 → 40",
+              "games.1.players.2.zones.hand.cardCount: 6 → 7",
+            ],
+            "log": [
+              "2: Bob draws 1 card.",
+            ],
+          },
         ],
         [
           "player concedes",
-          [
-            "playerPropertiesChanged",
-            {
-              "playerPropertiesUpdated": {
-                "playerId": 2,
-                "properties": {
-                  "completedDungeons": [],
-                  "conceded": true,
-                  "deckHash": "",
-                  "judge": false,
-                  "pingSeconds": 0,
-                  "playerId": 2,
-                  "readyStart": false,
-                  "sideboardLocked": false,
-                  "spectator": false,
-                },
-              },
-            },
-            {
-              "gameMessageAppended": {
-                "message": "Bob has conceded the game.",
-                "playerId": 2,
-              },
-            },
-          ],
+          {
+            "changes": [
+              "games.1.players.2.properties.conceded: false → true",
+            ],
+            "log": [
+              "2: Bob has conceded the game.",
+            ],
+          },
         ],
         [
           "token created",
-          [
-            "tokenCreated",
-            {
-              "cardInsertedIntoZone": {
-                "card": "#60 Soldier x=9 y=0 color=w pt=1/1",
-                "playerId": 1,
-                "zoneName": "table",
-              },
-            },
-            {
-              "gameMessageAppended": {
-                "message": "Alice creates token: Soldier (1/1).",
-                "playerId": 1,
-              },
-            },
-          ],
+          {
+            "changes": [
+              "games.1.players.1.zones.table.byId.60: ∅ → "#60 Soldier x=9 color=w pt=1/1"",
+              "games.1.players.1.zones.table.cardCount: 2 → 3",
+              "games.1.players.1.zones.table.order: [11,40] → [11,40,60]",
+            ],
+            "log": [
+              "1: Alice creates token: Soldier (1/1).",
+            ],
+          },
         ],
         [
           "card destroyed",
-          [
-            "cardDestroyed",
-            {
-              "cardRemovedFromZone": {
-                "cardId": 60,
-                "playerId": 1,
-                "zoneName": "table",
-              },
-            },
-            {
-              "gameMessageAppended": {
-                "message": "Alice destroys Soldier.",
-                "playerId": 1,
-              },
-            },
-          ],
+          {
+            "changes": [
+              "games.1.players.1.zones.table.byId.60: "#60 Soldier x=9 color=w pt=1/1" → ∅",
+              "games.1.players.1.zones.table.cardCount: 3 → 2",
+              "games.1.players.1.zones.table.order: [11,40,60] → [11,40]",
+            ],
+            "log": [
+              "1: Alice destroys Soldier.",
+            ],
+          },
         ],
         [
           "card flipped face down",
-          [
-            "cardFlipped",
-            {
-              "gameMessageAppended": {
-                "message": "Alice turns Gray Ogre face-down.",
-                "playerId": 1,
-              },
-            },
-          ],
+          {
+            "changes": [
+              "games.1.players.1.zones.table.byId.40: "#40 Gray Ogre x=6" → "#40 Gray Ogre x=6 faceDown"",
+            ],
+            "log": [
+              "1: Alice turns Gray Ogre face-down.",
+            ],
+          },
         ],
         [
           "life counter set",
-          [
-            "counterSet",
-            {
-              "gameMessageAppended": {
-                "message": "Alice sets counter Life to 17 (-3).",
-                "playerId": 1,
-              },
-            },
-          ],
+          {
+            "changes": [
+              "games.1.players.1.counters.1.count: 20 → 17",
+            ],
+            "log": [
+              "1: Alice sets counter Life to 17 (-3).",
+            ],
+          },
         ],
         [
           "arrow created",
-          [
-            "arrowCreated",
-            {
-              "gameMessageAppended": {
-                "message": "Alice points from their Gray Ogre to Bob.",
-                "playerId": 1,
-              },
-            },
-          ],
+          {
+            "changes": [
+              "games.1.players.1.arrows.3.id: ∅ → 3",
+              "games.1.players.1.arrows.3.startCardId: ∅ → 40",
+              "games.1.players.1.arrows.3.startPlayerId: ∅ → 1",
+              "games.1.players.1.arrows.3.startZone: ∅ → "table"",
+              "games.1.players.1.arrows.3.targetCardId: ∅ → -1",
+              "games.1.players.1.arrows.3.targetPlayerId: ∅ → 2",
+              "games.1.players.1.arrows.3.targetZone: ∅ → """,
+              "games.1.players.1.arrows: {} → ∅",
+            ],
+            "log": [
+              "1: Alice points from their Gray Ogre to Bob.",
+            ],
+          },
         ],
         [
           "active player set",
-          [
-            "activePlayerSet",
-            {
-              "gameMessageAppended": {
-                "message": "Bob's turn.",
-                "playerId": 2,
-              },
-            },
-          ],
+          {
+            "changes": [
+              "games.1.activePlayerId: 1 → 2",
+            ],
+            "log": [
+              "2: Bob's turn.",
+            ],
+          },
         ],
         [
           "active phase set",
-          [
-            "activePhaseSet",
-            {
-              "gameMessageAppended": {
-                "message": "It is now the declare attackers step.",
-                "playerId": -1,
-              },
-            },
-          ],
+          {
+            "changes": [
+              "games.1.activePhase: 4 → 5",
+              "games.1.phaseTrail: ∅ → [{"seq":1,"phase":5}]",
+              "games.1.phaseTrailSeq: ∅ → 1",
+            ],
+            "log": [
+              "-1: It is now the declare attackers step.",
+            ],
+          },
         ],
         [
           "turn reversed",
-          [
-            "turnReversed",
-            {
-              "gameMessageAppended": {
-                "message": "Bob reversed turn order, now it's reversed.",
-                "playerId": 2,
-              },
-            },
-          ],
+          {
+            "changes": [
+              "games.1.reversed: false → true",
+            ],
+            "log": [
+              "2: Bob reversed turn order, now it's reversed.",
+            ],
+          },
         ],
         [
           "spectator joins",
-          [
-            "playerJoined",
-            {
-              "gameMessageAppended": {
-                "message": "Carol has joined the game.",
-                "playerId": 3,
-              },
-            },
-          ],
+          {
+            "changes": [
+              "games.1.players.3.arrows: ∅ → {}",
+              "games.1.players.3.counters: ∅ → {}",
+              "games.1.players.3.deckList: ∅ → """,
+              "games.1.players.3.drawSeq: ∅ → 0",
+              "games.1.players.3.lastDrawCount: ∅ → 0",
+              "games.1.players.3.properties.completedDungeons: ∅ → []",
+              "games.1.players.3.properties.conceded: ∅ → false",
+              "games.1.players.3.properties.deckHash: ∅ → """,
+              "games.1.players.3.properties.judge: ∅ → false",
+              "games.1.players.3.properties.pingSeconds: ∅ → 0",
+              "games.1.players.3.properties.playerId: ∅ → 3",
+              "games.1.players.3.properties.readyStart: ∅ → false",
+              "games.1.players.3.properties.sideboardLocked: ∅ → false",
+              "games.1.players.3.properties.spectator: ∅ → true",
+              "games.1.players.3.properties.userInfo.name: ∅ → "Carol"",
+              "games.1.players.3.zones: ∅ → {}",
+              "games.1.seatOrder: [1,2] → [1,2,3]",
+              "pings.1.3: ∅ → 0",
+            ],
+            "log": [
+              "3: Carol has joined the game.",
+            ],
+          },
         ],
         [
           "spectator leaves",
-          [
-            "playerLeft",
-            {
-              "gameMessageAppended": {
-                "message": "Carol has left the game (reason unknown).",
-                "playerId": 3,
-              },
-            },
-          ],
+          {
+            "changes": [
+              "games.1.players.3.arrows: {} → ∅",
+              "games.1.players.3.counters: {} → ∅",
+              "games.1.players.3.deckList: "" → ∅",
+              "games.1.players.3.drawSeq: 0 → ∅",
+              "games.1.players.3.lastDrawCount: 0 → ∅",
+              "games.1.players.3.properties.completedDungeons: [] → ∅",
+              "games.1.players.3.properties.conceded: false → ∅",
+              "games.1.players.3.properties.deckHash: "" → ∅",
+              "games.1.players.3.properties.judge: false → ∅",
+              "games.1.players.3.properties.pingSeconds: 0 → ∅",
+              "games.1.players.3.properties.playerId: 3 → ∅",
+              "games.1.players.3.properties.readyStart: false → ∅",
+              "games.1.players.3.properties.sideboardLocked: false → ∅",
+              "games.1.players.3.properties.spectator: true → ∅",
+              "games.1.players.3.properties.userInfo.name: "Carol" → ∅",
+              "games.1.players.3.zones: {} → ∅",
+              "games.1.seatOrder: [1,2,3] → [1,2]",
+              "pings.1.3: 0 → ∅",
+            ],
+            "log": [
+              "3: Carol has left the game (reason unknown).",
+            ],
+          },
         ],
       ]
     `);
@@ -1005,9 +907,9 @@ describe('game listeners: branch recordings', () => {
 
   describe('cardMoved', () => {
     afterEach(() => {
-      consumeOptimistic(moveOpKey(ALICE, 10));
-      consumeOptimistic(moveOpKey(ALICE, 20));
-      consumeOptimistic(moveOpKey(ALICE, 21));
+      consumeOptimistic(moveOpKey(1, ALICE, 10));
+      consumeOptimistic(moveOpKey(1, ALICE, 20));
+      consumeOptimistic(moveOpKey(1, ALICE, 21));
     });
 
     it('migrates an optimistic cross-player move to the server id, keeping client-only fields', () => {
@@ -1018,7 +920,7 @@ describe('game listeners: branch recordings', () => {
         makeCard({ id: 30, name: 'Gray Ogre', x: 0 }),
         makeCard({ ...bears, x: 3, annotation: 'Owner: Alice' }),
       ]);
-      beginOptimistic(moveOpKey(ALICE, 10), () => {});
+      beginOptimistic(moveOpKey(1, ALICE, 10), () => {});
       const { play, games } = makeRecordingStore(state);
 
       const recorded = play(Actions.cardMoved({
@@ -1029,53 +931,41 @@ describe('game listeners: branch recordings', () => {
       }));
 
       expect(recorded).toMatchInlineSnapshot(`
-        [
-          "cardMoved",
-          {
-            "cardRemovedFromZone": {
-              "cardId": 10,
-              "playerId": 2,
-              "zoneName": "table",
-            },
-          },
-          {
-            "cardInsertedIntoZone": {
-              "card": "#70 Grizzly Bears x=4 y=0 annotation=Owner: Alice",
-              "playerId": 2,
-              "zoneName": "table",
-            },
-          },
-          {
-            "arrowDeleted": {
-              "data": {
-                "arrowId": 1,
-              },
-              "playerId": 1,
-            },
-          },
-          {
-            "arrowDeleted": {
-              "data": {
-                "arrowId": 2,
-              },
-              "playerId": 2,
-            },
-          },
-          {
-            "cardAttachmentReparented": {
-              "fromCardId": 10,
-              "fromPlayerId": 1,
-              "toCardId": 70,
-              "toPlayerId": 2,
-            },
-          },
-          {
-            "gameMessageAppended": {
-              "message": "Alice gives Bob control over a card.",
-              "playerId": 1,
-            },
-          },
-        ]
+        {
+          "changes": [
+            "games.1.players.1.arrows.1.arrowColor.a: 255 → ∅",
+            "games.1.players.1.arrows.1.arrowColor.b: 0 → ∅",
+            "games.1.players.1.arrows.1.arrowColor.g: 0 → ∅",
+            "games.1.players.1.arrows.1.arrowColor.r: 255 → ∅",
+            "games.1.players.1.arrows.1.id: 1 → ∅",
+            "games.1.players.1.arrows.1.startCardId: 10 → ∅",
+            "games.1.players.1.arrows.1.startPlayerId: 1 → ∅",
+            "games.1.players.1.arrows.1.startZone: "table" → ∅",
+            "games.1.players.1.arrows.1.targetCardId: 30 → ∅",
+            "games.1.players.1.arrows.1.targetPlayerId: 2 → ∅",
+            "games.1.players.1.arrows.1.targetZone: "table" → ∅",
+            "games.1.players.1.arrows: ∅ → {}",
+            "games.1.players.2.arrows.2.arrowColor.a: 255 → ∅",
+            "games.1.players.2.arrows.2.arrowColor.b: 0 → ∅",
+            "games.1.players.2.arrows.2.arrowColor.g: 0 → ∅",
+            "games.1.players.2.arrows.2.arrowColor.r: 255 → ∅",
+            "games.1.players.2.arrows.2.id: 2 → ∅",
+            "games.1.players.2.arrows.2.startCardId: 30 → ∅",
+            "games.1.players.2.arrows.2.startPlayerId: 2 → ∅",
+            "games.1.players.2.arrows.2.startZone: "table" → ∅",
+            "games.1.players.2.arrows.2.targetCardId: 10 → ∅",
+            "games.1.players.2.arrows.2.targetPlayerId: 1 → ∅",
+            "games.1.players.2.arrows.2.targetZone: "table" → ∅",
+            "games.1.players.2.arrows: ∅ → {}",
+            "games.1.players.2.zones.table.byId.10: "#10 Grizzly Bears x=3 annotation=Owner: Alice" → ∅",
+            "games.1.players.2.zones.table.byId.70: ∅ → "#70 Grizzly Bears x=4 annotation=Owner: Alice"",
+            "games.1.players.2.zones.table.cardOwners.70: ∅ → 1",
+            "games.1.players.2.zones.table.order: [30,10] → [30,70]",
+          ],
+          "log": [
+            "1: Alice gives Bob control over a card.",
+          ],
+        }
       `);
       const migrated = games().games[1].players[BOB].zones.table.byId[70];
       expect(migrated.annotation).toBe('Owner: Alice');
@@ -1089,61 +979,40 @@ describe('game listeners: branch recordings', () => {
         makeCard({ id: 10, name: 'Grizzly Bears', x: 0 }),
         makeCard({ id: 20, name: 'Lightning Bolt', x: 0 }),
       ]);
-      beginOptimistic(moveOpKey(ALICE, 20), () => {});
+      beginOptimistic(moveOpKey(1, ALICE, 20), () => {});
       const { play } = makeRecordingStore(state);
 
       expect(play(Actions.cardMoved({
         gameId: 1, playerId: ALICE,
         data: move({ cardId: 20, startZone: 'hand', targetZone: 'table', x: 1 }),
       }))).toMatchInlineSnapshot(`
-        [
-          "cardMoved",
-          {
-            "cardFieldsUpdated": {
-              "cardId": 20,
-              "fields": {
-                "faceDown": false,
-                "freeX": -1,
-                "freeY": -1,
-                "x": 1,
-                "y": 0,
-              },
-              "playerId": 1,
-              "zoneName": "table",
-            },
-          },
-          {
-            "gameMessageAppended": {
-              "message": "Alice puts a card into play from their hand.",
-              "playerId": 1,
-            },
-          },
-        ]
+        {
+          "changes": [
+            "games.1.players.1.zones.table.byId.20: "#20 Lightning Bolt x=0" → "#20 Lightning Bolt x=1"",
+          ],
+          "log": [
+            "1: Alice puts a card into play from their hand.",
+          ],
+        }
       `);
     });
 
     it('consumes the optimistic marker of a same-zone reorder and still re-applies it', () => {
-      beginOptimistic(moveOpKey(ALICE, 21), () => {});
+      beginOptimistic(moveOpKey(1, ALICE, 21), () => {});
       const { play } = makeRecordingStore(scriptedState());
 
       expect(play(Actions.cardMoved({
         gameId: 1, playerId: ALICE,
         data: move({ cardId: 21, startZone: 'hand', targetZone: 'hand', x: 0 }),
       }))).toMatchInlineSnapshot(`
-        [
-          "cardMoved",
-          {
-            "cardMovedInSameZone": {
-              "card": "#21 Island x=0 y=0",
-              "cardId": 21,
-              "playerId": 1,
-              "toIndex": 0,
-              "zoneName": "hand",
-            },
-          },
-        ]
+        {
+          "changes": [
+            "games.1.players.1.zones.hand.order: [20,21,22] → [21,20,22]",
+          ],
+          "log": [],
+        }
       `);
-      expect(consumeOptimistic(moveOpKey(ALICE, 21))).toBe(false);
+      expect(consumeOptimistic(moveOpKey(1, ALICE, 21))).toBe(false);
     });
 
     it.each([ZoneName.HAND, ZoneName.STACK, ZoneName.GRAVE, ZoneName.EXILE])('reorders %s in place', (zoneName) => {
@@ -1152,7 +1021,7 @@ describe('game listeners: branch recordings', () => {
         makeCard({ id: 20, name: 'Lightning Bolt' }),
         makeCard({ id: 21, name: 'Island' }),
       ]);
-      beginOptimistic(moveOpKey(ALICE, 21), () => {});
+      beginOptimistic(moveOpKey(1, ALICE, 21), () => {});
       const { play, games } = makeRecordingStore(state);
 
       const recorded = play(Actions.cardMoved({
@@ -1160,11 +1029,8 @@ describe('game listeners: branch recordings', () => {
         data: move({ cardId: 21, startZone: zoneName, targetZone: zoneName, x: 0 }),
       }));
 
-      expect(recorded[1]).toEqual({
-        cardMovedInSameZone: { card: '#21 Island x=0 y=0', cardId: 21, playerId: ALICE, toIndex: 0, zoneName },
-      });
-      expect(recorded).not.toContainEqual(expect.objectContaining({ cardMovedBetweenZones: expect.anything() }));
-      expect(consumeOptimistic(moveOpKey(ALICE, 21))).toBe(false);
+      expect(recorded.changes).toContain(`games.1.players.1.zones.${zoneName}.order: [20,21] → [21,20]`);
+      expect(consumeOptimistic(moveOpKey(1, ALICE, 21))).toBe(false);
       expect(games().games[1].players[ALICE].zones[zoneName].order).toEqual([21, 20]);
     });
 
@@ -1175,29 +1041,15 @@ describe('game listeners: branch recordings', () => {
         gameId: 1, playerId: BOB, isUndoDraw: true,
         data: move({ startPlayerId: BOB, startZone: 'hand', targetPlayerId: BOB, targetZone: 'deck' }),
       }))).toMatchInlineSnapshot(`
-        [
-          "cardMoved",
-          {
-            "zoneCardCountAdjusted": {
-              "delta": -1,
-              "playerId": 2,
-              "zoneName": "hand",
-            },
-          },
-          {
-            "zoneCardCountAdjusted": {
-              "delta": 1,
-              "playerId": 2,
-              "zoneName": "deck",
-            },
-          },
-          {
-            "gameMessageAppended": {
-              "message": "Bob undoes their last draw.",
-              "playerId": 2,
-            },
-          },
-        ]
+        {
+          "changes": [
+            "games.1.players.2.zones.deck.cardCount: 40 → 41",
+            "games.1.players.2.zones.hand.cardCount: 7 → 6",
+          ],
+          "log": [
+            "2: Bob undoes their last draw.",
+          ],
+        }
       `);
     });
 
@@ -1213,17 +1065,10 @@ describe('game listeners: branch recordings', () => {
         gameId: 1, playerId: ALICE,
         data: move({ startZone: 'deck', targetZone: 'deck', position: 5, x: 0 }),
       }))).toMatchInlineSnapshot(`
-        [
-          "cardMoved",
-          {
-            "zoneViewCardReordered": {
-              "fromPosition": 5,
-              "playerId": 1,
-              "toPosition": 0,
-              "zoneName": "deck",
-            },
-          },
-        ]
+        {
+          "changes": [],
+          "log": [],
+        }
       `);
     });
 
@@ -1239,92 +1084,51 @@ describe('game listeners: branch recordings', () => {
         gameId: 1, playerId: ALICE,
         data: move({ cardId: 100, cardName: 'Opt', startZone: 'deck', position: 0, targetZone: 'hand', x: -1 }),
       }))).toMatchInlineSnapshot(`
-        [
-          "cardMoved",
-          {
-            "cardMovedBetweenZones": {
-              "card": "#100 Opt x=-1 y=0",
-              "fromCardId": 100,
-              "fromPlayerId": 1,
-              "fromZone": "deck",
-              "toPlayerId": 1,
-              "toZone": "hand",
-            },
-          },
-          {
-            "zoneViewCardRemoved": {
-              "playerId": 1,
-              "position": 0,
-              "zoneName": "deck",
-            },
-          },
-          {
-            "topRevealedCardCleared": {
-              "playerId": 1,
-              "zoneName": "deck",
-            },
-          },
-          {
-            "gameMessageAppended": {
-              "message": "Alice moves Opt from the top of their library to their hand.",
-              "playerId": 1,
-            },
-          },
-        ]
+        {
+          "changes": [
+            "games.1.players.1.zones.deck.cardCount: 30 → 29",
+            "games.1.players.1.zones.deck.revealedCards: ["#100 Opt x=0","#101 Ponder x=0"] → ["#0 Ponder x=0"]",
+            "games.1.players.1.zones.hand.byId.100: ∅ → "#100 Opt x=-1"",
+            "games.1.players.1.zones.hand.cardCount: 3 → 4",
+            "games.1.players.1.zones.hand.order: [20,21,22] → [20,21,22,100]",
+          ],
+          "log": [
+            "1: Alice moves Opt from the top of their library to their hand.",
+          ],
+        }
       `);
       expect(play(Actions.cardMoved({
         gameId: 1, playerId: ALICE,
         data: move({ cardId: 21, startZone: 'hand', targetZone: 'deck', x: 1 }),
       }))).toMatchInlineSnapshot(`
-        [
-          "cardMoved",
-          {
-            "cardMovedBetweenZones": {
-              "card": "#21 Island x=1 y=0",
-              "fromCardId": 21,
-              "fromPlayerId": 1,
-              "fromZone": "hand",
-              "toPlayerId": 1,
-              "toZone": "deck",
-            },
-          },
-          {
-            "zoneViewCardInserted": {
-              "card": "#21 Island x=1 y=0",
-              "playerId": 1,
-              "position": 1,
-              "zoneName": "deck",
-            },
-          },
-          {
-            "gameMessageAppended": {
-              "message": "Alice puts Island from their hand into their library 2 cards from the top.",
-              "playerId": 1,
-            },
-          },
-        ]
+        {
+          "changes": [
+            "games.1.players.1.zones.deck.byId.21: ∅ → "#21 Island x=1"",
+            "games.1.players.1.zones.deck.byId: {} → ∅",
+            "games.1.players.1.zones.deck.cardCount: 29 → 30",
+            "games.1.players.1.zones.deck.order: [] → [21]",
+            "games.1.players.1.zones.deck.revealedCards: ["#0 Ponder x=0"] → ["#0 Ponder x=0","#1 Island x=1"]",
+            "games.1.players.1.zones.hand.byId.21: "#21 Island x=0" → ∅",
+            "games.1.players.1.zones.hand.cardCount: 4 → 3",
+            "games.1.players.1.zones.hand.order: [20,21,22,100] → [20,22,100]",
+          ],
+          "log": [
+            "1: Alice puts Island from their hand into their library 2 cards from the top.",
+          ],
+        }
       `);
       expect(play(Actions.cardMoved({
         gameId: 1, playerId: ALICE,
         data: move({ cardId: 101, startZone: 'deck', position: 1, targetZone: 'deck', x: 0 }),
       }))).toMatchInlineSnapshot(`
-        [
-          "cardMoved",
-          {
-            "zoneViewCardReordered": {
-              "fromPosition": 1,
-              "playerId": 1,
-              "toPosition": 0,
-              "zoneName": "deck",
-            },
-          },
-          {
-            "gameMessageAppended": {
-              "message": "Alice puts a card from their library on top of their library.",
-              "playerId": 1,
-            },
-          },
-        ]
+        {
+          "changes": [
+            "games.1.players.1.zones.deck.revealedCards: ["#0 Ponder x=0","#1 Island x=1"] → ["#0 Island x=1","#1 Ponder x=0"]",
+          ],
+          "log": [
+            "1: Alice puts a card from their library on top of their library.",
+          ],
+        }
       `);
     });
 
@@ -1335,9 +1139,10 @@ describe('game listeners: branch recordings', () => {
         gameId: 1, playerId: BOB,
         data: move({ cardId: 30, startPlayerId: BOB, startZone: 'table', targetPlayerId: BOB, targetZone: 'exile' }),
       }))).toMatchInlineSnapshot(`
-        [
-          "cardMoved",
-        ]
+        {
+          "changes": [],
+          "log": [],
+        }
       `);
     });
   });
@@ -1351,10 +1156,7 @@ describe('game listeners: branch recordings', () => {
         data: move({ cardId: 21, startZone: 'hand', targetZone: 'deck', x: 0 }),
       }));
 
-      expect(recorded).toContainEqual({
-        cardMovedBetweenZones: expect.objectContaining({ fromCardId: 21, fromZone: 'hand', toZone: 'deck' }),
-      });
-      expect(recorded).not.toContainEqual(expect.objectContaining({ gameMessageAppended: expect.anything() }));
+      expect(recorded.log).toEqual([]);
       expect(games().games[1].players[ALICE].zones.hand.order).not.toContain(21);
       expect(games().games[1].players[ALICE].zones.deck.byId[21]).toBeDefined();
 
@@ -1362,31 +1164,30 @@ describe('game listeners: branch recordings', () => {
       expect(plain.play(Actions.cardMoved({
         gameId: 1, playerId: ALICE,
         data: move({ cardId: 21, startZone: 'hand', targetZone: 'deck', x: 0 }),
-      }))).toContainEqual({
-        gameMessageAppended: { message: 'Alice puts Island from their hand on top of their library.', playerId: ALICE },
-      });
+      })).log).toEqual(['1: Alice puts Island from their hand on top of their library.']);
     });
 
     it('logs one mulligan line for a mulligan draw of 7 and still grows the hand', () => {
       const { play, games } = makeRecordingStore(scriptedState());
       const handCountBefore = games().games[1].players[ALICE].zones.hand.cardCount;
+      const messagesBefore = games().games[1].messages.length;
 
-      const recorded = play(Actions.cardsDrawn({
+      play(Actions.cardsDrawn({
         gameId: 1, playerId: ALICE, isMulligan: true,
         data: create(Event_DrawCardsSchema, { number: 7, cards: [] }),
       }));
-
-      expect(recorded).toContainEqual({ drawBeaconBumped: { count: 7, playerId: ALICE } });
-      expect(recorded.filter((r) => typeof r === 'object' && r !== null && 'gameMessageAppended' in r)).toEqual([
-        { gameMessageAppended: { message: 'Alice shuffles their deck and draws a new hand of 7 cards.', playerId: ALICE } },
+      expect(games().games[1].messages.slice(messagesBefore).map((m) => m.message)).toEqual([
+        'Alice shuffles their deck and draws a new hand of 7 cards.',
       ]);
+      expect(games().games[1].players[ALICE].drawSeq).toBe(1);
       expect(games().games[1].players[ALICE].zones.hand.cardCount).toBe(handCountBefore + 7);
 
       const plain = makeRecordingStore(scriptedState());
-      expect(plain.play(Actions.cardsDrawn({
+      plain.play(Actions.cardsDrawn({
         gameId: 1, playerId: ALICE,
         data: create(Event_DrawCardsSchema, { number: 7, cards: [] }),
-      }))).toContainEqual({ gameMessageAppended: { message: 'Alice draws 7 cards.', playerId: ALICE } });
+      }));
+      expect(plain.games().games[1].messages.slice(messagesBefore).map((m) => m.message)).toEqual(['Alice draws 7 cards.']);
     });
 
     it('logs nothing for a mulligan shuffle but still clears the known deck', () => {
@@ -1424,53 +1225,147 @@ describe('game listeners: branch recordings', () => {
       game(state).players[ALICE].zones.deck = makeZoneEntry({
         name: 'deck', type: 2, cardCount: 30, revealedCards: [makeCard({ id: 100, name: 'Opt' })],
       });
-      const { play, games } = makeRecordingStore(state);
-
-      const recorded = play(Actions.gameStateChanged({
-        gameId: 1,
-        data: create(Event_GameStateChangedSchema, {
-          gameStarted: true,
-          activePlayerId: BOB,
-          playerList: [
-            create(ServerInfo_PlayerSchema, {
-              properties: makePlayerProperties({ playerId: BOB }),
-              zoneList: [create(ServerInfo_ZoneSchema, { name: 'deck', type: 2, cardCount: 40 })],
-            }),
-            create(ServerInfo_PlayerSchema, {
-              properties: makePlayerProperties({ playerId: ALICE }),
-              zoneList: [create(ServerInfo_ZoneSchema, { name: 'deck', type: 2, cardCount: 30 })],
-            }),
-          ],
-        }),
+      const { play, games, notifications } = makeRecordingStore(state);
+      // Frozen: carrying the stored name forward must not write it into the event's own properties.
+      const data = deepFreeze(create(Event_GameStateChangedSchema, {
+        gameStarted: true,
+        activePlayerId: BOB,
+        playerList: [
+          create(ServerInfo_PlayerSchema, {
+            properties: makePlayerProperties({ playerId: BOB }),
+            zoneList: [create(ServerInfo_ZoneSchema, { name: 'deck', type: 2, cardCount: 40 })],
+          }),
+          create(ServerInfo_PlayerSchema, {
+            properties: makePlayerProperties({ playerId: ALICE }),
+            zoneList: [create(ServerInfo_ZoneSchema, { name: 'deck', type: 2, cardCount: 30 })],
+          }),
+        ],
       }));
 
-      expect(recorded.map((entry) => (typeof entry === 'string' ? entry : Object.keys(entry)[0]))).toEqual([
-        'gameStateChanged', 'gamePlayersReplaced', 'gameInfoUpdated', 'gameMessageAppended',
-      ]);
-      expect(recorded.slice(2)).toMatchInlineSnapshot(`
-        [
-          {
-            "gameInfoUpdated": {
-              "activePlayerId": 2,
-              "combat": null,
-              "commanderParty": null,
-              "effects": [],
-              "gameStarted": true,
-              "lastResolve": null,
-              "pendingPrompt": null,
-              "phaseStops": 0,
-              "resolveHistory": [],
-              "stackOrder": [],
-            },
-          },
-          {
-            "gameMessageAppended": {
-              "message": "The game has started.",
-              "playerId": -1,
-            },
-          },
-        ]
+      const recorded = play(Actions.gameStateChanged({ gameId: 1, data }));
+
+      expect(recorded).toMatchInlineSnapshot(`
+        {
+          "changes": [
+            "games.1.activePlayerId: 1 → 2",
+            "games.1.players.1.arrows.1.arrowColor.a: 255 → ∅",
+            "games.1.players.1.arrows.1.arrowColor.b: 0 → ∅",
+            "games.1.players.1.arrows.1.arrowColor.g: 0 → ∅",
+            "games.1.players.1.arrows.1.arrowColor.r: 255 → ∅",
+            "games.1.players.1.arrows.1.id: 1 → ∅",
+            "games.1.players.1.arrows.1.startCardId: 10 → ∅",
+            "games.1.players.1.arrows.1.startPlayerId: 1 → ∅",
+            "games.1.players.1.arrows.1.startZone: "table" → ∅",
+            "games.1.players.1.arrows.1.targetCardId: 30 → ∅",
+            "games.1.players.1.arrows.1.targetPlayerId: 2 → ∅",
+            "games.1.players.1.arrows.1.targetZone: "table" → ∅",
+            "games.1.players.1.arrows: ∅ → {}",
+            "games.1.players.1.counters.1.count: 20 → ∅",
+            "games.1.players.1.counters.1.counterColor.a: 255 → ∅",
+            "games.1.players.1.counters.1.counterColor.b: 0 → ∅",
+            "games.1.players.1.counters.1.counterColor.g: 0 → ∅",
+            "games.1.players.1.counters.1.counterColor.r: 0 → ∅",
+            "games.1.players.1.counters.1.id: 1 → ∅",
+            "games.1.players.1.counters.1.name: "Life" → ∅",
+            "games.1.players.1.counters.1.radius: 1 → ∅",
+            "games.1.players.1.counters: ∅ → {}",
+            "games.1.players.1.zones.exile.alwaysLookAtTopCard: false → ∅",
+            "games.1.players.1.zones.exile.alwaysRevealTopCard: false → ∅",
+            "games.1.players.1.zones.exile.byId: {} → ∅",
+            "games.1.players.1.zones.exile.cardCount: 0 → ∅",
+            "games.1.players.1.zones.exile.name: "exile" → ∅",
+            "games.1.players.1.zones.exile.order: [] → ∅",
+            "games.1.players.1.zones.exile.type: 1 → ∅",
+            "games.1.players.1.zones.exile.withCoords: false → ∅",
+            "games.1.players.1.zones.grave.alwaysLookAtTopCard: false → ∅",
+            "games.1.players.1.zones.grave.alwaysRevealTopCard: false → ∅",
+            "games.1.players.1.zones.grave.byId: {} → ∅",
+            "games.1.players.1.zones.grave.cardCount: 0 → ∅",
+            "games.1.players.1.zones.grave.name: "grave" → ∅",
+            "games.1.players.1.zones.grave.order: [] → ∅",
+            "games.1.players.1.zones.grave.type: 1 → ∅",
+            "games.1.players.1.zones.grave.withCoords: false → ∅",
+            "games.1.players.1.zones.hand.alwaysLookAtTopCard: false → ∅",
+            "games.1.players.1.zones.hand.alwaysRevealTopCard: false → ∅",
+            "games.1.players.1.zones.hand.byId.20: "#20 Lightning Bolt x=0" → ∅",
+            "games.1.players.1.zones.hand.byId.21: "#21 Island x=0" → ∅",
+            "games.1.players.1.zones.hand.byId.22: "#22 Forest x=0" → ∅",
+            "games.1.players.1.zones.hand.cardCount: 3 → ∅",
+            "games.1.players.1.zones.hand.name: "hand" → ∅",
+            "games.1.players.1.zones.hand.order: [20,21,22] → ∅",
+            "games.1.players.1.zones.hand.type: 1 → ∅",
+            "games.1.players.1.zones.hand.withCoords: false → ∅",
+            "games.1.players.1.zones.stack.alwaysLookAtTopCard: false → ∅",
+            "games.1.players.1.zones.stack.alwaysRevealTopCard: false → ∅",
+            "games.1.players.1.zones.stack.byId: {} → ∅",
+            "games.1.players.1.zones.stack.cardCount: 0 → ∅",
+            "games.1.players.1.zones.stack.name: "stack" → ∅",
+            "games.1.players.1.zones.stack.order: [] → ∅",
+            "games.1.players.1.zones.stack.type: 1 → ∅",
+            "games.1.players.1.zones.stack.withCoords: false → ∅",
+            "games.1.players.1.zones.table.alwaysLookAtTopCard: false → ∅",
+            "games.1.players.1.zones.table.alwaysRevealTopCard: false → ∅",
+            "games.1.players.1.zones.table.byId.10: "#10 Grizzly Bears x=0" → ∅",
+            "games.1.players.1.zones.table.byId.11: "#11 Bonesplitter x=3 on=1/table/10" → ∅",
+            "games.1.players.1.zones.table.cardCount: 2 → ∅",
+            "games.1.players.1.zones.table.name: "table" → ∅",
+            "games.1.players.1.zones.table.order: [10,11] → ∅",
+            "games.1.players.1.zones.table.type: 1 → ∅",
+            "games.1.players.1.zones.table.withCoords: true → ∅",
+            "games.1.players.2.arrows.2.arrowColor.a: 255 → ∅",
+            "games.1.players.2.arrows.2.arrowColor.b: 0 → ∅",
+            "games.1.players.2.arrows.2.arrowColor.g: 0 → ∅",
+            "games.1.players.2.arrows.2.arrowColor.r: 255 → ∅",
+            "games.1.players.2.arrows.2.id: 2 → ∅",
+            "games.1.players.2.arrows.2.startCardId: 30 → ∅",
+            "games.1.players.2.arrows.2.startPlayerId: 2 → ∅",
+            "games.1.players.2.arrows.2.startZone: "table" → ∅",
+            "games.1.players.2.arrows.2.targetCardId: 10 → ∅",
+            "games.1.players.2.arrows.2.targetPlayerId: 1 → ∅",
+            "games.1.players.2.arrows.2.targetZone: "table" → ∅",
+            "games.1.players.2.arrows: ∅ → {}",
+            "games.1.players.2.counters.1.count: 20 → ∅",
+            "games.1.players.2.counters.1.counterColor.a: 255 → ∅",
+            "games.1.players.2.counters.1.counterColor.b: 0 → ∅",
+            "games.1.players.2.counters.1.counterColor.g: 0 → ∅",
+            "games.1.players.2.counters.1.counterColor.r: 0 → ∅",
+            "games.1.players.2.counters.1.id: 1 → ∅",
+            "games.1.players.2.counters.1.name: "Life" → ∅",
+            "games.1.players.2.counters.1.radius: 1 → ∅",
+            "games.1.players.2.counters: ∅ → {}",
+            "games.1.players.2.zones.grave.alwaysLookAtTopCard: false → ∅",
+            "games.1.players.2.zones.grave.alwaysRevealTopCard: false → ∅",
+            "games.1.players.2.zones.grave.byId: {} → ∅",
+            "games.1.players.2.zones.grave.cardCount: 0 → ∅",
+            "games.1.players.2.zones.grave.name: "grave" → ∅",
+            "games.1.players.2.zones.grave.order: [] → ∅",
+            "games.1.players.2.zones.grave.type: 1 → ∅",
+            "games.1.players.2.zones.grave.withCoords: false → ∅",
+            "games.1.players.2.zones.hand.alwaysLookAtTopCard: false → ∅",
+            "games.1.players.2.zones.hand.alwaysRevealTopCard: false → ∅",
+            "games.1.players.2.zones.hand.byId: {} → ∅",
+            "games.1.players.2.zones.hand.cardCount: 7 → ∅",
+            "games.1.players.2.zones.hand.name: "hand" → ∅",
+            "games.1.players.2.zones.hand.order: [] → ∅",
+            "games.1.players.2.zones.hand.type: 2 → ∅",
+            "games.1.players.2.zones.hand.withCoords: false → ∅",
+            "games.1.players.2.zones.table.alwaysLookAtTopCard: false → ∅",
+            "games.1.players.2.zones.table.alwaysRevealTopCard: false → ∅",
+            "games.1.players.2.zones.table.byId.30: "#30 Gray Ogre x=0" → ∅",
+            "games.1.players.2.zones.table.cardCount: 1 → ∅",
+            "games.1.players.2.zones.table.name: "table" → ∅",
+            "games.1.players.2.zones.table.order: [30] → ∅",
+            "games.1.players.2.zones.table.type: 1 → ∅",
+            "games.1.players.2.zones.table.withCoords: true → ∅",
+            "games.1.seatOrder: [1,2] → [2,1]",
+            "games.1.started: false → true",
+          ],
+          "log": [
+            "-1: The game has started.",
+          ],
+        }
       `);
+      expect(notifications()).toBe(1);
       const players = games().games[1].players;
       expect(players[ALICE].properties.userInfo?.name).toBe('Alice');
       expect(players[BOB].properties.userInfo?.name).toBe('Bob');
@@ -1483,7 +1378,7 @@ describe('game listeners: branch recordings', () => {
 
       expect(play(Actions.gameStateChanged({
         gameId: 1, data: create(Event_GameStateChangedSchema, {}),
-      }))).toHaveLength(1);
+      }))).toEqual(UNCHANGED);
     });
   });
 
@@ -1499,9 +1394,15 @@ describe('game listeners: branch recordings', () => {
         gameId: 1, playerId: ALICE,
         data: create(Event_RevealCardsSchema, { zoneName: 'deck', cardId: [0], cards: [{ id: 0, name: 'Opt' }] }),
       }))).toMatchInlineSnapshot(`
-        [
-          "cardsRevealed",
-        ]
+        {
+          "changes": [
+            "games.1.players.1.zones.deck.byId.0: ∅ → "#0 Opt"",
+            "games.1.players.1.zones.deck.byId: {} → ∅",
+            "games.1.players.1.zones.deck.order: [] → [0]",
+            "games.1.players.1.zones.deck.topRevealedCard: ∅ → "#0 Opt"",
+          ],
+          "log": [],
+        }
       `);
     });
 
@@ -1515,15 +1416,15 @@ describe('game listeners: branch recordings', () => {
           cards: [{ id: 40, name: 'Morph Target', faceDown: true }],
         }),
       }))).toMatchInlineSnapshot(`
-        [
-          "cardsRevealed",
-          {
-            "gameMessageAppended": {
-              "message": "Alice peeks at face down card #40: Morph Target.",
-              "playerId": 1,
-            },
-          },
-        ]
+        {
+          "changes": [
+            "games.1.players.1.zones.table.byId.40: ∅ → "#40 Morph Target faceDown"",
+            "games.1.players.1.zones.table.order: [10,11] → [10,11,40]",
+          ],
+          "log": [
+            "1: Alice peeks at face down card #40: Morph Target.",
+          ],
+        }
       `);
     });
 
@@ -1534,15 +1435,12 @@ describe('game listeners: branch recordings', () => {
         gameId: 1, playerId: BOB,
         data: create(Event_RevealCardsSchema, { zoneName: 'hand', cardId: [-1], otherPlayerId: ALICE }),
       }))).toMatchInlineSnapshot(`
-        [
-          "cardsRevealed",
-          {
-            "gameMessageAppended": {
-              "message": "Bob reveals 1 card(s) from the hand to Alice.",
-              "playerId": 2,
-            },
-          },
-        ]
+        {
+          "changes": [],
+          "log": [
+            "2: Bob reveals 1 card(s) from the hand to Alice.",
+          ],
+        }
       `);
     });
 
@@ -1558,19 +1456,16 @@ describe('game listeners: branch recordings', () => {
           zoneName: 'hand', cardId: [-1], otherPlayerId: ALICE, cards: [{ id: 5, name: 'Shock' }],
         }),
       }))).toMatchInlineSnapshot(`
-        [
-          "cardsRevealed",
-          {
-            "zoneViewRevealed": {
-              "cards": [
-                "#5 Shock",
-              ],
-              "isReversed": false,
-              "playerId": 2,
-              "zoneName": "hand",
-            },
-          },
-        ]
+        {
+          "changes": [
+            "games.1.players.2.zones.hand.byId.5: ∅ → "#5 Shock"",
+            "games.1.players.2.zones.hand.byId: {} → ∅",
+            "games.1.players.2.zones.hand.order: [] → [5]",
+            "games.1.players.2.zones.hand.revealedCards: ∅ → ["#0 Shock"]",
+            "games.1.players.2.zones.hand.revealedIsReversed: ∅ → false",
+          ],
+          "log": [],
+        }
       `);
     });
 
@@ -1585,29 +1480,21 @@ describe('game listeners: branch recordings', () => {
           zoneName: 'hand', cardId: [-1], otherPlayerId: ALICE, cards: [{ id: 5, name: 'Shock' }],
         }),
       }))).toMatchInlineSnapshot(`
-        [
-          "cardsRevealed",
-          {
-            "zoneViewRevealed": {
-              "cards": [
-                "#5 Shock",
-              ],
-              "isReversed": false,
-              "playerId": 2,
-              "zoneName": "hand",
-            },
-          },
-          {
-            "incomingRevealShown": {
-              "cards": [
-                "#5 Shock",
-              ],
-              "grantWriteAccess": false,
-              "sourceOwnerId": 2,
-              "zoneName": "hand",
-            },
-          },
-        ]
+        {
+          "changes": [
+            "games.1.players.2.zones.hand.byId.5: ∅ → "#5 Shock"",
+            "games.1.players.2.zones.hand.byId: {} → ∅",
+            "games.1.players.2.zones.hand.order: [] → [5]",
+            "games.1.players.2.zones.hand.revealedCards: ∅ → ["#0 Shock"]",
+            "games.1.players.2.zones.hand.revealedIsReversed: ∅ → false",
+            "incomingReveal.cards: ∅ → ["#5 Shock"]",
+            "incomingReveal.grantWriteAccess: ∅ → false",
+            "incomingReveal.sourceOwnerId: ∅ → 2",
+            "incomingReveal.zoneName: ∅ → "hand"",
+            "incomingReveal: null → ∅",
+          ],
+          "log": [],
+        }
       `);
     });
   });
@@ -1616,14 +1503,14 @@ describe('game listeners: branch recordings', () => {
     it('logs no turn or phase change before the game starts or when nothing changed', () => {
       const state = scriptedState();
       const { play } = makeRecordingStore(state);
-      expect(play(Actions.activePlayerSet({ gameId: 1, activePlayerId: ALICE }))).toHaveLength(1);
-      expect(play(Actions.activePhaseSet({ gameId: 1, phase: 2 }))).toHaveLength(1);
+      expect(play(Actions.activePlayerSet({ gameId: 1, activePlayerId: ALICE })).log).toEqual([]);
+      expect(play(Actions.activePhaseSet({ gameId: 1, phase: 2 })).log).toEqual([]);
 
       const notStarted = scriptedState();
       game(notStarted).started = false;
       const pre = makeRecordingStore(notStarted);
-      expect(pre.play(Actions.activePlayerSet({ gameId: 1, activePlayerId: BOB }))).toHaveLength(1);
-      expect(pre.play(Actions.activePhaseSet({ gameId: 1, phase: 3 }))).toHaveLength(1);
+      expect(pre.play(Actions.activePlayerSet({ gameId: 1, activePlayerId: BOB })).log).toEqual([]);
+      expect(pre.play(Actions.activePhaseSet({ gameId: 1, phase: 3 })).log).toEqual([]);
     });
   });
 
@@ -1633,7 +1520,7 @@ describe('game listeners: branch recordings', () => {
       const before = recording.games();
 
       expect(recording.play(Actions.playerLeft({ gameId: 1, playerId: 9, reason: 3, timeReceived: 0 })))
-        .toEqual(['playerLeft']);
+        .toEqual(UNCHANGED);
       expect(recording.games()).toBe(before);
     });
 
@@ -1643,13 +1530,10 @@ describe('game listeners: branch recordings', () => {
       const recording = makeRecordingStore(state);
       const leave = Actions.playerLeft({ gameId: 1, playerId: ALICE, reason: 3, timeReceived: 0 });
 
-      expect(recording.play(leave)).toEqual([
-        'playerLeft',
-        { gameMessageAppended: { playerId: ALICE, message: `${name ?? ''} has left the game (player left the game).` } },
-      ]);
+      expect(recording.play(leave).log).toEqual([`${ALICE}: ${name ?? ''} has left the game (player left the game).`]);
       expect(game(recording.games()).players[ALICE]).toBeUndefined();
       const after = recording.games();
-      expect(recording.play(leave)).toEqual(['playerLeft']);
+      expect(recording.play(leave)).toEqual(UNCHANGED);
       expect(recording.games()).toBe(after);
     });
   });
@@ -1665,7 +1549,7 @@ describe('game listeners: branch recordings', () => {
     ];
 
     for (const event of events) {
-      expect(play(event)).toHaveLength(1);
+      expect(play(event)).toEqual(UNCHANGED);
     }
   });
 });

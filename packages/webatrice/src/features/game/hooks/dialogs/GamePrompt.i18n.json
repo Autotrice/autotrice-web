@@ -43,7 +43,8 @@
       "title": "Choose X",
       "label": "X value",
       "description": "{ability} ({card})",
-      "invalid": "Enter 0 or more"
+      "invalid": "Enter 0 or more",
+      "range": "Enter 0 to {max}"
     },
     "library": {
       "numberOfCards": "Number of cards",

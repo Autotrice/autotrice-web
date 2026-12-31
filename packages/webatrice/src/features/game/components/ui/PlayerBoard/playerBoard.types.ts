@@ -8,7 +8,7 @@
 
 import type { FoilFinish } from '@app/types';
 import type { ZoneNameValue } from '@autotrice/sockatrice';
-import type { MoveCardParams } from '@autotrice/sockatrice/generated';
+import type { Command_MoveCard_Intent, MoveCardParams } from '@autotrice/sockatrice/generated';
 import type { ColorRGBA } from '@app/types';
 
 import type { BattlefieldSlot } from '../../battlefield/Battlefield/battlefieldLayout';
@@ -181,8 +181,10 @@ export interface CustomZoneViewModel {
 }
 
 export interface OpponentBoardCardRef {
+  id?: string;
   name: string;
   ownerPlayerId?: number;
+  activeFace?: string;
   annotation?: string;
   faceDown?: boolean;
 }
@@ -226,6 +228,8 @@ export interface SeatMoveDestination {
   shuffleMoved?: boolean;
   /** The card is put there, not cast: no payment is asked for. */
   notCast?: boolean;
+  /** What the move means to the server. Unset: a card put onto the stack is cast, any other move is a plain one. */
+  intent?: Command_MoveCard_Intent;
 }
 
 export type RevealSelection = 'zone' | 'random' | { top: number } | { cardIds: readonly number[] };

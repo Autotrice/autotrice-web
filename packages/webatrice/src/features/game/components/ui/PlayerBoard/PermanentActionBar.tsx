@@ -12,7 +12,7 @@ import { isTargetingStackLocked, useIsTargetingStackLocked } from '../../../hook
 import { useCombat } from '../../../hooks/useCombat';
 import { useCombatPick } from '../../../hooks/useCombatPick';
 import { isOwnBoardCard } from '../../../utils/boardCardKey';
-import { activatableAbilities } from '../../context-menus/SeatCardMenus/useActivateEntries';
+import { activatableAbilities, costAsksForX } from '../../context-menus/SeatCardMenus/useActivateEntries';
 import { useAbilityBoardRevision } from '../../context-menus/SeatCardMenus/useAbilityBoardRevision';
 import { useCardSupportAbilities } from '../../context-menus/SeatCardMenus/useCardSupportAbilities';
 import { useActivateAbilityCommands } from '../GameBoardCell/useActivateAbilityCommands';
@@ -225,7 +225,8 @@ function PermanentActionBarForCard({ card }: { card: BattlefieldCardViewModel })
       return;
     }
     const ability = activatable.length === 1 ? activatable[0] : undefined;
-    if (!ability || !activateAbilityCommands) {
+    // An X in the cost is asked for by the menu's entry.
+    if (!ability || !activateAbilityCommands || costAsksForX(ability.cost)) {
       openCardMenu();
       return;
     }

@@ -6,6 +6,9 @@ import { makeServerState } from '../../testing/fixtures/server';
 import { ServerState } from '../server/server.interfaces';
 import { App } from '../../types';
 
+// The caller's clock for the game-age filter, in Unix seconds.
+const NOW = 1_800_000_000;
+
 function rootState(rooms: RoomsState) {
   return { rooms };
 }
@@ -238,6 +241,19 @@ describe('Selectors', () => {
   });
 
   describe('getFilteredRoomGames', () => {
+    it('hides a game once the caller\'s clock passes its age limit', () => {
+      const game = makeGame({ gameId: 1, maxPlayers: 4, startTime: NOW - 50 });
+      const root = rootState(makeRoomsState({
+        rooms: { 1: makeRoom({ roomId: 1, games: { 1: game } }) },
+        gameFilters: { 1: { ...DEFAULT_GAME_FILTERS, maxGameAgeSeconds: 60 } },
+      }));
+      const listed = Selectors.getFilteredRoomGames(root, 1, NOW);
+      expect(listed).toHaveLength(1);
+      expect(Selectors.getFilteredRoomGames(root, 1, NOW + 5)).toBe(listed);
+      expect(Selectors.getFilteredRoomGames(root, 1, NOW + 20)).toHaveLength(0);
+      expect(Selectors.getRoomGameCounts(root, 1, NOW + 20)).toEqual({ visible: 0, total: 1 });
+    });
+
     it('returns the sorted list unchanged when no filters are set', () => {
       const game1 = makeGame({ gameId: 1, description: 'Beta' });
       const game2 = makeGame({ gameId: 2, description: 'Alpha' });
@@ -246,7 +262,7 @@ describe('Selectors', () => {
         rooms: { 1: room },
         sortGamesBy: { field: 'info.description' as App.GameSortField, order: App.SortDirection.ASC },
       });
-      const result = Selectors.getFilteredRoomGames(rootState(state), 1);
+      const result = Selectors.getFilteredRoomGames(rootState(state), 1, NOW);
       expect(result).toHaveLength(2);
       expect(result[0].info.description).toBe('Alpha');
     });
@@ -259,14 +275,14 @@ describe('Selectors', () => {
         rooms: { 1: room },
         gameFilters: { 1: { ...DEFAULT_GAME_FILTERS, hideFullGames: true } },
       });
-      const result = Selectors.getFilteredRoomGames(rootState(state), 1);
+      const result = Selectors.getFilteredRoomGames(rootState(state), 1, NOW);
       expect(result).toHaveLength(1);
       expect(result[0].info.gameId).toBe(1);
     });
 
     it('returns EMPTY_GAMES for unknown roomId', () => {
       const state = makeRoomsState({ rooms: {} });
-      expect(Selectors.getFilteredRoomGames(rootState(state), 999)).toHaveLength(0);
+      expect(Selectors.getFilteredRoomGames(rootState(state), 999, NOW)).toHaveLength(0);
     });
 
     it('hides a game whose creator is not a buddy when hideNotBuddyCreatedGames is set', () => {
@@ -277,7 +293,7 @@ describe('Selectors', () => {
         gameFilters: { 1: { ...DEFAULT_GAME_FILTERS, hideNotBuddyCreatedGames: true } },
       });
       const server = makeServerState({ buddyList: { pal: makeUser({ name: 'pal' }) } });
-      expect(Selectors.getFilteredRoomGames(rootStateWithServer(rooms, server), 1)).toHaveLength(0);
+      expect(Selectors.getFilteredRoomGames(rootStateWithServer(rooms, server), 1, NOW)).toHaveLength(0);
     });
 
     it('keeps a game whose creator is a buddy when hideNotBuddyCreatedGames is set', () => {
@@ -288,7 +304,7 @@ describe('Selectors', () => {
         gameFilters: { 1: { ...DEFAULT_GAME_FILTERS, hideNotBuddyCreatedGames: true } },
       });
       const server = makeServerState({ buddyList: { pal: makeUser({ name: 'pal' }) } });
-      const result = Selectors.getFilteredRoomGames(rootStateWithServer(rooms, server), 1);
+      const result = Selectors.getFilteredRoomGames(rootStateWithServer(rooms, server), 1, NOW);
       expect(result).toHaveLength(1);
       expect(result[0].info.gameId).toBe(1);
     });
@@ -301,13 +317,13 @@ describe('Selectors', () => {
         gameFilters: { 1: { ...DEFAULT_GAME_FILTERS, hideIgnoredUserGames: true } },
       });
       const server = makeServerState({ ignoreList: { troll: makeUser({ name: 'troll' }) } });
-      expect(Selectors.getFilteredRoomGames(rootStateWithServer(rooms, server), 1)).toHaveLength(0);
+      expect(Selectors.getFilteredRoomGames(rootStateWithServer(rooms, server), 1, NOW)).toHaveLength(0);
     });
 
     it('shares the sorted base array with getSortedRoomGames when filters are at defaults (layered — no duplicate sort)', () => {
       const room = makeRoom({ roomId: 1, games: { 1: makeGame({ gameId: 1 }), 2: makeGame({ gameId: 2 }) } });
       const root = rootState(makeRoomsState({ rooms: { 1: room } }));
-      expect(Selectors.getFilteredRoomGames(root, 1)).toBe(Selectors.getSortedRoomGames(root, 1));
+      expect(Selectors.getFilteredRoomGames(root, 1, NOW)).toBe(Selectors.getSortedRoomGames(root, 1));
     });
   });
 
@@ -315,7 +331,7 @@ describe('Selectors', () => {
     it('reports total = visible when no filters are active', () => {
       const room = makeRoom({ roomId: 1, games: { 1: makeGame({ gameId: 1 }), 2: makeGame({ gameId: 2 }) } });
       const state = makeRoomsState({ rooms: { 1: room } });
-      expect(Selectors.getRoomGameCounts(rootState(state), 1)).toEqual({ visible: 2, total: 2 });
+      expect(Selectors.getRoomGameCounts(rootState(state), 1, NOW)).toEqual({ visible: 2, total: 2 });
     });
 
     it('reports a smaller visible count when filters hide games', () => {
@@ -326,12 +342,12 @@ describe('Selectors', () => {
         rooms: { 1: room },
         gameFilters: { 1: { ...DEFAULT_GAME_FILTERS, hideFullGames: true } },
       });
-      expect(Selectors.getRoomGameCounts(rootState(state), 1)).toEqual({ visible: 1, total: 2 });
+      expect(Selectors.getRoomGameCounts(rootState(state), 1, NOW)).toEqual({ visible: 1, total: 2 });
     });
 
     it('returns 0/0 for unknown roomId', () => {
       const state = makeRoomsState({ rooms: {} });
-      expect(Selectors.getRoomGameCounts(rootState(state), 999)).toEqual({ visible: 0, total: 0 });
+      expect(Selectors.getRoomGameCounts(rootState(state), 999, NOW)).toEqual({ visible: 0, total: 0 });
     });
   });
 });
@@ -340,4 +356,18 @@ it('selects the raw join-room error or null', () => {
   const error = { roomId: 7, responseCode: 6 };
   expect(Selectors.getJoinRoomError(rootState(makeRoomsState({ joinRoomError: error })))).toBe(error);
   expect(Selectors.getJoinRoomError(rootState(makeRoomsState()))).toBeNull();
+});
+
+describe('Selectors: reference stability on unrelated updates (web#852)', () => {
+  it('getJoinedRooms keeps its array when a room the user has not joined changes', () => {
+    const room1 = makeRoom({ roomId: 1 });
+    const state = makeRoomsState({ rooms: { 1: room1, 2: makeRoom({ roomId: 2 }) }, joinedRoomIds: { 1: true } });
+    const before = Selectors.getJoinedRooms(rootState(state));
+    const next = makeRoomsState({
+      rooms: { 1: room1, 2: makeRoom({ roomId: 2, games: { 9: makeGame({ gameId: 9, roomId: 2 }) } }) },
+      joinedRoomIds: { 1: true },
+    });
+    expect(Selectors.getJoinedRooms(rootState(next))).toBe(before);
+  });
+
 });

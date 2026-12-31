@@ -257,6 +257,24 @@ describe('gameLogNotice side effects', () => {
     expect(state.games[1].players[1].zones.table.byId[10].attacking).toBe(true);
   });
 
+  it('marks an entering attacker with a fresh clone, leaving the stored card untouched', () => {
+    const state = baseState();
+    const before = state.games[1].players[1].zones.table.byId[10];
+    const next = gamesReducer(state, notice(Event_GameLogNotice_NoticeType.ENTERED_ATTACKING, { cardId: 10 }));
+    const after = next.games[1].players[1].zones.table.byId[10];
+    expect(after).not.toBe(before);
+    expect(after.attacking).toBe(true);
+    expect(before.attacking).toBe(false);
+    expect(next.games[1].players[1].zones.table).not.toBe(state.games[1].players[1].zones.table);
+  });
+
+  it('marks an entering attacker whose stored card is frozen, as the dev store freezes it', () => {
+    const state = baseState();
+    Object.freeze(state.games[1].players[1].zones.table.byId[10]);
+    const next = gamesReducer(state, notice(Event_GameLogNotice_NoticeType.ENTERED_ATTACKING, { cardId: 10 }));
+    expect(next.games[1].players[1].zones.table.byId[10].attacking).toBe(true);
+  });
+
   it('keeps dig reveals only when the server sent cards', () => {
     const revealedCards = [{ id: 1, name: 'Opt', providerId: '' }];
     const withCards = gamesReducer(baseState(), notice(Event_GameLogNotice_NoticeType.DIG_UNTIL, { revealedCards }));

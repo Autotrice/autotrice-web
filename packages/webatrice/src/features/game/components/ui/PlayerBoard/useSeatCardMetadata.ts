@@ -197,22 +197,28 @@ export function useSeatCardMetadata({
    * This helper feeds `imageUri` into Card.tsx so the back-face
    * image loads.
    */
-  const resolveFaceImageUri = (cardName: string): string | undefined => {
-    const direct = cardMetaByName.get(cardName);
-    if (direct?.faces && direct.faces.length >= 2) {
-      return direct.faces.find((f) => f.name === cardName)?.imageUri;
-    }
+  const faceImageUriByFaceName = useMemo(() => {
+    const index = new Map<string, string>();
     for (const meta of cardMetaByName.values()) {
       if (!meta.faces || meta.faces.length < 2) {
         continue;
       }
-      const match = meta.faces.find((f) => f.name === cardName);
-      if (match?.imageUri) {
-        return match.imageUri;
+      for (const face of meta.faces) {
+        if (face.imageUri && !index.has(face.name)) {
+          index.set(face.name, face.imageUri);
+        }
       }
     }
-    return undefined;
-  };
+    return index;
+  }, [cardMetaByName]);
+
+  const resolveFaceImageUri = useCallback((cardName: string): string | undefined => {
+    const direct = cardMetaByName.get(cardName);
+    if (direct?.faces && direct.faces.length >= 2) {
+      return direct.faces.find((f) => f.name === cardName)?.imageUri;
+    }
+    return faceImageUriByFaceName.get(cardName);
+  }, [cardMetaByName, faceImageUriByFaceName]);
   useEffect(() => {
     if (!isSelf || deckCards.length === 0) {
       return;
