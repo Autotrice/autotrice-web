@@ -68,6 +68,7 @@ export function useGameShortcuts({
     isParticipant,
     isConceded,
     canPassTurn,
+    canDraw,
     canAdvancePhase,
     canConcede,
   } = useGameAffordances(gameId);
@@ -102,8 +103,7 @@ export function useGameShortcuts({
   useShortcut(
     'game.drawCard',
     () => {
-      // Draw is allowed off-turn; canPassTurn is the right gate (canAdvancePhase requires active player).
-      if (!canPassTurn || gameId == null) {
+      if (!canDraw || gameId == null) {
         return;
       }
       // The local count only shapes the feedback: the server stays authoritative
@@ -211,7 +211,7 @@ export function useGameShortcuts({
   useShortcut(
     'game.drawMultipleCards',
     () => {
-      if (!canPassTurn || gameId == null) {
+      if (!canDraw || gameId == null) {
         return;
       }
       onRequestDrawMultiple();
@@ -222,7 +222,7 @@ export function useGameShortcuts({
   useShortcut(
     'game.undoDraw',
     () => {
-      if (!canPassTurn || gameId == null) {
+      if (!canDraw || gameId == null) {
         return;
       }
       onRequestUndoDraw();

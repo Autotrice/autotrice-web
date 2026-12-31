@@ -72,6 +72,8 @@ describe('controlling another player\'s turn (CR 722)', () => {
     const { game } = renderTurnBar({ ...controlled, activePlayerId: 2 }, (state) => {
       state.games.games[1].players[2].properties.turnControllerId = 1;
     });
+    // The turn is passed as the controlled player, not from the own seat (#877).
+    expect(screen.getByTestId('pass-turn-button')).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'TurnControl.actAsControlled' }));
     expect(game.setActingPlayer).toHaveBeenCalledWith(1, 2);
   });

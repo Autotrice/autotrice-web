@@ -149,7 +149,7 @@ describe('Game board arrangement', () => {
     expect(within(bar).getByRole('navigation', { name: 'PhaseTrack.label' })).toBeInTheDocument();
     const stack = within(bar).getByRole('group', { name: 'Stack' });
     expect(within(stack).getAllByRole('button').map((b) => b.textContent)).toEqual(['AliceCounterspell', 'BobLightning Bolt']);
-    expect(within(bar).getByRole('button', { name: /^Pass turn/ })).toBeEnabled();
+    expect(within(bar).getByRole('button', { name: /^Pass turn/ })).toBeDisabled();
   });
 
   it('highlights the turn bar and tray with "Your turn" during the local player\'s turn', () => {
@@ -157,6 +157,7 @@ describe('Game board arrangement', () => {
     const bar = screen.getByTestId('turn-bar');
     expect(bar).toHaveAttribute('data-local-turn', 'true');
     expect(within(bar).getByTestId('turn-bar-active')).toHaveTextContent('Your turn');
+    expect(within(bar).getByRole('button', { name: /^Pass turn/ })).toBeEnabled();
     expect(screen.getByTestId('board-tray')).toHaveAttribute('data-local-turn', 'true');
   });
 
