@@ -94,8 +94,8 @@ function insertOffers(store: ReturnType<typeof renderGame>['store']) {
   });
 }
 
-// The server resolves only the top of the stack (CR 405.5), so only the newest trigger offers Resolve.
-const topResolveButton = () => screen.getByTestId('stack-trigger-resolve');
+const resolveButton = (row: HTMLElement) =>
+  row.querySelector('[data-testid="stack-trigger-resolve"]') as HTMLElement;
 
 afterEach(() => {
   targetOffers.splice(0).forEach((el) => el.remove());
@@ -114,11 +114,10 @@ describe('trigger ordering before targeting', () => {
     expect(rows).toHaveLength(2);
 
     // Choosing a trigger from the list starts targeting for that trigger, before it resolves.
-    expect(screen.getAllByTestId('stack-trigger-resolve')).toHaveLength(1);
-    fireEvent.click(topResolveButton());
+    fireEvent.click(resolveButton(rows[0]));
     await waitFor(() => expect(screen.getByTestId('target-pick-bar')).toBeInTheDocument());
     expect(game.queryValidTargets).toHaveBeenCalledWith(
-      1, { cardId: 82, zone: ZoneName.STACK }, expect.any(Function), expect.any(Function),
+      1, { cardId: 81, zone: ZoneName.STACK }, expect.any(Function), expect.any(Function),
     );
     expect(game.resolveCard).not.toHaveBeenCalled();
   });
@@ -128,7 +127,7 @@ describe('trigger ordering before targeting', () => {
     insertOffers(store);
     await act(async () => {});
 
-    fireEvent.click(topResolveButton());
+    fireEvent.click(resolveButton(screen.getAllByTestId('stack-trigger-row')[0]));
     await waitFor(() => expect(screen.getByTestId('target-pick-bar')).toBeInTheDocument());
 
     fireEvent.click(addTargetElement());
@@ -141,7 +140,7 @@ describe('trigger ordering before targeting', () => {
         playerId: ME,
         data: create(Event_CreateArrowSchema, {
           arrowInfo: create(ServerInfo_ArrowSchema, {
-            id: 7, startPlayerId: ME, startZone: ZoneName.STACK, startCardId: 82,
+            id: 7, startPlayerId: ME, startZone: ZoneName.STACK, startCardId: 81,
             targetPlayerId: 2, targetZone: ZoneName.TABLE, targetCardId: 20,
           }),
         }),
@@ -164,17 +163,17 @@ describe('trigger ordering before targeting', () => {
     insertOffers(store);
     await act(async () => {});
 
-    fireEvent.click(topResolveButton());
+    fireEvent.click(resolveButton(screen.getAllByTestId('stack-trigger-row')[0]));
     await waitFor(() => expect(screen.getByTestId('target-pick-bar')).toBeInTheDocument());
 
     fireEvent.click(addTargetElement());
     await waitFor(() => expect(game.resolveCard).toHaveBeenCalledWith(
-      1, { cardId: 82, expectedOfferCount: 1 }, expect.anything(),
+      1, { cardId: 81, expectedOfferCount: 1 }, expect.anything(),
     ));
     expect(game.createArrow).toHaveBeenCalledWith(
       1,
       expect.objectContaining({
-        startPlayerId: ME, startZone: ZoneName.STACK, startCardId: 82, targetPlayerId: 2, targetCardId: 20,
+        startPlayerId: ME, startZone: ZoneName.STACK, startCardId: 81, targetPlayerId: 2, targetCardId: 20,
       }),
     );
     await waitFor(() => expect(screen.queryByTestId('target-pick-bar')).not.toBeInTheDocument());
@@ -190,16 +189,16 @@ describe('trigger ordering before targeting', () => {
         playerId: ME,
         data: create(Event_CreateArrowSchema, {
           arrowInfo: create(ServerInfo_ArrowSchema, {
-            id: 7, startPlayerId: ME, startZone: ZoneName.STACK, startCardId: 82,
+            id: 7, startPlayerId: ME, startZone: ZoneName.STACK, startCardId: 81,
             targetPlayerId: 2, targetZone: ZoneName.TABLE, targetCardId: 20,
           }),
         }),
       }));
     });
 
-    fireEvent.click(topResolveButton());
+    fireEvent.click(resolveButton(screen.getAllByTestId('stack-trigger-row')[0]));
     await waitFor(() => expect(game.resolveCard).toHaveBeenCalledWith(
-      1, { cardId: 82, expectedOfferCount: 1 }, expect.anything(),
+      1, { cardId: 81, expectedOfferCount: 1 }, expect.anything(),
     ));
     expect(screen.queryByTestId('target-pick-bar')).not.toBeInTheDocument();
   });
@@ -209,7 +208,7 @@ describe('trigger ordering before targeting', () => {
     insertOffers(store);
     await act(async () => {});
 
-    fireEvent.click(topResolveButton());
+    fireEvent.click(resolveButton(screen.getAllByTestId('stack-trigger-row')[0]));
     await waitFor(() => expect(screen.getByTestId('target-pick-bar')).toBeInTheDocument());
     expect(game.queryValidTargets).toHaveBeenCalled();
     expect(game.resolveCard).not.toHaveBeenCalled();
@@ -220,7 +219,7 @@ describe('trigger ordering before targeting', () => {
     insertOffers(store);
     await act(async () => {});
 
-    fireEvent.click(topResolveButton());
+    fireEvent.click(resolveButton(screen.getAllByTestId('stack-trigger-row')[0]));
     await waitFor(() => expect(screen.getByTestId('target-pick-bar')).toBeInTheDocument());
 
     act(() => {

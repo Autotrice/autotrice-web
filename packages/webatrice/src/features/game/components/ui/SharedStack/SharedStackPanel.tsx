@@ -651,11 +651,19 @@ export default function SharedStackPanel() {
     (item: StackSummaryItem) => automateCardEffects && mayResolveForController(item, localPlayerId),
     [automateCardEffects, localPlayerId],
   );
-  // With automation on, the server resolves only the top of the stack, or a card it isn't tracking; a judge is exempt.
+  // With automation on, the server resolves only the top of the stack, a card it isn't tracking, or one of the
+  // player's triggers with nothing but their own triggers above it (CR 603.3b); a judge is exempt.
   const isNextToResolve = useCallback(
-    (item: StackSummaryItem) => !automateCardEffects || isJudge || item.key === items[items.length - 1]?.key
-      || !stackOrder?.some((ref) => ref.playerId === item.playerId && ref.cardId === item.cardId),
-    [automateCardEffects, isJudge, items, stackOrder],
+    (item: StackSummaryItem) => {
+      if (!automateCardEffects || isJudge
+        || !stackOrder?.some((ref) => ref.playerId === item.playerId && ref.cardId === item.cardId)) {
+        return true;
+      }
+      const above = items.slice(items.findIndex((i) => i.key === item.key));
+      return above.length === 1 || (item.playerId === localPlayerId
+        && above.every((i) => i.playerId === item.playerId && isStackTriggerOffer(i.card)));
+    },
+    [automateCardEffects, isJudge, items, stackOrder, localPlayerId],
   );
   const canResolveItem = useCallback(
     (item: StackSummaryItem) => (canActFor(item.playerId) || resolvesForController(item)) && isNextToResolve(item),

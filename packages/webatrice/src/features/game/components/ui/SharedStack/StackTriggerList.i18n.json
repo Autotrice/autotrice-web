@@ -1,7 +1,7 @@
 {
   "StackTriggerList": {
     "label": "Simultaneous triggers ({count})",
-    "title": "{count} triggers: the top one resolves first",
+    "title": "{count} triggers: resolve in any order",
     "resolve": "Resolve",
     "resolveTitle": "Resolve {card}",
     "handled": "Handled",

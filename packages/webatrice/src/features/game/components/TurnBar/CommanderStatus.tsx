@@ -50,6 +50,9 @@ export default function CommanderStatus() {
   const activePlayerId = useAppSelector((state) =>
     gameId != null ? games.Selectors.getActivePlayerId(state, gameId) : undefined,
   );
+  // What is on top of the stack is what is resolving.
+  const resolvingIsMine = useAppSelector((state) => gameId != null
+    && games.Selectors.getStackOrder(state, gameId)?.at(-1)?.playerId === localPlayerId);
   const seated = useAppSelector((state) =>
     gameId != null ? games.Selectors.getSeatedPlayers(state, gameId) : undefined,
   );
@@ -98,12 +101,13 @@ export default function CommanderStatus() {
     : [];
 
   const blessingName = t('CommanderStatus.blessing');
-  // The server's rule for monarch and initiative (`cmdSetDesignation`): the active player or the holder, or a judge.
+  // The server's rule for monarch and initiative (`cmdSetDesignation`): the active player, the holder or a judge; a
+  // player may also take it for themselves while something they control is resolving.
   const actsOnDesignations = isJudge || activePlayerId === localPlayerId;
   const menuItems: ContextMenuItem[] = canAct
     ? [
       ...designations.flatMap(({ holder, designation, claimLabel, clearLabel }) => [
-        ...(actsOnDesignations && holder !== localPlayerId
+        ...((actsOnDesignations || resolvingIsMine) && holder !== localPlayerId
           ? [{ label: claimLabel, onClick: () => commands.claim(designation) }]
           : []),
         ...(holder != null && (actsOnDesignations || holder === localPlayerId)

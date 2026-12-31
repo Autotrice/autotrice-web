@@ -902,7 +902,7 @@ describe('SharedStackPanel', () => {
     const sagaB = chapter(82, 'Saga Beta', 'III', 'Create a token.');
     const sagaC = chapter(83, 'Saga Gamma', 'I', 'Exile a card.');
 
-    it('lists each trigger with name, numeral and text, and offers Resolve on the top one only', async () => {
+    it('lists each trigger with name, numeral and text, and resolves the one clicked, out of order', async () => {
       const { game } = renderStack({
         localPlayerId: 1,
         automateCardEffects: true,
@@ -918,26 +918,32 @@ describe('SharedStackPanel', () => {
       expect(rows[0]).toHaveTextContent('Draw a card.');
       expect(screen.getAllByTestId('stack-trigger-chapter').map((el) => el.textContent)).toEqual(['II', 'III', 'I']);
 
-      expect(screen.getAllByTestId('stack-trigger-resolve')).toHaveLength(1);
-      fireEvent.click(rows[2].querySelector('[data-testid="stack-trigger-resolve"]') as HTMLElement);
-      await waitFor(() => expect(game.resolveCard).toHaveBeenCalledWith(1, { cardId: 83, expectedOfferCount: 1 }, expect.anything()));
+      // The buried first item, not the top of the stack.
+      fireEvent.click(rows[0].querySelector('[data-testid="stack-trigger-resolve"]') as HTMLElement);
+      await waitFor(() => expect(game.resolveCard).toHaveBeenCalledWith(1, { cardId: 81, expectedOfferCount: 1 }, expect.anything()));
       expect(game.resolveCard).toHaveBeenCalledTimes(1);
     });
 
-    it('lets a judge resolve any trigger, out of order', async () => {
-      const { game } = renderStack({
+    it('offers no Resolve on a trigger with a spell above it, except to a judge', async () => {
+      const spell = makeCard({ id: 90, name: 'Counterspell' });
+      const render = (judge: boolean) => renderStack({
         localPlayerId: 1,
-        judge: true,
+        judge,
         automateCardEffects: true,
-        seats: [{ playerId: 1, name: 'Alex', stack: [sagaA, sagaB, sagaC] }],
+        seats: [{ playerId: 1, name: 'Alex', stack: [sagaA, sagaB, spell] }],
       }, {
-        stackOrder: [1, 2, 3].map((n) => ({ playerId: 1, cardId: 80 + n })),
+        stackOrder: [81, 82, 90].map((cardId) => ({ playerId: 1, cardId })),
       });
-      await act(async () => {});
 
-      const rows = screen.getAllByTestId('stack-trigger-row');
-      fireEvent.click(rows[0].querySelector('[data-testid="stack-trigger-resolve"]') as HTMLElement);
-      await waitFor(() => expect(game.resolveCard).toHaveBeenCalledWith(1, { cardId: 81, expectedOfferCount: 1 }, expect.anything()));
+      const { unmount } = render(false);
+      await act(async () => {});
+      expect(screen.getAllByTestId('stack-trigger-row')).toHaveLength(2);
+      expect(screen.queryByTestId('stack-trigger-resolve')).not.toBeInTheDocument();
+      unmount();
+
+      render(true);
+      await act(async () => {});
+      expect(screen.getAllByTestId('stack-trigger-resolve')).toHaveLength(2);
     });
 
     it('shows Handled for a refused trigger and removes the token with the manual move off the stack', async () => {

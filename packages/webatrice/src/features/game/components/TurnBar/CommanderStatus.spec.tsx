@@ -19,7 +19,7 @@ const SPEC: SeatGameSpec = {
 function renderStatus(
   {
     commanderRules = true, automateCardEffects = false, started = true, localConceded = false,
-    activePlayerId = 1, monarchId = 2, judge = false,
+    activePlayerId = 1, monarchId = 2, judge = false, stackTopPlayerId,
   }: {
     commanderRules?: boolean;
     automateCardEffects?: boolean;
@@ -28,12 +28,14 @@ function renderStatus(
     activePlayerId?: number;
     monarchId?: number;
     judge?: boolean;
+    stackTopPlayerId?: number;
   } = {},
 ) {
   const preloadedState = buildSeatGameState({ ...SPEC, judge });
   const game = preloadedState.games.games[1];
   game.started = started;
   game.activePlayerId = activePlayerId;
+  game.stackOrder = stackTopPlayerId == null ? [] : [{ playerId: stackTopPlayerId, cardId: 5 }];
   game.info.commanderRules = commanderRules;
   game.info.automateCardEffects = automateCardEffects;
   game.players[1].properties.conceded = localConceded;
@@ -100,6 +102,11 @@ describe('CommanderStatus', () => {
   it('lets the holder clear off turn, but not claim what somebody else holds', () => {
     renderStatus({ activePlayerId: 2, monarchId: 1 });
     expect(menuNames()).toEqual(['Clear monarch', 'Get city\'s blessing']);
+  });
+
+  it('lets a player with the object on top of the stack claim off turn, but not clear', () => {
+    renderStatus({ activePlayerId: 2, stackTopPlayerId: 1 });
+    expect(menuNames()).toEqual(['Become monarch', 'Take initiative', 'Get city\'s blessing']);
   });
 
   it('lets a judge claim and clear off turn', () => {
