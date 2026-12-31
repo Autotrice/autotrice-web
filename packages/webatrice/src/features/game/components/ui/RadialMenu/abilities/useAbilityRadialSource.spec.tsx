@@ -1,7 +1,7 @@
 import { renderHook } from '@testing-library/react';
 import type { CardAbility } from '@autotrice/sockatrice';
 import { ZoneName } from '@autotrice/sockatrice';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { BattlefieldCardViewModel } from '../../PlayerBoard/playerBoard.types';
 import type { RadialSource } from '../activation/radialSources';
@@ -74,12 +74,14 @@ const ref = (cardId: number, playerId = 1) => ({ playerId, zone: ZoneName.TABLE,
 const onToggleTapped = vi.fn();
 
 const onTapForMana = vi.fn(() => true);
+const listsPaidMana = vi.fn((_card: BattlefieldCardViewModel) => false);
 const soleManaOf = vi.fn((): RadialOption | null => null);
 
 function setup(enabled = true, extra: BattlefieldCardViewModel[] = [], tapForMana: typeof onTapForMana | null = onTapForMana) {
   renderHook(() => useAbilityRadialSource({
     onToggleTapped,
     soleManaOf,
+    listsPaidMana,
     ...(tapForMana ? { onTapForMana: tapForMana } : {}),
     playerId: 1,
     enabled,
@@ -219,6 +221,47 @@ describe('useAbilityRadialSource', () => {
       ability({ index: 1, cost: '1 T', text: 'Add {G}{G}.', isManaAbility: true }),
     ], faceNames: [] });
     expect(await setup()!.deferred!.load(ref(5))).toBeNull();
+  });
+
+  describe('a land whose other mana ability costs mana (#872)', () => {
+    // The server's list for Rugged Prairie.
+    const prairie = [
+      ability({ index: 0, cost: 'T', text: 'Add {C}.', isManaAbility: true, automated: false, reason: 'a mana ability' }),
+      ability({
+        index: 1, cost: 'RW T', text: 'Add {R}{R}, {R}{W}, or {W}{W}.', isManaAbility: true, automated: false, reason: 'a mana ability',
+      }),
+    ];
+    beforeEach(() => {
+      listsPaidMana.mockImplementation((c) => c.name === 'Card 8');
+      h.query.mockResolvedValue({ abilities: prairie, faceNames: [] });
+    });
+    afterEach(() => listsPaidMana.mockImplementation(() => false));
+
+    it('asks about it on a tap, and lists it with its cost', async () => {
+      const deferred = setup()!.deferred!;
+      expect(deferred.applies(ref(8))).toBe(true);
+      expect(deferred.asksOnTap!(ref(8))).toBe(true);
+      const options = (await deferred.load(ref(8))) as AbilityRadialOption[];
+      expect(options.map((o) => o.ability.index)).toEqual([1]);
+      expect(options[0].label).toBe('AbilityRadial.chip|{R/W}, {T}|Add {R}{R}, {R}{W}, or {W}{W}.');
+      expect(options[0].disabled).toBeUndefined();
+      deferred.onCommit(ref(8), options[0]);
+      expect(onTapForMana).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: '8' }), 'A:1');
+      expect(h.activateAbility).not.toHaveBeenCalled();
+    });
+
+    it('leaves out an {X} cost and a storage counter cost, which the tap or the arc asks for', async () => {
+      h.query.mockResolvedValue({ abilities: [
+        ability({ index: 0, cost: 'X T', isManaAbility: true }),
+        ability({ index: 1, cost: '1 SubCounter<X/STORAGE>', isManaAbility: true }),
+      ], faceNames: [] });
+      expect(await setup()!.deferred!.load(ref(8))).toBeNull();
+    });
+
+    it('does not open for it on a tapped land, so a click untaps at once', () => {
+      const deferred = setup(true, [card('12', { name: 'Card 8', tapped: true })])!.deferred!;
+      expect(deferred.applies(ref(12))).toBe(false);
+    });
   });
 
   it('has nothing for a card with no abilities', async () => {
