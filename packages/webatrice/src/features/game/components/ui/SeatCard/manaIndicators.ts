@@ -56,6 +56,8 @@ export interface LandBoardCard {
   faceDown?: boolean;
   attachTargetCardId?: number;
   attachTargetPlayerId?: number;
+  /** Set on a creature, an animated land too. */
+  powerToughness?: string | null;
   /** Counters on the permanent (the server's data), read by variable-counter mana abilities. */
   counters?: readonly { id: number; value: number; counterType?: string }[];
 }
@@ -587,6 +589,14 @@ function replacedLandTypes(typeLine: string, mods: LandModifiers): Set<WubrgColo
   return mods.setNonbasic.size > 0 && !/\bBasic\b/i.test(typeLine) ? mods.setNonbasic : null;
 }
 
+/** Whether something gives this land other land types in place of its own (Blood Moon, Spreading Seas), and so takes its abilities. */
+function losesOwnAbilities(card: LandBoardCard, typeLine: string, prepared: PreparedLandManaBoard): boolean {
+  return replacedLandTypes(typeLine, prepared.mods) !== null || attachedAurasFor(card, prepared).some((aura) => {
+    const types = staticsOf(aura, prepared.ctx.cardMetaByName).types;
+    return types?.scope === 'enchanted' && !types.additive;
+  });
+}
+
 function isUnmodified(mods: LandModifiers): boolean {
   return mods.setEvery.size === 0 && mods.setNonbasic.size === 0 && mods.added.size === 0 && mods.anyColorAmount === 0;
 }
@@ -815,7 +825,8 @@ function extractFreeTapManaEffects(text: string | undefined): string[] {
     if (!/\{T\}/i.test(cost) || !/\bAdd\b/i.test(effect)) {
       continue;
     }
-    if (/\{[0-9XYZCWUBRGS]\}|sacrifice|discard|exile|remove|tap\s+an|tap\s+another|return|mill/i.test(cost)) {
+    // Any mana symbol, a hybrid or Phyrexian one ({R/W}, {G/P}) too; {T}, {Q} and {E} are not mana.
+    if (/\{(?![TQE]\})[^{}]+\}|sacrifice|discard|exile|remove|tap\s+an|tap\s+another|return|mill/i.test(cost)) {
       continue;
     }
     effects.push(effect);
@@ -1565,19 +1576,197 @@ export function hasSelfSacrificeManaAbility(card: LandBoardCard, meta: SeatCardM
  * (autotrice#4161); the server pays the cost from the pool and adds the mana. An {X} cost is left out: the tap has no X.
  */
 export function hasPaidTapManaAbility(card: LandBoardCard, meta: SeatCardMeta | undefined): boolean {
+  return paidTapManaLines(card, meta).length > 0;
+}
+
+function paidTapManaLines(card: LandBoardCard, meta: SeatCardMeta | undefined): string[] {
   const text = getActiveFaceMeta(boardCardFaceName(card), meta)?.text;
-  if (!text) {
+  return text ? stripReminderAndQuotedText(text).split('\n').filter(isPaidTapManaLine) : [];
+}
+
+function isPaidTapManaLine(rawLine: string): boolean {
+  const line = rawLine.trim();
+  const colon = line.indexOf(':');
+  if (colon <= 0 || !/\bAdd\b/i.test(line.slice(colon + 1))) {
     return false;
   }
-  return stripReminderAndQuotedText(text).split('\n').some((rawLine) => {
-    const line = rawLine.trim();
-    const colon = line.indexOf(':');
-    if (colon <= 0 || !/\bAdd\b/i.test(line.slice(colon + 1))) {
+  const cost = line.slice(0, colon).trim();
+  // Only mana symbols, then {T}: any other cost part (a sacrifice, a counter) is not this ability.
+  return /^(?:\{(?!T\}|Q\}|E\}|X\})[^{}]+\})+,\s*\{T\}$/i.test(cost);
+}
+
+/**
+ * The card's data without its abilities that cost mana to tap (`hasPaidTapManaAbility`), when those are a choice of
+ * their own: beside mana the card makes for less (a filter land's {C}, a granted ability), or when there are several.
+ * What it leaves is what the quick colour choice may offer. Null when the card has no such choice (a dual land; a
+ * Signet, whose one ability is what tapping it means; a land under Blood Moon, which has lost it).
+ */
+export function metaWithoutPaidMana(
+  card: LandBoardCard,
+  meta: SeatCardMeta | undefined,
+  ctx: LandManaContext,
+): SeatCardMeta | null {
+  const paid = paidTapManaLines(card, meta);
+  if (!meta || paid.length === 0 || card.faceDown) {
+    return null;
+  }
+  const faceName = boardCardFaceName(card);
+  const typeLine = getActiveFaceMeta(faceName, meta)?.typeLine ?? '';
+  if (isLandCard(faceName, meta) && losesOwnAbilities(card, typeLine, prepareLandManaBoard(ctx))) {
+    return null;
+  }
+  // Reminder text goes too: a Treasure's "Add one mana of any color" (Heap Gate) is not mana of this card.
+  const keep = (text: string | undefined) => (text === undefined ? undefined
+    : stripReminderAndQuotedText(text).split('\n').filter((line) => !isPaidTapManaLine(line)).join('\n'));
+  // `producedMana` lists what every ability makes, the paid ones too.
+  const rest: SeatCardMeta = {
+    ...meta,
+    text: keep(meta.text),
+    producedMana: undefined,
+    ...(meta.faces ? { faces: meta.faces.map((face) => ({ ...face, text: keep(face.text), producedMana: undefined })) } : {}),
+  };
+  const makesMore = resolveTapManaEntries(card, rest, ctx).some((e) => !e.isBonus && e.production.amount > 0)
+    || hasUnmodelledTapMana(card, rest, ctx);
+  return makesMore || paid.length > 1 ? rest : null;
+}
+
+/** The card's own mana abilities in the order of its text, which is the order the server numbers them in. */
+function ownManaAbilityLines(card: LandBoardCard, meta: SeatCardMeta | undefined): string[] {
+  const text = getActiveFaceMeta(boardCardFaceName(card), meta)?.text ?? '';
+  return stripReminderAndQuotedText(text).split('\n')
+    .filter((line) => line.indexOf(':') > 0 && /\bAdd\b/i.test(line.slice(line.indexOf(':') + 1)));
+}
+
+/** Where the card's abilities that cost mana stand among its mana abilities: the `abilityIndex` of their options. */
+export function paidManaPositions(card: LandBoardCard, meta: SeatCardMeta | undefined): ReadonlySet<number> {
+  return new Set(ownManaAbilityLines(card, meta).flatMap((line, position) => (isPaidTapManaLine(line) ? [position] : [])));
+}
+
+/** The basic land type that lets this land tap for `color`: its own, or one Urborg or an Aura adds. */
+function basicLandTypeFor(typeLine: string, color: ManaColorCode, card: LandBoardCard, board: PreparedLandManaBoard): string | null {
+  const has = isWubrg(color) && (basicTypesToColors(typeLine).includes(color)
+    || board.mods.added.has(color)
+    || attachedAurasFor(card, board).some((aura) => {
+      const types = staticsOf(aura, board.ctx.cardMetaByName).types;
+      return types?.scope === 'enchanted' && types.colors.includes(color);
+    }));
+  const type = has ? Object.keys(BASIC_LAND_COLOR).find((name) => BASIC_LAND_COLOR[name] === color) : undefined;
+  return type ? type[0].toUpperCase() + type.slice(1) : null;
+}
+
+/** Whether a mana ability's effect names `color`, or says it in words that may include it ("any color", "that type"). */
+function mayAddColor(effect: string, color: ManaColorCode): boolean {
+  const added = parseAddedManaFromText(effect);
+  return added.length > 0 ? added.includes(color) : color !== 'C' || /\btypes?\b/i.test(effect);
+}
+
+export interface FreeManaAbility {
+  abilityIndex: number;
+  abilityKey?: string;
+  conditional?: boolean;
+}
+
+/**
+ * The ability that makes `color` without a mana cost, as the server is told it: by key for a basic land type, by its
+ * place for one of the card's own. The server then runs that ability or refuses it, with the reason, and never
+ * another one. `conditional` when the server may not be able to run it ("Activate only if ..."). Null when the client
+ * can't tell which it is: a granted ability (Chromatic Lantern) has a key only the server knows, and two abilities may
+ * make the same color.
+ */
+export function freeManaAbilityFor(
+  card: LandBoardCard,
+  meta: SeatCardMeta | undefined,
+  color: ManaColorCode,
+  ctx: LandManaContext,
+): FreeManaAbility | null {
+  const faceName = boardCardFaceName(card);
+  if (isLandCard(faceName, meta)) {
+    const board = prepareLandManaBoard(ctx);
+    const type = basicLandTypeFor(getActiveFaceMeta(faceName, meta)?.typeLine ?? '', color, card, board);
+    if (type) {
+      return { abilityIndex: -1, abilityKey: `basic:${type}` };
+    }
+    const granted = board.mods.anyColorAmount > 0
+      || attachedAurasFor(card, board).some((aura) => staticsOf(aura, ctx.cardMetaByName).grant?.scope === 'enchanted');
+    if (granted && color !== 'C') {
+      return null;
+    }
+  }
+  const own = ownManaAbilityLines(card, meta).flatMap((line, position) => (
+    extractFreeTapManaEffects(line).some((effect) => mayAddColor(effect, color))
+      ? [{ abilityIndex: position, ...(/\bactivate\b[^.]*\bonly\b/i.test(line) ? { conditional: true } : {}) }]
+      : []));
+  return own.length === 1 ? own[0] : null;
+}
+
+/** "Creatures you control have "{T}: Add one mana of any color."", with who gets it and what it adds. */
+const MANA_GRANT = /^(.*)\b(?:have|has|gains?)\b[^"]*"[^"]*\bAdd\b/i;
+
+/**
+ * Whether another permanent may give this one a mana ability, in whatever words (Alpine Moon, Cryptolith Rite). Only
+ * the server knows which abilities the card then has, so the tap must ask it. Errs on the side of true.
+ */
+export function mayHaveGrantedMana(card: LandBoardCard, meta: SeatCardMeta | undefined, ctx: LandManaContext): boolean {
+  const typeLine = getActiveFaceMeta(boardCardFaceName(card), meta)?.typeLine ?? '';
+  const onlyLand = /\bLand\b/i.test(typeLine) && !/\b(?:creature|artifact)\b/i.test(typeLine) && !card.powerToughness;
+  const grants = (other: LandBoardCard) => {
+    if (other.faceDown) {
       return false;
     }
-    const cost = line.slice(0, colon).trim();
-    // Only mana symbols, then {T}: any other cost part (a sacrifice, a counter) is not this ability.
-    return /^(?:\{(?!T\}|Q\}|E\}|X\})[^{}]+\})+,\s*\{T\}$/i.test(cost);
+    const text = getActiveFaceMeta(boardCardFaceName(other), ctx.cardMetaByName.get(other.name))?.text ?? '';
+    return text.replace(/[“”]/g, '"').replace(/\([^()]*\)/g, '').split('\n').some((line) => {
+      const subject = MANA_GRANT.exec(line)?.[1];
+      if (subject === undefined) {
+        return false;
+      }
+      if (/\b(?:enchanted|equipped)\b/i.test(subject)) {
+        return card.id != null && String(other.attachTargetCardId) === card.id
+          && (other.attachTargetPlayerId == null || ctx.ownPlayerId == null || other.attachTargetPlayerId === ctx.ownPlayerId);
+      }
+      return !onlyLand || /\b(?:lands?|permanents?|caves?)\b/i.test(subject);
+    });
+  };
+  return ctx.ownBattlefield.some(grants) || (ctx.opponentBattlefield ?? []).some(grants);
+}
+
+const DIFFERENT_COLORS = /\bAdd (\w+) mana of different colors\b/i;
+
+/** Whether `amount` mana from this card must each be another color (Interplanar Beacon). */
+export function manaMustDiffer(card: LandBoardCard, meta: SeatCardMeta | undefined, amount: number): boolean {
+  return amount > 1 && ownManaAbilityLines(card, meta).some((line) => {
+    const count = DIFFERENT_COLORS.exec(line)?.[1];
+    return count !== undefined && parseWordOrInt(count) === amount;
+  });
+}
+
+/**
+ * Whether `amount` mana picked from `options` may be split among them: the card has an ability that makes just that
+ * and says so (a filter land's "{W}{W}, {W}{U}, or {U}{U}", "in any combination of"). The server asks for one ability
+ * at a time and names its colours and amount, but not this, so the matching line of the card's text answers it.
+ */
+export function manaMaySplit(
+  card: LandBoardCard,
+  meta: SeatCardMeta | undefined,
+  options: readonly ManaColorCode[],
+  amount: number,
+): boolean {
+  const text = getActiveFaceMeta(boardCardFaceName(card), meta)?.text;
+  if (!text || amount <= 1 || options.length <= 1) {
+    return false;
+  }
+  if (manaMustDiffer(card, meta, amount)) {
+    return true;
+  }
+  return stripReminderAndQuotedText(text).split('\n').some((line) => {
+    const effect = line.slice(line.indexOf(':') + 1);
+    const count = /\bAdd (\w+) mana in any combination of (?:\w+ )?colors\b/i.exec(effect)?.[1].toLowerCase();
+    if (count !== undefined) {
+      const known = WORD_NUMBERS[count] ?? Number(count);
+      // "X mana": the server worked the number out.
+      return Number.isNaN(known) || known === amount;
+    }
+    const parsed = parseSimpleAddEffect(effect);
+    return !!parsed?.combination && parsed.amount === amount && options.every((color) => parsed.colors.includes(color));
   });
 }
 
@@ -1741,11 +1930,7 @@ export function resolveLandTapOptions(
   if (!options.includes('C')) {
     const face = getActiveFaceMeta(boardCardFaceName(card), meta);
     if (face) {
-      const setByAura = attachedAurasFor(card, board).some((aura) => {
-        const types = staticsOf(aura, ctx.cardMetaByName).types;
-        return types?.scope === 'enchanted' && !types.additive;
-      });
-      if (!setByAura && !replacedLandTypes(face.typeLine, board.mods)) {
+      if (!losesOwnAbilities(card, face.typeLine, board)) {
         const isMultiFace = (meta?.faces?.length ?? 0) > 1;
         const textHasC = parseAddedManaFromText(face.text).includes('C');
         const prodHasC = !isMultiFace && !!face.producedMana?.some((m) => m.toUpperCase() === 'C');

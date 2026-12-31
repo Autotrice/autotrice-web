@@ -239,6 +239,16 @@ describe('PermanentActionBar', () => {
     );
   });
 
+  it.each(['X T', 'SubCounter<X/LOYALTY>'])('opens the card menu, which asks for X, for the cost %j', (cost) => {
+    abilities = [ability(cost)];
+    renderBar();
+
+    fireEvent.click(screen.getByRole('button', { name: 'PermanentActionBar.activate' }));
+
+    expect(activateAbility).not.toHaveBeenCalled();
+    expect(openSeatCardMenu).toHaveBeenCalledWith(expect.objectContaining({ kind: 'battlefield', cardId: '20' }));
+  });
+
   it('opens the card menu when several abilities are listed', () => {
     abilities = [ability(''), ability('', { index: 2 })];
     renderBar();

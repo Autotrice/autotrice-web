@@ -35,7 +35,7 @@ describe('costs in words where they are shown', () => {
     [ability({ text: '' }), '{T}, Sacrifice Command Beacon'],
     [ability({ text: 'T Sac<1/CARDNAME>: ChangeZone' }), '{T}, Sacrifice Command Beacon: Change zone'],
   ])('labels the pop-out chip and the tap question the same way (%#)', (entry, words) => {
-    expect(abilityRadialOptions([entry], t, false, false, 'Command Beacon')[0].label).toBe(words);
+    expect(abilityRadialOptions([entry], t, {}, false, 'Command Beacon')[0].label).toBe(words);
     const handlers = { onChoose: vi.fn(), onDismiss: vi.fn(), onDismissAll: vi.fn() };
     const choice = { cardId: 5, cardName: 'Command Beacon', abilities: [entry] };
     const label = tapAbilityDecision(choice, 1, 1, handlers, t).step.options[0].label;
@@ -44,7 +44,7 @@ describe('costs in words where they are shown', () => {
 
   it('words the reason a chip is disabled', () => {
     const [option] = abilityRadialOptions(
-      [ability({ automated: false, reason: 'cannot pay Exert<1/CARDNAME>' })], t, false, false, 'Command Beacon',
+      [ability({ automated: false, reason: 'cannot pay Exert<1/CARDNAME>' })], t, {}, false, 'Command Beacon',
     );
     expect(option.disabledReason).toBe('cannot pay exert Command Beacon');
   });

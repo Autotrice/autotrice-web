@@ -167,6 +167,24 @@ describe('gameJoined', () => {
     }
   });
 
+  it('a resuming join drops the one-time notices a mid-game snapshot would keep (web#852)', () => {
+    // The snapshot after a resume arrives while the game is started, so it would keep these as a mid-game
+    // resync does. They may be stale by now: a commander-return position names another card after a shuffle.
+    const notices = {
+      commanderReturns: [{ cardId: 5 }],
+      sagaSacrifices: [{ cardId: 5 }],
+      lethalAlerts: [{ playerId: 2 }],
+      gameEndEffects: [{ playerId: 2 }],
+    } as unknown as Partial<GamesState['games'][number]>;
+    const state = makeState({ games: { 1: makeGameEntry({ started: true, ...notices }) } });
+
+    const resumed = resumeAt(state, 1_000);
+
+    for (const key of Object.keys(notices)) {
+      expect(resumed.games[1], key).not.toHaveProperty(key);
+    }
+  });
+
   it('a resuming join keeps the approval prompt of a vote that is still open (web#852)', () => {
     const state = makeState({ games: { 1: makeGameEntry({ started: true, ...openVote(4), ...askedOf(3) }) } });
 

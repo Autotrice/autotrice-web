@@ -4365,6 +4365,7 @@
     "castMayhem": "Cast with Mayhem",
     "handAbilityWithCost": "{name} ({cost})",
     "activateFailed": "{card}: the server could not activate that ability. Play it by hand.",
+    "manaNotOffered": "{card}: the server did not offer that mana. Nothing was tapped or added.",
     "cycle": "Cycle",
     "cycleFailed": "{card}: the server could not cycle it. Discard it and draw by hand.",
     "play": "Play",
@@ -5429,7 +5430,8 @@
       "title": "Choose X",
       "label": "X value",
       "description": "{ability} ({card})",
-      "invalid": "Enter 0 or more"
+      "invalid": "Enter 0 or more",
+      "range": "Enter 0 to {max}"
     },
     "library": {
       "numberOfCards": "Number of cards",

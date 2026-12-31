@@ -21,6 +21,8 @@ export interface UseLandRadialManaArgs {
   /** A mana choice is waiting in its pop-out (`pendingManaChoiceCount > 0`): the menu stays closed until it is answered. */
   manaChoicePending: boolean;
   landManaContext: LandManaContext;
+  /** `useLandTapMana().paidManaApart`: abilities that cost mana are ability chips, not colours here. */
+  paidManaApart?: boolean;
   /** `useLandTapMana().tapForPick`: taps for the pick, returning the ids the server taps. */
   tapForPick: (card: BattlefieldCardViewModel, pick: LandManaPick) => readonly string[];
   /**
@@ -60,6 +62,7 @@ export function useLandRadialMana({
   canAct,
   manaChoicePending,
   landManaContext,
+  paidManaApart,
   tapForPick,
   tapForChoice,
   tapByHand,
@@ -70,13 +73,15 @@ export function useLandRadialMana({
   const batchId = useRef(0);
 
   const provider = useCallback(
-    (card: BattlefieldCardViewModel) => landManaRadialOptions(card, { canAct, manaChoicePending, landManaContext, helpfulColors, t }),
-    [canAct, manaChoicePending, landManaContext, helpfulColors, t],
+    (card: BattlefieldCardViewModel) =>
+      landManaRadialOptions(card, { canAct, manaChoicePending, landManaContext, paidManaApart, helpfulColors, t }),
+    [canAct, manaChoicePending, landManaContext, paidManaApart, helpfulColors, t],
   );
 
   const sole = useCallback(
-    (card: BattlefieldCardViewModel) => soleManaOption(card, { canAct, manaChoicePending, landManaContext, helpfulColors, t }),
-    [canAct, manaChoicePending, landManaContext, helpfulColors, t],
+    (card: BattlefieldCardViewModel) =>
+      soleManaOption(card, { canAct, manaChoicePending, landManaContext, paidManaApart, helpfulColors, t }),
+    [canAct, manaChoicePending, landManaContext, paidManaApart, helpfulColors, t],
   );
 
   const step = useCallback(

@@ -43,7 +43,7 @@ const metas = new Map<string, SeatCardMeta>([
     typeLine: 'Land',
     text: '{T}: Add {C}.\n{T}, Remove X storage counters from Any Storage: Add X mana of any one color.',
   }],
-  ['Sunken Ruins', { typeLine: 'Land', text: '{T}: Add {U}{U}, {U}{B}, or {B}{B}.' }],
+  ['Any Filter', { typeLine: 'Land', text: '{T}: Add {U}{U}, {U}{B}, or {B}{B}.' }],
   ['Combo Storage', {
     typeLine: 'Land',
     text: '{T}, Remove X storage counters from Combo Storage: Add X mana in any combination of {B} and/or {G}.',
@@ -73,11 +73,11 @@ const pain = makeCard('3', 'Caves of Koilos');
 const forest = makeCard('4', 'Forest');
 const storage = makeCard('5', 'Any Storage', { counters: [{ id: 50, value: 3, counterType: 'storage' }] });
 const altar = makeCard('6', 'Ashnod\'s Altar');
-const filter = makeCard('7', 'Sunken Ruins');
+const filter = makeCard('7', 'Any Filter');
 const combo = makeCard('8', 'Combo Storage', { counters: [{ id: 80, value: 3, counterType: 'storage' }] });
 const beacon = makeCard('9', 'Command Beacon');
 const ring = makeCard('10', 'Sol Ring');
-const filterTwo = makeCard('11', 'Sunken Ruins');
+const filterTwo = makeCard('11', 'Any Filter');
 const painTwo = makeCard('12', 'Caves of Koilos');
 const grave = makeCard('13', 'Watery Grave');
 const stomping = makeCard('14', 'Stomping Ground');
@@ -92,6 +92,7 @@ const landManaContext: LandManaContext = { cardMetaByName: metas, ownBattlefield
 
 interface OrbArgs {
   helpfulColors?: ReadonlySet<ManaColorCode> | null;
+  paidManaApart?: boolean;
   canAct?: boolean;
   manaChoicePending?: boolean;
 }
@@ -101,6 +102,7 @@ function orbs(card: BattlefieldCardViewModel, extra: OrbArgs = {}) {
     canAct: extra.canAct ?? true,
     manaChoicePending: extra.manaChoicePending,
     landManaContext,
+    paidManaApart: extra.paidManaApart,
     helpfulColors: extra.helpfulColors,
     t,
   });
@@ -176,6 +178,17 @@ describe('soleManaOption', () => {
     expect(sole(forest)?.label).toBe('PlayerInfoPanel.mana.G');
     expect(sole(ring)?.label).toBe(`LandRadialMana.amountOf${JSON.stringify({ amount: 2, mana: 'PlayerInfoPanel.mana.C' })}`);
     expect(orbs(ring)).toBeNull();
+  });
+
+  it('names only the free mana of a land whose other ability costs mana, once that one is listed apart (#872)', () => {
+    for (const name of ['Mystic Gate', 'Shimmering Grotto']) {
+      const land = PAID.find((c) => c.name === name)!;
+      expect(orbs(land, { paidManaApart: true })).toBeNull();
+      expect(sole(land, { paidManaApart: true })).toMatchObject({ label: 'PlayerInfoPanel.mana.C', pick: { color: 'C' } });
+    }
+    // Lands that only ask for the tap keep one option per colour.
+    expect(picks(orbs(dual, { paidManaApart: true }))).toEqual(['W', 'U']);
+    expect(picks(orbs(pain, { paidManaApart: true }))).toEqual(['W', 'B', 'C']);
   });
 
   it('is null when there is a choice, or nothing the client can name', () => {

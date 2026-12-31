@@ -94,7 +94,7 @@ interface Row {
   name: string;
   typeLine: string;
   text?: string;
-  abilities?: Array<{ cost: string; text: string }>;
+  abilities?: Array<{ cost: string; text: string; isManaAbility?: boolean }>;
   /** What the player is asked on the card, before anything is sent (null: nothing, the card taps at once). */
   asks: string[] | null;
   /** The commands sent by the tap alone. */
@@ -131,6 +131,16 @@ const ROWS: Row[] = [
     abilities: [{ cost: 'T', text: 'Draw a card.' }],
   },
   { name: 'Grizzly Bears', asks: null, sends: ['setCardAttr'], typeLine: 'Creature — Bear', text: '' },
+  {
+    // The ability that costs mana is a choice of its own beside the free one (#872).
+    name: 'Rugged Prairie', asks: ['AbilityRadial.tapForMana', 'AbilityRadial.chip'], sends: [],
+    typeLine: 'Land',
+    text: '{T}: Add {C}.\n{R/W}, {T}: Add {R}{R}, {R}{W}, or {W}{W}.',
+    abilities: [
+      { cost: 'T', text: 'Add {C}.', isManaAbility: true },
+      { cost: 'RW T', text: 'Add {R}{R}, {R}{W}, or {W}{W}.', isManaAbility: true },
+    ],
+  },
 ];
 
 const ALTAR_TWO: Row = {
@@ -278,7 +288,7 @@ function configureMocks(webClient: ReturnType<typeof createMockWebClient>) {
       faceNames: [],
       altCosts: [],
       abilities: (found?.abilities ?? []).map((a, index) => ({
-        index, text: a.text, cost: a.cost, isManaAbility: false, isCycling: false,
+        index, text: a.text, cost: a.cost, isManaAbility: a.isManaAbility ?? false, isCycling: false,
         zone: 'table', abilityKey: '', automated: true, reason: '',
       })),
     };
@@ -424,13 +434,15 @@ function TapDecisionInner({
     [automated, manaCommands, cardCommands],
   );
 
-  const { onTapCards: onLandTapCards, tapForPick, tapForChoice, tapServerMana, lastServerMana, undoServerMana, pendingManaChoiceCount } =
+  const { onTapCards: onLandTapCards, tapForPick, tapForChoice, tapServerMana, paidManaApart, listsPaidMana, lastServerMana, undoServerMana,
+    pendingManaChoiceCount } =
     useLandTapMana({
       isSelf: true,
       manaCounters: HARNESS_MANA_COUNTERS,
       counterCommands,
       landManaContext,
       serverMana,
+      listsAbilities: true,
       battlefield,
     });
 
@@ -492,6 +504,7 @@ function TapDecisionInner({
     canAct: true,
     manaChoicePending: pendingManaChoiceCount > 0,
     landManaContext,
+    paidManaApart,
     tapForPick,
     tapForChoice,
     tapByHand: tapLandsByHand,
@@ -522,6 +535,7 @@ function TapDecisionInner({
     onToggleTapped: onAbilityToggleTapped,
     soleManaOf,
     onTapForMana: tapServerMana,
+    listsPaidMana,
   });
 
   const { onCardClick, onCardDoubleClick, toggleTapped } = useSeatClickToPlay({
@@ -1117,6 +1131,26 @@ describe('the question asked for a tap', () => {
       });
       expect(picked.wire.map((c) => c[0])).toEqual(['tapForMana']);
     }
+  });
+});
+
+describe('a land with an ability that costs mana (#872)', () => {
+  const prairie = ROWS.find((row) => row.name === 'Rugged Prairie')!;
+
+  it('sends the tap to the ability picked, and to the free one from the Tap option', async () => {
+    const tapWith = (name: string) => runInGame(prairie, 'leftClick', 'click', async () => {
+      act(() => {
+        fireEvent.click(screen.getByRole('menuitem', { name }));
+      });
+      await flush();
+    });
+    expect((await tapWith('AbilityRadial.chip')).wire).toEqual([
+      ['tapForMana', expect.objectContaining({ cardId: CARD_ID, abilityKey: 'A:1' })],
+    ]);
+    const [[command, params]] = (await tapWith('AbilityRadial.tapForMana')).wire;
+    expect(command).toBe('tapForMana');
+    expect(params).toMatchObject({ cardId: CARD_ID, abilityIndex: -1 });
+    expect(params).not.toHaveProperty('abilityKey', 'A:1');
   });
 });
 

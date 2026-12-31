@@ -239,7 +239,7 @@ export default function CastManaDialog({
   );
   const effectivePlanCost = useMemo(() => {
     if (hasServerCost && serverPlan) {
-      return normalizeServerCost(serverPlan.cost);
+      return normalizeServerCost(costManaTokens(serverPlan.cost));
     }
     if (typedX != null) {
       return substituteXInCost(effectiveManaCost, typedX);
