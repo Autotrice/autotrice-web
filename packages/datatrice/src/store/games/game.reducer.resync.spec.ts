@@ -1,4 +1,5 @@
 import { create } from '@bufbuild/protobuf';
+import { configureStore, createListenerMiddleware, type UnknownAction } from '@reduxjs/toolkit';
 import {
   Event_GameStateChangedSchema,
   ServerInfo_CommanderPartySchema,
@@ -9,6 +10,8 @@ import { makeArrow, makeGameEntry, makePlayerEntry, makeState } from '../../test
 import { Actions } from './game.actions';
 import { gamesReducer } from './game.reducer';
 import { gameInfoUpdateFrom } from './game.reducer.helpers';
+import { registerGameListeners } from './game.listeners';
+import type { GamesState } from './game.interfaces';
 
 const player = create(ServerInfo_PlayerSchema, {});
 
@@ -54,6 +57,70 @@ describe('full-state resync', () => {
     const next = gamesReducer(state, Actions.gameInfoUpdated({ gameId: 1, ...update!, timeReceived: 1 }));
     expect(next.games[1].lastResolve).toBeUndefined();
     expect(next.games[1].commanderParty).toBeUndefined();
+  });
+});
+
+// The server sends a full snapshot mid-game on rewind, unconcede, Commander Party and turn control.
+// A notice it sent just before still applies if the snapshot still has its card or player.
+describe('notices across a mid-game full snapshot', () => {
+  const notices = {
+    lethalAlerts: [{ id: 'l', reason: 'life' as const, playerId: 1, timeReceived: 0 }],
+    sagaSacrifices: [{ cardId: 2, cardName: 'Saga', chapters: 3 }],
+    commanderReturns: [{ zoneName: 'grave', cardId: 1, position: 0, cardName: 'Cmdr' }],
+    gameEndEffects: [{ id: 'g', playerId: 1, cardName: 'Approach', outcome: 'wins' as const, timeReceived: 0 }],
+  };
+  const snapshot = (gameStarted: boolean) => create(Event_GameStateChangedSchema, {
+    gameStarted,
+    playerList: [create(ServerInfo_PlayerSchema, {
+      properties: { playerId: 1, userInfo: { name: 'Alice' } },
+      counterList: [{ id: 1, name: 'Life', count: 0 }],
+      zoneList: [
+        { name: 'grave', type: 1, cardCount: 1, cardList: [{ id: 1, name: 'Cmdr' }] },
+        { name: 'table', type: 1, withCoords: true, cardCount: 1, cardList: [{ id: 2, name: 'Saga' }] },
+      ],
+    })],
+  });
+  const stateWith = (started: boolean) => makeState({
+    games: { 1: makeGameEntry({ started, localPlayerId: 1, ...notices }) },
+  });
+  // Through the store with the game listeners, so the result holds however the event is split up.
+  const play = (state: GamesState, action: UnknownAction): GamesState => {
+    const mw = createListenerMiddleware();
+    registerGameListeners(mw);
+    const store = configureStore({
+      preloadedState: { games: state },
+      reducer: { games: gamesReducer },
+      middleware: (getDefault) => getDefault({ serializableCheck: false, immutableCheck: false }).prepend(mw.middleware),
+    });
+    store.dispatch(action);
+    return store.getState().games;
+  };
+
+  it('keeps the notices whose card or player the snapshot still has', () => {
+    const next = play(stateWith(true), Actions.gameStateChanged({ gameId: 1, data: snapshot(true) }));
+
+    expect(next.games[1].lethalAlerts).toEqual(notices.lethalAlerts);
+    expect(next.games[1].sagaSacrifices).toEqual(notices.sagaSacrifices);
+    expect(next.games[1].commanderReturns).toEqual(notices.commanderReturns);
+    expect(next.games[1].gameEndEffects).toEqual(notices.gameEndEffects);
+  });
+
+  it('drops a notice whose card the snapshot no longer has', () => {
+    const data = snapshot(true);
+    data.playerList[0].zoneList = [];
+    const next = play(stateWith(true), Actions.gameStateChanged({ gameId: 1, data }));
+
+    expect(next.games[1].sagaSacrifices).toBeUndefined();
+    expect(next.games[1].commanderReturns).toBeUndefined();
+  });
+
+  it('clears every notice when the snapshot starts the game', () => {
+    const next = play(stateWith(false), Actions.gameStateChanged({ gameId: 1, data: snapshot(true) }));
+
+    expect(next.games[1].lethalAlerts).toBeUndefined();
+    expect(next.games[1].sagaSacrifices).toBeUndefined();
+    expect(next.games[1].commanderReturns).toBeUndefined();
+    expect(next.games[1].gameEndEffects).toBeUndefined();
   });
 });
 

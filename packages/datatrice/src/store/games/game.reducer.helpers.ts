@@ -16,10 +16,13 @@ import {
   ServerInfo_CommanderParty,
   ServerInfo_Counter,
   ServerInfo_Player,
+  ServerInfo_PlayerPropertiesSchema,
   ServerInfo_Prompt,
   ServerInfo_ResolveHistoryEntry,
   ServerInfo_ResolveHistoryEntry_Kind,
 } from '@autotrice/sockatrice/generated';
+import type { CaseReducer, PayloadAction } from '@reduxjs/toolkit';
+import type { GamesState } from './game.interfaces';
 import { cloneWith } from '../../common';
 import type { LogDescriptor, LogEntry } from '../../types/gameLog';
 
@@ -506,8 +509,8 @@ export function clearZoneCardOwner(zone: Enriched.ZoneEntry, cardId: number): vo
 // things the client already holds: `userInfo` (Servatrice resyncs with
 // withUserInfo=false, server_game.cpp:280) and any open "View library" snapshot
 // (`revealedCards` is local-only). Copies both from `previous` into the freshly
-// normalized `next` in place (it is fresh from normalizePlayers, so nothing else holds
-// it), so names, open zone views, and explicit card owners survive a mid-game resync.
+// normalized `next` (its entries and zones are fresh from normalizePlayers; its protobufs are the event's, so
+// they are cloned, never written), so names, open zone views, and explicit card owners survive a mid-game resync.
 // See .github/instructions/datatrice-game.instructions.md#servatrice-game-event-quirks.
 export function carryForwardResyncState(
   previous: { [playerId: number]: Enriched.PlayerEntry },
@@ -518,7 +521,8 @@ export function carryForwardResyncState(
     const prevPlayer = previous[id];
     const prevUserInfo = prevPlayer?.properties.userInfo;
     if (prevUserInfo && !next[id].properties.userInfo) {
-      next[id].properties.userInfo = prevUserInfo;
+      // A clone: `properties` is the event's own message, which the action payload still holds.
+      next[id].properties = cloneWith(ServerInfo_PlayerPropertiesSchema, next[id].properties, { userInfo: prevUserInfo });
     }
     if (prevPlayer) {
       for (const zoneName of Object.keys(next[id].zones)) {
@@ -706,4 +710,12 @@ export function isCombatEmpty(combat: ServerInfo_Combat): boolean {
     && combat.blockersConfirmedPlayerId.length === 0
     && !combat.damageStep
     && combat.issue.length === 0;
+}
+
+/**
+ * Runs an existing case reducer as one step of a larger event on the same draft, so the event
+ * changes state once and subscribers are notified once (web#852).
+ */
+export function stepRunner(state: GamesState, type: string) {
+  return <P>(reducer: CaseReducer<GamesState, PayloadAction<P>>, payload: P) => reducer(state, { type, payload });
 }

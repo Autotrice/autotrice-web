@@ -981,3 +981,103 @@ describe('Selectors.getCastableZoneCards', () => {
     expect(Selectors.getCastableZoneCards(next, 1)).toBe(first);
   });
 });
+
+describe('Selectors: reference stability on unrelated updates (web#852)', () => {
+  const table = (cards: ReturnType<typeof makeCard>[]) =>
+    makeZoneEntry({ name: ZoneName.TABLE, withCoords: true, cardCount: cards.length, cards });
+  const exile = (cards: ReturnType<typeof makeCard>[]) =>
+    makeZoneEntry({ name: ZoneName.EXILE, cardCount: cards.length, cards });
+
+  function twoSeats(): GamesState {
+    return makeState({
+      games: {
+        1: makeGameEntry({
+          players: {
+            1: makePlayerEntry({
+              zones: {
+                [ZoneName.TABLE]: table([
+                  makeCard({ id: 10, name: 'Bears' }),
+                  makeCard({ id: 11, name: 'Aura', attachPlayerId: 1, attachZone: ZoneName.TABLE, attachCardId: 10 }),
+                ]),
+                [ZoneName.EXILE]: exile([makeCard({ id: 12, exiledByPlayerId: 1, exiledByCardId: 10 })]),
+              },
+            }),
+            2: makePlayerEntry({
+              zones: {
+                [ZoneName.TABLE]: table([makeCard({ id: 20, name: 'Wall' }), makeCard({ id: 21, name: 'Host' })]),
+                [ZoneName.EXILE]: exile([makeCard({ id: 22, exiledByPlayerId: 2, exiledByCardId: 21 })]),
+              },
+            }),
+          },
+        }),
+      },
+    });
+  }
+
+  it('gives a seat a new attachment map when one of its attached cards changes', () => {
+    const state = twoSeats();
+    const before = Selectors.getAttachmentsByParent(rootState(state), 1, 1);
+    const next = gamesReducer(state, Actions.cardFieldsUpdated({
+      gameId: 1, playerId: 1, zoneName: ZoneName.TABLE, cardId: 11, fields: { tapped: true },
+    }));
+    const after = Selectors.getAttachmentsByParent(rootState(next), 1, 1);
+    expect(after).not.toBe(before);
+    expect(after.get(10)?.[0].card.tapped).toBe(true);
+  });
+
+  it('keeps the attachment map of one seat when another seat attaches an Aura', () => {
+    const state = twoSeats();
+    const before = Selectors.getAttachmentsByParent(rootState(state), 1, 1);
+    const next = gamesReducer(state, Actions.cardInsertedIntoZone({
+      gameId: 1, playerId: 2, zoneName: ZoneName.TABLE,
+      card: makeCard({ id: 23, name: 'Pacifism', attachPlayerId: 2, attachZone: ZoneName.TABLE, attachCardId: 20 }),
+    }));
+    expect(Selectors.getAttachmentsByParent(rootState(next), 1, 2).get(20)?.map((e) => e.card.name)).toEqual(['Pacifism']);
+    expect(Selectors.getAttachmentsByParent(rootState(next), 1, 1)).toBe(before);
+  });
+
+  it('keeps the tuck map of one seat when the tucks of another seat change', () => {
+    const state = twoSeats();
+    const before = Selectors.getTuckedExiledByHost(rootState(state), 1, 1);
+    const next = gamesReducer(state, Actions.cardInsertedIntoZone({
+      gameId: 1, playerId: 2, zoneName: ZoneName.EXILE,
+      card: makeCard({ id: 24, exiledByPlayerId: 2, exiledByCardId: 21 }),
+    }));
+    expect(Selectors.getTuckedExiledByHost(rootState(next), 1, 2).get(21)).toHaveLength(2);
+    expect(Selectors.getTuckedExiledByHost(rootState(next), 1, 1)).toBe(before);
+  });
+
+  it('keeps attachment and tuck maps when reading two open games in turn', () => {
+    const other = twoSeats().games[1];
+    other.players[1].zones[ZoneName.TABLE] = table([
+      makeCard({ id: 30, name: 'Elk' }),
+      makeCard({ id: 31, name: 'Sword', attachPlayerId: 1, attachZone: ZoneName.TABLE, attachCardId: 30 }),
+    ]);
+    other.players[1].zones[ZoneName.EXILE] = exile([makeCard({ id: 32, exiledByPlayerId: 1, exiledByCardId: 30 })]);
+    const state = makeState({ games: { 1: twoSeats().games[1], 2: other } });
+    const root = rootState(state);
+    const attach1 = Selectors.getAttachmentsByParent(root, 1, 1);
+    const tuck1 = Selectors.getTuckedExiledByHost(root, 1, 1);
+    Selectors.getAttachmentsByParent(root, 2, 1);
+    Selectors.getTuckedExiledByHost(root, 2, 1);
+    expect(Selectors.getAttachmentsByParent(root, 1, 1)).toBe(attach1);
+    expect(Selectors.getTuckedExiledByHost(root, 1, 1)).toBe(tuck1);
+  });
+
+  it('keeps getActiveGameIds when a card is tapped', () => {
+    const state = makeState({ games: { 1: twoSeats().games[1], 2: makeGameEntry() } });
+    const before = Selectors.getActiveGameIds(rootState(state));
+    const next = gamesReducer(state, Actions.cardFieldsUpdated({
+      gameId: 1, playerId: 2, zoneName: ZoneName.TABLE, cardId: 20, fields: { tapped: true },
+    }));
+    expect(next.games).not.toBe(state.games);
+    expect(Selectors.getActiveGameIds(rootState(next))).toBe(before);
+  });
+
+  it('keeps getActiveGames when a card is tapped', () => {
+    const state = makeState({ games: { 1: twoSeats().games[1], 2: makeGameEntry() } });
+    const before = Selectors.getActiveGames(rootState(state));
+    const next = rootState({ ...state, games: { ...state.games, 2: state.games[2] } });
+    expect(Selectors.getActiveGames(next)).toBe(before);
+  });
+});

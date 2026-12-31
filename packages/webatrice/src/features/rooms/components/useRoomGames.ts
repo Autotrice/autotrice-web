@@ -30,7 +30,7 @@ export interface RoomGamesPassword {
   action: RowAction;
 }
 
-export function useRoomGames(room: Room) {
+export function useRoomGames(room: Room, nowSeconds: number) {
   const roomId = room.info.roomId;
   const overrideRestrictions = useCanOverrideGameRestrictions();
   const join = useJoinGame();
@@ -59,7 +59,7 @@ export function useRoomGames(room: Room) {
 
   const activateGame = useCallback((gameId: number) => startJoin(gameId, 'join'), [startJoin]);
   const { sortBy, games: gameList, gameKeys: keys, selectedGameId, setSort, handleSelect, handleActivate } =
-    useOpenGames({ roomId, onActivateGame: activateGame });
+    useOpenGames({ roomId, nowSeconds, onActivateGame: activateGame });
 
   const sort = currentSortOption(sortBy);
   const sortDescending = sortBy.order.toUpperCase() === 'DESC';

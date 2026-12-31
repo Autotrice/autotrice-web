@@ -508,8 +508,14 @@ describe('SessionResponseImpl forwards', () => {
   it('gameJoined dispatches a GameActions action with the data', () => {
     const { impl, dispatch } = setup();
     const data = create(Event_GameJoinedSchema, { gameId: 7 });
-    impl.gameJoined(data);
-    expect(dispatch).toHaveBeenCalledWith(GameActions.gameJoined({ data }));
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
+      impl.gameJoined(data);
+      expect(dispatch).toHaveBeenCalledWith(GameActions.gameJoined({ data }));
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('notifyUser', () => {

@@ -10,7 +10,6 @@ export interface ObservedAction {
 }
 
 const T = games.Types;
-const PROPERTIES_UPDATED = games.Actions.playerPropertiesUpdated.type;
 
 const DISCONNECTED_PING = -1;
 
@@ -64,7 +63,8 @@ export function gameEventSound(action: ObservedAction, before: GamesState, after
       return leaver.properties.spectator ? 'spectator_leave' : 'player_leave';
     }
 
-    case PROPERTIES_UPDATED:
+    // The event reducer applies the properties itself (web#852): compare the player before and after it.
+    case T.PLAYER_PROPERTIES_CHANGED:
       return propertiesSound(payload, before, after);
 
     case T.GAME_LOG_NOTICE: {
