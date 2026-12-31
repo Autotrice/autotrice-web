@@ -1,13 +1,17 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const PORT = Number(process.env.LAYOUT_PORT ?? 4174);
+const VITE = 'node ../../node_modules/vite/bin/vite.js';
+// The CI "Tablet layout" job tests a build, which loads much faster (see vite.config.ts). The default is the dev server:
+// no build to wait for, and route-splitting.layout.spec.ts looks for the source files.
+const BUILT = process.env.LAYOUT_BUILD === '1';
 
 export default defineConfig({
   testDir: './specs',
   timeout: 180_000,
   expect: { timeout: 10_000 },
   fullyParallel: true,
-  workers: process.env.CI ? 2 : 4,
+  workers: 4,
   retries: 0,
   reporter: process.env.CI ? [['github'], ['list']] : 'list',
   outputDir: '../test-results/layout',
@@ -22,10 +26,13 @@ export default defineConfig({
     { name: 'webkit', use: { ...devices['Desktop Safari'] } },
   ],
   webServer: {
-    command: `node ../../node_modules/vite/bin/vite.js --port ${PORT} --strictPort --open false`,
+    command: BUILT
+      ? `${VITE} build -c layout-tests/vite.config.ts && ${VITE} preview -c layout-tests/vite.config.ts --port ${PORT} --strictPort`
+      : `${VITE} --port ${PORT} --strictPort --open false`,
     cwd: '..',
     url: `http://localhost:${PORT}/layout-tests/harness.html`,
-    env: { BROWSER: 'none' },
+    // The snow of December and January keeps a browser without a GPU busy: CI spent most of the tests' time on it.
+    env: { BROWSER: 'none', VITE_DISABLE_SEASONAL_EFFECTS: 'true' },
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
   },
