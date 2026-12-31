@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 
 import { games } from '@autotrice/data';
-import { Button } from '@app/components';
+import { Button, usePushToast } from '@app/components';
 import { useMenuShortcut } from '@app/feature-widgets/shortcuts';
 import { useAppSelector } from '@app/store';
 import { cx } from '@app/utils';
@@ -91,6 +91,23 @@ export default function TurnBar() {
   const passKeys = useMenuShortcut()('game.endTurn');
   const nextPhaseKeys = useMenuShortcut()('game.nextPhaseAction');
   const nextPhase = useNextPhaseAction(gameId ?? undefined);
+  const pushToast = usePushToast();
+  const passToastRef = useRef<{ close: () => void } | null>(null);
+  const passTitle = canPassTurn
+    ? t('PhaseTrack.passTitle')
+    : passIsActivePlayers && activePlayerName
+      ? t('TurnBar.passOnlyActive', { name: activePlayerName })
+      : t('TurnBar.passDisabled');
+  // Touch has no hover for the title, so a press on the button while it is off says why.
+  const handlePassPress = () => {
+    passToastRef.current?.close();
+    passToastRef.current = null;
+    if (canPassTurn) {
+      handlePass();
+    } else {
+      passToastRef.current = pushToast(passTitle, { severity: 'info', sessionScoped: true });
+    }
+  };
   const turnNumber = useAppSelector((state) => (gameId != null ? games.Selectors.getTurnNumber(state, gameId) : undefined));
   const extraPhaseCount = useAppSelector((state) =>
     gameId != null ? games.Selectors.getExtraPhases(state, gameId).length : 0,
@@ -358,17 +375,14 @@ export default function TurnBar() {
                 size="sm"
                 variant="primary"
                 data-testid="pass-turn-button"
-                onClick={handlePass}
-                disabled={!canPassTurn}
-                title={
-                  canPassTurn
-                    ? t('PhaseTrack.passTitle')
-                    : passIsActivePlayers && activePlayerName
-                      ? t('TurnBar.passOnlyActive', { name: activePlayerName })
-                      : t('TurnBar.passDisabled')
-                }
+                onClick={handlePassPress}
+                aria-disabled={!canPassTurn || undefined}
+                title={passTitle}
                 aria-keyshortcuts={passKeys.keyShortcuts || undefined}
-                className="shrink-0 board-motion"
+                className={cx(
+                  'shrink-0 board-motion',
+                  'aria-disabled:cursor-not-allowed aria-disabled:opacity-45 aria-disabled:hover:bg-accent',
+                )}
               >
                 {t('TurnBar.pass')}
                 {showKeyHints && passKeys.shortcut && <span className={keyHintClass}>{passKeys.shortcut}</span>}

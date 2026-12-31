@@ -45,7 +45,7 @@ Port of `table_zone.cpp:153-185`.
 `PHASE_COUNT = 11`. Desktop parity rules:
 
 - Phase 0 (Untap) double-click → "untap all"; phase 2 (Draw) double-click → "draw a card".
-- **`canPassTurn`** (drives `cmdNextTurn`): the active player (not conceded), a judge, or any seated player while the active seat has no connected client (ping -1; for a test player, its controller's). Matches `Server_Player::cmdNextTurn`.
+- **`canPassTurn`** (drives `cmdNextTurn`): the active player (not conceded), a judge, or any seated player while the active seat has no connected client (ping -1; for a test player, its controller's). Matches `Server_Player::cmdNextTurn`. A server that sends no `rules_capabilities` (stock Cockatrice) has no such rule: there any non-conceded participant passes.
 - **`canReverseTurn`** (drives `cmdReverseTurn`) and **`canDraw`** (the draw shortcuts): any non-conceded participant or a judge, off turn too.
 - **`canAdvancePhase`** (drives `cmdSetActivePhase`): local player must be the active player **or** a judge. Different gate from `canPassTurn` — easy to conflate.
 - **Next phase with action** ([phaseActions.ts](../../packages/webatrice/src/features/game/components/PhaseTrack/phaseActions.ts), desktop `actNextPhaseAction`): advance one phase (wrapping past End sends `cmdNextTurn`, not phase 0), then run the new phase's double-click action. The whole action is gated on `canAdvancePhase`, plus `canPassTurn` on the wrap — stricter than desktop, which lets the server reject the phase change while the draw or untap still lands.

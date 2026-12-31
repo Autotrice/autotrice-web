@@ -1,6 +1,6 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 import { Phase } from '@autotrice/data';
-import { makeGameEntry, makePlayerEntry, makePlayerProperties } from '@autotrice/data/testing';
+import { makeGameEntry, makeGameInfo, makePlayerEntry, makePlayerProperties } from '@autotrice/data/testing';
 
 import { createMockWebClient, renderWithProviders } from '../../../../__test-utils__';
 import GameMenu from './GameMenu';
@@ -17,6 +17,7 @@ function renderMenu({
     activePlayerId,
     spectator,
     judge,
+    info: makeGameInfo({ started: true, rulesCapabilities: 2n }),
     players: {
       1: makePlayerEntry({ properties: makePlayerProperties({ playerId: 1, conceded }) }),
       2: makePlayerEntry({ properties: makePlayerProperties({ playerId: 2 }) }),

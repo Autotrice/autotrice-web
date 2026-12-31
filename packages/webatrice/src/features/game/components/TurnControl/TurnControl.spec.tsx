@@ -69,11 +69,11 @@ describe('controlling another player\'s turn (CR 722)', () => {
   });
 
   it('offers to return to the controlled seat while acting as itself', () => {
-    const { game } = renderTurnBar({ ...controlled, activePlayerId: 2 }, (state) => {
+    const { game } = renderTurnBar({ ...controlled, activePlayerId: 2, rulesCapabilities: 2n }, (state) => {
       state.games.games[1].players[2].properties.turnControllerId = 1;
     });
     // The turn is passed as the controlled player, not from the own seat (#877).
-    expect(screen.getByTestId('pass-turn-button')).toBeDisabled();
+    expect(screen.getByTestId('pass-turn-button')).toHaveAttribute('aria-disabled', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'TurnControl.actAsControlled' }));
     expect(game.setActingPlayer).toHaveBeenCalledWith(1, 2);
   });
@@ -84,7 +84,7 @@ describe('having a turn controlled (CR 722)', () => {
     const { game } = renderTurnBar(controlled, asControlled);
     expect(screen.getByTestId('turn-control-status')).toHaveTextContent('TurnControl.controlledBy');
     expect(screen.getByTestId('next-phase-button')).toBeDisabled();
-    expect(screen.getByTestId('pass-turn-button')).toBeDisabled();
+    expect(screen.getByTestId('pass-turn-button')).toHaveAttribute('aria-disabled', 'true');
     fireEvent.click(screen.getByTestId('pass-turn-button'));
     expect(game.nextTurn).not.toHaveBeenCalled();
   });
@@ -114,7 +114,7 @@ describe('having a turn controlled (CR 722)', () => {
       }));
     });
     expect(screen.queryByTestId('turn-control-status')).toBeNull();
-    expect(screen.getByTestId('pass-turn-button')).toBeEnabled();
+    expect(screen.getByTestId('pass-turn-button')).not.toHaveAttribute('aria-disabled');
   });
 });
 

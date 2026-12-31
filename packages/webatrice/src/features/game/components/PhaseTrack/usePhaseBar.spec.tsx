@@ -415,6 +415,7 @@ describe('usePhaseBar', () => {
   it('sends no pass while another, connected player is active (#877)', () => {
     const state = stateWith({ activePlayerId: 2 });
     state.games[1].players[2] = makePlayerEntry({ properties: makePlayerProperties({ playerId: 2 }) });
+    state.games[1].info = { ...state.games[1].info, rulesCapabilities: 2n };
     const { result, webClient } = setup({ gamesState: state });
 
     expect(result.current.canPassTurn).toBe(false);

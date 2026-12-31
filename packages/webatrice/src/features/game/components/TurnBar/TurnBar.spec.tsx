@@ -40,6 +40,7 @@ function renderTurnBar({
   stack,
   readOnly = false,
   kept = {},
+  rulesCapabilities,
 }: {
   activePlayerId?: number;
   activePhase?: Phase;
@@ -68,11 +69,14 @@ function renderTurnBar({
   readOnly?: boolean;
   /** `kept_opening_hand` by player id; a player left out has none, as from an older server. */
   kept?: Record<number, boolean>;
+  /** Set on Autotrice servers; absent on stock Cockatrice. */
+  rulesCapabilities?: bigint;
 } = {}) {
   const preloadedState = buildSeatGameState({
     localPlayerId: 1,
     activePlayerId,
     automateCardEffects: automate,
+    rulesCapabilities,
     started,
     spectator,
     seats: [
@@ -323,17 +327,33 @@ describe('TurnBar waiting-on chip', () => {
     expect(screen.getByTestId('waiting-on')).toHaveTextContent('Waiting on Cara, Dan to declare blockers (1/3 locked)');
   });
 
-  it('says why Pass turn is off: another player is active, or the user may not act (#877)', () => {
+  it('says why Pass turn is off, also when pressed: another player is active, or the user may not act (#877)', () => {
     const pass = () => screen.getByTestId('pass-turn-button');
-    const { unmount } = renderTurnBar({ activePlayerId: 2 });
-    expect(pass()).toBeDisabled();
-    expect(pass()).toHaveAttribute('title', 'Only the active player (Bob) can pass the turn');
-    expect(pass()).toHaveAccessibleDescription('Only the active player (Bob) can pass the turn');
+    const { game, unmount } = renderTurnBar({ activePlayerId: 2, rulesCapabilities: 2n });
+    const reason = 'Only the active player (Bob) can pass the turn';
+    expect(pass()).toHaveAttribute('aria-disabled', 'true');
+    expect(pass()).toHaveAttribute('title', reason);
+    expect(pass()).toHaveAccessibleDescription(reason);
+    // Tab reaches it, and a press sends nothing but shows the reason, once however often it is pressed.
+    act(() => pass().focus());
+    expect(pass()).toHaveFocus();
+    fireEvent.click(pass());
+    fireEvent.click(pass());
+    expect(game.nextTurn).not.toHaveBeenCalled();
+    expect(screen.getAllByText(reason)).toHaveLength(1);
     unmount();
 
-    renderTurnBar({ activePlayerId: 2, spectator: true });
-    expect(pass()).toBeDisabled();
+    renderTurnBar({ activePlayerId: 2, spectator: true, rulesCapabilities: 2n });
+    expect(pass()).toHaveAttribute('aria-disabled', 'true');
     expect(pass()).toHaveAttribute('title', 'You cannot pass the turn right now');
+  });
+
+  it('passes another player\'s turn on a server that does not send rules_capabilities (stock Cockatrice)', () => {
+    const { game } = renderTurnBar({ activePlayerId: 2 });
+    const pass = screen.getByTestId('pass-turn-button');
+    expect(pass).not.toHaveAttribute('aria-disabled');
+    fireEvent.click(pass);
+    expect(game.nextTurn).toHaveBeenCalledTimes(1);
   });
 
   it('counts three pending defenders and lists them in the title', () => {

@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { games } from '@autotrice/data';
 import { useAppSelector } from '@app/store';
 
+import { serverLimitsPassToActivePlayer } from '../components/PhaseTrack/phaseActions';
 import { useGameActionsLocked, useGameReadOnly } from '../components/ui/GameReadOnlyContext';
 import { useCurrentGame } from './useCurrentGame';
 import { useTurnControl } from './useTurnControl';
@@ -41,10 +42,12 @@ export function useGameAffordances(gameId: number | undefined): GameAffordances 
       ? game?.players[game.ownPlayerId ?? game.localPlayerId]?.properties.conceded ?? false
       : isConceded;
     // The seat acted as (a test player, a player whose turn is controlled) is `localPlayerId`, and the server judges that
-    // seat. A judge passes for anyone; another player only when nobody is connected to play the active player's turn.
+    // seat. A judge passes for anyone; another player only when nobody is connected to play the active player's turn, or
+    // on a server without that rule.
     const canPassTurn = hasLiveGame && !locked && isStarted
       && (isJudge || (isParticipant && !isConceded
-        && (game.activePlayerId === game.localPlayerId || activeSeatUnattended)));
+        && (game.activePlayerId === game.localPlayerId || activeSeatUnattended
+          || !serverLimitsPassToActivePlayer(game.info.rulesCapabilities))));
     const canDraw = hasLiveGame && !locked && isStarted && !isConceded && (isJudge || isParticipant);
     const canReverseTurn =
       hasLiveGame && !locked && isStarted && (isJudge || (isParticipant && !isConceded));

@@ -266,7 +266,7 @@ describe('useNextPhaseAction', () => {
 
   it.each([
     ['off turn', { activePlayerId: 2 }],
-    ['off turn, at the wrap', { activePlayerId: 2, activePhase: Phase.EndCleanup }],
+    ['off turn, at the wrap', { activePlayerId: 2, activePhase: Phase.EndCleanup, rulesCapabilities: 2n }],
     ['a spectator', { spectator: true, activePlayerId: 2 }],
     ['conceded, at the wrap', { conceded: true, activePhase: Phase.EndCleanup }],
   ])('sends nothing when %s', (_label, opts) => {

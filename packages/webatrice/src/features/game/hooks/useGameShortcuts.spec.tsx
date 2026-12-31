@@ -156,7 +156,7 @@ function setup(opts: SetupOpts = {}) {
     game.handSizeAlert = { playerId: localPlayerId, count: 9, limit: 7, timeReceived: 1000 };
   }
   const gamesState: GamesState = {
-    games: { 1: { ...game, info: { ...game.info, gameId: 1 } } },
+    games: { 1: { ...game, info: { ...game.info, gameId: 1, rulesCapabilities: 2n } } },
     pings: opponentPing === undefined ? {} : { 1: { [localPlayerId]: 0, 8: opponentPing } },
   };
 
