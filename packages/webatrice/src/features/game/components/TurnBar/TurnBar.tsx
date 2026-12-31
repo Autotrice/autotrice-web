@@ -1,4 +1,5 @@
 import { Layers, LayoutGrid, PanelBottom, PanelRightOpen, Play, StepForward } from 'lucide-react';
+import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 
@@ -17,6 +18,7 @@ import { useGameViewportContext } from '../ui/GameViewportContext';
 import { useGameId } from '../ui/GameIdContext';
 import { useGameReadOnly } from '../ui/GameReadOnlyContext';
 import { GAME_FOCUS_RING } from '../ui/focusRing';
+import { useElementWidth } from '../../hooks/useElementWidth';
 import CommanderStatus from './CommanderStatus';
 import TurnQueueStatus from './TurnQueueStatus';
 import EffectsStatus from './EffectsStatus';
@@ -48,16 +50,23 @@ function waitingOnDetailText(detail: WaitingOnDetail, t: TFunction, cardName?: s
   }
 }
 
+/** Below this the bar scrolls as a whole, as on compact screens: strips of their own would be slivers. */
+const NARROW_BAR_PX = 720;
+
 // A bar beside the side panel in a 1280px or 1366px window has too little room for everything: the key hints go
-// first (the buttons' aria-keyshortcuts keep them), then the clock, which the chat panel shows too, then the turn
-// number. The "Waiting on ..." line needs the hints' room a little earlier.
+// first (the buttons' aria-keyshortcuts keep them), then the clock, which the chat panel shows too. The
+// "Waiting on ..." line needs the hints' room a little earlier.
 const KEY_HINT = 'font-mono text-[10px] opacity-80 [@container(max-width:999px)]:hidden';
 const KEY_HINT_WHILE_WAITING = '[@container(max-width:1099px)]:hidden';
 const NARROW_BAR_HIDES_CLOCK = '[@container(max-width:899px)]:hidden';
-const NARROW_BAR_HIDES_TURN_NUMBER = '[@container(max-width:699px)]:hidden';
 
-/** Land plays, designations, effects and the layout switch: this strip scrolls when the bar is too narrow for it. */
-const DETAILS_STRIP = 'flex min-w-0 shrink items-center gap-2.5 overflow-x-auto py-0.5 [scrollbar-width:thin] empty:hidden';
+// What stands before and after the phases scrolls in a strip of its own when the bar is too full. The padding
+// leaves room for the focus rings, which the strips would clip.
+const STRIP = 'flex items-center overflow-x-auto -mx-[3px] p-[3px] [scrollbar-width:thin]';
+/** Land plays, designations, effects, the layout switch and the stack: gives way first, but keeps room for a button. */
+const DETAILS_STRIP = `${STRIP} min-w-[8.25rem] shrink-[1000000] gap-2.5`;
+/** Whose turn it is, turn control and "Waiting on ...": gives way next, down to the turn pill. */
+const TURN_STRIP = `${STRIP} min-w-[6.5rem] shrink gap-2`;
 
 export default function TurnBar() {
   const { t } = useTranslation();
@@ -69,8 +78,12 @@ export default function TurnBar() {
   } = useTurnBar(gameId ?? undefined);
   const { setHoveredCard, showCardInfo } = useCardPreviewActions();
   const { isCompact, isMobile, isCoarsePointer, dockDrawerOpen, toggleDockDrawer } = useGameViewportContext();
-  // Compact and touch screens scroll the whole bar. Elsewhere the turn actions keep their room, and the rest gives way.
-  const barScrolls = isCompact || isCoarsePointer;
+  const barRef = useRef<HTMLDivElement>(null);
+  const barWidth = useElementWidth(barRef);
+  const isNarrow = !isCompact && !isCoarsePointer && barWidth > 0 && barWidth < NARROW_BAR_PX;
+  // Compact, touch and very narrow bars scroll as a whole, with the turn actions pinned. Elsewhere the turn actions
+  // keep their room, and the rest gives way.
+  const barScrolls = isCompact || isCoarsePointer || isNarrow;
   // Touch and compact screens have no keyboard to hint at; aria-keyshortcuts still carries them.
   const showKeyHints = !barScrolls;
   const keyHintClass = cx(KEY_HINT, waitingOn && KEY_HINT_WHILE_WAITING);
@@ -98,80 +111,85 @@ export default function TurnBar() {
 
   return (
     <div
+      ref={barRef}
       data-testid="turn-bar"
       data-local-turn={isLocalTurn ? 'true' : undefined}
       className={cx(
         'game__turnbar flex h-11 coarse:h-12 min-w-0 shrink-0 items-center gap-2.5 whitespace-nowrap px-2.5 board-motion transition-colors',
+        // Game.css scrolls compact and touch bars. The scroll padding keeps a focused item clear of the pinned actions.
+        isNarrow && 'overflow-x-auto overflow-y-hidden scroll-pr-[14rem] [scrollbar-width:thin]',
         !barScrolls && '[container-type:inline-size]',
         isLocalTurn
           ? 'border-b-2 border-b-accent bg-accent/10'
           : 'border-b border-border-subtle bg-bg-surface',
       )}
     >
-      <div className="flex min-w-0 shrink-0 items-center gap-2">
-        <span
-          data-testid="turn-bar-active"
-          className={cx(
-            'inline-flex max-w-[200px] items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[12.5px] font-bold tracking-tight',
-            isLocalTurn
-              ? 'bg-accent text-text-on-accent shadow-sm'
-              : activePlayerName
-                ? 'border border-accent/65 bg-accent-soft text-text-primary'
-                : 'px-0 font-semibold text-text-muted',
+      <div className={barScrolls ? 'contents' : TURN_STRIP}>
+        <div className="flex min-w-0 shrink-0 items-center gap-2">
+          <span
+            data-testid="turn-bar-active"
+            className={cx(
+              'inline-flex max-w-[200px] items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[12.5px] font-bold tracking-tight',
+              isLocalTurn
+                ? 'bg-accent text-text-on-accent shadow-sm'
+                : activePlayerName
+                  ? 'border border-accent/65 bg-accent-soft text-text-primary'
+                  : 'px-0 font-semibold text-text-muted',
+            )}
+          >
+            {isLocalTurn ? (
+              <Play className="h-3 w-3 shrink-0 fill-current" aria-hidden="true" />
+            ) : activePlayerName ? (
+              <span className="h-2 w-2 shrink-0 rounded-full bg-accent" aria-hidden="true" />
+            ) : null}
+            <span className="truncate">
+              {isLocalTurn
+                ? t('TurnBar.yourTurn')
+                : activePlayerName
+                  ? t('TurnBar.whoseTurn', { name: activePlayerName })
+                  : t('TurnBar.noTurn')}
+            </span>
+          </span>
+          {turnNumber !== undefined && (
+            <span
+              data-testid="turn-number"
+              className="shrink-0 text-[10.5px] tabular-nums text-text-muted"
+            >
+              {t('TurnBar.turnNumber', { number: turnNumber })}
+            </span>
           )}
-        >
-          {isLocalTurn ? (
-            <Play className="h-3 w-3 shrink-0 fill-current" aria-hidden="true" />
-          ) : activePlayerName ? (
-            <span className="h-2 w-2 shrink-0 rounded-full bg-accent" aria-hidden="true" />
-          ) : null}
-          <span className="truncate">
-            {isLocalTurn
-              ? t('TurnBar.yourTurn')
-              : activePlayerName
-                ? t('TurnBar.whoseTurn', { name: activePlayerName })
-                : t('TurnBar.noTurn')}
-          </span>
-        </span>
-        {turnNumber !== undefined && (
+          {gameId != null && !readOnly && (
+            <span
+              className={cx('shrink-0 text-[10.5px] tabular-nums text-text-muted', !barScrolls && NARROW_BAR_HIDES_CLOCK)}
+              title={t('TurnBar.elapsedTitle')}
+            >
+              {formatElapsed(elapsedSeconds)}
+            </span>
+          )}
+          <SeatSwitcher />
+          <TurnControlStatus />
+        </div>
+        {!readOnly && waitingOn && (
           <span
-            data-testid="turn-number"
-            className={cx('shrink-0 text-[10.5px] tabular-nums text-text-muted', !barScrolls && NARROW_BAR_HIDES_TURN_NUMBER)}
+            data-testid="waiting-on"
+            data-waiting-kind={waitingOn.kind}
+            data-local={waitingOn.local ? 'true' : 'false'}
+            title={`${waitingOnTitleLabel} ${waitingOnDetail}`}
+            className={cx(
+              'flex h-7 max-w-[240px] items-center gap-1 rounded-ui-sm border px-2',
+              barScrolls ? 'min-w-0 shrink-0' : 'min-w-[6rem] shrink',
+              'text-[11px] font-medium coarse:h-10 board-motion transition-colors',
+              waitingOn.local
+                ? 'border-accent/55 bg-accent/15 text-text-primary'
+                : 'border-border-subtle bg-bg-elevated text-text-secondary',
+            )}
           >
-            {t('TurnBar.turnNumber', { number: turnNumber })}
+            <span className="truncate">{waitingOnLabel}</span>{' '}
+            <span className="truncate text-text-muted">{waitingOnDetail}</span>
           </span>
         )}
-        {gameId != null && !readOnly && (
-          <span
-            className={cx('text-[10.5px] tabular-nums text-text-muted', !barScrolls && NARROW_BAR_HIDES_CLOCK)}
-            title={t('TurnBar.elapsedTitle')}
-          >
-            {formatElapsed(elapsedSeconds)}
-          </span>
-        )}
-        <SeatSwitcher />
-        <TurnControlStatus />
       </div>
-      {!readOnly && waitingOn && (
-        <span
-          data-testid="waiting-on"
-          data-waiting-kind={waitingOn.kind}
-          data-local={waitingOn.local ? 'true' : 'false'}
-          title={`${waitingOnTitleLabel} ${waitingOnDetail}`}
-          className={cx(
-            'flex h-7 max-w-[240px] items-center gap-1 rounded-ui-sm border px-2',
-            barScrolls ? 'min-w-0 shrink-0' : 'min-w-0 shrink',
-            'text-[11px] font-medium coarse:h-10 board-motion transition-colors',
-            waitingOn.local
-              ? 'border-accent/55 bg-accent/15 text-text-primary'
-              : 'border-border-subtle bg-bg-elevated text-text-secondary',
-          )}
-        >
-          <span className="truncate">{waitingOnLabel}</span>{' '}
-          <span className="truncate text-text-muted">{waitingOnDetail}</span>
-        </span>
-      )}
-      <PhaseTrack />
+      <PhaseTrack inScroller={isNarrow} />
       <div className={barScrolls ? 'contents' : DETAILS_STRIP}>
         {landPlays && (
           <span
@@ -226,61 +244,61 @@ export default function TurnBar() {
             )}
           </button>
         )}
-      </div>
-      {!isCompact && (
-        <div
-          className={cx('ml-auto flex min-w-0 items-center gap-1.5 overflow-x-auto', !barScrolls && 'shrink-[1000000]')}
-          role="group"
-          aria-label={t('TurnBar.stack')}
-        >
-          <span
-            className={cx(
-              'flex h-7 shrink-0 items-center gap-1.5 rounded-ui-sm border px-2 text-[11px] font-medium coarse:h-10',
-              stack.length > 0
-                ? 'border-accent/55 bg-accent/15 text-text-primary'
-                : 'border-transparent text-text-muted',
-            )}
+        {!isCompact && (
+          <div
+            className={cx('ml-auto flex items-center gap-1.5', isCoarsePointer ? 'min-w-0 overflow-x-auto' : 'shrink-0')}
+            role="group"
+            aria-label={t('TurnBar.stack')}
           >
-            <Layers className={cx('h-3.5 w-3.5 shrink-0', stack.length > 0 && 'text-accent')} aria-hidden="true" />
-            <span className="text-[10.5px] font-semibold uppercase tracking-[0.08em]">
-              {t('TurnBar.stack')}
-            </span>
-            {stack.length === 0 ? (
-              <span className="text-[11px] font-normal text-text-muted">{t('TurnBar.stackEmpty')}</span>
-            ) : (
-              <span className="rounded-full bg-accent px-1.5 text-[10px] font-bold tabular-nums text-bg-base">
-                {stack.length}
+            <span
+              className={cx(
+                'flex h-7 shrink-0 items-center gap-1.5 rounded-ui-sm border px-2 text-[11px] font-medium coarse:h-10',
+                stack.length > 0
+                  ? 'border-accent/55 bg-accent/15 text-text-primary'
+                  : 'border-transparent text-text-muted',
+              )}
+            >
+              <Layers className={cx('h-3.5 w-3.5 shrink-0', stack.length > 0 && 'text-accent')} aria-hidden="true" />
+              <span className="text-[10.5px] font-semibold uppercase tracking-[0.08em]">
+                {t('TurnBar.stack')}
               </span>
-            )}
-          </span>
-          {stack.map((item, i) => {
-            const isTop = i === stack.length - 1;
-            return (
-              <button
-                key={item.key}
-                type="button"
-                onMouseEnter={() => setHoveredCard(item.card)}
-                onMouseLeave={() => setHoveredCard(null)}
-                onFocus={() => setHoveredCard(item.card)}
-                onClick={() => showCardInfo(item.card)}
-                title={t('TurnBar.stackItem', {
-                  card: item.card.name,
-                  name: item.playerName ?? t('GameLog.player.number', { id: item.playerId }),
-                })}
-                className={cx(
-                  'flex h-7 shrink-0 max-w-[180px] items-center gap-1.5 rounded-ui-sm border bg-bg-elevated px-2 coarse:h-10',
-                  'text-[11.5px] font-medium text-text-primary hover:border-accent board-motion transition-colors',
-                  isTop ? 'border-accent/55' : 'border-border-subtle',
-                  GAME_FOCUS_RING,
-                )}
-              >
-                <span className="max-w-[56px] shrink truncate text-[10.5px] text-text-muted">{item.playerName}</span>
-                <span className="truncate">{item.card.name}</span>
-              </button>
-            );
-          })}
-        </div>
-      )}
+              {stack.length === 0 ? (
+                <span className="text-[11px] font-normal text-text-muted">{t('TurnBar.stackEmpty')}</span>
+              ) : (
+                <span className="rounded-full bg-accent px-1.5 text-[10px] font-bold tabular-nums text-bg-base">
+                  {stack.length}
+                </span>
+              )}
+            </span>
+            {stack.map((item, i) => {
+              const isTop = i === stack.length - 1;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onMouseEnter={() => setHoveredCard(item.card)}
+                  onMouseLeave={() => setHoveredCard(null)}
+                  onFocus={() => setHoveredCard(item.card)}
+                  onClick={() => showCardInfo(item.card)}
+                  title={t('TurnBar.stackItem', {
+                    card: item.card.name,
+                    name: item.playerName ?? t('GameLog.player.number', { id: item.playerId }),
+                  })}
+                  className={cx(
+                    'flex h-7 shrink-0 max-w-[180px] items-center gap-1.5 rounded-ui-sm border bg-bg-elevated px-2 coarse:h-10',
+                    'text-[11.5px] font-medium text-text-primary hover:border-accent board-motion transition-colors',
+                    isTop ? 'border-accent/55' : 'border-border-subtle',
+                    GAME_FOCUS_RING,
+                  )}
+                >
+                  <span className="max-w-[56px] shrink truncate text-[10.5px] text-text-muted">{item.playerName}</span>
+                  <span className="truncate">{item.card.name}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
       {(!readOnly || isCompact) && (
         <div
           className={cx(

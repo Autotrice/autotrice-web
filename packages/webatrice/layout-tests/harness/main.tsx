@@ -68,6 +68,15 @@ if (query.get('details') === '1') {
   built.effects = ['Disrupt Decorum: Goad all creatures you don\'t control.'];
   built.players[1]!.properties.playState = create(ServerInfo_PlayStateSchema, { landsPlayed: 0, maxLandPlays: 1 });
 }
+// control=1: the local player controls the last seat's turn (a "Mindslaver" effect) and plays from that seat.
+if (query.get('control') === '1') {
+  const controlled = Object.values(built.players).at(-1)!;
+  controlled.properties.turnControllerId = 1;
+  controlled.properties.userInfo!.name = 'Bartholomew_13';
+  built.ownPlayerId = 1;
+  built.localPlayerId = controlled.properties.playerId;
+  built.activePlayerId = controlled.properties.playerId;
+}
 const combatGame = combatMode && !spectator ? applyCombatFixture(built, combatMode) : built;
 // lobby=1: the same seats before the game starts, so the route shows the pre-game lobby instead of the board.
 const game = query.get('lobby') === '1'
