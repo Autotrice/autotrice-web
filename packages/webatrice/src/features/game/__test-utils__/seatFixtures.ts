@@ -74,6 +74,8 @@ export interface SeatGameSpec {
   omniscient?: boolean;
   server31?: boolean;
   automateCardEffects?: boolean;
+  /** Set on Autotrice servers; stock Cockatrice does not send it. */
+  rulesCapabilities?: bigint;
 }
 
 function counterSet(life: number) {
@@ -126,6 +128,7 @@ export function buildSeatGameState({
   omniscient = false,
   server31 = false,
   automateCardEffects = false,
+  rulesCapabilities = 0n,
 }: SeatGameSpec) {
   const players: Record<number, ReturnType<typeof makePlayerEntry>> = {};
   for (const seat of seats) {
@@ -143,7 +146,7 @@ export function buildSeatGameState({
           started,
           activePlayerId,
           players,
-          info: makeGameInfo({ started, spectatorsOmniscient: omniscient, automateCardEffects }),
+          info: makeGameInfo({ started, spectatorsOmniscient: omniscient, automateCardEffects, rulesCapabilities }),
         }),
       },
     },

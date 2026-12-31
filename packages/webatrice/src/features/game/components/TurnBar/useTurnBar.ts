@@ -27,6 +27,8 @@ export interface TurnBarModel {
   /** The active player's land drops this turn; absent when the server sends no play state. */
   landPlays?: { used: number; max: number };
   canPassTurn: boolean;
+  /** The pass is off only because another player is active, not because the user may not act at all. */
+  passIsActivePlayers: boolean;
   handlePass: () => void;
 }
 
@@ -64,7 +66,9 @@ export function useTurnBar(gameId: number | undefined): TurnBarModel {
       && isOpeningTurn(games.Selectors.getTurnNumber(state, gameId)),
   );
   const elapsedSeconds = useGameClock(gameId);
-  const { canPassTurn, handlePass } = usePhaseBar(gameId);
+  const { canPassTurn, canReverseTurn, handlePass } = usePhaseBar(gameId);
+  // Reversing the turn order needs the same (seated, not conceded, nobody controls the turn) without being active.
+  const passIsActivePlayers = !canPassTurn && canReverseTurn;
   const combat = useCombat({ gameId });
 
   const active = seated?.find((p) => p.properties.playerId === activePlayerId);
@@ -123,6 +127,6 @@ export function useTurnBar(gameId: number | undefined): TurnBarModel {
 
   return {
     activePlayerName, isLocalTurn, elapsedSeconds, stack, waitingOn, waitingOnPlayerName, waitingOnPlayerNames,
-    landPlays, canPassTurn, handlePass,
+    landPlays, canPassTurn, passIsActivePlayers, handlePass,
   };
 }

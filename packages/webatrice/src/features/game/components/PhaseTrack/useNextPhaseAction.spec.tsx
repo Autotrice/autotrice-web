@@ -14,6 +14,7 @@ import { useNextPhaseAction } from './useNextPhaseAction';
 function setup({
   activePhase = Phase.Upkeep as number,
   activePlayerId = 1,
+  opponentPing = 0,
   conceded = false,
   spectator = false,
   rulesCapabilities = undefined as bigint | undefined,
@@ -24,12 +25,15 @@ function setup({
     localPlayerId: 1,
     activePlayerId,
     spectator,
-    players: { 1: makePlayerEntry({ properties: makePlayerProperties({ playerId: 1, conceded }) }) },
+    players: {
+      1: makePlayerEntry({ properties: makePlayerProperties({ playerId: 1, conceded }) }),
+      2: makePlayerEntry({ properties: makePlayerProperties({ playerId: 2 }) }),
+    },
   });
   if (rulesCapabilities !== undefined) {
     game.info = { ...game.info, rulesCapabilities };
   }
-  const gamesState: GamesState = { games: { 1: game }, pings: {} };
+  const gamesState: GamesState = { games: { 1: game }, pings: { 1: { 1: 0, 2: opponentPing } } };
   const { Wrapper, webClient, store } = makeReduxWebClientHookWrapper({
     reducer: combineReducers({ games: games.gamesReducer, action: actionReducer }),
     preloadedState: { games: gamesState, action: actionReducer(undefined, { type: 'init' }) },
@@ -142,8 +146,8 @@ describe('useNextPhaseAction', () => {
       .toEqual([Phase.Upkeep, Phase.Draw]);
   });
 
-  it('End off turn: still passes the turn and untaps, gated on canPassTurn alone (spec §1)', () => {
-    const { result, order } = setup({ activePhase: Phase.EndCleanup, activePlayerId: 2 });
+  it('End off turn: passes the turn of a player who dropped and untaps, gated on canPassTurn alone (spec §1)', () => {
+    const { result, order } = setup({ activePhase: Phase.EndCleanup, activePlayerId: 2, opponentPing: -1 });
 
     expect(result.current.canRun).toBe(true);
     act(() => result.current.run());
@@ -163,7 +167,7 @@ describe('useNextPhaseAction', () => {
   });
 
   it.each(['phase', 'player'])('End: another player changing the %s does not release the wrap', (change) => {
-    const { result, store, order } = setup({ activePhase: Phase.EndCleanup, activePlayerId: 2 });
+    const { result, store, order } = setup({ activePhase: Phase.EndCleanup, activePlayerId: 2, opponentPing: -1 });
     act(() => result.current.run());
     act(() => {
       store.dispatch(change === 'phase'
@@ -262,6 +266,7 @@ describe('useNextPhaseAction', () => {
 
   it.each([
     ['off turn', { activePlayerId: 2 }],
+    ['off turn, at the wrap', { activePlayerId: 2, activePhase: Phase.EndCleanup, rulesCapabilities: 2n }],
     ['a spectator', { spectator: true, activePlayerId: 2 }],
     ['conceded, at the wrap', { conceded: true, activePhase: Phase.EndCleanup }],
   ])('sends nothing when %s', (_label, opts) => {

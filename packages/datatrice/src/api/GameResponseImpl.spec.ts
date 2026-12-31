@@ -40,14 +40,6 @@ function setup() {
 }
 
 describe('GameResponseImpl', () => {
-  beforeEach(() => {
-    vi.spyOn(Date, 'now').mockReturnValue(123456789);
-  });
-
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
   it('clearStore dispatches the clearStore action', () => {
     const { impl, dispatch } = setup();
     impl.clearStore();
@@ -69,19 +61,11 @@ describe('GameResponseImpl', () => {
   });
 
   it('playerLeft dispatches the playerLeft action with a captured timestamp', () => {
-    // Date.now() is captured inside playerLeft and embedded in the payload —
-    // pin it so the equality check is deterministic.
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
-    try {
-      const { impl, dispatch } = setup();
-      impl.playerLeft(7, 3, 2);
-      expect(dispatch).toHaveBeenCalledWith(
-        GameActions.playerLeft({ gameId: 7, playerId: 3, reason: 2, timeReceived: Date.now() }),
-      );
-    } finally {
-      vi.useRealTimers();
-    }
+    const { impl, dispatch } = setup();
+    impl.playerLeft(7, 3, 2);
+    expect(dispatch).toHaveBeenCalledWith(
+      GameActions.playerLeft({ gameId: 7, playerId: 3, reason: 2, timeReceived: Date.now() }),
+    );
   });
 
   it('actingPlayerChanged dispatches the actingPlayerChanged action', () => {

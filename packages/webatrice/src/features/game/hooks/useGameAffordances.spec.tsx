@@ -13,10 +13,10 @@ import {
 import { GameReadOnlyProvider } from '../components/ui/GameReadOnlyContext';
 import { useGameAffordances } from './useGameAffordances';
 
-function makeWrapper(gamesState: Pick<GamesState, 'games'>, readOnly = false) {
+function makeWrapper(gamesState: Pick<GamesState, 'games'>, readOnly = false, pings: GamesState['pings'] = {}) {
   const store = configureStore({
     reducer: { games: games.gamesReducer },
-    preloadedState: { games: { ...gamesState, pings: {} } } as { games: GamesState },
+    preloadedState: { games: { ...gamesState, pings } } as { games: GamesState },
   });
   return function Wrapper({ children }: { children: ReactNode }) {
     return (
@@ -86,6 +86,42 @@ describe('useGameAffordances', () => {
       canConcede: false,
       canUnconcede: false,
       canRoll: false,
+    });
+  });
+
+  describe('canPassTurn, the server\'s rule for the next turn (#877)', () => {
+    const TEST_PLAYER = { testPlayer: true, testPlayerControllerId: 9 };
+    it.each<[string, boolean, {
+      active: number; pings?: Record<number, number>; local?: number; conceded?: boolean; judge?: boolean; spectator?: boolean;
+      testPlayer?: boolean; capabilities?: bigint;
+    }]>([
+      ['the active player', true, { active: 7 }],
+      ['another player, with the active player connected', false, { active: 8 }],
+      ['another player, with the active player dropped', true, { active: 8, pings: { 8: -1 } }],
+      ['another player who conceded, with the active player dropped', false, { active: 8, pings: { 8: -1 }, conceded: true }],
+      ['another player, after a third one dropped', false, { active: 8, pings: { 9: -1 } }],
+      ['a test player being acted as, on its turn', true, { active: 8, local: 8, testPlayer: true, pings: { 8: -1 } }],
+      ['another player, with a test player active and its controller connected', false, { active: 8, testPlayer: true, pings: { 8: -1 } }],
+      ['another player, with a test player active and its controller dropped', true, { active: 8, testPlayer: true, pings: { 9: -1 } }],
+      ['a seated judge who conceded', true, { active: 8, judge: true, conceded: true }],
+      ['a judge without a seat', true, { active: 8, judge: true, spectator: true }],
+      ['another player, on a server without rules_capabilities', true, { active: 8, capabilities: 0n }],
+      ['another player who conceded, on such a server', false, { active: 8, capabilities: 0n, conceded: true }],
+      ['a spectator, on such a server', false, { active: 8, capabilities: 0n, spectator: true }],
+      ['a spectator, with the active player dropped', false, { active: 8, spectator: true, pings: { 8: -1 } }],
+    ])('%s: %s', (_who, expected, {
+      active, pings = {}, local = 7, conceded = false, judge = false, spectator = false, testPlayer, capabilities = 2n,
+    }) => {
+      const seat = (playerId: number, extra: Parameters<typeof makePlayerProperties>[0] = {}) =>
+        makePlayerEntry({ properties: makePlayerProperties({ playerId, ...extra }) });
+      const game = makeGameEntry({
+        localPlayerId: local, started: true, activePlayerId: active, judge, spectator,
+        players: { 7: seat(7, { conceded }), 8: seat(8, testPlayer ? TEST_PLAYER : {}), 9: seat(9) },
+      });
+      const store = { 1: { ...game, info: { ...game.info, gameId: 1, rulesCapabilities: capabilities } } };
+      const { result } = renderHook(() => useGameAffordances(1), { wrapper: makeWrapper({ games: store }, false, { 1: pings }) });
+
+      expect(result.current.canPassTurn).toBe(expected);
     });
   });
 

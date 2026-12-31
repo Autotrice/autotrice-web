@@ -95,6 +95,45 @@ describe('Selectors', () => {
     expect(Selectors.getPlayerPing(rootState(state), 999, 1)).toBe(0);
   });
 
+  describe('isActiveSeatUnattended', () => {
+    const seat = (playerId: number, extra: Parameters<typeof makePlayerProperties>[0] = {}) =>
+      [playerId, makePlayerEntry({ properties: makePlayerProperties({ playerId, ...extra }) })] as const;
+    const unattended = (activePlayerId: number, seats: ReturnType<typeof seat>[]) => Selectors.isActiveSeatUnattended(
+      rootState(makeState({ games: { 1: makeGameEntry({ activePlayerId, players: Object.fromEntries(seats) }) } })), 1,
+    );
+
+    it('is false while the active player is connected, true once they dropped or left', () => {
+      expect(unattended(2, [seat(1), seat(2, { pingSeconds: 3 })])).toBe(false);
+      expect(unattended(2, [seat(1), seat(2, { pingSeconds: -1 })])).toBe(true);
+      expect(unattended(2, [seat(1, { pingSeconds: -1 }), seat(2)])).toBe(false);
+      expect(unattended(2, [seat(1)])).toBe(true);
+    });
+
+    it('asks the controller of a test player, which has no client of its own', () => {
+      const testPlayer = seat(2, { pingSeconds: -1, testPlayer: true, testPlayerControllerId: 0 });
+      expect(unattended(2, [seat(0), seat(1), testPlayer])).toBe(false);
+      expect(unattended(2, [seat(0, { pingSeconds: -1 }), seat(1), testPlayer])).toBe(true);
+    });
+
+    it('follows the ping updates of a player who drops and comes back', () => {
+      let state = makeState({
+        games: { 1: makeGameEntry({ activePlayerId: 2, players: Object.fromEntries([seat(1), seat(2)]) }) },
+      });
+      const ping = (pingSeconds: number) => {
+        state = gamesReducer(state, Actions.playerPropertiesUpdated({
+          gameId: 1, playerId: 2, properties: create(ServerInfo_PlayerPropertiesSchema, { playerId: 2, pingSeconds }),
+        }));
+        return Selectors.isActiveSeatUnattended(rootState(state), 1);
+      };
+      expect(ping(-1)).toBe(true);
+      expect(ping(0)).toBe(false);
+    });
+
+    it('is false for a game it does not know', () => {
+      expect(Selectors.isActiveSeatUnattended(rootState(makeState()), 999)).toBe(false);
+    });
+  });
+
   describe('getPlayerFreeform', () => {
     const withPlayer = (freeformBattlefield?: boolean) => makeState({
       games: {
