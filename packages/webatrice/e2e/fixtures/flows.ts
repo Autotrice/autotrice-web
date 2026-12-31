@@ -15,7 +15,11 @@ export const E2E_HOST = { host: 'localhost', port: 4748 } as const;
 // Pre-seeded judge account (docker/servatrice/judge-seed.sql, admin = 4 → IsJudge).
 // Used by the judge-card-actions e2e to log in as a judge.
 export const E2E_JUDGE = { username: 'e2e_judge', password: 'password123' } as const;
-export const E2E_MODERATOR = { username: 'e2e_moderator', password: 'password123' } as const;
+// One for each worker, because a second login ends the account's first session. The admin has one spec file, so one worker.
+export const E2E_MODERATOR = {
+  username: process.env.TEST_PARALLEL_INDEX === '1' ? 'e2e_moderator2' : 'e2e_moderator',
+  password: 'password123',
+};
 export const E2E_ADMIN = { username: 'e2e_superuser', password: 'password123' } as const;
 
 export interface RegisteredSession {
