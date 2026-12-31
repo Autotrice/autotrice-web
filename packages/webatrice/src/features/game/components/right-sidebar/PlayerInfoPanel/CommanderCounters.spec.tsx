@@ -18,13 +18,16 @@ const SPEC: SeatGameSpec = {
 
 function renderCommanderSeat(
   seatId: number,
-  { commanderRules = true, openPrompt }: { commanderRules?: boolean; openPrompt?: GameDialogs['openPrompt'] } = {},
+  {
+    commanderRules = true, judge = false, openPrompt,
+  }: { commanderRules?: boolean; judge?: boolean; openPrompt?: GameDialogs['openPrompt'] } = {},
 ) {
   return renderSeatCell(SPEC, seatId, {
     gameDialogs: openPrompt ? { openPrompt } : undefined,
     mutateState: (state) => {
       const game = state.games.games[1];
       game.info.commanderRules = commanderRules;
+      game.judge = judge;
       const p1 = game.players[1];
       p1.properties.monarch = true;
       p1.properties.initiative = true;
@@ -59,9 +62,19 @@ describe('Commander counters in the life tile', () => {
     expect(pop.queryByTestId('lifebox-pop-initiative')).not.toBeInTheDocument();
   });
 
+  // The server refuses to lower poison or commander damage for anybody but a judge; tax stays free.
+  it('offers a player no way to step poison or commander damage down', () => {
+    renderCommanderSeat(1);
+    openPopout();
+    expect(screen.queryByRole('button', { name: 'Remove one from Poison' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Remove one from Bob · Kenrith' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add one to Poison' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add one to Bob · Kenrith' })).toBeInTheDocument();
+  });
+
   it('lets the owner step and set poison from the pop-out outside Commander-rules games', () => {
     const openPrompt = vi.fn();
-    const { game } = renderCommanderSeat(1, { commanderRules: false, openPrompt });
+    const { game } = renderCommanderSeat(1, { commanderRules: false, judge: true, openPrompt });
     openPopout();
 
     fireEvent.click(screen.getByRole('button', { name: 'Add one to Poison' }));
@@ -113,7 +126,7 @@ describe('Commander counters in the life tile', () => {
 
   it('steps counters by 1 on click, by 5 on Shift-click, and opens the set prompt on value click', () => {
     const openPrompt = vi.fn();
-    const { game } = renderCommanderSeat(1, { openPrompt });
+    const { game } = renderCommanderSeat(1, { judge: true, openPrompt });
     openPopout();
 
     fireEvent.click(screen.getByRole('button', { name: 'Add one to Bob · Kenrith' }));

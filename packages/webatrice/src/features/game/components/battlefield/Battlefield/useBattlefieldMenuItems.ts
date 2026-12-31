@@ -17,6 +17,7 @@ import type {
   PlayerCounterCommands,
   PlayerCounterViewModel,
 } from '../../ui/PlayerBoard/playerBoard.types';
+import { canLowerCounter } from '../../ui/PlayerBoard/canLowerCounter';
 import type { LifeControl, useSeatPrompts } from '../../ui/PlayerBoard/useSeatPrompts';
 import { buildCustomZonesMenu } from './customZonesMenu';
 import { buildSayMenu } from './sayMenu';
@@ -41,6 +42,7 @@ export interface UseBattlefieldMenuItemsArgs {
   openCounterPrompt: SeatPrompts['openCounterPrompt'];
   manaCounters: PlayerCounterViewModel['mana'];
   commanderCounters?: readonly CommanderCounterViewModel[];
+  isJudge?: boolean;
   incrementAllCardCounters: () => void;
   battlefieldDisplayList: readonly BattlefieldCardViewModel[];
   lastToken: SeatPrompts['lastToken'];
@@ -68,6 +70,7 @@ export function useBattlefieldMenuItems({
   openCounterPrompt,
   manaCounters,
   commanderCounters = [],
+  isJudge = false,
   incrementAllCardCounters,
   battlefieldDisplayList,
   lastToken,
@@ -110,6 +113,7 @@ export function useBattlefieldMenuItems({
   const buildDeltaItems = (
     apply: (delta: number) => void,
     hints?: { inc: MenuShortcut; dec: MenuShortcut },
+    raiseOnly = false,
   ): ContextMenuItem[] => {
     const items: ContextMenuItem[] = [];
     // +10 down to +1
@@ -119,7 +123,7 @@ export function useBattlefieldMenuItems({
     items.push({ divider: true });
     // -1 down to -10
     for (let i = 1; i <= 10; i++) {
-      items.push({ label: `-${i}`, onClick: () => apply(-i), ...(i === 1 ? hints?.dec : null) });
+      items.push({ label: `-${i}`, onClick: () => apply(-i), disabled: raiseOnly, ...(i === 1 ? hints?.dec : null) });
     }
     return items;
   };
@@ -199,7 +203,7 @@ export function useBattlefieldMenuItems({
           onClick: () => openCounterPrompt({ counterId: counter.id, label, currentValue: counter.count }),
         },
         { divider: true },
-        ...buildDeltaItems((d) => counterCommands.increment(counter.id, d)),
+        ...buildDeltaItems((d) => counterCommands.increment(counter.id, d), undefined, !canLowerCounter(counter.kind, isJudge)),
       ],
     };
   });

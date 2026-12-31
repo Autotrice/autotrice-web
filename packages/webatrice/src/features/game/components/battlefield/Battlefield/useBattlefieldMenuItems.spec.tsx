@@ -185,6 +185,24 @@ describe('useBattlefieldMenuItems', () => {
     expect(notice).toHaveBeenCalledWith(1);
   });
 
+  // The server refuses to lower poison or commander damage for anybody but a judge; tax stays free.
+  it('disables the minus rows of poison and commander damage for a player, not for a judge', () => {
+    const commanderCounters = [
+      { id: 20, kind: 'damage' as const, name: 'dmg', target: 'Kenrith (Bob)', count: 4 },
+      { id: 21, kind: 'tax' as const, name: 'tax', target: 'Atraxa', count: 2 },
+      { id: 22, kind: 'poison' as const, name: 'poison', count: 1 },
+    ];
+    const rows = (judge: boolean, label: string) => {
+      const { battlefieldMenuItems } = setup({ commanderCounters, isJudge: judge });
+      const counters = find(battlefieldMenuItems, 'Counters').submenu!.filter((i): i is Item => 'label' in i);
+      return counters.slice(-3).map((counter) => Boolean(find(counter.submenu!, label).disabled));
+    };
+    expect(rows(false, '-1')).toEqual([true, false, true]);
+    expect(rows(false, '-10')).toEqual([true, false, true]);
+    expect(rows(false, '+1')).toEqual([false, false, false]);
+    expect(rows(true, '-1')).toEqual([false, false, false]);
+  });
+
   it('offers Undo resolve in the battlefield menu when undoResolve is available', () => {
     const { battlefieldMenuItems, cardCommands } = setup({ undoResolve: { cardName: 'Test Purge' } });
     find(battlefieldMenuItems, 'Undo resolve: Test Purge').onClick!();

@@ -53,6 +53,7 @@ import { useKeyboardMove } from '../KeyboardMoveContext';
 import { useSeatMarquee } from './useSeatMarquee';
 import { useSeatPrompts } from './useSeatPrompts';
 import { useSeatShortcutOperations } from './useSeatShortcutOperations';
+import { useLocalIdentity } from '../../../hooks/useLocalIdentity';
 import { useZoneSettingsAllowed } from './useZoneSettingsAllowed';
 import { handDragIsLand } from '../../battlefield/Battlefield/cardPlacement';
 import { useSharedStackActive } from '../SharedStack/SharedStackContext';
@@ -130,6 +131,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
   const namedCounters = counters.named ?? EMPTY_NAMED_COUNTERS;
   const { alwaysRevealTopCard, alwaysLookAtTopCard, topCard: deckTopCard } = zones.library;
   const zoneSettingsAllowed = useZoneSettingsAllowed(playerId);
+  const { isJudge } = useLocalIdentity();
   const lifeCounter = counters.life;
   const lifeControl = useMemo(() => lifeCounter && {
     value: lifeCounter.value,
@@ -663,6 +665,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     cardCommands,
     counterCommands,
     spectator,
+    isJudge,
   });
   const battlefieldMenuItems = useMemo<ContextMenuItem[]>(
     () => (lastServerMana

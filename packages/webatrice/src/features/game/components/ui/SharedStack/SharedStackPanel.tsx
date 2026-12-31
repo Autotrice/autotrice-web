@@ -662,7 +662,8 @@ export default function SharedStackPanel() {
         || !stackOrder?.some((ref) => ref.playerId === item.playerId && ref.cardId === item.cardId)) {
         return true;
       }
-      // An effect waiting on an answer resolves wherever it sits.
+      // An effect waiting on an answer resolves wherever it sits. The server also wants own triggers to have been put on
+      // the stack together; that isn't on the wire, so Resolve stays and the server's refusal shows in the game log.
       if (serverPrompt?.casterPlayerId === item.playerId && serverPrompt.sourceCardId === item.cardId) {
         return true;
       }

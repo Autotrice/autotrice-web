@@ -9,6 +9,8 @@ import { Biohazard, ChessKing, ChevronDown, Compass, Hash, Swords, X } from 'luc
 import { cx } from '@app/utils';
 
 import { ESCAPE_OVERLAY, registerEscape } from '../../../hooks/escapeStack';
+import { useLocalIdentity } from '../../../hooks/useLocalIdentity';
+import { canLowerCounter } from '../../ui/PlayerBoard/canLowerCounter';
 import type { CommanderCounterViewModel } from '../../ui/PlayerBoard/playerBoard.types';
 import { usePlayerSeatContext } from '../../ui/PlayerBoard/PlayerSeatContext';
 import { GAME_FOCUS_RING } from '../../ui/focusRing';
@@ -81,7 +83,7 @@ const stepButton = cx(
 );
 
 function CounterRow({
-  icon, label, title, value, shade = 0, zero, onStep, onSet, testId,
+  icon, label, title, value, shade = 0, zero, onStep, onSet, raiseOnly, testId,
 }: {
   icon: ReactNode;
   label: string;
@@ -91,6 +93,8 @@ function CounterRow({
   zero?: boolean;
   onStep?: (delta: number) => void;
   onSet?: () => void;
+  /** Offer no "−" step. */
+  raiseOnly?: boolean;
   testId?: string;
 }) {
   const { t } = useTranslation();
@@ -106,7 +110,7 @@ function CounterRow({
     >
       <span className="flex w-[1.2em] shrink-0 justify-center" aria-hidden>{icon}</span>
       <span className="min-w-0 flex-1 truncate">{label}</span>
-      {onStep && (
+      {onStep && !raiseOnly && (
         <button
           type="button"
           className={stepButton}
@@ -164,6 +168,7 @@ export default function LifeBoxCounters({
     commanderCounters, counterCommands, isSelf, name, namedCounters, openCounterPrompt, seat,
   } = usePlayerSeatContext();
 
+  const { isJudge } = useLocalIdentity();
   const commanderRules = seat.commanderRules === true;
   const monarch = commanderRules && !!seat.monarch;
   const initiative = commanderRules && !!seat.initiative;
@@ -223,6 +228,7 @@ export default function LifeBoxCounters({
     return key ? t(key) : name;
   };
   const editable = (c: CommanderCounterViewModel, label: string) => (isSelf ? {
+    raiseOnly: !canLowerCounter(c.kind, isJudge),
     onStep: (delta: number) => counterCommands.increment(c.id, delta),
     onSet: () => openCounterPrompt({ counterId: c.id, label, currentValue: c.count }),
   } : {});

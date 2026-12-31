@@ -970,6 +970,30 @@ describe('SharedStackPanel', () => {
       expect(screen.getAllByTestId('stack-trigger-resolve')).toHaveLength(2);
     });
 
+    // The server lets only own triggers put on the stack together resolve in either order. The batch isn't on the wire,
+    // so an earlier own trigger keeps Resolve and the server's refusal frees it for another try.
+    it('keeps Resolve usable on an earlier own trigger after the server refuses it', async () => {
+      const { game } = renderStack({
+        localPlayerId: 1,
+        automateCardEffects: true,
+        seats: [{ playerId: 1, name: 'Alex', stack: [sagaA, sagaB] }],
+      }, {
+        stackOrder: [81, 82].map((cardId) => ({ playerId: 1, cardId })),
+      });
+      vi.mocked(game.resolveCard).mockImplementation((_gameId, _params, options) => options?.onError?.(1, {} as never));
+      await act(async () => {});
+
+      const earlier = () => screen.getAllByTestId('stack-trigger-resolve')[0];
+      await act(async () => {
+        fireEvent.click(earlier());
+      });
+      await act(async () => {
+        fireEvent.click(earlier());
+      });
+      expect(game.resolveCard).toHaveBeenCalledTimes(2);
+      expect(game.moveCard).not.toHaveBeenCalled();
+    });
+
     it('shows Handled for a refused trigger and removes the token with the manual move off the stack', async () => {
       const { game, store } = renderStack({
         localPlayerId: 1,
