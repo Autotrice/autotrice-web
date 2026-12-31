@@ -18,6 +18,7 @@ export * from './useOpenedReplays';
 export * from './playSound';
 export * from './usePhaseTrackPinned';
 export * from './useReduxEffect';
+export * from './useNowSeconds';
 export * from './useSettings';
 export * from './useSignOut';
 export * from './useSharedStore';

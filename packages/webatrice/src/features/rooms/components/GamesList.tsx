@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import type { Game, Room } from '@autotrice/data';
 import { Menu, MenuItem, MenuSeparator, VirtualRows } from '@app/components';
 import { AlertDialog, ConfirmDialog } from '@app/dialogs';
+import { useNowSeconds } from '@app/hooks';
 
 import RoomGameInfoDialog from '../dialogs/RoomGameInfoDialog/RoomGameInfoDialog';
 import GameRow, { gameName } from './GameRow';
@@ -12,7 +13,6 @@ import PasswordPopover from './PasswordPopover';
 import QuickFilterBar, { SORT_KEYS } from './QuickFilterBar';
 import { useElementWidth } from './useElementWidth';
 import { useGameLink } from './useGameLink';
-import { useNowSeconds } from './useNowSeconds';
 import { useRoomGameFilters } from './useRoomGameFilters';
 import { useRoomGames } from './useRoomGames';
 
