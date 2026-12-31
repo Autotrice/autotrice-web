@@ -306,6 +306,22 @@ describe('useAbilityRadialSource', () => {
     expect(h.activateAbility.mock.calls[2][0]).toEqual({ cardId: 5, abilityIndex: 2, payCost: true, x: 3 });
   });
 
+  it('asks for X on a -X loyalty ability, then sends it without payCost', async () => {
+    h.query.mockResolvedValue({ abilities: [
+      ability({ index: 0, cost: 'AddCounter<2/LOYALTY>' }),
+      ability({ index: 1, cost: 'SubCounter<X/LOYALTY>' }),
+    ], faceNames: [] });
+    const deferred = setup()!.deferred!;
+    const [plus, minusX] = (await deferred.load(ref(5))) as AbilityRadialOption[];
+    deferred.onCommit(ref(5), plus);
+    expect(h.activateAbility.mock.calls[0][0]).toEqual({ cardId: 5, abilityIndex: 0 });
+    deferred.onCommit(ref(5), minusX);
+    expect(h.activateAbility).toHaveBeenCalledTimes(1);
+    const prompt = h.openPrompt.mock.calls[0][0] as { xPrompt: { onSubmit: (x: number) => void } };
+    prompt.xPrompt.onSubmit(4);
+    expect(h.activateAbility.mock.calls[1][0]).toEqual({ cardId: 5, abilityIndex: 1, x: 4 });
+  });
+
   describe('during a target pick (#712)', () => {
     it('loads the abilities disabled, with the lock as the reason, and keeps Tap usable', async () => {
       h.query.mockResolvedValue({ abilities: [ability({ index: 0 }), ability({ index: 1, cost: '2' })], faceNames: [] });

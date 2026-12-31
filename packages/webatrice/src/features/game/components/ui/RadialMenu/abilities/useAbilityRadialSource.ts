@@ -9,7 +9,7 @@ import { ManaSymbol, usePushToast } from '@app/components';
 import { usePreference } from '@app/hooks';
 import { abilityTextInWords } from '@app/utils';
 
-import { costHasXMana, LOYALTY_ONLY_COST } from '../../../context-menus/SeatCardMenus/useActivateEntries';
+import { costAsksForX, LOYALTY_ONLY_COST } from '../../../context-menus/SeatCardMenus/useActivateEntries';
 import { isTargetingStackLocked } from '../../../../hooks/boardInteractionMode';
 import { xCostPrompt } from '../../../../hooks/dialogs/seatPrompts';
 import { supportsCardSupportQuery } from '../../../CardPreviewPane/CardSupportBadge';
@@ -207,9 +207,8 @@ export function useAbilityRadialSource({
             return;
           }
           // A cost beyond tapping is charged by the server only when asked (payCost), as for the context menu.
-          if (!abilityHasNonTapCost(ability.cost) || LOYALTY_ONLY_COST.test(ability.cost.trim())) {
-            activate(card, ability, false);
-          } else if (costHasXMana(ability.cost)) {
+          const payCost = abilityHasNonTapCost(ability.cost) && !LOYALTY_ONLY_COST.test(ability.cost.trim());
+          if (costAsksForX(ability.cost)) {
             openPrompt(xCostPrompt(t, {
               cardName: card.name,
               abilityText: abilityTextInWords(ability, t, card.name) || String(ability.index),
@@ -218,11 +217,11 @@ export function useAbilityRadialSource({
                   pushToast(t('CardMenu.targetingLocked'), { severity: 'warning', icon: AlertTriangle, sessionScoped: true });
                   return;
                 }
-                activate(card, ability, true, x);
+                activate(card, ability, payCost, x);
               },
             }));
           } else {
-            activate(card, ability, true);
+            activate(card, ability, payCost);
           }
         },
       },

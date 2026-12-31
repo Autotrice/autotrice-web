@@ -64,6 +64,18 @@ export function costHasXMana(cost: string): boolean {
   return tokens.includes('X');
 }
 
+/** A loyalty cost of X counters (`SubCounter<X/LOYALTY>`, "-X"). */
+const LOYALTY_X_COST = /^SubCounter<X\/LOYALTY>$/;
+
+/**
+ * True when the player announces X for this cost (`Command_ActivateAbility.x`): the mana X, or a
+ * loyalty ability's -X. Every place that activates an ability asks for X on it before sending;
+ * without x the server leaves the cost unpaid and can't resolve the ability.
+ */
+export function costAsksForX(cost: string): boolean {
+  return costHasXMana(cost) || LOYALTY_X_COST.test(cost.trim());
+}
+
 /** An ability the server can run as an ability token on the battlefield: not mana or cycling, and activated from the table. */
 export function activatableAbilities(abilities: readonly CardAbility[]): CardAbility[] {
   return abilitiesForZone(abilities, 'table').filter((a) => !a.isManaAbility && !a.isCycling && a.automated);
@@ -131,7 +143,7 @@ export function useActivateEntries({
   );
 
   const askXThenActivate = useCallback(
-    (cardId: number, ability: CardAbility) => {
+    (cardId: number, ability: CardAbility, payCost: boolean) => {
       if (isTargetingStackLocked(gameId)) {
         return;
       }
@@ -139,7 +151,7 @@ export function useActivateEntries({
       openPrompt(xCostPrompt(t, {
         cardName: name,
         abilityText: abilityTextInWords(ability, t, name) || String(ability.index),
-        onSubmit: (x) => activate(cardId, ability, true, x),
+        onSubmit: (x) => activate(cardId, ability, payCost, x),
       }));
     },
     [activate, gameId, name, onDone, openPrompt, t],
@@ -159,12 +171,14 @@ export function useActivateEntries({
         return [{
           label: t('CardMenu.activateAbility', { text }),
           ...lockProps,
-          onClick: () => activate(target.cardId, ability, false),
+          onClick: () => (costAsksForX(ability.cost)
+            ? askXThenActivate(target.cardId, ability, false)
+            : activate(target.cardId, ability, false)),
         }];
       }
       // With X in the mana cost the server needs the value: ask for it before sending (Command_ActivateAbility.x).
-      const payCost = costHasXMana(ability.cost)
-        ? () => askXThenActivate(target.cardId, ability)
+      const payCost = costAsksForX(ability.cost)
+        ? () => askXThenActivate(target.cardId, ability, true)
         : () => activate(target.cardId, ability, true);
       return [
         { label: t('CardMenu.activateAbility', { text }), ...lockProps, onClick: payCost },
