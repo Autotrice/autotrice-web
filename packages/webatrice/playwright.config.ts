@@ -19,6 +19,8 @@
 
 import { defineConfig, devices } from '@playwright/test';
 
+import { webkitLaunchOptions } from './e2e/fixtures/webkit';
+
 const PORT = 4173;
 const BASE_URL = `http://localhost:${PORT}`;
 
@@ -29,9 +31,11 @@ export default defineConfig({
   // specs like "boots & renders" should fail fast.
   timeout: 30_000,
   expect: { timeout: 5_000 },
-  fullyParallel: false, // share one Servatrice instance
+  fullyParallel: false,
   retries: process.env.CI ? 1 : 0,
-  workers: 1,
+  // The workers share one Servatrice, so accounts that a spec doesn't make itself are one per worker (see E2E_MODERATOR),
+  // and a spec must not count on being alone in the room.
+  workers: 2,
   reporter: process.env.CI ? [['github'], ['list'], ['html', { open: 'never' }]] : 'list',
   globalSetup: './e2e/global-setup.ts',
   use: {
@@ -55,7 +59,7 @@ export default defineConfig({
     },
     {
       name: 'webkit',
-      use: { ...devices['Desktop Safari'] },
+      use: { ...devices['Desktop Safari'], launchOptions: webkitLaunchOptions },
     },
   ],
   webServer: {

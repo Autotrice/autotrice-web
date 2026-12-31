@@ -1,4 +1,4 @@
--- Seeds privileged accounts for e2e tests: a judge, a moderator and an admin.
+-- Seeds privileged accounts for e2e tests: a judge, two moderators (one for each Playwright worker) and an admin.
 -- (The admin is `e2e_superuser`: servatrice-e2e.ini's disallowedwords rejects "admin" in user names.)
 --
 -- Servatrice derives the user-level flags from the `admin` column bitmask
@@ -33,6 +33,15 @@ INSERT INTO cockatrice_users
    registrationDate, active, clientid, adminnotes, privlevel, privlevelStartDate, privlevelEndDate)
 VALUES
   (2, 'e2e_moderator', '',
+   'e2eJudgeSalt0001eR9xr14F8Fi7+K8J4Zi85Xh0GzNs0GBmW4paPsLgmgXzzSoIT1U9MrqkLt1YBQwIW0m6HYw5niKjU5Rg8zmhoA==',
+   '', '', '', NOW(), 1, '', '', 'NONE', NOW(), NOW())
+ON DUPLICATE KEY UPDATE admin = 2;
+
+INSERT INTO cockatrice_users
+  (admin, name, realname, password_sha512, email, country, avatar_bmp,
+   registrationDate, active, clientid, adminnotes, privlevel, privlevelStartDate, privlevelEndDate)
+VALUES
+  (2, 'e2e_moderator2', '',
    'e2eJudgeSalt0001eR9xr14F8Fi7+K8J4Zi85Xh0GzNs0GBmW4paPsLgmgXzzSoIT1U9MrqkLt1YBQwIW0m6HYw5niKjU5Rg8zmhoA==',
    '', '', '', NOW(), 1, '', '', 'NONE', NOW(), NOW())
 ON DUPLICATE KEY UPDATE admin = 2;

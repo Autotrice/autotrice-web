@@ -24,12 +24,17 @@ function subscribeToDate(onChange: () => void): () => void {
   };
 }
 
-/** Decoration for the time of year, unless the user turned it off or their system asks for less motion. */
+/**
+ * Decoration for the time of year, unless the user turned it off or their system asks for less motion.
+ * `VITE_DISABLE_SEASONAL_EFFECTS=true` leaves it out of a build: the browser tests run without a GPU, where the snow
+ * takes most of the processor time.
+ */
 export default function SeasonalEffects() {
   const effect = useSyncExternalStore(subscribeToDate, () => seasonalEffectFor(new Date()));
   // Waits for the saved settings: until then a user who turned this off would see it for a moment.
   const { status, value: settings } = useSettings();
   const wanted = status === LoadingState.READY && !settings?.disableSeasonalEffects;
   const reducedMotion = usePrefersReducedMotion();
-  return effect === 'snow' && wanted && !reducedMotion ? <Snowfall /> : null;
+  const allowed = import.meta.env.VITE_DISABLE_SEASONAL_EFFECTS !== 'true';
+  return allowed && effect === 'snow' && wanted && !reducedMotion ? <Snowfall /> : null;
 }
