@@ -7,14 +7,18 @@ import { cardMetaFor } from '../../../battlefield/Battlefield/tokenScriptMeta';
 import type { BattlefieldCardViewModel } from '../../PlayerBoard/playerBoard.types';
 import type { LandManaPick } from '../../PlayerBoard/useLandTapMana';
 import {
+  grantInDoubt,
   hasSacrificeManaAbility,
   hasSelfSacrificeManaAbility,
   hasUnmodelledTapMana,
+  landHasPlainMana,
   makesColorForFree,
+  manaPickCost,
   metaWithoutPaidMana,
   resolveLandTapSideEffect,
   resolveTapManaEntries,
   type LandManaContext,
+  type ManaPickCost,
   type ManaColorCode,
 } from '../../SeatCard/manaIndicators';
 import { shownFaceName } from '../../../context-menus/CardContextMenu/castFaces';
@@ -160,14 +164,16 @@ function manaTapOptions(
   if (
     hasUnmodelledTapMana(card, meta, landManaContext)
     || hasSacrificeManaAbility(card, meta)
-    || hasSelfSacrificeManaAbility(card, meta)
+    // A granted ability may make the colors for the tap alone (The World Tree): then nothing need be sacrificed.
+    || (hasSelfSacrificeManaAbility(card, meta)
+      && (!landHasPlainMana(card, meta) || grantInDoubt(card, meta, landManaContext)))
   ) {
     // The server decides what these make (or asks what to sacrifice first); the pop-out asks the whole choice once the tap is sent.
     return null;
   }
   const sideEffect = resolveLandTapSideEffect(shownFaceName(card), meta);
   const dim = (colors: readonly ManaColorCode[]) => !!helpfulColors && !colors.some((c) => helpfulColors.has(c));
-  const withEffects = (label: string, color: ManaColorCode | null) => {
+  const withEffects = (label: string, color: ManaColorCode | null, cost?: ManaPickCost | null) => {
     const effects: string[] = [];
     if (sideEffect?.lifeLossAmount) {
       if (sideEffect.lifeLossOn === 'any') {
@@ -175,6 +181,15 @@ function manaTapOptions(
       } else if (sideEffect.lifeLossOn === 'colored' && color !== 'C') {
         effects.push(t('ManaChoice.dealsDamage', { amount: sideEffect.lifeLossAmount }));
       }
+    }
+    if (cost?.life && sideEffect?.lifeLossOn !== 'colored') {
+      effects.push(t('ManaChoice.payLife', { amount: cost.life }));
+    }
+    if (cost?.energy) {
+      effects.push(t('ManaChoice.payEnergy', { amount: cost.energy }));
+    }
+    if (cost?.sacrificesSelf) {
+      effects.push(t('ManaChoice.sacrificesSelf'));
     }
     return effects.length > 0 ? t('LandRadialMana.withEffects', { option: label, effects: effects.join(', ') }) : label;
   };
@@ -241,14 +256,22 @@ function manaTapOptions(
       options.push(...(step.options as LandManaRadialOption[]).map((option) => ({ ...option, stepCaption: step.caption })));
       continue;
     }
+    const costs = new Map(prod.options.map((color) => [color, manaPickCost(card, fullMeta, color, landManaContext)]));
     for (const color of prod.options) {
-      const name = colorName(t, color);
+      const cost = costs.get(color);
+      const makes = cost?.makes;
+      if (makes?.slice(0, makes.indexOf(color)).some((earlier) => costs.get(earlier)?.makes)) {
+        // Added together with an earlier one ("Add {W}{B}."): one option for both.
+        continue;
+      }
+      const name = (makes ?? [color]).map((made) => colorName(t, made)).join(' + ');
       options.push({
         id: `${entryIndex}:${color}`,
-        label: withEffects(prod.amount > 1 ? t('LandRadialMana.amountOf', { amount: prod.amount, mana: name }) : name, color),
-        icon: pipRow([color]),
-        dimmed: dim([color]),
-        pick: { color, entryIndex },
+        label: withEffects(prod.amount > 1 ? t('LandRadialMana.amountOf', { amount: prod.amount, mana: name }) : name, color, cost),
+        icon: pipRow(makes ?? [color]),
+        dimmed: dim(makes ?? [color]),
+        pick: { color, entryIndex, ...(makes ? { makes } : {}) },
+        ...(makes ? { makes } : {}),
       });
     }
   }

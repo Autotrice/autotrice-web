@@ -63,6 +63,10 @@ const metas = new Map<string, SeatCardMeta>([
   }],
   ['Mystic Gate', { typeLine: 'Land', text: '{T}: Add {C}.\n{W/U}, {T}: Add {W}{W}, {W}{U}, or {U}{U}.' }],
   ['Horizon Canopy', { typeLine: 'Land', text: '{T}, Pay 1 life: Add {G} or {W}.\n{1}, {T}, Sacrifice Horizon Canopy: Draw a card.' }],
+  ['Abandoned Outpost', { typeLine: 'Land', text: '{T}: Add {W}.\n{T}, Sacrifice Abandoned Outpost: Add one mana of any color.' }],
+  ['Ancient Spring', { typeLine: 'Land', text: '{T}: Add {U}.\n{T}, Sacrifice Ancient Spring: Add {W}{B}.' }],
+  ['Aether Hub', { typeLine: 'Land', text: '{T}: Add {C}.\n{T}, Pay {E}: Add one mana of any color.' }],
+  ['Starting Town', { typeLine: 'Land', text: '{T}: Add {C}.\n{T}, Pay 1 life: Add {W} or {B}.' }],
   ['Sol Ring', { typeLine: 'Artifact', text: '{T}: Add {C}{C}.' }],
   ['Ashnod\'s Altar', { typeLine: 'Artifact', text: 'Sacrifice a creature: Add {C}{C}.' }],
 ]);
@@ -84,9 +88,12 @@ const stomping = makeCard('14', 'Stomping Ground');
 const dualTwo = makeCard('15', 'Hallowed Fountain');
 const PAID = ['Nykthos, Shrine to Nyx', 'Shimmering Grotto', 'City of Brass', 'Mystic Gate', 'Horizon Canopy']
   .map((name, index) => makeCard(String(20 + index), name));
+const COSTLY = ['Abandoned Outpost', 'Ancient Spring', 'Aether Hub', 'Starting Town']
+  .map((name, index) => makeCard(String(30 + index), name));
 const own = [
   dual, tri, pain, forest, storage, altar, filter, combo, beacon, ring, filterTwo, painTwo, grave, stomping, dualTwo,
   ...PAID,
+  ...COSTLY,
 ];
 const landManaContext: LandManaContext = { cardMetaByName: metas, ownBattlefield: own, ownPlayerId: 1 };
 
@@ -127,6 +134,41 @@ describe('landManaRadialOptions', () => {
     const damage = 'ManaChoice.dealsDamage{"amount":1}';
     expect(options[0].label).toBe(`LandRadialMana.withEffects${JSON.stringify({ option: 'PlayerInfoPanel.mana.W', effects: damage })}`);
     expect(options[2].label).toBe('PlayerInfoPanel.mana.C');
+  });
+
+  it.each([
+    ['Abandoned Outpost', [
+      ['W', null], ['U', 'sacrificesSelf'], ['B', 'sacrificesSelf'], ['R', 'sacrificesSelf'], ['G', 'sacrificesSelf'],
+    ]],
+    ['Ancient Spring', [['W + B', 'sacrificesSelf'], ['U', null]]],
+    ['Aether Hub', [...['W', 'U', 'B', 'R', 'G'].map((color) => [color, 'payEnergy']), ['C', null]]],
+    ['Starting Town', [['W', 'payLife'], ['B', 'payLife'], ['C', null]]],
+  ] as [string, [string, string | null][]][])('shows what each color of %s costs beside the tap', (name, expected) => {
+    const options = orbs(COSTLY.find((card) => card.name === name)!)!;
+    expect(options.map((option) => option.label)).toEqual(expected.map(([colors, cost]) => {
+      const label = colors.split(' + ').map((color) => `PlayerInfoPanel.mana.${color}`).join(' + ');
+      const effects = cost && `ManaChoice.${cost}${cost === 'sacrificesSelf' ? '' : '{"amount":1}'}`;
+      return effects ? `LandRadialMana.withEffects${JSON.stringify({ option: label, effects })}` : label;
+    }));
+  });
+
+  it('leaves Abandoned Outpost to the server\'s choice when The World Tree makes every color for the tap', () => {
+    const tree = makeCard('90', 'The World Tree');
+    const cardMetaByName = new Map(metas).set('The World Tree', {
+      typeLine: 'Land',
+      text: '{T}: Add {G}.\nAs long as you control six or more lands, lands you control have "{T}: Add one mana of any color."',
+    });
+    const options = (forests: number) => landManaRadialOptions(COSTLY[0], {
+      canAct: true,
+      landManaContext: {
+        cardMetaByName,
+        ownPlayerId: 1,
+        ownBattlefield: [COSTLY[0], tree, ...Array.from({ length: forests }, (_, i) => makeCard(String(91 + i), 'Forest'))],
+      },
+      t,
+    });
+    expect(options(4)).toBeNull();
+    expect(options(3)?.[1].label).toContain('sacrificesSelf');
   });
 
   it('offers no menu for a single-colour land, so the gesture taps it directly', () => {

@@ -8,6 +8,7 @@ import {
   hasSelfSacrificeManaAbility,
   landManaIndicatorsEqual,
   makesColorForFree,
+  manaGrantsOffBattlefield,
   manaMaySplit,
   freeManaAbilityFor,
   manaMustDiffer,
@@ -928,6 +929,57 @@ describe('lands changed by other permanents', () => {
     expect(tap(aura('Enchanted land is a 4/4 Elemental creature with reach and haste. It\'s still a land.'))).toEqual([green]);
   });
 
+  it.each<[string, string, string[]]>([
+    ['Blazemire Verge', '{T}: Add {B}.\n{T}: Add {R}. Activate only if you control a Swamp or a Mountain.', ['B']],
+    ['Crumbling Vestige', 'When Crumbling Vestige enters, add one mana of any color.\n{T}: Add {C}.', ['C']],
+    [
+      'Forgotten Monument',
+      '{T}: Add {C}.\nOther Caves you control have "{T}, Pay 1 life: Add one mana of any color."',
+      ['C'],
+    ],
+    [
+      'The World Tree',
+      '{T}: Add {G}.\nAs long as you control six or more lands, lands you control have "{T}: Add one mana of any color."',
+      ['G'],
+    ],
+  ])('offers only what tapping %s can add', (_name, text, options) => {
+    const land: SeatCardMeta = { typeLine: 'Land', text };
+    expect(resolveTapManaEntries({ id: '1', name: 'Any Land' }, land, makeCtx([['Any Land', land]]))
+      .map((e) => e.production.options)).toEqual([options]);
+  });
+
+  it.each([
+    ['As long as you control six or more lands, lands you control have "{T}: Add one mana of any color."', 6, any],
+    ['As long as you control six or more lands, lands you control have "{T}: Add one mana of any color."', 5, ['G']],
+    ['Each land and Ally you control has "{T}: Add one mana of any color."', 1, any],
+  ])('reads "%s" with %i lands', (text, count, options) => {
+    const lands = Array.from({ length: count }, (_, i) => ({ id: String(i + 1), name: 'Forest' }));
+    const ctx = makeCtx([['Forest', forest], ['Any Grant', { typeLine: 'Creature', text }]], {
+      ownBattlefield: [...lands, { id: '9', name: 'Any Grant' }],
+    });
+    expect(resolveTapManaEntries(lands[0], forest, ctx).map((e) => e.production.options)).toEqual([options]);
+    expect(mayHaveGrantedMana(lands[0], forest, ctx)).toBe(options === any);
+  });
+
+  it.each<[string, string, string[]]>([
+    ['Song of the Dryads', 'Enchanted permanent is a colorless Forest land.', ['B', 'G']],
+    [
+      'Imprisoned in the Moon',
+      'Enchanted permanent is a colorless land with "{T}: Add {C}" and loses all other card types and abilities.',
+      ['C'],
+    ],
+  ])('reads the land %s makes of a permanent, with Urborg out', (_name, text, options) => {
+    const coffers: SeatCardMeta = { typeLine: 'Land', text: '{2}, {T}: Add {B} for each Swamp you control.' };
+    const urborg: SeatCardMeta = { typeLine: 'Legendary Land', text: 'Each land is a Swamp in addition to its other land types.' };
+    const card = { id: '1', name: 'Any Coffers' };
+    const ctx = makeCtx([['Any Coffers', coffers], ['Any Urborg', urborg], ['Any Aura', aura(text)]], {
+      ownPlayerId: 1,
+      ownBattlefield: [card, { id: '2', name: 'Any Urborg' }, { id: '3', name: 'Any Aura', attachTargetCardId: 1 }],
+    });
+    expect(resolveTapManaEntries(card, coffers, ctx).map((e) => e.production.options)).toEqual([options]);
+    expect(metaWithoutPaidMana(card, coffers, ctx)).toBeNull();
+  });
+
   it('reads who a static applies to', () => {
     const colorsWith = (text: string, side: 'own' | 'opponent') => resolveLandMana({ name: 'Forest' }, forest, makeCtx(
       [['Forest', forest], ['Any Static', { typeLine: 'Enchantment', text }]],
@@ -1118,20 +1170,33 @@ describe('abilities that cost mana, apart from the free ones (#872)', () => {
     expect([...paidManaPositions({ name: 'Any Land' }, card('{1}, {T}: Draw a card.\n{T}: Add {C}.'))]).toEqual([]);
   });
 
-  it.each<[string, string, string, boolean]>([
+  it.each<[string, string, string, boolean, 'own'?]>([
     ['Alpine Moon on a land', 'Land', 'Lands your opponents control with the chosen name lose all land types and abilities, and they gain '
       + '"{T}: Add one mana of any color."', true],
-    ['Cryptolith Rite on a creature', 'Creature — Satyr', 'Creatures you control have “{T}: Add one mana of any color.”', true],
-    ['Cryptolith Rite on a land', 'Land', 'Creatures you control have "{T}: Add one mana of any color."', false],
+    ['Cryptolith Rite on a creature', 'Creature — Satyr', 'Creatures you control have “{T}: Add one mana of any color.”', true, 'own'],
+    ['an opponent\'s Cryptolith Rite', 'Creature — Satyr', 'Creatures you control have "{T}: Add one mana of any color."', false],
+    ['Cryptolith Rite on a land', 'Land', 'Creatures you control have "{T}: Add one mana of any color."', false, 'own'],
     ['an Aura on another card', 'Land', 'Enchanted land has "{T}: Add {W} or {B}."', false],
     ['a token maker', 'Land', 'Create a Treasure token. (It has "{T}, Sacrifice this token: Add one mana of any color.")', false],
     ['Urborg', 'Land', 'Each land is a Swamp in addition to its other land types.', false],
-  ])('tells whether another permanent may grant mana: %s', (_name, typeLine, text, granted) => {
+  ])('tells whether another permanent may grant mana: %s', (_name, typeLine, text, granted, side) => {
+    const other = { id: '2', name: 'Other', attachTargetCardId: 5 };
     const ctx = makeCtx([['Any Card', card('{T}: Add {C}.', typeLine)], ['Other', card(text, 'Enchantment')]], {
-      ownBattlefield: [{ id: '1', name: 'Any Card' }],
-      opponentBattlefield: [{ id: '2', name: 'Other', attachTargetCardId: 5 }],
+      ownBattlefield: [{ id: '1', name: 'Any Card' }, ...(side ? [other] : [])],
+      opponentBattlefield: side ? [] : [other],
     });
     expect(mayHaveGrantedMana({ id: '1', name: 'Any Card' }, card('{T}: Add {C}.', typeLine), ctx)).toBe(granted);
+  });
+
+  it.each([
+    ['Until end of turn, lands you control gain "{T}: Add one mana of any color."', true],
+    ['{T}: Add {C}.\nAs long as Riftstone Portal is in your graveyard, lands you control have "{T}: Add {G} or {W}."', true],
+    ['{2}, Exile Shattered Seraph from your hand: Target land gains "{T}: Add {W}, {U}, or {B}."', true],
+    ['Lands you control have "{T}: Add one mana of any color."', false],
+    ['Destroy target land.', false],
+  ])('finds what may still give lands mana from the graveyard: %s', (text, found) => {
+    const spent = [{ id: '1', name: 'Any Spell' }];
+    expect(manaGrantsOffBattlefield(spent, new Map([['Any Spell', card(text, 'Instant')]]))).toEqual(found ? spent : []);
   });
 
   it('has nothing to set apart on a land that lost its abilities', () => {
