@@ -39,6 +39,8 @@ const getSortedRoomGamesBase = createSelector(
   }
 );
 
+// `nowSeconds` is the caller's clock (Unix seconds) for the game-age filter. A selector that read the clock
+// itself would only re-filter when another input changed, so an aged-out game stayed listed.
 const getFilteredRoomGamesBase = createSelector(
   [
     getSortedRoomGamesBase,
@@ -46,8 +48,9 @@ const getFilteredRoomGamesBase = createSelector(
     (state: State) => state.server?.user,
     (state: State) => state.server?.buddyList,
     (state: State) => state.server?.ignoreList,
+    (_state: State, _roomId: number, nowSeconds: number) => nowSeconds,
   ],
-  (sorted, filters, user, buddyList, ignoreList): Enriched.Game[] => {
+  (sorted, filters, user, buddyList, ignoreList, nowSeconds): Enriched.Game[] => {
     if (!filters || isGameFiltersAtDefaults(filters)) {
       return sorted;
     }
@@ -58,10 +61,12 @@ const getFilteredRoomGamesBase = createSelector(
         : false,
       isUserBuddy: (name) => Boolean(buddyList?.[name]),
       isUserIgnored: (name) => Boolean(ignoreList?.[name]),
-      nowSeconds: Math.floor(Date.now() / 1000),
+      nowSeconds,
     };
     return sorted.filter((game) => gameMatchesFilters(game, filters, ctx));
-  }
+  },
+  // A clock tick that hides no game keeps the same list.
+  { memoizeOptions: { resultEqualityCheck: shallowArrayEqual } },
 );
 
 export const Selectors = {

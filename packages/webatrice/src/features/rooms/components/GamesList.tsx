@@ -37,13 +37,13 @@ function rowHeight(): number {
 
 export default function GamesList({ room, header }: GamesListProps) {
   const { t } = useTranslation();
-  const games = useRoomGames(room);
+  const nowSeconds = useNowSeconds();
+  const games = useRoomGames(room, nowSeconds);
   const {
     gameList, selectedGameId, sort, sortDescending: descending, onSort, listRef, getRowProps, onRowsRendered,
     handleSelect, handleActivate, onAction, onMore, moreMenu, password,
   } = games;
-  const roomFilters = useRoomGameFilters(room.info.roomId);
-  const nowSeconds = useNowSeconds();
+  const roomFilters = useRoomGameFilters(room.info.roomId, nowSeconds);
   const gameLink = useGameLink();
   const [measureRef, width, section] = useElementWidth<HTMLElement>();
   const [gridHeader, setGridHeader] = useState<HTMLElement | null>(null);

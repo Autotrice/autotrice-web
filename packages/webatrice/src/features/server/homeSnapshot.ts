@@ -16,7 +16,7 @@ export function captureHomeSnapshot(state: RootState, host: string, startupRoom:
   const users = server.Selectors.getUsers(state);
   const buddyGames = buddyHostedGames(rooms.Selectors.getJoinedRooms(state), buddies);
   const openGames = usual && joined[usual.info.roomId]
-    ? joinableOpenGames(rooms.Selectors.getFilteredRoomGames(state, usual.info.roomId), {
+    ? joinableOpenGames(rooms.Selectors.getFilteredRoomGames(state, usual.info.roomId, Math.floor(Date.now() / 1000)), {
       exclude: new Set(buddyGames.map(({ game }) => game.info.gameId)),
       isRegistered: (user.userLevel & ServerInfo_User_UserLevelFlag.IsRegistered) !== 0,
       limit: 2,
