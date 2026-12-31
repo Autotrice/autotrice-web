@@ -4,6 +4,7 @@ import { games } from '@autotrice/data';
 import { ZoneName, type GameCommands } from '@autotrice/sockatrice';
 import { usePreference } from '@app/hooks';
 import { useAppSelector } from '@app/store';
+import { costManaTokens } from '@app/utils';
 
 import { useManaCommands } from './GameBoardCell/useManaCommands';
 import { useIncrementCounterFor } from './GameBoardCell/usePlayerCounterCommands';
@@ -427,7 +428,7 @@ export function ManaCastGateProvider({
       return manaColorsThatHelp(costs, liveSnapshot.pool, pendingTax);
     }
     if (serverCost != null && stackCardStillPresent) {
-      return manaColorsThatHelp([parseManaCostPips(serverCost)], serverSnapshot.pool);
+      return manaColorsThatHelp([parseManaCostPips(costManaTokens(serverCost))], serverSnapshot.pool);
     }
     return null;
   }, [pendingFaces, pendingTax, cardStillPresent, liveSnapshot.pool, serverCost, stackCardStillPresent, serverSnapshot.pool]);

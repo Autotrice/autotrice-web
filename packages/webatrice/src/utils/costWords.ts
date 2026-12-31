@@ -554,9 +554,16 @@ export function formatAbilityCost(cost: string, t: TFunction, cardName?: string)
   return new CostWriter(t, cardName).parts(tokens).join(', ');
 }
 
-/** Only the mana of a cost ("2 B Discard<1/Card>" → "2 B"), so the letters of its other parts are not read as mana. */
+/**
+ * Only the mana of a cost ("2 B Discard<1/Card>" → "2 B"), so the letters of its other parts are not read as mana.
+ * Scripts write a symbol with a choice as one word ("BP", "WU", "2W"); it is braced ("{B/P}"), because the mana
+ * parser reads the bare letters as separate symbols.
+ */
 export function costManaTokens(cost: string): string {
-  return costTokens(cost).filter((token) => !token.includes('<')).join(' ');
+  return costTokens(cost)
+    .filter((token) => !token.includes('<'))
+    .map((token) => (HYBRID_MANA.test(token) ? manaSymbol(token) ?? token : token))
+    .join(' ');
 }
 
 /** Everything in a cost but its mana, in words; empty when mana is all there is. */

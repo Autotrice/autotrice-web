@@ -199,4 +199,9 @@ describe('a cost split into mana and the rest', () => {
     expect(costPartsInWords('3 B Discard<1/Card>', t)).toBe('Discard a card');
     expect(costPartsInWords('3 B', t)).toBe('');
   });
+
+  it('braces a symbol that has a choice, so it stays one symbol', () => {
+    expect(costManaTokens('3 B BP')).toBe('3 B {B/P}');
+    expect(costManaTokens('WU 2R GUP Sac<1/Creature>')).toBe('{W/U} {2/R} {G/U/P}');
+  });
 });
