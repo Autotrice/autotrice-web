@@ -1,5 +1,9 @@
 import { useMemo } from 'react';
 
+import { games } from '@autotrice/data';
+import { useAppSelector } from '@app/store';
+
+import { serverLimitsPassToActivePlayer } from '../components/PhaseTrack/phaseActions';
 import { useGameActionsLocked, useGameReadOnly } from '../components/ui/GameReadOnlyContext';
 import { useCurrentGame } from './useCurrentGame';
 import { useTurnControl } from './useTurnControl';
@@ -9,7 +13,10 @@ export interface GameAffordances {
   isParticipant: boolean;
   isConceded: boolean;
   isStarted: boolean;
+  /** The server's rule for `Command_NextTurn` (`Server_Player::cmdNextTurn`, CR 102.1). */
   canPassTurn: boolean;
+  /** Draw (or undo a draw) by hand, which is allowed off turn. */
+  canDraw: boolean;
   canReverseTurn: boolean;
   canAdvancePhase: boolean;
   canConcede: boolean;
@@ -23,6 +30,8 @@ export function useGameAffordances(gameId: number | undefined): GameAffordances 
   const readOnly = useGameReadOnly();
   const locked = useGameActionsLocked(gameId);
   const { actingAsControlled } = useTurnControl(gameId);
+  const activeSeatUnattended = useAppSelector((state) =>
+    gameId != null && games.Selectors.isActiveSeatUnattended(state, gameId));
 
   return useMemo<GameAffordances>(() => {
     const hasLiveGame = !readOnly && gameId != null && game != null;
@@ -32,8 +41,14 @@ export function useGameAffordances(gameId: number | undefined): GameAffordances 
     const ownConceded = actingAsControlled
       ? game?.players[game.ownPlayerId ?? game.localPlayerId]?.properties.conceded ?? false
       : isConceded;
-    const canPassTurn =
-      hasLiveGame && !locked && isStarted && !isConceded && (isJudge || isParticipant);
+    // The seat acted as (a test player, a player whose turn is controlled) is `localPlayerId`, and the server judges that
+    // seat. A judge passes for anyone; another player only when nobody is connected to play the active player's turn, or
+    // on a server without that rule.
+    const canPassTurn = hasLiveGame && !locked && isStarted
+      && (isJudge || (isParticipant && !isConceded
+        && (game.activePlayerId === game.localPlayerId || activeSeatUnattended
+          || !serverLimitsPassToActivePlayer(game.info.rulesCapabilities))));
+    const canDraw = hasLiveGame && !locked && isStarted && !isConceded && (isJudge || isParticipant);
     const canReverseTurn =
       hasLiveGame && !locked && isStarted && (isJudge || (isParticipant && !isConceded));
     const canAdvancePhase =
@@ -48,11 +63,14 @@ export function useGameAffordances(gameId: number | undefined): GameAffordances 
       isConceded,
       isStarted,
       canPassTurn,
+      canDraw,
       canReverseTurn,
       canAdvancePhase,
       canConcede,
       canUnconcede,
       canRoll,
     };
-  }, [readOnly, locked, actingAsControlled, gameId, game, localPlayer, isSpectator, isJudge, isStarted]);
+  }, [
+    readOnly, locked, actingAsControlled, activeSeatUnattended, gameId, game, localPlayer, isSpectator, isJudge, isStarted,
+  ]);
 }

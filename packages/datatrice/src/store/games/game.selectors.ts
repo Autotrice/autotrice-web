@@ -317,6 +317,9 @@ export function viewedTurnControllerOf(game: Enriched.GameEntry): number | undef
   return controller === (game.ownPlayerId ?? game.localPlayerId) ? undefined : controller;
 }
 
+/** `ping_seconds` of a seat with no client. */
+const DISCONNECTED_PING = -1;
+
 export const Selectors = {
   getGames: ({ games }: State): { [gameId: number]: Enriched.GameEntry } => games.games,
 
@@ -354,6 +357,22 @@ export const Selectors = {
 
   getPlayerPing: ({ games }: State, gameId: number, playerId: number): number =>
     games.pings?.[gameId]?.[playerId] ?? 0,
+
+  /**
+   * Nobody is connected to play the active player's turn, so any seated player may pass it: that player dropped and kept
+   * their seat (the server reports a ping of -1), or left. A test player's turn is played by its controller's client.
+   */
+  isActiveSeatUnattended: ({ games }: State, gameId: number): boolean => {
+    const game = games.games[gameId];
+    if (!game) {
+      return false;
+    }
+    let seat = game.players[game.activePlayerId];
+    if (seat?.properties.testPlayer) {
+      seat = game.players[seat.properties.testPlayerControllerId];
+    }
+    return !seat || games.pings?.[gameId]?.[seat.properties.playerId] === DISCONNECTED_PING;
+  },
 
   getPlayerPlaymat: ({ games }: State, gameId: number, playerId: number): Playmat | null =>
     playmatOf(games.games[gameId]?.players[playerId]),

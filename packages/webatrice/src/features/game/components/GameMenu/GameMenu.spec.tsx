@@ -1,6 +1,6 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 import { Phase } from '@autotrice/data';
-import { makeGameEntry, makePlayerEntry, makePlayerProperties } from '@autotrice/data/testing';
+import { makeGameEntry, makeGameInfo, makePlayerEntry, makePlayerProperties } from '@autotrice/data/testing';
 
 import { createMockWebClient, renderWithProviders } from '../../../../__test-utils__';
 import GameMenu from './GameMenu';
@@ -17,7 +17,11 @@ function renderMenu({
     activePlayerId,
     spectator,
     judge,
-    players: { 1: makePlayerEntry({ properties: makePlayerProperties({ playerId: 1, conceded }) }) },
+    info: makeGameInfo({ started: true, rulesCapabilities: 2n }),
+    players: {
+      1: makePlayerEntry({ properties: makePlayerProperties({ playerId: 1, conceded }) }),
+      2: makePlayerEntry({ properties: makePlayerProperties({ playerId: 2 }) }),
+    },
   });
   renderWithProviders(<GameMenu className="" />, {
     webClient,
@@ -41,10 +45,10 @@ describe('GameMenu', () => {
     }
   });
 
-  it('lets a conceded judge reverse the turn order but not pass the turn', () => {
+  it('lets a conceded judge pass the turn and reverse the turn order', () => {
     const { webClient, item } = renderMenu({ judge: true, conceded: true });
 
-    expect(isDisabled(item('nextTurn'))).toBe(true);
+    expect(isDisabled(item('nextTurn'))).toBe(false);
     expect(isDisabled(item('reverseTurn'))).toBe(false);
     fireEvent.click(item('reverseTurn'));
     expect(webClient.request.game.reverseTurn).toHaveBeenCalledWith(1);
@@ -83,12 +87,12 @@ describe('GameMenu', () => {
     );
   });
 
-  it('lets a participant off turn pass or reverse the turn, but not change the phase', () => {
+  it('lets a participant off turn reverse the turn order, but not pass the turn or change the phase', () => {
     const { item } = renderMenu({ activePlayerId: 2 });
 
     expect(isDisabled(item('nextPhase'))).toBe(true);
     expect(isDisabled(item('nextPhaseAction'))).toBe(true);
-    expect(isDisabled(item('nextTurn'))).toBe(false);
+    expect(isDisabled(item('nextTurn'))).toBe(true);
     expect(isDisabled(item('reverseTurn'))).toBe(false);
   });
 

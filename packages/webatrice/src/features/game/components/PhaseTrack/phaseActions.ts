@@ -59,6 +59,15 @@ function phaseFollowUp(phase: Phase): PhaseFollowUp {
  */
 export const TURN_START_STEPS_BIT = 11n;
 
+/**
+ * Whether the server refuses `Command_NextTurn` from a player who is not active. No capability bit says so; a server
+ * with any bit set is an Autotrice server, which has the rule. Stock Cockatrice does not know the field and lets every
+ * seated player pass.
+ */
+export function serverLimitsPassToActivePlayer(rulesCapabilities: bigint | undefined): boolean {
+  return (rulesCapabilities ?? 0n) !== 0n;
+}
+
 export function serverRunsTurnStart(rulesCapabilities: bigint | undefined): boolean {
   return ((rulesCapabilities ?? 0n) >> TURN_START_STEPS_BIT) & 1n ? true : false;
 }
