@@ -43,6 +43,7 @@ export interface SeatShortcutSeat {
   handCount: number;
   alwaysRevealTopCard: boolean;
   alwaysLookAtTopCard: boolean;
+  zoneSettingsAllowed: boolean;
   manaCounters: PlayerCounterViewModel['mana'];
   lifeControl: LifeControl | undefined;
   lastToken: SeatPrompts['lastToken'];
@@ -121,14 +122,20 @@ const onLibrary = (op: SeatShortcut): SeatShortcut => (seat) => {
   }
 };
 
+const onZoneSettings = (op: SeatShortcut): SeatShortcut => (seat) => {
+  if (seat.zoneSettingsAllowed) {
+    op(seat);
+  }
+};
+
 const seatShortcuts = (t: TFunction): Record<SeatShortcutActionId, SeatShortcut> => ({
   'game.mulligan': (seat) => seat.handleRequestChooseMulligan(),
   'game.setLife': (seat) => seat.openLifePrompt(),
   'game.removeLocalArrows': (seat) => seat.targetCommands.clearOwnArrows(),
   'game.doesntUntap': onSelection((ops) => ops.toggleDoesntUntap()),
   'game.moveTopUntil': onLibrary((seat) => seat.openMoveTopUntilDialog()),
-  'game.alwaysRevealTopCard': (seat) => seat.zoneCommands.setAlwaysRevealTopCard(!seat.alwaysRevealTopCard),
-  'game.alwaysLookAtTopCard': (seat) => seat.zoneCommands.setAlwaysLookAtTopCard(!seat.alwaysLookAtTopCard),
+  'game.alwaysRevealTopCard': onZoneSettings((seat) => seat.zoneCommands.setAlwaysRevealTopCard(!seat.alwaysRevealTopCard)),
+  'game.alwaysLookAtTopCard': onZoneSettings((seat) => seat.zoneCommands.setAlwaysLookAtTopCard(!seat.alwaysLookAtTopCard)),
   'game.viewTopCards': onLibrary((seat) => seat.openViewLibraryCountPrompt({ isReversed: false, deckSize: seat.deckCount })),
   'game.viewBottomCards': onLibrary((seat) => seat.openViewLibraryCountPrompt({ isReversed: true, deckSize: seat.deckCount })),
   'game.createToken': (seat) => seat.openCreateTokenDialog(),

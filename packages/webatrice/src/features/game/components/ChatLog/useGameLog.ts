@@ -1,10 +1,12 @@
 import { useTranslation } from 'react-i18next';
-import { useEffect, useRef, useState, RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, RefObject } from 'react';
 import { useGameClock } from './useGameClock';
 import { useWebClient } from '@autotrice/data/react';
 import { games, server } from '@autotrice/data';
 import { useAdminLocked } from '@app/hooks';
 import { useAppSelector } from '@app/store';
+import { MAX_TEXT_LENGTH } from '@app/types';
+import { clampUtf8 } from '@app/utils';
 import { GameMessage, PlayerEntry } from '@autotrice/data';
 const EMPTY_MESSAGES: GameMessage[] = [];
 
@@ -75,7 +77,8 @@ export function useGameLog({ gameId, listRef, visible = true }: UseGameLogArgs):
 
   const displaySeconds = useGameClock(gameId);
 
-  const [draft, setDraft] = useState('');
+  const [draft, setRawDraft] = useState('');
+  const setDraft = useCallback((value: string) => setRawDraft(clampUtf8(value, MAX_TEXT_LENGTH)), []);
 
   // Pin to bottom unless the user scrolled up; capture before render.
   const wasPinnedRef = useRef(true);

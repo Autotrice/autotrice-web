@@ -1,4 +1,4 @@
-import { act, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import { games } from '@autotrice/data';
 
 import { renderWithProviders } from '../../../../__test-utils__';
@@ -84,6 +84,15 @@ describe('ChatLog', () => {
     it('stops typing in the say box at the server\'s message cap', () => {
       const { container } = renderLog();
       expect(container.querySelector('#game-log-say-input')).toHaveAttribute('maxlength', '4095');
+    });
+
+    it('clamps a multi-byte message to the server\'s byte cap', () => {
+      const { container } = renderLog();
+      const input = container.querySelector('#game-log-say-input')!;
+      fireEvent.change(input, { target: { value: 'é'.repeat(2100) } });
+      expect(input).toHaveValue('é'.repeat(2047));
+      fireEvent.change(input, { target: { value: `${'a'.repeat(4093)}😀` } });
+      expect(input).toHaveValue('a'.repeat(4093));
     });
 
     it('names the say box once, by its label', () => {

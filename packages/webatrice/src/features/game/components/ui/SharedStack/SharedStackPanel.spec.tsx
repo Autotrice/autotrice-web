@@ -1,8 +1,9 @@
 import { useEffect } from 'react';
+import { create } from '@bufbuild/protobuf';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { games } from '@autotrice/data';
 import { ZoneName } from '@autotrice/sockatrice';
-import { Event_GameLogNotice_NoticeType } from '@autotrice/sockatrice/generated';
+import { Event_GameLogNotice_NoticeType, ServerInfo_PromptSchema } from '@autotrice/sockatrice/generated';
 import { makeCard } from '@autotrice/data/testing';
 
 import { createMockWebClient, renderWithProviders } from '../../../../../__test-utils__';
@@ -858,6 +859,29 @@ describe('SharedStackPanel', () => {
       expect(game.resolveCard).toHaveBeenCalledWith(1, { cardId: COUNTERSPELL.id }, expect.anything()));
     expect(game.resolveCard).toHaveBeenCalledTimes(1);
     expect(game.moveCard).not.toHaveBeenCalled();
+  });
+
+  it('offers Resolve on your own lower spell while it waits on an answer', async () => {
+    vi.mocked(lookupCard).mockImplementation(async (name: string) => found(name, 'Instant'));
+    const { game } = renderStack(
+      {
+        localPlayerId: 1,
+        automateCardEffects: true,
+        seats: [{ playerId: 1, name: 'Alex', stack: [WRATH, COUNTERSPELL] }],
+      },
+      {
+        stackOrder: [{ playerId: 1, cardId: WRATH.id }, { playerId: 1, cardId: COUNTERSPELL.id }],
+        mutate: (state) => {
+          const prompt = create(ServerInfo_PromptSchema, { casterPlayerId: 1, responderPlayerId: 2, sourceCardId: WRATH.id });
+          state.games.games[1].serverPrompt = { prompt, timeReceived: 1 };
+        },
+      },
+    );
+    await act(async () => {});
+
+    fireEvent.click(cardEl(WRATH.id, 'stack'));
+    fireEvent.click(screen.getByTestId('stack-resolve'));
+    await waitFor(() => expect(game.resolveCard).toHaveBeenCalledWith(1, { cardId: WRATH.id }, expect.anything()));
   });
 
   it('resets selection back to the new top spell when a counterspell is cast onto the stack', async () => {

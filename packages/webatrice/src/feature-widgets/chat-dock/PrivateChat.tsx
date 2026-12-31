@@ -5,7 +5,7 @@ import { MessageSquare, Send } from 'lucide-react';
 import { MessageText } from '@app/components';
 import { useAppSelector } from '@app/store';
 import { MAX_TEXT_LENGTH } from '@app/types';
-import { cx, isPrivilegedUser, type ChatHighlight } from '@app/utils';
+import { clampUtf8, cx, isPrivilegedUser, type ChatHighlight } from '@app/utils';
 
 import { server, type PrivateChatHistory, type PrivateConversationEntry } from '@autotrice/data';
 import { getChatDraft, useChatDraft, useChatHighlight, useCommandFailureMessage, useReduxEffect } from '@app/hooks';
@@ -109,7 +109,7 @@ export default function PrivateChat({
           type="text"
           maxLength={MAX_TEXT_LENGTH}
           value={draft}
-          onChange={(e) => setDraft(e.target.value)}
+          onChange={(e) => setDraft(clampUtf8(e.target.value, MAX_TEXT_LENGTH))}
           placeholder={t('PrivateChat.input', { name: peerName })}
           aria-label={t('PrivateChat.input', { name: peerName })}
           className={cx(

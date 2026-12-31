@@ -50,9 +50,10 @@ export default function CommanderStatus() {
   const activePlayerId = useAppSelector((state) =>
     gameId != null ? games.Selectors.getActivePlayerId(state, gameId) : undefined,
   );
-  // What is on top of the stack is what is resolving.
+  // What is on top of the stack is resolving, and so is an effect still waiting on an answer.
   const resolvingIsMine = useAppSelector((state) => gameId != null
-    && games.Selectors.getStackOrder(state, gameId)?.at(-1)?.playerId === localPlayerId);
+    && (games.Selectors.getStackOrder(state, gameId)?.at(-1)?.playerId === localPlayerId
+      || games.Selectors.getServerPrompt(state, gameId)?.prompt.casterPlayerId === localPlayerId));
   const seated = useAppSelector((state) =>
     gameId != null ? games.Selectors.getSeatedPlayers(state, gameId) : undefined,
   );

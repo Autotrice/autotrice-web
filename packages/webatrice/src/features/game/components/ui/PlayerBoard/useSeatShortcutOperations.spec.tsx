@@ -76,6 +76,7 @@ interface SetupArgs {
   handCount?: number;
   manaCounters?: PlayerCounterViewModel['mana'];
   lastToken?: CreateTokenRequest | null;
+  zoneSettingsAllowed?: boolean;
 }
 
 function setup({
@@ -86,6 +87,7 @@ function setup({
   handCount = 2,
   manaCounters = { O: { id: 7, count: 0 } },
   lastToken = null,
+  zoneSettingsAllowed = true,
 }: SetupArgs = {}) {
   const registry = createSeatShortcutRegistry();
   const dialogs = {
@@ -158,6 +160,7 @@ function setup({
       handCount,
       alwaysRevealTopCard: false,
       alwaysLookAtTopCard: false,
+      zoneSettingsAllowed,
       manaCounters,
       lifeControl,
       lastToken: lastTokenState,
@@ -217,6 +220,14 @@ describe('useSeatShortcutOperations', () => {
     expect(counterCommands.increment).toHaveBeenCalledWith(7, 1);
     expect(zoneCommands.setAlwaysRevealTopCard).toHaveBeenCalledWith(true);
     expect(props.openViewLibraryCountPrompt).toHaveBeenCalledWith({ isReversed: true, deckSize: 30 });
+  });
+
+  it('leaves the always reveal and look keys alone when the server would refuse them', () => {
+    const { run, zoneCommands } = setup({ zoneSettingsAllowed: false });
+    run('game.alwaysRevealTopCard');
+    run('game.alwaysLookAtTopCard');
+    expect(zoneCommands.setAlwaysRevealTopCard).not.toHaveBeenCalled();
+    expect(zoneCommands.setAlwaysLookAtTopCard).not.toHaveBeenCalled();
   });
 
   it('does nothing battlefield-scoped without a battlefield selection', () => {

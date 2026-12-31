@@ -501,7 +501,10 @@ export default function SharedStackPanel() {
     return out;
   }, [players, t]);
   // The server refuses an opponent's resolve, without a word, while anybody has a question to answer.
-  const questionOpen = useAppSelector((state) => gameId != null && games.Selectors.getServerPrompt(state, gameId) != null);
+  const serverPrompt = useAppSelector((state) =>
+    gameId != null ? games.Selectors.getServerPrompt(state, gameId)?.prompt : undefined,
+  );
+  const questionOpen = serverPrompt != null;
   const resolveRefusals = useAppSelector((state) =>
     gameId != null ? games.Selectors.getResolveRefusals(state, gameId) : undefined,
   );
@@ -659,11 +662,15 @@ export default function SharedStackPanel() {
         || !stackOrder?.some((ref) => ref.playerId === item.playerId && ref.cardId === item.cardId)) {
         return true;
       }
+      // An effect waiting on an answer resolves wherever it sits.
+      if (serverPrompt?.casterPlayerId === item.playerId && serverPrompt.sourceCardId === item.cardId) {
+        return true;
+      }
       const above = items.slice(items.findIndex((i) => i.key === item.key));
       return above.length === 1 || (item.playerId === localPlayerId
         && above.every((i) => i.playerId === item.playerId && isStackTriggerOffer(i.card)));
     },
-    [automateCardEffects, isJudge, items, stackOrder, localPlayerId],
+    [automateCardEffects, isJudge, items, stackOrder, localPlayerId, serverPrompt],
   );
   const canResolveItem = useCallback(
     (item: StackSummaryItem) => (canActFor(item.playerId) || resolvesForController(item)) && isNextToResolve(item),

@@ -61,6 +61,13 @@ describe('PrivateChat', () => {
     expect(screen.getByRole('textbox')).toHaveAttribute('maxlength', '4095');
   });
 
+  it('clamps a multi-byte message to the server\'s byte cap', () => {
+    renderChat();
+    const input = screen.getByRole('textbox');
+    fireEvent.change(input, { target: { value: `${'a'.repeat(4092)}é😀` } });
+    expect(input).toHaveValue(`${'a'.repeat(4092)}é`);
+  });
+
   it('highlights mentions and alert words without consuming a sender-like body prefix', async () => {
     settingsStore.reset();
     const settings = await getSettings();
