@@ -456,6 +456,14 @@ describe('CastManaDialog', () => {
       expect(onPayAndCast.mock.calls[0].slice(0, 2)).toEqual([mana, 2]);
     });
 
+    it('counts it for a hybrid Phyrexian symbol with the P written first', () => {
+      const mana = pool({ R: 1, G: 1, W: 1 });
+      const onPayAndCast = renderWithCost('1 R PRG G', '2 R PRG G', mana);
+
+      fireEvent.click(screen.getByRole('button', { name: 'CastManaDialog.payAndCast' }));
+      expect(onPayAndCast.mock.calls[0].slice(0, 2)).toEqual([mana, 2]);
+    });
+
     it('reads a hybrid symbol as one mana', () => {
       renderWithCost('1 WU', '2 WU', pool({ U: 1, R: 1 }));
 
