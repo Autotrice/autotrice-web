@@ -109,7 +109,9 @@ describe('useGameAffordances', () => {
       ['another player who conceded, on such a server', false, { active: 8, capabilities: 0n, conceded: true }],
       ['a spectator, on such a server', false, { active: 8, capabilities: 0n, spectator: true }],
       ['a spectator, with the active player dropped', false, { active: 8, spectator: true, pings: { 8: -1 } }],
-    ])('%s: %s', (_who, expected, { active, pings = {}, local = 7, conceded = false, judge = false, spectator = false, testPlayer, capabilities = 2n }) => {
+    ])('%s: %s', (_who, expected, {
+      active, pings = {}, local = 7, conceded = false, judge = false, spectator = false, testPlayer, capabilities = 2n,
+    }) => {
       const seat = (playerId: number, extra: Parameters<typeof makePlayerProperties>[0] = {}) =>
         makePlayerEntry({ properties: makePlayerProperties({ playerId, ...extra }) });
       const game = makeGameEntry({
