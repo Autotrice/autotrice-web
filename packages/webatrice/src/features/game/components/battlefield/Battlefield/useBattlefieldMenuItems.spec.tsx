@@ -185,22 +185,21 @@ describe('useBattlefieldMenuItems', () => {
     expect(notice).toHaveBeenCalledWith(1);
   });
 
-  // The server refuses to lower poison or commander damage for anybody but a judge; tax stays free.
-  it('disables the minus rows of poison and commander damage for a player, not for a judge', () => {
+  it('lets a player lower poison and commander damage from the minus rows, like tax', () => {
     const commanderCounters = [
       { id: 20, kind: 'damage' as const, name: 'dmg', target: 'Kenrith (Bob)', count: 4 },
       { id: 21, kind: 'tax' as const, name: 'tax', target: 'Atraxa', count: 2 },
       { id: 22, kind: 'poison' as const, name: 'poison', count: 1 },
     ];
-    const rows = (judge: boolean, label: string) => {
-      const { battlefieldMenuItems } = setup({ commanderCounters, isJudge: judge });
-      const counters = find(battlefieldMenuItems, 'Counters').submenu!.filter((i): i is Item => 'label' in i);
-      return counters.slice(-3).map((counter) => Boolean(find(counter.submenu!, label).disabled));
-    };
-    expect(rows(false, '-1')).toEqual([true, false, true]);
-    expect(rows(false, '-10')).toEqual([true, false, true]);
-    expect(rows(false, '+1')).toEqual([false, false, false]);
-    expect(rows(true, '-1')).toEqual([false, false, false]);
+    const { battlefieldMenuItems, counterCommands } = setup({ commanderCounters });
+    const counters = find(battlefieldMenuItems, 'Counters').submenu!.filter((i): i is Item => 'label' in i).slice(-3);
+    for (const counter of counters) {
+      expect(find(counter.submenu!, '-10').disabled).toBeFalsy();
+      const minusOne = find(counter.submenu!, '-1');
+      expect(minusOne.disabled).toBeFalsy();
+      minusOne.onClick!();
+    }
+    expect(vi.mocked(counterCommands.increment).mock.calls).toEqual([[20, -1], [21, -1], [22, -1]]);
   });
 
   it('offers Undo resolve in the battlefield menu when undoResolve is available', () => {
