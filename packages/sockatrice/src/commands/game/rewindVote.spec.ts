@@ -1,7 +1,13 @@
 vi.mock('../../WebClient');
+vi.mock('@bufbuild/protobuf', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@bufbuild/protobuf')>();
+  return { ...actual, create: vi.fn(actual.create) };
+});
+
+import { create } from '@bufbuild/protobuf';
 
 import { WebClient } from '../../WebClient';
-import { Command_RewindVote, Command_RewindVote_ext, Command_RewindVote_Vote } from '../../generated';
+import { Command_RewindVote, Command_RewindVote_ext, Command_RewindVote_Vote, Command_RewindVoteSchema } from '../../generated';
 import { rewindVote } from './rewindVote';
 
 describe('rewindVote', () => {
@@ -15,4 +21,25 @@ describe('rewindVote', () => {
       expect((call[2] as Command_RewindVote).vote).toBe(vote);
     },
   );
+
+  // The bundled protocol has no request_id yet, so the field is added and removed here.
+  const fields = Command_RewindVoteSchema.field as Record<string, unknown>;
+  const vote = Command_RewindVote_Vote.APPROVE;
+  const sentInit = () => {
+    rewindVote(4, vote, 9);
+    return vi.mocked(create).mock.calls.findLast(([schema]) => schema === Command_RewindVoteSchema)![1];
+  };
+
+  it('sends request_id when the protocol has the field', () => {
+    fields.requestId = {};
+    try {
+      expect(sentInit()).toEqual({ vote, requestId: 9 });
+    } finally {
+      delete fields.requestId;
+    }
+  });
+
+  it('leaves request_id out when the protocol has no such field', () => {
+    expect(sentInit()).toEqual({ vote });
+  });
 });

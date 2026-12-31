@@ -1,6 +1,7 @@
+import { create } from '@bufbuild/protobuf';
 import { fireEvent, screen } from '@testing-library/react';
 import { games } from '@autotrice/data';
-import { Command_SetDesignation_Designation } from '@autotrice/sockatrice/generated';
+import { Command_SetDesignation_Designation, ServerInfo_PromptSchema } from '@autotrice/sockatrice/generated';
 
 import { createMockWebClient, renderWithProviders } from '../../../../__test-utils__';
 import { buildSeatGameState, type SeatGameSpec } from '../../__test-utils__/seatFixtures';
@@ -17,20 +18,34 @@ const SPEC: SeatGameSpec = {
 };
 
 function renderStatus(
-  { commanderRules = true, automateCardEffects = false, started = true, localConceded = false }: {
+  {
+    commanderRules = true, automateCardEffects = false, started = true, localConceded = false,
+    activePlayerId = 1, monarchId = 2, judge = false, stackTopPlayerId, pendingCasterId,
+  }: {
     commanderRules?: boolean;
     automateCardEffects?: boolean;
     started?: boolean;
     localConceded?: boolean;
+    activePlayerId?: number;
+    monarchId?: number;
+    judge?: boolean;
+    stackTopPlayerId?: number;
+    pendingCasterId?: number;
   } = {},
 ) {
-  const preloadedState = buildSeatGameState(SPEC);
+  const preloadedState = buildSeatGameState({ ...SPEC, judge });
   const game = preloadedState.games.games[1];
   game.started = started;
+  game.activePlayerId = activePlayerId;
+  game.stackOrder = stackTopPlayerId == null ? [] : [{ playerId: stackTopPlayerId, cardId: 5 }];
+  if (pendingCasterId != null) {
+    const prompt = create(ServerInfo_PromptSchema, { casterPlayerId: pendingCasterId, responderPlayerId: 2 });
+    game.serverPrompt = { prompt, timeReceived: 1 };
+  }
   game.info.commanderRules = commanderRules;
   game.info.automateCardEffects = automateCardEffects;
   game.players[1].properties.conceded = localConceded;
-  game.players[2].properties.monarch = true;
+  game.players[monarchId].properties.monarch = true;
   game.commanderReturns = [
     { zoneName: 'grave', cardId: 7, position: 0, cardName: 'Atraxa' },
     { zoneName: 'deck', cardId: 12, position: 3, cardName: 'Tymna' },
@@ -78,6 +93,36 @@ describe('CommanderStatus', () => {
       'Take initiative',
       'Get city\'s blessing',
     ]);
+  });
+
+  const menuNames = () => {
+    fireEvent.click(screen.getByTestId('commander-status-menu'));
+    return screen.getAllByRole('menuitem').map((item) => item.textContent);
+  };
+
+  it('offers no monarch or initiative change to a player who is neither active nor the holder', () => {
+    renderStatus({ activePlayerId: 2 });
+    expect(menuNames()).toEqual(['Get city\'s blessing']);
+  });
+
+  it('lets the holder clear off turn, but not claim what somebody else holds', () => {
+    renderStatus({ activePlayerId: 2, monarchId: 1 });
+    expect(menuNames()).toEqual(['Clear monarch', 'Get city\'s blessing']);
+  });
+
+  it('lets a player with the object on top of the stack claim off turn, but not clear', () => {
+    renderStatus({ activePlayerId: 2, stackTopPlayerId: 1 });
+    expect(menuNames()).toEqual(['Become monarch', 'Take initiative', 'Get city\'s blessing']);
+  });
+
+  it('offers the claim to the caster of an effect that is waiting on an answer', () => {
+    renderStatus({ activePlayerId: 2, pendingCasterId: 1 });
+    expect(menuNames()).toEqual(['Become monarch', 'Take initiative', 'Get city\'s blessing']);
+  });
+
+  it('lets a judge claim and clear off turn', () => {
+    renderStatus({ activePlayerId: 2, judge: true });
+    expect(menuNames()).toEqual(['Become monarch', 'Clear monarch', 'Take initiative', 'Get city\'s blessing']);
   });
 
   it('shows single and multi-player city\'s blessing chips and toggles only self', () => {

@@ -41,6 +41,7 @@ function setup(args: SetupArgs = {}) {
     revealTargets: [{ playerId: 2, name: 'Opp' }],
     alwaysRevealTopCard: false,
     alwaysLookAtTopCard: true,
+    zoneSettingsAllowed: true,
     draw: vi.fn(),
     openCountPrompt: vi.fn<UseLibraryOpsArgs['openCountPrompt']>(),
     openDrawCardsPrompt: vi.fn(),
@@ -74,6 +75,13 @@ describe('useLibraryMenuItems', () => {
       'Always reveal top card', 'Always look at top card', '---',
       'Top of library...', 'Bottom of library...', '---', 'Open deck in deck editor',
     ]);
+  });
+
+  it('disables the always reveal and look items when the server would refuse them', () => {
+    for (const label of ['Always reveal top card', 'Always look at top card']) {
+      expect(find(setup().items, label).disabled).toBeFalsy();
+      expect(find(setup({ zoneSettingsAllowed: false }).items, label).disabled).toBe(true);
+    }
   });
 
   it('offers Plot top card only when it applies, and sends the plot intent', () => {

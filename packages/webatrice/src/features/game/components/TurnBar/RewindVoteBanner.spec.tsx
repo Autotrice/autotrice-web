@@ -56,7 +56,7 @@ describe('RewindVoteBanner', () => {
     expect(screen.getByTestId('rewind-waiting')).toHaveTextContent(/\d+s/);
     expect(screen.queryByTestId('rewind-approval')).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId('rewind-withdraw'));
-    expect(webClient.request.game.rewindVote).toHaveBeenCalledWith(1, Command_RewindVote_Vote.WITHDRAW);
+    expect(webClient.request.game.rewindVote).toHaveBeenCalledWith(1, Command_RewindVote_Vote.WITHDRAW, 7);
   });
 
   it('gives an asked player approve and deny, and no waiting banner', () => {
@@ -68,9 +68,9 @@ describe('RewindVoteBanner', () => {
     expect(screen.queryByTestId('rewind-waiting')).not.toBeInTheDocument();
     expect(screen.getByTestId('rewind-approval')).toHaveTextContent('Alice asks to rewind to Shock, undoing 2 actions of yours');
     fireEvent.click(screen.getByTestId('rewind-approve'));
-    expect(webClient.request.game.rewindVote).toHaveBeenLastCalledWith(1, Command_RewindVote_Vote.APPROVE);
+    expect(webClient.request.game.rewindVote).toHaveBeenLastCalledWith(1, Command_RewindVote_Vote.APPROVE, 7);
     fireEvent.click(screen.getByTestId('rewind-deny'));
-    expect(webClient.request.game.rewindVote).toHaveBeenLastCalledWith(1, Command_RewindVote_Vote.DENY);
+    expect(webClient.request.game.rewindVote).toHaveBeenLastCalledWith(1, Command_RewindVote_Vote.DENY, 7);
   });
 
   it('shows a voter the approval as a centre pop-up that minimises to a chip, restores, and votes', () => {
@@ -98,7 +98,7 @@ describe('RewindVoteBanner', () => {
     expect(webClient.request.game.rewindVote).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId('popup-minimised-chip'));
     fireEvent.click(screen.getByTestId('rewind-approve'));
-    expect(webClient.request.game.rewindVote).toHaveBeenLastCalledWith(1, Command_RewindVote_Vote.APPROVE);
+    expect(webClient.request.game.rewindVote).toHaveBeenLastCalledWith(1, Command_RewindVote_Vote.APPROVE, 7);
   });
 
   it('shows the proposer only the passive rail status, no pop-up', () => {

@@ -92,8 +92,8 @@ export default function RewindVoteBanner() {
           resetKey={`rewind:${approval.requestId}`}
           seconds={approvalSeconds}
           blocked={actingAsControlled}
-          onApprove={() => commands.approve()}
-          onDeny={() => commands.deny()}
+          onApprove={() => commands.approve(approval.requestId)}
+          onDeny={() => commands.deny(approval.requestId)}
         />
       )}
       {showRail && (
@@ -118,7 +118,7 @@ export default function RewindVoteBanner() {
                 className={PILL_BUTTON}
                 disabled={actingAsControlled}
                 title={actingAsControlled ? t('TurnControl.ownSeatOnly') : undefined}
-                onClick={() => commands.withdraw()}
+                onClick={() => commands.withdraw(request.requestId)}
               >
                 {t('RewindVoteBanner.withdraw')}
               </button>

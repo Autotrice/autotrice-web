@@ -1,8 +1,9 @@
 import { useEffect } from 'react';
+import { create } from '@bufbuild/protobuf';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { games } from '@autotrice/data';
 import { ZoneName } from '@autotrice/sockatrice';
-import { Event_GameLogNotice_NoticeType } from '@autotrice/sockatrice/generated';
+import { Event_GameLogNotice_NoticeType, ServerInfo_PromptSchema } from '@autotrice/sockatrice/generated';
 import { makeCard } from '@autotrice/data/testing';
 
 import { createMockWebClient, renderWithProviders } from '../../../../../__test-utils__';
@@ -839,6 +840,50 @@ describe('SharedStackPanel', () => {
     await waitFor(() => expect(game.resolveCard).toHaveBeenCalledWith(1, { cardId: arcaneDenial.id }, expect.anything()));
   });
 
+  it('keeps Resolve on the top spell when your own lower spell is selected in an automated game', async () => {
+    vi.mocked(lookupCard).mockImplementation(async (name: string) => found(name, 'Instant'));
+    const { game } = renderStack(
+      {
+        localPlayerId: 1,
+        automateCardEffects: true,
+        seats: [{ playerId: 1, name: 'Alex', stack: [WRATH, COUNTERSPELL] }],
+      },
+      { stackOrder: [{ playerId: 1, cardId: WRATH.id }, { playerId: 1, cardId: COUNTERSPELL.id }] },
+    );
+    await act(async () => {});
+
+    fireEvent.click(cardEl(WRATH.id, 'stack'));
+    fireEvent.doubleClick(cardEl(WRATH.id, 'stack'));
+    fireEvent.click(screen.getByTestId('stack-resolve'));
+    await waitFor(() =>
+      expect(game.resolveCard).toHaveBeenCalledWith(1, { cardId: COUNTERSPELL.id }, expect.anything()));
+    expect(game.resolveCard).toHaveBeenCalledTimes(1);
+    expect(game.moveCard).not.toHaveBeenCalled();
+  });
+
+  it('offers Resolve on your own lower spell while it waits on an answer', async () => {
+    vi.mocked(lookupCard).mockImplementation(async (name: string) => found(name, 'Instant'));
+    const { game } = renderStack(
+      {
+        localPlayerId: 1,
+        automateCardEffects: true,
+        seats: [{ playerId: 1, name: 'Alex', stack: [WRATH, COUNTERSPELL] }],
+      },
+      {
+        stackOrder: [{ playerId: 1, cardId: WRATH.id }, { playerId: 1, cardId: COUNTERSPELL.id }],
+        mutate: (state) => {
+          const prompt = create(ServerInfo_PromptSchema, { casterPlayerId: 1, responderPlayerId: 2, sourceCardId: WRATH.id });
+          state.games.games[1].serverPrompt = { prompt, timeReceived: 1 };
+        },
+      },
+    );
+    await act(async () => {});
+
+    fireEvent.click(cardEl(WRATH.id, 'stack'));
+    fireEvent.click(screen.getByTestId('stack-resolve'));
+    await waitFor(() => expect(game.resolveCard).toHaveBeenCalledWith(1, { cardId: WRATH.id }, expect.anything()));
+  });
+
   it('resets selection back to the new top spell when a counterspell is cast onto the stack', async () => {
     const beastWithin = makeCard({ id: 50, name: 'Beast Within' });
     const arcaneDenial = makeCard({ id: 60, name: 'Arcane Denial' });
@@ -901,6 +946,52 @@ describe('SharedStackPanel', () => {
       fireEvent.click(rows[0].querySelector('[data-testid="stack-trigger-resolve"]') as HTMLElement);
       await waitFor(() => expect(game.resolveCard).toHaveBeenCalledWith(1, { cardId: 81, expectedOfferCount: 1 }, expect.anything()));
       expect(game.resolveCard).toHaveBeenCalledTimes(1);
+    });
+
+    it('offers no Resolve on a trigger with a spell above it, except to a judge', async () => {
+      const spell = makeCard({ id: 90, name: 'Counterspell' });
+      const render = (judge: boolean) => renderStack({
+        localPlayerId: 1,
+        judge,
+        automateCardEffects: true,
+        seats: [{ playerId: 1, name: 'Alex', stack: [sagaA, sagaB, spell] }],
+      }, {
+        stackOrder: [81, 82, 90].map((cardId) => ({ playerId: 1, cardId })),
+      });
+
+      const { unmount } = render(false);
+      await act(async () => {});
+      expect(screen.getAllByTestId('stack-trigger-row')).toHaveLength(2);
+      expect(screen.queryByTestId('stack-trigger-resolve')).not.toBeInTheDocument();
+      unmount();
+
+      render(true);
+      await act(async () => {});
+      expect(screen.getAllByTestId('stack-trigger-resolve')).toHaveLength(2);
+    });
+
+    // The server lets only own triggers put on the stack together resolve in either order. The batch isn't on the wire,
+    // so an earlier own trigger keeps Resolve and the server's refusal frees it for another try.
+    it('keeps Resolve usable on an earlier own trigger after the server refuses it', async () => {
+      const { game } = renderStack({
+        localPlayerId: 1,
+        automateCardEffects: true,
+        seats: [{ playerId: 1, name: 'Alex', stack: [sagaA, sagaB] }],
+      }, {
+        stackOrder: [81, 82].map((cardId) => ({ playerId: 1, cardId })),
+      });
+      vi.mocked(game.resolveCard).mockImplementation((_gameId, _params, options) => options?.onError?.(1, {} as never));
+      await act(async () => {});
+
+      const earlier = () => screen.getAllByTestId('stack-trigger-resolve')[0];
+      await act(async () => {
+        fireEvent.click(earlier());
+      });
+      await act(async () => {
+        fireEvent.click(earlier());
+      });
+      expect(game.resolveCard).toHaveBeenCalledTimes(2);
+      expect(game.moveCard).not.toHaveBeenCalled();
     });
 
     it('shows Handled for a refused trigger and removes the token with the manual move off the stack', async () => {

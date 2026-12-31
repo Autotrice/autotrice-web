@@ -10,12 +10,17 @@ import { WebClient } from '../../WebClient';
 export function rewindVote(
   gameId: number,
   vote: Command_RewindVote_Vote,
+  requestId?: number,
   options?: Omit<CommandOptionsWithoutResponse, 'judgeTargetId'>,
 ): void {
   WebClient.instance.protobuf.sendGameCommand(
     gameId,
     Command_RewindVote_ext,
-    create(Command_RewindVoteSchema, { vote }),
+    // The server refuses a vote naming a stale request. Sent only once the bundled protocol has the field.
+    create(Command_RewindVoteSchema, {
+      vote,
+      ...('requestId' in Command_RewindVoteSchema.field && requestId !== undefined ? { requestId } : {}),
+    }),
     options,
   );
 }

@@ -14,3 +14,6 @@ export class Host {
   // Remember Password and Auto Connect checkboxes on this.
   supportsHashedPassword?: boolean;
 }
+
+/** The server cuts a chat message or private message off at this many UTF-8 bytes (desktop's MAX_TEXT_LENGTH). */
+export const MAX_TEXT_LENGTH = 0xfff;

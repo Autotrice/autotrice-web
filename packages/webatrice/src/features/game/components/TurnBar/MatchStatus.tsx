@@ -47,7 +47,10 @@ export default function MatchStatus() {
   const offeredBy = game.drawOfferedBy;
   // A sealed Commander pod is one game of up to four: no best-of-3 count, but draw offers work (all must accept).
   const pod = game.info.commanderRules;
-  const canAct = !readOnly && !actingAsControlled && !isSpectator && !decided && commands != null && localPlayerId != null;
+  // The server refuses a draw from a conceded player, and before the match's first game has started.
+  const mayDraw = localPlayerId != null && !game.players[localPlayerId]?.properties.conceded
+    && (game.started || (score?.gamesPlayed ?? 0) > 0);
+  const canAct = !readOnly && !actingAsControlled && !isSpectator && !decided && commands != null && mayDraw;
   const offererName = offeredBy != null
     ? game.players[offeredBy]?.properties.userInfo?.name ?? t('GameLog.player.number', { id: offeredBy })
     : '';

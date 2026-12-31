@@ -17,6 +17,7 @@ export {
   costTextInWords,
   formatAbilityCost,
 } from './costWords';
+export { clampUtf8 } from './clampUtf8';
 export { cx } from './cx';
 export type { CxArg } from './cx';
 export { DefaultHosts, getHostKey, getHostPort } from './HostService';

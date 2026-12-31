@@ -6,7 +6,8 @@ import { Button, Message as MessageBubble, Panel, TextInput, useMentionCompleter
 import { ReportChatScope } from '@app/dialogs';
 import { useChatHighlight, useCommandFailureMessage, useReduxEffect, useRoomChatFilter } from '@app/hooks';
 import { useAppSelector } from '@app/store';
-import { chatFilterVerdicts, cx, isPrivilegedUser, isRoomMessageVisible, type ChatHighlight } from '@app/utils';
+import { MAX_TEXT_LENGTH } from '@app/types';
+import { chatFilterVerdicts, clampUtf8, cx, isPrivilegedUser, isRoomMessageVisible, type ChatHighlight } from '@app/utils';
 import { rooms, server, type ChannelMessage, type Message } from '@autotrice/data';
 import { Event_RoomSay_RoomMessageType, type ServerInfo_RoomChannel, type ServerInfo_User } from '@autotrice/sockatrice/generated';
 
@@ -78,7 +79,7 @@ function RoomChatView(props: RoomChatViewProps) {
   const draftKey = selectedChannelId ?? MAIN_DRAFT_KEY;
   const draft = drafts[draftKey] ?? '';
   const setDraft = useCallback((value: string) => {
-    setDrafts((current) => ({ ...current, [draftKey]: value }));
+    setDrafts((current) => ({ ...current, [draftKey]: clampUtf8(value, MAX_TEXT_LENGTH) }));
   }, [draftKey]);
   const userNames = useMemo(() => Object.keys(users), [users]);
   const mention = useMentionCompleter({ names: userNames, value: draft, onValueChange: setDraft, inputRef });
@@ -155,6 +156,7 @@ function RoomChatView(props: RoomChatViewProps) {
             ref={inputRef}
             icon={null}
             type="text"
+            maxLength={MAX_TEXT_LENGTH}
             value={draft}
             {...mention.inputProps}
             disabled={!canWrite}

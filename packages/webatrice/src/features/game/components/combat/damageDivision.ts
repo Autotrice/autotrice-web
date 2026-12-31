@@ -6,11 +6,13 @@ import {
   type ServerInfo_Combat,
 } from '@autotrice/sockatrice/generated';
 
-/** One place an attacker's damage can go: a blocker, or (trample) the player it attacks. */
+/** One place an attacker's damage can go: a blocker, or (trample) the player, planeswalker or battle it attacks. */
 export interface DivisionTarget {
   playerId: number;
-  /** The blocking creature, or -1 for the attacked player (trample over). */
+  /** The blocking creature, the attacked planeswalker or battle, or -1 for the attacked player. */
   cardId: number;
+  /** What the attacker tramples over to, rather than a blocker. */
+  over?: boolean;
   /** What the server planned for it. For a blocker of a trampler this is the lethal damage it needs. */
   planned: number;
 }
@@ -34,7 +36,7 @@ export function amountKey(division: Division, target: DivisionTarget): string {
 
 /**
  * The attackers the player can divide (CR 510.1c): those blocked by more than one creature, and tramplers that
- * the plan sends damage over a blocker to the player. Attackers the server left to the players, or that deal no
+ * the plan sends damage over a blocker to what they attack. Attackers the server left to the players, or that deal no
  * damage, are not offered.
  */
 export function divisibleAttackers(plan: Response_CombatDamagePlan, combat: ServerInfo_Combat | null | undefined): Division[] {
@@ -47,7 +49,12 @@ export function divisibleAttackers(plan: Response_CombatDamagePlan, combat: Serv
     if (lines.length === 0 || blockers.length === 0) {
       continue;
     }
-    const over = lines.find((a) => a.trampleOver && a.targetCardId === -1);
+    // The server marks trample over only on damage to a player, not to a planeswalker or a battle.
+    const over = lines.find((a) => a.trampleOver && a.targetCardId === -1)
+      ?? (attack.defenderCardId !== -1
+        ? lines.find((a) => a.targetPlayerId === attack.defenderPlayerId && a.targetCardId === attack.defenderCardId
+          && !blockers.some((b) => b.playerId === a.targetPlayerId && b.cardId === a.targetCardId))
+        : undefined);
     if (blockers.length < 2 && !over) {
       continue;
     }
@@ -61,7 +68,7 @@ export function divisibleAttackers(plan: Response_CombatDamagePlan, combat: Serv
       planned: plannedTo(b.playerId, b.cardId),
     }));
     if (over) {
-      targets.push({ playerId: over.targetPlayerId, cardId: -1, planned: over.amount });
+      targets.push({ playerId: over.targetPlayerId, cardId: over.targetCardId, planned: over.amount, over: true });
     }
     const total = targets.reduce((sum, t) => sum + t.planned, 0);
     if (total <= 0) {
@@ -84,7 +91,7 @@ export type DivisionProblem =
 
 /**
  * What is wrong with @p amounts for @p division, or null when it may be dealt: the amounts must add up to the
- * attacker's damage, and damage may trample over to the player only once every blocker is assigned lethal damage.
+ * attacker's damage, and damage may trample over only once every blocker is assigned lethal damage.
  */
 export function divisionProblem(division: Division, amounts: ReadonlyMap<string, number>): DivisionProblem | null {
   const amountOf = (t: DivisionTarget) => amounts.get(amountKey(division, t)) ?? t.planned;
@@ -93,9 +100,9 @@ export function divisionProblem(division: Division, amounts: ReadonlyMap<string,
     return { kind: 'total', assigned, total: division.total };
   }
   if (division.trample) {
-    const toPlayer = division.targets.filter((t) => t.cardId === -1).reduce((sum, t) => sum + amountOf(t), 0);
-    const short = division.targets.some((t) => t.cardId !== -1 && amountOf(t) < t.planned);
-    if (toPlayer > 0 && short) {
+    const trampled = division.targets.filter((t) => t.over).reduce((sum, t) => sum + amountOf(t), 0);
+    const short = division.targets.some((t) => !t.over && amountOf(t) < t.planned);
+    if (trampled > 0 && short) {
       return { kind: 'lethalFirst' };
     }
   }

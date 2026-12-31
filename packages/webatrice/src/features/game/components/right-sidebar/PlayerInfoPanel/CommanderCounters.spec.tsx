@@ -59,6 +59,13 @@ describe('Commander counters in the life tile', () => {
     expect(pop.queryByTestId('lifebox-pop-initiative')).not.toBeInTheDocument();
   });
 
+  it('lets a player step poison and commander damage down', () => {
+    renderCommanderSeat(1);
+    openPopout();
+    expect(screen.getByRole('button', { name: 'Remove one from Poison' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Remove one from Bob · Kenrith' })).toBeEnabled();
+  });
+
   it('lets the owner step and set poison from the pop-out outside Commander-rules games', () => {
     const openPrompt = vi.fn();
     const { game } = renderCommanderSeat(1, { commanderRules: false, openPrompt });

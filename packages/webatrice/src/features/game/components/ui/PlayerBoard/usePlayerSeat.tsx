@@ -53,6 +53,7 @@ import { useKeyboardMove } from '../KeyboardMoveContext';
 import { useSeatMarquee } from './useSeatMarquee';
 import { useSeatPrompts } from './useSeatPrompts';
 import { useSeatShortcutOperations } from './useSeatShortcutOperations';
+import { useZoneSettingsAllowed } from './useZoneSettingsAllowed';
 import { handDragIsLand } from '../../battlefield/Battlefield/cardPlacement';
 import { useSharedStackActive } from '../SharedStack/SharedStackContext';
 import { seatGrid as buildSeatGrid } from './seatGrid';
@@ -128,6 +129,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
   const commanderCounters = counters.commander ?? EMPTY_COMMANDER_COUNTERS;
   const namedCounters = counters.named ?? EMPTY_NAMED_COUNTERS;
   const { alwaysRevealTopCard, alwaysLookAtTopCard, topCard: deckTopCard } = zones.library;
+  const zoneSettingsAllowed = useZoneSettingsAllowed(playerId);
   const lifeCounter = counters.life;
   const lifeControl = useMemo(() => lifeCounter && {
     value: lifeCounter.value,
@@ -621,6 +623,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     revealTargets,
     alwaysRevealTopCard,
     alwaysLookAtTopCard,
+    zoneSettingsAllowed,
     draw,
     libraryOps,
     openDrawCardsPrompt,
@@ -684,6 +687,7 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     handCount,
     alwaysRevealTopCard,
     alwaysLookAtTopCard,
+    zoneSettingsAllowed,
     manaCounters,
     lifeControl,
     lastToken,

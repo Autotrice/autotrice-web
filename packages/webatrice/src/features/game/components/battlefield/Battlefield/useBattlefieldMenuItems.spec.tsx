@@ -185,6 +185,23 @@ describe('useBattlefieldMenuItems', () => {
     expect(notice).toHaveBeenCalledWith(1);
   });
 
+  it('lets a player lower poison and commander damage from the minus rows, like tax', () => {
+    const commanderCounters = [
+      { id: 20, kind: 'damage' as const, name: 'dmg', target: 'Kenrith (Bob)', count: 4 },
+      { id: 21, kind: 'tax' as const, name: 'tax', target: 'Atraxa', count: 2 },
+      { id: 22, kind: 'poison' as const, name: 'poison', count: 1 },
+    ];
+    const { battlefieldMenuItems, counterCommands } = setup({ commanderCounters });
+    const counters = find(battlefieldMenuItems, 'Counters').submenu!.filter((i): i is Item => 'label' in i).slice(-3);
+    for (const counter of counters) {
+      expect(find(counter.submenu!, '-10').disabled).toBeFalsy();
+      const minusOne = find(counter.submenu!, '-1');
+      expect(minusOne.disabled).toBeFalsy();
+      minusOne.onClick!();
+    }
+    expect(vi.mocked(counterCommands.increment).mock.calls).toEqual([[20, -1], [21, -1], [22, -1]]);
+  });
+
   it('offers Undo resolve in the battlefield menu when undoResolve is available', () => {
     const { battlefieldMenuItems, cardCommands } = setup({ undoResolve: { cardName: 'Test Purge' } });
     find(battlefieldMenuItems, 'Undo resolve: Test Purge').onClick!();

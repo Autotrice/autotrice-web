@@ -17,6 +17,8 @@ export interface UseLibraryMenuItemsArgs {
   revealTargets: readonly { playerId: number; name: string }[];
   alwaysRevealTopCard: boolean;
   alwaysLookAtTopCard: boolean;
+  /** Whether the server takes the two "always" settings from this seat now. */
+  zoneSettingsAllowed: boolean;
   draw: (n: number) => void;
   libraryOps: LibraryOps;
   openDrawCardsPrompt: SeatPrompts['openDrawCardsPrompt'];
@@ -36,6 +38,7 @@ export function useLibraryMenuItems({
   revealTargets,
   alwaysRevealTopCard,
   alwaysLookAtTopCard,
+  zoneSettingsAllowed,
   draw,
   libraryOps,
   openDrawCardsPrompt,
@@ -279,12 +282,14 @@ export function useLibraryMenuItems({
     {
       label: t('ZoneMenu.alwaysRevealTop'),
       checked: alwaysRevealTopCard ?? false,
+      disabled: !zoneSettingsAllowed,
       onClick: () => zoneCommands.setAlwaysRevealTopCard(!alwaysRevealTopCard),
       ...menuShortcut('game.alwaysRevealTopCard'),
     },
     {
       label: t('ZoneMenu.alwaysLookTop'),
       checked: alwaysLookAtTopCard ?? false,
+      disabled: !zoneSettingsAllowed,
       onClick: () => zoneCommands.setAlwaysLookAtTopCard(!alwaysLookAtTopCard),
       ...menuShortcut('game.alwaysLookAtTopCard'),
     },

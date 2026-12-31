@@ -148,6 +148,18 @@ describe('RoomChat', () => {
     expect(screen.getByText('RoomChat.notice.notSent')).toBeInTheDocument();
   });
 
+  it('stops typing at the server\'s message cap', () => {
+    renderChat();
+    expect(screen.getByRole('combobox')).toHaveAttribute('maxlength', '4095');
+  });
+
+  it('clamps a multi-byte message to the server\'s byte cap', () => {
+    renderChat();
+    const input = screen.getByRole('combobox');
+    fireEvent.change(input, { target: { value: 'é'.repeat(2100) } });
+    expect(input).toHaveValue('é'.repeat(2047));
+  });
+
   it('sends the draft and clears the input', () => {
     const onSay = vi.fn();
     renderChat([], onSay);
@@ -210,6 +222,28 @@ describe('RoomChat', () => {
     fireEvent.keyDown(input, { key: 'Enter' });
 
     expect(input).toHaveValue('gg @bob ');
+  });
+
+  it('clamps a completed @mention to the byte cap', () => {
+    renderWithProviders(
+      <RoomChat
+        roomId={1}
+        roomName="Main"
+        messages={[]}
+        users={{ bob: makeUser({ name: 'bob' }) }}
+        onSay={vi.fn()}
+        onChannelSay={vi.fn()}
+      />,
+      { preloadedState: connectedState },
+    );
+    const input = screen.getByRole('combobox');
+    const filler = 'é'.repeat(2045);
+
+    fireEvent.change(input, { target: { value: `${filler} @b` } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+
+    // With its trailing space the completion would be 4096 bytes.
+    expect(input).toHaveValue(`${filler} @bob`);
   });
 
   describe('channels', () => {

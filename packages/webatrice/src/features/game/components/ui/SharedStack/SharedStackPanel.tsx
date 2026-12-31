@@ -501,7 +501,10 @@ export default function SharedStackPanel() {
     return out;
   }, [players, t]);
   // The server refuses an opponent's resolve, without a word, while anybody has a question to answer.
-  const questionOpen = useAppSelector((state) => gameId != null && games.Selectors.getServerPrompt(state, gameId) != null);
+  const serverPrompt = useAppSelector((state) =>
+    gameId != null ? games.Selectors.getServerPrompt(state, gameId)?.prompt : undefined,
+  );
+  const questionOpen = serverPrompt != null;
   const resolveRefusals = useAppSelector((state) =>
     gameId != null ? games.Selectors.getResolveRefusals(state, gameId) : undefined,
   );
@@ -651,9 +654,28 @@ export default function SharedStackPanel() {
     (item: StackSummaryItem) => automateCardEffects && mayResolveForController(item, localPlayerId),
     [automateCardEffects, localPlayerId],
   );
+  // With automation on, the server resolves only the top of the stack, a card it isn't tracking, or one of the
+  // player's triggers with nothing but their own triggers above it (CR 603.3b); a judge is exempt.
+  const isNextToResolve = useCallback(
+    (item: StackSummaryItem) => {
+      if (!automateCardEffects || isJudge
+        || !stackOrder?.some((ref) => ref.playerId === item.playerId && ref.cardId === item.cardId)) {
+        return true;
+      }
+      // An effect waiting on an answer resolves wherever it sits. The server also wants own triggers to have been put on
+      // the stack together; that isn't on the wire, so Resolve stays and the server's refusal shows in the game log.
+      if (serverPrompt?.casterPlayerId === item.playerId && serverPrompt.sourceCardId === item.cardId) {
+        return true;
+      }
+      const above = items.slice(items.findIndex((i) => i.key === item.key));
+      return above.length === 1 || (item.playerId === localPlayerId
+        && above.every((i) => i.playerId === item.playerId && isStackTriggerOffer(i.card)));
+    },
+    [automateCardEffects, isJudge, items, stackOrder, localPlayerId, serverPrompt],
+  );
   const canResolveItem = useCallback(
-    (item: StackSummaryItem) => canActFor(item.playerId) || resolvesForController(item),
-    [canActFor, resolvesForController],
+    (item: StackSummaryItem) => (canActFor(item.playerId) || resolvesForController(item)) && isNextToResolve(item),
+    [canActFor, resolvesForController, isNextToResolve],
   );
 
   const resolveItem = useCallback(async (item: StackSummaryItem, count?: number) => {
@@ -884,19 +906,21 @@ export default function SharedStackPanel() {
   const selectedItem = selectedKey ? items.find((i) => i.key === selectedKey) : undefined;
   const activeTarget = selectedItem && canResolveItem(selectedItem) ? selectedItem : topItem;
   const canResolveTarget = canActInGame && canResolveItem(activeTarget);
+  // Declining and merging need no place at the top, so they follow the selection among the player's own items.
+  const ownTarget = selectedItem && canActFor(selectedItem.playerId) ? selectedItem : activeTarget;
   const activeForController = resolvesForController(activeTarget);
   const activeMeta = metaByName.get(activeTarget.card.name);
   const activeGroupCount = groupMemberCount(activeTarget.card);
   // A trigger offer the local player owns can merge with their other offers of the same trigger, even when
   // the token holds a single member. Ability offers never merge (server ability tokens carry the source name).
-  const activeCanMergeOffers = canResolveTarget && automateCardEffects
-    && activeTarget.playerId === localPlayerId
-    && isStackTriggerOffer(activeTarget.card)
-    && !isServerAbilityToken(activeTarget.card);
+  const activeCanMergeOffers = canActInGame && automateCardEffects
+    && ownTarget.playerId === localPlayerId
+    && isStackTriggerOffer(ownTarget.card)
+    && !isServerAbilityToken(ownTarget.card);
   const activeHasGroupControls = canResolveTarget && automateCardEffects
     && isStackTriggerOffer(activeTarget.card)
     && activeGroupCount > 1;
-  const activeIsRemovable = isRemovableStackItem(activeTarget.card);
+  const activeIsRemovable = isRemovableStackItem(ownTarget.card);
   const activeIsAutomatedSpell = automateCardEffects
     && !activeTarget.card.faceDown
     && isServerResolvedStackCard(activeTarget.card, activeMeta);
@@ -918,6 +942,7 @@ export default function SharedStackPanel() {
     <>
       <StackTriggerList
         rows={triggerRows}
+        canResolve={(row) => isNextToResolve(row.item)}
         resolveLocked={resolveLocked}
         onResolve={resolveTriggerRow}
         onHandled={(row) => declineItem(row.item)}
@@ -1104,7 +1129,7 @@ export default function SharedStackPanel() {
                   <button
                     type="button"
                     data-testid="stack-group-merge"
-                    onClick={() => stackCommands?.mergeOffers(activeTarget.cardId)}
+                    onClick={() => stackCommands?.mergeOffers(ownTarget.cardId)}
                     aria-label={t('SharedStack.mergeOffersTitle')}
                     title={t('SharedStack.mergeOffersTitle')}
                     className={cx(
@@ -1118,13 +1143,13 @@ export default function SharedStackPanel() {
                 )}
               </div>
             )}
-            {canResolveTarget && activeIsRemovable && canActFor(activeTarget.playerId) && (
+            {canActInGame && activeIsRemovable && canActFor(ownTarget.playerId) && (
               <button
                 type="button"
                 data-testid="stack-decline"
-                onClick={() => declineItem(activeTarget)}
-                aria-label={t('SharedStack.declineTitle', { card: activeTarget.card.name })}
-                title={t('SharedStack.declineTitle', { card: activeTarget.card.name })}
+                onClick={() => declineItem(ownTarget)}
+                aria-label={t('SharedStack.declineTitle', { card: ownTarget.card.name })}
+                title={t('SharedStack.declineTitle', { card: ownTarget.card.name })}
                 className={cx(
                   'mb-1.5 flex h-7 w-full items-center justify-center gap-1.5 rounded-ui-sm border border-border-subtle',
                   'px-2.5 text-[12px] font-medium text-text-secondary hover:bg-bg-elevated board-motion transition-colors',

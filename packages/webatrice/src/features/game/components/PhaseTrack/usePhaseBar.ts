@@ -17,6 +17,7 @@ import { serverRunsTurnStart } from './phaseActions';
 export interface PhaseBar {
   activePhase: Phase | undefined;
   canPassTurn: boolean;
+  mayPlayTurns: boolean;
   canReverseTurn: boolean;
   canAdvancePhase: boolean;
   handlePhaseClick: (phase: Phase, onAccepted?: (phaseNow: number | undefined) => void) => void;
@@ -35,7 +36,7 @@ export function usePhaseBar(gameId: number | undefined): PhaseBar {
   const store = useStore<RootState>();
   const { t } = useTranslation();
   const pushToast = usePushToast();
-  const { canPassTurn, canReverseTurn, canAdvancePhase } = useGameAffordances(gameId);
+  const { canPassTurn, mayPlayTurns, canReverseTurn, canAdvancePhase } = useGameAffordances(gameId);
   const reportFailure = useGameCommandFailure();
   const passBlockedByHandSizeHold = useHandSizeHoldGuard(gameId);
   const activePhase = useAppSelector((state) =>
@@ -178,6 +179,7 @@ export function usePhaseBar(gameId: number | undefined): PhaseBar {
   return {
     activePhase,
     canPassTurn,
+    mayPlayTurns,
     canReverseTurn,
     canAdvancePhase,
     handlePhaseClick,
