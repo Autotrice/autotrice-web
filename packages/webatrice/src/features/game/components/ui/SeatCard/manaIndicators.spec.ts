@@ -928,6 +928,44 @@ describe('lands changed by other permanents', () => {
     expect(tap(aura('Enchanted land is a 4/4 Elemental creature with reach and haste. It\'s still a land.'))).toEqual([green]);
   });
 
+  it.each<[string, string, string[]]>([
+    ['Blazemire Verge', '{T}: Add {B}.\n{T}: Add {R}. Activate only if you control a Swamp or a Mountain.', ['B']],
+    ['Crumbling Vestige', 'When Crumbling Vestige enters, add one mana of any color.\n{T}: Add {C}.', ['C']],
+    [
+      'Forgotten Monument',
+      '{T}: Add {C}.\nOther Caves you control have "{T}, Pay 1 life: Add one mana of any color."',
+      ['C'],
+    ],
+    [
+      'The World Tree',
+      '{T}: Add {G}.\nAs long as you control six or more lands, lands you control have "{T}: Add one mana of any color."',
+      any,
+    ],
+  ])('offers only what tapping %s can add', (_name, text, options) => {
+    const land: SeatCardMeta = { typeLine: 'Land', text };
+    expect(resolveTapManaEntries({ id: '1', name: 'Any Land' }, land, makeCtx([['Any Land', land]]))
+      .map((e) => e.production.options)).toEqual([options]);
+  });
+
+  it.each<[string, string, string[]]>([
+    ['Song of the Dryads', 'Enchanted permanent is a colorless Forest land.', ['B', 'G']],
+    [
+      'Imprisoned in the Moon',
+      'Enchanted permanent is a colorless land with "{T}: Add {C}" and loses all other card types and abilities.',
+      ['C'],
+    ],
+  ])('reads the land %s makes of a permanent, with Urborg out', (_name, text, options) => {
+    const coffers: SeatCardMeta = { typeLine: 'Land', text: '{2}, {T}: Add {B} for each Swamp you control.' };
+    const urborg: SeatCardMeta = { typeLine: 'Legendary Land', text: 'Each land is a Swamp in addition to its other land types.' };
+    const card = { id: '1', name: 'Any Coffers' };
+    const ctx = makeCtx([['Any Coffers', coffers], ['Any Urborg', urborg], ['Any Aura', aura(text)]], {
+      ownPlayerId: 1,
+      ownBattlefield: [card, { id: '2', name: 'Any Urborg' }, { id: '3', name: 'Any Aura', attachTargetCardId: 1 }],
+    });
+    expect(resolveTapManaEntries(card, coffers, ctx).map((e) => e.production.options)).toEqual([options]);
+    expect(metaWithoutPaidMana(card, coffers, ctx)).toBeNull();
+  });
+
   it('reads who a static applies to', () => {
     const colorsWith = (text: string, side: 'own' | 'opponent') => resolveLandMana({ name: 'Forest' }, forest, makeCtx(
       [['Forest', forest], ['Any Static', { typeLine: 'Enchantment', text }]],

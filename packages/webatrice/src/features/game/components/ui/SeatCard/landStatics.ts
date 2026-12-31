@@ -2,13 +2,20 @@ import type { ManaColorCode, WubrgColor } from './manaIndicators';
 
 /**
  * What a permanent's rules text does to lands' mana, read from the templated wording and never from the card's name:
- *  - `types`: "Nonbasic lands are Mountains.", "Each land is a Swamp in addition to its other land types."
+ *  - `types`: "Nonbasic lands are Mountains.", "Each land is a Swamp in addition to its other land types.", and an Aura's
+ *    "Enchanted permanent is a colorless Forest land." or its "is a colorless land with "{T}: Add {C}" ..."
  *  - `grant`: "Lands you control have "{T}: Add one mana of any color.""
  *  - `bonus`: "Whenever enchanted land is tapped for mana, its controller adds an additional {G}."
  * Any other wording reads as nothing, so the card stays manual.
  */
 export interface LandStatics {
-  types?: { scope: LandScope; colors: readonly WubrgColor[]; additive: boolean };
+  types?: {
+    scope: LandScope;
+    colors: readonly ManaColorCode[];
+    additive: boolean;
+    /** It loses all other types and abilities: a type another permanent adds makes no mana either. */
+    alone?: boolean;
+  };
   /** Mana of any one color the granted "{T}: Add ..." ability makes. */
   grant?: { scope: LandScope; amount: number };
   bonus?: LandTapBonus;
@@ -43,6 +50,8 @@ const AMOUNTS: Readonly<Record<string, number>> = { one: 1, two: 2, three: 3 };
 const SUBJECT = '(each land|all lands|nonbasic lands|lands you control|enchanted land)';
 const TYPES_LINE = new RegExp(`^${SUBJECT} (?:are|is) (.+?)( in addition to (?:its|their) other (?:land )?types)?\\.$`, 'i');
 const GRANT_LINE = new RegExp(`^${SUBJECT} (?:have|has) "\\{T\\}: Add (one|two|three) mana of any (?:one )?color\\.?"`, 'i');
+const MADE_LAND_LINE = /^enchanted permanent is a (?:colorless )?(plains|island|swamp|mountain|forest) land\.$/i;
+const MADE_COLORLESS_LINE = /^enchanted permanent is a (?:colorless )?land with "\{T\}: Add \{C\}\.?" and loses all other\b/i;
 const BONUS_LINE = new RegExp(
   '^whenever enchanted (?:land|plains|island|swamp|mountain|forest) is tapped for mana, '
   + 'its controller adds an additional (.+)\\.$',
@@ -84,6 +93,15 @@ function parseLandStatics(text: string): LandStatics {
     const colors = types && readTypeColors(types[2]);
     if (types && colors) {
       out.types = { scope: SCOPES[types[1].toLowerCase()], colors, additive: types[3] != null };
+      continue;
+    }
+    const madeLand = MADE_LAND_LINE.exec(line);
+    if (madeLand) {
+      out.types = { scope: 'enchanted', colors: [BASIC_TYPE_COLORS[madeLand[1].toLowerCase()]], additive: false };
+      continue;
+    }
+    if (MADE_COLORLESS_LINE.test(line)) {
+      out.types = { scope: 'enchanted', colors: ['C'], additive: false, alone: true };
       continue;
     }
     const grant = GRANT_LINE.exec(line);
