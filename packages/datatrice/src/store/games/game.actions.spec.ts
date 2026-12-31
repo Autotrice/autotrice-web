@@ -61,7 +61,7 @@ describe('Actions', () => {
       playerList: [], gameStarted: true, activePlayerId: 1, activePhase: 0, secondsElapsed: 0
     });
     const action = Actions.gameStateChanged({ gameId: 1, data });
-    expect(action.payload).toEqual({ gameId: 1, data });
+    expect(action.payload).toEqual({ gameId: 1, data, timeReceived: expect.any(Number) });
   });
 
   it('playerJoined', () => {
@@ -89,7 +89,7 @@ describe('Actions', () => {
   it('cardMoved', () => {
     const data = create(Event_MoveCardSchema, { cardId: 1 });
     const action = Actions.cardMoved({ gameId: 1, playerId: 2, data });
-    expect(action.payload).toEqual({ gameId: 1, playerId: 2, data });
+    expect(action.payload).toEqual({ gameId: 1, playerId: 2, data, timeReceived: expect.any(Number) });
   });
 
   it('cardFlipped', () => {
@@ -187,17 +187,17 @@ describe('Actions', () => {
 
   it('activePlayerSet', () => {
     const action = Actions.activePlayerSet({ gameId: 1, activePlayerId: 3 });
-    expect(action.payload).toEqual({ gameId: 1, activePlayerId: 3 });
+    expect(action.payload).toEqual({ gameId: 1, activePlayerId: 3, timeReceived: expect.any(Number) });
   });
 
   it('activePhaseSet', () => {
     const action = Actions.activePhaseSet({ gameId: 1, phase: 2 });
-    expect(action.payload).toEqual({ gameId: 1, phase: 2 });
+    expect(action.payload).toEqual({ gameId: 1, phase: 2, timeReceived: expect.any(Number) });
   });
 
   it('turnReversed', () => {
     const action = Actions.turnReversed({ gameId: 1, reversed: true });
-    expect(action.payload).toEqual({ gameId: 1, reversed: true });
+    expect(action.payload).toEqual({ gameId: 1, reversed: true, timeReceived: expect.any(Number) });
   });
 
   it('playerOrderChanged', () => {

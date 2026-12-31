@@ -79,7 +79,12 @@ const ACTIVE_TONE: Record<PhaseTone, string> = {
   danger: 'bg-danger text-bg-base',
 };
 
-export default function PhaseTrack() {
+interface PhaseTrackProps {
+  /** The turn bar scrolls as a whole although the pointer is a mouse: keep full width and open the combat panel inline. */
+  inScroller?: boolean;
+}
+
+export default function PhaseTrack({ inScroller = false }: PhaseTrackProps) {
   const { t } = useTranslation();
   const gameId = useGameId();
   const {
@@ -358,10 +363,12 @@ export default function PhaseTrack() {
           <div
             id={panelId}
             className={cx(
-              'absolute left-0 top-full z-40 flex items-center gap-[2px] rounded-ui border border-border-subtle',
-              'bg-bg-sunken p-[3px] shadow-lg max-lg:static [@container(max-width:287px)]:static',
-              // Touch screens scroll the turn bar, which would clip a panel hanging below it, so it goes inline there too.
-              'coarse:static',
+              inScroller ? 'static' : 'absolute left-0 top-full z-40',
+              'flex items-center gap-[2px] rounded-ui border border-border-subtle',
+              'bg-bg-sunken p-[3px] shadow-lg max-lg:static max-lg:z-auto [@container(max-width:287px)]:static',
+              // Touch screens scroll the turn bar, which would clip a panel hanging below it, so it goes inline there too,
+              // and under the pinned turn actions.
+              'coarse:static coarse:z-auto',
             )}
           >
             {entries
@@ -376,20 +383,26 @@ export default function PhaseTrack() {
   return (
     <div
       className={cx(
-        'flex min-w-0 flex-1 items-center [container-type:inline-size]',
+        'flex min-w-0 flex-1 items-center',
+        !inScroller && '[container-type:inline-size]',
         // Touch screens already scroll the turn bar horizontally; disable inline-size containment (which collapses
         // fit-content to 0) and keep the wrapper at least as wide as its 40px touch buttons so they cannot overlap
         // adjacent turn-bar chips. Because no container remains there, phase labels use viewport breakpoints on coarse
         // pointers so wide touch screens still show phase names.
         'coarse:[container-type:normal]',
-        inCombat ? 'min-w-[min(27rem,50%)] coarse:min-w-fit' : 'min-w-[min(18rem,40%)] coarse:min-w-fit',
+        // In a tight turn bar the phases scroll sooner, so the turn actions and the strips keep their room.
+        !inScroller && '[@container(max-width:879px)]:min-w-[15rem]',
+        inScroller
+          ? 'min-w-fit'
+          : inCombat ? 'min-w-[min(27rem,50%)] coarse:min-w-fit' : 'min-w-[min(18rem,40%)] coarse:min-w-fit',
       )}
     >
       <nav
         data-testid="phase-bar"
         aria-label={t('PhaseTrack.label')}
         className={cx(
-          'flex min-w-0 shrink coarse:shrink-0 items-center gap-[2px] rounded-ui border border-border-subtle bg-bg-sunken p-[3px]',
+          inScroller ? 'shrink-0' : 'shrink coarse:shrink-0',
+          'flex min-w-0 items-center gap-[2px] rounded-ui border border-border-subtle bg-bg-sunken p-[3px]',
           inCombat ? '[@container(max-width:431px)]:overflow-x-auto' : '[@container(max-width:287px)]:overflow-x-auto',
           'board-motion transition-colors',
         )}

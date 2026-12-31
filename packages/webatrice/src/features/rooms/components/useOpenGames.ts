@@ -14,8 +14,8 @@ export interface OpenGames {
 }
 
 const selectGameKeys = createSelector(
-  [(state: Parameters<typeof rooms.Selectors.getFilteredRoomGames>[0], roomId: number) =>
-    rooms.Selectors.getFilteredRoomGames(state, roomId)],
+  [(state: Parameters<typeof rooms.Selectors.getFilteredRoomGames>[0], roomId: number, nowSeconds: number) =>
+    rooms.Selectors.getFilteredRoomGames(state, roomId, nowSeconds)],
   (games) => games.map((game) => String(game.info.gameId)),
   {
     memoizeOptions: {
@@ -27,14 +27,16 @@ const selectGameKeys = createSelector(
 
 export interface UseOpenGamesArgs {
   roomId: number;
+  // The room view's clock (Unix seconds) for the game-age filter, shared with the game counts.
+  nowSeconds: number;
   onActivateGame?: (gameId: number) => void;
 }
 
-export function useOpenGames({ roomId, onActivateGame }: UseOpenGamesArgs): OpenGames {
+export function useOpenGames({ roomId, nowSeconds, onActivateGame }: UseOpenGamesArgs): OpenGames {
   const dispatch = useAppDispatch();
   const sortBy = useAppSelector((state) => rooms.Selectors.getSortGamesBy(state));
-  const games = useAppSelector((state) => rooms.Selectors.getFilteredRoomGames(state, roomId));
-  const gameKeys = useAppSelector((state) => selectGameKeys(state, roomId));
+  const games = useAppSelector((state) => rooms.Selectors.getFilteredRoomGames(state, roomId, nowSeconds));
+  const gameKeys = useAppSelector((state) => selectGameKeys(state, roomId, nowSeconds));
   const selectedGameId = useAppSelector((state) => rooms.Selectors.getSelectedGameId(state, roomId));
 
   const setSort = useCallback((field: string, order: SortDirection) => {

@@ -64,9 +64,12 @@ function othersPlay(state: RootState, gameId: number, key: string): boolean {
     .some(({ properties }) => properties.playerId !== controller && !properties.conceded);
 }
 
-/** A resync rebuilds the board, and an undo puts back a spell everybody has already seen. */
+/**
+ * A resync (a game state event with the full player list) rebuilds the board, and an undo puts back a spell
+ * everybody has already seen.
+ */
 function reopensResolve(action: unknown): boolean {
-  return games.Actions.gamePlayersReplaced.match(action)
+  return (games.Actions.gameStateChanged.match(action) && action.payload.data.playerList.length > 0)
     || (games.Actions.gameLogNotice.match(action)
       && action.payload.noticeType === Event_GameLogNotice_NoticeType.RESOLVE_UNDONE);
 }
