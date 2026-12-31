@@ -19,6 +19,8 @@
 
 import { defineConfig, devices } from '@playwright/test';
 
+import { webkitLaunchOptions } from './e2e/fixtures/webkit';
+
 const PORT = 4173;
 const BASE_URL = `http://localhost:${PORT}`;
 
@@ -55,7 +57,7 @@ export default defineConfig({
     },
     {
       name: 'webkit',
-      use: { ...devices['Desktop Safari'] },
+      use: { ...devices['Desktop Safari'], launchOptions: webkitLaunchOptions },
     },
   ],
   webServer: {

@@ -1,5 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
+import { webkitLaunchOptions } from '../e2e/fixtures/webkit';
+
 const PORT = Number(process.env.LAYOUT_PORT ?? 4174);
 const VITE = 'node ../../node_modules/vite/bin/vite.js';
 // The CI "Tablet layout" job tests a build, which loads much faster (see vite.config.ts). The default is the dev server:
@@ -23,7 +25,12 @@ export default defineConfig({
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
     { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
-    { name: 'webkit', use: { ...devices['Desktop Safari'] } },
+    {
+      name: 'webkit',
+      // More are no faster on CI's four cores, and slow each test down until its clicks time out.
+      workers: 2,
+      use: { ...devices['Desktop Safari'], launchOptions: webkitLaunchOptions },
+    },
   ],
   webServer: {
     command: BUILT
