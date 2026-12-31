@@ -465,7 +465,7 @@ describe('usePhaseBar', () => {
     expect(webClient.request.game.reverseTurn).toHaveBeenCalledWith(1);
   });
 
-  it.each([true, false])('reverse turn exempts a conceded judge: %s', (judge) => {
+  it.each([true, false])('a conceded judge, unlike a conceded player, reverses and passes the turn: %s', (judge) => {
     const state = stateWith();
     state.games[1].judge = judge;
     state.games[1].players[1].properties.conceded = true;
@@ -477,7 +477,7 @@ describe('usePhaseBar', () => {
     });
 
     expect(webClient.request.game.reverseTurn).toHaveBeenCalledTimes(judge ? 1 : 0);
-    expect(webClient.request.game.nextTurn).not.toHaveBeenCalled();
+    expect(webClient.request.game.nextTurn).toHaveBeenCalledTimes(judge ? 1 : 0);
   });
 
   it('handleReverseTurn sends nothing before the game starts', () => {
