@@ -4107,6 +4107,7 @@
     "stackItem": "{card} on the stack ({name})",
     "pass": "Pass turn",
     "passDisabled": "You cannot pass the turn right now",
+    "passOnlyActive": "Only the active player ({name}) can pass the turn",
     "nextPhase": "Next phase",
     "nextPhaseTitle": "Advance to the next phase",
     "nextPhaseExtraTitle": "Advance to the next phase ({count, plural, one {# extra phase queued} other {# extra phases queued}})",

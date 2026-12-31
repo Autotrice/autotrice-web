@@ -323,6 +323,19 @@ describe('TurnBar waiting-on chip', () => {
     expect(screen.getByTestId('waiting-on')).toHaveTextContent('Waiting on Cara, Dan to declare blockers (1/3 locked)');
   });
 
+  it('says why Pass turn is off: another player is active, or the user may not act (#877)', () => {
+    const pass = () => screen.getByTestId('pass-turn-button');
+    const { unmount } = renderTurnBar({ activePlayerId: 2 });
+    expect(pass()).toBeDisabled();
+    expect(pass()).toHaveAttribute('title', 'Only the active player (Bob) can pass the turn');
+    expect(pass()).toHaveAccessibleDescription('Only the active player (Bob) can pass the turn');
+    unmount();
+
+    renderTurnBar({ activePlayerId: 2, spectator: true });
+    expect(pass()).toBeDisabled();
+    expect(pass()).toHaveAttribute('title', 'You cannot pass the turn right now');
+  });
+
   it('counts three pending defenders and lists them in the title', () => {
     renderTurnBar({
       activePlayerId: 1,

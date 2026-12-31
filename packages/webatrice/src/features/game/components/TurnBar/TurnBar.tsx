@@ -74,7 +74,7 @@ export default function TurnBar() {
   const readOnly = useGameReadOnly();
   const {
     activePlayerName, isLocalTurn, elapsedSeconds, stack, waitingOn, waitingOnPlayerName, waitingOnPlayerNames,
-    landPlays, canPassTurn, handlePass,
+    landPlays, canPassTurn, passIsActivePlayers, handlePass,
   } = useTurnBar(gameId ?? undefined);
   const { setHoveredCard, showCardInfo } = useCardPreviewActions();
   const { isCompact, isMobile, isCoarsePointer, dockDrawerOpen, toggleDockDrawer } = useGameViewportContext();
@@ -360,7 +360,13 @@ export default function TurnBar() {
                 data-testid="pass-turn-button"
                 onClick={handlePass}
                 disabled={!canPassTurn}
-                title={canPassTurn ? t('PhaseTrack.passTitle') : t('TurnBar.passDisabled')}
+                title={
+                  canPassTurn
+                    ? t('PhaseTrack.passTitle')
+                    : passIsActivePlayers && activePlayerName
+                      ? t('TurnBar.passOnlyActive', { name: activePlayerName })
+                      : t('TurnBar.passDisabled')
+                }
                 aria-keyshortcuts={passKeys.keyShortcuts || undefined}
                 className="shrink-0 board-motion"
               >
