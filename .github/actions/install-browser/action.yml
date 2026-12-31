@@ -16,9 +16,10 @@ runs:
         path: ~/.cache/ms-playwright
         key: playwright-${{ runner.os }}-${{ inputs.browser }}-${{ hashFiles('package-lock.json') }}
 
-    # WebKit needs 190 packages (140 MB). They take 4 seconds, but the package server now and then sends them at a crawl,
-    # which has taken from 5 to over 19 minutes (#791). So give up on a slow connection, and after two of those on that
-    # server. Finished files are kept, and the next step installs them without downloading them again.
+    # WebKit needs 190 packages (140 MB). They take 4 seconds, but a connection to the package server now and then crawls,
+    # which has taken from 5 to over 40 minutes (#791). A new connection is usually fast again, so give up on a slow one.
+    # The other servers were slower when tried, so they come last. Finished files are kept, and the next step
+    # installs them without downloading them again.
     - name: Download system packages
       shell: bash
       env:
@@ -33,7 +34,7 @@ runs:
         download() {
           sudo timeout -k 5 "$1" apt-get update -q && sudo timeout -k 5 "$1" apt-get install -yq --no-install-recommends --download-only "${packages[@]}"
         }
-        if ! download 45 && ! download 45; then
+        if ! download 45 && ! download 45 && ! download 45; then
           sudo sed -i '/azure/d' /etc/apt/apt-mirrors.txt
           download 180 || echo "::warning::The system packages are still not here; the next step tries once more."
         fi
