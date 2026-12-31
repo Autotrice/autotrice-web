@@ -28,6 +28,30 @@ function makeWrapper(gamesState: Pick<GamesState, 'games'>, readOnly = false, pi
 }
 
 describe('useGameAffordances', () => {
+  it.each([
+    { commanderRules: true, automateCardEffects: false, judge: false, expected: false },
+    { commanderRules: false, automateCardEffects: true, judge: false, expected: false },
+    { commanderRules: false, automateCardEffects: false, judge: false, expected: true },
+    { commanderRules: true, automateCardEffects: true, judge: true, expected: true },
+  ])('reverses the turn off turn: $commanderRules/$automateCardEffects, judge $judge', (row) => {
+    const game = makeGameEntry({
+      localPlayerId: 7,
+      judge: row.judge,
+      started: true,
+      activePlayerId: 8,
+      players: {
+        7: makePlayerEntry({ properties: makePlayerProperties({ playerId: 7, conceded: false }) }),
+      },
+    });
+    const info = { ...game.info, gameId: 1, commanderRules: row.commanderRules, automateCardEffects: row.automateCardEffects };
+    const wrapper = makeWrapper({ games: { 1: { ...game, info } } });
+
+    const { result } = renderHook(() => useGameAffordances(1), { wrapper });
+
+    expect(result.current.canReverseTurn).toBe(row.expected);
+    expect(result.current.mayPlayTurns).toBe(true);
+  });
+
   it('returns the all-false shape when no game is active', () => {
     const wrapper = makeWrapper({ games: {} });
     const { result } = renderHook(() => useGameAffordances(undefined), { wrapper });

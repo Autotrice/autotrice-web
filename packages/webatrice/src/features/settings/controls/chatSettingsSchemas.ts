@@ -1,7 +1,9 @@
 import { z } from 'zod';
 import type { TFunction } from 'i18next';
 
-export const MAX_TEXT_LENGTH = 0xfff;
+import { MAX_TEXT_LENGTH } from '@app/types';
+
+export { MAX_TEXT_LENGTH };
 
 export const buildMessageMacroSchema = (t: TFunction) =>
   z.object({

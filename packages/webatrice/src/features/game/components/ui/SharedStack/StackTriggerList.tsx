@@ -11,6 +11,8 @@ interface Props {
   rows: readonly TriggerRow[];
   /** Resolve is closed for a moment because something new went onto the stack. */
   resolveLocked?: boolean;
+  /** Whether the server would resolve this row now; a row it wouldn't has no Resolve button. */
+  canResolve: (row: TriggerRow) => boolean;
   onResolve: (row: TriggerRow) => void;
   /** Removes the trigger token by hand (the same move off the stack as Decline). */
   onHandled: (row: TriggerRow) => void;
@@ -22,8 +24,8 @@ const BTN = cx(
   GAME_FOCUS_RING,
 );
 
-/** Compact non-modal list of the player's simultaneous triggers: resolve any one, in any order. */
-export default function StackTriggerList({ rows, resolveLocked = false, onResolve, onHandled }: Props) {
+/** Compact non-modal list of the player's simultaneous triggers, with Resolve on those that can resolve now. */
+export default function StackTriggerList({ rows, resolveLocked = false, canResolve, onResolve, onHandled }: Props) {
   const { t } = useTranslation();
   const { onDragHandlePointerDown, dragging } = useFloatingPromptDragHandle();
   if (rows.length < 2) {
@@ -83,7 +85,7 @@ export default function StackTriggerList({ rows, resolveLocked = false, onResolv
                   <Check className="mr-1 inline h-3 w-3" aria-hidden="true" />
                   {t('StackTriggerList.handled')}
                 </button>
-              ) : (
+              ) : canResolve(row) && (
                 <button
                   type="button"
                   data-testid="stack-trigger-resolve"

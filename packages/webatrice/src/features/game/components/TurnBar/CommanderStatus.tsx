@@ -34,7 +34,7 @@ export default function CommanderStatus() {
   const { t } = useTranslation();
   const gameId = useGameId();
   const readOnly = useGameActionsLocked();
-  const { localPlayerId, isSpectator } = useLocalIdentity();
+  const { localPlayerId, isSpectator, isJudge } = useLocalIdentity();
   const commands = useCommanderCommands(localPlayerId);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const [menuAnchor, setMenuAnchor] = useState<MenuAnchor | null>(null);
@@ -46,6 +46,9 @@ export default function CommanderStatus() {
   );
   const started = useAppSelector((state) =>
     gameId != null ? games.Selectors.getGame(state, gameId)?.started ?? false : false,
+  );
+  const activePlayerId = useAppSelector((state) =>
+    gameId != null ? games.Selectors.getActivePlayerId(state, gameId) : undefined,
   );
   const seated = useAppSelector((state) =>
     gameId != null ? games.Selectors.getSeatedPlayers(state, gameId) : undefined,
@@ -95,11 +98,17 @@ export default function CommanderStatus() {
     : [];
 
   const blessingName = t('CommanderStatus.blessing');
+  // The server's rule for monarch and initiative (`cmdSetDesignation`): the active player or the holder, or a judge.
+  const actsOnDesignations = isJudge || activePlayerId === localPlayerId;
   const menuItems: ContextMenuItem[] = canAct
     ? [
       ...designations.flatMap(({ holder, designation, claimLabel, clearLabel }) => [
-        ...(holder !== localPlayerId ? [{ label: claimLabel, onClick: () => commands.claim(designation) }] : []),
-        ...(holder != null ? [{ label: clearLabel, onClick: () => commands.clear(designation) }] : []),
+        ...(actsOnDesignations && holder !== localPlayerId
+          ? [{ label: claimLabel, onClick: () => commands.claim(designation) }]
+          : []),
+        ...(holder != null && (actsOnDesignations || holder === localPlayerId)
+          ? [{ label: clearLabel, onClick: () => commands.clear(designation) }]
+          : []),
       ]),
       ...(localHasBlessing
         ? [{

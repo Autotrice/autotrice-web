@@ -81,6 +81,11 @@ describe('ChatLog', () => {
       expect(within(log).getByText(/gg/)).toBeInTheDocument();
     });
 
+    it('stops typing in the say box at the server\'s message cap', () => {
+      const { container } = renderLog();
+      expect(container.querySelector('#game-log-say-input')).toHaveAttribute('maxlength', '4095');
+    });
+
     it('names the say box once, by its label', () => {
       renderLog();
       const input = screen.getByRole('combobox', { name: 'ChatLog.inputLabel' });

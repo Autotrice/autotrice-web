@@ -148,6 +148,11 @@ describe('RoomChat', () => {
     expect(screen.getByText('RoomChat.notice.notSent')).toBeInTheDocument();
   });
 
+  it('stops typing at the server\'s message cap', () => {
+    renderChat();
+    expect(screen.getByRole('combobox')).toHaveAttribute('maxlength', '4095');
+  });
+
   it('sends the draft and clears the input', () => {
     const onSay = vi.fn();
     renderChat([], onSay);

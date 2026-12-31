@@ -66,9 +66,9 @@ export function useTurnBar(gameId: number | undefined): TurnBarModel {
       && isOpeningTurn(games.Selectors.getTurnNumber(state, gameId)),
   );
   const elapsedSeconds = useGameClock(gameId);
-  const { canPassTurn, canReverseTurn, handlePass } = usePhaseBar(gameId);
+  const { canPassTurn, mayPlayTurns, handlePass } = usePhaseBar(gameId);
   // Reversing the turn order needs the same (seated, not conceded, nobody controls the turn) without being active.
-  const passIsActivePlayers = !canPassTurn && canReverseTurn;
+  const passIsActivePlayers = !canPassTurn && mayPlayTurns;
   const combat = useCombat({ gameId });
 
   const active = seated?.find((p) => p.properties.playerId === activePlayerId);

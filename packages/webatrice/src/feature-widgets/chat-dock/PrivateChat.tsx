@@ -4,6 +4,7 @@ import { MessageSquare, Send } from 'lucide-react';
 
 import { MessageText } from '@app/components';
 import { useAppSelector } from '@app/store';
+import { MAX_TEXT_LENGTH } from '@app/types';
 import { cx, isPrivilegedUser, type ChatHighlight } from '@app/utils';
 
 import { server, type PrivateChatHistory, type PrivateConversationEntry } from '@autotrice/data';
@@ -106,6 +107,7 @@ export default function PrivateChat({
         <input
           ref={inputRef}
           type="text"
+          maxLength={MAX_TEXT_LENGTH}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           placeholder={t('PrivateChat.input', { name: peerName })}

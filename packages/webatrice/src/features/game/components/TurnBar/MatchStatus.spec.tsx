@@ -16,10 +16,14 @@ const SPEC: SeatGameSpec = {
   ],
 };
 
-function renderMatch({ eventId = 9, spectator = false }: { eventId?: number; spectator?: boolean } = {}) {
+function renderMatch(
+  { eventId = 9, spectator = false, started = true, conceded = false }:
+  { eventId?: number; spectator?: boolean; started?: boolean; conceded?: boolean } = {},
+) {
   const preloadedState = buildSeatGameState(SPEC);
   const game = preloadedState.games.games[1];
-  game.started = true;
+  game.started = started;
+  game.players[1].properties.conceded = conceded;
   game.info.prereleaseEventId = eventId;
   game.spectator = spectator;
   const webClient = createMockWebClient();
@@ -88,6 +92,24 @@ describe('MatchStatus', () => {
       store.dispatch(score(1, 1, { decided: true, agreedDraw: true }));
     });
     expect(screen.getByTestId('match-status-score')).toHaveTextContent('MatchStatus.drawn');
+  });
+
+  it('offers no draw controls to a conceded player', () => {
+    const { store } = renderMatch({ conceded: true });
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    act(() => {
+      store.dispatch(games.Actions.drawOffer({ gameId: 1, playerId: 2 }));
+    });
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('offers no draw before the first game starts, but does between games', () => {
+    const { store } = renderMatch({ started: false });
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    act(() => {
+      store.dispatch(score(1, 0));
+    });
+    expect(screen.getByRole('button', { name: 'MatchStatus.offerDraw' })).toBeInTheDocument();
   });
 
   it('gives spectators the score but no draw controls', () => {

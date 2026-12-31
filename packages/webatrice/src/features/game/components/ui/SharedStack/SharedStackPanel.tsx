@@ -651,9 +651,15 @@ export default function SharedStackPanel() {
     (item: StackSummaryItem) => automateCardEffects && mayResolveForController(item, localPlayerId),
     [automateCardEffects, localPlayerId],
   );
+  // With automation on, the server resolves only the top of the stack, or a card it isn't tracking; a judge is exempt.
+  const isNextToResolve = useCallback(
+    (item: StackSummaryItem) => !automateCardEffects || isJudge || item.key === items[items.length - 1]?.key
+      || !stackOrder?.some((ref) => ref.playerId === item.playerId && ref.cardId === item.cardId),
+    [automateCardEffects, isJudge, items, stackOrder],
+  );
   const canResolveItem = useCallback(
-    (item: StackSummaryItem) => canActFor(item.playerId) || resolvesForController(item),
-    [canActFor, resolvesForController],
+    (item: StackSummaryItem) => (canActFor(item.playerId) || resolvesForController(item)) && isNextToResolve(item),
+    [canActFor, resolvesForController, isNextToResolve],
   );
 
   const resolveItem = useCallback(async (item: StackSummaryItem, count?: number) => {
@@ -884,19 +890,21 @@ export default function SharedStackPanel() {
   const selectedItem = selectedKey ? items.find((i) => i.key === selectedKey) : undefined;
   const activeTarget = selectedItem && canResolveItem(selectedItem) ? selectedItem : topItem;
   const canResolveTarget = canActInGame && canResolveItem(activeTarget);
+  // Declining and merging need no place at the top, so they follow the selection among the player's own items.
+  const ownTarget = selectedItem && canActFor(selectedItem.playerId) ? selectedItem : activeTarget;
   const activeForController = resolvesForController(activeTarget);
   const activeMeta = metaByName.get(activeTarget.card.name);
   const activeGroupCount = groupMemberCount(activeTarget.card);
   // A trigger offer the local player owns can merge with their other offers of the same trigger, even when
   // the token holds a single member. Ability offers never merge (server ability tokens carry the source name).
-  const activeCanMergeOffers = canResolveTarget && automateCardEffects
-    && activeTarget.playerId === localPlayerId
-    && isStackTriggerOffer(activeTarget.card)
-    && !isServerAbilityToken(activeTarget.card);
+  const activeCanMergeOffers = canActInGame && automateCardEffects
+    && ownTarget.playerId === localPlayerId
+    && isStackTriggerOffer(ownTarget.card)
+    && !isServerAbilityToken(ownTarget.card);
   const activeHasGroupControls = canResolveTarget && automateCardEffects
     && isStackTriggerOffer(activeTarget.card)
     && activeGroupCount > 1;
-  const activeIsRemovable = isRemovableStackItem(activeTarget.card);
+  const activeIsRemovable = isRemovableStackItem(ownTarget.card);
   const activeIsAutomatedSpell = automateCardEffects
     && !activeTarget.card.faceDown
     && isServerResolvedStackCard(activeTarget.card, activeMeta);
@@ -918,6 +926,7 @@ export default function SharedStackPanel() {
     <>
       <StackTriggerList
         rows={triggerRows}
+        canResolve={(row) => isNextToResolve(row.item)}
         resolveLocked={resolveLocked}
         onResolve={resolveTriggerRow}
         onHandled={(row) => declineItem(row.item)}
@@ -1104,7 +1113,7 @@ export default function SharedStackPanel() {
                   <button
                     type="button"
                     data-testid="stack-group-merge"
-                    onClick={() => stackCommands?.mergeOffers(activeTarget.cardId)}
+                    onClick={() => stackCommands?.mergeOffers(ownTarget.cardId)}
                     aria-label={t('SharedStack.mergeOffersTitle')}
                     title={t('SharedStack.mergeOffersTitle')}
                     className={cx(
@@ -1118,13 +1127,13 @@ export default function SharedStackPanel() {
                 )}
               </div>
             )}
-            {canResolveTarget && activeIsRemovable && canActFor(activeTarget.playerId) && (
+            {canActInGame && activeIsRemovable && canActFor(ownTarget.playerId) && (
               <button
                 type="button"
                 data-testid="stack-decline"
-                onClick={() => declineItem(activeTarget)}
-                aria-label={t('SharedStack.declineTitle', { card: activeTarget.card.name })}
-                title={t('SharedStack.declineTitle', { card: activeTarget.card.name })}
+                onClick={() => declineItem(ownTarget)}
+                aria-label={t('SharedStack.declineTitle', { card: ownTarget.card.name })}
+                title={t('SharedStack.declineTitle', { card: ownTarget.card.name })}
                 className={cx(
                   'mb-1.5 flex h-7 w-full items-center justify-center gap-1.5 rounded-ui-sm border border-border-subtle',
                   'px-2.5 text-[12px] font-medium text-text-secondary hover:bg-bg-elevated board-motion transition-colors',

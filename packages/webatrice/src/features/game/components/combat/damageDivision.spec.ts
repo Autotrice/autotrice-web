@@ -28,6 +28,29 @@ describe('damageDivision', () => {
     expect(division.targets.map((t) => [t.cardId, t.planned])).toEqual([[10, 2], [-1, 4]]);
   });
 
+  it('keeps the damage a trampler sends to the attacked planeswalker when the division is edited', () => {
+    const combat = create(ServerInfo_CombatSchema, {
+      attack: [{
+        attackerPlayerId: 1, attackerCardId: 3, defenderPlayerId: 2, defenderCardId: 20, blocked: true,
+        blocker: [{ playerId: 2, cardId: 10 }, { playerId: 2, cardId: 11 }],
+      }],
+    });
+    const plan = create(Response_CombatDamagePlanSchema, {
+      assignment: [10, 11, 20].map((targetCardId) => (
+        { sourcePlayerId: 1, sourceCardId: 3, targetPlayerId: 2, targetCardId, amount: 2 }
+      )),
+    });
+
+    const divisions = divisibleAttackers(plan, combat);
+    expect(divisions[0].total).toBe(6);
+    expect(divisions[0].targets.map((t) => [t.cardId, t.planned])).toEqual([[10, 2], [11, 2], [20, 2]]);
+    const [first, second] = divisions[0].targets;
+    const amounts = new Map([[amountKey(divisions[0], first), 1], [amountKey(divisions[0], second), 3]]);
+    expect(divisionProblem(divisions[0], amounts)).toEqual({ kind: 'lethalFirst' });
+    expect(assignmentsWith(plan, divisions, new Map()).map((a) => [a.targetCardId, a.amount, a.trampleOver]))
+      .toEqual([[10, 2, false], [11, 2, false], [20, 2, false]]);
+  });
+
   it('does not offer an attacker with a single blocker and no trample', () => {
     const plan = create(Response_CombatDamagePlanSchema, {
       assignment: [{ sourcePlayerId: 1, sourceCardId: 3, targetPlayerId: 2, targetCardId: 10, amount: 2 }],

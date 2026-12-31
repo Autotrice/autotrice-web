@@ -56,6 +56,11 @@ function renderChat(props: Partial<React.ComponentProps<typeof PrivateChat>> = {
 }
 
 describe('PrivateChat', () => {
+  it('stops typing at the server\'s message cap', () => {
+    renderChat();
+    expect(screen.getByRole('textbox')).toHaveAttribute('maxlength', '4095');
+  });
+
   it('highlights mentions and alert words without consuming a sender-like body prefix', async () => {
     settingsStore.reset();
     const settings = await getSettings();

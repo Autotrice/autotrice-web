@@ -17,6 +17,8 @@ export interface GameAffordances {
   canPassTurn: boolean;
   /** Draw (or undo a draw) by hand, which is allowed off turn. */
   canDraw: boolean;
+  /** Seated, not conceded and nobody controls the turn (or a judge), in a started game, whoever's turn it is. */
+  mayPlayTurns: boolean;
   canReverseTurn: boolean;
   canAdvancePhase: boolean;
   canConcede: boolean;
@@ -49,8 +51,12 @@ export function useGameAffordances(gameId: number | undefined): GameAffordances 
         && (game.activePlayerId === game.localPlayerId || activeSeatUnattended
           || !serverLimitsPassToActivePlayer(game.info.rulesCapabilities))));
     const canDraw = hasLiveGame && !locked && isStarted && !isConceded && (isJudge || isParticipant);
-    const canReverseTurn =
+    const mayPlayTurns =
       hasLiveGame && !locked && isStarted && (isJudge || (isParticipant && !isConceded));
+    // With rules on, the server lets only the active player or a judge reverse the turn order.
+    const canReverseTurn = mayPlayTurns
+      && (isJudge || !(game.info.commanderRules || game.info.automateCardEffects)
+        || game.activePlayerId === game.localPlayerId);
     const canAdvancePhase =
       hasLiveGame && !locked && isStarted && (isJudge || game.activePlayerId === game.localPlayerId);
     const canConcede = isParticipant && !ownConceded;
@@ -64,6 +70,7 @@ export function useGameAffordances(gameId: number | undefined): GameAffordances 
       isStarted,
       canPassTurn,
       canDraw,
+      mayPlayTurns,
       canReverseTurn,
       canAdvancePhase,
       canConcede,

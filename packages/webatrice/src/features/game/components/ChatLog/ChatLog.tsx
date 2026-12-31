@@ -9,6 +9,7 @@ import { ReportChatScope } from '@app/dialogs';
 import { GameLogRows } from '@app/feature-widgets/replay-player';
 import { ShortcutScope, useShortcut } from '@app/feature-widgets/shortcuts';
 import { useAppSelector } from '@app/store';
+import { MAX_TEXT_LENGTH } from '@app/types';
 
 import { useGameId } from '../ui/GameIdContext';
 import { useGameReadOnly } from '../ui/GameReadOnlyContext';
@@ -207,6 +208,7 @@ function ChatLogView({ onReveal, visible }: ChatLogProps) {
             id="game-log-say-input"
             ref={inputRef}
             type="text"
+            maxLength={MAX_TEXT_LENGTH}
             value={draft}
             {...mention.inputProps}
             disabled={inputDisabled}

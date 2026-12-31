@@ -6,6 +6,7 @@ import { Button, Message as MessageBubble, Panel, TextInput, useMentionCompleter
 import { ReportChatScope } from '@app/dialogs';
 import { useChatHighlight, useCommandFailureMessage, useReduxEffect, useRoomChatFilter } from '@app/hooks';
 import { useAppSelector } from '@app/store';
+import { MAX_TEXT_LENGTH } from '@app/types';
 import { chatFilterVerdicts, cx, isPrivilegedUser, isRoomMessageVisible, type ChatHighlight } from '@app/utils';
 import { rooms, server, type ChannelMessage, type Message } from '@autotrice/data';
 import { Event_RoomSay_RoomMessageType, type ServerInfo_RoomChannel, type ServerInfo_User } from '@autotrice/sockatrice/generated';
@@ -155,6 +156,7 @@ function RoomChatView(props: RoomChatViewProps) {
             ref={inputRef}
             icon={null}
             type="text"
+            maxLength={MAX_TEXT_LENGTH}
             value={draft}
             {...mention.inputProps}
             disabled={!canWrite}
