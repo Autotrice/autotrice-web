@@ -4,7 +4,7 @@ import type { ManaColorCode, WubrgColor } from './manaIndicators';
  * What a permanent's rules text does to lands' mana, read from the templated wording and never from the card's name:
  *  - `types`: "Nonbasic lands are Mountains.", "Each land is a Swamp in addition to its other land types.", and an Aura's
  *    "Enchanted permanent is a colorless Forest land." or its "is a colorless land with "{T}: Add {C}" ..."
- *  - `grant`: "Lands you control have "{T}: Add one mana of any color.""
+ *  - `grant`: "Lands you control have "{T}: Add one mana of any color."", also "As long as you control six or more lands, ..."
  *  - `bonus`: "Whenever enchanted land is tapped for mana, its controller adds an additional {G}."
  * Any other wording reads as nothing, so the card stays manual.
  */
@@ -17,7 +17,12 @@ export interface LandStatics {
     alone?: boolean;
   };
   /** Mana of any one color the granted "{T}: Add ..." ability makes. */
-  grant?: { scope: LandScope; amount: number };
+  grant?: {
+    scope: LandScope;
+    amount: number;
+    /** "As long as you control six or more lands, ...": without that many it gives nothing. */
+    minLands?: number;
+  };
   bonus?: LandTapBonus;
 }
 
@@ -34,6 +39,7 @@ const SCOPES: Readonly<Record<string, LandScope>> = {
   'all lands': 'every',
   'nonbasic lands': 'nonbasic',
   'lands you control': 'own',
+  'each land and ally you control': 'own',
   'enchanted land': 'enchanted',
 };
 
@@ -45,11 +51,16 @@ const BASIC_TYPE_COLORS: Readonly<Record<string, WubrgColor>> = {
   forest: 'G',
 };
 
-const AMOUNTS: Readonly<Record<string, number>> = { one: 1, two: 2, three: 3 };
+const AMOUNTS: Readonly<Record<string, number>> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8 };
 
 const SUBJECT = '(each land|all lands|nonbasic lands|lands you control|enchanted land)';
 const TYPES_LINE = new RegExp(`^${SUBJECT} (?:are|is) (.+?)( in addition to (?:its|their) other (?:land )?types)?\\.$`, 'i');
-const GRANT_LINE = new RegExp(`^${SUBJECT} (?:have|has) "\\{T\\}: Add (one|two|three) mana of any (?:one )?color\\.?"`, 'i');
+const GRANT_LINE = new RegExp(
+  '^(?:as long as you control (four|five|six|seven|eight) or more lands, )?'
+  + '(each land|all lands|nonbasic lands|lands you control|each land and ally you control|enchanted land) '
+  + '(?:have|has) "\\{T\\}: Add (one|two|three) mana of any (?:one )?color\\.?"',
+  'i',
+);
 const MADE_LAND_LINE = /^enchanted permanent is a (?:colorless )?(plains|island|swamp|mountain|forest) land\.$/i;
 const MADE_COLORLESS_LINE = /^enchanted permanent is a (?:colorless )?land with "\{T\}: Add \{C\}\.?" and loses all other\b/i;
 const BONUS_LINE = new RegExp(
@@ -106,7 +117,11 @@ function parseLandStatics(text: string): LandStatics {
     }
     const grant = GRANT_LINE.exec(line);
     if (grant) {
-      out.grant = { scope: SCOPES[grant[1].toLowerCase()], amount: AMOUNTS[grant[2].toLowerCase()] };
+      out.grant = {
+        scope: SCOPES[grant[2].toLowerCase()],
+        amount: AMOUNTS[grant[3].toLowerCase()],
+        ...(grant[1] ? { minLands: AMOUNTS[grant[1].toLowerCase()] } : {}),
+      };
       continue;
     }
     const bonus = BONUS_LINE.exec(line);

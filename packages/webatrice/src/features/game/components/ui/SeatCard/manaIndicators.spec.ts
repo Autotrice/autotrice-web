@@ -939,12 +939,25 @@ describe('lands changed by other permanents', () => {
     [
       'The World Tree',
       '{T}: Add {G}.\nAs long as you control six or more lands, lands you control have "{T}: Add one mana of any color."',
-      any,
+      ['G'],
     ],
   ])('offers only what tapping %s can add', (_name, text, options) => {
     const land: SeatCardMeta = { typeLine: 'Land', text };
     expect(resolveTapManaEntries({ id: '1', name: 'Any Land' }, land, makeCtx([['Any Land', land]]))
       .map((e) => e.production.options)).toEqual([options]);
+  });
+
+  it.each([
+    ['As long as you control six or more lands, lands you control have "{T}: Add one mana of any color."', 6, any],
+    ['As long as you control six or more lands, lands you control have "{T}: Add one mana of any color."', 5, ['G']],
+    ['Each land and Ally you control has "{T}: Add one mana of any color."', 1, any],
+  ])('reads "%s" with %i lands', (text, count, options) => {
+    const lands = Array.from({ length: count }, (_, i) => ({ id: String(i + 1), name: 'Forest' }));
+    const ctx = makeCtx([['Forest', forest], ['Any Grant', { typeLine: 'Creature', text }]], {
+      ownBattlefield: [...lands, { id: '9', name: 'Any Grant' }],
+    });
+    expect(resolveTapManaEntries(lands[0], forest, ctx).map((e) => e.production.options)).toEqual([options]);
+    expect(mayHaveGrantedMana(lands[0], forest, ctx)).toBe(options === any);
   });
 
   it.each<[string, string, string[]]>([
@@ -1156,18 +1169,20 @@ describe('abilities that cost mana, apart from the free ones (#872)', () => {
     expect([...paidManaPositions({ name: 'Any Land' }, card('{1}, {T}: Draw a card.\n{T}: Add {C}.'))]).toEqual([]);
   });
 
-  it.each<[string, string, string, boolean]>([
+  it.each<[string, string, string, boolean, 'own'?]>([
     ['Alpine Moon on a land', 'Land', 'Lands your opponents control with the chosen name lose all land types and abilities, and they gain '
       + '"{T}: Add one mana of any color."', true],
-    ['Cryptolith Rite on a creature', 'Creature — Satyr', 'Creatures you control have “{T}: Add one mana of any color.”', true],
-    ['Cryptolith Rite on a land', 'Land', 'Creatures you control have "{T}: Add one mana of any color."', false],
+    ['Cryptolith Rite on a creature', 'Creature — Satyr', 'Creatures you control have “{T}: Add one mana of any color.”', true, 'own'],
+    ['an opponent\'s Cryptolith Rite', 'Creature — Satyr', 'Creatures you control have "{T}: Add one mana of any color."', false],
+    ['Cryptolith Rite on a land', 'Land', 'Creatures you control have "{T}: Add one mana of any color."', false, 'own'],
     ['an Aura on another card', 'Land', 'Enchanted land has "{T}: Add {W} or {B}."', false],
     ['a token maker', 'Land', 'Create a Treasure token. (It has "{T}, Sacrifice this token: Add one mana of any color.")', false],
     ['Urborg', 'Land', 'Each land is a Swamp in addition to its other land types.', false],
-  ])('tells whether another permanent may grant mana: %s', (_name, typeLine, text, granted) => {
+  ])('tells whether another permanent may grant mana: %s', (_name, typeLine, text, granted, side) => {
+    const other = { id: '2', name: 'Other', attachTargetCardId: 5 };
     const ctx = makeCtx([['Any Card', card('{T}: Add {C}.', typeLine)], ['Other', card(text, 'Enchantment')]], {
-      ownBattlefield: [{ id: '1', name: 'Any Card' }],
-      opponentBattlefield: [{ id: '2', name: 'Other', attachTargetCardId: 5 }],
+      ownBattlefield: [{ id: '1', name: 'Any Card' }, ...(side ? [other] : [])],
+      opponentBattlefield: side ? [] : [other],
     });
     expect(mayHaveGrantedMana({ id: '1', name: 'Any Card' }, card('{T}: Add {C}.', typeLine), ctx)).toBe(granted);
   });

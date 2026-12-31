@@ -5,6 +5,7 @@ import { isOwnBoardCard } from '../../../utils/boardCardKey';
 import { cardMetaFor } from '../../battlefield/Battlefield/tokenScriptMeta';
 import { shownFaceName } from '../../context-menus/CardContextMenu/castFaces';
 import {
+  costlyManaPositions,
   freeManaAbilityFor,
   manaMustDiffer,
   mayHaveGrantedMana,
@@ -631,18 +632,18 @@ export function useLandTapMana({
       // only one it can run, or the first of two that make the same mana, it runs that one without asking. Where that can
       // happen, the tap names the free ability instead, unless a granted one may be there: only the server knows those.
       // A colour picked up front from an ability the server may not be able to run (Blazemire Verge's {R}) names it on
-      // every card: a tap that names none would make the card's other mana (#882).
+      // every card: a tap that names none would make the card's other mana (#882). A granted ability may make that colour for
+      // the tap alone (The World Tree), so with one about the server is asked here too.
       const unpaid = unpaidMana();
       const boardNow = landManaContextRef.current;
       const metaNow = cardMetaFor(card, boardNow.cardMetaByName);
-      const known = !!unpaid && !mayHaveGrantedMana(card, metaNow, boardNow);
-      if (abilityIndex < 0 && !abilityKey && !choice && !ask && (pick || known)) {
+      if (abilityIndex < 0 && !abilityKey && !choice && !ask && (pick || unpaid) && !mayHaveGrantedMana(card, metaNow, boardNow)) {
         const wanted = pick ? pick.picks ?? [pick.color] : unpaid?.colors ?? [];
         const named = wanted.map((color) => freeManaAbilityFor(card, metaNow, color, boardNow));
         const [first] = named;
         if (
           first
-          && (first.conditional ? !!pick || known : known && !!first.abilityKey)
+          && (first.conditional || (unpaid && first.abilityKey))
           && named.every((n) => n && n.abilityIndex === first.abilityIndex && n.abilityKey === first.abilityKey)
         ) {
           sendServerTapRef.current(server, card, first.abilityIndex, undefined, undefined, first.abilityKey, undefined, pick, batch);
@@ -738,10 +739,15 @@ export function useLandTapMana({
                 return;
               }
               const detailByColor = new Map<ManaColorCode, ManaChoiceOptionDetail>();
+              const costly = costlyManaPositions(card, meta);
+              // A granted ability that only taps is used before the card's own that costs more (Vivid Creek's counter).
+              const betterThanOwn = (opt: GameCommands.TapForManaOption, own: ManaChoiceOptionDetail | undefined) =>
+                !!own && !own.abilityKey && own.abilityIndex !== undefined && costly.has(own.abilityIndex) && !!opt.abilityKey
+                && !opt.selfDamage && !opt.lifeCost && !opt.sacrificesSelf && !opt.sacrificeCost;
               if (result.detailedOptions) {
                 for (const opt of result.detailedOptions) {
                   const color = opt.mana as ManaColorCode;
-                  if (!MANA_LETTERS.includes(color) || detailByColor.has(color)) {
+                  if (!MANA_LETTERS.includes(color) || (detailByColor.has(color) && !betterThanOwn(opt, detailByColor.get(color)))) {
                     continue;
                   }
                   if (!opt.abilityKey && paidAt.has(opt.abilityIndex)) {

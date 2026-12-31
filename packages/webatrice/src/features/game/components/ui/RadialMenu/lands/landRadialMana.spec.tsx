@@ -152,6 +152,25 @@ describe('landManaRadialOptions', () => {
     }));
   });
 
+  it('leaves Abandoned Outpost to the server\'s choice when The World Tree makes every color for the tap', () => {
+    const tree = makeCard('90', 'The World Tree');
+    const cardMetaByName = new Map(metas).set('The World Tree', {
+      typeLine: 'Land',
+      text: '{T}: Add {G}.\nAs long as you control six or more lands, lands you control have "{T}: Add one mana of any color."',
+    });
+    const options = (forests: number) => landManaRadialOptions(COSTLY[0], {
+      canAct: true,
+      landManaContext: {
+        cardMetaByName,
+        ownPlayerId: 1,
+        ownBattlefield: [COSTLY[0], tree, ...Array.from({ length: forests }, (_, i) => makeCard(String(91 + i), 'Forest'))],
+      },
+      t,
+    });
+    expect(options(4)).toBeNull();
+    expect(options(3)?.[1].label).toContain('sacrificesSelf');
+  });
+
   it('offers no menu for a single-colour land, so the gesture taps it directly', () => {
     expect(orbs(forest)).toBeNull();
   });

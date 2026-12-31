@@ -13,6 +13,7 @@ import {
   landHasPlainMana,
   makesColorForFree,
   manaPickCost,
+  mayHaveGrantedMana,
   metaWithoutPaidMana,
   resolveLandTapSideEffect,
   resolveTapManaEntries,
@@ -163,7 +164,9 @@ function manaTapOptions(
   if (
     hasUnmodelledTapMana(card, meta, landManaContext)
     || hasSacrificeManaAbility(card, meta)
-    || (hasSelfSacrificeManaAbility(card, meta) && !landHasPlainMana(card, meta))
+    // A granted ability may make the colors for the tap alone (The World Tree): then nothing need be sacrificed.
+    || (hasSelfSacrificeManaAbility(card, meta)
+      && (!landHasPlainMana(card, meta) || mayHaveGrantedMana(card, meta, landManaContext)))
   ) {
     // The server decides what these make (or asks what to sacrifice first); the pop-out asks the whole choice once the tap is sent.
     return null;
