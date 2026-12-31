@@ -411,6 +411,66 @@ describe('CastManaDialog', () => {
     expect(submittedSpend.W + submittedSpend.U + submittedSpend.B + submittedSpend.R + submittedSpend.G + submittedSpend.C).toBe(2);
   });
 
+  describe('symbols with a choice in the cost the server sends', () => {
+    const renderWithCost = (cost: string, baseCost: string, mana: ManaPool) => {
+      const onPayAndCast = vi.fn();
+      const wire = { w: mana.W, u: mana.U, b: mana.B, r: mana.R, g: mana.G, c: mana.C };
+      render(
+        <CastManaDialog
+          cardName="Reduced Spell"
+          faces={[{ label: 'Reduced Spell', manaCost: '{4}{B}{B/P}', isLand: false }]}
+          commanderTax={0}
+          pool={mana}
+          availableLife={40}
+          serverPlan={{
+            status: 'needsChoice',
+            paid: false,
+            cost,
+            baseCost,
+            commanderTax: 0,
+            pool: wire,
+            spend: { w: 0, u: 0, b: 0, r: 0, g: 0, c: 0 },
+            life: 2,
+            shortfall: 0,
+            reasons: [],
+            issues: [],
+            sources: [],
+            needsTap: false,
+            adjustments: [{ cardId: 90, cardName: 'Reducer', raise: false }],
+          }}
+          onPayAndCast={onPayAndCast}
+          onCastFree={vi.fn()}
+          onCancel={vi.fn()}
+        />,
+      );
+      return onPayAndCast;
+    };
+
+    it('counts the life paid for a Phyrexian symbol towards the cost', () => {
+      const mana = pool({ W: 1, B: 1, R: 1, C: 1 });
+      const onPayAndCast = renderWithCost('3 B BP', '4 B BP', mana);
+
+      expect(screen.getByTestId('cast-mana-life')).toBeInTheDocument();
+      expect(screen.getByRole('status')).toHaveTextContent('CastManaDialog.ready');
+      fireEvent.click(screen.getByRole('button', { name: 'CastManaDialog.payAndCast' }));
+      expect(onPayAndCast.mock.calls[0].slice(0, 2)).toEqual([mana, 2]);
+    });
+
+    it('counts it for a hybrid Phyrexian symbol with the P written first', () => {
+      const mana = pool({ R: 1, G: 1, W: 1 });
+      const onPayAndCast = renderWithCost('1 R PRG G', '2 R PRG G', mana);
+
+      fireEvent.click(screen.getByRole('button', { name: 'CastManaDialog.payAndCast' }));
+      expect(onPayAndCast.mock.calls[0].slice(0, 2)).toEqual([mana, 2]);
+    });
+
+    it('reads a hybrid symbol as one mana', () => {
+      renderWithCost('1 WU', '2 WU', pool({ U: 1, R: 1 }));
+
+      expect(screen.getByRole('button', { name: 'CastManaDialog.payAndCast' })).toBeInTheDocument();
+    });
+  });
+
   it('preserves typed X when submitting reduced payment with insufficient mana', () => {
     const onPayAndCast = vi.fn();
 

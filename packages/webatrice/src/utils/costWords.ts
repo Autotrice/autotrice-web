@@ -11,7 +11,8 @@ import type { TFunction } from 'i18next';
 
 const PART = /^([A-Za-z]+)<([\s\S]*?)>?$/;
 const PLAIN_MANA = /^(?:\d+|[WUBRGCSXYZ])$/;
-const HYBRID_MANA = /^(?:[WUBRGC2][WUBRG]P?|[WUBRGC]P|[WUBRGC2]\/[WUBRGP](?:\/P)?)$/;
+/** A symbol with a choice: hybrid, "two or a colour" and Phyrexian, its letters with or without `/` between them. */
+const CHOICE_MANA = /^[2WUBRGCP](?:\/?[WUBRGCP]){1,2}$/;
 /** Script notes that are not something to pay. */
 const HIDDEN = /^(?:Mandatory|XMin\d+|XCantBe0)$/;
 const SELF = /^(?:CARDNAME|NICKNAME|OriginalHost|Card\.Self)$/;
@@ -173,7 +174,19 @@ function manaSymbol(token: string): string | null {
   if (/^(?:\{[^{}]+\})+$/.test(token) || PLAIN_MANA.test(token)) {
     return token.startsWith('{') ? token : `{${token}}`;
   }
-  return HYBRID_MANA.test(token) ? `{${token.replace(/\//g, '').split('').join('/')}}` : null;
+  return choiceSymbol(token);
+}
+
+/** `BP` → `{B/P}`, `2W` → `{2/W}`. The server takes the P in any place (`PRG`); it is printed last (`{R/G/P}`). */
+function choiceSymbol(token: string): string | null {
+  if (!CHOICE_MANA.test(token)) {
+    return null;
+  }
+  const letters = token.replace(/\//g, '').split('');
+  const sides = letters.filter((letter) => letter !== 'P');
+  const phyrexian = letters.length - sides.length;
+  const isChoice = phyrexian === 1 ? sides.join('') !== '2' : phyrexian === 0 && sides.length === 2;
+  return isChoice ? `{${[...sides, ...(phyrexian ? ['P'] : [])].join('/')}}` : null;
 }
 
 interface Amount { value: string; plural: boolean; kind: 'one' | 'many' | 'all' | 'anyNumber' | 'oneOrMore' }
@@ -554,9 +567,16 @@ export function formatAbilityCost(cost: string, t: TFunction, cardName?: string)
   return new CostWriter(t, cardName).parts(tokens).join(', ');
 }
 
-/** Only the mana of a cost ("2 B Discard<1/Card>" → "2 B"), so the letters of its other parts are not read as mana. */
+/**
+ * Only the mana of a cost ("2 B Discard<1/Card>" → "2 B"), so the letters of its other parts are not read as mana.
+ * Scripts write a symbol with a choice as one word ("BP", "WU", "2W"); it is braced ("{B/P}"), because the mana
+ * parser reads the bare letters as separate symbols.
+ */
 export function costManaTokens(cost: string): string {
-  return costTokens(cost).filter((token) => !token.includes('<')).join(' ');
+  return costTokens(cost)
+    .filter((token) => !token.includes('<'))
+    .map((token) => choiceSymbol(token) ?? token)
+    .join(' ');
 }
 
 /** Everything in a cost but its mana, in words; empty when mana is all there is. */
