@@ -1085,12 +1085,16 @@ describe('useLandTapMana', () => {
         expect(result.current.activeManaChoice).toBeNull();
       });
 
-      it('names the free ability on the Tap option, so the pool never pays for the other', () => {
-        const { result, server } = setupFilter();
+      it('takes the free ability on a tap that names none, even when the pool could pay the other', () => {
+        const { result, server, answer } = setupFilter();
         act(() => {
           result.current.onTapCards([prairie]);
         });
-        expect(server.tapForMana).toHaveBeenCalledExactlyOnceWith(60, 0, undefined, expect.any(Function));
+        answer({
+          status: 'needsChoice', abilityIndex: 0, options: ['C', 'R', 'W'], amount: 1,
+          detailedOptions: [detail(0, 'C', 1), detail(1, 'R', 2), detail(1, 'W', 2)],
+        });
+        expect(server.tapForMana).toHaveBeenLastCalledWith(60, 0, ['C'], expect.any(Function));
         expect(result.current.activeManaChoice).toBeNull();
       });
 
@@ -1116,6 +1120,9 @@ describe('useLandTapMana', () => {
       const lantern = makeCard('74', 'Chromatic Lantern');
       const pyramid = makeCard('75', 'Pyramid of the Pantheon');
       const beacon = makeCard('76', 'Interplanar Beacon');
+      const moon = makeCard('77', 'Alpine Moon');
+      const faun = makeCard('78', 'Rootrider Faun');
+      const rite = makeCard('79', 'Cryptolith Rite');
       const metas = new Map<string, SeatCardMeta>([
         ['Cabal Coffers', { typeLine: 'Land', text: '{2}, {T}: Add {B} for each Swamp you control.' }],
         ['Shimmering Grotto', { typeLine: 'Land', text: '{T}: Add {C}.\n{1}, {T}: Add one mana of any color.' }],
@@ -1128,6 +1135,13 @@ describe('useLandTapMana', () => {
           text: '{2}, {T}: Add one mana of any color. Put a brick counter on this artifact.\n'
             + '{T}: Add three mana of any one color. Activate only if there are three or more brick counters on this artifact.',
         }],
+        ['Alpine Moon', {
+          typeLine: 'Enchantment',
+          text: 'As this enchantment enters, choose a nonbasic land card name.\nLands your opponents control with the chosen name '
+            + 'lose all land types and abilities, and they gain "{T}: Add one mana of any color."',
+        }],
+        ['Rootrider Faun', { typeLine: 'Creature — Satyr Scout', text: '{T}: Add {G}.\n{1}, {T}: Add one mana of any color.' }],
+        ['Cryptolith Rite', { typeLine: 'Enchantment', text: 'Creatures you control have "{T}: Add one mana of any color."' }],
         ['Interplanar Beacon', { typeLine: 'Land', text: '{T}: Add {C}.\n{1}, {T}: Add two mana of different colors.' }],
         ['Chromatic Lantern', {
           typeLine: 'Artifact', text: 'Lands you control have "{T}: Add one mana of any color."\n{T}: Add one mana of any color.',
@@ -1138,7 +1152,7 @@ describe('useLandTapMana', () => {
         ...(abilityKey ? { abilityKey } : {}),
       });
 
-      function setup(ownBattlefield: BattlefieldCardViewModel[]) {
+      function setup(ownBattlefield: BattlefieldCardViewModel[], opponentBattlefield: BattlefieldCardViewModel[] = []) {
         const server = makeServer();
         const onManaNotOffered = vi.fn();
         const counterCommands = makeCounterCommands();
@@ -1146,7 +1160,7 @@ describe('useLandTapMana', () => {
           isSelf: true,
           manaCounters: MANA_COUNTERS,
           counterCommands,
-          landManaContext: { cardMetaByName: metas, ownBattlefield },
+          landManaContext: { cardMetaByName: metas, ownBattlefield, opponentBattlefield },
           serverMana: server,
           listsAbilities: true,
           onManaNotOffered,
@@ -1250,11 +1264,49 @@ describe('useLandTapMana', () => {
         expect(result.current.activeManaChoice?.options).toEqual(['C']);
         expect(server.tapByHand).not.toHaveBeenCalled();
         expect(counterCommands.increment).not.toHaveBeenCalled();
-        // {C} is the land's own free ability, named at once.
+        // {C} is the land's own free ability, which the server does name.
         act(() => {
           result.current.tapForPick(grotto, { color: 'C', entryIndex: 0 });
         });
-        expect(server.tapForMana).toHaveBeenLastCalledWith(71, 0, undefined, expect.any(Function));
+        answer(both);
+        expect(server.tapForMana).toHaveBeenLastCalledWith(71, 0, ['C'], expect.any(Function));
+      });
+
+      describe('mana another permanent grants, in words the client does not read', () => {
+        const COLORS = ['W', 'U', 'B', 'R', 'G'];
+
+        it.each(['{C}', 'the Tap option'])('offers what Alpine Moon leaves of a filter land, from %s', (from) => {
+          const { result, server, answer } = setup([cairns], [moon]);
+          act(() => {
+            if (from === '{C}') {
+              result.current.tapForPick(cairns, { color: 'C', entryIndex: 0 });
+            } else {
+              result.current.onTapCards([cairns]);
+            }
+          });
+          expect(server.tapForMana).toHaveBeenCalledExactlyOnceWith(72, -1, undefined, expect.any(Function));
+          answer({
+            status: 'needsChoice', abilityIndex: 0, abilityKey: 'G:2:77:ABMana', options: COLORS, amount: 1,
+            detailedOptions: COLORS.map((mana) => detail(0, mana, 1, 'G:2:77:ABMana')),
+          });
+          expect(result.current.activeManaChoice?.options).toEqual(COLORS);
+          act(() => result.current.chooseManaColor('G'));
+          expect(server.tapForMana).toHaveBeenLastCalledWith(72, 0, ['G'], expect.any(Function), undefined, 'G:2:77:ABMana');
+        });
+
+        it('keeps the colors of Cryptolith Rite beside a creature\'s own free mana', () => {
+          const { result, server, answer } = setup([faun, rite]);
+          act(() => {
+            result.current.onTapCards([faun]);
+          });
+          answer({
+            status: 'needsChoice', abilityIndex: 0, options: ['G', 'W', 'U', 'B', 'R'], amount: 1,
+            detailedOptions: [detail(0, 'G', 1), ...['W', 'U', 'B', 'R'].map((mana) => detail(2, mana, 1, 'G:1:79:AnyMana'))],
+          });
+          expect(result.current.activeManaChoice?.options).toEqual(COLORS);
+          act(() => result.current.chooseManaColor('R'));
+          expect(server.tapForMana).toHaveBeenLastCalledWith(78, 2, ['R'], expect.any(Function), undefined, 'G:1:79:AnyMana');
+        });
       });
 
       it('leaves a cost question about the paid ability unasked when a free pick was made', () => {

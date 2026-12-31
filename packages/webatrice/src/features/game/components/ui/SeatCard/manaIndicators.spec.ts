@@ -11,6 +11,7 @@ import {
   manaMaySplit,
   freeManaAbilityFor,
   manaMustDiffer,
+  mayHaveGrantedMana,
   metaWithoutPaidMana,
   paidManaPositions,
   parseChosenColorAnnotation,
@@ -1099,7 +1100,7 @@ describe('abilities that cost mana, apart from the free ones (#872)', () => {
       + '{T}: Add three mana of any one color. Activate only if there are three or more brick counters on this.',
       'Artifact',
     );
-    expect(freeManaAbilityFor({ id: '9', name: 'Any Pyramid' }, pyramid, 'W', ctx)).toEqual({ abilityIndex: 1 });
+    expect(freeManaAbilityFor({ id: '9', name: 'Any Pyramid' }, pyramid, 'W', ctx)).toEqual({ abilityIndex: 1, conditional: true });
     const two = card('{T}: Add {G}.\n{T}: Add {G} or {R}.\n{1}, {T}: Add {R}{R}.', 'Artifact');
     expect(freeManaAbilityFor({ id: '9', name: 'Two Free' }, two, 'R', ctx)).toEqual({ abilityIndex: 1 });
     expect(freeManaAbilityFor({ id: '9', name: 'Two Free' }, two, 'G', ctx)).toBeNull();
@@ -1115,6 +1116,22 @@ describe('abilities that cost mana, apart from the free ones (#872)', () => {
     expect([...paidManaPositions(land, coffers)]).toEqual([0]);
     expect([...paidManaPositions({ name: 'Sunken Ruins' }, ruins)]).toEqual([1]);
     expect([...paidManaPositions({ name: 'Any Land' }, card('{1}, {T}: Draw a card.\n{T}: Add {C}.'))]).toEqual([]);
+  });
+
+  it.each<[string, string, string, boolean]>([
+    ['Alpine Moon on a land', 'Land', 'Lands your opponents control with the chosen name lose all land types and abilities, and they gain '
+      + '"{T}: Add one mana of any color."', true],
+    ['Cryptolith Rite on a creature', 'Creature — Satyr', 'Creatures you control have “{T}: Add one mana of any color.”', true],
+    ['Cryptolith Rite on a land', 'Land', 'Creatures you control have "{T}: Add one mana of any color."', false],
+    ['an Aura on another card', 'Land', 'Enchanted land has "{T}: Add {W} or {B}."', false],
+    ['a token maker', 'Land', 'Create a Treasure token. (It has "{T}, Sacrifice this token: Add one mana of any color.")', false],
+    ['Urborg', 'Land', 'Each land is a Swamp in addition to its other land types.', false],
+  ])('tells whether another permanent may grant mana: %s', (_name, typeLine, text, granted) => {
+    const ctx = makeCtx([['Any Card', card('{T}: Add {C}.', typeLine)], ['Other', card(text, 'Enchantment')]], {
+      ownBattlefield: [{ id: '1', name: 'Any Card' }],
+      opponentBattlefield: [{ id: '2', name: 'Other', attachTargetCardId: 5 }],
+    });
+    expect(mayHaveGrantedMana({ id: '1', name: 'Any Card' }, card('{T}: Add {C}.', typeLine), ctx)).toBe(granted);
   });
 
   it('has nothing to set apart on a land that lost its abilities', () => {

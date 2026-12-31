@@ -56,6 +56,8 @@ export interface LandBoardCard {
   faceDown?: boolean;
   attachTargetCardId?: number;
   attachTargetPlayerId?: number;
+  /** Set on a creature, an animated land too. */
+  powerToughness?: string | null;
   /** Counters on the permanent (the server's data), read by variable-counter mana abilities. */
   counters?: readonly { id: number; value: number; counterType?: string }[];
 }
@@ -1658,18 +1660,25 @@ function mayAddColor(effect: string, color: ManaColorCode): boolean {
   return added.length > 0 ? added.includes(color) : color !== 'C' || /\btypes?\b/i.test(effect);
 }
 
+export interface FreeManaAbility {
+  abilityIndex: number;
+  abilityKey?: string;
+  conditional?: boolean;
+}
+
 /**
  * The ability that makes `color` without a mana cost, as the server is told it: by key for a basic land type, by its
  * place for one of the card's own. The server then runs that ability or refuses it, with the reason, and never
- * another one. Null when the client can't tell which it is: a granted ability (Chromatic Lantern) has a key only the
- * server knows, and two abilities may make the same color.
+ * another one. `conditional` when the server may not be able to run it ("Activate only if ..."). Null when the client
+ * can't tell which it is: a granted ability (Chromatic Lantern) has a key only the server knows, and two abilities may
+ * make the same color.
  */
 export function freeManaAbilityFor(
   card: LandBoardCard,
   meta: SeatCardMeta | undefined,
   color: ManaColorCode,
   ctx: LandManaContext,
-): { abilityIndex: number; abilityKey?: string } | null {
+): FreeManaAbility | null {
   const faceName = boardCardFaceName(card);
   if (isLandCard(faceName, meta)) {
     const board = prepareLandManaBoard(ctx);
@@ -1683,9 +1692,41 @@ export function freeManaAbilityFor(
       return null;
     }
   }
-  const own = ownManaAbilityLines(card, meta)
-    .flatMap((line, position) => (extractFreeTapManaEffects(line).some((effect) => mayAddColor(effect, color)) ? [position] : []));
-  return own.length === 1 ? { abilityIndex: own[0] } : null;
+  const own = ownManaAbilityLines(card, meta).flatMap((line, position) => (
+    extractFreeTapManaEffects(line).some((effect) => mayAddColor(effect, color))
+      ? [{ abilityIndex: position, ...(/\bactivate\b[^.]*\bonly\b/i.test(line) ? { conditional: true } : {}) }]
+      : []));
+  return own.length === 1 ? own[0] : null;
+}
+
+/** "Creatures you control have "{T}: Add one mana of any color."", with who gets it and what it adds. */
+const MANA_GRANT = /^(.*)\b(?:have|has|gains?)\b[^"]*"[^"]*\bAdd\b/i;
+
+/**
+ * Whether another permanent may give this one a mana ability, in whatever words (Alpine Moon, Cryptolith Rite). Only
+ * the server knows which abilities the card then has, so the tap must ask it. Errs on the side of true.
+ */
+export function mayHaveGrantedMana(card: LandBoardCard, meta: SeatCardMeta | undefined, ctx: LandManaContext): boolean {
+  const typeLine = getActiveFaceMeta(boardCardFaceName(card), meta)?.typeLine ?? '';
+  const onlyLand = /\bLand\b/i.test(typeLine) && !/\b(?:creature|artifact)\b/i.test(typeLine) && !card.powerToughness;
+  const grants = (other: LandBoardCard) => {
+    if (other.faceDown) {
+      return false;
+    }
+    const text = getActiveFaceMeta(boardCardFaceName(other), ctx.cardMetaByName.get(other.name))?.text ?? '';
+    return text.replace(/[“”]/g, '"').replace(/\([^()]*\)/g, '').split('\n').some((line) => {
+      const subject = MANA_GRANT.exec(line)?.[1];
+      if (subject === undefined) {
+        return false;
+      }
+      if (/\b(?:enchanted|equipped)\b/i.test(subject)) {
+        return card.id != null && String(other.attachTargetCardId) === card.id
+          && (other.attachTargetPlayerId == null || ctx.ownPlayerId == null || other.attachTargetPlayerId === ctx.ownPlayerId);
+      }
+      return !onlyLand || /\b(?:lands?|permanents?|caves?)\b/i.test(subject);
+    });
+  };
+  return ctx.ownBattlefield.some(grants) || (ctx.opponentBattlefield ?? []).some(grants);
 }
 
 const DIFFERENT_COLORS = /\bAdd (\w+) mana of different colors\b/i;
