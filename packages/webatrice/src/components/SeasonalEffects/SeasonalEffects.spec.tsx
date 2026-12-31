@@ -22,6 +22,7 @@ describe('SeasonalEffects', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllEnvs();
     vi.restoreAllMocks();
   });
 
@@ -33,6 +34,12 @@ describe('SeasonalEffects', () => {
 
   test('can be turned off', () => {
     hoisted.disabled = true;
+    render(<SeasonalEffects />);
+    expect(snow()).toBeNull();
+  });
+
+  test('can be left out of a build', () => {
+    vi.stubEnv('VITE_DISABLE_SEASONAL_EFFECTS', 'true');
     render(<SeasonalEffects />);
     expect(snow()).toBeNull();
   });

@@ -1,0 +1,48 @@
+name: Install browser
+description: |
+  Installs one Playwright browser and the system packages it needs. Consumer must have run install-packages first.
+
+inputs:
+  browser:
+    description: chromium, firefox or webkit.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Cache Playwright browsers
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-${{ runner.os }}-${{ inputs.browser }}-${{ hashFiles('package-lock.json') }}
+
+    # WebKit needs 190 packages (140 MB). They take 4 seconds, but a connection to the package server now and then crawls,
+    # which has taken from 5 to over 40 minutes (#791). A new connection is usually fast again, so give up on a slow one.
+    # The other servers were slower when tried, so they come last. Finished files are kept, and the next step
+    # installs them without downloading them again.
+    - name: Download system packages
+      shell: bash
+      env:
+        BROWSER: ${{ inputs.browser }}
+      run: |
+        # Prints the missing packages, one on each indented line, and then exits with 1.
+        missing=$(npx playwright install-deps --dry-run "$BROWSER" | sed -n 's/^  //p') || true
+        if [[ -z "$missing" ]]; then
+          exit 0
+        fi
+        mapfile -t packages <<< "$missing"
+        download() {
+          sudo timeout -k 5 "$1" apt-get update -q && sudo timeout -k 5 "$1" apt-get install -yq --no-install-recommends --download-only "${packages[@]}"
+        }
+        if ! download 45 && ! download 45 && ! download 45; then
+          sudo sed -i '/azure/d' /etc/apt/apt-mirrors.txt
+          download 180 || echo "::warning::The system packages are still not here; the next step tries once more."
+        fi
+        # Rebuilding the index of manual pages takes 6 seconds, and nobody reads them here.
+        sudo rm -f /var/lib/man-db/auto-update
+
+    - name: Install Playwright browser
+      shell: bash
+      env:
+        BROWSER: ${{ inputs.browser }}
+      run: npm run -w @autotrice/web test:e2e:install-browsers:linux -- "$BROWSER"

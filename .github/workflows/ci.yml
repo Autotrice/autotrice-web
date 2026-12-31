@@ -315,8 +315,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # webkit is off until #791 is fixed: it hits timeout-minutes when apt re-installs its system deps slowly.
-        browser: [chromium, firefox]
+        browser: [chromium, firefox, webkit]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -334,14 +333,10 @@ jobs:
         with:
           prebuild-webatrice: 'false'
 
-      - name: Cache Playwright browsers
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+      - name: Install Playwright browser
+        uses: ./.github/actions/install-browser
         with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ matrix.browser }}-${{ hashFiles('package-lock.json') }}
-
-      - name: Install Playwright browsers
-        run: npm run -w @autotrice/web test:e2e:install-browsers:linux -- ${{ matrix.browser }}
+          browser: ${{ matrix.browser }}
 
       - name: Build libraries
         uses: ./.github/actions/build-libraries
@@ -405,20 +400,18 @@ jobs:
       - name: Install packages
         uses: ./.github/actions/install-packages
 
-      - name: Cache Playwright browsers
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+      - name: Install Playwright browser
+        uses: ./.github/actions/install-browser
         with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ matrix.browser }}-${{ hashFiles('package-lock.json') }}
-
-      - name: Install Playwright browsers
-        run: npm run -w @autotrice/web test:e2e:install-browsers:linux -- ${{ matrix.browser }}
+          browser: ${{ matrix.browser }}
 
       - name: Build libraries
         uses: ./.github/actions/build-libraries
 
       # Geometry checks fail the build; the screenshots each test attaches are uploaded for a person to look over.
       - name: Run tablet layout tests
+        env:
+          LAYOUT_BUILD: '1'
         run: npm run -w @autotrice/web test:layout:tablet -- --project=${{ matrix.browser }}
 
       - name: Upload tablet screenshots

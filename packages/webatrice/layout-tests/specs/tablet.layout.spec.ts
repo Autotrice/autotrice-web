@@ -134,8 +134,8 @@ test.describe('Home Screen app: the top edge iPadOS takes its colour from', () =
   test.use({ viewport: { width: 1180, height: 820 } });
 
   test('is there from the page itself, covers the sampled point and paints nothing', async ({ page }) => {
-    // Only the static page: the element must not wait for the app.
-    await page.route('**/src/index.tsx*', (route) => route.fulfill({ contentType: 'text/javascript', body: '' }));
+    // Only the static page: the element must not wait for the app (its first script, from the dev server or a build).
+    await page.route(/\/(src\/index\.tsx|assets\/index-[^/]*\.js)/, (route) => route.fulfill({ contentType: 'text/javascript', body: '' }));
     await page.goto('/');
     const edge = page.locator('.ios-top-edge');
     await expect(edge, 'not shown in a browser tab').toBeHidden();

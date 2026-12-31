@@ -57,7 +57,7 @@ import { useZoneSettingsAllowed } from './useZoneSettingsAllowed';
 import { handDragIsLand } from '../../battlefield/Battlefield/cardPlacement';
 import { useSharedStackActive } from '../SharedStack/SharedStackContext';
 import { seatGrid as buildSeatGrid } from './seatGrid';
-import { deriveCommanderColorIdentity, type LandManaContext } from '../SeatCard/manaIndicators';
+import { deriveCommanderColorIdentity, manaGrantsOffBattlefield, type LandManaContext } from '../SeatCard/manaIndicators';
 import { useClientRuleGate } from '../SeatCard/clientCardRules';
 import { supportsCardSupportQuery } from '../../CardPreviewPane/CardSupportBadge';
 import { useCardSupportQuery } from '../GameBoardCell/useCardSupportCommands';
@@ -185,15 +185,20 @@ export function usePlayerSeat({ model, commands, onOpenDeckInEditor, onSay }: Pl
     () => deriveCommanderColorIdentity(deckCards, zones.customZones, cardMetaByName),
     [deckCards, zones.customZones, cardMetaByName],
   );
+  const spentGrants = useMemo(
+    () => (isSelf ? manaGrantsOffBattlefield([...zones.graveyard.cards, ...zones.exile.cards], cardMetaByName) : undefined),
+    [isSelf, zones.graveyard.cards, zones.exile.cards, cardMetaByName],
+  );
   const landManaContext = useMemo<LandManaContext>(
     () => ({
       cardMetaByName,
       ownBattlefield: zones.battlefield.cards,
       opponentBattlefield: opponentBattlefieldCards,
+      ...(spentGrants?.length ? { spentGrants } : {}),
       commanderColorIdentity,
       ownPlayerId: playerId,
     }),
-    [cardMetaByName, zones.battlefield.cards, opponentBattlefieldCards, commanderColorIdentity, playerId],
+    [cardMetaByName, zones.battlefield.cards, opponentBattlefieldCards, spentGrants, commanderColorIdentity, playerId],
   );
   // Tap for mana goes to the server first only in games with automated card effects.
   const gameId = useGameId();

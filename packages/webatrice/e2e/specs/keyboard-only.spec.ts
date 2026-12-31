@@ -57,6 +57,9 @@ test('log in, join a room and join a game with the keyboard only', async ({ newC
   const grid = page.getByRole('grid', { name: /^games in/i });
   const gameRow = grid.getByRole('row').filter({ hasText: gameDescription });
   await page.setViewportSize({ width: 1280, height: 720 });
+  // Only this test's games, so one that another spec opens meanwhile doesn't move the rows counted below.
+  await tabTo(page, page.getByRole('searchbox', { name: /^search game descriptions$/i }));
+  await page.keyboard.type(prefix);
   await tabTo(page, page.getByRole('button', { name: /^sort:/i }));
   await page.keyboard.press('Enter');
   const newestFirst = page.getByRole('menuitemradio', { name: /^newest first$/i });
