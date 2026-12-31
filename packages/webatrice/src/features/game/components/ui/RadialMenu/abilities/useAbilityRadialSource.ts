@@ -9,7 +9,7 @@ import { ManaSymbol, usePushToast } from '@app/components';
 import { usePreference } from '@app/hooks';
 import { abilityTextInWords } from '@app/utils';
 
-import { costAsksForX, LOYALTY_ONLY_COST } from '../../../context-menus/SeatCardMenus/useActivateEntries';
+import { costAsksForX, LOYALTY_ONLY_COST, maxXForCost } from '../../../context-menus/SeatCardMenus/useActivateEntries';
 import { isTargetingStackLocked } from '../../../../hooks/boardInteractionMode';
 import { xCostPrompt } from '../../../../hooks/dialogs/seatPrompts';
 import { supportsCardSupportQuery } from '../../../CardPreviewPane/CardSupportBadge';
@@ -212,6 +212,7 @@ export function useAbilityRadialSource({
             openPrompt(xCostPrompt(t, {
               cardName: card.name,
               abilityText: abilityTextInWords(ability, t, card.name) || String(ability.index),
+              max: maxXForCost(ability.cost, card.counters),
               onSubmit: (x) => {
                 if (isTargetingStackLocked(gameId)) {
                   pushToast(t('CardMenu.targetingLocked'), { severity: 'warning', icon: AlertTriangle, sessionScoped: true });

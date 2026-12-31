@@ -311,15 +311,17 @@ describe('useAbilityRadialSource', () => {
       ability({ index: 0, cost: 'AddCounter<2/LOYALTY>' }),
       ability({ index: 1, cost: 'SubCounter<X/LOYALTY>' }),
     ], faceNames: [] });
-    const deferred = setup()!.deferred!;
-    const [plus, minusX] = (await deferred.load(ref(5))) as AbilityRadialOption[];
-    deferred.onCommit(ref(5), plus);
-    expect(h.activateAbility.mock.calls[0][0]).toEqual({ cardId: 5, abilityIndex: 0 });
-    deferred.onCommit(ref(5), minusX);
+    const walker = card('12', { name: 'Card 5', counters: [{ id: 3, value: 6, counterType: 'loyalty' }] });
+    const deferred = setup(true, [walker])!.deferred!;
+    const [plus, minusX] = (await deferred.load(ref(12))) as AbilityRadialOption[];
+    deferred.onCommit(ref(12), plus);
+    expect(h.activateAbility.mock.calls[0][0]).toEqual({ cardId: 12, abilityIndex: 0 });
+    deferred.onCommit(ref(12), minusX);
     expect(h.activateAbility).toHaveBeenCalledTimes(1);
-    const prompt = h.openPrompt.mock.calls[0][0] as { xPrompt: { onSubmit: (x: number) => void } };
+    const prompt = h.openPrompt.mock.calls[0][0] as { xPrompt: { max?: number; onSubmit: (x: number) => void } };
+    expect(prompt.xPrompt.max).toBe(6);
     prompt.xPrompt.onSubmit(4);
-    expect(h.activateAbility.mock.calls[1][0]).toEqual({ cardId: 5, abilityIndex: 1, x: 4 });
+    expect(h.activateAbility.mock.calls[1][0]).toEqual({ cardId: 12, abilityIndex: 1, x: 4 });
   });
 
   describe('during a target pick (#712)', () => {

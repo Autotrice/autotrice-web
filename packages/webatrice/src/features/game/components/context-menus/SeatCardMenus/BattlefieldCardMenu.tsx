@@ -69,7 +69,9 @@ export default function BattlefieldCardMenu() {
   const ownCard = card && isOwnBoardCard(card, playerId) ? card : undefined;
   const cardIdNum = ownCard ? Number(ownCard.id) : NaN;
   const activateTarget = useMemo(
-    () => (ownCard ? { cardId: cardIdNum, name: ownCard.name, faceDown: ownCard.faceDown ?? false } : undefined),
+    () => (ownCard
+      ? { cardId: cardIdNum, name: ownCard.name, faceDown: ownCard.faceDown ?? false, counters: ownCard.counters }
+      : undefined),
     [ownCard, cardIdNum],
   );
   const supportTokens = useCardSupportTokens(card && !card.faceDown ? card.name : undefined);
