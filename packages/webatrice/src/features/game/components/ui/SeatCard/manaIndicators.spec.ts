@@ -9,7 +9,9 @@ import {
   landManaIndicatorsEqual,
   makesColorForFree,
   manaMaySplit,
+  basicLandTypeFor,
   metaWithoutPaidMana,
+  paidManaPositions,
   parseChosenColorAnnotation,
   parseManaCostPips,
   prepareLandManaBoard,
@@ -1073,6 +1075,23 @@ describe('abilities that cost mana, apart from the free ones (#872)', () => {
     const entries: [string, SeatCardMeta][] = [['Cabal Coffers', coffers], ['Urborg, Tomb of Yawgmoth', urborg]];
     const ctx = makeCtx(entries, { ownBattlefield: [{ id: '1', name: 'Cabal Coffers' }, { id: '2', name: 'Urborg, Tomb of Yawgmoth' }] });
     expect(freeColors('Cabal Coffers', coffers, ctx)).toEqual(['B']);
+  });
+
+  it('knows which basic land type gives a color, and where the paid abilities stand', () => {
+    const coffers = card('{2}, {T}: Add {B} for each Swamp you control.');
+    const urborg = card('Each land is a Swamp in addition to its other land types.', 'Legendary Land');
+    const growth = card('Enchant land\nEnchanted land is a Forest in addition to its other types.', 'Enchantment — Aura');
+    const ctx = makeCtx([['Cabal Coffers', coffers], ['Urborg, Tomb of Yawgmoth', urborg], ['Any Aura', growth]], {
+      ownBattlefield: [{ id: '1', name: 'Cabal Coffers' }, { id: '3', name: 'Any Aura', attachTargetCardId: 1 }],
+      opponentBattlefield: [{ name: 'Urborg, Tomb of Yawgmoth' }],
+    });
+    const land = { id: '1', name: 'Cabal Coffers' };
+    expect((['W', 'U', 'B', 'R', 'G', 'C'] as const).map((color) => basicLandTypeFor(land, coffers, color, ctx)))
+      .toEqual([null, null, 'Swamp', null, 'Forest', null]);
+    expect(basicLandTypeFor({ id: '9', name: 'Paid Rock' }, card('{T}: Add {C}.', 'Artifact'), 'B', ctx)).toBeNull();
+    expect([...paidManaPositions(land, coffers)]).toEqual([0]);
+    expect([...paidManaPositions({ name: 'Sunken Ruins' }, ruins)]).toEqual([1]);
+    expect([...paidManaPositions({ name: 'Any Land' }, card('{1}, {T}: Draw a card.\n{T}: Add {C}.'))]).toEqual([]);
   });
 
   it('has nothing to set apart on a land that lost its abilities', () => {

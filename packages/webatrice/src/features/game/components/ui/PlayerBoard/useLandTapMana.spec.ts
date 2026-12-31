@@ -1112,6 +1112,139 @@ describe('useLandTapMana', () => {
       });
     });
 
+    describe('a paid ability that makes the same color as a free one (#872)', () => {
+      const coffers = makeCard('70', 'Cabal Coffers');
+      const grotto = makeCard('71', 'Shimmering Grotto');
+      const cairns = makeCard('72', 'Graven Cairns');
+      const urborg = makeCard('73', 'Urborg, Tomb of Yawgmoth');
+      const lantern = makeCard('74', 'Chromatic Lantern');
+      const metas = new Map<string, SeatCardMeta>([
+        ['Cabal Coffers', { typeLine: 'Land', text: '{2}, {T}: Add {B} for each Swamp you control.' }],
+        ['Shimmering Grotto', { typeLine: 'Land', text: '{T}: Add {C}.\n{1}, {T}: Add one mana of any color.' }],
+        ['Graven Cairns', { typeLine: 'Land', text: '{T}: Add {C}.\n{B/R}, {T}: Add {B}{B}, {B}{R}, or {R}{R}.' }],
+        ['Urborg, Tomb of Yawgmoth', {
+          typeLine: 'Legendary Land', text: 'Each land is a Swamp in addition to its other land types.',
+        }],
+        ['Chromatic Lantern', {
+          typeLine: 'Artifact', text: 'Lands you control have "{T}: Add one mana of any color."\n{T}: Add one mana of any color.',
+        }],
+      ]);
+      const detail = (abilityIndex: number, mana: string, amount: number, abilityKey?: string) => ({
+        abilityIndex, mana, amount, selfDamage: 0, lifeCost: 0, sacrificesSelf: false, triggerDamage: 0,
+        ...(abilityKey ? { abilityKey } : {}),
+      });
+
+      function setup(ownBattlefield: BattlefieldCardViewModel[]) {
+        const server = makeServer();
+        const counterCommands = makeCounterCommands();
+        const { result } = renderHook(() => useLandTapMana({
+          isSelf: true,
+          manaCounters: MANA_COUNTERS,
+          counterCommands,
+          landManaContext: { cardMetaByName: metas, ownBattlefield },
+          serverMana: server,
+          listsAbilities: true,
+        }));
+        const answer = (value: Parameters<Parameters<ServerManaCommands['tapForMana']>[3]>[0]) => act(() => {
+          (server.tapForMana.mock.lastCall![3] as Parameters<ServerManaCommands['tapForMana']>[3])(value);
+        });
+        return { result, server, counterCommands, answer };
+      }
+
+      // The pool is the server's to read: with {2} floating it could take Coffers' own ability on a tap that names none,
+      // so the free one is named whatever floats.
+      it.each(['the pop-out\'s {B}', 'the Tap option'])('taps Cabal Coffers for the Swamp mana from %s', (from) => {
+        const { result, server, counterCommands, answer } = setup([coffers, urborg]);
+        act(() => {
+          if (from === 'the Tap option') {
+            result.current.onTapCards([coffers]);
+          } else {
+            result.current.tapForPick(coffers, { color: 'B', entryIndex: 0 });
+          }
+        });
+        expect(server.tapForMana).toHaveBeenCalledExactlyOnceWith(70, -1, undefined, expect.any(Function), undefined, 'basic:Swamp');
+        answer({ status: 'done', amount: 1, restrictionNotTracked: false });
+        expect(server.tapForMana).toHaveBeenCalledTimes(1);
+        expect(counterCommands.increment).not.toHaveBeenCalled();
+      });
+
+      it('still taps Cabal Coffers for its own ability when that chip is picked', () => {
+        const { result, server } = setup([coffers, urborg]);
+        act(() => {
+          result.current.tapServerMana(coffers, 'A:0');
+        });
+        expect(server.tapForMana).toHaveBeenCalledExactlyOnceWith(70, -1, undefined, expect.any(Function), undefined, 'A:0');
+      });
+
+      it('leaves a lone Cabal Coffers to its only ability', () => {
+        const { result, server } = setup([coffers]);
+        act(() => {
+          result.current.onTapCards([coffers]);
+        });
+        expect(server.tapForMana).toHaveBeenCalledExactlyOnceWith(70, -1, undefined, expect.any(Function));
+      });
+
+      it('adds the Swamp mana here when the server leaves that tap to the player', () => {
+        const { result, server, counterCommands, answer } = setup([coffers, urborg]);
+        act(() => {
+          result.current.tapForPick(coffers, { color: 'B', entryIndex: 0 });
+        });
+        answer({ status: 'unsupported', reason: 'tap it by hand' });
+        expect(server.tapByHand).toHaveBeenCalledExactlyOnceWith([70]);
+        expect(counterCommands.increment).toHaveBeenCalledExactlyOnceWith(MANA_COUNTERS.B!.id, 1);
+      });
+
+      it('asks between the free colors of Graven Cairns, and names the Swamp ability for {B}', () => {
+        const { result, server, answer } = setup([cairns, urborg]);
+        act(() => {
+          result.current.onTapCards([cairns]);
+        });
+        answer({
+          status: 'needsChoice', abilityIndex: 0, options: ['C', 'B', 'R', 'B'], amount: 1,
+          detailedOptions: [detail(0, 'C', 1), detail(1, 'B', 2), detail(1, 'R', 2), detail(2, 'B', 1)],
+        });
+        expect(result.current.activeManaChoice?.options).toEqual(['B', 'C']);
+        act(() => result.current.chooseManaColor('B'));
+        expect(server.tapForMana).toHaveBeenLastCalledWith(72, -1, ['B'], expect.any(Function), undefined, 'basic:Swamp');
+      });
+
+      it('sends a granted ability by the key the server gives beside the paid one', () => {
+        const { result, server, answer } = setup([cairns, lantern]);
+        act(() => {
+          result.current.tapForPick(cairns, { color: 'R', entryIndex: 0 });
+        });
+        answer({
+          status: 'needsChoice', abilityIndex: 0, options: ['C', 'B', 'R', 'B', 'R'], amount: 1,
+          detailedOptions: [
+            detail(0, 'C', 1), detail(1, 'B', 2), detail(1, 'R', 2), detail(2, 'B', 1, 'G:1:74:Mana'), detail(2, 'R', 1, 'G:1:74:Mana'),
+          ],
+        });
+        expect(server.tapForMana).toHaveBeenLastCalledWith(72, 2, ['R'], expect.any(Function), undefined, 'G:1:74:Mana');
+      });
+
+      it('taps by hand for a granted color the server names only for the paid ability', () => {
+        const { result, server, counterCommands, answer } = setup([grotto, lantern]);
+        const options = ['C', 'W', 'U', 'B', 'R', 'G'];
+        const both = {
+          status: 'needsChoice' as const, abilityIndex: 0, options, amount: 1,
+          detailedOptions: options.map((mana) => detail(mana === 'C' ? 0 : 1, mana, 1)),
+        };
+        act(() => {
+          result.current.tapForPick(grotto, { color: 'R', entryIndex: 0 });
+        });
+        answer(both);
+        expect(server.tapForMana).toHaveBeenCalledTimes(1);
+        expect(server.tapByHand).toHaveBeenCalledExactlyOnceWith([71]);
+        expect(counterCommands.increment).toHaveBeenCalledExactlyOnceWith(MANA_COUNTERS.R!.id, 1);
+        // {C} is the land's own free ability, which the server does name.
+        act(() => {
+          result.current.tapForPick(grotto, { color: 'C', entryIndex: 0 });
+        });
+        answer(both);
+        expect(server.tapForMana).toHaveBeenLastCalledWith(71, 0, ['C'], expect.any(Function));
+      });
+    });
+
     it('routes a script-made Treasure token via its wire metadata and leaves a Soldier token to manual tap', () => {
       const server = makeServer();
       const { result } = renderHook(() => useLandTapMana({

@@ -1628,6 +1628,43 @@ export function metaWithoutPaidMana(
 }
 
 /**
+ * Where the card's own abilities that cost mana stand among its mana abilities: the `abilityIndex` the server gives
+ * their options in an answer to a tap. The server lists a card's own abilities first, in the order of its text, then
+ * those of its basic land types and the granted ones.
+ */
+export function paidManaPositions(card: LandBoardCard, meta: SeatCardMeta | undefined): ReadonlySet<number> {
+  const text = getActiveFaceMeta(boardCardFaceName(card), meta)?.text ?? '';
+  const own = stripReminderAndQuotedText(text).split('\n')
+    .filter((line) => line.indexOf(':') > 0 && /\bAdd\b/i.test(line.slice(line.indexOf(':') + 1)));
+  return new Set(own.flatMap((line, position) => (isPaidTapManaLine(line) ? [position] : [])));
+}
+
+/**
+ * The basic land type that lets this land tap for `color` (its own, or one Urborg or an Aura adds), or null. Not for a
+ * land whose types are replaced (Blood Moon), which `metaWithoutPaidMana` leaves alone.
+ */
+export function basicLandTypeFor(
+  card: LandBoardCard,
+  meta: SeatCardMeta | undefined,
+  color: ManaColorCode,
+  ctx: LandManaContext,
+): string | null {
+  const faceName = boardCardFaceName(card);
+  if (!isWubrg(color) || !isLandCard(faceName, meta)) {
+    return null;
+  }
+  const board = prepareLandManaBoard(ctx);
+  const has = basicTypesToColors(getActiveFaceMeta(faceName, meta)?.typeLine ?? '').includes(color)
+    || board.mods.added.has(color)
+    || attachedAurasFor(card, board).some((aura) => {
+      const types = staticsOf(aura, ctx.cardMetaByName).types;
+      return types?.scope === 'enchanted' && types.colors.includes(color);
+    });
+  const type = has ? Object.keys(BASIC_LAND_COLOR).find((name) => BASIC_LAND_COLOR[name] === color) : undefined;
+  return type ? type[0].toUpperCase() + type.slice(1) : null;
+}
+
+/**
  * Whether `amount` mana picked from `options` may be split among them: the card has an ability that makes just that
  * and says so (a filter land's "{W}{W}, {W}{U}, or {U}{U}", "in any combination of"). The server asks for one ability
  * at a time and names its colours and amount, but not this, so the matching line of the card's text answers it.
