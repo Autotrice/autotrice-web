@@ -34,6 +34,7 @@ import {
   ServerInfo_PlayerPropertiesSchema,
   ServerInfo_PlayerSchema,
 } from '@autotrice/sockatrice/generated';
+import { lineText } from '../../src/store/games/renderedLog.fixture';
 
 // Integration: drives every GameResponseImpl handler method through the real
 // store. Game lifecycle (join / playerJoined / gameStateChanged / close), all
@@ -124,7 +125,8 @@ describe('integration: game lifecycle', () => {
     response.game.gameLogNotice!(GAME_ID, 1, Event_GameLogNotice_NoticeType.UNDO_DRAW_FAILED);
     const messages = store.getState().games.games[GAME_ID].messages;
     expect(messages).toHaveLength(before.length + 1);
-    expect(messages.at(-1)).toMatchObject({ kind: 'event', playerId: 1, message: 'Alice failed to undo their last draw.' });
+    expect(messages.at(-1)).toMatchObject({ kind: 'event', playerId: 1 });
+    expect(lineText(messages.at(-1))).toBe('Alice failed to undo their last draw.');
     const state = store.getState();
     response.game.gameLogNotice!(GAME_ID, 1, 99 as Event_GameLogNotice_NoticeType);
     expect(store.getState()).toBe(state);
@@ -160,7 +162,7 @@ describe('integration: game lifecycle', () => {
     expect(deck?.cardCount).toBe(40);
 
     const messages = games.Selectors.getMessages(state, GAME_ID);
-    expect(messages.some(m => m.message === 'The game has started.')).toBe(true);
+    expect(messages.some(m => lineText(m)! === 'The game has started.')).toBe(true);
   });
 
   it('playerJoined adds a new player and logs the join', () => {
@@ -173,7 +175,7 @@ describe('integration: game lifecycle', () => {
     const state = store.getState();
     expect(games.Selectors.getPlayer(state, GAME_ID, 3)).toBeDefined();
     const messages = games.Selectors.getMessages(state, GAME_ID);
-    expect(messages.some(m => m.message === 'Carol has joined the game.')).toBe(true);
+    expect(messages.some(m => lineText(m)! === 'Carol has joined the game.')).toBe(true);
   });
 
   it('playerLeft removes the player and logs a leave reason', () => {
@@ -183,7 +185,7 @@ describe('integration: game lifecycle', () => {
     const state = store.getState();
     expect(games.Selectors.getPlayer(state, GAME_ID, 2)).toBeUndefined();
     const messages = games.Selectors.getMessages(state, GAME_ID);
-    expect(messages.some(m => m.message === 'Bob has left the game (player left the game).')).toBe(true);
+    expect(messages.some(m => lineText(m)! === 'Bob has left the game (player left the game).')).toBe(true);
   });
 
   it('playerPropertiesChanged merges set fields and logs the diff', () => {
@@ -196,7 +198,7 @@ describe('integration: game lifecycle', () => {
     const state = store.getState();
     expect(games.Selectors.getPlayer(state, GAME_ID, 1)?.properties.conceded).toBe(true);
     const messages = games.Selectors.getMessages(state, GAME_ID);
-    expect(messages.some(m => m.message === 'Alice has conceded the game.')).toBe(true);
+    expect(messages.some(m => lineText(m)! === 'Alice has conceded the game.')).toBe(true);
   });
 
   it('takes who has kept their opening hand from the game state and from playerPropertiesChanged', () => {
@@ -277,9 +279,9 @@ describe('integration: game chat and table events', () => {
     const messages = games.Selectors.getMessages(store.getState(), GAME_ID);
     // Intent: actor + rolled value + die size all appear in one log line.
     expect(messages.some(m =>
-      m.message.includes('Alice')
-      && m.message.includes('17')
-      && m.message.includes('20-sided'),
+      lineText(m)!.includes('Alice')
+      && lineText(m)!.includes('17')
+      && lineText(m)!.includes('20-sided'),
     )).toBe(true);
   });
 
@@ -287,7 +289,7 @@ describe('integration: game chat and table events', () => {
     const { store, response } = seedGame();
     response.game.zoneShuffled(GAME_ID, 1, create(Event_ShuffleSchema, { zoneName: 'deck' }));
     const messages = games.Selectors.getMessages(store.getState(), GAME_ID);
-    expect(messages.some(m => m.message === 'Alice shuffles their library.')).toBe(true);
+    expect(messages.some(m => lineText(m)! === 'Alice shuffles their library.')).toBe(true);
   });
 
   it('zoneShuffled clears the shuffled zone\'s known cards and any open view', () => {
@@ -338,9 +340,9 @@ describe('integration: game chat and table events', () => {
     const messages = games.Selectors.getMessages(store.getState(), GAME_ID);
     // Intent: actor + card count + "looking" phrasing appear in the dump log.
     expect(messages.some(m =>
-      m.message.includes('Alice')
-      && m.message.includes('4')
-      && /looking at/i.test(m.message),
+      lineText(m)!.includes('Alice')
+      && lineText(m)!.includes('4')
+      && /looking at/i.test(lineText(m)!),
     )).toBe(true);
   });
 
@@ -379,14 +381,14 @@ describe('integration: game chat and table events', () => {
     // Game not started: the initial active-player assignment must not log a turn.
     response.game.activePlayerSet(GAME_ID, 1);
     expect(games.Selectors.getMessages(store.getState(), GAME_ID)
-      .some(m => m.message.includes('turn'))).toBe(false);
+      .some(m => lineText(m)!.includes('turn'))).toBe(false);
 
     // Once started, a real active-player change logs as before.
     response.game.gameStateChanged(GAME_ID, create(Event_GameStateChangedSchema, { gameStarted: true }));
     response.game.activePlayerSet(GAME_ID, 2);
     // Intent: after game starts, the switch to Bob is announced as their turn.
     expect(games.Selectors.getMessages(store.getState(), GAME_ID)
-      .some(m => m.message.includes('Bob') && m.message.includes('turn'))).toBe(true);
+      .some(m => lineText(m)!.includes('Bob') && lineText(m)!.includes('turn'))).toBe(true);
   });
 
   it('zonePropertiesChanged flips alwaysRevealTopCard and logs it', () => {
@@ -398,7 +400,7 @@ describe('integration: game chat and table events', () => {
     expect(games.Selectors.getZone(state, GAME_ID, 1, 'deck')?.alwaysRevealTopCard).toBe(true);
     const messages = games.Selectors.getMessages(state, GAME_ID);
     // Intent: enabling alwaysRevealTopCard emits a log line about the top card.
-    expect(messages.some(m => /top card/i.test(m.message))).toBe(true);
+    expect(messages.some(m => /top card/i.test(lineText(m)!))).toBe(true);
   });
 });
 
@@ -439,7 +441,7 @@ describe('integration: card events', () => {
     expect(hand.map(c => c.id)).toEqual([100, 101]);
     expect(games.Selectors.getZone(state, GAME_ID, 1, 'deck')?.cardCount).toBe(38);
     const messages = games.Selectors.getMessages(state, GAME_ID);
-    expect(messages.some(m => m.message === 'Alice draws 2 cards.')).toBe(true);
+    expect(messages.some(m => lineText(m)! === 'Alice draws 2 cards.')).toBe(true);
   });
 
   it('opponent mulligan keeps hidden hand/deck counts in sync', () => {
@@ -496,7 +498,7 @@ describe('integration: card events', () => {
     const messages = games.Selectors.getMessages(state, GAME_ID);
     // Intent: a hand→table move logs the actor and the card name.
     expect(messages.some(m =>
-      m.message.includes('Alice') && m.message.includes('Llanowar Elves'),
+      lineText(m)!.includes('Alice') && lineText(m)!.includes('Llanowar Elves'),
     )).toBe(true);
   });
 
@@ -544,9 +546,9 @@ describe('integration: card events', () => {
     const messages = games.Selectors.getMessages(state, GAME_ID);
     // Intent: a face-down flip logs the actor, card name and the face-down state.
     expect(messages.some(m =>
-      m.message.includes('Alice')
-      && m.message.includes('Secret')
-      && /face-?down/i.test(m.message),
+      lineText(m)!.includes('Alice')
+      && lineText(m)!.includes('Secret')
+      && /face-?down/i.test(lineText(m)!),
     )).toBe(true);
   });
 
@@ -562,7 +564,7 @@ describe('integration: card events', () => {
     const state = store.getState();
     expect(games.Selectors.getZone(state, GAME_ID, 1, 'table')?.byId[600]).toBeUndefined();
     const messages = games.Selectors.getMessages(state, GAME_ID);
-    expect(messages.some(m => m.message === 'Alice destroys Goblin.')).toBe(true);
+    expect(messages.some(m => lineText(m)! === 'Alice destroys Goblin.')).toBe(true);
   });
 
   it('tokenCreated inserts a token onto the table and logs it', () => {
@@ -576,7 +578,7 @@ describe('integration: card events', () => {
     expect(card?.name).toBe('Soldier');
     expect(card?.pt).toBe('1/1');
     const messages = games.Selectors.getMessages(state, GAME_ID);
-    expect(messages.some(m => m.message === 'Alice creates token: Soldier (1/1).')).toBe(true);
+    expect(messages.some(m => lineText(m)! === 'Alice creates token: Soldier (1/1).')).toBe(true);
   });
 
   it('cardAttrChanged taps a card and logs it', () => {
@@ -592,7 +594,7 @@ describe('integration: card events', () => {
     const state = store.getState();
     expect(games.Selectors.getZone(state, GAME_ID, 1, 'table')?.byId[800]?.tapped).toBe(true);
     const messages = games.Selectors.getMessages(state, GAME_ID);
-    expect(messages.some(m => m.message === 'Alice taps Knight.')).toBe(true);
+    expect(messages.some(m => lineText(m)! === 'Alice taps Knight.')).toBe(true);
   });
 
   it('cardCounterChanged adds counters to a card and logs the delta', () => {
@@ -608,7 +610,7 @@ describe('integration: card events', () => {
     const card = games.Selectors.getZone(state, GAME_ID, 1, 'table')?.byId[900];
     expect(card?.counterList.find(c => c.id === 1)?.value).toBe(3);
     const messages = games.Selectors.getMessages(state, GAME_ID);
-    expect(messages.some(m => m.message.includes('counter(s) on Hydra'))).toBe(true);
+    expect(messages.some(m => lineText(m)!.includes('counter(s) on Hydra'))).toBe(true);
   });
 
   it('cardAttached then unattach updates attach fields and logs both', () => {
@@ -656,9 +658,9 @@ describe('integration: counters, arrows, turn state', () => {
     const messages = games.Selectors.getMessages(state, GAME_ID);
     // Intent: setting the Life counter to 17 logs the counter name and the new value.
     expect(messages.some(m =>
-      m.message.includes('Alice')
-      && m.message.includes('Life')
-      && m.message.includes('17'),
+      lineText(m)!.includes('Alice')
+      && lineText(m)!.includes('Life')
+      && lineText(m)!.includes('17'),
     )).toBe(true);
 
     response.game.counterDeleted(GAME_ID, 1, create(Event_DelCounterSchema, { counterId: 1 }));
@@ -687,9 +689,9 @@ describe('integration: counters, arrows, turn state', () => {
     const messages = games.Selectors.getMessages(state, GAME_ID);
     // Intent: creating an Attacker→Blocker arrow logs both endpoint card names.
     expect(messages.some(m =>
-      m.message.includes('Alice')
-      && m.message.includes('Attacker')
-      && m.message.includes('Blocker'),
+      lineText(m)!.includes('Alice')
+      && lineText(m)!.includes('Attacker')
+      && lineText(m)!.includes('Blocker'),
     )).toBe(true);
 
     response.game.arrowDeleted(GAME_ID, 1, create(Event_DeleteArrowSchema, { arrowId: 1 }));
@@ -703,7 +705,7 @@ describe('integration: counters, arrows, turn state', () => {
     expect(games.Selectors.getActivePlayerId(state, GAME_ID)).toBe(2);
     const messages = games.Selectors.getMessages(state, GAME_ID);
     // Intent: setting Bob as active player logs a turn-change line naming him.
-    expect(messages.some(m => m.message.includes('Bob') && m.message.includes('turn'))).toBe(true);
+    expect(messages.some(m => lineText(m)!.includes('Bob') && lineText(m)!.includes('turn'))).toBe(true);
   });
 
   it('activePhaseSet updates the phase and logs it on a started game', () => {
@@ -712,7 +714,7 @@ describe('integration: counters, arrows, turn state', () => {
     const state = store.getState();
     expect(games.Selectors.getActivePhase(state, GAME_ID)).toBe(3);
     const messages = games.Selectors.getMessages(state, GAME_ID);
-    expect(messages.some(m => m.message === 'It is now the first main phase.')).toBe(true);
+    expect(messages.some(m => lineText(m)! === 'It is now the first main phase.')).toBe(true);
   });
 
   it('turnReversed flips the reversed flag and logs it', () => {
@@ -721,7 +723,7 @@ describe('integration: counters, arrows, turn state', () => {
     const state = store.getState();
     expect(games.Selectors.isReversed(state, GAME_ID)).toBe(true);
     const messages = games.Selectors.getMessages(state, GAME_ID);
-    expect(messages.some(m => m.message === 'Bob reversed turn order, now it\'s reversed.')).toBe(true);
+    expect(messages.some(m => lineText(m)! === 'Bob reversed turn order, now it\'s reversed.')).toBe(true);
   });
 
   it('turnReversed with no actor flips the flag but logs nothing, like desktop', () => {
@@ -830,7 +832,7 @@ describe('integration: each game event is one store update', () => {
     const state = store.getState();
     expect(games.Selectors.isReversed(state, GAME_ID)).toBe(true);
     expect(games.Selectors.getPlayer(state, GAME_ID, 3)).toBeUndefined();
-    expect(games.Selectors.getMessages(state, GAME_ID).some(m => m.message === 'Carol has joined the game.')).toBe(true);
+    expect(games.Selectors.getMessages(state, GAME_ID).some(m => lineText(m)! === 'Carol has joined the game.')).toBe(true);
   });
 
   it('leaves the store untouched for an event whose game, player, zone or card is unknown', () => {

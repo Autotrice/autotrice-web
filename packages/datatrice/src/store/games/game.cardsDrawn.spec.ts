@@ -15,6 +15,7 @@ import {
   makeState,
   makeZoneEntry,
 } from '../../testing/fixtures/games';
+import { lineText } from './renderedLog.fixture';
 
 const ALICE = 1;
 
@@ -79,7 +80,7 @@ describe('Event_DrawCards', () => {
     expect(alice.zones[ZoneName.DECK].revealedCards).toBeUndefined();
     expect(alice.drawSeq).toBe(1);
     expect(alice.lastDrawCount).toBe(7);
-    expect(store.getState().games.games[1].messages.map((m) => m.message)).toEqual(['Alice draws 7 cards.']);
+    expect(store.getState().games.games[1].messages.map((m) => lineText(m))).toEqual(['Alice draws 7 cards.']);
   });
 
   it('applies an opponent draw (count only) in one store notification', () => {
@@ -94,7 +95,7 @@ describe('Event_DrawCards', () => {
     const alice = store.getState().games.games[1].players[ALICE];
     expect(alice.zones[ZoneName.HAND].cardCount).toBe(7);
     expect(alice.zones[ZoneName.DECK].cardCount).toBe(33);
-    expect(store.getState().games.games[1].messages.map((m) => m.message)).toEqual([
+    expect(store.getState().games.games[1].messages.map((m) => lineText(m))).toEqual([
       'Alice shuffles their deck and draws a new hand of 7 cards.',
     ]);
   });

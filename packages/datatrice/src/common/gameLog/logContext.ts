@@ -1,10 +1,11 @@
-import type { TFunction } from 'i18next';
-import type { LogParamsByKind, LogPlayer, LogSegment } from '@autotrice/data';
+import type { Translate } from './translate';
+import type { LogParamsByKind, LogPlayer, LogSegment } from '../../types/gameLog';
 import { ZoneName } from '@autotrice/sockatrice';
-import { costTextInWords, phaseLabel } from '@app/utils';
+import { costTextInWords } from './costWords';
+import { phaseLabel } from './phaseLabels';
 import { translatedLog } from './logTranslation';
 
-export function createLogContext(t: TFunction) {
+export function createLogContext(t: Translate) {
   const baseName = (player: LogPlayer) => player.name ?? (
     player.id === undefined ? t('GameLog.player.unknown')
       : player.id < 0 ? t('GameLog.player.server') : t('GameLog.player.number', { id: player.id })

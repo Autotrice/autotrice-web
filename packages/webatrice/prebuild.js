@@ -5,6 +5,8 @@ const exec = util.promisify(require('child_process').exec);
 const { getRecentCommits } = require('./scripts/recent-commits.cjs');
 
 const ROOT_DIR = './src';
+// The game log's catalogues live beside its formatter in @autotrice/data.
+const SHARED_I18N_DIR = '../datatrice/src/common/gameLog';
 const PUBLIC_DIR = './public';
 
 const i18nDefaultFile = `${ROOT_DIR}/i18n-default.json`;
@@ -53,7 +55,7 @@ async function createVersionFile() {
 
 async function createI18NDefault() {
   try {
-    const files = getAllFiles(ROOT_DIR, i18nFileRegex)
+    const files = [...getAllFiles(SHARED_I18N_DIR, i18nFileRegex), ...getAllFiles(ROOT_DIR, i18nFileRegex)]
       .sort((a, b) => comparePosixPaths(toPosixRelative(a), toPosixRelative(b)));
     const allJson = await Promise.all(files.map(file => fse.readJson(file)));
 

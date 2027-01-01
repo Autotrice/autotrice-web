@@ -85,7 +85,7 @@ import {
   formatZoneDumped,
   formatZoneShuffled,
 } from './messageLog';
-import { isMoveNoticeReason } from './moveNotice';
+import { isMoveNoticeReason } from '../../common/gameLog/moveNotice';
 
 export const TRIGGER_OFFERED_NOTICE_TYPE = Event_GameLogNotice_NoticeType.TRIGGER_OFFERED;
 

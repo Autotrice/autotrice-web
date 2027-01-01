@@ -48,7 +48,7 @@ import {
   formatMulligan,
   formatTokenCreated,
   formatZonePropertiesChanged,
-  type LogEntry,
+  type LogDescriptor,
 } from './messageLog';
 import { primitiveReducers } from './game.reducer.primitives';
 import { arrowReducers } from './game.reducer.arrow';
@@ -70,7 +70,7 @@ export function appendGameLog(
   state: GamesState,
   gameId: number,
   playerId: number,
-  message: string | LogEntry | null | undefined,
+  message: string | LogDescriptor | null | undefined,
   timeReceived: number,
 ): void {
   const game = state.games[gameId];

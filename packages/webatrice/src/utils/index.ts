@@ -16,7 +16,7 @@ export {
   costSelectorInWords,
   costTextInWords,
   formatAbilityCost,
-} from './costWords';
+} from '@autotrice/data';
 export { clampUtf8 } from './clampUtf8';
 export { cx } from './cx';
 export type { CxArg } from './cx';
@@ -30,7 +30,7 @@ export { formatLocalDateTime } from './localDateTime';
 export { formatRestrictions, formatSpectators } from './gameInfo';
 export { downloadBlob } from './downloadBlob';
 export { formatReplayTime } from './formatReplayTime';
-export { phaseLabel } from './phaseLabels';
+export { phaseLabel } from '@autotrice/data';
 export {
   CROP_LABEL_KEYS,
   CROP_SLIDERS,

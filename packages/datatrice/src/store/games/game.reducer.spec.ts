@@ -34,6 +34,7 @@ import {
   makeState,
   makeZoneEntry,
 } from '../../testing/fixtures/games';
+import { lineText } from './renderedLog.fixture';
 
 function cardsIn(state: GamesState, gameId: number, playerId: number, zoneName: string): ServerInfo_Card[] {
   const zone = state.games[gameId]?.players[playerId]?.zones[zoneName];
@@ -290,7 +291,7 @@ describe('2B: Game state & player management', () => {
     const added = msgs[msgs.length - 1];
     expect(added.playerId).toBe(1);
     expect(added.timeReceived).toEqual(expect.any(Number));
-    expect(added.message).toBe('Alice has left the game (kicked by game host or moderator).');
+    expect(lineText(added)).toBe('Alice has left the game (kicked by game host or moderator).');
   });
 
   it.each([
@@ -305,7 +306,7 @@ describe('2B: Game state & player management', () => {
       Actions.playerLeft({ gameId: 1, playerId: 1, reason, timeReceived: 0 }),
     );
     const last = result.games[1].messages[result.games[1].messages.length - 1];
-    expect(last.message).toContain(fragment);
+    expect(lineText(last)).toContain(fragment);
   });
 
   it('PLAYER_PROPERTIES_CHANGED → merges set fields onto existing player properties', () => {
@@ -1683,7 +1684,7 @@ describe('2E: CARD_ATTR_CHANGED', () => {
       }));
       const messages = result.games[1].messages;
       expect(messages).toHaveLength(1);
-      expect(messages[0].message).toBe('Alice untaps their permanents.');
+      expect(lineText(messages[0])).toBe('Alice untaps their permanents.');
     });
 
     it('is a no-op when the named zone does not exist on the player', () => {
@@ -1737,7 +1738,7 @@ describe('2E: CARD_ATTR_CHANGED', () => {
       // Only card 0 should be untapped — card 1 stays tapped.
       expect(cards.map(c => c.tapped)).toEqual([false, true]);
       // Chat line is the single-card form, not the bulk form.
-      expect(result.games[1].messages[0].message).toBe('Alice untaps Bolt.');
+      expect(lineText(result.games[1].messages[0])).toBe('Alice untaps Bolt.');
     });
   });
 });
@@ -2534,7 +2535,8 @@ describe('2J: Turn, phase, and chat', () => {
 
     it('names the player who reversed the order, not the active player', () => {
       const result = dispatchThroughStore(twoSeats(), Actions.turnReversed({ gameId: 1, reversed: true, playerId: 2 }));
-      expect(lastLine(result)).toMatchObject({ playerId: 2, message: 'Bob reversed turn order, now it\'s reversed.' });
+      expect(lastLine(result)).toMatchObject({ playerId: 2 });
+      expect(lineText(lastLine(result))).toBe('Bob reversed turn order, now it\'s reversed.');
     });
 
     it.each([undefined, -1, 9])('logs nothing when the actor is %s, like desktop', (playerId) => {
@@ -2618,8 +2620,8 @@ describe('2J: Turn, phase, and chat', () => {
     }));
 
     expect(result.games[1].messages).toHaveLength(MAX_GAME_MESSAGES);
-    expect(result.games[1].messages[MAX_GAME_MESSAGES - 1].message).toBe('overflow');
-    expect(result.games[1].messages[0].message).not.toBe('msg-0');
+    expect(lineText(result.games[1].messages[MAX_GAME_MESSAGES - 1])).toBe('overflow');
+    expect(lineText(result.games[1].messages[0])).not.toBe('msg-0');
   });
 });
 
@@ -2630,7 +2632,7 @@ describe('2K: Log-only actions', () => {
     const msgs = result.games[1].messages;
     expect(msgs.length).toBe(1);
     expect(msgs[0].kind).toBe('event');
-    expect(msgs[0].message).toContain('shuffles');
+    expect(lineText(msgs[0])).toContain('shuffles');
   });
 
   it('ZONE_DUMPED → appends an event-log message', () => {
@@ -2642,7 +2644,7 @@ describe('2K: Log-only actions', () => {
     const msgs = result.games[1].messages;
     expect(msgs.length).toBe(1);
     expect(msgs[0].kind).toBe('event');
-    expect(msgs[0].message).toContain('3');
+    expect(lineText(msgs[0])).toContain('3');
   });
 
   it('DIE_ROLLED → appends an event-log message', () => {
@@ -2654,8 +2656,8 @@ describe('2K: Log-only actions', () => {
     const msgs = result.games[1].messages;
     expect(msgs.length).toBe(1);
     expect(msgs[0].kind).toBe('event');
-    expect(msgs[0].message).toContain('17');
-    expect(msgs[0].message).toContain('20');
+    expect(lineText(msgs[0])).toContain('17');
+    expect(lineText(msgs[0])).toContain('20');
   });
 
   it('GAME_LOG_NOTICE UNDO_DRAW_FAILED → appends the failed-undo line for the acting player', () => {
@@ -2667,7 +2669,7 @@ describe('2K: Log-only actions', () => {
     expect(msgs.length).toBe(1);
     expect(msgs[0].kind).toBe('event');
     expect(msgs[0].playerId).toBe(1);
-    expect(msgs[0].message).toMatch(/ failed to undo their last draw\.$/);
+    expect(lineText(msgs[0])).toMatch(/ failed to undo their last draw\.$/);
   });
 
   describe('GAME_LOG_NOTICE ALT_COST_PAID', () => {
@@ -2679,7 +2681,7 @@ describe('2K: Log-only actions', () => {
       }));
       const msgs = result.games[1].messages;
       expect(msgs).toHaveLength(1);
-      expect(msgs[0].message).toMatch(/ cast Force for its alternative cost \(PayLife<1>\)\.$/);
+      expect(lineText(msgs[0])).toMatch(/ cast Force for its alternative cost \(Pay 1 life\)\.$/);
     });
   });
 
@@ -2707,13 +2709,13 @@ describe('2K: Log-only actions', () => {
       const result = gamesReducer(stateWithToken(), notice(7));
       const msgs = result.games[1].messages;
       expect(msgs).toHaveLength(1);
-      expect(msgs[0].message).toBe('Soldier enters attacking Bob.');
+      expect(lineText(msgs[0])).toBe('Soldier enters attacking Bob.');
       expect(cardsIn(result, 1, 1, 'table')[0].attacking).toBe(true);
     });
 
     it('still logs when the token is not on the board', () => {
       const result = gamesReducer(stateWithToken(), notice(99));
-      expect(result.games[1].messages[0].message).toBe('Soldier enters attacking Bob.');
+      expect(lineText(result.games[1].messages[0])).toBe('Soldier enters attacking Bob.');
       expect(cardsIn(result, 1, 1, 'table')[0].attacking).toBe(false);
     });
   });
@@ -2727,7 +2729,7 @@ describe('2K: Log-only actions', () => {
     expect(msgs.length).toBe(1);
     expect(msgs[0].kind).toBe('event');
     expect(msgs[0].playerId).toBe(1);
-    expect(msgs[0].message).toMatch(/ has taken 21 or more damage from a single commander\.$/);
+    expect(lineText(msgs[0])).toMatch(/ has taken 21 or more damage from a single commander\.$/);
   });
 
   it.each([
@@ -2740,7 +2742,7 @@ describe('2K: Log-only actions', () => {
     const msgs = result.games[1].messages;
     expect(msgs.length).toBe(1);
     expect(msgs[0].playerId).toBe(1);
-    expect(msgs[0].message).toMatch(pattern);
+    expect(lineText(msgs[0])).toMatch(pattern);
   });
 
   it('GAME_LOG_NOTICE CARD_RESOLVED → names the resolved card', () => {
@@ -2748,7 +2750,7 @@ describe('2K: Log-only actions', () => {
       gameId: 1, playerId: 1, noticeType: Event_GameLogNotice_NoticeType.CARD_RESOLVED,
       details: { cardId: 4, cardName: 'Lightning Bolt', zoneName: '', value: 0, reason: '' },
     }));
-    expect(result.games[1].messages[0].message).toMatch(/ resolved Lightning Bolt/);
+    expect(lineText(result.games[1].messages[0])).toMatch(/ resolved Lightning Bolt/);
   });
 
   it('GAME_LOG_NOTICE RESOLVE_REFUSED → names the card and the reason', () => {
@@ -2756,7 +2758,7 @@ describe('2K: Log-only actions', () => {
       gameId: 1, playerId: 1, noticeType: Event_GameLogNotice_NoticeType.RESOLVE_REFUSED,
       details: { cardId: 4, cardName: 'Lightning Bolt', zoneName: '', value: 0, reason: 'No target' },
     }));
-    expect(result.games[1].messages[0].message).toMatch(/Lightning Bolt wasn't resolved: No target$/);
+    expect(lineText(result.games[1].messages[0])).toMatch(/Lightning Bolt wasn't resolved: No target$/);
   });
 
   it('GAME_LOG_NOTICE RESOLVE_REFUSED → records the refusal by card id until that card resolves', () => {
@@ -2778,11 +2780,11 @@ describe('2K: Log-only actions', () => {
       details: { cardId: 4, cardName, zoneName: 'hand', value: 0, reason },
     })).games[1];
     const plot = refuse('Shock', 'plot: this card has no plot cost');
-    expect(plot.messages[0].message).toMatch(/Shock: plot: this card has no plot cost$/);
+    expect(lineText(plot.messages[0])).toMatch(/Shock: plot: this card has no plot cost$/);
     expect(plot.resolveRefusals).toBeUndefined();
-    expect(refuse('', 'plot: the top card of the library cannot be plotted').messages[0].message)
+    expect(lineText(refuse('', 'plot: the top card of the library cannot be plotted').messages[0]))
       .toMatch(/^Card move: plot: the top card of the library cannot be plotted$/);
-    expect(refuse('Shock', 'plotting something else').messages[0].message).toMatch(/wasn't resolved/);
+    expect(lineText(refuse('Shock', 'plotting something else').messages[0])).toMatch(/wasn't resolved/);
   });
 
   it('GAME_LOG_NOTICE ABILITY_ACTIVATED (40) → names the source, not a created token', () => {
@@ -2790,7 +2792,7 @@ describe('2K: Log-only actions', () => {
       gameId: 1, playerId: 1, noticeType: Event_GameLogNotice_NoticeType.ABILITY_ACTIVATED,
       details: { cardId: 9, cardName: 'Llanowar Elves', zoneName: '', value: 0, reason: '', sourceCardId: 4 },
     }));
-    expect(result.games[1].messages[0].message).toMatch(/ activates an ability of Llanowar Elves\.$/);
+    expect(lineText(result.games[1].messages[0])).toMatch(/ activates an ability of Llanowar Elves\.$/);
   });
 
   it('GAME_LOG_NOTICE TRIGGER_OFFERED (14) → tells the player to resolve or decline', () => {
@@ -2798,7 +2800,7 @@ describe('2K: Log-only actions', () => {
       gameId: 1, playerId: 1, noticeType: 14 as Event_GameLogNotice_NoticeType,
       details: { cardId: 9, cardName: 'Soulherder', zoneName: '', value: 0, reason: '' },
     }));
-    expect(result.games[1].messages[0].message).toMatch(
+    expect(lineText(result.games[1].messages[0])).toMatch(
       /'s Soulherder triggers\. Resolve it to run, or move it off the stack to decline\.$/);
   });
 
@@ -2828,7 +2830,7 @@ describe('2K: Log-only actions', () => {
       gameId: 1, playerId: 1, noticeType: Event_GameLogNotice_NoticeType.HAND_SIZE_EXCEEDED,
       details: { cardId: -1, cardName: '', zoneName: '', value: 9, limit: 7 },
     }));
-    expect(result.games[1].messages[0].message).toMatch(/ ends the turn with 9 cards in hand and must discard down to 7\.$/);
+    expect(lineText(result.games[1].messages[0])).toMatch(/ ends the turn with 9 cards in hand and must discard down to 7\.$/);
   });
 
   it.each([
@@ -2839,7 +2841,7 @@ describe('2K: Log-only actions', () => {
     [43, { cardName: 'Tapland', zoneName: 'table', value: 0, reason: '' }, /^Tapland entered tapped\.$/],
     [44, { cardName: 'Forest', zoneName: '', value: 1, reason: 'G' }, / tapped Forest for mana: G$/],
     [70, { cardName: 'Bears', zoneName: '', value: 0, reason: '' }, /^Bears phased out\.$/],
-    [70, { cardName: 'Bears', zoneName: '', value: 2, reason: '' }, /^Bears phased out \(with 2 more\)\.$/],
+    [70, { cardName: 'Bears', zoneName: '', value: 2, reason: '' }, /^Bears phased out, with 2 more\.$/],
     [71, { cardName: 'Bears', zoneName: '', value: 0, reason: '' }, /^Bears phased in\.$/],
     [59, { cardName: 'Gone', zoneName: '', value: 1, reason: '' }, / cycled Gone and drew a card\.$/],
     [45, { cardName: 'Forest', zoneName: '', value: 0, reason: 'already tapped' }, /^Forest wasn't tapped for mana: already tapped$/],
@@ -2856,7 +2858,7 @@ describe('2K: Log-only actions', () => {
     const msgs = result.games[1].messages;
     expect(msgs.length).toBe(1);
     expect(msgs[0].kind).toBe('event');
-    expect(msgs[0].message).toMatch(pattern);
+    expect(lineText(msgs[0])).toMatch(pattern);
   });
 
   describe('library search notice', () => {
@@ -2870,12 +2872,12 @@ describe('2K: Log-only actions', () => {
 
     it('logs the server reason', () => {
       const state = gamesReducer(oneGame(), searched(0, 'Alice searched their library and found nothing'));
-      expect(state.games[1].messages[0].message).toBe('Alice searched their library and found nothing');
+      expect(lineText(state.games[1].messages[0])).toBe('Alice searched their library and found nothing');
     });
 
     it('falls back to a generic line without a reason', () => {
       const state = gamesReducer(oneGame(), searched(1, ''));
-      expect(state.games[1].messages[0].message).toMatch(/searched their library and found a card\.$/);
+      expect(lineText(state.games[1].messages[0])).toMatch(/searched their library and found a card\.$/);
     });
   });
 
@@ -2896,7 +2898,7 @@ describe('2K: Log-only actions', () => {
     it('logs the notice and stores one offer for the local owner', () => {
       let state = gamesReducer(twoPlayers(), sagaNotice(1, 9));
       state = gamesReducer(state, sagaNotice(1, 9));
-      expect(state.games[1].messages[0].message).toMatch(/^The Bath Song has all 3 chapters done; sacrifice it\.$/);
+      expect(lineText(state.games[1].messages[0])).toMatch(/^The Bath Song has all 3 chapters done; sacrifice it\.$/);
       expect(state.games[1].sagaSacrifices).toEqual([{ cardId: 9, cardName: 'The Bath Song', chapters: 3 }]);
     });
 
@@ -2956,7 +2958,7 @@ describe('2K: Log-only actions', () => {
       expect(msgs).toHaveLength(1);
       expect(msgs[0].descriptor?.kind).toBe(kind);
       expect(msgs[0].descriptor?.params).toMatchObject({ cardName: '', count: 3 });
-      expect(msgs[0].message).toMatch(/^3 more /);
+      expect(lineText(msgs[0])).toMatch(/^3 more /);
     });
   });
 
@@ -3256,7 +3258,7 @@ describe('2K: Log-only actions', () => {
 
     it('logs the line and stores an offer for the local owner', () => {
       const result = gamesReducer(twoPlayers(), zoneChange(1, 'grave', 7));
-      expect(result.games[1].messages[0].message).toMatch(/ may return their commander Atraxa from .* to the command zone\.$/);
+      expect(lineText(result.games[1].messages[0])).toMatch(/ may return their commander Atraxa from .* to the command zone\.$/);
       expect(result.games[1].commanderReturns).toEqual([{ zoneName: 'grave', cardId: 7, position: 0, cardName: 'Atraxa' }]);
     });
 
@@ -3387,7 +3389,7 @@ describe('2K: Log-only actions', () => {
     // cardCount is preserved.
     expect(deck.cardCount).toBe(60);
     // Log line still fires.
-    expect(result.games[1].messages.some((m) => m.message.includes('shuffles'))).toBe(true);
+    expect(result.games[1].messages.some((m) => lineText(m).includes('shuffles'))).toBe(true);
   });
 
   it('unknown action type → returns state unchanged (identity)', () => {
@@ -3876,7 +3878,7 @@ describe('undo resolve and reconnect resume state', () => {
       details: { cardId: -1, cardName: 'Test Purge', zoneName: '', value: 0, reason: '' },
     }));
     expect(afterUndo.games[1].lastResolve).toBeUndefined();
-    expect(afterUndo.games[1].messages.at(-1)?.message).toContain('undid the resolution of Test Purge');
+    expect(lineText(afterUndo.games[1].messages.at(-1))).toContain('undid the resolution of Test Purge');
 
     const afterFailed = gamesReducer(afterResolve, Actions.gameLogNotice({
       gameId: 1,
@@ -3884,7 +3886,7 @@ describe('undo resolve and reconnect resume state', () => {
       noticeType: Event_GameLogNotice_NoticeType.UNDO_RESOLVE_FAILED,
       details: { cardId: -1, cardName: 'Test Purge', zoneName: '', value: 0, reason: 'card moved' },
     }));
-    expect(afterFailed.games[1].messages.at(-1)?.message).toContain('card moved');
+    expect(lineText(afterFailed.games[1].messages.at(-1))).toContain('card moved');
 
     const afterDismiss = gamesReducer(afterResolve, Actions.lastResolveDismissed({ gameId: 1 }));
     expect(afterDismiss.games[1].lastResolve).toBeUndefined();
@@ -3905,8 +3907,8 @@ describe('undo resolve and reconnect resume state', () => {
       playerId: 1,
       warning: 'finish by hand: Scry',
     });
-    expect(afterPartial.games[1].messages.at(-1)?.message).toContain('partially resolved Test Opt');
-    expect(afterPartial.games[1].messages.at(-1)?.message).toContain('finish by hand: Scry');
+    expect(lineText(afterPartial.games[1].messages.at(-1))).toContain('partially resolved Test Opt');
+    expect(lineText(afterPartial.games[1].messages.at(-1))).toContain('finish by hand: Scry');
 
     // Follow-up CARD_RESOLVED updates lastResolve but preserves the unfinished partialReminder.
     const afterFollowup = gamesReducer(afterPartial, Actions.gameLogNotice({
@@ -3978,7 +3980,7 @@ describe('undo resolve and reconnect resume state', () => {
     const resumed = gamesReducer(base, Actions.gameJoined({ data }));
     expect(resumed.games[1].resuming).toBe(true);
     expect(resumed.games[1].messages).toHaveLength(1);
-    expect(resumed.games[1].messages[0].message).toBe('still here');
+    expect(lineText(resumed.games[1].messages[0])).toBe('still here');
     expect(resumed.games[1].players[1]).toBeDefined();
     expect(resumed.games[1].reversed).toBe(true);
   });

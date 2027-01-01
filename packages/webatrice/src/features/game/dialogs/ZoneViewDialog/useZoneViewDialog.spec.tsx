@@ -16,7 +16,7 @@ import {
 import { makeReduxHookWrapper } from '../../../../__test-utils__/makeHookWrapper';
 import { catalogT } from '../../__test-utils__/catalogT';
 import type { ZoneViewTarget } from '../../hooks/dialogs/gameDialogs.types';
-import gameLogText from '../../../../feature-widgets/replay-player/formatLogDescriptor.i18n.json';
+import gameLogText from '../../../../../../datatrice/src/common/gameLog/formatLogDescriptor.i18n.json';
 import zoneLabels from '../shared/zoneLabels.i18n.json';
 import zoneViewTitles from './useZoneViewDialog.i18n.json';
 import { useZoneViewDialog, zoneViewTitle } from './useZoneViewDialog';

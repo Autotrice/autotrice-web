@@ -1,4 +1,651 @@
 {
+  "CostWords": {
+    "self": "this card",
+    "that": "that {what}",
+    "one": "{article, select, an {an} other {a}} {what}",
+    "another": "another {what}",
+    "many": "{amount} {what}",
+    "all": "all {what}",
+    "anyNumber": "any number of {what}",
+    "oneOrMore": "one or more {what}",
+    "or": "{left} or {right}",
+    "youControl": "you control",
+    "opponentControls": "an opponent controls",
+    "untapped": "untapped",
+    "tapped": "tapped",
+    "card": "{plural, select, true {cards} other {card}}",
+    "topOfGraveyard": "the top {what} of your graveyard",
+    "lastDrawn": "the last card you drew this turn",
+    "sameColor": "{amount} cards that share a color",
+    "differentNames": "with different names",
+    "sameName": "with the same name",
+    "chosenType": "of the chosen type",
+    "exiledWith": "exiled with {card}",
+    "named": "named {name}",
+    "with": "with {what}",
+    "stat": "with {stat, select, cmc {mana value} power {power} toughness {toughness} totalCMC {total mana value} totalPower {total power} other {{stat}}} {value}{compare, select, GE { or greater} LE { or less} other {}}",
+    "sacrifice": "Sacrifice {what}",
+    "discard": "Discard {what}",
+    "discardHand": "Discard your hand",
+    "discardRandom": "Discard {what} at random",
+    "payLife": "Pay {amount} life",
+    "payLifeText": "Pay {what}",
+    "payEnergy": "Pay {amount} energy",
+    "payMana": "Pay {mana}",
+    "loyaltyAdd": "+{amount}",
+    "loyaltyRemove": "−{amount}",
+    "loyaltyZero": "0",
+    "removeCounter": "Remove {counters} from {what}",
+    "removeCounterAmong": "Remove {counters} from among {what}",
+    "addCounter": "Put {counters} on {what}",
+    "addCounterYou": "Get {counters}",
+    "counter": "{type, select, none {} other {{type} }}{plural, select, true {counters} other {counter}}",
+    "tapThing": "Tap {what}",
+    "untapThing": "Untap {what}",
+    "exile": "Exile {what}",
+    "exileFromGrave": "Exile {what} from your graveyard",
+    "exileFromSameGrave": "Exile {what} from a single graveyard",
+    "exileFromAnyGrave": "Exile {what} from a graveyard",
+    "exileFromHand": "Exile {what} from your hand",
+    "exileFromStack": "Exile {what} from the stack",
+    "exileFromTop": "Exile the top {plural, select, true {{amount} cards} other {card}} of your library",
+    "exileBoardOrGrave": "Exile {what} from the battlefield or your graveyard",
+    "exiledToGrave": "Put {what} from exile into {plural, select, true {their owners'' graveyards} other {its owner''s graveyard}}",
+    "return": "Return {what} to {plural, select, true {their owners'' hands} other {its owner''s hand}}",
+    "toLibrary": "Put {what} from {zone, select, hand {your hand} grave {your graveyard} sameGrave {a single graveyard} other {the battlefield}} on the {position, select, top {top} other {bottom}} of {plural, select, true {their owners'' libraries} other {its owner''s library}}",
+    "reveal": "Reveal {what}",
+    "revealFromHand": "Reveal {what} from your hand",
+    "revealHand": "Reveal your hand",
+    "revealFromExile": "Reveal {what} from exile",
+    "revealChosen": "Reveal the chosen {what}",
+    "revealOrChoose": "Reveal {what} from your hand or choose one you control",
+    "behold": "Behold {what}",
+    "beholdExile": "Behold {what} and exile it",
+    "choose": "Choose {what}",
+    "chooseCreatureType": "Choose a creature type",
+    "draw": "Draw {plural, select, true {{amount} cards} other {a card}}",
+    "drawPlayer": "{who, select, opponent {An opponent} other {That player}} draws {plural, select, true {{amount} cards} other {a card}}",
+    "mill": "Mill {plural, select, true {{amount} cards} other {a card}}",
+    "exert": "Exert {what}",
+    "waterbend": "Waterbend {mana}",
+    "blight": "Blight {amount}",
+    "collectEvidence": "Collect evidence {amount}",
+    "forage": "Forage",
+    "damageYou": "{card} deals {amount} damage to you",
+    "gainLife": "{who, select, opponent {An opponent} each {Another player} other {That player}} gains {amount} life",
+    "gainControl": "Gain control of {what}",
+    "unattach": "Unattach {what}",
+    "flipCoin": "Flip {plural, select, true {{amount} coins} other {a coin}}",
+    "rollDice": "Roll {plural, select, true {{amount} d{sides}} other {a d{sides}}}",
+    "addMana": "Add {mana}",
+    "unknown": "{kind} {what}",
+    "abilityText": "{cost}: {effect}"
+  },
+  "GameLog": {
+    "cardMoved": {
+      "control": "{actor} gives {target} control over {card}.",
+      "play": "{actor} puts {card} into play{from}{faceDown}.",
+      "grave": "{actor} puts {card}{from} into their graveyard{faceDown}.",
+      "exile": "{actor} exiles {card}{from}{faceDown}.",
+      "hand": "{actor} moves {card}{from} to their hand.",
+      "sideboard": "{actor} moves {card}{from} to sideboard.",
+      "stack": "{actor} plays {card}{from}{faceDown}.",
+      "command": "{actor} moves {card}{from} to the command zone.",
+      "library": "{actor} puts {card}{from} into their library.",
+      "bottom": "{actor} puts {card}{from} onto the bottom of their library.",
+      "top": "{actor} puts {card}{from} on top of their library.",
+      "position": "{actor} puts {card}{from} into their library {position} cards from the top.",
+      "customFaceDown": "{actor} moves {card}{from} to custom zone ''{targetZone}'' face down.",
+      "custom": "{actor} moves {card}{from} to custom zone ''{targetZone}''."
+    },
+    "cardFlipped": {
+      "down": "{actor} turns {card} face-down.",
+      "up": "{actor} turns {card} face-up."
+    },
+    "cardDestroyed": {
+      "message": "{actor} destroys {card}."
+    },
+    "cardAttached": {
+      "detach": "{actor} unattaches {card}.",
+      "attach": "{actor} attaches {card} to {target}''s {targetCard}."
+    },
+    "tokenCreated": {
+      "faceDown": "{actor} creates a face down token.",
+      "pt": "{actor} creates token: {card} ({pt}).",
+      "name": "{actor} creates token: {card}."
+    },
+    "cardAttrChanged": {
+      "tap": "{actor} taps {card}.",
+      "untap": "{actor} untaps {card}.",
+      "attack": "{actor} declares {card} as an attacker.",
+      "removePT": "{actor} removes the PT of {card}.",
+      "setPT": "{actor} changes the PT of {card} from nothing to {value}.",
+      "changePT": "{actor} changes the PT of {card} from {previous} to {value}.",
+      "annotation": "{actor} sets annotation of {card} to \"{value}\".",
+      "clearAnnotation": "{actor} sets annotation of {card} to \"\".",
+      "doesntUntap": "{actor} sets {card} to not untap normally.",
+      "damage": "{card} now has {value} damage.",
+      "clearDamage": "Damage on {card} is cleared.",
+      "untaps": "{actor} sets {card} to untap normally."
+    },
+    "cardAttrChangedBulk": {
+      "tap": "{actor} taps their permanents.",
+      "untap": "{actor} untaps their permanents."
+    },
+    "cardCounterChanged": {
+      "add": "{actor} places {delta} counter(s) on {card} (now {value}).",
+      "remove": "{actor} removes {delta} counter(s) from {card} (now {value}).",
+      "set": "{actor} sets counters on {card} to {value}."
+    },
+    "counterSet": {
+      "message": "{actor} sets counter {displayName} to {value} ({delta})."
+    },
+    "cardsDrawn": {
+      "one": "{actor} draws {count} card.",
+      "many": "{actor} draws {count} cards."
+    },
+    "mulligan": {
+      "one": "{actor} shuffles their deck and draws a new hand of {number} card.",
+      "many": "{actor} shuffles their deck and draws a new hand of {number} cards.",
+      "noNumber": "{actor} shuffles their deck and draws a new hand."
+    },
+    "cardUndoneDraw": {
+      "named": "{actor} undoes their last draw ({card}).",
+      "unknown": "{actor} undoes their last draw."
+    },
+    "undoDrawFailed": {
+      "message": "{actor} failed to undo their last draw."
+    },
+    "commanderDamageLethal": {
+      "message": "{actor} has taken 21 or more damage from a single commander."
+    },
+    "lifeLethal": {
+      "message": "{actor} is at 0 or less life."
+    },
+    "poisonLethal": {
+      "message": "{actor} has 10 or more poison counters."
+    },
+    "handSizeExceeded": {
+      "message": "{actor} ends the turn with {count} cards in hand and must discard down to {limit}.",
+      "noLimit": "{actor} ends the turn with {count} cards in hand and must discard down."
+    },
+    "handSizeKept": {
+      "message": "{actor} keeps {count} cards in hand (limit {limit}).",
+      "noLimit": "{actor} keeps {count} cards in hand."
+    },
+    "gameEndEffect": {
+      "loses": "{actor} loses the game (from {card}).",
+      "wins": "{actor} wins the game (from {card})."
+    },
+    "commanderZoneChange": {
+      "message": "{actor} may return their commander {card} from {zone} to the command zone."
+    },
+    "commanderPairing": {
+      "paired": "{actor} added {card} as a second commander; the two may be a pair: {reason}",
+      "unpaired": "{actor} added {card} as a second commander, but the two may not be a pair: {reason}"
+    },
+    "cardResolved": {
+      "message": "{actor} resolved {card}"
+    },
+    "abilityActivated": {
+      "message": "{actor} activates an ability of {card}."
+    },
+    "triggerOffered": {
+      "message": "{actor}'s {card} triggers. Resolve it to run, or move it off the stack to decline."
+    },
+    "cardPartiallyResolved": {
+      "message": "{actor} partially resolved {card} — {reason}"
+    },
+    "resolveRefused": {
+      "message": "{card} wasn't resolved: {reason}",
+      "move": "{card}: {reason}",
+      "moveHidden": "Card move: {reason}"
+    },
+    "lethalDamage": {
+      "message": "{card} has lethal damage."
+    },
+    "loyaltyZero": {
+      "message": "{card} has no loyalty left."
+    },
+    "sagaSacrifice": {
+      "message": "{card} has all {chapters} chapters done; sacrifice it."
+    },
+    "sbaLegendRule": {
+      "message": "Legend rule: {actor} controls {count} legendary permanents named {card}: {reason}",
+      "more": "{count} more legend-rule cases were left out ({actor})."
+    },
+    "sbaZeroToughness": {
+      "message": "{actor}''s {card} has toughness {count}: {reason}",
+      "more": "{count} more creatures have toughness 0 or less ({actor})."
+    },
+    "sbaUnattachedAura": {
+      "message": "{actor}''s {card} is an Aura attached to nothing: {reason}",
+      "more": "{count} more Auras are attached to nothing ({actor})."
+    },
+    "zoneAllCapped": {
+      "message": "{card} moved only the first 100 cards; {count} more were left where they are. Move them by hand."
+    },
+    "graveyardCardMoved": {
+      "message": "{card} left {player}''s graveyard for {zone}."
+    },
+    "graveyardRedirected": {
+      "one": "{card} sent 1 card to {zone} instead of the graveyard: {reason}",
+      "many": "{card} sent {count} cards to {zone} instead of the graveyard: {reason}"
+    },
+    "regenerated": {
+      "message": "{card} used a regeneration shield: {count} damage removed."
+    },
+    "damagePrevented": {
+      "message": "{count} damage to {card} was prevented by {reason}.",
+      "generic": "{count} damage was prevented by {reason}."
+    },
+    "altCastExiled": {
+      "flashback": "{card} was exiled after its flashback cast.",
+      "unearth": "{card} was exiled at the beginning of the end step (unearth).",
+      "other": "{card} was exiled by its alternative cast ({reason}).",
+      "message": "{card} was exiled by its alternative cast."
+    },
+    "spellLeftStack": {
+      "moved": "{card} left the stack for {zone} without resolving.",
+      "message": "{card} left the stack without resolving."
+    },
+    "castRestricted": {
+      "message": "{actor} cast {card} despite a cast restriction: {reason}. It stays on the stack."
+    },
+    "libraryLooked": {
+      "named": "{actor} looked at {count} card(s) from the top of their library with {card} — {reason}",
+      "namedBare": "{actor} looked at {count} card(s) from the top of their library with {card}.",
+      "message": "{actor} looked at {count} card(s) from the top of their library — {reason}",
+      "bare": "{actor} looked at {count} card(s) from the top of their library."
+    },
+    "auraAttached": {
+      "message": "{actor} attaches {card} to {target}."
+    },
+    "phaseStop": {
+      "message": "{actor} has a stop set for the {phase}."
+    },
+    "offerGroupStopped": {
+      "message": "{card}: {count} resolved, {remaining} still grouped ({reason})",
+      "noReason": "{card}: {count} resolved, {remaining} still grouped."
+    },
+    "offersMerged": {
+      "message": "Merged {merged} offers of {card} ({remaining} total).",
+      "one": "Merged {merged} offer of {card} ({remaining} total)."
+    },
+    "shortcutDone": {
+      "one": "Shortcut: {card} ran once: {reason} (one undo takes the whole run back)",
+      "oneBare": "Shortcut: {card} ran once (one undo takes the whole run back).",
+      "many": "Shortcut: {card} ran {count} times: {reason} (one undo takes the whole run back)",
+      "manyBare": "Shortcut: {card} ran {count} times (one undo takes the whole run back)."
+    },
+    "shortcutRefused": {
+      "message": "Shortcut refused: {reason}",
+      "generic": "Shortcut refused."
+    },
+    "resolveUndone": {
+      "message": "{actor} undid the resolution of {card}."
+    },
+    "undoResolveFailed": {
+      "named": "Couldn't undo {card}: {reason}",
+      "generic": "Couldn't undo last resolve: {reason}"
+    },
+    "triggerFloodCapped": {
+      "message": "{count} more triggers were not offered; resolve them by hand."
+    },
+    "eotBuffsCleared": {
+      "message": "{count} until-end-of-turn effects wore off."
+    },
+    "effectStaticsEnded": {
+      "one": "A static ability ended with the turn.",
+      "many": "{count} static abilities ended with the turn."
+    },
+    "landPlayLimit": {
+      "message": "{actor} has played {count} lands this turn ({card}); the land stays where they put it."
+    },
+    "controlChanged": {
+      "gained": "{player} gained control of {card}.",
+      "returned": "{card} returned to {player}.",
+      "undone": "Control of {card} went back to {player} (undo)."
+    },
+    "spellCountered": {
+      "moved": "{card} was countered and put into {zone}.",
+      "removed": "{card} was countered."
+    },
+    "enteredTapped": {
+      "message": "{card} entered tapped."
+    },
+    "phasedOut": {
+      "message": "{card} phased out.",
+      "withMore": "{card} phased out, with {count} more."
+    },
+    "phasedIn": {
+      "message": "{card} phased in.",
+      "withMore": "{card} phased in, with {count} more."
+    },
+    "enteredAttacking": {
+      "message": "{card} enters attacking {defender}."
+    },
+    "manaAdded": {
+      "message": "{actor} tapped {card} for mana: {reason}"
+    },
+    "altCostPaid": {
+      "message": "{actor} cast {card} for its alternative cost.",
+      "withCost": "{actor} cast {card} for its alternative cost ({cost})."
+    },
+    "costPaid": {
+      "message": "{actor} paid {count} mana for {card}.",
+      "spent": "{actor} paid {count} mana for {card}: {spent}",
+      "advisory": "{actor} paid {count} mana for {card}: {spent} (advisory: {advisory})"
+    },
+    "cycled": {
+      "message": "{actor} cycled {card}.",
+      "drewOne": "{actor} cycled {card} and drew a card.",
+      "drewMany": "{actor} cycled {card} and drew {count} cards."
+    },
+    "manaRefused": {
+      "message": "{card} wasn't tapped for mana: {reason}"
+    },
+    "manaUndone": {
+      "message": "{actor} undid tapping {card} for mana."
+    },
+    "undoManaFailed": {
+      "named": "Couldn't undo mana from {card}: {reason}",
+      "generic": "Couldn't undo last mana: {reason}"
+    },
+    "combatRefused": {
+      "named": "Combat: {card} can't do that: {reason}",
+      "generic": "Combat command refused: {reason}"
+    },
+    "combatDamageDealt": {
+      "firstStrike": "{actor} dealt first-strike combat damage: {reason}",
+      "regular": "{actor} dealt combat damage: {reason}"
+    },
+    "librarySearched": {
+      "reason": "{reason}",
+      "found": "{actor} searched their library and found a card.",
+      "notFound": "{actor} searched their library and found nothing."
+    },
+    "combatDamageUndone": {
+      "message": "{actor} undid the last combat damage."
+    },
+    "monarchDraw": {
+      "message": "{actor} draws a card for being the monarch."
+    },
+    "emptyLibraryDraw": {
+      "message": "{actor} attempted to draw from an empty library and loses the game."
+    },
+    "becameMonarch": {
+      "message": "{actor} becomes the monarch."
+    },
+    "tookInitiative": {
+      "message": "{actor} takes the initiative."
+    },
+    "gainedCitysBlessing": {
+      "message": "{actor} gets the city's blessing."
+    },
+    "zoneShuffled": {
+      "message": "{actor} shuffles their library."
+    },
+    "cardPeeked": {
+      "named": "{actor} peeks at face down card #{cardId}: {card}.",
+      "unknown": "{actor} peeks at face down card #{cardId}."
+    },
+    "cardsRevealed": {
+      "lendAll": "{actor} reveals {zone}.",
+      "lendTarget": "{actor} lends {zone} to {target}.",
+      "zoneTarget": "{actor} reveals {zone} to {target}.",
+      "zone": "{actor} reveals {zone}.",
+      "oneTarget": "{actor} reveals {count} card from {zone} to {target}.",
+      "manyTarget": "{actor} reveals {count} cards from {zone} to {target}.",
+      "one": "{actor} reveals {count} card from {zone}.",
+      "many": "{actor} reveals {count} cards from {zone}.",
+      "cardsTarget": "{actor} reveals {count} card(s) from {fromLabel} to {target}.",
+      "cards": "{actor} reveals {count} card(s) from {fromLabel}."
+    },
+    "zoneDumped": {
+      "own": "{actor} is looking at {zoneLabel}.",
+      "other": "{actor} is looking at {owner}''s {zone}.",
+      "topOwn": "{actor} is looking at the top {count} {noun} of {zoneLabel}.",
+      "topOther": "{actor} is looking at the top {count} {noun} of {owner}''s {zone}."
+    },
+    "zonePropertiesChanged": {
+      "reveal": "{actor} is now keeping the top card of {zone} revealed.",
+      "look": "{actor} can now look at top card of {zone} at any time.",
+      "hide": "{actor} is not revealing the top card of {zone} any longer."
+    },
+    "activePhaseSet": {
+      "message": "It is now the {phase}."
+    },
+    "activePlayerSet": {
+      "message": "{actor}''s turn."
+    },
+    "turnReversed": {
+      "reversed": "{actor} reversed turn order, now it''s reversed.",
+      "normal": "{actor} reversed turn order, now it''s normal."
+    },
+    "dieRolled": {
+      "none": "{actor} rolls a {sides}-sided die.",
+      "coin": "{actor} flipped a coin. It landed as {face}.",
+      "single": "{actor} rolls a {roll} with a {sides}-sided die.",
+      "coins": "{actor} flips {count} coins. There are {heads} heads and {tails} tails.",
+      "multiple": "{actor} rolls a {sides}-sided dice {count} times: {rolls}."
+    },
+    "playerJoined": {
+      "message": "{actor} has joined the game."
+    },
+    "leaveMessage": {
+      "message": "{actor} has left the game ({reasonText})."
+    },
+    "arrowCreated": {
+      "selfPlayer": "{actor} points from their {sourceCard} to themselves.",
+      "ownPlayer": "{actor} points from their {sourceCard} to {target}.",
+      "otherSelf": "{actor} points from {source}''s {sourceCard} to themselves.",
+      "otherPlayer": "{actor} points from {source}''s {sourceCard} to {target}.",
+      "selfCard": "{actor} points from their {sourceCard} to their {targetCard}.",
+      "ownCard": "{actor} points from their {sourceCard} to {target}''s {targetCard}.",
+      "otherOwnCard": "{actor} points from {source}''s {sourceCard} to their own {targetCard}.",
+      "otherCard": "{actor} points from {source}''s {sourceCard} to {target}''s {targetCard}."
+    },
+    "gameStarted": {
+      "message": "The game has started."
+    },
+    "gameClosed": {
+      "message": "The game has been closed."
+    },
+    "replayStarted": {
+      "message": "You are watching a replay of game #{gameId}."
+    },
+    "playerConceded": {
+      "message": "{actor} has conceded the game."
+    },
+    "playerUnconceded": {
+      "message": "{actor} has unconceded the game."
+    },
+    "playerReady": {
+      "message": "{actor} is ready to start the game."
+    },
+    "playerUnready": {
+      "message": "{actor} is not ready to start the game any more."
+    },
+    "sideboardLocked": {
+      "message": "{actor} has locked their sideboard."
+    },
+    "sideboardUnlocked": {
+      "message": "{actor} has unlocked their sideboard."
+    },
+    "deckLoaded": {
+      "message": "{actor} has loaded a deck ({hash})."
+    },
+    "player": {
+      "unknown": "Unknown player",
+      "server": "The server",
+      "number": "Player {id}",
+      "testPlayer": "{name} [test player]"
+    },
+    "card": {
+      "unknown": "a card",
+      "one": "card",
+      "many": "cards"
+    },
+    "faceDown": " face down",
+    "zone": {
+      "play": "play",
+      "custom": "custom zone ''{zone}''",
+      "battlefield": {
+        "own": "their battlefield",
+        "other": "the battlefield",
+        "bare": "battlefield"
+      },
+      "hand": {
+        "own": "their hand",
+        "other": "the hand",
+        "bare": "hand"
+      },
+      "graveyard": {
+        "own": "their graveyard",
+        "other": "the graveyard",
+        "bare": "graveyard"
+      },
+      "exile": {
+        "own": "their exile",
+        "other": "the exile",
+        "bare": "exile"
+      },
+      "library": {
+        "own": "their library",
+        "other": "the library",
+        "bare": "library"
+      },
+      "sideboard": {
+        "own": "their sideboard",
+        "other": "the sideboard",
+        "bare": "sideboard"
+      },
+      "stack": {
+        "own": "their stack",
+        "other": "the stack",
+        "bare": "stack"
+      },
+      "command": {
+        "own": "their command zone",
+        "other": "the command zone",
+        "bare": "command zone"
+      }
+    },
+    "coin": {
+      "heads": "Heads (1)",
+      "tails": "Tails (2)"
+    },
+    "leaveReason": {
+      "1": "reason unknown",
+      "2": "kicked by game host or moderator",
+      "3": "player left the game",
+      "4": "player disconnected from server"
+    },
+    "source": {
+      "custom": " from custom zone ''{zone}''",
+      "battlefield": " from play",
+      "graveyard": " from their graveyard",
+      "exile": " from exile",
+      "hand": " from their hand",
+      "sideboard": " from sideboard",
+      "stack": " from the stack",
+      "command": " from the command zone",
+      "library": {
+        "top": {
+          "own": " from the top of their library",
+          "other": " from the top of {owner}''s library"
+        },
+        "bottom": {
+          "own": " from the bottom of their library",
+          "other": " from the bottom of {owner}''s library"
+        },
+        "any": {
+          "own": " from their library",
+          "other": " from {owner}''s library"
+        }
+      }
+    },
+    "sourceCard": {
+      "top": {
+        "own": "the top card of their library",
+        "other": "the top card of {owner}''s library"
+      },
+      "bottom": {
+        "own": "the bottom card of their library",
+        "other": "the bottom card of {owner}''s library"
+      }
+    },
+    "counter": {
+      "life": "Life",
+      "white": "White",
+      "blue": "Blue",
+      "black": "Black",
+      "red": "Red",
+      "green": "Green",
+      "colorless": "Colorless",
+      "other": "Other",
+      "unknown": "counter"
+    }
+  },
+  "GamePhase": {
+    "unknown": "phase {phase}",
+    "untap": {
+      "short": "Untap",
+      "log": "untap step",
+      "title": "Untap step (double-click: untap all)"
+    },
+    "upkeep": {
+      "short": "Upkeep",
+      "log": "upkeep step",
+      "title": "Upkeep step"
+    },
+    "draw": {
+      "short": "Draw",
+      "log": "draw step",
+      "title": "Draw step (double-click: draw a card)"
+    },
+    "firstMain": {
+      "short": "Main 1",
+      "log": "first main phase",
+      "title": "First main phase"
+    },
+    "beginCombat": {
+      "short": "Start Combat",
+      "log": "beginning of combat",
+      "title": "Beginning of combat"
+    },
+    "declareAttackers": {
+      "short": "Attack",
+      "log": "declare attackers step",
+      "title": "Declare attackers"
+    },
+    "declareBlockers": {
+      "short": "Block",
+      "log": "declare blockers step",
+      "title": "Declare blockers"
+    },
+    "combatDamage": {
+      "short": "Damage",
+      "log": "combat damage step",
+      "title": "Combat damage"
+    },
+    "endCombat": {
+      "short": "End Combat",
+      "log": "end of combat",
+      "title": "End of combat"
+    },
+    "secondMain": {
+      "short": "Main 2",
+      "log": "second main phase",
+      "title": "Second main phase"
+    },
+    "endCleanup": {
+      "short": "End",
+      "log": "end step",
+      "title": "End step / cleanup"
+    }
+  },
   "RouteLoading": {
     "loading": "Loading…"
   },
@@ -1156,513 +1803,6 @@
     "hintPlay": "play",
     "hintStep": "step",
     "watchFrom": "Watch from {time}"
-  },
-  "GameLog": {
-    "cardMoved": {
-      "control": "{actor} gives {target} control over {card}.",
-      "play": "{actor} puts {card} into play{from}{faceDown}.",
-      "grave": "{actor} puts {card}{from} into their graveyard{faceDown}.",
-      "exile": "{actor} exiles {card}{from}{faceDown}.",
-      "hand": "{actor} moves {card}{from} to their hand.",
-      "sideboard": "{actor} moves {card}{from} to sideboard.",
-      "stack": "{actor} plays {card}{from}{faceDown}.",
-      "command": "{actor} moves {card}{from} to the command zone.",
-      "library": "{actor} puts {card}{from} into their library.",
-      "bottom": "{actor} puts {card}{from} onto the bottom of their library.",
-      "top": "{actor} puts {card}{from} on top of their library.",
-      "position": "{actor} puts {card}{from} into their library {position} cards from the top.",
-      "customFaceDown": "{actor} moves {card}{from} to custom zone ''{targetZone}'' face down.",
-      "custom": "{actor} moves {card}{from} to custom zone ''{targetZone}''."
-    },
-    "cardFlipped": {
-      "down": "{actor} turns {card} face-down.",
-      "up": "{actor} turns {card} face-up."
-    },
-    "cardDestroyed": {
-      "message": "{actor} destroys {card}."
-    },
-    "cardAttached": {
-      "detach": "{actor} unattaches {card}.",
-      "attach": "{actor} attaches {card} to {target}''s {targetCard}."
-    },
-    "tokenCreated": {
-      "faceDown": "{actor} creates a face down token.",
-      "pt": "{actor} creates token: {card} ({pt}).",
-      "name": "{actor} creates token: {card}."
-    },
-    "cardAttrChanged": {
-      "tap": "{actor} taps {card}.",
-      "untap": "{actor} untaps {card}.",
-      "attack": "{actor} declares {card} as an attacker.",
-      "removePT": "{actor} removes the PT of {card}.",
-      "setPT": "{actor} changes the PT of {card} from nothing to {value}.",
-      "changePT": "{actor} changes the PT of {card} from {previous} to {value}.",
-      "annotation": "{actor} sets annotation of {card} to \"{value}\".",
-      "clearAnnotation": "{actor} sets annotation of {card} to \"\".",
-      "doesntUntap": "{actor} sets {card} to not untap normally.",
-      "damage": "{card} now has {value} damage.",
-      "clearDamage": "Damage on {card} is cleared.",
-      "untaps": "{actor} sets {card} to untap normally."
-    },
-    "cardAttrChangedBulk": {
-      "tap": "{actor} taps their permanents.",
-      "untap": "{actor} untaps their permanents."
-    },
-    "cardCounterChanged": {
-      "add": "{actor} places {delta} counter(s) on {card} (now {value}).",
-      "remove": "{actor} removes {delta} counter(s) from {card} (now {value}).",
-      "set": "{actor} sets counters on {card} to {value}."
-    },
-    "counterSet": {
-      "message": "{actor} sets counter {displayName} to {value} ({delta})."
-    },
-    "cardsDrawn": {
-      "one": "{actor} draws {count} card.",
-      "many": "{actor} draws {count} cards."
-    },
-    "mulligan": {
-      "one": "{actor} shuffles their deck and draws a new hand of {number} card.",
-      "many": "{actor} shuffles their deck and draws a new hand of {number} cards.",
-      "noNumber": "{actor} shuffles their deck and draws a new hand."
-    },
-    "cardUndoneDraw": {
-      "named": "{actor} undoes their last draw ({card}).",
-      "unknown": "{actor} undoes their last draw."
-    },
-    "undoDrawFailed": {
-      "message": "{actor} failed to undo their last draw."
-    },
-    "commanderDamageLethal": {
-      "message": "{actor} has taken 21 or more damage from a single commander."
-    },
-    "lifeLethal": {
-      "message": "{actor} is at 0 or less life."
-    },
-    "poisonLethal": {
-      "message": "{actor} has 10 or more poison counters."
-    },
-    "handSizeExceeded": {
-      "message": "{actor} ends the turn with {count} cards in hand and must discard down to {limit}.",
-      "noLimit": "{actor} ends the turn with {count} cards in hand and must discard down."
-    },
-    "handSizeKept": {
-      "message": "{actor} keeps {count} cards in hand (limit {limit}).",
-      "noLimit": "{actor} keeps {count} cards in hand."
-    },
-    "gameEndEffect": {
-      "loses": "{actor} loses the game (from {card}).",
-      "wins": "{actor} wins the game (from {card})."
-    },
-    "commanderZoneChange": {
-      "message": "{actor} may return their commander {card} from {zone} to the command zone."
-    },
-    "commanderPairing": {
-      "paired": "{actor} added {card} as a second commander; the two may be a pair: {reason}",
-      "unpaired": "{actor} added {card} as a second commander, but the two may not be a pair: {reason}"
-    },
-    "cardResolved": {
-      "message": "{actor} resolved {card}"
-    },
-    "abilityActivated": {
-      "message": "{actor} activates an ability of {card}."
-    },
-    "triggerOffered": {
-      "message": "{actor}'s {card} triggers. Resolve it to run, or move it off the stack to decline."
-    },
-    "cardPartiallyResolved": {
-      "message": "{actor} partially resolved {card} — {reason}"
-    },
-    "resolveRefused": {
-      "message": "{card} wasn't resolved: {reason}",
-      "move": "{card}: {reason}",
-      "moveHidden": "Card move: {reason}"
-    },
-    "lethalDamage": {
-      "message": "{card} has lethal damage."
-    },
-    "loyaltyZero": {
-      "message": "{card} has no loyalty left."
-    },
-    "sagaSacrifice": {
-      "message": "{card} has all {chapters} chapters done; sacrifice it."
-    },
-    "sbaLegendRule": {
-      "message": "Legend rule: {actor} controls {count} legendary permanents named {card}: {reason}",
-      "more": "{count} more legend-rule cases were left out ({actor})."
-    },
-    "sbaZeroToughness": {
-      "message": "{actor}''s {card} has toughness {count}: {reason}",
-      "more": "{count} more creatures have toughness 0 or less ({actor})."
-    },
-    "sbaUnattachedAura": {
-      "message": "{actor}''s {card} is an Aura attached to nothing: {reason}",
-      "more": "{count} more Auras are attached to nothing ({actor})."
-    },
-    "zoneAllCapped": {
-      "message": "{card} moved only the first 100 cards; {count} more were left where they are. Move them by hand."
-    },
-    "graveyardCardMoved": {
-      "message": "{card} left {player}''s graveyard for {zone}."
-    },
-    "graveyardRedirected": {
-      "one": "{card} sent 1 card to {zone} instead of the graveyard: {reason}",
-      "many": "{card} sent {count} cards to {zone} instead of the graveyard: {reason}"
-    },
-    "regenerated": {
-      "message": "{card} used a regeneration shield: {count} damage removed."
-    },
-    "damagePrevented": {
-      "message": "{count} damage to {card} was prevented by {reason}.",
-      "generic": "{count} damage was prevented by {reason}."
-    },
-    "altCastExiled": {
-      "flashback": "{card} was exiled after its flashback cast.",
-      "unearth": "{card} was exiled at the beginning of the end step (unearth).",
-      "other": "{card} was exiled by its alternative cast ({reason}).",
-      "message": "{card} was exiled by its alternative cast."
-    },
-    "spellLeftStack": {
-      "moved": "{card} left the stack for {zone} without resolving.",
-      "message": "{card} left the stack without resolving."
-    },
-    "castRestricted": {
-      "message": "{actor} cast {card} despite a cast restriction: {reason}. It stays on the stack."
-    },
-    "libraryLooked": {
-      "named": "{actor} looked at {count} card(s) from the top of their library with {card} — {reason}",
-      "namedBare": "{actor} looked at {count} card(s) from the top of their library with {card}.",
-      "message": "{actor} looked at {count} card(s) from the top of their library — {reason}",
-      "bare": "{actor} looked at {count} card(s) from the top of their library."
-    },
-    "auraAttached": {
-      "message": "{actor} attaches {card} to {target}."
-    },
-    "phaseStop": {
-      "message": "{actor} has a stop set for the {phase}."
-    },
-    "offerGroupStopped": {
-      "message": "{card}: {count} resolved, {remaining} still grouped ({reason})",
-      "noReason": "{card}: {count} resolved, {remaining} still grouped."
-    },
-    "offersMerged": {
-      "message": "Merged {merged} offers of {card} ({remaining} total).",
-      "one": "Merged {merged} offer of {card} ({remaining} total)."
-    },
-    "shortcutDone": {
-      "one": "Shortcut: {card} ran once: {reason} (one undo takes the whole run back)",
-      "oneBare": "Shortcut: {card} ran once (one undo takes the whole run back).",
-      "many": "Shortcut: {card} ran {count} times: {reason} (one undo takes the whole run back)",
-      "manyBare": "Shortcut: {card} ran {count} times (one undo takes the whole run back)."
-    },
-    "shortcutRefused": {
-      "message": "Shortcut refused: {reason}",
-      "generic": "Shortcut refused."
-    },
-    "resolveUndone": {
-      "message": "{actor} undid the resolution of {card}."
-    },
-    "undoResolveFailed": {
-      "named": "Couldn't undo {card}: {reason}",
-      "generic": "Couldn't undo last resolve: {reason}"
-    },
-    "triggerFloodCapped": {
-      "message": "{count} more triggers were not offered; resolve them by hand."
-    },
-    "eotBuffsCleared": {
-      "message": "{count} until-end-of-turn effects wore off."
-    },
-    "effectStaticsEnded": {
-      "one": "A static ability ended with the turn.",
-      "many": "{count} static abilities ended with the turn."
-    },
-    "landPlayLimit": {
-      "message": "{actor} has played {count} lands this turn ({card}); the land stays where they put it."
-    },
-    "controlChanged": {
-      "gained": "{player} gained control of {card}.",
-      "returned": "{card} returned to {player}.",
-      "undone": "Control of {card} went back to {player} (undo)."
-    },
-    "spellCountered": {
-      "moved": "{card} was countered and put into {zone}.",
-      "removed": "{card} was countered."
-    },
-    "enteredTapped": {
-      "message": "{card} entered tapped."
-    },
-    "phasedOut": {
-      "message": "{card} phased out.",
-      "withMore": "{card} phased out, with {count} more."
-    },
-    "phasedIn": {
-      "message": "{card} phased in.",
-      "withMore": "{card} phased in, with {count} more."
-    },
-    "enteredAttacking": {
-      "message": "{card} enters attacking {defender}."
-    },
-    "manaAdded": {
-      "message": "{actor} tapped {card} for mana: {reason}"
-    },
-    "altCostPaid": {
-      "message": "{actor} cast {card} for its alternative cost.",
-      "withCost": "{actor} cast {card} for its alternative cost ({cost})."
-    },
-    "costPaid": {
-      "message": "{actor} paid {count} mana for {card}.",
-      "spent": "{actor} paid {count} mana for {card}: {spent}",
-      "advisory": "{actor} paid {count} mana for {card}: {spent} (advisory: {advisory})"
-    },
-    "cycled": {
-      "message": "{actor} cycled {card}.",
-      "drewOne": "{actor} cycled {card} and drew a card.",
-      "drewMany": "{actor} cycled {card} and drew {count} cards."
-    },
-    "manaRefused": {
-      "message": "{card} wasn't tapped for mana: {reason}"
-    },
-    "manaUndone": {
-      "message": "{actor} undid tapping {card} for mana."
-    },
-    "undoManaFailed": {
-      "named": "Couldn't undo mana from {card}: {reason}",
-      "generic": "Couldn't undo last mana: {reason}"
-    },
-    "combatRefused": {
-      "named": "Combat: {card} can't do that: {reason}",
-      "generic": "Combat command refused: {reason}"
-    },
-    "combatDamageDealt": {
-      "firstStrike": "{actor} dealt first-strike combat damage: {reason}",
-      "regular": "{actor} dealt combat damage: {reason}"
-    },
-    "librarySearched": {
-      "reason": "{reason}",
-      "found": "{actor} searched their library and found a card.",
-      "notFound": "{actor} searched their library and found nothing."
-    },
-    "combatDamageUndone": {
-      "message": "{actor} undid the last combat damage."
-    },
-    "monarchDraw": {
-      "message": "{actor} draws a card for being the monarch."
-    },
-    "emptyLibraryDraw": {
-      "message": "{actor} attempted to draw from an empty library and loses the game."
-    },
-    "becameMonarch": {
-      "message": "{actor} becomes the monarch."
-    },
-    "tookInitiative": {
-      "message": "{actor} takes the initiative."
-    },
-    "gainedCitysBlessing": {
-      "message": "{actor} gets the city's blessing."
-    },
-    "zoneShuffled": {
-      "message": "{actor} shuffles their library."
-    },
-    "cardPeeked": {
-      "named": "{actor} peeks at face down card #{cardId}: {card}.",
-      "unknown": "{actor} peeks at face down card #{cardId}."
-    },
-    "cardsRevealed": {
-      "lendAll": "{actor} reveals {zone}.",
-      "lendTarget": "{actor} lends {zone} to {target}.",
-      "zoneTarget": "{actor} reveals {zone} to {target}.",
-      "zone": "{actor} reveals {zone}.",
-      "oneTarget": "{actor} reveals {count} card from {zone} to {target}.",
-      "manyTarget": "{actor} reveals {count} cards from {zone} to {target}.",
-      "one": "{actor} reveals {count} card from {zone}.",
-      "many": "{actor} reveals {count} cards from {zone}.",
-      "cardsTarget": "{actor} reveals {count} card(s) from {fromLabel} to {target}.",
-      "cards": "{actor} reveals {count} card(s) from {fromLabel}."
-    },
-    "zoneDumped": {
-      "own": "{actor} is looking at {zoneLabel}.",
-      "other": "{actor} is looking at {owner}''s {zone}.",
-      "topOwn": "{actor} is looking at the top {count} {noun} of {zoneLabel}.",
-      "topOther": "{actor} is looking at the top {count} {noun} of {owner}''s {zone}."
-    },
-    "zonePropertiesChanged": {
-      "reveal": "{actor} is now keeping the top card of {zone} revealed.",
-      "look": "{actor} can now look at top card of {zone} at any time.",
-      "hide": "{actor} is not revealing the top card of {zone} any longer."
-    },
-    "activePhaseSet": {
-      "message": "It is now the {phase}."
-    },
-    "activePlayerSet": {
-      "message": "{actor}''s turn."
-    },
-    "turnReversed": {
-      "reversed": "{actor} reversed turn order, now it''s reversed.",
-      "normal": "{actor} reversed turn order, now it''s normal."
-    },
-    "dieRolled": {
-      "none": "{actor} rolls a {sides}-sided die.",
-      "coin": "{actor} flipped a coin. It landed as {face}.",
-      "single": "{actor} rolls a {roll} with a {sides}-sided die.",
-      "coins": "{actor} flips {count} coins. There are {heads} heads and {tails} tails.",
-      "multiple": "{actor} rolls a {sides}-sided dice {count} times: {rolls}."
-    },
-    "playerJoined": {
-      "message": "{actor} has joined the game."
-    },
-    "leaveMessage": {
-      "message": "{actor} has left the game ({reasonText})."
-    },
-    "arrowCreated": {
-      "selfPlayer": "{actor} points from their {sourceCard} to themselves.",
-      "ownPlayer": "{actor} points from their {sourceCard} to {target}.",
-      "otherSelf": "{actor} points from {source}''s {sourceCard} to themselves.",
-      "otherPlayer": "{actor} points from {source}''s {sourceCard} to {target}.",
-      "selfCard": "{actor} points from their {sourceCard} to their {targetCard}.",
-      "ownCard": "{actor} points from their {sourceCard} to {target}''s {targetCard}.",
-      "otherOwnCard": "{actor} points from {source}''s {sourceCard} to their own {targetCard}.",
-      "otherCard": "{actor} points from {source}''s {sourceCard} to {target}''s {targetCard}."
-    },
-    "gameStarted": {
-      "message": "The game has started."
-    },
-    "gameClosed": {
-      "message": "The game has been closed."
-    },
-    "replayStarted": {
-      "message": "You are watching a replay of game #{gameId}."
-    },
-    "playerConceded": {
-      "message": "{actor} has conceded the game."
-    },
-    "playerUnconceded": {
-      "message": "{actor} has unconceded the game."
-    },
-    "playerReady": {
-      "message": "{actor} is ready to start the game."
-    },
-    "playerUnready": {
-      "message": "{actor} is not ready to start the game any more."
-    },
-    "sideboardLocked": {
-      "message": "{actor} has locked their sideboard."
-    },
-    "sideboardUnlocked": {
-      "message": "{actor} has unlocked their sideboard."
-    },
-    "deckLoaded": {
-      "message": "{actor} has loaded a deck ({hash})."
-    },
-    "player": {
-      "unknown": "Unknown player",
-      "server": "The server",
-      "number": "Player {id}",
-      "testPlayer": "{name} [test player]"
-    },
-    "card": {
-      "unknown": "a card",
-      "one": "card",
-      "many": "cards"
-    },
-    "faceDown": " face down",
-    "zone": {
-      "play": "play",
-      "custom": "custom zone ''{zone}''",
-      "battlefield": {
-        "own": "their battlefield",
-        "other": "the battlefield",
-        "bare": "battlefield"
-      },
-      "hand": {
-        "own": "their hand",
-        "other": "the hand",
-        "bare": "hand"
-      },
-      "graveyard": {
-        "own": "their graveyard",
-        "other": "the graveyard",
-        "bare": "graveyard"
-      },
-      "exile": {
-        "own": "their exile",
-        "other": "the exile",
-        "bare": "exile"
-      },
-      "library": {
-        "own": "their library",
-        "other": "the library",
-        "bare": "library"
-      },
-      "sideboard": {
-        "own": "their sideboard",
-        "other": "the sideboard",
-        "bare": "sideboard"
-      },
-      "stack": {
-        "own": "their stack",
-        "other": "the stack",
-        "bare": "stack"
-      },
-      "command": {
-        "own": "their command zone",
-        "other": "the command zone",
-        "bare": "command zone"
-      }
-    },
-    "coin": {
-      "heads": "Heads (1)",
-      "tails": "Tails (2)"
-    },
-    "leaveReason": {
-      "1": "reason unknown",
-      "2": "kicked by game host or moderator",
-      "3": "player left the game",
-      "4": "player disconnected from server"
-    },
-    "source": {
-      "custom": " from custom zone ''{zone}''",
-      "battlefield": " from play",
-      "graveyard": " from their graveyard",
-      "exile": " from exile",
-      "hand": " from their hand",
-      "sideboard": " from sideboard",
-      "stack": " from the stack",
-      "command": " from the command zone",
-      "library": {
-        "top": {
-          "own": " from the top of their library",
-          "other": " from the top of {owner}''s library"
-        },
-        "bottom": {
-          "own": " from the bottom of their library",
-          "other": " from the bottom of {owner}''s library"
-        },
-        "any": {
-          "own": " from their library",
-          "other": " from {owner}''s library"
-        }
-      }
-    },
-    "sourceCard": {
-      "top": {
-        "own": "the top card of their library",
-        "other": "the top card of {owner}''s library"
-      },
-      "bottom": {
-        "own": "the bottom card of their library",
-        "other": "the bottom card of {owner}''s library"
-      }
-    },
-    "counter": {
-      "life": "Life",
-      "white": "White",
-      "blue": "Blue",
-      "black": "Black",
-      "red": "Red",
-      "green": "Green",
-      "colorless": "Colorless",
-      "other": "Other",
-      "unknown": "counter"
-    }
   },
   "ShortcutsTab": {
     "title": "Keyboard Shortcuts",
@@ -7602,88 +7742,6 @@
     "future": "Future",
     "prerelease": "Prerelease (sealed)"
   },
-  "CostWords": {
-    "self": "this card",
-    "that": "that {what}",
-    "one": "{article, select, an {an} other {a}} {what}",
-    "another": "another {what}",
-    "many": "{amount} {what}",
-    "all": "all {what}",
-    "anyNumber": "any number of {what}",
-    "oneOrMore": "one or more {what}",
-    "or": "{left} or {right}",
-    "youControl": "you control",
-    "opponentControls": "an opponent controls",
-    "untapped": "untapped",
-    "tapped": "tapped",
-    "card": "{plural, select, true {cards} other {card}}",
-    "topOfGraveyard": "the top {what} of your graveyard",
-    "lastDrawn": "the last card you drew this turn",
-    "sameColor": "{amount} cards that share a color",
-    "differentNames": "with different names",
-    "sameName": "with the same name",
-    "chosenType": "of the chosen type",
-    "exiledWith": "exiled with {card}",
-    "named": "named {name}",
-    "with": "with {what}",
-    "stat": "with {stat, select, cmc {mana value} power {power} toughness {toughness} totalCMC {total mana value} totalPower {total power} other {{stat}}} {value}{compare, select, GE { or greater} LE { or less} other {}}",
-    "sacrifice": "Sacrifice {what}",
-    "discard": "Discard {what}",
-    "discardHand": "Discard your hand",
-    "discardRandom": "Discard {what} at random",
-    "payLife": "Pay {amount} life",
-    "payLifeText": "Pay {what}",
-    "payEnergy": "Pay {amount} energy",
-    "payMana": "Pay {mana}",
-    "loyaltyAdd": "+{amount}",
-    "loyaltyRemove": "−{amount}",
-    "loyaltyZero": "0",
-    "removeCounter": "Remove {counters} from {what}",
-    "removeCounterAmong": "Remove {counters} from among {what}",
-    "addCounter": "Put {counters} on {what}",
-    "addCounterYou": "Get {counters}",
-    "counter": "{type, select, none {} other {{type} }}{plural, select, true {counters} other {counter}}",
-    "tapThing": "Tap {what}",
-    "untapThing": "Untap {what}",
-    "exile": "Exile {what}",
-    "exileFromGrave": "Exile {what} from your graveyard",
-    "exileFromSameGrave": "Exile {what} from a single graveyard",
-    "exileFromAnyGrave": "Exile {what} from a graveyard",
-    "exileFromHand": "Exile {what} from your hand",
-    "exileFromStack": "Exile {what} from the stack",
-    "exileFromTop": "Exile the top {plural, select, true {{amount} cards} other {card}} of your library",
-    "exileBoardOrGrave": "Exile {what} from the battlefield or your graveyard",
-    "exiledToGrave": "Put {what} from exile into {plural, select, true {their owners'' graveyards} other {its owner''s graveyard}}",
-    "return": "Return {what} to {plural, select, true {their owners'' hands} other {its owner''s hand}}",
-    "toLibrary": "Put {what} from {zone, select, hand {your hand} grave {your graveyard} sameGrave {a single graveyard} other {the battlefield}} on the {position, select, top {top} other {bottom}} of {plural, select, true {their owners'' libraries} other {its owner''s library}}",
-    "reveal": "Reveal {what}",
-    "revealFromHand": "Reveal {what} from your hand",
-    "revealHand": "Reveal your hand",
-    "revealFromExile": "Reveal {what} from exile",
-    "revealChosen": "Reveal the chosen {what}",
-    "revealOrChoose": "Reveal {what} from your hand or choose one you control",
-    "behold": "Behold {what}",
-    "beholdExile": "Behold {what} and exile it",
-    "choose": "Choose {what}",
-    "chooseCreatureType": "Choose a creature type",
-    "draw": "Draw {plural, select, true {{amount} cards} other {a card}}",
-    "drawPlayer": "{who, select, opponent {An opponent} other {That player}} draws {plural, select, true {{amount} cards} other {a card}}",
-    "mill": "Mill {plural, select, true {{amount} cards} other {a card}}",
-    "exert": "Exert {what}",
-    "waterbend": "Waterbend {mana}",
-    "blight": "Blight {amount}",
-    "collectEvidence": "Collect evidence {amount}",
-    "forage": "Forage",
-    "damageYou": "{card} deals {amount} damage to you",
-    "gainLife": "{who, select, opponent {An opponent} each {Another player} other {That player}} gains {amount} life",
-    "gainControl": "Gain control of {what}",
-    "unattach": "Unattach {what}",
-    "flipCoin": "Flip {plural, select, true {{amount} coins} other {a coin}}",
-    "rollDice": "Roll {plural, select, true {{amount} d{sides}} other {a d{sides}}}",
-    "addMana": "Add {mana}",
-    "unknown": "{kind} {what}",
-    "abilityText": "{cost}: {effect}"
-  },
   "GameInfo": {
     "restriction": {
       "password": "password",
@@ -7696,64 +7754,6 @@
       "withChat": "{count} (can chat)",
       "withHands": "{count} (can see hands)",
       "withChatAndHands": "{count} (can chat & see hands)"
-    }
-  },
-  "GamePhase": {
-    "unknown": "phase {phase}",
-    "untap": {
-      "short": "Untap",
-      "log": "untap step",
-      "title": "Untap step (double-click: untap all)"
-    },
-    "upkeep": {
-      "short": "Upkeep",
-      "log": "upkeep step",
-      "title": "Upkeep step"
-    },
-    "draw": {
-      "short": "Draw",
-      "log": "draw step",
-      "title": "Draw step (double-click: draw a card)"
-    },
-    "firstMain": {
-      "short": "Main 1",
-      "log": "first main phase",
-      "title": "First main phase"
-    },
-    "beginCombat": {
-      "short": "Start Combat",
-      "log": "beginning of combat",
-      "title": "Beginning of combat"
-    },
-    "declareAttackers": {
-      "short": "Attack",
-      "log": "declare attackers step",
-      "title": "Declare attackers"
-    },
-    "declareBlockers": {
-      "short": "Block",
-      "log": "declare blockers step",
-      "title": "Declare blockers"
-    },
-    "combatDamage": {
-      "short": "Damage",
-      "log": "combat damage step",
-      "title": "Combat damage"
-    },
-    "endCombat": {
-      "short": "End Combat",
-      "log": "end of combat",
-      "title": "End of combat"
-    },
-    "secondMain": {
-      "short": "Main 2",
-      "log": "second main phase",
-      "title": "Second main phase"
-    },
-    "endCleanup": {
-      "short": "End",
-      "log": "end step",
-      "title": "End step / cleanup"
     }
   }
 }

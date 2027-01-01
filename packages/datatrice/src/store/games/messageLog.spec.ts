@@ -1,7 +1,18 @@
 import { create } from '@bufbuild/protobuf';
 import { CardAttribute, Event_ChangeZonePropertiesSchema } from '@autotrice/sockatrice/generated';
 
+import * as messageLog from './messageLog';
+import { renderedFormatters } from './renderedLog.fixture';
 import {
+  makeArrow,
+  makeCard,
+  makeGameEntry,
+  makePlayerEntry,
+  makePlayerProperties,
+  makeZoneEntry,
+} from '../../testing/fixtures/games';
+
+const {
   classifyLogTone,
   diffPlayerProperties,
   formatActivePhaseSet,
@@ -54,15 +65,7 @@ import {
   formatZonePropertiesChanged,
   formatUndoDrawFailed,
   formatZoneShuffled,
-} from './messageLog';
-import {
-  makeArrow,
-  makeCard,
-  makeGameEntry,
-  makePlayerEntry,
-  makePlayerProperties,
-  makeZoneEntry,
-} from '../../testing/fixtures/games';
+} = renderedFormatters(messageLog);
 
 function gameWithTwoPlayers() {
   return makeGameEntry({
@@ -893,11 +896,8 @@ describe('classifyLogTone', () => {
     expect(classifyLogTone('Alice\'s turn.')).toBe('turn');
     expect(classifyLogTone('Bob\'s turn.')).toBe('turn');
   });
-  it('accepts a LogEntry input directly', () => {
-    expect(classifyLogTone({
-      text: 'Alice\'s turn.',
-      segments: [{ text: 'Alice', kind: 'player' }, { text: '\'s turn.', kind: 'plain' }],
-    })).toBe('turn');
+  it('classifies a descriptor by its kind', () => {
+    expect(classifyLogTone({ kind: 'activePlayerSet', params: { actor: { id: 1, name: 'Alice' } } })).toBe('turn');
   });
   it('lifecycle events → "system"', () => {
     expect(classifyLogTone('The game has started.')).toBe('system');

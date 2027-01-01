@@ -24,6 +24,7 @@ import {
   resolveHistoryFrom,
 } from './game.reducer.helpers';
 import { makeCard, makeGameEntry, makePlayerEntry, makePlayerProperties, makeZoneEntry } from '../../testing/fixtures/games';
+import { lineText } from './renderedLog.fixture';
 
 describe('pushEventMessage', () => {
   it('stamps the event and its game seconds with the given time, not the wall clock', () => {
@@ -36,7 +37,6 @@ describe('pushEventMessage', () => {
       expect(game.messages).toEqual([{
         playerId: 7,
         message: 'A recorded event.',
-        segments: undefined,
         timeReceived: 8_900,
         gameSeconds: 45,
         kind: 'event',
@@ -55,35 +55,29 @@ describe('pushEventMessage', () => {
     expect(game.messages).toHaveLength(0);
   });
 
-  it('no-ops when a LogEntry with empty text is passed', () => {
-    // `if (!text) return;` — accepts the LogEntry shape but bails
-    // when the pre-computed text ended up empty (only whitespace-
-    // stripped separator segments, or a format function that
-    // returned an empty template).
+  it('no-ops when a descriptor renders nothing', () => {
     const game = makeGameEntry({ messages: [] });
-    pushEventMessage(game, 1, { text: '', segments: [] }, 1234);
+    const nobody = { actor: { id: 1, name: 'Alice' }, target: null, lend: false, mode: 'top', zoneName: 'deck', count: 0 };
+    pushEventMessage(game, 1, { kind: 'cardsRevealed', params: nobody as never }, 1234);
+    pushEventMessage(game, 1, {
+      kind: 'cardAttrChanged', params: { actor: { id: 1, name: 'Alice' }, cardName: 'Bolt', attribute: 999 as never, value: '1' },
+    }, 1234);
     expect(game.messages).toHaveLength(0);
   });
 
-  it('appends a LogEntry with its segments preserved', () => {
+  it('stores only the descriptor of a structured event', () => {
     const game = makeGameEntry({ messages: [] });
-    pushEventMessage(game, 2, {
-      text: 'Alice plays Bolt.',
-      segments: [{ text: 'Alice', kind: 'player' }, { text: ' plays Bolt.', kind: 'plain' }],
-    }, 1234);
-    expect(game.messages).toHaveLength(1);
-    expect(game.messages[0].message).toBe('Alice plays Bolt.');
-    expect(game.messages[0].segments).toEqual([
-      { text: 'Alice', kind: 'player' },
-      { text: ' plays Bolt.', kind: 'plain' },
-    ]);
+    const descriptor = { kind: 'cardDestroyed', params: { actor: { id: 2, name: 'Alice' }, cardName: 'Bolt' } } as const;
+    pushEventMessage(game, 2, descriptor, 1234);
+    expect(game.messages).toEqual([{ playerId: 2, descriptor, timeReceived: 1234, gameSeconds: expect.any(Number), kind: 'event' }]);
+    expect(lineText(game.messages[0])).toBe('Alice destroys Bolt.');
   });
 
   it('appends an event message with playerId, kind and a timestamp', () => {
     const game = makeGameEntry({ messages: [] });
     pushEventMessage(game, 3, 'Alice plays Bolt.', 1234);
     expect(game.messages).toHaveLength(1);
-    expect(game.messages[0].message).toBe('Alice plays Bolt.');
+    expect(lineText(game.messages[0])).toBe('Alice plays Bolt.');
     expect(game.messages[0].playerId).toBe(3);
     expect(game.messages[0].kind).toBe('event');
     expect(typeof game.messages[0].timeReceived).toBe('number');
@@ -99,8 +93,8 @@ describe('pushEventMessage', () => {
     const game = makeGameEntry({ messages });
     pushEventMessage(game, 1, 'overflow', 1234);
     expect(game.messages).toHaveLength(MAX_GAME_MESSAGES);
-    expect(game.messages[MAX_GAME_MESSAGES - 1].message).toBe('overflow');
-    expect(game.messages[0].message).not.toBe('msg-0');
+    expect(lineText(game.messages[MAX_GAME_MESSAGES - 1])).toBe('overflow');
+    expect(lineText(game.messages[0])).not.toBe('msg-0');
   });
 });
 

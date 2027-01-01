@@ -3,7 +3,7 @@ import { matchPath, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Check, ClipboardCopy, ExternalLink } from 'lucide-react';
 
-import { games, server } from '@autotrice/data';
+import { formatLogDescriptor, games, server } from '@autotrice/data';
 import { useVersion } from '@app/hooks';
 import { debugLog, formatLogEntry } from '@app/services';
 import { useAppSelector } from '@app/store';
@@ -104,10 +104,12 @@ function OpenReportIssueDialog({
     if (!game) {
       return [];
     }
+    // Reports are read by maintainers, so the lines are in English whatever the app's language.
     return game.messages
-      .filter((m) => m.kind !== 'chat' && m.message.trim().length > 0)
-      .slice(-MAX_GAME_LOG_LINES)
-      .map((m) => m.message);
+      .filter((m) => m.kind !== 'chat')
+      .map((m) => (m.descriptor ? formatLogDescriptor(m.descriptor).text : m.message ?? ''))
+      .filter((line) => line.trim().length > 0)
+      .slice(-MAX_GAME_LOG_LINES);
   }, [game]);
 
   const debugLogLines = useMemo(

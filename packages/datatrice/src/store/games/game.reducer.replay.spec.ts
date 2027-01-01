@@ -27,6 +27,7 @@ import { gamesReducer } from './game.reducer';
 import { GamesState } from './game.interfaces';
 import { Selectors } from './game.selectors';
 import { makeCard, makeGameEntry, makePlayerEntry, makePlayerProperties, makeState, makeZoneEntry } from '../../testing/fixtures/games';
+import { lineText } from './renderedLog.fixture';
 
 registerGameListeners(listenerMiddleware);
 
@@ -73,7 +74,7 @@ describe('replay game lifecycle', () => {
     expect(game.players).toEqual({});
     expect(game.info.gameId).toBe(77);
     expect(game.info.spectatorsOmniscient).toBe(true);
-    expect(game.messages.map((m) => m.message)).toEqual(['You are watching a replay of game #77.']);
+    expect(game.messages.map((m) => lineText(m))).toEqual(['You are watching a replay of game #77.']);
   });
 
   it('replayGameLoaded on an existing replay resets it for a rewind without repeating the start notice', () => {
@@ -92,7 +93,7 @@ describe('replay game lifecycle', () => {
     const state = gamesReducer(withReplay(), Actions.gameClosed({ gameId: REPLAY_ID }));
 
     expect(state.games[REPLAY_ID]).toBeDefined();
-    expect(state.games[REPLAY_ID].messages.at(-1)?.message).toBe('The game has been closed.');
+    expect(lineText(state.games[REPLAY_ID].messages.at(-1))).toBe('The game has been closed.');
   });
 
   it('gameClosed still removes a server game', () => {
@@ -219,7 +220,7 @@ describe('replay games and incoming reveals', () => {
   it.each([false, true])('keeps reveal logging and zone seeding when skipRevealWindow=%s', (skipRevealWindow) => {
     const state = revealInto(true, { skipRevealWindow });
     const game = state.games[REPLAY_ID];
-    expect(game.messages.map(({ message }) => message)).toEqual(['Alice reveals their hand.']);
+    expect(game.messages.map(lineText)).toEqual(['Alice reveals their hand.']);
     const zone = game.players[playerId].zones.hand;
     expect(zone.byId).toEqual({ [cardId]: create(ServerInfo_CardSchema, { id: cardId, name: 'Island' }) });
     expect(zone.revealedCards).toEqual([create(ServerInfo_CardSchema, { id: firstPosition, name: 'Island' })]);

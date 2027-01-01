@@ -2,12 +2,14 @@ import i18next from 'i18next';
 import ICU from 'i18next-icu';
 import { CardAttribute } from '@autotrice/sockatrice/generated';
 import type { LogDescriptor } from '@autotrice/data';
-import logText from './formatLogDescriptor.i18n.json';
-import costText from '../../utils/costWords.i18n.json';
-import phaseText from '../../utils/phaseLabels.i18n.json';
+import logText from '../../../../datatrice/src/common/gameLog/formatLogDescriptor.i18n.json';
+import costText from '../../../../datatrice/src/common/gameLog/costWords.i18n.json';
+import phaseText from '../../../../datatrice/src/common/gameLog/phaseLabels.i18n.json';
 import { phaseLabel } from '@app/utils';
 import { formatLogDescriptor } from './formatLogDescriptor';
-import { translatedLog, p, n } from './logTranslation';
+import { logCaseDescriptors } from '../../../../datatrice/src/common/gameLog/logCases.fixture';
+import snapshot from '../../../../datatrice/src/common/gameLog/logCases.snapshot.json';
+import { translatedLog, p, n } from '@autotrice/data';
 
 const actor = { id: 1, name: 'Alice' };
 const other = { id: 2, name: 'Bob' };
@@ -264,5 +266,12 @@ describe('translated game-log descriptors', () => {
     const result = formatLogDescriptor({ kind: 'cardDestroyed', params: { actor: { id: 9 }, cardName: 'Bolt' } }, instance.t);
     expect(result.text).toBe('Joueur 9 détruit Bolt.');
     expect(result.segments.find(segment => segment.kind === 'card')).toEqual({ kind: 'card', text: 'Bolt' });
+  });
+});
+
+describe('pinned log output', () => {
+  it('formats every kind and branch exactly as pinned', async () => {
+    const { t } = await translator();
+    expect(logCaseDescriptors().map((descriptor) => formatLogDescriptor(descriptor, t))).toEqual(snapshot);
   });
 });

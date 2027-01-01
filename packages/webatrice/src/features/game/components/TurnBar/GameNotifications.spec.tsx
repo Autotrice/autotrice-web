@@ -1,6 +1,6 @@
 import { act, fireEvent, screen } from '@testing-library/react';
 
-import { games } from '@autotrice/data';
+import { games, formatLogDescriptor } from '@autotrice/data';
 import { Event_GameLogNotice_NoticeType } from '@autotrice/sockatrice/generated';
 
 import { renderWithProviders } from '../../../../__test-utils__';
@@ -155,7 +155,7 @@ describe('Game notification tiers', () => {
 
     expect(screen.queryByTestId('game-end-effect')).not.toBeInTheDocument();
     expect(games.Selectors.getMessages(store.getState(), 1).some(
-      (message) => message.message === 'Alice loses the game (from Door of Nothingness).',
+      (message) => formatLogDescriptor(message.descriptor!).text === 'Alice loses the game (from Door of Nothingness).',
     )).toBe(true);
   });
 

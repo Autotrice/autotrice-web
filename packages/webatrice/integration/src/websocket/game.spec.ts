@@ -1,6 +1,7 @@
 import { create } from '@bufbuild/protobuf';
 import { describe, expect, it } from 'vitest';
 
+import { formatLogDescriptor } from '@autotrice/data';
 import {
   Command_Concede_ext,
   Command_CreateGame_ext,
@@ -227,7 +228,8 @@ describe('game', () => {
 
     const game = store.getState().games.games[42];
     expect(game.reversed).toBe(true);
-    expect(game.messages.at(-1)).toMatchObject({ playerId: 2, message: 'bob reversed turn order, now it\'s reversed.' });
+    expect(game.messages.at(-1)).toMatchObject({ playerId: 2 });
+    expect(formatLogDescriptor(game.messages.at(-1)!.descriptor!).text).toBe('bob reversed turn order, now it\'s reversed.');
   });
 
   it('sends outbound Command_GameSay with correct gameId and message', () => {

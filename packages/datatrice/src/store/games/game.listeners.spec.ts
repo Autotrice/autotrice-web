@@ -34,6 +34,7 @@ import {
   makeState,
   makeZoneEntry,
 } from '../../testing/fixtures/games';
+import { lineText } from './renderedLog.fixture';
 
 function scriptedState(): GamesState {
   return makeState({
@@ -111,7 +112,7 @@ describe('game events apply in their own reducer', () => {
     }));
 
     expect(effects).toEqual([]);
-    expect(recording.games().games[1].messages.at(-1)?.message).toBe('Alice points from their Grizzly Bears to their a card.');
+    expect(lineText(recording.games().games[1].messages.at(-1))).toBe('Alice points from their Grizzly Bears to their a card.');
   });
 
   it('dispatches nothing for an arrow without info or for an unknown player', () => {
@@ -152,7 +153,7 @@ describe('game events apply in their own reducer', () => {
 
     expect(effects).toEqual([]);
     expect(recording.games().games[1].players[1].counters[1].count).toBe(17);
-    expect(recording.games().games[1].messages.at(-1)?.message).toBe('Alice sets counter Life to 17 (-3).');
+    expect(lineText(recording.games().games[1].messages.at(-1))).toBe('Alice sets counter Life to 17 (-3).');
   });
 
   it('ignores unrelated actions', () => {
