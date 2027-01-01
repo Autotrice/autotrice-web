@@ -1,9 +1,10 @@
 vi.mock('../../WebClient');
 
 import type { Mock } from 'vitest';
-import { create } from '@bufbuild/protobuf';
+import { create, isFieldSet } from '@bufbuild/protobuf';
 import { WebClient } from '../../WebClient';
 import {
+  Command_PayCostSchema,
   Command_PayCost_ext,
   Response_PayCostSchema,
   Response_PayCost_Status,
@@ -226,6 +227,17 @@ describe('payCost', () => {
     const results = payAndCapture({ cardId: 7 });
     getLastSendOpts().onSuccess(create(Response_PayCostSchema, { status: Response_PayCost_Status.FORCED, xPaid: 0 }));
     expect((results[0] as { plan: object }).plan).toHaveProperty('xPaid', 0);
+  });
+
+  it('sends castOption only when passed', () => {
+    payCost(gameId, { cardId: 7, castOption: 'alt:0' }, () => {});
+    payCost(gameId, { cardId: 7 }, () => {});
+    payCost(gameId, { cardId: 7, castOption: '' }, () => {});
+
+    expect(isFieldSet(send.mock.calls[0][2], Command_PayCostSchema.field.castOption)).toBe(true);
+    expect(send.mock.calls[0][2].castOption).toBe('alt:0');
+    expect(isFieldSet(send.mock.calls[1][2], Command_PayCostSchema.field.castOption)).toBe(false);
+    expect(isFieldSet(send.mock.calls[2][2], Command_PayCostSchema.field.castOption)).toBe(false);
   });
 
   it('reads cast_option back only when the server sent it', () => {

@@ -139,6 +139,8 @@ export interface PayCostParams {
   zone?: string;
   /** Active face name to price for split/adventure/MDFC cards during a zone preview. */
   activeFace?: string;
+  /** Cast option key from `Response_CardSupport.alt_costs[].option` (e.g. `normal`, `alt:0`, `kw:Flashback:0`). */
+  castOption?: string;
   /** Permanent card IDs the caster excluded from the server's auto-tap suggestion (preview only). */
   excludedSourceIds?: number[];
 }
@@ -232,7 +234,7 @@ export function payCost(
   params: PayCostParams,
   onResult: (result: PayCostResult) => void,
 ): void {
-  const { payment, sources, excludedSourceIds, force, zone, activeFace, ...rest } = params;
+  const { payment, sources, excludedSourceIds, force, zone, activeFace, castOption, ...rest } = params;
   WebClient.instance.protobuf.sendGameCommand(
     gameId,
     Command_PayCost_ext,
@@ -242,6 +244,7 @@ export function payCost(
       ...(force ? { force: true } : {}),
       ...(zone ? { zone } : {}),
       ...(activeFace ? { activeFace } : {}),
+      ...(castOption ? { castOption } : {}),
       ...(payment ? { payment: amounts(payment) } : {}),
       ...(excludedSourceIds?.length ? { excludedSourceIds: [...excludedSourceIds] } : {}),
       sources: (sources ?? []).map((s) => ({
