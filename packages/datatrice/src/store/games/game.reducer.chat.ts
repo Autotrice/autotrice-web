@@ -9,6 +9,7 @@ import {
   ServerInfo_CardSchema,
   ServerInfo_Zone_ZoneType,
 } from '@autotrice/sockatrice/generated';
+import type { GameLogNoticeDetails } from '@autotrice/sockatrice/types';
 import { cloneWith } from '../../common';
 import { GamesState } from './game.interfaces';
 import {
@@ -17,6 +18,7 @@ import {
   gameSecondsNow,
   invalidateCommanderReturns,
   pushEventMessage,
+  pushRefusal,
   upsertGameEndEffect,
   upsertLethalAlert,
 } from './game.reducer.helpers';
@@ -94,6 +96,13 @@ function noticeCardName(details: { cardId: number; cardName: string } | undefine
   return details && details.cardId >= 0 ? details.cardName : '';
 }
 
+const REFUSAL_NOTICE_TYPES: ReadonlySet<Event_GameLogNotice_NoticeType> = new Set([
+  Event_GameLogNotice_NoticeType.CAST_RESTRICTED,
+  Event_GameLogNotice_NoticeType.RESOLVE_REFUSED,
+  Event_GameLogNotice_NoticeType.UNDO_RESOLVE_FAILED,
+  Event_GameLogNotice_NoticeType.COMBAT_REFUSED,
+]);
+
 export const chatReducers = {
   gameSay: ((state, action) => {
     const { gameId, playerId, message, timeReceived } = action.payload;
@@ -170,6 +179,19 @@ export const chatReducers = {
       return;
     }
     const time = action.payload.timeReceived;
+    if (REFUSAL_NOTICE_TYPES.has(noticeType)) {
+      pushRefusal(game, {
+        noticeType,
+        playerId,
+        cardId: details?.cardId ?? -1,
+        // A cast refusal without a card id names no card, as its log line does.
+        cardName: noticeType === Event_GameLogNotice_NoticeType.CAST_RESTRICTED
+          ? noticeCardName(details)
+          : details?.cardName ?? '',
+        reason: details?.reason ?? '',
+        timeReceived: time,
+      });
+    }
     // The log names who resolved it. Everything else here stays with the event's player, the controller.
     const resolvedBy = details?.resolvedByPlayerId ?? playerId;
     switch (noticeType) {
@@ -542,13 +564,7 @@ export const chatReducers = {
     }
   }) as CaseReducer<GamesState, PayloadAction<{
     gameId: number; playerId: number; noticeType: Event_GameLogNotice_NoticeType;
-    details?: {
-      cardId: number; cardName: string; zoneName: string; value: number; reason: string;
-      remaining?: number;
-      limit?: number;
-      resolvedByPlayerId?: number;
-      revealedCards?: { id: number; name: string; providerId: string }[];
-    };
+    details?: GameLogNoticeDetails;
   } & EventTime>>),
 
   sagaSacrificeDismissed: ((state, action) => {

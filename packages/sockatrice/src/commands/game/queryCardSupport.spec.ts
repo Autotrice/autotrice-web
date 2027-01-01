@@ -107,6 +107,12 @@ describe('queryCardSupport', () => {
     ]);
   });
 
+  it('maps an alternative cost\'s option, kind and zone', () => {
+    const r = resp(Response_CardSupport_SupportStatus.PARTIAL);
+    Object.assign(r, { altCosts: [{ index: 0, option: 'alt:0', kind: 'flashback', zone: 'grave' }] });
+    expect(toCardSupport(r).altCosts).toEqual([expect.objectContaining({ option: 'alt:0', kind: 'flashback', zone: 'grave' })]);
+  });
+
   it('maps the tokens the card can make and drops entries without a script', () => {
     const r = create(Response_CardSupportSchema, {
       status: Response_CardSupport_SupportStatus.AUTOMATED,

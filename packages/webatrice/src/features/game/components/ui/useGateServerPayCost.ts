@@ -7,7 +7,7 @@ import type { useManaCommands } from './GameBoardCell/useManaCommands';
 import { kickerParams, type KickerChoice } from './PlayerBoard/kickerOptions';
 import { planHasX } from './PlayerBoard/usePayCost';
 import { autoTapStepsToSources, useServerPayCostSession } from './PlayerBoard/useServerPayCostSession';
-import { findCastRestriction, lastMessage } from './castRestrictionWatcher';
+import { findCastRestriction, refusalMark } from './castRestrictionWatcher';
 import type { CastRefusal, ServerPayCostOffer } from './manaCastGate.types';
 
 export interface UseGateServerPayCostArgs {
@@ -110,7 +110,7 @@ export function useGateServerPayCost({
       const { playerId, cardId, cardName, kickerChoice, startZone, commanderTaxBefore } = serverPayCost;
       const x = serverPayCost.x ?? null;
       const sendX = serverPayCost.hasX === true && x !== null;
-      const lastMessageBefore = gameId != null ? lastMessage(store.getState(), gameId) : undefined;
+      const refusalsBefore = gameId != null ? refusalMark(store.getState(), gameId) : 0;
       invalidatePreview();
       serverPayInFlightRef.current = true;
       manaCommands.payCost(
@@ -134,7 +134,7 @@ export function useGateServerPayCost({
               store.getState(),
               gameId,
               { casterId: playerId, cardName, cardIds: [cardId] },
-              lastMessageBefore,
+              refusalsBefore,
               claimedNoticesRef.current,
             );
             if (why != null) {

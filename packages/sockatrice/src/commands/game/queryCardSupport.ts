@@ -55,6 +55,12 @@ export interface CardAltCost {
   /** The server can charge it; otherwise `reason` says why and it stays manual. */
   automated: boolean;
   reason: string;
+  /** What Command_PayCost takes to choose this cost. Absent from an older server, as are `kind` and `zone`. */
+  option?: string;
+  /** The kind of alternative cost, as the server names it. */
+  kind?: string;
+  /** The zone the spell is cast from with this cost. */
+  zone?: string;
 }
 
 /** One activated ability the server lists; `index` is what Command_ActivateAbility takes. */
@@ -95,27 +101,27 @@ export function toCardSupport(resp: Response_CardSupport): CardSupport {
     reasons: [...resp.reasons],
     summary: resp.summary ?? '',
     faceNames: [...resp.faceNames],
-    abilities: resp.abilities.map((a) => {
-      // zone / ability_key are newer fields: an older pinned proto or server omits them.
-      const zoned = a as { zone?: string; abilityKey?: string };
-      return {
-        index: a.abilityIndex ?? 0,
-        text: a.text ?? '',
-        cost: a.cost ?? '',
-        isManaAbility: a.isManaAbility ?? false,
-        isCycling: a.isCycling ?? false,
-        zone: zoned.zone || 'table',
-        abilityKey: zoned.abilityKey ?? '',
-        automated: a.automated ?? false,
-        reason: a.reason ?? '',
-      };
-    }),
+    abilities: resp.abilities.map((a) => ({
+      index: a.abilityIndex ?? 0,
+      text: a.text ?? '',
+      cost: a.cost ?? '',
+      isManaAbility: a.isManaAbility ?? false,
+      isCycling: a.isCycling ?? false,
+      // Empty from an older server.
+      zone: a.zone || 'table',
+      abilityKey: a.abilityKey ?? '',
+      automated: a.automated ?? false,
+      reason: a.reason ?? '',
+    })),
     altCosts: (resp.altCosts ?? []).map((a) => ({
       index: a.index ?? 0,
       text: a.text ?? '',
       cost: a.cost ?? '',
       automated: a.automated ?? false,
       reason: a.reason ?? '',
+      ...(a.option ? { option: a.option } : {}),
+      ...(a.kind ? { kind: a.kind } : {}),
+      ...(a.zone ? { zone: a.zone } : {}),
     })),
     tokens: (resp.tokens ?? [])
       .filter((tok) => !!tok.script)

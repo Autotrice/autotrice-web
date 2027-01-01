@@ -37,7 +37,7 @@ import {
 import { planHasX } from './PlayerBoard/usePayCost';
 import { seatCardMetaFromLookup, type SeatCardMeta } from './PlayerBoard/useSeatCardMetadata';
 import { autoTapStepsToSources } from './PlayerBoard/useServerPayCostSession';
-import { findCastRestriction, findMovedStackCardId, lastMessage } from './castRestrictionWatcher';
+import { findCastRestriction, findMovedStackCardId, refusalMark } from './castRestrictionWatcher';
 import {
   buildFacePlay,
   castsAsSpell,
@@ -170,7 +170,7 @@ export function usePreCastGate({
 
       const stackBefore = games.Selectors.getZone(store.getState(), gameId, playerId, ZoneName.STACK);
       const existingStackIds = new Set<number>(stackBefore?.order ?? []);
-      const lastMessageBefore = lastMessage(store.getState(), gameId);
+      const refusalsBefore = refusalMark(store.getState(), gameId);
       const commanderTaxBefore = commanderTaxOf(playerId, cardName);
 
       commit({
@@ -188,7 +188,7 @@ export function usePreCastGate({
             store.getState(),
             gameId,
             { casterId: playerId, cardName, cardIds: [stackCardId, cardId] },
-            lastMessageBefore,
+            refusalsBefore,
             claimedNoticesRef.current,
           );
           const refuse = (reason: string) => offerCastRefusal({

@@ -73,6 +73,16 @@ describe('tapForMana', () => {
     expect(results).toEqual([{ status: 'needsChoice', abilityIndex: 0, options: ['W', 'U'], amount: 1 }]);
   });
 
+  it('reports the card id, 0 included, when the server sends one', () => {
+    const results = tapAndCapture({ cardId: 3 });
+    getLastSendOpts().onSuccess(create(Response_TapForManaSchema, { amount: 1, cardId: 0 }));
+    getLastSendOpts().onSuccess(create(Response_TapForManaSchema, { needsChoice: true, options: ['W'], cardId: 3 }));
+    expect(results).toEqual([
+      expect.objectContaining({ status: 'done', cardId: 0 }),
+      expect.objectContaining({ status: 'needsChoice', cardId: 3 }),
+    ]);
+  });
+
   it('includes per-option detailedOptions with secondary effects when provided by the server', () => {
     const results = tapAndCapture({ cardId: 3, abilityIndex: -1 });
     getLastSendOpts().onSuccess(create(Response_TapForManaSchema, {

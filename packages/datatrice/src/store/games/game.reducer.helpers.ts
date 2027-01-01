@@ -228,6 +228,14 @@ export function reconcileHandSizeAlert(game: Enriched.GameEntry, playerId: numbe
  * Push a game event onto the log. The `formatX(...)` helpers hand over a descriptor, which readers
  * render with `formatLogDescriptor`; a plain string is for ad-hoc system messages.
  */
+export const MAX_GAME_REFUSALS = 20;
+
+export function pushRefusal(game: Enriched.GameEntry, refusal: Omit<Enriched.RefusalEntry, 'seq'>): void {
+  const seq = (game.refusalSeq ?? 0) + 1;
+  game.refusalSeq = seq;
+  game.refusals = [...(game.refusals ?? []), { ...refusal, seq }].slice(-MAX_GAME_REFUSALS);
+}
+
 export function pushEventMessage(
   game: Enriched.GameEntry,
   playerId: number,

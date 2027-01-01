@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { useStore } from 'react-redux';
 import { games } from '@autotrice/data';
-import { Response_ResponseCode } from '@autotrice/sockatrice/generated';
+import { Event_GameLogNotice_NoticeType, Response_ResponseCode } from '@autotrice/sockatrice/generated';
 import type { RootState } from '@app/store';
 
 import type { UndoHistoryCommands } from '../ui/GameBoardCell/useUndoHistoryCommands';
@@ -27,17 +27,14 @@ export function useUndoToPoint(gameId: number | undefined, commands: UndoHistory
     if (gameId == null || commands == null) {
       return;
     }
-    const startedAt = Date.now();
     const startState = store.getState();
     const localPlayerId = games.Selectors.getGame(startState, gameId)?.localPlayerId;
     // Frozen at send time: records that arrive during the round trip are neither in the total nor counted as undone.
     const targetIds = games.Selectors.getResolveHistory(startState, gameId)
       .filter((entry) => entry.id >= toRecordId).map((entry) => entry.id);
     const total = targetIds.length;
-    // The log is bounded and may be trimmed or replaced during the round trip: keep the tail message itself so
-    // only notices appended after the send are attributed to this request (a late stale notice is not ours).
-    const messagesAtSend = games.Selectors.getMessages(startState, gameId);
-    const messageAnchor = messagesAtSend[messagesAtSend.length - 1];
+    // Only refusals added after the send are attributed to this request (a late stale notice is not ours).
+    const refusalsBefore = games.Selectors.getRefusalSeq(startState, gameId);
     setResult(null);
 
     const settle = (code?: number) => {
@@ -58,22 +55,17 @@ export function useUndoToPoint(gameId: number | undefined, commands: UndoHistory
         setResult(null);
         return;
       }
-      const messages = games.Selectors.getMessages(state, gameId);
-      const anchorAt = messageAnchor === undefined ? -1 : messages.indexOf(messageAnchor);
-      // Once the anchor is trimmed away, the send time is the only way left to tell old notices from new ones.
-      const afterSend = anchorAt >= 0
-        ? messages.slice(anchorAt + 1)
-        : messages.filter((message) => message.timeReceived >= startedAt);
-      const blocking = [...afterSend]
+      const blocking = [...games.Selectors.getRefusalsSince(state, gameId, refusalsBefore)]
         .reverse()
-        .find((message) => message.descriptor?.kind === 'undoResolveFailed' && message.playerId === localPlayerId);
-      if (blocking?.descriptor?.kind === 'undoResolveFailed' && undone < total) {
+        .find((refusal) => refusal.noticeType === Event_GameLogNotice_NoticeType.UNDO_RESOLVE_FAILED
+          && refusal.playerId === localPlayerId);
+      if (blocking && undone < total) {
         setResult({
           status: 'partial',
           undone,
           total,
-          blockedBy: blocking.descriptor.params.cardName,
-          reason: blocking.descriptor.params.reason,
+          blockedBy: blocking.cardName,
+          reason: blocking.reason,
         });
       } else if (code !== undefined || undone < total) {
         setResult({ status: 'failed', undone, total });

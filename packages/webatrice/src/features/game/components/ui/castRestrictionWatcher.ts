@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useStore } from 'react-redux';
 import { games } from '@autotrice/data';
 import { ZoneName, isBuiltinZone } from '@autotrice/sockatrice';
-import type { MoveCardParams } from '@autotrice/sockatrice/generated';
+import { Event_GameLogNotice_NoticeType, type MoveCardParams } from '@autotrice/sockatrice/generated';
 import { useMountedRef } from '@app/hooks';
 import type { RootState } from '@app/store';
 import type { useManaCommands } from './GameBoardCell/useManaCommands';
@@ -11,7 +11,7 @@ import { readCounterSnapshot } from './manaCastGate.helpers';
 import type { CastRefusal, FacePlay, GateCommitFn } from './manaCastGate.types';
 
 /**
- * The reason of the newest CAST_RESTRICTED notice about this cast that came in after @p since (the last log line
+ * The reason of the newest CAST_RESTRICTED notice about this cast that came in after @p since (the refusal seq from
  * before the cast), or null when none did. The server posts it under the caster's id (the player whose stack the spell
  * is on, whoever owns the zone it came from) when the move to the stack breaks a CantBeCast static, and when it refuses
  * the automated payment for a cast restriction or for timing; always before the command's answer, so the answer's
@@ -23,24 +23,20 @@ export function findCastRestriction(
   state: RootState,
   gameId: number,
   cast: { casterId: number; cardName: string; cardIds: readonly number[] },
-  since: unknown,
+  since: number,
   claimed?: WeakSet<object>,
 ): string | null {
-  const messages = games.Selectors.getMessages(state, gameId);
+  const refusals = games.Selectors.getRefusalsSince(state, gameId, since);
   let newest: string | null = null;
-  for (let i = messages.length - 1; i >= 0; i--) {
-    const message = messages[i];
-    if (message === since) {
-      break;
-    }
-    const descriptor = message.descriptor;
-    if (message.playerId !== cast.casterId || descriptor?.kind !== 'castRestricted') {
+  for (let i = refusals.length - 1; i >= 0; i--) {
+    const refusal = refusals[i];
+    const { noticeType, playerId, cardId, cardName, reason } = refusal;
+    if (playerId !== cast.casterId || noticeType !== Event_GameLogNotice_NoticeType.CAST_RESTRICTED) {
       continue;
     }
-    const { cardId, cardName, reason } = descriptor.params;
-    const matches = cardId != null && cardId >= 0 ? cast.cardIds.includes(cardId) : cardName === cast.cardName;
+    const matches = cardId >= 0 ? cast.cardIds.includes(cardId) : cardName === cast.cardName;
     if (matches) {
-      claimed?.add(message);
+      claimed?.add(refusal);
       newest ??= reason;
       if (!claimed) {
         break;
@@ -57,10 +53,9 @@ export function findCastRestriction(
  */
 export const CAST_REFUSAL_FALLBACK_MS = 500;
 
-/** The last log line now: a later CAST_RESTRICTED notice is about what is sent next. */
-export function lastMessage(state: RootState, gameId: number): unknown {
-  const messages = games.Selectors.getMessages(state, gameId);
-  return messages[messages.length - 1];
+/** The newest refusal's seq now: a later CAST_RESTRICTED notice is about what is sent next. */
+export function refusalMark(state: RootState, gameId: number): number {
+  return games.Selectors.getRefusalSeq(state, gameId);
 }
 
 export function findMovedStackCardId(
@@ -195,30 +190,25 @@ export function useCastRefusalWatcher({
   }, []);
 
   // Fallback (autotrice#2106): a CAST_RESTRICTED notice about the local player's own cast that no watched cast claimed
-  // (the cast went around the gate) still opens the refusal panel instead of leaving only a log line. Notices already
-  // in the log when this starts are history and stay there.
+  // (the cast went around the gate) still opens the refusal panel instead of leaving only a log line. Refusals that
+  // came in before this starts are history.
   useEffect(() => {
     if (gameId == null || readOnly) {
       return undefined;
     }
-    const seen = new WeakSet<object>();
-    let lastMessages = games.Selectors.getMessages(store.getState(), gameId);
-    for (const message of lastMessages) {
-      seen.add(message);
-    }
+    let lastSeq = games.Selectors.getRefusalSeq(store.getState(), gameId);
     const timers = new Set<ReturnType<typeof setTimeout>>();
-    const offerUnclaimed = (message: (typeof lastMessages)[number]) => {
-      const descriptor = message.descriptor;
-      if (!mountedRef.current || claimedNoticesRef.current.has(message) || descriptor?.kind !== 'castRestricted') {
+    const offerUnclaimed = (refusal: ReturnType<typeof games.Selectors.getRefusalsSince>[number]) => {
+      if (!mountedRef.current || claimedNoticesRef.current.has(refusal)) {
         return;
       }
       const state = store.getState();
       const playerId = games.Selectors.getLocalPlayerId(state, gameId);
-      if (playerId == null || message.playerId !== playerId) {
+      if (playerId == null || refusal.playerId !== playerId) {
         return;
       }
-      const { cardId, cardName, reason } = descriptor.params;
-      const hasCardId = cardId != null && cardId >= 0;
+      const { cardId, cardName, reason } = refusal;
+      const hasCardId = cardId >= 0;
       if (hasCardId) {
         // Only a spell still on the caster's stack; a face-down cast is never refused over a notice.
         const card = games.Selectors.getZone(state, gameId, playerId, ZoneName.STACK)?.byId[cardId];
@@ -229,20 +219,20 @@ export function useCastRefusalWatcher({
       offerCastRefusal({ playerId, stackCardId: hasCardId ? cardId : -1, cardName, reason, unwatched: true });
     };
     const unsubscribe = store.subscribe(() => {
-      const messages = games.Selectors.getMessages(store.getState(), gameId);
-      if (messages === lastMessages) {
+      const seq = games.Selectors.getRefusalSeq(store.getState(), gameId);
+      if (seq === lastSeq) {
         return;
       }
-      lastMessages = messages;
-      for (let i = messages.length - 1; i >= 0 && !seen.has(messages[i]); i--) {
-        const message = messages[i];
-        seen.add(message);
-        if (message.descriptor?.kind !== 'castRestricted') {
+      // A lower seq means the game entry was replaced, and its refusals start over.
+      const since = seq < lastSeq ? 0 : lastSeq;
+      lastSeq = seq;
+      for (const refusal of games.Selectors.getRefusalsSince(store.getState(), gameId, since)) {
+        if (refusal.noticeType !== Event_GameLogNotice_NoticeType.CAST_RESTRICTED) {
           continue;
         }
         const timer = setTimeout(() => {
           timers.delete(timer);
-          offerUnclaimed(message);
+          offerUnclaimed(refusal);
         }, CAST_REFUSAL_FALLBACK_MS);
         timers.add(timer);
       }
@@ -274,7 +264,7 @@ export function useCastRefusalWatcher({
       }
       const stackBefore = games.Selectors.getZone(store.getState(), gameId, playerId, ZoneName.STACK);
       const existingStackIds = new Set<number>(stackBefore?.order ?? []);
-      const lastMessageBefore = lastMessage(store.getState(), gameId);
+      const refusalsBefore = refusalMark(store.getState(), gameId);
       const commanderTaxBefore = commanderTaxOf(playerId, cardName);
       commit({
         onSuccess: () => {
@@ -290,7 +280,7 @@ export function useCastRefusalWatcher({
             store.getState(),
             gameId,
             { casterId: playerId, cardName, cardIds: [stackCardId, cardId] },
-            lastMessageBefore,
+            refusalsBefore,
             claimedNoticesRef.current,
           );
           if (why != null) {

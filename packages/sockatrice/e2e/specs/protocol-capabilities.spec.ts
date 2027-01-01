@@ -25,7 +25,7 @@ async function registerAndLogin(): Promise<void> {
 function reportedServerVersion(): string {
   const calls = (WebClient.instance.response.session.updateInfo as unknown as Mock).mock.calls;
   expect(calls.length).toBeGreaterThan(0);
-  return calls[calls.length - 1][1] as string;
+  return (calls[calls.length - 1][0] as WebsocketTypes.ServerInfoUpdate).version;
 }
 
 function speaks31(version: string): boolean {

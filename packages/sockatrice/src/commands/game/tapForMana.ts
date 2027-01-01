@@ -1,9 +1,10 @@
-import { create, getExtension, hasExtension } from '@bufbuild/protobuf';
+import { create, getExtension, hasExtension, isFieldSet } from '@bufbuild/protobuf';
 import {
   Command_TapForMana_ext,
   Command_TapForManaSchema,
   Response_ResponseCode,
   Response_TapForMana_ext,
+  Response_TapForManaSchema,
   type Response,
   type Response_TapForMana,
   type TapForManaParams,
@@ -35,12 +36,14 @@ export interface TapForManaOption {
  * - `refused`: the server understood but refused (already tapped, bad choice, ...); its notice says why.
  */
 export type TapForManaResult =
-  | { status: 'done'; amount: number; restrictionNotTracked: boolean }
+  | { status: 'done'; amount: number; restrictionNotTracked: boolean; cardId?: number }
   | {
     status: 'needsChoice';
     abilityIndex: number;
     /** Key of the granted mana ability to resend; absent for a printed one. */
     abilityKey?: string;
+    /** The card the answer is about; absent when the server did not say. */
+    cardId?: number;
     options: string[];
     amount: number;
     detailedOptions?: TapForManaOption[];
@@ -94,6 +97,7 @@ export function tapForMana(
     {
       responseExt: Response_TapForMana_ext,
       onSuccess: (resp) => {
+        const card = isFieldSet(resp, Response_TapForManaSchema.field.cardId) ? { cardId: resp.cardId } : {};
         if (resp.needsChoice) {
           const detailedOptions: TapForManaOption[] | undefined = resp.detailedOptions?.length
             ? resp.detailedOptions.map((opt) => ({
@@ -113,6 +117,7 @@ export function tapForMana(
             status: 'needsChoice',
             abilityIndex: resp.abilityIndex ?? params.abilityIndex ?? 0,
             ...(abilityKey ? { abilityKey } : {}),
+            ...card,
             options: [...resp.options],
             amount: resp.amount ?? 1,
             ...(detailedOptions ? { detailedOptions } : {}),
@@ -121,7 +126,12 @@ export function tapForMana(
           });
           return;
         }
-        onResult({ status: 'done', amount: resp.amount ?? 0, restrictionNotTracked: resp.restrictionNotTracked ?? false });
+        onResult({
+          status: 'done',
+          amount: resp.amount ?? 0,
+          restrictionNotTracked: resp.restrictionNotTracked ?? false,
+          ...card,
+        });
       },
       onError: (responseCode, raw, failure) => {
         const reason = responseOf(raw)?.reason ?? '';

@@ -1,6 +1,7 @@
 import type {
   Event_RoomSay,
   Event_RoomChannelSay,
+  Event_GameLogNotice_NoticeType,
   Event_DraftStarted,
   Event_DraftState,
   ServerInfo_Arrow,
@@ -137,6 +138,12 @@ export interface GameEntry {
   // Automated card effects: stack objects the server refused to resolve (RESOLVE_REFUSED), by card id. An entry is
   // dropped when that card resolves; the UI offers a manual "Handled" for the ones still on the stack.
   resolveRefusals?: { [cardId: number]: ResolveRefusal };
+  // Automated card effects: the latest refusal notices (newest last, at most MAX_GAME_REFUSALS), for the UI that
+  // reacts to one; the log lines in `messages` are for reading only. Absent until the server refuses something.
+  refusals?: RefusalEntry[];
+  // The seq of the newest entry ever added to `refusals`. Remember it before sending a command to tell which
+  // refusals answer it.
+  refusalSeq?: number;
   // Automated card effects: the server prompt a card resolve is waiting on (full for the responder,
   // options-stripped for everyone else). Absent when nothing is pending.
   serverPrompt?: ServerPromptState;
@@ -313,6 +320,18 @@ export interface PartialResolveReminder {
 export interface ResolveRefusal {
   cardName: string;
   reason: string;
+}
+
+export interface RefusalEntry {
+  seq: number;
+  /** The Event_GameLogNotice notice type that refused: CAST_RESTRICTED, RESOLVE_REFUSED, UNDO_RESOLVE_FAILED or COMBAT_REFUSED. */
+  noticeType: Event_GameLogNotice_NoticeType;
+  playerId: number;
+  /** -1 when the notice names no card. */
+  cardId: number;
+  cardName: string;
+  reason: string;
+  timeReceived: number;
 }
 
 export interface CombatRefusal {

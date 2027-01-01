@@ -200,7 +200,11 @@ describe('integration: server selectors', () => {
   it('reflects advertised server info and the server icon lifecycle', () => {
     const store = createStore();
     const response = attachResponseHandlers(store);
-    response.session.updateInfo('Srv', '2.9', true, true, true, true, 'abc', true, 'https://packs.example');
+    response.session.updateInfo({
+      name: 'Srv', version: '2.9', supportsPasswordHash: true, supportsCardEffectAutomation: true,
+      supportsProxyArt: true, supportsServerIcon: true, serverIconHash: 'abc',
+      supportsPlaymatArt: true, artPacksUrl: 'https://packs.example',
+    });
     let state = store.getState();
     expect(server.Selectors.getSupportsCardEffectAutomation(state)).toBe(true);
     expect(server.Selectors.getSupportsProxyArt(state)).toBe(true);
@@ -211,9 +215,15 @@ describe('integration: server selectors', () => {
 
     response.session.serverIcon!({ hash: 'abc', image: new Uint8Array([1, 2, 3]) });
     expect(server.Selectors.getServerIcon(store.getState())).toEqual({ hash: 'abc', dataUrl: 'data:image/png;base64,AQID' });
-    response.session.updateInfo('Srv', '2.9', true, true, true, true, 'abc');
+    response.session.updateInfo({
+      name: 'Srv', version: '2.9', supportsPasswordHash: true, supportsCardEffectAutomation: true,
+      supportsProxyArt: true, supportsServerIcon: true, serverIconHash: 'abc',
+    });
     expect(server.Selectors.getServerIcon(store.getState())).toEqual({ hash: 'abc', dataUrl: 'data:image/png;base64,AQID' });
-    response.session.updateInfo('Srv', '2.9', true, true, true, true, 'def');
+    response.session.updateInfo({
+      name: 'Srv', version: '2.9', supportsPasswordHash: true, supportsCardEffectAutomation: true,
+      supportsProxyArt: true, supportsServerIcon: true, serverIconHash: 'def',
+    });
     expect(server.Selectors.getServerIcon(store.getState())).toBeNull();
 
     response.session.serverIcon!({ hash: 'def', url: 'https://icon.example/def.png' });

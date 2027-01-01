@@ -2,36 +2,11 @@ import { create, fromBinary, hasExtension, getExtension, setExtension, toBinary 
 import type { GenExtension } from '@bufbuild/protobuf/codegenv2';
 
 import {
-  Command_AcceptDraw_ext,
-  Command_AddTestPlayer_ext,
-  Command_ChangeZoneProperties_ext,
-  Command_Concede_ext,
-  Command_DeckSelect_ext,
-  Command_DumpZone_ext,
-  Command_GameSay_ext,
   Command_Judge_ext,
   Command_JudgeSchema,
-  Command_KickFromGame_ext,
-  Command_LeaveGame_ext,
-  Command_MoveCard_ext,
-  Command_OfferDraw_ext,
-  Command_ProposeShortcut_ext,
-  Command_ReadyStart_ext,
-  Command_RemoveTestPlayer_ext,
-  Command_RevealCards_ext,
-  Command_RevealRandomCards_ext,
-  Command_RewindVote_ext,
-  Command_SetCardPrinting_ext,
-  Command_SetFreeformBattlefield_ext,
-  Command_SetPhaseStops_ext,
-  Command_SetPlayerOrder_ext,
-  Command_SetPlaymat_ext,
-  Command_SetSideboardLock_ext,
-  Command_SetSideboardPlan_ext,
-  Command_StopShortcut_ext,
-  Command_Unconcede_ext,
   CommandContainerSchema,
   GameCommandSchema,
+  GameEventSchema,
   SessionCommandSchema,
   RoomCommandSchema,
   ModeratorCommandSchema,
@@ -42,6 +17,7 @@ import {
   type Response,
   type CommandContainer,
   type GameCommand,
+  type GameEvent,
   type SessionCommand,
   type RoomCommand,
   type ModeratorCommand,
@@ -52,7 +28,7 @@ import {
   type SessionEvent,
   type RoomEvent,
 } from '../generated';
-import { ZoneName } from '../zoneNames';
+import * as Generated from '../generated';
 
 import type { GameExtensionRegistry } from '../events/game';
 import type { RoomExtensionRegistry } from '../events/room';
@@ -61,6 +37,7 @@ import type { GameEventMeta, ReplayEventOptions } from '../types/WebSocketConfig
 import type { LatencyStats } from '../types/LatencyStats';
 import { CommandFailure, type CommandOptions, handleFailure, handleResponse } from './command-options';
 import { LatencyTracker } from './LatencyTracker';
+import { OWN_SEAT, TurnControlPolicy } from './turnControlPolicy';
 
 export interface SocketTransport {
   send(data: Uint8Array): void;
@@ -92,57 +69,17 @@ function setOrDelete(map: Map<number, number>, key: number, value: number | unde
   }
 }
 
-// Game commands the server only takes from the sender's own seat (Autotrice/autotrice#2325): a container carrying
-// one of them must not name a test player in acting_player_id, or the server refuses the whole container.
-const OWN_SEAT_ONLY_COMMANDS: ReadonlySet<GenExtension<GameCommand, unknown>> = new Set<GenExtension<GameCommand, unknown>>([
-  Command_LeaveGame_ext,
-  Command_KickFromGame_ext,
-  Command_Judge_ext,
-  Command_AddTestPlayer_ext,
-  Command_RemoveTestPlayer_ext,
-] as GenExtension<GameCommand, unknown>[]);
-
-// Turn control (CR 722): while acting as the player whose turn the own seat controls, these stay the user's own
-// choices and are sent from the own seat (so are the OWN_SEAT_ONLY_COMMANDS)...
-const OWN_CHOICES_WHILE_CONTROLLING: ReadonlySet<GenExtension<GameCommand, unknown>> = new Set([
-  Command_GameSay_ext,
-  Command_Concede_ext,
-  Command_Unconcede_ext,
-] as GenExtension<GameCommand, unknown>[]);
-
-// ...and these are not sent at all: the server refuses them for a controlled player, and sending them from the own
-// seat instead would apply them to the wrong one.
-const REFUSED_WHILE_CONTROLLING: ReadonlySet<GenExtension<GameCommand, unknown>> = new Set([
-  Command_DumpZone_ext,
-  Command_OfferDraw_ext,
-  Command_AcceptDraw_ext,
-  Command_RewindVote_ext,
-  Command_ProposeShortcut_ext,
-  Command_StopShortcut_ext,
-  Command_SetPhaseStops_ext,
-  Command_SetPlaymat_ext,
-  Command_SetFreeformBattlefield_ext,
-  Command_SetCardPrinting_ext,
-  Command_SetSideboardPlan_ext,
-  Command_SetSideboardLock_ext,
-  Command_DeckSelect_ext,
-  Command_ReadyStart_ext,
-  Command_SetPlayerOrder_ext,
-] as GenExtension<GameCommand, unknown>[]);
-
-// Zone commands the server refuses for a controlled player when they name the sideboard (CR 722.5).
-const ZONE_NAMES: ReadonlyArray<[GenExtension<GameCommand, unknown>, (value: Record<string, unknown>) => unknown[]]> = [
-  [Command_RevealCards_ext as GenExtension<GameCommand, unknown>, (value) => [value.zoneName]],
-  [Command_RevealRandomCards_ext as GenExtension<GameCommand, unknown>, (value) => [value.zoneName]],
-  [Command_MoveCard_ext as GenExtension<GameCommand, unknown>, (value) => [value.startZone, value.targetZone]],
-  [Command_ChangeZoneProperties_ext as GenExtension<GameCommand, unknown>, (value) => [value.zoneName]],
-];
-
-function refusedWhileControlling({ ext, value }: GameCommandEntry): boolean {
-  const command = ext as GenExtension<GameCommand, unknown>;
-  return REFUSED_WHILE_CONTROLLING.has(command)
-    || ZONE_NAMES.some(([zoneCommand, names]) =>
-      zoneCommand === command && names(value as Record<string, unknown>).includes(ZoneName.SIDEBOARD));
+// GameEvent's payload is one extension, kept by field number: name it from the generated ones, else by number.
+function gameEventTypeName(event: GameEvent): string {
+  const fieldNumber = event.$unknown?.[0]?.no;
+  if (fieldNumber === undefined) {
+    return 'GameEvent without an extension';
+  }
+  const extension = Object.values(Generated as Record<string, unknown>)
+    .map((value) => value as { kind?: string; number?: number; typeName?: string; extendee?: { typeName: string } })
+    .find((value) => value.kind === 'extension' && value.number === fieldNumber
+      && value.extendee?.typeName === GameEventSchema.typeName);
+  return extension?.typeName ?? `GameEvent extension ${fieldNumber}`;
 }
 
 export const LATENCY_STATS_INTERVAL_MS = 1000;
@@ -164,16 +101,20 @@ export class ProtobufService {
   // Admin test players (Autotrice/autotrice#2325): the seat each game's commands act as, when it is not the
   // sender's own. Absent: the sender's own seat.
   private actingPlayers = new Map<number, number>();
-  // Turn control (CR 722): the user's own seat in each joined game, and the seat whose turn it controls.
+  // The user's own seat in each joined game.
   private ownSeats = new Map<number, number>();
-  private turnControlledSeats = new Map<number, number>();
+  // Turn control (CR 722): which seat each game command goes out as.
+  private turnControl: TurnControlPolicy;
+  private unhandledGameEvents = new Set<string>();
 
   constructor(
     private transport: SocketTransport,
     private events: EventRegistries,
     private commandTimeoutMs = DEFAULT_COMMAND_TIMEOUT_MS,
     private onLatencyStats?: LatencyStatsListener,
-  ) {}
+  ) {
+    this.turnControl = new TurnControlPolicy();
+  }
 
   public resetCommands() {
     const pending = [...this.pendingCommands.values()];
@@ -214,25 +155,25 @@ export class ProtobufService {
 
   /** The player whose turn the own seat controls (CR 722), or undefined. */
   public setTurnControlledSeat(gameId: number, playerId: number | undefined): void {
-    setOrDelete(this.turnControlledSeats, gameId, playerId);
+    this.turnControl.setControlledSeats(gameId, playerId === undefined ? [] : [playerId]);
   }
 
   public getTurnControlledSeat(gameId: number): number | undefined {
-    return this.turnControlledSeats.get(gameId);
+    return this.turnControl.getControlledSeats(gameId)[0];
   }
 
   /** Forgets this game's own seat, acting seat and turn-controlled seat (the user left it, was kicked, or it closed). */
   public clearGameSeats(gameId: number): void {
     this.actingPlayers.delete(gameId);
     this.ownSeats.delete(gameId);
-    this.turnControlledSeats.delete(gameId);
+    this.turnControl.setControlledSeats(gameId, []);
   }
 
   /** Forgets the seats of every game (the session ended). */
   public clearAllSeats(): void {
     this.actingPlayers.clear();
     this.ownSeats.clear();
-    this.turnControlledSeats.clear();
+    this.turnControl.clear();
   }
 
   public sendGameCommand<V, R = unknown>(
@@ -269,18 +210,15 @@ export class ProtobufService {
     const cmd = create(CommandContainerSchema, { gameId, gameCommand });
     // An explicit actingPlayerId (null: the own seat) wins over the game's current acting seat.
     const acting = options?.actingPlayerId !== undefined ? options.actingPlayerId : this.actingPlayers.get(gameId);
-    let ownSeatOnly = entries.some((entry) => entry.judgeTargetId !== undefined || OWN_SEAT_ONLY_COMMANDS.has(entry.ext));
-    if (acting != null && acting === this.turnControlledSeats.get(gameId)) {
-      ownSeatOnly ||= entries.every((entry) => OWN_CHOICES_WHILE_CONTROLLING.has(entry.ext));
-      if (!ownSeatOnly && entries.some(refusedWhileControlling)) {
-        if (options) {
-          handleFailure(typeName, CommandFailure.NotSent, options);
-        }
-        return;
+    const routed = this.turnControl.route(gameId, entries, acting ?? OWN_SEAT);
+    if ('refused' in routed) {
+      if (options) {
+        handleFailure(typeName, CommandFailure.NotSent, options);
       }
+      return;
     }
-    if (acting != null && !ownSeatOnly) {
-      cmd.actingPlayerId = acting;
+    if (routed.seat !== OWN_SEAT) {
+      cmd.actingPlayerId = routed.seat;
     }
     this.dispatchCommand(typeName, cmd, options);
   }
@@ -532,8 +470,10 @@ export class ProtobufService {
         replayOptions,
       };
 
+      let handled = false;
       for (const [ext, handler] of this.events.game) {
         if (hasExtension(event, ext)) {
+          handled = true;
           try {
             handler(getExtension(event, ext), meta);
           } catch (error) {
@@ -543,6 +483,18 @@ export class ProtobufService {
           break;
         }
       }
+      if (!handled) {
+        this.warnUnhandledGameEvent(event);
+      }
+    }
+  }
+
+  // Once per type: a newer server's events would otherwise vanish without a trace, or flood the console.
+  private warnUnhandledGameEvent(event: GameEvent): void {
+    const typeName = gameEventTypeName(event);
+    if (!this.unhandledGameEvents.has(typeName)) {
+      this.unhandledGameEvents.add(typeName);
+      console.warn('[sockatrice] unhandled game event', typeName);
     }
   }
 }
