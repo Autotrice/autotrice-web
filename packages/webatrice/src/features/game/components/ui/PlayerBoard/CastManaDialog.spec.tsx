@@ -305,6 +305,38 @@ describe('CastManaDialog', () => {
     );
   });
 
+  it('never previews the previous face\'s kicker or X for the face just picked', () => {
+    const onPreviewChange = vi.fn();
+    render(
+      <CastManaDialog
+        cardName="Alpha // Beta"
+        faces={[
+          { label: 'Alpha', manaCost: '{X}{U}', isLand: false },
+          { label: 'Beta', manaCost: '{X}{R}', isLand: false },
+        ]}
+        commanderTax={0}
+        pool={pool({ U: 2, R: 2 })}
+        kickerOptions={{ kicker: true, multikicker: false, buyback: false }}
+        kickerManaCosts={{ kicker: '{1}' }}
+        onPreviewChange={onPreviewChange}
+        onPayAndCast={vi.fn()}
+        onCastFree={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    const first = onPreviewChange.mock.calls[0][0];
+    fireEvent.click(screen.getByLabelText('PayCostDialog.kick'));
+    fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '2' } });
+    expect(onPreviewChange.mock.lastCall![0]).toMatchObject({ x: 2, kickerChoice: { kicks: 1 } });
+    onPreviewChange.mockClear();
+
+    fireEvent.click(screen.getByRole('button', { name: /Beta/ }));
+
+    expect(onPreviewChange).toHaveBeenCalledTimes(1);
+    expect(onPreviewChange.mock.lastCall![0]).toMatchObject({ x: first.x, kickerChoice: first.kickerChoice });
+    expect(onPreviewChange.mock.lastCall![0].activeFace).toBe('Beta');
+  });
+
   it('renders serverPlan cost reduction, base cost, adjustments, and submits server-approved spend', () => {
     const onPayAndCast = vi.fn();
 

@@ -157,9 +157,6 @@ export default function CastManaDialog({
   const [faceIndex, setFaceIndex] = useState(0);
   const [kickerChoice, setKickerChoice] = useState<KickerChoice>(() => initialKickerChoice(kickerOptions));
   const [localX, setLocalX] = useState<number | null>(null);
-  // Read when the card or face changes only: options that arrive later must not undo a choice already made.
-  const kickerOptionsRef = useRef(kickerOptions);
-  kickerOptionsRef.current = kickerOptions;
   const primaryRef = useRef<HTMLButtonElement | null>(null);
 
   const chosenFace: CastableFaceCost | undefined = faces.length > 1
@@ -170,12 +167,16 @@ export default function CastManaDialog({
     manaCost: '',
     isLand: false,
   };
-  const typedX = serverX !== undefined ? serverX : localX;
-
-  useEffect(() => {
-    setKickerChoice(initialKickerChoice(kickerOptionsRef.current));
+  // Another card or face starts from its own choices. Adjusted during render, so the old face's choices are never
+  // previewed for the new one; options that arrive later do not undo a choice already made.
+  const faceKey = `${cardName}\0${faceIndex}`;
+  const [choicesFaceKey, setChoicesFaceKey] = useState(faceKey);
+  if (choicesFaceKey !== faceKey) {
+    setChoicesFaceKey(faceKey);
+    setKickerChoice(initialKickerChoice(kickerOptions));
     setLocalX(null);
-  }, [cardName, faceIndex]);
+  }
+  const typedX = serverX !== undefined ? serverX : localX;
 
   const previewFaceLabel = faces.length > 1 && !activeFace.isLand ? activeFace.label : undefined;
   const localParamsKey = castManaPreviewParamsKey(previewFaceLabel, activeFace.isLand, kickerChoice, typedX);
@@ -397,7 +398,6 @@ export default function CastManaDialog({
   const lastFocusedFaceRef = useRef<string | null>(null);
 
   useEffect(() => {
-    const faceKey = `${cardName}\0${faceIndex}`;
     const isFaceChange = lastFocusedFaceRef.current !== faceKey;
     if (isFaceChange) {
       lastFocusedFaceRef.current = faceKey;
@@ -419,7 +419,7 @@ export default function CastManaDialog({
     if (autoTapIsPrimary && !typingInField) {
       primaryRef.current?.focus();
     }
-  }, [cardName, faceIndex, autoTapIsPrimary, autoTapCostsLife]);
+  }, [faceKey, autoTapIsPrimary, autoTapCostsLife]);
 
   useEffect(() => {
     onAutoTapStepsChange?.(activeAutoTapSteps);
