@@ -19,12 +19,12 @@ import { useGameDialogsContext } from '../../GameDialogsContext';
 import { useGameId } from '../../GameIdContext';
 import { useGameActionsLocked } from '../../GameReadOnlyContext';
 import type { BattlefieldCardViewModel } from '../../PlayerBoard/playerBoard.types';
+import { abilityAsksOnTap, abilityPopOutApplies } from '../../PlayerBoard/tapDecision';
 import { abilityHasNonTapCost } from '../../PlayerBoard/useTapActivatedAbility';
 import { useRegisterRadialSource } from '../activation/RadialGestureContext';
 import type { RadialCardRef, RadialSource } from '../activation/radialSources';
 import type { RadialOption } from '../radialMenu.types';
 import type { SeatCardMeta } from '../../PlayerBoard/useSeatCardMetadata';
-import { mayHaveActivatedAbility, mayHaveTapAbility } from './activatedAbilityText';
 import { abilityRadialOptions, type AbilityRadialOption } from './abilityRadialOptions';
 
 export interface UseAbilityRadialSourceArgs {
@@ -131,12 +131,11 @@ export function useAbilityRadialSource({
           const card = cardFor(ref);
           // Only a card whose text reads like an activated ability: a click on anything else is left alone.
           // Tapped, its mana abilities are no choice, so a click untaps it at once.
-          return !!card && !card.faceDown && (mayHaveActivatedAbility(cardMetaByName.get(card.name))
-            || (!card.tapped && !!listsPaidMana?.(card)));
+          return !!card && abilityPopOutApplies(card, cardMetaByName.get(card.name), () => !!listsPaidMana?.(card));
         },
         asksOnTap: (ref) => {
           const card = cardFor(ref);
-          return !!card && (mayHaveTapAbility(cardMetaByName.get(card.name)) || !!listsPaidMana?.(card));
+          return !!card && abilityAsksOnTap(cardMetaByName.get(card.name), () => !!listsPaidMana?.(card));
         },
         loadingLabel: t('AbilityRadial.loading'),
         // Tapping by click must stay possible on a card the pop-out claims (Prodigal Sorcerer, Equipment, a planeswalker).

@@ -1,6 +1,6 @@
-// Fast unit matrix for "same action, same result": every row x radial activation mode x tap path, driven straight
-// against the real hooks (see __test-utils__/TapDecisionHarness). The <Game /> entry points are pinned by
-// tapDecision.guard.spec.tsx.
+// Hook-level matrix for "same action, same result": every row x radial activation mode x tap path, driven straight
+// against the real hooks (see __test-utils__/TapDecisionHarness). The decision itself is pinned without rendering by
+// components/ui/PlayerBoard/tapDecision.spec.ts, and the <Game /> entry points by tapDecision.guard.spec.tsx.
 import { act, fireEvent, screen } from '@testing-library/react';
 
 import { PREFERENCE_DEFAULTS } from '@app/types';
@@ -39,10 +39,10 @@ afterEach(() => {
 });
 
 // =====================================================================================================================
-// Fast unit matrix: full row × mode × path coverage in milliseconds
+// Hook matrix: full row × mode × path coverage
 // =====================================================================================================================
 
-describe('tap decision unit matrix (all rows × all activation modes × all tap paths)', () => {
+describe('tap decision hook matrix (all rows × all activation modes × all tap paths)', () => {
   const UNIT_PATHS: UnitPath[] = ['click', 'doubleClick', 'toggleTapped'];
 
   for (const row of ROWS) {
