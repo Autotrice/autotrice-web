@@ -1120,3 +1120,20 @@ describe('Selectors: reference stability on unrelated updates (web#852)', () => 
     expect(Selectors.getActiveGames(next)).toBe(before);
   });
 });
+
+describe('refusal selectors', () => {
+  const refusals = [1, 2, 3].map((seq) => ({ seq, noticeType: 0, playerId: 1, cardId: seq, cardName: 'Opt', reason: 'no' }));
+  const state = { games: makeState({ games: { 1: makeGameEntry({ refusals, refusalSeq: 3 }), 2: makeGameEntry() } }) };
+
+  it('returns the newest seq, 0 without refusals or game', () => {
+    expect(Selectors.getRefusalSeq(state, 1)).toBe(3);
+    expect(Selectors.getRefusalSeq(state, 2)).toBe(0);
+    expect(Selectors.getRefusalSeq(state, 9)).toBe(0);
+  });
+
+  it('returns the refusals after a seq, oldest first, and a stable empty list when there are none', () => {
+    expect(Selectors.getRefusalsSince(state, 1, 1).map((r) => r.seq)).toEqual([2, 3]);
+    expect(Selectors.getRefusalsSince(state, 1, 3)).toEqual([]);
+    expect(Selectors.getRefusalsSince(state, 9, 0)).toBe(Selectors.getRefusalsSince(state, 2, 0));
+  });
+});

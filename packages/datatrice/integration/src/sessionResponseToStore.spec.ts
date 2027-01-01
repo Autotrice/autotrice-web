@@ -63,7 +63,7 @@ describe('integration: session connection lifecycle', () => {
     const store = createStore();
     const response = attachResponseHandlers(store);
 
-    response.session.updateInfo('Cockatrice Server', '2.11', true);
+    response.session.updateInfo({ name: 'Cockatrice Server', version: '2.11', supportsPasswordHash: true });
     response.session.serverMessage('Welcome!');
 
     const state = store.getState();
@@ -524,9 +524,9 @@ describe('account auth bridge regressions', () => {
   it('clears a previously advertised hash capability when the next report omits it', () => {
     const store = createStore();
     const response = attachResponseHandlers(store);
-    response.session.updateInfo('First', '1', true);
+    response.session.updateInfo({ name: 'First', version: '1', supportsPasswordHash: true });
     expect(store.getState().server.info.supportsPasswordHash).toBe(true);
-    response.session.updateInfo('Next', '2');
+    response.session.updateInfo({ name: 'Next', version: '2' });
     expect(store.getState().server.info).toEqual({
       name: 'Next', version: '2', message: null, supportsPasswordHash: undefined,
       supportsCardEffectAutomation: undefined, supportsProxyArt: false, supportsServerIcon: false,

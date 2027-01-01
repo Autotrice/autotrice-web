@@ -28,6 +28,7 @@ const EMPTY_PLAYER_IDS: readonly number[] = [];
 const EMPTY_PHASE_TRAIL: readonly { seq: number; phase: number }[] = [];
 const EMPTY_EFFECTS: readonly string[] = [];
 const EMPTY_RESOLVE_HISTORY: readonly Enriched.ResolveHistoryEntry[] = [];
+const EMPTY_REFUSALS: readonly Enriched.RefusalEntry[] = [];
 const EMPTY_STACK_ORDER: readonly Enriched.StackOrderRef[] = [];
 const EMPTY_LETHAL_ALERTS: readonly Enriched.LethalAlert[] = [];
 const EMPTY_GAME_END_EFFECTS: readonly Enriched.GameEndEffect[] = [];
@@ -549,6 +550,14 @@ export const Selectors = {
 
   getResolveRefusals: ({ games }: State, gameId: number): Enriched.GameEntry['resolveRefusals'] =>
     games.games[gameId]?.resolveRefusals,
+
+  /** The seq of the newest refusal notice; 0 when there has been none. */
+  getRefusalSeq: ({ games }: State, gameId: number): number =>
+    games.games[gameId]?.refusalSeq ?? 0,
+
+  /** The refusal notices after @p seq, oldest first. Builds a new array: read it from a store, not useSelector. */
+  getRefusalsSince: ({ games }: State, gameId: number, seq: number): readonly Enriched.RefusalEntry[] =>
+    games.games[gameId]?.refusals?.filter((refusal) => refusal.seq > seq) ?? EMPTY_REFUSALS,
 
   getCombatRefusal: ({ games }: State, gameId: number): Enriched.CombatRefusal | undefined =>
     games.games[gameId]?.combatRefusal,

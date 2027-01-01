@@ -30,6 +30,21 @@ import {
 } from '../../src/testing/protobuf-builders';
 import { findLastSessionCommand } from '../../src/testing/command-capture';
 
+// What the identification handler reports for the test server, with a test's differences.
+const serverInfo = (over: Record<string, unknown> = {}) => ({
+  name: 'TestServer',
+  version: '2.8.0',
+  supportsPasswordHash: false,
+  supportsProxyArt: false,
+  supportsServerIcon: false,
+  serverIconHash: '',
+  supportsPlaymatArt: false,
+  artPacksUrl: '',
+  supportsTestPlayers: false,
+  codename: '',
+  ...over,
+});
+
 function loginOptions(overrides: Partial<{ userName: string; password: string }> = {}): WebsocketTypes.WebSocketConnectOptions {
   return {
     reason: WebsocketTypes.WebSocketConnectReason.LOGIN,
@@ -94,9 +109,7 @@ describe('connection lifecycle', () => {
     deliverMessage(serverIdentification());
 
     expect(getWebClient().status).toBe(WebsocketTypes.StatusEnum.LOGGING_IN);
-    expect(getMockResponse().session.updateInfo).toHaveBeenCalledWith(
-      'TestServer', '2.8.0', false, undefined, false, false, '', false, '', false, '',
-    );
+    expect(getMockResponse().session.updateInfo).toHaveBeenCalledWith(serverInfo());
 
     const { value, cmdId } = findLastSessionCommand(Data.Command_Login_ext);
     expect(value.userName).toBe('alice');

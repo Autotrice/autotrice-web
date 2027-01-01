@@ -4,7 +4,12 @@ import { useStore } from 'react-redux';
 import { games, type ZoneEntry } from '@autotrice/data';
 import { useWebClient } from '@autotrice/data/react';
 import { ZoneName } from '@autotrice/sockatrice';
-import { Command_MoveCard_Intent, Response_ResponseCode, type MoveCardParams } from '@autotrice/sockatrice/generated';
+import {
+  Command_MoveCard_Intent,
+  Event_GameLogNotice_NoticeType,
+  Response_ResponseCode,
+  type MoveCardParams,
+} from '@autotrice/sockatrice/generated';
 import { useAppDispatch, type RootState } from '@app/store';
 import { tableRowToGridY } from '../../battlefield/Battlefield/cardPlacement';
 import { withActiveFace } from '../../context-menus/CardContextMenu/castFaces';
@@ -135,12 +140,11 @@ export function useMoveCard(
       if (isSpecialActionIntent(baseParams.intent)) {
         // The server decides whether the action applies: nothing moves until it says yes, and a refusal comes with a
         // notice that says why. Only a failure without one needs a message of its own.
-        const before = games.Selectors.getMessages(store.getState(), gameId).at(-1);
+        const refusalsBefore = games.Selectors.getRefusalSeq(store.getState(), gameId);
         game.moveCard(gameId, baseParams, undefined, {
           onError: (responseCode, _raw, failure) => {
-            const messages = games.Selectors.getMessages(store.getState(), gameId);
-            const explained = messages.slice(before ? messages.lastIndexOf(before) + 1 : 0)
-              .some((message) => message.descriptor?.kind === 'resolveRefused');
+            const explained = games.Selectors.getRefusalsSince(store.getState(), gameId, refusalsBefore)
+              .some((refusal) => refusal.noticeType === Event_GameLogNotice_NoticeType.RESOLVE_REFUSED);
             if (failure || responseCode !== Response_ResponseCode.RespContextError || !explained) {
               reportFailure(failure, responseCode);
             }

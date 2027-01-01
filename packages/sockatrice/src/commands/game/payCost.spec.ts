@@ -228,6 +228,14 @@ describe('payCost', () => {
     expect((results[0] as { plan: object }).plan).toHaveProperty('xPaid', 0);
   });
 
+  it('reads cast_option back only when the server sent it', () => {
+    const results = payAndCapture({ cardId: 7 });
+    getLastSendOpts().onSuccess(create(Response_PayCostSchema, { castOption: 'alt:0' }));
+    getLastSendOpts().onSuccess(create(Response_PayCostSchema, {}));
+    expect(results[0]).toMatchObject({ status: 'plan', plan: { castOption: 'alt:0' } });
+    expect((results[1] as { plan: object }).plan).not.toHaveProperty('castOption');
+  });
+
   it('prefers the base cost the server sent over the effective cost', () => {
     const results = payAndCapture({ cardId: 7 });
     getLastSendOpts().onSuccess(create(Response_PayCostSchema, { baseCost: '1 W', cost: '3 W' }));

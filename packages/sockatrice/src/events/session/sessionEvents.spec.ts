@@ -82,6 +82,21 @@ import { connectionClosed } from './connectionClosed';
 import { serverIcon } from './serverIcon';
 import { serverIdentification } from './serverIdentification';
 
+// What the identification handler reports for the test server, with a test's differences.
+const serverInfo = (over: Record<string, unknown> = {}) => ({
+  name: 'TestServer',
+  version: '1.0',
+  supportsPasswordHash: false,
+  supportsProxyArt: false,
+  supportsServerIcon: false,
+  serverIconHash: '',
+  supportsPlaymatArt: false,
+  artPacksUrl: '',
+  supportsTestPlayers: false,
+  codename: '',
+  ...over,
+});
+
 describe('gameJoined', () => {
 
   it('calls WebClient.instance.response.session.gameJoined', () => {
@@ -431,9 +446,7 @@ describe('serverIdentification', () => {
     serverIdentification(makeInfo());
     expect(SessionCmds.updateStatus).toHaveBeenCalledWith(StatusEnum.LOGGING_IN, 'Logging In...');
     expect(SessionCmds.login).toHaveBeenCalledWith(expect.objectContaining({ userName: 'alice' }), 'pw');
-    expect(WebClient.instance.response.session.updateInfo).toHaveBeenCalledWith(
-      'TestServer', '1.0', false, undefined, false, false, '', false, '', false, '',
-    );
+    expect(WebClient.instance.response.session.updateInfo).toHaveBeenCalledWith(serverInfo());
   });
 
   it('LOGIN → calls requestPasswordSalt when server supports it', () => {
@@ -551,9 +564,7 @@ describe('serverIdentification', () => {
     (consumePendingOptions as Mock).mockReturnValue(makeLoginOptions());
     serverIdentification(makeInfo());
     expect(WebClient.instance.serverSupportsPasswordHash).toBe(true);
-    expect(WebClient.instance.response.session.updateInfo).toHaveBeenCalledWith(
-      'TestServer', '1.0', true, undefined, false, false, '', false, '', false, '',
-    );
+    expect(WebClient.instance.response.session.updateInfo).toHaveBeenCalledWith(serverInfo({ supportsPasswordHash: true }));
   });
 
   describe('when the client cannot hash (no Web Crypto outside a secure context)', () => {
@@ -586,99 +597,63 @@ describe('serverIdentification', () => {
       (consumePendingOptions as Mock).mockReturnValue(makeLoginOptions());
       serverIdentification(makeInfo({ serverOptions: 1 }));
       expect(WebClient.instance.serverSupportsPasswordHash).toBe(true);
-      expect(WebClient.instance.response.session.updateInfo).toHaveBeenCalledWith(
-        'TestServer', '1.0', true, undefined, false, false, '', false, '', false, '',
-      );
+      expect(WebClient.instance.response.session.updateInfo).toHaveBeenCalledWith(serverInfo({ supportsPasswordHash: true }));
     });
   });
 
   it('passes on where the server says its art packs are', () => {
     (consumePendingOptions as Mock).mockReturnValue(makeLoginOptions());
     serverIdentification(makeInfo({ artPacksUrl: 'https://game.example/art-packs/' }));
-    expect(WebClient.instance.response.session.updateInfo).toHaveBeenLastCalledWith(
-      'TestServer', '1.0', false, undefined, false, false, '', false, 'https://game.example/art-packs/', false, '',
-    );
+    expect(WebClient.instance.response.session.updateInfo).toHaveBeenLastCalledWith(serverInfo({
+      artPacksUrl: 'https://game.example/art-packs/',
+    }));
   });
 
   it('passes on whether admins may seat test players (Autotrice/autotrice#2325)', () => {
     (consumePendingOptions as Mock).mockReturnValue(makeLoginOptions());
     serverIdentification(makeInfo({ supportsTestPlayers: true }));
-    expect(WebClient.instance.response.session.updateInfo).toHaveBeenLastCalledWith(
-      'TestServer', '1.0', false, undefined, false, false, '', false, '', true, '',
-    );
+    expect(WebClient.instance.response.session.updateInfo).toHaveBeenLastCalledWith(serverInfo({ supportsTestPlayers: true }));
   });
 
   it('passes on the name of the server\'s release', () => {
     (consumePendingOptions as Mock).mockReturnValue(makeLoginOptions());
     serverIdentification(makeInfo({ serverCodename: 'Acacia' }));
-    expect(WebClient.instance.response.session.updateInfo).toHaveBeenLastCalledWith(
-      'TestServer', '1.0', false, undefined, false, false, '', false, '', false, 'Acacia',
-    );
+    expect(WebClient.instance.response.session.updateInfo).toHaveBeenLastCalledWith(serverInfo({ codename: 'Acacia' }));
   });
 
   it('reports the card-effect automation capability only when the server set the field', () => {
     (consumePendingOptions as Mock).mockReturnValue(makeLoginOptions());
     serverIdentification(makeInfo({ supportsCardEffectAutomation: false }));
-    expect(WebClient.instance.response.session.updateInfo).toHaveBeenLastCalledWith(
-      'TestServer', '1.0', false, false, false, false, '', false, '', false, '',
-    );
+    expect(WebClient.instance.response.session.updateInfo).toHaveBeenLastCalledWith(serverInfo({ supportsCardEffectAutomation: false }));
     (consumePendingOptions as Mock).mockReturnValue(makeLoginOptions());
     serverIdentification(makeInfo({ supportsCardEffectAutomation: true }));
-    expect(WebClient.instance.response.session.updateInfo).toHaveBeenLastCalledWith(
-      'TestServer', '1.0', false, true, false, false, '', false, '', false, '',
-    );
+    expect(WebClient.instance.response.session.updateInfo).toHaveBeenLastCalledWith(serverInfo({ supportsCardEffectAutomation: true }));
   });
 
   it('reports proxy art support when the server advertises it', () => {
     (consumePendingOptions as Mock).mockReturnValue(makeLoginOptions());
     serverIdentification(makeInfo({ supportsProxyArt: true }));
-    expect(WebClient.instance.response.session.updateInfo).toHaveBeenLastCalledWith(
-      'TestServer', '1.0', false, undefined, true, false, '', false, '', false, '',
-    );
+    expect(WebClient.instance.response.session.updateInfo).toHaveBeenLastCalledWith(serverInfo({ supportsProxyArt: true }));
   });
 
   it('reports playmat art support when the server advertises it', () => {
     (consumePendingOptions as Mock).mockReturnValue(makeLoginOptions());
     serverIdentification(makeInfo({ supportsPlaymatArt: true }));
-    expect(WebClient.instance.response.session.updateInfo).toHaveBeenLastCalledWith(
-      'TestServer',
-      '1.0',
-      false,
-      undefined,
-      false,
-      false,
-      '',
-      true,
-      '',
-      false,
-      '',
-    );
+    expect(WebClient.instance.response.session.updateInfo).toHaveBeenLastCalledWith(serverInfo({ supportsPlaymatArt: true }));
   });
 
   it('reports server icon capability and hash when advertised', () => {
     (consumePendingOptions as Mock).mockReturnValue(makeLoginOptions());
     serverIdentification(makeInfo({ supportsServerIcon: true, serverIconHash: 'abc123' }));
-    expect(WebClient.instance.response.session.updateInfo).toHaveBeenLastCalledWith(
-      'TestServer',
-      '1.0',
-      false,
-      undefined,
-      false,
-      true,
-      'abc123',
-      false,
-      '',
-      false,
-      '',
-    );
+    expect(WebClient.instance.response.session.updateInfo).toHaveBeenLastCalledWith(serverInfo({
+      supportsServerIcon: true, serverIconHash: 'abc123',
+    }));
   });
 
   it('always calls updateInfo after successful routing', () => {
     (consumePendingOptions as Mock).mockReturnValue(makeLoginOptions());
     serverIdentification(makeInfo());
-    expect(WebClient.instance.response.session.updateInfo).toHaveBeenCalledWith(
-      'TestServer', '1.0', false, undefined, false, false, '', false, '', false, '',
-    );
+    expect(WebClient.instance.response.session.updateInfo).toHaveBeenCalledWith(serverInfo());
   });
 
   describe('LOGIN with password salt', () => {

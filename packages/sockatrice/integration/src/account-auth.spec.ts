@@ -11,6 +11,21 @@ import { findLastSessionCommand, findLastDeveloperCommand } from '../../src/test
 import { buildResponse, buildResponseMessage, deliverMessage } from '../../src/testing/protobuf-builders';
 import * as utils from '../../src/utils';
 
+// What the identification handler reports for the test server, with a test's differences.
+const serverInfo = (over: Record<string, unknown> = {}) => ({
+  name: 'TestServer',
+  version: '2.8.0',
+  supportsPasswordHash: false,
+  supportsProxyArt: false,
+  supportsServerIcon: false,
+  serverIconHash: '',
+  supportsPlaymatArt: false,
+  artPacksUrl: '',
+  supportsTestPlayers: false,
+  codename: '',
+  ...over,
+});
+
 function answer(cmdId: number, responseCode = Data.Response_ResponseCode.RespOk) {
   deliverMessage(buildResponseMessage(buildResponse({ cmdId, responseCode })));
 }
@@ -182,9 +197,7 @@ describe('activation failures', () => {
       reason: WebsocketTypes.WebSocketConnectReason.ACTIVATE_ACCOUNT, userName: 'alice', password: 'pw', token: 'token',
     });
     expect(getWebClient().serverSupportsPasswordHash).toBe(true);
-    expect(getMockResponse().session.updateInfo).toHaveBeenCalledExactlyOnceWith(
-      'TestServer', '2.8.0', true, undefined, false, false, '', false, '', false, '',
-    );
+    expect(getMockResponse().session.updateInfo).toHaveBeenCalledExactlyOnceWith(serverInfo({ supportsPasswordHash: true }));
     const { value } = findLastSessionCommand(Data.Command_RequestPasswordSalt_ext);
     expect({ ...value }).toEqual({ $typeName: value.$typeName, userName: 'alice' });
     const sockets = (globalThis.WebSocket as unknown as Mock).mock.calls.length;

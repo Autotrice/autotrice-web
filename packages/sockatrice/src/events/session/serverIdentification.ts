@@ -140,10 +140,10 @@ export async function serverIdentification(info: Event_ServerIdentification): Pr
     }
   }
 
-  response.session.updateInfo(
-    serverName,
-    serverVersion,
-    serverSupportsPasswordHash,
+  response.session.updateInfo({
+    name: serverName,
+    version: serverVersion,
+    supportsPasswordHash: serverSupportsPasswordHash,
     supportsCardEffectAutomation,
     supportsProxyArt,
     supportsServerIcon,
@@ -152,5 +152,5 @@ export async function serverIdentification(info: Event_ServerIdentification): Pr
     artPacksUrl,
     supportsTestPlayers,
     codename,
-  );
+  });
 }

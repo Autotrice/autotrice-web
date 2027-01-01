@@ -22,7 +22,7 @@ describe('protocol 3.1 response bridge', () => {
     const store = createStore();
     const response = attachResponseHandlers(store);
     expect(server.Selectors.supports(store.getState(), server.ServerCapability.REPORTS)).toBe(false);
-    response.session.updateInfo('Test server', version);
+    response.session.updateInfo({ name: 'Test server', version });
     expect(server.Selectors.getVersion(store.getState())).toBe(version);
     expect(server.Selectors.supports(store.getState(), server.ServerCapability.REPORTS)).toBe(expected);
   });

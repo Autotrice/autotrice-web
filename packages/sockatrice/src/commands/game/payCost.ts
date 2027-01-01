@@ -98,6 +98,8 @@ export interface PayCostPlan {
   altCostPaid?: boolean;
   /** The X charged in `cost` (set when the request carried x and the cost has X; a paid response recorded it on the spell). */
   xPaid?: number;
+  /** The cast option `cost` was priced for; absent when the server did not say. */
+  castOption?: string;
   /** Server-computed auto-tap plan when the floating pool alone is insufficient. */
   autoTap?: PayCostAutoTapPlan;
 }
@@ -214,6 +216,7 @@ export function toPayCostPlan(resp: Response_PayCost): PayCostPlan {
     buybackPaid: resp.buybackPaid ?? false,
     altCostPaid: resp.altCostPaid ?? false,
     ...(isFieldSet(resp, Response_PayCostSchema.field.xPaid) ? { xPaid: resp.xPaid } : {}),
+    ...(isFieldSet(resp, Response_PayCostSchema.field.castOption) ? { castOption: resp.castOption } : {}),
     ...(resp.autoTap ? { autoTap: toAutoTapPlan(resp.autoTap) } : {}),
   };
 }

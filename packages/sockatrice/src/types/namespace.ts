@@ -3,6 +3,7 @@ export type {
   IRoomResponse,
   IGameResponse,
   GameLogNoticeDetails,
+  ServerInfoUpdate,
   CardEffectsUpdate,
   IAdminResponse,
   IModeratorResponse,

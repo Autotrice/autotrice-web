@@ -17,7 +17,7 @@ import {
 import { Actions } from './game.actions';
 import { gamesReducer } from './game.reducer';
 import { GamesState } from './game.interfaces';
-import { MAX_GAME_MESSAGES } from './game.reducer.helpers';
+import { MAX_GAME_MESSAGES, MAX_GAME_REFUSALS } from './game.reducer.helpers';
 import * as messageLog from './messageLog';
 import { renderedFormatters } from './renderedLog.fixture';
 import { lineText } from './renderedLog.fixture';
@@ -654,5 +654,37 @@ describe('gameLogNotice without details falls back to defaults', () => {
     );
     expect(result.games[1].messages).toHaveLength(MAX_GAME_MESSAGES);
     expect(lineText(result.games[1].messages.at(-1))).not.toBe('m0');
+  });
+});
+
+describe('refusal slice', () => {
+  const T = Event_GameLogNotice_NoticeType;
+  const refused = { cardId: 10, cardName: 'Grizzly Bears', reason: 'timing' };
+  const apply = (state: GamesState, noticeType: Event_GameLogNotice_NoticeType) =>
+    gamesReducer(state, notice(noticeType, refused));
+
+  const refusalNotices = [T.CAST_RESTRICTED, T.RESOLVE_REFUSED, T.UNDO_RESOLVE_FAILED, T.COMBAT_REFUSED];
+  it.each(refusalNotices)('records refusal notice %s with its seq', (noticeType) => {
+    const result = apply(baseState(), noticeType);
+    expect(result.games[1].refusalSeq).toBe(1);
+    expect(result.games[1].refusals).toEqual([{ seq: 1, noticeType, playerId: 1, timeReceived: 1000, ...refused }]);
+  });
+
+  it('records no refusal for any other notice', () => {
+    const result = apply(baseState(), T.MONARCH_DRAW);
+    expect(result.games[1].refusals).toBeUndefined();
+    expect(result.games[1].refusalSeq).toBeUndefined();
+  });
+
+  it('keeps the newest MAX_GAME_REFUSALS while the seq keeps rising', () => {
+    let state = baseState();
+    for (let i = 0; i < MAX_GAME_REFUSALS + 3; i++) {
+      state = apply(state, T.RESOLVE_REFUSED);
+    }
+    const { refusals, refusalSeq } = state.games[1];
+    expect(refusalSeq).toBe(MAX_GAME_REFUSALS + 3);
+    expect(refusals).toHaveLength(MAX_GAME_REFUSALS);
+    expect(refusals?.[0].seq).toBe(4);
+    expect(refusals?.at(-1)?.seq).toBe(MAX_GAME_REFUSALS + 3);
   });
 });

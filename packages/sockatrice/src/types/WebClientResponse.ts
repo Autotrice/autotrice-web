@@ -85,6 +85,21 @@ import type {
   WebSocketRoomResponseOverrides,
 } from './WebSocketConfig';
 
+/** What the server told about itself when it identified (Event_ServerIdentification). */
+export interface ServerInfoUpdate {
+  name: string;
+  version: string;
+  supportsPasswordHash?: boolean;
+  supportsCardEffectAutomation?: boolean;
+  supportsProxyArt?: boolean;
+  supportsServerIcon?: boolean;
+  serverIconHash?: string;
+  supportsPlaymatArt?: boolean;
+  artPacksUrl?: string;
+  supportsTestPlayers?: boolean;
+  codename?: string;
+}
+
 export interface ISessionResponse {
   initialized(): void;
   connectionAttempted(): void;
@@ -106,19 +121,7 @@ export interface ISessionResponse {
   updateIgnoreList(ignoreList: ServerInfo_User[]): void;
   addToIgnoreList(user: ServerInfo_User): void;
   removeFromIgnoreList(userName: string): void;
-  updateInfo(
-    name: string,
-    version: string,
-    supportsPasswordHash?: boolean,
-    supportsCardEffectAutomation?: boolean,
-    supportsProxyArt?: boolean,
-    supportsServerIcon?: boolean,
-    serverIconHash?: string,
-    supportsPlaymatArt?: boolean,
-    artPacksUrl?: string,
-    supportsTestPlayers?: boolean,
-    codename?: string,
-  ): void;
+  updateInfo(info: ServerInfoUpdate): void;
   updateStatus(state: StatusEnum, description: string): void;
   updateConnectionHealth?(missedPongs: number, silentForMs: number): void;
   updateLatencyStats?(stats: LatencyStats, samplesMs: number[]): void;

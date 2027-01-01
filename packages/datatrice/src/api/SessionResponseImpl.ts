@@ -113,36 +113,8 @@ export class SessionResponseImpl implements WebsocketTypes.ISessionResponse {
     this.store.dispatch(ServerActions.removeFromIgnoreList({ userName }));
   }
 
-  updateInfo(
-    name: string,
-    version: string,
-    supportsPasswordHash?: boolean,
-    supportsCardEffectAutomation?: boolean,
-    supportsProxyArt?: boolean,
-    supportsServerIcon?: boolean,
-    serverIconHash?: string,
-    supportsPlaymatArt?: boolean,
-    artPacksUrl?: string,
-    supportsTestPlayers?: boolean,
-    codename?: string,
-  ): void {
-    this.store.dispatch(
-      ServerActions.updateInfo({
-        info: {
-          name,
-          version,
-          supportsPasswordHash,
-          supportsCardEffectAutomation,
-          supportsProxyArt,
-          supportsServerIcon,
-          serverIconHash,
-          supportsPlaymatArt,
-          artPacksUrl,
-          supportsTestPlayers,
-          codename,
-        },
-      }),
-    );
+  updateInfo(info: WebsocketTypes.ServerInfoUpdate): void {
+    this.store.dispatch(ServerActions.updateInfo({ info }));
   }
 
   updateStatus(state: WebsocketTypes.StatusEnum, description: string): void {
