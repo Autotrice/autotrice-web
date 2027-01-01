@@ -192,20 +192,35 @@ describe('planOptimisticReconcile', () => {
 
   it('patches the position when the id is unchanged', () => {
     expect(planOptimisticReconcile(target, 10, makeCard({ id: 10, x: 6, y: 0 }))).toEqual({
-      kind: 'patch', fields: { x: 6, y: 0, faceDown: false, freeX: -1, freeY: -1 },
+      kind: 'patch', fields: { x: 6, y: 0, faceDown: false, freeX: -1, freeY: -1, foil: '' },
     });
   });
 
   it('patches the server\'s freeform position', () => {
     expect(planOptimisticReconcile(target, 10, makeCard({ id: 10, x: 6, y: 1, freeX: 120, freeY: 880 }))).toEqual({
-      kind: 'patch', fields: { x: 6, y: 1, faceDown: false, freeX: 120, freeY: 880 },
+      kind: 'patch', fields: { x: 6, y: 1, faceDown: false, freeX: 120, freeY: 880, foil: '' },
     });
   });
 
   it('patches a face-down landing', () => {
     expect(planOptimisticReconcile(target, 10, makeCard({ id: 10, x: 6, y: 1, faceDown: true }))).toEqual({
-      kind: 'patch', fields: { x: 6, y: 1, faceDown: true, freeX: -1, freeY: -1 },
+      kind: 'patch', fields: { x: 6, y: 1, faceDown: true, freeX: -1, freeY: -1, foil: '' },
     });
+  });
+
+  it('takes the foil finish from the server whatever id the card gets, and none face down (DECK-FOIL)', () => {
+    const foilOf = (id: number, fields: Parameters<typeof makeCard>[0]) => {
+      const plan = planOptimisticReconcile(target, 10, makeCard({ id, name: 'Grizzly Bears', ...fields }));
+      return plan?.kind === 'migrate' ? plan.card.foil : plan?.fields.foil;
+    };
+    expect(foilOf(10, { foil: 'galaxy' })).toBe('galaxy');
+    expect(foilOf(70, { foil: 'galaxy' })).toBe('galaxy');
+
+    target.byId[10].foil = 'halo';
+    expect(foilOf(10, { faceDown: true })).toBe('');
+    expect(foilOf(70, { faceDown: true })).toBe('');
+    expect(foilOf(70, { name: '' })).toBe('halo');
+    target.byId[10].foil = '';
   });
 
   it('patches the server entry when the new id is already present', () => {
