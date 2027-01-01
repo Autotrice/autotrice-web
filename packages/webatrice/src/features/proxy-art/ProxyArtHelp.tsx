@@ -36,7 +36,7 @@ export function ProxyArtHelp({ startOpen }: { startOpen: boolean }) {
       >
         {t('ProxyArt.help.title')}
       </summary>
-      <dl className="mt-2 grid max-w-[75ch] gap-y-2">
+      <dl className="mt-2 grid gap-x-8 gap-y-2 md:grid-cols-2">
         {TOPICS.map((topic) => (
           <div key={topic}>
             <dt className="font-semibold text-text-primary">{t(TITLE_KEYS[topic])}</dt>
